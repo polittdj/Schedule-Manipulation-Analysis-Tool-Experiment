@@ -13634,3 +13634,289 @@ A dedicated `web/backends.py` for the AI-backend kernel was considered and delib
 NOT moved (permitted, but it would widen the monkeypatch trap across the seven sites that still
 work). Both are queued. The mpxj shallow-clone trap was pre-empted again — `git fetch --unshallow`
 before the build, pin `42d92dc` — and the build still has no guard.
+
+## 2026-08-12 (d) — ADR-0108 closed: a recorded actual start is a scheduling floor (ADR-0391, v1.0.198)
+
+Branch `claude/polaris-data-date-fix-065mz7` from `main` b72f887. Target: **BAND 1 item 001** of
+`docs/PLAN/DEFINITION-OF-DONE-V2.md` — the engine understating a real slip, the one open item that
+made the tool report a number wrong in the direction that matters in a testimony context.
+
+**Reproduced first.** TP4 v1–v4 agree with their stored finishes; **v5 was 21 calendar days early**
+(engine 2026-06-26, stored 2026-07-17). Per-task diff located it at **UID 19**: `ActualStart
+2026-04-27`, but the pure forward pass scheduled it at its logic start **2026-01-26** — 91 days
+early — and the whole successor chain (21 → 24 → 25 → 26) came back with it. `cpm.py` had **zero**
+`status_date` references, as the audit said; but the data date turned out not to be the mechanism.
+
+**The operator interrupted, and was right.** Directive: establish whether TP4 needs regenerating to
+carry `Stop`/`Resume`, or whether TEST-PROJECTS.md's "MSP truth" needs re-deriving, *before*
+touching `cpm.py` — "attempting a CPM change against a fixture that can't express the input is how
+the first two attempts died." The first cut of the fix was reverted to pristine (`git checkout`,
+verified by grep) and the fixture question settled by measurement:
+
+* `tools/make_test_projects.py::_schedule()` does `t.start = st.started` — it **pins started tasks
+  at their actual dates** and its docstring asserts that is "exactly as MS Project would". So
+  reproducing v5's stored 07-17 with an actual-start floor was **circular on its own**.
+* **Marker census** (now the committed guard `tests/engine/test_fixture_provenance.py`): Project2/5
+  + EVM1/2 carry `EarlyStart`/`EarlyFinish`/`LateStart`/`LateFinish`/`Critical` on every task and
+  `Stop`/`Resume` on 28/35/4/6. TP1/TP3/TP4 carry **ZERO** of all of them, no `SaveVersion`, no
+  `CreationDate`. The battery is generator output, not an MS Project export.
+* **Regenerating TP4 with `Stop`/`Resume` would change no number**: ADR-0309's floor fires only on
+  `resume > stop`, and MS Project writes `resume == stop` for contiguous progress. The input this
+  fix reads is `ActualStart`, which the battery *does* carry.
+
+**The corroboration already existed, uncross-referenced.** `docs/FUSE-VALIDATION.md` records the
+operator's **Acumen Fuse** run over all 14 test projects; Fuse's computed finish for TP4 v5 is
+**2026-07-17**. MS Project rescheduled the XML on import, the operator saved the `.mpp`, Fuse read
+it. Generator and licensed reference tool agree — **the engine was the outlier**. The real doc
+defect was that neither TEST-PROJECTS.md's caveat nor the old guard pointed at that Fuse run, so
+the committed XML read as if it were itself an MS Project oracle. Both now cross-reference it.
+
+**The fix.** `_actual_start_bounds` floors a started task at its recorded start,
+`es = max(logic_es, offset(actual_start))`, in both forward-pass branches. A stored-date **read**,
+the third of the family with ADR-0034 and ADR-0309 — not the data-date **inference** ADR-0108
+reverted twice. A floor, never a pin, so it can only push work later; MSO/MFO pins keep priority.
+Floored UIDs go on a **new** `CPMResult.actual_start_driven`, deliberately NOT `date_driven` — that
+tuple drives a CONCERN telling the analyst to tie the activity into the network, which would be a
+false manipulation signal on every progressed schedule (724 activities on the reference file).
+
+**Measured against the real oracles.** Fuse agreement **4/5 → 5/5** on TP4; **TP1's −1-day gap
+closed too** (09-16 → 09-17). Both now ASSERTED in `test_fuse_reference.py` rather than excused;
+TP3's −5d stays open. **No project finish moved on any genuine MSPDI golden.** Engine-vs-MSP
+`EarlyFinish` disagreements **132 → 117**, **zero** engine-later. Only 2 activities floor on each
+of Project2/5, 0 on EVM1/2.
+
+**ADR-0108's headline case is misattributed — recorded, not fixed.** EVM2's residual is described
+there as in-progress data-date behaviour, but **all six divergent activities are 0% complete with
+no actuals**. The calendar has a lunch break (08:00–12:00, 13:00–17:00) and the chain diverges at
+UID 23, duration `PT12H`: engine 12:00, MSP 17:00, half-day propagating. That is DoD item 050's
+sub-day / segmented-calendar class. Why MSP spans a 12-hour duration across three days is **not yet
+known** and is named as unexplained rather than smoothed over. ADR-0108 now carries a
+superseded-by pointer that corrects both its decision and its diagnosis.
+
+**Verification.** Mutation battery **7/7 caught**, controls green, md5-verified restores (engine:
+delete the floor → 8 failures; read `task.start` instead of `actual_start` → 1; merge into
+`date_driven` → 2; drop the `> es` guard → 2. provenance: battery gains `EarlyFinish` → 1; loses
+`ActualStart` → 1; golden loses its computed schedule → 1). `mypy --strict` clean over 149 files —
+and it caught a real defect, `started` bound as both `int` and `datetime` in one scope. `ruff check
+.` clean whole-tree, `ruff format --check` 976 files, bandit exit 0, battery 73/73, installer 52/52,
+`pytest -m parity` green, full suite green.
+
+**The mpxj shallow-clone trap FIRED for real.** The container clone was shallow and the pin
+resolved to **79865bc** instead of the true **42d92dc** — caught by diffing against `origin/main`'s
+committed installers, fixed with `git fetch --unshallow` + rebuild. A second trap rode with it:
+piping `build_installers.py` into `head -3` SIGPIPE-killed the build after three files, leaving the
+`.ps1` set correct and `.sh`/`.command` stale; all nine pins are now verified identical. **DoD item
+117 (a shallow-clone guard in the build) is no longer theoretical** — it has now cost real time.
+
+Superseded `tests/engine/test_data_date_finish_gap.py` (it pinned the GAP) with
+`tests/engine/test_progressed_finish_fidelity.py` (it pins the AGREEMENT, against Fuse). The
+"As-scheduled (stored dates)" forecast method stays: a completed task's actual **finish** is still
+not anchored, which is the deliberate remaining half of ADR-0391.
+
+**Late finding — the gzipped goldens, and the regression we accepted.** The first blast-radius
+sweep globbed `tests/fixtures/**/*.xml` and so MISSED every `.mspdi.xml.gz` golden — including
+`Large_Test_File`, the operator's primary 2,126-activity reference. Measured before/after against
+MSP's own `EarlyFinish`: **Large_Test_File 826 → 164** disagreements with understatement **813 →
+138** (finish unchanged, −1d vs MSP), and `Large_Test_File_Leveled` 863 → 201. That is the "724
+completed tasks, median 1458 calendar days early" defect the cpm docstring has carried for months.
+The cost: `Hard_File_updated`'s project finish moves +21d → +29d from MSP's stored finish and
+`updated2` +20d → +35d. An **incomplete-only** floor was measured as the alternative — it keeps
+every Fuse win and spares `updated2`, but Large_Test_File stays at **826 → 826**, because the whole
+gain lives in the COMPLETED tasks. Accepted with the operator's decision, on three grounds: the
+Hard_File family was already +19..+42d off before this change, the drift is in the SAFE (later)
+direction, and the cause is the named remaining half (start anchored, finish still
+`start + duration`, so completed work that ran SHORT overshoots).
+
+Five test modules moved with it and each was re-verified rather than re-fitted: the 188→187
+counterfactual **+21 → +15 wd** at three sites, the `/evolution` + `/volatility` byte-frozen
+payloads (with `/driving-path`'s unchanged pair as the control), the brief's finish table
+(2026-06-26 → 2026-07-17), and `test_path_options`'s ADR-0251 divergence demonstrator, which moved
+UID 67 → 70. UID 67 stopped diverging *because* the floor anchors its path's started work —
+dropping a constraint cannot pull work earlier than the date it actually began — and 33 Project5 /
+39 Project2 targets still diverge, so the ADR-0251 contract holds; the test now asserts both facts.
+**Lesson: a fixture sweep's GLOB is part of its claim** — the same failure family as "a sweep's
+population/pattern is part of its claim", and it hid the single largest effect of the change.
+
+## 2026-08-13 — full-repo audit: the approved-gateway class enters Band 1 (v1.0.199)
+
+Branch restarted from `main` cacd769 after #578 squash-merged (`git fetch --prune` + `checkout -B`).
+An **audit session**, run under ADR-0240's protocol: seven parallel dimension readers over the whole
+repo (Law-1/egress · AI banner truth · engine/parity · product-doc truth · state-docs/ADR · tests &
+guards · packaging/deps/CI), each dimension's findings re-verified by an adversarial agent instructed
+to REFUTE, then reconciled by the lead against code evidence. **57 findings — 37 CONFIRMED, 20
+OVERSTATED-and-narrowed, 0 refuted.** The verifiers narrowed a fifth of the output, which is why they
+are run.
+
+**The headline: POLARIS is running against a NASA-approved AI gateway and the repo had no record.**
+The operator pointed the tool at `https://proxy.fast.luna.nasa.gov` /
+`claude-opus-4.8-thinking-itar` on their own Windows machine; a separate assistant session patched
+`ai/backend.py`, `web/app.py`, `web/settings.py` and added a hostname allowlist entry **in that local
+install**. It works. **None of it is in this repository** — zero hits for `POLARIS_GATEWAY` /
+`luna.nasa.gov` / `opus-4.8` across `src/`, `tests/`, `tools/`, `installer/`. Written up anchor by
+anchor in the new `docs/PLAN/APPROVED-GATEWAY-INTEGRATION.md`.
+
+**The critical finding — the Law-1 guarantee is one unpinned frozenset.** Every locality check
+funnels through `net_guard.py:127` `_LOOPBACK_HOSTNAMES`. No test pins its contents. An agent
+EXECUTED the widening in memory (no repo file touched): adding the gateway hostname left **226**
+guard/AI/air-gap/startup tests green, and a second agent reproduced it at **854**. The suites pin
+only sampled negatives (`8.8.8.8`, `evil.com`, …), so a *named* allowlist entry is invisible to all
+of them. The exact change made on the operator's machine is undetectable by CI, by review, or by a
+future audit reading a green suite.
+
+**The design defect that caused it.** There is no working gateway path: `route_backend` accepts a
+`cloud_backend` no production caller supplies, `ai/cloud.py` does not exist, yet `settings.py:449`
+still offers "Cloud (UNCLASSIFIED only)". The only route that works is widening the loopback
+validator — which silently re-labels a remote host as local everywhere at once. An architecture that
+offers no legitimate path to a lawful need gets the dangerous path taken.
+
+**Why the banner lies.** `route_backend` hands the literal "Local-only — no data leaves this
+machine." to BOTH local paths with no classification check and no endpoint inspection; `banner_for`
+is config-derived and `chrome.py:175` renders that, so a DOWN gateway still shows as up.
+`route_backend`'s own Banner is dead code; `is_local` is a hardcoded constant nothing reads. Six
+user-visible claims plus four i18n translations are affected, and **two print inside exported
+exhibits** (`ai/brief.py:625`, `web/sra.py:1076`).
+
+**The scoping correction the adversarial pass forced, and it matters:** nothing in THIS repo
+falsifies those sentences. The shipped build's validators hold, so the claims are true *as shipped*;
+they are false only of a **patched install**. "The docs are false" was the overstatement; "the docs
+are unconditional where they must be conditional" is the finding.
+
+**Shipped code changed — and all of it was my own ADR-0391 defect.** Three user-visible strings still
+called the CPM finish "pure-logic", which the actual-start floor made false: `engine/forecast.py:85`
+(the /forecast basis line), `web/forecast.py:219`, `web/chrome.py:470`. Fixed. The ~15 other
+`pure-logic` hits describe **float/critical** basis, which ADR-0391 did not touch — deliberately left
+alone after reading each in context. No test asserted the three phrases and the oracle carries zero
+/forecast labels, so the blast radius was small.
+
+**No ADR was opened.** The audit's recommendation is either to delete the dead cloud option or to
+build a `GatewayBackend` — an architecture-and-accreditation decision belonging to the operator. It
+is queued as DoD **001c (`human`)**; the next session opens ADR-0392 once the operator picks. DoD item
+**001 is marked CLOSED** by ADR-0391, with its row kept because the disproved diagnosis is part of the
+record, and three new Band-1 items (001a/001b/001c) added.
+
+Also confirmed and queued: `actual_start_driven` is computed but consumed nowhere in `src/`;
+ADR-0391's own-calendar floor branch is behaviorally unguarded (deleting it leaves the engine suite
+AND the parity gate green); `mpxj_ref()` still has no shallow-clone guard and its test checks only
+40-hex shape; the pre-commit guard has no image detector against 120 tracked PNGs; 22 playwright
+modules hard-pin a chromium build number; FINAL-REPORT overclaims on parity and on "No data
+off-machine"; 8 stale remote branches 148-611 commits behind.
+
+## 2026-08-13 — The Ask panel could not see the workbook (ADR-0392, v1.0.200)
+
+Branch `claude/polaris-gateway-handoff-ggy2h9` from `main` **a19b969**. An **operator-reported
+defect** session, not the planned Band-1 gateway work — Band 1 (001a/001b/001c) is untouched and
+still first in the queue.
+
+**The report.** The operator loaded **31 `.mpp` versions of one project** and asked the Ask panel to
+read the S-curve across all 31 and say whether the project is improving. The model answered that it
+could see "only two file versions, not 31" and "no cumulative-progress time series". Two more asks
+rode with it: remove the question-box character limit, and make the results exportable to Excel.
+
+**The diagnosis — the model was right about its evidence.** Measured before any change, on a
+synthetic 31-version workbook through the exact `build_workbook_fact_sheet` path `POST /api/ask`
+takes: **23 facts, exactly ONE of which named more than one version**, zero carrying a per-version
+series of any kind, zero stating the loaded-version count. The one multi-version fact was the
+briefing's "How to Verify Every Number" boilerplate, which lists the file names inside a
+verification *procedure*, not as data. Everything substantive came from `build_briefing` (subject =
+NEWEST version) and `detect_manipulation` / `compute_path_counterfactual` (explicitly the latest
+PAIR). So "two file versions, no cumulative-progress series" was an accurate description of the
+evidence. The files were loaded, parsed and solved throughout. The S-curve was never missing either:
+`engine/s_curve.py` has computed per-version curves since `/scurve` shipped — nothing routed them to
+the Q&A.
+
+**Shipped (ADR-0392).** `engine/version_series.py` (new) reduces every loaded version to one
+comparable row — its S-curve point at ITS OWN data date plus its schedule-logic finish (CPM), with
+the mechanical first→last gap movement and per-step narrowed/widened/unchanged counts.
+`ai/version_facts.py` (new) turns that into four cited facts (population / S-curve series / trend
+verdict / finish series) inserted into `build_workbook_fact_sheet` behind the frame fact.
+`CitedStatement.pinned` keeps them ahead of the ranked evidence and out of reach of the 12-shown /
+48-to-the-model caps — overlap ranking is right for evidence and wrong for the population frame, and
+a question phrased without the series facts' words would otherwise reintroduce the exact defect.
+Both `question.strip()[:500]` truncations and `maxlength=500` are gone (textarea; Enter sends,
+Shift+Enter newlines; no replacement cap, empty-question 422 unchanged). `GET /export/{fmt}/ask`
+renders the latest exchange as three sheets — Answer / Cited facts / Citations — in xlsx and docx,
+off `SessionState.last_ask`; the links stay hidden until an answer exists, the driving-path result
+records the same way, and with no live model the Answer cell states WHY it is empty.
+
+**The design point worth carrying.** `compute_version_series` **recomputes** each version's S-curve
+point rather than reading `compute_s_curve`, because the animated curve's shared month axis is
+capped at 60 months and sheds the oldest months on a long programme — a version whose data date
+lands in a shed month has `status_index is None`, so 31 monthly updates over a multi-year programme
+silently lose their early versions from any series read off that axis. The two paths are REQUIRED to
+agree wherever the animated curve is readable (`_cumulative_pct` folds pre-window finishes into its
+running count, so a month's value is independent of where the axis starts) and
+`test_matches_the_s_curve_at_every_on_axis_status_month` pins it, mutation-proved with `<=` → `<`.
+One definition of "the S-curve", two evaluation paths; the alternative is the page and the fact base
+quoting different numbers for the same curve.
+
+**The vacuity that test caught first.** Its synthetic data dates sat outside golden Project5's own
+window (2026-03 → 2028-01), so every version was off-axis and the equivalence loop iterated ZERO
+times while the test reported green. The `compared >= 2` guard is the only reason that surfaced.
+
+**Verified.** Full gate green (ruff whole tree, ruff format, mypy strict 151 files, bandit exit 0,
+node --check on every vendored JS), and `pytest -m parity` green (52 passed). New tests, counted by
+collection: `tests/engine/test_version_series.py` (14), `tests/ai/test_version_facts.py` (12),
+`tests/web/test_ask_panel.py` (13) = **39**. **Five mutations run and reverted** to prove they can
+fail: cumulative `<=`→`<`; series facts not inserted; pinning disabled in both selectors; the
+exchange not recorded; the empty population reporting 0.0 instead of unreadable. `tests/guards/render_oracle_labels.txt` regenerated —
++14 labels, exactly the two new routes across seven stages, nothing else moved.
+## 2026-08-13 (c) — QC-1 / QC-2 become binding working rules (ADR-0393, v1.0.200)
+
+Operator directive: make two obligations mandatory for all future sessions, no exceptions — (1) a
+pass/fail check must be built and run in a sandbox to try to refute a claim BEFORE any change,
+conclusion or document update is reported; (2) read everything, skip nothing, assume nothing, verify
+everything, and if an error is found apply (1) before correcting it.
+
+**Where they went and why.** `CLAUDE.md` gains a new section, **"The two non-negotiable working
+rules"**, immediately after the two product laws and at the same standing. The pre-existing
+"READ EVERYTHING, ASSUME NOTHING, VERIFY EVERYTHING" was a **trailing sentence inside the ADR-0240
+section** — placement that predicted its fate, since a rule that is a footnote inside another rule
+reads as commentary. It is **promoted, not duplicated**: that paragraph now points at QC-2 and notes
+that ADR-0240's "no finding is reported until the lead re-verifies it" is QC-1 applied to
+multi-agent work.
+
+**The laws keep their numbering, deliberately.** "Law 1"/"Law 2" appear in **110 source and test
+files**, and "the two non-negotiable laws" in five other docs; renumbering to four invalidates all of
+it for no gain. The two kinds are genuinely different — laws constrain the **artifact**, working
+rules constrain the **method**. Naming checked for collisions before use: `QC-1`/`QC-2` returned 0
+hits and match the existing `qc-checker` agent. **`falsification` was rejected on evidence** —
+`falsify`/`falsified`/`falsifying` are banned accusatory terms in `ai/citations.py`'s figure gate,
+and TP4's planted manipulation is literally a "falsified baseline".
+
+**The rules were applied to their own creation, and caught me.**
+1. `tests/test_standing_rules.py` was written FIRST against a `CLAUDE.md` that did not contain the
+   rules, and **observed to fail** — 3 substantive assertions red, 2 controls green, so the failure
+   was real rather than vacuous.
+2. Rules written → green.
+3. **The mutation battery found a defect in my own guard.** Two mutations ESCAPED: stripping
+   `sandbox` and `refute` from QC-1's binding sentence still passed, because both words survived in
+   QC-1's bullet list; and softening "MUST be observed to FAIL" still passed, because the bare token
+   `fail` matched "never failed" further down the section. The clause checks were **file-global, not
+   scoped to each rule's own section** — a census can be exact and still not be membership.
+4. Guard hardened — `_rule_section()` slices each rule from its heading to the next, and the
+   red-before-green pin moved from the token `fail` to the phrase `observed to fail`. Battery
+   re-run: **12/12 caught by name**, control green, `CLAUDE.md` md5-identical after every restore.
+
+Battery coverage: delete QC-1 · delete QC-2 · bury the section heading · comment a rule out · soften
+the mandatory language to advice · strip sandbox/refute from the binding sentence · drop
+red-before-green · drop the mutation obligation · drop the UNVERIFIED-disclosure obligation · drop
+the QC-2 → QC-1 interlock · synonym-swap the red-before-green phrase.
+
+**Deliberately NOT done:** no hook enforces QC-1 mechanically. A hook cannot judge whether a check
+was *capable of refuting* its claim, and a mechanical proxy for that judgement would be theatre. The
+rule is enforced by working discipline and pinned against silent deletion — the honest boundary of
+what automation can do here.
+
+No shipped code changed by this session (`src/` untouched), so no version bump and no wheel/installer
+rebuild was required of it; the version is **v1.0.200**, inherited by merging #580.
+
+**The ADR-number trap fired, and it was my error.** I checked `docs/adr/` for the next free number
+against my LOCAL tree without re-fetching `origin` first. PR #580 ("The Ask panel could not see
+the workbook") merged at 12:51Z and took **ADR-0392** and **v1.0.200**. It surfaced only because a
+502 on PR creation sent me to list the repo's PRs, where I read #580 — i.e. luck, not process.
+Mine renumbered **0392 → 0393**, `origin/main` merged in (four state-doc conflicts resolved so
+BOTH sessions' content survives: #580's handoff status archived rather than dropped, both
+SESSION-LOG entries kept chronologically, both Part VIII lessons kept newest-first, and the
+kickoff carries the Ask-panel context alongside the new rules). The gateway ADR is now **0394**.
+The standing rule already said *fetch before taking an ADR number, and again before committing* —
+the first half was done against a stale local tree, which is exactly the failure QC-2 names.

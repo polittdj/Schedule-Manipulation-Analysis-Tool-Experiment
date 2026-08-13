@@ -1,157 +1,93 @@
-# Handoff — 2026-08-12 (c) (phase 4 slice 25: the LAST page family out; ADR-0390; v1.0.197)
+# Handoff — 2026-08-13 (c) (QC-1 / QC-2 become binding working rules; ADR-0393; v1.0.200)
 
-> ## STATUS (current) — **MERGED.** #575 (slice 25) and #576 (probe fixture · SRA-vs-SSI
-> measurements · Definition of Done v2 · the parity-oracle fix) are both in `main` at **b72f887**,
-> all CI green. The branch has been restarted from the new `main`. **Read
-> `docs/PLAN/DEFINITION-OF-DONE-V2.md` before planning anything** — the operator has declared a
-> second finish line and made all **117** items REQUIREMENTS ("I don't want to skip anything"),
-> banded by how wrong the tool is rather than by effort. The old standing queue is superseded.
+> ## STATUS (current) — **pushed, draft PR open** on `claude/polaris-data-date-fix-065mz7`,
+> branched from `main` **a19b969**, then **merged `origin/main` ff11a7b** when #580 landed
+> mid-session. Highest ADR now **0393**. **No shipped code changed by THIS session**
+> (`src/` untouched) — the version is **v1.0.200**, inherited from #580, and no wheel/installer
+> rebuild was required of me. SCHEMA stays 2.11.0.
 >
-> Landed after the slice-25 text below: **(a)** `docs/PLAN/SRA-VS-SSI-LARGE-TEST-FILE2.md` — two of
-> the operator's three SRA complaints REVERSE on measurement (our Mean/StdDev are within 3 days and
-> 3.4% of SSI's OWN exported distribution; the sensitivity VALUES match to one decimal) while the
-> third is real and under-reported (the tornado mislabels risk drivers with their host task's name;
-> the run is ~2.9 min with **63% of the work provably irrelevant** to the focus event).
-> **(b)** The Negative-Float probe fixture + guard, awaiting ONE operator Fuse run.
-> **(c)** A parity-oracle defect fixed: `test_sra_ssi_oracle_uid152.py` chose its input with
-> `sorted(glob(...))[-1]`, so the operator's second SSI upload silently re-pointed every assertion
-> at a different distribution and reported as a numeric regression. Pinned by name now.
+> ## THE ADR-NUMBER TRAP FIRED — and it was my error, not bad luck
+> I checked `docs/adr/` for the next free number against my LOCAL tree and did **not** re-fetch
+> `origin` first. PR **#580** ("The Ask panel could not see the workbook") merged at 12:51Z and
+> took **ADR-0392** and **v1.0.200**. Caught only because a 502 on PR creation made me list the
+> repo's PRs and read #580. Mine renumbered **0392 → 0393**; the gateway ADR the last handoff
+> reserved is now **0394**. The standing rule already said *fetch before taking an ADR number,
+> and again before committing* — I did the first check against a stale local tree, which is the
+> same failure QC-2 exists to prevent. Both halves of that rule mean `git fetch origin` FIRST.
 >
-> (historical, slice 25) — originally pushed as a draft PR on `claude/polaris-settings-extraction-kvhryw`
-> (this container's designated branch). It started AT `main` **c03bf28** — #574 had already
-> squash-merged, so no restart was needed. **Shipped code changed** — version bumped
-> **v1.0.196 → v1.0.197** BEFORE the suite; wheel + nine installers rebuilt once after the last
-> code change (SCHEMA stays 2.11.0). Highest ADR now **ADR-0390** (re-fetched before numbering
-> AND before committing).
+> ## What landed: two standing WORKING RULES, at the same standing as the two laws
+> `CLAUDE.md` gains **"The two non-negotiable working rules"**, placed immediately after the two
+> product laws. Operator directive, binding on every session, **no exceptions**:
 >
-> **Slice 25: the `settings` family → `web/settings.py` (525 lines), TWELVE names / 437 ast
-> lines, ZERO forced descents.** `app.py` **8,482 → 8,037** wc-truth (17,197 when phase 3 began).
-> `LAYER_ORDER` `… → volatility → settings → app`; `settings.py` joins pyproject's E501 list,
-> `EXTRACTED`, `LAYER_ORDER`, `VIEW_MODULES` and BOTH whole-view-layer guard tuples.
+> * **QC-1 — Prove or refute it before you report it.** Before any change is made, before any
+>   conclusion is drawn, and before any document is updated: build an executable **pass/fail**
+>   check, run it in a **sandbox**, and use it to try to **REFUTE** the claim — *before the result
+>   is reported*. Sub-obligations: **red before green** (the check must be OBSERVED TO FAIL) ·
+>   executable beats inspectional · sandbox, never mutate the instrument · **prove the check has
+>   teeth by mutation** · when a check is genuinely impossible, mark the claim **UNVERIFIED** in the
+>   deliverable rather than assert it silently · an oracle must be independent of what it judges.
+> * **QC-2 — Read everything, verify everything.** Read everything, skip nothing, assume nothing,
+>   verify everything — documentation, code, comments, tests, config, instructions, prior sessions'
+>   claims, and `CLAUDE.md` itself. **If an error is found, QC-1 applies before the correction.**
+>   Sub-obligations: inherited claims are testimony, not evidence · know a number's provenance ·
+>   a config-derived claim describes intent, not behaviour · scope a finding before acting on it.
 >
-> **OUTSIDE THE FENCED `groups`, `app.py` NO LONGER HOLDS A PAGE FAMILY.** Phase 4's
-> page-family work is DONE. The monolith split's remaining work is not "another slice".
+> The old buried sentence ("READ EVERYTHING, ASSUME NOTHING, VERIFY EVERYTHING" — a trailing clause
+> inside the ADR-0240 section, which is why it was skipped) is **promoted, not duplicated**: that
+> paragraph now points at QC-2 and notes that ADR-0240's "no finding is reported until the lead
+> re-verifies it" is QC-1 applied to multi-agent work.
 >
-> ## THE FINDING — the record's 3 descent candidates were really 5, one hop further out
-> ADR-0389 asked slice 25 to test whether `settings`' three candidates are FORCED. Both halves
-> moved. The 7 movers and 347 ast lines reproduce EXACTLY (measured twice — ast, and
-> independently by awk). The candidate list does not: `_settings_body` calls `_second_backend`,
-> and `_second_backend` needs `_BACKEND_PROBE_TTL` and `_UseMarking`, both shared with the stayer
-> `_active_backend` in the IDENTICAL shape the record used to flag the other three. **The closure
-> had been taken to a fixed point of the MOVERS, not of the BLOCKERS** — and the second hop is
-> where a cut breaks: the recorded price would have produced a module that does not import, or a
-> `settings` → `app` cycle.
+> ## The laws keep their numbering — deliberate
+> "Law 1"/"Law 2" appear in **110 source and test files** and "the two non-negotiable laws" in five
+> other docs. Renumbering to four invalidates all of it for no gain, and the two kinds differ: the
+> **laws constrain the artifact**, the **working rules constrain the method**. Naming verified
+> collision-free; *falsification* was rejected on evidence — `falsify`/`falsified` are **banned
+> accusatory terms** in `ai/citations.py`'s figure gate and TP4's planted manipulation is literally
+> a "falsified baseline".
 >
-> **ZERO descents are forced.** AST scan over **32** modules — the 31 already-extracted view
-> modules (list read from `EXTRACTED`, never hand-typed) PLUS **`state.py`**, which is in
-> `LAYER_ORDER` but not `EXTRACTED` and is the BOTTOM layer, so a referrer there would force a
-> descent too — across FOUR channels (`ImportFrom` alias, `ast.Name`, `ast.Attribute.attr` for the
-> `app_mod._foo` reach, `ast.Constant` strings for `getattr` dispatch): **zero references to any of
-> the twelve**. Positive control `_e` = **29 of 32**, and all three misses (`ssi.py`,
-> `volatility.py`, `state.py`) are exactly the modules with no HTML — the control's shortfall is
-> EXPLAINED rather than tolerated. An adversarial verifier re-derived it over a superset (all **91**
-> names bound at `app.py` module level): also zero. `components.py` was
-> rejected on ITS OWN CHARTER (membership measured at 3+ families of shared PRESENTATION
-> primitives; AI-backend construction is neither), not on layering. Fenced `groups` (8 movers,
-> 430 ast lines) has zero overlap and zero blockers — placing `settings` directly below `app`
-> cannot force a descent when `groups` is eventually cut.
->
-> ## The oracle grew an EIGHTH stage: 948 → 1096
-> The probe ran TWICE against TWO instruments, so "dark" and "lit" are two measurements, not one
-> plus a story. **Probe A (committed 7-stage oracle): 7/12 render-proven, 5 DARK**, control
-> `_page` **263** decomposing as `[empty]` 29 + 6 × 39. One cause, not five: EVERY stage runs on
-> the shipped default `AIConfig`, so the corpus had never rendered a non-default backend, a
-> configured second model, an attached launcher manager, or any `OLLAMA_*` environment.
-> **`[aiconfig]`** is that render condition — every form key is one `update_settings` DECLARES,
-> `classification` stays CLASSIFIED, both endpoints stay loopback (**no egress**, Law 1), the
-> stage runs LAST, and `render()` now snapshots/restores `os.environ` so the mutation cannot
-> escape. **Probe B's control was a FORWARD PREDICTION** — 29 + 7 × 39 = **302** — and landed
-> exactly, 39 in the new stage. `_openai_or_none` then moves exactly ONE label,
-> `[aiconfig] GET /settings`, and nothing else. **`_UseMarking` and `_BACKEND_PROBE_TTL` stay
-> dark BY CONSTRUCTION** (a wrapper needing a live model; a cache TTL that cannot change bytes) —
-> unit-covered, reported as a NAMED GAP, not smoothed over.
->
-> ## The ADR-0297 monkeypatch trap FIRED — and the repoint is per CALL SITE, not per name
-> Sweep population **518** `.py` files (517 pre-cut) over the 25 names `settings.py` BINDS: 187
-> `X.setattr(mod, "name", …)` calls, **21 hits** → **14 repointed, 7 deliberately left alone**.
-> `_ollama_or_none` and `_second_backend` each appear on BOTH sides — patched then driven through
-> `/settings` the consumer MOVED; through `/api/ask` it did NOT. A name-keyed repoint would have
-> broken seven working tests while fixing fourteen. **The FIRST sweep was WRONG and the battery's
-> pre-mutation control caught it** — its regex anchored on `monkeypatch.setattr` while
-> `test_coverage_app.py` binds `mp = monkeypatch`, hiding FOUR sites; the battery's baseline went
-> RED before any mutation was applied. A sweep's PATTERN is part of its claim, like its population.
-> **Three of the fourteen would have passed SILENTLY**, so
-> the non-zero case was FORCED with counting spies: app-globals **0×** / settings-globals **1×**
-> on all three, and the control is the MIRROR IMAGE on the same name (`_active_backend`: **1× /
-> 0×**).
->
-> ## Verbatim text is not always verbatim behaviour
-> `_UseMarking` logs via `logging.getLogger(__name__)`. The line moves byte-for-byte; `__name__`
-> is not text, so the logger name follows the module (`web.app` → `web.settings`). Nothing
-> observes it (it fires only when a `record_use` hook raises); rewriting it to a literal would
-> trade a verbatim move for a hard-coded lie, so it moved as-is and is NAMED in the ADR. It is the
-> only module-identity-sensitive construct in the moved bytes — grep `__name__` / `__file__` /
-> `__module__` / `globals()` / `sys.modules` before claiming byte-identity means behaviour-identity.
+> ## The rules were applied to their own creation — including the part where it caught me
+> 1. `tests/test_standing_rules.py` written **FIRST**, against a `CLAUDE.md` without the rules, and
+>    **observed to fail**: 3 substantive assertions RED, 2 controls GREEN (so the failure was real,
+>    not vacuous). 2. Rules written → green. 3. **Mutation battery found a defect in my own guard**:
+>    two mutations ESCAPED — stripping `sandbox`/`refute` from QC-1's binding sentence passed
+>    because both words survived in its bullet list, and softening "MUST be observed to FAIL" passed
+>    because the bare token `fail` still matched "never failed". **The clause checks were
+>    file-global, not scoped to each rule's section** — a census can be exact and still not be
+>    membership. 4. Guard hardened (`_rule_section` per-rule slicing; phrase-level not token-level
+>    pins) and re-run: **12/12 caught by name**, control green, `CLAUDE.md` md5-identical after
+>    every restore.
 >
 > ## Verification
-> **1096/1096 byte-identical** pristine vs cut, `diff -r` itself SHOWN TO FAIL (one-byte append →
-> exit 1; md5-verified restore → exit 0) · reproducibility control on BOTH instruments (948/948,
-> 1096/1096) so the probe's zeros are real zeros · verbatim BY CONSTRUCTION (the moved text is a
-> byte slice of `app.py`, re-read FROM DISK and asserted present in `settings.py`; all 12
-> definitions asserted ABSENT from `app.py`) · **dropped imports ZERO** (`/api/ai/models` stayed
-> and still uses the backend classes) · determinism ×2 processes on BOTH trees, **0 flapping**, the
-> second pair reproducing byte-identity independently · **battery 6/6 caught BY NAME** (M6 caught by
-> BOTH repointed tests, so the repoint is proven to REACH the moved code; **M7 oracle-scored** — unit
-> selection rc=0 / zero named failures, oracle **8 differing labels**, matching the probe's own
-> independent count for `_ai_backend_explainer`) · `mypy --strict` clean over **149** files ·
-> `ruff check .` clean whole-tree · bandit exit 0 · `node --check` clean · corpus re-rendered AFTER
-> the battery, byte-identical to the pre-battery cut render.
+> Battery 12/12 (delete either rule · bury the heading · comment out · soften to advice · strip
+> sandbox/refute · drop red-before-green · drop mutation · drop UNVERIFIED · drop the QC-2→QC-1
+> interlock · synonym-swap the red-before-green phrase) · `ruff check .` clean whole-tree ·
+> `ruff format --check` clean · `mypy --strict` 149 files · bandit exit 0 · state-docs drift guard ·
+> full suite green.
 >
-> ## Next
-> **The page-family queue is EMPTY.** Two follow-ups this slice deliberately declined, both queued
-> rather than done: (1) **`web/backends.py`** — promote the five-name AI-backend kernel out of the
-> `settings` page module into its own module; layer-legal, more cohesive, and a SEPARATE
-> architectural decision that would have made neither reviewable if merged into this slice.
-> (2) **`_active_backend`** — route-reached only, so moving it is permitted, but it would widen the
-> monkeypatch trap across the seven call sites that currently still work; measured trade, declined.
-> Then the standing queue: **`mpxj_ref()` shallow-clone hardening** · stored-SRA-fields MSPDI
-> fixture · driving-corridor fixture · three page-lede-less pages · `/groups` Activities (ADR-0343)
-> · installers vs known-good constraints · P80/P90 residual · the doc-drift sweep
-> (`docs/PARITY-REPORT.md` still calls the reference .mpps git-ignored; `docs/FINAL-REPORT.md`'s
-> blanket "Exact match"; `LESSONS-LEARNED` Part VIII's 2026-08-10(e) straggler) · ~150 MB RSS per
-> loaded file · Phase 6 docs.
-> **Operator:** re-convert FX-03/04 + re-run Fuse · one Acumen run on a crafted sub-day-negative-
-> float schedule · license · branch-protection contexts · proprietary reruns · OR-04 · July mpp/
-> re-export decision.
+> ## Next — unchanged from #579, still Band 1 in dependency order
+> **001a** pin `net_guard._LOOPBACK_HOSTNAMES` / `_LOCAL_HTTP_SCHEMES` contents + mutation proof
+> (land FIRST, alone) → **001b** observed banner → **001c** operator's cloud/gateway decision, then
+> its ADR (**0394** now). Read `docs/PLAN/APPROVED-GATEWAY-INTEGRATION.md` first.
+> Then: `actual_start_driven` consumed nowhere · ADR-0391's own-calendar floor unguarded ·
+> `mpxj_ref()` shallow-clone guard (DoD 117) · pre-commit has no image detector vs 120 tracked PNGs
+> · 22 playwright modules pin a chromium BUILD NUMBER · FINAL-REPORT overclaims · 8 stale branches.
+> **Operator:** the 001c decision · FX-03/04 re-run · sub-day-negative-float Fuse run · license.
 >
 > ## Carried forward
-> ADR-0353..0390 closed — do not re-open. **The oracle is committed: import it, don't rebuild it.**
-> `python tests/web/oracle_corpus.py --out <dir>` with `PYTHONPATH=<tree>/src
-> SF_ORACLE_FIXTURES=<repo>/tests/fixtures`, against a pristine worktree and the cut tree, then
-> `diff -r` on the DIRECTORIES (filenames are LABEL-addressed). NEW lessons: (1) a closure is not
-> closed until it stops growing — iterate to a fixed point of the BLOCKERS and say which hop each
-> member arrived on; (2) relabelling a figure is not re-measuring it; (3) the monkeypatch repoint
-> is keyed on the CALLER, not the name, and the two sets share names; (4) verbatim text is not
-> always verbatim behaviour (`__name__`); (5) "what has the corpus NEVER rendered?" is now the
-> standing FIRST question — two consecutive slices found dark members with a whole-class cause;
-> (6) a control whose shortfall you can EXPLAIN beats a perfect one; (7) PREDICT the control, then
-> run it; (8) **never mutate an instrument a measurement is using** (the mirror of "never measure a
-> tree a battery is mutating" — editing `oracle_corpus.py` mid-probe changed the label set under a
-> running probe; it aborted cleanly, and the redo is why the before/after columns exist).
-> Standing traps unchanged (an instrument is not evidence until shown to FAIL · a probe's marker
-> must match the RETURN TYPE · a priced table is a snapshot · a control that names a VALUE beats
-> one that names a direction · `ast` col_offset is a BYTE offset · a census can be exact and still
-> not be membership · route-only referrers never force a descent · sweep by BARE NAME · a sweep's
-> POPULATION is part of its claim · a prefix that is a prefix OF ANOTHER FAMILY fuses two censuses
-> · the MPXJ pin drifts in a shallow clone · a parallel session can take your ADR number · never
-> MEASURE a tree a battery is mutating · a normalizer that fails silently is a flap factory ·
-> fingerprints carry their SCOPE · the installer lockstep guard makes the rebuild a PREREQUISITE of
-> the final suite · round-half-even 240→0 · MSPDI re-derives Duration · env-defect masquerade ·
-> named-failure rule · empty sweep needs a positive control · `grep -c` exits 1 on zero · B608
-> house nosec · pydantic 2.6 / fastapi 0.110.2 floors · five playwright-only failures pre-existing,
-> CI-invisible · scratchpad harnesses hardcode the repo root · `python -m pytest` prepends CWD to
-> `sys.path` and bare `pytest` does NOT · two ruffs on PATH, run `python -m ruff`). A number
-> written mid-session is not a measurement (wc decides).
+> ADR-0353..0393 closed — do not re-open. NEW lesson: **a standing rule is DATA, and unpinned data
+> is not a guarantee** — the same shape as the unpinned `_LOOPBACK_HOSTNAMES` frozenset, so the
+> rules that govern every session are now pinned like a security constant. Second: **scope a
+> substring assertion to the region that BINDS** — a global grep for a clause passes when the word
+> survives anywhere in the document, which is how two weakenings slipped through my first guard.
+> Standing traps unchanged (a fixture generated by a rule cannot validate that rule · the
+> corroborating oracle may already be in a doc nothing cross-references · an ADR's observation can
+> be right and its diagnosis wrong · a new disclosure needs its own channel when the existing one
+> carries a JUDGEMENT · a sweep's glob/population/pattern are part of its claim · `| head -N` can
+> SIGPIPE-kill a build mid-way · the MPXJ pin drifts in a shallow clone (FIRED) · never MEASURE a
+> tree a battery is mutating · never MUTATE an instrument a measurement is using · `grep -c` exits 1
+> on zero · two ruffs on PATH, use `python -m ruff` · `pytest -m parity` alone exceeds 900 s · the
+> container starts with NO deps installed · `git fetch origin` before taking an ADR number and again
+> before committing). A number written mid-session is not a measurement (`wc` decides).
 
 # (prior) handoffs — archived
 

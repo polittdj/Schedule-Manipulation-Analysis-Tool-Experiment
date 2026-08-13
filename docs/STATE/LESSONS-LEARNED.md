@@ -435,6 +435,177 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-08-13 (c) — a standing rule is DATA, and unpinned data is not a guarantee (ADR-0393)
+
+The operator made two working rules mandatory. Writing them taught two things, and the second one
+cost a redo.
+
+- **A standing rule is data, and unpinned data is not a guarantee.** Yesterday's audit found that
+  POLARIS's entire Law-1 locality guarantee rested on an unpinned frozenset — widening it left
+  226-854 tests green. A rule written only in prose has exactly that shape: load-bearing content
+  with nothing asserting it is still there, still mandatory, still un-softened. The pre-existing
+  "READ EVERYTHING, ASSUME NOTHING, VERIFY EVERYTHING" had been a trailing sentence inside another
+  section for months and was routinely skipped — not because anyone decided to skip it, but because
+  nothing made skipping it detectable. So the rules governing every future session are now pinned by
+  `tests/test_standing_rules.py` the way a security constant should have been.
+- **Scope a substring assertion to the region that BINDS.** The first version of that guard checked
+  the whole file for its required clauses. A mutation battery then walked straight past two real
+  weakenings: deleting `sandbox` and `refute` from QC-1's binding sentence passed because both words
+  survived in QC-1's own bullet list, and softening "MUST be observed to FAIL" passed because the
+  bare token `fail` still matched "never failed" further down. **A global grep proves a word exists
+  somewhere; it proves nothing about the sentence that carries the obligation.** Fix: slice each
+  rule from its heading to the next and assert within that slice, and pin phrases (`observed to
+  fail`) rather than tokens (`fail`). Same family as "a census can be exact and still not be
+  membership" and "a sweep's glob is part of its claim" — three instances now, all the same root:
+  **the shape of the search is part of what the search claims.**
+- **"Check the next free number" means check the REMOTE.** I read `docs/adr/` on my local tree and
+  took 0392. PR #580 had merged 0392 an hour earlier. The standing rule says *fetch before taking an
+  ADR number, and again before committing* — I satisfied the words and missed the point, because a
+  local listing answers "what did my tree have when I cloned it", not "what exists". It surfaced by
+  accident: a 502 on PR creation sent me to list the repo's PRs. **A uniqueness check against a
+  stale copy is not a uniqueness check** — the same shape as validating a rule with a fixture that
+  rule generated. Fetch, then read.
+- **Merging a parallel session is not a conflict to win.** Four state docs conflicted. Every one had
+  a correct resolution that kept BOTH sessions' work — their handoff status went to the archive
+  rather than the bin, both session-log entries survived in chronological order, both lessons
+  entries survived newest-first, and the kickoff carries their Ask-panel guidance next to my rules.
+  Taking "ours" wholesale would have silently deleted a merged session's durable record.
+- **What worked: writing the guard before the thing it guards.** The red phase was not ceremony —
+  it distinguished "3 assertions failed because the rules are absent" from "the file is missing and
+  everything fails vacuously", which is why two of the five tests were controls that PASSED in the
+  red phase. And the battery earned its keep immediately by finding a defect in the guard itself,
+  which is the whole argument for QC-1 in one paragraph.
+
+### 2026-08-13 (2) — the model was describing its evidence, and the evidence was two files
+
+An operator loaded 31 versions, asked the AI to read the S-curve across all of them, and was told
+the tool could see "only two file versions, not 31". Four lessons, and the first one is the trap.
+
+- **A model that says "I only see two files" may be reporting a fact about its evidence.** The
+  instinct — mine and the operator's — was that the loader had dropped 29 files. Measurement said
+  otherwise: 31 loaded, parsed and solved, and a fact base of 23 statements in which **exactly one**
+  named more than one version (a verification-procedure sentence that happens to list file names).
+  Everything else came from `build_briefing` (newest version) and the manipulation/counterfactual
+  facts (latest pair). The model's answer was an accurate description of its prompt. Read the prompt
+  before disbelieving the answer.
+- **A capability the TOOL has is not a capability the AI has.** `engine/s_curve.py` has computed
+  per-version cumulative curves since the `/scurve` page shipped. Nothing routed them to the Q&A,
+  and no test could notice, because every test asserted on what the fact base *contained* rather
+  than on what it *lacked*. Absence has no natural assertion site — you have to go and write one.
+- **Relevance ranking will drop the frame.** `relevant_facts`/`model_evidence` rank facts by
+  overlap with the question and truncate at a cap. That is exactly right for evidence and exactly
+  wrong for the fact that defines the *population*: a question phrased without the series facts'
+  vocabulary would rank them out, and the answer would then be confidently scoped to the wrong
+  universe — the original bug, reintroduced by the selector rather than by the builder. Population
+  frames need pinning, not ranking.
+- **Silent truncation is the defect, not the limit.** Both halves of this report are the same
+  failure. The question box cut at 500 characters and said nothing; the fact base covered two
+  versions and said nothing. Where a bound is genuinely needed (the 60-version render cap added
+  here), the output must *state* that it elided — a truncation the reader can see is a rendering
+  choice, one they cannot see is a lie by omission.
+- **A "no measurement" case must not render as a zero.** A version scoped to no activities came out
+  as `0% actual vs 0% planned, gap +0.0` — which reads as *exactly on plan* for a version that was
+  never measured at all. The two unreadable causes (no data date, no activities in scope) also have
+  to be told apart in the output, or the model conflates "we have no status date" with "the filter
+  emptied this version". Law 2's "—" never 0, at the fact boundary.
+- **And the near-miss that proves the discipline pays:** the new S-curve equivalence test passed on
+  its first run while comparing **zero** version pairs — its synthetic data dates sat outside the
+  golden project's own window, so every version was off the animated curve's axis and the comparison
+  loop never executed. Only the `compared >= 2` guard inside the test caught it. A loop-based
+  assertion needs a floor on its own iteration count, or "green" means "never ran".
+### 2026-08-13 — a guard is only as strong as the test that pins its DATA
+
+A seven-dimension audit with adversarial verification. Four lessons, and the first one is the most
+expensive thing this project has learned about its own safety story.
+
+- **A guard is only as strong as the test that pins its DATA.** POLARIS's entire Law-1 locality
+  guarantee funnels through one frozenset, `net_guard._LOOPBACK_HOSTNAMES`. The guard suites are
+  thorough about *behaviour* — they pin `8.8.8.8`, `example.com`, `10.0.0.5`, `evil.com` as rejected
+  — and pin the *contents* of the allowlist nowhere. So adding one hostname to it leaves **226**
+  guard/AI/air-gap/startup tests green (reproduced at **854** across a wider selection). Sampled
+  negatives cannot detect a named positive; only a closure pin on the set itself can. Anywhere a
+  security property reduces to a data literal, pin the literal.
+- **An architecture that offers no legitimate path to a real need will get the dangerous path
+  taken.** The operator had a lawful, NASA-approved requirement for a remote model. The repo's
+  `cloud` option is dead (`ai/cloud.py` absent, `cloud_backend` never supplied) while the settings
+  form still advertises it. The only route that actually works is widening the loopback validator —
+  the single change that silently re-labels a remote host as local everywhere at once. The tool
+  routed a legitimate need into its own worst failure mode. **A dead affordance is not neutral; it
+  is a signpost pointing at the hack.**
+- **A claim derived from CONFIG describes intent, not behaviour.** `banner_for(state.ai_config)`
+  renders what was configured; `route_backend`'s Banner — the one that knows what actually resolved
+  — is dead code. So the page can announce a gateway that is down, or announce local-only while data
+  leaves. Any attestation a user is meant to rely on must be derived from the resolved object, not
+  the requested one.
+- **Verify the SCOPE of a doc-truth finding before acting on it.** An agent reported "every product
+  doc states the no-egress guarantee unconditionally — the deployed instance falsifies all of them."
+  The adversarial pass narrowed it correctly: nothing in *this repo* falsifies those sentences,
+  because the shipped validators hold. They are false only of a **patched install**. "The docs are
+  wrong" and "the docs are wrong about a modified build" demand opposite fixes — the first says
+  rewrite, the second says make conditional. Running verifiers earned its keep here: they narrowed
+  20 of 57 findings and refuted none, which is the signal that the finders were aggressive and the
+  verification real.
+
+
+### 2026-08-12 (d) — a fixture generated by a rule cannot validate that rule (ADR-0391)
+
+The session closed ADR-0108 / DoD Band-1 item 001: the engine understated a real 21-day slip. Every
+lesson below cost something today.
+
+- **A fixture written by a rule cannot confirm that rule.** The first cut of the fix floored a
+  started task at its recorded `actual_start` and reproduced TP4 v5's stored `2026-07-17` exactly —
+  which felt like proof and was not. `tools/make_test_projects.py::_schedule()` does
+  `t.start = st.started`: it pins started tasks at their actual dates and its own docstring claims
+  that is "exactly as MS Project would". The fixture agreed because both sides shared a model. The
+  operator caught this before it landed. **Check where a fixture's numbers came from before
+  treating any of them as an oracle** — and prefer a marker census over an assumption: real MS
+  Project exports carry `EarlyStart`/`EarlyFinish`/`TotalSlack`/`Critical` on every task and
+  `Stop`/`Resume` on progressed ones; the synthetic battery carries **zero** of all of them. That
+  census is now a committed guard, `tests/engine/test_fixture_provenance.py`.
+- **The corroborating oracle may already be in the repo, in a doc nothing cross-references.**
+  `docs/FUSE-VALIDATION.md` had recorded the operator's Acumen Fuse run for months: Fuse's finish
+  for TP4 v5 is `2026-07-17`. The generator and a licensed reference tool agreed and the engine was
+  the outlier — the understatement was real all along. The doc defect was not a wrong number, it
+  was a **missing cross-reference**: TEST-PROJECTS.md's caveat and the old guard never pointed at
+  the Fuse run, so the committed XML read as if it were itself an MS Project oracle. **Before
+  concluding a claim is unsupported, grep for the artifact that would support it.**
+- **An ADR's observation can be right and its diagnosis wrong.** ADR-0108 saw a real gap and named
+  the data date as the cause. The mechanism was an ignored `ActualStart`; `cpm.py` never needed a
+  `status_date` reference at all. Worse, ADR-0108's own headline case (EVM2) has **no actuals** —
+  all six divergent activities are 0% complete, and the divergence is a sub-day duration on a
+  lunch-break calendar. **Re-derive a carried finding from measurement before implementing against
+  its description.** Two prior attempts implemented the description and were reverted.
+- **A new disclosure needs its own channel when the existing one carries a judgement.** Routing
+  floored actuals into `date_driven` would have been one line — and would have emitted "N scheduled
+  dates are not supported by logic … tie these activities into the network" for 724 activities of
+  ordinary reported progress. A *fact* and an *accusation* must not share a field.
+- **The MPXJ shallow-clone trap stopped being theoretical.** Previously logged as "harmless so far
+  — identical bytes at every candidate". Today the container clone was shallow, the pin resolved to
+  `79865bc` instead of `42d92dc`, and only a diff against `origin/main`'s committed installers
+  caught it. DoD item 117 (a shallow-clone guard in the build) has now cost real time; it should
+  stop being deferred.
+- **`| head -N` can SIGPIPE-kill a build mid-way.** Piping `build_installers.py` into `head -3`
+  terminated it after three of nine files, leaving `.ps1` regenerated and `.sh`/`.command` stale —
+  a *partially* rebuilt artifact set, which is worse than a failed build because it looks done.
+  Never pipe a generator through `head`; redirect to a file and read that.
+- **A fixture sweep's GLOB is part of its claim.** The blast-radius sweep globbed
+  `tests/fixtures/**/*.xml` and silently missed every `.mspdi.xml.gz` golden — including
+  `Large_Test_File`, the primary 2,126-activity reference, where the change's single largest effect
+  lived (826 -> 164 disagreements). The sweep looked exhaustive and was not. Same family as "a
+  sweep's population and pattern are part of its claim": **compressed and wrapped fixtures are still
+  fixtures**, and a glob that cannot see them under-reports by construction.
+- **Prefer the alternative you can measure over the one you can argue.** Choosing between the full
+  floor and an incomplete-only floor was settled in one run: incomplete-only keeps every Fuse win
+  and spares one golden, but leaves Large_Test_File at 826 -> 826, because the entire gain lives in
+  the COMPLETED tasks. No amount of reasoning about "which is more principled" would have produced
+  that number, and it inverted the intuition.
+- **What worked:** measuring against the oracle that can actually adjudicate. Once TP4 was ruled
+  out as self-confirming, the four genuine MS Project exports gave a directional signal no
+  synthetic file could — **132 of 132 per-task disagreements were engine-early**. One-directional
+  spread is a systematic defect; a modelling difference scatters both ways. That single number
+  justified the change more than any fixture match did.
+
+
 ### 2026-08-12 (c) — a closure is not closed until it stops growing (ADR-0390)
 
 Phase 4 slice 25 cut the **last page family** out of `app.py` (8,482 → 8,037): `settings`, into
