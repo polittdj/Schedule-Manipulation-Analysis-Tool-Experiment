@@ -213,7 +213,7 @@ def test_compare_orders_versions_by_data_date_not_load_order(client: TestClient)
 
 
 def test_settings_banner_classified_then_unclassified(client: TestClient) -> None:
-    assert "Local-only" in client.get("/settings").text  # CLASSIFIED default -> local banner
+    assert "no data leaves this machine" in client.get("/settings").text  # CLASSIFIED default -> local banner
     client.post(
         "/settings", data={"classification": "UNCLASSIFIED", "backend": "cloud", "model": "x"}
     )
@@ -221,7 +221,7 @@ def test_settings_banner_classified_then_unclassified(client: TestClient) -> Non
     assert "UNCLASSIFIED MODE" in body  # persistent banner names the external mode
     # an unknown classification falls back to the safe default
     client.post("/settings", data={"classification": "BOGUS", "backend": "null", "model": "x"})
-    assert "Local-only" in client.get("/settings").text
+    assert "no data leaves this machine" in client.get("/settings").text
 
 
 def test_session_wipe_clears_uploads(client: TestClient) -> None:

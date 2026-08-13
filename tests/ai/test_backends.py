@@ -207,7 +207,7 @@ def test_route_classified_refuses_cloud_fails_closed() -> None:
         cloud_backend=_FakeCloud(),
     )
     assert be.name == "null" and banner.cloud_active is False
-    assert "Local-only" in banner.text
+    assert "no data leaves this machine" in banner.text
 
 
 def test_route_unclassified_cloud_has_banner_naming_endpoint() -> None:

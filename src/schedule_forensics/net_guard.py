@@ -245,3 +245,53 @@ def is_local_http_endpoint(endpoint: str) -> bool:
     """
     parsed = urlparse(endpoint.strip())
     return parsed.scheme in _LOCAL_HTTP_SCHEMES and is_loopback_host(parsed.hostname or "")
+
+
+#: Hosts POLARIS is permitted to send schedule facts to. **This list IS the authorization.**
+#:
+#: Adding an entry is a security decision, not a convenience. Every host here must be backed by
+#: a written authorization from its operator naming: (a) the data classifications it is
+#: accredited for, (b) whether it logs or retains prompt content, and (c) which models it
+#: serves. POLARIS cannot verify any of that at runtime — it repeats what this list asserts.
+#:
+#: Exact hostnames only. Wildcards are deliberately unsupported: a pattern like
+#: ``*.amazonaws.com`` would readmit most of the internet.
+APPROVED_GATEWAY_HOSTS: dict[str, frozenset[str]] = {
+    # host                          accreditation labels recorded for it
+    "proxy.fast.luna.nasa.gov": frozenset({"itar", "cui"}),
+}
+
+#: Environment variables carrying the approved-gateway configuration. Deliberately environment
+#: only — never a settings-form field, never persisted in POLARIS's saved config — so an
+#: operator cannot type an arbitrary URL into the UI and no credential lands in saved state.
+GATEWAY_ENDPOINT_ENV = "POLARIS_GATEWAY_ENDPOINT"
+GATEWAY_MODEL_ENV = "POLARIS_GATEWAY_MODEL"
+GATEWAY_API_KEY_ENV = "POLARIS_GATEWAY_API_KEY"
+
+#: Only TLS. An approved endpoint reached over plaintext http is not approved.
+_APPROVED_SCHEMES = frozenset({"https"})
+
+
+def is_approved_gateway_endpoint(endpoint: str) -> bool:
+    """Return ``True`` iff ``endpoint`` is an ``https`` URL on an allowlisted approved host.
+
+    Both the scheme and the exact hostname must match. Hostname comparison is case-insensitive
+    and ignores any port, userinfo or path — only the host decides.
+
+    Note on hosts-file / DNS spoofing: this check pins the NAME, and TLS certificate validation
+    (performed by urllib's default context) pins the identity behind that name. Neither alone is
+    sufficient; together they are what stops a redirected name from receiving schedule data.
+    """
+    parsed = urlparse((endpoint or "").strip())
+    if parsed.scheme not in _APPROVED_SCHEMES:
+        return False
+    host = (parsed.hostname or "").strip().lower()
+    return host in APPROVED_GATEWAY_HOSTS
+
+
+def approved_gateway_accreditations(host: str) -> frozenset[str]:
+    """Accreditation labels the allowlist records for ``host`` (empty if not allowlisted).
+
+    These are an organizational ASSERTION recorded in code, not a runtime verification.
+    """
+    return APPROVED_GATEWAY_HOSTS.get((host or "").strip().lower(), frozenset())

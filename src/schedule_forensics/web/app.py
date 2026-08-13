@@ -656,6 +656,7 @@ from schedule_forensics.web.settings import _RUNTIME_STATUS_NOTES as _RUNTIME_ST
 from schedule_forensics.web.settings import _ai_backend_explainer as _ai_backend_explainer
 from schedule_forensics.web.settings import _ai_runtime_note as _ai_runtime_note
 from schedule_forensics.web.settings import _ai_status_note as _ai_status_note
+from schedule_forensics.web.settings import _gateway_or_none as _gateway_or_none
 from schedule_forensics.web.settings import _model_installed as _model_installed
 from schedule_forensics.web.settings import _ollama_or_none as _ollama_or_none
 from schedule_forensics.web.settings import _openai_or_none as _openai_or_none
@@ -834,6 +835,7 @@ def _active_backend(state: SessionState) -> AIBackend:
         null_backend=NullBackend(),
         ollama_backend=_ollama_or_none(state.ai_config),
         openai_backend=_openai_or_none(state.ai_config),
+        gateway_backend=_gateway_or_none(state.ai_config),
     )
     hook = state.ai_use_hook
     if hook is not None and backend.name == "ollama":

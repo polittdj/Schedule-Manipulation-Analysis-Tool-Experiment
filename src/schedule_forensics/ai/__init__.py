@@ -14,6 +14,7 @@ from schedule_forensics.ai.backend import (
     AIConfig,
     Banner,
     Classification,
+    EgressClass,
     banner_for,
     route_backend,
 )
@@ -25,6 +26,7 @@ from schedule_forensics.ai.citations import (
     preserves_figures,
     reattach,
 )
+from schedule_forensics.ai.gateway import ApprovedGatewayBackend, gateway_config_from_env
 from schedule_forensics.ai.narrative import build_narrative
 from schedule_forensics.ai.null import NullBackend
 from schedule_forensics.ai.ollama import OllamaBackend
@@ -33,9 +35,11 @@ from schedule_forensics.ai.openai_compat import OpenAICompatBackend
 __all__ = [
     "AIBackend",
     "AIConfig",
+    "ApprovedGatewayBackend",
     "Banner",
     "CitedStatement",
     "Classification",
+    "EgressClass",
     "Narrative",
     "NullBackend",
     "OllamaBackend",
@@ -44,6 +48,7 @@ __all__ = [
     "assert_all_cited",
     "banner_for",
     "build_narrative",
+    "gateway_config_from_env",
     "preserves_figures",
     "reattach",
     "route_backend",

@@ -47,6 +47,7 @@ from collections.abc import Callable
 from schedule_forensics.ai import (
     AIBackend,
     AIConfig,
+    ApprovedGatewayBackend,
     NullBackend,
     OllamaBackend,
     OpenAICompatBackend,
@@ -55,6 +56,23 @@ from schedule_forensics.ai import (
 from schedule_forensics.web.chrome import _e
 from schedule_forensics.web.components import _user_tip
 from schedule_forensics.web.state import SessionState
+
+
+def _gateway_or_none(config: AIConfig) -> ApprovedGatewayBackend | None:
+    """The approved-gateway backend, or None when not selected/configured/allowlisted.
+
+    Endpoint, model and credential come from the environment (POLARIS_GATEWAY_*), never from
+    the settings form — so no arbitrary URL can be typed in and no credential is persisted.
+    Construction raises CUIEgressError unless the endpoint is an https URL on a host in
+    net_guard.APPROVED_GATEWAY_HOSTS; that exception is swallowed here and routing falls
+    closed to Null.
+    """
+    if config.backend != "gateway":
+        return None
+    try:
+        return ApprovedGatewayBackend(timeout=config.gen_timeout)
+    except Exception:
+        return None
 
 
 def _ollama_or_none(config: AIConfig) -> OllamaBackend | None:
@@ -348,6 +366,7 @@ def _settings_body(state: SessionState, runtime_note: str = "") -> str:
         null_backend=NullBackend(),
         ollama_backend=_ollama_or_none(cfg),
         openai_backend=_openai_or_none(cfg),
+        gateway_backend=_gateway_or_none(cfg),
     )
     models: tuple[str, ...] = ()
     try:
@@ -446,6 +465,7 @@ def _settings_body(state: SessionState, runtime_note: str = "") -> str:
 <option value=ollama{sel("ollama", cfg.backend)}>Ollama (local)</option>
 <option value=openai{sel("openai", cfg.backend)}>OpenAI-compatible (local — LM Studio / llamafile / vLLM)</option>
 <option value=null{sel("null", cfg.backend)}>Null (offline, deterministic)</option>
+<option value=gateway{sel("gateway", cfg.backend)}>Approved gateway (remote, accredited &mdash; POLARIS_GATEWAY_* env)</option>
 <option value=cloud{sel("cloud", cfg.backend)}>Cloud (UNCLASSIFIED only)</option>
 </select></p>
 <p>Model: {model_field}</p>
