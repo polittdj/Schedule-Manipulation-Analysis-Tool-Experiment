@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import datetime as dt
 import io
+import re
 import socket
 import threading
 import time
@@ -98,6 +99,8 @@ _PAINTED = """() => {
       return pts[0] === x2 && Math.sign(pts[0] - pts[1]) === Math.sign(x2 - x1);
     }).length,
     deltas: [...q('.opc-delta')].map(t => t.textContent.trim()),
+    sums: [...q('.opc-summary')].map(
+      g => [...g.querySelectorAll('.opc-sum-text')].map(t => t.textContent).join(' ')),
     badges: [...q('.opc-badge-text')].map(t => t.textContent),
     statuses: [...q('.opc-item')].map(g => g.dataset.status),
     summaries: q('.opc-summary').length, sumLines: q('.opc-sum-text').length,
@@ -151,7 +154,18 @@ def test_the_two_slots_upload_and_the_delta_encoding_is_painted(
     assert len(slips) == 2 and all(a["dx"] > 0 for a in slips)
     assert len(pulls) == 1 and pulls[0]["dx"] < 0 and got["heads"] == 3 + 2  # + the legend's two
     assert got["headsAtEnd"] == 3  # each item arrow's head sits at the end the finish moved TO
-    assert sorted(got["deltas"]) == ["+19 cal d", "+30 cal d", "\u22127 cal d"]
+    # RE-AIMED on purpose (ADR-0545, D3, 2026-11-30): this pinned the three ``.opc-delta`` runs
+    # on the labels. The variance is off the labels; the page paints it in the CHANGE SUMMARY
+    # boxes, one line per changed row — read there, and COUNTED (three figures, no fewer).
+    assert got["deltas"] == []
+    figures = re.findall(
+        r"(Boots 1|TRR|CDR): (?:moved|finish) ([+\u2212]\d+ cal d)", " | ".join(got["sums"])
+    )
+    assert sorted(figures) == [
+        ("Boots 1", "+30 cal d"),
+        ("CDR", "\u22127 cal d"),
+        ("TRR", "+19 cal d"),
+    ]
     assert sorted(got["badges"]) == ["NEW", "REMOVED"]
     assert got["dd"] == 1 and got["captions"] == 2 and got["legend"] == 7 + 7
     # the DD marker is today's line at the layout's x

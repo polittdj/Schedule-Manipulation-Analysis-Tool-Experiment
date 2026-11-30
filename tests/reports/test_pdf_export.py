@@ -637,8 +637,16 @@ def test_the_timeline_pdf_paints_every_item_lane_and_legend_entry(
     assert got["legend"] == [e.label for e in layout.legend]
     stream = _content(timeline)
     for p in layout.items:
-        lit = p.label.encode("cp1252").replace(b"(", b"\\(").replace(b")", b"\\)")
+        # an activity's label carries an en dash since ADR-0545 (D4; 2026-11-30), a byte past
+        # ASCII — which a content stream writes as an octal escape (``\\226``), so this literal
+        # is built the way the format spells one: the three delimiters escaped, every byte
+        # outside printable ASCII in octal. (It escaped the parentheses only.)
+        lit = b"".join(
+            b"\\" + bytes([b]) if b in b"()\\" else bytes([b]) if 32 <= b < 127 else b"\\%03o" % b
+            for b in p.label.encode("cp1252")
+        )
         assert b"(" + lit + b") Tj" in stream, p.label
+    assert any("\u2013" in p.label for p in layout.items)  # ... and such a label IS on this slide
     assert stream.count(b"% Data date\n") == 1 and stream.count(b"% Data date label\n") == 1
     assert stream.count(b"% Month line ") == len(layout.months)
 

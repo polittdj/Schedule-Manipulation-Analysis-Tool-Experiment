@@ -132,10 +132,17 @@ def test_both_lists_draw_the_compare_slide_and_state_every_move(client: TestClie
     )
     assert lay["title"] == "March baseline → April update" and lay["today_x"] is not None
     by_name = {(p["name"], p["status"]): p for p in lay["items"]}
+    # Re-derived on purpose (ADR-0545, D3, 2026-11-30): these pinned the variance run on the
+    # labels (``delta == "+30 cal d"`` / ``"\u22127 cal d"``). The run is off the labels; each
+    # figure is a line of its swimlane's CHANGE SUMMARY box — read here, by name.
+    strips = {s_["lane"]: " ".join(s_["lines"]) for s_ in lay["summaries"]}
     slip = by_name[("Boots 1", "slipped")]
-    assert slip["delta"] == "+30 cal d" and slip["arrow_x1"] > slip["arrow_x0"]
+    assert slip["delta"] == "" and slip["arrow_x1"] > slip["arrow_x0"]
+    assert "Boots 1: moved +30 cal d" in strips[slip["lane"]]
     pull = by_name[("CDR", "pulled in")]
-    assert pull["delta"] == "\u22127 cal d" and pull["arrow_x1"] < pull["arrow_x0"]
+    assert pull["delta"] == "" and pull["arrow_x1"] < pull["arrow_x0"]
+    assert "CDR: moved \u22127 cal d" in strips[pull["lane"]]
+    assert not any(p["delta"] for p in lay["items"])
     assert by_name[("Boots 3", "new")]["badge"] == "NEW"
     assert by_name[("MET Testing", "removed")]["badge"] == "REMOVED"
     trr = by_name[("TRR", "slipped")]

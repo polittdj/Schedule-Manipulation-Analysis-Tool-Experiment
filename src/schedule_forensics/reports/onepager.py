@@ -41,11 +41,14 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import hashlib
+import math
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from functools import lru_cache
 from typing import Any, Protocol
 
+from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager_links import (
     Anchor,
     Grid,
@@ -1146,33 +1149,44 @@ def _doc(
 
 W, H = 960.0, 540.0  # 13.333 in x 7.5 in at 72 pt/in — one unit is one point (12,700 EMU)
 LANE_COL_X0, LANE_COL_X1 = 14.0, 108.0
-X0, X1 = 112.0, 944.0  # the chart area
-TITLE_Y, SUB_Y = 24.0, 35.0  # text baselines
+X0, X1 = 112.0, 944.0  # the chart area (its left edge follows a widened name column — GUTTERS)
+#: The swimlane-name column's right edge: today's, then the steps it widens to when a name
+#: cannot be set WHOLE in it (ADR-0545, D5 — a swimlane name is never abbreviated). The chart
+#: begins :data:`CHART_GAP` right of whichever is chosen, and every layout says which in its own
+#: ``lane_col_x1`` / ``x0`` fields: no painter may assume 108 / 112.
+GUTTERS: tuple[float, ...] = (108.0, 125.0, 142.0, 159.0, 176.0, 193.0, 210.0)
+CHART_GAP = X0 - LANE_COL_X1
+TITLE_Y, SUB_Y = 24.0, 35.0  # text baselines (one-line title, first subtitle line)
 YEAR_Y0, YEAR_Y1, MON_Y1 = 48.0, 60.0, 72.0
 LANES_Y0 = 75.0
 LEGEND_H, BOTTOM = 26.0, 10.0
 LEGEND_Y0 = H - BOTTOM - LEGEND_H
-LANES_Y1 = LEGEND_Y0 - 6.0
+#: The gap between the last swimlane band and the legend's rule, which holds the data-date
+#: caption (ADR-0545: 6.3, was 6.0 — at 6.0 the 6-pt caption's em box ended 0.2 pt INSIDE the
+#: legend's symbols; at 6.3 it ends 0.1 pt above them and still clears the band above it by
+#: what ADR-0541 measured). 6.3 and not more on purpose: the slide's capacity in ROWS —
+#: floor(lane area / 3.6), 116 for one swimlane, 102 for eight — is what it was at 6.0.
+CAPTION_ZONE = 6.3
+LANES_Y1 = LEGEND_Y0 - CAPTION_ZONE
 LANE_PAD, LANE_GAP = 2.5, 2.0
 #: The data-date caption's baseline below the last swimlane band (ADR-0541; was 4.5): at 4.5 the
 #: 6-pt caption's text box sat 0.66 pt INTO the last band on every render (measured in Chromium,
 #: ADR-0540's review), its ink 0.09 pt clear; at 5.5 the box clears the band by 0.34 pt and the
-#: ink by 1.09, the ink staying 0.5 pt above the legend rule (the box crosses that rule by 0.36).
+#: ink by 1.09.
 TODAY_CAPTION_DY = 5.5
 #: (row height, label size) floors, stepped down ONLY when the slide would otherwise overflow —
 #: and the layout says so in its notes when it had to.
 FLOORS = ((7.0, 5.0), (6.0, 4.6), (5.5, 4.2))
-#: Past the last floor: still one slide, but the layout's notes say to split the list.
+#: Past the last floor: the smallest sizes a slide is drawn at. A list that does not fit one
+#: slide even at these leaves its last rows OFF the slide, by name (ADR-0545 — capacity).
 EMERGENCY = (3.6, 3.4)
 BAR_F, MS_F = 0.68, 0.62  # bar height / diamond size as fractions of the row
-CHAR_W = 0.52  # Calibri's average advance as a fraction of the font size (a safe over-estimate)
+CHAR_W = 0.52  # the pre-ADR-0545 flat advance (kept for :func:`text_w`; no width is sized by it)
 #: The advance of a MONOSPACE face — every glyph 0.6 em (IBM Plex Mono, measured in Chromium
 #: against the vendored WOFF2 on 2026-10-01: 0.6000 on every sample; a generic ``monospace``
 #: 0.602). LODESTAR paints the compare slide's summary strip, the NEW / REMOVED / DUPLICATE NAME
-#: tags and every calendar-day delta in it (``lodestar_studio.css``), so text wrapped or sized at
-#: :data:`CHAR_W` painted 15% wider than its box (ADR-0544). Every other face a painter uses —
-#: Calibri in the .pptx, IBM Plex Sans (0.44 to 0.51 measured) on the page — is narrower, so what
-#: fits at 0.6 fits everywhere.
+#: tags and a risk's impact run in it (``lodestar_studio.css``), so text wrapped or sized at
+#: :data:`CHAR_W` painted 15% wider than its box (ADR-0544).
 MONO_CHAR_W = 0.6
 LANE_COLORS = 10  # the size of the ``--lane-N`` token set / the .pptx print palette
 
@@ -1194,12 +1208,74 @@ LABEL_F = 0.6
 #: not a span; the rows still fill the slide (their pitch is uncapped).
 GLYPH_MAX, MS_OVERHANG = 40.0, 3.0
 
+# ── the PAGE-SPACE rules (ADR-0545: nothing off the slide, nothing on anything else) ──────
 
-def diamond_half(x: float, ms_w: float, x0: float, x1: float) -> float:
+#: Item labels (ADR-0545, D4): an ACTIVITY shows both its dates (``Name (start, en dash,
+#: finish)``, each as m/d/yy); a MILESTONE shows its one date, ``Name (m/d/yy)`` — the same date
+#: twice would only repeat itself. FLAG F2, one constant: ``True`` writes both dates on a
+#: milestone too.
+MILESTONE_BOTH_DATES = False
+#: A swimlane's name is set at the largest size that holds it WHOLE: from :func:`lane_name_pt`
+#: down to :data:`NAME_FLOOR` in the column as it is, then in a wider column
+#: (:data:`GUTTERS`), then down to :data:`NAME_MIN`, then with blank rows under its swimlane,
+#: and only then with a word broken where a line ends (no mark added). Line pitch
+#: :data:`NAME_PITCH` em; the wrap width is the column's less :data:`NAME_INSET` (the text
+#: starts 7 pt in and the exporters' text box ends 1 pt short of the column: an 86-pt CELL in
+#: a 94-pt column, wrapped 2 pt inside it).
+NAME_FLOOR, NAME_MIN, NAME_STEP, NAME_PITCH = 6.0, 4.5, 0.5, 1.2
+NAME_INSET, NAME_CELL_INSET = 10.0, 8.0
+#: A wrapped item label's line pitch, in em of the label size (every painter's).
+LABEL_PITCH = 1.2
+#: A text's box about its centre line, in em: every painter sets a centred run's baseline 0.35
+#: em under the centre, and a face's ink lies within 0.8 em above and 0.2 em below a baseline.
+TEXT_UP, TEXT_DOWN = 0.45, 0.55
+#: How far inside its own row every shape stays, so that a label on the row above or below is
+#: never under it: a diamond, a check and a move connector are held to the row's height less
+#: the neighbouring label's reach and this margin (they only bind on rows under ~6.6 pt).
+ROW_INSET = 0.15
+#: The legend: its first entry's left edge (the default name column's right edge, whatever the
+#: column widened to), the sizes it steps through to stay within two rows, and the lowest its
+#: last row's ink may reach (the exporters' source line begins there). A legend that needs MORE
+#: rows takes them: its zone grows UPWARD (``legend_y0`` rises) and the swimlanes get less.
+LEGEND_X0 = LANE_COL_X1
+LEGEND_SIZES: tuple[float, ...] = (6.5, 5.75, 5.0)
+LEGEND_LEAD, LEGEND_ROW_GAP, LEGEND_FLOOR = 6.0, 4.5, 522.5
+#: The title and the subtitle: the sizes LODESTAR's slide sets them at when they fit one line
+#: each (``.lss-title`` / ``.lss-sub``), the right edge both are held to, and the zone they are
+#: fitted inside — under the exporters' marking strip, above the year band. The two exporters
+#: have always set them larger (16 pt and 7.5 pt): a painter that keeps that proportion
+#: multiplies the layout's ``title_pt`` / ``sub_pt`` by these factors, and the layout has
+#: verified the fit at BOTH scales, in both faces.
+TITLE_PT, SUB_PT = 15.0, 6.2
+TITLE_EXPORT_F, SUB_EXPORT_F = 16.0 / 15.0, 7.5 / 6.2
+HEAD_X1, HEAD_Y0, HEAD_Y1, HEAD_GAP = W - 16.0, 11.0, 47.5, 1.5
+TITLE_MIN, SUB_MIN = 5.0, 4.0
+#: The timescale's labels as every painter sets them (the layout breaks the data-date line
+#: where it would cross one): a year label is this size and tracking, drawn in a band wider
+#: than :data:`YEAR_MIN_BAND`.
+YEAR_LABEL_PT, YEAR_LABEL_TRACK, YEAR_MIN_BAND = 7.0, 0.8, 18.0
+
+#: The faces one string is set in across the painters — LODESTAR's (IBM Plex Sans 400 / 600,
+#: Space Grotesk 600) and the PDF's (Helvetica, Helvetica-Bold). A width is the LARGEST of them
+#: (:mod:`~schedule_forensics.reports.onepager_metrics`), so what the layout reserves, each fits.
+LABEL_FACES: tuple[str, ...] = (om.SANS_400, om.HELVETICA)
+NAME_FACES: tuple[str, ...] = (om.SANS_600, om.HELVETICA_BOLD)
+TITLE_FACES: tuple[str, ...] = (om.DISPLAY_600, om.HELVETICA_BOLD)
+
+
+def diamond_half(x: float, ms_w: float, x0: float, x1: float, cap: float = math.inf) -> float:
     """A diamond's half-width at ``x``: the slide's, clamped so it overhangs the chart's edges
     ``x0..x1`` by at most :data:`MS_OVERHANG` — and never under that overhang, so a diamond on
-    the edge itself still shows (review F1)."""
-    return max(MS_OVERHANG, min(ms_w / 2, x - x0 + MS_OVERHANG, x1 - x + MS_OVERHANG))
+    the edge itself still shows (review F1) — and never over ``cap``, the most its own row
+    holds (ADR-0545: the 6-pt minimum was taller than a row under 6 pt, on the labels above
+    and below it)."""
+    return min(cap, max(MS_OVERHANG, min(ms_w / 2, x - x0 + MS_OVERHANG, x1 - x + MS_OVERHANG)))
+
+
+def row_reach(row_h: float, label_pt: float) -> float:
+    """The most a shape may reach above or below its row's centre line without touching the
+    label of the row above (whose box ends :data:`TEXT_DOWN` em under ITS centre)."""
+    return max(0.3, row_h - TEXT_DOWN * label_pt - ROW_INSET)
 
 
 def mdy(d: dt.date) -> str:
@@ -1207,48 +1283,167 @@ def mdy(d: dt.date) -> str:
     return f"{d.month}/{d.day}/{d.year % 100:02d}"
 
 
+def slide_label(name: str, start: dt.date, finish: dt.date) -> str:
+    """An item's label on either slide (ADR-0545, D4): ``Name (m/d/yy \u2013 m/d/yy)`` for an
+    activity, ``Name (m/d/yy)`` for a milestone (:data:`MILESTONE_BOTH_DATES`)."""
+    if start == finish and not MILESTONE_BOTH_DATES:
+        return f"{name} ({mdy(finish)})"
+    return f"{name} ({mdy(start)} \u2013 {mdy(finish)})"
+
+
 def text_w(s: str, size: float, char_w: float = CHAR_W) -> float:
-    """The width ``s`` takes at ``size`` pt in a face whose average advance is ``char_w`` em —
-    :data:`CHAR_W` for the labels, :data:`MONO_CHAR_W` for text a painter sets in a monospace
-    face."""
+    """The width ``s`` takes at ``size`` pt in a face whose EVERY glyph advances ``char_w`` em —
+    :data:`MONO_CHAR_W` for text a painter sets in a monospace face. (Proportional faces are
+    sized glyph by glyph: :func:`label_width`, :func:`name_width`.)"""
     return len(s) * size * char_w
+
+
+@lru_cache(maxsize=16384)
+def _em(text: str, faces: tuple[str, ...]) -> float:
+    """``text``'s width in em: the widest of ``faces`` (cached — a layout sizes one string at
+    many sizes, and a width is linear in the size)."""
+    return om.widest(text, 1.0, faces)
+
+
+def label_width(text: str, pt: float) -> float:
+    """An item label's (or a legend entry's) width at ``pt`` — the widest of its faces."""
+    return _em(text, LABEL_FACES) * pt
+
+
+def name_width(text: str, pt: float) -> float:
+    """A swimlane-name line's width at ``pt`` — the widest of its faces."""
+    return _em(text, NAME_FACES) * pt
+
+
+def mono_width(text: str, pt: float, char_w: float = MONO_CHAR_W) -> float:
+    """The width of text a painter sets in a MONOSPACE face on the page (``char_w`` em a glyph)
+    and in Helvetica in the PDF — the larger of the two."""
+    return max(len(text) * char_w, _em(text, (om.HELVETICA,))) * pt
 
 
 def _lane_key(name: str) -> str:
     return re.sub(r"\s+", "", name).casefold()
 
 
-def wrap(
-    text: str, size: float, width: float, max_lines: int = 2, char_w: float = CHAR_W
-) -> list[str]:
-    """Word-wrap ``text`` to ``width`` at ``size`` pt — at most ``max_lines``, the last one
-    ellipsised — in a face of average advance ``char_w`` (:func:`text_w`)."""
+def _fit_chars(word: str, width: float, measure: Callable[[str], float]) -> int:
+    """How many leading characters of ``word`` fit ``width`` (at least one)."""
+    lo, hi = 1, len(word)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if measure(word[:mid]) <= width:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+def wrap_lines(
+    text: str,
+    width: float,
+    measure: Callable[[str], float],
+    *,
+    break_words: bool = True,
+    whole: Callable[[str], bool] | None = None,
+) -> list[str] | None:
+    """Word-wrap ``text`` so that every line measures at most ``width`` — NOTHING is cut and no
+    mark is added: the lines joined by spaces are the text (ADR-0545). A word wider than a line
+    is broken where the line ends when ``break_words`` (the pieces join without a space), else
+    the answer is ``None`` — the text does not fit that width. ``whole`` names a word that is
+    kept unbroken on a line of its own although it measures over ``width`` (a swimlane name's
+    word that fits its cell is never broken)."""
     lines: list[str] = []
     cur = ""
     for word in text.split():
-        cand = f"{cur} {word}".strip()
-        if cur and text_w(cand, size, char_w) > width:
-            lines.append(cur)
-            cur = word
-        else:
+        cand = f"{cur} {word}" if cur else word
+        if measure(cand) <= width:
             cur = cand
+            continue
+        if cur:
+            lines.append(cur)
+            cur = ""
+        if whole is not None and whole(word):
+            lines.append(word)
+            continue
+        while measure(word) > width:
+            if not break_words:
+                return None
+            n = _fit_chars(word, width, measure)
+            lines.append(word[:n])
+            word = word[n:]
+        cur = word
     if cur:
         lines.append(cur)
-    if len(lines) > max_lines:
-        lines = lines[:max_lines]
-        keep = max(1, int(width / (size * char_w)) - 1)
-        lines[-1] = lines[-1][:keep] + "…"
     return lines
 
 
 def lane_name_pt(row_h: float, label_pt: float) -> float:
-    """The swimlane name's size: the pre-ADR-0540 size at least, growing with the labels."""
+    """The swimlane name's LARGEST size: the pre-ADR-0540 size at least, growing with the
+    labels."""
     base = 7.5 if row_h >= 9 else 6.5
     return min(LANE_NAME_MAX, max(base, label_pt * 0.95))
 
 
+def _name_sizes(top: float, low: float) -> list[float]:
+    sizes: list[float] = []
+    pt = top
+    while pt > low + 1e-9:
+        sizes.append(pt)
+        pt -= NAME_STEP
+    return [*sizes, min(top, low)]
+
+
+def name_lines(name: str, pt: float, gutter: float, *, break_words: bool) -> list[str] | None:
+    """A swimlane's name as lines at ``pt`` in a name column whose right edge is ``gutter`` —
+    whole, or ``None`` when a word does not fit a line and may not be broken. A word is broken
+    only when it is wider than the column's CELL (never one that fits it)."""
+    width = gutter - LANE_COL_X0 - NAME_INSET
+    cell = gutter - LANE_COL_X0 - NAME_CELL_INSET
+
+    def measure(s: str) -> float:
+        return name_width(s, pt)
+
+    def fits_cell(word: str) -> bool:
+        return om.text_width(word, pt, om.SANS_600) <= cell
+
+    return wrap_lines(
+        name, width, measure, break_words=break_words, whole=fits_cell if break_words else None
+    )
+
+
+def name_block(lines: Sequence[str], pt: float) -> float:
+    """The band height a swimlane's name needs to hold these lines at ``pt``."""
+    return len(lines) * pt * NAME_PITCH + 1.0
+
+
+def fit_name(
+    name: str, top: float, low: float, gutter: float, band_h: float, *, break_words: bool
+) -> tuple[float, list[str]] | None:
+    """``(size, lines)`` — the largest size from ``top`` down to ``low`` at which the WHOLE name
+    fits a band ``band_h`` tall, no word broken; failing every size and only when
+    ``break_words``, the name at ``low`` with the words that cannot fit a line broken. ``None``:
+    it does not fit this column and band."""
+    for pt in _name_sizes(top, low):
+        lines = name_lines(name, pt, gutter, break_words=False)
+        if lines is not None and name_block(lines, pt) <= band_h + 1e-9:
+            return pt, lines
+    if break_words:
+        pt = min(top, low)
+        lines = name_lines(name, pt, gutter, break_words=True)
+        if lines is not None and name_block(lines, pt) <= band_h + 1e-9:
+            return pt, lines
+    return None
+
+
+def name_need(name: str, gutter: float) -> float:
+    """The LEAST band height that holds the whole name in this column (at :data:`NAME_MIN`)."""
+    lines = name_lines(name, NAME_MIN, gutter, break_words=False)
+    if lines is None:
+        lines = name_lines(name, NAME_MIN, gutter, break_words=True) or [name]
+    return name_block(lines, NAME_MIN)
+
+
 def size_notes(
-    fits: bool,
+    left_off: int,
     row_h: float,
     label_pt: float,
     n_items: int,
@@ -1256,19 +1451,23 @@ def size_notes(
     n_lanes: int,
     what: str,
 ) -> list[str]:
-    """The density sentences (unchanged since ADR-0446): only when the floors had to step down."""
-    if not fits:
+    """The density sentences: only when the floors had to step down — and, when the list does
+    not fit one slide even at the smallest size, how many rows the slide leaves off (ADR-0545;
+    it used to draw them off the page)."""
+    lists = "list" if what == "list" else "lists"
+    if left_off:
         return [
-            f"This {what} does not fit one slide even at the smallest size ({total_rows} rows of "
-            f"items across {n_lanes} swimlanes) — the lowest swimlanes run off the page. Split "
-            f"the {'list' if what == 'list' else 'lists'} into two one-pagers."
+            f"This {what} does not fit one slide even at the smallest size: the last {left_off} "
+            f"row{'s' if left_off != 1 else ''} of the sheet "
+            f"{'are' if left_off != 1 else 'is'} left off the slide (named below) and "
+            f"{n_items} are drawn, in {total_rows} rows across {n_lanes} swimlanes. Split the "
+            f"{lists} into two one-pagers."
         ]
     if row_h < FLOORS[-1][0]:
         return [
             f"Extremely dense {'one-pager' if what == 'list' else 'comparison'}: {n_items} items "
             f"in {total_rows} rows — labels at {label_pt:.1f} pt are too small to read "
-            f"comfortably; consider splitting the {'list' if what == 'list' else 'lists'} into "
-            "two one-pagers."
+            f"comfortably; consider splitting the {lists} into two one-pagers."
         ]
     if row_h < FLOORS[0][0]:
         return [
@@ -1276,6 +1475,25 @@ def size_notes(
             f"{n_lanes} swimlanes — labels reduced to {label_pt:.1f} pt to fit one slide."
         ]
     return []
+
+
+def left_off_note(left_off: Sequence[str]) -> list[str]:
+    """The notice naming every row the slide could not hold (ADR-0545) — the rows stay in the
+    list, in ▦ DATA, in ⤓ EXCEL and in the session record."""
+    if not left_off:
+        return []
+    return [
+        f"left off the slide (the list does not fit one page; still in the data and the "
+        f"Excel export): {'; '.join(left_off)}"
+    ]
+
+
+def left_off_subtitle(subtitle: str, left_off: int) -> str:
+    """The subtitle with the count of rows left off — said on the slide itself."""
+    if not left_off:
+        return subtitle
+    said = f"{left_off} row{'s' if left_off != 1 else ''} left off (does not fit one slide)"
+    return f"{subtitle} · {said}" if subtitle else said
 
 
 def fit_rows(
@@ -1291,16 +1509,30 @@ def fit_rows(
     are sized from — the same, except where the packing has no fixed point (a larger diamond
     needs one more row, a row more makes the diamond smaller again, a two-cycle measured at 40
     items): then the glyphs keep the smaller size at which the rows were packed, at most a few
-    percent under the pitch, and the pitch still fills the slide."""
+    percent under the pitch, and the pitch still fills the slide.
+
+    A floor whose OWN sizes already need more rows than the area holds is skipped without
+    iterating (ADR-0545: nothing larger can fit it either). Past the last floor the sizes carry
+    on from it — the label following the row in the last floor's own proportion, down to the
+    emergency sizes — instead of restarting from the cap, which landed every such slide on the
+    smallest label whatever its rows turned out to be (with both dates on every label more
+    lists pass the last floor). The last answer tried is the emergency sizes themselves, so
+    ``fits`` is exactly "the rows packed at :data:`EMERGENCY` fit ``avail``" — the capacity a
+    trial layout asks about (:func:`emergency_gutter`)."""
     row_h = label_pt = 0.0
-    fits = False
+    last_row, last_label = FLOORS[-1]
     for row_min, label_min in (*FLOORS, EMERGENCY):
-        label_pt = max(label_min, LABEL_MAX)
-        row_h = avail
+        if max(1, sum(pack(label_min, row_min).values())) * row_min > avail + 0.01:
+            row_h, label_pt = row_min, label_min
+            continue
+        if (row_min, label_min) == EMERGENCY:
+            label_pt, row_h, ratio = last_label, last_row, last_label / last_row
+        else:
+            label_pt, row_h, ratio = max(label_min, LABEL_MAX), avail, LABEL_F
         for _ in range(12):
             rows = pack(label_pt, row_h)
             nr = max(row_min, avail / max(1, sum(rows.values())))
-            nl = max(label_min, min(label_pt, min(LABEL_MAX, nr * LABEL_F)))
+            nl = max(label_min, min(label_pt, min(LABEL_MAX, nr * ratio)))
             if abs(nr - row_h) < 0.05 and abs(nl - label_pt) < 0.05:
                 break
             row_h, label_pt = nr, nl
@@ -1308,10 +1540,461 @@ def fit_rows(
         if need * row_h > avail + 0.01:  # the last pack asked for a row more: size down to it
             row_h = max(row_min, avail / need)
             need = max(1, sum(pack(label_pt, row_h).values()))
-        fits = need * row_h <= avail + 0.01
-        if fits:
+        if need * row_h <= avail + 0.01:
             return max(row_h, avail / need), row_h, label_pt, True
-    return row_h, row_h, label_pt, fits
+    row_min, label_min = EMERGENCY
+    need = max(1, sum(pack(label_min, row_min).values()))
+    if need * row_min <= avail + 0.01:
+        return avail / need, row_min, label_min, True
+    return row_h, row_h, label_pt, False
+
+
+# ── the swimlane ladder and the slide's capacity (ADR-0545, D5 / D6) ─────────────────────────
+
+#: ``rows_at(gutter, label_pt, row_h)`` — the rows each swimlane's items pack into when the name
+#: column ends at ``gutter`` (the chart begins :data:`CHART_GAP` right of it).
+RowsAt = Callable[[float, float, float], dict[int, int]]
+
+
+@dataclass(frozen=True)
+class Frame:
+    """What the swimlane ladder settled for one slide: the name column's right edge, the sizes
+    at which the rows fill the slide (:func:`fit_rows`), the rows of every swimlane — its
+    items', or more where its NAME needs the height (blank rows) — and every name as set:
+    ``names[lane] = (size, lines)``, the lines joined by spaces being the whole name."""
+
+    gutter: float
+    row_h: float
+    glyph_h: float
+    label_pt: float
+    rows: dict[int, int]
+    names: dict[int, tuple[float, list[str]]]
+
+
+def _band(rows: int, row_h: float) -> float:
+    return rows * row_h + 2 * LANE_PAD
+
+
+def _with_names(rows_at: RowsAt, gutter: float, need: Sequence[float]) -> RowsAt:
+    """``rows_at`` with every swimlane given the rows its NAME needs at that row height."""
+
+    def at(g: float, label_pt: float, row_h: float) -> dict[int, int]:
+        packed = rows_at(g, label_pt, row_h)
+        return {
+            li: max(n, math.ceil((need[li] - 2 * LANE_PAD) / row_h - 1e-9))
+            for li, n in packed.items()
+        }
+
+    return at
+
+
+def emergency_gutter(lane_names: Sequence[str], avail: float, rows_at: RowsAt) -> float | None:
+    """THE CAPACITY TRIAL, shared by both slides: the name column (one of :data:`GUTTERS`) at
+    which these swimlanes fit ``avail`` at the smallest sizes a slide is drawn at
+    (:data:`EMERGENCY`), every swimlane given the rows its whole name needs — the one needing
+    the fewest rows — or ``None``: the rows do not fit one slide. Capacity is ROWS."""
+    row_min, label_min = EMERGENCY
+    best: tuple[int, float] | None = None
+    for gutter in GUTTERS:
+        need = [name_need(name, gutter) for name in lane_names]
+        rows = sum(_with_names(rows_at, gutter, need)(gutter, label_min, row_min).values())
+        if rows * row_min <= avail + 0.01 and (best is None or rows < best[0]):
+            best = (rows, gutter)
+    return None if best is None else best[1]
+
+
+def capacity_prefix(total: int, fits: Callable[[int], bool]) -> int:
+    """The longest sheet-order prefix of ``total`` rows that ``fits`` (a trial layout) holds —
+    found by bisection (dropping rows from the end never makes a slide fuller), every answer
+    it returns having been tried. ``0`` when not even the first row fits."""
+    if fits(total):
+        return total
+    lo, hi = 0, total  # fits(lo) or lo == 0; not fits(hi)
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if fits(mid):
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def frame_lanes(
+    lane_names: Sequence[str], avail: float, rows_at: RowsAt, *, force: bool = False
+) -> Frame | None:
+    """Settle the name column and the sizes (ADR-0545, D5) — the ladder, in order:
+
+    1. the column as it is, every name whole at :data:`NAME_FLOOR` or larger;
+    2. a wider column (:data:`GUTTERS`, the narrowest that does it), same sizes;
+    3. names down to :data:`NAME_MIN` — again in the narrowest column that does it, so a slide
+       never pays the widest column AND the smallest name when a narrower one holds it;
+    4. blank rows under a swimlane whose name is taller than its items' rows — granted only
+       while the rows still fit the slide at the smallest sizes (:func:`emergency_gutter`);
+    5. a word wider than a line broken where the line ends.
+
+    ``None`` when not even step 5 fits: the caller leaves rows off (:func:`capacity_prefix`).
+    ``force`` returns the smallest frame regardless (a slide is never refused outright)."""
+    n = len(lane_names)
+    solved: dict[float, tuple[float, float, float, bool, dict[int, int]]] = {}
+
+    def solve(gutter: float, at: RowsAt) -> tuple[float, float, float, bool, dict[int, int]]:
+        row_h, glyph_h, label_pt, fits = fit_rows(lambda lp, rh: at(gutter, lp, rh), avail)
+        return row_h, glyph_h, label_pt, fits, at(gutter, label_pt, glyph_h)
+
+    def names_in(
+        gutter: float, low: float, rows: dict[int, int], row_h: float, label_pt: float, brk: bool
+    ) -> dict[int, tuple[float, list[str]]] | None:
+        top = lane_name_pt(row_h, label_pt)
+        out: dict[int, tuple[float, list[str]]] = {}
+        for li in range(n):
+            got = fit_name(
+                lane_names[li], top, low, gutter, _band(rows[li], row_h), break_words=brk
+            )
+            if got is None:
+                return None
+            out[li] = got
+        return out
+
+    for low in (NAME_FLOOR, NAME_MIN):  # steps 1-2, then 3
+        for gutter in GUTTERS:
+            if any(name_lines(s, low, gutter, break_words=False) is None for s in lane_names):
+                continue  # a word does not fit a line of this column at any size of this step
+            if gutter not in solved:
+                solved[gutter] = solve(gutter, rows_at)
+            row_h, glyph_h, label_pt, fits, rows = solved[gutter]
+            if not fits:
+                break  # a wider column leaves the chart narrower: no fewer rows
+            names = names_in(gutter, low, rows, row_h, label_pt, False)
+            if names is not None:
+                return Frame(gutter, row_h, glyph_h, label_pt, rows, names)
+    chosen = emergency_gutter(lane_names, avail, rows_at)  # steps 4-5
+    if chosen is None and not force:
+        return None
+    gutter = GUTTERS[-1] if chosen is None else chosen
+    need = [name_need(name, gutter) for name in lane_names]
+    row_h, glyph_h, label_pt, _fits, rows = solve(gutter, _with_names(rows_at, gutter, need))
+    names = names_in(gutter, NAME_MIN, rows, row_h, label_pt, True)
+    if names is None:  # only when forced: the names as they are at the smallest size
+        names = {
+            li: (
+                NAME_MIN,
+                name_lines(lane_names[li], NAME_MIN, gutter, break_words=True) or [lane_names[li]],
+            )
+            for li in range(n)
+        }
+    return Frame(gutter, row_h, glyph_h, label_pt, rows, names)
+
+
+# ── where a label sits (ADR-0545, D6: never clipped) ─────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class LabelSpot:
+    """One row's label, placed. ``anchor`` / ``x`` are the text's (``end``: it runs LEFT of
+    ``x``); ``ext0..ext1`` everything the SHAPE's row holds for this item (shape, check, label
+    or tag); ``done_x`` the check's centre (``None``: no check); ``tag_x`` a NEW / REMOVED tag's
+    left edge; ``width`` the label's own width (its widest line, the trailing run included).
+    ``lines`` / ``below`` are set when the label sits on ROWS OF ITS OWN under the shape: its
+    lines (one or more — never cut) and the x-extent those rows hold for it."""
+
+    anchor: str
+    x: float
+    ext0: float
+    ext1: float
+    inside: bool
+    done_x: float | None
+    tag_x: float
+    width: float
+    lines: tuple[str, ...] = ()
+    below: tuple[float, float] | None = None
+
+
+def place_label(
+    label: str,
+    left: float,
+    right: float,
+    bar: tuple[float, float] | None,
+    chart: tuple[float, float],
+    label_pt: float,
+    *,
+    extra_w: float = 0.0,
+    tag_w: float = 0.0,
+    done_r: float = 0.0,
+    inside_first: bool = False,
+) -> LabelSpot:
+    """Where ``label`` goes for a shape occupying ``left..right`` of the chart ``chart`` — the
+    FIRST of these that holds the whole of it (ADR-0545, D6):
+
+    0. inside its bar, where the slide has always put it there (``inside_first``);
+    1. right of the shape;  2. left of it (end-anchored);
+    3. INSIDE the bar — any solid bar ``bar``, matched, complete or thin — its check beside the
+       bar where there is room, else inside it before the label;
+    4. on rows of its own directly under the shape, wrapped to the chart's width when one line
+       cannot hold it.
+
+    It is never clipped and never leaves the chart. ``extra_w`` is the width of a run that
+    follows the label (a risk's impact), ``tag_w`` of a tag box after it, ``done_r`` the check's
+    radius (``0``: none)."""
+    x0, x1 = chart
+    lw = label_width(label, label_pt) + extra_w
+    full = lw + (tag_w + 2 if tag_w else 0.0)
+    chk = 2 * done_r + DONE_GAP if done_r else 0.0
+    bar_w = bar[1] - bar[0] if bar is not None else 0.0
+    if inside_first and bar is not None and not done_r and full + 4 <= bar_w:
+        return LabelSpot("start", bar[0] + 2, left, right, True, None, bar[0] + 4 + lw, lw)
+    if right + 3 + chk + full <= x1 + 1:
+        lx = right + 3 + chk
+        done_x = right + 3 + done_r if done_r else None
+        return LabelSpot("start", lx, left, lx + full, False, done_x, lx + lw + 2, lw)
+    if left - 3 - chk - full >= x0 - 1:
+        lx = left - 3 - chk
+        done_x = left - 3 - done_r if done_r else None
+        return LabelSpot("end", lx, lx - full, right, False, done_x, lx - tag_w, lw)
+    # the check when the label is not beside the shape: right of it, left of it, else on it
+    done_x, ext0, ext1, lead = None, left, right, 0.0
+    if done_r:
+        if right + 3 + 2 * done_r <= x1 + 1:
+            done_x, ext1 = right + 3 + done_r, right + 3 + 2 * done_r
+        elif left - 3 - 2 * done_r >= x0 - 1:
+            done_x, ext0 = left - 3 - done_r, left - 3 - 2 * done_r
+        else:
+            lead = chk
+            done_x = (bar[0] if bar is not None else left) + 2 + done_r
+    if bar is not None and full + 4 + lead <= bar_w:
+        lx = bar[0] + 2 + lead
+        return LabelSpot("start", lx, ext0, ext1, True, done_x, lx + lw + 2, lw)
+    # rows of its own: the tag stays on the shape's row — after it, before it, else on it
+    tag_x = 0.0
+    if tag_w:
+        if ext1 + 3 + tag_w <= x1 + 1:
+            tag_x = ext1 + 3
+            ext1 = tag_x + tag_w
+        elif ext0 - 3 - tag_w >= x0 - 1:
+            tag_x = ext0 - 3 - tag_w
+            ext0 = tag_x
+        else:
+            tag_x = max(x0, min(left + 2 + lead, x1 - tag_w))
+    room = x1 - x0 - 2
+
+    def measure(s: str) -> float:
+        return label_width(s, label_pt)
+
+    if lw <= room:
+        lines, width = [label], lw
+    else:
+        lines = wrap_lines(label, room, measure) or [label]
+        if extra_w and measure(lines[-1]) + extra_w > room:  # the run follows the LAST line
+            tail = wrap_lines(lines[-1], max(room - extra_w, room * 0.25), measure) or [lines[-1]]
+            lines = [*lines[:-1], *tail]
+        width = max([*(measure(s) for s in lines[:-1]), measure(lines[-1]) + extra_w])
+    lx = max(x0 + 1, min(left, x1 - 1 - width))
+    return LabelSpot(
+        "start", lx, ext0, ext1, False, done_x, tag_x, width, tuple(lines), (lx, lx + width)
+    )
+
+
+def rows_below(lines: int, label_pt: float, row_h: float) -> int:
+    """The rows a label of ``lines`` lines takes UNDER its shape's row: its first line sits
+    where a row's own label would, its last no lower than one would."""
+    return 1 + math.ceil((lines - 1) * LABEL_PITCH * label_pt / row_h - 1e-9)
+
+
+def take_row(row_end: list[float], spot: LabelSpot, label_pt: float, row_h: float) -> int:
+    """First-fit: the first row whose last extent ends 4 pt before this item's own begins — and,
+    for a label on rows of its own, whose next rows are free where the label goes. ``row_end``
+    (each row's rightmost extent so far) is updated; items arrive sorted by start."""
+    span = rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
+    row = 0
+    while True:
+        if row >= len(row_end) or row_end[row] + 4 <= spot.ext0:
+            below = spot.below
+            if below is None or all(
+                row + j >= len(row_end) or row_end[row + j] + 4 <= below[0]
+                for j in range(1, span + 1)
+            ):
+                break
+        row += 1
+    while len(row_end) < row + span + 1:
+        row_end.append(-math.inf)
+    row_end[row] = spot.ext1
+    if spot.below is not None:
+        for j in range(1, span + 1):
+            row_end[row + j] = spot.below[1]
+    return row
+
+
+# ── the legend, the title and the data-date line's gaps ──────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class LegendEntry:
+    kind: str  # activity | milestone | today | lane
+    label: str
+    x: float
+    y: float
+    w: float
+    color: int
+
+
+def _legend_rows(
+    entries: Sequence[tuple[str, str, int]], pt: float, x_right: float
+) -> list[tuple[str, str, int, float, int, float]]:
+    """Each entry as ``(kind, label, colour, x, row, width)`` at ``pt``: a 10-pt symbol, the
+    text 13 pt in, 9 pt clear before the next entry; a new row when the next would pass
+    ``x_right``."""
+    out: list[tuple[str, str, int, float, int, float]] = []
+    x, row = LEGEND_X0, 0
+    for kind, lab, color in entries:
+        w = 12 + label_width(lab, pt) + 10
+        if x + w > x_right and x > LEGEND_X0:
+            row += 1
+            x = LEGEND_X0
+        out.append((kind, lab, color, x, row, w))
+        x += w
+    return out
+
+
+def legend_zone(entries: Sequence[tuple[str, str, int]], x_right: float) -> tuple[float, float]:
+    """``(size, legend_y0)`` for these entries: the largest of :data:`LEGEND_SIZES` that keeps
+    them to two rows, else the smallest with every row it needs — the zone then growing UPWARD
+    from :data:`LEGEND_FLOOR` (ADR-0545: the rows used to run off the bottom of the slide). An
+    entry wider than a whole row steps the size down until it fits one."""
+    pt = LEGEND_SIZES[-1]
+    for pt in LEGEND_SIZES:
+        if max((r[4] for r in _legend_rows(entries, pt, x_right)), default=0) <= 1:
+            break
+    widest = max((label_width(lab, 1.0) for _k, lab, _c in entries), default=0.0)
+    if widest and 22 + widest * pt > x_right - LEGEND_X0:
+        pt = max(2.0, (x_right - LEGEND_X0 - 22) / widest)
+    rows = max((r[4] for r in _legend_rows(entries, pt, x_right)), default=0)
+    reach = LEGEND_LEAD + rows * (pt + LEGEND_ROW_GAP) + 0.2 * pt
+    return pt, min(LEGEND_Y0, LEGEND_FLOOR - reach)
+
+
+def place_legend(
+    entries: Sequence[tuple[str, str, int]], pt: float, y0: float, x_right: float
+) -> list[LegendEntry]:
+    """The entries at the size and zone :func:`legend_zone` gave — ``legend_pt`` IS the size
+    these positions were computed at (it used to be returned one step smaller)."""
+    return [
+        LegendEntry(kind, lab, x, y0 + LEGEND_LEAD + row * (pt + LEGEND_ROW_GAP), w, color)
+        for kind, lab, color, x, row, w in _legend_rows(entries, pt, x_right)
+    ]
+
+
+@dataclass(frozen=True)
+class Header:
+    """The title and the subtitle as fitted (ADR-0545): each a list of lines — joined, the
+    whole text — its size, and the baseline of its first line; line ``j`` sits ``j * 1.2`` em
+    lower."""
+
+    title_pt: float
+    title_lines: list[str]
+    title_y: float
+    sub_pt: float
+    subtitle_lines: list[str]
+    sub_y: float
+
+
+def _title_width(text: str, pt: float) -> float:
+    return max(
+        om.text_width(text, pt, om.DISPLAY_600),
+        om.text_width(text, pt * TITLE_EXPORT_F, om.HELVETICA_BOLD),
+    )
+
+
+def _sub_width(text: str, pt: float) -> float:
+    return max(len(text) * MONO_CHAR_W * pt, om.text_width(text, pt * SUB_EXPORT_F, om.HELVETICA))
+
+
+def fit_header(title: str, subtitle: str) -> Header:
+    """Fit the title and the subtitle INSIDE their zone (ADR-0545; a long title ran off the
+    slide's right edge — LODESTAR's default Compare title is two file names). The title steps
+    down in size to stay on one line, then wraps to two and to three lines; the subtitle wraps
+    to the lines it needs under it and steps down only when they do not fit the zone. Nothing is
+    cut. Widths and heights hold for LODESTAR's faces at these sizes AND the exporters' at
+    theirs (:data:`TITLE_EXPORT_F`, :data:`SUB_EXPORT_F`)."""
+    width = HEAD_X1 - LANE_COL_X0
+    sub_sizes = [SUB_PT - 0.2 * i for i in range(int((SUB_PT - SUB_MIN) / 0.2 + 1e-9) + 1)]
+
+    def title_at(pt: float) -> tuple[list[str], float, float]:
+        """The title at ``pt``: ``(lines, first baseline, where its box ends)``."""
+        lines = wrap_lines(title, width, lambda s: _title_width(s, pt)) or []
+        y = TITLE_Y if len(lines) <= 1 else HEAD_Y0 + 0.8 * TITLE_EXPORT_F * pt
+        return lines, y, y + (max(0, len(lines) - 1) * 1.2 + 0.2) * TITLE_EXPORT_F * pt
+
+    def sub_at(pt: float, bottom: float) -> tuple[list[str], float, float]:
+        """The subtitle at ``pt`` under a box ending at ``bottom``: ``(lines, y, its end)``."""
+        lines = wrap_lines(subtitle, width, lambda s: _sub_width(s, pt)) or []
+        y = max(SUB_Y, bottom + HEAD_GAP + 0.8 * SUB_EXPORT_F * pt)
+        return lines, y, y + (max(0, len(lines) - 1) * 1.2 + 0.2) * SUB_EXPORT_F * pt
+
+    tried: list[tuple[int, float]] = [(1, TITLE_PT - 0.5 * i) for i in range(9)]  # 15 .. 11
+    tried += [(2, 11.0 - 0.5 * i) for i in range(7)]  # 11 .. 8
+    tried += [(3, 8.0 - 0.5 * i) for i in range(7)]  # 8 .. 5
+    largest: float | None = None
+    for most, pt in tried:
+        lines, y, bottom = title_at(pt)
+        if len(lines) > most:
+            continue
+        largest = pt if largest is None else largest
+        for sub_pt in sub_sizes:
+            sub, sub_y, end = sub_at(sub_pt, bottom)
+            if end <= HEAD_Y1 + 1e-9:
+                return Header(pt, lines, y, sub_pt, sub, sub_y)
+    # past every candidate (a title or a subtitle of many hundred characters — the pages cap a
+    # title at 120): the title at the largest size that held it, the subtitle at its smallest,
+    # both wrapped whole. The one case the zone cannot hold; nothing is cut even then.
+    pt = TITLE_MIN if largest is None else largest
+    lines, y, bottom = title_at(pt)
+    sub, sub_y, _end = sub_at(SUB_MIN, bottom)
+    return Header(pt, lines, y, SUB_MIN, sub, sub_y)
+
+
+def line_gaps(
+    x: float | None, boxes: Iterable[tuple[float, float, float, float]]
+) -> list[tuple[float, float]]:
+    """The y-spans where the data-date line at ``x`` is NOT drawn: one per text box
+    ``(x0, x1, y0, y1)`` it would cross (within a point either side), overlapping spans merged
+    (ADR-0545, critic 1f — the line used to be painted over the labels)."""
+    if x is None:
+        return []
+    spans = sorted((y0, y1) for x0, x1, y0, y1 in boxes if x0 - 1.0 < x < x1 + 1.0)
+    out: list[tuple[float, float]] = []
+    for y0, y1 in spans:
+        if out and y0 <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], y1))
+        else:
+            out.append((y0, y1))
+    return out
+
+
+def label_box(
+    anchor: str, x: float, width: float, y: float, lines: int, pt: float
+) -> tuple[float, float, float, float]:
+    """A label's box ``(x0, x1, y0, y1)`` as painted: ``lines`` lines from the centre line
+    ``y`` down, a tenth of an em of air around the ink."""
+    x0 = x - width if anchor == "end" else x
+    top = y - (TEXT_UP + 0.1) * pt
+    return x0, x0 + width, top, y + ((lines - 1) * LABEL_PITCH + TEXT_DOWN + 0.1) * pt
+
+
+def header_boxes(
+    months: Sequence[Tick], years: Sequence[Band], month_pt: float
+) -> list[tuple[float, float, float, float]]:
+    """The timescale's labels as boxes: a year label holds its row of the header (the year
+    band's), a month label its own — the data-date line is broken across the whole row cell."""
+    out: list[tuple[float, float, float, float]] = []
+    for band in years:
+        if band.x1 - band.x0 > YEAR_MIN_BAND:
+            half = len(band.label) * (YEAR_LABEL_PT * MONO_CHAR_W + YEAR_LABEL_TRACK) / 2
+            mid = (band.x0 + band.x1) / 2
+            out.append((mid - half, mid + half, YEAR_Y0, YEAR_Y1))
+    for tick in months:
+        if tick.label:
+            half = len(tick.label) * month_pt * MONO_CHAR_W / 2
+            out.append((tick.label_x - half, tick.label_x + half, YEAR_Y1, MON_Y1))
+    return out
 
 
 @dataclass(frozen=True)
@@ -1330,7 +2013,6 @@ class Placed:
     label_anchor: str
     label_w: float
     inside: bool
-    clipped: bool
     done: bool
     done_x: float | None
     done_r: float
@@ -1338,7 +2020,7 @@ class Placed:
     #: click-to-select name it by
     key: str = ""
     #: a milestone's own diamond size — the slide's, clamped to the chart's edges (ADR-0540
-    #: review F1); ``0`` for a bar
+    #: review F1) and to its own row (ADR-0545); ``0`` for a bar
     ms: float = 0.0
     #: ``"item"`` for a task or milestone, ``"risk"`` for a row of the risk register (ADR-0544): a
     #: risk is a single moment (``x0 == x1``, ``milestone``) drawn as a TRIANGLE in the colour of
@@ -1347,6 +2029,16 @@ class Placed:
     kind: str = "item"
     prob: str = ""
     impact: str = ""
+    #: ADR-0545 — a label that fits neither side of its shape nor inside its bar sits on ROWS
+    #: OF ITS OWN directly under the shape: ``lines`` are then what a painter draws INSTEAD of
+    #: ``label`` (joined, they are the label — nothing is cut), start-anchored at ``label_x``,
+    #: line ``j`` centred on ``label_y + j * 1.2 * label_pt``; a risk's ``impact`` run follows the
+    #: LAST line. ``lines`` is empty for every other label, which is drawn as one run centred on
+    #: ``label_y`` — the item's own ``y``. ``label_w`` is the widest line.
+    lines: list[str] = field(default_factory=list)
+    label_y: float | None = None
+    #: the row's Unique ID as its sheet prints it (``""``: none) — for a deck's alt-text record
+    uid: str = ""
 
 
 @dataclass(frozen=True)
@@ -1375,16 +2067,6 @@ class Band:
     x1: float
     label: str
     shade: int
-
-
-@dataclass(frozen=True)
-class LegendEntry:
-    kind: str  # activity | milestone | today | lane
-    label: str
-    x: float
-    y: float
-    w: float
-    color: int
 
 
 @dataclass(frozen=True)
@@ -1433,6 +2115,21 @@ class Layout:
     links: list[PlacedLink] = field(default_factory=list)
     link_notes: list[str] = field(default_factory=list)
     status_label: str = ""
+    #: ADR-0545 — the title and the subtitle AS FITTED (:func:`fit_header`): the size each is
+    #: set at and its lines (joined, the whole text); line ``j`` of the title sits on the
+    #: baseline ``title_y + j * 1.2 * title_pt``, of the subtitle on ``sub_y + j * 1.2 * sub_pt``.
+    #: ``subtitle`` carries the count of rows left off, when there are any.
+    title_pt: float = TITLE_PT
+    title_lines: list[str] = field(default_factory=list)
+    sub_pt: float = SUB_PT
+    subtitle_lines: list[str] = field(default_factory=list)
+    #: the y-spans ``(y0, y1)`` where the data-date line is NOT drawn: it is broken wherever it
+    #: would cross a label, a tag or a timescale label (:func:`line_gaps`)
+    today_gaps: list[tuple[float, float]] = field(default_factory=list)
+    #: the rows this slide could not hold at the smallest sizes, each named
+    #: (``swimlane · item (dates, row N)``) — the LAST rows of the sheet (:func:`capacity_prefix`);
+    #: they stay in the list, its tables and the session record
+    left_off: list[str] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -1545,13 +2242,52 @@ def plot_window(
     return _first_of_month(lo), _next_month(hi), today_note
 
 
-_PackRow = tuple[
-    OnePagerItem, int, float, float, str, float, bool, bool, str, float, float | None, float
-]
+@dataclass(frozen=True)
+class _Row:
+    """One item's packed placement, before its swimlane's y is known."""
+
+    it: OnePagerItem
+    row: int
+    x0: float
+    x1: float
+    spot: LabelSpot
+    label: str
+    impact: str
+    done_r: float
+
+
 #: Column D's check (ADR-0526): a disc this fraction of the label size in radius, drawn BESIDE the
 #: shape on its label's side — never on the bar — with this gap before the label text. The SAME
 #: mark and proportions as the One-Pager COMPARE (``reports.onepager_compare.DONE_F``).
 DONE_F, DONE_GAP = 0.55, 1.5
+#: The longest words the legend's link entry can carry — what the legend's zone is sized for
+#: before the links are routed (the entry as drawn is never longer).
+_LINK_LEGEND_MAX = "Logic link (finish-to-start; FF/SF/SS tagged)"
+#: Why a link's end is not drawn when its row is one the slide had to leave off.
+LEFT_OFF_REASON = "is left off the slide (the list does not fit one page)"
+
+
+@dataclass(frozen=True)
+class _Scene:
+    """One prefix of the list, ready to lay out: its swimlanes, the legend's zone (so the lane
+    area is known) and the packer — what a capacity trial and the slide itself both start
+    from."""
+
+    shown: list[OnePagerItem]
+    risks: list[RiskLike]
+    risk_of: dict[str, RiskLike]
+    seq: list[OnePagerItem]
+    lane_names: list[str]
+    merged: dict[int, list[str]]
+    by_lane: dict[int, list[OnePagerItem]]
+    notes: list[str]
+    head: list[tuple[str, str, int]]
+    chips: list[tuple[str, str, int]]
+    legend_pt: float
+    legend_y0: float
+    avail: float
+    pack: Callable[[list[OnePagerItem], float, float, float], tuple[list[_Row], int]]
+    rows_at: RowsAt
 
 
 def build_layout(
@@ -1576,7 +2312,7 @@ def build_layout(
 
     With a ``window`` (ADR-0527) the timescale is exactly that window; the caller has already left
     off the items wholly outside it (:func:`window_items`), and an item running past an edge is
-    drawn cut at that edge — its label keeps its true finish date and the notes name it.
+    drawn cut at that edge — its label keeps its true dates and the notes name it.
 
     ``links`` are the operator's logic links (ADR-0539), routed over the placed items
     (:func:`~schedule_forensics.reports.onepager_links.route_links`); ``names`` labels every
@@ -1587,309 +2323,370 @@ def build_layout(
     The rows FILL the slide (ADR-0540) and the slide is laid out ONCE: the links are routed over
     the placed items by the Console rule (ADR-0543) — shafts under the items, heads and tags over
     them — so a link never moves an item, and every link whose two ends are on the slide is
-    drawn."""
+    drawn.
+
+    NOTHING leaves the slide and nothing lies on anything else (ADR-0545): swimlane names are
+    set whole (:func:`frame_lanes`), a label is never clipped (:func:`place_label`), the title,
+    the subtitle and the legend are fitted (:func:`fit_header`, :func:`legend_zone`), the
+    data-date line is broken where it would cross a text (``today_gaps``) — and a list that does
+    not fit one slide at the smallest sizes leaves its LAST rows off it, by name (``left_off``,
+    the notes and the subtitle: the risks first, then the items from the end of the sheet)."""
     if not items and not risks:
         raise ValueError("nothing to lay out")
-    items = keyed(items)
+    all_items = keyed(items)
+    all_risks = list(risks)
     if window is not None:
-        outside = [i for i in items if not overlaps(i.start, i.finish, window)]
+        outside = [i for i in all_items if not overlaps(i.start, i.finish, window)]
         if outside:
             raise ValueError(f"{len(outside)} item(s) lie wholly outside the window")
-        if any(not window[0] <= r.date <= window[1] for r in risks):
+        if any(not window[0] <= r.date <= window[1] for r in all_risks):
             raise ValueError("a risk lies outside the window")
-    notes: list[str] = []
-    # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the
-    # register's own key (never an item's), remembered here so its placement is marked a risk
-    risk_of: dict[str, RiskLike] = {r.key: r for r in risks}
     impacts = dict(risk_impacts or {})
-    all_items = [
-        *items,
-        *(OnePagerItem(r.lane, r.name, r.date, r.date, r.row, None, r.key) for r in risks),
-    ]
-    risk_lanes = {_lane_key(i.lane) for i in items}
-    # swimlanes in first-seen order; spacing/case variants of one name merge, and say so
-    lane_of: dict[str, int] = {}
-    lane_names: list[str] = []
-    merged: dict[int, list[str]] = {}
-    for it in all_items:
-        key = _lane_key(it.lane)
-        if key not in lane_of:
-            lane_of[key] = len(lane_names)
-            lane_names.append(it.lane)
-            if key not in risk_lanes:
-                notes.append(
-                    f"swimlane “{it.lane}” is named only in the risk register — drawn as a band of "
-                    "its own, holding its risks alone"
-                )
-        elif it.lane != lane_names[lane_of[key]] and it.lane not in merged.setdefault(
-            lane_of[key], []
-        ):
-            merged[lane_of[key]].append(it.lane)
-            notes.append(
-                f"swimlane “{it.lane}” merged into “{lane_names[lane_of[key]]}” "
-                "(same name, different spacing or case)"
-            )
-    if risks and items:
-        lo_i, hi_i = min(i.start for i in items), max(i.finish for i in items)
-        far = [r for r in risks if r.date < lo_i or r.date > hi_i]
-        if far and window is None:
-            notes.append(
-                f"{len(far)} risk(s) dated outside the list's own span ({mdy(lo_i)} to "
-                f"{mdy(hi_i)}) widen the timescale: "
-                + "; ".join(f"{r.name} ({mdy(r.date)})" for r in far)
-            )
-    items = all_items
-    # the window: whole months, and today when it is anywhere near the data — or the operator's
-    lo = min(i.start for i in items)
-    hi = max(i.finish for i in items)
+    total = len(all_items) + len(all_risks)
+    # the timescale is the WHOLE list's (a row left off at capacity does not move the others):
+    # whole months, and today when it is anywhere near the data — or the operator's window
+    lo = min([*(i.start for i in all_items), *(r.date for r in all_risks)])
+    hi = max([*(i.finish for i in all_items), *(r.date for r in all_risks)])
     t0, t1, today_note = plot_window(lo, hi, today, window)
-    total = (t1 - t0).days
-    if window is not None:
-        cut = [i for i in items if i.start < window[0] or i.finish > window[1]]
-        if cut:
-            notes.append(
-                f"{len(cut)} item(s) run past the date window's edge and are drawn cut at it — "
-                "each label keeps its true finish date: "
-                + "; ".join(f"{i.name} ({item_when(i)})" for i in cut)
-            )
-    by_lane: dict[int, list[OnePagerItem]] = {}
-    for it in items:
-        by_lane.setdefault(lane_of[_lane_key(it.lane)], []).append(it)
-    n_lanes = len(lane_names)
+    days = (t1 - t0).days
+    x1 = X1
     labels = dict(names) if names is not None else {}
-    for it in items:
-        if it.key not in risk_of:
-            labels.setdefault(it.key, item_label(it))
+    for it in all_items:
+        labels.setdefault(it.key, item_label(it))
 
-    x1, lanes_max = X1, LANES_Y1
+    def x_of(d: dt.date, x0: float) -> float:
+        return x0 + (d - t0).days / days * (x1 - x0)
 
-    def x_of(d: dt.date) -> float:
-        return X0 + (d - t0).days / total * (x1 - X0)
-
-    def pack(lane_items: list[OnePagerItem], label_pt: float, row_h: float) -> list[_PackRow]:
-        """First-fit rows: an item takes the first row whose last extent ends before its own
-        (bar or diamond PLUS its label) begins. Labels sit right of the item, inside a bar
-        wide and tall enough to hold them, or left of it when the right edge has no room."""
-        out: list[_PackRow] = []
-        row_end: list[float] = []
-        g = min(row_h, GLYPH_MAX)
-        ms_w, bar_h = g * MS_F, g * BAR_F
-        done_r = label_pt * DONE_F
-        for it in sorted(lane_items, key=lambda i: (i.start, i.finish, i.row)):
-            xs, xe = x_of(it.start), x_of(it.finish)
-            risk = risk_of.get(it.key)
-            if risk is not None:
-                label = risk_label(risk)
-                impact = impacts.get(it.key, "")
-                lw = text_w(label, label_pt) + (
-                    text_w(f" {impact}", label_pt, MONO_CHAR_W) if impact else 0.0
+    def scene(k: int) -> _Scene:
+        """The first ``k`` rows — the items, then the risks — ready to lay out."""
+        shown = all_items[: min(k, len(all_items))]
+        risks_in = all_risks[: max(0, k - len(all_items))]
+        notes: list[str] = []
+        # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the
+        # register's own key (never an item's), remembered here so its placement is marked a risk
+        risk_of: dict[str, RiskLike] = {r.key: r for r in risks_in}
+        seq = [
+            *shown,
+            *(OnePagerItem(r.lane, r.name, r.date, r.date, r.row, None, r.key) for r in risks_in),
+        ]
+        listed = {_lane_key(i.lane) for i in shown}
+        # swimlanes in first-seen order; spacing/case variants of one name merge, and say so
+        lane_of: dict[str, int] = {}
+        lane_names: list[str] = []
+        merged: dict[int, list[str]] = {}
+        for it in seq:
+            key = _lane_key(it.lane)
+            if key not in lane_of:
+                lane_of[key] = len(lane_names)
+                lane_names.append(it.lane)
+                if key not in listed:
+                    notes.append(
+                        f"swimlane “{it.lane}” is named only in the risk register — drawn as a "
+                        "band of its own, holding its risks alone"
+                    )
+            elif it.lane != lane_names[lane_of[key]] and it.lane not in merged.setdefault(
+                lane_of[key], []
+            ):
+                merged[lane_of[key]].append(it.lane)
+                notes.append(
+                    f"swimlane “{it.lane}” merged into “{lane_names[lane_of[key]]}” "
+                    "(same name, different spacing or case)"
                 )
-            else:
-                label = f"{it.name} ({mdy(it.finish)})"
-                lw = text_w(label, label_pt)
-            inside = clipped = False
-            done = it.complete is True
-            chk = 2 * done_r + DONE_GAP if done else 0.0
-            done_x: float | None = None
-            if it.milestone:
-                left, right = xs - ms_w / 2, xs + ms_w / 2
-            else:
-                xe = max(xe, xs + 3)
-                if window is not None:  # cut at the window's edges (a no-op for an inside bar)
-                    xs, xe = max(xs, X0), min(xe, x1)
-                    if xe - xs < 3:  # keep the 3-pt floor INSIDE the chart
-                        xs, xe = (xs, xs + 3) if xs + 3 <= x1 else (xe - 3, xe)
-                left, right = xs, xe
-                # a complete item's label stays outside: its check sits beside the bar
-                inside = not done and lw + 4 <= xe - xs and bar_h >= label_pt
-            if inside:
-                anchor, lx, ext0, ext1 = "start", xs + 2, left, right
-            else:
-                anchor, lx, ext0, ext1 = "start", right + 3 + chk, left, right + 3 + chk + lw
-                done_x = right + 3 + done_r if done else None
-                if ext1 > x1 + 1:
-                    anchor, lx, ext0, ext1 = "end", left - 3 - chk, left - 3 - chk - lw, right
-                    done_x = left - 3 - done_r if done else None
-                    if ext0 < X0 - 1:
-                        clipped = True
-                        ext0 = X0
-            row = next((r for r, end in enumerate(row_end) if end + 4 <= ext0), None)
-            if row is None:
-                row = len(row_end)
-                row_end.append(ext1)
-            else:
-                row_end[row] = ext1
-            out.append(
-                (
-                    it,
-                    row,
-                    xs,
-                    xs if it.milestone else xe,
-                    anchor,
-                    lx,
-                    inside,
-                    clipped,
+        if risks_in and shown:
+            lo_i, hi_i = min(i.start for i in shown), max(i.finish for i in shown)
+            far = [r for r in risks_in if r.date < lo_i or r.date > hi_i]
+            if far and window is None:
+                notes.append(
+                    f"{len(far)} risk(s) dated outside the list's own span ({mdy(lo_i)} to "
+                    f"{mdy(hi_i)}) widen the timescale: "
+                    + "; ".join(f"{r.name} ({mdy(r.date)})" for r in far)
+                )
+        if window is not None:
+            cut = [i for i in seq if i.start < window[0] or i.finish > window[1]]
+            if cut:
+                notes.append(
+                    f"{len(cut)} item(s) run past the date window's edge and are drawn cut at "
+                    "it — each label keeps its true finish date: "
+                    + "; ".join(f"{i.name} ({item_when(i)})" for i in cut)
+                )
+        by_lane: dict[int, list[OnePagerItem]] = {}
+        for it in seq:
+            by_lane.setdefault(lane_of[_lane_key(it.lane)], []).append(it)
+        n_lanes = len(lane_names)
+        # the legend first: its rows are part of what the slide must hold (capacity)
+        probs = {risk_prob(r.prob) for r in risks_in}
+        head: list[tuple[str, str, int]] = [
+            ("activity", "Activity (start \u2013 finish)", -1),
+            ("milestone", "Milestone (date)", -1),
+            *(
+                [("done", complete_legend(status_label([status_column])), -1)]
+                if any(i.complete is not None for i in seq)
+                else []
+            ),
+            ("today", f"Data date ({mdy(today)})", -1),
+            *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
+        ]
+        chips = [("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names)]
+        reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if links else []), *chips]
+        legend_pt, legend_y0 = legend_zone(reserve, X1)
+        lanes_max = legend_y0 - CAPTION_ZONE
+        avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
+
+        def pack(
+            lane_items: list[OnePagerItem], label_pt: float, row_h: float, x0: float
+        ) -> tuple[list[_Row], int]:
+            """First-fit rows: an item takes the first row whose last extent ends before its
+            own (bar or diamond PLUS its label) begins; the label goes where
+            :func:`place_label` puts it."""
+            out: list[_Row] = []
+            row_end: list[float] = []
+            g = min(row_h, GLYPH_MAX)
+            ms_w, bar_h = g * MS_F, g * BAR_F
+            done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
+            for it in sorted(lane_items, key=lambda i: (i.start, i.finish, i.row)):
+                xs, xe = x_of(it.start, x0), x_of(it.finish, x0)
+                risk = risk_of.get(it.key)
+                impact, extra_w = "", 0.0
+                if risk is not None:
+                    label, impact = risk_label(risk), impacts.get(it.key, "")
+                    extra_w = mono_width(f" {impact}", label_pt) if impact else 0.0
+                    if extra_w > (x1 - x0) / 2:  # an impact no row can end with: part of the label
+                        label, impact, extra_w = f"{label} {impact}", "", 0.0
+                else:
+                    label = slide_label(it.name, it.start, it.finish)
+                bar: tuple[float, float] | None = None
+                if it.milestone:
+                    left, right = xs - ms_w / 2, xs + ms_w / 2
+                else:
+                    xe = max(xe, xs + 3)
+                    if window is not None:  # cut at the window's edges (a no-op for an inside bar)
+                        xs, xe = max(xs, x0), min(xe, x1)
+                        if xe - xs < 3:  # keep the 3-pt floor INSIDE the chart
+                            xs, xe = (xs, xs + 3) if xs + 3 <= x1 else (xe - 3, xe)
+                    left, right = xs, xe
+                    bar = (xs, xe)
+                done = it.complete is True
+                spot = place_label(
                     label,
-                    lw,
-                    done_x,
-                    done_r,
+                    left,
+                    right,
+                    bar,
+                    (x0, x1),
+                    label_pt,
+                    extra_w=extra_w,
+                    done_r=done_r if done else 0.0,
+                    # a complete item's label stays outside where it can (its check beside it)
+                    inside_first=bar is not None and not done and bar_h >= label_pt,
                 )
-            )
-        return out
+                row = take_row(row_end, spot, label_pt, row_h)
+                end = xs if it.milestone else xe
+                out.append(_Row(it, row, xs, end, spot, label, impact, done_r))
+            return out, len(row_end)
 
-    def rows_at(label_pt: float, row_h: float) -> dict[int, int]:
-        return {
-            li: 1 + max(p[1] for p in pack(by_lane[li], label_pt, row_h)) for li in range(n_lanes)
-        }
+        cache: dict[tuple[float, float, float], dict[int, int]] = {}
 
-    avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
-    row_h, glyph_h, label_pt, fits = fit_rows(rows_at, avail)
-    glyph_h = min(glyph_h, GLYPH_MAX)
-    bar_h, ms_w = glyph_h * BAR_F, glyph_h * MS_F
-    packed = {li: pack(by_lane[li], label_pt, glyph_h) for li in range(n_lanes)}
-    rows = {li: 1 + max(p[1] for p in packed[li]) for li in range(n_lanes)}
-    total_rows = sum(rows.values())
-    notes += size_notes(fits, row_h, label_pt, len(items), total_rows, n_lanes, "list")
-    # lanes top-down
-    lanes: list[Lane] = []
-    placed: list[Placed] = []
-    y = LANES_Y0
-    col_w = LANE_COL_X1 - LANE_COL_X0 - 10
-    for li in range(n_lanes):
-        h = rows[li] * row_h + 2 * LANE_PAD
-        pt = lane_name_pt(row_h, label_pt)
-        lines = wrap(lane_names[li], pt, col_w)
-        while len(lines) * pt * 1.2 > h - 1 and pt > 4.5:  # a one-row lane cannot hold two
-            pt -= 0.5
-            lines = wrap(lane_names[li], pt, col_w)
-        lanes.append(
-            Lane(
-                lane_names[li],
-                lines,
-                pt,
-                li,
-                y,
-                y + h,
-                rows[li],
-                li % LANE_COLORS,
-                merged.get(li, []),
-            )
+        def rows_at(gutter: float, label_pt: float, row_h: float) -> dict[int, int]:
+            at = (gutter, label_pt, row_h)
+            if at not in cache:
+                x0 = gutter + CHART_GAP
+                cache[at] = {li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)}
+            return cache[at]
+
+        return _Scene(
+            shown,
+            risks_in,
+            risk_of,
+            seq,
+            lane_names,
+            merged,
+            by_lane,
+            notes,
+            head,
+            chips,
+            legend_pt,
+            legend_y0,
+            avail,
+            pack,
+            rows_at,
         )
-        for p in packed[li]:
-            it, row, xs, xe, anchor, lx, inside, clipped, label, lw, done_x, done_r = p
-            cy = y + LANE_PAD + row * row_h + row_h / 2
-            placed.append(
-                Placed(
-                    it.name,
+
+    def draw(sc: _Scene, frame: Frame) -> Layout:
+        row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
+        glyph = min(frame.glyph_h, GLYPH_MAX)
+        bar_h, ms_w = glyph * BAR_F, glyph * MS_F
+        reach = row_reach(row_h, label_pt)
+        n_lanes = len(sc.lane_names)
+        late = all_items[len(sc.shown) :]
+        gone = [
+            *(f"{i.lane} · {i.name} ({item_when(i)}, row {i.row})" for i in late),
+            *(
+                f"risk: {r.lane} · {r.name} ({mdy(r.date)}, row {r.row})"
+                for r in all_risks[len(sc.risks) :]
+            ),
+        ]
+        rows_total = sum(frame.rows.values())
+        notes = [
+            *sc.notes,
+            *size_notes(len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "list"),
+            *left_off_note(gone),
+        ]
+        # lanes top-down
+        lanes: list[Lane] = []
+        placed: list[Placed] = []
+        y = LANES_Y0
+        for li in range(n_lanes):
+            h = _band(frame.rows[li], row_h)
+            pt, lines = frame.names[li]
+            lanes.append(
+                Lane(
+                    sc.lane_names[li],
+                    lines,
+                    pt,
                     li,
-                    row,
-                    it.milestone,
-                    it.start.isoformat(),
-                    it.finish.isoformat(),
-                    xs,
-                    xe,
-                    cy,
-                    label,
-                    lx,
-                    anchor,
-                    lw,
-                    inside,
-                    clipped,
-                    done_x is not None,
-                    done_x,
-                    done_r,
-                    it.key,
-                    ms=2 * diamond_half(xs, ms_w, X0, x1) if it.milestone else 0.0,
-                    kind="risk" if it.key in risk_of else "item",
-                    prob=risk_prob(risk_of[it.key].prob) if it.key in risk_of else "",
-                    impact=impacts.get(it.key, "") if it.key in risk_of else "",
+                    y,
+                    y + h,
+                    frame.rows[li],
+                    li % LANE_COLORS,
+                    sc.merged.get(li, []),
                 )
             )
-        y += h + LANE_GAP
-    lanes_y1 = y - LANE_GAP
-    real_items = [i for i in items if i.key not in risk_of]
-    drawn, link_notes = _logic(
-        real_items, placed, ms_w, row_h, lanes_max, window, links, labels, absent
-    )
-    # the header: a dotted line per month, a letter or abbreviation as room allows, year bands
-    months, years, month_pt = timescale(t0, t1, X0, x1, window is not None)
-    # today: the DD line spans header + lanes; its dated caption sits in the gap below the lanes
-    today_x = None if today_note else x_of(today)
-    tl_anchor = "end" if today_x is not None and today_x > x1 - 110 else "start"
-    tl_x = (today_x or X0) + (-3 if tl_anchor == "end" else 3)
-    # the legend: symbols first, then one chip per swimlane; two rows at most, shrinking to fit
-    legend: list[LegendEntry] = []
-    legend_pt = 6.5
-    entries: list[tuple[str, str, int]] = [
-        ("activity", "Activity (start \u2013 finish)", -1),
-        ("milestone", "Milestone (date)", -1),
-        *(
-            [("done", complete_legend(status_label([status_column])), -1)]
-            if any(i.complete is not None for i in items)
-            else []
-        ),
-        ("today", f"Data date ({mdy(today)})", -1),
-        *risk_legend_entries(placed),
-        *([("link", link_legend(drawn), -1)] if drawn else []),
-    ] + [("lane", ln.name, ln.color) for ln in lanes]
-    for _ in range(3):
-        legend = []
-        x = X0 - 4
-        row = 0
-        for kind, lab, color in entries:
-            w = 12 + text_w(lab, legend_pt) + 10
-            if x + w > X1 and x > X0 - 4:
-                row += 1
-                x = X0 - 4
-            legend.append(
-                LegendEntry(kind, lab, x, LEGEND_Y0 + 6 + row * (legend_pt + 4.5), w, color)
+            for p in sc.pack(sc.by_lane[li], label_pt, frame.glyph_h, x0)[0]:
+                it, spot = p.it, p.spot
+                cy = y + LANE_PAD + p.row * row_h + row_h / 2
+                risky = it.key in sc.risk_of
+                placed.append(
+                    Placed(
+                        it.name,
+                        li,
+                        p.row,
+                        it.milestone,
+                        it.start.isoformat(),
+                        it.finish.isoformat(),
+                        p.x0,
+                        p.x1,
+                        cy,
+                        p.label,
+                        spot.x,
+                        spot.anchor,
+                        spot.width,
+                        spot.inside,
+                        spot.done_x is not None,
+                        spot.done_x,
+                        p.done_r,
+                        it.key,
+                        ms=2 * diamond_half(p.x0, ms_w, x0, x1, reach) if it.milestone else 0.0,
+                        kind="risk" if risky else "item",
+                        prob=risk_prob(sc.risk_of[it.key].prob) if risky else "",
+                        impact=p.impact if risky else "",
+                        lines=list(spot.lines),
+                        label_y=cy + row_h if spot.below is not None else cy,
+                        uid="" if risky else it.uid,
+                    )
+                )
+            y += h + LANE_GAP
+        lanes_y1 = y - LANE_GAP
+        missing = {**{i.key: LEFT_OFF_REASON for i in late}, **(absent or {})}
+        drawn, link_notes = _logic(
+            sc.shown,
+            placed,
+            ms_w,
+            row_h,
+            label_pt,
+            sc.legend_y0 - CAPTION_ZONE,
+            window,
+            links,
+            labels,
+            missing,
+        )
+        # the header: a dotted line per month, a letter or abbreviation as room allows, year bands
+        months, years, month_pt = timescale(t0, t1, x0, x1, window is not None)
+        # today: the DD line spans header + lanes — broken where it would cross a text — and its
+        # dated caption sits in the gap below the lanes
+        today_x = None if today_note else x_of(today, x0)
+        tl_anchor = "end" if today_x is not None and today_x > x1 - 110 else "start"
+        tl_x = (today_x or x0) + (-3 if tl_anchor == "end" else 3)
+        boxes = [
+            label_box(
+                p.label_anchor,
+                p.label_x,
+                p.label_w,
+                p.y if p.label_y is None else p.label_y,
+                max(1, len(p.lines)),
+                label_pt,
             )
-            x += w
-        if row <= 1:
-            break
-        legend_pt -= 0.75
-    return Layout(
-        W,
-        H,
-        title,
-        subtitle,
-        TITLE_Y,
-        SUB_Y,
-        X0,
-        x1,
-        YEAR_Y0,
-        YEAR_Y1,
-        MON_Y1,
-        LANES_Y0,
-        lanes_y1,
-        LANE_COL_X0,
-        LANE_COL_X1,
-        t0.isoformat(),
-        t1.isoformat(),
-        row_h,
-        bar_h,
-        ms_w,
-        label_pt,
-        month_pt,
-        lanes,
-        placed,
-        months,
-        years,
-        today.isoformat(),
-        today_x,
-        f"DATA DATE {mdy(today)}",
-        tl_x,
-        lanes_y1 + TODAY_CAPTION_DY,
-        tl_anchor,
-        today_note,
-        legend,
-        LEGEND_Y0,
-        legend_pt,
-        notes,
-        drawn,
-        link_notes,
-        status_label([status_column]),
-    )
+            for p in placed
+        ]
+        gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
+        # the legend: symbols first, then one chip per swimlane, at the size and in the zone
+        # sized before the rows were (the link entry as drawn is never longer than the one the
+        # zone was sized for)
+        link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
+        entries = [*sc.head, *link_entry, *sc.chips]
+        said = left_off_subtitle(subtitle, len(gone))
+        head = fit_header(title, said)
+        return Layout(
+            W,
+            H,
+            title,
+            said,
+            head.title_y,
+            head.sub_y,
+            x0,
+            x1,
+            YEAR_Y0,
+            YEAR_Y1,
+            MON_Y1,
+            LANES_Y0,
+            lanes_y1,
+            LANE_COL_X0,
+            frame.gutter,
+            t0.isoformat(),
+            t1.isoformat(),
+            row_h,
+            bar_h,
+            ms_w,
+            label_pt,
+            month_pt,
+            lanes,
+            placed,
+            months,
+            years,
+            today.isoformat(),
+            today_x,
+            f"DATA DATE {mdy(today)}",
+            tl_x,
+            lanes_y1 + TODAY_CAPTION_DY,
+            tl_anchor,
+            today_note,
+            place_legend(entries, sc.legend_pt, sc.legend_y0, X1),
+            sc.legend_y0,
+            sc.legend_pt,
+            notes,
+            drawn,
+            link_notes,
+            status_label([status_column]),
+            title_pt=head.title_pt,
+            title_lines=head.title_lines,
+            sub_pt=head.sub_pt,
+            subtitle_lines=head.subtitle_lines,
+            today_gaps=gaps,
+            left_off=gone,
+        )
+
+    def fits(k: int) -> bool:
+        sc = scene(k)
+        return emergency_gutter(sc.lane_names, sc.avail, sc.rows_at) is not None
+
+    whole = scene(total)
+    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at)
+    if frame is not None:
+        return draw(whole, frame)
+    # capacity: the longest sheet-order prefix the slide holds; the rest is left off, by name
+    kept = scene(max(1, capacity_prefix(total - 1, fits) if total > 1 else 0))
+    forced = frame_lanes(kept.lane_names, kept.avail, kept.rows_at, force=True)
+    if forced is None:  # ``force`` always answers
+        raise ValueError("nothing to lay out")
+    return draw(kept, forced)
 
 
 def item_label(it: OnePagerItem) -> str:
@@ -1962,6 +2759,7 @@ def _logic(
     placed: Sequence[Placed],
     ms: float,
     row_h: float,
+    label_pt: float,
     limit: float,
     window: Window | None,
     links: Sequence[Link],
@@ -1986,7 +2784,13 @@ def _logic(
             if p.label_anchor == "end"
             else (p.label_x, p.label_x + p.label_w)
         )
-        obstacles.append(Obstacle(p.key, p.y, left, right, (name,)))
+        if p.lines and p.label_y is not None:  # a label on rows of its own: a name on THEM
+            obstacles.append(Obstacle(p.key, p.y, left, right, ()))
+            for j in range(len(p.lines)):
+                at = p.label_y + j * LABEL_PITCH * label_pt
+                obstacles.append(Obstacle(p.key, at, math.inf, -math.inf, (name,)))
+        else:
+            obstacles.append(Obstacle(p.key, p.y, left, right, (name,)))
         it = by_key.get(p.key)
         if it is not None and p.key not in anchors:
             anchors[p.key] = Anchor(left, right, p.y, it.start, it.finish)

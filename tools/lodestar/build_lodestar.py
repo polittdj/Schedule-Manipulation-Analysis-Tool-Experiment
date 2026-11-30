@@ -44,6 +44,8 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/reports/tableset.py",
     "schedule_forensics/reports/onepager.py",
     "schedule_forensics/reports/onepager_links.py",
+    # ADR-0545: the advance tables both layouts size every string from
+    "schedule_forensics/reports/onepager_metrics.py",
     "schedule_forensics/reports/onepager_compare.py",
     "schedule_forensics/reports/onepager_risks.py",
     "schedule_forensics/reports/pdf.py",

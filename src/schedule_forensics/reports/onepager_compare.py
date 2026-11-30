@@ -57,56 +57,75 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from schedule_forensics.reports.onepager import (
+    _LINK_LEGEND_MAX,
     BAR_F,
+    CAPTION_ZONE,
+    CHART_GAP,
     GLYPH_MAX,
+    LABEL_PITCH,
     LANE_COL_X0,
-    LANE_COL_X1,
     LANE_COLORS,
     LANE_GAP,
     LANE_PAD,
     LANES_Y0,
-    LANES_Y1,
-    LEGEND_Y0,
+    LEFT_OFF_REASON,
     MON_Y1,
     MONO_CHAR_W,
     MS_F,
-    SUB_Y,
-    TITLE_Y,
+    RISK_LEGEND,
+    RISK_PROBS,
+    SUB_PT,
+    TITLE_PT,
     TODAY_CAPTION_DY,
-    X0,
     YEAR_Y0,
     YEAR_Y1,
     Band,
+    Frame,
     H,
+    LabelSpot,
     Lane,
     LegendEntry,
     OnePagerDoc,
     OnePagerItem,
     RiskLike,
+    RowsAt,
     Tick,
     W,
     Window,
     _window_notes,
+    capacity_prefix,
     complete_legend,
     diamond_half,
-    fit_rows,
+    emergency_gutter,
+    fit_header,
+    frame_lanes,
+    header_boxes,
     keyed,
-    lane_name_pt,
+    label_box,
     layout_notes,
+    left_off_note,
+    left_off_subtitle,
+    legend_zone,
+    line_gaps,
     link_legend,
     mdy,
+    mono_width,
     overlaps,
+    place_label,
+    place_legend,
     plot_window,
     risk_label,
-    risk_legend_entries,
     risk_prob,
+    row_reach,
     size_notes,
+    slide_label,
     status_label,
+    take_row,
     text_w,
     timescale,
     twin_lane_key,
@@ -114,10 +133,12 @@ from schedule_forensics.reports.onepager import (
     uid_key,
     usable_uids,
     window_text,
-    wrap,
+    wrap_lines,
 )
 from schedule_forensics.reports.onepager import EMERGENCY as EMERGENCY
 from schedule_forensics.reports.onepager import FLOORS as FLOORS
+from schedule_forensics.reports.onepager import LANES_Y1 as LANES_Y1
+from schedule_forensics.reports.onepager import X0 as X0
 from schedule_forensics.reports.onepager_links import (
     Anchor,
     Grid,
@@ -779,18 +800,8 @@ def window_compare(doc: CompareDoc, window: Window | None) -> tuple[CompareDoc, 
         if lane_key(s.lane) in by_lane
     )
 
-    def when(r: CompareRow) -> str:
-        parts = []
-        for side, a, b in (
-            ("prior", r.prior_start, r.prior_finish),
-            ("current", r.current_start, r.current_finish),
-        ):
-            if a is not None and b is not None:
-                parts.append(f"{side} {mdy(b) if a == b else f'{mdy(a)} to {mdy(b)}'}")
-        return ", ".join(parts)
-
     return replace(doc, rows=tuple(kept), lanes=lanes, totals=_summary("Total", kept)), [
-        f"{r.lane} · {r.name} — {r.status} ({when(r)})" for r in omitted
+        f"{r.lane} · {r.name} — {r.status} ({_row_when(r)})" for r in omitted
     ]
 
 
@@ -905,19 +916,36 @@ SUMMARY_W = 118.0
 SUMMARY_GAP = 5.0
 X1 = 944.0 - SUMMARY_W - SUMMARY_GAP  # the chart area's right edge on the compare slide
 SUMMARY_X0, SUMMARY_X1 = X1 + SUMMARY_GAP, 944.0
-#: The slip / pull-in arrow: drawn just above the bar, this tall, with this head.
-ARROW_LIFT, ARROW_HEAD = 1.1, 1.8
+#: The slip / pull-in arrow: drawn just above the bar, this tall, with this head, its line this
+#: thick (every painter's stroke). On a row too small to hold it there the layout lowers it onto
+#: its own bar and shortens the head (``arrow_head``), so it never reaches the label of the row
+#: above (ADR-0545).
+ARROW_LIFT, ARROW_HEAD, MOVE_W = 1.1, 1.8, 0.9
 #: A "NEW" / "REMOVED" tag sits after the label, on its own filled box — set in a monospace face
 #: (:data:`MONO_CHAR_W`) tracked this much per glyph (``lodestar_studio.css``'s ``.lss-badge``).
 BADGE_PAD, BADGE_TRACK = 1.6, 0.4
 DELTA_UNIT = "cal d"
-#: The summary strip's sizes: 6 pt down to the ADR-0524 floor, and — only to keep the whole strip
-#: rather than cut it — down to this minimum (ADR-0544; see :func:`_summary_box`).
+#: The summary strip's sizes: 6 pt down to this minimum (ADR-0544; :func:`_summary_box`).
+#: ``SUMMARY_FLOOR`` is the ADR-0524 floor the strip stayed above before a monospace face
+#: needed the room — kept as the name tests and notes still measure against.
 SUMMARY_FLOOR, SUMMARY_MIN = 3.6, 3.2
+SUMMARY_PITCH = 1.25
 #: Column D's check (ADR-0524): a disc this fraction of the label size in radius, drawn BESIDE the
 #: current shape on its label's side — never on the bar, where a --muted disc on an opaque lane
 #: fill measured 1.04-1.94:1 — with this gap before the label text.
 DONE_F, DONE_GAP = 0.55, 1.5
+#: FLAG F1 (ADR-0545, D3): the per-item variance run — ``+30 cal d`` after a slipped item's
+#: label — is OFF the labels. The operator asked for both dates on every task and the variance
+#: in the CHANGE SUMMARY, where :func:`_summary_box` now writes it line by line (and the Excel
+#: export's "Change log" table carries all of it). ``True`` puts the run back on the labels.
+LABEL_VARIANCE = False
+#: The legend's words for the two move arrows, by :data:`LABEL_VARIANCE`: with the variance run
+#: on the labels the legend showed its form (``+N cal d``); without it, what the arrow means.
+SLIP_LEGEND = {False: "Slipped (arrow to the later finish)", True: "Slipped \u2192 +N cal d"}
+PULL_LEGEND = {
+    False: "Pulled in (arrow to the earlier finish)",
+    True: "Pulled in \u2190 \u2212N cal d",
+}
 
 
 def delta_text(days: int) -> str:
@@ -959,7 +987,6 @@ class PlacedCompare:
     badge_x: float
     badge_w: float
     inside: bool
-    clipped: bool
     prior_start: str | None
     prior_finish: str | None
     current_start: str | None
@@ -972,7 +999,7 @@ class PlacedCompare:
     #: the current item's link key (``""``: no current side to link)
     key: str = ""
     #: each diamond's own size — the slide's, clamped to the chart's edges (ADR-0540 review
-    #: F1); ``0`` for a bar or no such side
+    #: F1) and to its own row (ADR-0545); ``0`` for a bar or no such side
     ms: float = 0.0
     ghost_ms: float = 0.0
     #: ``"risk"`` for a row of the risk register (``status`` is :data:`RISK` too): a single
@@ -981,6 +1008,20 @@ class PlacedCompare:
     kind: str = "item"
     prob: str = ""
     impact: str = ""
+    #: ADR-0545 — a label on ROWS OF ITS OWN directly under its shapes (it fits neither side
+    #: of them nor inside the current bar): ``lines`` are then drawn INSTEAD of ``label``,
+    #: start-anchored at ``label_x``, line ``j`` centred on ``label_y + j * 1.2 * label_pt``, the
+    #: ``delta`` / ``impact`` run after the LAST line; the tag (``badge``) stays on the shape's
+    #: row at ``y``. Empty for every other label — one run centred on ``label_y``, the row's
+    #: own ``y``. Exactly as :class:`~.onepager.Placed`.
+    lines: list[str] = field(default_factory=list)
+    label_y: float | None = None
+    #: the row's Unique ID, and what a pair matched by it was called and where it sat in the
+    #: prior list (``CompareRow.uid`` / ``prior_name`` / ``prior_lane``) — for a deck's alt-text
+    #: record; ``""`` each when there is none
+    uid: str = ""
+    prior_name: str = ""
+    prior_lane: str = ""
 
 
 @dataclass(frozen=True)
@@ -1047,6 +1088,14 @@ class CompareLayout:
     links: list[PlacedLink] = field(default_factory=list)
     link_notes: list[str] = field(default_factory=list)
     status_label: str = ""
+    #: ADR-0545 — as :class:`~.onepager.Layout`: the title and subtitle as fitted (size and
+    #: lines), the y-spans where the data-date line is broken, and the rows left off at capacity
+    title_pt: float = TITLE_PT
+    title_lines: list[str] = field(default_factory=list)
+    sub_pt: float = SUB_PT
+    subtitle_lines: list[str] = field(default_factory=list)
+    today_gaps: list[tuple[float, float]] = field(default_factory=list)
+    left_off: list[str] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -1058,11 +1107,15 @@ def _next_month(d: dt.date) -> dt.date:
 
 
 def _label_for(r: CompareRow) -> tuple[str, str, str]:
-    """``(label, delta text, badge)`` — the name and the CURRENT finish (the prior's for a removed
-    row), the signed calendar-day move for a moved finish, a start-only move spelled out, and a
-    NEW / REMOVED / DUPLICATE tag."""
-    finish = r.current_finish or r.prior_finish
-    label = f"{r.name} ({mdy(finish)})" if finish else r.name
+    """``(label, delta text, badge)`` — the name and the CURRENT dates, both of them for an
+    activity (the prior's for a removed row; :func:`~.onepager.slide_label`), and a NEW /
+    REMOVED / DUPLICATE tag. The delta text — the signed calendar-day move of a moved finish, a
+    start-only move spelled out — is BLANK unless :data:`LABEL_VARIANCE`: the variance is written
+    in the CHANGE SUMMARY (ADR-0545, D3)."""
+    start, finish = r.current_start, r.current_finish
+    if finish is None:
+        start, finish = r.prior_start, r.prior_finish
+    label = slide_label(r.name, start or finish, finish) if finish else r.name
     delta = ""
     badge = ""
     if r.status in (SLIPPED, PULLED_IN) and r.finish_delta_days:
@@ -1075,7 +1128,19 @@ def _label_for(r: CompareRow) -> tuple[str, str, str]:
         badge = "REMOVED"
     elif r.status == AMBIGUOUS:
         badge = "DUPLICATE NAME"
-    return label, delta, badge
+    return label, delta if LABEL_VARIANCE else "", badge
+
+
+def _row_when(r: CompareRow) -> str:
+    """``prior 3/1/27 to 4/1/27, current 4/15/27`` — the dates a row carries, by side."""
+    parts = []
+    for side, a, b in (
+        ("prior", r.prior_start, r.prior_finish),
+        ("current", r.current_start, r.current_finish),
+    ):
+        if a is not None and b is not None:
+            parts.append(f"{side} {mdy(b) if a == b else f'{mdy(a)} to {mdy(b)}'}")
+    return ", ".join(parts)
 
 
 @dataclass(frozen=True)
@@ -1086,18 +1151,33 @@ class _Packed:
     row: int
     cur: tuple[float, float] | None
     ghost: tuple[float, float] | None
-    anchor: str
-    lx: float
-    lw: float
-    inside: bool
-    clipped: bool
+    spot: LabelSpot
     label: str
     delta: str
     badge: str
-    badge_x: float
     bw: float
-    done_x: float | None
     done_r: float
+
+
+@dataclass(frozen=True)
+class _Scene:
+    """One prefix of the comparison, ready to lay out (as the Timeline's)."""
+
+    rows: list[CompareRow]
+    risks: list[RiskLike]
+    risk_of: dict[str, RiskLike]
+    seq: list[CompareRow]
+    lane_names: list[str]
+    merged: dict[int, list[str]]
+    by_lane: dict[int, list[CompareRow]]
+    notes: list[str]
+    head: list[tuple[str, str, int]]
+    chips: list[tuple[str, str, int]]
+    legend_pt: float
+    legend_y0: float
+    avail: float
+    pack: Callable[[list[CompareRow], float, float, float], tuple[list[_Packed], int]]
+    rows_at: RowsAt
 
 
 def build_compare_layout(
@@ -1125,87 +1205,38 @@ def build_compare_layout(
     and its move keep the true dates, and the notes name every such row.
 
     The rows FILL the slide and the slide is laid out ONCE: the logic links are routed between
-    CURRENT positions by the Timeline's own Console rule (ADR-0543) and never move an item."""
+    CURRENT positions by the Timeline's own Console rule (ADR-0543) and never move an item.
+
+    NOTHING leaves the slide and nothing lies on anything else (ADR-0545) — the Timeline's own
+    rules and helpers (:func:`~.onepager.build_layout`): whole swimlane names, labels never
+    clipped, a fitted title, subtitle and legend, the data-date line broken where it would cross
+    a text, and a comparison that does not fit one slide leaving its LAST rows off it by name
+    (``left_off``; the summaries then count the rows that ARE drawn)."""
     if not doc.rows and not risks:
         raise ValueError("nothing to lay out")
     if window is not None and not all(row_in_window(r, window) for r in doc.rows):
         raise ValueError("a row lies wholly outside the window")
     if window is not None and any(not window[0] <= r.date <= window[1] for r in risks):
         raise ValueError("a risk lies outside the window")
-    notes: list[str] = []
-    # a risk packs as a current-side milestone of its lane: a synthetic row keyed by the
-    # register's own key (prefixed, so it can never collide with a compared row's)
-    risk_of: dict[str, RiskLike] = {f"risk:{r.key}": r for r in risks}
+    all_rows = list(doc.rows)
+    all_risks = list(risks)
+    total = len(all_rows) + len(all_risks)
     impacts = {f"risk:{k}": v for k, v in (risk_impacts or {}).items()}
-    rows_all: list[CompareRow] = [
-        *doc.rows,
-        *(
-            CompareRow(
-                r.lane,
-                r.name,
-                RISK,
-                None,
-                None,
-                r.date,
-                r.date,
-                None,
-                None,
-                None,
-                None,
-                None,
-                True,
-                None,
-                None,
-                f"risk:{r.key}",
-            )
-            for r in risks
-        ),
-    ]
-    compared_lanes = {lane_key(r.lane) for r in doc.rows}
-    lane_of: dict[str, int] = {}
-    lane_names: list[str] = []
-    merged: dict[int, list[str]] = {}
-    for r in rows_all:
-        key = lane_key(r.lane)
-        if key not in lane_of:
-            lane_of[key] = len(lane_names)
-            lane_names.append(r.lane)
-            if key not in compared_lanes:
-                notes.append(
-                    f"swimlane “{r.lane}” is named only in the risk register — drawn as a band of "
-                    "its own, holding its risks alone"
-                )
-        elif r.lane != lane_names[lane_of[key]] and r.lane not in merged.setdefault(
-            lane_of[key], []
-        ):
-            merged[lane_of[key]].append(r.lane)
-            notes.append(
-                f"swimlane “{r.lane}” merged into “{lane_names[lane_of[key]]}” "
-                "(same name, different spacing, case or punctuation)"
-            )
+    # the timescale is the WHOLE comparison's (a row left off at capacity moves no other)
     dates = [
-        d
-        for r in rows_all
-        for d in (r.prior_start, r.prior_finish, r.current_start, r.current_finish)
-        if d is not None
+        *(
+            d
+            for r in all_rows
+            for d in (r.prior_start, r.prior_finish, r.current_start, r.current_finish)
+            if d is not None
+        ),
+        *(r.date for r in all_risks),
     ]
     lo, hi = min(dates), max(dates)
     t0, t1, today_note = plot_window(lo, hi, today, window)
-    total = (t1 - t0).days
-    if window is not None:
-        cut = [r for r in doc.rows if any(a < window[0] or b > window[1] for a, b in _row_spans(r))]
-        if cut:
-            notes.append(
-                f"{len(cut)} row(s) run past the date window's edge — a shape is cut at the edge, "
-                "one wholly outside is not drawn and its arrow runs to the edge; every label and "
-                "move keeps its true dates: " + "; ".join(f"{r.name} ({r.status})" for r in cut)
-            )
-    by_lane: dict[int, list[CompareRow]] = {}
-    for r in rows_all:
-        by_lane.setdefault(lane_of[lane_key(r.lane)], []).append(r)
-    n_lanes = len(lane_names)
-    n_items = len(rows_all)
-    names = {r.key: row_label(r) for r in doc.rows if r.key}
+    days = (t1 - t0).days
+    names = {r.key: row_label(r) for r in all_rows if r.key}
+    x1 = X1
 
     def sort_key(r: CompareRow) -> tuple[dt.date, dt.date, int, int]:
         # the tiebreak is sheet-aware: a current row's number and a prior-only row's number come
@@ -1216,17 +1247,15 @@ def build_compare_layout(
             return (s, f, 0, r.current_row)
         return (s, f, 1, r.prior_row or 0)
 
-    x1, lanes_max = X1, LANES_Y1
-
-    def x_of(d: dt.date) -> float:
-        return X0 + (d - t0).days / total * (x1 - X0)
+    def x_of(d: dt.date, x0: float) -> float:
+        return x0 + (d - t0).days / days * (x1 - x0)
 
     def shape(
-        start: dt.date, finish: dt.date, milestone: bool | None
+        start: dt.date, finish: dt.date, milestone: bool | None, x0: float
     ) -> tuple[float, float] | None:
         """One side's shape in x: a milestone ``(x, x)``, a bar at least 3 pt wide — with a
         window, cut at its edges, and ``None`` when that side lies wholly outside it."""
-        xs, xe = x_of(start), x_of(finish)
+        xs, xe = x_of(start, x0), x_of(finish, x0)
         if milestone:
             if window is not None and not overlaps(start, finish, window):
                 return None
@@ -1235,332 +1264,431 @@ def build_compare_layout(
         if window is not None:
             if not overlaps(start, finish, window):
                 return None
-            xs, xe = max(xs, X0), min(xe, x1)
+            xs, xe = max(xs, x0), min(xe, x1)
             if xe - xs < 3:  # keep the 3-pt floor INSIDE the chart
                 xs, xe = (xs, xs + 3) if xs + 3 <= x1 else (xe - 3, xe)
         return (xs, xe)
 
-    def edge(x: float) -> float:
-        return min(max(x, X0), x1) if window is not None else x
-
-    def _arrow(r: CompareRow) -> tuple[float, float] | None:
+    def _arrow(r: CompareRow, x0: float) -> tuple[float, float] | None:
         """The finish's move in x (``None`` when it did not move or a side is missing) —
         with a window, each end held to the chart's edges."""
         if not (r.matched and r.finish_delta_days and r.prior_finish and r.current_finish):
             return None
-        a, b = edge(x_of(r.prior_finish)), edge(x_of(r.current_finish))
+        a, b = x_of(r.prior_finish, x0), x_of(r.current_finish, x0)
+        if window is not None:
+            a, b = min(max(a, x0), x1), min(max(b, x0), x1)
         return None if window is not None and abs(b - a) < 0.5 else (a, b)
 
-    def pack(lane_rows: list[CompareRow], label_pt: float, row_h: float) -> list[_Packed]:
-        """First-fit rows over each item's FULL extent — ghost, solid shape, check, arrow,
-        label and tag."""
-        out: list[_Packed] = []
-        row_end: list[float] = []
-        g = min(row_h, GLYPH_MAX)
-        ms_w, bar_h = g * MS_F, g * BAR_F
-        done_r = label_pt * DONE_F
-        for r in sorted(lane_rows, key=sort_key):
-            cur: tuple[float, float] | None = None
-            ghost: tuple[float, float] | None = None
-            if r.current_start and r.current_finish:
-                cur = shape(r.current_start, r.current_finish, r.current_milestone)
-            # an UNCHANGED row is drawn once: its ghost would sit exactly under its bar
-            if r.prior_start and r.prior_finish and r.status != UNCHANGED:
-                ghost = shape(r.prior_start, r.prior_finish, r.prior_milestone)
-            half = ms_w / 2
-            ext = [
-                (
-                    sh[0] - (half if sh[0] == sh[1] else 0),
-                    sh[1] + (half if sh[0] == sh[1] else 0),
-                )
-                for sh in (cur, ghost)
-                if sh is not None
-            ]
-            # a windowed arrow's cut end (its shape outside the window) is part of the extent
-            arrow_ends = _arrow(r)
-            if window is not None and arrow_ends is not None:
-                ext.append((min(arrow_ends), max(arrow_ends)))
-            left = min(e[0] for e in ext)
-            right = max(e[1] for e in ext)
-            risk = risk_of.get(r.key)
-            if risk is not None:
-                label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
-            else:
-                label, delta, badge = _label_for(r)
-            # the delta and the tag are set in a monospace face on the page (ADR-0544); the label
-            # in a face narrower than CHAR_W, as the Timeline's
-            lw = text_w(label, label_pt) + (
-                text_w(f" {delta}", label_pt, MONO_CHAR_W) if delta else 0.0
-            )
-            bw = (
-                text_w(badge, label_pt, MONO_CHAR_W) + len(badge) * BADGE_TRACK + 2 * BADGE_PAD
-                if badge
-                else 0.0
-            )
-            full = lw + (bw + 2 if badge else 0.0)
-            done = bool(r.current_complete) and cur is not None
-            chk = 2 * done_r + DONE_GAP if done else 0.0
-            inside = clipped = False
-            done_x: float | None = None
-            # only a row with NO prior side may carry its label inside its bar (as before),
-            # and never a complete one — its check must sit beside the bar, not on it
-            # with a date window, a row whose ghost and arrow are both off the slide — an
-            # unchanged bar spanning the window is the common case — may too: outside, its
-            # end-anchored label would run over the swimlane names (the row has no other
-            # shape its label could cover)
-            no_other = r.prior_start is None or (
-                window is not None and ghost is None and arrow_ends is None
-            )
-            if cur is not None and cur[0] != cur[1] and no_other and not done:
-                inside = full + 4 <= cur[1] - cur[0] and bar_h >= label_pt
-            if inside and cur is not None:
-                anchor, lx, ext0, ext1 = "start", cur[0] + 2, left, right
-            else:
-                anchor, lx = "start", right + 3 + chk
-                ext0, ext1 = left, lx + full
-                if done:
-                    done_x = right + 3 + done_r
-                if ext1 > x1 + 1:
-                    anchor, lx = "end", left - 3 - chk
-                    ext0, ext1 = lx - full, right
-                    if done:
-                        done_x = left - 3 - done_r
-                    if ext0 < X0 - 1:
-                        clipped = True
-                        ext0 = X0
-                # with a date window a moved row's shapes can fill the chart, leaving no
-                # room outside it on either side: its label then sits ON its solid bar when
-                # it fits there, rather than running over the swimlane names
-                if (
-                    clipped
-                    and window is not None
-                    and not done
-                    and cur is not None
-                    and full + 4 <= cur[1] - cur[0]
-                    and bar_h >= label_pt
-                ):
-                    inside, clipped = True, False
-                    anchor, lx, ext0, ext1 = "start", cur[0] + 2, left, right
-            row = next((i for i, end in enumerate(row_end) if end + 4 <= ext0), None)
-            if row is None:
-                row = len(row_end)
-                row_end.append(ext1)
-            else:
-                row_end[row] = ext1
-            # the tag box follows the text; with an end anchor the text runs left of lx
-            badge_x = (lx + lw + 2) if anchor == "start" else (lx - full + lw + 2)
-            out.append(
-                _Packed(
-                    r,
-                    row,
-                    cur,
-                    ghost,
-                    anchor,
-                    lx,
-                    lw,
-                    inside,
-                    clipped,
-                    label,
-                    delta,
-                    badge,
-                    badge_x,
-                    bw,
-                    done_x,
-                    done_r,
-                )
-            )
-        return out
-
-    def rows_at(label_pt: float, row_h: float) -> dict[int, int]:
-        return {
-            li: 1 + max(p.row for p in pack(by_lane[li], label_pt, row_h)) for li in range(n_lanes)
-        }
-
-    avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
-    row_h, glyph_h, label_pt, fits = fit_rows(rows_at, avail)
-    glyph_h = min(glyph_h, GLYPH_MAX)
-    packed = {li: pack(by_lane[li], label_pt, glyph_h) for li in range(n_lanes)}
-    rows = {li: 1 + max(p.row for p in packed[li]) for li in range(n_lanes)}
-    total_rows = sum(rows.values())
-    notes += size_notes(fits, row_h, label_pt, n_items, total_rows, n_lanes, "comparison")
-    lanes: list[Lane] = []
-    placed: list[PlacedCompare] = []
-    summaries: list[SummaryBox] = []
-    by_summary = {lane_key(s.lane): s for s in doc.lanes}
-    y = LANES_Y0
-    bar_h, ms_w = glyph_h * BAR_F, glyph_h * MS_F
-    col_w = LANE_COL_X1 - LANE_COL_X0 - 10
-    for li in range(n_lanes):
-        h = rows[li] * row_h + 2 * LANE_PAD
-        pt = lane_name_pt(row_h, label_pt)
-        lines = wrap(lane_names[li], pt, col_w)
-        while len(lines) * pt * 1.2 > h - 1 and pt > 4.5:
-            pt -= 0.5
-            lines = wrap(lane_names[li], pt, col_w)
-        lanes.append(
-            Lane(
-                lane_names[li],
-                lines,
-                pt,
-                li,
-                y,
-                y + h,
-                rows[li],
-                li % LANE_COLORS,
-                merged.get(li, []),
-            )
-        )
-        for pk in packed[li]:
-            r = pk.r
-            row = pk.row
-            cy = y + LANE_PAD + row * row_h + row_h / 2
-            x0, x1_ = pk.cur if pk.cur else (None, None)
-            gx0, gx1 = pk.ghost if pk.ghost else (None, None)
-            arrow: tuple[float, float] | None = None
-            if window is not None:
-                arrow = _arrow(r)
-            elif r.matched and r.finish_delta_days and gx1 is not None and x1_ is not None:
-                arrow = (gx1, x1_)
-            placed.append(
-                PlacedCompare(
+    def scene(k: int) -> _Scene:
+        """The first ``k`` rows — the compared rows, then the risks — ready to lay out."""
+        rows = all_rows[: min(k, len(all_rows))]
+        risks_in = all_risks[: max(0, k - len(all_rows))]
+        notes: list[str] = []
+        # a risk packs as a current-side milestone of its lane: a synthetic row keyed by the
+        # register's own key (prefixed, so it can never collide with a compared row's)
+        risk_of: dict[str, RiskLike] = {f"risk:{r.key}": r for r in risks_in}
+        seq: list[CompareRow] = [
+            *rows,
+            *(
+                CompareRow(
+                    r.lane,
                     r.name,
+                    RISK,
+                    None,
+                    None,
+                    r.date,
+                    r.date,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    True,
+                    None,
+                    None,
+                    f"risk:{r.key}",
+                )
+                for r in risks_in
+            ),
+        ]
+        compared_lanes = {lane_key(r.lane) for r in rows}
+        lane_of: dict[str, int] = {}
+        lane_names: list[str] = []
+        merged: dict[int, list[str]] = {}
+        for r in seq:
+            key = lane_key(r.lane)
+            if key not in lane_of:
+                lane_of[key] = len(lane_names)
+                lane_names.append(r.lane)
+                if key not in compared_lanes:
+                    notes.append(
+                        f"swimlane “{r.lane}” is named only in the risk register — drawn as a "
+                        "band of its own, holding its risks alone"
+                    )
+            elif r.lane != lane_names[lane_of[key]] and r.lane not in merged.setdefault(
+                lane_of[key], []
+            ):
+                merged[lane_of[key]].append(r.lane)
+                notes.append(
+                    f"swimlane “{r.lane}” merged into “{lane_names[lane_of[key]]}” "
+                    "(same name, different spacing, case or punctuation)"
+                )
+        if window is not None:
+            cut = [r for r in rows if any(a < window[0] or b > window[1] for a, b in _row_spans(r))]
+            if cut:
+                notes.append(
+                    f"{len(cut)} row(s) run past the date window's edge — a shape is cut at the "
+                    "edge, one wholly outside is not drawn and its arrow runs to the edge; every "
+                    "label and move keeps its true dates: "
+                    + "; ".join(f"{r.name} ({r.status})" for r in cut)
+                )
+        by_lane: dict[int, list[CompareRow]] = {}
+        for r in seq:
+            by_lane.setdefault(lane_of[lane_key(r.lane)], []).append(r)
+        n_lanes = len(lane_names)
+        # the legend first: its rows are part of what the slide must hold (capacity). The
+        # encoding leads: a solid shape is the current list (an UNCHANGED item is ONLY that — it
+        # has no ghost), a ghost is where a MOVED item was; column D's check only with a column
+        probs = {risk_prob(r.prob) for r in risks_in}
+        head: list[tuple[str, str, int]] = [
+            ("activity", "Current / unchanged (solid)", -1),
+            ("ghost", "Prior (ghost)", -1),
+            ("slip", SLIP_LEGEND[LABEL_VARIANCE], -1),
+            ("pull", PULL_LEGEND[LABEL_VARIANCE], -1),
+            ("new", "NEW", -1),
+            ("removed", "REMOVED (ghost only)", -1),
+            *([("done", complete_legend(doc.status_label), -1)] if doc.completion else []),
+            ("today", f"Data date ({mdy(today)})", -1),
+            *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
+        ]
+        chips = [("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names)]
+        reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if links else []), *chips]
+        legend_pt, legend_y0 = legend_zone(reserve, SUMMARY_X1)
+        lanes_max = legend_y0 - CAPTION_ZONE
+        avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
+
+        def pack(
+            lane_rows: list[CompareRow], label_pt: float, row_h: float, x0: float
+        ) -> tuple[list[_Packed], int]:
+            """First-fit rows over each item's FULL extent — ghost, solid shape, check, arrow,
+            label and tag; the label goes where :func:`~.onepager.place_label` puts it."""
+            out: list[_Packed] = []
+            row_end: list[float] = []
+            g = min(row_h, GLYPH_MAX)
+            ms_w, bar_h = g * MS_F, g * BAR_F
+            done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
+            for r in sorted(lane_rows, key=sort_key):
+                cur: tuple[float, float] | None = None
+                ghost: tuple[float, float] | None = None
+                if r.current_start and r.current_finish:
+                    cur = shape(r.current_start, r.current_finish, r.current_milestone, x0)
+                # an UNCHANGED row is drawn once: its ghost would sit exactly under its bar
+                if r.prior_start and r.prior_finish and r.status != UNCHANGED:
+                    ghost = shape(r.prior_start, r.prior_finish, r.prior_milestone, x0)
+                half = ms_w / 2
+                ext = [
+                    (
+                        sh[0] - (half if sh[0] == sh[1] else 0),
+                        sh[1] + (half if sh[0] == sh[1] else 0),
+                    )
+                    for sh in (cur, ghost)
+                    if sh is not None
+                ]
+                # a windowed arrow's cut end (its shape outside the window) is part of the extent
+                arrow_ends = _arrow(r, x0)
+                if window is not None and arrow_ends is not None:
+                    ext.append((min(arrow_ends), max(arrow_ends)))
+                left = min(e[0] for e in ext)
+                right = max(e[1] for e in ext)
+                risk = risk_of.get(r.key)
+                if risk is not None:
+                    label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
+                else:
+                    label, delta, badge = _label_for(r)
+                # the run after the label and the tag are set in a monospace face on the page
+                # (ADR-0544); the label is sized glyph by glyph (ADR-0545)
+                extra_w = text_w(f" {delta}", label_pt, MONO_CHAR_W) if delta else 0.0
+                if risk is not None and extra_w > (x1 - x0) / 2:
+                    label, delta, extra_w = f"{label} {delta}", "", 0.0  # no row ends with it
+                bw = (
+                    text_w(badge, label_pt, MONO_CHAR_W) + len(badge) * BADGE_TRACK + 2 * BADGE_PAD
+                    if badge
+                    else 0.0
+                )
+                done = bool(r.current_complete) and cur is not None
+                bar = cur if cur is not None and cur[0] != cur[1] else None
+                # a row with NO prior side has always carried its label inside its bar when it
+                # fits (never a complete one — its check sits beside the bar); with a date
+                # window, a row whose ghost and arrow are both off the slide too. Every OTHER
+                # bar takes it inside only when neither side of the row has the room
+                no_other = r.prior_start is None or (
+                    window is not None and ghost is None and arrow_ends is None
+                )
+                spot = place_label(
+                    label,
+                    left,
+                    right,
+                    bar,
+                    (x0, x1),
+                    label_pt,
+                    extra_w=extra_w,
+                    tag_w=bw,
+                    done_r=done_r if done else 0.0,
+                    inside_first=bar is not None and no_other and not done and bar_h >= label_pt,
+                )
+                row = take_row(row_end, spot, label_pt, row_h)
+                out.append(_Packed(r, row, cur, ghost, spot, label, delta, badge, bw, done_r))
+            return out, len(row_end)
+
+        cache: dict[tuple[float, float, float], dict[int, int]] = {}
+
+        def rows_at(gutter: float, label_pt: float, row_h: float) -> dict[int, int]:
+            at = (gutter, label_pt, row_h)
+            if at not in cache:
+                x0 = gutter + CHART_GAP
+                cache[at] = {li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)}
+            return cache[at]
+
+        return _Scene(
+            rows,
+            risks_in,
+            risk_of,
+            seq,
+            lane_names,
+            merged,
+            by_lane,
+            notes,
+            head,
+            chips,
+            legend_pt,
+            legend_y0,
+            avail,
+            pack,
+            rows_at,
+        )
+
+    def draw(sc: _Scene, frame: Frame) -> CompareLayout:
+        row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
+        glyph = min(frame.glyph_h, GLYPH_MAX)
+        bar_h, ms_w = glyph * BAR_F, glyph * MS_F
+        reach = row_reach(row_h, label_pt)
+        # the move arrow stays inside its own row: on a small row a shorter head, set lower
+        head_len = min(ARROW_HEAD, max(MOVE_W, row_h * 0.3))
+        lift = min(bar_h / 2 + ARROW_LIFT, reach - max(head_len, MOVE_W) / 2)
+        n_lanes = len(sc.lane_names)
+        late = all_rows[len(sc.rows) :]
+        gone = [
+            *(f"{r.lane} · {r.name} — {r.status} ({_row_when(r)})" for r in late),
+            *(
+                f"risk: {r.lane} · {r.name} ({mdy(r.date)}, row {r.row})"
+                for r in all_risks[len(sc.risks) :]
+            ),
+        ]
+        rows_total = sum(frame.rows.values())
+        notes = [
+            *sc.notes,
+            *size_notes(len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "comparison"),
+            *left_off_note(gone),
+        ]
+        # the summaries count the rows that are DRAWN: the comparison's own when every row is
+        drawn_by_lane: dict[str, list[CompareRow]] = {}
+        for r in sc.rows:
+            drawn_by_lane.setdefault(lane_key(r.lane), []).append(r)
+        by_summary = {lane_key(s.lane): s for s in doc.lanes}
+        lanes: list[Lane] = []
+        placed: list[PlacedCompare] = []
+        summaries: list[SummaryBox] = []
+        y = LANES_Y0
+        for li in range(n_lanes):
+            h = frame.rows[li] * row_h + 2 * LANE_PAD
+            pt, lines = frame.names[li]
+            lanes.append(
+                Lane(
+                    sc.lane_names[li],
+                    lines,
+                    pt,
                     li,
-                    row,
-                    r.status,
-                    bool(
-                        r.current_milestone
-                        if r.current_milestone is not None
-                        else r.prior_milestone
-                    ),
-                    x0,
-                    x1_,
-                    r.prior_milestone if gx0 is not None else None,
-                    gx0,
-                    gx1,
-                    arrow[0] if arrow else None,
-                    arrow[1] if arrow else None,
-                    cy - bar_h / 2 - ARROW_LIFT,
-                    cy,
-                    pk.label,
-                    pk.delta,
-                    pk.badge,
-                    pk.lx,
-                    pk.anchor,
-                    pk.lw,
-                    pk.badge_x,
-                    pk.bw,
-                    pk.inside,
-                    pk.clipped,
-                    r.prior_start.isoformat() if r.prior_start else None,
-                    r.prior_finish.isoformat() if r.prior_finish else None,
-                    r.current_start.isoformat() if r.current_start else None,
-                    r.current_finish.isoformat() if r.current_finish else None,
-                    r.start_delta_days,
-                    r.finish_delta_days,
-                    pk.done_x is not None,
-                    pk.done_x,
-                    pk.done_r,
-                    r.key,
-                    ms=2 * diamond_half(x0, ms_w, X0, x1) if x0 is not None else 0.0,
-                    ghost_ms=2 * diamond_half(gx0, ms_w, X0, x1) if gx0 is not None else 0.0,
-                    kind="risk" if r.key in risk_of else "item",
-                    prob=risk_prob(risk_of[r.key].prob) if r.key in risk_of else "",
-                    impact=pk.delta if r.key in risk_of else "",
+                    y,
+                    y + h,
+                    frame.rows[li],
+                    li % LANE_COLORS,
+                    sc.merged.get(li, []),
                 )
             )
-        s_ = by_summary.get(lane_key(lane_names[li]))
-        if s_ is not None:
-            summaries.append(_summary_box(s_, li, y, y + h))
-        y += h + LANE_GAP
-    lanes_y1 = y - LANE_GAP
-    drawn, link_notes = _compare_logic(
-        doc, placed, ms_w, row_h, lanes_max, window, links, names, absent
-    )
-
-    months, years, month_pt = timescale(t0, t1, X0, x1, window is not None)
-    today_x = None if today_note else x_of(today)
-    tl_anchor = "end" if today_x is not None and today_x > x1 - 110 else "start"
-    tl_x = (today_x or X0) + (-3 if tl_anchor == "end" else 3)
-    legend: list[LegendEntry] = []
-    legend_pt = 6.5
-    # the encoding first: a solid shape is the current list (an UNCHANGED item is ONLY that — it
-    # has no ghost), a ghost is where a MOVED item was; column D's check only when a list has one
-    entries: list[tuple[str, str, int]] = [
-        ("activity", "Current / unchanged (solid)", -1),
-        ("ghost", "Prior (ghost)", -1),
-        ("slip", "Slipped \u2192 +N cal d", -1),
-        ("pull", "Pulled in \u2190 \u2212N cal d", -1),
-        ("new", "NEW", -1),
-        ("removed", "REMOVED (ghost only)", -1),
-        *([("done", complete_legend(doc.status_label), -1)] if doc.completion else []),
-        ("today", f"Data date ({mdy(today)})", -1),
-        *risk_legend_entries(placed),
-        *([("link", link_legend(drawn), -1)] if drawn else []),
-    ] + [("lane", ln.name, ln.color) for ln in lanes]
-    for _ in range(3):
-        legend = []
-        x = X0 - 4
-        row = 0
-        for kind, lab, color in entries:
-            w = 12 + text_w(lab, legend_pt) + 10
-            if x + w > SUMMARY_X1 and x > X0 - 4:
-                row += 1
-                x = X0 - 4
-            legend.append(
-                LegendEntry(kind, lab, x, LEGEND_Y0 + 6 + row * (legend_pt + 4.5), w, color)
+            for pk in sc.pack(sc.by_lane[li], label_pt, frame.glyph_h, x0)[0]:
+                r, spot = pk.r, pk.spot
+                cy = y + LANE_PAD + pk.row * row_h + row_h / 2
+                px0, px1 = pk.cur if pk.cur else (None, None)
+                gx0, gx1 = pk.ghost if pk.ghost else (None, None)
+                arrow: tuple[float, float] | None = None
+                if window is not None:
+                    arrow = _arrow(r, x0)
+                elif r.matched and r.finish_delta_days and gx1 is not None and px1 is not None:
+                    arrow = (gx1, px1)
+                risky = r.key in sc.risk_of
+                placed.append(
+                    PlacedCompare(
+                        r.name,
+                        li,
+                        pk.row,
+                        r.status,
+                        bool(
+                            r.current_milestone
+                            if r.current_milestone is not None
+                            else r.prior_milestone
+                        ),
+                        px0,
+                        px1,
+                        r.prior_milestone if gx0 is not None else None,
+                        gx0,
+                        gx1,
+                        arrow[0] if arrow else None,
+                        arrow[1] if arrow else None,
+                        cy - lift,
+                        cy,
+                        pk.label,
+                        pk.delta,
+                        pk.badge,
+                        spot.x,
+                        spot.anchor,
+                        spot.width,
+                        spot.tag_x,
+                        pk.bw,
+                        spot.inside,
+                        r.prior_start.isoformat() if r.prior_start else None,
+                        r.prior_finish.isoformat() if r.prior_finish else None,
+                        r.current_start.isoformat() if r.current_start else None,
+                        r.current_finish.isoformat() if r.current_finish else None,
+                        r.start_delta_days,
+                        r.finish_delta_days,
+                        spot.done_x is not None,
+                        spot.done_x,
+                        pk.done_r,
+                        r.key,
+                        ms=(2 * diamond_half(px0, ms_w, x0, x1, reach) if px0 is not None else 0.0),
+                        ghost_ms=(
+                            2 * diamond_half(gx0, ms_w, x0, x1, reach) if gx0 is not None else 0.0
+                        ),
+                        kind="risk" if risky else "item",
+                        prob=risk_prob(sc.risk_of[r.key].prob) if risky else "",
+                        impact=pk.delta if risky else "",
+                        lines=list(spot.lines),
+                        label_y=cy + row_h if spot.below is not None else cy,
+                        uid="" if risky else r.uid,
+                        prior_name="" if risky else r.prior_name,
+                        prior_lane="" if risky else r.prior_lane,
+                    )
+                )
+            lane = lane_key(sc.lane_names[li])
+            if lane in drawn_by_lane:
+                counted = by_summary.get(lane)
+                if late or counted is None:
+                    counted = _summary(sc.lane_names[li], drawn_by_lane[lane])
+                summaries.append(_summary_box(counted, drawn_by_lane[lane], li, y, y + h))
+            y += h + LANE_GAP
+        lanes_y1 = y - LANE_GAP
+        missing = {**{r.key: LEFT_OFF_REASON for r in late if r.key}, **(absent or {})}
+        drawn, link_notes = _compare_logic(
+            sc.rows,
+            placed,
+            ms_w,
+            row_h,
+            label_pt,
+            sc.legend_y0 - CAPTION_ZONE,
+            window,
+            links,
+            names,
+            missing,
+        )
+        months, years, month_pt = timescale(t0, t1, x0, x1, window is not None)
+        today_x = None if today_note else x_of(today, x0)
+        tl_anchor = "end" if today_x is not None and today_x > x1 - 110 else "start"
+        tl_x = (today_x or x0) + (-3 if tl_anchor == "end" else 3)
+        boxes: list[tuple[float, float, float, float]] = []
+        for p in placed:
+            # an end-anchored label with a tag ends where the tag's gap begins
+            lx = p.label_x - (p.badge_w + 2 if p.badge and p.label_anchor == "end" else 0.0)
+            at = p.y if p.label_y is None else p.label_y
+            boxes.append(
+                label_box(p.label_anchor, lx, p.label_w, at, max(1, len(p.lines)), label_pt)
             )
-            x += w
-        if row <= 1:
-            break
-        legend_pt -= 0.75
-    return CompareLayout(
-        W,
-        H,
-        title,
-        subtitle,
-        TITLE_Y,
-        SUB_Y,
-        X0,
-        x1,
-        YEAR_Y0,
-        YEAR_Y1,
-        MON_Y1,
-        LANES_Y0,
-        lanes_y1,
-        LANE_COL_X0,
-        LANE_COL_X1,
-        SUMMARY_X0,
-        SUMMARY_X1,
-        t0.isoformat(),
-        t1.isoformat(),
-        row_h,
-        bar_h,
-        ms_w,
-        label_pt,
-        month_pt,
-        ARROW_HEAD,
-        lanes,
-        placed,
-        summaries,
-        months,
-        years,
-        today.isoformat(),
-        today_x,
-        f"DATA DATE {mdy(today)}",
-        tl_x,
-        lanes_y1 + TODAY_CAPTION_DY,
-        tl_anchor,
-        today_note,
-        legend,
-        LEGEND_Y0,
-        legend_pt,
-        doc.prior_source,
-        doc.current_source,
-        notes,
-        drawn,
-        link_notes,
-        doc.status_label,
-    )
+            if p.badge:
+                tall = 0.7 * label_pt
+                boxes.append((p.badge_x, p.badge_x + p.badge_w, p.y - tall, p.y + tall))
+        gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
+        link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
+        entries = [*sc.head, *link_entry, *sc.chips]
+        said = left_off_subtitle(subtitle, len(gone))
+        head = fit_header(title, said)
+        return CompareLayout(
+            W,
+            H,
+            title,
+            said,
+            head.title_y,
+            head.sub_y,
+            x0,
+            x1,
+            YEAR_Y0,
+            YEAR_Y1,
+            MON_Y1,
+            LANES_Y0,
+            lanes_y1,
+            LANE_COL_X0,
+            frame.gutter,
+            SUMMARY_X0,
+            SUMMARY_X1,
+            t0.isoformat(),
+            t1.isoformat(),
+            row_h,
+            bar_h,
+            ms_w,
+            label_pt,
+            month_pt,
+            head_len,
+            lanes,
+            placed,
+            summaries,
+            months,
+            years,
+            today.isoformat(),
+            today_x,
+            f"DATA DATE {mdy(today)}",
+            tl_x,
+            lanes_y1 + TODAY_CAPTION_DY,
+            tl_anchor,
+            today_note,
+            place_legend(entries, sc.legend_pt, sc.legend_y0, SUMMARY_X1),
+            sc.legend_y0,
+            sc.legend_pt,
+            doc.prior_source,
+            doc.current_source,
+            notes,
+            drawn,
+            link_notes,
+            doc.status_label,
+            title_pt=head.title_pt,
+            title_lines=head.title_lines,
+            sub_pt=head.sub_pt,
+            subtitle_lines=head.subtitle_lines,
+            today_gaps=gaps,
+            left_off=gone,
+        )
+
+    def fits(k: int) -> bool:
+        sc = scene(k)
+        return emergency_gutter(sc.lane_names, sc.avail, sc.rows_at) is not None
+
+    whole = scene(total)
+    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at)
+    if frame is not None:
+        return draw(whole, frame)
+    # capacity: the longest prefix of the rows the slide holds; the rest is left off, by name
+    kept = scene(max(1, capacity_prefix(total - 1, fits) if total > 1 else 0))
+    forced = frame_lanes(kept.lane_names, kept.avail, kept.rows_at, force=True)
+    if forced is None:  # ``force`` always answers
+        raise ValueError("nothing to lay out")
+    return draw(kept, forced)
 
 
 def row_label(r: CompareRow) -> str:
@@ -1572,10 +1700,11 @@ def row_label(r: CompareRow) -> str:
 
 
 def _compare_logic(
-    doc: CompareDoc,
+    rows: Sequence[CompareRow],
     placed: Sequence[PlacedCompare],
     ms: float,
     row_h: float,
+    label_pt: float,
     limit: float,
     window: Window | None,
     links: Sequence[Link],
@@ -1586,13 +1715,14 @@ def _compare_logic(
     with a current shape and current dates — its edges (a milestone's centre ± half its OWN
     diamond) at its centre line — and one obstacle per row: the extent of everything its shape
     layer paints (the current shape, the prior GHOST in full and the move arrow between them)
-    and of every name it carries (the label with its delta, and the NEW / REMOVED / DUPLICATE
-    NAME tag), which a vertical leg passes BEHIND."""
+    and of every name it carries (the label with its run, and the NEW / REMOVED / DUPLICATE
+    NAME tag), which a vertical leg passes BEHIND. A label on rows of its own (ADR-0545) is a
+    name on THOSE rows. ``rows`` are the rows the slide draws."""
     if not links:
         return [], []
     anchors: dict[str, Anchor] = {}
     obstacles: list[Obstacle] = []
-    rows_by_key = {r.key: r for r in doc.rows if r.key}
+    rows_by_key = {r.key: r for r in rows if r.key}
     for p in placed:
         spans: list[tuple[float, float]] = []
         cur: tuple[float, float] | None = None
@@ -1617,7 +1747,13 @@ def _compare_logic(
         tags = ((p.badge_x, p.badge_x + p.badge_w),) if p.badge else ()
         x0 = min((a for a, _b in spans), default=math.inf)
         x1 = max((b for _a, b in spans), default=-math.inf)
-        obstacles.append(Obstacle(p.key, p.y, x0, x1, (words, *tags)))
+        if p.lines and p.label_y is not None:
+            obstacles.append(Obstacle(p.key, p.y, x0, x1, tags))
+            for j in range(len(p.lines)):
+                at = p.label_y + j * LABEL_PITCH * label_pt
+                obstacles.append(Obstacle(p.key, at, math.inf, -math.inf, (words,)))
+        else:
+            obstacles.append(Obstacle(p.key, p.y, x0, x1, (words, *tags)))
         row = rows_by_key.get(p.key)
         if (
             row is not None
@@ -1629,19 +1765,59 @@ def _compare_logic(
             anchors[p.key] = Anchor(cur[0], cur[1], p.y, row.current_start, row.current_finish)
     grid = Grid(row_h, tuple(obstacles), limit, window)
     missing = dict(absent or {})
-    for r in doc.rows:
+    for r in rows:
         if r.key and r.key not in anchors:
             missing.setdefault(r.key, "has no current position on this slide")
     return route_links(links, anchors, names, grid, missing)
 
 
-def _summary_box(s: LaneSummary, lane: int, y0: float, y1: float) -> SummaryBox:
-    """The swimlane's strip: every non-zero count — what did NOT slip and what column D marks
-    complete included — and the worst slip named, at the LARGEST size (6 pt down to 3.6 pt) at
-    which the whole of it fits the box. Only past 3.6 pt is anything cut, with an ellipsis: the
-    old three-line strip cut the new counts first, in exactly the lanes that moved. The lines are
-    wrapped for a MONOSPACE face (:data:`MONO_CHAR_W` — LODESTAR sets the strip in IBM Plex Mono,
-    ADR-0544): wrapped at Calibri's 0.52 they painted past the box's right edge."""
+def summary_line(r: CompareRow) -> str:
+    """One changed row as its line in the swimlane's CHANGE SUMMARY box — the change log's own
+    sentences (:func:`row_changes`) without the dates, which the row's label and the Excel
+    export's "Change log" table carry: ``Boots 2: finish +48 cal d``, ``CDR: moved +46 cal d``,
+    ``New name (was “Old”)``, ``Fit check: swimlane was “Dallas”``, ``Hot fire: new``. ``""`` for
+    a row with nothing to log."""
+    head, facts = r.name, []
+    for said in row_changes(r):
+        if said.startswith(("renamed (was ", "respelled (was ")):
+            head = f"{r.name} (was “{r.prior_name}”)"
+        elif said.startswith(("finish ", "start ", "moved ")):
+            facts.append(said.split(" (", 1)[0])
+        elif said.startswith("duplicate name"):
+            facts.append("duplicate name")
+        else:
+            facts.append(said)
+    if not facts:
+        return head if head != r.name else ""
+    return f"{head}: {', '.join(facts)}"
+
+
+def summary_lines(rows: Sequence[CompareRow]) -> list[str]:
+    """A swimlane's change lines in the order the box shows them: RENAMES first (the one change
+    a reader cannot recover from the bars), then rows that came from another swimlane, then the
+    rest — each group by its largest finish move, rows that tie in sheet order."""
+
+    def rank(at: tuple[int, CompareRow]) -> tuple[int, int, int]:
+        i, r = at
+        group = 0 if r.prior_name else 1 if r.prior_lane else 2
+        return (group, -abs(r.finish_delta_days or 0), i)
+
+    ranked = sorted(((i, r) for i, r in enumerate(rows) if row_changes(r)), key=rank)
+    return [summary_line(r) for _i, r in ranked]
+
+
+def _summary_box(
+    s: LaneSummary, rows: Sequence[CompareRow], lane: int, y0: float, y1: float
+) -> SummaryBox:
+    """The swimlane's CHANGE SUMMARY box (ADR-0545, D3): the COUNTS — every non-zero count, what
+    did NOT slip and what column D marks complete included, and the worst slip named — then one
+    line per changed row of the swimlane (:func:`summary_lines`), at the LARGEST size from 6 pt
+    down to :data:`SUMMARY_MIN` at which all of it fits the box. Lines wrap at the box's width
+    for a MONOSPACE face (:data:`MONO_CHAR_W` — LODESTAR sets the strip in IBM Plex Mono,
+    ADR-0544); a token longer than a line breaks. NOTHING is cut with an ellipsis: when not
+    every line fits at the smallest size the box shows the lines that do and ends ``+N more in
+    the change log``; when it holds one line only, the counts and ``+N in the change log`` on
+    that line — the Excel export's "Change log" table is the complete record."""
     parts = [
         f"{label} {n}"
         for label, n in (
@@ -1653,6 +1829,8 @@ def _summary_box(s: LaneSummary, lane: int, y0: float, y1: float) -> SummaryBox:
             ("removed", s.removed),
             ("ambiguous", s.ambiguous),
             ("complete", s.complete),
+            ("renamed", s.renamed),
+            ("swimlane changed", s.rehomed),
         )
         if n
     ]
@@ -1662,34 +1840,69 @@ def _summary_box(s: LaneSummary, lane: int, y0: float, y1: float) -> SummaryBox:
         if s.worst_slip_name and s.worst_slip_days
         else "no slip"
     )
+    strip = f"{counts} · {worst}"
+    entries = summary_lines(rows)
     width = SUMMARY_W - 5
     h = y1 - y0 - 1.5
-    whole = 10**6  # wrap without cutting: the fit test below decides
-    mono = MONO_CHAR_W
-    strip = f"{counts} · {worst}"
-    n_lines = 1
-    while (pt := min(6.0, h / (n_lines * 1.25))) >= SUMMARY_FLOOR:
-        # the counts and the worst slip each on their own line(s) read best; when that form
-        # needs a line more than the box holds at this size, the one running sentence may still
-        # fit it (greedy wrapping takes the fewest lines) — the same size, and nothing cut
-        split = wrap(counts, pt, width, whole, mono) + wrap(worst, pt, width, whole, mono)
-        lines = split if len(split) <= n_lines else wrap(strip, pt, width, whole, mono)
-        if len(lines) <= n_lines:
-            return SummaryBox(lane, SUMMARY_X0, SUMMARY_X1, y0, y1, lines, pt)
-        n_lines += 1
-    # past the floor: a size down to SUMMARY_MIN that holds the WHOLE strip beats a cut (the
-    # 3.6-pt floor was ruled under the 0.52 width model, ADR-0524; a monospace face needs 15% more
-    # width for the same text, and 3.2 pt of it carries what 3.6 pt of Calibri did — ADR-0544)
-    for tenths in range(int(SUMMARY_FLOOR * 10) - 1, int(SUMMARY_MIN * 10) - 1, -1):
-        small = tenths / 10
-        n = max(1, int((h + 0.01) // (small * 1.25)))
-        lines = wrap(strip, small, width, whole, mono)
-        if len(lines) <= n:
-            return SummaryBox(lane, SUMMARY_X0, SUMMARY_X1, y0, y1, lines, small)
-    pt = SUMMARY_FLOOR
-    fit = max(1, int((h + 0.01) // (pt * 1.25)))
-    lines = wrap(strip, pt, width, fit, mono)
-    return SummaryBox(lane, SUMMARY_X0, SUMMARY_X1, y0, y1, lines, pt)
+
+    def cut(text: str, pt: float) -> list[str]:
+        # a figure stays whole — ``+30 cal d`` is never left with its ``d`` on the next line:
+        # its two spaces are held by a placeholder while the words are wrapped
+        mono, hold = MONO_CHAR_W, "\ue000"
+        glued = text.replace(f" {DELTA_UNIT}", hold + DELTA_UNIT.replace(" ", hold))
+        lines = wrap_lines(glued, width, lambda t: mono_width(t.replace(hold, " "), pt, mono))
+        return [line.replace(hold, " ") for line in lines or []]
+
+    def whole(pt: float, room: int) -> list[str] | None:
+        """Everything at ``pt`` in at most ``room`` lines, or ``None``. The counts and the worst
+        slip each on their own line(s) read best; when that form needs a line more than the box
+        holds, the one running sentence may still fit it (greedy wrapping takes the fewest)."""
+        body = [line for text in entries for line in cut(text, pt)]
+        split = [*cut(counts, pt), *cut(worst, pt)]
+        head = split if len(split) + len(body) <= room else cut(strip, pt)
+        return [*head, *body] if len(head) + len(body) <= room else None
+
+    def box(lines: list[str], pt: float) -> SummaryBox:
+        return SummaryBox(lane, SUMMARY_X0, SUMMARY_X1, y0, y1, lines, pt)
+
+    most = max(1, int((h + 0.01) // (SUMMARY_MIN * SUMMARY_PITCH)))
+    # the largest size: with n lines the box holds them at h / (1.25 n); more lines, smaller
+    # text, fewer wraps — so "fits in n lines" turns true once and stays true: bisect it
+    lo, hi = 1, most
+    if whole(min(6.0, h / (hi * SUMMARY_PITCH)), hi) is not None:
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if whole(min(6.0, h / (mid * SUMMARY_PITCH)), mid) is not None:
+                hi = mid
+            else:
+                lo = mid + 1
+        pt = min(6.0, h / (lo * SUMMARY_PITCH))
+        return box(whole(pt, lo) or [], pt)
+    pt = SUMMARY_MIN
+    if (fitted := whole(pt, most)) is not None:
+        return box(fitted, pt)
+    # not all of it, even at the smallest size: the counts, the change lines that fit (in
+    # their order — renames first), and how many more the change log holds
+    head = cut(strip, pt)
+    if len(head) < most:
+        shown: list[str] = []
+        n = 0
+        for text in entries:
+            more = cut(text, pt)
+            if len(head) + len(shown) + len(more) + 1 > most:
+                break
+            shown += more
+            n += 1
+        if n < len(entries):
+            return box([*head, *shown, f"+{len(entries) - n} more in the change log"], pt)
+    # the one-line forms: the counts and the pointer on the same line(s), shortest last
+    tail = f" · +{len(entries)} in the change log" if entries else ""
+    items = f"{len(rows)} item{'s' if len(rows) != 1 else ''}"
+    for text in (f"{strip}{tail}", f"{counts}{tail}", f"{items}{tail}"):
+        lines = cut(text, pt)
+        if len(lines) <= most:
+            return box(lines, pt)
+    return box(cut(items, pt), pt)
 
 
 def compare_layout_json(layout: CompareLayout) -> dict[str, Any]:

@@ -20,6 +20,7 @@ import pytest
 
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
+from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem, build_layout, layout_json
 from schedule_forensics.reports.onepager_compare import build_compare_layout, compare_onepager_docs
 from schedule_forensics.reports.onepager_risks import OnePagerRisk, impact_label, keyed_risks
@@ -83,13 +84,17 @@ def test_a_risk_is_labelled_as_a_risk_with_its_date_and_impact(lay: op.Layout) -
     assert by_name["Funding gap"].impact == "impact: a quarter"
     assert by_name["Funding gap"].prob == "unknown"
     assert {p.prob for p in _risks(lay)} == {"high", "medium", "low", "unknown"}
-    # the reserved width covers the label AND the impact (set in the monospace face)
+    # the reserved width covers the label AND the impact (set in the monospace face).
+    # Re-derived on purpose (ADR-0545, D6, 2026-11-30): the label's part was pinned at
+    # ``characters x size x 0.52`` — a factor that was never a bound (it over-charged this
+    # mixed-case label by 8% and under-charged an all-capitals one). The reserve is now the
+    # label's width in the committed advance tables — the wider of the two faces it is set in
+    # (LODESTAR's, the PDF's) — and it is that width exactly, not a blanket over-charge.
     for p in _risks(lay):
-        need = (
-            len(p.label) * lay.label_pt * op.CHAR_W
-            + len(f" {p.impact}") * lay.label_pt * op.MONO_CHAR_W
-        )
-        assert p.label_w >= need - 0.01
+        text = om.widest(p.label, lay.label_pt, (om.SANS_400, om.HELVETICA))
+        run = len(f" {p.impact}") * lay.label_pt * op.MONO_CHAR_W
+        assert p.label_w == pytest.approx(text + run)
+        assert p.label_w >= om.text_width(p.label, lay.label_pt, om.SANS_400) + run - 0.01
 
 
 def test_a_swimlane_named_only_in_the_register_gets_its_own_band_and_is_named(

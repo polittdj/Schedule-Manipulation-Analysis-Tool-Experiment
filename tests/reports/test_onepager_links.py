@@ -55,9 +55,11 @@ from typing import Any
 
 import pytest
 
+from schedule_forensics.reports import onepager_compare as compare_mod
 from schedule_forensics.reports import onepager_links as links_mod
 from schedule_forensics.reports import pptx
 from schedule_forensics.reports.onepager import (
+    FLOORS,
     LABEL_MAX,
     Layout,
     OnePagerDoc,
@@ -514,7 +516,16 @@ def test_the_sweep_spans_the_page_filling_slide_down_to_the_label_floors(
     (six items in three swimlanes: 70 pt rows) and its labels stand at the LABEL_MAX cap."""
     assert onepager_sweep[0].row_h > 13.0 and onepager_sweep[-1].row_h < 6.0
     assert onepager_sweep[0].label_pt == LABEL_MAX
-    assert {round(lay.label_pt, 2) for lay in onepager_sweep} >= {LABEL_MAX, 5.0, 4.2}
+    # Re-derived on purpose (ADR-0545, 2026-11-30): this pinned ``>= {LABEL_MAX, 5.0, 4.2}``.
+    # With BOTH dates on every label (D4) the same sweep packs more rows: its densest list
+    # (14 x 14) no longer stops at the last floor (4.2 pt at row 5.5) but passes it — 3.9 pt in
+    # 5.3-pt rows — so the sweep now spans the first two floors AND the stage past the last,
+    # which is wider than before, not narrower.
+    sizes = {round(lay.label_pt, 2) for lay in onepager_sweep}
+    assert sizes >= {LABEL_MAX, 5.0, 4.6} and min(sizes) < 4.2
+    assert onepager_sweep[-1].row_h < FLOORS[-1][0] and "Extremely dense" in "".join(
+        onepager_sweep[-1].notes
+    )
     assert all(len(lay.links) >= 3 for lay in onepager_sweep)
 
 
@@ -770,9 +781,14 @@ def test_an_item_no_longer_in_the_list_is_named_by_its_saved_label() -> None:
     ]
 
 
-def test_an_item_placed_below_the_slide_is_named() -> None:
-    """A list too long for one slide at the smallest size places its last rows below it; a link
-    to one of those is named, never drawn off the page."""
+def test_a_link_to_a_row_left_off_the_slide_is_named() -> None:
+    """A list too long for one slide at the smallest size leaves its last rows OFF it; a link to
+    one of those is named, never drawn off the page.
+
+    Re-derived on purpose (ADR-0545, D6 capacity, 2026-11-30): it was
+    ``test_an_item_placed_below_the_slide_is_named`` — the row was PLACED, below the slide's
+    edge, and the sentence read "it runs off the bottom of the slide". No row is placed off the
+    slide any more; the row is left off, and the sentence says so."""
     its = keyed(
         [
             OnePagerItem("Only lane", f"Overlap {n}", D(2027, 1, 4), D(2027, 3, 1), n + 2)
@@ -784,9 +800,14 @@ def test_an_item_placed_below_the_slide_is_named() -> None:
     assert lay.links == []
     assert lay.link_notes == [
         "logic link “Only lane · Overlap 0 (1/4/27 to 3/1/27)” → “Only lane · Overlap 129 "
-        "(1/4/27 to 3/1/27)” (FS) is not drawn — “Only lane · Overlap 129 (1/4/27 to 3/1/27)”: "
-        "it runs off the bottom of the slide (the list does not fit one slide)."
+        "(1/4/27 to 3/1/27)” (FS) is not drawn — “Only lane · Overlap 129 (1/4/27 to 3/1/27)” "
+        "is left off the slide (the list does not fit one page)."
     ]
+    assert "Overlap 129" in lay.left_off[-1] and "Overlap 129" not in {p.name for p in lay.items}
+    assert max(p.y for p in lay.items) < lay.lanes_y1 <= lay.legend_y0  # nothing below the slide
+    # a link between two rows that ARE drawn is drawn, on the same list
+    both = build_layout(its, TODAY, "T", links=[Link(its[0].key, its[5].key)])
+    assert len(both.links) == 1 and both.link_notes == []
 
 
 def test_a_compare_link_to_a_row_that_became_removed_is_named() -> None:
@@ -1222,9 +1243,16 @@ def _glow_errors(root: ET.Element, lay: Layout | CompareLayout) -> list[str]:
     return out
 
 
-def test_labels_outside_their_bars_and_type_tags_glow_and_nothing_else_does() -> None:
+def test_labels_outside_their_bars_and_type_tags_glow_and_nothing_else_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Each run's glow is OPT-IN (``_run(..., glow=...)``), never inferred from its colour: the
-    Compare slide's inside label and its coloured delta run, and the white tag text, never glow."""
+    Compare slide's inside label and its coloured delta run, and the white tag text, never glow.
+
+    Since ADR-0545 (2026-11-30) a compared row's label carries no delta run by default (flag
+    F1, ``LABEL_VARIANCE``) — but the run is still a path of the painter (the flag, and every
+    risk row's impact), so this slide is built with the flag ON and the rule for that run stays
+    pinned; without it the ``p.delta and not p.inside`` clause below found no run to judge."""
     doc = _doc(ROUTE_ROWS)
     lay = build_layout(doc.items, TODAY, "T", links=_chain(doc))
     root = _slide(_render(lay))
@@ -1234,6 +1262,7 @@ def test_labels_outside_their_bars_and_type_tags_glow_and_nothing_else_does() ->
     clay = _slipped_layout()
     croot = _slide(pptx.render_onepager_compare_pptx(clay, marking="CUI", source="s"))
     assert _glow_errors(croot, clay) == []
+    monkeypatch.setattr(compare_mod, "LABEL_VARIANCE", True)
     tagged = _tagged_compare()
     troot = _slide(pptx.render_onepager_compare_pptx(tagged, marking="CUI", source="s"))
     assert any(n.startswith("Tag text: ") for n, _t, _g in _runs(troot))
