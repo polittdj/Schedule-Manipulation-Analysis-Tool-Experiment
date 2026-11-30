@@ -7,8 +7,10 @@ one of them, is a **milestone**; otherwise it is an **activity**) — and wants 
 one-pager that list implies: one tinted band per swimlane, a bar or diamond per row labelled with
 its name and finish date, a month/year header with dotted month lines, a red line at today, and a
 legend. The OLDER layout (ADR-0446/0524: C the date — a single date or an ``A - B`` range — and D
-a status word) is still read, and a sheet in it is NAMED as such (:func:`detect_layout`). This
-module is the whole of that computation:
+a status word) is still read, and a sheet in it is NAMED as such (:func:`detect_layout`). Since
+ADR-0545 a sheet whose header row heads column B "Unique ID" carries each task's own id there and
+every other column one to the right (:func:`has_uid_column`); a list without that header reads
+exactly as it always did. This module is the whole of that computation:
 
 * :func:`parse_rows` reads the rows :func:`schedule_forensics.reports.xlsx_read.read_xlsx` hands
   back (every cell a string) and classifies each one — or reports, by row number, why it could
@@ -30,7 +32,8 @@ STATUS word saying whether the item is complete — :func:`read_completion`. Its
 from the parser's (``OnePagerDoc.completion_notes``) and name the column the sheet actually used.
 Row numbers are the rows Excel shows: :func:`parse_numbered_workbook` takes them from
 ``read_xlsx_numbered``. Every item carries a stable KEY (:func:`item_keys`) the operator's logic
-links (:mod:`schedule_forensics.reports.onepager_links`) refer to.
+links (:mod:`schedule_forensics.reports.onepager_links`) refer to — its Unique ID's when the sheet
+gives it one that identifies it (:func:`usable_uids`), else its swimlane and name.
 """
 
 from __future__ import annotations
@@ -127,6 +130,119 @@ _HEADER_WORDS = frozenset(
 )
 #: Placeholders that say nothing about the layout — in either reading.
 _NEUTRAL = frozenset({"tbd", "tba", "n/a", "na", "none", "-", "\u2013", "\u2014", "?", "--"})
+
+# ── the Unique-ID column (ADR-0545) ───────────────────────────────────────────────────────────
+
+#: Typographic twins a paste from Word or PowerPoint brings: every dash to a hyphen, every curly
+#: quote to its straight form, zero-width characters and the soft hyphen dropped. A hyphen and a
+#: SPACE stay different — only what a reader cannot tell apart on the page folds. (The compare's
+#: ADR-0524 table, moved here so a Unique ID folds the way a name does.)
+_TYPO = str.maketrans(
+    {
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d", "-"),
+        **dict.fromkeys("\u2018\u2019\u201a\u201b\u2032", "'"),
+        **dict.fromkeys("\u201c\u201d\u201e\u201f\u2033", '"'),
+        **dict.fromkeys("\u200b\u200c\u200d\u2060\ufeff\u00ad"),
+    }
+)
+#: Column B's HEADER, folded to its letters and digits, when the column holds each task's Unique
+#: ID (operator request 2026-11-30): "Unique ID", "UID", "ID", "Task ID", "Activity ID".
+_UID_HEADS = frozenset({"uniqueid", "uid", "id", "taskid", "activityid"})
+#: A heading that says its column holds DATES. A sheet whose column B is headed "Activity ID" and
+#: whose column C is headed "Start" is a list WITHOUT the Unique-ID column — B is its name column
+#: (the plan attack's counter-example: 2.1 drew it, so 2.2 must).
+_DATE_HEAD_RE = re.compile(
+    r"\b(?:start|begin|date|dates|finish|end|due|deadline|when|ecd|eta)\b", re.IGNORECASE
+)
+_UID_WHOLE_RE = re.compile(r"^([0-9]+)\.0+$")
+_UID_FLOAT_RE = re.compile(r"^[0-9]+\.[0-9]+$")
+#: Excel shows at most 15 significant digits; a decimal stored with more is a binary-float
+#: artefact (``1.1`` is stored as ``1.1000000000000001``), never what was typed.
+_UID_ARTEFACT_DIGITS = 16
+#: The header row the page tells the operator to add when a sheet with no header reads as nothing.
+UID_HEADER_TEXT = "Swimlane Name · Unique ID · Task · Start · Finish · Complete"
+#: The sentence a sheet gets when its first row is NOT a header, no row of it could be read and
+#: its columns have the shape of a Unique-ID list (a name in C, a date in D): without the header
+#: the reader cannot tell column B's ids from task names, so it says how to settle it — never
+#: guesses.
+UID_REMEDY = (
+    "no row could be read and the sheet's first row is not a header row — if column B holds each "
+    f"task's Unique ID, make its first row {UID_HEADER_TEXT} (or download the template) so the "
+    "other columns are read one to the right"
+)
+
+
+def uid_text(cell: str) -> str:
+    """A Unique-ID cell as the page prints it: trimmed; a whole number without the ``.0`` a
+    float writer gives it (``101.0`` is ``101``); a binary-float artefact in its shortest form
+    (``1.1000000000000001``, as Excel stores 1.1, is ``1.1``). Anything else — ``A-12``,
+    ``1.10`` (an outline id is not a number), ``007`` — is the cell's own text."""
+    t = cell.strip()
+    whole = _UID_WHOLE_RE.match(t)
+    if whole:
+        return whole.group(1)
+    if _UID_FLOAT_RE.match(t) and len(t.replace(".", "").lstrip("0")) >= _UID_ARTEFACT_DIGITS:
+        short = repr(float(t))
+        if re.fullmatch(r"[0-9]+\.[0-9]+", short):
+            return short[:-2] if short.endswith(".0") else short
+    return t
+
+
+def uid_key(uid: str) -> str:
+    """The form two Unique IDs are COMPARED in (never printed): :func:`uid_text`'s, then folded
+    as a name is — typographic twins, whitespace collapsed, case — and an all-digit id without
+    its leading zeros, so a numeric ``7``, the text ``7``, ``7.0`` and ``07`` are one id while
+    ``1.1`` and ``1.10`` stay two."""
+    t = " ".join(uid_text(uid).translate(_TYPO).split()).casefold()
+    if t.isascii() and t.isdigit():
+        return t.lstrip("0") or "0"
+    return t
+
+
+def twin_lane_key(lane: str) -> str:
+    """A swimlane's key with its typographic twins folded — the compare's swimlane key."""
+    return _lane_key(lane.translate(_TYPO))
+
+
+def twin_name_key(name: str) -> str:
+    """An item name's key: typographic twins folded, whitespace collapsed, case folded."""
+    return " ".join(name.translate(_TYPO).split()).casefold()
+
+
+@dataclass(frozen=True)
+class _Cols:
+    """The column letters a sheet's sentences name — the start (or the older layout's date)
+    column, the finish (or status) column and the complete column: C, D and E, or one to the
+    right when column B is the Unique ID — and the header row its remedy sentence spells."""
+
+    c: str = "C"
+    d: str = "D"
+    e: str = "E"
+    head: str = "Swimlane · Task · Start · Finish · Complete"
+
+
+_COLS = _Cols()
+_UID_COLS = _Cols("D", "E", "F", "Swimlane · Unique ID · Task · Start · Finish · Complete")
+
+
+def layout_name(layout: str, uid_column: str = "") -> str:
+    """A layout's name with the letters the sheet used: :data:`LAYOUT_NAMES`' for a list without
+    the Unique-ID column, one letter to the right (``D start · E finish · F complete``) with it."""
+    cols = _UID_COLS if uid_column else _COLS
+    if layout == START_FINISH:
+        return f"{cols.c} start · {cols.d} finish · {cols.e} complete"
+    return f"the older {cols.c} date-or-range · {cols.d} status"
+
+
+def older_layout_note(uid_column: str = "") -> str:
+    """:data:`OLDER_LAYOUT_NOTE`, naming the columns a sheet with the Unique-ID column used."""
+    cols = _UID_COLS if uid_column else _COLS
+    return (
+        f"read as the OLDER layout — column {cols.c} the date (one date, or a range such as "
+        f"04/20/2027 - 06/20/2027) and column {cols.d} the status; the current layout is "
+        f"{layout_name(START_FINISH, uid_column)} (download the template)"
+    )
+
 
 #: Column D: a status that STARTS with one of these words is complete, whatever follows it
 #: ("Complete (late)", "Finished Late", "Completed 3/1/27") — the operator types status words.
@@ -312,7 +428,10 @@ class OnePagerItem:
     ``complete`` is the status column read by :func:`read_completion`: ``None`` when the sheet
     has no status column at all — which is not the same as ``False``, "the sheet says it is not
     complete". ``key`` is the item's stable identity for logic links (:func:`item_keys`); empty
-    on an item built outside a parsed document, where the layout derives it on demand."""
+    on an item built outside a parsed document, where the layout derives it on demand. ``uid`` is
+    the row's Unique ID as the sheet gives it (:func:`uid_text`; ``""`` — the sheet has no such
+    column, or the cell is blank). It is what the sheet SAYS, kept even when it repeats: whether
+    it identifies the row is :func:`usable_uids`' to say, never this field's truthiness."""
 
     lane: str
     name: str
@@ -321,6 +440,7 @@ class OnePagerItem:
     row: int
     complete: bool | None = None
     key: str = ""
+    uid: str = ""
 
     @property
     def milestone(self) -> bool:
@@ -336,7 +456,10 @@ class OnePagerDoc:
     :data:`DATE_STATUS`) and ``status_column`` the letter of the column that carries the status
     (E, or D in the older layout; ``""`` when the sheet has none) — every sentence about
     completion names THAT column. ``layout_note`` states the layout when there is something to
-    state (the older layout read from real evidence, a majority decision, a choice at upload)."""
+    state (the older layout read from real evidence, a majority decision, a choice at upload).
+    ``uid_column`` is the letter of the Unique-ID column the sheet's header declared (``"B"``;
+    ``""`` for a list without one — ADR-0545): with it, every other column sits one to the right,
+    so ``status_column`` is F (E in the older layout)."""
 
     source: str
     sheet: str
@@ -347,12 +470,13 @@ class OnePagerDoc:
     layout: str = START_FINISH
     status_column: str = ""
     layout_note: str = ""
-    #: The sheet's rows AS READ — ``(Excel row number, the cells of A to E)`` — and the layout the
-    #: operator forced at upload (``None``: detected), kept so an export can carry the list and a
-    #: restore can read it through this same parser again (ADR-0544): the same rows give the same
-    #: items, keys, skipped rows and notes.
+    #: The sheet's rows AS READ — ``(Excel row number, the cells of A to E; A to F for a list
+    #: with the Unique-ID column)`` — and the layout the operator forced at upload (``None``:
+    #: detected), kept so an export can carry the list and a restore can read it through this same
+    #: parser again (ADR-0544): the same rows give the same items, keys, skipped rows and notes.
     rows: tuple[tuple[int, tuple[str, ...]], ...] = ()
     forced_layout: str | None = None
+    uid_column: str = ""
 
     @property
     def completion(self) -> bool:
@@ -389,9 +513,66 @@ def complete_legend(label: str) -> str:
     return f"Complete ({label})" if label else "Complete"
 
 
+def usable_uids(items: Sequence[OnePagerItem]) -> frozenset[str]:
+    """The Unique IDs (in :func:`uid_key`'s form) that identify ONE row of ``items`` (ADR-0545).
+
+    An id carried by exactly one row does. So does an id carried only by rows that are the same
+    row typed twice — same swimlane, name, dates and id — which the compare draws once. An id on
+    two DIFFERENT rows identifies neither (the plan attack: picking the first made the answer
+    depend on row order, which the operator ruled must not matter): every row carrying it is
+    followed by its swimlane and name instead, and the reader and the compare both say so."""
+    seen: dict[str, set[tuple[str, str, dt.date, dt.date]]] = {}
+    for it in items:
+        u = uid_key(it.uid) if it.uid else ""
+        if u:
+            seen.setdefault(u, set()).add(
+                (twin_lane_key(it.lane), twin_name_key(it.name), it.start, it.finish)
+            )
+    return frozenset(u for u, kinds in seen.items() if len(kinds) == 1)
+
+
 def item_keys(items: Sequence[OnePagerItem]) -> list[str]:
     """One stable key per item, in order — the identity the operator's logic links
     (:mod:`~schedule_forensics.reports.onepager_links`) refer to (ADR-0539).
+
+    An item whose Unique ID identifies it (:func:`usable_uids`, ADR-0545) is keyed by that id
+    alone — so a link survives the item being renamed, moved to another swimlane or slipping;
+    every other item by :func:`name_keys`' rule, exactly as before. The two forms cannot meet:
+    the id form starts with a separator no swimlane key can hold. Rows typed twice with one id
+    are told apart only by their order, as identical rows always were."""
+    usable = usable_uids(items)
+    seen: dict[str, int] = {}
+    out: list[str] = []
+    for it, by_name in zip(items, name_keys(items), strict=True):
+        u = uid_key(it.uid) if it.uid else ""
+        if u not in usable:
+            out.append(by_name)
+            continue
+        ident = f"\x1fuid\x1f{u}"
+        n = seen[ident] = seen.get(ident, 0) + 1
+        if n > 1:
+            ident += f"\x1f#{n}"
+        out.append(hashlib.sha256(ident.encode("utf-8")).hexdigest()[:16])
+    return out
+
+
+def key_aliases(items: Sequence[OnePagerItem]) -> dict[str, str]:
+    """``{the key an item has by swimlane and name: the key it carries}`` for every item of a
+    keyed list whose key is its Unique ID's — the key the SAME row had before the list gained
+    its Unique-ID column (every LODESTAR 2.1 slide). A logic link made then finds its item by
+    this alias (:func:`~schedule_forensics.reports.onepager_links.rebind`), whatever has
+    happened to the item's dates since. A name key that is some item's own key is never an alias."""
+    live = {it.key for it in items}
+    return {
+        old: it.key
+        for it, old in zip(items, name_keys(items), strict=True)
+        if it.key and it.key != old and old not in live
+    }
+
+
+def name_keys(items: Sequence[OnePagerItem]) -> list[str]:
+    """One key per item by swimlane and name alone — every item's key in a list without Unique
+    IDs, and LODESTAR 2.1's key for every item (ADR-0539).
 
     The COMPARE's identity rule (ADR-0524), applied to one list: a swimlane-and-name that occurs
     ONCE is keyed by that pair alone — date-free, so a link survives the item slipping, and
@@ -481,7 +662,7 @@ class LayoutRead:
     note: str = ""
 
 
-def detect_layout(rows: list[list[str]], header: int | None) -> LayoutRead:
+def detect_layout(rows: list[list[str]], header: int | None, cols: _Cols = _COLS) -> LayoutRead:
     """The sheet's layout (ADR-0539), decided ONCE for the whole sheet — never raising.
 
     Column D's CONTENT is the evidence: every non-blank D of a row with content in A to C is a
@@ -501,11 +682,15 @@ def detect_layout(rows: list[list[str]], header: int | None) -> LayoutRead:
        as the current layout when column E holds anything (else E would be dropped unsaid), else
        as the older one — both draw C the same then.
     3. A tie keeps the older reading, with a note carrying the remedy: the header row, or the
-       layout choice at upload."""
-    remedy = (
-        "add the header row Swimlane · Task · Start · Finish · Complete, or choose the layout "
-        "when you upload"
-    )
+       layout choice at upload.
+
+    ``rows`` are the columns of a list WITHOUT the Unique-ID column (:func:`read_sheet` lifts
+    column B out of a sheet that has one); ``cols`` only names the letters the sentences say."""
+    remedy = f"add the header row {cols.head}, or choose the layout when you upload"
+    names = {
+        START_FINISH: f"{cols.c} start · {cols.d} finish · {cols.e} complete",
+        DATE_STATUS: f"the older {cols.c} date-or-range · {cols.d} status",
+    }
     head, hint = "", None
     if header is not None:
         head = [*rows[header], "", "", "", ""][3]
@@ -546,7 +731,7 @@ def detect_layout(rows: list[list[str]], header: int | None) -> LayoutRead:
         return LayoutRead(
             flip,
             note=(
-                f"column D is headed “{head}” but holds {holds} — read as {LAYOUT_NAMES[flip]}; "
+                f"column {cols.d} is headed “{head}” but holds {holds} — read as {names[flip]}; "
                 "if that is wrong, choose the layout when you upload"
             ),
         )
@@ -557,34 +742,35 @@ def detect_layout(rows: list[list[str]], header: int | None) -> LayoutRead:
     if not finishes:
         return LayoutRead(DATE_STATUS)
     misfit = (
-        f" ({misfits} of them before column C's date or not the end of its range)"
+        f" ({misfits} of them before column {cols.c}'s date or not the end of its range)"
         if misfits
         else ""
     )
     counted = (
-        f"column D holds {dates} date(s){misfit}, {statuses} status word(s) and {others} other "
-        "value(s)"
+        f"column {cols.d} holds {dates} date(s){misfit}, {statuses} status word(s) and {others} "
+        "other value(s)"
     )
     if finishes == against:
         return LayoutRead(
             DATE_STATUS,
             note=(
                 f"{counted} — the layout could not be decided, so the sheet was read in the older "
-                f"layout (C the date, D the status); if C is the start and D the finish, {remedy}"
+                f"layout ({cols.c} the date, {cols.d} the status); if {cols.c} is the start and "
+                f"{cols.d} the finish, {remedy}"
             ),
         )
     layout = START_FINISH if finishes > against else DATE_STATUS
     return LayoutRead(
         layout,
         note=(
-            f"{counted} — read as {LAYOUT_NAMES[layout]} (the majority); every row that does not "
+            f"{counted} — read as {names[layout]} (the majority); every row that does not "
             f"fit is named below. To be certain, {remedy}"
         ),
     )
 
 
 def _row_span(
-    c: str, d: str, where: str
+    c: str, d: str, where: str, cols: _Cols = _COLS
 ) -> tuple[tuple[dt.date, dt.date] | None, str | None, str | None]:
     """The current layout's dates for one row: ``(span, note, None)`` or ``(None, None, problem)``.
 
@@ -593,14 +779,16 @@ def _row_span(
     SAYS so, because in this layout a lone date is a day). Both give start = C's first day and
     finish = D's last day. A RANGE in one cell with a date in the other agrees only when the
     range's own end matches the other cell — two different finishes (or starts) are refused,
-    never picked between. A status word in C or D is refused with where it belongs (column E)."""
-    fix = "put the start in C and the finish in D; skipped"
+    never picked between. A status word in C or D is refused with where it belongs (column E).
+    ``cols`` names the letters a sheet with the Unique-ID column uses (D, E and F)."""
+    sc, fc = cols.c, cols.d
+    fix = f"put the start in {sc} and the finish in {fc}; skipped"
 
     def bad(cell: str, col: str, role: str) -> str:
         if read_completion(cell)[1] and cell.casefold() not in _NEUTRAL:
             return (
                 f"{where}: column {col} holds “{cell}”, a status word — in this layout column "
-                f"{col} is the {role} date and the status belongs in column E; skipped"
+                f"{col} is the {role} date and the status belongs in column {cols.e}; skipped"
             )
         return f"{where}: unreadable {role} date “{cell}” — skipped"
 
@@ -609,24 +797,28 @@ def _row_span(
     cs = parse_span(c) if c else None
     ds = parse_span(d) if d else None
     if c and cs is None:
-        return None, None, bad(c, "C", "start")
+        return None, None, bad(c, sc, "start")
     if d and ds is None:
-        return None, None, bad(d, "D", "finish")
+        return None, None, bad(d, fc, "finish")
     if cs is not None and ds is not None:
         if is_range(c) and is_range(d):
-            return None, None, f"{where}: date ranges in both C and D — {fix}"
+            return None, None, f"{where}: date ranges in both {sc} and {fc} — {fix}"
         if is_range(c):
             if cs[1] != ds[1]:
-                why = f"column C holds the range “{c}” but column D the finish “{d}”"
+                why = f"column {sc} holds the range “{c}” but column {fc} the finish “{d}”"
                 return None, None, f"{where}: {why} — two different finishes; {fix}"
-            return (cs[0], ds[1]), f"{where}: the range in C ends on D's finish — read as {c}", None
+            return (
+                (cs[0], ds[1]),
+                f"{where}: the range in {sc} ends on {fc}'s finish — read as {c}",
+                None,
+            )
         if is_range(d):
             if ds[0] != cs[0]:
-                why = f"column D holds the range “{d}” but column C the start “{c}”"
+                why = f"column {fc} holds the range “{d}” but column {sc} the start “{c}”"
                 return None, None, f"{where}: {why} — two different starts; {fix}"
             return (
                 (cs[0], ds[1]),
-                f"{where}: the range in D starts on C's start — read as {d}",
+                f"{where}: the range in {fc} starts on {sc}'s start — read as {d}",
                 None,
             )
         return (cs[0], ds[1]), None, None
@@ -662,6 +854,73 @@ class SheetRead:
     layout: str
     status_column: str
     layout_note: str
+    #: ``"B"`` when the sheet's header declared a Unique-ID column (ADR-0545), else ``""``
+    uid_column: str = ""
+
+
+def _rows_text(numbers: Sequence[int]) -> str:
+    """``row 4`` / ``rows 4 and 9`` / ``rows 2 to 6, 9 and 12`` — every row named, runs joined."""
+    runs: list[list[int]] = []
+    for n in sorted(set(numbers)):
+        if runs and n == runs[-1][-1] + 1:
+            runs[-1].append(n)
+        else:
+            runs.append([n])
+    parts: list[str] = []
+    for run in runs:
+        parts.extend([f"{run[0]} to {run[-1]}"] if len(run) > 2 else [str(n) for n in run])
+    if len(parts) == 1:
+        return f"row{'s' if ' to ' in parts[0] else ''} {parts[0]}"
+    return f"rows {', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def _uid_header(
+    stripped: list[list[str]], numbers: Sequence[int] | None = None
+) -> tuple[int | None, str]:
+    """``(header row index, "")`` when the sheet declares a Unique-ID column — else ``(None,
+    sentence)``, the sentence saying why a column B headed like one was NOT read as one (``""``
+    when there is nothing to say). The rule (ADR-0545, as its plan attack left it):
+
+    * the first row with content in A to C is a header (:func:`_is_header`) whose column-B cell,
+      folded to letters and digits, is one of :data:`_UID_HEADS`; AND
+    * that header's column C is not a date heading (:data:`_DATE_HEAD_RE`); AND
+    * no other row's column C reads as a date — in a Unique-ID list C is the task's NAME.
+
+    A sheet with no header row never has the column: position alone cannot tell an id in B from
+    a task name (a whole number is a legal name), so a list without the header reads exactly as
+    LODESTAR 2.1 read it. When every C under such a header is a date the sheet is plainly a list
+    whose NAME column is headed "Activity ID", and nothing is said; when only some are, the
+    sheet is read without the column and the rows that decided it are named."""
+    content = [k for k, cells in enumerate(stripped) if any(cells[:3])]
+    if not content or not _is_header(stripped[content[0]]):
+        return None, ""
+    at = content[0]
+    head = [*stripped[at], "", "", ""]
+    if re.sub(r"[^a-z0-9]", "", head[1].casefold()) not in _UID_HEADS:
+        return None, ""
+    if _DATE_HEAD_RE.search(head[2]):
+        return None, ""
+    filled = [k for k in content[1:] if len(stripped[k]) > 2 and stripped[k][2]]
+    dated = [k for k in filled if parse_span(stripped[k][2]) is not None]
+    if not dated:
+        return at, ""
+    if len(dated) == len(filled):
+        return None, ""
+    at_rows = _rows_text([numbers[k] if numbers is not None else k + 1 for k in dated])
+    return None, (
+        f"column B is headed “{head[1]}”, but {at_rows} of the sheet "
+        f"hold{'s' if len(dated) == 1 else ''} a date in column C, where a list with a Unique ID "
+        "column holds the task's name — read "
+        "WITHOUT a Unique ID column (B the task, C its date); if column B is the Unique ID, "
+        "correct column C on those rows"
+    )
+
+
+def has_uid_column(rows: Sequence[Sequence[str]]) -> bool:
+    """Whether :func:`read_sheet` reads these rows as a list WITH the Unique-ID column — what
+    the upload asks before it decides how many columns of the sheet to keep (A to F, or A to E
+    as a list without the column always was)."""
+    return _uid_header([[c.strip() for c in row] for row in rows])[0] is not None
 
 
 def read_sheet(
@@ -669,19 +928,36 @@ def read_sheet(
 ) -> SheetRead:
     """:func:`parse_sheet` plus the layout it read (:func:`detect_layout`), the letter of the
     status column it found (``""`` for none) and the sentence stating the layout when there is
-    one to state. ``layout`` forces a layout (the operator's choice at upload) over detection."""
+    one to state. ``layout`` forces a layout (the operator's choice at upload) over detection.
+
+    A sheet whose header declares a Unique-ID column in B (:func:`_uid_header`, ADR-0545) is read
+    with that column LIFTED OUT: what is left is a list without the column, cell for cell, and
+    goes through the very same reading — only the letters its sentences name move one to the
+    right, and every item takes its row's id (:func:`uid_text`)."""
     if numbers is not None and len(numbers) != len(rows):
         raise ValueError("one row number per row")
     stripped = [[c.strip() for c in row] for row in rows]
+    uid_at, uid_note = _uid_header(stripped, numbers)
+    uids: list[str] = []
+    cols = _COLS
+    if uid_at is not None:
+        uids = [uid_text(row[1]) if len(row) > 1 else "" for row in stripped]
+        stripped = [[*row[:1], *row[2:]] for row in stripped]
+        cols = _UID_COLS
     # the header is looked for on the first row with content in A to C — a note typed alone in
     # D above the header ("As of 9/1/26") is never it
     content = [k for k, cells in enumerate(stripped) if any(cells[:3])]
     header = content[0] if content and _is_header(stripped[content[0]]) else None
+    if uid_at is not None:
+        header = uid_at  # the row that declared the column, whatever sits above it
     problems: list[str] = []
     if layout in (START_FINISH, DATE_STATUS):
-        chosen = LayoutRead(layout, note=f"read as {LAYOUT_NAMES[layout]} — chosen at upload")
-    else:
+        named = layout_name(layout, "B" if uid_at is not None else "")
+        chosen = LayoutRead(layout, note=f"read as {named} — chosen at upload")
+    elif uid_at is None:
         chosen = detect_layout(stripped, header)
+    else:
+        chosen = detect_layout(stripped, header, cols)
     new = chosen.layout == START_FINISH
     status_at = 4 if new else 3
     width = 4 if new else 3  # the columns that make a row content (the status alone does not)
@@ -691,14 +967,15 @@ def read_sheet(
         for k, cells in enumerate(stripped)
         if k != header
     )
-    letter = ("E" if new else "D") if has_status else ""
+    letter = (cols.e if new else cols.d) if has_status else ""
     note = chosen.note
     if (
         not note
         and not new
         and any(len(cells) > 3 and cells[3] for k, cells in enumerate(stripped) if k != header)
     ):
-        note = OLDER_LAYOUT_NOTE  # the older reading, with real evidence of it in column D
+        # the older reading, with real evidence of it in the status column
+        note = older_layout_note("B" if uid_at is not None else "")
     items: list[OnePagerItem] = []
     notes: list[str] = []
     unread: dict[str, list[int]] = {}
@@ -723,7 +1000,7 @@ def read_sheet(
             continue
         where = f"row {i} ({lane} · {b})"
         if new:
-            span, row_note, problem = _row_span(c, d, where)
+            span, row_note, problem = _row_span(c, d, where, cols)
             if span is None:
                 problems.append(problem or f"{where}: no date — skipped")
                 continue
@@ -744,15 +1021,75 @@ def read_sheet(
             complete, recognised = read_completion(status)
             if not recognised:
                 unread.setdefault(status, []).append(i)
-        items.append(OnePagerItem(lane, b, start, finish, i, complete))
+        uid = uids[k] if uids else ""
+        items.append(OnePagerItem(lane, b, start, finish, i, complete, "", uid))
+    sheet_notes = [uid_note] if uid_note else []
+    if uid_at is not None:
+        sheet_notes += _uid_notes(items, [*rows[uid_at], "", ""][1].strip())
+    elif header is None and content and not items and _uid_shaped(stripped, content):
+        sheet_notes.append(UID_REMEDY)
+    notes[:0] = sheet_notes
     completion_notes = [
         f"column {letter} “{value}” ({'rows' if len(at) > 1 else 'row'} "
         f"{', '.join(str(n) for n in at)}): not a status read as complete — drawn as not complete"
         for value, at in unread.items()
     ]
     return SheetRead(
-        items, problems, notes, completion_notes, chosen.layout, letter, note if content else ""
+        items,
+        problems,
+        notes,
+        completion_notes,
+        chosen.layout,
+        letter,
+        note if content else "",
+        "B" if uid_at is not None else "",
     )
+
+
+def _uid_notes(items: Sequence[OnePagerItem], head: str) -> list[str]:
+    """What a list WITH the Unique-ID column says about the ids it read (ADR-0545): the rows
+    whose cell is blank, in ONE note, and every id that sits on two different rows — both by row
+    number, because such a row is followed by its swimlane and name (:func:`usable_uids`)."""
+    if not items:
+        return []
+    blank = [it.row for it in items if not it.uid]
+    if len(blank) == len(items):
+        return [
+            f"column B is headed “{head}” but holds no Unique ID on any row read — every row is "
+            "followed by its swimlane and name"
+        ]
+    out: list[str] = []
+    if blank:
+        out.append(f"{_rows_text(blank)}: no Unique ID in column B — followed by swimlane and name")
+    usable = usable_uids(items)
+    repeated: dict[str, list[OnePagerItem]] = {}
+    for it in items:
+        u = uid_key(it.uid) if it.uid else ""
+        if u and u not in usable:
+            repeated.setdefault(u, []).append(it)
+    for group in repeated.values():
+        out.append(
+            f"{_rows_text([it.row for it in group])}: the Unique ID “{group[0].uid}” is on "
+            f"{len(group)} rows that are not the same row — it identifies none of them, so each "
+            "is followed by its swimlane and name"
+        )
+    return out
+
+
+def _uid_shaped(stripped: list[list[str]], content: Sequence[int]) -> bool:
+    """Whether a sheet with no header has the shape of a Unique-ID list: on MORE THAN HALF of
+    its rows, column C holds text that is not a date and the next filled cell (D, or E when D is
+    blank) a date — the task's name, then its start or its finish. A workbook that is no list at
+    all (a report dropped by mistake) has a few such rows at most and is told nothing about
+    Unique IDs: the first rule here — ANY such row — spoke to six reports of the committed
+    intake, where 21 to 31 of 763 rows have that shape (measured 2026-11-30)."""
+    hits = 0
+    for k in content:
+        c, d, e = [*stripped[k], "", "", "", "", ""][2:5]
+        after = d or e
+        if c and parse_span(c) is None and after and parse_span(after) is not None:
+            hits += 1
+    return hits * 2 > len(content)
 
 
 def parse_workbook(
@@ -801,6 +1138,7 @@ def _doc(
         read.layout_note,
         rows,
         forced_layout if forced_layout in (START_FINISH, DATE_STATUS) else None,
+        read.uid_column,
     )
 
 

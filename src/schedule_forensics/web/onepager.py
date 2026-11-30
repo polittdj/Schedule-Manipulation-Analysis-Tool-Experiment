@@ -1,7 +1,8 @@
 """The /onepager page: an Excel list becomes a swimlane one-pager and a PowerPoint slide
-(ADR-0446) — columns A swimlane · B item · C start · D finish · E complete since ADR-0539, the
-older C date-or-range · D status layout still read and named — with the operator's own LOGIC
-LINKS drawn between the items they pick (ADR-0539).
+(ADR-0446) — columns A swimlane · B Unique ID · C item · D start · E finish · F complete since
+ADR-0545 (a list without the Unique-ID column, A swimlane · B item · C start · D finish · E
+complete since ADR-0539, and the older C date-or-range · D status layout are still read and
+named) — with the operator's own LOGIC LINKS drawn between the items they pick (ADR-0539).
 
 The page is the SLIDE's preview: ``static/onepager.js`` paints the layout the server computed
 (:mod:`schedule_forensics.reports.onepager`) as one ``viewBox`` SVG in the slide's own
@@ -53,22 +54,26 @@ from schedule_forensics.web.onepager_common import OnePagerSession as SessionSta
 from schedule_forensics.web.onepager_common import cached_layout, link_key, snapshot
 
 #: The columns the intake expects — the page explains them, and the template export ships them.
+#: Column B is each task's Unique ID (operator request 2026-11-30, ADR-0545): the number that
+#: stays with the task from one month's list to the next, whatever its row or its name.
 TEMPLATE_ROWS: tuple[tuple[Cell, ...], ...] = (
-    ("Flight Manifests", "Boots 1", "6/27/2027", "6/27/2027", ""),
-    ("Flight Manifests", "Boots 2", "3/28/2028", "3/28/2028", ""),
-    ("Dallas", "Uncrewed Lander Campaign", "4/20/2027", "6/20/2027", ""),
-    ("Dallas", "CDR", "9/25/2027", "9/25/2027", ""),
-    ("Crew Life", "MET Testing", "12/1/2026", "4/30/2027", "Complete"),
-    ("Crew Life", "MET On-Dock", "10/15/2026", "10/15/2026", "Complete"),
+    ("Flight Manifests", 101, "Boots 1", "6/27/2027", "6/27/2027", ""),
+    ("Flight Manifests", 102, "Boots 2", "3/28/2028", "3/28/2028", ""),
+    ("Dallas", 103, "Uncrewed Lander Campaign", "4/20/2027", "6/20/2027", ""),
+    ("Dallas", 104, "CDR", "9/25/2027", "9/25/2027", ""),
+    ("Crew Life", 105, "MET Testing", "12/1/2026", "4/30/2027", "Complete"),
+    ("Crew Life", 106, "MET On-Dock", "10/15/2026", "10/15/2026", "Complete"),
 )
-#: The header row the template ships — the one that settles the layout for the reader.
-TEMPLATE_HEADER = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
+#: The header row the template ships — the one that settles the layout for the reader, and whose
+#: column-B heading is what declares the Unique-ID column (``reports.onepager.has_uid_column``).
+TEMPLATE_HEADER = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
 
 
 def onepager_template() -> TableSet:
-    """A fill-in workbook in the intake's shape: swimlane · task or milestone · start · finish ·
-    complete (ADR-0539). The set's title heads Polaris²'s Word template; the Excel template —
-    the one LODESTAR serves — carries only the table's own title, so LODESTAR never shows it."""
+    """A fill-in workbook in the intake's shape: swimlane · Unique ID · task or milestone · start
+    · finish · complete (ADR-0545). The set's title heads Polaris²'s Word template; the Excel
+    template — the one LODESTAR serves — carries only the table's own title, so LODESTAR never
+    shows it."""
     return TableSet(
         "POLARIS² — One-Pager list",
         (Table("One-Pager list", TEMPLATE_HEADER, TEMPLATE_ROWS),),

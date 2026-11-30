@@ -84,9 +84,17 @@ def rebind(
     links: Sequence[Link],
     idents: Mapping[str, tuple[str, ...]],
     labels: Mapping[str, str] | None = None,
+    aliases: Mapping[str, str] | None = None,
 ) -> tuple[Link, ...]:
     """``links`` against a newly loaded list whose items are ``idents`` (key -> identity) and
     ``labels`` (key -> ``swimlane · item (date)``).
+
+    ``aliases`` (ADR-0545) maps a key an item of this list USED to answer to onto the key it
+    carries now — the swimlane-and-name key of a row that has since gained a Unique ID
+    (:func:`schedule_forensics.reports.onepager.key_aliases`). An end whose key is gone is tried
+    there FIRST: the row is the same row whatever its dates did meanwhile, where the identity
+    below needs them unchanged (a link made in LODESTAR 2.1 on a list that then gained its
+    Unique-ID column and slipped was otherwise kept, not drawn).
 
     A key is only a form of an item's identity — its name alone while the name is unique in its
     swimlane, its name with its dates once the name repeats (ADR-0524's rule) — so a list in
@@ -104,8 +112,14 @@ def rebind(
         by_ident.setdefault(ident, []).append(key)
     names = labels or {}
 
+    was = aliases or {}
+
     def fix(key: str, ident: tuple[str, ...]) -> str:
-        if key in idents or not ident:
+        if key in idents:
+            return key
+        if was.get(key) in idents:
+            return was[key]
+        if not ident:
             return key
         found = by_ident.get(ident, [])
         return found[0] if len(found) == 1 else key

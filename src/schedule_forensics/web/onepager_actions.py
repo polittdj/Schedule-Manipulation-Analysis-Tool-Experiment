@@ -25,9 +25,12 @@ from urllib.parse import quote
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
     START_FINISH,
+    UID_REMEDY,
     OnePagerDoc,
     Window,
+    has_uid_column,
     item_label,
+    key_aliases,
     layout_notes,
     onepager_tableset,
     parse_date,
@@ -53,9 +56,12 @@ from schedule_forensics.reports.pdf_read import read_pdf_payload
 from schedule_forensics.reports.pptx import render_onepager_compare_pptx, render_onepager_pptx
 from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.session_payload import (
+    FORMAT,
+    ROOT,
     PayloadError,
     Restored,
     build_payload,
+    check_format,
     parse_payload,
     payload_bytes,
     payload_from_sheets,
@@ -95,9 +101,14 @@ _EXPORT_ON_SLOT = {
     ),
     "pdf": ("That is a PDF, not a list — drop it on “Restore a slide” to bring its slide back."),
 }
-#: The columns a One-Pager list uses (A to E); a cell further right is never read, so it can never
-#: widen a row (the reader's width budget, ADR-0539).
-ONEPAGER_COLUMNS = 5
+#: The columns a One-Pager list can use: A to F — a swimlane, the Unique ID (ADR-0545), the task,
+#: its start, its finish and complete. A cell further right is never read, so it can never widen
+#: a row (the reader's width budget, ADR-0539).
+ONEPAGER_COLUMNS = 6
+#: ...and the columns of a list WITHOUT the Unique-ID column (A to E): every workbook is read at
+#: this width first, as LODESTAR 2.1 read it — so such a list parses, and is stored in the
+#: session record, cell for cell as it always was, whatever sits in its column F.
+LEGACY_COLUMNS = 5
 #: The upload form's layout choice -> the parser's forced layout (``None``: detect it).
 _LAYOUT_CHOICES = {"auto": None, START_FINISH: START_FINISH, DATE_STATUS: DATE_STATUS}
 
@@ -142,7 +153,20 @@ def read_list(
     try:
         # the numbered reader: every row the page cites is the row Excel shows (ADR-0524), and a
         # typed TRUE / FALSE (or a checkbox) reads as the word Excel shows, never as 1 / 0
-        sheets = read_xlsx_numbered(data, max_columns=ONEPAGER_COLUMNS, booleans_as_text=True)
+        sheets = read_xlsx_numbered(data, max_columns=LEGACY_COLUMNS, booleans_as_text=True)
+        # column F belongs to a list only when its header declares the Unique-ID column in B
+        # (ADR-0545) — which columns A to C alone decide. So the workbook is read at the 2.1
+        # width FIRST, exactly as 2.1 read it, and only a sheet that declares the column is
+        # taken from a second, wider read: a list without it costs, and reads, what it always did.
+        with_ids = {
+            name for name, numbered in sheets.items() if has_uid_column([c for _n, c in numbered])
+        }
+        if with_ids:
+            wide = read_xlsx_numbered(data, max_columns=ONEPAGER_COLUMNS, booleans_as_text=True)
+            sheets = {
+                name: wide[name] if name in with_ids else numbered
+                for name, numbered in sheets.items()
+            }
     except XlsxError as exc:
         return f"Could not read that file: {exc}"
     if _is_risk_register(sheets):
@@ -189,9 +213,12 @@ def _is_export_workbook(data: bytes) -> bool:
 def _why_empty(doc: OnePagerDoc) -> str:
     """Why a list drew nothing, TRUE either way: the rows it skipped are listed on the page below
     the message; with none skipped, the sheet held no task or milestone row at all (a header
-    alone, or rows carrying only a status) — and there is no list to point at."""
+    alone, or rows carrying only a status) — and there is no list to point at. A sheet with no
+    header row whose columns look like a Unique-ID list is told the remedy here too (ADR-0545:
+    the empty page shows only the skipped rows, and the remedy is what the operator needs)."""
     if doc.problems:
-        return f"{len(doc.problems)} row(s) skipped; see the list below."
+        remedy = f" {UID_REMEDY[0].upper()}{UID_REMEDY[1:]}." if UID_REMEDY in doc.notes else ""
+        return f"{len(doc.problems)} row(s) skipped; see the list below.{remedy}"
     return "the sheet has no task or milestone rows."
 
 
@@ -212,7 +239,9 @@ def load_list(
     st.onepager_title = ""
     # a link whose item's key changed form (its name started or stopped repeating) finds it
     # again, and every link takes its items' identity and label as they are NOW
-    st.onepager_links = rebind(st.onepager_links, link_idents(st), _labels(st))
+    st.onepager_links = rebind(
+        st.onepager_links, link_idents(st), _labels(st), key_aliases(parsed.items)
+    )
     if not parsed.items:
         st.onepager_msg = f"No usable rows in {parsed.source} — {_why_empty(parsed)}"
         st.onepager_is_error = True
@@ -225,6 +254,13 @@ def load_list(
 def _labels(st: OnePagerSession) -> dict[str, str]:
     """Every item of the list by key -> ``swimlane · item (date)``, as a link names it."""
     return {it.key: item_label(it) for it in st.onepager.items} if st.onepager else {}
+
+
+def _compare_aliases(st: OnePagerSession) -> dict[str, str]:
+    """The keys the CURRENT list's items answered to before they had Unique IDs (ADR-0545) — a
+    Compare link attaches to a row's current side."""
+    current = st.onepager_current
+    return key_aliases(current.items) if current is not None else {}
 
 
 def _compare_labels(st: OnePagerSession) -> dict[str, str]:
@@ -320,7 +356,10 @@ def load_compare(
     else:
         st.onepager_current = parsed
         st.onepager_compare_links = rebind(
-            st.onepager_compare_links, compare_link_idents(st), _compare_labels(st)
+            st.onepager_compare_links,
+            compare_link_idents(st),
+            _compare_labels(st),
+            _compare_aliases(st),
         )
     st.onepager_compare_title = ""
     if not parsed.items:
@@ -340,7 +379,10 @@ def load_compare(
 def swap_compare(st: OnePagerSession) -> None:
     st.onepager_prior, st.onepager_current = st.onepager_current, st.onepager_prior
     st.onepager_compare_links = rebind(
-        st.onepager_compare_links, compare_link_idents(st), _compare_labels(st)
+        st.onepager_compare_links,
+        compare_link_idents(st),
+        _compare_labels(st),
+        _compare_aliases(st),
     )
     st.onepager_compare_title = ""
     st.onepager_compare_msg = "Prior and current swapped."
@@ -460,7 +502,12 @@ _NOT_AN_EXPORT = (
     "or later exported (an older export, or a PDF saved from the browser's Print dialog, carries "
     "none; load the original list instead)."
 )
-_TEMPLATE_HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
+#: The header rows a list REBUILT from a deck's alt text is written under (the alt-text
+#: fallback, ADR-0544): the template's own when any shape names a Unique ID (ADR-0545), else the
+#: five-column header of a list without the column — so the rebuilt rows read as a dropped list
+#: of the same kind would.
+_TEMPLATE_HEAD = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
+_LEGACY_HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
 
 
 def restore_export(
@@ -504,6 +551,9 @@ def restore_export(
             except XlsxError as exc:
                 return f"Could not read that file: {exc}"
             payload = payload_from_sheets(sheets)
+            # the Excel carrier's record is checked like the other two (ADR-0545): a workbook
+            # from a later program is refused by name, never restored as an empty slide
+            check_format(payload[ROOT])
         else:
             return _NOT_AN_EXPORT
     except PayloadError as exc:
@@ -517,35 +567,50 @@ def _payload_from_deck(
     """A record rebuilt from a deck's alt text alone — a deck re-saved by an app that dropped
     the custom XML part (ADR-0544): every item shape names its swimlane, item, dates and status,
     the Title shape the settings and the links. The rows are written in the template's layout,
-    so the parser reads them as a dropped list would."""
+    so the parser reads them as a dropped list would — WITH the Unique-ID column when any shape
+    names an id (``uid``; ADR-0545), and then the record is format 2, as an export of such a
+    list is. A deck whose shapes name none rebuilds the five-column list it always did."""
     landed = settings.get("page") if settings.get("page") in ("timeline", "compare") else page
+    real = [it for it in items if it.get("kind", "item") == "item"]
+    with_ids = any(str(it.get("uid") or "").strip() for it in real)
 
     def rows(selected: list[dict[str, Any]]) -> list[list[Any]]:
-        out: list[list[Any]] = [[1, list(_TEMPLATE_HEAD)]]
+        out: list[list[Any]] = [[1, list(_TEMPLATE_HEAD if with_ids else _LEGACY_HEAD)]]
         for n, it in enumerate(selected, start=2):
             done = it.get("complete")
-            out.append(
-                [
-                    n,
-                    [
-                        str(it.get("lane", "")),
-                        str(it.get("name", "")),
-                        str(it.get("start", "")),
-                        str(it.get("finish", "")),
-                        "Complete" if done is True else "",
-                    ],
-                ]
-            )
+            cells = [
+                str(it.get("lane", "")),
+                str(it.get("name", "")),
+                str(it.get("start", "")),
+                str(it.get("finish", "")),
+                "Complete" if done is True else "",
+            ]
+            if with_ids:
+                cells.insert(1, str(it.get("uid") or ""))
+            out.append([n, cells])
         return out
 
-    real = [it for it in items if it.get("kind", "item") == "item"]
     raw_sources = settings.get("sources")
     sources: dict[str, Any] = raw_sources if isinstance(raw_sources, dict) else {}
     lists: dict[str, Any] = {}
     if landed == "compare":
         current = [it for it in real if it.get("side", "current") == "current"]
-        prior = [it for it in real if it.get("side") == "prior"] + [
-            it for it in current if it.get("status") == "unchanged"
+
+        def was(it: dict[str, Any]) -> dict[str, Any]:
+            # the PRIOR list's row of a shape: under the name and swimlane the task HAD, when
+            # the shape says so (``prior_name`` / ``prior_lane`` — a pair matched by Unique ID
+            # that was renamed or moved, ADR-0545). Never the current ones written back into
+            # the prior list: that would launder the rename away.
+            return {
+                **it,
+                "name": it.get("prior_name") or it.get("name", ""),
+                "lane": it.get("prior_lane") or it.get("lane", ""),
+            }
+
+        # a moved row's ghost is the prior row; an UNCHANGED row is drawn once, so its prior
+        # row is rebuilt from its current shape
+        prior = [was(it) for it in real if it.get("side") == "prior"] + [
+            was(it) for it in current if it.get("status") == "unchanged"
         ]
         lists["prior"] = {
             "source": str(sources.get("prior") or f"{name} (prior)"),
@@ -569,7 +634,7 @@ def _payload_from_deck(
     links = settings.get("links") if isinstance(settings.get("links"), list) else []
     return {
         "lodestar": {
-            "format": 1,
+            "format": FORMAT if with_ids else 1,
             "program": str(settings.get("program", "")),
             "page": landed,
             "title": str(settings.get("title", "")),

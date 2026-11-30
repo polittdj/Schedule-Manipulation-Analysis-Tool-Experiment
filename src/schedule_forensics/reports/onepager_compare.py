@@ -4,7 +4,8 @@ The operator keeps the ADR-0446 workbook (column A the swimlane, B the task or m
 date) and asked (2026-09-04) to drop TWO of them and see "perfectly clear which tasks have slipped
 and by how much". The sheet decides what that can honestly mean:
 
-* it carries **no unique id**, so the only key is the normalised ``(swimlane, item)`` pair —
+* it carried **no unique id** (until round three, below — and a list without the column still
+  carries none), so the only key is the normalised ``(swimlane, item)`` pair —
   :func:`item_key`, the swimlane half being the layout's own ADR-0446 merge key. A row with no
   partner is reported NEW or REMOVED **by name**, never guessed: a rename is one removed and one
   new, and so is a swimlane move (the page says both; :func:`compare_onepager_docs` counts the
@@ -31,6 +32,20 @@ Round two (operator, 2026-09-22; ADR-0524):
   shape, and a completion that went backwards — or a complete item whose date moved — is flagged.
 * **Typographic twins** (an en dash for a hyphen, a curly apostrophe, a zero-width space) are the
   same name and the same swimlane (:func:`lane_key`), and the match is named.
+
+Round three (operator, 2026-11-30; ADR-0545) — the list may now carry each task's **Unique ID**
+(column B, declared by the header row), and then the id is the key:
+
+* **Rows that carry the same Unique ID are one item**, whatever its row, its name or its swimlane
+  — the CURRENT name and swimlane are drawn, and the row records what they were
+  (``CompareRow.prior_name`` / ``prior_lane``; :func:`change_log` writes "renamed (was …)").
+* **An id that sits on two different rows of one list identifies neither** (the answer must not
+  depend on row order); identical rows collapse first, as they always did.
+* **Every row no id matched goes through the name rule above, unchanged** — a blank id cell, a
+  list without the column, a list whose column was added this month all still match by swimlane
+  and name — with ONE exception: two rows that EACH carry their own Unique ID are two tasks, and
+  never pair by name.
+* **A list without the column compares exactly as it did** (LODESTAR 2.1).
 
 Layering: ``reports.onepager_compare`` -> ``reports.onepager`` (the item and document types, the
 lane key, the date form). Nothing here draws; :func:`build_compare_layout` places the result on
@@ -76,7 +91,6 @@ from schedule_forensics.reports.onepager import (
     Tick,
     W,
     Window,
-    _lane_key,
     _window_notes,
     complete_legend,
     diamond_half,
@@ -95,6 +109,10 @@ from schedule_forensics.reports.onepager import (
     status_label,
     text_w,
     timescale,
+    twin_lane_key,
+    twin_name_key,
+    uid_key,
+    usable_uids,
     window_text,
     wrap,
 )
@@ -127,33 +145,26 @@ STATUSES = (SLIPPED, PULLED_IN, START_MOVED, UNCHANGED, ADDED, REMOVED, AMBIGUOU
 RISK = "risk"
 
 
-#: Typographic twins a paste from Word or PowerPoint brings: every dash to a hyphen, every curly
-#: quote to its straight form, zero-width characters and the soft hyphen dropped. A hyphen and a
-#: SPACE stay different — only what a reader cannot tell apart on the page folds.
-_TYPO = str.maketrans(
-    {
-        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d", "-"),
-        **dict.fromkeys("\u2018\u2019\u201a\u201b\u2032", "'"),
-        **dict.fromkeys("\u201c\u201d\u201e\u201f\u2033", '"'),
-        **dict.fromkeys("\u200b\u200c\u200d\u2060\ufeff\u00ad"),
-    }
-)
+# The typographic twins a paste from Word or PowerPoint brings (an en dash for a hyphen, a curly
+# quote, a zero-width space) fold to one form — the table lives in ``reports.onepager`` since
+# ADR-0545 (``twin_lane_key`` / ``twin_name_key``), where a Unique ID folds the same way.
 
 
 def lane_key(lane: str) -> str:
     """The compare slide's swimlane key: the ADR-0446 merge key (whitespace removed, casefolded)
     over the typographically folded name, so one swimlane is never drawn as two bands."""
-    return _lane_key(lane.translate(_TYPO))
+    return twin_lane_key(lane)
 
 
 def _name_key(name: str) -> str:
-    return " ".join(name.translate(_TYPO).split()).casefold()
+    return twin_name_key(name)
 
 
 def item_key(lane: str, name: str) -> tuple[str, str]:
-    """The ONLY key the sheet carries: the swimlane's key (:func:`lane_key` — the layout merges
-    swimlanes on it, so the match must too) and the item name with its whitespace collapsed, its
-    typographic twins folded and its case folded."""
+    """The swimlane-and-name key — the ONLY key of a list without the Unique-ID column, and the
+    key of every row no Unique ID matched (ADR-0545): the swimlane's key (:func:`lane_key` — the
+    layout merges swimlanes on it, so the match must too) and the item name with its whitespace
+    collapsed, its typographic twins folded and its case folded."""
     return (lane_key(lane), _name_key(name))
 
 
@@ -181,6 +192,33 @@ class CompareRow:
     #: the CURRENT item's link key (ADR-0539) — ``""`` for a row with no current side (REMOVED,
     #: or the prior side of a collision), which a logic link cannot attach to
     key: str = ""
+    #: the row's Unique ID as its sheet prints it (ADR-0545): the CURRENT list's when the row
+    #: has a current side, else the prior list's; ``""`` when that row carries none
+    uid: str = ""
+    #: what a pair matched BY UNIQUE ID was called in the prior list, when its two name cells
+    #: differ at all — ``name`` is always the CURRENT name; :attr:`renamed` / :attr:`respelled`
+    #: say which kind of difference it is. ``""`` for every other row (a pair matched by name
+    #: has, by construction, the same name)
+    prior_name: str = ""
+    #: the swimlane a pair matched by Unique ID sat under in the prior list, when it is a
+    #: DIFFERENT swimlane (:func:`lane_key`) — ``lane`` is always the CURRENT one, where the row
+    #: is drawn and counted
+    prior_lane: str = ""
+
+    @property
+    def renamed(self) -> bool:
+        """The task's name CHANGED between the lists (beyond case, spacing and dash/quote style)."""
+        return bool(self.prior_name) and _name_key(self.prior_name) != _name_key(self.name)
+
+    @property
+    def respelled(self) -> bool:
+        """The name's cells differ only in case, spacing or dash/quote style."""
+        return bool(self.prior_name) and not self.renamed
+
+    @property
+    def rehomed(self) -> bool:
+        """The task sits under a different swimlane than in the prior list."""
+        return bool(self.prior_lane)
 
     @property
     def type_changed(self) -> bool:
@@ -211,6 +249,11 @@ class LaneSummary:
     worst_slip_name: str | None
     worst_slip_days: int | None
     complete: int = 0
+    #: rows matched by Unique ID whose NAME changed (:attr:`CompareRow.renamed`), and rows that
+    #: came from another swimlane (:attr:`CompareRow.rehomed`) — counted in the swimlane the row
+    #: is in NOW, beside its date status, never instead of it (ADR-0545)
+    renamed: int = 0
+    rehomed: int = 0
 
 
 @dataclass(frozen=True)
@@ -234,6 +277,9 @@ class CompareDoc:
     #: sentence about completion names the column the lists actually used (ADR-0539)
     prior_status_column: str = ""
     current_status_column: str = ""
+    #: how many rows were paired by their Unique ID (ADR-0545; 0 when either list has no ids —
+    #: every pair is then a swimlane-and-name pair, as in LODESTAR 2.1)
+    uid_pairs: int = 0
 
     @property
     def status_label(self) -> str:
@@ -269,6 +315,8 @@ def _summary(lane: str, rows: list[CompareRow]) -> LaneSummary:
         worst.name if worst else None,
         worst.finish_delta_days if worst else None,
         sum(1 for r in rows if r.current_row is not None and r.current_complete),
+        sum(1 for r in rows if r.renamed),
+        sum(1 for r in rows if r.rehomed),
     )
 
 
@@ -284,13 +332,18 @@ def _rows_of(source: str, items: list[OnePagerItem]) -> str:
 def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
     """The same swimlane, item and dates twice in ONE sheet is one item, drawn once and named.
     This runs BEFORE the copies are counted — without it the second copy of an unchanged row
-    would be left over and read REMOVED or NEW."""
-    groups: dict[tuple[tuple[str, str], dt.date, dt.date], list[OnePagerItem]] = {}
+    would be left over and read REMOVED or NEW. Two rows that differ ONLY in their Unique ID are
+    two items (ADR-0545): the id is part of what makes a row the same row."""
+
+    def same(it: OnePagerItem) -> tuple[tuple[str, str], dt.date, dt.date, str]:
+        return (item_key(it.lane, it.name), it.start, it.finish, uid_key(it.uid))
+
+    groups: dict[tuple[tuple[str, str], dt.date, dt.date, str], list[OnePagerItem]] = {}
     for it in doc.items:
-        groups.setdefault((item_key(it.lane, it.name), it.start, it.finish), []).append(it)
+        groups.setdefault(same(it), []).append(it)
     kept: list[OnePagerItem] = []
     for it in doc.items:
-        group = groups[(item_key(it.lane, it.name), it.start, it.finish)]
+        group = groups[same(it)]
         if group[0] is not it:
             continue
         if len(group) > 1:
@@ -308,14 +361,48 @@ def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
     return kept
 
 
-def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDoc:
-    """Match the two lists on :func:`item_key` and measure every matched pair in calendar days.
+def _own_ids(doc: OnePagerDoc, items: list[OnePagerItem], problems: list[str]) -> dict[int, str]:
+    """``id(item) -> its Unique ID's key`` for every item of one list whose id identifies it
+    (:func:`~schedule_forensics.reports.onepager.usable_uids`, over the rows left AFTER identical
+    rows collapsed). An id on two different rows identifies neither — both are named in
+    ``problems`` by sheet and row and fall to the name rule."""
+    usable = usable_uids(items)
+    own: dict[int, str] = {}
+    repeated: dict[str, list[OnePagerItem]] = {}
+    for it in items:
+        u = uid_key(it.uid) if it.uid else ""
+        if u in usable:
+            own[id(it)] = u
+        elif u:
+            repeated.setdefault(u, []).append(it)
+    for group in repeated.values():
+        problems.append(
+            f"{_rows_of(doc.source, group)}: the Unique ID “{group[0].uid}” is on {len(group)} "
+            "rows that are not the same row — it identifies none of them, so each is matched by "
+            "its swimlane and name"
+        )
+    return own
 
-    Each sheet's identical rows collapse first (:func:`_collapse`). A key with at most one copy
-    per side pairs as it always did, whatever its dates. A key that REPEATS pairs only copies
-    whose (start, finish) are identical — UNCHANGED, drawn once; the copies left over are never
-    paired by elimination: NEW or REMOVED when only one side has leftovers, DUPLICATE NAME
-    (``AMBIGUOUS``, named in ``problems``) when both do.
+
+def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDoc:
+    """Match the two lists and measure every matched pair in calendar days.
+
+    Each sheet's identical rows collapse first (:func:`_collapse`). Then:
+
+    1. **The Unique-ID pass (ADR-0545).** A current row and a prior row that carry the same
+       Unique ID — one that identifies its row in each list (:func:`_own_ids`) — are ONE item,
+       whatever its row, name or swimlane. The row takes the CURRENT name and swimlane and
+       records the prior ones where they differ.
+    2. **The name rule (ADR-0446/0524), over every row the pass left**, on :func:`item_key`. A
+       key with one copy per list pairs as it always did, whatever its dates. A key that REPEATS
+       (in either whole list) pairs only copies whose (start, finish) are identical — UNCHANGED,
+       drawn once; the copies left over are never paired by elimination: NEW or REMOVED when
+       only one side has leftovers, DUPLICATE NAME (``AMBIGUOUS``, named in ``problems``) when
+       both do. The one exception: two rows that EACH carry their own Unique ID are two tasks —
+       they never pair by name, and are never one another's duplicate.
+
+    With no Unique ID in either list step 1 pairs nothing and the comparison is LODESTAR 2.1's,
+    row for row. When only one list carries ids, the same — and the notes say so.
 
     Rows come out in the CURRENT sheet's order, then the prior-only rows (removed, and the prior
     side of a collision) in the prior sheet's order — the current picture first, what fell out
@@ -329,19 +416,49 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
     current = replace(current, items=tuple(keyed(current.items)))
     prior_items = _collapse(prior, notes)
     current_items = _collapse(current, notes)
-    by_prior: dict[tuple[str, str], list[OnePagerItem]] = {}
-    by_current: dict[tuple[str, str], list[OnePagerItem]] = {}
-    for it in prior_items:
-        by_prior.setdefault(item_key(it.lane, it.name), []).append(it)
-    for it in current_items:
-        by_current.setdefault(item_key(it.lane, it.name), []).append(it)
+    own_p = _own_ids(prior, prior_items, problems)
+    own_c = _own_ids(current, current_items, problems)
 
     partner: dict[int, OnePagerItem] = {}  # id(current item) -> its prior item
     unpaired: dict[int, str] = {}  # id(item) -> ADDED / REMOVED / AMBIGUOUS
+    by_uid = {own_p[id(it)]: it for it in prior_items if id(it) in own_p}
+    by_id: set[int] = set()  # id(current item) of every pair made by Unique ID
+    for it in current_items:
+        match = by_uid.get(own_c.get(id(it), ""))
+        if match is not None:
+            partner[id(it)] = match
+            by_id.add(id(it))
+    taken = {id(p) for p in partner.values()}
+
+    def two_tasks(p: OnePagerItem, c: OnePagerItem) -> bool:
+        # each row carries its OWN Unique ID (the same id would have paired them above)
+        return id(p) in own_p and id(c) in own_c
+
+    apart: list[tuple[OnePagerItem, OnePagerItem]] = []  # (prior, current) kept apart by ids
+
+    by_prior: dict[tuple[str, str], list[OnePagerItem]] = {}
+    by_current: dict[tuple[str, str], list[OnePagerItem]] = {}
+    all_prior: dict[tuple[str, str], int] = {}
+    all_current: dict[tuple[str, str], int] = {}
+    for it in prior_items:
+        key = item_key(it.lane, it.name)
+        all_prior[key] = all_prior.get(key, 0) + 1
+        if id(it) not in taken:
+            by_prior.setdefault(key, []).append(it)
+    for it in current_items:
+        key = item_key(it.lane, it.name)
+        all_current[key] = all_current.get(key, 0) + 1
+        if id(it) not in by_id:
+            by_current.setdefault(key, []).append(it)
+
     for key in dict.fromkeys([*by_current, *by_prior]):
         ps, cs = by_prior.get(key, []), by_current.get(key, [])
-        if len(ps) <= 1 and len(cs) <= 1:
-            if ps and cs:
+        n_prior, n_current = all_prior.get(key, 0), all_current.get(key, 0)
+        if n_prior <= 1 and n_current <= 1:
+            if ps and cs and two_tasks(ps[0], cs[0]):
+                unpaired[id(cs[0])], unpaired[id(ps[0])] = ADDED, REMOVED
+                apart.append((ps[0], cs[0]))
+            elif ps and cs:
                 partner[id(cs[0])] = ps[0]
             elif cs:
                 unpaired[id(cs[0])] = ADDED
@@ -351,36 +468,81 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         # the name repeats under this swimlane: pair ONLY identical dates, never by elimination
         left_p = list(ps)
         for c in cs:
-            same = next((p for p in left_p if (p.start, p.finish) == (c.start, c.finish)), None)
+            same = next(
+                (
+                    p
+                    for p in left_p
+                    if (p.start, p.finish) == (c.start, c.finish) and not two_tasks(p, c)
+                ),
+                None,
+            )
             if same is not None:
                 partner[id(c)] = same
                 left_p = [p for p in left_p if p is not same]
         left_c = [c for c in cs if id(c) not in partner]
         paired = len(cs) - len(left_c)
         first = (cs or ps)[0]
-        parts = [f"{paired} paired on an identical date (unchanged)"] if paired else []
-        if left_p and left_c:
-            for one in (*left_p, *left_c):
+        by_uid_p, by_uid_c = n_prior - len(ps), n_current - len(cs)
+        parts = []
+        if by_uid_p or by_uid_c:
+            parts.append(
+                f"{by_uid_c} matched by Unique ID"
+                if by_uid_p == by_uid_c
+                else f"{by_uid_p} prior and {by_uid_c} current row(s) matched by Unique ID"
+            )
+        if paired:
+            parts.append(f"{paired} paired on an identical date (unchanged)")
+        # a leftover is a DUPLICATE NAME only beside a copy in the other list it could be
+        amb_p = [p for p in left_p if any(not two_tasks(p, c) for c in left_c)]
+        amb_c = [c for c in left_c if any(not two_tasks(p, c) for p in left_p)]
+        if amb_p and amb_c:
+            for one in (*amb_p, *amb_c):
                 unpaired[id(one)] = AMBIGUOUS
-            parts.append(f"{len(left_p) + len(left_c)} left unpaired (DUPLICATE NAME)")
+            parts.append(f"{len(amb_p) + len(amb_c)} left unpaired (DUPLICATE NAME)")
             problems.append(
-                f"{_rows_of(prior.source, left_p)} and {_rows_of(current.source, left_c)} "
+                f"{_rows_of(prior.source, amb_p)} and {_rows_of(current.source, amb_c)} "
                 f"({first.lane} · {first.name}): the name repeats under this swimlane and these "
                 "copies carry dates that match no copy in the other list — compared with nothing "
                 "(ambiguous)"
             )
-        else:
-            for one in left_c:
-                unpaired[id(one)] = ADDED
-            for one in left_p:
-                unpaired[id(one)] = REMOVED
-            if left_c:
-                parts.append(f"{len(left_c)} new")
-            if left_p:
-                parts.append(f"{len(left_p)} removed")
+        new_c = [c for c in left_c if id(c) not in unpaired]
+        gone_p = [p for p in left_p if id(p) not in unpaired]
+        for one in new_c:
+            unpaired[id(one)] = ADDED
+        for one in gone_p:
+            unpaired[id(one)] = REMOVED
+        if new_c:
+            parts.append(f"{len(new_c)} new")
+        if gone_p:
+            parts.append(f"{len(gone_p)} removed")
         notes.append(
-            f"“{first.name}” ({first.lane}) appears {len(ps)} time(s) in the prior list and "
-            f"{len(cs)} in the current: " + ", ".join(parts)
+            f"“{first.name}” ({first.lane}) appears {n_prior} time(s) in the prior list and "
+            f"{n_current} in the current: " + ", ".join(parts)
+        )
+
+    if len(apart) == 1:
+        gone, came = apart[0]
+        notes.append(
+            f"row {came.row} ({came.lane} · {came.name}, Unique ID {came.uid}) and prior row "
+            f"{gone.row} (Unique ID {gone.uid}) share a swimlane and a name but not a Unique ID "
+            "— two tasks: one new, one removed, never matched by name"
+        )
+    elif apart:
+        pairs = "; ".join(
+            f"row {came.row} ({came.lane} · {came.name}, Unique ID {came.uid}) and prior row "
+            f"{gone.row} (Unique ID {gone.uid})"
+            for gone, came in apart
+        )
+        # when it is most of the rows that carry an id, the two lists number their tasks apart
+        hint = (
+            " If the two lists number the same tasks differently, the ids cannot be followed: "
+            "correct them, or remove the column from both lists to match by swimlane and name."
+            if len(apart) * 2 > len(own_c)
+            else ""
+        )
+        notes.append(
+            f"{len(apart)} rows share a swimlane and a name with a prior row but not a Unique ID "
+            f"— two tasks each: one new, one removed, never matched by name: {pairs}.{hint}"
         )
 
     def from_current(it: OnePagerItem, status: str) -> CompareRow:
@@ -401,6 +563,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             None,
             it.complete,
             it.key,
+            it.uid,
         )
 
     def from_prior(it: OnePagerItem, status: str) -> CompareRow:
@@ -420,6 +583,8 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             None,
             it.complete,
             None,
+            "",
+            it.uid,
         )
 
     rows: list[CompareRow] = []
@@ -430,6 +595,9 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             continue
         start_delta = (cur.start - pri.start).days
         finish_delta = (cur.finish - pri.finish).days
+        same_task = id(cur) in by_id
+        was_name = pri.name if same_task and pri.name != cur.name else ""
+        was_lane = pri.lane if same_task and lane_key(pri.lane) != lane_key(cur.lane) else ""
         rows.append(
             CompareRow(
                 cur.lane,
@@ -448,9 +616,36 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 pri.complete,
                 cur.complete,
                 cur.key,
+                cur.uid,
+                was_name,
+                was_lane,
             )
         )
-        if (pri.lane, pri.name) != (cur.lane, cur.name):
+        here = f"row {cur.row} ({cur.lane} · {cur.name})"
+        if same_task:
+            # one task by its Unique ID: a different name is a RENAME, never a spelling twin
+            if was_name and _name_key(pri.name) != _name_key(cur.name):
+                notes.append(
+                    f"{here}: Unique ID {cur.uid} was named “{pri.name}” in the prior list (row "
+                    f"{pri.row}) — one item, drawn under its current name"
+                )
+            elif was_name:
+                notes.append(
+                    f"{here}: Unique ID {cur.uid} was spelled “{pri.name}” in the prior list "
+                    f"(row {pri.row}) — same name, different spacing, case or punctuation"
+                )
+            if was_lane:
+                notes.append(
+                    f"{here}: Unique ID {cur.uid} was under the swimlane “{pri.lane}” in the "
+                    f"prior list (row {pri.row}) — one item, drawn in its current swimlane"
+                )
+            elif pri.lane != cur.lane:
+                notes.append(
+                    f"{here} matched prior row {pri.row} ({pri.lane} · {pri.name}) by Unique ID "
+                    f"{cur.uid} — the swimlane is spelled differently (spacing, case or "
+                    "punctuation)"
+                )
+        elif (pri.lane, pri.name) != (cur.lane, cur.name):
             notes.append(
                 f"row {cur.row} ({cur.lane} · {cur.name}) matched prior row {pri.row} "
                 f"({pri.lane} · {pri.name}) on spelling — same name, different spacing, case or "
@@ -474,12 +669,19 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
 
     # a swimlane move cannot be told from a removal plus an addition — count the NAMES that
     # appear on both sides under different swimlanes and SAY so, never infer the move
+    # (two rows that each carry their own Unique ID can now be one removed and one new under
+    # the SAME swimlane — that is no swimlane move, so only different swimlanes count here)
     removed_names = {_name_key(r.name): r.name for r in rows if r.status == REMOVED}
+    removed_lanes: dict[str, set[str]] = {}
+    for r in rows:
+        if r.status == REMOVED:
+            removed_lanes.setdefault(_name_key(r.name), set()).add(lane_key(r.lane))
     moved = sorted(
         {
             removed_names[_name_key(r.name)]
             for r in rows
-            if r.status == ADDED and _name_key(r.name) in removed_names
+            if r.status == ADDED
+            and removed_lanes.get(_name_key(r.name), set()) - {lane_key(r.lane)}
         }
     )
     if moved:
@@ -494,6 +696,21 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         notes.append(
             f"{len(done_gone)} item(s) marked complete in the prior list are not in the current "
             f"list: {names}"
+        )
+    has_ids = [any(it.uid for it in doc.items) for doc in (prior, current)]
+    if has_ids[0] != has_ids[1]:
+        which, other = ("PRIOR", "current") if has_ids[0] else ("CURRENT", "prior")
+        notes.append(
+            f"only the {which} list carries Unique IDs (the {other} list has none) — every row "
+            "was matched by its swimlane and name"
+        )
+    renames = sum(1 for r in rows if r.renamed)
+    if renames >= 2 and renames * 2 > len(by_id):
+        notes.append(
+            f"{renames} of the {len(by_id)} items matched by Unique ID changed their name — if "
+            "that is not what happened, column B holds something that does not stay with its "
+            "task (a row number moves when a row is inserted): use the schedule's own Unique "
+            "ID, or remove the column to match by swimlane and name"
         )
 
     lane_order: list[str] = []
@@ -524,6 +741,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         prior.completion or current.completion,
         prior.status_column,
         current.status_column,
+        len(by_id),
     )
 
 
@@ -574,6 +792,101 @@ def window_compare(doc: CompareDoc, window: Window | None) -> tuple[CompareDoc, 
     return replace(doc, rows=tuple(kept), lanes=lanes, totals=_summary("Total", kept)), [
         f"{r.lane} · {r.name} — {r.status} ({when(r)})" for r in omitted
     ]
+
+
+@dataclass(frozen=True)
+class ChangeEntry:
+    """One entry of the CHANGE LOG (ADR-0545): a compared row that is not plainly unchanged, and
+    what changed about it between the prior list and the current one, as short sentences
+    (:func:`change_log`). ``name`` and ``lane`` are the CURRENT ones (the prior ones for a
+    removed row); the deltas are calendar days, ``current - prior``, ``None`` where the row has
+    only one side."""
+
+    uid: str
+    lane: str
+    name: str
+    status: str
+    changes: tuple[str, ...]
+    prior_name: str = ""
+    prior_lane: str = ""
+    start_delta_days: int | None = None
+    finish_delta_days: int | None = None
+    prior_row: int | None = None
+    current_row: int | None = None
+
+    @property
+    def text(self) -> str:
+        """The entry's sentences as one cell: ``renamed (was “Old”); finish +48 cal d (…)``."""
+        return "; ".join(self.changes)
+
+
+def _moved(what: str, days: int, was: dt.date, now: dt.date) -> str:
+    return f"{what} {delta_text(days)} ({mdy(was)} to {mdy(now)})"
+
+
+def row_changes(r: CompareRow) -> tuple[str, ...]:
+    """What changed about one compared row, each fact a short sentence — ``()`` for a row that is
+    plainly unchanged. In this order: a rename (``renamed (was “Old name”)``; ``respelled`` when
+    only case, spacing or dash/quote style differs), a swimlane change (``swimlane was “Old”``),
+    then the dates in calendar days with both dates written out — ``moved +46 cal d (9/25/27 to
+    11/10/27)`` for a milestone (its one date), ``finish …`` and ``start …`` for an activity —
+    or the row's one word: ``new``, ``removed``, ``duplicate name — compared with nothing``.
+    No arrow glyph: the summary strip's monospace face carries none."""
+    if r.status == ADDED:
+        return ("new",)
+    if r.status == REMOVED:
+        return ("removed",)
+    if r.status == AMBIGUOUS:
+        return ("duplicate name — compared with nothing",)
+    out: list[str] = []
+    if r.renamed:
+        out.append(f"renamed (was “{r.prior_name}”)")
+    elif r.respelled:
+        out.append(f"respelled (was “{r.prior_name}”)")
+    if r.rehomed:
+        out.append(f"swimlane was “{r.prior_lane}”")
+    ps, pf, cs, cf = r.prior_start, r.prior_finish, r.current_start, r.current_finish
+    if ps is None or pf is None or cs is None or cf is None:
+        return tuple(out)
+    start, finish = r.start_delta_days or 0, r.finish_delta_days or 0
+    if r.prior_milestone and r.current_milestone:
+        if finish:
+            out.append(_moved("moved", finish, pf, cf))
+    else:
+        if finish:
+            out.append(_moved("finish", finish, pf, cf))
+        if start:
+            out.append(_moved("start", start, ps, cs))
+    return tuple(out)
+
+
+def change_log(doc: CompareDoc) -> tuple[ChangeEntry, ...]:
+    """The CHANGE LOG: one :class:`ChangeEntry` per compared row that is not plainly unchanged —
+    the row's Unique ID, its swimlane and name as the CURRENT list has them, and what changed
+    (:func:`row_changes`). In the rows' own order (the current sheet's, then the rows only the
+    prior list has), so it is the complete record the summary strip draws from: a row the strip
+    has no room for is still here, and in the Excel export's "Change log" table."""
+    out: list[ChangeEntry] = []
+    for r in doc.rows:
+        changes = row_changes(r)
+        if not changes:
+            continue
+        out.append(
+            ChangeEntry(
+                r.uid,
+                r.lane,
+                r.name,
+                r.status,
+                changes,
+                r.prior_name,
+                r.prior_lane,
+                r.start_delta_days,
+                r.finish_delta_days,
+                r.prior_row,
+                r.current_row,
+            )
+        )
+    return tuple(out)
 
 
 def compare_json(doc: CompareDoc) -> dict[str, Any]:
@@ -1420,8 +1733,9 @@ def compare_tableset(
     omitted: list[str] | tuple[str, ...] = (),
     extra_notes: Sequence[str] = (),
 ) -> TableSet:
-    """The compared rows with prior / current / delta columns, the per-swimlane summary, and
-    every matcher decision — the same cells the page renders. With a date window (ADR-0527) the
+    """The compared rows with prior / current / delta columns, the change log
+    (:func:`change_log` — every row that is not plainly unchanged, and what changed), the
+    per-swimlane summary, and every matcher decision. With a date window (ADR-0527) the
     rows and summaries are the window's, and the Notes table states the window and names every
     row it left off. ``extra_notes`` lead the Notes table; the rows keep the sheet's order."""
 
@@ -1451,9 +1765,16 @@ def compare_tableset(
             r.current_row,
             yes(r.prior_complete),
             yes(r.current_complete),
+            r.uid or None,
+            r.prior_name or None,
+            r.prior_lane or None,
         )
         for r in doc.rows
     )
+    log = change_log(doc)
+    log_rows: tuple[tuple[Cell, ...], ...] = tuple(
+        (e.uid or None, e.lane, e.name, e.status, e.text, e.prior_row, e.current_row) for e in log
+    ) or ((None, None, None, None, "none", None, None),)
     summary: tuple[tuple[Cell, ...], ...] = tuple(
         (
             s.lane,
@@ -1467,6 +1788,8 @@ def compare_tableset(
             s.complete,
             s.worst_slip_name,
             s.worst_slip_days,
+            s.renamed,
+            s.rehomed,
         )
         for s in (*doc.lanes, doc.totals)
     )
@@ -1489,8 +1812,17 @@ def compare_tableset(
                 "Current row",
                 "Prior complete",
                 "Current complete",
+                # ADR-0545 — appended, so every column an older export had keeps its letter
+                "Unique ID",
+                "Prior name",
+                "Prior swimlane",
             ),
             rows,
+        ),
+        Table(
+            "Change log",
+            ("Unique ID", "Swimlane", "Item", "Status", "Change", "Prior row", "Current row"),
+            log_rows,
         ),
         Table(
             "Per-swimlane summary",
@@ -1506,6 +1838,8 @@ def compare_tableset(
                 "Complete",
                 "Worst slip",
                 "Worst slip (calendar days)",
+                "Renamed",
+                "Swimlane changed",
             ),
             summary,
         ),

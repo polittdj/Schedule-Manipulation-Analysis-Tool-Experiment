@@ -11,7 +11,8 @@ is the slide that was exported, with the same keys, the same skipped rows and th
 
 What the record holds, and why each part is what it is:
 
-* **each list's rows AS READ** — ``(Excel row number, the cells of A to E)`` straight from
+* **each list's rows AS READ** — ``(Excel row number, the cells of A to E — A to F for a list
+  with the Unique-ID column, ADR-0545)`` straight from
   :func:`~.xlsx_read.read_xlsx_numbered`, never the parsed items: the parser is deterministic over
   its rows, so re-reading them gives the same items, keys, problems and notes (measured over 53
   sheet variants in this change's plan attack), where a rebuilt WORKBOOK mangled a sheet name or a
@@ -47,13 +48,20 @@ from schedule_forensics.reports.onepager import (
     OnePagerDoc,
     item_ident,
     item_label,
+    key_aliases,
     parse_numbered_workbook,
 )
 from schedule_forensics.reports.onepager_links import Link, rebind
 from schedule_forensics.reports.tableset import Cell, Table
 
-#: The record's wire format; a reader refuses a later one by name rather than guess at it.
-FORMAT = 1
+#: The record's wire formats. FORMAT 1 is LODESTAR 2.1's (ADR-0544). FORMAT 2 (ADR-0545) has the
+#: very same keys — what is new is a list whose rows carry the Unique-ID column, six cells wide,
+#: which a 2.1 program would read as rows it cannot use. So a record is written as 2 ONLY when
+#: one of its lists has that column (:func:`record_format`), and as 1 otherwise: every slide a
+#: 2.1 program could draw still opens in it. This program reads both; a later one is refused by
+#: name rather than guessed at.
+FORMAT = 2
+FORMATS = (1, 2)
 #: The root key every carrier looks for.
 ROOT = "lodestar"
 #: The pages a record can describe, by the studio's API names.
@@ -98,6 +106,25 @@ def sniff_export(data: bytes) -> str:
 # ── the record of a session ───────────────────────────────────────────────────────────────────
 
 
+def record_format(docs: Sequence[OnePagerDoc | None]) -> int:
+    """The format a record of these lists is written in: :data:`FORMAT` when any of them carries
+    the Unique-ID column, else 1 — what LODESTAR 2.1 reads."""
+    return FORMAT if any(d is not None and d.uid_column for d in docs) else 1
+
+
+def check_format(rec: Mapping[str, Any]) -> None:
+    """Refuse — by name — a record in a format this program does not read. EVERY carrier's
+    record goes through here: the PowerPoint's and the PDF's in :func:`parse_payload`, the Excel
+    workbook's in the restore (its sheets are read by :func:`payload_from_sheets`, which a list
+    slot also uses to recognise an export and so must not refuse one)."""
+    got = rec.get("format")
+    if isinstance(got, bool) or got not in FORMATS:
+        raise PayloadError(
+            f"the record is format {got!r}; this program reads formats "
+            f"{' and '.join(str(f) for f in FORMATS)}"
+        )
+
+
 def _list_record(doc: OnePagerDoc) -> dict[str, Any]:
     return {
         "source": doc.source,
@@ -130,7 +157,9 @@ def build_payload(
     attributes — LODESTAR's state). ``today`` is the operator's data date when one is set."""
     compare = page == "compare"
     lists: dict[str, Any] = {}
+    docs: list[OnePagerDoc | None]
     if compare:
+        docs = [st.onepager_prior, st.onepager_current]
         if st.onepager_prior is not None:
             lists["prior"] = _list_record(st.onepager_prior)
         if st.onepager_current is not None:
@@ -139,6 +168,7 @@ def build_payload(
         window = st.onepager_compare_window
         links = st.onepager_compare_links
     else:
+        docs = [st.onepager]
         if st.onepager is not None:
             lists["list"] = _list_record(st.onepager)
         title = st.onepager_title
@@ -154,7 +184,7 @@ def build_payload(
         }
     return {
         ROOT: {
-            "format": FORMAT,
+            "format": record_format(docs),
             "program": program,
             "page": "compare" if compare else "timeline",
             "title": title,
@@ -187,10 +217,7 @@ def parse_payload(data: bytes) -> dict[str, Any]:
     if not isinstance(got, dict) or not isinstance(got.get(ROOT), dict):
         raise PayloadError("the record carries no LODESTAR slide")
     rec = got[ROOT]
-    if rec.get("format") != FORMAT:
-        raise PayloadError(
-            f"the record is format {rec.get('format')!r}; this program reads format {FORMAT}"
-        )
+    check_format(rec)
     if rec.get("page") not in PAGES:
         raise PayloadError("the record names no page")
     lists = rec.get("lists")
@@ -245,10 +272,12 @@ def links_from_record(
     records: Sequence[Mapping[str, Any]],
     idents: Mapping[str, tuple[str, ...]],
     labels: Mapping[str, str],
+    aliases: Mapping[str, str] | None = None,
 ) -> tuple[Link, ...]:
     """The links as the restored lists hold them: each by its stored keys when those keys are in
-    the lists again (they are, when the lists re-read identically), else re-bound by identity
-    (:func:`~.onepager_links.rebind`); a link that resolves to neither is kept as it was and
+    the lists again (they are, when the lists re-read identically), else by the key its item
+    answered to before it had a Unique ID (``aliases``, ADR-0545), else re-bound by identity
+    (:func:`~.onepager_links.rebind`); a link that resolves to none is kept as it was and
     the slide names it as not drawn. A malformed record is skipped, never guessed at."""
     links: list[Link] = []
     for r in records:
@@ -262,11 +291,17 @@ def links_from_record(
         if not pred or not succ:
             continue
         links.append(Link(pred, succ, kind, p_label, s_label, p_ident, s_ident))
-    return rebind(links, idents, labels)
+    return rebind(links, idents, labels, aliases)
 
 
 def list_idents(doc: OnePagerDoc) -> dict[str, tuple[str, ...]]:
     return {it.key: item_ident(it.lane, it.name, it.start, it.finish) for it in doc.items}
+
+
+def list_aliases(doc: OnePagerDoc | None) -> dict[str, str]:
+    """The keys this list's items answered to before they had Unique IDs — ``{}`` for a list
+    without them (:func:`~schedule_forensics.reports.onepager.key_aliases`)."""
+    return key_aliases(doc.items) if doc is not None else {}
 
 
 def list_labels(doc: OnePagerDoc) -> dict[str, str]:
@@ -479,7 +514,9 @@ def restore_payload(st: Any, payload: Mapping[str, Any], *, risks_reader: Any = 
         current = st.onepager_current
         idents = list_idents(current) if current is not None else {}
         labels = list_labels(current) if current is not None else {}
-        st.onepager_compare_links = links_from_record(rec.get("links") or [], idents, labels)
+        st.onepager_compare_links = links_from_record(
+            rec.get("links") or [], idents, labels, list_aliases(current)
+        )
         counts["items"] = sum(len(d.items) for d in lists.values())
         counts["links"] = len(st.onepager_compare_links)
     else:
@@ -489,7 +526,9 @@ def restore_payload(st: Any, payload: Mapping[str, Any], *, risks_reader: Any = 
         st.onepager_window = window
         idents = list_idents(doc) if doc is not None else {}
         labels = list_labels(doc) if doc is not None else {}
-        st.onepager_links = links_from_record(rec.get("links") or [], idents, labels)
+        st.onepager_links = links_from_record(
+            rec.get("links") or [], idents, labels, list_aliases(doc)
+        )
         counts["items"] = len(doc.items) if doc is not None else 0
         counts["links"] = len(st.onepager_links)
     links = st.onepager_compare_links if compare else st.onepager_links

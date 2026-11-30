@@ -282,7 +282,9 @@ def test_mutation_a_record_with_the_wrong_format_is_refused(live: Live) -> None:
     from schedule_forensics.reports.pdf_read import read_pdf_payload
 
     rec = sp.parse_payload(read_pdf_payload(data) or b"")
-    rec["lodestar"]["format"] = 2
+    # RE-DERIVED 2026-11-30 (ADR-0545): format 2 is now a format this program WRITES (a list
+    # with the Unique-ID column) and reads, so the wrong format is the next one, 3
+    rec["lodestar"]["format"] = 3
     bad = sp.payload_bytes(rec)
-    with pytest.raises(sp.PayloadError, match="format 2"):
+    with pytest.raises(sp.PayloadError, match="format 3; this program reads formats 1 and 2"):
         sp.parse_payload(bad)

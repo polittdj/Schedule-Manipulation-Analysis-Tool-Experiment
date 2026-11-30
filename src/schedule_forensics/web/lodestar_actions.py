@@ -50,13 +50,16 @@ EXAMPLE_PRIOR, EXAMPLE_CURRENT = "example-prior.xlsx", "example-current.xlsx"
 #: The example PRIOR list: last month's version of the template's rows, so the pair shows every
 #: kind of move — Boots 1 slips, the lander campaign pulls in, MET Testing slips and is newly
 #: complete, Boots 2 and MET On-Dock stand still, the CDR is new and the readiness review is gone.
+#: Column B is each task's Unique ID (ADR-0545) — the SAME id as the template's row for the same
+#: task, so the pair is matched the way the operator's own lists now are; the CDR's 104 is in
+#: the current list only and the readiness review's 107 in this one only.
 EXAMPLE_PRIOR_ROWS: tuple[tuple[Cell, ...], ...] = (
-    ("Flight Manifests", "Boots 1", "6/1/2027", "6/1/2027", ""),
-    ("Flight Manifests", "Boots 2", "3/28/2028", "3/28/2028", ""),
-    ("Dallas", "Uncrewed Lander Campaign", "4/20/2027", "7/15/2027", ""),
-    ("Crew Life", "MET Testing", "12/1/2026", "3/31/2027", "In Progress"),
-    ("Crew Life", "MET On-Dock", "10/15/2026", "10/15/2026", "Complete"),
-    ("Crew Life", "Crew Readiness Review", "2/1/2027", "2/1/2027", ""),
+    ("Flight Manifests", 101, "Boots 1", "6/1/2027", "6/1/2027", ""),
+    ("Flight Manifests", 102, "Boots 2", "3/28/2028", "3/28/2028", ""),
+    ("Dallas", 103, "Uncrewed Lander Campaign", "4/20/2027", "7/15/2027", ""),
+    ("Crew Life", 105, "MET Testing", "12/1/2026", "3/31/2027", "In Progress"),
+    ("Crew Life", 106, "MET On-Dock", "10/15/2026", "10/15/2026", "Complete"),
+    ("Crew Life", 107, "Crew Readiness Review", "2/1/2027", "2/1/2027", ""),
 )
 
 
