@@ -1,0 +1,865 @@
+"""The INDEPENDENT page-space oracle for the One-Pager slides (ADR-0545, D6) — tests only.
+
+The operator's fourth ask of 2026-11-30: nothing flows off the page, nothing overlaps. This
+module judges a laid-out slide against that sentence. It is deliberately NOT written by, and
+shares no code with, the layout it judges (QC-1: "an oracle must be independent of the thing it
+judges"):
+
+* It reads only what a layout EMITS — the fields of ``Layout`` / ``CompareLayout`` (the dataclass
+  or its ``asdict`` JSON, the form the browser receives) — never how they were computed.
+* Where a string's size matters it does not take the layout's word (``label_w``, a legend
+  entry's ``w``, the old 0.52-em factor): every width is recomputed from the committed advance
+  tables (``reports/onepager_metrics.py``), which Chromium was measured against — or, when a
+  caller passes ``measured``, taken from boxes a browser measured.
+* The geometry that turns a field into ink (where a baseline sits, which face a class sets, how
+  a swimlane's lines are stacked) is read off the PAINTER, ``web/static/lodestar_slide.js`` and
+  ``lodestar_studio.css``, and written down again here as constants. ``onepager_compare.js``
+  places text by the same arithmetic (re-read for this module; it sets the year label half a
+  point lower); the two exporters do by ADR-0545's painter recon, which this module did not
+  re-verify. LODESTAR's faces are the ones with tables.
+
+BOXES. A text's box is its INK box: as wide as its advance, one em tall, :data:`ASCENT` above the
+baseline and :data:`DESCENT` below. A browser's ``<text>`` bounding box is 1.25 to 1.45 em tall
+while the painters pitch lines 1.2 and 1.25 em apart, so a bbox oracle is red on the pristine
+slide for a reason nobody can fix (measured, plan attack X3). Read off the font files: in the
+IBM Plex faces a letter or digit's ink lies between 0.212 em below the baseline (``g``) and
+0.751 above, a parenthesis or slash between 0.151 below and 0.76 above — so the em box holds a
+label, a ``g`` passing it by 0.012 em. It is a convention, not the ink: a run of capitals and
+digits leaves the lower 0.2 em empty.
+
+WHAT IS A FAULT (:data:`FAULT_KINDS`), and what is only REPORTED (:data:`ADVISORY_KINDS`): see
+the two tuples. Logic-link shafts, heads and type tags crossing a label are exempt by the
+operator's ruling of 2026-10-01 (ADR-0543), pending confirmation that it survives the new ask
+(the contract's flag F5) — so they are counted and reported, never failed.
+
+FIELDS THE LAYOUT MAY ADD (read with today's behaviour as the default, so the oracle judges the
+tree before and after the layout stage):
+
+``title_pt`` / ``title_lines``, ``sub_pt`` / ``subtitle_lines``
+    the size the title (subtitle) is set at and, when it wraps, its lines — line ``j`` on the
+    baseline ``title_y + j * 1.2 * title_pt`` (``sub_y``, ``sub_pt``). Defaults: one line, 15 pt
+    and 6.2 pt — LODESTAR's painter constants.
+``items[].lines``
+    a wrapped label: the lines painted INSTEAD of ``label``, line ``j`` centred on
+    ``label_y + j * 1.2 * label_pt`` where ``label_y`` defaults to the item's ``y``; a delta or
+    impact run follows the last line. ``items[].label_pt`` overrides the slide's ``label_pt``.
+``today_gaps``
+    ``[(y0, y1), ...]`` — the spans where every painter BREAKS the data-date line. The line on a
+    text is a fault unless a gap covers that text's ink box (to a tenth of an em).
+``left_off``
+    the rows the slide could not draw at the emergency floor, each named. An item the caller
+    expected (:class:`Expect`) is a fault when it is neither drawn nor named there.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from itertools import pairwise
+from typing import Any
+
+from schedule_forensics.reports import onepager_metrics as om
+
+# ── the painter's geometry, read off lodestar_slide.js / lodestar_studio.css ──────────────────
+
+#: Two boxes intersect when they share MORE than this, in points, on both axes — abutting boxes
+#: and float dust are not an overlap.
+EPS = 0.05
+#: The ink box about a baseline, in em.
+ASCENT, DESCENT = 0.8, 0.2
+#: ``y: centre + size * 0.35`` — where every centred run's baseline sits.
+BASELINE_F = 0.35
+#: Line pitch in em: a swimlane's name lines (and any wrapped label, title or subtitle); a
+#: CHANGE SUMMARY box's lines.
+LINE_PITCH, SUMMARY_PITCH = 1.2, 1.25
+#: ``.lss-title`` / ``.lss-sub``.
+TITLE_PT, SUB_PT = 15.0, 6.2
+#: ``.lss-year-label``: 7 px, letter-spacing 0.8 px, baseline ``year_y0 + 8.5``; drawn only in
+#: a band wider than 18.
+YEAR_PT, YEAR_TRACK, YEAR_DY, YEAR_MIN_BAND = 7.0, 0.8, 8.5, 18.0
+#: Month labels and the strip's head sit ``mon_y1 - 3.5``.
+HEAD_DY = 3.5
+SUM_HEAD, SUM_HEAD_PT, SUM_HEAD_TRACK, SUM_HEAD_DX = "CHANGE SUMMARY", 5.5, 0.6, 2.0
+#: A swimlane's text starts 7 pt into its column; the exporters' text box ends 1 pt short of
+#: the column's edge (``col_w - 8`` wide) — that box is the name's CELL.
+LANE_TEXT_DX, LANE_CELL_INSET = 7.0, 1.0
+#: A summary line starts 2.5 pt into its box and is held 2.5 pt short of its far edge.
+SUMMARY_DX = 2.5
+#: ``.lss-badge``: letter-spacing 0.4 px, the text 1.6 pt into its filled box.
+BADGE_TRACK, BADGE_PAD = 0.4, 1.6
+#: ``.lss-dd text``.
+CAPTION_PT = 6.0
+#: A legend entry: a 10 x 6 symbol centred 2.5 pt above the text's baseline, the text 13 pt in.
+LEGEND_SYM_W, LEGEND_SYM_H, LEGEND_SYM_DY, LEGEND_TEXT_DX = 10.0, 6.0, 2.5, 13.0
+#: Stroke widths: the data-date line, a slip / pull-in connector, a logic link's shaft.
+TODAY_W, MOVE_W, SHAFT_W = 1.0, 0.9, 0.8
+
+# ── flags (one constant each, cheap to reverse — the contract's own convention) ───────────────
+
+#: The data-date line through a MONTH or YEAR label is a fault like the line through an item
+#: label (``today_line_on_text``). The contract's amendment names item labels only; the
+#: operator's sentence ("information ... overlap other information") does not stop at them, and
+#: a gap in ``today_gaps`` settles either. ``False`` demotes it to the advisory report.
+TODAY_LINE_ON_HEADER_IS_FAULT = True
+
+FAULT_KINDS: tuple[str, ...] = (
+    "off_slide",  # a text's ink box leaves the slide
+    "shape_off_slide",  # a bar, diamond, triangle, ghost, check or connector leaves the slide
+    "shape_outside_band",  # an item's shape is not inside its own swimlane's band
+    "text_on_text",  # two texts' ink boxes intersect
+    "label_on_glyph",  # a text lies on a shape that is not its own
+    "lane_line_outside_gutter",  # a swimlane line runs past its cell in the name column
+    "lane_block_outside_band",  # a swimlane's lines are taller than its band
+    "lane_name_cut",  # the lines do not spell the swimlane's whole name
+    "lane_name_broken_word",  # a word broken across lines although it fits one
+    "band_below_legend",  # a band (or its summary box) passes the legend's rule
+    "bands_overlap",  # two bands share height
+    "legend_above_rule",  # a legend entry sits above the legend's own rule
+    "legend_lane_cut",  # a legend chip does not carry a swimlane's whole name
+    "label_cut",  # a label does not carry its item's whole name (or its lines do not spell it)
+    "ellipsis",  # an emitted string was cut with an ellipsis
+    "summary_outside_box",  # a CHANGE SUMMARY line leaves its box
+    "today_line_on_label",  # the data-date line crosses an item label or tag box, no gap declared
+    "today_line_on_text",  # ... or a month / year label (TODAY_LINE_ON_HEADER_IS_FAULT)
+    "item_missing",  # an expected row is neither drawn nor named in ``left_off``
+    "lane_not_operators",  # a band's name is not a spelling the operator's list carries
+    "title_cut",  # the painted title is not the title that was asked for
+)
+ADVISORY_KINDS: tuple[str, ...] = (
+    "link_shaft_on_text",  # F5: a logic link's shaft passes behind a text
+    "link_head_on_text",  # F5: a logic link's arrowhead lies on a text
+    "link_tag_on_text",  # F5: a relationship tag (SS / FF / SF) lies on a text
+    "link_tag_on_glyph",  # F5: ... or on a shape
+    "link_tag_off_slide",  # F5: ... or leaves the slide
+    "today_line_on_link_tag",  # F5: the data-date line crosses a relationship tag
+    "today_line_on_header",  # only when TODAY_LINE_ON_HEADER_IS_FAULT is off
+    "label_on_own_glyph",  # an outside label touches its own ghost, connector, check or shape
+    "inside_overflow",  # a label flagged ``inside`` is wider than its own bar
+    "reserve_short",  # the layout reserved less width than the text's ink (label_w, badge_w, w)
+)
+
+
+@dataclass(frozen=True)
+class Box:
+    """One painted text: ``role`` and ``n`` (its ordinal among that role, in painter order)
+    name it for a browser to match — ``.lss-label`` number ``n`` is ``("label", n)``."""
+
+    role: str
+    n: int
+    text: str
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    owner: str
+    pt: float
+    face: str
+
+
+@dataclass(frozen=True)
+class Glyph:
+    """One painted shape, by its bounding box. ``kind`` is what it is (bar | diamond | triangle |
+    ghost | check | connector | legend); ``form`` how its ink fills that box — a ``rect``, a
+    ``diamond`` (the rhombus inscribed in it), a ``triangle`` (apex up, as a risk is drawn) or a
+    ``disc`` — so a text beside a diamond's empty corner is not called an overlap."""
+
+    kind: str
+    owner: str
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    form: str = "rect"
+
+
+@dataclass(frozen=True)
+class Fault:
+    kind: str
+    where: str
+    detail: str
+
+    def __str__(self) -> str:
+        return f"{self.kind} [{self.where}] {self.detail}"
+
+
+@dataclass(frozen=True)
+class Expect:
+    """What the operator's data says must be on the slide: the swimlane names as the list spells
+    them, every row as ``(swimlane, name)``, and the slide's title as it was asked for."""
+
+    lanes: tuple[str, ...] = ()
+    items: tuple[tuple[str, str], ...] = ()
+    #: the title the caller asked for ("" = not checked): the painted line(s) must spell it
+    title: str = ""
+
+
+@dataclass
+class Scene:
+    """A slide as boxes: what :func:`faults` judges. Build one with :func:`scene`; a proof from
+    another painter (poppler's boxes of the PDF, LibreOffice's of the deck) may replace
+    ``texts`` and judge the result with :func:`judge`."""
+
+    w: float
+    h: float
+    texts: list[Box] = field(default_factory=list)
+    glyphs: list[Glyph] = field(default_factory=list)
+    #: per swimlane: (index, name, lines, cell x0, cell x1, band y0, band y1, name size)
+    lanes: list[tuple[int, str, list[str], float, float, float, float, float]] = field(
+        default_factory=list
+    )
+    #: per summary box: (index, x0, x1, y0, y1)
+    summaries: list[tuple[int, float, float, float, float]] = field(default_factory=list)
+    legend_y0: float = 0.0
+    #: the data-date line (x, y0, y1) and the spans where the layout says it is broken
+    today: tuple[float, float, float] | None = None
+    today_gaps: list[tuple[float, float]] = field(default_factory=list)
+    #: per link: shaft segments and the head's bounding box, as (owner, x0, y0, x1, y1)
+    shafts: list[tuple[str, float, float, float, float]] = field(default_factory=list)
+    heads: list[tuple[str, float, float, float, float]] = field(default_factory=list)
+    #: per item: (index, name, lane, label text as painted, inside, its own bar's x-extent)
+    items: list[tuple[int, str, int, str, bool, tuple[float, float] | None]] = field(
+        default_factory=list
+    )
+    #: per item: its label's lines when the layout wrapped it, with the label they must spell
+    wrapped: list[tuple[int, str, list[str]]] = field(default_factory=list)
+    #: (where, reserved width, the box it reserved for) — the layout's own width claims
+    reserves: list[tuple[str, float, Box]] = field(default_factory=list)
+    legend_lanes: list[str] = field(default_factory=list)
+    title_lines: list[str] = field(default_factory=list)
+    left_off: list[str] = field(default_factory=list)
+    #: every string the layout emitted, with where: the ellipsis rule reads these
+    strings: list[tuple[str, str]] = field(default_factory=list)
+    operator_strings: list[str] = field(default_factory=list)
+
+
+# ── reading a layout (the dataclass or its JSON) ──────────────────────────────────────────────
+
+
+def _get(obj: Any, name: str, default: Any = None) -> Any:
+    if isinstance(obj, Mapping):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+def _num(obj: Any, name: str, default: float) -> float:
+    value = _get(obj, name)
+    return float(default if value is None else value)
+
+
+def _ink(baseline: float, pt: float) -> tuple[float, float]:
+    return baseline - ASCENT * pt, baseline + DESCENT * pt
+
+
+class _Builder:
+    def __init__(self, layout: Any, measured: Mapping[tuple[str, int], tuple[float, float]] | None):
+        self.lay = layout
+        self.measured = dict(measured or {})
+        self.count: Counter[str] = Counter()
+        self.sc = Scene(w=_num(layout, "w", 960.0), h=_num(layout, "h", 540.0))
+
+    def text(
+        self,
+        role: str,
+        text: str,
+        x: float,
+        baseline: float,
+        pt: float,
+        face: str,
+        owner: str,
+        *,
+        anchor: str = "start",
+        track: float = 0.0,
+        extra: str = "",
+        where: str = "",
+    ) -> Box | None:
+        """One painted run: ``text`` in ``face`` and, after it, ``extra`` in the mono face (a
+        label's delta or impact run is a ``tspan`` of the same ``<text>``)."""
+        n = self.count[role]
+        self.count[role] += 1
+        self.sc.strings.append((where or f"{role}:{n}", text + (f" {extra}" if extra else "")))
+        if not text and not extra:
+            return None
+        width = om.text_width(text, pt, face, track=track)
+        if extra:
+            width += om.text_width(f" {extra}", pt, om.MONO)
+        x0 = x - width if anchor == "end" else x - width / 2 if anchor == "middle" else x
+        x1 = x0 + width
+        if (role, n) in self.measured:
+            x0, x1 = self.measured[(role, n)]
+        y0, y1 = _ink(baseline, pt)
+        box = Box(role, n, text + (f" {extra}" if extra else ""), x0, y0, x1, y1, owner, pt, face)
+        self.sc.texts.append(box)
+        return box
+
+    def glyph(
+        self, kind: str, owner: str, x0: float, y0: float, x1: float, y1: float, form: str = "rect"
+    ) -> None:
+        box = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        self.sc.glyphs.append(Glyph(kind, owner, *box, form))
+
+
+def _lines_of(layout: Any, lines_field: str, text: str) -> list[str]:
+    lines = _get(layout, lines_field)
+    if lines:
+        return [str(s) for s in lines]
+    return [text] if text else []
+
+
+def scene(
+    layout: Any, measured: Mapping[tuple[str, int], tuple[float, float]] | None = None
+) -> Scene:
+    """``layout`` (a ``Layout`` / ``CompareLayout`` or its JSON) as the boxes LODESTAR's painter
+    draws. ``measured`` replaces the x-extent of the text ``(role, n)`` with one a browser
+    measured; everything else — every y, every shape — is the layout's own fields."""
+    b = _Builder(layout, measured)
+    sc, lay = b.sc, layout
+    col_x0, col_x1 = _num(lay, "lane_col_x0", 14.0), _num(lay, "lane_col_x1", 108.0)
+    label_pt = _num(lay, "label_pt", 0.0)
+    bar_h, ms = _num(lay, "bar_h", 0.0), _num(lay, "ms", 0.0)
+    year_y0, mon_y1 = _num(lay, "year_y0", 0.0), _num(lay, "mon_y1", 0.0)
+    lanes_y1 = _num(lay, "lanes_y1", 0.0)
+    sc.legend_y0 = _num(lay, "legend_y0", sc.h)
+    title, subtitle = str(_get(lay, "title", "") or ""), str(_get(lay, "subtitle", "") or "")
+    sc.operator_strings += [
+        str(_get(lay, "prior_source", "") or ""),
+        str(_get(lay, "current_source", "") or ""),
+    ]
+
+    # ── title, subtitle ──
+    title_pt, sub_pt = _num(lay, "title_pt", TITLE_PT), _num(lay, "sub_pt", SUB_PT)
+    sc.title_lines = _lines_of(lay, "title_lines", title)
+    for j, line in enumerate(sc.title_lines):
+        y = _num(lay, "title_y", 24.0) + j * LINE_PITCH * title_pt
+        b.text("title", line, col_x0, y, title_pt, om.DISPLAY_600, "frame")
+    for j, line in enumerate(_lines_of(lay, "subtitle_lines", subtitle)):
+        y = _num(lay, "sub_y", 35.0) + j * LINE_PITCH * sub_pt
+        b.text("subtitle", line, col_x0, y, sub_pt, om.MONO, "frame")
+
+    # ── the timescale ──
+    for band in _get(lay, "years", ()) or ():
+        x0, x1 = _num(band, "x0", 0.0), _num(band, "x1", 0.0)
+        if x1 - x0 > YEAR_MIN_BAND:
+            b.text(
+                "year",
+                str(_get(band, "label", "")),
+                (x0 + x1) / 2,
+                year_y0 + YEAR_DY,
+                YEAR_PT,
+                om.MONO,
+                "frame",
+                anchor="middle",
+                track=YEAR_TRACK,
+            )
+    month_pt = _num(lay, "month_pt", 6.5)
+    for tick in _get(lay, "months", ()) or ():
+        label = str(_get(tick, "label", "") or "")
+        if label:
+            x = _num(tick, "label_x", 0.0)
+            b.text("month", label, x, mon_y1 - HEAD_DY, month_pt, om.MONO, "frame", anchor="middle")
+    summaries = _get(lay, "summaries")
+    if summaries is not None:
+        x = _num(lay, "summary_x0", 0.0) + SUM_HEAD_DX
+        b.text(
+            "summary-head",
+            SUM_HEAD,
+            x,
+            mon_y1 - HEAD_DY,
+            SUM_HEAD_PT,
+            om.MONO,
+            "frame",
+            track=SUM_HEAD_TRACK,
+        )
+
+    # ── the swimlanes ──
+    lanes = list(_get(lay, "lanes", ()) or ())
+    for i, ln in enumerate(lanes):
+        name, lines = str(_get(ln, "name", "")), [str(s) for s in _get(ln, "lines", ()) or ()]
+        pt, y0, y1 = _num(ln, "name_pt", 0.0), _num(ln, "y0", 0.0), _num(ln, "y1", 0.0)
+        sc.operator_strings.append(name)
+        sc.lanes.append(
+            (i, name, lines, col_x0 + LANE_TEXT_DX, col_x1 - LANE_CELL_INSET, y0, y1, pt)
+        )
+        top = (y0 + y1) / 2 - (len(lines) - 1) * LINE_PITCH * pt / 2
+        for j, line in enumerate(lines):
+            baseline = top + j * LINE_PITCH * pt + BASELINE_F * pt
+            b.text("lane-name", line, col_x0 + LANE_TEXT_DX, baseline, pt, om.SANS_600, f"lane:{i}")
+    for i, s in enumerate(summaries or ()):
+        lines, pt = [str(v) for v in _get(s, "lines", ()) or ()], _num(s, "pt", 0.0)
+        x0, x1 = _num(s, "x0", 0.0), _num(s, "x1", 0.0)
+        y0, y1 = _num(s, "y0", 0.0), _num(s, "y1", 0.0)
+        sc.summaries.append((i, x0, x1, y0, y1))
+        top = (y0 + y1) / 2 - (len(lines) - 1) * SUMMARY_PITCH * pt / 2
+        for j, line in enumerate(lines):
+            baseline = top + j * SUMMARY_PITCH * pt + BASELINE_F * pt
+            b.text("summary", line, x0 + SUMMARY_DX, baseline, pt, om.MONO, f"summary:{i}")
+
+    # ── the items ──
+    head = _num(lay, "arrow_head", 0.0)
+    for i, p in enumerate(_get(lay, "items", ()) or ()):
+        owner, y = f"item:{i}", _num(p, "y", 0.0)
+        name, risk = str(_get(p, "name", "")), _get(p, "kind", "item") == "risk"
+        sc.operator_strings.append(name)
+        bar: tuple[float, float] | None = None
+        gx0 = _get(p, "ghost_x0")
+        if gx0 is not None:
+            if _get(p, "ghost_milestone"):
+                half = (_num(p, "ghost_ms", 0.0) or ms) / 2
+                b.glyph("ghost", owner, gx0 - half, y - half, gx0 + half, y + half, "diamond")
+            else:
+                b.glyph("ghost", owner, gx0, y - bar_h / 2, _num(p, "ghost_x1", gx0), y + bar_h / 2)
+        ax0 = _get(p, "arrow_x0")
+        if ax0 is not None:
+            # the connector: a 0.9-pt line and, at its far end, a head as long as it is tall
+            ay, ax1 = _num(p, "arrow_y", y), _num(p, "arrow_x1", ax0)
+            b.glyph("connector", owner, ax0, ay - MOVE_W / 2, ax1, ay + MOVE_W / 2)
+            back = ax1 - head if ax1 >= ax0 else ax1 + head
+            b.glyph("connector", owner, back, ay - head / 2, ax1, ay + head / 2)
+        px0 = _get(p, "x0")
+        if px0 is not None:
+            if risk or _get(p, "milestone"):
+                half = (_num(p, "ms", 0.0) or ms) / 2
+                kind = "triangle" if risk else "diamond"
+                b.glyph(kind, owner, px0 - half, y - half, px0 + half, y + half, kind)
+            else:
+                px1 = _num(p, "x1", px0)
+                b.glyph("bar", owner, px0, y - bar_h / 2, px1, y + bar_h / 2)
+                bar = (min(px0, px1), max(px0, px1))
+        if _get(p, "done") and _get(p, "done_x") is not None:
+            cx, r = _num(p, "done_x", 0.0), _num(p, "done_r", 0.0)
+            b.glyph("check", owner, cx - r, y - r, cx + r, y + r, "disc")
+        # the label: one run, or the wrapped lines; a delta / impact run follows the last line
+        pt = _num(p, "label_pt", label_pt)
+        label, badge = str(_get(p, "label", "") or ""), str(_get(p, "badge", "") or "")
+        anchor = str(_get(p, "label_anchor", "start") or "start")
+        extra = str((_get(p, "impact") or _get(p, "delta") if risk else _get(p, "delta")) or "")
+        x = _num(p, "label_x", 0.0)
+        if anchor == "end" and badge:
+            x -= _num(p, "badge_w", 0.0) + 2.0
+        lines = [str(s) for s in _get(p, "lines", ()) or ()]
+        if lines:
+            sc.wrapped.append((i, label, lines))
+        painted = lines or [label]
+        centre = _num(p, "label_y", y)
+        first: Box | None = None
+        for j, line in enumerate(painted):
+            run = extra if j == len(painted) - 1 else ""
+            baseline = centre + j * LINE_PITCH * pt + BASELINE_F * pt
+            box = b.text(
+                "label", line, x, baseline, pt, om.SANS_400, owner, anchor=anchor, extra=run
+            )
+            first = first or box
+        if first is not None and not lines and _get(p, "label_w") is not None:
+            sc.reserves.append((f"{owner} label_w", _num(p, "label_w", 0.0), first))
+        inside = bool(_get(p, "inside"))
+        sc.items.append((i, name, int(_num(p, "lane", 0.0)), " ".join(painted), inside, bar))
+        if badge:
+            bx, bw = _num(p, "badge_x", 0.0), _num(p, "badge_w", 0.0)
+            box = b.text(
+                "badge",
+                badge,
+                bx + BADGE_PAD,
+                y + BASELINE_F * pt,
+                pt,
+                om.MONO,
+                owner,
+                track=BADGE_TRACK,
+            )
+            if box is not None:
+                sc.reserves.append((f"{owner} badge_w", bw - 2 * BADGE_PAD, box))
+
+    # ── the logic links (reported, never failed: flag F5) ──
+    for i, ln in enumerate(_get(lay, "links", ()) or ()):
+        owner = f"link:{i}"
+        pts = [(float(a), float(c)) for a, c in _get(ln, "shaft", ()) or ()]
+        for (xa, ya), (xb, yb) in pairwise(pts):
+            half = SHAFT_W / 2
+            sc.shafts.append(
+                (
+                    owner,
+                    min(xa, xb) - half,
+                    min(ya, yb) - half,
+                    max(xa, xb) + half,
+                    max(ya, yb) + half,
+                )
+            )
+        tip = [(float(a), float(c)) for a, c in _get(ln, "head", ()) or ()]
+        if tip:
+            xs, ys = [q[0] for q in tip], [q[1] for q in tip]
+            sc.heads.append((owner, min(xs), min(ys), max(xs), max(ys)))
+        tag = str(_get(ln, "tag", "") or "")
+        if tag:
+            b.text(
+                "tag",
+                tag,
+                _num(ln, "tag_x", 0.0),
+                _num(ln, "tag_y", 0.0),
+                _num(ln, "tag_pt", 5.0),
+                om.MONO,
+                owner,
+                anchor=str(_get(ln, "tag_anchor", "start") or "start"),
+            )
+
+    # ── the data date ──
+    today_x = _get(lay, "today_x")
+    if today_x is not None:
+        sc.today = (float(today_x), year_y0, lanes_y1)
+        b.text(
+            "caption",
+            str(_get(lay, "today_label", "") or ""),
+            _num(lay, "today_label_x", 0.0),
+            _num(lay, "today_label_y", 0.0),
+            CAPTION_PT,
+            om.MONO,
+            "today",
+            anchor=str(_get(lay, "today_label_anchor", "start") or "start"),
+        )
+    for gap in _get(lay, "today_gaps", ()) or ():
+        if isinstance(gap, Mapping) or hasattr(gap, "y0"):
+            sc.today_gaps.append((_num(gap, "y0", 0.0), _num(gap, "y1", 0.0)))
+        else:
+            sc.today_gaps.append((float(gap[0]), float(gap[1])))
+
+    # ── the legend ──
+    legend_pt = _num(lay, "legend_pt", 6.5)
+    for i, e in enumerate(_get(lay, "legend", ()) or ()):
+        owner, ex, ey = f"legend:{i}", _num(e, "x", 0.0), _num(e, "y", 0.0)
+        label, cy = str(_get(e, "label", "") or ""), _num(e, "y", 0.0) - LEGEND_SYM_DY
+        b.glyph(
+            "legend", owner, ex, cy - LEGEND_SYM_H / 2, ex + LEGEND_SYM_W, cy + LEGEND_SYM_H / 2
+        )
+        box = b.text("legend", label, ex + LEGEND_TEXT_DX, ey, legend_pt, om.SANS_400, owner)
+        if _get(e, "kind") == "lane":
+            sc.legend_lanes.append(label)
+        if box is not None and _get(e, "w") is not None:
+            sc.reserves.append((f"{owner} w", _num(e, "w", 0.0) - LEGEND_TEXT_DX, box))
+
+    for entry in _get(lay, "left_off", ()) or ():
+        named = _get(entry, "name") if not isinstance(entry, str) else None
+        sc.left_off.append(str(entry) if named is None else f"{named} {entry}")
+    return sc
+
+
+# ── judging ───────────────────────────────────────────────────────────────────────────────────
+
+
+def _hit(a: tuple[float, float, float, float], c: tuple[float, float, float, float]) -> bool:
+    """Whether two ``(x0, y0, x1, y1)`` boxes share more than :data:`EPS` on both axes."""
+    return min(a[2], c[2]) - max(a[0], c[0]) > EPS and min(a[3], c[3]) - max(a[1], c[1]) > EPS
+
+
+def _rect(o: Box | Glyph) -> tuple[float, float, float, float]:
+    return (o.x0, o.y0, o.x1, o.y1)
+
+
+def _on(text: Box, shape: Glyph) -> bool:
+    """Whether a text's ink box reaches the INK of a shape (its ``form``), not just its box."""
+    if not _hit(_rect(text), _rect(shape)):
+        return False
+    cx, cy = (shape.x0 + shape.x1) / 2, (shape.y0 + shape.y1) / 2
+    half = (shape.x1 - shape.x0) / 2
+    dx = max(text.x0 - cx, 0.0, cx - text.x1)  # the text's nearest approach to the centre
+    dy = max(text.y0 - cy, 0.0, cy - text.y1)
+    if shape.form == "diamond":
+        return dx + dy < half - EPS
+    if shape.form == "disc":
+        return dx * dx + dy * dy < (half - EPS) ** 2
+    if shape.form == "triangle":  # apex at the top; as wide, at any height, as half its depth
+        depth = min(text.y1, shape.y1) - shape.y0
+        return dx < depth / 2 - EPS
+    return True
+
+
+def _show(o: Box) -> str:
+    text = o.text if len(o.text) <= 48 else f"{o.text[:45]}[+{len(o.text) - 45}]"
+    return f"{o.role}:{o.n} {text!r} x {o.x0:.1f}..{o.x1:.1f} y {o.y0:.1f}..{o.y1:.1f}"
+
+
+def _squash(text: str) -> str:
+    return "".join(text.split())
+
+
+def _fold(name: str) -> str:
+    """A swimlane's identity, as a reader sees it: case, spacing and the typographic twins of a
+    dash or a quote do not make a second swimlane."""
+    table = str.maketrans(
+        {
+            **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"),
+            **dict.fromkeys("\u2018\u2019\u201a\u201b", "'"),
+            **dict.fromkeys("\u201c\u201d\u201e\u201f", '"'),
+        }
+    )
+    return _squash(name.translate(table)).casefold()
+
+
+def segmentation(whole: str, lines: Sequence[str]) -> tuple[bool, list[str]]:
+    """Whether ``lines`` are ``whole`` cut into consecutive pieces — nothing dropped, nothing
+    added, no mark — and the WORDS a cut falls inside (``[]`` when every cut is at a space).
+    ``whole`` is compared with its runs of whitespace collapsed."""
+    text = " ".join(whole.split())
+    at = 0
+    broken: list[str] = []
+    for line in lines:
+        piece = " ".join(line.split())
+        if not piece:
+            return False, broken
+        while at < len(text) and text[at] == " ":
+            at += 1
+        if not text.startswith(piece, at):
+            return False, broken
+        if at > 0 and text[at - 1] != " ":  # this line began inside a word
+            start = text.rfind(" ", 0, at) + 1
+            end = text.find(" ", at)
+            broken.append(text[start : len(text) if end < 0 else end])
+        at += len(piece)
+    return at == len(text), broken
+
+
+def _sweep(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
+    """Every intersecting pair among the texts and the shapes, classified."""
+    rects: list[Box | Glyph] = [*sc.texts, *sc.glyphs]
+    rects.sort(key=lambda o: o.x0)
+    inside_of = {f"item:{i}" for i, _n, _l, _t, inside, _bar in sc.items if inside}
+    told: set[tuple[str, int, str, str]] = set()  # a connector is two shapes, one overlap
+    for i, a in enumerate(rects):
+        ra = _rect(a)
+        for c in rects[i + 1 :]:
+            if c.x0 >= a.x1 - EPS:
+                break
+            if not _hit(ra, _rect(c)):
+                continue
+            if isinstance(a, Glyph) and isinstance(c, Glyph):
+                continue
+            if isinstance(a, Box) and isinstance(c, Box):
+                tags = [o for o in (a, c) if o.role == "tag"]
+                if tags:
+                    other = c if a.role == "tag" else a
+                    notes.append(Fault("link_tag_on_text", tags[0].owner, _show(other)))
+                else:
+                    out.append(Fault("text_on_text", a.owner, f"{_show(a)} | {_show(c)}"))
+                continue
+            text, shape = (a, c) if isinstance(a, Box) else (c, a)
+            assert isinstance(text, Box) and isinstance(shape, Glyph)
+            once = (text.role, text.n, shape.owner, shape.kind)
+            if once in told or not _on(text, shape):
+                continue
+            told.add(once)
+            detail = f"{_show(text)} on {shape.kind} of {shape.owner}"
+            if text.role == "tag":
+                notes.append(Fault("link_tag_on_glyph", text.owner, detail))
+            elif text.owner != shape.owner:
+                out.append(Fault("label_on_glyph", text.owner, detail))
+            elif not (shape.kind == "bar" and text.owner in inside_of):
+                notes.append(Fault("label_on_own_glyph", text.owner, detail))
+
+
+def _lane_faults(sc: Scene, out: list[Fault]) -> None:
+    by_lane: dict[str, list[Box]] = {}
+    for t in sc.texts:
+        if t.role == "lane-name":
+            by_lane.setdefault(t.owner, []).append(t)
+    for i, name, lines, cell_x0, cell_x1, y0, y1, pt in sc.lanes:
+        where = f"lane:{i}"
+        whole, broken = segmentation(name, lines)
+        if not whole:
+            out.append(Fault("lane_name_cut", where, f"{lines!r} is not {name!r}"))
+        for word in broken:
+            if om.text_width(word, pt, om.SANS_600) <= cell_x1 - cell_x0 + EPS:
+                detail = f"{word!r} fits the {cell_x1 - cell_x0:.1f}-pt cell at {pt:g} pt"
+                out.append(Fault("lane_name_broken_word", where, f"{detail}: {lines!r}"))
+        boxes = by_lane.get(where, [])
+        for t in boxes:
+            if t.x1 > cell_x1 + EPS or t.x0 < cell_x0 - EPS:
+                out.append(
+                    Fault(
+                        "lane_line_outside_gutter",
+                        where,
+                        f"{_show(t)} \u2014 cell ends {cell_x1:.1f}",
+                    )
+                )
+        if boxes:
+            top, bottom = min(t.y0 for t in boxes), max(t.y1 for t in boxes)
+            if top < y0 - EPS or bottom > y1 + EPS:
+                detail = f"{len(boxes)} line(s) at {pt:g} pt span y {top:.1f}..{bottom:.1f}"
+                out.append(
+                    Fault("lane_block_outside_band", where, f"{detail}, band {y0:.1f}..{y1:.1f}")
+                )
+        if y1 > sc.legend_y0 + EPS:
+            out.append(
+                Fault("band_below_legend", where, f"band ends {y1:.1f}, legend {sc.legend_y0:.1f}")
+            )
+    bands = sorted((y0, y1, i) for i, _n, _l, _a, _b, y0, y1, _pt in sc.lanes)
+    for (_y0, y1, i), (ny0, _ny1, j) in pairwise(bands):
+        if ny0 < y1 - EPS:
+            out.append(
+                Fault("bands_overlap", f"lane:{i}", f"ends {y1:.1f}; lane:{j} starts {ny0:.1f}")
+            )
+    for i, x0, x1, y0, y1 in sc.summaries:
+        where = f"summary:{i}"
+        if y1 > sc.legend_y0 + EPS:
+            out.append(
+                Fault("band_below_legend", where, f"box ends {y1:.1f}, legend {sc.legend_y0:.1f}")
+            )
+        for t in sc.texts:
+            if t.owner != where:
+                continue
+            inside_x = t.x0 >= x0 - EPS and t.x1 <= x1 - SUMMARY_DX + EPS
+            if not (inside_x and t.y0 >= y0 - EPS and t.y1 <= y1 + EPS):
+                box = f"box x {x0:.1f}..{x1:.1f} y {y0:.1f}..{y1:.1f}"
+                out.append(Fault("summary_outside_box", where, f"{_show(t)} \u2014 {box}"))
+
+
+def _string_faults(sc: Scene, out: list[Fault]) -> None:
+    lane_names = {name for _i, name, *_rest in sc.lanes}
+    for label in sc.legend_lanes:
+        if label not in lane_names:
+            out.append(Fault("legend_lane_cut", "legend", f"{label!r} is no swimlane's name"))
+    for i, name, _lane, painted, _inside, _bar in sc.items:
+        if _squash(name) not in _squash(painted):
+            out.append(Fault("label_cut", f"item:{i}", f"{painted!r} does not carry {name!r}"))
+    for i, label, lines in sc.wrapped:
+        if not segmentation(label, lines)[0]:
+            out.append(Fault("label_cut", f"item:{i}", f"{lines!r} is not {label!r}"))
+    # an ellipsis the operator's own data did not carry is a cut
+    own = sorted({s for s in sc.operator_strings if s}, key=len, reverse=True)
+    for where, text in sc.strings:
+        rest = text
+        for s in own:
+            if "\u2026" in s or "..." in s:
+                rest = rest.replace(s, "")
+        if "\u2026" in rest or "..." in rest:
+            out.append(Fault("ellipsis", where, repr(text)))
+
+
+def _today_faults(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
+    if sc.today is None:
+        return
+    x, y0, y1 = sc.today
+    line = (x - TODAY_W / 2, y0, x + TODAY_W / 2, y1)
+    for t in sc.texts:
+        if t.owner == "today" or not _hit(line, _rect(t)):
+            continue
+        slack = 0.1 * t.pt
+        if any(g0 <= t.y0 + slack and g1 >= t.y1 - slack for g0, g1 in sc.today_gaps):
+            continue
+        detail = f"line x {x:.1f} through {_show(t)}"
+        if t.role == "tag":
+            notes.append(Fault("today_line_on_link_tag", t.owner, detail))
+        elif t.role in ("label", "badge"):
+            out.append(Fault("today_line_on_label", t.owner, detail))
+        elif TODAY_LINE_ON_HEADER_IS_FAULT:
+            out.append(Fault("today_line_on_text", t.owner, detail))
+        else:
+            notes.append(Fault("today_line_on_header", t.owner, detail))
+
+
+def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
+    lane_of = {i: name for i, name, *_rest in sc.lanes}
+    drawn = {(_fold(lane_of.get(lane, "")), name) for _i, name, lane, *_rest in sc.items}
+    spellings: dict[str, set[str]] = {}
+    for lane in (*expect.lanes, *(lane for lane, _name in expect.items)):
+        spellings.setdefault(_fold(lane), set()).add(lane)
+    left = "\n".join(sc.left_off)
+    for lane, name in expect.items:
+        if (_fold(lane), name) not in drawn and name not in left:
+            out.append(
+                Fault("item_missing", "expect", f"{name!r} of {lane!r}: not drawn, not named")
+            )
+    if expect.title and not segmentation(expect.title, sc.title_lines)[0]:
+        out.append(Fault("title_cut", "title", f"{sc.title_lines!r} is not {expect.title!r}"))
+    populated = {lane for _i, _name, lane, *_rest in sc.items}
+    for i, name, *_rest in sc.lanes:
+        known = spellings.get(_fold(name))
+        if i in populated and known is not None and name not in known:
+            out.append(Fault("lane_not_operators", f"lane:{i}", f"{name!r}, the list has {known}"))
+
+
+def judge(
+    sc: Scene, *, expect: Expect | None = None, furniture: Iterable[Box] = ()
+) -> tuple[list[Fault], list[Fault]]:
+    """``(faults, advisories)`` of a scene. ``furniture`` are texts a painter adds that no
+    layout field carries (a deck's source line, read-me and CUI strips): they are held to the
+    slide and to the no-overlap rule like any other text."""
+    sc = replace(sc, texts=[*sc.texts, *furniture])
+    if expect is not None:
+        names = (expect.title, *expect.lanes, *(name for _lane, name in expect.items))
+        sc.operator_strings = [*sc.operator_strings, *names]
+    out: list[Fault] = []
+    notes: list[Fault] = []
+    for t in sc.texts:
+        if t.x0 < -EPS or t.y0 < -EPS or t.x1 > sc.w + EPS or t.y1 > sc.h + EPS:
+            kind = "link_tag_off_slide" if t.role == "tag" else "off_slide"
+            (notes if t.role == "tag" else out).append(Fault(kind, t.owner, _show(t)))
+        if t.role == "legend" and t.y0 < sc.legend_y0 - EPS:
+            out.append(
+                Fault("legend_above_rule", t.owner, f"{_show(t)} \u2014 rule {sc.legend_y0:.1f}")
+            )
+    lane_of = {i: (y0, y1) for i, _n, _l, _a, _b, y0, y1, _pt in sc.lanes}
+    item_lane = {f"item:{i}": lane for i, _name, lane, *_rest in sc.items}
+    for g in sc.glyphs:
+        box = f"{g.kind} x {g.x0:.1f}..{g.x1:.1f} y {g.y0:.1f}..{g.y1:.1f}"
+        if g.x0 < -EPS or g.y0 < -EPS or g.x1 > sc.w + EPS or g.y1 > sc.h + EPS:
+            out.append(Fault("shape_off_slide", g.owner, box))
+        band = lane_of.get(item_lane.get(g.owner, -1))
+        shaped = band is not None and g.kind in ("bar", "diamond", "triangle", "ghost")
+        if shaped and band is not None and (g.y0 < band[0] - EPS or g.y1 > band[1] + EPS):
+            detail = f"{box}, band {band[0]:.1f}..{band[1]:.1f}"
+            out.append(Fault("shape_outside_band", g.owner, detail))
+    _sweep(sc, out, notes)
+    _lane_faults(sc, out)
+    _string_faults(sc, out)
+    _today_faults(sc, out, notes)
+    if expect is not None:
+        _expect_faults(sc, expect, out)
+    # the advisory report: links (flag F5), an inside label wider than its bar, short reserves
+    plain = [t for t in sc.texts if t.role != "tag"]
+    for kind, parts in (("link_shaft_on_text", sc.shafts), ("link_head_on_text", sc.heads)):
+        crossed: set[tuple[str, str, int]] = set()  # a shaft of three legs is one shaft
+        for owner, *rect in parts:
+            for t in plain:
+                once = (owner, t.role, t.n)
+                if once not in crossed and _hit((rect[0], rect[1], rect[2], rect[3]), _rect(t)):
+                    crossed.add(once)
+                    notes.append(Fault(kind, owner, _show(t)))
+    labels = {t.owner: t for t in reversed(sc.texts) if t.role == "label"}
+    for i, _name, _lane, _painted, inside, bar in sc.items:
+        lab = labels.get(f"item:{i}")
+        if not inside or lab is None or bar is None:
+            continue
+        if lab.x0 < bar[0] - EPS or lab.x1 > bar[1] + EPS:
+            detail = f"{_show(lab)} in a bar x {bar[0]:.1f}..{bar[1]:.1f}"
+            notes.append(Fault("inside_overflow", lab.owner, detail))
+    for where, reserved, t in sc.reserves:
+        if t.x1 - t.x0 > reserved + EPS:
+            detail = f"{where} reserves {reserved:.1f} for {t.x1 - t.x0:.1f}: {_show(t)}"
+            notes.append(Fault("reserve_short", t.owner, detail))
+    return out, notes
+
+
+def faults(
+    layout: Any,
+    *,
+    expect: Expect | None = None,
+    measured: Mapping[tuple[str, int], tuple[float, float]] | None = None,
+    furniture: Iterable[Box] = (),
+) -> list[Fault]:
+    """Every page-space fault of a ``Layout`` or ``CompareLayout`` — ``[]`` is the pass."""
+    return judge(scene(layout, measured), expect=expect, furniture=furniture)[0]
+
+
+def advisories(
+    layout: Any, *, measured: Mapping[tuple[str, int], tuple[float, float]] | None = None
+) -> list[Fault]:
+    """What is counted and reported but not failed (:data:`ADVISORY_KINDS`; flag F5)."""
+    return judge(scene(layout, measured))[1]
+
+
+def by_kind(found: Iterable[Fault]) -> dict[str, int]:
+    """``{kind: count}``, most frequent first — the shape a report states."""
+    return dict(Counter(f.kind for f in found).most_common())
+
+
+def text_boxes(layout: Any) -> list[Box]:
+    """Every text the painter draws, as the model sizes it — what a browser test matches its
+    measured ``<text>`` elements against, by ``(role, n)``."""
+    return scene(layout).texts
