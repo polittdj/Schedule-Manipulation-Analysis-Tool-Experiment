@@ -191,7 +191,16 @@ def test_the_tags_and_deltas_are_sized_for_the_monospace_face(
 def test_mutation_a_tag_sized_at_the_calibri_width_is_caught(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """RE-DERIVED on purpose (ADR-0545, 2026-11-30). The mutant was ``MONO_CHAR_W = 0.52`` alone.
+    A tag's box is now the WIDER of its tracked monospace width and its Helvetica-Bold width
+    (``oc.tag_width`` — the exporters and the Polaris² page set the word bold), so at this
+    slide's size the bold term holds the box open whatever the monospace constant says, and
+    that mutant would pass unnoticed. The mutant is the sizing itself as it was before
+    ADR-0544: the box from the 0.52 width ALONE."""
     monkeypatch.setattr(oc, "MONO_CHAR_W", 0.52)
+    monkeypatch.setattr(
+        oc, "tag_width", lambda badge, pt: len(badge) * (pt * 0.52 + TRACK) + 2 * oc.BADGE_PAD
+    )
     prior = read_list(twin_xlsx(_rows(False)), "p.xlsx", max_bytes=10**8)
     current = read_list(twin_xlsx(_rows(True)), "c.xlsx", max_bytes=10**8)
     assert not isinstance(prior, str) and not isinstance(current, str)

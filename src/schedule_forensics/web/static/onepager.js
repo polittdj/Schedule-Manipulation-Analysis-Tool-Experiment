@@ -28,13 +28,78 @@
     }));
   }
   function laneVar(i) { return "var(--lane-" + ((i % 10) + 1) + ")"; }
+  // ── ADR-0545: nothing off the slide, nothing on anything else ──
+  // The exports set the title at 16 pt and the subtitle at 7.5 pt where LODESTAR's slide sets
+  // 15 and 6.2; the layout fits both scales (reports/onepager.py TITLE_EXPORT_F / SUB_EXPORT_F),
+  // and this page — the preview of the export — keeps the export's.
+  var TITLE_F = 16 / 15, SUB_F = 7.5 / 6.2;
+  // a text the face draws wider than the cell the layout gave it is held to that cell — a
+  // backstop for a substituted face, never what makes a slide fit (the layout sizes every cell).
+  // DUST: the browser reports a length in 1/64-px steps; a text that fits to the hundredth is
+  // not "too wide" by that much.
+  var DUST = 0.02;
+  function squeeze(t, w) {
+    if (!(w > 0) || !t.getComputedTextLength) return;
+    try {
+      t.removeAttribute("textLength"); // measure the face itself, never an earlier fit
+      if (t.getComputedTextLength() > w + DUST) { t.setAttribute("textLength", w.toFixed(2)); t.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
+    } catch (e) { /* not laid out (hidden): leave it */ }
+  }
+  function fitAll(fits) { fits.forEach(function (f) { squeeze(f[0], f[1]); }); }
+  // the title or the subtitle as the layout fitted it: its lines (joined, the whole text) at
+  // its size, line j one 1.2-em pitch lower, each held to the header's width
+  function header(svg, L, fits, lines, whole, pt, y0, cls, right) {
+    (lines && lines.length ? lines : whole ? [whole] : []).forEach(function (line, j) {
+      fits.push([svg.appendChild(el("text", { x: L.lane_col_x0, y: y0 + j * 1.2 * pt, class: cls, style: "font-size:" + pt + "px" }, line)), right - L.lane_col_x0]);
+    });
+  }
+  // an item's label: ONE run centred on its row — or, when the layout put it on rows of its own
+  // under the shape (`lines`), those lines start-anchored at label_x, line j centred 1.2 em
+  // lower. Returns the LAST line's element (a delta run is appended to it).
+  function label(g, L, fits, p, x) {
+    var own = !!(p.lines && p.lines.length), lines = own ? p.lines : [p.label], t = null;
+    var y = p.label_y === null || p.label_y === undefined ? p.y : p.label_y;
+    lines.forEach(function (line, j) {
+      t = el("text", { x: own ? p.label_x : x, y: y + j * 1.2 * L.label_pt + L.label_pt * 0.35, "text-anchor": own ? "start" : p.label_anchor, class: "op-label" + (p.inside ? " op-label-in" : ""), style: "font-size:" + L.label_pt + "px" + (p.inside ? "" : ";stroke-width:" + 0.42 * L.label_pt + "px") }, line); // haloed in the slide's ground (ADR-0543)
+      g.appendChild(t);
+      fits.push([t, p.label_w]);
+    });
+    return t;
+  }
+  // The tool-wide data-date marker, fitted to the SLIDE (ADR-0545):
+  // (1) its line is NOT drawn where it would cross a label, a tag or a timescale label — the
+  //     layout's `today_gaps` (sorted, disjoint y-spans) split the marker's one line;
+  // (2) its "DD" label goes. It sits just above the timescale, in the zone the layout now fits
+  //     a wrapped title and subtitle into (it lay on a long subtitle's descenders before; on a
+  //     second subtitle line it would lie on the words), and the slide labels its data date
+  //     itself — the dated caption at the line's foot (.op-today, "DATA DATE m/d/yy") and the
+  //     legend's entry — exactly as the exported slide does. The hover title stays.
+  function slideMarker(g, top, bottom, gaps) {
+    var line = g && g.querySelector("line"), dd = g && g.querySelector("text");
+    if (dd) g.removeChild(dd);
+    if (!line || !gaps || !gaps.length) return;
+    var y = top, last = null;
+    gaps.concat([[bottom, bottom]]).forEach(function (gap) {
+      var stop = Math.min(gap[0], bottom);
+      if (stop - y > 0.01) {
+        var seg = last ? line.cloneNode(false) : line;
+        seg.setAttribute("y1", y);
+        seg.setAttribute("y2", stop);
+        if (last) g.insertBefore(seg, last.nextSibling);
+        last = seg;
+      }
+      y = Math.max(y, Math.min(gap[1], bottom));
+    });
+    if (!last) g.removeChild(line);
+  }
 
   function paint(host, L) {
     var svg = el("svg", { viewBox: "0 0 " + L.w + " " + L.h, class: "op-svg", role: "img", "aria-label": L.title });
+    var fits = []; // [text element, the width of the cell the layout gave it]
     svg.appendChild(el("rect", { x: 0, y: 0, width: L.w, height: L.h, class: "op-bg" }));
-    // ── title block ──
-    svg.appendChild(el("text", { x: L.lane_col_x0, y: L.title_y, class: "op-title" }, L.title));
-    if (L.subtitle) svg.appendChild(el("text", { x: L.lane_col_x0, y: L.sub_y, class: "op-sub" }, L.subtitle));
+    // ── title block: the layout's own fit (ADR-0545) ──
+    header(svg, L, fits, L.title_lines, L.title, (L.title_pt || 15) * TITLE_F, L.title_y, "op-title", L.x1);
+    header(svg, L, fits, L.subtitle_lines, L.subtitle, (L.sub_pt || 6.2) * SUB_F, L.sub_y, "op-sub", L.x1);
     // ── year bands (alternating tint, full chart height) + the year labels ──
     L.years.forEach(function (b) {
       svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: b.x1 - b.x0, height: L.lanes_y1 - L.year_y0, class: "op-year op-year-" + b.shade }));
@@ -55,8 +120,9 @@
       svg.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.lane_col_x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: fill, class: "op-lane-name-bg" }));
       svg.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: 3, height: ln.y1 - ln.y0, fill: fill, class: "op-lane-edge" }));
       var lh = ln.name_pt * 1.2, top = (ln.y0 + ln.y1) / 2 - (ln.lines.length - 1) * lh / 2;
+      // as many lines as the name needs (ADR-0545: never abbreviated), each held to its cell
       ln.lines.forEach(function (line, i) {
-        svg.appendChild(el("text", { x: L.lane_col_x0 + 7, y: top + i * lh + ln.name_pt * 0.35, class: "op-lane-name", style: "font-size:" + ln.name_pt + "px" }, line));
+        fits.push([svg.appendChild(el("text", { x: L.lane_col_x0 + 7, y: top + i * lh + ln.name_pt * 0.35, class: "op-lane-name", style: "font-size:" + ln.name_pt + "px" }, line)), L.lane_col_x1 - L.lane_col_x0 - 8]);
       });
     });
     var barH = L.bar_h, ms = L.ms;
@@ -71,12 +137,12 @@
         g.appendChild(el("rect", { x: p.x0, y: p.y - barH / 2, width: p.x1 - p.x0, height: barH, rx: 1.2, fill: fill, class: "op-bar" }));
       }
       if (p.done && p.done_x !== null) doneBadge(g, p.done_x, p.y, p.done_r);
-      g.appendChild(el("text", { x: p.label_x, y: p.y + L.label_pt * 0.35, "text-anchor": p.label_anchor, class: "op-label" + (p.inside ? " op-label-in" : ""), style: "font-size:" + L.label_pt + "px" + (p.inside ? "" : ";stroke-width:" + 0.42 * L.label_pt + "px") }, p.label)); // haloed in the slide's ground (ADR-0543)
+      label(g, L, fits, p, p.label_x);
       svg.appendChild(g);
     });
     // ── today: the tool-wide DD marker, plus the one-pager's own dated caption ──
     if (L.today_x !== null && window.SFGantt && SFGantt.dataDateLine) {
-      SFGantt.dataDateLine(svg, { x: L.today_x, top: L.year_y0, bottom: L.lanes_y1, iso: L.today_iso });
+      slideMarker(SFGantt.dataDateLine(svg, { x: L.today_x, top: L.year_y0, bottom: L.lanes_y1, iso: L.today_iso }), L.year_y0, L.lanes_y1, L.today_gaps);
       svg.appendChild(el("text", { x: L.today_label_x, y: L.today_label_y, "text-anchor": L.today_label_anchor, class: "op-today" }, L.today_label));
     }
     // ── legend ──
@@ -87,7 +153,8 @@
       else if (e.kind === "milestone") g.appendChild(el("polygon", { points: (e.x + 5) + "," + (cy - 3.5) + " " + (e.x + 8.5) + "," + cy + " " + (e.x + 5) + "," + (cy + 3.5) + " " + (e.x + 1.5) + "," + cy, class: "op-legend-ms" }));
       else if (e.kind === "today") g.appendChild(el("line", { x1: e.x + 5, y1: cy - 4, x2: e.x + 5, y2: cy + 4, class: "op-legend-today" }));
       else if (e.kind !== "link") g.appendChild(el("rect", { x: e.x, y: cy - 3, width: 10, height: 6, rx: 1, fill: laneVar(e.color), class: "op-legend-lane" })); // "link": onepager_links.js
-      g.appendChild(el("text", { x: e.x + 13, y: e.y, class: "op-legend-text", style: "font-size:" + L.legend_pt + "px" }, e.label));
+      // the entry's cell: from its text's start to the next entry's symbol
+      fits.push([g.appendChild(el("text", { x: e.x + 13, y: e.y, class: "op-legend-text", style: "font-size:" + L.legend_pt + "px" }, e.label)), e.w - 13]);
       svg.appendChild(g);
     });
     svg.appendChild(el("line", { x1: L.lane_col_x0, y1: L.legend_y0, x2: L.x1, y2: L.legend_y0, class: "op-header-line" }));
@@ -102,6 +169,8 @@
     }
     host.textContent = "";
     host.appendChild(svg);
+    fitAll(fits);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (svg.isConnected) fitAll(fits); });
     return svg;
   }
 

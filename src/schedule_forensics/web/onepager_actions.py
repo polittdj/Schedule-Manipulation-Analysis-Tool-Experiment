@@ -510,6 +510,25 @@ _TEMPLATE_HEAD = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Comp
 _LEGACY_HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
 
 
+def _from_shapes(page: str) -> str:
+    """What a restore from a deck's SHAPES says it could not bring back (ADR-0544; reworded
+    for ADR-0545). A shape's alt text names its row — swimlane, item, dates, completion, and
+    since ADR-0545 its Unique ID and, on a Compare slide, the name and swimlane a renamed or
+    moved task had — so the sentence names only what NO shape carries: a row the slide did not
+    draw (skipped by the reader, outside the date window, or past what one slide holds), the
+    risk register, and on a Compare slide the PRIOR list's Complete column (a ghost says where
+    the task was, never whether it was done)."""
+    rows = "rows the slide left off (skipped, outside its window, or past what one slide holds)"
+    if page == "compare":
+        lost = f"{rows}, the risk register and the PRIOR list's Complete column"
+    else:
+        lost = f"{rows} and the risk register"
+    return (
+        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is "
+        f"not restored: {lost}."
+    )
+
+
 def restore_export(
     st: OnePagerSession, page: str, filename: str | None, data: bytes, *, max_bytes: int
 ) -> Restored | str:
@@ -535,14 +554,7 @@ def restore_export(
             elif deck.items:
                 payload = _payload_from_deck(deck.settings or {}, deck.items, page, name)
                 got = restore_payload(st, payload, risks_reader=parse_risk_workbook)
-                return Restored(
-                    got.page,
-                    got.message
-                    + " Rebuilt from the deck's shapes — its record was gone — so rows the slide "
-                    "left off (skipped, or outside its window) and the risk register are not "
-                    "carried.",
-                    got.counts,
-                )
+                return Restored(got.page, got.message + _from_shapes(got.page), got.counts)
             else:
                 return _NOT_AN_EXPORT
         elif kind == "xlsx":

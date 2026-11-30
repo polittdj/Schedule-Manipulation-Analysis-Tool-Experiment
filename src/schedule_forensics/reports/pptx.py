@@ -34,6 +34,20 @@ A risk (``Placed.kind == "risk"``) is an upward triangle — DrawingML's ``trian
 points up — filled in its probability's colour (:data:`RISK_COLORS`) with the slide-white
 outline every item has, and its impact text after the label in that colour, exactly as the
 Compare slide paints a delta; the legend's ``risk-*`` kinds are the same triangle, small.
+
+**The page's space (ADR-0545).** The layout says how the title and the subtitle are set (their
+size and, when they wrap, their lines), gives a swimlane name as many lines as it needs, puts a
+label that fits nowhere beside its shape on rows of its own (``lines``), and names the spans
+where the data-date line would cross a label (``today_gaps``) — the line is drawn between them.
+A text box is the CELL the layout reserved (a label's ``label_w``, a legend entry's ``w - 13``,
+the name column less its insets), centred on the line(s) the layout placed — a centred run's
+baseline 0.35 em under its box's centre, the rule every painter shares. (LibreOffice sets
+Calibri's twin 0.40 em under it — 0.05 em lower, measured on every text of eight rendered
+decks; where PowerPoint itself sets it is UNVERIFIED here.) The footer's source line is fitted
+beside the read-me (:func:`fit_footer`), never run under it. Rows a slide could not hold
+(``left_off``) are named in the deck's speaker NOTES — a notes page PowerPoint shows under the
+slide — and only then does the package gain its notes parts: a deck that leaves nothing off is
+the sixteen parts it always was.
 """
 
 from __future__ import annotations
@@ -44,8 +58,17 @@ import re
 import zipfile
 from collections.abc import Mapping
 
-from schedule_forensics.reports.onepager import Layout
-from schedule_forensics.reports.onepager_compare import CompareLayout
+from schedule_forensics.reports import onepager_metrics as om
+from schedule_forensics.reports.onepager import (
+    SUB_EXPORT_F,
+    TITLE_EXPORT_F,
+    Lane,
+    Layout,
+    LegendEntry,
+    Placed,
+    wrap_lines,
+)
+from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 
 _EMU_PER_PT = 12700
@@ -464,7 +487,44 @@ class _Slide:
         """One paragraph of several runs — ``(text, colour, bold)`` each — so a label can carry
         its calendar-day delta in the slip or pull-in colour beside the item's own name.
         ``glow`` gives every run the slide-white text glow (:data:`_GLOW`)."""
-        body = "".join(_run(t, size_pt, c, b, glow) for t, c, b in runs)
+        self.paragraphs(
+            x,
+            y,
+            w,
+            h,
+            [runs],
+            size_pt,
+            align=align,
+            anchor=anchor,
+            glow=glow,
+            name=name,
+            descr=descr,
+        )
+
+    def paragraphs(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        paras: list[list[tuple[str, str, bool]]],
+        size_pt: float,
+        *,
+        align: str = "l",
+        anchor: str = "ctr",
+        glow: bool = False,
+        name: str,
+        descr: str = "",
+    ) -> None:
+        """One text box of several paragraphs, each of several ``(text, colour, bold)`` runs —
+        a label the layout set on rows of its own (ADR-0545) is one paragraph per line, its
+        impact or delta run after the LAST line's text."""
+        body = "".join(
+            f'<a:p><a:pPr algn="{align}"/>'
+            + "".join(_run(t, size_pt, c, b, glow) for t, c, b in runs)
+            + "</a:p>"
+            for runs in paras
+        )
         self.parts.append(
             f"<p:sp><p:nvSpPr>{self._cnv(name, descr)}"
             '<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>'
@@ -472,8 +532,7 @@ class _Slide:
             f'<a:ext cx="{_emu(w)}" cy="{_emu(h)}"/></a:xfrm>'
             '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
             f'<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" '
-            f'anchor="{anchor}"/><a:lstStyle/><a:p><a:pPr algn="{align}"/>{body}</a:p>'
-            "</p:txBody></p:sp>"
+            f'anchor="{anchor}"/><a:lstStyle/>{body}</p:txBody></p:sp>'
         )
 
     def vline(
@@ -612,25 +671,41 @@ class _Slide:
         )
 
 
-def _package(slide: _Slide, product: str = PRODUCT, payload: bytes | None = None) -> bytes:
+def _package(
+    slide: _Slide,
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    notes: list[str] | None = None,
+) -> bytes:
     """The zip. With ``payload`` (ADR-0544) three parts join the sixteen — the custom XML item,
     its properties, its rels — plus the item's content-type Override and the presentation's
-    relationship to it; without one, exactly the sixteen parts written before, byte for byte."""
+    relationship to it. With ``notes`` (ADR-0545: the rows a slide left off, one paragraph each)
+    four more join — a notes master, its theme, the slide's notes page and their rels — with
+    their Overrides, the presentation's ``notesMasterIdLst`` and the slide's relationship to its
+    notes. Without either, exactly the sixteen parts written before, byte for byte."""
     carrying = payload is not None
-    content_types = (
-        _CONTENT_TYPES.replace("</Types>", _CUSTOM_XML_OVERRIDE + "</Types>")
-        if carrying
-        else _CONTENT_TYPES
-    )
-    presentation_rels = (
-        _rels([*_PRESENTATION_REL_PAIRS, _CUSTOM_XML_REL]) if carrying else _PRESENTATION_RELS
-    )
+    noted = bool(notes)
+    content_types = _CONTENT_TYPES
+    for extra, wanted in ((_CUSTOM_XML_OVERRIDE, carrying), (_NOTES_OVERRIDES, noted)):
+        if wanted:
+            content_types = content_types.replace("</Types>", extra + "</Types>")
+    pres_pairs = [*_PRESENTATION_REL_PAIRS, *([_CUSTOM_XML_REL] if carrying else [])]
+    presentation = _PRESENTATION
+    if noted:
+        # CT_Presentation is a sequence: the notes master list follows the slide master list
+        pres_pairs.append(_NOTES_MASTER_REL)
+        presentation = presentation.replace(
+            "</p:sldMasterIdLst>",
+            "</p:sldMasterIdLst><p:notesMasterIdLst>"
+            f'<p:notesMasterId r:id="rId{len(pres_pairs)}"/></p:notesMasterIdLst>',
+        )
+    presentation_rels = _rels(pres_pairs) if carrying or noted else _PRESENTATION_RELS
     parts = [
         ("[Content_Types].xml", content_types),
         ("_rels/.rels", _ROOT_RELS),
         ("docProps/core.xml", _core(product)),
         ("docProps/app.xml", _app(product)),
-        ("ppt/presentation.xml", _PRESENTATION),
+        ("ppt/presentation.xml", presentation),
         ("ppt/_rels/presentation.xml.rels", presentation_rels),
         ("ppt/theme/theme1.xml", _THEME),
         ("ppt/presProps.xml", _PRES_PROPS),
@@ -641,13 +716,21 @@ def _package(slide: _Slide, product: str = PRODUCT, payload: bytes | None = None
         ("ppt/slideLayouts/slideLayout1.xml", _LAYOUT_PART),
         ("ppt/slideLayouts/_rels/slideLayout1.xml.rels", _LAYOUT_RELS),
         ("ppt/slides/slide1.xml", slide.xml()),
-        ("ppt/slides/_rels/slide1.xml.rels", _SLIDE_RELS),
+        ("ppt/slides/_rels/slide1.xml.rels", _SLIDE_NOTES_RELS if noted else _SLIDE_RELS),
     ]
     if payload is not None:
         parts += [
             ("customXml/item1.xml", _custom_xml_item(payload)),
             ("customXml/itemProps1.xml", _CUSTOM_XML_PROPS),
             ("customXml/_rels/item1.xml.rels", _CUSTOM_XML_ITEM_RELS),
+        ]
+    if notes:
+        parts += [
+            ("ppt/notesMasters/notesMaster1.xml", _NOTES_MASTER),
+            ("ppt/notesMasters/_rels/notesMaster1.xml.rels", _NOTES_MASTER_RELS),
+            ("ppt/theme/theme2.xml", _THEME),
+            ("ppt/notesSlides/notesSlide1.xml", _notes_slide(notes)),
+            ("ppt/notesSlides/_rels/notesSlide1.xml.rels", _NOTES_SLIDE_RELS),
         ]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -722,6 +805,14 @@ def _item_descr(carrying: bool, **fields: object) -> str:
     return ITEM_DESCR + json.dumps(fields, sort_keys=True) if carrying else ""
 
 
+def _ids(**fields: str) -> dict[str, str]:
+    """The identity facts an item record carries ONLY when the row has them (ADR-0545): its
+    Unique ID (``uid``) and, on the Compare slide, the name and swimlane a pair matched by id
+    had in the prior list (``prior_name`` / ``prior_lane``). A list without the column writes
+    none of the three keys, so its deck's alt text is what it always was."""
+    return {key: value for key, value in fields.items() if value}
+
+
 def _risk_color(prob: str) -> str:
     return RISK_COLORS.get(prob, RISK_COLORS["unknown"])
 
@@ -755,6 +846,354 @@ def _risk_legend(s: _Slide, kind: str, x: float, cy: float) -> None:
 _RISK_READ_ME = " · triangles = risks (colour = probability)"
 
 
+def timeline_read_me(risks: bool) -> str:
+    """The Timeline slide's read-me line (both exporters)."""
+    return (
+        "Timeline: months and years · bars = activities · diamonds = milestones · "
+        "red line = data date" + (_RISK_READ_ME if risks else "")
+    )
+
+
+def compare_read_me(status_label: str, risks: bool) -> str:
+    """The Compare slide's read-me line (both exporters). ADR-0545: it no longer promises a
+    ``(±N cal d)`` run beside the arrow — the variance is written in the CHANGE SUMMARY — and
+    it names the status column the lists USED (``column F`` with a Unique-ID column, ``column
+    E`` without, ``the status column`` when the two lists differ; it used to say ``col. D``
+    whatever the sheet), or no column when neither list has one."""
+    check = f"check = complete ({status_label})" if status_label else "check = complete"
+    return (
+        "Solid = current (unchanged: once) · ghost = prior · arrow = finish moved · "
+        f"{check} · red line = data date" + (_RISK_READ_ME if risks else "")
+    )
+
+
+# ── the page's space (ADR-0545): boxes that hold their text where the layout put it ───────────
+
+#: A centred run's baseline sits this far under its centre line, in em — every painter's rule
+#: (``y + 0.35 * size``), and where Calibri's own single-spaced line puts it (0.342 em).
+_BASE_F = 0.35
+#: The line pitch the layouts assume for a wrapped title, subtitle, swimlane name or label —
+#: and the height a text box gives each of its lines. (Calibri's own single-spaced line is
+#: 1.2207 em: a block of N lines is N x 0.02 em taller than the layout's, about its centre.)
+_PITCH = 1.2
+#: The footer row under the legend: the size the read-me and the source line are set at, the
+#: smallest the source line steps down to before it wraps, its steps, and the clear space kept
+#: between the two; then how far above the slide's bottom edge one line of it is centred, and
+#: two lines.
+FOOT_PT, FOOT_MIN, FOOT_STEP, FOOT_GAP = 5.5, 3.5, 0.25, 8.0
+_FOOT_UP = (14.0, 13.4)
+
+
+def _box(centre: float, lines: int, size_pt: float, cell_h: float = 0.0) -> tuple[float, float]:
+    """``(y, height)`` of a text box centred on ``centre``: the cell's own height, or its
+    ``lines`` at the layout's pitch when that is more. What places the text is the CENTRE: a
+    renderer centres a block on its box whatever the box's height (LibreOffice was rendered
+    with boxes a quarter of their text's height for ADR-0545: every line landed where it lands
+    in a roomy box), so the height only says what an editor selects."""
+    h = max(cell_h, lines * _PITCH * size_pt)
+    return centre - h / 2, h
+
+
+def _block_centre(first: float, lines: int, size_pt: float) -> float:
+    """The centre of a block of ``lines`` lines whose FIRST line is centred on ``first``."""
+    return first + (lines - 1) * _PITCH * size_pt / 2
+
+
+def header_blocks(
+    lay: Layout | CompareLayout, right: float
+) -> list[tuple[str, list[str], float, float, float, float]]:
+    """The Title and the Subtitle as the layout FITTED them (ADR-0545), each as ``(name, lines,
+    size, y, width, height)`` of its text box at ``lane_col_x0``: the layout's lines (joined,
+    the whole text) at the layout's size times the exports' own scale (16 / 15 and 7.5 / 6.2 —
+    the layout verified the fit at both), line ``j`` on the baseline ``title_y + j * 1.2 *
+    size``, in a box as wide as the header (out to ``right``). A layout built by hand carries no
+    lines: the whole string is one."""
+    width = right - lay.lane_col_x0
+    out = []
+    for name, lines, whole, pt, y0 in (
+        ("Title", lay.title_lines, lay.title, lay.title_pt * TITLE_EXPORT_F, lay.title_y),
+        ("Subtitle", lay.subtitle_lines, lay.subtitle, lay.sub_pt * SUB_EXPORT_F, lay.sub_y),
+    ):
+        if name == "Subtitle" and not lay.subtitle:
+            continue
+        text = list(lines) or [whole]
+        y, h = _box(_block_centre(y0 - _BASE_F * pt, len(text), pt), len(text), pt)
+        out.append((name, text, pt, y, width, h))
+    return out
+
+
+def lane_name_box(lay: Layout | CompareLayout, lane: Lane) -> tuple[float, float, float, float]:
+    """A swimlane name's text box ``(x, y, width, height)``: its CELL in the name column — 7 pt
+    in, 1 pt short of the column's edge — centred on the band (the band's own height: the
+    layout gives a swimlane the rows its name's lines need)."""
+    y, h = _box((lane.y0 + lane.y1) / 2, len(lane.lines), lane.name_pt, lane.y1 - lane.y0)
+    return lay.lane_col_x0 + 7, y, lay.lane_col_x1 - lay.lane_col_x0 - 8, h
+
+
+def label_block(
+    lay: Layout | CompareLayout, p: Placed | PlacedCompare
+) -> tuple[list[str], str, float, float, float, float]:
+    """An item's label as ``(lines, align, x, y, width, height)`` of its text box: ONE run on
+    the item's own row — or, when the layout set it on rows of its own under the shape
+    (``lines``, ADR-0545), those lines, left-aligned at ``label_x``, the first centred on
+    ``label_y``. The box is as wide as the layout reserved (``label_w``); a label that runs
+    LEFT of its anchor ends where the layout says, short of a tag when the row has one."""
+    own = bool(p.lines)
+    lines = list(p.lines) if own else [p.label]
+    first = p.y if p.label_y is None else p.label_y
+    pt = lay.label_pt
+    cell_h = lay.row_h if len(lines) == 1 else 0.0
+    y, h = _box(_block_centre(first, len(lines), pt), len(lines), pt, cell_h)
+    if own or p.inside or p.label_anchor == "start":
+        return lines, "l", p.label_x, y, p.label_w, h
+    tag = p.badge_w + 2 if isinstance(p, PlacedCompare) and p.badge else 0.0
+    return lines, "r", p.label_x - tag - p.label_w, y, p.label_w, h
+
+
+def legend_text_box(e: LegendEntry, pt: float) -> tuple[float, float, float, float]:
+    """A legend entry's text box ``(x, y, width, height)``: from the text's start to the next
+    entry's symbol (``w`` is the whole entry), its one line's baseline on ``e.y``."""
+    y, h = _box(e.y - _BASE_F * pt, 1, pt, pt + 4)
+    return e.x + 13, y, e.w - 13, h
+
+
+def caption_box(lay: Layout | CompareLayout) -> tuple[float, float, float, float, str]:
+    """The data-date caption's text box ``(x, y, width, height)`` and its alignment: its one
+    6-pt line's baseline ON the layout's ``today_label_y``. (Its box was centred 2 pt above
+    that, which set the PDF's line 0.16 pt low — and the layout leaves a tenth of a point
+    between the caption and the legend's symbols: poppler found it 0.06 pt into one.)"""
+    y, h = _box(lay.today_label_y - _BASE_F * 6, 1, 6, 8)
+    if lay.today_label_anchor == "start":
+        return lay.today_label_x, y, 90, h, "l"
+    return lay.today_label_x - 90, y, 90, h, "r"
+
+
+def today_segments(lay: Layout | CompareLayout) -> list[tuple[float, float]]:
+    """The data-date line as the y-spans it is DRAWN over: from the year band to the last
+    swimlane, less the layout's ``today_gaps`` — the spans where it would cross a label, a tag
+    or a timescale label (ADR-0545; it used to be painted over them). No gap: the whole line."""
+    bottom = lay.lanes_y1
+    out: list[tuple[float, float]] = []
+    y = lay.year_y0
+    for gap in [*lay.today_gaps, (bottom, bottom)]:
+        stop = min(gap[0], bottom)
+        if stop - y > 0.01:
+            out.append((y, stop))
+        y = max(y, min(gap[1], bottom))
+    return out
+
+
+def fit_footer(source: str, read_me: str, width: float) -> tuple[list[str], float, float]:
+    """The source line fitted BESIDE the read-me (ADR-0545) — ``(lines, size, cell width)``.
+
+    The two shared the footer row as two fixed boxes, and a source line naming two long files
+    ran on under the read-me (the deck) or was squeezed to half its width (the PDF). The read-me
+    keeps the row's right end at :data:`FOOT_PT`; the source line has the rest of the row, less
+    :data:`FOOT_GAP`: at that size when it fits, then smaller down to :data:`FOOT_MIN`, then
+    wrapped — nothing is cut. Widths are Helvetica's: the PDF's own face, and wider than the
+    deck's Calibri, so what fits the one fits the other."""
+
+    def wide(text: str, pt: float) -> float:
+        return om.text_width(text, pt, om.HELVETICA)
+
+    cell = max(1.0, width - wide(read_me, FOOT_PT) - FOOT_GAP)
+    pt = FOOT_PT
+    while pt - FOOT_STEP >= FOOT_MIN - 1e-9 and wide(source, pt) > cell:
+        pt -= FOOT_STEP
+    if wide(source, pt) <= cell:
+        return [source], pt, cell
+    return wrap_lines(source, cell, lambda s: wide(s, pt)) or [source], pt, cell
+
+
+def footer_boxes(
+    lay: Layout | CompareLayout, source: str, read_me: str, right: float
+) -> tuple[tuple[list[str], float, float, float, float, float], tuple[float, float, float, float]]:
+    """The footer's two text boxes: the source line as ``(lines, size, x, y, width, height)``
+    and the read-me as ``(x, y, width, height)``, right-aligned to ``right``."""
+    lines, pt, cell = fit_footer(source, read_me, right - lay.lane_col_x0)
+    up = _FOOT_UP[0] if len(lines) == 1 else _FOOT_UP[1]
+    y, h = _box(lay.h - up, len(lines), pt, 8.0 if len(lines) == 1 else 0.0)
+    read_w = right - lay.lane_col_x0 - cell - FOOT_GAP
+    return (lines, pt, lay.lane_col_x0, y, cell, h), (right - read_w, lay.h - 18, read_w, 8.0)
+
+
+def left_off_text(lay: Layout | CompareLayout) -> list[str]:
+    """What an export says OFF the slide about the rows the slide could not hold (ADR-0545,
+    capacity): one sentence, then every such row by name, one per line — the deck's speaker
+    notes, and the PDF's page after the slide. ``[]`` when the slide holds its whole list."""
+    rows = list(lay.left_off)
+    if not rows:
+        return []
+    n = len(rows)
+    return [
+        f"{n} row{'s' if n != 1 else ''} {'are' if n != 1 else 'is'} left off this slide: it "
+        "cannot hold more at the smallest size. Every row is still in the data and in the "
+        "Excel export.",
+        *rows,
+    ]
+
+
+# ── the notes page (ADR-0545): written ONLY for a slide that leaves rows off ──────────────────
+
+_NOTES_OVERRIDES = (
+    f'<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="{_CT_BASE}'
+    'presentationml.notesMaster+xml"/>'
+    f'<Override PartName="/ppt/notesSlides/notesSlide1.xml" ContentType="{_CT_BASE}'
+    'presentationml.notesSlide+xml"/>'
+    f'<Override PartName="/ppt/theme/theme2.xml" ContentType="{_CT_BASE}theme+xml"/>'
+)
+_NOTES_MASTER_REL = ("notesMaster", "notesMasters/notesMaster1.xml")
+#: A notes master relates to a theme part OF ITS OWN (every PowerPoint-authored package gives
+#: each master one), so the slide's theme is written a second time as ``theme2.xml``.
+_NOTES_MASTER_RELS = _rels([("theme", "../theme/theme2.xml")])
+_NOTES_SLIDE_RELS = _rels(
+    [("notesMaster", "../notesMasters/notesMaster1.xml"), ("slide", "../slides/slide1.xml")]
+)
+_SLIDE_NOTES_RELS = _rels(
+    [
+        ("slideLayout", "../slideLayouts/slideLayout1.xml"),
+        ("notesSlide", "../notesSlides/notesSlide1.xml"),
+    ]
+)
+
+
+def _notes_ph(ident: int, name: str, ph: str, locks: str, body: str) -> str:
+    """One placeholder shape of a notes master or a notes page."""
+    return (
+        f'<p:sp><p:nvSpPr><p:cNvPr id="{ident}" name="{name}"/>'
+        f"<p:cNvSpPr><a:spLocks {locks}/></p:cNvSpPr><p:nvPr>{ph}</p:nvPr></p:nvSpPr>{body}</p:sp>"
+    )
+
+
+_IMG_LOCKS = 'noGrp="1" noRot="1" noChangeAspect="1"'
+#: The notes master: a portrait page (``notesSz``, 7.5 x 10 in) with the slide's picture in
+#: its upper half and the notes' text under it — the two placeholders a notes page fills.
+_NOTES_MASTER = (
+    _XML + f'<p:notesMaster {_NS}><p:cSld><p:bg><p:bgRef idx="1001">'
+    '<a:schemeClr val="bg1"/></p:bgRef></p:bg>'
+    f"<p:spTree>{_EMPTY_TREE}"
+    + _notes_ph(
+        2,
+        "Slide Image Placeholder 1",
+        '<p:ph type="sldImg" idx="2"/>',
+        _IMG_LOCKS,
+        '<p:spPr><a:xfrm><a:off x="685800" y="1143000"/><a:ext cx="5486400" cy="3086100"/>'
+        '</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/>'
+        '<a:ln w="12700"><a:solidFill><a:prstClr val="black"/></a:solidFill></a:ln></p:spPr>',
+    )
+    + _notes_ph(
+        3,
+        "Notes Placeholder 2",
+        '<p:ph type="body" sz="quarter" idx="3"/>',
+        'noGrp="1"',
+        '<p:spPr><a:xfrm><a:off x="685800" y="4400550"/><a:ext cx="5486400" cy="3600450"/>'
+        '</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>'
+        '<p:txBody><a:bodyPr vert="horz" lIns="91440" tIns="45720" rIns="91440" bIns="45720" '
+        'rtlCol="0"/><a:lstStyle/><a:p><a:pPr lvl="0"/><a:r><a:rPr lang="en-US"/>'
+        "<a:t>Click to edit Master text styles</a:t></a:r></a:p></p:txBody>",
+    )
+    + "</p:spTree></p:cSld>"
+    '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" '
+    'accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" '
+    'folHlink="folHlink"/>'
+    '<p:notesStyle><a:lvl1pPr marL="0" algn="l" defTabSz="914400" rtl="0" eaLnBrk="1" '
+    'latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1200" kern="1200"><a:solidFill>'
+    '<a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/>'
+    '<a:cs typeface="+mn-cs"/></a:defRPr></a:lvl1pPr></p:notesStyle></p:notesMaster>'
+)
+
+
+def _notes_slide(lines: list[str]) -> str:
+    """The slide's notes page: the slide's picture, then ``lines`` — one paragraph each."""
+    paras = "".join(
+        f'<a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>{_esc(line)}</a:t></a:r></a:p>'
+        for line in lines
+    )
+    return (
+        _XML
+        + f"<p:notes {_NS}><p:cSld><p:spTree>{_EMPTY_TREE}"
+        + _notes_ph(
+            2, "Slide Image Placeholder 1", '<p:ph type="sldImg"/>', _IMG_LOCKS, "<p:spPr/>"
+        )
+        + _notes_ph(
+            3,
+            "Notes Placeholder 2",
+            '<p:ph type="body" idx="1"/>',
+            'noGrp="1"',
+            f"<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{paras}</p:txBody>",
+        )
+        + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>"
+    )
+
+
+def _header(
+    s: _Slide, lay: Layout | CompareLayout, right: float, settings: Mapping[str, object] | None
+) -> None:
+    """The Title (it carries the settings' alt text) and the Subtitle, as fitted."""
+    for name, lines, pt, y, width, h in header_blocks(lay, right):
+        title = name == "Title"
+        s.text(
+            lay.lane_col_x0,
+            y,
+            width,
+            h,
+            lines,
+            pt,
+            _INK if title else _MUTED,
+            bold=title,
+            name=name,
+            descr=_settings_descr(settings) if title else "",
+        )
+
+
+def _lane_name(s: _Slide, lay: Layout | CompareLayout, lane: Lane) -> None:
+    x, y, w, h = lane_name_box(lay, lane)
+    s.text(x, y, w, h, lane.lines, lane.name_pt, _INK, bold=True, name=f"Lane name: {lane.name}")
+
+
+def _label(
+    s: _Slide,
+    lay: Layout | CompareLayout,
+    p: Placed | PlacedCompare,
+    extra: tuple[str, str] | None,
+) -> None:
+    """An item's label (:func:`label_block`) — white and bold inside its bar, glowing outside
+    it — with ``extra`` (``(text, colour)``: a risk's impact, a delta) as a bold run after the
+    LAST line."""
+    lines, align, x, y, w, h = label_block(lay, p)
+    ink = _WHITE if p.inside else _INK
+    paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
+    if extra is not None:
+        paras[-1].append((" " + extra[0], extra[1], True))
+    s.paragraphs(
+        x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
+    )
+
+
+def _today(s: _Slide, lay: Layout | CompareLayout) -> None:
+    """The data-date line — broken where the layout says it would cross a label, the pieces
+    grouped as ONE object named ``Data date`` — and its caption."""
+    if lay.today_x is None:
+        return
+    spans = today_segments(lay)
+    start = len(s.parts)
+    for a, b in spans:
+        s.vline(lay.today_x, a, b, _TODAY, 1.5, name="Data date")
+    if len(spans) > 1:
+        s.group(start, "Data date")
+    x, y, w, h, align = caption_box(lay)
+    s.text(x, y, w, h, [lay.today_label], 6, _TODAY, bold=True, align=align, name="Data date label")
+
+
+def _footer(
+    s: _Slide, lay: Layout | CompareLayout, source: str, read_me: str, right: float
+) -> None:
+    """The source line, fitted beside the read-me (:func:`fit_footer`), and the read-me."""
+    (lines, pt, x, y, w, h), (rx, ry, rw, rh) = footer_boxes(lay, source, read_me, right)
+    s.text(x, y, w, h, lines, pt, _MUTED, name="Source")
+    s.text(rx, ry, rw, rh, [read_me], FOOT_PT, _MUTED, align="r", name="Read-me")
+
+
 def render_onepager_pptx(
     layout: Layout,
     *,
@@ -784,22 +1223,7 @@ def render_onepager_pptx(
         align="ctr",
         name="CUI marking (bottom)",
     )
-    s.text(
-        lay.lane_col_x0,
-        lay.title_y - 15,
-        760,
-        18,
-        [lay.title],
-        16,
-        _INK,
-        bold=True,
-        name="Title",
-        descr=_settings_descr(settings),
-    )
-    if lay.subtitle:
-        s.text(
-            lay.lane_col_x0, lay.sub_y - 8, 760, 10, [lay.subtitle], 7.5, _MUTED, name="Subtitle"
-        )
+    _header(s, lay, lay.x1, settings)
     top, bot = lay.year_y0, lay.lanes_y1
     for band in lay.years:
         s.shape(
@@ -860,17 +1284,7 @@ def render_onepager_pptx(
             lay.lane_col_x0, lane.y0, col_w, h, tint(hue, 0.16), name=f"Lane label: {lane.name}"
         )
         s.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
-        s.text(
-            lay.lane_col_x0 + 7,
-            lane.y0,
-            col_w - 8,
-            h,
-            lane.lines,
-            lane.name_pt,
-            _INK,
-            bold=True,
-            name=f"Lane name: {lane.name}",
-        )
+        _lane_name(s, lay, lane)
     _link_shafts(s, lay.links)  # under every item (ADR-0543)
     risks_drawn = False
     for p in lay.items:
@@ -888,6 +1302,7 @@ def render_onepager_pptx(
             kind=p.kind,
             prob=p.prob,
             impact=p.impact,
+            **_ids(uid=p.uid),
         )
         if p.kind == "risk":
             risks_drawn = True
@@ -920,91 +1335,12 @@ def render_onepager_pptx(
             )
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
-        box_w, box_y = p.label_w + 4, p.y - lay.row_h / 2
-        if p.kind == "risk" and p.impact:
-            # the label with its impact after it in the probability's colour — the Compare
-            # slide's delta run, in the Timeline's own ink (a risk is never inside a bar)
-            runs: list[tuple[str, str, bool]] = [
-                (p.label, _INK, False),
-                (" " + p.impact, _risk_color(p.prob), True),
-            ]
-            at_end = p.label_anchor != "start"
-            s.text_runs(
-                p.label_x - box_w if at_end else p.label_x,
-                box_y,
-                box_w,
-                lay.row_h,
-                runs,
-                lay.label_pt,
-                align="r" if at_end else "l",
-                glow=True,
-                name=f"Label: {p.name}",
-            )
-        elif p.inside:
-            s.text(
-                p.label_x,
-                box_y,
-                box_w,
-                lay.row_h,
-                [p.label],
-                lay.label_pt,
-                _WHITE,
-                bold=True,
-                name=f"Label: {p.name}",
-            )
-        elif p.label_anchor == "start":
-            s.text(
-                p.label_x,
-                box_y,
-                box_w,
-                lay.row_h,
-                [p.label],
-                lay.label_pt,
-                _INK,
-                glow=True,
-                name=f"Label: {p.name}",
-            )
-        else:
-            s.text(
-                p.label_x - box_w,
-                box_y,
-                box_w,
-                lay.row_h,
-                [p.label],
-                lay.label_pt,
-                _INK,
-                align="r",
-                glow=True,
-                name=f"Label: {p.name}",
-            )
+        # a risk's impact follows its label in the probability's colour — the Compare slide's
+        # delta run, in the Timeline's own ink (a risk is never inside a bar)
+        impact = p.kind == "risk" and p.impact
+        _label(s, lay, p, (p.impact, _risk_color(p.prob)) if impact else None)
     _link_heads(s, lay.links)  # over every item, under the data-date line (ADR-0543)
-    if lay.today_x is not None:
-        s.vline(lay.today_x, top, bot, _TODAY, 1.5, name="Data date")
-        if lay.today_label_anchor == "start":
-            s.text(
-                lay.today_label_x,
-                lay.today_label_y - 6,
-                90,
-                8,
-                [lay.today_label],
-                6,
-                _TODAY,
-                bold=True,
-                name="Data date label",
-            )
-        else:
-            s.text(
-                lay.today_label_x - 90,
-                lay.today_label_y - 6,
-                90,
-                8,
-                [lay.today_label],
-                6,
-                _TODAY,
-                bold=True,
-                align="r",
-                name="Data date label",
-            )
+    _today(s, lay)
     s.hline(lay.lane_col_x0, lay.x1, lay.legend_y0, _LINE, 0.7, name="Legend line")
     lp = lay.legend_pt
     for e in lay.legend:
@@ -1037,25 +1373,9 @@ def render_onepager_pptx(
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
-        s.text(
-            e.x + 13, e.y - lp - 2, e.w, lp + 4, [e.label], lp, _INK, name=f"Legend text: {e.label}"
-        )
-    s.text(lay.lane_col_x0, lay.h - 18, 500, 8, [source], 5.5, _MUTED, name="Source")
-    s.text(
-        lay.x1 - 300,
-        lay.h - 18,
-        300,
-        8,
-        [
-            "Timeline: months and years · bars = activities · diamonds = milestones · "
-            "red line = data date" + (_RISK_READ_ME if risks_drawn else "")
-        ],
-        5.5,
-        _MUTED,
-        align="r",
-        name="Read-me",
-    )
-    return _package(s, product, payload)
+        s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
+    _footer(s, lay, source, timeline_read_me(risks_drawn), lay.x1)
+    return _package(s, product, payload, left_off_text(lay))
 
 
 # ── the One-Pager COMPARE slide (ADR-0465) ────────────────────────────────────────────────────
@@ -1117,22 +1437,7 @@ def render_onepager_compare_pptx(
         align="ctr",
         name="CUI marking (bottom)",
     )
-    s.text(
-        lay.lane_col_x0,
-        lay.title_y - 15,
-        760,
-        18,
-        [lay.title],
-        16,
-        _INK,
-        bold=True,
-        name="Title",
-        descr=_settings_descr(settings),
-    )
-    if lay.subtitle:
-        s.text(
-            lay.lane_col_x0, lay.sub_y - 8, 900, 10, [lay.subtitle], 7.5, _MUTED, name="Subtitle"
-        )
+    _header(s, lay, lay.summary_x1, settings)
     top, bot = lay.year_y0, lay.lanes_y1
     for band in lay.years:
         s.shape(
@@ -1204,17 +1509,7 @@ def render_onepager_compare_pptx(
             lay.lane_col_x0, lane.y0, col_w, h, tint(hue, 0.16), name=f"Lane label: {lane.name}"
         )
         s.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
-        s.text(
-            lay.lane_col_x0 + 7,
-            lane.y0,
-            col_w - 8,
-            h,
-            lane.lines,
-            lane.name_pt,
-            _INK,
-            bold=True,
-            name=f"Lane name: {lane.name}",
-        )
+        _lane_name(s, lay, lane)
     for box in lay.summaries:
         hue = LANE_PALETTE[lay.lanes[box.lane].color % len(LANE_PALETTE)]
         s.shape(
@@ -1225,10 +1520,11 @@ def render_onepager_compare_pptx(
             tint(hue, 0.10),
             name=f"Summary: {lay.lanes[box.lane].name}",
         )
+        # the strip's cell: 2.5 pt clear of each edge of its box (the page's own squeeze width)
         s.text(
             box.x0 + 2.5,
             box.y0,
-            box.x1 - box.x0 - 4,
+            box.x1 - box.x0 - 5,
             box.y1 - box.y0,
             box.lines,
             box.pt,
@@ -1240,6 +1536,10 @@ def render_onepager_compare_pptx(
     for p in lay.items:
         hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
         lane_name = lay.lanes[p.lane].name
+        # the row's Unique ID and, for a pair matched by it, what the task WAS called and where
+        # it sat (ADR-0545) — on both of its shapes' records, so a deck whose record was
+        # stripped rebuilds the PRIOR row under its own name and swimlane
+        ids = _ids(uid=p.uid, prior_name=p.prior_name, prior_lane=p.prior_lane)
         if p.ghost_x0 is not None and p.ghost_x1 is not None:
             # the PRIOR list's row: its dates; its completion is not on this layout (column
             # D's check is the CURRENT list's), so ``None`` — never a guess
@@ -1256,6 +1556,7 @@ def render_onepager_compare_pptx(
                 kind=p.kind,
                 prob=p.prob,
                 impact=p.impact,
+                **ids,
             )
             if p.ghost_milestone:
                 gms = p.ghost_ms or lay.ms
@@ -1310,6 +1611,7 @@ def render_onepager_compare_pptx(
                 kind=p.kind,
                 prob=p.prob,
                 impact=p.impact,
+                **ids,
             )
             if p.kind == "risk":
                 risks_drawn = True
@@ -1343,40 +1645,15 @@ def render_onepager_compare_pptx(
                 )
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
-        delta_color = (
-            _risk_color(p.prob)
-            if p.kind == "risk"
-            else {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
-        )
-        ink = _WHITE if p.inside else _INK
-        runs: list[tuple[str, str, bool]] = [(p.label, ink, bool(p.inside))]
-        if p.delta:
-            runs.append((" " + p.delta, delta_color, True))
-        box_w, box_y = p.label_w + 4, p.y - lay.row_h / 2
-        if p.label_anchor == "end":
-            right = p.label_x - (p.badge_w + 2 if p.badge else 0.0)
-            s.text_runs(
-                right - box_w,
-                box_y,
-                box_w,
-                lay.row_h,
-                runs,
-                lay.label_pt,
-                align="r",
-                glow=not p.inside,
-                name=f"Label: {p.name}",
-            )
+        # the run after the label: a risk's impact in its probability's colour (the layout
+        # carries it in ``impact``; ``delta`` is its older home — the PDF painter reads both the
+        # same way), else a delta in the slip / pull-in colour. Since ADR-0545 the layout leaves
+        # a compared row's ``delta`` blank: the variance is written in the CHANGE SUMMARY.
+        if p.kind == "risk":
+            run, run_color = p.impact or p.delta, _risk_color(p.prob)
         else:
-            s.text_runs(
-                p.label_x,
-                box_y,
-                box_w,
-                lay.row_h,
-                runs,
-                lay.label_pt,
-                glow=not p.inside,
-                name=f"Label: {p.name}",
-            )
+            run, run_color = p.delta, {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
+        _label(s, lay, p, (run, run_color) if run else None)
         if p.badge:
             s.shape(
                 p.badge_x,
@@ -1400,33 +1677,7 @@ def render_onepager_compare_pptx(
                 name=f"Tag text: {p.badge} — {p.name}",
             )
     _link_heads(s, lay.links)  # over every item, under the data-date line (ADR-0543)
-    if lay.today_x is not None:
-        s.vline(lay.today_x, top, bot, _TODAY, 1.5, name="Data date")
-        if lay.today_label_anchor == "start":
-            s.text(
-                lay.today_label_x,
-                lay.today_label_y - 6,
-                90,
-                8,
-                [lay.today_label],
-                6,
-                _TODAY,
-                bold=True,
-                name="Data date label",
-            )
-        else:
-            s.text(
-                lay.today_label_x - 90,
-                lay.today_label_y - 6,
-                90,
-                8,
-                [lay.today_label],
-                6,
-                _TODAY,
-                bold=True,
-                align="r",
-                name="Data date label",
-            )
+    _today(s, lay)
     s.hline(lay.lane_col_x0, lay.summary_x1, lay.legend_y0, _LINE, 0.7, name="Legend line")
     lp = lay.legend_pt
     for e in lay.legend:
@@ -1476,23 +1727,6 @@ def render_onepager_compare_pptx(
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
-        s.text(
-            e.x + 13, e.y - lp - 2, e.w, lp + 4, [e.label], lp, _INK, name=f"Legend text: {e.label}"
-        )
-    s.text(lay.lane_col_x0, lay.h - 18, 520, 8, [source], 5.5, _MUTED, name="Source")
-    s.text(
-        lay.summary_x1 - 380,
-        lay.h - 18,
-        380,
-        8,
-        [
-            "Solid = current (unchanged: once) · ghost = prior · arrow = finish moved "
-            "(\u00b1N cal d) · check = complete (col. D) · red line = data date"
-            + (_RISK_READ_ME if risks_drawn else "")
-        ],
-        5.5,
-        _MUTED,
-        align="r",
-        name="Read-me",
-    )
-    return _package(s, product, payload)
+        s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
+    _footer(s, lay, source, compare_read_me(lay.status_label, risks_drawn), lay.summary_x1)
+    return _package(s, product, payload, left_off_text(lay))

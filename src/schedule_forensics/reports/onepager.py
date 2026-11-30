@@ -1738,10 +1738,17 @@ def place_label(
     x0, x1 = chart
     lw = label_width(label, label_pt) + extra_w
     full = lw + (tag_w + 2 if tag_w else 0.0)
+    # INSIDE its bar a label is set BOLD by the two exporters and the Polaris² pages (white on
+    # the bar's colour), so there it must hold the bolder face too — "the larger wins". Sized
+    # for the regular faces alone, over 850 inside labels of the seeded population were up to
+    # 6 % wider in the PDF than the width reserved for them, held only by its squeeze (measured
+    # by the painter stage, which asserts that no slide of that population needs a squeeze)
+    lw_in = max(lw, om.text_width(label, label_pt, om.HELVETICA_BOLD) + extra_w)
+    full_in = lw_in + (tag_w + 2 if tag_w else 0.0)
     chk = 2 * done_r + DONE_GAP if done_r else 0.0
     bar_w = bar[1] - bar[0] if bar is not None else 0.0
-    if inside_first and bar is not None and not done_r and full + 4 <= bar_w:
-        return LabelSpot("start", bar[0] + 2, left, right, True, None, bar[0] + 4 + lw, lw)
+    if inside_first and bar is not None and not done_r and full_in + 4 <= bar_w:
+        return LabelSpot("start", bar[0] + 2, left, right, True, None, bar[0] + 4 + lw_in, lw_in)
     if right + 3 + chk + full <= x1 + 1:
         lx = right + 3 + chk
         done_x = right + 3 + done_r if done_r else None
@@ -1760,9 +1767,9 @@ def place_label(
         else:
             lead = chk
             done_x = (bar[0] if bar is not None else left) + 2 + done_r
-    if bar is not None and full + 4 + lead <= bar_w:
+    if bar is not None and full_in + 4 + lead <= bar_w:
         lx = bar[0] + 2 + lead
-        return LabelSpot("start", lx, ext0, ext1, True, done_x, lx + lw + 2, lw)
+        return LabelSpot("start", lx, ext0, ext1, True, done_x, lx + lw_in + 2, lw_in)
     # rows of its own: the tag stays on the shape's row — after it, before it, else on it
     tag_x = 0.0
     if tag_w:

@@ -647,7 +647,25 @@ def test_the_timeline_pdf_paints_every_item_lane_and_legend_entry(
         )
         assert b"(" + lit + b") Tj" in stream, p.label
     assert any("\u2013" in p.label for p in layout.items)  # ... and such a label IS on this slide
-    assert stream.count(b"% Data date\n") == 1 and stream.count(b"% Data date label\n") == 1
+    # RE-DERIVED on purpose (ADR-0545, 2026-11-30): it was ONE stroke. The data-date line is
+    # broken where it would cross a label, so it is one stroke per span the layout's
+    # ``today_gaps`` leave — each from and to exactly that span's ends.
+    assert layout.today_x is not None and layout.today_gaps
+    strokes = re.findall(
+        rb"% Data date\nq [^\n]*? ([\d.]+) ([\d.]+) m ([\d.]+) ([\d.]+) l S Q\n", stream
+    )
+    spans, y = [], layout.year_y0
+    for g0, g1 in sorted(layout.today_gaps):
+        if g0 - y > 0.01:
+            spans.append((y, min(g0, layout.lanes_y1)))
+        y = max(y, g1)
+    if layout.lanes_y1 - y > 0.01:
+        spans.append((y, layout.lanes_y1))
+    assert len(strokes) == len(spans) == stream.count(b"% Data date\n") >= 2
+    for (x0, ya, x1, yb), (a, b) in zip(strokes, spans, strict=True):
+        assert float(x0) == float(x1) == pytest.approx(layout.today_x, abs=0.001)
+        assert (540 - float(ya), 540 - float(yb)) == pytest.approx((a, b), abs=0.001)
+    assert stream.count(b"% Data date label\n") == 1
     assert stream.count(b"% Month line ") == len(layout.months)
 
 

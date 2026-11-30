@@ -1196,6 +1196,15 @@ def test_mutation_the_calibri_width_model_on_the_strip_overflows_the_boxes(
     from schedule_forensics.reports import onepager_compare as oc
 
     monkeypatch.setattr(oc, "MONO_CHAR_W", 0.52)
+    # RE-DERIVED on purpose (ADR-0545, 2026-11-30): a tag's box is now the WIDER of its tracked
+    # monospace width and its Helvetica-Bold width (``oc.tag_width``), so the constant alone no
+    # longer undersizes a tag — the bold term holds the box open. The 0.52 model is put back on
+    # the tags where it now lives, and the same measurement still names both.
+    monkeypatch.setattr(
+        oc,
+        "tag_width",
+        lambda badge, pt: len(badge) * (pt * 0.52 + oc.BADGE_TRACK) + 2 * oc.BADGE_PAD,
+    )
     with _studio(browser) as s:
         got = _fit_pair(s)
         kinds = {o[0] for o in got["over"]}

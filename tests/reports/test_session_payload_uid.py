@@ -671,22 +671,117 @@ def _drop_record_part(data: bytes) -> bytes:
     return out.getvalue()
 
 
-def test_a_stripped_deck_of_a_list_with_the_column_still_rebuilds_a_readable_slide() -> None:
+def test_a_stripped_deck_of_a_list_with_the_column_rebuilds_the_list_with_its_ids() -> None:
     """The alt-text fallback of a list with the column: every item drawn comes back with its
-    swimlane, name, dates and status, and the restore SAYS it was rebuilt from the shapes. (What
-    the alt text carries of the id is the painter stage's to add — this pins that the fallback
-    never mis-reads a list with the column in the meantime.)"""
+    swimlane, name, dates, status AND its Unique ID — the deck's item shapes name it since the
+    painter stage of ADR-0545 — so the rebuilt list carries the column, and the restore SAYS it
+    was rebuilt from the shapes and what no shape carries.
+
+    TIGHTENED on purpose (ADR-0545, 2026-11-30): this compared swimlane, name, dates and
+    completion only, while the alt text carried no id (the data stage's note said so)."""
     st = _timeline()
     assert st.onepager is not None
     stripped = _drop_record_part(_exported(st, "timeline", "pptx"))
     back = Session()
     got = actions.restore_export(back, "timeline", "resaved.pptx", stripped, max_bytes=_CAP)
     assert not isinstance(got, str), got
-    assert "Rebuilt from the deck's shapes" in got.message
+    assert got.message.endswith(
+        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is "
+        "not restored: rows the slide left off (skipped, outside its window, or past what one "
+        "slide holds) and the risk register."
+    )
     assert back.onepager is not None and back.onepager.problems == ()
-    assert [(i.lane, i.name, i.start, i.finish, bool(i.complete)) for i in back.onepager.items] == [
-        (i.lane, i.name, i.start, i.finish, bool(i.complete)) for i in st.onepager.items
+    assert back.onepager.uid_column == "B"
+    assert [
+        (i.uid, i.lane, i.name, i.start, i.finish, bool(i.complete)) for i in back.onepager.items
+    ] == [(i.uid, i.lane, i.name, i.start, i.finish, bool(i.complete)) for i in st.onepager.items]
+    assert [i.uid for i in back.onepager.items] == ["101", "0102", "WP-7", "", "106"]
+    # ... and the items keep their identity: the keys the logic links name are the same
+    assert [i.key for i in back.onepager.items] == [i.key for i in st.onepager.items]
+    assert back.onepager_links == st.onepager_links and got.counts["not_drawn"] == 0
+
+
+#: A pair matched by Unique ID in which one task was RENAMED and one moved to another swimlane
+#: (and slipped), one is new and one removed — what a stripped deck must bring back.
+_PAIR_PRIOR: tuple[_Row, ...] = (
+    HEAD6,
+    ("Alpha", 101, "Design Review", "1/15/2027", "1/15/2027", "Complete"),
+    ("Alpha", 102, "Assemble", "2/1/2027", "3/31/2027", ""),
+    ("Beta", 103, "Test", "5/1/2027", "6/30/2027", ""),
+    ("Beta", 104, "Dry Run", "7/1/2027", "7/15/2027", ""),
+)
+_PAIR_CURRENT: tuple[_Row, ...] = (
+    HEAD6,
+    ("Alpha", 101, "Design Review", "1/15/2027", "1/15/2027", "Complete"),
+    ("Alpha", 102, "Build", "2/1/2027", "3/31/2027", ""),
+    ("Gamma", 103, "Test", "5/1/2027", "7/20/2027", ""),
+    ("Beta", 105, "Ship", "8/1/2027", "8/1/2027", ""),
+)
+
+
+def _said(prior: OnePagerDoc, current: OnePagerDoc) -> list[tuple[str, str]]:
+    from schedule_forensics.reports.onepager_compare import change_log, compare_onepager_docs
+
+    return [(e.uid, e.text) for e in change_log(compare_onepager_docs(prior, current))]
+
+
+def test_a_stripped_compare_deck_rebuilds_both_lists_by_id_with_the_rename_and_the_move() -> None:
+    """Both item records of a Compare deck (the ghost's and the solid shape's) carry ``uid``,
+    ``prior_name`` and ``prior_lane``: a deck whose record part a re-save dropped rebuilds the
+    PRIOR list under the names and swimlanes the tasks HAD, and the comparison of the rebuilt
+    pair says what the original said — a rename and a swimlane move, not a REMOVED and a NEW."""
+    st = _compare(_PAIR_PRIOR, _PAIR_CURRENT)
+    assert st.onepager_prior is not None and st.onepager_current is not None
+    said = _said(st.onepager_prior, st.onepager_current)
+    assert said == [
+        ("102", "renamed (was \u201cAssemble\u201d)"),
+        ("103", "swimlane was \u201cBeta\u201d; finish +20 cal d (6/30/27 to 7/20/27)"),
+        ("105", "new"),
+        ("104", "removed"),
     ]
+    stripped = _drop_record_part(_exported(st, "compare", "pptx"))
+    back = Session()
+    got = actions.restore_export(back, "compare", "resaved.pptx", stripped, max_bytes=_CAP)
+    assert not isinstance(got, str) and got.page == "compare", got
+    assert got.message.endswith("the risk register and the PRIOR list's Complete column.")
+    prior, current = back.onepager_prior, back.onepager_current
+    assert prior is not None and current is not None
+    assert prior.uid_column == current.uid_column == "B"
+    assert sorted((i.uid, i.lane, i.name) for i in prior.items) == [
+        ("101", "Alpha", "Design Review"),
+        ("102", "Alpha", "Assemble"),
+        ("103", "Beta", "Test"),
+        ("104", "Beta", "Dry Run"),
+    ]
+    assert sorted((i.uid, i.lane, i.name) for i in current.items) == [
+        ("101", "Alpha", "Design Review"),
+        ("102", "Alpha", "Build"),
+        ("103", "Gamma", "Test"),
+        ("105", "Beta", "Ship"),
+    ]
+    assert sorted(_said(prior, current)) == sorted(said)
+
+
+def test_mutation_a_deck_without_the_ids_in_its_alt_text_loses_the_rename(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the deck writer's item records as they were before the painter stage — no
+    ``uid``, no ``prior_name``, no ``prior_lane`` — and the SAME rebuild launders both facts
+    away: the renamed task comes back under its CURRENT name on both sides (an unchanged row is
+    drawn once, so its prior row is rebuilt from that one shape) and the moved task in its
+    CURRENT swimlane on both sides. The rebuilt comparison says neither."""
+    from schedule_forensics.reports import pptx
+
+    monkeypatch.setattr(pptx, "_ids", lambda **fields: {})
+    st = _compare(_PAIR_PRIOR, _PAIR_CURRENT)
+    stripped = _drop_record_part(_exported(st, "compare", "pptx"))
+    back = Session()
+    got = actions.restore_export(back, "compare", "resaved.pptx", stripped, max_bytes=_CAP)
+    assert not isinstance(got, str), got
+    assert back.onepager_prior is not None and back.onepager_current is not None
+    assert back.onepager_current.uid_column == ""
+    again = [text for _uid, text in _said(back.onepager_prior, back.onepager_current)]
+    assert again == ["finish +20 cal d (6/30/27 to 7/20/27)", "new", "removed"]
 
 
 def test_mutation_a_record_always_written_as_format_2_is_no_longer_a_2_1_record(

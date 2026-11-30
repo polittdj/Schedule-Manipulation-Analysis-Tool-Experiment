@@ -335,6 +335,38 @@ def _text(el: ET.Element) -> str:
     return "".join(t.text or "" for t in el.iter(f"{_A}t"))
 
 
+def _today_pieces(data: bytes) -> list[ET.Element]:
+    """The data-date line's connectors. It is ONE object on the slide: a single connector, or —
+    since ADR-0545, where the layout breaks the line at every label it would cross — the ONE
+    group named ``Data date`` that holds its pieces (so the operator still moves it as one)."""
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        root = ET.fromstring(zf.read("ppt/slides/slide1.xml"))
+    tree = root.find(f"{_P}cSld/{_P}spTree")
+    assert tree is not None
+    whole = [el for el in tree if _name(el) == "Data date"]
+    assert len(whole) == 1, [el.tag for el in whole]
+    if whole[0].tag == f"{_P}cxnSp":
+        return whole
+    assert whole[0].tag == f"{_P}grpSp"
+    pieces = [el for el in whole[0] if el.tag == f"{_P}cxnSp"]
+    assert pieces and all(_name(el) == "Data date" for el in pieces)
+    return pieces
+
+
+def _today_spans(lay: op.Layout) -> list[tuple[float, float]]:
+    """Where the data-date line is DRAWN: the year band to the last swimlane, less the layout's
+    ``today_gaps`` — worked out here from the fields, never asked of the writer."""
+    out: list[tuple[float, float]] = []
+    y = lay.year_y0
+    for g0, g1 in sorted(lay.today_gaps):
+        if g0 - y > 0.01:
+            out.append((y, min(g0, lay.lanes_y1)))
+        y = max(y, g1)
+    if lay.lanes_y1 - y > 0.01:
+        out.append((y, lay.lanes_y1))
+    return out
+
+
 @pytest.fixture(scope="module")
 def deck(twin: OnePagerDoc) -> tuple[op.Layout, bytes]:
     lay = build_layout(twin.items, TODAY, "Twin One-Pager", "Prepared today")
@@ -420,7 +452,12 @@ def test_every_layout_element_is_a_named_native_shape(deck: tuple[op.Layout, byt
     assert sum(n.startswith("Month line") for n in names) == len(lay.months)
     assert sum(n.startswith("Lane name: ") for n in names) == len(lay.lanes)
     assert sum(n.startswith("Year band") for n in names) == len(lay.years)
-    assert names.count("Data date") == 1 and names.count("Data date label") == 1
+    # RE-DERIVED on purpose (ADR-0545, 2026-11-30): this pinned ONE top-level connector named
+    # "Data date". The line is now broken where it would cross a label (``today_gaps``), so it
+    # is one connector per drawn span — still ONE object on the slide (``_today_pieces``).
+    assert len(lay.today_gaps) >= 1  # ... and this slide's line IS broken
+    assert len(_today_pieces(data)) == len(_today_spans(lay)) == len(lay.today_gaps) + 1
+    assert names.count("Data date label") == 1
     assert sum(n.startswith("Legend") for n in names) >= 2 * len(lay.legend)
     assert names.count("CUI marking (top)") == 1 and names.count("CUI marking (bottom)") == 1
 
@@ -439,12 +476,13 @@ def test_shape_geometry_is_the_layout_in_emu(deck: tuple[op.Layout, bytes]) -> N
             assert (y, cy) == (round((p.y - lay.bar_h / 2) * EMU), round(lay.bar_h * EMU))
         assert _text(by_name[f"Label: {p.name}"]) == p.label
     assert lay.today_x is not None
-    tx, ty, _tcx, tcy = _xfrm(by_name["Data date"])
-    assert (tx, ty, tcy) == (
-        round(lay.today_x * EMU),
-        round(lay.year_y0 * EMU),
-        round((lay.lanes_y1 - lay.year_y0) * EMU),
-    )
+    # RE-DERIVED on purpose (ADR-0545, 2026-11-30): it was ONE connector from the year band to
+    # the last swimlane. Each piece now spans exactly one stretch BETWEEN the layout's gaps.
+    got = [_xfrm(el) for el in _today_pieces(data)]
+    assert [(x, y, cy) for x, y, _cx, cy in got] == [
+        (round(lay.today_x * EMU), round(a * EMU), round((b - a) * EMU))
+        for a, b in _today_spans(lay)
+    ]
 
 
 def test_presets_dashes_and_colours_match_the_one_pager_language(
@@ -458,9 +496,9 @@ def test_presets_dashes_and_colours_match_the_one_pager_language(
     assert ms.find(f".//{_A}prstGeom").get("prst") == "diamond"
     month = next(s for n, s in by_name.items() if n.startswith("Month line"))
     assert month.find(f".//{_A}ln/{_A}prstDash").get("val") == "sysDot"
-    today = by_name["Data date"]
-    assert today.find(f".//{_A}ln/{_A}solidFill/{_A}srgbClr").get("val") == "C00000"
-    assert today.find(f".//{_A}ln").get("w") == str(round(1.5 * EMU))
+    for today in _today_pieces(data):  # every piece of the broken line (ADR-0545)
+        assert today.find(f".//{_A}ln/{_A}solidFill/{_A}srgbClr").get("val") == "C00000"
+        assert today.find(f".//{_A}ln").get("w") == str(round(1.5 * EMU))
     assert (
         _text(by_name["Title"]) == "Twin One-Pager"
         and _text(by_name["Subtitle"]) == "Prepared today"

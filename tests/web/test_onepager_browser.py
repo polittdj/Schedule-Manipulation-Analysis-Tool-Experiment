@@ -95,12 +95,19 @@ def test_the_picker_uploads_and_the_slide_is_painted(
         page.set_input_files("#opFile", str(twin_path))  # the change handler submits the form
     page.wait_for_selector("svg.op-svg")
     got = page.evaluate(_PAINTED)
+    # RE-AIMED on purpose (ADR-0545, 2026-11-30): ``dd`` pinned ONE line. The red line is now
+    # broken where it would cross a label or a timescale label — one piece per stretch the
+    # layout's ``today_gaps`` leave — so the count is read off the layout the page was served.
+    gaps = page.evaluate(
+        "() => JSON.parse(document.getElementById('opData').textContent).today_gaps.length"
+    )
+    assert gaps >= 1
     assert got == {
         "svg": True,
         "bars": 10,
         "diamonds": 6,
         "labels": 16,
-        "dd": 1,
+        "dd": gaps + 1,
         "captions": 2,
         "months": 35,
         "legend": 3 + 7,

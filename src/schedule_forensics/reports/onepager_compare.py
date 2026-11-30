@@ -61,6 +61,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
+from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
     _LINK_LEGEND_MAX,
     BAR_F,
@@ -948,6 +949,17 @@ PULL_LEGEND = {
 }
 
 
+def tag_width(badge: str, pt: float) -> float:
+    """The width of a NEW / REMOVED / DUPLICATE NAME tag's box at ``pt``: its word in whichever
+    of the painters' faces sets it WIDER — LODESTAR's tracked monospace, or the bold face the
+    two exporters and the Polaris² page centre in the box (Helvetica-Bold's widths; "the larger
+    wins", ADR-0545) — plus the pad either side. Sized for the monospace face alone a 14-pt NEW
+    tag was 3 pt narrower than the word the PDF set in it: 273 tags of the seeded population
+    were held to their boxes only by the PDF's squeeze (painter stage)."""
+    mono = text_w(badge, pt, MONO_CHAR_W) + len(badge) * BADGE_TRACK
+    return max(mono, om.text_width(badge, pt, om.HELVETICA_BOLD)) + 2 * BADGE_PAD
+
+
 def delta_text(days: int) -> str:
     """``+30 cal d`` / ``-15 cal d`` — the sign always written, the unit always named (the minus
     is a real minus sign, U+2212, which the slide's Calibri carries)."""
@@ -1410,11 +1422,7 @@ def build_compare_layout(
                 extra_w = text_w(f" {delta}", label_pt, MONO_CHAR_W) if delta else 0.0
                 if risk is not None and extra_w > (x1 - x0) / 2:
                     label, delta, extra_w = f"{label} {delta}", "", 0.0  # no row ends with it
-                bw = (
-                    text_w(badge, label_pt, MONO_CHAR_W) + len(badge) * BADGE_TRACK + 2 * BADGE_PAD
-                    if badge
-                    else 0.0
-                )
+                bw = tag_width(badge, label_pt) if badge else 0.0
                 done = bool(r.current_complete) and cur is not None
                 bar = cur if cur is not None and cur[0] != cur[1] else None
                 # a row with NO prior side has always carried its label inside its bar when it

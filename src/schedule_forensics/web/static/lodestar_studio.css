@@ -326,8 +326,11 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    ADR-0544), past the boxes the server sized for the face */
 .lss{display:block;user-select:none;touch-action:none;background:var(--bg-panel);text-rendering:geometricPrecision}
 .lss-bg{fill:var(--bg-panel)}
-.lss-title{fill:var(--text-primary);font-family:var(--font-display);font-size:15px;font-weight:600}
-.lss-sub{fill:var(--text-muted);font-family:var(--font-mono);font-size:6.2px}
+/* the title and the subtitle carry NO size here (ADR-0545): the layout fits each one — 15 px and
+   6.2 px when it fits one line, smaller and wrapped when it does not — and the painter writes that
+   size on the element; a size in this rule would win over the element's and undo the fit */
+.lss-title{fill:var(--text-primary);font-family:var(--font-display);font-weight:600}
+.lss-sub{fill:var(--text-muted);font-family:var(--font-mono)}
 .lss-year{fill:none}
 .lss-year.is-shade{fill:var(--grid-line)}
 .lss-year-line{stroke:var(--axis-line);stroke-width:.5}
@@ -360,7 +363,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-badge{font-family:var(--font-mono);font-weight:700;letter-spacing:.4px;stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke}
 .is-st-slipped{fill:var(--status-fail)}
 .is-st-pulled-in{fill:var(--status-pass)}
-.is-st-start-moved,.is-st-duplicate-name{fill:var(--status-warn)}
+/* a DUPLICATE NAME tag's status is "ambiguous" (ADR-0545: it had no rule here, so its text and
+   its ground fell to the SVG default — black, on every view) */
+.is-st-start-moved,.is-st-duplicate-name,.is-st-ambiguous{fill:var(--status-warn)}
 .is-st-new{fill:var(--status-info)}
 .is-st-removed{fill:var(--status-neutral)}
 .is-st-unchanged{fill:var(--text-muted)}

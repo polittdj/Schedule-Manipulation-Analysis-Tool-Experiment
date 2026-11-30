@@ -167,7 +167,13 @@ def test_the_two_slots_upload_and_the_delta_encoding_is_painted(
         ("TRR", "+19 cal d"),
     ]
     assert sorted(got["badges"]) == ["NEW", "REMOVED"]
-    assert got["dd"] == 1 and got["captions"] == 2 and got["legend"] == 7 + 7
+    # RE-AIMED on purpose (ADR-0545, 2026-11-30): ``dd`` pinned ONE line; the red line is now
+    # broken at every label it would cross — one piece per stretch the layout's gaps leave.
+    gaps = page.evaluate(
+        "() => JSON.parse(document.getElementById('opcData').textContent).today_gaps.length"
+    )
+    assert gaps >= 1 and got["dd"] == gaps + 1
+    assert got["captions"] == 2 and got["legend"] == 7 + 7
     # the DD marker is today's line at the layout's x
     x = page.evaluate("() => Number(document.querySelector('.ch-dd line').getAttribute('x1'))")
     lay_x = page.evaluate(
