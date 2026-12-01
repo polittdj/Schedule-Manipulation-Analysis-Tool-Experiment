@@ -51,6 +51,7 @@ import pytest
 
 import schedule_forensics.reports.onepager as op
 import schedule_forensics.reports.onepager_compare as oc
+from schedule_forensics.reports import session_payload
 from schedule_forensics.web import onepager_actions as actions
 from web.onepager_twin import twin_xlsx
 
@@ -985,6 +986,24 @@ def test_a_list_whose_start_column_is_headed_for_dates_is_2_1s_list_with_a_stray
     )
 
 
+def test_a_six_column_list_headed_for_dates_is_read_and_stored_at_2_1s_width() -> None:
+    """The upload keeps A to F only for a header that DECLARES the column. Under a date heading
+    it keeps A to E, as 2.1 did: the status is read from column E, the sixth column is not
+    stored, the session record is written in 2.1's format (a 2.1 program opens it) and the
+    document reads the same from its own stored rows again. As found the sheet was kept six
+    wide and its record was format 2."""
+    head = ("Swimlane", "Task ID", "Planned", "Forecast", "Complete", "Notes")
+    doc = _read((head, *((*row, f"note {k}") for k, row in enumerate(_TIE_ROWS))))
+    assert [(i.name, i.start, i.finish, i.row, i.complete) for i in doc.items] == _TIE_2_1[0]
+    assert (doc.uid_column, doc.status_column, doc.notes) == ("", "E", ())
+    assert max(len(cells) for _n, cells in doc.rows) == 5
+    assert session_payload.record_format([doc]) == 1
+    again = op.parse_numbered_workbook(
+        {doc.sheet: [(n, list(cells)) for n, cells in doc.rows]}, doc.source, doc.forced_layout
+    )
+    assert again == doc
+
+
 @pytest.mark.parametrize("head_c", ["Explanation", "Planning task", "Targeted milestone"])
 def test_a_name_heading_that_only_holds_the_letters_of_a_date_word_keeps_the_unique_ids(
     head_c: str,
@@ -1059,6 +1078,8 @@ def test_mutation_the_date_headings_as_found_draw_items_named_after_their_dates(
             )
     with pytest.raises(AssertionError):
         test_a_heading_the_layout_takes_for_a_date_in_column_d_says_dates_in_column_c_too()
+    with pytest.raises(AssertionError):
+        test_a_six_column_list_headed_for_dates_is_read_and_stored_at_2_1s_width()
     with pytest.raises(AssertionError):  # the list is DRAWN, with ids: no remedy to tell
         test_a_unique_id_sheet_whose_header_is_not_taken_for_one_is_told_what_it_must_read(
             "Unique ID", "Target", f"column C is headed “Target”, {_DATE_HEAD}"
