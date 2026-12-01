@@ -20481,4 +20481,19 @@ commit, not a rebase. The resolution:
   the handoff rotated, this entry, the lessons entry, the kickoff prompt — after which the state-doc guard and
   the kickoff pin are green. The wheel and the nine installers are the last stage's. No pull request was open at
   this entry (the API, 2026-12-01 ~10:35Z). UNVERIFIED: real PowerPoint, Acrobat, Windows / macOS, real Calibri.
-
+- **Follow-up (11:20Z) — packaging, the lead's corrections, draft pull request #735.** The packaging stage
+  rebuilt the wheel (1.0.300, 282 package files = `src`'s) and the nine installers at `d29a3738`
+  (`tests/installer` 75 passed, 0 skipped after `git fetch --unshallow`). The lead then corrected the documents
+  (`f2a5cd5d`): "in no CI job" was false; packaging stated as done; the task-column heading rule added to
+  `lodestar/README.md` and USER-GUIDE §12c, its word list checked against `_DATE_HEAD_RE`. Lead's own look at
+  the final tree: the operator's six rows and a dense 48-row / 8-swimlane pair, Compare and Timeline — 0 texts
+  off the slide. Pull request #735 opened as a draft.
+- **Follow-up (11:45Z) — CI round 1 on `f2a5cd5d` (run 46635517998): one red, and it was the runner's
+  LibreOffice.** `cui-guard`, `linux`, `windows` green; the browser census 769 passed, 2 xfailed — the
+  caption-browser pair and `test_r10…[jarvis]` PASS on CI's fonts. The `browser` job failed in its LibreOffice
+  step on `test_pptx_libreoffice_interop.py` (untouched by this branch): the runner image had moved from Ubuntu
+  24.04 / LibreOffice 24.2.7 (`main`'s last run, 2026-10-02) to Ubuntu 26.04 / LibreOffice 26.2.7.3, whose
+  re-save KEEPS the item shapes' alt text (5 of 5, each equal to the record as written) where 24.2 drops it.
+  The pin is re-derived by version, with a rule test and two mutants red by name on the container's 24.2.7.2;
+  `main`'s tree under 26.2 is NOT measured. A fourth container restart came at ~11:45Z, with the tree clean
+  and everything pushed: nothing lost.

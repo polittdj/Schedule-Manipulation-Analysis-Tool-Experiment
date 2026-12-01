@@ -385,6 +385,22 @@ regenerated from it. `tests/installer`: 4 failed / 68 passed / 3 skipped before,
 (the three converter-pin tests skip in a shallow clone; the clone was unshallowed first).
 `build_lodestar.py --check` says the archive is current.
 
+**CI, round 1 (pull request #735, head `f2a5cd5d`, run 46635517998, 2026-12-01).** `cui-guard`, the installer
+smoke (`linux`, `windows`): green. The `browser` job's census — every module `tools/browser_modules.py` finds —
+**769 passed, 2 xfailed** on the runner's fonts: the caption-browser pair and `test_r10…[jarvis]`, red in the
+build container, are GREEN in CI on this branch, so they were the container's fonts and nothing else. The job
+still failed, in its LibreOffice step, on a test this branch had not touched
+(`tests/reports/test_pptx_libreoffice_interop.py`, byte-identical to `main`'s): it pinned "a LibreOffice
+re-save DROPS the item shapes' alt text", measured on LibreOffice 24.2 — and the runner image had moved from
+Ubuntu 24.04 (LibreOffice 24.2.7; `main`'s last run, 2026-10-02) to Ubuntu 26.04 (LibreOffice **26.2.7.3**),
+whose export KEEPS it: 5 of 5 records came back, each equal to the record as written (compared from the job's
+own log). On the build container's LibreOffice 24.2.7.2 the same test passes on this branch. NOT measured:
+`main`'s tree under 26.2 — no such LibreOffice here, and `main`'s CI has not run since the image moved. The pin
+was re-derived BY VERSION (up to 24.2 drops, from 26.2 keeps and must equal what was written, a version between
+them is refused as unmeasured), with a unit test of the rule and two mutants red by name on the real instrument
+(24.2 claimed to keep: the re-save test and the rule test; 26.2 taken off the keeping side: the rule test).
+The 26.2 side's green is CI's to show on the next head.
+
 The documents stage then changed no `src` file and re-ran, on its own tree: `ruff check .` / `ruff format
 --check .` / `mypy src/` / `bandit` all 0; the state-doc guard, the standing-rules guard and `tests/audit` —
 34 passed, 106 xfailed (the two version pins green; the kickoff pin's regex reads 0544 / 1.0.299 on the
@@ -462,6 +478,12 @@ and verified by the stage's own later runs.) No restart came between 01:42Z and 
 16. The es / fr / de / pt wording of the three new catalog entries is unreviewed; the fix stages' new
     data-bearing sentences have no catalog entry.
 17. `.claude/skills/full-gate/SKILL.md` still says the parity marker selects 49 tests (it selects 271).
+18. **A sentence that is true of LibreOffice 24.2 and stale for 26.2.** The studio's help
+    (`web/lodestar_studio.py`: "LibreOffice's export keeps the record and drops the alt text") and
+    `lodestar/README.md` ("was measured keeping the record and dropping the alt text") describe the 24.2
+    measurement; 26.2 keeps both (CI round 1, above). Restore is unaffected — it reads the record first, as it
+    does for a deck PowerPoint re-saved. Not edited: the sentence is in `src`, and a `src` edit re-packs the
+    archive, the wheel and the nine installers for a parenthesis. The next `src` change should carry it.
 
 ## UNVERIFIED
 

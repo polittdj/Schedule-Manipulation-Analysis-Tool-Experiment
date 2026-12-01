@@ -36,6 +36,7 @@ the converted artifact exists.
 from __future__ import annotations
 
 import datetime as dt
+import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
@@ -262,18 +263,67 @@ def test_libreoffice_keeps_column_ds_check_a_check(soffice: str, tmp_path: Path)
         assert sorted(kinds) == ["falling", "rising"], (name, kinds)
 
 
-def test_libreoffice_resave_keeps_the_record_and_drops_the_alt_text(
+#: What LibreOffice's PresentationML export does with the item shapes' alt text, AS MEASURED — the
+#: instrument's behaviour, not the writer's. Up to 24.2 it DROPS it: CI run 36895548857
+#: (2026-10-01, Ubuntu 24.04's 24.2.7) and the build container's 24.2.7.2 both read back 0 of 5
+#: records. From 26.2 it KEEPS it: CI run 46635517998 (2026-12-01 — the runner image had moved to
+#: Ubuntu 26.04 and LibreOffice 26.2.7.3) read back 5 of 5, each equal to the record as written.
+#: RE-DERIVED 2026-12-01 (ADR-0545): the pin was "drops", true of the one version then measured.
+#: Nothing between the two has been measured, so a version between them is REFUSED, not guessed.
+_ALT_TEXT_DROPPED_UP_TO: tuple[int, int] = (24, 2)
+_ALT_TEXT_KEPT_FROM: tuple[int, int] = (26, 2)
+
+
+def _parse_lo_version(said: str) -> tuple[int, int]:
+    """``(major, minor)`` out of what ``soffice --version`` prints (``LibreOffice 24.2.7.2 …``)."""
+    found = re.search(r"\b(\d+)\.(\d+)(?:\.\d+)*\b", said)
+    assert found is not None, f"no version in what LibreOffice printed: {said!r}"
+    return int(found[1]), int(found[2])
+
+
+def _resave_keeps_alt_text(version: tuple[int, int]) -> bool:
+    """Whether a deck re-saved by this LibreOffice is expected to come back WITH its item shapes'
+    alt text — read off the two measured versions, and a failure for any version between them."""
+    if version <= _ALT_TEXT_DROPPED_UP_TO:
+        return False
+    if version >= _ALT_TEXT_KEPT_FROM:
+        return True
+    pytest.fail(
+        f"LibreOffice {version[0]}.{version[1]} lies between the two versions whose export was "
+        f"measured ({_ALT_TEXT_DROPPED_UP_TO} drops the alt text, {_ALT_TEXT_KEPT_FROM} keeps "
+        "it): measure this one and move the bound it belongs to"
+    )
+
+
+def test_the_alt_text_pin_is_read_off_the_measured_versions_and_refuses_the_rest() -> None:
+    """The version rule itself, with no LibreOffice needed: a version line parses (the first is
+    the build container's own ``soffice --version``; of CI's 26.2 only the package version was
+    captured), each side of the gap gives its measured answer, and the gap is a failure."""
+    assert _parse_lo_version("LibreOffice 24.2.7.2 420(Build:2)") == (24, 2)
+    assert _parse_lo_version("LibreOffice 26.2.7.3\n") == (26, 2)
+    assert _resave_keeps_alt_text((7, 6)) is False and _resave_keeps_alt_text((24, 2)) is False
+    assert _resave_keeps_alt_text((26, 2)) is True and _resave_keeps_alt_text((26, 8)) is True
+    for unmeasured in ((24, 8), (25, 2), (25, 8)):
+        with pytest.raises(pytest.fail.Exception, match="between the two versions"):
+            _resave_keeps_alt_text(unmeasured)
+    with pytest.raises(AssertionError, match="no version"):
+        _parse_lo_version("soffice: command not found")
+
+
+def test_libreoffice_resave_keeps_the_record_and_the_alt_text_as_its_version_was_measured(
     soffice: str, tmp_path: Path
 ) -> None:
     """ADR-0544: a deck that carries the session is re-saved by Impress AS A DECK
-    (``--convert-to pptx``) and read back. MEASURED in CI on 2026-10-01 (run 36895548857, the
-    first version of this test): LibreOffice 24.2's PresentationML export DROPS the alt text on
-    every item shape (0 of 5 records came back) while the reader still found LODESTAR data in the
-    deck — the custom XML part is what carries a slide through a LibreOffice re-save, the alt text
-    only through a program that keeps it (PowerPoint: UNVERIFIED). Both facts are pinned here, so a
-    LibreOffice that starts keeping alt text, or stops keeping the part, moves this test on purpose.
-    The output lands in a directory of its own so the input is never overwritten, and the artifact
-    is the verdict (``soffice`` exits 0 on a refusal — see the module doc)."""
+    (``--convert-to pptx``) and read back. The custom XML part is what carries a slide through a
+    LibreOffice re-save — it survives on every version measured, and the restore reads IT. The
+    alt text on the item shapes is the fallback, and what LibreOffice's export does with it
+    depends on the version (:data:`_ALT_TEXT_DROPPED_UP_TO` / :data:`_ALT_TEXT_KEPT_FROM`): 24.2
+    DROPS it on every item shape (0 of 5 records came back), 26.2 KEEPS it (5 of 5, each equal to
+    the record as written). Both facts are pinned to the version this run's LibreOffice says it
+    is, so a LibreOffice that changes either, or stops keeping the part, moves this test on
+    purpose. (PowerPoint: the operator's own verification of 2026-10-02, on a 2.1 deck.) The
+    output lands in a directory of its own so the input is never overwritten, and the artifact is
+    the verdict (``soffice`` exits 0 on a refusal — see the module doc)."""
     lay = build_layout(list(_items(0)), _TODAY, "Program One-Pager", "Prepared 2026-06-15")
     settings = {"page": "timeline", "title": "Program One-Pager", "links": [], "sources": {}}
     src = tmp_path / "carrier.pptx"
@@ -317,5 +367,17 @@ def test_libreoffice_resave_keeps_the_record_and_drops_the_alt_text(
     assert deck.problem == "", (deck.problem, found)
     # the record survives the re-save: the restore reads THIS, never the alt text
     assert deck.payload == b'{"lodestar":{"format":1,"page":"timeline"}}', found
-    # the measured loss, pinned: the item shapes come back with no LODESTAR alt text
-    assert deck.items == [], found
+    # the deck AS WRITTEN carries one alt-text record per row — the yardstick for what came back
+    written = read_pptx(src.read_bytes()).items
+    assert [item["name"] for item in written] == [name for _lane, name, *_rest in _ROWS]
+    said_version = subprocess.run(
+        [soffice, "--version"], capture_output=True, timeout=_TIMEOUT, check=False
+    ).stdout.decode("utf-8", "replace")
+    version = _parse_lo_version(said_version)
+    found["libreoffice"] = version
+    if _resave_keeps_alt_text(version):
+        # measured from 26.2: every item shape comes back with its record, unchanged
+        assert deck.items == written, found
+    else:
+        # measured up to 24.2: the item shapes come back with no LODESTAR alt text
+        assert deck.items == [], found

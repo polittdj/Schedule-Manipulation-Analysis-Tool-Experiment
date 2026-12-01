@@ -7,8 +7,10 @@
 > touched none (`tests/audit` is byte-identical to `main`'s).
 
 STATUS (current) — **ADR-0545 is BUILT, reviewed, fixed, gated and PACKAGED ON THE BRANCH. It is NOT merged.**
-The lead opens the draft pull request for `claude/lodestar-app-updates-q4xos3` right after the commit that
-carries this sentence — find it through the API by its head branch; the OPERATOR merges. Highest ADR on disk
+Draft pull request **#735** (`claude/lodestar-app-updates-q4xos3`); the OPERATOR merges. CI round 1 on
+`f2a5cd5d`: the browser census 769 passed (the caption-browser pair and `test_r10…[jarvis]` are GREEN on CI's
+fonts); ONE red — the LibreOffice re-save pin, because the runner image moved to Ubuntu 26.04 / LibreOffice
+26.2, which KEEPS the alt text 24.2 dropped. Pin re-derived by version; read the next head's `browser` job. Highest ADR on disk
 **0545**. Version **1.0.300**; LODESTAR **2.2.0** (`lodestar/LODESTAR.pyz` **54 members**, rebuilt at
 `d8b22de4`). **The wheel and the nine installers were rebuilt LAST, at `d29a3738`** (`tests/installer` 75
 passed, 0 skipped, after `git fetch --unshallow`). Whether the work is on `main` is read off `main`'s TREE
@@ -44,8 +46,7 @@ QC-1 / QC-2 / QC-3 bind every session.
 installer wheel-lockstep (closed by the packaging step) · 2 version pins (closed by this section and the
 kickoff prompt) · 2 `pdfdetach` (this container's `pdfdetach` is a shim; identical on `main`) ·
 `test_r10_…[jarvis]` and `test_onepager_caption_browser` [3] / [40] (container fonts; identical on `main`'s
-tree HERE — but CI's `browser` job DOES run both modules, and was green on `main`'s head: this branch's own
-`browser` run is the verdict). NOT measured: the coverage gates, pip-audit, Python 3.13, the `floor` job, the
+tree HERE; CI's `browser` job runs both modules and they PASSED there on this branch, run 46635517998). NOT measured: the coverage gates, pip-audit, Python 3.13, the `floor` job, the
 installer smoke.
 
 ## For the operator — six readings to rule on, and two things to know
@@ -72,7 +73,9 @@ installer smoke.
   stages' rules (ADR-0545, open item 14; the header price IS in both) · a Unique-ID-headed 2.1 list under a start column with NO date heading is still
   read by column C's content (123 of 6,000 fuzz sheets differ from 2.1's items; counted in the ADR) · a stripped
   deck rebuilds the prior ids from the current ones (said) · a file name cut at 120 characters carries no mark
-  on the slide · CI does not measure the exports (the render module skips without poppler / LibreOffice).
+  on the slide · CI does not measure the exports (the render module skips without poppler / LibreOffice) ·
+  the studio's and the README's "LibreOffice drops the alt text" is true of 24.2 and stale for 26.2 (ADR-0545,
+  open item 18; restore is unaffected).
 - **Carried unchanged:** ADR-0543's ruling (no label nudge); ADR-0544's deferred list; the campaign.
 
 ## Traps this session paid for, by name

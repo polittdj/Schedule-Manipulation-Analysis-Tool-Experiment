@@ -435,6 +435,26 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-01 (b) — A pin on an instrument's behaviour is a pin on its VERSION, and "CI does not run it" is a claim about `ci.yml`, not a memory (ADR-0545, pull request #735)
+
+* **The runner image moved under a green `main`.** `main`'s last CI run (2026-10-02) was on Ubuntu 24.04 with
+  LibreOffice 24.2.7; the first run of this pull request, two months later, was on Ubuntu 26.04 with
+  LibreOffice 26.2.7.3. A test this branch never touched went red: it pinned "a LibreOffice re-save DROPS the
+  alt text" as a fact about LibreOffice, and it was a fact about 24.2 — 26.2 keeps it. **A pin on what another
+  program does names the version it was measured on, asserts each measured version's own outcome exactly, and
+  REFUSES a version nobody measured** rather than guessing which side of the change it falls on. And read the
+  image line and the package versions at the top of a red job's log before reading the test: "the same test
+  on the same code" was not the same instrument.
+* **A gate stage wrote that three browser tests "run in no CI job", and three documents repeated it.** The
+  `browser` job runs a COMPUTED census (`tools/browser_modules.py`), 66 modules; both were in it, and they pass
+  there. The claim came from remembering what the job used to be. **What CI runs is read off `ci.yml` and the
+  census it calls, at the moment of the claim** — and a red seen only in the build container is a statement
+  about the container until CI's own run says otherwise (here it said: container fonts).
+* **A lead's ruling can arrive after the stage it was for has started.** The guard written at 08:30Z reached a
+  stage that had begun at 08:27Z and never re-read the notes. The stage's simpler fix turned out to be the
+  better one, but by luck: a ruling goes into the stage's PROMPT, or the stage is stopped and resumed — notes
+  written beside a running agent are not instructions it will see.
+
 ### 2026-12-01 — "It landed" is read off `main`'s tree, a running stage's work is only safe once it is pushed, and an oracle with zero faults still needs someone to look at the slide (ADR-0545)
 
 * **A push that succeeds says nothing about `main` (#733 / #734).** The 2026-10-02 rulings commit was pushed
