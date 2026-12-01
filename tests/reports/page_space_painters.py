@@ -116,6 +116,28 @@ SVG_TEXTS = r"""(sel) => {
 SVG_TODAY = r"""(sel) => [...document.querySelectorAll(sel)].map(l => [
   Number(l.getAttribute('y1')), Number(l.getAttribute('y2')), Number(l.getAttribute('x1'))])"""
 
+#: The item whose label's first line reads ``line``, AS PAINTED (arguments: the slide's
+#: selector, that line, and the painter's selector for the item's shape inside its own group):
+#: the shape's box, and where the line's first glyph really starts — its baseline as the
+#: browser set it, not the attribute the painter wrote — with its computed size.
+SVG_UNDER = r"""([sel, line, shape]) => {
+  const svg = document.querySelector(sel);
+  const t = [...svg.querySelectorAll('text')].find(e => e.textContent === line);
+  const s = t && t.parentNode.querySelector(shape);
+  if (!s) return null;
+  const b = s.getBBox(), at = t.getStartPositionOfChar(0);
+  return {shape: [b.x, b.y, b.x + b.width, b.y + b.height], x: at.x, baseline: at.y,
+    pt: parseFloat(getComputedStyle(t).fontSize)};
+}"""
+
+
+def air_under(got: Mapping[str, Any]) -> float:
+    """The empty slide between a painted shape's lowest point and the ink box of the label
+    line painted under it (:data:`SVG_UNDER`'s result): one em about the measured baseline, as
+    the oracle boxes a text."""
+    return float(got["baseline"]) - oracle.ASCENT * float(got["pt"]) - float(got["shape"][3])
+
+
 #: The oracle's roles by the class LODESTAR's painter gives the text (``lodestar_slide.js``).
 LODESTAR_ROLES: Mapping[str, str] = {
     "lss-title": "title",
@@ -409,6 +431,56 @@ def libreoffice_pdf(soffice: str, deck: Path, outdir: Path) -> Path:
         said = (done.stderr or done.stdout).decode("utf-8", "replace").strip()[:200]
         pytest.skip(f"this LibreOffice does not render a .pptx to PDF here ({said or 'no output'})")
     return produced
+
+
+def pdf_pixels(pdftoppm: str, path: Path, dpi: int = 144) -> tuple[int, int, bytes]:
+    """Page 1 of a PDF as poppler RENDERS it — ``(width, height, RGB bytes)`` at ``dpi``: a
+    binary PPM, read with the standard library (no imaging package in the test matrix)."""
+    stem = path.with_suffix("")
+    subprocess.run(
+        [pdftoppm, "-r", str(dpi), "-f", "1", "-l", "1", "-singlefile", str(path), str(stem)],
+        capture_output=True,
+        timeout=180,
+        check=True,
+    )
+    data = Path(f"{stem}.ppm").read_bytes()
+    head = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
+    assert head is not None, "pdftoppm did not write a binary PPM"
+    width, height = int(head.group(1)), int(head.group(2))
+    body = data[head.end() :]
+    assert len(body) == width * height * 3
+    return width, height, body
+
+
+def pixels_under(
+    pixels: tuple[int, int, bytes], dpi: int, x0: float, x1: float, y: float, y_end: float
+) -> tuple[float, float | None]:
+    """In a rendered page, down the strip ``x0..x1`` (points) from a shape's centre line ``y``:
+    ``(where the shape ends, where the next DARK ink begins)`` in points — the shape is the run
+    of rows in the shape's own colour at the strip's middle; ink is a pixel darker than both
+    the shape and the ground under it (a label's letters), anywhere across the strip, no lower
+    than ``y_end`` (``None``: none found)."""
+    width, _height, body = pixels
+    scale = dpi / 72.0
+
+    def at(col: int, row: int) -> tuple[int, int, int]:
+        o = (row * width + col) * 3
+        return body[o], body[o + 1], body[o + 2]
+
+    mid, row = round((x0 + x1) / 2 * scale), round(y * scale)
+    fill = at(mid, row)
+    while max(abs(a - b) for a, b in zip(at(mid, row), fill, strict=True)) <= 24:
+        row += 1
+    foot = row
+    row += 2  # past the anti-aliased edge: the ground under the shape
+    ground = at(mid, row)
+    dark = min(sum(fill), sum(ground)) - 150
+    cols = range(round(x0 * scale), round(x1 * scale) + 1)
+    while row <= y_end * scale:
+        if any(sum(at(col, row)) < dark for col in cols):
+            return foot / scale, row / scale
+        row += 1
+    return foot / scale, None
 
 
 def _fold(text: str) -> str:

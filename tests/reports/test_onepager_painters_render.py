@@ -241,6 +241,73 @@ def test_mutation_a_deck_label_on_its_shapes_row_is_named_by_the_render(
         ), painted.problems
 
 
+# ── a label on rows of its own, as the pixels show it ─────────────────────────────────────────
+
+#: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR, its first
+#: letters under the bar itself: the product's own template pair ("Uncrewed Lander Campaign",
+#: rows 67 pt apart) and a Timeline list of eight (rows 57 pt apart).
+UNDER = {"compare": 0, "timeline": 31}
+
+
+def _air_as_rendered(tmp_path: Path, kind: str, what: str, lay: Any, data: bytes) -> float:
+    """The empty page between the foot of the bar and the first ink of the label set on rows
+    of its own under it, read off the PIXELS poppler renders (the deck through LibreOffice
+    first) — no model of the text, none of the shape. The bar's foot is asserted to be where
+    the layout draws it, so that what is measured is this item's."""
+    exe = painters.tool("pdftoppm")
+    path = tmp_path / f"slide.{what}"
+    path.write_bytes(data)
+    if what == "pptx":
+        path = painters.libreoffice_pdf(painters.tool("soffice"), path, tmp_path / "lo")
+    (p,) = (q for q in lay.items if q.lines and not q.milestone)
+    assert len(p.lines) == 1 and lay.row_h > 55 and lay.label_pt == 14.0
+    strip = max(p.x0, p.label_x) + 1, min(p.x1, p.label_x + p.label_w) - 1
+    assert strip[1] - strip[0] > 60, "the label's first letters stand under its own bar"
+    pixels = painters.pdf_pixels(exe, path)
+    foot, ink = painters.pixels_under(pixels, 144, *strip, p.y, p.y + lay.row_h + lay.label_pt)
+    assert foot == pytest.approx(p.y + lay.bar_h / 2, abs=1.0), "the bar, where the layout has it"
+    assert ink is not None, "no ink under the bar down to a row pitch below it"
+    return ink - foot
+
+
+@pytest.mark.parametrize("what", ["pdf", "pptx"])
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_a_label_on_rows_of_its_own_is_rendered_just_under_its_shape(
+    tmp_path: Path, kind: str, what: str
+) -> None:
+    """ADR-0545, the lead's finding of 2026-12-01: both exporters read the layout's ``label_y``
+    (neither was changed) — the label's letters begin 6 to 10 pt under the bar's foot: the 3-pt
+    gap, the width of a 14-pt label's halo (2.94), and the 1 to 2 pt between the top of the em
+    box and the top of a capital (LibreOffice sets Carlito 0.7 pt lower still). One row pitch
+    under, as the layout had it, they began 45 pt and more under it (the twin below)."""
+    _st, lay, _expect = _built(kind, UNDER[kind])
+    air = _air_as_rendered(tmp_path, kind, what, lay, _export(kind, UNDER[kind], what))
+    assert 5.5 <= air <= 10.5, air
+
+
+@pytest.mark.parametrize("what", ["pdf", "pptx"])
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_mutation_a_label_left_a_row_pitch_under_is_named_by_the_pixels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, what: str
+) -> None:
+    """MUTATION: the layout as it was — the label one row PITCH under its shape. The same
+    measurement of the same export finds most of a row of empty page between them."""
+    from schedule_forensics.reports import onepager as op
+    from schedule_forensics.reports import onepager_compare as oc
+
+    monkeypatch.setattr(op, "label_drop", lambda row_h, _ink, _pt: row_h)
+    monkeypatch.setattr(oc, "label_drop", lambda row_h, _ink, _pt: row_h)
+    case = _case(kind, UNDER[kind])
+    st = pop.session(case)
+    layout = (
+        page_compare.onepager_compare_layout if kind == "compare" else page_timeline.onepager_layout
+    )
+    lay = layout(st, case.today)
+    got = _EXPORTS[(kind, what)](st, case.today, MARKING, GENERATOR)
+    air = _air_as_rendered(tmp_path, kind, what, lay, bytes(got.content))
+    assert air > 35 and air == pytest.approx(lay.row_h - lay.bar_h / 2 - 5.0, abs=2.5), air
+
+
 def _nth(lay: Any, item: Any, line: str) -> int:
     """The ordinal of one line of ``item``'s label among the slide's label texts."""
     n = 0

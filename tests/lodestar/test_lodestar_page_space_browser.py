@@ -724,3 +724,63 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
     # every fault names a label that was given a run — the overflow is the run's
     named = [f for faults in found.values() for f in faults]
     assert all(any(label[:40] in f for label in moved) for f in named), named
+
+
+# ── a label on rows of its own, measured where it is painted (ADR-0545) ───────────────────────
+
+#: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR — by its
+#: place in the seeded population: the product's own template pair ("Uncrewed Lander Campaign",
+#: rows 67 pt apart) and a Timeline list of eight (rows 57 pt apart).
+_UNDER = {"compare": 0, "timeline": 31}
+
+
+def _under_case(kind: str) -> pop.Case:
+    return (pop.compare_cases() if kind == "compare" else pop.timeline_cases())[_UNDER[kind]]
+
+
+def _air_as_painted(page: Any, layout: dict[str, Any]) -> float:
+    """The empty slide between the bar's foot and the ink box of the label painted on rows of
+    its own under it — the bar's box and the line's baseline MEASURED in the page."""
+    (p,) = (q for q in layout["items"] if q["lines"] and not q["milestone"])
+    assert len(p["lines"]) == 1 and layout["row_h"] > 55 and layout["label_pt"] == 14
+    got = page.evaluate(painters.SVG_UNDER, [SVG, p["lines"][0], ".lss-glyph"])
+    assert got is not None, "the item's bar or its label is not in the slide"
+    half = layout["bar_h"] / 2
+    assert got["shape"][1] == pytest.approx(p["y"] - half, abs=0.01)  # this item's own bar
+    assert got["shape"][3] == pytest.approx(p["y"] + half, abs=0.01)
+    assert got["shape"][0] - 0.01 <= got["x"] < got["shape"][2], "the line starts under the bar"
+    return painters.air_under(got)
+
+
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
+    browser: Any, kind: str
+) -> None:
+    """The lead's finding of 2026-12-01, as LODESTAR paints it (the painter was not changed: it
+    reads ``label_y``): the label's ink box begins 5.94 pt under its bar's foot — the 3-pt gap
+    and the halo of a 14-pt label — on a slide whose rows are 57 and 67 pt apart."""
+    case = _under_case(kind)
+    with _served(browser, case.today) as (srv, page):
+        layout = _open(srv, page, case)
+        air = _air_as_painted(page, layout)
+    assert air == pytest.approx(3.0 + 0.21 * 14.0, abs=0.05)
+
+
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
+    browser: Any, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """MUTATION: the layout as it was — the label one row PITCH under its shape, in memory (the
+    server lays the slide out in this process). The same measurement finds most of a row of
+    empty slide, and the oracle names the painted label."""
+    monkeypatch.setattr(op, "label_drop", lambda row_h, _ink, _pt: row_h)
+    monkeypatch.setattr(oc, "label_drop", lambda row_h, _ink, _pt: row_h)
+    case = _under_case(kind)
+    with _served(browser, case.today) as (srv, page):
+        layout = _open(srv, page, case)
+        air = _air_as_painted(page, layout)
+        found = _kinds(_measure(page, layout))
+    assert air == pytest.approx(layout["row_h"] - layout["bar_h"] / 2 - 0.45 * 14.0, abs=0.05)
+    assert air > 35 and list(found) == ["label_far_under_shape"], found
+    (named,) = found["label_far_under_shape"]
+    assert f"begins {air:.1f} pt under the ink of its shape's row" in named
