@@ -960,7 +960,14 @@ def change_log(doc: CompareDoc) -> tuple[ChangeEntry, ...]:
     the row's Unique ID, its swimlane and name as the CURRENT list has them, and what changed
     (:func:`row_changes`). In the rows' own order (the current sheet's, then the rows only the
     prior list has), so it is the complete record the summary strip draws from: a row the strip
-    has no room for is still here, and in the Excel export's "Change log" table."""
+    has no room for is still here, and in the Excel export's "Change log" table.
+
+    It is the complete record of the comparison it is GIVEN. Every surface that shows or exports
+    "the change log" hands it the comparison of the WHOLE lists — never a date window's part
+    (:func:`window_compare`): a window narrows the slide and its counts, not the record (the
+    review of 2026-12-01 found the log of a windowed page one entry short under a sentence that
+    called it complete). :func:`change_log_scope` says how many entries a window keeps off the
+    slide."""
     out: list[ChangeEntry] = []
     for r in doc.rows:
         changes = row_changes(r)
@@ -982,6 +989,24 @@ def change_log(doc: CompareDoc) -> tuple[ChangeEntry, ...]:
             )
         )
     return tuple(out)
+
+
+def change_log_scope(full: CompareDoc, view: CompareDoc) -> str:
+    """What the change log holds that a date window's slide does not, as one sentence — ``""``
+    when there is nothing to reconcile (no window, or no changed item outside it). ``full`` is
+    the comparison of the whole lists, ``view`` the window's part of it (:func:`window_compare`:
+    its rows are ``full``'s own). The log is ``full``'s; the slide, the compared rows and the
+    per-swimlane counts are ``view``'s — so a windowed page whose takeaway says "1 slipped" over
+    a log of two slips says, here, why."""
+    total = len(change_log(full))
+    off = total - len(change_log(view))
+    if off <= 0:
+        return ""
+    return (
+        f"The date window does not narrow the change log: of its {total} "
+        f"entr{'y' if total == 1 else 'ies'}, {off} {'is' if off == 1 else 'are'} for "
+        f"{'an item' if off == 1 else 'items'} the window leaves off the slide."
+    )
 
 
 def compare_json(doc: CompareDoc) -> dict[str, Any]:
@@ -1285,8 +1310,14 @@ def build_compare_layout(
     absent: Mapping[str, str] | None = None,
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
+    full: CompareDoc | None = None,
 ) -> CompareLayout:
     """Place every compared row on the slide. Raises ``ValueError`` with nothing to place.
+
+    ``full`` is the comparison of the WHOLE lists when ``doc`` is a date window's part of it
+    (``None``: ``doc`` is the whole comparison). Only the change log is read from it — the
+    number of entries it holds for each swimlane, which a CHANGE SUMMARY box's ``+N more in the
+    change log`` must agree with (the log is never narrowed by a window).
 
     ``risks`` (ADR-0544) are the register's rows the caller scoped to the window: each is packed
     into its swimlane's rows as a CURRENT-side milestone at its date — a swimlane no compared row
@@ -1306,7 +1337,10 @@ def build_compare_layout(
     rules and helpers (:func:`~.onepager.build_layout`): whole swimlane names, labels never
     clipped, a fitted title, subtitle and legend, the data-date line broken where it would cross
     a text, and a comparison that does not fit one slide leaving its LAST rows off it by name
-    (``left_off``; the summaries then count the rows that ARE drawn)."""
+    (``left_off``). The CHANGE SUMMARY boxes are NOT recounted over the rows drawn: each states
+    its swimlane's counts, worst slip and changes for the comparison given, the rows left off
+    included (they are left off in sheet order, so the worst slip can be one of them), and a
+    note says so."""
     if not doc.rows and not risks:
         raise ValueError("nothing to lay out")
     if window is not None and not all(row_in_window(r, window) for r in doc.rows):
@@ -1579,12 +1613,20 @@ def build_compare_layout(
         notes = [
             *sc.notes,
             *size_notes(len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "comparison"),
+            *([SUMMARY_COUNTS_ALL] if late else []),
             *left_off_note(gone),
         ]
-        # the summaries count the rows that are DRAWN: the comparison's own when every row is
-        drawn_by_lane: dict[str, list[CompareRow]] = {}
-        for r in sc.rows:
-            drawn_by_lane.setdefault(lane_key(r.lane), []).append(r)
+        # the CHANGE SUMMARY is the SWIMLANE's, for the comparison the slide was given: its
+        # counts, its worst slip and its change lines, whether or not the slide had the room to
+        # DRAW the row. (It was recounted over the rows drawn — and rows are left off in sheet
+        # order, so a swimlane's worst slip could be named nowhere on the slide; review of
+        # 2026-12-01.) ``+N more in the change log`` counts the COMPLETE log's entries
+        lane_rows: dict[str, list[CompareRow]] = {}
+        for r in all_rows:
+            lane_rows.setdefault(lane_key(r.lane), []).append(r)
+        logged: dict[str, int] = {}
+        for e in change_log(doc if full is None else full):
+            logged[lane_key(e.lane)] = logged.get(lane_key(e.lane), 0) + 1
         by_summary = {lane_key(s.lane): s for s in doc.lanes}
         lanes: list[Lane] = []
         placed: list[PlacedCompare] = []
@@ -1671,11 +1713,13 @@ def build_compare_layout(
                     )
                 )
             lane = lane_key(sc.lane_names[li])
-            if lane in drawn_by_lane:
+            if lane in lane_rows:
                 counted = by_summary.get(lane)
-                if late or counted is None:
-                    counted = _summary(sc.lane_names[li], drawn_by_lane[lane])
-                summaries.append(_summary_box(counted, drawn_by_lane[lane], li, y, y + h))
+                if counted is None:  # a comparison handed over without its summaries
+                    counted = _summary(sc.lane_names[li], lane_rows[lane])
+                summaries.append(
+                    _summary_box(counted, lane_rows[lane], li, y, y + h, logged.get(lane, 0))
+                )
             y += h + LANE_GAP
         lanes_y1 = y - LANE_GAP
         missing = {**{r.key: LEFT_OFF_REASON for r in late if r.key}, **(absent or {})}
@@ -1862,6 +1906,14 @@ def _compare_logic(
     return route_links(links, anchors, names, grid, missing)
 
 
+#: The note a slide carries when it leaves rows off (ADR-0545; review of 2026-12-01): a band of 57
+#: drawn rows beside ``slipped 75`` is SAID, never left to be worked out.
+SUMMARY_COUNTS_ALL = (
+    "the CHANGE SUMMARY beside each swimlane counts every row of its swimlane and lists its "
+    "largest changes — the rows left off the slide included"
+)
+
+
 def summary_line(r: CompareRow) -> str:
     """One changed row as its line in the swimlane's CHANGE SUMMARY box — the change log's own
     sentences (:func:`row_changes`) without the dates, which the row's label and the Excel
@@ -1898,7 +1950,12 @@ def summary_lines(rows: Sequence[CompareRow]) -> list[str]:
 
 
 def _summary_box(
-    s: LaneSummary, rows: Sequence[CompareRow], lane: int, y0: float, y1: float
+    s: LaneSummary,
+    rows: Sequence[CompareRow],
+    lane: int,
+    y0: float,
+    y1: float,
+    logged: int | None = None,
 ) -> SummaryBox:
     """The swimlane's CHANGE SUMMARY box (ADR-0545, D3): the COUNTS — every non-zero count, what
     did NOT slip and what column D marks complete included, and the worst slip named — then one
@@ -1908,7 +1965,14 @@ def _summary_box(
     ADR-0544); a token longer than a line breaks. NOTHING is cut with an ellipsis: when not
     every line fits at the smallest size the box shows the lines that do and ends ``+N more in
     the change log``; when it holds one line only, the counts and ``+N in the change log`` on
-    that line — the Excel export's "Change log" table is the complete record."""
+    that line — the Excel export's "Change log" table is the complete record.
+
+    ``rows`` are the SWIMLANE's rows in the comparison the slide was given — drawn or left off
+    it — and ``s`` their summary. ``logged`` is how many entries the complete change log holds
+    for this swimlane (``None``: exactly these rows' — the comparison given is the whole one):
+    ``N`` is always ``logged`` minus the entries the box shows, so the pointer agrees with the
+    log when a date window keeps a changed row of the swimlane off the slide, and a box that
+    shows every line it was given still ends ``+N more in the change log`` then."""
     parts = [
         f"{label} {n}"
         for label, n in (
@@ -1933,8 +1997,14 @@ def _summary_box(
     )
     strip = f"{counts} · {worst}"
     entries = summary_lines(rows)
+    # the log holds at least the box's own entries; ``beyond`` are the ones it was not given
+    total = len(entries) if logged is None else max(logged, len(entries))
+    beyond = total - len(entries)
     width = SUMMARY_W - 5
     h = y1 - y0 - 1.5
+
+    def more(n: int) -> str:
+        return f"+{n} more in the change log"
 
     def cut(text: str, pt: float) -> list[str]:
         # a figure stays whole — ``+30 cal d`` is never left with its ``d`` on the next line:
@@ -1949,6 +2019,8 @@ def _summary_box(
         slip each on their own line(s) read best; when that form needs a line more than the box
         holds, the one running sentence may still fit it (greedy wrapping takes the fewest)."""
         body = [line for text in entries for line in cut(text, pt)]
+        if beyond:
+            body += cut(more(beyond), pt)
         split = [*cut(counts, pt), *cut(worst, pt)]
         head = split if len(split) + len(body) <= room else cut(strip, pt)
         return [*head, *body] if len(head) + len(body) <= room else None
@@ -1979,15 +2051,15 @@ def _summary_box(
         shown: list[str] = []
         n = 0
         for text in entries:
-            more = cut(text, pt)
-            if len(head) + len(shown) + len(more) + 1 > most:
+            lines = cut(text, pt)
+            if len(head) + len(shown) + len(lines) + 1 > most:
                 break
-            shown += more
+            shown += lines
             n += 1
-        if n < len(entries):
-            return box([*head, *shown, f"+{len(entries) - n} more in the change log"], pt)
+        if n < total:
+            return box([*head, *shown, more(total - n)], pt)
     # the one-line forms: the counts and the pointer on the same line(s), shortest last
-    tail = f" · +{len(entries)} in the change log" if entries else ""
+    tail = f" · +{total} in the change log" if total else ""
     items = f"{len(rows)} item{'s' if len(rows) != 1 else ''}"
     for text in (f"{strip}{tail}", f"{counts}{tail}", f"{items}{tail}"):
         lines = cut(text, pt)
@@ -2036,12 +2108,20 @@ def compare_tableset(
     window: Window | None = None,
     omitted: list[str] | tuple[str, ...] = (),
     extra_notes: Sequence[str] = (),
+    full: CompareDoc | None = None,
 ) -> TableSet:
     """The compared rows with prior / current / delta columns, the change log
     (:func:`change_log` — every row that is not plainly unchanged, and what changed), the
     per-swimlane summary, and every matcher decision. With a date window (ADR-0527) the
     rows and summaries are the window's, and the Notes table states the window and names every
-    row it left off. ``extra_notes`` lead the Notes table; the rows keep the sheet's order."""
+    row it left off. ``extra_notes`` lead the Notes table; the rows keep the sheet's order.
+
+    The CHANGE LOG is the complete record, so it is never the window's: ``full`` is the
+    comparison of the whole lists (``doc`` is the window's part of it) and the "Change log"
+    table is read from it — the Notes then say what the window narrows in this workbook and
+    what it does not (:func:`change_log_scope`). ``None``: ``doc`` is taken for the whole
+    comparison (and under a window the workbook, its log included, is then the window's — which
+    is what its note says)."""
 
     def d(value: dt.date | None) -> Cell:
         return value.isoformat() if value else None
@@ -2075,10 +2155,23 @@ def compare_tableset(
         )
         for r in doc.rows
     )
-    log = change_log(doc)
+    log = change_log(doc if full is None else full)
     log_rows: tuple[tuple[Cell, ...], ...] = tuple(
         (e.uid or None, e.lane, e.name, e.status, e.text, e.prior_row, e.current_row) for e in log
     ) or ((None, None, None, None, "none", None, None),)
+    windowed = _window_notes(window, omitted)
+    if window is not None and full is not None:
+        # the first sentence said "left off the slide and this workbook" — the Change log table
+        # of this workbook now holds them, so it says which tables the window narrows
+        scope = change_log_scope(full, doc)
+        windowed = [
+            f"date window {window[0].isoformat()} to {window[1].isoformat()}: {len(omitted)} "
+            "item(s) wholly outside it left off the slide and off this workbook's Compared "
+            "items and Per-swimlane summary tables — the Change log table is the whole "
+            "comparison's and is not cut by the window",
+            *([scope] if scope else []),
+            *windowed[1:],
+        ]
     summary: tuple[tuple[Cell, ...], ...] = tuple(
         (
             s.lane,
@@ -2152,8 +2245,7 @@ def compare_tableset(
         Table(
             "Notes",
             ("Note",),
-            tuple((n,) for n in (*extra_notes, *doc.notes, *_window_notes(window, omitted)))
-            or (("none",),),
+            tuple((n,) for n in (*extra_notes, *doc.notes, *windowed)) or (("none",),),
         ),
         Table(
             "How each list was read",

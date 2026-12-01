@@ -594,8 +594,12 @@ def test_a_dense_comparison_steps_the_floors_down_and_says_so() -> None:
             assert a1 <= b0 + 0.01, f"lane {lane} row {row}: extents overlap"
     # Re-derived on purpose (ADR-0545, D6 capacity, 2026-11-30): this pinned the overflow —
     # ``beyond.lanes_y1 > LANES_Y1``, rows drawn off the page. The 128 rows still do not fit;
-    # the slide draws the rows it holds and leaves the LAST rows off it, by name, and the
-    # summaries count the rows that are drawn.
+    # the slide draws the rows it holds and leaves the LAST rows off it, by name.
+    # Re-derived again on purpose (ADR-0545, review finding V3-F3, 2026-12-01): the last line
+    # pinned ``counted == len(beyond.items)`` — the summaries recounted over the rows DRAWN, so
+    # a swimlane's box understated it (and could drop its worst slip, which
+    # tests/reports/test_onepager_log_counts.py pins). Each box now states its SWIMLANE's
+    # counts for the lists compared: all 128 rows slipped, 102 of them drawn, 26 left off.
     beyond = build_compare_layout(_dense(8, 16), TODAY, "Beyond")
     assert beyond.lanes_y1 <= oc.LANES_Y1 + 0.01
     assert max(b.y1 for b in beyond.summaries) <= beyond.legend_y0
@@ -609,7 +613,8 @@ def test_a_dense_comparison_steps_the_floors_down_and_says_so() -> None:
     counted = sum(
         int(m) for b in beyond.summaries for m in re.findall(r"slipped (\d+)", b.lines[0])
     )
-    assert counted == len(beyond.items)
+    assert counted == 128 == len(beyond.items) + len(beyond.left_off)
+    assert len(beyond.summaries) == 8 and len(beyond.items) < 128  # every band drawn, not every row
 
 
 def test_a_pull_in_ghost_keeps_its_row_to_itself() -> None:
