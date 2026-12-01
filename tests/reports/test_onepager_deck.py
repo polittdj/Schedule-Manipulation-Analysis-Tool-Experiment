@@ -1090,6 +1090,41 @@ def a_stub_with_a_number_no_link_has() -> tuple[dict[str, Any], DeckExpect]:
     return _both(deck)
 
 
+def _renumber(deck: dict[str, Any], on: int, number: int) -> None:
+    """The first stub of slide ``on`` and its key line, both under ``number`` — they agree with
+    each other, so only the operator's own list can tell that the number is wrong."""
+    deck["slides"][on - 1]["links"][0]["tag"] = str(number)
+    key = deck["slides"][on - 1]["link_key"][0]
+    key.update(number=number, lines=[f"{number}{key['lines'][0][1:]}"])
+
+
+@red("stub_key_wrong", also=("link_half_shown",))
+def a_stub_and_its_key_line_under_a_number_no_link_has() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # three links were made: there is no link 9
+    _renumber(deck, 1, 9)
+    return _both(deck)
+
+
+@red("stub_key_wrong", also=("link_half_shown",))
+def a_stub_and_its_key_line_under_another_links_number() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # link 2 joins Task B22 and Task C1 (drawn whole on slide 2), not these two
+    _renumber(deck, 1, 2)
+    return _both(deck)
+
+
+@red("stub_key_wrong", also=("link_half_shown",))
+def a_stub_numbered_zero_when_the_last_link_is_its_own() -> tuple[dict[str, Any], DeckExpect]:
+    """The crossing link made LAST (it is link 3 then) and its OUT stub numbered 0: a number is
+    a place in the operator's list, from 1 — a list's "last" is not reached by counting down."""
+    deck = clean()
+    ask = dataclasses.replace(expect(), links=(LINKS[1], LINKS[2], LINKS[0]))
+    _renumber(deck, 1, 3)
+    _renumber(deck, 2, 3)
+    assert decks.judge(deck, ask) == []  # renumbered whole, it is the reordered list's deck
+    _renumber(deck, 1, 0)
+    return deck, ask
+
+
 @red("stub_key_wrong", also=("link_half_shown",))
 def a_key_line_for_a_stub_that_is_not_on_its_slide() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
@@ -1523,6 +1558,56 @@ def test_the_count_is_judged_to_one_row_and_no_nearer() -> None:
     second["links"].append(link)
     ask = dataclasses.replace(ask, links=(("k-B19", "k-B30", "FS"),))
     assert decks.judge(deck, ask) == []
+
+
+def _parts_unsaid(deck: dict[str, Any]) -> dict[str, Any]:
+    """The deck as a planner draws it BEFORE its bands say which part they are (S2b's deck:
+    ``part`` and ``more`` come with the marks, in S2e)."""
+    for lay in deck["slides"]:
+        for band in lay.get("lanes", ()):
+            del band["part"], band["more"]
+    return deck
+
+
+def test_the_count_is_judged_by_the_swimlanes_themselves_not_by_what_a_band_says_it_is() -> None:
+    """Which unit begins a slide — a whole swimlane, a first part, a later part — is read from
+    the swimlanes' IDENTITY (the same swimlane ends one slide and begins the next), never from
+    ``lanes[].part`` / ``.more``: the count is the planner's (S2b), those two words are S2e's,
+    and a rule that waited for them would pass every split as "a whole swimlane too big"."""
+    for twin, named in (
+        (a_split_that_leaves_room_for_its_next_row_group, [1]),
+        (a_swimlane_that_starts_a_slide_with_room_before_it, [1, 2, 3]),
+    ):
+        deck, ask = twin()
+        with_parts = [f for f in decks.judge(deck, ask) if f.kind == "count_not_tight"]
+        seen = decks.judge(_parts_unsaid(deck), ask)
+        assert [f for f in seen if f.kind == "count_not_tight"] == with_parts
+        assert [f.slide for f in with_parts] == named
+        assert decks.kinds(seen) == {"count_not_tight", "field_missing"}
+        unsaid = {f.where.rsplit(".", 1)[-1] for f in seen if f.kind == "field_missing"}
+        assert unsaid == {"part", "more"}
+    # a tight deck is not named for it either way ...
+    assert decks.kinds(found(_parts_unsaid(timeline()), TIMELINE_ASK)) == {"field_missing"}
+    # ... and bands that all SAY "part 0, nothing follows" do not make a split look whole
+    deck, ask = a_split_that_leaves_room_for_its_next_row_group()
+    for lay in deck["slides"]:
+        for band in lay["lanes"]:
+            band.update(part=0, more=False)
+    seen = decks.judge(deck, ask)
+    assert [f.slide for f in seen if f.kind == "count_not_tight"] == [1]
+    assert "the next row group of 'Crew Life' (1 row(s))" in seen[-1].detail
+    assert decks.kinds(seen) == {"count_not_tight", "parts_broken", "part_mark_wrong"}
+
+
+def test_a_group_row_joins_its_slides_with_a_hyphen_or_a_dash_as_a_box_pointer_does() -> None:
+    """The typographic twin of a dash does not make a true line false (the page oracle reads a
+    box's "on slides 3-4" either way): only the NUMBERS are held."""
+    deck = clean()
+    assert _log_rows(deck)[0]["lines"][1] == "3 more than its box holds (slides 1\u20132)"
+    _log_rows(deck)[0]["lines"][1] = "3 more than its box holds (slides 1-2)"
+    assert found(deck) == []
+    _log_rows(deck)[0]["lines"][1] = "3 more than its box holds (slides 1-3)"
+    assert kinds(deck) == {"pointer_wrong"}
 
 
 # ── the count, over the ladder ────────────────────────────────────────────────────────────────

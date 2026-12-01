@@ -192,6 +192,8 @@ _ABSENT: Any = object()
 _get = oracle._get
 _fold = oracle._fold
 _squash = oracle._squash
+#: The typographic twins of a hyphen: "slides 1-2" says the same with any of them.
+_DASHES = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"))
 
 
 @dataclass(frozen=True)
@@ -248,6 +250,11 @@ def _int(obj: Any, name: str) -> int | None:
 def _flat(lines: Iterable[Any]) -> str:
     """Lines as ONE run of text: joined by spaces, whitespace collapsed."""
     return " ".join(" ".join(str(s) for s in lines).split())
+
+
+def _hyphened(text: str) -> str:
+    """``text`` squashed, every twin of a hyphen a hyphen: what a line SAYS, not how it is set."""
+    return _squash(text.translate(_DASHES))
 
 
 def _list(obj: Any, name: str) -> list[Any]:
@@ -964,7 +971,7 @@ def _pointers(
         if j == 0:
             want = f"{len(logged)} more than its box holds {where}"
             ok = _get(row, "continued") is False and _int(row, "more") == len(logged)
-            ok = ok and _squash(name) in _squash(text) and _squash(want) in _squash(text)
+            ok = ok and _squash(name) in _squash(text) and _hyphened(want) in _hyphened(text)
             ok = ok and PART_MARK not in text
         else:
             want = f"{name} {PART_MARK}"
@@ -1194,31 +1201,40 @@ def _tight(d: _Deck) -> None:
     swimlane, or the next row group of a split one — needs ``need``, and brings at most
     ``bring`` of legend rows and key lines with it. Slide k is NAMED when ``need + bring`` and
     one further row fit ``room``: the oracle sees the rows as drawn and the planner fits them
-    at the least pitch, so the rule is judged to one row and never nearer."""
+    at the least pitch, so the rule is judged to one row and never nearer. Which unit it is, is
+    read from the swimlanes themselves (the same swimlane on both sides of a break), not from
+    ``lanes[].part`` / ``.more``: a deck is judged tight before its bands say which part they
+    are."""
     label = _num(d.deck, "label_pt")
     if label is None or label <= 0:
         return
     least = PITCH_F * label
-    for (k, slide), (k2, nxt) in pairwise(d.lists):
-        bands = [b for b in d.bands if b.slide == k]
-        after = [b for b in d.bands if b.slide == k2]
+    per_slide = [[b for b in d.bands if b.slide == k] for k, _slide in d.lists]
+    for at, ((k, slide), (k2, nxt)) in enumerate(pairwise(d.lists)):
+        bands, after = per_slide[at], per_slide[at + 1]
+        beyond = per_slide[at + 2] if at + 2 < len(per_slide) else []
         y0, y1 = _num(slide, "lanes_y0"), _num(slide, "lanes_y1")
         if not bands or not after or y0 is None or y1 is None:
             continue
         used = sum(_least(slide, b, least) for b in bands)
         room = (y1 - y0) - used - (len(bands) - 1) * LANE_GAP
         unit = after[0]
-        part, more = _int(unit.lane, "part") or 0, _get(unit.lane, "more") is True
+        # WHICH unit, by the swimlanes' identity — never by what a band says of itself (the
+        # count is the planner's; ``part`` and ``more`` come later, with the marks): a LATER
+        # part continues the last band of slide k; a FIRST part is alone on its slide and its
+        # swimlane goes on at the top of the slide after
+        later = unit.key == bands[-1].key
+        first = len(after) == 1 and bool(beyond) and beyond[0].key == unit.key
         items = [it for it in _list(nxt, "items") if _int(it, "lane") == unit.pos]
-        if part == 0 and not more:
+        if not later and not first:
             what = f"the whole swimlane {unit.name!r}"
             need = _least(nxt, unit, least) + LANE_GAP
         else:
             rows, items = _first_group(nxt, unit, least, label)
             what = f"the next row group of {unit.name!r} ({rows:g} row(s))"
             # a later part's rows join the band before it; a FIRST part is a new band there
-            need = rows * least if part > 0 else _least(nxt, unit, least, rows) + LANE_GAP
-        bring = _brings(slide, nxt, unit, items, new_band=part == 0)
+            need = rows * least if later else _least(nxt, unit, least, rows) + LANE_GAP
+        bring = _brings(slide, nxt, unit, items, new_band=not later)
         if bring is None:
             continue  # a link would newly cross the break: its key cannot be sized from here
         if need + bring + least <= room + EPS:

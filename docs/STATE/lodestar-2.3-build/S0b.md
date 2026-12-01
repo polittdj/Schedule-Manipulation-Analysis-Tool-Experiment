@@ -126,3 +126,27 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
     counts the swimlane's WHOLE change log; an entry of a row the window leaves off is on the change-log slide and can
     not be claimed by a box).
   `pytest tests/reports/test_onepager_deck.py -q` -> **137 passed, 1 skipped in 11.9 s**.
+- 20:44–20:58 MUTATION RUN v2 done (`out/mutants_v2.txt`; the instruments at 4806dc30, sha256 deck_oracle `51e0ad53`,
+  page_space_oracle `40f038a6`, test file `5b0b55ea`): **146 mutants, 145 red by test name, 1 HOLE, 0 that did not land**.
+  The hole: "links: a stub of a number no link has" (a stub tagged with a number outside the operator's list is not
+  told apart from one that is). To close with a twin, not by loosening.
+- 20:58 the lead committed my uncommitted contract amendment (the plan's arithmetic as the oracle judges it + "How a rule
+  is asked for") as `138d038a LODESTAR 2.3 LEAD-checkpoint(S0b)` for the stop hook. Tree clean at 138d038a.
+- PLANNED after the run (each with a twin, then the affected mutants again): (a) `_tight` picks its unit by swimlane
+  IDENTITY (the band's own name) instead of `lanes[].part` / `.more`, so the tight rule does not wait for S2e's fields
+  when S2b's proof needs it; (b) the group row's "(slides k–m)" is read with a hyphen as well as the en dash.
+- 21:00–21:12 after run v2, three changes, each RED FIRST by a named test on the unchanged oracle (4806dc30):
+  * the HOLE closed: the old twin (a stub tagged "9") was named `stub_key_wrong` by its KEY line too, so the tag check
+    could be switched off unseen. Three twins whose key line AGREES with the stub, so only the operator's list can tell:
+    `a_stub_and_its_key_line_under_a_number_no_link_has`, `..._under_another_links_number`,
+    `a_stub_numbered_zero_when_the_last_link_is_its_own` (a number counts from 1: Python's `asked[-1]` is not "link 0").
+  * `count_not_tight` no longer reads `lanes[].part` / `.more`: the unit that begins a slide is told by the swimlanes'
+    IDENTITY (a LATER part = the first band of slide k+1 is the swimlane of the last band of slide k; a FIRST part =
+    alone on its slide and its swimlane heads the slide after). RED on the unchanged oracle:
+    `test_the_count_is_judged_by_the_swimlanes_themselves_not_by_what_a_band_says_it_is` - with the two fields deleted
+    (S2b's deck, before S2e) the split twin was NOT named (`[] == [count_not_tight slide 1]`): a split passed as "a
+    whole swimlane too big". Green after: the same faults with the fields, without them, and with fields that lie.
+  * a change-log group row's "(slides 1-2)" is read with a hyphen or any dash (the page oracle's pointer rule already
+    was): RED `test_a_group_row_joins_its_slides_with_a_hyphen_or_a_dash_as_a_box_pointer_does` (`pointer_wrong` on a
+    true line), green after; "(slides 1-3)" stays `pointer_wrong`.
+  `python -m pytest tests/reports/test_onepager_deck.py -q -p no:cacheprovider` -> **146 passed, 1 skipped in 12.6 s**.
