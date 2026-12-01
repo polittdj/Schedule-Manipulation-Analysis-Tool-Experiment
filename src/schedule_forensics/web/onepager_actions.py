@@ -25,7 +25,6 @@ from urllib.parse import quote
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
     START_FINISH,
-    UID_REMEDY,
     OnePagerDoc,
     Window,
     has_uid_column,
@@ -36,6 +35,7 @@ from schedule_forensics.reports.onepager import (
     onepager_tableset,
     parse_date,
     parse_numbered_workbook,
+    uid_remedy_of,
 )
 from schedule_forensics.reports.onepager_compare import compare_tableset, row_label
 from schedule_forensics.reports.onepager_links import (
@@ -215,11 +215,13 @@ def _is_export_workbook(data: bytes) -> bool:
 def _why_empty(doc: OnePagerDoc) -> str:
     """Why a list drew nothing, TRUE either way: the rows it skipped are listed on the page below
     the message; with none skipped, the sheet held no task or milestone row at all (a header
-    alone, or rows carrying only a status) — and there is no list to point at. A sheet with no
-    header row whose columns look like a Unique-ID list is told the remedy here too (ADR-0545:
-    the empty page shows only the skipped rows, and the remedy is what the operator needs)."""
+    alone, or rows carrying only a status) — and there is no list to point at. A sheet whose
+    columns look like a Unique-ID list and whose header row declares no such column (or is not
+    there) is told the remedy here too (ADR-0545: the empty page shows only the skipped rows,
+    and the remedy is what the operator needs)."""
     if doc.problems:
-        remedy = f" {UID_REMEDY[0].upper()}{UID_REMEDY[1:]}." if UID_REMEDY in doc.notes else ""
+        said = uid_remedy_of(doc.notes)
+        remedy = f" {said[0].upper()}{said[1:]}." if said else ""
         return f"{len(doc.problems)} row(s) skipped; see the list below.{remedy}"
     return "the sheet has no task or milestone rows."
 

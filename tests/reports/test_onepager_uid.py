@@ -406,20 +406,29 @@ def test_a_legacy_list_whose_name_column_is_headed_like_an_id_reads_as_it_always
 
 def test_a_sheet_whose_column_c_is_partly_dates_is_read_without_the_column_and_says_why() -> None:
     """Neither plainly a Unique-ID list (C would hold only names) nor plainly a 2.1 list (C
-    would hold only dates): the reader keeps the 2.1 reading and NAMES the rows that decided it."""
+    would hold only dates): with MOST of column C dated the reader keeps the 2.1 reading and
+    NAMES the rows that decided it.
+
+    RE-DERIVED 2026-12-01 (ADR-0545, the review's finding that ONE date-like task name flipped
+    a whole Unique-ID list): the decision is by majority now — the 2.1 reading needs MORE than
+    half of column C to read as dates. This pin's sheet was one dated row of two, exactly half,
+    which is a Unique-ID list under the new rule (pinned, with this very sheet, by
+    ``test_onepager_review_2_2.py::test_half_and_half_is_a_unique_id_list_...``). It gains a
+    third, dated row so that it still pins what its name says; the sentence follows the rows."""
     doc = _read(
         (
             ("Lane", "ID", "Milestone", "Finish"),
             ("Design", "A1000", "9/1/2026", "9/30/2026"),
             ("Design", "A1001", "Review", "9/30/2026"),
+            ("Design", "A1002", "10/1/2026", "10/30/2026"),
         )
     )
-    assert doc.uid_column == "" and [i.name for i in doc.items] == ["A1000"]
+    assert doc.uid_column == "" and [i.name for i in doc.items] == ["A1000", "A1002"]
     assert doc.problems == ("row 3 (Design · A1001): unreadable start date “Review” — skipped",)
     assert doc.notes == (
-        "column B is headed “ID”, but row 2 of the sheet holds a date in column C, where a list "
-        "with a Unique ID column holds the task's name — read WITHOUT a Unique ID column (B the "
-        "task, C its date); if column B is the Unique ID, correct column C on those rows",
+        "column B is headed “ID”, but rows 2 and 4 of the sheet hold a date in column C, where a "
+        "list with a Unique ID column holds the task's name — read WITHOUT a Unique ID column (B "
+        "the task, C its date); if column B is the Unique ID, correct column C on those rows",
     )
 
 

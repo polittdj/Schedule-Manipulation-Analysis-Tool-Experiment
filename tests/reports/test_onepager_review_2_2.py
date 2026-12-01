@@ -619,3 +619,143 @@ def test_mutation_a_reader_that_takes_a_sheet_with_no_name_for_a_unique_id_list_
     assert [i.name for i in doc.items] == ["Kickoff", "PDR"] and len(doc.notes) == 1
     with pytest.raises(AssertionError):
         test_a_sheet_with_no_name_in_column_c_is_never_a_unique_id_list()
+
+
+# ── 3. a Unique-ID sheet whose HEADER is not taken for one is told what the header must read ──
+
+_NOT_A_HEAD = "which is not one of Unique ID, UID, ID, Task ID or Activity ID"
+_DATE_HEAD = "a heading for dates, where a list with a Unique ID column names the task"
+#: (header B, header C, why the header row declares no Unique ID column) — the reviewer's cases.
+_REJECTED_HEADERS: tuple[tuple[str, str, str], ...] = (
+    ("Task Unique ID", "Task", f"column B is headed “Task Unique ID”, {_NOT_A_HEAD}"),
+    ("Unique ID (MSP)", "Task", f"column B is headed “Unique ID (MSP)”, {_NOT_A_HEAD}"),
+    ("WBS", "Task", f"column B is headed “WBS”, {_NOT_A_HEAD}"),
+    ("", "Task", "column B has no heading"),
+    ("Unique ID", "End Item", f"column C is headed “End Item”, {_DATE_HEAD}"),
+    ("Unique ID", "Task (due)", f"column C is headed “Task (due)”, {_DATE_HEAD}"),
+    ("Unique ID", "Key Date / Event", f"column C is headed “Key Date / Event”, {_DATE_HEAD}"),
+)
+
+
+def _headed_remedy(row: int, why: str) -> str:
+    return (
+        f"no row could be read and row {row} was read as the header row, which declares no "
+        f"Unique ID column ({why}) — if column B holds each task's Unique ID, the header row "
+        "must read Swimlane Name · Unique ID · Task · Start · Finish · Complete (or download "
+        "the template) so the other columns are read one to the right"
+    )
+
+
+@pytest.mark.parametrize(("head_b", "head_c", "why"), _REJECTED_HEADERS)
+def test_a_unique_id_sheet_whose_header_is_not_taken_for_one_is_told_what_it_must_read(
+    head_b: str, head_c: str, why: str
+) -> None:
+    """As found, such a sheet read as nothing — every row "unreadable start date “Boots 1”" —
+    and not one sentence was about the column: the remedy was said only to a sheet with NO
+    header row. The sheet now says which row it took for the header, why that row declares no
+    Unique ID column, and what the row must read."""
+    doc = _read((("Swimlane Name", head_b, head_c, "Start", "Finish", "Complete"), *KEEP))
+    assert doc.items == () and doc.uid_column == "" and len(doc.problems) == 4
+    assert doc.problems[0] == (
+        "row 2 (Flight Manifests · 101): unreadable start date “Boots 1” — skipped"
+    )
+    assert doc.notes == (_headed_remedy(1, why),)
+    assert op.uid_remedy_of(doc.notes) == doc.notes[0]
+
+
+#: A six-column list with NO header row whose first task's name holds a header word: the reader
+#: takes row 1 for the header, so as found the row vanished without a word.
+_FIRST_ROW_TAKEN: tuple[_Row, ...] = (
+    ("Flight Manifests", 101, "PDR Milestone", "6/27/2027", "6/27/2027", ""),
+    *KEEP[1:],
+)
+
+
+def test_a_first_row_taken_for_the_header_is_named_when_nothing_reads() -> None:
+    doc = _read(_FIRST_ROW_TAKEN)
+    assert doc.items == () and len(doc.problems) == 3 and doc.uid_column == ""
+    assert doc.notes == (_headed_remedy(1, f"column B is headed “101”, {_NOT_A_HEAD}"),)
+
+
+class _Slide:
+    """The session fields an upload writes (the Timeline's)."""
+
+    onepager: Any = None
+    onepager_title = ""
+    onepager_links: tuple[Any, ...] = ()
+    onepager_msg: str | None = None
+    onepager_is_error = False
+    onepager_window = None
+
+
+def test_the_upload_message_repeats_the_remedy_for_a_sheet_with_a_header() -> None:
+    """The empty page lists only the skipped rows, so the message itself carries the remedy —
+    for a sheet WITH a header row as it always did for one without."""
+    st = _Slide()
+    rows = (("Swimlane Name", "WBS", "Task", "Start", "Finish", "Complete"), *KEEP)
+    actions.load_list(st, "list.xlsx", twin_xlsx(rows), max_bytes=_CAP)
+    said = _headed_remedy(1, f"column B is headed “WBS”, {_NOT_A_HEAD}")
+    assert st.onepager_is_error and st.onepager_msg == (
+        f"No usable rows in list.xlsx — 4 row(s) skipped; see the list below. N{said[1:]}."
+    )
+
+
+def test_a_sheet_with_a_header_that_reads_or_has_no_such_shape_is_told_nothing() -> None:
+    """The remedy is for a sheet that read as NOTHING and has the shape of a Unique-ID list (a
+    name in C, then a date, on most rows). A list that reads, a list that fails for another
+    reason and a report that is no list are told nothing about Unique IDs."""
+    head5 = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
+    reads = _read((head5, *((r[0], *r[2:]) for r in KEEP)))
+    assert len(reads.items) == 4 and reads.notes == ()
+    no_dates = (("Alpha", "Kickoff", "soon", "later", ""), ("Alpha", "Build", "TBD", "", ""))
+    other = _read((head5, *no_dates))
+    assert other.items == () and other.problems and other.notes == ()
+    report = _read(
+        (
+            ("Metric", "Name", "Note", "Value", ""),
+            *((f"Metric {n}", "value", f"note {n}", "n/a", "") for n in range(28)),
+            ("Created", "by", "the scheduler", "9/1/2026", ""),
+            ("Printed", "on", "the server", "9/2/2026", ""),
+        )
+    )
+    assert report.items == () and len(report.problems) == 30 and report.notes == ()
+    # a column declared and READ that draws nothing has its rows named; the header is not at fault
+    declared = _read((HEAD6, ("A", 1, "One", "soon", "", ""), ("A", 2, "Two", "later", "", "")))
+    assert declared.items == () and declared.uid_column == "B" and declared.notes == ()
+
+
+def test_mutation_a_remedy_said_only_without_a_header_row_leaves_the_sheet_untold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the as-found condition (the remedy only for a sheet with no header row). The
+    reviewer's sheets read as nothing with no sentence, and the guards are red by name."""
+
+    def only_without_a_header(
+        stripped: list[list[str]],
+        content: Sequence[int],
+        header: int | None,
+        numbers: Sequence[int] | None,
+    ) -> str:
+        return op.UID_REMEDY if header is None and op._uid_shaped(stripped, content) else ""
+
+    monkeypatch.setattr(op, "_uid_remedy", only_without_a_header)
+    doc = _read((("Swimlane Name", "WBS", "Task", "Start", "Finish", "Complete"), *KEEP))
+    assert doc.items == () and doc.notes == ()
+    with pytest.raises(AssertionError):
+        test_a_unique_id_sheet_whose_header_is_not_taken_for_one_is_told_what_it_must_read(
+            *_REJECTED_HEADERS[2]
+        )
+    with pytest.raises(AssertionError):
+        test_a_first_row_taken_for_the_header_is_named_when_nothing_reads()
+    with pytest.raises(AssertionError):
+        test_the_upload_message_repeats_the_remedy_for_a_sheet_with_a_header()
+
+
+def test_mutation_a_remedy_said_whatever_the_shape_speaks_to_a_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the remedy for ANY headed sheet that read as nothing. A report dropped on the
+    list slot by mistake is then told about Unique IDs: the control is red by name."""
+    monkeypatch.setattr(op, "_uid_shaped", lambda stripped, content: True)
+    with pytest.raises(AssertionError):
+        test_a_sheet_with_a_header_that_reads_or_has_no_such_shape_is_told_nothing()

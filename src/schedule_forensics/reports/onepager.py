@@ -152,6 +152,8 @@ _TYPO = str.maketrans(
 #: Column B's HEADER, folded to its letters and digits, when the column holds each task's Unique
 #: ID (operator request 2026-11-30): "Unique ID", "UID", "ID", "Task ID", "Activity ID".
 _UID_HEADS = frozenset({"uniqueid", "uid", "id", "taskid", "activityid"})
+#: ...as a sentence names them.
+UID_HEADS_TEXT = "Unique ID, UID, ID, Task ID or Activity ID"
 #: A heading that says its column holds DATES. A sheet whose column B is headed "Activity ID" and
 #: whose column C is headed "Start" is a list WITHOUT the Unique-ID column — B is its name column
 #: (the plan attack's counter-example: 2.1 drew it, so 2.2 must).
@@ -165,15 +167,24 @@ _UID_FLOAT_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 _UID_ARTEFACT_DIGITS = 16
 #: The header row the page tells the operator to add when a sheet with no header reads as nothing.
 UID_HEADER_TEXT = "Swimlane Name · Unique ID · Task · Start · Finish · Complete"
+#: How every remedy sentence begins (:func:`uid_remedy_of` finds one by it).
+UID_REMEDY_LEAD = "no row could be read and "
 #: The sentence a sheet gets when its first row is NOT a header, no row of it could be read and
 #: its columns have the shape of a Unique-ID list (a name in C, a date in D): without the header
 #: the reader cannot tell column B's ids from task names, so it says how to settle it — never
-#: guesses.
+#: guesses. (A sheet WITH a header row that declares no such column: :func:`_uid_remedy`.)
 UID_REMEDY = (
-    "no row could be read and the sheet's first row is not a header row — if column B holds each "
+    f"{UID_REMEDY_LEAD}the sheet's first row is not a header row — if column B holds each "
     f"task's Unique ID, make its first row {UID_HEADER_TEXT} (or download the template) so the "
     "other columns are read one to the right"
 )
+
+
+def uid_remedy_of(notes: Sequence[str]) -> str:
+    """The remedy sentence among a sheet's notes (:data:`UID_REMEDY`, or the one a sheet WITH a
+    header row gets) — ``""`` when the sheet was told none. What the upload repeats in its
+    message: the empty page lists only the rows it skipped."""
+    return next((n for n in notes if n.startswith(UID_REMEDY_LEAD)), "")
 
 
 def uid_text(cell: str) -> str:
@@ -1110,8 +1121,10 @@ def _read_sheet(
     sheet_notes = [uid_note] if uid_note else []
     if uid_at is not None:
         sheet_notes += _uid_notes(items, [*rows[uid_at], "", ""][1].strip(), stray)
-    elif header is None and content and not items and _uid_shaped(stripped, content):
-        sheet_notes.append(UID_REMEDY)
+    elif content and not items:
+        remedy = _uid_remedy(stripped, content, header, numbers)
+        if remedy:
+            sheet_notes.append(remedy)
     notes[:0] = sheet_notes
     completion_notes = [
         f"column {letter} “{value}” ({'rows' if len(at) > 1 else 'row'} "
@@ -1171,13 +1184,53 @@ def _uid_notes(
     return out
 
 
+def _uid_remedy(
+    stripped: list[list[str]],
+    content: Sequence[int],
+    header: int | None,
+    numbers: Sequence[int] | None,
+) -> str:
+    """What a sheet that read as NOTHING is told when it was read without a Unique-ID column and
+    its rows have the shape of a list WITH one (:func:`_uid_shaped`) — ``""`` when there is
+    nothing to say. With no header row: :data:`UID_REMEDY`. With one (the review of 2026-12-01:
+    such a sheet was told nothing, every row an "unreadable start date"): which row was read as
+    the header, why it declares no Unique-ID column — column B's heading is not one of
+    :data:`_UID_HEADS`, or column C's is a heading for dates — and what the row must read. The
+    row is named because it may be the sheet's first DATA row, taken for a header by a word in
+    its task name ("PDR Milestone"), which is otherwise skipped without a word."""
+    if not _uid_shaped(stripped, [k for k in content if k != header]):
+        return ""
+    if header is None:
+        return UID_REMEDY
+    b, c = [*stripped[header], "", "", ""][1:3]
+    if re.sub(r"[^a-z0-9]", "", b.casefold()) not in _UID_HEADS:
+        why = "column B has no heading"
+        if b:
+            why = f"column B is headed “{b}”, which is not one of {UID_HEADS_TEXT}"
+    elif _DATE_HEAD_RE.search(c):
+        why = (
+            f"column C is headed “{c}”, a heading for dates, where a list with a Unique ID "
+            "column names the task"
+        )
+    else:
+        return ""  # the header declared the column and the rows decided against it: said there
+    row = numbers[header] if numbers is not None else header + 1
+    return (
+        f"{UID_REMEDY_LEAD}row {row} was read as the header row, which declares no Unique ID "
+        f"column ({why}) — if column B holds each task's Unique ID, the header row must read "
+        f"{UID_HEADER_TEXT} (or download the template) so the other columns are read one to "
+        "the right"
+    )
+
+
 def _uid_shaped(stripped: list[list[str]], content: Sequence[int]) -> bool:
-    """Whether a sheet with no header has the shape of a Unique-ID list: on MORE THAN HALF of
-    its rows, column C holds text that is not a date and the next filled cell (D, or E when D is
-    blank) a date — the task's name, then its start or its finish. A workbook that is no list at
-    all (a report dropped by mistake) has a few such rows at most and is told nothing about
-    Unique IDs: the first rule here — ANY such row — spoke to six reports of the committed
-    intake, where 21 to 31 of 763 rows have that shape (measured 2026-11-30)."""
+    """Whether these rows (a sheet's content rows, its header row left out) have the shape of a
+    Unique-ID list: on MORE THAN HALF of them, column C holds text that is not a date and the
+    next filled cell (D, or E when D is blank) a date — the task's name, then its start or its
+    finish. A workbook that is no list at all (a report dropped by mistake) has a few such rows
+    at most and is told nothing about Unique IDs: the first rule here — ANY such row — spoke to
+    six reports of the committed intake, where 21 to 31 of 763 rows have that shape (measured
+    2026-11-30)."""
     hits = 0
     for k in content:
         c, d, e = [*stripped[k], "", "", "", "", ""][2:5]
