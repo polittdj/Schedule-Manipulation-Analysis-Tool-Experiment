@@ -53,6 +53,16 @@ ghost is NOT the label's own shape:
   the WIDEST face a painter sets it in (:data:`LABEL_FACES`), not only in this one.
 * ``label_row_shared`` — a label on rows of its own has those rows to itself: no shape of
   another item stands at the height of any of its lines, wherever along the row.
+* ``label_far_under_shape`` (lead's finding of 2026-12-01: the rows FILL the slide, so on a
+  list of six a label "on the next row" stood 70 pt under its diamond — and up to 138.8 pt in
+  the seeded population — with nothing between them but empty slide; every box apart, the right
+  x, and no reader could say whose it was). A label on rows of its own BEGINS just under its
+  shape's row: between the lowest ink a row of that slide holds — half its tallest shape under
+  the row's centre line (:attr:`Scene.row_ink`) — and the ink of the label's first line there is
+  at most :data:`UNDER_AIR` points of empty slide plus the label's own halo (:data:`HALO` em).
+  The bound is absolute, so it asks nothing of a slide whose rows are pitched closer than it —
+  there a label one pitch under its shape is already within it (a slide at capacity is not
+  asked to find room it does not have).
 
 THE DATA DATE'S OWN FURNITURE (review of 2026-12-01, V2's F3 and F5 — two more things a slide
 could do with every text box apart from every other). LODESTAR's painter heads the data-date
@@ -142,6 +152,14 @@ RULE_W = 0.7
 #: 10-pt symbol cell (every painter's), as wide as the exporters draw it (1.5 pt).
 LEGEND_TODAY_HALF, LEGEND_TODAY_W = 4.0, 1.5
 
+#: The halo of an OUTSIDE label: the painter strokes it in the slide's ground,
+#: ``"stroke-width": (0.42 * L.label_pt)`` — half of that stands outside the ink, all round.
+HALO = 0.21
+#: The most EMPTY SLIDE between the ink of a shape's row and the halo of a label set on rows of
+#: its own under it (``label_far_under_shape``): the 3 pt a label keeps from the shape it stands
+#: beside, and a point for a row whose own tallest thing is a tag or a text rather than a shape.
+UNDER_AIR = 4.0
+
 # ── flags (one constant each, cheap to reverse — the contract's own convention) ───────────────
 
 #: The data-date line through a MONTH or YEAR label is a fault like the line through an item
@@ -174,6 +192,7 @@ FAULT_KINDS: tuple[str, ...] = (
     "title_cut",  # the painted title is not the title that was asked for
     "label_not_by_own_shape",  # a label nearer its PRIOR ghost / another item's shape than its own
     "label_row_shared",  # a label on rows of its own shares their height with another item's shape
+    "label_far_under_shape",  # a label on rows of its own begins far under its shape's row
     "marker_on_text",  # the data-date marker's triangle lies on a text (a year label)
     "caption_on_legend",  # the data-date caption lies on the legend's rule or on a legend symbol
 )
@@ -268,6 +287,12 @@ class Scene:
     today_gaps: list[tuple[float, float]] = field(default_factory=list)
     #: per moved item: its connector's ``(tail x, head x)`` — the head is where the item now is
     moved_to: dict[str, tuple[float, float]] = field(default_factory=dict)
+    #: per item: its row's centre line (the ``y`` its shapes are drawn about)
+    row_y: dict[str, float] = field(default_factory=dict)
+    #: the furthest under its centre line a row of this slide draws a SHAPE: half the slide's
+    #: bar height and diamond size, or half the tallest bar, diamond, triangle, ghost or check
+    #: actually drawn when one is taller
+    row_ink: float = 0.0
     #: per link: shaft segments and the head's bounding box, as (owner, x0, y0, x1, y1)
     shafts: list[tuple[str, float, float, float, float]] = field(default_factory=list)
     heads: list[tuple[str, float, float, float, float]] = field(default_factory=list)
@@ -456,8 +481,10 @@ def scene(
 
     # ── the items ──
     head = _num(lay, "arrow_head", 0.0)
+    sc.row_ink = max(bar_h, ms) / 2
     for i, p in enumerate(_get(lay, "items", ()) or ()):
         owner, y = f"item:{i}", _num(p, "y", 0.0)
+        sc.row_y[owner] = y
         name, risk = str(_get(p, "name", "")), _get(p, "kind", "item") == "risk"
         sc.operator_strings.append(name)
         bar: tuple[float, float] | None = None
@@ -579,6 +606,8 @@ def scene(
             "today",
             anchor=str(_get(lay, "today_label_anchor", "start") or "start"),
         )
+    tall = [g.y1 - g.y0 for g in sc.glyphs if g.kind in (*ITEM_KINDS, "ghost", "check")]
+    sc.row_ink = max([sc.row_ink, *(h / 2 for h in tall)])
     for gap in _get(lay, "today_gaps", ()) or ():
         if isinstance(gap, Mapping) or hasattr(gap, "y0"):
             sc.today_gaps.append((_num(gap, "y0", 0.0), _num(gap, "y1", 0.0)))
@@ -911,6 +940,14 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
                         detail = f"{_show(t)} at the height of the {g.kind} of {g.owner}"
                         box = f"x {g.x0:.1f}..{g.x1:.1f} y {g.y0:.1f}..{g.y1:.1f}"
                         out.append(Fault("label_row_shared", owner, f"{detail} ({box})"))
+            # ... and they BEGIN just under its shape's row, not a row pitch of empty slide away
+            first = min(boxes, key=lambda t: t.y0)
+            foot = sc.row_y.get(owner, first.y0) + sc.row_ink
+            air, most = first.y0 - foot, UNDER_AIR + HALO * first.pt
+            if air > most + EPS:
+                detail = f"{_show(first)} begins {air:.1f} pt under the ink of its shape's row"
+                detail += f" (which ends y {foot:.1f}): at most {most:.1f} pt of empty slide"
+                out.append(Fault("label_far_under_shape", owner, detail))
             continue
         # a label beside its shape: the text, its tag and its check are one run
         y0, y1 = min(t.y0 for t in boxes), max(t.y1 for t in boxes)

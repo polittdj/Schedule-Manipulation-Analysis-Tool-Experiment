@@ -2101,9 +2101,48 @@ def place_label(
 
 
 def rows_below(lines: int, label_pt: float, row_h: float) -> int:
-    """The rows a label of ``lines`` lines takes UNDER its shape's row: its first line sits
-    where a row's own label would, its last no lower than one would."""
+    """The rows a label of ``lines`` lines takes UNDER its shape's row: its first line sits no
+    lower than a row's own label would (:func:`label_drop` sets it just under the shape's row),
+    its last no lower than one would."""
     return 1 + math.ceil((lines - 1) * LABEL_PITCH * label_pt / row_h - 1e-9)
+
+
+#: A NEW / REMOVED / DUPLICATE NAME tag's box about its row's centre line, in em of the label
+#: size: every painter draws it 1.2 em tall, centred on the row.
+TAG_HALF = 0.6
+
+
+def row_ink(
+    bar_h: float, ms_half: float, done_r: float, label_pt: float, *, tags: bool = False
+) -> float:
+    """The furthest UNDER its centre line a row of the slide draws anything — what a label set
+    on the rows below must clear, wherever along the row it stands: half a bar (``bar_h``; a
+    ghost bar is as tall), half the largest diamond (``ms_half`` — a milestone's, a ghost's, and
+    a risk's triangle stands in the same square), the complete-check's disc (``done_r``), the
+    ink of a label set beside a shape (:data:`TEXT_DOWN` em) and, on a slide that draws them
+    (``tags``), a tag's box (:data:`TAG_HALF` em). A move's connector runs ABOVE the line."""
+    return max(bar_h / 2, ms_half, done_r, (TAG_HALF if tags else TEXT_DOWN) * label_pt)
+
+
+def label_drop(row_h: float, ink: float, label_pt: float) -> float:
+    """How far under its shape's centre line the FIRST line of a label on rows of its own is
+    centred: just under the ink of the shape's row (``ink``, :func:`row_ink`) —
+    :data:`LABEL_GAP` of air, then the label's halo and the rise of its text — and never further
+    than the row pitch ``row_h``, where it stood before.
+
+    The rows FILL the slide (ADR-0540), so a label set one row PITCH under its shape stood 70 pt
+    under its diamond on a list of six rows, and up to 138.8 pt in the seeded population — with
+    nothing but empty slide between them, it read as nobody's (lead's finding of 2026-12-01,
+    ADR-0545). It moves INSIDE the rows the packing reserved for it (:func:`rows_below`,
+    :func:`take_row` — unchanged): nothing is packed differently, a wrapped label keeps its
+    pitch and its last line ends no lower than before; and on rows too small for the gap it
+    stays one pitch under, so a slide at capacity does not change.
+
+    ONE drop for the whole slide, not one per shape: a label's rows hold no shape, and a label
+    line must not stand at the height of ANOTHER item's shape anywhere along the row above
+    (it would read as that item's) — so the drop clears the tallest thing a row can hold, and
+    two labels sharing a row of labels stand on one line."""
+    return min(row_h, ink + LABEL_GAP + (TEXT_UP + LABEL_HALO) * label_pt)
 
 
 def take_row(
@@ -2884,6 +2923,10 @@ def build_layout(
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
         reach = row_reach(frame.glyph_h, label_pt)
+        # a label on rows of its own stands just under the ink of its shape's row
+        ms_most = diamond_reserve(ms_w, frame.glyph_h, label_pt)
+        ink = row_ink(bar_h, ms_most, min(label_pt * DONE_F, reach), label_pt)
+        drop = label_drop(row_h, ink, label_pt)
         n_lanes = len(sc.lane_names)
         late = all_items[len(sc.shown) :]
         gone = [
@@ -2949,7 +2992,7 @@ def build_layout(
                         prob=risk_prob(sc.risk_of[it.key].prob) if risky else "",
                         impact=p.impact if risky else "",
                         lines=list(spot.lines),
-                        label_y=cy + row_h if spot.below is not None else cy,
+                        label_y=cy + drop if spot.below is not None else cy,
                         uid="" if risky else it.uid,
                     )
                 )

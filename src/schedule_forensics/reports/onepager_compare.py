@@ -121,6 +121,7 @@ from schedule_forensics.reports.onepager import (
     header_boxes,
     keyed,
     label_box,
+    label_drop,
     layout_notes,
     left_off_note,
     left_off_subtitle,
@@ -136,6 +137,7 @@ from schedule_forensics.reports.onepager import (
     plot_window,
     risk_label,
     risk_prob,
+    row_ink,
     row_reach,
     settle_capacity,
     size_notes,
@@ -1664,6 +1666,11 @@ def build_compare_layout(
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
         reach = row_reach(frame.glyph_h, label_pt)
+        # a label on rows of its own stands just under the ink of its shape's row — the solid
+        # shapes, the ghosts, the checks and the NEW / REMOVED tags, which stay on that row
+        ms_most = diamond_reserve(ms_w, frame.glyph_h, label_pt)
+        ink = row_ink(bar_h, ms_most, min(label_pt * DONE_F, reach), label_pt, tags=True)
+        drop = label_drop(row_h, ink, label_pt)
         # the move arrow stays inside its own row: on a small row a shorter head, set lower
         head_len, lift = arrow_fit(row_h, bar_h, label_pt)
         n_lanes = len(sc.lane_names)
@@ -1774,7 +1781,7 @@ def build_compare_layout(
                         prob=risk_prob(sc.risk_of[r.key].prob) if risky else "",
                         impact=pk.delta if risky else "",
                         lines=list(spot.lines),
-                        label_y=cy + row_h if spot.below is not None else cy,
+                        label_y=cy + drop if spot.below is not None else cy,
                         uid="" if risky else r.uid,
                         prior_name="" if risky else r.prior_name,
                         prior_lane="" if risky else r.prior_lane,
