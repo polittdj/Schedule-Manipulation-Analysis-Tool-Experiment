@@ -18,7 +18,6 @@ found, and the rule each finding left behind:
    alone made that WORSE (measured: 36 sheets before, 129 with it), so the reader also tries
    both readings: a Unique-ID reading that draws no row where the plain one draws some is not
    taken, and the sheet says why.
-
 4. **A sheet whose header is not taken for a Unique-ID header is told so.** Headed "Task Unique
    ID" or "WBS" in column B, or "End Item" in column C, a Unique-ID list read as nothing and no
    sentence was about the column — the remedy was only for a sheet with no header row at all.
@@ -35,6 +34,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import re
 import sys
 import zipfile
 from collections.abc import Sequence
@@ -696,7 +696,9 @@ def test_mutation_a_reader_that_takes_a_sheet_with_no_name_for_a_unique_id_list_
 # ── 3. a Unique-ID sheet whose HEADER is not taken for one is told what the header must read ──
 
 _NOT_A_HEAD = "which is not one of Unique ID, UID, ID, Task ID or Activity ID"
-_DATE_HEAD = "a heading for dates, where a list with a Unique ID column names the task"
+_DATE_HEAD = (
+    "which reads as a heading for dates, where a list with a Unique ID column names the task"
+)
 #: (header B, header C, why the header row declares no Unique ID column) — the reviewer's cases.
 _REJECTED_HEADERS: tuple[tuple[str, str, str], ...] = (
     ("Task Unique ID", "Task", f"column B is headed “Task Unique ID”, {_NOT_A_HEAD}"),
@@ -716,6 +718,13 @@ def _headed_remedy(row: int, why: str) -> str:
         "must read Swimlane Name · Unique ID · Task · Start · Finish · Complete (or download "
         "the template) so the other columns are read one to the right"
     )
+
+
+def test_the_headings_the_sentence_names_are_the_headings_the_reader_takes() -> None:
+    """The remedy names the accepted headings in words; the reader holds them folded. One set."""
+    named = re.split(r", | or ", op.UID_HEADS_TEXT)
+    assert len(named) == 5 and all(n in _NOT_A_HEAD for n in named)
+    assert {re.sub(r"[^a-z0-9]", "", n.casefold()) for n in named} == op._UID_HEADS
 
 
 @pytest.mark.parametrize(("head_b", "head_c", "why"), _REJECTED_HEADERS)

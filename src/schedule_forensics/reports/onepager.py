@@ -1209,8 +1209,8 @@ def _uid_remedy(
             why = f"column B is headed “{b}”, which is not one of {UID_HEADS_TEXT}"
     elif _DATE_HEAD_RE.search(c):
         why = (
-            f"column C is headed “{c}”, a heading for dates, where a list with a Unique ID "
-            "column names the task"
+            f"column C is headed “{c}”, which reads as a heading for dates, where a list with a "
+            "Unique ID column names the task"
         )
     else:
         return ""  # the header declared the column and the rows decided against it: said there
