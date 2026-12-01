@@ -435,6 +435,52 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-01 — "It landed" is read off `main`'s tree, a running stage's work is only safe once it is pushed, and an oracle with zero faults still needs someone to look at the slide (ADR-0545)
+
+* **A push that succeeds says nothing about `main` (#733 / #734).** The 2026-10-02 rulings commit was pushed
+  to a branch thirteen hours AFTER that branch's pull request (#733) had been squash-merged. The push went
+  through; the commit could never reach `main` by that pull request, and it took a second one (#734) to carry
+  it — while the session log already said it was "on the follow-up PR". **A report that a change landed is
+  read off `main`'s tree (`git ls-tree origin/main <path>`, or the merged pull request's own commit list),
+  never off a successful push or a sentence in a state doc.** After a squash-merge the branch is a new branch.
+* **Uncommitted work in a running stage is at risk (three container restarts in 72 minutes).** The first took a
+  stage's last, longest test run with it; the second a reviewer's; the third came with no test running at
+  all, on a different kernel image — so "which test kills the container" was the wrong question. What survived
+  was what was on disk, and what was SAFE was what was pushed. The rules that then held for nine hours: write
+  the hand-over notes FIRST and extend them as you go; commit and push a checkpoint after every self-contained
+  step; never run a long suite as one process — chunk it, one chunk's output per file, so a restart costs a
+  chunk and names it; resume an interrupted stage from `git log` and its notes, never from scratch.
+* **An independent oracle with zero faults passed slides a reader gets wrong.** 648 slides, 0 faults — and
+  1,112 labels stood beside the PRIOR ghost of their item, stating the current date next to the shape that
+  marks the old one. Nothing intersected. Reviewers who rendered and LOOKED found it, and the oracle gained
+  five rules: three of ADJACENCY (a label is nearest its own current shape; a label's rows hold no shape; a
+  label is not a row pitch from its shape) and two for ink it had never modelled (the data-date triangle; the
+  legend's rule and its 8-pt symbol, which a test had taken for 6). **"Nothing overlaps" is not "nothing is
+  misread": state adjacency in points, and keep a pair of eyes in the loop that did not write the rules.**
+* **The fix for one misreading was the next regression.** The majority rule that stopped one date-like task
+  name from flipping a Unique-ID list also made a 2.1 list with half its starts unreadable read as a
+  Unique-ID list of items named after its dates. The finding's own probe was green; the whole comparison
+  against the previous version (6,000 workbooks, the class "2.1 drew items, 2.2 draws other items": 27 → 250)
+  was what showed it. **After a reader fix, re-run the population against the last release, not the probe.**
+* **Widening a vocabulary silently defangs the tests of the rule beside it.** Six words joined the list of
+  headings that say "this column holds dates"; four fixtures that pinned the CONTENT rules happened to be
+  headed with those words, so the heading now decided them and the content rule under test was never asked —
+  one twin went red, three tests stayed green for the wrong reason. The suite could not show that; a census
+  plugin logging which sheets each test READ did.
+* **A figure belongs to a tree.** One stage's notes said "was 10,256 faults"; the table it seemed to summarise
+  (the pristine tree's) sums to 11,944 — the 10,256 was the tree one stage later. Both were measured; pairing
+  them would have been wrong. **Write the commit beside every number that will be quoted by someone else.**
+* **A twin that is green under its mutation is the finding, and a witness found by name is a coincidence.**
+  Three browser twins passed with the painter mutated because their "dense" slide did not exercise the class;
+  one twin was pinned to a population slide that showed the fault only inside a quarter-point window and
+  stopped showing it when the rows became 0.3 % lower for another reason. Find the witness by measuring the mutation, then BUILD
+  it; when a witness moves, pin the old one both ways instead of dropping the parameter.
+* **Attack your own ruling before a builder meets it — and check a contract's promises at close-out.** The
+  lead wrote a guard for a fix, attacked it forty-five minutes later and withdrew it (it would have handed the
+  commonest headings back to the silent misreading); the stage had meanwhile built without it. And the
+  contract's "six flags, one constant each" held for three of six: a promise in a plan is a claim like any
+  other, and the ADR says which three.
+
 ### 2026-10-01 (b) — A width model names a face, a browser paints pixels, and the pin you re-derive must prove what it always proved (ADR-0544)
 
 * **The number in the comment was for a face nobody painted.** `CHAR_W = 0.52` was documented as "Calibri's
