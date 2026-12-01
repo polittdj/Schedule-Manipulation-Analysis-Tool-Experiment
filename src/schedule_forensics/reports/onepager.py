@@ -47,7 +47,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from functools import lru_cache
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager_links import (
@@ -1390,6 +1390,15 @@ ROW_INSET = 0.15
 LEGEND_X0 = LANE_COL_X1
 LEGEND_SIZES: tuple[float, ...] = (6.5, 5.75, 5.0)
 LEGEND_LEAD, LEGEND_ROW_GAP, LEGEND_FLOOR = 6.0, 4.5, 522.5
+#: FLAG F6 (one constant, cheap to reverse): the legend's swimlane colour chips LEAVE the
+#: legend when keeping them would leave a row off the slide. A chip repeats a name the swimlane
+#: column already carries, on its colour — and past two legend rows every further row of chips
+#: is taken from the swimlanes: 34 swimlanes drew 33 and left the last off the slide, 32 with
+#: long names drew 27, for nothing but the chips (review of 2026-12-01, V2's F4). A slide that
+#: holds its whole list WITH the chips keeps them, however many rows they take; one that drops
+#: them says so (:func:`legend_chips_note` — the notices, a deck's notes, a PDF's text).
+#: ``False``: the chips always stay and the rows give way, as before.
+LEGEND_CHIPS_YIELD = True
 #: The title and the subtitle: the sizes LODESTAR's slide sets them at when they fit one line
 #: each (``.lss-title`` / ``.lss-sub``), the right edge both are held to, and the zone they are
 #: fitted inside — under the exporters' marking strip, above the year band. The two exporters
@@ -1651,6 +1660,18 @@ def left_off_note(left_off: Sequence[str]) -> list[str]:
     ]
 
 
+def legend_chips_note(saved: int) -> str:
+    """What a slide says when its legend gave up the swimlane colour chips
+    (:data:`LEGEND_CHIPS_YIELD`): ``saved`` is how many MORE rows the slide would leave off
+    with them."""
+    more = f"{saved} more row{'s' if saved != 1 else ''}"
+    return (
+        f"The legend leaves out the swimlane colour chips on this slide: with them {more} "
+        "would be left off it. Every swimlane's name stands on its own colour in the swimlane "
+        "column."
+    )
+
+
 def left_off_subtitle(subtitle: str, left_off: int) -> str:
     """The subtitle with the count of rows left off — said on the slide itself."""
     if not left_off:
@@ -1846,6 +1867,73 @@ def frame_lanes(
             for li in range(n)
         }
     return Frame(gutter, row_h, glyph_h, label_pt, rows, names)
+
+
+class _Trial(Protocol):
+    """What :func:`settle_capacity` reads of a scene — either slide's."""
+
+    @property
+    def lane_names(self) -> list[str]: ...
+    @property
+    def avail(self) -> float: ...
+    @property
+    def rows_at(self) -> RowsAt: ...
+    @property
+    def legend_y0(self) -> float: ...
+
+
+_SceneT = TypeVar("_SceneT", bound=_Trial)
+_LayoutT = TypeVar("_LayoutT")
+
+
+def settle_capacity(
+    total: int,
+    scene: Callable[[int, bool], _SceneT],
+    draw: Callable[[_SceneT, Frame, int], _LayoutT],
+) -> _LayoutT:
+    """THE CAPACITY DECISION, shared by both slides (ADR-0545) — what is drawn when the list
+    may not fit one slide. ``scene(k, with_chips)`` readies the first ``k`` rows of the sheet,
+    its legend with or without one colour chip per swimlane; ``draw(scene, frame, saved)`` lays
+    it out, ``saved`` being the rows the slide draws BECAUSE the chips left its legend (``0``:
+    they are in it).
+
+    1. The whole list with the whole legend, when the slide holds it.
+    2. Otherwise the legend's swimlane chips give way before a row does
+       (:data:`LEGEND_CHIPS_YIELD`): they repeat names the swimlane column already carries,
+       and every legend row past the second is taken from the swimlanes. They leave only when
+       that draws MORE rows — a legend of one or two rows costs the swimlanes nothing, and
+       then the chips stay.
+    3. What still does not fit leaves the LAST rows of the sheet off the slide, by name: the
+       longest prefix the slide holds (:func:`capacity_prefix`), drawn at the smallest sizes."""
+
+    def held(with_chips: bool) -> int:
+        def fits(k: int) -> bool:
+            sc = scene(k, with_chips)
+            return emergency_gutter(sc.lane_names, sc.avail, sc.rows_at) is not None
+
+        return max(1, capacity_prefix(total - 1, fits) if total > 1 else 0)
+
+    def forced(k: int, with_chips: bool, saved: int) -> _LayoutT:
+        kept = scene(k, with_chips)
+        frame = frame_lanes(kept.lane_names, kept.avail, kept.rows_at, force=True)
+        if frame is None:  # ``force`` always answers
+            raise ValueError("nothing to lay out")
+        return draw(kept, frame, saved)
+
+    whole = scene(total, True)
+    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at)
+    if frame is not None:
+        return draw(whole, frame, 0)
+    keep = held(True)
+    bare = scene(total, False)
+    if LEGEND_CHIPS_YIELD and bare.legend_y0 > whole.legend_y0:
+        frame = frame_lanes(bare.lane_names, bare.avail, bare.rows_at)
+        if frame is not None:
+            return draw(bare, frame, total - keep)
+        more = held(False)
+        if more > keep:
+            return forced(more, False, more - keep)
+    return forced(keep, True, 0)
 
 
 # ── where a label sits (ADR-0545, D6: never clipped) ─────────────────────────────────────────
@@ -2360,6 +2448,10 @@ class Layout:
     #: (``swimlane · item (dates, row N)``) — the LAST rows of the sheet (:func:`capacity_prefix`);
     #: they stay in the list, its tables and the session record
     left_off: list[str] = field(default_factory=list)
+    #: the sentence saying the legend left out the swimlane colour chips so that more rows fit
+    #: (:data:`LEGEND_CHIPS_YIELD`, :func:`legend_chips_note`) — also among ``notes``; ``""``
+    #: when the legend carries them
+    legend_note: str = ""
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -2622,8 +2714,9 @@ def build_layout(
     def x_of(d: dt.date, x0: float) -> float:
         return x0 + (d - t0).days / days * (x1 - x0)
 
-    def scene(k: int) -> _Scene:
-        """The first ``k`` rows — the items, then the risks — ready to lay out."""
+    def scene(k: int, with_chips: bool) -> _Scene:
+        """The first ``k`` rows — the items, then the risks — ready to lay out; ``with_chips``
+        puts one colour chip per swimlane in the legend (:data:`LEGEND_CHIPS_YIELD`)."""
         shown = all_items[: min(k, len(all_items))]
         risks_in = all_risks[: max(0, k - len(all_items))]
         notes: list[str] = []
@@ -2691,7 +2784,9 @@ def build_layout(
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
-        chips = [("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names)]
+        chips = [
+            ("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names) if with_chips
+        ]
         reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if links else []), *chips]
         legend_pt, legend_y0 = legend_zone(reserve, X1)
         lanes_max = legend_y0 - CAPTION_ZONE
@@ -2777,8 +2872,9 @@ def build_layout(
             rows_at,
         )
 
-    def draw(sc: _Scene, frame: Frame) -> Layout:
+    def draw(sc: _Scene, frame: Frame, chips_saved: int) -> Layout:
         row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
+        legend_note = legend_chips_note(chips_saved) if chips_saved else ""
         glyph = min(frame.glyph_h, GLYPH_MAX)
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
@@ -2797,6 +2893,7 @@ def build_layout(
             *sc.notes,
             *size_notes(len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "list"),
             *left_off_note(gone),
+            *([legend_note] if legend_note else []),
         ]
         # lanes top-down
         lanes: list[Lane] = []
@@ -2940,22 +3037,10 @@ def build_layout(
             subtitle_lines=head.subtitle_lines,
             today_gaps=gaps,
             left_off=gone,
+            legend_note=legend_note,
         )
 
-    def fits(k: int) -> bool:
-        sc = scene(k)
-        return emergency_gutter(sc.lane_names, sc.avail, sc.rows_at) is not None
-
-    whole = scene(total)
-    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at)
-    if frame is not None:
-        return draw(whole, frame)
-    # capacity: the longest sheet-order prefix the slide holds; the rest is left off, by name
-    kept = scene(max(1, capacity_prefix(total - 1, fits) if total > 1 else 0))
-    forced = frame_lanes(kept.lane_names, kept.avail, kept.rows_at, force=True)
-    if forced is None:  # ``force`` always answers
-        raise ValueError("nothing to lay out")
-    return draw(kept, forced)
+    return settle_capacity(total, scene, draw)
 
 
 def item_label(it: OnePagerItem) -> str:

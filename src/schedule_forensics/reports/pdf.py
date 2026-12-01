@@ -30,7 +30,8 @@ those cells exactly, and a test asserts that no slide of the seeded population n
 its own is painted line by line, the data-date line is broken where it would cross a label
 (``today_gaps``), and the footer's source line is fitted beside the read-me. Rows the slide
 could not hold (``left_off``) are named on a page of their own AFTER the slide — the PDF's
-counterpart of the deck's speaker notes, text any reader shows, prints and searches — and only
+counterpart of the deck's speaker notes, text any reader shows, prints and searches — and so
+is the legend's having given up its swimlane colour chips to make room (``legend_note``); only
 then does the file have a second page.
 
 **Payload.** With ``payload`` (the LODESTAR session JSON, opaque bytes owned by
@@ -969,13 +970,18 @@ def _footer(pg: _Page, lay: Layout | CompareLayout, source: str, right: float, r
 #: pitch (in em), between these two heights of the page.
 _ANNEX_PT, _ANNEX_PITCH, _ANNEX_TOP, _ANNEX_BOTTOM = 7.0, 1.3, 34.0, 522.0
 _ANNEX_HEAD = "Rows left off the slide"
+#: ... and its heading when every row is drawn and the page holds only the sentence saying the
+#: legend left out its swimlane colour chips to make that so (``Layout.legend_note``).
+_ANNEX_NOTE_HEAD = "About this slide"
 
 
 def _annex(lay: Layout | CompareLayout, marking: str) -> list[_Page]:
-    """The rows the slide could not hold, as pages after it — ``[]`` when it holds its whole
-    list. The deck writer's own sentences (``left_off_text``): the first in bold, then one
-    numbered row per line, wrapped at the page's width (nothing is cut), as many pages as they
-    take; every page carries the CUI marking top and bottom, like the slide's."""
+    """What the slide could not hold, as pages after it — ``[]`` when it holds its whole list
+    with its whole legend. The deck writer's own sentences (``left_off_text``): the first in
+    bold, then one numbered row per line, wrapped at the page's width (nothing is cut), as many
+    pages as they take; every page carries the CUI marking top and bottom, like the slide's.
+    A slide that draws every row but left the swimlane chips out of its legend to do so has
+    the one sentence saying it, under a heading of its own."""
     text = left_off_text(lay)
     if not text:
         return []
@@ -1014,7 +1020,8 @@ def _annex(lay: Layout | CompareLayout, marking: str) -> list[_Page]:
             align="ctr",
             name="CUI marking (bottom)",
         )
-        head = _ANNEX_HEAD if count == 1 else f"{_ANNEX_HEAD} ({k + 1} of {count})"
+        said = _ANNEX_HEAD if lay.left_off else _ANNEX_NOTE_HEAD
+        head = said if count == 1 else f"{said} ({k + 1} of {count})"
         pg.text(x, 14, width, 14, [head], 10, _INK, bold=True, name="Left off: heading")
         for i, (line, bold) in enumerate(rows[k * per : (k + 1) * per]):
             pg.text(

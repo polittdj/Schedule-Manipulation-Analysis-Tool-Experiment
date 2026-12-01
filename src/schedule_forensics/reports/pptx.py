@@ -46,8 +46,9 @@ Calibri's twin 0.40 em under it — 0.05 em lower, measured on every text of eig
 decks; where PowerPoint itself sets it is UNVERIFIED here.) The footer's source line is fitted
 beside the read-me (:func:`fit_footer`), never run under it. Rows a slide could not hold
 (``left_off``) are named in the deck's speaker NOTES — a notes page PowerPoint shows under the
-slide — and only then does the package gain its notes parts: a deck that leaves nothing off is
-the sixteen parts it always was.
+slide — and so is a legend that gave up its swimlane colour chips to make room for rows
+(``legend_note``); only then does the package gain its notes parts: a deck that leaves nothing
+off is the sixteen parts it always was.
 """
 
 from __future__ import annotations
@@ -1030,22 +1031,25 @@ def footer_boxes(
 
 
 def left_off_text(lay: Layout | CompareLayout) -> list[str]:
-    """What an export says OFF the slide about the rows the slide could not hold (ADR-0545,
-    capacity): one sentence, then every such row by name, one per line — the deck's speaker
-    notes, and the PDF's page after the slide. ``[]`` when the slide holds its whole list."""
+    """What an export says OFF the slide about what the slide could not hold (ADR-0545,
+    capacity) — the deck's speaker notes, and the PDF's page after the slide: one paragraph,
+    then every row left off by name, one per line. The paragraph also carries the layout's
+    ``legend_note`` when the legend gave up its swimlane colour chips to make room for rows —
+    and is that sentence alone when the chips were all the slide had to give up. ``[]`` when
+    the slide holds its whole list with its whole legend."""
     rows = list(lay.left_off)
     if not rows:
-        return []
+        return [lay.legend_note] if lay.legend_note else []
     n = len(rows)
-    return [
+    lead = (
         f"{n} row{'s' if n != 1 else ''} {'are' if n != 1 else 'is'} left off this slide: it "
         "cannot hold more at the smallest size. Every row is still in the data and in the "
-        "Excel export.",
-        *rows,
-    ]
+        "Excel export."
+    )
+    return [f"{lead} {lay.legend_note}" if lay.legend_note else lead, *rows]
 
 
-# ── the notes page (ADR-0545): written ONLY for a slide that leaves rows off ──────────────────
+# ── the notes page (ADR-0545): written ONLY for a slide that leaves something off ─────────────
 
 _NOTES_OVERRIDES = (
     f'<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="{_CT_BASE}'

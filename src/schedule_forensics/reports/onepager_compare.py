@@ -114,19 +114,17 @@ from schedule_forensics.reports.onepager import (
     W,
     Window,
     _window_notes,
-    capacity_prefix,
     complete_legend,
     diamond_half,
     diamond_reserve,
-    emergency_gutter,
     fit_header,
-    frame_lanes,
     header_boxes,
     keyed,
     label_box,
     layout_notes,
     left_off_note,
     left_off_subtitle,
+    legend_chips_note,
     legend_zone,
     line_gaps,
     link_legend,
@@ -139,6 +137,7 @@ from schedule_forensics.reports.onepager import (
     risk_label,
     risk_prob,
     row_reach,
+    settle_capacity,
     size_notes,
     slide_label,
     status_label,
@@ -1241,6 +1240,9 @@ class CompareLayout:
     subtitle_lines: list[str] = field(default_factory=list)
     today_gaps: list[tuple[float, float]] = field(default_factory=list)
     left_off: list[str] = field(default_factory=list)
+    #: the sentence saying the legend left out the swimlane colour chips so that more rows fit
+    #: (:func:`~.onepager.legend_chips_note`) — also among ``notes``; ``""`` when it has them
+    legend_note: str = ""
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -1433,8 +1435,10 @@ def build_compare_layout(
             a, b = min(max(a, x0), x1), min(max(b, x0), x1)
         return None if window is not None and abs(b - a) < 0.5 else (a, b)
 
-    def scene(k: int) -> _Scene:
-        """The first ``k`` rows — the compared rows, then the risks — ready to lay out."""
+    def scene(k: int, with_chips: bool) -> _Scene:
+        """The first ``k`` rows — the compared rows, then the risks — ready to lay out;
+        ``with_chips`` puts one colour chip per swimlane in the legend
+        (:data:`~.onepager.LEGEND_CHIPS_YIELD`)."""
         rows = all_rows[: min(k, len(all_rows))]
         risks_in = all_risks[: max(0, k - len(all_rows))]
         notes: list[str] = []
@@ -1515,7 +1519,9 @@ def build_compare_layout(
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
-        chips = [("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names)]
+        chips = [
+            ("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names) if with_chips
+        ]
         reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if links else []), *chips]
         legend_pt, legend_y0 = legend_zone(reserve, SUMMARY_X1)
         lanes_max = legend_y0 - CAPTION_ZONE
@@ -1651,8 +1657,9 @@ def build_compare_layout(
             rows_at,
         )
 
-    def draw(sc: _Scene, frame: Frame) -> CompareLayout:
+    def draw(sc: _Scene, frame: Frame, chips_saved: int) -> CompareLayout:
         row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
+        legend_note = legend_chips_note(chips_saved) if chips_saved else ""
         glyph = min(frame.glyph_h, GLYPH_MAX)
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
@@ -1676,7 +1683,7 @@ def build_compare_layout(
             # said WITH the omission (the left-off notice's own sentence, the workbook's Notes),
             # never filed under "Read with an assumption"
             size = [f"{size[0]} {SUMMARY_COUNTS_ALL}", *size[1:]]
-        notes = [*sc.notes, *size, *left_off_note(gone)]
+        notes = [*sc.notes, *size, *left_off_note(gone), *([legend_note] if legend_note else [])]
         # the CHANGE SUMMARY is the SWIMLANE's, for the comparison the slide was given: its
         # counts, its worst slip and its change lines, whether or not the slide had the room to
         # DRAW the row. (It was recounted over the rows drawn — and rows are left off in sheet
@@ -1870,22 +1877,12 @@ def build_compare_layout(
             subtitle_lines=head.subtitle_lines,
             today_gaps=gaps,
             left_off=gone,
+            legend_note=legend_note,
         )
 
-    def fits(k: int) -> bool:
-        sc = scene(k)
-        return emergency_gutter(sc.lane_names, sc.avail, sc.rows_at) is not None
-
-    whole = scene(total)
-    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at)
-    if frame is not None:
-        return draw(whole, frame)
-    # capacity: the longest prefix of the rows the slide holds; the rest is left off, by name
-    kept = scene(max(1, capacity_prefix(total - 1, fits) if total > 1 else 0))
-    forced = frame_lanes(kept.lane_names, kept.avail, kept.rows_at, force=True)
-    if forced is None:  # ``force`` always answers
-        raise ValueError("nothing to lay out")
-    return draw(kept, forced)
+    # the whole list when the slide holds it; else the legend's swimlane chips give way before
+    # a row does; else the last rows are left off, by name — the Timeline's own decision
+    return settle_capacity(total, scene, draw)
 
 
 def row_label(r: CompareRow) -> str:
