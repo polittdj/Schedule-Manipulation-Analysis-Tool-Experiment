@@ -1083,6 +1083,20 @@ def a_key_line_with_a_name_cut() -> tuple[dict[str, Any], DeckExpect]:
     return _both(deck)
 
 
+@red("stub_key_wrong", also=("link_half_shown",))
+def a_stub_with_a_number_no_link_has() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # ... and link 1 is then left with its IN stub alone
+    deck["slides"][0]["links"][0]["tag"] = "9"
+    return _both(deck)
+
+
+@red("stub_key_wrong", also=("link_half_shown",))
+def a_key_line_for_a_stub_that_is_not_on_its_slide() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    del deck["slides"][1]["links"][0]
+    return _both(deck)
+
+
 @red("link_not_asked")
 def a_link_nobody_made() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
@@ -1383,6 +1397,45 @@ def test_a_group_that_goes_on_in_the_next_block_begins_there_with_its_name_again
         ("entry", 1),
     ]
     assert found(deck) == []
+
+
+def test_a_deck_begins_with_a_list_slide() -> None:
+    """``slides`` is the list slides, then the change-log slides: a deck that is only its
+    change log has drawn none of its list."""
+    deck = clean()
+    deck["slides"] = deck["slides"][2:]
+    seen = found(deck)
+    (order,) = [f for f in seen if f.kind == "slide_order"]
+    assert order.detail == "the first slide is 'log': a deck begins with a list slide"
+    assert sum(1 for f in seen if f.kind == "row_missing") == 64
+
+
+def test_mutation_a_change_log_slide_is_held_to_the_page_like_any_slide() -> None:
+    """A ``LogSlide`` is not a layout the page oracle reads, so the deck oracle holds it to
+    the same sentences itself, under the page oracle's names: nothing off the page, nothing on
+    anything else, nothing under 7 pt, the content to the page's edge, its own title."""
+
+    def log_kinds(change: Callable[[dict[str, Any]], Any]) -> set[str]:
+        deck = clean()
+        change(deck["slides"][2])
+        seen = found(deck)
+        assert {f.slide for f in seen} == {3}
+        return decks.kinds(seen)
+
+    assert log_kinds(lambda log: log.update(size=6.5)) == {"text_under_floor"}
+    assert log_kinds(lambda log: log.update(title_pt=6.0)) >= {"text_under_floor"}
+    assert log_kinds(lambda log: log["deck_marks"][0].update(x=100.0, anchor="start")) == {
+        "text_on_text"
+    }
+    assert log_kinds(lambda log: log["deck_marks"][0].update(x=W + 20.0)) == {
+        "off_slide",
+        "slide_tag_wrong",
+    }
+    title = {"title": TITLE, "title_lines": [TITLE]}
+    assert log_kinds(lambda log: log.update(title)) == {"title_cut"}
+    assert log_kinds(lambda log: log.update(title_lines=["Change log"])) == {"title_cut"}
+    assert log_kinds(lambda log: log.update(x1=RIGHT - 14.0)) == {"content_right"}
+    assert log_kinds(lambda log: log.update(pitch=1.2)) == {"log_rows"}  # 1.25 em or more
 
 
 def test_every_deck_rule_has_a_twin() -> None:
