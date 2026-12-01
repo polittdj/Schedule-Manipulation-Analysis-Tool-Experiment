@@ -1108,6 +1108,21 @@ def test_mutation_date_words_matched_inside_longer_words_cost_a_list_its_unique_
             )
 
 
+def test_mutation_an_upload_that_keeps_six_columns_whatever_the_header_says_is_caught(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the upload's width decision answered "six" for every sheet. The list still
+    READS as 2.1 read it — the reader decides the column for itself — but its sixth column is
+    stored with it, which 2.1 never kept: the width guard is red by name."""
+    monkeypatch.setattr(actions, "has_uid_column", lambda rows: True)
+    head = ("Swimlane", "Task ID", "Planned", "Forecast", "Complete", "Notes")
+    doc = _read((head, *((*row, f"note {k}") for k, row in enumerate(_TIE_ROWS))))
+    assert [i.name for i in doc.items] == ["T-1", "T-4"] and doc.uid_column == ""
+    assert max(len(cells) for _n, cells in doc.rows) == 6
+    with pytest.raises(AssertionError):
+        test_a_six_column_list_headed_for_dates_is_read_and_stored_at_2_1s_width()
+
+
 def test_mutation_a_content_rule_pinned_on_a_sheet_headed_for_dates_has_no_teeth(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
