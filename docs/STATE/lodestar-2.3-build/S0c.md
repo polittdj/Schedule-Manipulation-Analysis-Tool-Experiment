@@ -71,3 +71,20 @@ No file under `src/` is edited by this stage.
   the header in the exporters' Helvetica (864.9 pt against 930) - only in LODESTAR's mono (1,012 pt): "fits" is
   "fits in EVERY face", so the claim is made of the mono face, and of the 16:9 page only (on 11 x 17 the two names
   alone fit a 1,194-pt header).
+- 23:15-23:27 THE POPULATION'S DECK TESTS in `tests/reports/test_onepager_deck.py` (second half of the module; S0b's
+  half untouched but for ONE test: `test_the_planners_ladder_is_the_contracts` lost its own skip line and now takes
+  the S2b gate, so that S2b deletes exactly ONE line). What is there:
+  * `OWES` / `owed_as(fault, log slides, kind) -> (stage, name)`: every fault either oracle can name on a deck is owed
+    by exactly ONE layout stage (S0b's table, the lead's grouping): planner kinds by S2b on a Timeline deck and S2c on
+    a Compare deck; `text_under_floor` split by ROLE, `field_missing` and `slide_tag_wrong` by WHERE; any fault on a
+    change-log slide is S2h's. A census test fails BY NAME on a kind nobody was given.
+  * EIGHT gates - module fixtures `s2b` .. `s2i`, each ONE physical line `pytest.skip("LODESTAR 2.3: deleted by S2x
+    when ...")` - and under each ONE parametrised family ("no deck of the population has a fault <stage> owes",
+    kind x page x name) plus that stage's known answers and its "judged something" test.
+  * known answers written from the contract's arithmetic (`_next_fit`, `_known`): checked TODAY against the contract's
+    own examples (39 rows one slide; 40 -> 20 + 20 at 13.5 pt; 150 -> 39, 39, 39, 33 at 7.0; 63 on 11 x 17) and against
+    S0b's small planner for all 15 ladder sizes.
+  * ruling 10: `other_page_faults` (kind `other_page_wrong`) with 15 hand-written twins (3 clean, 12 red by place).
+  * `test_each_layout_stage_has_one_skip_line_and_deleting_it_leaves_a_module_that_compiles`.
+  First runs: 3 of MY hand expectations were wrong and the code right (a twin I took for a Compare deck is a
+  Timeline's - its planner is S2b; the clean deck has 2 two-line names and 1 year band, not 1 and 2).

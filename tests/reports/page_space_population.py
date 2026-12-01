@@ -1127,7 +1127,7 @@ def upload(ref: Refusal) -> tuple[Any, bool, str]:
 
 #: The environment variable that asks for a deck of EVERY case, and the stride of the default
 #: sample over the first 324 of a kind (coprime with the 18 profiles: every profile is in it).
-SAMPLE_ENV, SAMPLE_STRIDE = "LODESTAR_DECK_POPULATION", 7
+SAMPLE_ENV, SAMPLE_STRIDE = "LODESTAR_DECK_POPULATION", 11
 
 
 def deck_cases(kind: str, *, full: bool | None = None) -> tuple[Case, ...]:

@@ -323,9 +323,11 @@ def test_the_first_648_cases_have_not_moved_and_the_new_ones_are_appended() -> N
         every = pop.deck_cases(kind, full=True)
         assert every[:324] == cases and set(every[324:]) == {c for c in appended if c.kind == kind}
         sample = pop.deck_cases(kind, full=False)
-        assert sample[:47] == cases[:: pop.SAMPLE_STRIDE] and sample[47:] == every[324:]
+        assert pop.SAMPLE_STRIDE == 11 and len(cases[::11]) == 30
+        assert sample[:30] == cases[::11] and sample[30:] == every[324:]
         # the default sample holds every profile of the first 324 and every appended case
-        assert {c.traits[0] for c in sample[:47]} == {p[0] for p in pop._PROFILES}
+        assert {c.traits[0] for c in sample[:30]} == {p[0] for p in pop._PROFILES}
+        assert {i % 18 for i in range(0, 324, 11)} == set(range(18))
 
 
 def test_an_expectation_carries_every_risk_and_every_link_of_its_case(

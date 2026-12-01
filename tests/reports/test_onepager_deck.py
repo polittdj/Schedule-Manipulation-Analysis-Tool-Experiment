@@ -24,8 +24,10 @@ by being empty), and then every rule gets a twin that is red BY THAT RULE'S NAME
   green; the label pinned at the floor, a slide too many, a wider column than needed, a
   planner that ignores its pin and a planner that lies are each named.
 
-WHAT A LATER STAGE SWITCHES ON HERE is one skip line, naming the stage that deletes it.
-The POPULATION's deck tests are not here: they are stage S0c's (``page_space_population``).
+THE POPULATION'S DECKS (stage S0c) are the second half of this module: the same two oracles
+on the decks the PRODUCT draws of the seeded population (``page_space_population``), at both
+pages. WHAT A LATER STAGE SWITCHES ON HERE is one skip line per layout stage, naming the stage
+that deletes it — eight module fixtures, listed where that half begins.
 """
 
 from __future__ import annotations
@@ -33,8 +35,12 @@ from __future__ import annotations
 import ast
 import copy
 import dataclasses
+import re
 import sys
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Collection, Mapping, Sequence
+from functools import cache, lru_cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +48,7 @@ import pytest
 
 from reports import deck_oracle as decks
 from reports import page_space_oracle as oracle
+from reports import page_space_population as pop
 from reports.deck_oracle import DeckExpect, DeckFault
 from reports.page_space_oracle import Box, Expect, om
 from schedule_forensics.reports import onepager as product_layout
@@ -2773,10 +2780,1222 @@ def test_the_oracles_copies_of_the_contracts_numbers() -> None:
     )
 
 
-def test_the_planners_ladder_is_the_contracts() -> None:
-    """The test hook of the minimal-count rule (the contract's Field contract): the planners
-    read the ladder as ``onepager.LABEL_LADDER`` and the columns as ``onepager.GUTTERS``, at
-    call time, so that a test pins a plan by patching each to ONE value."""
-    pytest.skip("LODESTAR 2.3: deleted by S2b when the planner states its ladder (LABEL_LADDER)")
+# ══ THE POPULATION'S DECKS (ADR-0546, D9 "the population" — stage S0c) ═════════════════════════
+#
+# Everything above judges decks built BY HAND. From here down the same two oracles judge the
+# decks the PRODUCT draws of the population (``page_space_population``): the 648 lists LODESTAR
+# 2.2 was proven on and the 47 appended for what a deck must get right — at BOTH pages, through
+# the one adapter that asks for a deck the way the operator does (``pop.build_deck``).
+#
+# No layout draws a deck when this is written, so every test that needs one is switched off by
+# ONE line per layout stage — a module fixture's ``pytest.skip`` — and the stage that makes its
+# part exist deletes that line and nothing else (``check_instruments.py`` reads the commits).
+#
+#   s2b  the Timeline decks: rows and risks once, one time scale, the count      (S2b)
+#   s2c  the same of the Compare decks                                           (S2c)
+#   s2d  the name floor, whole words, legend chips and wraps                     (S2d)
+#   s2e  the slide tag, the notes, the continued marks                           (S2e)
+#   s2f  links whole or stubbed                                                  (S2f)
+#   s2g  every year labelled                                                     (S2g)
+#   s2h  the change log complete                                                 (S2h)
+#   s2i  every text at the floor (tier B) — and, last, NO fault of any kind      (S2i)
+#
+# WHAT IS BUILT. By default the decks of a SAMPLE — every appended case and every 11th of the
+# first 324 of each kind (every profile) — and the minimal-count sweep (105 pinned plans a deck)
+# on ONE paginating deck of each kind. ``LODESTAR_DECK_POPULATION=full`` builds every case's
+# deck; ``LODESTAR_DECK_SWEEP=full`` sweeps every paginating deck. A layout stage's own proof
+# is the full run of both; the default keeps this module and the page-space module together
+# under about five minutes.
+
+CASE_KINDS = ("timeline", "compare")
+DECK_PAGES = ("16x9", "11x17")
+#: The stage that first draws each kind of deck — and so owes what a PLANNER owes of it.
+PLANNER = {"timeline": "S2b", "compare": "S2c"}
+
+#: WHO OWES WHAT. Every fault either oracle can name on a deck is owed by exactly ONE layout
+#: stage — the one whose proof turns it green (the contract's stage plan; S0b's table). The
+#: planner's are owed by S2b on a Timeline deck and by S2c on a Compare deck: the rules every
+#: slide of LODESTAR 2.2 keeps (a deck's slides keep them from the first deck on), and the
+#: deck's own rows, time scale and count. Three kinds are split by WHERE the fault stands
+#: (:func:`owed_as`); any fault on a change-log slide is S2h's, whatever its kind.
+OWES: dict[str, tuple[str, ...]] = {
+    "planner": (
+        "off_slide",
+        "shape_off_slide",
+        "shape_outside_band",
+        "text_on_text",
+        "label_on_glyph",
+        "lane_line_outside_gutter",
+        "lane_block_outside_band",
+        "lane_name_cut",
+        "lane_name_broken_word",
+        "band_below_legend",
+        "bands_overlap",
+        "legend_above_rule",
+        "legend_lane_cut",
+        "label_cut",
+        "ellipsis",
+        "summary_outside_box",
+        "today_line_on_label",
+        "today_line_on_text",
+        "item_missing",
+        "lane_not_operators",
+        "title_cut",
+        "label_row_shared",
+        "label_far_under_shape",
+        "marker_on_text",
+        "caption_on_legend",
+        "page_not_asked",
+        "content_right",
+        "chart_meets_summary",
+        "legend_not_at_foot",
+        "lanes_short_of_caption",
+        "risk_missing",
+        "row_missing",
+        "row_twice",
+        "row_unknown",
+        "time_scale_differs",
+        "name_column_differs",
+        "label_size_differs",
+        "page_size_differs",
+        "lane_identity",
+        "chip_colour",
+        "squeeze_needed",
+        "rows_too_close",
+        "count_not_tight",
+    ),
+    # the name floor and the no-broken-word column, the legend, the packer's narrow gap repair
+    "S2d": ("word_broken_needlessly", "legend_chip_missing", "label_not_by_own_shape"),
+    "S2e": (
+        "continuation_note_wrong",
+        "part_mark_wrong",
+        "parts_broken",
+        "title_size_differs",
+        "subtitle_size_differs",
+        "header_short_of_edge",
+    ),
+    "S2f": (
+        "link_not_shown",
+        "link_shown_twice",
+        "link_half_shown",
+        "stub_misplaced",
+        "stub_key_wrong",
+        "link_not_asked",
+        "link_note_wrong",
+        "link_missing",
+    ),
+    "S2g": ("year_label_missing",),
+    "S2h": (
+        "change_missing",
+        "change_twice",
+        "change_unknown",
+        "change_misstated",
+        "pointer_wrong",
+        "counts_not_once",
+        "log_cell",
+        "log_rows",
+        "log_group",
+        "slide_order",
+        "change_not_shown",
+    ),
+}
+#: The kinds split by where the fault stands, the count's five over the ladder (judged by
+#: ``minimal_faults`` on the sweep sample — the planner's), and the one no layout stage owes
+#: (a painter's proof feeds it: S3d / S3e).
+SPLIT = ("text_under_floor", "field_missing", "slide_tag_wrong")
+SWEPT = (
+    "count_not_minimal",
+    "label_not_largest",
+    "column_not_narrowest",
+    "pin_not_kept",
+    "floor_plan_faulty",
+)
+PAINTERS = ("marking_missing",)
+#: Which stage owes a text under the floor, by the text's ROLE (tier A; every other role is
+#: tier B, the raise: S2i).
+FLOOR_OWED = {
+    "label": "planner",
+    "badge": "planner",
+    "lane-name": "S2d",
+    "deck-mark": "S2e",
+    "link-key": "S2f",
+    "summary": "S2h",
+}
+LOG_SLIDE = "on a change-log slide"
+#: The names each stage's family asserts — a fault's kind, or one of a split kind's parts.
+NAMES: dict[str, tuple[str, ...]] = {
+    "planner": (
+        *OWES["planner"],
+        "text_under_floor[label]",
+        "text_under_floor[badge]",
+        "field_missing",
+        "slide_tag_wrong[slide]",
+    ),
+    "S2d": (*OWES["S2d"], "text_under_floor[lane-name]"),
+    "S2e": (*OWES["S2e"], "slide_tag_wrong", "text_under_floor[deck-mark]", "field_missing[marks]"),
+    "S2f": (*OWES["S2f"], "text_under_floor[link-key]", "field_missing[link_key]"),
+    "S2g": OWES["S2g"],
+    "S2h": (*OWES["S2h"], "text_under_floor[summary]", LOG_SLIDE),
+    "S2i": ("text_under_floor[tier B]", "field_missing[sizes]"),
+}
+UNOWED = "owed by no stage"
+
+
+def owed_as(fault: DeckFault, log: Collection[int], kind: str) -> tuple[str, str]:
+    """``(stage, name)``: the layout stage whose proof turns ``fault`` green, and the name
+    that stage's family asserts it under. ``log`` are the numbers of the deck's change-log
+    slides; ``kind`` says whose deck it is (``timeline`` | ``compare``). A kind nobody was
+    given comes back as :data:`UNOWED` — the census below fails on it by name, and the last
+    family ("no fault of any kind") is red wherever it stands."""
+    planner = PLANNER[kind]
+    if fault.slide in log:
+        return "S2h", LOG_SLIDE
+    where = fault.where
+    if fault.kind == "text_under_floor":
+        if where not in FLOOR_OWED:
+            return "S2i", "text_under_floor[tier B]"
+        stage = FLOOR_OWED[where]
+        return (planner if stage == "planner" else stage), f"text_under_floor[{where}]"
+    if fault.kind == "field_missing":
+        if where.startswith("deck_marks") or re.fullmatch(r"lanes\[\d+\]\.(mark|part|more)", where):
+            return "S2e", "field_missing[marks]"
+        if where.startswith("link_key"):
+            return "S2f", "field_missing[link_key]"
+        if where in ("year_pt", "sum_head_pt", "caption_pt"):
+            return "S2i", "field_missing[sizes]"
+        return planner, "field_missing"
+    if fault.kind == "slide_tag_wrong":
+        return (planner, "slide_tag_wrong[slide]") if where == "slide" else ("S2e", fault.kind)
+    for stage, owed in OWES.items():
+        if fault.kind in owed:
+            return (planner if stage == "planner" else stage), fault.kind
+    return UNOWED, fault.kind
+
+
+def other_page_faults(n16: int, said16: Any, n11: int, said11: Any) -> list[DeckFault]:
+    """Ruling 10 (``other_page_wrong``): what the OTHER page would take. A 16:9 deck of more
+    than one slide says ``["11x17", n]`` with ``n`` the slide count of the SAME list's 11 x 17
+    deck (``n16`` / ``n11``: how many slides each deck has; ``said16`` / ``said11``: each
+    deck's ``other_page``); a one-slide 16:9 deck and every 11 x 17 deck say ``None``. A deck
+    that does not state the field says nothing true: a fault, never a pass."""
+    out: list[DeckFault] = []
+    want = ("11x17", n11) if n16 > 1 else None
+    got = tuple(said16) if isinstance(said16, (list, tuple)) else said16
+    if got != want or (isinstance(got, tuple) and type(got[1]) is not int):
+        detail = f"the 16:9 deck has {n16} slide(s) and says other_page {said16!r}; the same"
+        detail += (
+            f" list's 11 x 17 deck has {n11}: it owes {None if want is None else list(want)!r}"
+        )
+        out.append(DeckFault(0, "other_page_wrong", "16x9", detail))
+    if said11 is not None:
+        detail = f"the 11 x 17 deck says other_page {said11!r}: only a 16:9 deck that spills"
+        out.append(DeckFault(0, "other_page_wrong", "11x17", f"{detail} says what 11 x 17 takes"))
+    return out
+
+
+_UNSAID = "(not stated)"
+
+
+def deck_facts(deck: Mapping[str, Any]) -> dict[str, Any]:
+    """What a population test asks of a deck beyond its faults, read off its JSON and kept in
+    place of it (a deck is hundreds of kilobytes; a population is hundreds of decks)."""
+    slides = list(deck.get("slides", ()))
+    lists = [s for s in slides if s.get("kind") == "list"]
+    bands = [[b.get("name") for b in s.get("lanes", ())] for s in lists]
+    links = Counter(str(ln.get("kind")) for s in lists for ln in s.get("links", ()))
+    stubs = links["stub-out"] + links["stub-in"]
+    years = [list(s.get("years", ())) for s in lists]
+    lines = [len(b.get("lines", ())) for s in lists for b in s.get("lanes", ())]
+    return {
+        "slides": len(slides),
+        "lists": len(lists),
+        "logs": len(slides) - len(lists),
+        "label_pt": deck.get("label_pt"),
+        "other_page": deck.get("other_page", _UNSAID),
+        "splits": sum(1 for a, b in pairwise(bands) if a and b and a[-1] == b[0]),
+        "bands": len(lines),
+        "two-line names": sum(1 for n in lines if n >= 2),
+        "stub-out": links["stub-out"],
+        "stub-in": links["stub-in"],
+        "whole links": sum(links.values()) - stubs,
+        "key lines": sum(len(s.get("link_key", ())) for s in lists),
+        "marks": sum(len(s.get("deck_marks", ())) for s in slides),
+        "years": len(years[0]) if years else 0,
+        "bare years": sum(1 for y in (years[0] if years else ()) if y.get("label_x") is None),
+        "wrapped chips": sum(
+            1
+            for s in lists
+            for e in s.get("legend", ())
+            if e.get("kind") == "lane" and len(e.get("lines") or ()) >= 2
+        ),
+        "boxes that point": sum(
+            1 for s in lists for box in s.get("summaries", ()) if (box.get("more") or 0) > 0
+        ),
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class Judged:
+    """One population deck, judged: its case and page, :func:`deck_facts`, and every fault
+    under the ``(stage, name)`` that owes it (:func:`owed_as`)."""
+
+    case: pop.Case
+    page: str
+    facts: Mapping[str, Any]
+    owed: Mapping[tuple[str, str], tuple[DeckFault, ...]]
+
+    @property
+    def faults(self) -> list[DeckFault]:
+        return [f for found in self.owed.values() for f in found]
+
+
+def judge_deck(case: pop.Case, page: str, deck: Mapping[str, Any], ask: DeckExpect) -> Judged:
+    numbered = enumerate(deck.get("slides", ()), start=1)
+    log = {k for k, s in numbered if s.get("kind") == "log"}
+    owed: dict[tuple[str, str], list[DeckFault]] = {}
+    for fault in decks.judge(deck, ask):
+        owed.setdefault(owed_as(fault, log, case.kind), []).append(fault)
+    return Judged(case, page, deck_facts(deck), {k: tuple(v) for k, v in owed.items()})
+
+
+@cache
+def judged(kind: str, page: str) -> tuple[Judged, ...]:
+    """Every deck of ``kind`` the run builds (``pop.deck_cases``), on ``page``, judged ONCE."""
+    return tuple(judge_deck(case, page, *pop.deck(case, page)) for case in pop.deck_cases(kind))
+
+
+def _hits(kind: str, page: str, stage: str, name: str) -> list[tuple[str, DeckFault]]:
+    return [(j.case.ident, f) for j in judged(kind, page) for f in j.owed.get((stage, name), ())]
+
+
+def _deck_report(hits: Sequence[tuple[str, DeckFault]], total: int) -> str:
+    by_deck = sorted({ident for ident, _f in hits})
+    said = decks.by_kind(f for _i, f in hits)
+    lines = [f"{len(hits)} fault(s) on {len(by_deck)} of {total} decks: {said}"]
+    seen: Counter[str] = Counter()
+    for ident, fault in hits:
+        seen[fault.kind] += 1
+        if seen[fault.kind] <= 3:
+            lines.append(f"  {ident}: {fault}")
+    return "\n".join(lines)
+
+
+def _none(kind: str, page: str, stage: str, name: str) -> None:
+    hits = _hits(kind, page, stage, name)
+    assert not hits, _deck_report(hits, len(judged(kind, page)))
+
+
+def _family(stage: str) -> list[Any]:
+    return [
+        pytest.param(kind, page, name, id=f"{kind}-{page}-{name}")
+        for kind in CASE_KINDS
+        for page in DECK_PAGES
+        for name in NAMES[stage]
+    ]
+
+
+# ── the eight lines: what each layout stage switches on ───────────────────────────────────────
+
+
+@pytest.fixture(scope="module")
+def s2b() -> str:
+    """S2b's ONE line: the Timeline decks — rows and risks once, one time scale, the count."""
+    pytest.skip("LODESTAR 2.3: deleted by S2b when onepager_deck draws the Timeline decks")
+    return "S2b"
+
+
+@pytest.fixture(scope="module")
+def s2c() -> str:
+    """S2c's ONE line: the same of the Compare decks."""
+    pytest.skip("LODESTAR 2.3: deleted by S2c when onepager_compare_deck draws the Compare decks")
+    return "S2c"
+
+
+@pytest.fixture(scope="module")
+def s2d() -> str:
+    """S2d's ONE line: the name floor, whole words, legend chips and wraps."""
+    pytest.skip("LODESTAR 2.3: deleted by S2d when names, legend and gap are at the floor")
+    return "S2d"
+
+
+@pytest.fixture(scope="module")
+def s2e() -> str:
+    """S2e's ONE line: the slide tag, the notes and the continued marks."""
+    pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")
+    return "S2e"
+
+
+@pytest.fixture(scope="module")
+def s2f() -> str:
+    """S2f's ONE line: links whole or stubbed."""
+    pytest.skip("LODESTAR 2.3: deleted by S2f when a link is whole on one slide or two stubs")
+    return "S2f"
+
+
+@pytest.fixture(scope="module")
+def s2g() -> str:
+    """S2g's ONE line: every year labelled."""
+    pytest.skip("LODESTAR 2.3: deleted by S2g when every year of the time scale is labelled")
+    return "S2g"
+
+
+@pytest.fixture(scope="module")
+def s2h() -> str:
+    """S2h's ONE line: the change log complete."""
+    pytest.skip("LODESTAR 2.3: deleted by S2h when the change log is complete on the deck")
+    return "S2h"
+
+
+@pytest.fixture(scope="module")
+def s2i() -> str:
+    """S2i's ONE line: every text at the floor (tier B) — and no fault of any kind."""
+    pytest.skip("LODESTAR 2.3: deleted by S2i when every text of every slide is 7 pt or more")
+    return "S2i"
+
+
+GATE = {"S2b": "s2b", "S2c": "s2c"}
+
+
+def _planner(request: pytest.FixtureRequest, kind: str) -> str:
+    """The gate of the stage that draws ``kind``'s decks (S2b / S2c): skipped until it does."""
+    return str(request.getfixturevalue(GATE[PLANNER[kind]]))
+
+
+# ── the adapter and the bookkeeping, on today's tree (no deck is needed for these) ────────────
+
+
+def test_the_deck_adapter_sets_the_page_size_and_calls_the_pages_own_seam_and_nothing_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``pop.build_deck`` is what the operator does: the session's page-size setting, then
+    the page's own deck seam — once, with the case's data date — and ``deck_json`` of what
+    comes back. Not the one-slide seam, not the other page's. Proven on stand-ins for the
+    three names the lead fixed (they need not exist yet for this test)."""
+    calls: list[tuple[str, Any, Any, Any]] = []
+
+    def seam(kind: str) -> Callable[..., Any]:
+        def stand_in(st: Any, today: Any, prepared: Any = None) -> Any:
+            own = getattr(st, pop.PAGE_SIZE_ATTR[kind], "(not set)")
+            other = getattr(st, pop.PAGE_SIZE_ATTR[CASE_KINDS[kind == "timeline"]], "16x9")
+            calls.append((kind, own, other, today))
+            return {"the deck of": kind, "session": st}
+
+        return stand_in
+
+    def one_slide(*_args: Any, **_kw: Any) -> Any:
+        pytest.fail("the deck adapter called the ONE-SLIDE seam")
+
+    monkeypatch.setattr(pop.page_timeline, "onepager_deck", seam("timeline"), raising=False)
+    monkeypatch.setattr(pop.page_compare, "onepager_compare_deck", seam("compare"), raising=False)
+    monkeypatch.setattr(pop.page_timeline, "onepager_layout", one_slide, raising=False)
+    monkeypatch.setattr(pop.page_compare, "onepager_compare_layout", one_slide, raising=False)
+    json_of: list[Any] = []
+    monkeypatch.setattr(
+        pop.layout_engine, "deck_json", lambda d: json_of.append(d) or {"json": 1}, raising=False
+    )
+    timeline_case = next(c for c in pop.timeline_cases() if c.risks and c.links)
+    compare_case = next(c for c in pop.compare_cases() if c.links)
+    for case in (timeline_case, compare_case):
+        for page in DECK_PAGES:
+            deck, ask = pop.build_deck(case, page)
+            assert deck == {"json": 1} and json_of[-1]["the deck of"] == case.kind
+            st = json_of[-1]["session"]
+            assert calls[-1] == (case.kind, page, "16x9", case.today), "one page's setting"
+            assert ask == pop.deck_expect(case, st, page)
+            assert ask.page == page and ask.title and ask.rows == pop.asked_rows(case)
+            assert ask.risks == tuple(r[:2] for r in case.risks)
+            assert ask.links == pop.asked_links(case, st) != ()
+            assert (ask.changes is None) == (case.kind == "timeline")
+    assert len(calls) == len(json_of) == 4, "ONE seam call a build"
+    # built once per (case, page size): the second ask is the first's object
+    pop._deck.cache_clear()
+    first = pop.deck(timeline_case, "11x17")
+    assert pop.deck(timeline_case, "11x17") is first and len(calls) == 5
+    assert pop.deck(timeline_case) is pop.deck(timeline_case, "16x9") and len(calls) == 6
+    assert pop.deck(compare_case, "11x17") is not first and len(calls) == 7
+    pop._deck.cache_clear()
+
+
+def test_a_decks_expectation_is_its_cases_own_rows_risks_links_and_change_log() -> None:
+    """What a Compare deck is asked: every current row, then the prior rows the list no
+    longer has; the session's links; and the WHOLE comparison's change log and counts — the
+    comparison engine's records, read before any layout exists."""
+    case = next(c for c in pop.compare_cases() if c.links and len(c.rows) >= 30)
+    st = pop.session(case)
+    ask = pop.deck_expect(case, st, "11x17")
+    assert ask.page == "11x17" and ask.title == pop.page_compare.onepager_compare_title(st)
+    have = {uid for uid, *_rest in case.rows}
+    gone = [(lane, name) for uid, lane, name, *_rest in case.prior if uid not in have]
+    assert ask.rows == (*((lane, name) for _uid, lane, name, *_rest in case.rows), *gone)
+    assert ask.links == tuple((ln.pred, ln.succ, ln.kind) for ln in st.onepager_compare_links)
+    assert ask.changes is not None and len(ask.changes) >= 10
+    # the log is the engine's: one entry per row that is not plainly unchanged, removed rows too
+    moved = {uid for uid, lane, name, start, finish, _done in case.rows}
+    assert {uid for _lane, uid, _name, _text in ask.changes} <= moved | {r[0] for r in case.prior}
+    assert sum(1 for _l, _u, _n, text in ask.changes if text == "removed") == len(gone)
+    assert sum(1 for _l, _u, _n, text in ask.changes if text == "new") == sum(
+        1 for uid, *_rest in case.rows if uid not in {r[0] for r in case.prior}
+    )
+    # the counts are each swimlane's WHOLE counts, in the words its CHANGE SUMMARY states them
+    assert set(ask.counts) == {lane for lane, _name in ask.rows}
+    removed = Counter(lane for lane, _uid, _name, text in ask.changes if text == "removed")
+    for lane, said in ask.counts.items():
+        assert all(re.fullmatch(r"[a-z ]+ [1-9]\d*", part) for part in said), said
+        assert (f"removed {removed[lane]}" in said) == bool(removed[lane])
+    # a Timeline has no change log, and its deck no change-log slide
+    line = pop.deck_expect(pop.timeline_cases()[1], pop.session(pop.timeline_cases()[1]))
+    assert line.changes is None and line.counts == {} and line.page == "16x9"
+
+
+def test_every_fault_a_deck_can_be_named_for_is_owed_by_exactly_one_stage() -> None:
+    """The census: each kind either oracle can raise on a deck has ONE owner — a layout stage's
+    family below, the sweep, or a painter's proof. A kind added to an oracle and given to
+    nobody fails here, by its name."""
+    kinds_owed = [k for owed in OWES.values() for k in owed]
+    assert len(kinds_owed) == len(set(kinds_owed)), "a kind owed twice"
+    every = {*decks.DECK_KINDS, *oracle.FAULT_KINDS, *oracle.OPT_IN_KINDS}
+    given = {*kinds_owed, *SPLIT, *SWEPT, *PAINTERS}
+    assert every - given == set(), f"owed by no stage: {sorted(every - given)}"
+    assert given - every == set(), f"no oracle raises: {sorted(given - every)}"
+    assert set(FLOOR_OWED) == set(oracle.FLOOR_TIER_A), "tier A, role by role"
+    # every route of ``owed_as`` ends in a family that asserts it
+    wheres = ("rows", "label", "badge", "lane-name", "deck-mark", "link-key", "summary", "legend")
+    wheres += ("slide", "deck_marks", "deck_marks[0].size", "lanes[2].part", "lanes[2].index")
+    wheres += ("link_key", "link_key[0].number", "label_pt", "year_pt", "deck_marks[slide]")
+    for kind in sorted(every - set(SWEPT) - set(PAINTERS)):
+        for where in wheres:
+            for case_kind in CASE_KINDS:
+                for slide, log in ((1, {3}), (3, {3})):
+                    stage, name = owed_as(DeckFault(slide, kind, where, ""), log, case_kind)
+                    family = "planner" if stage in PLANNER.values() else stage
+                    assert name in NAMES[family], (kind, where, stage, name)
+    assert owed_as(DeckFault(1, "a_new_kind", "x", ""), set(), "timeline")[0] == UNOWED
+    names = [n for owed in NAMES.values() for n in owed]
+    assert len(names) == len(set(names)), "a name asserted by two families"
+
+
+#: A hand-built deck broken ONE way, and the stage whose family must name it — written here by
+#: hand, twin by twin, not read off the table above. (The hand-built deck is a Compare's: its
+#: planner is S2c; ``timeline()`` is a Timeline's: S2b.)
+def _shrunk(path: tuple[Any, ...], field: str, size: float) -> Twin:
+    def twin() -> tuple[dict[str, Any], DeckExpect]:
+        deck = clean()
+        at: Any = deck
+        for step in path:
+            at = at[step]
+        at[field] = size
+        return _both(deck)
+
+    return twin
+
+
+def a_timeline_row_dropped() -> tuple[dict[str, Any], DeckExpect]:
+    deck = timeline()
+    del deck["slides"][0]["items"][3]
+    return deck, TIMELINE_ASK
+
+
+def a_chip_left_out() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    legend = deck["slides"][1]["legend"]
+    del legend[next(i for i, e in enumerate(legend) if e["kind"] == "lane")]
+    return _both(deck)
+
+
+def a_year_left_bare_on_every_slide() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    for one in deck["slides"][:2]:
+        one["years"][0]["label_x"] = None
+    return _both(deck)
+
+
+OWED_BY: dict[str, tuple[Twin, set[tuple[str, str]]]] = {
+    "a row drawn twice": (a_row_on_two_slides, {("S2c", "row_twice")}),
+    "a Timeline row dropped": (a_timeline_row_dropped, {("S2b", "row_missing")}),
+    "another time scale": (a_second_slide_on_another_time_scale, {("S2c", "time_scale_differs")}),
+    "room before a swimlane": (  # a Timeline twin: its planner is S2b
+        a_swimlane_that_starts_a_slide_with_room_before_it,
+        {("S2b", "count_not_tight")},
+    ),
+    "rows closer than the pair": (
+        a_slide_whose_stated_pitch_is_under_the_pair,
+        {("S2c", "rows_too_close")},
+    ),
+    "a slide's own numbers": (
+        a_slide_whose_fields_say_another_number_than_its_place,
+        {("S2c", "slide_tag_wrong[slide]")},
+    ),
+    "a deck field": (
+        a_deck_that_does_not_state_its_label_size,
+        {("S2c", "field_missing"), ("S2c", "label_size_differs")},
+    ),
+    "a label at 6 pt": (
+        _shrunk(("slides", 0), "label_pt", 6.0),
+        {("S2c", "text_under_floor[label]"), ("S2c", "label_size_differs")},
+    ),
+    "a name at 6.5 pt": (
+        _shrunk(("slides", 0, "lanes", 0), "name_pt", 6.5),
+        {("S2d", "text_under_floor[lane-name]")},
+    ),
+    "a chip left out": (a_chip_left_out, {("S2d", "legend_chip_missing")}),
+    "no continuation note": (
+        a_first_slide_that_does_not_say_it_continues,
+        {("S2e", "continuation_note_wrong")},
+    ),
+    "a later part unmarked": (a_later_part_without_its_mark, {("S2e", "part_mark_wrong")}),
+    "a band that says no part": (
+        a_band_that_does_not_say_which_part_it_is,
+        {("S2e", "field_missing[marks]")},
+    ),
+    "a mark at 6 pt": (
+        _shrunk(("slides", 0, "deck_marks", 0), "size", 6.0),
+        {("S2e", "text_under_floor[deck-mark]")},
+    ),
+    "a crossing link dropped": (a_crossing_link_that_is_dropped, {("S2f", "link_not_shown")}),
+    "a stub with no key": (a_stub_with_no_key_line, {("S2f", "stub_key_wrong")}),
+    "no key lines stated": (
+        a_slide_that_does_not_state_its_key_lines,
+        {("S2f", "field_missing[link_key]"), ("S2f", "stub_key_wrong")},
+    ),
+    "a key line at 6 pt": (
+        _shrunk(("slides", 0, "link_key", 0), "size", 6.0),
+        {("S2f", "text_under_floor[link-key]")},
+    ),
+    "a year left bare": (a_year_left_bare_on_every_slide, {("S2g", "year_label_missing")}),
+    "a change shown nowhere": (
+        a_change_that_is_on_no_box_and_no_slide,
+        {("S2h", "change_missing"), ("S2h", "pointer_wrong"), ("S2h", LOG_SLIDE)},
+    ),
+    "a box line at 6 pt": (
+        _shrunk(("slides", 0, "summaries", 0), "pt", 6.0),
+        {("S2h", "text_under_floor[summary]")},
+    ),
+    "a table line too wide": (a_change_log_line_wider_than_its_cell, {("S2h", LOG_SLIDE)}),
+    "the last slide's tag": (a_slide_with_no_slide_tag, {("S2h", LOG_SLIDE)}),
+    "a legend at 6.5 pt": (
+        _shrunk(("slides", 1), "legend_pt", 6.5),
+        {("S2i", "text_under_floor[tier B]")},
+    ),
+    "month labels at 6.5 pt": (
+        _shrunk(("slides", 0), "month_pt", 6.5),
+        {("S2i", "text_under_floor[tier B]")},
+    ),
+}
+
+
+@pytest.mark.parametrize("what", sorted(OWED_BY))
+def test_mutation_a_hand_built_deck_broken_one_way_is_owed_by_one_stages_family(what: str) -> None:
+    """Each family below, on a deck built by hand: red by the NAME it asserts a fault under,
+    and by no other family's — and the clean deck is owed by nobody."""
+    twin, expected = OWED_BY[what]
+    deck, ask = twin()
+    kind = "timeline" if ask.changes is None else "compare"
+    case = (pop.timeline_cases() if kind == "timeline" else pop.compare_cases())[0]
+    seen = judge_deck(case, PAGE, deck, ask)
+    assert set(seen.owed) == expected, (what, {k: len(v) for k, v in seen.owed.items()})
+    log = {k for k, one in enumerate(deck["slides"], start=1) if one["kind"] == "log"}
+    assert all(owed_as(f, log, kind) == key for key, found in seen.owed.items() for f in found)
+    assert seen.faults and seen.facts["slides"] == len(deck["slides"])
+
+
+def test_the_hand_built_decks_are_owed_by_no_stage_and_their_facts_are_read_off_them() -> None:
+    whole = judge_deck(pop.compare_cases()[0], PAGE, clean(), expect())
+    assert whole.owed == {} and whole.faults == []
+    assert whole.facts == {
+        "slides": 3,
+        "lists": 2,
+        "logs": 1,
+        "label_pt": 8.5,
+        "other_page": ["11x17", 1],
+        "splits": 1,
+        "bands": 4,
+        "two-line names": 2,  # "Flight" / "Manifests", and "Crew Life" / "(continued)"
+        "stub-out": 1,
+        "stub-in": 1,
+        "whole links": 1,
+        "key lines": 2,
+        "marks": 5,
+        "years": 1,
+        "bare years": 0,
+        "wrapped chips": 0,
+        "boxes that point": 2,
+    }
+    line = judge_deck(pop.timeline_cases()[0], PAGE, timeline(), TIMELINE_ASK)
+    assert line.owed == {} and (line.facts["lists"], line.facts["logs"]) == (2, 0)
+    assert {s for owed in OWED_BY.values() for s, _name in owed[1]} == {
+        "S2b",
+        "S2c",
+        "S2d",
+        "S2e",
+        "S2f",
+        "S2g",
+        "S2h",
+        "S2i",
+    }, "every stage's family has been seen red on a twin"
+
+
+@pytest.mark.parametrize(
+    ("n16", "said16", "n11", "said11", "named"),
+    [
+        (3, ["11x17", 2], 2, None, []),  # a deck that spills says what 11 x 17 takes
+        (2, ("11x17", 1), 1, None, []),  # ... one page — as the dataclass says it, too
+        (1, None, 1, None, []),  # a one-slide deck says nothing
+        (3, None, 2, None, ["16x9"]),  # a deck that spills and does not say
+        (3, ["11x17", 3], 2, None, ["16x9"]),  # its OWN count, not the other page's
+        (3, ["11x17", 1], 2, None, ["16x9"]),
+        (1, ["11x17", 1], 1, None, ["16x9"]),  # nothing spilled
+        (3, ["16x9", 2], 2, None, ["16x9"]),  # the other page is 11 x 17
+        (3, "11x17", 2, None, ["16x9"]),
+        (3, ["11x17", "2"], 2, None, ["16x9"]),  # a count is a number
+        (3, ["11x17", 2.0], 2, None, ["16x9"]),
+        (3, _UNSAID, 2, None, ["16x9"]),  # the field is not stated at all
+        (3, ["11x17", 2], 2, ["16x9", 3], ["11x17"]),  # an 11 x 17 deck says nothing
+        (3, ["11x17", 2], 2, _UNSAID, ["11x17"]),
+        (1, ["11x17", 2], 2, ["16x9", 1], ["16x9", "11x17"]),
+    ],
+)
+def test_mutation_what_the_other_page_would_take_is_named_when_it_is_wrong(
+    n16: int, said16: Any, n11: int, said11: Any, named: list[str]
+) -> None:
+    """Ruling 10's rule on numbers written by hand: clean twins, and one break at a time."""
+    found_now = other_page_faults(n16, said16, n11, said11)
+    assert [f.where for f in found_now] == named
+    assert {f.kind for f in found_now} <= {"other_page_wrong"}
+
+
+SKIP_LINE = re.compile(r'^ +pytest\.skip\("LODESTAR 2\.3: deleted by (S\d\w?) when [^"]+"\)$')
+
+
+def test_each_layout_stage_has_one_skip_line_and_deleting_it_leaves_a_module_that_compiles() -> (
+    None
+):
+    """What a builder may do to an instrument is delete a line that says ``skip``: so each
+    stage's switch is ONE physical line, names its stage, and can go without leaving a
+    function with no body. (A deleted line is not missed here: a stage that has switched its
+    part on has one line fewer.)"""
+    here = Path(__file__)
+    want = {
+        here: ["S2b", "S2c", "S2d", "S2e", "S2f", "S2g", "S2h", "S2i"],
+        here.with_name("test_onepager_page_space.py"): ["S1b"],
+    }
+    for path, stages in want.items():
+        source = path.read_text(encoding="utf-8").splitlines()
+        skips = [i for i, line in enumerate(source) if "pytest." + "skip(" in line]
+        named = [SKIP_LINE.match(source[i]) for i in skips]
+        assert all(named), [source[i] for i, m in zip(skips, named, strict=True) if not m]
+        said = [m[1] for m in named if m]
+        assert len(said) == len(set(said)) and set(said) <= set(stages), (path.name, said)
+        assert all(len(source[i]) <= 100 for i in skips), "one line each: ruff must not wrap it"
+        marks = ("pytest.mark." + "skip", "pytest.mark." + "xfail", "pytest." + "xfail(")
+        assert not any(mark in line for mark in marks for line in source)
+        for i in skips:
+            without = "\n".join(source[:i] + source[i + 1 :]) + "\n"
+            compile(without, str(path), "exec")
+    # and the eight gates of this module are what its families ask for
+    assert GATE == {"S2b": "s2b", "S2c": "s2c"} and set(PLANNER.values()) == set(GATE)
+
+
+# ── S2b / S2c: rows and risks once, one time scale, the count ─────────────────────────────────
+
+
+@pytest.mark.parametrize("name", NAMES["planner"])
+@pytest.mark.parametrize("page", DECK_PAGES)
+@pytest.mark.parametrize("kind", CASE_KINDS)
+def test_no_deck_of_the_population_has_a_fault_its_planner_owes(
+    request: pytest.FixtureRequest, kind: str, page: str, name: str
+) -> None:
+    """[S2b: the Timeline decks — S2c: the Compare decks] Every row and every risk on exactly
+    one slide, ONE time scale, name column, label size and page, a swimlane's own index and
+    colour, rows at least 1.5 x the label apart, no slide with room for what begins the next —
+    and every rule a slide of LODESTAR 2.2 keeps, on every slide of every deck."""
+    _none(kind, page, _planner(request, kind), name)
+
+
+@pytest.mark.parametrize("page", DECK_PAGES)
+@pytest.mark.parametrize("kind", CASE_KINDS)
+def test_the_population_has_decks_of_several_slides_and_swimlanes_split_across_them(
+    request: pytest.FixtureRequest, kind: str, page: str
+) -> None:
+    """[S2b / S2c] The families above are not green by judging nothing: on each page the run
+    holds one-slide decks, decks of several slides, decks of four and more, and swimlanes
+    split across a break — the appended cases see to it."""
+    _planner(request, kind)
+    seen = [j.facts for j in judged(kind, page)]
+    assert sum(1 for f in seen if f["lists"] == 1) >= 3
+    assert sum(1 for f in seen if f["lists"] > 1) >= 4
+    assert sum(1 for f in seen if f["lists"] >= 4) >= 1
+    assert sum(1 for f in seen if f["splits"]) >= 3
+
+
+def _next_fit(stacks: Sequence[int], zone: float, label: float) -> list[list[int]]:
+    """A list of whole-stack swimlanes as slides at ``label`` — the rows of each band — by
+    the contract's D3 and its plan's arithmetic: next-fit in the list's order; a band is its
+    rows at 1.5 x the label and 5 pt of pads, 2 pt under the band above; a swimlane that fits
+    an empty slide but not the room left starts the next; one taller than a slide is split by
+    rows, starting in the room left."""
+    least = decks.PITCH_F * label
+    pads, gap = 2 * decks.LANE_PAD, decks.LANE_GAP
+    slides: list[list[int]] = []
+    here: list[int] = []
+    room = zone
+    for total in stacks:
+        done = 0
+        while done < total:
+            lead = pads + (gap if here else 0.0)
+            fit = int((room - lead + 1e-9) // least)
+            left = total - done
+            whole_on_empty = done == 0 and left * least + pads <= zone + 1e-9
+            take = left if fit >= left else 0 if whole_on_empty or fit < 1 else fit
+            if take == 0:
+                slides.append(here)
+                here, room = [], zone
+                continue
+            here.append(take)
+            room -= lead + take * least
+            done += take
+    slides.append(here)
+    return slides
+
+
+def _known(stacks: Sequence[int], zone: float) -> tuple[int, float, list[list[int]]]:
+    """``(slides, label, rows per band per slide)`` D2 asks of a list of whole stacks in a
+    lanes zone ``zone`` tall: the fewest slides over the ladder, then the largest label that
+    reaches them."""
+    plans = {label: _next_fit(stacks, zone, label) for label in decks.LADDER}
+    fewest = min(len(plan) for plan in plans.values())
+    label = max(size for size, plan in plans.items() if len(plan) == fewest)
+    return fewest, label, plans[label]
+
+
+def test_the_known_answers_are_the_contracts_own_examples() -> None:
+    """The arithmetic the known-answer tests below rest on, against the numbers the contract
+    itself states (D2, D3, A6) and against the small planner the hand-built deck was drawn by:
+    39 stacked rows are one 16:9 slide and 40 are two at 13.5 pt (20 + 20); 150 draw as 39, 39,
+    39, 33 at the floor; an 11 x 17 page holds 63."""
+    zone = {"16x9": 421.5, "11x17": 421.5 + 252.0}
+    assert _next_fit([39], zone["16x9"], 7.0) == [[39]]
+    assert _known([40], zone["16x9"]) == (2, 13.5, [[20], [20]])
+    assert _known([150], zone["16x9"]) == (4, 7.0, [[39], [39], [39], [33]])
+    assert _next_fit([63], zone["11x17"], 7.0) == [[63]]
+    assert _known([64], zone["11x17"])[:2] == (2, 13.5)
+    assert _known([20, 20, 20], zone["16x9"]) == (3, 13.5, [[20], [20], [20]])
+    assert _next_fit([20, 20, 20], zone["11x17"], 7.0) == [[20, 20, 20]]
+    assert _known([21, 21, 21, 21], zone["11x17"]) == (2, 10.5, [[21, 21], [21, 21]])
+    # the hand-built deck's list (12, 40 and 12 rows in a 420.5-pt zone), size by size
+    for label in decks.LADDER:
+        mine = _next_fit([12, 40, 12], LANES_Y1 - LANES_Y0, label)
+        assert mine == [[count for _a, _start, count in bands] for bands in next_fit(label)]
+
+
+#: The whole-stack lists of the appended cases whose deck is known from arithmetic alone, per
+#: PAGE — the 11 x 17 page has subjects of its own (63 rows whole, 64 split, 33-row halves).
+KNOWN: dict[str, tuple[str, ...]] = {
+    "16x9": (
+        "timeline-A00-tall-stack-39",
+        "timeline-A01-tall-stack-40",
+        "timeline-A04-tall-stack-150",
+        "timeline-A10-half-3x20",
+        "timeline-A11-half-4x21",
+    ),
+    "11x17": (
+        "timeline-A01-tall-stack-40",
+        "timeline-A02-tall-stack-63",
+        "timeline-A03-tall-stack-64",
+        "timeline-A05-tall-stack-200",
+        "timeline-A10-half-3x20",
+        "timeline-A11-half-4x21",
+        "timeline-A12-half-3x33",
+    ),
+}
+#: ... and the contract's own numbers for five of them, written out: list slides and label.
+STATED: dict[tuple[str, str], tuple[int, float | None]] = {
+    ("16x9", "timeline-A00-tall-stack-39"): (1, 7.0),
+    ("16x9", "timeline-A01-tall-stack-40"): (2, 13.5),
+    ("16x9", "timeline-A04-tall-stack-150"): (4, 7.0),
+    ("11x17", "timeline-A02-tall-stack-63"): (1, 7.0),
+    ("11x17", "timeline-A03-tall-stack-64"): (2, 13.5),
+    ("11x17", "timeline-A01-tall-stack-40"): (1, None),
+    ("11x17", "timeline-A10-half-3x20"): (1, None),
+}
+
+
+@pytest.mark.parametrize(
+    ("page", "ident"), [(page, ident) for page, idents in KNOWN.items() for ident in idents]
+)
+def test_a_list_of_whole_stacks_is_the_deck_the_contracts_arithmetic_gives(
+    s2b: str, page: str, ident: str
+) -> None:
+    """[S2b] KNOWN ANSWERS, per page: a list whose every swimlane is N rows that share one day
+    has one plan — D2's count (the fewest slides over the ladder), D2's label (the largest
+    that reaches it) and D3's rows on each slide — computed here from the zone the deck's own
+    slides state, never from the planner. A one-slide deck is filled as 2.2 fills it: its
+    label is 0.6 of its row pitch, never under 7 pt and never over 14."""
+    case = pop.named(ident)
+    deck, _ask = pop.deck(case, page)
+    lists = [s for s in deck["slides"] if s["kind"] == "list"]
+    zone = lists[0]["lanes_y1"] - lists[0]["lanes_y0"]
+    stacks = [pop.stack_of(case, lane) for lane in pop.lanes_of(case)]
+    count, label, rows = _known(stacks, zone)
+    drawn = [[band["rows"] for band in s["lanes"]] for s in lists]
+    assert (len(lists), drawn) == (count, rows), (ident, page, zone)
+    if count == 1:
+        pitch = lists[0]["row_h"]
+        assert deck["label_pt"] == pytest.approx(min(14.0, max(7.0, 0.6 * pitch)))
+        assert pitch >= 1.5 * 7.0 and lists[0]["deck_marks"] == []
+    else:
+        assert deck["label_pt"] == label
+    stated = STATED.get((page, ident))
+    if stated is not None:
+        assert len(lists) == stated[0]
+        assert stated[1] is None or deck["label_pt"] == pytest.approx(stated[1])
+
+
+@pytest.mark.parametrize("kind", CASE_KINDS)
+def test_a_deck_says_what_the_other_page_would_take(
+    request: pytest.FixtureRequest, kind: str
+) -> None:
+    """[S2b / S2c] Ruling 10, on every case of the run: the adapter builds both pages, so a
+    16:9 deck that spills is held to the slide count of the SAME list's 11 x 17 deck."""
+    _planner(request, kind)
+    small, large = judged(kind, "16x9"), judged(kind, "11x17")
+    hits = []
+    for a, b in zip(small, large, strict=True):
+        assert a.case is b.case
+        f16, f11 = a.facts, b.facts
+        found_now = other_page_faults(
+            f16["slides"], f16["other_page"], f11["slides"], f11["other_page"]
+        )
+        hits += [(a.case.ident, f) for f in found_now]
+    assert not hits, _deck_report(hits, len(small))
+    spills = [a for a in small if a.facts["slides"] > 1]
+    assert spills and any(a.facts["other_page"][1] == 1 for a in spills), (
+        "one fits ONE 11 x 17 page"
+    )
+    assert any(a.facts["other_page"][1] > 1 for a in spills), "and one does not"
+
+
+@lru_cache(maxsize=256)
+def _pinned(case: pop.Case, page: str, label: float, column: float) -> Any:
+    """The deck the planner draws PINNED to one label size and one name column — the Field
+    contract's hook: both read as attributes of ``reports/onepager.py`` at call time."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(product_layout, "LABEL_LADDER", (label,))
+        patch.setattr(product_layout, "GUTTERS", (column,))
+        return pop.build_deck(case, page)[0]
+
+
+def _swept(kind: str) -> list[tuple[pop.Case, str]]:
+    """The paginating decks of ``kind`` the minimal-count sweep runs on: of the oracle's own
+    sample (four, evenly spaced in population order; every one under
+    ``LODESTAR_DECK_SWEEP=full``) the second, by default — 105 pinned plans a deck."""
+    pairs = [
+        (j.case, page) for page in DECK_PAGES for j in judged(kind, page) if j.facts["lists"] > 1
+    ]
+    picked = decks.sweep_sample(pairs)
+    return picked if len(picked) == len(pairs) else picked[1:2]
+
+
+def _minimal(kind: str, *, plans_only: bool) -> list[tuple[str, DeckFault]]:
+    """``minimal_faults`` of each swept deck. ``plans_only``: a pinned deck is a PLAN when it
+    has no fault its planner owes and breaks no word (D2) — what a later stage still owes it
+    (a chip, a mark, a legend at 6.5 pt) does not make a count illegal, and until S2i every
+    deck owes something."""
+    hits: list[tuple[str, DeckFault]] = []
+    real = decks.judge
+
+    def plan_faults(deck: Any, ask: DeckExpect) -> list[DeckFault]:
+        log = {k for k, s in enumerate(deck["slides"], start=1) if s.get("kind") == "log"}
+        return [
+            f
+            for f in real(deck, ask)
+            if owed_as(f, log, kind)[0] == PLANNER[kind] or f.kind == "word_broken_needlessly"
+        ]
+
+    with pytest.MonkeyPatch.context() as patch:
+        if plans_only:
+            patch.setattr(decks, "judge", plan_faults)
+        for case, page in _swept(kind):
+            deck, ask = pop.deck(case, page)
+            found_now = decks.minimal_faults(
+                deck, ask, lambda label, column, c=case, p=page: _pinned(c, p, label, column)
+            )
+            hits += [(f"{case.ident} @ {page}", f) for f in found_now]
+    return hits
+
+
+@pytest.mark.parametrize("kind", CASE_KINDS)
+def test_the_count_of_a_population_deck_is_minimal_over_the_ladder(
+    request: pytest.FixtureRequest, kind: str
+) -> None:
+    """[S2b / S2c] D2 on real decks: the planner pinned at every label size and name column —
+    each pinned deck judged — never needs fewer slides; no larger label reaches the count; no
+    narrower column reaches it at that label; the pin is kept; the floor plan is a plan."""
+    _planner(request, kind)
+    assert _swept(kind), "no deck of the run paginates: nothing to sweep"
+    hits = _minimal(kind, plans_only=True)
+    assert not hits, _deck_report(hits, len(_swept(kind)))
+
+
+def test_the_planners_ladder_is_the_contracts(s2b: str) -> None:
+    """[S2b] The test hook of the minimal-count rule (the contract's Field contract): the
+    planners read the ladder as ``onepager.LABEL_LADDER`` and the columns as
+    ``onepager.GUTTERS``, at call time, so that a test pins a plan by patching each to ONE
+    value."""
     assert decks.LADDER == product_layout.LABEL_LADDER
     assert decks.COLUMNS == product_layout.GUTTERS
+
+
+@pytest.mark.parametrize("page", DECK_PAGES)
+def test_a_row_added_inside_the_span_moves_the_labels_one_step_at_most(s2b: str, page: str) -> None:
+    """[S2b] A7 as amended, on the pair built for it: one row added INSIDE the plotted span
+    never lowers the slide count and lowers the labels by one 0.5-pt step at most. (The same
+    row a year PAST the span re-places every label — the third list of the family; that deck
+    is only held to the rules, like every other.)"""
+    base, far, inside = pop.appended("far-row")
+    before, _ask = pop.deck(base, page)
+    after, _ask = pop.deck(inside, page)
+    wider, _ask = pop.deck(far, page)
+    lists = [sum(1 for s in d["slides"] if s["kind"] == "list") for d in (before, after)]
+    assert lists[1] >= lists[0], lists
+    if lists[1] == lists[0]:
+        assert after["label_pt"] >= before["label_pt"] - 0.5 - 1e-6
+    scale = [(d["slides"][0]["t0"], d["slides"][0]["t1"]) for d in (before, after, wider)]
+    assert scale[0] == scale[1] != scale[2]
+
+
+@pytest.mark.parametrize("ref", pop.refused_cases(), ids=lambda r: r.ident)
+def test_a_list_one_character_past_a_limit_is_refused_by_name(s2b: str, ref: pop.Refusal) -> None:
+    """[S2b] Ruling 4: the intake REFUSES a list with a swimlane name over 500 characters or
+    an item name (a task's, a milestone's, a risk's) over 1,000 — the message names the sheet,
+    the cell, the length and the limit, and nothing is cut: no list is loaded in its place."""
+    st, refused, said = pop.upload(ref)
+    assert refused, f"{ref.ident}: taken ({said!r})"
+    digits = said.replace(",", "")
+    assert ref.cell in said, (ref.cell, said)
+    assert str(ref.length) in digits and str(ref.limit) in digits, said
+    file = {"list": 0, "prior": 0, "current": 1}.get(ref.slot)
+    name = "risks.xlsx" if file is None else ref.case.files[file]
+    assert name in said or "Sheet1" in said, f"the sheet is not named: {said!r}"
+    held = {"list": "onepager", "current": "onepager_current", "risks": "onepager_risks"}
+    assert getattr(st, held[ref.slot]) is None, "nothing is loaded in the refused list's place"
+
+
+@pytest.mark.parametrize("case", pop.appended("limits"), ids=lambda c: c.ident)
+def test_a_list_at_the_limits_is_taken_and_its_long_names_are_drawn_whole(
+    request: pytest.FixtureRequest, case: pop.Case
+) -> None:
+    """[S2b / S2c] Ruling 4's other half: AT the limits the list is taken, and its deck is a
+    deck like any other (the families hold it to every rule) — the 500-character swimlane
+    name and the 1,000-character item name each drawn whole, on a slide of the deck."""
+    _planner(request, case.kind)
+    for page in DECK_PAGES:
+        deck, _ask = pop.deck(case, page)
+        lists = [s for s in deck["slides"] if s["kind"] == "list"]
+        names = {band["name"] for s in lists for band in s["lanes"]}
+        assert max(len(n) for n in names) == pop.LANE_NAME_LIMIT
+        items = [item for s in lists for item in s["items"]]
+        long = [item for item in items if len(item["name"]) == pop.ITEM_NAME_LIMIT]
+        assert long, "the 1,000-character item is on the deck"
+        for item in long:
+            painted = "".join("".join(line.split()) for line in item["lines"] or [item["label"]])
+            assert "".join(item["name"].split()) in painted
+
+
+# ── S2d: the name floor, whole words, legend chips and wraps ──────────────────────────────────
+
+
+@pytest.mark.parametrize(("kind", "page", "name"), _family("S2d"))
+def test_no_deck_of_the_population_has_a_fault_its_names_or_its_legend_owe(
+    s2d: str, kind: str, page: str, name: str
+) -> None:
+    """[S2d] No swimlane name under 7 pt; no word broken that the widest column holds at 7 pt;
+    a chip for every band of every slide; no label nearer another shape than its own."""
+    _none(kind, page, s2d, name)
+
+
+@pytest.mark.parametrize("page", DECK_PAGES)
+def test_the_population_has_two_line_names_and_a_legend_entry_that_must_wrap(
+    s2d: str, page: str
+) -> None:
+    """[S2d] ... and judged something: the one-row cases' names stand on two lines and more
+    (every band of every slide of theirs), and a legend chip that carries a 500-character
+    swimlane name can only WRAP — no size fits it on a row."""
+    for kind in CASE_KINDS:
+        seen = {j.case.ident: j.facts for j in judged(kind, page)}
+        for case in pop.appended("one-row", kind):
+            facts = seen[case.ident]
+            assert facts["two-line names"] == facts["bands"] >= len(case.rows), case.ident
+        for case in pop.appended("limits", kind):
+            assert seen[case.ident]["wrapped chips"] >= 1, case.ident
+
+
+# ── S2e: the slide tag, the notes, the continued marks ────────────────────────────────────────
+
+
+@pytest.mark.parametrize(("kind", "page", "name"), _family("S2e"))
+def test_no_deck_of_the_population_has_a_fault_its_marks_owe(
+    s2e: str, kind: str, page: str, name: str
+) -> None:
+    """[S2e] "slide k of n" on every slide, "Continues on" / "Continued from" where owed,
+    "(continued)" on every later part and no first part, parts contiguous and in order, ONE
+    title size and ONE subtitle size, the header clear of the marks."""
+    _none(kind, page, s2e, name)
+
+
+@pytest.mark.parametrize("page", DECK_PAGES)
+@pytest.mark.parametrize("kind", CASE_KINDS)
+def test_the_population_has_decks_that_owe_every_mark(s2e: str, kind: str, page: str) -> None:
+    """[S2e] ... and judged something: decks of three list slides and more (a middle slide
+    owes both notes), split swimlanes (a later part owes its mark) — and one-slide decks,
+    which paint no mark at all."""
+    seen = [j.facts for j in judged(kind, page)]
+    assert sum(1 for f in seen if f["lists"] >= 3) >= 1
+    assert sum(1 for f in seen if f["splits"]) >= 3
+    several = [f for f in seen if f["slides"] > 1]
+    # a tag on every slide; a note at each end of every break between two list slides
+    assert several and all(f["marks"] == f["slides"] + 2 * (f["lists"] - 1) for f in several)
+    assert all(f["marks"] == 0 for f in seen if f["slides"] == 1)
+
+
+# ── S2f: links whole or stubbed ───────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(("kind", "page", "name"), _family("S2f"))
+def test_no_deck_of_the_population_has_a_fault_its_links_owe(
+    s2f: str, kind: str, page: str, name: str
+) -> None:
+    """[S2f] Every link drawn whole on the ONE slide that holds both its ends, or as one OUT
+    and one IN stub of its number with a key line each — or not shown, and noted. No note
+    says "is on slide"."""
+    _none(kind, page, s2f, name)
+
+
+@pytest.mark.parametrize("case", pop.appended("links"), ids=lambda c: c.ident)
+def test_a_link_no_slide_can_hold_is_two_stubs_and_one_a_slide_holds_is_whole(
+    s2f: str, case: pop.Case
+) -> None:
+    """[S2f] KNOWN ANSWERS, per page: with 45 stacked rows between its ends a link crosses a
+    16:9 break — and with 70, an 11 x 17 one — so it is an OUT stub on one slide and an IN
+    stub on another, of its number; the links whose ends stand in ONE small swimlane are
+    drawn whole. On an 11 x 17 page the 45-row list is ONE slide: no stub at all."""
+    if case.traits[1].startswith("in-split"):
+        return  # its links are the planner's to place: the family above judges them
+    between = int(case.traits[1].split("-")[1])
+    for page in DECK_PAGES:
+        deck, ask = pop.deck(case, page)
+        lists = [s for s in deck["slides"] if s["kind"] == "list"]
+        shown: dict[str, list[tuple[int, str]]] = {}
+        for k, one in enumerate(lists, start=1):
+            for link in one["links"]:
+                shown.setdefault(f"{link['pred']} {link['succ']}", []).append((k, link["kind"]))
+        crosses = between > pop.ROWS_A_SLIDE[page]
+        for number, (pred, succ, kind) in enumerate(ask.links[:3], start=1):
+            at = shown.get(f"{pred} {succ}", [])
+            how = sorted(how_ for _k, how_ in at)
+            if crosses:
+                assert how == ["stub-in", "stub-out"], (case.ident, page, number, how)
+                assert len({k for k, _how in at}) == 2, "the two stubs stand on two slides"
+            elif len(lists) == 1:
+                assert how == [kind], (case.ident, page, number, how)
+        pred, succ, kind = ask.links[3]  # both ends in the first small swimlane
+        assert [how_ for _k, how_ in shown.get(f"{pred} {succ}", [])] == [kind]
+        facts = deck_facts(deck)
+        if crosses:
+            assert facts["stub-out"] >= 3 and facts["stub-in"] >= 3 and facts["key lines"] >= 6
+        elif case.kind == "timeline":
+            # 45 + 6 rows of three swimlanes are fewer than an 11 x 17 page's 62: ONE slide
+            assert between + 6 < pop.ROWS_A_SLIDE[page] and len(lists) == 1
+            assert facts["stub-out"] == facts["stub-in"] == facts["key lines"] == 0
+
+
+# ── S2g: every year labelled ──────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(("kind", "page", "name"), _family("S2g"))
+def test_no_deck_of_the_population_has_a_year_without_its_label(
+    s2g: str, kind: str, page: str, name: str
+) -> None:
+    """[S2g] Every year of the time scale labelled — and where a middle band is narrower than
+    its label (ruling 6), every k-th, regularly, k the smallest that fits, never none."""
+    _none(kind, page, s2g, name)
+
+
+@pytest.mark.parametrize("case", pop.appended("years"), ids=lambda c: c.ident)
+def test_a_long_time_scale_labels_every_year_where_they_fit_and_every_kth_where_not(
+    s2g: str, case: pop.Case
+) -> None:
+    """[S2g] KNOWN ANSWERS, per page: 40 years fit a Timeline and an 11 x 17 Compare (every
+    year labelled, none bare); a 16:9 Compare of 40 years and every scale of 60 and more are
+    ruling 6's tier — some years bare, never all."""
+    years = int(case.traits[1])
+    for page in DECK_PAGES:
+        facts = deck_facts(pop.deck(case, page)[0])
+        assert facts["years"] >= years
+        fits = years == 40 and (case.kind == "timeline" or page == "11x17")
+        if fits:
+            assert facts["bare years"] == 0, (case.ident, page)
+        else:
+            assert 0 < facts["bare years"] < facts["years"], (case.ident, page)
+
+
+# ── S2h: the change log complete ──────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(("kind", "page", "name"), _family("S2h"))
+def test_no_deck_of_the_population_has_a_fault_its_change_log_owes(
+    s2h: str, kind: str, page: str, name: str
+) -> None:
+    """[S2h] Per swimlane, what its boxes show and what the change-log slides list are,
+    together and each once, its entries of the whole change log; every pointer true; the
+    counts once; box lines at 7 pt; every line of a change-log slide inside its cell."""
+    _none(kind, page, s2h, name)
+
+
+@pytest.mark.parametrize("page", DECK_PAGES)
+def test_a_change_log_that_overflows_ends_the_deck_and_one_that_does_not_adds_no_slide(
+    s2h: str, page: str
+) -> None:
+    """[S2h] KNOWN ANSWERS, per page: 160 changes of one swimlane, and three swimlanes of 60,
+    cannot stand in their boxes — the deck ends with change-log slides, and a box points at
+    them; a comparison with no change has none; and no Timeline deck ever has one."""
+    seen = {j.case.ident: j.facts for j in judged("compare", page)}
+    for ident in ("compare-A08-log-one-lane-160", "compare-A09-log-3x60"):
+        facts = seen[pop.named(ident).ident]
+        assert facts["logs"] >= 1 and facts["boxes that point"] >= 1, (ident, page)
+    none = seen[pop.named("compare-A12-log-none").ident]
+    assert (none["logs"], none["boxes that point"]) == (0, 0)
+    assert sum(1 for f in seen.values() if f["logs"]) >= 5
+    # a Compare deck has a change-log slide exactly when one of its boxes points at one
+    assert all((f["logs"] > 0) == (f["boxes that point"] > 0) for f in seen.values())
+    assert all(j.facts["logs"] == 0 for j in judged("timeline", page))
+
+
+# ── S2i: every text at the floor — and, last, no fault of any kind ────────────────────────────
+
+
+@pytest.mark.parametrize(("kind", "page", "name"), _family("S2i"))
+def test_no_text_of_any_deck_of_the_population_is_under_seven_points(
+    s2i: str, kind: str, page: str, name: str
+) -> None:
+    """[S2i] Ruling 1, tier B: the legend, the subtitle, the month and year labels, the
+    data-date caption, the CHANGE SUMMARY head, a link's tag — every text of every slide."""
+    _none(kind, page, s2i, name)
+
+
+@pytest.mark.parametrize("page", DECK_PAGES)
+@pytest.mark.parametrize("kind", CASE_KINDS)
+def test_no_slide_of_any_deck_of_the_population_has_a_fault_of_any_kind(
+    s2i: str, kind: str, page: str
+) -> None:
+    """[S2i — the last] THE INVARIANT: zero faults, of any kind, on any slide of any deck, at
+    both pages — whoever owes them, and whether or not anyone was given them."""
+    hits = [(j.case.ident, f) for j in judged(kind, page) for f in j.faults]
+    assert not hits, _deck_report(hits, len(judged(kind, page)))
+
+
+@pytest.mark.parametrize("kind", CASE_KINDS)
+def test_the_count_is_minimal_with_every_rule_switched_on(s2i: str, kind: str) -> None:
+    """[S2i — the last] D2 with nothing filtered: a pinned deck is a plan only when NO rule of
+    either oracle names it."""
+    hits = _minimal(kind, plans_only=False)
+    assert not hits, _deck_report(hits, len(_swept(kind)))
