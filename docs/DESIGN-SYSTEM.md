@@ -253,7 +253,11 @@ ITS shape's: on the Compare slide it is placed by the CURRENT shape and never be
 PRIOR ghost (a side of the row that the ghost ends is not taken; between ghost and shape only
 when the gap holds it clear of the ghost and the move's connector clears it), and a row that
 holds a label on rows of its own holds no shape; the title and subtitle step
-down and wrap (`title_lines`, `subtitle_lines`); the legend takes the rows it needs; a list past
+down and wrap (`title_lines`, `subtitle_lines`); the legend takes the rows it needs — but its
+swimlane colour chips give way before a ROW does: when keeping them would leave a row off the
+slide they leave the legend (the swimlane column already carries every name on its colour), and
+the slide says so (`legend_note` — among its notes, in the deck's notes and on the PDF's page
+after the slide; one flag, `LEGEND_CHIPS_YIELD`); a list past
 capacity leaves its LAST rows off, BY NAME (`left_off` — a warning notice of its own on the page,
 never filed under "Read with an assumption", and the deck's notes / the PDF's page after the
 slide). Widths come from committed per-glyph advance tables
@@ -261,7 +265,13 @@ slide). Widths come from committed per-glyph advance tables
 flat em factor; each painter's `textLength` squeeze is a BACKSTOP for a substituted face — a slide
 that needs it is a failure, and the browser proof asserts none of the seeded population does.
 (4) **the data-date line never crosses a label**: the layout returns `today_gaps` and every
-painter breaks the line there. On the two Polaris² pages the tool-wide marker
+painter breaks the line there. **Its furniture keeps clear too**: a year label is centred where
+the layout says (`years[].label_x`, never a painter's own "middle of the band") — beside the
+marker when the marker stands in the middle of its year, not drawn where the band has no room
+beside it — so LODESTAR's marker (line and triangle) is whole in the year row; and the dated
+caption's zone under the last band (`CAPTION_ZONE`, 7.5 pt) holds its box above the legend's
+rule and above the legend's own "Data date" symbol, the one legend symbol taller than a chip.
+On the two Polaris² pages the tool-wide marker
 (`SFGantt.dataDateLine`, §4) is still the one mechanism; the page fits it to the slide — split at
 the gaps, and its small "DD" tag removed, because that tag sits in the header zone a wrapped title
 now uses. §4's "labeled `DD` / `DATA DATE`" holds by the slide's own dated caption
