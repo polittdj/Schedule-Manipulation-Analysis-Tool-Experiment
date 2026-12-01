@@ -342,6 +342,22 @@ def _change_log_table(doc: CompareDoc) -> str:
     )
 
 
+def _change_log_panel(full: CompareDoc, view: CompareDoc) -> str:
+    """The Change log PANEL (DESIGN-SYSTEM §3: head, one-line description, ⤓ EXCEL) — the log
+    of ``full``, the comparison of the whole lists, and, when a date window keeps changed items
+    off the slide (``view`` is the window's part), the sentence that says how many. It is on the
+    page whenever two lists are compared — a window that draws NO item still shows it: the
+    record is the lists', not the slide's."""
+    tools = _shell_tools(export_title="Export the change log to Excel", big=False)
+    scope = change_log_scope(full, view)
+    return f"""<div class=panel id=opcLog data-export="/export/xlsx/onepager-compare">
+{_panel_head("Change log", tools=tools)}
+<p class=muted>Every item that is not plainly unchanged, and what changed about it between the prior list
+and the current one — the complete record the slide's CHANGE SUMMARY column draws from.{" " + _e(scope) if scope else ""}</p>
+{_change_log_table(full)}
+</div>"""
+
+
 def _summary_table(doc: CompareDoc) -> str:
     """The per-swimlane summary the slide's right-hand column condenses — one row per swimlane
     and a Total row: the counts the takeaway quotes are these cells. With Unique IDs
@@ -664,12 +680,14 @@ def _onepager_compare_body(
     lay = onepager_compare_layout(st, today, prepared)
     win = st.onepager_compare_window
     if full is not None and full.rows and cdoc is not None and not cdoc.rows and win is not None:
-        # the window holds nothing: say so, and keep the control that clears it on the page
+        # the window holds nothing: say so, and keep the control that clears it on the page —
+        # and the change log, which is the lists' record and not the window's
         take = _utility_takeaway(*window_empty_sentences(full, win))
         return (
             f'{take}{banner}{skipped}<div class="viz-controls" data-noprint=1>'
             f"{window_form('/onepager-compare/window', win)}</div>"
-            f"{window_notice(win, 0, len(full.rows), omitted, log=True)}{_slots(st)}{_RULES}{_SCRIPT}"
+            f"{window_notice(win, 0, len(full.rows), omitted, log=True)}"
+            f"{_change_log_panel(change_log_doc(st) or full, cdoc)}{_slots(st)}{_RULES}{_SCRIPT}"
         )
     if cdoc is None or lay is None:
         take = _utility_takeaway(
@@ -724,10 +742,6 @@ def _onepager_compare_body(
     if lay.today_note:
         notes += f'<div class="notice ok" role=status>{_e(lay.today_note)}</div>'
     summary_tools = _shell_tools(export_title="Export the per-swimlane summary to Excel", big=False)
-    log_tools = _shell_tools(export_title="Export the change log to Excel", big=False)
-    # the log is the WHOLE comparison's; with a window it says what the window leaves off
-    logged = change_log_doc(st) or cdoc
-    log_scope = change_log_scope(logged, cdoc)
     return f"""{take}{banner}{problems}{flags}{skipped}{left_off}{notes}
 <div class=panel data-export="/export/xlsx/onepager-compare">
 {_panel_head("One-Pager compare", tools=tools, prov=prov)}
@@ -745,12 +759,7 @@ Hover any item for its dates; click two of them to link them.</p>
 {links_list("/onepager-compare/links", "opc", st.onepager_compare_links, lay.links, lay.link_notes)}
 {_data_table(cdoc)}
 </div>
-<div class=panel id=opcLog data-export="/export/xlsx/onepager-compare">
-{_panel_head("Change log", tools=log_tools)}
-<p class=muted>Every item that is not plainly unchanged, and what changed about it between the prior list
-and the current one — the complete record the slide's CHANGE SUMMARY column draws from.{" " + _e(log_scope) if log_scope else ""}</p>
-{_change_log_table(logged)}
-</div>
+{_change_log_panel(change_log_doc(st) or cdoc, cdoc)}
 <div class="cd-grid cd-grid-12">
 <div class=panel data-export="/export/xlsx/onepager-compare">
 {_panel_head("Per-swimlane summary", tools=summary_tools)}

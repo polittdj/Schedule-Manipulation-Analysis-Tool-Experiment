@@ -235,6 +235,23 @@ def test_the_date_window_notice_says_the_change_log_keeps_what_the_window_leaves
     assert WINDOW_KEEPS.replace("3 wholly", "5 wholly") in _text(_page(client))
 
 
+def test_a_window_that_holds_no_item_still_shows_the_whole_change_log(client: TestClient) -> None:
+    """Four items changed between the lists; a window on 2030 draws none of them. The page then
+    had no change log at all — under rules that say "the whole log is the Change log table on
+    the page" and a notice that says the change log keeps what the window leaves off."""
+    _load(client, PRIOR, CURRENT)
+    _window(client, "2030-01-01", "2030-12-31")
+    page = _page(client)
+    assert "No compared item of 5 falls inside the date window" in page
+    assert "id=opcData" not in page  # no slide
+    _the_page_log_is_whole(page)
+    panel = page.split("id=opcLog", 1)[1].split("</table>", 1)[0]
+    assert "of its 4 entries, 4 are for items the window leaves off the slide" in _text(panel)
+    assert page_compare.NO_CHANGES not in page
+    assert 'id=opcLog data-export="/export/xlsx/onepager-compare"' in page and "⤓ EXCEL" in panel
+    _the_sheet_log_is_whole(_sheets(client))  # and the button it carries exports the same
+
+
 def test_the_timeline_window_notice_is_the_sentence_it_was(client: TestClient) -> None:
     """CONTROL (green before and after): a Timeline has no change log to keep anything."""
     r = client.post(
