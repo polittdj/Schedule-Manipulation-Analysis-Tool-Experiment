@@ -92,6 +92,15 @@ def _studio_notice(state: dict[str, Any]) -> tuple[str, str]:
     return notice["status"], notice["text"]
 
 
+def _studio_caveat(state: dict[str, Any]) -> str:
+    """The tone of the caveat banner the studio's page region serves for the matching notice."""
+    (tone,) = re.findall(
+        r'<div class="aismat-caveat aismat-caveat--(\w+)" role=note data-notice="matching">',
+        state["regions"]["main"],
+    )
+    return str(tone)
+
+
 def _studio_cards(state: dict[str, Any]) -> list[str]:
     rail = state["regions"]["rail"]
     return [
@@ -145,6 +154,8 @@ def test_two_lists_that_share_no_unique_id_are_told_so_in_a_warning() -> None:
     assert status == "warn"
     assert text == f"{WARN} No item is matched.{HINT}"
     assert "0 of the 0" not in text
+    # ... and the studio SERVES it as a warning caveat, beside the slide
+    assert _studio_caveat(state) == "warn"
     cls, role, said = _page_notice(_page(IDS, OTHER_IDS))
     assert (cls, role, said) == ("warn", "alert", text)
 
@@ -167,8 +178,9 @@ def test_an_id_in_both_lists_that_identifies_no_row_in_one_of_them_pairs_nothing
 
 def test_lists_that_are_paired_by_their_ids_keep_the_plain_notice() -> None:
     """CONTROL: the warning is for the lists that pair nothing, not for every pair with ids."""
-    status, text = _studio_notice(_studio(IDS, with_ids(10, 11, 99)))
-    assert status == "info"
+    state = _studio(IDS, with_ids(10, 11, 99))
+    status, text = _studio_notice(state)
+    assert status == "info" and _studio_caveat(state) == "info"
     assert text.startswith("By Unique ID: 2 of the 2 matched item(s) are paired by the Unique ID")
     cls, role, said = _page_notice(_page(IDS, with_ids(10, 11, 99)))
     assert (cls, role, said) == ("ok", "status", text)
