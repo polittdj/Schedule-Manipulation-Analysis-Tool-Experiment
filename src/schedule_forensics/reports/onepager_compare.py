@@ -46,6 +46,12 @@ Round three (operator, 2026-11-30; ADR-0545) — the list may now carry each tas
   and name — with ONE exception: two rows that EACH carry their own Unique ID are two tasks, and
   never pair by name.
 * **A list without the column compares exactly as it did** (LODESTAR 2.1).
+* **No answer depends on the order of the rows** (the review of 2026-12-01). Under a repeated
+  name the copies on one date pair only where nothing is left to choose: the same row in both
+  lists (its id cell too), or one copy on each side. More than that is a TIE — two prior rows
+  that differ only in their id and one current row with none — and every copy of it is
+  DUPLICATE NAME, named with its date; pairing the first in the sheet let the row order decide
+  which id read REMOVED.
 
 Layering: ``reports.onepager_compare`` -> ``reports.onepager`` (the item and document types, the
 lane key, the date form). Nothing here draws; :func:`build_compare_layout` places the result on
@@ -369,6 +375,14 @@ def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
         if group[0] is not it:
             continue
         if len(group) > 1:
+            if it.uid:
+                # one task typed twice under its Unique ID may be SPELLED two ways (case,
+                # spacing, dash style — the id's own too: 7 and 07). Which spelling is drawn,
+                # and quoted in "renamed (was …)", must not depend on which row comes first
+                # (the review of 2026-12-01): the copy first in code-point order gives it. A
+                # row WITHOUT an id keeps the first row's spelling, as LODESTAR 2.1 drew it.
+                spelled = min(group, key=lambda g: (g.name, g.lane, g.uid))
+                it = replace(it, name=spelled.name, lane=spelled.lane, uid=spelled.uid)
             known = {g.complete for g in group if g.complete is not None}
             extra = ""
             if len(known) > 1:
@@ -391,6 +405,16 @@ def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
 UID_PROBLEM_END = (
     "rows that are not the same row — it identifies none of them, so each is matched by "
     "its swimlane and name"
+)
+
+
+#: How the problem a TIE is reported with ends (:func:`compare_onepager_docs`, the name rule's
+#: step 3): copies of one swimlane, name AND date on both sides, more of them than one pair, and
+#: no Unique ID that says which is which. It is a DUPLICATE NAME problem (:func:`split_problems`
+#: lists it with them — the rows are compared with nothing) with a remedy of its own.
+TIE_PROBLEM_END = (
+    "compared with nothing (ambiguous): give each of these rows its own Unique ID in both "
+    "lists and each is followed"
 )
 
 
@@ -436,10 +460,12 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
     2. **The name rule (ADR-0446/0524), over every row the pass left**, on :func:`item_key`. A
        key with one copy per list pairs as it always did, whatever its dates. A key that REPEATS
        (in either whole list) pairs only copies whose (start, finish) are identical — UNCHANGED,
-       drawn once; the copies left over are never paired by elimination: NEW or REMOVED when
-       only one side has leftovers, DUPLICATE NAME (``AMBIGUOUS``, named in ``problems``) when
-       both do. The one exception: two rows that EACH carry their own Unique ID are two tasks —
-       they never pair by name, and are never one another's duplicate.
+       drawn once — and only where nothing is left to choose: the same row in both lists, else
+       one copy on each side; several candidates on one date are a TIE and stay unpaired, never
+       settled by the order of the rows. The copies left over are never paired by elimination:
+       NEW or REMOVED when only one side has leftovers, DUPLICATE NAME (``AMBIGUOUS``, named in
+       ``problems``) when both do. The one exception: two rows that EACH carry their own Unique
+       ID are two tasks — they never pair by name, and are never one another's duplicate.
 
     With no Unique ID in either list step 1 pairs nothing and the comparison is LODESTAR 2.1's,
     row for row. When only one list carries ids, the same — and the notes say so.
@@ -506,19 +532,39 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 unpaired[id(ps[0])] = REMOVED
             continue
         # the name repeats under this swimlane: pair ONLY identical dates, never by elimination
-        left_p = list(ps)
+        # — and never by the order of the rows (the review of 2026-12-01: with two prior copies
+        # on one date under two Unique IDs and one current copy with none, the FIRST prior row
+        # of the sheet was paired, so the row order decided which id read REMOVED, and with an
+        # id on each side it decided the totals). Among the copies that carry one date:
+        #   1. the SAME ROW in both lists — its Unique-ID cell too, :func:`_collapse`'s own
+        #      "same row", so at most one copy per list — is one item;
+        #   2. of what is left, ONE prior and ONE current copy that may pair, do;
+        #   3. more than that is a TIE: nothing says which copy is which, so every copy of it
+        #      stays unpaired and is named (DUPLICATE NAME below) — never a guess.
+        dated: dict[tuple[dt.date, dt.date], tuple[list[OnePagerItem], list[OnePagerItem]]] = {}
+        for p in ps:
+            dated.setdefault((p.start, p.finish), ([], []))[0].append(p)
         for c in cs:
-            same = next(
-                (
-                    p
-                    for p in left_p
-                    if (p.start, p.finish) == (c.start, c.finish) and not two_tasks(p, c)
-                ),
-                None,
-            )
-            if same is not None:
-                partner[id(c)] = same
-                left_p = [p for p in left_p if p is not same]
+            dated.setdefault((c.start, c.finish), ([], []))[1].append(c)
+        ties: list[tuple[list[OnePagerItem], list[OnePagerItem]]] = []
+        met: set[int] = set()  # id(prior copy) of every pair made under this name
+        for on_p, on_c in dated.values():
+            cell = {uid_key(p.uid): p for p in on_p}
+            for c in on_c:
+                twin = cell.get(uid_key(c.uid))
+                if twin is not None and not two_tasks(twin, c):
+                    partner[id(c)] = twin
+                    met.add(id(twin))
+            rest_p = [p for p in on_p if id(p) not in met]
+            rest_c = [c for c in on_c if id(c) not in partner]
+            may_p = [p for p in rest_p if any(not two_tasks(p, c) for c in rest_c)]
+            may_c = [c for c in rest_c if any(not two_tasks(p, c) for p in rest_p)]
+            if len(may_p) == 1 and len(may_c) == 1:
+                partner[id(may_c[0])] = may_p[0]
+                met.add(id(may_p[0]))
+            elif may_p and may_c:
+                ties.append((may_p, may_c))
+        left_p = [p for p in ps if id(p) not in met]
         left_c = [c for c in cs if id(c) not in partner]
         paired = len(cs) - len(left_c)
         first = (cs or ps)[0]
@@ -539,12 +585,31 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             for one in (*amb_p, *amb_c):
                 unpaired[id(one)] = AMBIGUOUS
             parts.append(f"{len(amb_p) + len(amb_c)} left unpaired (DUPLICATE NAME)")
-            problems.append(
-                f"{_rows_of(prior.source, amb_p)} and {_rows_of(current.source, amb_c)} "
-                f"({first.lane} · {first.name}): the name repeats under this swimlane and these "
-                "copies carry dates that match no copy in the other list — compared with nothing "
-                "(ambiguous)"
-            )
+            # a tie is its own fact — its copies DO share a date with copies in the other
+            # list — so it is named by that date, apart from the copies whose dates match none
+            tied = {id(one) for tie in ties for side in tie for one in side}
+            for tie_p, tie_c in ties:
+                one = tie_c[0]
+                problems.append(
+                    f"{_rows_of(prior.source, tie_p)} and {_rows_of(current.source, tie_c)} "
+                    f"({one.lane} · {one.name} · {_when(one)}): {len(tie_p)} prior and "
+                    f"{len(tie_c)} current row(s) carry this swimlane, name and date, and no "
+                    f"Unique ID says which is which — {TIE_PROBLEM_END}"
+                )
+            rest = [
+                _rows_of(source, loose)
+                for source, loose in (
+                    (prior.source, [p for p in amb_p if id(p) not in tied]),
+                    (current.source, [c for c in amb_c if id(c) not in tied]),
+                )
+                if loose
+            ]
+            if rest:
+                problems.append(
+                    f"{' and '.join(rest)} ({first.lane} · {first.name}): the name repeats "
+                    "under this swimlane and these copies carry dates that match no copy in the "
+                    "other list — compared with nothing (ambiguous)"
+                )
         new_c = [c for c in left_c if id(c) not in unpaired]
         gone_p = [p for p in left_p if id(p) not in unpaired]
         for one in new_c:
