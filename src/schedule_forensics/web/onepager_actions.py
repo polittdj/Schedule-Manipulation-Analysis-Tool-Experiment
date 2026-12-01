@@ -514,16 +514,37 @@ _TEMPLATE_HEAD = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Comp
 _LEGACY_HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
 
 
-def _from_shapes(page: str) -> str:
+def _names_ids(items: list[dict[str, Any]]) -> bool:
+    """Whether any item shape of a deck names a Unique ID (ADR-0545) — what decides if the
+    rebuilt lists carry the column, and what the restore sentence must then say about it."""
+    return any(str(it.get("uid") or "").strip() for it in items if it.get("kind", "item") == "item")
+
+
+def _from_shapes(page: str, ids: bool = False) -> str:
     """What a restore from a deck's SHAPES says it could not bring back (ADR-0544; reworded
     for ADR-0545). A shape's alt text names its row — swimlane, item, dates, completion, and
     since ADR-0545 its Unique ID and, on a Compare slide, the name and swimlane a renamed or
     moved task had — so the sentence names only what NO shape carries: a row the slide did not
     draw (skipped by the reader, outside the date window, or past what one slide holds), the
     risk register, and on a Compare slide the PRIOR list's Complete column (a ghost says where
-    the task was, never whether it was done)."""
+    the task was, never whether it was done).
+
+    And, when the shapes name ids (``ids``), the PRIOR list's OWN Unique IDs (the review of
+    2026-12-01): an item's record carries one id — its CURRENT row's when it has one — so the
+    prior row of every matched item is rebuilt with that id. Where the two rows' ids differed
+    (a pair matched by swimlane and name: a blank cell, an id repeated in the prior list) the
+    restored page then counts the pair as matched by Unique ID and no longer reports the
+    repeat. The slide is the same; the sentence names what was rebuilt."""
     rows = "rows the slide left off (skipped, outside its window, or past what one slide holds)"
-    if page == "compare":
+    if page == "compare" and ids:
+        lost = (
+            f"{rows}, the risk register, the PRIOR list's Complete column and the PRIOR list's "
+            "own Unique IDs — the prior row of every matched item was rebuilt with the Unique "
+            "ID its CURRENT row carries, so a pair the lists matched by swimlane and name may "
+            "read here as matched by Unique ID, and a Unique ID repeated in the PRIOR list is "
+            "not reported"
+        )
+    elif page == "compare":
         lost = f"{rows}, the risk register and the PRIOR list's Complete column"
     else:
         lost = f"{rows} and the risk register"
@@ -558,7 +579,8 @@ def restore_export(
             elif deck.items:
                 payload = _payload_from_deck(deck.settings or {}, deck.items, page, name)
                 got = restore_payload(st, payload, risks_reader=parse_risk_workbook)
-                return Restored(got.page, got.message + _from_shapes(got.page), got.counts)
+                said = _from_shapes(got.page, _names_ids(deck.items))
+                return Restored(got.page, got.message + said, got.counts)
             else:
                 return _NOT_AN_EXPORT
         elif kind == "xlsx":
@@ -588,7 +610,7 @@ def _payload_from_deck(
     list is. A deck whose shapes name none rebuilds the five-column list it always did."""
     landed = settings.get("page") if settings.get("page") in ("timeline", "compare") else page
     real = [it for it in items if it.get("kind", "item") == "item"]
-    with_ids = any(str(it.get("uid") or "").strip() for it in real)
+    with_ids = _names_ids(items)
 
     def rows(selected: list[dict[str, Any]]) -> list[list[Any]]:
         out: list[list[Any]] = [[1, list(_TEMPLATE_HEAD if with_ids else _LEGACY_HEAD)]]

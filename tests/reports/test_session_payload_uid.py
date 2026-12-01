@@ -743,7 +743,12 @@ def test_a_stripped_compare_deck_rebuilds_both_lists_by_id_with_the_rename_and_t
     back = Session()
     got = actions.restore_export(back, "compare", "resaved.pptx", stripped, max_bytes=_CAP)
     assert not isinstance(got, str) and got.page == "compare", got
-    assert got.message.endswith("the risk register and the PRIOR list's Complete column.")
+    # RE-DERIVED on purpose (ADR-0545, 2026-12-01): this pinned "... the risk register and the
+    # PRIOR list's Complete column." — true, and silent about the ids. The review found that a
+    # deck whose shapes name ids rebuilds the PRIOR list's ids from the CURRENT list's, so the
+    # sentence of such a deck now ends by saying so (the deck without ids keeps the old ending:
+    # ``test_a_stripped_deck_that_names_no_id_keeps_the_sentence_it_always_had``).
+    assert got.message.endswith(_PRIOR_IDS_REBUILT)
     prior, current = back.onepager_prior, back.onepager_current
     assert prior is not None and current is not None
     assert prior.uid_column == current.uid_column == "B"
@@ -760,6 +765,113 @@ def test_a_stripped_compare_deck_rebuilds_both_lists_by_id_with_the_rename_and_t
         ("105", "Beta", "Ship"),
     ]
     assert sorted(_said(prior, current)) == sorted(said)
+
+
+#: What a Compare deck's shapes cannot say about the PRIOR list's ids (the review of
+#: 2026-12-01): how the restore sentence of a deck that names ids ends.
+_PRIOR_IDS_REBUILT = (
+    "the risk register, the PRIOR list's Complete column and the PRIOR list's own Unique IDs — "
+    "the prior row of every matched item was rebuilt with the Unique ID its CURRENT row "
+    "carries, so a pair the lists matched by swimlane and name may read here as matched by "
+    "Unique ID, and a Unique ID repeated in the PRIOR list is not reported."
+)
+#: The review's p2 in small: the PRIOR list has ONE id (R1) on two different rows, so it
+#: identifies neither and both are matched by swimlane and name; the CURRENT list numbers them
+#: R1 and R2.
+_TWINS_PRIOR: tuple[_Row, ...] = (
+    HEAD6,
+    ("Alpha", 101, "Design Review", "1/15/2027", "1/15/2027", ""),
+    ("Crew", "R1", "Twin A", "2/15/2027", "2/15/2027", ""),
+    ("Crew", "R1", "Twin B", "3/15/2027", "3/15/2027", ""),
+)
+_TWINS_CURRENT: tuple[_Row, ...] = (
+    HEAD6,
+    ("Alpha", 101, "Design Review", "1/15/2027", "1/15/2027", ""),
+    ("Crew", "R1", "Twin A", "2/15/2027", "2/15/2027", ""),
+    ("Crew", "R2", "Twin B", "3/15/2027", "3/20/2027", ""),
+)
+
+
+def _matching(st: Session) -> tuple[int, int, list[str]]:
+    """``(pairs made by Unique ID, matched rows, repeated-id problems)`` of the session's pair."""
+    from schedule_forensics.reports.onepager_compare import compare_onepager_docs, split_problems
+
+    assert st.onepager_prior is not None and st.onepager_current is not None
+    doc = compare_onepager_docs(st.onepager_prior, st.onepager_current)
+    return (
+        doc.uid_pairs,
+        sum(1 for r in doc.rows if r.matched),
+        list(split_problems(doc.problems)[1]),
+    )
+
+
+def test_a_stripped_compare_deck_says_the_prior_ids_were_rebuilt_from_the_current_ones() -> None:
+    """A shape's record carries ONE Unique ID — the CURRENT row's for a matched item — so the
+    rebuilt PRIOR list holds the current id wherever the two rows' ids differed. The slide is
+    the same; what the restored page says about the MATCHING is not: more pairs "by Unique
+    ID", and the PRIOR list's repeated id gone. The restore sentence said none of it (it named
+    the Complete column only); it now names what it rebuilt — and every clause of it is checked
+    here against what happened."""
+    st = _compare(_TWINS_PRIOR, _TWINS_CURRENT)
+    assert st.onepager_prior is not None
+    assert [i.uid for i in st.onepager_prior.items] == ["101", "R1", "R1"]
+    assert _matching(st) == (
+        1,
+        3,
+        [
+            "March.xlsx rows 3, 4: the Unique ID \u201cR1\u201d is on 2 rows that are not the "
+            "same row — it identifies none of them, so each is matched by its swimlane and name"
+        ],
+    )
+    stripped = _drop_record_part(_exported(st, "compare", "pptx"))
+    back = Session()
+    got = actions.restore_export(back, "compare", "resaved.pptx", stripped, max_bytes=_CAP)
+    assert not isinstance(got, str) and got.page == "compare", got
+    assert got.message.endswith(
+        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is "
+        "not restored: rows the slide left off (skipped, outside its window, or past what one "
+        f"slide holds), {_PRIOR_IDS_REBUILT}"
+    )
+    # "rebuilt with the Unique ID its CURRENT row carries": Twin B's prior row was R1, is R2
+    assert back.onepager_prior is not None and back.onepager_current is not None
+    assert {i.name: i.uid for i in back.onepager_prior.items} == {
+        "Design Review": "101",
+        "Twin A": "R1",
+        "Twin B": "R2",
+    }
+    assert [i.uid for i in back.onepager_current.items] == ["101", "R1", "R2"]
+    # "may read here as matched by Unique ID" and "a repeated Unique ID is not reported"
+    assert _matching(back) == (3, 3, [])
+
+
+def test_a_stripped_deck_that_names_no_id_keeps_the_sentence_it_always_had() -> None:
+    """CONTROL: a pair without the column has no Unique ID to rebuild — the sentence must not
+    speak of one."""
+    five = (
+        tuple((r[0], *r[2:]) for r in _TWINS_PRIOR),
+        tuple((r[0], *r[2:]) for r in _TWINS_CURRENT),
+    )
+    st = _compare(*five)
+    stripped = _drop_record_part(_exported(st, "compare", "pptx"))
+    got = actions.restore_export(Session(), "compare", "resaved.pptx", stripped, max_bytes=_CAP)
+    assert not isinstance(got, str), got
+    assert "Unique ID" not in got.message
+    assert got.message.endswith(
+        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is "
+        "not restored: rows the slide left off (skipped, outside its window, or past what one "
+        "slide holds), the risk register and the PRIOR list's Complete column."
+    )
+
+
+def test_mutation_a_restore_sentence_that_never_mentions_the_ids_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the as-found sentence — the same words whether or not the shapes name ids."""
+    real = actions._from_shapes
+    monkeypatch.setattr(actions, "_from_shapes", lambda page, ids=False: real(page))
+    with pytest.raises(AssertionError):
+        test_a_stripped_compare_deck_says_the_prior_ids_were_rebuilt_from_the_current_ones()
+    test_a_stripped_deck_that_names_no_id_keeps_the_sentence_it_always_had()
 
 
 def test_mutation_a_deck_without_the_ids_in_its_alt_text_loses_the_rename(
