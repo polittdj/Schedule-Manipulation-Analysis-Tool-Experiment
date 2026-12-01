@@ -14,14 +14,29 @@ behaviour it describes:
   DUPLICATE NAME rows; the rows a full slide leaves off, in a warning of their own;
 * **"PowerPoint is unverified"** is gone from the program and its README: the operator verified
   a PowerPoint re-save on 2026-10-02, and the copy says who and when;
-* **the version** the program reports is 2.2.0, and the README says what LODESTAR 2.1 does with
-  a 2.2 export.
+* **the version** the program reports is 2.2.1 (2.2.0 until ADR-0546 re-packed the archive),
+  and the README says what LODESTAR 2.1 does with a 2.2 export;
+* **what LibreOffice does to a deck is said BY VERSION** (ADR-0546): "LibreOffice's export keeps
+  the record and drops the alt text" was the measurement of the one version measured when it
+  was written, 24.2, said as if it were LibreOffice; 26.2 keeps both. The sentence now names
+  the versions — the two ``tests/reports/test_pptx_libreoffice_interop.py`` pins the behaviour
+  to, READ from that module, so a re-measurement that moves a bound turns the sentence red —
+  and it is the only thing either the studio or the README says of LibreOffice.
 
 Red-first (2026-11-30): against the tree before this stage (2298d423) every test here fails —
 by value where the studio said something else (five columns, the unverified sentence, 2.1.0, the
 repeated id under "Duplicate names"), on a missing name where it said nothing at all; each
 load-bearing check has a ``test_mutation_*`` twin that breaks the product in memory and goes
 red BY NAME.
+
+Red-first (2026-12-01, ADR-0546): against the studio and the README as LODESTAR 2.2.0 shipped
+them (``main`` @ 88fd0cf8) six tests of this module fail and the other twenty pass. BY VALUE:
+the assertion re-derived in place on the studio's sentence — and, with the studio alone
+reworded, the one beside it on the README's; the census (it names all five places that say the
+unversioned sentence; README alone once the studio is reworded); the 2.1 mutant's new assertion
+(five places named for four); the README twin (no measured sentence there to replace: 0 for 1)
+and the moved-measurement twin (no "26.2 kept it" in what the five places say). On a MISSING
+NAME: the studio twin (``LIBREOFFICE_MEASURED`` does not exist to break).
 """
 
 from __future__ import annotations
@@ -35,6 +50,7 @@ from typing import Any
 
 import pytest
 
+from reports import test_pptx_libreoffice_interop as interop
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.web import lodestar_actions, lodestar_shell
@@ -441,6 +457,46 @@ def _lodestar_corpus() -> dict[str, str]:
     return out
 
 
+#: The four studio renders of the corpus — every one carries the restore section's fine print.
+STUDIO_PAGES = ("timeline/empty", "timeline/loaded", "compare/empty", "compare/loaded")
+#: The LibreOffice sentence as LODESTAR 2.2.0 shipped it (ADR-0545) — the studio's and the
+#: README's — typed here so the mutants below can put each back where it stood.
+STUDIO_2_2_0 = "LibreOffice's export keeps the record and drops the alt text"
+README_2_2_0 = "LibreOffice's export was measured keeping the record and dropping the alt text"
+
+
+def _libreoffice_said() -> str:
+    """The one sentence LODESTAR says of LibreOffice (ADR-0546), built from the two versions
+    whose export the interop module MEASURED — read from its pins at call time, never typed
+    here: the day a re-measurement moves a bound, this sentence moves with it and the copy that
+    still names the old version is red by the place it stands."""
+    dropped, kept = (
+        f"{major}.{minor}"
+        for major, minor in (interop._ALT_TEXT_DROPPED_UP_TO, interop._ALT_TEXT_KEPT_FROM)
+    )
+    return (
+        f"LibreOffice's export, measured in versions {dropped} and {kept}, kept the record in "
+        f"both; {dropped} dropped the alt text and {kept} kept it"
+    )
+
+
+def _libreoffice_runs(text: str) -> list[str]:
+    """Everything a text says of LibreOffice: each run from the word to the end of its
+    sentence (a full stop that is not a version's decimal point), white space collapsed."""
+    return re.findall(r"LibreOffice(?:[^.]|\.(?=\d))*", " ".join(text.split()))
+
+
+def _libreoffice_strays(corpus: dict[str, str], said: str) -> dict[str, list[str]]:
+    """Where LODESTAR says something of LibreOffice that is NOT the measured sentence —
+    ``place -> what it says there`` — so a claim with no version on it is named, not counted."""
+    out: dict[str, list[str]] = {}
+    for where, text in corpus.items():
+        strays = [run for run in _libreoffice_runs(text) if not run.startswith(said)]
+        if strays:
+            out[where] = strays
+    return out
+
+
 def test_no_lodestar_sentence_calls_powerpoint_unverified_any_more() -> None:
     """The operator verified it on their own machine, in real PowerPoint, on 2026-10-02 (the
     handoff and ADR-0544's addendum record it): an export re-saved by PowerPoint restores."""
@@ -459,11 +515,14 @@ def test_no_lodestar_sentence_calls_powerpoint_unverified_any_more() -> None:
         "re-saved by **PowerPoint** restores (verified by the operator in PowerPoint on 2026-10-02)"
         in readme
     )
-    # what CI measured of LibreOffice is still said, and said as measured
-    assert "LibreOffice's export keeps the record and drops the alt text" in corpus["compare/empty"]
-    assert (
-        "LibreOffice's export was measured keeping the record and dropping the alt text" in readme
-    )
+    # what was measured of LibreOffice is still said, and said as measured.
+    # RE-DERIVED 2026-12-01 (ADR-0546): these two read "LibreOffice's export keeps the record
+    # and drops the alt text" / "was measured keeping the record and dropping the alt text" —
+    # the measurement of 24.2, the one version measured then. CI's runner moved to 26.2, which
+    # keeps both, so the sentence names the versions (the census below holds it to them).
+    libreoffice = _libreoffice_said()
+    assert f"({libreoffice})" in corpus["compare/empty"]
+    assert f"— {libreoffice}." in readme
 
 
 def test_mutation_the_stale_sentence_is_named_by_the_place_it_stands(
@@ -477,12 +536,98 @@ def test_mutation_the_stale_sentence_is_named_by_the_place_it_stands(
     monkeypatch.setattr(studio, "_restore_section", stale)
     found = [w for w, text in _lodestar_corpus().items() if "unverified" in text.lower()]
     assert found == ["timeline/empty", "timeline/loaded", "compare/empty", "compare/loaded"]
+    # ... and its LibreOffice clause is caught a second way since ADR-0546: it says what
+    # LibreOffice does with no version on it, and the census names the same four places
+    assert _libreoffice_strays(_lodestar_corpus(), _libreoffice_said()) == {
+        where: ["LibreOffice's export drops the alt text; PowerPoint is unverified"]
+        for where in STUDIO_PAGES
+    }
 
 
-def test_the_program_is_2_2_0_and_its_readme_says_what_2_1_does_with_its_exports() -> None:
-    assert lodestar_shell.VERSION == "2.2.0"
+def test_what_lodestar_says_of_libreoffice_is_the_measurement_and_names_its_versions() -> None:
+    """ADR-0546 (ADR-0545's open item 18). What LibreOffice's export does to a LODESTAR deck is
+    a MEASUREMENT of the versions measured — 24.2 kept the record and dropped the alt text, 26.2
+    kept both (``tests/reports/test_pptx_libreoffice_interop.py``) — and LODESTAR 2.2.0 said
+    the first as if it were LibreOffice. The studio's four renders and the README now carry ONE
+    sentence, it names the two versions that module pins, and neither says anything else of
+    LibreOffice: an unversioned claim is named by the place it stands."""
+    corpus = _lodestar_corpus()
+    said = _libreoffice_said()
+    # the census is not vacuous: these five places speak of LibreOffice, once each ...
+    spoken = {where: len(_libreoffice_runs(text)) for where, text in corpus.items()}
+    assert {w: n for w, n in spoken.items() if n} == dict.fromkeys(("README", *STUDIO_PAGES), 1)
+    # ... and what each says is the measured sentence, versions and all
+    assert _libreoffice_strays(corpus, said) == {}
+    # where it stands: after the condition it explains, in the studio and in the README
+    for where in STUDIO_PAGES:
+        assert f"or the alt text on its shapes ({said}). A PDF saved from" in corpus[where], where
+    readme = " ".join(corpus["README"].split())
+    assert f"or the alt text on its shapes — {said}. A slide rebuilt from alt text" in readme
+    # one sentence, one home: the studio renders the program's own constant
+    program = getattr(studio, "LIBREOFFICE_MEASURED", None)
+    assert program == said
+    # each version the PROGRAM names stands beside what the interop pin expects of that version
+    # — by the pin's own rule, the one a LibreOffice run asserts by, not by this module's
+    # reading of two constant names: the first is a version that drops, the second one that keeps
+    claims = re.fullmatch(
+        r"LibreOffice's export, measured in versions (\d+\.\d+) and (\d+\.\d+), kept the record "
+        r"in both; (\d+\.\d+) dropped the alt text and (\d+\.\d+) kept it",
+        program,
+    )
+    assert claims is not None, program
+    first, second, dropper, keeper = (
+        (int(major), int(minor)) for major, minor in (v.split(".") for v in claims.groups())
+    )
+    assert (first, second) == (dropper, keeper)
+    assert interop._resave_keeps_alt_text(dropper) is False
+    assert interop._resave_keeps_alt_text(keeper) is True
+    # the sentence it replaces is nowhere LODESTAR speaks
+    for where, text in corpus.items():
+        flat = " ".join(text.split())
+        assert STUDIO_2_2_0 not in flat and README_2_2_0 not in flat, where
+
+
+def test_mutation_the_2_2_0_sentence_back_in_the_studio_is_named_on_its_four_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the studio says what LODESTAR 2.2.0 said — the 24.2 measurement, unversioned."""
+    monkeypatch.setattr(studio, "LIBREOFFICE_MEASURED", STUDIO_2_2_0)
+    strays = _libreoffice_strays(_lodestar_corpus(), _libreoffice_said())
+    assert strays == {where: [f"{STUDIO_2_2_0})"] for where in STUDIO_PAGES}
+
+
+def test_mutation_the_2_2_0_sentence_back_in_the_readme_is_named_there() -> None:
+    """MUTATION: the README says what LODESTAR 2.2.0's said (the file is not touched: its text
+    is replaced in the corpus the census reads)."""
+    corpus = _lodestar_corpus()
+    said = _libreoffice_said()
+    flat = " ".join(corpus["README"].split())
+    assert flat.count(said) == 1
+    corpus["README"] = flat.replace(said, README_2_2_0)
+    assert _libreoffice_strays(corpus, said) == {"README": [README_2_2_0]}
+
+
+def test_mutation_a_moved_measurement_names_every_place_the_old_version_is_still_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: a later session measures another LibreOffice and moves a bound of the interop
+    pin (here: the alt text found kept from 25.8). The copy still says 26.2 — and all five
+    places are named until the sentence is re-written, which is the link item 18 lacked."""
+    monkeypatch.setattr(interop, "_ALT_TEXT_KEPT_FROM", (25, 8))
+    said = _libreoffice_said()
+    assert "measured in versions 24.2 and 25.8" in said and "26.2" not in said
+    strays = _libreoffice_strays(_lodestar_corpus(), said)
+    assert sorted(strays) == sorted(("README", *STUDIO_PAGES))
+    assert all(len(runs) == 1 and "26.2 kept it" in runs[0] for runs in strays.values())
+
+
+def test_the_program_is_2_2_1_and_its_readme_says_what_2_1_does_with_its_exports() -> None:
+    # RE-DERIVED 2026-12-01 (ADR-0546; was 2.2.0, and the test's name said so): the archive's
+    # bytes changed — the LibreOffice sentence — and two different files must not both answer
+    # "LODESTAR 2.2.0" (the operator's ruling; every release that changed the archive moved it).
+    assert lodestar_shell.VERSION == "2.2.1"
     readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
-    assert "Version 2.2.0." in readme and "2.1.0" not in readme
+    assert "Version 2.2.1." in readme and "2.2.0" not in readme and "2.1.0" not in readme
     # the note the data stage asked for: what a 2.1 program does with a 2.2 export
     assert "**Opening a 2.2 export in LODESTAR 2.1.**" in readme
     assert "2.1 opens a 2.2 Excel export of a Unique-ID list as an **empty slide**" in readme

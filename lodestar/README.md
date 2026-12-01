@@ -43,7 +43,8 @@ page) and the slide comes back as it was exported, on the page it came from; the
 recreated, so nothing starts from scratch. An export opened and re-saved by **PowerPoint** restores
 (verified by the operator in PowerPoint on 2026-10-02). A PowerPoint re-saved by another program
 restores only if that program kept the slide's record (the custom XML part) or the alt text on its
-shapes — LibreOffice's export was measured keeping the record and dropping the alt text. A slide
+shapes — LibreOffice's export, measured in versions 24.2 and 26.2, kept the record in both; 24.2
+dropped the alt text and 26.2 kept it. A slide
 rebuilt from alt text alone brings back what its shapes carry — each row's swimlane, name, dates,
 completion and Unique ID, and on a Compare slide the name and swimlane a renamed or moved task had —
 but not the rows the slide left off, the risk register or (on Compare) the PRIOR list's Complete
@@ -178,4 +179,4 @@ list is not CUI. The Excel downloads always keep the CUI marking.
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.2.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.2.1.
