@@ -1156,7 +1156,19 @@ of a list slide are at least `1.5 × L` apart (`row_h ≥ 1.5 × label_pt`, on a
 FULL when its bands at `1.5 × L` leave less room than the next unit needs at `1.5 × L`: the next WHOLE swimlane
 (with the legend rows and key lines it would bring), or the next ROW GROUP of a split one (a shape's row and the
 rows of the labels standing under it). The oracle judges it to ONE ROW (a slide is named only when the next unit
-AND a further row at `1.5 × L` fit). Swimlanes in the list's own order, next-fit; parts on consecutive slides.
+AND a further row at `1.5 × L` fit), counts a band never shorter than its name as painted (`lines × 1.2 ×
+name_pt + 1`), and does not judge a break that a whole link would newly cross if the unit moved (its key line
+was never drawn). Swimlanes in the list's own order, next-fit; parts on consecutive slides. The count that is
+MINIMAL is the count of LIST slides (the change-log slides follow from what the boxes hold).
+
+**How a rule is asked for.** The six 2.3 slide rules of the page oracle (`OPT_IN_KINDS`: `legend_chip_missing`,
+`year_label_missing`, `text_under_floor`, `change_not_shown`, `word_broken_needlessly`, `marking_missing`) are
+false on the slides 2.2 draws, so `faults(layout)` does NOT judge them: a caller names them —
+`faults(layout, also=...)` — and `deck_oracle.judge(deck, expect)` names all but the painter's
+(`marking_missing`) for every list slide of a deck. `text_under_floor` puts the text's ROLE in `where`: tier A
+is `FLOOR_TIER_A` (`label`, `badge`, `lane-name`, `summary`, and the texts 2.3 adds: `deck-mark`, `link-key`),
+tier B every other role. The marking is no layout field: `marking_missing` and
+`deck_oracle.marking_faults(pages, slides=, page=, marking=, source=)` judge what a painter's proof read back.
 
 **The test hook of the minimal-count rule** — through the seams the lead named (the adapter still calls only
 `onepager_deck` / `onepager_compare_deck`). BOTH planners read the ladder of label sizes as
