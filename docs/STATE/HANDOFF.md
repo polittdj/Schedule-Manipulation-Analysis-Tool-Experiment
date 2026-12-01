@@ -1,54 +1,104 @@
-# Handoff — 2026-10-01 (b) (LODESTAR 2.1 — the Compare strip fits the face that paints it; a risk register drawn on both slides as triangles by probability; every export carries the slide's record and restores it, links included — ADR-0544 · **v1.0.299**)
+# Handoff — 2026-12-01 (LODESTAR 2.2 — lists matched by Unique ID whatever the row order; swimlane names never abbreviated; both dates on every activity, the variance in the CHANGE SUMMARY and a change log; a slide on which nothing leaves the page — ADR-0545 · **v1.0.300**)
 
 > **A feature session, outside the AUDIT-2026-09-23 campaign.** Branch `claude/lodestar-app-updates-q4xos3`
-> from `main` @ `e75a751e` (#731, ADR-0543, v1.0.298). The campaign's open disclosures (A0923-CPM-048 / 049 /
-> 050 / 051, A0923-CPM-040's demo instance, A0923-IMP-005 and A0923-DOC-003 strict-xfail) are carried
-> UNCHANGED in the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; this session touched none.
+> from `main` @ `f9b2a466` (#734, ADR-0544, v1.0.299; 833 commits). The campaign's open disclosures
+> (A0923-CPM-048 / 049 / 050 / 051, A0923-CPM-040's demo instance, A0923-IMP-005 and A0923-DOC-003 strict-xfail)
+> are carried UNCHANGED in the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; this session
+> touched none (`tests/audit` is byte-identical to `main`'s).
 
-STATUS (current) — **ADR-0544 MERGED** as `64643f37` (#732, 2026-10-01 20:42Z; squash tree `4ff20b8e` identical to
-the green PR head `68d9e074`, all eight checks green after three CI rounds named in the session log). `main`'s own
-CI run #2052 and installer-smoke #855 were IN PROGRESS when this was written — the next session reads them by their
-jobs first. Highest ADR on disk **0544**. Version **1.0.299**; LODESTAR **2.1.0** (`lodestar/LODESTAR.pyz`
-**53 members**). QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — **ADR-0545 is BUILT, reviewed, fixed and gated ON THE BRANCH. It is NOT merged, and no pull
+request was open when this section was written** (the API listed no open pull request at 2026-12-01 ~10:35Z —
+check before opening one). Highest ADR on disk **0545**. Version **1.0.300**; LODESTAR **2.2.0**
+(`lodestar/LODESTAR.pyz` **54 members**, rebuilt at `d8b22de4`). **The wheel and the nine installers are rebuilt
+LAST, by the packaging step that follows this section** — until it has run, the four embedded-wheel tests in
+`tests/installer` are red (the installers embed 1.0.299): if they are red when you read this, that step did not
+finish; do session-close §6 and re-run `python tools/lodestar/build_lodestar.py --check`. Whether the work is on
+`main` is read off `main`'s TREE (`git ls-tree --name-only origin/main docs/adr/ | tail -1`), never off this
+sentence.
+QC-1 / QC-2 / QC-3 bind every session.
 
-## What ADR-0544 did (operator request 2026-10-01, four asks)
+## What ADR-0545 did (operator request 2026-11-30, four asks — both programs, one layout, five painters)
 
-- **The CHANGE SUMMARY overflow (ask 1) — measured and fixed.** The strip, tags and deltas are set in IBM Plex
-  Mono (0.6 em, measured) and were sized at Calibri's 0.52: `MONO_CHAR_W`, the strip's 3.2-pt step before a cut
-  (`SUMMARY_FLOOR` / `SUMMARY_MIN`), `text-rendering: geometricPrecision` on the slide (Chromium rounds advances
-  to device pixels at slide scale), an exact box squeeze re-run on `fonts.ready`. Chromium: 0 overflows in both
-  views; the 0.52 mutant red (`tests/reports/test_onepager_summary_fit.py`, three browser tests — the
-  pixel-rounding twin was refuted by CI's runner on the first run and replaced by a tracked-wider-face twin).
-- **Risks (ask 2).** `reports/onepager_risks.py` (header-driven reader, template at `/export/xlsx/risks-template`),
-  ONE optional register for both pages (`onepager_risks` on the session, undoable), packed by date as triangles
-  in the probability colour, `RISK · name (date) · impact` labels, legend entries, HUD, DATA drawer, Excel table.
-  **Column E = date of occurrence — RULED correct by the operator 2026-10-02** (the ask had named none).
-- **Restore any export (ask 3).** `reports/session_payload.py` (the record: rows as read, links by identity,
-  risks, settings) carried by the PowerPoint (customXml part + alt-text fallback, `pptx_read.py`), the NEW PDF
-  export (`reports/pdf.py`, embedded file, `pdf_read.py`) and the Excel export (restore sheets); a Restore zone on
-  both rails; restore lands on the export's page, applies and NAMES the data date and marking; exports and
-  registers dropped on a list slot are refused by name. No separate Risks page (ask 4).
-- **Pins re-derived on purpose:** the window digest split (Timeline pristine, Compare stripped pristine, Compare
-  whole re-derived); the dense one-row strip test (pt ≥ 3.2); archive members 48 → 53; upload-route tables;
-  export census (+PDF, +risks template); `loaded` (+risks); the API-line mutation anchor; links sheet renamed
-  "Links (restore)"; the launch page's version literal.
+- **Unique ID (ask 3).** The template is `Swimlane Name · Unique ID · Task · Start · Finish · Complete`. The
+  column is DECLARED by the header row (Unique ID, UID, ID, Task ID, Activity ID) — unless column C is headed for
+  dates, or most of column C reads as dates, or it names no task: then the sheet is a 2.1 list, read exactly as
+  2.1 read it. Two lists that carry ids are matched by id whatever the row, name or swimlane; a rename or a
+  swimlane move is ONE item drawn under its current name, logged; an id on two rows identifies neither; nothing
+  follows the row order. The record is format 2 only for a Unique-ID list (else format 1, byte-identical to 2.1's).
+- **Both dates, and where the variance went (ask 2).** `Name (start – finish)` on an activity, one date on a
+  milestone, both slides. The red `+N cal d` run left the labels; each CHANGE SUMMARY box lists its swimlane's
+  changes (renames first) and ends `+N more in the change log`; the Change log is a panel on the Polaris² page, a
+  table in LODESTAR's DATA drawer and a sheet of the Excel export, and a date window never narrows it.
+- **Swimlane names whole (ask 1).** Any number of lines, 12 → 4.5 pt, a name column 108 → 210 pt; widths from
+  committed per-glyph advance tables (`reports/onepager_metrics.py`) plus the kerning pairs Chromium widens.
+- **Nothing off the page, nothing on anything else (ask 4).** An oracle the layout's author did not write
+  (`tests/reports/page_space_oracle.py`, 26 fault kinds) judges a seeded population of 324 + 324 slides: 0 faults
+  (the pristine tree: 7,397 on the Timeline slides, 11,944 on the Compare slides), and the same on what each of
+  the five painters DREW. Labels are never clipped (beside the CURRENT shape, inside a bar, or on rows of their
+  own just under it — never by the PRIOR ghost); a list too large leaves its LAST rows off BY NAME; the
+  data-date line is broken behind text; title, subtitle, legend and caption are fitted.
 
-## Open — for the operator
+## Measured — the gate on the fixed tree (`d8b22de4`; the whole suite as 17 chunks, one process at a time)
 
-- **RULED 2026-10-02 by the operator: column E IS the date of occurrence** — the register is correct as built.
-- **OPERATOR-VERIFIED 2026-10-02 (their machine, real PowerPoint):** an export re-saved by PowerPoint and dropped on
-  the Restore zone restores the slide. Not reproducible in a build session (no PowerPoint); which carrier survived
-  was not reported (a full restore means the custom XML part did; one that says "partial" means the alt text
-  did). CI MEASURED LibreOffice 24.2's export keeping the part and dropping the alt text (the interop test pins
-  both). The studio copy and `lodestar/README.md` still say "PowerPoint is unverified" — a `src/` change
-  (version bump, pyz, installers) for a later PR.
-- **Still UNVERIFIED here:** PDF rendering outside poppler; Windows / macOS. (The three new browser tests passed
-  on CI's browser job, run 36903412944.)
-- **Deferred, named in the ADR:** OWNED == CONTENT mutation test; a browser test for the page switch after a
-  restore; a Compare round trip with a DUPLICATE NAME pair; bomb-size tests on the three readers; Polaris²'s own
-  wording for an export dropped on its list slot.
-- **Carried unchanged:** ADR-0543's ruling (no label nudge); the three pre-existing PowerPoint defects; the
-  size-cap ruling; the un-layered `help.py` / `i18n.py` / `offload.py` / `system.py` note.
+`ruff check .` 0 · `ruff format --check .` 0 (1,449 files) · `mypy src/` 0 (190 files) · `bandit` exit 0 ·
+`node --check` 69 / 69. **7,921 tests = 7,796 passed · 11 failed · 8 skipped · 106 xfailed** (a SUM of chunks;
+`tests/web` 2,828 = 2,822 · 3 · 3). The parity marker's 271 all passed inside the chunks. The 11 reds: 4
+installer wheel-lockstep (the packaging step's) · 2 version pins (closed by this section and the kickoff
+prompt) · 2 `pdfdetach` (this container's `pdfdetach` is a shim; identical on `main`) · `test_r10_…[jarvis]`
+and `test_onepager_caption_browser` [3] / [40] (container fonts; identical on `main`'s tree; no CI job runs
+them). NOT measured: the coverage gates, pip-audit, Python 3.13, the `floor` job, the installer smoke.
+
+## For the operator — six readings to rule on, and two things to know
+
+- **F1** the variance run is off the labels (`LABEL_VARIANCE`) · **F2** a milestone shows one date
+  (`MILESTONE_BOTH_DATES`) · **F3** the Timeline slide takes the two-date label too · **F4** at capacity rows are
+  left off by name rather than the slide refused · **F5** logic-link shafts, heads and tags stay exempt from "no
+  overlap" pending confirmation of the 2026-10-01 ruling · **F6** the legend drops its swimlane colour chips when
+  keeping them would leave rows off (`LEGEND_CHIPS_YIELD`). Only F1, F2 and F6 are one constant; do not change
+  any without the operator.
+- **The header price:** a Unique-ID list must head its task column with a word that does not say dates ("Task").
+  Headed Planned / Plan / Forecast / Actual / Baseline / Target it is read as a 2.1 list; when that reads as
+  nothing the page says which heading to change.
+- **R3, open by decision:** under a date window, a row whose current date is beyond the window can carry its
+  label under the PRIOR ghost (the only shape on the row).
+- What will look different is ADR-0545's section **D8** — say it in the pull request.
+
+## Open · UNVERIFIED · deferred (the full lists are ADR-0545's)
+
+- **UNVERIFIED:** real PowerPoint (nothing built here was opened in it — the Calibri baseline, the new notes
+  parts; the 2026-10-02 verification was of a 2.1 deck) · Acrobat · Windows / macOS · real Calibri / Segoe UI ·
+  Excel-authored id cells · the CI-only legs · the cause of the container restarts.
+- **Open:** the user docs (`lodestar/README.md`, USER-GUIDE §12c) are true and SILENT on the fix stages' rules
+  (ADR-0545, open item 14) · a Unique-ID-headed 2.1 list under a start column with NO date heading is still
+  read by column C's content (123 of 6,000 fuzz sheets differ from 2.1's items; counted in the ADR) · a stripped
+  deck rebuilds the prior ids from the current ones (said) · a file name cut at 120 characters carries no mark
+  on the slide · CI does not measure the exports (the render module skips without poppler / LibreOffice).
+- **Carried unchanged:** ADR-0543's ruling (no label nudge); ADR-0544's deferred list; the campaign.
+
+## Traps this session paid for, by name
+
+- **Three container restarts** (00:30Z, 01:20Z, 01:42Z; cause UNKNOWN — the third came with no test running).
+  Never run `tests/web` as one process (chunks of ≤ ~40 files, each teed to its own file); write the notes file
+  FIRST; commit and push a checkpoint after every self-contained step; resume from `git log`, not from scratch.
+- **"Landed" is read off `main`'s tree, not off a push.** A commit pushed to a branch 13 hours AFTER its pull
+  request (#733) had been squash-merged could not reach `main` through it; it got there as a pull request of
+  its own (#734), while the session log still says it rode on "the follow-up PR".
+- **A figure belongs to a tree.** "10,256 faults before" was the tree after the data stage; the pristine tree's
+  own table sums to 11,944. Name the tree beside the number.
+- **An oracle with 0 faults passed slides a reader gets wrong** (a label beside the ghost; a caption on a legend
+  symbol the check took for 6 pt tall where it is 8). Adjacency is a rule of its own; render and LOOK.
+- **A fix can be the next regression** (the majority rule that fixed one misreading made another): after a
+  reader fix, re-run the WHOLE comparison against the previous version, not the finding's probe.
+- **Widening a vocabulary defangs the tests beside it** — find them with a census of what the tests READ.
+- **A pin re-derived by pasting a hash proves nothing** — diff the fields against the previous tree.
+
+## Next
+
+1. Confirm the packaging step ran (`python -m pytest tests/installer -q`), then the draft pull request for
+   `claude/lodestar-app-updates-q4xos3`: open it if none is open, steward it to green (`installer/**` changes:
+   the full check set), and give the operator F1–F6, the header price, R3 and D8. The OPERATOR merges.
+2. The audit campaign is where the kickoff prompt's resume line says (default next lane: WP-MET); this session
+   changed nothing of it.
 
 # (prior) handoffs — archived
 
