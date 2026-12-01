@@ -303,7 +303,11 @@ def test_a_label_goes_right_then_left_then_inside_then_under_its_shape() -> None
     assert inside.done_x is not None and inside.done_x - inside.done_r >= inside.x1
     # rows of its own, directly under the shape: lines INSTEAD of the label, a row lower
     assert under.lines == [under.label] and not under.inside and under.label_anchor == "start"
-    assert under.label_y == pytest.approx(under.y + lay.row_h)
+    # RE-DERIVED 2026-12-01 (ADR-0545, the lead's finding): it stood one row PITCH under its
+    # shape (under.y + lay.row_h, 79 pt on this slide of five rows); now just under the ink of
+    # its row — half the 27.2-pt bar, the 3-pt label gap, the label's halo and its rise
+    assert lay.row_h > 79 and lay.bar_h == pytest.approx(27.2) and lay.label_pt == 14.0
+    assert under.label_y == pytest.approx(under.y + 13.6 + 3.0 + (0.21 + 0.45) * 14.0)
     assert lay.lanes[under.lane].rows == 2  # its swimlane took the row
     for p in lay.items:
         assert p.label_y == pytest.approx(p.y) or p.lines, p.name  # only such a label moves
@@ -364,7 +368,11 @@ def test_a_removed_rows_tag_stays_on_its_shapes_row_when_its_label_goes_under() 
     doc = oc.compare_onepager_docs(_doc(prior, "p.xlsx"), _doc(current, "c.xlsx"))
     lay = oc.build_compare_layout(doc, TODAY, "T")
     gone = next(p for p in lay.items if p.status == oc.REMOVED)
-    assert gone.lines and gone.label_y == pytest.approx(gone.y + lay.row_h)
+    # RE-DERIVED 2026-12-01 (ADR-0545, the lead's finding): one row PITCH under the ghost was
+    # 138.8 pt on this slide of two rows — the largest drop of the whole seeded population. Now
+    # just under the row's ink: half the 27.2-pt bar, 3 pt, the halo and rise of a 14-pt label
+    assert lay.row_h > 138 and lay.bar_h == pytest.approx(27.2) and lay.label_pt == 14.0
+    assert gone.lines and gone.label_y == pytest.approx(gone.y + 13.6 + 3.0 + 0.66 * 14.0)
     assert gone.badge == "REMOVED" and gone.badge_x >= gone.ghost_x0  # beside the ghost, on ITS row
     assert lay.x0 <= gone.badge_x and gone.badge_x + gone.badge_w <= lay.x1 + 1.01
     assert faults(lay) == []

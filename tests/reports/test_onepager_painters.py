@@ -412,7 +412,11 @@ def test_mutation_an_exporter_that_paints_the_label_on_the_shapes_row_is_named(
     el = _one(_deck(lay), f"Label: {wrapped.name}")
     assert _paras(el) == [wrapped.label] != list(wrapped.lines)
     assert _first_centre(el, 1, lay.label_pt) == _pt(wrapped.y)
-    assert wrapped.label_y == _pt(wrapped.y + lay.row_h)
+    # RE-DERIVED 2026-12-01 (ADR-0545, the lead's finding): the layout set the first line one
+    # row PITCH under the shape (wrapped.y + lay.row_h, 50 pt here); now just under the ink of
+    # its row — 25.84 pt: half the 27.2-pt bar, 3 pt, the halo and rise of the 14-pt label. The
+    # mutant still paints it on the SHAPE's row, 25.84 pt above where the layout says
+    assert wrapped.label_y == _pt(wrapped.y + 25.84) and lay.row_h > 50
     got = _block(_stream(_pdf(lay)), f"Label: {wrapped.name}")
     assert len(got) == 1 and got[0][4], got  # ... and the PDF has to squeeze the one run
 

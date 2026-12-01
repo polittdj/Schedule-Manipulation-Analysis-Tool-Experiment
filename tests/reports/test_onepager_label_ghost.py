@@ -142,7 +142,12 @@ def test_review_f1_boots_2_stands_under_its_own_diamond_not_left_of_its_ghost() 
     # under the solid diamond (it was END-anchored at 729.9, 3 pt left of the ghost's tip)
     assert now[0] - ghost[1] < p.label_w
     assert p.lines == ["Boots 2 (5/15/28)"] and p.label_anchor == "start"
-    assert p.label_y == pytest.approx(p.y + lay.row_h)
+    # RE-DERIVED 2026-12-01 (ADR-0545, the lead's finding on this very slide): it stood one row
+    # PITCH under its diamond (p.y + lay.row_h — 67 pt here, the rows fill the slide); now just
+    # under the ink of its row: half the slide's 27.2-pt bar, the 3-pt label gap, the 14-pt
+    # label's halo (0.21 em) and the rise of its text (0.45 em)
+    assert p.label_y == pytest.approx(p.y + lay.bar_h / 2 + op.LABEL_GAP + 0.66 * lay.label_pt)
+    assert p.label_y - p.y == pytest.approx(25.84) and lay.row_h > 60
     x0, x1 = _box(p)
     assert x1 == pytest.approx(lay.x1 - 1) and x0 < now[0] < x1
     # nothing else of the slide moved off its shape: the slipped CDR still reads to the RIGHT of
@@ -526,36 +531,68 @@ def test_mutation_the_ghosts_side_taken_again_is_named_by_the_oracle(
     )
 
 
-@pytest.mark.parametrize("slide", ["timeline-031", "timeline-081", "compare-008"])
+def _first_fit(row_end: list[float], _rows: set[int], spot: op.LabelSpot, *args: Any) -> int:
+    """``take_row`` as it stood before the review: the rows' rightmost extents alone."""
+    span = op.rows_below(len(spot.lines), *args) if spot.below is not None else 0
+    row = 0
+    while not (
+        (row >= len(row_end) or row_end[row] + 4 <= spot.ext0)
+        and all(
+            row + j >= len(row_end) or row_end[row + j] + 4 <= spot.below[0]
+            for j in range(1, span + 1)
+            if spot.below is not None
+        )
+    ):
+        row += 1
+    row_end.extend([-math.inf] * (row + span + 1 - len(row_end)))
+    row_end[row] = spot.ext1
+    for j in range(1, span + 1):
+        assert spot.below is not None
+        row_end[row + j] = spot.below[1]
+    return row
+
+
+def _population_slide(slide: str) -> Any:
+    kind, index = slide.split("-")
+    cases = pop.timeline_cases() if kind == "timeline" else pop.compare_cases()
+    return pop.build(cases[int(index)])[0]
+
+
+# RE-DERIVED 2026-12-01 (ADR-0545, S4b4 — a label on rows of its own now stands just under its
+# shape's row): timeline-031 was the first witness. Its rows are 67 pt apart, so the label the
+# old rule packed a shape beside now stands 20 pt ABOVE that shape, not at its height — on that
+# slide the old first-fit alone is no longer a fault the oracle can see (the test after this one
+# pins that, and that the two old rules TOGETHER are named there again). compare-013, rows 31
+# pt apart, takes its place: 94 of the 95 population slides that named the old rule still do.
+@pytest.mark.parametrize("slide", ["timeline-081", "compare-008", "compare-013"])
 def test_mutation_label_rows_not_remembered_are_named_by_the_oracle(
     monkeypatch: pytest.MonkeyPatch, slide: str
 ) -> None:
-    def first_fit(row_end: list[float], _rows: set[int], spot: op.LabelSpot, *args: Any) -> int:
-        """The rule as it stood before the review: the rows' rightmost extents alone."""
-        span = op.rows_below(len(spot.lines), *args) if spot.below is not None else 0
-        row = 0
-        while not (
-            (row >= len(row_end) or row_end[row] + 4 <= spot.ext0)
-            and all(
-                row + j >= len(row_end) or row_end[row + j] + 4 <= spot.below[0]
-                for j in range(1, span + 1)
-                if spot.below is not None
-            )
-        ):
-            row += 1
-        row_end.extend([-math.inf] * (row + span + 1 - len(row_end)))
-        row_end[row] = spot.ext1
-        for j in range(1, span + 1):
-            assert spot.below is not None
-            row_end[row + j] = spot.below[1]
-        return row
-
-    monkeypatch.setattr(op, "take_row", first_fit)
-    monkeypatch.setattr(oc, "take_row", first_fit)
-    kind, index = slide.split("-")
-    cases = pop.timeline_cases() if kind == "timeline" else pop.compare_cases()
-    found = by_kind(faults(pop.build(cases[int(index)])[0]))
+    monkeypatch.setattr(op, "take_row", _first_fit)
+    monkeypatch.setattr(oc, "take_row", _first_fit)
+    found = by_kind(faults(_population_slide(slide)))
     assert found.get("label_row_shared", 0) >= 1, found
+
+
+def test_mutation_on_roomy_rows_the_old_first_fit_is_named_with_the_label_a_pitch_under(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """timeline-031, rows 67 pt apart: a shape packed onto a label's row is at that label's
+    height only when the label stands on the row — a row PITCH under its shape, as it did. Just
+    under its own shape's row it is 20 pt clear of the shape below (the rows are still reserved:
+    the packing did not change, ADR-0545's ruling of 2026-12-01)."""
+    monkeypatch.setattr(op, "take_row", _first_fit)
+    lay = _population_slide("timeline-031")
+    assert lay.row_h > 60 and faults(lay) == []
+    packed = [p for p in lay.items if p.lines]
+    assert packed, "the slide sets a label on rows of its own"
+    for p in packed:  # ... the foot of its last line is far above the next row's tallest shape
+        foot = p.label_y + ((len(p.lines) - 1) * 1.2 + 0.55) * lay.label_pt
+        assert foot < p.y + lay.row_h - lay.bar_h / 2 - 15
+    monkeypatch.setattr(op, "label_drop", lambda row_h, _ink, _pt: row_h)
+    found = by_kind(faults(_population_slide("timeline-031")))
+    assert found.get("label_row_shared", 0) >= 1, found
+    assert found.get("label_far_under_shape", 0) >= 1, found
 
 
 def test_mutation_a_label_under_a_low_connector_is_reported(

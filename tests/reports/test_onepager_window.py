@@ -181,12 +181,21 @@ def test_windowed_doc_names_every_omitted_item_and_the_excel_says_so() -> None:
 #: ``_MOVED_0545``; the two added ones join it, and the two PRISTINE pins did NOT move — the
 #: digests computed on the pristine tree (which carries neither field) are reproduced here.
 #: The whole-slide digests were ad85f3d6… (Timeline) and 2e523bdf… (Compare).
+#:
+#: THE COMPARE WHOLE-SLIDE PIN RE-DERIVED ON PURPOSE (ADR-0545, the lead's finding of 2026-12-01 —
+#: a label on rows of its own stands just under its shape's row, not a row pitch under it). The
+#: diff against the tree before (4825d4ac, field by field, both slides) is ONE number: the
+#: ``label_y`` of "After", the one label of these two slides on a row of its own — 471.639 (its
+#: ``y`` 426.917 + the 44.722-pt row pitch) -> 452.757 (``y`` + 25.84: half the 27.2-pt bar, the
+#: 3-pt label gap, the halo and rise of the 14-pt label). ``label_y`` was already in
+#: ``_MOVED_0545``, so the two PRISTINE pins did NOT move, and neither did the Timeline's whole
+#: digest (it has no such label). The Compare's whole-slide digest was eaf2aecd….
 _PRISTINE_TIMELINE_DIGEST = "06a38ab1a44e8221e27e383a89012f5690b5493916e74b8ada4550b38d9c0f67"
 _PRISTINE_COMPARE_STRIPPED_DIGEST = (
     "5b9ba0750f7271ca8c5064a545b78b96dfb5c342fc2c3d49627b478afeecae75"
 )
 _TIMELINE_DIGEST = "b2bd02efceb3f3613ddd624c94a4c45f5ab937ff9aff8288f945277cfd896353"
-_COMPARE_DIGEST = "eaf2aecdaf901a97fe547fc5d7b4831ce0b1750a5ecf0784be3ea4cb5cb5e1d1"
+_COMPARE_DIGEST = "457ba689184382353021ec04c4cb4ec4f40f771679d33f59b1e811163c3c331e"
 #: What ADR-0545 moved or added, per slide and level (see above) — stripped for the two
 #: pristine pins. ``clipped`` is listed because the pristine JSON still carries it.
 _ADDED_0545 = (
