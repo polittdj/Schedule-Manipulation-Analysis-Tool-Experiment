@@ -114,14 +114,38 @@ ONEPAGER_COLUMNS = 6
 LEGACY_COLUMNS = 5
 #: The upload form's layout choice -> the parser's forced layout (``None``: detect it).
 _LAYOUT_CHOICES = {"auto": None, START_FINISH: START_FINISH, DATE_STATUS: DATE_STATUS}
+#: The longest file name the page and the exports carry (the ADR-0263 cap). A longer name is cut
+#: to its first ``SOURCE_NAME_MAX`` characters — and the upload says so (:func:`name_cut_notice`).
+SOURCE_NAME_MAX = 120
+
+
+def _clean_name(name: str | None) -> str:
+    """A file name as the page would carry it, before the cap: the path stripped, control
+    characters removed (the ADR-0263 rule), the ends trimmed."""
+    base = (name or "list.xlsx").replace("\\", "/").rsplit("/", 1)[-1]
+    return "".join(ch for ch in base if ch.isprintable() and ch not in "\x1f").strip()
 
 
 def source_name(name: str | None) -> str:
     """The workbook's own name for the page and the exports: the path stripped, control
     characters removed (the ADR-0263 rule), length-capped. Escaped at every render site."""
-    base = (name or "list.xlsx").replace("\\", "/").rsplit("/", 1)[-1]
-    clean = "".join(ch for ch in base if ch.isprintable() and ch not in "\x1f")
-    return clean.strip()[:120] or "list.xlsx"
+    return _clean_name(name)[:SOURCE_NAME_MAX] or "list.xlsx"
+
+
+def name_cut_notice(name: str | None) -> str:
+    """The sentence an upload adds to its one-shot message when the file's name is longer than
+    the page carries (ADR-0545; the review of 2026-12-01) — ``""`` when the name is carried
+    whole. The cap stays; what went was the SILENCE: a 127-character name read "…Quarterly
+    Review CURRE" in the title, the subtitle and every export with no mark and no word anywhere.
+    It counts the name the page would carry (path and control characters gone), and starts with
+    the space that joins it to the sentence before it."""
+    whole = len(_clean_name(name))
+    if whole <= SOURCE_NAME_MAX:
+        return ""
+    return (
+        f" The file name is {whole} characters long: the page and the exports show its first "
+        f"{SOURCE_NAME_MAX}, so its last {whole - SOURCE_NAME_MAX} are not shown."
+    )
 
 
 def parse_window(start: str, end: str) -> Window | str:
@@ -247,12 +271,13 @@ def load_list(
     st.onepager_links = rebind(
         st.onepager_links, link_idents(st), _labels(st), key_aliases(parsed.items)
     )
+    cut = name_cut_notice(filename)
     if not parsed.items:
-        st.onepager_msg = f"No usable rows in {parsed.source} — {_why_empty(parsed)}"
+        st.onepager_msg = f"No usable rows in {parsed.source} — {_why_empty(parsed)}{cut}"
         st.onepager_is_error = True
         return
     skipped = f"; {len(parsed.problems)} row(s) skipped" if parsed.problems else ""
-    st.onepager_msg = f"Loaded {len(parsed.items)} item(s) from {parsed.source}{skipped}."
+    st.onepager_msg = f"Loaded {len(parsed.items)} item(s) from {parsed.source}{skipped}.{cut}"
     st.onepager_is_error = bool(parsed.problems)
 
 
@@ -367,16 +392,17 @@ def load_compare(
             _compare_aliases(st),
         )
     st.onepager_compare_title = ""
+    cut = name_cut_notice(filename)
     if not parsed.items:
         st.onepager_compare_msg = (
-            f"No usable rows in {parsed.source} ({slot.upper()}) — {_why_empty(parsed)}"
+            f"No usable rows in {parsed.source} ({slot.upper()}) — {_why_empty(parsed)}{cut}"
         )
         st.onepager_compare_is_error = True
         return
     skipped = f"; {len(parsed.problems)} row(s) skipped" if parsed.problems else ""
     st.onepager_compare_msg = (
         f"Loaded {len(parsed.items)} item(s) from {parsed.source} as the {slot.upper()} "
-        f"list{skipped}."
+        f"list{skipped}.{cut}"
     )
     st.onepager_compare_is_error = bool(parsed.problems)
 
@@ -458,13 +484,14 @@ def load_risks(
     if isinstance(parsed, str):
         _say(st, page, parsed, True)
         return
+    cut = name_cut_notice(filename)
     if not parsed.risks:
         why = (
             f"{len(parsed.problems)} row(s) skipped; see the list below."
             if parsed.problems
             else "the sheet has no risk rows."
         )
-        _say(st, page, f"No usable risks in {parsed.source} — {why}", True)
+        _say(st, page, f"No usable risks in {parsed.source} — {why}{cut}", True)
         return
     st.onepager_risks = parsed
     skipped = f"; {len(parsed.problems)} row(s) skipped" if parsed.problems else ""
@@ -481,7 +508,7 @@ def load_risks(
     _say(
         st,
         page,
-        f"Loaded {len(parsed.risks)} risk(s) from {parsed.source}{skipped} — {where}.",
+        f"Loaded {len(parsed.risks)} risk(s) from {parsed.source}{skipped} — {where}.{cut}",
         bool(parsed.problems),
     )
 
