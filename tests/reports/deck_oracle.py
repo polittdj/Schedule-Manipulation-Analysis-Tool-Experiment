@@ -1032,8 +1032,8 @@ def _log_slide(d: _Deck, k: int, slide: Any) -> None:
             wide = max(om.text_width(line, pt * f, face) for face, f in faces)
             base = y + j * oracle.LINE_PITCH * pt
             texts.append((role, line, (x0, base - 0.8 * pt, x0 + wide, base + 0.2 * pt), pt))
-    for kind, line, box, pt in _mark_boxes(slide):
-        texts.append((f"deck-mark:{kind}", line, box, pt))
+    for _kind, line, box, pt in _mark_boxes(slide):
+        texts.append(("deck-mark", line, box, pt))  # the role a list slide's mark has
     # ── the table ──
     blocks: dict[int, list[Any]] = {}
     for column in _list(slide, "columns"):

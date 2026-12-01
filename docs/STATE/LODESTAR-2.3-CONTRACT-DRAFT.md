@@ -1158,7 +1158,10 @@ FULL when its bands at `1.5 × L` leave less room than the next unit needs at `1
 rows of the labels standing under it). The oracle judges it to ONE ROW (a slide is named only when the next unit
 AND a further row at `1.5 × L` fit), counts a band never shorter than its name as painted (`lines × 1.2 ×
 name_pt + 1`), and does not judge a break that a whole link would newly cross if the unit moved (its key line
-was never drawn). Swimlanes in the list's own order, next-fit; parts on consecutive slides. The count that is
+was never drawn). WHICH unit begins slide k+1 is read from the swimlanes themselves, never from `lanes[].part` /
+`.more` (the count is S2b's, those two words S2e's): its first band is a LATER part when it is the swimlane of
+slide k's last band, a FIRST part when it is alone on its slide and its swimlane heads the slide after, else a
+whole swimlane. Swimlanes in the list's own order, next-fit; parts on consecutive slides. The count that is
 MINIMAL is the count of LIST slides (the change-log slides follow from what the boxes hold).
 
 **How a rule is asked for.** The six 2.3 slide rules of the page oracle (`OPT_IN_KINDS`: `legend_chip_missing`,
@@ -1169,6 +1172,11 @@ false on the slides 2.2 draws, so `faults(layout)` does NOT judge them: a caller
 is `FLOOR_TIER_A` (`label`, `badge`, `lane-name`, `summary`, and the texts 2.3 adds: `deck-mark`, `link-key`),
 tier B every other role. The marking is no layout field: `marking_missing` and
 `deck_oracle.marking_faults(pages, slides=, page=, marking=, source=)` judge what a painter's proof read back.
+A deck fault is `(slide, kind, where, detail)` — slide 0 is the deck itself — and `field_missing` puts the
+FIELD's name in `where` (`lanes[1].part`, `deck_marks`, `link_key`), so a population test asks a stage for the
+kinds, roles and fields that stage owes and for no others. On a change-log slide, what a swimlane's first
+group row COUNTS (N, `more`, the slides — a hyphen or a dash between them) is `pointer_wrong`'s; whose group it
+is (its name; never "(continued)") is `log_group`'s.
 
 **The test hook of the minimal-count rule** — through the seams the lead named (the adapter still calls only
 `onepager_deck` / `onepager_compare_deck`). BOTH planners read the ladder of label sizes as

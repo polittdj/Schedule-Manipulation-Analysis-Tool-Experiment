@@ -811,6 +811,20 @@ def a_slide_that_does_not_state_its_key_lines() -> tuple[dict[str, Any], DeckExp
 
 
 @red("field_missing")
+def a_deck_with_no_slide() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # never empty: a list always has a slide - and nothing else is judged
+    deck["slides"] = []
+    return _both(deck)
+
+
+@red("field_missing", also=("change_missing", "pointer_wrong"))
+def a_slide_of_a_kind_the_contract_does_not_name() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # ... and what the change-log slide listed is then on no slide the oracle reads
+    deck["slides"][2]["kind"] = "appendix"
+    return _both(deck)
+
+
+@red("field_missing")
 def a_band_that_does_not_say_which_part_it_is() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
     del deck["slides"][1]["lanes"][0]["part"]
@@ -1493,6 +1507,12 @@ def test_mutation_a_change_log_slide_is_held_to_the_page_like_any_slide() -> Non
     assert log_kinds(lambda log: log.update(title_lines=["Change log"])) == {"title_cut"}
     assert log_kinds(lambda log: log.update(x1=RIGHT - 14.0)) == {"content_right"}
     assert log_kinds(lambda log: log.update(pitch=1.2)) == {"log_rows"}  # 1.25 em or more
+    # a mark under the floor is named by the SAME role as on a list slide (tier A's)
+    deck = clean()
+    deck["slides"][2]["deck_marks"][0]["size"] = 6.5
+    (fault,) = found(deck)
+    assert (fault.slide, fault.kind, fault.where) == (3, "text_under_floor", "deck-mark")
+    assert fault.where in oracle.FLOOR_TIER_A
 
 
 def test_every_deck_rule_has_a_twin() -> None:
@@ -1522,6 +1542,230 @@ def test_mutation_a_deck_broken_one_way_is_named_by_that_rule(kind: str, name: s
     seen = decks.kinds(decks.judge(deck, ask))
     assert kind in seen, f"{name}: {kind} did not name it ({sorted(seen)})"
     assert seen <= allowed, f"{name}: also named by {sorted(seen - allowed)}"
+
+
+# ── every PLACE a deck fault is raised, reached by its own words ──────────────────────────────
+
+#: A rule is often raised in several places, and a twin that two of them name proves neither.
+#: The census (every ``d.fault(`` of the deck oracle silenced, ONE AT A TIME) listed the places
+#: no twin above reaches alone; each has its twin here, and the fault it must draw is asked for
+#: BY ITS WORDS - kind, ``where`` and a phrase only that place writes.
+SITES: dict[str, tuple[Twin, str, str, str]] = {}
+
+
+def site(kind: str, where: str, words: str) -> Callable[[Twin], Twin]:
+    def register(twin: Twin) -> Twin:
+        SITES[twin.__name__] = (twin, kind, where, words)
+        return twin
+
+    return register
+
+
+@site("slide_tag_wrong", "slide", "the slide states slide 3 of 3; it is slide 2 of 3")
+def a_slide_whose_fields_say_another_number_than_its_place() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # its painted tag is right: the FIELDS a painter and the pager read are not
+    deck["slides"][1]["slide"] = 3
+    return _both(deck)
+
+
+@site("field_missing", "deck_marks[0].size", "the layout does not emit it")
+def a_mark_that_does_not_state_its_size() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # the page oracle cannot read the slide at all: said, never passed
+    del deck["slides"][0]["deck_marks"][0]["size"]
+    return _both(deck)
+
+
+@site("page_size_differs", "h", "the slide is 960.0 x 530.0")
+def a_slide_of_the_pages_width_and_another_height() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    deck["slides"][2]["h"] = 530.0
+    return _both(deck)
+
+
+@site("lane_identity", "lanes[0]", "on slide 1 it has index 1 and colour 1")
+def a_swimlane_of_another_colour_on_its_second_slide() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # its index is the list's on both slides: only the two slides can tell
+    deck["slides"][1]["lanes"][0]["color"] = 5
+    return _both(deck)
+
+
+@site("parts_broken", "lanes[1]", "'Flight Manifests' is listed after 'Crew Life' and drawn above")
+def two_bands_listed_in_one_order_and_drawn_in_the_other() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    first = deck["slides"][0]
+    first["lanes"].reverse()
+    for placed in (*first["items"], *first["summaries"]):
+        placed["lane"] = 1 - placed["lane"]
+    return _both(deck)
+
+
+@site("parts_broken", "lanes[1]", "the list's own order is kept")
+def a_swimlane_that_follows_a_later_one() -> tuple[dict[str, Any], DeckExpect]:
+    return a_later_swimlane_ahead_of_a_continued_one()
+
+
+@site("parts_broken", "lanes[1].more", "says a later part follows (more True) and 'Dallas' follows")
+def a_part_that_says_more_follows_and_another_swimlane_does() -> tuple[dict[str, Any], DeckExpect]:
+    return a_later_swimlane_ahead_of_a_continued_one()
+
+
+@site("parts_broken", "lanes[1]", "'Dallas' begins the deck's swimlane 2 as part 1")
+def a_whole_swimlane_numbered_as_a_later_part() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    deck["slides"][1]["lanes"][1]["part"] = 1
+    return _both(deck)
+
+
+@site("parts_broken", "lanes[0]", "'Flight Manifests' begins the deck as part 1")
+def a_deck_that_begins_with_a_later_part() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    deck["slides"][0]["lanes"][0]["part"] = 1
+    return _both(deck)
+
+
+@site("parts_broken", "lanes[1].more", "'Dallas' ends the deck and says a later part follows")
+def a_last_band_that_says_a_later_part_follows() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    deck["slides"][1]["lanes"][1]["more"] = True
+    return _both(deck)
+
+
+@site(
+    "slide_tag_wrong", "deck_marks", "a one-slide deck paints no mark; this one carries ['slide']"
+)
+def a_one_slide_deck_that_paints_a_mark() -> tuple[dict[str, Any], DeckExpect]:
+    deck = timeline(plan=[[("A", 0, 12)]])
+    ask = DeckExpect("16x9", TITLE, tuple((NAME["A"], row["name"]) for row in ROWS["A"]))
+    assert decks.judge(deck, ask) == [] and len(deck["slides"]) == 1
+    tag = {"kind": "slide", "lines": ["slide 1 of 1"], "x": RIGHT, "y": 24.0}
+    deck["slides"][0]["deck_marks"] = [tag | {"size": 7.0, "anchor": "end"}]
+    return deck, ask
+
+
+@site("continuation_note_wrong", "deck_marks", "'note' is no kind of deck mark")
+def a_mark_of_a_kind_the_contract_does_not_name() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    note = {"kind": "note", "lines": ["see slide 2"], "x": RIGHT, "y": 43.4}
+    deck["slides"][0]["deck_marks"].append(note | {"size": 7.0, "anchor": "end"})
+    return _both(deck)
+
+
+@site("stub_key_wrong", "links[0]", "is no link of the operator's list by that number (3 link(s))")
+def a_stub_whose_number_the_list_does_not_have() -> tuple[dict[str, Any], DeckExpect]:
+    return a_stub_and_its_key_line_under_a_number_no_link_has()
+
+
+@site("field_missing", "link_key[0].number", "a key line names its stub")
+def a_key_line_that_does_not_state_its_number() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    del deck["slides"][0]["link_key"][0]["number"]
+    return _both(deck)
+
+
+@site("stub_misplaced", "link:2", "both ends of link 2 are on slide 2: it is drawn whole there")
+def a_link_stubbed_although_both_its_ends_are_on_one_slide() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    second = deck["slides"][1]
+    whole = second["links"].pop(1)
+    assert (whole["pred"], whole["succ"], whole["kind"]) == LINKS[1]
+    x, y = whole["shaft"][0]
+    out = whole | {"kind": "stub-out", "tag": "2", "shaft": whole["shaft"][:2]}
+    out |= {"tag_x": x + 14.0, "tag_y": y - 4.0}
+    x, y = whole["shaft"][-1]
+    back = whole | {"kind": "stub-in", "tag": "2", "shaft": whole["shaft"][-2:]}
+    back |= {"tag_x": x - 20.0, "tag_y": y - 4.0}
+    second["links"] += [out, back]
+    return _both(deck)
+
+
+@site("counts_not_once", "Crew Life", "2 boxes of 'Crew Life' carry its counts (slides [1, 2])")
+def two_boxes_that_carry_the_counts_and_one_that_says_so() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    box = deck["slides"][1]["summaries"][0]
+    assert box["lines"][0] == "(counts on slide 1)" and box["counts"] is False
+    box["lines"][0] = COUNTS["B"]
+    return _both(deck)
+
+
+@site("pointer_wrong", "slides", "the deck ends with change-log slide(s) and no box points at one")
+def a_change_log_slide_no_box_points_at() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    for lay in deck["slides"][:2]:
+        for box in lay["summaries"]:
+            if box["more"]:
+                box.update(more=0, more_slide=0, more_slide_to=0, lines=box["lines"][:-1])
+    return _both(deck)
+
+
+@site("log_group", "Crew Life", "3 entries of 'Crew Life' stand under no group row of its own")
+def a_swimlanes_entries_with_no_group_row_at_all() -> tuple[dict[str, Any], DeckExpect]:
+    return entries_under_no_group_row()
+
+
+@site("field_missing", "columns", "block 0 has the columns ['id', 'item', 'change']")
+def a_block_whose_columns_are_not_the_three() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    deck["slides"][2]["columns"][0]["key"] = "id"
+    return _both(deck)
+
+
+@site("log_cell", "columns[0:uid]", "the head 'UNIQUE IDENTIFIER' ends x")
+def a_column_head_wider_than_its_cell() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # 17 letters at 7 pt are 71.4 pt; the cell is 44
+    deck["slides"][2]["columns"][0]["label"] = "UNIQUE IDENTIFIER"
+    return _both(deck)
+
+
+@site("field_missing", "rows[1]", "a row states each")
+def a_change_log_row_that_does_not_say_where_it_stands() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    del _log_rows(deck)[1]["y"]
+    return _both(deck)
+
+
+@site("lane_identity", "rows[1]", "the row of 'Crew Life' is colour 0; its band is 1")
+def a_change_log_row_of_another_colour_than_its_band() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    _log_rows(deck)[1]["color"] = 0
+    return _both(deck)
+
+
+@site("field_missing", "rows[1].cells", "an entry has three cells")
+def a_change_log_entry_with_two_cells() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    _log_rows(deck)[1]["cells"].pop()
+    return _both(deck)
+
+
+@site("field_missing", "rows[0]", "the row paints no line")
+def a_group_row_that_paints_no_line() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    _log_rows(deck)[0]["lines"] = []
+    return _both(deck)
+
+
+@site("log_group", "rows", "the groups stand in the swimlane order [1, 1, 1, 1, 0, 0]")
+def a_later_swimlanes_group_ahead_of_an_earlier_ones() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    rows = _log_rows(deck)
+    head, entry = copy.deepcopy(rows[0]), copy.deepcopy(rows[-1])
+    below = rows[-1]["y"] + 8.75
+    head.update(swimlane="Flight Manifests", color=0, y=below, more=1)
+    head["lines"] = ["Flight Manifests", "1 more than its box holds (slide 1)"]
+    entry.update(swimlane="Flight Manifests", color=0, y=below + 17.5)
+    entry["cells"] = [["103"], ["Task A3"], [CHANGES["A"][0][1]]]
+    rows += [head, entry]
+    return _both(deck)
+
+
+@pytest.mark.parametrize("name", sorted(SITES))
+def test_mutation_every_place_a_deck_fault_is_raised_is_reached_by_its_own_words(name: str) -> None:
+    twin, kind, where, words = SITES[name]
+    deck, ask = twin()
+    seen = decks.judge(deck, ask)
+    hit = [f for f in seen if f.kind == kind and f.where == where and words in f.detail]
+    said = [str(f) for f in seen if f.kind == kind]
+    assert hit, f"{name}: no {kind} [{where}] saying {words!r}; {kind} said {said}"
 
 
 def test_the_twins_say_what_is_wrong_not_only_that_something_is() -> None:

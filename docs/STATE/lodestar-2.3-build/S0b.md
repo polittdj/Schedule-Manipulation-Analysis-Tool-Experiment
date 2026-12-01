@@ -194,3 +194,17 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
   a CENSUS of 117 - every place either oracle raises one of my faults (96 sites of deck_oracle.py, 21 of the 2.3 rules
   in page_space_oracle.py), silenced ONE AT A TIME.** A smoke run of four census mutants already found 2 holes (an
   empty deck; a slide that is neither 'list' nor 'log' - both `field_missing` sites with no twin).
+- 21:27 checkpoint beba6c36 (pushed). 21:26–21:59 RUN v4 (`out/mutants_v4.txt`): the 158 hand-written mutants ALL RED
+  (0 holes); of the census's first 85 sites (every `d.fault(` of deck_oracle.py) **58 red, 27 HOLES** - then the runner
+  itself fell over on a mutant that was no rule's site (the one `self.out.append` every fault passes through; fixed).
+  What the census showed that the hand-written mutants could not: a rule raised in SEVERAL places, and a twin that
+  two of them name proves neither (the stub hole of run v2 was the first of these).
+- 21:59–22:08 the 27 holes closed, none by loosening: 2 twins by kind (`a_deck_with_no_slide`,
+  `a_slide_of_a_kind_the_contract_does_not_name`) and a table of 25 twins (`SITES`) each asked for the fault of ITS
+  place BY ITS WORDS (kind, `where`, a phrase only that place writes):
+  `test_mutation_every_place_a_deck_fault_is_raised_is_reached_by_its_own_words[...]` - 25 of 25 hit on the first
+  run (checked by plain python before pytest). One oracle change, red first: a change-log slide's mark is named by the
+  role a list slide's has (`deck-mark`, tier A) - it was `deck-mark:slide`, which no role filter would have matched.
+  `pytest tests/reports/test_onepager_deck.py` -> **176 passed, 1 skipped in 14.1 s**.
+- 21:39 the contract's "2,010 entries" reproduced: the N of 2.2's "+N ... in the change log", summed over the 782
+  boxes on 93 slides = 2,010 (plain python over the pristine dump).
