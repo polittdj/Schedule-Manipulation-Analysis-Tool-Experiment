@@ -2922,6 +2922,8 @@ FLOOR_OWED = {
     "summary": "S2h",
 }
 LOG_SLIDE = "on a change-log slide"
+#: A case whose deck could not be built at all (the seam raised, or gave none): its planner's.
+NOT_BUILT = "deck not built"
 #: The names each stage's family asserts — a fault's kind, or one of a split kind's parts.
 NAMES: dict[str, tuple[str, ...]] = {
     "planner": (
@@ -2930,6 +2932,7 @@ NAMES: dict[str, tuple[str, ...]] = {
         "text_under_floor[badge]",
         "field_missing",
         "slide_tag_wrong[slide]",
+        NOT_BUILT,
     ),
     "S2d": (*OWES["S2d"], "text_under_floor[lane-name]"),
     "S2e": (*OWES["S2e"], "slide_tag_wrong", "text_under_floor[deck-mark]", "field_missing[marks]"),
@@ -3058,10 +3061,24 @@ def judge_deck(case: pop.Case, page: str, deck: Mapping[str, Any], ask: DeckExpe
     return Judged(case, page, deck_facts(deck), {k: tuple(v) for k, v in owed.items()})
 
 
+def judge_case(case: pop.Case, page: str) -> Judged:
+    """``case``'s deck on ``page``, built by the adapter and judged. A case that cannot be
+    built is ONE fault its planner owes (:data:`NOT_BUILT`, with what was raised) and a deck
+    of no slides — so that one list the product will not lay out is named, and does not cost
+    every other deck of the population its verdict."""
+    try:
+        deck, ask = pop.deck(case, page)
+    except Exception as failed:
+        detail = f"{type(failed).__name__}: {failed}"[:400]
+        fault = DeckFault(0, "deck_not_built", case.ident, detail)
+        return Judged(case, page, deck_facts({}), {(PLANNER[case.kind], NOT_BUILT): (fault,)})
+    return judge_deck(case, page, deck, ask)
+
+
 @cache
 def judged(kind: str, page: str) -> tuple[Judged, ...]:
     """Every deck of ``kind`` the run builds (``pop.deck_cases``), on ``page``, judged ONCE."""
-    return tuple(judge_deck(case, page, *pop.deck(case, page)) for case in pop.deck_cases(kind))
+    return tuple(judge_case(case, page) for case in pop.deck_cases(kind))
 
 
 def _hits(kind: str, page: str, stage: str, name: str) -> list[tuple[str, DeckFault]]:
@@ -3449,6 +3466,29 @@ def test_the_hand_built_decks_are_owed_by_no_stage_and_their_facts_are_read_off_
         "S2h",
         "S2i",
     }, "every stage's family has been seen red on a twin"
+
+
+def test_a_case_whose_deck_cannot_be_built_is_one_named_fault_of_its_planner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A list the product will not lay out (the seam raises, the intake refuses it) is named
+    — one fault, its planner's, with what was raised — and the rest of the population is
+    still judged."""
+
+    def refuse(case: pop.Case, page: str = "16x9") -> Any:
+        raise AssertionError(f"{case.ident}: refused on {page}")
+
+    monkeypatch.setattr(pop, "deck", refuse)
+    for kind, stage in PLANNER.items():
+        case = (pop.timeline_cases() if kind == "timeline" else pop.compare_cases())[0]
+        seen = judge_case(case, "11x17")
+        assert list(seen.owed) == [(stage, NOT_BUILT)] and NOT_BUILT in NAMES["planner"]
+        (fault,) = seen.faults
+        assert (fault.kind, fault.where) == ("deck_not_built", case.ident)
+        assert fault.detail == f"AssertionError: {case.ident}: refused on 11x17"
+        assert (seen.facts["slides"], seen.facts["other_page"]) == (0, _UNSAID)
+    monkeypatch.setattr(pop, "deck", lambda case, page="16x9": (clean(), expect()))
+    assert judge_case(pop.compare_cases()[0], PAGE).owed == {}
 
 
 @pytest.mark.parametrize(

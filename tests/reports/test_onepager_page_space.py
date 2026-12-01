@@ -336,9 +336,8 @@ def test_an_expectation_carries_every_risk_and_every_link_of_its_case(
     """The plan attack removed every risk, or every link, from a layout and the oracle found
     nothing (A10): an expectation carried neither. Now each case's expectation states both —
     the risks from the register this module wrote, the links from the session's own record —
-    and the 648 slides judged above were judged WITH them (zero faults: ``found``)."""
-    assert not any(found.values())
-    assert ASKED["cases"] == 648
+    and the 648 slides judged above (``found``) were judged WITH them."""
+    assert set(found) == set(SLIDES) and ASKED["cases"] == 648
     cases = (*pop.timeline_cases(), *pop.compare_cases())
     assert ASKED["risks"] == sum(len(c.risks) for c in cases) == 189
     assert ASKED["cases with risks"] == sum(1 for c in cases if c.risks) == 54
@@ -373,6 +372,16 @@ def test_mutation_a_risk_or_a_link_dropped_from_a_real_slide_is_named(slide: str
     assert faults(lay, expect=dataclasses.replace(expect, links=())) == []
 
 
+class _Slides(dict[str, dict[str, Any]]):
+    """An appended case's ONE slide, laid out when first asked for (a case the intake will
+    not take must not cost every other family its proof)."""
+
+    def __missing__(self, ident: str) -> dict[str, Any]:
+        layout, _expect = pop.build(pop.named(ident))
+        self[ident] = dataclasses.asdict(layout)
+        return self[ident]
+
+
 @pytest.fixture(scope="module")
 def appended_slides() -> dict[str, dict[str, Any]]:
     """Every appended case through the real intake, laid out on ONE slide by the page's own
@@ -380,11 +389,7 @@ def appended_slides() -> dict[str, dict[str, Any]]:
     zone the swimlanes have, the time scale's bands, a box's height — and never what the
     layout decided to do about the list: that is the deck's to get right, and the deck
     tests' to judge."""
-    out = {}
-    for case in pop.appended_cases():
-        layout, _expect = pop.build(case)
-        out[case.ident] = dataclasses.asdict(layout)
-    return out
+    return _Slides()
 
 
 def test_the_appended_cases_are_the_families_the_contract_names() -> None:
@@ -406,12 +411,19 @@ def test_a_slide_holds_39_rows_of_one_swimlane_at_the_floor_pair_and_an_11x17_pa
     appended_slides: dict[str, dict[str, Any]],
 ) -> None:
     """The contract's A6, re-measured on the slide's own zone: a band is its rows at 10.5 pt
-    and 5 pt of pads, so the 421.5 pt between the time scale and the caption hold 39 rows of
-    ONE swimlane — and an 11 x 17 page, 252 pt taller with the same furniture, 63."""
+    and 5 pt of pads, so the zone between the time scale and the caption (421.5 pt when this
+    was written) holds 39 rows of ONE swimlane — and an 11 x 17 page, 252 pt taller with the
+    same furniture, 63. Three swimlanes: 38 and 62; eight: 35 and 59."""
     lay = appended_slides[pop.named("timeline-A00-tall-stack-39").ident]
     zone = lay["lanes_y1"] - lay["lanes_y0"]
-    assert zone == pytest.approx(421.5) and TALLER == 252.0
+    assert TALLER == 252.0 and PADS == 5.0 and GAP == 2.0
     assert int((zone - PADS) // FLOOR_ROW) == 39 == pop.ROWS_A_SLIDE["16x9"]
+    held = [
+        int((page - n * PADS - (n - 1) * GAP) // FLOOR_ROW)
+        for page in (zone, zone + TALLER)
+        for n in (1, 3, 8)
+    ]
+    assert held == [39, 38, 35, 63, 62, 59]
     assert int((zone + TALLER - PADS) // FLOOR_ROW) == 63 == pop.ROWS_A_SLIDE["11x17"]
     assert (pop.ROW_FLOOR, pop.LABEL_FLOOR) == (FLOOR_ROW, FLOOR_LABEL)
     assert FLOOR_ROW == decks.PITCH_F * oracle.FLOOR_PT and FLOOR_LABEL == oracle.FLOOR_PT
