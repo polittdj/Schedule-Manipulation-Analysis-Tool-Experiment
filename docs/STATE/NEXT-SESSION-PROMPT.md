@@ -12,9 +12,9 @@ happen again. **Run these before the first edit:**
 
 ```bash
 git fetch --unshallow origin; git fetch --prune origin && git remote set-head origin -a
-git log --oneline -1 origin/main && git rev-list --count origin/main   # expect 64643f37 (#732) or later, 831+
+git log --oneline -1 origin/main && git rev-list --count origin/main   # expect f9b2a466 (#734) or later, 833+
 ls -d src app 2>&1; ls .github/workflows; grep -n '^version' pyproject.toml
-ls docs/adr | sort | tail -1                                          # expect 0542 or higher
+ls docs/adr | sort | tail -1                                          # expect 0545 or higher (0544 on a `main` that has not merged ADR-0545)
 ```
 
 **If a prompt's facts disagree with those outputs, the TREE wins and the prompt is suspect — report it
@@ -25,6 +25,35 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 `main` past the package's base, which is what "main moved" looks like: each re-based the package instead of copying
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
+
+## A sixth feature pull request beside the campaign (2026-11-30 – 12-01, ADR-0545 — LODESTAR 2.2)
+
+ADR-0545 (LODESTAR 2.2, the operator's four asks of 2026-11-30: the template gains a **Unique ID** column after
+column A and two lists are matched by it whatever the row order, a renamed or moved task drawn once under its
+current name and logged; swimlane names are never abbreviated; every activity shows start AND finish, the
+variance moved from the labels into the CHANGE SUMMARY boxes and a Change log; and nothing leaves the slide or
+lies on anything else — proved by an oracle the layout's author did not write,
+`tests/reports/page_space_oracle.py`, on 324 + 324 seeded slides and on what each of the five painters drew —
+v1.0.300, LODESTAR 2.2.0, archive 54 members) was BUILT, reviewed, fixed and gated on
+`claude/lodestar-app-updates-q4xos3` (from `main` @ `f9b2a466`, #734). **When this file was written it was not
+merged and no pull request was open.** Until it merges, `main` still expects ADR **0544** / version **1.0.299**;
+once it merges, ADR **0545** / **1.0.300**. Read which of the two is true off `main`'s TREE
+(`git ls-tree --name-only origin/main docs/adr/ | tail -1`), never off a push or a sentence: the rulings commit
+of 2026-10-02 was pushed to a branch whose pull request (#733) had already been squash-merged and reached `main`
+only as #734.
+
+If it is not on `main` yet, it comes first: (1) confirm the packaging step ran — `python -m pytest
+tests/installer -q` green and `python tools/lodestar/build_lodestar.py --check` current (the wheel and the nine
+installers are rebuilt LAST; `src/` must not change after them); (2) the draft pull request — open it only if
+none is open, steward it to green, the OPERATOR merges; (3) put before the operator the six readings ADR-0545
+flags (**F1** the variance run off the labels · **F2** one date on a milestone · **F3** the two-date label on the
+Timeline slide too · **F4** rows left off by name at capacity · **F5** logic-link lines exempt from "no overlap"
+· **F6** the legend drops its swimlane colour chips before a row is left off), the header price (a Unique-ID
+list must not head its task column with a date word), R3 (open by decision) and the ADR's D8 list — and change
+none of them without a ruling. Verify, do not trust: render the Compare slide from the operator's six-row
+template in Chromium and LOOK at it (`render-verify`), and run `tests/reports/test_onepager_page_space.py`.
+UNVERIFIED in every build session so far: real PowerPoint (the new notes parts; Calibri's baseline), Acrobat,
+Windows / macOS, real Calibri.
 
 ## A fifth feature pull request beside the campaign (2026-10-01 (b), ADR-0544 — LODESTAR 2.1)
 
@@ -40,7 +69,8 @@ read `main`'s own CI run #2052 and installer-smoke #855 by their jobs first. Bot
 handoff were RULED 2026-10-02: column E of the register IS the date of occurrence, and the operator verified on
 their machine that an export re-saved by PowerPoint restores from the Restore zone (not reproducible in a build
 session; CI measured LibreOffice 24.2 keeping the custom XML part and dropping the shapes' alt text). The studio
-copy and `lodestar/README.md` still say "PowerPoint is unverified" — a `src/` change for a later PR.
+copy and `lodestar/README.md` still said "PowerPoint is unverified" — replaced by the operator's verification
+in ADR-0545 (the section above).
 
 ## Four feature pull requests beside the campaign (2026-09-29 – 10-01, ADR-0539, ADR-0540, ADR-0541 and ADR-0543)
 
@@ -163,6 +193,9 @@ carries the 24 rows of the 2026-08-27 register still open at `6bc3138b` unchange
 
 ## Next
 
+**Before the campaign's list:** if ADR-0545 (LODESTAR 2.2) is not on `main`, finish its pull request first — the
+section "A sixth feature pull request" above says how. It changes nothing in the list below.
+
 1. **Check the operator's answers first** — `docs/STATE/AUDIT-2026-09-23-OPERATOR-ASKS.md` (edited answers) and
    this session's chat (pasted answers). Fifteen asks, each live one with a default: ASK-04 is withdrawn; ASK-08 was
    answered "yes" (session 4); ASK-11's default "yes" was applied in session 6 (UI-001's reproducer, U54); ASK-12 / 13 /
@@ -232,6 +265,14 @@ kickoff.
 
 ## What's done — do NOT re-open
 
+**LODESTAR 2.2 (ADR-0545):** the review's 21 findings are settled — 18 FIXED with a red-first test and a
+mutation twin each (an independent re-check re-ran every probe and mutated every fix: each mutant red by name),
+2 SAID rather than removed (a stripped deck rebuilds the PRIOR ids from the CURRENT list's; a file name cut at
+120 characters), 1 OPEN by decision (R3). The reader's rules are RULED by the lead, in this order: a header that
+declares the column; a column-C heading that says dates is believed first; else the content (no name in C →
+never a Unique-ID list; more than half dated → the 2.1 reading); a declared column that draws nothing gives way
+to the 2.1 reading. Do not re-open them without a new premise; ADR-0545's "Open" list is what is left.
+
 **Session 8 (ADR-0542):** the five classes CPM-048, CPM-049, CPM-050, CPM-051 and WEB-005 are CONFIRMED-DEFERRED — an independent claim-only verifier each (two for CPM-048..051), the lead's re-run of every red, an assembler each, the lead's teeth on all 5 on fresh trees. Do not re-audit them; fix them through U69–U71. The nine instance rulings are rulings, not open questions (CPM-034 + `:2941` / `:3153`; IMP-002 + the ruler's fallback; CPM-040 + the crash leg and the demo; WEB-003 + `/mission`; WEB-004 = 7 sites, the two pptx routes FIXED upstream; CPM-037 + the volatility export; IMP-007 + a from-finish file; CPM-018 + `/path` on 7 × 24; MET-002). F-LEADS2 lead 4 was REFUTED (Chromium names a Latin-1 download correctly); the `:2563` premise was REFUTED (`es_floor` is SNET / FNET only). **WP-CPM is CLOSED on the evidence.**
 
 **Session 7 (ADR-0538):** the eighteen classes CPM-035..047, IMP-011, UI-002, EXP-001, WEB-003 and WEB-004 are
@@ -278,6 +319,17 @@ flag half (ADR-0527), R-13 (ADR-0528).
 
 ## Measured-false / deliberately held — do NOT re-chase
 
+(ADR-0545, LODESTAR 2.2:) **reading a Unique-ID column by content with no header** (DROPPED by the plan attack: it
+fired on 72 lists 2.1 draws) · **a slide-wide label cap** (REFUTED: not monotone, 501 labels still fit no side) ·
+**the lead's guard "a column-C heading that also names a task is not a date heading"** (WITHDRAWN by its author:
+it hands "Task Start" / "Milestone Date" back to the silent misreading) · **"the Unique-ID reading wins when the
+2.1 reading draws nothing"** (REJECTED: a 2.1 list whose every start is unreadable would draw milestones named
+after its start cells) · **"the 2.1 reading wins when it draws more rows"** (measured 123 → 109 on the fuzz;
+neither built nor ruled) · **breaking a twin tie on the id** (a coin flip the log would print as a fact — a tie is
+DUPLICATE NAME) · **the caption-browser pair, `test_r10_performance_contract…[jarvis]` and the two `pdfdetach`
+tests as this branch's reds** (each fails identically on a fresh archive of `main` in the build container:
+substituted fonts and a `pdfdetach` shim; none runs in a CI job with the tools to fail) · **a test as the cause
+of the container restarts** (the third came with none running).
 (Session 8, ADR-0542:) **the download file name for a Latin-1 key** (REFUTED: Chromium takes it from the URL path) · **`cpm.py:2563` as a CPM-034 sibling** (REFUTED: unreachable by any floor but SNET / FNET-with-date; wrap or delete it in U51) · **`HonorConstraints=0`** (HELD-BY ADR-0322 §2, screened again) · **the corpus's manual milestone UID 6150** (HELD-BY ADR-0505) · **the night-shift 22:00 project start normalised to 00:00** (HELD-BY ADR-0310 §5 / ADR-0028; the note is served) · the constructed negatives: the engine exact on F-24X7's 74 hand rows, 113 served surfaces per file identical to the control, `Estimated` and 13 inert header options inert, F-ROLE's 17 covered sites and the corpus's 0 boundary needs.
 (Session 7, ADR-0538:) **LD-A** — a started task losing its actual start under ignore_leveling (REFUTED: kept, ADR-0391's
 floor; the finish leg HELD-BY ADR-0108 D2 / ADR-0391) · **F-CALG-002 as a class** (DUPLICATE-OF CPM-006 — the extras-blind
@@ -348,6 +400,15 @@ apt-get update -q && apt-get install -y -q libreoffice-impress   # the first fet
 which -a ruff; python3 -m ruff --version         # 0.16.9 via python3 -m ruff in session 6; CI resolves the latest — run THAT one
 ```
 
+* **The 2026-12-01 container (ADR-0545's):** 4 CPUs, 15 GB; Python 3.11.18; ruff 0.16.10 via `python -m ruff`
+  (0.16.9 first on PATH — the two agreed); mypy 2.4.1; bandit 1.9.4; node 22.23.5; playwright 1.65.2 once
+  `python -m pip install -q 'playwright>=1.45,<2'` has run (browsers are pre-installed — never `playwright
+  install`); no openpyxl; Java present; `/usr/local/bin/pdfdetach` is a shell SHIM that quotes names and refuses to
+  save (two `tests/reports/test_pdf_export.py` tests fail on `main` too). The editable install still reported the
+  previous version until `python -m pip install -e .` was re-run — a page rendered there shows the old version
+  chip. **The container restarted three times in 72 minutes, once with no test running:** never run `tests/web`
+  as one process (S5a's eight chunks of ≤ 37 files took 2,171 s; the whole suite as 17 chunks 3,951 s), tee each
+  chunk to its own file, and push a checkpoint after every self-contained step.
 * **Session 6's container:** 4 CPUs, 15 GB, TZ UTC; Python 3.11.15 and 3.13.12 (`/usr/bin/python3.13`); `uv` 0.8.17;
   ruff 0.16.9 via `python3 -m ruff`; OpenJDK 21.0.10; node 22.22.2; playwright chromium-1194; `flock`. The 3.13 venv
   carries no playwright, so the Chromium-gated `tests/audit/test_audit_20260923_ui.py` SKIPS there (CI's browser job
@@ -384,7 +445,16 @@ which -a ruff; python3 -m ruff --version         # 0.16.9 via python3 -m ruff in
 
 ## Traps this campaign paid for, by name
 
-**(2026-09-30 (b), ADR-0542 — session 8)** A census sniff on the first bytes misses a fixture that opens with a comment line (the one committed XER read as 0) — control every count with a second method · a recorded red command carrying a literal `$S` exits 2 on a re-run for a path reason — export the variable before judging an exit code · a brief's premise about a code site is testimony until a sentinel proves the limb reachable · set a tier after BOTH verifications and write it once (a rulings file written earlier carried a draft an assembler flagged) · a finder's own hand walk can be the wrong party — a control the engine disagrees with is a question, not a finding · count the in-flight set before every launch (four for half an hour) · close a lane only on the rule written before the wave, and record the stricter reading beside it. **(2026-09-29 (a), ADR-0538 — session 7)** A `while pgrep -f <pattern>` waiter matches its own command line — three
+**(2026-12-01, ADR-0545 — LODESTAR 2.2, a feature session)** "Landed" is read off `main`'s tree, not off a push
+(#733 / #734) · uncommitted work in a running stage is at risk — notes first, a pushed checkpoint per step, a
+long suite in chunks · an oracle with zero faults passed 1,112 labels standing beside the wrong shape: adjacency
+is a rule of its own, and somebody must LOOK at the render · the fix for one misreading was the next regression
+— after a reader fix re-run the population against the last release, not the finding's probe · widening a
+vocabulary defangs the tests of the rule beside it — census what the tests READ · a figure belongs to a tree
+("was 10,256" and the pristine 11,944 were two trees) · a twin that is green under its mutation is the finding;
+build the witness, do not find it by name · a `-k` filter is a population (a line-pinned ledger went unrefreshed
+behind one) · a re-derived pin can pass on float dust before it is re-derived — read every test that names the
+changed behaviour · a contract's "one constant each" is a claim: it held for three flags of six. **(2026-09-30 (b), ADR-0542 — session 8)** A census sniff on the first bytes misses a fixture that opens with a comment line (the one committed XER read as 0) — control every count with a second method · a recorded red command carrying a literal `$S` exits 2 on a re-run for a path reason — export the variable before judging an exit code · a brief's premise about a code site is testimony until a sentinel proves the limb reachable · set a tier after BOTH verifications and write it once (a rulings file written earlier carried a draft an assembler flagged) · a finder's own hand walk can be the wrong party — a control the engine disagrees with is a question, not a finding · count the in-flight set before every launch (four for half an hour) · close a lane only on the rule written before the wave, and record the stricter reading beside it. **(2026-09-29 (a), ADR-0538 — session 7)** A `while pgrep -f <pattern>` waiter matches its own command line — three
 queued runs waited on themselves for 40 minutes; kill by PID and write the pattern so it cannot match itself
 (`run\.py A0923-CPM-04[0]`) · a fragment that needs a module-level import NameErrors when appended alone, and the strict
 marker reports FAILED, not XFAIL (the guard's job) — integrate such a module from the assembler's tree · a monitor that greps
@@ -452,5 +522,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0544. Version
-1.0.299. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0545. Version
+1.0.300. Schema 2.17.0.
