@@ -429,6 +429,41 @@ def test_a_shape_is_never_packed_onto_a_label_row_nor_a_label_onto_a_shape_row()
     assert all(math.isfinite(e) for e in row_end)
 
 
+def _clears_when_drawn_taller() -> tuple[int, int]:
+    """Over a grid of packed row heights (3 to 120 pt), label sizes (3.4 to 14 pt) and extra
+    pitch (0.01 to 40 pt): ``(combinations where the connector clears a label on the packed
+    rows, those of them where it no longer does on the taller drawn rows)`` — for a label
+    between ghost and shape (with its halo) and for one inside the bar."""
+    clear = lost = 0
+    for tenths in range(30, 1200, 7):
+        row = tenths / 10
+        bar_h = min(row, op.GLYPH_MAX) * op.BAR_F
+        for pt in (size / 10 for size in range(34, 141, 3)):
+            for extra in (0.01, 0.3, 1.0, 5.0, 40.0):
+                packed, drawn = oc.arrow_fit(row, bar_h, pt), oc.arrow_fit(row + extra, bar_h, pt)
+                for halo, part in ((op.LABEL_HALO, "shaft"), (0.0, "head")):
+                    reach = [
+                        lift - (oc.MOVE_W if part == "shaft" else max(head, oc.MOVE_W)) / 2
+                        for head, lift in (packed, drawn)
+                    ]
+                    need = (op.TEXT_UP + halo) * pt
+                    clear += reach[0] >= need
+                    lost += reach[0] >= need > reach[1]
+    return clear, lost
+
+
+def test_a_connector_that_clears_a_label_on_the_packed_rows_clears_it_as_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gap is handed over (and a bar's inside allowed) by the connector's lift at the height
+    the rows were PACKED at; the slide draws them at the pitch, never closer."""
+    clear, lost = _clears_when_drawn_taller()
+    assert clear > 50_000 and lost == 0
+    # teeth: a reach that SHRINKS as rows grow would lose some — and this count would say so
+    monkeypatch.setattr(oc, "row_reach", lambda row_h, label_pt: max(0.3, 60.0 - row_h))
+    assert _clears_when_drawn_taller()[1] > 1000
+
+
 def test_a_diamond_is_packed_as_wide_as_it_is_drawn() -> None:
     """On rows under ~10 pt a diamond is drawn at the 3-pt minimum (never over its row's reach)
     and was packed at its nominal ``ms_w / 2`` — up to 1.9 pt nearer the label before it than

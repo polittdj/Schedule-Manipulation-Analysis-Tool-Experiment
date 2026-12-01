@@ -1045,8 +1045,10 @@ ARROW_LIFT, ARROW_HEAD, MOVE_W = 1.1, 1.8, 0.9
 def arrow_fit(row_h: float, bar_h: float, label_pt: float) -> tuple[float, float]:
     """``(head, lift)`` of a move's connector on rows ``row_h`` apart: its head's length and how
     far above its row's centre line it runs. It stays inside its own row — just above the bar
-    where the row holds that, else lowered onto the bar under a shorter head. A taller row never
-    lowers it, so the lift at the size the rows were PACKED at is the least a drawn row gives."""
+    where the row holds that, else lowered onto the bar under a shorter head. The rows are
+    PACKED at one height and may be drawn further apart; a connector that clears a label on the
+    packed rows clears it on the drawn ones (pinned over the grid of sizes — the lift itself can
+    drop by half a head only where the row's reach is at its floor, and there nothing clears)."""
     head = min(ARROW_HEAD, max(MOVE_W, row_h * 0.3))
     lift = min(bar_h / 2 + ARROW_LIFT, row_reach(row_h, label_pt) - max(head, MOVE_W) / 2)
     return head, lift
