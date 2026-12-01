@@ -35,22 +35,30 @@ from __future__ import annotations
 import ast
 import copy
 import dataclasses
+import datetime as dt
+import hashlib
 import re
+import string
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 import schedule_forensics
+from reports import deck_oracle as decks
 from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
 from reports.page_space_oracle import Expect, Fault, advisories, by_kind, faults, segmentation
 from schedule_forensics.reports import onepager as product_layout
+from schedule_forensics.web import onepager_actions as product_actions
 
 SLIDES = ("timeline", "compare")
 _N = {"timeline": pop.N_TIMELINE, "compare": pop.N_COMPARE}
+#: What the 16:9 population ASKED for beyond its rows, tallied as it is judged (``found``).
+ASKED: Counter[str] = Counter()
 
 # ── the population itself ─────────────────────────────────────────────────────────────────────
 
@@ -125,6 +133,11 @@ def found() -> dict[str, list[tuple[str, Fault]]]:
         for case in cases:
             layout, expect = pop.build(case)
             hits += [(case.ident, f) for f in faults(layout, expect=expect)]
+            ASKED["cases"] += 1
+            ASKED["risks"] += len(expect.risks)
+            ASKED["links"] += len(expect.links)
+            ASKED["cases with risks"] += bool(expect.risks)
+            ASKED["cases with links"] += bool(expect.links)
         out[slide] = hits
     return out
 
@@ -258,6 +271,476 @@ def test_the_oracle_reads_a_layout_and_its_json_alike() -> None:
         as_json = dataclasses.asdict(layout)
         assert faults(as_json, expect=expect) == faults(layout, expect=expect), case.ident
         assert advisories(as_json) == advisories(layout), case.ident
+
+
+# ── ADR-0546 (S0c): the population is frozen, asks for more, and is appended to ───────────────
+
+#: sha256 over the INPUTS of the first 648 cases (:func:`_inputs`) and over the profile table —
+#: derived with the population module LODESTAR 2.2 shipped (``88fd0cf8``) and equal on this one.
+FIRST_648 = "c42d7b04b67102a60cfa705f5aa48828dabe7b6c7e30b69580ae17e7d366ddb3"
+PROFILES = "676c6395d168766586bd8f2e2317a5948c4297518d406f4072058443eaf2014b"
+FLOOR_ROW, FLOOR_LABEL = 10.5, 7.0
+#: A band is its rows and 5 pt of pads; bands stand 2 pt apart (the deck oracle's copies).
+PADS, GAP = 2 * decks.LANE_PAD, decks.LANE_GAP
+#: What an 11 x 17 page adds to a 16:9 slide's zones (ruling 3: the same furniture, in points).
+TALLER = oracle.PAGES["11x17"][1] - oracle.PAGES["16x9"][1]
+WIDER = oracle.PAGES["11x17"][0] - oracle.PAGES["16x9"][0]
+
+
+def _inputs(cases: Sequence[pop.Case]) -> str:
+    """One digest of what the generator DREW for ``cases``: ident, kind, traits, data date,
+    file names, rows, prior rows, risks and how many links. A template case's rows are the
+    product's own six (they follow its template wherever it goes) and are left out."""
+    digest = hashlib.sha256()
+    for c in cases:
+        rows = () if "template" in c.traits else (c.rows, c.prior)
+        said = repr((c.ident, c.kind, c.traits, c.today, c.files, rows, c.risks, c.links))
+        digest.update(said.encode("utf-8"))
+    return digest.hexdigest()
+
+
+def test_the_first_648_cases_have_not_moved_and_the_new_ones_are_appended() -> None:
+    """Thirty tests name a case by its index or its ident, and ``_PROFILES`` is keyed by index:
+    the first 648 are FROZEN. A digest of their inputs is pinned — and it is a pin that can
+    fail: one character of one name is another digest."""
+    first = (*pop.timeline_cases(), *pop.compare_cases())
+    assert (pop.N_TIMELINE, pop.N_COMPARE, len(first)) == (324, 324, 648)
+    assert _inputs(first) == FIRST_648
+    table = repr((pop._PROFILES, pop._EXTRA)).encode("utf-8")
+    assert hashlib.sha256(table).hexdigest() == PROFILES and len(pop._PROFILES) == 18
+    one = first[1]
+    renamed = (*one.rows[0][:2], f"{one.rows[0][2]}!", *one.rows[0][3:])
+    moved = dataclasses.replace(one, rows=(renamed, *one.rows[1:]))
+    assert _inputs((first[0], moved, *first[2:])) != FIRST_648
+    assert _inputs(first[:-1]) != FIRST_648 and _inputs((*first[1:], first[0])) != FIRST_648
+    # appended, never inserted: a new case is told from an old one by its ident's form
+    appended = pop.appended_cases()
+    assert all(re.fullmatch(r"(timeline|compare)-\d{3}-.+", c.ident) for c in first)
+    assert all(re.fullmatch(r"(timeline|compare)-A\d{2}-.+", c.ident) for c in appended)
+    assert len({c.ident for c in (*first, *appended)}) == 648 + len(appended)
+    assert all(c.link_pairs == () for c in first), "a named link is the appended cases' alone"
+    for kind, cases in (("timeline", pop.timeline_cases()), ("compare", pop.compare_cases())):
+        every = pop.deck_cases(kind, full=True)
+        assert every[:324] == cases and set(every[324:]) == {c for c in appended if c.kind == kind}
+        sample = pop.deck_cases(kind, full=False)
+        assert sample[:47] == cases[:: pop.SAMPLE_STRIDE] and sample[47:] == every[324:]
+        # the default sample holds every profile of the first 324 and every appended case
+        assert {c.traits[0] for c in sample[:47]} == {p[0] for p in pop._PROFILES}
+
+
+def test_an_expectation_carries_every_risk_and_every_link_of_its_case(
+    found: dict[str, list[tuple[str, Fault]]],
+) -> None:
+    """The plan attack removed every risk, or every link, from a layout and the oracle found
+    nothing (A10): an expectation carried neither. Now each case's expectation states both —
+    the risks from the register this module wrote, the links from the session's own record —
+    and the 648 slides judged above were judged WITH them (zero faults: ``found``)."""
+    assert not any(found.values())
+    assert ASKED["cases"] == 648
+    cases = (*pop.timeline_cases(), *pop.compare_cases())
+    assert ASKED["risks"] == sum(len(c.risks) for c in cases) == 189
+    assert ASKED["cases with risks"] == sum(1 for c in cases if c.risks) == 54
+    # a link is made through the page's own action, which refuses a duplicate and a loop
+    assert 150 <= ASKED["links"] <= sum(c.links for c in cases) == 173
+    assert 50 <= ASKED["cases with links"] <= sum(1 for c in cases if c.links) == 60
+
+
+@pytest.mark.parametrize("slide", SLIDES)
+def test_mutation_a_risk_or_a_link_dropped_from_a_real_slide_is_named(slide: str) -> None:
+    """The teeth, on real slides of the population: one risk taken off a slide is
+    ``risk_missing``, one logic link ``link_missing`` — and with the expectation as it was
+    before 2.3 (no risks, no links) the same broken slides have no fault at all."""
+    cases = pop.timeline_cases() if slide == "timeline" else pop.compare_cases()
+    case = next(c for c in cases if c.risks)
+    layout, expect = pop.build(case)
+    lay = dataclasses.asdict(layout)
+    assert faults(lay, expect=expect) == []
+    assert len(expect.risks) == len(case.risks) >= 2
+    assert {r[:2] for r in case.risks} == set(expect.risks)
+    at = next(i for i, item in enumerate(lay["items"]) if item["kind"] == "risk")
+    gone = lay["items"].pop(at)
+    found_now = faults(lay, expect=expect)
+    assert {f.kind for f in found_now} == {"risk_missing"} and gone["name"] in str(found_now[0])
+    assert faults(lay, expect=dataclasses.replace(expect, risks=())) == []
+    drawn = (pop.build(c) for c in cases if c.links)
+    layout, expect = next((lay2, ex) for lay2, ex in drawn if lay2.links)
+    lay = dataclasses.asdict(layout)
+    assert faults(lay, expect=expect) == [] and expect.links
+    del lay["links"][0]
+    assert {f.kind for f in faults(lay, expect=expect)} == {"link_missing"}
+    assert faults(lay, expect=dataclasses.replace(expect, links=())) == []
+
+
+@pytest.fixture(scope="module")
+def appended_slides() -> dict[str, dict[str, Any]]:
+    """Every appended case through the real intake, laid out on ONE slide by the page's own
+    seam, as the JSON the browser receives. What is read off it below is its GEOMETRY — the
+    zone the swimlanes have, the time scale's bands, a box's height — and never what the
+    layout decided to do about the list: that is the deck's to get right, and the deck
+    tests' to judge."""
+    out = {}
+    for case in pop.appended_cases():
+        layout, _expect = pop.build(case)
+        out[case.ident] = dataclasses.asdict(layout)
+    return out
+
+
+def test_the_appended_cases_are_the_families_the_contract_names() -> None:
+    cases = pop.appended_cases()
+    pop.appended_cases.cache_clear()
+    assert pop.appended_cases() == cases, "a pure function of the new seed"
+    families = Counter((c.traits[0], c.kind) for c in cases)
+    assert {family for family, _kind in families} == set(pop.ADDED_FOR)
+    # a change log, and two file names, are a Compare's; every other family is on both pages
+    assert {kind for family, kind in families if family in ("log", "files")} == {"compare"}
+    both = {"tall", "half", "one-row", "years", "links", "limits"}
+    assert all(families[(f, "timeline")] and families[(f, "compare")] for f in both)
+    assert pop.SEED_0546 == "ADR-0546" and (pop.ROW_FLOOR, pop.LABEL_FLOOR) == (10.5, 7.0)
+    assert pop.named("timeline-001") is pop.timeline_cases()[1]
+    assert pop.named("compare-A00-tall-stack-40").traits == ("tall", "stack-40")
+
+
+def test_a_slide_holds_39_rows_of_one_swimlane_at_the_floor_pair_and_an_11x17_page_63(
+    appended_slides: dict[str, dict[str, Any]],
+) -> None:
+    """The contract's A6, re-measured on the slide's own zone: a band is its rows at 10.5 pt
+    and 5 pt of pads, so the 421.5 pt between the time scale and the caption hold 39 rows of
+    ONE swimlane — and an 11 x 17 page, 252 pt taller with the same furniture, 63."""
+    lay = appended_slides[pop.named("timeline-A00-tall-stack-39").ident]
+    zone = lay["lanes_y1"] - lay["lanes_y0"]
+    assert zone == pytest.approx(421.5) and TALLER == 252.0
+    assert int((zone - PADS) // FLOOR_ROW) == 39 == pop.ROWS_A_SLIDE["16x9"]
+    assert int((zone + TALLER - PADS) // FLOOR_ROW) == 63 == pop.ROWS_A_SLIDE["11x17"]
+    assert (pop.ROW_FLOOR, pop.LABEL_FLOOR) == (FLOOR_ROW, FLOOR_LABEL)
+    assert FLOOR_ROW == decks.PITCH_F * oracle.FLOOR_PT and FLOOR_LABEL == oracle.FLOOR_PT
+
+
+def _stacks(case: pop.Case) -> dict[str, int]:
+    return {lane: pop.stack_of(case, lane) for lane in pop.lanes_of(case)}
+
+
+def test_stack_of_counts_the_rows_no_two_of_which_can_share_a_row() -> None:
+    """The bound every proof below rests on, on lists written here: rows that all cover one
+    day are that many rows; a row that ends the day before another begins shares its row."""
+    day = dt.date(2026, 3, 1)
+
+    def case(*spans: tuple[int, int]) -> pop.Case:
+        rows = tuple(
+            (str(i), "A", f"T{i}", day + dt.timedelta(days=a), day + dt.timedelta(days=b), "")
+            for i, (a, b) in enumerate(spans)
+        )
+        return pop.Case(
+            "x", "timeline", (), day, ("x.xlsx",), (*rows, ("9", "B", "U", day, day, ""))
+        )
+
+    assert pop.stack_of(case((0, 9), (0, 9), (0, 9)), "A") == 3
+    assert pop.stack_of(case((0, 4), (5, 9), (10, 14)), "A") == 1
+    assert pop.stack_of(case((0, 5), (5, 9), (9, 9)), "A") == 2  # two share a DAY: two rows
+    assert pop.stack_of(case((0, 0), (0, 0)), "A") == 2  # two milestones on one day
+    assert pop.stack_of(case((0, 9)), "B") == 1 and pop.stack_of(case((0, 9)), "C") == 0
+    mixed = case((0, 9), (0, 9))
+    assert pop.lanes_of(mixed) == ("A", "B")
+    assert pop.rows_between(mixed, 0, 2) == 0, "nothing stands between neighbouring swimlanes"
+
+
+@pytest.mark.parametrize("case", pop.appended("tall"), ids=lambda c: c.ident)
+def test_a_tall_case_has_a_swimlane_of_more_rows_than_a_slide_holds(
+    appended_slides: dict[str, dict[str, Any]], case: pop.Case
+) -> None:
+    """``tall``: its tallest swimlane has more rows that cover ONE day than the swimlanes' zone
+    holds at the floor pair — it cannot be drawn whole on any 16:9 slide, at any label size.
+    Two controls keep the bound honest: 39 rows are the LAST that fit a 16:9 slide, 63 an
+    11 x 17 page."""
+    lay = appended_slides[case.ident]
+    zone = lay["lanes_y1"] - lay["lanes_y0"]
+    lane, tall = max(_stacks(case).items(), key=lambda kv: kv[1])
+    held = {"16x9": (zone - PADS) // FLOOR_ROW, "11x17": (zone + TALLER - PADS) // FLOOR_ROW}
+    if case.traits[1] == "stack-39":
+        assert tall == 39 == held["16x9"], "the last swimlane that fits a 16:9 slide whole"
+        return
+    assert tall > held["16x9"], (lane, tall, zone)
+    assert 40 <= tall <= 200
+    if case.traits[1] == "stack-63":
+        assert tall == 63 == held["11x17"], "the last swimlane that fits an 11 x 17 page whole"
+
+
+def test_the_tall_cases_cover_both_pages_and_the_range_the_contract_names() -> None:
+    """Swimlanes of 40 to 200 rows: one just past a 16:9 slide, one just past an 11 x 17
+    page, the largest 200 — on a Timeline and on a Compare, alone and between others."""
+    tallest = {c.ident: max(_stacks(c).values()) for c in pop.appended("tall")}
+    assert {39, 40, 63, 64, 200} <= set(tallest.values()) and max(tallest.values()) == 200
+    for kind in ("timeline", "compare"):
+        own = [max(_stacks(c).values()) for c in pop.appended("tall", kind)]
+        assert any(40 <= t <= 63 for t in own), "split on 16:9, whole on an 11 x 17 page"
+        assert any(t > 63 for t in own), "split on both pages"
+    between = pop.named("timeline-A06")
+    assert list(_stacks(between).values())[1] == 120 and len(_stacks(between)) == 3
+    two = _stacks(pop.named("timeline-A08"))
+    assert sorted(two.values()) == [41, 79]
+
+
+@pytest.mark.parametrize("case", pop.appended("half"), ids=lambda c: c.ident)
+def test_a_half_case_has_swimlanes_that_fit_a_slide_one_at_a_time(
+    appended_slides: dict[str, dict[str, Any]], case: pop.Case
+) -> None:
+    """``half``: every swimlane fits an empty slide whole at the floor pair and no two of
+    them fit one together — on the page the case was built for (33 rows: an 11 x 17 page)."""
+    lay = appended_slides[case.ident]
+    zone = lay["lanes_y1"] - lay["lanes_y0"] + (TALLER if case.traits[1] == "3x33" else 0.0)
+    stacks = _stacks(case)
+    assert len(stacks) >= 3 and len(set(stacks.values())) == 1
+    rows = next(iter(stacks.values()))
+    band = rows * FLOOR_ROW + PADS
+    assert band <= zone < 2 * band + GAP, (rows, band, zone)
+    assert f"{len(stacks)}x{rows}" == case.traits[1]
+
+
+def _lines(text: str, room: float, pt: float) -> int:
+    """How many lines a greedy wrap of whole words takes in ``room``, in the WIDER of the two
+    faces a swimlane's name is set in."""
+
+    def wide(run: str) -> float:
+        return max(oracle.om.text_width(run, pt, face) for face in oracle.NAME_FACES)
+
+    lines, here = 1, ""
+    for word in text.split():
+        longer = f"{here} {word}".strip()
+        if here and wide(longer) > room:
+            lines, here = lines + 1, word
+        else:
+            here = longer
+    return lines
+
+
+@pytest.mark.parametrize("case", pop.appended("one-row"), ids=lambda c: c.ident)
+def test_a_one_row_case_is_thirty_to_sixty_swimlanes_of_one_row_and_a_two_line_name(
+    appended_slides: dict[str, dict[str, Any]], case: pop.Case
+) -> None:
+    """``one-row``: every swimlane holds ONE row, and its name takes two lines at 7 pt in the
+    WIDEST name column (more in a narrower one, never one) — so every band is as tall as its
+    name, not as its rows: the case A7 fell on."""
+    lay = appended_slides[case.ident]
+    stacks = _stacks(case)
+    assert 30 <= len(stacks) <= 60 and len(case.rows) == len(stacks) == int(case.traits[1])
+    assert set(stacks.values()) == {1}
+    cell_x0 = lay["lane_col_x0"] + oracle.LANE_TEXT_DX
+    for column in oracle.NAME_COLUMNS:
+        room = column - oracle.LANE_CELL_INSET - cell_x0 - oracle.NAME_WRAP_INSET
+        needs = {_lines(lane, room, FLOOR_LABEL) for lane in stacks}
+        assert min(needs) >= 2, (column, room)
+        if column == oracle.NAME_COLUMNS[-1]:
+            assert needs == {2} and room == pop.NAME_ROOM
+    # two lines of a 7-pt name are taller than one row at the floor pitch and its pads
+    assert 2 * oracle.LINE_PITCH * FLOOR_LABEL + 1.0 > FLOOR_ROW + PADS
+
+
+def test_the_far_row_cases_are_one_list_and_the_same_list_with_one_row_more(
+    appended_slides: dict[str, dict[str, Any]],
+) -> None:
+    """``far-row``: the same rows, and ONE more — dated more than a year past the last finish
+    (the whole time scale moves under every other row), or inside the span (it does not)."""
+    base, far, inside = pop.appended("far-row")
+    assert far.rows[:-1] == base.rows == inside.rows[:-1]
+    for more in (far, inside):
+        assert more.rows[-1][1] == base.rows[-1][1], "in the list's last swimlane"
+        assert (
+            more.rows[-1][2] == "Final Acceptance Review" and more.rows[-1][0] != base.rows[-1][0]
+        )
+    first, last = min(r[3] for r in base.rows), max(r[4] for r in base.rows)
+    assert (far.rows[-1][3] - last).days >= 365 and first < inside.rows[-1][3] < last
+    scale = {c.ident: appended_slides[c.ident] for c in (base, far, inside)}
+    t1 = {ident: dt.date.fromisoformat(lay["t1"]) for ident, lay in scale.items()}
+    assert (t1[far.ident] - t1[base.ident]).days >= 365
+    assert (scale[inside.ident]["t0"], scale[inside.ident]["t1"]) == (
+        scale[base.ident]["t0"],
+        scale[base.ident]["t1"],
+    )
+    # under the far row every other row is re-placed: nothing but the first day keeps its x
+    at = {
+        ident: {(p["name"], p["start"], p["finish"]): p["x0"] for p in lay["items"]}
+        for ident, lay in scale.items()
+    }
+    moved = [k for k, x in at[base.ident].items() if abs(at[far.ident][k] - x) > 0.5]
+    assert len(moved) >= len(base.rows) - 2
+    assert all(abs(at[inside.ident][k] - x) < 0.01 for k, x in at[base.ident].items())
+
+
+@pytest.mark.parametrize("case", pop.appended("years"), ids=lambda c: c.ident)
+def test_a_years_case_has_a_time_scale_of_forty_years_or_more(
+    appended_slides: dict[str, dict[str, Any]], case: pop.Case
+) -> None:
+    """``years``: the scale is 40, 60 or 90 years of one band each. What a year label needs is
+    measured the oracle's way (7 pt, tracked): on a 16:9 Compare of 40 years — and on every
+    slide of 60 years or more, an 11 x 17 page too — a MIDDLE band is narrower than its own
+    label (ruling 6's tier); a 40-year Timeline, and a 40-year Compare on an 11 x 17 page,
+    hold every label, to within a point."""
+    lay = appended_slides[case.ident]
+    years = int(case.traits[1])
+    first, last = min(r[3] for r in case.rows), max(r[4] for r in case.rows)
+    assert (first, last) == (dt.date(2026, 1, 1), dt.date(2026 + years - 1, 12, 31))
+    bands = lay["years"]
+    assert len(bands) >= years and len({b["label"] for b in bands}) == len(bands)
+    need = max(
+        oracle.om.text_width(b["label"], oracle.YEAR_PT, oracle.om.MONO, track=oracle.YEAR_TRACK)
+        for b in bands
+    )
+    assert need == pytest.approx(20.0)
+    middle = [b["x1"] - b["x0"] for b in bands[1:-1]]
+    chart = lay["x1"] - lay["x0"]
+    on_11x17 = [w * (chart + WIDER) / chart for w in middle]
+    if (case.kind, years) == ("timeline", 40):
+        assert need <= min(middle) < need + 1.0, "every year fits, by under a point"
+    else:
+        assert max(middle) < need, "a middle band narrower than its label, on 16:9"
+    if years == 40:
+        assert min(on_11x17) > need, "on an 11 x 17 page every one of the 40 labels fits"
+    else:
+        assert max(on_11x17) < need, "and on an 11 x 17 page as well"
+
+
+@pytest.mark.parametrize("case", pop.appended("links"), ids=lambda c: c.ident)
+def test_a_links_case_has_links_whose_ends_no_one_slide_can_hold(case: pop.Case) -> None:
+    """``links``: between the two ends of its crossing links stand more rows than a slide
+    holds — the stacks of the swimlanes strictly between theirs, which a deck draws in the
+    list's own order. 45 are more than a 16:9 slide's 39; 70 more than an 11 x 17 page's 63.
+    And the session TOOK every link the case names (the action refuses none)."""
+    st = pop.session(case)
+    made = pop.asked_links(case, st)
+    assert len(made) == len(case.link_pairs) + case.links >= 6
+    if case.traits[1].startswith("in-split"):
+        (stack,) = _stacks(case).values()
+        assert stack == 100 > pop.ROWS_A_SLIDE["11x17"] and len(set(made)) == len(made)
+        return
+    between = int(case.traits[1].split("-")[1])
+    crossing = [pair for pair in case.link_pairs if pop.rows_between(case, pair[0], pair[1])]
+    assert len(crossing) == 3 and {kind for _a, _b, kind in crossing} == {"FS", "SS", "FF"}
+    assert all(pop.rows_between(case, a, b) == between for a, b, _kind in crossing)
+    assert between > pop.ROWS_A_SLIDE["16x9"]
+    assert (between > pop.ROWS_A_SLIDE["11x17"]) == (between == 70)
+    # one of them runs BACK (its successor stands in an earlier swimlane), and the case also
+    # names links whose ends CAN share a slide: in one small swimlane, in the tall one
+    order = pop.lanes_of(case)
+    back = [
+        1 for a, b, _k in crossing if order.index(case.rows[a][1]) > order.index(case.rows[b][1])
+    ]
+    assert len(back) == 1
+    near = [pair for pair in case.link_pairs if pair not in crossing]
+    assert len(near) == 3 and all(pop.rows_between(case, a, b) == 0 for a, b, _k in near)
+    assert {(case.rows[a][1] == case.rows[b][1]) for a, b, _k in near} == {True, False}
+
+
+def _log(case: pop.Case) -> dict[str, int]:
+    """How many entries the whole comparison's change log holds, per swimlane."""
+    ask = pop.deck_expect(case, pop.session(case))
+    assert ask.changes is not None
+    return dict(Counter(lane for lane, _uid, _name, _text in ask.changes))
+
+
+@pytest.mark.parametrize("case", pop.appended("log"), ids=lambda c: c.ident)
+def test_a_log_case_has_a_change_log_that_overflows_its_boxes_or_is_named_for_why_not(
+    appended_slides: dict[str, dict[str, Any]], case: pop.Case
+) -> None:
+    """``log``: on a slide that holds the WHOLE swimlane — the most room its box can have —
+    the swimlane's change-log entries outnumber the 7-pt lines the box holds (one line an
+    entry at the very least, and a line of counts). The two controls: a comparison with no
+    change at all, and one whose few changes fit their boxes with room to spare."""
+    lay = appended_slides[case.ident]
+    entries = _log(case)
+    lines = {
+        lay["lanes"][box["lane"]]["name"]: int(
+            (box["y1"] - box["y0"]) // (oracle.SUMMARY_PITCH * FLOOR_LABEL)
+        )
+        for box in lay["summaries"]
+    }
+    over = {lane: n for lane, n in entries.items() if n + 1 > lines[lane]}
+    if case.traits[1] == "none":
+        assert entries == {} and case.prior == case.rows
+    elif case.traits[1] == "fits":
+        assert entries and not over and max(entries.values()) <= 3
+        assert all(n + 6 <= lines[lane] for lane, n in entries.items())
+    else:
+        assert over, (entries, lines)
+        assert sum(entries.values()) >= 40
+    if case.traits[1] == "one-lane-160":
+        assert entries == {"Verification Events": 160}
+    if case.traits[1] == "split-80":
+        assert pop.stack_of(case, "Integration and Test") == 80 and "Integration and Test" in over
+
+
+@pytest.mark.parametrize("case", pop.appended("files"), ids=lambda c: c.ident)
+def test_a_files_case_has_both_file_names_at_the_cap(
+    appended_slides: dict[str, dict[str, Any]], case: pop.Case
+) -> None:
+    """``files``: both names are exactly 120 characters — the intake's cap, so neither is cut
+    — and the two of them, whole, are wider at 7 pt than a 16:9 slide's header in the face
+    LODESTAR sets a subtitle in (a line fits when it fits in EVERY painter's face): a subtitle
+    that carries both names cannot stand on one line at the floor."""
+    lay = appended_slides[case.ident]
+    assert [len(name) for name in case.files] == [pop.FILE_NAME_CAP] * 2 == [120, 120]
+    assert pop.FILE_NAME_CAP == product_actions.SOURCE_NAME_MAX
+    assert all(product_actions.name_cut_notice(name) == "" for name in case.files)
+    assert all(product_actions.source_name(name) == name for name in case.files)
+    assert (lay["prior_source"], lay["current_source"]) == case.files
+    one_word = case.traits[1].endswith("one-word")
+    assert all(("_" not in name) == one_word for name in case.files)
+    both = " ".join(case.files)
+    wide = max(oracle.om.text_width(both, FLOOR_LABEL * f, face) for face, f in oracle.SUB_SET)
+    header = lay["w"] - oracle.PAGE_RIGHT - lay["lane_col_x0"]
+    assert header == 930.0 and wide > header
+    # and the list is no one-slide list: more rows than a slide holds of eight swimlanes
+    assert len(case.rows) > 2 * pop.ROWS_A_SLIDE["16x9"] and len(pop.lanes_of(case)) == 8
+
+
+@pytest.mark.parametrize("case", pop.appended("limits"), ids=lambda c: c.ident)
+def test_a_limits_case_is_at_ruling_fours_limits_and_the_intake_takes_it_whole(
+    appended_slides: dict[str, dict[str, Any]], case: pop.Case
+) -> None:
+    """``limits``: the longest swimlane name is exactly 500 characters and the longest item
+    name exactly 1,000 — AT the limits, which the intake takes, and whole. ``widest``: each is
+    ONE unbroken word of the widest letter of every face it is set in, and the long-named
+    swimlane is itself taller than a slide (a split included)."""
+    lay = appended_slides[case.ident]
+    assert (pop.LANE_NAME_LIMIT, pop.ITEM_NAME_LIMIT) == (500, 1000)
+    assert max(len(r[1]) for r in case.rows) == 500 and max(len(r[2]) for r in case.rows) == 1000
+    assert max(len(band["name"]) for band in lay["lanes"]) == 500
+    assert max(len(item["name"]) for item in lay["items"]) == 1000
+    lane = max(pop.lanes_of(case), key=len)
+    if case.traits[1] == "widest":
+        assert set(lane) == {pop.WIDEST} and {pop.WIDEST * 1000} <= {r[2] for r in case.rows}
+        letters = string.ascii_letters + string.digits
+        for face in (*oracle.NAME_FACES, *oracle.LABEL_FACES):
+            widest = max(letters, key=lambda ch: oracle.om.text_width(ch, 1.0, face))
+            assert widest == pop.WIDEST, face
+        assert pop.stack_of(case, lane) > pop.ROWS_A_SLIDE["16x9"]
+    else:
+        assert " " in lane and not lane.endswith(" ") and len(lane.split()) > 30
+        assert [len(r[1]) for r in case.risks] == [1000], "a risk's name is an item name too"
+
+
+@pytest.mark.parametrize("ref", pop.refused_cases(), ids=lambda r: r.ident)
+def test_a_refused_case_is_one_character_past_one_limit_in_one_cell(ref: pop.Refusal) -> None:
+    """The lists the intake must REFUSE from S2b on (ruling 4): one name is one character past
+    its limit — in a cell that is not the first data row's — and every other name is short."""
+    case = ref.case
+    lanes = sorted((len(r[1]) for r in (*case.rows, *case.prior)), reverse=True)
+    items = sorted((len(r[2]) for r in (*case.rows, *case.prior)), reverse=True)
+    risks = sorted((len(r[1]) for r in case.risks), reverse=True)
+    assert (ref.length, ref.limit) in ((501, 500), (1001, 1000))
+    long = {"swimlane": lanes, "item": items, "risk": risks}[ref.what]
+    assert long[0] == ref.length == ref.limit + 1 and all(n <= 120 for n in long[1:])
+    for what, others in (("swimlane", lanes), ("item", items), ("risk", risks)):
+        if what != ref.what:
+            assert all(n <= 120 for n in others)
+    assert re.fullmatch(r"[A-F][3-9]", ref.cell), "a cell below the first data row"
+    row = int(ref.cell[1:])
+    sheet = case.risks if ref.what == "risk" else case.rows
+    held = sheet[row - 2][1] if ref.what in ("swimlane", "risk") else sheet[row - 2][2]
+    assert len(held) == ref.length
+    head = pop.RISK_TEMPLATE_HEADER if ref.what == "risk" else pop.page_timeline.TEMPLATE_HEADER
+    column = head[ord(ref.cell[0]) - ord("A")].casefold()
+    assert {"swimlane": "swimlane name", "item": "task"}.get(ref.what, "risk") in column
+    assert {r.slot for r in pop.refused_cases()} == {"list", "current", "risks"}
+    assert {r.what for r in pop.refused_cases()} == {"swimlane", "item", "risk"}
 
 
 # ── one slide built by hand, and every way to break it ────────────────────────────────────────
