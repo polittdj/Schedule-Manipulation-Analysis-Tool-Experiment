@@ -1238,17 +1238,21 @@ def _header_faults(sc: Scene, out: list[Fault]) -> None:
             line, nxt = " ".join(lines[j].split()), lines[j + 1].split()
             if not line or not nxt:
                 continue
+            # the WORD the next line begins with (or continues), whole — as the text spells it,
+            # not as the lines cut it: where a word no line holds is broken is the layout's own
             at = None if starts is None else starts[j + 1]
-            if at is not None and at > 0 and text[at - 1] != " ":
-                # the cut falls INSIDE a word: allowed only when no line holds that word whole
+            word = nxt[0]
+            if at is not None:
                 start, end = text.rfind(" ", 0, at) + 1, text.find(" ", at)
                 word = text[start : len(text) if end < 0 else end]
+            if at is not None and at > 0 and text[at - 1] != " ":
+                # the cut falls INSIDE that word: allowed only when no line holds it whole
                 if _fits(word, pt, faces, width):
                     detail = f"{word!r} is broken after line {j + 1} although a line of the"
                     detail += f" {width:.1f}-pt zone holds it whole at {pt:g} pt"
                     out.append(Fault("header_short_of_edge", role, f"{detail}: {lines!r}"))
-            elif _fits(f"{line} {nxt[0]}", pt, faces, width):
-                detail = f"line {j + 1} {line!r} breaks before {nxt[0]!r}, which still fits the"
+            elif _fits(f"{line} {word}", pt, faces, width):
+                detail = f"line {j + 1} {line!r} breaks before {word!r}, which still fits the"
                 detail += f" {width:.1f}-pt zone (to x {sc.w - PAGE_RIGHT:.1f}) at {pt:g} pt"
                 out.append(Fault("header_short_of_edge", role, detail))
         if role == "title" and len(lines) == 1 and pt < TITLE_FULL_PT - EPS:

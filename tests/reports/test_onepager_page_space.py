@@ -1314,6 +1314,14 @@ def test_mutation_a_header_fitted_to_a_narrower_zone_than_its_pages_is_named() -
     lay["title_pt"] = 5.0
     assert oracle._fits(word, 5.0, oracle.TITLE_SET, 930.0)
     assert kinds(lay) == {"header_short_of_edge"}
+    # a word no line holds may also START on a line of its own, short as the line before it is:
+    # WHERE such a word is broken is the layout's own business
+    lay = clean()
+    lay.update(title=f"Report {word}", title_pt=7.0, title_y=14.0, sub_y=46.0)
+    lay["title_lines"] = ["Report", word[:100], word[100:200], word[200:]]
+    assert not oracle._fits(word, 7.0, oracle.TITLE_SET, 930.0)
+    assert oracle._fits(f"Report {word[:100]}", 7.0, oracle.TITLE_SET, 930.0)
+    assert "header_short_of_edge" not in kinds(lay)
 
 
 def test_mutation_a_title_stepped_down_further_than_its_page_forces_is_named() -> None:
