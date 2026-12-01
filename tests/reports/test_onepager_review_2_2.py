@@ -19,9 +19,16 @@ found, and the rule each finding left behind:
    both readings: a Unique-ID reading that draws no row where the plain one draws some is not
    taken, and the sheet says why.
 
-Red-first: every test here was run on 4b37d70c's ``src`` before the fix it pins (the stage note
-S4a-fix-data holds the per-test record); the mutation twins restore the as-found rule in memory
-and name what turns red.
+4. **A sheet whose header is not taken for a Unique-ID header is told so.** Headed "Task Unique
+   ID" or "WBS" in column B, or "End Item" in column C, a Unique-ID list read as nothing and no
+   sentence was about the column — the remedy was only for a sheet with no header row at all.
+   The sheet now names the row read as its header, why it declares no such column, and what
+   the row must read.
+
+Red-first: every test here was run on the ``src`` before the fix it pins — rule 1 on 4b37d70c,
+rules 2 and 3 on 85871bdd, rule 4 on e262a73c (the stage notes S4a-fix-data and S4a1-fix-reader
+hold the per-test records); the mutation twins restore the as-found rule in memory and name
+what turns red.
 """
 
 from __future__ import annotations
@@ -382,6 +389,29 @@ def test_a_unique_id_reading_that_draws_nothing_gives_way_to_the_reading_that_dr
     )
 
 
+def test_a_six_column_list_that_gave_way_is_read_and_stored_as_2_1_read_it() -> None:
+    """The upload reads a sheet whose header declares the column SIX columns wide. When that
+    reading gives way, the plain one reads A to E of the same rows — the status in column E, as
+    2.1 read it — and the document reads the same from its own stored rows again (what a restore
+    does; a 2.1 program restores this record's rows to the same item: probed 2026-12-01)."""
+    doc = _read(
+        (
+            ("Lane", "ID", "Task", "Finish", "Complete", "Notes"),
+            ("A", "T-1", "", "5/1/2027", "Complete", "n1"),
+            ("A", "T-2", "Review", "soon", "", "n2"),
+        )
+    )
+    assert [(i.name, i.finish, i.complete, i.uid) for i in doc.items] == [
+        ("T-1", D(2027, 5, 1), True, "")
+    ]
+    assert (doc.uid_column, doc.status_column) == ("", "E")
+    assert {len(cells) for _n, cells in doc.rows} == {6}
+    again = op.parse_numbered_workbook(
+        {doc.sheet: [(n, list(cells)) for n, cells in doc.rows]}, doc.source, doc.forced_layout
+    )
+    assert again == doc
+
+
 #: The operator's template with two tasks whose NAMES read as dates: "May 2027" (a month) and
 #: "45120" (a whole number in Excel's date-serial range).
 _DATE_NAMED: tuple[_Row, ...] = (
@@ -458,8 +488,14 @@ def test_half_and_half_is_a_unique_id_list_and_the_date_like_rows_are_named() ->
 # ── the seeded fuzz: no sheet LODESTAR 2.1 drew reads as nothing ──────────────────────────────
 
 _A_HEADS = ("Swimlane", "Swimlane Name", "Lane", "Group", "Area")
-_B_HEADS = ("Task", "Activity ID", "ID", "Task ID", "UID", "Unique ID", "Name", "Milestone", "Item")
-_C_HEADS = ("Start", "Date", "", "Actual", "Planned", "Baseline", "Target", "Task", "Name", "Title")
+_B_HEADS = (
+    *("Task", "Activity ID", "ID", "Task ID", "UID", "Unique ID"),
+    *("Name", "Milestone", "Item", "Activity"),
+)
+_C_HEADS = (
+    *("Start", "Date", "", "Actual", "Planned", "Baseline", "Target", "Task", "Name"),
+    *("Forecast", "When", "Description", "Title"),
+)
 _D_HEADS = ("Finish", "Status", "Forecast", "End", "", "Start", "Complete", "Due")
 _E_HEADS = ("Complete", "", "Status", "Finish", "Notes")
 _F_HEADS = ("", "Complete", "Notes")
@@ -481,9 +517,15 @@ _SHAPES: dict[str, tuple[str, ...]] = {
 
 
 def _fuzz_sheets(seed: int, n: int) -> list[tuple[tuple[str, ...], ...]]:
-    """``n`` random sheets — the reviewers' generator (V1-matching, ``fuzz_legacy.py``): every
-    shape of list, most under a header row drawn from headings a real list carries, cells from
-    names, dates, placeholders and status words in any column for the ``mixed`` shape."""
+    """``n`` random sheets — the reviewers' generator (V1-matching, ``fuzz_legacy.py``: the same
+    headings, cell pools, shapes and odds; its cells are strings here, where the reviewer also
+    typed half the all-digit ones as numbers, so a seed does not give the reviewer's sheets):
+    every shape of list, most under a header row drawn from headings a real list carries, cells
+    from names, dates, placeholders and status words in any column for the ``mixed`` shape.
+
+    The reviewer's own run — real workbooks through the upload, read by the 2.1 tree and by this
+    one — is the stage's record (S4a1-fix-reader, 2026-12-01): seeds 7, 20261201 and 99, 6,000
+    sheets each, 0 sheets that 2.1 drew read as nothing."""
     import random
 
     rng = random.Random(seed)
@@ -587,6 +629,36 @@ def test_mutation_a_reader_that_drops_the_column_for_one_dated_name_is_caught(
         test_a_task_whose_name_reads_as_a_date_does_not_cost_the_list_its_unique_ids()
     with pytest.raises(AssertionError):
         test_half_and_half_is_a_unique_id_list_and_the_date_like_rows_are_named()
+
+
+def test_mutation_a_rule_that_counts_a_placeholder_for_a_name_misreads_undecided_starts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the majority rule as first proposed — every FILLED column-C cell counted, a
+    placeholder included. A 2.1 list whose starts are not yet decided ("TBD" on three rows of
+    four) is then a Unique-ID list, and draws an item NAMED "4/1/2027" where 2.1 drew A1010."""
+    real = op._uid_header
+
+    def placeholder_is_a_name(
+        stripped: list[list[str]], numbers: Sequence[int] | None = None
+    ) -> Any:
+        worded = [
+            [*r[:2], "word" if r[2].casefold() in op._NEUTRAL else r[2], *r[3:]]
+            if len(r) > 2
+            else r
+            for r in stripped
+        ]
+        return real(worded, numbers)
+
+    monkeypatch.setattr(op, "_uid_header", placeholder_is_a_name)
+    doc = _read(DRAWN_BY_2_1["starts not yet decided"])
+    assert doc.uid_column == "B" and [i.name for i in doc.items] == ["4/1/2027"]
+    with pytest.raises(AssertionError):
+        test_a_list_2_1_drew_whose_names_are_headed_like_an_id_is_still_drawn(
+            "starts not yet decided", monkeypatch
+        )
+    with pytest.raises(AssertionError):
+        test_a_sheet_with_no_name_in_column_c_is_never_a_unique_id_list()
 
 
 def test_mutation_a_reader_that_takes_a_sheet_with_no_name_for_a_unique_id_list_is_caught(
