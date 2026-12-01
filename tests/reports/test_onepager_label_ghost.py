@@ -224,6 +224,56 @@ def test_review_f2_a_row_that_holds_a_label_holds_no_shape(slide: str) -> None:
     assert not shapes & set(rows), sorted(shapes & set(rows))
 
 
+# ── a date window: the current side beyond its edge ───────────────────────────────────────────
+
+WIN = (D(2027, 1, 1), D(2027, 6, 30))
+_LONG = "A long name that fits neither side nor the gap of its row at all"
+
+
+def _windowed() -> Any:
+    """Three milestones the current list moved OUT of the window — two later, one earlier — and
+    one that stayed: each of the three is drawn as its ghost and a connector to the edge."""
+
+    def pair(name: str, was: dt.date, now: dt.date, row: int) -> tuple[Any, Any]:
+        return op.OnePagerItem("A", name, was, was, row), op.OnePagerItem("A", name, now, now, row)
+
+    rows = [
+        pair("Slips out", D(2027, 5, 1), D(2027, 9, 1), 2),
+        pair("Pulled out", D(2027, 2, 1), D(2026, 11, 1), 3),
+        pair("Stays", D(2027, 3, 1), D(2027, 3, 1), 4),
+        pair(_LONG, D(2027, 6, 1), D(2027, 10, 1), 5),
+    ]
+    doc = oc.compare_onepager_docs(
+        op.OnePagerDoc("p.xlsx", "S", tuple(a for a, _b in rows), (), ()),
+        op.OnePagerDoc("c.xlsx", "S", tuple(b for _a, b in rows), (), ()),
+    )
+    view, omitted = oc.window_compare(doc, WIN)
+    assert not omitted
+    return oc.build_compare_layout(view, D(2027, 3, 15), "T", window=WIN)
+
+
+def test_a_row_whose_current_side_is_beyond_the_window_is_labelled_at_its_connectors_end() -> None:
+    """The label states the CURRENT date of an item that is no longer inside the window: it goes
+    where the connector leaves the slide, not beside the ghost it left (the windowed form of
+    review F1 — on S1's windowed population, 214 such rows, 174 labels stood beside the ghost)."""
+    lay = _windowed()
+    assert faults(lay) == [] and by_kind(advisories(lay)) == {}
+    out = _named(lay, "Slips out")
+    assert out.x0 is None and out.ghost_x0 is not None and out.arrow_x1 == pytest.approx(lay.x1)
+    # between its ghost and the edge the connector runs to, ending 3 pt short of that edge
+    assert (out.label, out.label_anchor) == ("Slips out (9/1/27)", "end") and not out.lines
+    assert out.label_x == pytest.approx(lay.x1 - op.LABEL_GAP)
+    assert _box(out)[0] - (out.ghost_x0 + out.ghost_ms / 2) >= max(op.GHOST_CLEAR, lay.label_pt)
+    # no room between the ghost and the LEFT edge: a row of its own, from that edge
+    back = _named(lay, "Pulled out")
+    assert back.x0 is None and back.arrow_x1 == pytest.approx(lay.x0)
+    assert back.lines == ["Pulled out (11/1/26)"] and back.label_x == pytest.approx(lay.x0 + 1)
+    # too long for the gap: a row of its own that ENDS at the edge the connector runs to
+    long = _named(lay, _LONG)
+    assert long.lines and _box(long)[1] == pytest.approx(lay.x1 - 1)
+    assert _box(long)[0] < long.ghost_x0, "it is wider than ghost-to-edge: under both"
+
+
 # ── place_label, rule by rule ─────────────────────────────────────────────────────────────────
 
 CHART = (100.0, 800.0)
@@ -428,6 +478,17 @@ def test_mutation_the_ghosts_side_taken_again_is_named_by_the_oracle(
     short = [f for f in found if "'Short one (11/1/27)'" in f.detail]
     assert [f.kind for f in short] == ["label_not_by_own_shape"]
     assert "it stands under its PRIOR ghost" in short[0].detail
+    # and under a date window: the three labels of rows whose current side is beyond the edge
+    found = faults(_windowed())
+    assert {f.kind for f in found} == {"label_not_by_own_shape"} and len(found) == 3
+    assert all("3.0 pt from its own PRIOR ghost" in f.detail for f in found)
+    assert (
+        sum(
+            "'Slips out (9/1/27)'" in f.detail or "'Pulled out (11/1/26)'" in f.detail
+            for f in found
+        )
+        == 2
+    )
 
 
 @pytest.mark.parametrize("slide", ["timeline-031", "timeline-081", "compare-008"])

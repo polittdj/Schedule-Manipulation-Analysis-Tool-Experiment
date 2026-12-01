@@ -677,6 +677,32 @@ def test_mutation_a_label_on_rows_of_its_own_under_its_ghost_is_named() -> None:
     assert [f.kind for f in faults(lay)] == ["label_not_by_own_shape"]
 
 
+def test_mutation_under_a_date_window_the_connectors_end_stands_for_the_shape() -> None:
+    """A row whose current side lies beyond a date window's edge is drawn as its ghost and a
+    connector to that edge. The label states where the item now IS: by the connector's end."""
+
+    def out_of_window(**label: Any) -> dict[str, Any]:
+        lay = _slipped_cdr(clean(), 540.0, **label)  # the ghost at 540, the connector to x 821
+        lay["items"][1].update(x0=None, x1=None, milestone=None, arrow_x1=821.0)
+        return lay
+
+    lay = out_of_window(label_x=818.0, label_anchor="end")  # ends 3 pt short of the edge
+    assert faults(lay) == [] and advisories(lay) == []
+    lay = out_of_window(label_x=527.0, label_anchor="end")  # left of the ghost it left
+    (found,) = faults(lay)
+    assert found.kind == "label_not_by_own_shape" and "its own PRIOR ghost" in found.detail
+    lay = out_of_window(label_x=553.0)  # right of the ghost, 200 pt from the edge
+    assert [f.kind for f in faults(lay)] == ["label_not_by_own_shape"]
+    # on a row of its own: under the connector's last em, not under the ghost
+    own = {"lines": ["CDR (9/25/27)"], "label_y": 250.0}
+    assert faults(out_of_window(label_x=754.0, **own)) == []  # its box ends 820, 1 pt inside
+    (found,) = faults(out_of_window(label_x=530.0, **own))
+    assert "from its connector end" in found.detail and "under its PRIOR ghost" in found.detail
+    # a REMOVED row has no connector: its ghost IS its shape (clean()'s fourth item, unchanged)
+    lay = out_of_window(label_x=818.0, label_anchor="end")
+    assert lay["items"][3]["arrow_x0"] is None and lay["items"][3]["x0"] is None
+
+
 def test_mutation_a_shape_at_the_height_of_anothers_label_row_is_named() -> None:
     """Review of 2026-12-01: a label's own rows hold no shape of another item — a label 80 pt
     from a foreign diamond on ITS row intersects nothing and still reads as that diamond's."""

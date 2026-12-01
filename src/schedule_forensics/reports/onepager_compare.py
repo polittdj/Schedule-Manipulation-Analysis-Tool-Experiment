@@ -1566,6 +1566,14 @@ def build_compare_layout(
                 arrow_ends = _arrow(r, x0)
                 if window is not None and arrow_ends is not None:
                     ext.append((min(arrow_ends), max(arrow_ends)))
+                    if cur is None:
+                        # the CURRENT side lies beyond the window's edge: the connector's cut end
+                        # stands for it — the label goes there, not beside the ghost it left
+                        own = (arrow_ends[1], arrow_ends[1])
+                        if ghost is not None and ext[0][1] < own[0]:
+                            gap = (ext[0][1], own[0])
+                        elif ghost is not None and ext[0][0] > own[1]:
+                            gap = (own[1], ext[0][0])
                 shaft: tuple[float, float] | None = None
                 if arrow_ends is not None:
                     if not shaft_clear:

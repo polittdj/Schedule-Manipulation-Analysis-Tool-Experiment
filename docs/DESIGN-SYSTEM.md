@@ -248,7 +248,11 @@ bar, `Name (m/d/yy)` for a diamond — and **no variance run**: how far an item 
 the **CHANGE SUMMARY** column and the change log, not decoration beside a shape (a risk row keeps
 its impact; it is a statement about the risk, not a delta). (3) **nothing leaves the slide and no
 text sits on another text or on a foreign shape**: a label goes right of its shape, left of it,
-inside its bar, or on rows of its own under it (`lines`, `label_y`); the title and subtitle step
+inside its bar, or on rows of its own under it (`lines`, `label_y`) — and it is always read as
+ITS shape's: on the Compare slide it is placed by the CURRENT shape and never beside or under the
+PRIOR ghost (a side of the row that the ghost ends is not taken; between ghost and shape only
+when the gap holds it clear of the ghost and the move's connector clears it), and a row that
+holds a label on rows of its own holds no shape; the title and subtitle step
 down and wrap (`title_lines`, `subtitle_lines`); the legend takes the rows it needs; a list past
 capacity leaves its LAST rows off, BY NAME (`left_off` — a warning notice of its own on the page,
 never filed under "Read with an assumption", and the deck's notes / the PDF's page after the

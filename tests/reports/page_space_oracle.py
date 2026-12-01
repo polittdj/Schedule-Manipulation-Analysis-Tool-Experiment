@@ -41,9 +41,11 @@ ghost is NOT the label's own shape:
   is its own CURRENT shape (bar, diamond or triangle). The check that says "complete" and a
   NEW / REMOVED tag belong to the label's run — a check between the text and the shape is not a
   gap, and a check that leads the text to the ghost's side does not make that side its own. Its
-  own PRIOR ghost nearer than that is a fault, and so is another item's shape. A row with no
-  current shape on the slide (a REMOVED row; a current side outside a date window) has only its
-  ghost, which is then its shape.
+  own PRIOR ghost nearer than that is a fault, and so is another item's shape. A REMOVED row
+  has no current shape: its ghost is then its shape. A row whose current side lies OUTSIDE A
+  DATE WINDOW has none on the slide either, but a connector runs from its ghost to the window's
+  edge — the item is now beyond that edge, and the connector's far END (its last em, where the
+  head is) stands for its shape.
   A label on ROWS OF ITS OWN stands UNDER that shape: the two share x. Such a
   label is START-anchored by every painter and may be set in a wider face than LODESTAR's (the
   PDF's Helvetica runs up to ~6 % wider on capitals), so one held to the chart's right edge ends
@@ -236,6 +238,8 @@ class Scene:
     #: the data-date line (x, y0, y1) and the spans where the layout says it is broken
     today: tuple[float, float, float] | None = None
     today_gaps: list[tuple[float, float]] = field(default_factory=list)
+    #: per moved item: its connector's ``(tail x, head x)`` — the head is where the item now is
+    moved_to: dict[str, tuple[float, float]] = field(default_factory=dict)
     #: per link: shaft segments and the head's bounding box, as (owner, x0, y0, x1, y1)
     shafts: list[tuple[str, float, float, float, float]] = field(default_factory=list)
     heads: list[tuple[str, float, float, float, float]] = field(default_factory=list)
@@ -437,6 +441,7 @@ def scene(
             b.glyph("connector", owner, ax0, ay - MOVE_W / 2, ax1, ay + MOVE_W / 2)
             back = ax1 - head if ax1 >= ax0 else ax1 + head
             b.glyph("connector", owner, back, ay - head / 2, ax1, ay + head / 2)
+            sc.moved_to[owner] = (float(ax0), ax1)
         px0 = _get(p, "x0")
         if px0 is not None:
             if risk or _get(p, "milestone"):
@@ -806,7 +811,12 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
             continue
         mine = of.get(owner, [])
         ghosts = [g for g in mine if g.kind == "ghost"]
-        body = [g for g in mine if g.kind in ITEM_KINDS] or ghosts  # no current shape: its ghost
+        body = [g for g in mine if g.kind in ITEM_KINDS]
+        if not body and owner in sc.moved_to:  # beyond a window's edge: its connector's far end
+            tail, tip = sc.moved_to[owner]
+            em = boxes[0].pt if tip >= tail else -boxes[0].pt
+            body = [Glyph("connector end", owner, min(tip, tip - em), 0.0, max(tip, tip - em), 0.0)]
+        body = body or ghosts  # a REMOVED row: its ghost is its shape
         if not body:
             continue
         if owner in own_rows:
@@ -845,7 +855,8 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
             if (g.kind in (*ITEM_KINDS, "ghost") or (g.kind == "check" and g.owner != owner))
             and min(y1, g.y1) - max(y0, g.y0) > EPS
         ]
-        near = min((_gap(x0, x1, g.x0, g.x1) for g in level if g in body), default=None)
+        at = body if body[0].kind == "connector end" else [g for g in level if g in body]
+        near = min((_gap(x0, x1, g.x0, g.x1) for g in at), default=None)
         others = [(_gap(x0, x1, g.x0, g.x1), g) for g in level if g not in body]
         if near is None or not others:
             continue
