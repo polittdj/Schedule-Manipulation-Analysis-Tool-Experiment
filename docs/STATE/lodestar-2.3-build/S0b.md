@@ -249,6 +249,8 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
 | `tests/lodestar/test_lodestar_page_space_browser.py` | 31 passed | 223.7 s |
 | `tests/web/test_onepager_page_space_browser.py` | 26 passed | 227.5 s |
 | `tests/test_state_docs.py`, `tests/guards/test_precommit_blocklist.py`, `tests/test_standing_rules.py` | 110 passed | 23.5 s |
+| `tests/guards` and `tests/audit` whole (31 files, one process - run after the last commit of an instrument: does a new test module or a `.py` under `docs/` trip a census?) | 434 passed, 2 skipped and 106 xfailed (none of them mine: two loopback URL parameters, the audit's own xfails) | 210.9 s |
+| `tests/test_windowless_subprocess.py`, `tests/ai/test_txlog_law1.py` (the subprocess census reads `src/` only: `check_instruments.py` is outside it) | 9 passed | 2.7 s |
 
 The seven modules other than mine were run on page_space_oracle `40f038a6`, which has not changed since; none of them
 imports `deck_oracle`. Statics on the files I touched: `ruff check` and `ruff format --check` clean. No file under
