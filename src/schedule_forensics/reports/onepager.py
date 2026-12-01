@@ -192,6 +192,18 @@ def uid_text(cell: str) -> str:
     return t
 
 
+def read_uid(cell: str) -> str:
+    """A Unique-ID cell read AS AN ID: :func:`uid_text`'s form — or ``""`` when the cell names
+    no task: blank, one of the placeholders this reader knows (:data:`_NEUTRAL` — ``N/A``,
+    ``TBD``, a dash, ``?``), or an Excel error value (``#N/A`` where a lookup failed, ``#REF!``
+    — anything that starts with ``#``). Such a cell is the SAME text on unrelated rows, so read
+    as an id it would make one task of two (the review of 2026-12-01: a failed lookup in each
+    list drew a 203-day slip between two tasks that share nothing). The row is named in the
+    sheet's notes and followed by its swimlane and name, exactly as a blank cell is."""
+    t = uid_text(cell)
+    return "" if t.casefold() in _NEUTRAL or t.startswith("#") else t
+
+
 def uid_key(uid: str) -> str:
     """The form two Unique IDs are COMPARED in (never printed): :func:`uid_text`'s, then folded
     as a name is — typographic twins, whitespace collapsed, case — and an all-digit id without
@@ -433,9 +445,10 @@ class OnePagerItem:
     has no status column at all — which is not the same as ``False``, "the sheet says it is not
     complete". ``key`` is the item's stable identity for logic links (:func:`item_keys`); empty
     on an item built outside a parsed document, where the layout derives it on demand. ``uid`` is
-    the row's Unique ID as the sheet gives it (:func:`uid_text`; ``""`` — the sheet has no such
-    column, or the cell is blank). It is what the sheet SAYS, kept even when it repeats: whether
-    it identifies the row is :func:`usable_uids`' to say, never this field's truthiness."""
+    the row's Unique ID as the sheet gives it (:func:`read_uid`; ``""`` — the sheet has no such
+    column, or the cell is blank or holds a placeholder or an error value). It is what the sheet
+    SAYS, kept even when it repeats: whether it identifies the row is :func:`usable_uids`' to
+    say, never this field's truthiness."""
 
     lane: str
     name: str
@@ -937,15 +950,18 @@ def read_sheet(
     A sheet whose header declares a Unique-ID column in B (:func:`_uid_header`, ADR-0545) is read
     with that column LIFTED OUT: what is left is a list without the column, cell for cell, and
     goes through the very same reading — only the letters its sentences name move one to the
-    right, and every item takes its row's id (:func:`uid_text`)."""
+    right, and every item takes its row's id (:func:`read_uid`: a placeholder is no id)."""
     if numbers is not None and len(numbers) != len(rows):
         raise ValueError("one row number per row")
     stripped = [[c.strip() for c in row] for row in rows]
     uid_at, uid_note = _uid_header(stripped, numbers)
     uids: list[str] = []
     cols = _COLS
+    not_ids: dict[int, str] = {}  # row index -> a column-B cell that is no id (a placeholder)
     if uid_at is not None:
-        uids = [uid_text(row[1]) if len(row) > 1 else "" for row in stripped]
+        id_cells = [row[1] if len(row) > 1 else "" for row in stripped]
+        uids = [read_uid(cell) for cell in id_cells]
+        not_ids = {k: cell for k, cell in enumerate(id_cells) if cell and not uids[k]}
         stripped = [[*row[:1], *row[2:]] for row in stripped]
         cols = _UID_COLS
     # the header is looked for on the first row with content in A to C — a note typed alone in
@@ -983,6 +999,7 @@ def read_sheet(
     items: list[OnePagerItem] = []
     notes: list[str] = []
     unread: dict[str, list[int]] = {}
+    stray: dict[int, str] = {}  # Excel row of an item read -> its column-B placeholder
     lane = ""
     for k, row in enumerate(stripped):
         i = numbers[k] if numbers is not None else k + 1
@@ -1026,10 +1043,12 @@ def read_sheet(
             if not recognised:
                 unread.setdefault(status, []).append(i)
         uid = uids[k] if uids else ""
+        if k in not_ids:
+            stray[i] = not_ids[k]
         items.append(OnePagerItem(lane, b, start, finish, i, complete, "", uid))
     sheet_notes = [uid_note] if uid_note else []
     if uid_at is not None:
-        sheet_notes += _uid_notes(items, [*rows[uid_at], "", ""][1].strip())
+        sheet_notes += _uid_notes(items, [*rows[uid_at], "", ""][1].strip(), stray)
     elif header is None and content and not items and _uid_shaped(stripped, content):
         sheet_notes.append(UID_REMEDY)
     notes[:0] = sheet_notes
@@ -1050,21 +1069,32 @@ def read_sheet(
     )
 
 
-def _uid_notes(items: Sequence[OnePagerItem], head: str) -> list[str]:
+def _uid_notes(
+    items: Sequence[OnePagerItem], head: str, stray: Mapping[int, str] | None = None
+) -> list[str]:
     """What a list WITH the Unique-ID column says about the ids it read (ADR-0545): the rows
-    whose cell is blank, in ONE note, and every id that sits on two different rows — both by row
-    number, because such a row is followed by its swimlane and name (:func:`usable_uids`)."""
+    whose cell is blank, in ONE note; the rows whose cell holds a placeholder or an error value
+    (``stray``: Excel row -> the cell, :func:`read_uid`), in one note that quotes what they hold;
+    and every id that sits on two different rows — both by row number, because such a row is
+    followed by its swimlane and name (:func:`usable_uids`)."""
     if not items:
         return []
-    blank = [it.row for it in items if not it.uid]
-    if len(blank) == len(items):
-        return [
+    stray = stray or {}
+    out: list[str] = []
+    blank = [it.row for it in items if not it.uid and it.row not in stray]
+    if all(not it.uid for it in items):
+        out.append(
             f"column B is headed “{head}” but holds no Unique ID on any row read — every row is "
             "followed by its swimlane and name"
-        ]
-    out: list[str] = []
-    if blank:
+        )
+    elif blank:
         out.append(f"{_rows_text(blank)}: no Unique ID in column B — followed by swimlane and name")
+    if stray:
+        held = ", ".join(f"“{v}”" for v in dict.fromkeys(stray.values()))
+        out.append(
+            f"{_rows_text(list(stray))}: column B holds {held} — a placeholder or an error "
+            "value, not a Unique ID; followed by swimlane and name"
+        )
     usable = usable_uids(items)
     repeated: dict[str, list[OnePagerItem]] = {}
     for it in items:
