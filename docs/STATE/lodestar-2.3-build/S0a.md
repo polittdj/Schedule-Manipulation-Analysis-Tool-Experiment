@@ -217,6 +217,18 @@ KNOWN LIMITS of the six rules (stated, not hidden):
 - No rule names a legend wrapped short of its page's edge.
 - R1 cannot run without an `Expect`: a caller that judges with no expectation is not told which page was wanted.
 
+### 19:27–19:32 after the run: the doc guards, the 2.2 oracle on the hand-built twins, one comment corrected
+- `python -m pytest tests/test_state_docs.py tests/guards/test_precommit_blocklist.py -q` (they read the docs tree
+  this notes file is in) -> 103 passed in 24.8 s.
+- The hand-built reds seen GREEN under the 2.2 oracle first (loaded from the pristine copy, same dicts): the "only w and
+  h" twins (Compare and Timeline) -> `[]`; the 11 x 17 twin with `x1` left at 821 -> `[]`; `clean()` without `w` ->
+  `[]`; `clean()` without `label_pt` -> `[]`. The new oracle: `content_right` + `legend_not_at_foot`;
+  `chart_meets_summary`; `field_missing [w]`; `field_missing [label_pt]`.
+- QC-2 on my own comments: every number quoted in a comment of the new tests re-computed. ONE was wrong — "Program
+  review is 115 pt of a 930-pt zone" (it is 72.0 pt at 9 pt in the widest face; 120.0 at 15 pt) — corrected. A
+  comment-only change; the file re-run on it: **225 passed, 68 skipped in 62.33 s** (the proof table's 56.57 s is the
+  run before the comment; run-to-run the file takes 57–62 s, as it did before the stage: 60.32 s).
+
 ## HAND-OVER (what the stages after S0a must know)
 
 ### What exists now (`tests/reports/page_space_oracle.py`)

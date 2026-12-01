@@ -1295,7 +1295,7 @@ def test_mutation_a_header_fitted_to_a_narrower_zone_than_its_pages_is_named() -
     """R6. The header zone runs from the name column's left edge to the content's right edge
     (930 pt on the 16:9 page, 1,194 on 11 x 17): a line breaks only where the next word would
     pass that edge, in every face a painter sets it in at that painter's scale."""
-    lay = clean()  # a break nothing forced: "Program review" is 115 pt of a 930-pt zone
+    lay = clean()  # a break nothing forced: "Program review" is 72 pt of a 930-pt zone
     lay.update(title_lines=["Program", "review"], title_pt=9.0, sub_y=44.0)
     (found,) = faults(lay, expect=EXPECT)
     assert (found.kind, found.where) == ("header_short_of_edge", "title")
