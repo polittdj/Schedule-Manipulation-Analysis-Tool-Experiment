@@ -158,3 +158,39 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
   flagged "(continued)") are now `log_group`, and `pointer_wrong` is left to what the row counts (N, `more`, the slides).
   Twins: `a_first_group_row_that_does_not_name_its_swimlane`, `..._that_says_continued`, `..._flagged_as_a_continuation`.
   The 8 group mutants: 8 red, 0 holes. `pytest tests/reports/test_onepager_deck.py` -> **149 passed, 1 skipped, 12.7 s**.
+- 21:08 checkpoint c9e3a4ed (pushed). 21:09–21:21 THE TESTS I COULD HAVE BROKEN, by file, one pytest process at a time,
+  on the instruments as committed (page_space_oracle sha256 `40f038a6`, unchanged since run v2):
+  | command (`python -m pytest <file> -q -p no:cacheprovider`) | result | runtime |
+  |---|---|---|
+  | `tests/reports/test_onepager_deck.py` (mine) | 149 passed, 1 skipped (the S2b line) | 12.7 s |
+  | `tests/reports/test_onepager_page_space.py` (S0a's; the oracle it uses is mine now) | 229 passed, 72 skipped (S0a's S1b line) | 58.8 s (S0a: 59–64 s) |
+  | `tests/reports/test_onepager_layout_rules.py test_onepager_legend_caption.py test_onepager_label_ghost.py test_onepager_label_drop.py test_onepager_log_counts.py test_onepager_painters.py` | 190 passed | 84.4 s |
+  | `tests/reports/test_onepager_painters_render.py` | 33 passed | 13.6 s |
+  | `tests/test_state_docs.py tests/guards/test_precommit_blocklist.py tests/test_standing_rules.py` | 110 passed | 23.5 s |
+  | `tests/lodestar/test_lodestar_glyph_table_browser.py` (one browser) | 19 passed | 59.2 s |
+  | `tests/lodestar/test_lodestar_page_space_browser.py` | 31 passed | 223.7 s |
+  | `tests/web/test_onepager_page_space_browser.py` | 26 passed (1 third-party deprecation warning) | 227.5 s |
+- 21:22 THE DECK RULES ON THE PRISTINE POPULATION (the stage row's "rows 36") - no layout draws a deck, so each one-slide
+  2.2 layout is DRESSED as the one-slide deck 2.3 would hand over for it (kind, slide 1 of 1, no marks, every band a whole
+  swimlane) and judged by `deck_oracle.judge` with what the CASE asks (rows, risks, links, the whole change log):
+  `PYTHONPATH=pristine23/src:<repo>/tests python build23/S0b/probes/red_deck_rules.py build23/S0b/dumps/pristine_16x9.jsonl.gz`
+  (4.9 s, log `out/red_deck_rules_v1.txt`):
+  * `row_missing` **36 slides (18 T + 18 C): 682 = 679 rows + 3 risks** - the contract's "36 slides, 682 rows" EXACTLY.
+  * `rows_too_close` 123 slides (50 T + 73 C), 1,584 faults - EVERY one at a label under 7 pt (row_h / label 1.06 to
+    1.48); **0 on the 379 lists 2.2 draws at 7 pt or more** (the pair holds on every slide S2b must leave equal to 2.2's).
+  * `change_missing` 6,150 on 322 Compare slides and `counts_not_once` 2,672 on 324 (a 2.2 box states none of the fields).
+  * through the deck judge the slide rules give the SAME counts as by themselves: chips 1,259 on 40 slides, year 8,
+    change_not_shown 3,454 (= 782 + 2,672) on 324, text_under_floor on 648.
+  * NOT ONE fault of `lane_identity`, `chip_colour`, `squeeze_needed`, `label_size_differs`, `field_missing`,
+    `page_size_differs` or any link rule - and they had something to judge: 165 links in 59 cases (160 drawn whole,
+    5 noted), 4,097 chips (each its band's colour), 5,356 bands.
+- 21:24 IS THE TIGHT COUNT'S MODEL OF A BAND TRUE OF REAL SLIDES? `probes/band_model.py` on the same dump
+  (log `out/band_model_v1.txt`): the bands as drawn fill the lanes zone on 648 of 648 (sum of heights + 2-pt gaps);
+  5,356 of 5,356 bands are `rows x row_h + 5`; none is shorter than its name block as the oracle counts it
+  (`lines x 1.2 x name_pt + 1`); and on the 379 slides at the pair the bands at 1.5 x label never need more than the
+  zone they are drawn in (room >= 0 on 379 of 379).
+- 21:26 MUTATION RUN v4 started on the instruments as they stand (deck_oracle `996ef878`, page_space_oracle `40f038a6`,
+  test file `694ffc0d`; the runner now works from a SNAPSHOT taken at its start): **275 mutants = 158 hand-written +
+  a CENSUS of 117 - every place either oracle raises one of my faults (96 sites of deck_oracle.py, 21 of the 2.3 rules
+  in page_space_oracle.py), silenced ONE AT A TIME.** A smoke run of four census mutants already found 2 holes (an
+  empty deck; a slide that is neither 'list' nor 'log' - both `field_missing` sites with no twin).

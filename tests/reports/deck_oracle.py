@@ -43,7 +43,9 @@ THE RULES (:data:`DECK_KINDS`), in the order of the contract's list "Every deck"
   true (N, and the slide THIS MODULE finds the group on); the counts are stated once.
 * ``log_cell`` / ``log_rows`` / ``log_group`` — a change-log slide's table: every pre-wrapped
   line inside its cell in every face, rows inside the table's zone and clear of each other,
-  every entry under a group row of its own swimlane, no group row last in a block.
+  every entry under a group row of its own swimlane, no group row last in a block; a
+  swimlane's first group row spells its name and is not "(continued)", every later one is
+  (what a first group row COUNTS — N, the slides — is ``pointer_wrong``'s).
 * ``squeeze_needed`` — no slide needs a painter's squeeze: no text is wider than the width
   the layout reserved for it (the page oracle's ``reserve_short`` / ``inside_overflow``).
 * ``rows_too_close`` — the floor is a PAIR: rows at least 1.5 x the label size apart.
@@ -51,7 +53,8 @@ THE RULES (:data:`DECK_KINDS`), in the order of the contract's list "Every deck"
   k+1 fits the room slide k has left at 1.5 x L, and no next row group of a split swimlane
   fits the room before it. Judged to ONE ROW (:func:`_tight`: the oracle sees the rows as
   DRAWN, the planner fits them at 1.5 x L — a slide is named only when the next unit and a
-  further row fit).
+  further row fit), and from the swimlanes' own identity: which unit begins a slide is never
+  read from ``lanes[].part`` / ``.more``, so the count is judged before a band says them.
 * ``count_not_minimal`` / ``label_not_largest`` / ``column_not_narrowest`` / ``pin_not_kept``
   / ``floor_plan_faulty`` — the count, over the ladder (:func:`minimal_faults`): the planner
   pinned at every label size and name column, EACH PINNED DECK JUDGED BY THE RULES ABOVE,
