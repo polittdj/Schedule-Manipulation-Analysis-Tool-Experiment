@@ -258,8 +258,10 @@ def load_list(
     st: OnePagerSession, filename: str | None, data: bytes, *, max_bytes: int, layout: str = "auto"
 ) -> None:
     """Parse the list into the session with a one-shot summary. A bad workbook, an over-cap
-    upload or a list with no usable rows is reported by name, never silently. The operator's
-    logic links are KEPT (a re-uploaded list keeps every link whose items it still holds)."""
+    upload or a list with no usable rows is reported by name, never silently — and so is a file
+    name cut at the cap (:func:`name_cut_notice`; the Compare slots and the risk register say
+    it the same way). The operator's logic links are KEPT (a re-uploaded list keeps every link
+    whose items it still holds)."""
     parsed = read_list(data, filename, max_bytes=max_bytes, layout=layout)
     if isinstance(parsed, str):
         st.onepager_msg, st.onepager_is_error = parsed, True
