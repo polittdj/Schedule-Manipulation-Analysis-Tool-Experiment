@@ -986,3 +986,164 @@ def test_mutation_an_inside_label_sized_for_the_regular_face_needs_the_squeeze()
     assert wider
     names = _squeezed(_pdf(replace(lay, items=short)))
     assert sorted(names) == sorted(f"Label: {name}" for name in wider)
+
+
+# ── the year label where the LAYOUT put it; the legend's note where an export says things ─────
+# (ADR-0545, review of 2026-12-01 — V2's F3 and F4)
+
+
+def _midyear(kind: str) -> Any:
+    """Three rows inside 2027 with the data date in the middle of the year: the layout moves
+    the year label aside (``years[].label_x``), clear of the data-date marker."""
+    D = dt.date
+    items = [
+        op.OnePagerItem("Ops", "Kickoff", D(2027, 1, 4), D(2027, 1, 4), 2),
+        op.OnePagerItem("Ops", "Closeout", D(2027, 12, 28), D(2027, 12, 28), 3),
+        op.OnePagerItem("Ops", "Mid work", D(2027, 5, 1), D(2027, 8, 1), 4),
+    ]
+    if kind == "timeline":
+        return op.build_layout(items, D(2027, 7, 2), "T")
+    doc = op.OnePagerDoc("list.xlsx", "S", tuple(op.keyed(items)), (), ())
+    return oc.build_compare_layout(oc.compare_onepager_docs(doc, doc), D(2027, 7, 2), "T")
+
+
+def _year_centres(lay: Any) -> tuple[float, float]:
+    """Where the deck and the PDF centre the label of the slide's one year band."""
+    (band,) = lay.years
+    x, _y, w, _h = _box(_one(_deck(lay), f"Year {band.label}"))
+    ((text, left, _base, size, _sq),) = _block(_stream(_pdf(lay)), f"Year {band.label}")
+    assert (text, size) == (band.label, 8.0)
+    return x + w / 2, left + pdf_mod.text_width(band.label, 8.0, True) / 2
+
+
+@pytest.mark.parametrize("kind", ["timeline", "compare"])
+def test_both_exporters_centre_a_year_label_where_the_layout_put_it(kind: str) -> None:
+    lay = _midyear(kind)
+    (band,) = lay.years
+    middle = (band.x0 + band.x1) / 2
+    assert band.label_x is not None and abs(band.label_x - middle) > 10  # it WAS moved
+    assert abs(band.label_x - lay.today_x) == pytest.approx(15.0)
+    deck, pdf = _year_centres(lay)
+    assert deck == _pt(band.label_x) and pdf == _pt(band.label_x, 0.01)
+    # a band the layout gives no label has none in either file
+    bare = replace(lay, years=[replace(band, label_x=None)])
+    assert _named(_deck(bare), f"Year {band.label}") == []
+    assert _blocks(_stream(_pdf(bare)), f"Year {band.label}") == []
+    # and a label the layout left in the middle is where it always was (the whole band's box)
+    centred = replace(lay, years=[replace(band, label_x=middle)])
+    assert _box(_one(_deck(centred), f"Year {band.label}"))[::2] == (
+        _pt(band.x0),
+        _pt(band.x1 - band.x0),
+    )
+
+
+@pytest.mark.parametrize("kind", ["timeline", "compare"])
+def test_mutation_an_exporter_that_centres_the_year_in_its_band_is_named(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MUTATION: both exporters place the year label by their old rule — the band's middle,
+    in any band wider than 18 pt — whatever the layout says. The same measurement finds the
+    label back under the data-date line."""
+
+    def old_rule(band: Any) -> tuple[float, float] | None:
+        return (band.x0, band.x1 - band.x0) if band.x1 - band.x0 > 18 else None
+
+    monkeypatch.setattr(pp, "year_label_box", old_rule)
+    monkeypatch.setattr(pdf_mod, "year_label_box", old_rule)
+    lay = _midyear(kind)
+    (band,) = lay.years
+    deck, pdf = _year_centres(lay)
+    middle = (band.x0 + band.x1) / 2
+    assert deck == _pt(middle) and pdf == _pt(middle, 0.01)
+    assert abs(deck - band.label_x) > 10 and abs(deck - lay.today_x) < 15.0
+
+
+def _thirty_four_lanes(kind: str) -> Any:
+    """34 swimlanes of two rows — in every second one the two overlap, so it needs both: the
+    slide holds them all only because its legend gives up the swimlane colour chips (with them
+    it draws 32), and says so (``legend_note``)."""
+    start = dt.date(2027, 2, 1)
+
+    def day(i: int, j: int) -> dt.date:
+        return start + dt.timedelta(days=37 * i % 200 + (0 if i % 2 == 0 else 400) * j)
+
+    items = [
+        op.OnePagerItem(
+            f"Lane {i:02d} Integration and Verification",
+            f"Deliverable {i}.{j}",
+            day(i, j),
+            day(i, j) + dt.timedelta(days=30),
+            2 * i + j + 2,
+        )
+        for i in range(34)
+        for j in range(2)
+    ]
+    today = dt.date(2027, 9, 1)
+    if kind == "timeline":
+        return op.build_layout(items, today, "T")
+    doc = op.OnePagerDoc("list.xlsx", "S", tuple(op.keyed(items)), (), ())
+    return oc.build_compare_layout(oc.compare_onepager_docs(doc, doc), today, "T")
+
+
+@pytest.mark.parametrize("kind", ["timeline", "compare"])
+def test_a_legend_that_gave_up_its_chips_is_said_in_the_decks_notes_and_the_pdfs_text(
+    kind: str,
+) -> None:
+    lay = _thirty_four_lanes(kind)
+    assert len(lay.lanes) == 34 and lay.left_off == [] and lay.legend_note
+    assert not [e for e in lay.legend if e.kind == "lane"]
+    # the deck: a notes page whose one paragraph is the sentence
+    parts = _parts(_deck(lay))
+    assert _paras(ET.fromstring(parts["ppt/notesSlides/notesSlide1.xml"])) == [lay.legend_note]
+    assert not _named(_deck(lay), "Legend: Lane 00 Integration and Verification")
+    # the PDF: a page after the slide, under a heading of its own, the sentence whole
+    data = _pdf(lay)
+    assert b"/Type /Pages /Kids [3 0 R 9 0 R] /Count 2 >>" in data
+    annex = _stream(data, 10)
+    assert [t for t, *_r in _block(annex, "Left off: heading")] == ["About this slide"]
+    said = " ".join(t for block in _blocks(annex, "Left off: row") for t, *_r in block)
+    assert said == _as_pdf(lay.legend_note)
+    assert [t for t, *_r in _block(annex, "CUI marking (top)")] == [MARKING]
+
+
+def test_with_rows_left_off_the_sentence_closes_the_paragraph_that_counts_them() -> None:
+    D = dt.date
+    items = [
+        op.OnePagerItem(
+            f"Swimlane number {i:02d} with a long descriptive name",
+            f"Item {i:02d}",
+            D(2027, 1, 4),
+            D(2027, 2, 4),
+            i + 2,
+        )
+        for i in range(60)
+    ]
+    lay = op.build_layout(items, D(2027, 9, 1), "T")
+    assert lay.left_off and lay.legend_note
+    said = _paras(ET.fromstring(_parts(_deck(lay))["ppt/notesSlides/notesSlide1.xml"]))
+    assert said[0].startswith(f"{len(lay.left_off)} rows are left off this slide")
+    assert said[0].endswith(lay.legend_note) and said[1:] == lay.left_off
+    annex = _stream(_pdf(lay), 10)
+    assert [t for t, *_r in _block(annex, "Left off: heading")] == ["Rows left off the slide"]
+    text = " ".join(t for block in _blocks(annex, "Left off: row") for t, *_r in block)
+    assert _as_pdf(lay.legend_note) in text and _as_pdf(f"1. {lay.left_off[0]}") in text
+
+
+def test_mutation_an_exporter_that_says_only_the_rows_drops_the_legends_note(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: ``left_off_text`` as it was — the rows, or nothing. A slide that drew every
+    row by leaving the chips out then says so nowhere in either file."""
+
+    def rows_only(lay: Any) -> list[str]:
+        return (
+            [f"{len(lay.left_off)} rows are left off this slide.", *lay.left_off]
+            if lay.left_off
+            else []
+        )
+
+    monkeypatch.setattr(pp, "left_off_text", rows_only)
+    monkeypatch.setattr(pdf_mod, "left_off_text", rows_only)
+    lay = _thirty_four_lanes("timeline")
+    assert "ppt/notesSlides/notesSlide1.xml" not in _parts(_deck(lay))
+    assert b"/Count 1 >>" in _pdf(lay)
