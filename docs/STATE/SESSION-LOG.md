@@ -20497,3 +20497,57 @@ commit, not a rebase. The resolution:
   The pin is re-derived by version, with a rule test and two mutants red by name on the container's 24.2.7.2;
   `main`'s tree under 26.2 is NOT measured. A fourth container restart came at ~11:45Z, with the tree clean
   and everything pushed: nothing lost.
+
+## 2026-12-01 (b) — What LibreOffice does to a deck is said by version; LODESTAR 2.2.1 (ADR-0546 · v1.0.301)
+
+- **Branch / base.** `claude/brave-babbage-9b376k`, cut from `main` @ `88fd0cf8` (834 commits; no pull request
+  open at the start). A fix session beside the AUDIT-2026-09-23 campaign: `tests/audit` untouched.
+- **#735 recorded (the kickoff asked for it in the next work commit, not a docs-only pull request).**
+  ADR-0545 squash-merged as `88fd0cf8` on 2026-12-01 13:28:53Z; squash tree `3089d725` = the green head
+  `74ecd144`'s tree. `main`'s own CI run #2059 (46656776177): `cui-guard`, `floor`, `browser`, `test (3.11)`,
+  `test (3.13)`, `check` all success — the `browser` job on Ubuntu 26.04 / LibreOffice 26.2.7.3: 769 passed,
+  2 xfailed; the LibreOffice module 5 passed. Installer-smoke #858 (46656775002): `linux`, `windows` success.
+  The previous entry's "`main`'s tree under 26.2 is NOT measured" is answered by that run: measured, green.
+- **The task (ADR-0545's open item 18).** The studio's Restore help and `lodestar/README.md` said LibreOffice's
+  export "keeps the record and drops the alt text" — the measurement of 24.2 said as if it were LibreOffice.
+  Both now carry one sentence, every clause versioned: "LibreOffice's export, measured in versions 24.2 and
+  26.2, kept the record in both; 24.2 dropped the alt text and 26.2 kept it"
+  (`web/lodestar_studio.LIBREOFFICE_MEASURED`).
+- **Premises re-verified before the first edit (QC-2), none taken from the handoff.** The job logs of runs
+  36895548857 (24.2.7, `set()` for 5 records), 46635517998 and 46641128114 (26.2.7.3, 5 of 5; the record's
+  bytes equal); a scratch probe on the container's LibreOffice 24.2.7.2 over the product's own Timeline and
+  Compare exports — record byte-equal, every alt text gone (the Title's too), restore equal to the exported
+  session in 12 of 12 fields; restore's order proved by tampering (alt text changed with the record intact:
+  nothing moves; record stripped: the tamper comes back).
+- **What the plan attack found (QC-3).** The task's "three assertions" were two assertions and a mutant (2.1's
+  fine print, quoted faithfully — checked against `64643f37`); "one sentence" was also three false developer
+  docstrings (`reports/pptx.py` × 2, `reports/pptx_read.py`); "bump the package version" left LODESTAR's own
+  number on changed bytes — put to the operator, who ruled **2.2.1**; and the lead's own prediction of how the
+  new twins would fail on the old tree was wrong for two of three (written as observed).
+- **Tests, red first.** `tests/lodestar/test_lodestar_surface_uid.py`: the two in-place assertions re-derived;
+  a census (everything said of LibreOffice must BE the measured sentence — five places, once each); the
+  versions read from the interop module's pins and checked against its rule; the 2.1 mutant gains an
+  assertion; three new twins. On `main`'s wording 6 failed / 20 passed; reworded 26 passed (22 → 26 tests).
+  Version pins (that module and `test_lodestar_launch.py`): 2 failed / 29 passed at 2.2.0, 31 passed at 2.2.1.
+  A consistent swap of the versions in program, README and test is caught only by the interop rule.
+- **Rendered.** The shipped archive started with `--no-browser`, both studio pages in Chromium at 1440 and
+  1024 px: the sentence in the Restore fine print, 11 lines, no overflow, no page error; LODESTAR 2.2.1 on the
+  launch page and in the banner. Screenshot looked at.
+- **Packaged.** `lodestar/LODESTAR.pyz` rebuilt (54 members, 1,227,632 bytes; four members differ from
+  2.2.0's: `web/lodestar_studio.py`, `web/lodestar_shell.py`, `reports/pptx.py`, `reports/pptx_read.py`);
+  the wheel 1.0.301 and the nine installers rebuilt LAST.
+- **Gate.** statics 0 / 0 / 0 / exit 0 / 69 of 69 (`ruff check .`, `ruff format --check .` over 1,450 files,
+  `mypy src/` over 190, `bandit`, `node --check` per file). Tests in seven chunks, one process at a time — a SUM:
+  **2,989 = 2,874 passed · 4 failed · 5 skipped · 106 xfailed** (top-level 162 · `tests/installer` 75 ·
+  `tests/lodestar` 434 · `tests/guards` 412 + 2 skipped · `tests/audit` 22 + 106 xfailed · `tests/reports` 1,321 +
+  2 failed · 20 `tests/web` modules 448 + 2 failed + 3 skipped). The four reds fail identically on a pristine
+  worktree of `main` in this container: 2 `pdfdetach` (a shim) and `test_onepager_caption_browser` [3] / [40]
+  (container fonts; green in CI's `browser` job on `main`, run #2059). NOT measured before the push: the rest of
+  the suite, the parity marker, the coverage gates, pip-audit, Python 3.11, the `floor` job, the installer
+  smoke, the LibreOffice step on 26.2.
+- **A fifth restart** (14:48Z — the worker, while the operator's question was open; uptime 0 min after).
+  Nothing lost: the tree, the scratchpad and the installs were intact and the pristine baseline had finished.
+- **Closing line.** ADR-0546, the handoff rotated (ADR-0545's section to the top of the archive), this entry,
+  the lessons entry, the kickoff prompt (its §0 expectations and closing line). UNVERIFIED: a person's Save As
+  in LibreOffice, any version but 24.2 and 26.2, a 26.2-re-saved deck restored as a run; carried: real
+  PowerPoint on a 2.2 deck, Acrobat, Windows / macOS, real Calibri.

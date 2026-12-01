@@ -6,9 +6,9 @@ This module reads both back, and says by name when it finds neither:
 
 * the **custom XML part** is found by its NAMESPACE (``urn:lodestar:session``), never by a part
   name — a program that re-saves the deck may renumber ``item1.xml`` or move it;
-* the **alt text** is the fallback for a deck whose re-save dropped the custom XML part (a part
-  an editor does not understand is the first thing it loses; LibreOffice's behaviour is
-  UNVERIFIED in this container, and CI's interop test measures it): the Title's
+* the **alt text** is the fallback for a deck whose re-save dropped the custom XML part (not
+  LibreOffice's, as measured: its export kept the part in 24.2 and 26.2 and dropped the alt
+  text in 24.2 — ``tests/reports/test_pptx_libreoffice_interop.py``, ADR-0546): the Title's
   ``LODESTAR slide: {json}`` gives the settings, each ``LODESTAR item: {json}`` an item;
 * a deck that is not a zip, not a presentation, or carries neither is reported in
   :attr:`PptxRead.problem` — one sentence, never an exception for the caller to catch.

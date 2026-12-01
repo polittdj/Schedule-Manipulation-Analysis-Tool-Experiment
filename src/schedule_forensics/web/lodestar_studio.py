@@ -1531,6 +1531,23 @@ def _risks_section(st: OnePagerSession, page: str) -> str:
 #: A build session has no PowerPoint: this is the operator's observation, dated, not ours.
 POWERPOINT_VERIFIED = "verified by the operator in PowerPoint, 2026-10-02"
 
+#: What LibreOffice's export was MEASURED doing with a deck that carries a slide — a
+#: measurement of the versions measured, and it NAMES them (ADR-0546). LODESTAR 2.2.0 said
+#: "LibreOffice's export keeps the record and drops the alt text": true of 24.2, the one version
+#: measured when it was written, and stale the day CI's runner moved to 26.2, which keeps both.
+#: The record (the custom XML part) came back byte for byte from both; every shape's alt text
+#: was gone from 24.2's re-save (CI run 36895548857, 2026-10-01; the build container's 24.2.7.2,
+#: re-measured 2026-12-01 on a Timeline and a Compare deck) and kept by 26.2's (CI runs
+#: 46635517998 and 46641128114, 2026-12-01, Ubuntu 26.04's 26.2.7.3). No version between the two
+#: was measured. ``tests/reports/test_pptx_libreoffice_interop.py`` pins the behaviour to the
+#: version; ``tests/lodestar/test_lodestar_surface_uid.py`` holds the versions named here to that
+#: pin's two, and holds the README to this sentence. What was measured is LibreOffice headless
+#: (``--convert-to pptx``), in a build session and on CI — never a person's File ▸ Save As.
+LIBREOFFICE_MEASURED = (
+    "LibreOffice's export, measured in versions 24.2 and 26.2, kept the record in both; 24.2 "
+    "dropped the alt text and 26.2 kept it"
+)
+
 
 def _restore_section(page: str) -> str:
     """Restore a slide — a drop zone for any file LODESTAR exported (ADR-0544): the slide,
@@ -1550,7 +1567,7 @@ def _restore_section(page: str) -> str:
         "data date, marking, logic links and risks — and lands on the page it came from. An "
         f"export re-saved by PowerPoint restores ({POWERPOINT_VERIFIED}). A PowerPoint re-saved by "
         "another program restores only if that program kept the record or the alt text on its "
-        "shapes (LibreOffice's export keeps the record and drops the alt text). A PDF saved from "
+        f"shapes ({LIBREOFFICE_MEASURED}). A PDF saved from "
         "the browser's Print dialog carries no slide data.</div>"
     )
     return _sec("Restore a slide", form, tour="restore")
