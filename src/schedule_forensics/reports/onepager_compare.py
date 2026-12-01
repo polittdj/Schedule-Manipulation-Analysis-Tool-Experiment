@@ -117,6 +117,7 @@ from schedule_forensics.reports.onepager import (
     capacity_prefix,
     complete_legend,
     diamond_half,
+    diamond_reserve,
     emergency_gutter,
     fit_header,
     frame_lanes,
@@ -1542,7 +1543,7 @@ def build_compare_layout(
                 # an UNCHANGED row is drawn once: its ghost would sit exactly under its bar
                 if r.prior_start and r.prior_finish and r.status != UNCHANGED:
                     ghost = shape(r.prior_start, r.prior_finish, r.prior_milestone, x0)
-                half = ms_w / 2
+                half = diamond_reserve(ms_w, row_h, label_pt)
                 ext = [
                     (
                         sh[0] - (half if sh[0] == sh[1] else 0),
@@ -1643,7 +1644,8 @@ def build_compare_layout(
         row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
         glyph = min(frame.glyph_h, GLYPH_MAX)
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
-        reach = row_reach(row_h, label_pt)
+        # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
+        reach = row_reach(frame.glyph_h, label_pt)
         # the move arrow stays inside its own row: on a small row a shorter head, set lower
         head_len, lift = arrow_fit(row_h, bar_h, label_pt)
         n_lanes = len(sc.lane_names)

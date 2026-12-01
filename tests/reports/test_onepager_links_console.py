@@ -334,7 +334,13 @@ def test_the_router_sees_every_part_of_a_moved_rows_shape_layer(
 ) -> None:
     """On the Compare sweep: each row's obstacle spans its current shape, its ghost and its
     move arrow (each diamond at its OWN size), and its names are the label as painted — an
-    end-anchored label with a tag ending where the tag's gap begins — and the tag box."""
+    end-anchored label with a tag ending where the tag's gap begins — and the tag box.
+
+    RE-DERIVED (ADR-0545, review of 2026-12-01 — a label never stands beside the PRIOR ghost):
+    two labels of this sweep that stood left of their ghosts now stand on ROWS OF THEIR OWN, so
+    the grid is no longer one obstacle an item (39 for 37). Such an item hands over its shapes
+    and tag on its own row and, on each line's own centre line, a NAME with no shape — the
+    label where the painters draw it (``label_y + j * 1.2 * label_pt``, from ``label_x``)."""
     from reports.test_onepager_links import _compare_sweep_doc, _sweep_links
 
     doc = _compare_sweep_doc(6, 6)
@@ -342,9 +348,14 @@ def test_the_router_sees_every_part_of_a_moved_rows_shape_layer(
     grids = _spy_grid(monkeypatch, opc)
     lay = build_compare_layout(doc, TODAY, "T", links=_sweep_links(keys))
     (grid,) = grids
-    assert len(grid.items) == len(lay.items) and grid.row_h == lay.row_h
+    own_rows = [p for p in lay.items if p.lines]
+    assert own_rows, "the sweep carries a label on rows of its own (2 when this was re-derived)"
+    assert len(grid.items) == len(lay.items) + sum(len(p.lines) for p in own_rows)
+    assert grid.row_h == lay.row_h
     tagged = moved = 0
-    for p, ob in zip(lay.items, grid.items, strict=True):
+    handed = iter(grid.items)
+    for p in lay.items:
+        ob = next(handed)
         spans = []
         if p.x0 is not None and p.x1 is not None:
             h = p.ms / 2
@@ -368,9 +379,17 @@ def test_the_router_sees_every_part_of_a_moved_rows_shape_layer(
                 p.label_x + p.label_w,
             )
         )
-        want = [words] + ([(p.badge_x, p.badge_x + p.badge_w)] if p.badge else [])
+        tags = [(p.badge_x, p.badge_x + p.badge_w)] if p.badge else []
+        want = tags if p.lines else [words, *tags]
         tagged += bool(p.badge)
         assert [tuple(n) for n in ob.names] == [pytest.approx(w) for w in want], p.name
+        for j in range(len(p.lines)):  # its label: a name on each of its own lines, no shape
+            line = next(handed)
+            assert p.label_anchor == "start" and p.label_y is not None
+            assert (line.key, line.y) == (p.key, pytest.approx(p.label_y + j * 1.2 * lay.label_pt))
+            assert line.x0 > line.x1, "a label's row is no bar to a vertical leg"
+            assert [tuple(n) for n in line.names] == [pytest.approx(words)], p.name
+    assert next(handed, None) is None
     assert tagged and moved  # the sweep carries NEW / REMOVED tags and move arrows
 
 

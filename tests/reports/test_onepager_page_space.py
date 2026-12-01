@@ -419,7 +419,9 @@ def test_mutation_two_crossing_labels_are_named() -> None:
     lay = clean()
     lay["items"][1].update(y=131.0, x0=500.0, x1=500.0, label_x=514.0)  # onto Boots 1's label
     found = faults(lay)
-    assert {f.kind for f in found} == {"text_on_text", "label_on_glyph"}
+    # RE-DERIVED (ADR-0545, review of 2026-12-01): the diamond that lands ON Boots 1's label is
+    # also nearer that label than Boots 1's own bar — the rule added that day names it too
+    assert {f.kind for f in found} == {"text_on_text", "label_on_glyph", "label_not_by_own_shape"}
     (cross,) = [f for f in found if f.kind == "text_on_text"]
     assert "Boots 1" in cross.detail and "CDR (9/25/27)" in cross.detail
     # a label on its own tag is text on text too
@@ -560,13 +562,146 @@ def test_mutation_a_cut_legend_chip_label_or_summary_line_is_named() -> None:
 
 def test_mutation_a_wrapped_label_must_spell_its_label() -> None:
     lay = clean()
-    lay["items"][3].update(lines=["Crew Readiness", "Review (2/1/27)"], badge="", label_y=424.0)
+    # RE-DERIVED (ADR-0545, review of 2026-12-01): the wrapped label used to be set BESIDE its
+    # ghost (from x 314, about the row's centre line) — where no layout puts one, and where the
+    # rule added that day names it. It now stands where a layout sets it: under its shape.
+    lay["items"][3].update(
+        lines=["Crew Readiness", "Review (2/1/27)"], badge="", label_x=290.0, label_y=452.0
+    )
     assert faults(lay) == []
     boxes = [t for t in oracle.text_boxes(lay) if t.owner == "item:3"]
     assert [t.text for t in boxes] == ["Crew Readiness", "Review (2/1/27)"]
     assert boxes[1].y0 - boxes[0].y0 == pytest.approx(12.0)  # 1.2 em at 10 pt
     lay["items"][3]["lines"] = ["Crew Readiness", "(2/1/27)"]
     assert kinds(lay) == {"label_cut"}
+
+
+def _slipped_cdr(lay: dict[str, Any], ghost_x: float, **label: Any) -> dict[str, Any]:
+    """``clean()`` with its CDR slipped: the solid diamond stays at x 600, its ghost stands at
+    ``ghost_x`` and the move's connector runs between them, 15 pt above the row's centre."""
+    lay["items"][1].update(
+        ghost_milestone=True,
+        ghost_x0=ghost_x,
+        ghost_x1=ghost_x,
+        ghost_ms=20.0,
+        arrow_x0=ghost_x,
+        arrow_x1=600.0,
+        arrow_y=205.0,
+        **label,
+    )
+    return lay
+
+
+def test_mutation_a_label_beside_its_prior_ghost_is_named() -> None:
+    """Review of 2026-12-01 (the operator's six rows, "Boots 2"): every box apart, and the label
+    — which states the CURRENT date — standing 3 pt from the ghost, the solid diamond beyond it."""
+    lay = _slipped_cdr(clean(), 540.0)  # the label still right of the solid diamond: its own
+    assert faults(lay) == [] and advisories(lay) == []
+    lay = _slipped_cdr(clean(), 540.0, label_x=527.0, label_anchor="end")  # left of the ghost
+    (found,) = faults(lay)
+    assert found.kind == "label_not_by_own_shape" and found.where == "item:1"
+    assert "3.0 pt from its own PRIOR ghost" in found.detail and "CDR (9/25/27)" in found.detail
+    assert "63.0 pt from its own shape" in found.detail
+    # BETWEEN the two, beside the solid diamond, is the label's own side again
+    lay = _slipped_cdr(clean(), 400.0, label_x=587.0, label_anchor="end")
+    assert faults(lay) == [] and advisories(lay) == []
+    # ... and equally near both is not "nearer the ghost": the solid shape is drawn over it
+    lay = _slipped_cdr(clean(), 600.0)
+    assert faults(lay) == []
+    # a row with NO current shape has only its ghost: clean()'s REMOVED milestone stands by it
+    removed = clean()["items"][3]
+    assert removed["x0"] is None and removed["ghost_x0"] == 300.0 and removed["label_x"] == 314.0
+    # a pulled-in bar: the ghost's tail runs on past the solid bar, and the check and the label
+    # stand after the tail. The check is part of the label's run — it does not make the ghost's
+    # side the label's own
+    lay = clean()
+    end = lay["items"][2]["x1"]
+    lay["items"][2].update(ghost_x1=end + 40.0, arrow_x0=end + 40.0, arrow_x1=end)
+    lay["items"][2].update(done_x=end + 49.0, label_x=end + 58.0)
+    (found,) = faults(lay)
+    assert found.kind == "label_not_by_own_shape" and found.where == "item:2"
+    assert "3.5 pt from its own PRIOR ghost" in found.detail
+    assert "43.5 pt from its own shape" in found.detail
+    lay["items"][2].update(done=False, done_x=None, label_x=end + 43.0)  # and without a check
+    (found,) = faults(lay)
+    assert "3.0 pt from its own PRIOR ghost" in found.detail and "43.0 pt from its" in found.detail
+
+
+def test_mutation_a_label_nearer_another_items_shape_than_its_own_is_named() -> None:
+    lay = clean()
+    end = next(t for t in oracle.text_boxes(lay) if (t.role, t.n) == ("label", 0)).x1
+    # the CDR's diamond 2 pt after Boots 1's label, which stands 4 pt after Boots 1's own bar
+    lay["items"][1].update(y=130.0, x0=end + 12.0, x1=end + 12.0, label_x=end + 26.0)
+    (found,) = faults(lay)
+    assert found.kind == "label_not_by_own_shape" and found.where == "item:0"
+    assert "2.0 pt from the diamond of item:1" in found.detail
+    assert "4.0 pt from its own shape" in found.detail
+    lay["items"][1].update(x0=end + 14.5, x1=end + 14.5)  # 4.5 pt: its own bar is the nearer
+    assert faults(lay) == []
+    # the label and its tag are one run: the tag between the text and the shape is not a gap
+    lay = clean()
+    box = {(t.role, t.n): t for t in oracle.text_boxes(lay)}[("label", 3)]
+    lay["items"][3].update(label_anchor="end", label_x=287.0, badge_x=235.0)  # text, tag, ghost
+    assert faults(lay) == []
+    assert box.x1 - box.x0 > 100  # (the text alone would stand 54 pt from its ghost)
+
+
+def test_mutation_a_label_on_rows_of_its_own_under_its_ghost_is_named() -> None:
+    """Review of 2026-12-01 ("Short one"): the label on a row of its own, set under the PRIOR
+    ghost — 540 pt from the solid diamond it names."""
+    own = {"lines": ["CDR (9/25/27)"], "label_y": 250.0}
+    lay = _slipped_cdr(clean(), 400.0, label_x=590.0, **own)  # under the solid diamond
+    assert faults(lay) == [] and advisories(lay) == []
+    lay = _slipped_cdr(clean(), 400.0, label_x=390.0, **own)  # under the ghost
+    (found,) = faults(lay)
+    assert found.kind == "label_not_by_own_shape" and found.where == "item:1"
+    assert "it stands under its PRIOR ghost" in found.detail and "134.0 pt from its" in found.detail
+    lay = _slipped_cdr(clean(), 400.0, label_x=470.0, **own)  # under neither
+    (found,) = faults(lay)
+    assert found.kind == "label_not_by_own_shape" and "PRIOR ghost" not in found.detail
+    # a label wider than the two are apart stands under both: under its own shape is enough
+    wide = "CDR, the critical design review of the whole vehicle (9/25/27)"
+    lay = _slipped_cdr(clean(), 400.0, label_x=380.0, label_y=250.0, lines=[wide], label=wide)
+    assert faults(lay) == []
+    # START-anchored and set in a wider face by the PDF: held to the chart's right edge it ends
+    # short of that edge in this face. "Under" is judged to where the WIDEST face ends it.
+    caps = "CDR CRITICAL DESIGN REVIEW OF THE WHOLE VEHICLE (9/25/27)"
+    plex = oracle.om.text_width(caps, 10.0, oracle.om.SANS_400)
+    helv = oracle.om.text_width(caps, 10.0, oracle.om.HELVETICA)
+    assert helv - plex > 5.0, "an all-capitals label is wider in Helvetica"
+    start = 590.0 - (plex + helv) / 2  # Plex ends short of the diamond's tip, Helvetica past it
+    lay = _slipped_cdr(clean(), 300.0, label_x=start, label_y=250.0, lines=[caps], label=caps)
+    lay["items"][1]["name"] = "CDR"
+    assert faults(lay) == []
+    lay["items"][1]["label_x"] = start - (helv - plex)  # short of it in every face
+    assert [f.kind for f in faults(lay)] == ["label_not_by_own_shape"]
+
+
+def test_mutation_a_shape_at_the_height_of_anothers_label_row_is_named() -> None:
+    """Review of 2026-12-01: a label's own rows hold no shape of another item — a label 80 pt
+    from a foreign diamond on ITS row intersects nothing and still reads as that diamond's."""
+    own = {"lines": ["CDR (9/25/27)"], "label_x": 590.0, "label_y": 250.0}
+    lay = clean()
+    lay["items"][1].update(**own)
+    assert faults(lay) == []
+    lay["items"][0].update(y=250.0)  # Boots 1's bar now stands on the CDR label's row, x 200..400
+    (found,) = faults(lay)
+    assert found.kind == "label_row_shared" and found.where == "item:1"
+    assert "at the height of the bar of item:0" in found.detail
+    lay["items"][0].update(y=236.0)  # half on that row: its lower edge is inside the line's box
+    assert [f.kind for f in faults(lay)] == ["label_row_shared"]
+    lay["items"][0].update(y=232.0)  # the bar ends 244, the line's ink starts 245.5
+    assert faults(lay) == []
+    # a second line has its row too; the shape's OWN row may hold other items' shapes
+    lay = clean()
+    lay["items"][1].update(lines=["CDR", "(9/25/27)"], label_x=590.0, label_y=240.0)
+    assert faults(lay) == []
+    lay["items"][0].update(y=252.0)  # at the SECOND line's height (ink 247.5..257.5)
+    assert [f.kind for f in faults(lay)] == ["label_row_shared"]
+    lay = clean()
+    lay["items"][1].update(**own)
+    lay["items"][0].update(y=220.0)  # beside the CDR's diamond, on the SHAPE's row: allowed
+    assert faults(lay) == []
 
 
 def test_mutation_a_summary_line_past_its_box_is_named() -> None:

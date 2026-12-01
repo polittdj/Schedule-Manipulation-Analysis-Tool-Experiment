@@ -1423,6 +1423,15 @@ def row_reach(row_h: float, label_pt: float) -> float:
     return max(0.3, row_h - TEXT_DOWN * label_pt - ROW_INSET)
 
 
+def diamond_reserve(ms_w: float, row_h: float, label_pt: float) -> float:
+    """The half-width a diamond is PACKED at — the most :func:`diamond_half` draws it on rows
+    packed ``row_h`` apart: its slide size, the :data:`MS_OVERHANG` minimum where that is the
+    larger, never over the row's reach. The minimum used to be drawn and not packed, so on rows
+    under ~10 pt a diamond stood up to 1.9 pt nearer the label before it than the packing's gap
+    — nearer than that label's own shape (review of 2026-12-01)."""
+    return min(row_reach(row_h, label_pt), max(MS_OVERHANG, ms_w / 2))
+
+
 def mdy(d: dt.date) -> str:
     """``9/1/26`` — the compact US form the operator's own lists use."""
     return f"{d.month}/{d.day}/{d.year % 100:02d}"
@@ -2652,6 +2661,7 @@ def build_layout(
             label_rows: set[int] = set()
             g = min(row_h, GLYPH_MAX)
             ms_w, bar_h = g * MS_F, g * BAR_F
+            ms_half = diamond_reserve(ms_w, row_h, label_pt)
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
             for it in sorted(lane_items, key=lambda i: (i.start, i.finish, i.row)):
                 xs, xe = x_of(it.start, x0), x_of(it.finish, x0)
@@ -2666,7 +2676,7 @@ def build_layout(
                     label = slide_label(it.name, it.start, it.finish)
                 bar: tuple[float, float] | None = None
                 if it.milestone:
-                    left, right = xs - ms_w / 2, xs + ms_w / 2
+                    left, right = xs - ms_half, xs + ms_half
                 else:
                     xe = max(xe, xs + 3)
                     if window is not None:  # cut at the window's edges (a no-op for an inside bar)
@@ -2724,7 +2734,8 @@ def build_layout(
         row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
         glyph = min(frame.glyph_h, GLYPH_MAX)
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
-        reach = row_reach(row_h, label_pt)
+        # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
+        reach = row_reach(frame.glyph_h, label_pt)
         n_lanes = len(sc.lane_names)
         late = all_items[len(sc.shown) :]
         gone = [

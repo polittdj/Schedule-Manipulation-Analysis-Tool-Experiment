@@ -158,12 +158,24 @@ def test_windowed_doc_names_every_omitted_item_and_the_excel_says_so() -> None:
 #: shape's ``x0`` / ``x1``, the ghosts, the arrows' x, the months, the years, the timescale, the
 #: chart's and the name column's edges, the legend's rows and size. The two whole-slide digests
 #: are this tree's own (the Timeline's was 47b57449…, the Compare's 82570700…).
+#:
+#: THE COMPARE PINS RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01 — a label never stands
+#: beside the PRIOR ghost). The Timeline's two pins did not move. On the Compare slide the diff
+#: against the tree before that ruling (7f0b82c3, field by field) is ONE label and what follows
+#: from it: the label of "After" (7/1/27 to 7/31/27) had no room right of its bar and was set
+#: END-anchored left of its row — beside its ghost; it now stands on a row of its own under
+#: its bar (``label_anchor`` / ``label_x`` / ``lines`` / ``label_y``), which gives its swimlane
+#: a second row (``lanes[].rows`` 1 -> 2) and so moves ``row_h``, every ``y`` / ``arrow_y``, the
+#: bands, the summary boxes and ``today_gaps``. Of those only ``lanes[].rows`` was still in the
+#: stripped pin, so it joins ``_MOVED_0545`` and the pin is the digest of the PRISTINE tree's
+#: slide (098b8b51) without it — 5b9ba075…, computed THERE, reproduced on 7f0b82c3 and here
+#: (it was c3c19bff… with the field). The whole-slide digest was 303176e0….
 _PRISTINE_TIMELINE_DIGEST = "06a38ab1a44e8221e27e383a89012f5690b5493916e74b8ada4550b38d9c0f67"
 _PRISTINE_COMPARE_STRIPPED_DIGEST = (
-    "c3c19bffab3acc351eafcd50aa6a7917c41fe0d97d08ef02c5c3b050855d1d04"
+    "5b9ba0750f7271ca8c5064a545b78b96dfb5c342fc2c3d49627b478afeecae75"
 )
 _TIMELINE_DIGEST = "ad85f3d639777fe9424a2bd676d1b50452a2b620e59d820515d21aea4964a57a"
-_COMPARE_DIGEST = "303176e096d31943da1fda80154d74c9f27a309c43eca49c23f6c7a40e0115cb"
+_COMPARE_DIGEST = "2e523bdffbb4f314e68ecd070580c15d69ec15f49403010473eee89cc3c0201b"
 #: What ADR-0545 moved or added, per slide and level (see above) — stripped for the two
 #: pristine pins. ``clipped`` is listed because the pristine JSON still carries it.
 _ADDED_0545 = ("title_pt", "title_lines", "sub_pt", "subtitle_lines", "today_gaps", "left_off")
@@ -192,7 +204,7 @@ _MOVED_0545: dict[str, dict[str, tuple[str, ...]]] = {
             "prior_name",
             "prior_lane",
         ),
-        "lanes": ("y0", "y1"),
+        "lanes": ("rows", "y0", "y1"),
         "legend": ("label", "w", "x"),
         "summaries": ("lines", "y0", "y1"),
     },

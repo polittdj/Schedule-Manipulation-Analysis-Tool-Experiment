@@ -112,6 +112,24 @@ def _painted(lay: Layout | CompareLayout, p: Any) -> tuple[list[Point], list[Poi
     return shapes, names
 
 
+def _marks(lay: Layout | CompareLayout, q: Any) -> list[tuple[float, list[Point], list[Point]]]:
+    """What ``q`` paints, centre line by centre line, as ``(y, shapes, names)``: its shapes, its
+    tag and its label on its own row — unless the layout set the label on ROWS OF ITS OWN
+    (``lines``, ADR-0545): the painters then draw each line start-anchored at ``label_x`` on
+    ``label_y + j * 1.2 * label_pt``, and nothing but the tag beside the shape.
+
+    ADDED 2026-12-01 (ADR-0545's review — a label never stands beside the PRIOR ghost): until
+    then no slide of this module's seeds carried such a label, and :func:`_painted` read every
+    label on its shape's row. The first that does (Compare seed 22) turned the property red —
+    the product routed past the label where it is painted, this oracle past where it was not."""
+    shapes, names = _painted(lay, q)
+    if not q.lines:
+        return [(q.y, shapes, names)]
+    text = (q.label_x, q.label_x + q.label_w)
+    lines = [(q.label_y + j * 1.2 * lay.label_pt, [], [text]) for j in range(len(q.lines))]
+    return [(q.y, shapes, names[1:]), *lines]
+
+
 def _current(p: Any) -> Point:
     """The item's own (current) shape: a bar's ends, a diamond's side vertices at its own size."""
     return (p.x0 - p.ms / 2, p.x0 + p.ms / 2) if p.milestone else (p.x0, p.x1)
@@ -136,16 +154,17 @@ def _readme_route(lay: Layout | CompareLayout, ln: PlacedLink) -> tuple[list[Poi
         return [a, end], ((a[0] + b[0]) / 2, a[1] - _TAG)
     if not same and lo <= hi:
         between_rows = [
-            q
+            (shapes, words)
             for q in lay.items
-            if min(a[1], b[1]) < q.y < max(a[1], b[1]) and q is not p and q is not s
+            if q is not p and q is not s
+            for y, shapes, words in _marks(lay, q)
+            if min(a[1], b[1]) < y < max(a[1], b[1])
         ]
         cands = [lo] if hi - lo < 0.5 else [lo + (hi - lo) * i / 8 for i in range(9)]
         scores = []
         for cx in cands:
             bars = names = 0
-            for q in between_rows:
-                shapes, words = _painted(lay, q)
+            for shapes, words in between_rows:
                 if any(x0 - _PAD <= cx <= x1 + _PAD for x0, x1 in shapes):
                     bars += 1
                 elif any(n0 <= cx <= n1 for n0, n1 in words):

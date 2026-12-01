@@ -695,7 +695,12 @@ def test_mutation_shapes_let_out_of_their_rows_land_on_the_labels_beside_them(
     monkeypatch.setattr(op, "row_reach", lambda row_h, label_pt: 10.0)
     monkeypatch.setattr(oc, "row_reach", lambda row_h, label_pt: 10.0)
     found = by_kind(faults(oc.build_compare_layout(_dense_pair(), TODAY, "T")))
-    assert found.get("label_on_glyph", 0) > 10 and set(found) == {"label_on_glyph"}, found
+    # RE-DERIVED (ADR-0545, review of 2026-12-01): the oracle gained ``label_not_by_own_shape``
+    # (a label is nearest its own CURRENT shape). A diamond let out of its row is also NEARER
+    # the label beside it than that label's own shape, so the same break is now named twice —
+    # it was ``{"label_on_glyph"}`` alone while the oracle had no such rule. Still nothing else.
+    assert found.get("label_on_glyph", 0) > 10, found
+    assert set(found) == {"label_on_glyph", "label_not_by_own_shape"}, found
 
 
 def test_past_the_last_floor_the_label_follows_the_row_instead_of_dropping_to_the_minimum() -> None:
