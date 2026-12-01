@@ -380,15 +380,21 @@ def _stack(lanes: int, per_lane: int) -> list[OnePagerItem]:
     ]
 
 
-@pytest.mark.parametrize(("lanes", "capacity"), [(1, 116), (8, 102), (16, 86)])
+# RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01, V2's F5): one swimlane holds 115 rows,
+# where it held 116. The data-date caption's zone grew 6.3 -> 7.5 so that the caption clears the
+# legend's rule and its "Data date" symbol (it lay on the rule on every slide); the 1.2 pt come
+# out of the lane area, and floor(416.5 / 3.6) is 115 where floor(417.7 / 3.6) was 116. Eight
+# swimlanes (102) and sixteen (86) did not move.
+@pytest.mark.parametrize(("lanes", "capacity"), [(1, 115), (8, 102), (16, 86)])
 def test_capacity_is_the_rows_the_lane_area_holds_at_the_smallest_size(
     lanes: int, capacity: int
 ) -> None:
-    """Plan attack A8, reproduced on the new tree: floor(lane area / 3.6) — 116 rows for one
-    swimlane, 102 for eight, 86 for sixteen — and it has NOT changed with the caption's zone
-    (``CAPTION_ZONE``). One row more is one row left off, never an overflow. (A8's fourth
-    figure, 40 one-row swimlanes, is gone on purpose: forty legend chips need a third row, and
-    the legend's rows now come out of the same sum — the test after next.)"""
+    """Plan attack A8, reproduced on the new tree: floor(lane area / 3.6) — 115 rows for one
+    swimlane, 102 for eight, 86 for sixteen (the first was 116 until the caption's zone,
+    ``CAPTION_ZONE``, had to clear the legend: see above). One row more is one row left off,
+    never an overflow. (A8's fourth figure, 40 one-row swimlanes, is gone on purpose: forty
+    legend chips needed a third row, and the legend's rows come out of the same sum — the test
+    after next.)"""
     area = (op.LANES_Y1 - op.LANES_Y0) - lanes * 5.0 - (lanes - 1) * 2.0
     assert math.floor((area + 0.01) / op.EMERGENCY[0]) == capacity
     per_lane = capacity // lanes
@@ -447,13 +453,13 @@ def test_whole_swimlanes_are_left_off_and_the_risks_before_any_item() -> None:
         row: int
         key: str
 
-    full = _stack(1, 116)
+    full = _stack(1, 115)  # one swimlane's capacity (116 until 2026-12-01: see the test above)
     risks = [
         Risk("Lane 0", f"Risk {k}", T0 + dt.timedelta(days=10 + k), "high", k + 2, f"r{k}")
         for k in range(3)
     ]
     lay = op.build_layout(full, TODAY, "T", risks=risks, risk_impacts={})
-    assert len(lay.items) == 116 and not any(p.kind == "risk" for p in lay.items)
+    assert len(lay.items) == 115 and not any(p.kind == "risk" for p in lay.items)
     assert lay.left_off == [
         f"risk: Lane 0 · Risk {k} (1/{14 + k}/27, row {k + 2})" for k in range(3)
     ]
@@ -636,12 +642,20 @@ def test_mutation_without_the_gaps_the_line_on_a_label_is_named(
 
 
 def test_the_caption_clears_the_legend_and_the_last_band() -> None:
+    """RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01, V2's F5). This test measured the
+    caption against a 6-pt CHIP and passed at 6.3 — while the caption's slashes lay on the
+    legend's rule on every slide, and on the "Data date" entry's symbol whenever the caption
+    stood over it: that symbol is a stroke 8 pt tall, the only one that reaches above the rule.
+    It now measures against what is drawn — the rule's stroke and that symbol."""
     lay = op.build_layout(_named("Dallas", "Crew Life"), TODAY, "T")
     top, bottom = lay.today_label_y - 0.8 * 6.0, lay.today_label_y + 0.2 * 6.0  # a 6-pt caption
     assert lay.lanes_y1 < top  # clear of the last band
-    symbol_top = min(e.y for e in lay.legend) - 2.5 - 3.0  # a symbol: 6 tall, 2.5 above the text
-    assert bottom < symbol_top  # and of the legend's symbols — by 0.1 pt, where it was 0.2 INSIDE
-    assert pytest.approx(op.LEGEND_Y0 - op.CAPTION_ZONE) == op.LANES_Y1 and op.CAPTION_ZONE == 6.3
+    today = next(e for e in lay.legend if e.kind == "today")
+    symbol_top = today.y - 2.5 - 4.0  # its stroke: 8 tall, centred 2.5 above the text's baseline
+    assert symbol_top == pytest.approx(lay.legend_y0 - 0.5)  # half a point ABOVE the rule
+    assert bottom == pytest.approx(symbol_top - 0.3)  # 0.3 pt of air (it was 0.9 INSIDE it)
+    assert bottom < lay.legend_y0 - 0.35  # and above the rule's own stroke (0.7 pt wide)
+    assert pytest.approx(op.LEGEND_Y0 - op.CAPTION_ZONE) == op.LANES_Y1 and op.CAPTION_ZONE == 7.5
 
 
 # ── D6: every shape stays in its own row at the smallest sizes ────────────────────────────────

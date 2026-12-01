@@ -359,7 +359,9 @@ def kinds(layout: dict[str, Any], **kw: Any) -> set[str]:
 def test_the_hand_built_slide_is_clean_so_every_break_below_is_the_break() -> None:
     assert faults(clean(), expect=EXPECT) == []
     assert advisories(clean()) == []
-    # and it is not clean by being empty: 8 shapes of the items, 3 legend symbols, 21 texts
+    # and it is not clean by being empty: 8 shapes of the items, 3 legend symbols, 21 texts —
+    # and (RE-DERIVED 2026-12-01, ADR-0545, V2's F3 / F5: the oracle now models them) the
+    # data-date marker's triangle and the legend's rule
     sc = oracle.scene(clean())
     assert Counter(g.kind for g in sc.glyphs) == {
         "bar": 2,
@@ -368,6 +370,8 @@ def test_the_hand_built_slide_is_clean_so_every_break_below_is_the_break() -> No
         "connector": 2,
         "check": 1,
         "legend": 3,
+        "marker": 1,
+        "rule": 1,
     }
     assert Counter(t.role for t in sc.texts) == {
         "title": 1,

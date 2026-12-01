@@ -170,21 +170,41 @@ def test_windowed_doc_names_every_omitted_item_and_the_excel_says_so() -> None:
 #: stripped pin, so it joins ``_MOVED_0545`` and the pin is the digest of the PRISTINE tree's
 #: slide (098b8b51) without it — 5b9ba075…, computed THERE, reproduced on 7f0b82c3 and here
 #: (it was c3c19bff… with the field). The whole-slide digest was 303176e0….
+#:
+#: THE TWO WHOLE-SLIDE PINS RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01, V2's F3 / F4 /
+#: F5 — the data-date caption clear of the legend, a year label clear of the data-date marker,
+#: the legend's swimlane chips giving way before a row does). The diff against the tree before
+#: (9d0e7da3, field by field, both slides) is: the caption's zone 6.3 -> 7.5, so ``lanes_y1``
+#: 497.7 -> 496.5 and with it ``row_h``, every ``y`` / ``label_y`` / ``arrow_y``, the bands, the
+#: summary boxes, ``today_gaps`` and ``today_label_y`` (503.2 -> 502.0); and two ADDED fields,
+#: ``years[].label_x`` and ``legend_note`` (``""`` here). Every moved field was already in
+#: ``_MOVED_0545``; the two added ones join it, and the two PRISTINE pins did NOT move — the
+#: digests computed on the pristine tree (which carries neither field) are reproduced here.
+#: The whole-slide digests were ad85f3d6… (Timeline) and 2e523bdf… (Compare).
 _PRISTINE_TIMELINE_DIGEST = "06a38ab1a44e8221e27e383a89012f5690b5493916e74b8ada4550b38d9c0f67"
 _PRISTINE_COMPARE_STRIPPED_DIGEST = (
     "5b9ba0750f7271ca8c5064a545b78b96dfb5c342fc2c3d49627b478afeecae75"
 )
-_TIMELINE_DIGEST = "ad85f3d639777fe9424a2bd676d1b50452a2b620e59d820515d21aea4964a57a"
-_COMPARE_DIGEST = "2e523bdffbb4f314e68ecd070580c15d69ec15f49403010473eee89cc3c0201b"
+_TIMELINE_DIGEST = "b2bd02efceb3f3613ddd624c94a4c45f5ab937ff9aff8288f945277cfd896353"
+_COMPARE_DIGEST = "eaf2aecdaf901a97fe547fc5d7b4831ce0b1750a5ecf0784be3ea4cb5cb5e1d1"
 #: What ADR-0545 moved or added, per slide and level (see above) — stripped for the two
 #: pristine pins. ``clipped`` is listed because the pristine JSON still carries it.
-_ADDED_0545 = ("title_pt", "title_lines", "sub_pt", "subtitle_lines", "today_gaps", "left_off")
+_ADDED_0545 = (
+    "title_pt",
+    "title_lines",
+    "sub_pt",
+    "subtitle_lines",
+    "today_gaps",
+    "left_off",
+    "legend_note",
+)
 _MOVED_0545: dict[str, dict[str, tuple[str, ...]]] = {
     "timeline": {
         "": ("lanes_y1", "row_h", "today_label_y", *_ADDED_0545),
         "items": ("clipped", "label", "label_w", "row", "y", "lines", "label_y", "uid"),
         "lanes": ("rows", "y0", "y1"),
         "legend": ("w", "x"),
+        "years": ("label_x",),
     },
     "compare": {
         "": ("lanes_y1", "row_h", "today_label_y", *_ADDED_0545),
@@ -207,6 +227,7 @@ _MOVED_0545: dict[str, dict[str, tuple[str, ...]]] = {
         "lanes": ("rows", "y0", "y1"),
         "legend": ("label", "w", "x"),
         "summaries": ("lines", "y0", "y1"),
+        "years": ("label_x",),
     },
 }
 

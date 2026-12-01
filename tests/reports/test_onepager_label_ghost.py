@@ -574,15 +574,61 @@ def test_mutation_a_label_under_a_low_connector_is_reported(
     assert crossed() == ["item:31"]
 
 
-@pytest.mark.parametrize("slide", ["timeline-233", "compare-215"])
+def _nominal(ms_w: float, row_h: float, label_pt: float) -> float:
+    """The mutation: a diamond packed at its nominal half-width, as it was before the ruling."""
+    return ms_w / 2
+
+
 def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_by_the_oracle(
-    monkeypatch: pytest.MonkeyPatch, slide: str
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    nominal = lambda ms_w, row_h, label_pt: ms_w / 2  # noqa: E731
-    monkeypatch.setattr(op, "diamond_reserve", nominal)
-    monkeypatch.setattr(oc, "diamond_reserve", nominal)
-    kind, index = slide.split("-")
-    cases = pop.timeline_cases() if kind == "timeline" else pop.compare_cases()
-    found = faults(pop.build(cases[int(index)])[0])
+    monkeypatch.setattr(op, "diamond_reserve", _nominal)
+    monkeypatch.setattr(oc, "diamond_reserve", _nominal)
+    found = faults(pop.build(pop.compare_cases()[215])[0])
     assert found and {f.kind for f in found} == {"label_not_by_own_shape"}
     assert all("from the diamond of item:" in f.detail for f in found)
+
+
+def _bar_then_milestone(days_after: int) -> list[op.OnePagerItem]:
+    """One swimlane of 5.8-pt rows (72 bars that each need a row) and, past them, a bar
+    labelled to its right with a milestone ``days_after`` its finish — on a timescale of ten
+    years, so a day is a quarter of a point and the milestone can be set anywhere after the
+    label to that precision."""
+
+    def day(n: int) -> dt.date:
+        return D(2027, 1, 4) + dt.timedelta(days=n)
+
+    rows = [
+        op.OnePagerItem("Lane", f"Row {k:03d}", day(k % 3), day(1400), k + 2) for k in range(72)
+    ]
+    rows.append(op.OnePagerItem("Lane", "Before", day(1800), day(2000), 900))
+    late = day(2000 + days_after)
+    rows.append(op.OnePagerItem("Lane", "Milestone", late, late, 901))
+    rows.append(op.OnePagerItem("Lane", "End", day(3600), day(3600), 902))
+    return op.keyed(rows)
+
+
+def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01, V2's F5). This twin was pinned to
+    population slide timeline-233, the ONE Timeline slide of 324 that showed it — by a tenth of
+    a point: a milestone packed onto a bar's row exactly 4 pt past the bar's label, and drawn
+    1.2 pt wider than packed. The data-date caption's zone grew 6.3 -> 7.5 for the legend's
+    rule, every row lost 0.3 % of its height, and that slide's milestone no longer lands in the
+    quarter-point window (the compare twin, compare-215, still does). The class is unchanged
+    and the witness is now BUILT instead of found: a family of lists that walks a milestone
+    past a label a quarter of a point at a time, so the window cannot be stepped over. Without
+    the mutation no list of the family has a fault; with it the oracle names the label that
+    stands nearer the milestone than its own bar."""
+    family = range(255, 280)
+    today = D(2027, 3, 1)
+    clean = [d for d in family if faults(op.build_layout(_bar_then_milestone(d), today, "T"))]
+    assert clean == []
+    monkeypatch.setattr(op, "diamond_reserve", _nominal)
+    named = {d: faults(op.build_layout(_bar_then_milestone(d), today, "T")) for d in family}
+    named = {d: found for d, found in named.items() if found}
+    assert named, "no list of the family names the mutation"
+    for found in named.values():
+        assert [f.kind for f in found] == ["label_not_by_own_shape"]
+        assert "'Before (" in found[0].detail and "from the diamond of item:73" in found[0].detail

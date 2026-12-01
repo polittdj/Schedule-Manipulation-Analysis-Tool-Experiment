@@ -796,7 +796,9 @@ def test_rows_left_off_are_named_on_a_page_after_the_pdfs_slide(kind: str) -> No
 
 def test_many_rows_left_off_take_as_many_pages_as_they_need_each_row_once() -> None:
     lay = _lay("compare", LEFT_OFF["compare"])
-    rows = [f"{row} #{i}" for i in range(6) for row in lay.left_off]
+    # RE-DERIVED 2026-12-01 (ADR-0545, V2's F4): eight copies, not six — this slide leaves 26
+    # rows off where it left 35, since its legend gives up the swimlane chips before a row
+    rows = [f"{row} #{i}" for i in range(8) for row in lay.left_off]
     assert len(rows) >= 200
     data = _pdf(replace(lay, left_off=rows))
     kids = re.search(rb"/Kids \[([^\]]*)\] /Count (\d+)", data)

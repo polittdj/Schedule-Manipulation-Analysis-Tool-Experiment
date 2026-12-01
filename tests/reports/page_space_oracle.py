@@ -728,6 +728,8 @@ def _sweep(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
             detail = f"{_show(text)} on {shape.kind} of {shape.owner}"
             if text.role == "tag":
                 notes.append(Fault("link_tag_on_glyph", text.owner, detail))
+            elif shape.kind == "rule" and text.role == "legend":
+                pass  # a legend entry over its own rule has a class of its own: legend_above_rule
             elif shape.kind == "marker":
                 if text.owner != shape.owner:  # its own caption is at the line's other end
                     span = f"x {shape.x0:.1f}..{shape.x1:.1f} y {shape.y0:.1f}..{shape.y1:.1f}"

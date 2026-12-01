@@ -1308,15 +1308,17 @@ LEGEND_H, BOTTOM = 26.0, 10.0
 LEGEND_Y0 = H - BOTTOM - LEGEND_H
 #: The gap between the last swimlane band and the legend's rule, which holds the data-date
 #: caption: its baseline is :data:`TODAY_CAPTION_DY` under the band, and its 6-pt box — 0.2 em
-#: under the baseline, where the slashes of its date reach — ends ON the top of the legend's
-#: tallest symbol and 0.15 pt above the rule's own stroke. That symbol is the "Data date"
-#: entry's: a stroke 8 pt tall where a chip is 6, the only one that reaches ABOVE the rule (by
-#: half a point), so 5.5 + 1.2 + 0.5. History (ADR-0545): 6.0, then 6.3 — sized for the 6-pt
-#: chips, which left the caption's slashes on the rule on every slide and on that symbol
-#: whenever the caption stood over it (review of 2026-12-01, V2's F5). The price is stated, not
-#: hidden: floor(lane area / 3.6) is 115 rows for ONE swimlane where it was 116 (102 for eight
-#: and 86 for sixteen are unchanged) — a 116-row single-swimlane list leaves its last row off.
-CAPTION_ZONE = 7.2
+#: under the baseline, where the slashes of its date reach — ends 0.3 pt above the legend's
+#: tallest symbol and 0.45 above the rule's own stroke. That symbol is the "Data date" entry's:
+#: a stroke 8 pt tall where a chip is 6, the only one that reaches ABOVE the rule (by half a
+#: point). So 5.5 + 1.2 + 0.5, and 0.3 of air — a renderer rounds: poppler reads the PDF's
+#: caption a tenth of a point lower than it is set. History (ADR-0545): 6.0, then 6.3 — sized
+#: for the 6-pt chips, which left the caption's slashes on the rule on every slide and on that
+#: symbol whenever the caption stood over it (review of 2026-12-01, V2's F5). The price is
+#: stated, not hidden: floor(lane area / 3.6) is 115 rows for ONE swimlane where it was 116
+#: (102 for eight and 86 for sixteen are unchanged) — a 116-row single-swimlane list leaves
+#: its last row off the slide, by name.
+CAPTION_ZONE = 7.5
 LANES_Y1 = LEGEND_Y0 - CAPTION_ZONE
 LANE_PAD, LANE_GAP = 2.5, 2.0
 #: The data-date caption's baseline below the last swimlane band (ADR-0541; was 4.5): at 4.5 the
