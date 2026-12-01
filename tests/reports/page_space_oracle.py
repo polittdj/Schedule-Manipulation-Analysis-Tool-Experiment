@@ -83,12 +83,16 @@ module found ZERO faults on 648 slides — the Timelines said "1224 x 792" and d
 legend and header in the top-left 960 x 540, the Compares stayed 960 x 540. Two things closed
 that:
 
-* NOTHING IS SUPPLIED. The page (``w``, ``h``) and every zone and size the oracle places a
-  box by are read FROM THE LAYOUT, and there is no default for any of them
-  (:data:`REQUIRED`): a layout that does not emit one is refused — :func:`scene` raises
-  :class:`FieldMissing`, :func:`faults` reports ``field_missing`` by field. A missing field is
-  a fault, never a pass. (Until 2.3 a layout without ``w`` was judged as a 960 x 540 slide,
-  one without ``label_pt`` as a slide whose labels were nothing wide.)
+* NOTHING IS SUPPLIED. The page (``w``, ``h``), the slide's zones and every SIZE a text is
+  set at are read FROM THE LAYOUT, and there is no default for any of them (:data:`REQUIRED`,
+  and with them a Compare's column, a swimlane's ``name_pt``, a summary box's ``pt``, a link
+  tag's ``tag_pt`` and — when a data date is drawn — the caption's place): a layout that does
+  not state one is refused — :func:`scene` raises :class:`FieldMissing`, :func:`faults`
+  reports ``field_missing`` by field. A missing field is a fault, never a pass. (Until 2.3 a
+  layout without ``w`` was judged as a 960 x 540 slide, and one without ``label_pt`` as a
+  slide whose labels were nothing wide — which overlap nothing.) STILL READ WITH A FALLBACK,
+  as in 2.2: where one item, swimlane, legend entry, box or tick stands (its own x / y fields,
+  0.0 when absent) — a layout object always carries them; a hand-built one must.
 * SIX RULES tie a zone to the page the layout SAYS it is on (``w`` x ``h``). The furniture is
   the 16:9 slide's, in points, on either page (ruling 3) — the constants under "the page":
 
@@ -112,9 +116,11 @@ that:
     next word would pass that edge, a word is broken only when no line of the zone holds it
     whole, and a one-line title under its full size could not be a point larger. "Fits" is
     judged in EVERY face a painter sets the line in, at that painter's scale
-    (:data:`TITLE_SET`, :data:`SUB_SET`). NOT YET JUDGED HERE: a slide of a DECK reserves
+    (:data:`TITLE_SET`, :data:`SUB_SET`). REFUSED, NOT JUDGED: a slide of a DECK reserves
     room at the header's right edge for its slide tag and notes (``deck_marks``), as wide as
-    the widest form on ANY slide — only the deck knows it (the deck oracle's, S0b).
+    the widest form on ANY slide of the deck. This slide cannot state that edge, so a slide
+    that carries deck marks is named by this rule until the deck's oracle supplies it (S0b)
+    — never passed against the whole width, never silently skipped.
 
   R2 to R6 read the layout's own FIELDS (kept in :class:`Scene`), never a measured box: a
   painter's proof that replaces ``texts`` gets the same verdict as the model.
@@ -252,9 +258,11 @@ SUB_SET: tuple[tuple[str, float], ...] = ((om.MONO, 1.0), (om.HELVETICA, 7.5 / 6
 #: zone a point of type narrower than this page's was fitted to another page's zone.
 TITLE_FULL_PT, HEADER_SLACK_PT = 15.0, 1.0
 
-#: What every layout must EMIT — the page, the zones and the sizes the oracle places a box by.
-#: None has a default here. On a Compare (a layout that carries ``summaries``) also
-#: :data:`REQUIRED_COMPARE`; and each logic link that draws a tag, its ``tag_pt``.
+#: What every layout must STATE — the page, the slide's zones and its sizes. None has a default
+#: here. A Compare (a layout that carries any of ``summaries`` / ``summary_x0`` / ``summary_x1``)
+#: owes :data:`REQUIRED_COMPARE` too, and a slide that draws a data date (``today_x``) where its
+#: caption stands (:data:`REQUIRED_DATED`); every swimlane its ``name_pt``, every summary box
+#: its ``pt``, every logic link that draws a tag its ``tag_pt``.
 REQUIRED: tuple[str, ...] = (
     "w",
     "h",
@@ -276,6 +284,7 @@ REQUIRED: tuple[str, ...] = (
     "ms",
 )
 REQUIRED_COMPARE: tuple[str, ...] = ("summary_x0", "summary_x1")
+REQUIRED_DATED: tuple[str, ...] = ("today_label_x", "today_label_y")
 
 # ── flags (one constant each, cheap to reverse — the contract's own convention) ───────────────
 
@@ -446,6 +455,9 @@ class Scene:
     #: the header as fitted: ``(role, size, lines, the text they must spell)`` for the title and
     #: the subtitle
     header: list[tuple[str, float, list[str], str]] = field(default_factory=list)
+    #: how many deck marks the slide carries (``deck_marks``: its slide tag and continuation
+    #: notes — none on a one-slide deck): R6 refuses a header whose zone they narrow
+    deck_marks: int = 0
     #: the data-date line (x, y0, y1) and the spans where the layout says it is broken
     today: tuple[float, float, float] | None = None
     today_gaps: list[tuple[float, float]] = field(default_factory=list)
@@ -618,6 +630,7 @@ def scene(
         ("title", title_pt, list(sc.title_lines), title),
         ("subtitle", sub_pt, sub_lines, subtitle),
     ]
+    sc.deck_marks = len(_get(lay, "deck_marks") or ())
 
     # ── the timescale ──
     for band in _get(lay, "years", ()) or ():
@@ -660,7 +673,8 @@ def scene(
     lanes = list(_get(lay, "lanes", ()) or ())
     for i, ln in enumerate(lanes):
         name, lines = str(_get(ln, "name", "")), [str(s) for s in _get(ln, "lines", ()) or ()]
-        pt, y0, y1 = _num(ln, "name_pt", 0.0), _num(ln, "y0", 0.0), _num(ln, "y1", 0.0)
+        pt = b.need("name_pt", of=ln, where=f"lanes[{i}].name_pt")
+        y0, y1 = _num(ln, "y0", 0.0), _num(ln, "y1", 0.0)
         sc.operator_strings.append(name)
         sc.lanes.append(
             (i, name, lines, col_x0 + LANE_TEXT_DX, col_x1 - LANE_CELL_INSET, y0, y1, pt)
@@ -670,7 +684,8 @@ def scene(
             baseline = top + j * LINE_PITCH * pt + BASELINE_F * pt
             b.text("lane-name", line, col_x0 + LANE_TEXT_DX, baseline, pt, om.SANS_600, f"lane:{i}")
     for i, s in enumerate(summaries or ()):
-        lines, pt = [str(v) for v in _get(s, "lines", ()) or ()], _num(s, "pt", 0.0)
+        lines = [str(v) for v in _get(s, "lines", ()) or ()]
+        pt = b.need("pt", of=s, where=f"summaries[{i}].pt")
         x0, x1 = _num(s, "x0", 0.0), _num(s, "x1", 0.0)
         y0, y1 = _num(s, "y0", 0.0), _num(s, "y1", 0.0)
         sc.summaries.append((i, x0, x1, y0, y1))
@@ -799,8 +814,8 @@ def scene(
         b.text(
             "caption",
             str(_get(lay, "today_label", "") or ""),
-            _num(lay, "today_label_x", 0.0),
-            _num(lay, "today_label_y", 0.0),
+            b.need("today_label_x"),
+            b.need("today_label_y"),
             CAPTION_PT,
             om.MONO,
             "today",
@@ -1209,6 +1224,12 @@ def _header_faults(sc: Scene, out: list[Fault]) -> None:
     column's left edge to the content's right edge. See the module docstring for what a slide
     of a deck adds (its marks reserve room this rule does not know)."""
     width = sc.w - PAGE_RIGHT - sc.col_x0
+    if sc.deck_marks:
+        detail = f"the slide carries {sc.deck_marks} deck mark(s): they reserve room at the"
+        detail += " header's right edge that only its DECK can state (the widest form on any"
+        detail += " slide), so this header is refused, not judged against the whole width"
+        out.append(Fault("header_short_of_edge", "deck_marks", detail))
+        return
     for role, pt, lines, whole in sc.header:
         faces = TITLE_SET if role == "title" else SUB_SET
         text = " ".join(whole.split())

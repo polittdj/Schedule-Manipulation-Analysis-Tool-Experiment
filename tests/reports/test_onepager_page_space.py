@@ -47,6 +47,7 @@ from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
 from reports.page_space_oracle import Expect, Fault, advisories, by_kind, faults, segmentation
+from schedule_forensics.reports import onepager as product_layout
 
 SLIDES = ("timeline", "compare")
 _N = {"timeline": pop.N_TIMELINE, "compare": pop.N_COMPARE}
@@ -1343,7 +1344,24 @@ def test_mutation_a_title_stepped_down_further_than_its_page_forces_is_named() -
     assert oracle.TITLE_FULL_PT == 15.0 and oracle.HEADER_SLACK_PT == 1.0
 
 
-REQUIRED_OF_A_COMPARE = (*oracle.REQUIRED, *oracle.REQUIRED_COMPARE)
+def test_a_deck_slides_header_is_refused_until_its_deck_states_the_room_its_marks_take() -> None:
+    """R6's stated limit, made loud. A slide of a deck carries its slide tag and continuation
+    notes at the header's right edge (``deck_marks``), and the header is fitted with room for
+    their widest form on ANY slide — an edge no single slide can state. Until the deck's oracle
+    supplies it (S0b), such a slide is NAMED: never passed against the whole width, never
+    skipped. A one-slide deck carries no mark and is judged as before."""
+    lay = clean()
+    lay["deck_marks"] = []
+    assert faults(lay, expect=EXPECT) == []
+    mark = {"kind": "slide", "lines": ["slide 1 of 2"], "x": 944.0, "y": 24.0, "size": 7.0}
+    lay["deck_marks"] = [mark | {"anchor": "end"}]
+    (found,) = faults(lay, expect=EXPECT)
+    assert (found.kind, found.where) == ("header_short_of_edge", "deck_marks")
+    assert "carries 1 deck mark(s)" in found.detail and "refused, not judged" in found.detail
+
+
+#: What clean() owes: it is a Compare, and it draws a data date.
+REQUIRED_OF_A_COMPARE = (*oracle.REQUIRED, *oracle.REQUIRED_COMPARE, *oracle.REQUIRED_DATED)
 
 
 @pytest.mark.parametrize("name", REQUIRED_OF_A_COMPARE)
@@ -1400,6 +1418,22 @@ def test_mutation_a_layout_that_states_nothing_is_refused_field_by_field() -> No
     lay["links"][0]["tag_pt"] = 5.0
     assert faults(lay) == []
     lay["links"][0].update(tag="", tag_pt=None)
+    assert faults(lay) == []
+    # every swimlane states the size of its name, every summary box the size of its lines: a
+    # text of no stated size was a box nothing wide, which overlaps nothing
+    lay = clean()
+    del lay["lanes"][1]["name_pt"]
+    lay["summaries"][0]["pt"] = None
+    assert [(f.kind, f.where) for f in faults(lay, expect=EXPECT)] == [
+        ("field_missing", "lanes[1].name_pt"),
+        ("field_missing", "summaries[0].pt"),
+    ]
+    # a slide that draws a data date states where its caption stands; one that draws none owes
+    # neither
+    lay = clean()
+    del lay["today_label_x"], lay["today_label_y"]
+    assert {f.where for f in faults(lay)} == set(oracle.REQUIRED_DATED)
+    lay["today_x"] = None
     assert faults(lay) == []
 
 
@@ -1501,6 +1535,8 @@ def test_the_sizes_no_layout_field_carries_are_the_painters_own() -> None:
         (rule,) = re.findall(r"^" + re.escape(selector) + r"\{([^}]*)\}", css, flags=re.M)
         (px,) = re.findall(r"font-size:([0-9.]+)px", rule)
         assert float(px) == size, f"{selector}: the painter sets {px}px, the oracle models {size}"
+    # the title's FULL size (R6) is a copy of the size every slide sets a title that fits
+    assert oracle.TITLE_FULL_PT == product_layout.TITLE_PT
     title_f, sub_f = oracle.TITLE_SET[1][1], oracle.SUB_SET[1][1]
     assert oracle.TITLE_SET[0][1] == oracle.SUB_SET[0][1] == 1.0
     assert dict(painters.EXPORT_SCALE) == {"title": title_f, "subtitle": sub_f}

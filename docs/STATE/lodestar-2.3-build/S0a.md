@@ -63,7 +63,7 @@ Commands (cwd = repo; O22 = `scratchpad/pristine23/tests/reports/page_space_orac
 - every run: the verdict on the 26 kinds of the 2.2 oracle is identical to the 2.2 oracle's own on the live object
   (`differs_from_live_2_2_verdict_on_its_26_kinds: 0`).
 
-### 18:32–18:50 every page constant left at 16:9, on the WHOLE population (the attack sampled 1 in 3)
+### 18:32–18:36 every page constant left at 16:9, on the WHOLE population (the attack sampled 1 in 3)
 `python probes/omit_matrix.py tests/reports/page_space_oracle.py <2.2 oracle> dumps --missed` (asked 11x17; a layout is
 "changed" when its JSON differs from the 13-global patch's; `out/omit_matrix_v1.txt`):
 
@@ -93,7 +93,7 @@ Second "only W and H" variant — the SOURCE LINE edited (`onepager.py:1306` -> 
 1224 x 792, the content ends 944, the legend's rule sits 449–515. `judge_dump.py` on `dumps/whsrc.jsonl.gz`, asked 11x17:
 2.2 oracle 0 of 648; new oracle **648 of 648** (`content_right` 648, `legend_not_at_foot` 648).
 
-### 18:50–19:05 the test file, the call sites, the AFTER runtime
+### 18:36–18:40 the test file, the call sites, the AFTER runtime (first cut)
 - `tests/reports/test_onepager_page_space.py`: the hand-built 16:9 slide gained `title_pt` / `sub_pt` (no longer
   supplied) and its caption strip became the real 7.5 pt (was 9.0: `lanes_y1` 495 -> 496.5 — R5 named my own twin).
   Two existing assertions RE-DERIVED with a dated comment: a legend entry at y 541 is also `legend_not_at_foot`; the
@@ -111,3 +111,58 @@ Second "only W and H" variant — the SOURCE LINE edited (`onepager.py:1306` -> 
 - The five other files that hand layouts to the oracle: `python -m pytest tests/reports/test_onepager_layout_rules.py
   tests/reports/test_onepager_legend_caption.py tests/reports/test_onepager_label_ghost.py
   tests/reports/test_onepager_label_drop.py tests/reports/test_onepager_log_counts.py -q` -> 129 passed in 17.1 s.
+
+### 18:40–18:50 RED FIRST, by test name (QC-1) — scratch trees only, the repository never mutated
+`probes/mk_tree.sh <name> [base]` = a scratch tree (base's `src` + `tests` + `pyproject.toml`, default the pristine
+88fd0cf8 copy) with the five instrument / call-site files of the working tree laid over it.
+`probes/run_population_reds.sh` ran, one pytest at a time (logs in `S0a/out/`):
+
+1. **Only the `W, H` source line changed** (`tree_whsrc` + instruments), the 16:9 population tests
+   (`pytest tests/reports/test_onepager_page_space.py -k "population_has_this_fault or keeps_the or every_fault"`):
+   **8 failed** — `test_no_slide_of_the_population_has_this_fault[timeline-page_not_asked]`, `[timeline-content_right]`,
+   `[timeline-legend_not_at_foot]`, `[compare-page_not_asked]`, `[compare-content_right]`,
+   `[compare-legend_not_at_foot]`, `test_every_slide_of_the_population_keeps_the_page[timeline]`, `[compare]`
+   (61 passed, 68 skipped). On the pristine tree the same tests are green.
+2. **Pristine + instruments, the ONE skip line deleted** (`diff` of the test file = that line, `170d169`), the 11 x 17
+   population tests (`-k "11x17_page"`): **4 failed** —
+   `test_no_slide_of_the_population_has_this_fault_on_the_11x17_page[timeline-page_not_asked]`,
+   `[compare-page_not_asked]`, `test_every_slide_of_the_population_keeps_the_11x17_page[timeline]`, `[compare]`:
+   "324 fault(s) on 324 of 324 slides: {'page_not_asked': 324}" for each slide kind = **648 of 648**
+   ("the layout says 960 x 540; 1224 x 792 was asked for"). This is what S1b's deletion of the skip line meets if the
+   seam does not read the session's page size.
+3. **The same tree under `probes/s1_shim.py`** (a scratch-only pytest plugin standing in for S1a + S1b: when the
+   session asks for 11x17 the seam is called under the 13-global patch): the WHOLE file, nothing skipped —
+   **282 passed in 98.77 s** (wall 100.4 s; the 11 x 17 fixture's setup 38.6 s). So: **the file's runtime after S1b
+   deletes the skip line is about 99 s** (60 s today).
+
+### 18:50–19:00 the last additions, and every number re-run on the FINAL oracle
+- Added after reading my own diff: (a) every swimlane's `name_pt`, every summary box's `pt` and — when a data date is
+  drawn — `today_label_x` / `today_label_y` are required too (a text of no stated size was a box nothing wide, which
+  overlaps nothing: a silent pass); (b) **R6 REFUSES a slide that carries `deck_marks`** (`header_short_of_edge
+  [deck_marks]`): the room the marks reserve at the header's right edge is the widest form on ANY slide of the deck,
+  which one slide cannot state — never judged against the whole width, never skipped (S0b supplies the edge);
+  (c) the module docstring says exactly what is still read with a fallback (per-object x / y: 39 `_num(..., default)`
+  reads, counted by AST); (d) `TITLE_FULL_PT` pinned to the layout's `TITLE_PT` by the painter-size test.
+- `probes/judge_dump.py` on the FINAL oracle (`out/judge_final.txt`) — identical to the first cut:
+  pristine 16:9 **0/648**; W,H in memory, asked 11x17: 2.2 oracle 0/648, new **648/648** (T 324 `content_right` +
+  `legend_not_at_foot`, C 324 `page_not_asked`); W,H source line: 2.2 0/648, new **648/648**; 13-global patch
+  **0/648**. `probes/omit_matrix.py` (`out/omit_matrix_final.txt`): the table above, unchanged.
+- R6 on the forgotten header edge (`omit:op.HEAD_X1`, 50 changed Compare slides): 37 named by an unforced TITLE break,
+  13 by the title's SIZE (and an unforced subtitle break on the same 13) — both halves of the rule have teeth on the
+  population. One-line titles under 15 pt exist on correct slides (13 at 16:9, 45 under the 13-global patch): 0 accused.
+- **Mutation, the new tests' own teeth** — `probes/mutants.py` on a scratch tree, ONE mutation at a time, the hand-built
+  part of the file run (`out/mutants_final.txt`): **48 mutants, 48 red by test name, 0 holes.** Each rule switched off
+  or weakened (R1 off / width only; R2 off / short-only / reading x1 on a Compare; R3 column off / gap-only / boxes
+  off; R4 each of its three branches off, "any rule above its place passes", the 16:9 literal; R5 off / 30 pt of air;
+  R6 breaks off / words off / size off / subtitle not judged / the 16:9 zone / one face; the page rules never run);
+  each default put back (`w` 960, `h` 540, a zero page, 14 / 108, `title_pt` 15, `label_pt` 0, `legend_y0` h,
+  `tag_pt` 5, `name_pt` 0, a box's `pt` 0, the caption's place 0; missing fields not raised; a string taken for a
+  number); `Expect.page` given a default / made positional; a Compare told by `summaries` alone; the oracle's copies
+  moved (caption 7 pt, summary head 7 pt, subtitle scale 1.0, title's full size 14); a page literal in a rule; a
+  wrong 11x17; the population's `build` ignoring the page / setting the other page's attribute / `expect` ignoring it.
+- FINAL, today's tree: `time python -m pytest tests/reports/test_onepager_page_space.py -q -p no:cacheprovider --durations=5`
+  -> **225 passed, 68 skipped in 60.16 s** (wall 61.0 s).
+- The files my change can reach, by name: `tests/reports/test_onepager_layout_rules.py`, `test_onepager_legend_caption.py`,
+  `test_onepager_label_ghost.py`, `test_onepager_label_drop.py`, `test_onepager_log_counts.py`,
+  `test_onepager_painters.py` -> 190 passed in 78.7 s; `tests/reports/test_onepager_painters_render.py` -> 33 passed
+  in 13.4 s (LibreOffice and poppler present, 0 skipped).
