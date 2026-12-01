@@ -26,16 +26,39 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A seventh pull request beside the campaign (2026-12-01 (b), ADR-0546 — LibreOffice said by version, LODESTAR 2.2.1)
+## An eighth pull request beside the campaign (2026-12-01 (c), pull request #737 — the interop gate restores what it re-saves; tests only, no new ADR)
+
+#737 (`claude/vigilant-brown-nasja9`, draft — the OPERATOR merges; re-merged with `main` @ `aaea250e`) changes
+ONE file of code, `tests/reports/test_pptx_libreoffice_interop.py`: the Title shape's alt text is pinned by
+LibreOffice version beside the item pin, and a deck LibreOffice re-saved is RESTORED by the program and
+compared with the session that was exported — both measured on 24.2 and on 26.2, closing the two items
+ADR-0546 left open. `HANDOFF.md` has the figures. It adds no ADR and moves no version: `main` expects ADR
+**0546** / **1.0.301** before and after it. Two things a fresh session must know:
+
+- **The interop module is an INTERFACE.** ADR-0546's copy census (`tests/lodestar/test_lodestar_surface_uid.py`)
+  imports it and reads `_ALT_TEXT_DROPPED_UP_TO`, `_ALT_TEXT_KEPT_FROM` and `_resave_keeps_alt_text` — do not
+  rename them. The Title's alt text now answers to the same rule as the items', so a moved bound moves both.
+- **LibreOffice 26.2 runs in a build session; CI is not the only place.** The recipe that worked
+  (2026-12-01, a container on Ubuntu 24.04 with `archive.ubuntu.com` reachable):
+  `apt-get install -y debootstrap`; `debootstrap --variant=minbase --components=main,universe resolute <root>
+  http://archive.ubuntu.com/ubuntu /usr/share/debootstrap/scripts/gutsy`; add `resolute-updates` to the
+  chroot's sources; `mount -t proc proc <root>/proc`; `chroot <root> apt-get install -y
+  --no-install-recommends libreoffice-impress` (what the `browser` job installs); bind-mount `/tmp` and, READ-
+  ONLY, the repository at its own path; a `soffice` script that does `exec chroot <root> /usr/bin/soffice
+  "$@"`, first on `PATH` (keep `/usr/sbin` on it — `chroot` lives there, and without it the module SKIPS,
+  which reads like a pass). **Calibrate before believing it:** the interop module of `main` @ `88fd0cf8`
+  gives `5 passed` on 26.2.7.3, as `main`'s run 46656776177 did.
+
+## A seventh pull request beside the campaign (2026-12-01 (b), ADR-0546 — LibreOffice said by version, LODESTAR 2.2.1) — MERGED
 
 ADR-0546 closes ADR-0545's open item 18: the studio's Restore help and `lodestar/README.md` said LibreOffice's
 export "keeps the record and drops the alt text" — the measurement of 24.2; 26.2 keeps both. Both now carry one
 sentence (`web/lodestar_studio.LIBREOFFICE_MEASURED`) whose versions
 `tests/lodestar/test_lodestar_surface_uid.py` reads from the pins of
 `tests/reports/test_pptx_libreoffice_interop.py`; LODESTAR is **2.2.1** (the operator's ruling: changed bytes, a
-new number), the package **1.0.301**. It is a draft pull request of `claude/brave-babbage-9b376k` (from `main` @
-`88fd0cf8`); `HANDOFF.md`'s top section says where it stands. Until it merges, `main` expects ADR **0545** /
-version **1.0.300**; once it merges, ADR **0546** / **1.0.301** — read which off `main`'s TREE. **If you measure
+new number), the package **1.0.301**. It was pull request #736 of `claude/brave-babbage-9b376k`, squash-merged as `aaea250e` (2026-12-01
+16:27:11Z; the squash tree identical to its head `b0607c53`): `main` expects ADR **0546** / version
+**1.0.301**. **If you measure
 another LibreOffice** (CI's image moves again, or the container's does): move the interop pin's bound FIRST, then
 let the copy census name every place the sentence must change; never edit the sentence to match a guess.
 
