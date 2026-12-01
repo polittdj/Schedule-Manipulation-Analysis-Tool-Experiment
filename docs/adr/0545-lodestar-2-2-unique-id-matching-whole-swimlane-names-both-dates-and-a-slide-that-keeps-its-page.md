@@ -3,10 +3,10 @@
 **Status:** Accepted · **Date:** 2026-12-01 · **Extends:** ADR-0544 (LODESTAR 2.1 — the slide's record and its
 three carriers), ADR-0543 (LODESTAR 2.0 — logic links behind the items), ADR-0539 (the One-Pager intake),
 ADR-0527 (the date window), ADR-0524 (the summary strip), ADR-0465 (the Compare page: two lists "matched on the
-only key they carry" — swimlane and name; a Unique ID is now the key where both lists carry one) · **Keeps:** ADR-0543's ruling (no label nudge; links
-never move an item) and ADR-0544's (column E of the register is the date of occurrence) · **Ships:** v1.0.300 ·
-LODESTAR 2.2.0 (`lodestar/LODESTAR.pyz`, 54 members) · **Supersedes:** the draft
-`docs/STATE/LODESTAR-2.2-CONTRACT-DRAFT.md` (folded in below — Appendix A — and deleted in the same commit)
+only key they carry" — swimlane and name; a Unique ID is now the key where both lists carry one) · **Keeps:**
+ADR-0543's ruling (no label nudge; links never move an item) and ADR-0544's (column E of the register is the date
+of occurrence) · **Ships:** v1.0.300 · LODESTAR 2.2.0 (`lodestar/LODESTAR.pyz`, 54 members) · **Supersedes:** the
+draft `docs/STATE/LODESTAR-2.2-CONTRACT-DRAFT.md` (folded in below — Appendix A — and deleted in the same commit)
 
 ## Context
 
@@ -167,11 +167,12 @@ hand-over notes, red-first record and pushed commits:
      the PDF and in the workbook's Notes; they always stay in the record and in every table (FLAG F4).
    - **Furniture.** The title steps down (15 → 5 pt) and wraps inside its zone (up to three lines); the
      subtitle is fitted in what is left (6.2 → 4.0 pt) — the title is preferred, so two long file names give an
-     11-pt two-line title over a one-line subtitle; the legend's returned size IS the size its positions used, and it takes the rows it needs (its zone
-     grows upward, inside the capacity sum); the caption's zone is 7.5 pt so the caption clears the legend's
-     rule and its own data-date symbol; the data-date line is drawn between `today_gaps` (it was painted OVER
-     labels — the contract's "advisory" premise was refuted); a year label stands beside the data-date marker
-     (`years[].label_x`), or is not drawn in a band too narrow to hold it there.
+     11-pt two-line title over a one-line subtitle; the legend's returned size IS the size its positions
+     used, and it takes the rows it needs (its zone grows upward, inside the capacity sum); the caption's zone
+     is 7.5 pt so the caption clears the legend's rule and its own data-date symbol; the data-date line is
+     drawn between `today_gaps` (it was painted OVER labels — the contract's "advisory" premise was refuted);
+     a year label stands beside the data-date marker (`years[].label_x`), or is not drawn in a band too narrow
+     to hold it there.
    - **Proof on what was DRAWN, all five painters.** LODESTAR's slide and both Polaris² pages measured in
      Chromium (324 + 324 and 297 + 297 slides painted: 0 faults, 0 lines held only by the squeeze), the PDF
      through poppler (648 real exports: 0 `Tz` squeezes), the deck through LibreOffice → PDF → poppler (8
@@ -321,7 +322,7 @@ boxes from canvas metrics; the guards). A fourth re-ran every probe on `a6162e25
 | V1-F2 a placeholder / `#N/A` in the id column fused two unrelated tasks (a fabricated +203-day slip as the slide's headline) | major | FIXED — `read_uid`; 24 tests red first | S4a `85871bdd` |
 | V1-F3 a Unique-ID header the rule does not know read as nothing, with no sentence | minor | FIXED — the remedy sentence (the list still reads as nothing, by design) | S4a1 `b14f2209` |
 | V1-F4 a stripped deck rebuilds the PRIOR list with the CURRENT list's ids | minor | SAID, not removed — the restore sentence names it | S4a2 `d8e3cbe8` |
-| V1-F5 a finish-only 2.1 list headed "Activity ID" read as nothing (a regression against 2.1) | major | FIXED — 36 → 0 of 6,000 real workbooks, three seeds | S4a1 |
+| V1-F5 a finish-only 2.1 list headed "Activity ID" read as nothing (a regression against 2.1) | major | FIXED — 36 → 0 of 6,000 generated workbooks uploaded to both trees, three seeds | S4a1 |
 | V1-F6 the row order decided WHICH id was reported removed among twins | minor | FIXED — 169 → 0 order-dependent pairs of 6,000, three seeds; lists without ids byte-identical to 2.1 | S4a2 `66698d28` |
 | V1-F7 "0 of the 0 matched item(s) are paired by the Unique ID", at INFO | minor | FIXED — a warning that says no id pairs | S4a2 `85badf29` |
 | V2-F1 a slipped milestone's label set beside the PRIOR ghost | major | FIXED — 1,112 labels on 270 slides; oracle rule added | S4b1 |
@@ -340,9 +341,10 @@ boxes from canvas metrics; the guards). A fourth re-ran every probe on `a6162e25
 | V4-R3 under a date window, a row whose current date is beyond the window: the label stands under the one shape on the row, the ghost | minor | **OPEN by decision** | — |
 
 The re-check also proved each fix stage's tests have teeth (a scratch copy mutated one rule at a time; each
-mutant red by name) and found two of its own simpler mutants EQUIVALENT (no test gap). After S4c, 6,000 real
-workbooks × 3 seeds through the upload: identical to 2.1's reading on 5,674 / 5,651 / 5,669; "2.1 drew items,
-2.2 draws other items" 250 → 123 (seed 7); "2.1 drew, 2.2 nothing" 0 on all three.
+mutant red by name) and found two of its own simpler mutants EQUIVALENT (no test gap). After S4c, 6,000
+generated workbooks × 3 seeds, each uploaded as a real `.xlsx` to this tree and to the 2.1 tree: identical to
+2.1's reading on 5,674 / 5,651 / 5,669; "2.1 drew items, 2.2 draws other items" 250 → 123 (seed 7); "2.1 drew,
+2.2 nothing" 0 on all three.
 
 ## Verification — the gate on the fixed tree (S5a, `d8b22de4` = `28e4cf04`'s `src` + the rebuilt archive)
 
@@ -369,7 +371,15 @@ The 11 reds, none a failure of this branch and none "fixed" by loosening anythin
 | `test_r10_performance_contract…[jarvis]` | `[20, 19]`: two toolbar glyphs fall back to two fonts one pixel apart at 11 px; identical on `main` | container fonts |
 | `test_onepager_caption_browser` [3], [40] | the caption's FONT BOX 0.522 pt over the band on `/onepager`; the same margin on `main` (its ink is clear) | container fonts |
 
-The last three run in no CI job (the `browser` job runs one module; the `test` jobs have no Playwright).
+The three browser reds (the table's last two rows) run in no CI job: the `browser` job runs one module and the
+`test` jobs have no Playwright.
+
+The documents stage then changed no `src` file and re-ran, on its own tree: `ruff check .` / `ruff format
+--check .` / `mypy src/` / `bandit` all 0; the state-doc guard, the standing-rules guard and `tests/audit` —
+34 passed, 106 xfailed (the two version pins green; the kickoff pin's regex reads 0544 / 1.0.299 on the
+previous text and 0545 / 1.0.300 on this one); `tests/guards` and the dictionary doc-sync test — 417 passed, 2
+skipped; `tests/reports` + `tests/lodestar` without the browser modules — 1,588 passed (the two `pdfdetach`
+tests deselected).
 
 ## The three container restarts, and what they cost
 
@@ -383,11 +393,10 @@ The two test runs died at different tests, and the third restart came with no te
 as the platform's, not a test's. **The cause is UNKNOWN.** What they changed: no stage after them ran
 `tests/web` as one process (S5a's eight chunks were the first time anyone saw the last tenth of that
 directory on this branch — green); the one planned fix stage became small ones, one group of findings each
-(nine in the end); every stage wrote its
-notes file FIRST and pushed a checkpoint commit after every self-contained step; the build script was rewritten
-after each restart. (The history also holds two more commits the lead made of a RUNNING stage's in-flight
-edits, `3e305201` and `54f3a295`, each marked UNVERIFIED and verified by the stage's own later runs.) No
-restart came between 01:42Z and the end of the gate (10:30Z).
+(nine in the end); every stage wrote its notes file FIRST and pushed a checkpoint commit after every
+self-contained step; the build script was rewritten after each restart. (The history also holds two more
+commits the lead made of a RUNNING stage's in-flight edits, `3e305201` and `54f3a295`, each marked UNVERIFIED
+and verified by the stage's own later runs.) No restart came between 01:42Z and the end of the gate (10:30Z).
 
 ## Open, by decision or by scope
 

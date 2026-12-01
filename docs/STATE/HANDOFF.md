@@ -82,7 +82,8 @@ them). NOT measured: the coverage gates, pip-audit, Python 3.13, the `floor` job
   FIRST; commit and push a checkpoint after every self-contained step; resume from `git log`, not from scratch.
 - **"Landed" is read off `main`'s tree, not off a push.** A commit pushed to a branch 13 hours AFTER its pull
   request (#733) had been squash-merged could not reach `main` through it; it got there as a pull request of
-  its own (#734), while the session log still says it rode on "the follow-up PR".
+  its own (#734), while that day's session-log entry says it rode on "the follow-up PR" (corrected, by
+  appending, in this session's entry).
 - **A figure belongs to a tree.** "10,256 faults before" was the tree after the data stage; the pristine tree's
   own table sums to 11,944. Name the tree beside the number.
 - **An oracle with 0 faults passed slides a reader gets wrong** (a label beside the ghost; a caption on a legend
