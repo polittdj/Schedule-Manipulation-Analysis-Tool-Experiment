@@ -26,9 +26,9 @@ once, both opt-in and both leaving the default export byte-identical to before:
 * ``settings`` — the same facts on the shapes' alt text (``descr``): the Title shape says
   ``LODESTAR slide: {json}`` and every item shape ``LODESTAR item: {json}``. This is the
   FALLBACK: a deck re-saved by another program may drop a custom XML part it does not
-  understand (LibreOffice — UNVERIFIED here, no Impress in this container; CI's interop test
-  measures it), but alt text is a property every editor keeps, so the slide can still be
-  rebuilt from its shapes.
+  understand, and the slide is then rebuilt from its shapes. NEITHER carrier is assumed kept:
+  LibreOffice's export, as ``tests/reports/test_pptx_libreoffice_interop.py`` measured it, kept
+  the part in 24.2 and 26.2, dropped every ``descr`` in 24.2 and kept them in 26.2 (ADR-0546).
 
 A risk (``Placed.kind == "risk"``) is an upward triangle — DrawingML's ``triangle`` preset
 points up — filled in its probability's colour (:data:`RISK_COLORS`) with the slide-white
@@ -394,9 +394,9 @@ class _Slide:
 
     def _cnv(self, name: str, descr: str = "") -> str:
         """One shape's non-visual properties: the next id, its selection-pane name and — only
-        when given — its alt text (``descr``, the attribute every editor keeps; ADR-0544's
-        fallback record). No ``descr`` attribute at all without one, so a deck that carries no
-        record is byte-identical to the deck written before records existed."""
+        when given — its alt text (``descr``: ADR-0544's fallback record, which a re-save may
+        drop — the module doc). No ``descr`` attribute at all without one, so a deck that carries
+        no record is byte-identical to the deck written before records existed."""
         alt = f' descr="{_attr(descr)}"' if descr else ""
         return f'<p:cNvPr id="{self._id()}" name="{_attr(name)}"{alt}/>'
 

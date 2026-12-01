@@ -435,6 +435,32 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-01 (c) — A sentence that reports a measurement is a pin nobody tests: tie the copy to the instrument's pin, version every clause, and write the red you saw (ADR-0546)
+
+* **The pin moved and nothing told the sentence.** ADR-0545 re-derived the LibreOffice pin by version the same
+  morning CI's image changed, and the user-facing sentence it summarised ("LibreOffice's export keeps the record
+  and drops the alt text") stayed as it was — caught by a person reading, logged as open item 18. The fix that
+  lasts is not the new wording: the copy test now BUILDS the sentence from the interop module's two pins and
+  checks each named version against that module's own rule, so the next re-measurement fails the sentence by
+  the place it stands. **A displayed sentence that states what another program does gets its expectation from
+  the pin that measures that program, never a string typed beside it.**
+* **Version every clause, not the one that just broke.** "Keeps the record" was true of both measured versions
+  and just as unversioned as "drops the alt text". The rewritten sentence says "measured in versions 24.2 and
+  26.2" for both halves; "from" and "up to" were left out because nothing between the two was measured.
+* **A program and its test can agree with each other and both be wrong.** With the versions swapped in the
+  program, the README and the test's own template, every equality passed; only the check against the
+  instrument's rule (`_resave_keeps_alt_text`) went red. Typing the expected string twice is one opinion.
+* **A count in a prompt is testimony, and so is your own prediction.** "Three assertions" were two and a mutant
+  that quotes 2.1 — re-deriving it would have falsified its docstring. And the plan's "the new twins fail on a
+  missing name on the old tree" held for one of three; the docstring now says what the run showed. **Run the
+  red before describing it.**
+* **Ask when a label is a claim about bytes.** The task listed one version to bump; the archive's history showed
+  every release that changed it moving LODESTAR's own number. One question, asked before packaging, cost a
+  minute; a second "2.2.0" in the field could not have been recalled.
+* **Inherited "UNVERIFIED here" comments rot the other way.** Two docstrings still said LibreOffice was
+  unverified "in this container" — and one that the alt text is "a property every editor keeps" — months after
+  the measurement refuted them. A comment that records a gap needs the same date and instrument a claim does.
+
 ### 2026-12-01 (b) — A pin on an instrument's behaviour is a pin on its VERSION, and "CI does not run it" is a claim about `ci.yml`, not a memory (ADR-0545, pull request #735)
 
 * **The runner image moved under a green `main`.** `main`'s last CI run (2026-10-02) was on Ubuntu 24.04 with
