@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import sys
 import zipfile
 from collections.abc import Sequence
 from typing import Any
@@ -260,3 +261,361 @@ def test_a_list_with_a_placeholder_id_reads_the_same_from_its_own_rows_again() -
         {doc.sheet: [(n, list(cells)) for n, cells in doc.rows]}, doc.source, doc.forced_layout
     )
     assert again == doc
+
+
+# ── 2. the legacy-or-Unique-ID decision: by majority, and never against a list 2.1 drew ───────
+
+#: Lists LODESTAR 2.1 DREW whose name column is headed like an id — the reviewer's finish-only
+#: lists (column C blank on every row), and two lists that name no task in column C at all.
+DRAWN_BY_2_1: dict[str, tuple[tuple[str, ...], ...]] = {
+    "finish-only, names headed Activity ID": (
+        ("Swimlane", "Activity ID", "Actual", "Forecast", "Complete"),
+        ("A", "A1000", "", "5/1/2027", "Complete"),
+        ("A", "A1010", "", "6/1/2027", ""),
+        ("B", "A1020", "", "7/1/2027", ""),
+    ),
+    "finish-only, names headed ID": (
+        ("Swimlane", "ID", "", "Finish"),
+        ("A", "Kickoff", "", "5/1/2027"),
+        ("A", "PDR", "", "6/1/2027"),
+    ),
+    "finish-only, names headed Task ID": (
+        ("Lane", "Task ID", "Planned", "Forecast"),
+        ("A", "T-1", "", "5/1/2027"),
+        ("A", "T-2", "", "6/1/2027"),
+    ),
+    "starts not yet decided": (
+        ("Swimlane", "Activity ID", "Planned", "Forecast"),
+        ("A", "A1000", "TBD", ""),
+        ("A", "A1010", "4/1/2027", "6/1/2027"),
+        ("A", "A1020", "TBD", ""),
+        ("A", "A1030", "N/A", ""),
+    ),
+    "one name in column C, and it cannot be drawn": (
+        ("Lane", "ID", "Task", "Finish"),
+        ("A", "T-1", "", "5/1/2027"),
+        ("A", "T-2", "Review", "soon"),
+    ),
+}
+
+
+#: DERIVED 2026-12-01 on the pristine tree f9b2a466 (LODESTAR 2.1.0) by reading each sheet there
+#: with ``parse_workbook``: the names of the items 2.1 drew — the oracle is the 2.1 reader
+#: itself, never this change.
+PRISTINE_2_1: dict[str, list[str]] = {
+    "finish-only, names headed Activity ID": ["A1000", "A1010", "A1020"],
+    "finish-only, names headed ID": ["Kickoff", "PDR"],
+    "finish-only, names headed Task ID": ["T-1", "T-2"],
+    "starts not yet decided": ["A1010"],
+    "one name in column C, and it cannot be drawn": ["T-1"],
+}
+
+
+def _plain(doc: op.OnePagerDoc) -> tuple[Any, ...]:
+    """A document as LODESTAR 2.1 knew one: its items (with their link keys), skipped rows,
+    layout and status column — everything but the notes and the fields 2.2 added."""
+    return (
+        [(i.lane, i.name, i.start, i.finish, i.row, i.complete, i.key) for i in doc.items],
+        doc.problems,
+        doc.completion_notes,
+        doc.layout,
+        doc.status_column,
+        doc.layout_note,
+    )
+
+
+def _as_2_1(rows: Sequence[Sequence[str]], monkeypatch: pytest.MonkeyPatch) -> op.OnePagerDoc:
+    """The sheet read with the Unique-ID decision switched off — LODESTAR 2.1's reading. (Checked
+    2026-12-01 against the 2.1 tree itself on the reviewers' 6,000 fuzz sheets: 0 differ.)"""
+    with monkeypatch.context() as m:
+        m.setattr(op, "_uid_header", lambda stripped, numbers=None: (None, ""))
+        return op.parse_workbook({"Sheet1": [list(r) for r in rows]}, "legacy.xlsx")
+
+
+@pytest.mark.parametrize("what", list(DRAWN_BY_2_1))
+def test_a_list_2_1_drew_whose_names_are_headed_like_an_id_is_still_drawn(
+    what: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = DRAWN_BY_2_1[what]
+    doc = op.parse_workbook({"Sheet1": [list(r) for r in rows]}, "legacy.xlsx")
+    assert [i.name for i in doc.items] == PRISTINE_2_1[what]
+    assert doc.uid_column == "" and all(i.uid == "" for i in doc.items)
+    assert _plain(doc) == _plain(_as_2_1(rows, monkeypatch))
+    # ...and through the upload: a real workbook, read at the width LODESTAR 2.1 read it
+    up = _read(rows)
+    assert [i.name for i in up.items] == PRISTINE_2_1[what] and up.uid_column == ""
+
+
+def test_the_pristine_pins_are_what_this_file_says_2_1_drew() -> None:
+    """The pins and the sheets are one set — a sheet added without its 2.1 answer fails here."""
+    assert set(PRISTINE_2_1) == set(DRAWN_BY_2_1) and len(PRISTINE_2_1) == 5
+    assert all(PRISTINE_2_1.values())  # every one of them is a list 2.1 DREW
+
+
+def test_a_sheet_with_no_name_in_column_c_is_never_a_unique_id_list() -> None:
+    """Column C blank (or a placeholder) on every row: there is no task to name, so the sheet
+    cannot be a Unique-ID list — it reads exactly as 2.1 read it, and nothing is said."""
+    for what in ("finish-only, names headed Activity ID", "finish-only, names headed ID"):
+        doc = _read(DRAWN_BY_2_1[what])
+        assert doc.uid_column == "" and doc.notes == () and doc.problems == (), what
+        assert not op.has_uid_column([list(r) for r in DRAWN_BY_2_1[what]])
+    undecided = _read(DRAWN_BY_2_1["starts not yet decided"])
+    assert undecided.uid_column == "" and undecided.notes == ()
+    assert [p.split(":")[0] for p in undecided.problems] == [
+        "row 2 (A · A1000)",
+        "row 4 (A · A1020)",
+        "row 5 (A · A1030)",
+    ]
+
+
+def test_a_unique_id_reading_that_draws_nothing_gives_way_to_the_reading_that_draws() -> None:
+    """Column C names ONE task and that row cannot be drawn; read without the column the sheet
+    has a row LODESTAR 2.1 drew. The reader takes the reading that draws, and says why."""
+    doc = _read(DRAWN_BY_2_1["one name in column C, and it cannot be drawn"])
+    assert [(i.name, i.start, i.uid) for i in doc.items] == [("T-1", D(2027, 5, 1), "")]
+    assert doc.uid_column == "" and doc.status_column == ""
+    assert doc.problems == ("row 3 (A · T-2): unreadable start date “Review” — skipped",)
+    assert doc.notes == (
+        "column B is headed “ID”, but read with a Unique ID column no row of the sheet can be "
+        "drawn, and read without one 1 can — read WITHOUT a Unique ID column (B the task, C its "
+        "start or its date); if column B is the Unique ID, name each task in column C",
+    )
+
+
+#: The operator's template with two tasks whose NAMES read as dates: "May 2027" (a month) and
+#: "45120" (a whole number in Excel's date-serial range).
+_DATE_NAMED: tuple[_Row, ...] = (
+    HEAD6,
+    *KEEP,
+    ("Dallas", 105, "May 2027", "5/1/2027", "5/20/2027", ""),
+    ("Crew Life", 106, "45120", "10/15/2026", "10/15/2026", "Complete"),
+)
+
+
+def test_a_task_whose_name_reads_as_a_date_does_not_cost_the_list_its_unique_ids() -> None:
+    """As found, ONE such name flipped the whole list: "Loaded 1 item(s); 4 row(s) skipped", the
+    one item drawn was "105 (5/1/27)" — its NAME the Unique ID, its date the row's START."""
+    doc = _read(_DATE_NAMED)
+    assert [(i.uid, i.name, i.start, i.finish) for i in doc.items] == [
+        ("101", "Boots 1", D(2027, 6, 27), D(2027, 6, 27)),
+        ("102", "Boots 2", D(2028, 3, 28), D(2028, 3, 28)),
+        ("103", "Uncrewed Lander Campaign", D(2027, 4, 20), D(2027, 6, 20)),
+        ("104", "CDR", D(2027, 9, 25), D(2027, 9, 25)),
+        ("105", "May 2027", D(2027, 5, 1), D(2027, 5, 20)),
+        ("106", "45120", D(2026, 10, 15), D(2026, 10, 15)),
+    ]
+    assert (doc.uid_column, doc.status_column, doc.problems) == ("B", "F", ())
+    assert doc.items[-1].complete is True
+    assert doc.notes == (
+        "rows 6 and 7: the task name in column C reads as a date (“May 2027”, “45120”) — kept "
+        "as the name, because column B is headed “Unique ID” and no more than half of column C "
+        "reads as dates; if column B is the task and column C its date, head column B “Task”",
+    )
+
+
+def test_a_list_mostly_dated_in_column_c_is_the_2_1_list_it_always_was_and_says_why() -> None:
+    """The other side of the majority: a 2.1 list whose NAME column is headed "ID" and whose
+    start column holds one word that is no date. Read without the column, the dated rows named."""
+    doc = _read(
+        (
+            ("Lane", "ID", "Milestone", "Finish"),
+            ("Design", "A1000", "9/1/2026", "9/30/2026"),
+            ("Design", "A1001", "Review", "9/30/2026"),
+            ("Design", "A1002", "10/1/2026", "10/30/2026"),
+        )
+    )
+    assert doc.uid_column == "" and [i.name for i in doc.items] == ["A1000", "A1002"]
+    assert doc.problems == ("row 3 (Design · A1001): unreadable start date “Review” — skipped",)
+    assert doc.notes == (
+        "column B is headed “ID”, but rows 2 and 4 of the sheet hold a date in column C, where a "
+        "list with a Unique ID column holds the task's name — read WITHOUT a Unique ID column (B "
+        "the task, C its date); if column B is the Unique ID, correct column C on those rows",
+    )
+
+
+def test_half_and_half_is_a_unique_id_list_and_the_date_like_rows_are_named() -> None:
+    """Exactly half of column C reads as dates: the heading decides (the reviewers' rule — the
+    2.1 reading needs MORE than half), and the row whose name reads as a date is named."""
+    doc = _read(
+        (
+            ("Lane", "ID", "Milestone", "Finish"),
+            ("Design", "A1000", "9/1/2026", "9/30/2026"),
+            ("Design", "A1001", "Review", "9/30/2026"),
+        )
+    )
+    assert doc.uid_column == "B"
+    assert [(i.uid, i.name, i.finish) for i in doc.items] == [
+        ("A1000", "9/1/2026", D(2026, 9, 30)),
+        ("A1001", "Review", D(2026, 9, 30)),
+    ]
+    assert doc.notes == (
+        "row 2: the task name in column C reads as a date (“9/1/2026”) — kept as the name, "
+        "because column B is headed “ID” and no more than half of column C reads as dates; if "
+        "column B is the task and column C its date, head column B “Task”",
+    )
+
+
+# ── the seeded fuzz: no sheet LODESTAR 2.1 drew reads as nothing ──────────────────────────────
+
+_A_HEADS = ("Swimlane", "Swimlane Name", "Lane", "Group", "Area")
+_B_HEADS = ("Task", "Activity ID", "ID", "Task ID", "UID", "Unique ID", "Name", "Milestone", "Item")
+_C_HEADS = ("Start", "Date", "", "Actual", "Planned", "Baseline", "Target", "Task", "Name", "Title")
+_D_HEADS = ("Finish", "Status", "Forecast", "End", "", "Start", "Complete", "Due")
+_E_HEADS = ("Complete", "", "Status", "Finish", "Notes")
+_F_HEADS = ("", "Complete", "Notes")
+_POOLS: dict[str, tuple[str, ...]] = {
+    "lane": ("A", "B", "", "Dallas"),
+    "name": ("CDR", "PDR", "A1000", "Kickoff", "Boots 1", "101", "45000", "May 2027", ""),
+    "date": (
+        *("5/1/2027", "6/1/2027", "2027-07-04", "Mar 2027", "1/1/27 - 2/1/27", "46150"),
+        *("", "", "TBD", "soon"),
+    ),
+    "stat": ("Complete", "", "In Progress", "50%", "Done", "x"),
+}
+_SHAPES: dict[str, tuple[str, ...]] = {
+    "start-finish": ("lane", "name", "date", "date", "stat"),
+    "date-status": ("lane", "name", "date", "stat"),
+    "unique-id": ("lane", "name", "name", "date", "date", "stat"),
+    "mixed": ("lane", "any", "any", "any", "any", "any"),
+}
+
+
+def _fuzz_sheets(seed: int, n: int) -> list[tuple[tuple[str, ...], ...]]:
+    """``n`` random sheets — the reviewers' generator (V1-matching, ``fuzz_legacy.py``): every
+    shape of list, most under a header row drawn from headings a real list carries, cells from
+    names, dates, placeholders and status words in any column for the ``mixed`` shape."""
+    import random
+
+    rng = random.Random(seed)
+    every = tuple(c for pool in _POOLS.values() for c in pool)
+    sheets = []
+    for _ in range(n):
+        kinds = _SHAPES[
+            rng.choice(("start-finish", "start-finish", "date-status", "unique-id", "mixed"))
+        ]
+        rows: list[tuple[str, ...]] = []
+        if rng.random() < 0.85:
+            heads = (_A_HEADS, _B_HEADS, _C_HEADS, _D_HEADS, _E_HEADS, _F_HEADS)
+            rows.append(tuple(rng.choice(h) for h in heads)[: len(kinds)])
+        for _row in range(rng.randint(1, 6)):
+            rows.append(tuple(rng.choice(_POOLS.get(k, every)) for k in kinds))
+        sheets.append(tuple(rows))
+    return sheets
+
+
+#: How many sheets the standing fuzz reads (the mutation twin below reads fewer, to stay quick).
+_FUZZ_N = 6000
+
+
+def _fuzz_verdicts(
+    sheets: Sequence[Sequence[Sequence[str]]], monkeypatch: pytest.MonkeyPatch
+) -> dict[str, list[int]]:
+    """Each sheet read as 2.2 reads it and as 2.1 read it; the sheets by what came of them."""
+    book = [{"S": [list(r) for r in rows]} for rows in sheets]
+    now = [op.parse_workbook(b, "f.xlsx") for b in book]
+    with monkeypatch.context() as m:
+        m.setattr(op, "_uid_header", lambda stripped, numbers=None: (None, ""))
+        then = [op.parse_workbook(b, "f.xlsx") for b in book]
+    out: dict[str, list[int]] = {"lost": [], "changed": [], "with ids": [], "said": []}
+    for n, (got, was) in enumerate(zip(now, then, strict=True)):
+        if was.items and not got.items:
+            out["lost"].append(n)
+        if got.uid_column:
+            out["with ids"].append(n)
+        elif _plain(got) != _plain(was):
+            out["changed"].append(n)
+        elif got.notes != was.notes:
+            out["said"].append(n)
+    return out
+
+
+def test_no_sheet_lodestar_2_1_drew_reads_as_nothing_on_six_thousand_random_sheets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The reviewers' fuzz as a standing guard. On the tree they read, 36 of their 6,000 sheets
+    that 2.1 drew read as nothing; the majority rule alone made it 129. Now: none — and a sheet
+    read WITHOUT the column is, item for item and skipped row for skipped row, 2.1's reading."""
+    sheets = _fuzz_sheets(20261201, _FUZZ_N)
+    seen = _fuzz_verdicts(sheets, monkeypatch)
+    assert seen["lost"] == [], [sheets[n] for n in seen["lost"][:3]]
+    assert seen["changed"] == [], [sheets[n] for n in seen["changed"][:3]]
+    # the population is not vacuous: one sheet in twenty IS read with the column, and the
+    # reading that gives way to 2.1's is exercised too
+    assert len(seen["with ids"]) * 20 > len(sheets) and len(seen["said"]) * 300 > len(sheets)
+
+
+def test_mutation_the_majority_rule_alone_loses_lists_2_1_drew(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the decision without the two readings tried (the reviewers' rule as proposed).
+    Sheets 2.1 drew read as nothing again, and the guards are red by name."""
+    real = op.read_sheet
+
+    def one_reading(rows: Any, numbers: Any = None, layout: Any = None) -> Any:
+        stripped = [[c.strip() for c in row] for row in rows]
+        at, note = op._uid_header(stripped, numbers)
+        if at is None:
+            return real(rows, numbers, layout)
+        return op._read_sheet(rows, stripped, numbers, layout, at, note)
+
+    monkeypatch.setattr(op, "read_sheet", one_reading)
+    monkeypatch.setattr(sys.modules[__name__], "_FUZZ_N", 1500)
+    assert len(_fuzz_verdicts(_fuzz_sheets(20261201, 1500), monkeypatch)["lost"]) > 5
+    with pytest.raises(AssertionError):
+        test_a_unique_id_reading_that_draws_nothing_gives_way_to_the_reading_that_draws()
+    with pytest.raises(AssertionError):
+        test_no_sheet_lodestar_2_1_drew_reads_as_nothing_on_six_thousand_random_sheets(monkeypatch)
+
+
+def test_mutation_a_reader_that_drops_the_column_for_one_dated_name_is_caught(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the as-found rule (ANY column-C cell that reads as a date makes it a 2.1 list).
+    The template with a task named "May 2027" is drawn as ONE item named by its Unique ID."""
+    real = op._uid_header
+
+    def any_date(stripped: list[list[str]], numbers: Sequence[int] | None = None) -> Any:
+        at, note = real(stripped, numbers)
+        content = [k for k, cells in enumerate(stripped) if any(cells[:3])]
+        dated = [k for k in content[1:] if len(stripped[k]) > 2 and op.parse_span(stripped[k][2])]
+        return (None, "") if at is not None and dated else (at, note)
+
+    monkeypatch.setattr(op, "_uid_header", any_date)
+    doc = _read(_DATE_NAMED)
+    assert doc.uid_column == "" and [i.name for i in doc.items] == ["105", "106"]
+    with pytest.raises(AssertionError):
+        test_a_task_whose_name_reads_as_a_date_does_not_cost_the_list_its_unique_ids()
+    with pytest.raises(AssertionError):
+        test_half_and_half_is_a_unique_id_list_and_the_date_like_rows_are_named()
+
+
+def test_mutation_a_reader_that_takes_a_sheet_with_no_name_for_a_unique_id_list_is_caught(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the as-found rule for a column C that names nothing (declared a Unique-ID
+    list). With the two readings tried the items still come back — but the sheet is then TOLD it
+    was read without the column, a sentence 2.1's own list never needed: red by name."""
+    real = op._uid_header
+
+    def no_name_is_fine(stripped: list[list[str]], numbers: Sequence[int] | None = None) -> Any:
+        at, note = real(stripped, numbers)
+        if at is not None or note:
+            return at, note
+        content = [k for k, cells in enumerate(stripped) if any(cells[:3])]
+        head = [*stripped[content[0]], "", "", ""] if content else ["", "", ""]
+        declared = bool(content) and op._is_header(stripped[content[0]])
+        declared = (
+            declared and "".join(ch for ch in head[1].casefold() if ch.isalnum()) in op._UID_HEADS
+        )
+        named = any(len(stripped[k]) > 2 and stripped[k][2] for k in content[1:])
+        return (
+            (content[0], "")
+            if declared and not named and not op._DATE_HEAD_RE.search(head[2])
+            else (at, note)
+        )
+
+    monkeypatch.setattr(op, "_uid_header", no_name_is_fine)
+    doc = _read(DRAWN_BY_2_1["finish-only, names headed ID"])
+    assert [i.name for i in doc.items] == ["Kickoff", "PDR"] and len(doc.notes) == 1
+    with pytest.raises(AssertionError):
+        test_a_sheet_with_no_name_in_column_c_is_never_a_unique_id_list()

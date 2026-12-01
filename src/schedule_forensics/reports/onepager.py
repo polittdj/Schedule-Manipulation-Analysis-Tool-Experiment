@@ -894,20 +894,31 @@ def _rows_text(numbers: Sequence[int]) -> str:
 def _uid_header(
     stripped: list[list[str]], numbers: Sequence[int] | None = None
 ) -> tuple[int | None, str]:
-    """``(header row index, "")`` when the sheet declares a Unique-ID column — else ``(None,
-    sentence)``, the sentence saying why a column B headed like one was NOT read as one (``""``
-    when there is nothing to say). The rule (ADR-0545, as its plan attack left it):
+    """``(header row index, note)`` when the sheet's header DECLARES a Unique-ID column — else
+    ``(None, sentence)``, the sentence saying why a column B headed like one was NOT read as one.
+    Either sentence is ``""`` when there is nothing to say. The rule (ADR-0545, as its plan
+    attack and then its review left it):
 
     * the first row with content in A to C is a header (:func:`_is_header`) whose column-B cell,
       folded to letters and digits, is one of :data:`_UID_HEADS`; AND
     * that header's column C is not a date heading (:data:`_DATE_HEAD_RE`); AND
-    * no other row's column C reads as a date — in a Unique-ID list C is the task's NAME.
+    * column C NAMES a task on some row — a sheet whose column C is blank (or a placeholder) on
+      every row is a finish-only list whose NAME column is headed "Activity ID", which LODESTAR
+      2.1 drew; AND
+    * no more than HALF of what column C holds reads as dates. In a Unique-ID list C is the
+      task's name, and a name may read as a date ("May 2027", a whole number in the serial
+      range): one such name must not cost the list its ids, so the rows are named and kept.
+      More than half dated is a 2.1 list — nothing is said when ALL of it is dated, the dated
+      rows are named when only most of it is.
 
-    A sheet with no header row never has the column: position alone cannot tell an id in B from
-    a task name (a whole number is a legal name), so a list without the header reads exactly as
-    LODESTAR 2.1 read it. When every C under such a header is a date the sheet is plainly a list
-    whose NAME column is headed "Activity ID", and nothing is said; when only some are, the
-    sheet is read without the column and the rows that decided it are named."""
+    A placeholder in column C (``TBD``, ``N/A``, a dash) is evidence of neither: it stands for a
+    date not yet decided as often as for a name. A sheet with no header row never has the
+    column: position alone cannot tell an id in B from a task name (a whole number is a legal
+    name), so a list without the header reads exactly as LODESTAR 2.1 read it.
+
+    This is the header's DECLARATION, decided on columns A to C alone. :func:`read_sheet` has
+    the last word: a declared column that leaves no row to draw gives way to the reading
+    without it when THAT one draws."""
     content = [k for k, cells in enumerate(stripped) if any(cells[:3])]
     if not content or not _is_header(stripped[content[0]]):
         return None, ""
@@ -917,26 +928,41 @@ def _uid_header(
         return None, ""
     if _DATE_HEAD_RE.search(head[2]):
         return None, ""
-    filled = [k for k in content[1:] if len(stripped[k]) > 2 and stripped[k][2]]
-    dated = [k for k in filled if parse_span(stripped[k][2]) is not None]
+    said = [
+        k
+        for k in content[1:]
+        if len(stripped[k]) > 2 and stripped[k][2] and stripped[k][2].casefold() not in _NEUTRAL
+    ]
+    if not said:
+        return None, ""
+    dated = [k for k in said if parse_span(stripped[k][2]) is not None]
     if not dated:
         return at, ""
-    if len(dated) == len(filled):
+    if len(dated) == len(said):
         return None, ""
     at_rows = _rows_text([numbers[k] if numbers is not None else k + 1 for k in dated])
-    return None, (
-        f"column B is headed “{head[1]}”, but {at_rows} of the sheet "
-        f"hold{'s' if len(dated) == 1 else ''} a date in column C, where a list with a Unique ID "
-        "column holds the task's name — read "
-        "WITHOUT a Unique ID column (B the task, C its date); if column B is the Unique ID, "
-        "correct column C on those rows"
+    if len(dated) * 2 > len(said):
+        return None, (
+            f"column B is headed “{head[1]}”, but {at_rows} of the sheet "
+            f"hold{'s' if len(dated) == 1 else ''} a date in column C, where a list with a "
+            "Unique ID column holds the task's name — read "
+            "WITHOUT a Unique ID column (B the task, C its date); if column B is the Unique ID, "
+            "correct column C on those rows"
+        )
+    held = ", ".join(f"“{v}”" for v in dict.fromkeys(stripped[k][2] for k in dated))
+    return at, (
+        f"{at_rows}: the task name in column C reads as a date ({held}) — kept as the name, "
+        f"because column B is headed “{head[1]}” and no more than half of column C reads as "
+        "dates; if column B is the task and column C its date, head column B “Task”"
     )
 
 
 def has_uid_column(rows: Sequence[Sequence[str]]) -> bool:
-    """Whether :func:`read_sheet` reads these rows as a list WITH the Unique-ID column — what
-    the upload asks before it decides how many columns of the sheet to keep (A to F, or A to E
-    as a list without the column always was)."""
+    """Whether the sheet's header DECLARES a Unique-ID column (:func:`_uid_header`) — what the
+    upload asks before it decides how many columns of the sheet to keep (A to F, or A to E as a
+    list without the column always was). Decided on columns A to C alone, so the answer is the
+    same at either width; whether the column is READ is :func:`read_sheet`'s to say, on the rows
+    it is given."""
     return _uid_header([[c.strip() for c in row] for row in rows])[0] is not None
 
 
@@ -950,11 +976,46 @@ def read_sheet(
     A sheet whose header declares a Unique-ID column in B (:func:`_uid_header`, ADR-0545) is read
     with that column LIFTED OUT: what is left is a list without the column, cell for cell, and
     goes through the very same reading — only the letters its sentences name move one to the
-    right, and every item takes its row's id (:func:`read_uid`: a placeholder is no id)."""
+    right, and every item takes its row's id (:func:`read_uid`: a placeholder is no id).
+
+    NO LIST LODESTAR 2.1 DREW READS AS NOTHING (the review of 2026-12-01): when the reading with
+    the column leaves no row to draw, the sheet is read WITHOUT it too — exactly as 2.1 read it —
+    and if that reading draws a row it is the one returned, with a sentence saying so. The
+    header alone is never trusted over a list that can be drawn."""
     if numbers is not None and len(numbers) != len(rows):
         raise ValueError("one row number per row")
     stripped = [[c.strip() for c in row] for row in rows]
     uid_at, uid_note = _uid_header(stripped, numbers)
+    read = _read_sheet(rows, stripped, numbers, layout, uid_at, uid_note)
+    if uid_at is None or read.items:
+        return read
+    plain = _read_sheet(rows, stripped, numbers, layout, None, "")
+    if not plain.items:
+        return read
+    head = [*stripped[uid_at], ""][1]
+    return replace(
+        plain,
+        notes=[
+            f"column B is headed “{head}”, but read with a Unique ID column no row of the "
+            f"sheet can be drawn, and read without one {len(plain.items)} can — read WITHOUT a "
+            "Unique ID column (B the task, C its start or its date); if column B is the Unique "
+            "ID, name each task in column C",
+            *plain.notes,
+        ],
+    )
+
+
+def _read_sheet(
+    rows: list[list[str]],
+    stripped: list[list[str]],
+    numbers: list[int] | None,
+    layout: str | None,
+    uid_at: int | None,
+    uid_note: str,
+) -> SheetRead:
+    """One reading of a sheet (:func:`read_sheet`): WITH the Unique-ID column when ``uid_at`` is
+    the header row that declares it, without it when ``None``. ``stripped`` are ``rows`` with
+    every cell trimmed; ``uid_note`` leads the notes."""
     uids: list[str] = []
     cols = _COLS
     not_ids: dict[int, str] = {}  # row index -> a column-B cell that is no id (a placeholder)
