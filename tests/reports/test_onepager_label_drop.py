@@ -38,6 +38,11 @@ from reports.page_space_oracle import by_kind, faults
 from reports.test_onepager_label_ghost import OP6, _op6_current
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
+from schedule_forensics.reports.xlsx import render_xlsx
+from schedule_forensics.web import onepager as page_timeline
+from schedule_forensics.web import onepager_actions as act
+from schedule_forensics.web import onepager_compare as page_compare
+from schedule_forensics.web.state import SessionState
 
 D = dt.date
 #: The halo and the rise of an outside label, in em, as every painter draws it: a stroke 0.42
@@ -214,6 +219,36 @@ def test_nothing_is_packed_differently(
         assert new.left_off and old == new, "a slide at capacity is the slide it was"
     else:
         assert all(b < a for a, b in moved), "on a roomy slide every such label rose"
+
+
+@pytest.mark.parametrize("what", ["pptx", "pdf", "xlsx"])
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_an_export_restored_is_the_same_slide(kind: str, what: str) -> None:
+    """Export -> restore, in each of the three formats: the record carries the lists and the
+    slide is laid out again from them — the restored slide IS the exported one, every field,
+    the label on rows of its own where it was."""
+    if kind == "compare":
+        files = ("prior.xlsx", "current.xlsx")
+        case = pop.Case("drop-op6", kind, (), D(2027, 5, 15), files, _op6_current(OP6), OP6)
+        layout: Any = page_compare.onepager_compare_layout
+        exports = {"pptx": act.compare_pptx, "pdf": act.compare_pdf}
+        book: Any = act.compare_workbook
+    else:
+        case = pop.timeline_cases()[193]  # three such labels, two logic links
+        layout = page_timeline.onepager_layout
+        exports = {"pptx": act.onepager_pptx, "pdf": act.onepager_pdf}
+        book = act.onepager_workbook
+    st = pop.session(case)
+    before = layout(st, case.today)
+    assert _own(before) and all(p.label_y < p.y + before.row_h for p in _own(before))
+    if what == "xlsx":
+        data = render_xlsx(book(st, case.today, None, "LODESTAR 2.2.0"))
+    else:
+        data = bytes(exports[what](st, case.today, "CUI", "LODESTAR 2.2.0").content)
+    restored = SessionState()
+    got = act.restore_export(restored, kind, f"slide.{what}", data, max_bytes=pop.MB)
+    assert not isinstance(got, str), got
+    assert layout(restored, case.today) == before
 
 
 def test_the_slides_this_module_names_are_what_it_says() -> None:
