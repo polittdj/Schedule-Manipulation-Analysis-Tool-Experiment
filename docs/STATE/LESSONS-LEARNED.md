@@ -435,6 +435,55 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-01 (d) — "Only CI can measure it" was a claim about the container, a mutant that hit nothing read as `17 passed`, and two of my own assertions survived their deletion (pull request #737, tests only)
+
+* **The brief said CI's `browser` job was the only place LibreOffice 26.2 could be measured. It was a claim
+  about the build container, not about the instrument.** The runner installs an apt package
+  (`4:26.2.7.3-0ubuntu0.26.04.1`); `archive.ubuntu.com` is reachable from a build session; a `debootstrap`
+  chroot of Ubuntu 26.04 with that package installed ran in under a minute, signatures verified, the
+  repository bind-mounted READ-ONLY. **Before believing it, calibrate it:** the pristine module gave `5 passed`
+  on it, the figure `main`'s own run 46656776177 gave on the runner. A local instrument that has not
+  reproduced a recorded result of the real one is a second opinion, not a measurement. It turned a 27-minute
+  round trip per question into seven seconds, and "equal to the settings as written" from a prediction into a
+  reading.
+* **A mutation that did not happen looks exactly like a test that cannot see it.** The first "rename a task
+  inside the record" matched nothing and the run said `17 passed`. The cause was a finding of its own: both
+  LibreOffice versions REWRITE the custom XML part (every quotation mark comes back as `&quot;`; 1,907 bytes
+  in, 3,110 out), so a byte pattern cut from the part as written is not in the part as re-saved. **Count the
+  hits of every mutation and fail on zero** — the helper in the module now does — **and say byte for byte OF
+  WHAT:** the record the part carries is identical; the part is not. ADR-0546's table says "kept, byte for
+  byte" under "the record (custom XML part)", which is true of the first noun and false of the second.
+* **Delete each new assertion and see who notices.** Fourteen one-line breaks of the module itself: two
+  deletions changed nothing (the restore "says the same of both decks"; "the deck as written restores the
+  exported session"). Neither could be the FIRST assertion to fail on any deck a re-save can produce — each
+  needs the PROGRAM to be wrong, so each got a twin that breaks the program in memory (a restore that forgets
+  the title for every deck; a rebuild sentence reworded so the literal matches nothing). A third assertion
+  (`said.page == page`) was implied by the others in every world I could construct, and was removed.
+  **An assertion nothing can make fail first is decoration, and a mutation twin written beside the check tells
+  you only about the mutants you thought of; deleting the check's own lines tells you about the rest.**
+* **A comparison is as blind as the `__eq__` it calls.** `Link` compares on its keys and type; its labels and
+  identities are `compare=False`. "The restored session equals the exported one" by `==` could not have failed
+  for a link that came back relabelled — and a restore that loses link labels is a product mutant the new
+  comparison catches only because it opens every link to all its fields. `grep compare=False` over the types
+  before trusting an equality between two of them.
+* **The first assertion to fail writes the message the next reader gets.** The draft asserted the record's
+  bytes before the restore, so a LibreOffice that lost the record said "the record part came back changed"
+  and the restore's own sentences ("fell back to the shapes", "not restored at all") never ran on a real
+  re-saved deck. Consequence first, stricter fact after; then a record that changes by one space fails the
+  bytes while the restore still passes, which is the reason both exist.
+* **The brief's premise was not on `main`, and my file was another pull request's interface.** ADR-0546 lived
+  on #736, open while the work was done (it merged before this session closed, and `main` moved under the
+  documents I was about to commit — `git fetch` before EVERY state-document commit); its copy census does `from reports import test_pptx_libreoffice_interop` and reads three
+  private names. Git reports no conflict for that. **Before renaming anything in a file, grep the DIFFS of
+  the pull requests in flight for the file's name, and run the other pull request's tests on its own tree
+  with your file in place** (45 passed) — a compose check costs ten seconds and is the only instrument that
+  sees a semantic conflict.
+* **My own harness lied twice, both times in the comfortable direction.** "No LibreOffice" still found
+  `/bin/soffice` (17 passed where 7 passed, 10 skipped was the truth); the Python 3.11 run on 26.2 had no
+  `chroot` on its PATH and said `9 passed, 10 skipped`, which reads like a pass. CI's rule that a skip in
+  this module is a failure is not ceremony: **a harness is an instrument too — run it once on a case whose
+  answer you know before reading anything off it.**
+
 ### 2026-12-01 (c) — A sentence that reports a measurement is a pin nobody tests: tie the copy to the instrument's pin, version every clause, and write the red you saw (ADR-0546)
 
 * **The pin moved and nothing told the sentence.** ADR-0545 re-derived the LibreOffice pin by version the same

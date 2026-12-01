@@ -20551,3 +20551,100 @@ commit, not a rebase. The resolution:
   the lessons entry, the kickoff prompt (its §0 expectations and closing line). UNVERIFIED: a person's Save As
   in LibreOffice, any version but 24.2 and 26.2, a 26.2-re-saved deck restored as a run; carried: real
   PowerPoint on a 2.2 deck, Acrobat, Windows / macOS, real Calibri.
+
+## 2026-12-01 (c) — The LibreOffice interop gate restores what it re-saves, and pins the Title's alt text by version (pull request #737 · tests only, no new ADR · highest ADR-0546 · v1.0.301)
+
+- **Branch** `claude/vigilant-brown-nasja9` from `main` @ `88fd0cf8` (#735, ADR-0545), re-merged with `main` @
+  `aaea250e` (#736, ADR-0546) before these documents were written. One file of code changed:
+  `tests/reports/test_pptx_libreoffice_interop.py` (5 tests → 19). No `src/` change: no version bump, no
+  archive re-pack, no installer rebuild, no new ADR (nothing measured contradicts a decision of ADR-0546).
+- **#736 merged under this session; this is also the follow-up line for it.** #736 (the entry above) was OPEN
+  while this work was done — ADR-0546 was read from its branch (`b0607c53`), never from this branch's tree —
+  and was squash-merged as `aaea250e` at 2026-12-01 16:27:11Z, five minutes after #737 opened. Its squash tree
+  is identical to its head. `main`'s own CI run for it is #2062 (46691343237), IN PROGRESS when this was
+  written; installer-smoke #860 is green. This branch then merged `origin/main` (clean: the two change
+  disjoint code) and these documents were written on top of #736's: its handoff section moved to the top of
+  the archive, its lessons entry (c) stands under this session's (d), and the kickoff prompt marks it merged.
+- **The task (operator, 2026-12-01):** make two things ADR-0546 recorded as open into measurements — the
+  Title shape's alt text after a LibreOffice re-save (pinned on no version), and "a deck 26.2 re-saved
+  restores the same slide" (a deduction from equal record bytes and the order of the restore).
+- **Measured, on both versions, on the pristine tree before the first edit.** 24.2.7.2 is the container's
+  LibreOffice. 26.2.7.3 was NOT left to CI: Ubuntu 26.04's own package (`4:26.2.7.3-0ubuntu0.26.04.1`, the one
+  the `browser` job installs) was installed into a `debootstrap` chroot of that release (signatures verified,
+  the repository bind-mounted read-only) and calibrated — the pristine module gives `5 passed` on it, as
+  `main`'s run 46656776177 did. On the program's own Timeline and Compare exports and on the module's
+  hand-built carrier: the record comes back byte for byte on both; 24.2 drops every item record AND the
+  Title's (no `descr` attribute left in the slide part); 26.2 keeps every item record, each equal, and hands
+  the Title's settings back EQUAL to the settings as written (CI's first 26.2 run had only logged that they
+  were present); a restore of the re-saved deck is the session that was exported, in 12 of 12 attributes of
+  the slide, with the sentence the deck as written gets.
+- **Found on the way:** both versions REWRITE the custom XML part — every quotation mark in its text comes
+  back as an entity (the Timeline's part: 1,907 bytes in, 3,110 out). What is byte-identical is the RECORD the
+  part carries, which is what the reader compares and the restore reads. ADR-0546's table says "kept, byte
+  for byte" under "the record (custom XML part)": true of the record, not of the part. No decision and no
+  user-facing sentence depends on the difference; it is for the operator to tighten in #736 or leave.
+- **What the module asserts now.** The Title pin beside the item pin, by the one rule
+  (`_resave_keeps_alt_text`): `settings is None` up to 24.2; present and equal from 26.2; a version between
+  them still a failure (in five tests, where it was one). The restore as a RUN, per page: the re-saved deck
+  and the deck as written each restored into a fresh `LodestarState`, dropped on the other page, compared
+  with the exported session over every attribute of the slide (read off the class; the one-shot messages,
+  the cache, the undo log and the lock named as exclusions); a logic link by all its fields, because
+  `Link.__eq__` ignores labels and identities; the restore's sentence equal for both decks and free of
+  "Rebuilt from the deck's shapes". The real record byte for byte, asserted after the restore. And by
+  version, what a lost record costs: a deck 24.2 re-saved cannot be restored at all without its record part;
+  one 26.2 re-saved is rebuilt from its shapes and the restore says so.
+- **QC-3 — the plan's assumptions, attacked before the first edit.** FELL: "ADR-0546 is on `main`" (it is on
+  #736) · "only CI can measure 26.2" (the chroot) · "the record part is copied byte for byte" (rewritten; the
+  record is identical) · "`==` compares two restored sessions" (not their logic links) · "the helpers in this
+  module are mine to rename" (ADR-0546's copy census imports the module and reads `_ALT_TEXT_DROPPED_UP_TO`,
+  `_ALT_TEXT_KEPT_FROM` and `_resave_keeps_alt_text`: kept as they were; the census and this module passed
+  together on #736's own tree, 45 passed, before the merge, and pass together on the merged tree) · "every new assertion can fail" (two could not; below).
+  HELD: the Title goes the way the items do at both bounds; the 12 attributes; the module stays out of the
+  browser census (`tools/browser_modules.py`) and skips nothing where LibreOffice is present.
+- **Seen red first, whole module, no `-k`.** A LibreOffice with one known defect (the real conversion, then
+  its package edited), 13 worlds: the new module red in all 13 by name; the old module passing 5 of them
+  outright (a "24.2" that keeps the Title alone, a 26.2 that drops it, a 26.2 that changes it, a task renamed
+  inside the record on each version). The module broken one line at a time, 14 ways: 13 caught with no
+  LibreOffice by a `test_mutation_*` twin; the fourteenth (the record's byte-equality) is what only a re-save
+  can violate, and deleting it takes a record-changing LibreOffice from 3 failed to 1. Two deletions SURVIVED
+  the first pass and got a twin that breaks the program in memory; one assertion that could never fail first
+  was removed. The product broken five ways in a scratch worktree (the restore prefers the shapes; the reader
+  ignores the record; the rebuild sentence reworded; the writer drops the Title's alt text; the restore loses
+  link labels): caught on every instrument, LibreOffice or not. One mutant of mine did not happen (it matched
+  nothing in the rewritten part; `17 passed`) and was caught by its hit count.
+- **The module's own counts:** 19 passed on 24.2.7.2 and on 26.2.7.3, under Python 3.13, under Python 3.11
+  with current dependencies (pytest 9.2.0 — the `browser` job's setup) and at the declared floor (pytest
+  8.0.0, pydantic 2.6.0); 9 passed and 10 skipped with no LibreOffice, which is what `test (3.11)`,
+  `test (3.13)` and `floor` see.
+- **The gate.** Statics on the final, merged tree: `ruff check .` 0 · `ruff format --check .` 0 (1,450 files) ·
+  `mypy src/` 0 (190 files) · `bandit -q -r src` exit 0 · `node --check` 69 / 69, each file ·
+  `build_lodestar.py --check` current. The whole suite ran on the work commit `fffe8079` — `main` @ `88fd0cf8` plus
+  the module — as 16 chunks, one process at a time, a SUM: **7,807 tests = 7,213 passed · 2 failed · 488
+  skipped · 104 xfailed** (7,774 collected plus the 33 modules skipped whole at collection: this container
+  has no Python Playwright, so every browser test is among the skips, and CI's `browser` job runs them). The
+  two reds are this container's `pdfdetach`, a shell-script shim that quotes names:
+  `tests/reports/test_pdf_export.py` fails the same two tests the same way on a pristine worktree of `main`
+  here. The parity marker's 271 ran inside the chunks, none red. The head has moved twice since: a helper's
+  relationship pattern in the module (LibreOffice relates the record part from the package root, not from the
+  presentation, so the stripped package kept a dangling relationship and its docstring said it did not), and
+  the merge of `main` @ `aaea250e`. On the FINAL, merged tree: the module on each instrument (19, 19, and 9
+  with 10 skipped; under Python 3.11 at current and at floor dependencies on 26.2, 19 each), the whole
+  red-first matrix again (identical to the pre-merge one, line for line, the product mutants applied to the
+  merged `src`), and the three chunks either pull request touches — the top-level modules with `tests/guards`,
+  `tests/audit`, `tests/installer` and the small directories (904 passed, 8 skipped, 104 xfailed),
+  `tests/lodestar` (302 passed, 132 skipped, the copy census among them) and `tests/reports` (1,329 passed,
+  2 failed, 6 skipped: the same two `pdfdetach` tests), run with these documents in place before this
+  sentence's own figures were written in; and the copy census with this module under Python 3.11 on 26.2,
+  at current and at floor dependencies (45 passed each). The rest of the suite was
+  NOT re-run on the merged tree here: `main`'s run #2062 and this pull request's final run measure it. NOT
+  measured here at all: the coverage gates, pip-audit, the installer smoke.
+- **CI, read from the jobs' own logs.** Run 46690315525 (#2061) on `fffe8079`: `browser (measured-box proof)`
+  (job 142795578244) GREEN on image `ubuntu-26.04` 20261122.9.1 — the census `769 passed, 2 xfailed`, then
+  `libreoffice-impress 4:26.2.7.3-0ubuntu0.26.04.1` and this module, **`19 passed in 5.05s`**, nothing
+  skipped. So the Title's equality and the restore are measured on the runner's own install as well as in the
+  chroot. The rest of that run is green too — `test (3.11)`, `test (3.13)`, `floor (declared minimum)`,
+  `cui-guard` and `check`: six of six on the work commit. The FINAL head's run is the verdict, and is read
+  there (the push that carries this entry starts it).
+- **UNVERIFIED:** a person's File ▸ Save As in LibreOffice (everything measured is headless
+  `--convert-to pptx`); any LibreOffice but 24.2 and 26.2; real PowerPoint on a 2.2 deck. The chroot is the
+  runner's PACKAGE, not the runner: CI's `browser` job is the verdict on its own install.
