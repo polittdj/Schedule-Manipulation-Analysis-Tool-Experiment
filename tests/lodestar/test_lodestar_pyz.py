@@ -696,7 +696,8 @@ def test_launchers_and_readme_credit_the_author_and_keep_their_line_ends() -> No
     """Every file shipped beside the archive names the author and his address; the launchers
     start the archive beside them; ``LODESTAR.bat`` is CRLF throughout (cmd.exe misreads labels in
     an LF file) and the two POSIX launchers are LF-only, executable, ``#!/bin/sh`` scripts; the
-    README states the operator's column layout (C start, D finish, E complete)."""
+    README states the operator's column layout — since ADR-0545 the six-column template: B the
+    Unique ID, D start, E finish, F complete."""
     for name in ("LODESTAR.bat", "LODESTAR.command", "lodestar.sh", "README.md"):
         text = (SHIPPED / name).read_text(encoding="utf-8")
         assert AUTHOR in text and CONTACT in text, name
@@ -711,8 +712,12 @@ def test_launchers_and_readme_credit_the_author_and_keep_their_line_ends() -> No
             assert (SHIPPED / name).stat().st_mode & stat.S_IXUSR, f"{name} is not executable"
     readme = (SHIPPED / "README.md").read_text(encoding="utf-8")
     assert f"(mailto:{CONTACT})" in readme
-    for col, word in (("C", "start"), ("D", "finish"), ("E", "complete")):
+    # RE-DERIVED 2026-11-30 (ADR-0545; was C start · D finish · E complete): the operator's
+    # template gained "Unique ID" after column A, which moves the other three one to the right.
+    for col, word in (("B", "unique id"), ("D", "start"), ("E", "finish"), ("F", "complete")):
         assert re.search(rf"^\| \*\*{col}\*\* \|[^\n]*\b{word}\b", readme, re.M | re.I), col
+    # ... and the README still says what a list WITHOUT the column looks like (it is still read)
+    assert "A swimlane, B name, C start, D finish, E complete" in " ".join(readme.split())
 
 
 #: What each POSIX launcher tells a recipient with no Python, and how it is started again

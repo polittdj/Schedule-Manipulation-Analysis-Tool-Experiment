@@ -24,6 +24,13 @@ Each load-bearing check has a ``test_mutation_*`` twin that breaks the served sc
 page (a route that rewrites the response — never the file on disk) and watches the same check
 go red BY NAME.
 
+* **ADR-0545's three named twins, as these pages paint them** (the surface stage, 2026-11-30):
+  the LAYOUT put back the way LODESTAR 2.1 had it, in memory, and the slide the page's own
+  script then paints judged by the same checks — the two-line swimlane cap restored (cut names
+  on both pages, by name), a label left clipped beside its shape (off the slide and over a
+  swimlane's name on the Compare page), and the variance run restored after labels the layout
+  reserved no room for (held only by the backstop: the squeeze count names the moved rows).
+
 The only skip is the suite's own module gate (no Python ``playwright``: the non-browser test
 matrix); CI's browser job installs it and fails on any skip.
 """
@@ -45,9 +52,13 @@ from fastapi.testclient import TestClient
 from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
+from schedule_forensics.reports import onepager as op
+from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports.onepager import layout_json
 from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.pdf import text_width as helvetica_width
+from schedule_forensics.web import onepager as page_timeline
+from schedule_forensics.web import onepager_compare as page_compare
 from schedule_forensics.web.app import SessionState, create_app
 from web.browser_chrome import chrome_kwargs
 
@@ -371,3 +382,141 @@ def test_mutation_without_the_backstop_a_wider_face_leaves_its_cells(
     page.close()
     assert loose.squeezed == []
     assert "lane_line_outside_gutter" in {f.kind for f in painters.judged(loose)}
+
+
+# ── ADR-0545's three named twins: the 2.1 LAYOUT put back in memory, the page as painted ──────
+
+
+def _laid_out(case: pop.Case) -> tuple[dict[str, Any], oracle.Expect]:
+    """``case`` through the real intake and the page's own layout call — laid out NOW, so a
+    layout rule patched in memory is the rule used — as the JSON the page's script receives."""
+    st = pop.session(case)
+    if case.kind == "compare":
+        lay: Any = page_compare.onepager_compare_layout(st, case.today)
+        blob = compare_layout_json(lay)
+    else:
+        lay = page_timeline.onepager_layout(st, case.today)
+        blob = layout_json(lay)
+    return json.loads(json.dumps(blob)), pop.expect(case, st)
+
+
+def _paint_one(page: Any, layout: dict[str, Any], compare: bool) -> painters.Painted:
+    page.evaluate(_PAINT, [layout, compare])
+    return _measure(page, layout)
+
+
+def _kinds(painted: painters.Painted, expect: oracle.Expect | None = None) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for f in painters.judged(painted, expect):
+        out.setdefault(f.kind, []).append(str(f))
+    return out
+
+
+@pytest.mark.parametrize("kind", ["timeline", "compare"])
+def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
+    browser: Any,
+    served: tuple[str, SessionState],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    """MUTATION: LODESTAR 2.1's rule — a swimlane name takes two lines at most, the second cut
+    with an ellipsis — put back in the layout. The page paints the cut names, and the measured
+    judge names them."""
+    real = op.name_lines
+
+    def capped(name: str, pt: float, gutter: float, *, break_words: bool) -> list[str] | None:
+        lines = real(name, pt, gutter, break_words=break_words)
+        if lines is None or len(lines) <= 2:
+            return lines
+        return [lines[0], lines[1][: max(1, len(lines[1]) - 1)] + "\u2026"]
+
+    cut = (
+        "() => [...document.querySelectorAll('svg.op-svg text.op-lane-name')]"
+        ".map(t => t.textContent).filter(t => t.endsWith('\u2026'))"
+    )
+    case = _case(kind, "long-lanes")
+    page, _layout, errors = _open(browser, served, _case(kind, "operator"), tmp_path)
+    layout, expect = _laid_out(case)
+    whole = _paint_one(page, layout, kind == "compare")
+    assert _kinds(whole, expect) == {} and page.evaluate(cut) == []
+    with monkeypatch.context() as patched:
+        patched.setattr(op, "name_lines", capped)
+        layout, expect = _laid_out(case)
+    painted = _paint_one(page, layout, kind == "compare")
+    on_slide = page.evaluate(cut)
+    page.close()
+    assert errors == []
+    found = _kinds(painted, expect)
+    assert set(found) == {"lane_name_cut", "ellipsis"}, found
+    assert len(found["lane_name_cut"]) == len(on_slide) == 3, (found, on_slide)
+    assert any("Cruise Stage 2" in f for f in found["lane_name_cut"])
+    assert "Flight Software Verificatio\u2026" in on_slide and painted.problems == []
+
+
+def test_mutation_a_label_left_clipped_beside_its_shape_is_named(
+    browser: Any,
+    served: tuple[str, SessionState],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the layout's last resort taken away — a label that fits neither side of its
+    shape nor inside it is end-anchored left of the shape whatever room there is (LODESTAR 2.1
+    then clipped it). On the Compare page it is painted off the slide and over a tag."""
+    real = op.place_label
+
+    def clipped(label: str, left: float, right: float, *args: Any, **kw: Any) -> op.LabelSpot:
+        spot = real(label, left, right, *args, **kw)
+        if spot.below is None:
+            return spot
+        return op.LabelSpot(
+            "end", left - 3, left - 3 - spot.width, right, False, None, 0.0, spot.width
+        )
+
+    case = _case("compare", "wrapped")
+    page, _layout, errors = _open(browser, served, _case("compare", "operator"), tmp_path)
+    layout, expect = _laid_out(case)
+    own_rows = [p["label"] for p in layout["items"] if p["lines"]]
+    assert own_rows and _kinds(_paint_one(page, layout, True), expect) == {}
+    with monkeypatch.context() as patched:
+        patched.setattr(op, "place_label", clipped)
+        patched.setattr(oc, "place_label", clipped)
+        layout, expect = _laid_out(case)
+    assert not any(p["lines"] for p in layout["items"])
+    painted = _paint_one(page, layout, True)
+    page.close()
+    assert errors == []
+    found = _kinds(painted, expect)
+    assert {"off_slide", "text_on_text"} <= set(found), found
+    assert all(any(label[:40] in f for label in own_rows) for f in found["off_slide"]), found
+
+
+def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
+    browser: Any, served: tuple[str, SessionState], tmp_path: Path
+) -> None:
+    """MUTATION: the ``+N cal d`` run back after the labels of the moved rows — put on the
+    layout AFTER it was made, so no room is reserved for it (ADR-0545 moved the variance to the
+    CHANGE SUMMARY). On the operator's own pair the page's backstop has to squeeze exactly the
+    three moved rows: the count that no slide may need names them."""
+    case = _case("compare", "operator")
+    page, _layout, errors = _open(browser, served, case, tmp_path)
+    layout, expect = _laid_out(case)
+    clean = _paint_one(page, layout, True)
+    runs = (
+        "() => [...document.querySelectorAll('svg.op-svg tspan.opc-delta')].map(t => t.textContent)"
+    )
+    assert clean.squeezed == [] and _kinds(clean, expect) == {} and page.evaluate(runs) == []
+    for p in layout["items"]:
+        days = p.get("finish_delta_days")
+        if p.get("status") in ("slipped", "pulled in") and days:
+            p["delta"] = ("+" if days > 0 else "\u2212") + f"{abs(days)} cal d"
+    painted = _paint_one(page, layout, True)
+    drawn = page.evaluate(runs)
+    page.close()
+    assert errors == []
+    assert drawn == [" +26 cal d", " \u221225 cal d", " +30 cal d"]
+    assert [(role, text) for role, _n, text in painted.squeezed] == [
+        ("label", "Boots 1 (6/27/27) +26 cal d"),
+        ("label", "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27) \u221225 cal d"),
+        ("label", "MET Testing (12/1/26 \u2013 4/30/27) +30 cal d"),
+    ]

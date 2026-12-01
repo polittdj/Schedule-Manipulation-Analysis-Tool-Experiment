@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from typing import TYPE_CHECKING
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
@@ -34,6 +35,7 @@ from schedule_forensics.reports.onepager import (
     item_ident,
     item_label,
     layout_json,
+    left_off_note,
     mdy,
     subtitle_for,
     window_text,
@@ -52,6 +54,9 @@ from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
 from schedule_forensics.web.onepager_common import cached_layout, link_key, snapshot
+
+if TYPE_CHECKING:
+    from schedule_forensics.reports.onepager_compare import CompareLayout
 
 #: The columns the intake expects — the page explains them, and the template export ships them.
 #: Column B is each task's Unique ID (operator request 2026-11-30, ADR-0545): the number that
@@ -80,11 +85,14 @@ def onepager_template() -> TableSet:
     )
 
 
-#: The upload's layout choice (ADR-0539): detect it, or say which one the workbook uses.
+#: The upload's layout choice (ADR-0539): detect it, or say which one the workbook uses. The
+#: choice is made BEFORE the workbook is read, so it names no column letter (ADR-0545): the same
+#: two layouts sit one column to the right in a list with the Unique-ID column, and the page
+#: states the letters it read (:func:`~schedule_forensics.reports.onepager.layout_name`).
 LAYOUT_OPTIONS = (
     ("auto", "Detect the layout"),
-    (START_FINISH, "C start · D finish · E complete"),
-    (DATE_STATUS, "Older: C date or range · D status"),
+    (START_FINISH, "Start · finish · complete (the template)"),
+    (DATE_STATUS, "Older: one date or a range · status"),
 )
 
 
@@ -143,6 +151,13 @@ def linkable_items(st: SessionState) -> list[tuple[str, str, int | None]]:
     sheet order."""
     view, _omitted = onepager_view(st)
     return [(it.key, item_label(it), it.row) for it in view.items] if view is not None else []
+
+
+def linkable_lanes(st: SessionState) -> dict[str, str]:
+    """Every item ON THE SLIDE by key -> its swimlane's name, whole — what
+    :func:`option_label` must never cut."""
+    view, _omitted = onepager_view(st)
+    return {it.key: it.lane for it in view.items} if view is not None else {}
 
 
 def link_idents(st: SessionState) -> dict[str, tuple[str, ...]]:
@@ -225,16 +240,29 @@ def _onepager_layout(
     )
 
 
-#: A dropdown option names an item in at most this many characters of its name — a long task
-#: name made the whole page scroll sideways (ADR-0539's red team, measured at 1440 px).
+#: A dropdown option names an item in at most this many characters — a long task name made the
+#: whole page scroll sideways (ADR-0539's red team, measured at 1440 px).
 _OPTION_NAME = 56
+#: ... and the ITEM part (its name and dates) always keeps at least this many of them, however
+#: long the swimlane's name before it is (ADR-0545).
+_OPTION_ITEM = 24
 
 
-def option_label(label: str, row: int | None) -> str:
-    """``swimlane · item (date) — row N``, the item part cut with an ellipsis when long; the row
-    tells two same-named items apart, as every other sentence on these pages does."""
-    text = label if len(label) <= _OPTION_NAME else label[: _OPTION_NAME - 1] + "…"
-    return f"{text} — row {row}" if row else text
+def option_label(label: str, row: int | None, lane: str = "") -> str:
+    """``swimlane · item (date) — row N``; the row tells two same-named items apart, as every
+    other sentence on these pages does. A long label is cut with an ellipsis IN ITS ITEM PART
+    ONLY: the swimlane's name is never abbreviated (operator ruling 2026-11-30, ADR-0545) — the
+    cut once took a long swimlane name with it. ``lane`` is the item's swimlane as the label
+    starts with it; with it the item part keeps what is left of :data:`_OPTION_NAME` characters
+    after the swimlane, and never fewer than :data:`_OPTION_ITEM`. Without it (a label that
+    names no swimlane) the whole label is the item part, as it always was. The option's
+    ``title`` carries the whole label either way."""
+    head = f"{lane} · " if lane and label.startswith(f"{lane} · ") else ""
+    item = label[len(head) :]
+    room = max(_OPTION_ITEM, _OPTION_NAME - len(head)) if head else _OPTION_NAME
+    if len(item) > room:
+        item = item[: room - 1] + "…"
+    return f"{head}{item} — row {row}" if row else f"{head}{item}"
 
 
 def links_form(
@@ -243,17 +271,21 @@ def links_form(
     linkable: list[tuple[str, str, int | None]],
     message: str | None,
     is_error: bool,
+    lanes: dict[str, str] | None = None,
 ) -> str:
     """The Logic links control ABOVE the slide (ADR-0539), the same on both pages: pick a From
     and a To — or click them on the slide, first From then To (``static/onepager_links.js``
     fills these very selects) — choose the type, add. A plain POST form: it works with no
     script at all, and the selects are the keyboard path. ``data-sf-nopersist`` keeps
     ``persist.js`` from restoring the pair just added (it would be re-submitted as a duplicate).
-    The result of the last link action shows HERE, where the browser lands after it."""
+    The result of the last link action shows HERE, where the browser lands after it. ``lanes``
+    (key -> swimlane) lets an option keep its swimlane's name whole (:func:`option_label`)."""
     if not linkable:
         return ""
+    lanes = lanes or {}
     opts = "".join(
-        f'<option value="{_e(k)}" title="{_e(label)}">{_e(option_label(label, row))}</option>'
+        f'<option value="{_e(k)}" title="{_e(label)}">'
+        f"{_e(option_label(label, row, lanes.get(k, '')))}</option>"
         for k, label, row in linkable
     )
     kinds = "".join(
@@ -394,9 +426,14 @@ def _notice_list(heading: str, items: tuple[str, ...], cls: str, role: str) -> s
 
 
 def _data_table(doc: OnePagerDoc) -> str:
-    """The ▦ DATA drawer: the parsed list, one row per item, in sheet order."""
+    """The ▦ DATA drawer: the parsed list, one row per item, in sheet order — with each task's
+    Unique ID when the list has the column (ADR-0545; a list without it shows the table it
+    always did)."""
+    ids = bool(doc.uid_column)
     rows = "".join(
-        f"<tr><td>{_e(i.lane)}</td><td>{_e(i.name)}</td>"
+        f"<tr><td>{_e(i.lane)}</td>"
+        + (f"<td data-no-i18n>{_e(i.uid) or '—'}</td>" if ids else "")
+        + f"<td>{_e(i.name)}</td>"
         f"<td>{'Milestone' if i.milestone else 'Activity'}</td>"
         f"<td data-no-i18n>{i.start.isoformat()}</td><td data-no-i18n>{i.finish.isoformat()}</td>"
         f"<td data-no-i18n>{i.row}</td></tr>"
@@ -404,24 +441,72 @@ def _data_table(doc: OnePagerDoc) -> str:
     )
     return (
         '<div class=sf-drawer hidden><table class="op-table sf-datatable">'
-        "<caption>Parsed rows — swimlane, item, type, start, finish, sheet row</caption>"
-        "<thead><tr><th>Swimlane</th><th>Item</th><th>Type</th><th>Start</th><th>Finish</th>"
+        f"<caption>Parsed rows — swimlane, {'Unique ID, ' if ids else ''}item, type, start, "
+        "finish, sheet row</caption>"
+        f"<thead><tr><th>Swimlane</th>{'<th>Unique ID</th>' if ids else ''}<th>Item</th>"
+        "<th>Type</th><th>Start</th><th>Finish</th>"
         f"<th>Row</th></tr></thead><tbody>{rows}</tbody></table></div>"
     )
 
 
-#: The intake's columns, stated once for both pages (ADR-0539).
-COLUMNS_HELP = """<b>A</b> the swimlane name, <b>B</b> the task or milestone name, <b>C</b> the
-      <b>start</b> date, <b>D</b> the <b>finish</b> date, <b>E</b> complete. A row whose start and
-      finish are the same day &mdash; or that has only one date &mdash; is a <b>milestone</b> (a
-      diamond), except that a lone month such as <code>Jan 2027</code> is drawn across the whole
-      month; otherwise it is an <b>activity</b> (a bar). Column <b>E</b> is a status word:
-      Complete, Completed, Done, Finished, Closed, Yes, X, TRUE, a check mark (&#10003; &#10004;
-      &#9745; &#9989;) or 100% stored as text draws a check beside the item. A number is not read
-      as complete &mdash; Excel keeps a typed 100% as the number 1 &mdash; and the page names that
-      cell. Workbooks in the older layout &mdash; <b>C</b> one date or a range such as
-      <code>04/20/2027 - 06/20/2027</code>, <b>D</b> the status &mdash; are still read, and the page
-      says which layout it read."""
+def left_off_notice(lay: Layout | CompareLayout) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+    """``(lead sentence, the rows left off, the layout's other notes)`` — ADR-0545, capacity.
+
+    A list that does not fit one slide at the smallest size leaves its LAST rows off it, and the
+    layout names them (``left_off``). That is an omission, not an assumption: both programs give
+    it a notice of its own — the layout's sentence saying how many rows and why, then one line
+    per row — and keep it out of "Read with an assumption". ``("", (), notes)`` when the slide
+    holds its whole list."""
+    gone = tuple(lay.left_off)
+    if not gone:
+        return "", (), tuple(lay.notes)
+    named = set(left_off_note(gone))  # the layout's own one-sentence form of the same names
+    notes = [n for n in lay.notes if n not in named]
+    lead = next((n for n in notes if "does not fit one slide" in n), "")
+    rest = tuple(n for n in notes if n != lead)
+    return lead or LEFT_OFF_LEAD, gone, rest
+
+
+#: What the left-off notice says when the layout's own density sentence is not among its notes.
+LEFT_OFF_LEAD = (
+    "The slide cannot hold every row at the smallest size: the rows below are left off it. "
+    "Every row is still in the data and in the Excel export."
+)
+
+
+def left_off_block(lay: Layout | CompareLayout) -> tuple[str, tuple[str, ...]]:
+    """``(the left-off notice as HTML — "" when nothing is left off, the layout's other
+    notes)`` for the two Polaris² pages (:func:`left_off_notice`)."""
+    lead, gone, rest = left_off_notice(lay)
+    if not gone:
+        return "", rest
+    lis = "".join(f"<li>{_e(x)}</li>" for x in gone)
+    return (
+        f'<div class="notice warn" role=alert id=opLeftOff><b>Rows left off the slide — '
+        f"{len(gone)}</b><p>{_e(lead)}</p><ul class=op-notes>{lis}</ul></div>",
+        rest,
+    )
+
+
+#: The intake's columns, stated once for both pages and both programs (ADR-0539; the Unique-ID
+#: column since ADR-0545 — the operator's request of 2026-11-30).
+COLUMNS_HELP = """<b>A</b> the swimlane name, <b>B</b> the task's <b>Unique ID</b>, <b>C</b>
+      the task or milestone name, <b>D</b> the <b>start</b> date, <b>E</b> the <b>finish</b>
+      date, <b>F</b> complete. The Unique ID is the number or code that stays with a task from
+      one list to the next &mdash; Compare matches two lists by it, whatever row a task sits on
+      and whatever it is called now &mdash; and row 1 must be the header row: its column-B
+      heading (Unique ID, UID, ID, Task ID or Activity ID) is what says the column is there. A
+      row whose start and finish are the same day &mdash; or that has only one date &mdash; is a
+      <b>milestone</b> (a diamond), except that a lone month such as <code>Jan 2027</code> is
+      drawn across the whole month; otherwise it is an <b>activity</b> (a bar). Column <b>F</b>
+      is a status word: Complete, Completed, Done, Finished, Closed, Yes, X, TRUE, a check mark
+      (&#10003; &#10004; &#9745; &#9989;) or 100% stored as text draws a check beside the item. A
+      number is not read as complete &mdash; Excel keeps a typed 100% as the number 1 &mdash; and
+      the page names that cell. A list <b>without</b> the Unique ID column &mdash; <b>A</b>
+      swimlane, <b>B</b> name, <b>C</b> start, <b>D</b> finish, <b>E</b> complete &mdash; is still
+      read exactly as before, and so is the older layout (one date or a range such as
+      <code>04/20/2027 - 06/20/2027</code>, then the status): the page says so when it reads that
+      one, and the slide names the column it read the status from."""
 
 
 def _dropzone(st: SessionState, *, loaded: bool) -> str:
@@ -454,7 +539,7 @@ _SCRIPT = (
 #: page and by LODESTAR's studio (ADR-0543), so the two programs never word it differently.
 EMPTY_SENTENCES: tuple[str, str] = (
     "No list loaded — drop an Excel list to build the one-pager.",
-    "Swimlane · task or milestone · start · finish · complete. The page draws the slide, "
+    "Swimlane · Unique ID · task or milestone · start · finish · complete. The page draws the slide, "
     "draws the logic links you pick, and exports it to PowerPoint as editable shapes.",
 )
 
@@ -488,8 +573,9 @@ def slide_sentences(
         f"slide — {span}."
     )
     sub = (
-        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. Every bar and diamond is "
-        "labelled with its name and finish date; ⤓ POWERPOINT exports the same slide as native, "
+        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. Every bar is labelled with "
+        "its name and its start and finish dates, every diamond with its name and its date, and "
+        "every swimlane name is set whole; ⤓ POWERPOINT exports the same slide as native, "
         "editable shapes."
     )
     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
@@ -546,9 +632,11 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
 </div>"""
     link_msg, link_error = st.onepager_links_msg, st.onepager_links_is_error
     st.onepager_links_msg, st.onepager_links_is_error = None, False
+    # the rows a full slide leaves off are an omission, said in a notice of their own (ADR-0545)
+    left_off, lay_notes = left_off_block(lay)
     notes = _notice_list(
         "Read with an assumption",
-        tuple(lay.notes) + ((doc.layout_note,) if doc.layout_note else ()) + doc.notes,
+        lay_notes + ((doc.layout_note,) if doc.layout_note else ()) + doc.notes,
         "ok",
         "status",
     )
@@ -563,16 +651,17 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
     notes += window_notice(win, len(view.items), len(doc.items), omitted)
     if lay.today_note:
         notes += f'<div class="notice ok" role=status>{_e(lay.today_note)}</div>'
-    return f"""{take}{banner}{problems}{notes}
+    return f"""{take}{banner}{problems}{left_off}{notes}
 <div class=panel data-export="/export/xlsx/onepager">
 {_panel_head("One-Pager timeline", tools=tools, prov=prov)}
-<p class=muted>What you see is the slide: 16:9, one tinted band per swimlane, bars for activities and
-diamonds for milestones, a check beside what the status column marks complete, the logic links you add
+<p class=muted>What you see is the slide: 16:9, one tinted band per swimlane with its name set whole, bars
+for activities and diamonds for milestones, each labelled with its name and its dates, a check beside
+what the status column marks complete, the logic links you add
 as arrows, dotted month lines under a month/year header, the red line at the data date (the computer's
 date unless you set one), and the legend along the bottom. Hover any bar or diamond for its dates; click
 two of them to link them.</p>
 {controls}
-{links_form("/onepager/links", "op", linkable_items(st), link_msg, link_error)}
+{links_form("/onepager/links", "op", linkable_items(st), link_msg, link_error, linkable_lanes(st))}
 <div id=opHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}"></div>
 <script id=opData type="application/json">{blob}</script>
 {links_list("/onepager/links", "op", st.onepager_links, lay.links, lay.link_notes)}

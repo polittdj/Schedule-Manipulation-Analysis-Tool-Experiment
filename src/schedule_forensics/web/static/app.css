@@ -1268,6 +1268,11 @@ tr.row-found td.sf-frozen-col { background: #fff3b0; }
 .opc-hint{margin:.4em 0 0;font-size:12px;color:var(--warn)}
 .opc-swap-form{display:inline-flex;margin-right:1em}
 .opc-scroll{overflow-x:auto} .opc-summary-table{width:100%} .opc-summary-table th,.opc-summary-table td{white-space:nowrap}
+/* the CHANGE LOG (ADR-0545): its sentences WRAP. A rename's (was …) beside both dates is longer than any
+   cell of the two tables above; held on one line (.op-table's rule) it pushed the table past its panel in
+   the mono view — measured 1496 px in a 1440-px viewport. Names wrap too; a single long word may break. */
+.opc-log-table{width:100%} .opc-log-table td{white-space:normal} .opc-log-table td.opc-change{overflow-wrap:anywhere}
+.opc-log-table td[class*="opc-status-"]{white-space:nowrap}
 /* ── the operator's LOGIC LINKS on both One-Pager slides (ADR-0539; z-order ADR-0543). Ink, never a
    status hue: a link is a statement the operator made, not a verdict. The SHAFT is the secondary
    ink and runs UNDER the items; the arrowhead and the type tag (haloed like the labels, its width

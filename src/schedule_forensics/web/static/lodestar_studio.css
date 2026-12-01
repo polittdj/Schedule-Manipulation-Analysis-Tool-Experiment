@@ -218,7 +218,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-table tr.is-total td{font-weight:700}
 .ls-table-wide{white-space:nowrap}
 .ls-table-wide th,.ls-table-wide td{padding:6px 10px}
-.ls-st{font-weight:600}
+.ls-st{font-weight:600;white-space:nowrap}
 .ls-st-slipped{color:var(--status-fail)}
 .ls-st-pulled-in{color:var(--status-pass)}
 .ls-st-start-moved,.ls-st-duplicate-name{color:var(--status-warn)}

@@ -33,6 +33,7 @@ from schedule_forensics.reports.onepager_compare import (
     CompareDoc,
     CompareLayout,
     compare_layout_json,
+    split_problems,
 )
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
@@ -44,7 +45,9 @@ from schedule_forensics.web.lodestar_shell import VIEWS, frame, json_block, mark
 from schedule_forensics.web.onepager import (
     COLUMNS_HELP,
     LAYOUT_OPTIONS,
+    left_off_notice,
     linkable_items,
+    linkable_lanes,
     onepager_layout,
     onepager_title,
     onepager_view,
@@ -57,7 +60,15 @@ from schedule_forensics.web.onepager import window_empty_sentences as timeline_w
 from schedule_forensics.web.onepager_common import COMPARE_EXPLAINER, OnePagerSession
 from schedule_forensics.web.onepager_compare import (
     _RULES,
+    DUPLICATES_HEAD,
+    MATCHING_HEAD,
+    NO_CHANGES,
+    REPEATED_IDS_HEAD,
+    change_log_rows,
+    has_ids,
+    linkable_row_lanes,
     linkable_rows,
+    matching_sentence,
     onepager_compare_doc,
     onepager_compare_layout,
     onepager_compare_title,
@@ -224,6 +235,16 @@ def _link_notices(links: Sequence[Link], notes: Sequence[str]) -> list[Notice]:
     ]
 
 
+def _left_off_notices(lay: Layout | CompareLayout) -> tuple[list[Notice], tuple[str, ...]]:
+    """``(the notice naming the rows a full slide leaves off — none when it holds its whole
+    list, the layout's other notes)`` (ADR-0545). An omission is never filed under "Read with an
+    assumption": it is a warning of its own, one line per row."""
+    lead, gone, rest = left_off_notice(lay)
+    if not gone:
+        return [], rest
+    return [Notice("left-off", "warn", f"Rows left off the slide — {len(gone)}", lead, gone)], rest
+
+
 def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
     """The Timeline page's model — the sentences the v1 page body says, in the same words."""
     doc = st.onepager
@@ -264,8 +285,10 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
         )
     head, sub, prov = timeline_sentences(lay, view, doc, win, today, chosen)
     ms = sum(i.milestone for i in view.items)
+    left_off, lay_notes = _left_off_notices(lay)
+    notices += left_off
     assumed = (
-        tuple(lay.notes)
+        lay_notes
         + ((doc.layout_note,) if doc.layout_note else ())
         + tuple(doc.notes)
         + tuple(doc.completion_notes)
@@ -346,17 +369,24 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         )
     t = cdoc.totals
     head, sub, prov = compare_sentences(cdoc, win, today, chosen)
-    if cdoc.problems:
-        notices.append(
-            Notice(
-                "dup", "warn", "Duplicate names — compared with nothing", items=tuple(cdoc.problems)
-            )
-        )
+    # two different facts, two notices (ADR-0545): DUPLICATE NAME rows are compared with
+    # nothing; rows whose Unique ID repeats ARE compared — by swimlane and name
+    duplicates, repeated = split_problems(cdoc.problems)
+    if duplicates:
+        notices.append(Notice("dup", "warn", DUPLICATES_HEAD, items=duplicates))
+    if repeated:
+        notices.append(Notice("uid-repeat", "warn", REPEATED_IDS_HEAD, items=repeated))
     if cdoc.flags:
         notices.append(
             Notice("flags", "warn", "Completion changes between the lists", items=tuple(cdoc.flags))
         )
-    assumed = tuple(lay.notes) + tuple(cdoc.notes)
+    left_off, lay_notes = _left_off_notices(lay)
+    notices += left_off
+    # the matching mode, said outright: by Unique ID (and for how many), or by name and why
+    notices.append(
+        Notice("matching", "info", MATCHING_HEAD, matching_sentence(prior, current, full or cdoc))
+    )
+    assumed = lay_notes + tuple(cdoc.notes)
     if assumed:
         notices.append(Notice("assumed", "info", "Read with an assumption", items=assumed))
     if cdoc.sheet_notes:
@@ -533,28 +563,47 @@ def input_html(
     return f'<div class="aismat-field"><label class="aismat-label"{f" for={sid}" if sid else ""}>{_e(label)}</label>{control}</div>'
 
 
+#: The teaching animation's sheet: the template's SIX columns (ADR-0545 — A swimlane · B Unique ID
+#: · C task · D start · E finish · F complete), ``letter -> (cell x, cell width)``, every cell
+#: inside the sheet's own rectangle (x 6 … 124). The five-column sheet's last cell ended at
+#: x 112; a sixth at the same 22-px pitch would have run to 134, past the sheet's edge.
+_L2S_SHEET = (6, 118)
+_L2S_COLS: tuple[tuple[str, int, int], ...] = (
+    ("A", 12, 12),
+    ("B", 30, 8),
+    ("C", 46, 16),
+    ("D", 68, 12),
+    ("E", 86, 12),
+    ("F", 104, 12),
+)
+#: ... and the column whose cell flies to the slide: C, the task's name.
+_L2S_NAME = 2
+
+
 def list_to_slide() -> str:
     """The teaching animation — an Excel list turning into the slide (the design's list→slide,
     a 7 s CSS loop; a still frame under reduced motion). Inline SVG, every colour a token."""
     rows = ((0, 22, 2), (1, 40, 1), (1, 18, 3), (2, 30, 0), (2, 14, 4), (3, 26, 1))
     lane_y = (22, 58, 94, 130)
+    name_x, name_w = _L2S_COLS[_L2S_NAME][1:]
     out = ['<svg class=ls-l2s viewBox="0 0 320 176" aria-hidden=true focusable=false>']
-    out.append("<rect class=ls-l2s-sheet x=6 y=8 width=118 height=160 rx=4></rect>")
-    for i, col in enumerate("ABCDE"):
-        out.append(
-            f'<text class=ls-l2s-col x="{12 + i * 22 + 6}" y=20 text-anchor=middle>{col}</text>'
-        )
+    out.append(
+        f"<rect class=ls-l2s-sheet x={_L2S_SHEET[0]} y=8 width={_L2S_SHEET[1]} height=160 rx=4>"
+        "</rect>"
+    )
+    for col, x, w in _L2S_COLS:
+        out.append(f'<text class=ls-l2s-col x="{x + w / 2:g}" y=20 text-anchor=middle>{col}</text>')
     for i, (lane, _w, _c) in enumerate(rows):
         y = 30 + i * 22
         out.append(f'<line class=ls-l2s-rule x1=8 y1="{y + 14}" x2=122 y2="{y + 14}"></line>')
-        for c in range(5):
+        for c, (_col, x, w) in enumerate(_L2S_COLS):
             if c == 0:
                 out.append(
-                    f'<rect class="ls-v{lane + 1}" x=12 y="{y + 3}" width=12 height=5 rx=1 opacity=.9></rect>'
+                    f'<rect class="ls-v{lane + 1}" x={x} y="{y + 3}" width={w} height=5 rx=1 opacity=.9></rect>'
                 )
             else:
                 out.append(
-                    f'<rect class=ls-l2s-cell x="{12 + c * 22}" y="{y + 3}" width="{16 if c == 1 else 12}" height=5 rx=1></rect>'
+                    f'<rect class=ls-l2s-cell x="{x}" y="{y + 3}" width="{w}" height=5 rx=1></rect>'
                 )
     out.append("<rect class=ls-l2s-slide x=150 y=8 width=164 height=160 rx=4></rect>")
     out.append("<rect class=ls-l2s-title x=158 y=16 width=60 height=4 rx=1></rect>")
@@ -571,11 +620,12 @@ def list_to_slide() -> str:
         y = 30 + i * 22
         tx, ty, ms = 176 + c * 22, lane_y[lane] + 12 + (i % 2) * 12, w < 16
         style = (
-            f"--dx:{tx - 34}px;--dy:{ty - y - 3}px;--sx:{1 if ms else w / 16};"
-            f"transform-origin:34px {y + 3}px;animation-delay:{i * 0.18:.2f}s"
+            f"--dx:{tx - name_x}px;--dy:{ty - y - 3}px;--sx:{1 if ms else w / name_w};"
+            f"transform-origin:{name_x}px {y + 3}px;animation-delay:{i * 0.18:.2f}s"
         )
         out.append(
-            f'<rect class="ls-l2s-fly ls-v{lane + 1}" x=34 y="{y + 3}" width="{6 if ms else 16}" '
+            f'<rect class="ls-l2s-fly ls-v{lane + 1}" x={name_x} y="{y + 3}" '
+            f'width="{6 if ms else name_w}" '
             f'height="{6 if ms else 5}" rx=1 style="{style}"></rect>'
         )
     out.append("<line class=ls-l2s-dd x1=226 y1=26 x2=226 y2=166></line>")
@@ -735,7 +785,11 @@ def _panel(model: PageModel) -> str:
     tools = (
         icon_button("circle-help", "How to read this — run the demo", attrs=" data-ls-explain")
         + icon_button(
-            "grid-3x3", "Data grid — the parsed rows", attrs=" data-ls-data aria-pressed=false"
+            "grid-3x3",
+            "Data grid — the compared rows and the change log"
+            if model.page == "compare"
+            else "Data grid — the parsed rows",
+            attrs=" data-ls-data aria-pressed=false",
         )
         + icon_button(
             "download", "Export the rows to Excel", href=f"/export/xlsx/{stem}", attrs=" download"
@@ -807,22 +861,27 @@ def _risk_rows(st: OnePagerSession, window: tuple[dt.date, dt.date] | None) -> s
 
 
 def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
-    """The DATA drawer — the parsed (Timeline) or compared (Compare) rows, as the v1 ▦ DATA,
-    and the risks on the slide when a register is loaded (ADR-0544)."""
+    """The DATA drawer — the parsed (Timeline) or compared (Compare) rows, as the v1 ▦ DATA;
+    on Compare the CHANGE LOG after them (ADR-0545: every item that is not plainly unchanged,
+    and what changed — the complete record the slide's CHANGE SUMMARY draws from); and the risks
+    on the slide when a register is loaded (ADR-0544). A list with the Unique-ID column shows
+    each task's id; a list without it shows the tables it always did."""
     if model.page == "compare":
         cdoc, _omitted = onepager_compare_view(st)
         if cdoc is None:
             return ""
-        risks = _risk_rows(st, model.window)
-        if not risks:
-            return _compare_rows(cdoc)
-        return _compare_rows(cdoc).replace("</table></div>", f"</table>{risks}</div>", 1)
+        return (
+            "<div class=ls-data id=lsData hidden>"
+            f"{_compare_rows(cdoc)}{_change_log(cdoc)}{_risk_rows(st, model.window)}</div>"
+        )
     view, _omitted = onepager_view(st)
     if view is None or not view.items:
         return ""
+    ids = bool(view.uid_column)
     rows = "".join(
         "<tr>"
         + _td(i.lane)
+        + (_td(i.uid or "—", True) if ids else "")
         + _td(i.name)
         + _td("Milestone" if i.milestone else "Activity")
         + _td(i.start.isoformat(), True)
@@ -834,8 +893,10 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
     )
     return (
         "<div class=ls-data id=lsData hidden><table class=ls-table>"
-        "<caption>Parsed rows — swimlane, item, type, start, finish, complete, sheet row</caption>"
-        "<thead><tr><th>Swimlane</th><th>Item</th><th>Type</th><th>Start</th><th>Finish</th>"
+        f"<caption>Parsed rows — swimlane, {'Unique ID, ' if ids else ''}item, type, start, "
+        "finish, complete, sheet row</caption>"
+        f"<thead><tr><th>Swimlane</th>{'<th>Unique ID</th>' if ids else ''}<th>Item</th>"
+        "<th>Type</th><th>Start</th><th>Finish</th>"
         f"<th>Complete</th><th>Row</th></tr></thead><tbody>{rows}</tbody></table>"
         f"{_risk_rows(st, model.window)}</div>"
     )
@@ -854,6 +915,9 @@ def _yes(done: bool | None) -> str:
 
 
 def _compare_rows(cdoc: CompareDoc) -> str:
+    """The compared rows as one table — with each row's Unique ID and what a matched task was
+    called, and which swimlane it sat under, in the prior list when the lists carry ids."""
+    ids = has_ids(cdoc)
     rows = "".join(
         "<tr>"
         + _td(r.lane)
@@ -874,6 +938,11 @@ def _compare_rows(cdoc: CompareDoc) -> str:
         )
         + _td(_yes(r.prior_complete))
         + _td(_yes(r.current_complete))
+        + (
+            _td(r.uid or "—", True) + _td(r.prior_name or "—") + _td(r.prior_lane or "—")
+            if ids
+            else ""
+        )
         + "</tr>"
         for r in cdoc.rows
     )
@@ -893,12 +962,59 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             "Current row",
             "Prior done",
             "Current done",
+            *(("Unique ID", "Prior name", "Prior swimlane") if ids else ()),
+        )
+    )
+    more = (
+        ", and each row's Unique ID with the name and swimlane a matched task had in the prior list"
+        if ids
+        else ""
+    )
+    return (
+        '<table class="ls-table ls-table-wide">'
+        "<caption>Compared rows — prior and current dates, deltas in calendar days, sheet rows, "
+        f"completion{more}</caption><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>"
+    )
+
+
+def _change_log(cdoc: CompareDoc) -> str:
+    """The CHANGE LOG table of the DATA drawer (ADR-0545) — the same rows the Polaris² page
+    and the Excel export's "Change log" sheet list (``onepager_compare.change_log_rows``)."""
+    ids, entries = change_log_rows(cdoc)
+    body = (
+        "".join(
+            "<tr>"
+            + (_td(uid, True) if ids else "")
+            + _td(lane)
+            + _td(name)
+            + f'<td class="ls-st ls-st-{status.replace(" ", "-")}">{_e(status)}</td>'
+            + _td(text)
+            + _td(was, True)
+            + _td(now, True)
+            + "</tr>"
+            for uid, lane, name, status, text, was, now in entries
+        )
+        or f"<tr><td colspan={7 if ids else 6}>{_e(NO_CHANGES)}</td></tr>"
+    )
+    head = "".join(
+        f"<th>{h}</th>"
+        for h in (
+            *(("Unique ID",) if ids else ()),
+            "Swimlane",
+            "Item",
+            "Status",
+            "Change",
+            "Prior row",
+            "Current row",
         )
     )
     return (
-        '<div class=ls-data id=lsData hidden><table class="ls-table ls-table-wide">'
-        "<caption>Compared rows — prior and current dates, deltas in calendar days, sheet rows, "
-        f"completion</caption><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>"
+        # not ``ls-table-wide``: that class holds every cell on one line, and a change's
+        # sentence (a rename beside both dates) is meant to wrap inside the drawer
+        "<table class=ls-table id=lsChangeLog>"
+        "<caption>Change log — every compared item that is not plainly unchanged: what changed "
+        "between the prior list and the current one, moves in calendar days with both dates"
+        f"</caption><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
     )
 
 
@@ -918,6 +1034,7 @@ def _compare_extras(st: OnePagerSession, model: PageModel) -> str:
     cdoc, _omitted = onepager_compare_view(st)
     if model.kind != "slide" or cdoc is None:
         return rules
+    ids = has_ids(cdoc)
     head = "".join(
         f"<th>{h}</th>"
         for h in (
@@ -932,6 +1049,8 @@ def _compare_extras(st: OnePagerSession, model: PageModel) -> str:
             "Complete",
             "Worst slip",
             "cal d",
+            # tasks followed by their Unique ID through a rename / a swimlane change (ADR-0545)
+            *(("Renamed", "Swimlane changed") if ids else ()),
         )
     )
 
@@ -950,9 +1069,10 @@ def _compare_extras(st: OnePagerSession, model: PageModel) -> str:
             )
         )
         days = f"+{s.worst_slip_days}" if s.worst_slip_days else "—"
+        more = _td(s.renamed, True) + _td(s.rehomed, True) if ids else ""
         return (
             f"<tr{' class=is-total' if total else ''}>{_td(s.lane)}{cells}"
-            f"{_td(s.worst_slip_name or '—')}{_td(days, True)}</tr>"
+            f"{_td(s.worst_slip_name or '—')}{_td(days, True)}{more}</tr>"
         )
 
     body = "".join(row(s) for s in cdoc.lanes) + row(cdoc.totals, True)
@@ -1024,10 +1144,11 @@ def _list_section(st: OnePagerSession) -> str:
     card = ""
     if doc is not None:
         lanes = len({it.lane for it in doc.items})
+        ids = f" · Unique IDs in column {doc.uid_column}" if doc.uid_column else ""
         card = (
             f'<div class=ls-file>{icon("file-spreadsheet", 20)}<div style="min-width:0;flex:1">'
             f"<div class=ls-file-name data-no-i18n>{_e(doc.source)}</div>"
-            f"<div class=ls-file-sub>{len(doc.items)} items · {lanes} swimlanes</div></div></div>"
+            f"<div class=ls-file-sub>{len(doc.items)} items · {lanes} swimlanes{ids}</div></div></div>"
         )
     verb = "Replace the list — drop a workbook here, or" if doc else "Drop the Excel list here, or"
     clear = (
@@ -1079,7 +1200,9 @@ def _slot_info(doc: Any) -> str:
     )
     older = " · older layout" if doc.layout == "date-status" and doc.layout_note else ""
     skipped = f" · {len(doc.problems)} row(s) skipped" if doc.problems else ""
-    return f"Loaded {doc.source} · {len(doc.items)} item(s) · {column}{older}{skipped}."
+    # the matching mode starts here: a list that carries the Unique-ID column says so (ADR-0545)
+    ids = f" · Unique IDs in column {doc.uid_column}" if doc.uid_column else ""
+    return f"Loaded {doc.source} · {len(doc.items)} item(s){ids} · {column}{older}{skipped}."
 
 
 def _two_lists_section(st: OnePagerSession) -> str:
@@ -1210,8 +1333,9 @@ def _links_section(st: OnePagerSession, model: PageModel) -> str:
     linkable = linkable_rows(st) if compare else linkable_items(st)
     links = st.onepager_compare_links if compare else st.onepager_links
     drawn = {(d.pred, d.succ, d.kind) for d in (model.layout.links if model.layout else [])}
+    lanes = linkable_row_lanes(st) if compare else linkable_lanes(st)
     opts = [("", "— pick an item —")] + [
-        (k, option_label(label, row)) for k, label, row in linkable
+        (k, option_label(label, row, lanes.get(k, ""))) for k, label, row in linkable
     ]
     titles = {k: label for k, label, _row in linkable}
     kinds = "".join(
@@ -1386,6 +1510,13 @@ def _risks_section(st: OnePagerSession, page: str) -> str:
     )
 
 
+#: Who verified that a PowerPoint re-save restores, and when — the operator, on their own
+#: machine with real PowerPoint (2026-10-02; recorded in ADR-0544's addendum and the handoff).
+#: It replaces "PowerPoint is unverified", which the copy said until LODESTAR 2.2 (ADR-0545).
+#: A build session has no PowerPoint: this is the operator's observation, dated, not ours.
+POWERPOINT_VERIFIED = "verified by the operator in PowerPoint, 2026-10-02"
+
+
 def _restore_section(page: str) -> str:
     """Restore a slide — a drop zone for any file LODESTAR exported (ADR-0544): the slide,
     its dates, its logic links and its risks come back, on the page the export came from."""
@@ -1401,10 +1532,11 @@ def _restore_section(page: str) -> str:
         + button("Restore", variant="primary", size="sm", kind="submit", attrs=" data-ls-nojs")
         + "</div></form>"
         "<div class=ls-fine>The slide comes back as it was exported — its lists, title, dates, "
-        "data date, marking, logic links and risks — and lands on the page it came from. A "
-        "PowerPoint re-saved by another program restores only if that program kept the record or the "
-        "alt text on its shapes (LibreOffice's export drops the alt text; PowerPoint is unverified). "
-        "A PDF saved from the browser's Print dialog carries no slide data.</div>"
+        "data date, marking, logic links and risks — and lands on the page it came from. An "
+        f"export re-saved by PowerPoint restores ({POWERPOINT_VERIFIED}). A PowerPoint re-saved by "
+        "another program restores only if that program kept the record or the alt text on its "
+        "shapes (LibreOffice's export keeps the record and drops the alt text). A PDF saved from "
+        "the browser's Print dialog carries no slide data.</div>"
     )
     return _sec("Restore a slide", form, tour="restore")
 
@@ -1435,13 +1567,16 @@ def rail_region(st: OnePagerSession, model: PageModel, history: History) -> str:
 
 # ── the page, and the state the studio's script paints from ────────────────────────────────────
 
-#: The guided tour, ``(target, title, body)`` — the design handoff's seven steps, verbatim.
+#: The guided tour, ``(target, title, body)`` — the design handoff's seven steps; the first
+#: names the template's six columns since ADR-0545 (it named five), the rest are verbatim.
 TOUR: tuple[tuple[str, str, str], ...] = (
     (
         "drop",
         "Start with your list",
-        "Drop the Excel list here — one sheet: A swimlane · B item · C start · D finish · E "
-        "complete. Download the template if you want the header row ready-made.",
+        "Drop the Excel list here — one sheet: A swimlane · B Unique ID · C task · D start · E "
+        "finish · F complete. Download the template for the header row ready-made — its column-B "
+        "heading is what tells LODESTAR the Unique IDs are there. A list without that column is "
+        "still read.",
     ),
     (
         "title",

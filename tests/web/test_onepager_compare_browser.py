@@ -356,3 +356,92 @@ def test_column_d_checks_sit_beside_their_shapes_and_every_task_stays_in_its_lan
     assert all("prior " not in t and "current " not in t for t in tips), tips
     assert errors == []
     page.close()
+
+
+# ── ADR-0545: the CHANGE LOG panel, with names as long as the operator's ──────────────────────
+
+_HEAD6 = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
+_LONG_LANE = "INTEGRATED PROPULSION AND CRYOGENIC FLUID MANAGEMENT QUALIFICATION CAMPAIGN (STAGE 2)"
+_LONG_ITEM = "Integrated vehicle stack qualification test campaign, acoustic and thermal"
+_UID_PRIOR: tuple[tuple[object, ...], ...] = (
+    _HEAD6,
+    (_LONG_LANE, 1, "Stack qualification campaign (acoustic)", "2/1/2027", "4/15/2027", ""),
+    (_LONG_LANE, 2, "Ship", "7/15/2027", "7/15/2027", ""),
+    ("Dallas", 3, "Lander Campaign", "4/20/2027", "7/15/2027", ""),
+)
+_UID_CURRENT: tuple[tuple[object, ...], ...] = (
+    _HEAD6,
+    ("Dallas", 2, "Ship", "8/30/2027", "8/30/2027", ""),
+    (_LONG_LANE, 1, _LONG_ITEM, "2/1/2027", "5/20/2027", ""),
+    ("Dallas", 3, "Lander Campaign", "4/20/2027", "6/20/2027", ""),
+)
+_LOG = """() => {
+  const panel = document.getElementById('opcLog'), table = panel.querySelector('table');
+  const p = panel.getBoundingClientRect(), t = table.getBoundingClientRect();
+  return {
+    rows: [...table.querySelectorAll('tbody tr')].map(tr => [...tr.cells].map(c => c.textContent)),
+    inPanel: t.left >= p.left - 0.5 && t.right <= p.right + 0.5,
+    wider: [...panel.querySelectorAll('*')].filter(
+      e => e.getBoundingClientRect().right > window.innerWidth + 1).length,
+    pageWide: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)
+      > window.innerWidth + 1,
+    heading: panel.querySelector('h2, h3').textContent.trim(),
+    excel: !!panel.querySelector('[data-sf-export], .sf-tools a, .sf-tools button'),
+  };
+}"""
+
+
+@pytest.fixture(scope="module")
+def uid_sheets(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    d = tmp_path_factory.mktemp("onepager_compare_uid")
+    prior, current = d / "prior_uid.xlsx", d / "current_uid.xlsx"
+    prior.write_bytes(twin_xlsx(_UID_PRIOR, omit_blank=True))
+    current.write_bytes(twin_xlsx(_UID_CURRENT, omit_blank=True))
+    return prior, current
+
+
+def test_the_change_log_panel_lists_every_change_and_fits_the_page_in_every_theme(
+    browser: Any, served: str, uid_sheets: tuple[Path, Path]
+) -> None:
+    """The Compare page's CHANGE LOG with an 85-character swimlane name and a renamed 74-character
+    task: the three changed items, each with what changed (the rename by Unique ID, the swimlane
+    move, both dates) — and in every theme the table stays inside its panel, nothing in the
+    panel is wider than the viewport and the page does not scroll sideways (in the mono view a
+    sentence held on one line pushed the table to 1496 px in a 1440-px viewport: found by this
+    page's own theme sweep, 2026-11-30). The per-swimlane summary below it is ADR-0465's table:
+    it keeps every cell on one line and scrolls in its own wrapper, so it is not judged here."""
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _load_both(page, served, uid_sheets)
+    for theme in THEMES:
+        page.evaluate("(t) => document.documentElement.setAttribute('data-theme', t)", theme)
+        got = page.evaluate(_LOG)
+        changes = {row[2]: row[4] for row in got["rows"]}
+        assert changes == {
+            "Ship": "swimlane was \u201c"
+            + _LONG_LANE
+            + "\u201d; moved +46 cal d (7/15/27 to 8/30/27)",
+            _LONG_ITEM: "renamed (was \u201cStack qualification campaign (acoustic)\u201d); "
+            "finish +35 cal d (4/15/27 to 5/20/27)",
+            "Lander Campaign": "finish \u221225 cal d (7/15/27 to 6/20/27)",
+        }, theme
+        assert [row[0] for row in got["rows"]] == ["2", "1", "3"], theme  # by Unique ID
+        assert got["inPanel"] and got["wider"] == 0 and not got["pageWide"], (theme, got)
+        assert got["heading"].lower() == "change log" and got["excel"], (theme, got)
+    assert errors == []
+    page.close()
+
+
+def test_mutation_a_change_log_held_on_one_line_is_wider_than_the_page(
+    browser: Any, served: str, uid_sheets: tuple[Path, Path]
+) -> None:
+    """MUTATION: the change log under the other tables' one-line rule again (the sheet's own
+    rule for it removed in the page) — the same measurement names the overflow."""
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    _load_both(page, served, uid_sheets)
+    page.add_style_tag(content=".opc-log-table td{white-space:nowrap !important}")
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'apollo')")
+    got = page.evaluate(_LOG)
+    page.close()
+    assert not got["inPanel"] and got["wider"] > 0, got

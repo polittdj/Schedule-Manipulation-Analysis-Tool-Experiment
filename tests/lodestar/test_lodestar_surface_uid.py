@@ -1,0 +1,527 @@
+"""What LODESTAR 2.2's studio SAYS and LISTS since the Unique-ID column (ADR-0545).
+
+The studio renders its sentences once, in Python (``web/lodestar_studio.py``), from the pieces
+the two Polaris² pages share. This module pins what an operator reads there against the
+behaviour it describes:
+
+* **the tour, the column help and the teaching animation** show the template's SIX columns
+  (A swimlane · B Unique ID · C task · D start · E finish · F complete) — and the animation's
+  sixth column is INSIDE its sheet (at the old pitch it would have left it: an overflow of the
+  very kind the operator asked to be rid of);
+* **the DATA drawer** lists each task's Unique ID and, on Compare, the CHANGE LOG — cell for
+  cell the engine's ``change_log`` — after the compared rows;
+* **the notices**: how the two lists were matched; rows whose Unique ID repeats, apart from
+  DUPLICATE NAME rows; the rows a full slide leaves off, in a warning of their own;
+* **"PowerPoint is unverified"** is gone from the program and its README: the operator verified
+  a PowerPoint re-save on 2026-10-02, and the copy says who and when;
+* **the version** the program reports is 2.2.0, and the README says what LODESTAR 2.1 does with
+  a 2.2 export.
+
+Red-first (2026-11-30): against the tree before this stage (2298d423) every test here fails —
+by value where the studio said something else (five columns, the unverified sentence, 2.1.0, the
+repeated id under "Duplicate names"), on a missing name where it said nothing at all; each
+load-bearing check has a ``test_mutation_*`` twin that breaks the product in memory and goes
+red BY NAME.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import html
+import itertools
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.reports import onepager_compare as oc
+from schedule_forensics.web import lodestar_actions, lodestar_shell
+from schedule_forensics.web import lodestar_studio as studio
+from schedule_forensics.web import onepager as page_timeline
+from schedule_forensics.web import onepager_actions as actions
+from schedule_forensics.web import onepager_compare as page_compare
+from schedule_forensics.web.lodestar_history import History
+from web.onepager_twin import twin_xlsx
+
+ROOT = Path(__file__).resolve().parents[2]
+TODAY = dt.date(2027, 5, 1)
+HEAD6 = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
+#: The pair of ``tests/web/test_onepager_surface_uid.py``: a rename (2), a swimlane move (1), a
+#: pull-in (3), a new row (4), a removed one (7), an id on two prior rows (5), a row with no id.
+PRIOR6: tuple[tuple[object, ...], ...] = (
+    HEAD6,
+    ("Flight", 1, "Boots 1", "6/1/2027", "6/1/2027", ""),
+    ("Flight", 2, "Boots 2", "3/28/2028", "3/28/2028", ""),
+    ("Dallas", 3, "Lander Campaign", "4/20/2027", "7/15/2027", ""),
+    ("Crew", 5, "MET Testing", "12/1/2026", "3/31/2027", ""),
+    ("Crew", 5, "MET Again", "12/1/2026", "3/31/2027", ""),
+    ("Crew", 7, "Readiness", "2/1/2027", "2/1/2027", ""),
+)
+CURRENT6: tuple[tuple[object, ...], ...] = (
+    HEAD6,
+    ("Crew", 5, "MET Testing", "12/1/2026", "4/30/2027", "Complete"),
+    ("Flight", 2, "Boots Two", "5/15/2028", "5/15/2028", ""),
+    ("Dallas", 1, "Boots 1", "6/27/2027", "6/27/2027", ""),
+    ("Dallas", 3, "Lander Campaign", "4/20/2027", "6/20/2027", ""),
+    ("Dallas", "", "No id here", "4/20/2027", "6/20/2027", ""),
+    ("Dallas", 4, "CDR", "9/25/2027", "9/25/2027", ""),
+)
+
+
+def _five(rows: tuple[tuple[object, ...], ...]) -> tuple[tuple[object, ...], ...]:
+    return tuple((r[0], *r[2:]) for r in rows)
+
+
+def _book(rows: tuple[tuple[object, ...], ...]) -> bytes:
+    return twin_xlsx(rows, omit_blank=True)
+
+
+def _pair(prior: tuple = PRIOR6, current: tuple = CURRENT6) -> LodestarState:
+    st = LodestarState()
+    actions.load_compare(st, "prior", "prior.xlsx", _book(prior), max_bytes=10**7)
+    actions.load_compare(st, "current", "current.xlsx", _book(current), max_bytes=10**7)
+    return st
+
+
+def _list(rows: tuple = CURRENT6, name: str = "list.xlsx") -> LodestarState:
+    st = LodestarState()
+    actions.load_list(st, name, _book(rows), max_bytes=10**7)
+    return st
+
+
+def _state(st: LodestarState, page: str) -> dict[str, Any]:
+    return studio.studio_state(st, History(), page, TODAY, TODAY)
+
+
+def _text(fragment: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", fragment))
+
+
+def _tables(main: str) -> dict[str, tuple[list[str], list[list[str]]]]:
+    """Every table of the DATA drawer, by the first words of its caption: ``(head, rows)``."""
+    start = main.index("id=lsData")
+    drawer = main[start : main.index("</table></div>", start) + len("</table></div>")]
+    out = {}
+    for table in re.findall(r"<table[^>]*>.*?</table>", drawer, re.S):
+        caption = _text(re.search(r"<caption>(.*?)</caption>", table, re.S).group(1))  # type: ignore[union-attr]
+        head = [_text(c) for c in re.findall(r"<th>(.*?)</th>", table)]
+        body = table.split("<tbody>")[1]
+        rows = [
+            [_text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+            for row in re.findall(r"<tr>(.*?)</tr>", body, re.S)
+        ]
+        out[caption.split(" — ")[0]] = (head, rows)
+    return out
+
+
+def _notices(state: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    keys = [n["key"] for n in state["notices"]]
+    assert len(keys) == len(set(keys)), keys
+    return {n["key"]: n for n in state["notices"]}
+
+
+# ── six columns: the tour, the help, the animation ────────────────────────────────────────────
+
+SIX = "A swimlane · B Unique ID · C task · D start · E finish · F complete"
+
+
+def test_the_tours_first_step_names_the_six_columns_of_the_template() -> None:
+    target, title, body = studio.TOUR[0]
+    assert (target, title) == ("drop", "Start with your list") and len(studio.TOUR) == 7
+    assert SIX in body and "A list without that column is still read." in body
+    assert "B item · C start" not in body
+    # the script reads the very same step
+    assert studio.studio_config()["tour"][0]["body"] == body
+    # ... and it is the template the program itself hands out, column for column
+    assert page_timeline.TEMPLATE_HEADER == HEAD6
+    words = [w.split(" ", 1)[1] for w in SIX.split(" · ")]
+    assert words == ["swimlane", "Unique ID", "task", "start", "finish", "complete"]
+    for word, heading in zip(words, page_timeline.TEMPLATE_HEADER, strict=True):
+        assert word.lower() in heading.lower(), (word, heading)
+
+
+def test_the_empty_studio_explains_the_six_columns_and_offers_layouts_without_letters() -> None:
+    main = _state(LodestarState(), "timeline")["regions"]["main"]
+    assert "What the Excel list holds" in main
+    assert "<b>B</b> the task's <b>Unique ID</b>" in main and "<b>F</b> complete" in main
+    rail = _state(LodestarState(), "compare")["regions"]["rail"]
+    options = re.findall(r'<option value="(auto|start-finish|date-status)"[^>]*>([^<]*)<', rail)
+    assert len(options) == 6  # the two slots' layout choice
+    for _value, label in options:
+        assert not re.search(r"\b[A-F]\b", html.unescape(label)), label
+
+
+def _sheet_boxes(svg: str) -> tuple[tuple[float, float], list[str], list[tuple[float, float]]]:
+    """The animation's sheet: ``((x0, x1) of its rectangle, its column letters, every cell's
+    (x0, x1))`` — the cells being every rect drawn before the slide's own rectangle."""
+    sheet = re.search(r"<rect class=ls-l2s-sheet x=([\d.]+) y=\S+ width=([\d.]+)", svg)
+    assert sheet
+    x0 = float(sheet.group(1))
+    letters = re.findall(r"<text class=ls-l2s-col [^>]*>(.)</text>", svg)
+    left = svg[: svg.index("<rect class=ls-l2s-slide")]
+    cells = [
+        (float(x), float(x) + float(w))
+        for x, w in re.findall(
+            r'<rect class="?(?:ls-l2s-cell|ls-v\d)"? x="?([\d.]+)"? y="[\d.]+" width="?([\d.]+)"?',
+            left,
+        )
+    ]
+    return (x0, x0 + float(sheet.group(2))), letters, cells
+
+
+def test_the_teaching_animation_shows_six_columns_inside_its_sheet() -> None:
+    (x0, x1), letters, cells = _sheet_boxes(studio.list_to_slide())
+    assert letters == list("ABCDEF")
+    assert len(cells) == 6 * 6  # six rows of six cells
+    assert all(x0 + 2 <= a < b <= x1 - 2 for a, b in cells), [c for c in cells if c[1] > x1 - 2]
+    # the columns do not overlap one another
+    row = sorted(set(cells))
+    assert len(row) == 6 and all(a[1] < b[0] for a, b in itertools.pairwise(row)), row
+    # the cell that flies to the slide starts on column C — the task's name
+    fly = re.findall(r'<rect class="ls-l2s-fly ls-v\d" x=(\d+) ', studio.list_to_slide())
+    assert set(fly) == {str(int(row[2][0]))} and len(fly) == 6
+
+
+def test_mutation_a_sixth_column_at_the_old_pitch_leaves_the_sheet(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: six columns at LODESTAR 2.1's 22-px pitch — the recon's finding, as a failing
+    measurement: the sixth column's cell ends outside the sheet's rectangle."""
+    old = tuple((c, 12 + i * 22, 16 if i == 1 else 12) for i, c in enumerate("ABCDEF"))
+    monkeypatch.setattr(studio, "_L2S_COLS", old)
+    (_x0, x1), letters, cells = _sheet_boxes(studio.list_to_slide())
+    assert letters == list("ABCDEF")
+    outside = sorted({c for c in cells if c[1] > x1 - 2})
+    assert outside == [(122.0, 134.0)] and x1 == 124.0
+
+
+# ── the DATA drawer ───────────────────────────────────────────────────────────────────────────
+
+
+def test_the_compare_drawer_lists_the_change_log_after_the_compared_rows() -> None:
+    st = _pair()
+    tables = _tables(_state(st, "compare")["regions"]["main"])
+    assert list(tables) == ["Compared rows", "Change log"]
+    doc = page_compare.onepager_compare_doc(st)
+    assert doc is not None
+    head, rows = tables["Change log"]
+    assert head == ["Unique ID", "Swimlane", "Item", "Status", "Change", "Prior row", "Current row"]
+    assert rows == [
+        [
+            e.uid or "—",
+            e.lane,
+            e.name,
+            e.status,
+            e.text,
+            str(e.prior_row or "—"),
+            str(e.current_row or "—"),
+        ]
+        for e in oc.change_log(doc)
+    ]
+    by_name = {r[2]: r[4] for r in rows}
+    assert by_name["Boots Two"] == "renamed (was “Boots 2”); moved +48 cal d (3/28/28 to 5/15/28)"
+    assert by_name["Boots 1"] == "swimlane was “Flight”; moved +26 cal d (6/1/27 to 6/27/27)"
+    assert by_name["Readiness"] == "removed" and by_name["CDR"] == "new"
+    # the compared rows carry each row's id and what a matched task was called / where it sat
+    head, rows = tables["Compared rows"]
+    assert head[-3:] == ["Unique ID", "Prior name", "Prior swimlane"] and len(rows) == len(doc.rows)
+    extra = {r[1]: r[-3:] for r in rows}
+    assert extra["Boots Two"] == ["2", "Boots 2", "—"] and extra["Boots 1"] == ["1", "—", "Flight"]
+    # the DATA button says what the drawer holds on this page
+    main = _state(st, "compare")["regions"]["main"]
+    assert 'aria-label="Data grid — the compared rows and the change log"' in main
+
+
+def test_the_drawer_of_a_pair_without_the_column_is_the_tables_it_always_was() -> None:
+    tables = _tables(_state(_pair(_five(PRIOR6), _five(CURRENT6)), "compare")["regions"]["main"])
+    head, _rows = tables["Compared rows"]
+    assert head == [
+        "Swimlane",
+        "Item",
+        "Status",
+        "Prior start",
+        "Prior finish",
+        "Current start",
+        "Current finish",
+        "Start Δ",
+        "Finish Δ",
+        "Prior row",
+        "Current row",
+        "Prior done",
+        "Current done",
+    ]
+    head, rows = tables["Change log"]
+    assert head == ["Swimlane", "Item", "Status", "Change", "Prior row", "Current row"]
+    assert any(r[:3] == ["Dallas", "Lander Campaign", "pulled in"] for r in rows)
+
+
+def test_an_unchanged_pair_has_a_change_log_that_says_so() -> None:
+    _head, rows = _tables(_state(_pair(PRIOR6, PRIOR6), "compare")["regions"]["main"])["Change log"]
+    assert rows == [[page_compare.NO_CHANGES]]
+
+
+def test_the_timeline_drawer_shows_the_unique_id_where_the_sheet_has_it() -> None:
+    head, rows = _tables(_state(_list(), "timeline")["regions"]["main"])["Parsed rows"]
+    assert head == ["Swimlane", "Unique ID", "Item", "Type", "Start", "Finish", "Complete", "Row"]
+    assert [r[1] for r in rows] == ["5", "2", "1", "3", "—", "4"]
+    head, rows = _tables(_state(_list(_five(CURRENT6)), "timeline")["regions"]["main"])[
+        "Parsed rows"
+    ]
+    assert head == ["Swimlane", "Item", "Type", "Start", "Finish", "Complete", "Row"]
+    assert [r[1] for r in rows][:2] == ["MET Testing", "Boots Two"]
+
+
+def test_mutation_a_drawer_without_the_change_log_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MUTATION: the drawer as it was — the compared rows alone."""
+    monkeypatch.setattr(studio, "_change_log", lambda cdoc: "")
+    tables = _tables(_state(_pair(), "compare")["regions"]["main"])
+    assert list(tables) == ["Compared rows"]
+
+
+# ── the notices ───────────────────────────────────────────────────────────────────────────────
+
+
+def test_the_studio_says_how_the_lists_were_matched_in_each_mode() -> None:
+    both = _notices(_state(_pair(), "compare"))["matching"]
+    assert (both["status"], both["title"]) == ("info", "How the lists were matched")
+    assert both["text"].startswith("By Unique ID: 3 of the 4 matched item(s)")
+    one = _notices(_state(_pair(_five(PRIOR6), CURRENT6), "compare"))["matching"]
+    assert one["text"].startswith("By swimlane and name: only the CURRENT list carries Unique IDs")
+    neither = _notices(_state(_pair(_five(PRIOR6), _five(CURRENT6)), "compare"))["matching"]
+    assert neither["text"].startswith("By swimlane and name: neither list has a Unique ID column")
+    # the slots say which list carries the column
+    rail = _state(_pair(_five(PRIOR6), CURRENT6), "compare")["regions"]["rail"]
+    info = [_text(x) for x in re.findall(r"<div class=ls-slot-info[^>]*>(.*?)</div>", rail)]
+    assert info == [
+        "Loaded prior.xlsx · 6 item(s) · no status column.",
+        "Loaded current.xlsx · 6 item(s) · Unique IDs in column B · column F: 1 complete.",
+    ]
+    card = _state(_list(), "timeline")["regions"]["rail"]
+    assert "6 items · 3 swimlanes · Unique IDs in column B" in card
+
+
+def test_a_repeated_unique_id_has_a_notice_of_its_own_not_the_duplicate_names() -> None:
+    notices = _notices(_state(_pair(), "compare"))
+    assert "dup" not in notices
+    repeat = notices["uid-repeat"]
+    assert repeat["status"] == "warn"
+    assert repeat["title"] == "Repeated Unique IDs — matched by swimlane and name"
+    assert repeat["items"] == [
+        "prior.xlsx rows 5, 6: the Unique ID “5” is on 2 rows that are not the same row — it "
+        "identifies none of them, so each is matched by its swimlane and name"
+    ]
+    # the claim the heading makes — "matched by swimlane and name" — is what happened to row 5
+    doc = page_compare.onepager_compare_doc(_pair())
+    assert doc is not None
+    met = next(r for r in doc.rows if r.name == "MET Testing")
+    assert met.matched and met.status == "slipped" and met.finish_delta_days == 30
+    # a real DUPLICATE NAME pair keeps the old notice, and gets no repeated-id one
+    head5 = HEAD6[:1] + HEAD6[2:]
+    dup = _pair(
+        (
+            head5,
+            ("F", "Review", "3/1/2027", "3/1/2027", ""),
+            ("F", "Review", "6/1/2027", "6/1/2027", ""),
+        ),
+        (
+            head5,
+            ("F", "Review", "3/9/2027", "3/9/2027", ""),
+            ("F", "Review", "6/20/2027", "6/20/2027", ""),
+        ),
+    )
+    notices = _notices(_state(dup, "compare"))
+    assert notices["dup"]["title"] == "Duplicate names — compared with nothing"
+    assert "uid-repeat" not in notices
+
+
+def test_mutation_unsplit_problems_put_the_repeated_id_under_duplicate_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: every problem treated as a duplicate name (as before this stage) — the
+    repeated id lands under "compared with nothing", which the same test above forbids."""
+    monkeypatch.setattr(studio, "split_problems", lambda problems: (tuple(problems), ()))
+    notices = _notices(_state(_pair(), "compare"))
+    assert "uid-repeat" not in notices
+    assert notices["dup"]["title"] == "Duplicate names — compared with nothing"
+    assert "the Unique ID “5”" in notices["dup"]["items"][0]
+
+
+def _capacity_rows(n: int) -> tuple[tuple[object, ...], ...]:
+    """``n`` activities in ONE swimlane that all overlap — each needs a row of its own, and 130
+    of them are more rows than one slide holds at the smallest size."""
+    start = dt.date(2027, 1, 4)
+    out: list[tuple[object, ...]] = [HEAD6]
+    for i in range(n):
+        first = start + dt.timedelta(days=i % 3)
+        last = first + dt.timedelta(days=60)
+        out.append(
+            ("Flight", 1000 + i, f"Row {i:03d}", f"{first:%m/%d/%Y}", f"{last:%m/%d/%Y}", "")
+        )
+    return tuple(out)
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_rows_left_off_a_full_slide_are_a_warning_of_their_own(page: str) -> None:
+    rows = _capacity_rows(130)
+    st = _list(rows, "long.xlsx") if page == "timeline" else _pair(rows, rows)
+    state = _state(st, page)
+    gone = state["layout"]["left_off"]
+    assert len(gone) >= 5 and len(state["layout"]["items"]) + len(gone) == 130
+    notice = _notices(state)["left-off"]
+    assert notice["status"] == "warn"
+    assert notice["title"] == f"Rows left off the slide — {len(gone)}"
+    assert notice["items"] == gone and "Row 129" in gone[-1]
+    assert f"the last {len(gone)} rows of the sheet are left off the slide" in notice["text"]
+    # an omission is never filed as an assumption
+    assumed = _notices(state).get("assumed", {"items": []})["items"]
+    assert not any("left off the slide" in a for a in assumed), assumed
+    # the slide says it too, and the drawer still holds every row
+    assert f"{len(gone)} rows left off (does not fit one slide)" in state["layout"]["subtitle"]
+    first = "Parsed rows" if page == "timeline" else "Compared rows"
+    assert len(_tables(state["regions"]["main"])[first][1]) == 130
+    # ... and a slide that holds its whole list has no such notice
+    small = _state(_list() if page == "timeline" else _pair(), page)
+    assert small["layout"]["left_off"] == [] and "left-off" not in _notices(small)
+
+
+def test_mutation_without_its_own_notice_the_left_off_rows_are_an_assumption(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: no left-off notice (the layout's notes passed through whole) — the same reads
+    find the omission filed under "Read with an assumption"."""
+    monkeypatch.setattr(studio, "_left_off_notices", lambda lay: ([], tuple(lay.notes)))
+    notices = _notices(_state(_list(_capacity_rows(130), "long.xlsx"), "timeline"))
+    assert "left-off" not in notices
+    assert any(a.startswith("left off the slide (") for a in notices["assumed"]["items"])
+
+
+# ── the link picker ───────────────────────────────────────────────────────────────────────────
+
+LONG_LANE = "INTEGRATED PROPULSION AND CRYOGENIC FLUID MANAGEMENT QUALIFICATION CAMPAIGN (STAGE 2)"
+LONG_ITEM = "Integrated vehicle stack qualification test campaign, acoustic and thermal"
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_the_rails_link_picker_never_cuts_the_swimlanes_name(page: str) -> None:
+    rows = (
+        HEAD6,
+        (LONG_LANE, 1, LONG_ITEM, "2/1/2027", "4/15/2027", ""),
+        (LONG_LANE, 2, "Ship", "7/15/2027", "7/15/2027", ""),
+    )
+    st = _list(rows) if page == "timeline" else _pair(rows, rows)
+    rail = _state(st, page)["regions"]["rail"]
+    options = [
+        html.unescape(t) for t in re.findall(r'<option value="[0-9a-f]{16}"[^>]*>([^<]*)<', rail)
+    ]
+    assert len(options) == 4 and all(t.startswith(f"{LONG_LANE} · ") for t in options), options
+    assert sum("…" in t for t in options) == 2  # the long ITEM is cut; the swimlane never
+
+
+# ── the copy that was stale ───────────────────────────────────────────────────────────────────
+
+
+def _lodestar_corpus() -> dict[str, str]:
+    """Every sentence LODESTAR itself authors about restoring: both pages' regions (empty and
+    loaded), the studio's config, and the README shipped beside the archive."""
+    out = {"README": (ROOT / "lodestar" / "README.md").read_text(encoding="utf-8")}
+    for page in ("timeline", "compare"):
+        for name, st in (
+            ("empty", LodestarState()),
+            ("loaded", _pair() if page == "compare" else _list()),
+        ):
+            regions = _state(st, page)["regions"]
+            out[f"{page}/{name}"] = _text(regions["main"] + regions["rail"])
+    out["config"] = str(studio.studio_config())
+    return out
+
+
+def test_no_lodestar_sentence_calls_powerpoint_unverified_any_more() -> None:
+    """The operator verified it on their own machine, in real PowerPoint, on 2026-10-02 (the
+    handoff and ADR-0544's addendum record it): an export re-saved by PowerPoint restores."""
+    corpus = _lodestar_corpus()
+    assert len(corpus) == 6
+    for where, text in corpus.items():
+        assert "unverified" not in text.lower(), where
+    said = (
+        "An export re-saved by PowerPoint restores "
+        "(verified by the operator in PowerPoint, 2026-10-02)."
+    )
+    for where in ("timeline/empty", "timeline/loaded", "compare/empty", "compare/loaded"):
+        assert said in corpus[where], where
+    readme = " ".join(corpus["README"].split())
+    assert (
+        "re-saved by **PowerPoint** restores (verified by the operator in PowerPoint on 2026-10-02)"
+        in readme
+    )
+    # what CI measured of LibreOffice is still said, and said as measured
+    assert "LibreOffice's export keeps the record and drops the alt text" in corpus["compare/empty"]
+    assert (
+        "LibreOffice's export was measured keeping the record and dropping the alt text" in readme
+    )
+
+
+def test_mutation_the_stale_sentence_is_named_by_the_place_it_stands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the restore section's fine print as LODESTAR 2.1 had it."""
+    stale = lambda page: (  # noqa: E731
+        "<section class=ls-sec><div class=ls-fine>LibreOffice's export drops the alt text; "
+        "PowerPoint is unverified.</div></section>"
+    )
+    monkeypatch.setattr(studio, "_restore_section", stale)
+    found = [w for w, text in _lodestar_corpus().items() if "unverified" in text.lower()]
+    assert found == ["timeline/empty", "timeline/loaded", "compare/empty", "compare/loaded"]
+
+
+def test_the_program_is_2_2_0_and_its_readme_says_what_2_1_does_with_its_exports() -> None:
+    assert lodestar_shell.VERSION == "2.2.0"
+    readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
+    assert "Version 2.2.0." in readme and "2.1.0" not in readme
+    # the note the data stage asked for: what a 2.1 program does with a 2.2 export
+    assert "**Opening a 2.2 export in LODESTAR 2.1.**" in readme
+    assert "2.1 opens a 2.2 Excel export of a Unique-ID list as an **empty slide**" in readme
+    assert "the record is format 2; this program reads format 1" in readme
+    # the matching rule, and the column table's six rows
+    assert "matched by its **Unique ID** — whatever row it sits on" in readme
+    table = re.findall(
+        r"^\| \*\*([A-F])\*\* \|", (ROOT / "lodestar" / "README.md").read_text("utf-8"), re.M
+    )
+    assert table == list("ABCDEF")
+
+
+def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written() -> None:
+    """README: "A slide whose lists have no Unique ID column is recorded exactly as 2.1 recorded
+    it" — the record's format is 1 for such a slide and 2 only when a list carries the column."""
+    from schedule_forensics.reports import session_payload as sp
+
+    readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
+    assert (
+        "A slide whose lists have no Unique ID column is recorded exactly as 2.1 recorded it, "
+        "and 2.1 restores it." in readme
+    )
+    legacy, with_ids = _list(_five(CURRENT6)), _list()
+    assert sp.record_format([legacy.onepager]) == 1
+    assert sp.record_format([with_ids.onepager]) == 2
+    assert sp.FORMATS == (1, 2)
+
+
+def test_the_example_pair_is_matched_by_unique_id_and_the_studio_says_so() -> None:
+    """The first thing a newcomer sees on Compare: the example pair, matched by Unique ID."""
+    st = LodestarState()
+    history = History()
+    out = lodestar_actions.perform(st, history, "example", {"page": "compare"}, max_bytes=10**7)
+    assert out.label is not None
+    state = studio.studio_state(st, history, "compare", TODAY, TODAY)
+    matching = _notices(state)["matching"]
+    assert matching["text"].startswith("By Unique ID: 5 of the 5 matched item(s)")
+    assert "Items are matched by Unique ID" in state["sub"]
+    _head, rows = _tables(state["regions"]["main"])["Change log"]
+    assert sorted(r[2] for r in rows) == [
+        "Boots 1",
+        "CDR",
+        "Crew Readiness Review",
+        "MET Testing",
+        "Uncrewed Lander Campaign",
+    ]

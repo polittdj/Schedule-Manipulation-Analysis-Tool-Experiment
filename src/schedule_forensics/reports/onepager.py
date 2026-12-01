@@ -5,9 +5,10 @@ name, column C the **start** date, column D the **finish** date, column E **comp
 since 2026-09-29, ADR-0539: a row whose start and finish are the same day, or that carries only
 one of them, is a **milestone**; otherwise it is an **activity**) — and wants the PowerPoint
 one-pager that list implies: one tinted band per swimlane, a bar or diamond per row labelled with
-its name and finish date, a month/year header with dotted month lines, a red line at today, and a
-legend. The OLDER layout (ADR-0446/0524: C the date — a single date or an ``A - B`` range — and D
-a status word) is still read, and a sheet in it is NAMED as such (:func:`detect_layout`). Since
+its name and its dates (a bar's start and finish, a diamond's one date — ADR-0545), a month/year
+header with dotted month lines, a red line at the data date, and a legend. The OLDER layout
+(ADR-0446/0524: C the date — a single date or an ``A - B`` range — and D a status word) is
+still read, and a sheet in it is NAMED as such (:func:`detect_layout`). Since
 ADR-0545 a sheet whose header row heads column B "Unique ID" carries each task's own id there and
 every other column one to the right (:func:`has_uid_column`); a list without that header reads
 exactly as it always did. This module is the whole of that computation:
@@ -2856,7 +2857,10 @@ def onepager_tableset(
     extra_notes: Sequence[str] = (),
 ) -> TableSet:
     """The list — scoped to the date window when one is set, with the window and every item it
-    left off stated in the Notes table (ADR-0527)."""
+    left off stated in the Notes table (ADR-0527). A list read WITH the Unique-ID column
+    (ADR-0545) carries each task's id in a last column — appended, so every column an older
+    export had keeps its letter; a list without the column writes the table it always did."""
+    ids = bool(doc.uid_column)
     rows: tuple[tuple[Cell, ...], ...] = tuple(
         (
             it.lane,
@@ -2865,13 +2869,15 @@ def onepager_tableset(
             it.start.isoformat(),
             it.finish.isoformat(),
             it.row,
+            *((it.uid or None,) if ids else ()),
         )
         for it in doc.items
     )
+    head = ("Swimlane", "Item", "Type", "Start", "Finish", "Source row")
     tables = [
         Table(
             f"One-Pager items — {doc.source}",
-            ("Swimlane", "Item", "Type", "Start", "Finish", "Source row"),
+            (*head, "Unique ID") if ids else head,
             rows,
         ),
         Table("Skipped rows", ("Problem",), tuple((p,) for p in doc.problems) or (("none",),)),

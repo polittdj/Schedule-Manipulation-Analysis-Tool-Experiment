@@ -23,6 +23,14 @@ Every load-bearing check has a ``test_mutation_*`` twin that breaks the product 
 runs (the served script or sheet rewritten in the server's asset table, in memory — never on
 disk) and watches the SAME check go red BY NAME.
 
+* **ADR-0545's three named twins, as painted** (the surface stage, 2026-11-30): the LAYOUT put
+  back the way LODESTAR 2.1 had it, in memory, and the slide Chromium then paints judged by the
+  very checks above — the two-line swimlane cap restored (the cut names are on the slide, by
+  name), a label left clipped beside its shape instead of given rows of its own (held only by
+  the backstop; off the slide and over a swimlane's name without it), and the variance run
+  restored after labels the layout reserved no room for (the squeeze count names exactly the
+  moved rows; without the backstop the runs lie on their neighbours).
+
 The only skip is the suite's own module gate (no Python ``playwright``: the non-browser test
 matrix); CI's browser job installs it and fails on any skip.
 """
@@ -45,8 +53,12 @@ from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from schedule_forensics.reports import onepager as op
+from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports.onepager import layout_json
 from schedule_forensics.reports.onepager_compare import compare_layout_json
+from schedule_forensics.web import onepager as page_timeline
+from schedule_forensics.web import onepager_compare as page_compare
 from web.browser_chrome import chrome_kwargs
 
 VIEWS = ("dark", "bright", "contrast", "console")
@@ -450,3 +462,235 @@ def test_mutation_a_sheet_without_the_ambiguous_rule_paints_the_tag_black(browse
     }
     tags = [t for t in _duplicate_tags(browser, "dark", patch) if t["text"] == "DUPLICATE NAME"]
     assert tags and all(t["fill"] == "rgb(0, 0, 0)" != t["warn"] for t in tags), tags
+
+
+# ── ADR-0545's three named twins: the 2.1 LAYOUT put back in memory, the slide as painted ─────
+
+#: The painter's backstop removed from the served script (the squeeze that holds a text to the
+#: cell the layout gave it) — what shows where a text WOULD have gone.
+_NO_BACKSTOP = {
+    _SLIDE_JS: (
+        "function fitAll(fits) { fits.forEach(function (f) { squeeze(f[0], f[1], f[2]); }); }",
+        "function fitAll(fits) { }",
+    )
+}
+
+
+def _laid_out(case: pop.Case) -> tuple[dict[str, Any], oracle.Expect]:
+    """``case`` through the real intake and the page's own layout call — laid out NOW, so a
+    layout rule patched in memory is the rule used — as the JSON the painter receives, and what
+    the case's own rows say must be on the slide."""
+    st = pop.session(case)
+    if case.kind == "compare":
+        lay: Any = page_compare.onepager_compare_layout(st, case.today)
+        blob = compare_layout_json(lay)
+    else:
+        lay = page_timeline.onepager_layout(st, case.today)
+        blob = layout_json(lay)
+    return json.loads(json.dumps(blob)), pop.expect(case, st)
+
+
+def _paint_one(page: Any, layout: dict[str, Any]) -> painters.Painted:
+    page.evaluate(_PAINT, layout)
+    return _measure(page, layout)
+
+
+def _kinds(painted: painters.Painted, expect: oracle.Expect | None = None) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for f in painters.judged(painted, expect):
+        out.setdefault(f.kind, []).append(str(f))
+    return out
+
+
+def test_the_painted_population_holds_the_slides_the_operator_asked_about() -> None:
+    """The sample the painted proof stands on, counted from the cases themselves (not from their
+    labels alone): far more than forty slides, among them the operator's own six-row pair, long
+    swimlane names, dense lists, many swimlanes, renames and swimlane moves by Unique ID, and
+    prior lists in another row order."""
+    timeline, compare = pop.timeline_cases(), pop.compare_cases()
+    assert len(_population("timeline")) == len(timeline) == 324
+    assert len(_population("compare")) == len(compare) == 324
+    for cases in (timeline, compare):
+        traits = [set(c.traits) for c in cases]
+        for trait, least in (
+            ("template", 18),
+            ("long-lanes", 80),
+            ("dense", 36),
+            ("many-lanes", 36),
+        ):
+            assert sum(trait in t for t in traits) >= least, trait
+    # the operator's pair IS the product's template and example pair, row for row
+    operator = compare[0]
+    assert "template" in operator.traits and len(operator.rows) == len(operator.prior) == 6
+    # long swimlane names: the 90-character name and both 40-character words really are set
+    names = {row[1] for c in timeline for row in c.rows}
+    assert pop.LANE_90 in names and set(pop.WORD_40) <= names
+    assert max(len(n) for n in names) >= 90
+    # dense, and many swimlanes: measured on the laid-out slides, not read off a label
+    dense = [len(pop.build(c)[0].items) for c in compare if "dense" in c.traits]
+    lanes = [len(pop.build(c)[0].lanes) for c in compare if "many-lanes" in c.traits]
+    assert min(dense) >= 40 and max(dense) >= 100, (min(dense), max(dense))
+    assert min(lanes) >= 12 and max(lanes) >= 30, (min(lanes), max(lanes))
+    # renames and swimlane moves: slides whose rows carry what the task WAS called / where it sat
+    renamed = moved = reordered = 0
+    for case in compare:
+        lay, _expect = pop.build(case)
+        renamed += any(p.prior_name for p in lay.items)
+        moved += any(p.prior_lane for p in lay.items)
+        ids = [r[0] for r in case.rows if r[0]]
+        was = [r[0] for r in case.prior if r[0] in set(ids)]
+        reordered += was != [i for i in ids if i in set(was)]
+    assert renamed >= 100 and moved >= 60 and reordered >= 100, (renamed, moved, reordered)
+
+
+def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
+    browser: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MUTATION: LODESTAR 2.1's rule — a swimlane name takes two lines at most, the second cut
+    with an ellipsis — put back in the layout. The slide Chromium paints carries the cut names,
+    and the measured judge names them: the operator's first ask, as a failing measurement."""
+    real = op.name_lines
+
+    def capped(name: str, pt: float, gutter: float, *, break_words: bool) -> list[str] | None:
+        lines = real(name, pt, gutter, break_words=break_words)
+        if lines is None or len(lines) <= 2:
+            return lines
+        return [lines[0], lines[1][: max(1, len(lines[1]) - 1)] + "\u2026"]
+
+    cut = "() => [...document.querySelectorAll('#lsSlide svg text.lss-lane-name')]" + (
+        ".map(t => t.textContent).filter(t => t.endsWith('\u2026'))"
+    )
+    for kind in ("timeline", "compare"):
+        case = _case(kind, "long-lanes")
+        with _served(browser, case.today) as (srv, page):
+            _open(srv, page, _case("timeline", "operator"))  # the studio, its sheet, its faces
+            layout, expect = _laid_out(case)
+            whole = _paint_one(page, layout)
+            assert _kinds(whole, expect) == {} and page.evaluate(cut) == []
+            with monkeypatch.context() as patched:
+                patched.setattr(op, "name_lines", capped)
+                layout, expect = _laid_out(case)
+            painted = _paint_one(page, layout)
+            on_slide = page.evaluate(cut)
+        found = _kinds(painted, expect)
+        assert set(found) == {"lane_name_cut", "ellipsis"}, found
+        assert len(found["lane_name_cut"]) == len(on_slide) == 3, (found, on_slide)
+        # by name: the 90-character name, whose tail the cut took
+        assert any(
+            "Cruise Stage 2" in f and "Flight Software Verificatio\u2026" in f
+            for f in found["lane_name_cut"]
+        )
+        assert "Flight Software Verificatio\u2026" in on_slide
+        assert painted.problems == []  # the painter drew exactly what the (broken) layout said
+
+
+def test_mutation_a_label_left_clipped_beside_its_shape_is_named(
+    browser: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MUTATION: the layout's last resort taken away — a label that fits neither side of its
+    shape nor inside it is end-anchored left of the shape whatever room there is, as LODESTAR
+    2.1 did (it then clipped it). As painted: on Compare the label's cell itself is off the
+    slide and over a swimlane's name; on the Timeline the backstop is all that holds it (the
+    squeeze count names the label) and, without the backstop, it lies on the swimlane's name."""
+    real = op.place_label
+
+    def clipped(label: str, left: float, right: float, *args: Any, **kw: Any) -> op.LabelSpot:
+        spot = real(label, left, right, *args, **kw)
+        if spot.below is None:
+            return spot
+        return op.LabelSpot(
+            "end", left - 3, left - 3 - spot.width, right, False, None, 0.0, spot.width
+        )
+
+    def mutant(case: pop.Case) -> tuple[dict[str, Any], oracle.Expect, list[str]]:
+        layout, expect = _laid_out(case)
+        own_rows = [p["label"] for p in layout["items"] if p["lines"]]
+        assert own_rows, f"{case.ident} no longer has a label on rows of its own"
+        with monkeypatch.context() as patched:
+            patched.setattr(op, "place_label", clipped)
+            patched.setattr(oc, "place_label", clipped)
+            layout, expect = _laid_out(case)
+        assert not any(p["lines"] for p in layout["items"])
+        return layout, expect, own_rows
+
+    compare, timeline = _case("compare", "wrapped"), _case("timeline", "wrapped")
+    with _served(browser, compare.today) as (srv, page):
+        _open(srv, page, _case("timeline", "operator"))
+        layout, expect, own_rows = mutant(compare)
+        painted = _paint_one(page, layout)
+        found = _kinds(painted, expect)
+        assert {"off_slide", "text_on_text"} <= set(found), found
+        assert all(any(label[:40] in f for label in own_rows) for f in found["off_slide"])
+        assert any("lane-name" in f for f in found["text_on_text"]), found["text_on_text"]
+        layout, expect, own_rows = mutant(timeline)
+        held = _paint_one(page, layout)
+        # the backstop holds it — and is the ONLY thing that does: no slide may need it
+        assert [text for role, _n, text in held.squeezed if role == "label"] == own_rows
+    with _served(browser, timeline.today, patch=_NO_BACKSTOP) as (srv, page):
+        _open(srv, page, _case("timeline", "operator"))
+        layout, expect, own_rows = mutant(timeline)
+        loose = _paint_one(page, layout)
+        found = _kinds(loose, expect)
+    assert loose.squeezed == [] and set(found) == {"text_on_text"}, found
+    assert all("lane-name" in f and own_rows[0][:40] in f for f in found["text_on_text"]), found
+
+
+def _with_variance_runs(layout: dict[str, Any]) -> list[str]:
+    """Put LODESTAR 2.1's variance run back on every compared row whose finish moved — AFTER
+    the layout was made, so no room is reserved for it (what "restored" means: the run is not
+    in the layout any more). Returns the labels of the rows that got one."""
+    got = []
+    for p in layout["items"]:
+        days = p.get("finish_delta_days")
+        if p.get("status") in ("slipped", "pulled in") and days:
+            p["delta"] = ("+" if days > 0 else "\u2212") + f"{abs(days)} cal d"
+            got.append(p["label"])
+    return got
+
+
+def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(browser: Any) -> None:
+    """MUTATION: the red ``+N cal d`` run back after the labels of the moved rows. The layout
+    reserves no room for it (ADR-0545 moved the variance to the CHANGE SUMMARY), so on the
+    operator's own pair every such label is held only by the backstop — the squeeze count names
+    exactly the three moved rows — and on the dense pair, without the backstop, the runs lie on
+    the next shapes, on the summary column and across the data-date line."""
+    operator, dense = _case("compare", "operator"), _case("compare", "dense")
+    runs = (
+        "() => [...document.querySelectorAll('#lsSlide svg tspan.lss-delta')]"
+        ".map(t => t.textContent)"
+    )
+    with _served(browser, operator.today) as (srv, page):
+        _open(srv, page, _case("timeline", "operator"))
+        layout, expect = _laid_out(operator)
+        clean = _paint_one(page, layout)
+        assert clean.squeezed == [] and _kinds(clean, expect) == {} and page.evaluate(runs) == []
+        moved = _with_variance_runs(layout)
+        painted = _paint_one(page, layout)
+        assert page.evaluate(runs) == [" +26 cal d", " \u221225 cal d", " +30 cal d"]
+    assert moved == [
+        "Boots 1 (6/27/27)",
+        "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27)",
+        "MET Testing (12/1/26 \u2013 4/30/27)",
+    ]
+    assert [(role, text) for role, _n, text in painted.squeezed] == [
+        ("label", "Boots 1 (6/27/27) +26 cal d"),
+        ("label", "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27) \u221225 cal d"),
+        ("label", "MET Testing (12/1/26 \u2013 4/30/27) +30 cal d"),
+    ]
+    with _served(browser, dense.today, patch=_NO_BACKSTOP) as (srv, page):
+        _open(srv, page, _case("timeline", "operator"))
+        layout, expect = _laid_out(dense)
+        assert _kinds(_paint_one(page, layout), expect) == {}  # no backstop is needed as laid out
+        moved = _with_variance_runs(layout)
+        loose = _paint_one(page, layout)
+        found = _kinds(loose, expect)
+    assert len(moved) >= 20 and loose.squeezed == []
+    assert found and set(found) <= {
+        "label_on_glyph",
+        "text_on_text",
+        "today_line_on_label",
+        "off_slide",
+    }
+    # every fault names a label that was given a run — the overflow is the run's
+    named = [f for faults in found.values() for f in faults]
+    assert all(any(label[:40] in f for label in moved) for f in named), named

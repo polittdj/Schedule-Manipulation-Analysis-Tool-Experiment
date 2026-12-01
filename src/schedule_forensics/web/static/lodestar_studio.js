@@ -756,8 +756,8 @@
       later(7200, stopDemo);
     },
     compare: function (L) {
-      later(100, function () { say("Compare takes a PRIOR and a CURRENT list. Solid is current; a ghost is where a moved item was; the arrow is the finish's move in calendar days."); });
-      var steps = [["slipped", "Red arrows point right: these finishes slipped, +N calendar days."], ["pulled in", "A green arrow pointing left is a pull-in."], ["new", "NEW is tagged by name — the sheet has no id to follow."], ["removed", "A ghost with no solid shape is REMOVED."]];
+      later(100, function () { say("Compare takes a PRIOR and a CURRENT list. Solid is current; a ghost is where a moved item was; the arrow shows which way its finish moved, and the CHANGE SUMMARY beside each swimlane says how far, in calendar days."); });
+      var steps = [["slipped", "Red arrows point right: these finishes slipped. The days are in the CHANGE SUMMARY and the change log, not beside the item."], ["pulled in", "A green arrow pointing left is a pull-in."], ["new", "NEW is tagged: no task in the prior list has its Unique ID — or, without that column, its swimlane and name."], ["removed", "A ghost with no solid shape is REMOVED."]];
       var t = 1800;
       steps.forEach(function (s) {
         var keys = L.items.filter(function (p) { return p.status === s[0]; }).map(function (p) { return p.key || ""; }).filter(Boolean);

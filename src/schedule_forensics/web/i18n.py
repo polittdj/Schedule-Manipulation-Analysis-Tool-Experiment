@@ -251,6 +251,12 @@ _TERMS: dict[str, dict[str, str]] = {
         "de": "Zusammenfassung je Bahn",
         "pt": "Resumo por faixa",
     },
+    "Change log": {
+        "es": "Registro de cambios",
+        "fr": "Journal des modifications",
+        "de": "Änderungsprotokoll",
+        "pt": "Registo de alterações",
+    },
     "Logic links": {
         "es": "Vínculos lógicos",
         "fr": "Liens logiques",
@@ -286,6 +292,18 @@ _TERMS: dict[str, dict[str, str]] = {
         "fr": "Comment les deux listes sont appariées",
         "de": "Wie die beiden Listen zugeordnet werden",
         "pt": "Como as duas listas são emparelhadas",
+    },
+    "How the lists were matched": {
+        "es": "Cómo se emparejaron las listas",
+        "fr": "Comment les listes ont été appariées",
+        "de": "Wie die Listen zugeordnet wurden",
+        "pt": "Como as listas foram emparelhadas",
+    },
+    "Repeated Unique IDs — matched by swimlane and name": {
+        "es": "ID únicos repetidos: emparejados por carril y nombre",
+        "fr": "ID uniques répétés — appariés par couloir et par nom",
+        "de": "Wiederholte eindeutige IDs — nach Bahn und Name zugeordnet",
+        "pt": "IDs únicos repetidos — emparelhados por faixa e nome",
     },
     "Prior list": {
         "es": "Lista anterior",

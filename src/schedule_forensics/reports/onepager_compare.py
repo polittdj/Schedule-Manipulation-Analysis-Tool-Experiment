@@ -383,6 +383,25 @@ def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
     return kept
 
 
+#: How the problem a REPEATED UNIQUE ID is reported with ends (:func:`_own_ids`) — constant
+#: text that follows every name the sentence carries, so a page can tell it from a DUPLICATE
+#: NAME problem by its END (:func:`split_problems`) whatever a file, a swimlane or an id is
+#: called. The two are different facts: rows with a repeated id ARE compared (by swimlane and
+#: name); DUPLICATE NAME rows are compared with nothing.
+UID_PROBLEM_END = (
+    "rows that are not the same row — it identifies none of them, so each is matched by "
+    "its swimlane and name"
+)
+
+
+def split_problems(problems: Sequence[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """``(duplicate-name problems, repeated-Unique-ID problems)`` of a comparison's
+    ``problems``, each in its own order — what lets a page head each kind truthfully
+    (ADR-0545: both were once listed under "Duplicate names — compared with nothing")."""
+    ids = tuple(p for p in problems if p.endswith(UID_PROBLEM_END))
+    return tuple(p for p in problems if not p.endswith(UID_PROBLEM_END)), ids
+
+
 def _own_ids(doc: OnePagerDoc, items: list[OnePagerItem], problems: list[str]) -> dict[int, str]:
     """``id(item) -> its Unique ID's key`` for every item of one list whose id identifies it
     (:func:`~schedule_forensics.reports.onepager.usable_uids`, over the rows left AFTER identical
@@ -400,8 +419,7 @@ def _own_ids(doc: OnePagerDoc, items: list[OnePagerItem], problems: list[str]) -
     for group in repeated.values():
         problems.append(
             f"{_rows_of(doc.source, group)}: the Unique ID “{group[0].uid}” is on {len(group)} "
-            "rows that are not the same row — it identifies none of them, so each is matched by "
-            "its swimlane and name"
+            f"{UID_PROBLEM_END}"
         )
     return own
 

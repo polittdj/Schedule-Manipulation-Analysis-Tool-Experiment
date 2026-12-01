@@ -32,6 +32,7 @@ from schedule_forensics.reports.onepager import (
     item_label,
     key_aliases,
     layout_notes,
+    left_off_note,
     onepager_tableset,
     parse_date,
     parse_numbered_workbook,
@@ -72,6 +73,7 @@ from schedule_forensics.reports.session_payload import (
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx_numbered
 from schedule_forensics.web.onepager import (
+    left_off_notice,
     link_idents,
     linkable_items,
     onepager_layout,
@@ -892,6 +894,18 @@ def compare_pdf(
     )
 
 
+def _left_off_notes(lay: Any) -> list[str]:
+    """What the workbook's Notes table says about the rows a full slide leaves off (ADR-0545):
+    the layout's own sentence — how many and why — then the rows by name. The workbook's tables
+    hold EVERY row whatever the slide could draw; this is how it says which of them the slide
+    of this very export does not show. ``[]`` when the slide holds the whole list (or there is
+    no slide)."""
+    if lay is None:
+        return []
+    lead, gone, _rest = left_off_notice(lay)
+    return [lead, *left_off_note(gone)] if gone else []
+
+
 def onepager_workbook(
     st: OnePagerSession, today: dt.date, prepared: dt.date | None = None, generator: str = ""
 ) -> TableSet | str:
@@ -901,7 +915,12 @@ def onepager_workbook(
     if doc is None:
         return "load a one-pager list first — there is nothing to export"
     lay = onepager_layout(st, today, prepared)
-    ts = onepager_tableset(doc, st.onepager_window, omitted, extra_notes=layout_notes(doc))
+    ts = onepager_tableset(
+        doc,
+        st.onepager_window,
+        omitted,
+        extra_notes=(*layout_notes(doc), *_left_off_notes(lay)),
+    )
     # no slide at all: the window hid every item — or the list has none to show (review SKL-5)
     why = _NO_SLIDE if st.onepager is not None and st.onepager.items else _NO_ITEMS
     ts = _with_links(
@@ -918,7 +937,9 @@ def compare_workbook(
     if doc is None:
         return "load a PRIOR and a CURRENT one-pager list first — nothing to export"
     lay = onepager_compare_layout(st, today, prepared)
-    ts = compare_tableset(doc, st.onepager_compare_window, omitted)
+    ts = compare_tableset(
+        doc, st.onepager_compare_window, omitted, extra_notes=_left_off_notes(lay)
+    )
     full = onepager_compare_doc(st)
     why = _NO_SLIDE if full is not None and full.rows else _NO_ROWS
     ts = _with_links(

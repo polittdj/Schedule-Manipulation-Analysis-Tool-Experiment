@@ -1227,3 +1227,166 @@ def test_mutation_a_wider_face_runs_past_the_boxes_and_the_squeeze_holds_it(brow
         got = _fit_pair(s)
         assert any(o[0] == "summary" for o in got["over"]), got
         assert got["held"] == [], got["held"]
+
+
+# ── ADR-0545's surface, in the browser: the change log, the picker, the six columns ───────────
+
+_HEAD6 = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
+#: A swimlane name of 85 characters and a task name of 74 — and, in the pair, that task RENAMED
+#: (its Unique ID kept), one task moved to another swimlane, one slipped.
+_LONG_LANE = "INTEGRATED PROPULSION AND CRYOGENIC FLUID MANAGEMENT QUALIFICATION CAMPAIGN (STAGE 2)"
+_LONG_ITEM = "Integrated vehicle stack qualification test campaign, acoustic and thermal"
+_UID_PRIOR: tuple[tuple[object, ...], ...] = (
+    _HEAD6,
+    (_LONG_LANE, 1, "Stack qualification campaign (acoustic)", "2/1/2027", "4/15/2027", ""),
+    (_LONG_LANE, 2, "Ship", "7/15/2027", "7/15/2027", ""),
+    ("Dallas", 3, "Lander Campaign", "4/20/2027", "7/15/2027", ""),
+)
+_UID_CURRENT: tuple[tuple[object, ...], ...] = (
+    _HEAD6,
+    ("Dallas", 2, "Ship", "8/30/2027", "8/30/2027", ""),
+    (_LONG_LANE, 1, _LONG_ITEM, "2/1/2027", "5/20/2027", ""),
+    ("Dallas", 3, "Lander Campaign", "4/20/2027", "6/20/2027", ""),
+)
+#: What the DATA drawer's tables measure as: the change log's rows, whether the table is inside
+#: the drawer's own width (it WRAPS — it does not scroll sideways), and the page's own width.
+_DRAWER = """() => {
+  const drawer = document.getElementById('lsData'), log = document.getElementById('lsChangeLog');
+  const d = drawer.getBoundingClientRect(), t = log.getBoundingClientRect();
+  return {
+    rows: [...log.querySelectorAll('tbody tr')].map(
+      tr => [...tr.cells].map(c => c.textContent)),
+    head: [...log.querySelectorAll('th')].map(c => c.textContent),
+    inside: drawer.scrollLeft === 0 && t.left >= d.left - 0.5
+      && t.width <= drawer.clientWidth + 0.5,
+    wraps: Math.max(...[...log.querySelectorAll('tbody tr')].map(
+      tr => tr.getBoundingClientRect().height)) > 40,
+    pageWide: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)
+      > window.innerWidth + 1,
+    button: document.querySelector('[data-ls-data]').getAttribute('aria-label'),
+  };
+}"""
+
+
+def _load_uid_pair(s: Studio) -> None:
+    for slot, rows, name in (
+        ("prior", _UID_PRIOR, "prior.xlsx"),
+        ("current", _UID_CURRENT, "c.xlsx"),
+    ):
+        got = upload(s.server.server_port, "/onepager-compare/upload", rows, name, slot=slot)
+        assert got.status == 303, (slot, got.status)
+    s.page.goto(s.base + "/onepager-compare")
+    s.page.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+
+
+@pytest.mark.parametrize("view", VIEWS)
+def test_the_compare_drawer_shows_the_change_log_wrapped_and_readable(
+    browser: Any, view: str
+) -> None:
+    """The DATA drawer on Compare: the CHANGE LOG is there under the compared rows, says what
+    the engine's log says (the rename, the swimlane move, both dates), WRAPS inside the drawer
+    — a sentence held on one line pushed the same table past its panel on the Polaris² page —
+    and every word of the open drawer passes the contrast sweep, in every view."""
+    with _studio(browser, view=view) as s:
+        page = s.page
+        _load_uid_pair(s)
+        assert page.is_hidden("#lsChangeLog")
+        page.click("[data-ls-data]")
+        assert page.is_visible("#lsChangeLog")
+        got = page.evaluate(_DRAWER)
+        assert got["button"] == "Data grid — the compared rows and the change log"
+        assert got["head"] == [
+            "Unique ID",
+            "Swimlane",
+            "Item",
+            "Status",
+            "Change",
+            "Prior row",
+            "Current row",
+        ]
+        changes = {row[2]: row[4] for row in got["rows"]}
+        assert changes == {
+            "Ship": "swimlane was \u201c"
+            + _LONG_LANE
+            + "\u201d; moved +46 cal d (7/15/27 to 8/30/27)",
+            _LONG_ITEM: "renamed (was \u201cStack qualification campaign (acoustic)\u201d); "
+            "finish +35 cal d (4/15/27 to 5/20/27)",
+            "Lander Campaign": "finish \u221225 cal d (7/15/27 to 6/20/27)",
+        }
+        assert got["inside"] and got["wraps"] and not got["pageWide"], got
+        assert _sweep(page, f"{view} compare drawer") == []
+
+
+def test_mutation_a_change_log_held_on_one_line_leaves_the_drawer(browser: Any) -> None:
+    """MUTATION: the change log given the wide table's rule (every cell on one line) in the
+    served sheet — the same measurement finds the table wider than its drawer."""
+    patch = {
+        "lodestar_studio.css": (
+            ".ls-table-wide{white-space:nowrap}",
+            ".ls-table-wide,#lsChangeLog{white-space:nowrap}",
+        )
+    }
+    with _studio(browser, patch=patch) as s:
+        _load_uid_pair(s)
+        s.page.click("[data-ls-data]")
+        got = s.page.evaluate(_DRAWER)
+    assert not got["inside"] and not got["wraps"], got
+
+
+def test_the_link_picker_keeps_a_long_swimlane_name_whole_and_the_page_its_width(
+    browser: Any,
+) -> None:
+    """The rail's From and To lists with an 85-character swimlane name: every option starts
+    with the WHOLE name (the cut at 56 characters took its tail), the closed control stays
+    inside the rail, and the document does not scroll sideways."""
+    with _studio(browser) as s:
+        page = s.page
+        _load_uid_pair(s)
+        got = page.evaluate(
+            """() => { const sel = document.getElementById('lsFrom');
+              const rail = document.getElementById('lsRail').getBoundingClientRect();
+              const r = sel.getBoundingClientRect();
+              return {options: [...sel.options].slice(1).map(o => [o.textContent, o.title]),
+                inRail: r.left >= rail.left - 0.5 && r.right <= rail.right + 0.5,
+                pageWide: Math.max(document.documentElement.scrollWidth,
+                  document.body.scrollWidth) > window.innerWidth + 1}; }"""
+        )
+    long = [text for text, _title in got["options"] if text.startswith(_LONG_LANE)]
+    assert len(got["options"]) == 3 and len(long) == 1, got["options"]
+    assert long[0] == f"{_LONG_LANE} · {_LONG_ITEM[:23]}\u2026 \u2014 row 3"
+    assert all(title in text or "\u2026" in text for text, title in got["options"])
+    assert got["inRail"] and not got["pageWide"], got
+
+
+def test_the_teaching_animation_paints_six_columns_inside_its_sheet(browser: Any) -> None:
+    """The empty studio's list-to-slide animation, as painted: six column letters, and every
+    cell of the sheet inside the sheet's rectangle (measured, in the SVG's own units)."""
+    with _studio(browser) as s:
+        page = s.page
+        page.goto(s.base + "/onepager")
+        got = page.evaluate(
+            """() => { const svg = document.querySelector('.ls-empty-anim svg.ls-l2s');
+              const sheet = svg.querySelector('.ls-l2s-sheet').getBBox();
+              const slide = svg.querySelector('.ls-l2s-slide').getBBox();
+              const cells = [...svg.querySelectorAll('.ls-l2s-cell, rect[class^="ls-v"]')]
+                .map(r => r.getBBox()).filter(b => b.x < slide.x);
+              const letters = [...svg.querySelectorAll('.ls-l2s-col')];
+              return {letters: letters.map(t => t.textContent),
+                lettersIn: letters.every(t => { const b = t.getBBox();
+                  return b.x >= sheet.x && b.x + b.width <= sheet.x + sheet.width; }),
+                cells: cells.length,
+                out: cells.filter(b => b.x < sheet.x || b.x + b.width > sheet.x + sheet.width)
+                  .length}; }"""
+        )
+    assert got == {"letters": list("ABCDEF"), "lettersIn": True, "cells": 36, "out": 0}
+
+
+def test_the_tour_opens_on_the_six_columns_of_the_template(browser: Any) -> None:
+    with _studio(browser) as s:
+        page = s.page
+        _load_example(page, s.base)
+        page.click("[data-ls-tour]")
+        assert _tour(page)[:2] == ("STEP 1 OF 7", "Start with your list")
+        body = page.inner_text(".ls-tour")
+    assert "A swimlane · B Unique ID · C task · D start · E finish · F complete" in body
+    assert "B item" not in body

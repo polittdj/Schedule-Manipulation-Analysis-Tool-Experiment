@@ -274,16 +274,39 @@ dashboard. Stop it with `Ctrl-C`.
     margin-vs-time and projects the **zero-margin date** (with R² shown — an honest trend read, not a
     commitment). Name your buffer activities with the word "margin" so the tool can find them.
 12c. **One-Pager Timeline** and **One-Pager Compare** (`/onepager`, `/onepager-compare`; ADR-0446,
-    ADR-0465, ADR-0539) — drop a plain Excel list and get the one-slide swimlane timeline, and a
-    PowerPoint of the same slide built from native, editable shapes. The list is one sheet: **A** the
-    swimlane, **B** the task or milestone, **C** the **start** date, **D** the **finish** date, **E**
-    complete (a status word — Complete, Completed, Done, Finished, Closed, Yes, X, TRUE, a check mark
-    ✓ ✔ ☑ ✅, or 100% stored as text — draws a check; a number is not read as complete, and Excel keeps
-    a typed 100% as the number 1, so the page names that cell). A row whose start and finish are the
-    same day, or that has only one date, is a milestone — except that a lone month such as Jan 2027 is
-    drawn across the whole month. A workbook in the older layout (C one date or a range, D the status)
-    is still read, and the page says which layout it read; the upload also lets you choose the layout
-    outright.
+    ADR-0465, ADR-0539, ADR-0545) — drop a plain Excel list and get the one-slide swimlane timeline,
+    and a PowerPoint of the same slide built from native, editable shapes. The list is one sheet
+    with its header in row 1: **A** the swimlane, **B** the task's **Unique ID**, **C** the task or
+    milestone, **D** the **start** date, **E** the **finish** date, **F** complete (a status word —
+    Complete, Completed, Done, Finished, Closed, Yes, X, TRUE, a check mark ✓ ✔ ☑ ✅, or 100% stored
+    as text — draws a check; a number is not read as complete, and Excel keeps a typed 100% as the
+    number 1, so the page names that cell). The Unique ID is the number or code that stays with a
+    task from one list to the next; row 1's column-B heading (Unique ID, UID, ID, Task ID or
+    Activity ID) is what says the column is there, and **Download the template** has it. A row
+    whose start and finish are the same day, or that has only one date, is a milestone — except
+    that a lone month such as Jan 2027 is drawn across the whole month. A list **without** the
+    Unique ID column (A swimlane, B name, C start, D finish, E complete) is still read exactly as
+    before, and so is the older layout (one date or a range, then the status); the page says so
+    when it reads that one, the slide names the column the status was read from, and the upload
+    also lets you choose the layout outright.
+    **On the slide** (ADR-0545): a swimlane's name is always set **whole** — it wraps, takes a
+    smaller size, and widens the name column when it must; it is never shortened. A bar is
+    labelled with its name and its **start and finish dates**, a diamond with its name and its
+    date. **Nothing runs off the slide and nothing overlaps**: a label that fits neither beside
+    nor inside its bar goes on a line of its own under it, a long title or subtitle steps down and
+    wraps, and the red data-date line is broken where it would cross a label. A list too long for
+    one slide at the smallest size leaves its **last rows off the slide, by name** — counted in
+    the subtitle, listed in a notice and in the PowerPoint's speaker notes (and, in LODESTAR, on a
+    page after the slide in its PDF export) — and every row stays in ▦ DATA and the Excel export.
+    **Compare matches by Unique ID** (ADR-0545): when both lists carry the column a task is matched
+    by its id — whatever row it sits on, whatever it is called, whatever swimlane it is under now
+    — drawn once under its **current** name, and the rename or the swimlane change is written in
+    the **Change log** (the table under the slide, and a sheet of the Excel export) beside how far
+    its finish and start moved, in calendar days, with both dates. The slide itself writes no
+    variance beside an item: its **CHANGE SUMMARY** column lists each swimlane's changes and says
+    how many more are in the change log. A row with no usable Unique ID, and every row of a list
+    without the column, is matched by swimlane and name (a rename then reads as one REMOVED and
+    one NEW); the page states which way the lists were matched.
     **Logic links:** under the slide controls pick a **From** and a **To** — or click the two items
     on the slide, first the predecessor, then the successor — choose Finish-to-Start (default),
     Start-to-Start, Finish-to-Finish or Start-to-Finish, and **Add logic link**. Add as many pairs as
@@ -328,6 +351,11 @@ stages ending on a welcome panel that opens either page), **Skip to the studio**
 straight to the studio next time" opt-out, with the lists aboard and the data date as real facts —
 and on its first run writes a Desktop shortcut with its own icon (once; `--shortcut` again,
 `--no-shortcut` never), as `lodestar/README.md` explains.
+**LODESTAR 2.2** (ADR-0545) reads the six-column template with the **Unique ID** column, matches
+Compare's two lists by it, keeps every swimlane name whole and both dates on every label, keeps
+everything on the slide, and lists the **change log** in its DATA drawer; a 2.2 export of a
+Unique-ID list is in a newer record format that LODESTAR 2.1 does not restore (its README says
+exactly what 2.1 does with each kind of file).
 
 ## 4. Verifying a number (forensic use)
 

@@ -23,23 +23,30 @@ if TYPE_CHECKING:
 #: The Compare page's title (the rail entry, the kicker and the explainer key).
 COMPARE_TITLE = "One-Pager Compare"
 
-#: ``(what it shows, how to read it, why it matters)`` for /onepager-compare.
+#: ``(what it shows, how to read it, why it matters)`` for /onepager-compare. Since ADR-0545 the
+#: slide writes no variance beside an item (its label carries the item's own dates): the move, in
+#: calendar days, is in the CHANGE SUMMARY column and the change log, and a task matched by its
+#: Unique ID is one item whatever it is called now.
 COMPARE_EXPLAINER: tuple[str, str, str] = (
     "Two One-Pager lists — a prior and a current — on one swimlane slide: the current position "
-    "drawn solid, the prior as a ghost wherever it moved, an arrow from the old finish to the "
-    "new one with the move in calendar days, NEW and REMOVED items tagged, a check beside what "
-    "the status column marks complete, the logic links the operator adds, and a per-swimlane "
-    "strip counting slips, pull-ins, unchanged items, additions, removals and completions.",
-    "A right-pointing arrow with +N is a slip; left with \u2212N is a pull-in; a ghost with no "
-    "solid shape is REMOVED; a solid shape tagged NEW is new; an unchanged item is drawn once, "
-    "solid, at its one date, with no ghost. A check beside a shape means the status column "
-    "marks it complete; a thin dark arrow between two items is a logic link the operator drew. "
-    "Moves are calendar days because the list carries no calendar. A name repeated "
-    "under one swimlane pairs copy for copy on an identical date; copies left over in both "
-    "lists are DUPLICATE NAME and are compared with nothing.",
+    "drawn solid and labelled with its own dates, the prior as a ghost wherever it moved, an "
+    "arrow from the old finish to the new one, NEW and REMOVED items tagged, a check beside "
+    "what the status column marks complete, the logic links the operator adds, and a CHANGE "
+    "SUMMARY column per swimlane that counts slips, pull-ins, unchanged items, additions, "
+    "removals, renames and completions and lists what changed, in calendar days.",
+    "An arrow pointing right is a slip and one pointing left a pull-in; how far each moved is "
+    "written in the CHANGE SUMMARY beside its swimlane (finish +N cal d) and in the change log, "
+    "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
+    "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
+    "beside a shape means the status column marks it complete; a thin dark arrow between two "
+    "items is a logic link the operator drew. Moves are calendar days because the list carries "
+    "no calendar. With a Unique ID column in both lists a task is matched by its id, so a "
+    "renamed or re-homed task is one item under its current name and the change log says what "
+    "it was called. A name repeated under one swimlane pairs copy for copy on an identical "
+    "date; copies left over in both lists are DUPLICATE NAME and are compared with nothing.",
     "Decide which swimlanes carry the movement, which single item slipped most, and whether the "
-    "new and removed rows are real scope changes or renames the two lists spell differently — "
-    "before the slide goes to the review board.",
+    "new and removed rows are real scope changes — with Unique IDs a rename no longer hides as "
+    "one of each — before the slide goes to the review board.",
 )
 
 

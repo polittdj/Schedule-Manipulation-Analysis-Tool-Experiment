@@ -235,6 +235,43 @@ date beside it when the two differ (the deck's "generated" line likewise). The c
 sits `TODAY_CAPTION_DY` (5.5 pt) below the last lane band: at 4.5 its box lay 0.66 pt into the
 band (measured in Chromium; the ink was 0.09 pt clear).
 
+**The page is kept, and the operator's words are kept whole (ADR-0545; operator request
+2026-11-30).** Four rules bind every painter of the One-Pager slide — LODESTAR's, both Polaris²
+pages, the .pptx and the PDF — and the LAYOUT owns all four (a painter still computes no geometry):
+(1) **a swimlane's name is never abbreviated** — its `lines`, joined by spaces, ARE the name; it
+wraps to any number of lines, steps 12 → 4.5 pt, the name column widens (`lane_col_x1` one of
+108 … 210, per layout — no painter may assume 108), a lane takes blank rows for a tall name, and
+only a single word wider than the cell breaks (no mark added). No ellipsis is written anywhere on
+the slide; the same holds off it — the link picker's option cuts a long ITEM name, never the
+swimlane before it. (2) **a label carries the item's own dates** — `Name (m/d/yy – m/d/yy)` for a
+bar, `Name (m/d/yy)` for a diamond — and **no variance run**: how far an item moved is content of
+the **CHANGE SUMMARY** column and the change log, not decoration beside a shape (a risk row keeps
+its impact; it is a statement about the risk, not a delta). (3) **nothing leaves the slide and no
+text sits on another text or on a foreign shape**: a label goes right of its shape, left of it,
+inside its bar, or on rows of its own under it (`lines`, `label_y`); the title and subtitle step
+down and wrap (`title_lines`, `subtitle_lines`); the legend takes the rows it needs; a list past
+capacity leaves its LAST rows off, BY NAME (`left_off` — a warning notice of its own on the page,
+never filed under "Read with an assumption", and the deck's notes / the PDF's page after the
+slide). Widths come from committed per-glyph advance tables
+(`reports/onepager_metrics.py`: IBM Plex Sans 400 / 600, Space Grotesk 600, Helvetica), never a
+flat em factor; each painter's `textLength` squeeze is a BACKSTOP for a substituted face — a slide
+that needs it is a failure, and the browser proof asserts none of the seeded population does.
+(4) **the data-date line never crosses a label**: the layout returns `today_gaps` and every
+painter breaks the line there. On the two Polaris² pages the tool-wide marker
+(`SFGantt.dataDateLine`, §4) is still the one mechanism; the page fits it to the slide — split at
+the gaps, and its small "DD" tag removed, because that tag sits in the header zone a wrapped title
+now uses. §4's "labeled `DD` / `DATA DATE`" holds by the slide's own dated caption
+(`DATA DATE m/d/yy`) and its legend entry. The proof is measured, not read: an oracle that shares
+no code with the layout (`tests/reports/page_space_oracle.py`) judges the model, and the boxes
+Chromium, poppler and LibreOffice actually paint, over a seeded population.
+
+**A table that is the record gets its own panel, not a tooltip (ADR-0545).** The Compare page's
+**Change log** — one row per item that is not plainly unchanged — is a §3 table panel (head, a
+one-line description, `⤓ EXCEL`); LODESTAR lists the same rows in its DATA drawer. The slide's
+summary box may say `+N more in the change log`; it may never drop a change silently. How the two
+lists were matched (by Unique ID, or by swimlane and name and why) is a notice of its own, and
+rows whose Unique ID repeats are headed apart from DUPLICATE NAME rows — they ARE compared.
+
 **LODESTAR 2.0 has a design system of its own (ADR-0543 — the operator's "Console" design
 handoff, adopted 2026-10-01).** LODESTAR no longer loads Polaris²'s sheets or scripts
 (`sf-themes.css`, `base.css`, `hud.css`, `theme.js`, `gantt.js`, `chartframe.js`, `launch.*`). Its
