@@ -382,7 +382,8 @@ The last three run in no CI job (the `browser` job runs one module; the `test` j
 The two test runs died at different tests, and the third restart came with no test running: the restarts read
 as the platform's, not a test's. **The cause is UNKNOWN.** What they changed: no stage after them ran
 `tests/web` as one process (S5a's eight chunks were the first time anyone saw the last tenth of that
-directory on this branch — green); the one large fix stage became eight small ones; every stage wrote its
+directory on this branch — green); the one planned fix stage became small ones, one group of findings each
+(nine in the end); every stage wrote its
 notes file FIRST and pushed a checkpoint commit after every self-contained step; the build script was rewritten
 after each restart. (The history also holds two more commits the lead made of a RUNNING stage's in-flight
 edits, `3e305201` and `54f3a295`, each marked UNVERIFIED and verified by the stage's own later runs.) No
