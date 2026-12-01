@@ -37,7 +37,7 @@ from typing import Any
 
 import pytest
 
-from reports.page_space_oracle import Expect, by_kind, faults, scene
+from reports.page_space_oracle import PAGES, Expect, by_kind, faults, scene
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports import pptx as pp
@@ -112,7 +112,7 @@ def _chips(lay: Any) -> list[str]:
 def _expect(lay: Any, n: int, per: int, caps: bool) -> Expect:
     _prior, current = _many_lanes(n, per, caps)
     lanes = tuple(dict.fromkeys(i.lane for i in current))
-    return Expect(lanes, tuple((i.lane, i.name) for i in current), "T")
+    return Expect(lanes, tuple((i.lane, i.name) for i in current), "T", page=PAGES["16x9"])
 
 
 # ── F4: the chips give way before a row does ──────────────────────────────────────────────────

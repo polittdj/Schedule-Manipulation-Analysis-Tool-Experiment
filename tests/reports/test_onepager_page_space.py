@@ -17,6 +17,17 @@ absent from the pristine population — so the second half of this module builds
 hand that the oracle passes, breaks it one way at a time, and requires each break to be named:
 an off-slide box, two crossing labels, an ellipsised swimlane line, a band below the legend, and
 every other class the oracle knows.
+
+THE PAGE (ADR-0546, LODESTAR 2.3 — stage S0a). The operator may ask for one of two pages, and
+the plan attack found this module blind to which: with only the layout's ``W`` and ``H`` changed
+to 1224 x 792 the 648 slides above had ZERO faults. The third part of this module is the proof
+of the oracle's answer — nothing supplied (a layout that does not emit its page, a zone or a
+size is ``field_missing``; an expectation cannot be built without the page that was asked for),
+and six rules that tie a zone to the page the layout says it is on, R1 to R6
+(``oracle.PAGE_KINDS``). Each rule has slides built BY HAND: a clean 16:9 slide, a clean
+11 x 17 slide and a clean Timeline (green), and one break per rule that is red by that rule's
+name. The population is judged at 16:9 (above) and, once the session carries the page size, at
+11 x 17 — asked for the way the operator asks, by the session's setting, never by a patch.
 """
 
 from __future__ import annotations
@@ -24,13 +35,16 @@ from __future__ import annotations
 import ast
 import copy
 import dataclasses
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+import schedule_forensics
 from reports import page_space_oracle as oracle
+from reports import page_space_painters as painters
 from reports import page_space_population as pop
 from reports.page_space_oracle import Expect, Fault, advisories, by_kind, faults, segmentation
 
@@ -143,6 +157,76 @@ def test_every_slide_of_the_population_keeps_the_page(
     assert not found[slide], _report(found[slide], _N[slide])
 
 
+# ── P1 on the 11 x 17 page (ADR-0546): the same population, the page ASKED FOR ────────────────
+
+
+@pytest.fixture(scope="module")
+def found_11x17() -> dict[str, list[tuple[str, Fault]]]:
+    """Every fault of every slide of the population on the 11 x 17 page. The page is asked for
+    the way the operator asks — ``pop.build(case, "11x17")`` sets the session's
+    ``onepager_page_size`` / ``onepager_compare_page_size`` before the page's own seam lays the
+    slide out — and the expectation carries that page, so a seam that ignores the setting is
+    ``page_not_asked`` on every slide (648 of 648 on the tree this was written on)."""
+    pytest.skip("LODESTAR 2.3: deleted by S1b when the session carries the page size")
+    out: dict[str, list[tuple[str, Fault]]] = {}
+    for slide, cases in zip(SLIDES, (pop.timeline_cases(), pop.compare_cases()), strict=True):
+        hits = []
+        for case in cases:
+            layout, expect = pop.build(case, "11x17")
+            hits += [(case.ident, f) for f in faults(layout, expect=expect)]
+        out[slide] = hits
+    return out
+
+
+@pytest.mark.parametrize("kind", oracle.FAULT_KINDS)
+@pytest.mark.parametrize("slide", SLIDES)
+def test_no_slide_of_the_population_has_this_fault_on_the_11x17_page(
+    found_11x17: dict[str, list[tuple[str, Fault]]], slide: str, kind: str
+) -> None:
+    hits = [(ident, f) for ident, f in found_11x17[slide] if f.kind == kind]
+    assert not hits, _report(hits, _N[slide])
+
+
+@pytest.mark.parametrize("slide", SLIDES)
+def test_every_slide_of_the_population_keeps_the_11x17_page(
+    found_11x17: dict[str, list[tuple[str, Fault]]], slide: str
+) -> None:
+    """The invariant on the larger page: ZERO faults, of any class, on any slide."""
+    assert not found_11x17[slide], _report(found_11x17[slide], _N[slide])
+
+
+def test_the_population_asks_for_a_page_through_the_session_and_expects_that_page() -> None:
+    """What the skipped tests above rest on, checked on today's tree: the default is 16:9 and
+    sets nothing; another page is set on the session attribute the contract names, per page —
+    and the expectation is the page that was ASKED, whatever the layout then says."""
+    assert pop.DEFAULT_PAGE == "16x9" and oracle.PAGES["16x9"] == (960.0, 540.0)
+    assert oracle.PAGES["11x17"] == (1224.0, 792.0) and len(oracle.PAGES) == 2
+    assert pop.PAGE_SIZE_ATTR == {
+        "timeline": "onepager_page_size",
+        "compare": "onepager_compare_page_size",
+    }
+    for case in (pop.timeline_cases()[0], pop.compare_cases()[0]):
+        seen: list[Any] = []
+        real = pop.session
+
+        def spy(c: pop.Case, real: Any = real, seen: list[Any] = seen) -> Any:
+            seen.append(real(c))
+            return seen[-1]
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(pop, "session", spy)
+            _lay, plain = pop.build(case)
+            _lay, large = pop.build(case, "11x17")
+        default, asked = seen
+        attr = pop.PAGE_SIZE_ATTR[case.kind]
+        assert getattr(asked, attr) == "11x17" and plain.page == (960.0, 540.0)
+        assert large.page == (1224.0, 792.0) and large.items == plain.items
+        # the default sets NOTHING: whatever the session carries by itself is the product's
+        assert getattr(default, attr, "16x9") == "16x9"
+        other = pop.PAGE_SIZE_ATTR["compare" if case.kind == "timeline" else "timeline"]
+        assert getattr(asked, other, "16x9") == "16x9", "one page's setting, not the other's"
+
+
 def test_every_fault_the_oracle_can_raise_is_a_class_this_module_asserts(
     found: dict[str, list[tuple[str, Fault]]],
 ) -> None:
@@ -224,14 +308,16 @@ def clean() -> dict[str, Any]:
         "title": "Program review",
         "subtitle": "Prior a.xlsx \u2192 current b.xlsx \u00b7 prepared 2026-11-30",
         "title_y": 24.0,
+        "title_pt": 15.0,
         "sub_y": 35.0,
+        "sub_pt": 6.2,
         "x0": 112.0,
         "x1": 821.0,
         "year_y0": 48.0,
         "year_y1": 60.0,
         "mon_y1": 72.0,
         "lanes_y0": 75.0,
-        "lanes_y1": 495.0,
+        "lanes_y1": 496.5,
         "lane_col_x0": 14.0,
         "lane_col_x1": 108.0,
         "summary_x0": 826.0,
@@ -257,7 +343,7 @@ def clean() -> dict[str, Any]:
                 "name_pt": 10.0,
                 "index": 1,
                 "y0": 282.0,
-                "y1": 495.0,
+                "y1": 496.5,
             },
         ],
         "items": [
@@ -315,7 +401,7 @@ def clean() -> dict[str, Any]:
         "summaries": [
             {"lane": 0, "x0": 826.0, "x1": 944.0, "y0": 75.0, "y1": 280.0, "pt": 6.0}
             | {"lines": ["unchanged 2 \u00b7 no slip"]},
-            {"lane": 1, "x0": 826.0, "x1": 944.0, "y0": 282.0, "y1": 495.0, "pt": 6.0}
+            {"lane": 1, "x0": 826.0, "x1": 944.0, "y0": 282.0, "y1": 496.5, "pt": 6.0}
             | {"lines": ["slipped 1 \u00b7 removed 1", "MET Testing: finish +30 cal d"]},
         ],
         "months": [
@@ -327,7 +413,7 @@ def clean() -> dict[str, Any]:
         "today_x": 700.0,
         "today_label": "DATA DATE 11/30/26",
         "today_label_x": 703.0,
-        "today_label_y": 500.5,
+        "today_label_y": 502.0,
         "today_label_anchor": "start",
         "legend": [
             {"kind": "activity", "label": "Current (solid)", "x": 108.0, "y": 513.0, "w": 80.0},
@@ -349,6 +435,7 @@ EXPECT = Expect(
         ("Crew Life", "Crew Readiness Review"),
     ),
     title="Program review",
+    page=(960.0, 540.0),
 )
 
 
@@ -416,7 +503,9 @@ def test_mutation_an_off_slide_box_is_named() -> None:
     assert "off_slide" in kinds(lay)
     lay = clean()
     lay["legend"][2]["y"] = 541.0
-    assert kinds(lay) == {"off_slide", "shape_off_slide"}  # the entry's text, and its symbol
+    # the entry's text, and its symbol — and (RE-DERIVED 2026-12-01, ADR-0546: the rule is new)
+    # a legend whose ink runs past the floor of its zone, 17.5 pt above the page's foot
+    assert kinds(lay) == {"off_slide", "shape_off_slide", "legend_not_at_foot"}
 
 
 def test_mutation_two_crossing_labels_are_named() -> None:
@@ -862,11 +951,18 @@ def test_mutation_a_band_or_title_that_is_not_the_operators_is_named() -> None:
     lay = clean()
     lay["title"] = "Program rev"
     assert kinds(lay, expect=EXPECT) == {"title_cut"}
-    # a title that wraps is whole — and its second line needs the room the subtitle had
-    lay.update(title="Program review", title_lines=["Program", "review"], title_pt=9.0)
-    assert kinds(lay, expect=EXPECT) == {"text_on_text"}
+    # a title that wraps is whole — and its second line needs the room the subtitle had.
+    # RE-DERIVED 2026-12-01 (ADR-0546): this used to wrap "Program review" itself, which the
+    # header zone holds on one line — the unforced break R6 now names (its own test is below).
+    # The title here is one the zone CANNOT hold on a line at 9 pt.
+    long, first = LONG_TITLE, LONG_TITLE_HEAD
+    assert oracle._fits(first, 9.0, oracle.TITLE_SET, 930.0)
+    assert not oracle._fits(f"{first} Program", 9.0, oracle.TITLE_SET, 930.0)
+    asked = dataclasses.replace(EXPECT, title=long)
+    lay.update(title=long, title_lines=[first, long[len(first) + 1 :]], title_pt=9.0)
+    assert kinds(lay, expect=asked) == {"text_on_text"}
     lay["sub_y"] = 44.0
-    assert faults(lay, expect=EXPECT) == []
+    assert faults(lay, expect=asked) == []
     assert [t.pt for t in oracle.text_boxes(lay) if t.role == "title"] == [9.0, 9.0]
 
 
@@ -921,3 +1017,497 @@ def test_measured_boxes_replace_the_models_widths_one_text_at_a_time() -> None:
     line = oracle.Box("furniture", 0, "Source: a.xlsx", 14.0, 507.0, 300.0, 514.0, "deck", 5.5, "")
     assert kinds(lay, furniture=[line]) == {"text_on_text", "label_on_glyph"}
     assert faults(copy.deepcopy(clean())) == []  # and none of the above left a mark on the slide
+
+
+# ── the page (ADR-0546): nothing supplied, and six rules that tie a zone to its page ──────────
+
+#: A title the 16:9 header zone (930 pt, x 14 to 944) cannot hold on one line at 9 pt:
+#: "Program review" fifteen times. Twelve of them are a line of 893.7 pt at 9 pt in the widest
+#: face a painter sets a title in (Helvetica-Bold at 16/15), and one more word passes the edge.
+LONG_TITLE = " ".join(["Program review"] * 15)
+LONG_TITLE_HEAD = " ".join(["Program review"] * 12)
+#: Nine of them: 1,116 pt at the title's full 15 pt — too wide for the 16:9 zone, which holds it
+#: at 12 pt (892.8) and not at 13 (967.2); the 11 x 17 zone (1,194 pt) holds it at 15.
+MID_TITLE = " ".join(["Program review"] * 9)
+
+EXPECT_11X17 = dataclasses.replace(EXPECT, page=(1224.0, 792.0))
+
+
+def clean_11x17() -> dict[str, Any]:
+    """The slide of :func:`clean` laid out BY HAND on the 11 x 17 page (1224 x 792 pt). The
+    furniture is the 16:9 slide's, in points (ruling 3): the name column, the header and the
+    timescale stand where they stood; the content runs to x 1208 (16 pt inside the page), the
+    CHANGE SUMMARY column is the same 118 pt, 5 pt right of a chart that now ends 1085; the
+    legend's rule stands at y 756 (36 above the foot) and the swimlanes run down to 748.5,
+    the 7.5-pt caption strip above it."""
+    lay = clean()
+    lay.update(w=1224.0, h=792.0, x1=1085.0, summary_x0=1090.0, summary_x1=1208.0)
+    lay.update(lanes_y1=748.5, legend_y0=756.0, today_label_y=754.0, row_h=110.0)
+    lay["lanes"][0].update(y0=75.0, y1=410.0)
+    lay["lanes"][1].update(y0=412.0, y1=748.5)
+    for item, y in zip(lay["items"], (190.0, 320.0, 520.0, 660.0), strict=True):
+        item["y"] = y
+    lay["items"][2]["arrow_y"] = 502.0
+    lay["summaries"][0].update(x0=1090.0, x1=1208.0, y0=75.0, y1=410.0)
+    lay["summaries"][1].update(x0=1090.0, x1=1208.0, y0=412.0, y1=748.5)
+    lay["years"] = [{"x0": 112.0, "x1": 1085.0, "label": "2027", "shade": 0}]
+    for entry in lay["legend"]:
+        entry["y"] = 765.0
+    return lay
+
+
+def clean_timeline() -> dict[str, Any]:
+    """:func:`clean` as a TIMELINE slide: no CHANGE SUMMARY column, the chart itself running to
+    the content's right edge (x 944 on the 16:9 page)."""
+    lay = clean()
+    for key in ("summaries", "summary_x0", "summary_x1"):
+        del lay[key]
+    lay["x1"] = 944.0
+    lay["years"] = [{"x0": 112.0, "x1": 944.0, "label": "2027", "shade": 0}]
+    return lay
+
+
+def test_the_hand_built_pages_are_clean_and_are_not_one_slide_under_two_names() -> None:
+    assert faults(clean(), expect=EXPECT) == []
+    assert faults(clean_11x17(), expect=EXPECT_11X17) == [] and advisories(clean_11x17()) == []
+    assert faults(clean_timeline(), expect=EXPECT) == [] and advisories(clean_timeline()) == []
+    small, large, line = oracle.scene(clean()), oracle.scene(clean_11x17()), clean_timeline()
+    assert (small.w, small.h, large.w, large.h) == (960.0, 540.0, 1224.0, 792.0)
+    assert (small.summary_x, large.summary_x) == ((826.0, 944.0), (1090.0, 1208.0))
+    assert (small.chart_x1, large.chart_x1) == (821.0, 1085.0)
+    assert (small.legend_y0, large.legend_y0) == (504.0, 756.0)
+    assert (small.lanes_y1, large.lanes_y1) == (496.5, 748.5)
+    assert oracle.scene(line).summary_x is None and oracle.scene(line).chart_x1 == 944.0
+    assert "summary-head" not in {t.role for t in oracle.text_boxes(line)}
+    # the same 21 texts and 13 shapes on the larger page — laid out again, not scaled and not
+    # copied: the title, the subtitle and the month labels stand where the 16:9 slide has them
+    # (its furniture, in points), and every text of every other role has moved
+    assert len(large.texts) == len(small.texts) == 21 and len(large.glyphs) == 13
+    pairs = list(zip(small.texts, large.texts, strict=True))
+    assert all(a.role == c.role and a.text == c.text for a, c in pairs)
+    still = {a.role for a, c in pairs if (a.x0, a.y0) == (c.x0, c.y0)}
+    moved = {a.role for a, c in pairs if (a.x0, a.y0) != (c.x0, c.y0)}
+    assert still == {"title", "subtitle", "month"}
+    assert moved == {
+        "year",
+        "summary-head",
+        "lane-name",
+        "summary",
+        "label",
+        "badge",
+        "caption",
+        "legend",
+    }
+
+
+def test_mutation_a_slide_on_a_page_that_was_not_asked_for_is_named() -> None:
+    """R1. The Compare that STAYED 960 x 540 when 11 x 17 was asked for is, by every other
+    rule, a correct slide: only the ask can name it."""
+    (found,) = faults(clean(), expect=EXPECT_11X17)
+    assert found.kind == "page_not_asked" and found.where == "page"
+    assert found.detail == "the layout says 960 x 540; 1224 x 792 was asked for"
+    assert kinds(clean_11x17(), expect=EXPECT) == {"page_not_asked"}
+    assert kinds(clean(), expect=dataclasses.replace(EXPECT, page=(960.0, 792.0))) == {
+        "page_not_asked"
+    }
+    assert faults(clean()) == []  # with no ask there is nothing to hold the page to ...
+    with pytest.raises(TypeError, match="page"):  # ... and no ask can leave the page out
+        Expect(lanes=EXPECT.lanes, items=EXPECT.items, title=EXPECT.title)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):  # by keyword only: a fourth positional is not a page
+        Expect(EXPECT.lanes, EXPECT.items, EXPECT.title, (960.0, 540.0))  # type: ignore[misc]
+
+
+def test_mutation_a_16_9_slide_that_only_says_it_is_11x17_is_named() -> None:
+    """The plan attack's finding, by hand: ``w`` and ``h`` changed and nothing else. The slide
+    is drawn in the top-left 960 x 540 of the page it names — 0 faults until 2.3."""
+    for build in (clean, clean_timeline):
+        lay = build()
+        lay.update(w=1224.0, h=792.0)
+        found = faults(lay, expect=EXPECT_11X17)
+        assert {f.kind for f in found} == {"content_right", "legend_not_at_foot"}, build.__name__
+        right = next(f for f in found if f.kind == "content_right")
+        assert "is 944.0: on a page 1224 wide the content ends 1208.0" in right.detail
+        foot = next(f for f in found if f.kind == "legend_not_at_foot")
+        assert "the legend's rule is 504.0, above its place" in foot.detail
+        assert "on a page 792 tall the rule stands 756.0 and the ink ends by 774.5" in foot.detail
+
+
+def test_mutation_content_that_does_not_end_16_pt_inside_the_page_is_named() -> None:
+    """R2, on the field that IS the content's edge: a Compare's ``summary_x1``, a Timeline's
+    ``x1``."""
+    lay = clean()  # the whole content moved 10 pt left: chart, column and boxes, still in step
+    lay.update(x1=811.0, summary_x0=816.0, summary_x1=934.0)
+    for box in lay["summaries"]:
+        box.update(x0=816.0, x1=934.0)
+    (found,) = faults(lay, expect=EXPECT)
+    assert (found.kind, found.where) == ("content_right", "summary_x1")
+    assert found.detail == "summary_x1 is 934.0: on a page 960 wide the content ends 944.0"
+    lay = clean_timeline()
+    lay["x1"] = 930.0
+    (found,) = faults(lay, expect=EXPECT)
+    assert (found.kind, found.where) == ("content_right", "x1")
+    lay["x1"] = 950.0  # past the edge is not the page's content edge either
+    assert kinds(lay) == {"content_right"}
+    lay["x1"] = 944.04  # float dust is not a zone
+    assert faults(lay) == []
+    # the 16:9 content edge left on the 11 x 17 page: chart, column and boxes where they were
+    lay = clean_11x17()
+    lay.update(x1=821.0, summary_x0=826.0, summary_x1=944.0)
+    for box in lay["summaries"]:
+        box.update(x0=826.0, x1=944.0)
+    lay["years"][0]["x1"] = 821.0
+    assert kinds(lay, expect=EXPECT_11X17) == {"content_right"}
+
+
+def test_mutation_a_chart_that_does_not_meet_the_summary_column_is_named() -> None:
+    """R3. The attack's ``X1`` left at 821 on the 11 x 17 page: the column where it belongs and
+    a dead band of 269 pt between it and the chart — 0 faults until 2.3."""
+    lay = clean_11x17()
+    lay["x1"] = 821.0
+    lay["years"][0]["x1"] = 821.0
+    (found,) = faults(lay, expect=EXPECT_11X17)
+    assert (found.kind, found.where) == ("chart_meets_summary", "summary")
+    assert "the chart ends 821.0, the column spans 1090.0..1208.0" in found.detail
+    assert "269.0 pt apart and 118.0 wide, not 5 and 118" in found.detail
+    lay = clean()  # a column 3 pt narrower, from its left (its lines still inside their boxes)
+    lay["summary_x0"] = 829.0
+    for box in lay["summaries"]:
+        box["x0"] = 829.0
+    (found,) = faults(lay, expect=EXPECT)
+    assert found.kind == "chart_meets_summary" and "8.0 pt apart and 115.0 wide" in found.detail
+    lay = clean()  # the chart running INTO the column
+    lay["x1"] = 830.0
+    assert kinds(lay, expect=EXPECT) == {"chart_meets_summary"}
+    # a BOX that is not in the column the layout states (a box built with the other page's
+    # edges while the fields moved): named by box
+    lay = clean_11x17()
+    lay["summaries"][1].update(x0=826.0, x1=944.0)
+    found = [f for f in faults(lay, expect=EXPECT_11X17) if f.kind == "chart_meets_summary"]
+    assert [(f.where, f.detail) for f in found] == [
+        ("summary:1", "box x 826.0..944.0 is not the column 1090.0..1208.0")
+    ]
+    assert "chart_meets_summary" not in kinds(clean_timeline())  # a Timeline has no column
+
+
+def _legend_at(lay: dict[str, Any], rule: float, *rows: float) -> dict[str, Any]:
+    """``lay`` with its legend's rule at ``rule``, its swimlanes ending the caption strip above
+    it, and one legend entry on each of ``rows`` (baselines) — the first three are clean()'s."""
+    lay.update(legend_y0=rule, lanes_y1=rule - 7.5, today_label_y=rule - 2.0)
+    lay["lanes"][-1]["y1"] = rule - 7.5
+    if "summaries" in lay:
+        lay["summaries"][-1]["y1"] = rule - 7.5
+    first = lay["legend"]
+    lay["legend"] = [dict(first[i % 3], y=y, x=first[i % 3]["x"]) for i, y in enumerate(rows)]
+    for i, entry in enumerate(lay["legend"]):
+        if i >= 3:  # a further row: entries of the two swimlanes again would be a second chip
+            entry.update(kind="milestone", label=f"Milestone {i}", x=108.0)
+    return lay
+
+
+def test_mutation_a_legend_that_is_not_at_the_foot_of_its_page_is_named() -> None:
+    """R4. The legend's rule stands 36 pt above the foot and its ink ends by 17.5 pt above it;
+    a legend that needs more lines grows UPWARD and its last line still ends AT that floor."""
+    # the 16:9 legend on a taller page: everything else of the slide is as the page is wide
+    lay = clean()
+    lay["h"] = 792.0
+    (found,) = faults(lay)
+    assert (found.kind, found.where) == ("legend_not_at_foot", "legend")
+    assert "the legend's rule is 504.0, above its place, and its last line's ink ends 514.3" in (
+        found.detail
+    )
+    # a rule BELOW its place
+    lay = _legend_at(clean(), 510.0, 519.0, 519.0, 519.0)
+    (found,) = faults(lay, expect=EXPECT)
+    assert found.kind == "legend_not_at_foot" and "is 510.0, below its place" in found.detail
+    # the rule in place and a third line under it: the rows run toward the page's foot
+    lay = _legend_at(clean(), 504.0, 513.0, 513.0, 513.0, 524.0)
+    (found,) = faults(lay, expect=EXPECT)
+    assert found.kind == "legend_not_at_foot" and "ink ends 525.3, past the floor" in found.detail
+    # GROWN upward for three lines, the last one's ink at the floor (522.5): the design
+    lay = _legend_at(clean(), 493.2, 499.2, 499.2, 499.2, 510.2, 521.2)
+    assert faults(lay, expect=EXPECT) == [] and oracle.scene(lay).legend_low == pytest.approx(522.5)
+    # ... and risen WITHOUT filling down to the floor: page the swimlanes should have had
+    lay = _legend_at(clean(), 493.2, 499.2, 499.2, 499.2, 510.2)
+    assert kinds(lay, expect=EXPECT) == {"legend_not_at_foot"}
+    # a legend with no entry has only its rule to place
+    lay = clean()
+    lay["legend"] = []
+    assert faults(lay, expect=EXPECT) == []
+    lay = _legend_at(clean(), 493.2)
+    assert kinds(lay, expect=EXPECT) == {"legend_not_at_foot"}
+    # the 11 x 17 page with its legend where the 16:9 page has it (the swimlanes following it)
+    lay = _legend_at(clean_11x17(), 504.0, 513.0, 513.0, 513.0)
+    lay["lanes"][1]["y0"], lay["summaries"][1]["y0"] = 300.0, 300.0
+    lay["lanes"][0]["y1"], lay["summaries"][0]["y1"] = 298.0, 298.0
+    for item, y in zip(lay["items"], (130.0, 220.0, 380.0, 450.0), strict=True):
+        item["y"] = y
+    lay["items"][2]["arrow_y"] = 362.0
+    assert kinds(lay, expect=EXPECT_11X17) == {"legend_not_at_foot"}
+
+
+def test_mutation_swimlanes_that_end_short_of_the_caption_strip_are_named() -> None:
+    """R5. Between the last band and the legend's rule stands one caption line and at most two
+    points of air: 2.2's strip is 7.5 pt."""
+    assert oracle.CAPTION_PT + oracle.CAPTION_AIR == 8.0
+
+    def lanes_to(lay: dict[str, Any], y: float) -> dict[str, Any]:
+        lay.update(lanes_y1=y, today_label_y=y + 5.5)
+        lay["lanes"][-1]["y1"] = y
+        lay["summaries"][-1]["y1"] = y
+        return lay
+
+    lay = lanes_to(clean(), 470.0)
+    (found,) = faults(lay, expect=EXPECT)
+    assert (found.kind, found.where) == ("lanes_short_of_caption", "lanes")
+    assert found.detail == (
+        "the swimlanes end 470.0, 34.0 pt above the legend's rule (504.0):"
+        " the caption's strip is at most 8 pt"
+    )
+    assert faults(lanes_to(clean(), 496.0), expect=EXPECT) == []  # 8.0: the bound itself
+    assert kinds(lanes_to(clean(), 495.9), expect=EXPECT) == {"lanes_short_of_caption"}
+    # the 16:9 swimlanes on a taller page whose legend IS at its foot
+    lay = clean()
+    lay.update(h=792.0, legend_y0=756.0)
+    for entry in lay["legend"]:
+        entry["y"] = 765.0
+    (found,) = faults(lay)
+    assert found.kind == "lanes_short_of_caption" and "259.5 pt above the legend's" in found.detail
+
+
+def test_mutation_a_header_fitted_to_a_narrower_zone_than_its_pages_is_named() -> None:
+    """R6. The header zone runs from the name column's left edge to the content's right edge
+    (930 pt on the 16:9 page, 1,194 on 11 x 17): a line breaks only where the next word would
+    pass that edge, in every face a painter sets it in at that painter's scale."""
+    lay = clean()  # a break nothing forced: "Program review" is 115 pt of a 930-pt zone
+    lay.update(title_lines=["Program", "review"], title_pt=9.0, sub_y=44.0)
+    (found,) = faults(lay, expect=EXPECT)
+    assert (found.kind, found.where) == ("header_short_of_edge", "title")
+    assert found.detail == (
+        "line 1 'Program' breaks before 'review', which still fits the 930.0-pt zone"
+        " (to x 944.0) at 9 pt"
+    )
+    # ... and a break the zone DOES force is the design (the same slide as the title test above)
+    lay.update(
+        title=LONG_TITLE, title_lines=[LONG_TITLE_HEAD, LONG_TITLE[len(LONG_TITLE_HEAD) + 1 :]]
+    )
+    assert faults(lay) == []
+    # the subtitle is held to the same zone, in its own faces
+    lay = clean()
+    lay["subtitle_lines"] = ["Prior a.xlsx → current b.xlsx ·", "prepared 2026-11-30"]
+    (found,) = faults(lay, expect=EXPECT)
+    assert (found.kind, found.where) == ("header_short_of_edge", "subtitle")
+    # a WORD broken although a line of the zone holds it whole
+    lay = clean()
+    lay.update(title_lines=["Program rev", "iew"], title_pt=9.0, sub_y=44.0)
+    (found,) = faults(lay, expect=EXPECT)
+    assert (
+        found.kind == "header_short_of_edge" and "'review' is broken after line 1" in found.detail
+    )
+    # a word NO line holds must break, wherever: a file name of 295 characters at 9 pt ...
+    word = "list_012_" + "Avionics_Propulsion_" * 14 + "x.xlsx"
+    assert not oracle._fits(word, 9.0, oracle.TITLE_SET, 930.0) and " " not in word
+    lay.update(title=word, title_lines=[word[:100], word[100:200], word[200:]])
+    lay.update(title_y=16.0, sub_y=45.0)
+    assert faults(lay) == []
+    # ... and the same three lines at 5 pt, where ONE line of the zone holds the whole name
+    lay["title_pt"] = 5.0
+    assert oracle._fits(word, 5.0, oracle.TITLE_SET, 930.0)
+    assert kinds(lay) == {"header_short_of_edge"}
+
+
+def test_mutation_a_title_stepped_down_further_than_its_page_forces_is_named() -> None:
+    """R6, the size: a one-line title under its full 15 pt could not be a point larger. The
+    SAME header is right on the 16:9 page and short of the edge on the 11 x 17 page — which is
+    the forgotten header zone (``HEAD_X1``) of the attack, by hand."""
+    fits = oracle._fits
+    assert fits(MID_TITLE, 12.0, oracle.TITLE_SET, 930.0)
+    assert not fits(MID_TITLE, 13.0, oracle.TITLE_SET, 930.0)
+    assert fits(MID_TITLE, 15.0, oracle.TITLE_SET, 1194.0)
+    asked = dataclasses.replace(EXPECT, title=MID_TITLE)
+    lay = clean()
+    lay.update(title=MID_TITLE, title_pt=12.0)
+    assert faults(lay, expect=asked) == []  # stepped down because the 930-pt zone forces it
+    lay = clean_11x17()
+    lay.update(title=MID_TITLE, title_pt=12.0)
+    (found,) = faults(lay, expect=dataclasses.replace(asked, page=(1224.0, 792.0)))
+    assert (found.kind, found.where) == ("header_short_of_edge", "title")
+    assert "is set at 12 pt and fits the 1194.0-pt zone at 13 pt" in found.detail
+    lay["title_pt"] = 15.0  # at its full size it is nobody's fault that it is short
+    assert faults(lay) == []
+    # a SHORT title under its full size, on either page
+    lay = clean()
+    lay["title_pt"] = 12.0
+    assert kinds(lay, expect=EXPECT) == {"header_short_of_edge"}
+    lay["title_pt"] = 14.5  # within a point of full: the step a ladder may leave
+    assert kinds(lay, expect=EXPECT) == {"header_short_of_edge"}
+    assert oracle.TITLE_FULL_PT == 15.0 and oracle.HEADER_SLACK_PT == 1.0
+
+
+REQUIRED_OF_A_COMPARE = (*oracle.REQUIRED, *oracle.REQUIRED_COMPARE)
+
+
+@pytest.mark.parametrize("name", REQUIRED_OF_A_COMPARE)
+@pytest.mark.parametrize("gone", ["absent", "null", "a string", "a flag", "not finite"])
+def test_mutation_a_layout_that_does_not_state_a_required_field_is_refused(
+    name: str, gone: str
+) -> None:
+    """Nothing is supplied: the page, a zone or a size the layout does not state — absent, or
+    present and not a finite number — is ``field_missing`` by its name, and nothing else is
+    judged. A missing field is a fault, never a pass."""
+    lay = clean()
+    if gone == "absent":
+        del lay[name]
+    else:
+        lay[name] = {"null": None, "a string": "960", "a flag": True, "not finite": float("nan")}[
+            gone
+        ]
+    found = faults(lay, expect=EXPECT)
+    assert [(f.kind, f.where) for f in found] == [("field_missing", name)]
+    assert "the oracle supplies none" in found[0].detail
+    with pytest.raises(oracle.FieldMissing) as refused:
+        oracle.scene(lay)
+    assert refused.value.fields == (name,) and repr(name) in str(refused.value)
+    with pytest.raises(oracle.FieldMissing):
+        advisories(lay)
+    with pytest.raises(oracle.FieldMissing):
+        oracle.text_boxes(lay)
+
+
+def test_mutation_a_layout_that_states_nothing_is_refused_field_by_field() -> None:
+    assert len(oracle.REQUIRED) == 18 and oracle.REQUIRED[:2] == ("w", "h")
+    assert [(f.kind, f.where) for f in faults({})] == [
+        ("field_missing", name) for name in sorted(oracle.REQUIRED, key=FIELD_ORDER.index)
+    ]
+    # a page nothing can be on is not a page: zero or negative
+    for name in ("w", "h"):
+        for size in (0.0, -540.0):
+            lay = clean()
+            lay[name] = size
+            assert [(f.kind, f.where) for f in faults(lay)] == [("field_missing", name)]
+    # a Timeline owes no column; a layout with ANY of the column's three fields owes both edges
+    assert faults(clean_timeline()) == []
+    lay = clean_timeline()
+    lay["summary_x1"] = 944.0
+    assert [(f.kind, f.where) for f in faults(lay)] == [("field_missing", "summary_x0")]
+    lay = clean_timeline()
+    lay["summaries"] = []
+    assert {f.where for f in faults(lay)} == {"summary_x0", "summary_x1"}
+    # a logic link that draws a tag states its size; one that draws none owes none
+    lay = clean()
+    lay["links"] = [{"shaft": [[400.0, 30.0], [450.0, 30.0]], "head": [], "tag": "SS"}]
+    lay["links"][0].update(tag_x=700.0, tag_y=40.0, tag_anchor="start")
+    assert [(f.kind, f.where) for f in faults(lay)] == [("field_missing", "links[0].tag_pt")]
+    lay["links"][0]["tag_pt"] = 5.0
+    assert faults(lay) == []
+    lay["links"][0].update(tag="", tag_pt=None)
+    assert faults(lay) == []
+
+
+#: The order :func:`oracle.scene` asks for the required fields in (the page first).
+FIELD_ORDER = (
+    "w",
+    "h",
+    "lane_col_x0",
+    "lane_col_x1",
+    "label_pt",
+    "bar_h",
+    "ms",
+    "year_y0",
+    "mon_y1",
+    "lanes_y1",
+    "legend_y0",
+    "x1",
+    "title_pt",
+    "sub_pt",
+    "title_y",
+    "sub_y",
+    "month_pt",
+    "legend_pt",
+)
+
+
+def _page_numbers(tree: ast.AST) -> list[tuple[int, float]]:
+    """``(line, value)`` of every numeric literal in ``tree`` that is a dimension of one of the
+    two pages, or a zone edge of the 16:9 slide derived from one (the content's right edge, the
+    legend's rule and floor, the swimlanes' end, the chart and column edges of a Compare)."""
+    page = {960.0, 540.0, 1224.0, 792.0, 944.0, 504.0, 522.5, 496.5, 821.0, 826.0}
+    return [
+        (node.lineno, float(node.value))
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+        and float(node.value) in page
+    ]
+
+
+def test_the_oracle_supplies_no_page_no_zone_and_no_size_of_its_own() -> None:
+    """Structurally: the only page dimensions written in the oracle are the two pages an ask is
+    compared with (``PAGES``), and no required field is ever read with a fallback."""
+    source = Path(oracle.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    (pages,) = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "PAGES"
+    ]
+    inside = range(pages.lineno, (pages.end_lineno or pages.lineno) + 1)
+    numbers = _page_numbers(tree)
+    assert sorted(v for _line, v in numbers) == [540.0, 792.0, 960.0, 1224.0]
+    assert all(line in inside for line, _v in numbers), numbers
+    # ... and the check can see one: the 2.2 oracle's own line, and a zone edge
+    old = ast.parse('sc = Scene(w=_num(layout, "w", 960.0), h=_num(layout, "h", 540.0))')
+    assert [v for _line, v in _page_numbers(old)] == [960.0, 540.0]
+    assert _page_numbers(ast.parse("right = 944.0\nfloor = h - 17.5")) == [(1, 944.0)]
+    # no required field is read by a function that takes a default
+    needed = set(REQUIRED_OF_A_COMPARE)
+    lax = [
+        (node.lineno, node.args[1].value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") in ("_num", "_get")
+        and len(node.args) >= 2
+        and getattr(node.args[0], "id", "") in ("lay", "layout")
+        and isinstance(node.args[1], ast.Constant)
+        and node.args[1].value in needed
+    ]
+    assert lax == [], lax
+    held = {
+        node.args[0].value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "attr", "") == "need"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and not any(kw.arg == "of" for kw in node.keywords)
+    }
+    assert held == needed
+
+
+def test_the_sizes_no_layout_field_carries_are_the_painters_own() -> None:
+    """The year label, the CHANGE SUMMARY head and the data-date caption are sized by the
+    painter alone, so the oracle's sizes for them are COPIES. Each is held to the rule of
+    LODESTAR's stylesheet it was read off: a painter that changes one turns this red by name
+    instead of leaving the model a size behind. (The header's export scales are copies too —
+    held to the painters' proof module and to the two Polaris² scripts.)"""
+    static = Path(schedule_forensics.__file__).parent / "web" / "static"
+    css = (static / "lodestar_studio.css").read_text(encoding="utf-8")
+    assert dict(oracle.PAINTER_SIZES) == {
+        ".lss-year-label": oracle.YEAR_PT,
+        ".lss-sum-head": oracle.SUM_HEAD_PT,
+        ".lss-dd text": oracle.CAPTION_PT,
+    }
+    for selector, size in oracle.PAINTER_SIZES.items():
+        (rule,) = re.findall(r"^" + re.escape(selector) + r"\{([^}]*)\}", css, flags=re.M)
+        (px,) = re.findall(r"font-size:([0-9.]+)px", rule)
+        assert float(px) == size, f"{selector}: the painter sets {px}px, the oracle models {size}"
+    title_f, sub_f = oracle.TITLE_SET[1][1], oracle.SUB_SET[1][1]
+    assert oracle.TITLE_SET[0][1] == oracle.SUB_SET[0][1] == 1.0
+    assert dict(painters.EXPORT_SCALE) == {"title": title_f, "subtitle": sub_f}
+    for script in ("onepager.js", "onepager_compare.js"):
+        js = (static / script).read_text(encoding="utf-8")
+        (found,) = re.findall(
+            r"var TITLE_F = ([0-9.]+) / ([0-9.]+), SUB_F = ([0-9.]+) / ([0-9.]+);", js
+        )
+        a, b, c, d = (float(v) for v in found)
+        assert (a / b, c / d) == (title_f, sub_f), script

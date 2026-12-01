@@ -31,7 +31,7 @@ from itertools import pairwise
 
 import pytest
 
-from reports.page_space_oracle import Expect, by_kind, faults
+from reports.page_space_oracle import PAGES, Expect, by_kind, faults
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports import onepager_metrics as om
@@ -57,7 +57,8 @@ def _it(
 
 
 def _expect(items: list[OnePagerItem], title: str = "T") -> Expect:
-    return Expect(tuple(i.lane for i in items), tuple((i.lane, i.name) for i in items), title)
+    rows = tuple((i.lane, i.name) for i in items)
+    return Expect(tuple(i.lane for i in items), rows, title, page=PAGES["16x9"])
 
 
 def _doc(items: list[OnePagerItem], source: str) -> OnePagerDoc:

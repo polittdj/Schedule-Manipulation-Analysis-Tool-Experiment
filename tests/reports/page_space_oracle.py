@@ -76,13 +76,62 @@ swimlane it writes the dated caption, a hair above the legend's rule:
   entry is a vertical stroke 8 pt tall — taller than the 6-pt chips, and the only one that
   reaches above the rule — and is modelled as that, not as a chip.
 
-FIELDS THE LAYOUT MAY ADD (read with today's behaviour as the default, so the oracle judges the
-tree before and after the layout stage):
+THE PAGE (ADR-0546, A2 and D9 "every slide" — LODESTAR 2.3 lets the operator ask for one of two
+pages, :data:`PAGES`). A slide can keep every rule above and still be on the WRONG PAGE: the
+plan attack of 2026-12-01 changed only the layout's ``W`` and ``H`` to 1224 x 792 and this
+module found ZERO faults on 648 slides — the Timelines said "1224 x 792" and drew their chart,
+legend and header in the top-left 960 x 540, the Compares stayed 960 x 540. Two things closed
+that:
 
-``title_pt`` / ``title_lines``, ``sub_pt`` / ``subtitle_lines``
-    the size the title (subtitle) is set at and, when it wraps, its lines — line ``j`` on the
-    baseline ``title_y + j * 1.2 * title_pt`` (``sub_y``, ``sub_pt``). Defaults: one line, 15 pt
-    and 6.2 pt — LODESTAR's painter constants.
+* NOTHING IS SUPPLIED. The page (``w``, ``h``) and every zone and size the oracle places a
+  box by are read FROM THE LAYOUT, and there is no default for any of them
+  (:data:`REQUIRED`): a layout that does not emit one is refused — :func:`scene` raises
+  :class:`FieldMissing`, :func:`faults` reports ``field_missing`` by field. A missing field is
+  a fault, never a pass. (Until 2.3 a layout without ``w`` was judged as a 960 x 540 slide,
+  one without ``label_pt`` as a slide whose labels were nothing wide.)
+* SIX RULES tie a zone to the page the layout SAYS it is on (``w`` x ``h``). The furniture is
+  the 16:9 slide's, in points, on either page (ruling 3) — the constants under "the page":
+
+  - ``page_not_asked`` (R1) — the layout's page is the page that was ASKED for
+    (:attr:`Expect.page`). The only rule that needs the ask: a Compare that stayed 960 x 540
+    is a correct 16:9 slide, and wrong only because 11 x 17 was asked for.
+  - ``content_right`` (R2) — the content ends ``w - 16``: a Compare's ``summary_x1``, a
+    Timeline's ``x1``.
+  - ``chart_meets_summary`` (R3) — on a Compare the CHANGE SUMMARY column is 118 pt wide and
+    stands 5 pt right of the chart (a chart that stops short leaves a dead band between
+    them), and every box of the column spans exactly that column.
+  - ``legend_not_at_foot`` (R4) — the legend's rule stands ``h - 36``, the ink of its last
+    line no lower than ``h - 17.5``; a legend that needs more lines grows UPWARD — its rule
+    rises and its last line's ink ends exactly ``h - 17.5``. A rule anywhere else (the 16:9
+    legend in the middle of an 11 x 17 page) or ink past that floor is a fault.
+  - ``lanes_short_of_caption`` (R5) — between the last swimlane band (``lanes_y1``) and the
+    legend's rule stands the data-date caption and nothing else: one caption line and at most
+    :data:`CAPTION_AIR` of air. More is page the rows should have had.
+  - ``header_short_of_edge`` (R6) — the title and the subtitle are fitted to the zone from
+    the name column's left edge to the content's right edge: a line breaks only where the
+    next word would pass that edge, a word is broken only when no line of the zone holds it
+    whole, and a one-line title under its full size could not be a point larger. "Fits" is
+    judged in EVERY face a painter sets the line in, at that painter's scale
+    (:data:`TITLE_SET`, :data:`SUB_SET`). NOT YET JUDGED HERE: a slide of a DECK reserves
+    room at the header's right edge for its slide tag and notes (``deck_marks``), as wide as
+    the widest form on ANY slide — only the deck knows it (the deck oracle's, S0b).
+
+  R2 to R6 read the layout's own FIELDS (kept in :class:`Scene`), never a measured box: a
+  painter's proof that replaces ``texts`` gets the same verdict as the model.
+
+SIZES NO LAYOUT FIELD CARRIES (:data:`PAINTER_SIZES`). Three texts are sized by the painter
+alone — the year label, the CHANGE SUMMARY head and the data-date caption — so their sizes
+here are this module's own copies of LODESTAR's stylesheet. ``test_onepager_page_space.py``
+pins each against ``lodestar_studio.css``: a painter that changes one cannot leave this model
+silently stale. Every OTHER size is the layout's own field, and required.
+
+FIELDS THE LAYOUT MAY ADD (read with the 2.2 behaviour when absent — none of them is a page
+dimension or a size):
+
+``title_lines``, ``subtitle_lines``
+    when the title (subtitle) wraps, its lines — line ``j`` on the baseline
+    ``title_y + j * 1.2 * title_pt`` (``sub_y``, ``sub_pt``); absent or empty: one line, the
+    ``title`` (``subtitle``) itself. The SIZES ``title_pt`` / ``sub_pt`` are required.
 ``items[].lines``
     a wrapped label: the lines painted INSTEAD of ``label``, line ``j`` centred on
     ``label_y + j * 1.2 * label_pt`` where ``label_y`` defaults to the item's ``y``; a delta or
@@ -100,6 +149,7 @@ tree before and after the layout stage):
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -120,8 +170,6 @@ BASELINE_F = 0.35
 #: Line pitch in em: a swimlane's name lines (and any wrapped label, title or subtitle); a
 #: CHANGE SUMMARY box's lines.
 LINE_PITCH, SUMMARY_PITCH = 1.2, 1.25
-#: ``.lss-title`` / ``.lss-sub``.
-TITLE_PT, SUB_PT = 15.0, 6.2
 #: ``.lss-year-label``: 7 px, letter-spacing 0.8 px, baseline ``year_y0 + 8.5``; drawn only in
 #: a band wider than 18.
 YEAR_PT, YEAR_TRACK, YEAR_DY, YEAR_MIN_BAND = 7.0, 0.8, 8.5, 18.0
@@ -160,6 +208,75 @@ HALO = 0.21
 #: beside, and a point for a row whose own tallest thing is a tag or a text rather than a shape.
 UNDER_AIR = 4.0
 
+#: The sizes no layout field carries, by the rule of LODESTAR's stylesheet that sets them
+#: (``lodestar_studio.css``; pinned against it by ``test_onepager_page_space.py``). The link tag
+#: is not one of them: the layout emits ``tag_pt``.
+PAINTER_SIZES: Mapping[str, float] = {
+    ".lss-year-label": YEAR_PT,
+    ".lss-sum-head": SUM_HEAD_PT,
+    ".lss-dd text": CAPTION_PT,
+}
+
+# ── the page (ADR-0546, A2 / D9) ──────────────────────────────────────────────────────────────
+
+#: The two pages the operator may ask for (D6), keyed as the session setting spells them, each
+#: ``(w, h)`` in points. What an ASK is compared WITH (:attr:`Expect.page`) — never a default
+#: for a layout's own ``w`` / ``h``, which the oracle has none of (:data:`REQUIRED`).
+PAGES: Mapping[str, tuple[float, float]] = {"16x9": (960.0, 540.0), "11x17": (1224.0, 792.0)}
+#: THE PAGE'S FURNITURE, in points on EITHER page (ruling 3: the 16:9 margins and zones on the
+#: larger sheet; A2: ``right = w - 16``, ``legend_y0 = h - 36``, ``legend_floor = h - 17.5``).
+#: The content ends this far inside the page's right edge ...
+PAGE_RIGHT = 16.0
+#: ... the legend's rule stands this far above the page's foot, and the ink of the legend's last
+#: line ends no lower than this far above it (the exporters' source line begins there).
+LEGEND_FOOT, LEGEND_FLOOR = 36.0, 17.5
+#: A Compare's CHANGE SUMMARY column: this wide (D5: "the width does not change") and this far
+#: right of the chart's edge.
+SUMMARY_W, SUMMARY_GAP = 118.0, 5.0
+#: The most AIR about the data-date caption in its strip between the last band and the legend's
+#: rule (R5): the strip is one caption line (:data:`CAPTION_PT`) and at most this — 2.2 leaves
+#: 1.5 (0.7 over the caption's box, 0.8 under it to the rule).
+CAPTION_AIR = 2.0
+#: The faces a header line is set in, each with the scale of the painter that sets it (R6):
+#: LODESTAR's slide at the layout's sizes (Space Grotesk 600; IBM Plex Mono), and the two
+#: exporters and the Polaris² pages at 16/15 and 7.5/6.2 of them (Helvetica-Bold; Helvetica) —
+#: read off ``pptx.py`` (``title_pt * TITLE_EXPORT_F``), ``onepager.js`` / ``onepager_compare.js``
+#: (``TITLE_F``, ``SUB_F``). A line FITS when it fits in each.
+TITLE_SET: tuple[tuple[str, float], ...] = (
+    (om.DISPLAY_600, 1.0),
+    (om.HELVETICA_BOLD, 16.0 / 15.0),
+)
+SUB_SET: tuple[tuple[str, float], ...] = ((om.MONO, 1.0), (om.HELVETICA, 7.5 / 6.2))
+#: A title's FULL size — the largest any slide sets one, LODESTAR's design size — and how much
+#: larger a one-line title under it must NOT be able to be (R6): a title stepped down to fit a
+#: zone a point of type narrower than this page's was fitted to another page's zone.
+TITLE_FULL_PT, HEADER_SLACK_PT = 15.0, 1.0
+
+#: What every layout must EMIT — the page, the zones and the sizes the oracle places a box by.
+#: None has a default here. On a Compare (a layout that carries ``summaries``) also
+#: :data:`REQUIRED_COMPARE`; and each logic link that draws a tag, its ``tag_pt``.
+REQUIRED: tuple[str, ...] = (
+    "w",
+    "h",
+    "lane_col_x0",
+    "lane_col_x1",
+    "x1",
+    "year_y0",
+    "mon_y1",
+    "lanes_y1",
+    "legend_y0",
+    "title_y",
+    "title_pt",
+    "sub_y",
+    "sub_pt",
+    "month_pt",
+    "legend_pt",
+    "label_pt",
+    "bar_h",
+    "ms",
+)
+REQUIRED_COMPARE: tuple[str, ...] = ("summary_x0", "summary_x1")
+
 # ── flags (one constant each, cheap to reverse — the contract's own convention) ───────────────
 
 #: The data-date line through a MONTH or YEAR label is a fault like the line through an item
@@ -195,6 +312,23 @@ FAULT_KINDS: tuple[str, ...] = (
     "label_far_under_shape",  # a label on rows of its own begins far under its shape's row
     "marker_on_text",  # the data-date marker's triangle lies on a text (a year label)
     "caption_on_legend",  # the data-date caption lies on the legend's rule or on a legend symbol
+    # ── the page (ADR-0546): see :data:`PAGE_KINDS` ──
+    "field_missing",  # the layout does not emit a field the oracle needs: nothing is supplied
+    "page_not_asked",  # R1: the layout's page (w x h) is not the page that was asked for
+    "content_right",  # R2: the content does not end 16 pt inside the page's right edge
+    "chart_meets_summary",  # R3: the chart and the CHANGE SUMMARY column do not meet as designed
+    "legend_not_at_foot",  # R4: the legend is not in the zone at the foot of its page
+    "lanes_short_of_caption",  # R5: the swimlanes end short of the data-date caption's strip
+    "header_short_of_edge",  # R6: the title / subtitle was fitted to a narrower zone
+)
+#: The six rules that tie a zone to the page (R1 to R6, in order).
+PAGE_KINDS: tuple[str, ...] = (
+    "page_not_asked",
+    "content_right",
+    "chart_meets_summary",
+    "legend_not_at_foot",
+    "lanes_short_of_caption",
+    "header_short_of_edge",
 )
 ADVISORY_KINDS: tuple[str, ...] = (
     "link_shaft_on_text",  # F5: a logic link's shaft passes behind a text
@@ -254,15 +388,31 @@ class Fault:
         return f"{self.kind} [{self.where}] {self.detail}"
 
 
+class FieldMissing(ValueError):
+    """A layout does not EMIT something the oracle needs (:data:`REQUIRED`): ``fields`` names
+    each. Raised by :func:`scene` — there is no slide to judge on a page nobody stated."""
+
+    def __init__(self, fields: Sequence[str]) -> None:
+        self.fields = tuple(fields)
+        super().__init__(
+            "the layout does not emit " + ", ".join(repr(f) for f in self.fields) + " (a finite"
+            " number): the oracle supplies no page, zone or size of its own"
+        )
+
+
 @dataclass(frozen=True)
 class Expect:
-    """What the operator's data says must be on the slide: the swimlane names as the list spells
-    them, every row as ``(swimlane, name)``, and the slide's title as it was asked for."""
+    """What was ASKED of the slide: the swimlane names as the operator's list spells them, every
+    row as ``(swimlane, name)``, the slide's title — and the PAGE, which has no default: an
+    expectation that names no page cannot be built."""
 
     lanes: tuple[str, ...] = ()
     items: tuple[tuple[str, str], ...] = ()
     #: the title the caller asked for ("" = not checked): the painted line(s) must spell it
     title: str = ""
+    #: the page that was asked for, ``(w, h)`` in points — one of :data:`PAGES`. REQUIRED, by
+    #: keyword: R1 (``page_not_asked``) holds the layout's own ``w`` x ``h`` to it
+    page: tuple[float, float] = field(kw_only=True)
 
 
 @dataclass
@@ -282,6 +432,20 @@ class Scene:
     #: per summary box: (index, x0, x1, y0, y1)
     summaries: list[tuple[int, float, float, float, float]] = field(default_factory=list)
     legend_y0: float = 0.0
+    # ── the page's zones AS THE LAYOUT STATES THEM (the page rules read these, never a box) ──
+    #: the name column's left edge (where the header and the legend's rule begin)
+    col_x0: float = 0.0
+    #: the chart's right edge (``x1``), and a Compare's CHANGE SUMMARY column
+    #: ``(summary_x0, summary_x1)`` — ``None`` on a Timeline
+    chart_x1: float = 0.0
+    summary_x: tuple[float, float] | None = None
+    #: where the swimlanes end (``lanes_y1``)
+    lanes_y1: float = 0.0
+    #: the lowest ink of the legend's text as the MODEL places it (``None``: no entry)
+    legend_low: float | None = None
+    #: the header as fitted: ``(role, size, lines, the text they must spell)`` for the title and
+    #: the subtitle
+    header: list[tuple[str, float, list[str], str]] = field(default_factory=list)
     #: the data-date line (x, y0, y1) and the spans where the layout says it is broken
     today: tuple[float, float, float] | None = None
     today_gaps: list[tuple[float, float]] = field(default_factory=list)
@@ -329,6 +493,15 @@ def _num(obj: Any, name: str, default: float) -> float:
     return float(default if value is None else value)
 
 
+def _stated(obj: Any, name: str) -> float | None:
+    """``obj``'s field ``name`` as a finite number, or ``None`` — absent, null, not a number
+    (a flag or a string is not one), not finite. Never a default."""
+    value = _get(obj, name)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
 def _ink(baseline: float, pt: float) -> tuple[float, float]:
     return baseline - ASCENT * pt, baseline + DESCENT * pt
 
@@ -338,7 +511,21 @@ class _Builder:
         self.lay = layout
         self.measured = dict(measured or {})
         self.count: Counter[str] = Counter()
-        self.sc = Scene(w=_num(layout, "w", 960.0), h=_num(layout, "h", 540.0))
+        #: the required fields this layout does not emit — :func:`scene` raises with them
+        self.missing: list[str] = []
+        self.sc = Scene(w=self.need("w", positive=True), h=self.need("h", positive=True))
+
+    def need(
+        self, name: str, *, of: Any = _ABSENT, where: str = "", positive: bool = False
+    ) -> float:
+        """The REQUIRED field ``name`` (of the layout, or of ``of`` — then named ``where``).
+        One that is not stated is recorded and the build goes on with 0.0 ONLY so that every
+        missing field is found in one pass: :func:`scene` then raises, and no scene exists."""
+        value = _stated(self.lay if of is _ABSENT else of, name)
+        if value is None or (positive and value <= 0):
+            self.missing.append(where or name)
+            return 0.0
+        return value
 
     def text(
         self,
@@ -393,15 +580,23 @@ def scene(
 ) -> Scene:
     """``layout`` (a ``Layout`` / ``CompareLayout`` or its JSON) as the boxes LODESTAR's painter
     draws. ``measured`` replaces the x-extent of the text ``(role, n)`` with one a browser
-    measured; everything else — every y, every shape — is the layout's own fields."""
+    measured; everything else — every y, every shape — is the layout's own fields. A layout
+    that does not emit one of :data:`REQUIRED` raises :class:`FieldMissing`: no page, zone or
+    size is supplied here."""
     b = _Builder(layout, measured)
     sc, lay = b.sc, layout
-    col_x0, col_x1 = _num(lay, "lane_col_x0", 14.0), _num(lay, "lane_col_x1", 108.0)
-    label_pt = _num(lay, "label_pt", 0.0)
-    bar_h, ms = _num(lay, "bar_h", 0.0), _num(lay, "ms", 0.0)
-    year_y0, mon_y1 = _num(lay, "year_y0", 0.0), _num(lay, "mon_y1", 0.0)
-    lanes_y1 = _num(lay, "lanes_y1", 0.0)
-    sc.legend_y0 = _num(lay, "legend_y0", sc.h)
+    col_x0, col_x1 = b.need("lane_col_x0"), b.need("lane_col_x1")
+    label_pt = b.need("label_pt")
+    bar_h, ms = b.need("bar_h"), b.need("ms")
+    year_y0, mon_y1 = b.need("year_y0"), b.need("mon_y1")
+    lanes_y1 = b.need("lanes_y1")
+    sc.legend_y0 = b.need("legend_y0")
+    sc.col_x0, sc.lanes_y1, sc.chart_x1 = col_x0, lanes_y1, b.need("x1")
+    # a Compare is a layout that carries the CHANGE SUMMARY column, by any of its three fields
+    summaries = _get(lay, "summaries")
+    compare = any(_get(lay, k) is not None for k in ("summaries", *REQUIRED_COMPARE))
+    if compare:
+        sc.summary_x = (b.need("summary_x0"), b.need("summary_x1"))
     title, subtitle = str(_get(lay, "title", "") or ""), str(_get(lay, "subtitle", "") or "")
     sc.operator_strings += [
         str(_get(lay, "prior_source", "") or ""),
@@ -409,14 +604,20 @@ def scene(
     ]
 
     # ── title, subtitle ──
-    title_pt, sub_pt = _num(lay, "title_pt", TITLE_PT), _num(lay, "sub_pt", SUB_PT)
+    title_pt, sub_pt = b.need("title_pt"), b.need("sub_pt")
+    title_y, sub_y = b.need("title_y"), b.need("sub_y")
     sc.title_lines = _lines_of(lay, "title_lines", title)
     for j, line in enumerate(sc.title_lines):
-        y = _num(lay, "title_y", 24.0) + j * LINE_PITCH * title_pt
+        y = title_y + j * LINE_PITCH * title_pt
         b.text("title", line, col_x0, y, title_pt, om.DISPLAY_600, "frame")
-    for j, line in enumerate(_lines_of(lay, "subtitle_lines", subtitle)):
-        y = _num(lay, "sub_y", 35.0) + j * LINE_PITCH * sub_pt
+    sub_lines = _lines_of(lay, "subtitle_lines", subtitle)
+    for j, line in enumerate(sub_lines):
+        y = sub_y + j * LINE_PITCH * sub_pt
         b.text("subtitle", line, col_x0, y, sub_pt, om.MONO, "frame")
+    sc.header = [
+        ("title", title_pt, list(sc.title_lines), title),
+        ("subtitle", sub_pt, sub_lines, subtitle),
+    ]
 
     # ── the timescale ──
     for band in _get(lay, "years", ()) or ():
@@ -436,15 +637,14 @@ def scene(
                 anchor="middle",
                 track=YEAR_TRACK,
             )
-    month_pt = _num(lay, "month_pt", 6.5)
+    month_pt = b.need("month_pt")
     for tick in _get(lay, "months", ()) or ():
         label = str(_get(tick, "label", "") or "")
         if label:
             x = _num(tick, "label_x", 0.0)
             b.text("month", label, x, mon_y1 - HEAD_DY, month_pt, om.MONO, "frame", anchor="middle")
-    summaries = _get(lay, "summaries")
-    if summaries is not None:
-        x = _num(lay, "summary_x0", 0.0) + SUM_HEAD_DX
+    if sc.summary_x is not None:
+        x = sc.summary_x[0] + SUM_HEAD_DX
         b.text(
             "summary-head",
             SUM_HEAD,
@@ -582,7 +782,7 @@ def scene(
                 tag,
                 _num(ln, "tag_x", 0.0),
                 _num(ln, "tag_y", 0.0),
-                _num(ln, "tag_pt", 5.0),
+                b.need("tag_pt", of=ln, where=f"links[{i}].tag_pt"),
                 om.MONO,
                 owner,
                 anchor=str(_get(ln, "tag_anchor", "start") or "start"),
@@ -615,8 +815,8 @@ def scene(
             sc.today_gaps.append((float(gap[0]), float(gap[1])))
 
     # ── the legend ──
-    legend_pt = _num(lay, "legend_pt", 6.5)
-    right = _num(lay, "summary_x1", _num(lay, "x1", sc.w))
+    legend_pt = b.need("legend_pt")
+    right = sc.chart_x1 if sc.summary_x is None else sc.summary_x[1]
     b.glyph("rule", "legend", col_x0, sc.legend_y0 - RULE_W / 2, right, sc.legend_y0 + RULE_W / 2)
     for i, e in enumerate(_get(lay, "legend", ()) or ()):
         owner, ex, ey = f"legend:{i}", _num(e, "x", 0.0), _num(e, "y", 0.0)
@@ -641,9 +841,13 @@ def scene(
         if box is not None and _get(e, "w") is not None:
             sc.reserves.append((f"{owner} w", _num(e, "w", 0.0) - LEGEND_TEXT_DX, box))
 
+    sc.legend_low = max((t.y1 for t in sc.texts if t.role == "legend"), default=None)
+
     for entry in _get(lay, "left_off", ()) or ():
         named = _get(entry, "name") if not isinstance(entry, str) else None
         sc.left_off.append(str(entry) if named is None else f"{named} {entry}")
+    if b.missing:
+        raise FieldMissing(b.missing)
     return sc
 
 
@@ -978,7 +1182,106 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
             )
 
 
+def _fits(text: str, pt: float, faces: Sequence[tuple[str, float]], width: float) -> bool:
+    """Whether ``text`` at ``pt`` is clear of ``width`` in EVERY face a painter sets it in."""
+    return max(om.text_width(text, pt * f, face) for face, f in faces) <= width - EPS
+
+
+def _line_starts(whole: str, lines: Sequence[str]) -> list[int] | None:
+    """Where each of ``lines`` begins in ``whole`` (its whitespace collapsed), or ``None`` when
+    the lines are not ``whole`` cut into consecutive pieces."""
+    text = " ".join(whole.split())
+    at = 0
+    starts: list[int] = []
+    for line in lines:
+        piece = " ".join(line.split())
+        while at < len(text) and text[at] == " ":
+            at += 1
+        if not piece or not text.startswith(piece, at):
+            return None
+        starts.append(at)
+        at += len(piece)
+    return starts if at == len(text) else None
+
+
+def _header_faults(sc: Scene, out: list[Fault]) -> None:
+    """R6: the title and the subtitle were fitted to THIS page's header zone — from the name
+    column's left edge to the content's right edge. See the module docstring for what a slide
+    of a deck adds (its marks reserve room this rule does not know)."""
+    width = sc.w - PAGE_RIGHT - sc.col_x0
+    for role, pt, lines, whole in sc.header:
+        faces = TITLE_SET if role == "title" else SUB_SET
+        text = " ".join(whole.split())
+        starts = _line_starts(whole, lines)
+        for j in range(len(lines) - 1):
+            line, nxt = " ".join(lines[j].split()), lines[j + 1].split()
+            if not line or not nxt:
+                continue
+            at = None if starts is None else starts[j + 1]
+            if at is not None and at > 0 and text[at - 1] != " ":
+                # the cut falls INSIDE a word: allowed only when no line holds that word whole
+                start, end = text.rfind(" ", 0, at) + 1, text.find(" ", at)
+                word = text[start : len(text) if end < 0 else end]
+                if _fits(word, pt, faces, width):
+                    detail = f"{word!r} is broken after line {j + 1} although a line of the"
+                    detail += f" {width:.1f}-pt zone holds it whole at {pt:g} pt"
+                    out.append(Fault("header_short_of_edge", role, f"{detail}: {lines!r}"))
+            elif _fits(f"{line} {nxt[0]}", pt, faces, width):
+                detail = f"line {j + 1} {line!r} breaks before {nxt[0]!r}, which still fits the"
+                detail += f" {width:.1f}-pt zone (to x {sc.w - PAGE_RIGHT:.1f}) at {pt:g} pt"
+                out.append(Fault("header_short_of_edge", role, detail))
+        if role == "title" and len(lines) == 1 and pt < TITLE_FULL_PT - EPS:
+            larger = min(TITLE_FULL_PT, pt + HEADER_SLACK_PT)
+            if _fits(lines[0], larger, faces, width):
+                detail = f"{lines[0]!r} is set at {pt:g} pt and fits the {width:.1f}-pt zone at"
+                out.append(Fault("header_short_of_edge", role, f"{detail} {larger:g} pt"))
+
+
+def _page_faults(sc: Scene, out: list[Fault]) -> None:
+    """R2 to R6 of the module docstring: every zone is on the page the layout says it is on.
+    They read the layout's own fields, as :func:`scene` kept them — never a measured box."""
+    right = sc.w - PAGE_RIGHT
+    edge, name = (sc.chart_x1, "x1") if sc.summary_x is None else (sc.summary_x[1], "summary_x1")
+    if abs(edge - right) > EPS:
+        detail = f"{name} is {edge:.1f}: on a page {sc.w:g} wide the content ends {right:.1f}"
+        out.append(Fault("content_right", name, detail))
+    if sc.summary_x is not None:
+        x0, x1 = sc.summary_x
+        gap, width = x0 - sc.chart_x1, x1 - x0
+        if abs(gap - SUMMARY_GAP) > EPS or abs(width - SUMMARY_W) > EPS:
+            detail = f"the chart ends {sc.chart_x1:.1f}, the column spans {x0:.1f}..{x1:.1f}:"
+            detail += f" {gap:.1f} pt apart and {width:.1f} wide, not {SUMMARY_GAP:g} and"
+            out.append(Fault("chart_meets_summary", "summary", f"{detail} {SUMMARY_W:g}"))
+        for i, bx0, bx1, _y0, _y1 in sc.summaries:
+            if abs(bx0 - x0) > EPS or abs(bx1 - x1) > EPS:
+                detail = f"box x {bx0:.1f}..{bx1:.1f} is not the column {x0:.1f}..{x1:.1f}"
+                out.append(Fault("chart_meets_summary", f"summary:{i}", detail))
+    foot, floor, low = sc.h - LEGEND_FOOT, sc.h - LEGEND_FLOOR, sc.legend_low
+    said = "no legend text" if low is None else f"its last line's ink ends {low:.1f}"
+    page = f"on a page {sc.h:g} tall the rule stands {foot:.1f} and the ink ends by {floor:.1f}"
+    if sc.legend_y0 > foot + EPS:
+        detail = f"the legend's rule is {sc.legend_y0:.1f}, below its place ({said}): {page}"
+        out.append(Fault("legend_not_at_foot", "legend", detail))
+    elif low is not None and low > floor + EPS:
+        detail = f"the legend's rule is {sc.legend_y0:.1f} and {said}, past the floor: {page}"
+        out.append(Fault("legend_not_at_foot", "legend", detail))
+    elif sc.legend_y0 < foot - EPS and (low is None or low < floor - EPS):
+        # a rule ABOVE its place is a legend grown upward: its last line then ends AT the floor
+        detail = f"the legend's rule is {sc.legend_y0:.1f}, above its place, and {said}: {page}"
+        out.append(Fault("legend_not_at_foot", "legend", detail))
+    strip, most = sc.legend_y0 - sc.lanes_y1, CAPTION_PT + CAPTION_AIR
+    if strip > most + EPS:
+        detail = f"the swimlanes end {sc.lanes_y1:.1f}, {strip:.1f} pt above the legend's rule"
+        detail += f" ({sc.legend_y0:.1f}): the caption's strip is at most {most:g} pt"
+        out.append(Fault("lanes_short_of_caption", "lanes", detail))
+    _header_faults(sc, out)
+
+
 def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
+    want_w, want_h = expect.page
+    if abs(sc.w - want_w) > EPS or abs(sc.h - want_h) > EPS:
+        detail = f"the layout says {sc.w:g} x {sc.h:g}; {want_w:g} x {want_h:g} was asked for"
+        out.append(Fault("page_not_asked", "page", detail))
     lane_of = {i: name for i, name, *_rest in sc.lanes}
     drawn = {(_fold(lane_of.get(lane, "")), name) for _i, name, lane, *_rest in sc.items}
     spellings: dict[str, set[str]] = {}
@@ -1035,6 +1338,7 @@ def judge(
     _string_faults(sc, out)
     _today_faults(sc, out, notes)
     _whose_label_faults(sc, out)
+    _page_faults(sc, out)
     if expect is not None:
         _expect_faults(sc, expect, out)
     # the advisory report: links (flag F5), an inside label wider than its bar, short reserves
@@ -1069,8 +1373,15 @@ def faults(
     measured: Mapping[tuple[str, int], tuple[float, float]] | None = None,
     furniture: Iterable[Box] = (),
 ) -> list[Fault]:
-    """Every page-space fault of a ``Layout`` or ``CompareLayout`` — ``[]`` is the pass."""
-    return judge(scene(layout, measured), expect=expect, furniture=furniture)[0]
+    """Every page-space fault of a ``Layout`` or ``CompareLayout`` — ``[]`` is the pass. A
+    layout that does not emit a required field is ``field_missing``, by field, and nothing
+    else: a slide on no stated page is not judged further."""
+    try:
+        sc = scene(layout, measured)
+    except FieldMissing as gone:
+        detail = "the layout does not emit it (a finite number): the oracle supplies none"
+        return [Fault("field_missing", name, detail) for name in gone.fields]
+    return judge(sc, expect=expect, furniture=furniture)[0]
 
 
 def advisories(

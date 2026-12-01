@@ -62,3 +62,52 @@ Commands (cwd = repo; O22 = `scratchpad/pristine23/tests/reports/page_space_orac
 - `python probes/judge_dump.py NEW dumps/full.jsonl.gz 11x17` -> **0 of 648 accused** (GREEN, the 13-global patch).
 - every run: the verdict on the 26 kinds of the 2.2 oracle is identical to the 2.2 oracle's own on the live object
   (`differs_from_live_2_2_verdict_on_its_26_kinds: 0`).
+
+### 18:32–18:50 every page constant left at 16:9, on the WHOLE population (the attack sampled 1 in 3)
+`python probes/omit_matrix.py tests/reports/page_space_oracle.py <2.2 oracle> dumps --missed` (asked 11x17; a layout is
+"changed" when its JSON differs from the 13-global patch's; `out/omit_matrix_v1.txt`):
+
+| left at 16:9 | layouts changed (T + C) | accused by the new oracle | missed (changed, not accused) | false (accused, unchanged) | accused by 2.2's oracle | named by |
+|---|---|---|---|---|---|---|
+| op.W | 324 + 0 | 324 | 0 | 0 | 324 | `content_right` 324, `page_not_asked` 324 |
+| op.H | 324 + 0 | 324 | 0 | 0 | 324 | `legend_not_at_foot` 324, `page_not_asked` 324 |
+| op.X1 | 324 + 0 | 324 | 0 | 0 | **0** | `content_right` 324 |
+| op.HEAD_X1 | 0 + 50 | 50 | 0 | 0 | **0** | `header_short_of_edge` 50 |
+| op.LEGEND_Y0 | 324 + 324 | 648 | 0 | 0 | **1** | `legend_not_at_foot` 648 |
+| op.LEGEND_FLOOR | 324 + 324 | 648 | 0 | 0 | **1** | `legend_not_at_foot` 648 |
+| oc.W | 0 + 324 | 324 | 0 | 0 | 324 | `content_right` 324, `page_not_asked` 324 |
+| oc.H | 0 + 324 | 324 | 0 | 0 | 324 | `legend_not_at_foot` 324, `page_not_asked` 324 |
+| oc.X1 | 0 + 324 | 324 | 0 | 0 | **1** | `chart_meets_summary` 324 |
+| oc.SUMMARY_X0 | 0 + 324 | 324 | 0 | 0 | 319 | `chart_meets_summary` 324 |
+| oc.SUMMARY_X1 | 0 + 324 | 324 | 0 | 0 | 324 | `chart_meets_summary` 324, `content_right` 324 |
+| op.LANES_Y1 | 0 + 0 | 0 | 0 | 0 | 0 | — dead: no function reads it |
+| oc.LANES_Y1 | 0 + 0 | 0 | 0 | 0 | 0 | — dead |
+
+**11 live constants (mine = the attack's count); each is named on EVERY slide it changes; no unchanged slide is accused.**
+The five the 2.2 oracle cannot see (0 or 1 slide of 324–648): op.X1, op.HEAD_X1, op.LEGEND_Y0, op.LEGEND_FLOOR, oc.X1.
+DIFFERS FROM THE CONTRACT'S TESTIMONY: `op.HEAD_X1` changes **50** Compare layouts of 648 (the attack: 7 of a
+216-slide sample) — all 50 named by R6.
+
+Second "only W and H" variant — the SOURCE LINE edited (`onepager.py:1306` -> `W, H = 1224.0, 792.0`) on a scratch copy
+(`S0a/tree_whsrc`), so the constants DERIVED at import follow and the literals (944.0, 522.5) do not: both slides say
+1224 x 792, the content ends 944, the legend's rule sits 449–515. `judge_dump.py` on `dumps/whsrc.jsonl.gz`, asked 11x17:
+2.2 oracle 0 of 648; new oracle **648 of 648** (`content_right` 648, `legend_not_at_foot` 648).
+
+### 18:50–19:05 the test file, the call sites, the AFTER runtime
+- `tests/reports/test_onepager_page_space.py`: the hand-built 16:9 slide gained `title_pt` / `sub_pt` (no longer
+  supplied) and its caption strip became the real 7.5 pt (was 9.0: `lanes_y1` 495 -> 496.5 — R5 named my own twin).
+  Two existing assertions RE-DERIVED with a dated comment: a legend entry at y 541 is also `legend_not_at_foot`; the
+  "a title that wraps is whole" case wrapped "Program review", an unforced break R6 now names — it wraps a title the
+  zone cannot hold.
+- New: `clean_11x17()`, `clean_timeline()`; one test per rule (R1–R6) with red twins by name; `field_missing` for each
+  of the 20 required fields x 5 ways of not stating it; the structural pin (no page number outside `PAGES`, no
+  required field read with a fallback); the painter-size pins; the 11 x 17 population behind ONE skip line.
+- Call sites: `page_space_population.py` (`expect(case, st, page)`, `build(case, page)` — sets
+  `onepager_page_size` / `onepager_compare_page_size` on the session when a non-default page is asked),
+  `test_onepager_layout_rules.py:60`, `test_onepager_legend_caption.py:115` (`page=PAGES["16x9"]`).
+- AFTER (today's tree): `time python -m pytest tests/reports/test_onepager_page_space.py -q -p no:cacheprovider --durations=5`
+  -> **214 passed, 68 skipped in 59.21 s** (wall 60.0 s). BEFORE: 87 passed in 60.32 s. The 68 skips are the ONE line
+  `pytest.skip("LODESTAR 2.3: deleted by S1b when the session carries the page size")` in the fixture `found_11x17`.
+- The five other files that hand layouts to the oracle: `python -m pytest tests/reports/test_onepager_layout_rules.py
+  tests/reports/test_onepager_legend_caption.py tests/reports/test_onepager_label_ghost.py
+  tests/reports/test_onepager_label_drop.py tests/reports/test_onepager_log_counts.py -q` -> 129 passed in 17.1 s.

@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Any
 
-from reports.page_space_oracle import Expect
+from reports.page_space_oracle import PAGES, Expect
 from schedule_forensics.reports.onepager_links import LINK_TYPES
 from schedule_forensics.reports.onepager_risks import RISK_TEMPLATE_HEADER
 from schedule_forensics.web import onepager as page_timeline
@@ -477,15 +477,22 @@ def session(case: Case) -> Any:
     return st
 
 
-def expect(case: Case, st: Any) -> Expect:
+#: The session attribute that carries each page's size setting (ADR-0546: the names the contract
+#: fixes), and the size a session that never set one is on.
+PAGE_SIZE_ATTR = {"timeline": "onepager_page_size", "compare": "onepager_compare_page_size"}
+DEFAULT_PAGE = "16x9"
+
+
+def expect(case: Case, st: Any, page: str = DEFAULT_PAGE) -> Expect:
     """What ``case``'s own rows say the slide must show — from the rows this module wrote, not
-    from what the product read back. On a pair: every current row, and every prior row the
-    current list no longer has (by Unique ID when the template carries one, else by swimlane and
-    name — the product's own identity for a list without ids)."""
+    from what the product read back — on the ``page`` that was asked for (a name of the
+    oracle's ``PAGES``; never read back from the layout). On a pair: every current row, and
+    every prior row the current list no longer has (by Unique ID when the template carries one,
+    else by swimlane and name — the product's own identity for a list without ids)."""
     if case.kind == "timeline":
         items = [(lane, name) for _uid, lane, name, *_rest in case.rows]
         title = page_timeline.onepager_title(st)
-        return Expect(tuple(lane for lane, _n in items), tuple(items), title)
+        return Expect(tuple(lane for lane, _n in items), tuple(items), title, page=PAGES[page])
     if has_uid_column():
         have = {uid for uid, *_rest in case.rows}
         gone = [r for r in case.prior if r[0] not in have]
@@ -494,15 +501,19 @@ def expect(case: Case, st: Any) -> Expect:
         gone = [r for r in case.prior if _row_id(r[1], r[2]) not in seen]
     items = [(lane, name) for _uid, lane, name, *_rest in (*case.rows, *gone)]
     title = page_compare.onepager_compare_title(st)
-    return Expect(tuple(lane for lane, _n in items), tuple(items), title)
+    return Expect(tuple(lane for lane, _n in items), tuple(items), title, page=PAGES[page])
 
 
-def build(case: Case) -> tuple[Any, Expect]:
-    """``(layout, expectation)`` for one case, laid out by the page's own function."""
+def build(case: Case, page: str = DEFAULT_PAGE) -> tuple[Any, Expect]:
+    """``(layout, expectation)`` for one case, laid out by the page's own function. A ``page``
+    other than the default is ASKED FOR the way the operator asks: the session's page-size
+    setting is set before the page's seam is called — nothing else tells the layout."""
     st = session(case)
+    if page != DEFAULT_PAGE:
+        setattr(st, PAGE_SIZE_ATTR[case.kind], page)
     layout: Callable[..., Any] = page_timeline.onepager_layout
     if case.kind == "compare":
         layout = page_compare.onepager_compare_layout
     lay = layout(st, case.today)
     assert lay is not None, case.ident
-    return lay, expect(case, st)
+    return lay, expect(case, st, page)
