@@ -70,8 +70,10 @@ from schedule_forensics.web.onepager import (
 from schedule_forensics.web.onepager_common import (
     COMPARE_EXPLAINER,
     cached_layout,
+    ids_read,
     link_key,
     snapshot,
+    uid_card,
 )
 from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
 
@@ -379,8 +381,9 @@ def _slot(slot: str, doc: OnePagerDoc | None) -> str:
         # the older layout is SAID only when the sheet gave evidence of it (a status in D) —
         # a sheet of column C alone reads the same either way
         layout = " · older layout" if doc.layout == DATE_STATUS and doc.layout_note else ""
-        # the matching mode starts here: a list that carries the Unique-ID column says so
-        ids = f" · Unique IDs in column {doc.uid_column}" if doc.uid_column else ""
+        # the matching mode starts here: a list that carries the Unique-ID column says so —
+        # and says so when the column is there with no id in it (:func:`uid_card`)
+        ids = _e(uid_card(doc))
         loaded = f"Loaded <b>{_e(doc.source)}</b> · {len(doc.items)} item(s){ids} · {column}{layout}{skipped}."
         verb = f"Replace the {slot.upper()} list —"
     return f"""<section class="cd-block opc-slot" id=opcSlot{key}>
@@ -483,38 +486,98 @@ REPEATED_IDS_HEAD = "Repeated Unique IDs — matched by swimlane and name"
 DUPLICATES_HEAD = "Duplicate names — compared with nothing"
 
 
-def matching_sentence(
+def _id_column(doc: OnePagerDoc | None) -> str:
+    """One list's state, of three: ``"ids"`` — at least one Unique ID was read from it;
+    ``"empty"`` — its header declares the column and no id was read (blank cells, placeholders);
+    ``""`` — it has no such column. The file cards speak from the same two facts."""
+    if ids_read(doc):
+        return "ids"
+    return "empty" if doc is not None and doc.uid_column else ""
+
+
+def matching_notice(
     prior: OnePagerDoc | None, current: OnePagerDoc | None, full: CompareDoc
-) -> str:
-    """How the two lists were matched, in one sentence (ADR-0545) — by Unique ID, and how many
-    of the matched items that covers, or by swimlane and name and WHY (neither list has the
-    column, or only one does). ``full`` is the comparison of the whole lists, never a date
-    window's part of it: the sentence is about the lists. A list "carries Unique IDs" when at
-    least one id was read from it — the matcher's own rule."""
-    has = [bool(d is not None and any(it.uid for it in d.items)) for d in (prior, current)]
-    if all(has):
+) -> tuple[str, str]:
+    """``(level, sentence)`` — how the two lists were matched (ADR-0545): by Unique ID, and how
+    many of the matched items that covers, or by swimlane and name and WHY. ``full`` is the
+    comparison of the whole lists, never a date window's part of it: the sentence is about the
+    lists. A list "carries Unique IDs" when at least one id was read from it — the matcher's
+    own rule (:func:`~schedule_forensics.web.onepager_common.ids_read`).
+
+    The level is ``"warn"`` in ONE case, ``"info"`` in every other: both lists carry Unique IDs
+    and not one item is paired by them (the two lists number their tasks differently) — every
+    task that carries an id then reads NEW and REMOVED, which the operator must see before the
+    slide (it read "0 of the 0 matched item(s) are paired by the Unique ID", as information).
+
+    And a list whose Unique-ID column holds no id is said to HAVE the column (it read "neither
+    list has a Unique ID column … Add the column", beside a card that showed the column)."""
+    states = [_id_column(d) for d in (prior, current)]
+    col = next((d.uid_column for d in (prior, current) if d is not None and d.uid_column), "B")
+    no_id = f"has the Unique ID column (column {col}) but no id in it"
+    lost = "so no task could be followed by its id — a rename or a swimlane move reads as one removed and one new"
+    if states == ["ids", "ids"]:
         matched = sum(1 for r in full.rows if r.matched)
         by_name = matched - full.uid_pairs
+        if not full.uid_pairs:
+            rest = (
+                f"The {matched} matched item(s) are matched by swimlane and name."
+                if matched
+                else "No item is matched."
+            )
+            return "warn", (
+                "No item is paired by its Unique ID: both lists carry Unique IDs, but no id "
+                "identifies a row in both, so no task could be followed by its id — two rows "
+                "that each carry their own Unique ID are never matched by name, and read as one "
+                f"removed and one new. {rest} If the two lists number the same tasks "
+                "differently, correct the ids, or remove the column from both lists to match by "
+                "swimlane and name."
+            )
         rest = f"; the other {by_name} matched by swimlane and name" if by_name > 0 else ""
-        return (
+        return "info", (
             f"By Unique ID: {full.uid_pairs} of the {matched} matched item(s) are paired by the "
             "Unique ID in column B — whatever row each sits on, whatever it is called and "
             f"whatever swimlane it is under now{rest}. A row with no usable Unique ID is matched "
             "by its swimlane and name; two rows that each carry their own Unique ID are never "
             "matched by name."
         )
-    if any(has):
-        which, other = ("PRIOR", "current") if has[0] else ("CURRENT", "prior")
-        return (
-            f"By swimlane and name: only the {which} list carries Unique IDs (the {other} list "
-            "has none), so no task could be followed by its id — a rename or a swimlane move "
-            "reads as one removed and one new."
+    if "ids" in states:
+        which, other = ("PRIOR", "current") if states[0] == "ids" else ("CURRENT", "prior")
+        # inside the sentence's own brackets the column letter is set off by commas
+        has = (
+            f"has the Unique ID column, column {col}, but no id in it"
+            if "empty" in states
+            else "has none"
         )
-    return (
+        return "info", (
+            f"By swimlane and name: only the {which} list carries Unique IDs (the {other} list "
+            f"{has}), {lost}."
+        )
+    if states == ["empty", "empty"]:
+        return "info", (
+            f"By swimlane and name: both lists have the Unique ID column (column {col}) but no "
+            f"id in it, {lost}. Fill the column in both lists and a renamed or re-homed task is "
+            "followed as one item."
+        )
+    if "empty" in states:
+        which, other = ("PRIOR", "CURRENT") if states[0] == "empty" else ("CURRENT", "PRIOR")
+        return "info", (
+            f"By swimlane and name: the {which} list {no_id} and the {other} list has no Unique "
+            f"ID column, {lost}. Give both lists the column (column B, headed Unique ID — the "
+            "template has it) with each task's id in it and a renamed or re-homed task is "
+            "followed as one item."
+        )
+    return "info", (
         "By swimlane and name: neither list has a Unique ID column, so a rename or a swimlane "
         "move reads as one removed and one new. Add the column to both lists (column B, headed "
         "Unique ID — the template has it) and a renamed or re-homed task is followed as one item."
     )
+
+
+def matching_sentence(
+    prior: OnePagerDoc | None, current: OnePagerDoc | None, full: CompareDoc
+) -> str:
+    """:func:`matching_notice`'s sentence."""
+    return matching_notice(prior, current, full)[1]
 
 
 def slide_sentences(
@@ -633,8 +696,10 @@ def _onepager_compare_body(
     flags = _notice_list("Completion changes between the lists", cdoc.flags, "warn", "alert")
     # the rows a full slide leaves off are an omission, said in a notice of their own
     left_off, lay_notes = left_off_block(lay)
+    # ... a WARNING when both lists carry Unique IDs and none of them pairs an item
+    level, matching = matching_notice(prior, current, full or cdoc)
     notes = _notice_list(
-        MATCHING_HEAD, (matching_sentence(prior, current, full or cdoc),), "ok", "status"
+        MATCHING_HEAD, (matching,), *(("warn", "alert") if level == "warn" else ("ok", "status"))
     )
     notes += _notice_list("Read with an assumption", lay_notes + cdoc.notes, "ok", "status")
     # each list's own reading: an inherited swimlane (the decision that places a task in its

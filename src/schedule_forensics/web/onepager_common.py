@@ -50,6 +50,28 @@ COMPARE_EXPLAINER: tuple[str, str, str] = (
 )
 
 
+def ids_read(doc: OnePagerDoc | None) -> bool:
+    """Whether at least ONE Unique ID was read from the list — the matcher's own rule for "the
+    list carries Unique IDs" (ADR-0545). A list whose header declares the column while every
+    cell of it is blank, a placeholder or an error value carries none: ``uid_column`` says the
+    column is THERE, this says whether anything is IN it. Every sentence about a list's ids
+    (the file cards, the matching notice) speaks from this one function, so no two of them can
+    state different facts about one list (the review of 2026-12-01)."""
+    return doc is not None and any(it.uid for it in doc.items)
+
+
+def uid_card(doc: OnePagerDoc) -> str:
+    """What a file card says about the list's Unique-ID column — ``""`` for a list without it,
+    `` · Unique IDs in column B`` when ids were read from it, and `` · Unique ID column B (no id
+    in it)`` when the header declares the column and no id was read (it said "Unique IDs in
+    column B" of such a list, beside a notice that said the list had no such column)."""
+    if not doc.uid_column:
+        return ""
+    if ids_read(doc):
+        return f" · Unique IDs in column {doc.uid_column}"
+    return f" · Unique ID column {doc.uid_column} (no id in it)"
+
+
 class OnePagerSession(Protocol):
     """The session attributes the One-Pager pages and their actions read and write — the two
     lists' state, nothing else. A structural type: anything carrying these attributes is one."""

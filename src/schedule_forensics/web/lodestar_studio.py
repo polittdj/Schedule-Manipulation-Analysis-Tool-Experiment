@@ -57,7 +57,7 @@ from schedule_forensics.web.onepager import (
 from schedule_forensics.web.onepager import EMPTY_SENTENCES as TIMELINE_EMPTY
 from schedule_forensics.web.onepager import slide_sentences as timeline_sentences
 from schedule_forensics.web.onepager import window_empty_sentences as timeline_window_empty
-from schedule_forensics.web.onepager_common import COMPARE_EXPLAINER, OnePagerSession
+from schedule_forensics.web.onepager_common import COMPARE_EXPLAINER, OnePagerSession, uid_card
 from schedule_forensics.web.onepager_compare import (
     _RULES,
     DUPLICATES_HEAD,
@@ -68,7 +68,7 @@ from schedule_forensics.web.onepager_compare import (
     has_ids,
     linkable_row_lanes,
     linkable_rows,
-    matching_sentence,
+    matching_notice,
     onepager_compare_doc,
     onepager_compare_layout,
     onepager_compare_title,
@@ -382,10 +382,10 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         )
     left_off, lay_notes = _left_off_notices(lay)
     notices += left_off
-    # the matching mode, said outright: by Unique ID (and for how many), or by name and why
-    notices.append(
-        Notice("matching", "info", MATCHING_HEAD, matching_sentence(prior, current, full or cdoc))
-    )
+    # the matching mode, said outright: by Unique ID (and for how many), or by name and why —
+    # a WARNING when both lists carry Unique IDs and none of them pairs an item
+    level, matching = matching_notice(prior, current, full or cdoc)
+    notices.append(Notice("matching", level, MATCHING_HEAD, matching))
     assumed = lay_notes + tuple(cdoc.notes)
     if assumed:
         notices.append(Notice("assumed", "info", "Read with an assumption", items=assumed))
@@ -1144,7 +1144,7 @@ def _list_section(st: OnePagerSession) -> str:
     card = ""
     if doc is not None:
         lanes = len({it.lane for it in doc.items})
-        ids = f" · Unique IDs in column {doc.uid_column}" if doc.uid_column else ""
+        ids = _e(uid_card(doc))
         card = (
             f'<div class=ls-file>{icon("file-spreadsheet", 20)}<div style="min-width:0;flex:1">'
             f"<div class=ls-file-name data-no-i18n>{_e(doc.source)}</div>"
@@ -1200,9 +1200,11 @@ def _slot_info(doc: Any) -> str:
     )
     older = " · older layout" if doc.layout == "date-status" and doc.layout_note else ""
     skipped = f" · {len(doc.problems)} row(s) skipped" if doc.problems else ""
-    # the matching mode starts here: a list that carries the Unique-ID column says so (ADR-0545)
-    ids = f" · Unique IDs in column {doc.uid_column}" if doc.uid_column else ""
-    return f"Loaded {doc.source} · {len(doc.items)} item(s){ids} · {column}{older}{skipped}."
+    # the matching mode starts here: a list that carries the Unique-ID column says so
+    # (ADR-0545) — and says so when the column is there with no id in it
+    return (
+        f"Loaded {doc.source} · {len(doc.items)} item(s){uid_card(doc)} · {column}{older}{skipped}."
+    )
 
 
 def _two_lists_section(st: OnePagerSession) -> str:
