@@ -1159,7 +1159,8 @@ class PlacedCompare:
     #: start-anchored at ``label_x``, line ``j`` centred on ``label_y + j * 1.2 * label_pt``, the
     #: ``delta`` / ``impact`` run after the LAST line; the tag (``badge``) stays on the shape's
     #: row at ``y``. Empty for every other label — one run centred on ``label_y``, the row's
-    #: own ``y``. Exactly as :class:`~.onepager.Placed`.
+    #: own ``y``. Exactly as :class:`~.onepager.Placed` (the first line just under the ink of
+    #: the shape's row: :func:`~.onepager.label_drop`).
     lines: list[str] = field(default_factory=list)
     label_y: float | None = None
     #: the row's Unique ID, and what a pair matched by it was called and where it sat in the

@@ -2389,7 +2389,9 @@ class Placed:
     #: ``label`` (joined, they are the label — nothing is cut), start-anchored at ``label_x``,
     #: line ``j`` centred on ``label_y + j * 1.2 * label_pt``; a risk's ``impact`` run follows the
     #: LAST line. ``lines`` is empty for every other label, which is drawn as one run centred on
-    #: ``label_y`` — the item's own ``y``. ``label_w`` is the widest line.
+    #: ``label_y`` — the item's own ``y``. ``label_w`` is the widest line. Under its shape the
+    #: first line stands just under the ink of the shape's row (:func:`label_drop`), never a
+    #: row pitch of empty slide below it.
     lines: list[str] = field(default_factory=list)
     label_y: float | None = None
     #: the row's Unique ID as its sheet prints it (``""``: none) — for a deck's alt-text record
