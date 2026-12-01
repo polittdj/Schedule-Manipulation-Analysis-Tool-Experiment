@@ -208,3 +208,21 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
   `pytest tests/reports/test_onepager_deck.py` -> **176 passed, 1 skipped in 14.1 s**.
 - 21:39 the contract's "2,010 entries" reproduced: the N of 2.2's "+N ... in the change log", summed over the 782
   boxes on 93 slides = 2,010 (plain python over the pristine dump).
+- 22:02 checkpoint e456a9d3 (pushed). 22:02–22:12 THE CENSUS ON THOSE FILES (`out/mutants_v5_census.txt`; deck_oracle
+  `3ffcfd2b`, page_space_oracle `40f038a6`, test file `416331a1`): **116 places** (95 of deck_oracle.py, 21 of the 2.3
+  rules of page_space_oracle.py), each silenced alone: **114 red by test name, 2 holes** - the two guards of
+  `minimal_faults` for a deck whose label is no size of the ladder / whose column is no candidate (the same kinds are
+  raised lower down when a larger label / a narrower column reaches the count). Closed by asking for them in THEIR
+  words (`... which is no size of the ladder`, `... which is no candidate`).
+- 22:04 the slide rules' red-first counts RE-RUN ON THE FINAL page oracle (`out/red_slide_rules_final.txt`, 10.8 s):
+  identical to the first cut's - chips 40 slides / 1,259; year 8; floor label 269 slides (17,201 texts), badge 147
+  (948), lane-name 295 (3,939), summary 324 (14,598), every text 648 of 648 (legend 648, month 648, subtitle 648,
+  caption 634, summary-head 324, link tag 56); change 782 boxes / 93 slides (+ 2,672 boxes that state no fields);
+  `word_broken_needlessly` 0 on pristine, 77 names on 44 slides on `tree_floor`; with NO `also=` 0 faults on 648.
+- 22:05–22:12 A HAND-BUILT 11 x 17 DECK (was UNVERIFIED): the same list by the same builder on a 1224 x 792 page at 13 pt
+  (`next_fit(13.0)` = two list slides, the 40-row swimlane split 21 + 19, and a change-log slide): **0 faults on the
+  first run**; a row dropped -> `row_missing`; a split that leaves 75.5 pt -> `count_not_tight` on slide 1 only; labels
+  at 6 pt -> 64 x `text_under_floor[label]`; judged against a 16:9 ask -> 2 x `page_not_asked` + `page_size_differs`.
+  One of my own predictions was wrong and the oracle right (a 7-pt plan drawn at 6 pt is two slides with room: it
+  named the room). `test_the_deck_rules_judge_an_11_x_17_deck_as_they_judge_a_16_9_one`.
+  `pytest tests/reports/test_onepager_deck.py` -> **177 passed, 1 skipped in 13.3 s**.

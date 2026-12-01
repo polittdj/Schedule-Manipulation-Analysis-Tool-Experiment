@@ -33,6 +33,7 @@ from __future__ import annotations
 import ast
 import copy
 import dataclasses
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -50,6 +51,7 @@ from schedule_forensics.reports import onepager as product_layout
 #: The page (16:9) and its furniture, in points: the content from x 14 to 944, the legend's
 #: rule 36 pt above the foot, and — every text of this deck being 7 pt or more — a caption
 #: strip of 8.5 pt between the last swimlane band and that rule.
+PAGE = "16x9"
 W, H = 960.0, 540.0
 RIGHT, RULE = W - 16.0, H - 36.0
 LANES_Y0, LANES_Y1 = 75.0, RULE - 8.5
@@ -120,7 +122,7 @@ def expect(*, compare: bool = True, links: bool = True) -> DeckExpect:
             for i, text in CHANGES[a]
         )
     counts = {NAME[a]: tuple(COUNTS[a].split(" \u00b7 ")) for a in COUNTS} if compare else {}
-    return DeckExpect("16x9", TITLE, tuple(rows), (RISK,), LINKS if links else (), changes, counts)
+    return DeckExpect(PAGE, TITLE, tuple(rows), (RISK,), LINKS if links else (), changes, counts)
 
 
 # ── a deck of it, laid out by hand from the contract's arithmetic ─────────────────────────────
@@ -325,7 +327,7 @@ def _list_slide(
     legend += [("lane", NAME[a], INDEX[a]) for a, _start, _count in bands]
     slide: dict[str, Any] = {
         "kind": "list",
-        "page_size": "16x9",
+        "page_size": PAGE,
         "slide": k,
         "slides": n,
         "w": W,
@@ -490,7 +492,7 @@ def _log_slide(k: int, n: int, deck: dict[str, Any]) -> dict[str, Any]:
             y += pitch * size
     return {
         "kind": "log",
-        "page_size": "16x9",
+        "page_size": PAGE,
         "slide": k,
         "slides": n,
         "w": W,
@@ -542,13 +544,13 @@ def build(
     )
     n = len(plan) + (1 if log else 0)
     deck: dict[str, Any] = {
-        "page_size": "16x9",
+        "page_size": PAGE,
         "label_pt": label,
         "lane_col_x1": column,
         "links": [],
         "link_notes": [NOTE] if links else [],
         "notes": [],
-        "other_page": ["11x17", 1] if n > 1 else None,
+        "other_page": ["11x17", 1] if n > 1 and PAGE == "16x9" else None,
         "_plan": plan,
         "slides": [],
     }
@@ -1935,9 +1937,12 @@ def test_mutation_a_wider_name_column_than_the_count_needs_is_named() -> None:
     (fault,) = minimal(planner(8.5, 142.0))
     assert fault.kind == "column_not_narrowest"
     assert "at 8.5 pt the column 108 also reaches its count" in fault.detail
-    # a label that is no size of the ladder, a column that is no candidate
-    assert "label_not_largest" in decks.kinds(minimal(planner(8.25, 108.0)))
-    assert "column_not_narrowest" in decks.kinds(minimal(planner(8.5, 110.0)))
+    # a label that is no size of the ladder, a column that is no candidate: said in those words
+    # (a larger label / a narrower column that reaches the count names the same kinds)
+    said = [f.detail for f in minimal(planner(8.25, 108.0)) if f.kind == "label_not_largest"]
+    assert any("the deck's label is 8.25 pt, which is no size of the ladder" in d for d in said)
+    said = [f.detail for f in minimal(planner(8.5, 110.0)) if f.kind == "column_not_narrowest"]
+    assert any("the deck's name column ends 110, which is no candidate" in d for d in said)
 
 
 def test_mutation_a_planner_that_ignores_its_pin_is_named() -> None:
@@ -2517,6 +2522,46 @@ def test_every_slide_of_a_deck_is_held_to_the_page_that_was_asked_for() -> None:
     assert seen[0].detail == "the layout says 960 x 540; 1224 x 792 was asked for"
     with pytest.raises(ValueError, match="no page an ask can name"):
         decks.judge(clean(), dataclasses.replace(expect(), page="A4"))
+
+
+def test_the_deck_rules_judge_an_11_x_17_deck_as_they_judge_a_16_9_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ruling 3: the 16:9 furniture and margins on a 1224 x 792 pt sheet, sizes in slide points.
+    The same list built by the same hand on that page, at 13 pt (a row is 19.5 pt, so the
+    40-row swimlane still splits): the deck is clean, the same breaks are the same faults, and
+    it is not the 16:9 deck. The deck oracle has no page constant of its own to be wrong."""
+    w, h = oracle.PAGES["11x17"]
+    page = {"PAGE": "11x17", "W": w, "H": h, "RIGHT": w - 16.0, "RULE": h - 36.0}
+    for name, value in (page | {"LANES_Y1": h - 36.0 - 8.5}).items():
+        monkeypatch.setattr(sys.modules[__name__], name, value)
+    plan = next_fit(13.0)
+    assert plan == [[("A", 0, 12), ("B", 0, 21)], [("B", 21, 19), ("C", 0, 12)]]
+    deck = build(plan, label=13.0)
+    assert [(lay["w"], lay["h"], lay["page_size"]) for lay in deck["slides"]] == [
+        (1224.0, 792.0, "11x17")
+    ] * 3
+    assert found(deck) == [] and deck["page_size"] == "11x17" and deck["other_page"] is None
+    assert [ln["kind"] for lay in deck["slides"][:2] for ln in lay["links"]] == [
+        "stub-out",
+        "stub-in",
+        "FS",
+    ]
+    # a row dropped, a split that leaves room, a floor of 6: named as on the smaller page
+    gone = build(plan, label=13.0)
+    assert gone["slides"][1]["items"].pop(5)["name"] == "Task B27"
+    assert kinds(gone) == {"row_missing"}
+    loose = [[("A", 0, 12), ("B", 0, 18)], [("B", 18, 22)], [("C", 0, 12)]]
+    line = expect(compare=False, links=False)
+    seen = found(build(loose, label=13.0, compare=False, links=False), line)
+    assert [(f.slide, f.kind) for f in seen] == [(1, "count_not_tight")]
+    assert "the bands of slide 1 leave 75.5 pt" in seen[0].detail
+    assert next_fit(6.0) == [[("A", 0, 12), ("B", 0, 40), ("C", 0, 12)]]  # one slide here
+    small = found(build(next_fit(6.0), label=6.0, compare=False, links=False), line)
+    assert decks.kinds(small) == {"text_under_floor"} and {f.where for f in small} == {"label"}
+    # ... and it is not the deck a 16:9 ask is owed
+    seen = decks.judge(deck, dataclasses.replace(expect(), page="16x9"))
+    assert decks.by_kind(seen) == {"page_not_asked": 2, "page_size_differs": 1}
 
 
 def test_a_band_is_never_counted_shorter_than_its_name() -> None:
