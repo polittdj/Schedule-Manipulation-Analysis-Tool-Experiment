@@ -969,10 +969,18 @@ def _pointers(
     for j, (k, row) in enumerate(groups):
         text = _flat(_list(row, "lines"))
         if j == 0:
+            # HOW MANY more, and on which slides its bands are: the pointer's own claim ...
             want = f"{len(logged)} more than its box holds {where}"
-            ok = _get(row, "continued") is False and _int(row, "more") == len(logged)
-            ok = ok and _squash(name) in _squash(text) and _hyphened(want) in _hyphened(text)
-            ok = ok and PART_MARK not in text
+            ok = _int(row, "more") == len(logged) and _hyphened(want) in _hyphened(text)
+            # ... and WHOSE group it is, begun here: the group's
+            flaws = []
+            if _squash(name) not in _squash(text):
+                flaws.append("it does not spell the swimlane's whole name")
+            if _get(row, "continued") is not False or PART_MARK in text:
+                flaws.append(f"it is the swimlane's FIRST group row and says {PART_MARK!r}")
+            for flaw in flaws:
+                detail = f"the group row of {name!r} reads {text!r} (continued"
+                d.fault(k, "log_group", name, f"{detail} {_get(row, 'continued')!r}): {flaw}")
         else:
             want = f"{name} {PART_MARK}"
             ok = _get(row, "continued") is True and _squash(want) in _squash(text)

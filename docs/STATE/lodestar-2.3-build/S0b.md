@@ -150,3 +150,11 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
     was): RED `test_a_group_row_joins_its_slides_with_a_hyphen_or_a_dash_as_a_box_pointer_does` (`pointer_wrong` on a
     true line), green after; "(slides 1-3)" stays `pointer_wrong`.
   `python -m pytest tests/reports/test_onepager_deck.py -q -p no:cacheprovider` -> **146 passed, 1 skipped in 12.6 s**.
+- 21:03 checkpoint 7908ca61 (pushed). Then the mutants the edits touch, re-run with FINER ones added
+  (`probes/mutants.py ... "tight:" "group:" "links: a stub"`, logs `out/mutants_v3_affected.txt`, `out/mutants_v3_group.txt`):
+  20 mutants -> 19 red, 1 HOLE (a first group row that does not spell its swimlane's name); a second finer mutant ->
+  1 more HOLE (a first group row that says "(continued)"). Both closed, red first by twin name on the then-current
+  oracle (`log_group did not name it (['pointer_wrong'])`): a first group row's IDENTITY faults (no name; says or is
+  flagged "(continued)") are now `log_group`, and `pointer_wrong` is left to what the row counts (N, `more`, the slides).
+  Twins: `a_first_group_row_that_does_not_name_its_swimlane`, `..._that_says_continued`, `..._flagged_as_a_continuation`.
+  The 8 group mutants: 8 red, 0 holes. `pytest tests/reports/test_onepager_deck.py` -> **149 passed, 1 skipped, 12.7 s**.

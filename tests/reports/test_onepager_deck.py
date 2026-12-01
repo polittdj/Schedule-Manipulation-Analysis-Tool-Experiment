@@ -1319,6 +1319,28 @@ def a_group_row_that_is_the_last_row_of_its_block() -> tuple[dict[str, Any], Dec
 
 
 @red("log_group")
+def a_first_group_row_that_does_not_name_its_swimlane() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # its count is right: whose entries these are is what it does not say
+    assert _log_rows(deck)[0]["lines"][0] == "Crew Life"
+    _log_rows(deck)[0]["lines"] = ["3 more than its box holds (slides 1\u20132)"]
+    return _both(deck)
+
+
+@red("log_group")
+def a_first_group_row_that_says_continued() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # nothing of this swimlane's group stands before it
+    _log_rows(deck)[0]["lines"][0] = "Crew Life (continued)"
+    return _both(deck)
+
+
+@red("log_group")
+def a_first_group_row_flagged_as_a_continuation() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    _log_rows(deck)[0]["continued"] = True
+    return _both(deck)
+
+
+@red("log_group")
 def a_group_that_goes_on_in_the_next_block_without_its_name() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()  # its last entry heads block 1, under no group row there
     _log_rows(deck)[-1].update(block=1, y=71.0)
