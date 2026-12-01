@@ -248,7 +248,10 @@ bar, `Name (m/d/yy)` for a diamond — and **no variance run**: how far an item 
 the **CHANGE SUMMARY** column and the change log, not decoration beside a shape (a risk row keeps
 its impact; it is a statement about the risk, not a delta). (3) **nothing leaves the slide and no
 text sits on another text or on a foreign shape**: a label goes right of its shape, left of it,
-inside its bar, or on rows of its own under it (`lines`, `label_y`) — and it is always read as
+inside its bar, or on rows of its own under it (`lines`, `label_y`) — there its first line
+stands JUST UNDER the ink of its shape's row (the tallest shape a row holds, 3 pt of air, the
+label's halo: `label_drop`), never a row pitch of empty slide below it, and it does not move
+on rows too small for that — and it is always read as
 ITS shape's: on the Compare slide it is placed by the CURRENT shape and never beside or under the
 PRIOR ghost (a side of the row that the ghost ends is not taken; between ghost and shape only
 when the gap holds it clear of the ghost and the move's connector clears it), and a row that
