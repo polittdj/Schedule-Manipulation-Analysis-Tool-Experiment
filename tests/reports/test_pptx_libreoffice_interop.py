@@ -760,15 +760,16 @@ def _repacked(data: bytes, edit: Callable[[str, bytes], bytes | None]) -> bytes:
 
 def _without_record(data: bytes) -> bytes:
     """What a re-save that does not carry the custom XML part hands back: the part, its
-    properties, its relationships, its content-type Override and the presentation's relationship
-    to it, all gone. Written for LibreOffice's package as well as this writer's."""
+    properties, its relationships, its content-type Override and the relationship that points at
+    it, all gone — from this writer's package, which relates the part from the presentation, and
+    from LibreOffice's, which relates it from the package root (measured on 24.2 and 26.2)."""
 
     def edit(name: str, blob: bytes) -> bytes | None:
         if name.startswith("customXml/"):
             return None
         if name == "[Content_Types].xml":
             return re.sub(rb'<Override PartName="/customXml/[^>]*/>', b"", blob)
-        if name == "ppt/_rels/presentation.xml.rels":
+        if name.endswith(".rels"):
             return re.sub(rb"<Relationship [^>]*customXml[^>]*/>", b"", blob)
         return blob
 
