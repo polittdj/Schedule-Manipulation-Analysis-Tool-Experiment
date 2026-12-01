@@ -1282,6 +1282,29 @@ def a_swimlane_that_starts_a_slide_with_room_before_it() -> tuple[dict[str, Any]
     return timeline(plan=plan), TIMELINE_ASK
 
 
+@red("parts_broken")
+def a_later_swimlane_ahead_of_a_continued_one() -> tuple[dict[str, Any], DeckExpect]:
+    # first-fit: Dallas put back above the part of Crew Life that continues from slide 1
+    plan = [[("A", 0, 12), ("B", 0, 20)], [("C", 0, 12), ("B", 20, 20)]]
+    return timeline(plan=plan), TIMELINE_ASK
+
+
+@red("link_half_shown")
+def a_link_drawn_whole_on_a_slide_that_holds_neither_end() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    deck["slides"][0]["links"].append(deck["slides"][1]["links"].pop(1))
+    return _both(deck)
+
+
+@red("counts_not_once")
+def a_box_that_says_it_counts_and_carries_other_counts() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    box = deck["slides"][0]["summaries"][1]
+    assert box["lines"][1] == COUNTS["B"]
+    box["lines"][1] = "unchanged 30 \u00b7 slipped 6"
+    return _both(deck)
+
+
 def test_every_deck_rule_has_a_twin() -> None:
     """No rule without a deck that is red by it. The five that need the PLANNER, and the one
     that needs a PAINTER, have their own tests below."""
@@ -1630,6 +1653,19 @@ def test_mutation_a_year_with_no_label_is_named_and_ruling_six_names_its_tiers()
     lay = _years(slide(), lambda _i: False)
     (fault,) = oracle.faults(lay, expect=ASK, also=("year_label_missing",))
     assert fault.detail == "none of the 60 years is labelled: every k-th is, never none"
+    # 100 years, 7.1 pt a band: three bands hold a label (21.3 pt) with less than 6 pt to spare,
+    # so "one year in four" is not named as too sparse — and a step that is now 3, now 4, is
+    assert (
+        oracle.faults(
+            _years(slide(), lambda i: i % 3 == 0, n=100), expect=ASK, also=decks.SLIDE_RULES
+        )
+        == []
+    )
+    lay = _years(slide(), lambda i: i % 7 in (0, 3), n=100)
+    (fault,) = oracle.faults(lay, expect=ASK, also=("year_label_missing",))
+    assert (
+        fault.detail == "the labelled years stand [3, 4] bands apart: every k-th year is ONE step"
+    )
     # 40 years on this chart are 17.7 pt a band — still narrower than the label: k = 2
     lay = _years(slide(), lambda i: i % 2 == 0, n=40)
     assert oracle.faults(lay, expect=ASK, also=("year_label_missing",)) == []
@@ -1879,6 +1915,39 @@ def test_a_deck_slides_header_is_judged_against_the_edge_its_deck_states() -> No
     # a header line that REACHES a mark is text on text
     lay.update(title_lines=[title], title_y=24.0, sub_y=35.0)
     assert [f.kind for f in oracle.faults(lay, expect=long)] == ["text_on_text"]
+
+
+def test_the_header_of_every_slide_is_held_to_the_widest_mark_of_the_whole_deck() -> None:
+    """D4: the header is fitted ONCE per deck. Slide 1's own widest mark is "Continues on slide
+    2" (84 pt); the deck's is slide 2's "Continued from slide 1" (92.4 pt). A title line that
+    breaks before a word which would pass the DECK's edge (839.6) and not slide 1's own (848)
+    is forced on every slide — judged per slide it would be named on slide 1."""
+    words = ["Program", "review"]
+    while oracle._fits(" ".join([*words, "schedule"]), 15.0, oracle.TITLE_SET, 825.6):
+        words.append("of" if len(words) % 2 else "integrated")
+    head, title = " ".join(words), " ".join([*words, "schedule"])
+    filler = ""
+    while not oracle._fits(f"{head}{filler} schedule", 15.0, oracle.TITLE_SET, 834.0 - 0.2):
+        words.pop()
+        head = " ".join(words)
+    while oracle._fits(f"{head}{filler}i schedule", 15.0, oracle.TITLE_SET, 834.0 - 0.2):
+        filler += "i"
+    head, title = f"{head}{filler}", f"{head}{filler} schedule"
+    assert not oracle._fits(title, 15.0, oracle.TITLE_SET, 825.6)  # past the deck's edge
+    assert oracle._fits(title, 15.0, oracle.TITLE_SET, 834.0)  # inside slide 1's own
+    deck = clean()
+    for lay in deck["slides"][:2]:
+        lay.update(title=title, title_lines=[head, "schedule"], title_y=14.0, sub_y=46.0)
+    ask = dataclasses.replace(expect(), title=title)
+    assert decks.judge(deck, ask) == []
+    # and a break nothing forces is named on the slide it is on, through the deck
+    deck = clean()
+    lines = ["Prior a.xlsx \u2192 current b.xlsx \u00b7", "prepared 2026-11-30"]
+    deck["slides"][1]["subtitle_lines"] = lines
+    deck["slides"][1]["deck_marks"][1]["y"] = 46.0
+    (fault,) = decks.judge(deck, expect())
+    assert (fault.slide, fault.kind, fault.where) == (2, "header_short_of_edge", "subtitle")
+    assert "(to x 839.6)" in fault.detail
 
 
 def test_a_deck_mark_and_a_key_line_are_texts_of_the_slide() -> None:

@@ -76,12 +76,12 @@ FLOORS only, NAME_FLOOR = NAME_MIN = 7.0), dumped the same way (73.7 s): **103 n
 slides** (17 T + 27 C). DIFFERS from the attack's 72 names on 41 slides (its variant also floored the title ladder and is
 not reproducible here; mine is the four edits above; no rule was tuned to either number).
 - 20:04 checkpoint d5ca4027 (the slide rules + the red-first table), pushed.
-- 20:04–20:22 `tests/reports/deck_oracle.py` (first cut, 42 kinds) and `tests/reports/test_onepager_deck.py` (the
+- 20:04–20:19 `tests/reports/deck_oracle.py` (first cut, 42 kinds) and `tests/reports/test_onepager_deck.py` (the
   hand-built deck: 3 swimlanes, 64 rows, two list slides + a change-log slide, a split swimlane, a crossing link as two
   numbered stubs + key lines, a whole link, a link not shown with its note; a registry of red twins by kind; a small
   next-fit planner written from the contract's arithmetic for the minimal-count twins).
   FIRST RUN: the clean deck GREEN at once; 101 passed, 17 failed, 1 skipped (the S2b skip line) - WIP, being worked.
-- 20:19 WIP checkpoint 397735c8 (pushed). 20:19–20:31 the 17 failing twins closed, each by what the oracle SAID (no rule
+- 20:19 WIP checkpoint 397735c8 (pushed). 20:19–20:23 the 17 failing twins closed, each by what the oracle SAID (no rule
   was loosened to pass a twin): 9 twins named more than one rule and now say so (`also=`), 4 were my own wrong
   arithmetic (the small planner sends a swimlane that fits an empty slide to the next slide whole, so 6.0 pt is three
   slides; a "one row free" plan that was two slides wasteful elsewhere - the oracle was right both times), 4 were
@@ -89,3 +89,20 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
   swimlane). ONE oracle change: `word_broken_needlessly` names a word broken twice ONCE.
   `python -m pytest tests/reports/test_onepager_deck.py -q` -> **119 passed, 1 skipped in 12.2 s** (the skip is the ONE
   line `pytest.skip("LODESTAR 2.3: deleted by S2b when the planner states its ladder (LABEL_LADDER)")`).
+- 20:23 checkpoint fd64f8e6 (pushed): the deck twins green. Then 5 more twins (first-fit order, a whole link on a
+  slide that holds neither end, a box whose stated counts are other counts, the header held to the widest mark of the
+  WHOLE deck, the year rule's regularity where it alone speaks): `pytest tests/reports/test_onepager_deck.py`
+  -> 123 passed, 1 skipped in 12.3 s.
+- 20:26 the MUTATION run started (scratch tree `build23/S0b/tree_mut`, `probes/mutants.py`: 128 mutants, one at a time).
+- 20:26–20:32 `docs/STATE/lodestar-2.3-build/check_instruments.py` and its proof in a SCRATCH CLONE
+  (`probes/prove_check_instruments.sh <repo> build23/S0b/clone`, log `out/check_instruments_proof.txt`):
+  **19 cases, 19 as expected** - RED (exit 1, the commit named with its lines): a builder edits a rule; deletes the
+  skip line AND the assertion under it; ADDS a skip line; a LEAD-checkpoint of a builder's edit; an O stage only
+  mentioned in the subject ("S2b: S0b: ..."); a look-alike ("S0bx:"); an added line that begins "++"; an instrument
+  file deleted; a merge with an edit of its own. GREEN (exit 0): the real history (12 commits since d70eb7d8, 9 change an
+  instrument, all O); a builder deleting ONE skip line; S0c; an arbiter; LEAD-checkpoint(S0c); non-instrument files; a
+  merge taking one side whole; a clean merge of two O edits to one file; a clean merge of a skip deletion with an O
+  edit. Exit 2: a range that cannot be read. Two defects of my first cut found by the proof and fixed: a diff line
+  "+++ ..." was taken for a header (an added line beginning "++" went unseen), and a clean merge of two branches that
+  both touch one instrument was a false violation (now judged against git's own merge of the parents:
+  `git merge-tree --write-tree`, which writes unreferenced objects only).
