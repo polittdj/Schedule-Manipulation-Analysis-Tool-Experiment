@@ -362,6 +362,36 @@ def test_mutation_a_painter_that_sets_the_title_as_one_run_is_named(browser: Any
     assert any("('title', 0)" in line and "painted" in line for line in painted.problems)
 
 
+def test_mutation_a_painter_that_centres_the_year_label_in_its_band_is_named(browser: Any) -> None:
+    """MUTATION: the year label painted in the middle of its band whatever the layout says
+    (``years[].label_x``), as it was — on a pair of the population whose data date stands
+    4.5 pt from the middle of 2026: the layout moved that label aside and no longer breaks the
+    line there, so the label is painted under the marker's triangle. (Review of 2026-12-01,
+    V2's F3.)"""
+    patch = {
+        _SLIDE_JS: (
+            "if (b.label_x !== null && b.label_x !== undefined) svg.appendChild("
+            'el("text", { x: b.label_x, y: L.year_y0 + 8.5,',
+            'if (b.x1 - b.x0 > 18) svg.appendChild(el("text", { x: (b.x0 + b.x1) / 2, '
+            "y: L.year_y0 + 8.5,",
+        )
+    }
+    case = pop.compare_cases()[20]
+    with _served(browser, case.today) as (srv, page):
+        layout = _open(srv, page, case)
+        assert _report(_measure(page, layout)) == []
+    moved = [b for b in layout["years"] if b["label_x"] != (b["x0"] + b["x1"]) / 2]
+    assert [b["label"] for b in moved] == ["2026"]
+    with _served(browser, case.today, patch=patch) as (srv, page):
+        layout = _open(srv, page, case)
+        found = _kinds(_measure(page, layout))
+    # under the triangle AND under the line (no gap is declared where the label should not be)
+    assert sorted(found) == ["marker_on_text", "today_line_on_text"]
+    assert all(
+        len(hits) == 1 and "year:" in hits[0] and "'2026'" in hits[0] for hits in found.values()
+    )
+
+
 def test_mutation_a_wider_face_is_named_by_the_squeeze_count_and_held_by_the_backstop(
     browser: Any,
 ) -> None:

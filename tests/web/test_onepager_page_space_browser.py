@@ -355,6 +355,38 @@ def test_mutation_a_page_that_sets_the_title_as_one_run_is_named(
     assert [(role, n) for role, n, _text in painted.squeezed] == [("title", 0)]
 
 
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_mutation_a_page_that_centres_the_year_label_in_its_band_is_named(
+    browser: Any, served: tuple[str, SessionState], tmp_path: Path, kind: str
+) -> None:
+    """MUTATION: the page paints the year label in the middle of its band whatever the layout
+    says (``years[].label_x``), as it was. On a slide whose data date stands in the middle of a
+    year the layout moved that label aside and no longer breaks the line there — the label is
+    painted under the data-date line's head. (Review of 2026-12-01, V2's F3; the oracle judges
+    LODESTAR's triangle there, and one layout serves every painter.)"""
+    # two slides of the population whose data date stands under 5 pt from a year's middle
+    case = pop.compare_cases()[20] if kind == "compare" else pop.timeline_cases()[62]
+    name = "onepager_compare.js" if kind == "compare" else "onepager.js"
+    script = (
+        name,
+        "if (b.label_x !== null && b.label_x !== undefined) svg.appendChild("
+        'el("text", { x: b.label_x, y: L.year_y0 + 9,',
+        'if (b.x1 - b.x0 > 18) svg.appendChild(el("text", { x: (b.x0 + b.x1) / 2, '
+        "y: L.year_y0 + 9,",
+    )
+    page, layout, _errors = _open(browser, served, case, tmp_path)
+    assert _report(_measure(page, layout)) == []
+    page.close()
+    moved = [b for b in layout["years"] if b["label_x"] != (b["x0"] + b["x1"]) / 2]
+    assert len(moved) == 1
+    page, layout, _errors = _open(browser, served, case, tmp_path, script=script)
+    found = [f for f in painters.judged(_measure(page, layout))]
+    page.close()
+    # under the marker's head AND under the line (no gap is declared where the label should not be)
+    assert sorted(f.kind for f in found) == ["marker_on_text", "today_line_on_text"]
+    assert all("year:" in f.detail and repr(moved[0]["label"]) in f.detail for f in found)
+
+
 def test_mutation_without_the_backstop_a_wider_face_leaves_its_cells(
     browser: Any, served: tuple[str, SessionState], tmp_path: Path
 ) -> None:
