@@ -1136,21 +1136,36 @@ def test_mutation_a_16_9_slide_that_only_says_it_is_11x17_is_named() -> None:
 def test_mutation_content_that_does_not_end_16_pt_inside_the_page_is_named() -> None:
     """R2, on the field that IS the content's edge: a Compare's ``summary_x1``, a Timeline's
     ``x1``."""
-    lay = clean()  # the whole content moved 10 pt left: chart, column and boxes, still in step
+    lay = clean()  # the whole content moved 10 pt left: scale, chart, column and boxes in step
     lay.update(x1=811.0, summary_x0=816.0, summary_x1=934.0)
+    lay["years"][0]["x1"] = 811.0
     for box in lay["summaries"]:
         box.update(x0=816.0, x1=934.0)
     (found,) = faults(lay, expect=EXPECT)
     assert (found.kind, found.where) == ("content_right", "summary_x1")
     assert found.detail == "summary_x1 is 934.0: on a page 960 wide the content ends 944.0"
-    lay = clean_timeline()
-    lay["x1"] = 930.0
+    lay = clean_timeline()  # the chart and its scale 14 pt short of the edge
+    lay["x1"] = lay["years"][0]["x1"] = 930.0
     (found,) = faults(lay, expect=EXPECT)
     assert (found.kind, found.where) == ("content_right", "x1")
-    lay["x1"] = 950.0  # past the edge is not the page's content edge either
+    lay["x1"] = lay["years"][0]["x1"] = 950.0  # past the edge is not the content's edge either
     assert kinds(lay) == {"content_right"}
-    lay["x1"] = 944.04  # float dust is not a zone
+    lay["x1"] = lay["years"][0]["x1"] = 944.04  # float dust is not a zone
     assert faults(lay) == []
+    # the FIELD right and the DRAWING not: a chart stated to the page's edge whose time scale
+    # still ends where the 16:9 chart ends — what a field alone could never show
+    lay = clean_11x17()
+    lay["years"][0]["x1"] = 821.0
+    (found,) = faults(lay, expect=EXPECT_11X17)
+    assert (found.kind, found.where) == ("content_right", "years")
+    assert found.detail == (
+        "the time scale's bands end 821.0; the chart is stated to end 1085.0 (x1)"
+    )
+    lay["years"] = [
+        {"x0": 112.0, "x1": 600.0, "label": "2027", "shade": 0},
+        {"x0": 600.0, "x1": 1085.0, "label": "2028", "shade": 1},
+    ]
+    assert faults(lay, expect=EXPECT_11X17) == []  # the LAST band's end is the scale's
     # the 16:9 content edge left on the 11 x 17 page: chart, column and boxes where they were
     lay = clean_11x17()
     lay.update(x1=821.0, summary_x0=826.0, summary_x1=944.0)
@@ -1176,8 +1191,9 @@ def test_mutation_a_chart_that_does_not_meet_the_summary_column_is_named() -> No
         box["x0"] = 829.0
     (found,) = faults(lay, expect=EXPECT)
     assert found.kind == "chart_meets_summary" and "8.0 pt apart and 115.0 wide" in found.detail
-    lay = clean()  # the chart running INTO the column
+    lay = clean()  # the chart (and its scale) running INTO the column
     lay["x1"] = 830.0
+    lay["years"][0]["x1"] = 830.0
     assert kinds(lay, expect=EXPECT) == {"chart_meets_summary"}
     # a BOX that is not in the column the layout states (a box built with the other page's
     # edges while the fields moved): named by box

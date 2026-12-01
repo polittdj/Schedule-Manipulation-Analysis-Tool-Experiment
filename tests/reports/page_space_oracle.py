@@ -100,7 +100,9 @@ that:
     (:attr:`Expect.page`). The only rule that needs the ask: a Compare that stayed 960 x 540
     is a correct 16:9 slide, and wrong only because 11 x 17 was asked for.
   - ``content_right`` (R2) — the content ends ``w - 16``: a Compare's ``summary_x1``, a
-    Timeline's ``x1``.
+    Timeline's ``x1``. And the chart that field states is the chart that is DRAWN: the time
+    scale's year bands end exactly at ``x1`` (a field is what the layout says; the bands are
+    where every painter draws the scale).
   - ``chart_meets_summary`` (R3) — on a Compare the CHANGE SUMMARY column is 118 pt wide and
     stands 5 pt right of the chart (a chart that stops short leaves a dead band between
     them), and every box of the column spans exactly that column.
@@ -448,6 +450,8 @@ class Scene:
     #: ``(summary_x0, summary_x1)`` — ``None`` on a Timeline
     chart_x1: float = 0.0
     summary_x: tuple[float, float] | None = None
+    #: where the time scale's year bands END as drawn (``None``: the layout has no band)
+    scale_x1: float | None = None
     #: where the swimlanes end (``lanes_y1``)
     lanes_y1: float = 0.0
     #: the lowest ink of the legend's text as the MODEL places it (``None``: no entry)
@@ -635,6 +639,7 @@ def scene(
     # ── the timescale ──
     for band in _get(lay, "years", ()) or ():
         x0, x1 = _num(band, "x0", 0.0), _num(band, "x1", 0.0)
+        sc.scale_x1 = x1 if sc.scale_x1 is None else max(sc.scale_x1, x1)
         at = _get(band, "label_x", _ABSENT)
         if at is _ABSENT:  # a layout from before the field: the painters' own old rule
             at = (x0 + x1) / 2 if x1 - x0 > YEAR_MIN_BAND else None
@@ -1270,6 +1275,9 @@ def _page_faults(sc: Scene, out: list[Fault]) -> None:
     if abs(edge - right) > EPS:
         detail = f"{name} is {edge:.1f}: on a page {sc.w:g} wide the content ends {right:.1f}"
         out.append(Fault("content_right", name, detail))
+    if sc.scale_x1 is not None and abs(sc.scale_x1 - sc.chart_x1) > EPS:
+        detail = f"the time scale's bands end {sc.scale_x1:.1f}; the chart is stated to end"
+        out.append(Fault("content_right", "years", f"{detail} {sc.chart_x1:.1f} (x1)"))
     if sc.summary_x is not None:
         x0, x1 = sc.summary_x
         gap, width = x0 - sc.chart_x1, x1 - x0
