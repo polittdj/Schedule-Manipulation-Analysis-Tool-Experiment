@@ -314,6 +314,33 @@ def test_mutation_a_slide_that_hands_the_router_no_names_is_caught(
     assert bad, "the oracle must see routes off the README when the names are not handed over"
 
 
+def test_mutation_a_label_on_rows_of_its_own_not_handed_over_as_a_name_is_caught(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Teeth for :func:`_marks` (2026-12-01): Compare seed 22 carries labels on rows of their own
+    between a link's two rows. Handed to the router WITHOUT their names (each line is an obstacle
+    with no shape, ``x0 > x1``), a column is stood behind one — and this oracle, which reads the
+    label where it is painted, names that link."""
+
+    def seed_22() -> CompareLayout:
+        (_timeline, (_what, lay, _n)) = _slides(range(22, 23), (3, 40), 6)
+        assert isinstance(lay, CompareLayout)
+        return lay
+
+    clean = seed_22()
+    assert sum(1 for p in clean.items if p.lines) >= 1 and _off_readme(clean) == []
+    monkeypatch.setattr(
+        opc,
+        "Obstacle",
+        lambda key, y, x0, x1, names=(): links_mod.Obstacle(
+            key, y, x0, x1, () if x0 > x1 else names
+        ),
+    )
+    bad = _off_readme(seed_22())
+    assert len(bad) == 2, bad
+    assert bad[0].startswith("Eng \u00b7 Item 7 (9/26/26) \u2192 Eng \u00b7 Item 4 (2/23/26) (SF)")
+
+
 def _pulled_in_across() -> tuple[Any, list[Link]]:
     """Probe was 9/1-10/31 and is now 2/1-3/1: its ghost and its move arrow (10/31 back to 3/1)
     span 2/1-10/31 in the row between A (above) and Z (the next swimlane, starting 11/1). An

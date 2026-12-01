@@ -1,0 +1,492 @@
+"""Whose label is it — a label never stands beside or under the PRIOR ghost (ADR-0545).
+
+Review of 2026-12-01, two findings the page-space population passed with ZERO faults, because no
+box touched another:
+
+* F1 — the operator's own six rows: "Boots 2 (5/15/28)" set END-anchored 3 pt left of the ghost
+  diamond (where the item WAS, 3/28/28), its solid diamond 55 pt further on. The label states
+  the current date beside the shape standing at the prior one;
+* F2 — "Short one (11/1/27)" on a row of its own, set under its GHOST and on the row where
+  another item's ghost, diamond and connector stood: it read as that item's label, 540 pt from
+  the diamond it names.
+
+The lead's rulings, which this module pins rule by rule (the independent oracle's two classes,
+``label_not_by_own_shape`` and ``label_row_shared``, hold the whole seeded population to them in
+``test_onepager_page_space.py``):
+
+1. a side of the row is the label's only when the row ENDS there with the CURRENT shape;
+2. else BETWEEN the ghost and the current shape, beside the shape, when the gap holds the label
+   clear of the ghost and the move's connector clears it;
+3. else (inside its bar, or) rows of its own UNDER THE CURRENT SHAPE;
+4. a row that holds a label of that kind holds no shape.
+
+Every list is built here in code (synthetic: the reviewer's three probes are the product's own
+template rows moved, and five invented rows). RED FIRST: this module was run against the tree
+the stage started from (7f0b82c3) and its handover note records how each test failed there;
+the load-bearing rules have MUTATION twins at the end (in memory — the tree is never edited).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+from typing import Any
+
+import pytest
+
+from reports import page_space_population as pop
+from reports.page_space_oracle import advisories, by_kind, faults
+from schedule_forensics.reports import onepager as op
+from schedule_forensics.reports import onepager_compare as oc
+
+D = dt.date
+
+# ── the reviewer's three probes ───────────────────────────────────────────────────────────────
+
+#: The product's six template rows as a PRIOR list: id, swimlane, name, start, finish, complete.
+OP6: tuple[pop.Row, ...] = (
+    ("101", "Flight Manifests", "Boots 1", D(2027, 6, 27), D(2027, 6, 27), ""),
+    ("102", "Flight Manifests", "Boots 2", D(2028, 3, 28), D(2028, 3, 28), ""),
+    ("103", "Dallas", "Uncrewed Lander Campaign", D(2027, 4, 20), D(2027, 6, 20), ""),
+    ("104", "Dallas", "CDR", D(2027, 9, 25), D(2027, 9, 25), ""),
+    ("105", "Crew Life", "MET Testing", D(2026, 12, 1), D(2027, 4, 30), "Complete"),
+    ("106", "Crew Life", "MET On-Dock", D(2026, 10, 15), D(2026, 10, 15), "Complete"),
+)
+LONG_LANES = {
+    "Flight Manifests": (
+        "Guidance Navigation and Control Subsystem Qualification and Acceptance Test Campaign Ph"
+    ),
+    "Dallas": "Thermomechanicalmicrogravitycalibrations",
+    "Crew Life": (
+        "INTEGRATED CRYOGENIC PROPELLANT MANAGEMENT AND TRANSFER DEMONSTRATION FOR LUNAR SURFACE"
+    ),
+}
+_N60 = "Propulsion Module Flight Unit Acceptance Vibration And Thermal Vacuum"
+GHOSTCROSS_PRIOR: tuple[pop.Row, ...] = (
+    ("1", "Alpha", f"{_N60} A", D(2027, 1, 5), D(2027, 3, 1), ""),
+    ("2", "Alpha", f"{_N60} B", D(2027, 3, 1), D(2027, 6, 1), ""),
+    ("3", "Beta", f"{_N60} C", D(2027, 6, 1), D(2027, 6, 1), ""),
+    ("4", "Beta", f"{_N60} D", D(2027, 12, 20), D(2027, 12, 20), ""),
+    ("5", "Beta", "Short one", D(2027, 2, 1), D(2027, 2, 1), ""),
+    ("6", "Gamma", f"{_N60} E", D(2027, 2, 1), D(2027, 11, 1), ""),
+)
+GHOSTCROSS_CURRENT: tuple[pop.Row, ...] = (
+    ("1", "Alpha", f"{_N60} A", D(2027, 1, 5), D(2027, 12, 20), ""),
+    ("2", "Alpha", f"{_N60} B", D(2027, 1, 5), D(2027, 12, 20), ""),
+    ("3", "Beta", f"{_N60} C", D(2027, 12, 20), D(2027, 12, 20), ""),
+    ("4", "Beta", f"{_N60} D", D(2027, 1, 5), D(2027, 1, 5), ""),
+    ("5", "Beta", "Short one", D(2027, 11, 1), D(2027, 11, 1), ""),
+    ("6", "Gamma", f"{_N60} E", D(2027, 3, 1), D(2027, 12, 20), ""),
+)
+
+
+def _op6_current(prior: tuple[pop.Row, ...]) -> tuple[pop.Row, ...]:
+    """The current list: the CDR renamed and slipped, MET Testing 30 days late, Boots 2 seven
+    weeks late — and the sheet in reverse order."""
+    rows = [list(r) for r in prior]
+    rows[3][2], rows[3][3], rows[3][4] = "Critical Design Review", D(2027, 11, 10), D(2027, 11, 10)
+    rows[4][4] = D(2027, 5, 30)
+    rows[1][3] = rows[1][4] = D(2028, 5, 15)
+    return tuple((r[0], r[1], r[2], r[3], r[4], r[5]) for r in rows[::-1])
+
+
+def _relane(rows: tuple[pop.Row, ...], names: dict[str, str]) -> tuple[pop.Row, ...]:
+    return tuple((r[0], names[r[1]], *r[2:]) for r in rows)
+
+
+def _slide(
+    ident: str, today: dt.date, prior: tuple[pop.Row, ...], rows: tuple[pop.Row, ...]
+) -> Any:
+    """The Compare slide of a pair, through the real intake and the page's own layout."""
+    files = ("prior.xlsx", "current.xlsx")
+    lay, expect = pop.build(pop.Case(ident, "compare", (), today, files, rows, prior))
+    assert faults(lay, expect=expect) == [], ident
+    return lay
+
+
+def _op6() -> Any:
+    return _slide("review-op6", D(2027, 5, 15), OP6, _op6_current(OP6))
+
+
+def _op6long() -> Any:
+    prior = _relane(OP6, LONG_LANES)
+    return _slide("review-op6long", D(2027, 5, 15), prior, _op6_current(prior))
+
+
+def _ghostcross() -> Any:
+    return _slide("review-ghostcross", D(2027, 6, 28), GHOSTCROSS_PRIOR, GHOSTCROSS_CURRENT)
+
+
+def _named(lay: Any, name: str) -> Any:
+    return next(p for p in lay.items if p.name.startswith(name) or p.name.endswith(name))
+
+
+def _box(p: Any) -> tuple[float, float]:
+    """The label's x-extent as the layout reserved it."""
+    x0 = p.label_x - p.label_w if p.label_anchor == "end" else p.label_x
+    return x0, x0 + p.label_w
+
+
+def _tips(x: float, size: float) -> tuple[float, float]:
+    return x - size / 2, x + size / 2
+
+
+def test_review_f1_boots_2_stands_under_its_own_diamond_not_left_of_its_ghost() -> None:
+    lay = _op6()
+    p = _named(lay, "Boots 2")
+    ghost, now = _tips(p.ghost_x0, p.ghost_ms), _tips(p.x0, p.ms)
+    assert ghost[1] < now[0], "the ghost stands left of the solid diamond, the two apart"
+    # no room right of the solid diamond, and the row's left end is the GHOST's: not the label's
+    assert now[1] + op.LABEL_GAP + p.label_w > lay.x1 + 1
+    # the gap between the two is too small for it: rows of its own, held to the chart's edge —
+    # under the solid diamond (it was END-anchored at 729.9, 3 pt left of the ghost's tip)
+    assert now[0] - ghost[1] < p.label_w
+    assert p.lines == ["Boots 2 (5/15/28)"] and p.label_anchor == "start"
+    assert p.label_y == pytest.approx(p.y + lay.row_h)
+    x0, x1 = _box(p)
+    assert x1 == pytest.approx(lay.x1 - 1) and x0 < now[0] < x1
+    # nothing else of the slide moved off its shape: the slipped CDR still reads to the RIGHT of
+    # its solid diamond (the row ends there with the current shape)
+    cdr = _named(lay, "Critical Design Review")
+    assert cdr.ghost_x0 < cdr.x0 and not cdr.lines and cdr.label_anchor == "start"
+    assert cdr.label_x == pytest.approx(cdr.x0 + cdr.ms / 2 + op.LABEL_GAP)
+
+
+def test_review_f1_the_cdr_leaves_its_ghosts_side_when_the_name_column_is_wide() -> None:
+    lay = _op6long()
+    assert lay.x0 > 150, "the long swimlane names widen the name column"
+    for name, label in (
+        ("Critical Design Review", "Critical Design Review (11/10/27)"),
+        ("Boots 2", "Boots 2 (5/15/28)"),
+    ):
+        p = _named(lay, name)
+        now = _tips(p.x0, p.ms)
+        assert p.lines == [label] and p.label_anchor == "start", name
+        x0, x1 = _box(p)
+        assert x0 <= now[0] + 1e-6 and x1 > now[0], name  # under the solid diamond
+    cdr = _named(lay, "Critical Design Review")
+    assert cdr.label_x == pytest.approx(cdr.x0 - cdr.ms / 2)  # it starts where the diamond does
+
+
+def test_review_f2_short_one_stands_beside_its_own_diamond_on_its_own_row() -> None:
+    lay = _ghostcross()
+    p = _named(lay, "Short one")
+    ghost, now = _tips(p.ghost_x0, p.ghost_ms), _tips(p.x0, p.ms)
+    # BETWEEN its ghost (February) and its diamond (November), 3 pt left of the diamond — it was
+    # on a row of its own under the ghost, on the row of item C's ghost, diamond and connector
+    assert not p.lines and p.label_y == pytest.approx(p.y) and p.label_anchor == "end"
+    assert p.label_x == pytest.approx(now[0] - op.LABEL_GAP)
+    x0, _x1 = _box(p)
+    assert x0 - ghost[1] >= max(op.GHOST_CLEAR, lay.label_pt)
+    # the connector above it clears the label and its halo
+    assert p.arrow_x0 < x0 and p.arrow_x1 > p.label_x
+    assert p.y - p.arrow_y - oc.MOVE_W / 2 >= (op.TEXT_UP + op.LABEL_HALO) * lay.label_pt
+    assert by_kind(a for a in advisories(lay) if "connector" in a.detail) == {}
+    # item D was pulled in to the chart's LEFT edge: its label reads right of its solid diamond,
+    # in the gap, the ghost far to the right
+    d = _named(lay, " D")
+    assert d.ghost_x0 > d.x0 and not d.lines and d.label_anchor == "start"
+    # (its diamond is drawn narrower at the chart's edge than the slide's size it is packed at)
+    assert d.ms < lay.ms and d.label_x == pytest.approx(d.x0 + lay.ms / 2 + op.LABEL_GAP)
+    assert d.ghost_x0 - d.ghost_ms / 2 - _box(d)[1] >= max(op.GHOST_CLEAR, lay.label_pt)
+    # item E's bar moved right, its ghost starts 54 pt left of it: the label on rows of its own
+    # is held to the chart's edge UNDER THE BAR (it started at the ghost's left end)
+    e = _named(lay, " E")
+    assert e.ghost_x0 < e.x0 - 50 and e.lines and _box(e)[0] > e.ghost_x0 + 30
+    assert _box(e)[1] == pytest.approx(lay.x1 - 1)
+
+
+def _label_rows(lay: Any) -> dict[tuple[int, int], list[str]]:
+    """``{(swimlane, row): [names]}`` — the rows that hold a label on rows of its own."""
+    out: dict[tuple[int, int], list[str]] = {}
+    for p in lay.items:
+        if p.lines:
+            span = op.rows_below(len(p.lines), lay.label_pt, lay.row_h)
+            for j in range(1, span + 1):
+                out.setdefault((p.lane, p.row + j), []).append(p.name)
+    return out
+
+
+@pytest.mark.parametrize("slide", ["ghostcross", "timeline-031", "timeline-081", "compare-008"])
+def test_review_f2_a_row_that_holds_a_label_holds_no_shape(slide: str) -> None:
+    """The two Timeline slides and the first Compare slide of the seeded population on which a
+    label shared its row with another item's shape, and the reviewer's probe."""
+    if slide == "ghostcross":
+        lay = _ghostcross()
+    else:
+        kind, index = slide.split("-")
+        cases = pop.timeline_cases() if kind == "timeline" else pop.compare_cases()
+        lay, expect = pop.build(cases[int(index)])
+        assert faults(lay, expect=expect) == []
+    rows = _label_rows(lay)
+    assert rows, "the slide carries a label on rows of its own"
+    shapes = {(p.lane, p.row) for p in lay.items}
+    assert not shapes & set(rows), sorted(shapes & set(rows))
+
+
+# ── place_label, rule by rule ─────────────────────────────────────────────────────────────────
+
+CHART = (100.0, 800.0)
+PT = 10.0
+
+
+def _w(label: str) -> float:
+    return op.label_width(label, PT)
+
+
+def test_a_row_of_one_shape_is_placed_as_it_always_was() -> None:
+    """``own`` not given (the Timeline; a NEW or REMOVED row): right, then left."""
+    label = "Gate review (3/1/27)"
+    right = op.place_label(label, 290.0, 310.0, None, CHART, PT)
+    assert (right.anchor, right.x, right.lines) == ("start", 313.0, ())
+    left = op.place_label(label, 770.0, 790.0, None, CHART, PT)
+    assert (left.anchor, left.x) == ("end", 767.0)
+    assert op.place_label(label, 290.0, 310.0, None, CHART, PT, own=(290.0, 310.0)) == right
+
+
+def test_a_side_the_ghost_ends_is_not_the_labels() -> None:
+    label = "Gate review (3/1/27)"
+    w = _w(label)
+    # slipped: ghost 500..520, solid diamond 770..790 — no room right; left is the GHOST's side
+    was = op.place_label(label, 500.0, 790.0, None, CHART, PT)
+    assert (was.anchor, was.x) == ("end", 497.0), "what the slide did: left of the ghost"
+    now = op.place_label(label, 500.0, 790.0, None, CHART, PT, own=(770.0, 790.0))
+    assert now.lines == (label,) and now.below is not None
+    assert now.below == pytest.approx((799.0 - w, 799.0))  # under the solid diamond, in the chart
+    # pulled in: solid diamond 290..310, ghost 500..520 — there IS room right of the ghost
+    was = op.place_label(label, 290.0, 520.0, None, CHART, PT)
+    assert (was.anchor, was.x) == ("start", 523.0)
+    now = op.place_label(label, 290.0, 520.0, None, CHART, PT, own=(290.0, 310.0))
+    assert (now.anchor, now.x, now.lines) == ("end", 287.0, ())  # left of the solid diamond
+    # a ghost bar's tail past the solid bar's end is the ghost's side too (a pulled-in finish)
+    bar = (290.0, 340.0)
+    now = op.place_label(label, 290.0, 400.0, bar, CHART, PT, own=bar)
+    assert (now.anchor, now.x) == ("end", 287.0)
+    # ... and where both end together the solid shape is drawn over the ghost: its side
+    now = op.place_label(label, 250.0, 340.0, bar, CHART, PT, own=bar)
+    assert (now.anchor, now.x) == ("start", 343.0)
+
+
+def test_between_the_ghost_and_the_shape_when_the_gap_holds_it_clear_of_the_ghost() -> None:
+    label = "Gate review (3/1/27)"
+    w = _w(label)
+    own, row = (770.0, 790.0), (400.0, 790.0)  # ghost 400..420, the gap 420..770
+    spot = op.place_label(label, *row, None, CHART, PT, own=own, gap=(420.0, 770.0))
+    assert (spot.anchor, spot.x, spot.lines, spot.inside) == ("end", 767.0, (), False)
+    assert (spot.ext0, spot.ext1) == row, "the row's extent is still ghost to shape"
+    # the gap must hold it an em (and never under GHOST_CLEAR) clear of the ghost
+    need = op.LABEL_GAP + w + max(op.GHOST_CLEAR, PT)
+    tight = (770.0 - need + 0.01, 770.0)
+    assert op.place_label(label, *row, None, CHART, PT, own=own, gap=tight).lines == (label,)
+    exact = (770.0 - need, 770.0)
+    assert op.place_label(label, *row, None, CHART, PT, own=own, gap=exact).anchor == "end"
+    assert op.GHOST_CLEAR == 2 * op.LABEL_GAP
+    edge = (780.0, 800.0)  # at 3.4 pt the em is under GHOST_CLEAR: the 6 pt hold
+    small = op.place_label("Go", 700.0, 800.0, None, CHART, 3.4, own=edge, gap=(765.0, 780.0))
+    assert small.anchor == "end" and 4.0 < small.width < 5.0
+    assert 777.0 - small.width - 765.0 >= op.GHOST_CLEAR > 3.4
+    near = op.place_label("Go", 700.0, 800.0, None, CHART, 3.4, own=edge, gap=(767.0, 780.0))
+    assert near.lines == ("Go",), "5.5 pt clear of the ghost is not enough"
+    # no gap handed over (they touch, or the connector would cross a label): rows of its own
+    assert op.place_label(label, *row, None, CHART, PT, own=own).lines == (label,)
+    # the mirror: a diamond pulled in to the chart's left edge, its ghost to the right
+    own, row = (100.0, 120.0), (100.0, 520.0)
+    spot = op.place_label(label, *row, None, CHART, PT, own=own, gap=(120.0, 500.0))
+    assert (spot.anchor, spot.x, spot.lines) == ("start", 123.0, ())
+    # a complete item's check stands between the label and the solid shape
+    spot = op.place_label(label, *row, None, CHART, PT, own=own, gap=(120.0, 500.0), done_r=5.0)
+    assert spot.done_x == pytest.approx(128.0) and spot.x == pytest.approx(123.0 + 10.0 + 1.5)
+
+
+def test_rows_of_its_own_start_under_the_current_shape() -> None:
+    label = "A label too long for either side of its shape, and for the gap (3/1/27 \u2013 9/1/27)"
+    w = _w(label)
+    assert 300 < w < 500
+    # ghost bar 150..300, solid bar 400..460: under the solid bar (it started at the ghost, 150)
+    spot = op.place_label(label, 150.0, 460.0, (400.0, 460.0), CHART, PT, own=(400.0, 460.0))
+    assert spot.lines == (label,) and spot.below == pytest.approx((400.0, 400.0 + w))
+    wide = (700.0, 760.0)  # near the chart's right edge the edge holds it: still under the bar
+    spot = op.place_label(label, 150.0, 760.0, wide, CHART, PT, own=wide)
+    assert spot.lines == (label,) and spot.below == pytest.approx((799.0 - w, 799.0))
+    assert spot.below[0] < 700.0 < spot.below[1]
+    short = "Short (3/1/27 \u2013 9/1/27)"
+    spot = op.place_label(short, 150.0, 800.0, (790.0, 800.0), CHART, PT, own=(790.0, 800.0))
+    assert spot.lines == (short,) and spot.below is not None
+    assert spot.below[1] == pytest.approx(799.0)  # the chart's edge holds it, still under the bar
+    spot = op.place_label(label, 150.0, 460.0, (200.0, 460.0), CHART, PT, own=(200.0, 460.0))
+    assert spot.lines == (label,) and spot.below is not None
+    assert spot.below[0] == pytest.approx(200.0)  # where the solid bar starts
+
+
+def test_a_label_is_not_set_inside_a_bar_across_a_connector_lowered_onto_it() -> None:
+    label = "Fits its bar (3/1/27)"
+    bar = (300.0, 795.0)  # no room right; the ghost 250..500 ends the row's left
+    free = op.place_label(label, 250.0, 795.0, bar, CHART, PT, own=bar)
+    assert free.inside and free.x == pytest.approx(302.0)
+    crossed = op.place_label(label, 250.0, 795.0, bar, CHART, PT, own=bar, shaft=(350.0, 795.0))
+    assert not crossed.inside and crossed.lines == (label,)
+    beyond = op.place_label(label, 250.0, 795.0, bar, CHART, PT, own=bar, shaft=(600.0, 795.0))
+    assert beyond.inside, "a connector that starts past the label's end is not across it"
+
+
+def test_the_check_of_a_label_not_beside_its_shape_stands_by_the_current_shape() -> None:
+    label = "A label too long for either side of its shape, and for the gap (3/1/27 \u2013 9/1/27)"
+    kw: dict[str, Any] = {"done_r": 5.0}
+    # the row's right end is the ghost's tail (a pulled-in bar), its left end the solid bar's
+    bar = (300.0, 400.0)
+    was = op.place_label(label, 300.0, 460.0, None, CHART, PT, **kw)
+    assert was.done_x == pytest.approx(468.0), "what the slide did: after the ghost's tail"
+    now = op.place_label(label, 300.0, 460.0, bar, CHART, PT, own=bar, **kw)
+    assert now.lines and now.done_x == pytest.approx(292.0)  # left of the solid bar
+    # neither end is the solid shape's, the gap holds a check: in the gap, beside the shape
+    own = (300.0, 320.0)
+    now = op.place_label(label, 150.0, 520.0, None, CHART, PT, own=own, gap=(320.0, 500.0), **kw)
+    assert now.lines and now.done_x == pytest.approx(328.0)
+    # no better place: at the row's end, as before (never dropped, never on the shape for this)
+    now = op.place_label(label, 150.0, 520.0, None, CHART, PT, own=own, **kw)
+    assert now.lines and now.done_x == pytest.approx(528.0)
+
+
+def test_a_shape_is_never_packed_onto_a_label_row_nor_a_label_onto_a_shape_row() -> None:
+    def spot(ext: tuple[float, float], below: tuple[float, float] | None = None) -> op.LabelSpot:
+        lines = ("x",) if below else ()
+        return op.LabelSpot("start", ext[0], ext[0], ext[1], False, None, 0.0, 10.0, lines, below)
+
+    row_end: list[float] = []
+    label_rows: set[int] = set()
+
+    def take(ext: tuple[float, float], below: tuple[float, float] | None = None) -> int:
+        return op.take_row(row_end, label_rows, spot(ext, below), 10.0, 20.0)
+
+    assert take((100.0, 150.0)) == 0
+    assert take((100.0, 150.0)) == 1  # the same span: the next row
+    # a label on a row of its own, its shape free on row 0 and its text free on row 1 beside
+    # ANOTHER item's shape: first-fit read only each row's rightmost extent and set it there
+    # (review F2). Row 1 holds a shape, so the label's row is a new one — and its shape's row 1
+    assert take((300.0, 350.0), (300.0, 400.0)) == 1
+    assert label_rows == {2} and row_end == [150.0, 350.0, 400.0]
+    assert take((500.0, 700.0)) == 0
+    assert take((420.0, 520.0)) == 1
+    # a shape wholly right of that label is NOT packed onto the label's row (it was): row 3
+    assert take((510.0, 515.0)) == 3
+    assert label_rows == {2} and row_end[2] == 400.0
+    # two labels on rows of their own may share a label row, each under its own shape
+    assert take((720.0, 760.0), (720.0, 790.0)) == 1
+    assert label_rows == {2} and row_end[2] == 790.0
+    # ... but not where the first one's text is: the next free pair of rows
+    assert take((765.0, 780.0), (765.0, 795.0)) == 3
+    assert label_rows == {2, 4} and len(row_end) == 5
+    assert all(math.isfinite(e) for e in row_end)
+
+
+def test_a_diamond_is_packed_as_wide_as_it_is_drawn() -> None:
+    """On rows under ~10 pt a diamond is drawn at the 3-pt minimum (never over its row's reach)
+    and was packed at its nominal ``ms_w / 2`` — up to 1.9 pt nearer the label before it than
+    the packing's 4-pt gap, nearer than that label's own shape."""
+    assert op.diamond_reserve(24.8, 40.0, 14.0) == 12.4  # a roomy row: its own size
+    assert op.diamond_reserve(3.8, 6.1, 4.1) == op.MS_OVERHANG  # the minimum is the larger
+    tiny = op.diamond_reserve(2.2, 3.6, 3.4)
+    assert tiny == pytest.approx(op.row_reach(3.6, 3.4)) and 1.1 < tiny < op.MS_OVERHANG
+    for case in (pop.timeline_cases()[233], pop.compare_cases()[215]):  # the two slides it bit
+        lay, expect = pop.build(case)
+        assert faults(lay, expect=expect) == [], case.ident
+        reserve = op.diamond_reserve(lay.ms, min(lay.row_h, op.GLYPH_MAX), lay.label_pt)
+        drawn = [p.ms for p in lay.items if p.milestone and p.x0 is not None]
+        assert drawn and max(drawn) <= 2 * reserve + 1e-9, case.ident
+        assert lay.ms < 2 * op.MS_OVERHANG, "a slide whose diamonds are drawn at the minimum"
+
+
+# ── mutation twins: each rule broken in memory, and named ─────────────────────────────────────
+
+
+def test_mutation_the_ghosts_side_taken_again_is_named_by_the_oracle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = op.place_label
+
+    def ghost_blind(*args: Any, **kw: Any) -> op.LabelSpot:
+        kw.pop("own", None), kw.pop("gap", None)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(oc, "place_label", ghost_blind)
+    files = ("prior.xlsx", "current.xlsx")
+    case = pop.Case("twin-op6", "compare", (), D(2027, 5, 15), files, _op6_current(OP6), OP6)
+    found = faults(pop.build(case)[0])
+    assert [f.kind for f in found] == ["label_not_by_own_shape"]
+    assert "'Boots 2 (5/15/28)'" in found[0].detail
+    assert "3.0 pt from its own PRIOR ghost" in found[0].detail
+    case = pop.Case(
+        "twin-ghostcross",
+        "compare",
+        (),
+        D(2027, 6, 28),
+        files,
+        GHOSTCROSS_CURRENT,
+        GHOSTCROSS_PRIOR,
+    )
+    found = faults(pop.build(case)[0])
+    short = [f for f in found if "'Short one (11/1/27)'" in f.detail]
+    assert [f.kind for f in short] == ["label_not_by_own_shape"]
+    assert "it stands under its PRIOR ghost" in short[0].detail
+
+
+@pytest.mark.parametrize("slide", ["timeline-031", "timeline-081", "compare-008"])
+def test_mutation_label_rows_not_remembered_are_named_by_the_oracle(
+    monkeypatch: pytest.MonkeyPatch, slide: str
+) -> None:
+    def first_fit(row_end: list[float], _rows: set[int], spot: op.LabelSpot, *args: Any) -> int:
+        """The rule as it stood before the review: the rows' rightmost extents alone."""
+        span = op.rows_below(len(spot.lines), *args) if spot.below is not None else 0
+        row = 0
+        while not (
+            (row >= len(row_end) or row_end[row] + 4 <= spot.ext0)
+            and all(
+                row + j >= len(row_end) or row_end[row + j] + 4 <= spot.below[0]
+                for j in range(1, span + 1)
+                if spot.below is not None
+            )
+        ):
+            row += 1
+        row_end.extend([-math.inf] * (row + span + 1 - len(row_end)))
+        row_end[row] = spot.ext1
+        for j in range(1, span + 1):
+            assert spot.below is not None
+            row_end[row + j] = spot.below[1]
+        return row
+
+    monkeypatch.setattr(op, "take_row", first_fit)
+    monkeypatch.setattr(oc, "take_row", first_fit)
+    kind, index = slide.split("-")
+    cases = pop.timeline_cases() if kind == "timeline" else pop.compare_cases()
+    found = by_kind(faults(pop.build(cases[int(index)])[0]))
+    assert found.get("label_row_shared", 0) >= 1, found
+
+
+def test_mutation_a_label_under_a_low_connector_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gap is handed over only where the move's connector clears a label and its halo. With
+    that check off, a slide of 3.4-pt labels sets one between ghost and shape UNDER the line."""
+    case = pop.compare_cases()[212]
+
+    def crossed() -> list[str]:
+        own = [a for a in advisories(pop.build(case)[0]) if a.kind == "label_on_own_glyph"]
+        return [a.where for a in own if " on connector of " in a.detail]
+
+    assert crossed() == []
+    monkeypatch.setattr(oc, "LABEL_HALO", -10.0)
+    assert crossed() == ["item:31"]
+
+
+@pytest.mark.parametrize("slide", ["timeline-233", "compare-215"])
+def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_by_the_oracle(
+    monkeypatch: pytest.MonkeyPatch, slide: str
+) -> None:
+    nominal = lambda ms_w, row_h, label_pt: ms_w / 2  # noqa: E731
+    monkeypatch.setattr(op, "diamond_reserve", nominal)
+    monkeypatch.setattr(oc, "diamond_reserve", nominal)
+    kind, index = slide.split("-")
+    cases = pop.timeline_cases() if kind == "timeline" else pop.compare_cases()
+    found = faults(pop.build(cases[int(index)])[0])
+    assert found and {f.kind for f in found} == {"label_not_by_own_shape"}
+    assert all("from the diamond of item:" in f.detail for f in found)
