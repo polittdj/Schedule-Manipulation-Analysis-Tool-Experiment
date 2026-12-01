@@ -12,9 +12,9 @@ happen again. **Run these before the first edit:**
 
 ```bash
 git fetch --unshallow origin; git fetch --prune origin && git remote set-head origin -a
-git log --oneline -1 origin/main && git rev-list --count origin/main   # expect f9b2a466 (#734) or later, 833+
+git log --oneline -1 origin/main && git rev-list --count origin/main   # expect 88fd0cf8 (#735) or later, 834+
 ls -d src app 2>&1; ls .github/workflows; grep -n '^version' pyproject.toml
-ls docs/adr | sort | tail -1                                          # expect 0545 or higher (0544 on a `main` that has not merged ADR-0545)
+ls docs/adr | sort | tail -1                                          # expect 0546 or higher (0545 on a `main` that has not merged ADR-0546)
 ```
 
 **If a prompt's facts disagree with those outputs, the TREE wins and the prompt is suspect — report it
@@ -26,7 +26,20 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A sixth feature pull request beside the campaign (2026-11-30 – 12-01, ADR-0545 — LODESTAR 2.2)
+## A seventh pull request beside the campaign (2026-12-01 (b), ADR-0546 — LibreOffice said by version, LODESTAR 2.2.1)
+
+ADR-0546 closes ADR-0545's open item 18: the studio's Restore help and `lodestar/README.md` said LibreOffice's
+export "keeps the record and drops the alt text" — the measurement of 24.2; 26.2 keeps both. Both now carry one
+sentence (`web/lodestar_studio.LIBREOFFICE_MEASURED`) whose versions
+`tests/lodestar/test_lodestar_surface_uid.py` reads from the pins of
+`tests/reports/test_pptx_libreoffice_interop.py`; LODESTAR is **2.2.1** (the operator's ruling: changed bytes, a
+new number), the package **1.0.301**. It is a draft pull request of `claude/brave-babbage-9b376k` (from `main` @
+`88fd0cf8`); `HANDOFF.md`'s top section says where it stands. Until it merges, `main` expects ADR **0545** /
+version **1.0.300**; once it merges, ADR **0546** / **1.0.301** — read which off `main`'s TREE. **If you measure
+another LibreOffice** (CI's image moves again, or the container's does): move the interop pin's bound FIRST, then
+let the copy census name every place the sentence must change; never edit the sentence to match a guess.
+
+## A sixth feature pull request beside the campaign (2026-11-30 – 12-01, ADR-0545 — LODESTAR 2.2) — MERGED
 
 ADR-0545 (LODESTAR 2.2, the operator's four asks of 2026-11-30: the template gains a **Unique ID** column after
 column A and two lists are matched by it whatever the row order, a renamed or moved task drawn once under its
@@ -34,24 +47,21 @@ current name and logged; swimlane names are never abbreviated; every activity sh
 variance moved from the labels into the CHANGE SUMMARY boxes and a Change log; and nothing leaves the slide or
 lies on anything else — proved by an oracle the layout's author did not write,
 `tests/reports/page_space_oracle.py`, on 324 + 324 seeded slides and on what each of the five painters drew —
-v1.0.300, LODESTAR 2.2.0, archive 54 members) was BUILT, reviewed, fixed and gated on
-`claude/lodestar-app-updates-q4xos3` (from `main` @ `f9b2a466`, #734). **When this file was written it was not
-merged and no pull request was open.** Until it merges, `main` still expects ADR **0544** / version **1.0.299**;
-once it merges, ADR **0545** / **1.0.300**. Read which of the two is true off `main`'s TREE
+v1.0.300, LODESTAR 2.2.0, archive 54 members) was pull request #735 of `claude/lodestar-app-updates-q4xos3`,
+**squash-merged as `88fd0cf8`** (2026-12-01 13:28:53Z; squash tree `3089d725` identical to the green head
+`74ecd144`). `main`'s own CI run #2059 and installer-smoke #858 are green in every job (the `browser` job on
+Ubuntu 26.04 / LibreOffice 26.2.7.3). Read what is on `main` off its TREE
 (`git ls-tree --name-only origin/main docs/adr/ | tail -1`), never off a push or a sentence: the rulings commit
 of 2026-10-02 was pushed to a branch whose pull request (#733) had already been squash-merged and reached `main`
 only as #734.
 
-If it is not on `main` yet, it comes first: (1) confirm the packaging step ran — `python -m pytest
-tests/installer -q` green and `python tools/lodestar/build_lodestar.py --check` current (the wheel and the nine
-installers are rebuilt LAST; `src/` must not change after them); (2) the draft pull request — open it only if
-none is open, steward it to green, the OPERATOR merges; (3) put before the operator the six readings ADR-0545
-flags (**F1** the variance run off the labels · **F2** one date on a milestone · **F3** the two-date label on the
-Timeline slide too · **F4** rows left off by name at capacity · **F5** logic-link lines exempt from "no overlap"
-· **F6** the legend drops its swimlane colour chips before a row is left off), the header price (a Unique-ID
-list must not head its task column with a date word), R3 (open by decision) and the ADR's D8 list — and change
-none of them without a ruling. Verify, do not trust: render the Compare slide from the operator's six-row
-template in Chromium and LOOK at it (`render-verify`), and run `tests/reports/test_onepager_page_space.py`.
+**Still the operator's, and merging #735 ruled on none of it:** the six readings ADR-0545 flags (**F1** the
+variance run off the labels · **F2** one date on a milestone · **F3** the two-date label on the Timeline slide
+too · **F4** rows left off by name at capacity · **F5** logic-link lines exempt from "no overlap" · **F6** the
+legend drops its swimlane colour chips before a row is left off), the header price (a Unique-ID list must not
+head its task column with a date word), R3 (open by decision) and the ADR's D8 list — change none of them
+without a ruling. Verify, do not trust: render the Compare slide from the operator's six-row template in
+Chromium and LOOK at it (`render-verify`), and run `tests/reports/test_onepager_page_space.py`.
 UNVERIFIED in every build session so far: real PowerPoint (the new notes parts; Calibri's baseline), Acrobat,
 Windows / macOS, real Calibri.
 
@@ -193,8 +203,8 @@ carries the 24 rows of the 2026-08-27 register still open at `6bc3138b` unchange
 
 ## Next
 
-**Before the campaign's list:** if ADR-0545 (LODESTAR 2.2) is not on `main`, finish its pull request first — the
-section "A sixth feature pull request" above says how. It changes nothing in the list below.
+**Before the campaign's list:** if ADR-0546 (LODESTAR 2.2.1) is not on `main`, finish its pull request first —
+the section "A seventh pull request" above says where it stands. It changes nothing in the list below.
 
 1. **Check the operator's answers first** — `docs/STATE/AUDIT-2026-09-23-OPERATOR-ASKS.md` (edited answers) and
    this session's chat (pasted answers). Fifteen asks, each live one with a default: ASK-04 is withdrawn; ASK-08 was
@@ -265,6 +275,11 @@ kickoff.
 
 ## What's done — do NOT re-open
 
+**LODESTAR 2.2.1 (ADR-0546):** the LibreOffice sentence is settled — one constant, the README held to it, its
+versions read from the interop pins, and a census of everything the studio and the README say of LibreOffice.
+Do not re-word it without a new MEASUREMENT (move the pin first; the census then names the places). LODESTAR's
+own version moves whenever the archive's bytes do (the operator's ruling of 2026-12-01).
+
 **LODESTAR 2.2 (ADR-0545):** the review's 21 findings are settled — 18 FIXED with a red-first test and a
 mutation twin each (an independent re-check re-ran every probe and mutated every fix: each mutant red by name),
 2 SAID rather than removed (a stripped deck rebuilds the PRIOR ids from the CURRENT list's; a file name cut at
@@ -319,6 +334,11 @@ flag half (ADR-0527), R-13 (ADR-0528).
 
 ## Measured-false / deliberately held — do NOT re-chase
 
+(ADR-0546, the LibreOffice sentence:) **re-deriving the 2.1 mutant's fine print** (it QUOTES 2.1 — the task's
+"three assertions" were two and that mutant) · **"alt text is a property every editor keeps"** (refuted:
+LibreOffice 24.2 leaves no `descr` at all, the Title's included) · **an unversioned "LibreOffice keeps the
+record"** (true of the two versions measured, and now said so) · **a restart as lost work** (the fifth: the
+tree, the scratchpad and the installs survive; processes do not).
 (ADR-0545, LODESTAR 2.2:) **reading a Unique-ID column by content with no header** (DROPPED by the plan attack: it
 fired on 72 lists 2.1 draws) · **a slide-wide label cap** (REFUTED: not monotone, 501 labels still fit no side) ·
 **the lead's guard "a column-C heading that also names a task is not a date heading"** (WITHDRAWN by its author:
@@ -410,6 +430,14 @@ which -a ruff; python3 -m ruff --version         # 0.16.9 via python3 -m ruff in
   chip. **The container restarted three times in 72 minutes, once with no test running:** never run `tests/web`
   as one process (S5a's eight chunks of ≤ 37 files took 2,171 s; the whole suite as 17 chunks 3,951 s), tee each
   chunk to its own file, and push a checkpoint after every self-contained step.
+* **The 2026-12-01 (b) container (ADR-0546's):** 4 CPUs, 15 GB; Python 3.13.18 only. The clone arrives shallow
+  AND bare: `schedule_forensics`, bandit, build and playwright are not installed until
+  `python -m pip install -e ".[dev]" build playwright` has run. ruff 0.16.10 via `python -m ruff` (0.16.9 first
+  on PATH); mypy 2.3.1; bandit 1.9.4; node 22.23.5; LibreOffice **24.2.7.2 with Impress**
+  (`soffice --headless --convert-to pptx` measures a re-save here); poppler's `pdftotext`; the `pdfdetach`
+  shim again. One worker restart (14:48Z, uptime 0 min after): files survived, processes did not. Measured
+  there: `tests/lodestar` 331 s, `tests/reports` 172 s, `tests/audit` 110 s, `tests/guards` 46 s,
+  `tests/installer` 3 s.
 * **Session 6's container:** 4 CPUs, 15 GB, TZ UTC; Python 3.11.15 and 3.13.12 (`/usr/bin/python3.13`); `uv` 0.8.17;
   ruff 0.16.9 via `python3 -m ruff`; OpenJDK 21.0.10; node 22.22.2; playwright chromium-1194; `flock`. The 3.13 venv
   carries no playwright, so the Chromium-gated `tests/audit/test_audit_20260923_ui.py` SKIPS there (CI's browser job
@@ -446,6 +474,12 @@ which -a ruff; python3 -m ruff --version         # 0.16.9 via python3 -m ruff in
 
 ## Traps this campaign paid for, by name
 
+**(2026-12-01 (b), ADR-0546 — the LibreOffice sentence)** A sentence that reports a measurement is a pin nobody
+tests: build its expectation from the instrument's pin · version every clause, not only the one that broke · a
+program and a test typed from the same guess agree and are both wrong (swap all three and only the instrument's
+own rule goes red) · a count in a prompt is testimony ("three assertions" were two and a mutant), and so is your
+own red-first prediction — run the red, then describe it · a version label is a claim about bytes: ask before
+packaging · a stop hook asking for a push does not outrank "gate before the push".
 **(2026-12-01, ADR-0545 — LODESTAR 2.2, a feature session)** "Landed" is read off `main`'s tree, not off a push
 (#733 / #734) · uncommitted work in a running stage is at risk — notes first, a pushed checkpoint per step, a
 long suite in chunks · an oracle with zero faults passed 1,112 labels standing beside the wrong shape: adjacency
@@ -523,5 +557,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0545. Version
-1.0.300. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0546. Version
+1.0.301. Schema 2.17.0.
