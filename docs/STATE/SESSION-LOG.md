@@ -20467,7 +20467,9 @@ commit, not a rebase. The resolution:
   271 all passed inside the chunks. The 11: 4 installer wheel-lockstep (the packaging stage's), 2 version pins
   (HANDOFF and the kickoff prompt — closed by the documents commit), 2 `pdfdetach` (the container's shim;
   identical on a fresh archive of `main`), `test_r10_performance_contract…[jarvis]` and the caption-browser
-  pair (container fonts; identical on `main`'s tree; in no CI job). NOT measured: the coverage gates,
+  pair (container fonts; identical on `main`'s tree; **corrected by the lead at close-out — "in no CI job" was
+  false:** CI's `browser` job runs every module `tools/browser_modules.py` finds, both among them, and was green
+  on `main`'s head `f9b2a466`; this branch's own run is the verdict). NOT measured: the coverage gates,
   pip-audit, Python 3.13, the `floor` job, the installer smoke.
 - **Re-derived pins, on purpose, each with a dated comment:** the template header (six cells); the wrong record
   format (3); the archive's members 53 → 54; labels with two dates; the delta pins re-aimed at the CHANGE

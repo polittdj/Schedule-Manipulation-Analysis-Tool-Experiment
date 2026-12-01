@@ -328,7 +328,8 @@ after its start cells) · **"the 2.1 reading wins when it draws more rows"** (me
 neither built nor ruled) · **breaking a twin tie on the id** (a coin flip the log would print as a fact — a tie is
 DUPLICATE NAME) · **the caption-browser pair, `test_r10_performance_contract…[jarvis]` and the two `pdfdetach`
 tests as this branch's reds** (each fails identically on a fresh archive of `main` in the build container:
-substituted fonts and a `pdfdetach` shim; none runs in a CI job with the tools to fail) · **a test as the cause
+substituted fonts and a `pdfdetach` shim; CI's `browser` job DOES run the two browser modules and was green on
+`main`'s head, so on this branch the pull request's own `browser` run is the verdict) · **a test as the cause
 of the container restarts** (the third came with none running).
 (Session 8, ADR-0542:) **the download file name for a Latin-1 key** (REFUTED: Chromium takes it from the URL path) · **`cpm.py:2563` as a CPM-034 sibling** (REFUTED: unreachable by any floor but SNET / FNET-with-date; wrap or delete it in U51) · **`HonorConstraints=0`** (HELD-BY ADR-0322 §2, screened again) · **the corpus's manual milestone UID 6150** (HELD-BY ADR-0505) · **the night-shift 22:00 project start normalised to 00:00** (HELD-BY ADR-0310 §5 / ADR-0028; the note is served) · the constructed negatives: the engine exact on F-24X7's 74 hand rows, 113 served surfaces per file identical to the control, `Estimated` and 13 inert header options inert, F-ROLE's 17 covered sites and the corpus's 0 boundary needs.
 (Session 7, ADR-0538:) **LD-A** — a started task losing its actual start under ignore_leveling (REFUTED: kept, ADR-0391's

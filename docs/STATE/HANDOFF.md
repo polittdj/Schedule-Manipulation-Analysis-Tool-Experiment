@@ -6,15 +6,13 @@
 > are carried UNCHANGED in the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; this session
 > touched none (`tests/audit` is byte-identical to `main`'s).
 
-STATUS (current) — **ADR-0545 is BUILT, reviewed, fixed and gated ON THE BRANCH. It is NOT merged, and no pull
-request was open when this section was written** (the API listed no open pull request at 2026-12-01 ~10:35Z —
-check before opening one). Highest ADR on disk **0545**. Version **1.0.300**; LODESTAR **2.2.0**
-(`lodestar/LODESTAR.pyz` **54 members**, rebuilt at `d8b22de4`). **The wheel and the nine installers are rebuilt
-LAST, by the packaging step that follows this section** — until it has run, the four embedded-wheel tests in
-`tests/installer` are red (the installers embed 1.0.299): if they are red when you read this, that step did not
-finish; do session-close §6 and re-run `python tools/lodestar/build_lodestar.py --check`. Whether the work is on
-`main` is read off `main`'s TREE (`git ls-tree --name-only origin/main docs/adr/ | tail -1`), never off this
-sentence.
+STATUS (current) — **ADR-0545 is BUILT, reviewed, fixed, gated and PACKAGED ON THE BRANCH. It is NOT merged.**
+The lead opens the draft pull request for `claude/lodestar-app-updates-q4xos3` right after the commit that
+carries this sentence — find it through the API by its head branch; the OPERATOR merges. Highest ADR on disk
+**0545**. Version **1.0.300**; LODESTAR **2.2.0** (`lodestar/LODESTAR.pyz` **54 members**, rebuilt at
+`d8b22de4`). **The wheel and the nine installers were rebuilt LAST, at `d29a3738`** (`tests/installer` 75
+passed, 0 skipped, after `git fetch --unshallow`). Whether the work is on `main` is read off `main`'s TREE
+(`git ls-tree --name-only origin/main docs/adr/ | tail -1`), never off this sentence.
 QC-1 / QC-2 / QC-3 bind every session.
 
 ## What ADR-0545 did (operator request 2026-11-30, four asks — both programs, one layout, five painters)
@@ -43,10 +41,12 @@ QC-1 / QC-2 / QC-3 bind every session.
 `ruff check .` 0 · `ruff format --check .` 0 (1,449 files) · `mypy src/` 0 (190 files) · `bandit` exit 0 ·
 `node --check` 69 / 69. **7,921 tests = 7,796 passed · 11 failed · 8 skipped · 106 xfailed** (a SUM of chunks;
 `tests/web` 2,828 = 2,822 · 3 · 3). The parity marker's 271 all passed inside the chunks. The 11 reds: 4
-installer wheel-lockstep (the packaging step's) · 2 version pins (closed by this section and the kickoff
-prompt) · 2 `pdfdetach` (this container's `pdfdetach` is a shim; identical on `main`) · `test_r10_…[jarvis]`
-and `test_onepager_caption_browser` [3] / [40] (container fonts; identical on `main`'s tree; no CI job runs
-them). NOT measured: the coverage gates, pip-audit, Python 3.13, the `floor` job, the installer smoke.
+installer wheel-lockstep (closed by the packaging step) · 2 version pins (closed by this section and the
+kickoff prompt) · 2 `pdfdetach` (this container's `pdfdetach` is a shim; identical on `main`) ·
+`test_r10_…[jarvis]` and `test_onepager_caption_browser` [3] / [40] (container fonts; identical on `main`'s
+tree HERE — but CI's `browser` job DOES run both modules, and was green on `main`'s head: this branch's own
+`browser` run is the verdict). NOT measured: the coverage gates, pip-audit, Python 3.13, the `floor` job, the
+installer smoke.
 
 ## For the operator — six readings to rule on, and two things to know
 
@@ -68,8 +68,8 @@ them). NOT measured: the coverage gates, pip-audit, Python 3.13, the `floor` job
 - **UNVERIFIED:** real PowerPoint (nothing built here was opened in it — the Calibri baseline, the new notes
   parts; the 2026-10-02 verification was of a 2.1 deck) · Acrobat · Windows / macOS · real Calibri / Segoe UI ·
   Excel-authored id cells · the CI-only legs · the cause of the container restarts.
-- **Open:** the user docs (`lodestar/README.md`, USER-GUIDE §12c) are true and SILENT on the fix stages' rules
-  (ADR-0545, open item 14) · a Unique-ID-headed 2.1 list under a start column with NO date heading is still
+- **Open:** the user docs (`lodestar/README.md`, USER-GUIDE §12c) are true and SILENT on most of the fix
+  stages' rules (ADR-0545, open item 14; the header price IS in both) · a Unique-ID-headed 2.1 list under a start column with NO date heading is still
   read by column C's content (123 of 6,000 fuzz sheets differ from 2.1's items; counted in the ADR) · a stripped
   deck rebuilds the prior ids from the current ones (said) · a file name cut at 120 characters carries no mark
   on the slide · CI does not measure the exports (the render module skips without poppler / LibreOffice).
@@ -95,9 +95,9 @@ them). NOT measured: the coverage gates, pip-audit, Python 3.13, the `floor` job
 
 ## Next
 
-1. Confirm the packaging step ran (`python -m pytest tests/installer -q`), then the draft pull request for
-   `claude/lodestar-app-updates-q4xos3`: open it if none is open, steward it to green (`installer/**` changes:
-   the full check set), and give the operator F1–F6, the header price, R3 and D8. The OPERATOR merges.
+1. The draft pull request for `claude/lodestar-app-updates-q4xos3`: steward it to green (`installer/**`
+   changes: the full check set — and READ its `browser` job: the caption-browser pair and `test_r10_…[jarvis]`
+   run there), and give the operator F1–F6, the header price, R3 and D8. The OPERATOR merges.
 2. The audit campaign is where the kickoff prompt's resume line says (default next lane: WP-MET); this session
    changed nothing of it.
 

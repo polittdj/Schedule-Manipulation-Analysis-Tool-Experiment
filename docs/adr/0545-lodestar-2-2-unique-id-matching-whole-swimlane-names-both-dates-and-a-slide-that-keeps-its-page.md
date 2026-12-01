@@ -371,8 +371,19 @@ The 11 reds, none a failure of this branch and none "fixed" by loosening anythin
 | `test_r10_performance_contract…[jarvis]` | `[20, 19]`: two toolbar glyphs fall back to two fonts one pixel apart at 11 px; identical on `main` | container fonts |
 | `test_onepager_caption_browser` [3], [40] | the caption's FONT BOX 0.522 pt over the band on `/onepager`; the same margin on `main` (its ink is clear) | container fonts |
 
-The three browser reds (the table's last two rows) run in no CI job: the `browser` job runs one module and the
-`test` jobs have no Playwright.
+The three browser reds (the table's last two rows) DO run in CI. (Corrected by the lead at close-out: the gate
+stage wrote "in no CI job", and that was false.) The `browser` job runs every module `tools/browser_modules.py`
+finds — 66 on this tree, `tests/web/test_onepager_caption_browser.py` and
+`tests/web/test_r10_performance_contract.py` among them — and that job was GREEN on `main`'s head `f9b2a466`:
+with the runner's fonts all three pass on `main`, and with this container's fonts they fail on `main`'s tree
+too. Whether they pass on THIS branch is the pull request's own `browser` run to say (UNVERIFIED until it has
+run); the job is not in `check`'s `needs`.
+
+**Packaging (S5c, `d29a3738`; the closing commit `f320b098` has the same tree).** The wheel
+`schedule_forensics-1.0.300` holds 282 package files, byte-equal to `src`'s 282; the nine installers were
+regenerated from it. `tests/installer`: 4 failed / 68 passed / 3 skipped before, 75 passed and 0 skipped after
+(the three converter-pin tests skip in a shallow clone; the clone was unshallowed first).
+`build_lodestar.py --check` says the archive is current.
 
 The documents stage then changed no `src` file and re-ran, on its own tree: `ruff check .` / `ruff format
 --check .` / `mypy src/` / `bandit` all 0; the state-doc guard, the standing-rules guard and `tests/audit` —
@@ -441,9 +452,10 @@ and verified by the stage's own later runs.) No restart came between 01:42Z and 
     its scroll wrapper with an 85-character name — pre-existing, unchanged.
 14. **User docs.** `lodestar/README.md` and `docs/USER-GUIDE.md` §12c were written by S3, before the fixes;
     the fix stages report nothing in them FALSE, and they are SILENT on: placeholder ids; the majority rule
-    and the second reading; the date-heading vocabulary; the tie rule; the matching warning; the box counting
-    left-off rows; the log under a window; the 120-character notice; F6. This ADR is where those rules are
-    written down. `docs/DESIGN-SYSTEM.md` §7c does carry the placement, legend, caption and year-label rules.
+    and the second reading; the tie rule; the matching warning; the box counting left-off rows; the log under
+    a window; the 120-character notice; F6. This ADR is where those rules are written down. (The date-heading
+    rule — the header price — was added to both by the lead at close-out: it is the one a list's author can
+    trip over.) `docs/DESIGN-SYSTEM.md` §7c does carry the placement, legend, caption and year-label rules.
 15. CI does not measure the exports: `tests/reports/test_onepager_painters_render.py` skips where `pdftotext`
     / `soffice` are absent and the workflow names one LibreOffice module by hand — not edited here. The two new
     page-space browser modules add about five minutes to the browser job.
@@ -488,7 +500,7 @@ sentences of open item 14; the CI workflow's export step; the stale skill line.
 - 22 `src` files changed (21 modified, `reports/onepager_metrics.py` added: +5,603 / −1,622 lines); 24 new
   test modules and three test helpers; `tests/` +17,237 lines. `tests/audit` is byte-identical to `main`'s.
 - `lodestar/LODESTAR.pyz` was rebuilt at `d8b22de4` (1,226,272 bytes, 54 members); the wheel and the nine
-  installers are the packaging stage's, LAST.
+  installers were rebuilt LAST, at `d29a3738` (Verification, above).
 - A reader that decides "is this a Unique-ID list" from a heading and a column's content has a boundary, and
   this one is measured against 2.1 rather than argued: 18,000 generated workbooks (6,000 × three seeds), each
   uploaded as a real `.xlsx` to both trees — zero lists that 2.1 drew read as nothing, and the residual where

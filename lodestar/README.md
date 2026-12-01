@@ -139,7 +139,7 @@ One sheet, one row per item, with the header row in row 1:
 | --- | --- |
 | **A** | the swimlane name |
 | **B** | the task's **Unique ID** — the number or code that stays with the task from one list to the next (the schedule's own Unique ID). Row 1's heading for this column — **Unique ID**, UID, ID, Task ID or Activity ID — is what tells LODESTAR the column is there |
-| **C** | the task or milestone name |
+| **C** | the task or milestone name. Head this column **Task** (the template does), or with any word that does not say dates: under a Unique ID heading in column B, a column C whose heading contains Start, Begin, Date, Finish, End, Due, Deadline, When, ECD, ETA, Planned, Plan, Forecast, Actual, Baseline or Target is read as the START column of a list without Unique IDs — and when such a list then reads as nothing, the page names that heading |
 | **D** | the **start** date |
 | **E** | the **finish** date |
 | **F** | complete — a status word: Complete, Completed, Done, Finished, Closed, Yes, X, TRUE, a check mark (✓ ✔ ☑ ✅) or 100% stored as text draws a check. A number is not read as complete (Excel keeps a typed 100% as the number 1); the page names that cell |

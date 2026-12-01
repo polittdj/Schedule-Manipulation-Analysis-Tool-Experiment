@@ -282,7 +282,12 @@ dashboard. Stop it with `Ctrl-C`.
     as text — draws a check; a number is not read as complete, and Excel keeps a typed 100% as the
     number 1, so the page names that cell). The Unique ID is the number or code that stays with a
     task from one list to the next; row 1's column-B heading (Unique ID, UID, ID, Task ID or
-    Activity ID) is what says the column is there, and **Download the template** has it. A row
+    Activity ID) is what says the column is there, and **Download the template** has it. Head
+    column C **Task**, or with any word that does not say dates: under a Unique ID heading in
+    column B, a column C whose heading contains Start, Begin, Date, Finish, End, Due, Deadline,
+    When, ECD, ETA, Planned, Plan, Forecast, Actual, Baseline or Target is read as the start
+    column of a list without Unique IDs, and when such a list then reads as nothing the page
+    names that heading. A row
     whose start and finish are the same day, or that has only one date, is a milestone — except
     that a lone month such as Jan 2027 is drawn across the whole month. A list **without** the
     Unique ID column (A swimlane, B name, C start, D finish, E complete) is still read exactly as
