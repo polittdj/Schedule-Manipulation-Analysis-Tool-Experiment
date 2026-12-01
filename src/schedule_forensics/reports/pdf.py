@@ -21,7 +21,18 @@ widths of both Helvetica faces (and the three Symbol glyphs) are typed in below,
 right-aligned run lands where the layout says, and a run that measures WIDER than the width the
 layout reserved for it (a label's ``label_w``, a summary box, a tag) is squeezed horizontally
 (``Tz``) to that width — the PDF twin of the page's ``textLength`` fit — so no text ever paints
-outside its box (the Change Summary defect the operator reported, 2026-10-01).
+outside its box (the Change Summary defect the operator reported, 2026-10-01). Since ADR-0545
+the squeeze is a BACKSTOP only: the layout sizes every cell for these faces, the boxes here are
+those cells exactly, and a test asserts that no slide of the seeded population needs one.
+
+**The page's space (ADR-0545).** The title and the subtitle are set as the layout fitted them
+(size and lines), a swimlane name takes the lines it needs, a label the layout put on rows of
+its own is painted line by line, the data-date line is broken where it would cross a label
+(``today_gaps``), and the footer's source line is fitted beside the read-me. Rows the slide
+could not hold (``left_off``) are named on a page of their own AFTER the slide — the PDF's
+counterpart of the deck's speaker notes, text any reader shows, prints and searches — and so
+is the legend's having given up its swimlane colour chips to make room (``legend_note``); only
+then does the file have a second page.
 
 **Payload.** With ``payload`` (the LODESTAR session JSON, opaque bytes owned by
 ``reports/session_payload.py``) the PDF carries it as a standard EmbeddedFile named
@@ -41,8 +52,8 @@ import zlib
 from collections.abc import Sequence
 from typing import Any
 
-from schedule_forensics.reports.onepager import Layout
-from schedule_forensics.reports.onepager_compare import CompareLayout
+from schedule_forensics.reports.onepager import Layout, Placed, wrap_lines
+from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 from schedule_forensics.reports.pdf_read import check_xref
 from schedule_forensics.reports.pptx import (
@@ -63,10 +74,22 @@ from schedule_forensics.reports.pptx import (
     _TODAY,
     _WHITE,
     _YEAR_SHADE,
+    FOOT_PT,
     LANE_PALETTE,
     PRODUCT,
     RISK_COLORS,
+    caption_box,
+    compare_read_me,
+    footer_boxes,
+    header_blocks,
+    label_block,
+    lane_name_box,
+    left_off_text,
+    legend_text_box,
+    timeline_read_me,
     tint,
+    today_segments,
+    year_label_box,
 )
 
 #: The page: the slide's own 960 x 540 pt frame (16:9 at 72 dpi — the layouts' unit).
@@ -560,6 +583,24 @@ class _Page:
         delta or a risk's impact in its own colour, squeezed together as one line."""
         self._block(x, y, w, h, [list(runs)], size_pt, align, anchor, glow, name)
 
+    def paragraphs(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        paras: Sequence[Sequence[tuple[str, str, bool]]],
+        size_pt: float,
+        *,
+        align: str = "l",
+        anchor: str = "ctr",
+        glow: bool = False,
+        name: str,
+    ) -> None:
+        """Several lines, each of several runs — the deck writer's ``paragraphs``: a label the
+        layout set on rows of its own (ADR-0545), its impact or delta run after the last."""
+        self._block(x, y, w, h, [list(runs) for runs in paras], size_pt, align, anchor, glow, name)
+
     def stream(self) -> bytes:
         return b"\n".join(self.ops) + b"\n"
 
@@ -585,13 +626,22 @@ def _stream_obj(num: int, dictionary: bytes, data: bytes) -> bytes:
 
 
 def _document(
-    page: _Page, *, title: str, product: str, payload: bytes | None, made: dt.date | None
+    page: _Page,
+    *,
+    title: str,
+    product: str,
+    payload: bytes | None,
+    made: dt.date | None,
+    annex: Sequence[_Page] = (),
 ) -> bytes:
-    """Assemble the one-page file: catalog, pages, page, content, the three fonts, the Info
-    dictionary and — with ``payload`` — the Filespec and EmbeddedFile pair the catalog's
+    """Assemble the file: catalog, pages, the slide's page, its content, the three fonts, the
+    Info dictionary and — with ``payload`` — the Filespec and EmbeddedFile pair the catalog's
     ``/EmbeddedFiles`` name tree points at. Objects are numbered in this fixed order, the xref
     offsets are measured as the bytes are laid down, and the finished table is re-read by the
-    reader's own check before the bytes are returned."""
+    reader's own check before the bytes are returned. ``annex`` (ADR-0545: the rows a slide
+    left off) are pages AFTER the slide, each a page object and its content numbered after
+    everything else — so a file without one is, byte for byte, the one-page file it always
+    was."""
     name = ATTACHMENT_NAME.encode("ascii")
     names = (
         b" /Names << /EmbeddedFiles << /Names [" + _lit(name) + b" 9 0 R] >> >>"
@@ -603,15 +653,16 @@ def _document(
     if made is not None:
         info += b" /CreationDate (D:%04d%02d%02d000000Z)" % (made.year, made.month, made.day)
     info += b" >>"
+    first_annex = 11 if payload is not None else 9
+    kids = b"".join(b" %d 0 R" % (first_annex + 2 * i) for i in range(len(annex)))
+    page_dict = (
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Contents %d 0 R "
+        b"/Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> >>"
+    )
     objs: list[bytes] = [
         _obj(1, b"<< /Type /Catalog /Pages 2 0 R" + names + b" >>"),
-        _obj(2, b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
-        _obj(
-            3,
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Contents 4 0 R "
-            b"/Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> >>"
-            % (int(PAGE_W), int(PAGE_H)),
-        ),
+        _obj(2, b"<< /Type /Pages /Kids [3 0 R" + kids + b"] /Count %d >>" % (1 + len(annex))),
+        _obj(3, page_dict % (int(PAGE_W), int(PAGE_H), 4)),
         _stream_obj(4, b"", page.stream()),
         _obj(
             5,
@@ -646,6 +697,10 @@ def _document(
                 payload,
             )
         )
+    for i, extra in enumerate(annex):
+        num = first_annex + 2 * i
+        objs.append(_obj(num, page_dict % (int(PAGE_W), int(PAGE_H), num + 1)))
+        objs.append(_stream_obj(num + 1, b"", extra.stream()))
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets: list[int] = []
     for body in objs:
@@ -695,13 +750,19 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
         align="ctr",
         name="CUI marking (bottom)",
     )
-    pg.text(
-        lay.lane_col_x0, lay.title_y - 15, 760, 18, [lay.title], 16, _INK, bold=True, name="Title"
-    )
-    if lay.subtitle:
-        sub_w = 900 if isinstance(lay, CompareLayout) else 760
+    # the title and the subtitle as the layout fitted them (ADR-0545): size, lines, baselines
+    for name, lines, pt, y, width, h in header_blocks(lay, right):
+        title = name == "Title"
         pg.text(
-            lay.lane_col_x0, lay.sub_y - 8, sub_w, 10, [lay.subtitle], 7.5, _MUTED, name="Subtitle"
+            lay.lane_col_x0,
+            y,
+            width,
+            h,
+            lines,
+            pt,
+            _INK if title else _MUTED,
+            bold=title,
+            name=name,
         )
     top, bot = lay.year_y0, lay.lanes_y1
     for band in lay.years:
@@ -713,11 +774,12 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
             _YEAR_SHADE[band.shade],
             name=f"Year band {band.label}",
         )
-        if band.x1 - band.x0 > 18:
+        cell = year_label_box(band)
+        if cell is not None:
             pg.text(
-                band.x0,
+                cell[0],
                 top,
-                band.x1 - band.x0,
+                cell[1],
                 lay.year_y1 - top,
                 [band.label],
                 8,
@@ -769,10 +831,7 @@ def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
         )
         pg.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         pg.text(
-            lay.lane_col_x0 + 7,
-            lane.y0,
-            col_w - 8,
-            h,
+            *lane_name_box(lay, lane),
             lane.lines,
             lane.name_pt,
             _INK,
@@ -828,23 +887,36 @@ def _done_badge(pg: _Page, cx: float, cy: float, r: float, *, name: str) -> None
     pg.segment(vx, vy, cx + 0.55 * r, cy - 0.4 * r, _WHITE, w, name=f"Done tick: {name}")
 
 
+def _label(
+    pg: _Page,
+    lay: Layout | CompareLayout,
+    p: Placed | PlacedCompare,
+    extra: tuple[str, str] | None,
+) -> None:
+    """An item's label in the box the deck writer gives it (``label_block``): one run on the
+    item's row, or the layout's lines on rows of their own (ADR-0545) — white and bold inside
+    its bar, haloed outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta)
+    as a bold run after the LAST line. Each line is held to the width the layout reserved."""
+    lines, align, x, y, w, h = label_block(lay, p)
+    ink = _WHITE if p.inside else _INK
+    paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
+    if extra is not None:
+        paras[-1].append((" " + extra[0], extra[1], True))
+    pg.paragraphs(
+        x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
+    )
+
+
 def _today(pg: _Page, lay: Layout | CompareLayout) -> None:
-    """The data-date line and its caption."""
+    """The data-date line — NOT drawn where the layout says it would cross a label, a tag or a
+    timescale label (``today_gaps``, ADR-0545) — and its caption."""
     if lay.today_x is None:
         return
-    pg.vline(lay.today_x, lay.year_y0, lay.lanes_y1, _TODAY, 1.5, name="Data date")
-    at_start = lay.today_label_anchor == "start"
+    for a, b in today_segments(lay):
+        pg.vline(lay.today_x, a, b, _TODAY, 1.5, name="Data date")
+    x, y, w, h, align = caption_box(lay)
     pg.text(
-        lay.today_label_x if at_start else lay.today_label_x - 90,
-        lay.today_label_y - 6,
-        90,
-        8,
-        [lay.today_label],
-        6,
-        _TODAY,
-        bold=True,
-        align="l" if at_start else "r",
-        name="Data date label",
+        x, y, w, h, [lay.today_label], 6, _TODAY, bold=True, align=align, name="Data date label"
     )
 
 
@@ -887,9 +959,84 @@ def _legend_glyph(pg: _Page, kind: str, label: str, x: float, cy: float, color: 
 
 
 def _footer(pg: _Page, lay: Layout | CompareLayout, source: str, right: float, readme: str) -> None:
-    w = 380 if isinstance(lay, CompareLayout) else 300
-    pg.text(lay.lane_col_x0, lay.h - 18, 500, 8, [source], 5.5, _MUTED, name="Source")
-    pg.text(right - w, lay.h - 18, w, 8, [readme], 5.5, _MUTED, align="r", name="Read-me")
+    """The source line, fitted beside the read-me (the deck writer's ``fit_footer``: smaller,
+    then wrapped — it used to be squeezed into a fixed 500 pt), and the read-me."""
+    (lines, pt, x, y, w, h), (rx, ry, rw, rh) = footer_boxes(lay, source, readme, right)
+    pg.text(x, y, w, h, lines, pt, _MUTED, name="Source")
+    pg.text(rx, ry, rw, rh, [readme], FOOT_PT, _MUTED, align="r", name="Read-me")
+
+
+#: The page(s) after the slide (ADR-0545): the rows the slide left off, at this size and line
+#: pitch (in em), between these two heights of the page.
+_ANNEX_PT, _ANNEX_PITCH, _ANNEX_TOP, _ANNEX_BOTTOM = 7.0, 1.3, 34.0, 522.0
+_ANNEX_HEAD = "Rows left off the slide"
+#: ... and its heading when every row is drawn and the page holds only the sentence saying the
+#: legend left out its swimlane colour chips to make that so (``Layout.legend_note``).
+_ANNEX_NOTE_HEAD = "About this slide"
+
+
+def _annex(lay: Layout | CompareLayout, marking: str) -> list[_Page]:
+    """What the slide could not hold, as pages after it — ``[]`` when it holds its whole list
+    with its whole legend. The deck writer's own sentences (``left_off_text``): the first in
+    bold, then one numbered row per line, wrapped at the page's width (nothing is cut), as many
+    pages as they take; every page carries the CUI marking top and bottom, like the slide's.
+    A slide that draws every row but left the swimlane chips out of its legend to do so has
+    the one sentence saying it, under a heading of its own."""
+    text = left_off_text(lay)
+    if not text:
+        return []
+    x, width = lay.lane_col_x0, lay.w - 2 * lay.lane_col_x0
+    rows: list[tuple[str, bool]] = []
+
+    def plain(s: str) -> float:
+        return text_width(s, _ANNEX_PT)
+
+    def heavy(s: str) -> float:
+        return text_width(s, _ANNEX_PT, True)
+
+    for n, entry in enumerate(text):
+        bold = n == 0
+        whole = entry if bold else f"{n}. {entry}"
+        for line in wrap_lines(whole, width, heavy if bold else plain) or []:
+            rows.append((line, bold))
+    pitch = _ANNEX_PT * _ANNEX_PITCH
+    per = max(1, int((_ANNEX_BOTTOM - _ANNEX_TOP) / pitch))
+    count = -(-len(rows) // per)
+    pages: list[_Page] = []
+    for k in range(count):
+        pg = _Page()
+        pg.text(
+            0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)"
+        )
+        pg.text(
+            0,
+            lay.h - 9,
+            lay.w,
+            8,
+            [marking],
+            6,
+            _CUI,
+            bold=True,
+            align="ctr",
+            name="CUI marking (bottom)",
+        )
+        said = _ANNEX_HEAD if lay.left_off else _ANNEX_NOTE_HEAD
+        head = said if count == 1 else f"{said} ({k + 1} of {count})"
+        pg.text(x, 14, width, 14, [head], 10, _INK, bold=True, name="Left off: heading")
+        for i, (line, bold) in enumerate(rows[k * per : (k + 1) * per]):
+            pg.text(
+                x,
+                _ANNEX_TOP + i * pitch,
+                width,
+                pitch,
+                [line],
+                _ANNEX_PT,
+                _INK,
+                bold=bold,
+                name="Left off: row",
+            )
+        pages.append(pg)
+    return pages
 
 
 def render_onepager_pdf(
@@ -911,6 +1058,7 @@ def render_onepager_pdf(
     _frame(pg, lay, marking, lay.x1)
     _lanes(pg, lay)
     _link_shafts(pg, lay.links)  # under every item (ADR-0543)
+    risks_drawn = False
     for p in lay.items:
         hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
         risk = _is_risk(p)
@@ -951,35 +1099,9 @@ def render_onepager_pdf(
             )
         if p.done and p.done_x is not None:
             _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
-        box_w, box_y = p.label_w + 4, p.y - lay.row_h / 2
-        ink = _WHITE if p.inside else _INK
-        runs: list[tuple[str, str, bool]] = [(p.label, ink, bool(p.inside))]
         impact = str(getattr(p, "impact", "") or "") if risk else ""
-        if impact:
-            runs.append((" " + impact, _risk_color(p), True))
-        if p.inside or p.label_anchor == "start":
-            pg.text_runs(
-                p.label_x,
-                box_y,
-                box_w,
-                lay.row_h,
-                runs,
-                lay.label_pt,
-                glow=not p.inside,
-                name=f"Label: {p.name}",
-            )
-        else:
-            pg.text_runs(
-                p.label_x - box_w,
-                box_y,
-                box_w,
-                lay.row_h,
-                runs,
-                lay.label_pt,
-                align="r",
-                glow=True,
-                name=f"Label: {p.name}",
-            )
+        risks_drawn = risks_drawn or risk
+        _label(pg, lay, p, (impact, _risk_color(p)) if impact else None)
     _link_heads(pg, lay.links)  # over every item, under the data-date line (ADR-0543)
     _today(pg, lay)
     pg.hline(lay.lane_col_x0, lay.x1, lay.legend_y0, _LINE, 0.7, name="Legend line")
@@ -992,18 +1114,16 @@ def render_onepager_pdf(
             pg.shape(e.x + 1.5, cy - 3.5, 7, 7, _SYMBOL, prst="diamond", name="Legend: milestone")
         else:
             _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color)
-        pg.text(
-            e.x + 13, e.y - lp - 2, e.w, lp + 4, [e.label], lp, _INK, name=f"Legend text: {e.label}"
-        )
-    _footer(
+        pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
+    _footer(pg, lay, source, lay.x1, timeline_read_me(risks_drawn))
+    return _document(
         pg,
-        lay,
-        source,
-        lay.x1,
-        "Timeline: months and years \u00b7 bars = activities \u00b7 diamonds = milestones \u00b7 "
-        "red line = data date",
+        title=lay.title,
+        product=product,
+        payload=payload,
+        made=made,
+        annex=_annex(lay, marking),
     )
-    return _document(pg, title=lay.title, product=product, payload=payload, made=made)
 
 
 def _tag_color(badge: str) -> str:
@@ -1048,10 +1168,11 @@ def render_onepager_compare_pdf(
             tint(hue, 0.10),
             name=f"Summary: {lay.lanes[box.lane].name}",
         )
+        # the strip's cell: 2.5 pt clear of each edge of its box (the page's own squeeze width)
         pg.text(
             box.x0 + 2.5,
             box.y0,
-            box.x1 - box.x0 - 4,
+            box.x1 - box.x0 - 5,
             box.y1 - box.y0,
             box.lines,
             box.pt,
@@ -1059,9 +1180,11 @@ def render_onepager_compare_pdf(
             name=f"Summary text: {lay.lanes[box.lane].name}",
         )
     _link_shafts(pg, lay.links)  # under every item (ADR-0543)
+    risks_drawn = False
     for p in lay.items:
         hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
         risk = _is_risk(p) or p.status == "risk"
+        risks_drawn = risks_drawn or (risk and p.x0 is not None)
         if p.ghost_x0 is not None and p.ghost_x1 is not None:
             if p.ghost_milestone:
                 gms = p.ghost_ms or lay.ms
@@ -1145,35 +1268,7 @@ def render_onepager_compare_pdf(
         else:
             delta_color = {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
             extra = p.delta
-        ink = _WHITE if p.inside else _INK
-        runs: list[tuple[str, str, bool]] = [(p.label, ink, bool(p.inside))]
-        if extra:
-            runs.append((" " + extra, delta_color, True))
-        box_w, box_y = p.label_w + 4, p.y - lay.row_h / 2
-        if p.label_anchor == "end":
-            right = p.label_x - (p.badge_w + 2 if p.badge else 0.0)
-            pg.text_runs(
-                right - box_w,
-                box_y,
-                box_w,
-                lay.row_h,
-                runs,
-                lay.label_pt,
-                align="r",
-                glow=not p.inside,
-                name=f"Label: {p.name}",
-            )
-        else:
-            pg.text_runs(
-                p.label_x,
-                box_y,
-                box_w,
-                lay.row_h,
-                runs,
-                lay.label_pt,
-                glow=not p.inside,
-                name=f"Label: {p.name}",
-            )
+        _label(pg, lay, p, (extra, delta_color) if extra else None)
         if p.badge:
             pg.shape(
                 p.badge_x,
@@ -1225,15 +1320,13 @@ def render_onepager_compare_pdf(
             pg.shape(e.x, cy - 3, 10, 6, _NEW, prst="roundRect", name="Legend: new")
         else:
             _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color)
-        pg.text(
-            e.x + 13, e.y - lp - 2, e.w, lp + 4, [e.label], lp, _INK, name=f"Legend text: {e.label}"
-        )
-    _footer(
+        pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
+    _footer(pg, lay, source, lay.summary_x1, compare_read_me(lay.status_label, risks_drawn))
+    return _document(
         pg,
-        lay,
-        source,
-        lay.summary_x1,
-        "Solid = current (unchanged: once) \u00b7 ghost = prior \u00b7 arrow = finish moved "
-        "(\u00b1N cal d) \u00b7 check = complete (col. D) \u00b7 red line = data date",
+        title=lay.title,
+        product=product,
+        payload=payload,
+        made=made,
+        annex=_annex(lay, marking),
     )
-    return _document(pg, title=lay.title, product=product, payload=payload, made=made)

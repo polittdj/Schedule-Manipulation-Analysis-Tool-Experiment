@@ -14,6 +14,7 @@ the thing it names. The mutation battery (see the ADR) breaks each rule by name.
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 import pytest
 
@@ -309,14 +310,21 @@ def test_a_slip_draws_an_arrow_from_the_prior_finish_to_the_current_finish(
     assert p.status == SLIPPED and p.ghost_x1 is not None and p.x1 is not None
     assert (p.arrow_x0, p.arrow_x1) == (p.ghost_x1, p.x1) and p.arrow_x1 > p.arrow_x0
     assert p.ghost_x0 == p.x0  # the start did not move: the ghost and the bar share a left edge
-    assert p.delta == "+30 cal d" and p.label == "Slips (3/31/27)"
+    # Re-derived on purpose (ADR-0545, D3 + D4, 2026-11-30): this pinned ``delta == "+30 cal d"``
+    # and ``label == "Slips (3/31/27)"``. The label now carries BOTH current dates and no
+    # variance run (flag F1, ``LABEL_VARIANCE``); the variance is a line of the swimlane's
+    # CHANGE SUMMARY box.
+    assert p.delta == "" and p.label == "Slips (1/10/27 \u2013 3/31/27)"
+    assert "Slips: finish +30 cal d" in _box_text(lay, p.lane)
     assert p.arrow_y < p.y - lay.bar_h / 2  # the arrow rides just above the bar
 
 
 def test_a_pull_in_arrow_points_left_with_a_minus_delta(lay: CompareLayout) -> None:
     p = _placed(lay, "Pulls in")
     assert p.status == PULLED_IN and p.arrow_x1 is not None and p.arrow_x0 is not None
-    assert p.arrow_x1 < p.arrow_x0 and p.delta == "\u221215 cal d"
+    # the figure left the label for the CHANGE SUMMARY (ADR-0545; re-derived 2026-11-30)
+    assert p.arrow_x1 < p.arrow_x0 and p.delta == ""
+    assert "Pulls in: finish \u221215 cal d" in _box_text(lay, p.lane)
     assert p.ghost_x1 is not None and p.x1 is not None and p.ghost_x1 > p.x1
 
 
@@ -337,7 +345,9 @@ def test_an_unchanged_row_is_drawn_once_with_no_ghost_no_arrow_and_no_delta(
 def test_a_start_only_move_says_so_without_an_arrow(lay: CompareLayout) -> None:
     p = _placed(lay, "Starts later")
     assert p.status == START_MOVED and p.arrow_x0 is None
-    assert p.delta == "start +14 cal d" and p.ghost_x1 == p.x1 and p.ghost_x0 != p.x0
+    # "start +14 cal d" left the label for the CHANGE SUMMARY (ADR-0545; re-derived 2026-11-30)
+    assert p.delta == "" and p.ghost_x1 == p.x1 and p.ghost_x0 != p.x0
+    assert "Starts later: start +14 cal d" in _box_text(lay, p.lane)
 
 
 def test_a_new_item_has_no_ghost_and_a_new_badge(lay: CompareLayout) -> None:
@@ -357,7 +367,34 @@ def test_a_type_change_draws_a_diamond_ghost_under_a_bar(lay: CompareLayout) -> 
     p = _placed(lay, "Was a milestone")
     assert p.ghost_milestone is True and p.milestone is False
     assert p.ghost_x0 == p.ghost_x1 and p.x1 is not None and p.x0 is not None and p.x1 > p.x0
-    assert p.delta == "+21 cal d"
+    # "+21 cal d" left the label for the CHANGE SUMMARY, which also says what the label never
+    # did — the start moved too (ADR-0545; re-derived 2026-11-30)
+    assert p.delta == "" and p.label == "Was a milestone (9/1/27 \u2013 9/30/27)"
+    assert "Was a milestone: finish +21 cal d, start \u22128 cal d" in _box_text(lay, p.lane)
+
+
+def test_mutation_the_variance_flag_puts_the_run_back_on_the_labels(
+    pair: CompareDoc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Flag F1 is ONE constant: with ``LABEL_VARIANCE`` on, the four moved rows carry the run
+    they carried before ADR-0545 (and its width is reserved again) — so the four ``delta == ""``
+    pins above are the flag's doing, not a field that went dead."""
+    off = build_compare_layout(pair, TODAY, "Compare")
+    monkeypatch.setattr(oc, "LABEL_VARIANCE", True)
+    on = build_compare_layout(pair, TODAY, "Compare")
+    assert {p.name: p.delta for p in on.items if p.delta} == {
+        "Slips": "+30 cal d",
+        "Pulls in": "\u221215 cal d",
+        "Starts later": "start +14 cal d",
+        "Was a milestone": "+21 cal d",
+    }
+    assert not any(p.delta for p in off.items)
+    for name in ("Slips", "Pulls in", "Starts later", "Was a milestone"):
+        assert _placed(on, name).label == _placed(off, name).label  # only the run differs
+        assert _placed(on, name).label_w > _placed(off, name).label_w + 30
+    kinds = {e.kind: e.label for e in on.legend}
+    assert kinds["slip"] == "Slipped \u2192 +N cal d"  # ... and the legend shows its form again
+    assert {e.kind: e.label for e in off.legend}["slip"] == "Slipped (arrow to the later finish)"
 
 
 def test_collision_rows_are_tagged_and_never_carry_a_delta(lay: CompareLayout) -> None:
@@ -366,23 +403,83 @@ def test_collision_rows_are_tagged_and_never_carry_a_delta(lay: CompareLayout) -
     assert all(p.arrow_x0 is None for p in twins)
 
 
-def test_every_delta_figure_on_the_slide_is_a_cell_the_table_carries(
-    lay: CompareLayout, pair: CompareDoc
-) -> None:
-    """The r10 rule at the layout: a figure drawn on the slide is a figure the table renders."""
-    table = compare_tableset(pair).tables[0]
+_FIGURE = re.compile(r"(finish|start|moved) ([+\u2212]\d+) cal d")
+
+
+def _box_text(lay: CompareLayout, lane: int) -> str:
+    """One swimlane's CHANGE SUMMARY box as running text (its wrapped lines joined)."""
+    return " ".join(next(b for b in lay.summaries if b.lane == lane).lines)
+
+
+def _summary_figures(lay: CompareLayout, doc: CompareDoc) -> list[tuple[str, str, int]]:
+    """Every calendar-day figure the CHANGE SUMMARY boxes carry, as ``(item, what, days)`` —
+    each ASSERTED to be a cell of the "Compared items" table (the r10 rule: a figure drawn on
+    the slide is a figure the table renders), in that item's row and in the right column."""
+    table = compare_tableset(doc).tables[0]
     finish_col = table.headers.index("Finish delta (calendar days)")
     start_col = table.headers.index("Start delta (calendar days)")
     cells = {(r[1], r[finish_col], r[start_col]) for r in table.rows}
-    for p in lay.items:
-        if not p.delta:
-            continue
-        figure = int(p.delta.replace("start ", "").replace("\u2212", "-").split(" ")[0])
-        if p.delta.startswith("start "):
-            assert (p.name, 0, figure) in cells, (p.name, p.delta)
-        else:
-            assert any(n == p.name and f == figure for n, f, _s in cells), (p.name, p.delta)
-        assert p.delta.endswith(" cal d")  # the unit is on every figure
+    found: list[tuple[str, str, int]] = []
+    for box in lay.summaries:
+        text = " ".join(box.lines)
+        lane = lay.lanes[box.lane].name
+        rows = [r for r in doc.rows if oc.lane_key(r.lane) == oc.lane_key(lane)]
+        for line in oc.summary_lines(rows):
+            assert line in text, (line, text)  # the box shows the line whole (nothing dropped)
+            name, _colon, facts = line.rpartition(": ")
+            for what, days in _FIGURE.findall(facts):
+                figure = int(days.replace("\u2212", "-"))
+                if what == "start":
+                    assert any(n == name and s_ == figure for n, _f, s_ in cells), line
+                else:
+                    assert any(n == name and f == figure for n, f, _s in cells), line
+                found.append((name, what, figure))
+        worst = re.search(r"worst slip: (.+?) \(([+\u2212]\d+) cal d\)", text)
+        if worst:
+            figure = int(worst.group(2).replace("\u2212", "-"))
+            assert any(n == worst.group(1) and f == figure for n, f, _s in cells), text
+            found.append((worst.group(1), "worst", figure))
+        # the unit is on every figure the box writes: no bare signed number
+        assert len(re.findall(r"[+\u2212]\d+", text)) == len(
+            re.findall(r"[+\u2212]\d+ cal d", text)
+        )
+    return found
+
+
+def test_every_delta_figure_on_the_slide_is_a_cell_the_table_carries(
+    lay: CompareLayout, pair: CompareDoc
+) -> None:
+    """The r10 rule at the layout: a figure drawn on the slide is a figure the table renders.
+
+    RE-AIMED on purpose (ADR-0545, 2026-11-30): it read the figures off ``PlacedCompare.delta``
+    — the variance run that has left the labels — and so would have passed over ZERO figures
+    for ever (the loop's ``continue``; the plan attack A1 measured exactly that). The figures now
+    live in the CHANGE SUMMARY boxes; it reads them there, and COUNTS them."""
+    assert not any(p.delta for p in lay.items)  # nothing left on the labels to check
+    found = _summary_figures(lay, pair)
+    assert sorted(found) == sorted(
+        [
+            ("Slips", "finish", 30),
+            ("Slips", "worst", 30),
+            ("Pulls in", "finish", -15),
+            ("Starts later", "start", 14),
+            ("Was a milestone", "finish", 21),
+            ("Was a milestone", "start", -8),
+            ("Was a milestone", "worst", 21),
+        ]
+    )
+
+
+def test_mutation_a_summary_figure_the_table_does_not_carry_is_named(
+    pair: CompareDoc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Teeth for the guard above: a strip that writes a figure one day off is refused BY THE
+    ITEM'S NAME — so the guard reads real figures, not an empty loop."""
+    real = oc.delta_text
+    monkeypatch.setattr(oc, "delta_text", lambda days: real(days + 1))
+    off_by_one = build_compare_layout(pair, TODAY, "Compare")
+    with pytest.raises(AssertionError, match=r"Slips|Pulls in|Starts later|Was a milestone"):
+        _summary_figures(off_by_one, pair)
 
 
 def test_the_summary_column_has_one_box_per_lane_naming_the_worst_slip(
@@ -495,9 +592,29 @@ def test_a_dense_comparison_steps_the_floors_down_and_says_so() -> None:
         exts.sort()
         for (_, a1), (b0, _) in pairwise(exts):
             assert a1 <= b0 + 0.01, f"lane {lane} row {row}: extents overlap"
+    # Re-derived on purpose (ADR-0545, D6 capacity, 2026-11-30): this pinned the overflow —
+    # ``beyond.lanes_y1 > LANES_Y1``, rows drawn off the page. The 128 rows still do not fit;
+    # the slide draws the rows it holds and leaves the LAST rows off it, by name.
+    # Re-derived again on purpose (ADR-0545, review finding V3-F3, 2026-12-01): the last line
+    # pinned ``counted == len(beyond.items)`` — the summaries recounted over the rows DRAWN, so
+    # a swimlane's box understated it (and could drop its worst slip, which
+    # tests/reports/test_onepager_log_counts.py pins). Each box now states its SWIMLANE's
+    # counts for the lists compared: all 128 rows slipped, 102 of them drawn, 26 left off.
     beyond = build_compare_layout(_dense(8, 16), TODAY, "Beyond")
-    assert beyond.lanes_y1 > oc.LANES_Y1
+    assert beyond.lanes_y1 <= oc.LANES_Y1 + 0.01
+    assert max(b.y1 for b in beyond.summaries) <= beyond.legend_y0
+    assert len(beyond.items) + len(beyond.left_off) == 128 and 0 < len(beyond.left_off) < 64
+    assert {p.name for p in beyond.items} == {
+        f"Activity number {i} with a long name" for i in range(len(beyond.items))
+    }
+    assert all("slipped" in line and "current" in line for line in beyond.left_off)
     assert any("does not fit one slide" in n for n in beyond.notes)
+    assert any(n.startswith("left off the slide") for n in beyond.notes)
+    counted = sum(
+        int(m) for b in beyond.summaries for m in re.findall(r"slipped (\d+)", b.lines[0])
+    )
+    assert counted == 128 == len(beyond.items) + len(beyond.left_off)
+    assert len(beyond.summaries) == 8 and len(beyond.items) < 128  # every band drawn, not every row
 
 
 def test_a_pull_in_ghost_keeps_its_row_to_itself() -> None:

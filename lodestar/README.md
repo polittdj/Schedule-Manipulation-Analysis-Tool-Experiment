@@ -5,16 +5,22 @@
 LODESTAR turns a plain Excel list into a one-slide swimlane timeline — and a PowerPoint of the same
 slide, built from native, editable shapes. It has two pages:
 
-* **Timeline** — one list becomes one slide: a tinted band per swimlane, a bar per activity, a
-  diamond per milestone, each labelled with its name and finish date, a check beside what is
-  complete, a month/year header and a red line at the **data date** — your computer's date unless
+* **Timeline** — one list becomes one slide: a tinted band per swimlane with the swimlane's name
+  set **whole** (never shortened — a long name wraps, and the name column widens when it must), a
+  bar per activity labelled with its name and its **start and finish dates**, a diamond per
+  milestone labelled with its name and its date, a check beside what is complete, a month/year
+  header and a red line at the **data date** — your computer's date unless
   you set one with the **data date** control above the slide (one setting for both pages; the
   slide's caption and legend follow it, and the subtitle says both the data date and the day the
   slide was prepared when they differ). Drag its slider and the red line walks across the slide as
   you go; let go and the date is set. **Computer's date** puts it back.
 * **Compare** — two lists (a PRIOR and a CURRENT) on one slide: what slipped, what pulled in, what
-  is new and what was removed, every move in calendar days. **Swap prior and current** trades the
-  two lists over.
+  is new and what was removed, every move in calendar days. Each item is labelled with its own
+  dates in the CURRENT list; how far it moved is written in the **CHANGE SUMMARY** column beside
+  its swimlane and in the **change log** (the DATA drawer and the Excel export) — never beside the
+  item. Tasks are matched by their **Unique ID** (see *The Excel list* below), so the two lists
+  need not be in the same order and a renamed task is still one item. **Swap prior and current**
+  trades the two lists over.
 
 On either page you can draw **logic links**: click an item on the slide and then another (first
 the predecessor, then the successor), drag one item onto another, or pick the two in the **From**
@@ -34,15 +40,32 @@ serves both pages; **Clear risks** removes it.
 **Restore a slide.** Every PowerPoint, Excel and PDF LODESTAR exports carries the slide — its lists,
 title, dates, data date, marking, logic links and risks. Drop any of them on **Restore a slide** (either
 page) and the slide comes back as it was exported, on the page it came from; the logic links are
-recreated, so nothing starts from scratch. A PowerPoint re-saved by another program restores only if that program kept the slide's record
-(the custom XML part) or the alt text on its shapes — LibreOffice's export was measured dropping the
-alt text; PowerPoint itself is unverified. A slide rebuilt from alt text alone carries no skipped rows
-and no risks, and the page says so. A PDF
-saved from the browser's **Print** dialog carries no slide data — use the **PDF** export. Exports from
-LODESTAR 2.0 carry no record.
+recreated, so nothing starts from scratch. An export opened and re-saved by **PowerPoint** restores
+(verified by the operator in PowerPoint on 2026-10-02). A PowerPoint re-saved by another program
+restores only if that program kept the slide's record (the custom XML part) or the alt text on its
+shapes — LibreOffice's export was measured keeping the record and dropping the alt text. A slide
+rebuilt from alt text alone brings back what its shapes carry — each row's swimlane, name, dates,
+completion and Unique ID, and on a Compare slide the name and swimlane a renamed or moved task had —
+but not the rows the slide left off, the risk register or (on Compare) the PRIOR list's Complete
+column, and the page says so. A PDF saved from the browser's **Print** dialog carries no slide
+data — use the **PDF** export. Exports from LODESTAR 2.0 carry no record.
+
+**Opening a 2.2 export in LODESTAR 2.1.** A slide whose list has the Unique ID column is recorded in
+a newer format. LODESTAR 2.1 refuses such a PowerPoint or PDF by name ("the record is format 2;
+this program reads format 1"), but it has no such check for the **Excel** export: 2.1 opens a 2.2
+Excel export of a Unique-ID list as an **empty slide** ("0 item(s)"). Restore those files with
+LODESTAR 2.2. A slide whose lists have no Unique ID
+column is recorded exactly as 2.1 recorded it, and 2.1 restores it.
 
 The slide always fills the page: a short list gets large bars and text, a long one smaller, and it
-is never split onto a second slide. Every link takes the shortest square-cornered route from the
+is never split onto a second slide. **Nothing runs off the slide and nothing is drawn over anything
+else**: a label that fits neither beside nor inside its bar goes on a line of its own under it, a
+long title or subtitle steps down in size and wraps, and the red data-date line is broken wherever
+it would cross a label. A list too long for one slide even at the smallest size leaves its **last
+rows off the slide, by name**: the slide's subtitle counts them, the page lists them, the
+PowerPoint names them in its speaker notes and the PDF on a page after the slide — and every row
+stays in the DATA drawer, the Excel export and the slide's record. Split such a list into two
+one-pagers to draw every row. Every link takes the shortest square-cornered route from the
 predecessor to the successor and is drawn **behind** the bars, diamonds and names it passes — so
 every item stays readable — with its arrowhead and type tag drawn on top. Adding a link never
 moves an item.
@@ -61,8 +84,9 @@ Every change redraws the slide at once — no page reload.
   lists) on a copy of your list — or on the example list when none is loaded — and changes
   nothing.
 * **Load the example list** (or the example pair on Compare) to try it before you have a list.
-* Above the slide: **DATA** shows the list the slide was drawn from, **Excel** downloads it, and
-  the full-screen button shows the slide on its own.
+* Above the slide: **DATA** shows the list the slide was drawn from — on Compare, the compared rows
+  and the **change log** — **Excel** downloads it (the change log is a sheet of its own), and the
+  full-screen button shows the slide on its own.
 * **PowerPoint**, **Excel** and **PDF** export the slide — each file carries the slide's record, so
   it can be dropped back on **Restore a slide**. **Print** prints the slide alone, with its marking,
   for paper.
@@ -109,21 +133,38 @@ Support/LODESTAR`, `~/.local/share/lodestar`), never beside the archive.
 
 ## The Excel list
 
-One sheet, one row per item:
+One sheet, one row per item, with the header row in row 1:
 
 | Column | Holds |
 | --- | --- |
 | **A** | the swimlane name |
-| **B** | the task or milestone name |
-| **C** | the **start** date |
-| **D** | the **finish** date |
-| **E** | complete — a status word: Complete, Completed, Done, Finished, Closed, Yes, X, TRUE, a check mark (✓ ✔ ☑ ✅) or 100% stored as text draws a check. A number is not read as complete (Excel keeps a typed 100% as the number 1); the page names that cell |
+| **B** | the task's **Unique ID** — the number or code that stays with the task from one list to the next (the schedule's own Unique ID). Row 1's heading for this column — **Unique ID**, UID, ID, Task ID or Activity ID — is what tells LODESTAR the column is there |
+| **C** | the task or milestone name. Head this column **Task** (the template does), or with any word that does not say dates: under a Unique ID heading in column B, a column C whose heading contains Start, Begin, Date, Finish, End, Due, Deadline, When, ECD, ETA, Planned, Plan, Forecast, Actual, Baseline or Target is read as the START column of a list without Unique IDs — and when such a list then reads as nothing, the page names that heading |
+| **D** | the **start** date |
+| **E** | the **finish** date |
+| **F** | complete — a status word: Complete, Completed, Done, Finished, Closed, Yes, X, TRUE, a check mark (✓ ✔ ☑ ✅) or 100% stored as text draws a check. A number is not read as complete (Excel keeps a typed 100% as the number 1); the page names that cell |
 
 A row whose start and finish are the same day — or that has only one date — is a **milestone**
 (except a lone month such as Jan 2027, drawn across the whole month); any other row is an
-**activity**. Blank rows between swimlanes are fine. Each page
-offers **Download the template**. Workbooks in the older layout (C one date or a range such as
-`04/20/2027 - 06/20/2027`, D the status) are still read, and the page says which layout it read.
+**activity**. Blank rows between swimlanes are fine. Each page offers **Download the template**,
+which has the header row and six example rows.
+
+**How Compare matches the two lists.** When both lists have the Unique ID column, a task is matched
+by its **Unique ID** — whatever row it sits on, whatever it is called and whatever swimlane it is
+under now. The slide draws it once, under its **current** name and in its **current** swimlane, and
+the change is written in the change log: *renamed (was "the old name")*, *swimlane was "the old
+swimlane"*, and how far its finish and start moved, in calendar days, with both dates. A row with no
+Unique ID — or whose Unique ID is on two different rows of one list, which the page names — is
+matched by its swimlane and name instead, and two rows that each carry their own Unique ID are never
+matched by name. Logic links follow a task by its Unique ID too, so a link survives a rename.
+
+**Lists without the Unique ID column are still read**, exactly as before: A swimlane, B name, C
+start, D finish, E complete. Two such lists are matched by swimlane and name, so a rename or a
+swimlane move reads as one REMOVED and one NEW. Workbooks in the older layout (one date or a range
+such as `04/20/2027 - 06/20/2027`, then the status) are still read too. The page says when it read
+the older layout, shows on the list's card whether the list carries Unique IDs, and the slide names
+the column the status was read from — and if a sheet has Unique IDs in column B but no header row,
+it says to add the header (or download the template) rather than guess.
 
 ## Your data stays on this computer
 
@@ -137,4 +178,4 @@ list is not CUI. The Excel downloads always keep the CUI marking.
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.1.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.2.0.

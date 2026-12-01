@@ -132,10 +132,17 @@ def test_both_lists_draw_the_compare_slide_and_state_every_move(client: TestClie
     )
     assert lay["title"] == "March baseline → April update" and lay["today_x"] is not None
     by_name = {(p["name"], p["status"]): p for p in lay["items"]}
+    # Re-derived on purpose (ADR-0545, D3, 2026-11-30): these pinned the variance run on the
+    # labels (``delta == "+30 cal d"`` / ``"\u22127 cal d"``). The run is off the labels; each
+    # figure is a line of its swimlane's CHANGE SUMMARY box — read here, by name.
+    strips = {s_["lane"]: " ".join(s_["lines"]) for s_ in lay["summaries"]}
     slip = by_name[("Boots 1", "slipped")]
-    assert slip["delta"] == "+30 cal d" and slip["arrow_x1"] > slip["arrow_x0"]
+    assert slip["delta"] == "" and slip["arrow_x1"] > slip["arrow_x0"]
+    assert "Boots 1: moved +30 cal d" in strips[slip["lane"]]
     pull = by_name[("CDR", "pulled in")]
-    assert pull["delta"] == "\u22127 cal d" and pull["arrow_x1"] < pull["arrow_x0"]
+    assert pull["delta"] == "" and pull["arrow_x1"] < pull["arrow_x0"]
+    assert "CDR: moved \u22127 cal d" in strips[pull["lane"]]
+    assert not any(p["delta"] for p in lay["items"])
     assert by_name[("Boots 3", "new")]["badge"] == "NEW"
     assert by_name[("MET Testing", "removed")]["badge"] == "REMOVED"
     trr = by_name[("TRR", "slipped")]
@@ -144,7 +151,9 @@ def test_both_lists_draw_the_compare_slide_and_state_every_move(client: TestClie
     )  # a diamond ghost under a bar
     assert len(lay["summaries"]) == len(lay["lanes"]) == 7
     # the panel contract: export wired, ▦ DATA drawer with every compared row, provenance chip
-    assert page.count('data-export="/export/xlsx/onepager-compare"') == 2
+    # RE-DERIVED 2026-11-30 (ADR-0545; was 2): the page gained a third table panel — the
+    # CHANGE LOG — and it exports through the same workbook as the slide and the summary.
+    assert page.count('data-export="/export/xlsx/onepager-compare"') == 3
     assert "data-sf-data" in page and "<div class=sf-drawer hidden>" in page
     drawer = re.search(r"<div class=sf-drawer hidden>(.*?)</div>", page, re.S)
     assert drawer and drawer.group(1).count("<tr><td>") == len(lay["items"]) == 17
@@ -182,6 +191,8 @@ def test_the_design_rows_hold_the_slide_the_summary_and_the_reading_block(
         "One-Pager compare",
         "id=opcHost",
         'id=opcData type="application/json"',
+        "<div class=panel id=opcLog ",
+        '<table class="op-table opc-log-table sf-datatable">',
         '<div class="cd-grid cd-grid-12">',
         "Per-swimlane summary",
         '<section class="cd-block cd-read"><h2>How to read this</h2>',
@@ -193,8 +204,10 @@ def test_the_design_rows_hold_the_slide_the_summary_and_the_reading_block(
     assert positions == sorted(positions), list(zip(markers, positions, strict=True))
     what, _how, why = _EXPLAINERS["One-Pager Compare"]
     assert f"<b>What it shows.</b> {what}" in page and f"<b>Why it matters.</b> {why}" in page
-    # the slide and the summary are the page's ONLY panels — the slots and the rules are blocks
-    assert len(re.findall(r"<div class=panel[ >]", page)) == 2
+    # the slide, the CHANGE LOG and the summary are the page's ONLY panels — the slots and the
+    # rules are blocks. RE-DERIVED 2026-11-30 (ADR-0545; was 2, the slide and the summary): the
+    # change log is a table panel of its own, between them (DESIGN-SYSTEM 7c).
+    assert len(re.findall(r"<div class=panel[ >]", page)) == 3
 
 
 def test_the_powerpoint_export_is_the_same_slide_with_native_delta_shapes(
@@ -465,10 +478,14 @@ def test_the_words_on_the_page_describe_the_new_rules(client: TestClient) -> Non
     empty = client.get("/onepager-compare").text
     assert "an identical date in both lists" in empty and "drawn once" in empty
     assert "never paired by elimination" in empty
-    # ADR-0539: the status now lives in column E (D in the older layout), and the intake text
-    # names all five columns
+    # ADR-0539: the status has a column of its own, and the intake text names every column.
+    # RE-DERIVED 2026-11-30 (ADR-0545; was "<b>E</b> complete" / "<b>D</b> the finish date"):
+    # the template is six columns — the Unique ID in B moved start, finish and complete one
+    # letter to the right — and the text still says what a list WITHOUT the column looks like.
     assert "<b>The status column.</b>" in empty and "Complete, Completed, Done, Finished" in empty
-    assert "<b>E</b> complete" in empty and "<b>D</b> the <b>finish</b> date" in empty
+    assert "<b>B</b> the task's <b>Unique ID</b>" in empty
+    assert "<b>F</b> complete" in empty and "<b>E</b> the <b>finish</b>" in empty
+    assert "<b>C</b> start, <b>D</b> finish, <b>E</b> complete" in empty  # the five-column list
     _what, how, _why = _EXPLAINERS["One-Pager Compare"]
     assert "a solid shape with no ghost is NEW" not in how  # ADR-0465's sentence, now false
     assert "an unchanged item is drawn once" in how and "check" in how

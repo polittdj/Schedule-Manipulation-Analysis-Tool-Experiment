@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import datetime as dt
 import io
+import re
 import socket
 import threading
 import time
@@ -98,6 +99,8 @@ _PAINTED = """() => {
       return pts[0] === x2 && Math.sign(pts[0] - pts[1]) === Math.sign(x2 - x1);
     }).length,
     deltas: [...q('.opc-delta')].map(t => t.textContent.trim()),
+    sums: [...q('.opc-summary')].map(
+      g => [...g.querySelectorAll('.opc-sum-text')].map(t => t.textContent).join(' ')),
     badges: [...q('.opc-badge-text')].map(t => t.textContent),
     statuses: [...q('.opc-item')].map(g => g.dataset.status),
     summaries: q('.opc-summary').length, sumLines: q('.opc-sum-text').length,
@@ -151,9 +154,26 @@ def test_the_two_slots_upload_and_the_delta_encoding_is_painted(
     assert len(slips) == 2 and all(a["dx"] > 0 for a in slips)
     assert len(pulls) == 1 and pulls[0]["dx"] < 0 and got["heads"] == 3 + 2  # + the legend's two
     assert got["headsAtEnd"] == 3  # each item arrow's head sits at the end the finish moved TO
-    assert sorted(got["deltas"]) == ["+19 cal d", "+30 cal d", "\u22127 cal d"]
+    # RE-AIMED on purpose (ADR-0545, D3, 2026-11-30): this pinned the three ``.opc-delta`` runs
+    # on the labels. The variance is off the labels; the page paints it in the CHANGE SUMMARY
+    # boxes, one line per changed row — read there, and COUNTED (three figures, no fewer).
+    assert got["deltas"] == []
+    figures = re.findall(
+        r"(Boots 1|TRR|CDR): (?:moved|finish) ([+\u2212]\d+ cal d)", " | ".join(got["sums"])
+    )
+    assert sorted(figures) == [
+        ("Boots 1", "+30 cal d"),
+        ("CDR", "\u22127 cal d"),
+        ("TRR", "+19 cal d"),
+    ]
     assert sorted(got["badges"]) == ["NEW", "REMOVED"]
-    assert got["dd"] == 1 and got["captions"] == 2 and got["legend"] == 7 + 7
+    # RE-AIMED on purpose (ADR-0545, 2026-11-30): ``dd`` pinned ONE line; the red line is now
+    # broken at every label it would cross — one piece per stretch the layout's gaps leave.
+    gaps = page.evaluate(
+        "() => JSON.parse(document.getElementById('opcData').textContent).today_gaps.length"
+    )
+    assert gaps >= 1 and got["dd"] == gaps + 1
+    assert got["captions"] == 2 and got["legend"] == 7 + 7
     # the DD marker is today's line at the layout's x
     x = page.evaluate("() => Number(document.querySelector('.ch-dd line').getAttribute('x1'))")
     lay_x = page.evaluate(
@@ -336,3 +356,176 @@ def test_column_d_checks_sit_beside_their_shapes_and_every_task_stays_in_its_lan
     assert all("prior " not in t and "current " not in t for t in tips), tips
     assert errors == []
     page.close()
+
+
+# ── ADR-0545: the CHANGE LOG panel, with names as long as the operator's ──────────────────────
+
+_HEAD6 = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
+_LONG_LANE = "INTEGRATED PROPULSION AND CRYOGENIC FLUID MANAGEMENT QUALIFICATION CAMPAIGN (STAGE 2)"
+_LONG_ITEM = "Integrated vehicle stack qualification test campaign, acoustic and thermal"
+_UID_PRIOR: tuple[tuple[object, ...], ...] = (
+    _HEAD6,
+    (_LONG_LANE, 1, "Stack qualification campaign (acoustic)", "2/1/2027", "4/15/2027", ""),
+    (_LONG_LANE, 2, "Ship", "7/15/2027", "7/15/2027", ""),
+    ("Dallas", 3, "Lander Campaign", "4/20/2027", "7/15/2027", ""),
+)
+_UID_CURRENT: tuple[tuple[object, ...], ...] = (
+    _HEAD6,
+    ("Dallas", 2, "Ship", "8/30/2027", "8/30/2027", ""),
+    (_LONG_LANE, 1, _LONG_ITEM, "2/1/2027", "5/20/2027", ""),
+    ("Dallas", 3, "Lander Campaign", "4/20/2027", "6/20/2027", ""),
+)
+_LOG = """() => {
+  const panel = document.getElementById('opcLog'), table = panel.querySelector('table');
+  const p = panel.getBoundingClientRect(), t = table.getBoundingClientRect();
+  return {
+    rows: [...table.querySelectorAll('tbody tr')].map(tr => [...tr.cells].map(c => c.textContent)),
+    inPanel: t.left >= p.left - 0.5 && t.right <= p.right + 0.5,
+    wider: [...panel.querySelectorAll('*')].filter(
+      e => e.getBoundingClientRect().right > window.innerWidth + 1).length,
+    pageWide: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)
+      > window.innerWidth + 1,
+    heading: panel.querySelector('h2, h3').textContent.trim(),
+    excel: !!panel.querySelector('[data-sf-export], .sf-tools a, .sf-tools button'),
+  };
+}"""
+
+
+@pytest.fixture(scope="module")
+def uid_sheets(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    d = tmp_path_factory.mktemp("onepager_compare_uid")
+    prior, current = d / "prior_uid.xlsx", d / "current_uid.xlsx"
+    prior.write_bytes(twin_xlsx(_UID_PRIOR, omit_blank=True))
+    current.write_bytes(twin_xlsx(_UID_CURRENT, omit_blank=True))
+    return prior, current
+
+
+def test_the_change_log_panel_lists_every_change_and_fits_the_page_in_every_theme(
+    browser: Any, served: str, uid_sheets: tuple[Path, Path]
+) -> None:
+    """The Compare page's CHANGE LOG with an 85-character swimlane name and a renamed 74-character
+    task: the three changed items, each with what changed (the rename by Unique ID, the swimlane
+    move, both dates) — and in every theme the table stays inside its panel, nothing in the
+    panel is wider than the viewport and the page does not scroll sideways (in the mono view a
+    sentence held on one line pushed the table to 1496 px in a 1440-px viewport: found by this
+    page's own theme sweep, 2026-11-30). The per-swimlane summary below it is ADR-0465's table:
+    it keeps every cell on one line and scrolls in its own wrapper, so it is not judged here."""
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _load_both(page, served, uid_sheets)
+    for theme in THEMES:
+        page.evaluate("(t) => document.documentElement.setAttribute('data-theme', t)", theme)
+        got = page.evaluate(_LOG)
+        changes = {row[2]: row[4] for row in got["rows"]}
+        assert changes == {
+            "Ship": "swimlane was \u201c"
+            + _LONG_LANE
+            + "\u201d; moved +46 cal d (7/15/27 to 8/30/27)",
+            _LONG_ITEM: "renamed (was \u201cStack qualification campaign (acoustic)\u201d); "
+            "finish +35 cal d (4/15/27 to 5/20/27)",
+            "Lander Campaign": "finish \u221225 cal d (7/15/27 to 6/20/27)",
+        }, theme
+        assert [row[0] for row in got["rows"]] == ["2", "1", "3"], theme  # by Unique ID
+        assert got["inPanel"] and got["wider"] == 0 and not got["pageWide"], (theme, got)
+        assert got["heading"].lower() == "change log" and got["excel"], (theme, got)
+    assert errors == []
+    page.close()
+
+
+def test_mutation_a_change_log_held_on_one_line_is_wider_than_the_page(
+    browser: Any, served: str, uid_sheets: tuple[Path, Path]
+) -> None:
+    """MUTATION: the change log under the other tables' one-line rule again (the sheet's own
+    rule for it removed in the page) — the same measurement names the overflow."""
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    _load_both(page, served, uid_sheets)
+    page.add_style_tag(content=".opc-log-table td{white-space:nowrap !important}")
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'apollo')")
+    got = page.evaluate(_LOG)
+    page.close()
+    assert not got["inPanel"] and got["wider"] > 0, got
+
+
+# ── ADR-0545 (review V2, P2): a legend entry's TEXT carries no stroke ─────────────────────────
+
+_LEGEND_INK = """() => {
+  const cs = e => getComputedStyle(e);
+  const L = JSON.parse(document.getElementById('opcData').textContent);
+  return {
+    kinds: L.legend.map(e => e.kind),
+    texts: [...document.querySelectorAll('.op-legend-item')].map(g => {
+      const t = g.querySelector('text'), s = cs(t);
+      return {label: t.textContent, group: g.getAttribute('class'), fill: s.fill,
+              stroke: s.stroke, dash: s.strokeDasharray};
+    }),
+    swatches: [...document.querySelectorAll('rect.opc-legend-ghost')].map(r => {
+      const s = cs(r);
+      return {fill: s.fill, stroke: s.stroke, dash: s.strokeDasharray};
+    }),
+  };
+}"""
+#: Take the sheet's rule for a legend entry's text OUT of the loaded stylesheets (the mutation
+#: twin) — and say how many rules went, so a renamed selector cannot leave the twin inert.
+_DROP_LEGEND_TEXT_RULE = """() => {
+  let gone = 0;
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { continue; }
+    for (let i = rules.length - 1; i >= 0; i--) {
+      if (rules[i].selectorText === '.op-legend-item text') { sheet.deleteRule(i); gone++; }
+    }
+  }
+  return gone;
+}"""
+
+
+def _stroked(got: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """The legend entries whose text is painted with a stroke: (label, stroke, dash)."""
+    return [(t["label"], t["stroke"], t["dash"]) for t in got["texts"] if t["stroke"] != "none"]
+
+
+def test_no_legend_entry_writes_its_text_with_a_stroke_in_any_theme(
+    browser: Any, served: str, sheets: tuple[Path, Path]
+) -> None:
+    """A legend entry's text is plain ink in every theme — never outlined, never dashed. Review
+    V2's P2 (2026-12-01, ADR-0545): the entry's group is classed ``opc-legend-<kind>``, and for
+    the kind ``ghost`` that is the dashed SWATCH's own rule — so "Prior (ghost)" was written
+    with the swatch's dashed outline (the muted token, width .7, dash 1.6 1.1).
+    The swatch keeps its dashed outline: that is the encoding the entry explains.
+    RED FIRST on eeb852f8, the first theme: ``('console', 'legend text drawn with a stroke')``
+    — ``[('Prior (ghost)', 'rgb(130, 149, 171)', '1.6px, 1.1px')]``."""
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _load_both(page, served, sheets)
+    for theme in THEMES:
+        page.evaluate("(t) => document.documentElement.setAttribute('data-theme', t)", theme)
+        got = page.evaluate(_LEGEND_INK)
+        # the witness is on the page: the ghost entry, its group carrying the swatch's class
+        assert "ghost" in got["kinds"] and len(got["texts"]) == len(got["kinds"]), (theme, got)
+        assert any("opc-legend-ghost" in t["group"].split() for t in got["texts"]), (theme, got)
+        assert _stroked(got) == [], (theme, "legend text drawn with a stroke")
+        assert all(t["fill"] not in ("", "none") for t in got["texts"]), (theme, got["texts"])
+        # ...and the swatch is still the dashed, unfilled outline of a PRIOR position
+        assert got["swatches"], theme
+        for swatch in got["swatches"]:
+            assert swatch["fill"] == "none" and swatch["stroke"] != "none", (theme, swatch)
+            assert swatch["dash"] not in ("", "none"), (theme, swatch)
+    assert errors == []
+    page.close()
+
+
+def test_mutation_the_legend_text_rule_removed_names_the_dashed_ghost_entry(
+    browser: Any, served: str, sheets: tuple[Path, Path]
+) -> None:
+    """MUTATION: the sheet's rule for a legend entry's text taken out of the loaded page — the
+    same measurement names the one entry whose group shares the swatch's class, and only it."""
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    _load_both(page, served, sheets)
+    assert page.evaluate(_DROP_LEGEND_TEXT_RULE) == 1, "the rule under test is not in the sheet"
+    got = page.evaluate(_LEGEND_INK)
+    page.close()
+    stroked = _stroked(got)
+    assert [label for label, _stroke, _dash in stroked] == ["Prior (ghost)"], stroked
+    assert stroked[0][2] not in ("", "none"), stroked

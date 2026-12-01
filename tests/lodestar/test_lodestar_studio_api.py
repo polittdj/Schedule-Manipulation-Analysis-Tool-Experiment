@@ -276,8 +276,11 @@ def test_the_data_drawer_lists_every_parsed_and_compared_row(live: Live) -> None
     per item, with its type and sheet row — and Compare's compared rows, the removed and the new
     ones included, each with its status."""
     rows = _drawer_rows(_call(live, "example", page="timeline")["regions"]["main"])
-    # the sheet's own order: the template's six rows
-    assert [r[1] for r in rows] == [
+    # the sheet's own order: the template's six rows. RE-DERIVED 2026-11-30 (ADR-0545; the
+    # name was cell 1 and the type cell 2): the example list carries the template's Unique-ID
+    # column, and the drawer shows it where the sheet has it — after the swimlane.
+    assert [r[1] for r in rows] == ["101", "102", "103", "104", "105", "106"]
+    assert [r[2] for r in rows] == [
         "Boots 1",
         "Boots 2",
         "Uncrewed Lander Campaign",
@@ -285,7 +288,7 @@ def test_the_data_drawer_lists_every_parsed_and_compared_row(live: Live) -> None
         "MET Testing",
         "MET On-Dock",
     ]
-    assert {(r[1], r[2]) for r in rows} >= {("Boots 1", "Milestone"), ("MET Testing", "Activity")}
+    assert {(r[2], r[3]) for r in rows} >= {("Boots 1", "Milestone"), ("MET Testing", "Activity")}
     compared = _drawer_rows(_call(live, "example", page="compare")["regions"]["main"])
     status = {r[1]: r[2] for r in compared}
     assert len(compared) == 7, compared  # six current + the one removed

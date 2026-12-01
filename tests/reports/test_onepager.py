@@ -203,9 +203,23 @@ def test_past_the_last_floor_it_is_still_one_slide_and_says_to_split_the_list() 
     assert op.EMERGENCY[0] <= lay.row_h < op.FLOORS[-1][0]
     assert any("Extremely dense" in n and "splitting" in n for n in lay.notes)
     _assert_no_row_overlaps(lay)
+    # Re-derived on purpose (ADR-0545, D6 capacity, 2026-11-30). This pinned the overflow
+    # itself — ``beyond.lanes_y1 > LANES_Y1``, the lowest swimlanes drawn off the page. The 128
+    # rows still do not fit; the slide now draws the rows it holds and leaves the LAST rows of
+    # the sheet off it, by name.
     beyond = build_layout(_simultaneous(8, 16), TODAY, "Beyond")  # 128 rows: nothing fits
-    assert beyond.lanes_y1 > op.LANES_Y1
+    assert beyond.lanes_y1 <= op.LANES_Y1 + 0.01
+    assert max(ln.y1 for ln in beyond.lanes) <= beyond.legend_y0
+    assert len(beyond.items) + len(beyond.left_off) == 128 and 0 < len(beyond.left_off) < 64
+    drawn = {p.name for p in beyond.items}
+    assert drawn == {f"Activity number {i} with a long descriptive name" for i in range(len(drawn))}
+    assert all(f"row {i}" in line for i, line in enumerate(beyond.left_off, start=len(drawn)))
     assert any("does not fit one slide" in n and "Split the list" in n for n in beyond.notes)
+    assert any(n.startswith("left off the slide") and beyond.left_off[0] in n for n in beyond.notes)
+    assert beyond.subtitle.endswith(
+        f"{len(beyond.left_off)} rows left off (does not fit one slide)"
+    )
+    _assert_no_row_overlaps(beyond)
 
 
 def test_today_is_drawn_when_near_the_data_and_named_when_not(twin: OnePagerDoc) -> None:
@@ -232,12 +246,23 @@ def test_the_header_is_whole_months_with_a_dotted_line_each(twin: OnePagerDoc) -
     assert all(m.label for m in lay.months)  # 23 pt per month: single letters
 
 
-def test_labels_carry_the_name_and_the_finish_date(twin: OnePagerDoc) -> None:
+def test_labels_carry_the_name_and_both_dates_of_an_activity_one_of_a_milestone(
+    twin: OnePagerDoc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Re-derived on purpose (ADR-0545, D4, 2026-11-30 — the operator's second ask: every task
+    shows BOTH its start and its finish). It pinned ``Uncrewed Lander Campaign (6/20/27)``, the
+    finish alone; a milestone keeps its one date, behind ``MILESTONE_BOTH_DATES`` (flag F2)."""
     lay = build_layout(twin.items, TODAY, "Twin")
     campaign = next(p for p in lay.items if p.name == "Uncrewed Lander Campaign")
-    assert campaign.label == "Uncrewed Lander Campaign (6/20/27)" and not campaign.milestone
+    assert campaign.label == "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27)"
+    assert not campaign.milestone
     cdr = next(p for p in lay.items if p.name == "CDR")
     assert cdr.label == "CDR (10/2/27)" and cdr.milestone and cdr.x0 == cdr.x1
+    # the flag is the rule: reversed, a milestone writes its date twice — and nothing else moves
+    monkeypatch.setattr(op, "MILESTONE_BOTH_DATES", True)
+    both = build_layout(twin.items, TODAY, "Twin")
+    assert next(p for p in both.items if p.name == "CDR").label == "CDR (10/2/27 \u2013 10/2/27)"
+    assert next(p.label for p in both.items if p.name == campaign.name) == campaign.label
 
 
 def test_the_legend_lists_the_three_symbols_then_every_swimlane(twin: OnePagerDoc) -> None:
@@ -308,6 +333,38 @@ def _xfrm(el: ET.Element) -> tuple[int, int, int, int]:
 
 def _text(el: ET.Element) -> str:
     return "".join(t.text or "" for t in el.iter(f"{_A}t"))
+
+
+def _today_pieces(data: bytes) -> list[ET.Element]:
+    """The data-date line's connectors. It is ONE object on the slide: a single connector, or —
+    since ADR-0545, where the layout breaks the line at every label it would cross — the ONE
+    group named ``Data date`` that holds its pieces (so the operator still moves it as one)."""
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        root = ET.fromstring(zf.read("ppt/slides/slide1.xml"))
+    tree = root.find(f"{_P}cSld/{_P}spTree")
+    assert tree is not None
+    whole = [el for el in tree if _name(el) == "Data date"]
+    assert len(whole) == 1, [el.tag for el in whole]
+    if whole[0].tag == f"{_P}cxnSp":
+        return whole
+    assert whole[0].tag == f"{_P}grpSp"
+    pieces = [el for el in whole[0] if el.tag == f"{_P}cxnSp"]
+    assert pieces and all(_name(el) == "Data date" for el in pieces)
+    return pieces
+
+
+def _today_spans(lay: op.Layout) -> list[tuple[float, float]]:
+    """Where the data-date line is DRAWN: the year band to the last swimlane, less the layout's
+    ``today_gaps`` — worked out here from the fields, never asked of the writer."""
+    out: list[tuple[float, float]] = []
+    y = lay.year_y0
+    for g0, g1 in sorted(lay.today_gaps):
+        if g0 - y > 0.01:
+            out.append((y, min(g0, lay.lanes_y1)))
+        y = max(y, g1)
+    if lay.lanes_y1 - y > 0.01:
+        out.append((y, lay.lanes_y1))
+    return out
 
 
 @pytest.fixture(scope="module")
@@ -395,7 +452,12 @@ def test_every_layout_element_is_a_named_native_shape(deck: tuple[op.Layout, byt
     assert sum(n.startswith("Month line") for n in names) == len(lay.months)
     assert sum(n.startswith("Lane name: ") for n in names) == len(lay.lanes)
     assert sum(n.startswith("Year band") for n in names) == len(lay.years)
-    assert names.count("Data date") == 1 and names.count("Data date label") == 1
+    # RE-DERIVED on purpose (ADR-0545, 2026-11-30): this pinned ONE top-level connector named
+    # "Data date". The line is now broken where it would cross a label (``today_gaps``), so it
+    # is one connector per drawn span — still ONE object on the slide (``_today_pieces``).
+    assert len(lay.today_gaps) >= 1  # ... and this slide's line IS broken
+    assert len(_today_pieces(data)) == len(_today_spans(lay)) == len(lay.today_gaps) + 1
+    assert names.count("Data date label") == 1
     assert sum(n.startswith("Legend") for n in names) >= 2 * len(lay.legend)
     assert names.count("CUI marking (top)") == 1 and names.count("CUI marking (bottom)") == 1
 
@@ -414,12 +476,13 @@ def test_shape_geometry_is_the_layout_in_emu(deck: tuple[op.Layout, bytes]) -> N
             assert (y, cy) == (round((p.y - lay.bar_h / 2) * EMU), round(lay.bar_h * EMU))
         assert _text(by_name[f"Label: {p.name}"]) == p.label
     assert lay.today_x is not None
-    tx, ty, _tcx, tcy = _xfrm(by_name["Data date"])
-    assert (tx, ty, tcy) == (
-        round(lay.today_x * EMU),
-        round(lay.year_y0 * EMU),
-        round((lay.lanes_y1 - lay.year_y0) * EMU),
-    )
+    # RE-DERIVED on purpose (ADR-0545, 2026-11-30): it was ONE connector from the year band to
+    # the last swimlane. Each piece now spans exactly one stretch BETWEEN the layout's gaps.
+    got = [_xfrm(el) for el in _today_pieces(data)]
+    assert [(x, y, cy) for x, y, _cx, cy in got] == [
+        (round(lay.today_x * EMU), round(a * EMU), round((b - a) * EMU))
+        for a, b in _today_spans(lay)
+    ]
 
 
 def test_presets_dashes_and_colours_match_the_one_pager_language(
@@ -433,9 +496,9 @@ def test_presets_dashes_and_colours_match_the_one_pager_language(
     assert ms.find(f".//{_A}prstGeom").get("prst") == "diamond"
     month = next(s for n, s in by_name.items() if n.startswith("Month line"))
     assert month.find(f".//{_A}ln/{_A}prstDash").get("val") == "sysDot"
-    today = by_name["Data date"]
-    assert today.find(f".//{_A}ln/{_A}solidFill/{_A}srgbClr").get("val") == "C00000"
-    assert today.find(f".//{_A}ln").get("w") == str(round(1.5 * EMU))
+    for today in _today_pieces(data):  # every piece of the broken line (ADR-0545)
+        assert today.find(f".//{_A}ln/{_A}solidFill/{_A}srgbClr").get("val") == "C00000"
+        assert today.find(f".//{_A}ln").get("w") == str(round(1.5 * EMU))
     assert (
         _text(by_name["Title"]) == "Twin One-Pager"
         and _text(by_name["Subtitle"]) == "Prepared today"
@@ -460,7 +523,10 @@ def test_operator_text_is_escaped_in_the_slide_xml() -> None:
     lay = build_layout(items, TODAY, "Title <b>&</b>")
     data = render_onepager_pptx(lay, marking="M", source="S")
     shapes = _shapes(data)  # parses — an unescaped '<' would have broken the XML
-    assert any(_text(s) == "Task <script>alert(1)</script> & co (10/1/26)" for s in shapes)
+    # the label carries BOTH dates of an activity since ADR-0545 (D4; re-derived 2026-11-30)
+    assert any(
+        _text(s) == "Task <script>alert(1)</script> & co (9/1/26 \u2013 10/1/26)" for s in shapes
+    )
     assert any(_name(s) == "Lane: A & B <lane>" for s in shapes)
 
 
@@ -510,16 +576,25 @@ def test_a_complete_item_carries_a_check_beside_its_shape_on_the_single_slide() 
         if not p.done:
             assert p.done_x is None
             continue
-        assert p.done_x is not None and not p.inside  # a done bar never takes an inside label
+        assert p.done_x is not None
         half = lay.ms / 2 if p.milestone else 0.0
         s0, s1 = p.x0 - half, p.x1 + half
         assert p.done_x + p.done_r <= s0 - 0.5 or p.done_x - p.done_r >= s1 + 0.5, p.name
-        if p.label_anchor == "start":
+        if p.inside:
+            # Re-derived on purpose (ADR-0545, D6, 2026-11-30). This pinned "a done bar never
+            # takes an inside label": with BOTH dates on it the wide bar's label fits neither
+            # side of the bar, and the old rule then ran it left over the swimlane names
+            # (``clipped``). It now sits INSIDE the bar — the last resort before a row of its
+            # own — and the check keeps its place BESIDE the bar, never on it.
+            assert p.name == "Wide finished bar" and p.label_anchor == "start"
+            assert p.x0 < p.label_x and p.label_x + p.label_w <= p.x1
+        elif p.label_anchor == "start":
             assert s1 < p.done_x < p.label_x
         else:
             assert p.label_x < p.done_x < s0
         ln = lay.lanes[p.lane]
         assert ln.y0 <= p.y - p.done_r and p.y + p.done_r <= ln.y1
+    assert by["Wide finished bar"].inside and not by["Done milestone at the edge"].inside
     assert by["Done milestone at the edge"].label_anchor == "end"
     assert [e.kind for e in lay.legend].count("done") == 1
     three = op.build_layout(

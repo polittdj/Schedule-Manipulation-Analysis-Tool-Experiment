@@ -112,6 +112,24 @@ def _painted(lay: Layout | CompareLayout, p: Any) -> tuple[list[Point], list[Poi
     return shapes, names
 
 
+def _marks(lay: Layout | CompareLayout, q: Any) -> list[tuple[float, list[Point], list[Point]]]:
+    """What ``q`` paints, centre line by centre line, as ``(y, shapes, names)``: its shapes, its
+    tag and its label on its own row — unless the layout set the label on ROWS OF ITS OWN
+    (``lines``, ADR-0545): the painters then draw each line start-anchored at ``label_x`` on
+    ``label_y + j * 1.2 * label_pt``, and nothing but the tag beside the shape.
+
+    ADDED 2026-12-01 (ADR-0545's review — a label never stands beside the PRIOR ghost): until
+    then no slide of this module's seeds carried such a label, and :func:`_painted` read every
+    label on its shape's row. The first that does (Compare seed 22) turned the property red —
+    the product routed past the label where it is painted, this oracle past where it was not."""
+    shapes, names = _painted(lay, q)
+    if not q.lines:
+        return [(q.y, shapes, names)]
+    text = (q.label_x, q.label_x + q.label_w)
+    lines = [(q.label_y + j * 1.2 * lay.label_pt, [], [text]) for j in range(len(q.lines))]
+    return [(q.y, shapes, names[1:]), *lines]
+
+
 def _current(p: Any) -> Point:
     """The item's own (current) shape: a bar's ends, a diamond's side vertices at its own size."""
     return (p.x0 - p.ms / 2, p.x0 + p.ms / 2) if p.milestone else (p.x0, p.x1)
@@ -136,16 +154,17 @@ def _readme_route(lay: Layout | CompareLayout, ln: PlacedLink) -> tuple[list[Poi
         return [a, end], ((a[0] + b[0]) / 2, a[1] - _TAG)
     if not same and lo <= hi:
         between_rows = [
-            q
+            (shapes, words)
             for q in lay.items
-            if min(a[1], b[1]) < q.y < max(a[1], b[1]) and q is not p and q is not s
+            if q is not p and q is not s
+            for y, shapes, words in _marks(lay, q)
+            if min(a[1], b[1]) < y < max(a[1], b[1])
         ]
         cands = [lo] if hi - lo < 0.5 else [lo + (hi - lo) * i / 8 for i in range(9)]
         scores = []
         for cx in cands:
             bars = names = 0
-            for q in between_rows:
-                shapes, words = _painted(lay, q)
+            for shapes, words in between_rows:
                 if any(x0 - _PAD <= cx <= x1 + _PAD for x0, x1 in shapes):
                     bars += 1
                 elif any(n0 <= cx <= n1 for n0, n1 in words):
@@ -293,6 +312,33 @@ def test_mutation_a_slide_that_hands_the_router_no_names_is_caught(
         for e in _off_readme(lay)
     ]
     assert bad, "the oracle must see routes off the README when the names are not handed over"
+
+
+def test_mutation_a_label_on_rows_of_its_own_not_handed_over_as_a_name_is_caught(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Teeth for :func:`_marks` (2026-12-01): Compare seed 22 carries labels on rows of their own
+    between a link's two rows. Handed to the router WITHOUT their names (each line is an obstacle
+    with no shape, ``x0 > x1``), a column is stood behind one — and this oracle, which reads the
+    label where it is painted, names that link."""
+
+    def seed_22() -> CompareLayout:
+        (_timeline, (_what, lay, _n)) = _slides(range(22, 23), (3, 40), 6)
+        assert isinstance(lay, CompareLayout)
+        return lay
+
+    clean = seed_22()
+    assert sum(1 for p in clean.items if p.lines) >= 1 and _off_readme(clean) == []
+    monkeypatch.setattr(
+        opc,
+        "Obstacle",
+        lambda key, y, x0, x1, names=(): links_mod.Obstacle(
+            key, y, x0, x1, () if x0 > x1 else names
+        ),
+    )
+    bad = _off_readme(seed_22())
+    assert len(bad) == 2, bad
+    assert bad[0].startswith("Eng \u00b7 Item 7 (9/26/26) \u2192 Eng \u00b7 Item 4 (2/23/26) (SF)")
 
 
 def _pulled_in_across() -> tuple[Any, list[Link]]:

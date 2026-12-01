@@ -470,7 +470,10 @@ def test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim(
 #: ``gantt.js`` ``chartframe.js`` ``panelkit.js`` ``onepager*.js`` ``launch*`` ``favicon.ico``
 #: and v1's ``lodestar.css``), and ADR-0544 (53 — the risk register's reader, the slide's record
 #: and the carriers that read it back: ``onepager_risks``, ``session_payload``, ``pdf`` /
-#: ``pdf_read``, ``pptx_read``). An INDEPENDENT oracle: the lockstep and the test above both judge
+#: ``pdf_read``, ``pptx_read``), and ADR-0545 (54, re-derived 2026-11-30: ``onepager_metrics``,
+#: the committed advance tables both layouts now size every string from — ``onepager.py``
+#: imports it, so an archive without it does not start).
+#: An INDEPENDENT oracle: the lockstep and the test above both judge
 #: the archive against the builder's own list, so a module added to ``MODULES`` and rebuilt would
 #: pass them both (SLA-7). Changing what LODESTAR ships means changing this list, on purpose.
 MEMBERS = (
@@ -485,6 +488,7 @@ MEMBERS = (
     "schedule_forensics/reports/onepager.py",
     "schedule_forensics/reports/onepager_compare.py",
     "schedule_forensics/reports/onepager_links.py",
+    "schedule_forensics/reports/onepager_metrics.py",
     "schedule_forensics/reports/onepager_risks.py",
     "schedule_forensics/reports/pdf.py",
     "schedule_forensics/reports/pdf_read.py",
@@ -543,10 +547,11 @@ def _member_list_problem(names: list[str]) -> str | None:
     return f"archive members: extra {extra}, missing {missing}, a Word writer {docx}"
 
 
-def test_the_archive_holds_exactly_the_53_members_adr_0539_0541_0543_and_0544_name(
+def test_the_archive_holds_exactly_the_54_members_adr_0539_0541_0543_0544_and_0545_name(
     tool: ModuleType,
 ) -> None:
-    assert len(MEMBERS) == 53
+    # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined
+    assert len(MEMBERS) == 54
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
     assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
     with zipfile.ZipFile(PYZ) as zf:
@@ -691,7 +696,8 @@ def test_launchers_and_readme_credit_the_author_and_keep_their_line_ends() -> No
     """Every file shipped beside the archive names the author and his address; the launchers
     start the archive beside them; ``LODESTAR.bat`` is CRLF throughout (cmd.exe misreads labels in
     an LF file) and the two POSIX launchers are LF-only, executable, ``#!/bin/sh`` scripts; the
-    README states the operator's column layout (C start, D finish, E complete)."""
+    README states the operator's column layout — since ADR-0545 the six-column template: B the
+    Unique ID, D start, E finish, F complete."""
     for name in ("LODESTAR.bat", "LODESTAR.command", "lodestar.sh", "README.md"):
         text = (SHIPPED / name).read_text(encoding="utf-8")
         assert AUTHOR in text and CONTACT in text, name
@@ -706,8 +712,12 @@ def test_launchers_and_readme_credit_the_author_and_keep_their_line_ends() -> No
             assert (SHIPPED / name).stat().st_mode & stat.S_IXUSR, f"{name} is not executable"
     readme = (SHIPPED / "README.md").read_text(encoding="utf-8")
     assert f"(mailto:{CONTACT})" in readme
-    for col, word in (("C", "start"), ("D", "finish"), ("E", "complete")):
+    # RE-DERIVED 2026-11-30 (ADR-0545; was C start · D finish · E complete): the operator's
+    # template gained "Unique ID" after column A, which moves the other three one to the right.
+    for col, word in (("B", "unique id"), ("D", "start"), ("E", "finish"), ("F", "complete")):
         assert re.search(rf"^\| \*\*{col}\*\* \|[^\n]*\b{word}\b", readme, re.M | re.I), col
+    # ... and the README still says what a list WITHOUT the column looks like (it is still read)
+    assert "A swimlane, B name, C start, D finish, E complete" in " ".join(readme.split())
 
 
 #: What each POSIX launcher tells a recipient with no Python, and how it is started again

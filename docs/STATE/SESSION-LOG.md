@@ -20412,3 +20412,88 @@ commit, not a rebase. The resolution:
   docs-only commit on the follow-up PR; the studio copy's and README's "PowerPoint is unverified" wait for a `src/`
   change in a later PR.
 
+## 2026-11-30 – 12-01 — LODESTAR 2.2: Unique-ID matching, whole swimlane names, both dates, a slide that keeps its page (ADR-0545 · v1.0.300)
+
+- **Branch** `claude/lodestar-app-updates-q4xos3` from `main` @ `f9b2a466` (#734; 833 commits); a feature session
+  outside the audit. 49 commits through the gate (`303bbff6`), then the documents and the packaging commits.
+- **Correction to the entry above (this log is append-only, so it is made here).** The 2026-10-02 rulings did
+  not ride on "the follow-up PR": #733 was squash-merged at 2026-10-02 05:47Z with two commits; the rulings
+  commit `24abb13b` was pushed to the same branch at 18:56Z, thirteen hours after that squash, and reached `main`
+  as pull request #734 (`f9b2a466`, merged 22:17Z). Read from GitHub's own records of both pull requests on
+  2026-12-01. A push that succeeds says nothing about `main`.
+- **The ask (operator, 2026-11-30, the Compare template attached):** swimlane names never abbreviated; both the
+  start and the finish date of the most recent schedule on every task, the variance in the Change Summary; a
+  Unique ID column after column A, the lists matched by it whatever the row order, the CURRENT name drawn and
+  the change noted in the change log; nothing off the page, nothing overlapping.
+- **Understand, plan, attack (QC-3) — before the first edit.** Six read-only readers (intake, compare, layout,
+  painters, session and exports, pins); the lead's contract D1–D7; four refuters on its assumptions: A7 (a
+  slide-wide label cap) and A11 (the matching as worded) REFUTED; A1, A2, A3, A4, A5, A6, A8, A10 PARTLY
+  REFUTED; A9 and A12 HELD; the critic flagged five readings for the operator (F1–F5), refuted the premise that
+  the data-date line runs BEHIND labels, and named three gaps (the alt-text carrier, proof for all five
+  painters with a width source the oracle does not share with the layout, the record format). The contract was
+  amended before anything was built; it is ADR-0545's Appendix A.
+- **Built one stage at a time, each with hand-over notes, a red-first record and pushed commits:** S0-oracle
+  (`c5b06b2c`: the advance tables, the independent oracle, a seeded population of 324 + 324 slides — RED on
+  purpose: 7,397 faults on the pristine Timeline slides, 11,944 on the Compare slides) ∥ S0-data (`098b8b51`:
+  the column read, matched, logged, carried in the record; 123 tests, red first on the pristine `src`) →
+  S1-layout (`c304b8be`: 0 faults on 324 + 324; 595 windowed slides 0) → S2-painters (`2298d423`: what each of
+  the five painters DREW, measured — Chromium, poppler, LibreOffice → poppler) → S3-surface (`4b37d70c`: copy,
+  notices, the change log on screen, docs, 2.2.0 / 1.0.300, the glyph tables against Chromium).
+- **Reviewed adversarially** by three reviewers on `4b37d70c` with their own harnesses, then re-checked on
+  `a6162e25`: 21 findings in all — **18 FIXED, 2 SAID rather than removed** (a stripped deck rebuilds the PRIOR
+  ids from the CURRENT list's; a file name cut at 120 characters), **1 OPEN by decision** (R3: under a date
+  window a label can stand under the PRIOR ghost). The majors: a placeholder / `#N/A` id fused two tasks into a
+  fabricated +203-day slip; one date-like task name flipped a whole list to the 2.1 reading; a finish-only 2.1
+  list headed "Activity ID" read as nothing; labels beside the PRIOR ghost (1,112 on 270 of 324 population
+  slides) with 0 oracle faults; the legend's swimlane chips costing whole swimlanes; the change log cut by a
+  date window under a sentence saying it never is; a CHANGE SUMMARY box counting only the rows DRAWN (a
+  +403-day slip named nowhere on the slide); an own-row label a row pitch (up to 139 pt) under its shape.
+- **Fixed in nine small stages** (S4a, S4a1, S4a2, S4a3, S4b1, S4b2, S4b3, S4b4, S4c; `85871bdd` … `28e4cf04`),
+  every finding reproduced first, every test red first on the previous tree, mutation twins red by name.
+  Measured after: 6,000 generated workbooks × 3 seeds through the upload against the 2.1 tree — "2.1 drew, 2.2
+  nothing" 36 → 0; identical to 2.1 on 5,674 / 5,651 / 5,669; "2.1 drew items, 2.2 draws other items" 123 on
+  seed 7 (counted and named in the ADR); 6,000 random pairs × 3 seeds — order-dependent results 169 → 0;
+  comparisons of lists without ids byte-identical to 2.1's. The oracle gained five fault kinds (26); the
+  population stays at 0 faults; rows left off 439 → 344 (Timeline) and 482 → 338 (Compare) once the legend's
+  chips yield.
+- **Three container restarts** (2026-12-01 ~00:30Z, ~01:20Z, ~01:42Z; cause UNKNOWN — the third with no test
+  running, on a different kernel image). Lost: S3's whole-`tests/web` result (it never existed), the rest of
+  V3's review, S4a's stage (its uncommitted work survived in the tree and was finished by S4a1). After them: no
+  `tests/web` run as one process, notes written first, a pushed checkpoint after every step.
+- **Gate on the fixed tree** (`d8b22de4`; S5a): `ruff check .` 0; `ruff format --check .` 0 (1,449 files);
+  `mypy src/` 0 (190 files); `bandit -q -r src` exit 0; `node --check` 69 / 69 per file. The whole suite as 17
+  chunks, one process at a time, nothing deselected — a SUM: **7,921 tests = 7,796 passed, 11 failed, 8
+  skipped, 106 xfailed** (`tests/web` 2,828 = 2,822 / 3 / 3 — its never-seen tail green). The parity marker's
+  271 all passed inside the chunks. The 11: 4 installer wheel-lockstep (the packaging stage's), 2 version pins
+  (HANDOFF and the kickoff prompt — closed by the documents commit), 2 `pdfdetach` (the container's shim;
+  identical on a fresh archive of `main`), `test_r10_performance_contract…[jarvis]` and the caption-browser
+  pair (container fonts; identical on `main`'s tree; **corrected by the lead at close-out — "in no CI job" was
+  false:** CI's `browser` job runs every module `tools/browser_modules.py` finds, both among them, and was green
+  on `main`'s head `f9b2a466`; this branch's own run is the verdict). NOT measured: the coverage gates,
+  pip-audit, Python 3.13, the `floor` job, the installer smoke.
+- **Re-derived pins, on purpose, each with a dated comment:** the template header (six cells); the wrong record
+  format (3); the archive's members 53 → 54; labels with two dates; the delta pins re-aimed at the CHANGE
+  SUMMARY lines with a count; one-swimlane capacity 116 → 115; the window test's digests (three → four — the
+  two pristine pins reproduce on `main`'s own `src`, the whole-slide ones by field diff); the call-site line
+  pins of the data-date and panel ledgers; four fixtures re-headed so the content rules are still what they
+  test.
+- **Closing line.** The documents stage: ADR-0545 (the contract draft folded in as Appendix A and deleted),
+  the handoff rotated, this entry, the lessons entry, the kickoff prompt — after which the state-doc guard and
+  the kickoff pin are green. The wheel and the nine installers are the last stage's. No pull request was open at
+  this entry (the API, 2026-12-01 ~10:35Z). UNVERIFIED: real PowerPoint, Acrobat, Windows / macOS, real Calibri.
+- **Follow-up (11:20Z) — packaging, the lead's corrections, draft pull request #735.** The packaging stage
+  rebuilt the wheel (1.0.300, 282 package files = `src`'s) and the nine installers at `d29a3738`
+  (`tests/installer` 75 passed, 0 skipped after `git fetch --unshallow`). The lead then corrected the documents
+  (`f2a5cd5d`): "in no CI job" was false; packaging stated as done; the task-column heading rule added to
+  `lodestar/README.md` and USER-GUIDE §12c, its word list checked against `_DATE_HEAD_RE`. Lead's own look at
+  the final tree: the operator's six rows and a dense 48-row / 8-swimlane pair, Compare and Timeline — 0 texts
+  off the slide. Pull request #735 opened as a draft.
+- **Follow-up (11:45Z) — CI round 1 on `f2a5cd5d` (run 46635517998): one red, and it was the runner's
+  LibreOffice.** `cui-guard`, `linux`, `windows` green; the browser census 769 passed, 2 xfailed — the
+  caption-browser pair and `test_r10…[jarvis]` PASS on CI's fonts. The `browser` job failed in its LibreOffice
+  step on `test_pptx_libreoffice_interop.py` (untouched by this branch): the runner image had moved from Ubuntu
+  24.04 / LibreOffice 24.2.7 (`main`'s last run, 2026-10-02) to Ubuntu 26.04 / LibreOffice 26.2.7.3, whose
+  re-save KEEPS the item shapes' alt text (5 of 5, each equal to the record as written) where 24.2 drops it.
+  The pin is re-derived by version, with a rule test and two mutants red by name on the container's 24.2.7.2;
+  `main`'s tree under 26.2 is NOT measured. A fourth container restart came at ~11:45Z, with the tree clean
+  and everything pushed: nothing lost.

@@ -65,13 +65,17 @@ def test_today_inside_the_window_is_drawn_and_outside_it_is_not() -> None:
     assert op.build_layout(kept, D(2027, 7, 1), "T", window=WIN).today_x is None
 
 
-def test_a_straddling_bar_is_cut_at_the_edge_and_keeps_its_true_finish_in_its_label() -> None:
+def test_a_straddling_bar_is_cut_at_the_edge_and_keeps_its_true_dates_in_its_label() -> None:
     kept, _ = op.window_items(ITEMS, WIN)
     lay = op.build_layout(kept, TODAY, "T", window=WIN)
     by = {p.name: p for p in lay.items}
     assert by["Straddle left"].x0 == pytest.approx(op.X0)
     assert by["Straddle right"].x1 == pytest.approx(op.X1)
-    assert by["Straddle right"].label == "Straddle right (9/1/27)"
+    # Re-derived on purpose (ADR-0545, D4, 2026-11-30): it pinned "Straddle right (9/1/27)", the
+    # true FINISH; the label now carries both dates, and both are the item's TRUE dates — the
+    # start that is drawn at the window's edge is not rewritten to the edge's date either
+    assert by["Straddle right"].label == "Straddle right (6/1/27 \u2013 9/1/27)"
+    assert by["Straddle left"].label == "Straddle left (11/1/26 \u2013 3/15/27)"
     for p in lay.items:
         assert op.X0 <= p.x0 <= p.x1 <= op.X1, p.name
     # a bar touching only the first day still draws its 3-pt floor INSIDE the chart
@@ -128,12 +132,113 @@ def test_windowed_doc_names_every_omitted_item_and_the_excel_says_so() -> None:
 #: tree's own (e75a751e, computed THERE), and so is the Compare's with those fields stripped
 #: (``_MOVED_COMPARE_FIELDS``) — the pin still proves every other coordinate byte-identical. The
 #: whole Compare digest is re-derived on the new tree (its pristine value was a379a17f…).
-_PRISTINE_TIMELINE_DIGEST = "47b57449ee5aa2ee6bacc2a185adca06e9ab0abcda8697bd569d27d92dbc23e3"
+#:
+#: RE-DERIVED TOGETHER, ON PURPOSE, under ADR-0545 (2026-11-30) — the operator's four asks move
+#: these slides by design, and the diff of this test's two layouts against the pristine tree
+#: (098b8b51, field by field) is exactly this, and nothing else:
+#:
+#: * D4 — every activity's ``label`` carries both dates, so ``label_w`` grew and, on the
+#:   Timeline, two items took the next row (``row``; one swimlane's ``rows`` 2 -> 3), which
+#:   moves ``row_h`` and every ``y`` / lane ``y0`` / ``y1`` under it;
+#: * D3 — the Compare labels lost their ``delta`` run (``label_w`` shrank; one label that had
+#:   been end-anchored now fits to the right: ``label_anchor`` / ``label_x``; ``badge_x``
+#:   follows the text), the two move entries of the legend were reworded, and the summary
+#:   boxes' ``lines`` gained one line per changed row;
+#: * D6 — widths come from the committed advance tables, not 0.52 em (``label_w``, a legend
+#:   entry's ``w`` and so the next entry's ``x``); the caption's zone is 6.3 pt, not 6.0
+#:   (``lanes_y1``, ``today_label_y``, ``row_h``, every ``y``); ``clipped`` is gone;
+#: * and the fields ADR-0545 ADDED: ``title_pt`` / ``title_lines`` / ``sub_pt`` /
+#:   ``subtitle_lines`` / ``today_gaps`` / ``left_off``, per item ``lines`` / ``label_y`` /
+#:   ``uid`` (and ``prior_name`` / ``prior_lane`` on the Compare slide).
+#:
+#: So the two ``_PRISTINE_*`` pins keep doing what they always did — proving a coordinate that
+#: was NOT meant to move byte-identical to the pristine tree: each is the digest of the slide
+#: with exactly the fields above stripped (``_MOVED_0545``), computed ON THE PRISTINE TREE
+#: (098b8b51: the same ``_unmoved`` over that tree's own JSON) and reproduced by this one — every
+#: shape's ``x0`` / ``x1``, the ghosts, the arrows' x, the months, the years, the timescale, the
+#: chart's and the name column's edges, the legend's rows and size. The two whole-slide digests
+#: are this tree's own (the Timeline's was 47b57449…, the Compare's 82570700…).
+#:
+#: THE COMPARE PINS RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01 — a label never stands
+#: beside the PRIOR ghost). The Timeline's two pins did not move. On the Compare slide the diff
+#: against the tree before that ruling (7f0b82c3, field by field) is ONE label and what follows
+#: from it: the label of "After" (7/1/27 to 7/31/27) had no room right of its bar and was set
+#: END-anchored left of its row — beside its ghost; it now stands on a row of its own under
+#: its bar (``label_anchor`` / ``label_x`` / ``lines`` / ``label_y``), which gives its swimlane
+#: a second row (``lanes[].rows`` 1 -> 2) and so moves ``row_h``, every ``y`` / ``arrow_y``, the
+#: bands, the summary boxes and ``today_gaps``. Of those only ``lanes[].rows`` was still in the
+#: stripped pin, so it joins ``_MOVED_0545`` and the pin is the digest of the PRISTINE tree's
+#: slide (098b8b51) without it — 5b9ba075…, computed THERE, reproduced on 7f0b82c3 and here
+#: (it was c3c19bff… with the field). The whole-slide digest was 303176e0….
+#:
+#: THE TWO WHOLE-SLIDE PINS RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01, V2's F3 / F4 /
+#: F5 — the data-date caption clear of the legend, a year label clear of the data-date marker,
+#: the legend's swimlane chips giving way before a row does). The diff against the tree before
+#: (9d0e7da3, field by field, both slides) is: the caption's zone 6.3 -> 7.5, so ``lanes_y1``
+#: 497.7 -> 496.5 and with it ``row_h``, every ``y`` / ``label_y`` / ``arrow_y``, the bands, the
+#: summary boxes, ``today_gaps`` and ``today_label_y`` (503.2 -> 502.0); and two ADDED fields,
+#: ``years[].label_x`` and ``legend_note`` (``""`` here). Every moved field was already in
+#: ``_MOVED_0545``; the two added ones join it, and the two PRISTINE pins did NOT move — the
+#: digests computed on the pristine tree (which carries neither field) are reproduced here.
+#: The whole-slide digests were ad85f3d6… (Timeline) and 2e523bdf… (Compare).
+#:
+#: THE COMPARE WHOLE-SLIDE PIN RE-DERIVED ON PURPOSE (ADR-0545, the lead's finding of 2026-12-01 —
+#: a label on rows of its own stands just under its shape's row, not a row pitch under it). The
+#: diff against the tree before (4825d4ac, field by field, both slides) is ONE number: the
+#: ``label_y`` of "After", the one label of these two slides on a row of its own — 471.639 (its
+#: ``y`` 426.917 + the 44.722-pt row pitch) -> 452.757 (``y`` + 25.84: half the 27.2-pt bar, the
+#: 3-pt label gap, the halo and rise of the 14-pt label). ``label_y`` was already in
+#: ``_MOVED_0545``, so the two PRISTINE pins did NOT move, and neither did the Timeline's whole
+#: digest (it has no such label). The Compare's whole-slide digest was eaf2aecd….
+_PRISTINE_TIMELINE_DIGEST = "06a38ab1a44e8221e27e383a89012f5690b5493916e74b8ada4550b38d9c0f67"
 _PRISTINE_COMPARE_STRIPPED_DIGEST = (
-    "6719aade81c1f2117576cdb16dc34778ebf991d7702810ea13034a0eeb243f36"
+    "5b9ba0750f7271ca8c5064a545b78b96dfb5c342fc2c3d49627b478afeecae75"
 )
-_COMPARE_DIGEST = "82570700796fd7474521366fa92471fb21b4b2c4c1f5aee4d22bdfaa0a77a182"
-_MOVED_COMPARE_FIELDS = ("label_w", "badge_w", "badge_x")
+_TIMELINE_DIGEST = "b2bd02efceb3f3613ddd624c94a4c45f5ab937ff9aff8288f945277cfd896353"
+_COMPARE_DIGEST = "457ba689184382353021ec04c4cb4ec4f40f771679d33f59b1e811163c3c331e"
+#: What ADR-0545 moved or added, per slide and level (see above) — stripped for the two
+#: pristine pins. ``clipped`` is listed because the pristine JSON still carries it.
+_ADDED_0545 = (
+    "title_pt",
+    "title_lines",
+    "sub_pt",
+    "subtitle_lines",
+    "today_gaps",
+    "left_off",
+    "legend_note",
+)
+_MOVED_0545: dict[str, dict[str, tuple[str, ...]]] = {
+    "timeline": {
+        "": ("lanes_y1", "row_h", "today_label_y", *_ADDED_0545),
+        "items": ("clipped", "label", "label_w", "row", "y", "lines", "label_y", "uid"),
+        "lanes": ("rows", "y0", "y1"),
+        "legend": ("w", "x"),
+        "years": ("label_x",),
+    },
+    "compare": {
+        "": ("lanes_y1", "row_h", "today_label_y", *_ADDED_0545),
+        "items": (
+            "clipped",
+            "label",
+            "label_w",
+            "label_x",
+            "label_anchor",
+            "delta",
+            "badge_x",
+            "arrow_y",
+            "y",
+            "lines",
+            "label_y",
+            "uid",
+            "prior_name",
+            "prior_lane",
+        ),
+        "lanes": ("rows", "y0", "y1"),
+        "legend": ("label", "w", "x"),
+        "summaries": ("lines", "y0", "y1"),
+        "years": ("label_x",),
+    },
+}
 
 
 def _digest(obj: object) -> str:
@@ -158,19 +263,18 @@ def _pristine(layout: dict) -> dict:
     return out
 
 
-def _stripped(compare: dict) -> dict:
-    """The Compare layout without the fields ADR-0544 moved (see ``_PRISTINE_TIMELINE_DIGEST``)."""
-    out = dict(compare)
-    out["items"] = [
-        {k: v for k, v in it.items() if k not in _MOVED_COMPARE_FIELDS} for it in compare["items"]
-    ]
-    out["summaries"] = [
-        {k: v for k, v in s.items() if k not in ("lines", "pt")} for s in compare["summaries"]
-    ]
+def _unmoved(layout: dict, slide: str) -> dict:
+    """The slide without the fields ADR-0545 moved or added (``_MOVED_0545``): what must still
+    be the pristine tree's, to the byte."""
+    moved = _MOVED_0545[slide]
+    out = {k: v for k, v in layout.items() if k not in moved[""]}
+    for level, fields in moved.items():
+        if level:
+            out[level] = [{k: v for k, v in e.items() if k not in fields} for e in layout[level]]
     return out
 
 
-def test_without_a_window_the_slides_are_the_pristine_slides() -> None:
+def _digest_slides() -> tuple[dict, dict]:
     lay = op.build_layout(ITEMS, TODAY, "T", "S")
     prior = op.OnePagerDoc("p.xlsx", "S", tuple(ITEMS), (), ())
     moved = tuple(
@@ -179,10 +283,33 @@ def test_without_a_window_the_slides_are_the_pristine_slides() -> None:
     )
     cd = oc.compare_onepager_docs(prior, op.OnePagerDoc("c.xlsx", "S", moved, (), ()))
     cl = oc.build_compare_layout(cd, TODAY, "T", "S")
-    compare = _pristine(oc.compare_layout_json(cl))
-    assert _digest(_pristine(op.layout_json(lay))) == _PRISTINE_TIMELINE_DIGEST
-    assert _digest(_stripped(compare)) == _PRISTINE_COMPARE_STRIPPED_DIGEST
+    return _pristine(op.layout_json(lay)), _pristine(oc.compare_layout_json(cl))
+
+
+def test_without_a_window_the_slides_are_the_pristine_slides() -> None:
+    timeline, compare = _digest_slides()
+    assert _digest(_unmoved(timeline, "timeline")) == _PRISTINE_TIMELINE_DIGEST
+    assert _digest(_unmoved(compare, "compare")) == _PRISTINE_COMPARE_STRIPPED_DIGEST
+    assert _digest(timeline) == _TIMELINE_DIGEST
     assert _digest(compare) == _COMPARE_DIGEST
+
+
+def test_the_pristine_pins_still_cover_every_shapes_x_and_the_timescale() -> None:
+    """The stripped pins are not stripped to nothing: what ADR-0545 was NOT meant to move is
+    still in them — and a moved coordinate there turns the pin red (the mutation below)."""
+    timeline, compare = _digest_slides()
+    kept = _unmoved(compare, "compare")
+    assert {"x0", "x1", "ghost_x0", "ghost_x1", "arrow_x0", "arrow_x1"} <= set(kept["items"][0])
+    assert {"months", "years", "t0", "t1", "x0", "x1", "lane_col_x1", "legend_pt"} <= set(kept)
+    assert {"x0", "x1", "label_x", "label_anchor", "done_x"} <= set(
+        _unmoved(timeline, "timeline")["items"][0]
+    )
+    nudged = json.loads(json.dumps(timeline))
+    nudged["items"][3]["x0"] += 0.001
+    assert _digest(_unmoved(nudged, "timeline")) != _PRISTINE_TIMELINE_DIGEST
+    nudged = json.loads(json.dumps(compare))
+    nudged["months"][2]["x"] += 0.001
+    assert _digest(_unmoved(nudged, "compare")) != _PRISTINE_COMPARE_STRIPPED_DIGEST
 
 
 # ── the compare slide ─────────────────────────────────────────────────────────────────────────
@@ -237,7 +364,10 @@ def test_the_compare_slide_cuts_at_the_edge_and_runs_an_arrow_out_of_the_window(
     out = by["Slipped out"]
     assert out.x1 == pytest.approx(oc.X1)  # the current bar is cut at the right edge
     assert out.arrow_x1 == pytest.approx(oc.X1)  # its arrow runs to the edge
-    assert out.delta == "+92 cal d"  # ...and its move keeps the true figure
+    # ...and its move keeps the true figure — in the CHANGE SUMMARY since ADR-0545 (the label
+    # carried it as ``delta == "+92 cal d"``; re-derived 2026-11-30)
+    assert out.delta == "" and out.label == "Slipped out (4/1/27 \u2013 8/1/27)"
+    assert "Slipped out: finish +92 cal d" in " ".join(lay.summaries[0].lines)
     ms = by["MS out"]
     assert ms.x0 is None and ms.ghost_x0 is not None  # the current diamond is off the slide
     assert ms.arrow_x1 == pytest.approx(oc.X1) and ms.arrow_x0 == pytest.approx(ms.ghost_x0)
@@ -286,11 +416,26 @@ def test_a_bar_filling_the_window_carries_its_label_on_the_bar_not_over_the_lane
     by = {p.name: p for p in lay.items}
     for name in ("Overall GTA Window", "Long slip"):
         p = by[name]
-        assert p.inside and not p.clipped, name
+        # ``clipped`` is gone (ADR-0545: a label is never clipped, so there is nothing to flag);
+        # what it stood for is asserted outright — the label lies inside the chart, on its bar
+        assert p.inside and p.x0 is not None and p.x1 is not None, name
+        assert p.x0 <= p.label_x and p.label_x + p.label_w <= p.x1 <= oc.X1, name
         assert p.label_anchor == "start" and p.label_x == pytest.approx(oc.X0 + 2), name
-    # without a window the same unchanged row keeps the ADR-0526 rule (a prior side: outside)
-    plain = oc.build_compare_layout(_cmp(prior, current), TODAY, "T")
-    assert not {p.name: p for p in plain.items}["Overall GTA Window"].inside
+    # without a window an unchanged row keeps the ADR-0526 rule — a row with a prior side takes
+    # its label OUTSIDE its bar — wherever a side of the row has the room for it.
+    # Re-derived on purpose (ADR-0545, D6, 2026-11-30): this pinned ``not inside`` for "Overall
+    # GTA Window" itself, whose two-year bar leaves room on NEITHER side: the old rule then ran
+    # its label left, off the chart and over the swimlane names (``clipped``) — without a window
+    # too. It now sits on its bar there as well; the ADR-0526 rule is pinned on a row with room.
+    steady = _item("Short steady", D(2027, 2, 1), D(2027, 3, 1))
+    plain = oc.build_compare_layout(_cmp([*prior, steady], [*current, steady]), TODAY, "T")
+    by = {p.name: p for p in plain.items}
+    assert not by["Short steady"].inside and by["Short steady"].label_anchor == "start"
+    wide = by["Overall GTA Window"]
+    assert wide.inside and wide.x0 <= wide.label_x and wide.label_x + wide.label_w <= wide.x1
+    for p in plain.items:  # and no label of the slide leaves the chart, on either side
+        left = p.label_x - p.label_w if p.label_anchor == "end" else p.label_x
+        assert plain.x0 - 1 <= left and left + p.label_w <= plain.x1 + 1, p.name
 
 
 def test_an_edge_month_sliver_is_labelled_only_as_its_visible_part_allows() -> None:

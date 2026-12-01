@@ -894,7 +894,7 @@ _SPINE: tuple[tuple[str, tuple[_Chapter, ...]], ...] = (
                 "/onepager",
                 (),
                 ("One-Pager Timeline",),
-                "Turn a three-column Excel list into a swimlane one-pager and a PowerPoint slide.",
+                "Turn a plain Excel list into a swimlane one-pager and a PowerPoint slide.",
             ),
             _Chapter(
                 "",

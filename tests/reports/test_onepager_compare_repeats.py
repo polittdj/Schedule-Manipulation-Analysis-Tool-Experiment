@@ -271,7 +271,9 @@ def test_the_excel_export_carries_both_sides_of_column_d(dpair: CompareDoc) -> N
     assert (build[pc], build[cc]) == ("no", "yes")
     new = next(r for r in items.rows if r[1] == "Brand new")
     assert (new[pc], new[cc]) == (None, "yes")
-    summary = ts.tables[1]
+    # RE-DERIVED 2026-11-30 (ADR-0545): the "Change log" table now follows the compared items,
+    # so the summary is no longer tables[1] — it is found by its title, wherever it sits
+    summary = next(t for t in ts.tables if t.title == "Per-swimlane summary")
     assert summary.rows[-1][summary.headers.index("Complete")] == 5
     names = [t.title for t in ts.tables]
     assert "Completion changes" in names and "How each list was read" in names

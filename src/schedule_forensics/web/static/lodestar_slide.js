@@ -9,6 +9,15 @@
 // — so a link passes BEHIND every bar and name it crosses and its head stays on top. Every colour
 // is a token (lodestar_tokens.css), so the four views restyle the slide.
 //
+// ADR-0545 (nothing off the slide, nothing on anything else): the layout also says how the
+// TITLE and the SUBTITLE are set (their size, and their lines when they wrap), gives a swimlane
+// name as many lines as it needs, puts a label that fits nowhere beside its shape on rows of its
+// own (`lines`, start-anchored at `label_x`, the first line centred on `label_y`), and names the
+// spans where the data-date line would cross a label (`today_gaps`) — the line is not drawn
+// there. Every text is also HELD to the cell the layout gave it (`textLength`), as a backstop
+// for a face the browser substitutes: the layout sizes every cell for the vendored faces, so on
+// those no slide needs it (tests/lodestar/test_lodestar_page_space_browser.py asserts that).
+//
 // It also draws the overlays the studio drives (the FROM / TO pick rings, the hover ring, a
 // demo's pulsing ring, the drag lead) and moves the red line for the data-date scrubber while it
 // is dragged — the one position computed here, and only as feedback until the server's own layout
@@ -53,12 +62,15 @@
     if (p.label_anchor === "end" && p.badge) x = p.label_x - (p.badge_w || 0) - 2;
     return p.label_anchor === "end" ? [x - w, x] : [x, x + w];
   }
+  // a label on ROWS OF ITS OWN (ADR-0545): the layout's `lines`, drawn instead of `label`
+  function ownRows(p) { return !!(p.lines && p.lines.length); }
+  function labelY(p) { return p.label_y === null || p.label_y === undefined ? p.y : p.label_y; }
   function extent(L, p) {
     var xs = [], s = shapeX(L, p), g = ghostX(L, p), lab = labelX(p);
     if (s) xs.push(s[0], s[1]);
     if (g) xs.push(g[0], g[1]);
     if (p.arrow_x0 !== null && p.arrow_x0 !== undefined) xs.push(p.arrow_x0, p.arrow_x1);
-    xs.push(lab[0], lab[1]);
+    if (!ownRows(p) || !xs.length) xs.push(lab[0], lab[1]); // its rows have a hit area of their own
     if (p.badge) xs.push(p.badge_x, p.badge_x + p.badge_w);
     if (p.done && p.done_x !== null && p.done_x !== undefined) xs.push(p.done_x - p.done_r, p.done_x + p.done_r);
     return [Math.min.apply(null, xs), Math.max.apply(null, xs)];
@@ -103,9 +115,17 @@
   }
 
   // ── the data-date marker: a dashed red line, a downward triangle at its top, its caption ──
-  function dataDate(layer, L, x, label, labelX, anchor) {
-    var g = el("g", { class: "lss-dd", "data-ls-dd": "1" });
-    g.appendChild(el("line", { x1: x, y1: L.year_y0, x2: x, y2: L.lanes_y1 }));
+  // ``gaps`` (ADR-0545): the layout's `today_gaps` — sorted, disjoint y-spans where the line
+  // would cross a label, a tag or a timescale label. The line is drawn BETWEEN them, never
+  // through them; the scrubber's preview passes none (the server's layout for the dragged date,
+  // gaps included, arrives a moment later).
+  function dataDate(layer, L, x, label, labelX, anchor, gaps) {
+    var g = el("g", { class: "lss-dd", "data-ls-dd": "1" }), y = L.year_y0;
+    (gaps || []).concat([[L.lanes_y1, L.lanes_y1]]).forEach(function (gap) {
+      var stop = Math.min(gap[0], L.lanes_y1);
+      if (stop - y > 0.01) g.appendChild(el("line", { x1: x, y1: y, x2: x, y2: stop }));
+      y = Math.max(y, Math.min(gap[1], L.lanes_y1));
+    });
     g.appendChild(el("polygon", { points: (x - 3) + "," + L.year_y0 + " " + (x + 3) + "," + L.year_y0 + " " + x + "," + (L.year_y0 + 4) }));
     g.appendChild(el("text", { x: labelX, y: L.today_label_y, "text-anchor": anchor }, label));
     g.appendChild(el("title", {}, "DATA DATE " + L.today_iso));
@@ -114,7 +134,7 @@
   }
 
   // ── the legend ──
-  function legend(svg, L, right) {
+  function legend(svg, L, right, fits) {
     svg.appendChild(el("line", { x1: L.lane_col_x0, y1: L.legend_y0, x2: right, y2: L.legend_y0, class: "lss-rule" }));
     (L.legend || []).forEach(function (e) {
       var g = el("g", { class: "lss-legend", "data-kind": e.kind }), cy = e.y - 2.5;
@@ -133,7 +153,8 @@
       } else {
         g.appendChild(el("rect", { x: e.x, y: cy - 3, width: 10, height: 6, rx: 1, fill: "var(--viz-" + PAL[((e.color % 6) + 6) % 6] + ")" }));
       }
-      g.appendChild(el("text", { x: e.x + 13, y: e.y, class: "lss-legend-text", "font-size": L.legend_pt }, e.label));
+      // the entry's cell: from its text's start to the next entry's symbol (``w`` is the whole entry)
+      fits.push([g.appendChild(el("text", { x: e.x + 13, y: e.y, class: "lss-legend-text", "font-size": L.legend_pt }, e.label)), e.w - 13, 1]);
       svg.appendChild(g);
     });
   }
@@ -149,13 +170,25 @@
       role: "img", "aria-label": L.title, "data-ls-slide": "1", preserveAspectRatio: "xMidYMid meet",
     });
     svg.appendChild(el("rect", { x: 0, y: 0, width: L.w, height: L.h, class: "lss-bg" }));
-    svg.appendChild(el("text", { x: L.lane_col_x0, y: L.title_y, class: "lss-title" }, L.title));
-    if (L.subtitle) svg.appendChild(el("text", { x: L.lane_col_x0, y: L.sub_y, class: "lss-sub" }, L.subtitle));
+    // every text with the width of the cell the layout gave it: [element, width, tolerance]
+    var fits = [];
+    // ── the title and the subtitle AS THE LAYOUT FITTED THEM (ADR-0545): its size, its lines —
+    // joined they are the whole text (the svg's aria-label) — line j one 1.2-em pitch lower ──
+    var headW = right - L.lane_col_x0;
+    function header(lines, whole, pt, y0, cls) {
+      (lines && lines.length ? lines : whole ? [whole] : []).forEach(function (line, j) {
+        fits.push([svg.appendChild(el("text", { x: L.lane_col_x0, y: y0 + j * 1.2 * pt, class: cls, "font-size": pt }, line)), headW, 1]);
+      });
+    }
+    header(L.title_lines, L.title, L.title_pt || 15, L.title_y, "lss-title");
+    header(L.subtitle_lines, L.subtitle, L.sub_pt || 6.2, L.sub_y, "lss-sub");
     // ── the timescale: year bands and labels, the dotted month grid, the header rule ──
     L.years.forEach(function (b) {
       svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: Math.max(0, b.x1 - b.x0), height: L.lanes_y1 - L.year_y0, class: "lss-year" + (b.shade ? " is-shade" : "") }));
       svg.appendChild(el("line", { x1: b.x0, y1: L.year_y0, x2: b.x0, y2: L.lanes_y1, class: "lss-year-line" }));
-      if (b.x1 - b.x0 > 18) svg.appendChild(el("text", { x: (b.x0 + b.x1) / 2, y: L.year_y0 + 8.5, "text-anchor": "middle", class: "lss-year-label" }, b.label));
+      // the year label where the LAYOUT centred it (ADR-0545): the band's middle, or beside the
+      // data-date marker when that stands there; no label_x, no label
+      if (b.label_x !== null && b.label_x !== undefined) svg.appendChild(el("text", { x: b.label_x, y: L.year_y0 + 8.5, "text-anchor": "middle", class: "lss-year-label" }, b.label));
     });
     svg.appendChild(el("line", { x1: L.x1, y1: L.year_y0, x2: L.x1, y2: L.lanes_y1, class: "lss-year-line" }));
     L.months.forEach(function (m) {
@@ -172,8 +205,10 @@
       g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.lane_col_x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-namebg" }));
       g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: 3, height: ln.y1 - ln.y0, fill: c }));
       g.appendChild(el("line", { x1: L.lane_col_x0, y1: ln.y1, x2: right, y2: ln.y1, class: "lss-lane-line" }));
+      // as many lines as the name needs (ADR-0545: never abbreviated), each held to the name's
+      // cell — 7 pt into the column, 1 pt short of its edge (the exporters' text box)
       ln.lines.forEach(function (line, j) {
-        g.appendChild(el("text", { x: L.lane_col_x0 + 7, y: top + j * lh + ln.name_pt * 0.35, class: "lss-lane-name", "font-size": ln.name_pt }, line));
+        fits.push([g.appendChild(el("text", { x: L.lane_col_x0 + 7, y: top + j * lh + ln.name_pt * 0.35, class: "lss-lane-name", "font-size": ln.name_pt }, line)), L.lane_col_x1 - L.lane_col_x0 - 8, 1]);
       });
       svg.appendChild(g);
     });
@@ -181,7 +216,7 @@
       var g = el("g", { class: "lss-summary" }), lh = s.pt * 1.25, top = (s.y0 + s.y1) / 2 - (s.lines.length - 1) * lh / 2;
       g.appendChild(el("rect", { x: s.x0, y: s.y0, width: s.x1 - s.x0, height: s.y1 - s.y0, rx: 1, fill: laneColor(L, s.lane), class: "lss-sum-bg" }));
       s.lines.forEach(function (line, j) {
-        g.appendChild(el("text", { x: s.x0 + 2.5, y: top + j * lh + s.pt * 0.35, class: "lss-sum-text", "font-size": s.pt }, line));
+        fits.push([g.appendChild(el("text", { x: s.x0 + 2.5, y: top + j * lh + s.pt * 0.35, class: "lss-sum-text", "font-size": s.pt }, line)), s.x1 - s.x0 - 5, 1]);
       });
       svg.appendChild(g);
     });
@@ -207,8 +242,10 @@
         "data-key": key || null, "data-status": p.status || null, "data-kind": p.kind || null,
       });
       g.appendChild(el("title", {}, tip(L, p)));
-      var ext = extent(L, p);
+      var ext = extent(L, p), own = ownRows(p), ly = labelY(p), lines = own ? p.lines : [p.label];
       g.appendChild(el("rect", { x: ext[0] - 1, y: p.y - rowH / 2 + 0.5, width: ext[1] - ext[0] + 2, height: Math.max(1, rowH - 1), class: "lss-hit" }));
+      // a label on rows of its own is part of what a click or a hover on the item reaches
+      if (own) g.appendChild(el("rect", { x: p.label_x - 1, y: ly - L.label_pt * 0.6, width: (p.label_w || 0) + 2, height: (lines.length - 1) * 1.2 * L.label_pt + L.label_pt * 1.2, class: "lss-hit" }));
       var gx = ghostX(L, p);
       if (gx) {
         if (p.ghost_milestone) g.appendChild(el("polygon", { points: diamond(p.ghost_x0, p.y, (p.ghost_ms || L.ms) / 2), stroke: c, class: "lss-ghost" }));
@@ -222,17 +259,23 @@
         else g.appendChild(el("rect", { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2, fill: c, class: "lss-glyph", style: origin }));
       }
       if (p.done && p.done_x !== null && p.done_x !== undefined) doneBadge(g, p.done_x, p.y, p.done_r);
-      var tx = (p.label_anchor === "end" && p.badge) ? p.label_x - p.badge_w - 2 : p.label_x;
-      var t = el("text", {
-        x: tx, y: p.y + L.label_pt * 0.35, "text-anchor": p.label_anchor, "font-size": L.label_pt,
-        class: "lss-label" + (p.inside ? " is-in" : ""), "stroke-width": p.inside ? null : (0.42 * L.label_pt).toFixed(3),
-      }, p.label);
-      var extra = risk ? (p.impact || p.delta) : p.delta;
-      if (extra) t.appendChild(el("tspan", { class: "lss-delta " + (risk ? riskClass(p) : "is-st-" + slug(p.status)) }, " " + extra));
-      g.appendChild(t);
+      // the label: ONE run centred on the row — or, on rows of its own, the layout's lines
+      // start-anchored at label_x, line j centred 1.2 em lower; a risk's impact (or a delta)
+      // follows the LAST line. Each line is held to the width the layout reserved (label_w).
+      var tx = (!own && p.label_anchor === "end" && p.badge) ? p.label_x - p.badge_w - 2 : p.label_x;
+      var extra = risk ? (p.impact || p.delta) : p.delta, t = null;
+      lines.forEach(function (line, j) {
+        t = el("text", {
+          x: tx, y: ly + j * 1.2 * L.label_pt + L.label_pt * 0.35, "text-anchor": own ? "start" : p.label_anchor, "font-size": L.label_pt,
+          class: "lss-label" + (p.inside ? " is-in" : ""), "stroke-width": p.inside ? null : (0.42 * L.label_pt).toFixed(3),
+        }, line);
+        if (extra && j === lines.length - 1) t.appendChild(el("tspan", { class: "lss-delta " + (risk ? riskClass(p) : "is-st-" + slug(p.status)) }, " " + extra));
+        g.appendChild(t);
+        fits.push([t, p.label_w, 1.02]);
+      });
       if (p.badge) {
         g.appendChild(el("rect", { x: p.badge_x, y: p.y - L.label_pt * 0.6, width: p.badge_w, height: L.label_pt * 1.2, rx: 1, class: "lss-badge-bg is-st-" + slug(p.status) }));
-        g.appendChild(el("text", { x: p.badge_x + 1.6, y: p.y + L.label_pt * 0.35, class: "lss-badge is-st-" + slug(p.status), "font-size": L.label_pt, "stroke-width": (0.42 * L.label_pt).toFixed(3) }, p.badge));
+        fits.push([g.appendChild(el("text", { x: p.badge_x + 1.6, y: p.y + L.label_pt * 0.35, class: "lss-badge is-st-" + slug(p.status), "font-size": L.label_pt, "stroke-width": (0.42 * L.label_pt).toFixed(3) }, p.badge)), p.badge_w - 3.2, 1]);
       }
       items.appendChild(g);
       if (key) index[key] = { p: p, g: g, label: t };
@@ -251,9 +294,9 @@
     // ── the data date (its own layer, so the scrubber can redraw it in place) ──
     var ddLayer = el("g", { class: "lss-dd-layer" });
     svg.appendChild(ddLayer);
-    if (L.today_x !== null && L.today_x !== undefined) dataDate(ddLayer, L, L.today_x, L.today_label, L.today_label_x, L.today_label_anchor);
+    if (L.today_x !== null && L.today_x !== undefined) dataDate(ddLayer, L, L.today_x, L.today_label, L.today_label_x, L.today_label_anchor, L.today_gaps);
     // ── the legend ──
-    legend(svg, L, right);
+    legend(svg, L, right, fits);
     // ── the overlays: rings (picks, hover, demo) and the drag lead — never printed ──
     var rings = el("g", { class: "lss-rings", "data-noprint": "1" });
     var lead = el("g", { class: "lss-drag", "data-noprint": "1" });
@@ -261,46 +304,35 @@
     svg.appendChild(lead);
     host.textContent = "";
     host.appendChild(svg);
-    // a name the face draws wider than the layout reserved is held to its reserved width, so the
-    // server's geometry — what the router and the PowerPoint read — stays the truth; the summary
-    // strip's lines and the tags likewise (ADR-0544: the layout sizes them for a monospace face,
-    // and a face the browser substitutes may still run wider)
-    fitLabels(index);
-    fitBoxes(svg);
-    refit(svg, index);
+    // a text the face draws wider than the layout reserved is held to its reserved width, so the
+    // server's geometry — what the router and the PowerPoint read — stays the truth: an item's
+    // label (EVERY item's — a REMOVED row, which has no key, used to be skipped), the summary
+    // strip's lines and the tags (ADR-0544), and since ADR-0545 the title, the subtitle, every
+    // swimlane-name line and every legend entry. A backstop for a face the browser substitutes —
+    // never what makes a slide fit: the layout sizes each cell for the vendored faces.
+    fitAll(fits);
+    refit(svg, fits);
     return { svg: svg, L: L, index: index, rings: rings, lead: lead, dd: ddLayer };
   }
 
   // ``tol`` is the overrun a text may keep: a label beside its shape may run 2% long (nothing
-  // bounds it); text INSIDE a box (a summary line, a tag) is held to the box exactly
+  // bounds it); text INSIDE a box (a summary line, a tag) is held to the box exactly — "exactly"
+  // to DUST: the browser reports a length in 1/64-px steps, so a tag sized to its box to the
+  // hundredth measured 26.40625 against 26.40 and was "squeezed" by nothing (ADR-0545)
+  var DUST = 0.02;
   function squeeze(t, w, tol) {
-    if (!w || !t.getComputedTextLength) return;
+    if (!(w > 0) || !t.getComputedTextLength) return;
     try {
       t.removeAttribute("textLength"); // measure the face itself, never an earlier fit
       var have = t.getComputedTextLength();
-      if (have > w * (tol || 1)) { t.setAttribute("textLength", w.toFixed(2)); t.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
+      if (have > w * (tol || 1) + DUST) { t.setAttribute("textLength", w.toFixed(2)); t.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
     } catch (e) { /* not laid out (hidden): leave it */ }
   }
-  function fitLabels(index) {
-    Object.keys(index).forEach(function (k) {
-      var it = index[k];
-      if (!it.p.inside) squeeze(it.label, it.p.label_w, 1.02);
-    });
-  }
-  function fitBoxes(svg) {
-    Array.prototype.forEach.call(svg.querySelectorAll(".lss-summary"), function (g) {
-      var box = g.querySelector(".lss-sum-bg"), w = box ? parseFloat(box.getAttribute("width")) - 5 : 0;
-      Array.prototype.forEach.call(g.querySelectorAll(".lss-sum-text"), function (t) { squeeze(t, w, 1); });
-    });
-    Array.prototype.forEach.call(svg.querySelectorAll(".lss-badge"), function (t) {
-      var bg = t.previousSibling, w = bg && bg.getAttribute ? parseFloat(bg.getAttribute("width")) - 3.2 : 0;
-      squeeze(t, w, 1);
-    });
-  }
+  function fitAll(fits) { fits.forEach(function (f) { squeeze(f[0], f[1], f[2]); }); }
   // the first paint may precede the web fonts: once they are in, fit again against the real faces
-  function refit(svg, index) {
+  function refit(svg, fits) {
     if (!D.fonts || !D.fonts.ready) return;
-    D.fonts.ready.then(function () { if (svg.isConnected) { fitLabels(index); fitBoxes(svg); } });
+    D.fonts.ready.then(function () { if (svg.isConnected) fitAll(fits); });
   }
 
   // ── overlays the studio drives ──

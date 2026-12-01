@@ -27,11 +27,15 @@ from schedule_forensics.reports.onepager import (
     START_FINISH,
     OnePagerDoc,
     Window,
+    has_uid_column,
     item_label,
+    key_aliases,
     layout_notes,
+    left_off_note,
     onepager_tableset,
     parse_date,
     parse_numbered_workbook,
+    uid_remedy_of,
 )
 from schedule_forensics.reports.onepager_compare import compare_tableset, row_label
 from schedule_forensics.reports.onepager_links import (
@@ -53,9 +57,12 @@ from schedule_forensics.reports.pdf_read import read_pdf_payload
 from schedule_forensics.reports.pptx import render_onepager_compare_pptx, render_onepager_pptx
 from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.session_payload import (
+    FORMAT,
+    ROOT,
     PayloadError,
     Restored,
     build_payload,
+    check_format,
     parse_payload,
     payload_bytes,
     payload_from_sheets,
@@ -66,6 +73,7 @@ from schedule_forensics.reports.session_payload import (
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx_numbered
 from schedule_forensics.web.onepager import (
+    left_off_notice,
     link_idents,
     linkable_items,
     onepager_layout,
@@ -74,6 +82,7 @@ from schedule_forensics.web.onepager import (
 )
 from schedule_forensics.web.onepager_common import OnePagerSession
 from schedule_forensics.web.onepager_compare import (
+    change_log_doc,
     compare_link_idents,
     linkable_rows,
     onepager_compare_doc,
@@ -95,19 +104,48 @@ _EXPORT_ON_SLOT = {
     ),
     "pdf": ("That is a PDF, not a list — drop it on “Restore a slide” to bring its slide back."),
 }
-#: The columns a One-Pager list uses (A to E); a cell further right is never read, so it can never
-#: widen a row (the reader's width budget, ADR-0539).
-ONEPAGER_COLUMNS = 5
+#: The columns a One-Pager list can use: A to F — a swimlane, the Unique ID (ADR-0545), the task,
+#: its start, its finish and complete. A cell further right is never read, so it can never widen
+#: a row (the reader's width budget, ADR-0539).
+ONEPAGER_COLUMNS = 6
+#: ...and the columns of a list WITHOUT the Unique-ID column (A to E): every workbook is read at
+#: this width first, as LODESTAR 2.1 read it — so such a list parses, and is stored in the
+#: session record, cell for cell as it always was, whatever sits in its column F.
+LEGACY_COLUMNS = 5
 #: The upload form's layout choice -> the parser's forced layout (``None``: detect it).
 _LAYOUT_CHOICES = {"auto": None, START_FINISH: START_FINISH, DATE_STATUS: DATE_STATUS}
+#: The longest file name the page and the exports carry (the ADR-0263 cap). A longer name is cut
+#: to its first ``SOURCE_NAME_MAX`` characters — and the upload says so (:func:`name_cut_notice`).
+SOURCE_NAME_MAX = 120
+
+
+def _clean_name(name: str | None) -> str:
+    """A file name as the page would carry it, before the cap: the path stripped, control
+    characters removed (the ADR-0263 rule), the ends trimmed."""
+    base = (name or "list.xlsx").replace("\\", "/").rsplit("/", 1)[-1]
+    return "".join(ch for ch in base if ch.isprintable() and ch not in "\x1f").strip()
 
 
 def source_name(name: str | None) -> str:
     """The workbook's own name for the page and the exports: the path stripped, control
     characters removed (the ADR-0263 rule), length-capped. Escaped at every render site."""
-    base = (name or "list.xlsx").replace("\\", "/").rsplit("/", 1)[-1]
-    clean = "".join(ch for ch in base if ch.isprintable() and ch not in "\x1f")
-    return clean.strip()[:120] or "list.xlsx"
+    return _clean_name(name)[:SOURCE_NAME_MAX] or "list.xlsx"
+
+
+def name_cut_notice(name: str | None) -> str:
+    """The sentence an upload adds to its one-shot message when the file's name is longer than
+    the page carries (ADR-0545; the review of 2026-12-01) — ``""`` when the name is carried
+    whole. The cap stays; what went was the SILENCE: a 127-character name read "…Quarterly
+    Review CURRE" in the title, the subtitle and every export with no mark and no word anywhere.
+    It counts the name the page would carry (path and control characters gone), and starts with
+    the space that joins it to the sentence before it."""
+    whole = len(_clean_name(name))
+    if whole <= SOURCE_NAME_MAX:
+        return ""
+    return (
+        f" The file name is {whole} characters long: the page and the exports show its first "
+        f"{SOURCE_NAME_MAX}, so its last {whole - SOURCE_NAME_MAX} are not shown."
+    )
 
 
 def parse_window(start: str, end: str) -> Window | str:
@@ -142,7 +180,20 @@ def read_list(
     try:
         # the numbered reader: every row the page cites is the row Excel shows (ADR-0524), and a
         # typed TRUE / FALSE (or a checkbox) reads as the word Excel shows, never as 1 / 0
-        sheets = read_xlsx_numbered(data, max_columns=ONEPAGER_COLUMNS, booleans_as_text=True)
+        sheets = read_xlsx_numbered(data, max_columns=LEGACY_COLUMNS, booleans_as_text=True)
+        # column F belongs to a list only when its header declares the Unique-ID column in B
+        # (ADR-0545) — which columns A to C alone decide. So the workbook is read at the 2.1
+        # width FIRST, exactly as 2.1 read it, and only a sheet that declares the column is
+        # taken from a second, wider read: a list without it costs, and reads, what it always did.
+        with_ids = {
+            name for name, numbered in sheets.items() if has_uid_column([c for _n, c in numbered])
+        }
+        if with_ids:
+            wide = read_xlsx_numbered(data, max_columns=ONEPAGER_COLUMNS, booleans_as_text=True)
+            sheets = {
+                name: wide[name] if name in with_ids else numbered
+                for name, numbered in sheets.items()
+            }
     except XlsxError as exc:
         return f"Could not read that file: {exc}"
     if _is_risk_register(sheets):
@@ -189,9 +240,14 @@ def _is_export_workbook(data: bytes) -> bool:
 def _why_empty(doc: OnePagerDoc) -> str:
     """Why a list drew nothing, TRUE either way: the rows it skipped are listed on the page below
     the message; with none skipped, the sheet held no task or milestone row at all (a header
-    alone, or rows carrying only a status) — and there is no list to point at."""
+    alone, or rows carrying only a status) — and there is no list to point at. A sheet whose
+    columns look like a Unique-ID list and whose header row declares no such column (or is not
+    there) is told the remedy here too (ADR-0545: the empty page shows only the skipped rows,
+    and the remedy is what the operator needs)."""
     if doc.problems:
-        return f"{len(doc.problems)} row(s) skipped; see the list below."
+        said = uid_remedy_of(doc.notes)
+        remedy = f" {said[0].upper()}{said[1:]}." if said else ""
+        return f"{len(doc.problems)} row(s) skipped; see the list below.{remedy}"
     return "the sheet has no task or milestone rows."
 
 
@@ -202,8 +258,10 @@ def load_list(
     st: OnePagerSession, filename: str | None, data: bytes, *, max_bytes: int, layout: str = "auto"
 ) -> None:
     """Parse the list into the session with a one-shot summary. A bad workbook, an over-cap
-    upload or a list with no usable rows is reported by name, never silently. The operator's
-    logic links are KEPT (a re-uploaded list keeps every link whose items it still holds)."""
+    upload or a list with no usable rows is reported by name, never silently — and so is a file
+    name cut at the cap (:func:`name_cut_notice`; the Compare slots and the risk register say
+    it the same way). The operator's logic links are KEPT (a re-uploaded list keeps every link
+    whose items it still holds)."""
     parsed = read_list(data, filename, max_bytes=max_bytes, layout=layout)
     if isinstance(parsed, str):
         st.onepager_msg, st.onepager_is_error = parsed, True
@@ -212,19 +270,29 @@ def load_list(
     st.onepager_title = ""
     # a link whose item's key changed form (its name started or stopped repeating) finds it
     # again, and every link takes its items' identity and label as they are NOW
-    st.onepager_links = rebind(st.onepager_links, link_idents(st), _labels(st))
+    st.onepager_links = rebind(
+        st.onepager_links, link_idents(st), _labels(st), key_aliases(parsed.items)
+    )
+    cut = name_cut_notice(filename)
     if not parsed.items:
-        st.onepager_msg = f"No usable rows in {parsed.source} — {_why_empty(parsed)}"
+        st.onepager_msg = f"No usable rows in {parsed.source} — {_why_empty(parsed)}{cut}"
         st.onepager_is_error = True
         return
     skipped = f"; {len(parsed.problems)} row(s) skipped" if parsed.problems else ""
-    st.onepager_msg = f"Loaded {len(parsed.items)} item(s) from {parsed.source}{skipped}."
+    st.onepager_msg = f"Loaded {len(parsed.items)} item(s) from {parsed.source}{skipped}.{cut}"
     st.onepager_is_error = bool(parsed.problems)
 
 
 def _labels(st: OnePagerSession) -> dict[str, str]:
     """Every item of the list by key -> ``swimlane · item (date)``, as a link names it."""
     return {it.key: item_label(it) for it in st.onepager.items} if st.onepager else {}
+
+
+def _compare_aliases(st: OnePagerSession) -> dict[str, str]:
+    """The keys the CURRENT list's items answered to before they had Unique IDs (ADR-0545) — a
+    Compare link attaches to a row's current side."""
+    current = st.onepager_current
+    return key_aliases(current.items) if current is not None else {}
 
 
 def _compare_labels(st: OnePagerSession) -> dict[str, str]:
@@ -320,19 +388,23 @@ def load_compare(
     else:
         st.onepager_current = parsed
         st.onepager_compare_links = rebind(
-            st.onepager_compare_links, compare_link_idents(st), _compare_labels(st)
+            st.onepager_compare_links,
+            compare_link_idents(st),
+            _compare_labels(st),
+            _compare_aliases(st),
         )
     st.onepager_compare_title = ""
+    cut = name_cut_notice(filename)
     if not parsed.items:
         st.onepager_compare_msg = (
-            f"No usable rows in {parsed.source} ({slot.upper()}) — {_why_empty(parsed)}"
+            f"No usable rows in {parsed.source} ({slot.upper()}) — {_why_empty(parsed)}{cut}"
         )
         st.onepager_compare_is_error = True
         return
     skipped = f"; {len(parsed.problems)} row(s) skipped" if parsed.problems else ""
     st.onepager_compare_msg = (
         f"Loaded {len(parsed.items)} item(s) from {parsed.source} as the {slot.upper()} "
-        f"list{skipped}."
+        f"list{skipped}.{cut}"
     )
     st.onepager_compare_is_error = bool(parsed.problems)
 
@@ -340,7 +412,10 @@ def load_compare(
 def swap_compare(st: OnePagerSession) -> None:
     st.onepager_prior, st.onepager_current = st.onepager_current, st.onepager_prior
     st.onepager_compare_links = rebind(
-        st.onepager_compare_links, compare_link_idents(st), _compare_labels(st)
+        st.onepager_compare_links,
+        compare_link_idents(st),
+        _compare_labels(st),
+        _compare_aliases(st),
     )
     st.onepager_compare_title = ""
     st.onepager_compare_msg = "Prior and current swapped."
@@ -411,13 +486,14 @@ def load_risks(
     if isinstance(parsed, str):
         _say(st, page, parsed, True)
         return
+    cut = name_cut_notice(filename)
     if not parsed.risks:
         why = (
             f"{len(parsed.problems)} row(s) skipped; see the list below."
             if parsed.problems
             else "the sheet has no risk rows."
         )
-        _say(st, page, f"No usable risks in {parsed.source} — {why}", True)
+        _say(st, page, f"No usable risks in {parsed.source} — {why}{cut}", True)
         return
     st.onepager_risks = parsed
     skipped = f"; {len(parsed.problems)} row(s) skipped" if parsed.problems else ""
@@ -434,7 +510,7 @@ def load_risks(
     _say(
         st,
         page,
-        f"Loaded {len(parsed.risks)} risk(s) from {parsed.source}{skipped} — {where}.",
+        f"Loaded {len(parsed.risks)} risk(s) from {parsed.source}{skipped} — {where}.{cut}",
         bool(parsed.problems),
     )
 
@@ -460,7 +536,53 @@ _NOT_AN_EXPORT = (
     "or later exported (an older export, or a PDF saved from the browser's Print dialog, carries "
     "none; load the original list instead)."
 )
-_TEMPLATE_HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
+#: The header rows a list REBUILT from a deck's alt text is written under (the alt-text
+#: fallback, ADR-0544): the template's own when any shape names a Unique ID (ADR-0545), else the
+#: five-column header of a list without the column — so the rebuilt rows read as a dropped list
+#: of the same kind would.
+_TEMPLATE_HEAD = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
+_LEGACY_HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
+
+
+def _names_ids(items: list[dict[str, Any]]) -> bool:
+    """Whether any item shape of a deck names a Unique ID (ADR-0545) — what decides if the
+    rebuilt lists carry the column, and what the restore sentence must then say about it."""
+    return any(str(it.get("uid") or "").strip() for it in items if it.get("kind", "item") == "item")
+
+
+def _from_shapes(page: str, ids: bool = False) -> str:
+    """What a restore from a deck's SHAPES says it could not bring back (ADR-0544; reworded
+    for ADR-0545). A shape's alt text names its row — swimlane, item, dates, completion, and
+    since ADR-0545 its Unique ID and, on a Compare slide, the name and swimlane a renamed or
+    moved task had — so the sentence names only what NO shape carries: a row the slide did not
+    draw (skipped by the reader, outside the date window, or past what one slide holds), the
+    risk register, and on a Compare slide the PRIOR list's Complete column (a ghost says where
+    the task was, never whether it was done).
+
+    And, when the shapes name ids (``ids``), the PRIOR list's OWN Unique IDs (the review of
+    2026-12-01): an item's record carries one id — its CURRENT row's when it has one — so the
+    prior row of every matched item is rebuilt with that id. Where the two rows' ids differed
+    (a pair matched by swimlane and name: a blank cell, an id repeated in the prior list) the
+    restored page then counts the pair as matched by Unique ID and no longer reports the
+    repeat (unless the current rows repeat an id too). The slide is the same; the sentence
+    names what was rebuilt."""
+    rows = "rows the slide left off (skipped, outside its window, or past what one slide holds)"
+    if page == "compare" and ids:
+        lost = (
+            f"{rows}, the risk register, the PRIOR list's Complete column and the PRIOR list's "
+            "own Unique IDs — the prior row of every matched item was rebuilt with the Unique "
+            "ID its CURRENT row carries, so a pair the lists matched by swimlane and name may "
+            "read here as matched by Unique ID, and a Unique ID repeated in the PRIOR list may "
+            "go unreported"
+        )
+    elif page == "compare":
+        lost = f"{rows}, the risk register and the PRIOR list's Complete column"
+    else:
+        lost = f"{rows} and the risk register"
+    return (
+        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is "
+        f"not restored: {lost}."
+    )
 
 
 def restore_export(
@@ -488,14 +610,8 @@ def restore_export(
             elif deck.items:
                 payload = _payload_from_deck(deck.settings or {}, deck.items, page, name)
                 got = restore_payload(st, payload, risks_reader=parse_risk_workbook)
-                return Restored(
-                    got.page,
-                    got.message
-                    + " Rebuilt from the deck's shapes — its record was gone — so rows the slide "
-                    "left off (skipped, or outside its window) and the risk register are not "
-                    "carried.",
-                    got.counts,
-                )
+                said = _from_shapes(got.page, _names_ids(deck.items))
+                return Restored(got.page, got.message + said, got.counts)
             else:
                 return _NOT_AN_EXPORT
         elif kind == "xlsx":
@@ -504,6 +620,9 @@ def restore_export(
             except XlsxError as exc:
                 return f"Could not read that file: {exc}"
             payload = payload_from_sheets(sheets)
+            # the Excel carrier's record is checked like the other two (ADR-0545): a workbook
+            # from a later program is refused by name, never restored as an empty slide
+            check_format(payload[ROOT])
         else:
             return _NOT_AN_EXPORT
     except PayloadError as exc:
@@ -517,35 +636,50 @@ def _payload_from_deck(
     """A record rebuilt from a deck's alt text alone — a deck re-saved by an app that dropped
     the custom XML part (ADR-0544): every item shape names its swimlane, item, dates and status,
     the Title shape the settings and the links. The rows are written in the template's layout,
-    so the parser reads them as a dropped list would."""
+    so the parser reads them as a dropped list would — WITH the Unique-ID column when any shape
+    names an id (``uid``; ADR-0545), and then the record is format 2, as an export of such a
+    list is. A deck whose shapes name none rebuilds the five-column list it always did."""
     landed = settings.get("page") if settings.get("page") in ("timeline", "compare") else page
+    real = [it for it in items if it.get("kind", "item") == "item"]
+    with_ids = _names_ids(items)
 
     def rows(selected: list[dict[str, Any]]) -> list[list[Any]]:
-        out: list[list[Any]] = [[1, list(_TEMPLATE_HEAD)]]
+        out: list[list[Any]] = [[1, list(_TEMPLATE_HEAD if with_ids else _LEGACY_HEAD)]]
         for n, it in enumerate(selected, start=2):
             done = it.get("complete")
-            out.append(
-                [
-                    n,
-                    [
-                        str(it.get("lane", "")),
-                        str(it.get("name", "")),
-                        str(it.get("start", "")),
-                        str(it.get("finish", "")),
-                        "Complete" if done is True else "",
-                    ],
-                ]
-            )
+            cells = [
+                str(it.get("lane", "")),
+                str(it.get("name", "")),
+                str(it.get("start", "")),
+                str(it.get("finish", "")),
+                "Complete" if done is True else "",
+            ]
+            if with_ids:
+                cells.insert(1, str(it.get("uid") or ""))
+            out.append([n, cells])
         return out
 
-    real = [it for it in items if it.get("kind", "item") == "item"]
     raw_sources = settings.get("sources")
     sources: dict[str, Any] = raw_sources if isinstance(raw_sources, dict) else {}
     lists: dict[str, Any] = {}
     if landed == "compare":
         current = [it for it in real if it.get("side", "current") == "current"]
-        prior = [it for it in real if it.get("side") == "prior"] + [
-            it for it in current if it.get("status") == "unchanged"
+
+        def was(it: dict[str, Any]) -> dict[str, Any]:
+            # the PRIOR list's row of a shape: under the name and swimlane the task HAD, when
+            # the shape says so (``prior_name`` / ``prior_lane`` — a pair matched by Unique ID
+            # that was renamed or moved, ADR-0545). Never the current ones written back into
+            # the prior list: that would launder the rename away.
+            return {
+                **it,
+                "name": it.get("prior_name") or it.get("name", ""),
+                "lane": it.get("prior_lane") or it.get("lane", ""),
+            }
+
+        # a moved row's ghost is the prior row; an UNCHANGED row is drawn once, so its prior
+        # row is rebuilt from its current shape
+        prior = [was(it) for it in real if it.get("side") == "prior"] + [
+            was(it) for it in current if it.get("status") == "unchanged"
         ]
         lists["prior"] = {
             "source": str(sources.get("prior") or f"{name} (prior)"),
@@ -569,7 +703,7 @@ def _payload_from_deck(
     links = settings.get("links") if isinstance(settings.get("links"), list) else []
     return {
         "lodestar": {
-            "format": 1,
+            "format": FORMAT if with_ids else 1,
             "program": str(settings.get("program", "")),
             "page": landed,
             "title": str(settings.get("title", "")),
@@ -815,6 +949,18 @@ def compare_pdf(
     )
 
 
+def _left_off_notes(lay: Any) -> list[str]:
+    """What the workbook's Notes table says about the rows a full slide leaves off (ADR-0545):
+    the layout's own sentence — how many and why — then the rows by name. The workbook's tables
+    hold EVERY row whatever the slide could draw; this is how it says which of them the slide
+    of this very export does not show. ``[]`` when the slide holds the whole list (or there is
+    no slide)."""
+    if lay is None:
+        return []
+    lead, gone, _rest = left_off_notice(lay)
+    return [lead, *left_off_note(gone)] if gone else []
+
+
 def onepager_workbook(
     st: OnePagerSession, today: dt.date, prepared: dt.date | None = None, generator: str = ""
 ) -> TableSet | str:
@@ -824,7 +970,12 @@ def onepager_workbook(
     if doc is None:
         return "load a one-pager list first — there is nothing to export"
     lay = onepager_layout(st, today, prepared)
-    ts = onepager_tableset(doc, st.onepager_window, omitted, extra_notes=layout_notes(doc))
+    ts = onepager_tableset(
+        doc,
+        st.onepager_window,
+        omitted,
+        extra_notes=(*layout_notes(doc), *_left_off_notes(lay)),
+    )
     # no slide at all: the window hid every item — or the list has none to show (review SKL-5)
     why = _NO_SLIDE if st.onepager is not None and st.onepager.items else _NO_ITEMS
     ts = _with_links(
@@ -836,12 +987,20 @@ def onepager_workbook(
 def compare_workbook(
     st: OnePagerSession, today: dt.date, prepared: dt.date | None = None, generator: str = ""
 ) -> TableSet | str:
-    """The compared rows, summary, decisions and the operator's logic links — or the refusal."""
+    """The compared rows, summary, decisions and the operator's logic links — or the refusal.
+    The rows and the summary are the date window's (:func:`onepager_compare_view`); the "Change
+    log" sheet is the whole comparison's (:func:`change_log_doc` — the complete record)."""
     doc, omitted = onepager_compare_view(st)
     if doc is None:
         return "load a PRIOR and a CURRENT one-pager list first — nothing to export"
     lay = onepager_compare_layout(st, today, prepared)
-    ts = compare_tableset(doc, st.onepager_compare_window, omitted)
+    ts = compare_tableset(
+        doc,
+        st.onepager_compare_window,
+        omitted,
+        extra_notes=_left_off_notes(lay),
+        full=change_log_doc(st),
+    )
     full = onepager_compare_doc(st)
     why = _NO_SLIDE if full is not None and full.rows else _NO_ROWS
     ts = _with_links(

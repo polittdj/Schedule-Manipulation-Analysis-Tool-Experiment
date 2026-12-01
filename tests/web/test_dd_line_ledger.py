@@ -70,8 +70,11 @@ TIME_AXIS = {
     ("curves.js", 386),
     ("drift.js", 136),
     ("margin_dashboard.js", 323),
-    ("onepager.js", 95),  # line refreshed 83 -> 95 by ADR-0526 (caption bytes intact)
-    ("onepager_compare.js", 152),  # line refreshed 131 -> 152 by ADR-0524 (caption bytes intact)
+    # both lines refreshed again by ADR-0545 (2026-11-30: the page scripts gained the fitted
+    # title, the labels' own rows, the broken data-date line and the cell backstop above this
+    # call; the caption bytes are intact) — 95 -> 162 and 152 -> 220
+    ("onepager.js", 162),  # was 83 -> 95 by ADR-0526
+    ("onepager_compare.js", 220),  # was 131 -> 152 by ADR-0524
     ("resources.js", 243),
     ("scurve.js", 168),
 }

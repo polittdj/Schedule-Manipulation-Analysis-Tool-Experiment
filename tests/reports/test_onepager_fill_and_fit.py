@@ -548,11 +548,15 @@ def test_review_a_diamond_never_leaves_the_chart_nor_covers_the_swimlane_names()
 
 
 def test_review_a_list_that_fills_the_slide_keeps_every_link_on_it() -> None:
-    """Routing review F2: 116 same-day milestones fill the slide to its last row; with links
+    """Routing review F2: 115 same-day milestones fill the slide to its last row; with links
     into one of them and into the last rows, the pristine escalation reserved a footnote band,
     sank the list ("runs off the bottom" for rows that were on the slide) and moved the DATA DATE
-    caption. Laid out once, the list still fits, every link is drawn and nothing is named."""
-    rows = 116
+    caption. Laid out once, the list still fits, every link is drawn and nothing is named.
+
+    RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01, V2's F5): the slide's last row is the
+    115th, where it was the 116th — the data-date caption's zone grew 6.3 -> 7.5 to clear the
+    legend's rule (``test_capacity_is_the_rows_the_lane_area_holds_at_the_smallest_size``)."""
+    rows = 115
     its = keyed(
         [OnePagerItem("Eng", f"M{k}", D(2026, 3, 15), D(2026, 3, 15), k + 2) for k in range(rows)]
     )

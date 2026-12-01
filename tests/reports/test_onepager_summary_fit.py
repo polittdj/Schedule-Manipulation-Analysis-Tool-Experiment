@@ -18,8 +18,8 @@ import datetime as dt
 
 import pytest
 
-from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
+from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager_compare import (
     AMBIGUOUS,
     CompareLayout,
@@ -156,25 +156,51 @@ def test_mutation_the_calibri_model_on_the_strip_is_caught_by_name(
     assert any(name == "GRC-MET Testing" for name, *_rest in bad), bad
 
 
-def test_the_tags_and_deltas_are_sized_for_the_monospace_face(lay: CompareLayout) -> None:
+def test_the_tags_and_deltas_are_sized_for_the_monospace_face(
+    lay: CompareLayout, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A NEW / REMOVED / DUPLICATE NAME pill holds its word set in the monospace face with its
-    tracking; a label's reserved width covers its delta in that face too."""
+    tracking; a label's reserved width covers its delta in that face too.
+
+    Re-derived on purpose (ADR-0545, 2026-11-30). (1) The delta run is off the labels by
+    default (flag F1), so the half of this test about it is run with ``LABEL_VARIANCE`` ON —
+    the run is still a path of every painter (the flag, and a risk's impact). (2) The label's
+    own part was pinned at ``characters x size x 0.52``, which was never a bound; it is the
+    committed advance table for the face a label is set in."""
     tagged = [p for p in lay.items if p.badge]
     assert {p.badge for p in tagged} >= {"NEW", "REMOVED", "DUPLICATE NAME"}
     for p in tagged:
         need = len(p.badge) * (lay.label_pt * MONO + TRACK) + 2 * oc.BADGE_PAD
         assert p.badge_w >= need - 0.01, (p.badge, p.badge_w, need)
-    with_delta = [p for p in lay.items if p.delta]
-    assert with_delta
+    assert not [p for p in lay.items if p.delta]  # the default: no variance run on a label
+    monkeypatch.setattr(oc, "LABEL_VARIANCE", True)
+    prior = read_list(twin_xlsx(_rows(False)), "August_IMS-GRC.xlsx", max_bytes=10**8)
+    current = read_list(twin_xlsx(_rows(True)), "Sept_IMS-GRC.xlsx", max_bytes=10**8)
+    assert not isinstance(prior, str) and not isinstance(current, str)
+    flagged = build_compare_layout(compare_onepager_docs(prior, current), TODAY, "t")
+    with_delta = [p for p in flagged.items if p.delta]
+    assert len(with_delta) >= 3
     for p in with_delta:
-        need = len(p.label) * lay.label_pt * op.CHAR_W + len(f" {p.delta}") * lay.label_pt * MONO
+        need = (
+            om.text_width(p.label, flagged.label_pt, om.SANS_400)
+            + len(f" {p.delta}") * flagged.label_pt * MONO
+        )
         assert p.label_w >= need - 0.01, (p.label, p.delta, p.label_w, need)
 
 
 def test_mutation_a_tag_sized_at_the_calibri_width_is_caught(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """RE-DERIVED on purpose (ADR-0545, 2026-11-30). The mutant was ``MONO_CHAR_W = 0.52`` alone.
+    A tag's box is now the WIDER of its tracked monospace width and its Helvetica-Bold width
+    (``oc.tag_width`` — the exporters and the Polaris² page set the word bold), so at this
+    slide's size the bold term holds the box open whatever the monospace constant says, and
+    that mutant would pass unnoticed. The mutant is the sizing itself as it was before
+    ADR-0544: the box from the 0.52 width ALONE."""
     monkeypatch.setattr(oc, "MONO_CHAR_W", 0.52)
+    monkeypatch.setattr(
+        oc, "tag_width", lambda badge, pt: len(badge) * (pt * 0.52 + TRACK) + 2 * oc.BADGE_PAD
+    )
     prior = read_list(twin_xlsx(_rows(False)), "p.xlsx", max_bytes=10**8)
     current = read_list(twin_xlsx(_rows(True)), "c.xlsx", max_bytes=10**8)
     assert not isinstance(prior, str) and not isinstance(current, str)
@@ -186,8 +212,13 @@ def test_mutation_a_tag_sized_at_the_calibri_width_is_caught(
 
 def test_a_strip_steps_below_the_floor_only_to_stay_whole() -> None:
     """ADR-0524's dense one-row lane: six moves in a lane packed into ONE row on a 56-row slide.
-    In the monospace face the whole strip no longer fits two 3.6-pt lines; it fits at 3.5 pt —
-    and that beats an ellipsis over the worst slip. The size never passes ``SUMMARY_MIN``."""
+    In the monospace face the whole strip no longer fits two 3.6-pt lines; it steps below the
+    floor rather than cut. The size never passes ``SUMMARY_MIN``.
+
+    Re-read on purpose under ADR-0545 (D3, 2026-11-30): the box now owes one line per changed
+    row as well, and a one-row band holds two lines — so this is the ONE-LINE FORM: every count
+    whole, then how many changes the change log holds, at ``SUMMARY_MIN``; no ellipsis, and no
+    change line half-shown. (It was the counts and the worst slip at 3.5 pt.)"""
     moving_prior = [
         ("L", f"Item {i}", f"{1 + 2 * i}/1/2027", f"{1 + 2 * i}/1/2027", "") for i in range(5)
     ]
@@ -213,5 +244,7 @@ def test_a_strip_steps_below_the_floor_only_to_stay_whole() -> None:
     for part in ("slipped 1", "pulled in 1", "unchanged 2", "new 1", "removed 1", "complete 2"):
         assert part in text, (part, box.lines, box.pt)
     assert "…" not in text and oc.SUMMARY_MIN <= box.pt < oc.SUMMARY_FLOOR, box.pt
+    assert text.endswith("+4 in the change log") and box.pt == oc.SUMMARY_MIN
+    assert not any(name in text for name in ("Item 1", "Item 2", "Fresh", "Item 4"))
     assert _overflows(lay) == []
     assert len(box.lines) * box.pt * 1.25 <= (box.y1 - box.y0) - 1.5 + 0.01

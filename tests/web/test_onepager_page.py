@@ -58,12 +58,16 @@ def test_the_empty_page_explains_the_three_columns_and_offers_the_template(
     t = client.get("/export/xlsx/onepager-template")
     assert t.status_code == 200 and t.headers["content-type"].endswith("spreadsheetml.sheet")
     rows = next(iter(read_xlsx(t.content).values()))
-    # ADR-0539: the template ships the CURRENT layout — C start · D finish · E complete
+    # RE-DERIVED 2026-11-30 (ADR-0545; was the five-column ADR-0539 header): the template ships
+    # the Unique-ID layout — B Unique ID · C task · D start · E finish · F complete
     assert any(
-        r[:5] == ["Swimlane Name", "Task", "Start", "Finish", "Complete"]
+        r[:6] == ["Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete"]
         for r in rows
-        if len(r) >= 5
+        if len(r) >= 6
     )
+    # ...and every sample row carries an id in B (a whole number, as MS Project's Unique ID is)
+    body = [r for r in rows if len(r) >= 6 and r[0] and r[1] != "Unique ID"]
+    assert [r[1] for r in body] == ["101", "102", "103", "104", "105", "106"]
 
 
 def test_upload_draws_the_slide_and_names_every_decision(client: TestClient) -> None:

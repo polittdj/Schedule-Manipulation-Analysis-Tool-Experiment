@@ -372,12 +372,15 @@ A0923-CPM-036 / 038) — all three are on the [known-issues list](#known-issues-
 ### Step 10. Make a One-Pager (and meet LODESTAR)
 
 1. Open **One-Pager Timeline** (`/onepager`, LIBRARY rail) and click **Download the template**. Fill
-   one sheet: **A** swimlane, **B** task or milestone, **C** start, **D** finish, **E** complete.
+   one sheet: **A** swimlane, **B** the task's Unique ID, **C** task or milestone, **D** start, **E**
+   finish, **F** complete. (A list without the Unique ID column — A, then B name, C start, D finish, E
+   complete — is still read.)
 2. Drop the list on the page or **choose a file…**, then **Upload**. The page draws the slide.
 3. Add **Logic links**: pick **From** and **To** (or click the two items on the slide) and press **Add
    logic link** — up to 200. Set a **Data date** with **Apply data date**, or leave the computer's date.
 4. **POWERPOINT** exports the slide as native, editable shapes; the panel's **EXCEL** button exports
-   the list. **One-Pager Compare** (`/onepager-compare`) puts a PRIOR and a CURRENT list on one slide.
+   the list. **One-Pager Compare** (`/onepager-compare`) puts a PRIOR and a CURRENT list on one slide,
+   matched by Unique ID — a renamed task is one item — with every change listed in its **Change log**.
 5. **LODESTAR** is the same two pages as a standalone program: `lodestar/LODESTAR.pyz`, which needs
    nothing but Python 3.10+ — no install and no AI. Share the whole `lodestar/` folder; start it with
    `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or `sh lodestar.sh` (Linux). See

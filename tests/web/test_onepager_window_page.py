@@ -215,7 +215,11 @@ def test_the_compare_window_keeps_a_slip_out_of_the_window_on_the_slide(
     assert len(by) == 10  # the nine inside, plus MET On-Dock slipping INTO the window
     boots = by["Boots 1"]  # slipped OUT: its ghost stays, its arrow runs to the right edge
     assert boots["status"] == "slipped" and boots["x0"] is None
-    assert boots["arrow_x1"] == pytest.approx(lay["x1"]) and boots["delta"] == "+66 cal d"
+    # the move keeps its true figure — in the CHANGE SUMMARY since ADR-0545 (it was the label's
+    # ``delta == "+66 cal d"``; re-derived 2026-11-30)
+    assert boots["arrow_x1"] == pytest.approx(lay["x1"]) and boots["delta"] == ""
+    strip = next(" ".join(s_["lines"]) for s_ in lay["summaries"] if s_["lane"] == boots["lane"])
+    assert "Boots 1: moved +66 cal d" in strip
     dock = by["MET On-Dock"]  # slipped IN: no ghost, the arrow starts at the left edge
     assert dock["ghost_x0"] is None and dock["arrow_x0"] == pytest.approx(lay["x0"])
     assert "Date window 2027-01-01 to 2027-06-30: showing 10 of 16 item(s); 6 wholly" in page
