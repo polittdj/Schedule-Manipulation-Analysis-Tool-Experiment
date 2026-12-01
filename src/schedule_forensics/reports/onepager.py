@@ -156,9 +156,18 @@ _UID_HEADS = frozenset({"uniqueid", "uid", "id", "taskid", "activityid"})
 UID_HEADS_TEXT = "Unique ID, UID, ID, Task ID or Activity ID"
 #: A heading that says its column holds DATES. A sheet whose column B is headed "Activity ID" and
 #: whose column C is headed "Start" is a list WITHOUT the Unique-ID column — B is its name column
-#: (the plan attack's counter-example: 2.1 drew it, so 2.2 must).
+#: (the plan attack's counter-example: 2.1 drew it, so 2.2 must). ONE vocabulary with the layout
+#: detector: every word :data:`_FINISH_HEAD_RE` takes for a date heading in column D is one here
+#: (but "by", which says who as often as when), and so are the start words and the schedule's
+#: own names for a date column — Planned, Plan, Forecast, Actual, Baseline, Target. Without
+#: those six a 2.1 list headed "Task ID · Planned · Forecast" was left to the CONTENT of column
+#: C, which keeps the Unique-ID reading at a tie and on one stray word: the list was drawn as
+#: items NAMED after its dates (the re-check of 2026-12-01). Whole words only — "Explanation"
+#: holds "plan" and heads a column of names.
 _DATE_HEAD_RE = re.compile(
-    r"\b(?:start|begin|date|dates|finish|end|due|deadline|when|ecd|eta)\b", re.IGNORECASE
+    r"\b(?:start|begin|date|dates|finish|end|due|deadline|when|ecd|eta"
+    r"|planned|plan|forecast|actual|baseline|target)\b",
+    re.IGNORECASE,
 )
 _UID_WHOLE_RE = re.compile(r"^([0-9]+)\.0+$")
 _UID_FLOAT_RE = re.compile(r"^[0-9]+\.[0-9]+$")
@@ -912,7 +921,9 @@ def _uid_header(
 
     * the first row with content in A to C is a header (:func:`_is_header`) whose column-B cell,
       folded to letters and digits, is one of :data:`_UID_HEADS`; AND
-    * that header's column C is not a date heading (:data:`_DATE_HEAD_RE`); AND
+    * that header's column C is not a date heading (:data:`_DATE_HEAD_RE` — "Start", "Due",
+      "Planned", "Actual", "Baseline"…): a heading that says dates is BELIEVED, whatever the
+      column holds, and the sheet is the 2.1 list it always was with nothing said; AND
     * column C NAMES a task on some row — a sheet whose column C is blank (or a placeholder) on
       every row is a finish-only list whose NAME column is headed "Activity ID", which LODESTAR
       2.1 drew; AND

@@ -390,8 +390,13 @@ def test_an_item_with_an_id_still_answers_to_the_key_it_had_before_the_column() 
             ("Lane", "Task ID", "Start Date", "End Date"),
             ("Design", "A1000", "9/1/2026", "9/30/2026"),
         ),
-        # a date under a heading that is not a date word: still a list without the column
+        # RE-AIMED 2026-12-01 (ADR-0545, the re-check's fix): "Baseline" IS a date heading now
+        # (``_DATE_HEAD_RE`` gained Planned, Plan, Forecast, Actual, Baseline, Target), so this
+        # sheet no longer reaches the rule it was written for — it stays, decided by its heading
         (("Lane", "UID", "Baseline", "Forecast"), ("Design", "A1000", "9/1/2026", "9/30/2026")),
+        # ...and the rule keeps a sheet of its own: a date under a heading that is NOT a date
+        # word ("ATP", authority to proceed) is still a list without the column, by its content
+        (("Lane", "UID", "ATP", "Forecast"), ("Design", "A1000", "9/1/2026", "9/30/2026")),
     ],
 )
 def test_a_legacy_list_whose_name_column_is_headed_like_an_id_reads_as_it_always_did(
@@ -399,6 +404,8 @@ def test_a_legacy_list_whose_name_column_is_headed_like_an_id_reads_as_it_always
 ) -> None:
     doc = _read((header, body))
     same = _read((("Swimlane", "Task", *header[2:]), body))  # the same sheet, plainly headed
+    # the last sheet is the one the CONTENT decides: its heading must not say dates
+    assert bool(op._DATE_HEAD_RE.search(str(header[2]))) == (header[2] != "ATP")
     assert doc.uid_column == "" and doc.notes == () and doc.problems == ()
     assert [(i.name, i.start, i.uid) for i in doc.items] == [("A1000", D(2026, 9, 1), "")]
     assert dataclasses.replace(doc, rows=()) == dataclasses.replace(same, rows=())
@@ -620,9 +627,18 @@ LEGACY: tuple[tuple[str, tuple[tuple[str, ...], ...], str | None], ...] = (
         (("Lane", "ID", "Date", "Status"), ("Design", "A1000", "9/1/2026", "Complete")),
         None,
     ),
+    # RE-AIMED 2026-12-01 (ADR-0545, the re-check's fix): this sheet was "…over undated
+    # headings" until "Baseline" became a date heading; it keeps its place and its 2.1 digest
+    # under the name of what it is now, and the sheet after it takes over what it pinned — a
+    # list decided by the CONTENT of column C, under a heading the reader does not know
     (
-        "a name column headed UID over undated headings",
+        "a name column headed UID over Baseline and Forecast",
         (("Lane", "UID", "Baseline", "Forecast"), ("Design", "A1000", "9/1/2026", "9/30/2026")),
+        None,
+    ),
+    (
+        "a name column headed UID over an undated heading",
+        (("Lane", "UID", "ATP", "Forecast"), ("Design", "A1000", "9/1/2026", "9/30/2026")),
         None,
     ),
     (
@@ -691,7 +707,10 @@ PRISTINE_READS: dict[str, str] = {
     "names that are whole numbers": "182192b03922",
     "a name column headed Activity ID": "70ad89e1e735",
     "a name column headed ID, older layout": "7b84b4eae94e",
-    "a name column headed UID over undated headings": "b155e071d0f8",
+    "a name column headed UID over Baseline and Forecast": "b155e071d0f8",
+    # DERIVED 2026-12-01 on the same pristine tree with a field-for-field copy of
+    # ``_fingerprints`` that first reproduced the two digests above this line there
+    "a name column headed UID over an undated heading": "2d8266b5ff42",
     "a repeated name and an identical row": "3ced7703912e",
     "six columns under the 2.1 header": "6a6b56136c32",
     "a header-less sheet that reads as nothing": "fad04b7a27e3",
@@ -699,7 +718,7 @@ PRISTINE_READS: dict[str, str] = {
 
 
 def test_every_legacy_sheet_reads_exactly_as_lodestar_2_1_read_it() -> None:
-    assert len(PRISTINE_READS) == len(LEGACY) == 13
+    assert len(PRISTINE_READS) == len(LEGACY) == 14  # 13 until 2026-12-01: one sheet added
     got = _fingerprints()
     assert {k: v for k, v in got.items() if PRISTINE_READS[k] != v} == {}
 

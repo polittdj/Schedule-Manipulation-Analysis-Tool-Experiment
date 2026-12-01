@@ -23,11 +23,18 @@ found, and the rule each finding left behind:
    sentence was about the column — the remedy was only for a sheet with no header row at all.
    The sheet now names the row read as its header, why it declares no such column, and what
    the row must read.
+5. **A heading that says column C holds DATES is believed.** The re-check of the fixes above
+   found the majority rule (2) had turned a 2.1 list headed "Task ID · Planned · Forecast" with
+   half its starts unreadable into a Unique-ID list of items NAMED after its dates, and that one
+   stray word in a blank "Actual" column still did the same. The content rules were never meant
+   to be asked: the heading says what the column is. Planned, Plan, Forecast, Actual, Baseline
+   and Target are date headings now, as Start, Date, End and Due always were — three of them
+   already were for the reader's own layout detector in column D.
 
 Red-first: every test here was run on the ``src`` before the fix it pins — rule 1 on 4b37d70c,
-rules 2 and 3 on 85871bdd, rule 4 on e262a73c (the stage notes S4a-fix-data and S4a1-fix-reader
-hold the per-test records); the mutation twins restore the as-found rule in memory and name
-what turns red.
+rules 2 and 3 on 85871bdd, rule 4 on e262a73c, rule 5 on a6162e25 (the stage notes S4a-fix-data,
+S4a1-fix-reader and S4c-fix-recheck hold the per-test records); the mutation twins restore the
+as-found rule in memory and name what turns red.
 """
 
 from __future__ import annotations
@@ -274,6 +281,16 @@ def test_a_list_with_a_placeholder_id_reads_the_same_from_its_own_rows_again() -
 
 #: Lists LODESTAR 2.1 DREW whose name column is headed like an id — the reviewer's finish-only
 #: lists (column C blank on every row), and two lists that name no task in column C at all.
+#:
+#: RE-DERIVED 2026-12-01 (ADR-0545, the re-check's fix — section 4): two of these sheets headed
+#: their start column "Planned", which is a date heading now, so the HEADING decided them and
+#: the content rules they pin were never asked (the placeholder twin below went red: its mutant
+#: was no longer felt). Their start column is headed "ATP" (authority to proceed — a start
+#: heading the reader does not know) so that column C's content decides again; what 2.1 drew
+#: from them was read again on the 2.1 tree, and is what it drew before. The first sheet keeps
+#: "Actual": it is the reviewer's own, and is drawn as 2.1 drew it either way.
+#: :func:`test_the_sheets_that_pin_the_content_rules_are_not_decided_by_their_heading` holds
+#: the others to a heading that says nothing about dates.
 DRAWN_BY_2_1: dict[str, tuple[tuple[str, ...], ...]] = {
     "finish-only, names headed Activity ID": (
         ("Swimlane", "Activity ID", "Actual", "Forecast", "Complete"),
@@ -287,12 +304,12 @@ DRAWN_BY_2_1: dict[str, tuple[tuple[str, ...], ...]] = {
         ("A", "PDR", "", "6/1/2027"),
     ),
     "finish-only, names headed Task ID": (
-        ("Lane", "Task ID", "Planned", "Forecast"),
+        ("Lane", "Task ID", "ATP", "Forecast"),
         ("A", "T-1", "", "5/1/2027"),
         ("A", "T-2", "", "6/1/2027"),
     ),
     "starts not yet decided": (
-        ("Swimlane", "Activity ID", "Planned", "Forecast"),
+        ("Swimlane", "Activity ID", "ATP", "Forecast"),
         ("A", "A1000", "TBD", ""),
         ("A", "A1010", "4/1/2027", "6/1/2027"),
         ("A", "A1020", "TBD", ""),
@@ -308,7 +325,8 @@ DRAWN_BY_2_1: dict[str, tuple[tuple[str, ...], ...]] = {
 
 #: DERIVED 2026-12-01 on the pristine tree f9b2a466 (LODESTAR 2.1.0) by reading each sheet there
 #: with ``parse_workbook``: the names of the items 2.1 drew — the oracle is the 2.1 reader
-#: itself, never this change.
+#: itself, never this change. (The two sheets re-headed "ATP" were read there again the same
+#: day: the same names.)
 PRISTINE_2_1: dict[str, list[str]] = {
     "finish-only, names headed Activity ID": ["A1000", "A1010", "A1020"],
     "finish-only, names headed ID": ["Kickoff", "PDR"],
@@ -362,7 +380,13 @@ def test_the_pristine_pins_are_what_this_file_says_2_1_drew() -> None:
 def test_a_sheet_with_no_name_in_column_c_is_never_a_unique_id_list() -> None:
     """Column C blank (or a placeholder) on every row: there is no task to name, so the sheet
     cannot be a Unique-ID list — it reads exactly as 2.1 read it, and nothing is said."""
-    for what in ("finish-only, names headed Activity ID", "finish-only, names headed ID"):
+    # the third sheet joined on 2026-12-01: the first is decided by its heading now ("Actual"),
+    # so two sheets under headings that say nothing about dates carry the rule
+    for what in (
+        "finish-only, names headed Activity ID",
+        "finish-only, names headed ID",
+        "finish-only, names headed Task ID",
+    ):
         doc = _read(DRAWN_BY_2_1[what])
         assert doc.uid_column == "" and doc.notes == () and doc.problems == (), what
         assert not op.has_uid_column([list(r) for r in DRAWN_BY_2_1[what]])
@@ -547,6 +571,15 @@ def _fuzz_sheets(seed: int, n: int) -> list[tuple[tuple[str, ...], ...]]:
 
 #: How many sheets the standing fuzz reads (the mutation twin below reads fewer, to stay quick).
 _FUZZ_N = 6000
+#: The six words the re-check of 2026-12-01 added to the headings that say "dates" (section 4).
+_DATE_WORDS = ("Planned", "Plan", "Forecast", "Actual", "Baseline", "Target")
+
+
+def _ids_over_a_date_heading(rows: Sequence[Sequence[str]]) -> bool:
+    """A fuzz sheet whose first row heads column B like a Unique ID and column C with one of
+    :data:`_DATE_WORDS` (a data row never does: no cell pool holds such a word)."""
+    b, c = [*rows[0], "", ""][1:3]
+    return re.sub(r"[^a-z0-9]", "", b.casefold()) in op._UID_HEADS and c in _DATE_WORDS
 
 
 def _fuzz_verdicts(
@@ -584,6 +617,11 @@ def test_no_sheet_lodestar_2_1_drew_reads_as_nothing_on_six_thousand_random_shee
     # the population is not vacuous: one sheet in twenty IS read with the column, and the
     # reading that gives way to 2.1's is exercised too
     assert len(seen["with ids"]) * 20 > len(sheets) and len(seen["said"]) * 300 > len(sheets)
+    # the re-check (section 4): no sheet whose column C is HEADED for dates is read with ids —
+    # so each of them is among the sheets held to 2.1's reading just above (as found, 339 of
+    # these 1,029 were Unique-ID lists)
+    headed = [n for n, rows in enumerate(sheets) if _ids_over_a_date_heading(rows)]
+    assert len(headed) > 100 and sorted(set(headed) & set(seen["with ids"])) == []
 
 
 def test_mutation_the_majority_rule_alone_loses_lists_2_1_drew(
@@ -708,6 +746,13 @@ _REJECTED_HEADERS: tuple[tuple[str, str, str], ...] = (
     ("Unique ID", "End Item", f"column C is headed “End Item”, {_DATE_HEAD}"),
     ("Unique ID", "Task (due)", f"column C is headed “Task (due)”, {_DATE_HEAD}"),
     ("Unique ID", "Key Date / Event", f"column C is headed “Key Date / Event”, {_DATE_HEAD}"),
+    # the six words of the re-check (section 4): the price of believing them is SAID
+    ("Unique ID", "Planned", f"column C is headed “Planned”, {_DATE_HEAD}"),
+    ("UID", "Plan", f"column C is headed “Plan”, {_DATE_HEAD}"),
+    ("ID", "Forecast", f"column C is headed “Forecast”, {_DATE_HEAD}"),
+    ("Task ID", "Actual", f"column C is headed “Actual”, {_DATE_HEAD}"),
+    ("Activity ID", "Baseline", f"column C is headed “Baseline”, {_DATE_HEAD}"),
+    ("Unique ID", "Target", f"column C is headed “Target”, {_DATE_HEAD}"),
 )
 
 
@@ -840,3 +885,223 @@ def test_mutation_a_remedy_said_whatever_the_shape_speaks_to_a_report(
     monkeypatch.setattr(op, "_uid_shaped", lambda stripped, content: True)
     with pytest.raises(AssertionError):
         test_a_sheet_with_a_header_that_reads_or_has_no_such_shape_is_told_nothing()
+
+
+# ── 4. the re-check: a heading that says column C holds DATES is believed ─────────────────────
+
+#: The forms a real list carries the six words in.
+_DATE_HEADINGS = (*_DATE_WORDS, "BASELINE", "Plan / Actual", "Target (T1)")
+#: Every accepted Unique-ID heading over every word, and the three forms under one of them.
+_HEADED_FOR_DATES = [
+    *((b, c) for b in ("Unique ID", "UID", "ID", "Task ID", "Activity ID") for c in _DATE_WORDS),
+    *(("Task ID", c) for c in _DATE_HEADINGS[len(_DATE_WORDS) :]),
+]
+#: The re-check's case B: four tasks, the starts of two not yet readable ("Q3", "Q4").
+_TIE_ROWS: tuple[tuple[str, ...], ...] = (
+    ("A", "T-1", "4/1/2027", "5/1/2027", "Complete"),
+    ("A", "T-2", "Q3", "6/1/2027", ""),
+    ("A", "T-3", "Q4", "7/1/2027", ""),
+    ("A", "T-4", "3/1/2027", "8/1/2027", ""),
+)
+#: The re-check's case A: a finish-only list with ONE word in its blank start column.
+_STRAY_ROWS: tuple[tuple[str, ...], ...] = (
+    ("A", "A1000", "", "5/1/2027", "Complete"),
+    ("A", "A1010", "slipped", "6/1/2027", ""),
+    ("A", "A1020", "", "7/1/2027", ""),
+)
+RECHECK_B = (("Swimlane", "Task ID", "Planned", "Forecast", "Complete"), *_TIE_ROWS)
+RECHECK_A = (("Swimlane", "Activity ID", "Actual", "Forecast", "Complete"), *_STRAY_ROWS)
+#: DERIVED 2026-12-01 on the pristine tree f9b2a466 (LODESTAR 2.1.0) with ``parse_workbook``
+#: there, under EACH of the 33 heading pairs of :data:`_HEADED_FOR_DATES` and under the
+#: re-check's own two headers — one reading per body, whatever the headings: the items 2.1 drew
+#: (name, start, finish, Excel row, complete) and the rows it skipped. The oracle is the 2.1
+#: reader itself, never this change.
+_TIE_2_1: tuple[list[tuple[Any, ...]], tuple[str, ...]] = (
+    [
+        ("T-1", D(2027, 4, 1), D(2027, 5, 1), 2, True),
+        ("T-4", D(2027, 3, 1), D(2027, 8, 1), 5, False),
+    ],
+    (
+        "row 3 (A · T-2): unreadable start date “Q3” — skipped",
+        "row 4 (A · T-3): unreadable start date “Q4” — skipped",
+    ),
+)
+_STRAY_2_1: tuple[list[tuple[Any, ...]], tuple[str, ...]] = (
+    [
+        ("A1000", D(2027, 5, 1), D(2027, 5, 1), 2, True),
+        ("A1020", D(2027, 7, 1), D(2027, 7, 1), 4, False),
+    ],
+    ("row 3 (A · A1010): unreadable start date “slipped” — skipped",),
+)
+
+
+def _is_2_1s_list(
+    rows: Sequence[Sequence[str]],
+    drawn: tuple[list[tuple[Any, ...]], tuple[str, ...]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``rows`` through the upload read exactly as LODESTAR 2.1 read them: the pinned items and
+    skipped rows, no Unique-ID column, NOTHING said about one — and, field for field, the
+    reading with the Unique-ID decision switched off."""
+    doc = _read(rows)
+    assert [(i.name, i.start, i.finish, i.row, i.complete) for i in doc.items] == drawn[0]
+    assert doc.problems == drawn[1]
+    assert (doc.uid_column, doc.status_column, doc.notes) == ("", "E", ())
+    assert all(i.uid == "" for i in doc.items)
+    assert not op.has_uid_column([list(r) for r in rows])  # the upload keeps A to E, as 2.1 did
+    plain = op.parse_workbook({"Sheet1": [list(r) for r in rows]}, "legacy.xlsx")
+    assert _plain(plain) == _plain(_as_2_1(rows, monkeypatch))
+
+
+def test_the_rechecks_two_lists_are_drawn_as_lodestar_2_1_drew_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """As found (a6162e25): case B drew FOUR milestones named "4/1/2027", "Q3", "Q4" and
+    "3/1/2027" — a regression the majority rule introduced, 4b37d70c still drew T-1 and T-4 —
+    and case A drew ONE item named "slipped" with not a sentence about the column."""
+    _is_2_1s_list(RECHECK_B, _TIE_2_1, monkeypatch)
+    _is_2_1s_list(RECHECK_A, _STRAY_2_1, monkeypatch)
+
+
+@pytest.mark.parametrize(("head_b", "head_c"), _HEADED_FOR_DATES)
+def test_a_list_whose_start_column_is_headed_for_dates_is_2_1s_list_at_a_tie(
+    head_b: str, head_c: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Half of column C reads as dates: the content rule keeps a Unique-ID reading there (rule
+    2). Under a heading that SAYS dates the content is never asked."""
+    _is_2_1s_list(
+        (("Swimlane", head_b, head_c, "Finish", "Complete"), *_TIE_ROWS), _TIE_2_1, monkeypatch
+    )
+
+
+@pytest.mark.parametrize(("head_b", "head_c"), _HEADED_FOR_DATES)
+def test_a_list_whose_start_column_is_headed_for_dates_is_2_1s_list_with_a_stray_word(
+    head_b: str, head_c: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One word in an otherwise blank start column: no date in column C at all, so the content
+    rules saw a Unique-ID list naming one task. The heading says it is a start column."""
+    _is_2_1s_list(
+        (("Swimlane", head_b, head_c, "Finish", "Complete"), *_STRAY_ROWS), _STRAY_2_1, monkeypatch
+    )
+
+
+@pytest.mark.parametrize("head_c", ["Explanation", "Planning task", "Targeted milestone"])
+def test_a_name_heading_that_only_holds_the_letters_of_a_date_word_keeps_the_unique_ids(
+    head_c: str,
+) -> None:
+    """CONTROL: the words are whole words. "Explanation" holds "plan", "Planning task" and
+    "Targeted milestone" begin with one — none says dates, and the list keeps its ids."""
+    doc = _read((("Swimlane Name", "Unique ID", head_c, "Start", "Finish", "Complete"), *KEEP))
+    assert doc.uid_column == "B" and [i.uid for i in doc.items] == ["101", "102", "103", "104"]
+    assert [i.name for i in doc.items][:2] == ["Boots 1", "Boots 2"] and doc.notes == ()
+
+
+def test_a_heading_the_layout_takes_for_a_date_in_column_d_says_dates_in_column_c_too() -> None:
+    """ONE vocabulary. The root of the re-check's two findings: the layout detector (2.1) took
+    "Target", "Forecast" and "Planned" for date headings in column D while the Unique-ID
+    decision did not know them in column C. Every word of the detector's is a date heading for
+    the decision — but "by", which says WHO as often as when ("Led by") and decides nothing
+    alone in column D either ("Complete By" is read by its content)."""
+    words = set(re.findall(r"[a-z]+", op._FINISH_HEAD_RE.pattern)) - {"b"}
+    assert {"finish", "due", "target", "forecast", "planned", "by"} <= words
+    assert all(op._FINISH_HEAD_RE.search(w) for w in words)  # the words ARE the detector's
+    assert sorted(w for w in words - {"by"} if not op._DATE_HEAD_RE.search(w)) == []
+    assert all(op._DATE_HEAD_RE.search(w) for w in _DATE_HEADINGS)
+
+
+#: The sheets of section 2 that pin the CONTENT rules — no name in column C, placeholders are no
+#: names, the reading that draws nothing gives way. Each must reach those rules.
+_CONTENT_DECIDED = (
+    "finish-only, names headed ID",
+    "finish-only, names headed Task ID",
+    "starts not yet decided",
+    "one name in column C, and it cannot be drawn",
+)
+
+
+def test_the_sheets_that_pin_the_content_rules_are_not_decided_by_their_heading() -> None:
+    """A sheet whose column C is HEADED for dates never reaches the content rules, so a test of
+    those rules built on one passes whatever the rules do. (Found 2026-12-01: three of this
+    file's sheets were headed "Actual" or "Planned" — the day those became date headings their
+    tests stayed green and one mutation twin lost its mutant; a census of every test that reads
+    such a sheet found them, stage note S4c-fix-recheck.)"""
+    for what in _CONTENT_DECIDED:
+        head_b, head_c = DRAWN_BY_2_1[what][0][1:3]
+        assert re.sub(r"[^a-z0-9]", "", head_b.casefold()) in op._UID_HEADS, what
+        assert not op._DATE_HEAD_RE.search(head_c), (what, head_c)
+
+
+#: ``_DATE_HEAD_RE`` as the re-check found it (a6162e25).
+_AS_FOUND_DATE_HEADS = re.compile(
+    r"\b(?:start|begin|date|dates|finish|end|due|deadline|when|ecd|eta)\b", re.IGNORECASE
+)
+
+
+def test_mutation_the_date_headings_as_found_draw_items_named_after_their_dates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the vocabulary as found. Case B is FOUR milestones named after its start
+    cells, case A one item named "slipped" — and every guard of this section is red by name."""
+    monkeypatch.setattr(op, "_DATE_HEAD_RE", _AS_FOUND_DATE_HEADS)
+    b, a = _read(RECHECK_B), _read(RECHECK_A)
+    assert b.uid_column == "B" and [i.name for i in b.items] == ["4/1/2027", "Q3", "Q4", "3/1/2027"]
+    assert a.uid_column == "B" and [i.name for i in a.items] == ["slipped"] and a.notes == ()
+    with pytest.raises(AssertionError):
+        test_the_rechecks_two_lists_are_drawn_as_lodestar_2_1_drew_them(monkeypatch)
+    for head_b, head_c in (("Task ID", "Planned"), ("UID", "Plan"), ("ID", "Target (T1)")):
+        with pytest.raises(AssertionError):
+            test_a_list_whose_start_column_is_headed_for_dates_is_2_1s_list_at_a_tie(
+                head_b, head_c, monkeypatch
+            )
+        with pytest.raises(AssertionError):
+            test_a_list_whose_start_column_is_headed_for_dates_is_2_1s_list_with_a_stray_word(
+                head_b, head_c, monkeypatch
+            )
+    with pytest.raises(AssertionError):
+        test_a_heading_the_layout_takes_for_a_date_in_column_d_says_dates_in_column_c_too()
+    with pytest.raises(AssertionError):  # the list is DRAWN, with ids: no remedy to tell
+        test_a_unique_id_sheet_whose_header_is_not_taken_for_one_is_told_what_it_must_read(
+            "Unique ID", "Target", f"column C is headed “Target”, {_DATE_HEAD}"
+        )
+    monkeypatch.setattr(sys.modules[__name__], "_FUZZ_N", 1500)
+    with pytest.raises(AssertionError):
+        test_no_sheet_lodestar_2_1_drew_reads_as_nothing_on_six_thousand_random_sheets(monkeypatch)
+
+
+def test_mutation_date_words_matched_inside_longer_words_cost_a_list_its_unique_ids(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: the six words matched anywhere in a heading. A Unique-ID list whose task column
+    is headed "Explanation" reads as nothing, and the control is red by name."""
+    loose = re.compile(op._DATE_HEAD_RE.pattern.replace("\\b", ""), re.IGNORECASE)
+    assert loose.search("Explanation") and not op._DATE_HEAD_RE.search("Explanation")
+    monkeypatch.setattr(op, "_DATE_HEAD_RE", loose)
+    doc = _read(
+        (("Swimlane Name", "Unique ID", "Explanation", "Start", "Finish", "Complete"), *KEEP)
+    )
+    assert doc.items == () and doc.uid_column == ""
+    for head_c in ("Explanation", "Planning task", "Targeted milestone"):
+        with pytest.raises(AssertionError):
+            test_a_name_heading_that_only_holds_the_letters_of_a_date_word_keeps_the_unique_ids(
+                head_c
+            )
+
+
+def test_mutation_a_content_rule_pinned_on_a_sheet_headed_for_dates_has_no_teeth(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION of the FIXTURE: "starts not yet decided" under its heading of 2026-12-01
+    ("Planned"). The placeholder mutant of section 2 then reads the sheet RIGHT — the heading
+    decides before the mutated rule is asked — so the twin built on that sheet would catch
+    nothing; the guard names the sheet."""
+    as_found = (
+        ("Swimlane", "Activity ID", "Planned", "Forecast"),
+        *DRAWN_BY_2_1["starts not yet decided"][1:],
+    )
+    monkeypatch.setitem(DRAWN_BY_2_1, "starts not yet decided", as_found)
+    with pytest.raises(AssertionError, match="starts not yet decided"):
+        test_the_sheets_that_pin_the_content_rules_are_not_decided_by_their_heading()
+    with pytest.raises(AssertionError):  # the twin's own first assertion: its mutant is not felt
+        test_mutation_a_rule_that_counts_a_placeholder_for_a_name_misreads_undecided_starts(
+            monkeypatch
+        )
