@@ -44,6 +44,7 @@ from schedule_forensics.reports.onepager_compare import (
     LaneSummary,
     build_compare_layout,
     change_log,
+    change_log_scope,
     compare_layout_json,
     compare_onepager_docs,
     compare_subtitle,
@@ -106,12 +107,23 @@ def onepager_compare_doc(st: SessionState) -> CompareDoc | None:
 def onepager_compare_view(st: SessionState) -> tuple[CompareDoc | None, list[str]]:
     """``(doc, omitted)``: the comparison scoped to its date window (ADR-0527) — a row stays when
     its prior OR its current position touches the window — with the summaries recounted over what
-    stays, and one sentence per row left off. The slide, the PowerPoint, the takeaway, both tables
-    and ⤓ EXCEL read THIS. Without a window, the comparison itself."""
+    stays, and one sentence per row left off. The slide, the PowerPoint, the takeaway, the ▦ DATA
+    and per-swimlane tables and ⤓ EXCEL's compared rows and summary read THIS. Without a window,
+    the comparison itself. The CHANGE LOG does not read it: :func:`change_log_doc`."""
     doc = onepager_compare_doc(st)
     if doc is None:
         return None, []
     return window_compare(doc, st.onepager_compare_window)
+
+
+def change_log_doc(st: SessionState) -> CompareDoc | None:
+    """The comparison the CHANGE LOG is read from, wherever it is shown or exported — this
+    page's panel, LODESTAR's DATA drawer, the Excel export's "Change log" sheet, and the count
+    behind a summary box's ``+N more in the change log``: the WHOLE lists', never a date
+    window's part of them (ADR-0545; the review of 2026-12-01). The page calls the log the
+    complete record that "holds every change, drawn or not" — read from the window's part it was
+    short by every change the window left off the slide."""
+    return onepager_compare_doc(st)
 
 
 def linkable_rows(st: SessionState) -> list[tuple[str, str, int | None]]:
@@ -202,6 +214,7 @@ def _onepager_compare_layout(
         absent=absent,
         risks=risks,
         risk_impacts=risk_impacts(risks),
+        full=change_log_doc(st),
     )
 
 
@@ -303,7 +316,8 @@ def _change_log_table(doc: CompareDoc) -> str:
     """The CHANGE LOG on the page (ADR-0545): one row per compared item that is not plainly
     unchanged — what moved and by how many calendar days (both dates written out), a rename
     (``renamed (was “Old”)``), a swimlane change, new, removed. It is the complete record the
-    slide's CHANGE SUMMARY column draws from: an entry a summary box had no room for is here."""
+    slide's CHANGE SUMMARY column draws from: an entry a summary box had no room for is here —
+    so ``doc`` is the WHOLE comparison (:func:`change_log_doc`), never a date window's part."""
     ids, entries = change_log_rows(doc)
     body = (
         "".join(
@@ -420,7 +434,7 @@ def _slots(st: SessionState) -> str:
 _RULES = """<section class="cd-block cd-read opc-rules"><h2>How the two lists are matched</h2>
 <p><b>The key.</b> When both lists have the <b>Unique ID</b> column (column B, declared by its heading in row 1), a task is matched by its Unique ID — whatever row it sits on, whatever it is called and whatever swimlane it is under now; the order of the rows never matters. A row with no Unique ID, or whose Unique ID sits on two different rows of one list (the page names those rows), is matched as every row of a list without the column is: on the swimlane and the item name, spacing, case and dash or quote style ignored. Two rows that each carry their own Unique ID are never matched by name. The same row twice in one list is drawn once. When a name repeats under one swimlane, each copy with an identical date in both lists pairs as <b>unchanged</b> and is drawn once; the copies left over are never paired by elimination — left over in one list only they are <b>NEW</b> or <b>REMOVED</b>, left over in both they are <b>DUPLICATE NAME</b>, reported by sheet and row and compared with nothing. So are several copies on one date that no Unique ID tells apart: which is which is never decided by the order of the rows.</p>
 <p><b>A rename or a swimlane move.</b> Matched by Unique ID it is <b>one item</b>: drawn once, under its CURRENT name and in its CURRENT swimlane, and the change is written in the change log — <i>renamed (was “the old name”)</i>, <i>swimlane was “the old swimlane”</i>. Where a row is matched by name instead — a list without the column, or a row without a usable Unique ID — a rename or a move reads as one <b>REMOVED</b> and one <b>NEW</b>, because the name is then the only thing to follow; the page counts the names it sees on both sides under different swimlanes and says so; it never infers the move.</p>
-<p><b>The change log.</b> Every item that is not plainly unchanged has one entry: how far its finish and its start moved, in calendar days, with both dates written out; a rename; a swimlane change; new; removed. The slide writes no variance beside an item — its label carries the item's own dates — and lists the changes in the <b>CHANGE SUMMARY</b> column beside each swimlane: renames and swimlane changes first, then the largest finish moves, and, where a swimlane has more than its box holds, how many more are in the change log. The whole log is the <b>Change log</b> table on the page and a sheet of the Excel export; it holds every change, drawn or not.</p>
+<p><b>The change log.</b> Every item that is not plainly unchanged has one entry: how far its finish and its start moved, in calendar days, with both dates written out; a rename; a swimlane change; new; removed. The slide writes no variance beside an item — its label carries the item's own dates — and lists the changes in the <b>CHANGE SUMMARY</b> column beside each swimlane: renames and swimlane changes first, then the largest finish moves, and, where a swimlane has more than its box holds, how many more are in the change log. The whole log is the <b>Change log</b> table on the page and a sheet of the Excel export; it holds every change, drawn or not. A date window narrows the slide and the counts beside it, never the log: the page says how many of the log's entries are for items the window leaves off the slide.</p>
 <p><b>The unit.</b> Calendar days, always — the list has no calendar, so a working-day figure would be invented. Any move of one day or more is a change; there is no threshold below which an item reads unchanged.</p>
 <p><b>Which list is prior.</b> Your choice at the two slots — never inferred from a file name. Swap them with one click if you dropped them the other way round.</p>
 <p><b>The status column.</b> Column F in a list with the Unique ID column, column E in a list without it (one column earlier still in the older layout) holds a status word. Complete, Completed, Done, Finished or Closed — with anything after it, such as a date or (late) — or Yes, X, TRUE, a check mark (&#10003; &#10004; &#9745; &#9989;) or 100% stored as text marks the item complete, and the slide draws a check beside its current shape. A blank, a negation such as Not Started, an open status such as In Progress, or a number does not — Excel keeps a typed 100% as the number 1. A number or a word this page does not know is listed under <b>How each list was read</b>, by value and row, so you can see it.</p>
@@ -711,6 +725,9 @@ def _onepager_compare_body(
         notes += f'<div class="notice ok" role=status>{_e(lay.today_note)}</div>'
     summary_tools = _shell_tools(export_title="Export the per-swimlane summary to Excel", big=False)
     log_tools = _shell_tools(export_title="Export the change log to Excel", big=False)
+    # the log is the WHOLE comparison's; with a window it says what the window leaves off
+    logged = change_log_doc(st) or cdoc
+    log_scope = change_log_scope(logged, cdoc)
     return f"""{take}{banner}{problems}{flags}{skipped}{left_off}{notes}
 <div class=panel data-export="/export/xlsx/onepager-compare">
 {_panel_head("One-Pager compare", tools=tools, prov=prov)}
@@ -731,8 +748,8 @@ Hover any item for its dates; click two of them to link them.</p>
 <div class=panel id=opcLog data-export="/export/xlsx/onepager-compare">
 {_panel_head("Change log", tools=log_tools)}
 <p class=muted>Every item that is not plainly unchanged, and what changed about it between the prior list
-and the current one — the complete record the slide's CHANGE SUMMARY column draws from.</p>
-{_change_log_table(cdoc)}
+and the current one — the complete record the slide's CHANGE SUMMARY column draws from.{" " + _e(log_scope) if log_scope else ""}</p>
+{_change_log_table(logged)}
 </div>
 <div class="cd-grid cd-grid-12">
 <div class=panel data-export="/export/xlsx/onepager-compare">

@@ -32,6 +32,7 @@ from schedule_forensics.reports.onepager import Layout, layout_json, mdy
 from schedule_forensics.reports.onepager_compare import (
     CompareDoc,
     CompareLayout,
+    change_log_scope,
     compare_layout_json,
     split_problems,
 )
@@ -64,6 +65,7 @@ from schedule_forensics.web.onepager_compare import (
     MATCHING_HEAD,
     NO_CHANGES,
     REPEATED_IDS_HEAD,
+    change_log_doc,
     change_log_rows,
     has_ids,
     linkable_row_lanes,
@@ -865,14 +867,16 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
     on Compare the CHANGE LOG after them (ADR-0545: every item that is not plainly unchanged,
     and what changed — the complete record the slide's CHANGE SUMMARY draws from); and the risks
     on the slide when a register is loaded (ADR-0544). A list with the Unique-ID column shows
-    each task's id; a list without it shows the tables it always did."""
+    each task's id; a list without it shows the tables it always did. The compared rows are the
+    date window's; the change log never is (``onepager_compare.change_log_doc``)."""
     if model.page == "compare":
         cdoc, _omitted = onepager_compare_view(st)
         if cdoc is None:
             return ""
         return (
             "<div class=ls-data id=lsData hidden>"
-            f"{_compare_rows(cdoc)}{_change_log(cdoc)}{_risk_rows(st, model.window)}</div>"
+            f"{_compare_rows(cdoc)}{_change_log(change_log_doc(st) or cdoc, cdoc)}"
+            f"{_risk_rows(st, model.window)}</div>"
         )
     view, _omitted = onepager_view(st)
     if view is None or not view.items:
@@ -977,10 +981,13 @@ def _compare_rows(cdoc: CompareDoc) -> str:
     )
 
 
-def _change_log(cdoc: CompareDoc) -> str:
+def _change_log(full: CompareDoc, view: CompareDoc) -> str:
     """The CHANGE LOG table of the DATA drawer (ADR-0545) — the same rows the Polaris² page
-    and the Excel export's "Change log" sheet list (``onepager_compare.change_log_rows``)."""
-    ids, entries = change_log_rows(cdoc)
+    and the Excel export's "Change log" sheet list (``onepager_compare.change_log_rows``):
+    ``full``'s, the comparison of the whole lists. ``view`` is the date window's part of it —
+    read only to say, in the caption, how many entries the window keeps off the slide."""
+    ids, entries = change_log_rows(full)
+    scope = change_log_scope(full, view)
     body = (
         "".join(
             "<tr>"
@@ -1014,6 +1021,7 @@ def _change_log(cdoc: CompareDoc) -> str:
         "<table class=ls-table id=lsChangeLog>"
         "<caption>Change log — every compared item that is not plainly unchanged: what changed "
         "between the prior list and the current one, moves in calendar days with both dates"
+        f"{'. ' + _e(scope) if scope else ''}"
         f"</caption><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
     )
 

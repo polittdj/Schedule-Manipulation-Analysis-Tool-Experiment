@@ -82,6 +82,7 @@ from schedule_forensics.web.onepager import (
 )
 from schedule_forensics.web.onepager_common import OnePagerSession
 from schedule_forensics.web.onepager_compare import (
+    change_log_doc,
     compare_link_idents,
     linkable_rows,
     onepager_compare_doc,
@@ -957,13 +958,19 @@ def onepager_workbook(
 def compare_workbook(
     st: OnePagerSession, today: dt.date, prepared: dt.date | None = None, generator: str = ""
 ) -> TableSet | str:
-    """The compared rows, summary, decisions and the operator's logic links — or the refusal."""
+    """The compared rows, summary, decisions and the operator's logic links — or the refusal.
+    The rows and the summary are the date window's (:func:`onepager_compare_view`); the "Change
+    log" sheet is the whole comparison's (:func:`change_log_doc` — the complete record)."""
     doc, omitted = onepager_compare_view(st)
     if doc is None:
         return "load a PRIOR and a CURRENT one-pager list first — nothing to export"
     lay = onepager_compare_layout(st, today, prepared)
     ts = compare_tableset(
-        doc, st.onepager_compare_window, omitted, extra_notes=_left_off_notes(lay)
+        doc,
+        st.onepager_compare_window,
+        omitted,
+        extra_notes=_left_off_notes(lay),
+        full=change_log_doc(st),
     )
     full = onepager_compare_doc(st)
     why = _NO_SLIDE if full is not None and full.rows else _NO_ROWS
