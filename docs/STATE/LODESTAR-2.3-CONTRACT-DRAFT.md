@@ -1049,3 +1049,128 @@ not proved).
   never on the working tree.
 - **S2b and S2c also own the thin web seam** named above (`web/onepager.py`, `web/onepager_compare.py`: the
   one new function each).
+
+### Field contract (S0b)
+
+Written by stage S0b (role O) BEFORE its rules, from the amendments and rulings above: the exact JSON that the
+deck oracle (`tests/reports/deck_oracle.py`) and the 2.3 slide rules (`tests/reports/page_space_oracle.py`) READ
+where the table "The layout's new fields" leaves it open. The layout stages build to it. Every field named here
+is REQUIRED where it is said to stand — a missing field is `field_missing`, never a pass — unless it is marked
+*optional*. "JSON" is what `deck_json(deck)` returns (plain dicts, as `layout_json`); the oracle reads the
+dataclass alike. A rule a builder believes wrong is a DISPUTE for an arbiter, never an edit.
+
+**The deck** — `{"page_size", "slides", "label_pt", "lane_col_x1", "links", "link_notes", "notes", "other_page"}`.
+
+- `page_size` — `"16x9"` | `"11x17"`. `slides` — the list slides in order, then the change-log slides; never
+  empty. EVERY slide object has `kind` (`"list"` | `"log"`), `w`, `h`, `page_size`, `slide` (k, from 1), `slides`
+  (n = `len(deck.slides)`, change-log slides counted) and `deck_marks`.
+- `label_pt`, `lane_col_x1` — the deck's ONE label size and ONE name column: every list slide's own `label_pt`
+  and `lane_col_x1` equal them, and no item carries a `label_pt` of its own.
+- `link_notes` — one sentence per link NOT shown anywhere in the deck; none for a link that is shown; none that
+  says "is on slide". A slide's own `link_notes` holds nothing the deck's does not.
+- `links`, `notes`, `other_page` — NOT read by the oracle (it finds every link on the slides themselves).
+
+**A list slide** (`Layout` / `CompareLayout`, `kind: "list"`) — every 2.2 field, and:
+
+- `items[].lane`, `summaries[].lane` — the POSITION of the band in THIS slide's `lanes` (all five painters read
+  `lanes[p.lane]`). `lanes[].index` and `lanes[].color` are the WHOLE LIST's: the same on every slide a part of
+  the swimlane is on; `index` is the swimlane's place in the list's own order (first seen: the rows, then the
+  risks).
+- `lanes[].mark` (`""` | `"(continued)"`), `lanes[].part` (0, 1, 2 …), `lanes[].more` (bool — a later part
+  follows). `lines` spell `name` and then, on a later part, the mark — whole, after the name's last word or on a
+  line of its own. A later part is the FIRST band of its slide and continues the LAST band of the slide before.
+- `legend[].lines` — *optional*. When present and not empty they are painted instead of `label` (joined, they
+  spell it): line j on the baseline `y + j × (legend_pt + 4.5)`, the text 13 pt right of `x`. A chip
+  (`kind: "lane"`) carries its band's own name and its band's `color`: one chip per band of THIS slide, none for
+  a swimlane that is not on it (ruling 5).
+- `deck_marks` — `[{"kind": "slide" | "continues" | "continued-from", "lines": [...], "x", "y", "size",
+  "anchor": "start" | "middle" | "end"}]`; `[]` on a one-slide deck. `y` is the first line's baseline; line j
+  stands `j × 1.2 × size` lower. Joined, the lines read exactly `slide 2 of 3`, `Continues on slide 3`,
+  `Continued from slide 1` (the slide's own numbers). Every painter sets a mark at exactly `size`, with no
+  export factor — IBM Plex Mono in LODESTAR, Helvetica in the exporters and on the Polaris² pages; the oracle
+  sizes it in both. THE HEADER'S EDGE on a deck (R6): let M be the leftmost ink of any mark on any slide of the
+  deck; a title or subtitle line that breaks although its next word would end left of `M − 12` is
+  `header_short_of_edge` on that slide, and a header line that reaches a mark is `text_on_text`.
+- `link_key` — `[{"number": int, "lines": [...], "x", "y", "size"}]`, one per stub on the slide: start-anchored
+  at `x`, first baseline `y`, line j `j × 1.2 × size` lower, in the legend's faces (IBM Plex Sans 400 /
+  Helvetica) at `size`, inside the legend zone (under the rule; ink no lower than `h − 17.5`). Joined, the lines
+  read `<number>  <own swimlane> · <own item> to slide <m>: <other swimlane> · <other item> (<type>)` for an OUT
+  stub and the same with `from slide <m>` for an IN stub: both names whole, `m` the slide the other end is on.
+- A STUB is an entry of the slide's `links` whose `kind` is `"stub-out"` (on the predecessor's slide) or
+  `"stub-in"` (on the successor's): `pred`, `succ` (the link's two item keys), `shaft` (two points), `head`
+  (three points, the tip first), `tag` (the link's NUMBER as text: its place, from 1, in the operator's list of
+  links), `tag_x`, `tag_y`, `tag_anchor`, `tag_pt`. An OUT stub's shaft starts on its predecessor's shape; an IN
+  stub's tip touches its successor's. A link with both ends on ONE slide is drawn whole there, as 2.2's entry.
+- `summaries[]` (Compare) gain what the box shows of its swimlane's change log:
+  `head` (int — how many leading lines of `lines` are the box's head: the counts and worst slip, or a later
+  part's marker `(continued from slide k)` / `(counts on slide k)`); `counts` (bool — the head states the
+  swimlane's COUNTS; true in exactly ONE place per swimlane of the deck — a box, or a change-log group row);
+  `entries` (`[{"uid", "name", "n"}]` — the change-log entries the box shows IN FULL, in the order shown: the
+  entry's Unique ID as its sheet prints it (`""`: none), its item's name, and how many lines of `lines` are its
+  own; they follow the head with nothing between); `more` (int N ≥ 0), `more_slide` (m), `more_slide_to` (n ≥ m;
+  both 0 when N is 0). When N > 0 the LAST line is the pointer — ONE line reading `+N more on slide m`
+  (`on slides m–n` when the group crosses slides; a one-line box: `<…> · +N on slide m`) — so
+  `len(lines) == head + Σ n + (1 if N else 0)`. An entry's lines carry its item's whole name and every signed
+  day figure of its change (`+48 cal d`). A box shows only entries of rows drawn in its own band on its own
+  slide. For every swimlane the deck draws: the entries its boxes show and its entries on the change-log slides
+  are, together and each once, its entries of the WHOLE comparison's change log (a date window narrows the
+  slide, not the log — 2.2's pin); Σ N over its boxes is the number of its entries on the change-log slides; and
+  m (n) is the slide on which its group there begins (ends). No line of a box says "in the change log".
+- *optional — read by `text_under_floor` in place of the oracle's copy of a 2.2 painter's size:* `year_pt` (7),
+  `sum_head_pt` (5.5), `caption_pt` (6): the sizes of the year labels, the CHANGE SUMMARY head and the
+  data-date caption. S2i's "every text" proof needs the LAYOUT to state them: no layout edit can move a size
+  that only a stylesheet carries.
+
+**A change-log slide** (`LogSlide`, `kind: "log"`) — `w`, `h`, `page_size`, `slide`, `slides`, `deck_marks` (its
+slide tag; no continuation note); the header as a list slide's (`title`, `title_lines`, `title_y`, `title_pt`,
+`subtitle`, `subtitle_lines`, `sub_y`, `sub_pt`; `title` begins `Change log (continued)`); `x0`, `x1` (the
+content's left edge, where the header starts, and its right edge, `w − 16`); `size` (every line of the table, in
+points: 7 or more); `pitch` (line pitch in em of `size`: 1.25 or more); `head_y` (the baseline of the column
+heads); and:
+
+- `columns` — `[{"block": int, "key": "uid" | "item" | "change", "label", "x0", "x1"}]`, each block's three in
+  that order. `x0`..`x1` is the CELL: a line of the column starts at `x0` and its ink ends by `x1` in every face
+  it is set in (IBM Plex Mono and Helvetica; column heads and group rows also Helvetica-Bold). The column's head
+  is `label`, on `head_y`.
+- `rows` — in reading order, each `{"kind", "block", "y", "swimlane", "color", …}`: `y` is the baseline of its
+  first line, line j `j × pitch × size` lower; a row is as tall as its longest cell; rows of a block do not
+  overlap; no table ink above the column heads or lower than `h − 17.5`.
+  - `kind: "group"` — `lines` (painted across its block, from the block's first `x0` to its last `x1`),
+    `continued` (bool), `more` (int), `counts` (bool). A swimlane's FIRST group row (`continued` false) spells
+    its whole name and `N more than its box holds (slide k)` — `slides k–m` when its bands are on several —
+    with N = `more` = the entries listed under it in the whole deck, and carries the swimlane's counts when
+    `counts` is true. A group that goes on in another block or on another slide begins there with a group row
+    again, `continued` true, spelling `<name> (continued)`. A group row is never the last row of a block, and
+    every entry stands under a group row of its own swimlane in its own block.
+  - `kind: "entry"` — `cells`: three lists of lines, `[uid, item, change]`, each spelling its text whole: the
+    entry's Unique ID (an entry with none: the one line `—`), the item's name, and the change as the Excel
+    export's "Change log" table has it (`ChangeEntry.text`).
+  - `swimlane` is the swimlane's own name, `color` its band's `color`; the groups stand in the list's swimlane
+    order.
+- A Timeline deck has no change-log slide; a Compare deck has one or more exactly when a box has `more` > 0.
+
+**The plan's arithmetic** (what "tight" and "minimal" are judged against). At the deck's label size L the rows
+of a list slide are at least `1.5 × L` apart (`row_h ≥ 1.5 × label_pt`, on a one-slide deck too). A band is
+`rows × row_h + 5` tall — `rows` the rows its items are packed into, or for a band bound by its NAME the
+(fractional) rows its name needs — bands 2 pt apart, together filling the lanes zone to `lanes_y1`. A slide is
+FULL when its bands at `1.5 × L` leave less room than the next unit needs at `1.5 × L`: the next WHOLE swimlane
+(with the legend rows and key lines it would bring), or the next ROW GROUP of a split one (a shape's row and the
+rows of the labels standing under it). The oracle judges it to ONE ROW (a slide is named only when the next unit
+AND a further row at `1.5 × L` fit). Swimlanes in the list's own order, next-fit; parts on consecutive slides.
+
+**The test hook of the minimal-count rule** — through the seams the lead named (the adapter still calls only
+`onepager_deck` / `onepager_compare_deck`). BOTH planners read the ladder of label sizes as
+`schedule_forensics.reports.onepager.LABEL_LADDER` (a tuple, ascending: 7.0, 7.5 … 14.0) and the candidate name
+columns as `schedule_forensics.reports.onepager.GUTTERS` (their right edges — the existing name), each as an
+ATTRIBUTE OF THAT MODULE AT CALL TIME: never through a by-name import into another module, a default argument
+or a copy made at import. A test pins a plan with `monkeypatch.setattr(onepager, "LABEL_LADDER", (L,))` and
+`monkeypatch.setattr(onepager, "GUTTERS", (c,))`, builds a FRESH session (the seam's cache is per session) and
+calls the seam: every list slide of the deck that comes back has `label_pt == L` and `lane_col_x1 == c` — or
+the deck is ONE slide (the list fits it at that column: D2's fill sizes its label, and only the column is
+pinned). The planner pinned at the floor and the widest column (7.0, 210) draws a deck with no fault. The oracle
+keeps its own copies of both tuples, written from this contract; a test pins them to the layout's.
+
+**`Expect` gains** `risks` (every risk of the register that must be drawn, as `(swimlane, name)`) and `links`
+(the operator's links in the order made, as `(pred key, succ key, type)`), both empty by default. The deck's
+expectation (`deck_oracle.DeckExpect`) states the page size by NAME, the title, the rows, the risks, the links
+and — for a Compare — the whole comparison's change log as `(swimlane, uid, name, text)`. S0c fills them.
