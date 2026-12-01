@@ -1193,10 +1193,23 @@ def a_pointer_that_counts_one_too_few() -> tuple[dict[str, Any], DeckExpect]:
 
 
 @red("pointer_wrong")
-def a_group_row_that_miscounts_its_entries() -> tuple[dict[str, Any], DeckExpect]:
+def a_group_row_whose_words_miscount_its_entries() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
-    head = _log_rows(deck)[0]
-    head.update(more=4, lines=["Crew Life", "4 more than its box holds (slides 1\u20132)"])
+    _log_rows(deck)[0]["lines"] = ["Crew Life", "4 more than its box holds (slides 1\u20132)"]
+    return _both(deck)
+
+
+@red("pointer_wrong")
+def a_group_row_that_states_another_count_than_it_lists() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    _log_rows(deck)[0]["more"] = 4
+    return _both(deck)
+
+
+@red("pointer_wrong")
+def a_group_row_that_names_the_wrong_slides_for_its_bands() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    _log_rows(deck)[0]["lines"] = ["Crew Life", "3 more than its box holds (slide 1)"]
     return _both(deck)
 
 
@@ -1256,6 +1269,61 @@ def a_group_row_that_is_the_last_row_of_its_block() -> tuple[dict[str, Any], Dec
     return _both(deck)
 
 
+@red("log_group")
+def a_group_that_goes_on_in_the_next_block_without_its_name() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # its last entry heads block 1, under no group row there
+    _log_rows(deck)[-1].update(block=1, y=71.0)
+    return _both(deck)
+
+
+@red("log_cell")
+def a_change_log_entry_whose_unique_id_cell_is_left_empty() -> tuple[dict[str, Any], DeckExpect]:
+    deck, ask = without_ids()  # a list with no Unique ID column: the cell shows a dash
+    assert _log_rows(deck)[1]["cells"][0] == ["\u2014"]
+    _log_rows(deck)[1]["cells"][0] = []
+    return deck, ask
+
+
+def crossing_blocks() -> dict[str, Any]:
+    """The clean deck with its group going on in block 1: its last entry stands there under a
+    group row that says the swimlane's name again, "(continued)"."""
+    deck = clean()
+    rows = _log_rows(deck)
+    again = copy.deepcopy(rows[0])
+    again.update(block=1, y=71.0, continued=True, lines=["Crew Life (continued)"], more=0)
+    rows[-1].update(block=1, y=71.0 + 8.75)
+    rows.insert(len(rows) - 1, again)
+    return deck
+
+
+@red("log_group")
+def a_group_that_goes_on_without_saying_continued() -> tuple[dict[str, Any], DeckExpect]:
+    deck = crossing_blocks()
+    _log_rows(deck)[-2]["lines"] = ["Crew Life"]
+    return _both(deck)
+
+
+@red("log_group")
+def a_second_group_row_that_is_not_marked_continued() -> tuple[dict[str, Any], DeckExpect]:
+    deck = crossing_blocks()
+    _log_rows(deck)[-2]["continued"] = False
+    return _both(deck)
+
+
+@red("slide_tag_wrong")
+def a_slide_tag_below_the_header_zone() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # in the year row: on the page, on nothing, and not where a mark stands
+    deck["slides"][0]["deck_marks"][0]["y"] = 54.0
+    return _both(deck)
+
+
+@red("rows_too_close", also=("text_on_text", "label_on_glyph", "label_not_by_own_shape"))
+def two_rows_drawn_closer_than_the_slide_states() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # row_h says 12.77; one row is drawn 5 pt up, 7.77 pt under the row above
+    deck["slides"][0]["items"][5]["y"] -= 5.0
+    return _both(deck)
+
+
 @red("squeeze_needed")
 def a_label_wider_than_the_width_reserved_for_it() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
@@ -1305,6 +1373,18 @@ def a_box_that_says_it_counts_and_carries_other_counts() -> tuple[dict[str, Any]
     return _both(deck)
 
 
+def test_a_group_that_goes_on_in_the_next_block_begins_there_with_its_name_again() -> None:
+    deck = crossing_blocks()
+    assert [(r["kind"], r["block"]) for r in _log_rows(deck)] == [
+        ("group", 0),
+        ("entry", 0),
+        ("entry", 0),
+        ("group", 1),
+        ("entry", 1),
+    ]
+    assert found(deck) == []
+
+
 def test_every_deck_rule_has_a_twin() -> None:
     """No rule without a deck that is red by it. The five that need the PLANNER, and the one
     that needs a PAINTER, have their own tests below."""
@@ -1352,8 +1432,9 @@ def test_the_twins_say_what_is_wrong_not_only_that_something_is() -> None:
     assert (fault.slide, fault.where) == (1, "summary:1")
     assert fault.detail == "the box of 'Crew Life' points at slide 2..2; its group is on slides [3]"
     fault = said(a_change_that_is_on_no_box_and_no_slide, "change_missing")
-    assert "for the item 'TaskB24' (id '224') is in no box and on no change-log slide" in (
-        fault.detail
+    assert fault.detail == (
+        "1 change-log entry of 'Crew Life' for the item 'Task B24' (id '224') is in no box and"
+        " on no change-log slide"
     )
     fault = said(a_split_that_leaves_room_for_its_next_row_group, "count_not_tight")
     assert fault.slide == 1 and "the bands of slide 1 leave 26.0 pt" in fault.detail
@@ -1948,6 +2029,126 @@ def test_the_header_of_every_slide_is_held_to_the_widest_mark_of_the_whole_deck(
     (fault,) = decks.judge(deck, expect())
     assert (fault.slide, fault.kind, fault.where) == (2, "header_short_of_edge", "subtitle")
     assert "(to x 839.6)" in fault.detail
+
+
+def without_ids() -> tuple[dict[str, Any], DeckExpect]:
+    """The clean deck of a list that has NO Unique ID column: no item, no box entry and no
+    change-log entry carries an id, and the UNIQUE ID cell of every entry shows a dash."""
+    deck = clean()
+    for lay in deck["slides"][:2]:
+        for item in lay["items"]:
+            item["uid"] = ""
+        for box in lay["summaries"]:
+            for entry in box["entries"]:
+                entry["uid"] = ""
+    for row in _log_rows(deck):
+        if row["kind"] == "entry":
+            row["cells"][0] = ["\u2014"]
+    ask = expect()
+    changes = tuple((lane, "", name, text) for lane, _uid, name, text in ask.changes or ())
+    return deck, dataclasses.replace(ask, changes=changes)
+
+
+def test_a_list_with_no_unique_id_column_has_a_change_log_all_the_same() -> None:
+    """D5's second UNVERIFIED (every subject of the attack carried ids), settled as a rule: the
+    entries are then told apart by swimlane and item name, the UNIQUE ID cell shows the dash
+    the design system writes for a text that is missing — never nothing, never an id nobody
+    typed."""
+    deck, ask = without_ids()
+    assert decks.judge(deck, ask) == []
+    assert [row["cells"][0] for row in _log_rows(deck)[1:]] == [["\u2014"]] * 3
+    # an id nobody typed (the row's number, say) is an entry the change log does not have
+    _log_rows(deck)[1]["cells"][0] = ["7"]
+    seen = decks.kinds(decks.judge(deck, ask))
+    assert seen == {"change_unknown", "change_missing"}
+    # and with ids in the list, a dash is not the entry's id
+    deck = clean()
+    _log_rows(deck)[1]["cells"][0] = ["\u2014"]
+    assert decks.kinds(found(deck)) == {"change_unknown", "change_missing"}
+
+
+def test_under_a_date_window_the_pointer_counts_the_swimlanes_whole_change_log() -> None:
+    """D5's first UNVERIFIED, settled as a rule: a date window narrows the SLIDE, not the log
+    (2.2's pin: "+N more" counts the swimlane's whole change log). An entry for a row the
+    window keeps off every slide is in no box — a box shows rows drawn beside it — so it is one
+    of the N its swimlane's boxes point at, and it stands on the change-log slide."""
+    outside = ("Crew Life", "299", "Task B99", "finish +60 cal d (1/5/28 to 3/5/28)")
+    ask = expect()
+    ask = dataclasses.replace(ask, changes=(*(ask.changes or ()), outside))
+    assert ("Crew Life", "Task B99") not in ask.rows  # the window left the row off the list
+    # the deck that forgets it: the change log's entry is nowhere
+    (fault,) = decks.judge(clean(), ask)
+    assert fault.kind == "change_missing" and "'Task B99' (id '299')" in fault.detail
+    # the deck that keeps it: on the change-log slide, counted by a pointer and by its group
+    deck = clean()
+    rows = _log_rows(deck)
+    extra = copy.deepcopy(rows[-1])
+    extra.update(y=rows[-1]["y"] + 8.75, cells=[["299"], ["Task B99"], [outside[3]]])
+    rows.append(extra)
+    rows[0].update(more=4, lines=["Crew Life", "4 more than its box holds (slides 1\u20132)"])
+    box = deck["slides"][0]["summaries"][1]
+    box.update(more=3, lines=[*box["lines"][:-1], "+3 more on slide 3"])
+    assert decks.judge(deck, ask) == []
+    # ... and a box cannot claim to SHOW it: the row is not drawn beside it
+    box["entries"].append({"uid": "299", "name": "Task B99", "n": 1})
+    box.update(
+        more=2, lines=[*box["lines"][:-1], "Task B99: finish +60 cal d", "+2 more on slide 3"]
+    )
+    del rows[-1]
+    rows[0].update(more=3, lines=["Crew Life", "3 more than its box holds (slides 1\u20132)"])
+    seen = decks.judge(deck, ask)
+    assert decks.kinds(seen) == {"change_not_shown"}
+    assert "which is no row drawn in its own band on this slide" in seen[0].detail
+
+
+def test_every_slide_of_a_deck_is_held_to_the_page_that_was_asked_for() -> None:
+    """R1 through the deck: the page each LIST slide says it is on is the page that was asked
+    for — and the deck's own ``page_size``, by name."""
+    seen = decks.judge(clean(), dataclasses.replace(expect(), page="11x17"))
+    assert [(f.slide, f.kind) for f in seen] == [
+        (1, "page_not_asked"),
+        (2, "page_not_asked"),
+        (0, "page_size_differs"),
+    ]
+    assert seen[0].detail == "the layout says 960 x 540; 1224 x 792 was asked for"
+    with pytest.raises(ValueError, match="no page an ask can name"):
+        decks.judge(clean(), dataclasses.replace(expect(), page="A4"))
+
+
+def test_a_band_is_never_counted_shorter_than_its_name() -> None:
+    """The count's arithmetic: a band is its rows at the least pitch and its pads — and never
+    less than its NAME needs. Dallas (12 rows: 158 pt) is named behind 288 pt of room; the same
+    swimlane under a name of twenty lines at 12 pt (289 pt) is not: it would not fit there."""
+    deck, ask = a_swimlane_that_starts_a_slide_with_room_before_it()
+    assert [f.slide for f in decks.judge(deck, ask)] == [1, 2, 3]
+    long = " ".join(["Dallas"] * 20)
+    band = deck["slides"][3]["lanes"][0]
+    band.update(name=long, lines=["Dallas"] * 20, name_pt=12.0)
+    chip = deck["slides"][3]["legend"][-1]
+    assert chip["label"] == "Dallas"
+    chip.update(label=long, w=13.0 + om.text_width(long, 7.0, om.SANS_400) + 9.0)
+    rows = tuple((long if lane == "Dallas" else lane, name) for lane, name in ask.rows)
+    ask = dataclasses.replace(ask, rows=rows, risks=((long, RISK[1]),))
+    seen = decks.judge(deck, ask)
+    assert [(f.slide, f.kind) for f in seen] == [(1, "count_not_tight"), (2, "count_not_tight")]
+    probe = decks._Band(4, 0, long, band, band["y0"], band["y1"])
+    assert decks._name_block(probe) == pytest.approx(20 * 1.2 * 12.0 + 1.0)
+    assert decks._least(deck["slides"][3], probe, 12.75) == pytest.approx(289.0)
+
+
+def test_a_deck_mark_and_a_key_line_are_as_wide_as_the_widest_face_a_painter_sets_them_in() -> None:
+    """A text 2.3 adds is sized for every painter: a mark in LODESTAR's mono face and the
+    exporters' Helvetica, a key line in IBM Plex Sans and Helvetica — whichever is wider."""
+    lay = slide()
+    caps = "WWWW MMMM WWWW"  # wide in Helvetica (W 944, M 833 units), 600 a glyph in the mono face
+    lay["deck_marks"][0]["lines"] = [caps]
+    lay["link_key"][0]["lines"] = ["1  FLIGHT MANIFESTS \u00b7 TASK A2 TO SLIDE 2 (FS)"]
+    boxes = {(t.role, t.n): t for t in oracle.text_boxes(lay)}
+    mark, key = boxes[("deck-mark", 0)], boxes[("link-key", 0)]
+    mono, helv = (om.text_width(caps, 7.0, face) for face in oracle.MARK_FACES)
+    assert helv > mono + 10.0 and mark.x1 - mark.x0 == pytest.approx(helv)
+    plex, helv = (om.text_width(key.text, 7.0, face) for face in oracle.LABEL_FACES)
+    assert helv > plex + 5.0 and key.x1 - key.x0 == pytest.approx(helv)
 
 
 def test_a_deck_mark_and_a_key_line_are_texts_of_the_slide() -> None:

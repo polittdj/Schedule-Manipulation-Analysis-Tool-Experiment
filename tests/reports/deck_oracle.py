@@ -386,7 +386,8 @@ def _order(d: _Deck) -> None:
     """List slides, then change-log slides; every slide says which it is of how many."""
     kinds = [str(_get(s, "kind", "")) for s in d.slides]
     if kinds and kinds[0] != "list":
-        d.fault(1, "slide_order", "slides", f"the first slide is {kinds[0]!r}: a deck begins with")
+        detail = f"the first slide is {kinds[0]!r}: a deck begins with a list slide"
+        d.fault(1, "slide_order", "slides", detail)
     for (k, a), (_j, b) in pairwise(enumerate(kinds, start=1)):
         if a == "log" and b == "list":
             detail = "a list slide follows a change-log slide: the change log ends the deck"
@@ -422,7 +423,7 @@ def _slides(d: _Deck) -> None:
                 detail = f"a painter must squeeze it ({note.kind}): {note.detail}"
                 d.fault(k, "squeeze_needed", note.where, detail)
     for k, slide in d.logs:
-        _log_slide(d, k, slide, edge)
+        _log_slide(d, k, slide)
 
 
 def _one_of_each(d: _Deck) -> None:
@@ -804,8 +805,10 @@ def _changes(d: _Deck) -> None:
     if d.expect.changes is None:
         return
     asked: dict[str, list[tuple[str, str, str]]] = {}
+    spelled: dict[str, str] = {}  # an item's name as the change log spells it
     for lane, uid, name, text in d.expect.changes:
         asked.setdefault(_fold(lane), []).append((_squash(uid), _squash(name), _squash(text)))
+        spelled.setdefault(_squash(name), name)
     drawn = {b.key: b for b in reversed(d.bands)}  # the swimlanes the deck draws (first band)
     on: dict[str, list[int]] = {}
     for b in d.bands:
@@ -863,11 +866,13 @@ def _changes(d: _Deck) -> None:
         have, exp = shown + listed, Counter((uid, n) for uid, n, _text in want)
         for (uid, item), n in (exp - have).items():
             detail = f"{n} change-log entr{'y' if n == 1 else 'ies'} of {name!r} for the item"
-            detail += f" {item!r} (id {uid!r}) is in no box and on no change-log slide"
+            detail += f" {spelled.get(item, item)!r} (id {uid!r}) is in no box and on no"
+            detail += " change-log slide"
             d.fault(0, "change_missing", name, detail)
         for uid, item in have - exp:
             kind = "change_twice" if exp[(uid, item)] else "change_unknown"
-            detail = f"the entry of {name!r} for the item {item!r} (id {uid!r}) is shown"
+            detail = f"the entry of {name!r} for the item {spelled.get(item, item)!r} (id"
+            detail += f" {uid!r}) is shown"
             detail += f" {have[(uid, item)]} time(s) (boxes {shown[(uid, item)]}, change-log"
             detail += f" slides {listed[(uid, item)]}); the change log has it {exp[(uid, item)]}"
             d.fault(0, kind, name, detail)
@@ -970,7 +975,7 @@ def _pointers(
             d.fault(k, "pointer_wrong" if j == 0 else "log_group", name, detail)
 
 
-def _log_slide(d: _Deck, k: int, slide: Any, edge: float | None) -> None:
+def _log_slide(d: _Deck, k: int, slide: Any) -> None:
     """One change-log slide: its header and marks on the page, and its table — every
     pre-wrapped line inside its cell, rows in their zone and clear of each other, every entry
     under a group row of its own swimlane, no group row last in its block."""
@@ -1009,10 +1014,6 @@ def _log_slide(d: _Deck, k: int, slide: Any, edge: float | None) -> None:
             wide = max(om.text_width(line, pt * f, face) for face, f in faces)
             base = y + j * oracle.LINE_PITCH * pt
             texts.append((role, line, (x0, base - 0.8 * pt, x0 + wide, base + 0.2 * pt), pt))
-            if edge is not None and x0 + wide > edge + MARK_GAP + EPS:
-                detail = f"{line!r} runs to x {x0 + wide:.1f}, into the deck's marks"
-                detail += f" (from x {edge + MARK_GAP:.1f})"
-                d.fault(k, "text_on_text", role, detail)
     for kind, line, box, pt in _mark_boxes(slide):
         texts.append((f"deck-mark:{kind}", line, box, pt))
     # ── the table ──
@@ -1072,9 +1073,12 @@ def _log_slide(d: _Deck, k: int, slide: Any, edge: float | None) -> None:
                 continue
             for column, cell in zip(blocks[block], said, strict=True):
                 cx0, cx1 = _num(column, "x0") or 0.0, _num(column, "x1") or 0.0
-                cells.append(
-                    (str(_get(column, "key")), [str(s) for s in cell], cx0, cx1, LOG_FACES)
-                )
+                name, lines = str(_get(column, "key")), [str(s) for s in cell]
+                cells.append((name, lines, cx0, cx1, LOG_FACES))
+                if not "".join(lines).strip():
+                    detail = f"the {name} cell is empty: a text that is missing is shown as"
+                    detail += f" {NO_ID!r}, never left out"
+                    d.fault(k, "log_cell", f"{where}.{name}", detail)
             if group_of.get(block) != key:
                 detail = f"the entry of {swimlane!r} stands under no group row of its own in"
                 d.fault(k, "log_group", where, f"{detail} block {block}")
@@ -1149,6 +1153,21 @@ def _rows_of(slide: Any, band: _Band) -> float:
     return max(0.0, band.y1 - band.y0 - 2 * LANE_PAD) / row_h if row_h > 0 else math.inf
 
 
+def _name_block(band: _Band) -> float:
+    """The least height a band is for its NAME as painted: its lines at their pitch, and a
+    point. (At the least pitch the name may be set smaller: counting it as painted can only
+    make a slide look fuller than it is — the safe side of a rule that names waste.)"""
+    lines, pt = len(_list(band.lane, "lines")), _num(band.lane, "name_pt") or 0.0
+    return lines * oracle.LINE_PITCH * pt + 1.0
+
+
+def _least(slide: Any, band: _Band, least: float, rows: float | None = None) -> float:
+    """The least height of a band: its rows (``rows``, or all it holds) at the least pitch and
+    its pads — never less than its name needs."""
+    rows = _rows_of(slide, band) if rows is None else rows
+    return max(rows * least + 2 * LANE_PAD, _name_block(band))
+
+
 def _first_group(slide: Any, band: _Band, least: float, label: float) -> tuple[float, list[Any]]:
     """The first ROW GROUP of a band — its first shape row and the rows of the labels that
     stand under those shapes — as ``(rows at the least pitch, the items of that row)``."""
@@ -1186,18 +1205,19 @@ def _tight(d: _Deck) -> None:
         y0, y1 = _num(slide, "lanes_y0"), _num(slide, "lanes_y1")
         if not bands or not after or y0 is None or y1 is None:
             continue
-        used = sum(_rows_of(slide, b) * least + 2 * LANE_PAD for b in bands)
+        used = sum(_least(slide, b, least) for b in bands)
         room = (y1 - y0) - used - (len(bands) - 1) * LANE_GAP
         unit = after[0]
         part, more = _int(unit.lane, "part") or 0, _get(unit.lane, "more") is True
         items = [it for it in _list(nxt, "items") if _int(it, "lane") == unit.pos]
         if part == 0 and not more:
             what = f"the whole swimlane {unit.name!r}"
-            need = _rows_of(nxt, unit) * least + 2 * LANE_PAD + LANE_GAP
+            need = _least(nxt, unit, least) + LANE_GAP
         else:
             rows, items = _first_group(nxt, unit, least, label)
             what = f"the next row group of {unit.name!r} ({rows:g} row(s))"
-            need = rows * least + (0.0 if part > 0 else 2 * LANE_PAD + LANE_GAP)
+            # a later part's rows join the band before it; a FIRST part is a new band there
+            need = rows * least if part > 0 else _least(nxt, unit, least, rows) + LANE_GAP
         bring = _brings(slide, nxt, unit, items, new_band=part == 0)
         if bring is None:
             continue  # a link would newly cross the break: its key cannot be sized from here

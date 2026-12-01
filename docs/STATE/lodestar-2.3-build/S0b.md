@@ -106,3 +106,23 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
   "+++ ..." was taken for a header (an added line beginning "++" went unseen), and a clean merge of two branches that
   both touch one instrument was a false violation (now judged against git's own merge of the parents:
   `git merge-tree --write-tree`, which writes unreferenced objects only).
+- 20:39 MUTATION RUN v1 done (`out/mutants_v1.txt`): 128 mutants, one at a time, `pytest tests/reports/test_onepager_deck.py`
+  per mutant: **124 red by test name, 3 holes, 1 mutant that did not land**. The holes, each closed by a twin that is
+  red under the mutant (not by loosening anything): (1) a slide's `page_not_asked` not passed on by the deck judge ->
+  `test_every_slide_of_a_deck_is_held_to_the_page_that_was_asked_for`; (2) "an entry may stand under another group"
+  (the per-block check was shadowed by the per-swimlane one) -> a group that goes on in the next block without its name;
+  (3) "a mark sized in LODESTAR's face alone" (the mono face is the wider for every real mark) -> a face test with wide
+  capitals, and the same for a key line.
+- 20:32–20:45 my own re-read of `deck_oracle.py` (QC-2 on my own file), each change with a twin:
+  * `count_not_tight` now counts a band never shorter than its NAME as painted (`_name_block`, `_least`) - the first cut
+    could have named a slide for not taking a swimlane whose name would not fit the room (unsound). Twin: Dallas under a
+    20-line name is not named behind 288 pt; under its own name it is.
+  * an entry with no Unique ID shows the dash, never an empty cell (`log_cell`) - the first cut read an empty cell as
+    "no id" and passed it.
+  * the change-log slide's header is held to REAL overlaps only (the first cut named a line that passed the deck's
+    reserved mark column without touching anything - under the name `text_on_text`, which it was not).
+  * a fault names an item as the list spells it (was the squashed key, 'TaskB24').
+  * D5's two UNVERIFIED items settled as rules with twins: a list with NO Unique ID column; a date window (the pointer
+    counts the swimlane's WHOLE change log; an entry of a row the window leaves off is on the change-log slide and can
+    not be claimed by a box).
+  `pytest tests/reports/test_onepager_deck.py -q` -> **137 passed, 1 skipped in 11.9 s**.

@@ -1621,7 +1621,8 @@ def _change_faults(sc: Scene, out: list[Fault]) -> None:
                 detail = f"the line(s) {own!r} said to show {name!r} do not carry its name"
                 out.append(Fault(kind, where, detail))
             drawn = rows_in.get(lane, [])
-            if not any(name == row and (not uid or not have or uid == have) for row, have in drawn):
+            same = [row == name and (not uid or not have or uid == have) for row, have in drawn]
+            if not any(same):
                 detail = f"it shows {name!r} (id {uid!r}), which is no row drawn in its own band"
                 out.append(Fault(kind, where, f"{detail} on this slide"))
         if more:
