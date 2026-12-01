@@ -275,7 +275,11 @@ def test_the_timeline_drawer_shows_the_unique_id_where_the_sheet_has_it() -> Non
 
 def test_mutation_a_drawer_without_the_change_log_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
     """MUTATION: the drawer as it was — the compared rows alone."""
-    monkeypatch.setattr(studio, "_change_log", lambda cdoc: "")
+    # Re-aimed on purpose (ADR-0545, review finding V3-F2, 2026-12-01): ``_change_log`` now takes
+    # the whole comparison AND the date window's part of it (the log is never the window's —
+    # tests/lodestar/test_lodestar_change_log_complete.py), so the one-argument stand-in raised
+    # a TypeError instead of removing the table. The mutation is the one it was.
+    monkeypatch.setattr(studio, "_change_log", lambda *_docs: "")
     tables = _tables(_state(_pair(), "compare")["regions"]["main"])
     assert list(tables) == ["Compared rows"]
 

@@ -384,5 +384,9 @@ def test_over_capacity_every_surface_states_the_same_counts_and_the_same_worst_s
         assert _more(lines) + len(shown) == in_log == 75
     assert "Worst slip: Flight software release +403 cal d" in _text(page)
     assert "150 slipped" in _text(page) and "150 slipped" in lay["subtitle"]
-    # the slide says what its boxes count, in the notice that lists what it read
-    assert oc.SUMMARY_COUNTS_ALL in _text(page)
+    # the page says what the boxes count WITH the omission — in the left-off warning's own
+    # sentence and in the workbook's Notes, never under "Read with an assumption"
+    warning = page.split("id=opLeftOff", 1)[1].split("<ul", 1)[0]
+    assert oc.SUMMARY_COUNTS_ALL in _text(warning)
+    assert _text(page).count(oc.SUMMARY_COUNTS_ALL) == 1
+    assert any(str(r[0]).endswith(oc.SUMMARY_COUNTS_ALL) for r in sheets["Notes"][1:])

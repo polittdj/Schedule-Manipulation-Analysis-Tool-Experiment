@@ -177,10 +177,18 @@ def test_the_box_the_summary_table_the_takeaway_and_the_subtitle_agree_when_rows
 def test_the_slide_says_its_summaries_count_the_rows_it_left_off(
     pair: oc.CompareDoc, slide: oc.CompareLayout
 ) -> None:
-    """A band of 57 drawn rows beside ``slipped 75`` is said, not left to be worked out — and
-    only when rows are left off."""
+    """A band of 57 drawn rows beside ``slipped 75`` is said, not left to be worked out — in the
+    sentence that counts the rows left off (the left-off notice's lead on both pages, a line of
+    the workbook's Notes; never a note of its own, which would be filed under "Read with an
+    assumption") — and only when rows are left off."""
     said = [n for n in slide.notes if "CHANGE SUMMARY" in n]
-    assert len(said) == 1 and "left off the slide" in said[0] and "every row" in said[0]
+    assert len(said) == 1 and said[0].endswith(oc.SUMMARY_COUNTS_ALL)
+    assert said[0].startswith(
+        "This comparison does not fit one slide even at the smallest size: the last "
+        f"{len(slide.left_off)} rows of the sheet are left off the slide (named below)"
+    )
+    assert "every row of its swimlane" in oc.SUMMARY_COUNTS_ALL
+    assert "the rows left off the slide included" in oc.SUMMARY_COUNTS_ALL
     small = oc.build_compare_layout(
         oc.compare_onepager_docs(
             _doc([OnePagerItem("A", "One", D(2027, 2, 1), D(2027, 3, 1), 2)], "p.xlsx"),

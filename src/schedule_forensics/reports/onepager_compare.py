@@ -1339,8 +1339,8 @@ def build_compare_layout(
     a text, and a comparison that does not fit one slide leaving its LAST rows off it by name
     (``left_off``). The CHANGE SUMMARY boxes are NOT recounted over the rows drawn: each states
     its swimlane's counts, worst slip and changes for the comparison given, the rows left off
-    included (they are left off in sheet order, so the worst slip can be one of them), and a
-    note says so."""
+    included (they are left off in sheet order, so the worst slip can be one of them), and the
+    note that counts the rows left off says so (:data:`SUMMARY_COUNTS_ALL`)."""
     if not doc.rows and not risks:
         raise ValueError("nothing to lay out")
     if window is not None and not all(row_in_window(r, window) for r in doc.rows):
@@ -1610,12 +1610,14 @@ def build_compare_layout(
             ),
         ]
         rows_total = sum(frame.rows.values())
-        notes = [
-            *sc.notes,
-            *size_notes(len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "comparison"),
-            *([SUMMARY_COUNTS_ALL] if late else []),
-            *left_off_note(gone),
-        ]
+        size = size_notes(
+            len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "comparison"
+        )
+        if late and size:
+            # said WITH the omission (the left-off notice's own sentence, the workbook's Notes),
+            # never filed under "Read with an assumption"
+            size = [f"{size[0]} {SUMMARY_COUNTS_ALL}", *size[1:]]
+        notes = [*sc.notes, *size, *left_off_note(gone)]
         # the CHANGE SUMMARY is the SWIMLANE's, for the comparison the slide was given: its
         # counts, its worst slip and its change lines, whether or not the slide had the room to
         # DRAW the row. (It was recounted over the rows drawn — and rows are left off in sheet
@@ -1906,11 +1908,13 @@ def _compare_logic(
     return route_links(links, anchors, names, grid, missing)
 
 
-#: The note a slide carries when it leaves rows off (ADR-0545; review of 2026-12-01): a band of 57
-#: drawn rows beside ``slipped 75`` is SAID, never left to be worked out.
+#: What a slide that leaves rows off says after the sentence that counts them (ADR-0545; review
+#: of 2026-12-01): a band of 57 drawn rows beside ``slipped 75`` is SAID, never left to be
+#: worked out. It ends the layout's "does not fit one slide" note — the lead of the left-off
+#: notice on both pages and a line of the workbook's Notes.
 SUMMARY_COUNTS_ALL = (
-    "the CHANGE SUMMARY beside each swimlane counts every row of its swimlane and lists its "
-    "largest changes — the rows left off the slide included"
+    "The CHANGE SUMMARY beside each swimlane counts every row of its swimlane and lists its "
+    "largest changes — the rows left off the slide included."
 )
 
 
