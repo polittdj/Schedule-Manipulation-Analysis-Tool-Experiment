@@ -52,6 +52,13 @@ Round three (operator, 2026-11-30; ADR-0545) — the list may now carry each tas
   that differ only in their id and one current row with none — and every copy of it is
   DUPLICATE NAME, named with its date; pairing the first in the sheet let the row order decide
   which id read REMOVED.
+* **The CHANGE SUMMARY is its swimlane's, and the change log is the lists'** (the review of
+  2026-12-01). A summary box states its swimlane's counts, worst slip and changes for the
+  comparison the slide was given — the rows a full slide leaves off INCLUDED (they are left off
+  in sheet order, so the worst slip can be one of them). The log (:func:`change_log`) is read
+  from the WHOLE comparison wherever it is shown or exported: a date window narrows the slide
+  and its counts, never the record, and ``+N more in the change log`` counts that record
+  (:func:`change_log_scope` says how many entries a window keeps off the slide).
 
 Layering: ``reports.onepager_compare`` -> ``reports.onepager`` (the item and document types, the
 lane key, the date form). Nothing here draws; :func:`build_compare_layout` places the result on
