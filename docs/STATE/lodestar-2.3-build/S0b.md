@@ -75,3 +75,9 @@ No earlier S0b attempt: `git log --oneline --grep "LODESTAR 2.3 S0b"` -> empty; 
 FLOORS only, NAME_FLOOR = NAME_MIN = 7.0), dumped the same way (73.7 s): **103 needlessly broken words in 77 names on 44
 slides** (17 T + 27 C). DIFFERS from the attack's 72 names on 41 slides (its variant also floored the title ladder and is
 not reproducible here; mine is the four edits above; no rule was tuned to either number).
+- 20:04 checkpoint d5ca4027 (the slide rules + the red-first table), pushed.
+- 20:04–20:22 `tests/reports/deck_oracle.py` (first cut, 42 kinds) and `tests/reports/test_onepager_deck.py` (the
+  hand-built deck: 3 swimlanes, 64 rows, two list slides + a change-log slide, a split swimlane, a crossing link as two
+  numbered stubs + key lines, a whole link, a link not shown with its note; a registry of red twins by kind; a small
+  next-fit planner written from the contract's arithmetic for the minimal-count twins).
+  FIRST RUN: the clean deck GREEN at once; 101 passed, 17 failed, 1 skipped (the S2b skip line) - WIP, being worked.
