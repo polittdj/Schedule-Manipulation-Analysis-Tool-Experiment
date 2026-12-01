@@ -216,6 +216,44 @@ def test_under_a_date_window_the_page_lists_every_change(client: TestClient) -> 
     assert "showing 2 of 5 item(s); 3 wholly outside it are left off the slide" in _text(page)
 
 
+#: How the Date window notice ends on Compare, on both programs: it used to end "▦ DATA and the
+#: Excel list:" — and LODESTAR's DATA drawer and the workbook now hold the whole change log.
+WINDOW_KEEPS = (
+    "3 wholly outside it are left off the slide, the PowerPoint, the compared rows of ▦ DATA "
+    "and the Excel list — the change log keeps every one that changed:"
+)
+
+
+def test_the_date_window_notice_says_the_change_log_keeps_what_the_window_leaves_off(
+    client: TestClient,
+) -> None:
+    _load(client, PRIOR, CURRENT)
+    _window(client)
+    assert WINDOW_KEEPS in _text(_page(client))
+    # a window that holds no item at all says the same of its five
+    _window(client, "2030-01-01", "2030-12-31")
+    assert WINDOW_KEEPS.replace("3 wholly", "5 wholly") in _text(_page(client))
+
+
+def test_the_timeline_window_notice_is_the_sentence_it_was(client: TestClient) -> None:
+    """CONTROL (green before and after): a Timeline has no change log to keep anything."""
+    r = client.post(
+        "/onepager/upload",
+        files={"file": ("l.xlsx", twin_xlsx(CURRENT, omit_blank=True), "application/octet-stream")},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    r = client.post(
+        "/onepager/window",
+        data={"start": "2027-01-01", "end": "2027-12-31", "action": "apply"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    said = _text(client.get("/onepager").text)
+    assert "left off the slide, the PowerPoint, ▦ DATA and the Excel list:" in said
+    assert "change log keeps" not in said
+
+
 def test_the_sentences_that_call_the_log_complete_are_true_under_a_window(
     client: TestClient, state: SessionState
 ) -> None:

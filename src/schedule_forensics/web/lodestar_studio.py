@@ -46,6 +46,7 @@ from schedule_forensics.web.lodestar_shell import VIEWS, frame, json_block, mark
 from schedule_forensics.web.onepager import (
     COLUMNS_HELP,
     LAYOUT_OPTIONS,
+    WINDOW_LEAVES_OFF,
     left_off_notice,
     linkable_items,
     linkable_lanes,
@@ -172,14 +173,18 @@ def _consume(
     return banner, links
 
 
-def window_head(window: tuple[dt.date, dt.date], shown: int, total: int, omitted: int) -> str:
-    """The date window, stated — how many items it shows, and that the ones left off are named."""
+def window_head(
+    window: tuple[dt.date, dt.date], shown: int, total: int, omitted: int, log: bool = False
+) -> str:
+    """The date window, stated — how many items it shows, and that the ones left off are named.
+    ``log`` (Compare): the DATA drawer's change log is not narrowed by the window, so the
+    sentence does not say the items are left off ▦ DATA (``onepager.WINDOW_LEAVES_OFF``)."""
     return (
         f"Date window {window[0].isoformat()} to {window[1].isoformat()}: showing {shown} of "
         f"{total} item(s)"
         + (
-            f"; {omitted} wholly outside it are left off the slide, the PowerPoint, ▦ DATA and "
-            "the Excel list:"
+            f"; {omitted} wholly outside it are left off the slide, the PowerPoint, "
+            f"{WINDOW_LEAVES_OFF[log]}"
             if omitted
             else " — none lies wholly outside it."
         )
@@ -346,7 +351,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
                 "window",
                 "info",
                 "Date window",
-                window_head(win, 0, len(full.rows), len(omitted)),
+                window_head(win, 0, len(full.rows), len(omitted), log=True),
                 tuple(omitted),
             )
         )
@@ -401,7 +406,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
                 "window",
                 "info",
                 "Date window",
-                window_head(win, len(cdoc.rows), len(full.rows), len(omitted)),
+                window_head(win, len(cdoc.rows), len(full.rows), len(omitted), log=True),
                 tuple(omitted),
             )
         )

@@ -397,8 +397,25 @@ def today_words(today: dt.date, chosen: bool) -> str:
     )
 
 
-def window_notice(window: Window | None, shown: int, total: int, omitted: list[str]) -> str:
-    """The window, stated: how many items it shows and every item it left off, by name."""
+#: What a date window leaves its omitted items off, after "the slide, the PowerPoint, " — by
+#: whether the page has a CHANGE LOG (Compare, ADR-0545). The log is the complete record and no
+#: window narrows it, so on Compare the notice may not say the items are off "▦ DATA and the
+#: Excel list": LODESTAR's DATA drawer and the workbook's "Change log" sheet hold every one of
+#: them that changed (the review of 2026-12-01).
+WINDOW_LEAVES_OFF = {
+    False: "▦ DATA and the Excel list:",
+    True: (
+        "the compared rows of ▦ DATA and the Excel list — the change log keeps every one that "
+        "changed:"
+    ),
+}
+
+
+def window_notice(
+    window: Window | None, shown: int, total: int, omitted: list[str], log: bool = False
+) -> str:
+    """The window, stated: how many items it shows and every item it left off, by name. ``log``:
+    the page has a change log the window does not narrow (:data:`WINDOW_LEAVES_OFF`)."""
     if window is None:
         return ""
     head = (
@@ -406,7 +423,7 @@ def window_notice(window: Window | None, shown: int, total: int, omitted: list[s
         f"{total} item(s)"
         + (
             f"; {len(omitted)} wholly outside it are left off the slide, the PowerPoint, "
-            "▦ DATA and the Excel list:"
+            f"{WINDOW_LEAVES_OFF[log]}"
             if omitted
             else " — none lies wholly outside it."
         )

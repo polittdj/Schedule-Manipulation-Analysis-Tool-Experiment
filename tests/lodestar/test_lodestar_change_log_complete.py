@@ -137,6 +137,11 @@ def test_under_a_date_window_the_drawer_lists_every_change() -> None:
     assert [r[1] for r in tables["Compared rows"][1]] == ["Sensor fit", "Sensor test"]
     assert SCOPE in tables["Change log"][0]
     assert "showing 2 of 5 item(s); 3 wholly outside it are left off the slide" in _text(main)
+    # ... and the notice no longer says ▦ DATA leaves them off: the drawer's change log has them
+    assert (
+        "3 wholly outside it are left off the slide, the PowerPoint, the compared rows of ▦ DATA "
+        "and the Excel list — the change log keeps every one that changed:"
+    ) in _text(main)
 
 
 def test_under_a_date_window_the_studios_excel_change_log_is_the_whole_record() -> None:

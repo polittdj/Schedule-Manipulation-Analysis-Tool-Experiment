@@ -669,7 +669,7 @@ def _onepager_compare_body(
         return (
             f'{take}{banner}{skipped}<div class="viz-controls" data-noprint=1>'
             f"{window_form('/onepager-compare/window', win)}</div>"
-            f"{window_notice(win, 0, len(full.rows), omitted)}{_slots(st)}{_RULES}{_SCRIPT}"
+            f"{window_notice(win, 0, len(full.rows), omitted, log=True)}{_slots(st)}{_RULES}{_SCRIPT}"
         )
     if cdoc is None or lay is None:
         take = _utility_takeaway(
@@ -720,7 +720,7 @@ def _onepager_compare_body(
     # lane), a spelling merge, a column-D word it could not read
     notes += _notice_list("How each list was read", cdoc.sheet_notes, "ok", "status")
     if full is not None:
-        notes += window_notice(win, len(cdoc.rows), len(full.rows), omitted)
+        notes += window_notice(win, len(cdoc.rows), len(full.rows), omitted, log=True)
     if lay.today_note:
         notes += f'<div class="notice ok" role=status>{_e(lay.today_note)}</div>'
     summary_tools = _shell_tools(export_title="Export the per-swimlane summary to Excel", big=False)
