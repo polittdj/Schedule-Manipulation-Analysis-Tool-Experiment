@@ -32,6 +32,23 @@ the two tuples. Logic-link shafts, heads and type tags crossing a label are exem
 operator's ruling of 2026-10-01 (ADR-0543), pending confirmation that it survives the new ask
 (the contract's flag F5) — so they are counted and reported, never failed.
 
+WHOSE LABEL IS IT (review of 2026-12-01 — the two rules this module lacked; a slide can keep
+every box apart and still be read wrongly). A compared row draws TWO shapes: where the item IS
+(solid) and where it WAS (the ghost). The label states the CURRENT dates, so for adjacency the
+ghost is NOT the label's own shape:
+
+* ``label_not_by_own_shape`` — of the shapes standing at an outside label's height, the nearest
+  is its own CURRENT shape (bar, diamond, triangle, or the check beside it). Its own PRIOR ghost
+  nearer than that is a fault, and so is another item's shape. A row with no current shape on
+  the slide (a REMOVED row; a current side outside a date window) has only its ghost, which is
+  then its shape. A label on ROWS OF ITS OWN stands UNDER that shape: the two share x. Such a
+  label is START-anchored by every painter and may be set in a wider face than LODESTAR's (the
+  PDF's Helvetica runs up to ~6 % wider on capitals), so one held to the chart's right edge ends
+  short of that edge here by the faces' difference: "under" is judged to where the line ends in
+  the WIDEST face a painter sets it in (:data:`LABEL_FACES`), not only in this one.
+* ``label_row_shared`` — a label on rows of its own has those rows to itself: no shape of
+  another item stands at the height of any of its lines, wherever along the row.
+
 FIELDS THE LAYOUT MAY ADD (read with today's behaviour as the default, so the oracle judges the
 tree before and after the layout stage):
 
@@ -125,6 +142,8 @@ FAULT_KINDS: tuple[str, ...] = (
     "item_missing",  # an expected row is neither drawn nor named in ``left_off``
     "lane_not_operators",  # a band's name is not a spelling the operator's list carries
     "title_cut",  # the painted title is not the title that was asked for
+    "label_not_by_own_shape",  # a label nearer its PRIOR ghost / another item's shape than its own
+    "label_row_shared",  # a label on rows of its own shares their height with another item's shape
 )
 ADVISORY_KINDS: tuple[str, ...] = (
     "link_shaft_on_text",  # F5: a logic link's shaft passes behind a text
@@ -753,6 +772,96 @@ def _today_faults(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
             notes.append(Fault("today_line_on_header", t.owner, detail))
 
 
+#: The shapes an item draws for its CURRENT side; ``ghost`` is its PRIOR side. A move's
+#: connector is a line from the one to the other, not a shape a label can stand beside.
+NOW_KINDS, ITEM_KINDS = ("bar", "diamond", "triangle", "check"), ("bar", "diamond", "triangle")
+#: The faces an item's label is set in: IBM Plex Sans 400 (LODESTAR) and Helvetica (the PDF).
+LABEL_FACES = (om.SANS_400, om.HELVETICA)
+
+
+def _gap(a0: float, a1: float, b0: float, b1: float) -> float:
+    """How far apart two spans are (``0``: they share a point)."""
+    return max(b0 - a1, a0 - b1, 0.0)
+
+
+def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
+    """The two placement rules of the module's docstring: an outside label is nearest its own
+    CURRENT shape, and a label on rows of its own has those rows to itself."""
+    inside = {f"item:{i}" for i, _n, _l, _t, flag, _bar in sc.items if flag}
+    own_rows = {f"item:{i}" for i, _label, _lines in sc.wrapped}
+    lines: dict[str, list[Box]] = {}
+    tags: dict[str, list[Box]] = {}
+    for t in sc.texts:
+        if t.owner.startswith("item:") and t.role in ("label", "badge"):
+            (lines if t.role == "label" else tags).setdefault(t.owner, []).append(t)
+    shapes = [g for g in sc.glyphs if g.owner.startswith("item:")]
+    of: dict[str, list[Glyph]] = {}
+    for g in shapes:
+        of.setdefault(g.owner, []).append(g)
+    for owner, boxes in lines.items():
+        if owner in inside:
+            continue
+        mine = of.get(owner, [])
+        now = [g for g in mine if g.kind in NOW_KINDS]
+        if not any(g.kind in ITEM_KINDS for g in now):  # no current shape: the ghost is its shape
+            now = [g for g in mine if g.kind in (*NOW_KINDS, "ghost")]
+        if not now:
+            continue
+        if owner in own_rows:
+            x0 = min(t.x0 for t in boxes)
+            x1 = max(
+                max(t.x1, *(t.x0 + om.text_width(t.text, t.pt, face) for face in LABEL_FACES))
+                for t in boxes
+            )
+            body = [g for g in now if g.kind != "check"]
+            off = min((_gap(x0, x1, g.x0, g.x1) for g in body), default=0.0)
+            if off > EPS:
+                span = f"x {x0:.1f}..{x1:.1f}"
+                at = ", ".join(f"{g.kind} x {g.x0:.1f}..{g.x1:.1f}" for g in body)
+                detail = f"{_show(boxes[0])}: its rows span {span}, {off:.1f} pt from its {at}"
+                ghosts = [g for g in mine if g.kind == "ghost" and g not in now]
+                if any(_gap(x0, x1, g.x0, g.x1) <= EPS for g in ghosts):
+                    detail += " \u2014 it stands under its PRIOR ghost"
+                out.append(Fault("label_not_by_own_shape", owner, detail))
+            told: set[str] = set()
+            for t in boxes:
+                for g in shapes:
+                    if g.owner == owner or g.owner in told or g.kind == "legend":
+                        continue
+                    if min(t.y1, g.y1) - max(t.y0, g.y0) > EPS:
+                        told.add(g.owner)
+                        detail = f"{_show(t)} at the height of the {g.kind} of {g.owner}"
+                        box = f"x {g.x0:.1f}..{g.x1:.1f} y {g.y0:.1f}..{g.y1:.1f}"
+                        out.append(Fault("label_row_shared", owner, f"{detail} ({box})"))
+            continue
+        # a label beside its shape: the label and its tag are one run of text
+        run = [*boxes, *tags.get(owner, [])]
+        x0, x1 = min(t.x0 for t in run), max(t.x1 for t in run)
+        y0, y1 = min(t.y0 for t in boxes), max(t.y1 for t in boxes)
+        level = [
+            g
+            for g in shapes
+            if g.kind in (*NOW_KINDS, "ghost") and min(y1, g.y1) - max(y0, g.y0) > EPS
+        ]
+        near = min((_gap(x0, x1, g.x0, g.x1) for g in level if g in now), default=None)
+        if near is None:
+            continue
+        others = [(_gap(x0, x1, g.x0, g.x1), g) for g in level if g not in now]
+        if not others:
+            continue
+        dist, g = min(others, key=lambda pair: pair[0])
+        if dist < near - EPS:
+            whose = "its own PRIOR ghost" if g.owner == owner else f"the {g.kind} of {g.owner}"
+            detail = f"{_show(boxes[0])} is {dist:.1f} pt from {whose}"
+            out.append(
+                Fault(
+                    "label_not_by_own_shape",
+                    owner,
+                    f"{detail} (x {g.x0:.1f}..{g.x1:.1f}) and {near:.1f} pt from its own shape",
+                )
+            )
+
+
 def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
     lane_of = {i: name for i, name, *_rest in sc.lanes}
     drawn = {(_fold(lane_of.get(lane, "")), name) for _i, name, lane, *_rest in sc.items}
@@ -809,6 +918,7 @@ def judge(
     _lane_faults(sc, out)
     _string_faults(sc, out)
     _today_faults(sc, out, notes)
+    _whose_label_faults(sc, out)
     if expect is not None:
         _expect_faults(sc, expect, out)
     # the advisory report: links (flag F5), an inside label wider than its bar, short reserves

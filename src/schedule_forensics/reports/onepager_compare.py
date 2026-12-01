@@ -81,6 +81,7 @@ from schedule_forensics.reports.onepager import (
     CAPTION_ZONE,
     CHART_GAP,
     GLYPH_MAX,
+    LABEL_HALO,
     LABEL_PITCH,
     LANE_COL_X0,
     LANE_COLORS,
@@ -94,6 +95,7 @@ from schedule_forensics.reports.onepager import (
     RISK_LEGEND,
     RISK_PROBS,
     SUB_PT,
+    TEXT_UP,
     TITLE_PT,
     TODAY_CAPTION_DY,
     YEAR_Y0,
@@ -1037,6 +1039,18 @@ SUMMARY_X0, SUMMARY_X1 = X1 + SUMMARY_GAP, 944.0
 #: its own bar and shortens the head (``arrow_head``), so it never reaches the label of the row
 #: above (ADR-0545).
 ARROW_LIFT, ARROW_HEAD, MOVE_W = 1.1, 1.8, 0.9
+
+
+def arrow_fit(row_h: float, bar_h: float, label_pt: float) -> tuple[float, float]:
+    """``(head, lift)`` of a move's connector on rows ``row_h`` apart: its head's length and how
+    far above its row's centre line it runs. It stays inside its own row — just above the bar
+    where the row holds that, else lowered onto the bar under a shorter head. A taller row never
+    lowers it, so the lift at the size the rows were PACKED at is the least a drawn row gives."""
+    head = min(ARROW_HEAD, max(MOVE_W, row_h * 0.3))
+    lift = min(bar_h / 2 + ARROW_LIFT, row_reach(row_h, label_pt) - max(head, MOVE_W) / 2)
+    return head, lift
+
+
 #: A "NEW" / "REMOVED" tag sits after the label, on its own filled box — set in a monospace face
 #: (:data:`MONO_CHAR_W`) tracked this much per glyph (``lodestar_studio.css``'s ``.lss-badge``).
 BADGE_PAD, BADGE_TRACK = 1.6, 0.4
@@ -1510,9 +1524,16 @@ def build_compare_layout(
             label and tag; the label goes where :func:`~.onepager.place_label` puts it."""
             out: list[_Packed] = []
             row_end: list[float] = []
+            label_rows: set[int] = set()
             g = min(row_h, GLYPH_MAX)
             ms_w, bar_h = g * MS_F, g * BAR_F
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
+            # a label may stand BETWEEN a ghost and its current shape only where the move's
+            # connector, which runs through that gap, clears the label and its halo; and INSIDE
+            # a bar the connector runs over only where it clears the label there (no halo)
+            head, lift = arrow_fit(row_h, bar_h, label_pt)
+            shaft_clear = lift - MOVE_W / 2 >= (TEXT_UP + LABEL_HALO) * label_pt
+            bar_clear = lift - max(head, MOVE_W) / 2 >= TEXT_UP * label_pt
             for r in sorted(lane_rows, key=sort_key):
                 cur: tuple[float, float] | None = None
                 ghost: tuple[float, float] | None = None
@@ -1530,10 +1551,26 @@ def build_compare_layout(
                     for sh in (cur, ghost)
                     if sh is not None
                 ]
+                # the label states the CURRENT dates: it is placed by the current shape (``own``)
+                # and never beside the ghost — at most in the free span BETWEEN the two (``gap``)
+                own = ext[0] if cur is not None else None
+                gap: tuple[float, float] | None = None
+                if cur is not None and ghost is not None:
+                    was = ext[1]
+                    if was[1] < ext[0][0]:
+                        gap = (was[1], ext[0][0])
+                    elif was[0] > ext[0][1]:
+                        gap = (ext[0][1], was[0])
                 # a windowed arrow's cut end (its shape outside the window) is part of the extent
                 arrow_ends = _arrow(r, x0)
                 if window is not None and arrow_ends is not None:
                     ext.append((min(arrow_ends), max(arrow_ends)))
+                shaft: tuple[float, float] | None = None
+                if arrow_ends is not None:
+                    if not shaft_clear:
+                        gap = None  # the connector runs through the gap, too low for a label
+                    if not bar_clear:
+                        shaft = (min(arrow_ends), max(arrow_ends))
                 left = min(e[0] for e in ext)
                 right = max(e[1] for e in ext)
                 risk = risk_of.get(r.key)
@@ -1567,8 +1604,11 @@ def build_compare_layout(
                     tag_w=bw,
                     done_r=done_r if done else 0.0,
                     inside_first=bar is not None and no_other and not done and bar_h >= label_pt,
+                    own=own,
+                    gap=gap,
+                    shaft=shaft,
                 )
-                row = take_row(row_end, spot, label_pt, row_h)
+                row = take_row(row_end, label_rows, spot, label_pt, row_h)
                 out.append(_Packed(r, row, cur, ghost, spot, label, delta, badge, bw, done_r))
             return out, len(row_end)
 
@@ -1605,8 +1645,7 @@ def build_compare_layout(
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         reach = row_reach(row_h, label_pt)
         # the move arrow stays inside its own row: on a small row a shorter head, set lower
-        head_len = min(ARROW_HEAD, max(MOVE_W, row_h * 0.3))
-        lift = min(bar_h / 2 + ARROW_LIFT, reach - max(head_len, MOVE_W) / 2)
+        head_len, lift = arrow_fit(row_h, bar_h, label_pt)
         n_lanes = len(sc.lane_names)
         late = all_rows[len(sc.rows) :]
         gone = [

@@ -1854,6 +1854,15 @@ class LabelSpot:
     below: tuple[float, float] | None = None
 
 
+#: The painters stroke an outside label 0.42 em wide in the slide's ground (ADR-0543): this much
+#: halo, in em, stands around its ink.
+LABEL_HALO = 0.21
+#: A label set BETWEEN a row's PRIOR ghost and its CURRENT shape stands :data:`LABEL_GAP` from
+#: the shape it names and at least this far from the ghost — twice that gap, and never under an
+#: em (:func:`place_label`).
+LABEL_GAP, GHOST_CLEAR = 3.0, 6.0
+
+
 def place_label(
     label: str,
     left: float,
@@ -1866,8 +1875,11 @@ def place_label(
     tag_w: float = 0.0,
     done_r: float = 0.0,
     inside_first: bool = False,
+    own: tuple[float, float] | None = None,
+    gap: tuple[float, float] | None = None,
+    shaft: tuple[float, float] | None = None,
 ) -> LabelSpot:
-    """Where ``label`` goes for a shape occupying ``left..right`` of the chart ``chart`` — the
+    """Where ``label`` goes for a row occupying ``left..right`` of the chart ``chart`` — the
     FIRST of these that holds the whole of it (ADR-0545, D6):
 
     0. inside its bar, where the slide has always put it there (``inside_first``);
@@ -1877,10 +1889,27 @@ def place_label(
     4. on rows of its own directly under the shape, wrapped to the chart's width when one line
        cannot hold it.
 
+    WHOSE SHAPE (review of 2026-12-01). A compared row holds two shapes — where the item IS and
+    the ghost of where it WAS — and the label states the CURRENT dates, so it never stands
+    beside the ghost. ``own`` is the CURRENT shape's extent within ``left..right`` (``None``:
+    the row is one shape). A side (1, 2) is taken only when the row ends there with the current
+    shape; where the ghost ends it, the label goes
+
+    2b. BETWEEN the two, beside the current shape, when ``gap`` — the free span between ghost
+        and shape, ``None`` when there is none or the move's connector would cross a label
+        there — holds it :data:`GHOST_CLEAR` (and an em) clear of the ghost;
+
+    then 3 and 4 as above, and its own rows (4) start under the CURRENT shape. ``shaft`` is the
+    x-span of the move's connector where it runs too LOW for a label inside the bar (a small
+    row lowers it onto the bar): a label is not set inside (3) across it. The check of a label
+    that is not beside its shape follows the same order — the current shape's side, the gap —
+    before the row's end.
+
     It is never clipped and never leaves the chart. ``extra_w`` is the width of a run that
     follows the label (a risk's impact), ``tag_w`` of a tag box after it, ``done_r`` the check's
     radius (``0``: none)."""
     x0, x1 = chart
+    cl, cr = (left, right) if own is None else own
     lw = label_width(label, label_pt) + extra_w
     full = lw + (tag_w + 2 if tag_w else 0.0)
     # INSIDE its bar a label is set BOLD by the two exporters and the Polaris² pages (white on
@@ -1894,27 +1923,45 @@ def place_label(
     bar_w = bar[1] - bar[0] if bar is not None else 0.0
     if inside_first and bar is not None and not done_r and full_in + 4 <= bar_w:
         return LabelSpot("start", bar[0] + 2, left, right, True, None, bar[0] + 4 + lw_in, lw_in)
-    if right + 3 + chk + full <= x1 + 1:
-        lx = right + 3 + chk
-        done_x = right + 3 + done_r if done_r else None
+    if cr >= right - 1e-6 and right + LABEL_GAP + chk + full <= x1 + 1:
+        lx = right + LABEL_GAP + chk
+        done_x = right + LABEL_GAP + done_r if done_r else None
         return LabelSpot("start", lx, left, lx + full, False, done_x, lx + lw + 2, lw)
-    if left - 3 - chk - full >= x0 - 1:
-        lx = left - 3 - chk
-        done_x = left - 3 - done_r if done_r else None
+    if cl <= left + 1e-6 and left - LABEL_GAP - chk - full >= x0 - 1:
+        lx = left - LABEL_GAP - chk
+        done_x = left - LABEL_GAP - done_r if done_r else None
         return LabelSpot("end", lx, lx - full, right, False, done_x, lx - tag_w, lw)
-    # the check when the label is not beside the shape: right of it, left of it, else on it
+    if gap is not None:  # between the ghost and the current shape, beside the shape
+        clear = max(GHOST_CLEAR, label_pt)
+        if gap[1] <= cl + 1e-6 and cl - LABEL_GAP - chk - full >= gap[0] + clear:
+            lx = cl - LABEL_GAP - chk
+            done_x = cl - LABEL_GAP - done_r if done_r else None
+            return LabelSpot("end", lx, left, right, False, done_x, lx - tag_w, lw)
+        if gap[0] >= cr - 1e-6 and cr + LABEL_GAP + chk + full <= gap[1] - clear:
+            lx = cr + LABEL_GAP + chk
+            done_x = cr + LABEL_GAP + done_r if done_r else None
+            return LabelSpot("start", lx, left, right, False, done_x, lx + lw + 2, lw)
+    # the check when the label is not beside the shape: beside the CURRENT shape where the row
+    # ends with it, else in the gap between it and its ghost, else at the row's end, else on it
     done_x, ext0, ext1, lead = None, left, right, 0.0
     if done_r:
-        if right + 3 + 2 * done_r <= x1 + 1:
-            done_x, ext1 = right + 3 + done_r, right + 3 + 2 * done_r
-        elif left - 3 - 2 * done_r >= x0 - 1:
-            done_x, ext0 = left - 3 - done_r, left - 3 - 2 * done_r
+        room = LABEL_GAP + 2 * done_r
+        fits_right, fits_left = right + room <= x1 + 1, left - room >= x0 - 1
+        at_right, at_left = cr >= right - 1e-6, cl <= left + 1e-6
+        in_gap = gap is not None and gap[1] - gap[0] >= room + max(GHOST_CLEAR, label_pt)
+        if fits_right and (at_right or not ((fits_left and at_left) or in_gap)):
+            done_x, ext1 = right + LABEL_GAP + done_r, right + room
+        elif fits_left and (at_left or not in_gap):
+            done_x, ext0 = left - LABEL_GAP - done_r, left - room
+        elif gap is not None and in_gap:
+            done_x = cl - LABEL_GAP - done_r if gap[1] <= cl + 1e-6 else cr + LABEL_GAP + done_r
         else:
             lead = chk
-            done_x = (bar[0] if bar is not None else left) + 2 + done_r
+            done_x = (bar[0] if bar is not None else cl) + 2 + done_r
     if bar is not None and full_in + 4 + lead <= bar_w:
         lx = bar[0] + 2 + lead
-        return LabelSpot("start", lx, ext0, ext1, True, done_x, lx + lw_in + 2, lw_in)
+        if shaft is None or lx + lw_in <= shaft[0] or lx >= shaft[1]:
+            return LabelSpot("start", lx, ext0, ext1, True, done_x, lx + lw_in + 2, lw_in)
     # rows of its own: the tag stays on the shape's row — after it, before it, else on it
     tag_x = 0.0
     if tag_w:
@@ -1939,7 +1986,7 @@ def place_label(
             tail = wrap_lines(lines[-1], max(room - extra_w, room * 0.25), measure) or [lines[-1]]
             lines = [*lines[:-1], *tail]
         width = max([*(measure(s) for s in lines[:-1]), measure(lines[-1]) + extra_w])
-    lx = max(x0 + 1, min(left, x1 - 1 - width))
+    lx = max(x0 + 1, min(cl, x1 - 1 - width))  # under the CURRENT shape, not its ghost
     return LabelSpot(
         "start", lx, ext0, ext1, False, done_x, tag_x, width, tuple(lines), (lx, lx + width)
     )
@@ -1951,17 +1998,26 @@ def rows_below(lines: int, label_pt: float, row_h: float) -> int:
     return 1 + math.ceil((lines - 1) * LABEL_PITCH * label_pt / row_h - 1e-9)
 
 
-def take_row(row_end: list[float], spot: LabelSpot, label_pt: float, row_h: float) -> int:
+def take_row(
+    row_end: list[float], label_rows: set[int], spot: LabelSpot, label_pt: float, row_h: float
+) -> int:
     """First-fit: the first row whose last extent ends 4 pt before this item's own begins — and,
     for a label on rows of its own, whose next rows are free where the label goes. ``row_end``
-    (each row's rightmost extent so far) is updated; items arrive sorted by start."""
+    (each row's rightmost extent so far) is updated; items arrive sorted by start.
+
+    A row holds SHAPES — each with its label beside or inside it — or LABELS on rows of their
+    own, never both (review of 2026-12-01: a label set on a row where another item's shapes
+    stood read as THAT item's label). ``label_rows`` are the rows of the second kind, updated
+    with ``row_end``: no shape is packed onto one, and a label's rows are rows no shape holds
+    (two such labels may share a row, each under its own shape)."""
     span = rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
     row = 0
     while True:
-        if row >= len(row_end) or row_end[row] + 4 <= spot.ext0:
+        if row >= len(row_end) or (row not in label_rows and row_end[row] + 4 <= spot.ext0):
             below = spot.below
             if below is None or all(
-                row + j >= len(row_end) or row_end[row + j] + 4 <= below[0]
+                row + j >= len(row_end)
+                or (row + j in label_rows and row_end[row + j] + 4 <= below[0])
                 for j in range(1, span + 1)
             ):
                 break
@@ -1972,6 +2028,7 @@ def take_row(row_end: list[float], spot: LabelSpot, label_pt: float, row_h: floa
     if spot.below is not None:
         for j in range(1, span + 1):
             row_end[row + j] = spot.below[1]
+            label_rows.add(row + j)
     return row
 
 
@@ -2592,6 +2649,7 @@ def build_layout(
             :func:`place_label` puts it."""
             out: list[_Row] = []
             row_end: list[float] = []
+            label_rows: set[int] = set()
             g = min(row_h, GLYPH_MAX)
             ms_w, bar_h = g * MS_F, g * BAR_F
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
@@ -2630,7 +2688,7 @@ def build_layout(
                     # a complete item's label stays outside where it can (its check beside it)
                     inside_first=bar is not None and not done and bar_h >= label_pt,
                 )
-                row = take_row(row_end, spot, label_pt, row_h)
+                row = take_row(row_end, label_rows, spot, label_pt, row_h)
                 end = xs if it.milestone else xe
                 out.append(_Row(it, row, xs, end, spot, label, impact, done_r))
             return out, len(row_end)
