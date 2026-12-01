@@ -54,6 +54,18 @@ ghost is NOT the label's own shape:
 * ``label_row_shared`` — a label on rows of its own has those rows to itself: no shape of
   another item stands at the height of any of its lines, wherever along the row.
 
+THE DATA DATE'S OWN FURNITURE (review of 2026-12-01, V2's F3 and F5 — two more things a slide
+could do with every text box apart from every other). LODESTAR's painter heads the data-date
+line with a TRIANGLE, 6 pt wide and 4 deep, at the top of the year row; and under the last
+swimlane it writes the dated caption, a hair above the legend's rule:
+
+* ``marker_on_text`` — that triangle (its ink: apex DOWN) on a text. ``today_gaps`` only
+  breaks the LINE where a year label stands under it; the triangle stayed, its tip in the digits.
+* ``caption_on_legend`` — the caption's box on the legend's RULE (a stroke along
+  ``legend_y0``) or on one of the legend's symbols. The symbol of the legend's own "Data date"
+  entry is a vertical stroke 8 pt tall — taller than the 6-pt chips, and the only one that
+  reaches above the rule — and is modelled as that, not as a chip.
+
 FIELDS THE LAYOUT MAY ADD (read with today's behaviour as the default, so the oracle judges the
 tree before and after the layout stage):
 
@@ -65,6 +77,9 @@ tree before and after the layout stage):
     a wrapped label: the lines painted INSTEAD of ``label``, line ``j`` centred on
     ``label_y + j * 1.2 * label_pt`` where ``label_y`` defaults to the item's ``y``; a delta or
     impact run follows the last line. ``items[].label_pt`` overrides the slide's ``label_pt``.
+``years[].label_x``
+    where the year label is CENTRED; ``None``: the band draws no label. Absent: the painters'
+    old rule — centred in a band wider than 18 pt.
 ``today_gaps``
     ``[(y0, y1), ...]`` — the spans where every painter BREAKS the data-date line. The line on a
     text is a fault unless a gap covers that text's ink box (to a tenth of an em).
@@ -116,6 +131,16 @@ CAPTION_PT = 6.0
 LEGEND_SYM_W, LEGEND_SYM_H, LEGEND_SYM_DY, LEGEND_TEXT_DX = 10.0, 6.0, 2.5, 13.0
 #: Stroke widths: the data-date line, a slip / pull-in connector, a logic link's shaft.
 TODAY_W, MOVE_W, SHAFT_W = 1.0, 0.9, 0.8
+#: The data-date marker's triangle (``dataDate`` in the painter): ``x - 3 .. x + 3`` along
+#: ``year_y0``, its apex 4 pt below.
+MARK_HALF, MARK_DEPTH = 3.0, 4.0
+#: The legend's rule: a stroke along ``legend_y0`` from the name column's left edge to the
+#: slide's right content edge — 0.6 px in LODESTAR (``.lss-rule``), 0.7 pt in the two
+#: exporters; the wider is judged.
+RULE_W = 0.7
+#: The legend's "Data date" symbol: a vertical stroke ``cy - 4 .. cy + 4`` at the middle of the
+#: 10-pt symbol cell (every painter's), as wide as the exporters draw it (1.5 pt).
+LEGEND_TODAY_HALF, LEGEND_TODAY_W = 4.0, 1.5
 
 # ── flags (one constant each, cheap to reverse — the contract's own convention) ───────────────
 
@@ -149,6 +174,8 @@ FAULT_KINDS: tuple[str, ...] = (
     "title_cut",  # the painted title is not the title that was asked for
     "label_not_by_own_shape",  # a label nearer its PRIOR ghost / another item's shape than its own
     "label_row_shared",  # a label on rows of its own shares their height with another item's shape
+    "marker_on_text",  # the data-date marker's triangle lies on a text (a year label)
+    "caption_on_legend",  # the data-date caption lies on the legend's rule or on a legend symbol
 )
 ADVISORY_KINDS: tuple[str, ...] = (
     "link_shaft_on_text",  # F5: a logic link's shaft passes behind a text
@@ -184,9 +211,10 @@ class Box:
 @dataclass(frozen=True)
 class Glyph:
     """One painted shape, by its bounding box. ``kind`` is what it is (bar | diamond | triangle |
-    ghost | check | connector | legend); ``form`` how its ink fills that box — a ``rect``, a
-    ``diamond`` (the rhombus inscribed in it), a ``triangle`` (apex up, as a risk is drawn) or a
-    ``disc`` — so a text beside a diamond's empty corner is not called an overlap."""
+    ghost | check | connector | legend | rule | marker); ``form`` how its ink fills that box — a
+    ``rect``, a ``diamond`` (the rhombus inscribed in it), a ``triangle`` (apex up, as a risk is
+    drawn), a ``tip`` (apex DOWN, as the data-date marker is) or a ``disc`` — so a text beside
+    a diamond's empty corner is not called an overlap."""
 
     kind: str
     owner: str
@@ -260,6 +288,9 @@ class Scene:
 
 
 # ── reading a layout (the dataclass or its JSON) ──────────────────────────────────────────────
+
+
+_ABSENT: Any = object()
 
 
 def _get(obj: Any, name: str, default: Any = None) -> Any:
@@ -365,11 +396,14 @@ def scene(
     # ── the timescale ──
     for band in _get(lay, "years", ()) or ():
         x0, x1 = _num(band, "x0", 0.0), _num(band, "x1", 0.0)
-        if x1 - x0 > YEAR_MIN_BAND:
+        at = _get(band, "label_x", _ABSENT)
+        if at is _ABSENT:  # a layout from before the field: the painters' own old rule
+            at = (x0 + x1) / 2 if x1 - x0 > YEAR_MIN_BAND else None
+        if at is not None:
             b.text(
                 "year",
                 str(_get(band, "label", "")),
-                (x0 + x1) / 2,
+                float(at),
                 year_y0 + YEAR_DY,
                 YEAR_PT,
                 om.MONO,
@@ -531,6 +565,10 @@ def scene(
     today_x = _get(lay, "today_x")
     if today_x is not None:
         sc.today = (float(today_x), year_y0, lanes_y1)
+        tx = float(today_x)
+        b.glyph(
+            "marker", "today", tx - MARK_HALF, year_y0, tx + MARK_HALF, year_y0 + MARK_DEPTH, "tip"
+        )
         b.text(
             "caption",
             str(_get(lay, "today_label", "") or ""),
@@ -549,12 +587,25 @@ def scene(
 
     # ── the legend ──
     legend_pt = _num(lay, "legend_pt", 6.5)
+    right = _num(lay, "summary_x1", _num(lay, "x1", sc.w))
+    b.glyph("rule", "legend", col_x0, sc.legend_y0 - RULE_W / 2, right, sc.legend_y0 + RULE_W / 2)
     for i, e in enumerate(_get(lay, "legend", ()) or ()):
         owner, ex, ey = f"legend:{i}", _num(e, "x", 0.0), _num(e, "y", 0.0)
         label, cy = str(_get(e, "label", "") or ""), _num(e, "y", 0.0) - LEGEND_SYM_DY
-        b.glyph(
-            "legend", owner, ex, cy - LEGEND_SYM_H / 2, ex + LEGEND_SYM_W, cy + LEGEND_SYM_H / 2
-        )
+        if _get(e, "kind") == "today":  # a stroke, taller than the chips
+            mid, half = ex + LEGEND_SYM_W / 2, LEGEND_TODAY_W / 2
+            b.glyph(
+                "legend",
+                owner,
+                mid - half,
+                cy - LEGEND_TODAY_HALF,
+                mid + half,
+                cy + LEGEND_TODAY_HALF,
+            )
+        else:
+            b.glyph(
+                "legend", owner, ex, cy - LEGEND_SYM_H / 2, ex + LEGEND_SYM_W, cy + LEGEND_SYM_H / 2
+            )
         box = b.text("legend", label, ex + LEGEND_TEXT_DX, ey, legend_pt, om.SANS_400, owner)
         if _get(e, "kind") == "lane":
             sc.legend_lanes.append(label)
@@ -594,6 +645,9 @@ def _on(text: Box, shape: Glyph) -> bool:
     if shape.form == "triangle":  # apex at the top; as wide, at any height, as half its depth
         depth = min(text.y1, shape.y1) - shape.y0
         return dx < depth / 2 - EPS
+    if shape.form == "tip":  # apex at the foot: widest at its top, a point at its bottom
+        left = shape.y1 - max(text.y0, shape.y0)
+        return dx < half * left / (shape.y1 - shape.y0) - EPS
     return True
 
 
@@ -674,6 +728,18 @@ def _sweep(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
             detail = f"{_show(text)} on {shape.kind} of {shape.owner}"
             if text.role == "tag":
                 notes.append(Fault("link_tag_on_glyph", text.owner, detail))
+            elif shape.kind == "marker":
+                if text.owner != shape.owner:  # its own caption is at the line's other end
+                    span = f"x {shape.x0:.1f}..{shape.x1:.1f} y {shape.y0:.1f}..{shape.y1:.1f}"
+                    out.append(Fault("marker_on_text", text.owner, f"{_show(text)} ({span})"))
+            elif text.role == "caption" and shape.kind in ("rule", "legend"):
+                span = f"y {shape.y0:.2f}..{shape.y1:.2f}"
+                what = (
+                    "the legend's rule" if shape.kind == "rule" else f"the symbol of {shape.owner}"
+                )
+                out.append(
+                    Fault("caption_on_legend", text.owner, f"{_show(text)} on {what} ({span})")
+                )
             elif text.owner != shape.owner:
                 out.append(Fault("label_on_glyph", text.owner, detail))
             elif not (shape.kind == "bar" and text.owner in inside_of):

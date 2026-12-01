@@ -104,7 +104,9 @@
     L.years.forEach(function (b) {
       svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: b.x1 - b.x0, height: L.lanes_y1 - L.year_y0, class: "op-year op-year-" + b.shade }));
       svg.appendChild(el("line", { x1: b.x0, y1: L.year_y0, x2: b.x0, y2: L.lanes_y1, class: "op-year-line" }));
-      if (b.x1 - b.x0 > 18) svg.appendChild(el("text", { x: (b.x0 + b.x1) / 2, y: L.year_y0 + 9, "text-anchor": "middle", class: "op-year-label" }, b.label));
+      // the year label where the LAYOUT centred it (ADR-0545): the band's middle, or beside the
+      // data-date line when that stands there; no label_x, no label
+      if (b.label_x !== null && b.label_x !== undefined) svg.appendChild(el("text", { x: b.label_x, y: L.year_y0 + 9, "text-anchor": "middle", class: "op-year-label" }, b.label));
     });
     svg.appendChild(el("line", { x1: L.x1, y1: L.year_y0, x2: L.x1, y2: L.lanes_y1, class: "op-year-line" }));
     // ── month grid: dotted lines through every lane, letters/abbreviations in the month band ──

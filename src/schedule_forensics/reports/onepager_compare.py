@@ -151,6 +151,7 @@ from schedule_forensics.reports.onepager import (
     usable_uids,
     window_text,
     wrap_lines,
+    year_labels,
 )
 from schedule_forensics.reports.onepager import EMERGENCY as EMERGENCY
 from schedule_forensics.reports.onepager import FLOORS as FLOORS
@@ -1797,6 +1798,7 @@ def build_compare_layout(
         )
         months, years, month_pt = timescale(t0, t1, x0, x1, window is not None)
         today_x = None if today_note else x_of(today, x0)
+        years = year_labels(years, today_x)
         tl_anchor = "end" if today_x is not None and today_x > x1 - 110 else "start"
         tl_x = (today_x or x0) + (-3 if tl_anchor == "end" else 3)
         boxes: list[tuple[float, float, float, float]] = []

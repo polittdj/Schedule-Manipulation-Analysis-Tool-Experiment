@@ -1307,11 +1307,16 @@ LANES_Y0 = 75.0
 LEGEND_H, BOTTOM = 26.0, 10.0
 LEGEND_Y0 = H - BOTTOM - LEGEND_H
 #: The gap between the last swimlane band and the legend's rule, which holds the data-date
-#: caption (ADR-0545: 6.3, was 6.0 — at 6.0 the 6-pt caption's em box ended 0.2 pt INSIDE the
-#: legend's symbols; at 6.3 it ends 0.1 pt above them and still clears the band above it by
-#: what ADR-0541 measured). 6.3 and not more on purpose: the slide's capacity in ROWS —
-#: floor(lane area / 3.6), 116 for one swimlane, 102 for eight — is what it was at 6.0.
-CAPTION_ZONE = 6.3
+#: caption: its baseline is :data:`TODAY_CAPTION_DY` under the band, and its 6-pt box — 0.2 em
+#: under the baseline, where the slashes of its date reach — ends ON the top of the legend's
+#: tallest symbol and 0.15 pt above the rule's own stroke. That symbol is the "Data date"
+#: entry's: a stroke 8 pt tall where a chip is 6, the only one that reaches ABOVE the rule (by
+#: half a point), so 5.5 + 1.2 + 0.5. History (ADR-0545): 6.0, then 6.3 — sized for the 6-pt
+#: chips, which left the caption's slashes on the rule on every slide and on that symbol
+#: whenever the caption stood over it (review of 2026-12-01, V2's F5). The price is stated, not
+#: hidden: floor(lane area / 3.6) is 115 rows for ONE swimlane where it was 116 (102 for eight
+#: and 86 for sixteen are unchanged) — a 116-row single-swimlane list leaves its last row off.
+CAPTION_ZONE = 7.2
 LANES_Y1 = LEGEND_Y0 - CAPTION_ZONE
 LANE_PAD, LANE_GAP = 2.5, 2.0
 #: The data-date caption's baseline below the last swimlane band (ADR-0541; was 4.5): at 4.5 the
@@ -1399,6 +1404,10 @@ TITLE_MIN, SUB_MIN = 5.0, 4.0
 #: where it would cross one): a year label is this size and tracking, drawn in a band wider
 #: than :data:`YEAR_MIN_BAND`.
 YEAR_LABEL_PT, YEAR_LABEL_TRACK, YEAR_MIN_BAND = 7.0, 0.8, 18.0
+#: The data-date marker's HEAD — LODESTAR's slide tops the line with a triangle this far either
+#: side of it, in the year row — the air a year label keeps from that head, and how far inside
+#: its own band a label moved aside stays (:func:`year_labels`; review of 2026-12-01, V2's F3).
+TODAY_MARK_HALF, YEAR_MARK_GAP, YEAR_EDGE = 3.0, 2.0, 1.0
 
 #: The faces one string is set in across the painters — LODESTAR's (IBM Plex Sans 400 / 600,
 #: Space Grotesk 600) and the PDF's (Helvetica, Helvetica-Bold). A width is the LARGEST of them
@@ -2204,10 +2213,9 @@ def header_boxes(
     band's), a month label its own — the data-date line is broken across the whole row cell."""
     out: list[tuple[float, float, float, float]] = []
     for band in years:
-        if band.x1 - band.x0 > YEAR_MIN_BAND:
-            half = len(band.label) * (YEAR_LABEL_PT * MONO_CHAR_W + YEAR_LABEL_TRACK) / 2
-            mid = (band.x0 + band.x1) / 2
-            out.append((mid - half, mid + half, YEAR_Y0, YEAR_Y1))
+        if band.label_x is not None:
+            half = year_label_half(band.label)
+            out.append((band.label_x - half, band.label_x + half, YEAR_Y0, YEAR_Y1))
     for tick in months:
         if tick.label:
             half = len(tick.label) * month_pt * MONO_CHAR_W / 2
@@ -2285,6 +2293,10 @@ class Band:
     x1: float
     label: str
     shade: int
+    #: where the year label is CENTRED — the band's middle, or beside the data-date marker when
+    #: that stands there (:func:`year_labels`); ``None``: this band draws no label. Every
+    #: painter reads it (ADR-0545): none decides for itself whether or where a year is written.
+    label_x: float | None = None
 
 
 @dataclass(frozen=True)
@@ -2432,7 +2444,42 @@ def timescale(
         ye = min(dt.date(yb.year + 1, 1, 1), t1)
         years.append(Band(x_of(yb), x_of(ye), str(yb.year), len(years) % 2))
         yb = ye
-    return months, years, month_pt
+    return months, year_labels(years, None), month_pt
+
+
+def year_label_half(label: str) -> float:
+    """Half the width a year label is given: its digits in the widest face a painter sets it
+    in (LODESTAR's tracked mono; the exporters' 8-pt bold is narrower)."""
+    return len(label) * (YEAR_LABEL_PT * MONO_CHAR_W + YEAR_LABEL_TRACK) / 2
+
+
+def year_labels(years: Sequence[Band], today_x: float | None) -> list[Band]:
+    """Each band with its year label PLACED (``label_x``) — clear of the data-date marker.
+
+    A band wider than :data:`YEAR_MIN_BAND` writes its year in its middle, as it always has.
+    When the marker stands there — its head reaches :data:`TODAY_MARK_HALF` either side of
+    ``today_x`` and the label would come within :data:`YEAR_MARK_GAP` of it — the label moves
+    to the nearer side of the marker that holds it inside its own band; a band with no such
+    room on either side draws no label (the neighbouring bands, the caption and the legend
+    still say the year). The line was already broken where it crossed a year label, but the
+    marker's head stayed, its tip in the digits (review of 2026-12-01, V2's F3); a label moved
+    aside leaves the marker whole — head and line — in the year row."""
+    out: list[Band] = []
+    for band in years:
+        at: float | None = None
+        if band.x1 - band.x0 > YEAR_MIN_BAND:
+            mid = at = (band.x0 + band.x1) / 2
+            half = year_label_half(band.label)
+            clear = half + TODAY_MARK_HALF + YEAR_MARK_GAP
+            if today_x is not None and abs(mid - today_x) < clear:
+                sides = [
+                    c
+                    for c in (today_x - clear, today_x + clear)
+                    if c - half >= band.x0 + YEAR_EDGE and c + half <= band.x1 - YEAR_EDGE
+                ]
+                at = min(sides, key=lambda c: abs(c - mid)) if sides else None
+        out.append(replace(band, label_x=at))
+    return out
 
 
 def plot_window(
@@ -2824,6 +2871,7 @@ def build_layout(
         # today: the DD line spans header + lanes — broken where it would cross a text — and its
         # dated caption sits in the gap below the lanes
         today_x = None if today_note else x_of(today, x0)
+        years = year_labels(years, today_x)
         tl_anchor = "end" if today_x is not None and today_x > x1 - 110 else "start"
         tl_x = (today_x or x0) + (-3 if tl_anchor == "end" else 3)
         boxes = [

@@ -88,6 +88,7 @@ from schedule_forensics.reports.pptx import (
     timeline_read_me,
     tint,
     today_segments,
+    year_label_box,
 )
 
 #: The page: the slide's own 960 x 540 pt frame (16:9 at 72 dpi — the layouts' unit).
@@ -772,11 +773,12 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
             _YEAR_SHADE[band.shade],
             name=f"Year band {band.label}",
         )
-        if band.x1 - band.x0 > 18:
+        cell = year_label_box(band)
+        if cell is not None:
             pg.text(
-                band.x0,
+                cell[0],
                 top,
-                band.x1 - band.x0,
+                cell[1],
                 lay.year_y1 - top,
                 [band.label],
                 8,

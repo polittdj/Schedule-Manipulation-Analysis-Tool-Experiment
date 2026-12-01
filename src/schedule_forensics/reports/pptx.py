@@ -62,6 +62,7 @@ from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
     SUB_EXPORT_F,
     TITLE_EXPORT_F,
+    Band,
     Lane,
     Layout,
     LegendEntry,
@@ -957,6 +958,17 @@ def legend_text_box(e: LegendEntry, pt: float) -> tuple[float, float, float, flo
     return e.x + 13, y, e.w - 13, h
 
 
+def year_label_box(band: Band) -> tuple[float, float] | None:
+    """A year label's text box ``(x, width)``, centred where the LAYOUT centred the label
+    (``label_x`` — the band's middle, or beside the data-date line when that stands there) and
+    as wide as its band allows about that point; ``None``: this band draws no label. No painter
+    decides for itself whether or where a year is written (ADR-0545)."""
+    if band.label_x is None:
+        return None
+    half = min(band.label_x - band.x0, band.x1 - band.label_x)
+    return band.label_x - half, 2 * half
+
+
 def caption_box(lay: Layout | CompareLayout) -> tuple[float, float, float, float, str]:
     """The data-date caption's text box ``(x, y, width, height)`` and its alignment: its one
     6-pt line's baseline ON the layout's ``today_label_y``. (Its box was centred 2 pt above
@@ -1234,11 +1246,12 @@ def render_onepager_pptx(
             _YEAR_SHADE[band.shade],
             name=f"Year band {band.label}",
         )
-        if band.x1 - band.x0 > 18:
+        cell = year_label_box(band)
+        if cell is not None:
             s.text(
-                band.x0,
+                cell[0],
                 top,
-                band.x1 - band.x0,
+                cell[1],
                 lay.year_y1 - top,
                 [band.label],
                 8,
@@ -1448,11 +1461,12 @@ def render_onepager_compare_pptx(
             _YEAR_SHADE[band.shade],
             name=f"Year band {band.label}",
         )
-        if band.x1 - band.x0 > 18:
+        cell = year_label_box(band)
+        if cell is not None:
             s.text(
-                band.x0,
+                cell[0],
                 top,
-                band.x1 - band.x0,
+                cell[1],
                 lay.year_y1 - top,
                 [band.label],
                 8,
