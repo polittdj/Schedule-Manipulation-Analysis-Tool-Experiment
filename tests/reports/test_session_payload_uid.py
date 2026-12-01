@@ -773,7 +773,7 @@ _PRIOR_IDS_REBUILT = (
     "the risk register, the PRIOR list's Complete column and the PRIOR list's own Unique IDs — "
     "the prior row of every matched item was rebuilt with the Unique ID its CURRENT row "
     "carries, so a pair the lists matched by swimlane and name may read here as matched by "
-    "Unique ID, and a Unique ID repeated in the PRIOR list is not reported."
+    "Unique ID, and a Unique ID repeated in the PRIOR list may go unreported."
 )
 #: The review's p2 in small: the PRIOR list has ONE id (R1) on two different rows, so it
 #: identifies neither and both are matched by swimlane and name; the CURRENT list numbers them
@@ -840,7 +840,7 @@ def test_a_stripped_compare_deck_says_the_prior_ids_were_rebuilt_from_the_curren
         "Twin B": "R2",
     }
     assert [i.uid for i in back.onepager_current.items] == ["101", "R1", "R2"]
-    # "may read here as matched by Unique ID" and "a repeated Unique ID is not reported"
+    # "may read here as matched by Unique ID" and "a repeated Unique ID may go unreported"
     assert _matching(back) == (3, 3, [])
 
 

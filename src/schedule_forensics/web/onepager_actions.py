@@ -534,15 +534,16 @@ def _from_shapes(page: str, ids: bool = False) -> str:
     prior row of every matched item is rebuilt with that id. Where the two rows' ids differed
     (a pair matched by swimlane and name: a blank cell, an id repeated in the prior list) the
     restored page then counts the pair as matched by Unique ID and no longer reports the
-    repeat. The slide is the same; the sentence names what was rebuilt."""
+    repeat (unless the current rows repeat an id too). The slide is the same; the sentence
+    names what was rebuilt."""
     rows = "rows the slide left off (skipped, outside its window, or past what one slide holds)"
     if page == "compare" and ids:
         lost = (
             f"{rows}, the risk register, the PRIOR list's Complete column and the PRIOR list's "
             "own Unique IDs — the prior row of every matched item was rebuilt with the Unique "
             "ID its CURRENT row carries, so a pair the lists matched by swimlane and name may "
-            "read here as matched by Unique ID, and a Unique ID repeated in the PRIOR list is "
-            "not reported"
+            "read here as matched by Unique ID, and a Unique ID repeated in the PRIOR list may "
+            "go unreported"
         )
     elif page == "compare":
         lost = f"{rows}, the risk register and the PRIOR list's Complete column"
