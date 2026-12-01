@@ -1002,6 +1002,29 @@ binds starts — a stage never takes a ruling from anywhere else.
 8. **OPERATOR'S — PowerPoint and paper.** At close-out the lead hands the operator one three-slide 11 x 17
    export; every item is UNVERIFIED in ADR-0546 until they report.
 
+**Rulings on what S0a and S0b left open (2026-12-01, 22:50Z).** 9 to 13 are OWED BY THE INSTRUMENTS: an O
+stage adds each as a rule with a red twin and a clean twin (S0-fix, else the first O stage after it) before
+the layout stage it binds.
+
+9. *S0a's two open items* are settled as S0b's Field contract has them: a deck slide's header edge is judged
+   from the marks' own ink (not from a field the layout states), and the three painter-only sizes are layout
+   fields — `year_pt`, `sum_head_pt`, `caption_pt` — optional until the raise, REQUIRED under tier B; the
+   painters read them from S3a on and their own copies go.
+10. *`Deck.other_page` IS judged* (kind `other_page_wrong`): on a 16:9 deck of more than one slide it is
+    `["11x17", n]` with n the slide count of the SAME list's 11 x 17 deck (the adapter builds both pages);
+    on a one-slide 16:9 deck and on every 11 x 17 deck it is `None`.
+11. *A slide's legend is exactly what the slide draws* (ruling 5, both ways): an entry for a kind of thing
+    not drawn on that slide is a fault, and a kind of thing drawn with no entry is a fault — chips, shapes,
+    the data-date line, risk entries, the NEW / REMOVED / prior marks alike.
+12. *The subtitle's TEXT is the deck's:* the same on every slide of a deck, change-log slides included.
+13. *A legend row wraps only when the next entry does not fit before the content's right edge* (`w − 16`): a
+    legend wrapped short of it is a page fault (a 16:9 width left on an 11 x 17 page).
+14. *Accepted as S0b stated them:* the names its Field contract fixes beyond the lead's table
+    (`LABEL_LADDER` beside the existing `GUTTERS`; a LogSlide's and a box's fields; a wrapped legend line
+    pitch of `legend_pt + 4.5`; the 12-pt gap before a deck's marks); the count judged tight to ONE row; tier
+    A of `text_under_floor` holding the texts 2.3 adds (deck marks, link key lines) and a change-log slide's
+    texts from S2h; `rows at least 1.5 × the label apart` asked of a one-slide deck too.
+
 **The defaults taken from the measurement all stand**, with one addition — the planner's budget: S2b
 measures the exhaustive ladder first. It stays exhaustive when the largest population list is planned in
 0.5 s or less at each page in this container; otherwise a pruned search is allowed ONLY together with a
