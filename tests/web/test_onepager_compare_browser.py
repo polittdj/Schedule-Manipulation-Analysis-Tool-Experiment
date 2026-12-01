@@ -445,3 +445,87 @@ def test_mutation_a_change_log_held_on_one_line_is_wider_than_the_page(
     got = page.evaluate(_LOG)
     page.close()
     assert not got["inPanel"] and got["wider"] > 0, got
+
+
+# ── ADR-0545 (review V2, P2): a legend entry's TEXT carries no stroke ─────────────────────────
+
+_LEGEND_INK = """() => {
+  const cs = e => getComputedStyle(e);
+  const L = JSON.parse(document.getElementById('opcData').textContent);
+  return {
+    kinds: L.legend.map(e => e.kind),
+    texts: [...document.querySelectorAll('.op-legend-item')].map(g => {
+      const t = g.querySelector('text'), s = cs(t);
+      return {label: t.textContent, group: g.getAttribute('class'), fill: s.fill,
+              stroke: s.stroke, dash: s.strokeDasharray};
+    }),
+    swatches: [...document.querySelectorAll('rect.opc-legend-ghost')].map(r => {
+      const s = cs(r);
+      return {fill: s.fill, stroke: s.stroke, dash: s.strokeDasharray};
+    }),
+  };
+}"""
+#: Take the sheet's rule for a legend entry's text OUT of the loaded stylesheets (the mutation
+#: twin) — and say how many rules went, so a renamed selector cannot leave the twin inert.
+_DROP_LEGEND_TEXT_RULE = """() => {
+  let gone = 0;
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { continue; }
+    for (let i = rules.length - 1; i >= 0; i--) {
+      if (rules[i].selectorText === '.op-legend-item text') { sheet.deleteRule(i); gone++; }
+    }
+  }
+  return gone;
+}"""
+
+
+def _stroked(got: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """The legend entries whose text is painted with a stroke: (label, stroke, dash)."""
+    return [(t["label"], t["stroke"], t["dash"]) for t in got["texts"] if t["stroke"] != "none"]
+
+
+def test_no_legend_entry_writes_its_text_with_a_stroke_in_any_theme(
+    browser: Any, served: str, sheets: tuple[Path, Path]
+) -> None:
+    """A legend entry's text is plain ink in every theme — never outlined, never dashed. Review
+    V2's P2 (2026-12-01, ADR-0545): the entry's group is classed ``opc-legend-<kind>``, and for
+    the kind ``ghost`` that is the dashed SWATCH's own rule — so "Prior (ghost)" was written
+    with the swatch's dashed outline (the muted token, width .7, dash 1.6 1.1).
+    The swatch keeps its dashed outline: that is the encoding the entry explains.
+    RED FIRST on eeb852f8, the first theme: ``('console', 'legend text drawn with a stroke')``
+    — ``[('Prior (ghost)', 'rgb(130, 149, 171)', '1.6px, 1.1px')]``."""
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _load_both(page, served, sheets)
+    for theme in THEMES:
+        page.evaluate("(t) => document.documentElement.setAttribute('data-theme', t)", theme)
+        got = page.evaluate(_LEGEND_INK)
+        # the witness is on the page: the ghost entry, its group carrying the swatch's class
+        assert "ghost" in got["kinds"] and len(got["texts"]) == len(got["kinds"]), (theme, got)
+        assert any("opc-legend-ghost" in t["group"].split() for t in got["texts"]), (theme, got)
+        assert _stroked(got) == [], (theme, "legend text drawn with a stroke")
+        assert all(t["fill"] not in ("", "none") for t in got["texts"]), (theme, got["texts"])
+        # ...and the swatch is still the dashed, unfilled outline of a PRIOR position
+        assert got["swatches"], theme
+        for swatch in got["swatches"]:
+            assert swatch["fill"] == "none" and swatch["stroke"] != "none", (theme, swatch)
+            assert swatch["dash"] not in ("", "none"), (theme, swatch)
+    assert errors == []
+    page.close()
+
+
+def test_mutation_the_legend_text_rule_removed_names_the_dashed_ghost_entry(
+    browser: Any, served: str, sheets: tuple[Path, Path]
+) -> None:
+    """MUTATION: the sheet's rule for a legend entry's text taken out of the loaded page — the
+    same measurement names the one entry whose group shares the swatch's class, and only it."""
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    _load_both(page, served, sheets)
+    assert page.evaluate(_DROP_LEGEND_TEXT_RULE) == 1, "the rule under test is not in the sheet"
+    got = page.evaluate(_LEGEND_INK)
+    page.close()
+    stroked = _stroked(got)
+    assert [label for label, _stroke, _dash in stroked] == ["Prior (ghost)"], stroked
+    assert stroked[0][2] not in ("", "none"), stroked
