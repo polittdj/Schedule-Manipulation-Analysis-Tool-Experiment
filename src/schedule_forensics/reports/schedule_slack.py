@@ -1,0 +1,356 @@
+"""Driving slack to a target task, from the dates the file stores — standard library only.
+
+**What.** For a chosen target Unique ID, how many working minutes each task that can drive it
+could slip before the target moves: the target is at 0, and every task with a logic path to it
+gets the least, over its successor links on that path, of the link's free time less its lag plus
+the successor's own slack. LODESTAR shows it beside the tasks it draws, and the change between
+two versions of a schedule.
+
+**Why a second implementation.** The number is the product's
+:func:`schedule_forensics.engine.driving_slack.compute_driving_slack` — matched to the SSI add-in's
+exports — but the engine needs pydantic, Python 3.11 and the whole CPM solver, and LODESTAR runs on
+Python 3.10 with the standard library alone. This module repeats the engine's default path
+(predecessors, default options) rule for rule, and ``tests/reports/test_schedule_slack.py`` holds
+the two together over every tracked fixture: the same tasks in the trace, the same minutes.
+
+**The rules repeated** (``engine/driving_slack.py`` unless another file is named):
+
+* the network is the active tasks that are not summaries; a link with either end outside it is
+  not followed, so a link through a summary leads nowhere (``engine/path_trace.py:17-50``);
+* each end of a link is the task's STORED start or finish (``:319-322``), measured in working
+  minutes from the project start on the calendar of the link's SUCCESSOR — both ends on that one
+  calendar (``:365-382``); a task that names a calendar the file does not define is measured on
+  the project calendar (``:297-299``);
+* on a calendar with intraday blocks a stored instant is rounded to the nearest minute, whole
+  days count the calendar's extra working days, and the day's minutes are those worked through
+  its blocks (``:61-71``); on a calendar with one block, or for an instant before the project
+  start, the engine's contiguous ruler applies — the day's minutes are counted from the project
+  start's time of day, seconds are dropped, and extra working days are not counted
+  (``engine/cpm.py:492-532``). That asymmetry is the engine's; it is repeated, not corrected;
+* free time by link type: FS successor start less predecessor finish, SS start less start, FF
+  finish less finish, SF successor finish less predecessor start; the lag is subtracted as the
+  minutes the reader gives, never re-measured (``:367-383``);
+* days are minutes over the PROJECT calendar's day, to two decimals, half up
+  (``model/units.py:66-86``).
+
+**What is refused, by name** — :class:`SlackUnavailable`, whose ``reason`` is a sentence for the
+page. A target that is not a task, is a summary, or is inactive (the engine raises there too). A
+task of the trace with no stored start or finish: the engine would solve the whole network for
+it, and this module carries no solver. A link of the trace whose lag is in a percent, an elapsed
+or an unrecognised format: the product's reading of those is an open question, so the engine is
+no oracle for them. Logic that loops within the trace (the engine raises). A task WITHOUT dates
+that is not on the trace changes nothing: the engine reads only the trace's own dates.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from bisect import bisect_left
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+
+from schedule_forensics.reports.schedule_read import SchedCalendar, SchedLink, Schedule
+
+_NAMED = 10  # the most Unique IDs one sentence spells out
+
+
+class SlackUnavailable(ValueError):
+    """Driving slack cannot be shown. ``reason`` is a full sentence for the page; ``kind`` is
+    the class (``unknown`` / ``summary`` / ``inactive`` / ``undated`` / ``lag`` / ``cycle``) and
+    ``uids`` every Unique ID the refusal is about."""
+
+    def __init__(self, reason: str, kind: str = "", uids: tuple[int, ...] = ()) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.kind = kind
+        self.uids = uids
+
+
+@dataclass(frozen=True)
+class SlackTable:
+    """Driving slack, in working minutes, of every task of the trace to ``target_uid`` (the
+    target itself at 0), in Unique ID order. ``per_day`` is the project calendar's day."""
+
+    target_uid: int
+    minutes: tuple[tuple[int, int], ...]
+    per_day: int
+    notes: tuple[str, ...]
+
+    def of(self, uid: int) -> int | None:
+        """The task's driving slack in working minutes; ``None`` when it is not on the trace."""
+        at = bisect_left(self.minutes, uid, key=lambda pair: pair[0])
+        if at < len(self.minutes) and self.minutes[at][0] == uid:
+            return self.minutes[at][1]
+        return None
+
+    def days(self, uid: int) -> Decimal | None:
+        """:meth:`of` in days of ``per_day`` minutes — two decimals, half up."""
+        minutes = self.of(uid)
+        if minutes is None:
+            return None
+        return (Decimal(minutes) / Decimal(self.per_day)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+
+
+def format_days(value: Decimal) -> str:
+    """The one way a slack is written: two decimals and an ASCII minus (``12.00 d``,
+    ``-3.50 d``); a value that rounds to zero is ``0.00 d``, never ``-0.00 d``."""
+    rounded = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return f"{abs(rounded) if rounded == 0 else rounded:.2f} d"
+
+
+def delta_days(current: Decimal | None, prior: Decimal | None) -> Decimal | None:
+    """``current - prior``; ``None`` when either is not available — never a zero."""
+    return None if current is None or prior is None else current - prior
+
+
+class _Ruler:
+    """Working minutes from one project start on one calendar, with a memo of the instants
+    already measured. The holidays and the extra working days are COUNTED from the calendar's
+    own tuples and looked up in sets, as ``engine.cpm._Ruler`` does."""
+
+    def __init__(self, calendar: SchedCalendar, start: dt.datetime) -> None:
+        self.start = start
+        self.per_day = calendar.minutes_per_day
+        self.weekdays = frozenset(calendar.work_weekdays)
+        self.holiday_days = calendar.holidays
+        self.holidays = frozenset(calendar.holidays)
+        self.extra_days_listed = calendar.working_days
+        self.extra = frozenset(calendar.working_days)
+        self.segments = calendar.day_segments
+        self.offsets: dict[dt.datetime, int] = {}
+
+    def is_working_day(self, day: dt.date) -> bool:
+        return day.weekday() in self.weekdays and day not in self.holidays
+
+    def working_days(self, first: dt.date, end: dt.date) -> int:
+        """Working weekdays in ``[first, end)`` less the holidays among them."""
+        total = (end - first).days
+        if total <= 0:
+            return 0
+        weeks, rest = divmod(total, 7)
+        weekday = first.weekday()
+        count = weeks * len(self.weekdays)
+        count += sum(1 for step in range(rest) if (weekday + step) % 7 in self.weekdays)
+        return count - sum(
+            1 for day in self.holiday_days if first <= day < end and day.weekday() in self.weekdays
+        )
+
+    def extra_days(self, first: dt.date, end: dt.date) -> int:
+        """Extra working days in ``[first, end)`` that :meth:`working_days` does not count."""
+        return sum(
+            1
+            for day in self.extra_days_listed
+            if first <= day < end and (day.weekday() not in self.weekdays or day in self.holidays)
+        )
+
+    def worked_before(self, minute_of_day: int) -> int:
+        """Minutes of the day's blocks worked before ``minute_of_day``."""
+        worked = 0
+        for start, end in self.segments:
+            if minute_of_day >= end:
+                worked += end - start
+            elif minute_of_day > start:
+                worked += minute_of_day - start
+        return worked
+
+    def _contiguous(self, target: dt.datetime) -> int:
+        """``engine.cpm.datetime_to_offset``: the day's minutes counted from the project start's
+        time of day, seconds dropped, no extra working days."""
+        start = self.start
+        start_minute = start.hour * 60 + start.minute
+        target_minute = target.hour * 60 + target.minute
+        day = target.date()
+        if not self.is_working_day(day):
+            intraday = 0
+        elif self.segments:
+            worked = self.worked_before(target_minute) - self.worked_before(start_minute)
+            intraday = min(max(worked, 0), self.per_day)
+        else:
+            intraday = min(max(target_minute - start_minute, 0), self.per_day)
+        if day >= start.date():
+            return self.working_days(start.date(), day) * self.per_day + intraday
+        return -self.working_days(day, start.date()) * self.per_day + intraday
+
+    def offset(self, target: dt.datetime) -> int:
+        """Working minutes from the project start to a stored instant
+        (``driving_slack._stored_offset``)."""
+        known = self.offsets.get(target)
+        if known is not None:
+            return known
+        start = self.start
+        if not self.segments or target < start:
+            minutes = self._contiguous(target)
+        else:
+            # a source writes a day's end one second short (16:59:59 for 17:00)
+            rounded = (target + dt.timedelta(seconds=30)).replace(second=0, microsecond=0)
+            day = rounded.date()
+            whole = self.working_days(start.date(), day) + self.extra_days(start.date(), day)
+            minutes = whole * self.per_day
+            if day in self.extra or self.is_working_day(day):
+                minutes += self.worked_before(rounded.hour * 60 + rounded.minute)
+        self.offsets[target] = minutes
+        return minutes
+
+
+def _spelled(uids: list[int]) -> str:
+    shown = ", ".join(str(uid) for uid in uids[:_NAMED])
+    more = len(uids) - _NAMED
+    return f"Unique ID {shown}" + (f" and {more} more" if more > 0 else "")
+
+
+def driving_slack(schedule: Schedule, target_uid: int) -> SlackTable:
+    """Driving slack of every task that can drive ``target_uid``, equal to the product engine's
+    on the same file — or :class:`SlackUnavailable`, saying why."""
+    tasks = {task.uid: task for task in schedule.tasks}
+    target = tasks.get(target_uid)
+    if target is None:
+        raise SlackUnavailable(
+            f"Unique ID {target_uid} is not a task of this schedule.", "unknown", (target_uid,)
+        )
+    if target.summary:
+        raise SlackUnavailable(
+            f"Unique ID {target_uid} is a summary task; driving slack is measured to a task or "
+            "a milestone, not to a summary.",
+            "summary",
+            (target_uid,),
+        )
+    if not target.active:
+        raise SlackUnavailable(
+            f"Unique ID {target_uid} is an inactive task; it is not part of the schedule's logic.",
+            "inactive",
+            (target_uid,),
+        )
+
+    scheduled = {uid for uid, task in tasks.items() if task.active and not task.summary}
+    incoming: dict[int, list[int]] = {uid: [] for uid in scheduled}
+    for link in schedule.links:
+        if link.pred in scheduled and link.succ in scheduled:
+            incoming[link.succ].append(link.pred)
+    trace = {target_uid}
+    stack = [target_uid]
+    while stack:
+        for pred in incoming[stack.pop()]:
+            if pred not in trace:
+                trace.add(pred)
+                stack.append(pred)
+
+    dated: dict[int, tuple[dt.datetime, dt.datetime]] = {}
+    undated: list[int] = []
+    for uid in sorted(trace):
+        start, finish = tasks[uid].start, tasks[uid].finish
+        if start is None or finish is None:
+            undated.append(uid)
+        else:
+            dated[uid] = (start, finish)
+    if undated:
+        raise SlackUnavailable(
+            f"Driving slack to Unique ID {target_uid} cannot be shown: "
+            f"{_spelled(undated)} on its path "
+            f"{'carries' if len(undated) == 1 else 'carry'} no stored start or finish, and this "
+            "program does not calculate a date the file leaves out.",
+            "undated",
+            tuple(undated),
+        )
+
+    successors: dict[int, list[SchedLink]] = {uid: [] for uid in trace}
+    waiting = dict.fromkeys(trace, 0)
+    inexact: list[tuple[int, int]] = []
+    for link in schedule.links:
+        if link.pred in trace and link.succ in trace:
+            successors[link.pred].append(link)
+            waiting[link.succ] += 1
+            if not link.exact:
+                inexact.append((link.pred, link.succ))
+    if inexact:
+        pairs = ", ".join(f"{pred} to {succ}" for pred, succ in inexact[:_NAMED])
+        more = len(inexact) - _NAMED
+        raise SlackUnavailable(
+            f"Driving slack to Unique ID {target_uid} cannot be shown: the lag on the link from "
+            f"Unique ID {pairs}{f' and {more} more' if more > 0 else ''} is in a percent, an "
+            "elapsed or an unrecognised format, which this program does not convert to working "
+            "time.",
+            "lag",
+            tuple(dict.fromkeys(uid for pair in inexact for uid in pair)),
+        )
+
+    order: list[int] = []
+    ready = sorted(uid for uid in trace if waiting[uid] == 0)
+    while ready:
+        uid = ready.pop()
+        order.append(uid)
+        for link in successors[uid]:
+            waiting[link.succ] -= 1
+            if waiting[link.succ] == 0:
+                ready.append(link.succ)
+    if len(order) != len(trace):
+        # what no order reaches, less what only FOLLOWS the loop: the tasks that loop
+        left = trace.difference(order)
+        followers = [uid for uid in left if not any(k.succ in left for k in successors[uid])]
+        while followers:
+            left.difference_update(followers)
+            followers = [uid for uid in left if not any(k.succ in left for k in successors[uid])]
+        looped = sorted(left)
+        raise SlackUnavailable(
+            f"Driving slack to Unique ID {target_uid} cannot be shown: the logic on its path "
+            f"loops back on itself ({_spelled(looped)}).",
+            "cycle",
+            tuple(looped),
+        )
+
+    by_uid = {calendar.uid: calendar for calendar in schedule.calendars}
+    project_ruler = _Ruler(schedule.calendar, schedule.project_start)
+    rulers: dict[int, _Ruler] = {}
+
+    def ruler_of(uid: int) -> _Ruler:
+        calendar_uid = tasks[uid].calendar_uid
+        calendar = None if calendar_uid is None else by_uid.get(calendar_uid)
+        if calendar is None:
+            return project_ruler
+        ruler = rulers.get(calendar.uid)
+        if ruler is None:
+            ruler = rulers[calendar.uid] = _Ruler(calendar, schedule.project_start)
+        return ruler
+
+    slack: dict[int, int] = {}
+
+    def via(link: SchedLink) -> int:
+        """The link's free time on its successor's calendar, less its lag, plus what the
+        successor itself can slip."""
+        ruler = ruler_of(link.succ)
+        succ_at = dated[link.succ][1 if link.kind in {"FF", "SF"} else 0]
+        pred_at = dated[link.pred][1 if link.kind in {"FS", "FF"} else 0]
+        free = ruler.offset(succ_at) - ruler.offset(pred_at)
+        return free - link.lag_minutes + slack[link.succ]
+
+    for uid in reversed(order):
+        # every task of the trace but the target has a link on it: that is how it got there
+        slack[uid] = 0 if uid == target_uid else min(via(link) for link in successors[uid])
+
+    notes: list[str] = []
+    unresolved = sum(
+        1
+        for uid in trace
+        if tasks[uid].calendar_uid is not None and tasks[uid].calendar_uid not in by_uid
+    )
+    if unresolved:
+        notes.append(
+            f"{unresolved} {'task' if unresolved == 1 else 'tasks'} on this path "
+            f"{'names' if unresolved == 1 else 'name'} a calendar the file does not define; "
+            "the project calendar is used for them."
+        )
+    summaries = {uid for uid, task in tasks.items() if task.summary}
+    through = sum(1 for link in schedule.links if link.succ in trace and link.pred in summaries)
+    if through:
+        notes.append(
+            f"{through} logic {'link' if through == 1 else 'links'} into this path "
+            f"{'comes' if through == 1 else 'come'} from a summary task and "
+            f"{'is' if through == 1 else 'are'} not followed."
+        )
+    return SlackTable(
+        target_uid=target_uid,
+        minutes=tuple(sorted(slack.items())),
+        per_day=schedule.calendar.minutes_per_day,
+        notes=tuple(notes),
+    )

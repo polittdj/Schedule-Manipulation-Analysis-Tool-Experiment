@@ -1,0 +1,1484 @@
+"""LODESTAR's bridge to the vendored ``.mpp`` converter (``lodestar/mpp_bridge.py``).
+
+Nothing here needs a JVM except the two real runs at the end (one conversion, one refusal).
+Everything else runs a FAKE java: a small executable script written into ``tmp_path`` that
+answers ``-version`` the way a JVM does (the ``Picked up JAVA_TOOL_OPTIONS`` echo included) and
+imitates the converter's command line — it records exactly what it was started with, leaves a
+working copy of its input in ``java.io.tmpdir`` the way MPXJ does, and then behaves as its spec
+says (write the output, refuse, crash with a stack trace, hang). A real process is started every
+time, so the argument list, the working directory, the closed standard input and the kill on a
+timeout are observed, not assumed. The canned error texts are the real converter's, captured
+from it.
+
+Three oracles are independent of the module under test: the product's own bridge
+(``importers.mpp_mpxj`` — the install folders it scans, and which java it finds in a given
+layout), the committed converter class file (the Java it needs), and the committed MSPDI golden
+of ``Project5.mpp`` (what a real conversion must say).
+"""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import gc
+import hashlib
+import inspect
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import types
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree as ET
+
+import pytest
+
+from schedule_forensics.importers import mpp_mpxj
+from schedule_forensics.lodestar import mpp_bridge
+from schedule_forensics.lodestar.mpp_bridge import BridgeError, Capability
+from schedule_forensics.reports import schedule_read
+
+REPO = Path(__file__).resolve().parents[2]
+SRC = REPO / "src"
+VENDORED = REPO / "tools" / "mpxj"
+PROJECT5 = REPO / "00_REFERENCE_INTAKE" / "mpp" / "Project5.mpp"
+GOLDEN5 = REPO / "tests" / "fixtures" / "golden" / "project2_5" / "Project5.mspdi.xml"
+
+needs_java = pytest.mark.skipif(
+    shutil.which("java") is None, reason="Java runtime not available in this environment"
+)
+needs_mpp = pytest.mark.skipif(
+    not PROJECT5.is_file(), reason="Project5.mpp not present in the reference intake"
+)
+#: The fake java is started by its ``#!`` line, which cannot carry an interpreter path with a
+#: space in it and means nothing to Windows.
+fake_jvm = pytest.mark.skipif(
+    os.name == "nt" or " " in sys.executable,
+    reason="the fake java is a POSIX script started by its #! line",
+)
+
+PINS = ("LODESTAR_JAVA", "SF_JAVA", "JAVA_HOME", "LODESTAR_MPXJ", "SF_MPXJ_HOME", "LOCALAPPDATA")
+#: Synthetic bytes that begin the way an OLE2 document does — not a schedule.
+MPP = bytes.fromhex("d0cf11e0a1b11ae1") + b"synthetic bytes, not a schedule. " * 64
+#: What the fake converter "converts" them to.
+XML = b'<?xml version="1.0" encoding="UTF-8"?><Project><Name>synthetic</Name></Project>\n'
+#: The operator's file name in every conversion below; it must never be a path or an argument.
+NAME = "Top Secret Program.mpp"
+_REAL_RUN = subprocess.run
+
+# What the real converter printed, captured from it (tools/mpxj, MPXJ 16.2.0, OpenJDK 21):
+UNRECOGNISED = "MPXJ could not recognize the file: {source}\n"  # exit 2
+OUT_OF_MEMORY = (  # exit 1, -Xmx12m on the largest reference file
+    'Exception in thread "main" java.lang.OutOfMemoryError: Java heap space\n'
+    "\tat org.apache.poi.poifs.filesystem.POIFSFileSystem.<init>(POIFSFileSystem.java:303)\n"
+    "\tat MpxjToMspdi.main(MpxjToMspdi.java:82)\n"
+)
+NO_JARS = (  # exit 1, the class path without lib/*
+    "Error: Unable to initialize main class MpxjToMspdi\n"
+    "Caused by: java.lang.NoClassDefFoundError: org/mpxj/FieldContainer\n"
+)
+# Not captured (no older JVM here): the JDK's own wording for a class file newer than the JVM.
+CLASS_TOO_NEW = (
+    "Error: LinkageError occurred while loading main class MpxjToMspdi\n"
+    "\tjava.lang.UnsupportedClassVersionError: MpxjToMspdi has been compiled by a more recent "
+    "version of the Java Runtime (class file version 65.0), this version of the Java Runtime "
+    "only recognizes class file versions up to 61.0\n"
+)
+#: A crash whose deepest cause QUOTES the file and names the private folder.
+CRASH = (
+    'Exception in thread "main" java.lang.RuntimeException: could not read {source}\n'
+    "\tat org.mpxj.reader.UniversalProjectReader.read(UniversalProjectReader.java:112)\n"
+    "\tat MpxjToMspdi.main(MpxjToMspdi.java:82)\n"
+    'Caused by: java.lang.NumberFormatException: For input string: "ACTIVITY 4471 REDESIGN"\n'
+    "\tat java.base/java.lang.Integer.parseInt(Integer.java:652)\n"
+    "\t... 3 more\n"
+)
+
+_FAKE_JAVA = '''\
+#!{python} -IS
+"""A stand-in for java: `-version`, and MpxjToMspdi's command line. Spec and log sit beside it."""
+import hashlib, json, os, stat, sys, time
+
+me = os.path.realpath(__file__)
+spec = json.load(open(me + ".spec.json"))
+null, zero = os.stat(os.devnull), os.fstat(0)
+call = {{
+    "argv": sys.argv,
+    "cwd": os.getcwd(),
+    "pid": os.getpid(),
+    "stdin_is_devnull": stat.S_ISCHR(zero.st_mode) and zero.st_rdev == null.st_rdev,
+}}
+
+
+def log():
+    with open(me + ".calls.jsonl", "a") as fh:
+        fh.write(json.dumps(call) + "\\n")
+
+
+args = sys.argv[1:]
+if args == ["-version"]:
+    log()
+    time.sleep(spec["version_sleep"])
+    sys.stderr.write(spec["banner"])
+    sys.stdout.write(spec["banner_stdout"])
+    sys.exit(spec["version_exit"])
+at = args.index("MpxjToMspdi")
+source, output = args[at + 1], args[at + 2]
+flag = [a.split("=", 1)[1] for a in args if a.startswith("-Djava.io.tmpdir=")]
+call["folder"] = sorted(os.listdir(os.path.dirname(source)))
+call["folder_mode"] = oct(os.stat(os.path.dirname(source)).st_mode & 0o777)
+call["input_sha256"] = hashlib.sha256(open(source, "rb").read()).hexdigest()
+log()
+# MPXJ copies its input into java.io.tmpdir and leaves the copy behind when it refuses a file
+# or is stopped; a JVM with no such flag uses the system temp folder
+tmpdir = flag[0] if flag else spec["system_tmp"]
+with open(os.path.join(tmpdir, "mpxj-working-copy.dat"), "wb") as fh:
+    fh.write(open(source, "rb").read())
+with open("hs_err_pid.log", "w") as fh:  # where a crashing JVM drops its log: the working folder
+    fh.write("crash log")
+time.sleep(spec["sleep"])
+if spec["size"] is not None:
+    with open(output, "wb") as fh:
+        fh.truncate(spec["size"])
+elif spec["payload"] is not None:
+    with open(output, "wb") as fh:
+        fh.write(bytes.fromhex(spec["payload"]))
+    with open(output + ".views.json", "w") as fh:  # the real converter's sidecar
+        fh.write("{{}}")
+sys.stdout.write(spec["stdout"])
+sys.stderr.write(spec["stderr"].replace("{{source}}", source))
+sys.exit(spec["exit"])
+'''
+
+
+def banner(version: str, launcher: str = "openjdk") -> str:
+    """What ``java -version`` prints on stderr here: the options echo first, then the version."""
+    return (
+        "Picked up JAVA_TOOL_OPTIONS: -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=37135\n"
+        f'{launcher} version "{version}" 2024-07-16\n'
+        "OpenJDK Runtime Environment (build 0+0)\n"
+        "OpenJDK 64-Bit Server VM (build 0+0, mixed mode, sharing)\n"
+    )
+
+
+class Machine:
+    """A machine of our own under ``tmp_path``: where LODESTAR.pyz is, which javas and
+    converters exist, and the system temp folder — nothing of the real host is visible."""
+
+    def __init__(self, root: Path, warned: pytest.WarningsRecorder) -> None:
+        self.root = root
+        self.warned = warned
+        self.app = root / "app"  # the folder that holds LODESTAR.pyz
+        self.systmp = root / "systmp"  # stands in for the system temp folder
+        self.cwd = root / "cwd"  # where LODESTAR itself was started
+
+    def java(self, where: Path, version: str = "21.0.4", **spec: Any) -> Path:
+        """An executable fake java at ``where``; ``spec`` overrides its behaviour."""
+        full: dict[str, Any] = {
+            "banner": banner(version),
+            "banner_stdout": "",
+            "version_exit": 0,
+            "version_sleep": 0,
+            "system_tmp": str(self.systmp),
+            "sleep": 0,
+            "payload": XML.hex(),
+            "size": None,
+            "stdout": "",
+            "stderr": "",
+            "exit": 0,
+        }
+        assert set(spec) <= set(full), sorted(set(spec) - set(full))
+        full.update(spec)
+        where.parent.mkdir(parents=True, exist_ok=True)
+        where.write_text(_FAKE_JAVA.format(python=sys.executable), encoding="utf-8")
+        where.chmod(0o755)
+        Path(f"{where}.spec.json").write_text(json.dumps(full), encoding="utf-8")
+        return where
+
+    def mpxj(self, where: Path, *, jars: bool = True) -> Path:
+        """A converter folder: the class file (a real class-file header) and one jar."""
+        (where / "classes").mkdir(parents=True)
+        (where / "classes" / "MpxjToMspdi.class").write_bytes(bytes.fromhex("cafebabe0000003d"))
+        (where / "lib").mkdir()
+        if jars:
+            (where / "lib" / "mpxj-0.jar").write_bytes(b"PK\x05\x06" + bytes(18))
+        return where
+
+    def ready(self, monkeypatch: pytest.MonkeyPatch, **spec: Any) -> tuple[Path, Path]:
+        """A machine that can convert: the converter beside LODESTAR, a Java 21 pinned."""
+        java = self.java(self.root / "pinned java" / "bin" / "java", **spec)
+        monkeypatch.setenv("LODESTAR_JAVA", str(java))
+        return java, self.mpxj(self.app / "mpxj")
+
+    def left(self) -> list[str]:
+        """What a conversion left behind. On disk, where it could leave something: the system
+        temp folder (the private folder lives and dies there) and LODESTAR's own working
+        directory. And any folder it left for the garbage collector to remove — CPython frees
+        an abandoned ``TemporaryDirectory`` at once and the standard library says so with a
+        ``ResourceWarning``, so "the folder is gone" alone cannot tell the conversion's own
+        cleanup from that safety net."""
+        gc.collect()
+        said = [str(warning.message) for warning in self.warned]
+        orphaned = [m for m in said if "Implicitly cleaning up" in m and str(self.systmp) in m]
+        on_disk = sorted(p.name for folder in (self.systmp, self.cwd) for p in folder.iterdir())
+        return on_disk + orphaned
+
+
+def calls(java: Path) -> list[dict[str, Any]]:
+    """Every start of that fake java, as the fake itself saw it."""
+    log = Path(f"{os.path.realpath(java)}.calls.jsonl")
+    if not log.is_file():
+        return []
+    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+
+def conversions(java: Path) -> list[dict[str, Any]]:
+    return [call for call in calls(java) if "MpxjToMspdi" in call["argv"]]
+
+
+class Spy:
+    """Records every ``subprocess.run`` the module makes, then really runs it."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[list[str], dict[str, Any]]] = []
+        self.answers: list[subprocess.CompletedProcess[bytes]] = []
+        self.before: Callable[[list[str]], None] = lambda _argv: None
+
+    def __call__(self, argv: list[str], **kwargs: Any) -> Any:
+        self.calls.append((list(argv), dict(kwargs)))
+        self.before(list(argv))
+        self.answers.append(_REAL_RUN(argv, **kwargs))
+        return self.answers[-1]
+
+    def asked(self) -> list[str]:
+        """The javas asked their version, in order."""
+        return [argv[0] for argv, _kw in self.calls if argv[1:] == ["-version"]]
+
+    def converted(self) -> list[tuple[list[str], dict[str, Any]]]:
+        return [(argv, kw) for argv, kw in self.calls if "MpxjToMspdi" in argv]
+
+
+@pytest.fixture
+def machine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recwarn: pytest.WarningsRecorder
+) -> Machine:
+    box = Machine(tmp_path, recwarn)
+    for var in (*PINS, "_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS"):
+        monkeypatch.delenv(var, raising=False)
+    (tmp_path / "empty path").mkdir()
+    monkeypatch.setenv("PATH", str(tmp_path / "empty path"))
+    for folder in (box.app, box.systmp, box.cwd):
+        folder.mkdir()
+    monkeypatch.chdir(box.cwd)
+    (box.app / "LODESTAR.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
+    inside = box.app / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+    monkeypatch.setattr(mpp_bridge, "_HERE", inside)
+    monkeypatch.setattr(mpp_bridge, "_WINDOWS_JAVA_ROOTS", (tmp_path / "Program Files" / "Java",))
+    monkeypatch.setattr(mpp_bridge, "_POSIX_ROOT", tmp_path / "posix")
+    monkeypatch.setattr(mpp_bridge, "_DISCARD_WAIT_S", 0)
+    monkeypatch.setattr(tempfile, "tempdir", str(box.systmp))
+    return box
+
+
+@pytest.fixture
+def spy(monkeypatch: pytest.MonkeyPatch) -> Spy:
+    recorder = Spy()
+    monkeypatch.setattr(mpp_bridge.subprocess, "run", recorder)
+    return recorder
+
+
+# ── the contract later stages are written against ────────────────────────────────────────────
+
+
+def test_the_names_other_stages_use_are_these() -> None:
+    assert issubclass(BridgeError, ValueError)
+    assert [f.name for f in dataclasses.fields(Capability)] == [
+        "available",
+        "java",
+        "mpxj",
+        "reason",
+    ]
+    assert list(inspect.signature(mpp_bridge.convert).parameters) == ["data", "name"]
+    assert list(inspect.signature(mpp_bridge.capability).parameters) == []
+    usable = Capability(True, "/usr/bin/java", Path("/opt/mpxj"), "")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        usable.reason = "changed"  # type: ignore[misc]
+
+
+@pytest.mark.parametrize(
+    ("available", "java", "mpxj", "reason"),
+    [
+        (True, "/usr/bin/java", Path("/opt/mpxj"), "but there is a reason"),
+        (True, None, Path("/opt/mpxj"), ""),
+        (True, "/usr/bin/java", None, ""),
+        (False, None, None, ""),
+        (False, None, Path("/opt/mpxj"), ""),
+    ],
+)
+def test_a_capability_cannot_be_built_that_contradicts_itself(
+    available: bool, java: str | None, mpxj: Path | None, reason: str
+) -> None:
+    """``reason`` is empty EXACTLY when ``available`` — by construction, so a stand-in built in
+    another stage's test cannot break it either."""
+    with pytest.raises(ValueError, match="must say why"):
+        Capability(available, java, mpxj, reason)
+
+
+# ── finding the converter ────────────────────────────────────────────────────────────────────
+
+
+@fake_jvm
+def test_the_converter_is_looked_for_in_the_documented_order(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine.ready(monkeypatch)  # that one is "mpxj beside LODESTAR.pyz"
+    places = {
+        "LODESTAR_MPXJ": machine.mpxj(machine.root / "pinned for lodestar"),
+        "SF_MPXJ_HOME": machine.mpxj(machine.root / "pinned for the product"),
+        "beside": machine.app / "mpxj",
+        "tools beside": machine.mpxj(machine.app / "tools" / "mpxj"),
+        "tools above": machine.mpxj(machine.root / "tools" / "mpxj"),
+    }
+    monkeypatch.setenv("LODESTAR_MPXJ", str(places["LODESTAR_MPXJ"]))
+    monkeypatch.setenv("SF_MPXJ_HOME", str(places["SF_MPXJ_HOME"]))
+    assert mpp_bridge.capability().mpxj == places["LODESTAR_MPXJ"]
+    monkeypatch.delenv("LODESTAR_MPXJ")
+    assert mpp_bridge.capability().mpxj == places["SF_MPXJ_HOME"]
+    monkeypatch.delenv("SF_MPXJ_HOME")
+    assert mpp_bridge.capability().mpxj == places["beside"]
+    shutil.rmtree(places["beside"])
+    assert mpp_bridge.capability().mpxj == places["tools beside"]
+    shutil.rmtree(places["tools beside"])
+    assert mpp_bridge.capability().mpxj == places["tools above"]
+    shutil.rmtree(places["tools above"])
+    nothing = mpp_bridge.capability()
+    assert (nothing.available, nothing.java, nothing.mpxj) == (False, None, None)
+    assert nothing.reason.startswith(
+        "The .mpp converter was not found: there is no mpxj folder beside LODESTAR"
+    )
+
+
+def test_from_a_source_checkout_the_vendored_converter_is_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No archive at all (this test run): ``tools/mpxj`` is found by walking up from the file."""
+    for var in PINS:
+        monkeypatch.delenv(var, raising=False)
+    assert mpp_bridge._archive_dir() is None
+    assert mpp_bridge._find_mpxj() == (VENDORED, "")
+
+
+@fake_jvm
+@pytest.mark.parametrize("pin", ["LODESTAR_MPXJ", "SF_MPXJ_HOME"])
+def test_a_pinned_converter_that_is_not_there_is_refused_never_passed_over(
+    pin: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """WHICH converter runs decides what the schedule says, so a pin is the answer or a refusal
+    — the good converter beside LODESTAR is not quietly used in its place."""
+    machine.ready(monkeypatch)
+    monkeypatch.setenv(pin, str(machine.root / "not here"))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
+    assert cap.reason.startswith(
+        f"The .mpp converter was not found: {pin} points to {machine.root / 'not here'}, which "
+        "does not hold it (classes/MpxjToMspdi.class). Correct or remove that setting."
+    )
+    assert spy.calls == []  # the converter comes BEFORE java: no java was even asked
+
+
+@fake_jvm
+def test_a_converter_folder_without_its_jars_is_refused_by_name(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine.java(machine.root / "java", version="21")
+    monkeypatch.setenv("LODESTAR_JAVA", str(machine.root / "java"))
+    home = machine.mpxj(machine.app / "mpxj", jars=False)
+    cap = mpp_bridge.capability()
+    assert not cap.available and cap.mpxj is None
+    assert cap.reason.startswith(
+        f"The .mpp converter at {home} is incomplete: its lib folder holds no .jar file."
+    )
+
+
+@fake_jvm
+def test_a_converter_whose_path_would_split_the_class_path_is_refused_by_name(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """Measured on the real JVM: a converter under ``odd:dir/mpxj`` fails with "Could not find
+    or load main class" — which would read as an incomplete folder. It is named for what it is."""
+    machine.ready(monkeypatch)
+    home = machine.mpxj(machine.root / f"odd{os.pathsep}dir" / "mpxj")
+    monkeypatch.setenv("LODESTAR_MPXJ", str(home))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.mpxj) == (False, None)
+    assert cap.reason.startswith(
+        f"The .mpp converter at {home} cannot be used: Java's class path cannot name a folder "
+        f"whose path contains {os.pathsep!r}. Move the mpxj folder. "
+    )
+    assert spy.calls == []
+
+
+# ── finding java ─────────────────────────────────────────────────────────────────────────────
+
+
+@fake_jvm
+def test_java_is_looked_for_in_the_documented_order(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = machine.root
+    machine.mpxj(root / "tools" / "mpxj")  # found by the walk up; its neighbour is tools/jre
+    javas = {
+        "LODESTAR_JAVA": machine.java(root / "pin lodestar" / "java"),
+        "SF_JAVA": machine.java(root / "pin product" / "java"),
+        "JAVA_HOME": machine.java(root / "java home" / "bin" / "java"),
+        "PATH": machine.java(root / "on path" / "java"),
+        "jre beside the archive": machine.java(machine.app / "jre" / "bin" / "java"),
+        "jre beside the converter": machine.java(root / "tools" / "jre" / "bin" / "java"),
+        "an install folder": machine.java(
+            root / "Program Files" / "Java" / "jdk-21.0.4+7" / "bin" / "java.exe"
+        ),
+    }
+    monkeypatch.setenv("LODESTAR_JAVA", str(javas["LODESTAR_JAVA"]))
+    monkeypatch.setenv("SF_JAVA", str(javas["SF_JAVA"]))
+    monkeypatch.setenv("JAVA_HOME", str(root / "java home"))
+    monkeypatch.setenv("PATH", str(root / "on path"))
+    for source, expected in javas.items():
+        assert mpp_bridge.capability().java == str(expected), source
+        if source in PINS:
+            monkeypatch.delenv(source)
+        expected.unlink()
+    gone = mpp_bridge.capability()
+    assert (gone.available, gone.java) == (False, None)
+    assert gone.mpxj == root / "tools" / "mpxj"  # the converter WAS found
+    assert gone.reason.startswith(
+        "No Java runtime was found (checked LODESTAR_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre "
+        "folder beside LODESTAR and the standard install folders); the .mpp converter needs "
+        "Java 17 or newer."
+    )
+
+
+@fake_jvm
+def test_a_pin_may_name_the_java_folder_and_a_relative_one_is_made_absolute(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine.mpxj(machine.app / "mpxj")
+    java = machine.java(machine.root / "jdk-21" / "bin" / "java")
+    monkeypatch.setenv("LODESTAR_JAVA", str(machine.root / "jdk-21"))  # the folder, JAVA_HOME-style
+    assert mpp_bridge.capability().java == str(java)
+    monkeypatch.chdir(machine.root)
+    monkeypatch.setenv("LODESTAR_JAVA", os.path.join("jdk-21", "bin", "java"))
+    monkeypatch.setenv("LODESTAR_MPXJ", os.path.join("app", "mpxj"))
+    cap = mpp_bridge.capability()
+    assert (cap.java, cap.mpxj) == (str(java), machine.app / "mpxj")
+    # the converter is started in ANOTHER working directory, where a relative path means nothing
+    assert mpp_bridge.convert(MPP, NAME) == XML
+
+
+@fake_jvm
+def test_among_install_folders_the_newest_wins_by_number_not_by_spelling(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The three places the product pools — user-scope installs, machine-wide installs and the
+    POSIX JVM folders — are pooled here too: 21 beats 17 beats 9 wherever each one lives."""
+    machine.mpxj(machine.app / "mpxj")
+    local = machine.root / "LocalAppData"
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    nine = machine.java(local / "Programs" / "Microsoft" / "jdk-9.0.4" / "bin" / "java.exe")
+    newest = machine.java(
+        machine.root / "posix" / "usr" / "lib" / "jvm" / "jdk-21.0.4+7" / "bin" / "java"
+    )
+    older = machine.java(
+        machine.root / "Program Files" / "Java" / "jdk-17.0.2" / "bin" / "java.exe"
+    )
+    assert mpp_bridge.capability().java == str(newest)
+    newest.unlink()
+    assert mpp_bridge.capability().java == str(older)
+    older.unlink()
+    assert mpp_bridge.capability().java == str(nine)  # its folder says 9; it ANSWERS 21
+
+
+@fake_jvm
+def test_an_old_java_early_in_the_order_does_not_hide_a_usable_one_later(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The product stops at the first java it finds and never asks its version: a Java 8 on PATH
+    then loses the conversion at class load, with a good one sitting in a folder it scans."""
+    machine.mpxj(machine.app / "mpxj")
+    on_path = machine.java(machine.root / "on path" / "java", version="1.8.0_292")
+    monkeypatch.setenv("PATH", str(machine.root / "on path"))
+    good = machine.java(machine.root / "Program Files" / "Java" / "jdk-21" / "bin" / "java.exe")
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.reason) == (True, str(good), "")
+    assert spy.asked() == [str(on_path), str(good)]
+    assert mpp_bridge.convert(MPP, NAME) == XML and len(conversions(good)) == 1
+    assert conversions(on_path) == []
+    # a pin is asked FIRST, and one that is too old is passed over the same way
+    pinned = machine.java(machine.root / "pinned" / "java", version="11.0.20")
+    monkeypatch.setenv("LODESTAR_JAVA", str(pinned))
+    spy.calls.clear()
+    assert mpp_bridge.capability().java == str(good)
+    assert spy.asked() == [str(pinned), str(on_path), str(good)]
+    good.unlink()  # with nothing usable left, the sentence names the first one found: the pin
+    assert mpp_bridge.capability().reason.startswith(f"Java 11 was found at {pinned}; ")
+
+
+@fake_jvm
+def test_one_java_reached_by_two_routes_is_asked_once(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    machine.mpxj(machine.app / "mpxj")
+    real = machine.java(machine.root / "jdk-11" / "bin" / "java", version="11.0.20")
+    (machine.root / "on path").mkdir()
+    (machine.root / "on path" / "java").symlink_to(real)  # /usr/bin/java -> the JDK's own
+    monkeypatch.setenv("JAVA_HOME", str(machine.root / "jdk-11"))
+    monkeypatch.setenv("PATH", str(machine.root / "on path"))
+    assert not mpp_bridge.capability().available
+    assert spy.asked() == [str(real)]
+
+
+# ── the version the converter needs ──────────────────────────────────────────────────────────
+
+
+def test_the_java_asked_for_is_the_one_the_committed_converter_class_needs() -> None:
+    """A class file states the Java it was compiled for (major 61 = Java 17); the number in the
+    module and in every sentence is read against the committed file, not typed twice."""
+    header = (VENDORED / "classes" / "MpxjToMspdi.class").read_bytes()[:8]
+    assert header[:4] == bytes.fromhex("cafebabe")
+    assert int.from_bytes(header[6:8], "big") - 44 == mpp_bridge.MIN_JAVA == 17
+
+
+@pytest.mark.parametrize(
+    ("text", "major"),
+    [
+        (banner("21.0.13.1"), 21),
+        (banner("17.0.9"), 17),
+        (banner("11.0.20"), 11),
+        (banner("1.8.0_292", launcher="java"), 8),
+        (banner("1.7.0_80", launcher="java"), 7),
+        (banner("9"), 9),
+        (banner("22-ea"), 22),
+        ('java version "21.0.1" 2023-10-17 LTS\r\nJava(TM) SE Runtime Environment\r\n', 21),
+        ('Picked up _JAVA_OPTIONS: -Dnote=old version "8" kept\nopenjdk version "17.0.2"\n', 17),
+        ("Picked up JAVA_TOOL_OPTIONS: -Dhttps.proxyPort=37135\n", None),
+        ('openjdk version "internal"\n', None),
+        ("The operation couldn't be completed. Unable to locate a Java Runtime.\n", None),
+        ("", None),
+    ],
+)
+def test_the_version_is_read_from_the_line_that_states_it(text: str, major: int | None) -> None:
+    assert mpp_bridge._java_major(text) == major
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    ("version", "said"),
+    [("11.0.20", "Java 11"), ("1.8.0_292", "Java 8"), ("16.0.2", "Java 16")],
+)
+def test_a_java_older_than_the_converter_needs_is_named_with_where_it_is(
+    version: str, said: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = machine.mpxj(machine.app / "mpxj")
+    java = machine.java(machine.root / "on path" / "java", version=version)
+    monkeypatch.setenv("PATH", str(machine.root / "on path"))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+    assert cap.reason.startswith(
+        f"{said} was found at {java}; the .mpp converter needs Java 17 or newer. "
+    )
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(refused.value) == cap.reason
+    assert conversions(java) == [] and machine.left() == []  # nothing started, nothing written
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    ("spec", "why"),
+    [
+        ({"banner": "garbage, no version here 99\n"}, "it printed no version"),
+        ({"banner": ""}, "it printed no version"),
+        ({"version_sleep": 30}, "it did not answer within 1.5 seconds"),
+    ],
+)
+def test_a_java_whose_version_cannot_be_read_is_named_with_why(
+    spec: dict[str, Any], why: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine.mpxj(machine.app / "mpxj")
+    monkeypatch.setattr(mpp_bridge, "VERSION_TIMEOUT_S", 1.5)
+    java = machine.java(machine.root / "on path" / "java", **spec)
+    monkeypatch.setenv("PATH", str(machine.root / "on path"))
+    cap = mpp_bridge.capability()
+    assert not cap.available and cap.java is None
+    assert cap.reason.startswith(
+        f"Java was found at {java}, but its version could not be read ({why}); the .mpp "
+        "converter needs Java 17 or newer. "
+    )
+
+
+@fake_jvm
+def test_a_file_that_is_no_program_is_named_and_a_pin_that_names_nothing_is_named(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine.mpxj(machine.app / "mpxj")
+    (machine.root / "on path").mkdir()
+    (machine.root / "on path" / "java").write_text("not a program\n", encoding="utf-8")
+    (machine.root / "on path" / "java").chmod(0o755)
+    monkeypatch.setenv("PATH", str(machine.root / "on path"))
+    reason = mpp_bridge.capability().reason
+    assert reason.startswith(
+        f"Java was found at {machine.root / 'on path' / 'java'}, but its version could not be "
+        "read (it could not be started); "
+    )
+    monkeypatch.setenv("LODESTAR_JAVA", str(machine.root / "nowhere"))
+    reason = mpp_bridge.capability().reason  # the FIRST thing in the order is what is named
+    assert reason.startswith(
+        f"LODESTAR_JAVA points to {machine.root / 'nowhere'}, which is not a Java program; the "
+        ".mpp converter needs Java 17 or newer. "
+    )
+
+
+@fake_jvm
+def test_nonsense_in_every_setting_is_a_sentence_never_an_exception(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``capability()`` is asked while a page is drawn: whatever the environment holds, it
+    answers with a ``Capability``."""
+    machine.mpxj(machine.app / "mpxj")
+    (machine.root / "a file").write_text("x", encoding="utf-8")
+    for var in ("LODESTAR_JAVA", "SF_JAVA", "JAVA_HOME", "LOCALAPPDATA"):
+        monkeypatch.setenv(var, str(machine.root / "a file" / "below a file"))
+    monkeypatch.setenv("PATH", f"{machine.root / 'a file'}{os.pathsep}relative{os.pathsep}")
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, machine.app / "mpxj")
+    assert cap.reason.startswith("LODESTAR_JAVA points to ")
+    for var in ("LODESTAR_MPXJ", "SF_MPXJ_HOME"):
+        monkeypatch.setenv(var, str(machine.root / "a file" / "below a file"))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.mpxj) == (False, None)
+    assert cap.reason.startswith("The .mpp converter was not found: LODESTAR_MPXJ points to ")
+
+
+@fake_jvm
+def test_a_version_banner_on_stdout_is_read_and_nothing_reaches_the_console(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    machine.ready(
+        monkeypatch,
+        banner="",
+        banner_stdout=banner("21.0.4"),
+        # what the real JVM says during a GOOD conversion here: one line on each stream
+        stdout="2026-12-01T22:17:18Z main ERROR Log4j API could not find a logging provider.\n",
+        stderr="Picked up JAVA_TOOL_OPTIONS: -Dhttps.proxyHost=127.0.0.1\n",
+    )
+    assert mpp_bridge.capability().available
+    assert mpp_bridge.convert(MPP, NAME) == XML
+    assert capfd.readouterr() == ("", "")  # LODESTAR's console stays silent whatever a JVM says
+
+
+@fake_jvm
+def test_every_reason_tells_the_operator_both_ways_forward(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reasons = [mpp_bridge.capability().reason]  # no converter
+    machine.mpxj(machine.app / "mpxj")
+    reasons.append(mpp_bridge.capability().reason)  # no java
+    machine.java(machine.root / "on path" / "java", version="11.0.20")
+    monkeypatch.setenv("PATH", str(machine.root / "on path"))
+    reasons.append(mpp_bridge.capability().reason)  # a java too old
+    monkeypatch.setenv("LODESTAR_MPXJ", str(machine.root / "nowhere"))
+    reasons.append(mpp_bridge.capability().reason)  # a pinned converter that is not there
+    assert len(set(reasons)) == 4
+    for reason in reasons:
+        assert (
+            "Java 17 or newer" in reason and "mpxj folder" in reason and "beside LODESTAR" in reason
+        )
+        assert reason.endswith(
+            "Or load the schedule with none of this: in MS Project choose File > Save As > XML "
+            "Format and load that .xml file, which needs nothing but Python."
+        )
+        assert "\n" not in reason and "http" not in reason
+
+
+# ── one conversion ───────────────────────────────────────────────────────────────────────────
+
+
+@fake_jvm
+def test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators_name(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    java, home = machine.ready(monkeypatch)
+    assert mpp_bridge.convert(MPP, f"C:\\Users\\someone\\Plans\\{NAME}") == XML
+    (seen,) = conversions(java)
+    tmp = Path(seen["argv"][-2]).parent
+    assert tmp.parent == machine.systmp and tmp.name.startswith("lodestar-mpp-")
+    assert seen["argv"] == [
+        str(java),
+        "-Xmx512m",
+        f"-Djava.io.tmpdir={tmp}",
+        "-cp",
+        f"{home / 'classes'}{os.pathsep}{home / 'lib'}{os.sep}*",
+        "MpxjToMspdi",
+        str(tmp / "input.mpp"),
+        str(tmp / "converted.xml"),
+    ]
+    assert seen["cwd"] == str(tmp) and seen["stdin_is_devnull"] is True
+    assert seen["folder"] == ["input.mpp"] and seen["folder_mode"] == "0o700"
+    assert seen["input_sha256"] == hashlib.sha256(MPP).hexdigest()
+    ((argv, kwargs),) = spy.converted()
+    assert argv == seen["argv"]
+    assert kwargs == {  # the whole call: no shell, nothing inherited, nothing unbounded
+        "stdin": subprocess.DEVNULL,
+        "capture_output": True,
+        "timeout": 180,
+        "check": False,
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        "cwd": tmp,
+    }
+    (_asked, version_kwargs) = spy.calls[0]
+    assert version_kwargs == {
+        "stdin": subprocess.DEVNULL,
+        "capture_output": True,
+        "timeout": 20,
+        "check": False,
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    }
+    started_with = json.dumps(seen).replace(str(machine.root), "")
+    for word in ("Top", "Secret", "Program", "someone", "Plans"):
+        assert word not in started_with  # not an argument, not a file, not a folder
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    "spec",
+    [
+        pytest.param({}, id="success"),
+        pytest.param({"exit": 2, "payload": None, "stderr": UNRECOGNISED}, id="refused"),
+        pytest.param({"exit": 1, "payload": None, "stderr": CRASH}, id="crashed"),
+        pytest.param({"exit": 0, "payload": None}, id="wrote-nothing"),
+        pytest.param({"sleep": 30}, id="hung"),
+    ],
+)
+def test_every_copy_of_the_schedule_is_gone_afterwards_on_every_path(
+    spec: dict[str, Any], machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The private folder, MPXJ's working copy in ``java.io.tmpdir`` and whatever the JVM dropped
+    in its working directory: all inside ONE folder, and that folder is gone — whichever way
+    the conversion ended. (Measured on the real converter: without the flag a refused file's
+    working copy stays in the system temp folder.)"""
+    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", 1.5)
+    java, _home = machine.ready(monkeypatch, **spec)
+    if spec:
+        with pytest.raises(BridgeError):
+            mpp_bridge.convert(MPP, NAME)
+    else:
+        assert mpp_bridge.convert(MPP, NAME) == XML
+    (seen,) = conversions(java)
+    assert not Path(seen["argv"][-2]).parent.exists()
+    assert machine.left() == []
+
+
+@fake_jvm
+def test_a_converter_that_hangs_is_stopped_and_said(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", 1.5)
+    java, _home = machine.ready(monkeypatch, sleep=30)
+    with pytest.raises(BridgeError) as stopped:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(stopped.value) == (
+        f"The .mpp converter did not finish {NAME} within 1.5 seconds and was stopped. Open the "
+        "schedule in MS Project and save it again, or save it as XML (File > Save As > XML "
+        "Format) and load that file."
+    )
+    (seen,) = conversions(java)
+    os.kill(os.getpid(), 0)  # the probe below does see a process that is alive
+    with pytest.raises(ProcessLookupError):  # stopped means gone, not left running
+        os.kill(seen["pid"], 0)
+    assert machine.left() == []
+
+
+@fake_jvm
+def test_the_folder_goes_even_when_the_conversion_is_interrupted(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """Ctrl-C while the JVM runs is not a ``BridgeError`` — and still nothing is left behind."""
+    machine.ready(monkeypatch)
+    held: list[Path] = []
+
+    def interrupt(argv: list[str]) -> None:
+        if "MpxjToMspdi" in argv:
+            held.append(Path(argv[-2]).parent)
+            assert (held[0] / "input.mpp").read_bytes() == MPP  # the copy IS on disk right now
+            raise KeyboardInterrupt
+
+    spy.before = interrupt
+    with pytest.raises(KeyboardInterrupt):
+        mpp_bridge.convert(MPP, NAME)
+    assert held and not held[0].exists() and machine.left() == []
+
+
+@fake_jvm
+def test_an_output_that_cannot_be_read_back_is_said_and_the_folder_still_goes(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    java, _home = machine.ready(monkeypatch)
+    real_read = Path.read_bytes
+
+    def unreadable(self: Path) -> bytes:
+        if self.name == "converted.xml":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", unreadable)
+    with pytest.raises(BridgeError) as failed:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(failed.value) == (
+        f"The converted schedule of {NAME} could not be read back (Permission denied). Load the "
+        "file again."
+    )
+    (seen,) = conversions(java)
+    assert not Path(seen["argv"][-2]).parent.exists() and machine.left() == []
+
+
+@fake_jvm
+def test_a_schedule_that_cannot_be_copied_to_disk_is_said(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    machine.ready(monkeypatch)
+    real_write = Path.write_bytes
+
+    def full_disk(self: Path, data: bytes) -> int:
+        if self.name == "input.mpp":
+            raise OSError(28, "No space left on device", str(self))
+        return real_write(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", full_disk)
+    with pytest.raises(BridgeError) as failed:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(failed.value) == (
+        f"The .mpp could not be converted: {NAME} could not be copied to a temporary folder (No "
+        "space left on device). Check the disk and the TEMP folder, then load the file again."
+    )
+    assert spy.converted() == [] and machine.left() == []
+
+
+@fake_jvm
+def test_a_machine_with_no_usable_temp_folder_is_said(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    machine.ready(monkeypatch)
+    monkeypatch.setattr(tempfile, "tempdir", str(machine.root / "no such folder"))
+    with pytest.raises(BridgeError) as failed:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(failed.value) == (
+        "The .mpp could not be converted: no temporary folder could be made (No such file or "
+        "directory). Check the disk and the TEMP folder, then load the file again."
+    )
+    assert spy.converted() == [] and machine.left() == []
+
+
+@fake_jvm
+def test_a_folder_that_will_not_go_is_said_never_kept_quiet(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A copy of the schedule left on disk is the one thing a conversion may not keep to itself:
+    after a good conversion and after a refused one, the sentence names the folder."""
+    java, _home = machine.ready(monkeypatch)
+    real_rmtree = shutil.rmtree
+    waits: list[float] = []
+    tried: list[str] = []
+    monkeypatch.setattr(mpp_bridge, "_DISCARD_WAIT_S", 0.25)
+    # the module's NAME `time`, not the real module: subprocess sleeps through the real one
+    monkeypatch.setattr(mpp_bridge, "time", types.SimpleNamespace(sleep=waits.append))
+
+    def locked(path: str, *_args: Any, **_kwargs: Any) -> None:  # a scanner holds a file open
+        tried.append(str(path))
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(shutil, "rmtree", locked)
+    with pytest.raises(BridgeError) as kept:
+        mpp_bridge.convert(MPP, NAME)
+    (folder,) = machine.left()
+    assert str(kept.value) == (
+        f"The temporary folder {machine.systmp / folder} could not be removed (Permission "
+        "denied); it holds a copy of the schedule — delete that folder by hand."
+    )
+    # tried four times, further apart each time, before saying so
+    assert tried == [str(machine.systmp / folder)] * 4 and waits == [0.25, 0.5, 0.75]
+    real_rmtree(machine.systmp / folder)
+
+    machine.java(java, exit=2, payload=None)
+    with pytest.raises(BridgeError) as both:
+        mpp_bridge.convert(MPP, NAME)
+    (folder,) = machine.left()
+    assert str(both.value).startswith(f"The .mpp converter did not recognise {NAME} as ")
+    assert str(both.value).endswith(
+        f" The temporary folder {machine.systmp / folder} could not be removed (Permission "
+        "denied); it holds a copy of the schedule — delete that folder by hand."
+    )
+    real_rmtree(machine.systmp / folder)
+
+    # a scanner that lets go: the second try removes it and the conversion is simply good
+    waits.clear()
+    tried.clear()
+
+    def held_once(path: str, *args: Any, **kwargs: Any) -> None:
+        tried.append(str(path))
+        if len(tried) == 1:
+            raise PermissionError(13, "Permission denied", str(path))
+        real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", held_once)
+    machine.java(java)
+    assert mpp_bridge.convert(MPP, NAME) == XML
+    assert len(tried) == 2 and waits == [0.25] and machine.left() == []
+
+
+# ── what a failure says ──────────────────────────────────────────────────────────────────────
+
+_RESAVE = (
+    "Open the schedule in MS Project and save it again, or save it as XML (File > Save As > XML "
+    "Format) and load that file."
+)
+
+
+@fake_jvm
+def test_a_failing_converters_message_carries_no_folder_and_no_word_of_the_file(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The crash names the private folder and QUOTES an activity. What the operator is shown is
+    the exit code and the exception's CLASS — the last stderr line is a stack frame anyway."""
+    java, _home = machine.ready(monkeypatch, exit=1, payload=None, stderr=CRASH)
+    with pytest.raises(BridgeError) as crashed:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(crashed.value) == (
+        f"The .mpp converter stopped on {NAME} (exit 1, java.lang.NumberFormatException). {_RESAVE}"
+    )
+    (seen,) = conversions(java)
+    private = Path(seen["argv"][-2]).parent
+    printed = spy.answers[-1].stderr.decode()  # what the module was handed: both ARE in it
+    assert f"could not read {private / 'input.mpp'}\n" in printed
+    assert 'For input string: "ACTIVITY 4471 REDESIGN"\n' in printed
+    for leak in (str(private), private.name, "ACTIVITY", "4471", "REDESIGN", os.sep, "\\"):
+        assert leak not in str(crashed.value), leak
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    ("spec", "said"),
+    [
+        pytest.param(
+            {"exit": 2, "stderr": UNRECOGNISED},
+            f"The .mpp converter did not recognise {NAME} as an MS Project schedule (it may be "
+            f"damaged, or saved in a form the converter cannot read). {_RESAVE}",
+            id="unrecognised",
+        ),
+        pytest.param(
+            {"exit": 1, "stderr": OUT_OF_MEMORY},
+            f"The .mpp converter ran out of memory on {NAME} (it is limited to 512 MB). Save the "
+            "schedule from MS Project as XML (File > Save As > XML Format) and load that file.",
+            id="out-of-memory",
+        ),
+        pytest.param(
+            {
+                "exit": 1,
+                "stderr": 'Exception in thread "main" org.mpxj.MPXJException: File is password '
+                "protected. Please enter password.\n\tat org.mpxj.mpp.MPPReader.read(X.java:1)\n",
+            },
+            f"{NAME} is password-protected, so the .mpp converter cannot open it. Save a copy "
+            "without the password in MS Project, or save it as XML (File > Save As > XML "
+            "Format), and load that file.",
+            id="password",
+        ),
+        pytest.param(
+            {
+                "exit": 1,
+                "stderr": 'Exception in thread "main" org.mpxj.MPXJException: Invalid file format\n'
+                "\tat org.mpxj.reader.UniversalProjectReader.read(X.java:1)\n\t... 3 more\n",
+            },
+            f"The .mpp converter stopped on {NAME} (exit 1, org.mpxj.MPXJException: Invalid file "
+            f"format). {_RESAVE}",
+            id="mpxj-own-phrase",
+        ),
+        pytest.param(
+            {
+                "exit": 1,
+                "stderr": 'Exception in thread "main" org.mpxj.MPXJException: Invalid file format '
+                "in ACTIVITY 4471\n",
+            },
+            f"The .mpp converter stopped on {NAME} (exit 1, org.mpxj.MPXJException). {_RESAVE}",
+            id="mpxj-free-text-is-not-quoted",
+        ),
+        pytest.param(
+            {"exit": 1, "stderr": 'Exception in thread "main" java.lang.StackOverflowError\r\n'},
+            f"The .mpp converter stopped on {NAME} (exit 1, java.lang.StackOverflowError). "
+            f"{_RESAVE}",
+            id="windows-line-endings",
+        ),
+        pytest.param(
+            {"exit": 137, "stderr": ""},
+            f"The .mpp converter stopped on {NAME} (exit 137). {_RESAVE}",
+            id="no-word-at-all",
+        ),
+        pytest.param(
+            {"exit": 0, "payload": ""},
+            f"The .mpp converter finished but wrote nothing for {NAME}. {_RESAVE}",
+            id="an-empty-output",
+        ),
+        pytest.param(
+            {"exit": 0, "payload": None},
+            f"The .mpp converter finished but wrote nothing for {NAME}. {_RESAVE}",
+            id="no-output",
+        ),
+    ],
+)
+def test_each_way_a_conversion_fails_has_its_own_sentence(
+    spec: dict[str, Any], said: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine.ready(monkeypatch, **{"payload": None, **spec})
+    with pytest.raises(BridgeError) as failed:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(failed.value) == said
+    assert machine.left() == []
+
+
+@fake_jvm
+def test_a_broken_setup_names_the_folder_or_the_java_at_fault(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    java, home = machine.ready(monkeypatch, exit=1, payload=None, stderr=NO_JARS)
+    with pytest.raises(BridgeError) as incomplete:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(incomplete.value).startswith(
+        f"The .mpp converter under {home} is incomplete: a part of it could not be loaded. Copy "
+        "the whole mpxj folder (classes and lib) again. "
+    )
+    machine.java(java, exit=1, payload=None, stderr=CLASS_TOO_NEW)
+    with pytest.raises(BridgeError) as too_new:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(too_new.value).startswith(
+        f"The .mpp converter under {home} needs a newer Java than the one at {java}. "
+    )
+
+
+@fake_jvm
+def test_a_java_that_will_not_start_at_the_moment_of_converting_is_said(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    java, _home = machine.ready(monkeypatch)
+
+    def vanished(argv: list[str]) -> None:
+        if "MpxjToMspdi" in argv:
+            raise OSError(8, "Exec format error", argv[0])
+
+    spy.before = vanished
+    with pytest.raises(BridgeError) as failed:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(failed.value).startswith(
+        f"The .mpp converter could not be started: {java} did not run (Exec format error). "
+    )
+    assert machine.left() == []
+
+
+# ── what is refused before anything is started ───────────────────────────────────────────────
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    "data",
+    [b"", XML, b"PK\x03\x04 a workbook", bytes.fromhex("d0cf11e0a1b11a"), b"\x00" + MPP],
+    ids=["empty", "xml", "zip", "seven-of-the-eight-bytes", "shifted-by-one"],
+)
+def test_bytes_that_do_not_begin_as_a_mpp_never_reach_a_jvm(
+    data: bytes, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The converter's reader takes ANY format it knows (XML, archives, databases); the bridge
+    is for native ``.mpp`` only, so nothing else is handed to it."""
+    machine.ready(monkeypatch)
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(data, f"/home/someone/plans/{NAME}")
+    assert str(refused.value) == (
+        f"{NAME} is not a native MS Project file: it does not begin the way a .mpp does. If it "
+        "is a schedule saved as XML, load it as a .xml file."
+    )
+    assert spy.calls == [] and machine.left() == []
+
+
+@fake_jvm
+def test_an_environment_that_would_move_the_jvms_temp_folder_is_refused(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """Measured on OpenJDK 21: ``_JAVA_OPTIONS`` is applied AFTER the command line, so a
+    ``java.io.tmpdir`` there would put MPXJ's working copy outside the folder that is removed."""
+    machine.ready(monkeypatch)
+    monkeypatch.setenv("_JAVA_OPTIONS", "-Xms64m -Djava.io.tmpdir=/var/tmp")
+    with pytest.raises(BridgeError, match=r"_JAVA_OPTIONS sets java\.io\.tmpdir"):
+        mpp_bridge.convert(MPP, NAME)
+    assert spy.converted() == [] and machine.left() == []
+    monkeypatch.setenv("_JAVA_OPTIONS", "-Xms64m")  # any other option there is the operator's own
+    assert mpp_bridge.convert(MPP, NAME) == XML
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("Master IMS.mpp", "Master IMS.mpp"),
+        ("C:\\Users\\Bob Smith\\Plans\\Master IMS.mpp", "Master IMS.mpp"),
+        ("/home/bob/plans/Master IMS.mpp", "Master IMS.mpp"),
+        ("a\nb\x00c\td.mpp", "a b c d.mpp"),
+        ("", "the file"),
+        ("plans/", "the file"),
+        ("x" * 200 + ".mpp", "x" * 79 + "…"),
+    ],
+)
+def test_a_message_carries_the_last_part_of_the_name_printable_and_short(
+    name: str, shown: str
+) -> None:
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(b"not a mpp", name)
+    assert str(refused.value).startswith(f"{shown} is not a native MS Project file")
+
+
+# ── the size of what comes back ──────────────────────────────────────────────────────────────
+
+
+def test_the_output_cap_is_the_schedule_readers() -> None:
+    """One number, the reader's: a conversion is never accepted that the reader would refuse."""
+    assert mpp_bridge.MAX_SCHEDULE_BYTES == schedule_read.MAX_SCHEDULE_BYTES == 64 * 1024 * 1024
+
+
+@fake_jvm
+def test_an_output_over_the_cap_is_refused_by_size_and_one_at_the_cap_is_read(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    java, _home = machine.ready(monkeypatch, size=64 * 1024 * 1024 + 1)  # a sparse file
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(refused.value).startswith(
+        f"{NAME} converts to 67,108,865 bytes of XML, more than the 64 MB LODESTAR reads as one "
+        "schedule. "
+    )
+    assert machine.left() == []
+    monkeypatch.setattr(mpp_bridge, "MAX_SCHEDULE_BYTES", 4096)
+    machine.java(java, size=4096)
+    assert mpp_bridge.convert(MPP, NAME) == bytes(4096)
+    machine.java(java, size=4097)
+    with pytest.raises(BridgeError, match="converts to 4,097 bytes of XML"):
+        mpp_bridge.convert(MPP, NAME)
+
+
+# ── the module itself: where it may run, what it may import ──────────────────────────────────
+
+
+def test_the_module_is_python_3_10_and_imports_only_these_standard_modules() -> None:
+    """LODESTAR's promise is Python 3.10 and nothing else. The syntax is checked against 3.10's
+    grammar and the imports are an exact list — every standard one of them exists in 3.10, and
+    the one module of LODESTAR's own is run under a real 3.10 by the archive test below."""
+    tree = ast.parse(inspect.getsource(mpp_bridge), feature_version=(3, 10))
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            assert node.level == 0 and node.module
+            imported.add(node.module)
+    assert imported == {
+        "__future__",
+        "collections.abc",
+        "contextlib",
+        "dataclasses",
+        "os",
+        "pathlib",
+        "re",
+        "schedule_forensics.reports.schedule_read",  # LODESTAR's own reader, for its size cap
+        "shutil",
+        "subprocess",
+        "tempfile",
+        "time",
+    }
+
+
+def _own_imports(source: bytes) -> set[str]:
+    """The ``schedule_forensics`` modules a source imports, as paths under ``src``."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            dotted = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            dotted = [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+        else:
+            continue
+        for name in dotted:
+            path = name.replace(".", "/")
+            if name.split(".")[0] != "schedule_forensics":
+                continue
+            if (SRC / f"{path}.py").is_file():
+                found.add(f"{path}.py")
+            elif (SRC / path / "__init__.py").is_file():
+                found.add(f"{path}/__init__.py")
+    return found
+
+
+def _archive_members() -> dict[str, bytes]:
+    """The bridge and everything of LODESTAR's own it needs, as archive members: the module
+    under test from its live source, what it imports (and every package's ``__init__``) from
+    ``src`` — found by following the imports, so the archive is whole whatever they become."""
+    bridge = "schedule_forensics/lodestar/mpp_bridge.py"
+    members = {bridge: inspect.getsource(mpp_bridge).encode("utf-8")}
+    todo = [bridge]
+    while todo:
+        name = todo.pop()
+        packages = {f"{p.as_posix()}/__init__.py" for p in Path(name).parents if p.name}
+        for other in sorted((_own_imports(members[name]) | packages) - set(members)):
+            members[other] = (SRC / other).read_bytes()
+            todo.append(other)
+    return members
+
+
+def _interpreters() -> list[str]:
+    """This interpreter, and a real Python 3.10 when the machine has one (CI does not)."""
+    found = [sys.executable]
+    oldest = shutil.which("python3.10")
+    if oldest and os.path.realpath(oldest) != os.path.realpath(sys.executable):
+        found.append(oldest)
+    return found
+
+
+@fake_jvm
+@pytest.mark.parametrize("python", _interpreters(), ids=lambda path: Path(path).name)
+def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
+    python: str, machine: Machine
+) -> None:
+    """The real thing, not a patched path: the module packed into a zip, started the way the
+    launchers start LODESTAR (``cd`` to the folder, then the archive's bare name), isolated
+    from site-packages — ``__file__`` is then INSIDE the archive."""
+    folder = machine.root / "Desk Top" / "lodestar"
+    folder.mkdir(parents=True)
+    with zipfile.ZipFile(folder / "PROBE.pyz", "w", zipfile.ZIP_STORED) as archive:
+        for member, source in sorted(_archive_members().items()):
+            archive.writestr(member, source)
+        archive.writestr(
+            "__main__.py",
+            textwrap.dedent(
+                """
+                import json, os, sys
+                from schedule_forensics.lodestar import mpp_bridge
+                os.chdir("/")  # nothing below may depend on where the program was started
+                cap = mpp_bridge.capability()
+                out = {"java": cap.java, "mpxj": str(cap.mpxj), "reason": cap.reason}
+                out["file"] = mpp_bridge.__file__
+                out["foreign"] = sorted(
+                    {name.split(".")[0] for name in sys.modules}
+                    - set(sys.stdlib_module_names) - {"schedule_forensics", "__main__"}
+                )
+                if cap.available:
+                    data = bytes.fromhex(sys.argv[1])
+                    out["converted"] = mpp_bridge.convert(data, "plan.mpp").hex()
+                print(json.dumps(out))
+                """
+            ),
+        )
+
+    def run() -> dict[str, Any]:
+        env = {"PATH": str(machine.root / "empty path"), "TMPDIR": str(machine.systmp)}
+        done = _REAL_RUN(
+            [python, "-I", "-S", "PROBE.pyz", MPP.hex()],
+            cwd=folder,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=120,
+            check=False,
+        )
+        assert (done.returncode, done.stderr) == (0, b""), done.stderr.decode()
+        result: dict[str, Any] = json.loads(done.stdout)
+        return result
+
+    nothing = run()
+    assert nothing["file"] == str(
+        folder / "PROBE.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+    )
+    assert nothing["foreign"] == [] and nothing["mpxj"] == "None"
+    assert nothing["reason"].startswith("The .mpp converter was not found: there is no mpxj folder")
+
+    above = machine.mpxj(machine.root / "Desk Top" / "tools" / "mpxj")
+    neighbour = machine.java(machine.root / "Desk Top" / "tools" / "jre" / "bin" / "java")
+    found = run()  # a checkout: tools/mpxj above the archive's folder, tools/jre beside THAT
+    assert (found["mpxj"], found["java"]) == (str(above), str(neighbour))
+    assert bytes.fromhex(found["converted"]) == XML
+
+    own = machine.java(folder / "jre" / "jdk-21.0.4+7-jre" / "bin" / "java")
+    found = run()  # a portable jre beside the ARCHIVE comes before the converter's neighbour
+    assert (found["mpxj"], found["java"]) == (str(above), str(own))
+    assert bytes.fromhex(found["converted"]) == XML
+
+    beside = machine.mpxj(folder / "mpxj")
+    found = run()  # a folder copied out: the mpxj beside the archive wins over the one above
+    assert (found["mpxj"], found["java"]) == (str(beside), str(own))
+    assert bytes.fromhex(found["converted"]) == XML
+    assert machine.left() == []
+
+
+# ── the product's bridge as the oracle: the two may not drift apart ──────────────────────────
+
+
+def test_the_install_folders_scanned_are_exactly_the_products() -> None:
+    assert mpp_bridge._WINDOWS_JAVA_ROOTS == mpp_mpxj._WINDOWS_JAVA_ROOTS
+    assert mpp_bridge._POSIX_JAVA_GLOBS == mpp_mpxj._POSIX_JAVA_GLOBS
+    # two more lists live INSIDE the product's _find_java; they are read out of its source
+    tree = ast.parse(textwrap.dedent(inspect.getsource(mpp_mpxj._find_java)))
+    vendors = [
+        node.right.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.BinOp)
+        and isinstance(node.right, ast.Constant)
+        and isinstance(node.left, ast.BinOp)
+        and isinstance(node.left.right, ast.Constant)
+        and node.left.right.value == "Programs"
+    ]
+    assert tuple(vendors) == mpp_bridge._USER_JAVA_VENDORS and len(vendors) == 3
+    tuples = [
+        tuple(element.value for element in node.elts if isinstance(element, ast.Constant))
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Tuple)
+    ]
+    assert mpp_bridge._PORTABLE_JAVA_GLOBS in tuples
+    assert ("java.exe", "java") in tuples  # the names tried under JAVA_HOME/bin, in that order
+    for folder in ("jdk-21.0.4+7", "jdk-9.0.4", "zulu17.44.53-ca-jdk17.0.9-win_x64", "jre", ""):
+        java = Path("root") / folder / "bin" / "java.exe"
+        assert mpp_bridge._java_version_key(java) == mpp_mpxj._java_version_key(java), folder
+
+
+def _lay_out(kind: str, root: Path, box: Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    if kind == "SF_JAVA":
+        monkeypatch.setenv("SF_JAVA", str(box.java(root / "pinned" / "java")))
+    elif kind == "JAVA_HOME":
+        box.java(root / "home" / "bin" / "java")
+        box.java(root / "home" / "bin" / "java.exe")  # both names: the product tries .exe first
+        monkeypatch.setenv("JAVA_HOME", str(root / "home"))
+    elif kind == "PATH":
+        box.java(root / "path" / "java")
+        monkeypatch.setenv("PATH", str(root / "path"))
+    elif kind == "portable":
+        box.java(root / "tools" / "jre" / "bin" / "java")
+        box.java(root / "tools" / "jre" / "jdk-21.0.11+10-jre" / "bin" / "java.exe")
+    elif kind == "user-scope":
+        monkeypatch.setenv("LOCALAPPDATA", str(root / "local"))
+        for vendor, version in (
+            ("Eclipse Adoptium", "17.0.9"),
+            ("Microsoft", "21.0.4"),
+            ("Java", "9"),
+        ):
+            box.java(root / "local" / "Programs" / vendor / f"jdk-{version}" / "bin" / "java.exe")
+    elif kind == "machine-wide":
+        for version in ("jdk-9.0.4", "jdk-21.0.4+7", "jdk-17.0.2"):
+            box.java(root / "Program Files" / "Java" / version / "bin" / "java.exe")
+    else:
+        for version in ("java-17-openjdk-amd64", "java-21-openjdk-amd64"):
+            box.java(root / "posix" / "usr" / "lib" / "jvm" / version / "bin" / "java")
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    "kind", ["SF_JAVA", "JAVA_HOME", "PATH", "portable", "user-scope", "machine-wide", "posix"]
+)
+def test_in_the_same_layout_both_bridges_find_the_same_java(
+    kind: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The product's discovery is the oracle: every java here answers 21, so the first one the
+    product finds is also the first one fit to use."""
+    root = machine.root
+    machine.mpxj(root / "tools" / "mpxj")
+    monkeypatch.setattr(mpp_mpxj, "_WINDOWS_JAVA_ROOTS", mpp_bridge._WINDOWS_JAVA_ROOTS)
+    monkeypatch.setattr(mpp_mpxj, "_portable_jre_dir", lambda: root / "tools" / "jre")
+    under_root = (root / "posix").relative_to(root.anchor).as_posix()
+    monkeypatch.setattr(
+        mpp_mpxj,
+        "_POSIX_JAVA_GLOBS",
+        tuple(f"{under_root}/{g}" for g in mpp_bridge._POSIX_JAVA_GLOBS),
+    )
+    assert mpp_mpxj._find_java() is None and not mpp_bridge.capability().available
+    _lay_out(kind, root, machine, monkeypatch)
+    found = mpp_mpxj._find_java()
+    assert found is not None and Path(found).is_file()
+    assert mpp_bridge.capability().java == found
+
+
+# ── one real conversion ──────────────────────────────────────────────────────────────────────
+
+_NS = "{http://schemas.microsoft.com/project}"
+
+
+def _facts(mspdi: bytes) -> tuple[dict[int, tuple[str | None, ...]], set[tuple[int, int]]]:
+    """Each task's name, start and finish by Unique ID, and every (predecessor, successor)."""
+    root = ET.fromstring(mspdi)
+    assert root.tag == f"{_NS}Project"
+    tasks: dict[int, tuple[str | None, ...]] = {}
+    links: set[tuple[int, int]] = set()
+    for task in root.iterfind(f"{_NS}Tasks/{_NS}Task"):
+        uid = int(task.findtext(f"{_NS}UID", ""))
+        assert uid not in tasks
+        tasks[uid] = tuple(task.findtext(f"{_NS}{tag}") for tag in ("Name", "Start", "Finish"))
+        for link in task.iterfind(f"{_NS}PredecessorLink"):
+            links.add((int(link.findtext(f"{_NS}PredecessorUID", "")), uid))
+    return tasks, links
+
+
+@needs_java
+@needs_mpp
+def test_a_real_mpp_converts_to_the_schedule_the_committed_golden_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """``Project5.mpp`` through the vendored converter and a real JVM, against the committed
+    MSPDI of the same save (``PROVENANCE.json``: blob 2903781a): the same 145 tasks by Unique
+    ID with the same names, starts and finishes, and the same 177 links."""
+    for var in (*PINS[:2], *PINS[3:]):  # every pin but JAVA_HOME, which is how CI names its JDK
+        monkeypatch.delenv(var, raising=False)
+    systmp = tmp_path / "systmp"
+    systmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(systmp))
+    converted = mpp_bridge.convert(PROJECT5.read_bytes(), "Project5.mpp")
+    tasks, links = _facts(converted)
+    assert (len(tasks), len(links)) == (145, 177)
+    assert tasks[67] == ("Pour roof slab", "2027-03-30T08:00:00", "2027-04-02T17:00:00")
+    assert (tasks, links) == _facts(GOLDEN5.read_bytes())
+    ((argv, _kwargs),) = spy.converted()
+    assert argv[argv.index("-cp") + 1] == (
+        f"{VENDORED / 'classes'}{os.pathsep}{VENDORED / 'lib'}{os.sep}*"
+    )
+    private = Path(argv[-2]).parent
+    assert f"-Djava.io.tmpdir={private}" in argv and private.parent == systmp
+    assert list(systmp.iterdir()) == []  # the real JVM's working copy went with the folder
+
+
+@needs_java
+@needs_mpp
+def test_a_real_refusal_leaves_no_copy_of_the_file_in_the_jvms_own_temp_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Why the JVM's temporary folder is pointed INTO the private one. Measured on the vendored
+    MPXJ 16.2.0: it copies its input to ``java.io.tmpdir`` (``mpxj<digits>.dat``) and, when it
+    does not recognise the file, exits leaving that copy behind — by default in the system temp
+    folder, which no cleanup of ours reaches. Here the JVM's DEFAULT is a folder we can watch
+    (``JAVA_TOOL_OPTIONS`` sets it, the command line overrides it), and a cut-off ``Project5.mpp``
+    is refused for real: nothing may be left in either folder."""
+    for var in (*PINS[:2], *PINS[3:]):
+        monkeypatch.delenv(var, raising=False)
+    systmp, jvmtmp = tmp_path / "systmp", tmp_path / "jvmtmp"
+    systmp.mkdir()
+    jvmtmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(systmp))
+    inherited = os.environ.get("JAVA_TOOL_OPTIONS", "")
+    monkeypatch.setenv("JAVA_TOOL_OPTIONS", f"{inherited} -Djava.io.tmpdir={jvmtmp}".strip())
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(PROJECT5.read_bytes()[:100_000], "Project5.mpp")
+    assert str(refused.value).startswith(
+        "The .mpp converter did not recognise Project5.mpp as an MS Project schedule"
+    )
+    assert list(jvmtmp.iterdir()) == [] and list(systmp.iterdir()) == []
