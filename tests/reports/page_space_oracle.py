@@ -1647,7 +1647,7 @@ def _needless_break_faults(sc: Scene, out: list[Fault]) -> None:
         mark = sc.lane_marks.get(i, "")
         _whole, broken = segmentation(f"{name} {mark}" if mark else name, lines)
         room = NAME_COLUMNS[-1] - LANE_CELL_INSET - cell_x0 - NAME_WRAP_INSET
-        for word in broken:
+        for word in dict.fromkeys(broken):  # a word broken twice is one broken word
             wide = max(om.text_width(word, FLOOR_PT, face) for face in NAME_FACES)
             if wide <= room - EPS:
                 detail = f"{word!r} is broken across lines; at {FLOOR_PT:g} pt it is {wide:.1f}"
@@ -1731,9 +1731,7 @@ def judge(
     to judge as well (:data:`OPT_IN_KINDS` — none by default: they are false on 2.2's slides)."""
     asked = set(also)
     if asked - set(OPT_IN_KINDS):
-        raise ValueError(
-            f"not a rule that is asked for by name: {sorted(asked - set(OPT_IN_KINDS))}"
-        )
+        raise ValueError(f"not a rule asked for by name: {sorted(asked - set(OPT_IN_KINDS))}")
     furniture = list(furniture)
     sc = replace(sc, texts=[*sc.texts, *furniture])
     if expect is not None:

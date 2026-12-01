@@ -81,3 +81,11 @@ not reproducible here; mine is the four edits above; no rule was tuned to either
   numbered stubs + key lines, a whole link, a link not shown with its note; a registry of red twins by kind; a small
   next-fit planner written from the contract's arithmetic for the minimal-count twins).
   FIRST RUN: the clean deck GREEN at once; 101 passed, 17 failed, 1 skipped (the S2b skip line) - WIP, being worked.
+- 20:19 WIP checkpoint 397735c8 (pushed). 20:19–20:31 the 17 failing twins closed, each by what the oracle SAID (no rule
+  was loosened to pass a twin): 9 twins named more than one rule and now say so (`also=`), 4 were my own wrong
+  arithmetic (the small planner sends a swimlane that fits an empty slide to the next slide whole, so 6.0 pt is three
+  slides; a "one row free" plan that was two slides wasteful elsewhere - the oracle was right both times), 4 were
+  twin construction (a second key line on a slide stands beside the first; a duplicate row belongs to its band's
+  swimlane). ONE oracle change: `word_broken_needlessly` names a word broken twice ONCE.
+  `python -m pytest tests/reports/test_onepager_deck.py -q` -> **119 passed, 1 skipped in 12.2 s** (the skip is the ONE
+  line `pytest.skip("LODESTAR 2.3: deleted by S2b when the planner states its ladder (LABEL_LADDER)")`).

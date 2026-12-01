@@ -443,7 +443,8 @@ def _draw_links(deck: dict[str, Any]) -> None:
             (sslide, own[1], own[0], "from", pk),
         ):
             text = f"{number}  {mine} {word} slide {there}: {theirs} ({kind})"
-            key = {"number": number, "lines": [text], "x": 108.0, "y": RULE + 17.0, "size": 7.0}
+            x = 108.0 + 412.0 * len(slide["link_key"])  # a second key line stands beside the first
+            key = {"number": number, "lines": [text], "x": x, "y": RULE + 17.0, "size": 7.0}
             slide["link_key"].append(key)
 
 
@@ -703,13 +704,14 @@ def test_mutation_a_row_dropped_is_named() -> None:
 
 
 def _again(deck: dict[str, Any], key: str, onto: int, row: int) -> dict[str, Any]:
-    """A second drawing of the item ``key`` on slide ``onto``, in the free right half of a row."""
+    """A second drawing of the item ``key`` on slide ``onto``, in the free right half of a row
+    — in that row's own band (a row's identity is its swimlane and its name)."""
     _k, _slide, item = _spot(deck, key)
     target = deck["slides"][onto - 1]
     twin = copy.deepcopy(item)
     host = target["items"][row]
     span = target["x1"] - target["x0"]
-    left = target["x0"] + 0.5 * span
+    left = target["x0"] + 0.62 * span
     twin.update(lane=host["lane"], y=host["y"], x0=left, x1=left + 0.1 * span)
     twin.update(label_x=left + 0.1 * span + 4.0)
     target["items"].append(twin)
@@ -753,10 +755,10 @@ def test_mutation_a_planner_that_says_all_fits_is_named() -> None:
 
 
 def test_mutation_a_floor_of_six_is_named() -> None:
-    """The list planned with the floor at 6.0 pt (33 rows of the split swimlane then fit slide
-    1): nothing overlaps, nothing is missing, the slides are full — and the floor names every
-    label, by its role."""
-    assert next_fit(6.0) == [[("A", 0, 12), ("B", 0, 33)], [("B", 33, 7), ("C", 0, 12)]]
+    """The list planned with the floor at 6.0 pt (a row is then 9 pt, and the 40-row swimlane
+    fits a slide whole): nothing overlaps, nothing is missing, no slide has room for the next
+    swimlane — and the floor names every label, by its role."""
+    assert next_fit(6.0) == [[("A", 0, 12)], [("B", 0, 40)], [("C", 0, 12)]]
     deck = build(next_fit(6.0), label=6.0)
     seen = found(deck)
     assert decks.kinds(seen) == {"text_under_floor"}
@@ -788,16 +790,23 @@ def _both(deck: dict[str, Any]) -> tuple[dict[str, Any], DeckExpect]:
 
 
 @red("field_missing")
-def a_deck_that_does_not_state_its_label_size() -> tuple[dict[str, Any], DeckExpect]:
+def a_deck_that_does_not_state_its_notes() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
+    del deck["notes"]
+    return _both(deck)
+
+
+@red("field_missing", also=("label_size_differs",))
+def a_deck_that_does_not_state_its_label_size() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # ... and no slide's label is then the deck's ONE size
     del deck["label_pt"]
     return _both(deck)
 
 
-@red("field_missing", also=("slide_order", "continuation_note_wrong"))
-def a_slide_that_does_not_say_what_kind_it_is() -> tuple[dict[str, Any], DeckExpect]:
-    deck = clean()
-    del deck["slides"][1]["kind"]
+@red("field_missing", also=("stub_key_wrong",))
+def a_slide_that_does_not_state_its_key_lines() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()  # ... and its stub then has no key line
+    del deck["slides"][0]["link_key"]
     return _both(deck)
 
 
@@ -808,8 +817,18 @@ def a_band_that_does_not_say_which_part_it_is() -> tuple[dict[str, Any], DeckExp
     return _both(deck)
 
 
-@red("slide_order", also=("slide_tag_wrong", "continuation_note_wrong"))
+@red(
+    "slide_order",
+    also=(
+        "slide_tag_wrong",
+        "continuation_note_wrong",
+        "parts_broken",
+        "pointer_wrong",
+        "stub_key_wrong",
+    ),
+)
 def a_list_slide_after_the_change_log() -> tuple[dict[str, Any], DeckExpect]:
+    # (and everything that names a slide by its number is then wrong with it)
     deck = clean()
     deck["slides"][1], deck["slides"][2] = deck["slides"][2], deck["slides"][1]
     return _both(deck)
@@ -837,7 +856,7 @@ def a_row_renamed_on_its_slide() -> tuple[dict[str, Any], DeckExpect]:
 @red("row_twice")
 def a_row_on_two_slides() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
-    _again(deck, "k-A7", onto=2, row=9)
+    _again(deck, "k-B7", onto=2, row=9)
     return _both(deck)
 
 
@@ -897,7 +916,7 @@ def a_slide_that_names_another_page() -> tuple[dict[str, Any], DeckExpect]:
     return _both(deck)
 
 
-@red("page_size_differs")
+@red("page_size_differs", also=("page_not_asked",))
 def a_deck_on_a_page_that_was_not_asked_for() -> tuple[dict[str, Any], DeckExpect]:
     return clean(), dataclasses.replace(expect(), page="11x17")
 
@@ -1031,7 +1050,7 @@ def a_stub_that_does_not_leave_its_item() -> tuple[dict[str, Any], DeckExpect]:
     return _both(deck)
 
 
-@red("stub_misplaced")
+@red("stub_misplaced", also=("stub_key_wrong",))
 def an_in_stub_on_the_slide_its_item_is_not_on() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
     deck["slides"][0]["links"].append(deck["slides"][1]["links"].pop(0))
@@ -1200,17 +1219,10 @@ def a_split_swimlane_whose_counts_are_stated_nowhere() -> tuple[dict[str, Any], 
 @red("log_cell")
 def a_change_log_line_wider_than_its_cell() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
-    row = _log_rows(deck)[1]
-    row["cells"][1] = ["Task B7 " + "and a very long name " * 2]
-    deck2, ask = deck, expect()
-    names = [(lane, row["cells"][1][0] if name == "Task B7" else name) for lane, name in ask.rows]
-    changes = tuple(
-        (lane, uid, row["cells"][1][0] if name == "Task B7" else name, text)
-        for lane, uid, name, text in ask.changes or ()
-    )
-    item = _spot(deck2, "k-B7")[2]
-    item.update(name=row["cells"][1][0], label=f"{row['cells'][1][0]} (6/1/27 \u2013 6/27/27)")
-    return deck2, dataclasses.replace(ask, rows=tuple(names), changes=changes)
+    column = deck["slides"][2]["columns"][2]
+    assert column["key"] == "change" and column["x1"] - column["x0"] == pytest.approx(266.0)
+    column["x1"] = column["x0"] + 120.0  # the 36 letters of a change are 151.2 pt at 7 pt
+    return _both(deck)
 
 
 @red("log_rows")
@@ -1260,7 +1272,7 @@ def a_slide_whose_stated_pitch_is_under_the_pair() -> tuple[dict[str, Any], Deck
 
 @red("count_not_tight")
 def a_split_that_leaves_room_for_its_next_row_group() -> tuple[dict[str, Any], DeckExpect]:
-    plan = [[("A", 0, 12), ("B", 0, 18)], [("B", 18, 20)], [("B", 38, 2), ("C", 0, 12)]]
+    plan = [[("A", 0, 12), ("B", 0, 18)], [("B", 18, 22)], [("C", 0, 12)]]
     return timeline(plan=plan), TIMELINE_ASK
 
 
@@ -1329,31 +1341,31 @@ def test_the_twins_say_what_is_wrong_not_only_that_something_is() -> None:
 def test_the_count_is_judged_to_one_row_and_no_nearer() -> None:
     """``count_not_tight`` names a slide only when the next unit AND a further row fit: one
     row free before a split's next row group is not named, two are."""
-    one_free = [[("A", 0, 12), ("B", 0, 19)], [("B", 19, 20)], [("B", 39, 1), ("C", 0, 12)]]
-    assert "count_not_tight" not in kinds(timeline(plan=one_free), TIMELINE_ASK)
-    deck, ask = a_split_that_leaves_room_for_its_next_row_group()
-    assert [f.slide for f in decks.judge(deck, ask)] == [1]
+    one_free = [[("A", 0, 12), ("B", 0, 19)], [("B", 19, 21)], [("C", 0, 12)]]
+    assert found(timeline(plan=one_free), TIMELINE_ASK) == []
+    deck, ask = a_split_that_leaves_room_for_its_next_row_group()  # 18 rows, not 19
+    assert [(f.slide, f.kind) for f in decks.judge(deck, ask)] == [(1, "count_not_tight")]
     # a whole swimlane brings its chip (a legend row) with it: Dallas, 160 pt of rows and 23 of
     # legend, is not named behind 160.5 pt of room — and is behind 288
     held = [[("A", 0, 12), ("B", 0, 20)], [("B", 20, 20)], [("C", 0, 12)]]
-    assert "count_not_tight" not in kinds(timeline(plan=held), TIMELINE_ASK)
+    assert found(timeline(plan=held), TIMELINE_ASK) == []
     deck, ask = a_swimlane_that_starts_a_slide_with_room_before_it()
-    seen = [f for f in decks.judge(deck, ask) if f.kind == "count_not_tight"]
-    assert [f.slide for f in seen] == [1, 2, 3]
-    assert (
-        "the whole swimlane 'Dallas', which begins slide 4, needs 160.0 (+ 23.0" in seen[2].detail
+    seen = decks.judge(deck, ask)
+    assert [(f.slide, f.kind) for f in seen] == [(k, "count_not_tight") for k in (1, 2, 3)]
+    assert "the whole swimlane 'Dallas', which begins slide 4, needs 160.0 (+ 23.0" in (
+        seen[2].detail
     )
     # a link that would newly cross the break has a key nobody drew: that break is not judged
-    deck = build(plan=[[("A", 0, 12), ("B", 0, 18)], [("B", 18, 22), ("C", 0, 12)]], compare=False)
-    assert deck["slides"][1]["row_h"] < 12.75  # (34 rows: this slide is not a legal one)
-    deck = build(plan=[[("A", 0, 12), ("B", 0, 18)], [("B", 18, 20)], [("B", 38, 2), ("C", 0, 12)]])
-    first_row = deck["slides"][1]["items"][0]["key"]
-    assert first_row == "k-B19" and "count_not_tight" in kinds(deck, expect())
-    link = copy.deepcopy(clean()["slides"][1]["links"][1])
-    link.update(pred="k-B19", succ="k-B30")
-    deck["slides"][1]["links"].append(link)
-    ask = dataclasses.replace(expect(), links=(*LINKS, ("k-B19", "k-B30", "FS")))
-    assert "count_not_tight" not in {f.kind for f in decks.judge(deck, ask) if f.slide == 1}
+    deck, ask = a_split_that_leaves_room_for_its_next_row_group()
+    (_k, _s, pred), (_k2, second, succ) = _spot(deck, "k-B19"), _spot(deck, "k-B30")
+    assert second["items"][0] is pred and second["slide"] == 2  # the row that would move
+    mid = pred["x1"] + 30.0
+    link = {"pred": "k-B19", "succ": "k-B30", "kind": "FS", "tag": ""}
+    link["shaft"] = [[pred["x1"], pred["y"]], [mid, pred["y"]], [mid, succ["y"]]]
+    link["head"] = [[succ["x1"], succ["y"]], [mid, succ["y"] - 2.1], [mid, succ["y"] + 2.1]]
+    second["links"].append(link)
+    ask = dataclasses.replace(ask, links=(("k-B19", "k-B30", "FS"),))
+    assert decks.judge(deck, ask) == []
 
 
 # ── the count, over the ladder ────────────────────────────────────────────────────────────────
@@ -1365,24 +1377,8 @@ def planner(label: float, column: float) -> dict[str, Any]:
 
 
 def test_the_small_planner_needs_two_slides_up_to_8_5_pt_and_three_past_it() -> None:
-    counts = {size: len(next_fit(size)) for size in decks.LADDER}
-    assert [n for _size, n in sorted(counts.items())] == [
-        2,
-        2,
-        2,
-        2,
-        3,
-        3,
-        3,
-        3,
-        3,
-        3,
-        4,
-        4,
-        4,
-        4,
-        4,
-    ]
+    counts = [len(next_fit(size)) for size in decks.LADDER]
+    assert counts == [2] * 4 + [3] * 8 + [4] * 3  # 7.0 to 8.5 | 9.0 to 12.5 | 13.0 to 14.0
     assert all(found(planner(size, 108.0), TIMELINE_ASK) == [] for size in decks.LADDER)
     assert all(found(planner(8.5, c), TIMELINE_ASK) == [] for c in decks.COLUMNS)
 
@@ -1417,12 +1413,14 @@ def test_mutation_the_label_pinned_at_the_floor_is_named() -> None:
 
 
 def test_mutation_a_slide_too_many_is_named() -> None:
-    seen = minimal(planner(9.0, 108.0))
+    seen = minimal(planner(12.5, 108.0))  # the largest label that reaches THREE slides
     assert decks.kinds(seen) == {"count_not_minimal"}
     assert "the deck has 3 list slides; pinned at 7 pt and column 108 the planner draws 2" in (
         seen[0].detail
     )
     assert "(28 such pin(s))" in seen[0].detail  # 4 sizes x 7 columns
+    # ... and at 9.0 pt it is a slide too many AND not the largest label of its own count
+    assert decks.kinds(minimal(planner(9.0, 108.0))) == {"count_not_minimal", "label_not_largest"}
 
 
 def test_mutation_a_wider_name_column_than_the_count_needs_is_named() -> None:
@@ -1648,7 +1646,7 @@ FLOOR_BREAKS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "month": lambda lay: lay.update(month_pt=6.5),
     "legend": lambda lay: lay.update(legend_pt=6.5),
     "year": lambda lay: lay.update(year_pt=6.0),
-    "caption": lambda lay: lay.pop("caption_pt"),
+    "caption": lambda lay: lay.update(caption_pt=6.5),
     "summary-head": lambda lay: lay.pop("sum_head_pt"),
     "tag": lambda lay: lay["links"][0].update(tag_pt=5.0),
 }
@@ -1657,7 +1655,7 @@ FLOOR_BREAKS: dict[str, Callable[[dict[str, Any]], Any]] = {
 @pytest.mark.parametrize("role", sorted(FLOOR_BREAKS))
 def test_mutation_a_text_under_seven_points_is_named_by_its_role(role: str) -> None:
     """Ruling 1, both tiers: ``where`` is the text's role. A size the layout does not state
-    (the caption's, the CHANGE SUMMARY head's) is judged by the 2.2 painter's own, 6 and 5.5."""
+    (the CHANGE SUMMARY head's here) is judged by the 2.2 painter's own."""
     lay = slide()
     FLOOR_BREAKS[role](lay)
     assert slide_kinds(lay, "text_under_floor") == {"text_under_floor"}
@@ -1688,6 +1686,15 @@ def test_the_floors_two_tiers_are_a_split_of_the_roles() -> None:
     strip = Box("furniture", 0, MARKING, 440.0, 2.0, 520.0, 8.0, "f:0", 6.0, "")
     seen = oracle.faults(slide(), expect=ASK, furniture=[strip], also=("text_under_floor",))
     assert [(f.kind, f.where) for f in seen] == [("text_under_floor", "furniture")]
+    # a caption of no stated size is 2.2's 6-pt caption — and this slide's 8.5-pt strip is then
+    # more than a 6-pt caption's (R5 follows the size the layout states)
+    lay = slide()
+    del lay["caption_pt"]
+    seen = oracle.faults(lay, expect=ASK, also=("text_under_floor",))
+    assert [(f.kind, f.where) for f in seen] == [
+        ("lanes_short_of_caption", "lanes"),
+        ("text_under_floor", "caption"),
+    ]
     # the title never under 7 (D1)
     lay = slide()
     lay["title_pt"] = 6.5
@@ -1758,13 +1765,11 @@ def test_mutation_a_box_that_does_not_say_what_it_shows_is_named(how: str) -> No
 def test_a_box_may_point_at_several_slides_and_a_one_line_box_points_too() -> None:
     lay = slide()
     box = _box_of(lay)
-    box.update(
-        more_slide=3, more_slide_to=4, lines=[*box["lines"][:-1], "+2 more on slides 3\u20134"]
-    )
+    last = "+2 more on slides 3\u20134"
+    box.update(more_slide=3, more_slide_to=4, lines=[*box["lines"][:-1], last])
     assert oracle.faults(lay, expect=ASK, also=("change_not_shown",)) == []
-    box.update(
-        head=0, entries=[], more=6, lines=["40 items \u00b7 +6 on slides 3\u20134"], counts=False
-    )
+    one = "40 items \u00b7 +6 on slide 3"
+    box.update(head=0, entries=[], more=6, more_slide_to=3, lines=[one], counts=False)
     assert oracle.faults(lay, expect=ASK, also=("change_not_shown",)) == []
     box.update(lines=["40 items"])  # 2.2's pointerless form
     assert slide_kinds(lay, "change_not_shown") == {"change_not_shown"}
@@ -1821,8 +1826,8 @@ def test_mutation_a_slide_without_its_marking_or_its_source_line_is_named() -> N
     # a source line the exporter wrapped onto two lines is still the source line
     first, second = SOURCE[:20], SOURCE[20:]
     wrapped = _furniture(source=False)
-    wrapped.append(Box("furniture", 2, first, 14.0, H - 24.0, 120.0, H - 17.0, "f:2", 7.0, ""))
-    wrapped.append(Box("furniture", 3, second, 14.0, H - 16.0, 110.0, H - 9.0, "f:3", 7.0, ""))
+    wrapped.append(Box("furniture", 2, first, 600.0, H - 24.0, 706.0, H - 17.0, "f:2", 7.0, ""))
+    wrapped.append(Box("furniture", 3, second, 600.0, H - 16.0, 696.0, H - 9.0, "f:3", 7.0, ""))
     assert oracle.faults(slide(), expect=ask, furniture=wrapped, also=both) == []
     # only the marking asked for: the source is then not judged
     ask = dataclasses.replace(ASK, marking=MARKING)
@@ -1853,22 +1858,27 @@ def test_a_deck_slides_header_is_judged_against_the_edge_its_deck_states() -> No
     (fault,) = oracle.faults(lay, expect=ASK)
     assert (fault.kind, fault.where) == ("header_short_of_edge", "subtitle")
     assert "which still fits the 825.6-pt zone (to x 839.6)" in fault.detail
-    # a title that needs the whole width IS forced to break at the deck's edge: 73 letters are
-    # 834 pt at 15 pt in the wider face — inside the page's 930-pt zone, past the deck's 825.6
-    title = "Program review of the " + "integrated " * 4 + "schedule"
-    long = dataclasses.replace(ASK, title=title)
-    lay = slide()
+    # a title that needs more than the deck's zone IS forced to break there: 118 letters are
+    # 896 pt at 15 pt in the wider face — inside the page's 930-pt zone, past the deck's 825.6
+    title = "Program review of the " + "integrated " * 8 + "schedule"
+    head = title.rsplit(" ", 1)[0]
     assert oracle._fits(title, 15.0, oracle.TITLE_SET, 930.0)
     assert not oracle._fits(title, 15.0, oracle.TITLE_SET, 825.6)
-    head = title.rsplit(" ", 1)[0]
-    lay.update(title=title, title_lines=[head, "schedule"], title_pt=11.0, title_y=20.0, sub_y=44.0)
-    lay["deck_marks"][1]["y"] = 44.0
-    assert not oracle._fits(title, 11.0, oracle.TITLE_SET, 825.6 - 250.0)
-    seen = oracle.faults(lay, expect=long)
-    assert [f.kind for f in seen] == ["header_short_of_edge"]  # at 11 pt one line holds it all
-    lay.update(title_lines=[title], title_pt=15.0, title_y=24.0, sub_y=35.0)
-    lay["deck_marks"][1]["y"] = 35.0
-    assert [f.kind for f in oracle.faults(lay, expect=long)] == ["text_on_text"]  # into the tag
+    assert oracle._fits(head, 15.0, oracle.TITLE_SET, 825.6)
+    long = dataclasses.replace(ASK, title=title)
+    lay = slide()
+    lay.update(title=title, title_lines=[head, "schedule"], title_y=14.0, sub_y=46.0)
+    assert oracle.faults(lay, expect=long) == []
+    # ... and the same break on a slide with NO marks (a one-slide deck) is nobody's: the page's
+    # own zone holds the whole title on a line
+    alone = copy.deepcopy(lay)
+    alone["deck_marks"] = []
+    (fault,) = oracle.faults(alone, expect=dataclasses.replace(long, header_x1=None))
+    assert (fault.kind, fault.where) == ("header_short_of_edge", "title")
+    assert "breaks before 'schedule', which still fits the 930.0-pt zone" in fault.detail
+    # a header line that REACHES a mark is text on text
+    lay.update(title_lines=[title], title_y=24.0, sub_y=35.0)
+    assert [f.kind for f in oracle.faults(lay, expect=long)] == ["text_on_text"]
 
 
 def test_a_deck_mark_and_a_key_line_are_texts_of_the_slide() -> None:
@@ -2015,7 +2025,8 @@ def test_the_deck_oracle_shares_no_code_with_the_layout_it_judges() -> None:
 def test_the_oracles_copies_of_the_contracts_numbers() -> None:
     """The ladder, the pitch, a band's furniture and the deck's words are this module's own
     copies, written from the contract. Where the layout already states one, it is pinned."""
-    assert decks.LADDER == tuple(7.0 + 0.5 * i for i in range(15)) and decks.LADDER[-1] == 14.0
+    assert tuple(7.0 + 0.5 * i for i in range(15)) == decks.LADDER
+    assert decks.LADDER[-1] == 14.0
     assert decks.PITCH_F == 1.5 and (decks.LANE_PAD, decks.LANE_GAP) == (2.5, 2.0)
     assert decks.COLUMNS is oracle.NAME_COLUMNS
     assert oracle.NAME_COLUMNS == product_layout.GUTTERS
