@@ -445,6 +445,31 @@ def test_stack_of_counts_the_rows_no_two_of_which_can_share_a_row() -> None:
     assert pop.rows_between(mixed, 0, 2) == 0, "nothing stands between neighbouring swimlanes"
 
 
+def test_a_named_link_the_action_refuses_is_never_passed_over() -> None:
+    """A case NAMES its links, and each is made through the page's own action — which may
+    refuse one (an item linked to itself, a link drawn twice, a loop). A refused link would
+    leave the case without the thing it was added for, so the session is not built at all."""
+    day = dt.date(2026, 3, 1)
+    rows = tuple(
+        (str(i), "A", f"Task {i}", day, day + dt.timedelta(days=9 + i), "") for i in (1, 2, 3)
+    )
+
+    def case(*pairs: tuple[int, int, str]) -> pop.Case:
+        return pop.Case("named", "timeline", (), day, ("named.xlsx",), rows, link_pairs=pairs)
+
+    taken = pop.session(case((0, 1, "FS"), (1, 2, "SS")))
+    assert [
+        (ln.pred_label.split(" (")[0], ln.succ_label.split(" (")[0], ln.kind)
+        for ln in taken.onepager_links
+    ] == [
+        ("A \u00b7 Task 1", "A \u00b7 Task 2", "FS"),
+        ("A \u00b7 Task 2", "A \u00b7 Task 3", "SS"),
+    ]
+    for refused in (((0, 0, "FS"),), ((0, 1, "FS"), (0, 1, "FS")), ((0, 1, "FS"), (1, 0, "FS"))):
+        with pytest.raises(AssertionError, match="named"):
+            pop.session(case(*refused))
+
+
 @pytest.mark.parametrize("case", pop.appended("tall"), ids=lambda c: c.ident)
 def test_a_tall_case_has_a_swimlane_of_more_rows_than_a_slide_holds(
     appended_slides: dict[str, dict[str, Any]], case: pop.Case
@@ -609,6 +634,12 @@ def test_a_links_case_has_links_whose_ends_no_one_slide_can_hold(case: pop.Case)
     st = pop.session(case)
     made = pop.asked_links(case, st)
     assert len(made) == len(case.link_pairs) + case.links >= 6
+    # each NAMED link joins the two rows the case names: the session's record of it carries
+    # both ends' own names (found by name here, by sheet row when it was made)
+    record = st.onepager_compare_links if case.kind == "compare" else st.onepager_links
+    for link, (a, b, kind) in zip(record[case.links :], case.link_pairs, strict=True):
+        assert link.kind == kind and case.rows[a][2] in link.pred_label, (a, link.pred_label)
+        assert case.rows[b][2] in link.succ_label, (b, link.succ_label)
     if case.traits[1].startswith("in-split"):
         (stack,) = _stacks(case).values()
         assert stack == 100 > pop.ROWS_A_SLIDE["11x17"] and len(set(made)) == len(made)

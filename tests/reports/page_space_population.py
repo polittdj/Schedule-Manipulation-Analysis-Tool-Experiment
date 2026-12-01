@@ -524,7 +524,9 @@ def expect(case: Case, st: Any, page: str = DEFAULT_PAGE) -> Expect:
     from what the product read back — on the ``page`` that was asked for (a name of the
     oracle's ``PAGES``; never read back from the layout). On a pair: every current row, and
     every prior row the current list no longer has (by Unique ID when the template carries one,
-    else by swimlane and name — the product's own identity for a list without ids)."""
+    else by swimlane and name — the product's own identity for a list without ids). Since
+    ADR-0546 it states the case's RISKS and the session's logic LINKS as well: a slide that
+    lost one is ``risk_missing`` / ``link_missing``, where the oracle used to be blind."""
     items, title = asked_rows(case), asked_title(case, st)
     lanes = tuple(lane for lane, _n in items)
     return Expect(

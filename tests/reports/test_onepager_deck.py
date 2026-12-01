@@ -3212,6 +3212,7 @@ def test_the_deck_adapter_sets_the_page_size_and_calls_the_pages_own_seam_and_no
     first = pop.deck(timeline_case, "11x17")
     assert pop.deck(timeline_case, "11x17") is first and len(calls) == 5
     assert pop.deck(timeline_case) is pop.deck(timeline_case, "16x9") and len(calls) == 6
+    assert pop.deck(timeline_case) is not first, "per page size: 16:9 is another build"
     assert pop.deck(compare_case, "11x17") is not first and len(calls) == 7
     pop._deck.cache_clear()
 
@@ -3220,12 +3221,16 @@ def test_a_decks_expectation_is_its_cases_own_rows_risks_links_and_change_log() 
     """What a Compare deck is asked: every current row, then the prior rows the list no
     longer has; the session's links; and the WHOLE comparison's change log and counts — the
     comparison engine's records, read before any layout exists."""
-    case = next(c for c in pop.compare_cases() if c.links and len(c.rows) >= 30)
+
+    def removed(c: pop.Case) -> list[tuple[str, str]]:
+        have = {uid for uid, *_rest in c.rows}
+        return [(lane, name) for uid, lane, name, *_rest in c.prior if uid not in have]
+
+    case = next(c for c in pop.compare_cases() if c.links and len(removed(c)) >= 2)
     st = pop.session(case)
     ask = pop.deck_expect(case, st, "11x17")
     assert ask.page == "11x17" and ask.title == pop.page_compare.onepager_compare_title(st)
-    have = {uid for uid, *_rest in case.rows}
-    gone = [(lane, name) for uid, lane, name, *_rest in case.prior if uid not in have]
+    gone = removed(case)
     assert ask.rows == (*((lane, name) for _uid, lane, name, *_rest in case.rows), *gone)
     assert ask.links == tuple((ln.pred, ln.succ, ln.kind) for ln in st.onepager_compare_links)
     assert ask.changes is not None and len(ask.changes) >= 10
@@ -3422,6 +3427,18 @@ def test_the_hand_built_decks_are_owed_by_no_stage_and_their_facts_are_read_off_
     }
     line = judge_deck(pop.timeline_cases()[0], PAGE, timeline(), TIMELINE_ASK)
     assert line.owed == {} and (line.facts["lists"], line.facts["logs"]) == (2, 0)
+    # a break BETWEEN swimlanes is no split; a chip that wraps and a year left bare are counted
+    apart = deck_facts(build(next_fit(6.0), label=6.0))
+    # ... four slides (three of the list, one of the change log): a tag each, two notes a break
+    assert (apart["lists"], apart["logs"], apart["splits"]) == (3, 1, 0)
+    assert apart["marks"] == apart["slides"] + 2 * (apart["lists"] - 1) == 8
+    other = clean()
+    chip = next(e for e in other["slides"][0]["legend"] if e["kind"] == "lane")
+    chip["lines"] = chip["label"].split()
+    other["slides"][0]["years"][0]["label_x"] = None
+    del other["other_page"]
+    seen = deck_facts(other)
+    assert (seen["wrapped chips"], seen["bare years"], seen["other_page"]) == (1, 1, _UNSAID)
     assert {s for owed in OWED_BY.values() for s, _name in owed[1]} == {
         "S2b",
         "S2c",
@@ -3617,6 +3634,25 @@ STATED: dict[tuple[str, str], tuple[int, float | None]] = {
     ("11x17", "timeline-A01-tall-stack-40"): (1, None),
     ("11x17", "timeline-A10-half-3x20"): (1, None),
 }
+
+
+def test_the_11x17_page_has_subjects_of_its_own() -> None:
+    """A12: the 11 x 17 page is not the 16:9 tests run again on a larger sheet. Its known
+    answers are of lists built for ITS numbers — 63 rows (the last swimlane that fits a page
+    whole), 64 (the first that is split there), 33-row swimlanes (no two share a page) — and
+    of the lists that are a deck on 16:9 and ONE page on 11 x 17."""
+    own = set(KNOWN["11x17"]) - set(KNOWN["16x9"])
+    assert {pop.named(i).traits[1] for i in own} == {"stack-63", "stack-64", "stack-200", "3x33"}
+    small, large = 421.5, 421.5 + 252.0
+    assert _next_fit([63], large, 7.0) == [[63]] and len(_next_fit([64], large, 7.0)) == 2
+    assert _known([33, 33, 33], large)[0] == 3 and _next_fit([33, 33], large, 7.0) == [[33], [33]]
+    for stacks in ([40], [20, 20, 20]):
+        assert _known(stacks, small)[0] > 1 and _next_fit(stacks, large, 7.0) == [stacks]
+    # links: 70 stacked rows between two ends are more than a page holds, 45 are not
+    assert {c.traits[1] for c in pop.appended("links")} >= {"cross-45", "cross-70"}
+    assert 45 < pop.ROWS_A_SLIDE["11x17"] == 63 < 70
+    # years: 40 fit an 11 x 17 Compare and 60 do not (measured in the page-space module)
+    assert {c.traits[1] for c in pop.appended("years", "compare")} == {"40", "60"}
 
 
 @pytest.mark.parametrize(
@@ -3997,5 +4033,6 @@ def test_no_slide_of_any_deck_of_the_population_has_a_fault_of_any_kind(
 def test_the_count_is_minimal_with_every_rule_switched_on(s2i: str, kind: str) -> None:
     """[S2i — the last] D2 with nothing filtered: a pinned deck is a plan only when NO rule of
     either oracle names it."""
+    assert _swept(kind), "no deck of the run paginates: nothing to sweep"
     hits = _minimal(kind, plans_only=False)
     assert not hits, _deck_report(hits, len(_swept(kind)))

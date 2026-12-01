@@ -88,3 +88,69 @@ No file under `src/` is edited by this stage.
   * `test_each_layout_stage_has_one_skip_line_and_deleting_it_leaves_a_module_that_compiles`.
   First runs: 3 of MY hand expectations were wrong and the code right (a twin I took for a Compare deck is a
   Timeline's - its planner is S2b; the clean deck has 2 two-line names and 1 year band, not 1 and 2).
+- 23:27-23:30 RED FIRST for the population's deck tests, on the PRISTINE tree. No layout draws a deck, so the "state
+  where the claims are false" is: scratch tree `build23/S0c/tree_gates` = pristine `src` (git archive 88fd0cf8) + this
+  stage's instruments with ALL EIGHT skip lines deleted (`probes/mk_tree.sh tree_gates --gates-open`; the module still
+  passes `ruff format --check` and `ruff check` with the lines gone), under `probes/s0c_shim.py` - a SCRATCH-ONLY
+  stand-in for the two deck seams: the page's "deck" is the ONE slide 2.2 lays out, dressed as a one-slide deck
+  (11 x 17: laid out under S0a's 13-global patch). `cd tree_gates && PYTHONPATH=$PWD/src:<probes> python -m pytest
+  tests/reports/test_onepager_deck.py -p s0c_shim -q` (default sample: 58 Timeline + 49 Compare cases, both pages):
+  **84 failed, 537 passed in 47.2 s** (`out/gates_open_shim_v1.log`). Red BY NAME, per gate:
+  | gate | red tests (ids) | what named 2.2 |
+  |---|---|---|
+  | s2b / s2c | `..._has_a_fault_its_planner_owes` 17 ids | `row_missing`, `rows_too_close`, `text_under_floor[label]` at both pages and both kinds; `[badge]` (Compare); `off_slide` (the 500-W swimlane's legend chip at 2.0 pt: x 121..1017); `text_on_text` (11 x 17) |
+  | | `..._whole_stacks_is_the_deck_the_contracts_arithmetic_gives` 11 of 12 ids | 40 rows: one slide, not two; ... (the 12th, 40 rows on 11 x 17, PASSES: 2.2's fill at 10.03 pt IS the 2.3 slide) |
+  | | `..._decks_of_several_slides_and_swimlanes_split...` 4, `..._says_what_the_other_page_would_take` 2, `..._count_..._is_minimal_over_the_ladder` 2, `test_the_planners_ladder_is_the_contracts` 1, `..._one_character_past_a_limit_is_refused_by_name` 4 | no deck spills; no `LABEL_LADDER`; 2.2 TAKES a 501-character swimlane name and a 1,001-character item / risk name |
+  | s2d | `..._its_names_or_its_legend_owe` 7 ids; `..._two_line_names_and_a_legend_entry_that_must_wrap` 2 | `legend_chip_missing`, `text_under_floor[lane-name]` |
+  | s2e | `..._decks_that_owe_every_mark` 4 (the family's 36 ids are green on one-slide decks: nothing is owed - the "judged something" test is what is red) | no deck of 3 list slides |
+  | s2f | `..._no_slide_can_hold_is_two_stubs...` 3 (the family's 40 ids green: 2.2 draws every link whole on its one slide) | no stub |
+  | s2g | `..._a_year_without_its_label` 4; `..._labels_every_year_where_they_fit...` 5 | `year_label_missing` |
+  | s2h | `..._its_change_log_owes` 8; `..._overflows_ends_the_deck...` 2 | `change_missing`, `counts_not_once`, `change_not_shown`, `text_under_floor[summary]` |
+  | s2i | `..._under_seven_points` 4; `..._has_a_fault_of_any_kind` 4 | tier B on every deck |
+  HOLE FOUND BY THIS RUN: `test_the_count_is_minimal_with_every_rule_switched_on` (S2i) PASSED - with no deck that
+  paginates it swept nothing. It now asserts it had something to sweep, as the S2b / S2c sweep already did.
+- 23:30-23:33 STEP 7 - THE ONE-TIME MEASUREMENT: today's one-slide layouts wrapped as one-slide decks, EVERY case
+  (648 + 47), through this stage's own adapter and bookkeeping (`probes/measure_decks.py <tree> <page>`; pristine src;
+  16:9 in 65.5 s, mean build 0.086 s, slowest 1.22 s `timeline-107`). Decks NAMED / faults, per stage's family:
+  | family: name | first 648 - Timeline | first 648 - Compare | appended - Timeline (28) | appended - Compare (19) |
+  |---|---|---|---|---|
+  | planner: `row_missing` | 18 / 344 | 18 / 337 | 7 / 194 | 2 / 91 |
+  | planner: `rows_too_close` | 50 / 653 | 73 / 931 | 20 / 69 | 7 / 32 |
+  | planner: `text_under_floor[label]` | 120 / 8,027 | 149 / 9,174 | 24 / 1,789 | 14 / 1,239 |
+  | planner: `text_under_floor[badge]` | 0 | 147 / 948 | 0 | 2 / 52 |
+  | planner: `off_slide` | 0 | 0 | 1 / 1 | 1 / 1 |
+  | S2d: `legend_chip_missing` | 19 / 618 | 21 / 641 | 3 / 115 | 1 / 38 |
+  | S2d: `text_under_floor[lane-name]` | 141 / 1,856 | 154 / 2,083 | 22 / 234 | 11 / 107 |
+  | S2g: `year_label_missing` | 3 / 3 | 5 / 5 | 3 / 3 | 2 / 2 |
+  | S2h: `change_missing` | - | 322 / 6,150 | - | 18 / 1,301 |
+  | S2h: `change_not_shown` | - | 324 / 3,454 | - | 19 / 162 |
+  | S2h: `counts_not_once` | - | 324 / 2,672 | - | 19 / 97 |
+  | S2h: `text_under_floor[summary]` | - | 324 / 14,598 | - | 19 / 1,291 |
+  | S2i: `text_under_floor[tier B]` | 324 / 11,196 | 324 / 13,280 | 28 / 868 | 19 / 702 |
+  | a fault of any kind | 324 of 324 | 324 of 324 | 28 of 28 | 19 of 19 |
+  **Rows missing on the first 648: 36 decks (18 + 18), 682 = 344 Timeline rows + 335 Compare rows + 3 Compare risks -
+  the attack's "36 slides, 682 rows" and S0b's count, reproduced through MY adapter.** Every other number of the first
+  648 equals S0b's (labels 269, tags 147 / 948, names 295, chips 40 decks / 1,259, years 8, change lines 324, every
+  text 648 of 648, `rows_too_close` 123 decks / 1,584). No deck rule of S2e or S2f names a ONE-slide deck (no mark is
+  owed; 2.2 draws its links whole) - those two families are seen red on the hand-built twins and by their
+  known-answer tests. The appended 47 add: rows missing on 9 more decks (285 rows).
+  The same on 11 x 17 UNDER S0a's 13-GLOBAL PATCH (a stand-in, not the product; 45.2 s): first 648 - rows missing on
+  **0** decks; labels under 7 pt on 72 + 87 = **159** decks (the contract's D6: "36 -> 0", "269 -> 159" - both
+  reproduced); names under 7 pt 242; `rows_too_close` 36 decks. Appended: rows missing on 2 decks (stack-200 x 2).
+- 23:34 IS THE POPULATION THE SAME ON EVERY SUPPORTED PYTHON? (CI runs 3.11 and 3.13; the new frozen pin and the
+  appended generator would be red there if a stream differed.) `probes/py_versions_digest.py <repo>` - the generator's
+  inputs with only the product's WEB modules stubbed (the other interpreters have no fastapi; the layout modules are
+  std-lib only and real): **3.11.18, 3.12.3 and 3.13.18 give the same three digests** - the 612 first cases that are
+  not template cases `648d03c8f4ff...`, the 47 appended `1ff9ff94fb56...`, the 4 refused `b75213a28764...`.
+  NOT checked there: the 36 template cases (their rows are the product's `TEMPLATE_ROWS`, behind the fastapi import).
+- 23:33-23:38 MUTATION RUN v1 of the population's own tests (`probes/mutants.py <scratch tree> <repo>`: ONE mutation
+  at a time on a scratch copy, one pytest process each; `out/mutants_v1.txt`): **62 mutants, 59 red by test name,
+  3 holes** - closed, none by loosening:
+  1. "a named link made to the wrong row": the mutant died in a FIXTURE (the action refused a self-link), not in the
+     links test -> the links test now checks, by NAME, that each named link joins the two rows the case names (the
+     session's record carries both ends' labels), and a new test proves a refused named link stops the session
+     (`test_a_named_link_the_action_refuses_is_never_passed_over`).
+  2. "the removed rows are not asked for": my expectation test had picked a Compare case with NO removed row (its
+     `removed == 0` assertion was vacuous) -> it now takes a case with two or more.
+  3. "every break is a split": the clean hand-built deck's one break IS a split -> a deck of three whole swimlanes
+     (0 splits), a wrapped chip, a bare year and an unstated `other_page` are now read off twins too.
