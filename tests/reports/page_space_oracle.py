@@ -133,6 +133,47 @@ here are this module's own copies of LODESTAR's stylesheet. ``test_onepager_page
 pins each against ``lodestar_studio.css``: a painter that changes one cannot leave this model
 silently stale. Every OTHER size is the layout's own field, and required.
 
+THE 2.3 SLIDE RULES (ADR-0546, D9 "every slide" — stage S0b; :data:`OPT_IN_KINDS`). The
+operator's ask of 2026-12-01 — nothing is ever omitted because it does not fit, and nothing is
+drawn under 7 pt to make it fit — is six more things a slide can get wrong with every box of
+the rules above apart. Each is FALSE on slides LODESTAR 2.2 draws (measured on the pristine
+population before it was trusted: the counts are in the stage's notes), so each is OFF unless
+the caller asks for it by name — ``faults(layout, also=OPT_IN_KINDS)`` — and the deck's oracle
+(``deck_oracle.py``) asks for all of them on every slide of a deck:
+
+* ``legend_chip_missing`` — every swimlane band of THIS slide has its colour chip in the
+  legend (ruling 5: a slide's legend carries what that slide draws; 2.2 let the chips yield).
+* ``year_label_missing`` — every year of the time scale is labelled. Only ruling 6's tier may
+  leave one bare: where a MIDDLE band is narrower than its own label, every k-th year is
+  labelled — regularly, k the smallest that fits (:data:`YEAR_GAP_MOST`), never none.
+* ``text_under_floor`` — no text painted on the slide is under :data:`FLOOR_PT`, in slide
+  points (ruling 1). ``where`` is the text's ROLE, so the ruling's two tiers are a split of the
+  roles: :data:`FLOOR_TIER_A` (labels, NEW / REMOVED tags, swimlane names, CHANGE SUMMARY
+  lines, and the texts 2.3 itself adds — deck marks, key lines) and every other role (tier B).
+  The sizes of the year labels, the CHANGE SUMMARY head and the data-date caption are the
+  layout's ``year_pt`` / ``sum_head_pt`` / ``caption_pt`` when it states them, else this
+  module's copies of the 2.2 painter's (7, 5.5 and 6): by those they are then judged.
+* ``change_not_shown`` — a CHANGE SUMMARY box says what it shows of its swimlane's change log
+  and points INTO THE DECK for the rest: it states ``head``, ``counts``, ``entries``, ``more``,
+  ``more_slide``, ``more_slide_to`` (the contract's Field contract); its lines are all
+  accounted for; each entry's lines carry its item's whole name and are of a row drawn in the
+  box's own band; a pointer is its LAST line and reads ``+N … on slide m``; and no line points
+  at "the change log" (2.2's ``+N more in the change log`` left the rest in the Excel export).
+* ``word_broken_needlessly`` — a word of a swimlane's name is broken across lines only when
+  it is wider than the WIDEST name column's line at the floor (:data:`NAME_COLUMNS`, 7 pt, in
+  every face a painter sets a name in): a word that fits there was broken for rows, not need.
+* ``marking_missing`` — the CUI marking stands at the top AND at the foot of the slide, and the
+  source line is on it (Law 1). No layout field carries them: they are the exporters' own
+  furniture, so the rule judges the boxes a painter's proof hands over (``furniture``) against
+  the marking and the source the caller ASKED for (:attr:`Expect.marking`, ``.source``).
+
+WHAT A SLIDE OF A DECK ADDS, read whenever the layout carries it (no 2.2 layout does):
+``deck_marks`` (the slide tag and continuation notes, as placed text — role ``deck-mark``),
+``link_key`` (the stubs' key lines in the legend zone — role ``link-key``; they count toward
+the legend's lowest ink), ``legend[].lines`` (a wrapped legend entry) and ``lanes[].mark``
+(``"(continued)"``: the band's painted lines spell its name and then the mark; the band's
+swimlane is its ``name``, whatever its mark).
+
 FIELDS THE LAYOUT MAY ADD (read with the 2.2 behaviour when absent — none of them is a page
 dimension or a size):
 
@@ -158,6 +199,7 @@ dimension or a size):
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -288,6 +330,33 @@ REQUIRED: tuple[str, ...] = (
 REQUIRED_COMPARE: tuple[str, ...] = ("summary_x0", "summary_x1")
 REQUIRED_DATED: tuple[str, ...] = ("today_label_x", "today_label_y")
 
+# ── the floor, the name columns and the deck's furniture (ADR-0546, D1 / D7 / D9) ─────────────
+
+#: The floor (ruling 1): no text painted on a slide is set under this, in slide points.
+FLOOR_PT = 7.0
+#: Tier A of the floor, by ROLE — what 2.2 steps DOWN to make a list fit (item labels, the NEW /
+#: REMOVED / DUPLICATE NAME tags set at the label's size, swimlane names, CHANGE SUMMARY lines)
+#: and the texts 2.3 itself adds, which have no 2.2 design size to hold (a deck's marks, a
+#: stub's key line). Every other role is tier B: a text at a DESIGN size under 7 pt today.
+FLOOR_TIER_A: tuple[str, ...] = ("label", "badge", "lane-name", "summary", "deck-mark", "link-key")
+#: The name column's candidate right edges (``lane_col_x1``) — this module's COPY, written from
+#: the contract (108 to 210 by 17) and pinned to the layout's ``GUTTERS`` by
+#: ``test_onepager_deck.py``. The layout wraps a name this far inside its cell.
+NAME_COLUMNS: tuple[float, ...] = (108.0, 125.0, 142.0, 159.0, 176.0, 193.0, 210.0)
+NAME_WRAP_INSET = 2.0
+#: The faces a swimlane's name is set in (LODESTAR; the two exporters).
+NAME_FACES: tuple[str, ...] = (om.SANS_600, om.HELVETICA_BOLD)
+#: A legend row's pitch is the legend's size plus this (a wrapped entry's lines stand on rows).
+LEGEND_ROW_GAP = 4.5
+#: The faces a deck mark is set in, at exactly its ``size`` (no export factor): LODESTAR's mono
+#: face, the exporters' Helvetica. A stub's key line is set in the legend's faces.
+MARK_FACES: tuple[str, ...] = (om.MONO, om.HELVETICA)
+#: The most air a year label is asked to keep from the next one before a DENSER labelling is
+#: called possible (``year_label_missing``, ruling 6: "k the smallest that fits").
+YEAR_GAP_MOST = 6.0
+#: How near the page's top and foot a marking strip stands (the exporters set it 1 pt in, 8 tall).
+MARKING_STRIP = 12.0
+
 # ── flags (one constant each, cheap to reverse — the contract's own convention) ───────────────
 
 #: The data-date line through a MONTH or YEAR label is a fault like the line through an item
@@ -331,6 +400,19 @@ FAULT_KINDS: tuple[str, ...] = (
     "legend_not_at_foot",  # R4: the legend is not in the zone at the foot of its page
     "lanes_short_of_caption",  # R5: the swimlanes end short of the data-date caption's strip
     "header_short_of_edge",  # R6: the title / subtitle was fitted to a narrower zone
+    # ── what the ASK carries since 2.3 (ADR-0546, D9): only with ``Expect.risks`` / ``.links`` ──
+    "risk_missing",  # an expected risk is neither drawn as a risk in its swimlane nor named
+    "link_missing",  # an expected link is neither drawn nor explained by a link note
+)
+#: The 2.3 slide rules (ADR-0546, D9 "every slide"; the module docstring). FALSE on slides 2.2
+#: draws, so each is judged only when the caller names it: ``faults(layout, also=...)``.
+OPT_IN_KINDS: tuple[str, ...] = (
+    "legend_chip_missing",  # a swimlane band of the slide has no colour chip in the legend
+    "year_label_missing",  # a year of the time scale carries no label (outside ruling 6's tier)
+    "text_under_floor",  # a text is set under 7 pt; ``where`` is its role (FLOOR_TIER_A / tier B)
+    "change_not_shown",  # a CHANGE SUMMARY box does not say, or point into the deck for, the rest
+    "word_broken_needlessly",  # a name's word is broken although the widest column holds it at 7
+    "marking_missing",  # the CUI marking (top, foot) or the source line is not on the slide
 )
 #: The six rules that tie a zone to the page (R1 to R6, in order).
 PAGE_KINDS: tuple[str, ...] = (
@@ -424,6 +506,19 @@ class Expect:
     #: the page that was asked for, ``(w, h)`` in points — one of :data:`PAGES`. REQUIRED, by
     #: keyword: R1 (``page_not_asked``) holds the layout's own ``w`` x ``h`` to it
     page: tuple[float, float] = field(kw_only=True)
+    #: every risk of the register that must be drawn, as ``(swimlane, name)`` (``risk_missing``)
+    risks: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
+    #: the operator's logic links in the order made, as ``(pred key, succ key, type)`` — each
+    #: is drawn on the slide or explained by one of its link notes (``link_missing``)
+    links: tuple[tuple[str, str, str], ...] = field(default=(), kw_only=True)
+    #: the CUI marking and the source line the caller asked the painter for
+    #: (``marking_missing`` — judged on a painter's furniture; ``""``: that part is not judged)
+    marking: str = field(default="", kw_only=True)
+    source: str = field(default="", kw_only=True)
+    #: for a slide of a DECK: the right edge its header was fitted to, which only the deck can
+    #: state (the room the widest mark of any slide takes — ``deck_oracle`` supplies it).
+    #: ``None``: R6 refuses a slide that carries deck marks
+    header_x1: float | None = field(default=None, kw_only=True)
 
 
 @dataclass
@@ -460,8 +555,31 @@ class Scene:
     #: the subtitle
     header: list[tuple[str, float, list[str], str]] = field(default_factory=list)
     #: how many deck marks the slide carries (``deck_marks``: its slide tag and continuation
-    #: notes — none on a one-slide deck): R6 refuses a header whose zone they narrow
+    #: notes — none on a one-slide deck): R6 refuses a header whose zone they narrow, unless
+    #: the deck states the edge (:attr:`Expect.header_x1`)
     deck_marks: int = 0
+    #: the leftmost ink of those marks on THIS slide (``None``: it carries none)
+    mark_x0: float | None = None
+    # ── what the 2.3 rules read (ADR-0546; see :data:`OPT_IN_KINDS`) ──
+    #: per swimlane index: its mark (``""`` or ``"(continued)"``), painted after its name
+    lane_marks: dict[int, str] = field(default_factory=dict)
+    #: the legend's chips, as painted: ``(label, colour)`` per entry of kind ``lane``
+    chips: list[tuple[str, Any]] = field(default_factory=list)
+    #: the time scale's year bands in order: ``(x0, x1, label, whether it draws its label)``,
+    #: and the size the year labels are set at
+    years: list[tuple[float, float, str, bool]] = field(default_factory=list)
+    year_pt: float = 0.0
+    #: the size the data-date caption is set at (the layout's ``caption_pt``, else 2.2's)
+    caption_pt: float = CAPTION_PT
+    #: the indices of the items that are RISKS, and every item's Unique ID (``""``: none)
+    risks: set[int] = field(default_factory=set)
+    uids: dict[int, str] = field(default_factory=dict)
+    #: the logic links as drawn — ``(pred key, succ key, kind)`` — and the slide's link notes
+    links: list[tuple[str, str, str]] = field(default_factory=list)
+    link_notes: list[str] = field(default_factory=list)
+    #: per summary box: ``(index, the position of its band, its lines, the box itself)`` —
+    #: ``change_not_shown`` reads what the box STATES it shows off the last
+    boxes: list[tuple[int, int, list[str], Any]] = field(default_factory=list)
     #: the data-date line (x, y0, y1) and the spans where the layout says it is broken
     today: tuple[float, float, float] | None = None
     today_gaps: list[tuple[float, float]] = field(default_factory=list)
@@ -485,6 +603,8 @@ class Scene:
     #: (where, reserved width, the box it reserved for) — the layout's own width claims
     reserves: list[tuple[str, float, Box]] = field(default_factory=list)
     legend_lanes: list[str] = field(default_factory=list)
+    #: wrapped legend entries whose lines do not spell their label: (owner, label, lines)
+    legend_cut: list[tuple[str, str, list[str]]] = field(default_factory=list)
     title_lines: list[str] = field(default_factory=list)
     left_off: list[str] = field(default_factory=list)
     #: every string the layout emitted, with where: the ellipsis rule reads these
@@ -557,15 +677,18 @@ class _Builder:
         track: float = 0.0,
         extra: str = "",
         where: str = "",
+        faces: Sequence[str] = (),
     ) -> Box | None:
         """One painted run: ``text`` in ``face`` and, after it, ``extra`` in the mono face (a
-        label's delta or impact run is a ``tspan`` of the same ``<text>``)."""
+        label's delta or impact run is a ``tspan`` of the same ``<text>``). ``faces`` are the
+        OTHER faces a painter sets the run in at the same size: its box is then as wide as the
+        widest of them (a text 2.3 adds is sized for every painter, not for LODESTAR alone)."""
         n = self.count[role]
         self.count[role] += 1
         self.sc.strings.append((where or f"{role}:{n}", text + (f" {extra}" if extra else "")))
         if not text and not extra:
             return None
-        width = om.text_width(text, pt, face, track=track)
+        width = max(om.text_width(text, pt, f, track=track) for f in (face, *faces))
         if extra:
             width += om.text_width(f" {extra}", pt, om.MONO)
         x0 = x - width if anchor == "end" else x - width / 2 if anchor == "middle" else x
@@ -608,6 +731,7 @@ def scene(
     lanes_y1 = b.need("lanes_y1")
     sc.legend_y0 = b.need("legend_y0")
     sc.col_x0, sc.lanes_y1, sc.chart_x1 = col_x0, lanes_y1, b.need("x1")
+    sc.caption_pt = _num(lay, "caption_pt", CAPTION_PT)
     # a Compare is a layout that carries the CHANGE SUMMARY column, by any of its three fields
     summaries = _get(lay, "summaries")
     compare = any(_get(lay, k) is not None for k in ("summaries", *REQUIRED_COMPARE))
@@ -634,22 +758,44 @@ def scene(
         ("title", title_pt, list(sc.title_lines), title),
         ("subtitle", sub_pt, sub_lines, subtitle),
     ]
-    sc.deck_marks = len(_get(lay, "deck_marks") or ())
+    # ── a deck's marks: the slide tag and the continuation notes, as PLACED text ──
+    marks = list(_get(lay, "deck_marks") or ())
+    sc.deck_marks = len(marks)
+    for i, mark in enumerate(marks):
+        pt = b.need("size", of=mark, where=f"deck_marks[{i}].size")
+        x, y = _num(mark, "x", 0.0), _num(mark, "y", 0.0)
+        anchor = str(_get(mark, "anchor", "start") or "start")
+        for j, line in enumerate(str(s) for s in _get(mark, "lines", ()) or ()):
+            box = b.text(
+                "deck-mark",
+                line,
+                x,
+                y + j * LINE_PITCH * pt,
+                pt,
+                MARK_FACES[0],
+                f"mark:{i}",
+                anchor=anchor,
+                faces=MARK_FACES[1:],
+            )
+            if box is not None:
+                sc.mark_x0 = box.x0 if sc.mark_x0 is None else min(sc.mark_x0, box.x0)
 
     # ── the timescale ──
+    sc.year_pt = _num(lay, "year_pt", YEAR_PT)
     for band in _get(lay, "years", ()) or ():
         x0, x1 = _num(band, "x0", 0.0), _num(band, "x1", 0.0)
         sc.scale_x1 = x1 if sc.scale_x1 is None else max(sc.scale_x1, x1)
         at = _get(band, "label_x", _ABSENT)
         if at is _ABSENT:  # a layout from before the field: the painters' own old rule
             at = (x0 + x1) / 2 if x1 - x0 > YEAR_MIN_BAND else None
+        sc.years.append((x0, x1, str(_get(band, "label", "")), at is not None))
         if at is not None:
             b.text(
                 "year",
                 str(_get(band, "label", "")),
                 float(at),
                 year_y0 + YEAR_DY,
-                YEAR_PT,
+                sc.year_pt,
                 om.MONO,
                 "frame",
                 anchor="middle",
@@ -668,7 +814,7 @@ def scene(
             SUM_HEAD,
             x,
             mon_y1 - HEAD_DY,
-            SUM_HEAD_PT,
+            _num(lay, "sum_head_pt", SUM_HEAD_PT),
             om.MONO,
             "frame",
             track=SUM_HEAD_TRACK,
@@ -681,6 +827,7 @@ def scene(
         pt = b.need("name_pt", of=ln, where=f"lanes[{i}].name_pt")
         y0, y1 = _num(ln, "y0", 0.0), _num(ln, "y1", 0.0)
         sc.operator_strings.append(name)
+        sc.lane_marks[i] = str(_get(ln, "mark", "") or "")
         sc.lanes.append(
             (i, name, lines, col_x0 + LANE_TEXT_DX, col_x1 - LANE_CELL_INSET, y0, y1, pt)
         )
@@ -694,6 +841,7 @@ def scene(
         x0, x1 = _num(s, "x0", 0.0), _num(s, "x1", 0.0)
         y0, y1 = _num(s, "y0", 0.0), _num(s, "y1", 0.0)
         sc.summaries.append((i, x0, x1, y0, y1))
+        sc.boxes.append((i, int(_num(s, "lane", -1.0)), lines, s))
         top = (y0 + y1) / 2 - (len(lines) - 1) * SUMMARY_PITCH * pt / 2
         for j, line in enumerate(lines):
             baseline = top + j * SUMMARY_PITCH * pt + BASELINE_F * pt
@@ -707,6 +855,9 @@ def scene(
         sc.row_y[owner] = y
         name, risk = str(_get(p, "name", "")), _get(p, "kind", "item") == "risk"
         sc.operator_strings.append(name)
+        sc.uids[i] = str(_get(p, "uid", "") or "")
+        if risk:
+            sc.risks.add(i)
         bar: tuple[float, float] | None = None
         gx0 = _get(p, "ghost_x0")
         if gx0 is not None:
@@ -777,8 +928,12 @@ def scene(
                 sc.reserves.append((f"{owner} badge_w", bw - 2 * BADGE_PAD, box))
 
     # ── the logic links (reported, never failed: flag F5) ──
+    sc.link_notes = [str(n) for n in _get(lay, "link_notes", ()) or ()]
     for i, ln in enumerate(_get(lay, "links", ()) or ()):
         owner = f"link:{i}"
+        sc.links.append(
+            (str(_get(ln, "pred", "")), str(_get(ln, "succ", "")), str(_get(ln, "kind", "")))
+        )
         pts = [(float(a), float(c)) for a, c in _get(ln, "shaft", ()) or ()]
         for (xa, ya), (xb, yb) in pairwise(pts):
             half = SHAFT_W / 2
@@ -821,7 +976,7 @@ def scene(
             str(_get(lay, "today_label", "") or ""),
             b.need("today_label_x"),
             b.need("today_label_y"),
-            CAPTION_PT,
+            sc.caption_pt,
             om.MONO,
             "today",
             anchor=str(_get(lay, "today_label_anchor", "start") or "start"),
@@ -855,13 +1010,36 @@ def scene(
             b.glyph(
                 "legend", owner, ex, cy - LEGEND_SYM_H / 2, ex + LEGEND_SYM_W, cy + LEGEND_SYM_H / 2
             )
-        box = b.text("legend", label, ex + LEGEND_TEXT_DX, ey, legend_pt, om.SANS_400, owner)
+        wrapped = [str(v) for v in _get(e, "lines", ()) or ()]
+        for j, line in enumerate(wrapped or [label]):
+            # a wrapped entry's lines stand on the legend's own rows, one row pitch apart
+            y = ey + j * (legend_pt + LEGEND_ROW_GAP)
+            box = b.text("legend", line, ex + LEGEND_TEXT_DX, y, legend_pt, om.SANS_400, owner)
+            if box is not None and not wrapped and _get(e, "w") is not None:
+                sc.reserves.append((f"{owner} w", _num(e, "w", 0.0) - LEGEND_TEXT_DX, box))
+        if wrapped and not segmentation(label, wrapped)[0]:
+            sc.legend_cut.append((owner, label, wrapped))
         if _get(e, "kind") == "lane":
             sc.legend_lanes.append(label)
-        if box is not None and _get(e, "w") is not None:
-            sc.reserves.append((f"{owner} w", _num(e, "w", 0.0) - LEGEND_TEXT_DX, box))
+            sc.chips.append((label, _get(e, "color")))
+    for i, key in enumerate(_get(lay, "link_key", ()) or ()):
+        pt = b.need("size", of=key, where=f"link_key[{i}].size")
+        x, y = _num(key, "x", 0.0), _num(key, "y", 0.0)
+        for j, line in enumerate(str(v) for v in _get(key, "lines", ()) or ()):
+            b.text(
+                "link-key",
+                line,
+                x,
+                y + j * LINE_PITCH * pt,
+                pt,
+                LABEL_FACES[0],
+                f"key:{i}",
+                faces=LABEL_FACES[1:],
+            )
 
-    sc.legend_low = max((t.y1 for t in sc.texts if t.role == "legend"), default=None)
+    # the legend zone's lowest ink: its entries' lines and the stubs' key lines
+    zone = [t.y1 for t in sc.texts if t.role in ("legend", "link-key")]
+    sc.legend_low = max(zone, default=None)
 
     for entry in _get(lay, "left_off", ()) or ():
         named = _get(entry, "name") if not isinstance(entry, str) else None
@@ -981,7 +1159,7 @@ def _sweep(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
             detail = f"{_show(text)} on {shape.kind} of {shape.owner}"
             if text.role == "tag":
                 notes.append(Fault("link_tag_on_glyph", text.owner, detail))
-            elif shape.kind == "rule" and text.role == "legend":
+            elif shape.kind == "rule" and text.role in LEGEND_ROLES:
                 pass  # a legend entry over its own rule has a class of its own: legend_above_rule
             elif shape.kind == "marker":
                 if text.owner != shape.owner:  # its own caption is at the line's other end
@@ -1008,9 +1186,11 @@ def _lane_faults(sc: Scene, out: list[Fault]) -> None:
             by_lane.setdefault(t.owner, []).append(t)
     for i, name, lines, cell_x0, cell_x1, y0, y1, pt in sc.lanes:
         where = f"lane:{i}"
-        whole, broken = segmentation(name, lines)
+        mark = sc.lane_marks.get(i, "")
+        painted = f"{name} {mark}" if mark else name
+        whole, broken = segmentation(painted, lines)
         if not whole:
-            out.append(Fault("lane_name_cut", where, f"{lines!r} is not {name!r}"))
+            out.append(Fault("lane_name_cut", where, f"{lines!r} is not {painted!r}"))
         for word in broken:
             if om.text_width(word, pt, om.SANS_600) <= cell_x1 - cell_x0 + EPS:
                 detail = f"{word!r} fits the {cell_x1 - cell_x0:.1f}-pt cell at {pt:g} pt"
@@ -1062,6 +1242,8 @@ def _string_faults(sc: Scene, out: list[Fault]) -> None:
     for label in sc.legend_lanes:
         if label not in lane_names:
             out.append(Fault("legend_lane_cut", "legend", f"{label!r} is no swimlane's name"))
+    for owner, label, lines in sc.legend_cut:
+        out.append(Fault("legend_lane_cut", owner, f"the lines {lines!r} are not {label!r}"))
     for i, name, _lane, painted, _inside, _bar in sc.items:
         if _squash(name) not in _squash(painted):
             out.append(Fault("label_cut", f"item:{i}", f"{painted!r} does not carry {name!r}"))
@@ -1106,6 +1288,8 @@ def _today_faults(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
 ITEM_KINDS = ("bar", "diamond", "triangle")
 #: The faces an item's label is set in: IBM Plex Sans 400 (LODESTAR) and Helvetica (the PDF).
 LABEL_FACES = (om.SANS_400, om.HELVETICA)
+#: The roles of the texts that stand in the legend's zone, under its rule.
+LEGEND_ROLES = ("legend", "link-key")
 
 
 def _gap(a0: float, a1: float, b0: float, b1: float) -> float:
@@ -1224,17 +1408,21 @@ def _line_starts(whole: str, lines: Sequence[str]) -> list[int] | None:
     return starts if at == len(text) else None
 
 
-def _header_faults(sc: Scene, out: list[Fault]) -> None:
+def _header_faults(sc: Scene, out: list[Fault], header_x1: float | None = None) -> None:
     """R6: the title and the subtitle were fitted to THIS page's header zone — from the name
     column's left edge to the content's right edge. See the module docstring for what a slide
-    of a deck adds (its marks reserve room this rule does not know)."""
-    width = sc.w - PAGE_RIGHT - sc.col_x0
+    of a deck adds: its marks reserve room this rule does not know, so the slide is refused
+    unless its DECK states the edge the header was fitted to (``header_x1``)."""
+    edge = sc.w - PAGE_RIGHT
     if sc.deck_marks:
-        detail = f"the slide carries {sc.deck_marks} deck mark(s): they reserve room at the"
-        detail += " header's right edge that only its DECK can state (the widest form on any"
-        detail += " slide), so this header is refused, not judged against the whole width"
-        out.append(Fault("header_short_of_edge", "deck_marks", detail))
-        return
+        if header_x1 is None:
+            detail = f"the slide carries {sc.deck_marks} deck mark(s): they reserve room at the"
+            detail += " header's right edge that only its DECK can state (the widest form on any"
+            detail += " slide), so this header is refused, not judged against the whole width"
+            out.append(Fault("header_short_of_edge", "deck_marks", detail))
+            return
+        edge = min(edge, header_x1)
+    width = edge - sc.col_x0
     for role, pt, lines, whole in sc.header:
         faces = TITLE_SET if role == "title" else SUB_SET
         text = " ".join(whole.split())
@@ -1258,7 +1446,7 @@ def _header_faults(sc: Scene, out: list[Fault]) -> None:
                     out.append(Fault("header_short_of_edge", role, f"{detail}: {lines!r}"))
             elif _fits(f"{line} {word}", pt, faces, width):
                 detail = f"line {j + 1} {line!r} breaks before {word!r}, which still fits the"
-                detail += f" {width:.1f}-pt zone (to x {sc.w - PAGE_RIGHT:.1f}) at {pt:g} pt"
+                detail += f" {width:.1f}-pt zone (to x {edge:.1f}) at {pt:g} pt"
                 out.append(Fault("header_short_of_edge", role, detail))
         if role == "title" and len(lines) == 1 and pt < TITLE_FULL_PT - EPS:
             larger = min(TITLE_FULL_PT, pt + HEADER_SLACK_PT)
@@ -1267,7 +1455,7 @@ def _header_faults(sc: Scene, out: list[Fault]) -> None:
                 out.append(Fault("header_short_of_edge", role, f"{detail} {larger:g} pt"))
 
 
-def _page_faults(sc: Scene, out: list[Fault]) -> None:
+def _page_faults(sc: Scene, out: list[Fault], header_x1: float | None = None) -> None:
     """R2 to R6 of the module docstring: every zone is on the page the layout says it is on.
     They read the layout's own fields, as :func:`scene` kept them — never a measured box."""
     right = sc.w - PAGE_RIGHT
@@ -1302,12 +1490,195 @@ def _page_faults(sc: Scene, out: list[Fault]) -> None:
         # a rule ABOVE its place is a legend grown upward: its last line then ends AT the floor
         detail = f"the legend's rule is {sc.legend_y0:.1f}, above its place, and {said}: {page}"
         out.append(Fault("legend_not_at_foot", "legend", detail))
-    strip, most = sc.legend_y0 - sc.lanes_y1, CAPTION_PT + CAPTION_AIR
+    strip, most = sc.legend_y0 - sc.lanes_y1, sc.caption_pt + CAPTION_AIR
     if strip > most + EPS:
         detail = f"the swimlanes end {sc.lanes_y1:.1f}, {strip:.1f} pt above the legend's rule"
         detail += f" ({sc.legend_y0:.1f}): the caption's strip is at most {most:g} pt"
         out.append(Fault("lanes_short_of_caption", "lanes", detail))
-    _header_faults(sc, out)
+    _header_faults(sc, out, header_x1)
+
+
+# ── the 2.3 slide rules (ADR-0546, D9): judged only when the caller names them ───────────────
+
+#: What a CHANGE SUMMARY box STATES about its swimlane's change log (the Field contract).
+BOX_FIELDS: tuple[str, ...] = ("head", "counts", "entries", "more", "more_slide", "more_slide_to")
+#: 2.2's pointer, which left the rest in the Excel export, and 2.3's, which names a slide.
+_OLD_POINTER = "in the change log"
+_POINTER = re.compile(r"\+(\d+)(?: more)? on slides? (\d+)(?:\s*[\u2013-]\s*(\d+))?$")
+
+
+def _chip_faults(sc: Scene, out: list[Fault]) -> None:
+    """``legend_chip_missing``: one colour chip in the legend per band of THIS slide."""
+    have = Counter(label for label, _color in sc.chips)
+    said = f"{len(sc.chips)} chip(s)" if sc.chips else "no chip at all"
+    for i, name, *_rest in sc.lanes:
+        if not have[name]:
+            detail = f"the swimlane {name!r} has no chip in the legend, which carries {said}"
+            out.append(Fault("legend_chip_missing", f"lane:{i}", detail))
+
+
+def _year_faults(sc: Scene, out: list[Fault]) -> None:
+    """``year_label_missing``: every year labelled; where a MIDDLE band is narrower than its
+    own label (ruling 6), every k-th year — regularly, k the smallest that fits, never none."""
+    bands = sc.years
+    bare = [i for i, band in enumerate(bands) if not band[3]]
+    if not bare:
+        return
+
+    def need(label: str) -> float:
+        return om.text_width(label, sc.year_pt, om.MONO, track=YEAR_TRACK)
+
+    middle = bands[1:-1]
+    if not any(x1 - x0 < need(label) - EPS for x0, x1, label, _shown in middle):
+        for i in bare:
+            x0, x1, label, _shown = bands[i]
+            which = "an edge band" if i in (0, len(bands) - 1) else "a middle band"
+            detail = f"the year {label!r} ({which}, x {x0:.1f}..{x1:.1f}, {x1 - x0:.1f} pt wide)"
+            detail += " draws no label, and no middle band is narrower than its own"
+            out.append(Fault("year_label_missing", f"year:{i}", detail))
+        return
+    shown = [i for i, band in enumerate(bands) if band[3]]
+    if not shown:
+        detail = f"none of the {len(bands)} years is labelled: every k-th is, never none"
+        out.append(Fault("year_label_missing", "years", detail))
+        return
+    steps = sorted({b - a for a, b in pairwise(shown)})
+    if len(steps) > 1:
+        detail = f"the labelled years stand {steps} bands apart: every k-th year is ONE step"
+        out.append(Fault("year_label_missing", "years", detail))
+    k = max(shown[0] + 1, len(bands) - shown[-1], *steps)
+    width = min(x1 - x0 for x0, x1, _label, _shown in middle)
+    widest = max(need(label) for _x0, _x1, label, _shown in bands)
+    if k > 1 and (k - 1) * width >= widest + YEAR_GAP_MOST - EPS:
+        detail = f"one year in {k} is labelled; a {widest:.1f}-pt label fits {k - 1} band(s) of"
+        detail += f" {width:.1f} pt with {YEAR_GAP_MOST:g} pt to spare: k is not the smallest"
+        out.append(Fault("year_label_missing", "years", detail))
+
+
+def _floor_faults(sc: Scene, out: list[Fault]) -> None:
+    """``text_under_floor``: every text of the scene (a painter's furniture included) at
+    :data:`FLOOR_PT` or more. ``where`` is the text's ROLE — tier A or tier B by it."""
+    for t in sc.texts:
+        if t.pt < FLOOR_PT - 1e-6:
+            detail = f"{_show(t)} is set at {t.pt:g} pt, under the {FLOOR_PT:g}-pt floor"
+            out.append(Fault("text_under_floor", t.role, detail))
+
+
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _change_faults(sc: Scene, out: list[Fault]) -> None:
+    """``change_not_shown``: each CHANGE SUMMARY box says what it shows of its swimlane's
+    change log and points into the deck for the rest (the module docstring; the Field
+    contract). What the box STATES is checked against its own lines — never taken on trust."""
+    kind = "change_not_shown"
+    rows_in: dict[int, list[tuple[str, str]]] = {}
+    for i, name, lane, *_rest in sc.items:
+        rows_in.setdefault(lane, []).append((name, sc.uids.get(i, "")))
+    for i, lane, lines, box in sc.boxes:
+        where = f"summary:{i}"
+        flat = [" ".join(line.split()) for line in lines]
+        for line in flat:
+            if _OLD_POINTER in line.casefold():
+                detail = f"{line!r} points at the change log, not at a slide of the deck"
+                out.append(Fault(kind, where, detail))
+        stated = {name: _get(box, name, _ABSENT) for name in BOX_FIELDS}
+        gone = [name for name, value in stated.items() if value is _ABSENT or value is None]
+        if gone:
+            detail = f"the box does not state {', '.join(gone)}: what it shows of its"
+            out.append(Fault(kind, where, f"{detail} swimlane's change log is not said"))
+            continue
+        head, more = stated["head"], stated["more"]
+        m, m_to = stated["more_slide"], stated["more_slide_to"]
+        entries = list(stated["entries"]) if isinstance(stated["entries"], (list, tuple)) else None
+        sound = all(_is_count(v) for v in (head, more, m, m_to)) and entries is not None
+        sound = sound and isinstance(stated["counts"], bool)
+        shown: list[tuple[str, str, int]] = []
+        for entry in entries or ():
+            n, name = _get(entry, "n"), _get(entry, "name")
+            uid = _get(entry, "uid")
+            sound = sound and _is_count(n) and n >= 1 and isinstance(name, str)
+            sound = sound and isinstance(uid, str)
+            if sound:
+                shown.append((str(uid), str(name), int(n)))
+        if not sound:
+            detail = "what the box states is not the Field contract's (head, more, more_slide,"
+            detail += " more_slide_to: counts; counts: a flag; entries: [{uid, name, n >= 1}])"
+            out.append(Fault(kind, where, detail))
+            continue
+        used = head + sum(n for _u, _name, n in shown) + (1 if more else 0)
+        if used != len(lines):
+            detail = f"its {len(lines)} line(s) are not its head ({head}), its entries"
+            detail += f" ({sum(n for _u, _name, n in shown)}) and its pointer ({1 if more else 0})"
+            out.append(Fault(kind, where, detail))
+            continue
+        at = head
+        for uid, name, n in shown:
+            own = flat[at : at + n]
+            at += n
+            if _squash(name) not in _squash(" ".join(own)):
+                detail = f"the line(s) {own!r} said to show {name!r} do not carry its name"
+                out.append(Fault(kind, where, detail))
+            drawn = rows_in.get(lane, [])
+            if not any(name == row and (not uid or not have or uid == have) for row, have in drawn):
+                detail = f"it shows {name!r} (id {uid!r}), which is no row drawn in its own band"
+                out.append(Fault(kind, where, f"{detail} on this slide"))
+        if more:
+            found = _POINTER.search(flat[-1])
+            got = (
+                None if found is None else (int(found[1]), int(found[2]), int(found[3] or found[2]))
+            )
+            if got != (more, m, m_to) or not 1 <= m <= m_to:
+                span = f"{m}\u2013{m_to}" if m_to != m else f"{m}"
+                detail = f"its last line {flat[-1]!r} is not the pointer it states:"
+                detail += f" +{more} more on slide {span}"
+                out.append(Fault(kind, where, detail))
+        else:
+            if m or m_to or any(_POINTER.search(line) for line in flat):
+                detail = "it states no further entry (more 0) and still names a slide"
+                out.append(Fault(kind, where, f"{detail}: {flat!r}"))
+
+
+def _needless_break_faults(sc: Scene, out: list[Fault]) -> None:
+    """``word_broken_needlessly``: a word of a swimlane's name is broken across lines only
+    when the WIDEST name column's line cannot hold it at the floor, in every face."""
+    for i, name, lines, cell_x0, _cell_x1, _y0, _y1, _pt in sc.lanes:
+        mark = sc.lane_marks.get(i, "")
+        _whole, broken = segmentation(f"{name} {mark}" if mark else name, lines)
+        room = NAME_COLUMNS[-1] - LANE_CELL_INSET - cell_x0 - NAME_WRAP_INSET
+        for word in broken:
+            wide = max(om.text_width(word, FLOOR_PT, face) for face in NAME_FACES)
+            if wide <= room - EPS:
+                detail = f"{word!r} is broken across lines; at {FLOOR_PT:g} pt it is {wide:.1f}"
+                detail += f" pt wide and the widest name column holds {room:.1f}: {lines!r}"
+                out.append(Fault("word_broken_needlessly", f"lane:{i}", detail))
+
+
+def _marking_faults(
+    sc: Scene, expect: Expect | None, furniture: Sequence[Box], out: list[Fault]
+) -> None:
+    """``marking_missing``: the marking that was asked for stands at the top and at the foot of
+    the slide, and the source line is on it — among the boxes a painter's proof handed over."""
+    if expect is None or not (expect.marking or expect.source):
+        raise ValueError("marking_missing needs the marking or the source that was asked for")
+    if expect.marking:
+        want = _squash(expect.marking)
+        strips = [t for t in furniture if want in _squash(t.text)]
+        places = (
+            ("top", any(t.y1 <= MARKING_STRIP + EPS for t in strips)),
+            ("foot", any(t.y0 >= sc.h - MARKING_STRIP - EPS for t in strips)),
+        )
+        for where, found in places:
+            if not found:
+                detail = f"the marking {expect.marking!r} does not stand at the {where} of the"
+                detail += f" slide ({len(strips)} of {len(furniture)} furniture line(s) carry it)"
+                out.append(Fault("marking_missing", where, detail))
+    if expect.source:
+        ordered = sorted(furniture, key=lambda t: (round(t.y0, 1), t.x0))
+        if _squash(expect.source) not in "".join(_squash(t.text) for t in ordered):
+            detail = f"the source line {expect.source!r} is not on the slide"
+            out.append(Fault("marking_missing", "source", detail))
 
 
 def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
@@ -1326,6 +1697,17 @@ def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
             out.append(
                 Fault("item_missing", "expect", f"{name!r} of {lane!r}: not drawn, not named")
             )
+    risks = {
+        (_fold(lane_of.get(lane, "")), name) for i, name, lane, *_r in sc.items if i in sc.risks
+    }
+    for lane, name in expect.risks:
+        if (_fold(lane), name) not in risks and name not in left:
+            detail = f"the risk {name!r} of {lane!r}: not drawn as a risk there, not named"
+            out.append(Fault("risk_missing", "expect", detail))
+    gone = [ln for ln in expect.links if tuple(ln) not in set(sc.links)]
+    if len(gone) > len(sc.link_notes):
+        detail = f"{len(gone)} link(s) are not drawn and {len(sc.link_notes)} note(s) say why:"
+        out.append(Fault("link_missing", "expect", f"{detail} {gone[:3]!r}"))
     if expect.title and not segmentation(expect.title, sc.title_lines)[0]:
         out.append(Fault("title_cut", "title", f"{sc.title_lines!r} is not {expect.title!r}"))
     populated = {lane for _i, _name, lane, *_rest in sc.items}
@@ -1336,11 +1718,22 @@ def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
 
 
 def judge(
-    sc: Scene, *, expect: Expect | None = None, furniture: Iterable[Box] = ()
+    sc: Scene,
+    *,
+    expect: Expect | None = None,
+    furniture: Iterable[Box] = (),
+    also: Iterable[str] = (),
 ) -> tuple[list[Fault], list[Fault]]:
     """``(faults, advisories)`` of a scene. ``furniture`` are texts a painter adds that no
     layout field carries (a deck's source line, read-me and CUI strips): they are held to the
-    slide and to the no-overlap rule like any other text."""
+    slide and to the no-overlap rule like any other text. ``also`` names the 2.3 slide rules
+    to judge as well (:data:`OPT_IN_KINDS` — none by default: they are false on 2.2's slides)."""
+    asked = set(also)
+    if asked - set(OPT_IN_KINDS):
+        raise ValueError(
+            f"not a rule that is asked for by name: {sorted(asked - set(OPT_IN_KINDS))}"
+        )
+    furniture = list(furniture)
     sc = replace(sc, texts=[*sc.texts, *furniture])
     if expect is not None:
         names = (expect.title, *expect.lanes, *(name for _lane, name in expect.items))
@@ -1351,7 +1744,7 @@ def judge(
         if t.x0 < -EPS or t.y0 < -EPS or t.x1 > sc.w + EPS or t.y1 > sc.h + EPS:
             kind = "link_tag_off_slide" if t.role == "tag" else "off_slide"
             (notes if t.role == "tag" else out).append(Fault(kind, t.owner, _show(t)))
-        if t.role == "legend" and t.y0 < sc.legend_y0 - EPS:
+        if t.role in LEGEND_ROLES and t.y0 < sc.legend_y0 - EPS:
             out.append(
                 Fault("legend_above_rule", t.owner, f"{_show(t)} \u2014 rule {sc.legend_y0:.1f}")
             )
@@ -1371,9 +1764,21 @@ def judge(
     _string_faults(sc, out)
     _today_faults(sc, out, notes)
     _whose_label_faults(sc, out)
-    _page_faults(sc, out)
+    _page_faults(sc, out, None if expect is None else expect.header_x1)
     if expect is not None:
         _expect_faults(sc, expect, out)
+    if "legend_chip_missing" in asked:
+        _chip_faults(sc, out)
+    if "year_label_missing" in asked:
+        _year_faults(sc, out)
+    if "text_under_floor" in asked:
+        _floor_faults(sc, out)
+    if "change_not_shown" in asked:
+        _change_faults(sc, out)
+    if "word_broken_needlessly" in asked:
+        _needless_break_faults(sc, out)
+    if "marking_missing" in asked:
+        _marking_faults(sc, expect, furniture, out)
     # the advisory report: links (flag F5), an inside label wider than its bar, short reserves
     plain = [t for t in sc.texts if t.role != "tag"]
     for kind, parts in (("link_shaft_on_text", sc.shafts), ("link_head_on_text", sc.heads)):
@@ -1405,16 +1810,18 @@ def faults(
     expect: Expect | None = None,
     measured: Mapping[tuple[str, int], tuple[float, float]] | None = None,
     furniture: Iterable[Box] = (),
+    also: Iterable[str] = (),
 ) -> list[Fault]:
     """Every page-space fault of a ``Layout`` or ``CompareLayout`` — ``[]`` is the pass. A
     layout that does not emit a required field is ``field_missing``, by field, and nothing
-    else: a slide on no stated page is not judged further."""
+    else: a slide on no stated page is not judged further. ``also``: the 2.3 slide rules to
+    judge as well, by name (:data:`OPT_IN_KINDS`)."""
     try:
         sc = scene(layout, measured)
     except FieldMissing as gone:
         detail = "the layout does not emit it (a finite number): the oracle supplies none"
         return [Fault("field_missing", name, detail) for name in gone.fields]
-    return judge(sc, expect=expect, furniture=furniture)[0]
+    return judge(sc, expect=expect, furniture=furniture, also=also)[0]
 
 
 def advisories(
