@@ -2689,7 +2689,10 @@ def build_layout(
     the subtitle and the legend are fitted (:func:`fit_header`, :func:`legend_zone`), the
     data-date line is broken where it would cross a text (``today_gaps``) — and a list that does
     not fit one slide at the smallest sizes leaves its LAST rows off it, by name (``left_off``,
-    the notes and the subtitle: the risks first, then the items from the end of the sheet)."""
+    the notes and the subtitle: the risks first, then the items from the end of the sheet) —
+    after the legend has given up its swimlane colour chips, when it is they that cost a row
+    (``legend_note``; :func:`settle_capacity`, the one decision both slides share). A year
+    label stands clear of the data-date marker (``years[].label_x``, :func:`year_labels`)."""
     if not items and not risks:
         raise ValueError("nothing to lay out")
     all_items = keyed(items)
@@ -2985,9 +2988,9 @@ def build_layout(
             for p in placed
         ]
         gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
-        # the legend: symbols first, then one chip per swimlane, at the size and in the zone
-        # sized before the rows were (the link entry as drawn is never longer than the one the
-        # zone was sized for)
+        # the legend: symbols first, then one chip per swimlane — none when the chips gave way
+        # (:func:`settle_capacity`) — at the size and in the zone sized before the rows were (the
+        # link entry as drawn is never longer than the one the zone was sized for)
         link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
         entries = [*sc.head, *link_entry, *sc.chips]
         said = left_off_subtitle(subtitle, len(gone))
