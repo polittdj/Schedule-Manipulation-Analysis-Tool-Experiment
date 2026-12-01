@@ -1655,30 +1655,31 @@ def _needless_break_faults(sc: Scene, out: list[Fault]) -> None:
                 out.append(Fault("word_broken_needlessly", f"lane:{i}", detail))
 
 
-def _marking_faults(
-    sc: Scene, expect: Expect | None, furniture: Sequence[Box], out: list[Fault]
-) -> None:
-    """``marking_missing``: the marking that was asked for stands at the top and at the foot of
-    the slide, and the source line is on it — among the boxes a painter's proof handed over."""
-    if expect is None or not (expect.marking or expect.source):
-        raise ValueError("marking_missing needs the marking or the source that was asked for")
-    if expect.marking:
-        want = _squash(expect.marking)
+def marking_faults(
+    h: float, furniture: Sequence[Box], *, marking: str = "", source: str = ""
+) -> list[Fault]:
+    """``marking_missing`` on ONE painted slide or page ``h`` tall: the ``marking`` that was
+    asked for stands at its top AND at its foot, and the ``source`` line is on it — among the
+    boxes a painter's proof handed over (``furniture``). An empty ask is not judged."""
+    out: list[Fault] = []
+    if marking:
+        want = _squash(marking)
         strips = [t for t in furniture if want in _squash(t.text)]
         places = (
             ("top", any(t.y1 <= MARKING_STRIP + EPS for t in strips)),
-            ("foot", any(t.y0 >= sc.h - MARKING_STRIP - EPS for t in strips)),
+            ("foot", any(t.y0 >= h - MARKING_STRIP - EPS for t in strips)),
         )
         for where, found in places:
             if not found:
-                detail = f"the marking {expect.marking!r} does not stand at the {where} of the"
-                detail += f" slide ({len(strips)} of {len(furniture)} furniture line(s) carry it)"
+                detail = f"the marking {marking!r} does not stand at the {where} of the slide"
+                detail += f" ({len(strips)} of {len(furniture)} furniture line(s) carry it)"
                 out.append(Fault("marking_missing", where, detail))
-    if expect.source:
+    if source:
         ordered = sorted(furniture, key=lambda t: (round(t.y0, 1), t.x0))
-        if _squash(expect.source) not in "".join(_squash(t.text) for t in ordered):
-            detail = f"the source line {expect.source!r} is not on the slide"
+        if _squash(source) not in "".join(_squash(t.text) for t in ordered):
+            detail = f"the source line {source!r} is not on the slide"
             out.append(Fault("marking_missing", "source", detail))
+    return out
 
 
 def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
@@ -1778,7 +1779,9 @@ def judge(
     if "word_broken_needlessly" in asked:
         _needless_break_faults(sc, out)
     if "marking_missing" in asked:
-        _marking_faults(sc, expect, furniture, out)
+        if expect is None or not (expect.marking or expect.source):
+            raise ValueError("marking_missing needs the marking or the source that was asked for")
+        out += marking_faults(sc.h, furniture, marking=expect.marking, source=expect.source)
     # the advisory report: links (flag F5), an inside label wider than its bar, short reserves
     plain = [t for t in sc.texts if t.role != "tag"]
     for kind, parts in (("link_shaft_on_text", sc.shafts), ("link_head_on_text", sc.heads)):
