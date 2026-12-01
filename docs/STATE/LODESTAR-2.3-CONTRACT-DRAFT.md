@@ -964,3 +964,88 @@ are reversed by this unit; F1, F2, F3 and F5 stand.
 9. **The prototypes are in a scratch directory** that a restart clears: `apply_proto.py` (the deck),
    `prototype_page.py` (the page), `proto23.py` (n slides), `proto_log.py` (the change-log table). A stage
    that finds one gone builds from this contract, which is why the numbers are here.
+
+## RULINGS (the lead's, 2026-12-01 — these OVERRIDE everything above them)
+
+The lead read the whole of the amendments above before ruling. A stage reads this section FIRST. Where a
+ruling is the operator's to reverse it says so, and a reversal is recorded HERE, dated, before the stage it
+binds starts — a stage never takes a ruling from anywhere else.
+
+1. **Text at a design size under 7 pt — (a) RAISE.** Every text painted on a slide is 7 pt or more, in slide
+   points: the legend, the subtitle, the month and year labels, the data-date caption, the CHANGE SUMMARY
+   header, the link tag, LODESTAR's legend "NEW", the marking strips, the source line and the read-me. Why: the
+   operator named 7 pt the smallest readable size; an exception list of eight smaller texts contradicts it.
+   Built LAST among the layout stages (S2i), after the deck is proven at the held sizes. If S2i does not
+   close, the LEAD (not the stage) decides whether 2.3 ships with the design sizes HELD (never stepped down)
+   and the raise as ADR-0546's first open item. The oracle's `text_under_floor` therefore has two tiers: A —
+   labels, tags, swimlane names, change lines (its skip lines deleted by S2b–S2h); B — every text (its skip
+   line deleted by S2i).
+2. **The record's format — II.** Format 3 exactly when `page_size` is not the default; the reader takes 1, 2
+   and 3. A 16:9 record stays byte-equal to 2.2's.
+3. **The 11 x 17 page — (a).** The 16:9 furniture and margins on a 1224 x 792 pt sheet; sizes are slide
+   points. Print-safe margins are NOT built; whether the marking strips print at 100 % on 11 x 17 paper is
+   UNVERIFIED until the operator prints one (ruling 8).
+4. **One indivisible unit taller than a slide — (a) refuse by name.** The intake (both programs, and a
+   restore) refuses a list in which a swimlane name is longer than **500 characters** or an item name (task,
+   milestone, risk) is longer than **1,000 characters**: the message names the sheet, the cell, the length
+   and the limit, and nothing is cut. S2b PROVES the limits with worst-case twins — a list AT both limits
+   (the widest glyphs; one unbroken word) plans with 0 faults on the 16:9 Compare page, a split included. If
+   that proof fails the stage may LOWER a limit to a round number that passes, and says so in its hand-over;
+   it never raises one. Past the limits no second sizing path exists.
+5. **A slide's legend — (a) what THAT slide draws:** the chips of its own swimlanes, the symbols and risk
+   entries of what is on it. "The legend always keeps its chips" is read so. (Flagged for the operator.)
+6. **Long time scales — (a).** Named tiers, not a fit omission: months as names, then letters, then (past
+   about 11 years) unlabelled ticks under labelled years; years on every band, and where a MIDDLE band is
+   narrower than its label every k-th year, k the smallest that fits, never none. (Flagged for the operator.)
+7. **OPERATOR'S — taken as (a) balanced until they say otherwise:** the fewest slides, then the largest
+   label that keeps that count. Told to the operator on 2026-12-01; a reversal is recorded here before S2b.
+8. **OPERATOR'S — PowerPoint and paper.** At close-out the lead hands the operator one three-slide 11 x 17
+   export; every item is UNVERIFIED in ADR-0546 until they report.
+
+**The defaults taken from the measurement all stand**, with one addition — the planner's budget: S2b
+measures the exhaustive ladder first. It stays exhaustive when the largest population list is planned in
+0.5 s or less at each page in this container; otherwise a pruned search is allowed ONLY together with a
+test that it returns the exhaustive answer on every population list at both pages (monotonicity is measured,
+not proved).
+
+### Names fixed by the lead, beside the table above
+
+- `reports/onepager.py`: `Page`, `PAGE_16X9`, `PAGE_11X17`, `PAGES` (a mapping `"16x9"` / `"11x17"` → the
+  page); `Deck`; `build_deck(...)` — `build_layout`'s arguments plus the keyword `page: Page = PAGE_16X9`;
+  `deck_json(deck)` (plain dicts, as `layout_json`).
+- `reports/onepager_compare.py`: `build_compare_deck(...)` — `build_compare_layout`'s arguments plus `page`;
+  `LogSlide`.
+- The web seams, created THIN beside the old ones by S2b and S2c (the page size read from the session) and
+  made THE seam for every consumer by S4b: `web/onepager.py::onepager_deck(st, today, prepared=None)` and
+  `web/onepager_compare.py::onepager_compare_deck(st, today, prepared=None)`, each `Deck | None`. The
+  population's deck adapter calls these two and nothing else.
+- Every slide object carries `kind`: `"list"` (a `Layout` / `CompareLayout`) or `"log"` (a `LogSlide`).
+- What the table leaves open (the exact JSON of a `LogSlide`'s columns and rows, of a stub, of a box's shown
+  entries) is fixed by S0b in a section it APPENDS to this file, "### Field contract (S0b)" — as little as
+  its rules need, inside the names above. The layout builds to it.
+
+### The lead's changes to the stage plan
+
+- **Five workflows, the lead between them:** B1 the instruments (S0a, S0b, S0c, then V0 — an attack on the
+  instruments' own teeth); B2 the layout (S1a, S1b, S2a … S2i, then V-layout — a review BEFORE any painter is
+  written); B3 the painters and the surface (S3a, LOOK — a rendered deck is looked at — S3b … S3e, S4a … S4d);
+  B4 the removal, the review and its fixes (S5a, S5b1, S5b2, S5c, S6, S7); B5 the close (S8a, S8b, S8c; then
+  the lead's S9 and S10).
+- **Roles:** O writes the instruments and never the layout; B builds (the table's L, P and W); V reviews and
+  edits nothing. Every stage is a fresh agent.
+- **Instrument files** — `tests/reports/page_space_oracle.py`, `tests/reports/deck_oracle.py`,
+  `tests/reports/test_onepager_page_space.py`, `tests/reports/test_onepager_deck.py`,
+  `tests/reports/page_space_population.py`: a builder deletes a skip line in them and NOTHING else. A rule a
+  builder believes wrong goes into its hand-over as a DISPUTE (the rule, a reproducer, the contract's words);
+  an arbiter (role O, a fresh agent) settles it — it changes the instrument, red first, or returns the
+  finding to the builder. `docs/STATE/lodestar-2.3-build/check_instruments.py` (written by S0b) reads the
+  commit history and names any commit that broke this.
+- **S5b is two stages:** S5b1 (O) deletes the oracle's left-off clause; S5b2 (B) removes the old path.
+- **Notes** are written to the scratch directory while a stage works and COPIED to
+  `docs/STATE/lodestar-2.3-build/<stage>.md` at every checkpoint commit; that directory is deleted at
+  close-out with this file.
+- **Commits** start `LODESTAR 2.3 <stage>:`. The lead may commit a running stage's edits as
+  `LODESTAR 2.3 LEAD-checkpoint(<stage>):` — so a proof about who changed what is run on commit ranges,
+  never on the working tree.
+- **S2b and S2c also own the thin web seam** named above (`web/onepager.py`, `web/onepager_compare.py`: the
+  one new function each).
