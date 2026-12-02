@@ -107,3 +107,178 @@ IN PROGRESS: the RED run on the pristine module (next: record each red by name).
   never reads an ACL, so it returned '' for every door case whatever the stood-in group).
 - 05:15Z GREEN run 2 (F2-bridge/green-2.log): same command -> 212 passed in 36.04s, exit 0. Measured: wrapper at a 1.5 s cap
   1.55 s; escaped child (cap 1.5 + kill wait 1.0) 2.56 s; double-signal x3 1.4-1.9 s each.
+- 05:16-05:20Z A-verify's own harnesses against the fix (GREEN), each with its RED control:
+  AV-08 `python3 -u F2-bridge/wrapper/timeout_probe.py current` x3 (3.13) + x1 (real 3.10, src on the path): 2.01 s at a 2 s cap
+        every time, 'within 2 seconds', left []. A-verify's 'child alive' column reads /proc existence, which a ZOMBIE has:
+        timeout_probe2.py (same + the child's /proc state): current 2.01 s, child 'gone'/'Z' (killed, not yet reaped by
+        init); RED control = the pristine module (F2-bridge/pristine-src): 20.01 s (the child had ended by itself).
+  AV-08 G17 `ARCHIVE=F2-bridge/co/lodestar/LODESTAR.pyz python3 -u F2-bridge/kill/wrapstop.py` (co = a scratch CHECKOUT layout:
+        co/lodestar/LODESTAR.pyz built from the fixed src + co/tools/lodestar/build_lodestar.py + co/tools/mpxj -> the repo's;
+        real 3.10 -I -S): SIGTERM -> exit 0 after 0.0 s, 'LODESTAR stopped.', left [], the wrapper's child state Z (killed).
+        RED control (pristine archive, LODESTAR_MPXJ pinned): exit 0 after 10.1 s, child state S (RUNNING after LODESTAR).
+  AV-01 `cd F2-bridge/kill && ARCHIVE=F2-bridge/co/lodestar/LODESTAR.pyz FAKE_FILES=3000 FAKE_SLEEP=2 SECOND_DELAY=<d>
+        python3 -u harness.py ...`: INT+INT and TERM+INT at d = 0 / 1 / 3 / 6 / 12 ms, then TERM+TERM, HUP+INT, INT+TERM,
+        TERM, INT, HUP at 3 ms: 16/16 CLEAN (exit 0, 'LODESTAR stopped.', no folder, converter dead) (green-double-signal.log).
+        RED control: the same harness on the pristine archive at 05:54Z: INT+INT and TERM+INT LEFT (red-double-signal.log).
+  AV-02 acl_poc none: converts 71,836 bytes (the real JVM in its own session works); other: refused (unchanged); acl: REFUSED
+        by name before AND after nobody's rewrite, NO marker (green-acl.log).
+  AV-04 upper_jar_poc: A.JAR refused by name, no marker; classes_subdir_poc: classes/org refused by name, no marker.
+  AV-05 upg_primary_sim (adapted to the new signatures: _owners_own_group(uid, gid), _open_to_others(place, st, me, above)):
+        _owners_own_group False, _open_to_others True; control with bob removed from the stand-in database: True / False.
+- 05:20-05:30Z census COMMENT (tests/ai/test_txlog_law1.py) now says G17: removed on every path LODESTAR runs code on (success,
+  a refusal, a timeout, Ctrl+C, SIGTERM); a hard kill (SIGKILL, a closed Windows console) leaves it until the next start or
+  conversion sweeps it.
+  Tests added after GREEN, each RED on the pristine module first (PYTHONPATH=F2-bridge/pristine-src, a copy of src with the
+  three pristine files; sha dcf31f1a / c82ff84d checked) then GREEN:
+   test_a_ctrl_c_during_a_clean_up_that_quit_began_cannot_cut_it_short (main() with a stood-in server whose serve_forever
+     returns = Quit; the stood-in stop() sends SIGINT to itself) - pristine: 'a Ctrl+C during the clean-up cut it short';
+   test_stop_removes_a_folder_its_conversion_came_back_without_removing - pristine: the folder still there;
+   test_a_converter_folder_whose_contents_cannot_be_listed_is_refused_by_name - pristine: available True;
+   test_everything_the_jvm_may_load_code_from_is_judged[a class in a folder a link in classes leads to] - pristine: available
+     True (gives the link-following walk teeth: the link's target folder is safe, a class INSIDE it is not).
+  NEXT: mutation campaign on a scratch tree (F2-bridge/mut), then statics, then the brief's test files, then 3.10.
+- 05:23-05:27Z MUTATION campaign DONE: `cd /tmp && python3 -u F2-bridge/mutate.py` (log F2-bridge/mutation.log). Scratch tree
+  F2-bridge/mut = copy of src laid out as a checkout (tools/lodestar/build_lodestar.py + tools/mpxj -> the repo's), first on
+  PYTHONPATH (BASE prints the scratch module's __file__); the tree itself never mutated. BASE (every selection, no mutant):
+  80 passed, exit 0. 29 mutants, 29 KILLED by name:
+  | M01 no session of its own | converter-start, wrapper-at-cap, LODESTAR+wrapper, stop()+wrapper |
+  | M02 no group kill | wrapper-at-cap, LODESTAR+wrapper, stop()+wrapper |
+  | M03 unbounded wait after a kill | no_wait_after_a_kill (escaped child) |
+  | M04 stop() kills the converter only | LODESTAR+wrapper, stop()+wrapper |
+  | M05 the timeout kills the converter only | wrapper-at-cap |
+  | M06 SIGINT not taken | double-signal [TERM-INT][INT-INT], stop-hook unit, quit_began |
+  | M07 no mute after the first signal | double-signal x3 |
+  | M08 main() does not mark Quit's clean-up | quit_began (only it: by design) |
+  | M09 _remove gives up on an interruption | stop + sweep cuts_short |
+  | M10 _discard does not finish an interrupted removal | conversion cuts_short |
+  | M11 stop() removes only the stranded | came_back_without |
+  | M11b sweep with a bare rmtree | sweep cuts_short |
+  | M12 no ACL read | 24 (real-kernel x6, java, entry table door cases) |
+  | M13 mask ignored | 5 ('masked off' x3 incl. entry table) |
+  | M14 mode group bits read beside an ACL | negatives 'read only' / 'this user' / 'root' (group stood in as 'staff') |
+  | M15 default ACL not read | 9 (lib/classes default, entry table default door cases) |
+  | M16 unreadable ACL vouches | 6 (version / cut short / EACCES x access+default) |
+  | M17 me/root not trusted | 6 |
+  | M18 ACLs judged on a sticky folder above | 21 (incl. the sticky negative) |
+  | M19 ACL read through a link | 30 (the stand-in asserts follow_symlinks=False) |
+  | M20 jars matched by case | upper-case jar, mixed-case jar |
+  | M21 classes not walked | folder in classes, deep class, resource, both link cases |
+  | M22 jar folder not walked | class in a folder named like a jar |
+  | M23 hidden jars skipped | hidden jar (the pristine-green pin has teeth) |
+  | M24 every lib entry judged | never_loads control |
+  | M25 links not followed by the walk | class in a folder a link leads to |
+  | M26 password database not read | group [..True-True-False] (AV-05) |
+  | M27 an alias counted as another account | group [..True-False-True] (the private-group case) |
+  | M28 an unlistable folder vouched for | cannot_be_listed |
+- 05:27-05:29Z statics + brief's tests (FIRST pass, superseded below after two more fixes): ruff check . exit 0 ('All checks
+  passed!'); ruff format --check . exit 0 (1479 files already formatted); mypy src/ (and --no-incremental) 'Success: no issues
+  found in 193 source files' exit 0; bandit -q -r src exit 0 (only web/system.py's pre-existing nosec notes); bridge + txlog +
+  windowless 223 passed exit 0; tests/reports/test_schedule_read.py 263 passed exit 0; tests/lodestar/test_lodestar_pyz.py 2
+  failed / 32 passed = ONLY the lockstep pair naming __main__.py, mpp_bridge.py, schedule_read.py (the lead rebuilds; I must not).
+  3.10.20 -I -S from an empty folder, src on the path: capability() True 0.12 s (real converter judged by the new walk + ACL
+  reads), sweep() [], no non-std module, reader cap+1 sentence exact; the scratch checkout archive imports both modules.
+- 05:30Z SELF-ATTACK found 2 defects in MY OWN round (fixed, each re-proven):
+  (1) the hook's flag was a threading.Event: Event.set() holds a NON-re-entrant lock (measured: type 'lock', `with self._cond:`
+      around `_flag = True`, 3.10 and 3.13); a signal whose handler ran while main() was inside its own set() would block on that
+      lock for ever (single thread). Replaced by a plain flag object (`_CleanUp.begun`), no lock on the handler's path; the
+      class docstring says why. Hook tests + M06/M07/M08 re-run.
+  (2) the stop-hook unit test let a KeyboardInterrupt ESCAPE under the no-mute mutant -> pytest aborted the whole session
+      (exit 2, '!!! KeyboardInterrupt !!!') instead of failing by name. Fixed: a `muted()` helper turns it into
+      pytest.fail('signal N was not muted once the clean-up had begun'). Re-run on a scratch copy with M07: '2 failed' by name
+      (stop_hook + quit_began), no abort; the campaign's M07 row re-run: 5 failed (all 5 selected) - the first campaign's M07
+      verdict ('3 failed') was an ABORTED session, now corrected.
+- 05:33Z refusal of an unlistable folder now NAMES it (exc.filename): '... cannot be used: <folder> cannot be read (Permission
+  denied), so what is in it cannot be vouched for. ...' (test re-pinned to name it; M28 still killed). Docstring limitation
+  bullet + NFSv4 ACLs (system.nfs4_acl) not read.
+- 05:33Z AV-03 RE-MEASURED on the final code (F2-bridge/posix/jre_poc.py, A-verify's): 755 baseline no marker; 777 and acl:
+  MARKER 'a library user nobody planted ran inside the java the bridge asked, as uid 0' -> the stated limitation stands as the
+  docstring says (the runtime's lib is not judged; capability() asking `-version` runs it).
+- 05:36Z double-signal test WIDENED to 10,000 files (measured here: 3,000 files remove in 17 ms, 10,000 in 70 ms) so the second
+  signal, 3 ms after the first, lands mid-clean-up however loaded the machine (17 ms of margin was a flake risk in CI).
+  RED re-proven: FIRST attempt with PYTHONPATH=F2-bridge/pristine-src failed for the WRONG reason ('the converter never
+  started': a copy of src that is not laid out as a checkout gives the child LODESTAR no converter - F-bridge's lesson, hit
+  again); re-run on F2-bridge/pristine-co (pristine src + tools/lodestar/build_lodestar.py + tools/mpxj link): 3 failed with
+  (-2, 'KeyboardInterrupt') - the right reason. GREEN on the tree 5 runs x 3 = 15/15.
+
+## FINAL (05:39Z) - every command's own exit code read
+- `python -m ruff check .` exit 0 'All checks passed!'; `python -m ruff format --check .` exit 0 (1479 files already formatted).
+- `python -m mypy src/ --no-incremental` 'Success: no issues found in 193 source files' exit 0.
+- `bandit -q -r src` exit 0; its 633 WARNING lines are byte-for-byte round 1's set (diff empty; nosec-comment notes); my three
+  files alone: exit 0, nothing.
+- `python -u -m pytest tests/lodestar/test_lodestar_mpp_bridge.py tests/ai/test_txlog_law1.py tests/test_windowless_subprocess.py
+  -q -p no:cacheprovider -rs` -> 223 passed in 41.28s, exit 0, no skip (214 bridge incl. the real-JVM pair and the archive test
+  under REAL 3.10; 8 census; 1 windowless). (final3-bridge-txlog-windowless.log)
+- `python -u -m pytest tests/reports/test_schedule_read.py -q -p no:cacheprovider -rs` -> 263 passed, exit 0. (final2-reader.log)
+- tests/lodestar/test_lodestar_pyz.py: 2 failed / 32 passed = ONLY the lockstep pair, naming lodestar/__main__.py,
+  lodestar/mpp_bridge.py, reports/schedule_read.py -> the LEAD rebuilds the archive (I did not, per the brief).
+- /root/.local/bin/python3.10 -I -S (src on the path, empty folder): imports, capability() True 0.12 s, sweep() [], no non-std
+  module; scratch checkout archive (co/, final src, 1,387,157 bytes, fa50fd4a): --version, double-signal INT+INT/TERM+INT/INT+TERM
+  CLEAN, wrapstop exit 0 after 0.0 s with the JVM killed, timeout_probe2 2.01 s at 2 s with the JVM killed.
+- Final hashes: mpp_bridge 60f5754e, __main__ fe76c04f, schedule_read 0690592b, bridge test bdf5533d, read test 962d9a95,
+  txlog c415c407. (The lead's WIP checkpoints f7cdc7c1 / 7afb1f89 hold earlier mid-stage states of these files.)
+
+## Pins moved (file::test - old -> new - why); none loosened
+1. test_lodestar_mpp_bridge::test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators_name - Popen kwargs
+   {stdin, stdout, stderr, creationflags=CREATE_NO_WINDOW, cwd} -> + start_new_session=True, creationflags |=
+   CREATE_NEW_PROCESS_GROUP, + the fake's own record leads_its_group is True - AV-08.
+2. ::test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_them_back - 'getsignal(SIGTERM) is SIG_IGN'
+   (muted by SIG_IGN, SIGINT never taken) -> SIGINT taken at default_int_handler; both orders TERM->INT / INT->TERM: the first
+   raises, every later call of the hook (still installed) is a no-op; a clean-up begun by Quit mutes the first too; a SIG_IGN'd
+   SIGINT stays ignored; a KeyboardInterrupt let out is a pytest.fail by name - AV-01 (+ SIG_IGN's measured noise).
+3. ::test_a_group_writable_converter_is_refused_unless_the_group_is_its_owners_own - the owner stand-in gains pw_uid; the whole
+   password database stood in (owner, an alias with the owner's uid, bob); + the AV-05 param (bob's primary = the group ->
+   refused) - AV-05.
+4. ::test_the_module_is_python_3_10_and_imports_only_these_standard_modules - + errno, signal, struct - AV-02 / AV-08.
+5. tests/reports/test_schedule_read.py::test_an_oversized_file_is_refused_before_a_byte_is_parsed - match '0\.0 MB; a schedule of
+   at most 0 MB' / 'MB can be read' -> the exact new sentence in bytes / '^The file is 15,000 bytes, larger than the 0 MB ' - AV-09.
+6. The fake java + Machine.java spec: + files, child_sleep, child_escapes keys and the leads_its_group record (defaults change
+   nothing for the old tests).
+
+## Deviations from the brief (each with its reason)
+- The hook mutes later signals ITSELF (a flag), not by SIG_IGN: SIG_IGN prints 'Signal N ignored due to race condition' when two
+  arrive together (measured, premise P-c); and the flag is a plain object, not threading.Event (Event.set() takes a NON-re-entrant
+  lock; measured) - a handler must take no lock.
+- main() also marks its clean-up as begun when its finally starts: Quit begins the clean-up with NO signal, and a Ctrl+C then
+  would have been 'the first' and cut it short (same class as AV-01; test quit_began, mutant M08).
+- AV-04 WIDER than the brief's two examples: a FOLDER named *.jar in lib is loaded by the JVM as a folder of classes (measured,
+  P-d) and the old code skipped it (`if os.path.isfile(jar)`); judged now, all the way down. Hidden names were already judged.
+- A converter folder with a sub-folder that cannot be listed is refused BY NAME (new sentence): the recursive walk cannot vouch
+  for what it cannot list.
+- stop() also re-removes every folder that was live when it began and is still on disk (a conversion that came back without
+  removing it); sweep() and stop() remove through _remove (finished, then the interruption goes on) - 'a removal interrupted
+  part-way is finished, not abandoned'. sweep()'s docstring: 'raises nothing of its own' (an interruption is let through).
+- The `java -version` probe keeps subprocess.run (no group, no extra bound): the census pin I may not edit requires
+  `subprocess.run(` in the bridge; it carries no schedule data; on POSIX run() waits for the process only (bounded). Reported.
+- Default ACLs are read on judged folders ABOVE the converter too (the brief's literal 'for folders also'): stricter than needed
+  (an ancestor's default ACL cannot make the existing path writable); the sticky pass applies to both ACLs as to the mode bits.
+
+## UNVERIFIED (say so in the ADR)
+- Windows: CREATE_NEW_PROCESS_GROUP; only the converter killed (TerminateProcess), a shim's JVM survives; _let_go leaves the pipes
+  to CPython's reader threads; SIGINT/SIGBREAK hook; AV-06's 'C:\tools creatable by any signed-in user' (reasoned).
+- macOS ACLs and NFSv4 ACLs not read; SSSD/LDAP accounts that getpwall() does not enumerate not seen.
+- A process that LEAVES the converter's group (setsid) is not reached (the wait for it IS bounded: test + premise P-b).
+- killpg after a concurrent reap: a theoretical pid-reuse window (killpg only while returncode is None narrows it).
+- Python cannot close two few-bytecode windows: a signal between serve_forever() returning and `clean_up.begun = True`, or before
+  main()'s `try:`.
+
+## STATUS: DONE (05:40Z). Nothing in progress. Next step is the lead's: rebuild lodestar/LODESTAR.pyz, commit.
+
+## Addendum: deviation on Windows + findings for the lead
+- DEVIATION (Windows): CREATE_NEW_PROCESS_GROUP is set as the brief asks, but it cannot 'kill the whole group' there: it only
+  routes console Ctrl events (and the converter, started CREATE_NO_WINDOW, has a console of its own that LODESTAR's Ctrl events
+  never reach; a JVM answers Ctrl+Break with a thread dump, not an exit). So on Windows only the converter itself is killed
+  (TerminateProcess) and a shim's JVM survives; the wait is bounded all the same. The std-lib way to kill the tree on Windows -
+  a Job object with KILL_ON_JOB_CLOSE via ctypes, which would also end the converter when LODESTAR is killed OUTRIGHT - was NOT
+  built: it cannot be run on this host (Law 2's spirit: no unrun code on the conversion path). Lead's call.
+- FINDINGS: (1) rebuild the archive (lockstep pair red, my three members). (2) the `java -version` probe: on SIGTERM its child
+  outlives LODESTAR (A-verify's VERSION-TERM note, data-free, pre-existing), and on Windows CPython's run() waits for EOF after
+  its own kill (a hung `-version` behind a shim would hold capability()); not changed (census pin keeps subprocess.run). (3) the
+  ADR/README should carry the docstring's 'Stated limitations' (AV-03 runtime not judged - re-measured on the final code, root ran
+  the planted libjli.so; AV-06 Windows C:\tools). (4) A-verify's timeout_probe 'child alive' column reads /proc existence, which a
+  zombie has - use the state field (F2-bridge/wrapper/timeout_probe2.py). (5) SIGQUIT (Ctrl+\) is not handled: its default action
+  is a core-dump kill = G17's hard-kill class (folder until the sweep, converter runs on); one word in _STOP_SIGNALS if wanted.
+  (6) LESSON (hit twice now): a copy of src used for RED runs must be laid out as a checkout or child LODESTARs find no converter
+  and fail for the wrong reason. (7) G17's README sentence: 'removed on every path LODESTAR runs code on'; a hard kill leaves the
+  folder AND lets the converter run on to its own end.
+- MEMORY: nothing came from memory; the two indexed notes (hand-over after #737; first-push state docs) bear on no part of this
+  stage and were not opened.

@@ -62,9 +62,10 @@ name.
   ``C:\\lodestar\\LODESTAR.pyz`` would take ``C:\\tools\\mpxj`` and ``C:\\tools\\jre``, and
   by default any signed-in user can create ``C:\\tools``. On Windows keep LODESTAR in a folder
   of your own profile.
-- macOS ACLs are not read (UNVERIFIED); a directory service the system does not enumerate
-  (SSSD's default) is not seen when a group's other members are looked for (UNVERIFIED); and a
-  jar's own manifest ``Class-Path`` is not followed (none of the vendored jars carries one).
+- macOS ACLs, and an NFS mount's NFSv4 ACLs (``system.nfs4_acl``), are not read (UNVERIFIED);
+  a directory service the system does not enumerate (SSSD's default) is not seen when a group's
+  other members are looked for (UNVERIFIED); and a jar's own manifest ``Class-Path`` is not
+  followed (none of the vendored jars carries one).
 
 **Converting** (:func:`convert`) keeps every copy of the schedule in ONE directory that only
 this user can read and that is removed on every path LODESTAR runs code on — success, a refusal,
@@ -522,8 +523,8 @@ def _foreign_writer(*targets: Path) -> str:
 def _everything_under(folder: Path) -> list[Path]:
     """Every folder and file under ``folder`` (not ``folder`` itself), a link followed where it
     leads as the JVM follows it — each real folder entered once, so a link that loops ends the
-    walk there. A folder whose entries cannot be listed is returned with an ``OSError``: what is
-    in it cannot be vouched for."""
+    walk there. Raises ``OSError`` when a folder's entries cannot be listed: what is in it cannot
+    be vouched for."""
     found: list[Path] = []
     entered: set[str] = set()
     pending = [folder]
@@ -664,9 +665,10 @@ def _find_mpxj() -> tuple[Path | None, str]:
     lib = home / "lib"
     try:
         loaded = _loaded_from(home) if os.path.isdir(lib) else []
-    except OSError as exc:
+    except OSError as exc:  # named, as every place that is refused is
+        unread = exc.filename or "a folder of it"
         return None, (
-            f"The .mpp converter at {home} cannot be used: a folder of it cannot be read "
+            f"The .mpp converter at {home} cannot be used: {unread} cannot be read "
             f"({exc.strerror or type(exc).__name__}), so what is in it cannot be vouched for. "
             "Keep the mpxj folder where only you can change it."
         )

@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
-import threading
 import webbrowser
 from collections.abc import Callable
 from typing import Any
@@ -83,25 +82,35 @@ def _parser() -> argparse.ArgumentParser:
 _STOP_SIGNALS = ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK")
 
 
-def _stop_on_signals(cleaning_up: threading.Event | None = None) -> Callable[[], None]:
+class _CleanUp:
+    """Whether LODESTAR's clean-up has begun. A plain flag, not a ``threading.Event``: it is read
+    and set in the main thread only — one side of it in a signal's handler, which runs between
+    two steps of whatever the main thread was doing, and ``Event.set()`` holds a lock that is not
+    re-entrant: a handler that set it while ``main()`` was inside its own ``set()`` would wait for
+    that lock for ever."""
+
+    begun = False
+
+
+def _stop_on_signals(clean_up: _CleanUp | None = None) -> Callable[[], None]:
     """Make each of :data:`_STOP_SIGNALS` raise ``KeyboardInterrupt`` in the main thread — the one
     way out that runs ``main()``'s clean-up — instead of killing LODESTAR where it stands, which
     left a converter running and the schedule's private folder on disk (measured, LODESTAR 2.4).
     A signal already ignored stays ignored (``nohup``; a shell's background job ignores SIGINT),
     and one already handled by someone else stays handled; SIGINT at Python's own default is
-    taken. Only the FIRST signal, of any kind, raises: it sets ``cleaning_up`` — as ``main()``
-    does when Quit starts the clean-up — and while that is set every signal is a no-op, so a
-    second Ctrl+C, or a SIGTERM after one, cannot cut the clean-up short and leave the schedule's
-    copy half-removed (measured, the stage-A re-check). The hook mutes them itself: SIG_IGN would
-    print "Signal N ignored due to race condition" when two arrive together (measured). Returns
-    what puts every signal back."""
-    stopping = threading.Event() if cleaning_up is None else cleaning_up
+    taken. Only the FIRST signal, of any kind, raises: it marks ``clean_up`` as begun — as
+    ``main()`` does when Quit starts the clean-up — and from then on every signal is a no-op, so
+    a second Ctrl+C, or a SIGTERM after one, cannot cut the clean-up short and leave the
+    schedule's copy half-removed (measured, the stage-A re-check). The hook mutes them itself:
+    SIG_IGN would print "Signal N ignored due to race condition" when two arrive together
+    (measured). Returns what puts every signal back."""
+    state = _CleanUp() if clean_up is None else clean_up
     taken: dict[int, Any] = {}
 
     def stop(_signum: int, _frame: object) -> None:
-        if stopping.is_set():  # the clean-up is under way: nothing may cut it short
+        if state.begun:  # the clean-up is under way: nothing may cut it short
             return
-        stopping.set()
+        state.begun = True
         raise KeyboardInterrupt
 
     for name in _STOP_SIGNALS:
@@ -144,15 +153,15 @@ def main(argv: list[str] | None = None) -> int:
         # the browser opens on the LAUNCH page (ADR-0541), the studio's front door; the banner
         # names the Timeline page, the address that stays useful once the browser is open
         webbrowser.open(f"http://127.0.0.1:{server.server_port}/launch")
-    cleaning_up = threading.Event()
-    restore = _stop_on_signals(cleaning_up)
+    clean_up = _CleanUp()
+    restore = _stop_on_signals(clean_up)
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
         pass
     finally:
         # Quit gets here with no signal: from here on, none may cut the clean-up short either
-        cleaning_up.set()
+        clean_up.begun = True
         # A conversion still running is ended here — its converter killed, its folder removed:
         # the request threads are daemons that server_close() does not wait for (measured), so a
         # conversion left to its thread would outlive LODESTAR, folder and converter both. It

@@ -804,6 +804,7 @@ _CLASS = bytes.fromhex("cafebabe0000003d")
         "a class deep in classes",
         "a resource in classes",
         "a link in classes to a folder anyone may change",
+        "a class in a folder a link in classes leads to",
     ],
 )
 def test_everything_the_jvm_may_load_code_from_is_judged(
@@ -845,16 +846,50 @@ def test_everything_the_jvm_may_load_code_from_is_judged(
         (classes / "META-INF" / "services").mkdir(parents=True)
         place = classes / "META-INF" / "services" / "java.nio.file.spi.FileSystemProvider"
         place.write_text("org.example.Planted\n", encoding="utf-8")
-    else:
+    elif where == "a link in classes to a folder anyone may change":
         place = machine.root / "shared org"
         place.mkdir()
         (classes / "org").symlink_to(place)
+    else:  # the folder the link leads to is safe; a class INSIDE it is not
+        (machine.root / "elsewhere org").mkdir()
+        (classes / "org").symlink_to(machine.root / "elsewhere org")
+        place = machine.root / "elsewhere org" / "Planted.class"
+        place.write_bytes(_CLASS)
     place.chmod(place.stat().st_mode | stat.S_IWOTH)  # anyone may write it
     cap = mpp_bridge.capability()
     assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
     assert cap.reason.startswith(
         f"The .mpp converter at {home} cannot be used: {place} can be changed by another user of "
         "this computer, so the converter is not run. "
+    ), cap.reason
+    assert spy.calls == []
+
+
+@fake_jvm
+@posix_only
+def test_a_converter_folder_whose_contents_cannot_be_listed_is_refused_by_name(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """What cannot be listed cannot be vouched for: a folder of the converter whose entries this
+    user cannot read (here a sub-folder of ``classes``; the listing refused as the system would)
+    refuses the converter, naming why — the JVM can still open a class in it by name."""
+    _java, home = machine.ready(monkeypatch)
+    hidden = home / "classes" / "org"
+    hidden.mkdir()
+    real_listdir = os.listdir
+
+    def listdir(path: Any = ".") -> list[str]:
+        if os.fspath(path) == str(hidden):
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_listdir(path)
+
+    monkeypatch.setattr(os, "listdir", listdir)
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
+    assert cap.reason.startswith(
+        f"The .mpp converter at {home} cannot be used: {hidden} cannot be read (Permission "
+        "denied), so what is in it cannot be vouched for. Keep the mpxj folder where only you "
+        "can change it. "
     ), cap.reason
     assert spy.calls == []
 
@@ -1131,6 +1166,49 @@ def test_every_acl_entry_is_judged_as_the_kernel_applies_it(
     monkeypatch.setattr(os, "getxattr", kernel, raising=False)
     monkeypatch.setattr(mpp_bridge, "_owners_own_group", lambda _uid, gid: gid == own_group)
     assert mpp_bridge._foreign_writer(folder) == (str(folder) if door else "")
+
+
+@fake_jvm
+@posix_only
+def test_a_java_another_user_can_change_is_never_run_not_even_asked_its_version(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """Asking a Java its version RUNS it — so one whose program, or a folder on the way to it,
+    another user can change is judged first and passed over unrun; a pin to it is refused by
+    name. A link is judged where it really leads."""
+    machine.mpxj(machine.app / "mpxj")
+    shared = machine.root / "shared"
+    unsafe = machine.java(shared / "java")
+    shared.chmod(0o777)  # anyone may put a program there
+    monkeypatch.setenv("PATH", str(shared))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java) == (False, None)
+    assert cap.reason.startswith(
+        f"Java was found at {unsafe}, but {shared} can be changed by another user of this "
+        "computer, so it was not run; the .mpp converter needs Java 17 or newer. "
+    )
+    assert spy.calls == [] and calls(unsafe) == []
+    good = machine.java(machine.root / "Program Files" / "Java" / "jdk-21" / "bin" / "java.exe")
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java) == (True, str(good))
+    assert spy.asked() == [str(good)] and calls(unsafe) == []
+    (machine.root / "safe").mkdir()
+    (machine.root / "safe" / "java").symlink_to(unsafe)  # a safe folder, an unsafe program
+    for pinned in (unsafe, machine.root / "safe" / "java"):
+        monkeypatch.setenv("LODESTAR_JAVA", str(pinned))
+        spy.calls.clear()
+        cap = mpp_bridge.capability()
+        assert (cap.available, cap.java) == (False, None)
+        assert cap.reason.startswith(
+            f"LODESTAR_JAVA points to {unsafe}, but {shared} can be changed by another user of "
+            "this computer, so it was not run; the .mpp converter needs Java 17 or newer. "
+            "Correct or remove that setting. "
+        )
+        assert spy.calls == [] and calls(unsafe) == []
+    shared.chmod(0o755)
+    unsafe.chmod(0o757)  # the program itself, writable by anyone
+    monkeypatch.delenv("LODESTAR_JAVA")
+    assert mpp_bridge.capability().java == str(good) and calls(unsafe) == []
 
 
 # ── finding java ─────────────────────────────────────────────────────────────────────────────
@@ -1969,10 +2047,10 @@ def test_a_second_signal_cannot_cut_lodestars_clean_up_short(
     first signal raised KeyboardInterrupt out of the clean-up itself; LODESTAR died mid-way, its
     request thread halted mid-removal, and the private folder with the schedule's copy STAYED.
     Now the first terminating signal of ANY kind — SIGINT included — mutes every later one until
-    the clean-up has finished. The fake converter fills the folder with 3,000 files, so that
-    removing it takes long enough for the second signal (sent 3 ms after the first) to land in
-    the middle of the clean-up."""
-    java, _home = machine.ready(monkeypatch, sleep=30, files=3000)
+    the clean-up has finished. The fake converter fills the folder with 10,000 files, so that
+    removing it takes long enough (70 ms here, measured) for the second signal, sent 3 ms after
+    the first, to land in the middle of the clean-up however the machine is loaded."""
+    java, _home = machine.ready(monkeypatch, sleep=30, files=10000)
     proc, port, out = _lodestar(machine, MPP.hex())
     pid = 0
     try:
@@ -1982,7 +2060,7 @@ def test_a_second_signal_cannot_cut_lodestars_clean_up_short(
         private = Path(seen["argv"][-2]).parent
         assert (private / "input.mpp").read_bytes() == MPP
         deadline = time.monotonic() + 30
-        while len(os.listdir(private)) < 3000 and time.monotonic() < deadline:
+        while len(os.listdir(private)) < 10000 and time.monotonic() < deadline:
             time.sleep(0.05)  # until the fake converter has filled the folder
         proc.send_signal(getattr(signal, first))
         time.sleep(0.003)
@@ -2051,6 +2129,13 @@ def test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_t
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         signal.signal(signal.SIGHUP, signal.SIG_IGN)
 
+    def muted(hook: Any, number: int) -> object:
+        # a KeyboardInterrupt let out of a test ends the whole pytest run: say it, by name
+        try:
+            return hook(number, None)
+        except KeyboardInterrupt:
+            pytest.fail(f"signal {number} was not muted once the clean-up had begun")
+
     try:
         for first, then in ((signal.SIGTERM, signal.SIGINT), (signal.SIGINT, signal.SIGTERM)):
             at_their_defaults()
@@ -2063,8 +2148,8 @@ def test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_t
                 with pytest.raises(KeyboardInterrupt):
                     hooks[first](first, None)
                 # muted for the clean-up: every later signal, of either kind, is a no-op
-                assert hooks[then](then, None) is None
-                assert hooks[first](first, None) is None
+                assert muted(hooks[then], then) is None
+                assert muted(hooks[first], first) is None
                 assert {n: signal.getsignal(n) for n in hooks} == hooks  # still the hook's own
             finally:
                 restore()
@@ -2073,13 +2158,13 @@ def test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_t
             assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
         # a clean-up begun with no signal at all (Quit): the first signal is muted as well
         at_their_defaults()
-        cleaning_up = threading.Event()
-        restore = entry._stop_on_signals(cleaning_up)
+        clean_up = entry._CleanUp()
+        restore = entry._stop_on_signals(clean_up)
         try:
             hook = signal.getsignal(signal.SIGINT)
             assert callable(hook)
-            cleaning_up.set()
-            assert hook(signal.SIGINT, None) is None
+            clean_up.begun = True
+            assert muted(hook, signal.SIGINT) is None
         finally:
             restore()
         signal.signal(signal.SIGINT, signal.SIG_IGN)  # a background job's: it stays ignored
@@ -2091,6 +2176,51 @@ def test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_t
     finally:
         for number, handler in before.items():
             signal.signal(number, handler)
+
+
+@posix_only
+def test_a_ctrl_c_during_a_clean_up_that_quit_began_cannot_cut_it_short(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Quit ends ``serve_forever()`` with no signal at all; ``main()`` then marks its clean-up as
+    begun, so a Ctrl+C that lands IN it is muted like a second one (the stage-A re-check, AV-01)
+    and the clean-up — ``mpp_bridge.stop()`` and the server's close — runs to its end. LODESTAR's
+    real ``main()``, its server and the bridge's stop stood in for."""
+    from schedule_forensics.lodestar import __main__ as entry
+
+    done: list[str] = []
+
+    class Quit:
+        server_port = 1
+
+        def serve_forever(self, poll_interval: float) -> None:
+            return None  # what Quit's shutdown() makes it do
+
+        def server_close(self) -> None:
+            done.append("closed")
+
+    def stop() -> None:
+        os.kill(os.getpid(), signal.SIGINT)  # Ctrl+C, in the middle of the clean-up
+        for _ in range(100_000):  # bytecode for the signal's handler to run in
+            pass
+        done.append("stopped")
+
+    monkeypatch.setattr(entry, "serve", lambda _port: Quit())
+    monkeypatch.setattr(entry.mpp_bridge, "sweep", lambda: [])
+    monkeypatch.setattr(entry.mpp_bridge, "stop", stop)
+    before = signal.getsignal(signal.SIGINT)
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # as from a terminal
+    try:
+        try:
+            code = entry.main(["--no-browser", "--no-shortcut"])
+        except KeyboardInterrupt:
+            pytest.fail("a Ctrl+C during the clean-up cut it short")
+        restored = signal.getsignal(signal.SIGINT)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert (code, done) == (0, ["stopped", "closed"])
+    assert capsys.readouterr().out.splitlines()[-1] == "LODESTAR stopped."
+    assert restored is signal.default_int_handler  # main() put it back as it found it
 
 
 _CONVERTING_HERE = r"""
@@ -2273,6 +2403,30 @@ def test_stop_removes_a_folder_its_conversion_did_not_remove_in_time(
     began = time.monotonic()
     mpp_bridge.stop()
     assert time.monotonic() - began < 2 and not stranded.exists()
+
+
+def test_stop_removes_a_folder_its_conversion_came_back_without_removing(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A conversion that comes back in time but could NOT remove its own folder (a scanner held a
+    file; its sentence says so) leaves the table of live conversions with the folder still on
+    disk: stop() looks at every folder that was live when it began, and removes that one too."""
+    left = machine.systmp / "lodestar-mpp-failed00"
+    left.mkdir()
+    (left / "input.mpp").write_bytes(MPP)
+    mpp_bridge._LIVE[str(left)] = None
+
+    def comes_back() -> None:
+        time.sleep(0.2)
+        with mpp_bridge._LIVE_CHANGED:  # as a conversion's way out does, its removal having failed
+            mpp_bridge._LIVE.pop(str(left))
+            mpp_bridge._LIVE_CHANGED.notify_all()
+
+    worker = threading.Thread(target=comes_back, daemon=True)
+    worker.start()
+    mpp_bridge.stop()
+    worker.join(timeout=5)
+    assert not os.path.lexists(left)
 
 
 @fake_jvm

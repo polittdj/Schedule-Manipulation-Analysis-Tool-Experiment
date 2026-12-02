@@ -1,8 +1,8 @@
 diff --git a/src/schedule_forensics/reports/onepager.py b/src/schedule_forensics/reports/onepager.py
-index 2ff1aa40..471cd9f7 100644
+index 2ff1aa40..1e803393 100644
 --- a/src/schedule_forensics/reports/onepager.py
 +++ b/src/schedule_forensics/reports/onepager.py
-@@ -1378,6 +1378,45 @@ GLYPH_MAX, MS_OVERHANG = 40.0, 3.0
+@@ -1378,6 +1378,61 @@ GLYPH_MAX, MS_OVERHANG = 40.0, 3.0
  #: twice would only repeat itself. FLAG F2, one constant: ``True`` writes both dates on a
  #: milestone too.
  MILESTONE_BOTH_DATES = False
@@ -28,12 +28,12 @@ index 2ff1aa40..471cd9f7 100644
 +#: :func:`place_label` gives an inside label — and two runs inside one bar (the two dates, or a
 +#: date and the name) keep :data:`DATE_SPLIT` between them, the air two neighbours of a row keep.
 +DATE_PAD, DATE_SPLIT = 2.0, 4.0
-+#: EVERY field LODESTAR 2.4 adds to a layout — so far all on its items (:class:`Placed`,
-+#: :class:`~.onepager_compare.PlacedCompare`): each has a default that draws nothing, and a
-+#: digest that must equal 2.2's strips exactly these keys. The contract's eight first; then the
-+#: width the layout reserved for each run (``start_w``, ``finish_w``) — a painter boxes a text
-+#: in the cell the layout reserved for it (``label_w`` for a label) and computes no geometry.
-+ADDED_2_4: tuple[str, ...] = (
++#: The fields LODESTAR 2.4 adds to a layout's ITEMS (:class:`Placed`,
++#: :class:`~.onepager_compare.PlacedCompare`), each with a default that draws nothing: the
++#: contract's eight first; then the width the layout reserved for each run (``start_w``,
++#: ``finish_w``) — a painter boxes a text in the cell the layout reserved for it (``label_w`` for
++#: a label) and computes no geometry.
++ADDED_2_4_ITEMS: tuple[str, ...] = (
 +    "start_label",
 +    "start_x",
 +    "start_anchor",
@@ -45,10 +45,26 @@ index 2ff1aa40..471cd9f7 100644
 +    "start_w",
 +    "finish_w",
 +)
++#: ... and to the SLIDE itself (:class:`Layout`, :class:`~.onepager_compare.CompareLayout`):
++#: ``date_runs``, the switch as it stood when the slide was laid out (flag G20). The browser
++#: painters read it to set a NAME inside its bar in the bar's contrast ink only while the
++#: switch is on, as the two exporters do — with it off every painter paints what 2.2 painted.
++ADDED_2_4_SLIDE: tuple[str, ...] = ("date_runs",)
++#: EVERY key LODESTAR 2.4 adds to a layout, the slide's and its items': a digest that must
++#: equal 2.2's strips exactly these, wherever they stand.
++ADDED_2_4: tuple[str, ...] = (*ADDED_2_4_ITEMS, *ADDED_2_4_SLIDE)
++
++
++def date_runs_on() -> bool:
++    """:data:`DATE_RUNS` as it stands NOW — how another module reads the switch (a copy bound
++    at import would not follow it), and what a layout's ``date_runs`` field records."""
++    return DATE_RUNS
++
++
  #: A swimlane's name is set at the largest size that holds it WHOLE: from :func:`lane_name_pt`
  #: down to :data:`NAME_FLOOR` in the column as it is, then in a wider column
  #: (:data:`GUTTERS`), then down to :data:`NAME_MIN`, then with blank rows under its swimlane,
-@@ -1435,6 +1474,8 @@ TODAY_MARK_HALF, YEAR_MARK_GAP, YEAR_EDGE = 3.0, 2.0, 1.0
+@@ -1435,6 +1490,8 @@ TODAY_MARK_HALF, YEAR_MARK_GAP, YEAR_EDGE = 3.0, 2.0, 1.0
  #: Space Grotesk 600) and the PDF's (Helvetica, Helvetica-Bold). A width is the LARGEST of them
  #: (:mod:`~schedule_forensics.reports.onepager_metrics`), so what the layout reserves, each fits.
  LABEL_FACES: tuple[str, ...] = (om.SANS_400, om.HELVETICA)
@@ -57,7 +73,7 @@ index 2ff1aa40..471cd9f7 100644
  NAME_FACES: tuple[str, ...] = (om.SANS_600, om.HELVETICA_BOLD)
  TITLE_FACES: tuple[str, ...] = (om.DISPLAY_600, om.HELVETICA_BOLD)
  
-@@ -1468,9 +1509,14 @@ def mdy(d: dt.date) -> str:
+@@ -1468,9 +1525,14 @@ def mdy(d: dt.date) -> str:
      return f"{d.month}/{d.day}/{d.year % 100:02d}"
  
  
@@ -74,7 +90,7 @@ index 2ff1aa40..471cd9f7 100644
      if start == finish and not MILESTONE_BOTH_DATES:
          return f"{name} ({mdy(finish)})"
      return f"{name} ({mdy(start)} \u2013 {mdy(finish)})"
-@@ -1952,14 +1998,38 @@ def settle_capacity(
+@@ -1952,14 +2014,38 @@ def settle_capacity(
  # ── where a label sits (ADR-0545, D6: never clipped) ─────────────────────────────────────────
  
  
@@ -117,7 +133,7 @@ index 2ff1aa40..471cd9f7 100644
  
      anchor: str
      x: float
-@@ -1971,6 +2041,8 @@ class LabelSpot:
+@@ -1971,6 +2057,8 @@ class LabelSpot:
      width: float
      lines: tuple[str, ...] = ()
      below: tuple[float, float] | None = None
@@ -126,7 +142,7 @@ index 2ff1aa40..471cd9f7 100644
  
  
  #: The painters stroke an outside label 0.42 em wide in the slide's ground (ADR-0543): this much
-@@ -1980,6 +2052,14 @@ LABEL_HALO = 0.21
+@@ -1980,6 +2068,14 @@ LABEL_HALO = 0.21
  #: the shape it names and at least this far from the ghost — twice that gap, and never under an
  #: em (:func:`place_label`).
  LABEL_GAP, GHOST_CLEAR = 3.0, 6.0
@@ -141,26 +157,51 @@ index 2ff1aa40..471cd9f7 100644
  
  
  def place_label(
-@@ -1997,6 +2077,7 @@ def place_label(
+@@ -1997,6 +2093,8 @@ def place_label(
      own: tuple[float, float] | None = None,
      gap: tuple[float, float] | None = None,
      shaft: tuple[float, float] | None = None,
 +    under: float | None = None,
++    inside: bool = True,
  ) -> LabelSpot:
      """Where ``label`` goes for a row occupying ``left..right`` of the chart ``chart`` — the
      FIRST of these that holds the whole of it (ADR-0545, D6):
-@@ -2026,7 +2107,9 @@ def place_label(
+@@ -2026,7 +2124,15 @@ def place_label(
  
      It is never clipped and never leaves the chart. ``extra_w`` is the width of a run that
      follows the label (a risk's impact), ``tag_w`` of a tag box after it, ``done_r`` the check's
 -    radius (``0``: none)."""
 +    radius (``0``: none). ``under`` is where a label on rows of its own (4) begins when that is
 +    not the current shape's left end — a bar's own left end, when ``own`` reaches further left
-+    than the bar because the bar's start date stands there (:func:`place_runs`)."""
++    than the bar because the bar's start date stands there (:func:`place_runs`).
++
++    ``inside=False`` never sets the label inside its bar — steps 0 and 3 are passed over, so it
++    goes beside the shape (1, 2, 2b) or on rows of its own (4): the one label of a bar whose
++    dates have no place at its ends, with the dates at the bar (:data:`DATE_RUNS`; the
++    operator's ruling of 2026-12-02: "put the start and finish next to the title one whichever
++    side works")."""
      x0, x1 = chart
      cl, cr = (left, right) if own is None else own
      lw = label_width(label, label_pt) + extra_w
-@@ -2105,12 +2188,164 @@ def place_label(
+@@ -2040,7 +2146,7 @@ def place_label(
+     full_in = lw_in + (tag_w + 2 if tag_w else 0.0)
+     chk = 2 * done_r + DONE_GAP if done_r else 0.0
+     bar_w = bar[1] - bar[0] if bar is not None else 0.0
+-    if inside_first and bar is not None and not done_r and full_in + 4 <= bar_w:
++    if inside and inside_first and bar is not None and not done_r and full_in + 4 <= bar_w:
+         return LabelSpot("start", bar[0] + 2, left, right, True, None, bar[0] + 4 + lw_in, lw_in)
+     if cr >= right - 1e-6 and right + LABEL_GAP + chk + full <= x1 + 1:
+         lx = right + LABEL_GAP + chk
+@@ -2077,7 +2183,7 @@ def place_label(
+         else:
+             lead = chk
+             done_x = (bar[0] if bar is not None else cl) + 2 + done_r
+-    if bar is not None and full_in + 4 + lead <= bar_w:
++    if inside and bar is not None and full_in + 4 + lead <= bar_w:
+         lx = bar[0] + 2 + lead
+         if shaft is None or lx + lw_in <= shaft[0] or lx >= shaft[1]:
+             return LabelSpot("start", lx, ext0, ext1, True, done_x, lx + lw_in + 2, lw_in)
+@@ -2105,12 +2211,209 @@ def place_label(
              tail = wrap_lines(lines[-1], max(room - extra_w, room * 0.25), measure) or [lines[-1]]
              lines = [*lines[:-1], *tail]
          width = max([*(measure(s) for s in lines[:-1]), measure(lines[-1]) + extra_w])
@@ -177,6 +218,29 @@ index 2ff1aa40..471cd9f7 100644
 +    an inside text in — a label's own and the bolder one of the two exporters and the Polaris²
 +    pages ("the larger wins", as :func:`place_label` sizes an inside label)."""
 +    return _em(text, INSIDE_FACES) * pt
++
++
++def name_air(name: str, date: DateRun, label_pt: float, *, tag_far: bool = False) -> float:
++    """The air a bar's NAME keeps beyond itself where it stands beyond its own OUTSIDE ``date``
++    (:func:`place_runs`; the D1 attack's F5, 2026-12-02) — so that, in every face a painter
++    sets them in, the name stands nearer its own date than any shape of another item.
++
++    A date's cell is sized in the WIDEST face (:data:`LABEL_FACES`: IBM Plex Sans for digits
++    and slashes), so in a narrower one (Helvetica in the PDF, Arial on a Polaris² page) its ink
++    ends SHORT of the cell — and the name, set :data:`LABEL_GAP` beyond the cell, stands that
++    much further from its date. The next item of the row stands 4 pt beyond the name's own
++    cell (:func:`take_row`), plus whatever the NAME's ink lacks of its cell in that face. The
++    name keeps the difference — the most it is in any of the faces, never below nothing — so
++    the next item is one point further than the name's own date everywhere, the margin a label
++    always had (4 against :data:`LABEL_GAP`). ``tag_far``: a tag ENDS the name's run (a tag
++    after a start-anchored name) — its box stands where the layout put it in every face, so
++    the name's own shortfall buys nothing there."""
++    air = 0.0
++    for face in LABEL_FACES:  # each width in em, cached (:func:`_em`), at the label's size
++        lacks = date.width - _em(date.text, (face,)) * label_pt
++        own = 0.0 if tag_far else (_em(name, LABEL_FACES) - _em(name, (face,))) * label_pt
++        air = max(air, lacks - own)
++    return air
 +
 +
 +def place_runs(
@@ -232,7 +296,11 @@ index 2ff1aa40..471cd9f7 100644
 +
 +    THE EXTENT the row holds for the item (``ext0..ext1``) is everything it draws, and
 +    :data:`DATE_AIR` beyond a date that ends it — so that the item packed next to it stands
-+    further from that date than the date's own bar does."""
++    further from that date than the date's own bar does — or, where the NAME ends it beyond a
++    date, :func:`name_air` beyond the name: the next item then stands further from the name
++    than the name's own date does, in every face a painter sets them in. Between a date and
++    the PRIOR ghost (``gap``) the name holds that ghost ``LABEL_GAP + 1 +`` its air off, where
++    that is more than ``max(GHOST_CLEAR, label_pt)``."""
 +    if not DATE_RUNS:
 +        return None
 +    x0, x1 = chart
@@ -282,11 +350,16 @@ index 2ff1aa40..471cd9f7 100644
 +            b0 if s_out else b0 + sw_in + DATE_SPLIT,
 +            b1 if f_out else b1 - fw_in - DATE_SPLIT,
 +        )
-+    if gap is not None:  # a date between ghost and bar leaves the name the rest of that span
++    # a name that stands beyond an outside date keeps air beyond itself (name_air): what the
++    # date's ink lacks of its cell in a narrower face, less what the name's own ink lacks
++    if gap is not None:  # a date between ghost and bar leaves the name the rest of that span,
++        # its ghost held off the name one point further than the name's own date
 +        if s_out and b0 > row_l + 1e-6:
-+            gap = (gap[0], own[0])
++            air = name_air(name, s_run, label_pt)
++            gap = (gap[0] + max(0.0, LABEL_GAP + 1.0 + air - clear), own[0])
 +        if f_out and b1 < row_r - 1e-6:
-+            gap = (own[1], gap[1])
++            air = name_air(name, f_run, label_pt, tag_far=tag_w > 0)
++            gap = (own[1], gap[1] - max(0.0, LABEL_GAP + 1.0 + air - clear))
 +    spot = place_label(
 +        name,
 +        min(row_l, own[0]),
@@ -317,16 +390,29 @@ index 2ff1aa40..471cd9f7 100644
 +        a, b = run.span
 +        if any(min(b, m1) - max(a, m0) > 1e-6 for m0, m1 in marks):
 +            return None
-+    # a date that ENDS the item's extent (nothing of the item stands beyond it) keeps its air
-+    ext0 = own[0] - DATE_AIR if s_out and spot.ext0 >= own[0] - 1e-6 else spot.ext0
-+    ext1 = own[1] + DATE_AIR if f_out and spot.ext1 <= own[1] + 1e-6 else spot.ext1
++    # a date that ENDS the item's extent (nothing of the item stands beyond it) keeps its air;
++    # a name that ends it BEYOND a date (its run — tag included — the last thing out there)
++    # keeps the name's (name_air)
++    full = spot.width + (tag_w + 2 if tag_w else 0.0)
++    beside = spot.below is None and not spot.inside
++    ends_left = beside and spot.anchor == "end" and spot.x <= own[0] + 1e-6
++    ends_right = beside and spot.anchor == "start" and spot.x >= own[1] - 1e-6
++    ext0, ext1 = spot.ext0, spot.ext1
++    if s_out and ext0 >= own[0] - 1e-6:
++        ext0 = own[0] - DATE_AIR
++    elif s_out and ends_left and ext0 >= spot.x - full - 1e-6:
++        ext0 -= name_air(name, s_run, label_pt)
++    if f_out and ext1 <= own[1] + 1e-6:
++        ext1 = own[1] + DATE_AIR
++    elif f_out and ends_right and ext1 <= spot.x + full + 1e-6:
++        ext1 += name_air(name, f_run, label_pt, tag_far=tag_w > 0)
 +    return replace(spot, ext0=ext0, ext1=ext1, start=s_run, finish=f_run)
 +
 +
  def rows_below(lines: int, label_pt: float, row_h: float) -> int:
      """The rows a label of ``lines`` lines takes UNDER its shape's row: its first line sits no
      lower than a row's own label would (:func:`label_drop` sets it just under the shape's row),
-@@ -2407,6 +2642,74 @@ class Placed:
+@@ -2407,6 +2710,74 @@ class Placed:
      label_y: float | None = None
      #: the row's Unique ID as its sheet prints it (``""``: none) — for a deck's alt-text record
      uid: str = ""
@@ -401,7 +487,7 @@ index 2ff1aa40..471cd9f7 100644
  
  
  @dataclass(frozen=True)
-@@ -2496,7 +2799,7 @@ class Layout:
+@@ -2496,7 +2867,7 @@ class Layout:
      sub_pt: float = SUB_PT
      subtitle_lines: list[str] = field(default_factory=list)
      #: the y-spans ``(y0, y1)`` where the data-date line is NOT drawn: it is broken wherever it
@@ -410,7 +496,19 @@ index 2ff1aa40..471cd9f7 100644
      today_gaps: list[tuple[float, float]] = field(default_factory=list)
      #: the rows this slide could not hold at the smallest sizes, each named
      #: (``swimlane · item (dates, row N)``) — the LAST rows of the sheet (:func:`capacity_prefix`);
-@@ -2744,7 +3047,15 @@ def build_layout(
+@@ -2506,6 +2877,11 @@ class Layout:
+     #: (:data:`LEGEND_CHIPS_YIELD`, :func:`legend_chips_note`) — also among ``notes``; ``""``
+     #: when the legend carries them
+     legend_note: str = ""
++    #: LODESTAR 2.4 (:data:`ADDED_2_4_SLIDE`, flag G20) — whether this slide was laid out with
++    #: its dates at the bar (:data:`DATE_RUNS`): a painter sets a NAME inside its bar in the
++    #: bar's contrast ink only when it is, and paints 2.2's slide when it is not. The default
++    #: says what 2.2's slide said: nothing.
++    date_runs: bool = False
+ 
+ 
+ def _first_of_month(d: dt.date) -> dt.date:
+@@ -2744,7 +3120,16 @@ def build_layout(
      the notes and the subtitle: the risks first, then the items from the end of the sheet) —
      after the legend has given up its swimlane colour chips, when it is they that cost a row
      (``legend_note``; :func:`settle_capacity`, the one decision both slides share). A year
@@ -423,11 +521,12 @@ index 2ff1aa40..471cd9f7 100644
 +    ``start_*`` / ``finish_*`` fields of :class:`Placed`). They are part of the item's extent
 +    when the rows are packed, the data-date line is broken at them, and a link's shaft passes
 +    under them. A milestone, a risk and a bar with no place for a date keep ONE label carrying
-+    the dates."""
++    the dates — such a bar's beside it or on a line of its own, never inside it (the operator's
++    ruling of 2026-12-02). The slide says which it is (``date_runs``)."""
      if not items and not risks:
          raise ValueError("nothing to lay out")
      all_items = keyed(items)
-@@ -2853,8 +3164,9 @@ def build_layout(
+@@ -2853,8 +3238,9 @@ def build_layout(
              lane_items: list[OnePagerItem], label_pt: float, row_h: float, x0: float
          ) -> tuple[list[_Row], int]:
              """First-fit rows: an item takes the first row whose last extent ends before its
@@ -439,7 +538,7 @@ index 2ff1aa40..471cd9f7 100644
              out: list[_Row] = []
              row_end: list[float] = []
              label_rows: set[int] = set()
-@@ -2885,18 +3197,39 @@ def build_layout(
+@@ -2885,18 +3271,41 @@ def build_layout(
                      left, right = xs, xe
                      bar = (xs, xe)
                  done = it.complete is True
@@ -475,7 +574,8 @@ index 2ff1aa40..471cd9f7 100644
 +                    if spot is not None:
 +                        label = name
 +                # ... every other item ONE label, as 2.2 drew it: a milestone, a risk, a bar
-+                # with no place for a date, and every bar with the switch off
++                # with no place for a date, and every bar with the switch off. A BAR whose
++                # dates have no place keeps that label beside it, never inside it (ruling 5)
 +                if spot is None:
 +                    spot = place_label(
 +                        label,
@@ -487,11 +587,12 @@ index 2ff1aa40..471cd9f7 100644
 +                        extra_w=extra_w,
 +                        done_r=check_r,
 +                        inside_first=inside_first,
++                        inside=not (DATE_RUNS and bar is not None),
 +                    )
                  row = take_row(row_end, label_rows, spot, label_pt, row_h)
                  end = xs if it.milestone else xe
                  out.append(_Row(it, row, xs, end, spot, label, impact, done_r))
-@@ -3007,6 +3340,7 @@ def build_layout(
+@@ -3007,6 +3416,7 @@ def build_layout(
                          lines=list(spot.lines),
                          label_y=cy + drop if spot.below is not None else cy,
                          uid="" if risky else it.uid,
@@ -499,7 +600,7 @@ index 2ff1aa40..471cd9f7 100644
                      )
                  )
              y += h + LANE_GAP
-@@ -3043,6 +3377,10 @@ def build_layout(
+@@ -3043,6 +3453,10 @@ def build_layout(
              )
              for p in placed
          ]
@@ -510,7 +611,15 @@ index 2ff1aa40..471cd9f7 100644
          gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
          # the legend: symbols first, then one chip per swimlane — none when the chips gave way
          # (:func:`settle_capacity`) — at the size and in the zone sized before the rows were (the
-@@ -3185,7 +3523,9 @@ def _logic(
+@@ -3099,6 +3513,7 @@ def build_layout(
+             today_gaps=gaps,
+             left_off=gone,
+             legend_note=legend_note,
++            date_runs=DATE_RUNS,
+         )
+ 
+     return settle_capacity(total, scene, draw)
+@@ -3185,7 +3600,9 @@ def _logic(
      its shape's two edges (a milestone's centre ± half its OWN diamond, as both painters draw
      it) at its centre line, and its true dates — and one obstacle per item, the extent of its
      shape and of its label, which a vertical leg passes BEHIND (the column it takes is the one
@@ -521,7 +630,7 @@ index 2ff1aa40..471cd9f7 100644
      if not links:
          return [], []
      anchors: dict[str, Anchor] = {}
-@@ -3199,13 +3539,14 @@ def _logic(
+@@ -3199,13 +3616,14 @@ def _logic(
              if p.label_anchor == "end"
              else (p.label_x, p.label_x + p.label_w)
          )
@@ -539,19 +648,20 @@ index 2ff1aa40..471cd9f7 100644
          if it is not None and p.key not in anchors:
              anchors[p.key] = Anchor(left, right, p.y, it.start, it.finish)
 diff --git a/src/schedule_forensics/reports/onepager_compare.py b/src/schedule_forensics/reports/onepager_compare.py
-index dbc2ca09..a85dc41a 100644
+index dbc2ca09..a546bc70 100644
 --- a/src/schedule_forensics/reports/onepager_compare.py
 +++ b/src/schedule_forensics/reports/onepager_compare.py
-@@ -115,6 +115,8 @@ from schedule_forensics.reports.onepager import (
+@@ -115,6 +115,9 @@ from schedule_forensics.reports.onepager import (
      Window,
      _window_notes,
      complete_legend,
 +    date_fields,
++    date_runs_on,
 +    date_spans,
      diamond_half,
      diamond_reserve,
      fit_header,
-@@ -134,6 +136,7 @@ from schedule_forensics.reports.onepager import (
+@@ -134,6 +137,7 @@ from schedule_forensics.reports.onepager import (
      overlaps,
      place_label,
      place_legend,
@@ -559,7 +669,7 @@ index dbc2ca09..a85dc41a 100644
      plot_window,
      risk_label,
      risk_prob,
-@@ -1169,6 +1172,24 @@ class PlacedCompare:
+@@ -1169,6 +1173,24 @@ class PlacedCompare:
      uid: str = ""
      prior_name: str = ""
      prior_lane: str = ""
@@ -584,7 +694,17 @@ index dbc2ca09..a85dc41a 100644
  
  
  @dataclass(frozen=True)
-@@ -1256,15 +1277,24 @@ def _next_month(d: dt.date) -> dt.date:
+@@ -1246,6 +1268,9 @@ class CompareLayout:
+     #: the sentence saying the legend left out the swimlane colour chips so that more rows fit
+     #: (:func:`~.onepager.legend_chips_note`) — also among ``notes``; ``""`` when it has them
+     legend_note: str = ""
++    #: LODESTAR 2.4 — as :class:`~.onepager.Layout`: whether the slide was laid out with its
++    #: dates at the bar (:data:`~.onepager.DATE_RUNS`, :data:`~.onepager.ADDED_2_4_SLIDE`)
++    date_runs: bool = False
+ 
+ 
+ def _first_of_month(d: dt.date) -> dt.date:
+@@ -1256,15 +1281,24 @@ def _next_month(d: dt.date) -> dt.date:
      return dt.date(d.year + 1, 1, 1) if d.month == 12 else dt.date(d.year, d.month + 1, 1)
  
  
@@ -613,7 +733,7 @@ index dbc2ca09..a85dc41a 100644
      label = slide_label(r.name, start or finish, finish) if finish else r.name
      delta = ""
      badge = ""
-@@ -1534,7 +1564,9 @@ def build_compare_layout(
+@@ -1534,7 +1568,9 @@ def build_compare_layout(
              lane_rows: list[CompareRow], label_pt: float, row_h: float, x0: float
          ) -> tuple[list[_Packed], int]:
              """First-fit rows over each item's FULL extent — ghost, solid shape, check, arrow,
@@ -624,7 +744,7 @@ index dbc2ca09..a85dc41a 100644
              out: list[_Packed] = []
              row_end: list[float] = []
              label_rows: set[int] = set()
-@@ -1614,21 +1646,58 @@ def build_compare_layout(
+@@ -1614,21 +1650,60 @@ def build_compare_layout(
                  no_other = r.prior_start is None or (
                      window is not None and ghost is None and arrow_ends is None
                  )
@@ -678,7 +798,8 @@ index dbc2ca09..a85dc41a 100644
 +                        label = name
 +                # ... every other row ONE label, as 2.2 drew it: a milestone, a risk, a bar
 +                # with no place for a date, a row whose current side is beyond a date window's
-+                # edge — and every bar with the switch off
++                # edge — and every bar with the switch off. A BAR whose dates have no place
++                # keeps that label beside it, never inside it (the operator's ruling 5)
 +                if spot is None:
 +                    spot = place_label(
 +                        label,
@@ -694,11 +815,12 @@ index dbc2ca09..a85dc41a 100644
 +                        own=own,
 +                        gap=gap,
 +                        shaft=shaft,
++                        inside=not (date_runs_on() and bar is not None),
 +                    )
                  row = take_row(row_end, label_rows, spot, label_pt, row_h)
                  out.append(_Packed(r, row, cur, ghost, spot, label, delta, badge, bw, done_r))
              return out, len(row_end)
-@@ -1786,6 +1855,7 @@ def build_compare_layout(
+@@ -1786,6 +1861,7 @@ def build_compare_layout(
                          uid="" if risky else r.uid,
                          prior_name="" if risky else r.prior_name,
                          prior_lane="" if risky else r.prior_lane,
@@ -706,7 +828,7 @@ index dbc2ca09..a85dc41a 100644
                      )
                  )
              lane = lane_key(sc.lane_names[li])
-@@ -1827,6 +1897,8 @@ def build_compare_layout(
+@@ -1827,6 +1903,8 @@ def build_compare_layout(
              if p.badge:
                  tall = 0.7 * label_pt
                  boxes.append((p.badge_x, p.badge_x + p.badge_w, p.y - tall, p.y + tall))
@@ -715,7 +837,15 @@ index dbc2ca09..a85dc41a 100644
          gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
          link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
          entries = [*sc.head, *link_entry, *sc.chips]
-@@ -1917,9 +1989,10 @@ def _compare_logic(
+@@ -1886,6 +1964,7 @@ def build_compare_layout(
+             today_gaps=gaps,
+             left_off=gone,
+             legend_note=legend_note,
++            date_runs=date_runs_on(),
+         )
+ 
+     # the whole list when the slide holds it; else the legend's swimlane chips give way before
+@@ -1917,9 +1996,10 @@ def _compare_logic(
      with a current shape and current dates — its edges (a milestone's centre ± half its OWN
      diamond) at its centre line — and one obstacle per row: the extent of everything its shape
      layer paints (the current shape, the prior GHOST in full and the move arrow between them)
@@ -729,7 +859,7 @@ index dbc2ca09..a85dc41a 100644
      if not links:
          return [], []
      anchors: dict[str, Anchor] = {}
-@@ -1947,6 +2020,8 @@ def _compare_logic(
+@@ -1947,6 +2027,8 @@ def _compare_logic(
              else (p.label_x, p.label_x + p.label_w)
          )
          tags = ((p.badge_x, p.badge_x + p.badge_w),) if p.badge else ()
@@ -739,10 +869,10 @@ index dbc2ca09..a85dc41a 100644
          x1 = max((b for _a, b in spans), default=-math.inf)
          if p.lines and p.label_y is not None:
 diff --git a/src/schedule_forensics/reports/pdf.py b/src/schedule_forensics/reports/pdf.py
-index 1c8c9e98..1783ba0b 100644
+index 1c8c9e98..3588753f 100644
 --- a/src/schedule_forensics/reports/pdf.py
 +++ b/src/schedule_forensics/reports/pdf.py
-@@ -34,6 +34,13 @@ counterpart of the deck's speaker notes, text any reader shows, prints and searc
+@@ -34,6 +34,15 @@ counterpart of the deck's speaker notes, text any reader shows, prints and searc
  is the legend's having given up its swimlane colour chips to make room (``legend_note``); only
  then does the file have a second page.
  
@@ -751,12 +881,14 @@ index 1c8c9e98..1783ba0b 100644
 +in the cell the deck gives it (:func:`~schedule_forensics.reports.pptx.date_run_blocks`) under
 +the mark ``% Start date: …`` / ``% Finish date: …``: beside the bar in the label ink with the
 +label's halo, inside it in Helvetica-Bold in the bar's contrast ink — as is a name set inside its
-+bar (:func:`~schedule_forensics.reports.pptx.inside_ink`, flag G9) — the deck's inks exactly.
++bar (:func:`~schedule_forensics.reports.pptx.inside_ink`, flags G9, G19 and G20: the best of the
++label ink, white and black, on a slide whose layout draws the dates at the bar) — the deck's inks
++exactly.
 +
  **Payload.** With ``payload`` (the LODESTAR session JSON, opaque bytes owned by
  ``reports/session_payload.py``) the PDF carries it as a standard EmbeddedFile named
  :data:`ATTACHMENT_NAME` in the catalog's ``/EmbeddedFiles`` name tree — what ``pdfdetach`` lists
-@@ -80,8 +87,10 @@ from schedule_forensics.reports.pptx import (
+@@ -80,8 +89,10 @@ from schedule_forensics.reports.pptx import (
      RISK_COLORS,
      caption_box,
      compare_read_me,
@@ -767,30 +899,35 @@ index 1c8c9e98..1783ba0b 100644
      label_block,
      lane_name_box,
      left_off_text,
-@@ -892,13 +901,14 @@ def _label(
+@@ -892,13 +903,16 @@ def _label(
      lay: Layout | CompareLayout,
      p: Placed | PlacedCompare,
      extra: tuple[str, str] | None,
 +    hue: str,
  ) -> None:
      """An item's label in the box the deck writer gives it (``label_block``): one run on the
-     item's row, or the layout's lines on rows of their own (ADR-0545) — white and bold inside
-     its bar, haloed outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta)
-     as a bold run after the LAST line. Each line is held to the width the layout reserved."""
+-    item's row, or the layout's lines on rows of their own (ADR-0545) — white and bold inside
+-    its bar, haloed outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta)
+-    as a bold run after the LAST line. Each line is held to the width the layout reserved."""
++    item's row, or the layout's lines on rows of their own (ADR-0545) — bold inside its bar, in
++    the deck's inside ink (``inside_ink``: white, or on a slide with the dates at the bar the
++    bar's contrast ink), haloed outside it — with ``extra`` (``(text, colour)``: a risk's impact,
++    a delta) as a bold run after the LAST line. Each line is held to the width the layout
++    reserved."""
      lines, align, x, y, w, h = label_block(lay, p)
 -    ink = _WHITE if p.inside else _INK
-+    ink = inside_ink(hue) if p.inside else _INK
++    ink = inside_ink(lay, hue) if p.inside else _INK
      paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
      if extra is not None:
          paras[-1].append((" " + extra[0], extra[1], True))
-@@ -907,6 +917,26 @@ def _label(
+@@ -907,6 +921,26 @@ def _label(
      )
  
  
 +def _dates(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
 +    """A bar's two date runs in the deck writer's cells (``date_run_blocks``): beside the bar in
 +    the label ink, haloed like a label outside its bar; inside it in Helvetica-Bold, in the
-+    bar's contrast ink (``inside_ink``, flag G9), like a label inside its bar."""
++    bar's contrast ink (``inside_ink``, flags G9 and G19), like a label inside its bar."""
 +    for which, text, align, x, y, w, h, inside in date_run_blocks(lay, p):
 +        pg.text(
 +            x,
@@ -799,7 +936,7 @@ index 1c8c9e98..1783ba0b 100644
 +            h,
 +            [text],
 +            lay.label_pt,
-+            inside_ink(hue) if inside else _INK,
++            inside_ink(lay, hue) if inside else _INK,
 +            bold=inside,
 +            align=align,
 +            glow=not inside,
@@ -810,7 +947,7 @@ index 1c8c9e98..1783ba0b 100644
  def _today(pg: _Page, lay: Layout | CompareLayout) -> None:
      """The data-date line — NOT drawn where the layout says it would cross a label, a tag or a
      timescale label (``today_gaps``, ADR-0545) — and its caption."""
-@@ -1101,7 +1131,8 @@ def render_onepager_pdf(
+@@ -1101,7 +1135,8 @@ def render_onepager_pdf(
              _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
          impact = str(getattr(p, "impact", "") or "") if risk else ""
          risks_drawn = risks_drawn or risk
@@ -820,7 +957,7 @@ index 1c8c9e98..1783ba0b 100644
      _link_heads(pg, lay.links)  # over every item, under the data-date line (ADR-0543)
      _today(pg, lay)
      pg.hline(lay.lane_col_x0, lay.x1, lay.legend_y0, _LINE, 0.7, name="Legend line")
-@@ -1268,7 +1299,8 @@ def render_onepager_compare_pdf(
+@@ -1268,7 +1303,8 @@ def render_onepager_compare_pdf(
          else:
              delta_color = {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
              extra = p.delta
@@ -831,10 +968,10 @@ index 1c8c9e98..1783ba0b 100644
              pg.shape(
                  p.badge_x,
 diff --git a/src/schedule_forensics/reports/pptx.py b/src/schedule_forensics/reports/pptx.py
-index 5bb0b5f6..b5350c02 100644
+index 5bb0b5f6..1e09d61f 100644
 --- a/src/schedule_forensics/reports/pptx.py
 +++ b/src/schedule_forensics/reports/pptx.py
-@@ -49,6 +49,17 @@ beside the read-me (:func:`fit_footer`), never run under it. Rows a slide could
+@@ -49,6 +49,18 @@ beside the read-me (:func:`fit_footer`), never run under it. Rows a slide could
  slide — and so is a legend that gave up its swimlane colour chips to make room for rows
  (``legend_note``); only then does the package gain its notes parts: a deck that leaves nothing
  off is the sixteen parts it always was.
@@ -845,22 +982,26 @@ index 5bb0b5f6..b5350c02 100644
 +each run is a text box of its own — ``Start date: …`` / ``Finish date: …`` — in the CELL the
 +layout reserved for it (:func:`date_run_blocks`), and the label is the item's name alone. A run
 +beside its bar is set in the label ink with the label's glow; a run inside it bold, in the bar's
-+CONTRAST ink (:func:`contrast_ink`: of the label ink and white, the one with the higher WCAG 2
-+contrast ratio against the hue) — and so is a NAME set inside its bar (flag G9: every text inside
-+a bar; :func:`inside_ink`). With the switch off a slide is painted exactly as before: white
-+inside every bar.
++CONTRAST ink (:func:`contrast_ink`, flags G9 and G19: of the label ink, white and black — the
++darkest ink of a light slide — the one with the highest WCAG 2 contrast ratio against the hue) —
++and so is a NAME set inside its bar (flag G9: every text inside a bar; :func:`inside_ink`). A
++slide laid out with the switch off (its layout's ``date_runs``, flag G20) is painted exactly as
++before, colour included: white inside every bar.
  """
  
  from __future__ import annotations
-@@ -59,6 +70,7 @@ import re
- import zipfile
- from collections.abc import Mapping
- 
-+from schedule_forensics.reports import onepager as _onepager
- from schedule_forensics.reports import onepager_metrics as om
- from schedule_forensics.reports.onepager import (
-     SUB_EXPORT_F,
-@@ -151,6 +163,44 @@ def tint(hex6: str, keep: float) -> str:
+@@ -101,6 +113,10 @@ LANE_PALETTE = (
+ )
+ _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
+ _TODAY, _WHITE, _CUI, _SYMBOL = "C00000", "FFFFFF", "4B2E83", "6B7280"
++#: The darkest ink a text may be set in (LODESTAR 2.4, flag G19): black — the print slide is
++#: LIGHT (a white ground), and a light view's darkest-ink token is ``#000000``. The third
++#: candidate of :func:`contrast_ink`, beside the label ink :data:`_INK` and white.
++_DARKEST = "000000"
+ #: The Timeline chart's right edge in points (the Compare slide's is its summary column's).
+ _SLIDE_RIGHT = 944.0
+ _YEAR_SHADE = ("F5F7FA", "EAEEF3")
+@@ -151,6 +167,51 @@ def tint(hex6: str, keep: float) -> str:
      return "".join(f"{round(255 - (255 - c) * keep):02X}" for c in channels)
  
  
@@ -883,29 +1024,36 @@ index 5bb0b5f6..b5350c02 100644
 +
 +
 +def contrast_ink(fill: str) -> str:
-+    """The ink of a text set INSIDE a bar filled ``fill`` (LODESTAR 2.4, flag G9): the slide's
-+    label ink or white, whichever has the HIGHER contrast ratio against the fill — white on a
-+    tie, the ink 2.2 set on every hue. Measured on :data:`LANE_PALETTE`: the label ink on the
-+    amber ``B8860B`` (4.84:1, where white gives 3.25:1), white on the other nine. On two of them
-+    NEITHER ink reaches G9's 4.5:1 — the orange ``C55A11`` (white 4.34:1) and the teal
-+    ``1F8A8A`` (white 4.15:1): reported, not accepted, and named by
-+    ``tests/reports/test_onepager_painters.py``."""
-+    return _INK if contrast_ratio(_INK, fill) > contrast_ratio(_WHITE, fill) else _WHITE
++    """The ink of a text set INSIDE a bar filled ``fill`` (LODESTAR 2.4, flags G9 and G19): of
++    THREE candidates — white (the ink 2.2 set on every hue), the slide's label ink :data:`_INK`
++    and the darkest ink, black (:data:`_DARKEST`: the print slide is light) — the one with the
++    HIGHEST WCAG 2 contrast ratio against the fill; on a tie the earlier of the three. Measured
++    on :data:`LANE_PALETTE`: black on the orange ``C55A11`` (4.84:1, where white gives 4.34 and
++    the label ink 3.64), the amber ``B8860B`` (6.45; the label ink 4.84, white 3.25) and the teal
++    ``1F8A8A`` (5.06; white 4.15), white on the other seven (4.78:1 or more) — every hue at
++    G19's 4.5:1 or better, which ``tests/reports/test_onepager_painters.py`` holds by name."""
++    best = _WHITE
++    for ink in (_INK, _DARKEST):
++        if contrast_ratio(ink, fill) > contrast_ratio(best, fill):
++            best = ink
++    return best
 +
 +
-+def inside_ink(hue: str) -> str:
-+    """The ink of EVERY text set inside a bar of ``hue`` — a date run or the item's name: with
-+    the dates at the bar (:data:`~.onepager.DATE_RUNS`, read when the slide is painted) the bar's
-+    contrast ink (:func:`contrast_ink`, flag G9: "inside a bar every text is set in that bar's
-+    contrast colour"); with the switch off, white on every hue, as 2.2 set it — so a slide laid
-+    out with the dates in its labels is painted byte for byte as main painted it."""
-+    return contrast_ink(hue) if _onepager.DATE_RUNS else _WHITE
++def inside_ink(lay: Layout | CompareLayout, hue: str) -> str:
++    """The ink of EVERY text set inside a bar of ``hue`` — a date run or the item's name — on the
++    slide ``lay``: where its layout draws the dates at the bar (``lay.date_runs``, flag G20: the
++    switch :data:`~.onepager.DATE_RUNS` as it stood when the slide was laid out — the browser
++    painters read the same field) the bar's contrast ink (:func:`contrast_ink`, flags G9 and G19:
++    "inside a bar every text is set in that bar's contrast colour"); on a slide laid out with the
++    switch off, white on every hue, as 2.2 set it — so that slide is painted byte for byte as
++    main painted it, colour included."""
++    return contrast_ink(hue) if lay.date_runs else _WHITE
 +
 +
  def _rels(pairs: list[tuple[str, str]]) -> str:
      body = "".join(
          f'<Relationship Id="rId{i}" Type="{_REL_BASE}{kind}" Target="{target}"/>'
-@@ -952,6 +1002,33 @@ def label_block(
+@@ -952,6 +1013,33 @@ def label_block(
      return lines, "r", p.label_x - tag - p.label_w, y, p.label_w, h
  
  
@@ -939,7 +1087,7 @@ index 5bb0b5f6..b5350c02 100644
  def legend_text_box(e: LegendEntry, pt: float) -> tuple[float, float, float, float]:
      """A legend entry's text box ``(x, y, width, height)``: from the text's start to the next
      entry's symbol (``w`` is the whole entry), its one line's baseline on ``e.y``."""
-@@ -1172,12 +1249,14 @@ def _label(
+@@ -1172,12 +1260,14 @@ def _label(
      lay: Layout | CompareLayout,
      p: Placed | PlacedCompare,
      extra: tuple[str, str] | None,
@@ -949,23 +1097,23 @@ index 5bb0b5f6..b5350c02 100644
 -    it — with ``extra`` (``(text, colour)``: a risk's impact, a delta) as a bold run after the
 -    LAST line."""
 +    """An item's label (:func:`label_block`) — bold inside its bar of ``hue``, in that bar's
-+    inside ink (:func:`inside_ink`: white, or with the dates at the bar its contrast ink),
-+    glowing outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta) as a bold
-+    run after the LAST line."""
++    inside ink (:func:`inside_ink`: white, or on a slide with the dates at the bar its contrast
++    ink), glowing outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta) as
++    a bold run after the LAST line."""
      lines, align, x, y, w, h = label_block(lay, p)
 -    ink = _WHITE if p.inside else _INK
-+    ink = inside_ink(hue) if p.inside else _INK
++    ink = inside_ink(lay, hue) if p.inside else _INK
      paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
      if extra is not None:
          paras[-1].append((" " + extra[0], extra[1], True))
-@@ -1186,6 +1265,26 @@ def _label(
+@@ -1186,6 +1276,26 @@ def _label(
      )
  
  
 +def _dates(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
 +    """A bar's two date runs, each in its cell (:func:`date_run_blocks`): beside the bar in the
 +    label ink, glowing like a label outside its bar; inside it bold, in the bar's contrast ink
-+    (:func:`inside_ink`, flag G9), like a label inside its bar."""
++    (:func:`inside_ink`, flags G9 and G19), like a label inside its bar."""
 +    for which, text, align, x, y, w, h, inside in date_run_blocks(lay, p):
 +        s.text(
 +            x,
@@ -974,7 +1122,7 @@ index 5bb0b5f6..b5350c02 100644
 +            h,
 +            [text],
 +            lay.label_pt,
-+            inside_ink(hue) if inside else _INK,
++            inside_ink(lay, hue) if inside else _INK,
 +            bold=inside,
 +            align=align,
 +            glow=not inside,
@@ -985,7 +1133,7 @@ index 5bb0b5f6..b5350c02 100644
  def _today(s: _Slide, lay: Layout | CompareLayout) -> None:
      """The data-date line — broken where the layout says it would cross a label, the pieces
      grouped as ONE object named ``Data date`` — and its caption."""
-@@ -1355,7 +1454,8 @@ def render_onepager_pptx(
+@@ -1355,7 +1465,8 @@ def render_onepager_pptx(
          # a risk's impact follows its label in the probability's colour — the Compare slide's
          # delta run, in the Timeline's own ink (a risk is never inside a bar)
          impact = p.kind == "risk" and p.impact
@@ -995,7 +1143,7 @@ index 5bb0b5f6..b5350c02 100644
      _link_heads(s, lay.links)  # over every item, under the data-date line (ADR-0543)
      _today(s, lay)
      s.hline(lay.lane_col_x0, lay.x1, lay.legend_y0, _LINE, 0.7, name="Legend line")
-@@ -1671,7 +1771,8 @@ def render_onepager_compare_pptx(
+@@ -1671,7 +1782,8 @@ def render_onepager_compare_pptx(
              run, run_color = p.impact or p.delta, _risk_color(p.prob)
          else:
              run, run_color = p.delta, {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
@@ -1566,10 +1714,21 @@ index 090877f8..10175d43 100644
    --ok:#27F2A4;--warn:#FFC857;--bad:#FF4F66;--line:rgba(25,163,220,.35);
    --header-bg:linear-gradient(95deg,#031320,#04202F 60%,#031320);
 diff --git a/tests/lodestar/test_lodestar_page_space_browser.py b/tests/lodestar/test_lodestar_page_space_browser.py
-index f26f4532..6ca7d701 100644
+index f26f4532..3961bb9c 100644
 --- a/tests/lodestar/test_lodestar_page_space_browser.py
 +++ b/tests/lodestar/test_lodestar_page_space_browser.py
-@@ -308,7 +308,12 @@ def test_mutation_a_painter_that_ignores_the_labels_lines_is_named(browser: Any)
+@@ -18,6 +18,10 @@ advance extent, its baseline, its size), and the oracle judges THOSE boxes.
+   backstop that made a slide fit would be the layout failing where no one looks.
+ * **A tag reads in every view.** A DUPLICATE NAME tag (status ``ambiguous``) had no colour rule
+   in the sheet: it was painted black on the dark views.
++* **The switch is the whole slide** (flag G20, LODESTAR 2.4): a slide laid out with the dates in
++  its labels (``DATE_RUNS = False``) is painted as main painted it, colour included — no item
++  group carries ``--bar-ink`` and every text inside a bar keeps 2.2's ``--accent-contrast`` in
++  each view and in print; with the switch on, each takes its hue's ``--viz-N-contrast`` (G19).
+ 
+ Every load-bearing check has a ``test_mutation_*`` twin that breaks the product the browser
+ runs (the served script or sheet rewritten in the server's asset table, in memory — never on
+@@ -308,7 +312,12 @@ def test_mutation_a_painter_that_ignores_the_labels_lines_is_named(browser: Any)
  
  def test_mutation_a_painter_that_ignores_the_labels_own_row_is_named(browser: Any) -> None:
      """MUTATION: the painter centres every label on its SHAPE's row whatever ``label_y`` says —
@@ -1583,7 +1742,7 @@ index f26f4532..6ca7d701 100644
      patch = {
          _SLIDE_JS: (
              "function labelY(p) { return p.label_y === null || p.label_y === undefined ? p.y"
-@@ -316,7 +321,7 @@ def test_mutation_a_painter_that_ignores_the_labels_own_row_is_named(browser: An
+@@ -316,7 +325,7 @@ def test_mutation_a_painter_that_ignores_the_labels_own_row_is_named(browser: An
              "function labelY(p) { return p.y; }",
          )
      }
@@ -1592,7 +1751,7 @@ index f26f4532..6ca7d701 100644
      with _served(browser, case.today, patch=patch) as (srv, page):
          layout = _open(srv, page, case)
          painted = _measure(page, layout)
-@@ -590,6 +595,10 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
+@@ -590,6 +599,10 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
      cut = "() => [...document.querySelectorAll('#lsSlide svg text.lss-lane-name')]" + (
          ".map(t => t.textContent).filter(t => t.endsWith('\u2026'))"
      )
@@ -1603,7 +1762,7 @@ index f26f4532..6ca7d701 100644
      for kind in ("timeline", "compare"):
          case = _case(kind, "long-lanes")
          with _served(browser, case.today) as (srv, page):
-@@ -606,11 +615,8 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
+@@ -606,11 +619,8 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
          assert set(found) == {"lane_name_cut", "ellipsis"}, found
          assert len(found["lane_name_cut"]) == len(on_slide) == 3, (found, on_slide)
          # by name: the 90-character name, whose tail the cut took
@@ -1617,7 +1776,7 @@ index f26f4532..6ca7d701 100644
          assert painted.problems == []  # the painter drew exactly what the (broken) layout said
  
  
-@@ -683,7 +689,14 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
+@@ -683,7 +693,14 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
      reserves no room for it (ADR-0545 moved the variance to the CHANGE SUMMARY), so on the
      operator's own pair every such label is held only by the backstop — the squeeze count names
      exactly the three moved rows — and on the dense pair, without the backstop, the runs lie on
@@ -1633,7 +1792,7 @@ index f26f4532..6ca7d701 100644
      operator, dense = _case("compare", "operator"), _case("compare", "dense")
      runs = (
          "() => [...document.querySelectorAll('#lsSlide svg tspan.lss-delta')]"
-@@ -697,15 +710,11 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
+@@ -697,15 +714,11 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
          moved = _with_variance_runs(layout)
          painted = _paint_one(page, layout)
          assert page.evaluate(runs) == [" +26 cal d", " \u221225 cal d", " +30 cal d"]
@@ -1652,7 +1811,7 @@ index f26f4532..6ca7d701 100644
      ]
      with _served(browser, dense.today, patch=_NO_BACKSTOP) as (srv, page):
          _open(srv, page, _case("timeline", "operator"))
-@@ -720,6 +729,7 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
+@@ -720,6 +733,7 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
          "text_on_text",
          "today_line_on_label",
          "off_slide",
@@ -1660,7 +1819,7 @@ index f26f4532..6ca7d701 100644
      }
      # every fault names a label that was given a run — the overflow is the run's
      named = [f for faults in found.values() for f in faults]
-@@ -728,14 +738,30 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
+@@ -728,14 +742,30 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
  
  # ── a label on rows of its own, measured where it is painted (ADR-0545) ───────────────────────
  
@@ -1696,7 +1855,7 @@ index f26f4532..6ca7d701 100644
  
  
  def _air_as_painted(page: Any, layout: dict[str, Any]) -> float:
-@@ -758,7 +784,8 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
+@@ -758,7 +788,8 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
  ) -> None:
      """The lead's finding of 2026-12-01, as LODESTAR paints it (the painter was not changed: it
      reads ``label_y``): the label's ink box begins 5.94 pt under its bar's foot — the 3-pt gap
@@ -1706,6 +1865,120 @@ index f26f4532..6ca7d701 100644
      case = _under_case(kind)
      with _served(browser, case.today) as (srv, page):
          layout = _open(srv, page, case)
+@@ -784,3 +815,113 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
+     assert air > 35 and list(found) == ["label_far_under_shape"], found
+     (named,) = found["label_far_under_shape"]
+     assert f"begins {air:.1f} pt under the ink of its shape's row" in named
++
++
++# ── the switch is the whole slide: inside-bar inks with it off and on (flags G19, G20) ─────────
++
++#: Every item group's style and every text inside a bar, as computed: its ink, 2.2's ink there
++#: (the view's ``--accent-contrast``) and the ink its hue's token gives (``--viz-N-contrast``,
++#: the hue read off its bar's ``var(--viz-N)`` fill) — the tokens resolved by probes painted in
++#: them.
++_INSIDE_INKS = r"""() => {
++  const svg = document.querySelector('#lsSlide svg');
++  const ink = v => { const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
++    r.setAttribute('fill', v); svg.appendChild(r); const c = getComputedStyle(r).fill; r.remove();
++    return c; };
++  const main = ink('var(--accent-contrast)');
++  return {
++    styled: [...svg.querySelectorAll('g.lss-item')].filter(g => g.hasAttribute('style'))
++      .map(g => g.getAttribute('style')),
++    inside: [...svg.querySelectorAll('text.is-in')].map(t => {
++      const bar = t.parentNode.querySelector('rect.lss-glyph');
++      const hue = /--viz-(\d+)\)/.exec(bar ? bar.getAttribute('fill') || '' : '');
++      return {text: t.textContent, ink: getComputedStyle(t).fill, main: main,
++              token: hue ? ink('var(--viz-' + hue[1] + '-contrast)') : null};
++    }),
++  };
++}"""
++
++
++def _ink_switch_problems(found: dict[str, Any], switched_on: bool, where: str) -> list[str]:
++    """What a painted slide's inside texts show against the switch its layout was laid out
++    under: OFF — no item group styled, every inside text in 2.2's ink; ON — every inside text in
++    its hue's contrast token."""
++    if switched_on:
++        return [
++            f"{where}: {t['text']!r} inside its bar in {t['ink']}, its token {t['token']}"
++            for t in found["inside"]
++            if t["token"] is None or t["ink"] != t["token"]
++        ]
++    out = [f"{where}: a group carries {s!r}" for s in found["styled"]]
++    out += [
++        f"{where}: {t['text']!r} inside its bar in {t['ink']}, main's ink {t['main']}"
++        for t in found["inside"]
++        if t["ink"] != t["main"]
++    ]
++    return out
++
++
++def _inside_inks(
++    browser: Any,
++    monkeypatch: pytest.MonkeyPatch,
++    view: str,
++    switched_on: bool,
++    patch: dict[str, tuple[str, str]] | None = None,
++) -> dict[str, dict[str, Any]]:
++    """The Compare long-swimlane pair (names inside bars either way) laid out under the switch
++    and painted by the studio in ``view`` — on screen and, in Bright, under print media too."""
++    monkeypatch.setattr(op, "DATE_RUNS", switched_on)
++    case = _case("compare", "long-lanes")
++    out = {}
++    with _served(browser, case.today, view=view, patch=patch) as (srv, page):
++        layout = _open(srv, page, case)
++        assert layout["date_runs"] is switched_on
++        out[view] = page.evaluate(_INSIDE_INKS)
++        if view == "bright":
++            page.emulate_media(media="print")
++            out["print"] = page.evaluate(_INSIDE_INKS)
++    return out
++
++
++@pytest.mark.parametrize("switched_on", [False, True], ids=["switch-off", "switch-on"])
++@pytest.mark.parametrize("view", VIEWS)
++def test_a_text_inside_a_bar_follows_the_switch_its_slide_was_laid_out_under(
++    browser: Any, monkeypatch: pytest.MonkeyPatch, view: str, switched_on: bool
++) -> None:
++    """G20 with G19, in each view (and print): switched OFF, the slide is main's — no item group
++    carries ``--bar-ink`` and every text inside a bar keeps 2.2's ``--accent-contrast`` (in
++    Bright and print that is WHITE, where G19 sets black); switched ON, every text inside a bar
++    is in its hue's ``--viz-N-contrast``. (The whole-slide proof against the pristine checkout —
++    every element's attributes and computed styles, 48 slides, eight views and print — is in the
++    build's notes.)"""
++    found = _inside_inks(browser, monkeypatch, view, switched_on)
++    for where, got in found.items():
++        assert len(got["inside"]) >= 2, f"{where}: the pair sets texts inside bars"
++        assert _ink_switch_problems(got, switched_on, where) == []
++    if switched_on and view == "bright":  # G19 moves Bright's inside ink: white -> black
++        assert {t["ink"] for t in found["bright"]["inside"]} == {"rgb(0, 0, 0)"}
++        assert {t["main"] for t in found["bright"]["inside"]} == {"rgb(255, 255, 255)"}
++
++
++@pytest.mark.parametrize("view", ["bright", "dark"])
++def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
++    browser: Any, monkeypatch: pytest.MonkeyPatch, view: str
++) -> None:
++    """MUTATION: the painter as it was before G20 — ``--bar-ink`` on every item group, the
++    layout's ``date_runs`` unread (the served script rewritten in memory). With the switch off
++    the same check names every group's style in each view and, in Bright and print, the names
++    inside bars set in G19's black instead of main's white."""
++    patch = {
++        _SLIDE_JS: (
++            'style: L.date_runs ? "--bar-ink:" + laneInk(L, p.lane) : null',
++            'style: "--bar-ink:" + laneInk(L, p.lane)',
++        )
++    }
++    found = _inside_inks(browser, monkeypatch, view, False, patch)
++    for where, got in found.items():
++        problems = _ink_switch_problems(got, False, where)
++        assert any(
++            p.startswith(f"{where}: a group carries '--bar-ink:var(--viz-") for p in problems
++        )
++        recoloured = [p for p in problems if "inside its bar in" in p]
++        assert bool(recoloured) is (where in ("bright", "print")), (where, recoloured)
 diff --git a/tests/lodestar/test_lodestar_studio_browser.py b/tests/lodestar/test_lodestar_studio_browser.py
 index f94dd164..1159088b 100644
 --- a/tests/lodestar/test_lodestar_studio_browser.py
@@ -4134,10 +4407,10 @@ index 00000000..be3fc65c
 +    assert found.kind == "label_not_by_own_shape" and "3.0 pt from its own shape" in found.detail
 diff --git a/tests/reports/test_onepager_date_runs.py b/tests/reports/test_onepager_date_runs.py
 new file mode 100644
-index 00000000..ec45606e
+index 00000000..94065303
 --- /dev/null
 +++ b/tests/reports/test_onepager_date_runs.py
-@@ -0,0 +1,1605 @@
+@@ -0,0 +1,2021 @@
 +"""DATES AT THE BAR (LODESTAR 2.4) — the LAYOUT's side of the operator's ruling of 2026-12-01:
 +
 +    "The task name can go either on the right or the left of bar but the start day for a task
@@ -4164,6 +4437,15 @@ index 00000000..ec45606e
 +  apart from the layout;
 +* ``place_runs`` itself keeps the ruling's invariants on 40,000 seeded random rows of every kind
 +  either slide can hand it (``random_row``, ``row_faults``) — the corners no seeded slide holds;
++* the operator's RULING 5 (2026-12-02): a bar whose date has no place keeps ONE label, its name
++  with both dates, BESIDE the bar on whichever side holds it — never inside it — and a line of
++  its own under the bar only when neither side does (``place_label(..., inside=False)``);
++* A NAME STANDS BY ITS OWN ITEM (the D1 attack's F5, 2026-12-02): a name that stands beyond its
++  bar's outside date is nearer that date than any other item's shape in EVERY face a painter
++  sets it in — a date's cell is sized in the widest face, and in a narrower one its ink ends
++  short of the cell, so the name keeps that much air beyond itself (``name_air``);
++* the layout TELLS the painters whether its dates are at the bar (flag G20): one field of the
++  slide itself, ``date_runs``, among ``ADDED_2_4``;
 +* Python 3.10: the two layout modules lay ten slides out under a real 3.10 exactly as here
 +  (skipped by name when the machine has none).
 +
@@ -4177,6 +4459,7 @@ index 00000000..ec45606e
 +import datetime as dt
 +import hashlib
 +import json
++import math
 +import os
 +import pickle
 +import random
@@ -4209,7 +4492,7 @@ index 00000000..ec45606e
 +#: reserved too; for a date it is the narrower one, so an inside date is as wide as an outside one.
 +S_TEXT, S_W = "9/1/26", 31.66
 +F_TEXT, F_W = "12/5/26", 37.66
-+#: The run fields of an item that draws no date run, in ``ADDED_2_4``'s order.
++#: The run fields of an item that draws no date run, in ``ADDED_2_4_ITEMS``' order.
 +NOTHING = ["", None, "", False, "", None, "", False, 0.0, 0.0]
 +
 +
@@ -4288,23 +4571,79 @@ index 00000000..ec45606e
 +    return names[len(shipped) :]
 +
 +
++#: The fields of the two SLIDES (``Layout``, ``CompareLayout``) as 2.2 shipped them, typed here.
++LAYOUT_2_2 = (
++    *("w", "h", "title", "subtitle", "title_y", "sub_y", "x0", "x1", "year_y0", "year_y1"),
++    *("mon_y1", "lanes_y0", "lanes_y1", "lane_col_x0", "lane_col_x1", "t0", "t1", "row_h"),
++    *("bar_h", "ms", "label_pt", "month_pt", "lanes", "items", "months", "years", "today_iso"),
++    *("today_x", "today_label", "today_label_x", "today_label_y", "today_label_anchor"),
++    *("today_note", "legend", "legend_y0", "legend_pt", "notes", "links", "link_notes"),
++    *("status_label", "title_pt", "title_lines", "sub_pt", "subtitle_lines", "today_gaps"),
++    *("left_off", "legend_note"),
++)
++COMPARE_LAYOUT_2_2 = (
++    *("w", "h", "title", "subtitle", "title_y", "sub_y", "x0", "x1", "year_y0", "year_y1"),
++    *("mon_y1", "lanes_y0", "lanes_y1", "lane_col_x0", "lane_col_x1", "summary_x0"),
++    *("summary_x1", "t0", "t1", "row_h", "bar_h", "ms", "label_pt", "month_pt", "arrow_head"),
++    *("lanes", "items", "summaries", "months", "years", "today_iso", "today_x", "today_label"),
++    *("today_label_x", "today_label_y", "today_label_anchor", "today_note", "legend"),
++    *("legend_y0", "legend_pt", "prior_source", "current_source", "notes", "links"),
++    *("link_notes", "status_label", "title_pt", "title_lines", "sub_pt", "subtitle_lines"),
++    *("today_gaps", "left_off", "legend_note"),
++)
++
++
 +def test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_field() -> None:
 +    assert len(PLACED_2_2) == 25 and len(PLACED_COMPARE_2_2) == 43
-+    assert set(added_fields(op.Placed, PLACED_2_2)) == set(op.ADDED_2_4)
-+    assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == set(op.ADDED_2_4)
++    assert set(added_fields(op.Placed, PLACED_2_2)) == set(op.ADDED_2_4_ITEMS)
++    assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == set(op.ADDED_2_4_ITEMS)
 +    assert len(set(op.ADDED_2_4)) == len(op.ADDED_2_4)
-+    # the contract's eight lead the tuple, in its order; the two reserved widths follow
-+    assert op.ADDED_2_4[:8] == CONTRACT_EIGHT
-+    assert op.ADDED_2_4[8:] == ("start_w", "finish_w")
++    # the contract's eight lead the items' tuple, in its order; the two reserved widths follow
++    assert op.ADDED_2_4_ITEMS[:8] == CONTRACT_EIGHT
++    assert op.ADDED_2_4_ITEMS[8:] == ("start_w", "finish_w")
++    # ... and ONE tuple names every key the unit added, the slide's own among them (flag G20)
++    assert (*op.ADDED_2_4_ITEMS, *op.ADDED_2_4_SLIDE) == op.ADDED_2_4
++    assert op.ADDED_2_4_SLIDE == ("date_runs",)
++
++
++def test_the_slide_itself_gained_exactly_the_one_field_that_says_where_its_dates_are() -> None:
++    """Flag G20: what the browser painters read to know whether the dates are at the bar."""
++    assert len(LAYOUT_2_2) == 47 and len(COMPARE_LAYOUT_2_2) == 53
++    assert added_fields(op.Layout, LAYOUT_2_2) == op.ADDED_2_4_SLIDE
++    assert added_fields(oc.CompareLayout, COMPARE_LAYOUT_2_2) == op.ADDED_2_4_SLIDE
++
++
++def test_the_slide_says_whether_its_dates_are_at_the_bar_as_the_switch_says(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """Flag G20: ``date_runs`` is the switch as it stood when the slide was laid out — on BOTH
++    slides, in their JSON (what a browser painter is handed) — so a painter can set a NAME
++    inside its bar in the bar's contrast ink exactly while the switch is on."""
++    items = [item("Mid", 300, 400, 2), item("Gate", 600, 600, 3)]
++    on = (timeline(items), compare(PRIOR, CURRENT))
++    assert [lay.date_runs for lay in on] == [True, True]
++    assert op.layout_json(on[0])["date_runs"] is True
++    assert oc.compare_layout_json(on[1])["date_runs"] is True
++    monkeypatch.setattr(op, "DATE_RUNS", False)
++    off = (timeline(items), compare(PRIOR, CURRENT))
++    assert [lay.date_runs for lay in off] == [False, False]
++    assert op.layout_json(off[0])["date_runs"] is False
++    assert oc.compare_layout_json(off[1])["date_runs"] is False
++    # ... and off, nothing of the slide draws a date run (the switch the field reports)
++    assert not any(p.start_label for lay in off for p in lay.items)
 +
 +
 +def test_every_added_field_defaults_to_something_that_draws_nothing() -> None:
 +    nothing: dict[str, Any] = {"label": "", "x": None, "anchor": "", "inside": False, "w": 0.0}
 +    for cls in (op.Placed, oc.PlacedCompare):
 +        defaults = {f.name: f.default for f in dataclasses.fields(cls)}
-+        for name in op.ADDED_2_4:
++        for name in op.ADDED_2_4_ITEMS:
 +            want = nothing[name.split("_")[1]]
 +            assert defaults[name] == want and type(defaults[name]) is type(want), (cls, name)
++    # a slide that says nothing of its dates is 2.2's: the painters then paint what main paints
++    for slide in (op.Layout, oc.CompareLayout):
++        default = {f.name: f.default for f in dataclasses.fields(slide)}["date_runs"]
++        assert default is False, slide
 +
 +
 +def test_slide_label_is_the_one_function_for_the_name_run_too() -> None:
@@ -4338,9 +4677,13 @@ index 00000000..ec45606e
 +    assert spot.x == pytest.approx(445.66)
 +    assert spot.width == pytest.approx(op.label_width("Test", PT))
 +    # the extent: the start date ENDS it on the left and keeps 2 pt of air, 263.34 - 2; the name
-+    # ends it on the right and keeps none
++    # ends it on the right and keeps the NAME'S AIR (D1c, 2026-12-02; was none): in Helvetica
++    # the finish date's ink is 5 x 5.56 + 2 x 2.78 = 33.36 of its 37.66-pt cell (4.30 short)
++    # and the name's 19.45 of its 19.59 (0.14 short) — so the next item stands 4.30 - 0.14 =
++    # 4.16 pt further than the four (in Plex both are their cells: nothing to add)
 +    assert spot.ext0 == pytest.approx(261.34)
-+    assert spot.ext1 == pytest.approx(445.66 + op.label_width("Test", PT))
++    assert op.label_width("Test", PT) == pytest.approx(19.59)
++    assert spot.ext1 == pytest.approx(445.66 + 19.59 + 4.16)
 +
 +
 +def test_the_name_goes_left_of_the_start_date_when_the_right_has_no_room() -> None:
@@ -4355,8 +4698,11 @@ index 00000000..ec45606e
 +    assert not start.inside and start.span == pytest.approx((813.34, 845.0))
 +    assert (spot.anchor, spot.inside) == ("end", False)
 +    assert spot.x == pytest.approx(810.34)
-+    # the name ends the extent on the left (no air); the finish date ends it on the right (2 pt)
-+    assert spot.ext0 == pytest.approx(810.34 - 91.56)
++    # the name ends the extent on the left and keeps the NAME'S AIR (D1c, 2026-12-02; was none):
++    # in Helvetica the start date is 4 x 5.56 + 2 x 2.78 = 27.80 of its 31.66 (3.86 short) and
++    # the name 90.58 of its 91.56 (0.98 short): 2.88 pt; the finish date ends it on the right
++    # (2 pt, its own air)
++    assert spot.ext0 == pytest.approx(810.34 - 91.56 - 2.88)
 +    assert spot.ext1 == pytest.approx(902.66 + 2.0)
 +
 +
@@ -4549,6 +4895,147 @@ index 00000000..ec45606e
 +    assert runs((300.0, 400.0)) is None and runs(CHART, inside_first=True) is None
 +
 +
++# ── a name stands by its OWN item, in every face (the D1 attack's F5 / P2-F1, 2026-12-02) ─────
++
++
++def test_a_names_air_is_what_its_date_lacks_of_its_cell_less_what_the_name_lacks() -> None:
++    """A date's cell is sized in the widest face a painter sets it in — IBM Plex Sans 400 for
++    digits and slashes (0.600 / 0.383 em; Helvetica 0.556 / 0.278) — so in Helvetica (the PDF,
++    a Polaris² page in Arial) its INK ends short of the cell. A name set 3 pt beyond the cell
++    stands 3 pt PLUS that shortfall from its own date, while the next item of the row stands
++    4 pt beyond the name's reserve plus what the NAME's own ink lacks of it. The name keeps the
++    difference as air beyond itself: the next item is then one point further than the name's
++    own date in every face, as a label's neighbour always was (4 against 3)."""
++    finish = op.DateRun(F_TEXT, 405.0, "start", False, F_W)
++    start = op.DateRun(S_TEXT, 295.0, "end", False, S_W)
++    # 12/5/26: 5 x 5.56 + 2 x 2.78 = 33.36 pt of ink in Helvetica, its cell 37.66 (4.30 short);
++    # "Test": T 6.11, e 5.56, s 5.00, t 2.78 = 19.45 of its 19.59 (0.14 short)
++    assert om.text_width(F_TEXT, PT, om.HELVETICA) == pytest.approx(33.36)
++    assert om.text_width("Test", PT, om.HELVETICA) == pytest.approx(19.45)
++    assert op.name_air("Test", finish, PT) == pytest.approx(4.30 - 0.14)
++    # a TAG after the name ends its run at a fixed x: the name's shortfall buys nothing there
++    assert op.name_air("Test", finish, PT, tag_far=True) == pytest.approx(4.30)
++    # 9/1/26: 4 x 5.56 + 2 x 2.78 = 27.80 of 31.66 (3.86 short); "Qualification Review" 90.58
++    # of 91.56 (0.98 short)
++    assert op.name_air("Qualification Review", start, PT) == pytest.approx(3.86 - 0.98)
++    # a name whose own ink lacks MORE than its date's — "lift tilt lift tilt": l 2.72, i 2.50,
++    # f 3.24, t 3.51, space 2.36 in Plex (55.50 pt), 2.22 / 2.22 / 2.78 / 2.78 / 2.78 in
++    # Helvetica (48.34): 7.16 short — needs none, and the air is never negative
++    assert op.label_width("lift tilt lift tilt", PT) == pytest.approx(55.50)
++    assert op.name_air("lift tilt lift tilt", start, PT) == 0.0
++
++
++def test_a_name_beside_its_bar_keeps_no_air_and_a_tag_after_a_name_takes_its_shortfall() -> None:
++    # the finish date has no room beside the bar (910 + 5 + 37.66 > 945): INSIDE; "Go" (13.34)
++    # stands 3 pt right of the BAR itself, whose box no face changes — no air: 913 + 13.34
++    spot = placed(runs((700.0, 910.0), "Go"))
++    assert dates(spot)[1].inside and (spot.anchor, spot.inside, spot.x) == ("start", False, 913.0)
++    assert spot.ext1 == pytest.approx(913.0 + 13.34)
++    # a NEW tag (20 pt) after a name right of the finish date: name 445.66 .. 465.25, 2 pt, the
++    # tag to 487.25 — and the air of a run that ENDS with the tag: 4.30, the date's whole shortfall
++    tagged = placed(runs((300.0, 400.0), tag_w=20.0))
++    assert tagged.x == pytest.approx(445.66) and tagged.tag_x == pytest.approx(467.25)
++    assert tagged.ext1 == pytest.approx(487.25 + 4.30)
++    # a tag sits between an END-anchored name and its date (on the shape's side): the run ends
++    # with the name, whose shortfall counts — 810.34 - 91.56 - 2 - 20, then 2.88 of air
++    left = placed(runs((850.0, 860.0), "Qualification Review", tag_w=20.0))
++    assert (left.anchor, left.x) == ("end", pytest.approx(810.34))
++    assert left.tag_x == pytest.approx(790.34)
++    assert left.ext0 == pytest.approx(810.34 - 91.56 - 22.0 - 2.88)
++
++
++def test_a_name_between_its_date_and_its_ghost_keeps_the_ghost_one_point_further_off() -> None:
++    """Compare: a name set in the free span between the PRIOR ghost and the bar, beyond the date
++    that stands there, holds that ghost ``max(GHOST_CLEAR, label_pt)`` off — and, where its date
++    lacks more of its cell than that clearance gives, LABEL_GAP + 1 + its air: the ghost (its
++    own, but where it WAS) never stands nearer it than its own date does."""
++    pt, at = 5.0, (400.0, 600.0)
++    # 10/28/26 at 5 pt: cell 21.83, ink 19.46 in Helvetica (2.37 short); "GO" 7.78 in both its
++    # cell and Helvetica (0 short): the name's air 2.37, so the ghost must stand 3 + 1 + 2.37 =
++    # 6.37 pt off, more than the 6 of GHOST_CLEAR
++    assert op.label_width("10/28/26", pt) == pytest.approx(21.83)
++    assert om.text_width("10/28/26", pt, om.HELVETICA) == pytest.approx(19.46)
++    assert op.label_width("GO", pt) == om.text_width("GO", pt, om.HELVETICA) == 7.78
++
++    def go(ghost_end: float) -> op.LabelSpot:
++        # ghosts end the row on both sides; the start date stands in the left span (it ends 5
++        # pt off the bar, 373.17, and begins 21.83 earlier — 6 pt clear of a ghost up to 357.34)
++        spot = op.place_runs(
++            "GO", "10/28/26", F_TEXT, at, CHART, pt, left=200.0, right=800.0, gap=(ghost_end, 400.0)
++        )
++        return placed(spot)
++
++    # the name ends 3 pt before the date (370.17) and begins 7.78 earlier, at 362.39
++    held = go(355.8)  # 6.59 pt off the ghost: room
++    assert (held.anchor, held.inside, held.x) == ("end", False, pytest.approx(370.17))
++    gone = go(356.2)  # 6.19: enough for GHOST_CLEAR, not for the name's air — inside the bar
++    assert not dates(gone)[0].inside and gone.inside and gone.x == pytest.approx(402.0)
++
++
++# ── the operator's RULING 5 (2026-12-02): a bar whose dates have no place ─────────────────────
++
++
++def test_ruling_5_a_label_kept_out_of_its_bar_stands_beside_it_or_on_a_line_of_its_own() -> None:
++    """THE OPERATOR: "for the roughly 8% of bars that have no room for the start date on the left
++    or inside put the start and finish next to the title one whichever side works": such a bar
++    keeps 2.2's ONE label — its name and both dates — BESIDE the bar (right first, then left:
++    2.2's order), never inside it; a line of its own under the bar only when neither side holds
++    it."""
++    label = f"Test (9/1/26 {DASH} 12/5/26)"
++    width = op.label_width(label, PT)
++    # a bar from 500 to the chart's right edge: the right has no room (944 + 3 + width > 945)
++    assert 944.0 + 3.0 + width > 945.0 and 500.0 - 3.0 - width >= 111.0
++    # 2.2 sets the label INSIDE FIRST, 2 pt in ...
++    old = op.place_label(label, 500.0, 944.0, (500.0, 944.0), CHART, PT, inside_first=True)
++    assert old.inside and old.x == 502.0
++    # ... ruling 5: beside it — the left, end-anchored 3 pt before the bar
++    new = op.place_label(
++        label, 500.0, 944.0, (500.0, 944.0), CHART, PT, inside_first=True, inside=False
++    )
++    assert (new.anchor, new.inside, new.lines, new.x) == ("end", False, (), 497.0)
++    # a bar across the whole chart: no side has room. 2.2 sets it inside (its step 3); ruling 5
++    # a line of its own under the bar, begun at the chart's edge + 1 (max(112 + 1, 112))
++    assert op.place_label(label, 112.0, 944.0, CHART, CHART, PT).inside
++    under = op.place_label(label, 112.0, 944.0, CHART, CHART, PT, inside=False)
++    assert not under.inside and under.lines == (label,) and under.x == 113.0
++    assert under.below == pytest.approx((113.0, 113.0 + width))
++
++
++def test_ruling_5_the_attacks_witness_keeps_its_one_label_out_of_its_bar(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """The one bar of the seeded population whose 2.2 label went INSIDE (the D1 attack's F7):
++    compare-161's 'Safety'. Its bar runs to the chart's right edge (no room for the finish date
++    beside it), its PRIOR ghost overlaps it from the left (none for the start date either), and
++    the move's connector runs LOW over the bar's right end — so an inside finish date would
++    stand across it: no place for a date (G2). 2.2 then set the label inside, clear of the
++    connector; ruling 5 never does."""
++    from reports import page_space_population as pop
++
++    case = pop.compare_cases()[161]
++    assert case.ident.startswith("compare-161-")
++
++    def safety() -> Any:
++        lay, _expect = pop.build(case)
++        (p,) = [q for q in lay.items if q.label.startswith("Safety (")]
++        return lay, p
++
++    lay, p = safety()
++    assert p.label == f"Safety (2/25/28 {DASH} 7/28/28)" and not p.start_label
++    finish_w = op.label_width("7/28/28", lay.label_pt)
++    assert p.x1 + op.DATE_GAP + finish_w > lay.x1 + 1.0  # no room right of the bar
++    assert p.ghost_x0 < p.x0 < p.ghost_x1  # the ghost overlaps it from the left: no gap there
++    assert p.arrow_x0 < p.x1 - 2.0 - op.inside_width("7/28/28", lay.label_pt)  # under the shaft
++    # ruling 5: never inside — and neither side holds it here, so a line of its own under the
++    # BAR (the current shape), not under its ghost
++    assert not p.inside
++    assert p.lines == [p.label] and p.label_x == pytest.approx(p.x0)
++    # with the switch off it is 2.2's slide: INSIDE, as main draws it
++    monkeypatch.setattr(op, "DATE_RUNS", False)
++    _lay, old = safety()
++    assert old.inside and not old.lines
++
++
 +# ── place_runs under seeded random rows (invariants from the ruling, not from the code) ───────
 +
 +_WORDS = (
@@ -4721,6 +5208,39 @@ index 00000000..ec45606e
 +    assert not short, f"(found, wanted at least): {short} of {dict(seen)}"
 +
 +
++def test_ruling_5_has_nothing_to_move_on_a_timeline_row_2_2_never_set_such_a_label_inside() -> None:
++    """Why ruling 5 is proved on the COMPARE slide (compare-161) and not on the Timeline: a bar
++    alone on its row whose dates have no place never had its 2.2 label inside it. That label
++    holds both dates and more, so a bar that holds it inside holds its dates inside too — and a
++    check that would stand on a date leaves no room for the longer label either. On every
++    Timeline-shaped row of the seed (no ghost, no tag, no connector) that ``place_runs``
++    refuses, 2.2's own placement (``inside`` allowed) sets the label beside the bar or under it.
++    If a change ever makes such a row reachable, this goes red and the Timeline's
++    ``inside=False`` needs a witness of its own."""
++    rng = random.Random(FUZZ_SEED)
++    refused = 0
++    for _ in range(FUZZ_ROWS):
++        bar, chart, pt, name, start, finish, kw = random_row(rng)
++        if {"left", "right", "solid", "gap", "shaft", "tag_w"} & set(kw):
++            continue  # a compared row: the Compare slide's own (compare-161 is its witness)
++        if op.place_runs(name, start, finish, bar, chart, pt, **kw) is not None:
++            continue
++        refused += 1
++        label = f"{name} ({start} {DASH} {finish})"
++        old = op.place_label(
++            label,
++            *bar,
++            bar,
++            chart,
++            pt,
++            extra_w=kw.get("extra_w", 0.0),
++            done_r=kw.get("done_r", 0.0),
++            inside_first=kw["inside_first"],
++        )
++        assert not old.inside, (bar, chart, pt, label, kw)
++    assert refused >= 3000, "the seed must refuse Timeline rows for this to say anything"
++
++
 +# ── through the Timeline's own layout ─────────────────────────────────────────────────────────
 +
 +D0 = dt.date(2026, 1, 1)
@@ -4750,7 +5270,7 @@ index 00000000..ec45606e
 +
 +
 +def run_fields(p: Any) -> list[Any]:
-+    return [getattr(p, name) for name in op.ADDED_2_4]
++    return [getattr(p, name) for name in op.ADDED_2_4_ITEMS]
 +
 +
 +def test_the_timeline_emits_the_three_runs_of_a_bar() -> None:
@@ -4773,8 +5293,10 @@ index 00000000..ec45606e
 +def test_the_layout_json_carries_the_new_keys_on_every_item() -> None:
 +    lay = timeline([item("Mid", 300, 400, 2), item("Gate", 600, 600, 3)])
 +    as_json = op.layout_json(lay)
-+    assert all(set(op.ADDED_2_4) <= set(p) for p in as_json["items"])
-+    assert len(as_json["items"][0]) == len(PLACED_2_2) + len(op.ADDED_2_4)
++    assert all(set(op.ADDED_2_4_ITEMS) <= set(p) for p in as_json["items"])
++    assert len(as_json["items"][0]) == len(PLACED_2_2) + len(op.ADDED_2_4_ITEMS)
++    # ... and the slide's own one (flag G20)
++    assert as_json["date_runs"] is True
 +    json.dumps(as_json)  # and it is JSON
 +
 +
@@ -5149,6 +5671,79 @@ index 00000000..ec45606e
 +    return max(b[0] - a[1], a[0] - b[1])
 +
 +
++#: The faces a painter sets a label in that the layout sizes its cells for: IBM Plex Sans 400
++#: (LODESTAR) and Helvetica (the PDF; Arial's widths — a Polaris² page where Calibri is missing).
++FACES = (om.SANS_400, om.HELVETICA)
++
++
++def _shapes(lay: dict[str, Any], p: dict[str, Any]) -> list[_Mark]:
++    """An item's SHAPES on its row — a reader takes a name for the item whose shape it stands
++    nearest: its bar or diamond, its PRIOR ghost, its check."""
++    return [m for m in _marks(lay, p) if m[0] in ("bar", "diamond", "ghost", "check")]
++
++
++def name_whose(lay: dict[str, Any], i: int, face: str) -> tuple[float, float, str, bool]:
++    """Item ``i`` (it draws date runs, its name BESIDE its shape) with its texts set in ``face``
++    from their anchors: ``(own, other, whom, beyond)`` — how far its name's RUN (the name's ink,
++    its tag, its check) stands from its own bar and outside dates (their ink in that face), how
++    far from the nearest shape that is not its own on its row (another item's bar, diamond, ghost
++    or check — or its own PRIOR ghost), whose that is, and whether the name stands beyond an
++    outside date. This module's own arithmetic, from the fields the layout emits (``own`` is
++    ``inf`` for an item with no bar of its own — a fault its date runs are named for already)."""
++    p, pt = lay["items"][i], lay["label_pt"]
++    short = op.label_width(p["label"], pt) - om.text_width(p["label"], pt, face)
++    x, badge = p["label_x"], p.get("badge", "")
++    if p["label_anchor"] == "end":
++        x -= (p["badge_w"] + 2) if badge else 0.0
++        run = [(x - (p["label_w"] - short), x)]
++    else:
++        run = [(x, x + p["label_w"] - short)]
++    if badge:
++        run.append((p["badge_x"], p["badge_x"] + p["badge_w"]))
++    mine = _shapes(lay, p)
++    run += [(a, b) for kind, a, b in mine if kind == "check"]
++    span = (min(a for a, _b in run), max(b for _a, b in run))
++    body = [(a, b) for kind, a, b in mine if kind == "bar"]
++    ghosts = [(a, b) for kind, a, b in mine if kind == "ghost"]
++    own = list(body or ghosts)  # a REMOVED row: its ghost is its shape
++    beyond = False
++    for side in ("start", "finish"):
++        text, sx, anchor = p[f"{side}_label"], p[f"{side}_x"], p[f"{side}_anchor"]
++        if text and sx is not None and not p[f"{side}_inside"]:
++            own.append(_span(sx, anchor, om.text_width(text, pt, face)))
++            cell = _span(sx, anchor, p[f"{side}_w"])
++            if side == "start":
++                beyond = beyond or (p["label_anchor"] == "end" and p["label_x"] <= cell[0] + 1e-6)
++            else:
++                beyond = beyond or (p["label_anchor"] == "start" and p["label_x"] >= cell[1] - 1e-6)
++    others = [(a, b, "its own PRIOR ghost") for a, b in ghosts if body]
++    for j, q in enumerate(lay["items"]):
++        if j != i and (q["lane"], q["row"]) == (p["lane"], p["row"]):
++            others += [(a, b, f"item {j} {q['name']!r}'s {kind}") for kind, a, b in _shapes(lay, q)]
++    near = min((max(_apart(span, o), 0.0) for o in own), default=math.inf)
++    other, whom = min(
++        ((max(_apart(span, (a, b)), 0.0), who) for a, b, who in others),
++        default=(math.inf, "nothing"),
++    )
++    return near, other, whom, beyond
++
++
++def _name_problems(lay: dict[str, Any], i: int, who: str) -> list[str]:
++    """A name with date runs, BESIDE its shape, stands by its OWN item in every face: never
++    nearer a shape not its own than its own bar and dates — and, beyond an outside date, one
++    point further (the margin a label always had: its neighbour 4 pt off, its shape 3)."""
++    out: list[str] = []
++    for face in FACES:
++        near, other, whom, beyond = name_whose(lay, i, face)
++        if near < math.inf and other < near + (1.0 if beyond else 0.0) - 1e-6:
++            mine = "date" if beyond else "shape"
++            out.append(
++                f"{who}: its name, set in {face}, stands {other:.2f} pt from {whom} and "
++                f"{near:.2f} from its own {mine}"
++            )
++    return out
++
++
 +def _marks(lay: dict[str, Any], p: dict[str, Any]) -> list[_Mark]:
 +    """Everything an item draws on its SHAPE's row but its date runs, as ``(kind, x0, x1)``."""
 +    out: list[_Mark] = []
@@ -5292,15 +5887,22 @@ index 00000000..ec45606e
 +            out.append(f"{who}: one date run without the other")
 +        elif not p["start_label"]:
 +            # no runs: every run field at its default, and ONE label carries the dates
-+            if [p[name] for name in op.ADDED_2_4] != NOTHING:
++            if [p[name] for name in op.ADDED_2_4_ITEMS] != NOTHING:
 +                out.append(f"{who}: no date run, but a run field is set")
 +            ranged = p.get("kind", "item") != "risk" and start_iso != finish_iso
 +            if ranged and start_iso and finish_iso:
 +                want = f"{p['name']} ({_mdy(start_iso)} {DASH} {_mdy(finish_iso)})"
 +                if p["label"] != want:
 +                    out.append(f"{who}: no date runs, and the label {p['label']!r} is not {want!r}")
++            # RULING 5 (2026-12-02), with the dates at the bar: a BAR whose dates have no place
++            # keeps that one label beside it or on a line of its own — never inside it
++            bar = any(kind == "bar" for kind, _a, _b in marks)
++            if lay.get("date_runs") and bar and p["inside"]:
++                out.append(f"{who}: its dates have no place, and its one label is INSIDE its bar")
 +        else:
 +            out += _run_problems(lay, p, who, marks)
++            if not p["inside"] and not p["lines"]:  # its name beside its shape: whose is it?
++                out += _name_problems(lay, i, who)
 +            for side in ("start", "finish"):
 +                x, anchor = p[f"{side}_x"], p[f"{side}_anchor"]
 +                if x is not None and anchor in ("start", "end"):
@@ -5340,10 +5942,11 @@ index 00000000..ec45606e
 +
 +
 +def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
-+    """A layout's JSON without the keys 2.4 added to its items (``ADDED_2_4``)."""
++    """A layout's JSON without the keys 2.4 added — to its items and to the slide itself
++    (``ADDED_2_4``)."""
 +    drop = set(op.ADDED_2_4)
 +    items = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
-+    return {**as_json, "items": items}
++    return {**{k: v for k, v in as_json.items() if k not in drop}, "items": items}
 +
 +
 +def digest(as_json: dict[str, Any]) -> str:
@@ -5432,6 +6035,22 @@ index 00000000..ec45606e
 +    # Span's start date ends at 114 + 44.324 = 158.324: a finish date (52.724 pt, end-anchored)
 +    # moved to end at 158.324 + 3 + 52.724 = 214.048 begins 3 pt after it
 +    ({"Span__finish_x": 214.048}, "its two inside dates are under 4 pt apart"),
++    # RULING 5: Stub (no place for its dates) set its one label INSIDE its 5-pt bar
++    ({"Stub__inside": True}, "its dates have no place, and its one label is INSIDE its bar"),
++    # WHOSE NAME: Mid's name taken out of its bar, 3 pt after its finish date's cell (517 +
++    # 44.324 + 3 = 564.324, 22.988 pt of Plex), and After's bar begun 4.5 pt after that (591.812).
++    # In Helvetica the name's ink is 22.554 (564.324 .. 586.878) and the date's 4 x 7.784 + 2 x
++    # 3.892 = 38.92 (517 .. 555.92): 8.40 pt from its own date, 4.93 from After's bar
++    (
++        {
++            "Mid__inside": False,
++            "Mid__label_x": 564.324,
++            "Mid__label_w": 22.988,
++            "After__x0": 591.812,
++        },
++        "its name, set in helvetica, stands 4.93 pt from item 1 'After''s bar and 8.40 from its "
++        "own date",
++    ),
 +]
 +
 +
@@ -5441,6 +6060,27 @@ index 00000000..ec45606e
 +) -> None:
 +    found = broken(change)
 +    assert any(said in problem for problem in found), (said, found)
++
++
++def test_with_the_switch_off_a_label_inside_its_bar_is_2_2s_and_no_break() -> None:
++    """Ruling 5's rule reads the slide's own ``date_runs``: with the switch off a bar's one label
++    inside it is 2.2's slide, not a fault — and the whose-name rule is held to IBM Plex Sans too
++    (the same break, set where Plex's own margin is not met)."""
++    assert not any(
++        "INSIDE its bar" in f for f in broken({"date_runs": False, "Stub__inside": True})
++    )
++    # In Plex the name ends at 587.312 and its date's ink fills its cell (561.324): 3.00 pt; a
++    # bar 3.5 pt after the name is 0.5 pt short of the one point a name beyond its date keeps
++    found = broken(
++        {
++            "Mid__inside": False,
++            "Mid__label_x": 564.324,
++            "Mid__label_w": 22.988,
++            "After__x0": 590.812,
++        }
++    )
++    said = "its name, set in sans-400, stands 3.50 pt from item 1 'After''s bar and 3.00"
++    assert any(said in f for f in found), found
 +
 +
 +#: The ways of breaking a COMPARED row's date runs, each by the sentence that must name it.
@@ -5518,7 +6158,7 @@ index 00000000..ec45606e
 +out = {"__file__": schedule_forensics.__file__}
 +for case in (*pop.timeline_cases(), *pop.compare_cases()):
 +    lay, _expect = pop.build(case)
-+    as_json = dataclasses.asdict(lay)
++    as_json = {k: v for k, v in dataclasses.asdict(lay).items() if k not in drop}
 +    as_json["items"] = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
 +    text = json.dumps(as_json, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
 +    out[case.ident] = hashlib.sha256(text.encode("ascii")).hexdigest()
@@ -5617,6 +6257,12 @@ index 00000000..ec45606e
 +    "tagged": 600,
 +    "under a data-date line": 600,
 +    "bars drawn as 2.2 drew them": 1000,
++    # ruling 5: such a bar's one label beside it, and on a line of its own (never inside)
++    "2.2's label beside its bar": 800,
++    "2.2's label on a line of its own": 140,
++    # a name beyond an outside date with another item's shape on its row: what the whose-name
++    # rule (and the name's air) is about
++    "a name beyond its date with a neighbour on its row": 1500,
 +}
 +
 +
@@ -5629,9 +6275,13 @@ index 00000000..ec45606e
 +            bar = p["x0"] is not None and not p["milestone"]
 +            ghost_only = p["x0"] is None and p.get("ghost_x0") is not None
 +            if not p["start_label"]:
-+                count["bars drawn as 2.2 drew them"] += bar or (
++                fallback = bar or (
 +                    ghost_only and not p["ghost_milestone"] and p["current_finish"] is None
 +                )
++                count["bars drawn as 2.2 drew them"] += fallback
++                if fallback and p.get("kind", "item") != "risk":
++                    where = "on a line of its own" if p["lines"] else "beside its bar"
++                    count[f"2.2's label {where}"] += not p["inside"]
 +                continue
 +            beside = not p["inside"] and not p["lines"]
 +            spans = [_span(p[f"{s}_x"], p[f"{s}_anchor"], p[f"{s}_w"]) for s in ("start", "finish")]
@@ -5652,8 +6302,47 @@ index 00000000..ec45606e
 +            count["under a data-date line"] += today_x is not None and any(
 +                a - 1.0 < today_x < b + 1.0 for a, b in spans
 +            )
++            if beside:
++                i = lay["items"].index(p)
++                _near, other, _whom, beyond = name_whose(lay, i, om.HELVETICA)
++                count["a name beyond its date with a neighbour on its row"] += bool(
++                    beyond and other < math.inf
++                )
 +    short = {k: (count[k], least) for k, least in AT_LEAST.items() if count[k] < least}
 +    assert not short, f"(found, wanted at least): {short}"
++
++
++#: The D1 attack's F5 / P2-F1 witnesses: names that stood nearer ANOTHER item's shape than their
++#: own date in a face narrower than the cell's (Arial in the Polaris² census, Helvetica in the
++#: PDF) — ``(slide, its index in the population, the name)``. compare-084's was a hair from it.
++F5_WITNESSES = [
++    ("timeline", 238, "COMMUNICATIONS"),
++    ("timeline", 251, "Mission Review Harness Fire MRR"),
++    ("timeline", 282, "Procurement SRR"),
++    ("compare", 253, "Subsystem Design Navigation"),
++    ("compare", 84, "Structures Mechanism for Control"),
++]
++
++
++@pytest.mark.parametrize(
++    ("kind", "index", "name"), F5_WITNESSES, ids=[f"{k}-{i:03d}" for k, i, _n in F5_WITNESSES]
++)
++def test_the_attacks_witnesses_now_stand_by_their_own_items(
++    kind: str, index: int, name: str
++) -> None:
++    from reports import page_space_population as pop
++
++    case = (pop.compare_cases() if kind == "compare" else pop.timeline_cases())[index]
++    lay, _expect = pop.build(case)
++    as_json = json.loads(json.dumps(dataclasses.asdict(lay)))
++    (i,) = [j for j, p in enumerate(as_json["items"]) if p["name"] == name and p["start_label"]]
++    p = as_json["items"][i]
++    assert not p["inside"] and not p["lines"], "the witness's name stands beside its shape"
++    for face in FACES:
++        near, other, whom, beyond = name_whose(as_json, i, face)
++        assert beyond, "the witness's name stands beyond its outside date"
++        assert other >= near + 1.0 - 1e-6, (face, near, other, whom)
++    assert date_run_problems(as_json) == []
 +
 +
 +# ── Python 3.10 (LODESTAR carries the two layout modules verbatim) ────────────────────────────
@@ -5841,7 +6530,7 @@ index 0178b674..9e01e00c 100644
      assert found, "a label pushed past its own rows is not a fault the oracle sees"
      assert set(found) & {"label_row_shared", "text_on_text", "label_on_glyph"}, found
 diff --git a/tests/reports/test_onepager_label_ghost.py b/tests/reports/test_onepager_label_ghost.py
-index afe63849..079e6dbc 100644
+index afe63849..c07d0410 100644
 --- a/tests/reports/test_onepager_label_ghost.py
 +++ b/tests/reports/test_onepager_label_ghost.py
 @@ -173,7 +173,9 @@ def test_review_f1_the_cdr_leaves_its_ghosts_side_when_the_name_column_is_wide()
@@ -5970,7 +6659,20 @@ index afe63849..079e6dbc 100644
      monkeypatch.setattr(op, "take_row", _first_fit)
      lay = _population_slide("timeline-031")
      assert lay.row_h > 60 and faults(lay) == []
-@@ -619,8 +692,25 @@ def _nominal(ms_w: float, row_h: float, label_pt: float) -> float:
+@@ -616,21 +689,56 @@ def _nominal(ms_w: float, row_h: float, label_pt: float) -> float:
+     return ms_w / 2
+ 
+ 
++#: The bar's name in the two families below with the dates at the bar (D1c, 2026-12-02): a name
++#: that stands beyond its outside date keeps AIR beyond itself — what the date's ink lacks of
++#: its cell in Helvetica, less what the name's own ink lacks (``reports.onepager.name_air``) —
++#: and a family whose next diamond is packed 4 pt off a name with air does not show a diamond
++#: drawn 1.2 pt wider than packed. This name's own ink lacks MORE than its date's (l, i, f, t
++#: are 0.222 / 0.278 em in Helvetica, 0.25 - 0.35 in IBM Plex Sans): its air is 0.0, and the
++#: next diamond is packed exactly 4 pt off it, as the class needs.
++NO_AIR_NAME = "lift tilt lift tilt"
++
++
  def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_by_the_oracle(
      monkeypatch: pytest.MonkeyPatch,
  ) -> None:
@@ -5981,29 +6683,59 @@ index afe63849..079e6dbc 100644
 +    witness is BUILT as the Timeline's is: the family of lists below, as a Compare slide of
 +    each list against itself, days 204-228 after the bar's finish (it is day 216, the only one
 +    of days 100-519, found by walking them all). compare-215 is kept as the switch-off
-+    layout's witness, exactly as it was pinned."""
-+    family = range(204, 229)
-+    assert [d for d in family if faults(_compared_with_itself(d))] == []
++    layout's witness, exactly as it was pinned.
++
++    FAMILY MOVED BY NAME (D1c, 2026-12-02 — the name's air, ``reports.onepager.name_air``):
++    'Before' keeps 1.57 pt of air beyond itself at this slide's 4.2 pt, and NO day of 100-599
++    shows the mutation with it. The bar is now named :data:`NO_AIR_NAME` (air 0.0, so the next
++    diamond is packed exactly 4 pt off the name, as the class needs): days 259-283 (it is day
++    271, the only one of days 100-599, found by walking them all)."""
++    family = range(259, 284)
++    lists = {d: _compared_with_itself(d, NO_AIR_NAME) for d in family}
++    assert [d for d in family if faults(lists[d])] == []
      monkeypatch.setattr(op, "diamond_reserve", _nominal)
      monkeypatch.setattr(oc, "diamond_reserve", _nominal)
-+    named = {d: faults(_compared_with_itself(d)) for d in family}
++    named = {d: faults(_compared_with_itself(d, NO_AIR_NAME)) for d in family}
 +    named = {d: found for d, found in named.items() if found}
 +    assert named, "no list of the family names the mutation"
 +    for found in named.values():
 +        assert [f.kind for f in found] == ["label_not_by_own_shape"]
-+        assert "'Before'" in found[0].detail and "from the diamond of item:73" in found[0].detail
++        assert f"'{NO_AIR_NAME}'" in found[0].detail
++        assert "from the diamond of item:73" in found[0].detail
 +    monkeypatch.setattr(op, "DATE_RUNS", False)
      found = faults(pop.build(pop.compare_cases()[215])[0])
      assert found and {f.kind for f in found} == {"label_not_by_own_shape"}
      assert all("from the diamond of item:" in f.detail for f in found)
-@@ -645,8 +735,24 @@ def _bar_then_milestone(days_after: int) -> list[op.OnePagerItem]:
+ 
+ 
+-def _bar_then_milestone(days_after: int) -> list[op.OnePagerItem]:
++def _bar_then_milestone(days_after: int, name: str = "Before") -> list[op.OnePagerItem]:
+     """One swimlane of 5.8-pt rows (72 bars that each need a row) and, past them, a bar
+-    labelled to its right with a milestone ``days_after`` its finish — on a timescale of ten
+-    years, so a day is a quarter of a point and the milestone can be set anywhere after the
+-    label to that precision."""
++    (``name``) labelled to its right with a milestone ``days_after`` its finish — on a
++    timescale of ten years, so a day is a quarter of a point and the milestone can be set
++    anywhere after the label to that precision."""
+ 
+     def day(n: int) -> dt.date:
+         return D(2027, 1, 4) + dt.timedelta(days=n)
+@@ -638,15 +746,34 @@ def _bar_then_milestone(days_after: int) -> list[op.OnePagerItem]:
+     rows = [
+         op.OnePagerItem("Lane", f"Row {k:03d}", day(k % 3), day(1400), k + 2) for k in range(72)
+     ]
+-    rows.append(op.OnePagerItem("Lane", "Before", day(1800), day(2000), 900))
++    rows.append(op.OnePagerItem("Lane", name, day(1800), day(2000), 900))
+     late = day(2000 + days_after)
+     rows.append(op.OnePagerItem("Lane", "Milestone", late, late, 901))
+     rows.append(op.OnePagerItem("Lane", "End", day(3600), day(3600), 902))
      return op.keyed(rows)
  
  
-+def _compared_with_itself(days_after: int) -> Any:
++def _compared_with_itself(days_after: int, name: str = "Before") -> Any:
 +    """:func:`_bar_then_milestone` as a Compare slide: the list as PRIOR and as CURRENT (every
 +    row unchanged, so the slide is the Timeline's rows in the Compare slide's narrower chart)."""
-+    items = tuple(_bar_then_milestone(days_after))
++    items = tuple(_bar_then_milestone(days_after, name))
 +    doc = oc.compare_onepager_docs(
 +        op.OnePagerDoc("prior.xlsx", "S", items, (), ()),
 +        op.OnePagerDoc("current.xlsx", "S", items, (), ()),
@@ -6012,17 +6744,20 @@ index afe63849..079e6dbc 100644
 +
 +
 +@pytest.mark.parametrize(
-+    ("date_runs", "family", "label"),
-+    [(True, range(172, 197), "'Before'"), (False, range(255, 280), "'Before (")],
++    ("date_runs", "family", "name", "label"),
++    [
++        (True, range(219, 244), NO_AIR_NAME, f"'{NO_AIR_NAME}'"),
++        (False, range(255, 280), "Before", "'Before ("),
++    ],
 +    ids=["dates-at-the-bar", "switch-off"],
 +)
  def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_too(
 -    monkeypatch: pytest.MonkeyPatch,
-+    monkeypatch: pytest.MonkeyPatch, date_runs: bool, family: range, label: str
++    monkeypatch: pytest.MonkeyPatch, date_runs: bool, family: range, name: str, label: str
  ) -> None:
      """RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01, V2's F5). This twin was pinned to
      population slide timeline-233, the ONE Timeline slide of 324 that showed it — by a tenth of
-@@ -657,8 +763,16 @@ def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_
+@@ -657,15 +784,31 @@ def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_
      and the witness is now BUILT instead of found: a family of lists that walks a milestone
      past a label a quarter of a point at a time, so the window cannot be stepped over. Without
      the mutation no list of the family has a fault; with it the oracle names the label that
@@ -6036,12 +6771,24 @@ index afe63849..079e6dbc 100644
 +    the mutation shows lies earlier: days 172-196 (25 lists as before; it is day 184, the only
 +    one of days 150-519, found by walking them all). The label the oracle names is the name,
 +    ``'Before'``, nearer the diamond than the finish date it stands beside. Days 255-279 are
-+    kept as the switch-off layout's family (second case)."""
++    kept as the switch-off layout's family (second case).
++
++    FAMILY MOVED BY NAME AGAIN (D1c, 2026-12-02 — the name's air): with 'Before''s 1.57 pt of
++    air no day of 100-599 shows the mutation; the bar is :data:`NO_AIR_NAME` (air 0.0) and the
++    family days 219-243 (it is day 231, the only one of days 100-599)."""
 +    monkeypatch.setattr(op, "DATE_RUNS", date_runs)
      today = D(2027, 3, 1)
-     clean = [d for d in family if faults(op.build_layout(_bar_then_milestone(d), today, "T"))]
+-    clean = [d for d in family if faults(op.build_layout(_bar_then_milestone(d), today, "T"))]
++
++    def built(days_after: int) -> Any:
++        return op.build_layout(_bar_then_milestone(days_after, name), today, "T")
++
++    clean = [d for d in family if faults(built(d))]
      assert clean == []
-@@ -668,4 +782,4 @@ def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_
+     monkeypatch.setattr(op, "diamond_reserve", _nominal)
+-    named = {d: faults(op.build_layout(_bar_then_milestone(d), today, "T")) for d in family}
++    named = {d: faults(built(d)) for d in family}
+     named = {d: found for d, found in named.items() if found}
      assert named, "no list of the family names the mutation"
      for found in named.values():
          assert [f.kind for f in found] == ["label_not_by_own_shape"]
@@ -6398,10 +7145,10 @@ index 2f8e57aa..02eb78bf 100644
  
  
 diff --git a/tests/reports/test_onepager_painters.py b/tests/reports/test_onepager_painters.py
-index 3b9d2bce..954f50f6 100644
+index 3b9d2bce..a5dc9f53 100644
 --- a/tests/reports/test_onepager_painters.py
 +++ b/tests/reports/test_onepager_painters.py
-@@ -1151,3 +1151,546 @@ def test_mutation_an_exporter_that_says_only_the_rows_drops_the_legends_note(
+@@ -1151,3 +1151,639 @@ def test_mutation_an_exporter_that_says_only_the_rows_drops_the_legends_note(
      lay = _thirty_four_lanes("timeline")
      assert "ppt/notesSlides/notesSlide1.xml" not in _parts(_deck(lay))
      assert b"/Count 1 >>" in _pdf(lay)
@@ -6488,8 +7235,9 @@ index 3b9d2bce..954f50f6 100644
 +
 +# ── the date runs in the two exports ──────────────────────────────────────────────────────────
 +
-+#: The print palette's label ink and white — the two inks a text set INSIDE a bar may take (G9).
-+_LABEL_INK, _WHITE = "1C2330", "FFFFFF"
++#: The print palette's label ink, white and black — the three inks a text set INSIDE a bar may
++#: take (G9; G19 adds black, the darkest ink of a light slide, and the print slide is light).
++_LABEL_INK, _WHITE, _DARKEST = "1C2330", "FFFFFF", "000000"
 +
 +
 +def _luminance(hex6: str) -> float:
@@ -6510,9 +7258,13 @@ index 3b9d2bce..954f50f6 100644
 +
 +
 +def _inside_ink(fill: str) -> str:
-+    """G9, as this test reads it: of the label ink and white, the one with the HIGHER contrast
-+    ratio against the bar's fill (white on a tie — 2.2's ink)."""
-+    return _LABEL_INK if _ratio(_LABEL_INK, fill) > _ratio(_WHITE, fill) else _WHITE
++    """G19, as this test reads it: of white, the label ink and black, the one with the HIGHEST
++    contrast ratio against the bar's fill (on a tie the earlier — white first, 2.2's ink)."""
++    best = _WHITE
++    for ink in (_LABEL_INK, _DARKEST):
++        if _ratio(ink, fill) > _ratio(best, fill):
++            best = ink
++    return best
 +
 +
 +def _runs_of(lay: Any) -> list[tuple[Any, str, str, float, str, float, bool]]:
@@ -6641,8 +7393,8 @@ index 3b9d2bce..954f50f6 100644
 +
 +def test_the_subjects_paint_every_kind_of_date_run() -> None:
 +    """Pinned, so the test above keeps exercising each branch: a start and a finish run beside
-+    the bar and inside it, on both slides, and an inside run on the amber hue (the one hue on
-+    which G9's ink is not white)."""
++    the bar and inside it, on both slides, and an inside run on a hue whose ink is black (G19:
++    the orange, the amber and the teal) as well as one in white."""
 +    seen = Counter()
 +    for kind in ("compare", "timeline"):
 +        for subject in SUBJECTS:
@@ -6655,34 +7407,60 @@ index 3b9d2bce..954f50f6 100644
 +            assert seen[(kind, *key)] >= 2, (kind, key)
 +        assert seen[(kind, "Start", "start", True)] + seen[(kind, "Finish", "end", True)] >= 2
 +    assert seen[("compare", "Start", "start", True)] and seen[("compare", "Finish", "end", True)]
-+    assert seen[("ink", _LABEL_INK)] >= 1 and seen[("ink", _WHITE)] >= 1
++    assert seen[("ink", _DARKEST)] >= 1 and seen[("ink", _WHITE)] >= 1
 +
 +
-+def test_an_inside_text_takes_the_higher_contrast_of_the_label_ink_and_white_on_every_hue() -> None:
-+    """G9 (LODESTAR 2.4): a text set INSIDE a bar is in whichever of the slide's label ink and
-+    white has the higher WCAG 2 contrast ratio against the bar's fill — for every hue of the
-+    print palette both exporters share. (2.2 set white on every hue: 3.25:1 on the amber.)"""
++def test_an_inside_text_takes_the_highest_contrast_of_three_inks_on_every_hue() -> None:
++    """G19 (LODESTAR 2.4): a text set INSIDE a bar is in whichever of white, the slide's label
++    ink and black has the HIGHEST WCAG 2 contrast ratio against the bar's fill — for every hue of
++    the print palette both exporters share: black on the orange, the amber and the teal, white on
++    the other seven. (2.2 set white on every hue: 3.25:1 on the amber; G9's two inks left the
++    orange at 4.34 and the teal at 4.15.) RENAMED from ``..._higher_contrast_of_the_label_ink_
++    and_white_...`` with G19's third ink."""
 +    assert len(pp.LANE_PALETTE) == 10
 +    for hue in pp.LANE_PALETTE:
-+        assert pp.contrast_ink(hue) == _inside_ink(hue) == pp.inside_ink(hue), hue
-+    assert {hue for hue in pp.LANE_PALETTE if _inside_ink(hue) == _LABEL_INK} == {"B8860B"}
-+    assert _ratio(_WHITE, "B8860B") == pytest.approx(3.254, abs=0.001)
-+    assert _ratio(_LABEL_INK, "B8860B") == pytest.approx(4.843, abs=0.001)
-+
-+
-+def test_two_print_hues_reach_4_5_to_1_with_neither_ink_and_are_named_here() -> None:
-+    """G9 asks 4.5:1 or better. MEASURED, and REPORTED rather than accepted: on two hues of the
-+    print palette neither the label ink nor white reaches it — the orange C55A11 (white 4.34:1,
-+    the ink 3.64:1) and the teal 1F8A8A (white 4.15:1, the ink 3.80:1). The exporters set the
-+    better of the two (white) there; what would reach 4.5:1 (a darker ink, a darker hue) is the
-+    lead's ruling. This pin moves when the palette or the inks do."""
-+    short = {
-+        hue: round(max(_ratio(_LABEL_INK, hue), _ratio(_WHITE, hue)), 3)
-+        for hue in pp.LANE_PALETTE
-+        if max(_ratio(_LABEL_INK, hue), _ratio(_WHITE, hue)) < 4.5
++        assert pp.contrast_ink(hue) == _inside_ink(hue), hue
++    assert {hue for hue in pp.LANE_PALETTE if _inside_ink(hue) == _DARKEST} == {
++        "C55A11",
++        "B8860B",
++        "1F8A8A",
 +    }
-+    assert short == {"C55A11": 4.335, "1F8A8A": 4.15}
-+    assert all(pp.contrast_ink(hue) == _WHITE for hue in short)
++    assert {hue for hue in pp.LANE_PALETTE if _inside_ink(hue) == _LABEL_INK} == set()
++    assert _ratio(_DARKEST, "B8860B") == pytest.approx(6.453, abs=0.001)
++    assert _ratio(_DARKEST, "C55A11") == pytest.approx(4.845, abs=0.001)
++    assert _ratio(_DARKEST, "1F8A8A") == pytest.approx(5.061, abs=0.001)
++
++
++def _short_print_hues() -> dict[str, float]:
++    """Every print hue whose inside ink (the exporters' own :func:`pp.contrast_ink`) stays under
++    4.5:1 against it, with that ratio (three decimals) — ``{}``: none."""
++    return {
++        hue: round(_ratio(pp.contrast_ink(hue), hue), 3)
++        for hue in pp.LANE_PALETTE
++        if _ratio(pp.contrast_ink(hue), hue) < 4.5
++    }
++
++
++def test_every_print_hue_reaches_4_5_to_1_with_its_inside_ink() -> None:
++    """G19: "a hue on which no candidate reaches 4.5:1 fails a test by name". The ink the
++    exporters set inside a bar of each print hue reaches 4.5:1 or better — the lowest, white on
++    the brown 8C6D46, 4.78:1 — and a hue that does not is NAMED here with its ratio. REPLACES
++    ``test_two_print_hues_reach_4_5_to_1_with_neither_ink_and_are_named_here`` (the shortfall G9's
++    two inks left, which G19 closes)."""
++    assert _short_print_hues() == {}
++    assert min(_ratio(pp.contrast_ink(hue), hue) for hue in pp.LANE_PALETTE) == pytest.approx(
++        4.783, abs=0.001
++    )
++
++
++def test_mutation_without_black_two_print_hues_fall_short_and_are_named(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """MUTATION: G9's two inks — the darkest ink taken back to the label ink, in memory. The same
++    check names the two print hues on which neither then reaches 4.5:1, by hue and ratio: the
++    orange C55A11 (white 4.335) and the teal 1F8A8A (white 4.15)."""
++    monkeypatch.setattr(pp, "_DARKEST", pp._INK)
++    assert _short_print_hues() == {"C55A11": 4.335, "1F8A8A": 4.15}
 +
 +
 +@pytest.mark.parametrize("kind", ["compare", "timeline"])
@@ -6746,21 +7524,23 @@ index 3b9d2bce..954f50f6 100644
 +    assert not [line for line in said if "Finish date" in line]  # those are start-anchored here
 +
 +
-+def test_mutation_white_inside_every_bar_is_named_on_the_amber_hue(
++def test_mutation_white_inside_every_bar_is_named_on_the_hues_that_take_black(
 +    monkeypatch: pytest.MonkeyPatch,
 +) -> None:
 +    """MUTATION: an inside run in white on every hue, as 2.2 set an inside label (3.25:1 on the
-+    amber). The same check names exactly the runs inside an amber bar, in both files."""
-+    monkeypatch.setattr(pp, "inside_ink", lambda hue: _WHITE)
-+    monkeypatch.setattr(pdf_mod, "inside_ink", lambda hue: _WHITE)
++    amber). The same check names exactly the runs inside a bar whose ink is black (G19: the
++    amber, the orange and the teal), in both files. RENAMED from ``..._on_the_amber_hue`` (G9's
++    one non-white hue) with G19."""
++    monkeypatch.setattr(pp, "inside_ink", lambda lay, hue: _WHITE)
++    monkeypatch.setattr(pdf_mod, "inside_ink", lambda lay, hue: _WHITE)
 +    lay = _subject("compare", "dense")
-+    amber = [
-+        (p.name, which)
++    black = [
++        (p.name, which, _hue(lay, p))
 +        for p, which, _t, _x, _a, _w, inside in _runs_of(lay)
-+        if inside and _hue(lay, p) == "B8860B"
++        if inside and _inside_ink(_hue(lay, p)) == _DARKEST
 +    ]
-+    assert len(amber) == 3
-+    want = {f"{f}: the {w} date of {n!r}: ink" for n, w in amber for f in ("deck", "pdf")}
++    assert len(black) >= 3 and "B8860B" in {hue for _n, _w, hue in black}
++    want = {f"{f}: the {w} date of {n!r}: ink" for n, w, _h in black for f in ("deck", "pdf")}
 +    assert set(_run_problems(lay)) == want
 +
 +
@@ -6898,9 +7678,10 @@ index 3b9d2bce..954f50f6 100644
 +) -> None:
 +    """G9 (LODESTAR 2.4): "inside a bar EVERY text is set in that bar's contrast colour" — the
 +    item's NAME set inside its bar too, as the browser painters set it (``--bar-ink``): with
-+    the dates at the bar the label ink on the amber, white on the other hues; with the switch
-+    off, white on every hue, as main set it (2.2's 3.25:1 on the amber). Each case holds an
-+    inside name on the amber hue — the one the rule moves — on its long-swimlane slide."""
++    the dates at the bar G19's ink (black on the amber, the orange and the teal, white on the
++    other hues); with the switch off, white on every hue, as main set it (2.2's 3.25:1 on the
++    amber). Each case holds an inside name on the amber hue — one the rule moves — on its
++    long-swimlane slide."""
 +    at_the_bar = switch == "dates-at-the-bar"
 +    monkeypatch.setattr(op, "DATE_RUNS", at_the_bar)
 +    cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
@@ -6921,6 +7702,10 @@ index 3b9d2bce..954f50f6 100644
 +        assert b"/F2 " in shown[0] and not [ln for ln in lines if b" 1 Tr " in ln]
 +
 +
++#: The print hues whose inside ink is black (G19), as a pattern an assertion message is matched by.
++_BLACK_HUES = r"'(B8860B|C55A11|1F8A8A)'"
++
++
 +def _pdf_blocks(stream: bytes) -> list[tuple[str, list[bytes]]]:
 +    """Every marked block of a PDF page's stream: ``(mark, its operator lines)``."""
 +    out = []
@@ -6935,19 +7720,74 @@ index 3b9d2bce..954f50f6 100644
 +) -> None:
 +    """MUTATION, both ways: a name inside its bar left white, as 2.2 set it, with the dates at
 +    the bar; and the contrast ink set with the switch OFF (main's slide no longer main's). The
-+    same check names the name on the amber hue each time."""
++    same check names a name on a hue whose G19 ink is black each time (the amber, the orange or
++    the teal — with G9's two inks it was the amber alone)."""
 +    with monkeypatch.context() as m:
-+        m.setattr(pp, "inside_ink", lambda hue: _WHITE)
-+        m.setattr(pdf_mod, "inside_ink", lambda hue: _WHITE)
-+        with pytest.raises(AssertionError, match="B8860B"):
++        m.setattr(pp, "inside_ink", lambda lay, hue: _WHITE)
++        m.setattr(pdf_mod, "inside_ink", lambda lay, hue: _WHITE)
++        with pytest.raises(AssertionError, match=_BLACK_HUES):
 +            test_a_name_inside_its_bar_is_set_in_the_bars_inside_ink(
 +                "timeline", "dates-at-the-bar", m
 +            )
-+    with monkeypatch.context() as m:
-+        m.setattr(pp, "inside_ink", pp.contrast_ink)
-+        m.setattr(pdf_mod, "inside_ink", pp.contrast_ink)
-+        with pytest.raises(AssertionError, match="B8860B"):
++    with monkeypatch.context() as m:  # the contrast ink whatever the slide's switch (G20 broken)
++        m.setattr(pp, "inside_ink", lambda lay, hue: pp.contrast_ink(hue))
++        m.setattr(pdf_mod, "inside_ink", lambda lay, hue: pp.contrast_ink(hue))
++        with pytest.raises(AssertionError, match=_BLACK_HUES):
 +            test_a_name_inside_its_bar_is_set_in_the_bars_inside_ink("compare", "switch-off", m)
++
++
++#: Population slides that set a text inside a bar on a hue whose G19 ink is black with the switch
++#: either way (probed 2026-12-02: the Compare long-swimlane pair, 2 such texts on and 3 off; the
++#: Timeline list 4, 10 and 6 — the Timeline long-swimlane list has none with the switch off).
++_BOTH_WAYS = {"compare": 2, "timeline": 4}
++
++
++@pytest.mark.parametrize("kind", ["compare", "timeline"])
++def test_the_exports_take_the_switch_from_the_layout_they_paint(
++    kind: str, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """G20: the switch is the SLIDE's — read from the layout being painted (``date_runs``, set
++    when it was laid out), never from the module's switch at paint time, as the browser painters
++    read it. A slide laid out with the dates at the bar keeps G19's inks inside its bars when the
++    switch is turned off before it is painted; one laid out with the switch off keeps white
++    (main's) when the switch is turned back on. Judged on every text inside a bar of a slide of
++    :data:`_BOTH_WAYS` — names and date runs — in the deck and the PDF."""
++    cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
++    case = cases[_BOTH_WAYS[kind]]
++    for laid_out in (True, False):
++        monkeypatch.setattr(op, "DATE_RUNS", laid_out)
++        lay = pop.build(case)[0]
++        assert lay.date_runs is laid_out
++        monkeypatch.setattr(op, "DATE_RUNS", not laid_out)  # turned the other way to paint
++        inks = _inside_inks(lay)
++        black = {k for k, (hue, _deck_ink, _pdf_ink) in inks.items() if _inside_ink(hue) != _WHITE}
++        assert black, "the slide sets a text inside a bar whose G19 ink is not white"
++        for key, (hue, deck_ink, pdf_ink) in inks.items():
++            want = _inside_ink(hue) if laid_out else _WHITE
++            assert (deck_ink, pdf_ink) == (want, want), (laid_out, key, hue)
++
++
++def _inside_inks(lay: Any) -> dict[str, tuple[str, str, str]]:
++    """Every text the two exports set INSIDE a bar — an item's name (its ``Label: `` box) or a
++    date run — by its box name: ``(the bar's hue, the deck's ink, the PDF's ink)``."""
++    names = Counter(p.name for p in lay.items)
++    want: dict[str, str] = {}
++    for p in lay.items:
++        if names[p.name] != 1:
++            continue
++        if p.inside and not p.lines:
++            want[f"Label: {p.name}"] = _hue(lay, p)
++        for which in ("start", "finish"):
++            if getattr(p, f"{which}_label") and getattr(p, f"{which}_inside"):
++                want[f"{which.capitalize()} date: {p.name}"] = _hue(lay, p)
++    deck, blocks = _deck(lay), dict(_pdf_blocks(_stream(_pdf(lay))))
++    out = {}
++    for key, hue in want.items():
++        rpr = _one(deck, key).find(f".//{_A}rPr")
++        fill = None if rpr is None else rpr.find(f"{_A}solidFill/{_A}srgbClr")
++        shown = [ln for ln in blocks[key] if b" Tj" in ln and b" 1 Tr " not in ln]
++        out[key] = (hue, "" if fill is None else str(fill.get("val")), _fill_of(shown[0]))
++    return out
 diff --git a/tests/reports/test_onepager_painters_render.py b/tests/reports/test_onepager_painters_render.py
 index 4a70eb3b..132aa9b8 100644
 --- a/tests/reports/test_onepager_painters_render.py
@@ -7216,7 +8056,7 @@ index 4a70eb3b..132aa9b8 100644
  
  
 diff --git a/tests/reports/test_onepager_window.py b/tests/reports/test_onepager_window.py
-index a6b4ea76..c235f754 100644
+index a6b4ea76..332697bf 100644
 --- a/tests/reports/test_onepager_window.py
 +++ b/tests/reports/test_onepager_window.py
 @@ -65,7 +65,9 @@ def test_today_inside_the_window_is_drawn_and_outside_it_is_not() -> None:
@@ -7277,14 +8117,15 @@ index a6b4ea76..c235f754 100644
      for p in lay.items:
          assert op.X0 <= p.x0 <= p.x1 <= op.X1, p.name
      # a bar touching only the first day still draws its 3-pt floor INSIDE the chart
-@@ -196,6 +232,41 @@ _PRISTINE_COMPARE_STRIPPED_DIGEST = (
+@@ -196,6 +232,47 @@ _PRISTINE_COMPARE_STRIPPED_DIGEST = (
  )
  _TIMELINE_DIGEST = "b2bd02efceb3f3613ddd624c94a4c45f5ab937ff9aff8288f945277cfd896353"
  _COMPARE_DIGEST = "457ba689184382353021ec04c4cb4ec4f40f771679d33f59b1e811163c3c331e"
 +#: LODESTAR 2.4 (D1, 2026-12-02) — DATES AT THE BAR, behind ``reports.onepager.DATE_RUNS``.
 +#: THE FOUR PINS ABOVE DID NOT MOVE. They are 2.2's slides, and the test below reproduces them
-+#: with the switch OFF and the ten keys the unit added to every item taken off
-+#: (``reports.onepager.ADDED_2_4``, each at a default that draws nothing): "with the switch off
++#: with the switch OFF and the keys the unit added taken off — ten on every item and, since
++#: D1c, one on the slide (``reports.onepager.ADDED_2_4``, each at a default that draws
++#: nothing): "with the switch off
 +#: every layout equals main's, key for key" — on this list here, on the whole seeded population
 +#: against a pristine checkout in ``test_onepager_date_runs.py``. (Until 2026-12-02 the test
 +#: digested the slides as built by default; with the switch on those are no longer 2.2's.)
@@ -7304,8 +8145,13 @@ index a6b4ea76..c235f754 100644
 +#: * NO SHAPE MOVED along x on either slide — every ``x0`` / ``x1``, the ghosts, the arrows and
 +#:   the timescale are 2.2's: the Compare slide's stripped pristine pin holds with the switch
 +#:   ON as well (asserted), and on the Timeline nothing outside the fields listed differs.
-+_TIMELINE_DIGEST_2_4 = "ee1fbcb0671f5b4ab7c8bdcca566fa255dbcf838e9c987557c4c9469e8f7d177"
-+_COMPARE_DIGEST_2_4 = "03bb4fb153fc98773e2b929111a3807bf4fdcca94ec63c5f9d5ce0da21d59c2f"
++#:
++#: MOVED BY NAME (D1c, 2026-12-02): the two whole-slide digests were ee1fbcb0671f… / 03bb4fb153fc…;
++#: the slide itself now says its dates are at the bar (``"date_runs": true``, flag G20 —
++#: ``reports.onepager.ADDED_2_4_SLIDE``). Taken off, each slide is the old pin exactly
++#: (checked when the pins moved) — the name's air and ruling 5 move nothing on these two slides.
++_TIMELINE_DIGEST_2_4 = "e6ec9897187cb1f57df946411644b2947a30d883cfcc69665e170ecbfef95385"
++_COMPARE_DIGEST_2_4 = "752c773c616fd94c3bb0ddd061d70ed005ea31d521e2f54bbb7082b12ac27e6d"
 +#: What the switch moves on these two slides beside the ``ADDED_2_4`` keys themselves, by level
 +#: (``""``: the slide's own fields) — and nothing else.
 +_MOVED_2_4: dict[str, dict[str, list[str]]] = {
@@ -7319,14 +8165,15 @@ index a6b4ea76..c235f754 100644
  #: What ADR-0545 moved or added, per slide and level (see above) — stripped for the two
  #: pristine pins. ``clipped`` is listed because the pristine JSON still carries it.
  _ADDED_0545 = (
-@@ -286,14 +357,88 @@ def _digest_slides() -> tuple[dict, dict]:
+@@ -286,14 +363,90 @@ def _digest_slides() -> tuple[dict, dict]:
      return _pristine(op.layout_json(lay)), _pristine(oc.compare_layout_json(cl))
  
  
 -def test_without_a_window_the_slides_are_the_pristine_slides() -> None:
 +def _without_2_4(layout: dict) -> dict:
-+    """The slide without the keys LODESTAR 2.4 added to its items (``ADDED_2_4``)."""
-+    out = dict(layout)
++    """The slide without the keys LODESTAR 2.4 added — to its items and to the slide itself
++    (``ADDED_2_4``: since D1c, 2026-12-02, the slide's own ``date_runs`` too)."""
++    out = {k: v for k, v in layout.items() if k not in op.ADDED_2_4}
 +    out["items"] = [
 +        {k: v for k, v in it.items() if k not in op.ADDED_2_4} for it in layout["items"]
 +    ]
@@ -7368,9 +8215,10 @@ index a6b4ea76..c235f754 100644
 +    (see the note above ``_TIMELINE_DIGEST_2_4``)."""
 +    monkeypatch.setattr(op, "DATE_RUNS", False)
      timeline, compare = _digest_slides()
-+    for slide in (timeline, compare):  # the ten new keys are there, and they draw nothing
-+        assert all(set(op.ADDED_2_4) <= set(it) for it in slide["items"])
-+        assert not any(it[key] for it in slide["items"] for key in op.ADDED_2_4)
++    for slide in (timeline, compare):  # the ten new keys are there, and they draw nothing ...
++        assert all(set(op.ADDED_2_4_ITEMS) <= set(it) for it in slide["items"])
++        assert not any(it[key] for it in slide["items"] for key in op.ADDED_2_4_ITEMS)
++        assert slide["date_runs"] is False  # ... and the slide says its dates are not at the bar
 +    timeline, compare = _without_2_4(timeline), _without_2_4(compare)
      assert _digest(_unmoved(timeline, "timeline")) == _PRISTINE_TIMELINE_DIGEST
      assert _digest(_unmoved(compare, "compare")) == _PRISTINE_COMPARE_STRIPPED_DIGEST
@@ -7409,7 +8257,7 @@ index a6b4ea76..c235f754 100644
  def test_the_pristine_pins_still_cover_every_shapes_x_and_the_timescale() -> None:
      """The stripped pins are not stripped to nothing: what ADR-0545 was NOT meant to move is
      still in them — and a moved coordinate there turns the pin red (the mutation below)."""
-@@ -357,7 +502,9 @@ def test_a_row_stays_when_its_prior_or_its_current_position_touches_the_window()
+@@ -357,7 +510,9 @@ def test_a_row_stays_when_its_prior_or_its_current_position_touches_the_window()
      assert oc.window_compare(full, None) == (full, [])
  
  
@@ -7420,7 +8268,7 @@ index a6b4ea76..c235f754 100644
      view, _ = oc.window_compare(_cmp(PRIOR, CURRENT), WIN)
      lay = oc.build_compare_layout(view, TODAY, "T", window=WIN)
      by = {p.name: p for p in lay.items}
-@@ -365,8 +512,25 @@ def test_the_compare_slide_cuts_at_the_edge_and_runs_an_arrow_out_of_the_window(
+@@ -365,8 +520,25 @@ def test_the_compare_slide_cuts_at_the_edge_and_runs_an_arrow_out_of_the_window(
      assert out.x1 == pytest.approx(oc.X1)  # the current bar is cut at the right edge
      assert out.arrow_x1 == pytest.approx(oc.X1)  # its arrow runs to the edge
      # ...and its move keeps the true figure — in the CHANGE SUMMARY since ADR-0545 (the label
@@ -7448,7 +8296,7 @@ index a6b4ea76..c235f754 100644
      assert "Slipped out: finish +92 cal d" in " ".join(lay.summaries[0].lines)
      ms = by["MS out"]
      assert ms.x0 is None and ms.ghost_x0 is not None  # the current diamond is off the slide
-@@ -398,11 +562,24 @@ def test_the_compare_excel_states_the_window_and_names_every_row_it_left_off() -
+@@ -398,11 +570,24 @@ def test_the_compare_excel_states_the_window_and_names_every_row_it_left_off() -
      assert oc.compare_subtitle(view, TODAY, WIN).count("window 1/1/27 \u2013 6/30/27") == 1
  
  
@@ -7475,7 +8323,7 @@ index a6b4ea76..c235f754 100644
      prior = [
          _item("Overall GTA Window", D(2026, 6, 10), D(2028, 6, 22)),
          _item("Long slip", D(2026, 5, 1), D(2027, 12, 1)),
-@@ -420,7 +597,19 @@ def test_a_bar_filling_the_window_carries_its_label_on_the_bar_not_over_the_lane
+@@ -420,7 +605,19 @@ def test_a_bar_filling_the_window_carries_its_label_on_the_bar_not_over_the_lane
          # what it stood for is asserted outright — the label lies inside the chart, on its bar
          assert p.inside and p.x0 is not None and p.x1 is not None, name
          assert p.x0 <= p.label_x and p.label_x + p.label_w <= p.x1 <= oc.X1, name
@@ -7619,10 +8467,10 @@ index c566a43c..49436341 100644
  
 diff --git a/tests/web/test_onepager_bar_ink.py b/tests/web/test_onepager_bar_ink.py
 new file mode 100644
-index 00000000..d425a0fb
+index 00000000..491361c8
 --- /dev/null
 +++ b/tests/web/test_onepager_bar_ink.py
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,367 @@
 +"""Flags G9 and G19 (LODESTAR 2.4): a text INSIDE a One-Pager bar is set in that bar's CONTRAST ink.
 +
 +The operator asked for a bar's start date "in a contrasting font color to the bar so that it is
@@ -7908,9 +8756,10 @@ index 00000000..d425a0fb
 +    assert picked["lodestar:console"] == ["inside"] * 6
 +    assert picked["lodestar:bright"] == picked["lodestar:print"] == ["darkest"] * 6
 +    assert all(picked[f"polaris:{t}"] == ["inside"] * 10 for t in ("console", "apollo", "jarvis"))
++    black = {2, 5, 6}  # the orange, the amber and the teal
 +    assert picked["polaris:daylight"] == [
-+        "white", "darkest", "white", "white", "darkest", "darkest", "white", "white", "white", "white"
-+    ]  # fmt: skip
++        "darkest" if n in black else "white" for n in range(1, 11)
++    ]
 +    assert (lowest["lodestar:bright"], lowest["lodestar:print"]) == (4.85, 4.85)
 +    assert lowest["polaris:daylight"] == 4.78
 +
@@ -7963,7 +8812,7 @@ index 00000000..d425a0fb
 +    (Bright and print) and daylight's orange and teal — the four the lead's G19 closes."""
 +    views = _all_views()
 +    chain = views[view]
-+    hue_token, ink_token, hues, (inside, label) = PROGRAMS[view.split(":")[0]]
++    hue_token, ink_token, hues, (_inside, label) = PROGRAMS[view.split(":")[0]]
 +    dark, white, _black = candidates(view, chain)
 +    first = dict(chain[0])
 +    first[DARKEST] = _value(label, chain)
@@ -8089,20 +8938,21 @@ index bfb666eb..a6c96a92 100644
      assert any(e.startswith(named) for e in errors), errors
      page.close()
 diff --git a/tests/web/test_onepager_page_space_browser.py b/tests/web/test_onepager_page_space_browser.py
-index fd5eafea..feed074f 100644
+index fd5eafea..a8dd7df2 100644
 --- a/tests/web/test_onepager_page_space_browser.py
 +++ b/tests/web/test_onepager_page_space_browser.py
-@@ -30,6 +30,9 @@ go red BY NAME.
+@@ -30,6 +30,10 @@ go red BY NAME.
    on both pages, by name), a label left clipped beside its shape (off the slide and over a
    swimlane's name on the Compare page), and the variance run restored after labels the layout
    reserved no room for (held only by the backstop: the squeeze count names the moved rows).
-+* **A text inside a bar is set in that bar's contrast ink** (flag G9, LODESTAR 2.4) in each of
-+  the four themes: the ink the sheet gives the bar's hue (``--lane-N-ink``), reaching 4.5:1
-+  against the bar but on the two daylight lanes where neither ink can (named, and reported).
++* **A text inside a bar is set in that bar's contrast ink** (flags G9 and G19, LODESTAR 2.4) in
++  each of the four themes: the ink the sheet gives the bar's hue (``--lane-N-ink``), reaching
++  4.5:1 against the bar on every lane — and, with the switch off (flag G20), main's ink:
++  no item group carries ``--bar-ink`` and every text inside a bar is in 2.2's ``--panel``.
  
  The only skip is the suite's own module gate (no Python ``playwright``: the non-browser test
  matrix); CI's browser job installs it and fails on any skip.
-@@ -143,13 +146,19 @@ def _open(
+@@ -143,13 +147,19 @@ def _open(
      tmp: Path,
      *,
      script: tuple[str, str, str] | None = None,
@@ -8123,7 +8973,7 @@ index fd5eafea..feed074f 100644
      errors: list[str] = []
      page.on("pageerror", lambda e: errors.append(str(e)))
      if script is not None:
-@@ -467,6 +476,12 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
+@@ -467,6 +477,12 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
          "() => [...document.querySelectorAll('svg.op-svg text.op-lane-name')]"
          ".map(t => t.textContent).filter(t => t.endsWith('\u2026'))"
      )
@@ -8136,7 +8986,7 @@ index fd5eafea..feed074f 100644
      case = _case(kind, "long-lanes")
      page, _layout, errors = _open(browser, served, _case(kind, "operator"), tmp_path)
      layout, expect = _laid_out(case)
-@@ -483,7 +498,7 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
+@@ -483,7 +499,7 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
      assert set(found) == {"lane_name_cut", "ellipsis"}, found
      assert len(found["lane_name_cut"]) == len(on_slide) == 3, (found, on_slide)
      assert any("Cruise Stage 2" in f for f in found["lane_name_cut"])
@@ -8145,7 +8995,7 @@ index fd5eafea..feed074f 100644
  
  
  def test_mutation_a_label_left_clipped_beside_its_shape_is_named(
-@@ -529,7 +544,12 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
+@@ -529,7 +545,12 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
      """MUTATION: the ``+N cal d`` run back after the labels of the moved rows — put on the
      layout AFTER it was made, so no room is reserved for it (ADR-0545 moved the variance to the
      CHANGE SUMMARY). On the operator's own pair the page's backstop has to squeeze exactly the
@@ -8159,7 +9009,7 @@ index fd5eafea..feed074f 100644
      case = _case("compare", "operator")
      page, _layout, errors = _open(browser, served, case, tmp_path)
      layout, expect = _laid_out(case)
-@@ -549,21 +569,38 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
+@@ -549,21 +570,38 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
      assert drawn == [" +26 cal d", " \u221225 cal d", " +30 cal d"]
      assert [(role, text) for role, _n, text in painted.squeezed] == [
          ("label", "Boots 1 (6/27/27) +26 cal d"),
@@ -8205,7 +9055,7 @@ index fd5eafea..feed074f 100644
  
  
  def _air_as_painted(page: Any, layout: dict[str, Any]) -> float:
-@@ -586,7 +623,8 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
+@@ -586,7 +624,8 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
  ) -> None:
      """The lead's finding of 2026-12-01, as each Polaris² page paints it (neither script was
      changed: both read ``label_y``): the label's ink box begins 5.94 pt under its bar's foot —
@@ -8215,7 +9065,7 @@ index fd5eafea..feed074f 100644
      page, layout, errors = _open(browser, served, _under_case(kind), tmp_path)
      air = _air_as_painted(page, layout)
      page.close()
-@@ -619,3 +657,117 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
+@@ -619,3 +658,247 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
      assert air > 35 and list(found) == ["label_far_under_shape"], found
      (named,) = found["label_far_under_shape"]
      assert f"begins {air:.1f} pt under the ink of its shape's row" in named
@@ -8224,10 +9074,6 @@ index fd5eafea..feed074f 100644
 +# ── a text inside a bar is set in that bar's contrast ink (flag G9, LODESTAR 2.4) ──────────────
 +
 +THEMES = ("console", "daylight", "apollo", "jarvis")
-+#: The theme / lane pairs on which NEITHER ink reaches 4.5:1, with the better ink's ratio — the
-+#: same two ``tests/web/test_onepager_bar_ink.py`` finds in the sheet's tokens (reported to the
-+#: lead: daylight's orange and teal are the print palette's own hues).
-+BELOW_AA = {("daylight", 2): 4.33, ("daylight", 6): 4.15}
 +#: Compare slides that set texts inside bars: the template pair (the Lander campaign's finish, on
 +#: lane 2) and the dense pair (dates on lane 5 — the amber whose ink in daylight is its label ink).
 +_INK_SUBJECTS = ("operator", "dense")
@@ -8269,8 +9115,9 @@ index fd5eafea..feed074f 100644
 +
 +
 +def _ink_problems(texts: list[dict[str, Any]], theme: str) -> list[str]:
-+    """What is wrong with the inside texts of a painted slide: one not set in its bar's ink token,
-+    or under 4.5:1 against its bar where :data:`BELOW_AA` does not name that very ratio."""
++    """What is wrong with the inside texts of a painted slide (in ``theme``): one not set in its
++    bar's ink token, or under 4.5:1 against its bar — G19 leaves no lane short (the two daylight
++    lanes G9's two inks left at 4.33 and 4.15 take black, 4.84 and 5.06), so none is excused."""
 +    out = []
 +    for t in texts:
 +        if t["bar"] is None or t["lane"] is None:
@@ -8279,9 +9126,8 @@ index fd5eafea..feed074f 100644
 +        if t["ink"] != t["token"]:
 +            out.append(f"{t['text']!r} on --lane-{t['lane']}: ink {t['ink']}, token {t['token']}")
 +        got = _contrast(t["ink"], t["bar"])
-+        named = BELOW_AA.get((theme, t["lane"]))
-+        if got < 4.5 and (named is None or abs(got - named) > 0.006):
-+            out.append(f"{t['cls']} {t['text']!r} on --lane-{t['lane']}: {got:.2f}:1")
++        if got < 4.5:
++            out.append(f"{theme}: {t['cls']} {t['text']!r} on --lane-{t['lane']}: {got:.2f}:1")
 +    return out
 +
 +
@@ -8289,9 +9135,9 @@ index fd5eafea..feed074f 100644
 +def test_every_text_inside_a_bar_is_set_in_its_bars_contrast_ink(
 +    browser: Any, served: tuple[str, SessionState], tmp_path: Path, theme: str
 +) -> None:
-+    """G9 as the Compare page paints it, in each theme: every text inside a bar is set in its
-+    hue's ink token and reaches 4.5:1 against the bar — or is on a lane :data:`BELOW_AA` names,
-+    at exactly that ratio."""
++    """G9 / G19 as the Compare page paints it, in each theme: every text inside a bar is set in
++    its hue's ink token and reaches 4.5:1 against the bar. (MOVED BY NAME 2026-12-02: the two
++    daylight lanes G9 left short, 4.33 and 4.15, were excused at those ratios; G19 closes them.)"""
 +    found, problems = 0, []
 +    for subject in _INK_SUBJECTS:
 +        page, _layout, errors = _open(
@@ -8333,6 +9179,140 @@ index fd5eafea..feed074f 100644
 +    problems = _ink_problems(page.evaluate(_INSIDE_INK), theme)
 +    page.close()
 +    assert any(f"on --lane-{lane}: " in p and p.endswith(":1") for p in problems), problems
++
++
++# ── with the switch off, a text inside a bar keeps main's ink (flag G20, LODESTAR 2.4) ────────
++
++#: Every item group's style attribute and every text inside a bar: its computed ink, and the ink
++#: 2.2 set there (the theme's ``--panel``, resolved by a probe painted in it).
++_SWITCHED_OFF_INK = r"""() => {
++  const svg = document.querySelector('svg.op-svg');
++  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
++  probe.setAttribute('fill', 'var(--panel)'); svg.appendChild(probe);
++  const main = getComputedStyle(probe).fill; probe.remove();
++  return {
++    styled: [...svg.querySelectorAll('g.op-item, g.opc-item')]
++      .filter(g => g.hasAttribute('style')).map(g => g.getAttribute('style')),
++    inside: [...svg.querySelectorAll('text.op-label-in, text.op-date-in')]
++      .map(t => ({text: t.textContent, ink: getComputedStyle(t).fill, main: main})),
++  };
++}"""
++
++
++def _switched_off_problems(found: dict[str, Any], theme: str) -> list[str]:
++    """What a slide painted with the switch off shows that main's does not: an item group that
++    carries a style (``--bar-ink``), or a text inside a bar not in 2.2's ink."""
++    out = [f"{theme}: a group carries {s!r}" for s in found["styled"]]
++    out += [
++        f"{theme}: {t['text']!r} inside its bar in {t['ink']}, main's ink {t['main']}"
++        for t in found["inside"]
++        if t["ink"] != t["main"]
++    ]
++    return out
++
++
++#: The pre-G20 painter: ``--bar-ink`` on every item group whatever the layout says.
++_G20_UNGATED = {
++    "compare": (
++        "onepager_compare.js",
++        'style: L.date_runs ? "--bar-ink:" + laneInk(L.lanes[p.lane].color) : null',
++        'style: "--bar-ink:" + laneInk(L.lanes[p.lane].color)',
++    ),
++    "timeline": (
++        "onepager.js",
++        'style: L.date_runs ? "--bar-ink:" + laneInk(L.lanes[p.lane].color) : null',
++        'style: "--bar-ink:" + laneInk(L.lanes[p.lane].color)',
++    ),
++}
++
++
++#: Slides that set names inside bars — on the amber lane among others — with the switch off: the
++#: Compare long-swimlane pair, and Timeline list 4 of the population (the Timeline long-swimlane
++#: list sets none with the switch off; probed 2026-12-02).
++_SWITCHED_OFF_CASES = {
++    "compare": lambda: _case("compare", "long-lanes"),
++    "timeline": lambda: pop.timeline_cases()[4],
++}
++
++
++def _switched_off(
++    browser: Any,
++    served: tuple[str, SessionState],
++    tmp_path: Path,
++    monkeypatch: pytest.MonkeyPatch,
++    theme: str,
++    kind: str,
++    *,
++    ungated: bool = False,
++) -> tuple[dict[str, Any], dict[str, Any]]:
++    """A slide that sets names inside bars with the switch off (:data:`_SWITCHED_OFF_CASES`)
++    laid out with ``DATE_RUNS = False`` and painted by the page in ``theme``: the served layout
++    and what :data:`_SWITCHED_OFF_INK` reads. The session's slide cache is emptied before and
++    after — a slide laid out under the other setting of the switch is never served, nor left
++    for the next test."""
++    _base, st = served
++    monkeypatch.setattr(op, "DATE_RUNS", False)
++    st.onepager_cache.clear()
++    try:
++        page, layout, errors = _open(
++            browser,
++            served,
++            _SWITCHED_OFF_CASES[kind](),
++            tmp_path,
++            theme=theme,
++            script=_G20_UNGATED[kind] if ungated else None,
++        )
++        found = page.evaluate(_SWITCHED_OFF_INK)
++        page.close()
++    finally:
++        st.onepager_cache.clear()
++    assert errors == []
++    return layout, found
++
++
++@pytest.mark.parametrize("kind", ["compare", "timeline"])
++@pytest.mark.parametrize("theme", THEMES)
++def test_with_the_switch_off_a_text_inside_a_bar_keeps_mains_ink(
++    browser: Any,
++    served: tuple[str, SessionState],
++    tmp_path: Path,
++    monkeypatch: pytest.MonkeyPatch,
++    theme: str,
++    kind: str,
++) -> None:
++    """G20: "with ``DATE_RUNS = False`` every painter paints exactly what main paints — geometry
++    AND colour". The layout says the switch is off (``date_runs``), so the page's painter puts
++    no ``--bar-ink`` on any item group and every text inside a bar — a name, the switch off
++    draws no date run — keeps 2.2's ink, the theme's ``--panel``: in daylight that is WHITE on
++    the amber, where G19's ink would be black. (The whole-slide proof against the pristine
++    checkout — every element's attributes and computed styles, 48 slides, eight views — is in
++    the build's notes.)"""
++    layout, found = _switched_off(browser, served, tmp_path, monkeypatch, theme, kind)
++    assert layout["date_runs"] is False
++    assert not any(p.get("start_label") for p in layout["items"])
++    assert len(found["inside"]) >= 2, "the subject sets names inside bars with the switch off"
++    assert _switched_off_problems(found, theme) == []
++
++
++@pytest.mark.parametrize("theme", ["daylight", "console"])
++def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
++    browser: Any,
++    served: tuple[str, SessionState],
++    tmp_path: Path,
++    monkeypatch: pytest.MonkeyPatch,
++    theme: str,
++) -> None:
++    """MUTATION: the Compare painter as it was before G20 — ``--bar-ink`` on every item group,
++    the layout's switch unread (the served script rewritten in the page). The same check names
++    every group's style in each theme and, in daylight, the names inside an amber bar now set
++    in G19's black instead of main's white."""
++    _layout, found = _switched_off(
++        browser, served, tmp_path, monkeypatch, theme, "compare", ungated=True
++    )
++    problems = _switched_off_problems(found, theme)
++    assert any("a group carries '--bar-ink:var(--lane-" in p for p in problems), problems
++    recoloured = [p for p in problems if "inside its bar in" in p]
++    assert bool(recoloured) is (theme == "daylight"), recoloured
 diff --git a/tests/web/test_onepager_surface_uid.py b/tests/web/test_onepager_surface_uid.py
 index 64c77275..0299ab7c 100644
 --- a/tests/web/test_onepager_surface_uid.py

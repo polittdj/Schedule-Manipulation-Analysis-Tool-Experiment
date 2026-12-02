@@ -20,13 +20,21 @@ section below is older than the branch's last commit, the commits are the truth:
   `[skip ci]` checkpoint except where a commit says otherwise; the last CI run (on `44c63ed1`) was red on exactly
   two tests, both since addressed in the tree: the Law-1 census (the bridge is now registered) and the installers'
   embedded-wheel lockstep (rebuilt LAST, at close-out). One PR comment says so.
-- **Stage A (schedule core) — built, attacked twice, fixed twice.** `reports/schedule_read.py` (std-lib MSPDI
-  reader, refuses every file the product refuses — G14), `reports/schedule_slack.py` (driving slack, a replica of
-  `engine/driving_slack.py`: 0 mismatches over 75,338 values on the 29 tracked fixtures), `lodestar/mpp_bridge.py`
-  (Java 17+ and the vendored MPXJ converter, private temp folder, G15–G17), all in `lodestar/LODESTAR.pyz` and in
-  the Law-1 transport census. Round 2 of the bridge fixes (AV-01 second Ctrl+C, AV-02 ACLs, AV-04 upper-case jars
-  and class sub-folders, AV-05 primary group, AV-08 a wrapper java outliving the timeout, AV-09 the over-cap
-  sentence) was RUNNING at the last update: workflow `wf_df6d9fef-ee3`, notes `F2-bridge.md` / `A-verify2.md`.
+- **Stage A (schedule core) — built, attacked three times, fixed twice; pushed for CI at the commit that adds
+  this line.** `reports/schedule_read.py` (std-lib MSPDI reader; refuses every file the product refuses — G14),
+  `reports/schedule_slack.py` (driving slack, a replica of `engine/driving_slack.py`: 0 mismatches over 75,338
+  values on the 29 tracked fixtures), `lodestar/mpp_bridge.py` (Java 17+ and the vendored MPXJ converter in a
+  private temp folder; G15–G17; its docstring's "Stated limitations" section is for the ADR and README), all in
+  `lodestar/LODESTAR.pyz` (1,387,157 bytes, rebuilt by the third re-check) and in the Law-1 transport census.
+  OPEN from the third re-check (`wip/notes/A-verify2.md`): **AV2-01 should-fix** — a link inside the converter's
+  tree swapped between the safety judgment and the JVM's start ran another user's class (time-of-check /
+  time-of-use; consider running a private COPY of what was judged, or judging that no other user can change any
+  link or its folder). AV2-02 (the round-2 fixer overwrote one test) is FIXED by the lead: the test restored
+  unchanged, red under a mutant that stops judging who can change a Java, green on the code. Notes for the README
+  / G17 wording: the sweep removes only folders older than 300 s (a restart within 5 minutes keeps it); SIGQUIT
+  and SIGUSR1 act as hard kills; after `kill -9` of the converter the message blames the file; the
+  `java -version` probe child can outlive LODESTAR (no schedule data). The lead's own run on this tree: the bridge,
+  census, windowless and archive tests — 258 passed; whole-tree ruff and format clean.
 - **Stage D1 (dates at the bar) — in the WORKTREE only** (`<scratchpad>/wt-dates`, branch `wip/dates-2-4`; the
   patch above is its copy in the branch). Layout + oracle + reconcile + both painter stages done and attacked.
   Stage D1c was RUNNING at the last update (workflow `wf_0ab4f5c1-bfa`, notes `D1c-layout.md`, `D1c-paint.md`,
