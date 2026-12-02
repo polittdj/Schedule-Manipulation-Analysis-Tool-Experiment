@@ -33,9 +33,11 @@ from typing import Any
 import pytest
 
 from schedule_forensics.importers import _common as product_common
+from schedule_forensics.importers import mspdi as product_mspdi
 from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.mspdi import parse_mspdi_text
 from schedule_forensics.model.schedule import Schedule as ProductSchedule
+from schedule_forensics.model.units import minutes_to_days
 from schedule_forensics.reports import onepager
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports import schedule_slack as ss
@@ -1254,6 +1256,492 @@ def test_two_calendars_that_read_as_one_unique_id_are_refused() -> None:
     assert len(_read(_doc(task, calendars=five + six, calendar_uid="1")).calendars) == 1
 
 
+# --- G14: every file the product refuses is refused here, by name -----------------------------
+
+_S, _F = "2026-03-02T08:00:00", "2026-03-02T17:00:00"
+_MARK = "ZQX7"  # the bad value: no sentence may carry it
+_HUGE = "1" + "0" * 400  # a whole number whose tenth is past any float
+_LONG_SPAN = "P" + "9" * 29 + "D"  # more minutes than the product can round to a minute
+
+
+def _product_reads_bytes(data: bytes) -> ProductSchedule:
+    """The product on BYTES, as its upload and its file importer give them to the parser
+    (``web/app.py:8046``, ``importers/mspdi.py:135``): UTF-8, a leading mark dropped, a byte that
+    is not UTF-8 replaced."""
+    return parse_mspdi_text(data.decode("utf-8-sig", errors="replace"))
+
+
+def _resource(uid: object, *children: str, name: str | None = "Crew") -> str:
+    named = "" if name is None else f"<Name>{name}</Name>"
+    return f"<Resource><UID>{uid}</UID>{named}{''.join(children)}</Resource>"
+
+
+def _assignment(task: object, resource: object, *children: str) -> str:
+    return (
+        f"<Assignment><TaskUID>{task}</TaskUID><ResourceUID>{resource}</ResourceUID>"
+        f"{''.join(children)}</Assignment>"
+    )
+
+
+def _block(kind: object, value: str, start: str = _S, finish: str = _F) -> str:
+    """One ``TimephasedData`` block of an assignment."""
+    dates = (f"<Start>{start}</Start>" if start else "") + (
+        f"<Finish>{finish}</Finish>" if finish else ""
+    )
+    return f"<TimephasedData><Type>{kind}</Type>{dates}<Value>{value}</Value></TimephasedData>"
+
+
+def _rate(value: str, *, since: str = "1984-01-01T00:00:00", table: str = "0") -> str:
+    """One row of a resource's cost-rate table, its standard rate ``value``."""
+    return (
+        f"<Rate><RatesFrom>{since}</RatesFrom><RateTable>{table}</RateTable>"
+        f"<StandardRate>{value}</StandardRate></Rate>"
+    )
+
+
+def _available(units: str) -> str:
+    return (
+        "<AvailabilityPeriods><AvailabilityPeriod><AvailableFrom>1984-01-01T00:00:00</AvailableFrom>"
+        f"<AvailableUnits>{units}</AvailableUnits></AvailabilityPeriod></AvailabilityPeriods>"
+    )
+
+
+def _booked(resources: str = "", assignments: str = "") -> str:
+    """One dated task, Unique ID 1, with the resources and assignments given."""
+    tail = f"<Resources>{resources}</Resources>" if resources else ""
+    tail += f"<Assignments>{assignments}</Assignments>" if assignments else ""
+    return _doc(_task(1, _S, _F), close=f"{tail}</Project>")
+
+
+def _on_task_3(*children: str) -> str:
+    return _doc(_task(3, _S, _F, *children))
+
+
+def _article(tag: str) -> str:
+    """The article a sentence puts before an element's name (``a <Work>``, ``an <ActualWork>``)."""
+    return "an" if tag[0] in "AEIO" else "a"
+
+
+def _wide(encoding: str, mark: bytes) -> bytes:
+    return mark + _doc(_task(1, _S, _F)).encode(encoding)
+
+
+_CREW = _resource(1)
+#: name -> (the document, a phrase the reader's sentence must carry, what the PRODUCT raises —
+#: ``ImporterError`` where it refuses, a bare arithmetic error where it breaks)
+_G14_REFUSED: dict[str, tuple[str | bytes, str, type[Exception]]] = {
+    # the bytes: the product reads the file as UTF-8, whatever it declares
+    "UTF-16 little-endian with a byte-order mark": (
+        _wide("utf-16-le", b"\xff\xfe"),
+        "begins with a UTF-16 or UTF-32 byte-order mark",
+        ImporterError,
+    ),
+    "UTF-16 big-endian with a byte-order mark": (
+        _wide("utf-16-be", b"\xfe\xff"),
+        "begins with a UTF-16 or UTF-32 byte-order mark",
+        ImporterError,
+    ),
+    "UTF-32 little-endian with a byte-order mark": (
+        _wide("utf-32-le", b"\xff\xfe\x00\x00"),
+        "begins with a UTF-16 or UTF-32 byte-order mark",
+        ImporterError,
+    ),
+    "UTF-32 big-endian with a byte-order mark": (
+        _wide("utf-32-be", b"\x00\x00\xfe\xff"),
+        "begins with a UTF-16 or UTF-32 byte-order mark",
+        ImporterError,
+    ),
+    # the project
+    "a week length that is not a whole number": (
+        _doc(_task(1, _S, _F), head=f"<MinutesPerWeek>{_MARK}</MinutesPerWeek>"),
+        "carries a <MinutesPerWeek> that is not a whole number",
+        ImporterError,
+    ),
+    "a month length that is not a whole number": (
+        _doc(_task(1, _S, _F), head=f"<DaysPerMonth>{_MARK}</DaysPerMonth>"),
+        "carries a <DaysPerMonth> that is not a whole number",
+        ImporterError,
+    ),
+    # a task: fields no number of this reader is built on, which the product reads
+    **{
+        f"a task's {tag} that is not a span": (
+            _on_task_3(f"<{tag}>{_MARK}</{tag}>"),
+            f"Unique ID 3 carries {_article(tag)} <{tag}> that cannot be read",
+            ImporterError,
+        )
+        for tag in ("RemainingDuration", "Work", "ActualWork")
+    },
+    "a remaining duration too long to round to a minute": (
+        _on_task_3(f"<RemainingDuration>{_LONG_SPAN}</RemainingDuration>"),
+        "Unique ID 3 carries a <RemainingDuration> that cannot be read",
+        ArithmeticError,
+    ),
+    **{
+        f"a task's {tag} that is not a whole number": (
+            _on_task_3(f"<{tag}>{_MARK}</{tag}>"),
+            f"Unique ID 3 carries a <{tag}> that is not a whole number",
+            ImporterError,
+        )
+        for tag in ("TotalSlack", "ConstraintType", "DurationFormat", "Type", "LevelingDelay")
+    },
+    "a total slack whose minutes are past any float": (
+        _on_task_3(f"<TotalSlack>{_HUGE}</TotalSlack>"),
+        "Unique ID 3 carries a <TotalSlack> too large to be read",
+        OverflowError,
+    ),
+    **{
+        f"a task's {tag} that is not a number": (
+            _on_task_3(f"<{tag}>{_MARK}</{tag}>"),
+            f"Unique ID 3 carries {_article(tag)} <{tag}> that is not a number",
+            ImporterError,
+        )
+        for tag in ("PhysicalPercentComplete", "Cost", "ActualCost")
+    },
+    **{
+        f"the primary baseline's {tag}": (
+            _on_task_3(_baseline(0, extra=f"<{tag}>{_MARK}</{tag}>")),
+            f"Unique ID 3 carries a baseline <{tag}> that",
+            ImporterError,
+        )
+        for tag in ("Cost", "Duration", "Work")
+    },
+    "the first baseline, taken for the primary when none is numbered 0": (
+        _on_task_3(_baseline(3, extra=f"<Duration>{_MARK}</Duration>"), _baseline(5)),
+        "Unique ID 3 carries a baseline <Duration> that cannot be read",
+        ImporterError,
+    ),
+    # a blank row: the product reads its Unique ID and baseline for the project's baseline finish
+    "a blank row whose Unique ID is not a whole number": (
+        _doc(_task(1, _S, _F) + f"<Task><UID>{_MARK}</UID><IsNull>1</IsNull></Task>"),
+        "A blank row of the file carries a <UID> that is not a whole number",
+        ImporterError,
+    ),
+    "a blank row whose baseline cost is not a number": (
+        _doc(
+            _task(1, _S, _F)
+            + f"<Task><UID>7</UID><IsNull>1</IsNull>{_baseline(0, extra=f'<Cost>{_MARK}</Cost>')}"
+            "</Task>"
+        ),
+        "A blank row of the file carries a baseline <Cost> that is not a number",
+        ImporterError,
+    ),
+    # a resource
+    "a resource whose Unique ID is not a whole number": (
+        _booked(_resource(_MARK, name=None)),
+        "A resource of the file carries a <UID> that is not a whole number",
+        ImporterError,
+    ),
+    "a resource type that is not a whole number": (
+        _booked(_resource(1, f"<Type>{_MARK}</Type>")),
+        "resource with Unique ID 1 carries a <Type> that is not a whole number",
+        ImporterError,
+    ),
+    "available units that are not a number": (
+        _booked(_resource(1, _available(_MARK))),
+        "resource with Unique ID 1 carries an <AvailableUnits> that is not a number",
+        ImporterError,
+    ),
+    "available units below zero": (
+        _booked(_resource(1, _available("-0.5"))),
+        "resource with Unique ID 1 carries an <AvailableUnits> below zero",
+        ImporterError,
+    ),
+    "max units that are not a number": (
+        _booked(_resource(1, f"<MaxUnits>{_MARK}</MaxUnits>")),
+        "resource with Unique ID 1 carries a <MaxUnits> that is not a number",
+        ImporterError,
+    ),
+    "max units below zero": (
+        _booked(_resource(1, "<MaxUnits>-0.5</MaxUnits>")),
+        "resource with Unique ID 1 carries a <MaxUnits> below zero",
+        ImporterError,
+    ),
+    "a standard rate that is not a number": (
+        _booked(_resource(1, f"<StandardRate>{_MARK}</StandardRate>")),
+        "resource with Unique ID 1 carries a <StandardRate> that is not a number",
+        ImporterError,
+    ),
+    "a standard rate below zero": (
+        _booked(_resource(1, "<StandardRate>-0.5</StandardRate>")),
+        "resource with Unique ID 1 carries a <StandardRate> below zero",
+        ImporterError,
+    ),
+    "an overtime rate that is not a number": (
+        _booked(_resource(1, f"<OvertimeRate>{_MARK}</OvertimeRate>")),
+        "resource with Unique ID 1 carries an <OvertimeRate> that is not a number",
+        ImporterError,
+    ),
+    "a rate-table row that is not a number": (
+        _booked(_resource(1, f"<Rates>{_rate(_MARK)}</Rates>")),
+        "resource with Unique ID 1 carries a <StandardRate> that is not a number",
+        ImporterError,
+    ),
+    "the rate in force below zero": (
+        _booked(_resource(1, f"<Rates>{_rate('25')}{_rate('-0.5', since=_S)}</Rates>")),
+        "resource with Unique ID 1 carries a <StandardRate> below zero",
+        ImporterError,
+    ),
+    "a resource calendar that is not a whole number": (
+        _booked(_resource(1, f"<CalendarUID>{_MARK}</CalendarUID>")),
+        "resource with Unique ID 1 carries a <CalendarUID> that is not a whole number",
+        ImporterError,
+    ),
+    "two resources sharing a Unique ID": (
+        _booked(_resource(1) + _resource(1, name="Second crew")),
+        "Two resources of the file carry Unique ID 1",
+        ImporterError,
+    ),
+    # an assignment
+    "an assignment whose task is not a whole number": (
+        _booked(_CREW, _assignment(_MARK, 1)),
+        "An assignment of the file carries a <TaskUID> that is not a whole number",
+        ImporterError,
+    ),
+    "an assignment whose resource is not a whole number": (
+        _booked(_CREW, _assignment(1, _MARK)),
+        "An assignment of the file carries a <ResourceUID> that is not a whole number",
+        ImporterError,
+    ),
+    **{
+        f"an assignment's {tag} that is not a span": (
+            _booked(_CREW, _assignment(1, 1, f"<{tag}>{_MARK}</{tag}>")),
+            f"assignment of resource 1 to the task with Unique ID 1 carries a <{tag}> that",
+            ImporterError,
+        )
+        for tag in ("Work", "RemainingWork")
+    },
+    "an assignment's units that are not a number": (
+        _booked(_CREW, _assignment(1, 1, f"<Units>{_MARK}</Units>")),
+        "carries a <Units> that is not a number",
+        ImporterError,
+    ),
+    "an assignment's leveling delay that is not a whole number": (
+        _booked(_CREW, _assignment(1, 1, f"<LevelingDelay>{_MARK}</LevelingDelay>")),
+        "carries a <LevelingDelay> that is not a whole number",
+        ImporterError,
+    ),
+    "an assignment's leveling delay whose minutes are past any float": (
+        _booked(_CREW, _assignment(1, 1, f"<LevelingDelay>{_HUGE}</LevelingDelay>")),
+        "carries a <LevelingDelay> too large to be read",
+        OverflowError,
+    ),
+    "a dated block of remaining work that is not a span": (
+        _booked(_CREW, _assignment(1, 1, _block(1, _MARK))),
+        "carries a time-phased <Value> that cannot be read",
+        ImporterError,
+    ),
+    "an undated block of actual work that is not a span": (
+        _booked(_CREW, _assignment(1, 1, _block(2, _MARK, "", ""))),
+        "carries a time-phased <Value> that cannot be read",
+        ImporterError,
+    ),
+    "a block of actual overtime that is not a span": (
+        _booked(_CREW, _assignment(1, 1, _block(3, _MARK, "", ""))),
+        "carries a time-phased <Value> that cannot be read",
+        ImporterError,
+    ),
+    "a block of actual work too long to round": (
+        _booked(_CREW, _assignment(1, 1, _block(2, _LONG_SPAN, "", ""))),
+        "carries a time-phased <Value> that cannot be read",
+        ArithmeticError,
+    ),
+    "a dated block of baseline cost that is not a number": (
+        _booked(_CREW, _assignment(1, 1, _block(5, _MARK))),
+        "carries a time-phased <Value> that is not a number",
+        ImporterError,
+    ),
+    "a booking's baseline cost that is not a number": (
+        _booked(_CREW, _assignment(1, 1, _baseline(0, extra=f"<Cost>{_MARK}</Cost>"))),
+        "carries a baseline <Cost> that is not a number",
+        ImporterError,
+    ),
+    "a booking's actual cost that is not a number": (
+        _booked(_CREW, _assignment(1, 1, f"<ActualCost>{_MARK}</ActualCost>")),
+        "carries an <ActualCost> that is not a number",
+        ImporterError,
+    ),
+    # a date only the product's parser reads decides that the product reads the value
+    "a block dated in a form only the product's parser reads": (
+        _booked(_CREW, _assignment(1, 1, _block(1, _MARK, "20260302T080000", _F))),
+        "carries a time-phased <Value> that cannot be read",
+        ImporterError,
+    ),
+    "a rate below zero in force from a date only the product's parser reads": (
+        _booked(
+            _resource(1, f"<Rates>{_rate('25')}{_rate('-0.5', since='20260302T080000')}</Rates>")
+        ),
+        "resource with Unique ID 1 carries a <StandardRate> below zero",
+        ImporterError,
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(_G14_REFUSED))
+def test_every_file_the_product_refuses_is_refused_here_by_name(name: str) -> None:
+    """G14: LODESTAR reads exactly the files POLARIS² reads. Each document carries ONE value the
+    product cannot read — in a field this reader builds no number on (a remaining duration, a
+    resource's rate, an assignment's time-phased work, a blank row's Unique ID) — and the product,
+    the oracle, refuses it (``ImporterError``) or breaks on it (the arithmetic error named). This
+    reader refuses it with a sentence that names the field and quotes nothing of the file.
+
+    Seen red: every case, against the reader as stage A left it — it read all of them, showing the
+    stored text where the product refuses (``fuzz/closer_probe.log``: 20 such fields)."""
+    document, phrase, product_raises = _G14_REFUSED[name]
+    data = document if isinstance(document, bytes) else document.encode("utf-8")
+    with pytest.raises(product_raises):
+        _product_reads_bytes(data)
+    with pytest.raises(ScheduleError) as refusal:
+        sr.read_mspdi(data, "synthetic.xml")
+    message = str(refusal.value)
+    assert phrase in message, message
+    assert _MARK not in message and "000000" not in message and "99999" not in message, message
+    assert message.endswith("."), message
+
+
+#: Where the product reads a bad value ONLY in some places, the reader must not refuse it in the
+#: others: each of these documents carries a value the product would refuse elsewhere, in a
+#: place the product passes over — and both read it, and agree.
+_G14_READ_BY_BOTH: dict[str, str | bytes] = {
+    "a blank SUMMARY row whose Unique ID is not a number": _doc(
+        _task(1, _S, _F) + f"<Task><UID>{_MARK}</UID><IsNull>1</IsNull><Summary>1</Summary></Task>"
+    ),
+    "a blank row numbered 0 whose baseline cost is not a number": _doc(
+        _task(1, _S, _F)
+        + "<Task><UID>0</UID><IsNull>1</IsNull>"
+        + f"{_baseline(0, extra=f'<Cost>{_MARK}</Cost>')}</Task>"
+    ),
+    "an inactive blank row whose baseline cost is not a number": _doc(
+        _task(1, _S, _F)
+        + "<Task><UID>7</UID><IsNull>1</IsNull><Active>0</Active>"
+        + f"{_baseline(0, extra=f'<Cost>{_MARK}</Cost>')}</Task>"
+    ),
+    "a blank row with no Unique ID": _doc(_task(1, _S, _F) + "<Task><IsNull>1</IsNull></Task>"),
+    "a baseline that is not the primary, whose duration is not a span": _on_task_3(
+        _baseline(0), _baseline(1, extra=f"<Duration>{_MARK}</Duration>")
+    ),
+    "task fields the product does not read": _on_task_3(
+        f"<FreeSlack>{_MARK}</FreeSlack><PercentWorkComplete>{_MARK}</PercentWorkComplete>"
+        f"<Priority>{_MARK}</Priority><OutlineLevel>{_MARK}</OutlineLevel>"
+        f"<RemainingWork>{_MARK}</RemainingWork><Deadline>{_MARK}</Deadline>"
+    ),
+    "a link of a task to itself whose type is not a number": _doc(
+        _task(1, _S, _F, _link(1, _MARK))
+    ),
+    "a resource with no name, whose type is not a number": _booked(
+        _resource(1, f"<Type>{_MARK}</Type>", name=None)
+    ),
+    "max units beside an availability table": _booked(
+        _resource(1, _available("1"), f"<MaxUnits>{_MARK}</MaxUnits>")
+    ),
+    "a rate in another rate table": _booked(
+        _resource(1, f"<Rates>{_rate(_MARK, table='1')}</Rates>")
+    ),
+    "a scalar rate beside a rate table": _booked(
+        _resource(1, f"<Rates>{_rate('25')}</Rates>", f"<StandardRate>{_MARK}</StandardRate>")
+    ),
+    "a rate below zero that is no longer in force": _booked(
+        _resource(1, f"<Rates>{_rate('-0.5')}{_rate('25', since='2026-01-01T00:00:00')}</Rates>")
+    ),
+    "an assignment of no resource, whose work is not a span": _booked(
+        _CREW, _assignment(1, -1, f"<Work>{_MARK}</Work>")
+    ),
+    "an assignment of no task, whose work is not a span": _booked(
+        _CREW, f"<Assignment><ResourceUID>1</ResourceUID><Work>{_MARK}</Work></Assignment>"
+    ),
+    "an undated block of remaining work that is not a span": _booked(
+        _CREW, _assignment(1, 1, _block(1, _MARK, "", ""))
+    ),
+    "a block of baseline cost that ends where it starts": _booked(
+        _CREW, _assignment(1, 1, _block(5, _MARK, _S, _S))
+    ),
+    "a block of baseline cost dated before 1985": _booked(
+        _CREW, _assignment(1, 1, _block(5, _MARK, "1984-01-01T00:00:00", _F))
+    ),
+    "a block of a series the product does not read": _booked(
+        _CREW, _assignment(1, 1, _block(4, _MARK))
+    ),
+    "a booking's baseline that is not its primary": _booked(
+        _CREW, _assignment(1, 1, _baseline(1, extra=f"<Cost>{_MARK}</Cost>"))
+    ),
+    "a block whose start is no date at all": _booked(
+        _CREW, _assignment(1, 1, _block(1, _MARK, "TBD", _F))
+    ),
+    "a rate below zero from no date at all, and no longer in force": _booked(
+        _resource(1, f"<Rates>{_rate('-0.5', since='TBD')}{_rate('25', since=_S)}</Rates>")
+    ),
+    "a declared encoding, which the product does not read": _doc(_task(1, _S, _F)).replace(
+        'encoding="UTF-8"', 'encoding="no-such-code"'
+    ),
+    "a byte that is not UTF-8, which the product replaces": _doc(
+        _task(1, _S, _F, name="Caf\xe9")
+    ).encode("latin-1"),
+}
+
+
+@pytest.mark.parametrize("name", list(_G14_READ_BY_BOTH))
+def test_a_bad_value_where_the_product_passes_over_it_refuses_nothing(name: str) -> None:
+    """The twin of the test above: the new refusals reach exactly as far as the product's, no
+    further — a blank SUMMARY row's Unique ID, a baseline that is not the primary, a resource with
+    no name, a rate in table B or no longer in force, an assignment of no resource, a block the
+    product skips: the product reads each file, and so does this reader, value for value.
+
+    Seen red: the refusals written too wide, one per case (every baseline read for the primary;
+    every blank row's Unique ID; the rate of every row, not the one in force; ...); and, against
+    the reader as stage A left it, the declared encoding (refused as "a text encoding that cannot
+    be read") and the stray byte (refused as not well-formed)."""
+    document = _G14_READ_BY_BOTH[name]
+    data = document if isinstance(document, bytes) else document.encode("utf-8")
+    product = _product_reads_bytes(data)
+    mine = sr.read_mspdi(data, "synthetic.xml")
+    compared, differs = _disagreements(product, mine)
+    assert not differs and compared >= 9 + 13 * len(product.tasks), differs
+
+
+def test_a_text_the_products_parser_reads_as_a_date_always_begins_as_one() -> None:
+    """Whether the product reads a booking's block or which row of a rate table is in force turns
+    on a date; where that date is in a form this reader does not read, it cannot tell, and refuses
+    — but only where the PRODUCT could read the text as a date. ``_may_be_a_date_to_the_product``
+    says when it could not, and must never say so of a text the product's ``parse_datetime`` reads
+    (the 6,000 corrupted dates above, every form only the product reads, week dates and basic
+    forms). Measured beside ``fromisoformat`` on 3.11, 3.12 and 3.13 over 700,000 more texts
+    (stage F-reader's notes): no text it reads fails the test.
+
+    Seen red: the week-date branch dropped (``2026-W10-3`` is a date to the product); the year
+    bound raised; a basic ``YYYYMMDD`` date not looked for."""
+    texts = [*_date_strings(), *_ONLY_THE_PRODUCT_READS, "2026W103", "2026-W10", "20260304T08"]
+    read = 0
+    for text in texts:
+        if product_common.parse_datetime(text) is not None:
+            read += 1
+            assert sr._may_be_a_date_to_the_product(text), text
+    assert read > 1000
+    for junk in ("TBD", "1", "4800", "Infinity", "PT8H0M0S", "1984-12-31T08:00:00", "2026-02-30"):
+        assert not sr._may_be_a_date_to_the_product(junk), junk
+        assert sr._products_date(junk) == (True, None), junk
+    assert sr._products_date("20260304T080000") == (False, None)  # only the product reads it
+    assert sr._products_date("2026-03-04T08:00:00") == (True, dt.datetime(2026, 3, 4, 8))
+
+
+def test_a_value_whose_reading_turns_on_a_date_this_reader_cannot_read_is_refused() -> None:
+    """An extra refusal, the safe direction, named in the module's docstring: a rate below zero
+    in a row whose start is in a form this reader does not read, and which the PRODUCT does not
+    read either (``24:00`` — Python 3.11 to 3.13 take no 24th hour), so the product starts that
+    row at no date, finds a later row in force and reads the file. This reader cannot tell which
+    row is in force, and refuses rather than guess. (Where the product DOES read the start and
+    the row is in force, it refuses too: the case above.)
+
+    Seen red: this stage's FW07 (every row's rate held at zero always) is the wide twin; the
+    narrow one: the rule dropped (the file is then read)."""
+    document = _booked(
+        _resource(
+            1, f"<Rates>{_rate('-0.5', since='2026-03-02T24:00:00')}{_rate('25', since=_S)}</Rates>"
+        )
+    )
+    assert _product_reads_bytes(document.encode()).resources[0].standard_rate == 25.0
+    with pytest.raises(ScheduleError, match="carries a <StandardRate> below zero"):
+        _read(document)
+
+
 #: Dates Python 3.11's ``fromisoformat`` — the product's parser — reads, and this reader's spelled-
 #: out forms do not: an hour alone, no separators, a comma, a short offset, a week date, another
 #: character between date and time.
@@ -1428,16 +1916,30 @@ _DECLARATION = "document type or entity declaration"
 def test_a_declaration_is_refused_in_every_encoding_and_a_plain_document_is_read(
     encoding: str,
 ) -> None:
-    """A document type / entity declaration is refused by name whatever the bytes' encoding, and
-    the same document without one is READ in that encoding — the guard is not "refuse UTF-16".
+    """A document type / entity declaration is refused whatever the bytes' encoding, and the same
+    document without one is read exactly where the PRODUCT reads it: in UTF-8 with or without a
+    mark, and in UTF-16 WITHOUT a byte-order mark (expat sees the NUL bytes of ``<?xml`` and reads
+    UTF-16 even under the product's UTF-8 decoding). A PIN MOVED BY NAME (G14) for UTF-16 WITH a
+    mark: stage A's reader read it; the product's decoding turns the mark into two replacement
+    characters before the first tag and refuses the file — so both documents are refused here, by
+    the sentence that says why.
 
-    Seen red: the parser hook replaced by a test for the keyword in the bytes (every UTF-16
-    document is then read, entity expanded); the hook removed (all six are read)."""
+    Seen red: the parser hook removed (the UTF-16 declarations without a mark are then read, the
+    entity expanded — the keyword test cannot see them); against the reader as stage A left it,
+    the two plain documents with a mark (read)."""
     encode = _ENCODINGS[encoding]
+    if "with a mark" in encoding:
+        for document in (_DTD_DOCUMENT, _PLAIN_DOCUMENT):
+            with pytest.raises(ImporterError, match="malformed"):
+                _product_reads_bytes(encode(document))
+            with pytest.raises(ScheduleError, match="UTF-16 or UTF-32 byte-order mark"):
+                sr.read_mspdi(encode(document))
+        return
     with pytest.raises(ScheduleError, match=_DECLARATION):
         sr.read_mspdi(encode(_DTD_DOCUMENT))
     plain = sr.read_mspdi(encode(_PLAIN_DOCUMENT))
     assert (plain.title, [t.uid for t in plain.tasks]) == ("Plain", [1])
+    assert _product_reads_bytes(encode(_PLAIN_DOCUMENT)).project_title == "Plain"
 
 
 @pytest.mark.parametrize(
@@ -1495,30 +1997,47 @@ def test_an_entity_expansion_bomb_is_refused_before_anything_is_expanded(
 
 
 def test_an_external_subset_and_a_declaration_after_a_comment_are_refused() -> None:
-    """Seen red: refusing only a document type that has an INTERNAL subset (the ``SYSTEM``,
-    ``PUBLIC`` and bare forms are then read); the hook removed."""
+    """In UTF-8 the product's keyword test refuses each of these first; in UTF-16 without a mark
+    it cannot see them, and the parser hook must.
+
+    Seen red: refusing only a document type that has an INTERNAL subset (the ``SYSTEM``,
+    ``PUBLIC`` and bare forms are then read in UTF-16); the hook removed (all four are read in
+    UTF-16); the keyword test removed AND the hook narrowed (read in UTF-8)."""
     for prolog in (
         '<!DOCTYPE Project SYSTEM "http://example.invalid/project.dtd">',
         '<!DOCTYPE Project PUBLIC "-//X//Y" "project.dtd">',
         "<!-- a comment --><?target data?><!DOCTYPE Project>",
         "<!DOCTYPE Project [<!ELEMENT Project ANY>]>",
     ):
-        with pytest.raises(ScheduleError, match=_DECLARATION):
-            sr.read_mspdi(f'<?xml version="1.0"?>{prolog}<Project/>'.encode())
+        document = f'<?xml version="1.0"?>{prolog}<Project/>'
+        for data in (document.encode(), document.encode("utf-16-le")):
+            with pytest.raises(ScheduleError, match=_DECLARATION):
+                sr.read_mspdi(data)
 
 
-def test_the_guard_reads_markup_not_substrings() -> None:
-    """Text that merely SPELLS a declaration (in a CDATA section, in a comment) is content, and
-    the document is read — which the product's substring test cannot do.
+@pytest.mark.parametrize(
+    ("task_name", "head"),
+    [("<![CDATA[<!DOCTYPE x>]]>", ""), ("Activity 1", "<!-- <!ENTITY e 'x'> -->")],
+    ids=["in a CDATA section", "in a comment"],
+)
+def test_a_declaration_keyword_anywhere_in_the_text_is_refused_as_the_product_refuses_it(
+    task_name: str, head: str
+) -> None:
+    """A PIN MOVED BY NAME (G14). Stage A's reader read a document that merely spells a
+    declaration — in a CDATA section, in a comment — as content (``the_guard_reads_markup_not_
+    substrings``). The product refuses it: its guard is a keyword test on the decoded text
+    (``importers/mspdi.py:146``), and LODESTAR reads exactly the files POLARIS² reads, so the
+    keyword test now stands in front of the parser here too, with the same sentence. (The parser
+    hook stays: it refuses the declaration the keyword test cannot see — below.)
 
-    Seen red: adding a substring refusal in front of the parser."""
+    Seen red: against the reader as stage A left it (the task's name read as ``<!DOCTYPE x>``)."""
     document = _doc(
-        _task(1, "2026-03-02T08:00:00", "2026-03-02T17:00:00", name="<![CDATA[<!DOCTYPE x>]]>"),
-        head="<!-- <!ENTITY e 'x'> -->",
+        _task(1, "2026-03-02T08:00:00", "2026-03-02T17:00:00", name=task_name), head=head
     )
-    assert _read(document).tasks[0].name == "<!DOCTYPE x>"
     with pytest.raises(ImporterError, match="DTD or entity"):
         parse_mspdi_text(document)
+    with pytest.raises(ScheduleError, match=_DECLARATION):
+        _read(document)
 
 
 def test_an_oversized_file_is_refused_before_a_byte_is_parsed(
@@ -1547,25 +2066,41 @@ def test_an_oversized_file_is_refused_before_a_byte_is_parsed(
         (b"<Project><Title>cut off", "not well-formed XML (no element found"),
         (b"<Project/><Project/>", "not well-formed XML (junk after document element"),
         (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + bytes(64), "native MS Project file (.mpp)"),
-        (b'<?xml version="1.0" encoding="no-such-code"?><Project/>', "text encoding"),
-        (b'<?xml version="1.0" encoding="utf-7"?><Project/>', "text encoding"),
+        (b'<?xml version="1.0" encoding="no-such-code"?><Project/>', "no usable project start"),
+        (b'<?xml version="1.0" encoding="utf-7"?><Project/>', "no usable project start"),
+        (b"\xff\xfe<\x00P\x00/\x00>\x00", "UTF-16 or UTF-32 byte-order mark"),
         (b"<Project>&undefined;</Project>", "not well-formed XML (undefined entity"),
         (b"<Tasks/>", "outermost element is not <Project>"),
     ],
 )
 def test_bytes_that_are_not_a_schedule_are_refused_by_name(data: bytes, sentence: str) -> None:
-    """Seen red: the encoding errors left uncaught (a ``LookupError`` escapes ``read_mspdi``);
-    the root check dropped (``<Tasks/>`` is then "no usable project start"); the empty-file and
-    native-file sentences dropped (both are then expat's "not well-formed")."""
+    """Each refused by the product as well. Two pins MOVED BY NAME (G14): a declared encoding
+    expat has no decoder for was refused as "a text encoding that cannot be read"; the product
+    reads every file as UTF-8 whatever it declares, and so does this reader now — those two are
+    refused for what they lack, a project start, as the product refuses them.
+
+    Seen red: the root check dropped (``<Tasks/>`` is then "no usable project start"); the
+    empty-file, native-file and byte-order-mark sentences dropped (each is then expat's "not
+    well-formed")."""
+    with pytest.raises(ImporterError):
+        _product_reads_bytes(data)
     with pytest.raises(ScheduleError) as refusal:
         sr.read_mspdi(data)
     assert sentence in str(refusal.value), str(refusal.value)
 
 
-def test_a_single_byte_encoding_expat_can_decode_is_read() -> None:
-    """Seen red: the parser told the bytes are UTF-8 whatever they declare."""
+def test_a_declared_encoding_is_not_read_and_a_byte_that_is_not_utf_8_is_replaced() -> None:
+    """A PIN MOVED BY NAME (G14). Stage A's reader honoured a declared single-byte encoding and
+    read ``Café façade`` from cp1252 bytes (``a_single_byte_encoding_expat_can_decode_is_read``).
+    The product decodes every file as UTF-8 and replaces a byte that is not UTF-8
+    (``importers/mspdi.py:135``) — what POLARIS² shows, this reader shows: ``Caf\\ufffd
+    fa\\ufffdade``, the replacement character where each cp1252 byte stood.
+
+    Seen red: against the reader as stage A left it (``Café façade``)."""
     document = _doc(_task(1, name="Café façade")).replace("UTF-8", "windows-1252")
-    assert sr.read_mspdi(document.encode("cp1252")).tasks[0].name == "Café façade"
+    data = document.encode("cp1252")
+    product = _product_reads_bytes(data)
+    assert product.tasks[0].name == sr.read_mspdi(data).tasks[0].name == "Caf� fa�ade"
 
 
 # --- what a page asks: the catalogue, display, select, guess_mapping ------------------------
@@ -1955,6 +2490,124 @@ def test_display_uses_the_files_own_day_and_falls_back_to_the_calendars() -> Non
     assert sr.display(plain, plain.tasks[0], "std:Total Slack") == "2.5 d"
 
 
+def test_a_day_figure_at_a_tie_is_shown_half_up_as_minutes_to_days_rounds_it() -> None:
+    """G18: every day figure is rounded half up to 0.01 — the product's own rule,
+    ``model/units.py::minutes_to_days`` (``ROUND_HALF_UP``), called here as the oracle. One hour of
+    an eight-hour day is 60 / 480 = 0.125 d EXACTLY, so the rule decides it: half up 0.13, half to
+    even 0.12; five hours is 0.625: 0.63 against 0.62. The tie is no corner case. Here a duration,
+    a total slack of 600 tenths (60 minutes), a free slack of -3,000 tenths (-300 minutes) and two
+    custom durations, one of them negative.
+
+    Seen red: stage V's mutant D07, ``_trim`` rounding half to even ('0.12 d', '0.62 d', ...)."""
+    document = _doc(
+        _task(
+            1,
+            "2026-03-02T08:00:00",
+            "2026-03-02T09:00:00",
+            "<Duration>PT1H0M0S</Duration><TotalSlack>600</TotalSlack><FreeSlack>-3000</FreeSlack>",
+            _value(188743783, "PT5H0M0S"),
+            _value(188743784, "-PT1H0M0S"),
+        ),
+        defs=_define(188743783, "Duration1") + _define(188743784, "Duration2"),
+    )
+    schedule = _read(document)
+    shown = {
+        key: sr.display(schedule, schedule.tasks[0], key)
+        for key in (
+            "std:Duration",
+            "std:Total Slack",
+            "std:Free Slack",
+            "ext:188743783",
+            "ext:188743784",
+        )
+    }
+    oracle = {
+        key: f"{minutes_to_days(minutes, minutes_per_day=480)} d"
+        for key, minutes in (
+            ("std:Duration", 60),
+            ("std:Total Slack", 60),
+            ("std:Free Slack", -300),
+            ("ext:188743783", 300),
+            ("ext:188743784", -60),
+        )
+    }
+    assert (
+        shown
+        == oracle
+        == {
+            "std:Duration": "0.13 d",
+            "std:Total Slack": "0.13 d",
+            "std:Free Slack": "-0.63 d",
+            "ext:188743783": "0.63 d",
+            "ext:188743784": "-0.13 d",
+        }
+    )
+
+
+#: The product's own elapsed set — what ``Task.duration_is_elapsed`` is read by
+#: (``importers/mspdi.py:75-77``). MPXJ 16.2.0's reader agrees: 4 / 36, 6 / 38, 8 / 40, 10 / 42 and
+#: 12 / 44 are its elapsed units, 20 / 52 its elapsed percent.
+_PRODUCT_ELAPSED = product_mspdi._ELAPSED_DURATION_FORMATS
+_DURATION_FORMAT_CODES = (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 19, 20, 21)
+_DURATION_FORMAT_CODES += (35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 51, 52, 53, 0, 99, -1)
+
+
+@pytest.mark.parametrize("code", _DURATION_FORMAT_CODES)
+def test_a_duration_is_shown_in_elapsed_days_exactly_in_the_products_elapsed_formats(
+    code: int,
+) -> None:
+    """``PT36H0M0S`` is 2,160 minutes: 1.5 ed of 1,440 in an elapsed format, 4.5 d of 480 in any
+    other. Each code is its own case — the six ESTIMATED elapsed forms (36, 38, 40, 42, 44, 52)
+    among them — and the task's duration, its baseline's and a custom duration each follow their
+    OWN format. The product's reading of the task's format is the oracle.
+
+    Seen red: stage V's mutant D15 (36, 38, 40, 42, 44 and 52 shown as working days, '4.5 d')."""
+    assert frozenset({4, 6, 8, 10, 12, 20, 36, 38, 40, 42, 44, 52}) == _PRODUCT_ELAPSED
+    elapsed = code in _PRODUCT_ELAPSED
+    formatted = f"<Duration>PT36H0M0S</Duration><DurationFormat>{code}</DurationFormat>"
+    document = _doc(
+        _task(
+            1,
+            "2026-03-02T08:00:00",
+            "2026-03-06T17:00:00",
+            formatted,
+            _baseline(0, extra=formatted),
+            _value(188743783, "PT36H0M0S", f"<DurationFormat>{code}</DurationFormat>"),
+        ),
+        defs=_define(188743783, "Duration1"),
+    )
+    assert parse_mspdi_text(document).tasks[0].duration_is_elapsed is elapsed
+    mine = _read(document)
+    shown = [
+        sr.display(mine, mine.tasks[0], key)
+        for key in ("std:Duration", "bl:0:Duration", "ext:188743783")
+    ]
+    assert shown == ["1.5 ed" if elapsed else "4.5 d"] * 3
+
+
+def test_a_cost_at_a_tie_of_the_hundredth_is_shown_half_up() -> None:
+    """A cost is stored in hundredths of the currency unit: 12.5 is 0.125, 1,234,412.5 is
+    12,344.125 — half up 0.13 and 12,344.13, half to even 0.12 and 12,344.12; -12.5 is -0.13 half
+    up. Half up is the rule every day figure is shown by (G18), and a cost follows it.
+
+    Seen red: stage V's mutant D14, ``_show_cost`` rounding half to even."""
+    document = _doc(
+        _task(
+            1,
+            "2026-03-02T08:00:00",
+            "2026-03-02T17:00:00",
+            "<Cost>12.5</Cost><ActualCost>1234412.5</ActualCost>",
+            _value(188744529, "-12.5"),
+        ),
+        defs=_define(188744529, "Cost1"),
+    )
+    schedule = _read(document)
+    assert [
+        sr.display(schedule, schedule.tasks[0], key)
+        for key in ("std:Cost", "std:Actual Cost", "ext:188744529")
+    ] == ["0.13", "12,344.13", "-0.13"]
+
+
 def test_a_percent_is_held_between_0_and_100_as_the_product_holds_it() -> None:
     """Seen red: the clamp dropped (150 is shown as 150%)."""
     task = _task(
@@ -1974,6 +2627,12 @@ def test_a_value_that_is_not_what_its_kind_expects_is_shown_as_stored() -> None:
     """Nothing is guessed: text in a date, number, percent, cost or duration field, a duration
     whose format code is unreadable, a span with two signs, is the text the file holds.
 
+    Three values MOVED BY NAME (G14): a task's unreadable ``DurationFormat``, ``TotalSlack`` and
+    ``Cost`` stood here; the product refuses a file that carries one, and so does this reader now
+    (``test_every_file_the_product_refuses_is_refused_here_by_name``). The same three display
+    rules are held here on fields the product does not read: a CUSTOM duration whose own format
+    is unreadable, the ``FreeSlack`` (a slack in tenths, like the total), a second custom cost.
+
     Seen red: returning ``""`` for an unreadable date or duration (the operator's text
     vanishes); taking a minus sign anywhere in a span for a negative (``PT8H0M0S-`` then reads
     -1 d); an unreadable format code taken for working days; ``1E+40`` written out in full."""
@@ -1983,35 +2642,40 @@ def test_a_value_that_is_not_what_its_kind_expects_is_shown_as_stored() -> None:
         + _define(188743770, "Number4")
         + _define(188743783, "Duration1")
         + _define(188743784, "Duration2")
+        + _define(188743785, "Duration3")
         + _define(188743772, "Date1")
         + _define(188743774, "Cost1")
+        + _define(188743775, "Cost2")
         + _define(188743752, "Flag1")
     )
     task = _task(
         1,
         "next spring",
         "2026-03-06T17:00:00",
-        "<Duration>PT8H0M0S</Duration><DurationFormat>days</DurationFormat>"
-        "<TotalSlack>lots</TotalSlack><PercentWorkComplete>most</PercentWorkComplete>"
-        "<Cost>n/a</Cost><ConstraintType>12</ConstraintType><Priority>1e2</Priority>"
+        "<Duration>PT8H0M0S</Duration>"
+        "<FreeSlack>lots</FreeSlack><PercentWorkComplete>most</PercentWorkComplete>"
+        "<ConstraintType>12</ConstraintType><Priority>1e2</Priority>"
         "<Critical>maybe</Critical>",
         _value(188743767, "about 3"),
         _value(188743768, "1E+999999999"),
         _value(188743770, "1E+40"),
         _value(188743783, "PT-5H-36M0S"),
         _value(188743784, "PT8H0M0S-"),
+        _value(188743785, "PT8H0M0S", "<DurationFormat>days</DurationFormat>"),
         _value(188743772, "TBD"),
         _value(188743774, "NaN"),
+        _value(188743775, "n/a"),
         _value(188743752, "yes"),
     )
-    schedule = _read(_doc(task, defs=defs))
+    document = _doc(task, defs=defs)
+    parse_mspdi_text(document)  # the product reads this file: every value here is one it passes
+    schedule = _read(document)
     shown = {f.label: sr.display(schedule, schedule.tasks[0], f.key) for f in schedule.fields}
     assert {k: v for k, v in shown.items() if k not in {"Unique ID", "Name", "Finish"}} == {
-        "Duration": "PT8H0M0S",
+        "Duration": "1 d",
         "Start": "next spring",
-        "Total Slack": "lots",
+        "Free Slack": "lots",
         "% Work Complete": "most",
-        "Cost": "n/a",
         "Constraint Type": "12",
         "Priority": "100",
         "Critical": "No",
@@ -2020,8 +2684,10 @@ def test_a_value_that_is_not_what_its_kind_expects_is_shown_as_stored() -> None:
         "Number4": "1E+40",
         "Duration1": "PT-5H-36M0S",
         "Duration2": "PT8H0M0S-",
+        "Duration3": "PT8H0M0S",
         "Date1": "TBD",
         "Cost1": "NaN",
+        "Cost2": "n/a",
         "Flag1": "Yes",
     }
     assert schedule.tasks[0].start is None

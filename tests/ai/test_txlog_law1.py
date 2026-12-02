@@ -312,6 +312,10 @@ def test_every_transport_primitive_lives_in_a_pinned_module() -> None:
     found = transport_sites()
     assert set(found) == TRANSPORT_SITES, found
     assert found["ai/gateway.py"] == {"urllib.request.Request("}  # the one recorded remote path
+    # LODESTAR 2.4: the .mpp bridge spawns processes and nothing else — `java -version` through
+    # run(), the converter through Popen (so LODESTAR's termination hook can end it). A module
+    # already on the list could otherwise take up a socket unseen.
+    assert found["lodestar/mpp_bridge.py"] == {"subprocess.run(", "subprocess.Popen("}
 
 
 # ── what is retained ───────────────────────────────────────────────────────────────────────

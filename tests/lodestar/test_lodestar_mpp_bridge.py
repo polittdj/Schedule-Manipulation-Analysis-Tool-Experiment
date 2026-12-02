@@ -13,7 +13,14 @@ from it.
 Three oracles are independent of the module under test: the product's own bridge
 (``importers.mpp_mpxj`` — the install folders it scans, and which java it finds in a given
 layout), the committed converter class file (the Java it needs), and the committed MSPDI golden
-of ``Project5.mpp`` (what a real conversion must say).
+of ``Project5.mpp`` (what a real conversion must say). A real JVM is a fourth: it is asked
+whether every class name a message may carry is a Throwable it can load.
+
+LODESTAR 2.4's attack added three groups, each first seen red on the module before its fix: no
+folder above LODESTAR is searched and nobody else's program is run; no word of the JVM's stderr
+reaches a message; and a LODESTAR stopped mid-conversion — LODESTAR's REAL ``main()`` in a child
+process, the conversion in the server's own request thread — leaves no folder and no converter,
+while one killed outright leaves its folder only until the next start or conversion sweeps it.
 """
 
 from __future__ import annotations
@@ -22,14 +29,21 @@ import ast
 import dataclasses
 import gc
 import hashlib
+import http.client
 import inspect
 import json
 import os
+import re
 import shutil
+import signal
+import site
+import stat
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
+import time
 import types
 import zipfile
 from collections.abc import Callable
@@ -62,6 +76,8 @@ fake_jvm = pytest.mark.skipif(
     os.name == "nt" or " " in sys.executable,
     reason="the fake java is a POSIX script started by its #! line",
 )
+#: Owner and mode bits are what the POSIX rule reads; Windows ACLs are not read (UNVERIFIED).
+posix_only = pytest.mark.skipif(os.name == "nt", reason="POSIX owner and mode bits")
 
 PINS = ("LODESTAR_JAVA", "SF_JAVA", "JAVA_HOME", "LODESTAR_MPXJ", "SF_MPXJ_HOME", "LOCALAPPDATA")
 #: Synthetic bytes that begin the way an OLE2 document does — not a schedule.
@@ -71,6 +87,7 @@ XML = b'<?xml version="1.0" encoding="UTF-8"?><Project><Name>synthetic</Name></P
 #: The operator's file name in every conversion below; it must never be a path or an argument.
 NAME = "Top Secret Program.mpp"
 _REAL_RUN = subprocess.run
+_REAL_POPEN = subprocess.Popen
 
 # What the real converter printed, captured from it (tools/mpxj, MPXJ 16.2.0, OpenJDK 21):
 UNRECOGNISED = "MPXJ could not recognize the file: {source}\n"  # exit 2
@@ -216,6 +233,19 @@ class Machine:
         monkeypatch.setenv("LODESTAR_JAVA", str(java))
         return java, self.mpxj(self.app / "mpxj")
 
+    def as_checkout(self, monkeypatch: pytest.MonkeyPatch) -> Path:
+        """LODESTAR.pyz in a checkout of THIS repository: ``<root>/lodestar/LODESTAR.pyz``, with
+        the archive's builder at ``<root>/tools/lodestar/build_lodestar.py``. Returns ``<root>``."""
+        self.app = self.root / "lodestar"
+        self.app.mkdir(exist_ok=True)
+        (self.app / "LODESTAR.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
+        builder = self.root / "tools" / "lodestar" / "build_lodestar.py"
+        builder.parent.mkdir(parents=True, exist_ok=True)
+        builder.write_text("# the archive's builder\n", encoding="utf-8")
+        inside = self.app / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+        monkeypatch.setattr(mpp_bridge, "_HERE", inside)
+        return self.root
+
     def left(self) -> list[str]:
         """What a conversion left behind. On disk, where it could leave something: the system
         temp folder (the private folder lives and dies there) and LODESTAR's own working
@@ -243,18 +273,49 @@ def conversions(java: Path) -> list[dict[str, Any]]:
 
 
 class Spy:
-    """Records every ``subprocess.run`` the module makes, then really runs it."""
+    """Records every process the module starts — each ``subprocess.run`` (``java -version``) and
+    each ``subprocess.Popen`` (the converter, which :func:`mpp_bridge.stop` must be able to end)
+    — then really starts it."""
 
     def __init__(self) -> None:
         self.calls: list[tuple[list[str], dict[str, Any]]] = []
         self.answers: list[subprocess.CompletedProcess[bytes]] = []
+        #: what each converter wrote on stderr, exactly as the module was handed it
+        self.stderr: list[bytes] = []
+        #: the timeout of every wait on a converter, in order
+        self.waits: list[float | None] = []
         self.before: Callable[[list[str]], None] = lambda _argv: None
+        self.inside_run = False
 
     def __call__(self, argv: list[str], **kwargs: Any) -> Any:
         self.calls.append((list(argv), dict(kwargs)))
         self.before(list(argv))
-        self.answers.append(_REAL_RUN(argv, **kwargs))
+        self.inside_run = True  # run() starts a Popen of its own: that is not a second start
+        try:
+            self.answers.append(_REAL_RUN(argv, **kwargs))
+        finally:
+            self.inside_run = False
         return self.answers[-1]
+
+    def popen(self) -> type:
+        spy = self
+
+        class Started(_REAL_POPEN):
+            def __init__(self, argv: list[str], **kwargs: Any) -> None:
+                if not spy.inside_run:
+                    spy.calls.append((list(argv), dict(kwargs)))
+                    spy.before(list(argv))
+                super().__init__(argv, **kwargs)
+
+            def communicate(self, data: Any = None, timeout: float | None = None) -> Any:
+                if spy.inside_run:
+                    return super().communicate(data, timeout)
+                spy.waits.append(timeout)
+                out, err = super().communicate(data, timeout)
+                spy.stderr.append(err)
+                return out, err
+
+        return Started
 
     def asked(self) -> list[str]:
         """The javas asked their version, in order."""
@@ -273,6 +334,8 @@ def machine(
         monkeypatch.delenv(var, raising=False)
     (tmp_path / "empty path").mkdir()
     monkeypatch.setenv("PATH", str(tmp_path / "empty path"))
+    # Polaris²'s install folders live under the home folder: an empty one of our own
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     for folder in (box.app, box.systmp, box.cwd):
         folder.mkdir()
     monkeypatch.chdir(box.cwd)
@@ -283,6 +346,9 @@ def machine(
     monkeypatch.setattr(mpp_bridge, "_POSIX_ROOT", tmp_path / "posix")
     monkeypatch.setattr(mpp_bridge, "_DISCARD_WAIT_S", 0)
     monkeypatch.setattr(tempfile, "tempdir", str(box.systmp))
+    # each test its own table of live conversions, and a stop() of one test never reaches the next
+    monkeypatch.setattr(mpp_bridge, "_LIVE", {})
+    monkeypatch.setattr(mpp_bridge, "_STOPPED", threading.Event())
     return box
 
 
@@ -290,6 +356,7 @@ def machine(
 def spy(monkeypatch: pytest.MonkeyPatch) -> Spy:
     recorder = Spy()
     monkeypatch.setattr(mpp_bridge.subprocess, "run", recorder)
+    monkeypatch.setattr(mpp_bridge.subprocess, "Popen", recorder.popen())
     return recorder
 
 
@@ -337,26 +404,36 @@ def test_a_capability_cannot_be_built_that_contradicts_itself(
 def test_the_converter_is_looked_for_in_the_documented_order(
     machine: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    machine.ready(monkeypatch)  # that one is "mpxj beside LODESTAR.pyz"
+    """The two pins, the two folders beside LODESTAR.pyz, the repository checkout it sits in,
+    then Polaris²'s three install folders as its installers name them — in that order, and
+    nowhere else (LODESTAR 2.4: no folder above LODESTAR is searched any more)."""
+    root = machine.as_checkout(monkeypatch)  # <root>/lodestar/LODESTAR.pyz in a checkout
+    java = machine.java(root / "pinned java" / "bin" / "java")
+    monkeypatch.setenv("LODESTAR_JAVA", str(java))
+    monkeypatch.setenv("LOCALAPPDATA", str(root / "LocalAppData"))
+    installs = {
+        "the Windows install": root / "LocalAppData",
+        "the Linux install": root / "home" / ".local" / "share",
+        "the macOS install": root / "home" / "Library" / "Application Support",
+    }
     places = {
-        "LODESTAR_MPXJ": machine.mpxj(machine.root / "pinned for lodestar"),
-        "SF_MPXJ_HOME": machine.mpxj(machine.root / "pinned for the product"),
-        "beside": machine.app / "mpxj",
+        "LODESTAR_MPXJ": machine.mpxj(root / "pinned for lodestar"),
+        "SF_MPXJ_HOME": machine.mpxj(root / "pinned for the product"),
+        "beside": machine.mpxj(machine.app / "mpxj"),
         "tools beside": machine.mpxj(machine.app / "tools" / "mpxj"),
-        "tools above": machine.mpxj(machine.root / "tools" / "mpxj"),
+        "the checkout": machine.mpxj(root / "tools" / "mpxj"),
+        **{
+            which: machine.mpxj(under / "ScheduleForensics" / "tools" / "mpxj")
+            for which, under in installs.items()
+        },
     }
     monkeypatch.setenv("LODESTAR_MPXJ", str(places["LODESTAR_MPXJ"]))
     monkeypatch.setenv("SF_MPXJ_HOME", str(places["SF_MPXJ_HOME"]))
-    assert mpp_bridge.capability().mpxj == places["LODESTAR_MPXJ"]
-    monkeypatch.delenv("LODESTAR_MPXJ")
-    assert mpp_bridge.capability().mpxj == places["SF_MPXJ_HOME"]
-    monkeypatch.delenv("SF_MPXJ_HOME")
-    assert mpp_bridge.capability().mpxj == places["beside"]
-    shutil.rmtree(places["beside"])
-    assert mpp_bridge.capability().mpxj == places["tools beside"]
-    shutil.rmtree(places["tools beside"])
-    assert mpp_bridge.capability().mpxj == places["tools above"]
-    shutil.rmtree(places["tools above"])
+    for source, expected in places.items():
+        assert mpp_bridge.capability().mpxj == expected, source
+        if source in PINS:
+            monkeypatch.delenv(source)
+        shutil.rmtree(expected)
     nothing = mpp_bridge.capability()
     assert (nothing.available, nothing.java, nothing.mpxj) == (False, None, None)
     assert nothing.reason.startswith(
@@ -424,6 +501,283 @@ def test_a_converter_whose_path_would_split_the_class_path_is_refused_by_name(
     assert spy.calls == []
 
 
+# ── only where the operator put it: nothing above LODESTAR, nobody else's program ───────────
+
+
+@fake_jvm
+def test_nothing_in_a_folder_above_lodestar_is_looked_at_and_nothing_there_runs(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The stage-A attack (V-02): with no mpxj beside LODESTAR.pyz, a ``tools/mpxj`` in ANY folder
+    above it was taken, and ``capability()`` alone then ran the ``tools/jre/bin/java`` beside it
+    — another user's program, when LODESTAR is run from inside a folder others can write."""
+    root = machine.root
+    machine.mpxj(root / "tools" / "mpxj")  # one folder above LODESTAR's own
+    planted = machine.java(root / "tools" / "jre" / "bin" / "java")
+    machine.java(root / "jre" / "bin" / "java")
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
+    assert cap.reason.startswith(
+        "The .mpp converter was not found: there is no mpxj folder beside LODESTAR"
+    )
+    assert spy.calls == [] and calls(planted) == []
+    # the converter beside LODESTAR: the jre folders above it are still never asked
+    machine.mpxj(machine.app / "mpxj")
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java) == (False, None)
+    assert cap.reason.startswith("No Java runtime was found")
+    assert spy.calls == [] and calls(planted) == []
+
+
+@fake_jvm
+def test_a_pinned_converter_brings_no_java_of_its_neighbours(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """A ``jre`` beside the converter is looked at only when the converter itself was found in
+    one of LODESTAR's own places — not beside a converter a setting points to, wherever that is."""
+    pinned = machine.mpxj(machine.root / "somewhere" / "mpxj")
+    beside_it = machine.java(machine.root / "somewhere" / "jre" / "bin" / "java")
+    monkeypatch.setenv("LODESTAR_MPXJ", str(pinned))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.mpxj) == (False, pinned)
+    assert cap.reason.startswith("No Java runtime was found")
+    assert spy.calls == [] and calls(beside_it) == []
+    monkeypatch.delenv("LODESTAR_MPXJ")
+    own = machine.mpxj(machine.app / "tools" / "mpxj")
+    with_it = machine.java(machine.app / "tools" / "jre" / "bin" / "java")
+    assert (mpp_bridge.capability().mpxj, mpp_bridge.capability().java) == (own, str(with_it))
+
+
+@fake_jvm
+def test_a_checkout_is_recognised_by_its_exact_layout_and_nothing_else(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``<repo>/lodestar/LODESTAR.pyz`` with the archive's builder in ``<repo>/tools/lodestar``:
+    then ``<repo>/tools/mpxj`` and ``<repo>/tools/jre`` are this repository's own. Any other name,
+    folder or depth is not a checkout, and the folder above is not looked at."""
+    root = machine.as_checkout(monkeypatch)
+    converter = machine.mpxj(root / "tools" / "mpxj")
+    java = machine.java(root / "tools" / "jre" / "bin" / "java")
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.mpxj, cap.java) == (True, converter, str(java))
+    builder = root / "tools" / "lodestar" / "build_lodestar.py"
+    builder.unlink()  # without its builder the folder is not a checkout of this repository
+    assert mpp_bridge.capability().mpxj is None
+    builder.write_text("# the archive's builder\n", encoding="utf-8")
+    for archive in (
+        root / "lodestar" / "PROBE.pyz",  # the archive under another name
+        root / "elsewhere" / "LODESTAR.pyz",  # in a folder of another name
+        root / "deeper" / "lodestar" / "LODESTAR.pyz",  # one folder deeper: <root> is not its repo
+    ):
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        archive.write_bytes(b"PK\x05\x06" + bytes(18))
+        inside = archive / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+        monkeypatch.setattr(mpp_bridge, "_HERE", inside)
+        assert mpp_bridge.capability().mpxj is None, archive
+
+
+def test_from_source_the_checkout_is_recognised_by_its_exact_layout_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """From source the module itself is ``<repo>/src/schedule_forensics/lodestar/mpp_bridge.py``;
+    a tree that only LOOKS like one (no builder), or another layout (an installed wheel's
+    ``site-packages``), is not this repository, and nothing above it is looked at."""
+    for var in PINS:
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    repo = tmp_path / "repo"
+    converter = repo / "tools" / "mpxj"
+    (converter / "classes").mkdir(parents=True)
+    (converter / "classes" / "MpxjToMspdi.class").write_bytes(bytes.fromhex("cafebabe0000003d"))
+    (converter / "lib").mkdir()
+    (converter / "lib" / "mpxj-0.jar").write_bytes(b"PK\x05\x06" + bytes(18))
+    module = repo / "src" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("", encoding="utf-8")
+    monkeypatch.setattr(mpp_bridge, "_HERE", module)
+    assert mpp_bridge._find_mpxj()[0] is None  # no builder: not THIS repository
+    builder = repo / "tools" / "lodestar" / "build_lodestar.py"
+    builder.parent.mkdir(parents=True)
+    builder.write_text("# the archive's builder\n", encoding="utf-8")
+    assert mpp_bridge._find_mpxj() == (converter, "")
+    wheel = repo / "lib" / "site-packages" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+    wheel.parent.mkdir(parents=True)
+    wheel.write_text("", encoding="utf-8")
+    monkeypatch.setattr(mpp_bridge, "_HERE", wheel)
+    assert mpp_bridge._find_mpxj()[0] is None
+
+
+@fake_jvm
+@pytest.mark.parametrize("install", ["Windows", "Linux", "macOS"])
+def test_polaris_installs_are_found_where_its_installers_put_them(
+    install: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``tools/installer``: ``%LOCALAPPDATA%\\ScheduleForensics`` (``template.ps1``),
+    ``~/.local/share/ScheduleForensics`` (``template.sh``), ``~/Library/Application Support/
+    ScheduleForensics`` (``template.command``) — the converter in ``tools/mpxj`` there and a
+    portable Java in ``tools/jre`` beside it. A RELATIVE setting names no folder at all: it would
+    mean the folder LODESTAR happens to be started in."""
+    root = machine.root
+    under = {
+        "Windows": root / "LocalAppData",
+        "Linux": root / "home" / ".local" / "share",
+        "macOS": root / "home" / "Library" / "Application Support",
+    }[install]
+    monkeypatch.setenv("LOCALAPPDATA", str(root / "LocalAppData"))
+    converter = machine.mpxj(under / "ScheduleForensics" / "tools" / "mpxj")
+    java = machine.java(under / "ScheduleForensics" / "tools" / "jre" / "bin" / "java")
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.mpxj, cap.java) == (True, converter, str(java))
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("LOCALAPPDATA", "LocalAppData")
+    monkeypatch.setenv("HOME", "home")
+    assert mpp_bridge.capability().mpxj is None
+
+
+def _give_away(place: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make ``place`` another user's: as root, really (it is given to ``nobody``); otherwise the
+    module is made to see itself as someone else, which makes EVERY place this test owns another
+    user's — so a test using it names only the first place judged."""
+    if os.geteuid() == 0:
+        os.chown(place, 65534, -1)
+    else:
+        monkeypatch.setattr(os, "geteuid", lambda: os.getuid() + 4242)
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize(
+    "where",
+    ["the folder", "classes", "lib", "the class", "a jar", "the folder above", "another's folder"],
+)
+def test_a_converter_another_user_can_change_is_refused_by_name_and_nothing_runs(
+    where: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """Everything the JVM loads code from — the converter folder, ``classes``, ``lib``, the class
+    and every jar — and every folder above it must be changeable by no user but this one (or
+    root). Otherwise the converter is refused by name, before any Java is even asked."""
+    _java, home = machine.ready(monkeypatch)
+    place = {
+        "the folder": home,
+        "classes": home / "classes",
+        "lib": home / "lib",
+        "the class": home / "classes" / "MpxjToMspdi.class",
+        "a jar": home / "lib" / "mpxj-0.jar",
+        "the folder above": machine.app,
+        "another's folder": home,
+    }[where]
+    if where == "another's folder":
+        _give_away(place, monkeypatch)
+    else:
+        place.chmod(place.stat().st_mode | stat.S_IWOTH)  # anyone may write it
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
+    assert cap.reason.startswith(
+        f"The .mpp converter at {home} cannot be used: {place} can be changed by another user of "
+        "this computer, so the converter is not run. Keep the mpxj folder where only you can "
+        "change it. "
+    )
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(refused.value) == cap.reason
+    assert spy.calls == [] and machine.left() == []
+
+
+@fake_jvm
+@posix_only
+def test_a_sticky_folder_above_the_converter_like_tmp_is_no_door(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a sticky folder (``/tmp``) others may add names but not rename or remove this user's:
+    the converter below it stays this user's own. The converter folder ITSELF gets no such pass
+    (a jar anyone adds to ``lib`` is loaded)."""
+    _java, home = machine.ready(monkeypatch)
+    machine.app.chmod(0o1777)
+    assert mpp_bridge.capability().available
+    home.chmod(0o1777)
+    assert mpp_bridge.capability().reason.startswith(
+        f"The .mpp converter at {home} cannot be used: {home} can be changed by another user"
+    )
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize(
+    ("group", "members", "primary", "usable"),
+    [
+        ("operator", [], True, True),  # the owner's private group: umask 002 makes folders g+w
+        ("staff", [], True, False),  # a group named for no one in particular
+        ("operator", ["someone"], True, False),  # a private group that lists someone else
+        ("operator", [], False, False),  # not the owner's primary group
+    ],
+)
+def test_a_group_writable_converter_is_refused_unless_the_group_is_its_owners_own(
+    group: str,
+    members: list[str],
+    primary: bool,
+    usable: bool,
+    machine: Machine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import grp
+    import pwd
+
+    _java, home = machine.ready(monkeypatch)
+    home.chmod(home.stat().st_mode | stat.S_IWGRP)
+    gid = home.stat().st_gid
+    owner = types.SimpleNamespace(pw_name="operator", pw_gid=gid if primary else gid + 1)
+    named = types.SimpleNamespace(gr_name=group, gr_mem=members)
+    monkeypatch.setattr(pwd, "getpwuid", lambda _uid: owner)
+    monkeypatch.setattr(grp, "getgrgid", lambda _gid: named)
+    cap = mpp_bridge.capability()
+    assert cap.available is usable, cap.reason
+    if not usable:
+        assert cap.reason.startswith(f"The .mpp converter at {home} cannot be used: {home} can ")
+
+
+@fake_jvm
+@posix_only
+def test_a_java_another_user_can_change_is_never_run_not_even_asked_its_version(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """Asking a Java its version RUNS it — so one whose program, or a folder on the way to it,
+    another user can change is judged first and passed over unrun; a pin to it is refused by
+    name. A link is judged where it really leads."""
+    machine.mpxj(machine.app / "mpxj")
+    shared = machine.root / "shared"
+    unsafe = machine.java(shared / "java")
+    shared.chmod(0o777)  # anyone may put a program there
+    monkeypatch.setenv("PATH", str(shared))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java) == (False, None)
+    assert cap.reason.startswith(
+        f"Java was found at {unsafe}, but {shared} can be changed by another user of this "
+        "computer, so it was not run; the .mpp converter needs Java 17 or newer. "
+    )
+    assert spy.calls == [] and calls(unsafe) == []
+    good = machine.java(machine.root / "Program Files" / "Java" / "jdk-21" / "bin" / "java.exe")
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java) == (True, str(good))
+    assert spy.asked() == [str(good)] and calls(unsafe) == []
+    (machine.root / "safe").mkdir()
+    (machine.root / "safe" / "java").symlink_to(unsafe)  # a safe folder, an unsafe program
+    for pinned in (unsafe, machine.root / "safe" / "java"):
+        monkeypatch.setenv("LODESTAR_JAVA", str(pinned))
+        spy.calls.clear()
+        cap = mpp_bridge.capability()
+        assert (cap.available, cap.java) == (False, None)
+        assert cap.reason.startswith(
+            f"LODESTAR_JAVA points to {unsafe}, but {shared} can be changed by another user of "
+            "this computer, so it was not run; the .mpp converter needs Java 17 or newer. "
+            "Correct or remove that setting. "
+        )
+        assert spy.calls == [] and calls(unsafe) == []
+    shared.chmod(0o755)
+    unsafe.chmod(0o757)  # the program itself, writable by anyone
+    monkeypatch.delenv("LODESTAR_JAVA")
+    assert mpp_bridge.capability().java == str(good) and calls(unsafe) == []
+
+
 # ── finding java ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -432,14 +786,14 @@ def test_java_is_looked_for_in_the_documented_order(
     machine: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = machine.root
-    machine.mpxj(root / "tools" / "mpxj")  # found by the walk up; its neighbour is tools/jre
+    machine.mpxj(machine.app / "tools" / "mpxj")  # tools/mpxj beside LODESTAR: tools/jre with it
     javas = {
         "LODESTAR_JAVA": machine.java(root / "pin lodestar" / "java"),
         "SF_JAVA": machine.java(root / "pin product" / "java"),
         "JAVA_HOME": machine.java(root / "java home" / "bin" / "java"),
         "PATH": machine.java(root / "on path" / "java"),
         "jre beside the archive": machine.java(machine.app / "jre" / "bin" / "java"),
-        "jre beside the converter": machine.java(root / "tools" / "jre" / "bin" / "java"),
+        "jre beside the converter": machine.java(machine.app / "tools" / "jre" / "bin" / "java"),
         "an install folder": machine.java(
             root / "Program Files" / "Java" / "jdk-21.0.4+7" / "bin" / "java.exe"
         ),
@@ -455,7 +809,7 @@ def test_java_is_looked_for_in_the_documented_order(
         expected.unlink()
     gone = mpp_bridge.capability()
     assert (gone.available, gone.java) == (False, None)
-    assert gone.mpxj == root / "tools" / "mpxj"  # the converter WAS found
+    assert gone.mpxj == machine.app / "tools" / "mpxj"  # the converter WAS found
     assert gone.reason.startswith(
         "No Java runtime was found (checked LODESTAR_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre "
         "folder beside LODESTAR and the standard install folders); the .mpp converter needs "
@@ -518,14 +872,68 @@ def test_an_old_java_early_in_the_order_does_not_hide_a_usable_one_later(
     assert spy.asked() == [str(on_path), str(good)]
     assert mpp_bridge.convert(MPP, NAME) == XML and len(conversions(good)) == 1
     assert conversions(on_path) == []
-    # a pin is asked FIRST, and one that is too old is passed over the same way
-    pinned = machine.java(machine.root / "pinned" / "java", version="11.0.20")
-    monkeypatch.setenv("LODESTAR_JAVA", str(pinned))
-    spy.calls.clear()
+    good.unlink()  # with nothing usable left, the sentence names the first one found
+    assert mpp_bridge.capability().reason.startswith(f"Java 8 was found at {on_path}; ")
+
+
+@fake_jvm
+@pytest.mark.parametrize("pin", ["LODESTAR_JAVA", "SF_JAVA"])
+@pytest.mark.parametrize(
+    ("spec", "said"),
+    [
+        pytest.param({"version": "11.0.20"}, "which is Java 11", id="too-old"),
+        pytest.param(
+            {"banner": "no version here\n"},
+            "but its version could not be read (it printed no version)",
+            id="no-version",
+        ),
+    ],
+)
+def test_a_pinned_java_that_cannot_be_used_is_refused_by_name_never_passed_over(
+    pin: str,
+    spec: dict[str, Any],
+    said: str,
+    machine: Machine,
+    monkeypatch: pytest.MonkeyPatch,
+    spy: Spy,
+) -> None:
+    """A pin names THE Java to use (LODESTAR 2.4, the lead's ruling on the stage-A flag): one that
+    is too old or will not say its version is refused by name — a usable Java elsewhere is not
+    quietly used in its place, and nothing but the pin is asked."""
+    home = machine.mpxj(machine.app / "mpxj")
+    pinned = machine.java(machine.root / "pinned" / "bin" / "java", **spec)
+    good = machine.java(machine.root / "on path" / "java")
+    monkeypatch.setenv("PATH", str(machine.root / "on path"))
+    monkeypatch.setenv(pin, str(pinned))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+    assert cap.reason.startswith(
+        f"{pin} points to {pinned}, {said}; the .mpp converter needs Java 17 or newer. Correct "
+        "or remove that setting. "
+    )
+    assert spy.asked() == [str(pinned)]
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(refused.value) == cap.reason
+    assert calls(good) == [] and conversions(pinned) == [] and machine.left() == []
+
+
+@fake_jvm
+def test_the_first_java_pin_that_is_set_is_the_answer(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """``LODESTAR_JAVA`` set: ``SF_JAVA`` is not consulted, however good the Java it names."""
+    machine.mpxj(machine.app / "mpxj")
+    old = machine.java(machine.root / "old" / "java", version="1.8.0_292")
+    good = machine.java(machine.root / "good" / "java")
+    monkeypatch.setenv("LODESTAR_JAVA", str(old))
+    monkeypatch.setenv("SF_JAVA", str(good))
+    assert mpp_bridge.capability().reason.startswith(
+        f"LODESTAR_JAVA points to {old}, which is Java 8; "
+    )
+    assert spy.asked() == [str(old)] and calls(good) == []
+    monkeypatch.delenv("LODESTAR_JAVA")
     assert mpp_bridge.capability().java == str(good)
-    assert spy.asked() == [str(pinned), str(on_path), str(good)]
-    good.unlink()  # with nothing usable left, the sentence names the first one found: the pin
-    assert mpp_bridge.capability().reason.startswith(f"Java 11 was found at {pinned}; ")
 
 
 @fake_jvm
@@ -732,14 +1140,16 @@ def test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators
     assert seen["input_sha256"] == hashlib.sha256(MPP).hexdigest()
     ((argv, kwargs),) = spy.converted()
     assert argv == seen["argv"]
-    assert kwargs == {  # the whole call: no shell, nothing inherited, nothing unbounded
+    # the whole start: no shell, nothing inherited — a Popen (LODESTAR 2.4), so that stop() can
+    # end it from another thread; subprocess.run's own pipes, and its timeout on the one wait
+    assert kwargs == {
         "stdin": subprocess.DEVNULL,
-        "capture_output": True,
-        "timeout": 180,
-        "check": False,
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
         "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
         "cwd": tmp,
     }
+    assert spy.waits == [180]  # nothing unbounded
     (_asked, version_kwargs) = spy.calls[0]
     assert version_kwargs == {
         "stdin": subprocess.DEVNULL,
@@ -789,8 +1199,12 @@ def test_a_converter_that_hangs_is_stopped_and_said(
 ) -> None:
     monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", 1.5)
     java, _home = machine.ready(monkeypatch, sleep=30)
+    began = time.monotonic()
     with pytest.raises(BridgeError) as stopped:
         mpp_bridge.convert(MPP, NAME)
+    # stopped AT the timeout: a converter merely waited for would take its own 30 s (LODESTAR 2.4
+    # starts it with Popen and kills it itself; nothing may wait it out)
+    assert time.monotonic() - began < 10
     assert str(stopped.value) == (
         f"The .mpp converter did not finish {NAME} within 1.5 seconds and was stopped. Open the "
         "schedule in MS Project and save it again, or save it as XML (File > Save As > XML "
@@ -895,7 +1309,8 @@ def test_a_folder_that_will_not_go_is_said_never_kept_quiet(
     tried: list[str] = []
     monkeypatch.setattr(mpp_bridge, "_DISCARD_WAIT_S", 0.25)
     # the module's NAME `time`, not the real module: subprocess sleeps through the real one
-    monkeypatch.setattr(mpp_bridge, "time", types.SimpleNamespace(sleep=waits.append))
+    clock = types.SimpleNamespace(sleep=waits.append, time=time.time, monotonic=time.monotonic)
+    monkeypatch.setattr(mpp_bridge, "time", clock)
 
     def locked(path: str, *_args: Any, **_kwargs: Any) -> None:  # a scanner holds a file open
         tried.append(str(path))
@@ -946,6 +1361,390 @@ def test_a_folder_that_will_not_go_is_said_never_kept_quiet(
     assert len(tried) == 2 and waits == [0.25] and machine.left() == []
 
 
+# ── when LODESTAR itself stops mid-conversion ────────────────────────────────────────────────
+
+#: LODESTAR's REAL ``main()`` in a child process, with ONE route added in that child: a GET of
+#: ``/convert`` runs one conversion in the server's own request thread — the shape the upload
+#: route of a later stage has. ``argv``: the bytes to convert (hex), then, optionally, the sweep
+#: age to start with.
+_CONVERTING_LODESTAR = r"""
+import signal, sys
+# as from a terminal, however this test run was started (a background job inherits SIGINT and
+# a nohup'd one SIGHUP ignored — LODESTAR leaves an ignored signal ignored)
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
+from schedule_forensics.lodestar import mpp_bridge, server
+from schedule_forensics.lodestar.__main__ import main
+if len(sys.argv) > 2:
+    mpp_bridge.SWEEP_AFTER_S = float(sys.argv[2])
+_route = server._Handler._route
+def route(self, method):
+    if self.path == "/convert":
+        try:
+            mpp_bridge.convert(bytes.fromhex(sys.argv[1]), "plan.mpp")
+            return server._Reply(200, b"converted", "text/plain")
+        except mpp_bridge.BridgeError:
+            return server._Reply(422, b"refused", "text/plain")
+    return _route(self, method)
+server._Handler._route = route
+raise SystemExit(main(["--no-browser", "--no-shortcut"]))
+"""
+
+
+def _lodestar(machine: Machine, *args: str) -> tuple[subprocess.Popen[bytes], int, Path]:
+    """Start that LODESTAR, its temporary folder the machine's; wait (bounded) for its banner."""
+    out = machine.root / f"lodestar-{time.monotonic_ns()}.out"
+    env = {**os.environ, "TMPDIR": str(machine.systmp)}
+    if site.USER_BASE:  # HOME is the machine's own: keep the user's packages where they are
+        env.setdefault("PYTHONUSERBASE", site.USER_BASE)
+    with out.open("wb") as sink:
+        proc = _REAL_POPEN(
+            [sys.executable, "-c", _CONVERTING_LODESTAR, *args],
+            cwd=machine.cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=sink,
+            stderr=subprocess.STDOUT,
+        )
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        said = out.read_text(encoding="utf-8", errors="replace")
+        found = re.search(r"Running at http://127\.0\.0\.1:(\d+)/", said)
+        if found:
+            return proc, int(found.group(1)), out
+        if proc.poll() is not None:
+            break
+        time.sleep(0.05)
+    _end(proc)
+    pytest.fail(f"LODESTAR never printed its address: {out.read_text(errors='replace')!r}")
+
+
+def _get(port: int, path: str) -> None:
+    """One GET, its answer ignored — the server may well be stopped under it."""
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
+        conn.request("GET", path)
+        conn.getresponse().read()
+    except (OSError, http.client.HTTPException):
+        pass
+
+
+def _converting(java: Path) -> dict[str, Any]:
+    """Wait (bounded) for the fake converter to have started once; its own record of the start."""
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        started = conversions(java)
+        if started:
+            (seen,) = started
+            return seen
+        time.sleep(0.05)
+    pytest.fail("the converter never started")
+
+
+def _running(pid: int) -> bool:
+    """Whether that process still runs (a zombie waiting to be reaped is not running)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    stat_file = Path(f"/proc/{pid}/stat")
+    if stat_file.is_file():
+        return stat_file.read_text().rsplit(")", 1)[-1].split()[0] != "Z"
+    return True
+
+
+def _gone(pid: int) -> bool:
+    """Whether that process is gone within a few seconds (a killed child is reaped by now, or by
+    the system once its parent has exited)."""
+    deadline = time.monotonic() + 5
+    while _running(pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return not _running(pid)
+
+
+def _end(proc: subprocess.Popen[bytes]) -> None:
+    if proc.poll() is None:
+        proc.kill()
+        proc.wait(timeout=10)
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize("signame", ["SIGTERM", "SIGINT", "SIGHUP"])
+def test_a_lodestar_stopped_mid_conversion_leaves_no_folder_and_no_converter(
+    signame: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stage-A attack (V-01): SIGTERM killed LODESTAR where it stood — the private folder with
+    the schedule stayed, and the converter ran on and wrote into it. And in LODESTAR's real shape
+    even Ctrl+C left the converter running: the request threads are daemons nobody waits for.
+    Now a termination signal (SIGTERM; a closed terminal's SIGHUP) ends LODESTAR the way Ctrl+C
+    does, and both stop every conversion before the process exits."""
+    java, _home = machine.ready(monkeypatch, sleep=30)
+    proc, port, out = _lodestar(machine, MPP.hex())
+    pid = 0
+    try:
+        threading.Thread(target=_get, args=(port, "/convert"), daemon=True).start()
+        seen = _converting(java)
+        pid = seen["pid"]
+        private = Path(seen["argv"][-2]).parent
+        assert (private / "input.mpp").read_bytes() == MPP  # the copy IS on disk right now
+        proc.send_signal(getattr(signal, signame))
+        code = proc.wait(timeout=30)
+        outlived = not _gone(pid)  # judged BEFORE this test ends a stray converter itself
+    finally:
+        _end(proc)
+        if pid and _running(pid):
+            os.kill(pid, signal.SIGKILL)  # never leave a stray converter behind this test
+    said = out.read_text(encoding="utf-8", errors="replace")
+    assert (code, said.splitlines()[-1]) == (0, "LODESTAR stopped."), said
+    assert not private.exists() and machine.left() == []
+    assert not outlived, "the converter outlived LODESTAR"
+
+
+@fake_jvm
+@posix_only
+def test_a_killed_lodestars_folder_stays_only_until_the_next_start_sweeps_it(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SIGKILL runs no code of LODESTAR's at all, so its private folder stays (this is the part no
+    program can prevent) — until LODESTAR's next start, which sweeps a folder of that name, of
+    this user, older than any conversion can live (the age is set to 0 s here)."""
+    java, _home = machine.ready(monkeypatch, sleep=30)
+    proc, port, _out = _lodestar(machine, MPP.hex())
+    pid = 0
+    try:
+        threading.Thread(target=_get, args=(port, "/convert"), daemon=True).start()
+        seen = _converting(java)
+        pid = seen["pid"]
+        proc.send_signal(signal.SIGKILL)
+        proc.wait(timeout=30)
+    finally:
+        _end(proc)
+        if pid and _running(pid):
+            os.kill(pid, signal.SIGKILL)  # the converter outlives a killed LODESTAR: end it here
+    private = Path(seen["argv"][-2]).parent
+    assert (private / "input.mpp").read_bytes() == MPP
+    proc, _port, out = _lodestar(machine, MPP.hex(), "0")
+    try:
+        assert not private.exists() and machine.left() == []
+        proc.send_signal(signal.SIGTERM)
+        assert proc.wait(timeout=30) == 0, out.read_text(errors="replace")
+    finally:
+        _end(proc)
+
+
+@posix_only
+def test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_them_back() -> None:
+    """LODESTAR's hook (``lodestar.__main__``) turns SIGTERM into the Ctrl+C path; a signal the
+    operator chose to ignore (``nohup`` ignores SIGHUP) stays ignored; once one has arrived the
+    rest are muted, so a second cannot cut the clean-up short; and on the way out each signal is
+    put back as it was."""
+    from schedule_forensics.lodestar import __main__ as entry
+
+    before = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        restore = entry._stop_on_signals()
+        try:
+            assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+            hook = signal.getsignal(signal.SIGTERM)
+            assert callable(hook)
+            with pytest.raises(KeyboardInterrupt):
+                hook(signal.SIGTERM, None)
+            assert signal.getsignal(signal.SIGTERM) is signal.SIG_IGN  # muted for the clean-up
+        finally:
+            restore()
+        assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+_CONVERTING_HERE = r"""
+import signal, sys
+signal.signal(signal.SIGINT, signal.default_int_handler)  # as from a terminal
+from schedule_forensics.lodestar import mpp_bridge
+mpp_bridge.convert(bytes.fromhex(sys.argv[1]), "plan.mpp")
+"""
+
+
+@fake_jvm
+@posix_only
+def test_ctrl_c_in_the_thread_that_converts_ends_the_converter_too(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ctrl+C lands in the thread that is waiting on the converter: the converter is killed and
+    its folder removed on the way out, as ``subprocess.run`` did before the converter was
+    started through ``Popen`` (the stage-A attack's 6i shape: a conversion in the main thread)."""
+    java, _home = machine.ready(monkeypatch, sleep=30)
+    env = {**os.environ, "TMPDIR": str(machine.systmp)}
+    if site.USER_BASE:
+        env.setdefault("PYTHONUSERBASE", site.USER_BASE)
+    proc = _REAL_POPEN(
+        [sys.executable, "-c", _CONVERTING_HERE, MPP.hex()],
+        cwd=machine.cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    pid = 0
+    try:
+        seen = _converting(java)
+        pid = seen["pid"]
+        proc.send_signal(signal.SIGINT)
+        _out, err = proc.communicate(timeout=30)
+        outlived = not _gone(pid)
+    finally:
+        _end(proc)
+        if pid and _running(pid):
+            os.kill(pid, signal.SIGKILL)
+    assert b"KeyboardInterrupt" in err
+    assert not Path(seen["argv"][-2]).parent.exists() and machine.left() == []
+    assert not outlived, "the converter outlived Ctrl+C"
+
+
+@fake_jvm
+def test_the_next_conversion_sweeps_what_a_killed_lodestar_left(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same sweep runs before every conversion: here the clock reads a day later."""
+    machine.ready(monkeypatch)
+    left = machine.systmp / "lodestar-mpp-k1lled00"
+    left.mkdir()
+    (left / "input.mpp").write_bytes(MPP)
+    clock = time.time
+    monkeypatch.setattr(
+        mpp_bridge, "time", types.SimpleNamespace(time=lambda: clock() + 86400, sleep=time.sleep)
+    )
+    assert mpp_bridge.convert(MPP, NAME) == XML
+    assert not left.exists() and machine.left() == []
+
+
+@posix_only
+def test_the_sweep_removes_only_old_private_folders_of_this_users_making(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Never anything else: not a younger folder (another LODESTAR may be converting in it right
+    now), not a name of another shape, not a file or a link of that name (nor what the link
+    names), not another user's folder, not one this process is using — and a link INSIDE a folder
+    it removes is removed as a link, what it names stays."""
+    systmp = tmp_path / "systmp"
+    systmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(systmp))
+    monkeypatch.setattr(mpp_bridge, "_LIVE", {})
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("not the sweep's", encoding="utf-8")
+    old = systmp / "lodestar-mpp-old_0042"
+    (old / "deeper").mkdir(parents=True)
+    (old / "input.mpp").write_bytes(MPP)
+    (old / "deeper" / "converted.xml").write_bytes(XML)
+    (old / "a link out").symlink_to(outside)
+    kept = [
+        systmp / shape
+        for shape in (
+            "lodestar-mpp-OLD_0042",  # another case
+            "lodestar-mpp-old_004",  # seven characters
+            "lodestar-mpp-old_00420",  # nine
+            "lodestar-mppXold_0042",
+            "xlodestar-mpp-old_0042",
+            "sf-mpxj-old_0042",  # the product's own prefix
+        )
+    ]
+    for folder in kept:
+        folder.mkdir()
+    a_file = systmp / "lodestar-mpp-afile000"
+    a_file.write_bytes(MPP)
+    a_link = systmp / "lodestar-mpp-alink000"
+    a_link.symlink_to(outside)
+    in_use = systmp / "lodestar-mpp-inuse000"
+    in_use.mkdir()
+    mpp_bridge._LIVE[str(in_use)] = None
+    others = systmp / "lodestar-mpp-others00"
+    others.mkdir()
+    if os.geteuid() == 0:
+        os.chown(others, 65534, -1)
+    every = [old, *kept, a_file, a_link, in_use, others]
+    young = time.time() + mpp_bridge.SWEEP_AFTER_S - 60  # all of them changed a minute "ago"
+    assert mpp_bridge.sweep(now=young) == []
+    assert all(os.path.lexists(place) for place in every)
+    later = time.time() + mpp_bridge.SWEEP_AFTER_S + 60
+    swept = mpp_bridge.sweep(now=later)
+    expected = [str(old)] + ([] if os.geteuid() == 0 else [str(others)])
+    assert sorted(swept) == sorted(expected)
+    assert not os.path.lexists(old)
+    assert all(os.path.lexists(place) for place in every if str(place) not in expected)
+    assert (outside / "keep.txt").read_text(encoding="utf-8") == "not the sweep's"
+    assert a_link.resolve() == outside.resolve()
+
+
+@posix_only
+def test_the_sweep_leaves_another_users_folder_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every folder this test makes is its own; seen by ANOTHER user's LODESTAR, none is."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    mine = tmp_path / "lodestar-mpp-mine0000"
+    mine.mkdir()
+    monkeypatch.setattr(os, "geteuid", lambda: os.getuid() + 4242)
+    assert mpp_bridge.sweep(now=time.time() + 86400) == [] and mine.is_dir()
+
+
+def test_a_sweep_of_a_temp_folder_that_cannot_be_read_says_nothing_and_removes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "no such folder"))
+    assert mpp_bridge.sweep(now=time.time() + 86400) == []
+
+
+@fake_jvm
+def test_stop_ends_a_conversion_running_in_another_thread_and_starts_no_new_one(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What LODESTAR's termination hook calls: the converter is killed at once (not left to its
+    180 s), its folder goes, and no conversion starts after it."""
+    java, _home = machine.ready(monkeypatch, sleep=30)
+    failed: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            mpp_bridge.convert(MPP, NAME)
+        except BaseException as exc:  # what the request thread was told, whatever it was
+            failed.append(exc)
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    seen = _converting(java)
+    began = time.monotonic()
+    mpp_bridge.stop()
+    assert time.monotonic() - began < 5
+    worker.join(timeout=10)
+    assert not worker.is_alive() and len(failed) == 1 and isinstance(failed[0], BridgeError)
+    assert not Path(seen["argv"][-2]).parent.exists() and machine.left() == []
+    assert _gone(seen["pid"])
+    with pytest.raises(BridgeError, match=r"LODESTAR is stopping, so the \.mpp was not converted"):
+        mpp_bridge.convert(MPP, NAME)
+    assert len(conversions(java)) == 1
+
+
+@fake_jvm
+def test_stop_removes_a_folder_its_conversion_did_not_remove_in_time(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stranded = machine.systmp / "lodestar-mpp-stuck000"
+    stranded.mkdir()
+    (stranded / "input.mpp").write_bytes(MPP)
+    mpp_bridge._LIVE[str(stranded)] = None  # a conversion whose thread never comes back
+    monkeypatch.setattr(mpp_bridge, "STOP_WAIT_S", 0.2)
+    began = time.monotonic()
+    mpp_bridge.stop()
+    assert time.monotonic() - began < 2 and not stranded.exists()
+
+
 # ── what a failure says ──────────────────────────────────────────────────────────────────────
 
 _RESAVE = (
@@ -968,7 +1767,7 @@ def test_a_failing_converters_message_carries_no_folder_and_no_word_of_the_file(
     )
     (seen,) = conversions(java)
     private = Path(seen["argv"][-2]).parent
-    printed = spy.answers[-1].stderr.decode()  # what the module was handed: both ARE in it
+    printed = spy.stderr[-1].decode()  # what the module was handed: both ARE in it
     assert f"could not read {private / 'input.mpp'}\n" in printed
     assert 'For input string: "ACTIVITY 4471 REDESIGN"\n' in printed
     for leak in (str(private), private.name, "ACTIVITY", "4471", "REDESIGN", os.sep, "\\"):
@@ -1052,6 +1851,137 @@ def test_each_way_a_conversion_fails_has_its_own_sentence(
         mpp_bridge.convert(MPP, NAME)
     assert str(failed.value) == said
     assert machine.left() == []
+
+
+CANARY = "ZQXCANARY7781"
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    ("stderr", "named"),
+    [
+        pytest.param(
+            'Exception in thread "main" java.lang.IllegalArgumentException: cannot read task\n'
+            f"   acme.secret.{CANARY}\n\tat org.mpxj.X.read(X.java:1)\n",
+            "java.lang.IllegalArgumentException",
+            id="a-message-line-that-is-one-dotted-word",
+        ),
+        pytest.param(
+            'Exception in thread "main" java.lang.IllegalArgumentException: x\n'
+            f"\tproject.codename.Falcon{CANARY}: budget 4,000,000\n",
+            "java.lang.IllegalArgumentException",
+            id="a-message-line-shaped-like-a-class-and-its-text",
+        ),
+        pytest.param(
+            f'Exception in thread "{CANARY}" secret.codename.{CANARY}Plan: text\n',
+            None,
+            id="a-class-shaped-word-after-the-thread-name",
+        ),
+        pytest.param(
+            'Exception in thread "main" java.lang.RuntimeException: wrapper\n'
+            f"Caused by: acme.secret.{CANARY}Exception: more\n",
+            "java.lang.RuntimeException",
+            id="a-caused-by-line-written-by-a-message",
+        ),
+        pytest.param(
+            'Exception in thread "main" java.lang.IllegalStateException: bad\n'
+            f"\tjava.lang.{CANARY}Exception\n",
+            "java.lang.IllegalStateException",
+            id="a-made-up-class-in-a-real-package",
+        ),
+        pytest.param(
+            f"Caused by: org.mpxj.{CANARY}: Invalid file format\n",
+            None,
+            id="a-made-up-mpxj-class-with-an-mpxj-phrase",
+        ),
+    ],
+)
+def test_no_word_of_the_jvms_stderr_ever_reaches_a_message(
+    stderr: str, named: str | None, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stage-A attack (V-03): an exception's message can span lines, so ANY dotted word can
+    stand where a class name stands — after ``Caused by:``, alone on an indented line, after the
+    thread's name. A class is named only as the module's own table spells it; the rest of what
+    the JVM printed never reaches the operator."""
+    machine.ready(monkeypatch, exit=1, payload=None, stderr=stderr)
+    with pytest.raises(BridgeError) as failed:
+        mpp_bridge.convert(MPP, NAME)
+    detail = "exit 1" + (f", {named}" if named else "")
+    assert str(failed.value) == f"The .mpp converter stopped on {NAME} ({detail}). {_RESAVE}"
+    assert CANARY not in str(failed.value)
+
+
+#: What the REAL converter (MPXJ 16.2.0, OpenJDK 21) printed in the three places a class name is
+#: read from, over 61 failing conversions — five reference ``.mpp`` cut short six ways and
+#: corrupted four, OLE2 noise, a ``.ppt``, a starved heap, a broken class path, a missing input
+#: (LODESTAR 2.4's census, 2026-12-02). Each must be nameable.
+MEASURED_THROWN = (
+    "java.io.FileNotFoundException",
+    "java.io.IOException",
+    "java.lang.ArrayIndexOutOfBoundsException",
+    "java.lang.ClassCastException",
+    "java.lang.ClassNotFoundException",
+    "java.lang.IllegalArgumentException",
+    "java.lang.IllegalStateException",
+    "java.lang.IndexOutOfBoundsException",
+    "java.lang.NoClassDefFoundError",
+    "java.lang.OutOfMemoryError",
+    "java.lang.RuntimeException",
+    "java.util.NoSuchElementException",
+    "org.apache.poi.hpsf.UnexpectedPropertySetTypeException",
+    "org.mpxj.MPXJException",
+)
+
+
+def test_the_class_table_holds_every_class_the_real_converter_was_seen_to_throw() -> None:
+    assert set(MEASURED_THROWN) <= mpp_bridge._NAMEABLE_CLASSES
+    for package, names in mpp_bridge._NAMEABLE.items():
+        assert re.fullmatch(r"[a-z]+(\.[a-z]+)*", package), package
+        assert list(names) == sorted(set(names)), package  # sorted, each once
+        assert all(re.fullmatch(r"[A-Z][A-Za-z0-9]*", name) for name in names), package
+    assert len(mpp_bridge._NAMEABLE_CLASSES) == sum(map(len, mpp_bridge._NAMEABLE.values()))
+
+
+_THROWABLE_PROBE = """\
+public class ThrowableProbe {
+    public static void main(String[] names) {
+        ClassLoader loader = ThrowableProbe.class.getClassLoader();
+        for (String name : names) {
+            String verdict;
+            try {
+                Class<?> found = Class.forName(name, false, loader);
+                verdict = Throwable.class.isAssignableFrom(found) ? "throwable" : "not-throwable";
+            } catch (Throwable missing) {
+                verdict = "missing";
+            }
+            System.out.println(verdict + " " + name);
+        }
+    }
+}
+"""
+
+
+@needs_java
+def test_every_class_a_message_may_name_is_a_throwable_the_converters_jvm_loads(
+    tmp_path: Path,
+) -> None:
+    """An independent oracle for the table: the JVM itself, on the converter's own class path."""
+    probe = tmp_path / "ThrowableProbe.java"
+    probe.write_text(_THROWABLE_PROBE, encoding="utf-8")
+    names = sorted(mpp_bridge._NAMEABLE_CLASSES)
+    classpath = os.pathsep.join([str(VENDORED / "classes"), str(VENDORED / "lib" / "*")])
+    done = _REAL_RUN(
+        ["java", "-cp", classpath, str(probe), *names],
+        cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    verdicts = dict(reversed(line.split(" ", 1)) for line in done.stdout.splitlines())
+    assert verdicts == dict.fromkeys(names, "throwable")
 
 
 @fake_jvm
@@ -1144,11 +2074,73 @@ def test_an_environment_that_would_move_the_jvms_temp_folder_is_refused(
     ],
 )
 def test_a_message_carries_the_last_part_of_the_name_printable_and_short(
-    name: str, shown: str
+    name: str, shown: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # every convert() sweeps the temporary folder first: this one is the test's own
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     with pytest.raises(BridgeError) as refused:
         mpp_bridge.convert(b"not a mpp", name)
     assert str(refused.value).startswith(f"{shown} is not a native MS Project file")
+
+
+#: A file name built to break a message — in its LAST part, the part a message carries: bidi
+#: overrides, zero-width and format characters, NUL, line and paragraph breaks, a terminal
+#: escape, a no-break space, a tab, DEL, markup.
+HOSTILE = (
+    "C:\\Users\\someone\\plans/"
+    "\u202egnp.\u202cplan\u200b\x00a\nb\rc\x1b[31md\u2028e\u2029f\u00a0g\th\x7fi<b onclick=x>.mpp"
+)
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    ("data", "spec"),
+    [
+        pytest.param(b"not a mpp", {}, id="not-a-mpp"),
+        pytest.param(MPP, {"exit": 2, "payload": None}, id="unrecognised"),
+        pytest.param(MPP, {"exit": 1, "payload": None, "stderr": CRASH}, id="crashed"),
+        pytest.param(MPP, {"exit": 0, "payload": None}, id="wrote-nothing"),
+        pytest.param(MPP, {"size": 64 * 1024 * 1024 + 1}, id="over-the-cap"),
+        pytest.param(MPP, {"sleep": 30}, id="hung"),
+    ],
+)
+def test_a_hostile_file_name_reaches_every_message_only_as_printable_text(
+    data: bytes, spec: dict[str, Any], machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-11's kept half: whatever the name holds, a message carries it as printable text only —
+    no control, format or separator character survives. (HTML-escaping it is the PAGE's work:
+    ``<`` and ``>`` are printable and reach the message as typed.)"""
+    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", 1.5)
+    machine.ready(monkeypatch, **spec)
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(data, HOSTILE)
+    message = str(refused.value)
+    assert message.isprintable(), ascii(message)
+    assert "gnp. plan a b c [31md e f g h i<b onclick=x>.mpp" in message, ascii(message)
+    for word in ("Users", "someone", "plans", "\\"):
+        assert word not in message
+    assert machine.left() == []
+
+
+@fake_jvm
+@pytest.mark.parametrize("over", [1, 1024 * 1024 - 1, 1024 * 1024, 64 * 1024 * 1024])
+def test_an_output_over_the_cap_is_said_in_bytes_that_read_as_more_than_the_cap(
+    over: int, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-11: the reader once said "The file is 64.0 MB" of a file one byte over 64 MB. The bridge's
+    own refusal states the exact byte count, never a rounded size that reads as within the cap."""
+    size = mpp_bridge.MAX_SCHEDULE_BYTES + over
+    machine.ready(monkeypatch, size=size)  # a sparse file
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    said = re.match(
+        rf"{re.escape(NAME)} converts to ([0-9,]+) bytes of XML, more than the 64 MB LODESTAR "
+        r"reads as one schedule\. ",
+        str(refused.value),
+    )
+    assert said is not None, str(refused.value)
+    assert int(said.group(1).replace(",", "")) == size > mpp_bridge.MAX_SCHEDULE_BYTES
+    assert machine.left() == []
 
 
 # ── the size of what comes back ──────────────────────────────────────────────────────────────
@@ -1199,13 +2191,17 @@ def test_the_module_is_python_3_10_and_imports_only_these_standard_modules() -> 
         "collections.abc",
         "contextlib",
         "dataclasses",
+        "grp",  # POSIX only, imported where it is used: is a group the owner's own?
         "os",
         "pathlib",
+        "pwd",  # POSIX only, likewise
         "re",
         "schedule_forensics.reports.schedule_read",  # LODESTAR's own reader, for its size cap
         "shutil",
+        "stat",  # the owner and mode bits of what would be run
         "subprocess",
         "tempfile",
+        "threading",  # the table of live conversions stop() ends
         "time",
     }
 
@@ -1263,10 +2259,12 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
 ) -> None:
     """The real thing, not a patched path: the module packed into a zip, started the way the
     launchers start LODESTAR (``cd`` to the folder, then the archive's bare name), isolated
-    from site-packages — ``__file__`` is then INSIDE the archive."""
+    from site-packages — ``__file__`` is then INSIDE the archive. And the stage-A attack's
+    reproducer in its real form, on every interpreter: a ``tools/mpxj`` and ``tools/jre`` in the
+    folders above an archive that is not in a checkout are never looked at, nothing there runs."""
     folder = machine.root / "Desk Top" / "lodestar"
     folder.mkdir(parents=True)
-    with zipfile.ZipFile(folder / "PROBE.pyz", "w", zipfile.ZIP_STORED) as archive:
+    with zipfile.ZipFile(folder / "LODESTAR.pyz", "w", zipfile.ZIP_STORED) as archive:
         for member, source in sorted(_archive_members().items()):
             archive.writestr(member, source)
         archive.writestr(
@@ -1292,9 +2290,13 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
         )
 
     def run() -> dict[str, Any]:
-        env = {"PATH": str(machine.root / "empty path"), "TMPDIR": str(machine.systmp)}
+        env = {
+            "PATH": str(machine.root / "empty path"),
+            "TMPDIR": str(machine.systmp),
+            "HOME": str(machine.root / "home"),
+        }
         done = _REAL_RUN(
-            [python, "-I", "-S", "PROBE.pyz", MPP.hex()],
+            [python, "-I", "-S", "LODESTAR.pyz", MPP.hex()],
             cwd=folder,
             env=env,
             stdin=subprocess.DEVNULL,
@@ -1308,14 +2310,24 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
 
     nothing = run()
     assert nothing["file"] == str(
-        folder / "PROBE.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+        folder / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
     )
     assert nothing["foreign"] == [] and nothing["mpxj"] == "None"
     assert nothing["reason"].startswith("The .mpp converter was not found: there is no mpxj folder")
 
     above = machine.mpxj(machine.root / "Desk Top" / "tools" / "mpxj")
     neighbour = machine.java(machine.root / "Desk Top" / "tools" / "jre" / "bin" / "java")
-    found = run()  # a checkout: tools/mpxj above the archive's folder, tools/jre beside THAT
+    machine.mpxj(machine.root / "tools" / "mpxj")  # and two folders up
+    machine.java(machine.root / "tools" / "jre" / "bin" / "java")
+    stranger = run()  # NOT a checkout of this repository: whoever put them there, nothing runs
+    assert (stranger["mpxj"], stranger["java"]) == ("None", None)
+    assert stranger["reason"].startswith("The .mpp converter was not found: there is no mpxj")
+    assert calls(neighbour) == [] and calls(machine.root / "tools" / "jre" / "bin" / "java") == []
+
+    builder = machine.root / "Desk Top" / "tools" / "lodestar" / "build_lodestar.py"
+    builder.parent.mkdir(parents=True)
+    builder.write_text("# the archive's builder\n", encoding="utf-8")
+    found = run()  # a checkout: <repo>/lodestar/LODESTAR.pyz, so <repo>/tools/mpxj and tools/jre
     assert (found["mpxj"], found["java"]) == (str(above), str(neighbour))
     assert bytes.fromhex(found["converted"]) == XML
 
@@ -1398,8 +2410,9 @@ def test_in_the_same_layout_both_bridges_find_the_same_java(
     kind: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The product's discovery is the oracle: every java here answers 21, so the first one the
-    product finds is also the first one fit to use."""
-    root = machine.root
+    product finds is also the first one fit to use. LODESTAR sits in a checkout, where both
+    bridges' portable Java is the checkout's ``tools/jre``."""
+    root = machine.as_checkout(monkeypatch)
     machine.mpxj(root / "tools" / "mpxj")
     monkeypatch.setattr(mpp_mpxj, "_WINDOWS_JAVA_ROOTS", mpp_bridge._WINDOWS_JAVA_ROOTS)
     monkeypatch.setattr(mpp_mpxj, "_portable_jre_dir", lambda: root / "tools" / "jre")

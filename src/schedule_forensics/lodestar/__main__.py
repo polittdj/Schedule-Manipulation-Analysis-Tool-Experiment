@@ -4,15 +4,26 @@
 (:mod:`schedule_forensics.lodestar._pyz_main`). The console window it runs in IS its lifetime:
 close the window, press Ctrl+C, or press Quit on the page, and LODESTAR stops — everything it
 held was in memory and is gone.
+
+The one thing it ever puts on disk is a native ``.mpp`` being converted, in a private folder
+(:mod:`schedule_forensics.lodestar.mpp_bridge`). So stopping is also this module's work: a
+termination signal (SIGTERM; SIGHUP when the terminal closes; Ctrl+Break on Windows) ends
+LODESTAR the way Ctrl+C does, and on every way out a conversion still running is stopped — its
+converter killed, its folder removed — BEFORE the server closes. A LODESTAR killed outright
+(SIGKILL, a closed Windows console) runs no code at all: the folder it leaves is swept at the
+next start, and at the next conversion.
 """
 
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
 import webbrowser
+from collections.abc import Callable
+from typing import Any
 
-from schedule_forensics.lodestar import shortcut
+from schedule_forensics.lodestar import mpp_bridge, shortcut
 from schedule_forensics.lodestar.server import serve
 from schedule_forensics.web.lodestar_shell import AUTHOR, CONTACT, NAME, TAGLINE, VERSION
 
@@ -63,8 +74,51 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+#: The signals that end LODESTAR the way Ctrl+C does: SIGTERM (a supervisor, ``kill``), SIGHUP
+#: (POSIX: the terminal it runs in was closed), SIGBREAK (Windows: Ctrl+Break). A name this
+#: platform lacks is skipped.
+_STOP_SIGNALS = ("SIGTERM", "SIGHUP", "SIGBREAK")
+
+
+def _stop_on_signals() -> Callable[[], None]:
+    """Make each of :data:`_STOP_SIGNALS` raise ``KeyboardInterrupt`` in the main thread — the one
+    way out that runs ``main()``'s clean-up — instead of killing LODESTAR where it stands, which
+    left a converter running and the schedule's private folder on disk (measured, LODESTAR 2.4).
+    A signal already ignored stays ignored (``nohup``), one already handled stays handled. The
+    first signal mutes the rest, so a second one cannot cut the clean-up short. Returns what puts
+    every signal back."""
+    taken: dict[int, Any] = {}
+
+    def stop(_signum: int, _frame: object) -> None:
+        for number in taken:
+            signal.signal(number, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    for name in _STOP_SIGNALS:
+        number = getattr(signal, name, None)
+        if number is None:
+            continue
+        try:
+            if signal.getsignal(number) is signal.SIG_DFL:
+                taken[number] = signal.signal(number, stop)
+        except (OSError, ValueError):  # not the main thread, or not a signal this platform takes
+            continue
+
+    def restore() -> None:
+        for number, before in taken.items():
+            try:
+                signal.signal(number, before)
+            except (OSError, ValueError):
+                continue
+
+    return restore
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
+    # a native .mpp's private folder that a LODESTAR killed outright left behind (no code of it
+    # ran): swept now, once it is older than any conversion can live
+    mpp_bridge.sweep()
     try:
         server = serve(args.port)
     except (OSError, OverflowError):
@@ -79,12 +133,20 @@ def main(argv: list[str] | None = None) -> int:
         # the browser opens on the LAUNCH page (ADR-0541), the studio's front door; the banner
         # names the Timeline page, the address that stays useful once the browser is open
         webbrowser.open(f"http://127.0.0.1:{server.server_port}/launch")
+    restore = _stop_on_signals()
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
         pass
     finally:
+        # A conversion still running is ended here — its converter killed, its folder removed:
+        # the request threads are daemons that server_close() does not wait for (measured), so a
+        # conversion left to its thread would outlive LODESTAR, folder and converter both. It
+        # goes BEFORE server_close(), so that a server that did wait for its threads would not
+        # sit out a conversion's 180 s first.
+        mpp_bridge.stop()
         server.server_close()
+        restore()
     _say(f"{NAME} stopped.")
     return 0
 

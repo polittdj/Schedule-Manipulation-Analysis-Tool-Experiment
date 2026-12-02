@@ -310,6 +310,44 @@ def test_both_ends_of_a_link_are_measured_on_the_successors_calendar() -> None:
     assert _table(document("", on_two), 2).notes == ()
 
 
+def test_the_reader_builds_the_project_calendar_and_the_calendars_tasks_name_and_no_other() -> None:
+    """A deviation the reader's docstring states (stage V's V-08): the product's calendar registry
+    also holds the calendar of a WORK resource assigned to a task wherever its pattern is not the
+    project calendar's (``importers/mspdi.py:476-492``); the reader builds the project calendar and
+    the calendars a task names, and nothing else (here not 3, which nothing names, and not 4).
+
+    No slack depends on the difference: the engine measures a link on its successor TASK's
+    calendar (``engine/driving_slack.py:297-299``). Resource 1 works Saturdays (calendar 4) and is
+    assigned to B. A finishes Friday 17:00 = 4 x 480 + 480 = 2,400; B starts Monday 08:00. On B's
+    own calendar (the project's) that is 5 x 480 = 2,400 and slack(A) = 0; on the resource's it
+    would be 6 x 480 = 2,880 and 480 — the engine says 0, and so does this module, target by target.
+
+    Seen red: this stage's FR1, every calendar of the file built (3 and 4 then appear)."""
+    named = _calendar(2, f"<WeekDays>{_week()}</WeekDays>", "Named by a task")
+    unused = _calendar(3, f"<WeekDays>{_week({7: _DAY})}</WeekDays>", "Named by nothing")
+    crew = _calendar(4, f"<WeekDays>{_week({7: _DAY})}</WeekDays>", "The crew's six days")
+    bookings = (
+        "<Resources><Resource><UID>1</UID><Name>Crew</Name><Type>1</Type>"
+        "<CalendarUID>4</CalendarUID></Resource></Resources><Assignments><Assignment>"
+        "<TaskUID>2</TaskUID><ResourceUID>1</ResourceUID><Work>PT8H0M0S</Work><Units>1</Units>"
+        "</Assignment></Assignments>"
+    )
+    document = _doc(
+        _task(1, "03-06T08:00", "03-06T17:00")
+        + _task(2, "03-09T08:00", "03-09T17:00", _link(1))
+        + _task(5, "03-09T08:00", "03-09T17:00", "<CalendarUID>2</CalendarUID>", _link(1)),
+        _STANDARD + named + unused + crew,
+        head=bookings,
+    )
+    product = parse_mspdi_text(document)
+    assert [c.uid for c in product.calendars] == [1, 2, 4]  # the crew's calendar is registered
+    assert product.tasks_by_id[2].resource_ids == (1,)
+    assert [c.uid for c in sr.read_mspdi(document.encode()).calendars] == [1, 2]
+    assert _slack(document, 2) == {1: 0, 2: 0}
+    assert _slack(document, 5) == {1: 0, 5: 0}
+    assert _slack(document, 1) == {1: 0}
+
+
 def test_an_instant_on_a_day_off_is_that_days_start() -> None:
     """A finishes on SATURDAY 7 March at 10:00 on the standard calendar: Mon-Fri = 5 x 480 =
     2,400 and nothing for the Saturday. B starts Monday 9 March 08:00 = 2,400. slack(A) = 0.
@@ -726,18 +764,74 @@ def test_a_date_in_the_last_half_minute_of_the_year_9999_is_refused_by_unique_id
     assert _slack(inactive, 2) == {1: 480, 2: 0}
 
 
-@pytest.mark.parametrize(
-    ("fmt", "what"),
-    [(19, "percent"), (20, "elapsed percent"), (8, "elapsed days"), (99, "unknown")],
-)
-def test_a_lag_this_program_cannot_convert_refuses_the_trace_that_crosses_it(
-    fmt: int, what: str
-) -> None:
-    """A non-zero lag in a percent, an elapsed or an unknown format is on the link 1 -> 2. The
-    product's reading of those is an open question, so its engine is no oracle here: refused,
-    naming both ends. The SAME lag on a link off the trace (4 -> 5) refuses nothing.
+#: Every ``LagFormat`` code whose lag is NOT working time, each its own case: a set pinned as a
+#: whole lets a code slip (stage V's mutant R05g counted ten of them as working time and every
+#: test passed). MS Project's names; MPXJ 16.2.0's own reader
+#: (``org.mpxj.mspdi.DatatypeConverter.parseDurationTimeUnits``, read with ``javap``) maps 4 / 36,
+#: 6 / 38, 8 / 40, 10 / 42 and 12 / 44 to the elapsed units, 19 / 51 to percent and 20 / 52 to
+#: elapsed percent. 21 and 53 are MS Project's "null" codes (MPXJ reads 21 as the project's
+#: default unit and 53 as days); the rest are outside MS Project's list. The product reads every
+#: one of them but 19 and 20 as tenths of a WORKING minute, so its engine is no oracle for them.
+_NOT_WORKING_LAG_FORMATS = {
+    4: "elapsed minutes",
+    6: "elapsed hours",
+    8: "elapsed days",
+    10: "elapsed weeks",
+    12: "elapsed months",
+    36: "estimated elapsed minutes",
+    38: "estimated elapsed hours",
+    40: "estimated elapsed days",
+    42: "estimated elapsed weeks",
+    44: "estimated elapsed months",
+    19: "percent",
+    20: "elapsed percent",
+    51: "estimated percent",
+    52: "estimated elapsed percent",
+    21: "null",
+    53: "estimated null",
+    0: "unknown 0",
+    1: "unknown 1",
+    2: "unknown 2",
+    13: "unknown 13",
+    18: "unknown 18",
+    22: "unknown 22",
+    34: "unknown 34",
+    45: "unknown 45",
+    50: "unknown 50",
+    54: "unknown 54",
+    99: "unknown 99",
+    -1: "unknown -1",
+}
+#: The codes whose ``LinkLag`` IS working time: minutes, hours, days, weeks, months, and their
+#: estimated forms (MPXJ: 3 / 35 minutes, 5 / 37 hours, 7 / 39 days, 9 / 41 weeks, 11 / 43 months).
+_WORKING_LAG_FORMATS = {
+    3: "minutes",
+    5: "hours",
+    7: "days",
+    9: "weeks",
+    11: "months",
+    35: "estimated minutes",
+    37: "estimated hours",
+    39: "estimated days",
+    41: "estimated weeks",
+    43: "estimated months",
+}
 
-    Seen red: the check removed (the importer's minutes are subtracted and a number is shown)."""
+
+@pytest.mark.parametrize(
+    "fmt", list(_NOT_WORKING_LAG_FORMATS), ids=list(_NOT_WORKING_LAG_FORMATS.values())
+)
+def test_a_lag_this_program_cannot_convert_refuses_the_trace_that_crosses_it(fmt: int) -> None:
+    """A non-zero lag in a percent, an elapsed, a null or an unknown format is on the link
+    1 -> 2. The product's reading of those is an open question, so its engine is no oracle here:
+    refused, kind ``lag``, naming both ends. The SAME lag on a link off the trace (4 -> 5)
+    refuses nothing, and a ZERO lag in the format is the same instant in any unit: answered, and
+    equal to the engine (``_slack`` puts the engine the same document).
+
+    Seen red: the check removed (the importer's minutes are subtracted and a number is shown);
+    stage V's mutant R05g, every elapsed code but 8 and 20 taken for working time (4, 6, 10, 12,
+    36, 38, 40, 42, 44 and 52 then answer 480 - 25 = 455); R05d, 40 alone."""
+    what = _NOT_WORKING_LAG_FORMATS[fmt]
     crossed = _doc(_task(1, *_MON) + _task(2, *_WED, _link(1, 1, 250, fmt)))
     refused = _refusal(crossed, 2)
     assert (refused.kind, refused.uids) == ("lag", (1, 2)), what
@@ -755,6 +849,26 @@ def test_a_lag_this_program_cannot_convert_refuses_the_trace_that_crosses_it(
     assert _slack(off_the_trace, 2) == {1: 480, 2: 0}
     # a ZERO lag is the same instant in any format
     assert _slack(_doc(_task(1, *_MON) + _task(2, *_WED, _link(1, 1, 0, fmt))), 2) == {1: 480, 2: 0}
+
+
+@pytest.mark.parametrize(
+    "fmt", [*_WORKING_LAG_FORMATS, None], ids=[*_WORKING_LAG_FORMATS.values(), "no LagFormat"]
+)
+def test_a_lag_in_a_working_format_is_subtracted_as_the_engine_subtracts_it(
+    fmt: int | None,
+) -> None:
+    """The twin of the refusal above: a lag of 250 tenths (25 working minutes) in a working
+    format, or with no ``LagFormat`` at all (the product reads it as tenths of a minute too), is
+    answered. A finishes Monday 17:00 = 480, B starts Wednesday 08:00 = 960: slack(A) = 480 - 25
+    = 455, and the engine says the same.
+
+    Seen red: a working code taken out of the working set (the file is then refused for the lag);
+    an absent ``LagFormat`` treated as an unknown code."""
+    lag = (
+        f"<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type><LinkLag>250</LinkLag>"
+        f"{'' if fmt is None else f'<LagFormat>{fmt}</LagFormat>'}</PredecessorLink>"
+    )
+    assert _slack(_doc(_task(1, *_MON) + _task(2, *_WED, lag)), 2) == {1: 455, 2: 0}
 
 
 def test_logic_that_loops_on_the_trace_is_refused_and_a_loop_elsewhere_is_not() -> None:
@@ -841,6 +955,30 @@ def test_days_are_the_products_minutes_to_days_and_format_days_writes_them_one_w
     assert {text: ss.format_days(Decimal(text)) for text in written} == written
     assert ss.format_days(_days_of(ties, 4)) == "0.00 d"
     assert "\u2212" not in ss.format_days(Decimal("-3.5"))
+
+
+def test_an_hour_of_an_eight_hour_day_is_0_13_days_half_up_as_minutes_to_days_rounds_it() -> None:
+    """G18: every day figure LODESTAR shows is rounded half up to 0.01 — the product's own
+    rule, ``model/units.py::minutes_to_days`` (``ROUND_HALF_UP``), called here as the oracle. 60
+    minutes of a 480-minute day is 0.125 d EXACTLY, so the rule decides it: half up 0.13, half to
+    even 0.12 — and the tie is no corner case (one hour, five hours of an eight-hour day; a lead
+    of one hour). ``format_days`` rounds a value it is given by the same rule.
+
+    Seen red: ``SlackTable.days`` rounding half to even (stage V's S21: 0.12, 0.62, -0.12); this
+    stage's FS1, ``format_days`` rounding half to even ('0.12 d', '0.62 d')."""
+    table = ss.SlackTable(1, ((1, 60), (2, 300), (3, -60)), 480, ())
+    assert [table.days(uid) for uid in (1, 2, 3)] == [
+        minutes_to_days(minutes, minutes_per_day=480) for minutes in (60, 300, -60)
+    ]
+    assert [str(table.days(uid)) for uid in (1, 2, 3)] == ["0.13", "0.63", "-0.13"]
+    assert [ss.format_days(_days_of(table, uid)) for uid in (1, 2, 3)] == [
+        "0.13 d",
+        "0.63 d",
+        "-0.13 d",
+    ]
+    exact = [Decimal(60) / 480, Decimal(300) / 480, Decimal(-60) / 480]
+    assert [str(value) for value in exact] == ["0.125", "0.625", "-0.125"]
+    assert [ss.format_days(value) for value in exact] == ["0.13 d", "0.63 d", "-0.13 d"]
 
 
 def test_a_delta_is_current_less_prior_and_absent_when_either_is() -> None:

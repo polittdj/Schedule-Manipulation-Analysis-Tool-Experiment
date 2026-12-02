@@ -57,26 +57,57 @@ not what its field's kind expects.
   Alternate work weeks, the working times of an exception and a recurring exception are not read
   there and are not read here.
 
-**What is refused, by name.** A file over :data:`MAX_SCHEDULE_BYTES`; bytes that are not
-well-formed XML; any document type or entity declaration; a root that is not ``<Project>``; no
-usable project start; a task with no Unique ID, or two tasks sharing one; and a value a NUMBER
-would be built on that cannot be read (a task's duration, percent complete or calendar, a link's
-predecessor, type, lag or lag format, the file's ``MinutesPerDay``, a project calendar whose day
-cannot be placed inside a day) — the product refuses those files too. Three more, which the
-product takes: two calendars that read as the same calendar Unique ID (its registry keeps
-whichever a set yields last, so there is nothing to equal), a lag of more than a billion
-minutes, and a calendar exception dated in a form this module does not read. The product also
-refuses files this module reads — for a value in a field no number here is built on (a
-constraint or task type, a stored slack, a remaining duration or work, a resource): those are
-shown as stored, or not read at all.
+**What is refused, by name: every file the product refuses** (G14 — LODESTAR reads exactly the
+files POLARIS² reads). The bytes are read as the product reads them: decoded as UTF-8, a leading
+mark dropped and a byte that is not UTF-8 replaced, the parser then told the text is UTF-8
+whatever the file declares (``importers/mspdi.py:135``, ``web/app.py:8046``). Refused: a file
+over :data:`MAX_SCHEDULE_BYTES`; one that begins with a UTF-16 or UTF-32 byte-order mark; text
+that is not well-formed XML; the words of a document type or entity declaration anywhere in the
+text; a root that is not ``<Project>``; no usable project start; a project calendar whose day
+cannot be placed inside a day; a task with no Unique ID, or two tasks sharing one. And a value
+that is not what its field holds in ANY field the product reads, whether or not a number here is
+built on it: the file's minutes per day and week and days per month; a task's duration,
+remaining duration, work and actual work, percent and physical percent complete, cost and actual
+cost, total slack, constraint and task type, duration format, leveling delay and calendar; the
+cost, duration and work of the baseline the product reads as a task's primary (the first numbered
+0, else the first) — a blank row's too, where the product looks at it; a link's predecessor,
+type, lag and lag format; a resource's Unique ID, type, units, rates and calendar, its units or
+the rate in force below zero, two resources sharing a Unique ID; an assignment's task and
+resource, work, remaining work, units, leveling delay, time-phased values, baseline cost and
+actual cost (``mspdi.py:707-1355``; ``model/resource.py``, ``model/schedule.py``). Where the
+product passes a field over (a blank summary row, a baseline that is not the primary, an
+unnamed resource, a rate table other than A, an assignment of no resource, a block it skips), so
+does this module. The sentence names the field and quotes nothing of the file.
+
+**Where this module refuses MORE than the product** — the safe direction, each said in its
+sentence. G14's three: two calendars that read as the same calendar Unique ID (the product's
+registry keeps whichever a set yields last, so there is nothing to equal); a lag of more than a
+billion minutes; a calendar exception, on a calendar the schedule uses, dated in a form this
+module does not read (Python 3.11's parser, the product's, reads more forms than are spelled out
+here). And three more: a document type declaration the product's keyword test cannot see — a
+UTF-16 file without a byte-order mark, which the product reads, its entities expanded; a project
+start dated in a form only the product's parser reads; and a value whose reading turns on a date
+this module does not read but the product's parser may (a text that begins as a date does): a
+resource's rate below zero in any row of its table when a row's start or the status date is such
+a text, an unreadable value in a booking's time-phased block dated by one.
 Nothing is defaulted in silence: what the reader did that an operator should know is in
 :attr:`Schedule.notes`, as sentences with counts and none of the file's content.
 
-**Why the XML guard is a parser hook.** The product refuses a document whose text contains a
-declaration keyword. That test is a substring test, and a UTF-16 document with no byte-order mark
-passes it while expat still reads the declaration. Here the refusal is expat's own
-document-type callback: it fires after the parser has decoded the document, whatever the encoding,
-and stops the parse before an entity is declared — so there is nothing left to expand.
+**A deviation from the product: the calendars built.** :attr:`Schedule.calendars` holds the
+project calendar and every calendar a task names — the calendars the product's
+``parse_calendar_registry`` builds first (``mspdi.py:462-475``). The product's registry also holds
+the calendar of each WORK resource assigned to a task wherever its pattern is not the project
+calendar's (``mspdi.py:476-492``); none of those is built here. No number here depends on one:
+the engine measures a link on its successor TASK's calendar (``engine/driving_slack.py:297-299``),
+and a resource's calendar never enters that look-up.
+
+**Why the XML guard is the product's keyword test AND a parser hook.** The product refuses a
+document whose decoded text contains a declaration keyword, and so does this module, first. That
+test is a substring test, and a UTF-16 document with no byte-order mark passes it while expat
+still reads the declaration (the NUL bytes between its letters hide the keyword). So the
+refusal is also expat's own document-type callback: it fires after the parser has decoded the
+document, whatever the encoding, and stops the parse before an entity is declared — so there is
+nothing left to expand.
 """
 
 from __future__ import annotations
@@ -97,7 +128,6 @@ _DEFAULT_MINUTES_PER_DAY = 480
 _MINUTES_PER_CALENDAR_DAY = 1440
 _MAX_EXCEPTION_RANGE_DAYS = 366
 _TASK_FIELD_BLOCK = 0x0B4  # FieldID >> 20 of a task custom field (0x0C4 is a resource's)
-_UNREADABLE_FORMAT = -1
 _MAX_LAG_MINUTES = 10**9  # about 1,900 years: past it a lag is not a lag
 _MAX_SHOWN_EXPONENT = 15  # a number is written out in full up to this many places either way
 
@@ -110,6 +140,12 @@ _PERCENT_LAG_FORMATS = frozenset({19, 20})
 _WORKING_LAG_FORMATS = frozenset({3, 5, 7, 9, 11, 35, 37, 39, 41, 43})
 _LINK_KIND = {0: "FF", 1: "FS", 2: "SF", 3: "SS"}
 _OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+#: The byte-order marks of UTF-16 (either order) and of UTF-32 (either order: the little-endian
+#: one begins with UTF-16's). The product decodes every file as UTF-8, where each of these is no
+#: character a document may begin with, and refuses it.
+_WIDE_MARKS = (b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")
+#: The product's own guard (``importers/mspdi.py:146``): either word anywhere in the decoded text.
+_DECLARATION_WORDS = ("<!DOCTYPE", "<!ENTITY")
 
 
 class ScheduleError(ValueError):
@@ -149,7 +185,8 @@ class SchedCalendar:
 @dataclass(frozen=True)
 class SchedTask:
     """One task. ``values`` holds ``(FieldDef.key, text as stored)`` for every field it carries;
-    ``duration_formats`` the format code beside each duration value that has one."""
+    ``duration_formats`` the ``DurationFormat`` beside each duration value that has one, as
+    stored — :func:`display` reads it as a code, and shows the value as stored when it is none."""
 
     uid: int
     id: int | None
@@ -166,7 +203,7 @@ class SchedTask:
     outline_level: int
     wbs: str
     values: tuple[tuple[str, str], ...]
-    duration_formats: tuple[tuple[str, int], ...] = ()
+    duration_formats: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -364,21 +401,30 @@ def _parse_datetime(value: str | None) -> dt.datetime | None:
     return None if parsed is None or parsed.year < _MIN_REAL_YEAR else parsed
 
 
-def _span_minutes(value: str | None) -> int | None:
-    """An ISO-8601 span in whole minutes (half up), ``0`` when absent or empty, ``None`` when
-    it is not a span the product reads."""
+def _exact_span(value: str | None) -> Decimal | None:
+    """An ISO-8601 span in minutes, unrounded (``iso_duration_to_exact_minutes``): ``0`` when
+    absent or empty, ``None`` when it is not a span the product reads. The arithmetic is the
+    product's, in the same decimal context, and may raise ``ArithmeticError`` where its does."""
     if value is None or not value.strip():
-        return 0
+        return Decimal(0)
     match = _ISO_DURATION_RE.match(value.strip())
     if match is None:
         return None
+    return (
+        Decimal(match["days"] or 0) * _MINUTES_PER_CALENDAR_DAY
+        + Decimal(match["hours"] or 0) * 60
+        + Decimal(match["minutes"] or 0)
+        + Decimal(match["seconds"] or 0) / 60
+    )
+
+
+def _span_minutes(value: str | None) -> int | None:
+    """An ISO-8601 span in whole minutes (half up), ``0`` when absent or empty, ``None`` when
+    it is not a span the product reads — or one it cannot round (``iso_duration_to_minutes``)."""
     try:
-        total = (
-            Decimal(match["days"] or 0) * _MINUTES_PER_CALENDAR_DAY
-            + Decimal(match["hours"] or 0) * 60
-            + Decimal(match["minutes"] or 0)
-            + Decimal(match["seconds"] or 0) / 60
-        )
+        total = _exact_span(value)
+        if total is None:
+            return None
         return int(total.quantize(Decimal(1), rounding=ROUND_HALF_UP))
     except ArithmeticError:  # more digits than a span of time can mean
         return None
@@ -450,18 +496,25 @@ def _dominant_day_minutes(day_totals: list[int]) -> int | None:
 # --- XML ---------------------------------------------------------------------------------------
 
 
+_DECLARATION_REFUSED = (
+    "The file carries a document type or entity declaration, which an MS Project "
+    "schedule never needs; it was not read."
+)
+
+
 def _refuse_declaration(*_args: object) -> None:
-    raise ScheduleError(
-        "The file carries a document type or entity declaration, which an MS Project "
-        "schedule never needs; it was not read."
-    )
+    raise ScheduleError(_DECLARATION_REFUSED)
 
 
 def _parse_document(data: bytes) -> ET.Element:
     """The document as an element tree with every namespace dropped from its tags.
 
-    expat parses and the C ``TreeBuilder`` builds, so the document-type hook below is expat's own
-    and no parser that lacks it is ever given the bytes. A hook that raises stops expat at once.
+    The text is the product's: the bytes decoded as UTF-8 with a leading mark dropped and a byte
+    that is not UTF-8 replaced, then handed to expat as text, which tells it the text is UTF-8
+    whatever the file declares — what ``ElementTree.fromstring`` does with the product's string.
+    So a file is well-formed here exactly when it is there. expat parses and the C
+    ``TreeBuilder`` builds, so the document-type hook below is expat's own and no parser that
+    lacks it is ever given the text. A hook that raises stops expat at once.
     """
     if not data:
         raise ScheduleError("The file is empty.")
@@ -470,6 +523,14 @@ def _parse_document(data: bytes) -> ET.Element:
             "This is a native MS Project file (.mpp), not its XML form; it has to be "
             "converted before it can be read."
         )
+    if data.startswith(_WIDE_MARKS):
+        raise ScheduleError(
+            "The file begins with a UTF-16 or UTF-32 byte-order mark; an MS Project XML file is "
+            "read as UTF-8, so save it as UTF-8."
+        )
+    text = data.decode("utf-8-sig", errors="replace")
+    if any(word in text for word in _DECLARATION_WORDS):
+        raise ScheduleError(_DECLARATION_REFUSED)
     builder = ET.TreeBuilder()
     parser = expat.ParserCreate(None, "}")
     parser.buffer_text = True
@@ -479,7 +540,7 @@ def _parse_document(data: bytes) -> ET.Element:
     parser.EndElementHandler = builder.end
     parser.CharacterDataHandler = builder.data
     try:
-        parser.Parse(data, True)
+        parser.Parse(text, True)  # text, not bytes: expat is told it is UTF-8
         root = builder.close()
     except ScheduleError:
         raise
@@ -487,10 +548,6 @@ def _parse_document(data: bytes) -> ET.Element:
         raise ScheduleError(
             f"The file is not well-formed XML ({expat.ErrorString(exc.code)}, "
             f"line {exc.lineno}, column {exc.offset})."
-        ) from None
-    except (LookupError, ValueError):  # an encoding expat is not given a decoder for
-        raise ScheduleError(
-            "The file declares a text encoding that cannot be read; save it as UTF-8."
         ) from None
     for element in root.iter():
         tag = element.tag
@@ -733,16 +790,269 @@ class _Counts:
     duplicate_links: int = 0
 
 
-def _format_code(parent: ET.Element) -> int | None:
-    """The ``DurationFormat`` beside a duration: its code, ``None`` when absent, and
-    :data:`_UNREADABLE_FORMAT` when present and not a number (the value is then shown as stored)."""
-    raw = _text(parent, "DurationFormat")
-    if raw is None:
-        return None
+def _format_code(parent: ET.Element) -> str | None:
+    """The ``DurationFormat`` beside a duration, as stored; ``None`` when absent. Kept as text:
+    every whole number is a code the file may store, so none can stand for "unreadable"."""
+    return _text(parent, "DurationFormat")
+
+
+# --- what the product refuses that no number here is built on (G14) --------------------------
+
+#: A task's fields the product reads as a whole number (``mspdi.py:721, 751, 785, 788``), beside
+#: the Unique ID, the calendar and the stored slack, which are read on their own.
+_TASK_WHOLE_NUMBERS = ("ConstraintType", "DurationFormat", "Type", "LevelingDelay")
+#: A task's fields the product reads as an ISO-8601 span (``mspdi.py:753, 779-780``).
+_TASK_SPANS = ("RemainingDuration", "Work", "ActualWork")
+#: A task's fields the product reads as a number (``mspdi.py:765-777``).
+_TASK_NUMBERS = ("PhysicalPercentComplete", "Cost", "ActualCost")
+
+
+def _article(tag: str) -> str:
+    return "an" if tag[0] in "AEIO" else "a"
+
+
+def _not_a_span(raw: str | None) -> bool:
+    """True where the product's ``iso_duration_to_minutes`` raises on ``raw``: not its span, or
+    one too long to round to a minute (``_common.py:121-152``)."""
+    return raw is not None and _span_minutes(raw) is None
+
+
+def _not_a_number(raw: str | None) -> bool:
+    """True where the product's ``parse_float`` raises on ``raw`` (``_common.py:182-196``)."""
+    return raw is not None and _decimal(raw) is None
+
+
+def _float_of(raw: str | None) -> float | None:
+    """The product's ``parse_float`` of a readable ``raw``: ``None`` when absent or not finite."""
+    number = None if raw is None else _decimal(raw)
+    return float(number) if number is not None and number.is_finite() else None
+
+
+def _tenths_as_float(tenths: int) -> float | None:
+    """``tenths / 10``, the quotient the product rounds a stored slack or a booking's leveling
+    delay from (``mspdi.py:372, 1258``); ``None`` where it is too large for a float and the
+    product's arithmetic raises."""
     try:
-        return int(raw)
-    except ValueError:
-        return _UNREADABLE_FORMAT
+        return tenths / 10
+    except OverflowError:
+        return None
+
+
+#: How every text Python 3.11+'s ``fromisoformat`` — the product's parser — reads as a date
+#: BEGINS: a four-digit year, then a calendar date (``-MM-DD`` or ``MMDD``) or a week (``-Www`` or
+#: ``Www``). What follows it is not looked at: that parser takes a time in more shapes than a
+#: pattern here could hold (``08:00:000Z``, ``08:00:00/Z``). A NECESSARY condition, not a parser —
+#: measured against ``fromisoformat`` on 3.11, 3.12 and 3.13 (``tests/reports/
+#: test_schedule_read.py``): a text that does not begin so is no date to the product.
+_PRODUCT_DATE_START = re.compile(r"(\d{4})(?:-(\d{2})-(\d{2})|(\d{2})(\d{2})|-?W\d{2})", re.ASCII)
+
+
+def _may_be_a_date_to_the_product(text: str) -> bool:
+    """False where the product's ``parse_datetime`` certainly reads no date from ``text`` of 1985
+    or later: it does not begin as such a date does, its year is before 1985, or its calendar day
+    does not exist. True leaves it open."""
+    match = _PRODUCT_DATE_START.match(text.strip())
+    if match is None or int(match.group(1)) < _MIN_REAL_YEAR:
+        return False
+    month, day = match.group(2) or match.group(4), match.group(3) or match.group(5)
+    if month is not None and day is not None:  # a calendar date, not a week
+        try:
+            dt.date(int(match.group(1)), int(month), int(day))
+        except ValueError:
+            return False
+    return True
+
+
+def _products_date(raw: str | None) -> tuple[bool, dt.datetime | None]:
+    """The product's ``parse_datetime`` of ``raw`` where this module can tell it — ``(True, the
+    date or None)`` — and ``(False, None)`` for a form only the product's parser may read."""
+    if raw is None:
+        return True, None
+    parsed = _parse_iso(raw)
+    if parsed is None:
+        return not _may_be_a_date_to_the_product(raw), None
+    return True, None if parsed.year < _MIN_REAL_YEAR else parsed
+
+
+def _refuse_unread_number(raw: str | None, tag: str, where: str) -> None:
+    if _not_a_number(raw):
+        raise ScheduleError(f"{where} carries {_article(tag)} <{tag}> that is not a number.")
+
+
+def _refuse_unread_span(raw: str | None, tag: str, where: str) -> None:
+    if _not_a_span(raw):
+        raise ScheduleError(f"{where} carries {_article(tag)} <{tag}> that cannot be read.")
+
+
+def _refuse_below_zero(raw: str | None, tag: str, where: str) -> None:
+    """The product reads ``raw`` and then holds it at zero or more (``model/resource.py``)."""
+    _refuse_unread_number(raw, tag, where)
+    value = _float_of(raw)
+    if value is not None and value < 0:
+        raise ScheduleError(f"{where} carries {_article(tag)} <{tag}> below zero.")
+
+
+def _primary_baseline(element: ET.Element) -> ET.Element | None:
+    """The block the product reads as the task's baseline: the first numbered ``0``, else the
+    first of all (``mspdi.py:820-849``)."""
+    blocks = element.findall("Baseline")
+    for block in blocks:
+        if _text(block, "Number") == "0":
+            return block
+    return blocks[0] if blocks else None
+
+
+def _refuse_unread_baseline(element: ET.Element, where: str) -> None:
+    block = _primary_baseline(element)
+    if block is None:
+        return
+    if _not_a_number(_text(block, "Cost")):
+        raise ScheduleError(f"{where} carries a baseline <Cost> that is not a number.")
+    for tag in ("Duration", "Work"):
+        if _not_a_span(_text(block, tag)):
+            raise ScheduleError(f"{where} carries a baseline <{tag}> that cannot be read.")
+
+
+def _refuse_unread_blank_row(element: ET.Element) -> None:
+    """A blank row is no task, but the product reads its Unique ID and its baseline as it looks
+    for the project's baseline finish — and refuses the file there (``mspdi.py:852-871``)."""
+    where = "A blank row of the file"
+    if _bool(element, "Summary", False) or _int(element, "UID", where) == 0:
+        return
+    if _bool(element, "Active", True):
+        _refuse_unread_baseline(element, where)
+
+
+def _value_in_effect(rows: list[tuple[dt.datetime | None, float]], when: dt.datetime) -> float:
+    """The product's rate in force at ``when`` (``model/resource.py::value_in_effect`` over the
+    rows sorted as ``mspdi.py:1071`` sorts them): the latest row begun, else the earliest."""
+    ordered = sorted(rows, key=lambda row: (row[0] is not None, row[0] or dt.datetime.min))
+    begun = [row for row in ordered if row[0] is None or row[0] <= when]
+    if begun:
+        return max(begun, key=lambda row: row[0] or dt.datetime.min)[1]
+    return min(ordered, key=lambda row: row[0] or dt.datetime.min)[1]
+
+
+def _refuse_unread_rate(
+    element: ET.Element, tag: str, when: dt.datetime | None, where: str
+) -> None:
+    """Cost-rate table A's ``tag`` as the product reads it (``mspdi.py:1054-1072``): every row's
+    rate read, the one in force at ``when`` held at zero or more; with no row, the resource's own
+    element. Where the instant or a row's start is in a form only the product's parser reads,
+    which row is in force cannot be told, and a row below zero refuses."""
+    table = element.find("Rates")
+    rows: list[tuple[bool, dt.datetime | None, float]] = []
+    for row in [] if table is None else table.findall("Rate"):
+        if (_text(row, "RateTable") or "0").strip() != "0":
+            continue
+        raw = _text(row, tag)
+        _refuse_unread_number(raw, tag, where)
+        value = _float_of(raw)
+        if value is not None:
+            known, since = _products_date(_text(row, "RatesFrom"))
+            rows.append((known, since, value))
+    if not rows:
+        _refuse_below_zero(_text(element, tag), tag, where)
+        return
+    if when is None or not all(known for known, _, _ in rows):
+        in_force = [value for _, _, value in rows]
+    else:
+        in_force = [_value_in_effect([(since, value) for _, since, value in rows], when)]
+    if any(value < 0 for value in in_force):
+        raise ScheduleError(f"{where} carries {_article(tag)} <{tag}> below zero.")
+
+
+def _refuse_unread_resources(root: ET.Element, when: dt.datetime | None) -> None:
+    """Every resource as the product reads it (``mspdi.py:982-1051``, ``model/resource.py``,
+    ``model/schedule.py``); none of it feeds a number here. ``when`` is the instant the product
+    resolves a rate table at, ``None`` where the status date is in a form only its parser reads."""
+    container = root.find("Resources")
+    seen: set[int] = set()
+    for element in [] if container is None else container.findall("Resource"):
+        uid = _int(element, "UID", "A resource of the file")
+        if uid is None or _text(element, "Name") is None:
+            continue  # the unnamed placeholder MS Project writes: the product skips it
+        where = f"The resource with Unique ID {uid}"
+        _int(element, "Type", where)
+        periods = element.find("AvailabilityPeriods")
+        stated = 0
+        for period in [] if periods is None else periods.findall("AvailabilityPeriod"):
+            raw = _text(period, "AvailableUnits")
+            _refuse_below_zero(raw, "AvailableUnits", where)
+            stated += _float_of(raw) is not None
+        if not stated:  # with a table the product reads its units; without one, the scalar
+            _refuse_below_zero(_text(element, "MaxUnits"), "MaxUnits", where)
+        for tag in ("StandardRate", "OvertimeRate"):
+            _refuse_unread_rate(element, tag, when, where)
+        _int(element, "CalendarUID", where)
+        if uid in seen:
+            raise ScheduleError(f"Two resources of the file carry Unique ID {uid}.")
+        seen.add(uid)
+
+
+def _may_be_dated(block: ET.Element, *, ordered: bool = False) -> bool:
+    """Whether the product may find a time-phased ``block`` dated — its start and finish read
+    (and, ``ordered``, the finish after the start), which is when it reads the block's value
+    (``mspdi.py:1131-1185``). A date in a form only the product's parser reads may be one."""
+    known_start, start = _products_date(_text(block, "Start"))
+    known_finish, finish = _products_date(_text(block, "Finish"))
+    if (known_start and start is None) or (known_finish and finish is None):
+        return False
+    return not (ordered and start is not None and finish is not None and finish <= start)
+
+
+def _unread_record(blocks: list[ET.Element], kind: str) -> bool:
+    """True where the product's ``_performed_seconds`` raises on the ``kind`` series of a
+    booking's record: a value that is not its span, or a sum too large to round
+    (``mspdi.py:1110-1128``)."""
+    total = Decimal(0)
+    try:
+        for block in blocks:
+            if _text(block, "Type") == kind:
+                exact = _exact_span(_text(block, "Value"))
+                if exact is None:
+                    return True
+                total += exact
+        (total * 60).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    except ArithmeticError:
+        return True
+    return False
+
+
+def _refuse_unread_assignments(root: ET.Element) -> None:
+    """Every assignment as the product reads it (``mspdi.py:1188-1315``); none of it feeds a
+    number here."""
+    container = root.find("Assignments")
+    for element in [] if container is None else container.findall("Assignment"):
+        task_uid = _int(element, "TaskUID", "An assignment of the file")
+        resource_uid = _int(element, "ResourceUID", "An assignment of the file")
+        if task_uid is None or resource_uid is None or resource_uid < 0:
+            continue  # the product skips it before reading anything else
+        where = f"The assignment of resource {resource_uid} to the task with Unique ID {task_uid}"
+        for tag in ("Work", "RemainingWork"):
+            _refuse_unread_span(_text(element, tag), tag, where)
+        _refuse_unread_number(_text(element, "Units"), "Units", where)
+        delay = _int(element, "LevelingDelay", where)
+        if delay and _tenths_as_float(delay) is None:
+            raise ScheduleError(f"{where} carries a <LevelingDelay> too large to be read.")
+        blocks = element.findall("TimephasedData")
+        for block in blocks:
+            kind, value = _text(block, "Type"), _text(block, "Value")
+            if kind in {"1", "2"} and _may_be_dated(block) and _not_a_span(value):
+                raise ScheduleError(f"{where} carries a time-phased <Value> that cannot be read.")
+            if kind == "5" and _may_be_dated(block, ordered=True) and _not_a_number(value):
+                raise ScheduleError(f"{where} carries a time-phased <Value> that is not a number.")
+        if any(_text(block, "Type") in {"1", "2", "3"} for block in blocks) and (
+            _unread_record(blocks, "2") or _unread_record(blocks, "3")
+        ):
+            raise ScheduleError(f"{where} carries a time-phased <Value> that cannot be read.")
+        primary = next(
+            (b for b in element.findall("Baseline") if (_text(b, "Number") or "0").strip() == "0"),
+            None,
+        )
+        if primary is not None and _not_a_number(_text(primary, "Cost")):
+            raise ScheduleError(f"{where} carries a baseline <Cost> that is not a number.")
+        _refuse_unread_number(_text(element, "ActualCost"), "ActualCost", where)
 
 
 def _read_task(
@@ -780,9 +1090,20 @@ def _read_task(
             raise ScheduleError(f"{where} carries a percent complete that is not a number.")
         if complete.is_finite():
             percent = min(100.0, max(0.0, float(complete)))
+    # the fields no number here is built on, which the product reads (and refuses) all the same
+    for tag in _TASK_WHOLE_NUMBERS:
+        _int(element, tag, where)
+    slack = _int(element, "TotalSlack", where)
+    if slack is not None and _tenths_as_float(slack) is None:
+        raise ScheduleError(f"{where} carries a <TotalSlack> too large to be read.")
+    for tag in _TASK_SPANS:
+        _refuse_unread_span(text(tag), tag, where)
+    for tag in _TASK_NUMBERS:
+        _refuse_unread_number(text(tag), tag, where)
+    _refuse_unread_baseline(element, where)
 
     values: list[tuple[str, str]] = []
-    formats: list[tuple[str, int]] = []
+    formats: list[tuple[str, str]] = []
     for standard in _CATALOGUE:
         stored = text(standard.element)
         if stored is not None:
@@ -1041,7 +1362,13 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
     declared = _int(root, "MinutesPerDay")
     if declared is not None and declared <= 0:
         declared = None
+    for tag in ("MinutesPerWeek", "DaysPerMonth"):  # the product reads both (``mspdi.py:177-178``)
+        _int(root, tag)
     project_start, moved = _anchored_start(stored_start, project_calendar)
+    status_text = _text(root, "StatusDate")
+    status_known, status = _products_date(status_text)
+    _refuse_unread_resources(root, (status or project_start) if status_known else None)
+    _refuse_unread_assignments(root)
 
     definitions = _field_definitions(root)
     counts = _Counts()
@@ -1052,6 +1379,7 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
     for element in [] if container is None else container.findall("Task"):
         if _text(element, "IsNull") == "1":  # a blank row, not an activity
             counts.null_rows += 1
+            _refuse_unread_blank_row(element)
             continue
         task = _read_task(element, definitions, counts)
         if task.uid in by_task:
@@ -1081,7 +1409,6 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
         1 for task in tasks if task.calendar_uid is not None and task.calendar_uid not in registry
     )
 
-    status_text = _text(root, "StatusDate")
     return Schedule(
         source=source,
         title=_text(root, "Title") or "",
@@ -1165,8 +1492,10 @@ def _show_duration(schedule: Schedule, task: SchedTask, key: str, raw: str, unit
     minutes = _signed_span_minutes(raw)
     if minutes is None:
         return raw
-    code = None if unit == "work" else dict(task.duration_formats).get(key)
-    if code == _UNREADABLE_FORMAT:
+    stored = None if unit == "work" else dict(task.duration_formats).get(key)
+    try:
+        code = None if stored is None else int(stored)
+    except ValueError:  # a format that is no code: the value is shown as stored
         return raw
     if code in ELAPSED_FORMATS:
         return f"{_trim(Decimal(minutes) / _MINUTES_PER_CALENDAR_DAY)} ed"
