@@ -108,6 +108,16 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
 - **G18** (lead) rounding: every day figure LODESTAR shows is rounded half-up to 0.01, the product's own rule
   (`model/units.py::minutes_to_days`, `ROUND_HALF_UP`): 60 minutes on an 8-hour day shows `0.13`.
 
+- **G19** (lead, 2026-12-02, from the D1 attack) contrast ink inside a bar: three candidates, not two — the view's
+  dark label ink, white, and a darkest ink token (`#000000` where the view is light) — and the one with the
+  highest WCAG 2 ratio against the bar's fill wins. Measured shortfalls this closes: `#C55A11` (white 4.33,
+  black 4.84), `#1F8A8A` (white 4.15, black 5.06), `#1B8B4F` (white 4.33, black 4.85) — the operator's own
+  template bar is `#C55A11`. A hue on which no candidate reaches 4.5:1 fails a test by name; it is never
+  accepted silently. The palette's hues do not change.
+- **G20** (lead) the switch means the whole slide: with `DATE_RUNS = False` every painter paints exactly what
+  `main` paints — geometry AND colour. G9 / G19's ink for a NAME set inside its bar applies only while the switch is
+  on, in the browser painters as in PowerPoint and PDF (the layout tells the browser which it is).
+
 ## Design
 
 ### D1 — dates at the bar (`reports/onepager.py`, `reports/onepager_compare.py`, five painters, the oracle)

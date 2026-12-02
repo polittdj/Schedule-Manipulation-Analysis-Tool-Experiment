@@ -130,6 +130,8 @@ call = {{
     "cwd": os.getcwd(),
     "pid": os.getpid(),
     "stdin_is_devnull": stat.S_ISCHR(zero.st_mode) and zero.st_rdev == null.st_rdev,
+    # whether it was started at the head of a process group of its own (POSIX: a new session)
+    "leads_its_group": os.getpgid(0) == os.getpid() == os.getsid(0),
 }}
 
 
@@ -159,6 +161,22 @@ with open(os.path.join(tmpdir, "mpxj-working-copy.dat"), "wb") as fh:
     fh.write(open(source, "rb").read())
 with open("hs_err_pid.log", "w") as fh:  # where a crashing JVM drops its log: the working folder
     fh.write("crash log")
+for i in range(spec["files"]):  # a private folder that takes a while to remove
+    open(os.path.join(os.path.dirname(source), "part%05d.dat" % i), "wb").close()
+if spec["child_sleep"]:
+    # a java WRAPPER that does not exec (a shim): the "JVM" is its CHILD, holding the same
+    # stdout and stderr, and the wrapper waits for it; `child_escapes` makes that child leave the
+    # wrapper's process group (setsid), out of reach of a group kill
+    import subprocess
+    kid = subprocess.Popen(
+        [sys.executable, "-IS", "-c", "import sys, time; time.sleep(float(sys.argv[1]))",
+         str(spec["child_sleep"])],
+        stdin=subprocess.DEVNULL,
+        start_new_session=spec["child_escapes"],
+    )
+    with open(me + ".children", "a") as fh:
+        fh.write(str(kid.pid) + "\\n")
+    kid.wait()
 time.sleep(spec["sleep"])
 if spec["size"] is not None:
     with open(output, "wb") as fh:
@@ -204,6 +222,9 @@ class Machine:
             "version_sleep": 0,
             "system_tmp": str(self.systmp),
             "sleep": 0,
+            "files": 0,
+            "child_sleep": 0,
+            "child_escapes": False,
             "payload": XML.hex(),
             "size": None,
             "stdout": "",
@@ -270,6 +291,23 @@ def calls(java: Path) -> list[dict[str, Any]]:
 
 def conversions(java: Path) -> list[dict[str, Any]]:
     return [call for call in calls(java) if "MpxjToMspdi" in call["argv"]]
+
+
+def children(java: Path, *, wait: bool = False) -> list[int]:
+    """The process ids of the "JVMs" that fake java started as a wrapper (``child_sleep``); with
+    ``wait``, waits (bounded) for the first one to have been started."""
+    record = Path(f"{os.path.realpath(java)}.children")
+    deadline = time.monotonic() + (30 if wait else 0)
+    while True:
+        if record.is_file():
+            pids = [int(line) for line in record.read_text(encoding="utf-8").split()]
+            if pids:
+                return pids
+        if time.monotonic() >= deadline:
+            if wait:
+                pytest.fail("the wrapper never started its JVM")
+            return []
+        time.sleep(0.05)
 
 
 class Spy:
@@ -1136,17 +1174,22 @@ def test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators
         str(tmp / "converted.xml"),
     ]
     assert seen["cwd"] == str(tmp) and seen["stdin_is_devnull"] is True
+    assert seen["leads_its_group"] is True  # AV-08: so that one kill reaches all it starts
     assert seen["folder"] == ["input.mpp"] and seen["folder_mode"] == "0o700"
     assert seen["input_sha256"] == hashlib.sha256(MPP).hexdigest()
     ((argv, kwargs),) = spy.converted()
     assert argv == seen["argv"]
     # the whole start: no shell, nothing inherited — a Popen (LODESTAR 2.4), so that stop() can
-    # end it from another thread; subprocess.run's own pipes, and its timeout on the one wait
+    # end it from another thread; subprocess.run's own pipes, and its timeout on the one wait.
+    # AV-08: at the head of a process group of its own (POSIX: a new session; Windows: a new
+    # process group), so that a kill reaches every process it starts, a wrapper's JVM included
     assert kwargs == {
         "stdin": subprocess.DEVNULL,
         "stdout": subprocess.PIPE,
         "stderr": subprocess.PIPE,
-        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+        "start_new_session": True,
         "cwd": tmp,
     }
     assert spy.waits == [180]  # nothing unbounded
@@ -1214,6 +1257,67 @@ def test_a_converter_that_hangs_is_stopped_and_said(
     os.kill(os.getpid(), 0)  # the probe below does see a process that is alive
     with pytest.raises(ProcessLookupError):  # stopped means gone, not left running
         os.kill(seen["pid"], 0)
+    assert machine.left() == []
+
+
+@fake_jvm
+@posix_only
+def test_a_java_wrapper_is_stopped_at_the_cap_and_the_jvm_it_runs_goes_with_it(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stage-A re-check (AV-08): a ``java`` that is a WRAPPER — it runs the JVM as its CHILD
+    instead of becoming it (a shim that does not exec) — held a conversion 20 s past a 2 s cap,
+    while its sentence still said "within 2 seconds": the kill reached the wrapper alone, and the
+    wait read the pipes until the JVM, still running, let go of them. The converter now leads a
+    process group of its own and the timeout kills the whole group, so the conversion ends at the
+    cap its sentence names, and the JVM goes with it."""
+    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", 1.5)
+    java, _home = machine.ready(monkeypatch, child_sleep=20)
+    began = time.monotonic()
+    try:
+        with pytest.raises(BridgeError) as stopped:
+            mpp_bridge.convert(MPP, NAME)
+        took = time.monotonic() - began
+        (jvm,) = children(java)
+        (seen,) = conversions(java)
+        outlived = [pid for pid in (seen["pid"], jvm) if not _gone(pid)]
+    finally:
+        for pid in children(java):
+            if _running(pid):
+                os.kill(pid, signal.SIGKILL)  # never leave a stray "JVM" behind this test
+    said = re.search(r" within ([0-9.]+) seconds and was stopped\. ", str(stopped.value))
+    assert said is not None, str(stopped.value)
+    assert float(said.group(1)) == 1.5 and took < 1.5 + 1.0, took  # the cap it names, kept
+    assert outlived == [], "the wrapper's JVM outlived the timeout"
+    assert machine.left() == []
+
+
+@fake_jvm
+@posix_only
+def test_no_wait_after_a_kill_is_open_ended_not_even_for_a_process_that_left_the_group(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A process the converter started that LEFT its group (``setsid``) is out of reach of the
+    group kill and can hold the converter's pipes for as long as it likes. The bridge stops
+    reading them after :data:`mpp_bridge._KILL_WAIT_S`: the conversion ends within the cap and
+    that wait, never at that process's pleasure. The process itself runs on (a stated limitation
+    of the bridge): this test ends it."""
+    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", 1.5)
+    monkeypatch.setattr(mpp_bridge, "_KILL_WAIT_S", 1.0, raising=False)
+    java, _home = machine.ready(monkeypatch, child_sleep=20, child_escapes=True)
+    began = time.monotonic()
+    try:
+        with pytest.raises(BridgeError, match=r" within 1\.5 seconds and was stopped\. "):
+            mpp_bridge.convert(MPP, NAME)
+        took = time.monotonic() - began
+        (escaped,) = children(java)
+        still_there = _running(escaped)
+    finally:
+        for pid in children(java):
+            if _running(pid):
+                os.kill(pid, signal.SIGKILL)
+    assert took < 1.5 + 1.0 + 1.0, took
+    assert still_there  # the case this test is about: the process that left is not reached
     assert machine.left() == []
 
 
@@ -1496,6 +1600,77 @@ def test_a_lodestar_stopped_mid_conversion_leaves_no_folder_and_no_converter(
         _end(proc)
         if pid and _running(pid):
             os.kill(pid, signal.SIGKILL)  # never leave a stray converter behind this test
+    said = out.read_text(encoding="utf-8", errors="replace")
+    assert (code, said.splitlines()[-1]) == (0, "LODESTAR stopped."), said
+    assert not private.exists() and machine.left() == []
+    assert not outlived, "the converter outlived LODESTAR"
+
+
+@fake_jvm
+@posix_only
+def test_a_lodestar_stopped_while_a_java_wrapper_converts_leaves_no_jvm_and_does_not_linger(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stage-A re-check (AV-08), SIGTERM's side: with a ``java`` that runs the JVM as its child,
+    LODESTAR sat out its whole 10 s stop wait (the request thread was still reading the pipes the
+    JVM held) and then exited with the JVM still running. Now the kill reaches the converter's
+    whole process group: LODESTAR stops at once, and nothing it started is left running."""
+    java, _home = machine.ready(monkeypatch, child_sleep=30)
+    proc, port, out = _lodestar(machine, MPP.hex())
+    started: list[int] = []
+    try:
+        threading.Thread(target=_get, args=(port, "/convert"), daemon=True).start()
+        seen = _converting(java)
+        started = [seen["pid"], *children(java, wait=True)]
+        private = Path(seen["argv"][-2]).parent
+        began = time.monotonic()
+        proc.send_signal(signal.SIGTERM)
+        code = proc.wait(timeout=30)
+        took = time.monotonic() - began
+        outlived = [pid for pid in started if not _gone(pid)]
+    finally:
+        _end(proc)
+        for pid in started:
+            if _running(pid):
+                os.kill(pid, signal.SIGKILL)
+    said = out.read_text(encoding="utf-8", errors="replace")
+    assert (code, said.splitlines()[-1]) == (0, "LODESTAR stopped."), said
+    assert took < 5, took  # not the 10 s stop wait
+    assert not private.exists() and machine.left() == []
+    assert outlived == [], "the wrapper's JVM outlived LODESTAR"
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize("first, second", [("SIGTERM", "SIGINT"), ("SIGINT", "SIGINT"), ("SIGINT", "SIGTERM")])
+def test_a_second_signal_cannot_cut_lodestars_clean_up_short(
+    first: str, second: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stage-A re-check (AV-01): a Ctrl+C that landed while LODESTAR was cleaning up after a
+    first signal raised KeyboardInterrupt out of the clean-up itself; LODESTAR died mid-way, its
+    request thread halted mid-removal, and the private folder with the schedule's copy STAYED.
+    Now the first terminating signal of ANY kind — SIGINT included — mutes every later one until
+    the clean-up has finished. The fake converter fills the folder with 3,000 files, so that
+    removing it takes long enough for the second signal (sent 3 ms after the first) to land in
+    the middle of the clean-up."""
+    java, _home = machine.ready(monkeypatch, sleep=30, files=3000)
+    proc, port, out = _lodestar(machine, MPP.hex())
+    pid = 0
+    try:
+        threading.Thread(target=_get, args=(port, "/convert"), daemon=True).start()
+        seen = _converting(java)
+        pid = seen["pid"]
+        private = Path(seen["argv"][-2]).parent
+        assert (private / "input.mpp").read_bytes() == MPP
+        proc.send_signal(getattr(signal, first))
+        time.sleep(0.003)
+        proc.send_signal(getattr(signal, second))
+        code = proc.wait(timeout=30)
+        outlived = not _gone(pid)
+    finally:
+        _end(proc)
+        if pid and _running(pid):
+            os.kill(pid, signal.SIGKILL)
     said = out.read_text(encoding="utf-8", errors="replace")
     assert (code, said.splitlines()[-1]) == (0, "LODESTAR stopped."), said
     assert not private.exists() and machine.left() == []

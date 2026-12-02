@@ -137,9 +137,31 @@ write build/D1-attack/sample.py (choose + build the sample, write layouts, decks
 The progress stamps above marked "(est.)" were MY ESTIMATES and ran ahead of the real clock: the entry stamped
 07:08Z(est.) was written at 04:38Z real time (date -u). The start stamp 03:55Z and 04:00Z were real. (The same kind
 of error I noted in D1b-P1.md, whose stamps run ahead of its file mtime — I made it too.)
-- 04:45Z E extended: restore_check.py now also restores the EXCEL export (render_xlsx of onepager_workbook /
+- 04:45Z(est.) E extended: restore_check.py now also restores the EXCEL export (render_xlsx of onepager_workbook /
   compare_workbook): 40 x 4 carriers = 160 restores, problems 0.
-- 04:46Z RUNNING: P1's own three test files once (verify the return).
-- 04:50Z P1's three files: 2 failed (the two pdfdetach container reds), 183 passed in 178 s — P1's return reproduces.
-- 04:50Z RUNNING: P2's quick set (bar_ink, studio browser, surface_uid).
-- 04:52Z P2's quick set: 91 passed in 54.6 s — reproduces. RUNNING: tests/lodestar/test_lodestar_page_space_browser.py.
+- 04:46Z(est.) RUNNING: P1's own three test files once (verify the return).
+- 04:50Z(est.) P1's three files: 2 failed (the two pdfdetach container reds), 183 passed in 178 s — P1's return reproduces.
+- 04:50Z(est.) RUNNING: P2's quick set (bar_ink, studio browser, surface_uid).
+- 04:52Z(est.) P2's quick set: 91 passed in 54.6 s — reproduces. RUNNING: tests/lodestar/test_lodestar_page_space_browser.py.
+- 04:57Z(est.) tests/lodestar/test_lodestar_page_space_browser.py: 31 passed in 265 s — reproduces (incl. the 648-slide census).
+  RUNNING: tests/web/test_onepager_page_space_browser.py.
+- 05:02Z(est.) tests/web/test_onepager_page_space_browser.py: 2 failed ([timeline-arial] 3 faults, [compare-arial] 2 —
+  label_not_by_own_shape, the five P2 named), 30 passed in 272 s — reproduces P2's return.
+  RUNNING: O's twins + the page-space population (switch ON), then L's module with pristine + 3.10.
+- 05:08Z(est.) O's files (page_space + date_run_rules, ON): 163 passed in 72 s; L's module (pristine + real 3.10): 77 passed
+  in 192 s — both reproduce.
+
+## STAGE D1-attack — WHOLE (04:58Z real, date -u; the stamps after the correction note are estimates too): DONE. Nothing in progress. No repository file edited (hashes-start ==
+hashes-end; wt-pristine clean).
+FINDINGS (detail above): F1 G9 floor unmet on 3 hues (exports C55A11 4.33 / 1F8A8A 4.15 incl. the operator's template
+pair's Lander finish; LODESTAR Bright+print 1B8B4F 4.33; POLARIS2 daylight C55A11 4.33 / 1F8A8A 4.15). F2 switch OFF:
+browser inside-label fills differ from main (LODESTAR Bright 167, POLARIS2 daylight 22 on my sample) while the exports
+stay white — two colours for one slide. F3 unowned red test_onepager_compare_page::test_the_design_rows_... (the
+apostrophe in "a bar's" HTML-escaped). F4 unowned red test_onepager_links::test_labels_outside_their_bars_... (P1's F4).
+F5 P2-F1 reaches the PDF export: 2 names nearer another item's shape than their own on the population (0 switched off).
+F6 stale test path in lodestar_tokens.css:151. F7 G2: 1 label inside its bar (compare-161), 151 on rows of their own
+(D1c pending). F8 notes' clock stamps (D1b-P1's and my own) ran ahead of the real clock.
+HELD: see the log — PDF / deck / browser (8 views) relations, inks, overlaps, data-date line, milestones, REMOVED, G2
+labels on 40 + 8 windowed + template slides; switch-off bytes / DOM geometry / page HTML; 160 restores; D1-measure per
+slide; 3 pins; every stage's test files re-run (P1 183+2 container reds, P2 91, LODESTAR page-space 31, POLARIS2 30+2
+Arial, O 163, L 77).
