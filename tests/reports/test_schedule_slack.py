@@ -12,14 +12,20 @@ default options) with no dependency LODESTAR cannot carry. Three independent ora
   cannot tell apart (the mutation record: six rules survive every tracked file) and for the
   refusals. Each hand-built case is also put to the engine, so the three must agree.
 
+And the engine again, over a few hundred small schedules drawn from fixed seeds — loops, summaries,
+undated tasks and odd lags among them — with every task of each as the target: the population
+that found the one place this module answered where the engine does not.
+
 Every test was seen to fail first — the docstring names the break. Nothing here needs Java.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import gzip
 import io
 import json
+import random
 import xml.etree.ElementTree as ET
 from collections import Counter
 from decimal import Decimal
@@ -28,6 +34,7 @@ from pathlib import Path
 
 import pytest
 
+from schedule_forensics.engine.cpm import CPMError
 from schedule_forensics.engine.driving_slack import compute_driving_slack
 from schedule_forensics.importers.mspdi import parse_mspdi_text
 from schedule_forensics.model.schedule import Schedule as ProductSchedule
@@ -593,6 +600,132 @@ def test_an_undated_task_off_the_trace_changes_nothing() -> None:
     assert _slack(document, 2) == {1: 480, 2: 0}
 
 
+def _off_the_path(undated: str, *others: str) -> str:
+    """1 (Monday) -> 2 (Wednesday), the one-link path worth 480 minutes; ``undated`` and
+    ``others`` are tasks that are not on it."""
+    return _doc(_task(1, *_MON) + _task(2, *_WED, _link(1)) + undated + "".join(others))
+
+
+_LOOP_ELSEWHERE = (_task(8, *_MON, _link(9)), _task(9, *_MON, _link(8)))
+#: Summary 20 (WBS 5) holds task 21 (WBS 5.1). 20 -> 22 and 22 -> 21: carried down onto the
+#: summary's task, the logic is 21 -> 22 -> 21 — a loop only the product's solver sees.
+_LOOP_THROUGH_A_SUMMARY = (
+    _task(20, "03-02T08:00", "03-04T17:00", "<WBS>5</WBS><Summary>1</Summary>"),
+    _task(21, *_MON, "<WBS>5.1</WBS>", _link(22)),
+    _task(22, *_WED, "<WBS>6</WBS>", _link(20)),
+)
+#: The mirror: 22 -> summary 20 and 21 -> 22, which carried down is 22 -> 21 -> 22.
+_LOOP_INTO_A_SUMMARY = (
+    _task(20, "03-02T08:00", "03-04T17:00", "<WBS>5</WBS><Summary>1</Summary>", _link(22)),
+    _task(21, *_MON, "<WBS>5.1</WBS>"),
+    _task(22, *_WED, "<WBS>6</WBS>", _link(21)),
+)
+#: The same summary and its one link, with nothing leading back: it lowers to 21 -> 22, no loop.
+_HARMLESS_SUMMARY_LOGIC = (
+    _task(20, "03-02T08:00", "03-04T17:00", "<WBS>5</WBS><Summary>1</Summary>"),
+    _task(21, *_MON, "<WBS>5.1</WBS>"),
+    _task(22, *_WED, "<WBS>6</WBS>", _link(20)),
+)
+
+
+def test_an_undated_task_off_the_path_refuses_where_the_whole_schedule_may_not_solve() -> None:
+    """ONE undated scheduled task anywhere makes the engine solve the whole network before it
+    measures a path (``driving_slack.py:137-150``), and where that solve fails it raises for
+    EVERY target. Task 3 has no dates and is not on the path 1 -> 2.
+
+    * tasks 8 and 9 loop: the engine raises ``CPMError``; this module names 3, then 8 and 9;
+    * a loop that exists only once a summary's logic is carried down to its task: the engine
+      raises ``CPMError``; this module, which carries no such lowering, refuses for the link on
+      a summary — and so it does for summary logic that lowers cleanly, where the engine answers
+      480 (refused, never guessed: telling the two apart takes the product's solver);
+    * with task 3 DATED no file needs the solver: both answer 480 in all three.
+
+    Seen red: the check absent, as this module was first written (a table of 480 where the
+    engine raises — the seeded differential below found it); the loop test dropped; the summary
+    test dropped, or made for one end of a link only; the loop looked for on the path alone; an
+    undated task that is inactive taken for one the engine would solve; a task with one date
+    taken for a dated one."""
+    looped = _refusal(_off_the_path(_task(3), *_LOOP_ELSEWHERE), 2)
+    assert (looped.kind, looped.uids) == ("unsolved", (3, 8, 9))
+    assert looped.reason == (
+        "Driving slack to Unique ID 2 cannot be shown: Unique ID 3, which is not on its path, "
+        "carries no stored start or finish, and the dates the file leaves out cannot be "
+        "calculated because the schedule's logic loops back on itself (Unique ID 8, 9)."
+    )
+    through = _refusal(_off_the_path(_task(3) + _task(4), *_LOOP_THROUGH_A_SUMMARY), 2)
+    assert (through.kind, through.uids) == ("unsolved", (3, 4))
+    assert through.reason == (
+        "Driving slack to Unique ID 2 cannot be shown: Unique ID 3, 4, which are not on its "
+        "path, carry no stored start or finish, and this program cannot tell whether the dates "
+        "the file leaves out can be calculated while logic sits on summary tasks (1 link)."
+    )
+    for one_missing in (_task(3, "03-02T08:00", ""), _task(3, "", "03-02T17:00")):
+        assert _refusal(_off_the_path(one_missing, *_LOOP_ELSEWHERE), 2).kind == "unsolved"
+    into = _refusal(_off_the_path(_task(3), *_LOOP_INTO_A_SUMMARY), 2)
+    assert (into.kind, into.uids) == ("unsolved", (3,))
+    assert "while logic sits on summary tasks (1 link)." in into.reason
+    for others in (_LOOP_ELSEWHERE, _LOOP_THROUGH_A_SUMMARY, _LOOP_INTO_A_SUMMARY):
+        with pytest.raises(CPMError, match="cycle"):
+            compute_driving_slack(parse_mspdi_text(_off_the_path(_task(3), *others)), 2)
+
+    harmless = _off_the_path(_task(3), *_HARMLESS_SUMMARY_LOGIC)
+    engine = compute_driving_slack(parse_mspdi_text(harmless), 2)
+    assert {uid: r.driving_slack_minutes for uid, r in engine.items()} == {1: 480, 2: 0}
+    refused = _refusal(harmless, 2)
+    assert (refused.kind, refused.uids) == ("unsolved", (3,))
+    assert "while logic sits on summary tasks (1 link)." in refused.reason
+    two = _off_the_path(_task(3), *_HARMLESS_SUMMARY_LOGIC, _task(23, *_WED, _link(20, 3)))
+    assert "while logic sits on summary tasks (2 links)." in _refusal(two, 2).reason
+
+    for others in (
+        _LOOP_ELSEWHERE,
+        _LOOP_THROUGH_A_SUMMARY,
+        _LOOP_INTO_A_SUMMARY,
+        _HARMLESS_SUMMARY_LOGIC,
+    ):
+        assert _slack(_off_the_path(_task(3, *_MON), *others), 2) == {1: 480, 2: 0}
+    # an undated task that is inactive, or a summary, is not in the network: nothing is solved
+    for out_of_it in ("<Active>0</Active>", "<Summary>1</Summary>"):
+        assert _slack(_off_the_path(_task(3, "", "", out_of_it), *_LOOP_ELSEWHERE), 2) == {
+            1: 480,
+            2: 0,
+        }
+
+
+def test_a_date_in_the_last_half_minute_of_the_year_9999_is_refused_by_unique_id() -> None:
+    """The engine adds 30 seconds to a stored instant before it rounds it; in the last half
+    minute of the year 9999 that addition has no date to land on and the engine raises
+    ``OverflowError`` — for every target, because it measures every scheduled task first. Task 3
+    is not on the path 1 -> 2. One microsecond earlier is still a date, and both answer 480.
+
+    Seen red: the check absent (a table where the engine raises, and for a task ON the path a
+    bare ``OverflowError`` out of this module); the bound moved a second later, or made to take
+    in the last instant that is still a date; the finish alone looked at; a task that is out of
+    the network refused for its date."""
+
+    def third(start: str, finish: str, extra: str = "") -> str:
+        task = f"<Task><UID>3</UID><Start>{start}</Start><Finish>{finish}</Finish>{extra}</Task>"
+        return _off_the_path(task)
+
+    for late in (
+        third("2026-03-02T08:00:00", "9999-12-31T23:59:30"),
+        third("9999-12-31T23:59:30", "2026-03-02T17:00:00"),
+    ):
+        with pytest.raises(OverflowError):
+            compute_driving_slack(parse_mspdi_text(late), 2)
+        refused = _refusal(late, 2)
+        assert (refused.kind, refused.uids) == ("date", (3,))
+        assert refused.reason == (
+            "Driving slack to Unique ID 2 cannot be shown: Unique ID 3 carries a date in the last "
+            "half minute of the year 9999, past which working time cannot be counted."
+        )
+        assert _refusal(late, 3).kind == "date"  # on the path as well: a sentence, no traceback
+    still_a_date = third("2026-03-02T08:00:00", "9999-12-31T23:59:29.999999")
+    assert _slack(still_a_date, 2) == {1: 480, 2: 0}
+    inactive = third("2026-03-02T08:00:00", "9999-12-31T23:59:30", "<Active>0</Active>")
+    assert _slack(inactive, 2) == {1: 480, 2: 0}
+
+
 @pytest.mark.parametrize(
     ("fmt", "what"),
     [(19, "percent"), (20, "elapsed percent"), (8, "elapsed days"), (99, "unknown")],
@@ -718,6 +851,127 @@ def test_a_delta_is_current_less_prior_and_absent_when_either_is() -> None:
     assert ss.delta_days(None, Decimal("5.00")) is None
     assert ss.delta_days(Decimal("5.00"), None) is None
     assert ss.delta_days(None, None) is None
+
+
+# --- the engine, over schedules drawn from fixed seeds ----------------------------------------
+
+_CLOCKS = ("08:00", "08:00", "17:00", "17:00", "12:00", "15:00", "10:30", "19:00", "00:00")
+_SIX_DAYS = _week({7: _DAY}) + _dated("2026-03-15", "2026-03-15", working=True)
+_ONE_BLOCK = _week(dict.fromkeys(range(2, 7), _times(("08:00:00", "16:00:00"))))
+_SEEDED_CALENDARS = (
+    _calendar(1, f"<WeekDays>{_week()}{_dated('2026-03-11', '2026-03-11')}</WeekDays>")
+    + _calendar(2, f"<WeekDays>{_SIX_DAYS}</WeekDays>", "Six days")
+    + _calendar(3, f"<WeekDays>{_ONE_BLOCK}</WeekDays>", "One block")
+)
+
+
+def _seeded_document(seed: int) -> str:
+    """A schedule of 4 to 12 tasks drawn from ``seed``, on three calendars (a holiday, a six-day
+    week with a worked Sunday, one block a day). Some files hold summaries with WBS codes (the
+    product carries their logic down to their tasks), inactive tasks, tasks with a date missing,
+    lags in formats that are not working time, and links that run backwards (loops)."""
+    rng = random.Random(seed)
+    undated, backwards, odd_lag = (rng.choice((0.0, 0.0, rate)) for rate in (0.08, 0.1, 0.15))
+    summaries = rng.choice((0.0, 0.1, 0.2))
+    start = rng.choice(("03-02T08:00", "03-02T08:00", "03-04T10:00", "03-09T00:00"))
+    uids = rng.sample(range(1, 40), rng.randint(4, 12))
+    tasks = []
+    for index, uid in enumerate(uids):
+        first = dt.date(2026, 3, 2) + dt.timedelta(days=rng.randint(-3, 16))
+        last = first + dt.timedelta(days=rng.choice((0, 0, 1, 2, 4)))
+        missing = rng.choice(("start", "finish", "both")) if rng.random() < undated else ""
+        children = []
+        if rng.random() < summaries:
+            children.append(f"<Summary>1</Summary><WBS>{rng.choice(('1', '2', '1.1'))}</WBS>")
+        else:
+            children.append(f"<WBS>{rng.choice(('1.1', '1.2', '1.1.1', '2.1', '3'))}</WBS>")
+        if rng.random() < 0.06:
+            children.append("<Active>0</Active>")
+        if rng.random() < 0.35:
+            children.append(f"<CalendarUID>{rng.choice((1, 2, 3, 99))}</CalendarUID>")
+        for _ in range(rng.choice((0, 1, 1, 1, 2, 2))):
+            forwards = index and rng.random() >= backwards
+            pred = rng.choice(uids[:index] if forwards else uids)
+            fmt = rng.choice((19, 20, 8, 99)) if rng.random() < odd_lag else 7
+            lag = rng.choice((0, 0, 0, 4800, -4800, 2400, 15))
+            children.append(_link(pred, rng.choice((1, 1, 1, 0, 2, 3)), lag, fmt))
+        tasks.append(
+            _task(
+                uid,
+                "" if missing in {"start", "both"} else f"{first:%m-%d}T{rng.choice(_CLOCKS)}",
+                "" if missing in {"finish", "both"} else f"{last:%m-%d}T{rng.choice(_CLOCKS)}",
+                *children,
+            )
+        )
+    return _doc("".join(tasks), _SEEDED_CALENDARS, start=f"2026-{start}:00")
+
+
+def _seeded_outcomes(seeds: range) -> Counter[str]:
+    """Every task of every seeded schedule as the target (and one Unique ID no file holds), put
+    to the engine and to this module. Asserts what must hold between the two; returns how often
+    each outcome occurred."""
+    seen: Counter[str] = Counter()
+    for seed in seeds:
+        document = _seeded_document(seed)
+        product = parse_mspdi_text(document)
+        mine = sr.read_mspdi(document.encode("utf-8"))
+        by_uid = {task.unique_id: task for task in product.tasks}
+        for target in [*by_uid, 999]:
+            where = f"seed {seed}, target {target}"
+            engine, raised = None, None
+            try:
+                engine = compute_driving_slack(product, target)
+            except (KeyError, ValueError) as error:  # ``CPMError`` is a ``ValueError``
+                raised = error
+            table, kind = None, "answered"
+            try:
+                table = ss.driving_slack(mine, target)
+            except SlackUnavailable as refused:
+                kind = refused.kind
+            if isinstance(raised, KeyError) or kind in {"unknown", "summary", "inactive"}:
+                task = by_uid.get(target)
+                expected = (
+                    "unknown" if task is None else "summary" if task.is_summary else "inactive"
+                )
+                assert isinstance(raised, KeyError) and kind == expected, where
+            elif table is not None:
+                assert engine is not None, f"{where}: answered where the engine raises {raised!r}"
+                assert dict(table.minutes) == {
+                    uid: result.driving_slack_minutes for uid, result in engine.items()
+                }, where
+                assert {uid: table.days(uid) for uid, _ in table.minutes} == {
+                    uid: result.driving_slack_days for uid, result in engine.items()
+                }, where
+                seen["slack values"] += len(engine)
+            elif kind == "cycle":
+                assert raised is not None, f"{where}: a loop refused where the engine answers"
+            seen[kind] += 1
+            if kind == "unsolved":
+                seen["unsolved, the engine " + ("raises" if raised is not None else "answers")] += 1
+    return seen
+
+
+def test_seeded_schedules_get_the_engines_answer_or_a_named_refusal() -> None:
+    """THE differential beyond the tracked files: 400 seeded schedules, every task the target.
+
+    * the engine raises ``KeyError`` exactly where this module says unknown / summary / inactive;
+    * where this module answers, the engine answers — the same tasks, minutes and days;
+    * a loop is refused only where the engine raises;
+    * every other refusal (undated, lag, unsolved) is this module declining a number.
+
+    The floors pin that the population reaches each outcome, the two halves of ``unsolved``
+    among them: the engine raising (the answers this module first gave by mistake) and the
+    engine answering (summary logic that lowers cleanly — refused, never guessed).
+
+    Seen red: the ``unsolved`` check absent (``answered where the engine raises CPMError``, 88
+    targets of this population); and the rules of the trace, the rulers and the link arithmetic
+    that the mutation record breaks."""
+    seen = _seeded_outcomes(range(400))
+    assert seen["answered"] >= 1400 and seen["slack values"] >= 2800, seen
+    for kind in ("unknown", "summary", "inactive", "undated", "lag", "cycle"):
+        assert seen[kind] >= 40, (kind, seen)
+    assert seen["unsolved, the engine raises"] >= 40, seen
+    assert seen["unsolved, the engine answers"] >= 20, seen
 
 
 # --- the engine, over every tracked fixture --------------------------------------------------

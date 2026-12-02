@@ -27,8 +27,12 @@ not what its field's kind expects.
 
 * a date is ISO-8601 local wall time; an offset is dropped, not applied, and a year before 1985 is
   the source's "not set" (``importers/_common.py:91-113``). ``datetime.fromisoformat`` reads fewer
-  forms on Python 3.10 than on 3.11, so the forms are spelled out here and anything else is absent
-  — never a different date than the product reads;
+  forms on Python 3.10 than on 3.11, so the forms are spelled out here — the ones MS Project and
+  the converter write — and anything else is not read: never a different date than the product
+  reads. "Not read" is never silent. A task's start or finish in another form is taken as not
+  stored and a note says so (the task is then named wherever it is left out); a status date
+  likewise; a calendar exception dated in another form refuses the file, because the product
+  may read it and count the days differently;
 * ``Duration`` / ``RemainingDuration`` / ``ActualDuration`` / ``Work`` and a baseline's
   ``Duration`` are ISO-8601 spans of WORKING time (``PT16H0M0S`` is 960 minutes), summed exactly
   and rounded half up to the minute (``_common.py:80-85, 121-152``). All are shown in days of
@@ -58,9 +62,13 @@ well-formed XML; any document type or entity declaration; a root that is not ``<
 usable project start; a task with no Unique ID, or two tasks sharing one; and a value a NUMBER
 would be built on that cannot be read (a task's duration, percent complete or calendar, a link's
 predecessor, type, lag or lag format, the file's ``MinutesPerDay``, a project calendar whose day
-cannot be placed inside a day) — the product refuses those files too. Two more, which the product
-takes: two calendars that read as the same calendar Unique ID (its registry keeps whichever a
-set yields last, so there is nothing to equal), and a lag of more than a billion minutes.
+cannot be placed inside a day) — the product refuses those files too. Three more, which the
+product takes: two calendars that read as the same calendar Unique ID (its registry keeps
+whichever a set yields last, so there is nothing to equal), a lag of more than a billion
+minutes, and a calendar exception dated in a form this module does not read. The product also
+refuses files this module reads — for a value in a field no number here is built on (a
+constraint or task type, a stored slack, a remaining duration or work, a resource): those are
+shown as stored, or not read at all.
 Nothing is defaulted in silence: what the reader did that an operator should know is in
 :attr:`Schedule.notes`, as sentences with counts and none of the file's content.
 
@@ -106,6 +114,11 @@ _OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 class ScheduleError(ValueError):
     """The file cannot be read as a schedule. The message names why and quotes none of it."""
+
+
+class _UnreadDate(Exception):
+    """A calendar exception is dated in a form this module does not read. Not a ``ValueError``:
+    it must pass the handler that reads an unbuildable calendar as absent."""
 
 
 @dataclass(frozen=True)
@@ -543,8 +556,12 @@ def _exception_range(period: ET.Element | None, occurrences: int | None = None) 
     single-pattern model cannot hold: it contributes nothing."""
     if period is None:
         return set()
-    start = _parse_datetime(_text(period, "FromDate"))
-    finish = _parse_datetime(_text(period, "ToDate"))
+    stored = (_text(period, "FromDate"), _text(period, "ToDate"))
+    if any(text is not None and _parse_iso(text) is None for text in stored):
+        # the product may read it (its parser takes more forms than are spelled out here), and
+        # then the days differ: there is nothing to equal
+        raise _UnreadDate
+    start, finish = _parse_datetime(stored[0]), _parse_datetime(stored[1])
     if start is None or finish is None or finish < start:
         return set()
     days = (finish.date() - start.date()).days + 1
@@ -638,9 +655,16 @@ def _build_calendar(target_uid: str | None, by_uid: dict[str, ET.Element]) -> Sc
 
 def _try_calendar(target_uid: str | None, by_uid: dict[str, ET.Element]) -> SchedCalendar | None:
     """:func:`_build_calendar`, with a calendar that cannot be built read as absent — the product
-    never lets one calendar sink a file (``mspdi.py:394-398, 469-475``)."""
+    never lets one calendar sink a file (``mspdi.py:394-398, 469-475``). An exception date in a
+    form this module does not read is not that case: the file is refused."""
     try:
         return _build_calendar(target_uid, by_uid)
+    except _UnreadDate:
+        raise ScheduleError(
+            "A calendar of the file carries an exception whose date is not written as a date "
+            "this program reads (a year, month and day, with or without a time); its working "
+            "days cannot be told."
+        ) from None
     except (ValueError, ArithmeticError):
         return None
 
@@ -701,6 +725,7 @@ def _is_task_field(field_id: str) -> bool:
 @dataclass
 class _Counts:
     null_rows: int = 0
+    unread_dates: int = 0
     undefined_values: int = 0
     undefined_tasks: int = 0
     self_links: int = 0
@@ -799,6 +824,11 @@ def _read_task(
     if undefined:
         counts.undefined_values += undefined
         counts.undefined_tasks += 1
+    if any(
+        stored is not None and _parse_iso(stored) is None
+        for stored in (text("Start"), text("Finish"))
+    ):
+        counts.unread_dates += 1
 
     return SchedTask(
         uid=uid,
@@ -902,6 +932,7 @@ def _notes(
     start_moved: tuple[dt.datetime, dt.datetime] | None,
     minutes_per_day: int,
     declared: int | None,
+    status_unread: bool,
 ) -> tuple[str, ...]:
     notes: list[str] = []
     if counts.null_rows:
@@ -938,6 +969,16 @@ def _notes(
             f"{_plural(len(undated), 'task carries', 'tasks carry')} no stored start or finish "
             f"({scheduled} of them active and not a summary); such a task cannot be drawn, and "
             "driving slack is not shown for a path that crosses one."
+        )
+    if counts.unread_dates:
+        notes.append(
+            f"{_plural(counts.unread_dates, 'task carries', 'tasks carry')} a start or a finish "
+            "that is not written as a date this program reads; it is taken as not stored."
+        )
+    if status_unread:
+        notes.append(
+            "The file's status date is not written as a date this program reads; no status "
+            "date is shown."
         )
     if counts.undefined_values:
         notes.append(
@@ -1040,11 +1081,12 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
         1 for task in tasks if task.calendar_uid is not None and task.calendar_uid not in registry
     )
 
+    status_text = _text(root, "StatusDate")
     return Schedule(
         source=source,
         title=_text(root, "Title") or "",
         project_start=project_start,
-        status_date=_parse_datetime(_text(root, "StatusDate")),
+        status_date=_parse_datetime(status_text),
         minutes_per_day=project_calendar.minutes_per_day,
         calendar=project_calendar,
         calendars=tuple(registry[uid] for uid in sorted(registry)),
@@ -1060,6 +1102,7 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
             start_moved=(stored_start, project_start) if moved else None,
             minutes_per_day=project_calendar.minutes_per_day,
             declared=declared,
+            status_unread=status_text is not None and _parse_iso(status_text) is None,
         ),
         declared_minutes_per_day=declared,
     )

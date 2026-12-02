@@ -38,8 +38,19 @@ page. A target that is not a task, is a summary, or is inactive (the engine rais
 task of the trace with no stored start or finish: the engine would solve the whole network for
 it, and this module carries no solver. A link of the trace whose lag is in a percent, an elapsed
 or an unrecognised format: the product's reading of those is an open question, so the engine is
-no oracle for them. Logic that loops within the trace (the engine raises). A task WITHOUT dates
-that is not on the trace changes nothing: the engine reads only the trace's own dates.
+no oracle for them. Logic that loops within the trace (the engine raises).
+
+**A task without dates that is NOT on the trace.** The engine reads only the trace's own dates,
+so such a task changes no number — but it does make the engine solve the whole network before it
+measures anything (``:137-150``), and where that solve fails (a loop anywhere, also one that only
+appears once logic on a summary is carried down to its tasks: ``engine/summary_logic.py``) the
+engine has no answer for ANY target. This module carries neither the solver nor that lowering, so
+it answers there only where the solve cannot fail for either reason — no link of the file is on a
+summary and nothing loops — and otherwise refuses, naming the undated tasks. That refuses some
+files the engine does answer (logic on a summary that lowers cleanly). The same holds for a date
+in the last half minute of the year 9999, where the engine's own arithmetic overflows: refused
+wherever a scheduled task carries one. The seeded differential in the test module holds the rule
+that matters: this module never answers where the engine does not.
 """
 
 from __future__ import annotations
@@ -52,12 +63,15 @@ from decimal import ROUND_HALF_UP, Decimal
 from schedule_forensics.reports.schedule_read import SchedCalendar, SchedLink, Schedule
 
 _NAMED = 10  # the most Unique IDs one sentence spells out
+#: The engine adds 30 seconds to a stored instant before it rounds it to the minute
+#: (``driving_slack.py:64``); past this instant that addition has no date to land on.
+_LAST_MEASURED = dt.datetime.max - dt.timedelta(seconds=30)
 
 
 class SlackUnavailable(ValueError):
     """Driving slack cannot be shown. ``reason`` is a full sentence for the page; ``kind`` is
-    the class (``unknown`` / ``summary`` / ``inactive`` / ``undated`` / ``lag`` / ``cycle``) and
-    ``uids`` every Unique ID the refusal is about."""
+    the class (``unknown`` / ``summary`` / ``inactive`` / ``date`` / ``undated`` / ``lag`` /
+    ``cycle`` / ``unsolved``) and ``uids`` every Unique ID the refusal is about."""
 
     def __init__(self, reason: str, kind: str = "", uids: tuple[int, ...] = ()) -> None:
         super().__init__(reason)
@@ -200,6 +214,41 @@ def _spelled(uids: list[int]) -> str:
     return f"Unique ID {shown}" + (f" and {more} more" if more > 0 else "")
 
 
+def _in_order(
+    nodes: set[int], links: tuple[SchedLink, ...]
+) -> tuple[list[int], dict[int, list[SchedLink]]]:
+    """``nodes`` with every predecessor before its successors, and the links that join two of
+    them, by predecessor. The order is shorter than ``nodes`` exactly when the logic loops."""
+    successors: dict[int, list[SchedLink]] = {uid: [] for uid in nodes}
+    waiting = dict.fromkeys(nodes, 0)
+    for link in links:
+        if link.pred in waiting and link.succ in waiting:
+            successors[link.pred].append(link)
+            waiting[link.succ] += 1
+    order: list[int] = []
+    ready = sorted(uid for uid in nodes if waiting[uid] == 0)
+    while ready:
+        uid = ready.pop()
+        order.append(uid)
+        for link in successors[uid]:
+            waiting[link.succ] -= 1
+            if waiting[link.succ] == 0:
+                ready.append(link.succ)
+    return order, successors
+
+
+def _looping(
+    nodes: set[int], order: list[int], successors: dict[int, list[SchedLink]]
+) -> list[int]:
+    """The tasks that loop: what no order reaches, less what only FOLLOWS a loop."""
+    left = nodes.difference(order)
+    followers = [uid for uid in left if not any(k.succ in left for k in successors[uid])]
+    while followers:
+        left.difference_update(followers)
+        followers = [uid for uid in left if not any(k.succ in left for k in successors[uid])]
+    return sorted(left)
+
+
 def driving_slack(schedule: Schedule, target_uid: int) -> SlackTable:
     """Driving slack of every task that can drive ``target_uid``, equal to the product engine's
     on the same file — or :class:`SlackUnavailable`, saying why."""
@@ -224,6 +273,22 @@ def driving_slack(schedule: Schedule, target_uid: int) -> SlackTable:
         )
 
     scheduled = {uid for uid, task in tasks.items() if task.active and not task.summary}
+    beyond = sorted(
+        uid
+        for uid in scheduled
+        if any(
+            when is not None and when > _LAST_MEASURED
+            for when in (tasks[uid].start, tasks[uid].finish)
+        )
+    )
+    if beyond:  # the engine measures EVERY scheduled task's dates first (``:137-144``)
+        raise SlackUnavailable(
+            f"Driving slack to Unique ID {target_uid} cannot be shown: {_spelled(beyond)} "
+            f"{'carries' if len(beyond) == 1 else 'carry'} a date in the last half minute of the "
+            "year 9999, past which working time cannot be counted.",
+            "date",
+            tuple(beyond),
+        )
     incoming: dict[int, list[int]] = {uid: [] for uid in scheduled}
     for link in schedule.links:
         if link.pred in scheduled and link.succ in scheduled:
@@ -254,15 +319,11 @@ def driving_slack(schedule: Schedule, target_uid: int) -> SlackTable:
             tuple(undated),
         )
 
-    successors: dict[int, list[SchedLink]] = {uid: [] for uid in trace}
-    waiting = dict.fromkeys(trace, 0)
-    inexact: list[tuple[int, int]] = []
-    for link in schedule.links:
-        if link.pred in trace and link.succ in trace:
-            successors[link.pred].append(link)
-            waiting[link.succ] += 1
-            if not link.exact:
-                inexact.append((link.pred, link.succ))
+    inexact = [
+        (link.pred, link.succ)
+        for link in schedule.links
+        if not link.exact and link.pred in trace and link.succ in trace
+    ]
     if inexact:
         pairs = ", ".join(f"{pred} to {succ}" for pred, succ in inexact[:_NAMED])
         more = len(inexact) - _NAMED
@@ -275,29 +336,53 @@ def driving_slack(schedule: Schedule, target_uid: int) -> SlackTable:
             tuple(dict.fromkeys(uid for pair in inexact for uid in pair)),
         )
 
-    order: list[int] = []
-    ready = sorted(uid for uid in trace if waiting[uid] == 0)
-    while ready:
-        uid = ready.pop()
-        order.append(uid)
-        for link in successors[uid]:
-            waiting[link.succ] -= 1
-            if waiting[link.succ] == 0:
-                ready.append(link.succ)
+    order, successors = _in_order(trace, schedule.links)
     if len(order) != len(trace):
-        # what no order reaches, less what only FOLLOWS the loop: the tasks that loop
-        left = trace.difference(order)
-        followers = [uid for uid in left if not any(k.succ in left for k in successors[uid])]
-        while followers:
-            left.difference_update(followers)
-            followers = [uid for uid in left if not any(k.succ in left for k in successors[uid])]
-        looped = sorted(left)
+        looped = _looping(trace, order, successors)
         raise SlackUnavailable(
             f"Driving slack to Unique ID {target_uid} cannot be shown: the logic on its path "
             f"loops back on itself ({_spelled(looped)}).",
             "cycle",
             tuple(looped),
         )
+
+    summaries = {uid for uid, task in tasks.items() if task.summary}
+    # the undated tasks left in the network are none of the trace's: that was refused above
+    elsewhere = sorted(
+        uid for uid in scheduled if tasks[uid].start is None or tasks[uid].finish is None
+    )
+    if elsewhere:
+        # ONE undated task anywhere makes the engine solve the whole network before it measures
+        # a path (driving_slack.py:137-150), and where that solve fails it has no answer for any
+        # target. For a file read from MSPDI the solver refuses a loop and an explosion of
+        # summary logic (engine/cpm.py:2041-2042, 2306-2309), and logic is carried down from a
+        # summary only where a link is on one (engine/summary_logic.py:104-109): with no such
+        # link and no loop neither can happen. Anywhere else, refuse.
+        on_summaries = sum(
+            1 for link in schedule.links if link.pred in summaries or link.succ in summaries
+        )
+        whole_order, whole_successors = _in_order(scheduled, schedule.links)
+        looped = _looping(scheduled, whole_order, whole_successors)
+        if looped or on_summaries:
+            if looped:
+                why = (
+                    "the dates the file leaves out cannot be calculated because the schedule's "
+                    f"logic loops back on itself ({_spelled(looped)})"
+                )
+            else:
+                why = (
+                    "this program cannot tell whether the dates the file leaves out can be "
+                    f"calculated while logic sits on summary tasks ({on_summaries} "
+                    f"{'link' if on_summaries == 1 else 'links'})"
+                )
+            raise SlackUnavailable(
+                f"Driving slack to Unique ID {target_uid} cannot be shown: {_spelled(elsewhere)}, "
+                f"which {'is' if len(elsewhere) == 1 else 'are'} not on its path, "
+                f"{'carries' if len(elsewhere) == 1 else 'carry'} no stored start or finish, "
+                f"and {why}.",
+                "unsolved",
+                tuple(elsewhere) + tuple(looped),
+            )
 
     by_uid = {calendar.uid: calendar for calendar in schedule.calendars}
     project_ruler = _Ruler(schedule.calendar, schedule.project_start)
@@ -340,7 +425,6 @@ def driving_slack(schedule: Schedule, target_uid: int) -> SlackTable:
             f"{'names' if unresolved == 1 else 'name'} a calendar the file does not define; "
             "the project calendar is used for them."
         )
-    summaries = {uid for uid, task in tasks.items() if task.summary}
     through = sum(1 for link in schedule.links if link.succ in trace and link.pred in summaries)
     if through:
         notes.append(
