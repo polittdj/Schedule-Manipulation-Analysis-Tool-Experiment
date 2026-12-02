@@ -43,13 +43,24 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
    operator selects are shown on the slide and in the tables; the PowerPoint, Excel and PDF carry the
    SELECTED fields only — no unselected field of the schedule ever leaves the program.
 4. **Sequencing against the 2.3 unit:** one pull request, the date placement behind one named switch.
+5. **(2026-12-02) The bars with no room for a date on the left or inside** (about 8 % of the bars on the
+   seeded population, 1,025 of 13,183 — the lead's question offered: keep 2.2's label, pad the time axis, or a
+   line of its own): "for the roughly 8% of bars that have no room for the start date on the left or inside put
+   the start and finish next to the title one whichever side works". READ AS (flag G2): such an item keeps ONE
+   label, its name with both dates — `Name (start – finish)`, 2.2's text — set BESIDE the bar on whichever side
+   it fits (right first, then left, 2.2's order), never inside the bar; only when neither side has room does it
+   take 2.2's last resort, a line of its own just under the bar (the lead's reading: the ruling names no case
+   for "neither side"; the count of such items is reported).
 
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
 - **G1** dates-at-the-bar applies to BOTH slides and to BARS only: a milestone keeps `Name (m/d/yy)` (F2 and
   F3 of ADR-0545 stand). On Compare it is the CURRENT shape's dates (a REMOVED row's only shape is its ghost).
-- **G2** when a date has no place (no chart room outside the bar AND the bar cannot hold it) the item is
-  drawn exactly as 2.2 drew it — one label `Name (start – finish)` — so nothing is ever dropped.
+- **G2** when a date has no place (no chart room outside the bar AND the bar cannot hold it; D1 widened the
+  set — see G12) the item keeps ONE label, `Name (start – finish)`, so nothing is ever dropped. The operator's
+  ruling 5 (2026-12-02) places it: BESIDE the bar on whichever side it fits (right first, then left), never
+  inside; a line of its own under the bar only when neither side has room (lead's reading). Stage D1c makes
+  the built fallback (which used 2.2's whole placement order, inside included) do exactly that, measured.
 - **G3** a date stands 5 pt from its bar's edge (a link's 4.2-pt head fits in the gap); heads and type tags
   stay advisories (F5 unchanged; ADR-0543's "no label nudge" stands).
 - **G4** a `.mpp` task is a milestone when the file's Milestone field says so (drawn at its finish), not when
