@@ -1689,8 +1689,10 @@ def _page_faults(sc: Scene, out: list[Fault], header_x1: float | None = None) ->
     drawn_to = max((y1 for _i, _n, _l, _a, _b, _y0, y1, _pt in sc.lanes), default=None)
     if drawn_to is not None and abs(drawn_to - sc.lanes_y1) > EPS:
         detail = f"the last swimlane band ends {drawn_to:.1f}; the swimlanes are stated to end"
-        detail += f" {sc.lanes_y1:.1f} (lanes_y1): {sc.lanes_y1 - drawn_to:.1f} pt of the zone"
-        out.append(Fault("lanes_short_of_caption", "bands", f"{detail} hold no band"))
+        detail += f" {sc.lanes_y1:.1f} (lanes_y1)"
+        if drawn_to < sc.lanes_y1:
+            detail += f": {sc.lanes_y1 - drawn_to:.1f} pt of the zone hold no band"
+        out.append(Fault("lanes_short_of_caption", "bands", detail))
     _legend_row_faults(sc, out)
     _header_faults(sc, out, header_x1)
 

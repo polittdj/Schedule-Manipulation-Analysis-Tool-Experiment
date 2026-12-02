@@ -407,6 +407,28 @@ def _spot(deck: dict[str, Any], key: str) -> tuple[int, dict[str, Any], dict[str
     raise KeyError(key)
 
 
+def _chip(slide: dict[str, Any], name: str) -> dict[str, Any]:
+    """The legend chip of the swimlane ``name`` on ``slide``."""
+    chip: dict[str, Any] = next(
+        e for e in slide["legend"] if e["kind"] == "lane" and e["label"] == name
+    )
+    return chip
+
+
+def _relegend(slide: dict[str, Any], *, drop: str = "", add: tuple[str, str] | None = None) -> None:
+    """``slide``'s legend placed again without its entry of kind ``drop`` and / or with the
+    entry ``add`` (kind, label) before its chips — what a slide's legend is when the slide
+    stops, or starts, drawing a kind of thing (ruling 11)."""
+    said = [(e["kind"], e["label"], e["color"]) for e in slide["legend"] if e["kind"] != drop]
+    if add is not None:
+        at = next((i for i, (kind, _l, _c) in enumerate(said) if kind == "lane"), len(said))
+        said.insert(at, (*add, -1))
+    slide["legend"] = _legend(said)
+
+
+LINK_ENTRY = ("link", "Logic link (finish-to-start)")
+
+
 def _draw_links(deck: dict[str, Any]) -> None:
     """Route the operator's links ONCE for the deck: whole where both ends share a slide,
     else a numbered OUT stub and IN stub, each with its key line in the legend zone."""
@@ -571,10 +593,7 @@ def build(
         _draw_links(deck)
         for slide in deck["slides"]:
             if slide["links"]:  # ruling 11: a slide that draws a link says so in its legend
-                said = [(e["kind"], e["label"], e["color"]) for e in slide["legend"]]
-                at = next(i for i, (kind, _label, _c) in enumerate(said) if kind == "lane")
-                said.insert(at, ("link", "Logic link (finish-to-start)", -1))
-                slide["legend"] = _legend(said)
+                _relegend(slide, add=LINK_ENTRY)
     if log:
         deck["slides"].append(_log_slide(n, n, deck))
     del deck["_plan"]
@@ -678,6 +697,7 @@ def test_the_clean_deck_is_full_at_its_label_and_nothing_on_it_is_under_the_floo
         "text_under_floor",
         "change_not_shown",
         "word_broken_needlessly",
+        "legend_not_what_is_drawn",  # ruling 11 (2026-12-02, S0-fix)
     )
     assert set(decks.SLIDE_RULES) | {"marking_missing"} == set(oracle.OPT_IN_KINDS)
     assert not set(oracle.OPT_IN_KINDS) & set(oracle.FAULT_KINDS)
@@ -714,6 +734,7 @@ def test_mutation_a_row_dropped_is_named() -> None:
     # the RISK is a row of the deck too (the 2.2 oracle saw none of them go)
     deck = clean()
     assert deck["slides"][1]["items"].pop()["kind"] == "risk"
+    _relegend(deck["slides"][1], drop="risk-high")  # its legend entry goes with it (ruling 11)
     (fault,) = found(deck)
     assert fault.kind == "row_missing" and "the risk 'Vendor late' of 'Dallas'" in fault.detail
 
@@ -954,8 +975,7 @@ def a_deck_on_a_page_that_was_not_asked_for() -> tuple[dict[str, Any], DeckExpec
 def a_swimlane_that_changes_colour_on_its_second_slide() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
     deck["slides"][1]["lanes"][0]["color"] = 5
-    deck["slides"][1]["legend"][3]["color"] = 5  # its chip follows it: the chip is not the fault
-    assert deck["slides"][1]["legend"][3]["label"] == "Crew Life"
+    _chip(deck["slides"][1], "Crew Life")["color"] = 5  # its chip follows it: not the fault
     return _both(deck)
 
 
@@ -970,8 +990,8 @@ def a_swimlane_numbered_per_slide() -> tuple[dict[str, Any], DeckExpect]:
 @red("chip_colour")
 def a_chip_in_another_colour_than_its_band() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
-    chip = deck["slides"][0]["legend"][3]
-    assert (chip["kind"], chip["label"], chip["color"]) == ("lane", "Crew Life", 1)
+    chip = _chip(deck["slides"][0], "Crew Life")
+    assert chip["color"] == 1
     chip["color"] = 7
     return _both(deck)
 
@@ -1053,6 +1073,8 @@ def a_crossing_link_that_is_dropped() -> tuple[dict[str, Any], DeckExpect]:
     for slide in deck["slides"][:2]:
         slide["links"] = [ln for ln in slide["links"] if not ln["kind"].startswith("stub")]
         slide["link_key"] = []
+        if not slide["links"]:
+            _relegend(slide, drop="link")  # no link left on it: no "Logic link" entry either
     return _both(deck)
 
 
@@ -1501,18 +1523,22 @@ def test_mutation_a_change_log_slide_is_held_to_the_page_like_any_slide() -> Non
     the same sentences itself, under the page oracle's names: nothing off the page, nothing on
     anything else, nothing under 7 pt, the content to the page's edge, its own title."""
 
-    def log_kinds(change: Callable[[dict[str, Any]], Any]) -> set[str]:
+    def log_kinds(change: Callable[[dict[str, Any]], Any], elsewhere: str = "") -> set[str]:
         deck = clean()
         change(deck["slides"][2])
         seen = found(deck)
-        assert {f.slide for f in seen} == {3}
-        return decks.kinds(seen)
+        assert {f.kind for f in seen if f.slide != 3} == ({elsewhere} if elsewhere else set())
+        return {f.kind for f in seen if f.slide == 3}
 
     assert log_kinds(lambda log: log.update(size=6.5)) == {"text_under_floor"}
     assert log_kinds(lambda log: log.update(title_pt=6.0)) >= {"text_under_floor"}
-    assert log_kinds(lambda log: log["deck_marks"][0].update(x=100.0, anchor="start")) == {
-        "text_on_text"
-    }
+    # (RE-DERIVED 2026-12-02, S0-fix, V0-12: a mark drawn from x 100 is also where the DECK's
+    # header zone ends - 12 pt left of the leftmost mark of any slide - so the header lines of
+    # slides 1 and 2 no longer fit their zone, and R6 says so there)
+    moved: Callable[[dict[str, Any]], Any] = lambda log: log["deck_marks"][0].update(  # noqa: E731
+        x=100.0, anchor="start"
+    )
+    assert log_kinds(moved, elsewhere="header_short_of_edge") == {"text_on_text"}
     assert log_kinds(lambda log: log["deck_marks"][0].update(x=W + 20.0)) == {
         "off_slide",
         "slide_tag_wrong",
@@ -1837,6 +1863,7 @@ def test_the_count_is_judged_to_one_row_and_no_nearer() -> None:
     link["shaft"] = [[pred["x1"], pred["y"]], [mid, pred["y"]], [mid, succ["y"]]]
     link["head"] = [[succ["x1"], succ["y"]], [mid, succ["y"] - 2.1], [mid, succ["y"] + 2.1]]
     second["links"].append(link)
+    _relegend(second, add=LINK_ENTRY)
     ask = dataclasses.replace(ask, links=(("k-B19", "k-B30", "FS"),))
     assert decks.judge(deck, ask) == []
 
@@ -2124,7 +2151,9 @@ def _years(lay: dict[str, Any], labelled: Callable[[int], bool], n: int = 60) ->
         | {"label_x": x0 + (i + 0.5) * step if labelled(i) else None}
         for i in range(n)
     ]
-    lay["today_x"] = None
+    # the scale those bands are the years OF: a label is its band's own year (S0-fix, V0-02)
+    lay.update(t0="2027-01-01", t1=f"{2027 + n}-01-01", today_x=None)
+    _relegend(lay, drop="today")  # no data date is drawn: no "Data date" entry (ruling 11)
     return lay
 
 
@@ -2186,15 +2215,14 @@ FLOOR_BREAKS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "legend": lambda lay: lay.update(legend_pt=6.5),
     "year": lambda lay: lay.update(year_pt=6.0),
     "caption": lambda lay: lay.update(caption_pt=6.5),
-    "summary-head": lambda lay: lay.pop("sum_head_pt"),
+    "summary-head": lambda lay: lay.update(sum_head_pt=6.5),
     "tag": lambda lay: lay["links"][0].update(tag_pt=5.0),
 }
 
 
 @pytest.mark.parametrize("role", sorted(FLOOR_BREAKS))
 def test_mutation_a_text_under_seven_points_is_named_by_its_role(role: str) -> None:
-    """Ruling 1, both tiers: ``where`` is the text's role. A size the layout does not state
-    (the CHANGE SUMMARY head's here) is judged by the 2.2 painter's own."""
+    """Ruling 1, both tiers: ``where`` is the text's role."""
     lay = slide()
     FLOOR_BREAKS[role](lay)
     assert slide_kinds(lay, "text_under_floor") == {"text_under_floor"}
@@ -2225,15 +2253,38 @@ def test_the_floors_two_tiers_are_a_split_of_the_roles() -> None:
     strip = Box("furniture", 0, MARKING, 440.0, 2.0, 520.0, 8.0, "f:0", 6.0, "")
     seen = oracle.faults(slide(), expect=ASK, furniture=[strip], also=("text_under_floor",))
     assert [(f.kind, f.where) for f in seen] == [("text_under_floor", "furniture")]
-    # a caption of no stated size is 2.2's 6-pt caption — and this slide's 8.5-pt strip is then
-    # more than a 6-pt caption's (R5 follows the size the layout states)
+    # RULING 9 (RE-DERIVED 2026-12-02, S0-fix, V0-09): the three sizes no 2.2 layout states
+    # (the year labels', the CHANGE SUMMARY head's, the caption's) are OPTIONAL until every
+    # text is held to the floor and REQUIRED then - a size that is not stated is
+    # ``field_missing`` by its field, never judged in silence by this module's copy of a 2.2
+    # painter's. (Unstated, the caption is still drawn as 2.2's 6-pt caption: this slide's
+    # 8.5-pt strip is then more than a 6-pt caption's, which R5 names.)
+    for name, role, also in (
+        ("caption_pt", "caption", [("lanes_short_of_caption", "lanes")]),
+        ("sum_head_pt", "summary-head", []),
+    ):
+        lay = slide()
+        del lay[name]
+        assert [(f.kind, f.where) for f in oracle.faults(lay, expect=ASK)] == also
+        seen = oracle.faults(lay, expect=ASK, also=("text_under_floor",))
+        assert [(f.kind, f.where) for f in seen] == [
+            *also,
+            ("text_under_floor", role),
+            ("field_missing", name),
+        ]
     lay = slide()
-    del lay["caption_pt"]
+    del lay["year_pt"]  # 2.2's year label is 7 pt: at the floor, and still not a statement
     seen = oracle.faults(lay, expect=ASK, also=("text_under_floor",))
-    assert [(f.kind, f.where) for f in seen] == [
-        ("lanes_short_of_caption", "lanes"),
-        ("text_under_floor", "caption"),
-    ]
+    assert [(f.kind, f.where) for f in seen] == [("field_missing", "year_pt")]
+    assert "does not state the size of a text it draws" in seen[0].detail
+    assert oracle.faults(lay, expect=ASK) == []  # optional until the floor is asked for
+    # a slide that draws no data date owes no caption size, a Timeline no CHANGE SUMMARY head
+    lay = timeline()["slides"][0]
+    del lay["caption_pt"]
+    lay["today_x"] = None
+    _relegend(lay, drop="today")
+    seen = oracle.faults(lay, expect=ASK, also=("text_under_floor",))
+    assert [(f.kind, f.where) for f in seen] == [("lanes_short_of_caption", "lanes")]
     # the title never under 7 (D1)
     lay = slide()
     lay["title_pt"] = 6.5
@@ -2324,9 +2375,10 @@ def test_mutation_a_word_broken_although_the_widest_column_holds_it_is_named() -
     assert 140.0 < wide < 186.0 and om.text_width(WORD_40, 9.0, om.SANS_600) > 86.0
     lay = slide()
     lay["lanes"][0].update(name=WORD_40, lines=[WORD_40[:14], WORD_40[14:28], WORD_40[28:]])
-    lay["legend"][2]["label"] = WORD_40
-    lay["legend"][2]["w"] += 120.0
-    lay["legend"][3]["x"] += 120.0
+    first, second = _chip(lay, "Flight Manifests"), _chip(lay, "Crew Life")
+    first["label"] = WORD_40
+    first["w"] += 120.0
+    second["x"] += 120.0
     ask = dataclasses.replace(ASK, lanes=(WORD_40, "Crew Life", "Dallas"))
     assert oracle.faults(lay, expect=ask) == []  # 2.2's rule: it does not fit ITS cell at 9 pt
     assert slide_kinds(lay, "word_broken_needlessly", expect=ask) == {"word_broken_needlessly"}
@@ -2336,9 +2388,9 @@ def test_mutation_a_word_broken_although_the_widest_column_holds_it_is_named() -
     long = WORD_40 + "andsomemoreletters"
     assert max(om.text_width(long, 7.0, face) for face in oracle.NAME_FACES) > 186.0
     lay["lanes"][0].update(name=long, lines=[long[:14], long[14:28], long[28:42], long[42:]])
-    lay["legend"][2]["label"] = long
-    lay["legend"][2]["w"] += 70.0
-    lay["legend"][3]["x"] += 70.0
+    first["label"] = long
+    first["w"] += 70.0
+    second["x"] += 70.0
     ask = dataclasses.replace(ASK, lanes=(long, "Crew Life", "Dallas"))
     assert oracle.faults(lay, expect=ask, also=decks.SLIDE_RULES) == []
     # the mark of a later part is a word of the painted name: broken, it is named too
@@ -2371,6 +2423,126 @@ def test_mutation_a_slide_without_its_marking_or_its_source_line_is_named() -> N
     # only the marking asked for: the source is then not judged
     ask = dataclasses.replace(ASK, marking=MARKING)
     assert oracle.faults(slide(), expect=ask, furniture=_furniture(source=False), also=both) == []
+
+
+def test_mutation_a_legend_row_that_wraps_although_its_next_entry_fits_is_named() -> None:
+    """Ruling 13 (R7): a legend row wraps only when the next entry does not fit before the
+    content's right edge, ``w - 16``. Judged by the oracle's own measure of an entry - its
+    symbol cell, its text in the widest face, 9 pt of air - never by the ``w`` it states."""
+    lay = slide()
+    assert oracle.faults(lay, expect=ASK, also=decks.SLIDE_RULES) == []
+    chip = _chip(lay, "Crew Life")
+    before = lay["legend"][lay["legend"].index(chip) - 1]
+    assert before["x"] + before["w"] == pytest.approx(chip["x"]) and chip["y"] == before["y"]
+    advance = 13.0 + max(om.text_width("Crew Life", 7.0, f) for f in oracle.LABEL_FACES) + 9.0
+    assert chip["x"] + advance < RIGHT - 300.0  # it fits its row with 300 pt to spare
+    # the legend grown by a row (its rule risen, its last line's ink at the floor, the bands
+    # ending under it): where R4 is satisfied, only the WRAP is wrong
+    rise = 11.5
+    lay.update(legend_y0=RULE - rise, lanes_y1=LANES_Y1 - rise, today_label_y=LANES_Y1 - rise + 6.3)
+    scale = (LANES_Y1 - rise - LANES_Y0) / (LANES_Y1 - LANES_Y0)
+    for band, box in zip(lay["lanes"], lay["summaries"], strict=True):
+        for obj in (band, box):
+            obj.update(y0=75.0 + (obj["y0"] - 75.0) * scale, y1=75.0 + (obj["y1"] - 75.0) * scale)
+    for item in lay["items"]:
+        item["y"] = 75.0 + (item["y"] - 75.0) * scale
+    lay["row_h"] *= scale
+    lay["bar_h"] *= scale
+    low = 522.5 - 1.4  # the baseline whose ink ends at the floor
+    for e in lay["legend"]:
+        e["y"] = low - 11.5
+    for key in lay["link_key"]:
+        key["y"] = low - 11.5 + 8.0
+    chip.update(x=108.0, y=low)
+    lay["link_key"][0]["x"] = 420.0
+    (fault,) = oracle.faults(lay, expect=ASK, also=decks.SLIDE_RULES)
+    assert (fault.kind, fault.where) == ("legend_wrapped_short", f"legend:{len(lay['legend']) - 1}")
+    assert "begins a new row although it fits the row of" in fault.detail
+    assert "the content ends 944.0 (w - 16)" in fault.detail
+    # an entry that states a huge ``w`` does not excuse the wrap (the layout's word is not read)
+    before["w"] = 700.0
+    assert [f.kind for f in oracle.faults(lay, expect=ASK)] == ["legend_wrapped_short"]
+    # ... and a row that IS full wraps: the entry before it ends where the next does not fit
+    before["w"] = advance
+    filler = "Risk \u00b7 high probability " * 7
+    lay["legend"].insert(-1, dict(before, kind="link", label=filler.strip(), x=before["x"]))
+    lay["legend"].remove(before)
+    wide = max(om.text_width(filler.strip(), 7.0, f) for f in oracle.LABEL_FACES)
+    assert before["x"] + 13.0 + wide + 9.0 + advance > RIGHT > before["x"] + 13.0 + wide
+    assert "legend_wrapped_short" not in {f.kind for f in oracle.faults(lay, expect=ASK)}
+
+
+def test_mutation_a_legend_that_is_not_what_its_slide_draws_is_named() -> None:
+    """Ruling 11: a slide's legend is exactly what that slide draws, BOTH ways - an entry for
+    a kind of thing that is not on the slide is a fault, and so is a kind of thing drawn with
+    no entry: shapes, the data-date line, risk entries, links, the NEW / REMOVED / prior
+    marks. (2.2's Compare legend is a fixed set, and its Timeline legend keeps "Activity" and
+    "Milestone" on a slide that draws neither: the rule is asked for by name.)"""
+    rule = "legend_not_what_is_drawn"
+
+    def said(lay: dict[str, Any]) -> list[str]:
+        seen = oracle.faults(lay, expect=ASK, also=(rule,))
+        return sorted(f.where for f in seen if f.kind == rule)
+
+    second = clean()["slides"][1]  # slide 2: bars, a risk, the data date, a stub and a link
+    kinds_of = [e["kind"] for e in second["legend"] if e["kind"] != "lane"]
+    assert kinds_of == ["activity", "today", "risk-high", "link"] and said(second) == []
+    # an entry for a kind of thing that is not on the slide (D4: 7 of 35 prototype slides
+    # carried a risk entry with no risk on them)
+    first = slide()
+    _relegend(first, add=("risk-high", "Risk \u00b7 high probability"))
+    assert slide_kinds(first, rule) == {rule}
+    (fault,) = oracle.faults(first, expect=ASK, also=(rule,))
+    assert fault.where == "legend:3" and "stands for nothing drawn on this slide" in fault.detail
+    # a kind of thing drawn with no entry
+    for kind in kinds_of:
+        lay = clean()["slides"][1]
+        _relegend(lay, drop=kind)
+        assert said(lay) == [f"drawn:{kind}"], kind
+    lay = clean()["slides"][1]
+    lay["items"][-1]["prob"] = "low"  # a risk of another probability than the entry's
+    assert said(lay) == ["drawn:risk-low", "legend:2"]
+    # one entry per thing; an entry of a kind that stands for nothing a slide draws
+    lay = clean()["slides"][1]
+    _relegend(lay, add=("today", "Data date (11/30/26)"))
+    (fault,) = [f for f in oracle.faults(lay, expect=ASK, also=(rule,)) if f.kind == rule]
+    assert "is the legend's entry number 2 of the kind 'today'" in fault.detail
+    lay = clean()["slides"][1]
+    _relegend(lay, add=("baseline", "Baseline"))
+    (fault,) = [f for f in oracle.faults(lay, expect=ASK, also=(rule,)) if f.kind == rule]
+    assert "which stands for no kind of thing a slide draws" in fault.detail
+    # what a COMPARE draws beside its bars: each owes its entry, and its entry owes it
+    marks: dict[str, tuple[dict[str, Any], str]] = {
+        "ghost": ({"ghost_milestone": False, "ghost_x0": 150.0, "ghost_x1": 152.0}, "Prior"),
+        "slip": ({"arrow_x0": 150.0, "arrow_x1": 152.0, "arrow_y": 80.0}, "Slipped"),
+        "pull": ({"arrow_x0": 152.0, "arrow_x1": 150.0, "arrow_y": 80.0}, "Pulled in"),
+        "new": ({"badge": "NEW", "badge_x": 700.0, "badge_w": 30.0}, "NEW"),
+        "removed": ({"badge": "REMOVED", "badge_x": 700.0, "badge_w": 50.0}, "REMOVED"),
+        "done": ({"done": True, "done_x": 700.0}, "Complete"),
+    }
+    for kind, (drawn, label) in marks.items():
+        lay = slide()
+        lay["items"][0].update(drawn)
+        assert said(lay) == [f"drawn:{kind}"], kind
+        _relegend(lay, add=(kind, label))
+        assert said(lay) == [], kind
+        lay = slide()
+        _relegend(lay, add=(kind, label))
+        assert said(lay) == ["legend:3"], kind
+    # a Timeline's milestone owes "Milestone"; a Compare's is one of its current shapes
+    line = timeline()["slides"][0]
+    line["items"][0].update(milestone=True, x1=line["items"][0]["x0"], ms=line["ms"])
+    assert said(line) == ["drawn:milestone"]
+    _relegend(line, add=("milestone", "Milestone"))
+    assert said(line) == []
+    lay = slide()
+    lay["items"][0].update(milestone=True, x1=lay["items"][0]["x0"], ms=lay["ms"])
+    assert said(lay) == []
+    # the chips are the two chip rules', not this one's
+    lay = slide()
+    assert _chip(lay, "Crew Life") and said(lay) == []
+    lay["legend"] = [e for e in lay["legend"] if e["kind"] != "lane"]
+    assert said(lay) == []
 
 
 def test_every_2_3_slide_rule_has_been_seen_red_by_its_name() -> None:
@@ -2415,9 +2587,12 @@ def test_a_deck_slides_header_is_judged_against_the_edge_its_deck_states() -> No
     (fault,) = oracle.faults(alone, expect=dataclasses.replace(long, header_x1=None))
     assert (fault.kind, fault.where) == ("header_short_of_edge", "title")
     assert "breaks before 'schedule', which still fits the 930.0-pt zone" in fault.detail
-    # a header line that REACHES a mark is text on text
+    # a header line that REACHES a mark is text on text - and (RE-DERIVED 2026-12-02, S0-fix,
+    # V0-12) a line its zone does not hold: 896 pt of title in the deck's 825.6
     lay.update(title_lines=[title], title_y=24.0, sub_y=35.0)
-    assert [f.kind for f in oracle.faults(lay, expect=long)] == ["text_on_text"]
+    seen = oracle.faults(lay, expect=long)
+    assert sorted(f.kind for f in seen) == ["header_short_of_edge", "text_on_text"]
+    assert "a painter must squeeze it" in next(f.detail for f in seen if f.where == "title")
 
 
 def test_the_header_of_every_slide_is_held_to_the_widest_mark_of_the_whole_deck() -> None:
@@ -2647,15 +2822,21 @@ def test_a_deck_mark_and_a_key_line_are_texts_of_the_slide() -> None:
 
 
 def test_a_legend_entry_may_wrap_and_its_lines_must_spell_it() -> None:
-    """D7: an entry wider than a row WRAPS (it used to shrink the whole legend to 2 pt)."""
+    """D7: an entry wider than a row WRAPS (it used to shrink the whole legend to 2 pt) - and
+    (ruling 13) only then: an entry its row holds whole is not broken into lines."""
     lay = slide()
-    for key in lay["link_key"]:
-        key["y"] = -100.0  # (out of this twin's way: judged elsewhere)
     lay["link_key"] = []
     lay["links"] = []
-    entry = lay["legend"][2]
-    assert entry["label"] == "Flight Manifests"
-    entry["lines"] = ["Flight", "Manifests"]
+    _relegend(lay, drop="link")  # no link is drawn on this twin: no "Logic link" entry
+    # the swimlane "Crew Life" under a name no legend row holds whole (199 characters)
+    long, half = " ".join(["Crew Life"] * 20), " ".join(["Crew Life"] * 10)
+    entry = _chip(lay, "Crew Life")
+    at = lay["legend"].index(entry)
+    wide = max(om.text_width(long, 7.0, face) for face in oracle.LABEL_FACES)
+    assert entry["x"] + oracle.LEGEND_TEXT_DX + wide > RIGHT > entry["x"] + 13.0 + wide / 2
+    lay["lanes"][1].update(name=long, lines=["Crew Life"] * 20)
+    entry.update(label=long, lines=[half, half])
+    ask = dataclasses.replace(ASK, lanes=("Flight Manifests", long, "Dallas"))
     # two rows of 7 pt, 11.5 pt apart: the legend grows UPWARD by a row — its rule rises, its
     # last line's ink still ends at the floor (522.5)
     rise = 11.5 - (522.5 - (RULE + 9.0 + 1.4))
@@ -2670,12 +2851,20 @@ def test_a_legend_entry_may_wrap_and_its_lines_must_spell_it() -> None:
         item["y"] = 75.0 + (item["y"] - 75.0) * scale
     lay["row_h"] *= scale
     lay["bar_h"] *= scale
-    assert oracle.faults(lay, expect=ASK, also=decks.SLIDE_RULES) == []
-    texts = [t for t in oracle.text_boxes(lay) if t.owner == "legend:2"]
-    assert [t.text for t in texts] == ["Flight", "Manifests"]
+    assert oracle.faults(lay, expect=ask, also=decks.SLIDE_RULES) == []
+    texts = [t for t in oracle.text_boxes(lay) if t.owner == f"legend:{at}"]
+    assert [t.text for t in texts] == [half, half]
     assert texts[1].y0 - texts[0].y0 == pytest.approx(7.0 + oracle.LEGEND_ROW_GAP)
-    entry["lines"] = ["Flight", "Manif."]
-    assert {f.kind for f in oracle.faults(lay, expect=ASK)} == {"legend_lane_cut"}
+    entry["lines"] = [half, half[:-3] + "L."]
+    assert {f.kind for f in oracle.faults(lay, expect=ask)} == {"legend_lane_cut"}
+    # RULING 13: an entry that its row holds whole is not broken into lines ("Flight
+    # Manifests" on two lines would end x 360 of 944) ...
+    entry["lines"] = [half, half]
+    short = _chip(lay, "Flight Manifests")
+    short["lines"] = ["Flight", "Manifests"]
+    (fault,) = oracle.faults(lay, expect=ask, also=decks.SLIDE_RULES)
+    assert (fault.kind, fault.where) == ("legend_wrapped_short", f"legend:{at - 1}")
+    assert "is broken into 2 lines although its row holds it whole" in fault.detail
 
 
 def test_a_later_parts_lines_spell_its_name_and_then_its_mark() -> None:
@@ -2716,12 +2905,30 @@ def test_mutation_a_risk_or_a_link_that_is_asked_for_and_not_drawn_is_named() ->
     # a link: drawn, or one note per link not drawn
     unlinked = copy.deepcopy(lay)
     unlinked["links"] = [ln for ln in unlinked["links"] if ln["kind"] != "FS"]
+    _relegend(unlinked, drop="link")
     (fault,) = oracle.faults(unlinked, expect=ask)
+    assert fault.kind == "link_missing" and "both its ends are drawn on the slide" in fault.detail
+    # RE-DERIVED 2026-12-02 (S0-fix, V0-01): a NOTE does not stand for a link whose two ends
+    # are drawn on the slide (this test passed exactly that until V0 dropped a link with one)
+    note = "logic link \u2026 is not drawn \u2014 its finish is outside the date window."
+    unlinked["link_notes"] = [note]
+    (fault,) = oracle.faults(unlinked, expect=ask)
+    assert fault.kind == "link_missing" and "a note does not stand for it" in fault.detail
+    # ... a link with an END that is not on the slide is not drawn, and has its one note
+    off = dataclasses.replace(ASK, risks=(RISK,), links=(("k-A2", "k-C1", "FS"),))
+    assert oracle.faults(unlinked, expect=off) == []
+    unlinked["link_notes"] = []
+    (fault,) = oracle.faults(unlinked, expect=off)
     assert fault.kind == "link_missing" and "1 link(s) are not drawn and 0 note(s)" in fault.detail
-    unlinked["link_notes"] = [
-        "logic link \u2026 is not drawn \u2014 its finish is outside the date window."
-    ]
-    assert oracle.faults(unlinked, expect=ask) == []
+    # ... and so is one whose end's own date lies outside the operator's DATE WINDOW: the
+    # successor starts 2027-03-01, the window opens a month later
+    unlinked["link_notes"] = [note]
+    for item in unlinked["items"]:
+        item.update(start="2027-03-01", finish="2027-03-20")
+    windowed = dataclasses.replace(ask, window=("2027-04-01", "2027-12-31"))
+    assert oracle.faults(unlinked, expect=windowed) == []
+    inside = dataclasses.replace(ask, window=("2027-02-01", "2027-12-31"))
+    assert [f.kind for f in oracle.faults(unlinked, expect=inside)] == ["link_missing"]
 
 
 # ── the instruments' own pins ─────────────────────────────────────────────────────────────────
@@ -2871,7 +3078,15 @@ OWES: dict[str, tuple[str, ...]] = {
         "count_not_tight",
     ),
     # the name floor and the no-broken-word column, the legend, the packer's narrow gap repair
-    "S2d": ("word_broken_needlessly", "legend_chip_missing", "label_not_by_own_shape"),
+    # - and (rulings 11, 13 and 17) a legend that is exactly what its slide draws, wrapped
+    # only where its next entry does not fit
+    "S2d": (
+        "word_broken_needlessly",
+        "legend_chip_missing",
+        "label_not_by_own_shape",
+        "legend_not_what_is_drawn",
+        "legend_wrapped_short",
+    ),
     "S2e": (
         "continuation_note_wrong",
         "part_mark_wrong",
@@ -3390,6 +3605,7 @@ def two_year_labels_on_each_other() -> tuple[dict[str, Any], DeckExpect]:
             dict(band, x1=mid, label_x=mid - 5.0),
             dict(band, x0=mid, label="2028", label_x=mid + 5.0),
         ]
+        one["t1"] = "2029-01-01"  # the scale those two bands are the years of
     return _both(deck)
 
 

@@ -1046,7 +1046,9 @@ def test_a_text_box_is_its_advance_wide_and_one_em_tall_about_its_baseline() -> 
 def test_mutation_an_off_slide_box_is_named() -> None:
     lay = clean()
     lay["title"] = "Program review " * 12  # 180 characters at 15 pt
-    assert kinds(lay) == {"off_slide"}
+    # RE-DERIVED 2026-12-02 (ADR-0546, S0-fix, V0-12): a header line its zone does not hold is
+    # a line a painter must squeeze - R6 names it too (1,494 pt of title in a 930-pt zone)
+    assert kinds(lay) == {"off_slide", "header_short_of_edge"}
     lay = clean()
     lay["items"][1]["label_x"] = 900.0  # a label that starts 60 pt from the slide's right edge
     assert "off_slide" in kinds(lay)
@@ -1054,7 +1056,14 @@ def test_mutation_an_off_slide_box_is_named() -> None:
     lay["legend"][2]["y"] = 541.0
     # the entry's text, and its symbol — and (RE-DERIVED 2026-12-01, ADR-0546: the rule is new)
     # a legend whose ink runs past the floor of its zone, 17.5 pt above the page's foot
-    assert kinds(lay) == {"off_slide", "shape_off_slide", "legend_not_at_foot"}
+    # - and (RE-DERIVED 2026-12-02, ADR-0546 ruling 13) an entry dropped to a row of its own
+    # although the row above holds it: a legend wrapped short of the content's right edge
+    assert kinds(lay) == {
+        "off_slide",
+        "shape_off_slide",
+        "legend_not_at_foot",
+        "legend_wrapped_short",
+    }
 
 
 def test_mutation_two_crossing_labels_are_named() -> None:
@@ -1095,6 +1104,10 @@ def test_mutation_an_ellipsised_swimlane_line_is_named() -> None:
 def test_mutation_a_band_below_the_legend_is_named() -> None:
     lay = clean()
     lay["lanes"][1]["y1"] = 512.0
+    # RE-DERIVED 2026-12-02 (ADR-0546, S0-fix, V0-03): the band was moved and ``lanes_y1`` was
+    # not - R5 now holds that field to the bands as DRAWN, so the stale field is named too
+    assert kinds(lay) == {"band_below_legend", "lanes_short_of_caption"}
+    lay["lanes_y1"] = 512.0  # the field moved with the band: the band alone is the fault
     assert kinds(lay) == {"band_below_legend"}
     lay = clean()
     lay["summaries"][1]["y1"] = 512.0
@@ -1765,7 +1778,9 @@ def _legend_at(lay: dict[str, Any], rule: float, *rows: float) -> dict[str, Any]
     lay["legend"] = [dict(first[i % 3], y=y, x=first[i % 3]["x"]) for i, y in enumerate(rows)]
     for i, entry in enumerate(lay["legend"]):
         if i >= 3:  # a further row: entries of the two swimlanes again would be a second chip
-            entry.update(kind="milestone", label=f"Milestone {i}", x=108.0)
+            # (2026-12-02, ADR-0546 ruling 13: a row wraps only when its next entry does not
+            # fit - so a further row's entry is one the row before cannot hold: 662 pt of text)
+            entry.update(kind="milestone", label=f"Milestone {i} " + "review " * 30, x=108.0)
     return lay
 
 
@@ -1964,7 +1979,9 @@ def test_mutation_a_layout_that_does_not_state_a_required_field_is_refused(
 
 
 def test_mutation_a_layout_that_states_nothing_is_refused_field_by_field() -> None:
-    assert len(oracle.REQUIRED) == 18 and oracle.REQUIRED[:2] == ("w", "h")
+    # (2026-12-02, ADR-0546, S0-fix, V0-05: ``lanes_y0`` joined - the count rule read it and
+    # passed in silence without it)
+    assert len(oracle.REQUIRED) == 19 and oracle.REQUIRED[:2] == ("w", "h")
     assert [(f.kind, f.where) for f in faults({})] == [
         ("field_missing", name) for name in sorted(oracle.REQUIRED, key=FIELD_ORDER.index)
     ]
@@ -2021,6 +2038,7 @@ FIELD_ORDER = (
     "year_y0",
     "mon_y1",
     "lanes_y1",
+    "lanes_y0",
     "legend_y0",
     "x1",
     "title_pt",
