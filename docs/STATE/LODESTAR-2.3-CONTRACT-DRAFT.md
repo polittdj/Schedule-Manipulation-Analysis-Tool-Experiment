@@ -1072,6 +1072,17 @@ not proved).
   never on the working tree.
 - **S2b and S2c also own the thin web seam** named above (`web/onepager.py`, `web/onepager_compare.py`: the
   one new function each).
+- **The gate between stages** (the lead's instrument, `docs/STATE/lodestar-2.3-build/gate.py`, added
+  2026-12-02; proven red and green on a scratch mini-repository, 14 cases): a stage's "done" is testimony,
+  so after every builder stage a fresh agent runs the SAME population of test files on the COMMITTED tree
+  (every `tests/**/test_*.py` whose text names the One-Pager, LODESTAR, the deck or PDF writer, the record
+  or an instrument — 78 files on 2026-12-02) and compares every test with the last accepted gate. A builder
+  therefore DECLARES in its result: (a) `changed_test_files` — every test file in which it removed, renamed
+  or re-aimed a test, with the contract paragraph that changes what the test pinned; (b) `owed_reds` —
+  every test it turned red that a LATER stage's work turns green again (a painter that does not draw a new
+  field yet; the archive lockstep until S8b), with that stage's id and how it knows. Anything else red,
+  newly skipped or gone is the stage's own, fixed before the next stage starts. A red is never "fixed" by a
+  skip, an xfail or a deletion; the five instrument files stay role O's.
 
 ### Field contract (S0b)
 
