@@ -1,20 +1,20 @@
 """Both readers' XML parser builds the tree ``ET.fromstring`` builds, on every real Office part
-committed under ``00_REFERENCE_INTAKE`` (ADR-0548).
+committed under ``00_REFERENCE_INTAKE`` (ADR-0552).
 
-ADR-0548 replaced the readers' byte test for ``<!DOCTYPE`` with expat's own document-type
+ADR-0552 replaced the readers' byte test for ``<!DOCTYPE`` with expat's own document-type
 callback, and with it replaced ``ET.fromstring`` itself: expat now drives ElementTree's C
 ``TreeBuilder`` and a pass respells the names it reports. That is a new parser under every
 workbook and deck ``reports/xlsx_read`` and ``reports/pptx_read`` are handed, so the claim it has
 to survive is not "it refuses the attacks" (each reader's own test module proves that) but "it
 reads every real part exactly as before". The oracle is ``ET.fromstring`` on the same bytes —
-the parser the readers ran until ADR-0548, and not the code under test.
+the parser the readers ran until ADR-0552, and not the code under test.
 
 **The population is derived when the test runs, never typed:** every ``.xlsx`` / ``.pptx`` under
 ``00_REFERENCE_INTAKE`` whose bytes are a zip (the operator's committed intake, non-CUI per
 ADR-0152); every ``.xml`` / ``.rels`` member; each distinct part once, by content; up to
 :data:`_CAP` bytes a part. The cap is the suite's time budget and the population is therefore a
 SAMPLE, said so: the parts past it are worksheets — the same element kinds as the sheets under
-it, repeated — and ADR-0548 records the comparison of every part at every size, run outside the
+it, repeated — and ADR-0552 records the comparison of every part at every size, run outside the
 suite. Every package must reach the comparison with at least one part, so a package this test
 cannot read fails it instead of dropping out unseen.
 

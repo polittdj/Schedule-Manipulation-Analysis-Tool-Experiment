@@ -15,7 +15,7 @@ This module reads both back, and says by name when it finds neither:
 
 Hardened the way :mod:`~.xlsx_read` is, because the bytes come from a drop: a part carrying a
 DTD or an entity declaration is refused by expat's own document-type callback, in whatever
-encoding the part is written (XXE; ADR-0548), every part read counts against one decompression
+encoding the part is written (XXE; ADR-0552), every part read counts against one decompression
 budget (a zip bomb), and member names are looked up exactly. Std-lib only (``zipfile``,
 ``xml.parsers.expat`` + ``xml.etree``), so LODESTAR carries it verbatim. Nothing here restores a
 session — the caller hands the payload to :mod:`~.session_payload` and the fallback facts to its
@@ -73,12 +73,12 @@ def _refuse_doctype(*_args: object) -> NoReturn:
     """expat's ``StartDoctypeDeclHandler``. A DTD, and every entity declaration, can only live
     inside a document type, and expat calls this at that type's START — after it has decoded
     the part, whatever its encoding, and before it reads one declaration. Raising here stops the
-    parse at that byte (measured on Python 3.10 to 3.13, ADR-0548)."""
+    parse at that byte (measured on Python 3.10 to 3.13, ADR-0552)."""
     raise PptxReadError("a part with a DTD or entity declaration is rejected (XXE defense)")
 
 
 def _parse_xml(data: bytes) -> ET.Element:
-    """Parse one part, hardened as the workbook reader's is (the two are twins, ADR-0548): a
+    """Parse one part, hardened as the workbook reader's is (the two are twins, ADR-0552): a
     part carrying a document type is refused by the PARSER (:func:`_refuse_doctype`), and a part
     expat cannot read — malformed, or declaring an encoding it cannot use — is a named error,
     never a raw ``LookupError`` or ``ValueError`` (which escaped :func:`read_pptx` before).

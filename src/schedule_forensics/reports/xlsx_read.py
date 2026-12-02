@@ -67,7 +67,7 @@ def _refuse_doctype(*_args: object) -> NoReturn:
     """expat's ``StartDoctypeDeclHandler``. A DTD, and every entity declaration, can only live
     inside a document type, and expat calls this at that type's START — after it has decoded
     the part, whatever its encoding, and before it reads one declaration. Raising here stops the
-    parse at that byte (measured on Python 3.10 to 3.13, ADR-0548)."""
+    parse at that byte (measured on Python 3.10 to 3.13, ADR-0552)."""
     raise XlsxError("xlsx part with a DTD or entity declaration is rejected (XXE defense)")
 
 
@@ -75,11 +75,11 @@ def _parse_xml(data: bytes) -> ET.Element:
     """Parse one XML part of the workbook, hardened against XXE: a part carrying a document type
     is refused by the PARSER (:func:`_refuse_doctype`), and a part expat cannot read — malformed,
     or declaring an encoding it cannot use — is :class:`XlsxError`, never a raw ``ParseError``,
-    ``LookupError`` or ``ValueError`` (the last two escaped every caller before ADR-0548).
+    ``LookupError`` or ``ValueError`` (the last two escaped every caller before ADR-0552).
 
     Not a byte test: ``b"<!DOCTYPE" in data`` passed every UTF-16 part (each letter sits beside a
     NUL byte, and expat decodes UTF-16 by itself) and refused a CDATA section or a comment that
-    only spelled the word (ADR-0548). expat drives ElementTree's C ``TreeBuilder`` and
+    only spelled the word (ADR-0552). expat drives ElementTree's C ``TreeBuilder`` and
     :func:`_clark_names` spells the names as ElementTree's own parser does, so the tree is the
     one ``ET.fromstring`` built (``tests/reports/test_xml_part_parser_corpus.py``)."""
     builder = ET.TreeBuilder()

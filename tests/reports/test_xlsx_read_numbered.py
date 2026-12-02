@@ -165,7 +165,7 @@ def test_both_readers_refuse_a_dtd_bearing_part(reader: object) -> None:
         reader(buf.getvalue())  # type: ignore[operator]
 
 
-# ── the DTD guard is the PARSER's, in every encoding it reads (ADR-0548) ───────────────────────
+# ── the DTD guard is the PARSER's, in every encoding it reads (ADR-0552) ───────────────────────
 #
 # Red first, 2026-12-02, ``main`` @ 78685917: every UTF-16 form of the DTD part was READ — its
 # entity became the sheet's name — while both UTF-8 forms were refused; the CDATA and comment
@@ -266,7 +266,7 @@ def test_a_part_in_an_encoding_expat_cannot_use_is_refused_by_name(
     reader: Callable[[bytes], object], encoding: str
 ) -> None:
     """Not a raw ``LookupError`` / ``ValueError``: both SRA import routes catch ``XlsxError``
-    alone, so before ADR-0548 a 200-byte workbook declaring one of these was a server error."""
+    alone, so before ADR-0552 a 200-byte workbook declaring one of these was a server error."""
     part = (declaration(encoding) + _workbook("Plain")).encode()
     with pytest.raises(XlsxError, match=r"^malformed xlsx XML part: "):
         reader(_with_part(_book(_ROW), "xl/workbook.xml", part))

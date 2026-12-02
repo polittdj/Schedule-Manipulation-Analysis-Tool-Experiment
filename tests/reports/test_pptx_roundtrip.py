@@ -640,7 +640,7 @@ def test_mutation_an_unhardened_parser_would_read_the_dtd_part(
     assert got.notes == ()
 
 
-# The DTD guard is the PARSER's, in every encoding it reads (ADR-0548). Red first, 2026-12-02,
+# The DTD guard is the PARSER's, in every encoding it reads (ADR-0552). Red first, 2026-12-02,
 # ``main`` @ 78685917: every UTF-16 form of a DTD part was READ — the record came back, or the
 # slide's items did — while both UTF-8 forms were refused; the CDATA and comment parts were
 # refused for a keyword that declared nothing, losing the record or the items; and the

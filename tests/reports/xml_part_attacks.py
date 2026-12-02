@@ -1,4 +1,4 @@
-"""The parts that got past the readers' old XML guard, in every form expat decodes (ADR-0548).
+"""The parts that got past the readers' old XML guard, in every form expat decodes (ADR-0552).
 
 ``reports/xlsx_read`` and ``reports/pptx_read`` refused a part whose BYTES contained
 ``<!DOCTYPE`` or ``<!ENTITY``. expat reads CHARACTERS: in UTF-16 each letter of the keyword sits
@@ -76,7 +76,7 @@ _REAL_TREE_BUILDER = ET.TreeBuilder
 class SpyBuilder:
     """Stands in for ``ET.TreeBuilder`` and records every call that would build a tree — the
     seam a test patches to see what reached the builder before a refusal. It sees only the
-    builder a reader constructs itself: ``ET.fromstring`` (the parser before ADR-0548) built
+    builder a reader constructs itself: ``ET.fromstring`` (the parser before ADR-0552) built
     inside C, where no spy reaches, so on that code it is the refusal's NAME that goes red."""
 
     def __init__(self) -> None:
