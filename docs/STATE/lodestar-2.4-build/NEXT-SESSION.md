@@ -35,13 +35,22 @@ section below is older than the branch's last commit, the commits are the truth:
   and SIGUSR1 act as hard kills; after `kill -9` of the converter the message blames the file; the
   `java -version` probe child can outlive LODESTAR (no schedule data). The lead's own run on this tree: the bridge,
   census, windowless and archive tests — 258 passed; whole-tree ruff and format clean.
-- **Stage D1 (dates at the bar) — in the WORKTREE only** (`<scratchpad>/wt-dates`, branch `wip/dates-2-4`; the
-  patch above is its copy in the branch). Layout + oracle + reconcile + both painter stages done and attacked.
-  Stage D1c: BOTH FIXERS FINISHED by 06:35Z and their work is in the patch (refreshed then); its independent
-  re-check (`D1c-verify.md`) was still running when session 1 handed off — read its notes if they landed in
-  `wip/notes/`, otherwise RE-RUN that re-check before the merge. Stage D1c was launched (workflow `wf_0ab4f5c1-bfa`, notes `D1c-layout.md`, `D1c-paint.md`,
-  `D1c-verify.md`): ruling 5's fallback (never inside a bar), names kept by their own item (the Arial census cases),
-  G19 contrast ink, G20 switch = whole slide, four tests the attack found red.
+- **Stage D1 (dates at the bar) — DONE and independently re-checked, in the WORKTREE only** (`<scratchpad>/wt-dates`,
+  branch `wip/dates-2-4`; the patch above is its copy in the branch). Layout + oracle + reconcile + both painter
+  stages done and attacked; stage D1c (workflow `wf_0ab4f5c1-bfa`, notes `D1c-layout.md`, `D1c-paint.md`,
+  `D1c-verify.md`) fixed what the attack found: ruling 5's fallback (never inside a bar), names kept by their own item
+  (the Arial census cases), G19 contrast ink, G20 switch = whole slide, the four tests the attack found red.
+  **D1c's independent re-check finished 2026-12-02 08:07Z and refuted none of it; it changed no file.** The lead then
+  proved the saved patch current: on a fresh checkout of `78685917`, all 37 files differ from the worktree before
+  `git apply` and 0 differ after. The re-check left four NOTES, none a product fault (`wip/notes/D1c-verify.md`):
+  **N1** — the glow test (`tests/reports/test_onepager_links.py::test_labels_outside_their_bars_and_type_tags_glow_and_nothing_else_does`)
+  never sees a FINISH date inside its bar, so a mutant that glows one passes it (a coverage gap; the product is right:
+  one line, `pptx.py` `glow=not inside`, decides both dates); **N2** — timeline-056's milestone label stands nearer
+  DESIGN's diamond than its own only if the label's check counts as part of the label (identical on `main`; the
+  oracle and the PDF census read the check's role differently — this needs a ruling); **N3** — compare-058 takes a
+  line of its own with ~470 pt free on its left, because 2.2's rule takes a side only where the row ends with the
+  current bar (1 of 147; 2.2's rule, which D1c did not touch); **N4** — the attack's own pdfcheck/pptxcheck report
+  false failures (checker artefacts, each opened; fix them before they ever become gates).
 - If the scratchpad is gone (new container), the worktree is gone too: recreate it from `main` @ `78685917` and
   `git apply docs/STATE/lodestar-2.4-build/wip/dates-layout.patch`.
 
@@ -49,28 +58,54 @@ section below is older than the branch's last commit, the commits are the truth:
 
 0. **FIRST: merge `origin/main` into the branch (a merge commit, never a rebase).** `main` moved to `7b05064a`
    (Law-1 transport census reads names, ADR-0547; LODESTAR's 3.10 floor on Linux, Windows and macOS, ADR-0548;
-   the windowless guard reads names) — the PR is `dirty`, so GitHub creates NO CI run for any push until this is
+   the windowless guard reads names, ADR-0549) — the PR is `dirty`, so GitHub creates NO CI run for any push until this is
    done (that, not only the skip marker, is why `b75e3803` and `5298a91a` got none). A dry merge names ONE conflict:
    `tests/ai/test_txlog_law1.py` — keep `main`'s name-reading census and register `lodestar/mpp_bridge.py` in its
    new form (the bridge spawns via `subprocess.run(` and `subprocess.Popen(`); `tests/lodestar/test_lodestar_pyz.py`
    auto-merges. Check `main`'s new 3.10-floor job against the three new archive members; rebuild
-   `lodestar/LODESTAR.pyz` if `main` changed any member; ADR numbers up to at least 0548 are TAKEN — `git fetch`
-   and list the open pull requests before numbering this unit's ADR. Then push without `[skip ci]` and read the run.
-1. Read the two running workflows' results (their journals, or the notes files). Fix anything they left red.
+   `lodestar/LODESTAR.pyz` if `main` changed any member; ADR numbers up to at least 0552 are TAKEN (see "Other
+   sessions in flight" below) — `git fetch` and list the open pull requests before numbering this unit's ADR. If #740
+   or #741 has merged by the time you start, merge THAT `main` (one merge, not two). Then push without `[skip ci]`
+   and read the run.
+1. Stage D1c is finished and re-checked (above): nothing is left red. At the merge (step 2), close N1: give the glow
+   test a slide with a finish date inside its bar and show it red under the re-check's `finish-inside-glows` mutant
+   (`D1c-verify.md` names the mutant and its pytest plugin). Rule N2 as lead and record it as a flag in `CONTRACT.md`
+   (reversible by the operator, like G12–G20). N3 and N4 need nothing now.
 2. **Merge** the dates work into the main tree BEFORE stage B (B edits `reports/onepager.py` too): apply the
    worktree's diff, rebuild `lodestar/LODESTAR.pyz` once, run the combined targeted tests (tests/reports,
    tests/lodestar, tests/web/test_onepager*, tests/guards, the census), whole-tree ruff + format, mypy, bandit.
    Push WITHOUT `[skip ci]`; read the run's own log lines.
 3. Stages B (the document carries its schedule, record format 4, actions, the server's sniff and 64 MB cap, the
-   tables' columns, harden `reports/xlsx_read.py` / `pptx_read.py` against the UTF-16 DOCTYPE bypass), C (the
+   tables' columns, harden `reports/xlsx_read.py` / `pptx_read.py` against the UTF-16 DOCTYPE bypass — BUT PR #740
+   does exactly that: if it has merged, take its guard and drop this item; if it is still open, do not duplicate it),
+   C (the
    studio: load `.mpp` / `.xml`, field mapping, extras, the Compare driving-slack controls, disabled states for an
    Excel + `.mpp` mix; HTML-escape every BridgeError), D2 (progress shading, extras and slack on the slide, the
-   five painters), E (whole-unit attack), F (close-out: version 2.4.0 / 1.0.302, README / USER-GUIDE §12c /
+   five painters), E (whole-unit attack), F (close-out: LODESTAR 2.4.0 and the NEXT FREE product version — 1.0.302 and
+   1.0.303 are TAKEN by #741 / #740, so re-derive it then, README / USER-GUIDE §12c /
    DESIGN-SYSTEM §7c — three sentences still describe the dates as part of the label — the ADR, the state
    documents, wheel + nine installers LAST).
 4. **Owed in the first state-document commit:** PR #737's merge (squash `78685917`, tree identical to its head
    `73e85d77`, merged 83 s after its checks went green), `main`'s run #2062 = success, and `main`'s run #2064
    (46720873372) for `78685917` = SUCCESS, all six jobs, completed 2026-12-01 20:24:52Z.
+
+## Other sessions in flight (seen 2026-12-02 ~08:20Z — re-list the open pull requests, this goes stale)
+
+Both PRs were `clean` (mergeable) then, and both had merged `main` @ `7b05064a`. Whichever of them lands, THIS branch
+lands after it: re-merge `main`, then rebuild `lodestar/LODESTAR.pyz` with `tools/lodestar/build_lodestar.py` (never
+pick a side of a binary conflict) and, at close-out, the wheel and nine installers.
+
+- **#741** `claude/happy-dirac-ni70ma` — ADR-0550 (the schedule import path hardened: a parser-level DTD guard,
+  documented converter layouts, a private JVM folder) and ADR-0551 (PEP 639 licence metadata); v1.0.302. Changes
+  `importers/mspdi.py` and `importers/mpp_mpxj.py` (this looks like session 1's spawned product task for the G14
+  findings). After it merges: **re-run the G14 refusal differential** (`reports/schedule_read.py` must refuse every
+  file `importers/mspdi.py` refuses, and the product may now refuse more), and reconcile `lodestar/mpp_bridge.py`'s
+  converter layouts (G16) and private folder (G15/G17) with the product's now-documented ones.
+- **#740** `claude/laughing-galileo-l1qboq` — ADR-0552 (the workbook and deck readers' DTD guard is the parser's,
+  not a byte test); v1.0.303 and **LODESTAR 2.2.2**. Changes `reports/xlsx_read.py`, `reports/pptx_read.py` (stage
+  B's hardening item), `lodestar/LODESTAR.pyz`, `lodestar/README.md`, `web/lodestar_shell.py`,
+  `tests/lodestar/test_lodestar_launch.py` and `tests/lodestar/test_lodestar_surface_uid.py`. Expect conflicts with
+  stage C (the studio) and stage F (the README).
 
 ## Still the operator's
 
