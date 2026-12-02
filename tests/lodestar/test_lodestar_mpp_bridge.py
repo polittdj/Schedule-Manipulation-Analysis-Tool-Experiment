@@ -1662,6 +1662,9 @@ def test_a_second_signal_cannot_cut_lodestars_clean_up_short(
         pid = seen["pid"]
         private = Path(seen["argv"][-2]).parent
         assert (private / "input.mpp").read_bytes() == MPP
+        deadline = time.monotonic() + 30
+        while len(os.listdir(private)) < 3000 and time.monotonic() < deadline:
+            time.sleep(0.05)  # until the fake converter has filled the folder
         proc.send_signal(getattr(signal, first))
         time.sleep(0.003)
         proc.send_signal(getattr(signal, second))
@@ -1711,28 +1714,45 @@ def test_a_killed_lodestars_folder_stays_only_until_the_next_start_sweeps_it(
 
 @posix_only
 def test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_them_back() -> None:
-    """LODESTAR's hook (``lodestar.__main__``) turns SIGTERM into the Ctrl+C path; a signal the
-    operator chose to ignore (``nohup`` ignores SIGHUP) stays ignored; once one has arrived the
-    rest are muted, so a second cannot cut the clean-up short; and on the way out each signal is
-    put back as it was."""
+    """LODESTAR's hook (``lodestar.__main__``) turns SIGTERM — and, since the stage-A re-check
+    (AV-01), SIGINT too when it is at Python's own default — into the Ctrl+C path; a signal the
+    operator chose to ignore (``nohup`` ignores SIGHUP, a shell's background job SIGINT) stays
+    ignored; once ONE has arrived, every later one of them, of ANY kind, is a no-op until the
+    clean-up has finished (the hook mutes them itself: SIG_IGN prints "Signal N ignored due to
+    race condition" when two arrive together, measured); and on the way out each signal is put
+    back as it was."""
     from schedule_forensics.lodestar import __main__ as entry
 
-    before = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)}
+    numbers = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    before = {number: signal.getsignal(number) for number in numbers}
     try:
-        signal.signal(signal.SIGTERM, signal.SIG_DFL)
-        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        for first, then in ((signal.SIGTERM, signal.SIGINT), (signal.SIGINT, signal.SIGTERM)):
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            signal.signal(signal.SIGHUP, signal.SIG_IGN)
+            restore = entry._stop_on_signals()
+            try:
+                assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+                hooks = {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}
+                for hook in hooks.values():
+                    assert callable(hook) and hook is not signal.default_int_handler
+                with pytest.raises(KeyboardInterrupt):
+                    hooks[first](first, None)
+                # muted for the clean-up: every later signal, of either kind, is a no-op
+                assert hooks[then](then, None) is None
+                assert hooks[first](first, None) is None
+                assert {n: signal.getsignal(n) for n in hooks} == hooks  # still the hook's own
+            finally:
+                restore()
+            assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+            assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+            assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+        signal.signal(signal.SIGINT, signal.SIG_IGN)  # a background job's: it stays ignored
         restore = entry._stop_on_signals()
         try:
-            assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
-            hook = signal.getsignal(signal.SIGTERM)
-            assert callable(hook)
-            with pytest.raises(KeyboardInterrupt):
-                hook(signal.SIGTERM, None)
-            assert signal.getsignal(signal.SIGTERM) is signal.SIG_IGN  # muted for the clean-up
+            assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
         finally:
             restore()
-        assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
-        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
     finally:
         for number, handler in before.items():
             signal.signal(number, handler)
