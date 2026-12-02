@@ -333,6 +333,70 @@ jobs:
       - name: MUTATION — the guard must be able to fail (a staged .mpp must be refused)
         run: bash tools/ci_cui_guard.sh --self-test
 
+  # LODESTAR's floor, executed (ADR-0548). `lodestar/README.md`, its three launchers and the
+  # archive's own `__main__` promise "Python 3.10 or newer", but the `test` matrix runs 3.11 and
+  # 3.13 and the archive's import scan judged "std-lib" by the Python running it: `import tomllib`
+  # (3.11+) and `datetime.UTC` in a function body passed every check, and nothing ever ran the
+  # floor. This job runs the SHIPPED archive on a real 3.10 — `--version`; every member imported
+  # under `-I -S`; every std-lib name any member reaches, asked of the 3.10 itself (no hand-typed
+  # list of 3.11+ names to rot); the import scan against 3.10's own std-lib; and the end-to-end job
+  # — all in tests/lodestar/test_lodestar_py310.py, twins included. The harness is 3.11 (the
+  # repo's own floor); only the archive runs on 3.10, named to the tests by its exact path.
+  #
+  # Priced before it was added (2026-12-02, from this workflow's own run history): the critical
+  # path is `test (3.11)` at ~86 min, and a small job (cui-guard) is ~21 s from start to finish, so
+  # this job adds no wall-clock; the repository is public, so a standard runner costs nothing.
+  # Python 3.10 reached end of life on 2026-10-01: should setup-python ever stop serving it, this
+  # job goes red — which is the README's promise becoming untestable, news the operator needs.
+  #
+  # A skip is a FAILURE (the measured-box rule): the module SKIPS where no 3.10 exists, so a run
+  # that lost the interpreter would otherwise go green having proved nothing. The WHOLE module
+  # runs — a `-k` filter can deselect the very test it was aimed at.
+  lodestar-py310:
+    name: lodestar (the Python 3.10 its README promises)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - name: Set up Python 3.10 (the interpreter the archive runs on)
+        id: py310
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.10"
+
+      - name: Set up Python 3.11 (the test harness)
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: The shipped archive starts on Python 3.10
+        env:
+          LODESTAR_PYTHON310: ${{ steps.py310.outputs.python-path }}
+        run: |
+          "$LODESTAR_PYTHON310" --version
+          "$LODESTAR_PYTHON310" lodestar/LODESTAR.pyz --version
+
+      - name: Install (package + test harness)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      # `set -o pipefail` is load-bearing (GitHub's `bash -e {0}` has none, so `pytest | tee` would
+      # yield tee's exit code and a real failure would exit 0 — the parity gate's trap).
+      - name: LODESTAR on Python 3.10, and a skip is a FAILURE (ADR-0548)
+        env:
+          LODESTAR_PYTHON310: ${{ steps.py310.outputs.python-path }}
+        run: |
+          set -o pipefail
+          pytest -q tests/lodestar/test_lodestar_py310.py -p no:cacheprovider -rs 2>&1 | tee py310.txt
+          if grep -qE "^SKIPPED|[0-9]+ skipped" py310.txt; then
+            echo "::error::the Python 3.10 proofs SKIPPED — nothing ran on the README's floor"
+            grep -E "^SKIPPED" py310.txt || true
+            exit 1
+          fi
+
   # Stable aggregate status (named "check") so branch protection has a single
   # context to require regardless of the matrix dimensions.
   #
@@ -342,9 +406,11 @@ jobs:
   # settings change (external audit #8, which is otherwise operator-only).
   # `cui-guard` joins for the same reason (ADR-0455): deterministic, ~20 s, and a red one on a PR
   # means a schedule/Office artifact is about to enter the tree — Law 1 must block the merge.
+  # `lodestar-py310` joins (ADR-0548): std-lib only, no browser, and a red one means the program
+  # the operator shares no longer runs on the Python its README tells a recipient to install.
   check:
     name: check
-    needs: [test, floor, cui-guard]
+    needs: [test, floor, cui-guard, lodestar-py310]
     runs-on: ubuntu-latest
     steps:
       - run: echo "all matrix jobs passed"
