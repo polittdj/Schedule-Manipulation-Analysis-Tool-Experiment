@@ -6,7 +6,7 @@
 > handoff and `docs/STATE/AUDIT-2026-09-23.md`; this session touched none.
 
 STATUS (current) — **a draft pull request from `claude/happy-dirac-ni70ma`** (find it by that branch name); the
-OPERATOR merges. Highest ADR on disk **0551** (#739, open, holds 0547–0549). Version **1.0.302** (the wheel and the nine installers rebuilt
+OPERATOR merges. Highest ADR on disk **0551** — #739 (ADR-0547–0549) merged to `main` as `7b05064a` while this was in CI, and this branch re-merged `origin/main` @ `7b05064a` (the state documents merged by their conventions; no `src` overlap). Version **1.0.302** (the wheel and the nine installers rebuilt
 once, after the last `src` edit); LODESTAR **2.2.1** — not rebuilt, no member changed (`--check`: current,
 1,227,632 bytes). Whether any of this is on `main` is read off `main`'s TREE, never off this sentence.
 QC-1 / QC-2 / QC-3 bind every session.
@@ -52,7 +52,7 @@ Plus **ADR-0551** (the operator's mid-session request): `project.license` is `"L
 ## For the operator, and for #738's session
 
 - **#738 must retire or re-pin its red control** (`tests/reports/test_schedule_read.py`, both parameters) by name
-  — it pins the defect this fixes — and take the next free ADR number (#739 holds 0547–0549; this one 0550–0551).
+  — it pins the defect this fixes — and take the next free ADR number (#739 took 0547–0549 and is merged; this one 0550–0551).
 - **Queued, not done here** (suggested-task cards): the SAME UTF-16 bypass in `reports/pptx_read.py` and
   `reports/xlsx_read.py` — WITH a byte-order mark too, verified, and `xlsx_read` is reachable from POLARIS's
   risk-register upload; not fixed here because both are `LODESTAR.pyz` members and #738 rebuilds the archive.
@@ -61,9 +61,9 @@ Plus **ADR-0551** (the operator's mid-session request): `project.license` is `"L
 
 ## Open · UNVERIFIED · deferred
 
-- **UNVERIFIED:** Windows (the `venv\Lib` rule, the dir's removal after a kill, the "any user may create
-  `C:\tools`" premise) — installer-smoke's new check is the verdict on windows-latest; macOS; expat other than
-  2.6.1 / 2.9.0; heap dumps turned on by the environment.
+- **Windows, measured by CI:** CI's installer-smoke on `f88d9771` MEASURED the Windows half on windows-latest: the deployed module under `venv\Lib\site-packages` found `D:\a\_temp\SFOneFile\tools\mpxj`, converted `Hard_File.mpp` (142 tasks, Java 21) and left no MPXJ copy in `%TEMP%` after a refusal (the private folder removed after the JVM exited); the Linux leg did the same on Python 3.14 / Java 25.
+- **UNVERIFIED:** the wait after a kill (Windows file locks), the "any user may create `C:\tools`" premise;
+  macOS; expat other than 2.6.1 / 2.9.0; heap dumps turned on by the environment.
 - **Open:** a UTF-16 MSPDI WITH a byte-order mark is refused as malformed (before and after — a reading change,
   not hardening). The ADRs list the rest.
 - **Carried unchanged:** ADR-0545's open items; ADR-0543's ruling; ADR-0544's deferred list; the campaign.
@@ -81,7 +81,9 @@ Plus **ADR-0551** (the operator's mid-session request): `project.license` is `"L
 
 ## Next
 
-1. Steward the pull request to green on its FINAL head (seven checks: it touches the installers). The OPERATOR
+1. Steward the pull request to green on its FINAL head — ELEVEN checks since #739 added `lodestar on Python 3.10`
+   ×3 to `ci.yml` (and to `check`'s needs): `test` ×2, `floor`, `browser`, `cui-guard`, the three 3.10 jobs, `check`,
+   and installer-smoke `linux` + `windows` (this pull request touches the installers). The OPERATOR
    merges. Then record its squash SHA, the tree comparison and `main`'s run for it in the next work commit.
 2. The audit campaign is where the kickoff prompt's resume line says (default next lane: WP-MET).
 

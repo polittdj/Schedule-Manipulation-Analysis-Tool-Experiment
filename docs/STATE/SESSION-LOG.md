@@ -20649,6 +20649,78 @@ commit, not a rebase. The resolution:
   `--convert-to pptx`); any LibreOffice but 24.2 and 26.2; real PowerPoint on a 2.2 deck. The chroot is the
   runner's PACKAGE, not the runner: CI's `browser` job is the verdict on its own install.
 
+## 2026-12-02 — The two guards pull request 738's attack agent reported: the Law-1 transport census reads names (ADR-0547) and LODESTAR's Python 3.10 floor is executed (ADR-0548) · tests and CI only · v1.0.301
+
+- **Branch** `claude/amazing-cori-snuepf` from `main` @ `78685917` (#737). Changed: `tests/ast_reach.py` (NEW),
+  `tests/ai/test_txlog_law1.py`, `tests/lodestar/test_lodestar_pyz.py`, `tests/lodestar/test_lodestar_py310.py`
+  (NEW), `.github/workflows/ci.yml`, two ADRs and the state documents. No `src/` change: no version bump, no
+  archive re-pack, no installer rebuild.
+- **Owed by the session before, recorded here (read through the API):** #737 squash-merged as `78685917` at
+  2026-12-01 18:58:02Z; tree `164fd2da`, identical to its head `73e85d77`, whose `github-actions` check suite
+  concluded success; `main`'s runs #2062 (46691343237, `aaea250e`) and #2064 (46720873372, `78685917`): success.
+- **The task (operator, 2026-12-02):** two guards reported by an attack agent during the LODESTAR 2.4 build (pull
+  request 738), both predating it — (1) the transport census sees only some spellings: make the docstring's
+  promise true, an AST walk over grep tokens, red first per detection, then confirm the pinned set; (2) nothing in
+  CI proves the archive runs on 3.10: a job (price it first) and/or teach the scan 3.11+ names.
+- **(1) Measured on a scratch copy of pristine `main`.** 39 reaching spellings and 10 controls as new modules: the
+  grep named 2 (its two prefix-less tokens), 0 of the attack agent's five — CONFIRMED. Four candidate rules over the
+  docstring's own criterion: the reported primitives with names resolved find the SAME 7 modules (the operator's
+  "pinned set unchanged" holds there); adding the std-lib's other socket/process primitives, the runtime closure's
+  (uvicorn, anyio, click) and another module's private machinery finds **12**: `web/app.py` (`uvicorn.Server`),
+  `web/offload.py` (`ProcessPoolExecutor`), `lodestar/server.py` (`ThreadingHTTPServer`, `TCPServer`),
+  `lodestar/__main__.py` (`webbrowser.open`) and `ai/openai_compat.py` (`ollama._urllib_header_opener` — no
+  primitive in its own text). Each read and confirmed a true, local-only site. The census pins all twelve, per
+  primitive (ADR-0547).
+- **(2) Measured on CPython 3.10.20 (`uv python install 3.10`; 3.11, 3.12, 3.13 and a 3.14.6 for the std-lib
+  diff).** Archive 2.2.1: `--version`, 33 of 33 modules under `-I -S`, the end-to-end job in 1.03 s, every
+  unguarded std-lib name it reaches (137) present on 3.10. Public modules added since 3.10: `tomllib` (3.11),
+  `annotationlib` and `compression` (3.14). The CI price, from `main`'s run 2064: critical path `test (3.11)`
+  86.5 min, `cui-guard` 21 s whole; the repository is public. Python 3.10 is end-of-life since 2026-10-01
+  (python.org). A hand-typed 3.11+ list was NOT chosen; the 3.10 is asked instead (ADR-0548).
+- **Red first.** The two ADRs carry the matrices: census — 11 rows (pristine 63 passed; each tree mutation 1
+  failure by name; carriers off 5; re-exports off 2; annotations judged 2; a misspelled or stale table entry 1;
+  the old grep 52 of 63); 3.10 — the four twins, 9 instrument rows, and the plumbing (no 3.10 → `10 skipped`; a
+  3.11 named → `10 errors`; a missing file named → `10 errors`; the CI step's own shell → exit 0 with the 3.10,
+  exit 1 without).
+- **Compose with pull request 738** (draft, moved mid-session `f04dbe42` → `8d37378b`): one conflict, in
+  `tests/ai/test_txlog_law1.py`; resolved as this census plus
+  `"lodestar/mpp_bridge.py": frozenset({"subprocess.Popen", "subprocess.run"})`, **109 passed** across the three
+  modules on the trial merge, the 3.10 checks on 738's own 57-member archive.
+- **Observed, not fixed (reported):** fastapi 0.165.0 (an unbounded resolution today) requires
+  `opentelemetry-api` unconditionally; `net_guard` forbids that distribution but reads declared dependencies only.
+  The windowless-subprocess guard (ADR-0149) has the census's old blind spot and no current miss (12 of 12).
+- **The gate, as run before the first push (2026-12-02, this container, Python 3.13.18).** Statics green on the
+  final tree: `ruff check .` and `ruff format --check .` (1,454 files) under ruff 0.16.9 AND 0.16.10 (two on
+  the PATH; CI resolves the newer), `mypy src/` (190 files), `bandit -q -r src` exit 0, `node --check` on 69
+  files one by one. The three changed modules: **63, 36 and 10 passed** (the last on CPython 3.10.20). The whole
+  suite (7,845 collected, one process) was STILL RUNNING when this entry was written; its one red by then was this
+  session's own — `test_a0923_doc_014`: the kickoff's closing line still said ADR 0546 — fixed in this commit and
+  re-run with the doc-audit module, `test_state_docs.py` and `test_standing_rules.py` (13 passed, 16 xfailed).
+  The suite's final figures are NOT in this entry; CI's run on this pull request's head is the verdict on the
+  rest. NOT run here: the coverage gates, `pip-audit`, the installer smoke, and the browser census (no Python
+  Playwright in this container — those tests skip here, as in CI's `test` jobs).
+
+## 2026-12-02 (b) — Two of the three tasks queued above, done at the operator's word: LODESTAR's 3.10 floor on Windows and macOS (ADR-0548 addendum) and the windowless-subprocess guard reads names (ADR-0549) · tests and CI only · v1.0.301
+
+- **Same branch and pull request** (`claude/amazing-cori-snuepf`, #739), built in a separate worktree while the
+  local suite ran on the first commit. `4f849f5b`: the job becomes a matrix (`ubuntu-latest`, `windows-latest`,
+  `macos-latest`), bash on all three, the `--version` step through the harness's Python; the end-to-end helper
+  decodes the child's console with `errors="replace"` (red first: a cp1252 console — what a Windows Python writes to
+  a redirected stdout — gave `UnicodeDecodeError: … byte 0x97` on the banner's "—"; both end-to-end tests pass under
+  it after). Its run 46809875961: Linux green; **macOS green** (`macos-26-arm64`, CPython **3.10.11** — the last
+  macOS build `actions/python-versions` has, as python.org's installers stop at 3.10.11 — `10 passed in 9.82s`);
+  **Windows red in `actions/checkout`: "Filename too long"** on three ADR names (0473, 0518, 0533) — no Windows job
+  could ever check this repository out. The next commit reuses `installer-smoke.yml`'s fix (`git config --system
+  core.longpaths true` before checkout, Windows only).
+- **ADR-0549:** the windowless guard resolves call targets through `ast_reach.Names` and judges its class (the five
+  `subprocess` spawners and `asyncio`'s two must pass `creationflags` and `stdin`; `os.system`, `os.popen`,
+  `os.spawn*`, `subprocess.getoutput` / `getstatusoutput` are offenders wherever they appear). Red first: the old
+  guard named 0 of 10 unsafe spellings, the new one 10 of 10; 4 safe look-alikes named by neither; the tree's 12
+  spawns unchanged, none an offender; the matcher reverted in a scratch copy: 9 failed, 6 passed (the nine only
+  names can see).
+- **Not done here, said so to the operator:** the third task, `net_guard`'s transitive-dependency gap — a change to
+  shipped code (a version bump, the wheel and nine installers) that belongs in its own pull request and session.
+
 ## 2026-12-02 — The schedule import path, hardened (ADR-0550), and the license metadata a PEP 639 SPDX expression (ADR-0551) · v1.0.302
 
 - **Branch** `claude/happy-dirac-ni70ma` from `main` @ `78685917` (#737). Find the pull request by that branch
@@ -20695,5 +20767,7 @@ commit, not a rebase. The resolution:
 - **Queued, not done** (cards): the same UTF-16 bypass in `reports/pptx_read.py` and `reports/xlsx_read.py`
   (with a mark too; reachable from POLARIS's risk-register upload) — both are `LODESTAR.pyz` members and #738
   rebuilds the archive.
-- **UNVERIFIED:** Windows (installer-smoke's new check is the verdict there), macOS, expat other than 2.6.1 /
-  2.9.0, heap dumps turned on by the environment.
+- **UNVERIFIED:** macOS, expat other than 2.6.1 / 2.9.0, heap dumps turned on by the environment, the wait after
+  a kill on Windows. **Windows, measured by CI** (installer-smoke on `f88d9771`): CI's installer-smoke on `f88d9771` MEASURED the Windows half on windows-latest: the deployed module under `venv\Lib\site-packages` found `D:\a\_temp\SFOneFile\tools\mpxj`, converted `Hard_File.mpp` (142 tasks, Java 21) and left no MPXJ copy in `%TEMP%` after a refusal (the private folder removed after the JVM exited); the Linux leg did the same on Python 3.14 / Java 25.
+- **Re-merged `origin/main` @ `7b05064a`** (#739: ADR-0547–0549, tests/CI/docs only) — the four state documents
+  merged by their conventions; no `src` overlap, so the wheel and installers stand.

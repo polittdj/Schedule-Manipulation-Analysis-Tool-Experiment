@@ -201,10 +201,9 @@ was reported as "MPXJ runner failed to start: Command [the whole argv] timed out
 
 ## UNVERIFIED
 
-- **Windows**: the `venv\Lib\site-packages` rule, the private directory's removal after a kill (file locks), the
-  JVM's `cwd` and `-Djava.io.tmpdir` there, and the premise that any user may create a folder at `C:\`. The new
-  installer-smoke check makes the discovery half a CI verdict on windows-latest, and the conversion half too
-  when the image provides Java 17+ (`JAVA_HOME_21_X64` / `JAVA_HOME_17_X64`); otherwise it warns.
+- **Windows — measured since by CI, not here:** CI's installer-smoke on `f88d9771` MEASURED the Windows half on windows-latest: the deployed module under `venv\Lib\site-packages` found `D:\a\_temp\SFOneFile\tools\mpxj`, converted `Hard_File.mpp` (142 tasks, Java 21) and left no MPXJ copy in `%TEMP%` after a refusal (the private folder removed after the JVM exited); the Linux leg did the same on Python 3.14 / Java 25. Still UNVERIFIED there: the private directory's
+  removal after a KILL (file locks; the wait after the kill is untested) and the premise that any user may create a
+  folder at `C:\`.
 - **macOS**, and expat versions other than 2.6.1 and 2.9.0.
 - POSIX: a converter whose jars are symlinks to folders outside it is judged by the targets' own owners and
   modes, not by the folders above the targets.
