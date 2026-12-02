@@ -8,10 +8,10 @@ No file under `src/` is edited by this stage.
 - Branch `claude/lodestar-app-updates-q4xos3`, HEAD at start `ed7420fc` (S0b's last commit).
 - Earlier attempt at THIS stage: none (`git log --oneline --grep "LODESTAR 2.3 S0c"` empty;
   no `build23/S0c.md` in the scratchpad before this file).
-- End: Wed Dec  2 00:56 UTC 2026. STATUS: done. The last commit that changes an instrument is `47915385`; this
+- End: Wed Dec  2 00:52 UTC 2026. STATUS: done. The last commit that changes an instrument is `47915385`; this
   file is committed after it. Commits of the stage: `d3294641`, `66f2735d`, `ad707064`, `b8c813fa`, `7d539b09`,
-  `1099c283`, `ff5f9cec`, `a969cb82`, `0a8f969c` (these notes, first), `47915385`, `b415b095` (notes) and the
-  one that carries these notes as they stand.
+  `1099c283`, `ff5f9cec`, `a969cb82`, `0a8f969c` (these notes, first), `47915385`, `b415b095` and `8649c2b3`
+  (notes) and the one that carries these notes as they stand.
 - READ FIRST: the HAND-OVER (the eight skip lines; WHO OWES WHAT), DISPUTE 1 and OPEN FOR THE LEAD.
 
 ## Log (appended as each result lands)
@@ -321,7 +321,7 @@ No file under `src/` is edited by this stage.
   stage, a line naming no stage, a stage nobody planned, a gate that is ONLY its skip line (deleting it leaves a
   function with no body), a `pytest.mark.skip` instead of a line, a line too long for one line - 6 red by
   `test_each_layout_stage_has_one_skip_line_and_deleting_it_leaves_a_module_that_compiles` (17 s). 88 in all.
-- 00:48-00:55 READ, because it landed while this stage was closing (QC-2): the lead's `15b50872` .. `b758b110`
+- 00:48-00:51 READ, because it landed while this stage was closing (QC-2): the lead's `15b50872` .. `b758b110`
   (the gate between stages, `gate.py`; the contract's new paragraph on what a BUILDER declares). This stage is
   role O; what the gate will see of it: 0 tests removed or renamed; S0b's `test_the_planners_ladder_is_the_contracts`
   was skipped by its own line and is skipped by the S2b gate; 436 tests are BORN skipped behind the eight lines.
