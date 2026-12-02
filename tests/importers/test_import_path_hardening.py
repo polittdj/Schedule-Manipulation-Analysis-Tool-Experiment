@@ -891,6 +891,104 @@ def test_a_linked_java_is_judged_and_run_where_it_really_is(
         assert f"{real.parent} (" in cap.reason and "can be changed by another user" in cap.reason
 
 
+# --- 2d. every link on the way, judged (ADR-0550's amendment, C6) ------------------------------
+
+
+def _through_a_link(tmp_path: Path, mode: int) -> tuple[Path, Path]:
+    """``<T>/safe`` (the operator's, 0755) holds the jar; ``<T>/srv`` holds a LINK ``l`` to it, and
+    ``srv`` gets ``mode``. Returns ``(srv, the path through it)``: ``<T>/srv/l/extra.jar``."""
+    safe = tmp_path / "safe"
+    safe.mkdir()
+    (safe / "extra.jar").write_bytes(b"PK\x05\x06")
+    srv = tmp_path / "srv"
+    srv.mkdir()
+    (srv / "l").symlink_to(safe)
+    safe.chmod(0o755)
+    srv.chmod(mode)
+    return srv, srv / "l" / "extra.jar"
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("mode", "available"),
+    [(0o777, False), (0o755, True), (0o1777, True)],
+    ids=["world-writable", "the operator's own", "sticky"],
+)
+def test_a_jar_reached_through_a_link_in_another_users_folder_is_refused(
+    mode: int, available: bool, checkout_converter: Path, tmp_path: Path
+) -> None:
+    """C6: ``lib/extra.jar`` is a link to ``<T>/srv/l/extra.jar``, where ``l`` is ITSELF a link kept
+    in ``<T>/srv``. The real path (in the operator's own folder) is safe, but whoever can write
+    ``<T>/srv`` can swap ``l`` and so the jar the JVM opens (proven with the kernel: another uid
+    replaced such a link). Every link met on the way is judged — its folder with every folder above
+    it. The twins: the operator's own folder, or a sticky one holding the operator's link. Seen red
+    on ``f0d8a2bf`` (available: the folder of the link in between was never judged)."""
+    srv, through = _through_a_link(tmp_path, mode)
+    (checkout_converter / "lib" / "extra.jar").symlink_to(through)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is available
+    if not available:
+        assert f"{srv} (" in cap.reason and "can be changed by another user" in cap.reason
+
+
+@posix_only
+@pytest.mark.parametrize(("mode", "available"), [(0o777, False), (0o755, True)])
+def test_a_pinned_converter_reached_through_a_link_is_judged_on_the_way(
+    mode: int, available: bool, checkout_converter: Path, tmp_path: Path, monkeypatch: Any
+) -> None:
+    """C6: ``SF_MPXJ_HOME`` names a link to the converter, kept in a folder of its own. The class
+    path is built from the PINNED path, so the folder holding that link decides what the JVM loads:
+    judged, refused by name when another user can write it. Seen red on ``f0d8a2bf``."""
+    pins = tmp_path / "pins"
+    pins.mkdir()
+    (pins / "mpxj").symlink_to(checkout_converter)
+    pins.chmod(mode)
+    monkeypatch.setenv("SF_MPXJ_HOME", str(pins / "mpxj"))
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is available
+    if not available:
+        assert f"{pins} (" in cap.reason
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or os.geteuid() != 0, reason="giving a link to another uid needs root"
+)
+def test_a_link_another_user_owns_is_refused_even_in_a_sticky_folder(
+    checkout_converter: Path, tmp_path: Path
+) -> None:
+    """C6: in a sticky folder the OWNER of an entry may replace it — so a link there that another
+    user owns is theirs to repoint. Refused by name; the twin (the same link, the operator's) is
+    the sticky case of the first C6 test. Seen red on ``f0d8a2bf``."""
+    _srv, through = _through_a_link(tmp_path, 0o1777)
+    os.lchown(through.parent, 4242, -1)  # <T>/srv/l, the link in between
+    (checkout_converter / "lib" / "extra.jar").symlink_to(through)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and f"{through.parent} (" in cap.reason
+
+
+@posix_only
+def test_links_are_followed_as_the_kernel_follows_them(tmp_path: Path) -> None:
+    """The walk behind C6, against a chain whose answer is known by construction: a RELATIVE link
+    (``a/l1 -> ../b/l2``), an ABSOLUTE one (``b/l2 -> <T>/c/l3``), a relative one through ``..``
+    (``c/l3 -> ../d/../safe``) — met in that order, each once; and the kernel's own resolution
+    (``realpath``) lands where the chain says. A walk that resolved a relative target from the wrong
+    folder would miss ``b/l2`` and ``c/l3``. Seen red on ``f0d8a2bf`` (no such walk)."""
+    for name in ("a", "b", "c", "d", "safe"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "safe" / "x.jar").write_bytes(b"PK")
+    (tmp_path / "a" / "l1").symlink_to("../b/l2")
+    (tmp_path / "b" / "l2").symlink_to(tmp_path / "c" / "l3")
+    (tmp_path / "c" / "l3").symlink_to("../d/../safe")
+    path = tmp_path / "a" / "l1" / "x.jar"
+    assert os.path.realpath(path) == os.path.realpath(tmp_path / "safe" / "x.jar")
+    real = Path(os.path.realpath(tmp_path))
+    assert mpp_mpxj._links_on_the_way(path) == [
+        real / "a" / "l1",
+        real / "b" / "l2",
+        real / "c" / "l3",
+    ]
+
+
 # --- 3 + 4. the JVM: where it writes, what it says --------------------------------------------
 
 #: A fake JVM that does what the vendored MPXJ was MEASURED doing (strace, ADR-0550): it copies its

@@ -279,15 +279,25 @@ the program judged without its folders) each caught by a narrow, named set; the 
 `/usr/bin/java` now fakes it with a real stand-in file the test owns: a judged lookup that names nothing
 is refused, so the string made those tests depend on the machine running the suite.
 
+**C6 — every link on the way, judged (the operator's third request, the same day: "judge every link on the
+converter's path").** Proven first: a jar that is a link to `<T>/srv/l/a.jar`, where `<T>/srv` is world-writable
+(not sticky) and `l` is itself a LINK to a folder the operator owns, resolves to a safe real path — and the
+judgment never judged `<T>/srv`, the folder holding the link in between; another uid really did swap `l` (kernel
+proof, on a copy), and the product AND LODESTAR's bridge called it trusted. Now `_links_on_the_way` resolves each
+path as the kernel does (component by component, each link's target in its turn, relative ones from their own
+folder, `..` physical, at most 40 links), and `_first_changeable` judges every link it meets — its OWNER (another
+user's link may be replaced by them, in a sticky folder too; a link's own mode means nothing) and its folder with
+every folder above it — before the real path. It covers the converter's files, a pinned `SF_MPXJ_HOME` reached
+through a link (the class path is built from the pinned path), and the Java runtime. Proven: 4 new tests red on
+`f0d8a2bf` (a jar through a link in a world-writable folder; a pinned converter through one; a link another uid
+owns in a sticky folder — root-only, it skips where the suite is not root; the walk itself against a chain with
+relative, absolute and `..` links whose answer is known by construction), their 3 twins green; four mutants (links
+never walked; a link's folder not judged; its owner not judged; a relative target read from the root) each caught
+by a narrow, named set; the kernel-proven tree refused. LODESTAR's bridge carries the same walk in #738 (one
+design; a test holding the two identical can land once both are on `main`).
+
 **What it still does not do — said, not hidden:**
 
-- **C6 — a link resolved THROUGH another link (proven, OPEN; the operator's ruling: document now, fix the product and
-  LODESTAR's bridge together, with one design).** A jar that is a link to `<T>/srv/l/a.jar`, where `<T>/srv` is
-  world-writable (not sticky) and `l` is itself a LINK to a folder the operator owns: the judgment resolves the jar
-  to its real path (in the operator's folder, whose chain is safe) and never judges `<T>/srv`, the folder that holds
-  the intermediate link — and another uid really did swap `l` (kernel proof, on a copy). Both this module and the
-  bridge call it trusted. It needs hand-made links; the installer and checkout layouts have none. The fix: judge the
-  folder of every link met while resolving each path (the bridge's open AV2-01 is the same class).
 - **A directory service that does not enumerate its accounts** (SSSD's default) hides a primary-group
   sharer from `getpwall()` — UNVERIFIED, as in the bridge.
 - **macOS:** `/usr/bin/java` is a launcher stub that picks a JDK when it runs; the stub is judged, the JDK it
