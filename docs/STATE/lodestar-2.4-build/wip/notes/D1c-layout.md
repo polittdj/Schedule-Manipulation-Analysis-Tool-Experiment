@@ -5,13 +5,13 @@ Worktree S/wt-dates (branch wip/dates-2-4). Pristine S/wt-pristine. S = the scra
 Scratch: S/build/D1c-layout/ (probes, logs).
 
 ## Status
-- [in progress] step 0: read CONTRACT, STAGE-RULES, D1-attack, D1b-P1, D1b-P2, D1-L, D1-O, D1-R, D1-measure (done reading notes)
+- [done] steps 0-9 (see below). Nothing in progress.
 
 ## G20 FIELD NAME (05:03Z, date -u) — AGREED with D1c-paint's proposal (D1c-paint.md, 05:06Z)
     date_runs: bool = False   # top-level, on BOTH Layout and CompareLayout (asdict -> JSON key "date_runs")
 Set by the two build functions to onepager.DATE_RUNS at build time (True with the switch on, False off).
 Listed in ADDED_2_4 (appended LAST, after start_w / finish_w), so a switch-off digest strips it.
-Status: being built now by D1c-layout; this heading will say "LANDED" with the hash once it is in the file.
+Status: LANDED (05:31Z; onepager.py final sha256 cdd3368dcff0a99c, onepager_compare.py 79ac8474d7c2abc6).
 
 ## Step 1 — my own census instrument (05:05-05:12Z): build/D1c-layout/census.py
 `PYTHONPATH=<tree>/src [CENSUS_TESTS=<tests dir>] python -B census.py <tree> on|off <out.json> plex,arial,carlito`
@@ -149,3 +149,56 @@ both slides'), its proof is that test.
   inside=False -> a line of its own. (The module's own 3.10 replay test is green in green-2.log.)
 - STATICS: ruff check + ruff format --check on my 5 files clean; bandit -q on the two modules exit 0;
   `python -m mypy src/` (strict, the worktree's 190 files as they stand) Success.
+
+## Step 8 — the browser census, once, at the end (06:12-06:21Z; one browser at a time)
+- GREEN on the worktree (my final onepager.py cdd3368d / onepager_compare.py 79ac8474; D1c-paint's final
+  painters): `PYTHONPATH=wt-dates/src pytest tests/web/test_onepager_page_space_browser.py
+  tests/lodestar/test_lodestar_page_space_browser.py -k no_painted_slide_of_the_population` -> `6 passed,
+  77 deselected in 385.95s`: POLARIS2 [timeline-shipped] [timeline-arial] [compare-shipped]
+  [compare-arial], LODESTAR [timeline] [compare] (census-browser.log).
+- RED CONTROL (06:18-06:21Z): the same Arial cases with PYTHONPATH=build/D1c-layout/src-before (the
+  worktree's src with ONLY my two modules as found — `diff -rq` names exactly onepager.py and
+  onepager_compare.py): `2 failed` — [timeline-arial] 3 faults (238 'COMMUNICATIONS' 5.3 vs 9.0,
+  251 4.8 vs 5.0, 282 4.8 ...), [compare-arial] 2 (084 6.1 vs 6.2, 253 6.9 vs 7.4) = P2-F1 exactly
+  (census-browser-red.log). The name's air is what turns them green.
+
+## Step 9 — final run of my test files (06:21-06:25Z) and the end state
+- `LODESTAR_PRISTINE_SRC=wt-pristine/src LODESTAR_PYTHON310=/root/.local/bin/python3.10 PYTHONPATH=wt-dates/src
+  pytest tests/reports/test_onepager_date_runs.py tests/reports/test_onepager_label_ghost.py
+  tests/reports/test_onepager_window.py` -> `140 passed in 217.84s`, no skip (final-own.log).
+- `ruff check .` (whole tree) All checks passed; `ruff format --check .` 1454 files already formatted.
+- END hashes (sha256[:16]): onepager.py cdd3368dcff0a99c, onepager_compare.py 79ac8474d7c2abc6,
+  test_onepager_date_runs.py f777cb3f230929e9, test_onepager_label_ghost.py c1190f5e86ddfa7c,
+  test_onepager_window.py 8848ec82b4287cec (hashes-end.txt). lodestar/LODESTAR.pyz NOT rebuilt.
+
+## MEASURED (build/D1/measure.py + compare.py, the whole seeded population; built-d1c-2.json)
+| | 2.2 (base) | D1 as L built it | D1c (now) |
+|---|---|---|---|
+| rows in all | 16,813 | 16,612 | 16,637 (Timeline 7,649, Compare 8,988) |
+| median / mean label size | 8.72 / 9.03 pt | 9.14 / 9.22 | 9.14 / 9.22 |
+| slides at the 14-pt cap / below 5.0 pt / at EMERGENCY | 195 / 126 / 64 | 210 / 121 / 65 | 209 / 122 / 65 |
+| slides with rows left off / rows left off | 36 / 682 | 37 / 678 | 37 / 678 |
+| bars with three runs / G2 | — / — | 12,158 / 1,025 | 12,158 / 1,025 |
+L -> D1c: rows +25 (Timeline +11, Compare +14) on 28 slides (25 grew, 3 shrank); label smaller on 10 slides
+(worst -0.66 pt), larger on none; rows left off unchanged; first-fit unchanged otherwise.
+G2 PLACEMENT (ruling 5; census.py): Timeline 363 = left 332 / right 26 / own line 5 (inside 0, as before);
+Compare 662 = left 252 / right 263 / own line 147 / inside 0 (was 146 + 1 inside: compare-161 'Safety').
+WHOSE NAME (oracle re-boxed): plex 0, carlito 0, arial 1 (timeline-056 item 0: a MILESTONE's 2.2 label,
+flagged on PRISTINE too); every F5 / P2-F1 witness gone. Browser census 6 / 6 green (POLARIS2 shipped +
+Arial, LODESTAR), Arial red on src-before.
+
+## STAGE D1c-layout — WHOLE (06:25Z, date -u): DONE. Nothing in progress. Nothing committed (the lead commits).
+FILES CHANGED: src/schedule_forensics/reports/onepager.py, src/schedule_forensics/reports/onepager_compare.py,
+tests/reports/test_onepager_date_runs.py, tests/reports/test_onepager_window.py,
+tests/reports/test_onepager_label_ghost.py.
+DEVIATIONS: (1) ADDED_2_4 = 11 names with a named split (ADDED_2_4_ITEMS, ADDED_2_4_SLIDE) and
+date_runs_on(); (2) the NAME'S AIR is an extent rule beyond "first-fit unchanged" (as DATE_AIR was): its
+cost above; in a ghost's gap the ghost is held LABEL_GAP + 1 + air off where that exceeds max(GHOST_CLEAR,
+pt); (3) the label_ghost witness families now use a zero-air name ("lift tilt lift tilt"); (4) my module's
+checker holds a 1-pt whose-name margin beyond an outside date (Plex + Helvetica, same-row shapes) —
+stricter than the oracle's "not nearer".
+UNVERIFIED: real Calibri / PowerPoint / Acrobat (the air is computed over LABEL_FACES = Plex + Helvetica;
+Carlito census by PIL without kerning: 0; the browser's shipped face here is Carlito: green); the PDF
+export's own whose count under the oracle's semantics (not parsed by me); windowed slides (hand-built
+tests only); a neighbour on ANOTHER row at the name's height (the oracle census finds none; my checker
+counts same-row shapes only).

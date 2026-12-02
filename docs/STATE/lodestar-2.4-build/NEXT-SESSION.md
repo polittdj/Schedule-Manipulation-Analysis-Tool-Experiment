@@ -37,7 +37,9 @@ section below is older than the branch's last commit, the commits are the truth:
   census, windowless and archive tests — 258 passed; whole-tree ruff and format clean.
 - **Stage D1 (dates at the bar) — in the WORKTREE only** (`<scratchpad>/wt-dates`, branch `wip/dates-2-4`; the
   patch above is its copy in the branch). Layout + oracle + reconcile + both painter stages done and attacked.
-  Stage D1c was RUNNING at the last update (workflow `wf_0ab4f5c1-bfa`, notes `D1c-layout.md`, `D1c-paint.md`,
+  Stage D1c: BOTH FIXERS FINISHED by 06:35Z and their work is in the patch (refreshed then); its independent
+  re-check (`D1c-verify.md`) was still running when session 1 handed off — read its notes if they landed in
+  `wip/notes/`, otherwise RE-RUN that re-check before the merge. Stage D1c was launched (workflow `wf_0ab4f5c1-bfa`, notes `D1c-layout.md`, `D1c-paint.md`,
   `D1c-verify.md`): ruling 5's fallback (never inside a bar), names kept by their own item (the Arial census cases),
   G19 contrast ink, G20 switch = whole slide, four tests the attack found red.
 - If the scratchpad is gone (new container), the worktree is gone too: recreate it from `main` @ `78685917` and
