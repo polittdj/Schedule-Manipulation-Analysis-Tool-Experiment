@@ -78,9 +78,21 @@ Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff again
   on both); a root link in a STICKY 0777 folder is accepted by C6 and the kernel denies the swap (G22's reading). The
   lead re-ran the four decisive cells: same verdicts. UNVERIFIED: the JDK's own `lib/` (C5 judges the `java` program's
   path, not its libraries — the documented "keep Java safe" limit); Windows / macOS; `/proc` hidepid (moot: no JVM).
-- **Running at this commit (read-only workflow; recorded next):** G15–G17 reconciled with the product's now-shared
-  judgment (session 2's list — the operator's kickoff did not name it): pair the two modules' judgment functions, list
-  every behavioural difference, a skeptic per difference outside the three stated on purpose.
+- **G15–G17 reconciled with #741's product judgment** (session 2's list; the operator's kickoff did not name it). A
+  read-only workflow paired the 17 judgment functions of `lodestar/mpp_bridge.py` and `importers/mpp_mpxj.py` (2
+  byte-identical: the C6 walk and the Java globs), listed 15 behavioural differences, and sent a skeptic to each one
+  outside the three stated on purpose. The three stated ones hold in code (the group rule: the RUNNING user's private
+  group in the product, the judged place's OWNER's in the bridge — they split only on root-owned places for a non-root
+  operator, neither opening a hole; the bridge passes over a refused UNPINNED Java and tries the next, the product names
+  the one its order found; no `java -version` in the product's probe). **The bridge needs no change.** Two contract
+  sentences overclaimed and are corrected in `CONTRACT.md` (G16: an unpinned Java is passed over, not named; G22: the
+  bridge judges and runs the Java's REAL path, so no link is walked for it). **Five PRODUCT holes** survived their
+  skeptics — places where `importers/mpp_mpxj.py` starts a JVM on something it never judged, each already refused or
+  judged-and-run-as-one-path by the bridge: D6 a converter path containing `:` (the JVM splits the class path into an
+  unjudged entry), D7 `lib` a link to a target absent at probe time, D8 a pinned `<link>/..` judged physically and run
+  lexically, D9 the same for a Java pin, D15 a relative `SF_MPXJ_HOME` re-resolved at command time; plus D3 (a set but
+  unusable `SF_JAVA` silently ignored). The lead re-ran D6, D7 and D8: confirmed. **Out of this unit's scope: filed as
+  a separate task** ("Harden the product's .mpp converter judgment", for its own pull request and ADR).
 
 **Next, in order (session 3's list; it replaces the lists below where they differ):**
 

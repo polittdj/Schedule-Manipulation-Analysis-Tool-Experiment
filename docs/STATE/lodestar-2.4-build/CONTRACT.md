@@ -101,7 +101,9 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
 - **G16** (lead, from the stage-A attack, V-02) the converter and a portable Java are looked for ONLY where the
   operator put them: the environment pins, beside `LODESTAR.pyz` (`mpxj`, `tools/mpxj`, `jre`), the repository
   checkout the archive sits in, and POLARIS²'s install. No walk up through arbitrary parent folders; on POSIX a
-  found converter or Java in a folder another user can write is refused by name.
+  found converter or Java in a folder another user can write is refused by name. (Wording corrected by session 3, from the
+  code: a found converter and a PINNED Java are refused by name; an UNPINNED Java another user can change is passed
+  over — never run — and named only when no later candidate passes.)
 - **G17** (lead, from the stage-A attack, V-01) a LODESTAR stopped mid-conversion: SIGTERM leaves no folder and no
   converter; a hard kill (SIGKILL, a closed Windows console) leaves the private folder until the next conversion or
   start, which sweeps it. The README says so.
@@ -128,7 +130,11 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   link met while resolving a path the JVM may load — the converter's files and folders, a pinned converter, the Java
   — is judged before the real path: its OWNER (another user's link may be replaced by them, in a sticky folder too;
   a link's own mode means nothing) and its folder with every folder above it (`_open_to_others`, as above). The walk
-  (`_links_on_the_way`) is the product's own text (#741, ADR-0550's amendment C6): one design in two modules.
+  (`_links_on_the_way`) is the product's own text (#741, ADR-0550's amendment C6): one design in two modules. (Wording
+  corrected by session 3, from the code: for the converter and a pinned converter the walk runs as written; for the
+  JAVA the bridge resolves the path first and judges and RUNS that real path, so no link is met and none can be
+  swapped — the product, which judges the Java as found, walks its links instead. Neither runs a Java it did not
+  judge. The walk's text is held identical by `test_the_walk_behind_c6_is_one_text_in_the_product_and_the_bridge`.)
 
 ## Design
 
