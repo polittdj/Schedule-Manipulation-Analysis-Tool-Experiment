@@ -569,6 +569,12 @@ def build(
         deck["slides"].append(slide)
     if links:
         _draw_links(deck)
+        for slide in deck["slides"]:
+            if slide["links"]:  # ruling 11: a slide that draws a link says so in its legend
+                said = [(e["kind"], e["label"], e["color"]) for e in slide["legend"]]
+                at = next(i for i, (kind, _label, _c) in enumerate(said) if kind == "lane")
+                said.insert(at, ("link", "Logic link (finish-to-start)", -1))
+                slide["legend"] = _legend(said)
     if log:
         deck["slides"].append(_log_slide(n, n, deck))
     del deck["_plan"]
