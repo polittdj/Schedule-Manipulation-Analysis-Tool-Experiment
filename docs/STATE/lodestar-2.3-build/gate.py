@@ -9,6 +9,9 @@ every test with the last gate the ledger accepted. It names, each as a PROBLEM:
     newly skipped   ran at the last gate, skipped or xfailed now (a red is never "fixed" so)
     gone            a test of the last gate that no longer exists, in a file the stage did not
                     declare as changed (the five instrument files are role O's and exempt)
+    not declared    a file under ``tests/`` (or a ``conftest.py``, or the pytest configuration)
+                    added, changed or deleted since the last accepted gate that the stage did
+                    not declare - so that every edit of a test is on a list a reviewer reads
     statics         ruff, ruff format, mypy, bandit, node --check, check_instruments.py, an
                     uncommitted or unpushed tree
     chunk           a pytest process that did not end as a test run ends
@@ -27,7 +30,8 @@ verdict with no problem is accepted by itself. FILE is JSON, the stage's own dec
 
     {"owed": [{"test": "<node id, or a prefix ending in *, or a test file>", "by": "S3a",
                "why": "..."}],
-     "changed_files": [{"file": "tests/...", "why": "..."}]}
+     "changed_files": [{"file": "tests/... (every test or configuration file touched)",
+                        "why": "..."}]}
 
 Standard library, git and the repository's own tools only. Deleted at close-out with this
 directory.
@@ -178,6 +182,22 @@ def statics(root: Path, work: Path) -> dict[str, int]:
     return codes
 
 
+CONFIG = ("pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg")
+
+
+def touched(root: Path, since: str) -> list[str]:
+    """The test and pytest-configuration files that differ between ``since`` and HEAD."""
+    code, text = run(["git", "diff", "--name-only", since, "HEAD"], root)
+    if code:
+        return [f"(git diff {since} HEAD failed: {text[:120]})"]
+    names = [line.strip() for line in text.splitlines() if line.strip()]
+    return sorted(
+        name
+        for name in names
+        if name.startswith("tests/") or name in CONFIG or name.endswith("conftest.py")
+    )
+
+
 def matches(pattern: str, test: str) -> bool:
     """Whether a declared entry (a node id, a prefix ending in ``*``, or a file) names ``test``."""
     if pattern.endswith("*"):
@@ -254,6 +274,7 @@ def accept(
     declared: dict,
     why: str,
     final: bool = False,
+    head: str = "",
 ) -> None:
     """Make this gate the one the next is compared with."""
     state = load(ledger / "state.json", {"accepted": [], "known_red": {}, "owed": []})
@@ -273,6 +294,7 @@ def accept(
     state["known_red"] = {t: w for t, w in state["known_red"].items() if now.get(t) == "F"}
     state["owed"] = keep
     state["accepted"].append(gate)
+    state["head"] = head or state.get("head", "")
     ledger.mkdir(parents=True, exist_ok=True)
     (ledger / "state.json").write_text(json.dumps(state, indent=1) + "\n", encoding="utf-8")
     rows = "".join(f"{verdict}\t{test}\n" for test, verdict in sorted(now.items()))
@@ -289,12 +311,16 @@ def do_run(args: argparse.Namespace) -> int:
         (work / "declared.json").write_text(Path(args.declare).read_text(encoding="utf-8"))
     declared = load(work / "declared.json", {})
     assert isinstance(declared, dict)  # nosec B101
-    head = "no-git" if args.no_statics else run(["git", "rev-parse", "HEAD"], root)[1]
+    in_git = (root / ".git").exists()
+    head = run(["git", "rev-parse", "HEAD"], root)[1] if in_git else "no-git"
     plan = load(work / "plan.json", None)
     if plan is None:
         files = population(root)
         chunks = [files[i : i + CHUNK] for i in range(0, len(files), CHUNK)]
         plan = {"head": head, "files": files, "chunks": chunks}
+        last = load(ledger / "state.json", {})
+        since = last.get("head") if isinstance(last, dict) else None
+        plan["touched"] = touched(root, since) if in_git and since else []
         if not args.no_statics:
             plan["statics"] = statics(root, work)
         (work / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
@@ -351,7 +377,10 @@ def do_run(args: argparse.Namespace) -> int:
     found = judge(now, before, state, declared, stage, args.final)
     if problems:  # a chunk that did not run leaves its tests "gone": say the cause only
         found["gone"] = []
-    for kind in ("new_red", "owed_due", "newly_skipped", "gone", "owed_by_no_later_stage"):
+    told = {entry["file"] for entry in declared.get("changed_files", [])}
+    found["not_declared"] = [f for f in plan.get("touched", []) if f not in told | set(INSTRUMENTS)]
+    kinds = ("new_red", "owed_due", "newly_skipped", "gone", "owed_by_no_later_stage")
+    for kind in (*kinds, "not_declared"):
         problems += [f"{kind.replace('_', ' ')}: {test}" for test in found[kind]]
     for name, code in plan.get("statics", {}).items():
         if code:
@@ -379,7 +408,7 @@ def do_run(args: argparse.Namespace) -> int:
     ledger.mkdir(parents=True, exist_ok=True)
     (ledger / f"{args.gate}.json").write_text(json.dumps(verdict, indent=1) + "\n")
     if not problems:
-        accept(ledger, args.gate, stage, now, declared, "no problem", args.final)
+        accept(ledger, args.gate, stage, now, declared, "no problem", args.final, head)
     brief = {k: v for k, v in verdict.items() if k not in ("appeared", "declared", "failing")}
     brief["appeared"] = len(found["appeared"])
     print(json.dumps(brief, indent=1))
@@ -397,7 +426,16 @@ def do_accept(args: argparse.Namespace) -> int:
         print(f"no verdict or no results for gate {args.gate}: run it again")
         return 2
     final = bool(verdict.get("final"))
-    accept(ledger, args.gate, verdict["stage"], results, verdict["declared"], args.why, final)
+    accept(
+        ledger,
+        args.gate,
+        verdict["stage"],
+        results,
+        verdict["declared"],
+        args.why,
+        final,
+        verdict["head"] if verdict["head"] != "no-git" else "",
+    )
     verdict["accepted"], verdict["accepted_why"] = True, args.why
     (ledger / f"{args.gate}.json").write_text(json.dumps(verdict, indent=1) + "\n")
     print(f"accepted {args.gate}: {args.why}")

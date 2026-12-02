@@ -1146,8 +1146,10 @@ not proved).
   so after every builder stage a fresh agent runs the SAME population of test files on the COMMITTED tree
   (every `tests/**/test_*.py` whose text names the One-Pager, LODESTAR, the deck or PDF writer, the record
   or an instrument — 78 files on 2026-12-02) and compares every test with the last accepted gate. A builder
-  therefore DECLARES in its result: (a) `changed_test_files` — every test file in which it removed, renamed
-  or re-aimed a test, with the contract paragraph that changes what the test pinned; (b) `owed_reds` —
+  therefore DECLARES in its result: (a) `changed_test_files` — EVERY file under `tests/` (and any
+  `conftest.py` or pytest configuration) it added, changed or deleted, with why; for a test removed, renamed
+  or re-aimed, the contract paragraph that changes what the test pinned (the gate names any such file left
+  off the list, so every edit of a test is on a list the reviewers read); (b) `owed_reds` —
   every test it turned red that a LATER stage's work turns green again (a painter that does not draw a new
   field yet; the archive lockstep until S8b), with that stage's id and how it knows. Anything else red,
   newly skipped or gone is the stage's own, fixed before the next stage starts. A red is never "fixed" by a
