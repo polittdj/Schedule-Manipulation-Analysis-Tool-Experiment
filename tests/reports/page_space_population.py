@@ -609,6 +609,16 @@ FILE_NAME_CAP = 120
 #: A swimlane name's line in the WIDEST name column, in points at any size: the column ends
 #: 210, begins 14, the text starts 7 in, its cell ends 1 short and the wrap 2 inside that.
 NAME_ROOM = 186.0
+#: Per ``years`` case, the pages on which EVERY year band holds its own label (a year label is
+#: 20 pt of 7-pt type): there every year is labelled; on the other page — and on both for a
+#: case not listed — a middle band is narrower than its label, and ruling 6's tier labels
+#: every k-th year. Measured by the page-space module's proof of the family.
+YEARS_THAT_FIT: dict[tuple[str, int], tuple[str, ...]] = {
+    ("timeline", 40): ("16x9", "11x17"),
+    ("timeline", 44): ("11x17",),
+    ("compare", 38): ("11x17",),
+    ("compare", 40): ("11x17",),
+}
 #: What each appended family was added for — the claim its proof holds it to.
 ADDED_FOR: dict[str, str] = {
     "tall": "a swimlane of more rows than one slide holds at the floor pair: it must be SPLIT",
@@ -907,13 +917,7 @@ def _appended() -> list[Case]:
     case("timeline", "far-row", "plus-one-inside", sheet)
 
     # ── years: 40 (the contract's), 60 and 90 years of time scale, a row in every third year ──
-    for kind, years in (
-        ("timeline", 40),
-        ("timeline", 60),
-        ("timeline", 90),
-        ("compare", 40),
-        ("compare", 60),
-    ):
+    def years_case(kind: str, years: int) -> None:
         sheet = _Sheet(f"{kind} years {years}")
         first, last = dt.date(2026, 1, 1), dt.date(2026 + years, 1, 1) - _days(1)
         sheet.add("Program Reviews", "Authority to Proceed", first, first)
@@ -924,6 +928,15 @@ def _appended() -> list[Case]:
             sheet.add(lane, _task_name(sheet.rng, ()), when, min(end, last))
         sheet.add("Ground Segment", "Program Closeout", last, last)
         case(kind, "years", str(years), sheet, today=dt.date(2026 + years // 2, 6, 15))
+
+    for kind, years in (
+        ("timeline", 40),
+        ("timeline", 60),
+        ("timeline", 90),
+        ("compare", 40),
+        ("compare", 60),
+    ):
+        years_case(kind, years)
 
     # ── links: two small swimlanes with 45 (16:9) or 70 (11 x 17) stacked rows between them ──
     for kind, between in (("timeline", 45), ("timeline", 70), ("compare", 45)):
@@ -1007,6 +1020,12 @@ def _appended() -> list[Case]:
         sheet.scatter("Launch Site", 4, _T0, two)
         risk = ((lane, _worded(sheet.rng, ITEM_NAME_LIMIT), 12, "High", year + _days(60)),)
         case(kind, "limits", "words", sheet, risks=risk)
+
+    # ── years, added last (no ident above moves): year bands BETWEEN 18 and 20 pt on a 16:9
+    # slide — wider than the 18 pt LODESTAR 2.2 asks before it writes a year, narrower than
+    # the 20 pt the year takes: 2.2 writes every one of them on its neighbour ──
+    years_case("timeline", 44)
+    years_case("compare", 38)
     return out
 
 

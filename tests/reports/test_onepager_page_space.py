@@ -608,11 +608,12 @@ def test_the_far_row_cases_are_one_list_and_the_same_list_with_one_row_more(
 def test_a_years_case_has_a_time_scale_of_forty_years_or_more(
     appended_slides: dict[str, dict[str, Any]], case: pop.Case
 ) -> None:
-    """``years``: the scale is 40, 60 or 90 years of one band each. What a year label needs is
-    measured the oracle's way (7 pt, tracked): on a 16:9 Compare of 40 years — and on every
-    slide of 60 years or more, an 11 x 17 page too — a MIDDLE band is narrower than its own
-    label (ruling 6's tier); a 40-year Timeline, and a 40-year Compare on an 11 x 17 page,
-    hold every label, to within a point."""
+    """``years``: the scale is 38 to 90 years of one band each. What a year label needs is
+    measured the oracle's way (7 pt, tracked: 20 pt), and each case is held to the pages on
+    which it was built to fit (``pop.YEARS_THAT_FIT``): a 40-year Timeline holds every label
+    on both pages (by under a point on 16:9); 44 years, and a Compare of 38 or 40, only on an
+    11 x 17 page; 60 and 90 years on neither — there a MIDDLE band is narrower than its own
+    label (ruling 6's tier)."""
     lay = appended_slides[case.ident]
     years = int(case.traits[1])
     first, last = min(r[3] for r in case.rows), max(r[4] for r in case.rows)
@@ -626,15 +627,34 @@ def test_a_years_case_has_a_time_scale_of_forty_years_or_more(
     assert need == pytest.approx(20.0)
     middle = [b["x1"] - b["x0"] for b in bands[1:-1]]
     chart = lay["x1"] - lay["x0"]
-    on_11x17 = [w * (chart + WIDER) / chart for w in middle]
+    widths = {"16x9": middle, "11x17": [w * (chart + WIDER) / chart for w in middle]}
+    fit = tuple(page for page, wide in widths.items() if min(wide) >= need)
+    assert fit == pop.YEARS_THAT_FIT.get((case.kind, years), ()), (min(middle), need)
+    # where a case does not fit, EVERY middle band is narrower than its label (no mixture)
+    assert all(max(wide) < need for page, wide in widths.items() if page not in fit)
     if (case.kind, years) == ("timeline", 40):
-        assert need <= min(middle) < need + 1.0, "every year fits, by under a point"
-    else:
-        assert max(middle) < need, "a middle band narrower than its label, on 16:9"
-    if years == 40:
-        assert min(on_11x17) > need, "on an 11 x 17 page every one of the 40 labels fits"
-    else:
-        assert max(on_11x17) < need, "and on an 11 x 17 page as well"
+        assert min(middle) < need + 1.0, "every year fits a 16:9 Timeline by under a point"
+    if (case.kind, years) in (("timeline", 44), ("compare", 38)):
+        # the class LODESTAR 2.2 writes on its neighbour: wider than its 18 pt, under the label
+        assert oracle.YEAR_MIN_BAND < min(middle) <= max(middle) < need
+
+
+def test_the_years_cases_cover_every_way_a_year_band_meets_its_label() -> None:
+    """40 to 90 years on a Timeline and a Compare; a case that fits both pages, cases that
+    fit only the larger, cases that fit neither."""
+    cases = {(c.kind, int(c.traits[1])) for c in pop.appended("years")}
+    assert cases == {
+        ("timeline", 40),
+        ("timeline", 44),
+        ("timeline", 60),
+        ("timeline", 90),
+        ("compare", 38),
+        ("compare", 40),
+        ("compare", 60),
+    }
+    assert set(pop.YEARS_THAT_FIT) <= cases
+    fits = set(pop.YEARS_THAT_FIT.values())
+    assert fits == {("16x9", "11x17"), ("11x17",)} and cases - set(pop.YEARS_THAT_FIT)
 
 
 @pytest.mark.parametrize("case", pop.appended("links"), ids=lambda c: c.ident)

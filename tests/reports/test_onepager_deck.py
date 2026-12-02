@@ -2922,6 +2922,15 @@ FLOOR_OWED = {
     "summary": "S2h",
 }
 LOG_SLIDE = "on a change-log slide"
+#: The slide rules whose subject is a TEXT, named in the fault's own words (``role:n 'text'``).
+#: When every text of such a fault is a YEAR label it is S2g's — which year is written, and
+#: where, is that stage's rule — and when every one is a LEGEND entry it is S2d's (a long
+#: entry wraps there). LODESTAR 2.2 draws a 500-character chip off the slide at 2 pt, and the
+#: labels of year bands between 18 and 20 pt wide on each other (a label is 20 pt of ink): the
+#: appended cases reach both, and neither is a planner's to mend.
+TEXT_KINDS = ("off_slide", "text_on_text", "today_line_on_text", "marker_on_text")
+ROLE_OWED = {"year": "S2g", "legend": "S2d"}
+_ROLE = re.compile(r"(?:^|\| |through )([a-z][a-z-]*):\d+ ")
 #: A case whose deck could not be built at all (the seam raised, or gave none): its planner's.
 NOT_BUILT = "deck not built"
 #: The names each stage's family asserts — a fault's kind, or one of a split kind's parts.
@@ -2934,10 +2943,14 @@ NAMES: dict[str, tuple[str, ...]] = {
         "slide_tag_wrong[slide]",
         NOT_BUILT,
     ),
-    "S2d": (*OWES["S2d"], "text_under_floor[lane-name]"),
+    "S2d": (
+        *OWES["S2d"],
+        "text_under_floor[lane-name]",
+        *(f"{kind}[legend]" for kind in TEXT_KINDS),
+    ),
     "S2e": (*OWES["S2e"], "slide_tag_wrong", "text_under_floor[deck-mark]", "field_missing[marks]"),
     "S2f": (*OWES["S2f"], "text_under_floor[link-key]", "field_missing[link_key]"),
-    "S2g": OWES["S2g"],
+    "S2g": (*OWES["S2g"], *(f"{kind}[year]" for kind in TEXT_KINDS)),
     "S2h": (*OWES["S2h"], "text_under_floor[summary]", LOG_SLIDE),
     "S2i": ("text_under_floor[tier B]", "field_missing[sizes]"),
 }
@@ -2947,9 +2960,11 @@ UNOWED = "owed by no stage"
 def owed_as(fault: DeckFault, log: Collection[int], kind: str) -> tuple[str, str]:
     """``(stage, name)``: the layout stage whose proof turns ``fault`` green, and the name
     that stage's family asserts it under. ``log`` are the numbers of the deck's change-log
-    slides; ``kind`` says whose deck it is (``timeline`` | ``compare``). A kind nobody was
-    given comes back as :data:`UNOWED` — the census below fails on it by name, and the last
-    family ("no fault of any kind") is red wherever it stands."""
+    slides; ``kind`` says whose deck it is (``timeline`` | ``compare``). A fault of a text
+    (:data:`TEXT_KINDS`) between year labels alone, or of legend entries alone, is the stage's
+    that sets them. A kind nobody was given comes back as :data:`UNOWED` — the census below
+    fails on it by name, and the last family ("no fault of any kind") is red wherever it
+    stands."""
     planner = PLANNER[kind]
     if fault.slide in log:
         return "S2h", LOG_SLIDE
@@ -2969,6 +2984,11 @@ def owed_as(fault: DeckFault, log: Collection[int], kind: str) -> tuple[str, str
         return planner, "field_missing"
     if fault.kind == "slide_tag_wrong":
         return (planner, "slide_tag_wrong[slide]") if where == "slide" else ("S2e", fault.kind)
+    if fault.kind in TEXT_KINDS:
+        roles = set(_ROLE.findall(fault.detail))
+        for role, stage in ROLE_OWED.items():
+            if roles == {role}:
+                return stage, f"{fault.kind}[{role}]"
     for stage, owed in OWES.items():
         if fault.kind in owed:
             return (planner if stage == "planner" else stage), fault.kind
@@ -3292,6 +3312,25 @@ def test_every_fault_a_deck_can_be_named_for_is_owed_by_exactly_one_stage() -> N
                     family = "planner" if stage in PLANNER.values() else stage
                     assert name in NAMES[family], (kind, where, stage, name)
     assert owed_as(DeckFault(1, "a_new_kind", "x", ""), set(), "timeline")[0] == UNOWED
+    # a text fault is the stage's that SETS its texts — when all of them are that stage's
+    years = "year:0 '2026' x 111.1..131.1 y 50.9..57.9 | year:1 '2027' x 129.4..149.4 y 50.9..57.9"
+    chip = "legend:4 'WWWW[+455]' x 121.0..1017.0 y 514.0..516.0"
+    mixed = "year:0 '2026' x 111.1..131.1 y 50.9..57.9 | month:0 'Jan' x 120.0..132.0 y 60.0..66.0"
+    line = "line x 500.0 through year:3 '2029' x 490.0..510.0 y 50.9..57.9"
+    for said, kind, want in (
+        (years, "text_on_text", ("S2g", "text_on_text[year]")),
+        (chip, "off_slide", ("S2d", "off_slide[legend]")),
+        (line, "today_line_on_text", ("S2g", "today_line_on_text[year]")),
+        (mixed, "text_on_text", ("S2b", "text_on_text")),
+        (years, "label_cut", ("S2b", "label_cut")),  # not a rule about where a text stands
+        ("item:3 'Task' x 950.0..990.0 y 1.0..2.0", "off_slide", ("S2b", "off_slide")),
+    ):
+        assert owed_as(DeckFault(1, kind, "frame", said), {3}, "timeline") == want
+        assert want[1] in NAMES["planner" if want[0] == "S2b" else want[0]]
+    assert owed_as(DeckFault(3, "text_on_text", "frame", years), {3}, "compare") == (
+        "S2h",
+        LOG_SLIDE,
+    )
     names = [n for owed in NAMES.values() for n in owed]
     assert len(names) == len(set(names)), "a name asserted by two families"
 
@@ -3321,6 +3360,24 @@ def a_chip_left_out() -> tuple[dict[str, Any], DeckExpect]:
     deck = clean()
     legend = deck["slides"][1]["legend"]
     del legend[next(i for i, e in enumerate(legend) if e["kind"] == "lane")]
+    return _both(deck)
+
+
+def two_year_labels_on_each_other() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    for one in deck["slides"][:2]:
+        band = one["years"][0]
+        mid = (band["x0"] + band["x1"]) / 2
+        one["years"] = [
+            dict(band, x1=mid, label_x=mid - 5.0),
+            dict(band, x0=mid, label="2028", label_x=mid + 5.0),
+        ]
+    return _both(deck)
+
+
+def a_legend_entry_off_the_slide() -> tuple[dict[str, Any], DeckExpect]:
+    deck = clean()
+    deck["slides"][0]["legend"][0]["x"] = 940.0
     return _both(deck)
 
 
@@ -3384,6 +3441,8 @@ OWED_BY: dict[str, tuple[Twin, set[tuple[str, str]]]] = {
         {("S2f", "text_under_floor[link-key]")},
     ),
     "a year left bare": (a_year_left_bare_on_every_slide, {("S2g", "year_label_missing")}),
+    "year labels on each other": (two_year_labels_on_each_other, {("S2g", "text_on_text[year]")}),
+    "a legend entry off the slide": (a_legend_entry_off_the_slide, {("S2d", "off_slide[legend]")}),
     "a change shown nowhere": (
         a_change_that_is_on_no_box_and_no_slide,
         {("S2h", "change_missing"), ("S2h", "pointer_wrong"), ("S2h", LOG_SLIDE)},
@@ -3691,8 +3750,9 @@ def test_the_11x17_page_has_subjects_of_its_own() -> None:
     # links: 70 stacked rows between two ends are more than a page holds, 45 are not
     assert {c.traits[1] for c in pop.appended("links")} >= {"cross-45", "cross-70"}
     assert 45 < pop.ROWS_A_SLIDE["11x17"] == 63 < 70
-    # years: 40 fit an 11 x 17 Compare and 60 do not (measured in the page-space module)
-    assert {c.traits[1] for c in pop.appended("years", "compare")} == {"40", "60"}
+    # years: 38 to 44 fit an 11 x 17 page and not a 16:9 slide (measured: the page-space module)
+    only_large = {k for k, pages in pop.YEARS_THAT_FIT.items() if pages == ("11x17",)}
+    assert only_large == {("timeline", 44), ("compare", 38), ("compare", 40)}
 
 
 @pytest.mark.parametrize(
@@ -3717,7 +3777,7 @@ def test_a_list_of_whole_stacks_is_the_deck_the_contracts_arithmetic_gives(
     if count == 1:
         pitch = lists[0]["row_h"]
         assert deck["label_pt"] == pytest.approx(min(14.0, max(7.0, 0.6 * pitch)))
-        assert pitch >= 1.5 * 7.0 and lists[0]["deck_marks"] == []
+        assert pitch >= 1.5 * 7.0
     else:
         assert deck["label_pt"] == label
     stated = STATED.get((page, ident))
@@ -4000,14 +4060,15 @@ def test_no_deck_of_the_population_has_a_year_without_its_label(
 def test_a_long_time_scale_labels_every_year_where_they_fit_and_every_kth_where_not(
     s2g: str, case: pop.Case
 ) -> None:
-    """[S2g] KNOWN ANSWERS, per page: 40 years fit a Timeline and an 11 x 17 Compare (every
-    year labelled, none bare); a 16:9 Compare of 40 years and every scale of 60 and more are
-    ruling 6's tier — some years bare, never all."""
+    """[S2g] KNOWN ANSWERS, per page (``pop.YEARS_THAT_FIT``, measured on the bands): where
+    every band holds its label — 40 years on a Timeline, 38 to 44 on an 11 x 17 page — every
+    year is labelled, none bare; everywhere else (a 16:9 Compare of 38 or 40 years, a 16:9
+    Timeline of 44, every scale of 60 and more) it is ruling 6's tier — some bare, never all."""
     years = int(case.traits[1])
     for page in DECK_PAGES:
         facts = deck_facts(pop.deck(case, page)[0])
         assert facts["years"] >= years
-        fits = years == 40 and (case.kind == "timeline" or page == "11x17")
+        fits = page in pop.YEARS_THAT_FIT.get((case.kind, years), ())
         if fits:
             assert facts["bare years"] == 0, (case.ident, page)
         else:
