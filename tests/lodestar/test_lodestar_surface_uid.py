@@ -14,7 +14,8 @@ behaviour it describes:
   DUPLICATE NAME rows; the rows a full slide leaves off, in a warning of their own;
 * **"PowerPoint is unverified"** is gone from the program and its README: the operator verified
   a PowerPoint re-save on 2026-10-02, and the copy says who and when;
-* **the version** the program reports is 2.2.1 (2.2.0 until ADR-0546 re-packed the archive),
+* **the version** the program reports is 2.2.2 (2.2.0 until ADR-0546 re-packed the archive,
+  2.2.1 until ADR-0552 re-packed it again),
   and the README says what LODESTAR 2.1 does with a 2.2 export;
 * **what LibreOffice does to a deck is said BY VERSION** (ADR-0546): "LibreOffice's export keeps
   the record and drops the alt text" was the measurement of the one version measured when it
@@ -621,13 +622,16 @@ def test_mutation_a_moved_measurement_names_every_place_the_old_version_is_still
     assert all(len(runs) == 1 and "26.2 kept it" in runs[0] for runs in strays.values())
 
 
-def test_the_program_is_2_2_1_and_its_readme_says_what_2_1_does_with_its_exports() -> None:
+def test_the_program_is_2_2_2_and_its_readme_says_what_2_1_does_with_its_exports() -> None:
     # RE-DERIVED 2026-12-01 (ADR-0546; was 2.2.0, and the test's name said so): the archive's
     # bytes changed — the LibreOffice sentence — and two different files must not both answer
     # "LODESTAR 2.2.0" (the operator's ruling; every release that changed the archive moved it).
-    assert lodestar_shell.VERSION == "2.2.1"
+    # RE-DERIVED 2026-12-02 (ADR-0552; was 2.2.1): the bytes changed again — both readers' XML
+    # guard moved into the parser — so the number moved again, by the same ruling.
+    assert lodestar_shell.VERSION == "2.2.2"
     readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
-    assert "Version 2.2.1." in readme and "2.2.0" not in readme and "2.1.0" not in readme
+    assert "Version 2.2.2." in readme
+    assert all(old not in readme for old in ("2.2.1", "2.2.0", "2.1.0"))
     # the note the data stage asked for: what a 2.1 program does with a 2.2 export
     assert "**Opening a 2.2 export in LODESTAR 2.1.**" in readme
     assert "2.1 opens a 2.2 Excel export of a Unique-ID list as an **empty slide**" in readme

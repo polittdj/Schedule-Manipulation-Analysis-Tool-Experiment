@@ -462,6 +462,31 @@ those fixed defects in earlier "closed" fixes:
 * **Measure the comment before committing it.** The new build floor's comment said "measured" before the two
   venvs ran; 77.0.1 then built the SPDX license and 76.1.0 refused it. Write the claim after the run, not before.
 
+### 2026-12-02 (b) — A guard on BYTES does not guard a parser that reads CHARACTERS; my memory of pyexpat was wrong, a linter's autofix would have been a bug, and the ADR number moved twice before the first commit (ADR-0552)
+
+* **Put the refusal where the parser decides.** `b"<!DOCTYPE" in data` guarded the bytes; expat decodes
+  UTF-16 by itself (a BOM, or `<` beside a NUL), so every UTF-16 part walked past the guard and expanded its
+  entity. The same test refused a comment that only spelled the word. expat's own `StartDoctypeDeclHandler`
+  fires after decoding and before the first declaration — the one place the decision is the parser's.
+* **Measure the library; do not recall it.** I "knew" a raising pyexpat handler only clears the handlers and
+  lets expat run to the end of the buffer. A 40 MB tail timed on four Pythons said it stops at byte 12. Had I
+  built on the recollection, the plan would have kept a byte pre-test the task explicitly ruled out.
+* **A linter's suggested fix is a claim too.** Ruff's SIM118 read `el.keys()` as a dict's and proposed
+  `for key in el` — which iterates an Element's CHILDREN. Reading the suggestion caught it; applying it would
+  have passed the linter and broken the readers.
+* **`pytest.raises(match=)` is `re.search`.** A mutant that relabelled the refusal as "malformed …: <the old
+  message>" still matched, because the new message QUOTED the old one. Anchor every message you mean to pin.
+* **A spy sees only the seam it patches.** The `TreeBuilder` spy can watch the new reader; `ET.fromstring`
+  builds inside C, so on the old code the refusal's NAME had to carry the red. Say which code the spy can see,
+  in its docstring.
+* **The deck reader reads no namespaced attribute, so its own tests could not see a name-spelling regression**
+  — only the corpus test against `ET.fromstring` went red. An equivalence test is not redundant with
+  behaviour tests when the behaviour under test is narrower than the parser.
+* **Three parallel sessions claimed ADR-0547.** The task named it for the MSPDI session; #739 opened with 0547,
+  0548 and 0549 while this session was working, then #741 with 0550 and 0551 minutes before this one pushed
+  its ADR: the number moved three times. Read the open pull requests' `docs/adr/` files IMMEDIATELY
+  before numbering — and push early, so the next session sees the number taken.
+
 ### 2026-12-02 — The case held and the class did not: a census pinned "unchanged" under the reported spellings found five more transport sites under its own docstring's words, one of them with no primitive in its text (ADR-0547, ADR-0548)
 
 * **"Confirm the pinned set is unchanged" was a hypothesis, and it was true of the CASE.** Resolving names instead

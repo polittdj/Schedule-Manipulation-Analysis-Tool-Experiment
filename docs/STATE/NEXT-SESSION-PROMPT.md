@@ -26,7 +26,7 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A tenth pull request beside the campaign (2026-12-02, ADR-0550 + ADR-0551 — the schedule import path hardened; the license metadata an SPDX expression)
+## An eleventh pull request beside the campaign (2026-12-02, ADR-0550 + ADR-0551 — the schedule import path hardened; the license metadata an SPDX expression)
 
 The pull request from `claude/happy-dirac-ni70ma` (draft — the OPERATOR merges) closes four Law 1 findings of #738's
 attack agents in `importers/mspdi.py` and `importers/mpp_mpxj.py`, and moves `project.license` to
@@ -42,9 +42,26 @@ installers rebuilt; LODESTAR not touched. `HANDOFF.md` has the figures. What a f
 - **Queued, not done:** the same UTF-16 bypass in `reports/pptx_read.py` / `reports/xlsx_read.py` (with a mark
   too) — `LODESTAR.pyz` members; fix after #738 or inside it.
 
-## An eighth pull request beside the campaign (2026-12-01 (c), pull request #737 — the interop gate restores what it re-saves; tests only, no new ADR) — MERGED
+## A tenth pull request beside the campaign (2026-12-02 (b), ADR-0552 — the readers' DTD guard is the parser's; LODESTAR 2.2.2 · v1.0.303)
 
-Merged 2026-12-01 18:58:02Z as `78685917` (tree `164fd2da`, identical to its head `73e85d77`); `main`'s CI #2064 green.
+A draft pull request from `claude/laughing-galileo-l1qboq` (the OPERATOR merges) moves the DTD refusal of
+`reports/xlsx_read.py` and `reports/pptx_read.py` out of a byte test (`b"<!DOCTYPE" in data`, which every
+UTF-16 part walked past) and into expat's own document-type callback, and makes an encoding expat cannot use a
+named refusal instead of a raw `LookupError` / `ValueError`. `HANDOFF.md` has the figures. `main` expects ADR
+**0552**, **1.0.303** and LODESTAR **2.2.2** after it. Three things a fresh session must know:
+
+- **The two `_parse_xml` are TWINS on purpose** (ADR-0552 decision 4: no new LODESTAR member while #738 and
+  #739 edit `tests/lodestar/test_lodestar_pyz.py`). A change to one is a change to both;
+  `tests/reports/test_xml_part_parser_corpus.py` runs both against `ET.fromstring`. Folding them with
+  `reports/schedule_read.py`'s and `importers/mspdi.py`'s guards into one module is the open follow-up.
+- **Three sessions overlap it.** #738 rebuilds the same archive and moves the same `VERSION` line; #739 (ADR-0547–0549) is
+  MERGED and merged into this branch; #741 (the MSPDI hardening, ADR-0550–0551, v1.0.302)
+  keeps the keyword test these readers drop, and moves `pyproject.toml` and the installers too. Whichever merges second merges
+  `main`, rebuilds (`python tools/lodestar/build_lodestar.py`; the wheel and nine installers) and renumbers.
+- **The installer build refuses a shallow clone's graft boundary** (DoD 117). The true last touch of
+  `tools/mpxj` on 2026-12-02 was `163d1942030851cae63bbf6cb50e8ed37795bb5a` (the commits API, `path=tools/mpxj`);
+  `git fetch --depth=1 origin <sha>`, then `SF_MPXJ_REF=<sha> python tools/installer/build_installers.py …` —
+  the build verifies the tree.
 
 ## A ninth pull request beside the campaign (2026-12-02, ADR-0547, ADR-0548 and ADR-0549 — the guards pull request 738's attack agent reported, the 3.10 floor on three systems, the windowless guard by name; tests and CI only)
 
@@ -626,5 +643,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0551. Version
-1.0.302. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0552. Version
+1.0.303. Schema 2.17.0.

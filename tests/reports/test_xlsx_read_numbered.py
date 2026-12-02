@@ -19,10 +19,23 @@ import.
 from __future__ import annotations
 
 import io
+import xml.etree.ElementTree as ET
 import zipfile
+from collections.abc import Callable
 
 import pytest
 
+from reports.xml_part_attacks import (
+    EXPANDED,
+    FORMS,
+    SPELLED,
+    UNUSABLE_ENCODINGS,
+    SpyBuilder,
+    declaration,
+    dtd,
+    laughs_dtd,
+    spy_on_tree_builders,
+)
 from schedule_forensics.reports import xlsx_read
 from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx, read_xlsx_numbered
 from web.onepager_twin import TWIN_ROWS, twin_xlsx
@@ -150,3 +163,121 @@ def test_both_readers_refuse_a_dtd_bearing_part(reader: object) -> None:
         )
     with pytest.raises(XlsxError, match="DTD"):
         reader(buf.getvalue())  # type: ignore[operator]
+
+
+# ── the DTD guard is the PARSER's, in every encoding it reads (ADR-0552) ───────────────────────
+#
+# Red first, 2026-12-02, ``main`` @ 78685917: every UTF-16 form of the DTD part was READ — its
+# entity became the sheet's name — while both UTF-8 forms were refused; the CDATA and comment
+# parts were refused for a keyword that declared nothing; the three unusable encodings escaped
+# both readers as a raw ``LookupError`` / ``ValueError`` (which the SRA routes do not catch).
+
+_READERS = pytest.mark.parametrize(
+    "reader", [read_xlsx, read_xlsx_numbered], ids=["plain", "numbered"]
+)
+_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_ROW = f'<row r="1"><c r="A1" t="inlineStr">{_is("x")}</c></row>'
+
+
+def _workbook(sheet_name: str, doctype: str = "") -> str:
+    """An ``xl/workbook.xml`` body (no XML declaration) naming one sheet, as ``_book`` lays out."""
+    return (
+        f'{doctype}<workbook xmlns="{_MAIN}" xmlns:r="{_REL}"><sheets>'
+        f'<sheet name="{sheet_name}" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    )
+
+
+def _with_part(blob: bytes, name: str, data: bytes) -> bytes:
+    """The package ``blob`` with member ``name`` replaced by ``data`` — bytes, as a drop hands
+    them (``writestr`` of a ``str`` would re-encode the part as UTF-8)."""
+    buf = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(blob)) as src,
+        zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as dst,
+    ):
+        for member in src.namelist():
+            dst.writestr(member, data if member == name else src.read(member))
+    return buf.getvalue()
+
+
+@_READERS
+@pytest.mark.parametrize("form", list(FORMS))
+def test_a_dtd_part_is_refused_by_name_in_every_encoding_expat_reads(
+    reader: Callable[[bytes], object], form: str
+) -> None:
+    blob = _with_part(
+        _book(_ROW), "xl/workbook.xml", FORMS[form](_workbook("&e;", dtd("workbook")))
+    )
+    with pytest.raises(XlsxError, match=r"^xlsx part with a DTD or entity declaration is rejected"):
+        reader(blob)
+
+
+@_READERS
+@pytest.mark.parametrize("form", list(FORMS))
+def test_the_same_part_without_a_declaration_is_read_in_every_encoding(
+    reader: Callable[[bytes], object], form: str
+) -> None:
+    """The twin of the refusal: a UTF-16 workbook part is still READ, and reads exactly as its
+    UTF-8 form does — the guard refuses a document type, never an encoding."""
+    as_utf8 = reader(_with_part(_book(_ROW), "xl/workbook.xml", _workbook("Plain").encode()))
+    got = reader(_with_part(_book(_ROW), "xl/workbook.xml", FORMS[form](_workbook("Plain"))))
+    assert got == as_utf8
+    assert list(got) == ["Plain"]  # type: ignore[call-overload]
+
+
+@_READERS
+@pytest.mark.parametrize("where", ["cdata in a cell", "comment in the workbook"])
+def test_a_cdata_section_or_comment_that_only_spells_the_keywords_is_read(
+    reader: Callable[[bytes], dict[str, list[object]]], where: str
+) -> None:
+    if where == "cdata in a cell":
+        sheet = (
+            f'<row r="1"><c r="A1" t="inlineStr"><is><t><![CDATA[{SPELLED}]]></t></is></c></row>'
+        )
+        blob = _book(sheet)
+        expected = SPELLED
+    else:
+        commented = _workbook("List").replace("<sheets>", f"<!-- {SPELLED} --><sheets>")
+        blob = _with_part(_book(_ROW), "xl/workbook.xml", commented.encode())
+        expected = "x"
+    (row,) = reader(blob)["List"]
+    cells = row[1] if isinstance(row, tuple) else row
+    assert cells == [expected]
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+def test_a_billion_laughs_part_is_refused_before_anything_reaches_the_tree_builder(
+    form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The refusal fires at the document type's START, before its first declaration: the
+    builder the reader made for the part saw no call at all — no element, no text."""
+    built: list[SpyBuilder] = []
+    monkeypatch.setattr(ET, "TreeBuilder", spy_on_tree_builders(built))
+    part = FORMS[form](f'{laughs_dtd("sst")}<sst xmlns="{_MAIN}"><si><t>&lol9;</t></si></sst>')
+    with pytest.raises(XlsxError, match=r"^xlsx part with a DTD or entity declaration is rejected"):
+        xlsx_read._parse_xml(part)
+    assert len(built) <= 1
+    assert [spy.calls for spy in built if spy.calls] == []
+
+
+@_READERS
+@pytest.mark.parametrize("encoding", UNUSABLE_ENCODINGS)
+def test_a_part_in_an_encoding_expat_cannot_use_is_refused_by_name(
+    reader: Callable[[bytes], object], encoding: str
+) -> None:
+    """Not a raw ``LookupError`` / ``ValueError``: both SRA import routes catch ``XlsxError``
+    alone, so before ADR-0552 a 200-byte workbook declaring one of these was a server error."""
+    part = (declaration(encoding) + _workbook("Plain")).encode()
+    with pytest.raises(XlsxError, match=r"^malformed xlsx XML part: "):
+        reader(_with_part(_book(_ROW), "xl/workbook.xml", part))
+
+
+def test_mutation_without_the_doctype_hook_a_utf16_dtd_part_is_read_and_expanded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The hook IS the guard: with ``_refuse_doctype`` a no-op, the UTF-16 DTD part above is read
+    and its entity becomes the sheet's name — so the refusal test goes red by name without it.
+    (``monkeypatch`` fails on a missing name, so a renamed hook cannot leave this twin vacuous.)"""
+    monkeypatch.setattr(xlsx_read, "_refuse_doctype", lambda *_args: None)
+    part = FORMS["utf-16-le with BOM"](_workbook("&e;", dtd("workbook")))
+    assert list(read_xlsx(_with_part(_book(_ROW), "xl/workbook.xml", part))) == [EXPANDED]

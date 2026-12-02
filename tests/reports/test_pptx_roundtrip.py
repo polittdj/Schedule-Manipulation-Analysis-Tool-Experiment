@@ -29,6 +29,17 @@ from pathlib import Path
 
 import pytest
 
+from reports.xml_part_attacks import (
+    EXPANDED,
+    FORMS,
+    SPELLED,
+    UNUSABLE_ENCODINGS,
+    SpyBuilder,
+    declaration,
+    dtd,
+    laughs_dtd,
+    spy_on_tree_builders,
+)
 from schedule_forensics.reports import pptx, pptx_read
 from schedule_forensics.reports.onepager import Layout, OnePagerDoc, OnePagerItem, build_layout
 from schedule_forensics.reports.onepager_compare import (
@@ -627,6 +638,122 @@ def test_mutation_an_unhardened_parser_would_read_the_dtd_part(
     got = read_pptx(_rezip(_carrier(_timeline()), _with_dtd))
     assert got.payload == _PAYLOAD
     assert got.notes == ()
+
+
+# The DTD guard is the PARSER's, in every encoding it reads (ADR-0552). Red first, 2026-12-02,
+# ``main`` @ 78685917: every UTF-16 form of a DTD part was READ — the record came back, or the
+# slide's items did — while both UTF-8 forms were refused; the CDATA and comment parts were
+# refused for a keyword that declared nothing, losing the record or the items; and the
+# unusable encodings escaped ``read_pptx`` as a raw ``LookupError`` / ``ValueError``, from a
+# reader whose contract is never to raise on the bytes a drop hands it.
+
+_CUSTOM, _SLIDE = "customXml/item1.xml", "ppt/slides/slide1.xml"
+_ROOTS = {_CUSTOM: "lodestar", _SLIDE: "p:sld"}
+_DECLARATION_RE = re.compile(rb"^<\?xml[^>]*\?>\s*")
+
+
+def _reencoded(part: str, form: str, doctype: str = "") -> Callable[[str, bytes], bytes | None]:
+    """A ``_rezip`` edit: ``part`` without its XML declaration, ``doctype`` before its root, all
+    written in ``form`` (which writes the declaration its bytes need, or none)."""
+
+    def edit(name: str, blob: bytes) -> bytes | None:
+        if name != part:
+            return blob
+        return FORMS[form](doctype + _DECLARATION_RE.sub(b"", blob).decode("utf-8"))
+
+    return edit
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("part", [_CUSTOM, _SLIDE])
+def test_a_dtd_part_is_refused_by_name_in_every_encoding_expat_reads(part: str, form: str) -> None:
+    whole = read_pptx(_carrier(_timeline()))
+    got = read_pptx(_rezip(_carrier(_timeline()), _reencoded(part, form, dtd(_ROOTS[part]))))
+    assert any(
+        n.startswith(f"{part}: a part with a DTD or entity declaration is rejected")
+        for n in got.notes
+    ), got.notes
+    if part == _CUSTOM:  # the record is refused; the slide's alt text still reads
+        assert (got.payload, got.items) == (None, whole.items)
+    else:  # the slide is refused; the record still reads
+        assert (got.payload, got.settings, got.items) == (whole.payload, None, [])
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("part", [_CUSTOM, _SLIDE])
+def test_the_same_part_without_a_declaration_is_read_in_every_encoding(
+    part: str, form: str
+) -> None:
+    """The twin of the refusal: a UTF-16 part is still READ, and the deck reads exactly as the
+    deck as written — the guard refuses a document type, never an encoding."""
+    data = _carrier(_timeline())
+    assert read_pptx(_rezip(data, _reencoded(part, form))) == read_pptx(data)
+
+
+@pytest.mark.parametrize("where", ["comment in the record's part", "cdata in the slide"])
+def test_a_cdata_section_or_comment_that_only_spells_the_keywords_is_read(where: str) -> None:
+    data = _carrier(_timeline())
+    part, old, new = (
+        (_CUSTOM, b"?>", f"?><!-- {SPELLED} -->")
+        if where == "comment in the record's part"
+        else (_SLIDE, b"<a:t>", f"<a:t><![CDATA[{SPELLED}]]>")
+    )
+    assert old in _part(data, part)
+
+    def edit(name: str, blob: bytes) -> bytes | None:
+        return blob.replace(old, new.encode(), 1) if name == part else blob
+
+    assert read_pptx(_rezip(data, edit)) == read_pptx(data)
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+def test_a_billion_laughs_part_is_refused_before_anything_reaches_the_tree_builder(
+    form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The refusal fires at the document type's START, before its first declaration: the
+    builder the reader made for the part saw no call at all — no element, no text."""
+    built: list[SpyBuilder] = []
+    monkeypatch.setattr(ET, "TreeBuilder", spy_on_tree_builders(built))
+    part = FORMS[form](f'{laughs_dtd("lodestar")}<lodestar xmlns="{_NS}">&lol9;</lodestar>')
+    with pytest.raises(
+        pptx_read.PptxReadError, match=r"^a part with a DTD or entity declaration is rejected"
+    ):
+        pptx_read._parse_xml(part)
+    assert len(built) <= 1
+    assert [spy.calls for spy in built if spy.calls] == []
+
+
+@pytest.mark.parametrize("encoding", UNUSABLE_ENCODINGS)
+def test_a_part_in_an_encoding_expat_cannot_use_is_a_named_note_never_an_exception(
+    encoding: str,
+) -> None:
+    def edit(name: str, blob: bytes) -> bytes | None:
+        if name != _CUSTOM:
+            return blob
+        return declaration(encoding).encode() + _DECLARATION_RE.sub(b"", blob)
+
+    got = read_pptx(_rezip(_carrier(_timeline()), edit))
+    assert (got.payload, got.items, got.problem) == (None, _TIMELINE_ITEMS, "")
+    assert any(n.startswith(f"{_CUSTOM}: malformed XML part") for n in got.notes), got.notes
+
+
+def test_mutation_without_the_doctype_hook_a_utf16_dtd_part_is_read_and_expanded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The hook IS the guard: with ``_refuse_doctype`` a no-op, a UTF-16 record part that
+    declares an entity is read, and the record the reader hands back is the ENTITY's text —
+    so the refusal tests above go red by name without it. (``monkeypatch`` fails on a missing
+    name, so a renamed hook cannot leave this twin vacuous.)"""
+    monkeypatch.setattr(pptx_read, "_refuse_doctype", lambda *_args: None)
+
+    def edit(name: str, blob: bytes) -> bytes | None:
+        if name != _CUSTOM:
+            return blob
+        body = f'{dtd("lodestar")}<lodestar xmlns="{_NS}" format="1">&e;</lodestar>'
+        return FORMS["utf-16-be with BOM"](body)
+
+    got = read_pptx(_rezip(_carrier(_timeline()), edit))
+    assert (got.payload, got.notes) == (EXPANDED.encode(), ())
 
 
 def test_the_decompression_budget_ends_the_read_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
