@@ -19,6 +19,7 @@ recomputed at every gate: a new test file joins by itself and a deleted one is s
     python gate.py run <gate id> [--stage S2b] [--declare FILE] [--budget SECONDS] [--final]
     python gate.py accept <gate id> --why "..."     (the LEAD only: take a gate with problems)
     python gate.py show [<gate id>]
+    python gate.py files                            (the population; writes nothing)
 
 ``run`` is resumable: it runs the chunks not yet run, stops before starting another once the
 budget is spent (it prints ``MORE``) and prints the verdict and ``DONE`` when all have run. A
@@ -413,7 +414,7 @@ def do_show(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("verb", choices=("run", "accept", "show"))
+    parser.add_argument("verb", choices=("run", "accept", "show", "files"))
     parser.add_argument("gate", nargs="?", default="")
     parser.add_argument("--stage", default="")
     parser.add_argument("--declare", default="")
@@ -427,6 +428,9 @@ def main() -> int:
     args = parser.parse_args()
     if args.verb == "show":
         return do_show(args)
+    if args.verb == "files":  # the population, for a stage to run by itself (no ledger written)
+        print("\n".join(population(Path(args.root).resolve())))
+        return 0
     if not args.gate or (args.verb == "accept" and not args.why):
         parser.error("a gate id is required (and --why to accept)")
     return do_run(args) if args.verb == "run" else do_accept(args)
