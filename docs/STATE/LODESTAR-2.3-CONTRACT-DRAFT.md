@@ -1120,6 +1120,59 @@ the rulings above). What follows is the lead's, for the O stage AFTER S0-fix (S0
     wrong-typed field is NAMED, not raised), V0-19 (ruling 23) and V0-21 (no bound read from the layout's own
     word without a cap; a slide with no year band is a fault).
 
+**Rulings after the attack on the lead's own plan for the layout stages (2026-12-02, 03:00Z).** Two agents
+attacked the gate and the layout workflow before either ran (QC-3): 48 findings, both fell as written
+(`lodestar-2.3-build/GATE-V2-SPEC.md` rebuilds the gate). What the attack changes in the CONTRACT:
+
+27. *The old one-slide path is FROZEN until its removal.* The defaults above already say it — "kept BESIDE
+    the deck path, untouched and green, until every consumer has moved" — and other sentences pulled the
+    other way ("`FLOORS` become …", "R2 everywhere"). Read them so: from S1a until the stage that removes
+    it, the 648 first population lists through the OLD seams (`onepager_layout`,
+    `onepager_compare_layout`) keep 2.2's answer field for field; an added field is not a change. Every rule
+    2.3 adds — the floor pair, R2, the names, the legend, the year labels, the boxes, the raise — lives in
+    the DECK path; a helper both paths share takes a parameter whose default is 2.2's behaviour. The gate
+    MEASURES it at every stage (`frozen648.py`). So a 2.2 test that turns red before the removal is the
+    stage's own defect, never "owed": the only reds a stage may owe without the lead's word are the archive
+    lockstep (S8b), the installers (S10) and the state-doc pins (S9). How a ONE-slide deck differs from
+    2.2's slide is stated by each stage as a MEASURED count with the cases named (the counts above — R2's
+    36, the year labels' 8 — are testimony); the gate reports the number at every stage.
+28. *S2b is cut in three.* **S2b** the planner and the Timeline deck; S2c the Compare deck (S2b's names, its
+    hook and its budget restated for the Compare; ruling 10's test for the Compare is S2c's); **S2j** the
+    refusal — ruling 4 at the intake of both programs and at a restore (`restore_export`), nothing loaded in
+    a refused slot — a lowering of a limit being an arbiter's edit of the population's two constants with
+    the lead's word; **S2m** the measurements (role V: it edits nothing) — the FULL population at both pages
+    and both kinds, the minimal-count sweep at the largest stride that fits ninety minutes, ruling 21's
+    stability and bound — where a rule broken is a finding that stops the run for the lead. Order: S2b, S2c,
+    S2j, S2m, then S2d … S2h. S0d owes the instruments for it: the refusal family behind its own switch
+    ("deleted by S2j …"), tests through LODESTAR's own session and through a restore (V0-14), and a stride
+    value for `LODESTAR_DECK_SWEEP`.
+29. *Who owns what in the layout stages.* Every S2x builder owns the three layout modules —
+    `reports/onepager.py`, `reports/onepager_compare.py`, `reports/onepager_links.py` — and beyond them only
+    what its row names: S2b and S2c the one thin seam function each (and its own cache slot — never the old
+    seam's: one product test calls both seams on one session and gets a layout from one and a deck from the
+    other); S2g `year_label_box` in `reports/pptx.py` and its caller in `reports/pdf.py`; S2j the intake's
+    and the restore's refusal. The walls stay: the instruments, the five painters, the page bodies, the
+    exports, the web surface beyond those named functions. The gate names a file touched outside them.
+30. *S2g and the exporters' year-label box.* For every label 2.2 could place (inside its own band) the box
+    `year_label_box` returns is 2.2's, so a slide drawn as 2.2 drew it still exports byte-equal; only a label
+    that leaves its band (the outward rule) takes `label_x` ± half the label, never a negative width. Both
+    layouts state `today_y0` (ruling 15: a stuck MIDDLE band exists on a Compare — compare-A19-years-38).
+31. *S2i is not in the first run of the layout stages.* The raise needs "the exporters' footer row sized by
+    the layout", and the footer — the source line, the read-me, the foot marking — has no field, no rule and
+    no input today (its text is composed by the caller and handed to the exporter). The lead owes a ruling
+    on the footer zone's fields and on who supplies its text; then an O stage **S2o** (R4 reads the field;
+    S2i's switch split in two — tier B, and "no fault of any kind" with the unfiltered sweep, so that a HELD
+    2.3 can still throw the second); then S2i, whose commits form one range that can be reverted whole if
+    the lead rules HOLD; then the review of the layout. The first run ends at S2h.
+32. *How a stage reports* (the workflow's rules, binding on every stage from S0d on): its declarations live
+    in a committed file, `lodestar-2.3-build/declared/<stage>.json`, kept as it works (the gate reads the
+    file; nothing is re-typed); a DISPUTE travels with status "done" — the stage finishes and commits
+    everything the dispute does not touch — never with "blocked"; an open item names the STAGE it blocks,
+    and the run stops before that stage; an arbiter says whether its verdict LOOSENS a rule, and a loosening
+    stops the run for the lead before anything builds on it.
+33. *`Deck.links` and `Deck.notes`* are not read by the oracle (Field contract). S0d states in the Field
+    contract what each carries, or that it is an empty list until S4b; a builder does not invent their rows.
+
 **The defaults taken from the measurement all stand**, with one addition — the planner's budget: S2b
 measures the exhaustive ladder first. It stays exhaustive when the largest population list is planned in
 0.5 s or less at each page in this container; otherwise a pruned search is allowed ONLY together with a
@@ -1162,6 +1215,8 @@ not proved).
   *Changed 2026-12-02 (ruling 25):* S5b1 runs BEFORE S5a and re-points the population off the one-slide seam.
 - **Two more O stages** (2026-12-02): **S0d** after S0-fix (rulings 23 and 26, and whatever S0-fix returns
   open), then a re-review of what S0-fix and S0d changed, BEFORE S1a; **S3o** at the head of B3 (ruling 24).
+- **The order of the layout stages** (2026-12-02, rulings 28 and 31): S1a, S1b, S2a, S2b, S2c, S2j, S2m,
+  S2d, S2e, S2f, S2g, S2h — the first run; then the footer ruling, S2o, S2i, and the review of the layout.
 - **Notes** are written to the scratch directory while a stage works and COPIED to
   `docs/STATE/lodestar-2.3-build/<stage>.md` at every checkpoint commit; that directory is deleted at
   close-out with this file.
