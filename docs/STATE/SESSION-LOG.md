@@ -20721,6 +20721,57 @@ commit, not a rebase. The resolution:
 - **Not done here, said so to the operator:** the third task, `net_guard`'s transitive-dependency gap — a change to
   shipped code (a version bump, the wheel and nine installers) that belongs in its own pull request and session.
 
+## 2026-12-02 — The schedule import path, hardened (ADR-0550), and the license metadata a PEP 639 SPDX expression (ADR-0551) · v1.0.302
+
+- **Branch** `claude/happy-dirac-ni70ma` from `main` @ `78685917` (#737). Find the pull request by that branch
+  name. **Recorded for the last session (read through the API):** #737 squash-merged 2026-12-01 18:58:02Z as
+  `78685917`, tree `164fd2da` identical to its head `73e85d77`; `main`'s CI #2064 (46720873372) **success**;
+  #2062 (46691343237) and installer-smoke #860 for `aaea250e` **success**.
+- **The task (operator, 2026-12-02):** four Law 1 findings of LODESTAR 2.4's attack agents (#738), out of that
+  PR's scope — the MSPDI DTD/entity check bypassed by UTF-16 without a byte-order mark; the converter search
+  walking every enclosing folder; MPXJ's working copy in the system temp folder (testimony); an undecodable
+  byte in the JVM's output (testimony). Reproduce each red, fix each with a test red on the unfixed code, write
+  an ADR. **Mid-session the operator added:** move `project.license` to an SPDX string (a task this session had
+  queued after seeing setuptools' deprecation on the wheel build).
+- **Measured on a pristine worktree of `main` before any edit** (Python 3.13.18 / expat 2.9.0; 3.11.18 and
+  3.12.3 / expat 2.6.1; OpenJDK 21.0.13; MPXJ 16.2.0): (1) both UTF-16 no-mark encodings, on the text, file and
+  upload routes, returned `project_title == "EXPANDED BY THE ENTITY"`; an external entity is never fetched; a
+  bomb is stopped only by expat's amplification limit (~147 ms). (2) A planted `tools/mpxj` above the install
+  was chosen in Windows-venv, POSIX-venv and checkout layouts, and a compiled marker class there RAN with the
+  schedule's path. (3) strace: `/tmp/mpxj<n>.dat`, a byte copy (size and SHA-256 equal), left on a refused
+  corrupt OLE2 file (one-shot AND batch) and on a timeout kill; `_JAVA_OPTIONS` outranks `-Djava.io.tmpdir`, the
+  other two option variables do not; a crashing JVM writes `hs_err_pid*.log` (the schedule's path) into its
+  working directory. (4) `UnicodeDecodeError` escaped `parse_mpp`; the batch reader thread died — the web
+  upload loop catches it as a `ValueError` (scoped: `parse_mpp`'s contract, not a crash).
+- **The brief's "verified" red control is on #738's branch, not `main`.** Handled by composing with #738.
+- **Changed:** `importers/mspdi.py` (`_parse_document`: the keyword test, then expat's document-type callback;
+  an unencodable `str` is `ImporterError`); `importers/mpp_mpxj.py` (documented layouts only, an undocumented
+  converter refused, POSIX writability with sticky and user-private-group rules, a private `java.io.tmpdir` and
+  `cwd` for both JVMs, absolute argv, `_JAVA_OPTIONS` refusal, replacement decoding with a binary batch pipe,
+  the timeout message); `tests/importers/test_import_path_hardening.py` (91), `tests/test_packaging_license.py`
+  (2); three test files re-aimed (`cmd[5]` → `cmd[-1]`, the argv pin, the deployed-layout fixture's
+  `pyvenv.cfg`); `tools/installer/check_deployed_mpp.py` + both one-file legs of `installer-smoke.yml`;
+  `pyproject.toml` (1.0.302, the SPDX license, `setuptools>=77.0.1`); the nine installers; ADR-0550, ADR-0551.
+- **Verified:** red first — 47 of 91 red on `main`'s `src`, each for its named reason (the real-JVM legs by
+  MPXJ's own `.dat` in a watched folder); the license tests 2 of 2 red. Mutation — 34 edits, 32 killed by named
+  tests, 2 by design (an equivalent `buffer_text`; a Windows-only wait). Compose — #738 @ `8d37378b`: 952 alone,
+  1,043 with this patch, exactly its red control's 2 parameters red. Deployed — the rebuilt tier-1 install passes
+  the new check, `main`'s 1.0.301 install fails it (`/tmp/mpxj…dat` left). Setuptools 77.0.1 builds the SPDX
+  license, 76.1.0 refuses it; the wheel's METADATA carries `License-Expression: LicenseRef-Proprietary` and the
+  same LICENSE. **The gate:** statics on the final tree — `ruff check .` (0.16.10, run as `python -m ruff`; a stale 0.16.9 shadows it on PATH) exit 0, `ruff format --check .` 1,454 files, `mypy` strict 190 files, `bandit` exit 0, `node --check` 69 of 69. The whole suite on a frozen snapshot of the final code (taken before the state documents and the ADR renumbering): **7,309 passed · 6 failed · 485 skipped · 104 xfailed** (27:57). The 6: three `test_state_docs` (the snapshot predates these documents — green on the final tree), A0923-DOC-014 (the kickoff prompt's "Highest ADR … Version …" sentence — updated, green), and the two `pdfdetach` tests (this container's shim — identical on pristine `main`). On the final tree: the importer, installer, state-document, license and doc-audit tests green (555 passed; 6 passed and the campaign's 16 strict xfails). **Parity:** 271 passed, 33 skipped — every skip a browser module the marker collects, none in the parity paths (the SRA oracle converts through the real MPXJ and the changed `mpp_mpxj.py`) — exit 0 (5:56). CI's run on the final head is the verdict.
+- **QC-3:** 16 assumptions written down and attacked: 11 fell, 2 held only in part, 3 held (ADR-0550's table) — among
+  them: the bypass is not a file read; ElementTree's own doctype hook does not stop the parse; the not-found
+  fallback was a plantable search; `errors="replace"` on the text pipe would have rewritten the writer; and the
+  keyword test, first removed as "redundant", was RESTORED — removing it loosened what the importer accepts and
+  broke #738's G14 parity, which the compose against #738's moved head showed.
+- **Queued, not done** (cards): the same UTF-16 bypass in `reports/pptx_read.py` and `reports/xlsx_read.py`
+  (with a mark too; reachable from POLARIS's risk-register upload) — both are `LODESTAR.pyz` members and #738
+  rebuilds the archive.
+- **UNVERIFIED:** macOS, expat other than 2.6.1 / 2.9.0, heap dumps turned on by the environment, the wait after
+  a kill on Windows. **Windows, measured by CI** (installer-smoke on `f88d9771`): CI's installer-smoke on `f88d9771` MEASURED the Windows half on windows-latest: the deployed module under `venv\Lib\site-packages` found `D:\a\_temp\SFOneFile\tools\mpxj`, converted `Hard_File.mpp` (142 tasks, Java 21) and left no MPXJ copy in `%TEMP%` after a refusal (the private folder removed after the JVM exited); the Linux leg did the same on Python 3.14 / Java 25.
+- **Re-merged `origin/main` @ `7b05064a`** (#739: ADR-0547–0549, tests/CI/docs only) — the four state documents
+  merged by their conventions; no `src` overlap, so the wheel and installers stand.
+
 ## 2026-12-02 (c) — The workbook and deck readers' DTD guard is the parser's, not a byte test (ADR-0552 · v1.0.303 · LODESTAR 2.2.2)
 
 - **Branch** `claude/laughing-galileo-l1qboq` from `main` @ `78685917` (#737); a draft pull request from it,
@@ -20774,3 +20825,32 @@ commit, not a rebase. The resolution:
   CI.
 - **Merged `main` @ `7b05064a` (#739, squash tree = its head's)** before the push that carries this line: the
   four state documents were the only conflict; they are #739's with this entry, section and lesson re-applied.
+
+## 2026-12-02 (d) — #741 brought up to `main` @ `92d64277` (ADR-0552 merged in); its converter guard made true (ADR-0550 amended) · v1.0.304
+
+- **Branch** `claude/happy-dirac-ni70ma` (pull request #741's own, at the operator's ruling): `469e0b95` → merge
+  `f92adceb` (`main` @ `92d64277`, #740) → fix `e6bf2078` → C5 `4065c0ef` → v1.0.304 + documents `f0d8a2bf` → C6
+  `19710a4e` → v1.0.304 rebuilt + documents → CI's JDK fixed and the `PATH`-faking tests made hermetic (this commit).
+- **CI's own Java:** `f0d8a2bf`'s installer-smoke `linux` and `floor` (20 failed, 13 errors) went red because the
+  image's `temurin-25` `bin/java` is `-rwxrwxrwx` and C5 refused it — reproduced locally; fixed with
+  `sudo chmod -R go-w /usr/lib/jvm` in `test`, `floor` and the smoke leg, and hermetic test modules.
+- **Whole suite on the C6 tree:** 7,523 passed, 495 skipped, 104 xfailed, 2 failed in 31:54 on the C6 tree — both `tests/reports/test_pdf_export.py` pdfdetach tests, ENVIRONMENT: this image's `pdfdetach` refuses `-save`; the same two fail identically on pristine `main` @ `92d64277`, and `main`'s CI #2077 passed them.
+- **Asked:** resolve #741's conflicts; audit everything before continuing; assume nothing. **Ruled mid-session by the
+  operator:** close all four guard holes; push to the pull requests' own branches.
+- **Found:** ADR-0550's POSIX clause false in four configurations — C1 another account's primary group (the open review
+  finding), C2 a POSIX ACL, C3 a symlink into another user's folder, C4 an upper-case `.JAR` or a jar-named folder —
+  each proven with the kernel and each refused by #738's bridge; C5 (the Java runtime was never judged) measured,
+  then CLOSED at the operator's request (judged like the converter, the judged real path run); a duplicate "eighth" section in the kickoff prompt (dropped); model-name trailers on the branch's three
+  earlier commits (history left; the operator trims the squash message).
+- **Verified:** 22 new cases red on `469e0b95` where predicted (13 refusals), green after; ten mutants each caught by a
+  narrow, named set; the kernel-proven trees judged as the bridge judges them; targeted 269 and `tests/installer` 75
+  passed; C5: 5 cases red first, three mutants caught, the uid-2001 `java` refused, every bare-string `/usr/bin/java`
+  fake replaced by a stand-in file; statics clean (both ruff binaries, mypy 190 files, bandit exit 0, node 69);
+  whole suite 7,516 passed, 495 skipped, 104 xfailed, 2 failed in 31:40 — both `tests/reports/test_pdf_export.py` pdfdetach tests, ENVIRONMENT: this image's `pdfdetach` is a wrapper that refuses `-save` ("Saving is switched off"); the same two fail identically on pristine `main` @ `92d64277`, and `main`'s CI #2077 passed them.
+- **Recorded:** #740 → `92d64277` (tree `c7e3afd7` = head `c9163d3d`); CI #2074 for `7b05064a` success; installer-smoke
+  #866 and CI #2077 for `92d64277` success.
+- **C6, closed in the product at the operator's third request:** a link resolved through another link in a folder
+  another user can write was trusted (product and bridge); every link on the way is now judged (owner + folder chain);
+  4 tests red first, 4 mutants caught; the bridge's half rides #738.
+- **Shipped:** v1.0.304 — the wheel and the nine installers rebuilt (`SF_MPXJ_REF=163d1942…`: the clone is shallow).
+  LODESTAR untouched (2.2.2, `--check` current).

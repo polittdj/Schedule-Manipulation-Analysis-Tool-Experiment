@@ -26,6 +26,33 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
+## An eleventh pull request beside the campaign (2026-12-02, ADR-0550 + ADR-0551 — the schedule import path hardened; the license metadata an SPDX expression; v1.0.304)
+
+Pull request #741 from `claude/happy-dirac-ni70ma` (ready for review — the OPERATOR merges) closes four Law 1
+findings of #738's attack agents in `importers/mspdi.py` and `importers/mpp_mpxj.py`, and moves `project.license` to
+`"LicenseRef-Proprietary"` + `license-files` (`setuptools>=77.0.1`, measured). It merged `main` @ `92d64277` (#740) and,
+after the operator's "audit everything", its converter guard was made TRUE (ADR-0550's amendment): four configurations
+in which another account could change what the JVM loads — another account's primary group (the review finding), a
+POSIX ACL, a symlink into another user's folder, an upper-case `.JAR` — are now refused, as LODESTAR's bridge refuses
+them. v1.0.304: the wheel and the nine installers rebuilt; LODESTAR not touched. `HANDOFF.md` has the figures.
+
+- **#738 must retire or re-pin its red control** (`test_red_control_the_products_substring_test_lets_utf16_through`,
+  both parameters) when it meets this on `main`, re-run its G14 differential, and take the next free ADR number
+  (0547–0552 are taken) and version (through 1.0.304 taken).
+- **The keyword test in `mspdi._parse_document` stays ON PURPOSE** — removing it loosens what the importer accepts and
+  breaks #738's G14 parity.
+- **`_private_group` keeps its name ON PURPOSE** — a test patches it with `raising=False`.
+- **The fake-JVM fixture keeps every `TemporaryDirectory` alive on purpose** — without it, CPython's finalizer passes
+  the cleanup tests for the product.
+- **C5 is closed:** the product judges its Java like the bridge (real path + every folder above) and runs the judged
+  real path; on purpose it names a refused Java instead of trying the next, and does not ask its version.
+- **C6 is closed in the product** (every link on the way judged — its owner and its folder chain); the bridge's half
+  rides #738 with the same walk. Once both are on `main`, pin `_links_on_the_way` identical in the two modules.
+- **CI's image ships its JDKs world-writable:** `ci.yml` (`test`, `floor`) and installer-smoke (`linux`) run
+  `sudo chmod -R go-w /usr/lib/jvm` first, or the product rightly refuses the runner's own Java.
+- **A test that fakes the Java lookup must name a REAL file** (a stand-in it owns): a judged lookup refuses a path
+  that names nothing, so a bare `/usr/bin/java` makes the test depend on the machine running it.
+
 ## A tenth pull request beside the campaign (2026-12-02 (b), ADR-0552 — the readers' DTD guard is the parser's; LODESTAR 2.2.2 · v1.0.303)
 
 A draft pull request from `claude/laughing-galileo-l1qboq` (the OPERATOR merges) moves the DTD refusal of
@@ -628,4 +655,4 @@ gate) before every push.
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
 each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0552. Version
-1.0.303. Schema 2.17.0.
+1.0.304. Schema 2.17.0.

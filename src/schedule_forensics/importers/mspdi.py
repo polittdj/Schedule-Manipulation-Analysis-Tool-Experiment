@@ -7,10 +7,12 @@ feeds it straight through here, so every field the DCMA/EVM/forensic metrics rea
 a typed home (M5-M11). No conversion, no network — only the standard-library
 ``xml.etree.ElementTree`` parser (the CUI egress guard stays green).
 
-**Security:** MSPDI files arrive from outside the tool (CUI), so before parsing we
-reject any document carrying a DTD or entity declaration — the precondition for both
-XXE and "billion laughs" expansion — making the stdlib parser safe on untrusted input
-(see ADR-0008).
+**Security:** MSPDI files arrive from outside the tool (CUI), so any document carrying a
+DTD or entity declaration — the precondition for both XXE and "billion laughs" expansion —
+is rejected, making the stdlib parser safe on untrusted input (see ADR-0008): first by a
+search of the text for the keyword, then (ADR-0550) by expat's own document-type callback,
+which sees what the parser parses in whatever encoding expat settles on — a UTF-16 file
+hides the keyword from the search — and stops the parse at the declaration's first byte.
 
 **UniqueID is the sole identity.** Tasks/resources are keyed by ``UID``; relationships
 reference endpoints by ``UID`` only. A duplicate UID makes the schedule *unconstructable*
@@ -30,8 +32,9 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import os
-import xml.etree.ElementTree as ET  # nosec B405  # hardened below: DTD/entity decls rejected
+import xml.etree.ElementTree as ET  # nosec B405  # builds the tree only; _parse_document parses
 from decimal import ROUND_HALF_UP, Decimal
+from xml.parsers import expat
 
 import pydantic
 
@@ -143,12 +146,7 @@ def parse_mspdi_text(text: str, *, source_file: str | None = None) -> Schedule:
     :class:`ImporterError` if the document is not well-formed MSPDI or does not
     form a valid schedule.
     """
-    if "<!DOCTYPE" in text or "<!ENTITY" in text:
-        raise ImporterError("MSPDI with a DTD or entity declaration is rejected (XXE defense)")
-    try:
-        root = ET.fromstring(text)  # nosec B314  # DTD/entity decls rejected above
-    except ET.ParseError as exc:
-        raise ImporterError(f"malformed MSPDI XML: {exc}") from exc
+    root = _parse_document(text)
     _strip_namespaces(root)
     if root.tag != "Project":
         raise ImporterError(
@@ -270,11 +268,66 @@ def parse_mspdi_text(text: str, *, source_file: str | None = None) -> Schedule:
         raise ImporterError(f"MSPDI does not form a valid schedule: {exc}") from exc
 
 
+# --- the XML guard (ADR-0550) -----------------------------------------------------
+
+#: What a refused document type is told — the same words since ADR-0008, so a caller that
+#: matches on "DTD or entity" still does.
+_DECLARATION_REFUSED = "MSPDI with a DTD or entity declaration is rejected (XXE defense)"
+
+
+def _refuse_declaration(*_args: object) -> None:
+    """expat's document-type callback: an MS Project schedule never carries a DTD, and every
+    entity declaration (internal, external or parameter) can only live inside one."""
+    raise ImporterError(_DECLARATION_REFUSED)
+
+
+def _parse_document(text: str) -> ET.Element:
+    """Parse ``text`` into an element tree, refusing any document type declaration — twice.
+
+    **The keyword test (ADR-0008), unchanged.** A text that spells ``<!DOCTYPE`` / ``<!ENTITY``
+    anywhere — a comment or a CDATA section included — is refused before it is parsed. It stays
+    for two reasons: hardening may refuse more, never less (removing it would READ documents this
+    importer has always refused), and LODESTAR's reader refuses exactly what this importer
+    refuses, keyword test included (pull request #738, its ruling G14).
+
+    **Why a parser callback as well (ADR-0550).** The callers decode a file's bytes as UTF-8, so
+    a UTF-16 document with no byte-order mark arrives with a NUL between every character and the
+    keyword test finds nothing — while expat, which sniffs the first two bytes for UTF-16 even
+    after Python declares a ``str`` to be UTF-8, decodes it, reads the declaration and expands its
+    entities (measured: the title came back as the entity's text). The callback sees what the
+    parser parses, whatever the encoding, and a callback that raises stops expat at once (measured
+    on 3.11, 3.12 and 3.13: the parse ends at the declaration's first byte), so nothing is
+    declared, expanded or built — independently of expat's own amplification limit.
+
+    The tree is the one ``ET.fromstring`` built: the same C ``TreeBuilder``, the same ``}``
+    namespace separator (tags arrive as ``uri}name`` and :func:`_strip_namespaces` drops the
+    ``uri}`` either way), comments and processing instructions dropped. Measured identical on
+    every tracked XML file and on the 23 MB reference conversion, and no slower.
+    """
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+        raise ImporterError(_DECLARATION_REFUSED)
+    builder = ET.TreeBuilder()
+    parser = expat.ParserCreate(None, "}")
+    parser.buffer_text = True  # coalesce a text run before the builder (which joins runs too)
+    parser.StartDoctypeDeclHandler = _refuse_declaration
+    parser.StartElementHandler = builder.start
+    parser.EndElementHandler = builder.end
+    parser.CharacterDataHandler = builder.data
+    try:
+        parser.Parse(text, True)
+    except expat.ExpatError as exc:  # the message ElementTree's ParseError carried, verbatim
+        raise ImporterError(f"malformed MSPDI XML: {exc}") from exc
+    except UnicodeError as exc:  # a str no encoder accepts (an unpaired surrogate)
+        raise ImporterError(f"malformed MSPDI XML: {exc}") from exc
+    return builder.close()
+
+
 # --- element helpers --------------------------------------------------------------
 
 
 def _strip_namespaces(root: ET.Element) -> None:
-    """Drop the ``{http://schemas.microsoft.com/project}`` prefix from every tag."""
+    """Drop the namespace from every tag — ``http://schemas.microsoft.com/project}`` as expat
+    reports it (ADR-0550), or ``{…}`` as ElementTree's own parser wrote it."""
     for el in root.iter():
         if isinstance(el.tag, str) and "}" in el.tag:
             el.tag = el.tag.split("}", 1)[1]
