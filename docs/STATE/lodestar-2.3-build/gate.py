@@ -254,7 +254,13 @@ def judge(
         for entry in declared.get("owed", [])  # type: ignore[union-attr]
         if entry["by"] not in late
     ]
+    unused = [
+        entry["test"]
+        for entry in declared.get("owed", [])  # type: ignore[union-attr]
+        if not any(matches(entry["test"], test) for test in failing)
+    ]
     return {
+        "owed_unused": unused,
         "owed_by_no_later_stage": wrong,
         "failing": failing,
         "new_red": new_red,
@@ -279,8 +285,16 @@ def accept(
     """Make this gate the one the next is compared with."""
     state = load(ledger / "state.json", {"accepted": [], "known_red": {}, "owed": []})
     assert isinstance(state, dict)  # nosec B101 - the file's own shape
-    owed = [*state["owed"], *({**e, "since": stage} for e in declared.get("owed", []))]
     failing = [test for test, verdict in now.items() if verdict == "F"]
+    # a declared pattern is spent on the tests red NOW: it never covers a red of a later gate
+    owed = list(state["owed"])
+    for entry in declared.get("owed", []):
+        for test in failing:
+            fresh = {"test": test, "by": entry["by"], "why": entry["why"], "since": stage}
+            if matches(entry["test"], test) and not any(
+                old["test"] == test and old["by"] == entry["by"] for old in owed
+            ):
+                owed.append(fresh)
     keep = []
     for entry in owed:
         still = [test for test in failing if matches(entry["test"], test)]
