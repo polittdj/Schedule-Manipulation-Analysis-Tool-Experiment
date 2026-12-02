@@ -5,7 +5,8 @@ library, because LODESTAR cannot carry the product's pydantic importer. Its clai
 reads IS what ``importers.mspdi.parse_mspdi`` reads. The oracles here are never the reader itself:
 
 * the product importer — over every tracked MSPDI fixture, and over small documents written to
-  reach the rules the fixtures do not (calendar chains, exceptions, odd lags, refused files);
+  reach the rules the fixtures do not (calendar chains, exceptions, odd lags, refused files, dates
+  in forms only the product's parser reads);
 * the product's own scalar helpers — fed thousands of strings beside the reader's;
 * values worked out by hand, in the comments, for what a page shows (:func:`display`,
   :func:`select`, :func:`guess_mapping`), on documents shaped like the reference conversions of
@@ -1251,6 +1252,130 @@ def test_two_calendars_that_read_as_one_unique_id_are_refused() -> None:
     ):
         _read(_doc(task, calendars=five + six, calendar_uid="01"))
     assert len(_read(_doc(task, calendars=five + six, calendar_uid="1")).calendars) == 1
+
+
+#: Dates Python 3.11's ``fromisoformat`` — the product's parser — reads, and this reader's spelled-
+#: out forms do not: an hour alone, no separators, a comma, a short offset, a week date, another
+#: character between date and time.
+_ONLY_THE_PRODUCT_READS = (
+    "2026-03-04T00",
+    "20260304",
+    "20260304T000000",
+    "2026-03-04T00:00:00,5",
+    "2026-03-04T00:00+05",
+    "2026-W10-3",
+    "2026-03-04t00:00:00",
+    "2026-03-04_00:00:00",
+)
+
+
+def _holiday_from(form: str, *, modern: bool = False, uid: str = "1") -> str:
+    """A calendar whose one exception — Wednesday 4 March, off — starts on ``form``."""
+    period = (
+        f"<TimePeriod><FromDate>{form}</FromDate><ToDate>2026-03-04T23:59:00</ToDate></TimePeriod>"
+    )
+    if modern:
+        body = (
+            f"<WeekDays>{_week()}</WeekDays><Exceptions><Exception>{period}"
+            "<DayWorking>0</DayWorking></Exception></Exceptions>"
+        )
+    else:
+        body = (
+            f"<WeekDays>{_week()}<WeekDay><DayType>0</DayType><DayWorking>0</DayWorking>"
+            f"{period}</WeekDay></WeekDays>"
+        )
+    return _calendar(uid, body)
+
+
+@pytest.mark.parametrize("form", [*_ONLY_THE_PRODUCT_READS, "TBD", "2026-03-04T24:00:00"])
+def test_a_calendar_exception_dated_in_a_form_this_reader_does_not_read_refuses_the_file(
+    form: str,
+) -> None:
+    """ "Equal or absent" is safe for a task's date — absent is named — and silent for a
+    calendar's: a holiday the product reads and this reader passes over is a working day here and
+    a day off there, and every count across it differs. So the file is refused, by name, without
+    the date in the sentence. THE RED CONTROL is the product itself: for each of these forms it
+    reads the holiday.
+
+    Seen red: the check absent, as this module was first written (the file is read with no
+    holiday, where the product has one — a driving slack of 480 minutes against the engine's 0);
+    the refusal swallowed with the calendar (the file is read on the standard calendar)."""
+    wednesday = dt.date(2026, 3, 4)
+    for modern in (False, True):
+        document = _doc(
+            _task(1, "2026-03-03T08:00:00", "2026-03-05T17:00:00"),
+            calendars=_holiday_from(form, modern=modern),
+        )
+        with pytest.raises(ScheduleError) as refusal:
+            _read(document)
+        message = str(refusal.value)
+        assert "exception whose date is not written as a date this program reads" in message
+        assert form not in message and message.endswith(".")
+        if form in _ONLY_THE_PRODUCT_READS:
+            assert parse_mspdi_text(document).calendar.holidays == (wednesday,), form
+
+
+def test_an_unread_exception_date_matters_only_where_the_schedule_uses_the_calendar() -> None:
+    """A date in a form both read, the sources' "not set" date and no date at all refuse
+    nothing, and neither does an unread date in a calendar no task is scheduled on — the product
+    does not build that calendar either.
+
+    Seen red: refusing for a calendar the schedule does not use; refusing the 1984 sentinel."""
+    task = _task(1, "2026-03-03T08:00:00", "2026-03-05T17:00:00")
+    for form, holidays in (
+        ("2026-03-04T00:00:00", 1),
+        ("2026-03-04", 1),
+        ("1984-01-01T00:00:00", 0),
+        ("", 0),
+    ):
+        document = _doc(task, calendars=_holiday_from(form))
+        product, mine = parse_mspdi_text(document), _read(document)
+        assert len(mine.calendar.holidays) == len(product.calendar.holidays) == holidays, form
+    unused = _doc(task, calendars=_STANDARD + _holiday_from("20260304", uid="2"))
+    assert [c.uid for c in _read(unused).calendars] == [1]
+    used = _doc(
+        _task(1, "2026-03-03T08:00:00", "2026-03-05T17:00:00", "<CalendarUID>2</CalendarUID>"),
+        calendars=_STANDARD + _holiday_from("20260304", uid="2"),
+    )
+    with pytest.raises(ScheduleError, match="exception whose date is not written"):
+        _read(used)
+
+
+def test_a_task_or_status_date_this_reader_does_not_read_is_said_never_passed_over() -> None:
+    """Task 2 starts on ``2026-03-04T08`` and the status date is ``20260305``: the product reads
+    both (the control), this reader reads neither. The task is then one with no stored start —
+    said in a note of its own, left off the slide by name, and refused by Unique ID as soon as a
+    path crosses it; the status date is said too. Task 3's 1984 start is the sources' "not set",
+    which both read as absent and which is no unread form.
+
+    Seen red: the two notes absent (a task with a start in the file is called undated and
+    nothing says why; a status date vanishes); the sentinel counted as an unread form."""
+    document = _doc(
+        _task(1, "2026-03-02T08:00:00", "2026-03-02T17:00:00", _value(188743752, "1"))
+        + _task(2, "2026-03-04T08", "2026-03-04T17:00:00", _link(1), _value(188743752, "1"))
+        + _task(3, "1984-01-01T00:00:00", "2026-03-06T17:00:00"),
+        head="<StatusDate>20260305</StatusDate>",
+        defs=_define(188743752, "Flag1"),
+    )
+    product, mine = parse_mspdi_text(document), _read(document)
+    assert product.tasks[1].start == dt.datetime(2026, 3, 4, 8)
+    assert product.status_date == dt.datetime(2026, 3, 5)
+    assert (mine.tasks[1].start, mine.tasks[2].start, mine.status_date) == (None, None, None)
+    assert mine.notes == (
+        "2 tasks carry no stored start or finish (2 of them active and not a summary); such a "
+        "task cannot be drawn, and driving slack is not shown for a path that crosses one.",
+        "1 task carries a start or a finish that is not written as a date this program reads; "
+        "it is taken as not stored.",
+        "The file's status date is not written as a date this program reads; no status date "
+        "is shown.",
+    )
+    chosen = sr.select(mine, FieldMapping(lane="std:Name", include="ext:188743752"))
+    assert [t.uid for t in chosen.tasks] == [1]
+    assert chosen.left_out == (
+        "1 flagged task has no stored start or finish and is not drawn: Unique ID 2 (Activity 2).",
+    )
+    with pytest.raises(ss.SlackUnavailable, match="Unique ID 2 on its path carries no stored"):
+        ss.driving_slack(mine, 2)
 
 
 # --- the XML guards ----------------------------------------------------------------------------
