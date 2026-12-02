@@ -187,9 +187,9 @@ def _fake_converter(sidecar_text: str | None):
     """A fake ``subprocess.run`` writing the MSPDI (+ optionally a sidecar) like the real one."""
 
     def _run(cmd, *_args, **_kwargs):
-        Path(cmd[5]).write_text(_MINIMAL_MSPDI, encoding="utf-8")
+        Path(cmd[-1]).write_text(_MINIMAL_MSPDI, encoding="utf-8")  # the output is the last argv
         if sidecar_text is not None:
-            Path(cmd[5] + ".views.json").write_text(sidecar_text, encoding="utf-8")
+            Path(cmd[-1] + ".views.json").write_text(sidecar_text, encoding="utf-8")
         return types.SimpleNamespace(returncode=0, stderr="")
 
     return _run

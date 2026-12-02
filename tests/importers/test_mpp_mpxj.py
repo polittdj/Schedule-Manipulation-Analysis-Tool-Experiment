@@ -41,7 +41,7 @@ def _writer_run(mspdi_text: str):
     """A fake ``subprocess.run`` that writes ``mspdi_text`` to the output argv slot."""
 
     def _run(cmd, *_args, **_kwargs):
-        Path(cmd[5]).write_text(mspdi_text, encoding="utf-8")
+        Path(cmd[-1]).write_text(mspdi_text, encoding="utf-8")  # the output is the last argv
         return types.SimpleNamespace(returncode=0, stderr="")
 
     return _run
@@ -264,7 +264,7 @@ def test_conversion_spawns_headless_unblocked_subprocess(
 
     def _run(cmd, *_a, **kwargs):
         seen.update(kwargs)
-        Path(cmd[5]).write_text(_MINIMAL_MSPDI, encoding="utf-8")
+        Path(cmd[-1]).write_text(_MINIMAL_MSPDI, encoding="utf-8")
         return types.SimpleNamespace(returncode=0, stderr="")
 
     monkeypatch.setattr(mpp_mpxj.subprocess, "run", _run)
@@ -281,18 +281,20 @@ def test_mpxj_home_env_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert mpp_mpxj._mpxj_home().name == "mpxj"
 
 
-def test_mpxj_home_walks_up_to_the_deployed_layout(
+def test_mpxj_home_finds_the_installers_layout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Operator regression 2026-07-10 (ADR-0193): the deployed venv reported "MPXJ runner
     not found under ...venv\\Lib\\tools\\mpxj" — the wheel is pure Python and parents[3]
-    lands inside the venv. The installer now copies tools/mpxj BESIDE the venv
-    (…/ScheduleForensics/tools/mpxj) and discovery walks every enclosing folder, so the
-    deployed layout is found with zero configuration."""
+    lands inside the venv. The installer copies tools/mpxj BESIDE the venv
+    (…/ScheduleForensics/tools/mpxj), and discovery finds it with zero configuration — since
+    ADR-0550 by recognising the installer's own layout (its venv, with the ``pyvenv.cfg`` every
+    venv has), no longer by walking every enclosing folder."""
     monkeypatch.delenv("SF_MPXJ_HOME", raising=False)
     root = tmp_path / "ScheduleForensics"
     fake_module = root / "venv" / "Lib" / "site-packages" / "schedule_forensics" / "importers"
     fake_module.mkdir(parents=True)
+    (root / "venv" / "pyvenv.cfg").write_text("home = C:\\Python313\n", encoding="utf-8")
     runner = root / "tools" / "mpxj" / "classes"
     runner.mkdir(parents=True)
     (runner / "MpxjToMspdi.class").write_bytes(b"\xca\xfe\xba\xbe")

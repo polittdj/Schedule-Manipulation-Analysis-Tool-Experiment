@@ -8,19 +8,34 @@ into the model. The JVM runs **out-of-process** (no in-process JPype), keeping t
 Python side clean and the conversion deterministic per input.
 
 Everything runs locally — a ``java -cp`` subprocess on a local file, no network — so
-Law 1 (data sovereignty) holds. The MPXJ runner location defaults to the repo's
-``tools/mpxj`` and is overridable with ``SF_MPXJ_HOME``. A missing JRE, a missing
-runner, an unreadable file, or an MPXJ failure all raise :class:`ImporterError`.
+Law 1 (data sovereignty) holds. A missing JRE, a missing runner, an unreadable file, or an
+MPXJ failure all raise :class:`ImporterError`.
+
+**Where the converter is looked for (ADR-0550).** ``SF_MPXJ_HOME`` if set; otherwise only the
+documented layouts — a repository checkout's ``tools/mpxj``, or ``tools/mpxj`` beside the
+installer's ``venv`` (ADR-0193). Never an arbitrary enclosing folder: a converter is a program
+run as the operator with the schedule in hand, and a folder any user may create (``C:\\tools`` on
+default Windows, ``/tmp/tools``) must not be able to supply one. On POSIX a converter that another
+user could change is refused by name.
+
+**Where the JVM writes (ADR-0550).** MPXJ copies its input into ``java.io.tmpdir`` and leaves that
+copy behind when it refuses a file or is killed (measured: a byte-for-byte copy of the schedule in
+the system temp folder). Every JVM therefore gets a private directory as ``java.io.tmpdir`` and as
+its working directory (where a crashing JVM writes its log), and the directory is removed when the
+conversion (one-shot) or the ingest (batch) ends. ``_JAVA_OPTIONS`` outranks the command line, so
+one that sets ``java.io.tmpdir`` turns native ``.mpp`` conversion off rather than defeat this.
 """
 
 from __future__ import annotations
 
 import contextlib
 import contextvars
+import logging
 import os
 import queue
 import re
 import shutil
+import stat
 import subprocess  # nosec B404  # used only to run the vendored MPXJ converter (no shell)
 import tempfile
 import threading
@@ -33,6 +48,8 @@ from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.msp_views import parse_views_json_text
 from schedule_forensics.importers.mspdi import parse_mspdi_text
 from schedule_forensics.model import Schedule
+
+logger = logging.getLogger("schedule_forensics.importers.mpp_mpxj")
 
 #: Hard cap on the MPXJ conversion (seconds) so a hung JVM can't stall the tool.
 _CONVERT_TIMEOUT_S = 300
@@ -139,26 +156,148 @@ def _find_java() -> str | None:
     return None
 
 
-def _mpxj_home() -> Path:
-    """Locate the vendored MPXJ runner: ``$SF_MPXJ_HOME``, else walk up from this file.
+def _installer_root(here: Path) -> Path | None:
+    """``<root>`` when this module runs from the installer's ``<root>/venv`` (ADR-0193), else None.
 
-    In the repo checkout ``tools/mpxj`` sits at ``parents[3]`` (the repo root). In a
-    DEPLOYED install the wheel is pure Python and the installer copies the Java converter
-    beside the venv instead (``…\\ScheduleForensics\\tools\\mpxj`` — ADR-0193), which is a
-    couple of levels higher (…/venv/Lib/site-packages/…). Walking every enclosing folder
-    finds both layouts with zero configuration; the historical repo default is kept as the
-    fallback so the not-found error still names a concrete path.
+    The installers create ``<root>/venv`` with ``python -m venv`` and copy the converter to
+    ``<root>/tools/mpxj``; the module then sits at ``venv/Lib/site-packages/…`` (Windows) or
+    ``venv/lib/pythonX.Y/site-packages/…`` (POSIX). Recognised by that shape and the venv's own
+    ``pyvenv.cfg`` — never by searching. A filesystem root is never the install root: the
+    installers never put one there, and on default Windows any signed-in user may create a folder
+    at ``C:\\`` (the brief's premise; UNVERIFIED here — no Windows host).
+    """
+    site = here.parents[2]
+    if site.name != "site-packages":
+        return None
+    if site.parent.name == "Lib":  # Windows: venv\Lib\site-packages
+        venv = site.parent.parent
+    elif site.parent.name.startswith("python") and site.parent.parent.name in ("lib", "lib64"):
+        venv = site.parent.parent.parent  # POSIX: venv/lib/pythonX.Y/site-packages
+    else:
+        return None
+    if venv.name != "venv" or not (venv / "pyvenv.cfg").is_file():
+        return None
+    root = venv.parent
+    return None if root.parent == root else root
+
+
+def _documented_homes(here: Path) -> list[Path]:
+    """The places the converter may legitimately live, given where this module is (ADR-0550).
+
+    1. A repository checkout (or an editable install of one, which is how CI runs):
+       ``<repo>/src/schedule_forensics/importers/`` → ``<repo>/tools/mpxj``, recognised by the
+       checkout's ``pyproject.toml``.
+    2. The installer's layout (ADR-0193): ``<root>/tools/mpxj`` beside ``<root>/venv``.
+
+    Nothing else — this list replaced a walk up EVERY enclosing folder, which handed the JVM
+    whatever ``tools/mpxj`` sat highest when the real converter was missing (measured: a planted
+    ``MpxjToMspdi.class`` ran, as the operator, with the schedule's path as its argument).
+    """
+    homes: list[Path] = []
+    if here.parents[2].name == "src" and (here.parents[3] / "pyproject.toml").is_file():
+        homes.append(here.parents[3] / "tools" / "mpxj")
+    root = _installer_root(here)
+    if root is not None:
+        homes.append(root / "tools" / "mpxj")
+    return homes
+
+
+def _mpxj_home() -> Path:
+    """The converter folder: ``$SF_MPXJ_HOME``, else the first documented place that holds one.
+
+    When no documented place holds one, the first documented place is returned (the installer's
+    ``<root>/tools/mpxj`` in a deployed venv), so the not-found error names where it belongs; in a
+    layout that is neither a checkout nor the installer's, the historical repo default is named.
+    Only a pinned or documented converter is ever USED — :func:`probe_mpp_capability` checks.
     """
     env = os.environ.get("SF_MPXJ_HOME")
     if env:
         return Path(env)
     here = Path(__file__).resolve()
-    for base in here.parents:
-        candidate = base / "tools" / "mpxj"
-        if (candidate / "classes" / "MpxjToMspdi.class").is_file():
-            return candidate
+    homes = _documented_homes(here)
+    for home in homes:
+        if (home / "classes" / "MpxjToMspdi.class").is_file():
+            return home
     # src/schedule_forensics/importers/mpp_mpxj.py -> parents[3] == repo root.
-    return here.parents[3] / "tools" / "mpxj"
+    return homes[0] if homes else here.parents[3] / "tools" / "mpxj"
+
+
+def _is_used_where_found(home: Path) -> bool:
+    """A converter is used only where the operator put it: pinned, or at a documented place."""
+    return bool(os.environ.get("SF_MPXJ_HOME")) or home in _documented_homes(
+        Path(__file__).resolve()
+    )
+
+
+def _private_group(gid: int, uid: int) -> bool:
+    """A user-private group (one per user, as ``USERGROUPS_ENAB`` and a ``002`` umask make): the
+    user's primary group, named for the user, listing no other member. Writing granted to that
+    group is writing granted to no one else — the relaxation Debian makes to OpenSSH's own
+    ``StrictModes`` check. Unknown names (no passwd/group entry) are not vouched for."""
+    import grp  # POSIX-only std-lib modules: imported here, so Windows never needs them
+    import pwd
+
+    try:
+        user = pwd.getpwuid(uid)
+        group = grp.getgrgid(gid)
+    except KeyError:
+        return False
+    return (
+        user.pw_gid == gid and group.gr_name == user.pw_name and set(group.gr_mem) <= {user.pw_name}
+    )
+
+
+def _others_can_write(st: os.stat_result, uid: int, *, sticky_protects: bool) -> bool:
+    """Whether a user other than ``uid`` (or root) could change the file or folder ``st`` describes.
+
+    Its owner always can. A sticky folder (``/tmp``) lets others add entries but not replace the
+    ones they do not own, so above the converter it protects what is below it (whose own owner is
+    checked in turn); in the converter's own folders it does not — an added jar is on the class
+    path (``lib/*``) and an added class shadows MPXJ's."""
+    if st.st_uid not in (0, uid):
+        return True
+    if sticky_protects and stat.S_ISDIR(st.st_mode) and st.st_mode & stat.S_ISVTX:
+        return False
+    if st.st_mode & stat.S_IWOTH:
+        return True
+    return bool(st.st_mode & stat.S_IWGRP) and not _private_group(st.st_gid, uid)
+
+
+def _mode_of(path: Path) -> str:
+    """``drwxrwxrwx``-style permissions for a refusal message, or ``unreadable``."""
+    try:
+        return stat.filemode(os.stat(path).st_mode)
+    except OSError:
+        return "unreadable"
+
+
+def _changeable_by_others(home: Path) -> Path | None:
+    """POSIX: the first path another user could change — one of the converter's own folders or the
+    files the JVM loads from them, or a folder above it (which would let them swap the converter
+    out). ``None`` when there is none, and always off POSIX: there the mode bits do not say who may
+    write, and Windows ACLs are not read (UNVERIFIED on Windows; the documented layouts are the
+    defence there)."""
+    if os.name != "posix":
+        return None
+    uid = os.geteuid()
+    real = Path(os.path.realpath(home))
+    own = [real, real / "classes", real / "lib", real / "classes" / "MpxjToMspdi.class"]
+    own.extend(sorted((real / "lib").glob("*.jar")))
+    for path in own:
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue  # an absent part is the runner check's business, not this one's
+        if _others_can_write(st, uid, sticky_protects=False):
+            return path
+    for folder in real.parents:
+        try:
+            st = os.stat(folder)
+        except OSError:
+            return folder  # a folder that cannot be examined cannot be vouched for
+        if _others_can_write(st, uid, sticky_protects=True):
+            return folder
+    return None
 
 
 # --- the .mpp capability probe (ADR-0293) -------------------------------------------------------
@@ -198,12 +337,26 @@ class MppCapability:
         return not self.reason
 
 
+#: ADR-0550: ``_JAVA_OPTIONS`` is read AFTER the command line (measured on OpenJDK 21:
+#: ``JAVA_TOOL_OPTIONS`` and ``JDK_JAVA_OPTIONS`` lose to ``-Djava.io.tmpdir``, ``_JAVA_OPTIONS``
+#: beats it), so a ``java.io.tmpdir`` there would put MPXJ's copy of the schedule back outside the
+#: private folder. Refused rather than silently defeated.
+_JAVA_OPTIONS_TMPDIR_REASON = (
+    "native .mpp conversion is off: the _JAVA_OPTIONS environment variable sets java.io.tmpdir, "
+    "which outranks the private folder this tool gives the converter, so a working copy of the "
+    "schedule would be written — and on a refused file left — outside it. Remove java.io.tmpdir "
+    "from _JAVA_OPTIONS and start the tool again."
+)
+
+
 def probe_mpp_capability() -> MppCapability:
     """Locate the vendored MPXJ runner and a JRE, once.
 
     The runner is checked **before** the JRE, preserving the order the conversion path has always
     reported: a deployment missing ``tools/mpxj`` names that, not a JRE it never got far enough to
-    need.
+    need. ADR-0550 adds two runner refusals (a converter outside the documented layouts; on POSIX
+    one another user could change) and one JRE-environment refusal (``_JAVA_OPTIONS`` naming
+    ``java.io.tmpdir``), each in the same order: runner first.
     """
     home = _mpxj_home()
     if not (home / "classes" / "MpxjToMspdi.class").is_file():
@@ -214,9 +367,33 @@ def probe_mpp_capability() -> MppCapability:
                 f"MPXJ runner not found under {home} — run tools/mpxj/setup.sh or set SF_MPXJ_HOME"
             ),
         )
+    if not _is_used_where_found(home):
+        return MppCapability(
+            mpxj_home=home,
+            java=None,
+            reason=(
+                f"MPXJ runner at {home} is not used: it is neither a repository checkout's "
+                "tools/mpxj nor tools/mpxj beside the installer's venv, and a converter is a "
+                "program run with the schedule in hand. If it is yours, set SF_MPXJ_HOME to it."
+            ),
+        )
+    changeable = _changeable_by_others(home)
+    if changeable is not None:
+        mode = _mode_of(changeable)
+        return MppCapability(
+            mpxj_home=home,
+            java=None,
+            reason=(
+                f"MPXJ runner at {home} is not used: {changeable} ({mode}) can be changed by "
+                "another user, who could then run their own program on the schedule. Make it "
+                "writable by you alone (chmod go-w) or set SF_MPXJ_HOME to a converter that is."
+            ),
+        )
     java = _find_java()
     if java is None:
         return MppCapability(mpxj_home=home, java=None, reason=_NO_JAVA_REASON)
+    if "java.io.tmpdir" in os.environ.get("_JAVA_OPTIONS", ""):
+        return MppCapability(mpxj_home=home, java=None, reason=_JAVA_OPTIONS_TMPDIR_REASON)
     return MppCapability(mpxj_home=home, java=java, reason="")
 
 
@@ -232,12 +409,30 @@ def mpp_capability() -> MppCapability:
     return batch.capability() if batch is not None else probe_mpp_capability()
 
 
-def _build_command(cap: MppCapability, input_path: Path, output_path: Path) -> list[str]:
-    """Assemble the ``java -cp <classes>:<lib/*> MpxjToMspdi <in> <out>`` argv."""
+def _classpath(mpxj_home: Path) -> str:
+    """``<home>/classes`` + ``<home>/lib/*``, absolute: the JVM runs in its private directory."""
+    home = os.path.abspath(mpxj_home)
+    return os.pathsep.join([os.path.join(home, "classes"), os.path.join(home, "lib", "*")])
+
+
+def _build_command(
+    cap: MppCapability, input_path: Path, output_path: Path, work_dir: Path
+) -> list[str]:
+    """``java -Djava.io.tmpdir=<work> -cp <classes>:<lib/*> MpxjToMspdi <in> <out>``.
+
+    Every path is absolute, because the JVM's working directory is ``work_dir`` (ADR-0550) — a
+    relative input path, ``SF_JAVA`` or ``SF_MPXJ_HOME`` would otherwise resolve inside it."""
     if cap.java is None:  # pragma: no cover — callers gate on `cap.available` first
         raise ImporterError(cap.reason or _NO_JAVA_REASON)
-    classpath = os.pathsep.join([str(cap.mpxj_home / "classes"), str(cap.mpxj_home / "lib" / "*")])
-    return [cap.java, "-cp", classpath, "MpxjToMspdi", str(input_path), str(output_path)]
+    return [
+        os.path.abspath(cap.java),
+        f"-Djava.io.tmpdir={os.path.abspath(work_dir)}",  # MPXJ's own copy of the input lands here
+        "-cp",
+        _classpath(cap.mpxj_home),
+        "MpxjToMspdi",
+        os.path.abspath(input_path),
+        os.path.abspath(output_path),
+    ]
 
 
 # --- persistent batch JVM (v4 Feature 2 scale) --------------------------------------------------
@@ -257,19 +452,30 @@ class _ServerDown(Exception):
 
 class _MpxjServer:
     """A long-lived ``MpxjToMspdi --server`` JVM. A daemon reader thread pumps tagged status lines
-    into a queue so :meth:`convert` can wait with a timeout (a hung JVM can never block forever)."""
+    into a queue so :meth:`convert` can wait with a timeout (a hung JVM can never block forever).
 
-    def __init__(self, argv: list[str]) -> None:
-        self._proc = subprocess.Popen(  # nosec B603  # fixed argv, shell=False, validated paths
-            argv,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,  # JVM/Log4j noise is irrelevant; status comes on stdout
-            text=True,
-            encoding="utf-8",
-            bufsize=1,
-            creationflags=_NO_WINDOW,  # Windows: no console window (0 on POSIX)
-        )
+    ADR-0550: the JVM owns a private directory for the whole session — its ``java.io.tmpdir``
+    (where MPXJ copies each input, and leaves the copy when it refuses one) and its working
+    directory — removed by :meth:`close` once the JVM has exited. The pipe is bytes: replies are
+    decoded as UTF-8 with replacement, so one undecodable byte of library noise can no longer kill
+    the reader thread (measured: it did, and the session fell back to one JVM per file), while a
+    request whose path UTF-8 cannot carry still fails to encode and falls back as before."""
+
+    def __init__(self, java: str, mpxj_home: Path) -> None:
+        self._work = tempfile.TemporaryDirectory(prefix="sf-mpxj-jvm-")
+        work = Path(self._work.name)
+        try:
+            self._proc = subprocess.Popen(  # nosec B603  # fixed argv, shell=False, validated paths
+                _server_argv(java, mpxj_home, work),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,  # JVM/Log4j noise is irrelevant; status comes on stdout
+                creationflags=_NO_WINDOW,  # Windows: no console window (0 on POSIX)
+                cwd=work,  # a crashing JVM writes its log into its working directory
+            )
+        except BaseException:
+            self._discard_work()
+            raise
         self._lock = threading.Lock()
         self._replies: queue.Queue[str | None] = queue.Queue()
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
@@ -282,7 +488,8 @@ class _MpxjServer:
         stdout = self._proc.stdout  # never None (constructed with stdout=PIPE), but guard anyway
         try:
             if stdout is not None:
-                for line in stdout:
+                for raw in stdout:
+                    line = raw.decode("utf-8", "replace")  # noise may be in any encoding
                     if line.startswith(_MPXJ_TAG):  # ignore any untagged JVM/library stdout noise
                         self._replies.put(line[len(_MPXJ_TAG) :].strip())
         finally:
@@ -301,8 +508,11 @@ class _MpxjServer:
         with self._lock:
             if self._proc.poll() is not None or self._proc.stdin is None:
                 raise _ServerDown("MPXJ server has exited")
+            # absolute: the JVM runs in its private directory. Strict UTF-8 (the server reads its
+            # requests as UTF-8): a path it cannot carry is a ValueError → the one-shot fallback.
+            request = f"{os.path.abspath(input_path)}\t{os.path.abspath(output_path)}\n"
             try:
-                self._proc.stdin.write(f"{input_path}\t{output_path}\n")
+                self._proc.stdin.write(request.encode("utf-8"))
                 self._proc.stdin.flush()
             except (OSError, ValueError) as exc:
                 raise _ServerDown(f"MPXJ server write failed: {exc}") from exc
@@ -324,24 +534,47 @@ class _MpxjServer:
         try:
             if proc.poll() is None and proc.stdin is not None:
                 with contextlib.suppress(OSError, ValueError):
-                    proc.stdin.write("__QUIT__\n")
+                    proc.stdin.write(b"__QUIT__\n")
                     proc.stdin.flush()
                 try:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     proc.kill()
+                    # the private directory can only go once the JVM has let go of its files
+                    with contextlib.suppress(subprocess.TimeoutExpired):
+                        proc.wait(timeout=5)
         except Exception:  # cleanup must never raise
             with contextlib.suppress(Exception):
                 proc.kill()
+        finally:
+            self._discard_work()
+
+    def _discard_work(self) -> None:
+        """Remove the private directory (and any copy MPXJ left in it). Never raises — this runs
+        while an ingest is closing — but a directory that survives is logged, not kept quiet."""
+        try:
+            self._work.cleanup()
+        except OSError:
+            logger.warning(
+                "an MPXJ working folder could not be removed after the batch; it may hold a copy "
+                "of a schedule (it is in the system temp folder, named sf-mpxj-jvm-*)"
+            )
 
 
-def _server_argv(java: str, mpxj_home: Path) -> list[str]:
-    """``java -Xmx<cap> -cp <classes>:<lib/*> MpxjToMspdi --server`` — heap capped (``SF_MPXJ_XMX``,
-    default 1g; a real .mpp of ~10 MB converts comfortably under it) so the batch JVM can't run
-    away."""
-    classpath = os.pathsep.join([str(mpxj_home / "classes"), str(mpxj_home / "lib" / "*")])
+def _server_argv(java: str, mpxj_home: Path, work_dir: Path) -> list[str]:
+    """``java -Xmx<cap> -Djava.io.tmpdir=<work> -cp <classes>:<lib/*> MpxjToMspdi --server`` —
+    heap capped (``SF_MPXJ_XMX``, default 1g; a real .mpp of ~10 MB converts comfortably under it)
+    so the batch JVM can't run away; every path absolute (the JVM runs in ``work_dir``)."""
     xmx = os.environ.get("SF_MPXJ_XMX", "1g")
-    return [java, f"-Xmx{xmx}", "-cp", classpath, "MpxjToMspdi", "--server"]
+    return [
+        os.path.abspath(java),
+        f"-Xmx{xmx}",
+        f"-Djava.io.tmpdir={os.path.abspath(work_dir)}",  # MPXJ's copy of each input lands here
+        "-cp",
+        _classpath(mpxj_home),
+        "MpxjToMspdi",
+        "--server",
+    ]
 
 
 def _try_start_server(cap: MppCapability) -> _MpxjServer | None:
@@ -352,7 +585,7 @@ def _try_start_server(cap: MppCapability) -> _MpxjServer | None:
     if cap.java is None:
         return None
     try:
-        return _MpxjServer(_server_argv(cap.java, cap.mpxj_home))
+        return _MpxjServer(cap.java, cap.mpxj_home)
     except (OSError, ValueError, _ServerDown):
         return None
 
@@ -413,19 +646,33 @@ def mpxj_batch_session() -> Iterator[None]:
         batch.close()
 
 
-def _convert_one_shot(input_path: Path, output_path: Path, cap: MppCapability) -> None:
-    """Convert one file with a fresh ``java`` subprocess (the default path + the batch fallback)."""
-    command = _build_command(cap, input_path, output_path)
+def _convert_one_shot(
+    input_path: Path, output_path: Path, cap: MppCapability, work_dir: Path
+) -> None:
+    """Convert one file with a fresh ``java`` subprocess (the default path + the batch fallback).
+
+    ``work_dir`` is the caller's private directory: the JVM's ``java.io.tmpdir`` and working
+    directory (ADR-0550), removed with everything MPXJ left in it when the caller's block ends.
+    Output is decoded with replacement — a byte the locale's codec rejects is a ``?`` in the
+    message, never a ``UnicodeDecodeError`` past this function (measured: one was, before)."""
+    command = _build_command(cap, input_path, output_path, work_dir)
     try:
         result = subprocess.run(  # nosec B603  # fixed argv, shell=False, validated paths
             command,
             stdin=subprocess.DEVNULL,  # no inherited console stdin (windowless desktop)
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=_CONVERT_TIMEOUT_S,
             check=False,
             creationflags=_NO_WINDOW,  # Windows: no console window (0 on POSIX)
+            cwd=work_dir,  # a crashing JVM writes its log into its working directory
         )
+    except subprocess.TimeoutExpired as exc:  # it started: say so, never "failed to start"
+        raise ImporterError(
+            f"MPXJ did not finish converting {input_path.name} within {_CONVERT_TIMEOUT_S} seconds "
+            "and was stopped"
+        ) from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise ImporterError(f"MPXJ runner failed to start: {exc}") from exc
     if result.returncode != 0:
@@ -437,9 +684,10 @@ def _convert_one_shot(input_path: Path, output_path: Path, cap: MppCapability) -
         raise ImporterError(f"MPXJ produced no output for {input_path.name}")
 
 
-def _convert(input_path: Path, output_path: Path, cap: MppCapability) -> None:
+def _convert(input_path: Path, output_path: Path, cap: MppCapability, work_dir: Path) -> None:
     """Convert ``input_path`` to MSPDI at ``output_path`` — via the active batch JVM when one is set
-    (falling back to a one-shot subprocess on any server trouble), else a one-shot subprocess."""
+    (falling back to a one-shot subprocess on any server trouble), else a one-shot subprocess
+    working in ``work_dir`` (the batch JVM has a private directory of its own)."""
     batch = _active_batch.get()
     if batch is not None:
         try:
@@ -450,7 +698,7 @@ def _convert(input_path: Path, output_path: Path, cap: MppCapability) -> None:
             if output_path.is_file():
                 return
             # server reported OK but produced nothing → treat as trouble, fall back
-    _convert_one_shot(input_path, output_path, cap)
+    _convert_one_shot(input_path, output_path, cap, work_dir)
 
 
 def parse_mpp(path: str | os.PathLike[str]) -> Schedule:
@@ -471,10 +719,11 @@ def parse_mpp(path: str | os.PathLike[str]) -> Schedule:
         raise ImporterError(cap.reason)
 
     with tempfile.TemporaryDirectory(prefix="sf-mpxj-") as tmp:
-        output_path = Path(tmp) / "converted.xml"
+        work_dir = Path(tmp)  # private (0700): MPXJ's copy of the input and the output, all removed
+        output_path = work_dir / "converted.xml"
         # via the active batch JVM if a session is open (a big folder ingest), else a one-shot
         # subprocess — same result either way (see `_convert` / `mpxj_batch_session`).
-        _convert(file_path, output_path, cap)
+        _convert(file_path, output_path, cap, work_dir)
         mspdi_text = output_path.read_text(encoding="utf-8-sig", errors="replace")
         # The converter also writes the saved VIEWS (filters/groups — feature #10) to a
         # sidecar, since MSPDI XML cannot carry them. Absent = an older converter → no views.

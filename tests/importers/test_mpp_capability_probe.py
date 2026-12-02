@@ -19,6 +19,7 @@ microseconds, and the win is the work it *skips*, not its own speed):
 
 from __future__ import annotations
 
+import os
 import shutil
 import types
 from pathlib import Path
@@ -66,7 +67,7 @@ def _fake_converter(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mpp_mpxj, "_find_java", lambda: "/usr/bin/java")
 
     def _run(cmd: list[str], *_a: object, **_k: object) -> object:
-        Path(cmd[5]).write_text(_MINIMAL_MSPDI, encoding="utf-8")
+        Path(cmd[-1]).write_text(_MINIMAL_MSPDI, encoding="utf-8")  # the output is the last argv
         return types.SimpleNamespace(returncode=0, stderr="")
 
     monkeypatch.setattr(mpp_mpxj.subprocess, "run", _run)
@@ -161,11 +162,14 @@ def test_an_available_capability_carries_the_resolved_java_and_runner(
     monkeypatch.setattr(mpp_mpxj, "_find_java", lambda: "/usr/bin/java")
     cap = mpp_mpxj.probe_mpp_capability()
     assert cap.available and cap.reason == "" and cap.java == "/usr/bin/java"
-    argv = mpp_mpxj._build_command(cap, Path("in.mpp"), Path("out.xml"))
+    argv = mpp_mpxj._build_command(cap, Path("in.mpp"), Path("out.xml"), Path("work"))
     assert argv[0] == "/usr/bin/java"
-    assert argv[3] == "MpxjToMspdi"
-    assert argv[-2:] == ["in.mpp", "out.xml"]  # the fake-converter tests index cmd[5]
-    assert str(cap.mpxj_home / "classes") in argv[2]
+    # ADR-0550: the JVM's java.io.tmpdir is the caller's private directory, and every path is
+    # absolute because the JVM runs in that directory
+    assert argv[1] == f"-Djava.io.tmpdir={os.path.abspath('work')}"
+    assert argv[4] == "MpxjToMspdi"
+    assert argv[-2:] == [os.path.abspath("in.mpp"), os.path.abspath("out.xml")]  # fakes: cmd[-1]
+    assert str(cap.mpxj_home / "classes") in argv[3]
 
 
 def test_the_probe_is_scoped_to_the_ingest_not_the_process(

@@ -171,6 +171,19 @@ jobs:
           }
           $jars = (Get-ChildItem (Join-Path $env:SF_INSTALL_ROOT "tools\mpxj\lib")).Count
           Write-Host "MPXJ jars downloaded + SHA-256 verified: $jars"
+          # ADR-0550: presence is not use. The DEPLOYED venv must find the converter beside it (the
+          # search no longer walks every enclosing folder), convert through it, and leave nothing of
+          # a refused schedule in %TEMP%. The image's default Java may be 8 (too old for the
+          # converter's bytecode), so a 17+ it provides is preferred; the script warns rather than
+          # fails when it has none, but its discovery check is unconditional.
+          if ($env:JAVA_HOME_21_X64) { $env:SF_JAVA = Join-Path $env:JAVA_HOME_21_X64 "bin\java.exe" }
+          elseif ($env:JAVA_HOME_17_X64) { $env:SF_JAVA = Join-Path $env:JAVA_HOME_17_X64 "bin\java.exe" }
+          $venvPy = Join-Path $env:SF_INSTALL_ROOT "venv\Scripts\python.exe"
+          & $venvPy -I (Join-Path $env:GITHUB_WORKSPACE "tools\installer\check_deployed_mpp.py") (Join-Path $env:GITHUB_WORKSPACE "00_REFERENCE_INTAKE\mpp\Hard_File.mpp")
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::the deployed tool's .mpp path failed its ADR-0550 check (see above)"
+            exit 1
+          }
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0 — a 3.12 python.exe first on PATH for the leg below
         with:
@@ -488,6 +501,10 @@ jobs:
           grep -q "MPXJ converter downloaded and SHA-256 verified" "$RUNNER_TEMP/onefile.log" \
             || { echo "::error::converter not downloaded — this leg proved nothing about the fetch"; exit 1; }
           echo "MPXJ jars downloaded + SHA-256 verified: $(ls "$SF_INSTALL_ROOT/tools/mpxj/lib" | wc -l)"
+          # ADR-0550: presence is not use — the DEPLOYED venv finds the converter beside it, converts
+          # through it, and leaves nothing of a refused schedule in /tmp
+          "$SF_INSTALL_ROOT/venv/bin/python" -I tools/installer/check_deployed_mpp.py \
+            00_REFERENCE_INTAKE/mpp/Hard_File.mpp
           bash "$SF_INSTALL_ROOT/uninstall-schedule-forensics.sh"
 
       - name: Smoke-run tier1 end-to-end (install -> serve -> static -> stop -> uninstall)
