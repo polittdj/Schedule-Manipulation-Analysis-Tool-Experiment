@@ -8,10 +8,10 @@ No file under `src/` is edited by this stage.
 - Branch `claude/lodestar-app-updates-q4xos3`, HEAD at start `ed7420fc` (S0b's last commit).
 - Earlier attempt at THIS stage: none (`git log --oneline --grep "LODESTAR 2.3 S0c"` empty;
   no `build23/S0c.md` in the scratchpad before this file).
-- End: Wed Dec  2 00:52 UTC 2026. STATUS: done. The last commit that changes an instrument is `47915385`; this
+- End: Wed Dec  2 00:58 UTC 2026. STATUS: done. The last commit that changes an instrument is `47915385`; this
   file is committed after it. Commits of the stage: `d3294641`, `66f2735d`, `ad707064`, `b8c813fa`, `7d539b09`,
-  `1099c283`, `ff5f9cec`, `a969cb82`, `0a8f969c` (these notes, first), `47915385`, `b415b095` and `8649c2b3`
-  (notes) and the one that carries these notes as they stand.
+  `1099c283`, `ff5f9cec`, `a969cb82`, `0a8f969c` (these notes, first), `47915385`, `b415b095`, `8649c2b3` and
+  `07288ea1` (notes) and the one that carries these notes as they stand.
 - READ FIRST: the HAND-OVER (the eight skip lines; WHO OWES WHAT), DISPUTE 1 and OPEN FOR THE LEAD.
 
 ## Log (appended as each result lands)
@@ -332,6 +332,12 @@ No file under `src/` is edited by this stage.
   this file are now ruff-formatted (`ruff format docs/STATE/lodestar-2.3-build/S0c.md`), and
   `ruff format --check .` names **2** files - S0a's and S0b's notes, which are not mine to touch
   (-> OPEN FOR THE LEAD 13). `ruff check .` exit 0.
+- 00:52-00:57 CONFIRMED ON THE HEAD OF THE INSTRUMENTS (`07288ea1`: population `bfb4ab17`, deck tests `f40803da`,
+  page-space tests `877f5e2a` - the files of `47915385`), so that no result above rests on "only a comment
+  changed since": the digest proof again (**layouts: 648 of 648 equal, 0 differ**, exit 0;
+  `out/digest_after_head.json`); the gates-open run under the stand-in (**89 failed, 574 passed in 51.2 s**,
+  `out/gates_open_shim_v5.log` - the same 89 ids); the four other report modules that import the population
+  (143 passed in 88.2 s).
 
 ## RUNTIMES (one pytest process at a time; this container, 4 CPUs)
 
