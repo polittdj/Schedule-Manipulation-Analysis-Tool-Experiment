@@ -1,113 +1,89 @@
-# Handoff — 2026-12-01 (c) (the LibreOffice interop gate RESTORES what it re-saves and pins the Title's alt text by version — both of ADR-0546's open items measured, on LibreOffice 24.2 and on 26.2; tests only, no new ADR — pull request #737 · highest ADR-0546 · **v1.0.301**)
+# Handoff — 2026-12-02 (the schedule import path, hardened: a parser-level DTD guard behind the keyword test, the converter only where the operator put it, the JVM in a private folder, undecodable output an `ImporterError`; and the license metadata a PEP 639 SPDX expression — ADR-0550 + ADR-0551 · **v1.0.302**)
 
-> **A tests-only session, outside the AUDIT-2026-09-23 campaign.** Branch `claude/vigilant-brown-nasja9` from
-> `main` @ `88fd0cf8` (#735), re-merged with `main` @ `aaea250e` (#736) before this handoff was written. The
-> campaign's open disclosures (A0923-CPM-048 / 049 / 050 / 051, A0923-CPM-040's demo instance, A0923-IMP-005 and
-> A0923-DOC-003 strict-xfail) are carried UNCHANGED in the archived 2026-10-01 handoff and
-> `docs/STATE/AUDIT-2026-09-23.md`; this session touched none.
+> **A security-hardening session, outside the AUDIT-2026-09-23 campaign.** Branch `claude/happy-dirac-ni70ma` from
+> `main` @ `78685917` (#737). The campaign's open disclosures (A0923-CPM-048 / 049 / 050 / 051, A0923-CPM-040's
+> demo instance, A0923-IMP-005 and A0923-DOC-003 strict-xfail) are carried UNCHANGED in the archived 2026-10-01
+> handoff and `docs/STATE/AUDIT-2026-09-23.md`; this session touched none.
 
-STATUS (current) — **Draft pull request #737** (`claude/vigilant-brown-nasja9`) is open; the OPERATOR merges.
-It changes ONE file of code, `tests/reports/test_pptx_libreoffice_interop.py` (5 tests → 19), and these
-documents. No `src/` change: no version bump, no archive re-pack, no installer rebuild, **no new ADR** (nothing
-measured contradicts a decision of ADR-0546). Highest ADR on disk **0546**. Version **1.0.301**; LODESTAR
-**2.2.1**. Whether any of this is on `main` is read off `main`'s TREE, never off this sentence.
+STATUS (current) — **a draft pull request from `claude/happy-dirac-ni70ma`** (find it by that branch name); the
+OPERATOR merges. Highest ADR on disk **0551** (#739, open, holds 0547–0549). Version **1.0.302** (the wheel and the nine installers rebuilt
+once, after the last `src` edit); LODESTAR **2.2.1** — not rebuilt, no member changed (`--check`: current,
+1,227,632 bytes). Whether any of this is on `main` is read off `main`'s TREE, never off this sentence.
 QC-1 / QC-2 / QC-3 bind every session.
 
-**ADR-0546 is ON `main`:** #736 squash-merged as `aaea250e` (2026-12-01 16:27:11Z), while #737's first commit
-was in CI; the squash tree is identical to #736's head `b0607c53`. `main`'s own CI run for it is **#2062**
-(46691343237) — IN PROGRESS when this was written, so read its conclusion before anything else; installer-smoke
-**#860** is green. The section this one replaces (now the top of the archive) says #736 "is NOT merged" and
-lists as open the two things #737 closes.
+**Owed by the last handoff, now recorded (read through the API 2026-12-02):** #737 squash-merged 2026-12-01
+18:58:02Z as `78685917`; its tree `164fd2da` is identical to its head `73e85d77`; `main`'s own run for it, CI
+#2064 (46720873372), concluded **success**; #2062 (46691343237, for `aaea250e`) and installer-smoke #860:
+**success**.
 
-## What #737 did (operator task 2026-12-01: two things ADR-0546 recorded as open)
+## What this pull request does (the operator's brief of 2026-12-02: four findings of #738's attack agents)
 
-- **The Title's alt text is pinned by version, beside the item pin, by the same rule.** 24.2 drops it with
-  the items' (no `descr` attribute left in the slide part); 26.2 keeps it, **equal to the settings as
-  written** — CI's first 26.2 run had only logged that it was present. A version between the two measured
-  ones is still a failure, now in five tests where it was one.
-- **"A re-saved deck restores the same slide" is a RUN, on both versions.** The program's own Timeline and
-  Compare exports are re-saved by LibreOffice and dropped on the program's own restore: the session that
-  comes back equals the one that was exported in every attribute of the slide (12, read off LODESTAR's
-  state), says what the deck as written says, and says nothing of rebuilding.
-- **What a lost record costs, by version:** a deck 24.2 re-saved cannot be restored at all without its
-  record part; one 26.2 re-saved is rebuilt from its shapes, and the restore says so.
+All four reproduced red on a pristine worktree of `main` before any edit (ADR-0550 has the tables):
 
-## Measured (the build session, pristine tree first)
+| # | defect on `main` | measured | fix |
+| --- | --- | --- | --- |
+| 1 | the DTD/entity check was a substring search on text decoded as UTF-8 | a UTF-16 file without a mark: `project_title == "EXPANDED BY THE ENTITY"`, via `parse_mspdi_text`, `parse_mspdi` and the web upload | expat's own document-type callback, BEHIND the kept keyword test (stops expat at byte 33; tree identical to `ET.fromstring` on all 35 tracked XML; faster) |
+| 2 | `_mpxj_home` took `tools/mpxj` from ANY enclosing folder | a planted marker `MpxjToMspdi.class` RAN with the schedule's path | only `SF_MPXJ_HOME`, a checkout's `tools/mpxj`, `<root>/tools/mpxj` beside the installer's venv; an undocumented one refused by name; POSIX: refused if another user can change it |
+| 3 | MPXJ's working copy went to the system temp folder | strace: `/tmp/mpxj<n>.dat`, a byte copy, LEFT on a refusal (one-shot and batch) and on a timeout kill | `-Djava.io.tmpdir` + `cwd` = a private dir, removed; `_JAVA_OPTIONS` naming the tmpdir (it outranks the command line — measured) turns `.mpp` off |
+| 4 | undecodable JVM output | `UnicodeDecodeError` out of `parse_mpp`; the batch reader thread died | decoding with replacement (the batch pipe binary); a timeout says "did not finish", not "failed to start" |
 
-| LibreOffice | the record | item alt text | the Title's alt text | restore of the re-saved deck |
-| --- | --- | --- | --- | --- |
-| 24.2.7.2 (container) | byte for byte | dropped, 0 of 6 and 0 of 9 | dropped | the exported session, 12 of 12 |
-| 26.2.7.3 (Ubuntu 26.04's package in a scratch chroot) | byte for byte | kept, 6 of 6 and 9 of 9, each equal | kept, EQUAL as written | the exported session, 12 of 12 |
+Plus **ADR-0551** (the operator's mid-session request): `project.license` is `"LicenseRef-Proprietary"` with
+`license-files = ["LICENSE"]` (setuptools deprecated the table; builds stop after 2027-02-18); the build floor is
+`setuptools>=77.0.1` — measured: 77.0.1 builds it, 76.1.0 refuses it. Same license, same LICENSE in the wheel.
 
-26.2.7.3 was not left to CI: the package the `browser` job installs (`4:26.2.7.3-0ubuntu0.26.04.1`) runs here
-from a `debootstrap` chroot of Ubuntu 26.04, calibrated on the pristine module (`5 passed`, as `main`'s run
-46656776177). The module: **19 passed** on both versions under Python 3.13, 3.11 and at the floor (pytest
-8.0.0); **9 passed, 10 skipped** with no LibreOffice (what `test` and `floor` see).
-**The gate:** statics green on the final tree. The whole suite ran on the pre-merge work commit `fffe8079`
-(16 chunks, one process at a time, a SUM): **7,807 = 7,213 passed · 2 failed · 488 skipped · 104 xfailed** —
-the two reds are this container's `pdfdetach` shim, identical on pristine `main` here, and with no Python
-Playwright in this container the browser tests are among the skips. On the MERGED tree: the module on every
-instrument, the red-first matrix (identical, line for line) and the three chunks either pull request touches
-(904, 302 and 1,329 passed; the same two `pdfdetach` reds); the rest of the suite on the merged tree is `main`'s run #2062 and this pull request's
-final run. **CI run 46690315525 on `fffe8079`: the `browser` job GREEN on the runner's own LibreOffice
-26.2.7.3 — this module `19 passed in 5.05s`, nothing skipped — and the other five jobs green with it.** The
-final head's run is the verdict.
+## Verification (this session, measured)
 
-**Red first, whole module:** 13 defective-LibreOffice worlds, the new module red in all 13 and the old one
-passing 5; 14 one-line breaks of the module, 13 caught with no LibreOffice and the fourteenth only by a
-re-save; the product broken five ways, caught on every instrument. The table is the session log's.
+- **Red first:** the new module `tests/importers/test_import_path_hardening.py` (91 tests) on `main`'s `src`:
+  **47 failed, 44 passed**, each red for its docstring's reason; `tests/test_packaging_license.py`: 2 of 2 red.
+- **Mutation:** 34 single edits, **32 killed by named tests**; `buffer_text` off is equivalent, the wait after a
+  kill is Windows-only — both by design. Two first SURVIVED because CPython's refcounting ran
+  `TemporaryDirectory`'s finalizer: the tests were proving the garbage collector; the fixture now keeps the
+  objects alive and both are killed.
+- **Compose with #738** (`8d37378b`, it moved during this work): 952 passed alone → 1,043 = 952 + 91 with this
+  patch, exactly **2 red by design** — `test_red_control_the_products_substring_test_lets_utf16_through`, both
+  parameters. The first draft (keyword test removed) turned 2 MORE red: #738's lead ruled (G14) that LODESTAR
+  refuses exactly what POLARIS refuses, keyword test included — the keyword test stays.
+- **The deployed install:** a smoke install of the rebuilt tier-1 installer passes the new
+  `tools/installer/check_deployed_mpp.py` (exit 0: converter found beside the venv, `Hard_File.mpp` 142 tasks,
+  nothing left in `/tmp`); `main`'s 1.0.301 installer FAILS it (exit 1: `/tmp/mpxj…dat` left). CI's
+  installer-smoke now runs it on windows-latest and ubuntu-latest.
+- **The gate:** statics on the final tree — `ruff check .` (0.16.10, run as `python -m ruff`; a stale 0.16.9 shadows it on PATH) exit 0, `ruff format --check .` 1,454 files, `mypy` strict 190 files, `bandit` exit 0, `node --check` 69 of 69. The whole suite on a frozen snapshot of the final code (taken before the state documents and the ADR renumbering): **7,309 passed · 6 failed · 485 skipped · 104 xfailed** (27:57). The 6: three `test_state_docs` (the snapshot predates these documents — green on the final tree), A0923-DOC-014 (the kickoff prompt's "Highest ADR … Version …" sentence — updated, green), and the two `pdfdetach` tests (this container's shim — identical on pristine `main`). On the final tree: the importer, installer, state-document, license and doc-audit tests green (555 passed; 6 passed and the campaign's 16 strict xfails). **Parity:** 271 passed, 33 skipped — every skip a browser module the marker collects, none in the parity paths (the SRA oracle converts through the real MPXJ and the changed `mpp_mpxj.py`) — exit 0 (5:56). CI's run on the final head is the verdict.
 
-## QC-3 — what the plan assumed, and what fell
+## For the operator, and for #738's session
 
-FELL: ADR-0546 is on `main` (it was on #736, open, when the work was done) · only CI can measure 26.2 (the
-chroot) · the record PART is copied byte for byte (both versions rewrite it; the RECORD is identical) · `==`
-compares two restored sessions (`Link.__eq__` ignores labels and identities) · this module's helper names are
-free to change (ADR-0546's copy census imports the module and reads three of them) · every new assertion can
-fail (two could not, until a twin broke the program in memory; a third was redundant and went) · a helper's
-docstring said it cleaned LibreOffice's package too (it left a dangling relationship; fixed).
-HELD: the Title goes the way the items do at both bounds · the 12 attributes · the module stays out of the
-browser census and skips nothing where LibreOffice is present · the two pull requests compose (the copy
-census and this module together on the merged tree).
+- **#738 must retire or re-pin its red control** (`tests/reports/test_schedule_read.py`, both parameters) by name
+  — it pins the defect this fixes — and take the next free ADR number (#739 holds 0547–0549; this one 0550–0551).
+- **Queued, not done here** (suggested-task cards): the SAME UTF-16 bypass in `reports/pptx_read.py` and
+  `reports/xlsx_read.py` — WITH a byte-order mark too, verified, and `xlsx_read` is reachable from POLARIS's
+  risk-register upload; not fixed here because both are `LODESTAR.pyz` members and #738 rebuilds the archive.
+- **Carried from ADR-0545, still yours to rule on:** F1–F6, the header price, R3, the D8 list; ADR-0546's
+  "byte for byte" wording.
 
-## For the operator
+## Open · UNVERIFIED · deferred
 
-- **Carried from ADR-0545, still yours to rule on** (no merge has ruled on any of them): the six readings
-  **F1–F6**, the header price, **R3** (open by decision) and the ADR's **D8** list. Change none without a ruling.
-- **New here, one wording, yours to tighten or leave:** ADR-0546's table says "kept, byte for byte" under "the
-  record (custom XML part)". The record is; the part is not — LibreOffice rewrites it on both versions (every
-  quotation mark an entity; the Timeline's part went from 1,907 bytes to 3,110). No decision and no
-  user-facing sentence depends on it ("kept the record in both" stands), so no ADR was written for it.
-
-## Open · UNVERIFIED · deferred (the full lists are ADR-0545's and ADR-0546's)
-
-- **CLOSED by #737** (ADR-0546 and the archived handoff above still list them): the Title's alt text unpinned;
-  no end-to-end restore in CI's LibreOffice step; a restore of a deck 26.2 re-saved as a run.
-- **UNVERIFIED:** a person's File ▸ Save As in LibreOffice (everything measured is headless
-  `--convert-to pptx`) · any LibreOffice but 24.2 and 26.2 · the chroot is the runner's PACKAGE, not the
-  runner (CI's `browser` job is the verdict on its own install) · carried: real PowerPoint on a 2.2 deck,
-  Acrobat, Windows / macOS, real Calibri, the cause of the container restarts.
-- **Open:** ADR-0545's open items 1–17 stand as written (item 18 was closed by ADR-0546).
-- **Carried unchanged:** ADR-0543's ruling (no label nudge); ADR-0544's deferred list; the campaign.
+- **UNVERIFIED:** Windows (the `venv\Lib` rule, the dir's removal after a kill, the "any user may create
+  `C:\tools`" premise) — installer-smoke's new check is the verdict on windows-latest; macOS; expat other than
+  2.6.1 / 2.9.0; heap dumps turned on by the environment.
+- **Open:** a UTF-16 MSPDI WITH a byte-order mark is refused as malformed (before and after — a reading change,
+  not hardening). The ADRs list the rest.
+- **Carried unchanged:** ADR-0545's open items; ADR-0543's ruling; ADR-0544's deferred list; the campaign.
 
 ## Traps this session paid for, by name
 
-- **A mutation that hit nothing read as `17 passed`.** Count the hits; fail on zero.
-- **"Byte for byte" of WHAT.** The record, not the part that carries it.
-- **Two assertions survived their own deletion.** Delete each new line and see who notices.
-- **`Link.__eq__` is blind to labels and identities.** Open a link to its fields before comparing.
-- **A test module can be another pull request's interface.** Grep the in-flight DIFFS; run a compose check.
-- **A harness that says "skipped" is not passing.** Twice mine skipped for a PATH of my own making.
-- **`main` moved under a commit I was about to make.** `git fetch` before EVERY commit of the state
-  documents, not only before branching: #736 landed five minutes after #737 opened.
+- **The brief's "repo pins this" was another PR's branch.** `git show origin/main:<path>` before quoting a test.
+- **A cleanup test proved the garbage collector.** Keep the object alive, or the finalizer passes for your code.
+- **A fallback path is a search.** Restricting the walk left the not-found fallback existence-checked — plantable.
+- **`errors="replace"` on a text pipe also rewrites the WRITER.** It would have mangled a path; go binary.
+- **The other PR moved mid-session.** Recompose against its CURRENT head, and measure its baseline there too.
+- **A hand-computed expectation was wrong** (column 17 vs 18). Take expected values from the pristine product.
+- **A stale ruff shadows CI's on PATH** (0.16.9 before 0.16.10): `python -m ruff`.
+- **The installer build refuses a shallow clone** (`mpxj_ref` at the graft): `git fetch --unshallow`.
 
 ## Next
 
-1. Steward #737 to green on its FINAL head and read its `browser` job (the LibreOffice step runs after the
-   25-minute browser census; a red census stops the job before it). The OPERATOR merges.
-2. Read `main`'s run #2062 for `aaea250e`; after #737 merges, record its squash SHA, the tree comparison
-   and `main`'s run for it.
-3. The audit campaign is where the kickoff prompt's resume line says (default next lane: WP-MET); this
-   session changed nothing of it.
+1. Steward the pull request to green on its FINAL head (seven checks: it touches the installers). The OPERATOR
+   merges. Then record its squash SHA, the tree comparison and `main`'s run for it in the next work commit.
+2. The audit campaign is where the kickoff prompt's resume line says (default next lane: WP-MET).
 
 # (prior) handoffs — archived
 

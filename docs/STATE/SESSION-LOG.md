@@ -20648,3 +20648,52 @@ commit, not a rebase. The resolution:
 - **UNVERIFIED:** a person's File ▸ Save As in LibreOffice (everything measured is headless
   `--convert-to pptx`); any LibreOffice but 24.2 and 26.2; real PowerPoint on a 2.2 deck. The chroot is the
   runner's PACKAGE, not the runner: CI's `browser` job is the verdict on its own install.
+
+## 2026-12-02 — The schedule import path, hardened (ADR-0550), and the license metadata a PEP 639 SPDX expression (ADR-0551) · v1.0.302
+
+- **Branch** `claude/happy-dirac-ni70ma` from `main` @ `78685917` (#737). Find the pull request by that branch
+  name. **Recorded for the last session (read through the API):** #737 squash-merged 2026-12-01 18:58:02Z as
+  `78685917`, tree `164fd2da` identical to its head `73e85d77`; `main`'s CI #2064 (46720873372) **success**;
+  #2062 (46691343237) and installer-smoke #860 for `aaea250e` **success**.
+- **The task (operator, 2026-12-02):** four Law 1 findings of LODESTAR 2.4's attack agents (#738), out of that
+  PR's scope — the MSPDI DTD/entity check bypassed by UTF-16 without a byte-order mark; the converter search
+  walking every enclosing folder; MPXJ's working copy in the system temp folder (testimony); an undecodable
+  byte in the JVM's output (testimony). Reproduce each red, fix each with a test red on the unfixed code, write
+  an ADR. **Mid-session the operator added:** move `project.license` to an SPDX string (a task this session had
+  queued after seeing setuptools' deprecation on the wheel build).
+- **Measured on a pristine worktree of `main` before any edit** (Python 3.13.18 / expat 2.9.0; 3.11.18 and
+  3.12.3 / expat 2.6.1; OpenJDK 21.0.13; MPXJ 16.2.0): (1) both UTF-16 no-mark encodings, on the text, file and
+  upload routes, returned `project_title == "EXPANDED BY THE ENTITY"`; an external entity is never fetched; a
+  bomb is stopped only by expat's amplification limit (~147 ms). (2) A planted `tools/mpxj` above the install
+  was chosen in Windows-venv, POSIX-venv and checkout layouts, and a compiled marker class there RAN with the
+  schedule's path. (3) strace: `/tmp/mpxj<n>.dat`, a byte copy (size and SHA-256 equal), left on a refused
+  corrupt OLE2 file (one-shot AND batch) and on a timeout kill; `_JAVA_OPTIONS` outranks `-Djava.io.tmpdir`, the
+  other two option variables do not; a crashing JVM writes `hs_err_pid*.log` (the schedule's path) into its
+  working directory. (4) `UnicodeDecodeError` escaped `parse_mpp`; the batch reader thread died — the web
+  upload loop catches it as a `ValueError` (scoped: `parse_mpp`'s contract, not a crash).
+- **The brief's "verified" red control is on #738's branch, not `main`.** Handled by composing with #738.
+- **Changed:** `importers/mspdi.py` (`_parse_document`: the keyword test, then expat's document-type callback;
+  an unencodable `str` is `ImporterError`); `importers/mpp_mpxj.py` (documented layouts only, an undocumented
+  converter refused, POSIX writability with sticky and user-private-group rules, a private `java.io.tmpdir` and
+  `cwd` for both JVMs, absolute argv, `_JAVA_OPTIONS` refusal, replacement decoding with a binary batch pipe,
+  the timeout message); `tests/importers/test_import_path_hardening.py` (91), `tests/test_packaging_license.py`
+  (2); three test files re-aimed (`cmd[5]` → `cmd[-1]`, the argv pin, the deployed-layout fixture's
+  `pyvenv.cfg`); `tools/installer/check_deployed_mpp.py` + both one-file legs of `installer-smoke.yml`;
+  `pyproject.toml` (1.0.302, the SPDX license, `setuptools>=77.0.1`); the nine installers; ADR-0550, ADR-0551.
+- **Verified:** red first — 47 of 91 red on `main`'s `src`, each for its named reason (the real-JVM legs by
+  MPXJ's own `.dat` in a watched folder); the license tests 2 of 2 red. Mutation — 34 edits, 32 killed by named
+  tests, 2 by design (an equivalent `buffer_text`; a Windows-only wait). Compose — #738 @ `8d37378b`: 952 alone,
+  1,043 with this patch, exactly its red control's 2 parameters red. Deployed — the rebuilt tier-1 install passes
+  the new check, `main`'s 1.0.301 install fails it (`/tmp/mpxj…dat` left). Setuptools 77.0.1 builds the SPDX
+  license, 76.1.0 refuses it; the wheel's METADATA carries `License-Expression: LicenseRef-Proprietary` and the
+  same LICENSE. **The gate:** statics on the final tree — `ruff check .` (0.16.10, run as `python -m ruff`; a stale 0.16.9 shadows it on PATH) exit 0, `ruff format --check .` 1,454 files, `mypy` strict 190 files, `bandit` exit 0, `node --check` 69 of 69. The whole suite on a frozen snapshot of the final code (taken before the state documents and the ADR renumbering): **7,309 passed · 6 failed · 485 skipped · 104 xfailed** (27:57). The 6: three `test_state_docs` (the snapshot predates these documents — green on the final tree), A0923-DOC-014 (the kickoff prompt's "Highest ADR … Version …" sentence — updated, green), and the two `pdfdetach` tests (this container's shim — identical on pristine `main`). On the final tree: the importer, installer, state-document, license and doc-audit tests green (555 passed; 6 passed and the campaign's 16 strict xfails). **Parity:** 271 passed, 33 skipped — every skip a browser module the marker collects, none in the parity paths (the SRA oracle converts through the real MPXJ and the changed `mpp_mpxj.py`) — exit 0 (5:56). CI's run on the final head is the verdict.
+- **QC-3:** 16 assumptions written down and attacked: 11 fell, 2 held only in part, 3 held (ADR-0550's table) — among
+  them: the bypass is not a file read; ElementTree's own doctype hook does not stop the parse; the not-found
+  fallback was a plantable search; `errors="replace"` on the text pipe would have rewritten the writer; and the
+  keyword test, first removed as "redundant", was RESTORED — removing it loosened what the importer accepts and
+  broke #738's G14 parity, which the compose against #738's moved head showed.
+- **Queued, not done** (cards): the same UTF-16 bypass in `reports/pptx_read.py` and `reports/xlsx_read.py`
+  (with a mark too; reachable from POLARIS's risk-register upload) — both are `LODESTAR.pyz` members and #738
+  rebuilds the archive.
+- **UNVERIFIED:** Windows (installer-smoke's new check is the verdict there), macOS, expat other than 2.6.1 /
+  2.9.0, heap dumps turned on by the environment.

@@ -11,16 +11,24 @@
 # runtime dependency set.
 
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+# >=77.0.1: the first setuptools that reads `project.license` as a PEP 639 SPDX expression (77.0.0 is
+# not offered by the index). MEASURED, not recalled (ADR-0551): the wheel builds under 77.0.1 with no
+# deprecation warning, and 76.1.0 refuses the string. The TOML-table form it replaces was deprecated
+# by setuptools, which stops building it after 2027-02-18.
+requires = ["setuptools>=77.0.1", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "schedule-forensics"
-version = "1.0.301"
+version = "1.0.302"
 description = "Polaris² — local, NASA-themed forensic schedule-analysis tool (CUI-safe, offline)."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Proprietary — see LICENSE (placeholder)" }
+# PEP 639: an SPDX expression plus the file it names. All rights reserved — LICENSE says so, and says it
+# is a placeholder until a license is chosen; `LicenseRef-` is SPDX's form for a license it does not
+# list. The same license as the `{ text = "Proprietary — see LICENSE (placeholder)" }` it replaces.
+license = "LicenseRef-Proprietary"
+license-files = ["LICENSE"]
 authors = [{ name = "Schedule Forensics build" }]
 keywords = ["scheduling", "cpm", "forensic", "dcma", "acumen", "nasa", "cui"]
 classifiers = [

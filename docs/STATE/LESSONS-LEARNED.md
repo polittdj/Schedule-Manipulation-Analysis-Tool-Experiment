@@ -435,6 +435,33 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-02 — Two cleanup tests were proving the garbage collector, a "redundant" guard was load-bearing for a concurrent pull request, and a fallback path turned out to be a search (ADR-0550 / ADR-0551)
+
+* **A test that a resource is released can be passed by the finalizer, not by your code.** Two mutants that
+  deleted the batch JVM's directory removal SURVIVED: CPython's refcounting ran `TemporaryDirectory`'s finalizer
+  the instant the product dropped the object, so the directory vanished either way. Keeping every directory
+  object alive in the fixture killed both. **Lesson:** when the resource has a finalizer, the test must hold a
+  reference, or it measures the runtime.
+* **Hardening narrows; it never relaxes.** The keyword test in front of the new parser callback looked redundant
+  (the callback refuses every declaration) and only ever false-refused a spelled `<!ENTITY` in a comment or CDATA.
+  Removing it would have READ documents this importer always refused — and a compose against #738's MOVED head
+  showed its lead had just ruled (G14) that LODESTAR refuses exactly what POLARIS refuses, keyword test included.
+  It stayed. **Lesson:** before deleting a guard as redundant, ask what it ACCEPTS afterwards and who pins it.
+* **A fallback is part of the search.** Restricting `_mpxj_home` to the documented layouts left its not-found
+  fallback — which the probe existence-checks — at `<parent>/tools/mpxj`: in a plain unpacked layout, exactly the
+  plantable folder. The probe now uses only a pinned or documented converter. Found by writing the plan's
+  assumptions down (QC-3), not by a test.
+* **`errors="replace"` on a text pipe rewrites both directions.** It would have mangled a request path UTF-8
+  cannot carry, turning a clean fallback into a false "could not convert". The batch pipe went binary.
+* **The measurements disagreed with the brief three times, every time usefully:** the "XXE" bypass fetches no
+  file (ElementTree never resolves external entities — the harm is internal-entity content and the bomb); the
+  temp leak was WORSE than reported (the batch server and a timeout kill leak too); the "uncaught"
+  `UnicodeDecodeError` is caught by the web upload loop as a `ValueError` (the defect is `parse_mpp`'s contract).
+* **Prove a check can fail by installing both versions.** The deployed check passed on the rebuilt installer and
+  failed on `main`'s 1.0.301 installer with MPXJ's `.dat` left in `/tmp` — the only way to know it has teeth.
+* **Measure the comment before committing it.** The new build floor's comment said "measured" before the two
+  venvs ran; 77.0.1 then built the SPDX license and 76.1.0 refused it. Write the claim after the run, not before.
+
 ### 2026-12-01 (d) — "Only CI can measure it" was a claim about the container, a mutant that hit nothing read as `17 passed`, and two of my own assertions survived their deletion (pull request #737, tests only)
 
 * **The brief said CI's `browser` job was the only place LibreOffice 26.2 could be measured. It was a claim
