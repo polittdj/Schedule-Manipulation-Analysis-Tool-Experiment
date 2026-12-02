@@ -20829,8 +20829,12 @@ commit, not a rebase. The resolution:
 ## 2026-12-02 (d) — #741 brought up to `main` @ `92d64277` (ADR-0552 merged in); its converter guard made true (ADR-0550 amended) · v1.0.304
 
 - **Branch** `claude/happy-dirac-ni70ma` (pull request #741's own, at the operator's ruling): `469e0b95` → merge
-  `f92adceb` (`main` @ `92d64277`, #740) → fix `e6bf2078` → C5 `4065c0ef` → this commit (v1.0.304 and the state
-  documents).
+  `f92adceb` (`main` @ `92d64277`, #740) → fix `e6bf2078` → C5 `4065c0ef` → v1.0.304 + documents `f0d8a2bf` → C6
+  `19710a4e` → v1.0.304 rebuilt + documents → CI's JDK fixed and the `PATH`-faking tests made hermetic (this commit).
+- **CI's own Java:** `f0d8a2bf`'s installer-smoke `linux` and `floor` (20 failed, 13 errors) went red because the
+  image's `temurin-25` `bin/java` is `-rwxrwxrwx` and C5 refused it — reproduced locally; fixed with
+  `sudo chmod -R go-w /usr/lib/jvm` in `test`, `floor` and the smoke leg, and hermetic test modules.
+- **Whole suite on the C6 tree:** 7,523 passed, 495 skipped, 104 xfailed, 2 failed in 31:54 on the C6 tree — both `tests/reports/test_pdf_export.py` pdfdetach tests, ENVIRONMENT: this image's `pdfdetach` refuses `-save`; the same two fail identically on pristine `main` @ `92d64277`, and `main`'s CI #2077 passed them.
 - **Asked:** resolve #741's conflicts; audit everything before continuing; assume nothing. **Ruled mid-session by the
   operator:** close all four guard holes; push to the pull requests' own branches.
 - **Found:** ADR-0550's POSIX clause false in four configurations — C1 another account's primary group (the open review
@@ -20845,7 +20849,8 @@ commit, not a rebase. The resolution:
   whole suite 7,516 passed, 495 skipped, 104 xfailed, 2 failed in 31:40 — both `tests/reports/test_pdf_export.py` pdfdetach tests, ENVIRONMENT: this image's `pdfdetach` is a wrapper that refuses `-save` ("Saving is switched off"); the same two fail identically on pristine `main` @ `92d64277`, and `main`'s CI #2077 passed them.
 - **Recorded:** #740 → `92d64277` (tree `c7e3afd7` = head `c9163d3d`); CI #2074 for `7b05064a` success; installer-smoke
   #866 and CI #2077 for `92d64277` success.
-- **Open (proven, documented, the operator's ruling):** C6 — a link resolved through another link in a folder another
-  user can write; product and bridge both trust it; one fix for both, queued.
+- **C6, closed in the product at the operator's third request:** a link resolved through another link in a folder
+  another user can write was trusted (product and bridge); every link on the way is now judged (owner + folder chain);
+  4 tests red first, 4 mutants caught; the bridge's half rides #738.
 - **Shipped:** v1.0.304 — the wheel and the nine installers rebuilt (`SF_MPXJ_REF=163d1942…`: the clone is shallow).
   LODESTAR untouched (2.2.2, `--check` current).

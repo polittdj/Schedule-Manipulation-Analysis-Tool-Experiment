@@ -453,6 +453,13 @@ those fixed defects in earlier "closed" fixes:
   Once the probe judged the Java its lookup found, every `lambda: "/usr/bin/java"` fake meant "this machine has a
   root-owned `/usr/bin/java`" — true here and on CI's image, false elsewhere. Fake with a real stand-in file the test
   owns.
+* **`realpath` answers "where does it end", not "who could change the way there".** A safe final path said nothing
+  about a link in the middle kept in a world-writable folder. Walk the resolution and judge every link's folder.
+* **A red check that stashes the test with the fix proves nothing.** `git stash` took the new test too, pytest found
+  no test, and the "red" run was empty. Swap only the module under test, from a scratch copy.
+* **A guard that judges the environment judges CI's environment too.** C5 refused the runner's own JDK, which the
+  image ships `-rwxrwxrwx`; the guard was right and the image was not. And tests that faked `PATH` were bypassed by
+  the runner's `JAVA_HOME`. Read the runner's state before pushing an environment guard, and make fakes hermetic.
 * **State documents merge in two directions.** SESSION-LOG is append-only (oldest first); LESSONS-LEARNED Part VIII is
   newest FIRST. "Both, ours first" is right for one and wrong for the other.
 * **Lesson:** before trusting a security check's claim, find every implementation of the same judgment in the repo and

@@ -46,8 +46,10 @@ them. v1.0.304: the wheel and the nine installers rebuilt; LODESTAR not touched.
   the cleanup tests for the product.
 - **C5 is closed:** the product judges its Java like the bridge (real path + every folder above) and runs the judged
   real path; on purpose it names a refused Java instead of trying the next, and does not ask its version.
-- **C6 is OPEN on purpose** (the operator: fix the product and LODESTAR's bridge together): a link resolved through
-  another link in a folder another user can write is trusted by both — ADR-0550's amendment has the proof.
+- **C6 is closed in the product** (every link on the way judged — its owner and its folder chain); the bridge's half
+  rides #738 with the same walk. Once both are on `main`, pin `_links_on_the_way` identical in the two modules.
+- **CI's image ships its JDKs world-writable:** `ci.yml` (`test`, `floor`) and installer-smoke (`linux`) run
+  `sudo chmod -R go-w /usr/lib/jvm` first, or the product rightly refuses the runner's own Java.
 - **A test that fakes the Java lookup must name a REAL file** (a stand-in it owns): a judged lookup refuses a path
   that names nothing, so a bare `/usr/bin/java` makes the test depend on the machine running it.
 

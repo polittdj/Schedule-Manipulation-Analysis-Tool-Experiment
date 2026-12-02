@@ -149,6 +149,17 @@ def _java() -> str:
     return _STANDIN[0]
 
 
+@pytest.fixture(autouse=True)
+def _no_host_java_pins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The host's own Java pins never decide a test here. ``_find_java`` reads ``SF_JAVA`` and
+    ``JAVA_HOME`` BEFORE ``PATH``, so a runner's ``JAVA_HOME`` (CI sets one) bypassed every faked
+    ``PATH`` below — and, since ADR-0550's amendment judges the Java it finds, the runner's JDK
+    decided the test (measured on CI: its ``temurin-25`` ``bin/java`` is ``-rwxrwxrwx``, refused).
+    A test that wants a pin sets its own after this runs."""
+    monkeypatch.delenv("SF_JAVA", raising=False)
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+
+
 def test_parser_reproduces_every_shape() -> None:
     filters, groups = parse_views_json_text(_SIDECAR)
     assert [f.name for f in filters] == ["All Tasks", "Late + prompt"]

@@ -296,6 +296,12 @@ never walked; a link's folder not judged; its owner not judged; a relative targe
 by a narrow, named set; the kernel-proven tree refused. LODESTAR's bridge carries the same walk in #738 (one
 design; a test holding the two identical can land once both are on `main`).
 
+**CI's own Java, judged (found on this pull request's first push of C5):** installer-smoke's `linux` leg on `f0d8a2bf`
+refused its own converter — "the Java runtime at `/usr/lib/jvm/temurin-25-jdk-amd64/bin/java` is not used: … (`-rwxrwxrwx`)
+can be changed by another user". GitHub's Ubuntu image ships that JDK binary world-writable; on a machine with more than
+one account that is exactly the hazard C5 refuses, so the guard was right and the runner was not. The leg now gives
+the tool a JDK only root can change before it runs (`sudo chmod -R go-w /usr/lib/jvm`) — the fix the refusal names. The same image broke `floor` and the `test` jobs (20 failed, 13 errors on `floor`) by two mechanisms, both reproduced locally with a `0777` `JAVA_HOME`: the real-converter tests (fixed by that `chmod` in `test` and `floor` too), and tests that faked `PATH` while `_find_java` reads `JAVA_HOME` first — now hermetic (`SF_JAVA` and `JAVA_HOME` removed for every test of `test_mpp_mpxj.py` and `test_msp_views.py`): 14 failures and 3 errors became 31 passed, the 3 that remain being the real-Java module fixture, which a world-writable JDK SHOULD fail.
+
 **What it still does not do — said, not hidden:**
 
 - **A directory service that does not enumerate its accounts** (SSSD's default) hides a primary-group

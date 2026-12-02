@@ -501,6 +501,10 @@ jobs:
           grep -q "MPXJ converter downloaded and SHA-256 verified" "$RUNNER_TEMP/onefile.log" \
             || { echo "::error::converter not downloaded — this leg proved nothing about the fetch"; exit 1; }
           echo "MPXJ jars downloaded + SHA-256 verified: $(ls "$SF_INSTALL_ROOT/tools/mpxj/lib" | wc -l)"
+          # ADR-0550's amendment (C5): the deployed tool judges the Java it runs, and this image ships
+          # its JDKs world-writable (measured: temurin-25's bin/java -rwxrwxrwx, refused) - give it the
+          # JDK an operator's machine has, only root able to change it
+          sudo chmod -R go-w /usr/lib/jvm
           # ADR-0550: presence is not use — the DEPLOYED venv finds the converter beside it, converts
           # through it, and leaves nothing of a refused schedule in /tmp
           "$SF_INSTALL_ROOT/venv/bin/python" -I tools/installer/check_deployed_mpp.py \

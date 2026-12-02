@@ -1,4 +1,4 @@
-# Handoff — 2026-12-02 (c) (#741 brought up to `main` @ `92d64277`, and its converter guard made TRUE: four ways another account could change what the JVM loads — each proven with the kernel, each already refused by LODESTAR's bridge — closed, and the Java runtime judged like LODESTAR's (C5) · ADR-0550 amended · v1.0.304)
+# Handoff — 2026-12-02 (c) (#741 brought up to `main` @ `92d64277`, and its converter guard made TRUE: four ways another account could change what the JVM loads — each proven with the kernel, each already refused by LODESTAR's bridge — closed; the Java runtime judged like LODESTAR's (C5); every link on the way judged (C6) · ADR-0550 amended · v1.0.304)
 
 > **A merge-and-audit session on pull request #741, outside the AUDIT-2026-09-23 campaign.** The operator's ask:
 > resolve #741's conflicts with `main` and "audit everything before continuing … assume nothing". Branch
@@ -67,7 +67,12 @@ this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-
   the found path run instead of the judged one; the program judged without its folders) caught by 4, 1 and 3 named
   cases; the kernel-proven tree (a `java` owned by uid 2001) refused. Every test that faked the lookup with the bare
   string `/usr/bin/java` now names a real stand-in file (a judged lookup that names nothing is refused — measured).
-- **Whole suite:** 7,516 passed, 495 skipped, 104 xfailed, 2 failed in 31:40 — both `tests/reports/test_pdf_export.py` pdfdetach tests, ENVIRONMENT: this image's `pdfdetach` is a wrapper that refuses `-save` ("Saving is switched off"); the same two fail identically on pristine `main` @ `92d64277`, and `main`'s CI #2077 passed them.
+- **Whole suite:** 7,523 passed, 495 skipped, 104 xfailed, 2 failed in 31:54 on the C6 tree — both `tests/reports/test_pdf_export.py` pdfdetach tests, ENVIRONMENT: this image's `pdfdetach` refuses `-save`; the same two fail identically on pristine `main` @ `92d64277`, and `main`'s CI #2077 passed them.
+- **CI's own Java (found on this PR's first C5 push, `f0d8a2bf`):** the Ubuntu image ships its JDKs world-writable
+  (`temurin-25`'s `bin/java` `-rwxrwxrwx`); C5 refused it — installer-smoke `linux` red, `floor` 20 failed + 13 errors.
+  Reproduced locally with a `0777` `JAVA_HOME`. Fixed: `sudo chmod -R go-w /usr/lib/jvm` in `test`, `floor` and the
+  smoke's `linux` leg (the fix the refusal names), and the `PATH`-faking tests made hermetic (`_find_java` reads
+  `JAVA_HOME` first): 14 failures + 3 errors → 31 passed, the 3 left being the real-Java fixture, correctly refused.
 
 ## QC-3 — what the plan assumed, and what fell
 
@@ -94,14 +99,17 @@ this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-
   judgment is now the bridge's, with differences on purpose — group write is trusted for the RUNNING user's
   private group (the bridge: the file OWNER's); a refused Java is named, not passed over for the next candidate;
   the product does not ask the Java's version (the bridge does).
-- **C6 is the bridge's too** (it widens AV2-01): fix it there with the product's fix, one design.
+- **C6 is closed in the bridge by #738 too** (session 2 put the same walk there); once both are on `main`, add a
+  test that holds `_links_on_the_way` identical in the two modules.
 - **Numbers taken:** ADR-0550–0552; versions through 1.0.304. `git fetch` and list the open pull requests first.
 
 ## Open · UNVERIFIED · deferred
 
-- **OPEN, proven (C6):** a link resolved THROUGH another link kept in a folder another user can write is judged at its
-  final real path only — the folder of the intermediate link is never judged (kernel-proven; product AND bridge call it
-  trusted). The operator ruled: document now, fix both together with one design (a suggested task carries it).
+- **C6, at the operator's third request — closed in the product** (commit `19710a4e`): a link resolved THROUGH another
+  link kept in a folder another user can write was trusted (kernel-proven, product AND bridge). Now every link met
+  while resolving a path is judged — its owner, and its folder with every folder above it — before the real path.
+  4 tests red first (one root-only: it skips on a non-root runner), 4 mutants caught, the kernel tree refused.
+  **The bridge's half rides #738** (the same walk; one design).
 - **UNVERIFIED:** a directory service that does not enumerate its accounts (SSSD's default) hides a primary-group
   sharer; macOS and Windows ACLs are not read; on macOS `/usr/bin/java` is a stub that picks a JDK when it runs (the
   stub is judged, the JDK it picks is not); this pull request's CI on its new head (not run when this was written).
@@ -113,6 +121,10 @@ this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-
 
 ## Traps this session paid for, by name
 
+- **CI's runner ships its JDKs world-writable.** A guard that judges the environment judges CI's too — read the
+  runner before pushing such a guard; `sudo chmod -R go-w /usr/lib/jvm` is in `ci.yml` and installer-smoke now.
+- **A faked `PATH` is bypassed by a real `JAVA_HOME`.** `_find_java` reads pins first; a test that fakes the lookup
+  must also remove `SF_JAVA` / `JAVA_HOME`.
 - **The clone is SHALLOW: the installer build refuses the graft boundary.** `git fetch --depth=1 origin 163d1942030851cae63bbf6cb50e8ed37795bb5a`,
   then `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a python tools/installer/build_installers.py dist/wheel/<wheel>`
   — the build verifies that commit's `tools/mpxj` tree is this tree's (`ce261eff`). `python -m build` needs `pip install build`.
