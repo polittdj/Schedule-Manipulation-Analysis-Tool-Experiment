@@ -470,6 +470,13 @@ those fixed defects in earlier "closed" fixes:
   to the same digits, on the tree BEFORE the merge proved it environmental; `main`'s CI browser job (which installs
   `fonts-liberation`) runs that file green, while this container's `sans-serif` is Inter. Run the suspect test on the
   pre-change tree in the same container before blaming the change — and before calling it a flake.
+* **A commit message that quotes the skip marker IS the skip marker.** The push meant for CI got no run for 20 minutes;
+  the pull request was `clean` and the trigger unfiltered. The head commit's body said it was pushed "WITHOUT
+  `[skip ci]`" — and GitHub reads the marker anywhere in the head commit's message. Diagnose a missing run from the
+  message before calling the event "dropped"; in a commit meant for CI write "the skip marker", never its spelling.
+  And AV2-01 (a converter-link swap) closed only when it was re-proved: the PoC rebuilt from the notes landed on the
+  bridge before C6 (foreign code ran inside the converter as root) and was refused by name on the current one, with a
+  0755 control proving the guard does not over-refuse — "very likely closed" in the hand-off was a hypothesis.
 
 ### 2026-12-02 (c) — A guard is only as true as the strongest sibling it was never compared with; mode bits lie under an ACL; a kernel proof that writes where it measures judges its own handiwork
 

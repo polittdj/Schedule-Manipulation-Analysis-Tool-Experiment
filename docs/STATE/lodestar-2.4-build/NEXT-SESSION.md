@@ -61,15 +61,26 @@ Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff again
   — the 4 all environment-only, each red on the tree BEFORE the change too and green on CI: the two `pdfdetach` tests
   (this image's `pdfdetach` permits `-list` only) and `test_onepager_caption_browser.py::…[3]` / `[40]` (this
   container's `sans-serif` is Inter; `main`'s CI browser job runs that file green — `769 passed, 2 xfailed` on #2082).
-  ruff, format (1,498 files), mypy, bandit, `node --check`: clean. Pushed WITHOUT `[skip ci]` for the CI run (read it).
-- **Running at this push (read-only workflows; the next commit records them):** G15–G17 reconciled with the product's
-  now-shared judgment (session 2's list — the operator's kickoff did not name it: pair the two modules' judgment
-  functions, list every behavioural difference, a skeptic per difference outside the three stated on purpose); and
-  **AV2-01 re-proved** — its two forms rebuilt from `wip/notes/A-verify2.md`, run against this bridge AND the pre-C6
-  bridge (`810cbabe`) as the red control, then re-run by an independent skeptic. Until that lands AV2-01 stays
-  UNVERIFIED-closed.
-- **Owed to the operator — a proposal, not built:** a G14 tripwire (a test pinning the importer's digest, so a change to
-  `importers/mspdi.py` re-triggers the reader check on the pull request that makes it). Today nothing forces a re-check.
+  ruff, format (1,498 files), mypy, bandit, `node --check`: clean. **`f16a165` got NO CI run — my error:** its
+  commit message QUOTED the skip marker ("Pushed WITHOUT [skip ci]"), and GitHub reads the marker anywhere in the head
+  commit's message. The CI run is on the next commit, whose message never spells it (see Traps).
+- **AV2-01 is CLOSED by C6 — proven, no longer "very likely".** Its two forms rebuilt from `wip/notes/A-verify2.md`
+  (scratch harness: root builds the layout, a forked attacker drops to uid 65534 and swaps the root-made link through an
+  inherited folder descriptor the moment it sees the converter's JVM in `/proc`; a class that attacker wrote records
+  `user.name` from INSIDE the JVM): against the PRE-C6 bridge (`810cbabe`'s `mpp_bridge.py` in a copy of this tree)
+  both forms LAND — foreign code ran inside the converter as root (pin-is-link 6/6, nested-jar-link 6/6); against this
+  bridge both are REFUSED BY NAME at judgment, naming the 0777 folder, with no JVM started (a monkeypatched-subprocess
+  probe counted zero spawns in `capability()` and `convert()`; the same probe fires on pre-C6), under 3.13 and 3.10
+  `-I -S`. Controls: the same layout at 0755 converts (845,299 bytes) on both with the swap denied (EACCES) — C6 does
+  not over-refuse; the converter folder placed directly in the 0777 folder is refused by both (the hole was the LINK).
+  An independent skeptic re-ran it and hunted a third form: a relative `..` through a nested link LANDS on pre-C6 and is
+  refused by C6; a 0777 folder only transited by `..` is harmless (no name in it is consulted — the converter ran clean
+  on both); a root link in a STICKY 0777 folder is accepted by C6 and the kernel denies the swap (G22's reading). The
+  lead re-ran the four decisive cells: same verdicts. UNVERIFIED: the JDK's own `lib/` (C5 judges the `java` program's
+  path, not its libraries — the documented "keep Java safe" limit); Windows / macOS; `/proc` hidepid (moot: no JVM).
+- **Running at this commit (read-only workflow; recorded next):** G15–G17 reconciled with the product's now-shared
+  judgment (session 2's list — the operator's kickoff did not name it): pair the two modules' judgment functions, list
+  every behavioural difference, a skeptic per difference outside the three stated on purpose.
 
 **Next, in order (session 3's list; it replaces the lists below where they differ):**
 
@@ -240,6 +251,10 @@ pick a side of a binary conflict) and, at close-out, the wheel and nine installe
 - Every lead flag G12–G20 is the operator's to reverse.
 
 ## Traps paid for in session 1
+
+- **(session 3) A commit message that QUOTES the skip marker IS the skip marker.** GitHub skips the PR run when the
+  head commit's message contains the bracketed marker ANYWHERE — `f16a165` said it was pushed "WITHOUT" it and got no
+  run. In a commit meant for CI, never spell the marker; write "the skip marker".
 
 - Commit identity: the environment's `GIT_AUTHOR_*` / `GIT_COMMITTER_*` override git config; commit with
   `env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL git commit ...` so the
