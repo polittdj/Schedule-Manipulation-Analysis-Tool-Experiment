@@ -1,7 +1,7 @@
 # ADR-0551 — The package's license metadata is a PEP 639 SPDX expression (`LicenseRef-Proprietary` + `license-files`), not the TOML table setuptools deprecated; the build floor rises to setuptools 77.0.1, the lowest MEASURED to build it
 
 **Status:** Accepted · **Date:** 2026-12-02 · **Requested by:** the operator, mid-session (2026-12-02), from a
-task this session had queued · **Ships with:** ADR-0550 in the same pull request, v1.0.302
+task this session had queued · **Ships with:** ADR-0550 in the same pull request, v1.0.304 (1.0.302 until #740 took 1.0.303)
 
 ## Context
 

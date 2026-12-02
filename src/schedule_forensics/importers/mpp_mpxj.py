@@ -16,7 +16,11 @@ documented layouts — a repository checkout's ``tools/mpxj``, or ``tools/mpxj``
 installer's ``venv`` (ADR-0193). Never an arbitrary enclosing folder: a converter is a program
 run as the operator with the schedule in hand, and a folder any user may create (``C:\\tools`` on
 default Windows, ``/tmp/tools``) must not be able to supply one. On POSIX a converter that another
-user could change is refused by name.
+user could change is refused by name — judged as the kernel decides who may write (owner, mode,
+the owner's user-private group, POSIX access-control lists), at the REAL path of every file the
+JVM may load (``classes`` and everything under it, every ``*.jar`` of ``lib`` in any case) and of
+every folder above each. The Java runtime itself is NOT judged: it is the operator's
+(``SF_JAVA``, ``JAVA_HOME``, ``PATH``, or an install folder), and ADR-0550 says so.
 
 **Where the JVM writes (ADR-0550).** MPXJ copies its input into ``java.io.tmpdir`` and leaves that
 copy behind when it refuses a file or is killed (measured: a byte-for-byte copy of the schedule in
@@ -30,12 +34,14 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import errno
 import logging
 import os
 import queue
 import re
 import shutil
 import stat
+import struct
 import subprocess  # nosec B404  # used only to run the vendored MPXJ converter (no shell)
 import tempfile
 import threading
@@ -229,38 +235,120 @@ def _is_used_where_found(home: Path) -> bool:
     )
 
 
+#: The two POSIX ACLs Linux keeps as extended attributes (ADR-0550's amendment): a place's own, and
+#: — a folder's only — the DEFAULT one it hands to everything made in it later.
+_ACCESS_ACL = "system.posix_acl_access"
+_DEFAULT_ACL = "system.posix_acl_default"
+#: An ACL entry's tags (``linux/posix_acl_xattr.h``) and the write permission.
+_ACL_USER_OBJ, _ACL_USER, _ACL_GROUP_OBJ, _ACL_GROUP, _ACL_MASK, _ACL_OTHER = 1, 2, 4, 8, 16, 32
+_ACL_TAGS = frozenset({_ACL_USER_OBJ, _ACL_USER, _ACL_GROUP_OBJ, _ACL_GROUP, _ACL_MASK, _ACL_OTHER})
+_ACL_WRITE = 2
+#: What ``getxattr`` answers when there is no ACL, or the file system keeps none (each name looked
+#: up: the module must import on every platform).
+_NO_ACL = frozenset(
+    getattr(errno, name) for name in ("ENODATA", "ENOTSUP", "EOPNOTSUPP") if hasattr(errno, name)
+)
+
+
 def _private_group(gid: int, uid: int) -> bool:
     """A user-private group (one per user, as ``USERGROUPS_ENAB`` and a ``002`` umask make): the
-    user's primary group, named for the user, listing no other member. Writing granted to that
-    group is writing granted to no one else — the relaxation Debian makes to OpenSSH's own
-    ``StrictModes`` check. Unknown names (no passwd/group entry) are not vouched for."""
+    user's primary group, named for the user, listing no other member — and the primary group of
+    NO OTHER account. A primary group is listed in no member list (``useradd -g op eve`` puts eve
+    in op's group without a word in ``/etc/group``), so the password database is read whole (the
+    review finding on 741, ADR-0550's amendment). Writing granted to that group is writing granted
+    to no one else — the relaxation Debian makes to OpenSSH's own ``StrictModes`` check. Unknown
+    names are not vouched for; a directory service that does not enumerate its accounts (SSSD's
+    default) is not seen (UNVERIFIED)."""
     import grp  # POSIX-only std-lib modules: imported here, so Windows never needs them
     import pwd
 
     try:
         user = pwd.getpwuid(uid)
         group = grp.getgrgid(gid)
-    except KeyError:
+        accounts = pwd.getpwall()
+    except (KeyError, OSError):
         return False
     return (
-        user.pw_gid == gid and group.gr_name == user.pw_name and set(group.gr_mem) <= {user.pw_name}
+        user.pw_gid == gid
+        and group.gr_name == user.pw_name
+        and set(group.gr_mem) <= {user.pw_name}
+        and all(account.pw_uid == uid for account in accounts if account.pw_gid == gid)
     )
 
 
-def _others_can_write(st: os.stat_result, uid: int, *, sticky_protects: bool) -> bool:
-    """Whether a user other than ``uid`` (or root) could change the file or folder ``st`` describes.
+def _acl(place: Path, attribute: str) -> list[tuple[int, int, int]]:
+    """The entries ``(tag, permissions, id)`` of one POSIX ACL of ``place``, as Linux keeps it (an
+    extended attribute: version 2, then 8-byte entries, little-endian); ``[]`` when there is none,
+    or this platform reads none (macOS ACLs are not read: UNVERIFIED). Raises ``OSError`` when it
+    cannot be read or is no such ACL — a place that cannot be vouched for."""
+    getxattr = getattr(os, "getxattr", None)  # Linux only
+    if getxattr is None:
+        return []
+    try:
+        data = getxattr(place, attribute, follow_symlinks=False)
+    except OSError as exc:
+        if exc.errno in _NO_ACL:
+            return []
+        raise
+    if len(data) < 4 or (len(data) - 4) % 8 or struct.unpack_from("<I", data)[0] != 2:
+        raise OSError(errno.EINVAL, f"{attribute} is not a POSIX ACL")
+    entries = [struct.unpack_from("<HHI", data, at) for at in range(4, len(data), 8)]
+    if any(tag not in _ACL_TAGS for tag, _bits, _who in entries):
+        raise OSError(errno.EINVAL, f"{attribute} is not a POSIX ACL")
+    return entries
 
-    Its owner always can. A sticky folder (``/tmp``) lets others add entries but not replace the
-    ones they do not own, so above the converter it protects what is below it (whose own owner is
-    checked in turn); in the converter's own folders it does not — an added jar is on the class
-    path (``lib/*``) and an added class shadows MPXJ's."""
+
+def _acl_lets_others_write(
+    entries: list[tuple[int, int, int]], st: os.stat_result, uid: int
+) -> bool:
+    """Whether an ACL gives write — through its mask, as the kernel applies it — to anyone but
+    ``uid`` and root: a named user, a group (named, or the owning one) that is not ``uid``'s own
+    private group, or everyone else. An entry that may only read, or whose write the mask takes
+    away, gives none."""
+    mask = next((bits for tag, bits, _who in entries if tag == _ACL_MASK), 7)
+    for tag, bits, who in entries:
+        if tag in (_ACL_USER, _ACL_GROUP_OBJ, _ACL_GROUP):
+            bits &= mask
+        if not bits & _ACL_WRITE:
+            continue
+        if tag == _ACL_USER and who not in (uid, 0):
+            return True
+        if tag == _ACL_GROUP_OBJ and not _private_group(st.st_gid, uid):
+            return True
+        if tag == _ACL_GROUP and not _private_group(who, uid):
+            return True
+        if tag == _ACL_OTHER:
+            return True
+    return False
+
+
+def _others_can_write(place: Path, st: os.stat_result, uid: int, *, sticky_protects: bool) -> bool:
+    """Whether a user other than ``uid`` (or root) could change the file or folder ``place`` —
+    which ``st`` describes — as the kernel decides it: its owner always can; then the world, a
+    group that is not ``uid``'s own private group, or an entry of its ACL; and, a folder, its
+    DEFAULT ACL would let them write what is made in it later. With an ACL the mode's group bits
+    are its MASK, so the entries say who may write. A sticky folder (``/tmp``) lets others add
+    entries but not replace the ones they do not own, so above the converter it protects what is
+    below it (whose own owner is checked in turn); in the converter's own folders it does not — an
+    added jar is on the class path (``lib/*``) and an added class shadows MPXJ's. An ACL that
+    cannot be read vouches for nothing."""
     if st.st_uid not in (0, uid):
         return True
     if sticky_protects and stat.S_ISDIR(st.st_mode) and st.st_mode & stat.S_ISVTX:
         return False
     if st.st_mode & stat.S_IWOTH:
         return True
-    return bool(st.st_mode & stat.S_IWGRP) and not _private_group(st.st_gid, uid)
+    try:
+        access = _acl(place, _ACCESS_ACL)
+        default = _acl(place, _DEFAULT_ACL) if stat.S_ISDIR(st.st_mode) else []
+    except OSError:
+        return True
+    if access:
+        if _acl_lets_others_write(access, st, uid):
+            return True
+    elif st.st_mode & stat.S_IWGRP and not _private_group(st.st_gid, uid):
+        return True
+    return _acl_lets_others_write(default, st, uid)
 
 
 def _mode_of(path: Path) -> str:
@@ -271,32 +359,69 @@ def _mode_of(path: Path) -> str:
         return "unreadable"
 
 
+def _everything_under(folder: Path) -> list[Path]:
+    """Every folder and file under ``folder`` (not ``folder`` itself), a link followed where it
+    leads, as the JVM follows it — each real folder entered once, so a link that loops ends the
+    walk there. Raises ``OSError`` when a folder's entries cannot be listed: what is in it cannot
+    be vouched for."""
+    found: list[Path] = []
+    entered: set[str] = set()
+    pending = [folder]
+    while pending:
+        current = pending.pop()
+        real = os.path.realpath(current)
+        if real in entered or not os.path.isdir(real):
+            continue
+        entered.add(real)
+        for name in sorted(os.listdir(real)):  # an OSError here is the caller's: nothing vouched
+            child = current / name
+            found.append(child)
+            pending.append(child)
+    return found
+
+
+def _loaded_from(home: Path) -> list[Path]:
+    """Everything the JVM may load code from in a converter folder, as ``-cp classes:lib/*`` reads
+    it: ``classes`` and every folder and file under it, ``lib``, and every entry of ``lib`` whose
+    name ends in ``.jar`` in ANY case — on Linux ``lib/*`` takes ``.jar`` and ``.JAR``, and a
+    FOLDER so named as a folder of classes (both measured, JDK 21) — with everything under it. A
+    jar's own manifest ``Class-Path`` is not followed (the vendored jars carry none). Raises
+    ``OSError`` when a folder of it cannot be listed."""
+    lib = home / "lib"
+    loaded = [home / "classes", *_everything_under(home / "classes")]
+    if os.path.isdir(lib):
+        loaded.append(lib)
+        for name in sorted(os.listdir(lib)):
+            if name.lower().endswith(".jar"):
+                loaded += [lib / name, *_everything_under(lib / name)]
+    return loaded
+
+
 def _changeable_by_others(home: Path) -> Path | None:
-    """POSIX: the first path another user could change — one of the converter's own folders or the
-    files the JVM loads from them, or a folder above it (which would let them swap the converter
-    out). ``None`` when there is none, and always off POSIX: there the mode bits do not say who may
-    write, and Windows ACLs are not read (UNVERIFIED on Windows; the documented layouts are the
-    defence there)."""
+    """POSIX: the first place another user could change — the converter folder, anything the JVM
+    may load from it (:func:`_loaded_from`), or a folder above any of them (which would let them
+    swap it out) — each judged at its REAL path, a link followed to what it names, as the JVM
+    follows it. ``None`` when there is none, and always off POSIX: there the mode bits do not say
+    who may write, and Windows ACLs are not read (UNVERIFIED on Windows; the documented layouts
+    are the defence there). A place that cannot be examined is returned (it cannot be vouched
+    for); a folder of the class path that cannot be LISTED raises ``OSError`` for the caller to
+    name. ADR-0550's amendment: this is the judgment LODESTAR's bridge makes (pull request 738)."""
     if os.name != "posix":
         return None
     uid = os.geteuid()
-    real = Path(os.path.realpath(home))
-    own = [real, real / "classes", real / "lib", real / "classes" / "MpxjToMspdi.class"]
-    own.extend(sorted((real / "lib").glob("*.jar")))
-    for path in own:
-        try:
-            st = os.stat(path)
-        except OSError:
-            continue  # an absent part is the runner check's business, not this one's
-        if _others_can_write(st, uid, sticky_protects=False):
-            return path
-    for folder in real.parents:
-        try:
-            st = os.stat(folder)
-        except OSError:
-            return folder  # a folder that cannot be examined cannot be vouched for
-        if _others_can_write(st, uid, sticky_protects=True):
-            return folder
+    judged: set[tuple[str, bool]] = set()
+    for target in (home, *_loaded_from(home)):
+        real = Path(os.path.realpath(target))
+        for place, above in ((real, False), *((up, True) for up in real.parents)):
+            if (str(place), above) in judged:
+                continue
+            judged.add((str(place), above))
+            try:
+                st = os.lstat(place)
+            except OSError:
+                return place  # a place that cannot be examined cannot be vouched for
+            if _others_can_write(place, st, uid, sticky_protects=above):
+                return place
     return None
 
 
@@ -377,7 +502,19 @@ def probe_mpp_capability() -> MppCapability:
                 "program run with the schedule in hand. If it is yours, set SF_MPXJ_HOME to it."
             ),
         )
-    changeable = _changeable_by_others(home)
+    try:
+        changeable = _changeable_by_others(home)
+    except OSError as exc:  # a folder of the class path whose entries cannot be listed
+        unread = exc.filename or home
+        return MppCapability(
+            mpxj_home=home,
+            java=None,
+            reason=(
+                f"MPXJ runner at {home} is not used: {unread} cannot be read "
+                f"({exc.strerror or type(exc).__name__}), so what is in it cannot be vouched for. "
+                "Make it readable by you or set SF_MPXJ_HOME to a converter that is."
+            ),
+        )
     if changeable is not None:
         mode = _mode_of(changeable)
         return MppCapability(
@@ -386,7 +523,9 @@ def probe_mpp_capability() -> MppCapability:
             reason=(
                 f"MPXJ runner at {home} is not used: {changeable} ({mode}) can be changed by "
                 "another user, who could then run their own program on the schedule. Make it "
-                "writable by you alone (chmod go-w) or set SF_MPXJ_HOME to a converter that is."
+                "yours and writable by you alone (chown; chmod go-w; setfacl -b where an "
+                "access-control list grants others write) or set SF_MPXJ_HOME to a converter "
+                "that is."
             ),
         )
     java = _find_java()

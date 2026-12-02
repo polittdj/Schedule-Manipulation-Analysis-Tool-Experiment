@@ -24,10 +24,12 @@ the real JVM itself where one is present.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
 import stat
+import struct
 import sys
 import tempfile
 import xml.etree.ElementTree as ET  # nosec B405  # the oracle: the parser the product used before
@@ -469,26 +471,40 @@ def test_group_write_is_trusted_only_for_the_users_own_group(
 
 @posix_only
 @pytest.mark.parametrize(
-    ("user", "group", "expected"),
+    ("user", "group", "others", "expected"),
     [
-        (("op", 1000), ("op", []), True),  # the user's own primary group, nobody else in it
-        (("op", 1000), ("op", ["op"]), True),
-        (("op", 1000), ("users", []), False),  # primary, but a shared group (SUSE's default)
-        (("op", 1000), ("op", ["eve"]), False),  # named for the user, but eve is in it
-        (("op", 1001), ("op", []), False),  # not the user's primary group
+        (("op", 1000), ("op", []), [], True),  # the user's own primary group, nobody else in it
+        (("op", 1000), ("op", ["op"]), [], True),
+        (("op", 1000), ("op", []), [("op-alias", 1000, 1000)], True),  # the same account again
+        (("op", 1000), ("users", []), [], False),  # primary, but a shared group (SUSE's default)
+        (("op", 1000), ("op", ["eve"]), [], False),  # named for the user, but eve is in it
+        (("op", 1001), ("op", []), [], False),  # not the user's primary group
+        # eve's PRIMARY group is op's (``useradd -g op eve``): a primary group is listed in no
+        # member list, so only the password database says so — the review finding on 741
+        (("op", 1000), ("op", []), [("eve", 2002, 1000)], False),
     ],
 )
 def test_the_private_group_rule(
-    user: tuple[str, int], group: tuple[str, list[str]], expected: bool, monkeypatch: Any
+    user: tuple[str, int],
+    group: tuple[str, list[str]],
+    others: list[tuple[str, int, int]],
+    expected: bool,
+    monkeypatch: Any,
 ) -> None:
-    """The user-private-group test itself, against fixed passwd/group entries. Seen red with any
-    one of its three conditions dropped."""
+    """The user-private-group test itself, against fixed passwd/group entries — the WHOLE password
+    database is fixed too, so no account of the machine running the suite decides a case. Seen red
+    with any one of its four conditions dropped; the last case was seen red on ``469e0b95`` (True:
+    an account whose primary group this is may write whatever the group may write)."""
     import grp
     import pwd
 
-    pw = type("pw", (), {"pw_name": user[0], "pw_gid": user[1]})
+    def account(name: str, uid: int, gid: int) -> Any:
+        return type("pw", (), {"pw_name": name, "pw_uid": uid, "pw_gid": gid})
+
+    pw = account(user[0], 1000, user[1])
     gr = type("gr", (), {"gr_name": group[0], "gr_mem": group[1]})
     monkeypatch.setattr(pwd, "getpwuid", lambda _uid: pw)
+    monkeypatch.setattr(pwd, "getpwall", lambda: [pw, *(account(*other) for other in others)])
     monkeypatch.setattr(grp, "getgrgid", lambda _gid: gr)
     assert mpp_mpxj._private_group(1000, 1000) is expected
 
@@ -497,6 +513,287 @@ def test_the_private_group_rule(
 
     monkeypatch.setattr(grp, "getgrgid", missing)
     assert mpp_mpxj._private_group(1000, 1000) is False  # an unknown group is not vouched for
+
+
+# --- 2b. who else can change it — as the kernel decides, not as the mode bits look ------------
+#
+# ADR-0550's amendment (2026-12-02): the audit of 741 found four ways another account could change
+# what the JVM loads while the check above said nobody could. Each was proven with the kernel
+# first (a second uid really did change the file, or replace it) and is refused by LODESTAR's
+# bridge (pull request 738), whose judgment the product now shares.
+
+_NO_ID = 0xFFFFFFFF
+_USER_OBJ, _USER, _GROUP_OBJ, _GROUP, _MASK, _OTHER = 1, 2, 4, 8, 16, 32
+
+
+def _acl_blob(*entries: tuple[int, int, int]) -> bytes:
+    """A POSIX ACL as Linux keeps it in ``system.posix_acl_*``: version 2, then 8-byte entries."""
+    return struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *entry) for entry in entries)
+
+
+def _as_private_group(monkeypatch: pytest.MonkeyPatch, gid: int, *, sharer: bool = False) -> None:
+    """The password and group databases of a ``002``-umask Linux user: the running account ``op``
+    (this process's effective uid) whose primary group ``gid`` is named ``op`` and lists nobody —
+    and, with ``sharer``, an account ``eve`` whose PRIMARY group is that same group."""
+    import grp
+    import pwd
+
+    me = os.geteuid()
+    op = type("pw", (), {"pw_name": "op", "pw_uid": me, "pw_gid": gid})
+    eve = type("pw", (), {"pw_name": "eve", "pw_uid": me + 4242, "pw_gid": gid})
+    group = type("gr", (), {"gr_name": "op", "gr_mem": []})
+
+    def by_uid(uid: int) -> Any:
+        if uid == me:
+            return op
+        raise KeyError(uid)
+
+    def by_gid(wanted: int) -> Any:
+        if wanted == gid:
+            return group
+        raise KeyError(wanted)
+
+    monkeypatch.setattr(pwd, "getpwuid", by_uid)
+    monkeypatch.setattr(pwd, "getpwall", lambda: [op, eve] if sharer else [op])
+    monkeypatch.setattr(grp, "getgrgid", by_gid)
+
+
+@posix_only
+@pytest.mark.parametrize("sharer", [False, True], ids=["the user's own", "also eve's primary"])
+def test_a_group_that_is_another_accounts_primary_group_is_not_private(
+    sharer: bool, checkout_converter: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``lib`` group-writable by the operator's own private group: trusted — unless another
+    account has that group as its PRIMARY group, which no member list shows; that account can
+    then add a jar to the class path (proven with the kernel: a uid whose primary gid was the
+    group opened such a 0664 file for writing). The review finding on 741, end to end. Seen red
+    on ``469e0b95`` (available with eve)."""
+    lib = checkout_converter / "lib"
+    lib.chmod(lib.stat().st_mode | stat.S_IWGRP)
+    _as_private_group(monkeypatch, lib.stat().st_gid, sharer=sharer)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is not sharer
+    if sharer:
+        assert f"{lib} (" in cap.reason and "can be changed by another user" in cap.reason
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or not hasattr(os, "setxattr"), reason="POSIX ACLs as Linux keeps them"
+)
+@pytest.mark.parametrize(
+    ("their_bits", "mask", "available"),
+    [(6, 6, False), (4, 6, True), (6, 4, True)],
+    ids=["another user may write", "another user may only read", "the mask takes write away"],
+)
+def test_an_access_control_list_that_lets_another_user_write_is_refused(
+    their_bits: int,
+    mask: int,
+    available: bool,
+    checkout_converter: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A REAL access-control list on the class the JVM runs, naming another uid. With an ACL the
+    mode's group bits ARE the mask, so the file reads ``rw-rw-r--`` with the operator's own
+    private group — the bits alone say nobody else — while the kernel lets that uid write it
+    (proven: it opened such a file for writing). The twins: read-only for them, or write taken
+    away by the mask. Seen red on ``469e0b95`` (available: the ACL was never read)."""
+    target = checkout_converter / "classes" / "MpxjToMspdi.class"
+    entries = [
+        (_USER_OBJ, 6, _NO_ID),
+        (_USER, their_bits, os.geteuid() + 4242),
+        (_GROUP_OBJ, 4, _NO_ID),
+        (_MASK, mask, _NO_ID),
+        (_OTHER, 4, _NO_ID),
+    ]
+    try:
+        os.setxattr(target, "system.posix_acl_access", _acl_blob(*entries))
+    except OSError as exc:  # pragma: no cover — a file system without ACLs (the fake test runs)
+        pytest.skip(f"no POSIX ACL on this file system: {exc.strerror}")
+    _as_private_group(monkeypatch, target.stat().st_gid)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is available
+    if not available:
+        assert f"{target} (" in cap.reason
+
+
+_THEIRS, _OWN = "another account's id", "the operator's private group"
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("attribute", "entries", "available"),
+    [
+        pytest.param(
+            "system.posix_acl_access",
+            [(_USER_OBJ, 7, _NO_ID), (_USER, 7, _THEIRS), (_GROUP_OBJ, 5, _NO_ID),
+             (_MASK, 7, _NO_ID), (_OTHER, 5, _NO_ID)],
+            False, id="a named user may write",
+        ),
+        pytest.param(
+            "system.posix_acl_access",
+            [(_USER_OBJ, 7, _NO_ID), (_GROUP_OBJ, 5, _NO_ID), (_GROUP, 7, _THEIRS),
+             (_MASK, 7, _NO_ID), (_OTHER, 5, _NO_ID)],
+            False, id="a named group that is not the operator's may write",
+        ),
+        pytest.param(
+            "system.posix_acl_access",
+            [(_USER_OBJ, 7, _NO_ID), (_GROUP_OBJ, 5, _NO_ID), (_GROUP, 7, _OWN),
+             (_MASK, 7, _NO_ID), (_OTHER, 5, _NO_ID)],
+            True, id="the operator's own private group may write",
+        ),
+        pytest.param(
+            "system.posix_acl_access",
+            [(_USER_OBJ, 7, _NO_ID), (_USER, 7, _THEIRS), (_GROUP_OBJ, 5, _NO_ID),
+             (_MASK, 5, _NO_ID), (_OTHER, 5, _NO_ID)],
+            True, id="the mask takes a named user's write away",
+        ),
+        pytest.param(
+            "system.posix_acl_default",
+            [(_USER_OBJ, 7, _NO_ID), (_USER, 7, _THEIRS), (_GROUP_OBJ, 5, _NO_ID),
+             (_MASK, 7, _NO_ID), (_OTHER, 5, _NO_ID)],
+            False, id="a default ACL hands write to what is made in the folder later",
+        ),
+        pytest.param(
+            "system.posix_acl_default",
+            [(_USER_OBJ, 7, _NO_ID), (_USER, 5, _THEIRS), (_GROUP_OBJ, 5, _NO_ID),
+             (_MASK, 7, _NO_ID), (_OTHER, 5, _NO_ID)],
+            True, id="a default ACL that hands them only read",
+        ),
+    ],
+)  # fmt: skip
+def test_every_kind_of_acl_entry_is_judged(
+    attribute: str,
+    entries: list[tuple[int, int, Any]],
+    available: bool,
+    checkout_converter: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each kind of entry, read through a fake ``getxattr`` (so it runs on every POSIX file system,
+    the real-ACL test above aside): a named user or a named group other than the operator's own
+    private group that may write — through the mask — is refused, and so is a folder's DEFAULT
+    ACL that would hand them write to what is made in it later. The twins stay trusted. Seen red
+    on ``469e0b95`` (available in every case)."""
+    lib = checkout_converter / "lib"
+    gid = lib.stat().st_gid
+    _as_private_group(monkeypatch, gid)
+    ids = {_THEIRS: os.geteuid() + 4242, _OWN: gid}
+    blob = _acl_blob(*((tag, bits, ids.get(who, who)) for tag, bits, who in entries))
+
+    def getxattr(path: Any, name: str, *, follow_symlinks: bool = True) -> bytes:
+        if Path(path) == lib and name == attribute:
+            return blob
+        raise OSError(errno.ENODATA, "No data available")
+
+    monkeypatch.setattr(mpp_mpxj.os, "getxattr", getxattr, raising=False)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is available
+    if not available:
+        assert f"{lib} (" in cap.reason
+
+
+@posix_only
+@pytest.mark.parametrize("answer", ["unreadable", "not an ACL"])
+def test_an_acl_that_cannot_be_read_vouches_for_nothing(
+    answer: str, checkout_converter: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An ACL the kernel will not show, or bytes that are no POSIX ACL, cannot say nobody else may
+    write: refused, by name. Seen red on ``469e0b95`` (available: no ACL was ever read)."""
+    lib = checkout_converter / "lib"
+
+    def getxattr(path: Any, name: str, *, follow_symlinks: bool = True) -> bytes:
+        if Path(path) == lib and name == "system.posix_acl_access":
+            if answer == "unreadable":
+                raise OSError(errno.EACCES, "Permission denied")
+            return b"\x01\x00\x00\x00garbage!"
+        raise OSError(errno.ENODATA, "No data available")
+
+    monkeypatch.setattr(mpp_mpxj.os, "getxattr", getxattr, raising=False)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and f"{lib} (" in cap.reason
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("mode", "available"),
+    [(0o777, False), (0o755, True), (0o1777, True)],
+    ids=["world-writable", "the operator's own", "sticky"],
+)
+def test_a_linked_file_is_judged_where_it_really_is(
+    mode: int, available: bool, checkout_converter: Path, tmp_path: Path
+) -> None:
+    """The class the JVM loads is a symbolic link to a file the operator owns (0644) in a folder
+    elsewhere. The JVM loads the TARGET, so whoever can change the target's folder can swap the
+    class (proven with the kernel: another uid replaced such a target by a rename). Judged at its
+    real path with every folder above it: a world-writable folder there is refused by name; the
+    operator's own folder, or a sticky one (others cannot replace what they do not own), is not.
+    Seen red on ``469e0b95`` (available: a link was judged by its target's own mode alone)."""
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    real = elsewhere / "MpxjToMspdi.class"
+    real.write_bytes(b"\xca\xfe\xba\xbe")
+    real.chmod(0o644)
+    link = checkout_converter / "classes" / "MpxjToMspdi.class"
+    link.unlink()
+    link.symlink_to(real)
+    elsewhere.chmod(mode)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is available
+    if not available:
+        assert f"{elsewhere} (" in cap.reason
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("loaded", "named"),
+    [
+        # Linux's ``lib/*`` takes ``.JAR`` as well as ``.jar`` (measured, JDK 21)
+        (lambda home: home / "lib" / "extra.JAR", "extra.JAR"),
+        # ``classes`` is a folder of classes, all of it: a class there shadows MPXJ's own
+        (lambda home: home / "classes" / "org" / "Helper.class", "Helper.class"),
+        # a FOLDER named ``*.jar`` in ``lib`` is a folder of classes too (measured, JDK 21)
+        (lambda home: home / "lib" / "unpacked.jar" / "Evil.class", "Evil.class"),
+    ],
+    ids=["an upper-case jar", "a class under classes", "a folder named as a jar"],
+)
+def test_every_file_the_jvm_may_load_is_judged(
+    loaded: Any, named: str, checkout_converter: Path
+) -> None:
+    """The judgment covers what ``-cp classes:lib/*`` may load — every file under ``classes``,
+    and every entry of ``lib`` whose name ends in ``.jar`` in any case, a folder included — not
+    only ``MpxjToMspdi.class`` and the lower-case ``*.jar`` files. The twin: the same file,
+    writable by the operator alone, is fine. Seen red on ``469e0b95`` (available, 0666)."""
+    target = loaded(checkout_converter)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"PK\x05\x06")
+    _tidy(checkout_converter)
+    assert mpp_mpxj.probe_mpp_capability().available  # the twin
+    target.chmod(0o666)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available
+    assert f"{target} (" in cap.reason and "can be changed by another user" in cap.reason
+
+
+@posix_only
+def test_a_folder_whose_entries_cannot_be_listed_vouches_for_nothing(
+    checkout_converter: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What is in a folder of the class path that cannot be listed cannot be vouched for: refused,
+    naming the folder and saying why (not that another user can change it). Seen red on
+    ``469e0b95`` (available: the folder was never listed)."""
+    hidden = checkout_converter / "classes" / "org"
+    hidden.mkdir()
+    listdir = os.listdir
+
+    def refusing(path: Any = ".") -> list[str]:
+        if Path(path) == hidden.resolve():
+            raise PermissionError(errno.EACCES, "Permission denied", str(path))
+        return listdir(path)
+
+    monkeypatch.setattr(mpp_mpxj.os, "listdir", refusing)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available
+    assert f"{hidden.resolve()} cannot be read" in cap.reason
+    assert "can be changed by another user" not in cap.reason
 
 
 # --- 3 + 4. the JVM: where it writes, what it says --------------------------------------------

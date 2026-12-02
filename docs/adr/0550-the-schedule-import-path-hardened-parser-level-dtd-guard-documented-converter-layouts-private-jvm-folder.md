@@ -1,8 +1,8 @@
 # ADR-0550 — The schedule import path, hardened: the DTD/entity check was a substring search a UTF-16 file walked past (the entity's text came back as the schedule's title), the converter search ran a program from any enclosing folder, MPXJ left byte copies of refused schedules in the system temp folder, and one undecodable byte escaped `parse_mpp` — four Law 1 defects reproduced red on `main` and closed
 
 **Status:** Accepted · **Date:** 2026-12-02 · **Extends:** ADR-0008 (the XXE guard), ADR-0193 (MPXJ beside
-the venv), ADR-0293 (the capability probe) · **Ships:** v1.0.302 (the wheel and the nine installers; LODESTAR
-is not touched — neither module is an archive member) · **Source of the findings:** LODESTAR 2.4's attack
+the venv), ADR-0293 (the capability probe) · **Ships:** v1.0.304 (the wheel and the nine installers — v1.0.302 was this pull request's until #740 shipped
+v1.0.303 first; LODESTAR is not touched — neither module is an archive member) · **Source of the findings:** LODESTAR 2.4's attack
 agents (pull request #738, still open), out of that PR's scope; the operator's brief of 2026-12-02 ·
 **Beside it in the same pull request:** ADR-0551 (the license metadata, at the operator's request)
 
@@ -103,7 +103,9 @@ was reported as "MPXJ runner failed to start: Command [the whole argv] timed out
    mode in the reason: the converter's own folders and the files the JVM loads from them must be writable by
    no one but their owner (root or this user); every folder above must be too, except that a sticky folder
    (`/tmp`) protects what it does not own; group write is trusted only for the user's own private group (a
-   `002` umask with `USERGROUPS_ENAB` — Debian's relaxation of OpenSSH's `StrictModes`).
+   `002` umask with `USERGROUPS_ENAB` — Debian's relaxation of OpenSSH's `StrictModes`). As AMENDED below:
+   judged as the kernel decides it — the primary groups of other accounts, POSIX ACLs, a link's real target
+   with every folder above it, and everything `-cp classes:lib/*` may load.
 3. **Every JVM writes only into a private directory.** The one-shot JVM gets the per-file `sf-mpxj-*`
    directory `parse_mpp` already made (0700) as `-Djava.io.tmpdir` and as its working directory; the batch JVM
    owns an `sf-mpxj-jvm-*` directory for the session, removed by `close()` once the JVM has exited (and waited
@@ -187,12 +189,14 @@ was reported as "MPXJ runner failed to start: Command [the whole argv] timed out
   by UTF-16 **with or without a mark** (verified: the entity's text came back from both `_parse_xml`); the
   workbook reader is reachable from POLARIS's own risk-register upload. Not fixed here: both are
   `LODESTAR.pyz` members, so a fix rebuilds the archive that the open #738 is also rebuilding. Logged as the
-  next task, with this ADR's `_parse_document` as the model.
+  next task, with this ADR's `_parse_document` as the model — and DONE since by ADR-0552 (#740, merged as
+  `92d64277`, LODESTAR 2.2.2), which this pull request merged in.
 - **Reading UTF-16 WITH a mark.** Refused as malformed before and after (the callers decode as UTF-8). Making it
   readable is a reading change, not hardening; the decode path is unchanged.
 - **Java discovery** (`_find_java`) is unchanged: it walks no folders (explicit pins, `PATH`, the checkout's
   `tools/jre`, fixed system and user install roots). LODESTAR's G16 also refuses a Java another user can write;
-  the brief named the converter, so the product's Java gets no POSIX check here.
+  the brief named the converter, so the product's Java gets no POSIX check here — measured by the audit
+  (C5 in the amendment): a `java` owned by another account, named by `SF_JAVA`, is used.
 - **A heap dump turned on by the environment** (`-XX:+HeapDumpOnOutOfMemoryError` in `JAVA_TOOL_OPTIONS`, a
   dump path elsewhere) is not countered: `-XX:` flags are HotSpot's and the product supports any Java 17+.
   UNVERIFIED as a vector; the default writes into the working directory, which is now private.
@@ -205,8 +209,66 @@ was reported as "MPXJ runner failed to start: Command [the whole argv] timed out
   removal after a KILL (file locks; the wait after the kill is untested) and the premise that any user may create a
   folder at `C:\`.
 - **macOS**, and expat versions other than 2.6.1 and 2.9.0.
-- POSIX: a converter whose jars are symlinks to folders outside it is judged by the targets' own owners and
-  modes, not by the folders above the targets.
+- POSIX: a directory service that does not enumerate its accounts (SSSD's default) is not seen by the
+  primary-group check; macOS ACLs are not read (see the amendment). The symlink item that stood here is
+  closed by the amendment (C3).
+
+## Amendment — 2026-12-02, after the audit of this pull request (the operator's ruling: close all four)
+
+The decision's POSIX clause said "a converter another user could change is refused by name". An audit of
+this pull request — prompted by the review finding on `_private_group` — found it **false in four
+configurations**, each proven with the KERNEL before anything was written (a second uid, made with
+`setgid`/`setuid` in a forked child, really did change the file or replace it) and each refused by the
+judgment LODESTAR's bridge already made (pull request #738, `lodestar/mpp_bridge.py`). On `469e0b95` the
+product called all four available:
+
+| | configuration | kernel | `469e0b95` | now |
+| --- | --- | --- | --- | --- |
+| C0 | control: group-writable by the operator's own private group, nobody else | no one else can write | trusted | trusted |
+| C1 | another account's PRIMARY group is that group (`useradd -g op eve`): no member list shows it (the review finding) | eve writes the class | **trusted** | refused |
+| C2 | a POSIX ACL `user:<uid>:rw` on the class: the mode reads `rw-rw-r--` (the group bits ARE the mask) | that uid writes it | **trusted** | refused |
+| C3 | the class is a symlink to a file the operator owns, in a folder another user owns | they replace the target by a rename | **trusted** | refused |
+| C4 | a world-writable `lib/evil.JAR` — Linux's `lib/*` takes `.JAR` too (measured, JDK 21: a class only in it ran) | anyone writes it | **trusted** | refused |
+
+**What changed** (`importers/mpp_mpxj.py`), the bridge's judgment ported with the product's semantics kept
+(group write is trusted for the RUNNING user's private group, as before):
+
+- `_private_group` also reads the password database whole: the group must be the primary group of no
+  other account (C1). The name stays — a test patches it, and a renamed target would make that patch inert.
+- `_others_can_write` reads the place's POSIX ACLs (`system.posix_acl_access`, and a folder's
+  `system.posix_acl_default`) through the mask, as the kernel applies it: a named user, a named group
+  other than the operator's private group, or "other" that may write is refused; with an ACL the mode's
+  group bits are the mask, so the entries decide. An ACL that cannot be read, or bytes that are no
+  POSIX ACL, vouch for nothing (C2).
+- `_changeable_by_others` judges every target at its REAL path, a link followed as the JVM follows it,
+  with every folder above it (C3), and the targets are everything `-cp classes:lib/*` may load
+  (`_loaded_from`): every file and folder under `classes`, and every entry of `lib` whose name ends in
+  `.jar` in any case — a FOLDER so named is a folder of classes (measured, JDK 21) — with everything
+  under it (C4). A folder of the class path that cannot be listed is refused with its own reason
+  ("cannot be read … cannot be vouched for"), not as "can be changed by another user".
+- The refusal's advice names the ACL fix (`setfacl -b`) beside `chmod go-w`.
+
+**How it was proven.** 22 new test cases, seen red on `469e0b95` exactly where predicted (13 refusals
+failed; their 9 twins and the 91 earlier cases passed), green after; one of them sets a REAL ACL with
+`setxattr` (it skips only where the file system keeps none — the fake-`getxattr` cases run everywhere).
+Ten mutants of the new judgment — the primary-group read removed, ACLs never read, the default ACL
+ignored, the mask not applied, a named group always trusted, links judged where they point from, `.jar`
+matched case-sensitively, nothing under a folder walked, an unlistable folder passed, an unreadable ACL
+read as none — each turned a narrow, named set of tests red, never the whole module. The four
+kernel-proven trees, judged afresh by the fixed module: C0 trusted, C1–C4 refused, as the bridge judges
+them.
+
+**What it still does not do — said, not hidden:**
+
+- **The Java runtime is not judged** (C5, measured: a `java` owned by another account, named by
+  `SF_JAVA`, is used). LODESTAR's bridge judges its Java; the product's Java is the operator's own pin,
+  `JAVA_HOME`, `PATH` or a fixed install folder, and the operator's brief named the converter. A
+  separate change if the operator wants it.
+- **A directory service that does not enumerate its accounts** (SSSD's default) hides a primary-group
+  sharer from `getpwall()` — UNVERIFIED, as in the bridge.
+- **macOS ACLs and Windows ACLs are not read** (Python reads Linux's extended attributes only; on Windows
+  the documented layouts are the defence) — UNVERIFIED.
+- A jar's manifest `Class-Path` is not followed (the vendored jars carry none).
 
 ## Consequences
 
@@ -217,4 +279,5 @@ was reported as "MPXJ runner failed to start: Command [the whole argv] timed out
   user could have changed. A non-standard install sets `SF_MPXJ_HOME`, and the reason says so.
 - No copy of a schedule made by the converter outlives the conversion (one-shot) or the ingest (batch).
 - `parse_mpp` raises `ImporterError` for every failure, and says "did not finish" for a timeout.
-- v1.0.302: the wheel and the nine installers are rebuilt; LODESTAR stays 2.2.1 (no member changed).
+- v1.0.304: the wheel and the nine installers are rebuilt; LODESTAR stays as `main` has it, 2.2.2 (no member
+  changed here).
