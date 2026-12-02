@@ -1320,7 +1320,8 @@ def test_an_unread_exception_date_matters_only_where_the_schedule_uses_the_calen
     nothing, and neither does an unread date in a calendar no task is scheduled on — the product
     does not build that calendar either.
 
-    Seen red: refusing for a calendar the schedule does not use; refusing the 1984 sentinel."""
+    Seen red: the check absent (the calendar a task is scheduled on is read without its
+    holiday); refusing the 1984 sentinel; looking at the exception's start alone."""
     task = _task(1, "2026-03-03T08:00:00", "2026-03-05T17:00:00")
     for form, holidays in (
         ("2026-03-04T00:00:00", 1),
@@ -1339,36 +1340,59 @@ def test_an_unread_exception_date_matters_only_where_the_schedule_uses_the_calen
     )
     with pytest.raises(ScheduleError, match="exception whose date is not written"):
         _read(used)
+    # the END of the exception counts as its start does
+    ends_unread = _holiday_from("2026-03-04T00:00:00").replace(
+        "<ToDate>2026-03-04T23:59:00</ToDate>", "<ToDate>20260304T235900</ToDate>"
+    )
+    with pytest.raises(ScheduleError, match="exception whose date is not written"):
+        _read(_doc(task, calendars=ends_unread))
+    assert parse_mspdi_text(_doc(task, calendars=ends_unread)).calendar.holidays == (
+        dt.date(2026, 3, 4),
+    )
 
 
 def test_a_task_or_status_date_this_reader_does_not_read_is_said_never_passed_over() -> None:
-    """Task 2 starts on ``2026-03-04T08`` and the status date is ``20260305``: the product reads
-    both (the control), this reader reads neither. The task is then one with no stored start —
-    said in a note of its own, left off the slide by name, and refused by Unique ID as soon as a
-    path crosses it; the status date is said too. Task 3's 1984 start is the sources' "not set",
-    which both read as absent and which is no unread form.
+    """Task 2 starts on ``2026-03-04T08``, task 4 finishes on ``20260309T170000`` and the status
+    date is ``20260305``: the product reads all three (the control), this reader none. Each task
+    is then one with no stored start or finish — said in a note of its own, left off the slide
+    by name, and refused by Unique ID as soon as a path crosses it; the status date is said too.
+    Task 3's 1984 start is the sources' "not set", which both read as absent and which is no
+    unread form — for a task, and for the status date of the second document.
 
     Seen red: the two notes absent (a task with a start in the file is called undated and
-    nothing says why; a status date vanishes); the sentinel counted as an unread form."""
-    document = _doc(
+    nothing says why; a status date vanishes); the sentinel counted as an unread form, for a
+    task and for the status date; the finish not looked at."""
+    tasks = (
         _task(1, "2026-03-02T08:00:00", "2026-03-02T17:00:00", _value(188743752, "1"))
         + _task(2, "2026-03-04T08", "2026-03-04T17:00:00", _link(1), _value(188743752, "1"))
-        + _task(3, "1984-01-01T00:00:00", "2026-03-06T17:00:00"),
-        head="<StatusDate>20260305</StatusDate>",
-        defs=_define(188743752, "Flag1"),
+        + _task(3, "1984-01-01T00:00:00", "2026-03-06T17:00:00")
+        + _task(4, "2026-03-09T08:00:00", "20260309T170000")
+    )
+    document = _doc(
+        tasks, head="<StatusDate>20260305</StatusDate>", defs=_define(188743752, "Flag1")
     )
     product, mine = parse_mspdi_text(document), _read(document)
     assert product.tasks[1].start == dt.datetime(2026, 3, 4, 8)
+    assert product.tasks[3].finish == dt.datetime(2026, 3, 9, 17)
     assert product.status_date == dt.datetime(2026, 3, 5)
-    assert (mine.tasks[1].start, mine.tasks[2].start, mine.status_date) == (None, None, None)
+    assert (mine.tasks[1].start, mine.tasks[2].start, mine.tasks[3].finish) == (None, None, None)
+    assert mine.status_date is None
     assert mine.notes == (
-        "2 tasks carry no stored start or finish (2 of them active and not a summary); such a "
+        "3 tasks carry no stored start or finish (3 of them active and not a summary); such a "
         "task cannot be drawn, and driving slack is not shown for a path that crosses one.",
-        "1 task carries a start or a finish that is not written as a date this program reads; "
+        "2 tasks carry a start or a finish that is not written as a date this program reads; "
         "it is taken as not stored.",
         "The file's status date is not written as a date this program reads; no status date "
         "is shown.",
     )
+    not_set = _read(
+        _doc(
+            tasks,
+            head="<StatusDate>1984-01-01T00:00:00</StatusDate>",
+            defs=_define(188743752, "Flag1"),
+        )
+    )
+    assert not_set.status_date is None and not_set.notes == mine.notes[:2]
     chosen = sr.select(mine, FieldMapping(lane="std:Name", include="ext:188743752"))
     assert [t.uid for t in chosen.tasks] == [1]
     assert chosen.left_out == (
