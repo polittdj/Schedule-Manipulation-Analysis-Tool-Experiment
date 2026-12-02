@@ -47,6 +47,15 @@ section below is older than the branch's last commit, the commits are the truth:
 
 ## Next, in order
 
+0. **FIRST: merge `origin/main` into the branch (a merge commit, never a rebase).** `main` moved to `7b05064a`
+   (Law-1 transport census reads names, ADR-0547; LODESTAR's 3.10 floor on Linux, Windows and macOS, ADR-0548;
+   the windowless guard reads names) — the PR is `dirty`, so GitHub creates NO CI run for any push until this is
+   done (that, not only the skip marker, is why `b75e3803` and `5298a91a` got none). A dry merge names ONE conflict:
+   `tests/ai/test_txlog_law1.py` — keep `main`'s name-reading census and register `lodestar/mpp_bridge.py` in its
+   new form (the bridge spawns via `subprocess.run(` and `subprocess.Popen(`); `tests/lodestar/test_lodestar_pyz.py`
+   auto-merges. Check `main`'s new 3.10-floor job against the three new archive members; rebuild
+   `lodestar/LODESTAR.pyz` if `main` changed any member; ADR numbers up to at least 0548 are TAKEN — `git fetch`
+   and list the open pull requests before numbering this unit's ADR. Then push without `[skip ci]` and read the run.
 1. Read the two running workflows' results (their journals, or the notes files). Fix anything they left red.
 2. **Merge** the dates work into the main tree BEFORE stage B (B edits `reports/onepager.py` too): apply the
    worktree's diff, rebuild `lodestar/LODESTAR.pyz` once, run the combined targeted tests (tests/reports,

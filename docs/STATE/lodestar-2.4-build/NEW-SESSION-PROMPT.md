@@ -8,9 +8,9 @@ claude/nice-fermi-vwsjau; list the open pull requests; read, in order:
   1. docs/STATE/lodestar-2.4-build/NEXT-SESSION.md  (where every stage stands, what is next, what is owed)
   2. docs/STATE/lodestar-2.4-build/CONTRACT.md      (my ask verbatim, my five rulings verbatim, flags G1-G20)
   3. docs/STATE/lodestar-2.4-build/STAGE-RULES.md   (how every stage works)
-Then read CI's verdict on the last pushed head that ran CI (the commit "the schedule core after its second
-round of fixes"): read each red job's OWN log line; the installers' embedded-wheel lockstep test is expected
-red until close-out; spend no re-run without me.
+Then do step 0 of NEXT-SESSION.md first: main moved (7b05064a) and the PR conflicts, so no CI has run on
+the schedule core yet. Merge origin/main, push, and read each red job's OWN log line; the installers'
+embedded-wheel lockstep test is expected red until close-out; spend no re-run without me.
 
 The dates-at-the-bar work is NOT in the tree: it is docs/STATE/lodestar-2.4-build/wip/dates-layout.patch.
 Recreate the worktree from main @ 78685917 and `git apply` it if the old scratchpad is gone.
