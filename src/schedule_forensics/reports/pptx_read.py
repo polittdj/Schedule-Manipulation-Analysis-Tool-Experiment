@@ -14,10 +14,12 @@ This module reads both back, and says by name when it finds neither:
   :attr:`PptxRead.problem` — one sentence, never an exception for the caller to catch.
 
 Hardened the way :mod:`~.xlsx_read` is, because the bytes come from a drop: a part carrying a
-DTD or an entity declaration is refused (XXE), every part read counts against one decompression
-budget (a zip bomb), and member names are looked up exactly. Std-lib only (``zipfile`` +
-``xml.etree``), so LODESTAR carries it verbatim. Nothing here restores a session — the caller
-hands the payload to :mod:`~.session_payload` and the fallback facts to its own rebuild.
+DTD or an entity declaration is refused by expat's own document-type callback, in whatever
+encoding the part is written (XXE; ADR-0548), every part read counts against one decompression
+budget (a zip bomb), and member names are looked up exactly. Std-lib only (``zipfile``,
+``xml.parsers.expat`` + ``xml.etree``), so LODESTAR carries it verbatim. Nothing here restores a
+session — the caller hands the payload to :mod:`~.session_payload` and the fallback facts to its
+own rebuild.
 """
 
 from __future__ import annotations
@@ -25,10 +27,11 @@ from __future__ import annotations
 import io
 import json
 import re
-import xml.etree.ElementTree as ET  # nosec B405  # hardened in _parse_xml (DTD/entity rejected)
+import xml.etree.ElementTree as ET  # nosec B405  # builds the tree only; _parse_xml parses (expat)
 import zipfile
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NoReturn
+from xml.parsers import expat
 
 from schedule_forensics.reports.pptx import CUSTOM_XML_NS, ITEM_DESCR, SETTINGS_DESCR
 
@@ -66,15 +69,56 @@ class PptxRead:
     notes: tuple[str, ...] = field(default=())
 
 
+def _refuse_doctype(*_args: object) -> NoReturn:
+    """expat's ``StartDoctypeDeclHandler``. A DTD, and every entity declaration, can only live
+    inside a document type, and expat calls this at that type's START — after it has decoded
+    the part, whatever its encoding, and before it reads one declaration. Raising here stops the
+    parse at that byte (measured on Python 3.10 to 3.13, ADR-0548)."""
+    raise PptxReadError("a part with a DTD or entity declaration is rejected (XXE defense)")
+
+
 def _parse_xml(data: bytes) -> ET.Element:
-    """Parse one part, hardened as the workbook reader's is: a DTD or entity declaration is
-    refused before ElementTree sees it, and a malformed part is a named error."""
-    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
-        raise PptxReadError("a part with a DTD or entity declaration is rejected (XXE defense)")
+    """Parse one part, hardened as the workbook reader's is (the two are twins, ADR-0548): a
+    part carrying a document type is refused by the PARSER (:func:`_refuse_doctype`), and a part
+    expat cannot read — malformed, or declaring an encoding it cannot use — is a named error,
+    never a raw ``LookupError`` or ``ValueError`` (which escaped :func:`read_pptx` before).
+
+    Not a byte test: ``b"<!DOCTYPE" in data`` passed every UTF-16 part (each letter sits beside a
+    NUL byte, and expat decodes UTF-16 by itself) and refused a CDATA section or a comment that
+    only spelled the word. expat drives ElementTree's C ``TreeBuilder`` and :func:`_clark_names`
+    spells the names as ElementTree's own parser does, so the tree is the one ``ET.fromstring``
+    built (``tests/reports/test_xml_part_parser_corpus.py``)."""
+    builder = ET.TreeBuilder()
+    parser = expat.ParserCreate(None, "}")
+    parser.buffer_text = True
+    parser.StartDoctypeDeclHandler = _refuse_doctype
+    parser.StartElementHandler = builder.start
+    parser.EndElementHandler = builder.end
+    parser.CharacterDataHandler = builder.data
     try:
-        return ET.fromstring(data)  # nosec B314  # DTD/entity decls rejected above
-    except ET.ParseError as exc:
+        parser.Parse(data, True)
+    except PptxReadError:
+        raise  # the document type's refusal — never relabelled "malformed" by the clause below
+    except (expat.ExpatError, LookupError, ValueError) as exc:
         raise PptxReadError(f"malformed XML part: {exc}") from exc
+    return _clark_names(builder.close())
+
+
+def _clark_names(root: ET.Element) -> ET.Element:
+    """Every tag and attribute name expat reported as ``uri}local``, spelled ``{uri}local`` — the
+    rule ElementTree's own parser applies: ``{`` goes before a name that carries the separator."""
+    spelled: dict[str, str] = {}
+    for el in root.iter():
+        tag = el.tag
+        try:
+            el.tag = spelled[tag]
+        except KeyError:
+            el.tag = spelled[tag] = "{" + tag if "}" in tag else tag
+        for key, _value in el.items():  # an Element's attributes (iterating it yields children)
+            if "}" in key:
+                el.attrib = {("{" + k if "}" in k else k): v for k, v in el.items()}
+                break
+    return root
 
 
 class _Budget:

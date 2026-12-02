@@ -6,7 +6,8 @@ in Excel and re-imports. Excel rewrites the file using a **shared-strings** tabl
 inline-string writer), so this reader handles every common cell encoding: shared strings
 (``t="s"``),
 inline strings (``t="inlineStr"``), formula strings (``t="str"``), booleans (``t="b"``), and bare
-numbers. Std-lib only (``zipfile`` + ``xml.etree``) — Law 1 (no third-party parser in the runtime).
+numbers. Std-lib only (``zipfile``, ``xml.parsers.expat`` + ``xml.etree``) — Law 1 (no third-party
+parser in the runtime).
 
 ``read_xlsx(data)`` returns ``{sheet_name: [[cell, …], …]}`` with every cell a **string** (numbers
 kept verbatim as written, gaps filled with ``""`` by column so a row's columns line up). The caller
@@ -26,10 +27,11 @@ from __future__ import annotations
 
 import io
 import re
-import xml.etree.ElementTree as ET  # nosec B405  # hardened in _parse_xml (DTD/entity rejected)
+import xml.etree.ElementTree as ET  # nosec B405  # builds the tree only; _parse_xml parses (expat)
 import zipfile
 from collections.abc import Callable
-from typing import TypeVar
+from typing import NoReturn, TypeVar
+from xml.parsers import expat
 
 _MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -61,16 +63,56 @@ _MAX_ROWS = 1_048_576
 _MAX_PADDED_CELLS = 20_000_000
 
 
+def _refuse_doctype(*_args: object) -> NoReturn:
+    """expat's ``StartDoctypeDeclHandler``. A DTD, and every entity declaration, can only live
+    inside a document type, and expat calls this at that type's START — after it has decoded
+    the part, whatever its encoding, and before it reads one declaration. Raising here stops the
+    parse at that byte (measured on Python 3.10 to 3.13, ADR-0548)."""
+    raise XlsxError("xlsx part with a DTD or entity declaration is rejected (XXE defense)")
+
+
 def _parse_xml(data: bytes) -> ET.Element:
-    """Parse one XML part of the workbook, hardened against XXE the same way the MSPDI importer is:
-    reject any document carrying a DTD or entity declaration before handing it to ElementTree, and
-    surface a malformed part as :class:`XlsxError` rather than a raw ``ParseError``."""
-    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
-        raise XlsxError("xlsx part with a DTD or entity declaration is rejected (XXE defense)")
+    """Parse one XML part of the workbook, hardened against XXE: a part carrying a document type
+    is refused by the PARSER (:func:`_refuse_doctype`), and a part expat cannot read — malformed,
+    or declaring an encoding it cannot use — is :class:`XlsxError`, never a raw ``ParseError``,
+    ``LookupError`` or ``ValueError`` (the last two escaped every caller before ADR-0548).
+
+    Not a byte test: ``b"<!DOCTYPE" in data`` passed every UTF-16 part (each letter sits beside a
+    NUL byte, and expat decodes UTF-16 by itself) and refused a CDATA section or a comment that
+    only spelled the word (ADR-0548). expat drives ElementTree's C ``TreeBuilder`` and
+    :func:`_clark_names` spells the names as ElementTree's own parser does, so the tree is the
+    one ``ET.fromstring`` built (``tests/reports/test_xml_part_parser_corpus.py``)."""
+    builder = ET.TreeBuilder()
+    parser = expat.ParserCreate(None, "}")
+    parser.buffer_text = True
+    parser.StartDoctypeDeclHandler = _refuse_doctype
+    parser.StartElementHandler = builder.start
+    parser.EndElementHandler = builder.end
+    parser.CharacterDataHandler = builder.data
     try:
-        return ET.fromstring(data)  # nosec B314  # DTD/entity decls rejected above
-    except ET.ParseError as exc:
+        parser.Parse(data, True)
+    except XlsxError:
+        raise  # the document type's refusal — never relabelled "malformed" by the clause below
+    except (expat.ExpatError, LookupError, ValueError) as exc:
         raise XlsxError(f"malformed xlsx XML part: {exc}") from exc
+    return _clark_names(builder.close())
+
+
+def _clark_names(root: ET.Element) -> ET.Element:
+    """Every tag and attribute name expat reported as ``uri}local``, spelled ``{uri}local`` — the
+    rule ElementTree's own parser applies: ``{`` goes before a name that carries the separator."""
+    spelled: dict[str, str] = {}
+    for el in root.iter():
+        tag = el.tag
+        try:
+            el.tag = spelled[tag]
+        except KeyError:
+            el.tag = spelled[tag] = "{" + tag if "}" in tag else tag
+        for key, _value in el.items():  # an Element's attributes (iterating it yields children)
+            if "}" in key:
+                el.attrib = {("{" + k if "}" in k else k): v for k, v in el.items()}
+                break
+    return root
 
 
 def _col_index(ref: str) -> int:
