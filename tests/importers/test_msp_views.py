@@ -128,6 +128,38 @@ _SIDECAR = json.dumps(
 )
 
 
+#: A stand-in ``java`` for the lookup to find: a real 0755 file in a folder only this test run can
+#: change. Since ADR-0550's amendment (C5) the probe JUDGES the Java it finds (and never runs it
+#: here), so a bare ``/usr/bin/java`` would make the outcome depend on the machine that runs it.
+_STANDIN: list[str] = []
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _standin_java(tmp_path_factory: pytest.TempPathFactory) -> None:
+    folder = tmp_path_factory.mktemp("standin-jre") / "bin"
+    folder.mkdir(mode=0o755)
+    java = folder / "java"
+    java.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    java.chmod(0o755)
+    _STANDIN[:] = [str(java)]
+
+
+def _java() -> str:
+    """The stand-in's path (what the faked lookup returns)."""
+    return _STANDIN[0]
+
+
+@pytest.fixture(autouse=True)
+def _no_host_java_pins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The host's own Java pins never decide a test here. ``_find_java`` reads ``SF_JAVA`` and
+    ``JAVA_HOME`` BEFORE ``PATH``, so a runner's ``JAVA_HOME`` (CI sets one) bypassed every faked
+    ``PATH`` below — and, since ADR-0550's amendment judges the Java it finds, the runner's JDK
+    decided the test (measured on CI: its ``temurin-25`` ``bin/java`` is ``-rwxrwxrwx``, refused).
+    A test that wants a pin sets its own after this runs."""
+    monkeypatch.delenv("SF_JAVA", raising=False)
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+
+
 def test_parser_reproduces_every_shape() -> None:
     filters, groups = parse_views_json_text(_SIDECAR)
     assert [f.name for f in filters] == ["All Tasks", "Late + prompt"]
@@ -187,9 +219,9 @@ def _fake_converter(sidecar_text: str | None):
     """A fake ``subprocess.run`` writing the MSPDI (+ optionally a sidecar) like the real one."""
 
     def _run(cmd, *_args, **_kwargs):
-        Path(cmd[5]).write_text(_MINIMAL_MSPDI, encoding="utf-8")
+        Path(cmd[-1]).write_text(_MINIMAL_MSPDI, encoding="utf-8")  # the output is the last argv
         if sidecar_text is not None:
-            Path(cmd[5] + ".views.json").write_text(sidecar_text, encoding="utf-8")
+            Path(cmd[-1] + ".views.json").write_text(sidecar_text, encoding="utf-8")
         return types.SimpleNamespace(returncode=0, stderr="")
 
     return _run
@@ -200,7 +232,7 @@ def _parse_with_fake(
 ) -> Schedule:
     sample = tmp_path / "sample.mpp"
     sample.write_bytes(b"dummy")
-    monkeypatch.setattr(mpp_mpxj.shutil, "which", lambda _n: "/usr/bin/java")
+    monkeypatch.setattr(mpp_mpxj.shutil, "which", lambda _n: _java())
     monkeypatch.setattr(mpp_mpxj.subprocess, "run", _fake_converter(sidecar_text))
     return parse_mpp(sample)
 

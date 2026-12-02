@@ -33,15 +33,47 @@ _MINIMAL_MSPDI = (
 )
 
 
+#: A stand-in ``java`` for the lookup to find: a real 0755 file in a folder only this test run can
+#: change. Since ADR-0550's amendment (C5) the probe JUDGES the Java it finds (and never runs it
+#: here), so a bare ``/usr/bin/java`` would make the outcome depend on the machine that runs it.
+_STANDIN: list[str] = []
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _standin_java(tmp_path_factory: pytest.TempPathFactory) -> None:
+    folder = tmp_path_factory.mktemp("standin-jre") / "bin"
+    folder.mkdir(mode=0o755)
+    java = folder / "java"
+    java.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    java.chmod(0o755)
+    _STANDIN[:] = [str(java)]
+
+
+def _java() -> str:
+    """The stand-in's path (what the faked lookup returns)."""
+    return _STANDIN[0]
+
+
+@pytest.fixture(autouse=True)
+def _no_host_java_pins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The host's own Java pins never decide a test here. ``_find_java`` reads ``SF_JAVA`` and
+    ``JAVA_HOME`` BEFORE ``PATH``, so a runner's ``JAVA_HOME`` (CI sets one) bypassed every faked
+    ``PATH`` below — and, since ADR-0550's amendment judges the Java it finds, the runner's JDK
+    decided the test (measured on CI: its ``temurin-25`` ``bin/java`` is ``-rwxrwxrwx``, refused).
+    A test that wants a pin sets its own after this runs."""
+    monkeypatch.delenv("SF_JAVA", raising=False)
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+
+
 def _fake_java(_name: str) -> str:
-    return "/usr/bin/java"  # pretend a JVM is on PATH (subprocess is also faked)
+    return _java()  # pretend a JVM is on PATH (subprocess is also faked)
 
 
 def _writer_run(mspdi_text: str):
     """A fake ``subprocess.run`` that writes ``mspdi_text`` to the output argv slot."""
 
     def _run(cmd, *_args, **_kwargs):
-        Path(cmd[5]).write_text(mspdi_text, encoding="utf-8")
+        Path(cmd[-1]).write_text(mspdi_text, encoding="utf-8")  # the output is the last argv
         return types.SimpleNamespace(returncode=0, stderr="")
 
     return _run
@@ -264,7 +296,7 @@ def test_conversion_spawns_headless_unblocked_subprocess(
 
     def _run(cmd, *_a, **kwargs):
         seen.update(kwargs)
-        Path(cmd[5]).write_text(_MINIMAL_MSPDI, encoding="utf-8")
+        Path(cmd[-1]).write_text(_MINIMAL_MSPDI, encoding="utf-8")
         return types.SimpleNamespace(returncode=0, stderr="")
 
     monkeypatch.setattr(mpp_mpxj.subprocess, "run", _run)
@@ -281,18 +313,20 @@ def test_mpxj_home_env_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert mpp_mpxj._mpxj_home().name == "mpxj"
 
 
-def test_mpxj_home_walks_up_to_the_deployed_layout(
+def test_mpxj_home_finds_the_installers_layout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Operator regression 2026-07-10 (ADR-0193): the deployed venv reported "MPXJ runner
     not found under ...venv\\Lib\\tools\\mpxj" — the wheel is pure Python and parents[3]
-    lands inside the venv. The installer now copies tools/mpxj BESIDE the venv
-    (…/ScheduleForensics/tools/mpxj) and discovery walks every enclosing folder, so the
-    deployed layout is found with zero configuration."""
+    lands inside the venv. The installer copies tools/mpxj BESIDE the venv
+    (…/ScheduleForensics/tools/mpxj), and discovery finds it with zero configuration — since
+    ADR-0550 by recognising the installer's own layout (its venv, with the ``pyvenv.cfg`` every
+    venv has), no longer by walking every enclosing folder."""
     monkeypatch.delenv("SF_MPXJ_HOME", raising=False)
     root = tmp_path / "ScheduleForensics"
     fake_module = root / "venv" / "Lib" / "site-packages" / "schedule_forensics" / "importers"
     fake_module.mkdir(parents=True)
+    (root / "venv" / "pyvenv.cfg").write_text("home = C:\\Python313\n", encoding="utf-8")
     runner = root / "tools" / "mpxj" / "classes"
     runner.mkdir(parents=True)
     (runner / "MpxjToMspdi.class").write_bytes(b"\xca\xfe\xba\xbe")

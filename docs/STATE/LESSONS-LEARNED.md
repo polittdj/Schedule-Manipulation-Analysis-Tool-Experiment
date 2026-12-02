@@ -435,6 +435,36 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-02 (c) — A guard is only as true as the strongest sibling it was never compared with; mode bits lie under an ACL; a kernel proof that writes where it measures judges its own handiwork
+
+* **Compare a new guard with the repo's strongest sibling before believing it.** #741's POSIX converter check had one
+  review finding open; diffing it against LODESTAR's bridge (#738), attacked three times already, found three more holes
+  in minutes (ACLs, symlink targets, `.JAR`) — and the bridge already carried the fix for the reviewed one.
+* **"Another user can write it" is a kernel question, not a mode-bit question.** Under a POSIX ACL the group bits are
+  the MASK: `rw-rw-r--` with a private group looked safe while a named uid could write. Prove it with a second uid
+  (setgid/setuid in a forked child, `dir_fd` past root-only parents), then judge.
+* **A probe that changes what it measures proves nothing.** The symlink proof REPLACED the target by rename before the
+  guard read it, so the guard "refused" the attacker's own file — a false refusal credited to the old code. Run the
+  proof on a copy and the judgment on the pristine tree.
+* **Renaming a monkeypatched function silently disarms the patch.** `monkeypatch.setattr(mod, "_private_group", …,
+  raising=False)` creates a NEW attribute once the name moves: the test stays green and tests nothing. Keep the name,
+  or move the patch in the same commit.
+* **A test fake that is a bare string becomes a dependency on the host the moment the code judges what it names.**
+  Once the probe judged the Java its lookup found, every `lambda: "/usr/bin/java"` fake meant "this machine has a
+  root-owned `/usr/bin/java`" — true here and on CI's image, false elsewhere. Fake with a real stand-in file the test
+  owns.
+* **`realpath` answers "where does it end", not "who could change the way there".** A safe final path said nothing
+  about a link in the middle kept in a world-writable folder. Walk the resolution and judge every link's folder.
+* **A red check that stashes the test with the fix proves nothing.** `git stash` took the new test too, pytest found
+  no test, and the "red" run was empty. Swap only the module under test, from a scratch copy.
+* **A guard that judges the environment judges CI's environment too.** C5 refused the runner's own JDK, which the
+  image ships `-rwxrwxrwx`; the guard was right and the image was not. And tests that faked `PATH` were bypassed by
+  the runner's `JAVA_HOME`. Read the runner's state before pushing an environment guard, and make fakes hermetic.
+* **State documents merge in two directions.** SESSION-LOG is append-only (oldest first); LESSONS-LEARNED Part VIII is
+  newest FIRST. "Both, ours first" is right for one and wrong for the other.
+* **Lesson:** before trusting a security check's claim, find every implementation of the same judgment in the repo and
+  diff them; prove each disagreement with the kernel; keep the proof off the instrument.
+
 ### 2026-12-02 (b) — A guard on BYTES does not guard a parser that reads CHARACTERS; my memory of pyexpat was wrong, a linter's autofix would have been a bug, and the ADR number moved twice before the first commit (ADR-0552)
 
 * **Put the refusal where the parser decides.** `b"<!DOCTYPE" in data` guarded the bytes; expat decodes
@@ -459,6 +489,33 @@ those fixed defects in earlier "closed" fixes:
   0548 and 0549 while this session was working, then #741 with 0550 and 0551 minutes before this one pushed
   its ADR: the number moved three times. Read the open pull requests' `docs/adr/` files IMMEDIATELY
   before numbering — and push early, so the next session sees the number taken.
+
+### 2026-12-02 — Two cleanup tests were proving the garbage collector, a "redundant" guard was load-bearing for a concurrent pull request, and a fallback path turned out to be a search (ADR-0550 / ADR-0551)
+
+* **A test that a resource is released can be passed by the finalizer, not by your code.** Two mutants that
+  deleted the batch JVM's directory removal SURVIVED: CPython's refcounting ran `TemporaryDirectory`'s finalizer
+  the instant the product dropped the object, so the directory vanished either way. Keeping every directory
+  object alive in the fixture killed both. **Lesson:** when the resource has a finalizer, the test must hold a
+  reference, or it measures the runtime.
+* **Hardening narrows; it never relaxes.** The keyword test in front of the new parser callback looked redundant
+  (the callback refuses every declaration) and only ever false-refused a spelled `<!ENTITY` in a comment or CDATA.
+  Removing it would have READ documents this importer always refused — and a compose against #738's MOVED head
+  showed its lead had just ruled (G14) that LODESTAR refuses exactly what POLARIS refuses, keyword test included.
+  It stayed. **Lesson:** before deleting a guard as redundant, ask what it ACCEPTS afterwards and who pins it.
+* **A fallback is part of the search.** Restricting `_mpxj_home` to the documented layouts left its not-found
+  fallback — which the probe existence-checks — at `<parent>/tools/mpxj`: in a plain unpacked layout, exactly the
+  plantable folder. The probe now uses only a pinned or documented converter. Found by writing the plan's
+  assumptions down (QC-3), not by a test.
+* **`errors="replace"` on a text pipe rewrites both directions.** It would have mangled a request path UTF-8
+  cannot carry, turning a clean fallback into a false "could not convert". The batch pipe went binary.
+* **The measurements disagreed with the brief three times, every time usefully:** the "XXE" bypass fetches no
+  file (ElementTree never resolves external entities — the harm is internal-entity content and the bomb); the
+  temp leak was WORSE than reported (the batch server and a timeout kill leak too); the "uncaught"
+  `UnicodeDecodeError` is caught by the web upload loop as a `ValueError` (the defect is `parse_mpp`'s contract).
+* **Prove a check can fail by installing both versions.** The deployed check passed on the rebuilt installer and
+  failed on `main`'s 1.0.301 installer with MPXJ's `.dat` left in `/tmp` — the only way to know it has teeth.
+* **Measure the comment before committing it.** The new build floor's comment said "measured" before the two
+  venvs ran; 77.0.1 then built the SPDX license and 76.1.0 refused it. Write the claim after the run, not before.
 
 ### 2026-12-02 — The case held and the class did not: a census pinned "unchanged" under the reported spellings found five more transport sites under its own docstring's words, one of them with no primitive in its text (ADR-0547, ADR-0548)
 
