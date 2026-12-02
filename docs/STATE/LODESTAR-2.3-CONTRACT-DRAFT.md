@@ -1025,6 +1025,62 @@ the layout stage it binds.
     A of `text_under_floor` holding the texts 2.3 adds (deck marks, link key lines) and a change-log slide's
     texts from S2h; `rows at least 1.5 × the label apart` asked of a one-slide deck too.
 
+**Rulings on what S0c left open (2026-12-02, 01:10Z).** 15 is OWED BY THE INSTRUMENTS (an O stage, before
+S2g); 19's two repairs are owed by the O stage that follows V0 (S0-fix, else the first O stage after it).
+
+15. *DISPUTE 1 (S0c) — a year label and the data-date marker in one band.* S0c is right that
+    `year_label_missing` and `marker_on_text` cannot both hold there; the contract was silent. Shipped 2.2
+    LEFT THE LABEL OFF when it could not stand clear of the marker inside its own band (`year_labels`: "a
+    band with no such room on either side draws no label") — the habit the operator reversed. So: **the
+    label is always drawn.** Where its band has room beside the marker it moves aside, as in 2.2. Where it
+    has none it keeps its place and the MARKER yields: there the data-date line, and LODESTAR's head with
+    it, start at the FOOT of the year row (`YEAR_Y1`) instead of its top. The layout states it —
+    `today_y0`, the y the line and the head start at (the year row's top otherwise) — and `today_gaps`
+    covers the year row there, so that a painter that only honours gaps draws it right. The instruments:
+    `year_label_missing` has NO exemption for the marker's band; `marker_on_text` and `today_line_on_text`
+    judge the head and the line from `today_y0` (absent = the year row's top until S2g's gate is on,
+    REQUIRED from it); twins — the stuck band bare is red (`year_label_missing`), its label centred under a
+    head in the year row is red (`marker_on_text`), centred with `today_y0` at the row's foot is clean. S2g
+    builds it and MEASURES on the full population at both pages that no month label stands under a lowered
+    head (arithmetic says none can: a stuck band is under 52 pt, so a month is under 4.4 pt wide); a case
+    where one does is OPEN FOR THE LEAD, never worked around. S3a moves LODESTAR's head to `today_y0`; each
+    other painter stage PROVES on a stuck-band deck that honouring the gap is enough. (Flagged for the
+    operator in D8: on a long time scale the red marker starts one row lower rather than a year going
+    unlabelled.)
+16. *The 18-to-20-pt year band* — a defect of SHIPPED 2.2 the instruments found (`YEAR_MIN_BAND` 18.0
+    against a 20-pt label: the year labels of a 36-to-46-year scale overlap by 0.15 to 1.9 pt of advance
+    box). S2g's tier is decided by the label's own width and the air the oracle asks, never by
+    `YEAR_MIN_BAND`. ADR-0546 names it; whether the INK touched in 2.2 is UNVERIFIED and need not be settled.
+17. *Accepted as S0c stated them:* ruling 10 judged by `other_page_faults` in the test module (it needs
+    both pages' decks; it stays there); who owes what where the stage plan is silent (2.2's slide rules and
+    R1-R5 the planner's from the first deck; `label_not_by_own_shape` S2d's; every fault on a change-log
+    slide S2h's; a text fault between year labels alone S2g's, of legend entries alone S2d's;
+    `text_under_floor` by role; `field_missing` by field); the kinds of rulings 11 and 13 owed by S2d, of 12
+    by S2e, of 9 by S2i; the default run a SAMPLE (60 of the first 648 and every appended case).
+18. *Who runs what in full.* A layout stage's own proof is the FULL population at both pages
+    (`LODESTAR_DECK_POPULATION=full`), its count and its runtime in the hand-over. The FULL minimal-count
+    sweep (`LODESTAR_DECK_SWEEP=full`, about a hundred plans a deck) is run once — by S2b for the Timeline
+    decks, by S2c for the Compare decks — when the measured planner time puts it under about an hour;
+    otherwise on the largest stride that fits an hour, the stride and the count stated, and V-layout sweeps
+    a DIFFERENT stride. The gate between stages runs the default sample (a regression net, not a proof);
+    the last gate of the build (S8c) runs both in full.
+19. *Two repairs of the instruments* (role O): `deck_oracle` matches a count fragment as a squashed
+    SUBSTRING ("slipped 1" inside "slipped 12") — it matches the whole number, with a twin red by
+    `counts_not_once` and its clean twin; and `minimal_faults` takes a `judge=` parameter instead of the
+    test module patching `deck_oracle.judge`.
+20. *The known answers and the raise.* The capacities the known answers hold S2b to (39 rows a 16:9 slide
+    at 7.0; 63 on 11 x 17) are read off the lanes zone the deck states. If S2i's raise shrinks that zone so
+    that one of them goes red, S2i returns it as a DISPUTE with the measured zone; the arbiter re-derives
+    the answer from the new zone only with the lead's word, and D8 tells the operator the new capacity.
+21. *Stability (A7, 3) and the slide-count bound (A8)* are statements D8 makes to the operator, not gates:
+    S2b MEASURES both on the full population (the row-added-inside-the-span claim on at least 200 one-row
+    additions over 20 lists) and reports the numbers; D8 says what was measured. The one-pair test stays
+    as a smoke test.
+22. *The build's notes are evidence* — probe sources as they were run, output as it was printed — and ruff
+    0.16 formats python fences in Markdown. `pyproject.toml`'s `[tool.ruff.format] exclude` therefore names
+    `docs/STATE/lodestar-2.3-build/*.md` beside `audit/*.md` for the length of the build (the repository's
+    own rule: a formatter never edits evidence). The close-out (S9) removes the entry with the directory.
+
 **The defaults taken from the measurement all stand**, with one addition — the planner's budget: S2b
 measures the exhaustive ladder first. It stays exhaustive when the largest population list is planned in
 0.5 s or less at each page in this container; otherwise a pruned search is allowed ONLY together with a

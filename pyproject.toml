@@ -302,7 +302,10 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 # (e.g. it collapses dcma14's multi-line `status = (...)` — indented inside a function in the real
 # file — into a 103-col one-liner that appears nowhere in the tree). A formatter must never edit
 # evidence, so audit markdown is excluded. Everything else, including all other docs, still formats.
-exclude = ["audit/*.md"]
+# LODESTAR 2.3 (ADR-0546), FOR THE LENGTH OF THE BUILD ONLY: the build's stage notes quote probe sources
+# as they were run and output as it was printed - evidence, by the rule above. The close-out removes
+# this entry together with the directory.
+exclude = ["audit/*.md", "docs/STATE/lodestar-2.3-build/*.md"]
 
 # --- mypy: types ---------------------------------------------------------------
 [tool.mypy]
