@@ -740,6 +740,84 @@ def test_a_sticky_folder_above_the_converter_like_tmp_is_no_door(
     )
 
 
+def _through_a_link(machine: Machine, mode: int) -> tuple[Path, Path]:
+    """``safe jars`` (this user's, 0755) holds the jar; ``srv`` holds a LINK ``l`` to it; ``srv``
+    gets ``mode``. Returns ``(srv, the path through it)``."""
+    safe = machine.root / "safe jars"
+    safe.mkdir()
+    (safe / "extra.jar").write_bytes(b"PK\x05\x06" + bytes(18))
+    srv = machine.root / "srv"
+    srv.mkdir()
+    (srv / "l").symlink_to(safe)
+    safe.chmod(0o755)
+    srv.chmod(mode)
+    return srv, srv / "l" / "extra.jar"
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize(
+    ("mode", "available"),
+    [(0o777, False), (0o755, True), (0o1777, True)],
+    ids=["world-writable", "this user's own", "sticky"],
+)
+def test_a_jar_reached_through_a_link_in_another_users_folder_is_refused(
+    mode: int, available: bool, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C6 (session 2): ``lib/extra.jar`` links to ``srv/l/extra.jar``, where ``l`` is ITSELF a link
+    kept in ``srv``. The real path is safe, but whoever can write ``srv`` can swap ``l`` and so the
+    jar the JVM opens (proven with the kernel: another uid replaced such a link). Every link met on
+    the way is judged — its folder with every folder above it. Seen red on ``810cbabe``."""
+    _java, home = machine.ready(monkeypatch)
+    srv, through = _through_a_link(machine, mode)
+    (home / "lib" / "extra.jar").symlink_to(through)
+    cap = mpp_bridge.capability()
+    assert cap.available is available
+    if not available:
+        assert cap.reason.startswith(
+            f"The .mpp converter at {home} cannot be used: {srv} can be changed by another user"
+        )
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or os.geteuid() != 0, reason="giving a link to another uid needs root"
+)
+@fake_jvm
+def test_a_link_another_user_owns_is_refused_even_in_a_sticky_folder(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C6 (session 2): in a sticky folder an entry's OWNER may replace it, so a link there that
+    another uid owns is theirs to repoint: refused by name. Seen red on ``810cbabe``."""
+    _java, home = machine.ready(monkeypatch)
+    _srv, through = _through_a_link(machine, 0o1777)
+    os.lchown(through.parent, 4242, -1)
+    (home / "lib" / "extra.jar").symlink_to(through)
+    assert mpp_bridge.capability().reason.startswith(
+        f"The .mpp converter at {home} cannot be used: {through.parent} can be changed"
+    )
+
+
+@posix_only
+def test_links_are_followed_as_the_kernel_follows_them(tmp_path: Path) -> None:
+    """The walk behind C6 — the SAME function the product's importer carries (one design) — against
+    a chain whose answer is known by construction: relative, absolute, and through ``..``, met in
+    that order. Seen red on ``810cbabe`` (no such walk)."""
+    for name in ("a", "b", "c", "d", "safe"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "safe" / "x.jar").write_bytes(b"PK")
+    (tmp_path / "a" / "l1").symlink_to("../b/l2")
+    (tmp_path / "b" / "l2").symlink_to(tmp_path / "c" / "l3")
+    (tmp_path / "c" / "l3").symlink_to("../d/../safe")
+    path = tmp_path / "a" / "l1" / "x.jar"
+    assert os.path.realpath(path) == os.path.realpath(tmp_path / "safe" / "x.jar")
+    real = Path(os.path.realpath(tmp_path))
+    assert mpp_bridge._links_on_the_way(path) == [
+        real / "a" / "l1",
+        real / "b" / "l2",
+        real / "c" / "l3",
+    ]
+
+
 @fake_jvm
 @posix_only
 @pytest.mark.parametrize(

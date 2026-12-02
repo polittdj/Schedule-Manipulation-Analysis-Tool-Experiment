@@ -495,6 +495,40 @@ def _open_to_others(place: Path, st: os.stat_result, me: int, *, above: bool) ->
     return _acl_lets_others_write(default, st, me)
 
 
+#: The most links followed while resolving one path — the kernel's own limit (``MAXSYMLINKS``).
+_MAX_LINKS = 40
+
+
+def _links_on_the_way(path: Path) -> list[Path]:
+    """Every symbolic link met while resolving ``path`` as the kernel does — component by component,
+    each link's target resolved in its turn — in the order met. Each sits in a folder whose writer
+    could replace it and so change what ``path`` names, whatever its final real path is (ADR-0550's
+    amendment, C6: ``lib/a.jar -> /srv/l/a.jar``, ``/srv`` world-writable, ``l`` a link to the
+    operator's own folder). Raises ``OSError`` past :data:`_MAX_LINKS` links (a loop)."""
+    links: list[Path] = []
+    pending = list(Path(os.path.abspath(path)).parts)
+    resolved = Path(pending.pop(0))  # the root
+    while pending:
+        part = pending.pop(0)
+        if part == "..":
+            resolved = resolved.parent  # physical: every link before it is already expanded
+            continue
+        here = resolved / part
+        if not os.path.islink(here):
+            resolved = here
+            continue
+        links.append(here)
+        if len(links) > _MAX_LINKS:
+            raise OSError(errno.ELOOP, "too many levels of symbolic links", str(path))
+        target = Path(os.readlink(here))
+        if target.is_absolute():
+            resolved = Path(target.parts[0])
+            pending[:0] = list(target.parts[1:])
+        else:
+            pending[:0] = list(target.parts)
+    return links
+
+
 def _foreign_writer(*targets: Path) -> str:
     """``""`` when no user of this computer but this one (and root) can change any of ``targets``
     — each judged at its REAL path (a link is followed to what it names): the file or folder
@@ -506,6 +540,27 @@ def _foreign_writer(*targets: Path) -> str:
     me = os.geteuid()
     judged: set[tuple[str, bool]] = set()
     for target in targets:
+        try:
+            links = _links_on_the_way(target)
+        except OSError:
+            return os.path.abspath(target)  # a loop: what it names cannot be vouched for
+        for link in links:  # C6 (session 2): every link met on the way — its owner, its folders
+            try:
+                owner = os.lstat(link).st_uid
+            except OSError:
+                return str(link)
+            if owner not in (0, me):  # its owner may replace it — in a sticky folder too
+                return str(link)
+            for place in (link.parent, *link.parent.parents):  # a link's own mode means nothing
+                if (str(place), True) in judged:
+                    continue
+                judged.add((str(place), True))
+                try:
+                    st = os.lstat(place)
+                except OSError:
+                    return str(place)
+                if _open_to_others(place, st, me, above=True):
+                    return str(place)
         real = Path(os.path.realpath(target))
         for place, above in ((real, False), *((up, True) for up in real.parents)):
             if (str(place), above) in judged:

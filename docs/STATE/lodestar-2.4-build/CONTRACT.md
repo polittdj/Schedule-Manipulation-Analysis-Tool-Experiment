@@ -124,6 +124,11 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   of all 648 slides (4,167 one-line labels with a check): this reading puts no label nearer another item's shape;
   the oracle's put one — timeline-056 item 0, a milestone's label, 7.74 pt from DESIGN's diamond vs 8.22 pt from its
   own — IDENTICAL on `main` (2.2): pre-existing, not 2.4's. Stage E brings the oracle to this reading.
+- **G22** (lead, 2026-12-02, session 2, at the operator's request "judge every link on the converter's path") every
+  link met while resolving a path the JVM may load — the converter's files and folders, a pinned converter, the Java
+  — is judged before the real path: its OWNER (another user's link may be replaced by them, in a sticky folder too;
+  a link's own mode means nothing) and its folder with every folder above it (`_open_to_others`, as above). The walk
+  (`_links_on_the_way`) is the product's own text (#741, ADR-0550's amendment C6): one design in two modules.
 
 ## Design
 

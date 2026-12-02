@@ -3,6 +3,51 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
+## Session 2 (2026-12-02, from 13:25Z) — what it did; where it differs from session 1's lists below, THIS wins
+
+Session 2 (on Opus 5.5, the operator's ruling) audited this hand-off against the live tree before touching it.
+
+- **`main` moved again:** #740 squash-merged at 13:01:42Z as `92d64277` (ADR-0552, v1.0.303, LODESTAR 2.2.2; tree
+  `c7e3afd7` = its head `c9163d3d`); `main`'s CI #2077 for it: success. **Step 0 below is DONE:** this branch merged
+  `main` @ `92d64277` (one merge, as step 0 asked). Its two conflicts: `tests/ai/test_txlog_law1.py` (main's
+  name-reading census; the bridge pinned as `{subprocess.Popen, subprocess.run}` — exactly what the walk derives;
+  shown to bite both ways) and `lodestar/LODESTAR.pyz` (rebuilt, never a side: 1,391,619 bytes, 57 members).
+  Local checks on the merged tree (merge commit `810cbabe`): `tests/lodestar`, the reader and slack suites, the census,
+  the windowless guard, `tests/guards`, the state documents and `tests/installer` — 1,476 passed and ONE red, the
+  installer lockstep (expected until close-out: the three new `src/` files are not in the installers' wheel). A
+  blocklist red in the same run was MY artefact (the resolved files not yet `git add`ed: `git ls-files` listed both
+  unmerged paths three times) — staged, `tests/guards/test_precommit_blocklist.py` 98 passed. CI on the push: not
+  read when this was written — read the run for the head that carries this line.
+- **The dates patch still applies cleanly** on `main` @ `92d64277` (`git apply --check`; none of its 37 files moved).
+- **N2 is ruled — G21** in `CONTRACT.md` (the check belongs to its ITEM, per ADR-0526). **N1 is still owed** at the
+  dates merge (step 2): the glow test's precondition pools start and finish runs, so no slide guarantees an INSIDE
+  FINISH run; make the precondition per kind (`start`/`finish` × inside/outside), add a bar that ends at the slide's
+  right edge, and show a finish-inside-glows mutant red BY NAME (`pptx.py`'s one line `glow=not inside` decides both).
+- **#741 (the product's import path) was updated by session 2 and waits on the operator:** it merged `main`, closed
+  four holes in its POSIX converter guard (another account's primary group — the review finding; POSIX ACLs; a
+  link's real target; `.JAR` / jar-named folders) by porting THIS branch's bridge judgment, and now judges the
+  product's Java runtime like the bridge (C5); v1.0.304. **When #741 lands, this branch must:** merge `main` again;
+  **retire or re-pin its red control** `test_red_control_the_products_substring_test_lets_utf16_through` (both
+  parameters, `tests/reports/test_schedule_read.py` — it pins the substring defect ADR-0550 fixed); re-run the G14
+  refusal differential against the new `importers/mspdi.py`; reconcile G15–G17 — the product's judgment is now the
+  bridge's, with three differences on purpose (group write trusted for the RUNNING user's private group, the bridge:
+  the OWNER's; a refused Java named, not passed over; no `java -version` in the product's probe).
+- **Stage B's "harden xlsx_read/pptx_read" item is DROPPED:** #740 did it (ADR-0552), and it is on `main` now.
+- **Numbers taken:** ADR-0547–0552 (0550–0551 in #741); versions through **1.0.304** (#741). Next free: ADR **0553**,
+  version **1.0.305** — re-check open pull requests first. The LODESTAR 2.3 unit (`claude/lodestar-app-updates-q4xos3`,
+  no pull request, last commit 2026-12-02 02:36Z) holds no ADR yet; CONTRACT.md's sequencing note covers it.
+- **C6, at the operator's request ("judge every link on the converter's path") — DONE in the bridge here and in the
+  product in #741, ONE design** (`_links_on_the_way`, the same text in both modules): a jar that is a link through
+  ANOTHER link kept in a folder another user can write (`lib/a.jar -> /srv/l/a.jar`, `/srv` world-writable, `l` a
+  link to this user's folder) resolved to a safe real path and was TRUSTED by both — another uid really swapped `l`
+  (kernel proof, on a copy). Now every link met while resolving is judged (its owner, then its folder with every
+  folder above it) before the real path. Bridge: 3 tests red on `810cbabe` (one root-only, it skips where the suite
+  is not root), their twins green, 219 passed after; four mutants caught by 2/1/1/1 named tests; the kernel tree
+  refused; `LODESTAR.pyz` rebuilt (1,394,079 bytes). Ruling G22 records it. **AV2-01** (a link inside the
+  converter's tree swapped between the judgment and the JVM's start) is very likely closed by it — UNVERIFIED:
+  re-run AV2-01's own reproduction (`wip/notes/A-verify2.md`) before calling it closed. **When #741 and this branch
+  are both on `main`:** add a test holding `_links_on_the_way` identical in the two modules.
+
 ## Read, in this order
 
 1. `docs/STATE/lodestar-2.4-build/CONTRACT.md` — the operator's ask (verbatim), the operator's FIVE rulings
@@ -54,7 +99,7 @@ section below is older than the branch's last commit, the commits are the truth:
 - If the scratchpad is gone (new container), the worktree is gone too: recreate it from `main` @ `78685917` and
   `git apply docs/STATE/lodestar-2.4-build/wip/dates-layout.patch`.
 
-## Next, in order
+## Next, in order (session 1's list — step 0 is DONE and N2 is ruled; session 2's section above wins where they differ)
 
 0. **FIRST: merge `origin/main` into the branch (a merge commit, never a rebase).** `main` moved to `7b05064a`
    (Law-1 transport census reads names, ADR-0547; LODESTAR's 3.10 floor on Linux, Windows and macOS, ADR-0548;
