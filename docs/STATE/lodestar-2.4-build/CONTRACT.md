@@ -136,6 +136,77 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   swapped — the product, which judges the Java as found, walks its links instead. Neither runs a Java it did not
   judge. The walk's text is held identical by `test_the_walk_behind_c6_is_one_text_in_the_product_and_the_bridge`.)
 
+- **Stage B's rulings G23–G37** (lead, 2026-12-02, session 3, from five read-only maps of the subsystems stage B touches;
+  each is one place and the operator's to reverse; each was ATTACKED before stage B built on it — see NEXT-SESSION.md).
+- **G23** (the pair's slack state) the driving-slack TARGET and the two switches ("show driving slack", "show the change
+  from PRIOR") belong to the Compare PAIR, so they live on the SESSION (LODESTAR's Compare state: undo CONTENT, the
+  snapshot protocol, the Compare cache key), never on a document — D3's "swap needs no new place" is false for them.
+  Each document carries only the VALUES of its drawn rows: `OnePagerItem.slack_minutes: int | None = None` and
+  `OnePagerDoc.slack: SlackInfo | None` (target Unique ID, target name, the file's minutes per day, and `refusal`: ""
+  or G13's named sentence for that side). Re-derived when the target or either schedule changes; swap keeps the
+  target and re-derives both sides (the re-check: a target the new CURRENT file lacks is refused by name, nothing
+  drawn). The SlackTable itself (every trace task, undrawn ones too) is never kept on a document (G10).
+- **G24** (the record's number) `session_payload.FORMAT` keeps meaning the Unique-ID format (2). A new constant, 4, is
+  written exactly when a list in the export is schedule-derived — `OnePagerDoc.derived: str` ("" an Excel list,
+  "schedule" a schedule), carried IN the record, so export → restore → export writes 4 again with the same values.
+  Readers take 1, 2 and 4 ("formats 1, 2 and 4"); any other number is refused by today's sentence. 3 stays reserved
+  for the 2.3 unit's page sizes: whichever unit merges second defines the combined case (recorded, not built here).
+  Both operator archives run against 2.4 exports: 2.2.1 AND 2.2.2 (from git history, a scratch probe); the README says
+  "LODESTAR 2.2.x".
+- **G25** (pin before change) before any record code changes, a format-2 record (a Unique-ID Excel list exported by
+  this tree) is pinned BYTE FOR BYTE, red first under a one-key mutant — only format 1 has a byte pin today.
+- **G26** (the Excel carrier) format 4's per-row values go in a NEW sheet, "Schedule (restore)" (row, percent, shape,
+  slack minutes, then at most six label / value pairs: 16 columns at most); "List (restore)" and `RESTORE_COLUMNS = 13`
+  are untouched, and the new sheet is read only for format 4.
+- **G27** (a deck that lost its record) a schedule-fed deck restored through the alt-text fallback restores its bars as
+  2.2 does and NAMES what it could not carry ("% complete, the extra fields and driving slack were in the record this
+  deck has lost"). 2.2.x restores such a deck's bars without a word: the README says so.
+- **G28** (a milestone's date, G4) a task the file marks Milestone is derived with start := finish (drawn and labelled
+  at its finish); the file's own start appears only as an extra field the operator selects.
+- **G29** (the derived rows) a schedule document is built DIRECTLY from `select()`; its `rows` are written so that the
+  sheet parser reads back the SAME items (ADR-0544) — dates written ISO `yyyy-mm-dd`, the Unique ID column always
+  present — and that is PROVEN on the population (every tracked MSPDI, the guessed mapping and a flag mapping) by a
+  test. A flagged task with no name is left out by name ("Unique ID 12 has no name"), never given a made-up one.
+- **G30** (no false sentence about a schedule) a schedule document's sentences never cite spreadsheet columns: its
+  `uid_column` / `status_column` are "" and every sentence that names a column says, for a schedule, "the schedule's
+  Unique IDs" / "100 % complete".
+- **G31** (intake, LODESTAR's alone — G11) the sniff and the dispatch live in LODESTAR-only code (`lodestar/server.py`
+  or a module only it imports); POLARIS²'s intake and the shared readers keep their Excel-only behaviour. Kinds by
+  the first bytes: `PK\x03\x04` → today's .xlsx path; the OLE2 magic → the bridge, then `read_mspdi`; text whose first
+  element (after an optional UTF-8 mark, white space, an XML declaration, comments and processing instructions) is
+  named `Project` → `read_mspdi`, which reads or refuses it by its own rules; anything else → today's sentence. Body
+  caps are fixed per route before a byte is read: the list routes 64 MB plus framing, risks and restore 20 MB plus
+  framing; an .xlsx over 20 MB is refused after the read by today's sentence; a 413 names its route's cap. The
+  conversion and the parse run OUTSIDE the session lock; conversions are serialised by a lock in the bridge (one JVM
+  at a time).
+- **G32** (LODESTAR's own words) LODESTAR's empty state and help invite `.mpp` / `.xml`; POLARIS²'s stay Excel-only and
+  keep their pins: the "ONE copy" sentences become a shared base plus LODESTAR's addition.
+- **G33** (the stopped page) "Everything it held was in memory and is gone" is made true by ORDER: the stopped page is
+  sent only after `mpp_bridge.stop()` has run (no conversion alive, its folder removed).
+- **G34** (the tables) drawers show an em dash for a missing value; Excel writes an EMPTY cell; driving slack is a NUMBER
+  of working days (2 decimals, half-up, G18; Excel number format `0.00`), never "—" text in a numeric column. Columns
+  follow the existing Compare tables' order and say their unit: "Prior driving slack (working days)", "Current driving
+  slack (working days)", "Driving slack change (working days)" (current − prior; signed as the surface prints its
+  other deltas). Extras: one column per selected field, headers from the document's MAPPING in selection order (stable
+  for an empty or windowed document), at most six; on Compare the CURRENT slot's fields, the prior's value where the
+  prior's mapping selects the same field ID, else missing. The standard fields every table already shows (Unique ID,
+  Name, Start, Finish) are not offered as extras. No table column states something false about a schedule.
+- **G35** (stage A's API at the edges) the studio offers Text1–Text30 for the swimlane and Flag1–Flag20 for the flag;
+  `select()` stays general. G7's six-field cap is enforced where the mapping is built (a seventh field is refused by
+  name). A schedule item's `percent` is the task's stored % complete (0 when the file stores none, MS Project's own
+  0 %); `None` still means "an Excel list". The slack CHANGE between files whose project calendars count a day
+  differently is not computed: missing, and the note names both day lengths (Law 2: two units). Left-out tasks: the
+  PAGE names each (Unique ID, name, reason); EXPORTS carry counts and Unique IDs only (G7's safe reading). The
+  schedule's own title never prefills the slide's. A second slot's mapping is reused by FIELD ID (MS Project's fixed
+  constants) — UNVERIFIED for MS Project's own XML (the corpus is MPXJ-written).
+- **G36** (memory and caches) undo captures share one Schedule object by reference while it is unchanged; stage B
+  MEASURES peak memory with the largest conversion (the 23 MB MSPDI) in both slots plus 60 undo steps of mapping
+  changes, and if that is too large the oldest captures keep their documents and drop the schedule ("needs the file
+  again", as after a restore). `cached_layout` stores the key on a hit; `OnePagerDoc.schedule` is compared by a digest
+  of the bytes read (`schedule_digest`), never by deep equality.
+- **G37** (bytes nobody pins) any change to the PDF's attachment description or the custom XML part's constants needs a
+  byte pin WITH a payload first: the switch-OFF pins carry none.
+
 ## Design
 
 ### D1 — dates at the bar (`reports/onepager.py`, `reports/onepager_compare.py`, five painters, the oracle)
