@@ -20721,3 +20721,56 @@ commit, not a rebase. The resolution:
 - **Not done here, said so to the operator:** the third task, `net_guard`'s transitive-dependency gap — a change to
   shipped code (a version bump, the wheel and nine installers) that belongs in its own pull request and session.
 
+## 2026-12-02 (c) — The workbook and deck readers' DTD guard is the parser's, not a byte test (ADR-0552 · v1.0.303 · LODESTAR 2.2.2)
+
+- **Branch** `claude/laughing-galileo-l1qboq` from `main` @ `78685917` (#737); a draft pull request from it,
+  found by that branch name. Outside the AUDIT-2026-09-23 campaign. **Owed records:** #737 squash-merged as
+  `78685917` (2026-12-01 18:58:02Z), squash tree `164fd2da` = head `73e85d77`'s; `main`'s run #2062
+  (46691343237) for `aaea250e` success, installer-smoke #860 success; `main`'s run #2064 (46720873372) for
+  `78685917` success, six of six — all read through the API on 2026-12-02.
+- **The task** (operator, 2026-12-02): replace the substring DTD guard in `reports/xlsx_read.py` and
+  `reports/pptx_read.py` with a parser-level one, "the same fix ADR-0547 made in `importers/mspdi.py`". QC-2
+  on the brief: no ref carried an ADR-0547 or that code — the MSPDI session had not pushed — and #739
+  (opened 04:30Z) holds ADR-0547, 0548 and 0549, and the MSPDI session's own #741 (05:00Z, while this was
+  being verified) 0550 and 0551 at v1.0.302 — so this ADR is **0552** and the version 1.0.303. The mechanism
+  was built from the task's description; #741's `_parse_document`, read once on a ref, is the same hook and
+  C builder, and keeps the keyword test that these readers drop (the task requires an inert spelling READ). #738 (LODESTAR 2.4, WIP) had not merged; its `schedule_read._parse_document` uses the same
+  hook beside a keyword test.
+- **Red first** on `main`'s `src`: the probe — 10 of 10 UTF-16 cases read the DTD part and returned the
+  entity's text, on Python 3.13.18 / expat 2.9.0 and 3.10.20 / 2.8.1 (uv). Impact measured: internal entities
+  expand; external entities are `undefined`; an external DTD / parameter entity fetches nothing; bombs are
+  stopped by expat's own amplification limit. A second defect found attacking the plan: an unusable declared
+  encoding escapes all three readers as a raw `LookupError` / `ValueError` (9 of 9 cases).
+- **QC-3** (seventeen assumptions, ADR-0552's table): a raising `StartDoctypeDeclHandler` stops expat at once
+  (40 MB tail: 0.6–1.3 ms vs ~400 ms; byte index 12) on 3.10 / 3.11 / 3.12 / 3.13 — my prior that pyexpat
+  only clears its handlers FELL; spies saw nothing after the hook in any encoding (a control saw 10 entity
+  declarations); 34 edge cases identical to `ET.fromstring`, exception text included, on all four Pythons;
+  0 of 2,103 real parts carry a document type. Three candidate designs timed on the 15.2 MB sheet: Python
+  callbacks 3.8×, C builder + one pass 1.2–1.5×, the second chosen. In a sandbox copy of `src`, the readers'
+  output over every real package was identical to `main`'s (183 results, 1,929,284 rows).
+- **Tests** (red first, whole modules, no filter): `tests/reports/test_xlsx_read_numbered.py` +29 tests
+  (29 failed, 31 passed on `main`'s `src`); `tests/reports/test_pptx_roundtrip.py` +32 (24 failed, 49
+  passed); `tests/reports/test_xml_part_parser_corpus.py` (8, new: the corpus derived at run time, ≤ 32 KiB a
+  part, plus six UTF-16 rewrites); `tests/reports/xml_part_attacks.py` (the shared forms, the billion laughs,
+  the `TreeBuilder` spy). Green after: 141 passed.
+- **The fix**, twins in both readers: the hook raises the reader's own refusal, expat drives the C
+  `TreeBuilder`, `_clark_names` spells `{uri}local`, `ExpatError` / `LookupError` / `ValueError` become the
+  malformed refusal with the hook's error re-raised first. No byte pre-test.
+- **Mutants** (each fix line, four modules run whole, sources restored from scratch copies and verified by
+  hash, run twice with the same counts): hook deleted 27 / 25 red; attribute respelling off 18 / 7 (the deck's
+  only catcher is the corpus test); tag respelling off 35 / 23; re-raise deleted 24 / 25 (the workbook's
+  `match=` had to be ANCHORED first: `re.search` found the old words inside the relabelled message);
+  encodings not caught 6 / 3; `buffer_text` off 0 (not a correctness line).
+- **Outside the suite:** every distinct real part at every size, both readers vs `ET.fromstring` — 2,009
+  parts, 562.5 MB, 33,827,524 elements, 0 differences; the rebuilt archive itself on 3.10.20 and 3.11.18 —
+  14 / 14 DTD cases refused, 9 / 9 encodings named.
+- **Shipped:** `pyproject.toml` 1.0.303; `web/lodestar_shell.VERSION` 2.2.2 with the README's last line and
+  the two pins (`tests/lodestar/test_lodestar_launch.py`, `tests/lodestar/test_lodestar_surface_uid.py`);
+  `lodestar/LODESTAR.pyz` rebuilt (54 members, 1,232,094 bytes, `--check` current); the wheel and the nine
+  installers rebuilt last, `SF_MPXJ_REF=163d1942…` (the clone is shallow; the commits API names it the last
+  touch of `tools/mpxj`, and its tree `ce261eff` is `HEAD`'s).
+- **The gate:** statics on the work commit `bc6b8230`: `ruff check .` 0 under ruff 0.16.1 and 0.16.9 · `ruff format --check .` 0 (1,452 files) · `mypy src/` 0 (190 files) · `bandit -q -r src` exit 0 · `node --check` each file, none failed. The whole suite on that tree, one process, nothing deselected: **7,916 tests = 7,320 passed · 7 failed · 485 skipped · 104 xfailed** (30 min 23 s; the parity-marked tests ran inside it). The seven, each traced to its cause: the two `pdfdetach` tests of `tests/reports/test_pdf_export.py` (this container's shim, red on pristine `main` in the previous session too); the two state-document pins (`test_handoff_top_section_pins_the_current_pyproject_version`, `test_a0923_doc_014_…`), which this commit's documents satisfy; and the three `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` — this session's own `git fetch --depth=1` of the MPXJ commit made it a shallow boundary of THIS clone; with one more parent fetched, `tests/installer` gave 75 passed (CI's depth-1 checkout has no such boundary, and `main`'s run #2064 was green on the same pin). On the final tree: statics re-run after the renumbering to ADR-0552, the last rebuild of the archive, the wheel and the installers, and these documents: `ruff check .` 0 (ruff 0.16.1 and 0.16.9) · `ruff format --check .` 0 (1,453 files) · `mypy src/` 0 (190 files) · `bandit -q -r src` exit 0 · `node --check` 69 / 69 · 7,883 tests collected · `build_lodestar.py --check` current. The areas the renumbering touched (the top-level modules, `tests/installer`, `tests/lodestar`, `tests/reports`, `tests/audit`, `tests/guards` and three `tests/web` modules) were re-running on this tree when it was committed; their result is not in this sentence, and this pull request's CI run on this head is the verdict.
+- **UNVERIFIED:** expat < 2.4.1 / older CPython builds (the operator's machines); a real UTF-16 Office file;
+  CI.
+- **Merged `main` @ `7b05064a` (#739, squash tree = its head's)** before the push that carries this line: the
+  four state documents were the only conflict; they are #739's with this entry, section and lesson re-applied.
