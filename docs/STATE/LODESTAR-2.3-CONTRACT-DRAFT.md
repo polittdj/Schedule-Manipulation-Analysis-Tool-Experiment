@@ -1094,6 +1094,32 @@ S2g); 19's two repairs are owed by the O stage that follows V0 (S0-fix, else the
     `docs/STATE/lodestar-2.3-build/*.md` beside `audit/*.md` for the length of the build (the repository's
     own rule: a formatter never edits evidence). The close-out (S9) removes the entry with the directory.
 
+**Rulings on V0's review of the instruments (2026-12-02, 02:05Z).** V0's sixteen findings of substance are
+S0-fix's (each settled from the contract's own words: D2's "rows FILL each slide's lanes zone", D5, D7 and
+the rulings above). What follows is the lead's, for the O stage AFTER S0-fix (S0d) unless it says otherwise.
+
+23. *One fit tolerance, and no answer on a boundary.* A fit comparison — the planner's and the oracles'
+    alike — uses ONE stated tolerance: the O stage names it in the Field contract (from the tolerances the
+    page oracle already uses) and the planner states the same number as a constant of its own, held equal by
+    a test. A known answer never rests on less than 0.25 pt either way: `timeline-A11-half-4x21` on 11 x 17
+    (0.0000 pt to spare, V0-19) is moved off its boundary.
+24. *What a painter DREW* (V0-13): the instruments that judge the five painters' output — the marking twice
+    a page, every furniture text at 7 pt or more, the source and read-me lines, a deck judged from the DRAWN
+    boxes at both pages — are written by an O stage at the head of B3 (**S3o**), one skip line per painter
+    stage S3a … S3e. Neither S0-fix nor S0d builds them.
+25. *The old seam and the population* (V0-15): `pop.build` and seven test modules reach the ONE-slide seam.
+    **S5b1 (O) runs BEFORE S5a** and, besides deleting the oracle's left-off clause, re-points them to the
+    deck seam — or retires a one-slide family that a deck family provably subsumes, the proof in its notes —
+    so that S5a can remove the old seam.
+26. *The Field contract is what the builders build to* (V0-20): where its words and a rule differ — V0 lists
+    eight places — S0d makes them ONE before S1a starts; the contract's decisions and the rulings above say
+    which side moves, and a point they do not settle is OPEN FOR THE LEAD. The same stage takes V0's other
+    nits: V0-17 (`check_instruments.py`: a builder's one allowed change to an instrument is the deletion of a
+    line that IS a skip line whose reason names that builder's own stage — not any line containing "skip"),
+    V0-18 (a slide with a field missing is still judged by every rule that does not need the field; a
+    wrong-typed field is NAMED, not raised), V0-19 (ruling 23) and V0-21 (no bound read from the layout's own
+    word without a cap; a slide with no year band is a fault).
+
 **The defaults taken from the measurement all stand**, with one addition — the planner's budget: S2b
 measures the exhaustive ladder first. It stays exhaustive when the largest population list is planned in
 0.5 s or less at each page in this container; otherwise a pruned search is allowed ONLY together with a
@@ -1133,6 +1159,9 @@ not proved).
   finding to the builder. `docs/STATE/lodestar-2.3-build/check_instruments.py` (written by S0b) reads the
   commit history and names any commit that broke this.
 - **S5b is two stages:** S5b1 (O) deletes the oracle's left-off clause; S5b2 (B) removes the old path.
+  *Changed 2026-12-02 (ruling 25):* S5b1 runs BEFORE S5a and re-points the population off the one-slide seam.
+- **Two more O stages** (2026-12-02): **S0d** after S0-fix (rulings 23 and 26, and whatever S0-fix returns
+  open), then a re-review of what S0-fix and S0d changed, BEFORE S1a; **S3o** at the head of B3 (ruling 24).
 - **Notes** are written to the scratch directory while a stage works and COPIED to
   `docs/STATE/lodestar-2.3-build/<stage>.md` at every checkpoint commit; that directory is deleted at
   close-out with this file.
