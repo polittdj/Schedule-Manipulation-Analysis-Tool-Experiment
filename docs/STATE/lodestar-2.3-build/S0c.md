@@ -8,10 +8,10 @@ No file under `src/` is edited by this stage.
 - Branch `claude/lodestar-app-updates-q4xos3`, HEAD at start `ed7420fc` (S0b's last commit).
 - Earlier attempt at THIS stage: none (`git log --oneline --grep "LODESTAR 2.3 S0c"` empty;
   no `build23/S0c.md` in the scratchpad before this file).
-- End: Wed Dec  2 00:50 UTC 2026. STATUS: done. The last commit that changes an instrument is `47915385`; this
+- End: Wed Dec  2 00:56 UTC 2026. STATUS: done. The last commit that changes an instrument is `47915385`; this
   file is committed after it. Commits of the stage: `d3294641`, `66f2735d`, `ad707064`, `b8c813fa`, `7d539b09`,
-  `1099c283`, `ff5f9cec`, `a969cb82`, `0a8f969c` (these notes, first), `47915385` and the one that carries
-  these notes as they stand.
+  `1099c283`, `ff5f9cec`, `a969cb82`, `0a8f969c` (these notes, first), `47915385`, `b415b095` (notes) and the
+  one that carries these notes as they stand.
 - READ FIRST: the HAND-OVER (the eight skip lines; WHO OWES WHAT), DISPUTE 1 and OPEN FOR THE LEAD.
 
 ## Log (appended as each result lands)
@@ -321,6 +321,17 @@ No file under `src/` is edited by this stage.
   stage, a line naming no stage, a stage nobody planned, a gate that is ONLY its skip line (deleting it leaves a
   function with no body), a `pytest.mark.skip` instead of a line, a line too long for one line - 6 red by
   `test_each_layout_stage_has_one_skip_line_and_deleting_it_leaves_a_module_that_compiles` (17 s). 88 in all.
+- 00:48-00:55 READ, because it landed while this stage was closing (QC-2): the lead's `15b50872` .. `b758b110`
+  (the gate between stages, `gate.py`; the contract's new paragraph on what a BUILDER declares). This stage is
+  role O; what the gate will see of it: 0 tests removed or renamed; S0b's `test_the_planners_ladder_is_the_contracts`
+  was skipped by its own line and is skipped by the S2b gate; 436 tests are BORN skipped behind the eight lines.
+  AND THE GATE'S STATICS FOUND A FAULT OF MY OWN: `ruff format --check .` (the whole tree - what CI runs) named
+  **3 files that would be reformatted**: `docs/STATE/lodestar-2.3-build/S0a.md`, `S0b.md` and THIS file - ruff 0.16
+  formats fenced python blocks inside Markdown (`pyproject.toml`, `[tool.ruff.format]`: only `audit/*.md` is
+  excluded). I had run ruff on the three test files, never on the tree. Mine is repaired: the probes' sources in
+  this file are now ruff-formatted (`ruff format docs/STATE/lodestar-2.3-build/S0c.md`), and
+  `ruff format --check .` names **2** files - S0a's and S0b's notes, which are not mine to touch
+  (-> OPEN FOR THE LEAD 13). `ruff check .` exit 0.
 
 ## RUNTIMES (one pytest process at a time; this container, 4 CPUs)
 
@@ -517,6 +528,11 @@ labels under 7 pt 269 -> 159. What differs:
     through a real page carry none (checked: 11 subjects, 0 risks, 0 links). A future subject WITH them must upload
     the register and make the links, or it is `risk_missing` / `link_missing`.
 12. "Names the sheet" (ruling 4) is read as: the uploaded file's name or the worksheet's.
+13. **`ruff format --check .` is red on the tree for S0a's and S0b's notes** (`docs/STATE/lodestar-2.3-build/S0a.md`,
+    `S0b.md`: python fences ruff 0.16 would reformat; both last changed before this stage). CI runs exactly that
+    command, and `gate.py` counts it among the statics. Either `ruff format` the two files or add the directory
+    to `[tool.ruff.format] exclude` beside `audit/*.md` (they quote probes verbatim) - a file of another stage
+    and `pyproject.toml`: not this row's. This stage's own notes pass.
 
 ### UNVERIFIED (what would settle each)
 
@@ -565,6 +581,9 @@ cd tree_gates && PYTHONPATH=<probes> python <probes>/marker_band_probe.py $PWD
 cd tree_gates && PYTHONPATH=$PWD/src:<probes> python -m pytest tests/reports/test_onepager_deck.py -p s0c_shim -p s0c_only11 -q -k long_time_scale
 ```
 `page_patch23.py` (the 13-global 11 x 17 stand-in the shim uses) is S0a's: its source is in `S0a.md`.
+The python sources below are the probes as run, then passed through `ruff format` and nothing else (the
+repository's `ruff format --check .` reads python fences in Markdown - found at the end of the stage, see the
+last log entry; a formatter changes no token of a program).
 
 ### `build23/S0c/probes/digest_pop.py`
 
@@ -579,6 +598,7 @@ Usage: PYTHONPATH=<tree>/src python digest_pop.py <tree> <page_space_population.
                 (in memory, through dataclasses.replace) before it is laid out
 Out: {"cases": {ident: sha256 of repr(case)}, "layouts": {ident: sha256 of the layout's JSON}}
 """
+
 import dataclasses
 import hashlib
 import importlib.util
@@ -593,7 +613,9 @@ sys.path.insert(0, os.path.join(tree, "tests"))
 import schedule_forensics  # noqa: E402
 
 assert os.path.realpath(schedule_forensics.__file__).startswith(os.path.realpath(tree)), (
-    schedule_forensics.__file__, tree)
+    schedule_forensics.__file__,
+    tree,
+)
 spec = importlib.util.spec_from_file_location("s0c_population", pop_path)
 pop = importlib.util.module_from_spec(spec)
 sys.modules["s0c_population"] = pop
@@ -606,19 +628,23 @@ def sha(text: str) -> str:
 
 t0 = time.time()
 cases, layouts = {}, {}
-assert perturb is None or perturb in {c.ident for c in (*pop.timeline_cases(), *pop.compare_cases())}, (
-    f"no case {perturb!r}: nothing would be perturbed")
+assert perturb is None or perturb in {
+    c.ident for c in (*pop.timeline_cases(), *pop.compare_cases())
+}, f"no case {perturb!r}: nothing would be perturbed"
 for case in (*pop.timeline_cases(), *pop.compare_cases()):
     if perturb is not None and case.ident == perturb:
         first = case.rows[0]
         case = dataclasses.replace(
-            case, rows=((first[0], first[1], first[2] + " (perturbed)", *first[3:]), *case.rows[1:]))
+            case, rows=((first[0], first[1], first[2] + " (perturbed)", *first[3:]), *case.rows[1:])
+        )
     cases[case.ident] = sha(repr(case))
     lay, _expect = pop.build(case)
     layouts[case.ident] = sha(json.dumps(dataclasses.asdict(lay), sort_keys=True, default=str))
 json.dump({"cases": cases, "layouts": layouts}, open(out, "w"), indent=0, sort_keys=True)
 whole = sha(json.dumps([cases, layouts], sort_keys=True))
-print(f"{len(cases)} cases digested in {time.time() - t0:.1f}s from {pop_path} on {tree}: {whole[:16]} -> {out}")
+print(
+    f"{len(cases)} cases digested in {time.time() - t0:.1f}s from {pop_path} on {tree}: {whole[:16]} -> {out}"
+)
 ```
 
 ### `build23/S0c/probes/digest_cmp.py`
@@ -626,6 +652,7 @@ print(f"{len(cases)} cases digested in {time.time() - t0:.1f}s from {pop_path} o
 ```python
 """S0c: compare two digest files of the first 648 cases (digest_pop.py): which layouts differ.
 Usage: python digest_cmp.py <before.json> <after.json>     exit 0: every layout equal; 1: named"""
+
 import json
 import sys
 
@@ -635,7 +662,9 @@ assert list(la) == list(lb) and len(la) == 648, (len(la), len(lb))
 differ = [ident for ident in la if la[ident] != lb[ident]]
 same_inputs = sum(1 for ident in a["cases"] if a["cases"][ident] == b["cases"][ident])
 print(f"layouts: {len(la) - len(differ)} of {len(la)} equal, {len(differ)} differ {differ[:5]}")
-print(f"repr(case): {same_inputs} of {len(a['cases'])} equal (the dataclass gained a field: its repr moved)")
+print(
+    f"repr(case): {same_inputs} of {len(a['cases'])} equal (the dataclass gained a field: its repr moved)"
+)
 raise SystemExit(1 if differ else 0)
 ```
 
@@ -648,6 +677,7 @@ module as it was BEFORE this stage and as it is now can be compared without the 
 
 Usage: PYTHONPATH=<tree>/src python inputs_digest.py <tree> <page_space_population.py>
 """
+
 import hashlib
 import importlib.util
 import os
@@ -663,7 +693,9 @@ h = hashlib.sha256()
 first = (*pop.timeline_cases(), *pop.compare_cases())
 for c in first:
     rows = () if "template" in c.traits else (c.rows, c.prior)
-    h.update(repr((c.ident, c.kind, c.traits, c.today, c.files, rows, c.risks, c.links)).encode("utf-8"))
+    h.update(
+        repr((c.ident, c.kind, c.traits, c.today, c.files, rows, c.risks, c.links)).encode("utf-8")
+    )
 profiles = hashlib.sha256(repr((pop._PROFILES, pop._EXTRA)).encode("utf-8")).hexdigest()
 print(len(first), "cases", h.hexdigest(), "profiles", profiles, "<-", pop_path)
 ```
@@ -679,6 +711,7 @@ the advance tables, which are pure Python).
 
 Usage: <pythonX.Y> py_versions_digest.py <repo>
 """
+
 import hashlib
 import sys
 import types
@@ -721,14 +754,36 @@ from reports import page_space_population as pop  # noqa: E402
 def digest(cases):
     h = hashlib.sha256()
     for c in cases:
-        h.update(repr((c.ident, c.kind, c.traits, c.files, c.rows, c.prior, c.risks, c.links, c.link_pairs)).encode())
+        h.update(
+            repr(
+                (
+                    c.ident,
+                    c.kind,
+                    c.traits,
+                    c.files,
+                    c.rows,
+                    c.prior,
+                    c.risks,
+                    c.links,
+                    c.link_pairs,
+                )
+            ).encode()
+        )
     return h.hexdigest()
 
 
 first = [c for c in (*pop.timeline_cases(), *pop.compare_cases()) if "template" not in c.traits]
-print(sys.version.split()[0], "| first 648 less the 36 template cases:", len(first), digest(first)[:24],
-      "| appended:", len(pop.appended_cases()), digest(pop.appended_cases())[:24],
-      "| refused:", digest([r.case for r in pop.refused_cases()])[:24])
+print(
+    sys.version.split()[0],
+    "| first 648 less the 36 template cases:",
+    len(first),
+    digest(first)[:24],
+    "| appended:",
+    len(pop.appended_cases()),
+    digest(pop.appended_cases())[:24],
+    "| refused:",
+    digest([r.case for r in pop.refused_cases()])[:24],
+)
 ```
 
 ### `build23/S0c/probes/mk_tree.sh`
@@ -767,6 +822,7 @@ test says of 2.2 - red, by name - and exercises the adapter and the fixtures end
 11 x 17: the slide is laid out under S0a's 13-global patch (page_patch23) for the length of the
 call - the crudest stand-in for S1a + S1b. Nothing here is the product.
 """
+
 import dataclasses
 
 import page_patch23
@@ -791,11 +847,24 @@ def _laid_out(real, st, today, page):
 
 def _dressed(lay, page):
     slide = dataclasses.asdict(lay) | {
-        "kind": "list", "slide": 1, "slides": 1, "deck_marks": [], "link_key": [], "page_size": page}
+        "kind": "list",
+        "slide": 1,
+        "slides": 1,
+        "deck_marks": [],
+        "link_key": [],
+        "page_size": page,
+    }
     slide["lanes"] = [dict(b) | {"mark": "", "part": 0, "more": False} for b in slide["lanes"]]
-    return {"page_size": page, "slides": [slide], "label_pt": slide["label_pt"],
-            "lane_col_x1": slide["lane_col_x1"], "links": [], "notes": [], "other_page": None,
-            "link_notes": list(slide.get("link_notes", ()))}
+    return {
+        "page_size": page,
+        "slides": [slide],
+        "label_pt": slide["label_pt"],
+        "lane_col_x1": slide["lane_col_x1"],
+        "links": [],
+        "notes": [],
+        "other_page": None,
+        "link_notes": list(slide.get("link_notes", ())),
+    }
 
 
 def onepager_deck(st, today, prepared=None):
@@ -828,6 +897,7 @@ Usage (cwd = a scratch tree of PRISTINE src + this stage's instruments):
     PYTHONPATH=$PWD/src:<probes> python measure_decks.py <tree> <page> [out.json]
 <page> 16x9: the pristine layout itself. 11x17: under S0a's 13-global patch (a stand-in).
 """
+
 import collections
 import json
 import os
@@ -840,13 +910,15 @@ sys.path.insert(0, os.path.join(tree, "tests"))
 import schedule_forensics  # noqa: E402
 
 assert os.path.realpath(schedule_forensics.__file__).startswith(os.path.realpath(tree)), (
-    schedule_forensics.__file__, tree)
+    schedule_forensics.__file__,
+    tree,
+)
 import s0c_shim  # noqa: E402,F401
 from reports import page_space_population as pop  # noqa: E402
 from reports import test_onepager_deck as t  # noqa: E402
 
 t0 = time.time()
-decks_named = collections.defaultdict(set)   # (part, stage, name) -> idents
+decks_named = collections.defaultdict(set)  # (part, stage, name) -> idents
 faults = collections.Counter()
 missing = collections.Counter()
 n = collections.Counter()
@@ -865,8 +937,13 @@ for kind in ("timeline", "compare"):
             faults[(part, kind, family, name)] += len(found)
             if name == "row_missing":
                 for f in found:
-                    asked, drawn = map(int, re.search(r"asked for (\d+) time\(s\) and drawn (\d+)", f.detail).groups())
-                    missing[(part, kind, "risk" if "the risk" in f.detail else "row")] += asked - drawn
+                    asked, drawn = map(
+                        int,
+                        re.search(r"asked for (\d+) time\(s\) and drawn (\d+)", f.detail).groups(),
+                    )
+                    missing[(part, kind, "risk" if "the risk" in f.detail else "row")] += (
+                        asked - drawn
+                    )
         decks_named[(part, kind, "ANY", "any fault")].update([case.ident] if seen.owed else [])
 print(f"page {page}: cases {dict(n)} built and judged in {time.time() - t0:.1f}s")
 order = ["planner", "S2d", "S2e", "S2f", "S2g", "S2h", "S2i", "ANY"]
@@ -880,14 +957,34 @@ for family in order:
                 key = (part, kind, family, name)
                 row += [len(decks_named.get(key, ())), faults.get(key, 0)]
         rows.append(row)
-print("family  | name                              | first 648: T decks/faults  C decks/faults | appended: T decks/faults  C decks/faults")
+print(
+    "family  | name                              | first 648: T decks/faults  C decks/faults | appended: T decks/faults  C decks/faults"
+)
 for r in rows:
-    print(f"{r[0]:7s} | {r[1]:33s} | {r[2]:4d} / {r[3]:6d}   {r[4]:4d} / {r[5]:6d} | {r[6]:3d} / {r[7]:6d}   {r[8]:3d} / {r[9]:6d}")
-print("row_missing, what is missing:", {f"{k[0]} {k[1]} {k[2]}": v for k, v in sorted(missing.items())})
+    print(
+        f"{r[0]:7s} | {r[1]:33s} | {r[2]:4d} / {r[3]:6d}   {r[4]:4d} / {r[5]:6d} | {r[6]:3d} / {r[7]:6d}   {r[8]:3d} / {r[9]:6d}"
+    )
+print(
+    "row_missing, what is missing:",
+    {f"{k[0]} {k[1]} {k[2]}": v for k, v in sorted(missing.items())},
+)
 timing.sort(reverse=True)
-print("slowest builds:", [(round(s, 2), i) for s, i in timing[:5]], "| mean", round(sum(s for s, _ in timing) / len(timing), 3))
+print(
+    "slowest builds:",
+    [(round(s, 2), i) for s, i in timing[:5]],
+    "| mean",
+    round(sum(s for s, _ in timing) / len(timing), 3),
+)
 if len(sys.argv) > 3:
-    json.dump({"page": page, "rows": rows, "missing": {f"{k[0]}|{k[1]}|{k[2]}": v for k, v in missing.items()}}, open(sys.argv[3], "w"), indent=1)
+    json.dump(
+        {
+            "page": page,
+            "rows": rows,
+            "missing": {f"{k[0]}|{k[1]}|{k[2]}": v for k, v in missing.items()},
+        },
+        open(sys.argv[3], "w"),
+        indent=1,
+    )
 ```
 
 ### `build23/S0c/probes/years_probe.py`
@@ -926,8 +1023,15 @@ def years_case(kind: str, years: int) -> pop.Case:
     files = (f"y{years}.xlsx",) if kind == "timeline" else (f"p{years}.xlsx", f"c{years}.xlsx")
     prior = pop._earlier(sheet.rng, sheet.rows) if kind == "compare" else ()
     today = dt.date(2026 + years // 2, 6, 15)
-    return pop.Case(f"{kind}-years-{years}", kind, ("years", str(years)), today, files,
-                    tuple(sheet.rows), tuple(prior))
+    return pop.Case(
+        f"{kind}-years-{years}",
+        kind,
+        ("years", str(years)),
+        today,
+        files,
+        tuple(sheet.rows),
+        tuple(prior),
+    )
 
 
 for kind in ("timeline", "compare"):
@@ -943,9 +1047,11 @@ for kind in ("timeline", "compare"):
         between_years = sum(
             1 for f in found if f.kind == "text_on_text" and f.detail.count("year:") == 2
         )
-        print(f"{kind:8s} {years:2d} years: {len(bands)} bands, middle {min(middle):.2f}..{max(middle):.2f} pt,"
-              f" {shown} labelled; text_on_text {kinds['text_on_text']} (year on year {between_years}),"
-              f" year_label_missing {kinds['year_label_missing']}")
+        print(
+            f"{kind:8s} {years:2d} years: {len(bands)} bands, middle {min(middle):.2f}..{max(middle):.2f} pt,"
+            f" {shown} labelled; text_on_text {kinds['text_on_text']} (year on year {between_years}),"
+            f" year_label_missing {kinds['year_label_missing']}"
+        )
 ```
 
 ### `build23/S0c/probes/marker_band_probe.py`
@@ -981,7 +1087,9 @@ for case in pop.appended("years"):
         lay = dataclasses.asdict(s0c_shim._laid_out(s0c_shim.REAL[case.kind], st, case.today, page))
         expect = pop.expect(case, st, page)
         bands, today = lay["years"], lay.get("today_x")
-        bare = [i for i, b in enumerate(bands) if b["label_x"] is None and b["x1"] - b["x0"] > 2 * HALF]
+        bare = [
+            i for i, b in enumerate(bands) if b["label_x"] is None and b["x1"] - b["x0"] > 2 * HALF
+        ]
         before = Counter(f.kind for f in oracle.faults(lay, expect=expect, also=ALSO))
         middle = [b["x1"] - b["x0"] for b in bands[1:-1]]
         head = f"{case.ident} {page}: {len(bands)} bands of {min(middle):.1f}..{max(middle):.1f} pt"
@@ -1001,10 +1109,16 @@ for case in pop.appended("years"):
                 named.update(new.keys())
                 tried += 1
                 x += 0.25
-            where = "the marker's band" if today is not None and b["x0"] <= today <= b["x1"] else "NOT the marker's band"
-            print(f"{head}; band {i} {b['label']!r} ({b['x1'] - b['x0']:.1f} pt, {where}) is bare:"
-                  f" year_label_missing {before['year_label_missing']}; its label drawn at each of {tried}"
-                  f" places inside the band: clean at {clean}, named {dict(named)}")
+            where = (
+                "the marker's band"
+                if today is not None and b["x0"] <= today <= b["x1"]
+                else "NOT the marker's band"
+            )
+            print(
+                f"{head}; band {i} {b['label']!r} ({b['x1'] - b['x0']:.1f} pt, {where}) is bare:"
+                f" year_label_missing {before['year_label_missing']}; its label drawn at each of {tried}"
+                f" places inside the band: clean at {clean}, named {dict(named)}"
+            )
 ```
 
 ### `build23/S0c/probes/s0c_only11.py`
@@ -1012,6 +1126,7 @@ for case in pop.appended("years"):
 ```python
 """SCRATCH ONLY (-p s0c_only11, with -p s0c_shim): a test that loops over the two pages sees
 the 11 x 17 page alone - so an assertion a 16:9 failure would never let it reach is seen too."""
+
 import pytest
 
 
@@ -1030,6 +1145,7 @@ least one of them red - by a test whose NAME contains the expected word.
 
 Usage: python mutants.py <scratch tree> <repo> [name-substring ...]
 """
+
 import re
 import shutil
 import subprocess
@@ -1042,174 +1158,814 @@ POP = "tests/reports/page_space_population.py"
 DECK = "tests/reports/test_onepager_deck.py"
 PAGE = "tests/reports/test_onepager_page_space.py"
 #: the appended cases' proofs (no `found` fixture: 648 builds are not needed for these)
-CASES = ("first_648 or appended_cases_are or holds_39 or stack_of or tall_case or tall_cases or "
-         "half_case or one_row_case or far_row or years_case or links_case or log_case or "
-         "files_case or limits_case or refused_case")
+CASES = (
+    "first_648 or appended_cases_are or holds_39 or stack_of or tall_case or tall_cases or "
+    "half_case or one_row_case or far_row or years_case or links_case or log_case or "
+    "files_case or limits_case or refused_case"
+)
 REAL = "dropped_from_a_real"
-BOOK = ("adapter or expectation_is or owed_by or other_page or known_answers or skip_line or "
-        "hand_built_decks or census or exactly_one_stage")
+BOOK = (
+    "adapter or expectation_is or owed_by or other_page or known_answers or skip_line or "
+    "hand_built_decks or census or exactly_one_stage"
+)
 
 # (name, file, old, new, test file, -k, a word of the test that must go red)
 M = [
-    ("expect: no risks", POP, "page=PAGES[page], risks=asked_risks(case), links=asked_links(case, st)",
-     "page=PAGES[page], risks=(), links=asked_links(case, st)", PAGE, REAL, "dropped_from_a_real"),
-    ("expect: no links", POP, "page=PAGES[page], risks=asked_risks(case), links=asked_links(case, st)",
-     "page=PAGES[page], risks=asked_risks(case), links=()", PAGE, REAL, "dropped_from_a_real"),
-    ("asked_risks: the first risk only", POP,
-     "return tuple((lane, name) for lane, name, *_rest in case.risks)",
-     "return tuple((lane, name) for lane, name, *_rest in case.risks[:1])", PAGE, REAL, "dropped_from_a_real"),
-    ("asked_links: the other page's links", POP,
-     'made = st.onepager_compare_links if case.kind == "compare" else st.onepager_links',
-     'made = st.onepager_links if case.kind == "compare" else st.onepager_compare_links', PAGE, REAL, "dropped_from_a_real"),
-    ("named links: never made", POP, "    _add_link_pairs(st, page, case)\n    return st\n",
-     "    return st\n", PAGE, CASES, "links_case"),
-    ("named links: the row below the one named", POP, 'act.edit_links(st, page, "add", key_of[a + 2], key_of[b + 2], kind)',
-     'act.edit_links(st, page, "add", key_of[a + 2], key_of[b + 3], kind)', PAGE, CASES, "links_case"),
-    ("named links: a refused link passes in silence", POP, "        assert not refused, (case.ident, a, b, kind, said)\n", "", PAGE, "never_passed_over", "never_passed_over"),
-    ("stack: one row short", POP, "        for i in range(n):\n            if whole:",
-     "        for i in range(n - 1):\n            if whole:", PAGE, CASES, "tall_case"),
-    ("stack: the bars do not share a day", POP,
-     "            finish = mid + _days(self.rng.randrange(1, half + 1))",
-     "            finish = mid + _days(self.rng.randrange(1, half + 1)) if i % 2 else start", PAGE, CASES, "tall_case"),
-    ("stack_of: every swimlane's rows", POP, "        if name == lane:\n            edges +=",
-     "        if name:\n            edges +=", PAGE, CASES, "stack_of"),
-    ("stack_of: a shared boundary day is no overlap", POP, "edges += [(start, 1), (finish + _days(1), -1)]",
-     "edges += [(start, 1), (finish, -1)]", PAGE, CASES, "stack_of"),
-    ("rows_between: the two ends' own swimlanes too", POP,
-     "return sum(stack_of(case, lane) for lane in order[first + 1 : last])",
-     "return sum(stack_of(case, lane) for lane in order[first : last + 1])", PAGE, CASES, "stack_of"),
-    ("one-row: names of one line", POP, "fits = 1.15 * NAME_ROOM <= wide <= 1.6 * NAME_ROOM and word <= NAME_ROOM / 3",
-     "fits = 0.5 * NAME_ROOM <= wide <= 0.9 * NAME_ROOM and word <= NAME_ROOM / 3", PAGE, CASES, "one_row_case"),
-    ("one-row: two rows in a swimlane", POP,
-     "            sheet.add(_two_line_name(sheet.rng, taken), name, start, finish)\n",
-     "            lane = _two_line_name(sheet.rng, taken)\n            sheet.add(lane, name, start, finish)\n"
-     "            sheet.add(lane, name + ' B', start, finish)\n", PAGE, CASES, "one_row_case"),
-    ("far-row: the far row is 100 days out", POP, "late = max(row[4] for row in sheet.rows) + _days(400)",
-     "late = max(row[4] for row in sheet.rows) + _days(100)", PAGE, CASES, "far_row"),
-    ("far-row: the inside row is outside", POP, "    inside = _T0 + _days(180)\n",
-     "    inside = _T0 + _days(1800)\n", PAGE, CASES, "far_row"),
-    ("years table: 44 years said to fit a 16:9 Timeline", POP, '    ("timeline", 44): ("11x17",),\n',
-     '    ("timeline", 44): ("16x9", "11x17"),\n', PAGE, CASES, "years_case"),
-    ("years table: the 38-year Compare forgotten", POP, '    ("compare", 38): ("11x17",),\n', "", PAGE, CASES, "years_case"),
-    ("years: the 44-year case is 41 years", POP, '    years_case("timeline", 44)\n', '    years_case("timeline", 41)\n', PAGE, CASES, "years_case"),
-    ("years: the 38-year Compare is 35 years", POP, '    years_case("compare", 38)\n', '    years_case("compare", 35)\n', PAGE, CASES, "years_case"),
-    ("years: thirty of the forty", POP, "first, last = dt.date(2026, 1, 1), dt.date(2026 + years, 1, 1) - _days(1)",
-     "first, last = dt.date(2026, 1, 1), dt.date(2026 + years - 10, 1, 1) - _days(1)", PAGE, CASES, "years_case"),
-    ("links: 35 rows between", POP, '        sheet.stack("Manufacturing", between, _T0, two)\n        b = list(range(mark, mark + between))',
-     '        sheet.stack("Manufacturing", between - 10, _T0, two)\n        b = list(range(mark, mark + between - 10))',
-     PAGE, CASES, "links_case"),
-    ("log: nothing changed", POP, '    sheet.spread("Verification Events", 160, _T0, two)\n    case("compare", "log", "one-lane-160", sheet)',
-     '    sheet.spread("Verification Events", 160, _T0, two)\n    case("compare", "log", "one-lane-160", sheet, prior=tuple(sheet.rows))',
-     PAGE, CASES, "log_case"),
-    ("log: the control changed everything", POP, 'case("compare", "log", "fits", sheet, prior=_earlier(sheet.rng, sheet.rows, share=0.1))',
-     'case("compare", "log", "fits", sheet, prior=_earlier(sheet.rng, sheet.rows, share=1.0))', PAGE, CASES, "log_case"),
-    ("files: one character under the cap", POP, '    body = FILE_NAME_CAP - len(".xlsx")\n',
-     '    body = FILE_NAME_CAP - len(".xlsx") - 1\n', PAGE, CASES, "files_case"),
-    ("limits: a 499-character swimlane name", POP, "        lane = WIDEST * LANE_NAME_LIMIT\n",
-     "        lane = WIDEST * (LANE_NAME_LIMIT - 1)\n", PAGE, CASES, "limits_case"),
-    ("limits: a 999-character item name", POP, "        sheet.add(lane, WIDEST * ITEM_NAME_LIMIT, year, year)",
-     "        sheet.add(lane, WIDEST * (ITEM_NAME_LIMIT - 1), year, year)", PAGE, CASES, "limits_case"),
-    ("limits: the long swimlane is short", POP, "        sheet.stack(lane, 45, _T0, two)\n        sheet.scatter(\"Launch Site\", 4, _T0, two)\n        case(kind, \"limits\", \"widest\", sheet)",
-     "        sheet.stack(lane, 30, _T0, two)\n        sheet.scatter(\"Launch Site\", 4, _T0, two)\n        case(kind, \"limits\", \"widest\", sheet)",
-     PAGE, CASES, "limits_case"),
-    ("refused: AT the limit, not past it", POP, 'at = made.add(WIDEST * (LANE_NAME_LIMIT + 1), "Fit Check", _T0, _T0)',
-     'at = made.add(WIDEST * LANE_NAME_LIMIT, "Fit Check", _T0, _T0)', PAGE, CASES, "refused_case"),
-    ("refused: names the cell above", POP, "    cell = f\"{_column(head, 'swimlanename')}{at + 2}\"",
-     "    cell = f\"{_column(head, 'swimlanename')}{at + 1}\"", PAGE, CASES, "refused_case"),
-    ("the first 648 moved: one word of the vocabulary", POP, '    "Avionics",\n    "Propulsion",', '    "Avionic",\n    "Propulsion",',
-     PAGE, CASES, "first_648"),
-    ("the first 648 moved: a profile", POP, '    ("typical",),\n    ("long-lanes",),', '    ("long-lanes",),\n    ("typical",),', PAGE, CASES, "first_648"),
-    ("the sample is every case", POP, "    kept = first if full else first[::SAMPLE_STRIDE]", "    kept = first", PAGE, CASES, "first_648"),
-    ("the sample forgets the appended cases", POP, "    return (*kept, *(c for c in appended_cases() if c.kind == kind))",
-     "    return (*kept, *(c for c in appended_cases() if c.kind == kind and full))", PAGE, CASES, "first_648"),
-    ("appended: not a pure function of the seed", POP, '        self.rng = random.Random(f"{SEED_0546} {name}")',
-     '        self.rng = random.Random()', PAGE, CASES, "appended_cases_are"),
-    ("deck_expect: no change log", POP, "        changes = tuple((e.lane, e.uid, e.name, e.text) for e in log)",
-     "        changes = ()", DECK, BOOK, "expectation_is"),
-    ("deck_expect: the removed rows are not asked for", POP, "    return tuple((lane, name) for _uid, lane, name, *_rest in (*case.rows, *gone))",
-     "    return tuple((lane, name) for _uid, lane, name, *_rest in case.rows)", DECK, BOOK, "expectation_is"),
-    ("deck_expect: no counts", POP, "            counts[lane.lane] = tuple(s for s in said if not s.endswith(\" 0\"))",
-     "            pass", DECK, BOOK, "expectation_is"),
-    ("deck_expect: zero counts stated", POP, "            counts[lane.lane] = tuple(s for s in said if not s.endswith(\" 0\"))",
-     "            counts[lane.lane] = said", DECK, BOOK, "expectation_is"),
-    ("deck_expect: the page is always 16:9", POP, "    return DeckExpect(\n        page,", "    return DeckExpect(\n        DEFAULT_PAGE,", DECK, BOOK, "adapter"),
-    ("adapter: the page size is not set", POP, "    setattr(st, PAGE_SIZE_ATTR[case.kind], page)\n    if case.kind == \"compare\":\n        built",
-     "    if case.kind == \"compare\":\n        built", DECK, BOOK, "adapter"),
-    ("adapter: the default page is not set", POP, "    setattr(st, PAGE_SIZE_ATTR[case.kind], page)\n    if case.kind == \"compare\":\n        built",
-     "    if page != DEFAULT_PAGE:\n        setattr(st, PAGE_SIZE_ATTR[case.kind], page)\n    if case.kind == \"compare\":\n        built", DECK, BOOK, "adapter"),
-    ("adapter: BOTH pages' settings are set", POP, "    setattr(st, PAGE_SIZE_ATTR[case.kind], page)\n    if case.kind == \"compare\":\n        built",
-     "    st.onepager_page_size = st.onepager_compare_page_size = page\n    if case.kind == \"compare\":\n        built", DECK, BOOK, "adapter"),
-    ("adapter: the Timeline's seam for a Compare", POP, "        built = page_compare.onepager_compare_deck(st, case.today)",
-     "        built = page_timeline.onepager_deck(st, case.today)", DECK, BOOK, "adapter"),
-    ("adapter: the one-slide seam", POP, "        built = page_timeline.onepager_deck(st, case.today)\n    assert built is not None",
-     "        built = page_timeline.onepager_layout(st, case.today)\n    assert built is not None", DECK, BOOK, "adapter"),
-    ("adapter: another data date", POP, "        built = page_timeline.onepager_deck(st, case.today)\n    assert built is not None",
-     "        built = page_timeline.onepager_deck(st, dt.date(2026, 1, 1))\n    assert built is not None", DECK, BOOK, "adapter"),
-    ("adapter: the seam is called twice", POP, "    assert built is not None, case.ident\n    return layout_engine.deck_json(built), deck_expect(case, st, page)",
-     "    assert built is not None, case.ident\n    built = page_compare.onepager_compare_deck(st, case.today) if case.kind == \"compare\" else page_timeline.onepager_deck(st, case.today)\n    return layout_engine.deck_json(built), deck_expect(case, st, page)", DECK, BOOK, "adapter"),
-    ("deck: not cached", POP, "    return _deck(case, page)\n", "    return build_deck(case, page)\n", DECK, BOOK, "adapter"),
-    ("deck: cached by case alone", POP, "    return _deck(case, page)\n", "    return _deck(case, DEFAULT_PAGE)\n", DECK, BOOK, "adapter"),
-    ("owed_as: a change-log slide's faults by their kind", DECK, "    if fault.slide in log:\n        return \"S2h\", LOG_SLIDE\n", "", DECK, BOOK, "owed_by"),
-    ("owed_as: a name under the floor is the planner's", DECK, '    "lane-name": "S2d",', '    "lane-name": "planner",', DECK, BOOK, "owed_by"),
-    ("owed_as: tier B is the planner's", DECK, '            return "S2i", "text_under_floor[tier B]"', '            return planner, "text_under_floor[label]"', DECK, BOOK, "owed_by"),
-    ("owed_as: a mark's field is the planner's", DECK, 'if where.startswith("deck_marks") or re.fullmatch(r"lanes\\[\\d+\\]\\.(mark|part|more)", where):',
-     'if where.startswith("deck_marks"):', DECK, BOOK, "owed_by"),
-    ("owed_as: every slide tag is S2e's", DECK, '        return (planner, "slide_tag_wrong[slide]") if where == "slide" else ("S2e", fault.kind)',
-     '        return ("S2e", fault.kind)', DECK, BOOK, "owed_by"),
-    ("owed_as: a Compare's planner is S2b", DECK, '    planner = PLANNER[kind]\n    if fault.slide in log:', '    planner = "S2b"\n    if fault.slide in log:', DECK, BOOK, "owed_by"),
-    ("owed_as: year labels on each other are the planner's", DECK, 'ROLE_OWED = {"year": "S2g", "legend": "S2d"}', 'ROLE_OWED = {"legend": "S2d"}', DECK, BOOK, "owed_by"),
-    ("owed_as: a legend entry off the slide is the planner's", DECK, 'ROLE_OWED = {"year": "S2g", "legend": "S2d"}', 'ROLE_OWED = {"year": "S2g"}', DECK, BOOK, "owed_by"),
-    ("owed_as: ANY year label's fault is S2g's", DECK, "            if roles == {role}:\n", "            if role in roles:\n", DECK, BOOK, "exactly_one_stage"),
-    ("owed_as: every kind is routed by its texts' roles", DECK, "    if fault.kind in TEXT_KINDS:\n", "    if True:\n", DECK, BOOK, "exactly_one_stage"),
-    ("OWES: the chips are the planner's", DECK, '    "S2d": ("word_broken_needlessly", "legend_chip_missing", "label_not_by_own_shape"),',
-     '    "S2d": ("word_broken_needlessly", "label_not_by_own_shape"),\n    "S2g": ("year_label_missing", "legend_chip_missing"),\n    "_": (),'.replace('    "_": (),', ''),
-     DECK, BOOK, "owed_by"),
-    ("OWES: a kind owed by nobody", DECK, '        "row_twice",\n', '', DECK, BOOK, "exactly_one_stage"),
-    ("other_page: its own count", DECK, '    want = ("11x17", n11) if n16 > 1 else None', '    want = ("11x17", n16) if n16 > 1 else None', DECK, BOOK, "other_page"),
-    ("other_page: a one-slide deck is not judged", DECK, '    want = ("11x17", n11) if n16 > 1 else None\n    got = tuple(said16) if isinstance(said16, (list, tuple)) else said16\n    if got != want or',
-     '    want = ("11x17", n11) if n16 > 1 else None\n    got = tuple(said16) if isinstance(said16, (list, tuple)) else said16\n    if n16 > 1 and got != want or', DECK, BOOK, "other_page"),
-    ("other_page: the 11 x 17 deck is not judged", DECK, "    if said11 is not None:\n", "    if False:\n", DECK, BOOK, "other_page"),
-    ("other_page: a count may be any number", DECK, "(isinstance(got, tuple) and type(got[1]) is not int)", "False", DECK, BOOK, "other_page"),
-    ("known: a swimlane that fits an empty slide is split", DECK, "            take = left if fit >= left else 0 if whole_on_empty or fit < 1 else fit\n            if take == 0:\n                slides.append(here)\n                here, room = [], zone\n                continue\n            here.append(take)",
-     "            take = left if fit >= left else 0 if fit < 1 else fit\n            if take == 0:\n                slides.append(here)\n                here, room = [], zone\n                continue\n            here.append(take)", DECK, BOOK, "known_answers"),
-    ("known: a band has no pads", DECK, "    pads, gap = 2 * decks.LANE_PAD, decks.LANE_GAP\n    slides: list[list[int]] = []", "    pads, gap = 0.0, decks.LANE_GAP\n    slides: list[list[int]] = []", DECK, BOOK, "known_answers"),
-    ("known: the smallest label that reaches the count", DECK, "    label = max(size for size, plan in plans.items() if len(plan) == fewest)",
-     "    label = min(size for size, plan in plans.items() if len(plan) == fewest)", DECK, BOOK, "known_answers"),
-    ("known: the count at the floor, not the fewest", DECK, "    fewest = min(len(plan) for plan in plans.values())", "    fewest = max(len(plan) for plan in plans.values())", DECK, BOOK, "known_answers"),
-    ("facts: every break is a split", DECK, '"splits": sum(1 for a, b in pairwise(bands) if a and b and a[-1] == b[0]),', '"splits": sum(1 for a, b in pairwise(bands) if a and b),', DECK, BOOK, "hand_built_decks"),
-    ("facts: every chip is a wrapped chip", DECK, 'if e.get("kind") == "lane" and len(e.get("lines") or ()) >= 2', 'if e.get("kind") == "lane"', DECK, BOOK, "hand_built_decks"),
-    ("facts: a bare year under the marker counts as off it", DECK, 'sum(1 for y in bare if not _stands_in(marker, y)),',
-     'sum(1 for y in bare),', DECK, BOOK, "hand_built_decks"),
-    ("facts: every bare year is the marker's", DECK, 'sum(1 for y in bare if not _stands_in(marker, y)),',
-     'sum(1 for y in bare if not y),', DECK, BOOK, "hand_built_decks"),
-    ("facts: a marker left of the band stands in it", DECK, "    return bool(x0 <= marker <= x1)\n",
-     "    return bool(marker <= x1)\n", DECK, BOOK, "hand_built_decks"),
-    ("facts: a marker right of the band stands in it", DECK, "    return bool(x0 <= marker <= x1)\n",
-     "    return bool(x0 <= marker)\n", DECK, BOOK, "hand_built_decks"),
-    ("facts: a band with no edge holds the marker", DECK, "    if marker is None or x0 is None or x1 is None:\n        return False\n",
-     "    if marker is None:\n        return False\n    if x0 is None or x1 is None:\n        return True\n", DECK, BOOK, "hand_built_decks"),
-    ("facts: a marker not drawn stands in every band", DECK, "    if marker is None or x0 is None or x1 is None:\n        return False\n",
-     "    if marker is None:\n        return True\n    if x0 is None or x1 is None:\n        return False\n", DECK, BOOK, "hand_built_decks"),
-    ("facts: every year is a bare year", DECK, 'bare = [y for y in (years[0] if years else ()) if y.get("label_x") is None]',
-     'bare = [y for y in (years[0] if years else ())]', DECK, BOOK, "hand_built_decks"),
-    ("facts: a deck that states no other_page says None", DECK, '"other_page": deck.get("other_page", _UNSAID),', '"other_page": deck.get("other_page"),', DECK, BOOK, "hand_built_decks"),
-    ("facts: the key lines are the stubs", DECK, '"key lines": sum(len(s.get("link_key", ())) for s in lists),', '"key lines": links["stub-out"],', DECK, BOOK, "hand_built_decks"),
-    ("skip: two lines name S2b", DECK, '"LODESTAR 2.3: deleted by S2c when onepager_compare_deck',
-     '"LODESTAR 2.3: deleted by S2b when onepager_compare_deck', DECK, BOOK, "skip_line"),
-    ("skip: a line that names no stage", DECK, 'pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")',
-     'pytest.skip("not yet")', DECK, BOOK, "skip_line"),
-    ("skip: a stage nobody planned", DECK, '"LODESTAR 2.3: deleted by S2g when every year', '"LODESTAR 2.3: deleted by S9z when every year',
-     DECK, BOOK, "skip_line"),
-    ("skip: a gate that is only its skip line", DECK,
-     '    """S2e\'s ONE line: the slide tag, the notes and the continued marks."""\n    pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")\n    return "S2e"\n',
-     '    pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")\n', DECK, BOOK, "skip_line"),
-    ("skip: a mark instead of a line", DECK, "def test_the_count_is_minimal_with_every_rule_switched_on(",
-     '@pytest.mark.skip(reason="later")\ndef test_the_count_is_minimal_with_every_rule_switched_on(', DECK, BOOK, "skip_line"),
-    ("skip: a line too long for one line", DECK, '"LODESTAR 2.3: deleted by S2h when the change log is complete on the deck"',
-     '"LODESTAR 2.3: deleted by S2h when the change log is complete on the deck and nothing else is owed by it"', DECK, BOOK, "skip_line"),
-    ("judge_case: a deck that cannot be built is passed over", DECK, "        return Judged(case, page, deck_facts({}), {(PLANNER[case.kind], NOT_BUILT): (fault,)})",
-     "        return Judged(case, page, deck_facts({}), {})", DECK, BOOK + " or cannot_be_built", "cannot_be_built"),
-    ("judge_deck: nothing is owed", DECK, "        owed.setdefault(owed_as(fault, log, case.kind), []).append(fault)", "        pass", DECK, BOOK, "owed_by"),
+    (
+        "expect: no risks",
+        POP,
+        "page=PAGES[page], risks=asked_risks(case), links=asked_links(case, st)",
+        "page=PAGES[page], risks=(), links=asked_links(case, st)",
+        PAGE,
+        REAL,
+        "dropped_from_a_real",
+    ),
+    (
+        "expect: no links",
+        POP,
+        "page=PAGES[page], risks=asked_risks(case), links=asked_links(case, st)",
+        "page=PAGES[page], risks=asked_risks(case), links=()",
+        PAGE,
+        REAL,
+        "dropped_from_a_real",
+    ),
+    (
+        "asked_risks: the first risk only",
+        POP,
+        "return tuple((lane, name) for lane, name, *_rest in case.risks)",
+        "return tuple((lane, name) for lane, name, *_rest in case.risks[:1])",
+        PAGE,
+        REAL,
+        "dropped_from_a_real",
+    ),
+    (
+        "asked_links: the other page's links",
+        POP,
+        'made = st.onepager_compare_links if case.kind == "compare" else st.onepager_links',
+        'made = st.onepager_links if case.kind == "compare" else st.onepager_compare_links',
+        PAGE,
+        REAL,
+        "dropped_from_a_real",
+    ),
+    (
+        "named links: never made",
+        POP,
+        "    _add_link_pairs(st, page, case)\n    return st\n",
+        "    return st\n",
+        PAGE,
+        CASES,
+        "links_case",
+    ),
+    (
+        "named links: the row below the one named",
+        POP,
+        'act.edit_links(st, page, "add", key_of[a + 2], key_of[b + 2], kind)',
+        'act.edit_links(st, page, "add", key_of[a + 2], key_of[b + 3], kind)',
+        PAGE,
+        CASES,
+        "links_case",
+    ),
+    (
+        "named links: a refused link passes in silence",
+        POP,
+        "        assert not refused, (case.ident, a, b, kind, said)\n",
+        "",
+        PAGE,
+        "never_passed_over",
+        "never_passed_over",
+    ),
+    (
+        "stack: one row short",
+        POP,
+        "        for i in range(n):\n            if whole:",
+        "        for i in range(n - 1):\n            if whole:",
+        PAGE,
+        CASES,
+        "tall_case",
+    ),
+    (
+        "stack: the bars do not share a day",
+        POP,
+        "            finish = mid + _days(self.rng.randrange(1, half + 1))",
+        "            finish = mid + _days(self.rng.randrange(1, half + 1)) if i % 2 else start",
+        PAGE,
+        CASES,
+        "tall_case",
+    ),
+    (
+        "stack_of: every swimlane's rows",
+        POP,
+        "        if name == lane:\n            edges +=",
+        "        if name:\n            edges +=",
+        PAGE,
+        CASES,
+        "stack_of",
+    ),
+    (
+        "stack_of: a shared boundary day is no overlap",
+        POP,
+        "edges += [(start, 1), (finish + _days(1), -1)]",
+        "edges += [(start, 1), (finish, -1)]",
+        PAGE,
+        CASES,
+        "stack_of",
+    ),
+    (
+        "rows_between: the two ends' own swimlanes too",
+        POP,
+        "return sum(stack_of(case, lane) for lane in order[first + 1 : last])",
+        "return sum(stack_of(case, lane) for lane in order[first : last + 1])",
+        PAGE,
+        CASES,
+        "stack_of",
+    ),
+    (
+        "one-row: names of one line",
+        POP,
+        "fits = 1.15 * NAME_ROOM <= wide <= 1.6 * NAME_ROOM and word <= NAME_ROOM / 3",
+        "fits = 0.5 * NAME_ROOM <= wide <= 0.9 * NAME_ROOM and word <= NAME_ROOM / 3",
+        PAGE,
+        CASES,
+        "one_row_case",
+    ),
+    (
+        "one-row: two rows in a swimlane",
+        POP,
+        "            sheet.add(_two_line_name(sheet.rng, taken), name, start, finish)\n",
+        "            lane = _two_line_name(sheet.rng, taken)\n            sheet.add(lane, name, start, finish)\n"
+        "            sheet.add(lane, name + ' B', start, finish)\n",
+        PAGE,
+        CASES,
+        "one_row_case",
+    ),
+    (
+        "far-row: the far row is 100 days out",
+        POP,
+        "late = max(row[4] for row in sheet.rows) + _days(400)",
+        "late = max(row[4] for row in sheet.rows) + _days(100)",
+        PAGE,
+        CASES,
+        "far_row",
+    ),
+    (
+        "far-row: the inside row is outside",
+        POP,
+        "    inside = _T0 + _days(180)\n",
+        "    inside = _T0 + _days(1800)\n",
+        PAGE,
+        CASES,
+        "far_row",
+    ),
+    (
+        "years table: 44 years said to fit a 16:9 Timeline",
+        POP,
+        '    ("timeline", 44): ("11x17",),\n',
+        '    ("timeline", 44): ("16x9", "11x17"),\n',
+        PAGE,
+        CASES,
+        "years_case",
+    ),
+    (
+        "years table: the 38-year Compare forgotten",
+        POP,
+        '    ("compare", 38): ("11x17",),\n',
+        "",
+        PAGE,
+        CASES,
+        "years_case",
+    ),
+    (
+        "years: the 44-year case is 41 years",
+        POP,
+        '    years_case("timeline", 44)\n',
+        '    years_case("timeline", 41)\n',
+        PAGE,
+        CASES,
+        "years_case",
+    ),
+    (
+        "years: the 38-year Compare is 35 years",
+        POP,
+        '    years_case("compare", 38)\n',
+        '    years_case("compare", 35)\n',
+        PAGE,
+        CASES,
+        "years_case",
+    ),
+    (
+        "years: thirty of the forty",
+        POP,
+        "first, last = dt.date(2026, 1, 1), dt.date(2026 + years, 1, 1) - _days(1)",
+        "first, last = dt.date(2026, 1, 1), dt.date(2026 + years - 10, 1, 1) - _days(1)",
+        PAGE,
+        CASES,
+        "years_case",
+    ),
+    (
+        "links: 35 rows between",
+        POP,
+        '        sheet.stack("Manufacturing", between, _T0, two)\n        b = list(range(mark, mark + between))',
+        '        sheet.stack("Manufacturing", between - 10, _T0, two)\n        b = list(range(mark, mark + between - 10))',
+        PAGE,
+        CASES,
+        "links_case",
+    ),
+    (
+        "log: nothing changed",
+        POP,
+        '    sheet.spread("Verification Events", 160, _T0, two)\n    case("compare", "log", "one-lane-160", sheet)',
+        '    sheet.spread("Verification Events", 160, _T0, two)\n    case("compare", "log", "one-lane-160", sheet, prior=tuple(sheet.rows))',
+        PAGE,
+        CASES,
+        "log_case",
+    ),
+    (
+        "log: the control changed everything",
+        POP,
+        'case("compare", "log", "fits", sheet, prior=_earlier(sheet.rng, sheet.rows, share=0.1))',
+        'case("compare", "log", "fits", sheet, prior=_earlier(sheet.rng, sheet.rows, share=1.0))',
+        PAGE,
+        CASES,
+        "log_case",
+    ),
+    (
+        "files: one character under the cap",
+        POP,
+        '    body = FILE_NAME_CAP - len(".xlsx")\n',
+        '    body = FILE_NAME_CAP - len(".xlsx") - 1\n',
+        PAGE,
+        CASES,
+        "files_case",
+    ),
+    (
+        "limits: a 499-character swimlane name",
+        POP,
+        "        lane = WIDEST * LANE_NAME_LIMIT\n",
+        "        lane = WIDEST * (LANE_NAME_LIMIT - 1)\n",
+        PAGE,
+        CASES,
+        "limits_case",
+    ),
+    (
+        "limits: a 999-character item name",
+        POP,
+        "        sheet.add(lane, WIDEST * ITEM_NAME_LIMIT, year, year)",
+        "        sheet.add(lane, WIDEST * (ITEM_NAME_LIMIT - 1), year, year)",
+        PAGE,
+        CASES,
+        "limits_case",
+    ),
+    (
+        "limits: the long swimlane is short",
+        POP,
+        '        sheet.stack(lane, 45, _T0, two)\n        sheet.scatter("Launch Site", 4, _T0, two)\n        case(kind, "limits", "widest", sheet)',
+        '        sheet.stack(lane, 30, _T0, two)\n        sheet.scatter("Launch Site", 4, _T0, two)\n        case(kind, "limits", "widest", sheet)',
+        PAGE,
+        CASES,
+        "limits_case",
+    ),
+    (
+        "refused: AT the limit, not past it",
+        POP,
+        'at = made.add(WIDEST * (LANE_NAME_LIMIT + 1), "Fit Check", _T0, _T0)',
+        'at = made.add(WIDEST * LANE_NAME_LIMIT, "Fit Check", _T0, _T0)',
+        PAGE,
+        CASES,
+        "refused_case",
+    ),
+    (
+        "refused: names the cell above",
+        POP,
+        "    cell = f\"{_column(head, 'swimlanename')}{at + 2}\"",
+        "    cell = f\"{_column(head, 'swimlanename')}{at + 1}\"",
+        PAGE,
+        CASES,
+        "refused_case",
+    ),
+    (
+        "the first 648 moved: one word of the vocabulary",
+        POP,
+        '    "Avionics",\n    "Propulsion",',
+        '    "Avionic",\n    "Propulsion",',
+        PAGE,
+        CASES,
+        "first_648",
+    ),
+    (
+        "the first 648 moved: a profile",
+        POP,
+        '    ("typical",),\n    ("long-lanes",),',
+        '    ("long-lanes",),\n    ("typical",),',
+        PAGE,
+        CASES,
+        "first_648",
+    ),
+    (
+        "the sample is every case",
+        POP,
+        "    kept = first if full else first[::SAMPLE_STRIDE]",
+        "    kept = first",
+        PAGE,
+        CASES,
+        "first_648",
+    ),
+    (
+        "the sample forgets the appended cases",
+        POP,
+        "    return (*kept, *(c for c in appended_cases() if c.kind == kind))",
+        "    return (*kept, *(c for c in appended_cases() if c.kind == kind and full))",
+        PAGE,
+        CASES,
+        "first_648",
+    ),
+    (
+        "appended: not a pure function of the seed",
+        POP,
+        '        self.rng = random.Random(f"{SEED_0546} {name}")',
+        "        self.rng = random.Random()",
+        PAGE,
+        CASES,
+        "appended_cases_are",
+    ),
+    (
+        "deck_expect: no change log",
+        POP,
+        "        changes = tuple((e.lane, e.uid, e.name, e.text) for e in log)",
+        "        changes = ()",
+        DECK,
+        BOOK,
+        "expectation_is",
+    ),
+    (
+        "deck_expect: the removed rows are not asked for",
+        POP,
+        "    return tuple((lane, name) for _uid, lane, name, *_rest in (*case.rows, *gone))",
+        "    return tuple((lane, name) for _uid, lane, name, *_rest in case.rows)",
+        DECK,
+        BOOK,
+        "expectation_is",
+    ),
+    (
+        "deck_expect: no counts",
+        POP,
+        '            counts[lane.lane] = tuple(s for s in said if not s.endswith(" 0"))',
+        "            pass",
+        DECK,
+        BOOK,
+        "expectation_is",
+    ),
+    (
+        "deck_expect: zero counts stated",
+        POP,
+        '            counts[lane.lane] = tuple(s for s in said if not s.endswith(" 0"))',
+        "            counts[lane.lane] = said",
+        DECK,
+        BOOK,
+        "expectation_is",
+    ),
+    (
+        "deck_expect: the page is always 16:9",
+        POP,
+        "    return DeckExpect(\n        page,",
+        "    return DeckExpect(\n        DEFAULT_PAGE,",
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "adapter: the page size is not set",
+        POP,
+        '    setattr(st, PAGE_SIZE_ATTR[case.kind], page)\n    if case.kind == "compare":\n        built',
+        '    if case.kind == "compare":\n        built',
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "adapter: the default page is not set",
+        POP,
+        '    setattr(st, PAGE_SIZE_ATTR[case.kind], page)\n    if case.kind == "compare":\n        built',
+        '    if page != DEFAULT_PAGE:\n        setattr(st, PAGE_SIZE_ATTR[case.kind], page)\n    if case.kind == "compare":\n        built',
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "adapter: BOTH pages' settings are set",
+        POP,
+        '    setattr(st, PAGE_SIZE_ATTR[case.kind], page)\n    if case.kind == "compare":\n        built',
+        '    st.onepager_page_size = st.onepager_compare_page_size = page\n    if case.kind == "compare":\n        built',
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "adapter: the Timeline's seam for a Compare",
+        POP,
+        "        built = page_compare.onepager_compare_deck(st, case.today)",
+        "        built = page_timeline.onepager_deck(st, case.today)",
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "adapter: the one-slide seam",
+        POP,
+        "        built = page_timeline.onepager_deck(st, case.today)\n    assert built is not None",
+        "        built = page_timeline.onepager_layout(st, case.today)\n    assert built is not None",
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "adapter: another data date",
+        POP,
+        "        built = page_timeline.onepager_deck(st, case.today)\n    assert built is not None",
+        "        built = page_timeline.onepager_deck(st, dt.date(2026, 1, 1))\n    assert built is not None",
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "adapter: the seam is called twice",
+        POP,
+        "    assert built is not None, case.ident\n    return layout_engine.deck_json(built), deck_expect(case, st, page)",
+        '    assert built is not None, case.ident\n    built = page_compare.onepager_compare_deck(st, case.today) if case.kind == "compare" else page_timeline.onepager_deck(st, case.today)\n    return layout_engine.deck_json(built), deck_expect(case, st, page)',
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "deck: not cached",
+        POP,
+        "    return _deck(case, page)\n",
+        "    return build_deck(case, page)\n",
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "deck: cached by case alone",
+        POP,
+        "    return _deck(case, page)\n",
+        "    return _deck(case, DEFAULT_PAGE)\n",
+        DECK,
+        BOOK,
+        "adapter",
+    ),
+    (
+        "owed_as: a change-log slide's faults by their kind",
+        DECK,
+        '    if fault.slide in log:\n        return "S2h", LOG_SLIDE\n',
+        "",
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "owed_as: a name under the floor is the planner's",
+        DECK,
+        '    "lane-name": "S2d",',
+        '    "lane-name": "planner",',
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "owed_as: tier B is the planner's",
+        DECK,
+        '            return "S2i", "text_under_floor[tier B]"',
+        '            return planner, "text_under_floor[label]"',
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "owed_as: a mark's field is the planner's",
+        DECK,
+        'if where.startswith("deck_marks") or re.fullmatch(r"lanes\\[\\d+\\]\\.(mark|part|more)", where):',
+        'if where.startswith("deck_marks"):',
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "owed_as: every slide tag is S2e's",
+        DECK,
+        '        return (planner, "slide_tag_wrong[slide]") if where == "slide" else ("S2e", fault.kind)',
+        '        return ("S2e", fault.kind)',
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "owed_as: a Compare's planner is S2b",
+        DECK,
+        "    planner = PLANNER[kind]\n    if fault.slide in log:",
+        '    planner = "S2b"\n    if fault.slide in log:',
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "owed_as: year labels on each other are the planner's",
+        DECK,
+        'ROLE_OWED = {"year": "S2g", "legend": "S2d"}',
+        'ROLE_OWED = {"legend": "S2d"}',
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "owed_as: a legend entry off the slide is the planner's",
+        DECK,
+        'ROLE_OWED = {"year": "S2g", "legend": "S2d"}',
+        'ROLE_OWED = {"year": "S2g"}',
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "owed_as: ANY year label's fault is S2g's",
+        DECK,
+        "            if roles == {role}:\n",
+        "            if role in roles:\n",
+        DECK,
+        BOOK,
+        "exactly_one_stage",
+    ),
+    (
+        "owed_as: every kind is routed by its texts' roles",
+        DECK,
+        "    if fault.kind in TEXT_KINDS:\n",
+        "    if True:\n",
+        DECK,
+        BOOK,
+        "exactly_one_stage",
+    ),
+    (
+        "OWES: the chips are the planner's",
+        DECK,
+        '    "S2d": ("word_broken_needlessly", "legend_chip_missing", "label_not_by_own_shape"),',
+        '    "S2d": ("word_broken_needlessly", "label_not_by_own_shape"),\n    "S2g": ("year_label_missing", "legend_chip_missing"),\n    "_": (),'.replace(
+            '    "_": (),', ""
+        ),
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
+    (
+        "OWES: a kind owed by nobody",
+        DECK,
+        '        "row_twice",\n',
+        "",
+        DECK,
+        BOOK,
+        "exactly_one_stage",
+    ),
+    (
+        "other_page: its own count",
+        DECK,
+        '    want = ("11x17", n11) if n16 > 1 else None',
+        '    want = ("11x17", n16) if n16 > 1 else None',
+        DECK,
+        BOOK,
+        "other_page",
+    ),
+    (
+        "other_page: a one-slide deck is not judged",
+        DECK,
+        '    want = ("11x17", n11) if n16 > 1 else None\n    got = tuple(said16) if isinstance(said16, (list, tuple)) else said16\n    if got != want or',
+        '    want = ("11x17", n11) if n16 > 1 else None\n    got = tuple(said16) if isinstance(said16, (list, tuple)) else said16\n    if n16 > 1 and got != want or',
+        DECK,
+        BOOK,
+        "other_page",
+    ),
+    (
+        "other_page: the 11 x 17 deck is not judged",
+        DECK,
+        "    if said11 is not None:\n",
+        "    if False:\n",
+        DECK,
+        BOOK,
+        "other_page",
+    ),
+    (
+        "other_page: a count may be any number",
+        DECK,
+        "(isinstance(got, tuple) and type(got[1]) is not int)",
+        "False",
+        DECK,
+        BOOK,
+        "other_page",
+    ),
+    (
+        "known: a swimlane that fits an empty slide is split",
+        DECK,
+        "            take = left if fit >= left else 0 if whole_on_empty or fit < 1 else fit\n            if take == 0:\n                slides.append(here)\n                here, room = [], zone\n                continue\n            here.append(take)",
+        "            take = left if fit >= left else 0 if fit < 1 else fit\n            if take == 0:\n                slides.append(here)\n                here, room = [], zone\n                continue\n            here.append(take)",
+        DECK,
+        BOOK,
+        "known_answers",
+    ),
+    (
+        "known: a band has no pads",
+        DECK,
+        "    pads, gap = 2 * decks.LANE_PAD, decks.LANE_GAP\n    slides: list[list[int]] = []",
+        "    pads, gap = 0.0, decks.LANE_GAP\n    slides: list[list[int]] = []",
+        DECK,
+        BOOK,
+        "known_answers",
+    ),
+    (
+        "known: the smallest label that reaches the count",
+        DECK,
+        "    label = max(size for size, plan in plans.items() if len(plan) == fewest)",
+        "    label = min(size for size, plan in plans.items() if len(plan) == fewest)",
+        DECK,
+        BOOK,
+        "known_answers",
+    ),
+    (
+        "known: the count at the floor, not the fewest",
+        DECK,
+        "    fewest = min(len(plan) for plan in plans.values())",
+        "    fewest = max(len(plan) for plan in plans.values())",
+        DECK,
+        BOOK,
+        "known_answers",
+    ),
+    (
+        "facts: every break is a split",
+        DECK,
+        '"splits": sum(1 for a, b in pairwise(bands) if a and b and a[-1] == b[0]),',
+        '"splits": sum(1 for a, b in pairwise(bands) if a and b),',
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: every chip is a wrapped chip",
+        DECK,
+        'if e.get("kind") == "lane" and len(e.get("lines") or ()) >= 2',
+        'if e.get("kind") == "lane"',
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: a bare year under the marker counts as off it",
+        DECK,
+        "sum(1 for y in bare if not _stands_in(marker, y)),",
+        "sum(1 for y in bare),",
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: every bare year is the marker's",
+        DECK,
+        "sum(1 for y in bare if not _stands_in(marker, y)),",
+        "sum(1 for y in bare if not y),",
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: a marker left of the band stands in it",
+        DECK,
+        "    return bool(x0 <= marker <= x1)\n",
+        "    return bool(marker <= x1)\n",
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: a marker right of the band stands in it",
+        DECK,
+        "    return bool(x0 <= marker <= x1)\n",
+        "    return bool(x0 <= marker)\n",
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: a band with no edge holds the marker",
+        DECK,
+        "    if marker is None or x0 is None or x1 is None:\n        return False\n",
+        "    if marker is None:\n        return False\n    if x0 is None or x1 is None:\n        return True\n",
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: a marker not drawn stands in every band",
+        DECK,
+        "    if marker is None or x0 is None or x1 is None:\n        return False\n",
+        "    if marker is None:\n        return True\n    if x0 is None or x1 is None:\n        return False\n",
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: every year is a bare year",
+        DECK,
+        'bare = [y for y in (years[0] if years else ()) if y.get("label_x") is None]',
+        "bare = [y for y in (years[0] if years else ())]",
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: a deck that states no other_page says None",
+        DECK,
+        '"other_page": deck.get("other_page", _UNSAID),',
+        '"other_page": deck.get("other_page"),',
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "facts: the key lines are the stubs",
+        DECK,
+        '"key lines": sum(len(s.get("link_key", ())) for s in lists),',
+        '"key lines": links["stub-out"],',
+        DECK,
+        BOOK,
+        "hand_built_decks",
+    ),
+    (
+        "skip: two lines name S2b",
+        DECK,
+        '"LODESTAR 2.3: deleted by S2c when onepager_compare_deck',
+        '"LODESTAR 2.3: deleted by S2b when onepager_compare_deck',
+        DECK,
+        BOOK,
+        "skip_line",
+    ),
+    (
+        "skip: a line that names no stage",
+        DECK,
+        'pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")',
+        'pytest.skip("not yet")',
+        DECK,
+        BOOK,
+        "skip_line",
+    ),
+    (
+        "skip: a stage nobody planned",
+        DECK,
+        '"LODESTAR 2.3: deleted by S2g when every year',
+        '"LODESTAR 2.3: deleted by S9z when every year',
+        DECK,
+        BOOK,
+        "skip_line",
+    ),
+    (
+        "skip: a gate that is only its skip line",
+        DECK,
+        '    """S2e\'s ONE line: the slide tag, the notes and the continued marks."""\n    pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")\n    return "S2e"\n',
+        '    pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")\n',
+        DECK,
+        BOOK,
+        "skip_line",
+    ),
+    (
+        "skip: a mark instead of a line",
+        DECK,
+        "def test_the_count_is_minimal_with_every_rule_switched_on(",
+        '@pytest.mark.skip(reason="later")\ndef test_the_count_is_minimal_with_every_rule_switched_on(',
+        DECK,
+        BOOK,
+        "skip_line",
+    ),
+    (
+        "skip: a line too long for one line",
+        DECK,
+        '"LODESTAR 2.3: deleted by S2h when the change log is complete on the deck"',
+        '"LODESTAR 2.3: deleted by S2h when the change log is complete on the deck and nothing else is owed by it"',
+        DECK,
+        BOOK,
+        "skip_line",
+    ),
+    (
+        "judge_case: a deck that cannot be built is passed over",
+        DECK,
+        "        return Judged(case, page, deck_facts({}), {(PLANNER[case.kind], NOT_BUILT): (fault,)})",
+        "        return Judged(case, page, deck_facts({}), {})",
+        DECK,
+        BOOK + " or cannot_be_built",
+        "cannot_be_built",
+    ),
+    (
+        "judge_deck: nothing is owed",
+        DECK,
+        "        owed.setdefault(owed_as(fault, log, case.kind), []).append(fault)",
+        "        pass",
+        DECK,
+        BOOK,
+        "owed_by",
+    ),
 ]
 
 shutil.rmtree(tree, ignore_errors=True)
@@ -1231,9 +1987,27 @@ for name, file, old, new, test_file, select, word in M:
     path.write_text(text.replace(old, new), encoding="utf-8")
     try:
         done = subprocess.run(
-            [sys.executable, "-m", "pytest", test_file, "-q", "-p", "no:cacheprovider", "-k", select, "-x"],
-            cwd=tree, capture_output=True, text=True,
-            env={"PYTHONPATH": str(tree / "src"), "PYTHONDONTWRITEBYTECODE": "1", "PATH": "/usr/bin:/bin:/usr/local/bin"})
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                test_file,
+                "-q",
+                "-p",
+                "no:cacheprovider",
+                "-k",
+                select,
+                "-x",
+            ],
+            cwd=tree,
+            capture_output=True,
+            text=True,
+            env={
+                "PYTHONPATH": str(tree / "src"),
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PATH": "/usr/bin:/bin:/usr/local/bin",
+            },
+        )
     finally:
         path.write_text(text, encoding="utf-8")
     failed = re.findall(r"^(?:FAILED|ERROR) \S+::(\S+)", done.stdout, flags=re.M)
@@ -1245,5 +2019,7 @@ for name, file, old, new, test_file, select, word in M:
         holes += 1
         tail = done.stdout.strip().splitlines()[-1:] or [done.stderr.strip()[-200:]]
         print(f"HOLE  {name:55s} failed={failed[:2]} {tail}")
-print(f"{red + holes + unlanded} mutants: {red} red by test name, {holes} holes, {unlanded} that did not land ({time.time() - t00:.0f}s)")
+print(
+    f"{red + holes + unlanded} mutants: {red} red by test name, {holes} holes, {unlanded} that did not land ({time.time() - t00:.0f}s)"
+)
 ```
