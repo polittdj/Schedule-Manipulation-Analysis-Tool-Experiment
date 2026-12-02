@@ -26,6 +26,7 @@ in memory and watches the same measurement name the break.
 
 from __future__ import annotations
 
+import datetime as dt
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import replace
@@ -38,6 +39,8 @@ import pytest
 from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
+from schedule_forensics.reports import onepager as op
+from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports import pdf as pdf_mod
 from schedule_forensics.reports import pptx as pp
 from schedule_forensics.web import onepager as page_timeline
@@ -173,6 +176,19 @@ def test_mutation_a_pdf_title_set_as_one_run_is_named_by_what_poppler_reads(
 
 # ── the PowerPoint, rendered by LibreOffice and read by poppler ───────────────────────────────
 
+#: How far from its place LibreOffice sets a bar's DATE RUN when it renders the deck — the
+#: tolerance this module judges a run's place to on that render (the oracle's ``DATE_TOL``,
+#: 0.1 pt, everywhere else: the PDF export sets every run within 0.002 pt of the layout's x,
+#: and the deck's own cell ends — or begins — exactly there, ``test_onepager_painters``).
+#: MEASURED for LODESTAR 2.4 (stage D1b) on LibreOffice 24.2: a run anchored at its START (left-
+#: aligned in its cell) lands -0.04 to +0.01 pt from its x; one anchored at its END (right-
+#: aligned) ends -0.14 to +0.26 pt short of it — on every sixth slide of the seeded population
+#: (108 slides, 2,961 such runs: 9.6 % beyond 0.1 pt, the worst 0.261 at a 3.6-pt label). The
+#: 2.2 labels right-aligned in the same renders drift up to 0.74 pt. Where PowerPoint itself
+#: sets a right-aligned run is UNVERIFIED here. 0.3 pt still leaves a logic link's 4.2-pt head
+#: 0.5 pt clear of a date beside the bar.
+LO_DATE_TOL = 0.3
+
 
 def _deck_words(tmp_path: Path, data: bytes) -> list[painters.Word]:
     """The deck as LibreOffice renders it, as poppler's words — or a SKIP naming the missing
@@ -196,7 +212,7 @@ def _deck_words(tmp_path: Path, data: bytes) -> list[painters.Word]:
 @pytest.mark.parametrize("subject", list(SUBJECTS))
 @pytest.mark.parametrize("kind", ["compare", "timeline"])
 def test_the_deck_as_libreoffice_renders_it_keeps_the_page(
-    tmp_path: Path, kind: str, subject: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, subject: str
 ) -> None:
     index = _subject(kind, subject)
     _st, lay, expect = _built(kind, index)
@@ -215,7 +231,37 @@ def test_the_deck_as_libreoffice_renders_it_keeps_the_page(
     # the data-date caption over a legend symbol, a 4-pt label over the next row's connector;
     # whether PowerPoint has them hangs on where IT sets Calibri: UNVERIFIED, said in ADR-0545.)
     level, floor = painters.lifted(painted, furniture, painters.CARLITO_DROP)
+    # ... a date run's place held to LibreOffice's own measured drift (LO_DATE_TOL, LODESTAR 2.4)
+    monkeypatch.setattr(oracle, "DATE_TOL", LO_DATE_TOL)
     assert _report(level, floor, lay, expect) == []
+
+
+def test_mutation_a_deck_run_half_a_point_from_its_place_is_named_by_the_render(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MUTATION: every date run's cell in the deck half a point to the right of where the layout
+    put it. LibreOffice's render, judged with its own drift allowed for (:data:`LO_DATE_TOL`),
+    still names each run that moved off its place — a start date nearer its bar than 5 pt, an
+    inside finish date nearer its bar's end than 2."""
+    real = pp.date_run_blocks
+    monkeypatch.setattr(
+        pp,
+        "date_run_blocks",
+        lambda lay, p: [(w, t, a, x + 0.5, *rest) for w, t, a, x, *rest in real(lay, p)],
+    )
+    monkeypatch.setattr(oracle, "DATE_TOL", LO_DATE_TOL)
+    index = _subject("compare", "operator")
+    _st, lay, expect = _built("compare", index)
+    words = _deck_words(tmp_path, _export("compare", index, "pptx"))
+    painted, furniture = _read(lay, words, painters.CARLITO)
+    level, floor = painters.lifted(painted, furniture, painters.CARLITO_DROP)
+    said = [f for f in _report(level, floor, lay, expect) if f.startswith("date_run")]
+    runs = [(p.start_label, p.start_anchor) for p in lay.items if p.start_label]
+    runs += [(p.finish_label, p.finish_anchor) for p in lay.items if p.finish_label]
+    # an END-anchored run (the start date beside, a finish date inside) moved toward its bar's
+    # edge: each is named; a START-anchored one moved away from it by 0.5 pt: also named
+    assert len(said) == len(runs) == 4, said
+    assert {f.split(" ")[0] for f in said} == {"date_run_not_beside_bar", "date_run_outside_bar"}
 
 
 def test_mutation_a_deck_label_on_its_shapes_row_is_named_by_the_render(
@@ -244,9 +290,66 @@ def test_mutation_a_deck_label_on_its_shapes_row_is_named_by_the_render(
 # ── a label on rows of its own, as the pixels show it ─────────────────────────────────────────
 
 #: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR, its first
-#: letters under the bar itself: the product's own template pair ("Uncrewed Lander Campaign",
-#: rows 67 pt apart) and a Timeline list of eight (rows 57 pt apart).
-UNDER = {"compare": 0, "timeline": 31}
+#: letters under the bar itself — under each setting of the switch (``onepager.DATE_RUNS``).
+#: ``switch-off`` (the dates in the label, 2.2's slide): the product's own template pair
+#: ("Uncrewed Lander Campaign", rows 67 pt apart) and a Timeline list of eight (rows 57 pt
+#: apart). ``dates-at-the-bar`` (LODESTAR 2.4): neither sets such a label any more — the name
+#: alone fits beside its bar — so the ONE Timeline slide of the seeded population that still
+#: does (timeline-111, rows 67 pt apart, its two dates beside the bar), and, as no Compare slide
+#: of it does (compare-191's label begins 434 pt LEFT of its bar), a pair made for it by hand
+#: (:data:`UNDER_PAIR`). MOVED 2026-12-02 by name: ``{"compare": 0, "timeline": 31}``.
+UNDER: dict[tuple[str, str], int | str] = {
+    ("compare", "dates-at-the-bar"): "hand",
+    ("timeline", "dates-at-the-bar"): 111,
+    ("compare", "switch-off"): 0,
+    ("timeline", "switch-off"): 31,
+}
+SWITCH = ["dates-at-the-bar", "switch-off"]
+#: The hand-made Compare witness: one list loaded as both the prior and the current one (every
+#: row unchanged — no ghost, no connector), six rows in three swimlanes, so the rows stand 80.5
+#: pt apart at the 14-pt cap. Its first row's NAME — 310.3 pt at 14 pt — fits neither beside its
+#: bar and dates (183.7 pt of chart left of them, 185.0 right), nor inside the 225.3-pt bar: it is
+#: set on rows of its own, beginning under the bar's left end; its two dates stand beside the
+#: bar. The data date (4/19/27) stands left of that bar, clear of the strip the pixels are read
+#: down. (Measured on the layout as built, 2026-12-02.)
+UNDER_NAME = "Integrated propulsion qualification test campaign"
+UNDER_PAIR = (
+    ("101", "Propulsion", UNDER_NAME, (2027, 5, 3), (2027, 8, 27)),
+    ("102", "Propulsion", "Hot fire", (2027, 10, 4), (2027, 11, 12)),
+    ("201", "Avionics", "Bench build", (2027, 1, 11), (2027, 3, 19)),
+    ("202", "Avionics", "SIL", (2027, 9, 6), (2027, 9, 6)),
+    ("301", "Structures", "Tank weld", (2027, 2, 1), (2027, 4, 2)),
+    ("302", "Structures", "Proof", (2027, 11, 22), (2027, 12, 17)),
+)
+UNDER_PAIR_TODAY = dt.date(2027, 4, 19)
+
+
+def _under(kind: str, switch: str, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dt.date, Any]:
+    """``(session, data date, layout)`` of the witness of ``kind`` under ``switch`` — a FRESH
+    session laid out with the switch set first (a session caches its slide with no regard to
+    the switch)."""
+    monkeypatch.setattr(op, "DATE_RUNS", switch == "dates-at-the-bar")
+    witness = UNDER[(kind, switch)]
+    if witness == "hand":
+        from schedule_forensics.web.state import SessionState
+
+        st = SessionState()
+        book = pop.workbook(
+            [
+                (uid, lane, name, dt.date(*a), dt.date(*b), "")
+                for uid, lane, name, a, b in UNDER_PAIR
+            ]
+        )
+        actions.load_compare(st, "prior", "prior.xlsx", book, max_bytes=pop.MB)
+        actions.load_compare(st, "current", "current.xlsx", book, max_bytes=pop.MB)
+        today = UNDER_PAIR_TODAY
+    else:
+        case = _case(kind, int(witness))
+        st, today = pop.session(case), case.today
+    layout = (
+        page_compare.onepager_compare_layout if kind == "compare" else page_timeline.onepager_layout
+    )
+    return st, today, layout(st, today)
 
 
 def _air_as_rendered(tmp_path: Path, kind: str, what: str, lay: Any, data: bytes) -> float:
@@ -270,42 +373,58 @@ def _air_as_rendered(tmp_path: Path, kind: str, what: str, lay: Any, data: bytes
     return ink - foot
 
 
+@pytest.mark.parametrize("switch", SWITCH)
 @pytest.mark.parametrize("what", ["pdf", "pptx"])
 @pytest.mark.parametrize("kind", ["compare", "timeline"])
 def test_a_label_on_rows_of_its_own_is_rendered_just_under_its_shape(
-    tmp_path: Path, kind: str, what: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, what: str, switch: str
 ) -> None:
     """ADR-0545, the lead's finding of 2026-12-01: both exporters read the layout's ``label_y``
     (neither was changed) — the label's letters begin 6 to 10 pt under the bar's foot: the 3-pt
     gap, the width of a 14-pt label's halo (2.94), and the 1 to 2 pt between the top of the em
     box and the top of a capital (LibreOffice sets Carlito 0.7 pt lower still). One row pitch
     under, as the layout had it, they began 45 pt and more under it (the twin below)."""
-    _st, lay, _expect = _built(kind, UNDER[kind])
-    air = _air_as_rendered(tmp_path, kind, what, lay, _export(kind, UNDER[kind], what))
+    st, today, lay = _under(kind, switch, monkeypatch)
+    got = _EXPORTS[(kind, what)](st, today, MARKING, GENERATOR)
+    assert not isinstance(got, str), got
+    air = _air_as_rendered(tmp_path, kind, what, lay, bytes(got.content))
     assert 5.5 <= air <= 10.5, air
 
 
+@pytest.mark.parametrize("switch", SWITCH)
 @pytest.mark.parametrize("what", ["pdf", "pptx"])
 @pytest.mark.parametrize("kind", ["compare", "timeline"])
 def test_mutation_a_label_left_a_row_pitch_under_is_named_by_the_pixels(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, what: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, what: str, switch: str
 ) -> None:
     """MUTATION: the layout as it was — the label one row PITCH under its shape. The same
     measurement of the same export finds most of a row of empty page between them."""
-    from schedule_forensics.reports import onepager as op
-    from schedule_forensics.reports import onepager_compare as oc
-
     monkeypatch.setattr(op, "label_drop", lambda row_h, _ink, _pt: row_h)
     monkeypatch.setattr(oc, "label_drop", lambda row_h, _ink, _pt: row_h)
-    case = _case(kind, UNDER[kind])
-    st = pop.session(case)
-    layout = (
-        page_compare.onepager_compare_layout if kind == "compare" else page_timeline.onepager_layout
-    )
-    lay = layout(st, case.today)
-    got = _EXPORTS[(kind, what)](st, case.today, MARKING, GENERATOR)
+    st, today, lay = _under(kind, switch, monkeypatch)
+    got = _EXPORTS[(kind, what)](st, today, MARKING, GENERATOR)
+    assert not isinstance(got, str), got
     air = _air_as_rendered(tmp_path, kind, what, lay, bytes(got.content))
     assert air > 35 and air == pytest.approx(lay.row_h - lay.bar_h / 2 - 5.0, abs=2.5), air
+
+
+@pytest.mark.parametrize("switch", SWITCH)
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_the_witnesses_of_a_label_on_rows_of_its_own_are_what_this_module_says(
+    monkeypatch: pytest.MonkeyPatch, kind: str, switch: str
+) -> None:
+    """Each witness sets exactly ONE one-line label on rows of its own under a bar, on a roomy
+    slide at the 14-pt cap, beginning under the bar itself; with the dates at the bar its two
+    dates stand BESIDE the bar (none inside it, across the strip the pixels are read down)."""
+    _st, _today, lay = _under(kind, switch, monkeypatch)
+    (p,) = (q for q in lay.items if q.lines and not q.milestone)
+    assert len(p.lines) == 1 and lay.row_h > 55 and lay.label_pt == 14.0
+    assert p.x0 <= p.label_x < p.x1 - 60
+    if switch == "dates-at-the-bar":
+        assert p.start_label and p.finish_label and not (p.start_inside or p.finish_inside)
+        assert p.label == p.lines[0] == p.name  # the name alone: its dates are runs
+    else:
+        assert not p.start_label and p.label.endswith(")")  # 2.2's one label, dates and all
 
 
 def _nth(lay: Any, item: Any, line: str) -> int:
@@ -330,16 +449,19 @@ _LONG_SOURCE = (
 )
 
 
-def _long_footer_report(tmp_path: Path) -> list[str]:
+def _long_footer_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     _st, lay, expect = _built("compare", _subject("compare", "operator"))
     data = pp.render_onepager_compare_pptx(lay, marking=MARKING, source=_LONG_SOURCE)
     painted, furniture = _read(lay, _deck_words(tmp_path, data), painters.CARLITO)
     level, floor = painters.lifted(painted, furniture, painters.CARLITO_DROP)
+    monkeypatch.setattr(oracle, "DATE_TOL", LO_DATE_TOL)  # LibreOffice's own drift (LODESTAR 2.4)
     return _report(level, floor, lay, expect)
 
 
-def test_a_long_source_line_is_rendered_beside_the_read_me(tmp_path: Path) -> None:
-    assert _long_footer_report(tmp_path) == []
+def test_a_long_source_line_is_rendered_beside_the_read_me(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert _long_footer_report(tmp_path, monkeypatch) == []
 
 
 def test_mutation_a_source_line_in_its_old_box_is_found_on_the_read_me(
@@ -349,7 +471,7 @@ def test_mutation_a_source_line_in_its_old_box_is_found_on_the_read_me(
     render puts it across the read-me: the two lines' words interleave on one row of the page,
     so no clean read-me line and no clean source line is left to find — named."""
     monkeypatch.setattr(pp, "fit_footer", lambda source, read_me, width: ([source], 5.5, 500.0))
-    said = _long_footer_report(tmp_path)
+    said = _long_footer_report(tmp_path, monkeypatch)
     assert any("read-me line(s)" in line or "unaccounted words" in line for line in said), said
 
 

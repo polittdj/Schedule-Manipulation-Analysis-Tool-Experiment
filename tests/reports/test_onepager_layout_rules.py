@@ -253,7 +253,15 @@ def test_mutation_the_two_line_cap_restored_is_named(monkeypatch: pytest.MonkeyP
 # ── D4 / D6: labels — both dates, and never clipped ───────────────────────────────────────────
 
 
-def test_the_compare_label_shows_the_current_dates_and_a_removed_rows_prior_dates() -> None:
+def test_the_compare_label_shows_the_current_dates_and_a_removed_rows_prior_dates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar). The pin was each row's
+    ONE label: "Moves (1/9/27 to 2/18/27)", "Added (4/4/27 to 4/14/27)", "Dropped activity
+    (3/25/27 to 4/14/27)" (en dashes). A bar now draws its name and its two dates as three
+    runs — the same dates: the CURRENT ones, and a removed row's PRIOR ones beside its ghost —
+    and a milestone keeps its one label (flag G1). The one-string labels are the switch-off
+    pin at the end, unchanged."""
     prior = [
         _it("A", "Moves", 0, 30, 2),
         _it("A", "Gate", 50, 0, 3),
@@ -266,14 +274,24 @@ def test_the_compare_label_shows_the_current_dates_and_a_removed_rows_prior_date
     ]
     doc = oc.compare_onepager_docs(_doc(prior, "p.xlsx"), _doc(current, "c.xlsx"))
     lay = oc.build_compare_layout(doc, TODAY, "T")
-    labels = {p.name: p.label for p in lay.items}
+    shown = {p.name: (p.label, p.start_label, p.finish_label) for p in lay.items}
+    assert shown == {
+        "Moves": ("Moves", "1/9/27", "2/18/27"),  # CURRENT start and finish, not the prior's
+        "Gate": ("Gate (2/23/27)", "", ""),  # a milestone: its one label, its one date
+        "Added": ("Added", "4/4/27", "4/14/27"),
+        "Dropped activity": ("Dropped activity", "3/25/27", "4/14/27"),  # its PRIOR dates
+    }
+    assert all(p.delta == "" for p in lay.items)
+    monkeypatch.setattr(op, "DATE_RUNS", False)
+    was = oc.build_compare_layout(doc, TODAY, "T")
+    labels = {p.name: p.label for p in was.items}
     assert labels == {
         "Moves": "Moves (1/9/27 \u2013 2/18/27)",  # CURRENT start and finish, not the prior's
         "Gate": "Gate (2/23/27)",  # a milestone: its one date
         "Added": "Added (4/4/27 \u2013 4/14/27)",
         "Dropped activity": "Dropped activity (3/25/27 \u2013 4/14/27)",  # its PRIOR dates
     }
-    assert all(p.delta == "" for p in lay.items)
+    assert not any(p.start_label or p.finish_label for p in was.items)
 
 
 def _placement_items() -> list[OnePagerItem]:
@@ -722,7 +740,22 @@ def test_mutation_shapes_let_out_of_their_rows_land_on_the_labels_beside_them(
     # the label beside it than that label's own shape, so the same break is now named twice —
     # it was ``{"label_on_glyph"}`` alone while the oracle had no such rule. Still nothing else.
     assert found.get("label_on_glyph", 0) > 10, found
-    assert set(found) == {"label_on_glyph", "label_not_by_own_shape"}, found
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the set was
+    # ``{"label_on_glyph", "label_not_by_own_shape"}``. A bar's two dates are texts beside it
+    # now, so a shape let out of its row lands on THEM as it lands on a label, and the oracle
+    # names that by the date run's own two classes — the twins of the two above. Still nothing
+    # else; with the switch off the set is the one it was (asserted below).
+    assert found.get("date_run_on_glyph", 0) > 10, found
+    assert set(found) == {
+        "label_on_glyph",
+        "label_not_by_own_shape",
+        "date_run_on_glyph",
+        "date_run_nearer_other_shape",
+    }, found
+    monkeypatch.setattr(op, "DATE_RUNS", False)
+    was = by_kind(faults(oc.build_compare_layout(_dense_pair(), TODAY, "T")))
+    assert was.get("label_on_glyph", 0) > 10, was
+    assert set(was) == {"label_on_glyph", "label_not_by_own_shape"}, was
 
 
 def test_past_the_last_floor_the_label_follows_the_row_instead_of_dropping_to_the_minimum() -> None:

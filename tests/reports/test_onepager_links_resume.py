@@ -95,7 +95,16 @@ def _painted(lay: Layout | CompareLayout, p: Any) -> tuple[list[Point], list[Poi
     """``(shapes, names)``: the x-extents of what an item paints — read off the layout's own
     fields the way the PAINTERS draw them (``onepager.js`` / ``onepager_compare.js``): each shape
     (a bar's ends; a diamond at its own size; on Compare the ghost and the move arrow) and each
-    name (the label's text; on Compare the NEW / REMOVED / DUPLICATE tag)."""
+    name (the label's text; on Compare the NEW / REMOVED / DUPLICATE tag; a bar's two DATE
+    RUNS).
+
+    MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the names were the label
+    and the tag. A bar's start and finish dates are texts of their own on the bar's row now —
+    an ``end``-anchored run lies LEFT of its x, in the width the layout reserved for it — and
+    the README's route passes behind a name wherever one stands, so this oracle reads them as
+    names too: last in the list, so that a label on rows of its own still leaves them (and the
+    tag) on the shape's row (:func:`_marks`). Without them every route past a date was "off
+    the README" (58 of the dense property's routes on the tree that first drew the runs)."""
     shapes: list[Point] = []
     sides = [(p.x0, p.x1, p.milestone, p.ms)]
     if isinstance(lay, CompareLayout):
@@ -109,6 +118,12 @@ def _painted(lay: Layout | CompareLayout, p: Any) -> tuple[list[Point], list[Poi
     tx = p.label_x - (p.badge_w + 2 if tag and p.label_anchor == "end" else 0.0)
     text = (tx - p.label_w, tx) if p.label_anchor == "end" else (tx, tx + p.label_w)
     names = [text] + ([(p.badge_x, p.badge_x + p.badge_w)] if tag else [])
+    for label, x, anchor, w in (
+        (p.start_label, p.start_x, p.start_anchor, p.start_w),
+        (p.finish_label, p.finish_x, p.finish_anchor, p.finish_w),
+    ):
+        if label:
+            names.append((x - w, x) if anchor == "end" else (x, x + w))
     return shapes, names
 
 
@@ -314,13 +329,22 @@ def test_mutation_a_slide_that_hands_the_router_no_names_is_caught(
     assert bad, "the oracle must see routes off the README when the names are not handed over"
 
 
+@pytest.mark.parametrize(
+    ("date_runs", "off_route"), [(True, 1), (False, 2)], ids=["dates-at-the-bar", "switch-off"]
+)
 def test_mutation_a_label_on_rows_of_its_own_not_handed_over_as_a_name_is_caught(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, date_runs: bool, off_route: int
 ) -> None:
     """Teeth for :func:`_marks` (2026-12-01): Compare seed 22 carries labels on rows of their own
     between a link's two rows. Handed to the router WITHOUT their names (each line is an obstacle
     with no shape, ``x0 > x1``), a column is stood behind one — and this oracle, which reads the
-    label where it is painted, names that link."""
+    label where it is painted, names that link.
+
+    MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the count of links named
+    was 2. With a bar's dates drawn at its ends its label is its name alone, the slide packs
+    differently, and ONE link's column is stood behind such a label — the same first link, by
+    name. With the switch off the slide is 2.2's and the count is the 2 it was (second case)."""
+    monkeypatch.setattr(op, "DATE_RUNS", date_runs)
 
     def seed_22() -> CompareLayout:
         (_timeline, (_what, lay, _n)) = _slides(range(22, 23), (3, 40), 6)
@@ -337,7 +361,7 @@ def test_mutation_a_label_on_rows_of_its_own_not_handed_over_as_a_name_is_caught
         ),
     )
     bad = _off_readme(seed_22())
-    assert len(bad) == 2, bad
+    assert len(bad) == off_route, bad
     assert bad[0].startswith("Eng \u00b7 Item 7 (9/26/26) \u2192 Eng \u00b7 Item 4 (2/23/26) (SF)")
 
 

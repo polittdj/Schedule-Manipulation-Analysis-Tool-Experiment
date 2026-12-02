@@ -138,7 +138,11 @@ def air_under(got: Mapping[str, Any]) -> float:
     return float(got["baseline"]) - oracle.ASCENT * float(got["pt"]) - float(got["shape"][3])
 
 
-#: The oracle's roles by the class LODESTAR's painter gives the text (``lodestar_slide.js``).
+#: The oracle's roles by the class LODESTAR's painter gives the text (``lodestar_slide.js``). A
+#: bar's two DATE RUNS (LODESTAR 2.4, D1: ``start_*`` / ``finish_*`` of an item) are read by their
+#: own classes, ``lss-start-date`` and ``lss-finish-date`` — listed BEFORE the label's, so a run
+#: a painter also styles as a label (``lss-label lss-start-date``) takes the run's role and its
+#: ordinal, never a label's (:func:`_role` returns the first class of the map a text carries).
 LODESTAR_ROLES: Mapping[str, str] = {
     "lss-title": "title",
     "lss-sub": "subtitle",
@@ -147,6 +151,8 @@ LODESTAR_ROLES: Mapping[str, str] = {
     "lss-sum-head": "summary-head",
     "lss-lane-name": "lane-name",
     "lss-sum-text": "summary",
+    "lss-start-date": oracle.START_ROLE,
+    "lss-finish-date": oracle.FINISH_ROLE,
     "lss-label": "label",
     "lss-badge": "badge",
     "lss-tag": "tag",
@@ -154,7 +160,8 @@ LODESTAR_ROLES: Mapping[str, str] = {
 }
 #: ... and by the class the two Polaris² painters give it (``onepager.js``,
 #: ``onepager_compare.js``, ``onepager_links.js``). The strip's head carries the month label's
-#: class too, so it is listed first.
+#: class too, so it is listed first; a bar's date runs are ``op-start-date`` / ``op-finish-date``,
+#: listed before the label's for the same reason.
 POLARIS_ROLES: Mapping[str, str] = {
     "opc-sum-head": "summary-head",
     "op-title": "title",
@@ -163,6 +170,8 @@ POLARIS_ROLES: Mapping[str, str] = {
     "op-month-label": "month",
     "op-lane-name": "lane-name",
     "opc-sum-text": "summary",
+    "op-start-date": oracle.START_ROLE,
+    "op-finish-date": oracle.FINISH_ROLE,
     "op-label": "label",
     "opc-badge-text": "badge",
     "op-link-tag": "tag",

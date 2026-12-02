@@ -10,6 +10,7 @@ was a 404.
 from __future__ import annotations
 
 import datetime as dt
+import html
 import io
 import json
 import re
@@ -203,7 +204,11 @@ def test_the_design_rows_hold_the_slide_the_summary_and_the_reading_block(
     positions = [page.index(m) for m in markers]
     assert positions == sorted(positions), list(zip(markers, positions, strict=True))
     what, _how, why = _EXPLAINERS["One-Pager Compare"]
-    assert f"<b>What it shows.</b> {what}" in page and f"<b>Why it matters.</b> {why}" in page
+    # like with like: the page writes the explainer HTML-escaped (an apostrophe as &#x27;), so the
+    # sentence is looked for as HTML (2026-12-02, LODESTAR 2.4: "a bar's start" made the RAW
+    # sentence absent from a page that carried it)
+    assert f"<b>What it shows.</b> {html.escape(what)}" in page
+    assert f"<b>Why it matters.</b> {html.escape(why)}" in page
     # the slide, the CHANGE LOG and the summary are the page's ONLY panels — the slots and the
     # rules are blocks. RE-DERIVED 2026-11-30 (ADR-0545; was 2, the slide and the summary): the
     # change log is a table panel of its own, between them (DESIGN-SYSTEM 7c).
@@ -490,7 +495,7 @@ def test_the_words_on_the_page_describe_the_new_rules(client: TestClient) -> Non
     assert "a solid shape with no ghost is NEW" not in how  # ADR-0465's sentence, now false
     assert "an unchanged item is drawn once" in how and "check" in how
     page = _both(client)
-    assert f"<b>How to read it.</b> {how}" in page
+    assert f"<b>How to read it.</b> {html.escape(how)}" in page  # as HTML, like the page
 
 
 def test_the_powerpoint_check_is_a_disc_and_two_round_capped_strokes(

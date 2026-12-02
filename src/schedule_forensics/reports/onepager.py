@@ -1378,6 +1378,61 @@ GLYPH_MAX, MS_OVERHANG = 40.0, 3.0
 #: twice would only repeat itself. FLAG F2, one constant: ``True`` writes both dates on a
 #: milestone too.
 MILESTONE_BOTH_DATES = False
+#: DATES AT THE BAR (LODESTAR 2.4; operator ruling of 2026-12-01: "the start day for a task
+#: should always be to the left and the finish to the right of the bar, or inside the bar
+#: extents if necessary"). THE SWITCH, one constant: ``True`` — an ACTIVITY draws three runs, its
+#: start date at its bar's left end, its finish date at the right end and its name
+#: (:func:`place_runs`), on both slides; a milestone keeps ``Name (m/d/yy)``. ``False`` — every
+#: label is 2.2's one string, placed by 2.2's own code path: each layout then equals 2.2's key
+#: for key once the :data:`ADDED_2_4` keys are taken off it.
+DATE_RUNS = True
+#: A date run stands this far from the end of its bar. Why 5.0 and not :data:`LABEL_GAP`'s 3:
+#: a logic link's arrowhead is 4.2 pt long with its tip ON the bar's edge
+#: (:data:`~schedule_forensics.reports.onepager_links.HEAD`) — a Finish-to-Start or
+#: Start-to-Start link enters at the very end a start date stands beside, a Finish-to-Finish or
+#: Start-to-Finish at the finish date's — and a link never moves a label (ruling of 2026-10-01,
+#: ADR-0543). At 3 pt the head lay on 1.2 pt of the text; at 5 it stands in the gap, 0.8 pt
+#: clear of it. (A link's SHAFT still passes under a date as under any label: its vertical leg
+#: comes as near the edge as :data:`~schedule_forensics.reports.onepager_links.STUB_IN`, 6 pt —
+#: one point inside a date that stands beside it.)
+DATE_GAP = 5.0
+#: A date run set INSIDE its bar starts :data:`DATE_PAD` in from the bar's end — the pad
+#: :func:`place_label` gives an inside label — and two runs inside one bar (the two dates, or a
+#: date and the name) keep :data:`DATE_SPLIT` between them, the air two neighbours of a row keep.
+DATE_PAD, DATE_SPLIT = 2.0, 4.0
+#: The fields LODESTAR 2.4 adds to a layout's ITEMS (:class:`Placed`,
+#: :class:`~.onepager_compare.PlacedCompare`), each with a default that draws nothing: the
+#: contract's eight first; then the width the layout reserved for each run (``start_w``,
+#: ``finish_w``) — a painter boxes a text in the cell the layout reserved for it (``label_w`` for
+#: a label) and computes no geometry.
+ADDED_2_4_ITEMS: tuple[str, ...] = (
+    "start_label",
+    "start_x",
+    "start_anchor",
+    "start_inside",
+    "finish_label",
+    "finish_x",
+    "finish_anchor",
+    "finish_inside",
+    "start_w",
+    "finish_w",
+)
+#: ... and to the SLIDE itself (:class:`Layout`, :class:`~.onepager_compare.CompareLayout`):
+#: ``date_runs``, the switch as it stood when the slide was laid out (flag G20). The browser
+#: painters read it to set a NAME inside its bar in the bar's contrast ink only while the
+#: switch is on, as the two exporters do — with it off every painter paints what 2.2 painted.
+ADDED_2_4_SLIDE: tuple[str, ...] = ("date_runs",)
+#: EVERY key LODESTAR 2.4 adds to a layout, the slide's and its items': a digest that must
+#: equal 2.2's strips exactly these, wherever they stand.
+ADDED_2_4: tuple[str, ...] = (*ADDED_2_4_ITEMS, *ADDED_2_4_SLIDE)
+
+
+def date_runs_on() -> bool:
+    """:data:`DATE_RUNS` as it stands NOW — how another module reads the switch (a copy bound
+    at import would not follow it), and what a layout's ``date_runs`` field records."""
+    return DATE_RUNS
+
+
 #: A swimlane's name is set at the largest size that holds it WHOLE: from :func:`lane_name_pt`
 #: down to :data:`NAME_FLOOR` in the column as it is, then in a wider column
 #: (:data:`GUTTERS`), then down to :data:`NAME_MIN`, then with blank rows under its swimlane,
@@ -1435,6 +1490,8 @@ TODAY_MARK_HALF, YEAR_MARK_GAP, YEAR_EDGE = 3.0, 2.0, 1.0
 #: Space Grotesk 600) and the PDF's (Helvetica, Helvetica-Bold). A width is the LARGEST of them
 #: (:mod:`~schedule_forensics.reports.onepager_metrics`), so what the layout reserves, each fits.
 LABEL_FACES: tuple[str, ...] = (om.SANS_400, om.HELVETICA)
+#: ... and a text set INSIDE a bar, which the two exporters and the Polaris² pages set BOLD.
+INSIDE_FACES: tuple[str, ...] = (*LABEL_FACES, om.HELVETICA_BOLD)
 NAME_FACES: tuple[str, ...] = (om.SANS_600, om.HELVETICA_BOLD)
 TITLE_FACES: tuple[str, ...] = (om.DISPLAY_600, om.HELVETICA_BOLD)
 
@@ -1468,9 +1525,14 @@ def mdy(d: dt.date) -> str:
     return f"{d.month}/{d.day}/{d.year % 100:02d}"
 
 
-def slide_label(name: str, start: dt.date, finish: dt.date) -> str:
+def slide_label(name: str, start: dt.date, finish: dt.date, *, runs: bool = False) -> str:
     """An item's label on either slide (ADR-0545, D4): ``Name (m/d/yy \u2013 m/d/yy)`` for an
-    activity, ``Name (m/d/yy)`` for a milestone (:data:`MILESTONE_BOTH_DATES`)."""
+    activity, ``Name (m/d/yy)`` for a milestone (:data:`MILESTONE_BOTH_DATES`). ``runs``: the
+    item's two dates are drawn as runs of their own at the ends of its bar (:data:`DATE_RUNS`,
+    :func:`place_runs`) — its label is then the NAME alone, and still this one function's to
+    say on both slides."""
+    if runs:
+        return name
     if start == finish and not MILESTONE_BOTH_DATES:
         return f"{name} ({mdy(finish)})"
     return f"{name} ({mdy(start)} \u2013 {mdy(finish)})"
@@ -1953,13 +2015,37 @@ def settle_capacity(
 
 
 @dataclass(frozen=True)
+class DateRun:
+    """One of a bar's two DATE RUNS, placed (:data:`DATE_RUNS`, :func:`place_runs`): ``text``
+    (``m/d/yy``) on its bar's own row at ``x`` — ``anchor`` ``end``: it runs LEFT of ``x`` —
+    either beside the bar or ``inside`` it, and ``width``, what the layout reserved for it (the
+    bolder face too when it is inside, as for an inside label)."""
+
+    text: str
+    x: float
+    anchor: str
+    inside: bool
+    width: float
+
+    @property
+    def span(self) -> tuple[float, float]:
+        """The run's x-extent."""
+        return (
+            (self.x - self.width, self.x) if self.anchor == "end" else (self.x, self.x + self.width)
+        )
+
+
+@dataclass(frozen=True)
 class LabelSpot:
     """One row's label, placed. ``anchor`` / ``x`` are the text's (``end``: it runs LEFT of
     ``x``); ``ext0..ext1`` everything the SHAPE's row holds for this item (shape, check, label
-    or tag); ``done_x`` the check's centre (``None``: no check); ``tag_x`` a NEW / REMOVED tag's
-    left edge; ``width`` the label's own width (its widest line, the trailing run included).
-    ``lines`` / ``below`` are set when the label sits on ROWS OF ITS OWN under the shape: its
-    lines (one or more — never cut) and the x-extent those rows hold for it."""
+    or tag — and its date runs); ``done_x`` the check's centre (``None``: no check); ``tag_x``
+    a NEW / REMOVED tag's left edge; ``width`` the label's own width (its widest line, the
+    trailing run included). ``lines`` / ``below`` are set when the label sits on ROWS OF ITS
+    OWN under the shape: its lines (one or more — never cut) and the x-extent those rows hold
+    for it. ``start`` / ``finish`` are a bar's two date runs when it draws them
+    (:func:`place_runs`) — the label is then its name alone; ``None`` each for every other
+    item, whose one label carries its dates."""
 
     anchor: str
     x: float
@@ -1971,6 +2057,8 @@ class LabelSpot:
     width: float
     lines: tuple[str, ...] = ()
     below: tuple[float, float] | None = None
+    start: DateRun | None = None
+    finish: DateRun | None = None
 
 
 #: The painters stroke an outside label 0.42 em wide in the slide's ground (ADR-0543): this much
@@ -1980,6 +2068,14 @@ LABEL_HALO = 0.21
 #: the shape it names and at least this far from the ghost — twice that gap, and never under an
 #: em (:func:`place_label`).
 LABEL_GAP, GHOST_CLEAR = 3.0, 6.0
+#: The air an item's extent keeps BEYOND an outside date run that ends it (:func:`place_runs`).
+#: Two neighbours of a row stand 4 pt apart (:func:`take_row`) — one point more than a label
+#: stands from its own shape (:data:`LABEL_GAP`), so a label is always nearer its own shape
+#: than the next item's. A date stands :data:`DATE_GAP` from its bar: without this air the next
+#: item could stand 4 pt from a date whose own bar is 5 pt away, and the date would read as the
+#: neighbour's. With it the neighbour is 6 pt away — the same one point further than the date's
+#: own bar. ``0.0``: an item's extent is exactly what it draws (and that margin is gone).
+DATE_AIR = DATE_GAP - LABEL_GAP
 
 
 def place_label(
@@ -1997,6 +2093,8 @@ def place_label(
     own: tuple[float, float] | None = None,
     gap: tuple[float, float] | None = None,
     shaft: tuple[float, float] | None = None,
+    under: float | None = None,
+    inside: bool = True,
 ) -> LabelSpot:
     """Where ``label`` goes for a row occupying ``left..right`` of the chart ``chart`` — the
     FIRST of these that holds the whole of it (ADR-0545, D6):
@@ -2026,7 +2124,15 @@ def place_label(
 
     It is never clipped and never leaves the chart. ``extra_w`` is the width of a run that
     follows the label (a risk's impact), ``tag_w`` of a tag box after it, ``done_r`` the check's
-    radius (``0``: none)."""
+    radius (``0``: none). ``under`` is where a label on rows of its own (4) begins when that is
+    not the current shape's left end — a bar's own left end, when ``own`` reaches further left
+    than the bar because the bar's start date stands there (:func:`place_runs`).
+
+    ``inside=False`` never sets the label inside its bar — steps 0 and 3 are passed over, so it
+    goes beside the shape (1, 2, 2b) or on rows of its own (4): the one label of a bar whose
+    dates have no place at its ends, with the dates at the bar (:data:`DATE_RUNS`; the
+    operator's ruling of 2026-12-02: "put the start and finish next to the title one whichever
+    side works")."""
     x0, x1 = chart
     cl, cr = (left, right) if own is None else own
     lw = label_width(label, label_pt) + extra_w
@@ -2040,7 +2146,7 @@ def place_label(
     full_in = lw_in + (tag_w + 2 if tag_w else 0.0)
     chk = 2 * done_r + DONE_GAP if done_r else 0.0
     bar_w = bar[1] - bar[0] if bar is not None else 0.0
-    if inside_first and bar is not None and not done_r and full_in + 4 <= bar_w:
+    if inside and inside_first and bar is not None and not done_r and full_in + 4 <= bar_w:
         return LabelSpot("start", bar[0] + 2, left, right, True, None, bar[0] + 4 + lw_in, lw_in)
     if cr >= right - 1e-6 and right + LABEL_GAP + chk + full <= x1 + 1:
         lx = right + LABEL_GAP + chk
@@ -2077,7 +2183,7 @@ def place_label(
         else:
             lead = chk
             done_x = (bar[0] if bar is not None else cl) + 2 + done_r
-    if bar is not None and full_in + 4 + lead <= bar_w:
+    if inside and bar is not None and full_in + 4 + lead <= bar_w:
         lx = bar[0] + 2 + lead
         if shaft is None or lx + lw_in <= shaft[0] or lx >= shaft[1]:
             return LabelSpot("start", lx, ext0, ext1, True, done_x, lx + lw_in + 2, lw_in)
@@ -2105,10 +2211,207 @@ def place_label(
             tail = wrap_lines(lines[-1], max(room - extra_w, room * 0.25), measure) or [lines[-1]]
             lines = [*lines[:-1], *tail]
         width = max([*(measure(s) for s in lines[:-1]), measure(lines[-1]) + extra_w])
-    lx = max(x0 + 1, min(cl, x1 - 1 - width))  # under the CURRENT shape, not its ghost
+    # under the CURRENT shape, not its ghost
+    lx = max(x0 + 1, min(cl if under is None else under, x1 - 1 - width))
     return LabelSpot(
         "start", lx, ext0, ext1, False, done_x, tag_x, width, tuple(lines), (lx, lx + width)
     )
+
+
+def inside_width(text: str, pt: float) -> float:
+    """The width a DATE RUN set inside its bar is given: the widest of the faces a painter sets
+    an inside text in — a label's own and the bolder one of the two exporters and the Polaris²
+    pages ("the larger wins", as :func:`place_label` sizes an inside label)."""
+    return _em(text, INSIDE_FACES) * pt
+
+
+def name_air(name: str, date: DateRun, label_pt: float, *, tag_far: bool = False) -> float:
+    """The air a bar's NAME keeps beyond itself where it stands beyond its own OUTSIDE ``date``
+    (:func:`place_runs`; the D1 attack's F5, 2026-12-02) — so that, in every face a painter
+    sets them in, the name stands nearer its own date than any shape of another item.
+
+    A date's cell is sized in the WIDEST face (:data:`LABEL_FACES`: IBM Plex Sans for digits
+    and slashes), so in a narrower one (Helvetica in the PDF, Arial on a Polaris² page) its ink
+    ends SHORT of the cell — and the name, set :data:`LABEL_GAP` beyond the cell, stands that
+    much further from its date. The next item of the row stands 4 pt beyond the name's own
+    cell (:func:`take_row`), plus whatever the NAME's ink lacks of its cell in that face. The
+    name keeps the difference — the most it is in any of the faces, never below nothing — so
+    the next item is one point further than the name's own date everywhere, the margin a label
+    always had (4 against :data:`LABEL_GAP`). ``tag_far``: a tag ENDS the name's run (a tag
+    after a start-anchored name) — its box stands where the layout put it in every face, so
+    the name's own shortfall buys nothing there."""
+    air = 0.0
+    for face in LABEL_FACES:  # each width in em, cached (:func:`_em`), at the label's size
+        lacks = date.width - _em(date.text, (face,)) * label_pt
+        own = 0.0 if tag_far else (_em(name, LABEL_FACES) - _em(name, (face,))) * label_pt
+        air = max(air, lacks - own)
+    return air
+
+
+def place_runs(
+    name: str,
+    start: str,
+    finish: str,
+    bar: tuple[float, float],
+    chart: tuple[float, float],
+    label_pt: float,
+    *,
+    solid: bool = True,
+    left: float | None = None,
+    right: float | None = None,
+    extra_w: float = 0.0,
+    tag_w: float = 0.0,
+    done_r: float = 0.0,
+    inside_first: bool = False,
+    gap: tuple[float, float] | None = None,
+    shaft: tuple[float, float] | None = None,
+) -> LabelSpot | None:
+    """THE THREE RUNS OF A BAR (:data:`DATE_RUNS`; operator ruling of 2026-12-01) — its start
+    date at its left end, its finish date at its right end, and its ``name`` — or ``None``: the
+    item is drawn exactly as 2.2 drew it, ONE label carrying both dates (:func:`place_label`,
+    which the caller then calls with 2.2's own arguments). ``None`` is the answer whenever the
+    switch is off, and — all or nothing for an item — whenever a date has no place.
+
+    ``bar`` is the shape the dates stand at, ``left..right`` everything else the row holds for
+    the item (a compared row's PRIOR ghost and its move's connector; default: the bar alone),
+    ``start`` / ``finish`` the two dates as text.
+
+    EACH DATE, the first place that holds it:
+
+    1. BESIDE the bar — the start date end-anchored :data:`DATE_GAP` left of the bar's start,
+       the finish date :data:`DATE_GAP` right of its end — inside the chart, and by the three
+       rules :func:`place_label` already keeps for a label: that side only where the row ENDS
+       with this bar; where a ghost ends it instead, the free span between ghost and bar
+       (``gap`` — ``None`` when the move's connector would cross a text there),
+       ``max(GHOST_CLEAR, label_pt)`` clear of the ghost;
+    2. INSIDE the bar at that end, :data:`DATE_PAD` in — a ``solid`` bar only (a ghost is an
+       outline: nothing is set inside one), wide enough for what must be inside it
+       (:func:`inside_width`, :data:`DATE_SPLIT` between the two dates), and never ACROSS a
+       connector that runs too low (``shaft``).
+
+    THE NAME is then placed by :func:`place_label` itself — its order, its check, its tag, its
+    trailing run (``extra_w``, ``tag_w``, ``done_r``, ``inside_first`` are passed through): the
+    bar PLUS its outside dates is the shape it stands beside, the room the inside dates leave
+    is the bar it may stand inside, and on rows of its own it begins under the bar's own left
+    end. The check stays with the name (ADR-0526).
+
+    A complete bar's check and a tag have a last resort ON the bar; when either would stand on
+    a date the item is 2.2's too (``None``) — a date is never drawn under a mark of its own
+    item, and nothing is ever dropped.
+
+    THE EXTENT the row holds for the item (``ext0..ext1``) is everything it draws, and
+    :data:`DATE_AIR` beyond a date that ends it — so that the item packed next to it stands
+    further from that date than the date's own bar does — or, where the NAME ends it beyond a
+    date, :func:`name_air` beyond the name: the next item then stands further from the name
+    than the name's own date does, in every face a painter sets them in. Between a date and
+    the PRIOR ghost (``gap``) the name holds that ghost ``LABEL_GAP + 1 +`` its air off, where
+    that is more than ``max(GHOST_CLEAR, label_pt)``."""
+    if not DATE_RUNS:
+        return None
+    x0, x1 = chart
+    b0, b1 = bar
+    row_l = b0 if left is None else left
+    row_r = b1 if right is None else right
+    sw, fw = label_width(start, label_pt), label_width(finish, label_pt)
+    sw_in, fw_in = inside_width(start, label_pt), inside_width(finish, label_pt)
+    clear = max(GHOST_CLEAR, label_pt)
+    if b0 <= row_l + 1e-6:  # the row ends there with this bar
+        s_out = b0 - DATE_GAP - sw >= x0 - 1
+    else:  # a ghost or a connector stands there: only BETWEEN it and the bar
+        s_out = gap is not None and gap[1] <= b0 + 1e-6 and b0 - DATE_GAP - sw >= gap[0] + clear
+    if b1 >= row_r - 1e-6:
+        f_out = b1 + DATE_GAP + fw <= x1 + 1
+    else:
+        f_out = gap is not None and gap[0] >= b1 - 1e-6 and b1 + DATE_GAP + fw <= gap[1] - clear
+    if not (s_out and f_out):
+        if not solid:
+            return None
+        held = (0.0 if s_out else sw_in) + (0.0 if f_out else fw_in)
+        split = 0.0 if s_out or f_out else DATE_SPLIT
+        if 2 * DATE_PAD + held + split > b1 - b0:
+            return None
+        if shaft is not None:
+            if not (s_out or b0 + DATE_PAD + sw_in <= shaft[0] or b0 + DATE_PAD >= shaft[1]):
+                return None
+            if not (f_out or b1 - DATE_PAD <= shaft[0] or b1 - DATE_PAD - fw_in >= shaft[1]):
+                return None
+    s_run = (
+        DateRun(start, b0 - DATE_GAP, "end", False, sw)
+        if s_out
+        else DateRun(start, b0 + DATE_PAD, "start", True, sw_in)
+    )
+    f_run = (
+        DateRun(finish, b1 + DATE_GAP, "start", False, fw)
+        if f_out
+        else DateRun(finish, b1 - DATE_PAD, "end", True, fw_in)
+    )
+    # the name's shape: the bar and the dates beside it; its bar: the room the inside dates
+    # leave (place_label sets an inside label 2 pt in from each end of the bar it is given —
+    # DATE_PAD — so the name stands DATE_SPLIT from an inside date)
+    own = (s_run.span[0] if s_out else b0, f_run.span[1] if f_out else b1)
+    room: tuple[float, float] | None = None
+    if solid:
+        room = (
+            b0 if s_out else b0 + sw_in + DATE_SPLIT,
+            b1 if f_out else b1 - fw_in - DATE_SPLIT,
+        )
+    # a name that stands beyond an outside date keeps air beyond itself (name_air): what the
+    # date's ink lacks of its cell in a narrower face, less what the name's own ink lacks
+    if gap is not None:  # a date between ghost and bar leaves the name the rest of that span,
+        # its ghost held off the name one point further than the name's own date
+        if s_out and b0 > row_l + 1e-6:
+            air = name_air(name, s_run, label_pt)
+            gap = (gap[0] + max(0.0, LABEL_GAP + 1.0 + air - clear), own[0])
+        if f_out and b1 < row_r - 1e-6:
+            air = name_air(name, f_run, label_pt, tag_far=tag_w > 0)
+            gap = (own[1], gap[1] - max(0.0, LABEL_GAP + 1.0 + air - clear))
+    spot = place_label(
+        name,
+        min(row_l, own[0]),
+        max(row_r, own[1]),
+        room,
+        chart,
+        label_pt,
+        extra_w=extra_w,
+        tag_w=tag_w,
+        done_r=done_r,
+        inside_first=inside_first and solid,
+        own=own,
+        gap=gap,
+        shaft=shaft,
+        under=b0,
+    )
+    marks: list[tuple[float, float]] = []
+    if spot.below is None:  # the name (and a tag before an end-anchored one) on the bar's row
+        if spot.anchor == "end":
+            marks.append((spot.x - spot.width - (tag_w + 2 if tag_w else 0.0), spot.x))
+        else:
+            marks.append((spot.x, spot.x + spot.width))
+    if spot.done_x is not None:
+        marks.append((spot.done_x - done_r, spot.done_x + done_r))
+    if tag_w:
+        marks.append((spot.tag_x, spot.tag_x + tag_w))
+    for run in (s_run, f_run):
+        a, b = run.span
+        if any(min(b, m1) - max(a, m0) > 1e-6 for m0, m1 in marks):
+            return None
+    # a date that ENDS the item's extent (nothing of the item stands beyond it) keeps its air;
+    # a name that ends it BEYOND a date (its run — tag included — the last thing out there)
+    # keeps the name's (name_air)
+    full = spot.width + (tag_w + 2 if tag_w else 0.0)
+    beside = spot.below is None and not spot.inside
+    ends_left = beside and spot.anchor == "end" and spot.x <= own[0] + 1e-6
+    ends_right = beside and spot.anchor == "start" and spot.x >= own[1] - 1e-6
+    ext0, ext1 = spot.ext0, spot.ext1
+    if s_out and ext0 >= own[0] - 1e-6:
+        ext0 = own[0] - DATE_AIR
+    elif s_out and ends_left and ext0 >= spot.x - full - 1e-6:
+        ext0 -= name_air(name, s_run, label_pt)
+    if f_out and ext1 <= own[1] + 1e-6:
+        ext1 = own[1] + DATE_AIR
+    elif f_out and ends_right and ext1 <= spot.x + full + 1e-6:
+        ext1 += name_air(name, f_run, label_pt, tag_far=tag_w > 0)
+    return replace(spot, ext0=ext0, ext1=ext1, start=s_run, finish=f_run)
 
 
 def rows_below(lines: int, label_pt: float, row_h: float) -> int:
@@ -2407,6 +2710,74 @@ class Placed:
     label_y: float | None = None
     #: the row's Unique ID as its sheet prints it (``""``: none) — for a deck's alt-text record
     uid: str = ""
+    #: LODESTAR 2.4 (:data:`DATE_RUNS`, :data:`ADDED_2_4`) — a BAR's two DATE RUNS, drawn on its
+    #: own row, centred on ``y`` like a label there: ``start_label`` (``m/d/yy``) at ``start_x``,
+    #: ``start_anchor`` ``end`` when it runs LEFT of that x (beside the bar's start edge) and
+    #: ``start`` when it begins there (``start_inside``: inside the bar at its left end, set in
+    #: the bar's contrast colour); ``finish_*`` mirrors it at the bar's right end. ``label`` is
+    #: then the item's NAME alone. ``start_w`` / ``finish_w`` are the widths the layout reserved
+    #: for the two runs — a painter's cell for each, as ``label_w`` is the label's. The defaults
+    #: draw nothing: every milestone and risk, and a bar whose date has no place (it is then
+    #: drawn as 2.2 drew it — ``label`` carries both dates).
+    start_label: str = ""
+    start_x: float | None = None
+    start_anchor: str = ""
+    start_inside: bool = False
+    finish_label: str = ""
+    finish_x: float | None = None
+    finish_anchor: str = ""
+    finish_inside: bool = False
+    start_w: float = 0.0
+    finish_w: float = 0.0
+
+
+class _Dated(Protocol):
+    """What the two slides' placed items say of their date runs (:data:`ADDED_2_4`)."""
+
+    @property
+    def start_label(self) -> str: ...
+    @property
+    def start_x(self) -> float | None: ...
+    @property
+    def start_anchor(self) -> str: ...
+    @property
+    def start_w(self) -> float: ...
+    @property
+    def finish_label(self) -> str: ...
+    @property
+    def finish_x(self) -> float | None: ...
+    @property
+    def finish_anchor(self) -> str: ...
+    @property
+    def finish_w(self) -> float: ...
+
+
+def date_fields(spot: LabelSpot) -> dict[str, Any]:
+    """A placed row's two date runs as the layout fields of :data:`ADDED_2_4` — ``{}`` when it
+    draws none, so the fields keep their defaults."""
+    out: dict[str, Any] = {}
+    for side, run in (("start", spot.start), ("finish", spot.finish)):
+        if run is not None:
+            out[f"{side}_label"] = run.text
+            out[f"{side}_x"] = run.x
+            out[f"{side}_anchor"] = run.anchor
+            out[f"{side}_inside"] = run.inside
+            out[f"{side}_w"] = run.width
+    return out
+
+
+def date_spans(p: _Dated) -> list[tuple[float, float]]:
+    """The x-extent of each date run a placed item draws on its shape's row (none for a
+    milestone, a risk, and a bar drawn as 2.2 drew it) — what the data-date line is broken at
+    and a logic link's vertical leg passes behind, exactly as at a label."""
+    out: list[tuple[float, float]] = []
+    for text, x, anchor, w in (
+        (p.start_label, p.start_x, p.start_anchor, p.start_w),
+        (p.finish_label, p.finish_x, p.finish_anchor, p.finish_w),
+    ):
+        if text and x is not None:
+            out.append((x - w, x) if anchor == "end" else (x, x + w))
+    return out
 
 
 @dataclass(frozen=True)
@@ -2496,7 +2867,7 @@ class Layout:
     sub_pt: float = SUB_PT
     subtitle_lines: list[str] = field(default_factory=list)
     #: the y-spans ``(y0, y1)`` where the data-date line is NOT drawn: it is broken wherever it
-    #: would cross a label, a tag or a timescale label (:func:`line_gaps`)
+    #: would cross a label, a bar's date run, a tag or a timescale label (:func:`line_gaps`)
     today_gaps: list[tuple[float, float]] = field(default_factory=list)
     #: the rows this slide could not hold at the smallest sizes, each named
     #: (``swimlane · item (dates, row N)``) — the LAST rows of the sheet (:func:`capacity_prefix`);
@@ -2506,6 +2877,11 @@ class Layout:
     #: (:data:`LEGEND_CHIPS_YIELD`, :func:`legend_chips_note`) — also among ``notes``; ``""``
     #: when the legend carries them
     legend_note: str = ""
+    #: LODESTAR 2.4 (:data:`ADDED_2_4_SLIDE`, flag G20) — whether this slide was laid out with
+    #: its dates at the bar (:data:`DATE_RUNS`): a painter sets a NAME inside its bar in the
+    #: bar's contrast ink only when it is, and paints 2.2's slide when it is not. The default
+    #: says what 2.2's slide said: nothing.
+    date_runs: bool = False
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -2744,7 +3120,16 @@ def build_layout(
     the notes and the subtitle: the risks first, then the items from the end of the sheet) —
     after the legend has given up its swimlane colour chips, when it is they that cost a row
     (``legend_note``; :func:`settle_capacity`, the one decision both slides share). A year
-    label stands clear of the data-date marker (``years[].label_x``, :func:`year_labels`)."""
+    label stands clear of the data-date marker (``years[].label_x``, :func:`year_labels`).
+
+    DATES AT THE BAR (:data:`DATE_RUNS`, LODESTAR 2.4): an activity's start date stands at its
+    bar's left end and its finish date at the right end — beside the bar, or inside it where the
+    chart has no room beside — and its label is its name alone (:func:`place_runs`; the
+    ``start_*`` / ``finish_*`` fields of :class:`Placed`). They are part of the item's extent
+    when the rows are packed, the data-date line is broken at them, and a link's shaft passes
+    under them. A milestone, a risk and a bar with no place for a date keep ONE label carrying
+    the dates — such a bar's beside it or on a line of its own, never inside it (the operator's
+    ruling of 2026-12-02). The slide says which it is (``date_runs``)."""
     if not items and not risks:
         raise ValueError("nothing to lay out")
     all_items = keyed(items)
@@ -2853,8 +3238,9 @@ def build_layout(
             lane_items: list[OnePagerItem], label_pt: float, row_h: float, x0: float
         ) -> tuple[list[_Row], int]:
             """First-fit rows: an item takes the first row whose last extent ends before its
-            own (bar or diamond PLUS its label) begins; the label goes where
-            :func:`place_label` puts it."""
+            own (bar or diamond PLUS its label, and a bar's two date runs) begins; the label
+            goes where :func:`place_label` puts it, a bar's dates and name where
+            :func:`place_runs` does."""
             out: list[_Row] = []
             row_end: list[float] = []
             label_rows: set[int] = set()
@@ -2885,18 +3271,41 @@ def build_layout(
                     left, right = xs, xe
                     bar = (xs, xe)
                 done = it.complete is True
-                spot = place_label(
-                    label,
-                    left,
-                    right,
-                    bar,
-                    (x0, x1),
-                    label_pt,
-                    extra_w=extra_w,
-                    done_r=done_r if done else 0.0,
-                    # a complete item's label stays outside where it can (its check beside it)
-                    inside_first=bar is not None and not done and bar_h >= label_pt,
-                )
+                check_r = done_r if done else 0.0
+                # a complete item's label stays outside where it can (its check beside it)
+                inside_first = bar is not None and not done and bar_h >= label_pt
+                # a BAR draws its dates at its two ends and its name apart (DATE_RUNS) ...
+                spot: LabelSpot | None = None
+                if bar is not None:
+                    name = slide_label(it.name, it.start, it.finish, runs=True)
+                    spot = place_runs(
+                        name,
+                        mdy(it.start),
+                        mdy(it.finish),
+                        bar,
+                        (x0, x1),
+                        label_pt,
+                        done_r=check_r,
+                        inside_first=inside_first,
+                    )
+                    if spot is not None:
+                        label = name
+                # ... every other item ONE label, as 2.2 drew it: a milestone, a risk, a bar
+                # with no place for a date, and every bar with the switch off. A BAR whose
+                # dates have no place keeps that label beside it, never inside it (ruling 5)
+                if spot is None:
+                    spot = place_label(
+                        label,
+                        left,
+                        right,
+                        bar,
+                        (x0, x1),
+                        label_pt,
+                        extra_w=extra_w,
+                        done_r=check_r,
+                        inside_first=inside_first,
+                        inside=not (DATE_RUNS and bar is not None),
+                    )
                 row = take_row(row_end, label_rows, spot, label_pt, row_h)
                 end = xs if it.milestone else xe
                 out.append(_Row(it, row, xs, end, spot, label, impact, done_r))
@@ -3007,6 +3416,7 @@ def build_layout(
                         lines=list(spot.lines),
                         label_y=cy + drop if spot.below is not None else cy,
                         uid="" if risky else it.uid,
+                        **date_fields(spot),
                     )
                 )
             y += h + LANE_GAP
@@ -3042,6 +3452,10 @@ def build_layout(
                 label_pt,
             )
             for p in placed
+        ]
+        # ... and a bar's two date runs, each a one-line text on the bar's own row
+        boxes += [
+            label_box("start", a, b - a, p.y, 1, label_pt) for p in placed for a, b in date_spans(p)
         ]
         gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
         # the legend: symbols first, then one chip per swimlane — none when the chips gave way
@@ -3099,6 +3513,7 @@ def build_layout(
             today_gaps=gaps,
             left_off=gone,
             legend_note=legend_note,
+            date_runs=DATE_RUNS,
         )
 
     return settle_capacity(total, scene, draw)
@@ -3185,7 +3600,9 @@ def _logic(
     its shape's two edges (a milestone's centre ± half its OWN diamond, as both painters draw
     it) at its centre line, and its true dates — and one obstacle per item, the extent of its
     shape and of its label, which a vertical leg passes BEHIND (the column it takes is the one
-    behind the fewest)."""
+    behind the fewest). A bar's two date runs (:data:`DATE_RUNS`) are names on its own row
+    like its label: a leg passes behind them, a head and a type tag are drawn over them, and no
+    link moves one (ADR-0543)."""
     if not links:
         return [], []
     anchors: dict[str, Anchor] = {}
@@ -3199,13 +3616,14 @@ def _logic(
             if p.label_anchor == "end"
             else (p.label_x, p.label_x + p.label_w)
         )
+        dates = tuple(date_spans(p))
         if p.lines and p.label_y is not None:  # a label on rows of its own: a name on THEM
-            obstacles.append(Obstacle(p.key, p.y, left, right, ()))
+            obstacles.append(Obstacle(p.key, p.y, left, right, dates))
             for j in range(len(p.lines)):
                 at = p.label_y + j * LABEL_PITCH * label_pt
                 obstacles.append(Obstacle(p.key, at, math.inf, -math.inf, (name,)))
         else:
-            obstacles.append(Obstacle(p.key, p.y, left, right, (name,)))
+            obstacles.append(Obstacle(p.key, p.y, left, right, (name, *dates)))
         it = by_key.get(p.key)
         if it is not None and p.key not in anchors:
             anchors[p.key] = Anchor(left, right, p.y, it.start, it.finish)

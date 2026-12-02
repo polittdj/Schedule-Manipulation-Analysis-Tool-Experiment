@@ -76,6 +76,59 @@ swimlane it writes the dated caption, a hair above the legend's rule:
   entry is a vertical stroke 8 pt tall — taller than the 6-pt chips, and the only one that
   reaches above the rule — and is modelled as that, not as a chip.
 
+THE DATE RUNS OF A BAR (LODESTAR 2.4, D1 — the operator's ruling of 2026-12-01: "The task name
+can go either on the right or the left of bar but the start day for a task should always be to
+the left and the finish to the right of the bar, or inside the bar extents if necessary"). A
+bar's label was ONE string, ``Name (m/d/yy - m/d/yy)`` with an en dash; a layout may now emit
+the two dates as RUNS of their own (``start_label`` ... ``finish_inside``, under the fields
+below) and the name alone as the label. Each run is modelled as a text OF ITS ITEM — role
+``start-date`` / ``finish-date`` (:data:`DATE_ROLES`), one line at the label's size, centred on
+the item's own row — and held to these rules (:data:`DATE_FAULT_KINDS`), written from the ruling
+and the build contract and NOT from the layout that emits the runs (another hand wrote that):
+
+* WHOSE BAR. A run belongs to a BAR: the item's CURRENT bar — or, for a row the slide draws
+  only where it WAS and that has no current dates (a REMOVED row), its ghost bar, with the
+  PRIOR dates its label has always stated. A milestone, a risk, and a row whose current side
+  is not on the slide (beyond a date window's edge) have no bar of their own: a run on one is
+  ``date_run_without_bar``.
+* ALL OR NOTHING, AND ONCE. A bar carries both runs or neither (``date_runs_not_both``); a
+  run's text is its item's own date as the slide writes one, ``m/d/yy`` (``date_run_wrong_date``
+  — also when the item carries no date to hold it to); and the dates are written exactly once
+  (``dates_not_once``): with the runs the label carries no date of its own beyond the item's
+  name, without them it is the old label and ends ``(start - finish)`` — or ``(date)`` alone
+  for a bar whose two dates are one day, as the old label writes a single day.
+* WHERE. An OUTSIDE start run is end-anchored :data:`DATE_GAP` left of its bar's start edge,
+  an outside finish run start-anchored that far right of its end (``date_run_not_beside_bar``);
+  an INSIDE start run is start-anchored :data:`DATE_INSET` inside the bar's left end, an inside
+  finish run end-anchored that far inside its right end, and neither passes the bar's other end
+  (``date_run_outside_bar``); two runs inside ONE bar stand :data:`DATE_APART` apart, or they
+  read as one string (``date_runs_too_close``); and no run leaves the chart area
+  (``date_run_outside_chart``; the layout's ``x0`` / ``x1``, :data:`CHART_SLACK` of overhang).
+  The anchor is part of the rule: every painter sets the run from that point, in its own face.
+  "Passes" and "leaves" are judged to where the run ends in the WIDEST face a painter sets it
+  in (:data:`LABEL_FACES` outside a bar, :data:`INSIDE_FACES` inside one), as a label's rows are.
+* ON NOTHING. A run's ink on any other text is ``date_run_on_text`` — another item's label,
+  run or tag, its own label, a swimlane name, a timescale label, the legend — and on any shape
+  but the bar it is set inside ``date_run_on_glyph`` (another item's shape, ghost, check or
+  connector, a legend symbol, its OWN check). Link shafts under it, heads and type tags over
+  it are reported exactly as for a label (flag F5), and the data-date line through one needs a
+  gap like a label's (``today_line_on_label``).
+* WHOSE DATE (the review of 2026-12-01, applied to a run). A date beside a bar is read as that
+  bar's. So an outside run never lies across its row's PRIOR ghost, never stands nearer that
+  ghost than its own bar, and no run lies under the move's connector (``date_run_by_ghost``;
+  a run INSIDE its own solid bar is over a ghost that bar already covers, which is no fault).
+  And of the shapes at an outside run's height the nearest is its own bar
+  (``date_run_nearer_other_shape``; :data:`DATE_NEARER_OTHER_SHAPE_IS_FAULT` demotes it to the
+  advisory ``date_run_near_other_shape``). The contract names "beside its OWN shape" and gives
+  no number for this one: it is ``label_not_by_own_shape``'s standard, taken for a run.
+* THE NAME, once its dates stand beside the bar, is placed "with the bar plus its outside
+  dates as the shape" (the contract): for ``label_not_by_own_shape`` an item's own date runs
+  are part of what its label stands beside, or under (a run set inside the bar lies within it
+  and adds nothing). Without runs that rule is unchanged.
+
+An item that carries NO run and no dates (a slide built by hand before these fields) is judged
+exactly as it was; so is every rule above on a layout whose items carry no run.
+
 FIELDS THE LAYOUT MAY ADD (read with today's behaviour as the default, so the oracle judges the
 tree before and after the layout stage):
 
@@ -96,10 +149,17 @@ tree before and after the layout stage):
 ``left_off``
     the rows the slide could not draw at the emergency floor, each named. An item the caller
     expected (:class:`Expect`) is a fault when it is neither drawn nor named there.
+``items[].start_label`` / ``start_x`` / ``start_anchor`` / ``start_inside`` and
+``finish_label`` / ``finish_x`` / ``finish_anchor`` / ``finish_inside``
+    a bar's two DATE RUNS (LODESTAR 2.4): the text (``""``: no run), the x its anchor
+    (``"start"`` | ``"end"``) holds, and whether it is set inside the bar. Absent: no run. The
+    item's own dates are read from ``start`` / ``finish`` (a Timeline item) or ``current_start``
+    / ``current_finish`` / ``prior_start`` / ``prior_finish`` (a Compare item), ISO or ``None``.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -167,6 +227,53 @@ UNDER_AIR = 4.0
 #: operator's sentence ("information ... overlap other information") does not stop at them, and
 #: a gap in ``today_gaps`` settles either. ``False`` demotes it to the advisory report.
 TODAY_LINE_ON_HEADER_IS_FAULT = True
+#: A shape of ANOTHER item nearer an outside date run than the run's own bar is a fault
+#: (``date_run_nearer_other_shape``) — the standard ``label_not_by_own_shape`` sets for a label,
+#: taken for a run; the build contract says "beside its OWN shape" and names no number for it.
+#: ``False`` demotes it to the advisory ``date_run_near_other_shape``.
+DATE_NEARER_OTHER_SHAPE_IS_FAULT = True
+
+# ── the date runs of a bar (LODESTAR 2.4, D1: the operator's ruling of 2026-12-01) ────────────
+
+#: The two runs' roles: ``("start-date", n)`` is the n-th start run in painter order — the
+#: items' order, at most one a bar — and a painter's role map names its class for each.
+START_ROLE, FINISH_ROLE = "start-date", "finish-date"
+DATE_ROLES: tuple[str, ...] = (START_ROLE, FINISH_ROLE)
+#: An OUTSIDE run's distance from its own bar's edge (the contract's flag G3: a logic link's
+#: 4.2-pt head fits in the gap, 0.8 pt clear of the date).
+DATE_GAP = 5.0
+#: An INSIDE run's distance inside its own bar's end, and the least two runs inside ONE bar
+#: stand apart (the contract's "2-pt pads, 4 pt between two inside runs").
+DATE_INSET, DATE_APART = 2.0, 4.0
+#: The tolerance those three distances are held to, in points: float dust and a renderer's own
+#: rounding (LibreOffice sets a deck in 1/100 mm, 0.028 pt) — a fiftieth of the gap, and an
+#: eighth of the 0.8 pt by which that gap clears a link's head.
+DATE_TOL = 0.1
+#: How far past the chart's own edge a run may reach (the contract's ``>= x0 - 1`` and
+#: ``<= x1 + 1``, the margin a label has always been placed with).
+CHART_SLACK = 1.0
+#: The faces a text set INSIDE a bar is painted in: IBM Plex Sans 400 (LODESTAR's inside label
+#: keeps its weight: ``.lss-label.is-in`` changes the fill only) and Helvetica-Bold (the PDF;
+#: the deck sets it bold too). Outside a bar: :data:`LABEL_FACES`. A date is digits and
+#: slashes, which Plex sets wider than either Helvetica (0.600 and 0.383 em against 0.556 and
+#: 0.278) — the widest face is asked all the same, never assumed.
+INSIDE_FACES = (om.SANS_400, om.HELVETICA_BOLD)
+
+#: What a date run is held to (the module docstring, "THE DATE RUNS OF A BAR").
+DATE_FAULT_KINDS: tuple[str, ...] = (
+    "date_run_without_bar",  # a milestone, a risk or a row with no bar on the slide carries a run
+    "date_runs_not_both",  # a bar carries exactly one of its two runs
+    "date_run_wrong_date",  # a run's text is not its item's own date as m/d/yy
+    "dates_not_once",  # runs AND a label that still carries the dates, or neither
+    "date_run_not_beside_bar",  # an outside run not end-/start-anchored DATE_GAP from its bar
+    "date_run_outside_bar",  # an inside run not at its bar's own end, or passing the other end
+    "date_runs_too_close",  # two runs inside one bar less than DATE_APART apart
+    "date_run_outside_chart",  # a run's ink leaves the chart area
+    "date_run_on_text",  # a run's ink on another text (a link's type tag is an advisory)
+    "date_run_on_glyph",  # a run's ink on a shape that is not the bar it is set inside
+    "date_run_by_ghost",  # a run across or nearer its PRIOR ghost, or under the move's connector
+    "date_run_nearer_other_shape",  # another item's shape nearer an outside run than its own bar
+)
 
 FAULT_KINDS: tuple[str, ...] = (
     "off_slide",  # a text's ink box leaves the slide
@@ -195,6 +302,7 @@ FAULT_KINDS: tuple[str, ...] = (
     "label_far_under_shape",  # a label on rows of its own begins far under its shape's row
     "marker_on_text",  # the data-date marker's triangle lies on a text (a year label)
     "caption_on_legend",  # the data-date caption lies on the legend's rule or on a legend symbol
+    *DATE_FAULT_KINDS,  # a bar's two date runs (LODESTAR 2.4)
 )
 ADVISORY_KINDS: tuple[str, ...] = (
     "link_shaft_on_text",  # F5: a logic link's shaft passes behind a text
@@ -207,6 +315,7 @@ ADVISORY_KINDS: tuple[str, ...] = (
     "label_on_own_glyph",  # an outside label touches its own ghost, connector, check or shape
     "inside_overflow",  # a label flagged ``inside`` is wider than its own bar
     "reserve_short",  # the layout reserved less width than the text's ink (label_w, badge_w, w)
+    "date_run_near_other_shape",  # only when DATE_NEARER_OTHER_SHAPE_IS_FAULT is off
 )
 
 
@@ -265,6 +374,36 @@ class Expect:
     title: str = ""
 
 
+@dataclass(frozen=True)
+class DateRun:
+    """One date run AS THE LAYOUT EMITS IT: its role, its text, the x its ``anchor`` holds
+    (``None``: the layout gave it none) and whether it is set inside the bar. Its BOX is the
+    text of that role and owner in :attr:`Scene.texts` — the model's, or a painter's measured."""
+
+    role: str
+    text: str
+    x: float | None
+    anchor: str
+    inside: bool
+
+
+@dataclass(frozen=True)
+class Dated:
+    """What the date-run rules judge of one item: ``bar``, the x-extent of the bar its runs
+    belong to (``None``: it has none, and ``what`` says why); its own dates as the slide writes
+    them (``None``: the layout carries none); its label as emitted; and its runs."""
+
+    owner: str
+    name: str
+    label: str
+    #: ``"bar"``, ``"ghost bar"`` (a REMOVED row's — its only shape), or the reason for no bar
+    what: str
+    bar: tuple[float, float] | None
+    start: str | None
+    finish: str | None
+    runs: tuple[DateRun, ...] = ()
+
+
 @dataclass
 class Scene:
     """A slide as boxes: what :func:`faults` judges. Build one with :func:`scene`; a proof from
@@ -310,6 +449,10 @@ class Scene:
     #: every string the layout emitted, with where: the ellipsis rule reads these
     strings: list[tuple[str, str]] = field(default_factory=list)
     operator_strings: list[str] = field(default_factory=list)
+    #: the chart area's x-extent (the layout's ``x0`` / ``x1``): what a date run stays inside
+    chart: tuple[float, float] = (float("-inf"), float("inf"))
+    #: per item, in the items' order: what the date-run rules judge
+    dated: list[Dated] = field(default_factory=list)
 
 
 # ── reading a layout (the dataclass or its JSON) ──────────────────────────────────────────────
@@ -331,6 +474,58 @@ def _num(obj: Any, name: str, default: float) -> float:
 
 def _ink(baseline: float, pt: float) -> tuple[float, float]:
     return baseline - ASCENT * pt, baseline + DESCENT * pt
+
+
+def _mdy(iso: Any) -> str | None:
+    """An ISO date as the slide writes one — ``9/1/26``: the month and the day unpadded, a
+    two-digit year (ADR-0545, D4) — or ``None`` for anything that is not a date."""
+    try:
+        day = dt.date.fromisoformat(str(iso))
+    except ValueError:
+        return None
+    return f"{day.month}/{day.day}/{day.year % 100:02d}"
+
+
+#: A Compare item carries its dates by side; a Timeline item carries ``start`` / ``finish``.
+_COMPARE_DATES = ("current_start", "current_finish", "prior_start", "prior_finish")
+
+
+def _dates_of(p: Any) -> tuple[tuple[Any, Any], tuple[Any, Any]]:
+    """An item's CURRENT and PRIOR ``(start, finish)`` as the layout carries them."""
+    if any(_get(p, key, _ABSENT) is not _ABSENT for key in _COMPARE_DATES):
+        current = (_get(p, "current_start"), _get(p, "current_finish"))
+        return current, (_get(p, "prior_start"), _get(p, "prior_finish"))
+    return (_get(p, "start"), _get(p, "finish")), (None, None)
+
+
+def _dated(
+    p: Any,
+    owner: str,
+    name: str,
+    label: str,
+    bar: tuple[float, float] | None,
+    runs: tuple[DateRun, ...],
+) -> Dated:
+    """Which bar an item's date runs belong to and the dates they must read (the module
+    docstring, WHOSE BAR). ``bar`` is the item's CURRENT bar as drawn, ``None`` when its
+    current shape is a diamond, a triangle or not on the slide."""
+    current, prior = _dates_of(p)
+    what, own, dates = "a row whose current side is not on the slide", None, (None, None)
+    gx0 = _get(p, "ghost_x0")
+    if _get(p, "kind", "item") == "risk":
+        what = "a risk"
+    elif _get(p, "x0") is not None:
+        what = "a milestone"
+        if bar is not None:
+            what, own, dates = "bar", bar, current
+    elif gx0 is not None and _get(p, "arrow_x0") is None:
+        # where it WAS is all the slide draws of it, and no connector says where it went
+        if _get(p, "ghost_milestone"):
+            what = "a milestone"
+        elif current[1] is None:  # a REMOVED row: its ghost is its bar, its dates the prior's
+            gx1 = _num(p, "ghost_x1", float(gx0))
+            what, own, dates = "ghost bar", (min(gx0, gx1), max(gx0, gx1)), prior
+    return Dated(owner, name, label, what, own, _mdy(dates[0]), _mdy(dates[1]), runs)
 
 
 class _Builder:
@@ -401,6 +596,7 @@ def scene(
     bar_h, ms = _num(lay, "bar_h", 0.0), _num(lay, "ms", 0.0)
     year_y0, mon_y1 = _num(lay, "year_y0", 0.0), _num(lay, "mon_y1", 0.0)
     lanes_y1 = _num(lay, "lanes_y1", 0.0)
+    sc.chart = (_num(lay, "x0", 0.0), _num(lay, "x1", sc.w))
     sc.legend_y0 = _num(lay, "legend_y0", sc.h)
     title, subtitle = str(_get(lay, "title", "") or ""), str(_get(lay, "subtitle", "") or "")
     sc.operator_strings += [
@@ -555,6 +751,20 @@ def scene(
             )
             if box is not None:
                 sc.reserves.append((f"{owner} badge_w", bw - 2 * BADGE_PAD, box))
+        # a bar's two date runs (LODESTAR 2.4): one line each, at the label's size, centred on
+        # the item's OWN row (never on a label's own rows), set from the x its anchor holds
+        runs: list[DateRun] = []
+        for role, key in ((START_ROLE, "start"), (FINISH_ROLE, "finish")):
+            text = str(_get(p, f"{key}_label", "") or "")
+            if not text:
+                continue
+            rx, how = _get(p, f"{key}_x"), str(_get(p, f"{key}_anchor", "") or "")
+            if rx is not None:
+                base = y + BASELINE_F * pt
+                b.text(role, text, float(rx), base, pt, om.SANS_400, owner, anchor=how)
+            set_in = bool(_get(p, f"{key}_inside"))
+            runs.append(DateRun(role, text, None if rx is None else float(rx), how, set_in))
+        sc.dated.append(_dated(p, owner, name, label, bar, tuple(runs)))
 
     # ── the logic links (reported, never failed: flag F5) ──
     for i, ln in enumerate(_get(lay, "links", ()) or ()):
@@ -745,6 +955,10 @@ def _sweep(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
                 if tags:
                     other = c if a.role == "tag" else a
                     notes.append(Fault("link_tag_on_text", tags[0].owner, _show(other)))
+                elif a.role in DATE_ROLES or c.role in DATE_ROLES:
+                    run, other = (a, c) if a.role in DATE_ROLES else (c, a)
+                    detail = f"{_show(run)} | {_show(other)}"
+                    out.append(Fault("date_run_on_text", run.owner, detail))
                 else:
                     out.append(Fault("text_on_text", a.owner, f"{_show(a)} | {_show(c)}"))
                 continue
@@ -771,6 +985,12 @@ def _sweep(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
                 out.append(
                     Fault("caption_on_legend", text.owner, f"{_show(text)} on {what} ({span})")
                 )
+            elif text.role in DATE_ROLES:
+                # its own bar, PRIOR ghost and connector are the date rules' (_date_faults)
+                if text.owner != shape.owner:
+                    out.append(Fault("date_run_on_glyph", text.owner, detail))
+                elif shape.kind == "check":
+                    out.append(Fault("date_run_on_glyph", text.owner, f"{detail} (its own)"))
             elif text.owner != shape.owner:
                 out.append(Fault("label_on_glyph", text.owner, detail))
             elif not (shape.kind == "bar" and text.owner in inside_of):
@@ -869,7 +1089,7 @@ def _today_faults(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
         detail = f"line x {x:.1f} through {_show(t)}"
         if t.role == "tag":
             notes.append(Fault("today_line_on_link_tag", t.owner, detail))
-        elif t.role in ("label", "badge"):
+        elif t.role in ("label", "badge", *DATE_ROLES):  # a date run breaks it as a label does
             out.append(Fault("today_line_on_label", t.owner, detail))
         elif TODAY_LINE_ON_HEADER_IS_FAULT:
             out.append(Fault("today_line_on_text", t.owner, detail))
@@ -903,6 +1123,13 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
     of: dict[str, list[Glyph]] = {}
     for g in shapes:
         of.setdefault(g.owner, []).append(g)
+    # an item's own date runs are part of what its name stands beside, or under: "the bar plus
+    # its outside dates as the shape" (LODESTAR 2.4, D1 — a run set INSIDE the bar lies within
+    # it and adds nothing to it). No run: the rule as it was
+    dates: dict[str, list[Glyph]] = {}
+    for t in sc.texts:
+        if t.role in DATE_ROLES:
+            dates.setdefault(t.owner, []).append(Glyph("date run", t.owner, *_rect(t)))
     for owner, boxes in lines.items():
         if owner in inside:
             continue
@@ -916,13 +1143,14 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
         body = body or ghosts  # a REMOVED row: its ghost is its shape
         if not body:
             continue
+        beside = dates.get(owner, [])
         if owner in own_rows:
             x0 = min(t.x0 for t in boxes)
             x1 = max(
                 max(t.x1, *(t.x0 + om.text_width(t.text, t.pt, face) for face in LABEL_FACES))
                 for t in boxes
             )
-            off = min(_gap(x0, x1, g.x0, g.x1) for g in body)
+            off = min(_gap(x0, x1, g.x0, g.x1) for g in (*body, *beside))
             if off > EPS:
                 span = f"x {x0:.1f}..{x1:.1f}"
                 at = ", ".join(f"{g.kind} x {g.x0:.1f}..{g.x1:.1f}" for g in body)
@@ -961,7 +1189,7 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
             and min(y1, g.y1) - max(y0, g.y0) > EPS
         ]
         at = body if body[0].kind == "connector end" else [g for g in level if g in body]
-        near = min((_gap(x0, x1, g.x0, g.x1) for g in at), default=None)
+        near = min((_gap(x0, x1, g.x0, g.x1) for g in (*at, *beside)), default=None)
         others = [(_gap(x0, x1, g.x0, g.x1), g) for g in level if g not in body]
         if near is None or not others:
             continue
@@ -976,6 +1204,132 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
                     f"{detail} (x {g.x0:.1f}..{g.x1:.1f}) and {near:.1f} pt from its own shape",
                 )
             )
+
+
+def _widest(t: Box, anchor: str, faces: Sequence[str]) -> tuple[float, float]:
+    """The x-extent of a run's ink in the WIDEST face a painter sets it in: its box, grown away
+    from the point it is anchored at (an ``end``-anchored run grows to the left)."""
+    width = max(t.x1 - t.x0, *(om.text_width(t.text, t.pt, face) for face in faces))
+    return (t.x1 - width, t.x1) if anchor == "end" else (t.x0, t.x0 + width)
+
+
+def _date_faults(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
+    """A bar's two date runs (the module docstring, THE DATE RUNS OF A BAR) — everything but a
+    run's ink on other ink, which :func:`_sweep` names with every other overlap."""
+    boxes = {(t.owner, t.role): t for t in sc.texts if t.role in DATE_ROLES}
+    shapes = [g for g in sc.glyphs if g.owner.startswith("item:")]
+    for d in sc.dated:
+        if d.bar is None:
+            for r in d.runs:
+                detail = f"{d.name!r} is {d.what} and carries the {r.role} run {r.text!r}"
+                out.append(Fault("date_run_without_bar", d.owner, detail))
+            continue
+        # ── all or nothing; the item's own dates; written once ──
+        if len(d.runs) == 1:
+            lacks = FINISH_ROLE if d.runs[0].role == START_ROLE else START_ROLE
+            detail = f"{d.name!r} carries its {d.runs[0].role} run {d.runs[0].text!r}, no {lacks}"
+            out.append(Fault("date_runs_not_both", d.owner, detail))
+        for r in d.runs:
+            want = d.start if r.role == START_ROLE else d.finish
+            if r.text != want:
+                why = "the item carries no date to hold it to" if want is None else f"not {want!r}"
+                detail = f"{d.name!r}: its {r.role} run reads {r.text!r}, {why}"
+                out.append(Fault("date_run_wrong_date", d.owner, detail))
+        label, name = " ".join(d.label.split()), " ".join(d.name.split())
+        if len(d.runs) == 2:
+            rest = label.replace(name, "", 1) if name else label
+            twice = [v for v in dict.fromkeys((d.start, d.finish)) if v and v in rest]
+            if twice:
+                detail = f"{d.label!r} still carries {', '.join(twice)} beside its date runs"
+                out.append(Fault("dates_not_once", d.owner, detail))
+        elif not d.runs and d.start and d.finish:
+            ends = [f"({d.start} \u2013 {d.finish})"]
+            if d.start == d.finish:
+                ends.append(f"({d.finish})")
+            if not label.endswith(tuple(ends)):
+                detail = f"a {d.what} with no date runs, and {d.label!r} does not end {ends[0]!r}"
+                out.append(Fault("dates_not_once", d.owner, detail))
+        # ── where each run stands ──
+        for r in d.runs:
+            start = r.role == START_ROLE
+            kind = "date_run_outside_bar" if r.inside else "date_run_not_beside_bar"
+            if r.x is None:
+                detail = f"the {r.role} run {r.text!r} of {d.name!r} has no x"
+                out.append(Fault(kind, d.owner, detail))
+                continue
+            t = boxes.get((d.owner, r.role))
+            if t is None:  # a painter did not draw it: the painter's own proof names that
+                continue
+            edge, side = (d.bar[0], "left") if start else (d.bar[1], "right")
+            said = []
+            if r.inside:
+                want = "start" if start else "end"
+                inset = t.x0 - edge if start else edge - t.x1
+                if abs(inset - DATE_INSET) > DATE_TOL:
+                    said.append(f"{inset:.2f} pt inside its {side} end, not {DATE_INSET:g}")
+                lo, hi = _widest(t, r.anchor, INSIDE_FACES)
+                if lo < d.bar[0] - EPS or hi > d.bar[1] + EPS:
+                    said.append(f"its ink x {lo:.1f}..{hi:.1f} passes the bar's other end")
+            else:
+                want = "end" if start else "start"
+                gap = edge - t.x1 if start else t.x0 - edge
+                if abs(gap - DATE_GAP) > DATE_TOL:
+                    said.append(f"{gap:.2f} pt {side} of it, not {DATE_GAP:g}")
+                lo, hi = _widest(t, r.anchor, LABEL_FACES)
+            if r.anchor != want:
+                said.append(f"anchored {r.anchor!r}, not {want!r}")
+            bar = f"its {d.what} x {d.bar[0]:.1f}..{d.bar[1]:.1f}"
+            if said:
+                out.append(Fault(kind, d.owner, f"{_show(t)}, {bar}: {'; '.join(said)}"))
+            x0, x1 = sc.chart
+            if lo < x0 - CHART_SLACK - EPS or hi > x1 + CHART_SLACK + EPS:
+                detail = f"{_show(t)}: its ink x {lo:.1f}..{hi:.1f}, the chart {x0:.1f}..{x1:.1f}"
+                out.append(Fault("date_run_outside_chart", d.owner, detail))
+            # ── whose date: the move's connector, the PRIOR ghost, another item's shape ──
+            if any(g.owner == d.owner and g.kind == "connector" and _on(t, g) for g in shapes):
+                detail = f"{_show(t)} lies under the move's connector"
+                out.append(Fault("date_run_by_ghost", d.owner, detail))
+            if r.inside:
+                continue  # in its own solid bar: beside nothing, and over no ghost that shows
+            near = _gap(t.x0, t.x1, *d.bar)
+            other: tuple[float, Glyph] | None = None
+            for g in shapes:
+                if min(t.y1, g.y1) - max(t.y0, g.y0) <= EPS:
+                    continue  # not at the run's height
+                dist = _gap(t.x0, t.x1, g.x0, g.x1)
+                if g.owner == d.owner:
+                    if g.kind != "ghost" or d.what != "bar":
+                        continue  # its own bar (a REMOVED row's ghost IS its bar), its check
+                    was = f"its PRIOR ghost (x {g.x0:.1f}..{g.x1:.1f})"
+                    if _on(t, g):
+                        detail = f"{_show(t)} lies across {was}"
+                        out.append(Fault("date_run_by_ghost", d.owner, detail))
+                    elif dist < near - EPS:
+                        detail = f"{_show(t)} is {dist:.1f} pt from {was}"
+                        detail += f" and {near:.1f} pt from its own bar"
+                        out.append(Fault("date_run_by_ghost", d.owner, detail))
+                elif g.kind in (*ITEM_KINDS, "ghost", "check") and not _on(t, g):
+                    if dist < near - EPS and (other is None or dist < other[0]):
+                        other = (dist, g)
+            if other is not None:
+                dist, g = other
+                detail = f"{_show(t)} is {dist:.1f} pt from the {g.kind} of {g.owner}"
+                detail += f" (x {g.x0:.1f}..{g.x1:.1f}) and {near:.1f} pt from its own bar"
+                if DATE_NEARER_OTHER_SHAPE_IS_FAULT:
+                    out.append(Fault("date_run_nearer_other_shape", d.owner, detail))
+                else:
+                    notes.append(Fault("date_run_near_other_shape", d.owner, detail))
+        # ── two runs inside one bar read as two ──
+        both_in = {r.role: (r, boxes.get((d.owner, r.role))) for r in d.runs if r.inside}
+        if len(both_in) == 2:
+            (rs, ts), (rf, tf) = both_in[START_ROLE], both_in[FINISH_ROLE]
+            if ts is not None and tf is not None:
+                s_end = _widest(ts, rs.anchor, INSIDE_FACES)[1]
+                apart = _widest(tf, rf.anchor, INSIDE_FACES)[0] - s_end
+                if apart < DATE_APART - DATE_TOL:
+                    detail = f"{_show(ts)} and {_show(tf)} are {apart:.2f} pt apart in one bar"
+                    detail += f", not {DATE_APART:g}"
+                    out.append(Fault("date_runs_too_close", d.owner, detail))
 
 
 def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
@@ -1035,6 +1389,7 @@ def judge(
     _string_faults(sc, out)
     _today_faults(sc, out, notes)
     _whose_label_faults(sc, out)
+    _date_faults(sc, out, notes)
     if expect is not None:
         _expect_faults(sc, expect, out)
     # the advisory report: links (flag F5), an inside label wider than its bar, short reserves

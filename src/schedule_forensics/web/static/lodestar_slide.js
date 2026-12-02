@@ -4,7 +4,8 @@
 // the same geometry the PowerPoint export draws) as one SVG in the slide's own 960 × 540-point
 // coordinates. Nothing here computes geometry: every x, y, size and route arrives in the layout;
 // this file only chooses the paint, in the design's z-order —
-//   lanes and grid → logic-link SHAFTS → items (bars, diamonds, ghosts, badges, haloed names)
+//   lanes and grid → logic-link SHAFTS → items (bars, diamonds, ghosts, badges, haloed names
+//   and a bar's date runs)
 //   → arrowheads and type tags → the data-date line → the legend → pick rings and the drag lead
 // — so a link passes BEHIND every bar and name it crosses and its head stays on top. Every colour
 // is a token (lodestar_tokens.css), so the four views restyle the slide.
@@ -17,6 +18,15 @@
 // there. Every text is also HELD to the cell the layout gave it (`textLength`), as a backstop
 // for a face the browser substitutes: the layout sizes every cell for the vendored faces, so on
 // those no slide needs it (tests/lodestar/test_lodestar_page_space_browser.py asserts that).
+//
+// LODESTAR 2.4 (dates at the bar; the operator's ruling of 2026-12-01): a bar's start date and
+// its finish date are texts of their own (`start_*` / `finish_*`), drawn where the layout put
+// them — beside the bar in the label's ink and halo, or inside it at that end — and the label is
+// then the name alone. Every text INSIDE a bar (a date or the name) is set in that bar's contrast
+// ink (flags G9, G19): the item's group carries `--bar-ink`, the view's `--viz-N-contrast` token of
+// its hue (lodestar_tokens.css), and the sheet reads it — ONLY while the layout says the dates are
+// at the bar (`date_runs`, flag G20): with the switch off the group carries no style and the sheet
+// falls back to 2.2's inside ink, so the slide is main's, colour included.
 //
 // It also draws the overlays the studio drives (the FROM / TO pick rings, the hover ring, a
 // demo's pulsing ring, the drag lead) and moves the red line for the data-date scrubber while it
@@ -40,10 +50,16 @@
   // a risk's glyph (ADR-0544): a triangle pointing UP, its apex at the row's top, never a diamond
   function triangle(x, y, h) { return x + "," + (y - h) + " " + (x + h) + "," + (y + h) + " " + (x - h) + "," + (y + h); }
   function riskClass(p) { return "is-risk-" + (p.prob || "unknown"); }
-  function laneColor(L, laneIdx) {
+  // a swimlane's hue: the N of --viz-N
+  function laneHue(L, laneIdx) {
     var ln = L.lanes[laneIdx], i = ln && typeof ln.index === "number" ? ln.index : laneIdx;
-    return "var(--viz-" + PAL[((i % 6) + 6) % 6] + ")";
+    return PAL[((i % 6) + 6) % 6];
   }
+  function laneColor(L, laneIdx) { return "var(--viz-" + laneHue(L, laneIdx) + ")"; }
+  // the ink of a text set INSIDE a bar of that hue (flag G19): of the view's dark label ink, white
+  // and its darkest ink (--ink-darkest: black in a light view), the one with the highest contrast
+  // against the bar — chosen per hue and view in lodestar_tokens.css, never here
+  function laneInk(L, laneIdx) { return "var(--viz-" + laneHue(L, laneIdx) + "-contrast)"; }
   function slug(s) { return String(s || "").replace(/ /g, "-"); }
 
   // ── item extents (what the hit area, the rings and the router's crossings all read) ──
@@ -65,6 +81,14 @@
   // a label on ROWS OF ITS OWN (ADR-0545): the layout's `lines`, drawn instead of `label`
   function ownRows(p) { return !!(p.lines && p.lines.length); }
   function labelY(p) { return p.label_y === null || p.label_y === undefined ? p.y : p.label_y; }
+  // a bar's two DATE RUNS (LODESTAR 2.4): [side, class]; a run's x-extent, the cell the layout
+  // reserved for it (`*_w`) from the x its anchor holds — null when the item draws none
+  var RUNS = [["start", "lss-start-date"], ["finish", "lss-finish-date"]];
+  function runSpan(p, side) {
+    var x = p[side + "_x"], w = p[side + "_w"] || 0;
+    if (!p[side + "_label"] || x === null || x === undefined) return null;
+    return p[side + "_anchor"] === "end" ? [x - w, x] : [x, x + w];
+  }
   function extent(L, p) {
     var xs = [], s = shapeX(L, p), g = ghostX(L, p), lab = labelX(p);
     if (s) xs.push(s[0], s[1]);
@@ -73,7 +97,24 @@
     if (!ownRows(p) || !xs.length) xs.push(lab[0], lab[1]); // its rows have a hit area of their own
     if (p.badge) xs.push(p.badge_x, p.badge_x + p.badge_w);
     if (p.done && p.done_x !== null && p.done_x !== undefined) xs.push(p.done_x - p.done_r, p.done_x + p.done_r);
+    RUNS.forEach(function (r) { var d = runSpan(p, r[0]); if (d) xs.push(d[0], d[1]); }); // its dates: on its row
     return [Math.min.apply(null, xs), Math.max.apply(null, xs)];
+  }
+  // the runs themselves, on the bar's own row and centred like a label there, each where the
+  // LAYOUT put it: beside the bar in the label's ink with the label's halo, or inside it at that
+  // end in the bar's contrast ink with none (lodestar_studio.css: .lss-date / .lss-date.is-in).
+  // Each is held to its cell — exactly inside the bar, with a label's 2% beside it.
+  function dateRuns(g, L, fits, p) {
+    RUNS.forEach(function (r) {
+      var side = r[0], inside = !!p[side + "_inside"];
+      if (!runSpan(p, side)) return;
+      var t = el("text", {
+        x: p[side + "_x"], y: p.y + L.label_pt * 0.35, "text-anchor": p[side + "_anchor"], "font-size": L.label_pt,
+        class: "lss-date " + r[1] + (inside ? " is-in" : ""), "stroke-width": inside ? null : (0.42 * L.label_pt).toFixed(3),
+      }, p[side + "_label"]);
+      g.appendChild(t);
+      fits.push([t, p[side + "_w"], inside ? 1 : 1.02]);
+    });
   }
 
   function doneBadge(parent, cx, cy, r) {
@@ -240,6 +281,7 @@
       var g = el("g", {
         class: "lss-item" + (hot ? " is-hot" : "") + (p.status ? " is-st-row-" + slug(p.status) : "") + (risk ? " is-risk" : ""),
         "data-key": key || null, "data-status": p.status || null, "data-kind": p.kind || null,
+        style: L.date_runs ? "--bar-ink:" + laneInk(L, p.lane) : null, // a text inside its bar (G19), only with the switch on (G20)
       });
       g.appendChild(el("title", {}, tip(L, p)));
       var ext = extent(L, p), own = ownRows(p), ly = labelY(p), lines = own ? p.lines : [p.label];
@@ -259,6 +301,7 @@
         else g.appendChild(el("rect", { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2, fill: c, class: "lss-glyph", style: origin }));
       }
       if (p.done && p.done_x !== null && p.done_x !== undefined) doneBadge(g, p.done_x, p.y, p.done_r);
+      dateRuns(g, L, fits, p); // a bar's start and finish dates, where the layout put them
       // the label: ONE run centred on the row — or, on rows of its own, the layout's lines
       // start-anchored at label_x, line j centred 1.2 em lower; a risk's impact (or a delta)
       // follows the LAST line. Each line is held to the width the layout reserved (label_w).
@@ -307,8 +350,9 @@
     // a text the face draws wider than the layout reserved is held to its reserved width, so the
     // server's geometry — what the router and the PowerPoint read — stays the truth: an item's
     // label (EVERY item's — a REMOVED row, which has no key, used to be skipped), the summary
-    // strip's lines and the tags (ADR-0544), and since ADR-0545 the title, the subtitle, every
-    // swimlane-name line and every legend entry. A backstop for a face the browser substitutes —
+    // strip's lines and the tags (ADR-0544), since ADR-0545 the title, the subtitle, every
+    // swimlane-name line and every legend entry, and since LODESTAR 2.4 a bar's two date runs
+    // (`start_w` / `finish_w`). A backstop for a face the browser substitutes —
     // never what makes a slide fit: the layout sizes each cell for the vendored faces.
     fitAll(fits);
     refit(svg, fits);

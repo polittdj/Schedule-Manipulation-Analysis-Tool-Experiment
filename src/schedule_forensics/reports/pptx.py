@@ -49,6 +49,18 @@ beside the read-me (:func:`fit_footer`), never run under it. Rows a slide could 
 slide — and so is a legend that gave up its swimlane colour chips to make room for rows
 (``legend_note``); only then does the package gain its notes parts: a deck that leaves nothing
 off is the sixteen parts it always was.
+
+**Dates at the bar (LODESTAR 2.4).** Where the layout draws a bar's start and finish dates as
+runs of their own (:data:`~schedule_forensics.reports.onepager.DATE_RUNS`; the operator's ruling
+of 2026-12-01: the start date LEFT of the bar, the finish RIGHT of it, or inside it at that end),
+each run is a text box of its own — ``Start date: …`` / ``Finish date: …`` — in the CELL the
+layout reserved for it (:func:`date_run_blocks`), and the label is the item's name alone. A run
+beside its bar is set in the label ink with the label's glow; a run inside it bold, in the bar's
+CONTRAST ink (:func:`contrast_ink`, flags G9 and G19: of the label ink, white and black — the
+darkest ink of a light slide — the one with the highest WCAG 2 contrast ratio against the hue) —
+and so is a NAME set inside its bar (flag G9: every text inside a bar; :func:`inside_ink`). A
+slide laid out with the switch off (its layout's ``date_runs``, flag G20) is painted exactly as
+before, colour included: white inside every bar.
 """
 
 from __future__ import annotations
@@ -101,6 +113,10 @@ LANE_PALETTE = (
 )
 _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
 _TODAY, _WHITE, _CUI, _SYMBOL = "C00000", "FFFFFF", "4B2E83", "6B7280"
+#: The darkest ink a text may be set in (LODESTAR 2.4, flag G19): black — the print slide is
+#: LIGHT (a white ground), and a light view's darkest-ink token is ``#000000``. The third
+#: candidate of :func:`contrast_ink`, beside the label ink :data:`_INK` and white.
+_DARKEST = "000000"
 #: The Timeline chart's right edge in points (the Compare slide's is its summary column's).
 _SLIDE_RIGHT = 944.0
 _YEAR_SHADE = ("F5F7FA", "EAEEF3")
@@ -149,6 +165,51 @@ def tint(hex6: str, keep: float) -> str:
     """Mix a colour toward white, keeping ``keep`` of the hue (``0.07`` is a lane band)."""
     channels = (int(hex6[i : i + 2], 16) for i in (0, 2, 4))
     return "".join(f"{round(255 - (255 - c) * keep):02X}" for c in channels)
+
+
+def _luminance(hex6: str) -> float:
+    """WCAG 2's relative luminance of an sRGB colour ``RRGGBB`` (0 black .. 1 white)."""
+
+    def channel(c: int) -> float:
+        v = c / 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(int(hex6[i : i + 2], 16)) for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    """WCAG 2's contrast ratio of two colours ``RRGGBB``: the lighter's relative luminance plus
+    0.05 over the darker's (1:1 .. 21:1; 4.5:1 is the floor for text)."""
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def contrast_ink(fill: str) -> str:
+    """The ink of a text set INSIDE a bar filled ``fill`` (LODESTAR 2.4, flags G9 and G19): of
+    THREE candidates — white (the ink 2.2 set on every hue), the slide's label ink :data:`_INK`
+    and the darkest ink, black (:data:`_DARKEST`: the print slide is light) — the one with the
+    HIGHEST WCAG 2 contrast ratio against the fill; on a tie the earlier of the three. Measured
+    on :data:`LANE_PALETTE`: black on the orange ``C55A11`` (4.84:1, where white gives 4.34 and
+    the label ink 3.64), the amber ``B8860B`` (6.45; the label ink 4.84, white 3.25) and the teal
+    ``1F8A8A`` (5.06; white 4.15), white on the other seven (4.78:1 or more) — every hue at
+    G19's 4.5:1 or better, which ``tests/reports/test_onepager_painters.py`` holds by name."""
+    best = _WHITE
+    for ink in (_INK, _DARKEST):
+        if contrast_ratio(ink, fill) > contrast_ratio(best, fill):
+            best = ink
+    return best
+
+
+def inside_ink(lay: Layout | CompareLayout, hue: str) -> str:
+    """The ink of EVERY text set inside a bar of ``hue`` — a date run or the item's name — on the
+    slide ``lay``: where its layout draws the dates at the bar (``lay.date_runs``, flag G20: the
+    switch :data:`~.onepager.DATE_RUNS` as it stood when the slide was laid out — the browser
+    painters read the same field) the bar's contrast ink (:func:`contrast_ink`, flags G9 and G19:
+    "inside a bar every text is set in that bar's contrast colour"); on a slide laid out with the
+    switch off, white on every hue, as 2.2 set it — so that slide is painted byte for byte as
+    main painted it, colour included."""
+    return contrast_ink(hue) if lay.date_runs else _WHITE
 
 
 def _rels(pairs: list[tuple[str, str]]) -> str:
@@ -952,6 +1013,33 @@ def label_block(
     return lines, "r", p.label_x - tag - p.label_w, y, p.label_w, h
 
 
+def date_run_blocks(
+    lay: Layout | CompareLayout, p: Placed | PlacedCompare
+) -> list[tuple[str, str, str, float, float, float, float, bool]]:
+    """A BAR's two date runs (LODESTAR 2.4, :data:`~.onepager.DATE_RUNS`) as text boxes,
+    ``(which, text, align, x, y, width, height, inside)`` each — ``which`` is ``Start date`` or
+    ``Finish date``. The box is the run's CELL, the width the layout reserved for it
+    (``start_w`` / ``finish_w``: the widest face, the bold one too for a run inside a bar):
+    ENDING at the run's x when the layout anchored it at its end (``r``: beside the bar's start
+    edge, or inside its right end) and BEGINNING there when at its start (``l``), centred on the
+    bar's own row as a one-line label is. ``[]`` for an item that draws no run — a milestone, a
+    risk, a bar drawn as 2.2 drew it (its label carries the dates), every item of a layout
+    built with the dates in the label."""
+    y, h = _box(p.y, 1, lay.label_pt, lay.row_h)
+    out: list[tuple[str, str, str, float, float, float, float, bool]] = []
+    for which, text, x, anchor, w, inside in (
+        ("Start date", p.start_label, p.start_x, p.start_anchor, p.start_w, p.start_inside),
+        ("Finish date", p.finish_label, p.finish_x, p.finish_anchor, p.finish_w, p.finish_inside),
+    ):
+        if not text or x is None:
+            continue
+        if anchor == "end":
+            out.append((which, text, "r", x - w, y, w, h, inside))
+        else:
+            out.append((which, text, "l", x, y, w, h, inside))
+    return out
+
+
 def legend_text_box(e: LegendEntry, pt: float) -> tuple[float, float, float, float]:
     """A legend entry's text box ``(x, y, width, height)``: from the text's start to the next
     entry's symbol (``w`` is the whole entry), its one line's baseline on ``e.y``."""
@@ -1172,18 +1260,40 @@ def _label(
     lay: Layout | CompareLayout,
     p: Placed | PlacedCompare,
     extra: tuple[str, str] | None,
+    hue: str,
 ) -> None:
-    """An item's label (:func:`label_block`) — white and bold inside its bar, glowing outside
-    it — with ``extra`` (``(text, colour)``: a risk's impact, a delta) as a bold run after the
-    LAST line."""
+    """An item's label (:func:`label_block`) — bold inside its bar of ``hue``, in that bar's
+    inside ink (:func:`inside_ink`: white, or on a slide with the dates at the bar its contrast
+    ink), glowing outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta) as
+    a bold run after the LAST line."""
     lines, align, x, y, w, h = label_block(lay, p)
-    ink = _WHITE if p.inside else _INK
+    ink = inside_ink(lay, hue) if p.inside else _INK
     paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
     if extra is not None:
         paras[-1].append((" " + extra[0], extra[1], True))
     s.paragraphs(
         x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
     )
+
+
+def _dates(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
+    """A bar's two date runs, each in its cell (:func:`date_run_blocks`): beside the bar in the
+    label ink, glowing like a label outside its bar; inside it bold, in the bar's contrast ink
+    (:func:`inside_ink`, flags G9 and G19), like a label inside its bar."""
+    for which, text, align, x, y, w, h, inside in date_run_blocks(lay, p):
+        s.text(
+            x,
+            y,
+            w,
+            h,
+            [text],
+            lay.label_pt,
+            inside_ink(lay, hue) if inside else _INK,
+            bold=inside,
+            align=align,
+            glow=not inside,
+            name=f"{which}: {p.name}",
+        )
 
 
 def _today(s: _Slide, lay: Layout | CompareLayout) -> None:
@@ -1355,7 +1465,8 @@ def render_onepager_pptx(
         # a risk's impact follows its label in the probability's colour — the Compare slide's
         # delta run, in the Timeline's own ink (a risk is never inside a bar)
         impact = p.kind == "risk" and p.impact
-        _label(s, lay, p, (p.impact, _risk_color(p.prob)) if impact else None)
+        _label(s, lay, p, (p.impact, _risk_color(p.prob)) if impact else None, hue)
+        _dates(s, lay, p, hue)
     _link_heads(s, lay.links)  # over every item, under the data-date line (ADR-0543)
     _today(s, lay)
     s.hline(lay.lane_col_x0, lay.x1, lay.legend_y0, _LINE, 0.7, name="Legend line")
@@ -1671,7 +1782,8 @@ def render_onepager_compare_pptx(
             run, run_color = p.impact or p.delta, _risk_color(p.prob)
         else:
             run, run_color = p.delta, {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
-        _label(s, lay, p, (run, run_color) if run else None)
+        _label(s, lay, p, (run, run_color) if run else None, hue)
+        _dates(s, lay, p, hue)
         if p.badge:
             s.shape(
                 p.badge_x,

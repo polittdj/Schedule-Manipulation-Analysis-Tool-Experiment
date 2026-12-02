@@ -251,18 +251,34 @@ def test_labels_carry_the_name_and_both_dates_of_an_activity_one_of_a_milestone(
 ) -> None:
     """Re-derived on purpose (ADR-0545, D4, 2026-11-30 — the operator's second ask: every task
     shows BOTH its start and its finish). It pinned ``Uncrewed Lander Campaign (6/20/27)``, the
-    finish alone; a milestone keeps its one date, behind ``MILESTONE_BOTH_DATES`` (flag F2)."""
+    finish alone; a milestone keeps its one date, behind ``MILESTONE_BOTH_DATES`` (flag F2).
+
+    MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — the operator's ruling: "the start day for a
+    task should always be to the left and the finish to the right of the bar"). The activity's
+    pin was ONE string, ``Uncrewed Lander Campaign (4/20/27 to 6/20/27)`` with an en dash; a
+    bar now draws THREE runs — the same name and the same two dates, each a field of its own
+    (``reports.onepager.DATE_RUNS``). The one string is kept below as the switch-off pin."""
     lay = build_layout(twin.items, TODAY, "Twin")
     campaign = next(p for p in lay.items if p.name == "Uncrewed Lander Campaign")
-    assert campaign.label == "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27)"
+    assert campaign.label == "Uncrewed Lander Campaign"
+    assert (campaign.start_label, campaign.finish_label) == ("4/20/27", "6/20/27")
     assert not campaign.milestone
     cdr = next(p for p in lay.items if p.name == "CDR")
     assert cdr.label == "CDR (10/2/27)" and cdr.milestone and cdr.x0 == cdr.x1
+    assert (cdr.start_label, cdr.finish_label) == ("", "")  # a milestone draws no date run (G1)
     # the flag is the rule: reversed, a milestone writes its date twice — and nothing else moves
     monkeypatch.setattr(op, "MILESTONE_BOTH_DATES", True)
     both = build_layout(twin.items, TODAY, "Twin")
     assert next(p for p in both.items if p.name == "CDR").label == "CDR (10/2/27 \u2013 10/2/27)"
     assert next(p.label for p in both.items if p.name == campaign.name) == campaign.label
+    # ... and the switch is the rule too: off, the activity's label is 2.2's one string
+    monkeypatch.setattr(op, "MILESTONE_BOTH_DATES", False)
+    monkeypatch.setattr(op, "DATE_RUNS", False)
+    was = build_layout(twin.items, TODAY, "Twin")
+    old = next(p for p in was.items if p.name == campaign.name)
+    assert old.label == "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27)"
+    assert (old.start_label, old.finish_label) == ("", "")
+    assert next(p.label for p in was.items if p.name == "CDR") == "CDR (10/2/27)"
 
 
 def test_the_legend_lists_the_three_symbols_then_every_swimlane(twin: OnePagerDoc) -> None:
@@ -510,7 +526,7 @@ def test_presets_dashes_and_colours_match_the_one_pager_language(
     assert lane_fill == pp.tint(pp.LANE_PALETTE[0], 0.07)
 
 
-def test_operator_text_is_escaped_in_the_slide_xml() -> None:
+def test_operator_text_is_escaped_in_the_slide_xml(monkeypatch: pytest.MonkeyPatch) -> None:
     items = [
         OnePagerItem(
             "A & B <lane>",
@@ -523,11 +539,21 @@ def test_operator_text_is_escaped_in_the_slide_xml() -> None:
     lay = build_layout(items, TODAY, "Title <b>&</b>")
     data = render_onepager_pptx(lay, marking="M", source="S")
     shapes = _shapes(data)  # parses — an unescaped '<' would have broken the XML
-    # the label carries BOTH dates of an activity since ADR-0545 (D4; re-derived 2026-11-30)
-    assert any(
-        _text(s) == "Task <script>alert(1)</script> & co (9/1/26 \u2013 10/1/26)" for s in shapes
-    )
+    # the label carries BOTH dates of an activity since ADR-0545 (D4; re-derived 2026-11-30).
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02): the text box pinned here was the ONE-string
+    # label, ``... & co (9/1/26 to 10/1/26)``. A bar's label is now its NAME alone (its dates
+    # are runs of their own, which the exporters draw from the painter stage on); what this
+    # test holds is unchanged — the operator's text reaches the XML character for character.
+    assert lay.items[0].label == "Task <script>alert(1)</script> & co"
+    assert (lay.items[0].start_label, lay.items[0].finish_label) == ("9/1/26", "10/1/26")
+    assert any(_text(s) == "Task <script>alert(1)</script> & co" for s in shapes)
     assert any(_name(s) == "Lane: A & B <lane>" for s in shapes)
+    # ... and the pin as it stood, on the switch-off slide: the one-string label, escaped
+    monkeypatch.setattr(op, "DATE_RUNS", False)
+    was = _shapes(render_onepager_pptx(build_layout(items, TODAY, "T"), marking="M", source="S"))
+    assert any(
+        _text(s) == "Task <script>alert(1)</script> & co (9/1/26 \u2013 10/1/26)" for s in was
+    )
 
 
 def test_the_export_is_byte_deterministic(deck: tuple[op.Layout, bytes]) -> None:
@@ -556,9 +582,19 @@ def test_the_geometry_oracle_has_teeth(
 # ── column D on the single-list slide (ADR-0526; operator ruling 2026-09-23) ─────────────────
 
 
-def test_a_complete_item_carries_a_check_beside_its_shape_on_the_single_slide() -> None:
+def test_a_complete_item_carries_a_check_beside_its_shape_on_the_single_slide(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The same mark as the compare slide: a disc beside the shape on the label's side, never on
-    the bar, its width reserved by the packer; the legend explains it only when column D exists."""
+    the bar, its width reserved by the packer; the legend explains it only when column D exists.
+
+    MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar). The pin was "the wide
+    finished bar's label sits INSIDE the bar" (ADR-0545, D6: with BOTH dates in it the label
+    fitted neither side). Its dates are now runs of their own, so the NAME alone fits beside
+    the bar again: the start date stands inside the bar's left end (the bar begins 9 pt from
+    the chart's edge — no room for a date beside it), the finish date beside its right end,
+    then the check, then the name — the check stays with the name (ADR-0526) and is still
+    never on the bar. The inside label is kept below as the switch-off pin."""
     rows = [
         ["Swimlane", "Task", "Date", "Status"],
         ["A", "Wide finished bar", "1/5/2027 - 9/30/2027", "Complete"],
@@ -594,8 +630,31 @@ def test_a_complete_item_carries_a_check_beside_its_shape_on_the_single_slide() 
             assert p.label_x < p.done_x < s0
         ln = lay.lanes[p.lane]
         assert ln.y0 <= p.y - p.done_r and p.y + p.done_r <= ln.y1
-    assert by["Wide finished bar"].inside and not by["Done milestone at the edge"].inside
+    wide = by["Wide finished bar"]
+    assert not wide.inside and not by["Done milestone at the edge"].inside
+    assert (wide.label, wide.start_label, wide.finish_label) == (
+        "Wide finished bar",
+        "1/5/27",
+        "9/30/27",
+    )
+    assert wide.start_inside and wide.start_anchor == "start"
+    assert wide.start_x == pytest.approx(wide.x0 + 2)
+    assert not wide.finish_inside and wide.finish_anchor == "start"
+    assert wide.finish_x == pytest.approx(wide.x1 + 5)
+    # bar | finish date | check | name, left to right, nothing on anything
+    assert wide.done_x is not None and wide.label_anchor == "start"
+    assert wide.finish_x + wide.finish_w <= wide.done_x - wide.done_r
+    assert wide.done_x + wide.done_r <= wide.label_x
     assert by["Done milestone at the edge"].label_anchor == "end"
+    with monkeypatch.context() as off:  # the switch off: 2.2's slide, the label INSIDE the bar
+        off.setattr(op, "DATE_RUNS", False)
+        was = {p.name: p for p in op.build_layout(doc.items, dt.date(2027, 3, 1), "t").items}
+    old = was["Wide finished bar"]
+    assert old.inside and old.label_anchor == "start" and not old.start_label
+    assert old.label == "Wide finished bar (1/5/27 \u2013 9/30/27)"
+    assert old.x0 < old.label_x and old.label_x + old.label_w <= old.x1
+    assert old.done_x is not None
+    assert old.done_x + old.done_r <= old.x0 - 0.5 or old.done_x - old.done_r >= old.x1 + 0.5
     assert [e.kind for e in lay.legend].count("done") == 1
     three = op.build_layout(
         op.parse_workbook({"L": [r[:3] for r in rows]}, "c.xlsx").items, dt.date(2027, 3, 1), "t"
