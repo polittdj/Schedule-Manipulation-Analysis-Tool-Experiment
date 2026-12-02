@@ -196,6 +196,10 @@ node --check src/schedule_forensics/web/static/*.js    # vendored JS, no build s
 - Rebuild **LODESTAR** (the standalone One-Pager program, `lodestar/LODESTAR.pyz`, ADR-0539) after
   editing any file it carries: `python tools/lodestar/build_lodestar.py` (`--check` to verify) —
   `tests/lodestar/test_lodestar_pyz.py` holds it byte-identical to `src/` and names this command.
+- LODESTAR on the **Python 3.10** its README promises (ADR-0548; CI's `lodestar-py310` job, in `check`'s
+  `needs`): `uv python install 3.10`, then
+  `LODESTAR_PYTHON310=$(uv python find 3.10) python -m pytest tests/lodestar/test_lodestar_py310.py`.
+  With no 3.10 the module SKIPS, and CI turns that skip into a failure.
 
 `src/schedule_forensics/web/app.py` is **exempt from E501** (line-length) in `pyproject.toml` — don't
 fight long HTML f-strings there; everywhere else the limit is 100. **Every page module extracted

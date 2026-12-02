@@ -14,7 +14,7 @@ happen again. **Run these before the first edit:**
 git fetch --unshallow origin; git fetch --prune origin && git remote set-head origin -a
 git log --oneline -1 origin/main && git rev-list --count origin/main   # expect 88fd0cf8 (#735) or later, 834+
 ls -d src app 2>&1; ls .github/workflows; grep -n '^version' pyproject.toml
-ls docs/adr | sort | tail -1                                          # expect 0546 or higher (0545 on a `main` that has not merged ADR-0546)
+ls docs/adr | sort | tail -1                                          # expect 0549 or higher (0546 on a `main` that has not merged ADR-0547..0549)
 ```
 
 **If a prompt's facts disagree with those outputs, the TREE wins and the prompt is suspect — report it
@@ -26,7 +26,7 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A ninth pull request beside the campaign (2026-12-02, ADR-0552 — the readers' DTD guard is the parser's; LODESTAR 2.2.2 · v1.0.303)
+## A tenth pull request beside the campaign (2026-12-02 (b), ADR-0552 — the readers' DTD guard is the parser's; LODESTAR 2.2.2 · v1.0.303)
 
 A draft pull request from `claude/laughing-galileo-l1qboq` (the OPERATOR merges) moves the DTD refusal of
 `reports/xlsx_read.py` and `reports/pptx_read.py` out of a byte test (`b"<!DOCTYPE" in data`, which every
@@ -38,8 +38,8 @@ named refusal instead of a raw `LookupError` / `ValueError`. `HANDOFF.md` has th
   #739 edit `tests/lodestar/test_lodestar_pyz.py`). A change to one is a change to both;
   `tests/reports/test_xml_part_parser_corpus.py` runs both against `ET.fromstring`. Folding them with
   `reports/schedule_read.py`'s and `importers/mspdi.py`'s guards into one module is the open follow-up.
-- **Three sessions overlap it.** #738 rebuilds the same archive and moves the same `VERSION` line; #739 holds
-  ADR-0547–0549 and rewrites the state documents; #741 (the MSPDI hardening, ADR-0550–0551, v1.0.302)
+- **Three sessions overlap it.** #738 rebuilds the same archive and moves the same `VERSION` line; #739 (ADR-0547–0549) is
+  MERGED and merged into this branch; #741 (the MSPDI hardening, ADR-0550–0551, v1.0.302)
   keeps the keyword test these readers drop, and moves `pyproject.toml` and the installers too. Whichever merges second merges
   `main`, rebuilds (`python tools/lodestar/build_lodestar.py`; the wheel and nine installers) and renumbers.
 - **The installer build refuses a shallow clone's graft boundary** (DoD 117). The true last touch of
@@ -47,7 +47,33 @@ named refusal instead of a raw `LookupError` / `ValueError`. `HANDOFF.md` has th
   `git fetch --depth=1 origin <sha>`, then `SF_MPXJ_REF=<sha> python tools/installer/build_installers.py …` —
   the build verifies the tree.
 
-## An eighth pull request beside the campaign (2026-12-01 (c), pull request #737 — the interop gate restores what it re-saves; tests only, no new ADR) — MERGED (`78685917`)
+## A ninth pull request beside the campaign (2026-12-02, ADR-0547, ADR-0548 and ADR-0549 — the guards pull request 738's attack agent reported, the 3.10 floor on three systems, the windowless guard by name; tests and CI only)
+
+A draft pull request on `claude/amazing-cori-snuepf` (find it by the branch name; the OPERATOR merges), from
+`main` @ `78685917`. No `src/` change: `main` expects version **1.0.301** before and after it, and ADR **0548**
+after it. `HANDOFF.md` has the figures; the two ADRs have the red-first matrices. What a fresh session must know:
+
+- **The Law-1 transport census reads NAMES** (`tests/ast_reach.py`, shared): imports, aliases, `getattr`,
+  `import_module` / `__import__` (a computed name is reported as `<dynamic>` / `<dynamic import>`), re-exports and
+  CARRIERS (another module's private machinery). `TRANSPORT_SITES` is `{module: exact primitives}`, twelve on
+  `main`. A new transport site, a new primitive in a pinned module, a misspelled table entry or a new runtime
+  dependency each go red by name. **What the census means (12, or the reported spellings' 7) is the operator's
+  ruling to make** — ADR-0547.
+- **LODESTAR's 3.10 floor runs in CI** (`tests/lodestar/test_lodestar_py310.py`, job
+  `lodestar on Python 3.10 (<os>)` — Linux, Windows and macOS, in `check`'s `needs`). Locally: `uv python install 3.10`, then
+  `LODESTAR_PYTHON310=$(uv python find 3.10) python -m pytest tests/lodestar/test_lodestar_py310.py`. Without a
+  3.10 the module SKIPS — and `uv` puts a `python3.10` shim on the PATH, so "skips here" needs a PATH without it.
+  Python 3.10 is end-of-life since 2026-10-01: keeping the README's promise is the operator's ruling — ADR-0548.
+- **Pull request 738** (LODESTAR 2.4, draft) conflicts with this one in `tests/ai/test_txlog_law1.py` only:
+  keep this census, add `"lodestar/mpp_bridge.py": frozenset({"subprocess.Popen", "subprocess.run"})`; it needs
+  ADR numbers above 0548.
+- **The Windows runner could not check this repository out** before this pull request (three ADR file names pass
+  260 characters): a new Windows job needs `git config --system core.longpaths true` before `actions/checkout`.
+- **Reported, not fixed:** `net_guard` checks DECLARED dependencies only, and fastapi 0.165.0 (an unbounded
+  resolution) pulls the `opentelemetry-api` it forbids; the windowless-subprocess guard has the census's old
+  blind spot (no current miss).
+
+## An eighth pull request beside the campaign (2026-12-01 (c), pull request #737 — the interop gate restores what it re-saves; tests only, no new ADR) — MERGED as `78685917`
 
 #737 (`claude/vigilant-brown-nasja9`, draft — the OPERATOR merges; re-merged with `main` @ `aaea250e`) changes
 ONE file of code, `tests/reports/test_pptx_libreoffice_interop.py`: the Title shape's alt text is pinned by

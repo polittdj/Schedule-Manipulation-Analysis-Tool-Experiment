@@ -1,7 +1,7 @@
-# Handoff — 2026-12-02 (the workbook and deck readers' DTD guard is the PARSER's: a UTF-16 part declared and expanded an entity past a byte test; an unusable encoding is a named refusal, not a raw exception — ADR-0552 · LODESTAR 2.2.2 · **v1.0.303**)
+# Handoff — 2026-12-02 (b) (the workbook and deck readers' DTD guard is the PARSER's: a UTF-16 part declared and expanded an entity past a byte test; an unusable encoding is a named refusal, not a raw exception — ADR-0552 · LODESTAR 2.2.2 · **v1.0.303**)
 
 > **A security fix session, outside the AUDIT-2026-09-23 campaign.** Branch `claude/laughing-galileo-l1qboq`
-> from `main` @ `78685917` (#737). The campaign's open disclosures (A0923-CPM-048 / 049 / 050 / 051,
+> from `main` @ `78685917` (#737), with `main` @ `7b05064a` (#739) merged in. The campaign's open disclosures (A0923-CPM-048 / 049 / 050 / 051,
 > A0923-CPM-040's demo instance, A0923-IMP-005 and A0923-DOC-003 strict-xfail) are carried UNCHANGED in the
 > archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; this session touched none.
 
@@ -10,11 +10,11 @@ by that branch name); the OPERATOR merges. Highest ADR on disk **0552**. Version
 Whether any of this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind
 every session.
 
-**Recorded here because the last session could not (it merged before a follow-up could land):** #737
-squash-merged as `78685917` at 2026-12-01 18:58:02Z; the squash tree `164fd2da` is the green head `73e85d77`'s
-tree (read through the API). `main`'s run for `aaea250e` (#736), **#2062** (46691343237), concluded success,
-with installer-smoke #860; `main`'s run for `78685917`, **#2064** (46720873372), concluded success — all six
-checks. Both read off the API on 2026-12-02.
+**Recorded here (read through the API, 2026-12-02 06:1xZ):** #739 squash-merged as `7b05064a` at
+05:58:46Z; the squash tree `642cd5b1` is its head `0354635d`'s tree. `main`'s run for it, **#2074**
+(46821082542), was IN PROGRESS when this was written — read its conclusion first. (#737's merge and runs
+#2062 / #2064 are recorded in #739's handoff, now the top of the archive.) This branch merged `main` @
+`7b05064a`: the four state documents were the only conflict, and they are #739's with this section on top.
 
 ## What this pull request does (operator task 2026-12-02)
 
@@ -83,7 +83,8 @@ HELD: the hook fires before the first declaration (spies, every encoding) · eve
 - **#738** (LODESTAR 2.4, draft WIP) rebuilds the same archive and will move the same `VERSION` line:
   whichever merges second merges `main`, runs `python tools/lodestar/build_lodestar.py`, keeps the higher
   version.
-- **#739** (the Law-1 census, ADR-0547–0549, draft) rewrites the same four state documents; no code overlap.
+- **#739** (the Law-1 census, ADR-0547–0549) is MERGED (`7b05064a`) and merged into this branch; its new
+  `tests/lodestar/test_lodestar_py310.py` runs the shipped archive on a real Python 3.10 in CI.
 - **#741** (the MSPDI hardening — the fix the task called "ADR-0547" — ADR-0550 + 0551, v1.0.302, draft) uses
   the same hook and C builder in `importers/mspdi.py` but KEEPS the keyword test beside it (parity with #738's
   reader); these readers drop it because the task requires an inert CDATA / comment spelling to be read. It

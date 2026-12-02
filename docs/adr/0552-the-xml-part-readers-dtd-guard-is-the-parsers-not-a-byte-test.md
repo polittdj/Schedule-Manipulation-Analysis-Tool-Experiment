@@ -175,7 +175,7 @@ Both SRA import routes (`web/app.py`) catch `XlsxError` alone, so such a workboo
 * **Follow-up (open):** one hardened part parser for the product — these twins, `reports/schedule_read.py`'s
   `_parse_document` (#738) and `importers/mspdi.py`'s (#741) — once all three have landed.
 * **Merge coordination:** #738 rebuilds the same archive — whichever merges second merges `main`, runs
-  `python tools/lodestar/build_lodestar.py` and takes the higher LODESTAR version (2.4 over 2.2.2). #739 holds
-  ADR-0547–0549 and rewrites the same state documents. #741 holds ADR-0550–0551 and is v1.0.302 — hence 0552
+  `python tools/lodestar/build_lodestar.py` and takes the higher LODESTAR version (2.4 over 2.2.2). #739 (ADR-0547–0549) merged as
+  `7b05064a` while this was in review, and this branch merged it. #741 holds ADR-0550–0551 and is v1.0.302 — hence 0552
   and 1.0.303 here; it also rebuilds the wheel and the nine installers, so whichever merges second re-merges
   `main` and rebuilds them (`tests/test_state_docs.py::test_adr_numbers_are_unique` guards the numbers).
