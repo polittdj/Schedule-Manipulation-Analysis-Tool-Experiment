@@ -1028,25 +1028,38 @@ the layout stage it binds.
 **Rulings on what S0c left open (2026-12-02, 01:10Z).** 15 is OWED BY THE INSTRUMENTS (an O stage, before
 S2g); 19's two repairs are owed by the O stage that follows V0 (S0-fix, else the first O stage after it).
 
-15. *DISPUTE 1 (S0c) — a year label and the data-date marker in one band.* S0c is right that
+15. *DISPUTE 1 (S0c) — a year label and the data-date marker in one MIDDLE band.* S0c is right that
     `year_label_missing` and `marker_on_text` cannot both hold there; the contract was silent. Shipped 2.2
     LEFT THE LABEL OFF when it could not stand clear of the marker inside its own band (`year_labels`: "a
     band with no such room on either side draws no label") — the habit the operator reversed. So: **the
-    label is always drawn.** Where its band has room beside the marker it moves aside, as in 2.2. Where it
-    has none it keeps its place and the MARKER yields: there the data-date line, and LODESTAR's head with
-    it, start at the FOOT of the year row (`YEAR_Y1`) instead of its top. The layout states it —
-    `today_y0`, the y the line and the head start at (the year row's top otherwise) — and `today_gaps`
-    covers the year row there, so that a painter that only honours gaps draws it right. The instruments:
-    `year_label_missing` has NO exemption for the marker's band; `marker_on_text` and `today_line_on_text`
-    judge the head and the line from `today_y0` (absent = the year row's top until S2g's gate is on,
-    REQUIRED from it); twins — the stuck band bare is red (`year_label_missing`), its label centred under a
-    head in the year row is red (`marker_on_text`), centred with `today_y0` at the row's foot is clean. S2g
-    builds it and MEASURES on the full population at both pages that no month label stands under a lowered
-    head (arithmetic says none can: a stuck band is under 52 pt, so a month is under 4.4 pt wide); a case
-    where one does is OPEN FOR THE LEAD, never worked around. S3a moves LODESTAR's head to `today_y0`; each
-    other painter stage PROVES on a stuck-band deck that honouring the gap is enough. (Flagged for the
-    operator in D8: on a long time scale the red marker starts one row lower rather than a year going
-    unlabelled.)
+    label is always drawn.** Measured by the lead on the tree as 2.2 shipped it, 16:9, all 697 population
+    lists (`LEAD.md`, probe 1): 2.2 leaves the marker's band bare on SIX slides — three EDGE bands
+    (timeline-042, -063, -298: the first band of 4 or 5, each with a month label inside it) and three
+    MIDDLE bands (timeline-A20-years-40, timeline-A28-years-44, compare-A19-years-38: no month label).
+    - An EDGE band is already settled by D7 as amended: the label runs OUTWARD past the chart's edge,
+      keeping the marker's clearance. The marker does NOT yield there (a month label stands under it). An
+      edge band where the outward rule finds no place is OPEN FOR THE LEAD.
+    - A MIDDLE band that the scale labels (ruling 6's tier may leave it bare: S2g is free to choose the
+      phase that does) and that has room beside the marker: the label moves aside, as in 2.2.
+    - A MIDDLE band the scale labels with NO such room: the label keeps its place and the MARKER yields —
+      there the data-date line, and LODESTAR's head with it, start at the FOOT of the year row (`YEAR_Y1`)
+      instead of its top. The layout states it: `today_y0`, the y the line and the head start at (the year
+      row's top otherwise), and `today_gaps` covers the year row there, so that a painter that only honours
+      gaps draws it right.
+    The instruments (an O stage, before S2g): `year_label_missing` has NO exemption for the marker's band;
+    `marker_on_text` and `today_line_on_text` judge the head and the line from `today_y0` (absent = the
+    year row's top until S2g's gate is on, REQUIRED from it); twins — the stuck middle band bare is red
+    (`year_label_missing`), its label under a head in the year row is red (`marker_on_text`), with
+    `today_y0` at the row's foot it is clean; a lowered head over a month label is red (`marker_on_text`).
+    S2g builds it and MEASURES on the full population at both pages that no month label stands under a
+    lowered head (a stuck MIDDLE band is a whole year under 52 pt wide, so a month is under 4.4 pt and
+    carries no label — arithmetic, confirmed on the three 16:9 cases, UNVERIFIED on 11 x 17 until S1a); a
+    case where one does is OPEN FOR THE LEAD, never worked around. S3a moves LODESTAR's head to
+    `today_y0`; each other painter stage PROVES on a stuck-band deck that honouring the gap is enough.
+    (Flagged for the operator in D8: on a long time scale the red marker starts one row lower rather than
+    a year going unlabelled.) *What fell (QC-3):* the lead's first wording of this ruling let the marker
+    yield in EVERY stuck band, on the arithmetic that a stuck band has no month label; probe 1 refuted it
+    for edge bands within the hour, before any stage had read it.
 16. *The 18-to-20-pt year band* — a defect of SHIPPED 2.2 the instruments found (`YEAR_MIN_BAND` 18.0
     against a 20-pt label: the year labels of a 36-to-46-year scale overlap by 0.15 to 1.9 pt of advance
     box). S2g's tier is decided by the label's own width and the air the oracle asks, never by
