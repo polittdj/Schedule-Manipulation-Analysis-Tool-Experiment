@@ -3,6 +3,82 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
+## Session 3 (2026-12-02, from ~19:05Z) — what it did; where it differs from the sections below, THIS wins
+
+Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff against the tree and the API first.
+
+- **#741 merged** (read through the API): squash-merged by the operator at 18:34:59Z as `b5c6aae5` (parent
+  `92d64277`); squash tree `5f3543a6` identical to its green head `cdaa1842` (CI #2080, installer-smoke #868). `main`'s
+  own runs for `b5c6aae5`: installer-smoke #869 **success** (18:41Z); CI #2082 **success**, all nine jobs (`check`
+  green 19:51:33Z). `main` is green at `b5c6aae5`.
+- **This branch's CI #2081** (workflow_dispatch on `72455d42`; GitHub dropped the pull_request event): `floor` failed on
+  exactly ONE test, the installer lockstep (`1 failed, 7942 passed, 559 skipped, 104 xfailed`, read off the job's own
+  log; the other `AssertionError` lines in it are the 104 xfailed red controls); cui-guard, browser, LODESTAR 3.10 x3
+  green; `test (3.11)` and `test (3.13)` the same: `1 failed, 7942 passed, 559 skipped, 104 xfailed` each, the one
+  failure the lockstep (coverage 96.21%) — so the real-JVM bridge tests are green on CI's image under the JDK step.
+  The lockstep names the three new `src` files and stage A's `lodestar/__main__.py` (its signal handling): close-out.
+- **Step 1 DONE — merged `main` @ `b5c6aae5`** as `424d7dbd`, a PURE merge (nothing else in it): `ci.yml`, the one
+  file both sides changed, is the identical blob `a488cdc` on both; the archive stayed current. The follow-up commit:
+  - **The red control is re-pinned BY NAME**: `test_red_control_the_products_substring_test_lets_utf16_through` →
+    `tests/reports/test_schedule_read.py::test_a_utf16_declaration_the_keyword_test_cannot_see_is_refused_by_both`
+    (both parameters). The precondition stays (the decoded text carries no keyword, so the keyword test can never make
+    it green). Seen red against the product at `92d64277` (DID NOT RAISE ImporterError x2) and against a reader with
+    its doctype hook removed (DID NOT RAISE ScheduleError x2); green on the merged tree.
+  - **G14 re-run against the new `importers/mspdi.py`:** the in-tree differential (the 52 refused cases, the
+    read-by-both twins, the tracked corpus): 388 passed + the re-pinned 2. AND an independent differential (scratch
+    script, not committed): every tracked file (2,429) as-is, plus 8 byte-level variants of each of the 32 files the
+    product reads (UTF-16 LE/BE with and without a mark, a DTD in UTF-8 and in UTF-16 without a mark, a comment and a
+    CDATA section that spell a declaration) — 0 the product refuses and the reader reads, 0 the reader refuses and
+    the product reads, 0 reader crashes, none dropped by size. Teeth: a reader without the keyword test → 64
+    violations; without the doctype hook → 32; the OLD product with this reader → 0 violations and 32 extra refusals
+    (the gap ADR-0550 closed). **So the reader's doctype hook is now G14-load-bearing, no longer "refusing more"**:
+    the reader's docstring said otherwise (its "three more" list) — corrected ("two more"; the XML-guard paragraph
+    says the product refuses with the same pair since ADR-0550).
+  - **42 `mspdi.py:NNN` citations re-pointed** (the reader's docstrings and comments, its tests, the slack tests):
+    #741 grew the importer by 53 lines; 39 mapped by difflib over the two blobs (each pair's cited text identical old
+    vs new), the 3 citing the keyword test (old line 146) set by hand (`mspdi.py:307`). Citations into `web/app.py`
+    and `importers/_common.py` are unchanged (neither file moved).
+  - **The `_links_on_the_way` twin test** —
+    `tests/lodestar/test_lodestar_mpp_bridge.py::test_the_walk_behind_c6_is_one_text_in_the_product_and_the_bridge`:
+    the source byte-identical AND every name it reads (`os`, `errno`, `Path`, `_MAX_LINKS`, the builtins) bound alike
+    (`inspect.getclosurevars`). Seen red by name under three mutants: a word of the product's docstring; the bridge's
+    `_MAX_LINKS` 40 → 41 (the text then identical — only the second half catches it); one statement of the walk.
+  - `lodestar/LODESTAR.pyz` rebuilt (the reader's docstring is a member): 1,394,380 bytes, 57 members, `--check` current.
+  - Targeted battery on the result (the reader and slack suites, all of `tests/lodestar`, `tests/importers`, the
+    census, the windowless guard, `tests/guards`, the state documents, `tests/installer`): **2,129 passed, 5 skipped**,
+    the lockstep deselected and run alone (red for the reason above only). The skips are environment-gated: 2
+    loopback URL-parse cases (`tests/guards/test_loopback_allowlist.py`) and 3 installer tree-equality legs that need
+    the MPXJ pin `163d1942…` this shallow clone cannot dereference.
+- **Step 3 DONE — the dates work is in the tree** (`3262dfc`): `git apply wip/dates-layout.patch` on the merged tree;
+  the 37 files byte-identical to a fresh worktree of `424d7dbd` with the same patch, none touched by #741 or step 1;
+  the patch file is removed (its content is the tree and `3262dfc`). `lodestar/LODESTAR.pyz` rebuilt once: 1,437,530
+  bytes, 57 members. **N1 closed:** the glow test asserts all four kinds (start/finish x beside/inside) PER PAINTER on
+  two new slides whose second bar closes the chart (`_both_ends_layout` / `_both_ends_compare`), plus
+  `test_mutation_an_inside_finish_date_with_the_glow_is_named`. A PRODUCT mutant (`pptx._dates`: `glow=not inside or
+  which == "Finish date"`) passes the pre-N1 test (the hole) and fails the new one by name ("Finish date: Closes the
+  chart ('12/31/27'): glow True, wanted False"). Combined battery (`tests/reports`, `tests/lodestar`,
+  `tests/web/test_onepager*`, `tests/guards`, the census, the windowless guard): **3,558 passed, 4 failed, 3 skipped**
+  — the 4 all environment-only, each red on the tree BEFORE the change too and green on CI: the two `pdfdetach` tests
+  (this image's `pdfdetach` permits `-list` only) and `test_onepager_caption_browser.py::…[3]` / `[40]` (this
+  container's `sans-serif` is Inter; `main`'s CI browser job runs that file green — `769 passed, 2 xfailed` on #2082).
+  ruff, format (1,498 files), mypy, bandit, `node --check`: clean. Pushed WITHOUT `[skip ci]` for the CI run (read it).
+- **Running at this push (read-only workflows; the next commit records them):** G15–G17 reconciled with the product's
+  now-shared judgment (session 2's list — the operator's kickoff did not name it: pair the two modules' judgment
+  functions, list every behavioural difference, a skeptic per difference outside the three stated on purpose); and
+  **AV2-01 re-proved** — its two forms rebuilt from `wip/notes/A-verify2.md`, run against this bridge AND the pre-C6
+  bridge (`810cbabe`) as the red control, then re-run by an independent skeptic. Until that lands AV2-01 stays
+  UNVERIFIED-closed.
+- **Owed to the operator — a proposal, not built:** a G14 tripwire (a test pinning the importer's digest, so a change to
+  `importers/mspdi.py` re-triggers the reader check on the pull request that makes it). Today nothing forces a re-check.
+
+**Next, in order (session 3's list; it replaces the lists below where they differ):**
+
+1. Read the CI run for this push (its own log lines); expected red: ONLY the installer lockstep (close-out).
+2. Record the G15–G17 reconcile and the AV2-01 re-proof (above), each re-verified by the lead before it is written.
+3. Stage B (contract D3, D4, the actions, the server's sniff and 64 MB cap, the tables' columns), then C, D2, E, F —
+   built as workflows: build → attack → fix → re-verify, the lead commits. Session 3 mapped B's subsystems first
+   (read-only, against the dates-merged tree).
+
 ## Session 2 (2026-12-02, from 13:25Z) — what it did; where it differs from session 1's lists below, THIS wins
 
 Session 2 (on Opus 5.5, the operator's ruling) audited this hand-off against the live tree before touching it.
@@ -63,8 +139,7 @@ Session 2 (on Opus 5.5, the operator's ruling) audited this hand-off against the
 2. `docs/STATE/lodestar-2.4-build/STAGE-RULES.md` — how every stage works (ownership, no git writes by stages,
    `PYTHONPATH` in a worktree, one heavy process at a time, notes as you go, what to do after a restart).
 3. `docs/STATE/lodestar-2.4-build/wip/notes/*.md` — every stage's notes (testimony, not findings).
-4. `docs/STATE/lodestar-2.4-build/wip/dates-layout.patch` — the WHOLE dates-at-the-bar work (layout, oracle, five
-   painters, pins), kept OUT of the tree until the merge; `git apply` restores it on `main`'s files.
+4. ~~`wip/dates-layout.patch`~~ — applied by session 3 (`3262dfc`) and removed: the dates work is the tree now.
 
 ## State (session 1's last update — check it against the branch)
 
@@ -103,8 +178,7 @@ Session 2 (on Opus 5.5, the operator's ruling) audited this hand-off against the
   line of its own with ~470 pt free on its left, because 2.2's rule takes a side only where the row ends with the
   current bar (1 of 147; 2.2's rule, which D1c did not touch); **N4** — the attack's own pdfcheck/pptxcheck report
   false failures (checker artefacts, each opened; fix them before they ever become gates).
-- If the scratchpad is gone (new container), the worktree is gone too: recreate it from `main` @ `78685917` and
-  `git apply docs/STATE/lodestar-2.4-build/wip/dates-layout.patch`.
+- (Obsolete since session 3: the dates work is merged into the tree, `3262dfc`; there is no worktree to recreate.)
 
 ## Next, in order (session 1's list — step 0 is DONE and N2 is ruled; session 2's section above wins where they differ)
 

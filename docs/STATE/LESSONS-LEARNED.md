@@ -435,6 +435,42 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-02 (d) — When the module you mirror hardens, your "refuses more" becomes your contract; 42 line citations moved with one pull request; a precondition that pools two kinds lets a one-kind mutant through (pull request #738, LODESTAR 2.4)
+
+* **A docstring that lists where a mirror refuses MORE than its original goes stale the day the original hardens.**
+  LODESTAR's reader listed a UTF-16 document type declaration among the files it refuses and the product reads. #741
+  (ADR-0550) gave the product the same doctype callback, so the claim became false while every test stayed green.
+  An independent differential over every tracked file (2,429) plus byte-level variants of the 32 the product reads
+  found it: with the OLD product the reader refused 32 variants more (the UTF-16 one of each); with the new one, none.
+  Then a reader mutant WITHOUT its hook produced 32 G14 violations — the hook had silently changed from a safety
+  margin into the contract itself. After a merge that
+  changes the original, re-run the differential AND its mutants: "still green" does not say which guard is now
+  load-bearing.
+* **A red control that pins someone else's defect has one honest end: re-pin it as an agreement, by name.** Deleting
+  it loses the case the keyword test cannot see; keeping its old assertion makes the suite red on a fix. The re-pin
+  kept the PRECONDITION (the decoded text carries no keyword), so the test can never go green through the keyword
+  test, and was shown red twice — against the product as it was (`92d64277`) and against a hookless reader.
+* **Line-number citations into another module are a pin nobody tests.** 42 `mspdi.py:NNN` citations in the reader
+  and its tests pointed at the wrong code after #741 grew the importer by 53 lines (1,355 → 1,408), most of them a
+  new function inserted mid-file. A mechanical map (difflib over the two blobs, each pair's cited text compared old
+  vs new) moved 39; the 3 that cited the keyword test, which #741 moved into that new function, were set by hand.
+  Cite a function name where a line number would rot, or re-map in the commit after the merge.
+* **"One design in two modules" needs an executable twin, and source equality is not enough.** The C6 walk is the
+  same text in the product and the bridge; a test comparing only `inspect.getsource` passes a one-sided `_MAX_LINKS`
+  change. Compare what the function READS too (`inspect.getclosurevars`: globals, builtins, nonlocals) — the
+  `_MAX_LINKS` 40→41 mutant was caught only by that half.
+* **A precondition that pools kinds lets a mutant of one kind pass.** The glow test asserted "a run beside and a run
+  inside" over start and finish together; no slide held an INSIDE FINISH run, so a painter mutant that glowed only
+  that run passed (D1c's re-check, N1). Assert the precondition per kind AND per painter, and show the one-kind
+  mutant red by its box name — it passed the old test, it fails the new one.
+* **A merge commit carries the merge and nothing else.** The post-merge re-pin, the citations and the archive went in
+  the next commit, so the merge's diff is exactly what `main` brought and the follow-up says why each red moved.
+* **A fresh container's fonts are a variable, not a constant.** Two browser tests failed after the dates merge
+  (`test_onepager_caption_browser.py[3]` / `[40]`: a 6-px caption's box 0.52 px into the last band). The same failure,
+  to the same digits, on the tree BEFORE the merge proved it environmental; `main`'s CI browser job (which installs
+  `fonts-liberation`) runs that file green, while this container's `sans-serif` is Inter. Run the suspect test on the
+  pre-change tree in the same container before blaming the change — and before calling it a flake.
+
 ### 2026-12-02 (c) — A guard is only as true as the strongest sibling it was never compared with; mode bits lie under an ACL; a kernel proof that writes where it measures judges its own handiwork
 
 * **Compare a new guard with the repo's strongest sibling before believing it.** #741's POSIX converter check had one

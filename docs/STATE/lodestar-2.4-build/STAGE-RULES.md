@@ -16,9 +16,14 @@ brief. `CLAUDE.md`'s two laws and QC-1 / QC-2 / QC-3 bind it.
   it. A piped exit code is the pipe's: capture the command's own.
 - A browser is launched through `tests/web/browser_chrome.chrome_kwargs()` (Python playwright 1.63 is
   installed; a bare `chromium.launch()` fails here). Listen on no port from 8797 to 8813 and not on 47931.
-- Tools here: Python 3.13 (default), 3.11, 3.12, and a real **3.10** at `/root/.local/bin/python3.10`;
-  Java 21; LibreOffice 24.2; poppler. Two tests named `pdfdetach` in `tests/reports/test_pdf_export.py` fail
-  in this container on pristine `main` too — name them, do not chase them.
+- Tools here (re-measured in session 3's container, 2026-12-02): Python 3.13 (default), 3.11, 3.12, and a
+  real **3.10** at `/root/.local/bin/python3.10` (a new container has none until `uv python install 3.10`);
+  Java 21; LibreOffice 24.2; poppler; Python playwright 1.65 (a new container needs
+  `pip install -e '.[dev,browser]'` first: nothing is installed). Environment-only reds — each red on the tree
+  before the change too, green on CI — name them, do not chase them: the two `pdfdetach` tests in
+  `tests/reports/test_pdf_export.py` (this `pdfdetach` refuses `-save`), and
+  `tests/web/test_onepager_caption_browser.py::test_the_data_date_captions_box_clears_the_last_band_on_both_pages[3]`
+  / `[40]` (this container's `sans-serif` is Inter; CI's browser job installs `fonts-liberation` and runs it green).
 
 ## The code
 
