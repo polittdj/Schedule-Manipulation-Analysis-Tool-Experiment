@@ -3019,6 +3019,15 @@ def other_page_faults(n16: int, said16: Any, n11: int, said11: Any) -> list[Deck
 _UNSAID = "(not stated)"
 
 
+def _stands_in(marker: Any, band: Mapping[str, Any]) -> bool:
+    """Whether the data-date marker (a slide's ``today_x``; ``None``: not drawn) stands in a
+    year band. A band that does not state its two edges holds nothing."""
+    x0, x1 = band.get("x0"), band.get("x1")
+    if marker is None or x0 is None or x1 is None:
+        return False
+    return bool(x0 <= marker <= x1)
+
+
 def deck_facts(deck: Mapping[str, Any]) -> dict[str, Any]:
     """What a population test asks of a deck beyond its faults, read off its JSON and kept in
     place of it (a deck is hundreds of kilobytes; a population is hundreds of decks)."""
@@ -3028,6 +3037,8 @@ def deck_facts(deck: Mapping[str, Any]) -> dict[str, Any]:
     links = Counter(str(ln.get("kind")) for s in lists for ln in s.get("links", ()))
     stubs = links["stub-out"] + links["stub-in"]
     years = [list(s.get("years", ())) for s in lists]
+    bare = [y for y in (years[0] if years else ()) if y.get("label_x") is None]
+    marker = lists[0].get("today_x") if lists else None
     lines = [len(b.get("lines", ())) for s in lists for b in s.get("lanes", ())]
     return {
         "slides": len(slides),
@@ -3044,7 +3055,8 @@ def deck_facts(deck: Mapping[str, Any]) -> dict[str, Any]:
         "key lines": sum(len(s.get("link_key", ())) for s in lists),
         "marks": sum(len(s.get("deck_marks", ())) for s in slides),
         "years": len(years[0]) if years else 0,
-        "bare years": sum(1 for y in (years[0] if years else ()) if y.get("label_x") is None),
+        "bare years": len(bare),
+        "bare years off the marker": sum(1 for y in bare if not _stands_in(marker, y)),
         "wrapped chips": sum(
             1
             for s in lists
@@ -3498,6 +3510,7 @@ def test_the_hand_built_decks_are_owed_by_no_stage_and_their_facts_are_read_off_
         "marks": 5,
         "years": 1,
         "bare years": 0,
+        "bare years off the marker": 0,
         "wrapped chips": 0,
         "boxes that point": 2,
     }
@@ -3515,6 +3528,16 @@ def test_the_hand_built_decks_are_owed_by_no_stage_and_their_facts_are_read_off_
     del other["other_page"]
     seen = deck_facts(other)
     assert (seen["wrapped chips"], seen["bare years"], seen["other_page"]) == (1, 1, _UNSAID)
+    # that bare year is the band the data-date marker stands in — until the marker is elsewhere
+    first = other["slides"][0]
+    band = first["years"][0]
+    assert band["x0"] < first["today_x"] < band["x1"] and seen["bare years off the marker"] == 0
+    for elsewhere in (None, band["x0"] - 0.5, band["x1"] + 0.5):
+        first["today_x"] = elsewhere
+        assert deck_facts(other)["bare years off the marker"] == 1, elsewhere
+    first["today_x"] = band["x0"]
+    del band["x1"]
+    assert deck_facts(other)["bare years off the marker"] == 1, "an edge not stated holds nothing"
     assert {s for owed in OWED_BY.values() for s, _name in owed[1]} == {
         "S2b",
         "S2c",
@@ -4061,18 +4084,27 @@ def test_a_long_time_scale_labels_every_year_where_they_fit_and_every_kth_where_
     s2g: str, case: pop.Case
 ) -> None:
     """[S2g] KNOWN ANSWERS, per page (``pop.YEARS_THAT_FIT``, measured on the bands): where
-    every band holds its label — 40 years on a Timeline, 38 to 44 on an 11 x 17 page — every
-    year is labelled, none bare; everywhere else (a 16:9 Compare of 38 or 40 years, a 16:9
-    Timeline of 44, every scale of 60 and more) it is ruling 6's tier — some bare, never all."""
+    every band holds its label — 40 years on a Timeline, 38 to 44 on an 11 x 17 page — no
+    year is bare for want of room; everywhere else (a 16:9 Compare of 38 or 40 years, a 16:9
+    Timeline of 44, every scale of 60 and more) it is ruling 6's tier: there every middle band
+    is narrower than its label, so no two neighbouring years are both labelled — a third of
+    the years are bare at the very least — and never all of them.
+
+    ONE band is not this test's to judge: the one the DATA-DATE MARKER stands in. Each of these
+    lists has its data date in the middle of the scale, and where the labels fit that band is
+    20 to 28 pt wide — its 20-pt label has no place there clear of the marker (LODESTAR 2.2
+    leaves it bare). Whether that year may go bare is the oracle's ``year_label_missing`` to
+    say, in the family above."""
     years = int(case.traits[1])
     for page in DECK_PAGES:
         facts = deck_facts(pop.deck(case, page)[0])
         assert facts["years"] >= years
         fits = page in pop.YEARS_THAT_FIT.get((case.kind, years), ())
         if fits:
-            assert facts["bare years"] == 0, (case.ident, page)
+            assert facts["bare years off the marker"] == 0, (case.ident, page)
         else:
-            assert 0 < facts["bare years"] < facts["years"], (case.ident, page)
+            assert 3 * facts["bare years off the marker"] >= facts["years"], (case.ident, page)
+            assert facts["bare years"] < facts["years"], (case.ident, page)
 
 
 # ── S2h: the change log complete ──────────────────────────────────────────────────────────────
