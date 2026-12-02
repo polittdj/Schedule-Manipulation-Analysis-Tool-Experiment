@@ -87,7 +87,9 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     # swimlane names, both dates on every label, the page kept.
     # RE-DERIVED 2026-12-01 (ADR-0546; was 2.2.0): the archive was re-packed with the LibreOffice
     # sentence corrected — different bytes, so a different number (the operator's ruling).
-    assert "LODESTAR 2.2.1" in page  # the version the program reports (README lockstep: pyz test)
+    # RE-DERIVED 2026-12-02 (ADR-0552; was 2.2.1): the archive was re-packed with both readers'
+    # XML guard moved into the parser — different bytes, so a different number (the same ruling).
+    assert "LODESTAR 2.2.2" in page  # the version the program reports (README lockstep: pyz test)
     # not Polaris²'s words, on either side of the transit
     for polaris in ("POLARIS", "Polaris", "Twelve chapters", "ENTER THE DECK", "GO TO IMPORT"):
         assert polaris not in page, polaris

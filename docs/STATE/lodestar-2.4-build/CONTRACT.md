@@ -117,6 +117,13 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
 - **G20** (lead) the switch means the whole slide: with `DATE_RUNS = False` every painter paints exactly what
   `main` paints — geometry AND colour. G9 / G19's ink for a NAME set inside its bar applies only while the switch is
   on, in the browser painters as in PowerPoint and PDF (the layout tells the browser which it is).
+- **G21** (lead, 2026-12-02, session 2, from D1c's re-check, its note N2) a label's completion check belongs to its
+  ITEM, not to the label's text: ADR-0526 draws it "BESIDE the shape on its label's side" — the item's state mark.
+  So when a checker asks which shape a label stands nearest, the check counts as its own item's shape and the label
+  is its text run (`whose_pdf`'s reading; the oracle took the check as part of the label's run). Measured on the PDF
+  of all 648 slides (4,167 one-line labels with a check): this reading puts no label nearer another item's shape;
+  the oracle's put one — timeline-056 item 0, a milestone's label, 7.74 pt from DESIGN's diamond vs 8.22 pt from its
+  own — IDENTICAL on `main` (2.2): pre-existing, not 2.4's. Stage E brings the oracle to this reading.
 
 ## Design
 
