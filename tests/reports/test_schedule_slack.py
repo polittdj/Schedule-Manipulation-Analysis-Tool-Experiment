@@ -313,7 +313,7 @@ def test_both_ends_of_a_link_are_measured_on_the_successors_calendar() -> None:
 def test_the_reader_builds_the_project_calendar_and_the_calendars_tasks_name_and_no_other() -> None:
     """A deviation the reader's docstring states (stage V's V-08): the product's calendar registry
     also holds the calendar of a WORK resource assigned to a task wherever its pattern is not the
-    project calendar's (``importers/mspdi.py:476-492``); the reader builds the project calendar and
+    project calendar's (``importers/mspdi.py:529-545``); the reader builds the project calendar and
     the calendars a task names, and nothing else (here not 3, which nothing names, and not 4).
 
     No slack depends on the difference: the engine measures a link on its successor TASK's

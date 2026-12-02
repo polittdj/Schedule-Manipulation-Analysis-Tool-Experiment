@@ -818,6 +818,27 @@ def test_links_are_followed_as_the_kernel_follows_them(tmp_path: Path) -> None:
     ]
 
 
+def test_the_walk_behind_c6_is_one_text_in_the_product_and_the_bridge() -> None:
+    """G22: ``_links_on_the_way`` is ONE design in two modules — the product's importer
+    (``importers/mpp_mpxj.py``, ADR-0550's amendment C6) and this bridge — so its text is held
+    byte-identical, and every name it reads (``os``, ``errno``, ``Path``, ``_MAX_LINKS``, the
+    builtins) is bound to the same thing in both: the same text over different globals would be
+    two designs. A change to one copy alone fails here by name; carry it to the other.
+
+    Seen red: one word of the product's docstring changed; the bridge's ``_MAX_LINKS`` changed
+    (the text then identical); a statement of the bridge's walk changed."""
+    product, bridge = mpp_mpxj._links_on_the_way, mpp_bridge._links_on_the_way
+    assert inspect.getsource(bridge) == inspect.getsource(product), (
+        "importers/mpp_mpxj.py and lodestar/mpp_bridge.py no longer carry the same "
+        "_links_on_the_way (G22, ADR-0550 C6): carry the change to both"
+    )
+    reads_product, reads_bridge = inspect.getclosurevars(product), inspect.getclosurevars(bridge)
+    assert set(reads_bridge.globals) == {"os", "errno", "Path", "_MAX_LINKS"}
+    assert reads_bridge.globals == reads_product.globals
+    assert reads_bridge.builtins == reads_product.builtins
+    assert reads_bridge.nonlocals == reads_product.nonlocals == {}
+
+
 @fake_jvm
 @posix_only
 @pytest.mark.parametrize(

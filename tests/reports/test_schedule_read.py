@@ -434,7 +434,7 @@ def test_a_duration_is_the_products_minutes_and_unreadable_where_the_product_ref
 
 def test_a_stored_slack_rounds_as_the_products_round_does() -> None:
     """Tenths of a minute to minutes: the reader's exact half-to-even is the product's
-    ``round(raw / 10)`` for every integer tried (``mspdi.py:372``) — 4805 is 480, 4815 is 482.
+    ``round(raw / 10)`` for every integer tried (``mspdi.py:425``) — 4805 is 480, 4815 is 482.
 
     Seen red: rounding half up (4805 reads 481)."""
     for tenths in [*range(-60_000, 60_001), 10**12 + 5, -(10**12) - 5, 2**53 + 5]:
@@ -1110,7 +1110,7 @@ def test_a_zero_lag_is_exact_in_any_format_and_a_working_format_is_exact_at_any_
 
 def test_the_products_first_block_fallback_for_a_baseline_is_not_copied() -> None:
     """Where a task has baselines but none numbered 0, the product takes the FIRST block as the
-    primary (``mspdi.py:829-835``, a branch no tracked fixture reaches). This reader offers that
+    primary (``mspdi.py:882-888``, a branch no tracked fixture reaches). This reader offers that
     block under its own number and offers no ``Baseline Start`` — it never relabels Baseline3.
 
     Seen red: a baseline numbered 3 relabelled as the primary; any digits taken for a baseline
@@ -1243,7 +1243,7 @@ def test_a_lag_past_any_schedule_is_refused_though_the_product_takes_it() -> Non
 
 def test_two_calendars_that_read_as_one_unique_id_are_refused() -> None:
     """The product's registry keeps whichever of two same-numbered calendars a SET yields last
-    (``mspdi.py:463-475``) — no oracle. The reader refuses the file rather than pick one.
+    (``mspdi.py:516-528``) — no oracle. The reader refuses the file rather than pick one.
 
     Seen red: letting the later calendar overwrite the earlier."""
     six = _calendar("1", f"<WeekDays>{_week({7: _DAY})}</WeekDays>")
@@ -1266,7 +1266,7 @@ _LONG_SPAN = "P" + "9" * 29 + "D"  # more minutes than the product can round to 
 
 def _product_reads_bytes(data: bytes) -> ProductSchedule:
     """The product on BYTES, as its upload and its file importer give them to the parser
-    (``web/app.py:8046``, ``importers/mspdi.py:135``): UTF-8, a leading mark dropped, a byte that
+    (``web/app.py:8046``, ``importers/mspdi.py:138``): UTF-8, a leading mark dropped, a byte that
     is not UTF-8 replaced."""
     return parse_mspdi_text(data.decode("utf-8-sig", errors="replace"))
 
@@ -1945,15 +1945,26 @@ def test_a_declaration_is_refused_in_every_encoding_and_a_plain_document_is_read
 @pytest.mark.parametrize(
     "encoding", ["UTF-16 little-endian, no mark", "UTF-16 big-endian, no mark"]
 )
-def test_red_control_the_products_substring_test_lets_utf16_through(encoding: str) -> None:
-    """THE RED CONTROL for the guard above: the product's own defence — decode as UTF-8, look for
-    the keyword in the text (``importers/mspdi.py:135, 146``) — does not see the declaration in a
-    UTF-16 document, and ``parse_mspdi_text`` then returns a schedule whose title is the EXPANDED
-    ENTITY. If this ever fails, the product has been hardened and the comparison can be retired."""
+def test_a_utf16_declaration_the_keyword_test_cannot_see_is_refused_by_both(encoding: str) -> None:
+    """G14 on the one case the keyword test cannot see: a UTF-16 document with no byte-order mark
+    hides the declaration from the decoded text (the precondition, asserted, so a keyword refusal
+    can never make this green), and the product and this reader each refuse it by expat's own
+    document-type callback (``importers/mspdi.py:307-317``).
+
+    A PIN MOVED BY NAME. Until ADR-0550 (pull request #741, ``main`` @ ``b5c6aae5``) this was the
+    RED CONTROL ``test_red_control_the_products_substring_test_lets_utf16_through``, which pinned
+    the product READING this document, its title the expanded entity — the reader refusing more,
+    the safe direction. The product now refuses it too, so the control is retired and the case
+    becomes an agreement: the hook is no longer this reader refusing more, it is G14 itself.
+
+    Seen red: against the product as it was at ``92d64277`` (it reads the document; the title is
+    the entity's text), and against this reader with its document-type hook removed (it reads
+    the document the product refuses)."""
     data = _ENCODINGS[encoding](_DTD_DOCUMENT)
     text = data.decode("utf-8-sig", errors="replace")
     assert "<!DOCTYPE" not in text and "<!ENTITY" not in text
-    assert parse_mspdi_text(text).project_title == "EXPANDED BY THE ENTITY"
+    with pytest.raises(ImporterError, match="DTD or entity declaration"):
+        _product_reads_bytes(data)
     with pytest.raises(ScheduleError, match=_DECLARATION):
         sr.read_mspdi(data)
 
@@ -2025,10 +2036,11 @@ def test_a_declaration_keyword_anywhere_in_the_text_is_refused_as_the_product_re
 ) -> None:
     """A PIN MOVED BY NAME (G14). Stage A's reader read a document that merely spells a
     declaration — in a CDATA section, in a comment — as content (``the_guard_reads_markup_not_
-    substrings``). The product refuses it: its guard is a keyword test on the decoded text
-    (``importers/mspdi.py:146``), and LODESTAR reads exactly the files POLARIS² reads, so the
+    substrings``). The product refuses it: its first guard is a keyword test on the decoded text
+    (``importers/mspdi.py:307``), and LODESTAR reads exactly the files POLARIS² reads, so the
     keyword test now stands in front of the parser here too, with the same sentence. (The parser
-    hook stays: it refuses the declaration the keyword test cannot see — below.)
+    hook stays: it refuses the declaration the keyword test cannot see — as the product's own
+    callback has since ADR-0550; above.)
 
     Seen red: against the reader as stage A left it (the task's name read as ``<!DOCTYPE x>``)."""
     document = _doc(
@@ -2110,7 +2122,7 @@ def test_a_declared_encoding_is_not_read_and_a_byte_that_is_not_utf_8_is_replace
     """A PIN MOVED BY NAME (G14). Stage A's reader honoured a declared single-byte encoding and
     read ``Café façade`` from cp1252 bytes (``a_single_byte_encoding_expat_can_decode_is_read``).
     The product decodes every file as UTF-8 and replaces a byte that is not UTF-8
-    (``importers/mspdi.py:135``) — what POLARIS² shows, this reader shows: ``Caf\\ufffd
+    (``importers/mspdi.py:138``) — what POLARIS² shows, this reader shows: ``Caf\\ufffd
     fa\\ufffdade``, the replacement character where each cp1252 byte stood.
 
     Seen red: against the reader as stage A left it (``Café façade``)."""
@@ -2562,7 +2574,7 @@ def test_a_day_figure_at_a_tie_is_shown_half_up_as_minutes_to_days_rounds_it() -
 
 
 #: The product's own elapsed set — what ``Task.duration_is_elapsed`` is read by
-#: (``importers/mspdi.py:75-77``). MPXJ 16.2.0's reader agrees: 4 / 36, 6 / 38, 8 / 40, 10 / 42 and
+#: (``importers/mspdi.py:78-80``). MPXJ 16.2.0's reader agrees: 4 / 36, 6 / 38, 8 / 40, 10 / 42 and
 #: 12 / 44 are its elapsed units, 20 / 52 its elapsed percent.
 _PRODUCT_ELAPSED = product_mspdi._ELAPSED_DURATION_FORMATS
 _DURATION_FORMAT_CODES = (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 19, 20, 21)
@@ -2734,7 +2746,7 @@ def test_select_takes_the_flagged_tasks_and_names_every_one_it_leaves_out() -> N
 def test_a_flag_is_stored_true_as_the_product_reads_a_custom_flag() -> None:
     """``1``, ``true`` and ``yes`` in any case are true (``msp_field_resolver.py:266``); ``0``,
     ``false``, ``no``, anything else and no value at all are not. A standard yes/no field is
-    true only as ``1`` / ``true`` (``importers/mspdi.py:324``).
+    true only as ``1`` / ``true`` (``importers/mspdi.py:377``).
 
     Seen red: only ``1`` taken as true; ``yes`` taken as true for a standard field."""
     stored = ["1", "true", "TRUE", " Yes ", "yes", "0", "false", "no", "2", "x", ""]

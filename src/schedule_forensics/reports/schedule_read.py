@@ -40,27 +40,27 @@ not what its field's kind expects.
   span, which only a custom Duration field holds, is read as the vendored converter writes it
   (its ``XsdDuration.print`` puts one minus sign before the first non-zero digit);
 * ``DurationFormat`` 4, 6, 8, 10, 12, 20, 36, 38, 40, 42, 44 and 52 are the ELAPSED formats: the
-  span is clock time, 1,440 minutes to the day (``importers/mspdi.py:75-77``);
+  span is clock time, 1,440 minutes to the day (``importers/mspdi.py:78-80``);
 * ``TotalSlack`` / ``FreeSlack`` are tenths of a minute, read to the minute by rounding half to
-  even (``mspdi.py:350-372``); ``LinkLag`` is tenths of a minute, read to the minute by rounding
-  half up, sign kept (``mspdi.py:954-957``);
+  even (``mspdi.py:403-425``); ``LinkLag`` is tenths of a minute, read to the minute by rounding
+  half up, sign kept (``mspdi.py:1007-1010``);
 * ``MinutesPerDay`` is the file's own length of a day for showing a duration in days
-  (``mspdi.py:172-186``); the project CALENDAR's dominant day is a second number, the one driving
-  slack is counted in (``mspdi.py:597``). They are equal in every tracked fixture that sets one,
+  (``mspdi.py:170-184``); the project CALENDAR's dominant day is a second number, the one driving
+  slack is counted in (``mspdi.py:650``). They are equal in every tracked fixture that sets one,
   and a note says so when a file makes them differ;
-* a cost is stored in hundredths of the currency unit (``mspdi.py:336-347``); the vendored
+* a cost is stored in hundredths of the currency unit (``mspdi.py:389-400``); the vendored
   converter writes a custom Cost value the same way (its ``printCustomFieldCurrency`` multiplies by
   100);
 * a calendar is the product's single-pattern model: the weekday pattern of the first calendar in
   the base chain that declares one, the dominant day length (ties to the longer), its intraday
-  blocks when there is more than one, and the exceptions of the whole chain (``mspdi.py:496-646``).
+  blocks when there is more than one, and the exceptions of the whole chain (``mspdi.py:549-699``).
   Alternate work weeks, the working times of an exception and a recurring exception are not read
   there and are not read here.
 
 **What is refused, by name: every file the product refuses** (G14 — LODESTAR reads exactly the
 files POLARIS² reads). The bytes are read as the product reads them: decoded as UTF-8, a leading
 mark dropped and a byte that is not UTF-8 replaced, the parser then told the text is UTF-8
-whatever the file declares (``importers/mspdi.py:135``, ``web/app.py:8046``). Refused: a file
+whatever the file declares (``importers/mspdi.py:138``, ``web/app.py:8046``). Refused: a file
 over :data:`MAX_SCHEDULE_BYTES`; one that begins with a UTF-16 or UTF-32 byte-order mark; text
 that is not well-formed XML; the words of a document type or entity declaration anywhere in the
 text; a root that is not ``<Project>``; no usable project start; a project calendar whose day
@@ -74,7 +74,7 @@ cost, duration and work of the baseline the product reads as a task's primary (t
 type, lag and lag format; a resource's Unique ID, type, units, rates and calendar, its units or
 the rate in force below zero, two resources sharing a Unique ID; an assignment's task and
 resource, work, remaining work, units, leveling delay, time-phased values, baseline cost and
-actual cost (``mspdi.py:707-1355``; ``model/resource.py``, ``model/schedule.py``). Where the
+actual cost (``mspdi.py:760-1408``; ``model/resource.py``, ``model/schedule.py``). Where the
 product passes a field over (a blank summary row, a baseline that is not the primary, an
 unnamed resource, a rate table other than A, an assignment of no resource, a block it skips), so
 does this module. The sentence names the field and quotes nothing of the file.
@@ -84,20 +84,21 @@ sentence. G14's three: two calendars that read as the same calendar Unique ID (t
 registry keeps whichever a set yields last, so there is nothing to equal); a lag of more than a
 billion minutes; a calendar exception, on a calendar the schedule uses, dated in a form this
 module does not read (Python 3.11's parser, the product's, reads more forms than are spelled out
-here). And three more: a document type declaration the product's keyword test cannot see — a
-UTF-16 file without a byte-order mark, which the product reads, its entities expanded; a project
-start dated in a form only the product's parser reads; and a value whose reading turns on a date
-this module does not read but the product's parser may (a text that begins as a date does): a
-resource's rate below zero in any row of its table when a row's start or the status date is such
-a text, an unreadable value in a booking's time-phased block dated by one.
+here). And two more: a project start dated in a form only the product's parser reads; and a
+value whose reading turns on a date this module does not read but the product's parser may (a
+text that begins as a date does): a resource's rate below zero in any row of its table when a
+row's start or the status date is such a text, an unreadable value in a booking's time-phased
+block dated by one. (A third stood here until ADR-0550: a document type declaration in a UTF-16
+file without a byte-order mark, which the product read, its entities expanded. The product now
+refuses it too — the XML guard below.)
 Nothing is defaulted in silence: what the reader did that an operator should know is in
 :attr:`Schedule.notes`, as sentences with counts and none of the file's content.
 
 **A deviation from the product: the calendars built.** :attr:`Schedule.calendars` holds the
 project calendar and every calendar a task names — the calendars the product's
-``parse_calendar_registry`` builds first (``mspdi.py:462-475``). The product's registry also holds
+``parse_calendar_registry`` builds first (``mspdi.py:515-528``). The product's registry also holds
 the calendar of each WORK resource assigned to a task wherever its pattern is not the project
-calendar's (``mspdi.py:476-492``); none of those is built here. No number here depends on one:
+calendar's (``mspdi.py:529-545``); none of those is built here. No number here depends on one:
 the engine measures a link on its successor TASK's calendar (``engine/driving_slack.py:297-299``),
 and a resource's calendar never enters that look-up.
 
@@ -107,7 +108,9 @@ test is a substring test, and a UTF-16 document with no byte-order mark passes i
 still reads the declaration (the NUL bytes between its letters hide the keyword). So the
 refusal is also expat's own document-type callback: it fires after the parser has decoded the
 document, whatever the encoding, and stops the parse before an entity is declared — so there is
-nothing left to expand.
+nothing left to expand. Since ADR-0550 the product refuses with the same pair, in the same order
+(``importers/mspdi.py:307-317``): the callback is no longer this module refusing more than the
+product, it is G14 itself — remove it and a file the product refuses is read here.
 """
 
 from __future__ import annotations
@@ -144,7 +147,7 @@ _OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 #: one begins with UTF-16's). The product decodes every file as UTF-8, where each of these is no
 #: character a document may begin with, and refuses it.
 _WIDE_MARKS = (b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")
-#: The product's own guard (``importers/mspdi.py:146``): either word anywhere in the decoded text.
+#: The product's keyword test (``mspdi.py:307``): either word anywhere in the decoded text.
 _DECLARATION_WORDS = ("<!DOCTYPE", "<!ENTITY")
 
 
@@ -314,7 +317,7 @@ _CATALOGUE: tuple[_Standard, ...] = (
 _STANDARD_BY_KEY = {f"std:{s.name}": s for s in _CATALOGUE}
 #: The duration values that take the task's own ``DurationFormat``.
 _TASK_FORMAT_KEYS = ("std:Duration", "std:Remaining Duration", "std:Actual Duration")
-#: MS Project's constraint names by ``ConstraintType`` code (the codes of ``mspdi.py:80-89``).
+#: MS Project's constraint names by ``ConstraintType`` code (the codes of ``mspdi.py:83-92``).
 _CONSTRAINT_NAMES = {
     "0": "As Soon As Possible",
     "1": "As Late As Possible",
@@ -456,7 +459,7 @@ def _decimal(value: str) -> Decimal | None:
 
 def _tenths_to_minutes(tenths: int) -> int:
     """A stored slack (tenths of a minute) in whole minutes — half to even, the rounding the
-    product's ``round(raw / 10)`` performs (``mspdi.py:372``)."""
+    product's ``round(raw / 10)`` performs (``mspdi.py:425``)."""
     return int((Decimal(tenths) / 10).to_integral_value(rounding=ROUND_HALF_EVEN))
 
 
@@ -593,7 +596,7 @@ def _bool(parent: ET.Element, tag: str, default: bool) -> bool:
     return default if raw is None else raw.lower() in {"1", "true"}
 
 
-# --- calendars (importers/mspdi.py:432-646) --------------------------------------------------
+# --- calendars (importers/mspdi.py:485-699) --------------------------------------------------
 
 
 def _calendars_by_uid(root: ET.Element) -> dict[str, ET.Element]:
@@ -712,7 +715,7 @@ def _build_calendar(target_uid: str | None, by_uid: dict[str, ET.Element]) -> Sc
 
 def _try_calendar(target_uid: str | None, by_uid: dict[str, ET.Element]) -> SchedCalendar | None:
     """:func:`_build_calendar`, with a calendar that cannot be built read as absent — the product
-    never lets one calendar sink a file (``mspdi.py:394-398, 469-475``). An exception date in a
+    never lets one calendar sink a file (``mspdi.py:447-451, 522-475``). An exception date in a
     form this module does not read is not that case: the file is refused."""
     try:
         return _build_calendar(target_uid, by_uid)
@@ -749,7 +752,7 @@ def _anchored_start(start: dt.datetime, calendar: SchedCalendar) -> tuple[dt.dat
 
 def _field_definitions(root: ET.Element) -> dict[str, tuple[str, str]]:
     """``FieldID`` -> ``(FieldName, Alias)`` in file order; a repeated FieldID keeps its first
-    place and takes its last definition (``mspdi.py:652-665``)."""
+    place and takes its last definition (``mspdi.py:705-718``)."""
     out: dict[str, tuple[str, str]] = {}
     container = root.find("ExtendedAttributes")
     for definition in [] if container is None else container.findall("ExtendedAttribute"):
@@ -798,12 +801,12 @@ def _format_code(parent: ET.Element) -> str | None:
 
 # --- what the product refuses that no number here is built on (G14) --------------------------
 
-#: A task's fields the product reads as a whole number (``mspdi.py:721, 751, 785, 788``), beside
+#: A task's fields the product reads as a whole number (``mspdi.py:774, 804, 838, 841``), beside
 #: the Unique ID, the calendar and the stored slack, which are read on their own.
 _TASK_WHOLE_NUMBERS = ("ConstraintType", "DurationFormat", "Type", "LevelingDelay")
-#: A task's fields the product reads as an ISO-8601 span (``mspdi.py:753, 779-780``).
+#: A task's fields the product reads as an ISO-8601 span (``mspdi.py:806, 832-780``).
 _TASK_SPANS = ("RemainingDuration", "Work", "ActualWork")
-#: A task's fields the product reads as a number (``mspdi.py:765-777``).
+#: A task's fields the product reads as a number (``mspdi.py:818-830``).
 _TASK_NUMBERS = ("PhysicalPercentComplete", "Cost", "ActualCost")
 
 
@@ -830,7 +833,7 @@ def _float_of(raw: str | None) -> float | None:
 
 def _tenths_as_float(tenths: int) -> float | None:
     """``tenths / 10``, the quotient the product rounds a stored slack or a booking's leveling
-    delay from (``mspdi.py:372, 1258``); ``None`` where it is too large for a float and the
+    delay from (``mspdi.py:425, 1311``); ``None`` where it is too large for a float and the
     product's arithmetic raises."""
     try:
         return tenths / 10
@@ -894,7 +897,7 @@ def _refuse_below_zero(raw: str | None, tag: str, where: str) -> None:
 
 def _primary_baseline(element: ET.Element) -> ET.Element | None:
     """The block the product reads as the task's baseline: the first numbered ``0``, else the
-    first of all (``mspdi.py:820-849``)."""
+    first of all (``mspdi.py:873-902``)."""
     blocks = element.findall("Baseline")
     for block in blocks:
         if _text(block, "Number") == "0":
@@ -915,7 +918,7 @@ def _refuse_unread_baseline(element: ET.Element, where: str) -> None:
 
 def _refuse_unread_blank_row(element: ET.Element) -> None:
     """A blank row is no task, but the product reads its Unique ID and its baseline as it looks
-    for the project's baseline finish — and refuses the file there (``mspdi.py:852-871``)."""
+    for the project's baseline finish — and refuses the file there (``mspdi.py:905-924``)."""
     where = "A blank row of the file"
     if _bool(element, "Summary", False) or _int(element, "UID", where) == 0:
         return
@@ -925,7 +928,7 @@ def _refuse_unread_blank_row(element: ET.Element) -> None:
 
 def _value_in_effect(rows: list[tuple[dt.datetime | None, float]], when: dt.datetime) -> float:
     """The product's rate in force at ``when`` (``model/resource.py::value_in_effect`` over the
-    rows sorted as ``mspdi.py:1071`` sorts them): the latest row begun, else the earliest."""
+    rows sorted as ``mspdi.py:1124`` sorts them): the latest row begun, else the earliest."""
     ordered = sorted(rows, key=lambda row: (row[0] is not None, row[0] or dt.datetime.min))
     begun = [row for row in ordered if row[0] is None or row[0] <= when]
     if begun:
@@ -936,7 +939,7 @@ def _value_in_effect(rows: list[tuple[dt.datetime | None, float]], when: dt.date
 def _refuse_unread_rate(
     element: ET.Element, tag: str, when: dt.datetime | None, where: str
 ) -> None:
-    """Cost-rate table A's ``tag`` as the product reads it (``mspdi.py:1054-1072``): every row's
+    """Cost-rate table A's ``tag`` as the product reads it (``mspdi.py:1107-1125``): every row's
     rate read, the one in force at ``when`` held at zero or more; with no row, the resource's own
     element. Where the instant or a row's start is in a form only the product's parser reads,
     which row is in force cannot be told, and a row below zero refuses."""
@@ -963,7 +966,7 @@ def _refuse_unread_rate(
 
 
 def _refuse_unread_resources(root: ET.Element, when: dt.datetime | None) -> None:
-    """Every resource as the product reads it (``mspdi.py:982-1051``, ``model/resource.py``,
+    """Every resource as the product reads it (``mspdi.py:1035-1104``, ``model/resource.py``,
     ``model/schedule.py``); none of it feeds a number here. ``when`` is the instant the product
     resolves a rate table at, ``None`` where the status date is in a form only its parser reads."""
     container = root.find("Resources")
@@ -993,7 +996,7 @@ def _refuse_unread_resources(root: ET.Element, when: dt.datetime | None) -> None
 def _may_be_dated(block: ET.Element, *, ordered: bool = False) -> bool:
     """Whether the product may find a time-phased ``block`` dated — its start and finish read
     (and, ``ordered``, the finish after the start), which is when it reads the block's value
-    (``mspdi.py:1131-1185``). A date in a form only the product's parser reads may be one."""
+    (``mspdi.py:1184-1238``). A date in a form only the product's parser reads may be one."""
     known_start, start = _products_date(_text(block, "Start"))
     known_finish, finish = _products_date(_text(block, "Finish"))
     if (known_start and start is None) or (known_finish and finish is None):
@@ -1004,7 +1007,7 @@ def _may_be_dated(block: ET.Element, *, ordered: bool = False) -> bool:
 def _unread_record(blocks: list[ET.Element], kind: str) -> bool:
     """True where the product's ``_performed_seconds`` raises on the ``kind`` series of a
     booking's record: a value that is not its span, or a sum too large to round
-    (``mspdi.py:1110-1128``)."""
+    (``mspdi.py:1163-1181``)."""
     total = Decimal(0)
     try:
         for block in blocks:
@@ -1020,7 +1023,7 @@ def _unread_record(blocks: list[ET.Element], kind: str) -> bool:
 
 
 def _refuse_unread_assignments(root: ET.Element) -> None:
-    """Every assignment as the product reads it (``mspdi.py:1188-1315``); none of it feeds a
+    """Every assignment as the product reads it (``mspdi.py:1241-1368``); none of it feeds a
     number here."""
     container = root.find("Assignments")
     for element in [] if container is None else container.findall("Assignment"):
@@ -1174,7 +1177,7 @@ def _read_task(
 def _read_links(
     raw_links: list[tuple[int, ET.Element]], tasks: dict[int, SchedTask], counts: _Counts
 ) -> tuple[SchedLink, ...]:
-    """Every ``<PredecessorLink>`` as a link, the way ``mspdi.py:877-976`` reads it: a link of a
+    """Every ``<PredecessorLink>`` as a link, the way ``mspdi.py:930-1029`` reads it: a link of a
     task to itself, to a task that is not in the file, or repeating a link (same two tasks, same
     type) is dropped and counted."""
     links: list[SchedLink] = []
@@ -1364,7 +1367,7 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
     declared = _int(root, "MinutesPerDay")
     if declared is not None and declared <= 0:
         declared = None
-    for tag in ("MinutesPerWeek", "DaysPerMonth"):  # the product reads both (``mspdi.py:177-178``)
+    for tag in ("MinutesPerWeek", "DaysPerMonth"):  # the product reads both (``mspdi.py:175-176``)
         _int(root, tag)
     project_start, moved = _anchored_start(stored_start, project_calendar)
     status_text = _text(root, "StatusDate")
@@ -1391,7 +1394,7 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
         raw_links.extend((task.uid, link) for link in element.findall("PredecessorLink"))
     links = _read_links(raw_links, by_task, counts)
 
-    # every calendar a task is scheduled on, beside the project's own (mspdi.py:462-475)
+    # every calendar a task is scheduled on, beside the project's own (mspdi.py:515-528)
     registry: dict[int, SchedCalendar] = {}
     needed = ([] if project_uid is None else [project_uid]) + sorted(
         {str(task.calendar_uid) for task in tasks if task.calendar_uid is not None}
