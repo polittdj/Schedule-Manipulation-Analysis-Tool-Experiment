@@ -94,13 +94,34 @@ Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff again
   unusable `SF_JAVA` silently ignored). The lead re-ran D6, D7 and D8: confirmed. **Out of this unit's scope: filed as
   a separate task** ("Harden the product's .mpp converter judgment", for its own pull request and ADR).
 
+- **CI #2083 on `5100f33`** (the merge, step 1 and the dates work): `test (3.11)`, `test (3.13)` and `floor` each
+  `1 failed, 8306 passed, 605 skipped, 104 xfailed` — the one failure the installer lockstep (close-out); `browser`
+  green (its census runs `test_onepager_caption_browser.py` green: this container's red there is its fonts);
+  `cui-guard`, LODESTAR 3.10 ubuntu / windows green. **LODESTAR 3.10 on macOS was CANCELLED by GitHub** ("The job was
+  not acquired by Runner of type hosted even after multiple attempts": macOS capacity) — it never ran, so macOS 3.10 is
+  UNVERIFIED for this head; no re-run spent (the operator's rule: none without them).
+- **Stage B's rulings: v1 (`b786871`) attacked, v2 written** (`CONTRACT.md`, "Stage B's rulings G23–G37, v2"). Three
+  skeptics (Law 2, Law 1, architecture) with probes: **G29 REFUTED** — six-column rows written from a schedule do not
+  re-parse to the same items off the corpus (tasks named "January 2027" restore as fabricated dated items;
+  `guess_mapping` selects nothing on 29 of 29 fixtures), so a format-4 list is read back by a POSITIONAL reader with no
+  heuristic; most other rulings changed (the pair's slack state as identical copies in both documents, `FORMATS = (1, 2,
+  4)` with `FORMAT` still 2, RECORD_2_2 pinned from the 2.2.2 archive first, 11 per-row value columns per slot, milestones
+  drawn at their finish with the stored dates kept, one schedule upload at a time, …); "What fell in the attack" at the
+  end of the section lists each. **Four lead defaults are the operator's to confirm:** G23 — LODESTAR shows the engine's
+  2-decimal driving slack while the product's Path page shows `int()` of it (a sub-day NEGATIVE slack shows as 0 there);
+  G24 — sequencing against the unmerged 2.3 unit (whichever merges second reconciles); G28 — a Summary marked Milestone is
+  a milestone; G34 — slack and the target leave the program only while "show driving slack" is on.
+- **Two product findings filed as separate tasks (not this unit's):** the product's converter judgment (D3, D6–D9, D15 —
+  the operator asked for it in session 3: built on branch `claude/zen-sagan-tjgge3`, its own pull request and ADR), and
+  the Path page's whole-day driving slack (`web/driving.py:291`, `int()` truncation).
+
 **Next, in order (session 3's list; it replaces the lists below where they differ):**
 
-1. Read the CI run for this push (its own log lines); expected red: ONLY the installer lockstep (close-out).
-2. Record the G15–G17 reconcile and the AV2-01 re-proof (above), each re-verified by the lead before it is written.
-3. Stage B (contract D3, D4, the actions, the server's sniff and 64 MB cap, the tables' columns), then C, D2, E, F —
-   built as workflows: build → attack → fix → re-verify, the lead commits. Session 3 mapped B's subsystems first
-   (read-only, against the dates-merged tree).
+1. Read this branch's next CI run (expected red: ONLY the installer lockstep). Ask the operator about macOS 3.10 (#2083).
+2. Ask the operator for the four lead defaults (above) if they have not ruled; build to the defaults otherwise.
+3. **Stage B — BUILD from v2** (nothing built yet): pins first (G25's RECORD_2_2 from the 2.2.2 archive), then the model
+   and the positional reader (G23, G28, G29), the record (G24, G26, G27), the intake (G31, G33), the tables (G34, G35),
+   as workflows: build → attack → fix → re-verify; the lead commits. Then C, D2, E, F.
 
 ## Session 2 (2026-12-02, from 13:25Z) — what it did; where it differs from session 1's lists below, THIS wins
 
