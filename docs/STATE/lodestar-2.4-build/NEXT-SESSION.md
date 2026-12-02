@@ -18,6 +18,13 @@ Session 2 (on Opus 5.5, the operator's ruling) audited this hand-off against the
   blocklist red in the same run was MY artefact (the resolved files not yet `git add`ed: `git ls-files` listed both
   unmerged paths three times) — staged, `tests/guards/test_precommit_blocklist.py` 98 passed. CI on the push: not
   read when this was written — read the run for the head that carries this line.
+- **CI on `7a3cc6b4` (run #2079):** three reds on `test` ×2 and `floor` — the installer lockstep (expected until
+  close-out) and two bridge real-JVM tests (`test_a_real_mpp_converts_…`, `test_a_real_refusal_leaves_no_copy_…`):
+  G16 refused the runner's own Java, because GitHub's Ubuntu image ships every JDK under `/usr/lib/jvm` world-writable
+  (`temurin-25`'s `bin/java` `-rwxrwxrwx`). Reproduced here by making this container's only JDK world-writable (the
+  same `BridgeError`; restored, green). Fixed as #741 fixed it — `sudo chmod -R go-w /usr/lib/jvm` before the suite
+  in `ci.yml`'s `test` and `floor`, the SAME step text (so the two merge cleanly); #741's run proved it on the image.
+  (Session 2 had first assumed these tests skip on CI; they do not — `Project5_TAMPERED.mpp` is committed.)
 - **The dates patch still applies cleanly** on `main` @ `92d64277` (`git apply --check`; none of its 37 files moved).
 - **N2 is ruled — G21** in `CONTRACT.md` (the check belongs to its ITEM, per ADR-0526). **N1 is still owed** at the
   dates merge (step 2): the glow test's precondition pools start and finish runs, so no slide guarantees an INSIDE

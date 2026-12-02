@@ -56,6 +56,12 @@ jobs:
       - name: Types (mypy, strict)
         run: mypy
 
+      - name: A JDK only root can change (ADR-0550's amendment, C5)
+        # The tool judges the Java it runs, and this image ships its JDKs world-writable (measured on
+        # #741: temurin-25's bin/java -rwxrwxrwx) - on a machine with more than one account that is
+        # exactly what the guard refuses. Give the real-converter tests the JDK an operator has.
+        run: sudo chmod -R go-w /usr/lib/jvm
+
       - name: Tests + overall coverage gate (>=70%)
         run: pytest --cov=schedule_forensics --cov-report=term-missing --cov-fail-under=70
 
@@ -258,6 +264,12 @@ jobs:
           if bad:
               raise SystemExit("::error::floor constraints did not bind: " + "; ".join(bad))
           PY
+
+      - name: A JDK only root can change (ADR-0550's amendment, C5)
+        # The tool judges the Java it runs, and this image ships its JDKs world-writable (measured on
+        # #741: temurin-25's bin/java -rwxrwxrwx) - on a machine with more than one account that is
+        # exactly what the guard refuses. Give the real-converter tests the JDK an operator has.
+        run: sudo chmod -R go-w /usr/lib/jvm
 
       - name: Tests at the declared floor
         run: pytest -q -p no:cacheprovider
