@@ -8,9 +8,10 @@ No file under `src/` is edited by this stage.
 - Branch `claude/lodestar-app-updates-q4xos3`, HEAD at start `ed7420fc` (S0b's last commit).
 - Earlier attempt at THIS stage: none (`git log --oneline --grep "LODESTAR 2.3 S0c"` empty;
   no `build23/S0c.md` in the scratchpad before this file).
-- End: Wed Dec  2 00:39 UTC 2026. STATUS: done. The last commit that changes an instrument is `a969cb82`; this
+- End: Wed Dec  2 00:50 UTC 2026. STATUS: done. The last commit that changes an instrument is `47915385`; this
   file is committed after it. Commits of the stage: `d3294641`, `66f2735d`, `ad707064`, `b8c813fa`, `7d539b09`,
-  `1099c283`, `ff5f9cec`, `a969cb82` and the one that carries these notes.
+  `1099c283`, `ff5f9cec`, `a969cb82`, `0a8f969c` (these notes, first), `47915385` and the one that carries
+  these notes as they stand.
 - READ FIRST: the HAND-OVER (the eight skip lines; WHO OWES WHAT), DISPUTE 1 and OPEN FOR THE LEAD.
 
 ## Log (appended as each result lands)
@@ -306,12 +307,26 @@ No file under `src/` is edited by this stage.
   `tests/test_standing_rules.py` 110 passed (24.2 s, with this file in the tree);
   `python docs/STATE/lodestar-2.3-build/check_instruments.py` -> OK, 32 commits in `d70eb7d8..HEAD`, 24 change an
   instrument, each an O stage's; `ruff check` and `ruff format --check` clean on the three files.
+- 00:40-00:48 THE LAST COMMIT THAT CHANGES AN INSTRUMENT, `47915385`: three sentences made exact after a last
+  reading of my own comments (a comment said "the 47 appended"; the years family is 38 to 90 years, in the module
+  docstring and in `ADDED_FOR`) - no code. A CORRECTION of this log: the pre-stage population file has NINE lines
+  replaced, not eight (`git diff ed7420fc HEAD -- tests/reports/page_space_population.py | grep -c '^-[^-]'`: 2
+  imports; in `expect()` one docstring line and the six lines of its body); the page-space test module has 0 lines
+  removed; the deck test module 8 (two lines of the module docstring, one import, and S0b's ladder test's `def`,
+  docstring and own skip line - it takes the S2b gate now).
+  On `47915385` (population `bfb4ab17`, deck tests `f40803da`, page-space tests `877f5e2a`):
+  the two population modules together **517 passed, 508 skipped in 78.2 s**; **MUTATION RUN v6
+  (`out/mutants_v6.txt`): 82 mutants, 82 RED by a test's name, 0 holes, 0 that did not land (323 s)**; and SIX
+  MORE for a rule that had none - the skip-line test itself (`out/mutants_v6_skip.txt`): two lines naming one
+  stage, a line naming no stage, a stage nobody planned, a gate that is ONLY its skip line (deleting it leaves a
+  function with no body), a `pytest.mark.skip` instead of a line, a line too long for one line - 6 red by
+  `test_each_layout_stage_has_one_skip_line_and_deleting_it_leaves_a_module_that_compiles` (17 s). 88 in all.
 
 ## RUNTIMES (one pytest process at a time; this container, 4 CPUs)
 
 | module | result | runtime |
 |---|---|---|
-| `tests/reports/test_onepager_page_space.py` + `tests/reports/test_onepager_deck.py` TOGETHER (the default run of the two population modules, TODAY, final files) | 517 passed, 508 skipped (S0a's S1b line: 72; this stage's eight: 436 = S2b 121, S2c 102, S2d 34, S2e 40, S2f 44, S2g 27, S2h 54, S2i 14) | **80.0 s** (wall 81.0 s) |
+| `tests/reports/test_onepager_page_space.py` + `tests/reports/test_onepager_deck.py` TOGETHER (the default run of the two population modules, TODAY, final files) | 517 passed, 508 skipped (S0a's S1b line: 72; this stage's eight: 436 = S2b 121, S2c 102, S2d 34, S2e 40, S2f 44, S2g 27, S2h 54, S2i 14) | **80.0 s** (wall 81.0 s); 78.2 s on `47915385` |
 | - of which `test_onepager_page_space.py` (362 tests) | 648 one-slide layouts built and judged: 55.3 s (ONE fixture's setup); the 49 appended slides about 8.5 s | about 65 s (before this stage: 58.8 s) |
 | - of which `test_onepager_deck.py` (663 tests) alone | 227 passed, 436 skipped | 15.1 s (wall 16.0 s; before: 13.3 s) |
 | `test_onepager_deck.py`, ALL EIGHT GATES OPEN, on the pristine tree under the dressed stand-in (218 one-slide "decks" built and judged) | 89 failed, 574 passed | 49.6 s (wall 51.3 s) |
@@ -319,7 +334,7 @@ No file under `src/` is edited by this stage.
 | `test_onepager_label_drop.py`, `_label_ghost.py`, `_painters.py`, `_painters_render.py` (every other report module that imports the population), final files | 143 passed | 83.9 s |
 | on `1099c283`: `test_onepager_layout_rules.py`, `_legend_caption`, `_label_ghost`, `_label_drop`, `_log_counts`, `_painters` | 190 passed | 80.3 s |
 | on `1099c283`: the three browser modules (glyph table / LODESTAR page space / web page space) | 19 / 31 / 26 passed | 58.0 / 220.2 / 223.6 s |
-| the 82 mutants (one pytest process each) | 82 red | 317 s |
+| the 82 mutants (one pytest process each), final files; + the 6 skip-line mutants | 82 red; 6 red | 323 s; 17 s |
 
 WHAT THE DEFAULT RUN WILL COST ONCE THE GATES ARE OPEN (an ESTIMATE - no planner exists; UNVERIFIED):
 page-space module about 65 s + about 40 s when S1b opens the 11 x 17 population (S0a measured 95 to 99 s for that
@@ -339,9 +354,9 @@ SWEEP: `LODESTAR_DECK_POPULATION=full LODESTAR_DECK_SWEEP=full python -m pytest 
 
 | file | what changed |
 |---|---|
-| `tests/reports/page_space_population.py` | The first 648 cases and `_PROFILES` untouched (8 lines of the old file changed: 2 imports, the body of `expect()`). `Case.link_pairs` (defaulted). `expect()` fills `risks` and `links`. APPENDED under the seed "ADR-0546": `appended_cases()` (49: 29 Timeline, 20 Compare; nine families - `ADDED_FOR`), `refused_cases()` (4 lists one character past a limit) with `upload()`, `stack_of` / `lanes_of` / `rows_between`, `YEARS_THAT_FIT`, `deck_cases(kind)` (the default sample), `deck_expect`, **`build_deck(case, page)` - THE adapter**, `deck(case, page)` (the last 128 builds kept). |
+| `tests/reports/page_space_population.py` | The first 648 cases and `_PROFILES` untouched (9 lines of the old file replaced - `git diff ed7420fc HEAD`: 2 imports; in `expect()` one docstring line and the six lines of its body). `Case.link_pairs` (defaulted). `expect()` fills `risks` and `links`. APPENDED under the seed "ADR-0546": `appended_cases()` (49: 29 Timeline, 20 Compare; nine families - `ADDED_FOR`), `refused_cases()` (4 lists one character past a limit) with `upload()`, `stack_of` / `lanes_of` / `rows_between`, `YEARS_THAT_FIT`, `deck_cases(kind)` (the default sample), `deck_expect`, **`build_deck(case, page)` - THE adapter**, `deck(case, page)` (the last 128 builds kept). |
 | `tests/reports/test_onepager_page_space.py` | + the frozen pin of the first 648 (`FIRST_648`, `PROFILES`); the expectation's risks and links, with teeth on real slides; one proof per appended family that it reaches what it was added for; the refused lists' own shape. S0a's tests untouched (the `found` fixture also tallies what was asked). 362 tests. |
-| `tests/reports/test_onepager_deck.py` | + "THE POPULATION'S DECKS" (second half): `OWES` / `owed_as`, `other_page_faults` (ruling 10), `deck_facts`, `judge_deck` / `judge_case` / `judged`, the EIGHT gates and their families, known answers. S0b's half untouched but `test_the_planners_ladder_is_the_contracts`, which now takes the S2b gate. 663 tests (227 run today, 436 behind the eight gates). |
+| `tests/reports/test_onepager_deck.py` | + "THE POPULATION'S DECKS" (second half): `OWES` / `owed_as`, `other_page_faults` (ruling 10), `deck_facts`, `judge_deck` / `judge_case` / `judged`, the EIGHT gates and their families, known answers. S0b's half untouched but `test_the_planners_ladder_is_the_contracts`, which now takes the S2b gate (its own skip line is gone: S2b deletes ONE line), two lines of the module docstring and one import. 663 tests (227 run today, 436 behind the eight gates). |
 
 ### The eight skip lines (ONE per layout stage; `tests/reports/test_onepager_deck.py`)
 
@@ -1179,6 +1194,19 @@ M = [
      'bare = [y for y in (years[0] if years else ())]', DECK, BOOK, "hand_built_decks"),
     ("facts: a deck that states no other_page says None", DECK, '"other_page": deck.get("other_page", _UNSAID),', '"other_page": deck.get("other_page"),', DECK, BOOK, "hand_built_decks"),
     ("facts: the key lines are the stubs", DECK, '"key lines": sum(len(s.get("link_key", ())) for s in lists),', '"key lines": links["stub-out"],', DECK, BOOK, "hand_built_decks"),
+    ("skip: two lines name S2b", DECK, '"LODESTAR 2.3: deleted by S2c when onepager_compare_deck',
+     '"LODESTAR 2.3: deleted by S2b when onepager_compare_deck', DECK, BOOK, "skip_line"),
+    ("skip: a line that names no stage", DECK, 'pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")',
+     'pytest.skip("not yet")', DECK, BOOK, "skip_line"),
+    ("skip: a stage nobody planned", DECK, '"LODESTAR 2.3: deleted by S2g when every year', '"LODESTAR 2.3: deleted by S9z when every year',
+     DECK, BOOK, "skip_line"),
+    ("skip: a gate that is only its skip line", DECK,
+     '    """S2e\'s ONE line: the slide tag, the notes and the continued marks."""\n    pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")\n    return "S2e"\n',
+     '    pytest.skip("LODESTAR 2.3: deleted by S2e when every slide carries its tag, notes and marks")\n', DECK, BOOK, "skip_line"),
+    ("skip: a mark instead of a line", DECK, "def test_the_count_is_minimal_with_every_rule_switched_on(",
+     '@pytest.mark.skip(reason="later")\ndef test_the_count_is_minimal_with_every_rule_switched_on(', DECK, BOOK, "skip_line"),
+    ("skip: a line too long for one line", DECK, '"LODESTAR 2.3: deleted by S2h when the change log is complete on the deck"',
+     '"LODESTAR 2.3: deleted by S2h when the change log is complete on the deck and nothing else is owed by it"', DECK, BOOK, "skip_line"),
     ("judge_case: a deck that cannot be built is passed over", DECK, "        return Judged(case, page, deck_facts({}), {(PLANNER[case.kind], NOT_BUILT): (fault,)})",
      "        return Judged(case, page, deck_facts({}), {})", DECK, BOOK + " or cannot_be_built", "cannot_be_built"),
     ("judge_deck: nothing is owed", DECK, "        owed.setdefault(owed_as(fault, log, case.kind), []).append(fault)", "        pass", DECK, BOOK, "owed_by"),
