@@ -76,6 +76,10 @@ section below is older than the branch's last commit, the commits are the truth:
   stage's notes current and the worktree's patch in the branch.
 - Never commit scratch scripts into the tree: CI's whole-tree `ruff check .` failed on them once (368 errors).
 - A mid-stage checkpoint the stop hook forces carries `[skip ci]`; a finished stage runs CI.
+- **A `[skip ci]` push right after a CI push can swallow the CI run.** b75e3803 (stage A, pushed FOR CI) got no
+  run at all: the docs-only `[skip ci]` commit pushed a minute later became the PR's head before GitHub processed
+  the event, and the skip marker was read off THAT head. After a push meant for CI, push nothing until
+  `gh api repos/<repo>/actions/runs?head_sha=<sha>` shows the run. Never an empty commit to kick CI.
 - The previous model hit its usage limit mid-stage (it resets 2026-12-03 05:00Z); the operator ruled "continue
   using Opus 5.5". ADR-0240 asks for the strongest available model on parity / engine work: ask the operator which
   model to use if that question is open again.
