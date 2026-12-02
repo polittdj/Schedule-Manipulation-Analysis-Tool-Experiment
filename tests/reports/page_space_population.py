@@ -28,8 +28,8 @@ ADR-0546 (LODESTAR 2.3 — stage S0c). The 648 cases above are FROZEN: they are 
 index and by ident in thirty places, and ``test_onepager_page_space.py`` pins a digest of their
 inputs. What they cannot test is APPENDED under a new seed (:func:`appended_cases` — the second
 half of this module): swimlanes taller than a slide, swimlanes just over half a slide, thirty to
-sixty one-row swimlanes with two-line names, a pair of lists that differ by one far-dated row, a
-time scale of forty years and more, logic links that cross a slide break, comparisons whose
+sixty one-row swimlanes with two-line names, a pair of lists that differ by one far-dated row,
+time scales of 38 to 90 years, logic links that cross a slide break, comparisons whose
 change log overflows its boxes, file names at the cap on a Compare, and lists at the limits of
 ruling 4 — and, kept apart because the intake must REFUSE them, lists just past those limits
 (:func:`refused_cases`). An expectation now carries the risks and the links too
@@ -625,7 +625,7 @@ ADDED_FOR: dict[str, str] = {
     "half": "swimlanes just over half a slide: no two share one, each fits an empty one",
     "one-row": "30 to 60 swimlanes of ONE row whose names need two lines at 7 pt",
     "far-row": "a pair of lists that differ by one row, dated far past (or inside) the span",
-    "years": "a time scale of 40 years and more: a middle year band narrower than its label",
+    "years": "a time scale of 38 to 90 years: year bands barely as wide as their labels, or less",
     "links": "logic links whose two ends no one slide can hold",
     "log": "a comparison whose change log overflows its CHANGE SUMMARY boxes (or does not)",
     "files": "both file names of a Compare at the 120-character cap, on a deck",

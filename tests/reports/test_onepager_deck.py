@@ -2784,7 +2784,7 @@ def test_the_oracles_copies_of_the_contracts_numbers() -> None:
 #
 # Everything above judges decks built BY HAND. From here down the same two oracles judge the
 # decks the PRODUCT draws of the population (``page_space_population``): the 648 lists LODESTAR
-# 2.2 was proven on and the 47 appended for what a deck must get right — at BOTH pages, through
+# 2.2 was proven on and those appended for what a deck must get right — at BOTH pages, through
 # the one adapter that asks for a deck the way the operator does (``pop.build_deck``).
 #
 # No layout draws a deck when this is written, so every test that needs one is switched off by
