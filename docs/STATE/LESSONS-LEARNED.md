@@ -461,6 +461,9 @@ those fixed defects in earlier "closed" fixes:
 * **An in-flight pull request is an interface that moves.** 738's head went `f04dbe42` → `8d37378b` between the
   compose check and the documents; the recipe changed (`mpp_bridge` gained `Popen`). Re-measure the compose right
   before writing it down.
+* **A repository can be un-checkout-able on a system nobody runs it on.** The first Windows job died in
+  `actions/checkout` ("Filename too long": ADR names past 260 characters) before a single test — and the fix already
+  lived in `installer-smoke.yml`. **Before adding a runner, read how the repo's other jobs on that system start.**
 * **I refreshed the kickoff's top and never read its bottom.** Its closing line ("Highest ADR N. Version V.") is a
   standing drift guard (`test_a0923_doc_014`) — and the kickoff SAYS so, 40 lines above it. The suite caught it
   ten minutes in. **Read the whole document you are editing (QC-2), not the section you came to change.**

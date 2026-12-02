@@ -20699,3 +20699,25 @@ commit, not a rebase. The resolution:
   The suite's final figures are NOT in this entry; CI's run on this pull request's head is the verdict on the
   rest. NOT run here: the coverage gates, `pip-audit`, the installer smoke, and the browser census (no Python
   Playwright in this container — those tests skip here, as in CI's `test` jobs).
+
+## 2026-12-02 (b) — Two of the three tasks queued above, done at the operator's word: LODESTAR's 3.10 floor on Windows and macOS (ADR-0548 addendum) and the windowless-subprocess guard reads names (ADR-0549) · tests and CI only · v1.0.301
+
+- **Same branch and pull request** (`claude/amazing-cori-snuepf`, #739), built in a separate worktree while the
+  local suite ran on the first commit. `4f849f5b`: the job becomes a matrix (`ubuntu-latest`, `windows-latest`,
+  `macos-latest`), bash on all three, the `--version` step through the harness's Python; the end-to-end helper
+  decodes the child's console with `errors="replace"` (red first: a cp1252 console — what a Windows Python writes to
+  a redirected stdout — gave `UnicodeDecodeError: … byte 0x97` on the banner's "—"; both end-to-end tests pass under
+  it after). Its run 46809875961: Linux green; **macOS green** (`macos-26-arm64`, CPython **3.10.11** — the last
+  macOS build `actions/python-versions` has, as python.org's installers stop at 3.10.11 — `10 passed in 9.82s`);
+  **Windows red in `actions/checkout`: "Filename too long"** on three ADR names (0473, 0518, 0533) — no Windows job
+  could ever check this repository out. The next commit reuses `installer-smoke.yml`'s fix (`git config --system
+  core.longpaths true` before checkout, Windows only).
+- **ADR-0549:** the windowless guard resolves call targets through `ast_reach.Names` and judges its class (the five
+  `subprocess` spawners and `asyncio`'s two must pass `creationflags` and `stdin`; `os.system`, `os.popen`,
+  `os.spawn*`, `subprocess.getoutput` / `getstatusoutput` are offenders wherever they appear). Red first: the old
+  guard named 0 of 10 unsafe spellings, the new one 10 of 10; 4 safe look-alikes named by neither; the tree's 12
+  spawns unchanged, none an offender; the matcher reverted in a scratch copy: 9 failed, 6 passed (the nine only
+  names can see).
+- **Not done here, said so to the operator:** the third task, `net_guard`'s transitive-dependency gap — a change to
+  shipped code (a version bump, the wheel and nine installers) that belongs in its own pull request and session.
+

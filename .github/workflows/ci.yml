@@ -369,6 +369,14 @@ jobs:
       run:
         shell: bash
     steps:
+      # This repository's longest ADR file names exceed Windows' 260-character path limit under the
+      # runner's D:\a\<repo>\<repo>\ — checkout failed "Filename too long" on this job's first
+      # Windows run (2026-12-02). installer-smoke.yml's fix, reused: core.longpaths in the SYSTEM
+      # gitconfig (actions/checkout overrides HOME, bypassing --global), BEFORE the checkout step.
+      - name: Enable Windows long paths for checkout
+        if: runner.os == 'Windows'
+        run: git config --system core.longpaths true
+
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Set up Python 3.10 (the interpreter the archive runs on)

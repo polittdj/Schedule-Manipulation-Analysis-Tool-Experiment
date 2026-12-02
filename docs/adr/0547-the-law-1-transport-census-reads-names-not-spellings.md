@@ -129,7 +129,8 @@ Then each part was broken in a scratch copy (pristine `main` + the two new files
 ## Deliberately NOT done
 
 - **No `src/` change.** No transport site changed; the census changed what it can see.
-- **`tests/test_windowless_subprocess.py` is not converted** (same blind spot, no current miss) — offered.
+- **`tests/test_windowless_subprocess.py` was not converted here** (same blind spot, no current miss); the
+  operator asked for it the same day, and ADR-0549 does it.
 - **`net_guard`'s scope is not changed.** Found while measuring the runtime closure: an unbounded install today
   resolves fastapi 0.165.0, which requires `opentelemetry-api>=1.44.0` unconditionally (0.141.1, the
   known-good pin, does not); `net_guard.FORBIDDEN_RUNTIME_DISTRIBUTIONS` lists `opentelemetry-api`, but its check

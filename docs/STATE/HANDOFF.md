@@ -1,4 +1,4 @@
-# Handoff — 2026-12-02 (the two guards an attack agent reported during LODESTAR 2.4: the Law-1 transport census reads NAMES and finds twelve transport sites where the grep pinned seven — ADR-0547; LODESTAR's Python 3.10 floor is executed in CI — ADR-0548; tests and CI only · highest ADR-0548 · **v1.0.301**)
+# Handoff — 2026-12-02 (the two guards an attack agent reported during LODESTAR 2.4: the Law-1 transport census reads NAMES and finds twelve transport sites where the grep pinned seven — ADR-0547; LODESTAR's Python 3.10 floor is executed in CI on Linux, Windows and macOS — ADR-0548; the windowless-subprocess guard reads names — ADR-0549; tests and CI only · highest ADR-0549 · **v1.0.301**)
 
 > **A guard-hardening session, outside the AUDIT-2026-09-23 campaign.** Branch `claude/amazing-cori-snuepf` from
 > `main` @ `78685917` (#737). The campaign's open disclosures (A0923-CPM-048 / 049 / 050 / 051, A0923-CPM-040's
@@ -10,7 +10,7 @@ OPERATOR merges. It changes tests, CI and these documents only: `tests/ast_reach
 guards share), `tests/ai/test_txlog_law1.py` (the census), `tests/lodestar/test_lodestar_pyz.py`,
 `tests/lodestar/test_lodestar_py310.py` (NEW), `.github/workflows/ci.yml` (a `lodestar-py310` job, in `check`'s
 `needs`). No `src/` change: version **1.0.301**, LODESTAR **2.2.1**, no archive re-pack, no installer rebuild.
-Highest ADR on disk **0548**. Whether any of this is on `main` is read off `main`'s TREE, never off this sentence.
+Highest ADR on disk **0549**. Whether any of this is on `main` is read off `main`'s TREE, never off this sentence.
 QC-1 / QC-2 / QC-3 bind every session.
 
 **Recorded from the session before (read through the API this session):** #737 squash-merged as `78685917` at
@@ -34,7 +34,17 @@ own runs **#2062** (46691343237, `aaea250e`) and **#2064** (46720873372, `786859
   scan now reads dynamic imports. CI job `lodestar on Python 3.10 (<os>)` — Linux, Windows and macOS: 3.10 from
   `setup-python`'s `python-path`, the whole module, a skip is a FAILURE.
 
-## Measured (pristine tree first; the tables and red-first matrices are the two ADRs')
+- **Added at the operator's word, same day (two of the three tasks this session had queued):** the 3.10 job became a
+  matrix over **Linux, Windows and macOS** (ADR-0548's addendum) — macOS GREEN on its first run (`macos-26-arm64`;
+  `setup-python` serves **3.10.11** there, python.org's last 3.10 with installers: `10 passed`); Windows' first run
+  died in `actions/checkout`, **"Filename too long"** — three ADR file names pass Windows' 260-character limit, so no
+  Windows job could ever have checked this repository out; `installer-smoke.yml`'s fix (`core.longpaths` in the
+  SYSTEM gitconfig) is reused. A cp1252-console decode in the end-to-end helper was found and fixed red-first
+  before Windows ran. And **ADR-0549**: `tests/test_windowless_subprocess.py` resolves names through
+  `tests/ast_reach.py` and judges its whole class — the old guard named 0 of 10 unsafe spellings, the new one 10.
+  The third task (`net_guard`'s transitive gap) is NOT in this pull request — see "For the operator".
+
+## Measured (pristine tree first; the tables and red-first matrices are the ADRs')
 
 | | before | after |
 | --- | --- | --- |

@@ -152,4 +152,10 @@ cannot judge a name only those systems have (absent on both sides of its compari
 Simulated here (`PYTHONIOENCODING=cp1252` for the child): `UnicodeDecodeError: … byte 0x97`. The helper now decodes
 the console with `errors="replace"`, as `_launch` already did; every assertion on it is ASCII (the author, the
 contact, "LODESTAR stopped."), so no claim was loosened. Both end-to-end tests pass under the cp1252 console.
-What the Windows and macOS cells find on their first runs is this pull request's to read.
+**The first runs (46809875961):** macOS GREEN — image `macos-26-arm64`, `setup-python` downloaded CPython **3.10.11**
+(the last macOS build `actions/python-versions` carries; python.org's installers also stop at 3.10.11, so CI runs the
+3.10 a Mac recipient can actually install), `10 passed in 9.82s`, 1 min 37 s for the job. Windows RED before any
+test ran: `actions/checkout` failed **"Filename too long"** on three ADR file names (0473, 0518, 0533) that pass
+Windows' 260-character limit under the runner's `D:\a\<repo>\<repo>\` — no Windows job could ever have checked this
+repository out. Fixed as `installer-smoke.yml` already does: `git config --system core.longpaths true` before the
+checkout step, on Windows only. The next run is the Windows verdict.
