@@ -70,6 +70,33 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
 - **G11** the `.mpp` controls are LODESTAR's; the two POLARIS² One-Pager pages keep drawing the same slide
   from the same list (their painters draw every new mark) but gain no intake controls.
 
+- **G12** (lead, 2026-12-02, from stage D1) `DATE_AIR = 2.0`: an outside date run that ends an item's extent keeps
+  2 pt of air (first-fit unchanged). With the contract's letter (0 pt) the oracle names a date nearer another item's
+  shape than its own on 2 of 648 slides; the air costs +15 rows of 16,612, one more EMERGENCY slide, one more row
+  left off. `DATE_AIR = 0.0` restores the letter. D1 also widened G2's fallback (a date across the row's own low
+  connector, a REMOVED row with no room beside its ghost, its own check or tag on a date) and added `start_w` /
+  `finish_w` (ten new layout fields, not eight).
+- **G13** (lead, from stage A) driving slack REFUSES rather than guesses: kind `unsolved` refuses every target of
+  a file with an undated active task AND a link on a summary task (or a loop). The engine answers some of those;
+  Law 2's safe direction. Eight refusal kinds: unknown, summary, inactive, undated, lag, cycle, unsolved, date.
+- **G14** (lead, from stage A) LODESTAR reads exactly the files POLARIS² reads: a file `importers/mspdi.py`
+  refuses is refused by the reader too, by name (the stage-A reader read some of them when the bad value sat in
+  a field it builds no number on). Where the reader refuses MORE than the product (two calendars with one Unique
+  ID, a lag over 10^9 minutes, a used calendar's exception date in a form only Python 3.11+ reads), it keeps
+  refusing — the safe direction — and says why.
+- **G15** (lead, from stage A) an explicit Java pin (`LODESTAR_JAVA`, `SF_JAVA`) that is too old or unusable is
+  refused BY NAME, never passed over for another Java. After a good conversion whose private folder cannot be
+  removed, the bridge raises (naming the folder) instead of returning the XML.
+- **G16** (lead, from the stage-A attack, V-02) the converter and a portable Java are looked for ONLY where the
+  operator put them: the environment pins, beside `LODESTAR.pyz` (`mpxj`, `tools/mpxj`, `jre`), the repository
+  checkout the archive sits in, and POLARIS²'s install. No walk up through arbitrary parent folders; on POSIX a
+  found converter or Java in a folder another user can write is refused by name.
+- **G17** (lead, from the stage-A attack, V-01) a LODESTAR stopped mid-conversion: SIGTERM leaves no folder and no
+  converter; a hard kill (SIGKILL, a closed Windows console) leaves the private folder until the next conversion or
+  start, which sweeps it. The README says so.
+- **G18** (lead) rounding: every day figure LODESTAR shows is rounded half-up to 0.01, the product's own rule
+  (`model/units.py::minutes_to_days`, `ROUND_HALF_UP`): 60 minutes on an 8-hour day shows `0.13`.
+
 ## Design
 
 ### D1 — dates at the bar (`reports/onepager.py`, `reports/onepager_compare.py`, five painters, the oracle)
@@ -168,9 +195,10 @@ every path, registered in the transport census; no network; error messages carry
 |---|---|---|---|
 | A | main tree | D2 + archive registration + attack + fixes | differential vs importer and engine on every tracked MSPDI fixture; SSI goldens through the new reader; hand-built blind-spot cases; mutants killed by name; executed under Python 3.10 |
 | D1 | worktree `wt-dates` | D1: measure, layout, oracle, five painters, contrast tokens, pins | switch OFF = `main` on the population; switch ON = 0 oracle faults; every run painted where the layout put it in all painters |
+| D1b | worktree, with A's fixes | D1's painters (five), contrast ink (G9), the painter-dependent reds, then an attack on layout + painters | every run painted where the layout put it, in the four views and in PPTX / PDF |
+| merge | lead, BEFORE B | D1 (layout + painters) applied onto the main tree, archive rebuilt — before B, because B edits `reports/onepager.py` too | both test sets green together |
 | B | main tree, after A | D3, D4, the actions, the server's sniff and cap, the tables' columns | derive → export → restore round trips; the 2.2.1 archive run on 2.4 exports; an Excel list's record byte-equal to 2.2's |
 | C | main tree, after B | D5 | every control by form and by script; undo; disabled states; rendered in the four views |
-| merge | lead | D1's diff applied onto the main tree, archive rebuilt | both test sets green together |
 | D2 | main tree | D6 | oracle rules for the new marks; contrast computed for every hue, view and tone; five painters agree |
 | E | — | whole-unit attack: parity, Law 1, the rendered studio, exports through LibreOffice / poppler / the 2.2 archive | every finding with a reproducer; fixes red first |
 | F | lead | versions, archive, gate in chunks, README / USER-GUIDE / DESIGN-SYSTEM, the ADR, the state documents (with #737's merge and runs 2062 / 2064), wheel + nine installers LAST, push, draft PR | the gate's counts; the drift guards |
@@ -196,3 +224,11 @@ every path, registered in the transport census; no network; error messages carry
 - Windows and macOS: Java discovery, the no-console flag, temporary-directory removal — executed on Linux only.
 - Real PowerPoint and Acrobat on a 2.4 export; real Calibri.
 - Whether SSI floors a negative sub-day slack as the engine does (ADR-0306's standing ask).
+
+## Order as re-planned (2026-12-02, after two container restarts and a model change)
+
+A (built, attacked: 11 findings, 5 to fix) and D1 (layout + oracle + reconcile done; 26 painter-dependent reds
+left by design) are on disk. The previous model's limit stopped A's fix and re-verify agents and D1's attack; the
+operator ruled "continue using Opus 5.5". Next: A's fixes ∥ D1b (painters) → A's re-verify ∥ D1's attack →
+merge → B → C → D2 → E → F. The stage-A attack's findings, reproducers and held list: `<scratchpad>/build/V.md`
+and `<scratchpad>/build/V/` (copied into the branch under `docs/STATE/lodestar-2.4-build/wip/notes/`).
