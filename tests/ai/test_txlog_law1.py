@@ -15,8 +15,8 @@ module tries to REFUTE each promise with the parts that module never reached:
   error vocabulary are pinned so a future field cannot smuggle content in.
 * **What leaves.** The settings page never probes an unacknowledged gateway; the operator-initiated
   catalog probe carries no body and is recorded like every other request; and every transport
-  primitive in the runtime lives in one of six pinned modules (a new module that can reach a
-  socket goes red by name).
+  primitive in the runtime lives in one of the pinned modules — six at ADR-0469, eight since
+  LODESTAR 2.4 (a new module that can reach a socket or spawn a process goes red by name).
 * **What is retained.** The record survives both the on-disk cache ``clear()`` (every quit,
   ADR-0335) and ``POST /session/wipe``, with the DEFAULT paths resolved under a scratch HOME —
   the assurance in the docstring, measured. A completion record that cannot be written never
@@ -282,6 +282,12 @@ TRANSPORT_SITES = frozenset(
         # (PowerShell's WScript.Shell, gio) with a fixed argv — a path and an icon, never
         # schedule content, no network
         "lodestar/shortcut.py",
+        # LODESTAR 2.4: the std-lib bridge to the vendored MPXJ converter starts a LOCAL Java,
+        # nothing else — `java -version` and one conversion per file, each a fixed argv with no
+        # shell, standard input closed and a hard timeout. This is the one place LODESTAR puts
+        # a schedule on disk: in a private temporary directory (the JVM's own temp folder is
+        # pointed there too) that is removed on every path. No socket, nothing logged
+        "lodestar/mpp_bridge.py",
     }
 )
 
@@ -300,7 +306,9 @@ def transport_sites(src: Path = SRC) -> dict[str, set[str]]:
 
 def test_every_transport_primitive_lives_in_a_pinned_module() -> None:
     """A census, not a grep of memory: the set of modules that can reach a socket or spawn a
-    process is derived from the tree and must equal the pinned six. A seventh is a Law-1 event."""
+    process is derived from the tree and must equal the pinned eight (six at ADR-0469, LODESTAR's
+    Desktop shortcut with ADR-0541, its .mpp bridge with LODESTAR 2.4). A ninth is a Law-1
+    event."""
     found = transport_sites()
     assert set(found) == TRANSPORT_SITES, found
     assert found["ai/gateway.py"] == {"urllib.request.Request("}  # the one recorded remote path

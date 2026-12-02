@@ -52,6 +52,9 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/reports/pdf_read.py",
     "schedule_forensics/reports/pptx.py",
     "schedule_forensics/reports/pptx_read.py",
+    # LODESTAR 2.4: the schedule core — the MSPDI reader and the driving-slack replica (std-lib)
+    "schedule_forensics/reports/schedule_read.py",
+    "schedule_forensics/reports/schedule_slack.py",
     "schedule_forensics/reports/session_payload.py",
     "schedule_forensics/reports/xlsx.py",
     "schedule_forensics/reports/xlsx_read.py",
@@ -70,6 +73,8 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/desktop_icon.py",
     "schedule_forensics/lodestar/__init__.py",
     "schedule_forensics/lodestar/__main__.py",
+    # LODESTAR 2.4: native .mpp through the vendored Java converter (imports the reader's size cap)
+    "schedule_forensics/lodestar/mpp_bridge.py",
     "schedule_forensics/lodestar/server.py",
     "schedule_forensics/lodestar/shortcut.py",
 )

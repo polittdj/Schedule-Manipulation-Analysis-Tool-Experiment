@@ -10,8 +10,8 @@ their own that I can share with others", citing "David Politte" and "david.j.pol
   names the rebuild command and the members that differ; ``build()`` is deterministic, and blind
   to where the sources sit and to their mtime and mode.
 * **Contents** — the member list is exactly ``members()`` (sorted, no directory entries, fixed
-  stored headers) AND exactly the 48 names typed here (ADR-0543; an oracle the builder cannot
-  move — no ``docx.py``), and every member is its source file's bytes as committed (a CRLF
+  stored headers) AND exactly the 57 names typed here (LODESTAR 2.4; an oracle the builder
+  cannot move — no ``docx.py``), and every member is its source file's bytes as committed (a CRLF
   checkout's text read as LF); a CRLF copy of every member source builds the identical
   archive (LS-08); every import in every member — a lazy one inside a function included — is
   std-lib or another member; no member name (and no file shipped beside it) is one the
@@ -472,7 +472,11 @@ def test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim(
 #: and the carriers that read it back: ``onepager_risks``, ``session_payload``, ``pdf`` /
 #: ``pdf_read``, ``pptx_read``), and ADR-0545 (54, re-derived 2026-11-30: ``onepager_metrics``,
 #: the committed advance tables both layouts now size every string from — ``onepager.py``
-#: imports it, so an archive without it does not start).
+#: imports it, so an archive without it does not start), and LODESTAR 2.4 (57, re-derived
+#: 2026-12-02 — the schedule core, three std-lib modules: ``schedule_read`` the MSPDI reader,
+#: ``schedule_slack`` the driving-slack replica that reads its ``Schedule``, and
+#: ``lodestar/mpp_bridge`` the bridge to the vendored Java converter, which imports the
+#: reader's size cap — so the bridge without the reader does not import).
 #: An INDEPENDENT oracle: the lockstep and the test above both judge
 #: the archive against the builder's own list, so a module added to ``MODULES`` and rebuilt would
 #: pass them both (SLA-7). Changing what LODESTAR ships means changing this list, on purpose.
@@ -482,6 +486,7 @@ MEMBERS = (
     "schedule_forensics/desktop_icon.py",
     "schedule_forensics/lodestar/__init__.py",
     "schedule_forensics/lodestar/__main__.py",
+    "schedule_forensics/lodestar/mpp_bridge.py",
     "schedule_forensics/lodestar/server.py",
     "schedule_forensics/lodestar/shortcut.py",
     "schedule_forensics/reports/__init__.py",
@@ -494,6 +499,8 @@ MEMBERS = (
     "schedule_forensics/reports/pdf_read.py",
     "schedule_forensics/reports/pptx.py",
     "schedule_forensics/reports/pptx_read.py",
+    "schedule_forensics/reports/schedule_read.py",
+    "schedule_forensics/reports/schedule_slack.py",
     "schedule_forensics/reports/session_payload.py",
     "schedule_forensics/reports/tableset.py",
     "schedule_forensics/reports/xlsx.py",
@@ -547,11 +554,14 @@ def _member_list_problem(names: list[str]) -> str | None:
     return f"archive members: extra {extra}, missing {missing}, a Word writer {docx}"
 
 
-def test_the_archive_holds_exactly_the_54_members_adr_0539_0541_0543_0544_and_0545_name(
+def test_the_archive_holds_exactly_57_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_4_name(
     tool: ModuleType,
 ) -> None:
-    # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined
-    assert len(MEMBERS) == 54
+    # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
+    # 54 -> 57, re-derived on purpose (LODESTAR 2.4, 2026-12-02): ``schedule_read``,
+    # ``schedule_slack`` and ``lodestar/mpp_bridge`` joined — three TEXT members, so
+    # ``BINARY_MEMBERS`` stands at twelve
+    assert len(MEMBERS) == 57
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
     assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
     with zipfile.ZipFile(PYZ) as zf:
