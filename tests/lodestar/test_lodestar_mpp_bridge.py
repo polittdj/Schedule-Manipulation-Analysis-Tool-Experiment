@@ -901,7 +901,13 @@ def test_a_folder_that_will_not_go_is_said_never_kept_quiet(
         tried.append(str(path))
         raise PermissionError(13, "Permission denied", str(path))
 
-    monkeypatch.setattr(shutil, "rmtree", locked)
+    def cannot_remove(stand_in: Callable[..., None]) -> None:
+        # ``TemporaryDirectory`` reaches ``rmtree`` through ``shutil`` on some Pythons and
+        # through an alias of its own, bound at import, on others (Debian's 3.11 and 3.12)
+        monkeypatch.setattr(shutil, "rmtree", stand_in)
+        monkeypatch.setattr(tempfile, "_rmtree", stand_in, raising=False)
+
+    cannot_remove(locked)
     with pytest.raises(BridgeError) as kept:
         mpp_bridge.convert(MPP, NAME)
     (folder,) = machine.left()
@@ -934,7 +940,7 @@ def test_a_folder_that_will_not_go_is_said_never_kept_quiet(
             raise PermissionError(13, "Permission denied", str(path))
         real_rmtree(path, *args, **kwargs)
 
-    monkeypatch.setattr(shutil, "rmtree", held_once)
+    cannot_remove(held_once)
     machine.java(java)
     assert mpp_bridge.convert(MPP, NAME) == XML
     assert len(tried) == 2 and waits == [0.25] and machine.left() == []

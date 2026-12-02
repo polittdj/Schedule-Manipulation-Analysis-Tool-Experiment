@@ -51,3 +51,14 @@ brief. `CLAUDE.md`'s two laws and QC-1 / QC-2 / QC-3 bind it.
   pin moved (file::test, old, new, why), deviations from the contract and why, what is UNVERIFIED.
 - Return compactly: status, the measured numbers, files changed, deviations, unverified, findings for the
   lead. The detail lives in your notes.
+
+## If you were interrupted (the container restarted once already: 2026-12-02 00:10Z)
+
+- The disk survives a restart; agents and processes do not. If your stage's notes file already exists, or
+  your checkout already carries your stage's files, a predecessor was killed mid-stage: read its notes, see
+  where it stopped (`python3 <scratchpad>/scripts/agent_tail.py "<text of its label>" 60`; `--list` names
+  the dead agents), VERIFY by running, keep what verifies, finish or redo the rest, and return for the
+  WHOLE stage, naming what you re-ran and what you carry ("carried, not re-run").
+- Keep the notes current AS YOU GO: what is done, what is in progress, the exact next step.
+- ONE heavy process at a time per agent (one pytest, one mutation campaign or one browser); no background
+  shell that outlives its command.
