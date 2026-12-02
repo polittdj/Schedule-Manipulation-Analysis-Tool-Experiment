@@ -1693,7 +1693,7 @@ index f26f4532..6ca7d701 100644
      with _served(browser, case.today) as (srv, page):
          layout = _open(srv, page, case)
 diff --git a/tests/lodestar/test_lodestar_studio_browser.py b/tests/lodestar/test_lodestar_studio_browser.py
-index f94dd164..fb9aad9d 100644
+index f94dd164..1159088b 100644
 --- a/tests/lodestar/test_lodestar_studio_browser.py
 +++ b/tests/lodestar/test_lodestar_studio_browser.py
 @@ -20,12 +20,14 @@ happens.
@@ -1714,7 +1714,43 @@ index f94dd164..fb9aad9d 100644
  
  Each load-bearing check has a ``test_mutation_*`` twin that breaks the product (a style injected
  into the page, or the studio's script rewritten in the server's asset table in memory — never on
-@@ -836,27 +838,37 @@ def test_mutation_shafts_painted_last_are_named(browser: Any) -> None:
+@@ -312,6 +314,35 @@ def _drag(page: Any, a: str, b: str) -> dict[str, Any]:
+     return dict(mid)
+ 
+ 
++#: The screen centre of the slide's first START date (LODESTAR 2.4) and the item it belongs to.
++_FIRST_START = """() => { const t = document.querySelector('#lsSlide text.lss-start-date');
++  t.scrollIntoView({block: 'center'}); const r = t.getBoundingClientRect();
++  return [r.x + r.width / 2, r.y + r.height / 2, t.closest('[data-key]').getAttribute('data-key')];
++}"""
++
++
++@pytest.mark.parametrize("mutant", [False, True], ids=["as-built", "mutation-extent-without-dates"])
++def test_a_click_on_a_bars_date_picks_its_item(browser: Any, mutant: bool) -> None:
++    """A bar's date runs are its own (LODESTAR 2.4): the item's hit area reaches them, so a click
++    on a start date picks the item as a click on its bar does. MUTATION: the extent without the
++    runs — the same click picks nothing."""
++    patch = None
++    if mutant:
++        patch = {
++            "lodestar_slide.js": (
++                "RUNS.forEach(function (r) { var d = runSpan(p, r[0]);"
++                " if (d) xs.push(d[0], d[1]); });",
++                "",
++            )
++        }
++    with _studio(browser, height=1400, patch=patch) as s:
++        _load_example(s.page, s.base)
++        x, y, key = s.page.evaluate(_FIRST_START)
++        s.page.mouse.click(x, y)
++        picked = s.page.input_value("#lsFrom")
++    assert (picked == key) is not mutant, (picked, key)
++
++
+ def test_dragging_one_item_onto_another_adds_the_link(browser: Any) -> None:
+     """A tall viewport, so the drop target is on screen (a 900-px one put it off-screen)."""
+     with _studio(browser, height=1600) as s:
+@@ -836,27 +867,37 @@ def test_mutation_shafts_painted_last_are_named(browser: Any) -> None:
      assert any(p.startswith("shafts:") for p in problems), problems
  
  
@@ -1758,7 +1794,7 @@ index f94dd164..fb9aad9d 100644
      for x in outside:
          if (
              x["stroke"] != x["panel"]
-@@ -871,13 +883,22 @@ def _halo_problems(labels: list[dict[str, Any]]) -> list[str]:
+@@ -871,13 +912,22 @@ def _halo_problems(labels: list[dict[str, Any]]) -> list[str]:
  
  
  def test_outside_labels_carry_a_halo_and_inside_labels_none(browser: Any, tmp_path: Path) -> None:
@@ -1782,7 +1818,7 @@ index f94dd164..fb9aad9d 100644
          # v1's completion check: the one row marked Complete carries the check, and the legend
          # names it
          done = page.evaluate(
-@@ -892,6 +913,8 @@ def test_outside_labels_carry_a_halo_and_inside_labels_none(browser: Any, tmp_pa
+@@ -892,6 +942,8 @@ def test_outside_labels_carry_a_halo_and_inside_labels_none(browser: Any, tmp_pa
      [
          (".lss-label{paint-order:normal}", "halo:"),
          (".lss-label.is-in{stroke:var(--bg-panel)}", "inside:"),
@@ -1791,7 +1827,7 @@ index f94dd164..fb9aad9d 100644
      ],
  )
  def test_mutation_a_lost_halo_or_a_haloed_inside_label_is_named(
-@@ -907,6 +930,17 @@ def test_mutation_a_lost_halo_or_a_haloed_inside_label_is_named(
+@@ -907,6 +959,17 @@ def test_mutation_a_lost_halo_or_a_haloed_inside_label_is_named(
      assert any(p.startswith(named) for p in problems), problems
  
  
@@ -1809,7 +1845,7 @@ index f94dd164..fb9aad9d 100644
  # ── contrast: every visible text, every view (the lead's sweep, reused) ──────────────────────
  
  #: Every visible, non-aria-hidden, enabled HTML text's contrast against the composited stack of
-@@ -951,21 +985,32 @@ _TEXT_SWEEP = r"""() => {
+@@ -951,21 +1014,32 @@ _TEXT_SWEEP = r"""() => {
   }
   return out; }"""
  
@@ -1845,7 +1881,7 @@ index f94dd164..fb9aad9d 100644
     const L1 = lum(fg), L2 = lum(g), r = (Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);
     if (r < 4.5) out.push((t.getAttribute('class') || 'text') + ' ' + r.toFixed(2)
       + ' ' + JSON.stringify(t.textContent.trim().slice(0, 30)));
-@@ -1015,6 +1060,11 @@ def _contrast_failures(browser: Any, view: str) -> list[str]:
+@@ -1015,6 +1089,11 @@ def _contrast_failures(browser: Any, view: str) -> list[str]:
          page.click("main [data-ls-example]")
          page.wait_for_function("() => LSStudio.state().layout !== null")
          found += _sweep(page, f"{view} compare", slide=True)
@@ -1857,7 +1893,7 @@ index f94dd164..fb9aad9d 100644
      return found
  
  
-@@ -1055,6 +1105,28 @@ def test_mutation_the_pre_fix_inks_are_named(
+@@ -1055,6 +1134,28 @@ def test_mutation_the_pre_fix_inks_are_named(
      assert any(named in f for f in failures), failures
  
  

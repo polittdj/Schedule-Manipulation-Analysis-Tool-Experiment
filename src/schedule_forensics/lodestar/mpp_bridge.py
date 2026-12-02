@@ -34,11 +34,12 @@ An older Java later than the pins therefore does not hide a usable one after it,
 qualifies the sentence names the first one found and what it answered.
 
 **Nobody else's program is run** (POSIX). Before a converter is used or a Java is even asked its
-version, its real path is judged: the file or folder itself and every folder above it must be
-changeable by no user but this one (or root) — owned by them, not writable by the world, not by
-a group that holds anyone else (a sticky folder above it, like ``/tmp``, keeps others from
-renaming what is not theirs, so it is allowed). A place that fails is refused by name. Windows
-ACLs are not read: there the places alone protect (UNVERIFIED).
+version, its real path is judged — for a Java the program, for the converter everything the JVM
+loads code from (the folder, ``classes``, ``lib``, the class and every jar): each, and every folder
+above it, must be changeable by no user but this one (or root) — owned by them, not writable by
+the world, not by a group that holds anyone else (a sticky folder above it, like ``/tmp``, keeps
+others from renaming what is not theirs, so it is allowed). A place that fails is refused by
+name. Windows ACLs are not read: there the places alone protect (UNVERIFIED).
 
 **Converting** (:func:`convert`) keeps every copy of the schedule in ONE directory that only
 this user can read and that is removed on every path — success, a refusal, a timeout, an

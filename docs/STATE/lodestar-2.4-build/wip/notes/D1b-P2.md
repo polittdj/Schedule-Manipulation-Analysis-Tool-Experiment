@@ -286,3 +286,35 @@ NEXT: node --check each JS (one per call); final runs of the touched browser fil
 - 03:48Z node --check (one per call): lodestar_slide.js 0, onepager.js 0, onepager_compare.js 0. Line pins (A6):
   tests/web/test_dd_line_ledger.py + test_r11_panel_contract.py + test_axis_titles.py + test_target_and_theme.py +
   test_home_shell.py -> `128 passed, 3 skipped` (the skips structural: an empty parameter set, two incidental SVGs).
+- 03:42:33-03:46:53Z FINAL tests/lodestar/test_lodestar_page_space_browser.py (whole, incl. the 648-slide population):
+  `31 passed in 259.39s`, exit 0.
+- 03:47:00-03:47:49Z FINAL tests/lodestar/test_lodestar_studio_browser.py (whole): `53 passed in 48.25s`, exit 0.
+- 03:47:53-03:52:11Z FINAL tests/web/test_onepager_page_space_browser.py (whole, incl. the population in both faces):
+  `2 failed, 30 passed in 256.90s` — the two reds are exactly P2-F1's [timeline-arial] (3) and [compare-arial] (2),
+  the same five labels as at 03:31Z. Everything else green, incl. the 4-theme G9 render check and its 2 mutants.
+- 03:53-03:57Z the item's hit area takes its runs (extent()): PROBE (scripts/probe_hit.py) a click on the example's
+  first start date "4/20/27" picks its item; with the extent WITHOUT the runs (served asset patched in memory) the same
+  click picks nothing. PINNED: NEW tests/lodestar/test_lodestar_studio_browser.py::test_a_click_on_a_bars_date_picks_
+  its_item[as-built | mutation-extent-without-dates] -> `2 passed` (the mutant case asserts the click picks NOTHING).
+- 03:53:26-03:54:19Z FINAL tests/lodestar/test_lodestar_studio_browser.py + tests/web/test_onepager_bar_ink.py +
+  tests/web/test_onepager_surface_uid.py: `91 passed in 52.24s`, exit 0. Final hashes: build/D1b-P2/final-hashes.txt.
+
+## STAGE D1b-P2 — WHOLE (03:55Z): DONE except the two P2-F1 census reds (the lead's ruling). Nothing in progress.
+Files changed by me (uncommitted in wt-dates; hashes in final-hashes.txt): the three painters; lodestar_tokens.css,
+lodestar_studio.css, sf-themes.css, app.css; web/onepager.py, web/onepager_compare.py, web/onepager_common.py (the
+sentences); tests: NEW tests/web/test_onepager_bar_ink.py; edited tests/lodestar/test_lodestar_page_space_browser.py,
+tests/lodestar/test_lodestar_studio_browser.py, tests/web/test_onepager_page_space_browser.py,
+tests/web/test_onepager_links_browser.py, tests/web/test_onepager_surface_uid.py. NOT edited by me:
+tests/reports/page_space_painters.py (its role maps are D1b-P1's, 03:16Z; I took its class names). lodestar/LODESTAR.pyz
+untouched (lockstep reds expected until the lead rebuilds).
+FINDINGS FOR THE LEAD: P2-F1 (POLARIS2 Arial census, 5 label_not_by_own_shape; mechanism proven); G9 shortfalls
+(LODESTAR Bright/print --viz-5 4.33; POLARIS2 daylight --lane-2 4.33 [the template pair's inside finish shows it] and
+--lane-6 4.15; the print palette = daylight's hues, so the exports meet the same two); G9 is not behind DATE_RUNS
+(switch OFF: 7 inside-label fills differ on 32 slides, text and boxes 0); docs still describing the dates in the label
+(DESIGN-SYSTEM.md §7c rule (2) l.246-247, docs/USER-GUIDE.md l.299, lodestar/README.md l.10-11) are stage F's;
+tests/web/test_onepager_caption_browser.py [3]/[40] red on pristine too (container face).
+UNVERIFIED: real Calibri (the POLARIS2 slide's first face; this container has none); PowerPoint/Acrobat (not mine);
+the reduced-motion reveal with an inside date (an inside run may stand over the bar's growing animation for
+0.55 s in the dark views — reduced motion stills it; not rendered).
+- 03:56Z PRINT (scripts/probe_print_ink.py, emulate_media print, the Compare example, each view): the inside date
+  "6/20/27" computes #0C1420 on cyan-600 #0E9E93 (5.57:1) in Dark, Bright, High contrast and Console; slide sweep clean.
