@@ -128,14 +128,28 @@ the 3.10, **exit 1** without it (the skip grep).
 
 - **No hand-typed list of 3.11+ names in the scan** (the second option offered): an enumeration of failure modes
   — it can never hold a behaviour — where asking the 3.10 itself is exact.
-- **No Windows or macOS 3.10 runner.** Names only those platforms have stay UNVERIFIED (below).
 - **The README's promise is not changed** — 3.10 is end-of-life; the operator rules.
 
 ## UNVERIFIED
 
 - Windows- and macOS-only names and paths (`winreg`, the shortcut's PowerShell branch, `CREATE_NO_WINDOW`) on a
-  3.10: absent from every Linux Python, so neither side of the comparison can judge them.
+  3.10 — judged by the Windows and macOS cells (Addendum), whose first runs are this pull request's.
 - Behaviour on the paths the end-to-end job does not take — the Compare slide, the PDF and Excel exports, a
   restore — is judged on 3.10 by name and by import only.
-- That `setup-python` serves 3.10 on `ubuntu-latest` after its end of life: this pull request's own run is the
-  first measurement.
+- MEASURED since (run 46808986269, image `ubuntu-26.04` 20261122.9.1): `setup-python` DOWNLOADED CPython
+  **3.10.22** (the final 3.10) from `actions/python-versions` — the image no longer carries a 3.10 — in ~6 s; the
+  module `10 passed in 9.85s`, nothing skipped; the job 46 s whole.
+
+## Addendum — on Windows and macOS too (operator, 2026-12-02, same pull request)
+
+The README tells Windows users to double-click `LODESTAR.bat` and macOS users `LODESTAR.command`, and a Linux runner
+cannot judge a name only those systems have (absent on both sides of its comparison). The job became a matrix over
+`ubuntu-latest`, `windows-latest` and `macos-latest` (`lodestar on Python 3.10 (<os>)`), bash on all three, and its
+`--version` step runs through the harness's Python so a Windows path needs no shell quoting.
+
+**Found before the first Windows run, red first:** a Windows Python writes a REDIRECTED stdout in the ANSI code page
+(cp1252), and the end-to-end helper read the child's console back as strict UTF-8 — LODESTAR's banner holds a "—".
+Simulated here (`PYTHONIOENCODING=cp1252` for the child): `UnicodeDecodeError: … byte 0x97`. The helper now decodes
+the console with `errors="replace"`, as `_launch` already did; every assertion on it is ASCII (the author, the
+contact, "LODESTAR stopped."), so no claim was loosened. Both end-to-end tests pass under the cp1252 console.
+What the Windows and macOS cells find on their first runs is this pull request's to read.

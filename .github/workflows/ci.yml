@@ -352,9 +352,22 @@ jobs:
   # A skip is a FAILURE (the measured-box rule): the module SKIPS where no 3.10 exists, so a run
   # that lost the interpreter would otherwise go green having proved nothing. The WHOLE module
   # runs — a `-k` filter can deselect the very test it was aimed at.
+  #
+  # On all three systems the README names (operator, 2026-12-02): a Linux runner cannot judge a
+  # name only Windows or macOS has (`winreg`, `subprocess.CREATE_NO_WINDOW`) — it is absent on
+  # both sides of the comparison there — nor run the archive as a Windows or macOS recipient
+  # does. Measured on the first Linux run: 46 s for the whole job. Bash on every system, so one
+  # script serves all three (the Windows runners carry Git Bash).
   lodestar-py310:
-    name: lodestar (the Python 3.10 its README promises)
-    runs-on: ubuntu-latest
+    name: lodestar on Python 3.10 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
@@ -371,12 +384,12 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      # Through the harness's Python, so a Windows path in the variable needs no shell quoting.
       - name: The shipped archive starts on Python 3.10
         env:
           LODESTAR_PYTHON310: ${{ steps.py310.outputs.python-path }}
         run: |
-          "$LODESTAR_PYTHON310" --version
-          "$LODESTAR_PYTHON310" lodestar/LODESTAR.pyz --version
+          python -c "import os, subprocess; exe = os.environ['LODESTAR_PYTHON310']; subprocess.run([exe, '--version'], check=True); subprocess.run([exe, 'lodestar/LODESTAR.pyz', '--version'], check=True)"
 
       - name: Install (package + test harness)
         run: |

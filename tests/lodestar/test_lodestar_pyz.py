@@ -1115,7 +1115,7 @@ def _end_to_end(python: str, pyz: Path, tmp_path: Path) -> None:
     shipped file on a real Python 3.10 with it (ADR-0548)."""
     proc, port, out, err = _launch([python, str(pyz), "--no-browser", "--no-shortcut"], tmp_path)
     try:
-        banner = out.read_text(encoding="utf-8")
+        banner = out.read_text(encoding="utf-8", errors="replace")  # a Windows console is cp1252
         assert AUTHOR in banner and CONTACT in banner, banner
 
         page = request(port, "GET", "/onepager")
@@ -1153,7 +1153,7 @@ def _end_to_end(python: str, pyz: Path, tmp_path: Path) -> None:
         _stop(proc)
     assert code == 0
     assert err.read_bytes() == b"", err.read_text(errors="replace")
-    assert "LODESTAR stopped." in out.read_text(encoding="utf-8")
+    assert "LODESTAR stopped." in out.read_text(encoding="utf-8", errors="replace")
 
 
 @pytest.mark.skipif(os.name == "nt", reason="lodestar.sh is the POSIX launcher")

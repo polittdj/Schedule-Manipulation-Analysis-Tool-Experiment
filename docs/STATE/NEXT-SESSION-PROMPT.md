@@ -39,7 +39,7 @@ after it. `HANDOFF.md` has the figures; the two ADRs have the red-first matrices
   dependency each go red by name. **What the census means (12, or the reported spellings' 7) is the operator's
   ruling to make** — ADR-0547.
 - **LODESTAR's 3.10 floor runs in CI** (`tests/lodestar/test_lodestar_py310.py`, job
-  `lodestar (the Python 3.10 its README promises)`, in `check`'s `needs`). Locally: `uv python install 3.10`, then
+  `lodestar on Python 3.10 (<os>)` — Linux, Windows and macOS, in `check`'s `needs`). Locally: `uv python install 3.10`, then
   `LODESTAR_PYTHON310=$(uv python find 3.10) python -m pytest tests/lodestar/test_lodestar_py310.py`. Without a
   3.10 the module SKIPS — and `uv` puts a `python3.10` shim on the PATH, so "skips here" needs a PATH without it.
   Python 3.10 is end-of-life since 2026-10-01: keeping the README's promise is the operator's ruling — ADR-0548.

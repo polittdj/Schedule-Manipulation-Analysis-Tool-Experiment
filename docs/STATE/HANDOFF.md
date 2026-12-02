@@ -31,7 +31,7 @@ own runs **#2062** (46691343237, `aaea250e`) and **#2064** (46720873372, `786859
 - **ADR-0548 — LODESTAR on a real Python 3.10.** `tests/lodestar/test_lodestar_py310.py` (10): the interpreter
   is a 3.10; `--version`; every member imported under `-I -S`; every std-lib name any member reaches asked of the
   3.10 itself (no hand-typed 3.11+ list); the import scan against 3.10's std-lib; the end-to-end job. The import
-  scan now reads dynamic imports. CI job `lodestar (the Python 3.10 its README promises)`: 3.10 from
+  scan now reads dynamic imports. CI job `lodestar on Python 3.10 (<os>)` — Linux, Windows and macOS: 3.10 from
   `setup-python`'s `python-path`, the whole module, a skip is a FAILURE.
 
 ## Measured (pristine tree first; the tables and red-first matrices are the two ADRs')
@@ -83,7 +83,7 @@ will also need ADR numbers above 0548.
 ## Open · UNVERIFIED · deferred
 
 - **UNVERIFIED:** `setup-python` serving 3.10 on `ubuntu-latest` after its end of life (this pull request's own run
-  is the first measurement) · Windows- / macOS-only names and paths on a 3.10 · LODESTAR's Compare, PDF, Excel and
+  is the first measurement) · Windows- / macOS-only names and paths on a 3.10 (the matrix's first Windows and macOS runs decide) · LODESTAR's Compare, PDF, Excel and
   restore paths on 3.10 beyond names and imports · the two Windows-only primitives in the census table (from the
   documented API).
 - **Counted, not changed:** `tests/test_windowless_subprocess.py` (ADR-0149) has the census's old blind spot; it
