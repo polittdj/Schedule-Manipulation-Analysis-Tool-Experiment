@@ -281,6 +281,13 @@ is refused, so the string made those tests depend on the machine running the sui
 
 **What it still does not do — said, not hidden:**
 
+- **C6 — a link resolved THROUGH another link (proven, OPEN; the operator's ruling: document now, fix the product and
+  LODESTAR's bridge together, with one design).** A jar that is a link to `<T>/srv/l/a.jar`, where `<T>/srv` is
+  world-writable (not sticky) and `l` is itself a LINK to a folder the operator owns: the judgment resolves the jar
+  to its real path (in the operator's folder, whose chain is safe) and never judges `<T>/srv`, the folder that holds
+  the intermediate link — and another uid really did swap `l` (kernel proof, on a copy). Both this module and the
+  bridge call it trusted. It needs hand-made links; the installer and checkout layouts have none. The fix: judge the
+  folder of every link met while resolving each path (the bridge's open AV2-01 is the same class).
 - **A directory service that does not enumerate its accounts** (SSSD's default) hides a primary-group
   sharer from `getpwall()` — UNVERIFIED, as in the bridge.
 - **macOS:** `/usr/bin/java` is a launcher stub that picks a JDK when it runs; the stub is judged, the JDK it

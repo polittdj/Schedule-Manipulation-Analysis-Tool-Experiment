@@ -20825,3 +20825,27 @@ commit, not a rebase. The resolution:
   CI.
 - **Merged `main` @ `7b05064a` (#739, squash tree = its head's)** before the push that carries this line: the
   four state documents were the only conflict; they are #739's with this entry, section and lesson re-applied.
+
+## 2026-12-02 (d) — #741 brought up to `main` @ `92d64277` (ADR-0552 merged in); its converter guard made true (ADR-0550 amended) · v1.0.304
+
+- **Branch** `claude/happy-dirac-ni70ma` (pull request #741's own, at the operator's ruling): `469e0b95` → merge
+  `f92adceb` (`main` @ `92d64277`, #740) → fix `e6bf2078` → C5 `4065c0ef` → this commit (v1.0.304 and the state
+  documents).
+- **Asked:** resolve #741's conflicts; audit everything before continuing; assume nothing. **Ruled mid-session by the
+  operator:** close all four guard holes; push to the pull requests' own branches.
+- **Found:** ADR-0550's POSIX clause false in four configurations — C1 another account's primary group (the open review
+  finding), C2 a POSIX ACL, C3 a symlink into another user's folder, C4 an upper-case `.JAR` or a jar-named folder —
+  each proven with the kernel and each refused by #738's bridge; C5 (the Java runtime was never judged) measured,
+  then CLOSED at the operator's request (judged like the converter, the judged real path run); a duplicate "eighth" section in the kickoff prompt (dropped); model-name trailers on the branch's three
+  earlier commits (history left; the operator trims the squash message).
+- **Verified:** 22 new cases red on `469e0b95` where predicted (13 refusals), green after; ten mutants each caught by a
+  narrow, named set; the kernel-proven trees judged as the bridge judges them; targeted 269 and `tests/installer` 75
+  passed; C5: 5 cases red first, three mutants caught, the uid-2001 `java` refused, every bare-string `/usr/bin/java`
+  fake replaced by a stand-in file; statics clean (both ruff binaries, mypy 190 files, bandit exit 0, node 69);
+  whole suite 7,516 passed, 495 skipped, 104 xfailed, 2 failed in 31:40 — both `tests/reports/test_pdf_export.py` pdfdetach tests, ENVIRONMENT: this image's `pdfdetach` is a wrapper that refuses `-save` ("Saving is switched off"); the same two fail identically on pristine `main` @ `92d64277`, and `main`'s CI #2077 passed them.
+- **Recorded:** #740 → `92d64277` (tree `c7e3afd7` = head `c9163d3d`); CI #2074 for `7b05064a` success; installer-smoke
+  #866 and CI #2077 for `92d64277` success.
+- **Open (proven, documented, the operator's ruling):** C6 — a link resolved through another link in a folder another
+  user can write; product and bridge both trust it; one fix for both, queued.
+- **Shipped:** v1.0.304 — the wheel and the nine installers rebuilt (`SF_MPXJ_REF=163d1942…`: the clone is shallow).
+  LODESTAR untouched (2.2.2, `--check` current).

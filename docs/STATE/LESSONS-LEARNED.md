@@ -435,6 +435,54 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-02 (c) — A guard is only as true as the strongest sibling it was never compared with; mode bits lie under an ACL; a kernel proof that writes where it measures judges its own handiwork
+
+* **Compare a new guard with the repo's strongest sibling before believing it.** #741's POSIX converter check had one
+  review finding open; diffing it against LODESTAR's bridge (#738), attacked three times already, found three more holes
+  in minutes (ACLs, symlink targets, `.JAR`) — and the bridge already carried the fix for the reviewed one.
+* **"Another user can write it" is a kernel question, not a mode-bit question.** Under a POSIX ACL the group bits are
+  the MASK: `rw-rw-r--` with a private group looked safe while a named uid could write. Prove it with a second uid
+  (setgid/setuid in a forked child, `dir_fd` past root-only parents), then judge.
+* **A probe that changes what it measures proves nothing.** The symlink proof REPLACED the target by rename before the
+  guard read it, so the guard "refused" the attacker's own file — a false refusal credited to the old code. Run the
+  proof on a copy and the judgment on the pristine tree.
+* **Renaming a monkeypatched function silently disarms the patch.** `monkeypatch.setattr(mod, "_private_group", …,
+  raising=False)` creates a NEW attribute once the name moves: the test stays green and tests nothing. Keep the name,
+  or move the patch in the same commit.
+* **A test fake that is a bare string becomes a dependency on the host the moment the code judges what it names.**
+  Once the probe judged the Java its lookup found, every `lambda: "/usr/bin/java"` fake meant "this machine has a
+  root-owned `/usr/bin/java`" — true here and on CI's image, false elsewhere. Fake with a real stand-in file the test
+  owns.
+* **State documents merge in two directions.** SESSION-LOG is append-only (oldest first); LESSONS-LEARNED Part VIII is
+  newest FIRST. "Both, ours first" is right for one and wrong for the other.
+* **Lesson:** before trusting a security check's claim, find every implementation of the same judgment in the repo and
+  diff them; prove each disagreement with the kernel; keep the proof off the instrument.
+
+### 2026-12-02 (b) — A guard on BYTES does not guard a parser that reads CHARACTERS; my memory of pyexpat was wrong, a linter's autofix would have been a bug, and the ADR number moved twice before the first commit (ADR-0552)
+
+* **Put the refusal where the parser decides.** `b"<!DOCTYPE" in data` guarded the bytes; expat decodes
+  UTF-16 by itself (a BOM, or `<` beside a NUL), so every UTF-16 part walked past the guard and expanded its
+  entity. The same test refused a comment that only spelled the word. expat's own `StartDoctypeDeclHandler`
+  fires after decoding and before the first declaration — the one place the decision is the parser's.
+* **Measure the library; do not recall it.** I "knew" a raising pyexpat handler only clears the handlers and
+  lets expat run to the end of the buffer. A 40 MB tail timed on four Pythons said it stops at byte 12. Had I
+  built on the recollection, the plan would have kept a byte pre-test the task explicitly ruled out.
+* **A linter's suggested fix is a claim too.** Ruff's SIM118 read `el.keys()` as a dict's and proposed
+  `for key in el` — which iterates an Element's CHILDREN. Reading the suggestion caught it; applying it would
+  have passed the linter and broken the readers.
+* **`pytest.raises(match=)` is `re.search`.** A mutant that relabelled the refusal as "malformed …: <the old
+  message>" still matched, because the new message QUOTED the old one. Anchor every message you mean to pin.
+* **A spy sees only the seam it patches.** The `TreeBuilder` spy can watch the new reader; `ET.fromstring`
+  builds inside C, so on the old code the refusal's NAME had to carry the red. Say which code the spy can see,
+  in its docstring.
+* **The deck reader reads no namespaced attribute, so its own tests could not see a name-spelling regression**
+  — only the corpus test against `ET.fromstring` went red. An equivalence test is not redundant with
+  behaviour tests when the behaviour under test is narrower than the parser.
+* **Three parallel sessions claimed ADR-0547.** The task named it for the MSPDI session; #739 opened with 0547,
+  0548 and 0549 while this session was working, then #741 with 0550 and 0551 minutes before this one pushed
+  its ADR: the number moved three times. Read the open pull requests' `docs/adr/` files IMMEDIATELY
+  before numbering — and push early, so the next session sees the number taken.
+
 ### 2026-12-02 — Two cleanup tests were proving the garbage collector, a "redundant" guard was load-bearing for a concurrent pull request, and a fallback path turned out to be a search (ADR-0550 / ADR-0551)
 
 * **A test that a resource is released can be passed by the finalizer, not by your code.** Two mutants that
@@ -461,31 +509,6 @@ those fixed defects in earlier "closed" fixes:
   failed on `main`'s 1.0.301 installer with MPXJ's `.dat` left in `/tmp` — the only way to know it has teeth.
 * **Measure the comment before committing it.** The new build floor's comment said "measured" before the two
   venvs ran; 77.0.1 then built the SPDX license and 76.1.0 refused it. Write the claim after the run, not before.
-
-### 2026-12-02 (b) — A guard on BYTES does not guard a parser that reads CHARACTERS; my memory of pyexpat was wrong, a linter's autofix would have been a bug, and the ADR number moved twice before the first commit (ADR-0552)
-
-* **Put the refusal where the parser decides.** `b"<!DOCTYPE" in data` guarded the bytes; expat decodes
-  UTF-16 by itself (a BOM, or `<` beside a NUL), so every UTF-16 part walked past the guard and expanded its
-  entity. The same test refused a comment that only spelled the word. expat's own `StartDoctypeDeclHandler`
-  fires after decoding and before the first declaration — the one place the decision is the parser's.
-* **Measure the library; do not recall it.** I "knew" a raising pyexpat handler only clears the handlers and
-  lets expat run to the end of the buffer. A 40 MB tail timed on four Pythons said it stops at byte 12. Had I
-  built on the recollection, the plan would have kept a byte pre-test the task explicitly ruled out.
-* **A linter's suggested fix is a claim too.** Ruff's SIM118 read `el.keys()` as a dict's and proposed
-  `for key in el` — which iterates an Element's CHILDREN. Reading the suggestion caught it; applying it would
-  have passed the linter and broken the readers.
-* **`pytest.raises(match=)` is `re.search`.** A mutant that relabelled the refusal as "malformed …: <the old
-  message>" still matched, because the new message QUOTED the old one. Anchor every message you mean to pin.
-* **A spy sees only the seam it patches.** The `TreeBuilder` spy can watch the new reader; `ET.fromstring`
-  builds inside C, so on the old code the refusal's NAME had to carry the red. Say which code the spy can see,
-  in its docstring.
-* **The deck reader reads no namespaced attribute, so its own tests could not see a name-spelling regression**
-  — only the corpus test against `ET.fromstring` went red. An equivalence test is not redundant with
-  behaviour tests when the behaviour under test is narrower than the parser.
-* **Three parallel sessions claimed ADR-0547.** The task named it for the MSPDI session; #739 opened with 0547,
-  0548 and 0549 while this session was working, then #741 with 0550 and 0551 minutes before this one pushed
-  its ADR: the number moved three times. Read the open pull requests' `docs/adr/` files IMMEDIATELY
-  before numbering — and push early, so the next session sees the number taken.
 
 ### 2026-12-02 — The case held and the class did not: a census pinned "unchanged" under the reported spellings found five more transport sites under its own docstring's words, one of them with no primitive in its text (ADR-0547, ADR-0548)
 
