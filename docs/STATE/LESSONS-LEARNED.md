@@ -435,6 +435,39 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-02 — The case held and the class did not: a census pinned "unchanged" under the reported spellings found five more transport sites under its own docstring's words, one of them with no primitive in its text (ADR-0547, ADR-0548)
+
+* **"Confirm the pinned set is unchanged" was a hypothesis, and it was true of the CASE.** Resolving names instead
+  of grepping tokens, the REPORTED primitives found the same seven modules. The docstring's own criterion — "can
+  reach a socket or spawn a process" — found twelve: a uvicorn server, a process pool, a std-lib HTTP server, a
+  browser launch, and `ai/openai_compat.py`, which reaches the socket through another module's PRIVATE opener and
+  holds no primitive in its own text. **Measure the class the claim names before believing the case it was
+  written for; a census that resolves aliases is still blind to a reach that crosses a module boundary.**
+* **A check that skipped was not the check I thought.** "Without the variable the module skips" ran 10 passed:
+  `uv python install` had put a `python3.10` shim on the PATH and the fallback found it. **Prove a skip path on an
+  environment built to lack the thing, never on one assumed to.**
+* **A twin that accepts any failure is decoration.** The behaviour twin first said "the 3.10 run raises something";
+  with a 3.11 posing as the 3.10 it PASSED, because this container's Ubuntu 3.11 prints a broken `.pth` traceback
+  to stderr and the end-to-end job asserts an empty stderr. Pinned to the mutation's own fingerprint
+  (`RemoteDisconnected`: the handler raised, the server dropped the upload). **A twin asserts the failure the
+  mutation causes, by type and place — not that the world failed.**
+* **A resolver reads a fallback as the thing it falls back from.** `stdlib_dir = getattr(sys, "_stdlib_dir", None)`
+  bound `stdlib_dir` to a 3.11 name, so every later use looked like a 3.11 dependency. Guarded reaches must be
+  unjudged AND guarded bindings unrecorded — the same rule twice, or not at all.
+* **Ask the instrument, don't list its failure modes.** The scan could have been taught a hand-typed list of 3.11+
+  names; instead the test asks a real 3.10 whether each name the archive reaches exists there. No list to rot — and
+  the run on 3.10 catches what no list can hold (`date.fromisoformat("20270101")` is a name 3.10 has, with a
+  format it refuses).
+* **An in-flight pull request is an interface that moves.** 738's head went `f04dbe42` → `8d37378b` between the
+  compose check and the documents; the recipe changed (`mpp_bridge` gained `Popen`). Re-measure the compose right
+  before writing it down.
+* **A repository can be un-checkout-able on a system nobody runs it on.** The first Windows job died in
+  `actions/checkout` ("Filename too long": ADR names past 260 characters) before a single test — and the fix already
+  lived in `installer-smoke.yml`. **Before adding a runner, read how the repo's other jobs on that system start.**
+* **I refreshed the kickoff's top and never read its bottom.** Its closing line ("Highest ADR N. Version V.") is a
+  standing drift guard (`test_a0923_doc_014`) — and the kickoff SAYS so, 40 lines above it. The suite caught it
+  ten minutes in. **Read the whole document you are editing (QC-2), not the section you came to change.**
+
 ### 2026-12-01 (d) — "Only CI can measure it" was a claim about the container, a mutant that hit nothing read as `17 passed`, and two of my own assertions survived their deletion (pull request #737, tests only)
 
 * **The brief said CI's `browser` job was the only place LibreOffice 26.2 could be measured. It was a claim

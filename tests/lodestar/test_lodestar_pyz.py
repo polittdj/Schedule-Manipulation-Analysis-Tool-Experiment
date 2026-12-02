@@ -13,8 +13,10 @@ their own that I can share with others", citing "David Politte" and "david.j.pol
   stored headers) AND exactly the 48 names typed here (ADR-0543; an oracle the builder cannot
   move — no ``docx.py``), and every member is its source file's bytes as committed (a CRLF
   checkout's text read as LF); a CRLF copy of every member source builds the identical
-  archive (LS-08); every import in every member — a lazy one inside a function included — is
-  std-lib or another member; no member name (and no file shipped beside it) is one the
+  archive (LS-08); every import in every member — a lazy one inside a function, and a dynamic
+  ``importlib.import_module`` / ``__import__`` of a literal name, included (one whose name is
+  computed is named as unreadable, ADR-0548) — is std-lib or another member; no member name (and
+  no file shipped beside it) is one the
   pre-commit hook's ``blocked_re`` refuses; with no python3 on the PATH each POSIX launcher says
   how it is started again and exits non-zero.
 * **Runs on bare Python** — under ``python -I -S`` every module in the archive imports and brings
@@ -64,7 +66,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from types import ModuleType
 
@@ -81,6 +83,8 @@ from lodestar_probe import (
     request,
     upload,
 )
+
+from ast_reach import Names, literal, module_path
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools" / "lodestar" / "build_lodestar.py"
@@ -188,12 +192,15 @@ def _module_file(module: str, names: set[str]) -> str | None:
     return None
 
 
-def _import_problems(members: dict[str, bytes]) -> list[str]:
-    """Every import statement in every ``.py`` member — module level or inside a function —
-    that names neither the std-lib nor another member (a from-import of a SUBMODULE that exists
-    in ``src`` counts as importing it)."""
+def _import_problems(members: dict[str, bytes], std: Collection[str] | None = None) -> list[str]:
+    """Every import in every ``.py`` member — module level or inside a function, an ``import``
+    statement or a dynamic ``importlib.import_module`` / ``__import__`` of a literal name — that
+    names neither the std-lib nor another member (a from-import of a SUBMODULE that exists in
+    ``src`` counts as importing it); and every dynamic import whose name is COMPUTED, which no scan
+    can read. "The std-lib" is ``std`` when given — ``test_lodestar_py310.py`` passes Python 3.10's
+    own ``sys.stdlib_module_names`` (ADR-0548) — else this interpreter's."""
     names = set(members)
-    std = set(sys.stdlib_module_names)
+    std = set(sys.stdlib_module_names if std is None else std)
     problems: list[str] = []
 
     def check(member: str, module: str) -> None:
@@ -209,8 +216,20 @@ def _import_problems(members: dict[str, bytes]) -> list[str]:
         if not member.endswith(".py"):
             continue
         package = member[:-3].split("/")[:-1]
-        for node in ast.walk(ast.parse(data)):
-            if isinstance(node, ast.Import):
+        tree = ast.parse(data)
+        dotted, is_package = module_path(member, "")
+        resolver = Names(tree, dotted, is_package, guarded=True)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and _is_dynamic_import(node, resolver):
+                name = literal(node.args[0]) if node.args else None
+                if name is None:
+                    problems.append(
+                        f"{member} line {node.lineno} imports a module whose name is computed "
+                        "(no scan can read it)"
+                    )
+                else:
+                    check(member, name)
+            elif isinstance(node, ast.Import):
                 for alias in node.names:
                     check(member, alias.name)
             elif isinstance(node, ast.ImportFrom):
@@ -225,6 +244,13 @@ def _import_problems(members: dict[str, bytes]) -> list[str]:
                     if (ROOT / f"{rel}.py").is_file() or (ROOT / rel / "__init__.py").is_file():
                         check(member, sub)
     return problems
+
+
+def _is_dynamic_import(node: ast.Call, resolver: Names) -> bool:
+    """``importlib.import_module(…)`` however it is spelled, or the builtin ``__import__(…)``."""
+    if isinstance(node.func, ast.Name) and node.func.id == "__import__":
+        return True
+    return resolver.resolve(node.func) in ("importlib.import_module", "importlib.__import__")
 
 
 _CENSUS = r"""
@@ -244,10 +270,11 @@ print(json.dumps({
 """
 
 
-def _census(pyz: Path, cwd: Path) -> dict[str, list[str]]:
-    """Import every module of ``pyz`` under ``python -I -S`` (no site-packages, no user paths, no
-    environment) and report the top-level names that import brought in that are not std-lib,
-    and any module that loaded from somewhere other than the archive."""
+def _census(pyz: Path, cwd: Path, exe: str = sys.executable) -> dict[str, list[str]]:
+    """Import every module of ``pyz`` under ``<exe> -I -S`` (no site-packages, no user paths, no
+    environment) and report the top-level names that import brought in that are not std-lib —
+    THAT interpreter's std-lib — and any module that loaded from somewhere other than the
+    archive. ``exe`` is this interpreter unless a test names another (a Python 3.10, ADR-0548)."""
     with zipfile.ZipFile(pyz) as zf:
         modules = [
             n[:-3].replace("/", ".").removesuffix(".__init__")
@@ -255,7 +282,7 @@ def _census(pyz: Path, cwd: Path) -> dict[str, list[str]]:
             if n.endswith(".py") and n != "__main__.py"
         ]
     proc = subprocess.run(
-        [sys.executable, "-I", "-S", "-c", _CENSUS, str(pyz), *modules],
+        [exe, "-I", "-S", "-c", _CENSUS, str(pyz), *modules],
         capture_output=True,
         text=True,
         timeout=120,
@@ -673,6 +700,37 @@ def test_mutation_import_scan_names_a_lazy_third_party_and_a_missing_module() ->
     assert "imports schedule_forensics.engine.cpm (not in the archive)" in problems
 
 
+def test_mutation_import_scan_names_dynamic_imports_however_they_are_spelled() -> None:
+    """MUTATION (ADR-0548): a third-party client fetched by ``importlib.import_module``, by a
+    renamed ``import_module`` and by ``__import__``, and an import whose name is computed — the
+    scan names all four. Before ADR-0548 it read ``import`` statements only and named none."""
+    members = _contents(PYZ.read_bytes())
+    members[ONEPAGER_MEMBER] += (
+        b"\n\ndef _later(name):\n    import importlib\n"
+        b"    from importlib import import_module as im\n"
+        b"    importlib.import_module('requests')\n    im('urllib3')\n    __import__('httpx')\n"
+        b"    return importlib.import_module(name)\n"
+    )
+    problems = "\n".join(_import_problems(members))
+    for client in ("requests", "urllib3", "httpx"):
+        assert f"imports {client} (not std-lib)" in problems, problems
+    assert "imports a module whose name is computed" in problems, problems
+
+
+def test_mutation_import_scan_judges_the_std_lib_it_is_given() -> None:
+    """MUTATION (ADR-0548): a module-level ``import tomllib`` (std-lib only from Python 3.11) — the
+    scan judged by THIS interpreter's std-lib passes it, as it always did; judged by a std-lib
+    without it — Python 3.10's, which ``test_lodestar_py310.py`` asks a real 3.10 for — it is
+    named."""
+    members = _contents(PYZ.read_bytes())
+    members[ONEPAGER_MEMBER] += b"\n\nimport tomllib\n"
+    assert _import_problems(members) == []  # the blind spot, kept visible
+    without = set(sys.stdlib_module_names) - {"tomllib"}
+    assert _import_problems(members, without) == [
+        f"{ONEPAGER_MEMBER} imports tomllib (not std-lib)"
+    ]
+
+
 def test_no_shipped_name_is_one_the_precommit_hook_blocks() -> None:
     """Neither a member of the archive nor a file shipped beside it carries a name the hook's
     ``blocked_re`` refuses (a blocked member would make the hook's ZIP detector refuse the file)."""
@@ -1049,11 +1107,15 @@ def test_end_to_end_the_shipped_file_serves_links_exports_and_quits(tmp_path: Pa
     """The committed file, started the way the launchers start it, does the operator's whole
     job and stops cleanly. The subprocess keeps its own clock, so a date window pins the
     slide's axis and nothing asserted depends on the day the test runs."""
-    proc, port, out, err = _launch(
-        [sys.executable, str(PYZ), "--no-browser", "--no-shortcut"], tmp_path
-    )
+    _end_to_end(sys.executable, PYZ, tmp_path)
+
+
+def _end_to_end(python: str, pyz: Path, tmp_path: Path) -> None:
+    """The test above, for any interpreter and any archive: ``test_lodestar_py310.py`` runs the
+    shipped file on a real Python 3.10 with it (ADR-0548)."""
+    proc, port, out, err = _launch([python, str(pyz), "--no-browser", "--no-shortcut"], tmp_path)
     try:
-        banner = out.read_text(encoding="utf-8")
+        banner = out.read_text(encoding="utf-8", errors="replace")  # a Windows console is cp1252
         assert AUTHOR in banner and CONTACT in banner, banner
 
         page = request(port, "GET", "/onepager")
@@ -1091,7 +1153,7 @@ def test_end_to_end_the_shipped_file_serves_links_exports_and_quits(tmp_path: Pa
         _stop(proc)
     assert code == 0
     assert err.read_bytes() == b"", err.read_text(errors="replace")
-    assert "LODESTAR stopped." in out.read_text(encoding="utf-8")
+    assert "LODESTAR stopped." in out.read_text(encoding="utf-8", errors="replace")
 
 
 @pytest.mark.skipif(os.name == "nt", reason="lodestar.sh is the POSIX launcher")
