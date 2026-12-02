@@ -33,8 +33,29 @@ _MINIMAL_MSPDI = (
 )
 
 
+#: A stand-in ``java`` for the lookup to find: a real 0755 file in a folder only this test run can
+#: change. Since ADR-0550's amendment (C5) the probe JUDGES the Java it finds (and never runs it
+#: here), so a bare ``/usr/bin/java`` would make the outcome depend on the machine that runs it.
+_STANDIN: list[str] = []
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _standin_java(tmp_path_factory: pytest.TempPathFactory) -> None:
+    folder = tmp_path_factory.mktemp("standin-jre") / "bin"
+    folder.mkdir(mode=0o755)
+    java = folder / "java"
+    java.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    java.chmod(0o755)
+    _STANDIN[:] = [str(java)]
+
+
+def _java() -> str:
+    """The stand-in's path (what the faked lookup returns)."""
+    return _STANDIN[0]
+
+
 def _fake_java(_name: str) -> str:
-    return "/usr/bin/java"  # pretend a JVM is on PATH (subprocess is also faked)
+    return _java()  # pretend a JVM is on PATH (subprocess is also faked)
 
 
 def _writer_run(mspdi_text: str):

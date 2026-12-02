@@ -309,10 +309,17 @@ _LAYOUTS = {"Windows venv": _windows_venv, "POSIX venv": _posix_venv, "checkout"
 
 
 @pytest.fixture
-def java_found(monkeypatch: pytest.MonkeyPatch) -> None:
+def java_found(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The lookup finds a stand-in ``java`` (a real file the probe judges and never runs — since
+    ADR-0550's amendment a Java is judged like the converter, so a bare string that names nothing
+    on this machine could not be vouched for)."""
     monkeypatch.delenv("SF_MPXJ_HOME", raising=False)
     monkeypatch.delenv("_JAVA_OPTIONS", raising=False)
-    monkeypatch.setattr(mpp_mpxj, "_find_java", lambda: "/usr/bin/java")
+    java = tmp_path / "standin-jre" / "bin" / "java"
+    java.parent.mkdir(parents=True)
+    java.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    java.chmod(0o755)
+    monkeypatch.setattr(mpp_mpxj, "_find_java", lambda: str(java))
 
 
 @pytest.mark.parametrize("layout", list(_LAYOUTS))
@@ -794,6 +801,94 @@ def test_a_folder_whose_entries_cannot_be_listed_vouches_for_nothing(
     assert not cap.available
     assert f"{hidden.resolve()} cannot be read" in cap.reason
     assert "can be changed by another user" not in cap.reason
+
+
+# --- 2c. the Java runtime, judged as the converter is (ADR-0550's amendment, C5) ---------------
+
+#: The lookup as the module defines it — the fixtures above replace it with a stand-in, and these
+#: tests need its real order (``SF_JAVA`` first).
+_FIND_JAVA = mpp_mpxj._find_java
+
+
+def _a_java(folder: Path) -> Path:
+    """A stand-in ``java`` (the probe judges it, never runs it): 0755, in 0755 folders."""
+    folder.mkdir(parents=True, exist_ok=True)
+    java = folder / "java"
+    java.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    java.chmod(0o755)
+    folder.chmod(0o755)
+    return java
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("loosen", "named"),
+    [
+        (lambda java: java.chmod(0o777), "java"),
+        (lambda java: java.parent.chmod(0o777), "bin"),
+        (lambda java: java.parent.parent.chmod(0o777), "jdk"),
+    ],
+    ids=["the program", "its folder", "a folder above"],
+)
+def test_a_java_runtime_another_user_can_change_is_never_run(
+    loosen: Any,
+    named: str,
+    checkout_converter: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C5: the program that runs with the schedule in hand is judged as the converter is — at its
+    REAL path, with every folder above it — and refused by name when another user could change it
+    (measured on ``e6bf2078``: a ``java`` owned by another account, named by ``SF_JAVA``, was used).
+    ``SF_JAVA`` is the answer: refused, never passed over for another Java. The twin: the same Java,
+    writable by the operator alone, is used. Seen red on ``e6bf2078`` (available: never judged)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    jdk = tmp_path / "jdk"
+    jdk.mkdir()
+    jdk.chmod(0o755)
+    java = _a_java(jdk / "bin")
+    monkeypatch.setenv("SF_JAVA", str(java))
+    assert mpp_mpxj.probe_mpp_capability().available  # the twin
+    loosen(java)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and cap.java is None
+    place = {"java": java, "bin": java.parent, "jdk": jdk}[named]
+    assert f"{place} (" in cap.reason and "can be changed by another user" in cap.reason
+    assert "SF_JAVA" in cap.reason
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("mode", "available"),
+    [(0o777, False), (0o755, True)],
+    ids=["world-writable", "the operator's own"],
+)
+def test_a_linked_java_is_judged_and_run_where_it_really_is(
+    mode: int,
+    available: bool,
+    checkout_converter: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C5: ``SF_JAVA`` names a link; the program it leads to is in a folder elsewhere. Judged at
+    its REAL path with every folder above it — and, when used, the REAL path is what runs, so a link
+    changed after the judgment cannot change the program (LODESTAR's bridge runs its real path too).
+    Seen red on ``e6bf2078``: available with the folder world-writable, and the LINK in the argv."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    real = _a_java(tmp_path / "elsewhere")
+    link = tmp_path / "pinned" / "java"
+    link.parent.mkdir()
+    link.symlink_to(real)
+    real.parent.chmod(mode)
+    monkeypatch.setenv("SF_JAVA", str(link))
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is available
+    if available:
+        assert cap.java == os.path.realpath(real)
+        argv = mpp_mpxj._build_command(cap, Path("in.mpp"), Path("out.xml"), Path("work"))
+        assert argv[0] == os.path.realpath(real)
+    else:
+        assert f"{real.parent} (" in cap.reason and "can be changed by another user" in cap.reason
 
 
 # --- 3 + 4. the JVM: where it writes, what it says --------------------------------------------

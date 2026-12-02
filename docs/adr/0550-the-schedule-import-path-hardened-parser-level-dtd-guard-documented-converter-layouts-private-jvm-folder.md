@@ -105,7 +105,8 @@ was reported as "MPXJ runner failed to start: Command [the whole argv] timed out
    (`/tmp`) protects what it does not own; group write is trusted only for the user's own private group (a
    `002` umask with `USERGROUPS_ENAB` — Debian's relaxation of OpenSSH's `StrictModes`). As AMENDED below:
    judged as the kernel decides it — the primary groups of other accounts, POSIX ACLs, a link's real target
-   with every folder above it, and everything `-cp classes:lib/*` may load.
+   with every folder above it, and everything `-cp classes:lib/*` may load — and the Java runtime that runs
+   it, judged the same way and run at the real path that was judged (C5).
 3. **Every JVM writes only into a private directory.** The one-shot JVM gets the per-file `sf-mpxj-*`
    directory `parse_mpp` already made (0700) as `-Djava.io.tmpdir` and as its working directory; the batch JVM
    owns an `sf-mpxj-jvm-*` directory for the session, removed by `close()` once the JVM has exited (and waited
@@ -195,8 +196,9 @@ was reported as "MPXJ runner failed to start: Command [the whole argv] timed out
   readable is a reading change, not hardening; the decode path is unchanged.
 - **Java discovery** (`_find_java`) is unchanged: it walks no folders (explicit pins, `PATH`, the checkout's
   `tools/jre`, fixed system and user install roots). LODESTAR's G16 also refuses a Java another user can write;
-  the brief named the converter, so the product's Java gets no POSIX check here — measured by the audit
-  (C5 in the amendment): a `java` owned by another account, named by `SF_JAVA`, is used.
+  the brief named the converter, so the product's Java got no POSIX check here — measured by the audit
+  (C5 in the amendment): a `java` owned by another account, named by `SF_JAVA`, was used. CLOSED by the
+  amendment's C5: the lookup is unchanged, and the Java it finds is now judged and run at its real path.
 - **A heap dump turned on by the environment** (`-XX:+HeapDumpOnOutOfMemoryError` in `JAVA_TOOL_OPTIONS`, a
   dump path elsewhere) is not countered: `-XX:` flags are HotSpot's and the product supports any Java 17+.
   UNVERIFIED as a vector; the default writes into the working directory, which is now private.
@@ -258,14 +260,31 @@ read as none — each turned a narrow, named set of tests red, never the whole m
 kernel-proven trees, judged afresh by the fixed module: C0 trusted, C1–C4 refused, as the bridge judges
 them.
 
+**C5 — the Java runtime, judged too (the operator's request, the same day: "judge the product's Java
+runtime like LODESTAR does").** Measured first: a `java` owned by another account (uid 2001), named by
+`SF_JAVA`, was USED — the program that runs with the schedule in hand was never judged. Now
+`probe_mpp_capability` judges the Java the lookup found exactly as the converter is judged (one loop,
+`_first_changeable`): the program at its REAL path, then every folder above it — and refuses it by name
+("the Java runtime at … is not used: … can be changed by another user … or set SF_JAVA to a Java that
+is"). On POSIX the capability then carries that REAL path, so what runs is what was judged: a link
+changed after the judgment changes nothing (LODESTAR's bridge runs its real path too, ruling G16). Two
+choices made on purpose and said: a refused Java is NOT passed over for the next candidate (the bridge
+tries the next unpinned one; the product names the one its documented order found, so which Java runs
+never changes silently), and the Java's VERSION is not asked here (the bridge asks; the product's probe
+stays spawn-free). Proven: 5 new cases red on `e6bf2078` (the program, its folder, a folder above, a
+link into a world-writable folder; and the operator's own link — the LINK, not the real path, was in the
+argv), green after; three mutants (the Java never judged; the found path run instead of the judged one;
+the program judged without its folders) each caught by a narrow, named set; the kernel-proven tree (a
+`java` owned by uid 2001) refused. Every test that faked the lookup with the bare string
+`/usr/bin/java` now fakes it with a real stand-in file the test owns: a judged lookup that names nothing
+is refused, so the string made those tests depend on the machine running the suite.
+
 **What it still does not do — said, not hidden:**
 
-- **The Java runtime is not judged** (C5, measured: a `java` owned by another account, named by
-  `SF_JAVA`, is used). LODESTAR's bridge judges its Java; the product's Java is the operator's own pin,
-  `JAVA_HOME`, `PATH` or a fixed install folder, and the operator's brief named the converter. A
-  separate change if the operator wants it.
 - **A directory service that does not enumerate its accounts** (SSSD's default) hides a primary-group
   sharer from `getpwall()` — UNVERIFIED, as in the bridge.
+- **macOS:** `/usr/bin/java` is a launcher stub that picks a JDK when it runs; the stub is judged, the JDK it
+  picks is not — UNVERIFIED (no macOS host).
 - **macOS ACLs and Windows ACLs are not read** (Python reads Linux's extended attributes only; on Windows
   the documented layouts are the defence) — UNVERIFIED.
 - A jar's manifest `Class-Path` is not followed (the vendored jars carry none).

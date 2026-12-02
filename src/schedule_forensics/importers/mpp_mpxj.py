@@ -19,8 +19,9 @@ default Windows, ``/tmp/tools``) must not be able to supply one. On POSIX a conv
 user could change is refused by name — judged as the kernel decides who may write (owner, mode,
 the owner's user-private group, POSIX access-control lists), at the REAL path of every file the
 JVM may load (``classes`` and everything under it, every ``*.jar`` of ``lib`` in any case) and of
-every folder above each. The Java runtime itself is NOT judged: it is the operator's
-(``SF_JAVA``, ``JAVA_HOME``, ``PATH``, or an install folder), and ADR-0550 says so.
+every folder above each — and so is the Java runtime that runs it (the program at its real path
+with every folder above it; that real path is what runs, so a link changed after the judgment cannot
+change the program), as LODESTAR's bridge judges its own (ADR-0550's amendment, C5).
 
 **Where the JVM writes (ADR-0550).** MPXJ copies its input into ``java.io.tmpdir`` and leaves that
 copy behind when it refuses a file or is killed (measured: a byte-for-byte copy of the schedule in
@@ -408,9 +409,16 @@ def _changeable_by_others(home: Path) -> Path | None:
     name. ADR-0550's amendment: this is the judgment LODESTAR's bridge makes (pull request 738)."""
     if os.name != "posix":
         return None
+    return _first_changeable((home, *_loaded_from(home)))
+
+
+def _first_changeable(targets: tuple[Path, ...]) -> Path | None:
+    """POSIX: the first place another user could change among ``targets`` — each judged at its REAL
+    path (a link followed to what it names), then every folder above it — or ``None``. A place
+    that cannot be examined is returned: it cannot be vouched for."""
     uid = os.geteuid()
     judged: set[tuple[str, bool]] = set()
-    for target in (home, *_loaded_from(home)):
+    for target in targets:
         real = Path(os.path.realpath(target))
         for place, above in ((real, False), *((up, True) for up in real.parents)):
             if (str(place), above) in judged:
@@ -423,6 +431,16 @@ def _changeable_by_others(home: Path) -> Path | None:
             if _others_can_write(place, st, uid, sticky_protects=above):
                 return place
     return None
+
+
+def _java_changeable_by_others(java: str) -> Path | None:
+    """POSIX: the first place another user could change in the Java runtime the lookup found — the
+    program at its REAL path, then every folder above it (ADR-0550's amendment, C5: the program
+    that runs with the schedule in hand is judged as the converter is, and as LODESTAR's bridge
+    judges its own Java, ruling G16). ``None`` when there is none, and always off POSIX."""
+    if os.name != "posix":
+        return None
+    return _first_changeable((Path(java),))
 
 
 # --- the .mpp capability probe (ADR-0293) -------------------------------------------------------
@@ -481,7 +499,9 @@ def probe_mpp_capability() -> MppCapability:
     reported: a deployment missing ``tools/mpxj`` names that, not a JRE it never got far enough to
     need. ADR-0550 adds two runner refusals (a converter outside the documented layouts; on POSIX
     one another user could change) and one JRE-environment refusal (``_JAVA_OPTIONS`` naming
-    ``java.io.tmpdir``), each in the same order: runner first.
+    ``java.io.tmpdir``), each in the same order: runner first. Its amendment (C5) adds a Java
+    another user could change, refused by name; on POSIX the capability carries the Java's REAL
+    path, so what runs is what was judged.
     """
     home = _mpxj_home()
     if not (home / "classes" / "MpxjToMspdi.class").is_file():
@@ -531,8 +551,23 @@ def probe_mpp_capability() -> MppCapability:
     java = _find_java()
     if java is None:
         return MppCapability(mpxj_home=home, java=None, reason=_NO_JAVA_REASON)
+    changeable = _java_changeable_by_others(java)
+    if changeable is not None:
+        mode = _mode_of(changeable)
+        return MppCapability(
+            mpxj_home=home,
+            java=None,
+            reason=(
+                f"the Java runtime at {java} is not used: {changeable} ({mode}) can be changed by "
+                "another user, who could then run their own program on the schedule. Make it "
+                "yours and writable by you alone (chown; chmod go-w; setfacl -b where an "
+                "access-control list grants others write) or set SF_JAVA to a Java that is."
+            ),
+        )
     if "java.io.tmpdir" in os.environ.get("_JAVA_OPTIONS", ""):
         return MppCapability(mpxj_home=home, java=None, reason=_JAVA_OPTIONS_TMPDIR_REASON)
+    if os.name == "posix":  # run exactly what was judged: a link changed later changes nothing
+        java = os.path.realpath(java)
     return MppCapability(mpxj_home=home, java=java, reason="")
 
 
