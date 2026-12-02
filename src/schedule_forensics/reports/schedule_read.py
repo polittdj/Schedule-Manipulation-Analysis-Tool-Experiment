@@ -1340,9 +1340,11 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
     """
     data = bytes(data)
     if len(data) > MAX_SCHEDULE_BYTES:
+        # in exact bytes: a size rounded to MB read "64.0 MB" one byte over the 64 MB cap
         raise ScheduleError(
-            f"The file is {len(data) / (1024 * 1024):.1f} MB; a schedule of at most "
-            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB can be read."
+            f"The file is {len(data):,} bytes, larger than the "
+            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB ({MAX_SCHEDULE_BYTES:,} bytes) a schedule "
+            "may be."
         )
     root = _parse_document(data)
     if root.tag != "Project":

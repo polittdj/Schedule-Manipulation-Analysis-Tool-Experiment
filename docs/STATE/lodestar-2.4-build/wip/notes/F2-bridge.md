@@ -70,3 +70,40 @@ Harness copies (A-verify's, unchanged but for their own folder): F2-bridge/{wrap
   bits show the MASK when an access ACL exists (0o664 for 'user:nobody:r mask:rw' although nobody else can write) => the
   group judgment must come from the ACL entries (group_obj & mask, named groups & mask) when an access ACL is present, or a
   harmless ACL would be refused ('do not refuse an ACL that grants nobody else write'). /tmp and the scratch dir: ext2/3/4.
+
+## Tests written FIRST (05:05-05:30Z), src untouched (hashes still dcf31f1a / c82ff84d / 27d59d35)
+Fake java gains spec keys files / child_sleep / child_escapes and records leads_its_group; helper children().
+New: wrapper-at-cap, escaped-child-bounded, LODESTAR-SIGTERM-with-wrapper, double-signal x3, stop()-with-wrapper,
+removal-cut-short x3 (conversion / stop / sweep), AV-04 x9 + its control, ACL real-kernel x6 + negatives x5 + java x1,
+ACL entry table x30 (15 cases x access/default), reader cap+1. Moved: converter-start kwargs (+start_new_session,
++CREATE_NEW_PROCESS_GROUP, +leads_its_group), stop-hook unit test (SIGINT taken; muted by the hook, not SIG_IGN), group
+test (+pw_uid, +getpwall stand-in, +AV-05 param), import list (+errno, signal, struct), reader over-cap sentence.
+IN PROGRESS: the RED run on the pristine module (next: record each red by name).
+- 05:08Z RED run DONE (pristine module; log F2-bridge/red-pristine.log): `python -u -m pytest tests/lodestar/test_lodestar_mpp_bridge.py
+  <reader's two over-cap tests> -q -p no:cacheprovider --tb=line` -> 48 failed, 164 passed, exit 1. Each red read:
+  AV-08: converter-start 'leads_its_group False'; wrapper-at-cap 20.06 s; escaped 20.07 s; LODESTAR+wrapper SIGTERM 10.10 s;
+         stop()+wrapper 10.00 s.  AV-01: double-signal x3 exit -2, 'KeyboardInterrupt' out of stop()'s _LIVE_CHANGED.wait (re-run
+         with --tb=short: traceback in threading.wait); stop-hook unit: SIGINT still default_int_handler; removal cut short x3:
+         folder left (conversion ['lodestar-mpp-8qxk8noz'], stop 'stuck000', sweep 'old_0042').
+  AV-04: x8 available True (A.JAR, x.Jar, folder *.jar, class in it, classes/org, deep class, resource, link to a 0777 folder).
+         GREEN on pristine: '.hidden.jar' (pathlib's glob takes dot-names) - a pin of behaviour already right; teeth by mutation.
+  AV-02: real kernel x6 available True; java x1 available True; negatives 'read only'/'this user'/'root' REFUSED on pristine (the
+         mode's mask read as the group's write, the group stood in as 'staff') - red for the right reason; 'masked off' and
+         'sticky above' green on pristine; entry table: the 7 door cases x2 red ('' returned), the 8 no-door cases x2 green.
+  AV-05: group test's new param only (operator-members4-True-True-False); the 4 old params green with the getpwall stand-in.
+  AV-09: reader x2 ('... can be read.' != '... a schedule may be.').  Import pin: + errno, signal, struct missing.
+- 05:10-05:35Z FIX written: mpp_bridge.py (imports errno/signal/struct; _NEW_GROUP, _KILL_WAIT_S=2.0, _REMOVE_TRIES=3; ACL
+  constants; _owners_own_group(uid, gid) + getpwall; _acl / _acl_lets_others_write; _open_to_others(place, st, me, above) with
+  access-ACL-replaces-mode-group-bits + default ACL; _everything_under / _loaded_from; _find_mpxj judges _loaded_from(home);
+  _remove; _discard finishes an interrupted removal; _kill (killpg + kill) / _let_go (bounded); _converter (Popen +
+  start_new_session + CREATE_NEW_PROCESS_GROUP, no `with proc:`); stop() kills groups, re-removes every watched folder;
+  sweep() uses _remove; docstring: judged set, ACLs, AV-05, limitations (AV-03 runtime not judged; AV-06 Windows C:\tools;
+  macOS ACLs; SSSD; manifest Class-Path)). __main__.py: SIGINT taken; first signal raises, later ones no-op via a
+  threading.Event (`cleaning_up`), which main() also sets when its finally starts (Quit). schedule_read.py: exact-byte sentence.
+  NEXT: GREEN run of the whole bridge file + reader tests.
+- 05:14Z GREEN run 1: 2 failed / 210 passed - BOTH 'a named group that is not the owner's own' (access/default): a TEST bug, not
+  the module's: the stood-in own group was 4242+getgid() and OTHER_ID is 4242+getuid() -> equal when uid == gid == 0 (root).
+  Fixed in the test: own_group = OTHER_ID + 1000 (+ an assert it is not the folder's gid). The pristine reds stand (pristine
+  never reads an ACL, so it returned '' for every door case whatever the stood-in group).
+- 05:15Z GREEN run 2 (F2-bridge/green-2.log): same command -> 212 passed in 36.04s, exit 0. Measured: wrapper at a 1.5 s cap
+  1.55 s; escaped child (cap 1.5 + kill wait 1.0) 2.56 s; double-signal x3 1.4-1.9 s each.

@@ -34,31 +34,66 @@ An older Java later than the pins therefore does not hide a usable one after it,
 qualifies the sentence names the first one found and what it answered.
 
 **Nobody else's program is run** (POSIX). Before a converter is used or a Java is even asked its
-version, its real path is judged — for a Java the program, for the converter everything the JVM
-loads code from (the folder, ``classes``, ``lib``, the class and every jar): each, and every folder
-above it, must be changeable by no user but this one (or root) — owned by them, not writable by
-the world, not by a group that holds anyone else (a sticky folder above it, like ``/tmp``, keeps
-others from renaming what is not theirs, so it is allowed). A place that fails is refused by
-name. Windows ACLs are not read: there the places alone protect (UNVERIFIED).
+version, its real path is judged — for a Java the program; for the converter everything the JVM
+may load code from as ``-cp classes:lib/*`` reads it: the folder, ``classes`` and every folder
+and file under it (a link followed where it leads), ``lib``, and every entry of ``lib`` named
+``.jar`` in ANY case, a folder so named all the way down (Java's ``lib/*`` takes ``.jar``,
+``.JAR``, hidden names and folders: measured, JDK 21). Each, and every folder above it, must be
+changeable by no user but this one (or root): owned by them; not writable by the world; not by a
+group unless it is the owner's own private group — named after the owner, its primary group,
+the primary group of no other account in the password database, listing nobody else; and on
+Linux not by any entry of its POSIX ACL (through the ACL's mask, as the kernel applies it), nor,
+for a folder, by its DEFAULT ACL, which would hand that write to whatever is made in it later.
+A sticky folder above (``/tmp``) keeps others from renaming what is not theirs, so the write it
+grants others is allowed there. A place that fails — or whose ACL cannot be read — is refused by
+name.
+
+**Stated limitations of that rule** (for the ADR and the README to carry):
+
+- The Java RUNTIME is not judged: only the java program and the folders above it. A JVM loads
+  its own libraries (``lib/libjli.so``, ``lib/server/libjvm.so``, ``lib/modules``), its ``conf``
+  files and whatever ``JAVA_TOOL_OPTIONS`` / ``JDK_JAVA_OPTIONS`` / ``_JAVA_OPTIONS`` name, from
+  places this rule never looks at; a Java folder another user can change runs that user's code
+  as the operator — ``java -version`` alone does (measured in the stage-A re-check: a planted
+  ``libjli.so`` in a 0777 or ACL-writable ``jre/lib`` ran as root when :func:`capability` asked
+  that Java its version). Keep Java, and a portable ``jre``, where only you can change it.
+- On Windows nothing judges owners or ACLs: the places alone protect (UNVERIFIED — no Windows
+  host builds this). One of those places is a checkout's ``<archive>\\..\\..\\tools``: a
+  ``C:\\lodestar\\LODESTAR.pyz`` would take ``C:\\tools\\mpxj`` and ``C:\\tools\\jre``, and
+  by default any signed-in user can create ``C:\\tools``. On Windows keep LODESTAR in a folder
+  of your own profile.
+- macOS ACLs are not read (UNVERIFIED); a directory service the system does not enumerate
+  (SSSD's default) is not seen when a group's other members are looked for (UNVERIFIED); and a
+  jar's own manifest ``Class-Path`` is not followed (none of the vendored jars carries one).
 
 **Converting** (:func:`convert`) keeps every copy of the schedule in ONE directory that only
-this user can read and that is removed on every path — success, a refusal, a timeout, an
-exception. The input is written there under a fixed name, so the operator's file name is never
-a path on disk or an argument of a process. The JVM's own temporary folder is pointed there too:
-MPXJ writes a working copy of its input into ``java.io.tmpdir`` and LEAVES it behind when it
-refuses a file or is stopped (measured on the vendored 16.2.0 — in the system temp folder, were
-it not redirected); and the JVM's working directory is that folder, which is where a crashing
-JVM drops its logs. One fresh process per file: a fixed argument list, no shell, standard input
-closed, no console window on Windows, a heap cap and a hard timeout.
+this user can read and that is removed on every path LODESTAR runs code on — success, a refusal,
+a timeout, an exception, Ctrl+C, a termination signal — and an interruption that lands part-way
+through that removal does not leave it half-done: it is finished first (:func:`_remove`). The
+input is written there under a fixed name, so the operator's file name is never a path on disk
+or an argument of a process. The JVM's own temporary folder is pointed there too: MPXJ writes a
+working copy of its input into ``java.io.tmpdir`` and LEAVES it behind when it refuses a file or
+is stopped (measured on the vendored 16.2.0 — in the system temp folder, were it not
+redirected); and the JVM's working directory is that folder, which is where a crashing JVM drops
+its logs. One fresh process per file: a fixed argument list, no shell, standard input closed, no
+console window on Windows, a heap cap and a hard timeout — and at the head of a process group of
+its own (POSIX: a session of its own; Windows: ``CREATE_NEW_PROCESS_GROUP``), so that a kill on
+the timeout, on Ctrl+C or from :func:`stop` reaches every process it started: a ``java`` that is
+a WRAPPER running the JVM as its child (a shim that does not exec) once held a conversion 20 s
+past a 2 s cap, and its JVM ran on (measured, the stage-A re-check). No wait after a kill is
+open-ended (:data:`_KILL_WAIT_S`). Not reached: a process that LEFT the converter's group
+(``setsid``, a daemon) — the wait for it is bounded all the same — and, on Windows, any process
+the converter started (only the converter itself is killed there: UNVERIFIED).
 
 **When LODESTAR itself is stopped mid-conversion.** Every running conversion is listed in
 this process; :func:`stop` — LODESTAR's termination hook (``lodestar.__main__``) calls it on
-Ctrl+C, SIGTERM, a closed terminal's SIGHUP and Quit — kills each converter and removes each
+Ctrl+C, SIGTERM, a closed terminal's SIGHUP and Quit, every later signal muted until the
+clean-up has finished — kills each converter with every process it started and removes each
 private folder before the process exits: the server's request threads are daemons nobody waits
 for, so a conversion left to them would outlive LODESTAR (measured). A process killed OUTRIGHT
 (SIGKILL, a closed Windows console, a power cut) runs no code at all: its private folder stays
 until :func:`sweep` — run at LODESTAR's start and before every conversion — finds it older than
-any conversion can live and removes it.
+any conversion can live and removes it, and its converter runs on to its own end.
 
 **Law 1.** Nothing here opens a socket, and nothing is logged. A message names what failed and
 what to do; it may carry a path, an exit code, a size and the CLASS of a Java exception as a
@@ -71,10 +106,13 @@ run for real, fake JVM and real, by ``tests/lodestar/test_lodestar_mpp_bridge.py
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shutil
+import signal
 import stat
+import struct
 import subprocess  # nosec B404  # only `java -version` and the vendored converter (no shell)
 import tempfile
 import threading
@@ -109,6 +147,16 @@ STOP_WAIT_S = 10.0
 #: Windows-only ``CREATE_NO_WINDOW`` (0 on POSIX): LODESTAR's Desktop shortcut may run without a
 #: console, and a console child would flash a window and can hang on an inherited stdin handle.
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+#: Windows-only ``CREATE_NEW_PROCESS_GROUP`` (0 on POSIX, where the converter is started in a
+#: session of its own instead — a process group of its own, and no terminal).
+_NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+#: Once a converter is killed, how long (seconds) LODESTAR waits for it — and for whatever it
+#: started — to let go of its pipes and be reaped, before it stops waiting: no wait after a kill
+#: is open-ended, whatever is still holding on.
+_KILL_WAIT_S = 2.0
+#: How many times a folder's removal that an interruption (Ctrl+C) cuts short is taken up again
+#: before the interruption is let through.
+_REMOVE_TRIES = 3
 
 #: How every OLE2 compound document — every ``.mpp`` MS Project 98 or later saves — begins.
 _OLE2 = bytes.fromhex("d0cf11e0a1b11ae1")
@@ -125,6 +173,20 @@ _DISCARD_WAIT_S = 0.25
 
 _MPXJ_PINS = ("LODESTAR_MPXJ", "SF_MPXJ_HOME")
 _JAVA_PINS = ("LODESTAR_JAVA", "SF_JAVA")
+
+#: The two POSIX ACLs Linux keeps as extended attributes: a place's own, and — a folder's only —
+#: the DEFAULT one it hands to everything made in it later.
+_ACCESS_ACL = "system.posix_acl_access"
+_DEFAULT_ACL = "system.posix_acl_default"
+#: An ACL entry's tags (``linux/posix_acl_xattr.h``) and the write permission.
+_ACL_USER_OBJ, _ACL_USER, _ACL_GROUP_OBJ, _ACL_GROUP, _ACL_MASK, _ACL_OTHER = 1, 2, 4, 8, 16, 32
+_ACL_TAGS = frozenset({_ACL_USER_OBJ, _ACL_USER, _ACL_GROUP_OBJ, _ACL_GROUP, _ACL_MASK, _ACL_OTHER})
+_ACL_WRITE = 2
+#: What ``getxattr`` answers when there is no ACL, or the file system keeps none (each name
+#: looked up: the module must import on every platform).
+_NO_ACL = frozenset(
+    getattr(errno, name) for name in ("ENODATA", "ENOTSUP", "EOPNOTSUPP") if hasattr(errno, name)
+)
 
 # The four tuples below are the product's own (``importers/mpp_mpxj.py``), which this module
 # cannot import; ``test_lodestar_mpp_bridge.py`` holds each equal to the product's.
@@ -335,35 +397,101 @@ class Capability:
 # ── is it this user's own? (POSIX) ───────────────────────────────────────────────────────────
 
 
-def _owners_own_group(st: os.stat_result) -> bool:
-    """Whether a group-writable place's group is its owner's private group: named after the
-    owner, the owner's primary group, listing nobody else — the per-user group most Linux systems
-    give every account, under which a umask of 002 makes the owner's folders group-writable."""
+def _owners_own_group(uid: int, gid: int) -> bool:
+    """Whether group ``gid`` is the PRIVATE group of account ``uid``: named after it, its primary
+    group, the primary group of no OTHER account, and listing nobody else — the per-user group
+    most Linux systems give every account, under which a umask of 002 makes the owner's folders
+    group-writable. A primary group is listed in no member list, so the password database is read
+    whole for any other account that has it (``useradd -g alice bob``) — the database as the
+    system enumerates it: a directory service that does not (SSSD's default) is not seen
+    (UNVERIFIED)."""
     try:
         import grp  # POSIX only, like every caller of this function
         import pwd
 
-        owner = pwd.getpwuid(st.st_uid)
-        group = grp.getgrgid(st.st_gid)
-    except (ImportError, KeyError):  # an id with no name cannot be vouched for
+        owner = pwd.getpwuid(uid)
+        group = grp.getgrgid(gid)
+        accounts = pwd.getpwall()
+    except (ImportError, KeyError, OSError):  # an id with no name cannot be vouched for
         return False
     return (
-        owner.pw_gid == st.st_gid
+        owner.pw_gid == gid
         and group.gr_name == owner.pw_name
         and set(group.gr_mem) <= {owner.pw_name}
+        and all(account.pw_uid == uid for account in accounts if account.pw_gid == gid)
     )
 
 
-def _open_to_others(st: os.stat_result, me: int, *, above: bool) -> bool:
+def _acl(place: Path, attribute: str) -> list[tuple[int, int, int]]:
+    """The entries ``(tag, permissions, id)`` of one POSIX ACL of ``place``, as Linux keeps it
+    (an extended attribute: version 2, then 8-byte entries, little-endian); ``[]`` when there is
+    none, or this platform reads none (macOS ACLs are not read: UNVERIFIED). Raises ``OSError``
+    when it cannot be read or is no such ACL — a place that cannot be vouched for."""
+    getxattr = getattr(os, "getxattr", None)  # Linux only
+    if getxattr is None:
+        return []
+    try:
+        data = getxattr(place, attribute, follow_symlinks=False)
+    except OSError as exc:
+        if exc.errno in _NO_ACL:
+            return []
+        raise
+    if len(data) < 4 or (len(data) - 4) % 8 or struct.unpack_from("<I", data)[0] != 2:
+        raise OSError(errno.EINVAL, f"{attribute} is not a POSIX ACL")
+    entries = [struct.unpack_from("<HHI", data, at) for at in range(4, len(data), 8)]
+    if any(tag not in _ACL_TAGS for tag, _perm, _who in entries):
+        raise OSError(errno.EINVAL, f"{attribute} is not a POSIX ACL")
+    return entries
+
+
+def _acl_lets_others_write(
+    entries: list[tuple[int, int, int]], st: os.stat_result, me: int
+) -> bool:
+    """Whether an ACL gives write — through its mask, as the kernel applies it — to anyone but
+    ``me`` and root: a named user, a group (named, or the owning one) that is not the owner's
+    own, or everyone else. A named entry that may only read, or whose write the mask takes away,
+    gives none."""
+    mask = next((perm for tag, perm, _who in entries if tag == _ACL_MASK), 7)
+    for tag, perm, who in entries:
+        if tag in (_ACL_USER, _ACL_GROUP_OBJ, _ACL_GROUP):
+            perm &= mask
+        if not perm & _ACL_WRITE:
+            continue
+        if tag == _ACL_USER and who not in (me, 0):
+            return True
+        if tag == _ACL_GROUP_OBJ and not _owners_own_group(st.st_uid, st.st_gid):
+            return True
+        if tag == _ACL_GROUP and not _owners_own_group(st.st_uid, who):
+            return True
+        if tag == _ACL_OTHER:
+            return True
+    return False
+
+
+def _open_to_others(place: Path, st: os.stat_result, me: int, *, above: bool) -> bool:
     """Whether a user other than ``me`` (or root) can change this place: its owner is someone
-    else, or the world or a shared group may write it. For a folder ABOVE the place judged, the
-    sticky bit keeps others from renaming what they do not own, so it is allowed there."""
+    else, or the world, a group that is not the owner's own, or an entry of its ACL (Linux) may
+    write it — or, a folder, its DEFAULT ACL would let them write what is made in it later. With
+    an ACL the mode's group bits are its MASK, so the entries say who may write. For a folder
+    ABOVE the place judged, the sticky bit keeps others from renaming what they do not own, so
+    any write it grants others is allowed there. An ACL that cannot be read vouches for nothing."""
     if st.st_uid not in (me, 0):
         return True
-    sticky = above and bool(st.st_mode & stat.S_ISVTX)
-    if st.st_mode & stat.S_IWOTH and not sticky:
+    if above and st.st_mode & stat.S_ISVTX:
+        return False
+    if st.st_mode & stat.S_IWOTH:
         return True
-    return bool(st.st_mode & stat.S_IWGRP) and not sticky and not _owners_own_group(st)
+    try:
+        access = _acl(place, _ACCESS_ACL)
+        default = _acl(place, _DEFAULT_ACL) if stat.S_ISDIR(st.st_mode) else []
+    except OSError:
+        return True
+    if access:
+        if _acl_lets_others_write(access, st, me):
+            return True
+    elif st.st_mode & stat.S_IWGRP and not _owners_own_group(st.st_uid, st.st_gid):
+        return True
+    return _acl_lets_others_write(default, st, me)
 
 
 def _foreign_writer(*targets: Path) -> str:
@@ -386,9 +514,47 @@ def _foreign_writer(*targets: Path) -> str:
                 st = os.lstat(place)
             except OSError:
                 return str(place)
-            if _open_to_others(st, me, above=above):
+            if _open_to_others(place, st, me, above=above):
                 return str(place)
     return ""
+
+
+def _everything_under(folder: Path) -> list[Path]:
+    """Every folder and file under ``folder`` (not ``folder`` itself), a link followed where it
+    leads as the JVM follows it — each real folder entered once, so a link that loops ends the
+    walk there. A folder whose entries cannot be listed is returned with an ``OSError``: what is
+    in it cannot be vouched for."""
+    found: list[Path] = []
+    entered: set[str] = set()
+    pending = [folder]
+    while pending:
+        current = pending.pop()
+        real = os.path.realpath(current)
+        if real in entered or not os.path.isdir(real):
+            continue
+        entered.add(real)
+        names = sorted(os.listdir(real))  # an OSError here is the caller's: nothing to vouch for
+        for name in names:
+            child = current / name
+            found.append(child)
+            pending.append(child)
+    return found
+
+
+def _loaded_from(home: Path) -> list[Path]:
+    """Everything the JVM may load code from in a converter folder, as ``-cp classes:lib/*``
+    reads it: ``classes`` and every folder and file under it, ``lib``, and every entry of ``lib``
+    whose name ends in ``.jar`` in ANY case — on Linux ``lib/*`` takes ``.jar`` and ``.JAR``,
+    hidden names too, and a FOLDER so named as a folder of classes (measured, JDK 21); Windows may
+    match without regard to case, so every case is judged — a folder all the way down. A jar's own
+    manifest ``Class-Path`` is not followed (the vendored jars carry none). Raises ``OSError``
+    when a folder of it cannot be listed."""
+    lib = home / "lib"
+    jars = [lib / name for name in sorted(os.listdir(lib)) if name.lower().endswith(".jar")]
+    loaded = [home / "classes", *_everything_under(home / "classes"), lib]
+    for jar in jars:
+        loaded += [jar, *_everything_under(jar)]
+    return loaded
 
 
 # ── finding the converter ────────────────────────────────────────────────────────────────────
@@ -495,13 +661,21 @@ def _find_mpxj() -> tuple[Path | None, str]:
             f"The .mpp converter at {home} cannot be used: Java's class path cannot name a "
             f"folder whose path contains {os.pathsep!r}. Move the mpxj folder."
         )
-    jars = sorted(jar for jar in (home / "lib").glob("*.jar") if os.path.isfile(jar))
-    if not jars:
+    lib = home / "lib"
+    try:
+        loaded = _loaded_from(home) if os.path.isdir(lib) else []
+    except OSError as exc:
+        return None, (
+            f"The .mpp converter at {home} cannot be used: a folder of it cannot be read "
+            f"({exc.strerror or type(exc).__name__}), so what is in it cannot be vouched for. "
+            "Keep the mpxj folder where only you can change it."
+        )
+    jars = [p for p in loaded if p.parent == lib and p.name.lower().endswith(".jar")]
+    if not any(os.path.isfile(jar) for jar in jars):
         return None, (
             f"The .mpp converter at {home} is incomplete: its lib folder holds no .jar file."
         )
-    # everything the JVM loads code from: the folder, its two halves, the class and every jar
-    loaded = (home / "classes", home / "lib", home / "classes" / "MpxjToMspdi.class", *jars)
+    # everything the JVM may load code from, each judged at its real path with every folder above
     writer = _foreign_writer(home, *loaded)
     if writer:
         return None, (
@@ -678,19 +852,46 @@ def _shown(name: str) -> str:
     return clean or "the file"
 
 
+def _remove(folder: str) -> None:
+    """Remove ``folder`` and everything in it — never half: an interruption (Ctrl+C) that lands
+    part-way through (``shutil.rmtree`` is many system calls) does not abandon the removal, which
+    is taken up again and finished first; then the interruption goes on. (A few times at most: a
+    removal interrupted again and again is left to the next :func:`sweep`.) What cannot be
+    removed stays, silently: every caller looks afterwards."""
+    interrupted: BaseException | None = None
+    for _attempt in range(_REMOVE_TRIES):
+        try:
+            shutil.rmtree(folder, ignore_errors=True)
+        except OSError:
+            break
+        except BaseException as exc:  # KeyboardInterrupt and its kind: finish first
+            interrupted = interrupted or exc
+            continue
+        break
+    if interrupted is not None:
+        raise interrupted
+
+
 def _discard(holder: tempfile.TemporaryDirectory[str]) -> str:
     """Remove the private directory. ``""`` once it is gone; otherwise the sentence that names
-    it — a copy of the schedule left on disk is said, never kept quiet."""
+    it — a copy of the schedule left on disk is said, never kept quiet. An interruption that
+    lands part-way does not leave it half-removed: ``TemporaryDirectory`` gives up its own safety
+    net when its clean-up STARTS, so the removal is finished here (:func:`_remove`), then the
+    interruption goes on."""
     why = ""
-    for attempt in range(_DISCARD_TRIES):
-        if attempt:
-            time.sleep(_DISCARD_WAIT_S * attempt)
-        try:
-            holder.cleanup()
-        except OSError as exc:
-            why = exc.strerror or type(exc).__name__
-        if not os.path.lexists(holder.name):
-            return ""
+    try:
+        for attempt in range(_DISCARD_TRIES):
+            if attempt:
+                time.sleep(_DISCARD_WAIT_S * attempt)
+            try:
+                holder.cleanup()
+            except OSError as exc:
+                why = exc.strerror or type(exc).__name__
+            if not os.path.lexists(holder.name):
+                return ""
+    except BaseException:
+        _remove(holder.name)
+        raise
     return (
         f"The temporary folder {holder.name} could not be removed ({why or 'it is still there'}); "
         "it holds a copy of the schedule — delete that folder by hand."
@@ -733,11 +934,46 @@ def _private_dir() -> Iterator[Path]:
             _LIVE_CHANGED.notify_all()
 
 
+def _kill(proc: subprocess.Popen[bytes]) -> None:
+    """Kill a converter and every process it started. On POSIX the converter heads a session —
+    so a process group — of its own and the whole group is killed: a ``java`` that is a WRAPPER
+    running the JVM as its child (a shim that does not exec) goes with that JVM. A process that
+    LEFT the group (``setsid``, a daemon) is not reached. On Windows the converter itself is
+    killed (``TerminateProcess``) and a process it started is not (UNVERIFIED)."""
+    if os.name != "nt" and proc.returncode is None:  # not reaped: its group still bears its id
+        with suppress(OSError):  # the group is gone already
+            os.killpg(proc.pid, signal.SIGKILL)
+    with suppress(OSError):  # it ended on its own meanwhile
+        proc.kill()
+
+
+def _let_go(proc: subprocess.Popen[bytes]) -> None:
+    """After :func:`_kill`: reap the converter and read its pipes to their end — for at most
+    :data:`_KILL_WAIT_S`, never longer, because a process that left its group can hold them open
+    for as long as it lives. Then the pipes are closed (POSIX; on Windows the threads that read
+    them hold them) and the converter itself is waited for, as briefly."""
+    try:
+        proc.communicate(timeout=_KILL_WAIT_S)
+        return
+    except (subprocess.TimeoutExpired, OSError, ValueError):  # still held, or closed already
+        pass
+    if os.name != "nt":
+        for pipe in (proc.stdout, proc.stderr):
+            if pipe is not None:
+                with suppress(OSError):
+                    pipe.close()
+    with suppress(subprocess.TimeoutExpired):
+        proc.wait(timeout=_KILL_WAIT_S)
+
+
 def _converter(argv: list[str], tmp: Path) -> tuple[int, bytes]:
     """Start the converter in ``tmp`` and wait for it: ``(its exit code, its stderr)``. This is
     ``subprocess.run`` — a hard timeout, the process killed on ANY way out (the timeout, Ctrl+C,
-    a termination signal raised as one) — with one thing more: while it runs it is listed as
-    live, so :func:`stop` can end it from another thread."""
+    a termination signal raised as one) — with three things more: while it runs it is listed as
+    live, so :func:`stop` can end it from another thread; it heads a process group of its own, so
+    that a kill reaches every process it started (:func:`_kill`); and no wait after a kill is
+    open-ended (:func:`_let_go`) — ``subprocess.run`` waits for the pipes to close, which a
+    wrapper's JVM held 20 s past a 2 s cap (measured, the stage-A re-check)."""
     with _LIVE_CHANGED:
         if _STOPPED.is_set():
             raise BridgeError(_STOPPING)
@@ -746,21 +982,18 @@ def _converter(argv: list[str], tmp: Path) -> tuple[int, bytes]:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            creationflags=_NO_WINDOW,
+            creationflags=_NO_WINDOW | _NEW_GROUP,
+            start_new_session=True,  # POSIX: a process group (and no terminal) of its own
             cwd=tmp,  # a crashing JVM writes its logs into its working directory
         )
         _LIVE[str(tmp)] = proc
     try:
-        with proc:
-            try:
-                _out, err = proc.communicate(timeout=CONVERT_TIMEOUT_S)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.communicate()  # reap it; on Windows also ends the threads reading its pipes
-                raise
-            except BaseException:
-                proc.kill()  # the folder is removed only after the JVM that writes into it
-                raise
+        try:
+            _out, err = proc.communicate(timeout=CONVERT_TIMEOUT_S)
+        except BaseException:  # the timeout, Ctrl+C, anything: the JVM goes before its folder
+            _kill(proc)
+            _let_go(proc)
+            raise
     finally:
         with _LIVE_CHANGED:
             if str(tmp) in _LIVE:
@@ -906,16 +1139,19 @@ def convert(data: bytes, name: str) -> bytes:
 
 def stop() -> None:
     """End every conversion this process is running, now, and start no new one: each converter
-    is killed, each private folder removed. LODESTAR's termination hook calls it BEFORE the
-    server is closed — the request threads are daemons that nobody waits for, so a conversion
-    left to its thread would outlive the process. Waits at most :data:`STOP_WAIT_S` for the
-    conversions to remove their own folders, then removes what is left itself. Never raises."""
+    is killed with every process it started (:func:`_kill`), each private folder removed.
+    LODESTAR's termination hook calls it BEFORE the server is closed — the request threads are
+    daemons that nobody waits for, so a conversion left to its thread would outlive the process.
+    Waits at most :data:`STOP_WAIT_S` for the conversions to remove their own folders; then every
+    folder that was live when it began and is still on disk — its conversion not back in time, or
+    its removal failed — is removed here, to the end (:func:`_remove`). Raises nothing of its
+    own; an interruption is let through once the removal under way is finished."""
     with _LIVE_CHANGED:
         _STOPPED.set()
+        watched = list(_LIVE)
         running = [proc for proc in _LIVE.values() if proc is not None]
     for proc in running:
-        with suppress(OSError):  # it ended on its own meanwhile
-            proc.kill()
+        _kill(proc)
     deadline = time.monotonic() + STOP_WAIT_S
     with _LIVE_CHANGED:
         while _LIVE:
@@ -924,8 +1160,9 @@ def stop() -> None:
                 break
             _LIVE_CHANGED.wait(left)
         stranded = list(_LIVE)
-    for folder in stranded:
-        shutil.rmtree(folder, ignore_errors=True)
+    for folder in dict.fromkeys([*stranded, *watched]):
+        if os.path.lexists(folder):
+            _remove(folder)
 
 
 def sweep(now: float | None = None) -> list[str]:
@@ -935,8 +1172,10 @@ def sweep(now: float | None = None) -> list[str]:
     :data:`SWEEP_AFTER_S` — longer than any conversion lives, so the folder of a conversion
     another LODESTAR is running right now is never touched. Nothing else is removed: not a file,
     not a link, not another user's folder, not a younger one, not one this process is using.
-    Returns the folders removed. Never raises: it runs at start-up and before every conversion.
-    ``now`` (seconds since the epoch) is the clock it judges age by."""
+    Returns the folders removed. Raises nothing of its own — it runs at start-up and before every
+    conversion — and an interruption (Ctrl+C at start-up) is let through only once the removal
+    under way is finished (:func:`_remove`). ``now`` (seconds since the epoch) is the clock it
+    judges age by."""
     clock = time.time() if now is None else now
     removed: list[str] = []
     try:
@@ -962,7 +1201,7 @@ def sweep(now: float | None = None) -> list[str]:
         with _LIVE_CHANGED:
             if entry.path in _LIVE:
                 continue
-        shutil.rmtree(entry.path, ignore_errors=True)
+        _remove(entry.path)
         if not os.path.lexists(entry.path):
             removed.append(entry.path)
     return removed

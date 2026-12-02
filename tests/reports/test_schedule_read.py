@@ -2052,10 +2052,27 @@ def test_an_oversized_file_is_refused_before_a_byte_is_parsed(
     document = _doc(_task(1, "2026-03-02T08:00:00", "2026-03-02T17:00:00")).encode()
     monkeypatch.setattr(sr, "MAX_SCHEDULE_BYTES", len(document))
     assert [t.uid for t in sr.read_mspdi(document).tasks] == [1]
-    with pytest.raises(ScheduleError, match=r"0\.0 MB; a schedule of at most 0 MB"):
+    with pytest.raises(ScheduleError) as refused:
         sr.read_mspdi(document + b" ")
-    with pytest.raises(ScheduleError, match="MB can be read"):
+    # (the stage-A re-check, AV-09: the size in exact bytes, said to be larger than the cap)
+    assert str(refused.value) == (
+        f"The file is {len(document) + 1:,} bytes, larger than the 0 MB ({len(document):,} "
+        "bytes) a schedule may be."
+    )
+    with pytest.raises(ScheduleError, match=r"^The file is 15,000 bytes, larger than the 0 MB "):
         sr.read_mspdi(b"\x00not xml at all" * 1000)
+
+
+def test_a_file_one_byte_over_the_cap_is_never_said_in_words_that_read_as_within_it() -> None:
+    """The stage-A re-check (AV-09, the reader's half of the stage-A attack's V-11): a file ONE
+    byte over 64 MB was refused as "The file is 64.0 MB; a schedule of at most 64 MB can be read"
+    — a size rounded to a tenth of a MB that reads as within the cap. The sentence now says the
+    file is LARGER than the cap, with both counts exact."""
+    with pytest.raises(ScheduleError) as refused:
+        sr.read_mspdi(b" " * (sr.MAX_SCHEDULE_BYTES + 1))
+    assert str(refused.value) == (
+        "The file is 67,108,865 bytes, larger than the 64 MB (67,108,864 bytes) a schedule may be."
+    )
 
 
 @pytest.mark.parametrize(

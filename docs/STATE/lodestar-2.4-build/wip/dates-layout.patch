@@ -1196,10 +1196,10 @@ index f7486ea7..37bc955f 100644
  between current positions, a CHANGE SUMMARY column that lists each swimlane's changes in calendar days,
  the red line at the data date (the computer's date unless you set one), and the legend along the bottom.
 diff --git a/src/schedule_forensics/web/static/app.css b/src/schedule_forensics/web/static/app.css
-index a8ae1a41..4d0c7a2d 100644
+index a8ae1a41..87b272c1 100644
 --- a/src/schedule_forensics/web/static/app.css
 +++ b/src/schedule_forensics/web/static/app.css
-@@ -1238,8 +1238,11 @@ tr.row-found td.sf-frozen-col { background: #fff3b0; }
+@@ -1238,8 +1238,12 @@ tr.row-found td.sf-frozen-col { background: #fff3b0; }
  .op-item:hover .op-bar,.op-item:hover .op-diamond{stroke:var(--ink);stroke-width:.8}
  /* a label outside its bar is haloed in the slide's ground (.op-bg's --panel) so a logic link's
     shaft passing UNDER it never strikes through it (ADR-0543); the painter sets the halo's width
@@ -1207,14 +1207,15 @@ index a8ae1a41..4d0c7a2d 100644
 -.op-label{fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-linejoin:round} .op-label-in{fill:var(--panel);font-weight:600;stroke:none}
 +   inline at 0.42 x the label size, beside the size it sets inline. A label INSIDE its bar has none.
 +   A bar's two date runs (.op-date, LODESTAR 2.4) are set exactly as a label; every text INSIDE a
-+   bar is set in that bar's contrast ink (flag G9): the painter puts the --lane-N-ink of the
-+   item's hue (sf-themes.css) on its group as --bar-ink. */
++   bar is set in that bar's contrast ink (flags G9, G19): the painter puts the --lane-N-ink of the
++   item's hue (sf-themes.css) on its group as --bar-ink, and only while the dates are at the bar
++   (flag G20): switched off, 2.2's --panel. */
 +.op-label,.op-date{fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-linejoin:round} .op-label-in,.op-date-in{fill:var(--bar-ink,var(--panel));font-weight:600;stroke:none}
  .op-today{font-size:6px;font-weight:700;fill:var(--bad)}
  .op-legend-bar,.op-legend-ms{fill:var(--muted)} .op-legend-today{stroke:var(--bad);stroke-width:1.2}
  .op-legend-text{fill:var(--ink)} /* a legend entry's TEXT is never stroked (ADR-0545): the Compare legend classes each entry's group opc-legend-<kind>, and for the kind ghost that is the dashed swatch's own rule below - its text inherited the dashed outline */ .op-legend-item text{stroke:none}
 diff --git a/src/schedule_forensics/web/static/lodestar_slide.js b/src/schedule_forensics/web/static/lodestar_slide.js
-index 6118ffff..7d648ee8 100644
+index 6118ffff..a9808d95 100644
 --- a/src/schedule_forensics/web/static/lodestar_slide.js
 +++ b/src/schedule_forensics/web/static/lodestar_slide.js
 @@ -4,7 +4,8 @@
@@ -1227,7 +1228,7 @@ index 6118ffff..7d648ee8 100644
  //   → arrowheads and type tags → the data-date line → the legend → pick rings and the drag lead
  // — so a link passes BEHIND every bar and name it crosses and its head stays on top. Every colour
  // is a token (lodestar_tokens.css), so the four views restyle the slide.
-@@ -18,6 +19,13 @@
+@@ -18,6 +19,15 @@
  // for a face the browser substitutes: the layout sizes every cell for the vendored faces, so on
  // those no slide needs it (tests/lodestar/test_lodestar_page_space_browser.py asserts that).
  //
@@ -1235,13 +1236,15 @@ index 6118ffff..7d648ee8 100644
 +// its finish date are texts of their own (`start_*` / `finish_*`), drawn where the layout put
 +// them — beside the bar in the label's ink and halo, or inside it at that end — and the label is
 +// then the name alone. Every text INSIDE a bar (a date or the name) is set in that bar's contrast
-+// ink (flag G9): the item's group carries `--bar-ink`, the view's `--viz-N-contrast` token of its
-+// hue (lodestar_tokens.css), and the sheet reads it.
++// ink (flags G9, G19): the item's group carries `--bar-ink`, the view's `--viz-N-contrast` token of
++// its hue (lodestar_tokens.css), and the sheet reads it — ONLY while the layout says the dates are
++// at the bar (`date_runs`, flag G20): with the switch off the group carries no style and the sheet
++// falls back to 2.2's inside ink, so the slide is main's, colour included.
 +//
  // It also draws the overlays the studio drives (the FROM / TO pick rings, the hover ring, a
  // demo's pulsing ring, the drag lead) and moves the red line for the data-date scrubber while it
  // is dragged — the one position computed here, and only as feedback until the server's own layout
-@@ -40,10 +48,16 @@
+@@ -40,10 +50,16 @@
    // a risk's glyph (ADR-0544): a triangle pointing UP, its apex at the row's top, never a diamond
    function triangle(x, y, h) { return x + "," + (y - h) + " " + (x + h) + "," + (y + h) + " " + (x - h) + "," + (y + h); }
    function riskClass(p) { return "is-risk-" + (p.prob || "unknown"); }
@@ -1253,14 +1256,14 @@ index 6118ffff..7d648ee8 100644
 +    return PAL[((i % 6) + 6) % 6];
    }
 +  function laneColor(L, laneIdx) { return "var(--viz-" + laneHue(L, laneIdx) + ")"; }
-+  // the ink of a text set INSIDE a bar of that hue (flag G9): of the view's dark label ink and
-+  // white, the one with the higher contrast against the bar — chosen per hue and view in
-+  // lodestar_tokens.css, never here
++  // the ink of a text set INSIDE a bar of that hue (flag G19): of the view's dark label ink, white
++  // and its darkest ink (--ink-darkest: black in a light view), the one with the highest contrast
++  // against the bar — chosen per hue and view in lodestar_tokens.css, never here
 +  function laneInk(L, laneIdx) { return "var(--viz-" + laneHue(L, laneIdx) + "-contrast)"; }
    function slug(s) { return String(s || "").replace(/ /g, "-"); }
  
    // ── item extents (what the hit area, the rings and the router's crossings all read) ──
-@@ -65,6 +79,14 @@
+@@ -65,6 +81,14 @@
    // a label on ROWS OF ITS OWN (ADR-0545): the layout's `lines`, drawn instead of `label`
    function ownRows(p) { return !!(p.lines && p.lines.length); }
    function labelY(p) { return p.label_y === null || p.label_y === undefined ? p.y : p.label_y; }
@@ -1275,7 +1278,7 @@ index 6118ffff..7d648ee8 100644
    function extent(L, p) {
      var xs = [], s = shapeX(L, p), g = ghostX(L, p), lab = labelX(p);
      if (s) xs.push(s[0], s[1]);
-@@ -73,8 +95,25 @@
+@@ -73,8 +97,25 @@
      if (!ownRows(p) || !xs.length) xs.push(lab[0], lab[1]); // its rows have a hit area of their own
      if (p.badge) xs.push(p.badge_x, p.badge_x + p.badge_w);
      if (p.done && p.done_x !== null && p.done_x !== undefined) xs.push(p.done_x - p.done_r, p.done_x + p.done_r);
@@ -1301,15 +1304,15 @@ index 6118ffff..7d648ee8 100644
  
    function doneBadge(parent, cx, cy, r) {
      parent.appendChild(el("circle", { cx: cx, cy: cy, r: r, class: "lss-done" }));
-@@ -240,6 +279,7 @@
+@@ -240,6 +281,7 @@
        var g = el("g", {
          class: "lss-item" + (hot ? " is-hot" : "") + (p.status ? " is-st-row-" + slug(p.status) : "") + (risk ? " is-risk" : ""),
          "data-key": key || null, "data-status": p.status || null, "data-kind": p.kind || null,
-+        style: "--bar-ink:" + laneInk(L, p.lane), // what a text inside its bar is set in (G9)
++        style: L.date_runs ? "--bar-ink:" + laneInk(L, p.lane) : null, // a text inside its bar (G19), only with the switch on (G20)
        });
        g.appendChild(el("title", {}, tip(L, p)));
        var ext = extent(L, p), own = ownRows(p), ly = labelY(p), lines = own ? p.lines : [p.label];
-@@ -259,6 +299,7 @@
+@@ -259,6 +301,7 @@
          else g.appendChild(el("rect", { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2, fill: c, class: "lss-glyph", style: origin }));
        }
        if (p.done && p.done_x !== null && p.done_x !== undefined) doneBadge(g, p.done_x, p.y, p.done_r);
@@ -1317,7 +1320,7 @@ index 6118ffff..7d648ee8 100644
        // the label: ONE run centred on the row — or, on rows of its own, the layout's lines
        // start-anchored at label_x, line j centred 1.2 em lower; a risk's impact (or a delta)
        // follows the LAST line. Each line is held to the width the layout reserved (label_w).
-@@ -307,8 +348,9 @@
+@@ -307,8 +350,9 @@
      // a text the face draws wider than the layout reserved is held to its reserved width, so the
      // server's geometry — what the router and the PowerPoint read — stays the truth: an item's
      // label (EVERY item's — a REMOVED row, which has no key, used to be skipped), the summary
@@ -1330,10 +1333,10 @@ index 6118ffff..7d648ee8 100644
      fitAll(fits);
      refit(svg, fits);
 diff --git a/src/schedule_forensics/web/static/lodestar_studio.css b/src/schedule_forensics/web/static/lodestar_studio.css
-index 73613a42..04c92473 100644
+index 73613a42..6fa2f67c 100644
 --- a/src/schedule_forensics/web/static/lodestar_studio.css
 +++ b/src/schedule_forensics/web/static/lodestar_studio.css
-@@ -356,8 +356,11 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
+@@ -356,8 +356,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
  .lss-movehead.is-pull{fill:var(--status-pass)}
  .lss-done{fill:var(--text-muted)}
  .lss-done-check{fill:none;stroke:var(--bg-panel);stroke-linecap:round;stroke-linejoin:round}
@@ -1341,26 +1344,32 @@ index 73613a42..04c92473 100644
 -.lss-label.is-in{fill:var(--accent-contrast);stroke:none}
 +/* an item's name and a bar's two date runs (LODESTAR 2.4) are set alike: beside the shape in the
 +   label ink on a halo of the slide's ground; INSIDE a bar in that bar's contrast ink, no halo
-+   (flag G9) — the painter puts the --viz-N-contrast of the item's hue on its group as --bar-ink */
++   (flags G9, G19) — the painter puts the --viz-N-contrast of the item's hue on its group as
++   --bar-ink, and only while the dates are at the bar (flag G20): switched off, 2.2's ink */
 +.lss-label,.lss-date{fill:var(--text-primary);font-family:var(--font-sans);stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke;pointer-events:none}
 +.lss-label.is-in,.lss-date.is-in{fill:var(--bar-ink,var(--accent-contrast));stroke:none}
  .lss-delta{font-family:var(--font-mono);font-weight:600}
  .lss-badge-bg{fill-opacity:.16}
  .lss-badge{font-family:var(--font-mono);font-weight:700;letter-spacing:.4px;stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke}
 diff --git a/src/schedule_forensics/web/static/lodestar_tokens.css b/src/schedule_forensics/web/static/lodestar_tokens.css
-index 5cedcdf9..f0653feb 100644
+index 5cedcdf9..55b5cd8e 100644
 --- a/src/schedule_forensics/web/static/lodestar_tokens.css
 +++ b/src/schedule_forensics/web/static/lodestar_tokens.css
-@@ -144,6 +144,19 @@
+@@ -144,6 +144,24 @@
    --viz-5: var(--green-400);
    --viz-6: var(--red-400);
  
-+  /* The ink of a text set INSIDE a bar of --viz-N — its name or a date run (LODESTAR 2.4, flag
-+     G9): of the view's dark label ink (the darker of its inside ink, --accent-contrast, and its
-+     label ink, --text-primary) and white, the one with the HIGHER WCAG 2 contrast against the
-+     bar; it must reach 4.5:1. Chosen per hue and view, and recomputed from these tokens by
-+     tests/lodestar/test_lodestar_bar_ink.py. Dark, High contrast and Console: the dark ink on
-+     all six (7.07:1 or more) — the ink 2.2 set inside a bar there. */
++  /* The ink of a text set INSIDE a bar of --viz-N — its name or a date run (LODESTAR 2.4, flags
++     G9 and G19): of THREE candidates — the view's dark label ink (the darker of its inside ink,
++     --accent-contrast, and its label ink, --text-primary), white, and the view's darkest ink
++     (--ink-darkest: #000000 in a light view; in a dark view its --text-inverse, which IS its dark
++     label ink) — the one with the HIGHEST WCAG 2 contrast against the bar; it must reach 4.5:1.
++     Chosen per hue and view, and recomputed from these tokens by
++     tests/web/test_onepager_bar_ink.py, which names any hue and view under 4.5:1. Dark, High
++     contrast and Console: the dark ink on all six (7.07:1 or more) — the ink 2.2 set inside a
++     bar there. The slide's painter sets it only while the dates are at the bar (flag G20): with
++     the switch off a text inside a bar keeps 2.2's ink, --accent-contrast. */
++  --ink-darkest: var(--text-inverse);
 +  --viz-1-contrast: var(--accent-contrast);
 +  --viz-2-contrast: var(--accent-contrast);
 +  --viz-3-contrast: var(--accent-contrast);
@@ -1371,41 +1380,42 @@ index 5cedcdf9..f0653feb 100644
    /* Chart chrome */
    --grid-line: rgba(124, 144, 172, 0.14);
    --axis-line: var(--deck-500);
-@@ -227,6 +240,17 @@
+@@ -227,6 +245,17 @@
    --viz-5: var(--green-600);
    --viz-6: var(--red-500);
  
-+  /* inside a bar (G9; 2.2 set white on all six, 2.76 to 4.33:1): the dark label ink on
-+     cyan 5.57, gold 6.69, blue 5.18, violet 4.61 and red 4.86; on green WHITE, 4.33 — the
-+     dark ink reaches 4.27 — so neither reaches 4.5:1 there (reported to the lead, not hidden:
-+     the test names this one pair) */
-+  --viz-1-contrast: var(--text-primary);
-+  --viz-2-contrast: var(--text-primary);
-+  --viz-3-contrast: var(--text-primary);
-+  --viz-4-contrast: var(--text-primary);
-+  --viz-5-contrast: #FFFFFF;
-+  --viz-6-contrast: var(--text-primary);
++  /* inside a bar (G19; 2.2 set white on all six, 2.76 to 4.33:1): the darkest ink, black, on
++     all six — cyan 6.33, gold 7.60, blue 5.89, violet 5.24, green 4.85, red 5.52:1 (the label
++     ink #0C1420 reaches 4.27 to 6.69, white 2.76 to 4.33; on green neither reaches 4.5) */
++  --ink-darkest: #000000;
++  --viz-1-contrast: var(--ink-darkest);
++  --viz-2-contrast: var(--ink-darkest);
++  --viz-3-contrast: var(--ink-darkest);
++  --viz-4-contrast: var(--ink-darkest);
++  --viz-5-contrast: var(--ink-darkest);
++  --viz-6-contrast: var(--ink-darkest);
 +
    --grid-line: rgba(20, 40, 70, 0.08);
    --axis-line: #B4C0D0;
    --baseline-line: #8A98AC;
-@@ -637,6 +661,14 @@
+@@ -637,6 +666,15 @@
    --viz-5: var(--green-600);
    --viz-6: var(--red-500);
  
-+  /* inside a bar in print: Bright's choice, the same hues and inks (G9) */
-+  --viz-1-contrast: var(--text-primary);
-+  --viz-2-contrast: var(--text-primary);
-+  --viz-3-contrast: var(--text-primary);
-+  --viz-4-contrast: var(--text-primary);
-+  --viz-5-contrast: #FFFFFF;
-+  --viz-6-contrast: var(--text-primary);
++  /* inside a bar in print: Bright's choice, the same hues and inks (G19) */
++  --ink-darkest: #000000;
++  --viz-1-contrast: var(--ink-darkest);
++  --viz-2-contrast: var(--ink-darkest);
++  --viz-3-contrast: var(--ink-darkest);
++  --viz-4-contrast: var(--ink-darkest);
++  --viz-5-contrast: var(--ink-darkest);
++  --viz-6-contrast: var(--ink-darkest);
 +
    --grid-line: rgba(20, 40, 70, 0.08);
    --axis-line: #B4C0D0;
    --baseline-line: #8A98AC;
 diff --git a/src/schedule_forensics/web/static/onepager.js b/src/schedule_forensics/web/static/onepager.js
-index 3ec89777..3fbe6b1f 100644
+index 3ec89777..5badbf8f 100644
 --- a/src/schedule_forensics/web/static/onepager.js
 +++ b/src/schedule_forensics/web/static/onepager.js
 @@ -127,7 +127,7 @@
@@ -1413,7 +1423,7 @@ index 3ec89777..3fbe6b1f 100644
      var barH = L.bar_h, ms = L.ms;
      L.items.forEach(function (p) {
 -      var fill = laneVar(L.lanes[p.lane].color), g = el("g", { class: "op-item" + (p.milestone ? " op-ms" : " op-act"), "data-key": p.key || null });
-+      var fill = laneVar(L.lanes[p.lane].color), g = el("g", { class: "op-item" + (p.milestone ? " op-ms" : " op-act"), "data-key": p.key || null, style: "--bar-ink:" + laneInk(L.lanes[p.lane].color) }); // --bar-ink: a text inside its bar (G9)
++      var fill = laneVar(L.lanes[p.lane].color), g = el("g", { class: "op-item" + (p.milestone ? " op-ms" : " op-act"), "data-key": p.key || null, style: L.date_runs ? "--bar-ink:" + laneInk(L.lanes[p.lane].color) : null }); // --bar-ink: a text inside its bar (G19), only with the switch on (G20)
        var title = el("title", {}, p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish) + (p.done ? " · complete" + (L.status_label ? " (" + L.status_label + ")" : "") : ""));
        g.appendChild(title);
        if (p.milestone) {
@@ -1426,15 +1436,16 @@ index 3ec89777..3fbe6b1f 100644
        svg.appendChild(g);
      });
      // ── today: the tool-wide DD marker, plus the one-pager's own dated caption ──
-@@ -174,6 +174,25 @@
+@@ -174,6 +174,26 @@
      return svg;
    }
  
 +  // ── LODESTAR 2.4 (dates at the bar; the operator's ruling of 2026-12-01): a bar's two DATE
 +  // RUNS, its start date (`start_*`) and its finish date (`finish_*`), each where the LAYOUT
 +  // put it — beside the bar, in the label's ink on the label's halo, or inside it at that end,
-+  // in the bar's contrast ink (flag G9: --bar-ink on the item's group, the view's --lane-N-ink
-+  // of its hue — sf-themes.css) — on the bar's own row and centred like a label there, each
++  // in the bar's contrast ink (flags G9, G19: --bar-ink on the item's group, the view's
++  // --lane-N-ink of its hue — sf-themes.css — set ONLY while the layout says the dates are at
++  // the bar, `date_runs`, flag G20: switched off, the sheet's 2.2 ink) — on the bar's own row and centred like a label there, each
 +  // held to the cell the layout reserved for it (`start_w` / `finish_w`). Both helpers sit BELOW
 +  // the axis caption's call site, whose line two tests pin (test_dd_line_ledger,
 +  // test_r11_panel_contract): a function declaration is hoisted, so paint() calls them above. ──
@@ -1453,7 +1464,7 @@ index 3ec89777..3fbe6b1f 100644
      var host = document.getElementById("opHost"), data = document.getElementById("opData");
      if (!host || !data) return;
 diff --git a/src/schedule_forensics/web/static/onepager_compare.js b/src/schedule_forensics/web/static/onepager_compare.js
-index 5ebb0885..64e14f56 100644
+index 5ebb0885..1dc44aae 100644
 --- a/src/schedule_forensics/web/static/onepager_compare.js
 +++ b/src/schedule_forensics/web/static/onepager_compare.js
 @@ -175,7 +175,7 @@
@@ -1461,7 +1472,7 @@ index 5ebb0885..64e14f56 100644
      L.items.forEach(function (p) {
        var fill = laneVar(L.lanes[p.lane].color), st = slug(p.status);
 -      var g = el("g", { class: "opc-item opc-" + st + (p.milestone ? " op-ms" : " op-act"), "data-status": p.status, "data-lane": p.lane, "data-key": p.key || null });
-+      var g = el("g", { class: "opc-item opc-" + st + (p.milestone ? " op-ms" : " op-act"), "data-status": p.status, "data-lane": p.lane, "data-key": p.key || null, style: "--bar-ink:" + laneInk(L.lanes[p.lane].color) }); // --bar-ink: a text inside its bar (G9)
++      var g = el("g", { class: "opc-item opc-" + st + (p.milestone ? " op-ms" : " op-act"), "data-status": p.status, "data-lane": p.lane, "data-key": p.key || null, style: L.date_runs ? "--bar-ink:" + laneInk(L.lanes[p.lane].color) : null }); // --bar-ink: a text inside its bar (G19), only with the switch on (G20)
        g.appendChild(el("title", {}, tip(p)));
        if (p.ghost_x0 !== null) {
          if (p.ghost_milestone) g.appendChild(el("polygon", { points: diamondPoints(p.ghost_x0, p.y, (p.ghost_ms || ms) / 2), stroke: fill, class: "opc-ghost opc-ghost-ms" }));
@@ -1474,7 +1485,7 @@ index 5ebb0885..64e14f56 100644
        if (p.delta) t.appendChild(el("tspan", { class: "opc-delta opc-delta-" + st }, " " + p.delta)); // after the LAST line
        if (p.badge) { // the tag stays on the SHAPE's row, whatever rows the label took
          g.appendChild(el("rect", { x: p.badge_x, y: p.y - L.label_pt * 0.6, width: p.badge_w, height: L.label_pt * 1.2, rx: 1, class: "opc-badge opc-badge-" + st }));
-@@ -232,6 +232,26 @@
+@@ -232,6 +232,27 @@
      return svg;
    }
  
@@ -1482,8 +1493,9 @@ index 5ebb0885..64e14f56 100644
 +  // two DATE RUNS (a REMOVED row's, beside its ghost: its prior dates), its start date
 +  // (`start_*`) and its finish date (`finish_*`), each where the LAYOUT put it — beside the
 +  // bar, in the label's ink on the label's halo, or inside it at that end, in the bar's
-+  // contrast ink (flag G9: --bar-ink on the item's group, the view's --lane-N-ink of its hue —
-+  // sf-themes.css) — on the bar's own row and centred like a label there, each held to the
++  // contrast ink (flags G9, G19: --bar-ink on the item's group, the view's --lane-N-ink of its
++  // hue — sf-themes.css — set ONLY while the layout says the dates are at the bar, `date_runs`,
++  // flag G20: switched off, the sheet's 2.2 ink) — on the bar's own row and centred like a label there, each held to the
 +  // cell the layout reserved for it (`start_w` / `finish_w`). Both helpers sit BELOW the axis
 +  // caption's call site, whose line two tests pin (test_dd_line_ledger,
 +  // test_r11_panel_contract): a function declaration is hoisted, so paint() calls them above. ──
@@ -1502,52 +1514,54 @@ index 5ebb0885..64e14f56 100644
      var host = document.getElementById("opcHost"), data = document.getElementById("opcData");
      if (!host || !data) return;
 diff --git a/src/schedule_forensics/web/static/sf-themes.css b/src/schedule_forensics/web/static/sf-themes.css
-index 090877f8..7cc0bcf3 100644
+index 090877f8..10175d43 100644
 --- a/src/schedule_forensics/web/static/sf-themes.css
 +++ b/src/schedule_forensics/web/static/sf-themes.css
-@@ -13,11 +13,21 @@
+@@ -13,11 +13,23 @@
   * Header chrome reads --header-bg / --header-ink / --header-muted /
   * --header-line (wired in base.css, ADR-0195). Fixed CUI-marking colors and
   * the MS-Project white-canvas --gantt-* tokens stay theme-independent.
 + *
-+ * --lane-N-ink (LODESTAR 2.4, flag G9): the ink of a text set INSIDE a One-Pager bar of
-+ * --lane-N — its name or a date run. Of the view's dark label ink (the darker of the ink 2.2
-+ * set inside a bar, --panel, and the label ink, --ink) and white, the one with the HIGHER
-+ * WCAG 2 contrast against the bar; it must reach 4.5:1. Recomputed from these tokens by
-+ * tests/web/test_onepager_bar_ink.py. console / apollo / jarvis: --panel on all ten (5.17:1
-+ * or more — jarvis's translucent panel composited over the bar). daylight: --ink on lane 5
-+ * (5.04; white 3.25), white elsewhere — and on lanes 2 (4.33) and 6 (4.15) neither ink
-+ * reaches 4.5:1 (reported to the lead; the test names both).
++ * --lane-N-ink (LODESTAR 2.4, flags G9 and G19): the ink of a text set INSIDE a One-Pager bar
++ * of --lane-N — its name or a date run. Of three candidates — the view's dark label ink (the
++ * darker of the ink 2.2 set inside a bar, --panel, and the label ink, --ink), white, and the
++ * view's darkest ink (--ink-darkest: #000000 in daylight, the light theme; in a dark theme its
++ * dark label ink, --panel) — the one with the HIGHEST WCAG 2 contrast against the bar; it must
++ * reach 4.5:1. Recomputed from these tokens by tests/web/test_onepager_bar_ink.py, which names
++ * any lane and theme under 4.5:1. console / apollo / jarvis: --panel on all ten (5.17:1 or more
++ * — jarvis's translucent panel composited over the bar). daylight: black on lanes 2 (4.84:1),
++ * 5 (6.45) and 6 (5.06), white on the other seven (4.78 or more). The page painters set it only
++ * while the dates are at the bar (flag G20): switched off, an inside text keeps 2.2's --panel.
   */
  
  /* ── CONSOLE — dark mission control ── */
  html[data-theme=console]{
    --lane-1:#5b9cf0;--lane-2:#f0904a;--lane-3:#5fc27a;--lane-4:#b487e8;--lane-5:#e6c34a;--lane-6:#48c4c4;--lane-7:#e2688a;--lane-8:#9db85a;--lane-9:#7fa6e0;--lane-10:#c9a070;
-+  --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);
++  --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);--ink-darkest:var(--panel);
    --bg:#070B12;--panel:#0E1522;--ink:#E7EEF7;--muted:#8295AB;--accent:#4AA3FF;
    --ok:#3FB950;--warn:#E0A62E;--bad:#FF5A52;--line:#203049;
    --header-bg:linear-gradient(95deg,#0B3D91,#0A2D6E 55%,#071F4D);
-@@ -33,6 +43,7 @@ html[data-theme=console]{
+@@ -33,6 +45,7 @@ html[data-theme=console]{
  /* ── DAYLIGHT — clean light, editorial ── */
  html[data-theme=daylight]{
    --lane-1:#2e5c9a;--lane-2:#c55a11;--lane-3:#3a7d44;--lane-4:#7b3f9e;--lane-5:#b8860b;--lane-6:#1f8a8a;--lane-7:#a0334f;--lane-8:#556b2f;--lane-9:#4a6fa5;--lane-10:#8c6d46;
-+  --lane-1-ink:#FFFFFF;--lane-2-ink:#FFFFFF;--lane-3-ink:#FFFFFF;--lane-4-ink:#FFFFFF;--lane-5-ink:var(--ink);--lane-6-ink:#FFFFFF;--lane-7-ink:#FFFFFF;--lane-8-ink:#FFFFFF;--lane-9-ink:#FFFFFF;--lane-10-ink:#FFFFFF;
++  --lane-1-ink:#FFFFFF;--lane-2-ink:var(--ink-darkest);--lane-3-ink:#FFFFFF;--lane-4-ink:#FFFFFF;--lane-5-ink:var(--ink-darkest);--lane-6-ink:var(--ink-darkest);--lane-7-ink:#FFFFFF;--lane-8-ink:#FFFFFF;--lane-9-ink:#FFFFFF;--lane-10-ink:#FFFFFF;--ink-darkest:#000000;
    --bg:#F2F5F9;--panel:#FFFFFF;--ink:#16202E;--muted:#5B6A7E;--accent:#0B62C6;
    --ok:#178039;--warn:#9A6B00;--bad:#CF222E;--line:#D9E1EC;
    --header-bg:#FFFFFF;
-@@ -48,6 +59,7 @@ html[data-theme=daylight]{
+@@ -48,6 +61,7 @@ html[data-theme=daylight]{
  /* ── APOLLO — retro CRT phosphor ── */
  html[data-theme=apollo]{
    --lane-1:#6aa7ff;--lane-2:#ff9f5a;--lane-3:#6fd08a;--lane-4:#c39cff;--lane-5:#ffd35c;--lane-6:#5ad4d4;--lane-7:#ff7d9c;--lane-8:#b0cc6a;--lane-9:#93b6f0;--lane-10:#d9b184;
-+  --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);
++  --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);--ink-darkest:var(--panel);
    --bg:#080A06;--panel:#0C0F09;--ink:#A8F077;--muted:#6E8A57;--accent:#FFB000;
    --ok:#7DE86B;--warn:#FFB000;--bad:#FF5533;--line:#2A3B20;
    --header-bg:linear-gradient(180deg,#0E1209,#080A06);
-@@ -74,6 +86,7 @@ html[data-theme=apollo] h2,html[data-theme=apollo] th{text-transform:uppercase;l
+@@ -74,6 +88,7 @@ html[data-theme=apollo] h2,html[data-theme=apollo] th{text-transform:uppercase;l
  /* ── JARVIS — refined HUD (tokens only; keep hud.css effects) ── */
  html[data-theme=jarvis]{
    --lane-1:#4fd1ff;--lane-2:#ffb45a;--lane-3:#5fe3a1;--lane-4:#c78bff;--lane-5:#ffe066;--lane-6:#5ae3e3;--lane-7:#ff8fb0;--lane-8:#b8e06a;--lane-9:#8cc7ff;--lane-10:#e0c08f;
-+  --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);
++  --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);--ink-darkest:var(--panel);
    --bg:#02070E;--panel:rgba(7,25,40,.80);--ink:#C4EAFF;--muted:#6291AC;--accent:#19D3FF;
    --ok:#27F2A4;--warn:#FFC857;--bad:#FF4F66;--line:rgba(25,163,220,.35);
    --header-bg:linear-gradient(95deg,#031320,#04202F 60%,#031320);
@@ -6105,6 +6119,96 @@ index d30560b6..8e95690b 100644
  
  
  def test_past_the_last_floor_the_label_follows_the_row_instead_of_dropping_to_the_minimum() -> None:
+diff --git a/tests/reports/test_onepager_links.py b/tests/reports/test_onepager_links.py
+index dce51eea..be28a521 100644
+--- a/tests/reports/test_onepager_links.py
++++ b/tests/reports/test_onepager_links.py
+@@ -1214,13 +1214,24 @@ def _runs(root: ET.Element) -> list[tuple[str, str, bool]]:
+     return out
+ 
+ 
++def _date_runs(lay: Layout | CompareLayout) -> list[tuple[str, Any]]:
++    """``(which, item)`` for every date run the layout places — ``which`` is ``start`` or
++    ``finish`` (LODESTAR 2.4: a bar's dates drawn at its two ends, each a text box of its own)."""
++    return [(w, p) for p in lay.items for w in ("start", "finish") if getattr(p, f"{w}_label")]
++
++
+ def _glow_errors(root: ET.Element, lay: Layout | CompareLayout) -> list[str]:
+     """The glow is on exactly the intended runs: an item's label OUTSIDE its bar (on Compare its
+-    delta run too) and every link's type tag — never a label inside its bar, a NEW / REMOVED tag's
+-    text, or any other text on the slide — and each glow is the slide's white at 1.5 pt, between
+-    the run's fill and its typeface (DrawingML's schema order)."""
++    delta run too), a bar's date run BESIDE its bar (LODESTAR 2.4: a date outside its bar carries
++    the label's glow, ADR-0543's halo) and every link's type tag — never a label or a date run
++    inside its bar, a NEW / REMOVED tag's text, or any other text on the slide — and each glow is
++    the slide's white at 1.5 pt, between the run's fill and its typeface (DrawingML's schema
++    order)."""
+     inside = {f"Label: {p.name}" for p in lay.items if p.inside}
+     outside = {f"Label: {p.name}" for p in lay.items if not p.inside}
++    for which, p in _date_runs(lay):
++        box = f"{which.capitalize()} date: {p.name}"
++        (inside if getattr(p, f"{which}_inside") else outside).add(box)
+     out = []
+     for name, text, glows in _runs(root):
+         want = name in outside or name.startswith("Logic link type: ")
+@@ -1252,10 +1263,17 @@ def test_labels_outside_their_bars_and_type_tags_glow_and_nothing_else_does(
+     Since ADR-0545 (2026-11-30) a compared row's label carries no delta run by default (flag
+     F1, ``LABEL_VARIANCE``) — but the run is still a path of the painter (the flag, and every
+     risk row's impact), so this slide is built with the flag ON and the rule for that run stays
+-    pinned; without it the ``p.delta and not p.inside`` clause below found no run to judge."""
++    pinned; without it the ``p.delta and not p.inside`` clause below found no run to judge.
++
++    LODESTAR 2.4 (2026-12-02, attack F4): a bar's start and finish dates are text boxes of their
++    own — BESIDE the bar with the label's glow, INSIDE it with none. Each slide below carries both
++    kinds, so the rule for a date run is judged both ways."""
+     doc = _doc(ROUTE_ROWS)
+     lay = build_layout(doc.items, TODAY, "T", links=_chain(doc))
+     root = _slide(_render(lay))
++    for slide in (lay, _slipped_layout()):
++        sides = {getattr(p, f"{w}_inside") for w, p in _date_runs(slide)}
++        assert sides == {True, False}, "a slide with a date run beside its bar and one inside"
+     assert any(p.inside for p in lay.items) and any(not p.inside for p in lay.items)
+     assert any(name.startswith("Logic link type: ") for name, _t, _g in _runs(root))
+     assert _glow_errors(root, lay) == []
+@@ -1269,9 +1287,38 @@ def test_labels_outside_their_bars_and_type_tags_glow_and_nothing_else_does(
+     assert any(p.inside for p in tagged.items) and any(
+         p.delta and not p.inside for p in tagged.items
+     )
++    assert {getattr(p, f"{w}_inside") for w, p in _date_runs(tagged)} == {True, False}
+     assert _glow_errors(troot, tagged) == []
+ 
+ 
++@pytest.mark.parametrize("wrong", ["outside-without", "inside-with"])
++def test_mutation_a_date_run_with_the_wrong_glow_is_named(
++    monkeypatch: pytest.MonkeyPatch, wrong: str
++) -> None:
++    """MUTATION (LODESTAR 2.4): a date run BESIDE its bar painted without the label's glow, or one
++    INSIDE its bar painted with it — the same check names each such run by its box, and only
++    those."""
++    real = pptx._Slide.text
++
++    def text(self: Any, *args: Any, **kw: Any) -> None:
++        if str(kw.get("name", "")).startswith(("Start date: ", "Finish date: ")):
++            kw["glow"] = wrong == "inside-with"
++        real(self, *args, **kw)
++
++    monkeypatch.setattr(pptx._Slide, "text", text)
++    doc = _doc(ROUTE_ROWS)
++    lay = build_layout(doc.items, TODAY, "T", links=_chain(doc))
++    errors = _glow_errors(_slide(_render(lay)), lay)
++    want_inside = wrong == "inside-with"
++    boxes = {
++        f"{w.capitalize()} date: {p.name}"
++        for w, p in _date_runs(lay)
++        if bool(getattr(p, f"{w}_inside")) is want_inside
++    }
++    assert boxes and errors
++    assert {e.split(" (", 1)[0].split(": a label", 1)[0] for e in errors} == boxes, errors
++
++
+ def _tagged_compare() -> CompareLayout:
+     """A Compare slide with a NEW tag, a REMOVED ghost, a slipped label carrying its delta run
+     and an inside label — every run kind the glow rule distinguishes — and an SS link."""
 diff --git a/tests/reports/test_onepager_links_console.py b/tests/reports/test_onepager_links_console.py
 index d493b483..700c829d 100644
 --- a/tests/reports/test_onepager_links_console.py
@@ -7515,24 +7619,31 @@ index c566a43c..49436341 100644
  
 diff --git a/tests/web/test_onepager_bar_ink.py b/tests/web/test_onepager_bar_ink.py
 new file mode 100644
-index 00000000..1de258d1
+index 00000000..d425a0fb
 --- /dev/null
 +++ b/tests/web/test_onepager_bar_ink.py
-@@ -0,0 +1,274 @@
-+"""Flag G9 (LODESTAR 2.4): a text set INSIDE a One-Pager bar is set in that bar's CONTRAST ink.
+@@ -0,0 +1,366 @@
++"""Flags G9 and G19 (LODESTAR 2.4): a text INSIDE a One-Pager bar is set in that bar's CONTRAST ink.
 +
 +The operator asked for a bar's start date "in a contrasting font color to the bar so that it is
 +easily visible" (2026-12-01); the build contract's flag G9 makes it a rule for EVERY text inside a
-+bar — a date run or the item's name — in every painter. The rule, one for all five painters: of
-+the view's dark label ink and white, the ink with the HIGHER WCAG 2 contrast ratio against the
-+bar's fill; it must reach 4.5:1, and a hue and view on which neither ink does is NAMED here and
-+reported to the lead — never accepted silently.
++bar — a date run or the item's name — in every painter, and G19 (2026-12-02) gives it THREE
++candidates: the view's dark label ink, white, and the view's DARKEST ink (``--ink-darkest``:
++``#000000`` where the view is light). The rule, one for all five painters: of the three, the ink
++with the HIGHEST WCAG 2 contrast ratio against the bar's fill; it must reach 4.5:1, and a hue and
++view on which no candidate does FAILS here, by view and hue — never accepted silently. (With two
++candidates four pairs fell short: LODESTAR's Bright green and its print, Polaris² daylight's
++orange and teal — the print palette's own hues, so the exports met the same two.)
 +
 +"The view's dark label ink" is the darker of two inks each view already has: the ink 2.2 set
 +inside a bar (LODESTAR ``--accent-contrast``; Polaris² ``--panel``, the slide's ground) and its
 +label ink (``--text-primary``; ``--ink``). In the dark views that is 2.2's own inside ink; where
 +2.2 set white inside a bar (LODESTAR's Bright view and its print, Polaris²'s daylight) it is the
-+label ink — exactly as the exports' print table pairs their label ink with white.
++label ink — exactly as the exports' print table pairs their label ink with white. "The view's
++darkest ink" is black in a LIGHT view (its ground's relative luminance over one half: Bright, print,
++daylight) and, in a DARK one, its dark label ink itself (the lead's flag reads "#000000 where the
++view is light"; a dark view's darkest text ink — LODESTAR's ``--text-inverse`` — IS that ink), so
++black never replaces the near-black a dark view already sets on its bars.
 +
 +The browser painters do not compute an ink: each sets ``--bar-ink`` on an item's group to the
 +token of its hue — ``--viz-N-contrast`` (``lodestar_tokens.css``: the four views and print) or
@@ -7557,18 +7668,10 @@ index 00000000..1de258d1
 +WHITE: Colour = (255.0, 255.0, 255.0, 1.0)
 +AA = 4.5
 +
-+#: The hue / view pairs on which NEITHER ink reaches 4.5:1 with the hues as they stand, with the
-+#: better ink's ratio (two decimals) — reported to the lead (LODESTAR 2.4, stage D1b; the
-+#: remedy, a darker hue or an accepted exception, is the operator's). LODESTAR's Bright green
-+#: (``--viz-5``, #1B8B4F) in the Bright view and in print; Polaris² daylight's orange
-+#: (``--lane-2``, #c55a11) and teal (``--lane-6``, #1f8a8a) — the print palette's own hues, so the
-+#: exports meet the same two.
-+BELOW_AA: Mapping[tuple[str, int], float] = {
-+    ("lodestar:bright", 5): 4.33,
-+    ("lodestar:print", 5): 4.33,
-+    ("polaris:daylight", 2): 4.33,
-+    ("polaris:daylight", 6): 4.15,
-+}
++BLACK: Colour = (0.0, 0.0, 0.0, 1.0)
++#: The ground a slide is painted on, per program: what makes a view LIGHT (G19's darkest ink is
++#: black there) or dark.
++GROUND = {"lodestar": "--bg-panel", "polaris": "--panel"}
 +
 +
 +# ── the sheets, read ──────────────────────────────────────────────────────────────────────────
@@ -7687,27 +7790,47 @@ index 00000000..1de258d1
 +    "lodestar": ("--viz-{n}", "--viz-{n}-contrast", 6, ("--accent-contrast", "--text-primary")),
 +    "polaris": ("--lane-{n}", "--lane-{n}-ink", 10, ("--panel", "--ink")),
 +}
++#: The third candidate (G19), one token per view.
++DARKEST = "--ink-darkest"
++
++
++def is_light(view: str, chain: Sequence[Mapping[str, str]]) -> bool:
++    """A LIGHT view: its slide's ground, seen over white, has a relative luminance over 0.5."""
++    ground = _colour(_value(GROUND[view.split(":")[0]], chain))
++    return _luminance(_over(ground, WHITE)) > 0.5
++
++
++def candidates(view: str, chain: Sequence[Mapping[str, str]]) -> tuple[Colour, Colour, Colour]:
++    """G19's three inks in a view: its dark label ink, white, and its darkest ink token."""
++    _hue, _ink, _hues, (inside, label) = PROGRAMS[view.split(":")[0]]
++    inks = [_colour(_value(inside, chain)), _colour(_value(label, chain))]
++    dark = min(inks, key=lambda c: _luminance(_over(c, WHITE)))
++    return dark, WHITE, _colour(_value(DARKEST, chain))
 +
 +
 +def verdicts(views: Mapping[str, list[dict[str, str]]]) -> list[tuple[str, int, str, float]]:
-+    """``(view, hue, problem, the better ink's ratio)`` for every hue of every view whose ink
-+    token is NOT the higher-contrast ink of the two, or whose better ink stays under 4.5:1
-+    (``problem`` names which). ``[]``: every pair keeps the rule."""
++    """``(view, hue, problem, the best candidate's ratio)`` for every hue of every view whose ink
++    token is NOT the highest-contrast ink of the three, or whose best candidate stays under
++    4.5:1 — and ``(view, 0, problem, 0.0)`` for a view whose darkest ink is not what G19 reads
++    (black in a light view; the dark label ink in a dark one). ``problem`` names which. ``[]``:
++    every pair keeps the rule."""
 +    out = []
 +    for view, chain in views.items():
-+        hue_token, ink_token, hues, (inside, label) = PROGRAMS[view.split(":")[0]]
-+        inks = [_colour(_value(inside, chain)), _colour(_value(label, chain))]
-+        dark = min(inks, key=lambda c: _luminance(_over(c, WHITE)))
++        hue_token, ink_token, hues, _inks = PROGRAMS[view.split(":")[0]]
++        dark, white, darkest = candidates(view, chain)
++        want = BLACK if is_light(view, chain) else dark
++        if darkest != want:
++            out.append((view, 0, f"its darkest ink is {darkest}, not {want}", 0.0))
 +        for n in range(1, hues + 1):
 +            fill = _colour(_value(hue_token.format(n=n), chain))
 +            got = _colour(_value(ink_token.format(n=n), chain))
-+            best = max(ratio(dark, fill), ratio(WHITE, fill))
++            best = max(ratio(dark, fill), ratio(white, fill), ratio(darkest, fill))
 +            if abs(ratio(got, fill) - best) > 1e-9:
 +                out.append(
 +                    (view, n, f"its ink reads {ratio(got, fill):.2f}:1, not {best:.2f}", best)
 +                )
 +            elif best < AA:
-+                out.append((view, n, "neither ink reaches 4.5:1", best))
++                out.append((view, n, f"no candidate reaches 4.5:1 (best {best:.2f})", best))
 +    return out
 +
 +
@@ -7723,7 +7846,8 @@ index 00000000..1de258d1
 +
 +def test_the_sheets_carry_an_ink_for_every_hue_of_every_view() -> None:
 +    """What the rule below stands on: five LODESTAR views (four and print) of six hues and four
-+    Polaris² themes of ten — 70 pairs, each ink a colour this test can read."""
++    Polaris² themes of ten — 70 pairs, each ink a colour this test can read — and every view a
++    darkest ink and a ground; the light ones are Bright, print and daylight."""
 +    views = _all_views()
 +    assert sorted(views) == sorted(
 +        [f"lodestar:{v}" for v in ("dark", "bright", "contrast", "console", "print")]
@@ -7732,60 +7856,86 @@ index 00000000..1de258d1
 +    pairs = 0
 +    for view, chain in views.items():
 +        hue_token, ink_token, hues, _inks = PROGRAMS[view.split(":")[0]]
++        _colour(_value(DARKEST, chain))
 +        for n in range(1, hues + 1):
 +            _colour(_value(hue_token.format(n=n), chain))
 +            _colour(_value(ink_token.format(n=n), chain))
 +            pairs += 1
 +    assert pairs == 5 * 6 + 4 * 10
++    light = sorted(view for view, chain in views.items() if is_light(view, chain))
++    assert light == ["lodestar:bright", "lodestar:print", "polaris:daylight"]
 +
 +
-+def test_every_text_inside_a_bar_takes_the_higher_contrast_ink() -> None:
-+    """G9 on every hue of every view: the ink token IS the higher-contrast ink of the two, and it
-+    reaches 4.5:1 — but for the pairs :data:`BELOW_AA` names, on which neither ink does."""
-+    found = verdicts(_all_views())
-+    wrong = [v for v in found if not v[2].startswith("neither")]
-+    assert wrong == [], wrong
-+    below = {(view, n): round(best, 2) for view, n, _problem, best in found}
-+    assert below == dict(BELOW_AA), below
++def test_every_text_inside_a_bar_takes_the_highest_contrast_ink() -> None:
++    """G19 on every hue of every view: the ink token IS the highest-contrast ink of the three
++    candidates and it reaches 4.5:1 — on all 70 pairs; a pair on which no candidate does is
++    named by view and hue. (G9's two-ink rule left four pairs short; the darkest ink closes
++    them — see the mutation twin below.)"""
++    assert verdicts(_all_views()) == []
 +
 +
 +def test_the_inks_are_what_this_module_says_they_are() -> None:
-+    """The choice, pinned in words a reader can check against the sheets: the dark views keep
-+    2.2's dark ink on every hue; Bright (and print) set the label ink on five hues and white on
-+    green; daylight sets its label ink on lane 5 (the amber G9 names) and white on the rest."""
++    """The choice, pinned in words a reader can check against the sheets — by the token each ink
++    is WRITTEN as: the dark views keep 2.2's dark ink on every hue; Bright (and print) set the
++    darkest ink, black, on all six; daylight sets it on lanes 2, 5 and 6 (the orange, the amber
++    G9 named and the teal) and white on the rest. The lowest ratio of each light view, two
++    decimals."""
 +    views = _all_views()
-+    picked = {}
++    picked, lowest = {}, {}
 +    for view, chain in views.items():
-+        _hue, ink_token, hues, (inside, label) = PROGRAMS[view.split(":")[0]]
-+        names = {_value(inside, chain): "inside", _value(label, chain): "label", "#FFFFFF": "white"}
-+        picked[view] = [names[_value(ink_token.format(n=n), chain)] for n in range(1, hues + 1)]
++        hue_token, ink_token, hues, (inside, label) = PROGRAMS[view.split(":")[0]]
++        names = {
++            f"var({inside})": "inside",
++            f"var({label})": "label",
++            "#FFFFFF": "white",
++            f"var({DARKEST})": "darkest",
++        }
++        picked[view] = [
++            names[next(b[ink_token.format(n=n)] for b in chain if ink_token.format(n=n) in b)]
++            for n in range(1, hues + 1)
++        ]
++        lowest[view] = round(
++            min(
++                ratio(
++                    _colour(_value(ink_token.format(n=n), chain)),
++                    _colour(_value(hue_token.format(n=n), chain)),
++                )
++                for n in range(1, hues + 1)
++            ),
++            2,
++        )
 +    assert picked["lodestar:dark"] == picked["lodestar:contrast"] == ["inside"] * 6
 +    assert picked["lodestar:console"] == ["inside"] * 6
-+    assert (
-+        picked["lodestar:bright"] == picked["lodestar:print"] == ["label"] * 4 + ["white", "label"]
-+    )
++    assert picked["lodestar:bright"] == picked["lodestar:print"] == ["darkest"] * 6
 +    assert all(picked[f"polaris:{t}"] == ["inside"] * 10 for t in ("console", "apollo", "jarvis"))
-+    assert picked["polaris:daylight"] == ["white"] * 4 + ["label"] + ["white"] * 5
++    assert picked["polaris:daylight"] == [
++        "white", "darkest", "white", "white", "darkest", "darkest", "white", "white", "white", "white"
++    ]  # fmt: skip
++    assert (lowest["lodestar:bright"], lowest["lodestar:print"]) == (4.85, 4.85)
++    assert lowest["polaris:daylight"] == 4.78
 +
 +
 +@pytest.mark.parametrize(
 +    ("view", "token", "ink", "named"),
 +    [
-+        # 2.2's inside ink back in Bright (white on every hue): the five hues it fails are named
-+        ("lodestar:bright", "--viz-{n}-contrast", "#FFFFFF", {1, 2, 3, 4, 6}),
-+        # ... and in daylight (the slide's white ground on every lane): lane 5, the amber G9 names
-+        ("polaris:daylight", "--lane-{n}-ink", "#FFFFFF", {5}),
++        # 2.2's inside ink back in Bright (white on every hue): every hue is named — black wins all
++        ("lodestar:bright", "--viz-{n}-contrast", "#FFFFFF", {1, 2, 3, 4, 5, 6}),
++        # G9's dark ink in Bright (the label ink, #0C1420): black beats it on every hue
++        ("lodestar:bright", "--viz-{n}-contrast", "var(--text-primary)", {1, 2, 3, 4, 5, 6}),
++        # ... and in daylight (the slide's white ground on every lane): the three black lanes
++        ("polaris:daylight", "--lane-{n}-ink", "#FFFFFF", {2, 5, 6}),
 +        # the LOWER ink everywhere in a dark view (white on Console's hues)
 +        ("lodestar:console", "--viz-{n}-contrast", "#FFFFFF", {1, 2, 3, 4, 5, 6}),
 +        # the label ink (light) set inside jarvis's bars
 +        ("polaris:jarvis", "--lane-{n}-ink", "var(--ink)", set(range(1, 11))),
 +    ],
 +)
-+def test_mutation_an_ink_that_is_not_the_higher_one_is_named(
++def test_mutation_an_ink_that_is_not_the_highest_one_is_named(
 +    view: str, token: str, ink: str, named: set[int]
 +) -> None:
-+    """MUTATION (in memory): every ink token of one view pointed at the ink 2.2 used there, or at
-+    the lower ink — the same check names exactly the hues it breaks, by view and number."""
++    """MUTATION (in memory): every ink token of one view pointed at the ink 2.2 used there, at
++    G9's two-ink choice, or at the lower ink — the same check names exactly the hues it breaks,
++    by view and number. (Renamed from ``..._not_the_higher_one_...`` with G19's third ink.)"""
 +    views = _all_views()
 +    hues = PROGRAMS[view.split(":")[0]][2]
 +    first = dict(views[view][0])
@@ -7793,6 +7943,86 @@ index 00000000..1de258d1
 +    views[view] = [first, *views[view][1:]]
 +    found = verdicts({view: views[view]})
 +    assert {n for _v, n, problem, _best in found if problem.startswith("its ink")} == named
++
++
++@pytest.mark.parametrize(
++    ("view", "short"),
++    [
++        # G9's two candidates: the darkest ink taken back to the dark label ink in the light views
++        ("lodestar:bright", {5: 4.33}),
++        ("lodestar:print", {5: 4.33}),
++        ("polaris:daylight", {2: 4.33, 6: 4.15}),
++    ],
++)
++def test_mutation_without_the_darkest_ink_the_short_pairs_are_named(
++    view: str, short: dict[int, float]
++) -> None:
++    """MUTATION (in memory): a light view whose darkest ink is its dark label ink — G9's two
++    candidates — with its ink tokens set as G9 chose them. The check names the view's darkest ink
++    and, by view and hue, every pair on which no candidate then reaches 4.5:1: LODESTAR's green
++    (Bright and print) and daylight's orange and teal — the four the lead's G19 closes."""
++    views = _all_views()
++    chain = views[view]
++    hue_token, ink_token, hues, (inside, label) = PROGRAMS[view.split(":")[0]]
++    dark, white, _black = candidates(view, chain)
++    first = dict(chain[0])
++    first[DARKEST] = _value(label, chain)
++    for n in range(1, hues + 1):
++        fill = _colour(_value(hue_token.format(n=n), chain))
++        g9 = label if ratio(dark, fill) > ratio(white, fill) else None
++        first[ink_token.format(n=n)] = f"var({g9})" if g9 else "#FFFFFF"
++    found = verdicts({view: [first, *chain[1:]]})
++    assert [problem for _v, n, problem, _b in found if n == 0] == [
++        f"its darkest ink is {dark}, not {BLACK}"
++    ]
++    assert {n: round(best, 2) for _v, n, problem, best in found if n} == short
++    assert all("no candidate reaches 4.5:1" in p for _v, n, p, _b in found if n)
++
++
++def test_mutation_a_dark_views_darkest_ink_set_to_black_is_named() -> None:
++    """MUTATION (in memory): black as the darkest ink of a DARK view (Polaris² console) — G19's
++    reading keeps a dark view's own near-black on its bars; the check names the view."""
++    views = _all_views()
++    chain = views["polaris:console"]
++    first = {**chain[0], DARKEST: "#000000"}
++    found = verdicts({"polaris:console": [first, *chain[1:]]})
++    assert [(n, p.split(",")[0]) for _v, n, p, _b in found if n == 0] == [
++        (0, "its darkest ink is (0.0")
++    ]
+diff --git a/tests/web/test_onepager_compare_page.py b/tests/web/test_onepager_compare_page.py
+index 66d0713a..cbf16e1e 100644
+--- a/tests/web/test_onepager_compare_page.py
++++ b/tests/web/test_onepager_compare_page.py
+@@ -10,6 +10,7 @@ was a 404.
+ from __future__ import annotations
+ 
+ import datetime as dt
++import html
+ import io
+ import json
+ import re
+@@ -203,7 +204,11 @@ def test_the_design_rows_hold_the_slide_the_summary_and_the_reading_block(
+     positions = [page.index(m) for m in markers]
+     assert positions == sorted(positions), list(zip(markers, positions, strict=True))
+     what, _how, why = _EXPLAINERS["One-Pager Compare"]
+-    assert f"<b>What it shows.</b> {what}" in page and f"<b>Why it matters.</b> {why}" in page
++    # like with like: the page writes the explainer HTML-escaped (an apostrophe as &#x27;), so the
++    # sentence is looked for as HTML (2026-12-02, LODESTAR 2.4: "a bar's start" made the RAW
++    # sentence absent from a page that carried it)
++    assert f"<b>What it shows.</b> {html.escape(what)}" in page
++    assert f"<b>Why it matters.</b> {html.escape(why)}" in page
+     # the slide, the CHANGE LOG and the summary are the page's ONLY panels — the slots and the
+     # rules are blocks. RE-DERIVED 2026-11-30 (ADR-0545; was 2, the slide and the summary): the
+     # change log is a table panel of its own, between them (DESIGN-SYSTEM 7c).
+@@ -490,7 +495,7 @@ def test_the_words_on_the_page_describe_the_new_rules(client: TestClient) -> Non
+     assert "a solid shape with no ghost is NEW" not in how  # ADR-0465's sentence, now false
+     assert "an unchanged item is drawn once" in how and "check" in how
+     page = _both(client)
+-    assert f"<b>How to read it.</b> {how}" in page
++    assert f"<b>How to read it.</b> {html.escape(how)}" in page  # as HTML, like the page
+ 
+ 
+ def test_the_powerpoint_check_is_a_disc_and_two_round_capped_strokes(
 diff --git a/tests/web/test_onepager_links_browser.py b/tests/web/test_onepager_links_browser.py
 index bfb666eb..a6c96a92 100644
 --- a/tests/web/test_onepager_links_browser.py

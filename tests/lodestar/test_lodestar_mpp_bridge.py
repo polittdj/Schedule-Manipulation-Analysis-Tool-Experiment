@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import errno
 import gc
 import hashlib
 import http.client
@@ -38,6 +39,7 @@ import shutil
 import signal
 import site
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -741,18 +743,22 @@ def test_a_sticky_folder_above_the_converter_like_tmp_is_no_door(
 @fake_jvm
 @posix_only
 @pytest.mark.parametrize(
-    ("group", "members", "primary", "usable"),
+    ("group", "members", "primary", "shared", "usable"),
     [
-        ("operator", [], True, True),  # the owner's private group: umask 002 makes folders g+w
-        ("staff", [], True, False),  # a group named for no one in particular
-        ("operator", ["someone"], True, False),  # a private group that lists someone else
-        ("operator", [], False, False),  # not the owner's primary group
+        ("operator", [], True, False, True),  # the owner's private group: umask 002 makes it g+w
+        ("staff", [], True, False, False),  # a group named for no one in particular
+        ("operator", ["someone"], True, False, False),  # a private group that lists someone else
+        ("operator", [], False, False, False),  # not the owner's primary group
+        # the stage-A re-check (AV-05): ANOTHER account's primary group too (`useradd -g operator
+        # bob`) — a primary group is listed in no member list; only the password database tells
+        ("operator", [], True, True, False),
     ],
 )
 def test_a_group_writable_converter_is_refused_unless_the_group_is_its_owners_own(
     group: str,
     members: list[str],
     primary: bool,
+    shared: bool,
     usable: bool,
     machine: Machine,
     monkeypatch: pytest.MonkeyPatch,
@@ -762,10 +768,17 @@ def test_a_group_writable_converter_is_refused_unless_the_group_is_its_owners_ow
 
     _java, home = machine.ready(monkeypatch)
     home.chmod(home.stat().st_mode | stat.S_IWGRP)
-    gid = home.stat().st_gid
-    owner = types.SimpleNamespace(pw_name="operator", pw_gid=gid if primary else gid + 1)
+    uid, gid = home.stat().st_uid, home.stat().st_gid
+    owner = types.SimpleNamespace(
+        pw_name="operator", pw_uid=uid, pw_gid=gid if primary else gid + 1
+    )
+    # the whole password database, as the bridge must now read it: the owner, an alias of the
+    # owner (same account, another name), and one other account
+    alias = types.SimpleNamespace(pw_name="op-alias", pw_uid=uid, pw_gid=gid)
+    bob = types.SimpleNamespace(pw_name="bob", pw_uid=uid + 1, pw_gid=gid if shared else gid + 2)
     named = types.SimpleNamespace(gr_name=group, gr_mem=members)
     monkeypatch.setattr(pwd, "getpwuid", lambda _uid: owner)
+    monkeypatch.setattr(pwd, "getpwall", lambda: [owner, alias, bob])
     monkeypatch.setattr(grp, "getgrgid", lambda _gid: named)
     cap = mpp_bridge.capability()
     assert cap.available is usable, cap.reason
@@ -773,47 +786,351 @@ def test_a_group_writable_converter_is_refused_unless_the_group_is_its_owners_ow
         assert cap.reason.startswith(f"The .mpp converter at {home} cannot be used: {home} can ")
 
 
+_JAR = b"PK\x05\x06" + bytes(18)
+_CLASS = bytes.fromhex("cafebabe0000003d")
+
+
 @fake_jvm
 @posix_only
-def test_a_java_another_user_can_change_is_never_run_not_even_asked_its_version(
+@pytest.mark.parametrize(
+    "where",
+    [
+        "an upper-case jar",
+        "a mixed-case jar",
+        "a hidden jar",
+        "a folder named like a jar",
+        "a class in a folder named like a jar",
+        "a folder in classes",
+        "a class deep in classes",
+        "a resource in classes",
+        "a link in classes to a folder anyone may change",
+    ],
+)
+def test_everything_the_jvm_may_load_code_from_is_judged(
+    where: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The stage-A re-check (AV-04): the bridge judged the ``lib/*.jar`` FILES and the one class,
+    but Java's ``lib/*`` takes every ``.jar`` and ``.JAR`` — hidden ones too, and a FOLDER so
+    named, as a folder of classes — and the class path's ``classes`` entry is that whole folder,
+    every sub-folder of it (measured with a real JDK 21: a real JVM ran another user's class from
+    a 0666 ``A.JAR`` and from a 0777 ``classes/org``). Now every one of them is judged: a
+    ``.jar`` in ANY case (a superset of Linux's two; Windows may match without regard to case),
+    a folder all the way down, a link where it really leads."""
+    _java, home = machine.ready(monkeypatch)
+    lib, classes = home / "lib", home / "classes"
+    if where == "an upper-case jar":
+        place = lib / "A.JAR"
+        place.write_bytes(_JAR)
+    elif where == "a mixed-case jar":
+        place = lib / "x.Jar"
+        place.write_bytes(_JAR)
+    elif where == "a hidden jar":
+        place = lib / ".hidden.jar"
+        place.write_bytes(_JAR)
+    elif where == "a folder named like a jar":
+        place = lib / "exploded.jar"
+        place.mkdir()
+    elif where == "a class in a folder named like a jar":
+        (lib / "exploded.jar" / "org").mkdir(parents=True)
+        place = lib / "exploded.jar" / "org" / "Planted.class"
+        place.write_bytes(_CLASS)
+    elif where == "a folder in classes":
+        place = classes / "org"
+        place.mkdir()
+    elif where == "a class deep in classes":
+        (classes / "org" / "mpxj" / "reader").mkdir(parents=True)
+        place = classes / "org" / "mpxj" / "reader" / "UniversalProjectReader.class"
+        place.write_bytes(_CLASS)
+    elif where == "a resource in classes":
+        (classes / "META-INF" / "services").mkdir(parents=True)
+        place = classes / "META-INF" / "services" / "java.nio.file.spi.FileSystemProvider"
+        place.write_text("org.example.Planted\n", encoding="utf-8")
+    else:
+        place = machine.root / "shared org"
+        place.mkdir()
+        (classes / "org").symlink_to(place)
+    place.chmod(place.stat().st_mode | stat.S_IWOTH)  # anyone may write it
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
+    assert cap.reason.startswith(
+        f"The .mpp converter at {home} cannot be used: {place} can be changed by another user of "
+        "this computer, so the converter is not run. "
+    ), cap.reason
+    assert spy.calls == []
+
+
+@fake_jvm
+@posix_only
+def test_what_the_jvm_never_loads_from_lib_is_not_judged(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The other side of that rule: a file in ``lib`` that ``lib/*`` does not take (a note, a zip,
+    a name that only contains ".jar") is no part of the converter, so anyone being able to change
+    it refuses nothing — ``lib`` itself, which decides what is in it, is judged."""
+    _java, home = machine.ready(monkeypatch)
+    for name in ("README.txt", "old.zip", "mpxj-0.jar.bak", "jar"):
+        (home / "lib" / name).write_bytes(b"not code")
+        (home / "lib" / name).chmod(0o666)
+    assert mpp_bridge.capability().available
+
+
+#: A Linux POSIX ACL entry's tags, as the kernel stores them (``linux/posix_acl_xattr.h``).
+_ACL_TAG = {"user_obj": 1, "user": 2, "group_obj": 4, "group": 8, "mask": 16, "other": 32}
+#: An account (and a group) that is neither this test's nor root's.
+OTHER_ID = 4242 + (os.getuid() if hasattr(os, "getuid") else 0)
+
+
+def _acl(*entries: tuple[str, int | None, int]) -> bytes:
+    """A POSIX ACL as Linux keeps it in its xattr: version 2, then every entry — tag, permissions
+    (read 4, write 2, execute 1), id — little-endian, in the order the kernel requires."""
+    data = struct.pack("<I", 2)
+    for tag, who, perm in sorted(
+        entries, key=lambda e: (_ACL_TAG[e[0]], -1 if e[1] is None else e[1])
+    ):
+        data += struct.pack("<HHI", _ACL_TAG[tag], perm, 0xFFFFFFFF if who is None else who)
+    return data
+
+
+def _writable_by(who: int, *, folder: bool, mask: int | None = None) -> bytes:
+    """An ACL that gives ``who`` (a user) write; ``mask`` defaults to letting it through."""
+    full = 7 if folder else 6
+    some = 5 if folder else 4
+    return _acl(
+        ("user_obj", None, full),
+        ("user", who, full),
+        ("group_obj", None, some),
+        ("mask", None, full if mask is None else mask),
+        ("other", None, some),
+    )
+
+
+def _read_only_for(who: int) -> bytes:
+    """An ACL that names ``who`` (a user) but lets it only read — under a mask that would let a
+    write through."""
+    return _acl(
+        ("user_obj", None, 6),
+        ("user", who, 4),
+        ("group_obj", None, 4),
+        ("mask", None, 6),
+        ("other", None, 4),
+    )
+
+
+def _set_acl(place: Path, data: bytes, *, default: bool = False) -> None:
+    """Give ``place`` that ACL through the kernel, as ``setfacl`` does. Where the file system
+    takes none, there is nothing such a rule could see: the test is skipped, saying so."""
+    attribute = "system.posix_acl_default" if default else "system.posix_acl_access"
+    if not hasattr(os, "setxattr"):
+        pytest.skip("POSIX ACLs are read on Linux only")
+    try:
+        os.setxattr(place, attribute, data)
+    except OSError as exc:
+        pytest.skip(f"this file system takes no POSIX ACL ({exc.strerror})")
+    assert os.getxattr(place, attribute) == data  # the kernel holds it as it was given
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize(
+    "where",
+    [
+        "a jar",
+        "the class",
+        "the folder",
+        "lib, for what is made in it",
+        "classes, for what is made in it",
+        "the folder above",
+    ],
+)
+def test_a_converter_an_acl_lets_another_user_change_is_refused_by_name(
+    where: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The stage-A re-check (AV-02): the rule read the mode bits only — and with an ACL the group
+    bits are the MASK, so ``setfacl -m u:nobody:rw`` on a jar of the operator's own passed, and a
+    real JVM then ran user nobody's class as the operator. Now an ACL entry that gives write to
+    anyone but the owner refuses the place by name, exactly as a mode bit does — and so does a
+    folder's DEFAULT ACL, which hands that write to everything made in the folder later."""
+    _java, home = machine.ready(monkeypatch)
+    place, default = {
+        "a jar": (home / "lib" / "mpxj-0.jar", False),
+        "the class": (home / "classes" / "MpxjToMspdi.class", False),
+        "the folder": (home, False),
+        "lib, for what is made in it": (home / "lib", True),
+        "classes, for what is made in it": (home / "classes", True),
+        "the folder above": (machine.app, False),
+    }[where]
+    _set_acl(place, _writable_by(OTHER_ID, folder=place.is_dir()), default=default)
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
+    assert cap.reason.startswith(
+        f"The .mpp converter at {home} cannot be used: {place} can be changed by another user of "
+        "this computer, so the converter is not run. "
+    ), cap.reason
+    with pytest.raises(BridgeError):
+        mpp_bridge.convert(MPP, NAME)
+    assert spy.calls == [] and machine.left() == []
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "another user, read only",
+        "another user's write, masked off",
+        "this user",
+        "root",
+        "another user, on a sticky folder above",
+    ],
+)
+def test_an_acl_that_lets_nobody_else_change_the_place_refuses_nothing(
+    entry: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The other side: an ACL refuses a place only for a write it really gives — after the mask,
+    as the kernel applies it — to someone but this user and root; on a sticky folder ABOVE the
+    converter it is no door, exactly as the mode's write bits are not. And with an ACL the mode's
+    group bits are the MASK, not a group's write: the owning group here is no private group, so
+    reading those bits as the group's would refuse a jar no group can write."""
+    import grp
+
+    staff = types.SimpleNamespace(gr_name="staff", gr_mem=["someone"])
+    monkeypatch.setattr(grp, "getgrgid", lambda _gid: staff)
+    _java, home = machine.ready(monkeypatch)
+    jar = home / "lib" / "mpxj-0.jar"
+    if entry == "another user, read only":
+        _set_acl(jar, _read_only_for(OTHER_ID))
+    elif entry == "another user's write, masked off":
+        _set_acl(jar, _writable_by(OTHER_ID, folder=False, mask=4))
+    elif entry in ("this user", "root"):
+        _set_acl(jar, _writable_by(os.geteuid() if entry == "this user" else 0, folder=False))
+    else:
+        machine.app.chmod(0o1755)
+        _set_acl(machine.app, _writable_by(OTHER_ID, folder=True))
+        assert machine.app.stat().st_mode & stat.S_ISVTX
+    cap = mpp_bridge.capability()
+    assert cap.available, cap.reason
+
+
+@fake_jvm
+@posix_only
+def test_a_java_an_acl_lets_another_user_change_is_never_run(
     machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
 ) -> None:
-    """Asking a Java its version RUNS it — so one whose program, or a folder on the way to it,
-    another user can change is judged first and passed over unrun; a pin to it is refused by
-    name. A link is judged where it really leads."""
+    """The same rule for Java: asking a Java its version RUNS it, so one whose program an ACL
+    lets another user rewrite is refused by name, unrun."""
     machine.mpxj(machine.app / "mpxj")
-    shared = machine.root / "shared"
-    unsafe = machine.java(shared / "java")
-    shared.chmod(0o777)  # anyone may put a program there
-    monkeypatch.setenv("PATH", str(shared))
+    java = machine.java(machine.root / "acl java" / "bin" / "java")
+    _set_acl(java, _writable_by(OTHER_ID, folder=True))
+    monkeypatch.setenv("LODESTAR_JAVA", str(java))
     cap = mpp_bridge.capability()
     assert (cap.available, cap.java) == (False, None)
     assert cap.reason.startswith(
-        f"Java was found at {unsafe}, but {shared} can be changed by another user of this "
-        "computer, so it was not run; the .mpp converter needs Java 17 or newer. "
-    )
-    assert spy.calls == [] and calls(unsafe) == []
-    good = machine.java(machine.root / "Program Files" / "Java" / "jdk-21" / "bin" / "java.exe")
-    cap = mpp_bridge.capability()
-    assert (cap.available, cap.java) == (True, str(good))
-    assert spy.asked() == [str(good)] and calls(unsafe) == []
-    (machine.root / "safe").mkdir()
-    (machine.root / "safe" / "java").symlink_to(unsafe)  # a safe folder, an unsafe program
-    for pinned in (unsafe, machine.root / "safe" / "java"):
-        monkeypatch.setenv("LODESTAR_JAVA", str(pinned))
-        spy.calls.clear()
-        cap = mpp_bridge.capability()
-        assert (cap.available, cap.java) == (False, None)
-        assert cap.reason.startswith(
-            f"LODESTAR_JAVA points to {unsafe}, but {shared} can be changed by another user of "
-            "this computer, so it was not run; the .mpp converter needs Java 17 or newer. "
-            "Correct or remove that setting. "
-        )
-        assert spy.calls == [] and calls(unsafe) == []
-    shared.chmod(0o755)
-    unsafe.chmod(0o757)  # the program itself, writable by anyone
-    monkeypatch.delenv("LODESTAR_JAVA")
-    assert mpp_bridge.capability().java == str(good) and calls(unsafe) == []
+        f"LODESTAR_JAVA points to {java}, but {java} can be changed by another user of this "
+        "computer, so it was not run; "
+    ), cap.reason
+    assert spy.calls == [] and calls(java) == []
+
+
+def _entry_case(case: str, me: int, own_group: int) -> tuple[bytes | OSError, bool]:
+    """The ACL the kernel would hand over for ``case`` (or the error it would raise), and whether
+    it lets someone but this user and root write."""
+    owner_only = [("user_obj", None, 6), ("other", None, 4)]
+    cases: dict[str, tuple[bytes | OSError, bool]] = {
+        "a named user who may write": (_writable_by(OTHER_ID, folder=False), True),
+        "a named user whose write the mask takes away": (
+            _writable_by(OTHER_ID, folder=False, mask=4),
+            False,
+        ),
+        "a named user who may only read": (_read_only_for(OTHER_ID), False),
+        "this user, named": (_writable_by(me, folder=False), False),
+        "root, named": (_writable_by(0, folder=False), False),
+        "a named group that is not the owner's own": (
+            _acl(*owner_only, ("group_obj", None, 4), ("group", OTHER_ID, 6), ("mask", None, 6)),
+            True,
+        ),
+        "the owner's own group, named": (
+            _acl(*owner_only, ("group_obj", None, 4), ("group", own_group, 6), ("mask", None, 6)),
+            False,
+        ),
+        "the owning group, through the mask": (
+            _acl(*owner_only, ("user", OTHER_ID, 4), ("group_obj", None, 6), ("mask", None, 6)),
+            True,
+        ),
+        "the owning group, its write masked off": (
+            _acl(*owner_only, ("user", OTHER_ID, 4), ("group_obj", None, 6), ("mask", None, 4)),
+            False,
+        ),
+        "everyone else": (
+            _acl(
+                ("user_obj", None, 6),
+                ("user", OTHER_ID, 4),
+                ("group_obj", None, 4),
+                ("mask", None, 4),
+                ("other", None, 6),
+            ),
+            True,
+        ),
+        "an ACL of another version": (
+            struct.pack("<I", 1) + _writable_by(OTHER_ID, folder=False, mask=4)[4:],
+            True,
+        ),
+        "an ACL cut short": (_writable_by(OTHER_ID, folder=False, mask=4)[:-3], True),
+        "an ACL that cannot be read": (OSError(errno.EACCES, "Permission denied"), True),
+        "a file system without ACLs": (OSError(errno.EOPNOTSUPP, "Operation not supported"), False),
+        "no ACL at all": (OSError(errno.ENODATA, "No data available"), False),
+    }
+    return cases[case]
+
+
+_ENTRY_CASE_NAMES = (
+    "a named user who may write",
+    "a named user whose write the mask takes away",
+    "a named user who may only read",
+    "this user, named",
+    "root, named",
+    "a named group that is not the owner's own",
+    "the owner's own group, named",
+    "the owning group, through the mask",
+    "the owning group, its write masked off",
+    "everyone else",
+    "an ACL of another version",
+    "an ACL cut short",
+    "an ACL that cannot be read",
+    "a file system without ACLs",
+    "no ACL at all",
+)
+
+
+@posix_only
+@pytest.mark.parametrize("case", _ENTRY_CASE_NAMES)
+@pytest.mark.parametrize("attribute", ["system.posix_acl_access", "system.posix_acl_default"])
+def test_every_acl_entry_is_judged_as_the_kernel_applies_it(
+    case: str, attribute: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every kind of entry, through the mask as the kernel applies it, with the kernel's answer
+    stood in for (``os.getxattr``), on a folder — which carries both ACLs: its own, and the
+    DEFAULT one it hands to everything made in it later. An ACL that cannot be read, or is not
+    one, cannot be vouched for, so it is named like a door; "no ACL" and "a file system without
+    ACLs" are no door. Which group is the owner's own is stood in for too: that rule has tests of
+    its own."""
+    folder = tmp_path / "judged"
+    folder.mkdir()
+    folder.chmod(0o755)
+    me, own_group = os.geteuid(), OTHER_ID + 1000  # never OTHER_ID, nor the folder's own group
+    assert own_group != os.getgid()
+    data, door = _entry_case(case, me, own_group)
+
+    def kernel(path: Any, name: str, *, follow_symlinks: bool = True) -> bytes:
+        assert follow_symlinks is False  # judged where it is, never through a link put there since
+        if os.fspath(path) == str(folder) and name == attribute:
+            if isinstance(data, OSError):
+                raise data
+            return data
+        raise OSError(errno.ENODATA, "No data available")
+
+    monkeypatch.setattr(os, "getxattr", kernel, raising=False)
+    monkeypatch.setattr(mpp_bridge, "_owners_own_group", lambda _uid, gid: gid == own_group)
+    assert mpp_bridge._foreign_writer(folder) == (str(folder) if door else "")
 
 
 # ── finding java ─────────────────────────────────────────────────────────────────────────────
@@ -1642,7 +1959,9 @@ def test_a_lodestar_stopped_while_a_java_wrapper_converts_leaves_no_jvm_and_does
 
 @fake_jvm
 @posix_only
-@pytest.mark.parametrize("first, second", [("SIGTERM", "SIGINT"), ("SIGINT", "SIGINT"), ("SIGINT", "SIGTERM")])
+@pytest.mark.parametrize(
+    "first, second", [("SIGTERM", "SIGINT"), ("SIGINT", "SIGINT"), ("SIGINT", "SIGTERM")]
+)
 def test_a_second_signal_cannot_cut_lodestars_clean_up_short(
     first: str, second: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1719,17 +2038,22 @@ def test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_t
     operator chose to ignore (``nohup`` ignores SIGHUP, a shell's background job SIGINT) stays
     ignored; once ONE has arrived, every later one of them, of ANY kind, is a no-op until the
     clean-up has finished (the hook mutes them itself: SIG_IGN prints "Signal N ignored due to
-    race condition" when two arrive together, measured); and on the way out each signal is put
-    back as it was."""
+    race condition" when two arrive together, measured), and so is every one that arrives once
+    ``main()`` has begun its clean-up without one (Quit); on the way out each signal is put back
+    as it was."""
     from schedule_forensics.lodestar import __main__ as entry
 
     numbers = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
     before = {number: signal.getsignal(number) for number in numbers}
+
+    def at_their_defaults() -> None:
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+
     try:
         for first, then in ((signal.SIGTERM, signal.SIGINT), (signal.SIGINT, signal.SIGTERM)):
-            signal.signal(signal.SIGINT, signal.default_int_handler)
-            signal.signal(signal.SIGTERM, signal.SIG_DFL)
-            signal.signal(signal.SIGHUP, signal.SIG_IGN)
+            at_their_defaults()
             restore = entry._stop_on_signals()
             try:
                 assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
@@ -1747,6 +2071,17 @@ def test_the_stop_hook_takes_only_signals_at_their_default_mutes_them_and_puts_t
             assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
             assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
             assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+        # a clean-up begun with no signal at all (Quit): the first signal is muted as well
+        at_their_defaults()
+        cleaning_up = threading.Event()
+        restore = entry._stop_on_signals(cleaning_up)
+        try:
+            hook = signal.getsignal(signal.SIGINT)
+            assert callable(hook)
+            cleaning_up.set()
+            assert hook(signal.SIGINT, None) is None
+        finally:
+            restore()
         signal.signal(signal.SIGINT, signal.SIG_IGN)  # a background job's: it stays ignored
         restore = entry._stop_on_signals()
         try:
@@ -1938,6 +2273,114 @@ def test_stop_removes_a_folder_its_conversion_did_not_remove_in_time(
     began = time.monotonic()
     mpp_bridge.stop()
     assert time.monotonic() - began < 2 and not stranded.exists()
+
+
+@fake_jvm
+@posix_only
+def test_stop_ends_a_java_wrapper_and_the_jvm_it_runs_at_once(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stage-A re-check (AV-08): with a ``java`` that runs the JVM as its child, stop() killed
+    the wrapper alone and then sat out its whole wait, because the converting thread was still
+    reading pipes the JVM held. Now the kill reaches the converter's whole process group."""
+    java, _home = machine.ready(monkeypatch, child_sleep=30)
+    failed: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            mpp_bridge.convert(MPP, NAME)
+        except BaseException as exc:  # what the request thread was told, whatever it was
+            failed.append(exc)
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    started: list[int] = []
+    try:
+        seen = _converting(java)
+        started = [seen["pid"], *children(java, wait=True)]
+        began = time.monotonic()
+        mpp_bridge.stop()
+        took = time.monotonic() - began
+        worker.join(timeout=10)
+        outlived = [pid for pid in started if not _gone(pid)]
+    finally:
+        for pid in started:
+            if _running(pid):
+                os.kill(pid, signal.SIGKILL)
+    assert took < 5, took  # STOP_WAIT_S is 10: a stop() that waited on the pipes sat it out
+    assert not worker.is_alive() and len(failed) == 1 and isinstance(failed[0], BridgeError)
+    assert outlived == [], "the wrapper's JVM outlived stop()"
+    assert not Path(seen["argv"][-2]).parent.exists() and machine.left() == []
+
+
+def _cut_the_first_removal_short(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Make the FIRST removal of a folder stop part-way with Ctrl+C — it deletes one file of the
+    folder, then raises KeyboardInterrupt — and every later one the real removal. Returns the
+    folder whose removal was cut short."""
+    real_rmtree = shutil.rmtree
+    cut: list[str] = []
+
+    def cut_short(path: str, *args: Any, **kwargs: Any) -> None:
+        if not cut:
+            cut.append(str(path))
+            next(p for p in sorted(Path(path).rglob("*")) if p.is_file()).unlink()
+            raise KeyboardInterrupt
+        real_rmtree(path, *args, **kwargs)
+
+    # ``TemporaryDirectory`` reaches ``rmtree`` through ``shutil`` on some Pythons and through an
+    # alias of its own, bound at import, on others (Debian's 3.11 and 3.12)
+    monkeypatch.setattr(shutil, "rmtree", cut_short)
+    monkeypatch.setattr(tempfile, "_rmtree", cut_short, raising=False)
+    return cut
+
+
+@fake_jvm
+def test_a_conversions_removal_a_ctrl_c_cuts_short_is_finished_before_it_goes_on(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stage-A re-check (AV-01): ``TemporaryDirectory`` gives up its own safety net when its
+    clean-up STARTS, so a Ctrl+C that lands part-way through removing the private folder left the
+    rest of it — the schedule's copy — on disk. Now the removal is finished first; then the
+    interruption goes on."""
+    java, _home = machine.ready(monkeypatch)
+    cut = _cut_the_first_removal_short(monkeypatch)
+    with pytest.raises(KeyboardInterrupt):
+        mpp_bridge.convert(MPP, NAME)
+    (seen,) = conversions(java)
+    assert cut == [str(Path(seen["argv"][-2]).parent)]
+    assert machine.left() == []
+
+
+def test_stop_finishes_a_removal_an_interruption_cuts_short(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stranded = machine.systmp / "lodestar-mpp-stuck000"
+    stranded.mkdir()
+    for n in range(3):
+        (stranded / f"part{n}.dat").write_bytes(MPP)
+    mpp_bridge._LIVE[str(stranded)] = None  # a conversion whose thread never comes back
+    monkeypatch.setattr(mpp_bridge, "STOP_WAIT_S", 0.2)
+    cut = _cut_the_first_removal_short(monkeypatch)
+    with pytest.raises(KeyboardInterrupt):
+        mpp_bridge.stop()
+    assert cut == [str(stranded)] and not os.path.lexists(stranded)
+
+
+def test_the_sweep_finishes_a_removal_an_interruption_cuts_short(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """At LODESTAR's start the sweep runs before any signal is LODESTAR's own: a Ctrl+C then is
+    the operator's to give, and it is honoured — once the folder under removal is gone."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(mpp_bridge, "_LIVE", {})
+    old = tmp_path / "lodestar-mpp-old_0042"
+    old.mkdir()
+    for n in range(3):
+        (old / f"part{n}.dat").write_bytes(MPP)
+    cut = _cut_the_first_removal_short(monkeypatch)
+    with pytest.raises(KeyboardInterrupt):
+        mpp_bridge.sweep(now=time.time() + 86400)
+    assert cut == [str(old)] and not os.path.lexists(old)
 
 
 # ── what a failure says ──────────────────────────────────────────────────────────────────────
@@ -2386,6 +2829,7 @@ def test_the_module_is_python_3_10_and_imports_only_these_standard_modules() -> 
         "collections.abc",
         "contextlib",
         "dataclasses",
+        "errno",  # the stage-A re-check (AV-02): "no ACL" told from "cannot read the ACL"
         "grp",  # POSIX only, imported where it is used: is a group the owner's own?
         "os",
         "pathlib",
@@ -2393,7 +2837,9 @@ def test_the_module_is_python_3_10_and_imports_only_these_standard_modules() -> 
         "re",
         "schedule_forensics.reports.schedule_read",  # LODESTAR's own reader, for its size cap
         "shutil",
+        "signal",  # the stage-A re-check (AV-08): the converter's whole process group is killed
         "stat",  # the owner and mode bits of what would be run
+        "struct",  # the stage-A re-check (AV-02): a POSIX ACL's entries, as the kernel keeps them
         "subprocess",
         "tempfile",
         "threading",  # the table of live conversions stop() ends

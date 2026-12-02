@@ -9,9 +9,11 @@ The one thing it ever puts on disk is a native ``.mpp`` being converted, in a pr
 (:mod:`schedule_forensics.lodestar.mpp_bridge`). So stopping is also this module's work: a
 termination signal (SIGTERM; SIGHUP when the terminal closes; Ctrl+Break on Windows) ends
 LODESTAR the way Ctrl+C does, and on every way out a conversion still running is stopped — its
-converter killed, its folder removed — BEFORE the server closes. A LODESTAR killed outright
-(SIGKILL, a closed Windows console) runs no code at all: the folder it leaves is swept at the
-next start, and at the next conversion.
+converter killed with every process it started, its folder removed — BEFORE the server closes.
+Once the clean-up has begun (the first signal of any kind, or Quit) every further signal is
+muted until it has finished, so a second Ctrl+C cannot leave the schedule's copy half-removed.
+A LODESTAR killed outright (SIGKILL, a closed Windows console) runs no code at all: the folder
+it leaves is swept at the next start, and at the next conversion.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
+import threading
 import webbrowser
 from collections.abc import Callable
 from typing import Any
@@ -74,24 +77,31 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-#: The signals that end LODESTAR the way Ctrl+C does: SIGTERM (a supervisor, ``kill``), SIGHUP
-#: (POSIX: the terminal it runs in was closed), SIGBREAK (Windows: Ctrl+Break). A name this
-#: platform lacks is skipped.
-_STOP_SIGNALS = ("SIGTERM", "SIGHUP", "SIGBREAK")
+#: The signals that end LODESTAR the way Ctrl+C does: SIGINT (Ctrl+C itself), SIGTERM (a
+#: supervisor, ``kill``), SIGHUP (POSIX: the terminal it runs in was closed), SIGBREAK (Windows:
+#: Ctrl+Break). A name this platform lacks is skipped.
+_STOP_SIGNALS = ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK")
 
 
-def _stop_on_signals() -> Callable[[], None]:
+def _stop_on_signals(cleaning_up: threading.Event | None = None) -> Callable[[], None]:
     """Make each of :data:`_STOP_SIGNALS` raise ``KeyboardInterrupt`` in the main thread — the one
     way out that runs ``main()``'s clean-up — instead of killing LODESTAR where it stands, which
     left a converter running and the schedule's private folder on disk (measured, LODESTAR 2.4).
-    A signal already ignored stays ignored (``nohup``), one already handled stays handled. The
-    first signal mutes the rest, so a second one cannot cut the clean-up short. Returns what puts
-    every signal back."""
+    A signal already ignored stays ignored (``nohup``; a shell's background job ignores SIGINT),
+    and one already handled by someone else stays handled; SIGINT at Python's own default is
+    taken. Only the FIRST signal, of any kind, raises: it sets ``cleaning_up`` — as ``main()``
+    does when Quit starts the clean-up — and while that is set every signal is a no-op, so a
+    second Ctrl+C, or a SIGTERM after one, cannot cut the clean-up short and leave the schedule's
+    copy half-removed (measured, the stage-A re-check). The hook mutes them itself: SIG_IGN would
+    print "Signal N ignored due to race condition" when two arrive together (measured). Returns
+    what puts every signal back."""
+    stopping = threading.Event() if cleaning_up is None else cleaning_up
     taken: dict[int, Any] = {}
 
     def stop(_signum: int, _frame: object) -> None:
-        for number in taken:
-            signal.signal(number, signal.SIG_IGN)
+        if stopping.is_set():  # the clean-up is under way: nothing may cut it short
+            return
+        stopping.set()
         raise KeyboardInterrupt
 
     for name in _STOP_SIGNALS:
@@ -99,7 +109,8 @@ def _stop_on_signals() -> Callable[[], None]:
         if number is None:
             continue
         try:
-            if signal.getsignal(number) is signal.SIG_DFL:
+            current = signal.getsignal(number)
+            if current is signal.SIG_DFL or current is signal.default_int_handler:
                 taken[number] = signal.signal(number, stop)
         except (OSError, ValueError):  # not the main thread, or not a signal this platform takes
             continue
@@ -133,12 +144,15 @@ def main(argv: list[str] | None = None) -> int:
         # the browser opens on the LAUNCH page (ADR-0541), the studio's front door; the banner
         # names the Timeline page, the address that stays useful once the browser is open
         webbrowser.open(f"http://127.0.0.1:{server.server_port}/launch")
-    restore = _stop_on_signals()
+    cleaning_up = threading.Event()
+    restore = _stop_on_signals(cleaning_up)
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
         pass
     finally:
+        # Quit gets here with no signal: from here on, none may cut the clean-up short either
+        cleaning_up.set()
         # A conversion still running is ended here — its converter killed, its folder removed:
         # the request threads are daemons that server_close() does not wait for (measured), so a
         # conversion left to its thread would outlive LODESTAR, folder and converter both. It
