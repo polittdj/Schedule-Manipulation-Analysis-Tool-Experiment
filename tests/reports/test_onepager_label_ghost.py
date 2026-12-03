@@ -173,7 +173,9 @@ def test_review_f1_the_cdr_leaves_its_ghosts_side_when_the_name_column_is_wide()
     assert cdr.label_x == pytest.approx(cdr.x0 - cdr.ms / 2)  # it starts where the diamond does
 
 
-def test_review_f2_short_one_stands_beside_its_own_diamond_on_its_own_row() -> None:
+def test_review_f2_short_one_stands_beside_its_own_diamond_on_its_own_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     lay = _ghostcross()
     p = _named(lay, "Short one")
     ghost, now = _tips(p.ghost_x0, p.ghost_ms), _tips(p.x0, p.ms)
@@ -198,7 +200,20 @@ def test_review_f2_short_one_stands_beside_its_own_diamond_on_its_own_row() -> N
     # is held to the chart's edge UNDER THE BAR (it started at the ghost's left end)
     e = _named(lay, " E")
     assert e.ghost_x0 < e.x0 - 50 and e.lines and _box(e)[0] > e.ghost_x0 + 30
-    assert _box(e)[1] == pytest.approx(lay.x1 - 1)
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the pin was "its right
+    # end is the chart's edge" (``_box(e)[1] == lay.x1 - 1``): the ONE-string label, 605.75 pt
+    # wide from a bar that begins at 226.61, overran the chart (821) and was held back to it.
+    # The two dates are now runs INSIDE the bar's two ends, the label is the 70-character name
+    # alone — 472.78 pt — and it fits from the bar's own left end (226.61 + 472.78 = 699.39):
+    # it begins UNDER THE BAR, exactly at its left end, and is not held by the chart at all.
+    assert _box(e)[0] == pytest.approx(e.x0) and _box(e)[1] < lay.x1 - 1
+    assert (e.start_inside, e.finish_inside) == (True, True)
+    assert (e.start_label, e.finish_label) == ("3/1/27", "12/20/27")
+    with monkeypatch.context() as off:  # the switch off: 2.2's label, held to the chart's edge
+        off.setattr(op, "DATE_RUNS", False)
+        was = _named(_ghostcross(), " E")
+    assert was.lines and _box(was)[0] > was.ghost_x0 + 30
+    assert _box(was)[1] == pytest.approx(lay.x1 - 1)
 
 
 def _label_rows(lay: Any) -> dict[tuple[int, int], list[str]]:
@@ -212,10 +227,39 @@ def _label_rows(lay: Any) -> dict[tuple[int, int], list[str]]:
     return out
 
 
-@pytest.mark.parametrize("slide", ["ghostcross", "timeline-031", "timeline-081", "compare-008"])
-def test_review_f2_a_row_that_holds_a_label_holds_no_shape(slide: str) -> None:
+#: A population slide named ``<slide>@2.2`` is laid out with ``reports.onepager.DATE_RUNS`` OFF
+#: (LODESTAR 2.4, D1): the witnesses these tests named for 2.2's one-string labels, kept as the
+#: witnesses of the switch-off layout. A bare name is the slide with the dates at the bar.
+AS_2_2 = "@2.2"
+
+
+@pytest.mark.parametrize(
+    "slide",
+    [
+        "ghostcross",
+        "timeline-267",
+        "compare-001",
+        "compare-013",
+        "timeline-031@2.2",
+        "timeline-081@2.2",
+        "compare-008@2.2",
+    ],
+)
+def test_review_f2_a_row_that_holds_a_label_holds_no_shape(
+    monkeypatch: pytest.MonkeyPatch, slide: str
+) -> None:
     """The two Timeline slides and the first Compare slide of the seeded population on which a
-    label shared its row with another item's shape, and the reviewer's probe."""
+    label shared its row with another item's shape, and the reviewer's probe.
+
+    WITNESSES MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): a bar's label is
+    its name alone now, and timeline-031 and timeline-081 set no label on rows of their own any
+    more, and nothing wants the row of compare-008's one. With the dates at the bar the
+    witnesses are the slides on which the OLD first-fit still packs a shape onto a label's row
+    (the mutation below names it there): timeline-267 — the one Timeline slide of the 324 —
+    compare-001 and compare-013. The three slides as they were pinned are kept on the
+    switch-off layout (``@2.2``)."""
+    slide, _, as_2_2 = slide.partition("@")
+    monkeypatch.setattr(op, "DATE_RUNS", not as_2_2)
     if slide == "ghostcross":
         lay = _ghostcross()
     else:
@@ -564,10 +608,29 @@ def _population_slide(slide: str) -> Any:
 # slide the old first-fit alone is no longer a fault the oracle can see (the test after this one
 # pins that, and that the two old rules TOGETHER are named there again). compare-013, rows 31
 # pt apart, takes its place: 94 of the 95 population slides that named the old rule still do.
-@pytest.mark.parametrize("slide", ["timeline-081", "compare-008", "compare-013"])
+#
+# WITNESSES MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): a bar's label is
+# its name alone, fewer labels take rows of their own, and timeline-081 (none left) and
+# compare-008 (one left, on a row nothing else is packed onto) no longer name the old rule.
+# With the dates at the bar it is named on 98 of the 648 population slides — ONE of them a
+# Timeline, timeline-267 — and on compare-001 and, still, compare-013. The three witnesses as
+# they were pinned are kept on the switch-off layout (``@2.2``).
+@pytest.mark.parametrize(
+    "slide",
+    [
+        "timeline-267",
+        "compare-001",
+        "compare-013",
+        "timeline-081@2.2",
+        "compare-008@2.2",
+        "compare-013@2.2",
+    ],
+)
 def test_mutation_label_rows_not_remembered_are_named_by_the_oracle(
     monkeypatch: pytest.MonkeyPatch, slide: str
 ) -> None:
+    slide, _, as_2_2 = slide.partition("@")
+    monkeypatch.setattr(op, "DATE_RUNS", not as_2_2)
     monkeypatch.setattr(op, "take_row", _first_fit)
     monkeypatch.setattr(oc, "take_row", _first_fit)
     found = by_kind(faults(_population_slide(slide)))
@@ -580,7 +643,17 @@ def test_mutation_on_roomy_rows_the_old_first_fit_is_named_with_the_label_a_pitc
     """timeline-031, rows 67 pt apart: a shape packed onto a label's row is at that label's
     height only when the label stands on the row — a row PITCH under its shape, as it did. Just
     under its own shape's row it is 20 pt clear of the shape below (the rows are still reserved:
-    the packing did not change, ADR-0545's ruling of 2026-12-01)."""
+    the packing did not change, ADR-0545's ruling of 2026-12-01).
+
+    SCOPED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): timeline-031 is this
+    witness on the SWITCH-OFF layout only (``DATE_RUNS`` off, set below). With the dates at the
+    bar its labels are names alone, none needs rows of its own (and its rows are 57.5 pt
+    apart), and no slide of the population takes its place: of the 57 Timeline slides that
+    still set such a label, the old first-fit is named on one (timeline-267, rows 28.75 pt
+    apart, by itself — the mutation above), and on none of the sixteen roomiest does a pitch
+    under add ``label_row_shared`` to ``label_far_under_shape``. So with the switch on the two
+    old rules are held one each (the two mutation twins above), not together."""
+    monkeypatch.setattr(op, "DATE_RUNS", False)
     monkeypatch.setattr(op, "take_row", _first_fit)
     lay = _population_slide("timeline-031")
     assert lay.row_h > 60 and faults(lay) == []
@@ -616,21 +689,56 @@ def _nominal(ms_w: float, row_h: float, label_pt: float) -> float:
     return ms_w / 2
 
 
+#: The bar's name in the two families below with the dates at the bar (D1c, 2026-12-02): a name
+#: that stands beyond its outside date keeps AIR beyond itself — what the date's ink lacks of
+#: its cell in Helvetica, less what the name's own ink lacks (``reports.onepager.name_air``) —
+#: and a family whose next diamond is packed 4 pt off a name with air does not show a diamond
+#: drawn 1.2 pt wider than packed. This name's own ink lacks MORE than its date's (l, i, f, t
+#: are 0.222 / 0.278 em in Helvetica, 0.25 - 0.35 in IBM Plex Sans): its air is 0.0, and the
+#: next diamond is packed exactly 4 pt off it, as the class needs.
+NO_AIR_NAME = "lift tilt lift tilt"
+
+
 def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_by_the_oracle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """WITNESS MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar). The witness was
+    population slide compare-215, by a fraction of a point (as timeline-233 once was for the
+    twin below). With a bar's dates drawn at its ends its label is its name alone, every row
+    packs a little differently, and NO slide of the 324 shows the mutation any more. So this
+    witness is BUILT as the Timeline's is: the family of lists below, as a Compare slide of
+    each list against itself, days 204-228 after the bar's finish (it is day 216, the only one
+    of days 100-519, found by walking them all). compare-215 is kept as the switch-off
+    layout's witness, exactly as it was pinned.
+
+    FAMILY MOVED BY NAME (D1c, 2026-12-02 — the name's air, ``reports.onepager.name_air``):
+    'Before' keeps 1.57 pt of air beyond itself at this slide's 4.2 pt, and NO day of 100-599
+    shows the mutation with it. The bar is now named :data:`NO_AIR_NAME` (air 0.0, so the next
+    diamond is packed exactly 4 pt off the name, as the class needs): days 259-283 (it is day
+    271, the only one of days 100-599, found by walking them all)."""
+    family = range(259, 284)
+    lists = {d: _compared_with_itself(d, NO_AIR_NAME) for d in family}
+    assert [d for d in family if faults(lists[d])] == []
     monkeypatch.setattr(op, "diamond_reserve", _nominal)
     monkeypatch.setattr(oc, "diamond_reserve", _nominal)
+    named = {d: faults(_compared_with_itself(d, NO_AIR_NAME)) for d in family}
+    named = {d: found for d, found in named.items() if found}
+    assert named, "no list of the family names the mutation"
+    for found in named.values():
+        assert [f.kind for f in found] == ["label_not_by_own_shape"]
+        assert f"'{NO_AIR_NAME}'" in found[0].detail
+        assert "from the diamond of item:73" in found[0].detail
+    monkeypatch.setattr(op, "DATE_RUNS", False)
     found = faults(pop.build(pop.compare_cases()[215])[0])
     assert found and {f.kind for f in found} == {"label_not_by_own_shape"}
     assert all("from the diamond of item:" in f.detail for f in found)
 
 
-def _bar_then_milestone(days_after: int) -> list[op.OnePagerItem]:
+def _bar_then_milestone(days_after: int, name: str = "Before") -> list[op.OnePagerItem]:
     """One swimlane of 5.8-pt rows (72 bars that each need a row) and, past them, a bar
-    labelled to its right with a milestone ``days_after`` its finish — on a timescale of ten
-    years, so a day is a quarter of a point and the milestone can be set anywhere after the
-    label to that precision."""
+    (``name``) labelled to its right with a milestone ``days_after`` its finish — on a
+    timescale of ten years, so a day is a quarter of a point and the milestone can be set
+    anywhere after the label to that precision."""
 
     def day(n: int) -> dt.date:
         return D(2027, 1, 4) + dt.timedelta(days=n)
@@ -638,15 +746,34 @@ def _bar_then_milestone(days_after: int) -> list[op.OnePagerItem]:
     rows = [
         op.OnePagerItem("Lane", f"Row {k:03d}", day(k % 3), day(1400), k + 2) for k in range(72)
     ]
-    rows.append(op.OnePagerItem("Lane", "Before", day(1800), day(2000), 900))
+    rows.append(op.OnePagerItem("Lane", name, day(1800), day(2000), 900))
     late = day(2000 + days_after)
     rows.append(op.OnePagerItem("Lane", "Milestone", late, late, 901))
     rows.append(op.OnePagerItem("Lane", "End", day(3600), day(3600), 902))
     return op.keyed(rows)
 
 
+def _compared_with_itself(days_after: int, name: str = "Before") -> Any:
+    """:func:`_bar_then_milestone` as a Compare slide: the list as PRIOR and as CURRENT (every
+    row unchanged, so the slide is the Timeline's rows in the Compare slide's narrower chart)."""
+    items = tuple(_bar_then_milestone(days_after, name))
+    doc = oc.compare_onepager_docs(
+        op.OnePagerDoc("prior.xlsx", "S", items, (), ()),
+        op.OnePagerDoc("current.xlsx", "S", items, (), ()),
+    )
+    return oc.build_compare_layout(doc, D(2027, 3, 1), "T")
+
+
+@pytest.mark.parametrize(
+    ("date_runs", "family", "name", "label"),
+    [
+        (True, range(219, 244), NO_AIR_NAME, f"'{NO_AIR_NAME}'"),
+        (False, range(255, 280), "Before", "'Before ("),
+    ],
+    ids=["dates-at-the-bar", "switch-off"],
+)
 def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_too(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, date_runs: bool, family: range, name: str, label: str
 ) -> None:
     """RE-DERIVED ON PURPOSE (ADR-0545, review of 2026-12-01, V2's F5). This twin was pinned to
     population slide timeline-233, the ONE Timeline slide of 324 that showed it — by a tenth of
@@ -657,15 +784,31 @@ def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_
     and the witness is now BUILT instead of found: a family of lists that walks a milestone
     past a label a quarter of a point at a time, so the window cannot be stepped over. Without
     the mutation no list of the family has a fault; with it the oracle names the label that
-    stands nearer the milestone than its own bar."""
-    family = range(255, 280)
+    stands nearer the milestone than its own bar.
+
+    FAMILY MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the family was
+    days 255-279 after the bar's finish. The bar now draws its finish date beside it and then
+    its NAME — a shorter run than the one-string label — so the quarter-point window in which
+    the mutation shows lies earlier: days 172-196 (25 lists as before; it is day 184, the only
+    one of days 150-519, found by walking them all). The label the oracle names is the name,
+    ``'Before'``, nearer the diamond than the finish date it stands beside. Days 255-279 are
+    kept as the switch-off layout's family (second case).
+
+    FAMILY MOVED BY NAME AGAIN (D1c, 2026-12-02 — the name's air): with 'Before''s 1.57 pt of
+    air no day of 100-599 shows the mutation; the bar is :data:`NO_AIR_NAME` (air 0.0) and the
+    family days 219-243 (it is day 231, the only one of days 100-599)."""
+    monkeypatch.setattr(op, "DATE_RUNS", date_runs)
     today = D(2027, 3, 1)
-    clean = [d for d in family if faults(op.build_layout(_bar_then_milestone(d), today, "T"))]
+
+    def built(days_after: int) -> Any:
+        return op.build_layout(_bar_then_milestone(days_after, name), today, "T")
+
+    clean = [d for d in family if faults(built(d))]
     assert clean == []
     monkeypatch.setattr(op, "diamond_reserve", _nominal)
-    named = {d: faults(op.build_layout(_bar_then_milestone(d), today, "T")) for d in family}
+    named = {d: faults(built(d)) for d in family}
     named = {d: found for d, found in named.items() if found}
     assert named, "no list of the family names the mutation"
     for found in named.values():
         assert [f.kind for f in found] == ["label_not_by_own_shape"]
-        assert "'Before (" in found[0].detail and "from the diamond of item:73" in found[0].detail
+        assert label in found[0].detail and "from the diamond of item:73" in found[0].detail

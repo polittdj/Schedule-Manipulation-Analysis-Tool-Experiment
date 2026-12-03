@@ -115,6 +115,9 @@ from schedule_forensics.reports.onepager import (
     Window,
     _window_notes,
     complete_legend,
+    date_fields,
+    date_runs_on,
+    date_spans,
     diamond_half,
     diamond_reserve,
     fit_header,
@@ -134,6 +137,7 @@ from schedule_forensics.reports.onepager import (
     overlaps,
     place_label,
     place_legend,
+    place_runs,
     plot_window,
     risk_label,
     risk_prob,
@@ -1169,6 +1173,24 @@ class PlacedCompare:
     uid: str = ""
     prior_name: str = ""
     prior_lane: str = ""
+    #: LODESTAR 2.4 (:data:`~.onepager.DATE_RUNS`, :data:`~.onepager.ADDED_2_4`) — the two DATE
+    #: RUNS of the row's CURRENT bar, exactly as :class:`~.onepager.Placed` carries them: the
+    #: current start date at the bar's left end, the current finish date at its right end, each
+    #: beside the bar or inside it, never beside or across the PRIOR ghost or the move's
+    #: connector; ``label`` is then the name alone, and the ``delta`` run and the tag follow it.
+    #: A REMOVED row's only shape is its ghost: its (prior) dates stand beside that. The
+    #: defaults draw nothing — a milestone, a risk, and a bar with no place for a date (drawn as
+    #: 2.2 drew it: ``label`` carries both dates).
+    start_label: str = ""
+    start_x: float | None = None
+    start_anchor: str = ""
+    start_inside: bool = False
+    finish_label: str = ""
+    finish_x: float | None = None
+    finish_anchor: str = ""
+    finish_inside: bool = False
+    start_w: float = 0.0
+    finish_w: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -1246,6 +1268,9 @@ class CompareLayout:
     #: the sentence saying the legend left out the swimlane colour chips so that more rows fit
     #: (:func:`~.onepager.legend_chips_note`) — also among ``notes``; ``""`` when it has them
     legend_note: str = ""
+    #: LODESTAR 2.4 — as :class:`~.onepager.Layout`: whether the slide was laid out with its
+    #: dates at the bar (:data:`~.onepager.DATE_RUNS`, :data:`~.onepager.ADDED_2_4_SLIDE`)
+    date_runs: bool = False
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -1256,15 +1281,24 @@ def _next_month(d: dt.date) -> dt.date:
     return dt.date(d.year + 1, 1, 1) if d.month == 12 else dt.date(d.year, d.month + 1, 1)
 
 
+def _shown_dates(r: CompareRow) -> tuple[dt.date | None, dt.date | None]:
+    """``(start, finish)`` as a row's label states them: the CURRENT dates — the PRIOR ones for
+    a row with no current side (REMOVED, a duplicate name's prior copy)."""
+    start, finish = r.current_start, r.current_finish
+    if finish is None:
+        start, finish = r.prior_start, r.prior_finish
+    return start or finish, finish
+
+
 def _label_for(r: CompareRow) -> tuple[str, str, str]:
     """``(label, delta text, badge)`` — the name and the CURRENT dates, both of them for an
     activity (the prior's for a removed row; :func:`~.onepager.slide_label`), and a NEW /
     REMOVED / DUPLICATE tag. The delta text — the signed calendar-day move of a moved finish, a
     start-only move spelled out — is BLANK unless :data:`LABEL_VARIANCE`: the variance is written
-    in the CHANGE SUMMARY (ADR-0545, D3)."""
-    start, finish = r.current_start, r.current_finish
-    if finish is None:
-        start, finish = r.prior_start, r.prior_finish
+    in the CHANGE SUMMARY (ADR-0545, D3). (A bar that draws its two dates at its own ends —
+    :func:`~.onepager.place_runs` — is labelled with its name alone: the pack asks
+    :func:`~.onepager.slide_label` for that.)"""
+    start, finish = _shown_dates(r)
     label = slide_label(r.name, start or finish, finish) if finish else r.name
     delta = ""
     badge = ""
@@ -1534,7 +1568,9 @@ def build_compare_layout(
             lane_rows: list[CompareRow], label_pt: float, row_h: float, x0: float
         ) -> tuple[list[_Packed], int]:
             """First-fit rows over each item's FULL extent — ghost, solid shape, check, arrow,
-            label and tag; the label goes where :func:`~.onepager.place_label` puts it."""
+            label and tag, and a bar's two date runs; the label goes where
+            :func:`~.onepager.place_label` puts it, a bar's dates and name where
+            :func:`~.onepager.place_runs` does."""
             out: list[_Packed] = []
             row_end: list[float] = []
             label_rows: set[int] = set()
@@ -1614,21 +1650,60 @@ def build_compare_layout(
                 no_other = r.prior_start is None or (
                     window is not None and ghost is None and arrow_ends is None
                 )
-                spot = place_label(
-                    label,
-                    left,
-                    right,
-                    bar,
-                    (x0, x1),
-                    label_pt,
-                    extra_w=extra_w,
-                    tag_w=bw,
-                    done_r=done_r if done else 0.0,
-                    inside_first=bar is not None and no_other and not done and bar_h >= label_pt,
-                    own=own,
-                    gap=gap,
-                    shaft=shaft,
-                )
+                check_r = done_r if done else 0.0
+                inside_first = bar is not None and no_other and not done and bar_h >= label_pt
+                # DATES AT THE BAR (DATE_RUNS): the CURRENT bar's two dates stand at its two
+                # ends and the label is the name alone — the delta run and the tag still follow
+                # the name. A row with NO current side (REMOVED, a duplicate name's prior copy)
+                # has one shape, its ghost: its dates, the prior ones its label states, stand
+                # beside that (nothing is set inside an outline)
+                at, solid = bar, True
+                if at is None and r.current_finish is None and ghost is not None:
+                    at, solid = (ghost, False) if ghost[0] != ghost[1] else (None, True)
+                starts, ends = _shown_dates(r)
+                spot: LabelSpot | None = None
+                if at is not None and starts is not None and ends is not None:
+                    name = slide_label(r.name, starts, ends, runs=True)
+                    spot = place_runs(
+                        name,
+                        mdy(starts),
+                        mdy(ends),
+                        at,
+                        (x0, x1),
+                        label_pt,
+                        solid=solid,
+                        left=left,
+                        right=right,
+                        extra_w=extra_w,
+                        tag_w=bw,
+                        done_r=check_r,
+                        inside_first=inside_first,
+                        gap=gap,
+                        shaft=shaft,
+                    )
+                    if spot is not None:
+                        label = name
+                # ... every other row ONE label, as 2.2 drew it: a milestone, a risk, a bar
+                # with no place for a date, a row whose current side is beyond a date window's
+                # edge — and every bar with the switch off. A BAR whose dates have no place
+                # keeps that label beside it, never inside it (the operator's ruling 5)
+                if spot is None:
+                    spot = place_label(
+                        label,
+                        left,
+                        right,
+                        bar,
+                        (x0, x1),
+                        label_pt,
+                        extra_w=extra_w,
+                        tag_w=bw,
+                        done_r=check_r,
+                        inside_first=inside_first,
+                        own=own,
+                        gap=gap,
+                        shaft=shaft,
+                        inside=not (date_runs_on() and bar is not None),
+                    )
                 row = take_row(row_end, label_rows, spot, label_pt, row_h)
                 out.append(_Packed(r, row, cur, ghost, spot, label, delta, badge, bw, done_r))
             return out, len(row_end)
@@ -1786,6 +1861,7 @@ def build_compare_layout(
                         uid="" if risky else r.uid,
                         prior_name="" if risky else r.prior_name,
                         prior_lane="" if risky else r.prior_lane,
+                        **date_fields(spot),
                     )
                 )
             lane = lane_key(sc.lane_names[li])
@@ -1827,6 +1903,8 @@ def build_compare_layout(
             if p.badge:
                 tall = 0.7 * label_pt
                 boxes.append((p.badge_x, p.badge_x + p.badge_w, p.y - tall, p.y + tall))
+            # a bar's two date runs: each a one-line text on the bar's own row
+            boxes += [label_box("start", a, b - a, p.y, 1, label_pt) for a, b in date_spans(p)]
         gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
         link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
         entries = [*sc.head, *link_entry, *sc.chips]
@@ -1886,6 +1964,7 @@ def build_compare_layout(
             today_gaps=gaps,
             left_off=gone,
             legend_note=legend_note,
+            date_runs=date_runs_on(),
         )
 
     # the whole list when the slide holds it; else the legend's swimlane chips give way before
@@ -1917,9 +1996,10 @@ def _compare_logic(
     with a current shape and current dates — its edges (a milestone's centre ± half its OWN
     diamond) at its centre line — and one obstacle per row: the extent of everything its shape
     layer paints (the current shape, the prior GHOST in full and the move arrow between them)
-    and of every name it carries (the label with its run, and the NEW / REMOVED / DUPLICATE
-    NAME tag), which a vertical leg passes BEHIND. A label on rows of its own (ADR-0545) is a
-    name on THOSE rows. ``rows`` are the rows the slide draws."""
+    and of every name it carries (the label with its run, the NEW / REMOVED / DUPLICATE NAME
+    tag, and a bar's two date runs — :data:`~.onepager.DATE_RUNS`), which a vertical leg
+    passes BEHIND. A label on rows of its own (ADR-0545) is a name on THOSE rows; the tag and
+    the dates stay on the shape's. ``rows`` are the rows the slide draws."""
     if not links:
         return [], []
     anchors: dict[str, Anchor] = {}
@@ -1947,6 +2027,8 @@ def _compare_logic(
             else (p.label_x, p.label_x + p.label_w)
         )
         tags = ((p.badge_x, p.badge_x + p.badge_w),) if p.badge else ()
+        # a bar's two date runs stand on its own row whichever rows its label takes
+        tags = (*tags, *date_spans(p))
         x0 = min((a for a, _b in spans), default=math.inf)
         x1 = max((b for _a, b in spans), default=-math.inf)
         if p.lines and p.label_y is not None:

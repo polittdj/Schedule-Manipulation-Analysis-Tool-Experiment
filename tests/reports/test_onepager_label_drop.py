@@ -180,8 +180,23 @@ def test_every_label_of_a_slide_drops_by_the_one_amount_and_clears_its_rows_ink(
 
 #: Slides of the seeded population, by name: roomy ones whose labels move, ones with logic links
 #: routed past a moved label, a wrapped label, and three AT CAPACITY (rows left off the slide).
-_MOVING = (("timeline", 33), ("timeline", 193), ("compare", 0), ("compare", 27), ("compare", 245))
+#:
+#: WITNESSES MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar). A bar's label is
+#: its name alone now, so fewer labels need rows of their own: compare-0 (rows 80.5 pt apart)
+#: sets none any more, and on compare-305 the two that remain are no longer pushed onto a
+#: neighbour by the mutation below. compare-47 (rows 104 pt apart, one such label) takes
+#: compare-0's place among the roomy slides, and compare-68 (rows 3.6 pt apart, 26 rows left
+#: off) compare-305's in the pitch-cap mutation. The two old witnesses are KEPT, as what they
+#: are — slides of the switch-off layout (``_AS_2_2``: laid out with ``DATE_RUNS`` off).
+_MOVING = (
+    ("timeline", 33),
+    ("timeline", 193),
+    ("compare", 47),
+    ("compare", 27),
+    ("compare", 245),
+)
 _AT_CAPACITY = (("compare", 68), ("compare", 86), ("compare", 305))
+_AS_2_2 = (("compare", 0),)
 
 
 def _old_and_new(monkeypatch: pytest.MonkeyPatch, kind: str, index: int) -> tuple[Any, Any]:
@@ -193,13 +208,17 @@ def _old_and_new(monkeypatch: pytest.MonkeyPatch, kind: str, index: int) -> tupl
     return old, new
 
 
-@pytest.mark.parametrize(("kind", "index"), [*_MOVING, *_AT_CAPACITY])
+@pytest.mark.parametrize(
+    ("kind", "index", "date_runs"),
+    [*((k, i, True) for k, i in (*_MOVING, *_AT_CAPACITY)), *((k, i, False) for k, i in _AS_2_2)],
+)
 def test_nothing_is_packed_differently(
-    monkeypatch: pytest.MonkeyPatch, kind: str, index: int
+    monkeypatch: pytest.MonkeyPatch, kind: str, index: int, date_runs: bool
 ) -> None:
     """The slide with the label a row pitch under (the rule as it was, in memory) and the slide
     as it is: the SAME rows, sizes, rows left off and logic links — every field but the labels'
     ``label_y`` and the data-date line's gaps about them."""
+    monkeypatch.setattr(op, "DATE_RUNS", date_runs)
     old, new = _old_and_new(monkeypatch, kind, index)
     assert [ln.rows for ln in old.lanes] == [ln.rows for ln in new.lanes]
     assert (old.row_h, old.label_pt, old.bar_h, old.ms) == (
@@ -254,6 +273,9 @@ def test_an_export_restored_is_the_same_slide(kind: str, what: str) -> None:
 def test_the_slides_this_module_names_are_what_it_says() -> None:
     lay = _slide("compare", 245)
     assert lay.row_h == pytest.approx(138.833, abs=1e-3), "the population's largest row pitch"
+    roomy = _slide("compare", 47)  # the witness that took compare-0's place (dates at the bar)
+    assert roomy.row_h == pytest.approx(104.125) and len(_own(roomy)) == 1
+    assert not _own(_slide("compare", 0)), "compare-0 sets no label on rows of its own now"
     assert _slide("timeline", 193).links and _slide("compare", 27).links
     for kind, index in _AT_CAPACITY:
         lay = _slide(kind, index)
@@ -293,6 +315,22 @@ def test_mutation_a_label_pulled_onto_its_rows_shapes_is_named(
 
     monkeypatch.setattr(op, "row_ink", none)
     monkeypatch.setattr(oc, "row_ink", none)
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the Compare witness was
+    # compare-0, which sets no label on rows of its own any more (compare-47 does); and the
+    # classes were the first three — a label pulled into its row now also lands on that row's
+    # DATE RUNS, which the oracle names by the run's own class, ``date_run_on_text``.
+    for kind, index in (("timeline", 33), ("compare", 47)):
+        found = by_kind(faults(_slide(kind, index)))
+        assert found.get("label_row_shared", 0) >= 1, (kind, found)
+        assert set(found) <= {
+            "label_row_shared",
+            "label_on_glyph",
+            "text_on_text",
+            "date_run_on_text",
+        }, found
+    assert by_kind(faults(_slide("timeline", 33))).get("date_run_on_text", 0) >= 1
+    # ... and the two slides as they were pinned, on the switch-off layout: the three classes
+    monkeypatch.setattr(op, "DATE_RUNS", False)
     for kind, index in (("timeline", 33), ("compare", 0)):
         found = by_kind(faults(_slide(kind, index)))
         assert found.get("label_row_shared", 0) >= 1, (kind, found)
@@ -310,6 +348,14 @@ def test_mutation_without_the_pitch_cap_a_label_leaves_its_rows(
 
     monkeypatch.setattr(op, "label_drop", uncapped)
     monkeypatch.setattr(oc, "label_drop", uncapped)
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the witness was
+    # compare-305. Its labels are names alone now; the two still on rows of their own land on
+    # nothing when pushed a row further. compare-68 — at capacity too, rows 3.6 pt apart — is
+    # the witness with the dates at the bar; compare-305 stays the switch-off layout's.
+    found = by_kind(faults(_slide("compare", 68)))
+    assert found, "a label pushed past its own rows is not a fault the oracle sees"
+    assert set(found) & {"label_row_shared", "text_on_text", "label_on_glyph"}, found
+    monkeypatch.setattr(op, "DATE_RUNS", False)
     found = by_kind(faults(_slide("compare", 305)))
     assert found, "a label pushed past its own rows is not a fault the oracle sees"
     assert set(found) & {"label_row_shared", "text_on_text", "label_on_glyph"}, found

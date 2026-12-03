@@ -1151,3 +1151,639 @@ def test_mutation_an_exporter_that_says_only_the_rows_drops_the_legends_note(
     lay = _thirty_four_lanes("timeline")
     assert "ppt/notesSlides/notesSlide1.xml" not in _parts(_deck(lay))
     assert b"/Count 1 >>" in _pdf(lay)
+
+
+# ── a bar's two date runs (LODESTAR 2.4, D1; the operator's ruling of 2026-12-01) ─────────────
+# "The start day for a task should always be to the left and the finish to the right of the bar,
+# or inside the bar extents if necessary": the layout places each run (``start_*`` / ``finish_*``,
+# ``onepager.ADDED_2_4``) and both exporters paint it THERE — and the browser proofs read each
+# run back by the class its painter gives it (``page_space_painters``' role maps).
+
+
+def _dom_texts(lay: Any, classes: dict[str, str]) -> list[dict[str, Any]]:
+    """The oracle's model texts of the label and date-run roles as a browser painter would hand
+    them to ``page_space_painters.dom_scene``: each with the class its painter gives it
+    (``classes``, by role) — a date run ALSO carrying the label's class (a painter styling a run
+    as a label) — and its model box as the measured one."""
+    from reports import page_space_oracle as oracle
+
+    out = []
+    for b in oracle.scene(lay).texts:
+        if b.role not in classes:
+            continue
+        base = b.y1 - oracle.DESCENT * b.pt
+        cls = [classes[b.role]] if b.role == "label" else [classes["label"], classes[b.role]]
+        out.append(
+            {
+                "cls": cls,
+                "group": [],
+                "text": b.text,
+                "x0": b.x0,
+                "x1": b.x1,
+                "y": base,
+                "pt": b.pt,
+                "squeezed": False,
+                "nat": b.x1 - b.x0,
+                "rotated": False,
+                "box": [b.x0, b.y0, b.x1, b.y1],
+                "face": "",
+                "weight": "",
+                "shown": True,
+            }
+        )
+    return out
+
+
+#: The class each browser painter gives a bar's two date runs (and its label), by painter: what
+#: ``page_space_painters`` reads them back by. Stated here, not read off the map under test.
+_DOM_CLASSES = {
+    "LODESTAR_ROLES": {
+        "label": "lss-label",
+        "start-date": "lss-start-date",
+        "finish-date": "lss-finish-date",
+    },
+    "POLARIS_ROLES": {
+        "label": "op-label",
+        "start-date": "op-start-date",
+        "finish-date": "op-finish-date",
+    },
+}
+
+
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+@pytest.mark.parametrize("roles", list(_DOM_CLASSES), ids=["lodestar", "polaris"])
+def test_the_dom_role_maps_read_a_bars_date_runs_by_their_own_classes(
+    kind: str, roles: str
+) -> None:
+    """The five painters' proofs read what each painter drew by ``(role, n)``. A browser
+    painter's date run is read by its OWN class — ``lss-start-date`` / ``lss-finish-date``
+    (LODESTAR), ``op-start-date`` / ``op-finish-date`` (the two Polaris² pages) — listed BEFORE
+    the label's class in the map, so a run that also carries the label's class takes the run's
+    role and its ordinal, never a label's (the oracle stage's finding F3b)."""
+    from reports import page_space_oracle as oracle
+
+    lay = _subject(kind, "operator")
+    texts = _dom_texts(lay, _DOM_CLASSES[roles])
+    # the slide draws runs: two bars or more
+    assert sum(1 for t in texts if len(t["cls"]) == 2) >= 4
+    got = painters.dom_scene(lay, texts, getattr(painters, roles))
+    assert [s for s in got.problems if any(r in s for r in ("label", *oracle.DATE_ROLES))] == []
+    want = {(b.role, b.n) for b in oracle.scene(lay).texts if b.role in _DOM_CLASSES[roles]}
+    assert set(got.placed) == want and {r for r, _n in want} >= set(oracle.DATE_ROLES)
+
+
+# ── the date runs in the two exports ──────────────────────────────────────────────────────────
+
+#: The print palette's label ink, white and black — the three inks a text set INSIDE a bar may
+#: take (G9; G19 adds black, the darkest ink of a light slide, and the print slide is light).
+_LABEL_INK, _WHITE, _DARKEST = "1C2330", "FFFFFF", "000000"
+
+
+def _luminance(hex6: str) -> float:
+    """WCAG 2's relative luminance of an sRGB colour (typed from the definition, not imported)."""
+
+    def channel(c: int) -> float:
+        v = c / 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(int(hex6[i : i + 2], 16)) for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _ratio(a: str, b: str) -> float:
+    """WCAG 2's contrast ratio of two colours, the lighter's over the darker's."""
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def _inside_ink(fill: str) -> str:
+    """G19, as this test reads it: of white, the label ink and black, the one with the HIGHEST
+    contrast ratio against the bar's fill (on a tie the earlier — white first, 2.2's ink)."""
+    best = _WHITE
+    for ink in (_LABEL_INK, _DARKEST):
+        if _ratio(ink, fill) > _ratio(best, fill):
+            best = ink
+    return best
+
+
+def _runs_of(lay: Any) -> list[tuple[Any, str, str, float, str, float, bool]]:
+    """Every date run the layout places, in painter order (the items', start before finish):
+    ``(item, "Start" | "Finish", text, x, anchor, width, inside)``."""
+    out = []
+    for p in lay.items:
+        for which in ("start", "finish"):
+            text = getattr(p, f"{which}_label")
+            if text:
+                out.append(
+                    (
+                        p,
+                        which.capitalize(),
+                        text,
+                        getattr(p, f"{which}_x"),
+                        getattr(p, f"{which}_anchor"),
+                        getattr(p, f"{which}_w"),
+                        getattr(p, f"{which}_inside"),
+                    )
+                )
+    return out
+
+
+def _hue(lay: Any, p: Any) -> str:
+    return pp.LANE_PALETTE[lay.lanes[p.lane].color % len(pp.LANE_PALETTE)]
+
+
+def _deck_runs(data: bytes) -> list[ET.Element]:
+    """The deck's date-run text boxes in slide order."""
+    return [
+        el
+        for el in _slide(data).iter(f"{_P}sp")
+        if _name(el).startswith(("Start date: ", "Finish date: "))
+    ]
+
+
+def _pdf_runs(stream: bytes) -> list[tuple[str, list[bytes]]]:
+    """The PDF's date-run blocks in paint order: ``(mark, the block's operator lines)``."""
+    out = []
+    for chunk in stream.split(b"\n% ")[1:]:
+        head, _, body = chunk.partition(b"\n")
+        name = head.decode("utf-8", "replace")
+        if name.startswith(("Start date: ", "Finish date: ")):
+            out.append((name, [ln for ln in body.split(b"\n") if ln]))
+    return out
+
+
+def _rejoin(mark: str, lines: list[bytes]) -> bytes:
+    """One block of :func:`_pdf_runs` as the stream had it, for :func:`_block` to read."""
+    return b"% " + mark.encode("utf-8") + b"\n" + b"\n".join(lines)
+
+
+def _fill_of(line: bytes) -> str:
+    """The fill colour a PDF text line is set in (its first ``r g b rg``), as hex."""
+    m = re.search(rb"([\d.]+) ([\d.]+) ([\d.]+) rg", line)
+    assert m is not None, line[:80]
+    return "".join(f"{round(float(v) * 255):02X}" for v in m.groups())
+
+
+def _run_problems(lay: Any) -> list[str]:
+    """Where either export does not paint a date run as the layout placed it: in its CELL (the
+    width the layout reserved, ending at its x when it is end-anchored, beginning there when it
+    is start-anchored), centred on its bar's row, at the label's size — OUTSIDE its bar in the
+    label ink, regular, with the label's halo; INSIDE it in G9's contrast ink, bold, no halo.
+    ``[]``: every run of the slide, in order, once."""
+    runs = _runs_of(lay)
+    out: list[str] = []
+    pt = lay.label_pt
+    deck = _deck_runs(_deck(lay))
+    pdf = _pdf_runs(_stream(_pdf(lay)))
+    if len(deck) != len(runs) or len(pdf) != len(runs):
+        return [f"{len(runs)} run(s) placed, {len(deck)} in the deck, {len(pdf)} in the PDF"]
+    for (p, which, text, x, anchor, w, inside), el, (mark, lines) in zip(
+        runs, deck, pdf, strict=True
+    ):
+        who = f"{which} date of {p.name!r}"
+        ink = _inside_ink(_hue(lay, p)) if inside else _LABEL_INK
+        want_x = x - w if anchor == "end" else x
+        # ── the deck: a text box that IS the run's cell ──
+        bx, by, bw, bh = _box(el)
+        rpr = el.find(f".//{_A}rPr")
+        assert rpr is not None
+        fill = rpr.find(f"{_A}solidFill/{_A}srgbClr")
+        said = {
+            "name": _name(el) == f"{which} date: {p.name}",
+            "text": _paras(el) == [text],
+            "cell": (bx, bw) == (_pt(want_x), _pt(w)),
+            "row": by + bh / 2 == _pt(p.y) and bh == _pt(max(lay.row_h, 1.2 * pt)),
+            "size": _size(el) == _pt(pt, 0.006),
+            "align": el.find(f".//{_A}pPr").get("algn") == ("r" if anchor == "end" else "l"),
+            "ink": fill is not None and fill.get("val") == ink,
+            "bold": (rpr.get("b") == "1") == inside,
+            "halo": (rpr.find(f"{_A}effectLst/{_A}glow") is not None) != inside,
+        }
+        out += [f"deck: the {who}: {k}" for k, ok in said.items() if not ok]
+        # ── the PDF: the run's line set from the run's x, on the row's baseline ──
+        shown = [ln for ln in lines if b" Tj" in ln and b" 1 Tr " not in ln]
+        haloed = [ln for ln in lines if b" 1 Tr " in ln]
+        ((got, px, base, size, squeezed),) = _block(_rejoin(mark, lines), mark)
+        face = f"/F{2 if inside else 1} "
+        ends = px + pdf_mod.text_width(text, pt, inside)
+        said = {
+            "name": mark == f"{which} date: {p.name}",
+            "text": got == text and len(shown) == 1,
+            "x": (ends if anchor == "end" else px) == _pt(x, 0.002),
+            "row": base == _pt(p.y + 0.36 * pt),
+            "size": size == _pt(pt) and not squeezed,
+            "ink": _fill_of(shown[0]) == ink,
+            "face": face.encode() in shown[0],
+            "halo": bool(haloed) != inside,
+        }
+        out += [f"pdf: the {who}: {k}" for k, ok in said.items() if not ok]
+    return out
+
+
+@pytest.mark.parametrize("subject", list(SUBJECTS))
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_both_exporters_paint_each_date_run_in_the_cell_the_layout_reserved(
+    kind: str, subject: str
+) -> None:
+    lay = _subject(kind, subject)
+    assert _runs_of(lay), "the subject places date runs"
+    assert _run_problems(lay) == []
+
+
+def test_the_subjects_paint_every_kind_of_date_run() -> None:
+    """Pinned, so the test above keeps exercising each branch: a start and a finish run beside
+    the bar and inside it, on both slides, and an inside run on a hue whose ink is black (G19:
+    the orange, the amber and the teal) as well as one in white."""
+    seen = Counter()
+    for kind in ("compare", "timeline"):
+        for subject in SUBJECTS:
+            lay = _subject(kind, subject)
+            for p, which, _t, _x, anchor, _w, inside in _runs_of(lay):
+                seen[(kind, which, anchor, inside)] += 1
+                seen[("ink", _inside_ink(_hue(lay, p)) if inside else "")] += 1
+    for kind in ("compare", "timeline"):
+        for key in (("Start", "end", False), ("Finish", "start", False)):
+            assert seen[(kind, *key)] >= 2, (kind, key)
+        assert seen[(kind, "Start", "start", True)] + seen[(kind, "Finish", "end", True)] >= 2
+    assert seen[("compare", "Start", "start", True)] and seen[("compare", "Finish", "end", True)]
+    assert seen[("ink", _DARKEST)] >= 1 and seen[("ink", _WHITE)] >= 1
+
+
+def test_an_inside_text_takes_the_highest_contrast_of_three_inks_on_every_hue() -> None:
+    """G19 (LODESTAR 2.4): a text set INSIDE a bar is in whichever of white, the slide's label
+    ink and black has the HIGHEST WCAG 2 contrast ratio against the bar's fill — for every hue of
+    the print palette both exporters share: black on the orange, the amber and the teal, white on
+    the other seven. (2.2 set white on every hue: 3.25:1 on the amber; G9's two inks left the
+    orange at 4.34 and the teal at 4.15.) RENAMED from ``..._higher_contrast_of_the_label_ink_
+    and_white_...`` with G19's third ink."""
+    assert len(pp.LANE_PALETTE) == 10
+    for hue in pp.LANE_PALETTE:
+        assert pp.contrast_ink(hue) == _inside_ink(hue), hue
+    assert {hue for hue in pp.LANE_PALETTE if _inside_ink(hue) == _DARKEST} == {
+        "C55A11",
+        "B8860B",
+        "1F8A8A",
+    }
+    assert {hue for hue in pp.LANE_PALETTE if _inside_ink(hue) == _LABEL_INK} == set()
+    assert _ratio(_DARKEST, "B8860B") == pytest.approx(6.453, abs=0.001)
+    assert _ratio(_DARKEST, "C55A11") == pytest.approx(4.845, abs=0.001)
+    assert _ratio(_DARKEST, "1F8A8A") == pytest.approx(5.061, abs=0.001)
+
+
+def _short_print_hues() -> dict[str, float]:
+    """Every print hue whose inside ink (the exporters' own :func:`pp.contrast_ink`) stays under
+    4.5:1 against it, with that ratio (three decimals) — ``{}``: none."""
+    return {
+        hue: round(_ratio(pp.contrast_ink(hue), hue), 3)
+        for hue in pp.LANE_PALETTE
+        if _ratio(pp.contrast_ink(hue), hue) < 4.5
+    }
+
+
+def test_every_print_hue_reaches_4_5_to_1_with_its_inside_ink() -> None:
+    """G19: "a hue on which no candidate reaches 4.5:1 fails a test by name". The ink the
+    exporters set inside a bar of each print hue reaches 4.5:1 or better — the lowest, white on
+    the brown 8C6D46, 4.78:1 — and a hue that does not is NAMED here with its ratio. REPLACES
+    ``test_two_print_hues_reach_4_5_to_1_with_neither_ink_and_are_named_here`` (the shortfall G9's
+    two inks left, which G19 closes)."""
+    assert _short_print_hues() == {}
+    assert min(_ratio(pp.contrast_ink(hue), hue) for hue in pp.LANE_PALETTE) == pytest.approx(
+        4.783, abs=0.001
+    )
+
+
+def test_mutation_without_black_two_print_hues_fall_short_and_are_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: G9's two inks — the darkest ink taken back to the label ink, in memory. The same
+    check names the two print hues on which neither then reaches 4.5:1, by hue and ratio: the
+    orange C55A11 (white 4.335) and the teal 1F8A8A (white 4.15)."""
+    monkeypatch.setattr(pp, "_DARKEST", pp._INK)
+    assert _short_print_hues() == {"C55A11": 4.335, "1F8A8A": 4.15}
+
+
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_every_date_run_of_the_population_is_painted_once_where_the_layout_put_it(
+    kind: str,
+) -> None:
+    """Every slide of the seeded population (the dates at the bar, both slides): each date run
+    the layout places is in the deck and in the PDF, once, in order, with its text, in its cell
+    (the deck's box; the PDF's line ending at an end-anchored run's x, beginning at a
+    start-anchored one's). 12,158 bars draw runs on the 648 slides (stage D1's count)."""
+    cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
+    held: list[str] = []
+    counted = 0
+    for i in range(len(cases)):
+        lay = _lay(kind, i)
+        runs = _runs_of(lay)
+        counted += len(runs)
+        deck = _deck_runs(_deck(lay))
+        pdf = _pdf_runs(_stream(_pdf(lay)))
+        if len(deck) != len(runs) or len(pdf) != len(runs):
+            held.append(f"{kind}-{i}: {len(runs)} placed, {len(deck)} deck, {len(pdf)} pdf")
+            continue
+        for (p, which, text, x, anchor, w, inside), el, (mark, lines) in zip(
+            runs, deck, pdf, strict=True
+        ):
+            bx, _by, bw, _bh = _box(el)
+            ((got, px, _b, _s, _q),) = _block(_rejoin(mark, lines), mark)
+            ends = px + pdf_mod.text_width(text, lay.label_pt, inside)
+            if (
+                _paras(el) != [text]
+                or (bx, bw) != (_pt(x - w if anchor == "end" else x), _pt(w))
+                or got != text
+                or (ends if anchor == "end" else px) != _pt(x, 0.002)
+            ):
+                held.append(f"{kind}-{i}: the {which} date of {p.name!r}")
+    assert counted == {"timeline": 12_168, "compare": 12_148}[kind], counted
+    assert held == [], f"{len(held)} slide(s) or run(s) not painted as placed, e.g. {held[:5]}"
+
+
+def test_mutation_a_run_set_from_its_x_whatever_its_anchor_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: both exporters begin every run at its x, as if every run were start-anchored —
+    a start date beside its bar would then run INTO the bar. The same check names each such
+    run in both files, and no start-anchored one."""
+    real = pp.date_run_blocks
+
+    def rightward(lay: Any, p: Any) -> Any:
+        return [
+            (which, text, "l", x + (w if align == "r" else 0.0), y, w, h, inside)
+            for which, text, align, x, y, w, h, inside in real(lay, p)
+        ]
+
+    monkeypatch.setattr(pp, "date_run_blocks", rightward)
+    monkeypatch.setattr(pdf_mod, "date_run_blocks", rightward)
+    lay = _subject("timeline", "operator")
+    said = _run_problems(lay)
+    ends = [(p.name, w) for p, w, _t, _x, anchor, _w, _i in _runs_of(lay) if anchor == "end"]
+    assert ends and {f"deck: the {w} date of {n!r}: cell" for n, w in ends} <= set(said)
+    assert {f"pdf: the {w} date of {n!r}: x" for n, w in ends} <= set(said)
+    assert not [line for line in said if "Finish date" in line]  # those are start-anchored here
+
+
+def test_mutation_white_inside_every_bar_is_named_on_the_hues_that_take_black(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: an inside run in white on every hue, as 2.2 set an inside label (3.25:1 on the
+    amber). The same check names exactly the runs inside a bar whose ink is black (G19: the
+    amber, the orange and the teal), in both files. RENAMED from ``..._on_the_amber_hue`` (G9's
+    one non-white hue) with G19."""
+    monkeypatch.setattr(pp, "inside_ink", lambda lay, hue: _WHITE)
+    monkeypatch.setattr(pdf_mod, "inside_ink", lambda lay, hue: _WHITE)
+    lay = _subject("compare", "dense")
+    black = [
+        (p.name, which, _hue(lay, p))
+        for p, which, _t, _x, _a, _w, inside in _runs_of(lay)
+        if inside and _inside_ink(_hue(lay, p)) == _DARKEST
+    ]
+    assert len(black) >= 3 and "B8860B" in {hue for _n, _w, hue in black}
+    want = {f"{f}: the {w} date of {n!r}: ink" for n, w, _h in black for f in ("deck", "pdf")}
+    assert set(_run_problems(lay)) == want
+
+
+def test_mutation_an_inside_run_set_as_an_outside_one_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: a run inside its bar set regular and haloed, as a run beside it is — the face
+    the layout did not reserve for it, and a white halo over the bar's own colour."""
+
+    def outside(real: Any) -> Any:
+        def text(self: Any, *args: Any, **kw: Any) -> None:
+            if str(kw.get("name", "")).startswith(("Start date: ", "Finish date: ")):
+                kw.update(bold=False, glow=True)
+            real(self, *args, **kw)
+
+        return text
+
+    monkeypatch.setattr(pp._Slide, "text", outside(pp._Slide.text))
+    monkeypatch.setattr(pdf_mod._Page, "text", outside(pdf_mod._Page.text))
+    lay = _subject("compare", "long-lanes")
+    inside = [(p.name, w) for p, w, _t, _x, _a, _w, i in _runs_of(lay) if i]
+    assert len(inside) == 3
+    said = set(_run_problems(lay))
+    for name, which in inside:
+        who = f"the {which} date of {name!r}"
+        assert {f"deck: {who}: bold", f"deck: {who}: halo", f"pdf: {who}: halo"} <= said
+        assert f"pdf: {who}: face" in said or f"pdf: {who}: x" in said
+    assert all("date of" in line for line in said)
+
+
+#: Each subject's deck and PDF AS MAIN PAINTED THEM: sha256 (first 16 hex) of the files the
+#: PRISTINE checkout (main @ 78685917, LODESTAR 2.2.1 — before the dates at the bar) writes for
+#: the same population case with this module's ``MARKING`` and ``SOURCE``. An oracle this tree
+#: did not produce: the files were written by main's own code.
+_MAIN_BYTES = {
+    ("compare", "operator"): ("e7978a06febcc5ac", "ddcfcdad2dc61d10"),
+    ("compare", "long-lanes"): ("108ee7264e319f3b", "3812c4595a813828"),
+    ("compare", "dense"): ("d77160f84be258c2", "271710b44bda8d55"),
+    ("compare", "wrapped"): ("46dbf73e211c5af1", "158f645ed7fcf6af"),
+    ("timeline", "operator"): ("a20618fe245f8979", "06b7954adfdb544c"),
+    ("timeline", "long-lanes"): ("1be4a7267506c6ef", "7c2bc643348c9163"),
+    ("timeline", "dense"): ("48d032efe5e8afe4", "323ac8c2c27a7a7d"),
+    ("timeline", "wrapped"): ("4df92f7c5b646a48", "e1496e1f51819c95"),
+}
+
+
+@pytest.mark.parametrize("subject", list(SUBJECTS))
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_with_the_dates_in_the_label_both_exports_are_mains_bytes(
+    kind: str, subject: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """THE SWITCH OFF (``onepager.DATE_RUNS = False``): the layout writes both dates into the
+    label, as 2.2 did, and both exporters write MAIN's bytes — byte for byte. (Proven for the
+    whole seeded population — 648 slides, each as a deck, a deck with its record, a PDF and a
+    PDF with its payload — against the pristine checkout in the build's notes; these sixteen
+    files are its pins.) With the dates at the bar, every one of them differs: the pin can
+    fail."""
+    import hashlib
+
+    cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
+    case = cases[SUBJECTS[subject][0 if kind == "compare" else 1]]
+    for at_the_bar in (False, True):
+        monkeypatch.setattr(op, "DATE_RUNS", at_the_bar)
+        lay = pop.build(case)[0]  # a fresh session: its layout is laid out under the switch
+        got = tuple(hashlib.sha256(f(lay)).hexdigest()[:16] for f in (_deck, _pdf))
+        if at_the_bar:
+            assert _runs_of(lay) and got[0] != _MAIN_BYTES[(kind, subject)][0]
+            assert got[1] != _MAIN_BYTES[(kind, subject)][1]
+        else:
+            assert not _runs_of(lay) and got == _MAIN_BYTES[(kind, subject)]
+
+
+def _iso_from_mdy(text: str) -> str:
+    """A run's ``m/d/yy`` as the ISO date it states (this century's year)."""
+    month, day, year = (int(part) for part in text.split("/"))
+    return dt.date(2000 + year, month, day).isoformat()
+
+
+def _iso_of(lay: Any, p: Any) -> tuple[str, str]:
+    """The ISO dates a bar's two runs state: a Timeline item's own; a compared row's CURRENT
+    ones — its PRIOR ones for a row the slide draws only where it was (REMOVED)."""
+    if isinstance(lay, oc.CompareLayout):
+        if p.current_finish is None:
+            return p.prior_start, p.prior_finish
+        return p.current_start, p.current_finish
+    return p.start, p.finish
+
+
+@pytest.mark.parametrize("subject", ["operator", "dense"])
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_a_bars_record_keeps_both_its_dates_when_they_are_runs(kind: str, subject: str) -> None:
+    """The deck's fallback record (the item shapes' alt text, ADR-0544) is written from the
+    item's DATES, never from its label: a bar whose dates are runs of their own (its label the
+    name alone) still records both, and the deck reads back with them."""
+    from schedule_forensics.reports.pptx_read import read_pptx
+
+    lay = _subject(kind, subject)
+    data = _deck(lay, settings={"page": kind})
+    records = _records(data)
+    dated = [p for p in lay.items if p.start_label]
+    assert dated and all(p.label == p.name for p in dated)
+    for p in dated:
+        start, finish = _iso_of(lay, p)
+        assert (start, finish) == (_iso_from_mdy(p.start_label), _iso_from_mdy(p.finish_label))
+        mine = [r for r in records if r["name"] == p.name and r["key"] == p.key]
+        assert any(r["start"] == start and r["finish"] == finish for r in mine), (p.name, mine)
+    back = read_pptx(data)
+    assert back.problem == "" and len(back.items) == len(records)
+    assert {(r["name"], r["start"], r["finish"]) for r in back.items} >= {
+        (p.name, *_iso_of(lay, p)) for p in dated
+    }
+
+
+def test_mutation_a_record_written_from_the_label_loses_the_dates_and_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION: records that take an item's dates from its LABEL — which, with the dates at
+    the bar, carries none: the same check names the first bar whose record lost them."""
+    real = pp._item_descr
+
+    def from_label(carrying: bool, **fields: Any) -> str:
+        fields.update(start=None, finish=None)
+        return real(carrying, **fields)
+
+    monkeypatch.setattr(pp, "_item_descr", from_label)
+    with pytest.raises(AssertionError, match="Uncrewed Lander Campaign"):
+        test_a_bars_record_keeps_both_its_dates_when_they_are_runs("timeline", "operator")
+
+
+@pytest.mark.parametrize(
+    "kind,switch", [("timeline", "dates-at-the-bar"), ("compare", "switch-off")]
+)
+def test_a_name_inside_its_bar_is_set_in_the_bars_inside_ink(
+    kind: str, switch: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G9 (LODESTAR 2.4): "inside a bar EVERY text is set in that bar's contrast colour" — the
+    item's NAME set inside its bar too, as the browser painters set it (``--bar-ink``): with
+    the dates at the bar G19's ink (black on the amber, the orange and the teal, white on the
+    other hues); with the switch off, white on every hue, as main set it (2.2's 3.25:1 on the
+    amber). Each case holds an inside name on the amber hue — one the rule moves — on its
+    long-swimlane slide."""
+    at_the_bar = switch == "dates-at-the-bar"
+    monkeypatch.setattr(op, "DATE_RUNS", at_the_bar)
+    cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
+    lay = pop.build(cases[SUBJECTS["long-lanes"][0 if kind == "compare" else 1]])[0]
+    names = Counter(p.name for p in lay.items)
+    inside = [p for p in lay.items if p.inside and names[p.name] == 1 and not p.lines]
+    assert "B8860B" in {_hue(lay, p) for p in inside}
+    deck, stream = _deck(lay), _stream(_pdf(lay))
+    for p in inside:
+        want = _inside_ink(_hue(lay, p)) if at_the_bar else _WHITE
+        rpr = _one(deck, f"Label: {p.name}").find(f".//{_A}rPr")
+        assert rpr is not None and rpr.get("b") == "1"
+        fill = rpr.find(f"{_A}solidFill/{_A}srgbClr")
+        assert fill is not None and fill.get("val") == want, (p.name, _hue(lay, p))
+        (lines,) = [lines for mark, lines in _pdf_blocks(stream) if mark == f"Label: {p.name}"]
+        shown = [ln for ln in lines if b" Tj" in ln and b" 1 Tr " not in ln]
+        assert [_fill_of(ln) for ln in shown] == [want], (p.name, _hue(lay, p))
+        assert b"/F2 " in shown[0] and not [ln for ln in lines if b" 1 Tr " in ln]
+
+
+#: The print hues whose inside ink is black (G19), as a pattern an assertion message is matched by.
+_BLACK_HUES = r"'(B8860B|C55A11|1F8A8A)'"
+
+
+def _pdf_blocks(stream: bytes) -> list[tuple[str, list[bytes]]]:
+    """Every marked block of a PDF page's stream: ``(mark, its operator lines)``."""
+    out = []
+    for chunk in stream.split(b"\n% ")[1:]:
+        head, _, body = chunk.partition(b"\n")
+        out.append((head.decode("utf-8", "replace"), [ln for ln in body.split(b"\n") if ln]))
+    return out
+
+
+def test_mutation_white_inside_every_bar_names_the_amber_name_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION, both ways: a name inside its bar left white, as 2.2 set it, with the dates at
+    the bar; and the contrast ink set with the switch OFF (main's slide no longer main's). The
+    same check names a name on a hue whose G19 ink is black each time (the amber, the orange or
+    the teal — with G9's two inks it was the amber alone)."""
+    with monkeypatch.context() as m:
+        m.setattr(pp, "inside_ink", lambda lay, hue: _WHITE)
+        m.setattr(pdf_mod, "inside_ink", lambda lay, hue: _WHITE)
+        with pytest.raises(AssertionError, match=_BLACK_HUES):
+            test_a_name_inside_its_bar_is_set_in_the_bars_inside_ink(
+                "timeline", "dates-at-the-bar", m
+            )
+    with monkeypatch.context() as m:  # the contrast ink whatever the slide's switch (G20 broken)
+        m.setattr(pp, "inside_ink", lambda lay, hue: pp.contrast_ink(hue))
+        m.setattr(pdf_mod, "inside_ink", lambda lay, hue: pp.contrast_ink(hue))
+        with pytest.raises(AssertionError, match=_BLACK_HUES):
+            test_a_name_inside_its_bar_is_set_in_the_bars_inside_ink("compare", "switch-off", m)
+
+
+#: Population slides that set a text inside a bar on a hue whose G19 ink is black with the switch
+#: either way (probed 2026-12-02: the Compare long-swimlane pair, 2 such texts on and 3 off; the
+#: Timeline list 4, 10 and 6 — the Timeline long-swimlane list has none with the switch off).
+_BOTH_WAYS = {"compare": 2, "timeline": 4}
+
+
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_the_exports_take_the_switch_from_the_layout_they_paint(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G20: the switch is the SLIDE's — read from the layout being painted (``date_runs``, set
+    when it was laid out), never from the module's switch at paint time, as the browser painters
+    read it. A slide laid out with the dates at the bar keeps G19's inks inside its bars when the
+    switch is turned off before it is painted; one laid out with the switch off keeps white
+    (main's) when the switch is turned back on. Judged on every text inside a bar of a slide of
+    :data:`_BOTH_WAYS` — names and date runs — in the deck and the PDF."""
+    cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
+    case = cases[_BOTH_WAYS[kind]]
+    for laid_out in (True, False):
+        monkeypatch.setattr(op, "DATE_RUNS", laid_out)
+        lay = pop.build(case)[0]
+        assert lay.date_runs is laid_out
+        monkeypatch.setattr(op, "DATE_RUNS", not laid_out)  # turned the other way to paint
+        inks = _inside_inks(lay)
+        black = {k for k, (hue, _deck_ink, _pdf_ink) in inks.items() if _inside_ink(hue) != _WHITE}
+        assert black, "the slide sets a text inside a bar whose G19 ink is not white"
+        for key, (hue, deck_ink, pdf_ink) in inks.items():
+            want = _inside_ink(hue) if laid_out else _WHITE
+            assert (deck_ink, pdf_ink) == (want, want), (laid_out, key, hue)
+
+
+def _inside_inks(lay: Any) -> dict[str, tuple[str, str, str]]:
+    """Every text the two exports set INSIDE a bar — an item's name (its ``Label: `` box) or a
+    date run — by its box name: ``(the bar's hue, the deck's ink, the PDF's ink)``."""
+    names = Counter(p.name for p in lay.items)
+    want: dict[str, str] = {}
+    for p in lay.items:
+        if names[p.name] != 1:
+            continue
+        if p.inside and not p.lines:
+            want[f"Label: {p.name}"] = _hue(lay, p)
+        for which in ("start", "finish"):
+            if getattr(p, f"{which}_label") and getattr(p, f"{which}_inside"):
+                want[f"{which.capitalize()} date: {p.name}"] = _hue(lay, p)
+    deck, blocks = _deck(lay), dict(_pdf_blocks(_stream(_pdf(lay))))
+    out = {}
+    for key, hue in want.items():
+        rpr = _one(deck, key).find(f".//{_A}rPr")
+        fill = None if rpr is None else rpr.find(f"{_A}solidFill/{_A}srgbClr")
+        shown = [ln for ln in blocks[key] if b" Tj" in ln and b" 1 Tr " not in ln]
+        out[key] = (hue, "" if fill is None else str(fill.get("val")), _fill_of(shown[0]))
+    return out

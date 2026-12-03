@@ -18,6 +18,10 @@ advance extent, its baseline, its size), and the oracle judges THOSE boxes.
   backstop that made a slide fit would be the layout failing where no one looks.
 * **A tag reads in every view.** A DUPLICATE NAME tag (status ``ambiguous``) had no colour rule
   in the sheet: it was painted black on the dark views.
+* **The switch is the whole slide** (flag G20, LODESTAR 2.4): a slide laid out with the dates in
+  its labels (``DATE_RUNS = False``) is painted as main painted it, colour included — no item
+  group carries ``--bar-ink`` and every text inside a bar keeps 2.2's ``--accent-contrast`` in
+  each view and in print; with the switch on, each takes its hue's ``--viz-N-contrast`` (G19).
 
 Every load-bearing check has a ``test_mutation_*`` twin that breaks the product the browser
 runs (the served script or sheet rewritten in the server's asset table, in memory — never on
@@ -308,7 +312,12 @@ def test_mutation_a_painter_that_ignores_the_labels_lines_is_named(browser: Any)
 
 def test_mutation_a_painter_that_ignores_the_labels_own_row_is_named(browser: Any) -> None:
     """MUTATION: the painter centres every label on its SHAPE's row whatever ``label_y`` says —
-    the label the layout set under its shape is named by the baseline the model gives it."""
+    the label the layout set under its shape is named by the baseline the model gives it.
+
+    WITNESS MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): the long-lanes Timeline
+    list set exactly one label on rows of its own while a bar's label carried its two dates; its
+    names now fit beside their bars and it sets none. ``timeline-111`` sets exactly one (the same
+    slide the rows-of-its-own measurement below stands on)."""
     patch = {
         _SLIDE_JS: (
             "function labelY(p) { return p.label_y === null || p.label_y === undefined ? p.y"
@@ -316,7 +325,7 @@ def test_mutation_a_painter_that_ignores_the_labels_own_row_is_named(browser: An
             "function labelY(p) { return p.y; }",
         )
     }
-    case = _case("timeline", "long-lanes")
+    case = pop.timeline_cases()[111]
     with _served(browser, case.today, patch=patch) as (srv, page):
         layout = _open(srv, page, case)
         painted = _measure(page, layout)
@@ -590,6 +599,10 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
     cut = "() => [...document.querySelectorAll('#lsSlide svg text.lss-lane-name')]" + (
         ".map(t => t.textContent).filter(t => t.endsWith('\u2026'))"
     )
+    # MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): the Compare slide's swimlane
+    # names are set at 6.5 pt where 2.2 set them at 6.57 (the rows the dates moved), so the cap
+    # cuts the 90-character name's second line shorter there; the Timeline's cut is unchanged
+    tail = {"timeline": "Flight Software Verificatio\u2026", "compare": "Flight Softwar\u2026"}
     for kind in ("timeline", "compare"):
         case = _case(kind, "long-lanes")
         with _served(browser, case.today) as (srv, page):
@@ -606,11 +619,8 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
         assert set(found) == {"lane_name_cut", "ellipsis"}, found
         assert len(found["lane_name_cut"]) == len(on_slide) == 3, (found, on_slide)
         # by name: the 90-character name, whose tail the cut took
-        assert any(
-            "Cruise Stage 2" in f and "Flight Software Verificatio\u2026" in f
-            for f in found["lane_name_cut"]
-        )
-        assert "Flight Software Verificatio\u2026" in on_slide
+        assert any("Cruise Stage 2" in f and tail[kind] in f for f in found["lane_name_cut"])
+        assert tail[kind] in on_slide
         assert painted.problems == []  # the painter drew exactly what the (broken) layout said
 
 
@@ -683,7 +693,14 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
     reserves no room for it (ADR-0545 moved the variance to the CHANGE SUMMARY), so on the
     operator's own pair every such label is held only by the backstop — the squeeze count names
     exactly the three moved rows — and on the dense pair, without the backstop, the runs lie on
-    the next shapes, on the summary column and across the data-date line."""
+    the next shapes, on the summary column and across the data-date line.
+
+    MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): a moved BAR's label is its name
+    alone now, its two dates runs of their own ("Uncrewed Lander Campaign", "MET Testing" where
+    2.2 pinned "... (4/20/27 to 6/20/27)" and "... (12/1/26 to 4/30/27)", en dashes; the
+    milestone keeps its date); and on the dense pair the one run that lands on something lands
+    on the NEXT item's start date — a date run, so the oracle names it ``date_run_on_text``
+    (the set below gains that one class)."""
     operator, dense = _case("compare", "operator"), _case("compare", "dense")
     runs = (
         "() => [...document.querySelectorAll('#lsSlide svg tspan.lss-delta')]"
@@ -697,15 +714,11 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
         moved = _with_variance_runs(layout)
         painted = _paint_one(page, layout)
         assert page.evaluate(runs) == [" +26 cal d", " \u221225 cal d", " +30 cal d"]
-    assert moved == [
-        "Boots 1 (6/27/27)",
-        "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27)",
-        "MET Testing (12/1/26 \u2013 4/30/27)",
-    ]
+    assert moved == ["Boots 1 (6/27/27)", "Uncrewed Lander Campaign", "MET Testing"]
     assert [(role, text) for role, _n, text in painted.squeezed] == [
         ("label", "Boots 1 (6/27/27) +26 cal d"),
-        ("label", "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27) \u221225 cal d"),
-        ("label", "MET Testing (12/1/26 \u2013 4/30/27) +30 cal d"),
+        ("label", "Uncrewed Lander Campaign \u221225 cal d"),
+        ("label", "MET Testing +30 cal d"),
     ]
     with _served(browser, dense.today, patch=_NO_BACKSTOP) as (srv, page):
         _open(srv, page, _case("timeline", "operator"))
@@ -720,6 +733,7 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
         "text_on_text",
         "today_line_on_label",
         "off_slide",
+        "date_run_on_text",
     }
     # every fault names a label that was given a run — the overflow is the run's
     named = [f for faults in found.values() for f in faults]
@@ -728,14 +742,30 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
 
 # ── a label on rows of its own, measured where it is painted (ADR-0545) ───────────────────────
 
-#: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR — by its
-#: place in the seeded population: the product's own template pair ("Uncrewed Lander Campaign",
-#: rows 67 pt apart) and a Timeline list of eight (rows 57 pt apart).
-_UNDER = {"compare": 0, "timeline": 31}
+#: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR.
+#: WITNESSES MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): they were the template
+#: pair (compare 0, "Uncrewed Lander Campaign (4/20/27 to 6/20/27)", rows 67 pt apart) and a
+#: Timeline list of eight (31, rows 57 pt apart); with the dates at the bar each name fits
+#: beside its bar and neither slide sets such a label. The Timeline's is now ``timeline-111``
+#: (rows 67.08 pt apart — the ONLY slide of the 324 that sets one); no Compare slide of the
+#: population does, so the Compare witness is the template pair with ONE name lengthened by
+#: three words (:data:`_UNDER_NAME`): it then fits nowhere beside its bar and takes rows of its
+#: own, its first letter under the bar's left end (names of 35 to 60 characters all do).
+_UNDER = {"compare": 0, "timeline": 111}
+_UNDER_NAME = "Uncrewed Lander Campaign Integrated Descent Stage"
 
 
 def _under_case(kind: str) -> pop.Case:
-    return (pop.compare_cases() if kind == "compare" else pop.timeline_cases())[_UNDER[kind]]
+    if kind == "timeline":
+        return pop.timeline_cases()[_UNDER[kind]]
+    base = pop.compare_cases()[_UNDER[kind]]
+
+    def named(rows: tuple[pop.Row, ...]) -> tuple[pop.Row, ...]:
+        return tuple((r[0], r[1], _UNDER_NAME, *r[3:]) if r[0] == "103" else r for r in rows)
+
+    return replace(
+        base, ident=f"{base.ident}-long-name", rows=named(base.rows), prior=named(base.prior)
+    )
 
 
 def _air_as_painted(page: Any, layout: dict[str, Any]) -> float:
@@ -758,7 +788,8 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
 ) -> None:
     """The lead's finding of 2026-12-01, as LODESTAR paints it (the painter was not changed: it
     reads ``label_y``): the label's ink box begins 5.94 pt under its bar's foot — the 3-pt gap
-    and the halo of a 14-pt label — on a slide whose rows are 57 and 67 pt apart."""
+    and the halo of a 14-pt label — on slides whose rows are 67 pt apart (the witnesses: see
+    :data:`_UNDER`)."""
     case = _under_case(kind)
     with _served(browser, case.today) as (srv, page):
         layout = _open(srv, page, case)
@@ -784,3 +815,113 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
     assert air > 35 and list(found) == ["label_far_under_shape"], found
     (named,) = found["label_far_under_shape"]
     assert f"begins {air:.1f} pt under the ink of its shape's row" in named
+
+
+# ── the switch is the whole slide: inside-bar inks with it off and on (flags G19, G20) ─────────
+
+#: Every item group's style and every text inside a bar, as computed: its ink, 2.2's ink there
+#: (the view's ``--accent-contrast``) and the ink its hue's token gives (``--viz-N-contrast``,
+#: the hue read off its bar's ``var(--viz-N)`` fill) — the tokens resolved by probes painted in
+#: them.
+_INSIDE_INKS = r"""() => {
+  const svg = document.querySelector('#lsSlide svg');
+  const ink = v => { const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    r.setAttribute('fill', v); svg.appendChild(r); const c = getComputedStyle(r).fill; r.remove();
+    return c; };
+  const main = ink('var(--accent-contrast)');
+  return {
+    styled: [...svg.querySelectorAll('g.lss-item')].filter(g => g.hasAttribute('style'))
+      .map(g => g.getAttribute('style')),
+    inside: [...svg.querySelectorAll('text.is-in')].map(t => {
+      const bar = t.parentNode.querySelector('rect.lss-glyph');
+      const hue = /--viz-(\d+)\)/.exec(bar ? bar.getAttribute('fill') || '' : '');
+      return {text: t.textContent, ink: getComputedStyle(t).fill, main: main,
+              token: hue ? ink('var(--viz-' + hue[1] + '-contrast)') : null};
+    }),
+  };
+}"""
+
+
+def _ink_switch_problems(found: dict[str, Any], switched_on: bool, where: str) -> list[str]:
+    """What a painted slide's inside texts show against the switch its layout was laid out
+    under: OFF — no item group styled, every inside text in 2.2's ink; ON — every inside text in
+    its hue's contrast token."""
+    if switched_on:
+        return [
+            f"{where}: {t['text']!r} inside its bar in {t['ink']}, its token {t['token']}"
+            for t in found["inside"]
+            if t["token"] is None or t["ink"] != t["token"]
+        ]
+    out = [f"{where}: a group carries {s!r}" for s in found["styled"]]
+    out += [
+        f"{where}: {t['text']!r} inside its bar in {t['ink']}, main's ink {t['main']}"
+        for t in found["inside"]
+        if t["ink"] != t["main"]
+    ]
+    return out
+
+
+def _inside_inks(
+    browser: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    view: str,
+    switched_on: bool,
+    patch: dict[str, tuple[str, str]] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """The Compare long-swimlane pair (names inside bars either way) laid out under the switch
+    and painted by the studio in ``view`` — on screen and, in Bright, under print media too."""
+    monkeypatch.setattr(op, "DATE_RUNS", switched_on)
+    case = _case("compare", "long-lanes")
+    out = {}
+    with _served(browser, case.today, view=view, patch=patch) as (srv, page):
+        layout = _open(srv, page, case)
+        assert layout["date_runs"] is switched_on
+        out[view] = page.evaluate(_INSIDE_INKS)
+        if view == "bright":
+            page.emulate_media(media="print")
+            out["print"] = page.evaluate(_INSIDE_INKS)
+    return out
+
+
+@pytest.mark.parametrize("switched_on", [False, True], ids=["switch-off", "switch-on"])
+@pytest.mark.parametrize("view", VIEWS)
+def test_a_text_inside_a_bar_follows_the_switch_its_slide_was_laid_out_under(
+    browser: Any, monkeypatch: pytest.MonkeyPatch, view: str, switched_on: bool
+) -> None:
+    """G20 with G19, in each view (and print): switched OFF, the slide is main's — no item group
+    carries ``--bar-ink`` and every text inside a bar keeps 2.2's ``--accent-contrast`` (in
+    Bright and print that is WHITE, where G19 sets black); switched ON, every text inside a bar
+    is in its hue's ``--viz-N-contrast``. (The whole-slide proof against the pristine checkout —
+    every element's attributes and computed styles, 48 slides, eight views and print — is in the
+    build's notes.)"""
+    found = _inside_inks(browser, monkeypatch, view, switched_on)
+    for where, got in found.items():
+        assert len(got["inside"]) >= 2, f"{where}: the pair sets texts inside bars"
+        assert _ink_switch_problems(got, switched_on, where) == []
+    if switched_on and view == "bright":  # G19 moves Bright's inside ink: white -> black
+        assert {t["ink"] for t in found["bright"]["inside"]} == {"rgb(0, 0, 0)"}
+        assert {t["main"] for t in found["bright"]["inside"]} == {"rgb(255, 255, 255)"}
+
+
+@pytest.mark.parametrize("view", ["bright", "dark"])
+def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
+    browser: Any, monkeypatch: pytest.MonkeyPatch, view: str
+) -> None:
+    """MUTATION: the painter as it was before G20 — ``--bar-ink`` on every item group, the
+    layout's ``date_runs`` unread (the served script rewritten in memory). With the switch off
+    the same check names every group's style in each view and, in Bright and print, the names
+    inside bars set in G19's black instead of main's white."""
+    patch = {
+        _SLIDE_JS: (
+            'style: L.date_runs ? "--bar-ink:" + laneInk(L, p.lane) : null',
+            'style: "--bar-ink:" + laneInk(L, p.lane)',
+        )
+    }
+    found = _inside_inks(browser, monkeypatch, view, False, patch)
+    for where, got in found.items():
+        problems = _ink_switch_problems(got, False, where)
+        assert any(
+            p.startswith(f"{where}: a group carries '--bar-ink:var(--viz-") for p in problems
+        )
+        recoloured = [p for p in problems if "inside its bar in" in p]
+        assert bool(recoloured) is (where in ("bright", "print")), (where, recoloured)

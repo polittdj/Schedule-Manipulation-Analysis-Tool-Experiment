@@ -71,6 +71,7 @@ from schedule_forensics.web.onepager import (
 from schedule_forensics.web.onepager_common import (
     COMPARE_EXPLAINER,
     cached_layout,
+    dates_at_the_bar,
     ids_read,
     link_key,
     snapshot,
@@ -446,16 +447,24 @@ def _slots(st: SessionState) -> str:
 #: The matching rules, on the page in the open — including the ones the operator has not yet
 #: ruled on (a slip threshold, single-version slides), stated as the CURRENT rule. Since ADR-0545
 #: (the operator's request of 2026-11-30) the key is the task's UNIQUE ID wherever both lists
-#: carry one, and a rename or a swimlane move is then ONE item with a change-log entry.
+#: carry one, and a rename or a swimlane move is then ONE item with a change-log entry. Where the
+#: slide writes an item's own dates (``{own_dates}``) follows the switch as the module is
+#: imported (:func:`~.onepager_common.dates_at_the_bar`; LODESTAR's studio reads these very
+#: paragraphs at its own import).
 _RULES = """<section class="cd-block cd-read opc-rules"><h2>How the two lists are matched</h2>
 <p><b>The key.</b> When both lists have the <b>Unique ID</b> column (column B, declared by its heading in row 1), a task is matched by its Unique ID — whatever row it sits on, whatever it is called and whatever swimlane it is under now; the order of the rows never matters. A row with no Unique ID, or whose Unique ID sits on two different rows of one list (the page names those rows), is matched as every row of a list without the column is: on the swimlane and the item name, spacing, case and dash or quote style ignored. Two rows that each carry their own Unique ID are never matched by name. The same row twice in one list is drawn once. When a name repeats under one swimlane, each copy with an identical date in both lists pairs as <b>unchanged</b> and is drawn once; the copies left over are never paired by elimination — left over in one list only they are <b>NEW</b> or <b>REMOVED</b>, left over in both they are <b>DUPLICATE NAME</b>, reported by sheet and row and compared with nothing. So are several copies on one date that no Unique ID tells apart: which is which is never decided by the order of the rows.</p>
 <p><b>A rename or a swimlane move.</b> Matched by Unique ID it is <b>one item</b>: drawn once, under its CURRENT name and in its CURRENT swimlane, and the change is written in the change log — <i>renamed (was “the old name”)</i>, <i>swimlane was “the old swimlane”</i>. Where a row is matched by name instead — a list without the column, or a row without a usable Unique ID — a rename or a move reads as one <b>REMOVED</b> and one <b>NEW</b>, because the name is then the only thing to follow; the page counts the names it sees on both sides under different swimlanes and says so; it never infers the move.</p>
-<p><b>The change log.</b> Every item that is not plainly unchanged has one entry: how far its finish and its start moved, in calendar days, with both dates written out; a rename; a swimlane change; new; removed. The slide writes no variance beside an item — its label carries the item's own dates — and lists the changes in the <b>CHANGE SUMMARY</b> column beside each swimlane: renames and swimlane changes first, then the largest finish moves, and, where a swimlane has more than its box holds, how many more are in the change log. The whole log is the <b>Change log</b> table on the page and a sheet of the Excel export; it holds every change, drawn or not. A date window narrows the slide and the counts beside it, never the log: the page says how many of the log's entries are for items the window leaves off the slide.</p>
+<p><b>The change log.</b> Every item that is not plainly unchanged has one entry: how far its finish and its start moved, in calendar days, with both dates written out; a rename; a swimlane change; new; removed. The slide writes no variance beside an item — {own_dates} — and lists the changes in the <b>CHANGE SUMMARY</b> column beside each swimlane: renames and swimlane changes first, then the largest finish moves, and, where a swimlane has more than its box holds, how many more are in the change log. The whole log is the <b>Change log</b> table on the page and a sheet of the Excel export; it holds every change, drawn or not. A date window narrows the slide and the counts beside it, never the log: the page says how many of the log's entries are for items the window leaves off the slide.</p>
 <p><b>The unit.</b> Calendar days, always — the list has no calendar, so a working-day figure would be invented. Any move of one day or more is a change; there is no threshold below which an item reads unchanged.</p>
 <p><b>Which list is prior.</b> Your choice at the two slots — never inferred from a file name. Swap them with one click if you dropped them the other way round.</p>
 <p><b>The status column.</b> Column F in a list with the Unique ID column, column E in a list without it (one column earlier still in the older layout) holds a status word. Complete, Completed, Done, Finished or Closed — with anything after it, such as a date or (late) — or Yes, X, TRUE, a check mark (&#10003; &#10004; &#9745; &#9989;) or 100% stored as text marks the item complete, and the slide draws a check beside its current shape. A blank, a negation such as Not Started, an open status such as In Progress, or a number does not — Excel keeps a typed 100% as the number 1. A number or a word this page does not know is listed under <b>How each list was read</b>, by value and row, so you can see it.</p>
 <p><b>Logic links.</b> Only the links you add are drawn, between the items' CURRENT positions; a REMOVED item has none to join. A link keeps its items by their Unique ID where the list has one — so it survives a rename, a swimlane move, a slip and next month's list — and otherwise by swimlane and name (a name that repeats under one swimlane only by its exact dates); a link whose item is not on the slide is listed as not drawn, with the reason.</p>
-</section>"""
+</section>""".replace(
+    "{own_dates}",
+    "it writes each item's own dates, a bar's at its two ends and a diamond's after its name"
+    if dates_at_the_bar()
+    else "its label carries the item's own dates",
+)
 
 #: The panel toolkit (▦ / ⤓ / ⛶, a per-page include like every converted page) and the painter +
 #: two-slot intake, one static file each (strict CSP: never inline).
@@ -638,9 +647,15 @@ def slide_sentences(
         else "No item was matched by a Unique ID, so a rename or a swimlane move reads as one "
         "removed and one new."
     )
+    # where an item's dates are, as the slide draws them (dates_at_the_bar)
+    own = (
+        "with its own dates, a bar's start at its left end and its finish at its right end"
+        if dates_at_the_bar()
+        else "labelled with its own dates"
+    )
     sub = (
         "Every move is in <b>calendar days</b> — a One-Pager list carries no calendar. Solid is "
-        "the current list and an unchanged item is drawn once, labelled with its own dates; a "
+        f"the current list and an unchanged item is drawn once, {own}; a "
         "ghost is where a moved item was and an arrow shows which way its finish moved — how "
         "far is in the <b>CHANGE SUMMARY</b> beside its swimlane and in the change log (on this "
         "page and in the Excel export). NEW and REMOVED are tagged, and a check marks what the "
@@ -742,12 +757,19 @@ def _onepager_compare_body(
     if lay.today_note:
         notes += f'<div class="notice ok" role=status>{_e(lay.today_note)}</div>'
     summary_tools = _shell_tools(export_title="Export the per-swimlane summary to Excel", big=False)
+    # what the read-me says of an item's dates, as the slide draws them (dates_at_the_bar)
+    labelled = (
+        "with its name and its own dates, a bar's start date at its left end and its finish date "
+        "at its right end (inside the bar where there is no room beside it)"
+        if dates_at_the_bar()
+        else "labelled with its name and its own dates"
+    )
     return f"""{take}{banner}{problems}{flags}{skipped}{left_off}{notes}
 <div class=panel data-export="/export/xlsx/onepager-compare">
 {_panel_head("One-Pager compare", tools=tools, prov=prov)}
 <p class=muted>What you see is the slide: 16:9, one tinted band per swimlane, the current position solid
 (an unchanged item drawn once, at its one date) and the prior as a dashed ghost wherever it moved, an
-arrow from the old finish to the new one, every item labelled with its name and its own dates, NEW and
+arrow from the old finish to the new one, every item {labelled}, NEW and
 REMOVED tags, a check beside what the status column marks complete, the logic links you add as arrows
 between current positions, a CHANGE SUMMARY column that lists each swimlane's changes in calendar days,
 the red line at the data date (the computer's date unless you set one), and the legend along the bottom.

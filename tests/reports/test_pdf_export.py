@@ -37,6 +37,7 @@ from typing import Any
 
 import pytest
 
+from schedule_forensics.reports import onepager as onepager_mod
 from schedule_forensics.reports import pdf, pdf_read
 from schedule_forensics.reports.onepager import (
     Layout,
@@ -627,8 +628,17 @@ def _painted_timeline(stream: bytes) -> dict[str, list[str]]:
     }
 
 
+def _label_literal(label: str) -> bytes:
+    """A label as a content stream spells it: the three delimiters escaped, every byte outside
+    printable ASCII (an en dash, ``\\226``) in octal."""
+    return b"".join(
+        b"\\" + bytes([b]) if b in b"()\\" else bytes([b]) if 32 <= b < 127 else b"\\%03o" % b
+        for b in label.encode("cp1252")
+    )
+
+
 def test_the_timeline_pdf_paints_every_item_lane_and_legend_entry(
-    timeline: bytes, layout: Layout
+    timeline: bytes, layout: Layout, twin: OnePagerDoc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     got = _painted_timeline(_content(timeline))
     assert sorted(got["shapes"]) == sorted(p.name for p in layout.items)
@@ -637,16 +647,33 @@ def test_the_timeline_pdf_paints_every_item_lane_and_legend_entry(
     assert got["legend"] == [e.label for e in layout.legend]
     stream = _content(timeline)
     for p in layout.items:
-        # an activity's label carries an en dash since ADR-0545 (D4; 2026-11-30), a byte past
-        # ASCII — which a content stream writes as an octal escape (``\\226``), so this literal
-        # is built the way the format spells one: the three delimiters escaped, every byte
-        # outside printable ASCII in octal. (It escaped the parentheses only.)
-        lit = b"".join(
-            b"\\" + bytes([b]) if b in b"()\\" else bytes([b]) if 32 <= b < 127 else b"\\%03o" % b
-            for b in p.label.encode("cp1252")
-        )
-        assert b"(" + lit + b") Tj" in stream, p.label
-    assert any("\u2013" in p.label for p in layout.items)  # ... and such a label IS on this slide
+        # a label is written the way the format spells a literal: the three delimiters escaped,
+        # every byte outside printable ASCII in octal. (It escaped the parentheses only.)
+        assert b"(" + _label_literal(p.label) + b") Tj" in stream, p.label
+    # MOVED 2026-12-02 (LODESTAR 2.4, D1 — the operator's ruling of 2026-12-01): a bar's label is
+    # its NAME, and its two dates are runs of their own at the bar's ends, each painted under
+    # its own mark. Every bar of the twin draws them (it was: "an activity's label carries an en
+    # dash ... and such a label IS on this slide" — kept below, on the slide that still does)
+    bars = [p for p in layout.items if not p.milestone]
+    assert bars and all(p.start_label and p.finish_label for p in bars)
+    for p in bars:
+        for which, text in (("Start date", p.start_label), ("Finish date", p.finish_label)):
+            at = stream.index(f"% {which}: {p.name}\n".encode())
+            block = stream[at : stream.index(b"\n% ", at + 2)]
+            assert b"(" + text.encode("ascii") + b") Tj" in block, (which, p.name)
+    # ... and the en dash an activity's label has carried since ADR-0545 (D4; 2026-11-30) — a
+    # byte past ASCII, which a content stream writes as an octal escape — is on the slide laid
+    # out with the dates IN the label (the switch off: 2.2's slide), whose labels are written
+    # the same way: the escape path is exercised there
+    monkeypatch.setattr(onepager_mod, "DATE_RUNS", False)
+    old = build_layout(twin.items, TODAY, "Twin One-Pager", "Prepared today")
+    old_stream = _content(
+        render_onepager_pdf(old, marking=MARKING, source="Source: twin.xlsx", product=PRODUCT)
+    )
+    for p in old.items:
+        assert b"(" + _label_literal(p.label) + b") Tj" in old_stream, p.label
+    assert any("\u2013" in p.label for p in old.items)  # ... and such a label IS on that slide
+    assert b"\\226" in old_stream and b"% Start date: " not in old_stream
     # RE-DERIVED on purpose (ADR-0545, 2026-11-30): it was ONE stroke. The data-date line is
     # broken where it would cross a label, so it is one stroke per span the layout's
     # ``today_gaps`` leave — each from and to exactly that span's ends.
@@ -698,6 +725,45 @@ def test_the_compare_pdf_paints_every_ghost_arrow_shape_label_tag_and_summary(
     assert _markers(stream, "Summary: ") == [lay.lanes[b.lane].name for b in lay.summaries]
     assert ghosts and arrows and tags  # the fixture exercises every branch
     assert b"% Logic link" not in stream  # no links in this pair
+
+
+def _date_runs(lay: Layout | CompareLayout) -> list[tuple[str, float, str, float]]:
+    """Every date run the layout places: ``(text, x, anchor, the bar's row centre)``."""
+    return [
+        (text, x, anchor, p.y)
+        for p in lay.items
+        for text, x, anchor in (
+            (p.start_label, p.start_x, p.start_anchor),
+            (p.finish_label, p.finish_x, p.finish_anchor),
+        )
+        if text and x is not None
+    ]
+
+
+def test_poppler_reads_each_date_run_where_the_layout_put_it(
+    tmp_path: Path, timeline: bytes, layout: Layout, compare: bytes, compare_layout: CompareLayout
+) -> None:
+    """LODESTAR 2.4 (D1): each of a bar's two date runs is a word poppler reads off the page with
+    its own box — ENDING at the run's x where the layout anchored it at its end (the start date
+    beside the bar's start edge, a finish date inside the bar's right end), BEGINNING there
+    where it anchored it at its start — on its bar's own row. poppler's AFM advances, not this
+    module's tables, say where the word ends."""
+    exe = _tool("pdftotext")
+    for name, data, lay in (("t", timeline, layout), ("c", compare, compare_layout)):
+        path = tmp_path / f"{name}.pdf"
+        path.write_bytes(data)
+        words = _words(exe, path)
+        runs = _date_runs(lay)
+        assert len(runs) >= 6, name
+        for text, x, anchor, y in runs:
+            near = [
+                w
+                for w in words
+                if w[4] == text
+                and abs((w[2] if anchor == "end" else w[0]) - x) < 0.01
+                and w[1] < y < w[3]
+            ]
+            assert len(near) == 1, (name, text, x, anchor, y)
 
 
 # ── no text outside its box (the operator's Change Summary defect) ────────────────────────────

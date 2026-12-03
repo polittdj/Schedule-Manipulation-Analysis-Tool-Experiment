@@ -237,6 +237,7 @@ def test_an_empty_side_is_all_new_or_all_removed() -> None:
 
 from itertools import pairwise  # noqa: E402
 
+from schedule_forensics.reports import onepager as op  # noqa: E402
 from schedule_forensics.reports import onepager_compare as oc  # noqa: E402
 from schedule_forensics.reports.onepager_compare import (  # noqa: E402
     CompareLayout,
@@ -256,6 +257,14 @@ TODAY = dt.date(2027, 6, 1)
 @pytest.fixture(scope="module")
 def lay(pair: CompareDoc) -> CompareLayout:
     return build_compare_layout(pair, TODAY, "Compare", compare_subtitle(pair, TODAY))
+
+
+def _switched_off(pair: CompareDoc, monkeypatch: pytest.MonkeyPatch) -> CompareLayout:
+    """The same slide with ``reports.onepager.DATE_RUNS`` off — 2.2's layout, where a bar's
+    label is ONE string with both dates (LODESTAR 2.4, D1: the switch-off pins below)."""
+    with monkeypatch.context() as off:
+        off.setattr(op, "DATE_RUNS", False)
+        return build_compare_layout(pair, TODAY, "Compare", compare_subtitle(pair, TODAY))
 
 
 def _placed(lay: CompareLayout, name: str, status: str | None = None) -> PlacedCompare:
@@ -304,7 +313,7 @@ def test_the_compare_slide_is_not_overflowed_and_nothing_overlaps_in_a_row(
 
 
 def test_a_slip_draws_an_arrow_from_the_prior_finish_to_the_current_finish(
-    lay: CompareLayout,
+    lay: CompareLayout, pair: CompareDoc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     p = _placed(lay, "Slips")
     assert p.status == SLIPPED and p.ghost_x1 is not None and p.x1 is not None
@@ -314,7 +323,17 @@ def test_a_slip_draws_an_arrow_from_the_prior_finish_to_the_current_finish(
     # and ``label == "Slips (3/31/27)"``. The label now carries BOTH current dates and no
     # variance run (flag F1, ``LABEL_VARIANCE``); the variance is a line of the swimlane's
     # CHANGE SUMMARY box.
-    assert p.delta == "" and p.label == "Slips (1/10/27 \u2013 3/31/27)"
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): ``label`` was ONE
+    # string, "Slips (1/10/27 to 3/31/27)" with an en dash. The same name and the same two
+    # CURRENT dates are now three runs; the one string is the switch-off pin.
+    assert p.delta == "" and p.label == "Slips"
+    assert (p.start_label, p.finish_label) == ("1/10/27", "3/31/27")
+    was = _placed(_switched_off(pair, monkeypatch), "Slips")
+    assert (was.label, was.start_label, was.finish_label) == (
+        "Slips (1/10/27 \u2013 3/31/27)",
+        "",
+        "",
+    )
     assert "Slips: finish +30 cal d" in _box_text(lay, p.lane)
     assert p.arrow_y < p.y - lay.bar_h / 2  # the arrow rides just above the bar
 
@@ -363,13 +382,25 @@ def test_a_removed_item_is_a_ghost_only_with_a_removed_badge(lay: CompareLayout)
     assert p.ghost_x0 is not None and p.badge == "REMOVED" and p.label == "Gone (10/1/27)"
 
 
-def test_a_type_change_draws_a_diamond_ghost_under_a_bar(lay: CompareLayout) -> None:
+def test_a_type_change_draws_a_diamond_ghost_under_a_bar(
+    lay: CompareLayout, pair: CompareDoc, monkeypatch: pytest.MonkeyPatch
+) -> None:
     p = _placed(lay, "Was a milestone")
     assert p.ghost_milestone is True and p.milestone is False
     assert p.ghost_x0 == p.ghost_x1 and p.x1 is not None and p.x0 is not None and p.x1 > p.x0
     # "+21 cal d" left the label for the CHANGE SUMMARY, which also says what the label never
-    # did — the start moved too (ADR-0545; re-derived 2026-11-30)
-    assert p.delta == "" and p.label == "Was a milestone (9/1/27 \u2013 9/30/27)"
+    # did — the start moved too (ADR-0545; re-derived 2026-11-30).
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02): ``label`` was ONE string, "Was a milestone
+    # (9/1/27 to 9/30/27)"; the CURRENT bar's two dates are runs of their own now, and the one
+    # string is the switch-off pin.
+    assert p.delta == "" and p.label == "Was a milestone"
+    assert (p.start_label, p.finish_label) == ("9/1/27", "9/30/27")
+    was = _placed(_switched_off(pair, monkeypatch), "Was a milestone")
+    assert (was.label, was.start_label, was.finish_label) == (
+        "Was a milestone (9/1/27 \u2013 9/30/27)",
+        "",
+        "",
+    )
     assert "Was a milestone: finish +21 cal d, start \u22128 cal d" in _box_text(lay, p.lane)
 
 

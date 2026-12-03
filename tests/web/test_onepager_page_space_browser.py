@@ -30,6 +30,10 @@ go red BY NAME.
   on both pages, by name), a label left clipped beside its shape (off the slide and over a
   swimlane's name on the Compare page), and the variance run restored after labels the layout
   reserved no room for (held only by the backstop: the squeeze count names the moved rows).
+* **A text inside a bar is set in that bar's contrast ink** (flags G9 and G19, LODESTAR 2.4) in
+  each of the four themes: the ink the sheet gives the bar's hue (``--lane-N-ink``), reaching
+  4.5:1 against the bar on every lane — and, with the switch off (flag G20), main's ink:
+  no item group carries ``--bar-ink`` and every text inside a bar is in 2.2's ``--panel``.
 
 The only skip is the suite's own module gate (no Python ``playwright``: the non-browser test
 matrix); CI's browser job installs it and fails on any skip.
@@ -143,13 +147,19 @@ def _open(
     tmp: Path,
     *,
     script: tuple[str, str, str] | None = None,
+    theme: str | None = None,
 ) -> tuple[Any, dict[str, Any], list[str]]:
     """Upload ``case`` through the page's own file input(s) and return the page, the layout it
     was served (its JSON block) and the page's errors. ``script`` — ``(file, old, new)`` —
-    serves that static script with one line rewritten: a mutation of what the browser runs."""
+    serves that static script with one line rewritten: a mutation of what the browser runs.
+    ``theme``: the saved view the page opens in (``sf-theme``; the page's default otherwise)."""
     base, st = served
     st.onepager_today = case.today
     page = browser.new_page(viewport={"width": 1500, "height": 950})
+    if theme is not None:
+        page.add_init_script(
+            f"try {{ localStorage.setItem('sf-theme', '{theme}'); }} catch (e) {{}}"
+        )
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     if script is not None:
@@ -467,6 +477,12 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
         "() => [...document.querySelectorAll('svg.op-svg text.op-lane-name')]"
         ".map(t => t.textContent).filter(t => t.endsWith('\u2026'))"
     )
+    # MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): the Compare slide's swimlane
+    # names are set at 6.5 pt where 2.2 set them at 6.57 (the rows the dates moved), so the cap
+    # cuts the 90-character name's second line shorter there; the Timeline's cut is unchanged
+    tail = {"timeline": "Flight Software Verificatio\u2026", "compare": "Flight Softwar\u2026"}[
+        kind
+    ]
     case = _case(kind, "long-lanes")
     page, _layout, errors = _open(browser, served, _case(kind, "operator"), tmp_path)
     layout, expect = _laid_out(case)
@@ -483,7 +499,7 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
     assert set(found) == {"lane_name_cut", "ellipsis"}, found
     assert len(found["lane_name_cut"]) == len(on_slide) == 3, (found, on_slide)
     assert any("Cruise Stage 2" in f for f in found["lane_name_cut"])
-    assert "Flight Software Verificatio\u2026" in on_slide and painted.problems == []
+    assert tail in on_slide and painted.problems == []
 
 
 def test_mutation_a_label_left_clipped_beside_its_shape_is_named(
@@ -529,7 +545,12 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
     """MUTATION: the ``+N cal d`` run back after the labels of the moved rows — put on the
     layout AFTER it was made, so no room is reserved for it (ADR-0545 moved the variance to the
     CHANGE SUMMARY). On the operator's own pair the page's backstop has to squeeze exactly the
-    three moved rows: the count that no slide may need names them."""
+    three moved rows: the count that no slide may need names them.
+
+    MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): a moved BAR's label is its name
+    alone now, its two dates runs of their own — the squeezed labels read "Uncrewed Lander
+    Campaign" and "MET Testing" where 2.2 pinned them with their dates (en dashes); the
+    milestone keeps its date."""
     case = _case("compare", "operator")
     page, _layout, errors = _open(browser, served, case, tmp_path)
     layout, expect = _laid_out(case)
@@ -549,21 +570,38 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
     assert drawn == [" +26 cal d", " \u221225 cal d", " +30 cal d"]
     assert [(role, text) for role, _n, text in painted.squeezed] == [
         ("label", "Boots 1 (6/27/27) +26 cal d"),
-        ("label", "Uncrewed Lander Campaign (4/20/27 \u2013 6/20/27) \u221225 cal d"),
-        ("label", "MET Testing (12/1/26 \u2013 4/30/27) +30 cal d"),
+        ("label", "Uncrewed Lander Campaign \u221225 cal d"),
+        ("label", "MET Testing +30 cal d"),
     ]
 
 
 # ── a label on rows of its own, measured where each page paints it (ADR-0545) ─────────────────
 
-#: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR — by its
-#: place in the seeded population: the product's own template pair ("Uncrewed Lander Campaign",
-#: rows 67 pt apart) and a Timeline list of eight (rows 57 pt apart).
-_UNDER = {"compare": 0, "timeline": 31}
+#: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR.
+#: WITNESSES MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): they were the template
+#: pair (compare 0, "Uncrewed Lander Campaign (4/20/27 to 6/20/27)", rows 67 pt apart) and a
+#: Timeline list of eight (31, rows 57 pt apart); with the dates at the bar each name fits
+#: beside its bar and neither slide sets such a label. The Timeline's is now ``timeline-111``
+#: (rows 67.08 pt apart — the ONLY slide of the 324 that sets one); no Compare slide of the
+#: population does, so the Compare witness is the template pair with ONE name lengthened by
+#: three words (:data:`_UNDER_NAME`): it then fits nowhere beside its bar and takes rows of its
+#: own, its first letter under the bar's left end (names of 35 to 60 characters all do) — the
+#: same two witnesses as LODESTAR's painter proof.
+_UNDER = {"compare": 0, "timeline": 111}
+_UNDER_NAME = "Uncrewed Lander Campaign Integrated Descent Stage"
 
 
 def _under_case(kind: str) -> pop.Case:
-    return (pop.compare_cases() if kind == "compare" else pop.timeline_cases())[_UNDER[kind]]
+    if kind == "timeline":
+        return pop.timeline_cases()[_UNDER[kind]]
+    base = pop.compare_cases()[_UNDER[kind]]
+
+    def named(rows: tuple[pop.Row, ...]) -> tuple[pop.Row, ...]:
+        return tuple((r[0], r[1], _UNDER_NAME, *r[3:]) if r[0] == "103" else r for r in rows)
+
+    return replace(
+        base, ident=f"{base.ident}-long-name", rows=named(base.rows), prior=named(base.prior)
+    )
 
 
 def _air_as_painted(page: Any, layout: dict[str, Any]) -> float:
@@ -586,7 +624,8 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
 ) -> None:
     """The lead's finding of 2026-12-01, as each Polaris² page paints it (neither script was
     changed: both read ``label_y``): the label's ink box begins 5.94 pt under its bar's foot —
-    the 3-pt gap and the halo of a 14-pt label — on slides whose rows are 57 and 67 pt apart."""
+    the 3-pt gap and the halo of a 14-pt label — on slides whose rows are 67 pt apart (the
+    witnesses: see :data:`_UNDER`)."""
     page, layout, errors = _open(browser, served, _under_case(kind), tmp_path)
     air = _air_as_painted(page, layout)
     page.close()
@@ -619,3 +658,247 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
     assert air > 35 and list(found) == ["label_far_under_shape"], found
     (named,) = found["label_far_under_shape"]
     assert f"begins {air:.1f} pt under the ink of its shape's row" in named
+
+
+# ── a text inside a bar is set in that bar's contrast ink (flag G9, LODESTAR 2.4) ──────────────
+
+THEMES = ("console", "daylight", "apollo", "jarvis")
+#: Compare slides that set texts inside bars: the template pair (the Lander campaign's finish, on
+#: lane 2) and the dense pair (dates on lane 5 — the amber whose ink in daylight is its label ink).
+_INK_SUBJECTS = ("operator", "dense")
+#: Every text set INSIDE a bar (its name or a date run): its ink as the browser computed it, the
+#: bar's fill, the bar's hue (N of its ``var(--lane-N)``) and that hue's ink token, resolved by a
+#: probe that is painted in it.
+_INSIDE_INK = r"""() => {
+  const parse = c => { const m = (c || '').match(/[\d.]+/g); if (!m) return null;
+    return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]; };
+  const svg = document.querySelector('svg.op-svg');
+  return [...svg.querySelectorAll('text.op-label-in, text.op-date-in')].map(t => {
+    const bar = t.parentNode.querySelector('.op-bar');
+    const hue = /--lane-(\d+)\)/.exec(bar ? bar.getAttribute('fill') || '' : '');
+    const probe = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    probe.setAttribute('fill', 'var(--lane-' + (hue ? hue[1] : 0) + '-ink)');
+    svg.appendChild(probe);
+    const token = parse(getComputedStyle(probe).fill); probe.remove();
+    return {text: t.textContent, cls: t.getAttribute('class'), lane: hue ? +hue[1] : null,
+            ink: parse(getComputedStyle(t).fill), token: token,
+            bar: bar ? parse(getComputedStyle(bar).fill) : null};
+  });
+}"""
+
+
+def _contrast(ink: list[float], fill: list[float]) -> float:
+    """WCAG 2's ratio of ``ink`` (seen over the bar when translucent) on ``fill`` — typed here."""
+
+    def lum(c: list[float]) -> float:
+        def ch(v: float) -> float:
+            v /= 255.0
+            return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+        return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
+
+    a = ink[3]
+    seen = [ink[i] * a + fill[i] * (1 - a) for i in range(3)]
+    hi, lo = sorted((lum(seen), lum(fill)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _ink_problems(texts: list[dict[str, Any]], theme: str) -> list[str]:
+    """What is wrong with the inside texts of a painted slide (in ``theme``): one not set in its
+    bar's ink token, or under 4.5:1 against its bar — G19 leaves no lane short (the two daylight
+    lanes G9's two inks left at 4.33 and 4.15 take black, 4.84 and 5.06), so none is excused."""
+    out = []
+    for t in texts:
+        if t["bar"] is None or t["lane"] is None:
+            out.append(f"{t['text']!r}: no bar under it")
+            continue
+        if t["ink"] != t["token"]:
+            out.append(f"{t['text']!r} on --lane-{t['lane']}: ink {t['ink']}, token {t['token']}")
+        got = _contrast(t["ink"], t["bar"])
+        if got < 4.5:
+            out.append(f"{theme}: {t['cls']} {t['text']!r} on --lane-{t['lane']}: {got:.2f}:1")
+    return out
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_every_text_inside_a_bar_is_set_in_its_bars_contrast_ink(
+    browser: Any, served: tuple[str, SessionState], tmp_path: Path, theme: str
+) -> None:
+    """G9 / G19 as the Compare page paints it, in each theme: every text inside a bar is set in
+    its hue's ink token and reaches 4.5:1 against the bar. (MOVED BY NAME 2026-12-02: the two
+    daylight lanes G9 left short, 4.33 and 4.15, were excused at those ratios; G19 closes them.)"""
+    found, problems = 0, []
+    for subject in _INK_SUBJECTS:
+        page, _layout, errors = _open(
+            browser, served, _case("compare", subject), tmp_path, theme=theme
+        )
+        texts = page.evaluate(_INSIDE_INK)
+        page.close()
+        assert errors == []
+        found += len(texts)
+        problems += [f"{subject}: {p}" for p in _ink_problems(texts, theme)]
+    assert found >= 4, found  # a slide with nothing inside a bar judges nothing
+    assert problems == []
+
+
+@pytest.mark.parametrize(
+    ("theme", "subject", "ink", "lane"),
+    [
+        # 2.2's ink in daylight — the slide's white ground — on the amber lane 5 (3.25:1)
+        ("daylight", "dense", "var(--panel)", 5),
+        # the light label ink inside a bar in console
+        ("console", "operator", "var(--ink)", 2),
+    ],
+)
+def test_mutation_a_text_inside_a_bar_in_the_lower_ink_is_named(
+    browser: Any,
+    served: tuple[str, SessionState],
+    tmp_path: Path,
+    theme: str,
+    subject: str,
+    ink: str,
+    lane: int,
+) -> None:
+    """MUTATION: every text inside a bar set in the LOWER-contrast ink, injected into the page —
+    the same check names the texts on that lane by their ratio."""
+    page, _layout, _errors = _open(
+        browser, served, _case("compare", subject), tmp_path, theme=theme
+    )
+    page.add_style_tag(content=f".op-label-in,.op-date-in{{fill:{ink} !important}}")
+    problems = _ink_problems(page.evaluate(_INSIDE_INK), theme)
+    page.close()
+    assert any(f"on --lane-{lane}: " in p and p.endswith(":1") for p in problems), problems
+
+
+# ── with the switch off, a text inside a bar keeps main's ink (flag G20, LODESTAR 2.4) ────────
+
+#: Every item group's style attribute and every text inside a bar: its computed ink, and the ink
+#: 2.2 set there (the theme's ``--panel``, resolved by a probe painted in it).
+_SWITCHED_OFF_INK = r"""() => {
+  const svg = document.querySelector('svg.op-svg');
+  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  probe.setAttribute('fill', 'var(--panel)'); svg.appendChild(probe);
+  const main = getComputedStyle(probe).fill; probe.remove();
+  return {
+    styled: [...svg.querySelectorAll('g.op-item, g.opc-item')]
+      .filter(g => g.hasAttribute('style')).map(g => g.getAttribute('style')),
+    inside: [...svg.querySelectorAll('text.op-label-in, text.op-date-in')]
+      .map(t => ({text: t.textContent, ink: getComputedStyle(t).fill, main: main})),
+  };
+}"""
+
+
+def _switched_off_problems(found: dict[str, Any], theme: str) -> list[str]:
+    """What a slide painted with the switch off shows that main's does not: an item group that
+    carries a style (``--bar-ink``), or a text inside a bar not in 2.2's ink."""
+    out = [f"{theme}: a group carries {s!r}" for s in found["styled"]]
+    out += [
+        f"{theme}: {t['text']!r} inside its bar in {t['ink']}, main's ink {t['main']}"
+        for t in found["inside"]
+        if t["ink"] != t["main"]
+    ]
+    return out
+
+
+#: The pre-G20 painter: ``--bar-ink`` on every item group whatever the layout says.
+_G20_UNGATED = {
+    "compare": (
+        "onepager_compare.js",
+        'style: L.date_runs ? "--bar-ink:" + laneInk(L.lanes[p.lane].color) : null',
+        'style: "--bar-ink:" + laneInk(L.lanes[p.lane].color)',
+    ),
+    "timeline": (
+        "onepager.js",
+        'style: L.date_runs ? "--bar-ink:" + laneInk(L.lanes[p.lane].color) : null',
+        'style: "--bar-ink:" + laneInk(L.lanes[p.lane].color)',
+    ),
+}
+
+
+#: Slides that set names inside bars — on the amber lane among others — with the switch off: the
+#: Compare long-swimlane pair, and Timeline list 4 of the population (the Timeline long-swimlane
+#: list sets none with the switch off; probed 2026-12-02).
+_SWITCHED_OFF_CASES = {
+    "compare": lambda: _case("compare", "long-lanes"),
+    "timeline": lambda: pop.timeline_cases()[4],
+}
+
+
+def _switched_off(
+    browser: Any,
+    served: tuple[str, SessionState],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    theme: str,
+    kind: str,
+    *,
+    ungated: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A slide that sets names inside bars with the switch off (:data:`_SWITCHED_OFF_CASES`)
+    laid out with ``DATE_RUNS = False`` and painted by the page in ``theme``: the served layout
+    and what :data:`_SWITCHED_OFF_INK` reads. The session's slide cache is emptied before and
+    after — a slide laid out under the other setting of the switch is never served, nor left
+    for the next test."""
+    _base, st = served
+    monkeypatch.setattr(op, "DATE_RUNS", False)
+    st.onepager_cache.clear()
+    try:
+        page, layout, errors = _open(
+            browser,
+            served,
+            _SWITCHED_OFF_CASES[kind](),
+            tmp_path,
+            theme=theme,
+            script=_G20_UNGATED[kind] if ungated else None,
+        )
+        found = page.evaluate(_SWITCHED_OFF_INK)
+        page.close()
+    finally:
+        st.onepager_cache.clear()
+    assert errors == []
+    return layout, found
+
+
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+@pytest.mark.parametrize("theme", THEMES)
+def test_with_the_switch_off_a_text_inside_a_bar_keeps_mains_ink(
+    browser: Any,
+    served: tuple[str, SessionState],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    theme: str,
+    kind: str,
+) -> None:
+    """G20: "with ``DATE_RUNS = False`` every painter paints exactly what main paints — geometry
+    AND colour". The layout says the switch is off (``date_runs``), so the page's painter puts
+    no ``--bar-ink`` on any item group and every text inside a bar — a name, the switch off
+    draws no date run — keeps 2.2's ink, the theme's ``--panel``: in daylight that is WHITE on
+    the amber, where G19's ink would be black. (The whole-slide proof against the pristine
+    checkout — every element's attributes and computed styles, 48 slides, eight views — is in
+    the build's notes.)"""
+    layout, found = _switched_off(browser, served, tmp_path, monkeypatch, theme, kind)
+    assert layout["date_runs"] is False
+    assert not any(p.get("start_label") for p in layout["items"])
+    assert len(found["inside"]) >= 2, "the subject sets names inside bars with the switch off"
+    assert _switched_off_problems(found, theme) == []
+
+
+@pytest.mark.parametrize("theme", ["daylight", "console"])
+def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
+    browser: Any,
+    served: tuple[str, SessionState],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    theme: str,
+) -> None:
+    """MUTATION: the Compare painter as it was before G20 — ``--bar-ink`` on every item group,
+    the layout's switch unread (the served script rewritten in the page). The same check names
+    every group's style in each theme and, in daylight, the names inside an amber bar now set
+    in G19's black instead of main's white."""
+    _layout, found = _switched_off(
+        browser, served, tmp_path, monkeypatch, theme, "compare", ungated=True
+    )
+    problems = _switched_off_problems(found, theme)
+    assert any("a group carries '--bar-ink:var(--lane-" in p for p in problems), problems
+    recoloured = [p for p in problems if "inside its bar in" in p]
+    assert bool(recoloured) is (theme == "daylight"), recoloured

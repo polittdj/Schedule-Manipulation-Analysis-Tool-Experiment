@@ -34,6 +34,15 @@ counterpart of the deck's speaker notes, text any reader shows, prints and searc
 is the legend's having given up its swimlane colour chips to make room (``legend_note``); only
 then does the file have a second page.
 
+**Dates at the bar (LODESTAR 2.4).** A bar whose start and finish dates the layout draws as
+runs of their own (:data:`~schedule_forensics.reports.onepager.DATE_RUNS`) has each run painted
+in the cell the deck gives it (:func:`~schedule_forensics.reports.pptx.date_run_blocks`) under
+the mark ``% Start date: …`` / ``% Finish date: …``: beside the bar in the label ink with the
+label's halo, inside it in Helvetica-Bold in the bar's contrast ink — as is a name set inside its
+bar (:func:`~schedule_forensics.reports.pptx.inside_ink`, flags G9, G19 and G20: the best of the
+label ink, white and black, on a slide whose layout draws the dates at the bar) — the deck's inks
+exactly.
+
 **Payload.** With ``payload`` (the LODESTAR session JSON, opaque bytes owned by
 ``reports/session_payload.py``) the PDF carries it as a standard EmbeddedFile named
 :data:`ATTACHMENT_NAME` in the catalog's ``/EmbeddedFiles`` name tree — what ``pdfdetach`` lists
@@ -80,8 +89,10 @@ from schedule_forensics.reports.pptx import (
     RISK_COLORS,
     caption_box,
     compare_read_me,
+    date_run_blocks,
     footer_boxes,
     header_blocks,
+    inside_ink,
     label_block,
     lane_name_box,
     left_off_text,
@@ -892,19 +903,42 @@ def _label(
     lay: Layout | CompareLayout,
     p: Placed | PlacedCompare,
     extra: tuple[str, str] | None,
+    hue: str,
 ) -> None:
     """An item's label in the box the deck writer gives it (``label_block``): one run on the
-    item's row, or the layout's lines on rows of their own (ADR-0545) — white and bold inside
-    its bar, haloed outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta)
-    as a bold run after the LAST line. Each line is held to the width the layout reserved."""
+    item's row, or the layout's lines on rows of their own (ADR-0545) — bold inside its bar, in
+    the deck's inside ink (``inside_ink``: white, or on a slide with the dates at the bar the
+    bar's contrast ink), haloed outside it — with ``extra`` (``(text, colour)``: a risk's impact,
+    a delta) as a bold run after the LAST line. Each line is held to the width the layout
+    reserved."""
     lines, align, x, y, w, h = label_block(lay, p)
-    ink = _WHITE if p.inside else _INK
+    ink = inside_ink(lay, hue) if p.inside else _INK
     paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
     if extra is not None:
         paras[-1].append((" " + extra[0], extra[1], True))
     pg.paragraphs(
         x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
     )
+
+
+def _dates(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
+    """A bar's two date runs in the deck writer's cells (``date_run_blocks``): beside the bar in
+    the label ink, haloed like a label outside its bar; inside it in Helvetica-Bold, in the
+    bar's contrast ink (``inside_ink``, flags G9 and G19), like a label inside its bar."""
+    for which, text, align, x, y, w, h, inside in date_run_blocks(lay, p):
+        pg.text(
+            x,
+            y,
+            w,
+            h,
+            [text],
+            lay.label_pt,
+            inside_ink(lay, hue) if inside else _INK,
+            bold=inside,
+            align=align,
+            glow=not inside,
+            name=f"{which}: {p.name}",
+        )
 
 
 def _today(pg: _Page, lay: Layout | CompareLayout) -> None:
@@ -1101,7 +1135,8 @@ def render_onepager_pdf(
             _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
         impact = str(getattr(p, "impact", "") or "") if risk else ""
         risks_drawn = risks_drawn or risk
-        _label(pg, lay, p, (impact, _risk_color(p)) if impact else None)
+        _label(pg, lay, p, (impact, _risk_color(p)) if impact else None, hue)
+        _dates(pg, lay, p, hue)
     _link_heads(pg, lay.links)  # over every item, under the data-date line (ADR-0543)
     _today(pg, lay)
     pg.hline(lay.lane_col_x0, lay.x1, lay.legend_y0, _LINE, 0.7, name="Legend line")
@@ -1268,7 +1303,8 @@ def render_onepager_compare_pdf(
         else:
             delta_color = {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
             extra = p.delta
-        _label(pg, lay, p, (extra, delta_color) if extra else None)
+        _label(pg, lay, p, (extra, delta_color) if extra else None, hue)
+        _dates(pg, lay, p, hue)
         if p.badge:
             pg.shape(
                 p.badge_x,
