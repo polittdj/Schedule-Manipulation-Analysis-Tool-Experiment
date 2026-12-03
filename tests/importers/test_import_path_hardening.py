@@ -15,6 +15,11 @@ agents (pull request 738) and reproduced red on ``main`` before any fix.
 4. **The JVM's output is decoded with replacement**, so an undecodable byte is a ``?`` in a
    message, not a ``UnicodeDecodeError`` past ``parse_mpp`` or a dead batch reader thread; and a
    converter that overruns is said to have overrun, not to have "failed to start".
+5. **One path, judged and run** (section 2e): the converter folder and the Java are each read
+   ONCE — absolute, as written — and that one path is judged and is what the JVM is given; a path
+   Java's class path would split, a ``lib`` that holds no jar, an ``SF_JAVA`` that is not a file,
+   and a relative pin whose working folder is gone are refused by name (D3, D6, D7, D8, D9, D15,
+   R10 — each measured end to end first).
 
 Every test here names how it was seen red. The oracles are independent of the code under test:
 ``ET.fromstring`` (the parser the product used before) for the tree, a fake JVM that does what the
@@ -987,6 +992,314 @@ def test_links_are_followed_as_the_kernel_follows_them(tmp_path: Path) -> None:
         real / "b" / "l2",
         real / "c" / "l3",
     ]
+
+
+# --- 2e. one path, judged and run (D3, D6, D7, D8, D9, D15) ------------------------------------
+#
+# Each hole below was measured END TO END on ``b5c6aae5`` before a line changed — the real JVM, the
+# real converter, the reference ``.mpp``: what the judgment judged was recorded, and what the JVM
+# loaded (its own class-load log) or ran (a planted program writing a file) was read back. In each
+# the product ran something it never judged. LODESTAR's bridge (pull request 738) refuses, or judges
+# and runs one path, in every case; its design is the one ported.
+
+
+@pytest.mark.parametrize("where", ["pinned", "a checkout"])
+def test_a_converter_whose_path_holds_the_class_path_separator_is_refused(
+    where: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, java_found: None
+) -> None:
+    """D6: Java splits its class path on ``os.pathsep``, so ``<T>/odd:dir/mpxj/classes`` reaches the
+    JVM as ``<T>/odd`` and ``dir/mpxj/classes`` — ``<T>/odd`` an entry of its own, never judged
+    (measured on ``b5c6aae5``: a ``MpxjToMspdi.class`` planted in ``<T>/odd`` RAN with the
+    schedule's path). Refused by name before anything is judged, pinned or found in a checkout.
+    Seen red on ``b5c6aae5`` (available in both)."""
+    parent = tmp_path / f"odd{os.pathsep}dir"
+    (tmp_path / "odd").mkdir()  # what the JVM would read as a class-path entry of its own
+    if where == "pinned":
+        home = _converter(parent / "mpxj")
+        monkeypatch.setenv("SF_MPXJ_HOME", str(home))
+    else:
+        root = parent / "repo"
+        site = _checkout(root)
+        home = _converter(root / "tools" / "mpxj")
+        monkeypatch.setattr(mpp_mpxj, "__file__", _module_in(site))
+    _tidy(tmp_path)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and cap.java is None
+    assert cap.reason.startswith(f"MPXJ runner at {home} is not used: ")
+    assert f"contains {os.pathsep!r}" in cap.reason
+
+
+@pytest.mark.parametrize(
+    "lib",
+    [
+        pytest.param("a link to nothing", marks=posix_only),
+        "missing",
+        "empty",
+        "only a folder named as a jar",
+    ],
+)
+def test_a_converter_whose_lib_holds_no_jar_file_is_refused_as_incomplete(
+    lib: str, checkout_converter: Path, tmp_path: Path
+) -> None:
+    """D7: the class path names ``lib/*`` whatever ``lib`` is when the JVM starts, but a ``lib``
+    that was not a folder at the probe was left out of the judgment — so a folder that appeared at
+    a dangling link's target LATER was loaded unjudged (measured on ``b5c6aae5``: in one ingest the
+    JVM loaded MPXJ from a world-writable folder made after the probe, and converted). A converter
+    is complete when ``lib`` is a folder holding at least one ``.jar`` FILE, as LODESTAR's bridge
+    requires; otherwise it is refused by name. The twin: the link, once it leads to a folder
+    holding a jar, is used — and judged there. Seen red on ``b5c6aae5`` (available in all four)."""
+    folder = checkout_converter / "lib"
+    shutil.rmtree(folder)
+    later = tmp_path / "later"
+    if lib == "a link to nothing":
+        folder.symlink_to(later)
+    elif lib == "empty":
+        folder.mkdir()
+    elif lib == "only a folder named as a jar":
+        (folder / "unpacked.jar").mkdir(parents=True)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and cap.java is None
+    incomplete = f"MPXJ runner at {checkout_converter} is not used: it is incomplete"
+    assert cap.reason.startswith(incomplete)
+    assert f"{folder} " in cap.reason
+    if lib == "a link to nothing":
+        later.mkdir()
+        (later / "mpxj.jar").write_bytes(b"PK\x05\x06")
+        assert mpp_mpxj.probe_mpp_capability().available
+        later.chmod(0o777)
+        cap = mpp_mpxj.probe_mpp_capability()
+        assert not cap.available and f"{later} (" in cap.reason
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("mode", "available"),
+    [(0o777, False), (0o755, True)],
+    ids=["another user can add a jar", "the operator's own"],
+)
+def test_a_pinned_converter_through_a_link_and_dotdot_is_judged_where_it_runs(
+    mode: int, available: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, java_found: None
+) -> None:
+    """D8: ``SF_MPXJ_HOME=<T>/t/l/../m``, ``<T>/t/l`` a link to ``<T>/s/sub``. The kernel reads it
+    through the link (``<T>/s/m``), ``os.path.abspath`` as written (``<T>/t/m``): the product
+    checked and judged the first and built the class path from the second (measured on
+    ``b5c6aae5``: ``s/m`` judged, ``t/m`` never; the JVM loaded MPXJ from ``t/m``, its ``lib``
+    world-writable).
+    The pin is made absolute ONCE, as LODESTAR's bridge makes it — ``<T>/t/m`` — and that one folder
+    is judged and is the class path. Seen red on ``b5c6aae5``: available with ``t/m/lib``
+    world-writable, and ``<T>/t/l/../m`` in the capability."""
+    (tmp_path / "s" / "sub").mkdir(parents=True)
+    _converter(tmp_path / "s" / "m")  # what the kernel's reading names
+    written = _converter(tmp_path / "t" / "m")  # the path as written: what the JVM is given
+    (tmp_path / "t" / "l").symlink_to(tmp_path / "s" / "sub")
+    _tidy(tmp_path)
+    (written / "lib").chmod(mode)
+    monkeypatch.setenv("SF_MPXJ_HOME", f"{tmp_path}/t/l/../m")
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert (cap.available, cap.mpxj_home) == (available, written)
+    if available:
+        assert mpp_mpxj._classpath(cap.mpxj_home).split(os.pathsep) == [
+            str(written / "classes"),
+            str(written / "lib" / "*"),
+        ]
+    else:
+        lib = written / "lib"
+        assert f"{lib} (" in cap.reason and "can be changed by another user" in cap.reason
+
+
+def test_a_relative_pin_is_made_absolute_once_where_it_is_judged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, java_found: None
+) -> None:
+    """D15: a RELATIVE ``SF_MPXJ_HOME`` stayed relative in the capability and was resolved again at
+    every command build, so a change of working folder between the probe and the JVM's start ran a
+    tree never judged (measured on ``b5c6aae5``: in one ingest, a ``MpxjToMspdi.class`` planted in
+    the second folder's ``conv`` RAN). The probe makes the pin absolute once; both argv builders
+    give the JVM that folder. Seen red on ``b5c6aae5`` (``conv`` in the capability, the second
+    folder's on the class path)."""
+    _converter(tmp_path / "A" / "conv")
+    _converter(tmp_path / "B" / "conv")
+    _tidy(tmp_path)
+    monkeypatch.setenv("SF_MPXJ_HOME", "conv")
+    monkeypatch.chdir(tmp_path / "A")
+    judged = Path(os.getcwd()) / "conv"
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available and cap.mpxj_home == judged
+    monkeypatch.chdir(tmp_path / "B")
+    expected = [str(judged / "classes"), str(judged / "lib" / "*")]
+    for argv in (
+        mpp_mpxj._build_command(cap, Path("in.mpp"), Path("out.xml"), Path("work")),
+        mpp_mpxj._server_argv(str(cap.java), cap.mpxj_home, Path("work")),
+    ):
+        assert argv[argv.index("-cp") + 1].split(os.pathsep) == expected
+
+
+@pytest.mark.parametrize("pin", ["a path to nothing", "a folder"])
+def test_an_sf_java_that_names_no_program_is_refused_by_name_never_passed_over(
+    pin: str, checkout_converter: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D3: an ``SF_JAVA`` that is set but is not a file was passed over in silence and the lookup
+    went on to ``JAVA_HOME`` — which Java runs changed without a word, which ADR-0550 says it never
+    does (measured on ``b5c6aae5``: ``JAVA_HOME``'s Java in the capability). The pin is the answer:
+    refused by name, no other Java tried, as LODESTAR's bridge refuses it. The twin: with
+    ``SF_JAVA`` removed, ``JAVA_HOME``'s Java is used. Seen red on ``b5c6aae5`` (available)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    jdk = tmp_path / "jdk"
+    _a_java(jdk / "bin")
+    jdk.chmod(0o755)
+    monkeypatch.setenv("JAVA_HOME", str(jdk))  # a Java the lookup would otherwise go on to
+    named = tmp_path / ("no-such-java" if pin == "a path to nothing" else "not-a-java")
+    if pin == "a folder":
+        named.mkdir()
+    monkeypatch.setenv("SF_JAVA", str(named))
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and cap.java is None
+    assert cap.reason.startswith(f"the Java runtime at {named} is not used: it is not a file")
+    assert "SF_JAVA" in cap.reason
+    monkeypatch.delenv("SF_JAVA")
+    assert mpp_mpxj.probe_mpp_capability().available  # the twin
+
+
+@posix_only
+@pytest.mark.parametrize("route", ["SF_JAVA", "JAVA_HOME", "PATH"])
+def test_a_java_named_through_a_link_and_dotdot_is_never_the_one_behind_the_link(
+    route: str, checkout_converter: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D9: a Java named through ``<link>/..`` — ``<T>/t/l/../m``, ``<T>/t/l`` a link to
+    ``<T>/s/sub`` in a folder anyone may write. The judgment's walk read the path as written
+    (``abspath`` drops ``l/..``) and never met the link, while the program judged and run was the
+    kernel's reading, THROUGH it — and that was resolved again at the END of the probe (measured
+    on ``b5c6aae5``: ``<T>/t`` never judged; the link repointed right after the judgment, and an
+    unjudged program RAN). The path is now read once, as written — as LODESTAR's bridge reads it —
+    so the link is never consulted; ``<T>/t/m`` holds no Java, so nothing is used. Seen red on
+    ``b5c6aae5`` (available on all three routes: the Java behind the link)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    for name in ("SF_JAVA", "JAVA_HOME", "LOCALAPPDATA"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "nothing-on-the-path"))
+    monkeypatch.setattr(mpp_mpxj, "_portable_jre_dir", lambda: tmp_path / "no-jre-here")
+    monkeypatch.setattr(mpp_mpxj, "_WINDOWS_JAVA_ROOTS", ())
+    monkeypatch.setattr(mpp_mpxj, "_POSIX_JAVA_GLOBS", ())
+    _a_java(tmp_path / "s" / "m" / "bin")  # the Java the kernel's reading reaches
+    (tmp_path / "s" / "sub").mkdir()
+    (tmp_path / "t").mkdir()
+    (tmp_path / "t" / "l").symlink_to(tmp_path / "s" / "sub")
+    (tmp_path / "t").chmod(0o777)  # anyone may repoint l
+    via = f"{tmp_path}/t/l/../m"
+    if route == "SF_JAVA":
+        monkeypatch.setenv("SF_JAVA", f"{via}/bin/java")
+    elif route == "JAVA_HOME":
+        monkeypatch.setenv("JAVA_HOME", via)
+    else:
+        monkeypatch.setenv("PATH", f"{via}/bin")
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and cap.java is None
+    assert cap.reason.startswith(
+        f"the Java runtime at {tmp_path}/t/m/bin/java is not used: it is not a file"
+    )
+
+
+@posix_only
+def test_the_java_that_runs_is_the_real_path_judged_not_one_resolved_after(
+    checkout_converter: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D9: the Java's REAL path is resolved FIRST; that string is judged and is what the capability
+    carries, so a link repointed after the judgment cannot change the program. ``SF_JAVA`` names
+    ``<T>/p/java``, ``<T>/p`` a link to ``<T>/s/bin``; the moment the judgment returns, the link is
+    repointed at ``<T>/e/bin`` (what anyone who could change it would do — the judgment's caller
+    cannot tell who did). Seen red on ``b5c6aae5``: the capability carried ``<T>/e/bin/java``,
+    resolved after the judgment (end to end: that program RAN)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    judged_java = _a_java(tmp_path / "s" / "bin")
+    swapped_in = _a_java(tmp_path / "e" / "bin")
+    link = tmp_path / "p"
+    link.symlink_to(judged_java.parent)
+    monkeypatch.setenv("SF_JAVA", str(link / "java"))
+    judge = mpp_mpxj._java_changeable_by_others
+    judged: list[str] = []
+
+    def judge_then_repoint(*args: Any) -> Any:
+        verdict = judge(*args)
+        judged.append(os.path.realpath(args[-1]))
+        link.unlink()
+        link.symlink_to(swapped_in.parent)
+        return verdict
+
+    monkeypatch.setattr(mpp_mpxj, "_java_changeable_by_others", judge_then_repoint)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert judged == [os.path.realpath(judged_java)]
+    assert cap.available and cap.java == judged[0]
+    argv = mpp_mpxj._build_command(cap, Path("in.mpp"), Path("out.xml"), Path("work"))
+    assert argv[0] == judged[0]
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("mode", "available"),
+    [(0o777, False), (0o755, True), (0o1777, True)],
+    ids=["world-writable", "the operator's own", "sticky"],
+)
+def test_a_java_reached_through_a_link_in_another_users_folder_is_still_refused(
+    mode: int,
+    available: bool,
+    checkout_converter: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C6, kept for the Java beside D9: ``SF_JAVA`` names ``<T>/srv/l/java``, ``l`` a link kept in
+    ``<T>/srv`` to the operator's own folder. What runs is the real path, judged (D9) — but whoever
+    can write ``<T>/srv`` chooses which program that real path IS, so every link met on the way is
+    judged too, its folder with every folder above it, as for the converter. (LODESTAR's bridge
+    judges the real path alone; here the product refuses more, never less.) The twins: the
+    operator's own folder, or a sticky one holding the operator's link. Green on ``b5c6aae5``;
+    seen red with the links on the way to the Java left out of the judgment."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    safe = _a_java(tmp_path / "safe")
+    srv = tmp_path / "srv"
+    srv.mkdir()
+    (srv / "l").symlink_to(safe.parent)
+    srv.chmod(mode)
+    monkeypatch.setenv("SF_JAVA", str(srv / "l" / "java"))
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is available
+    if available:
+        assert cap.java == os.path.realpath(safe)
+    else:
+        assert f"{srv} (" in cap.reason and "can be changed by another user" in cap.reason
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Windows cannot remove a working folder in use")
+@pytest.mark.parametrize("pin", ["SF_MPXJ_HOME", "SF_JAVA"])
+def test_a_relative_pin_whose_working_folder_is_gone_is_refused_by_name(
+    pin: str, checkout_converter: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A relative pin is read against the working folder, and that folder can be gone (deleted
+    under the running tool): reading the pin as written then fails in ``os.getcwd()``. That
+    ``FileNotFoundError`` escaped the probe, ``parse_mpp`` and the upload route — the importer's
+    contract is ``ImporterError`` for every failure, and the row the operator reads said only
+    "[Errno 2] No such file or directory", no path, no reason (measured on the one-path fix, R10).
+    Refused by name: the pin as written, and why. Seen red on the one-path fix
+    (``FileNotFoundError``, both pins); on ``b5c6aae5`` ``SF_MPXJ_HOME`` was refused as "not
+    found" and ``SF_JAVA`` was passed over for ``JAVA_HOME``'s Java (D3)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    written = "conv" if pin == "SF_MPXJ_HOME" else "bin/java"
+    monkeypatch.setenv(pin, written)
+    plan = tmp_path / "plan.mpp"
+    plan.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()
+    cap = mpp_mpxj.probe_mpp_capability()
+    with pytest.raises(ImporterError) as parsed:
+        parse_mpp(plan)
+    with pytest.raises(ImporterError) as uploaded:
+        _parse_upload("plan.mpp", plan.read_bytes())
+    monkeypatch.chdir(tmp_path)
+    subject = "MPXJ runner" if pin == "SF_MPXJ_HOME" else "the Java runtime"
+    assert not cap.available and cap.java is None
+    assert cap.reason.startswith(f"{subject} at {written} is not used: ")
+    assert "working folder" in cap.reason and pin in cap.reason
+    assert str(parsed.value) == str(uploaded.value) == cap.reason
 
 
 # --- 3 + 4. the JVM: where it writes, what it says --------------------------------------------

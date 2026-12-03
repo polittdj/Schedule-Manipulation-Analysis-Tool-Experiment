@@ -435,7 +435,7 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
-### 2026-12-02 (e) — `int()` is not display rounding; read the reference tool's OWN output; a census's population is part of its claim
+### 2026-12-02 (f) — `int()` is not display rounding; read the reference tool's OWN output; a census's population is part of its claim
 
 * `int()` on a two-decimal value truncates toward zero: every activity under a day of negative slack rendered like the
   target (0), and a 0.36 d task sat inside "≤ 0 d". The SSI parity tests pinned the ENGINE; none of the tests that read
@@ -467,6 +467,31 @@ those fixed defects in earlier "closed" fixes:
   idle). Eleven sequential foreground shards, each under the tool's ten-minute limit with its result on disk, did.
   A shard's progress characters map one-to-one onto its collection order, so every skip and failure can be named
   without a re-run; each failure was then run on `main`'s untouched `src` before it was called the environment's.
+
+### 2026-12-02 (e) — A judgment vouches only for the string it judged: judge the one path you will run, made once; two readings of a path are two paths; and normalizing a path is I/O (ADR-0553)
+
+* **Judge the exact string you will run, made once.** The product's converter judgment (ADR-0550) was right about
+  what it judged, and the JVM was given something else in five configurations — a class-path entry split off at `:`,
+  a `lib` link to a folder made after the probe, a pin read through a link by one check and as written by the next,
+  a relative pin resolved again at the next start, a Java resolved after its judgment. Each was found only by pairing
+  the guard with a sibling implementation (LODESTAR's bridge), and each was proven with the real JVM, not by reading.
+* **`abspath` and `realpath` are two readings of one path,** and they disagree on `<link>/..`. Moving `realpath`
+  earlier alone still consulted the link before `..` unjudged. Pick one reading per path and never read it again
+  downstream: the argv builders now take the capability's strings verbatim.
+* **Porting a sibling literally can refuse LESS.** The bridge judges the Java's real path alone; the product also
+  judged the links on the way (C6). A no-regression test green on `main` BY DESIGN — red only under the mutant that
+  drops the rule — is what kept the stronger judgment.
+* **Normalizing a path is I/O.** `os.path.abspath("conv")` calls `os.getcwd()`, which raises when the working folder
+  is gone: the first fix turned "MPXJ runner not found under conv" into "[Errno 2] No such file or directory" in the
+  operator's upload row (R10). A regression attacker found it; the fix went red first.
+* **A sentence that says "measured" is a pin nobody tests.** `mpp_capability` said it "costs microseconds
+  (measured)"; it costs milliseconds, on `main` too.
+* **A shared clone is an instrument.** A depth-1 fetch of the installer's MPXJ pin into the clone makes it a graft
+  boundary and turns a test red; a scratch blobless repository plus `GIT_ALTERNATE_OBJECT_DIRECTORIES` gave the
+  build its verification and left the clone as it was.
+* **Lesson:** a guard's claim is about the string it judged. Trace that string to the program and the class loader
+  that use it, prove each hop with the real program, and treat every later re-reading of the path as a new, unjudged
+  path.
 
 ### 2026-12-02 (c) — A guard is only as true as the strongest sibling it was never compared with; mode bits lie under an ACL; a kernel proof that writes where it measures judges its own handiwork
 

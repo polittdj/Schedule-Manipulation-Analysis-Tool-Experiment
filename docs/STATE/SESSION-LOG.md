@@ -20855,10 +20855,61 @@ commit, not a rebase. The resolution:
 - **Shipped:** v1.0.304 — the wheel and the nine installers rebuilt (`SF_MPXJ_REF=163d1942…`: the clone is shallow).
   LODESTAR untouched (2.2.2, `--check` current).
 
-## 2026-12-02 (e) — The Path Analysis page shows driving slack to two decimals, as SSI does (ADR-0554) · v1.0.306
+## 2026-12-02 (e) — The product's converter and Java judged and run as one path: D3, D6–D9, D15 closed, the first fix's regression (R10) closed red-first, the Java's installation split out (ADR-0553 · v1.0.305)
+
+- **Branch** `claude/zen-sagan-tjgge3` from `main` @ `b5c6aae5` (#741). Outside the AUDIT-2026-09-23 campaign. **Asked:**
+  by the operator in LODESTAR 2.4's session 3 (#738), whose read-only reconcile paired the 17 judgment functions of
+  `lodestar/mpp_bridge.py` and `importers/mpp_mpxj.py` and found five product holes (D6, D7, D8, D9, D15) plus D3
+  (recorded in #738's `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md`; that session's lead re-ran D6–D8).
+- **Recorded (read through the API):** #741 → `b5c6aae5`, squash-merged by the operator at 18:34:59Z (parent
+  `92d64277`), tree `5f3543a6` = its green head `cdaa1842`'s (11 of 11 checks green there); `main`'s installer-smoke
+  #869 and CI #2082 for `b5c6aae5` both **success** (all nine CI jobs; `check` at 19:51:33Z). #738 (LODESTAR 2.4,
+  draft, WIP, head `4bef1082`) is open and holds no ADR of its own yet.
+- **Measured first, end to end** (real JVM, the vendored MPXJ, `Hard_File.mpp`, a wrapper recording what was judged,
+  the class-load log or a planted program recording what ran): on `b5c6aae5` five configurations ran or loaded code
+  nobody judged and one fell back to another Java in silence. On the final tree all seven (D3 twice) are CLOSED.
+- **The fix** (`importers/mpp_mpxj.py` only, as the bridge does it): one path each — the converter pin absolute ONCE
+  as written; `lib` must hold a `.jar` file; a converter path holding `os.pathsep` refused; the Java read once as
+  written, refused by name when it is no file, its REAL path resolved BEFORE the judgment and run; `SF_JAVA` never
+  passed over; the argv builders never resolve again. C6 for the Java kept (the product judges the links on the way
+  AND the real path; the bridge, the real path alone).
+- **What fell:** "realpath first closes D9" (the link before `..` is still consulted unjudged); "port the bridge's
+  Java judgment literally" (it refuses less); "read `JAVA_HOME` as written in `_find_java`" (a silent fall-through);
+  "no regression" — **R10**, found by the regression attacker: a relative pin under a deleted working folder raised
+  `FileNotFoundError` past `parse_mpp` and the upload route; refused by name now, two tests red first. Two docstring
+  clauses false when executed (R12, R15) reworded; ADR-0550's "the lookup is unchanged" corrected in place.
+- **Split out at the operator's ruling:** SEC-F1 / R11, the Java's INSTALLATION (`lib/libjli.so`,
+  `lib/server/libjvm.so`, `lib/modules`, `conf`) — pre-existing, the bridge's too; built and attacked in this unit,
+  to go as its own pull request and ADR (the patch kept outside the repository).
+- **Verified:** section 2e's 20 cases red on `b5c6aae5`'s importer (17 failed, 3 passed — the 3 the C6 pin, green by
+  design), green after; `tests/importers` + the windowless guard + the Law-1 census 605 passed, 0 skipped; eleven
+  mutants — ten killed by named sets, M9 equivalent; Law 2: 29 of 29 tracked `.mpp` give the same whole-`Schedule`
+  dump hash through both importers, batch and one-shot (17,397 tasks each run); `check_deployed_mpp.py` exit 0 in an
+  installer layout; `_links_on_the_way` byte-identical with #738's bridge at `4bef1082`; the probe's cost unchanged
+  like for like.
+- **Shipped:** `pyproject.toml` 1.0.305; the wheel (2,160,922 bytes) and the nine installers rebuilt, the MPXJ pin
+  `163d1942…` verified through a scratch blobless fetch and `GIT_ALTERNATE_OBJECT_DIRECTORIES` (the clone itself is
+  untouched); `tests/installer` 75 passed with the pin's objects reachable. LODESTAR untouched (2.2.2, `--check`
+  current).
+- **The gate (the final tree, these documents included):** statics — `ruff check .` exit 0 (ruff 0.16.9 and
+  0.16.10), `ruff format --check .` exit 0 (1,464 files), `mypy src/` strict exit 0 (190 files), `bandit -q -r src`
+  exit 0 (nosec warnings only), `node --check` 69 of 69. **The whole suite was NOT completed locally:** launched
+  twice, killed both times by a container restart (the second launch, 23:44:48Z, at 9% when the container restarted
+  at 23:46:51Z); CI's run for the pushed head is the whole-suite measurement. The targeted battery, one pytest
+  process, nothing deselected (`tests/importers`, `tests/installer`, `tests/guards`, `tests/audit`, the state-document
+  and standing-rule tests, the windowless guard, the Law-1 census, the packaging-license and dependency-bound tests,
+  and every test that checks the version string — none hard-codes it): **1,186 passed, 5 skipped, 106 xfailed,
+  0 failed** (1,297 collected); the skips the MPXJ pin's tree-equality leg ×3 (the pin is not in this shallow clone)
+  and two `test_loopback_allowlist` cases skipped by design; the xfails all the audit campaign's. With the pin
+  reachable through the scratch alternate, `tests/installer` alone: 75 passed, 0 skipped, the wheel lockstep test
+  among them (red by name in a sandbox copy when one byte of a packaged `src` file changes).
+
+## 2026-12-02 (f) — The Path Analysis page shows driving slack to two decimals, as SSI does (ADR-0554) · v1.0.306
 
 - **Branch** `claude/inspiring-hawking-kdvfi1` from `main` @ `b5c6aae5` (#741's squash; CI #2082 and installer-smoke
-  #869 success). One commit: the fix, four test modules' worth of oracles, the ADR, the documents, v1.0.306.
+  #869 success). Two commits: the work (the fix, four test modules' worth of oracles, the ADR, the documents,
+  v1.0.306), then a merge of `main` @ `7c8a5c77` (#742) — the documents rewritten on top of #742's, the session labels
+  moved to (f) because #742's are (e), the wheel and the nine installers rebuilt from the merged `src`.
 - **Re-proved first:** `/api/driving` served `int()` of the engine's two-decimal slack — 511 of 1,648 values wrong on four
   fixtures, 32 negative sub-day values shown as 0; the range kept UID 7405 (0.36 d) inside "≤ 0 d" where SSI's own run
   keeps 60 rows. Testimony refuted: the SSI goldens are not whole days (1,265 values, 795 fractional).
@@ -20872,7 +20923,8 @@ commit, not a rebase. The resolution:
   eighteen minutes after this session read the open pull requests, so this work is ADR-0554 at v1.0.306 (renumbered
   in its own lines only, the dictionary regenerated, the wheel and the nine installers rebuilt).
 - **Verified:** 11 red on `main` by their claims, green after; browser test red on `main` and under a JS truncation;
-  seven mutants (M1–M7) and a JavaScript truncation each caught by name, M0 green. Gate on the final tree: statics clean; the suite in eleven
-  shards (three whole runs were killed by container restarts) — 8,140 passed, 106 xfailed, 15 skipped, 5 failed, each
-  failure identical on `main`'s untouched `src` here (pdfdetach ×2, the One-Pager caption box ×2, the `[jarvis]`
-  panelkit click); CI's parity step 280 passed, 0 skipped. This pull request's CI: not measured when this was written.
+  seven mutants (M1–M7) and a JavaScript truncation each caught by name, M0 green. Gate on the merged tree: statics clean; the suite in
+  fourteen shards (three whole runs were killed by container restarts) — 8,160 of 8,286 passed, 106 xfailed, 15
+  skipped, 5 failed (the pre-merge commit: 8,140 of 8,266, the same 5 and the same 15), each failure identical on
+  `main`'s untouched `src` here (pdfdetach ×2, the One-Pager caption box ×2, the `[jarvis]` panelkit click); CI's
+  parity step 280 passed, 0 skipped. This pull request's CI: not measured when this was written.

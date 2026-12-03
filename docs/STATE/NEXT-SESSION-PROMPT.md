@@ -14,7 +14,7 @@ happen again. **Run these before the first edit:**
 git fetch --unshallow origin; git fetch --prune origin && git remote set-head origin -a
 git log --oneline -1 origin/main && git rev-list --count origin/main   # expect 88fd0cf8 (#735) or later, 834+
 ls -d src app 2>&1; ls .github/workflows; grep -n '^version' pyproject.toml
-ls docs/adr | sort | tail -1                                          # expect 0549 or higher (0546 on a `main` that has not merged ADR-0547..0549)
+ls docs/adr | sort | tail -1                                          # expect 0553 or higher (0552 on a `main` that has not merged ADR-0553)
 ```
 
 **If a prompt's facts disagree with those outputs, the TREE wins and the prompt is suspect — report it
@@ -26,9 +26,9 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A twelfth pull request beside the campaign (2026-12-02 (e), ADR-0554 — the Path Analysis page shows driving slack to two decimals, as SSI does; v1.0.306)
+## A thirteenth pull request beside the campaign (2026-12-02 (f), ADR-0554 — the Path Analysis page shows driving slack to two decimals, as SSI does; v1.0.306)
 
-`claude/inspiring-hawking-kdvfi1`, draft — the OPERATOR merges. `/api/driving` served `int()` of the engine's two-decimal
+`claude/inspiring-hawking-kdvfi1`, draft #743 — the OPERATOR merges. `/api/driving` served `int()` of the engine's two-decimal
 driving slack (0.63 → 0, −0.5 → 0) and filtered "Driving Slack ≤ x d" on it (UID 7405 at 0.36 d inside "≤ 0 d"); it now
 serves the two decimals (never −0) and compares exact working minutes. **Do NOT re-open:** the reproduction, the census of
 SSI's own trace log (3,181 rows in eleven runs: engine 3,163, `int()` 956), the mutants. **Open for the OPERATOR:** ADR-0554 decision
@@ -41,7 +41,32 @@ alike:** the two pdfdetach tests, the One-Pager caption box `[3]` / `[40]`, the 
 re-chase:** "the SSI goldens hold whole days only (204 values)" — 1,265 values, 795 fractional; "Acumen shows no
 driving slack" — its Forensic Analysis Reports echo SSI's field (2,502 cells).
 
-## An eleventh pull request beside the campaign (2026-12-02, ADR-0550 + ADR-0551 — the schedule import path hardened; the license metadata an SPDX expression; v1.0.304)
+## A twelfth pull request beside the campaign (2026-12-02 (e), ADR-0553 — the product's converter and Java judged and run as one path; v1.0.305) — MERGED as `7c8a5c77`
+
+The pull request from `claude/zen-sagan-tjgge3` (find it by the branch name; the OPERATOR merges), from `main` @
+`b5c6aae5` (#741). It changes `importers/mpp_mpxj.py` and its tests only: the six holes LODESTAR 2.4's session 3
+(#738) found by pairing the product's converter judgment with LODESTAR's bridge (D3, D6–D9, D15) and the regression
+the first fix brought in (R10) are closed, each measured end to end first. `HANDOFF.md` and ADR-0553 have the
+figures. `main` expects ADR **0553** and **1.0.305** after it. What a fresh session must know:
+
+- **One path each, on purpose.** The converter pin is made absolute ONCE, as written (`<link>/..` is not read
+  through the link); the Java the lookup found is read once, as written, and its REAL path resolved BEFORE the
+  judgment; the argv builders take the capability's strings verbatim. A second `abspath` / `realpath` anywhere
+  downstream is a second, unjudged path — that is how D8, D9 and D15 happened.
+- **`SF_JAVA`, when set, is the answer** — a pin that is not a file is refused by name, never passed over.
+- **The product judges the links on the way to the Java AND its real path; the bridge, the real path alone.**
+  `test_a_java_reached_through_a_link_in_another_users_folder_is_still_refused` is green on `main` BY DESIGN: it
+  goes red only when that rule is lost.
+- **`_links_on_the_way` is untouched** and byte-identical with #738's bridge (G22) — keep it so.
+- **SEC-F1 / R11, the Java's INSTALLATION (`lib`, `lib/server`, `conf`), is NOT judged** — split out at the
+  operator's ruling into its own pull request and ADR. Do not fold it into another unit.
+- **Building the installers in a shallow clone:** fetch the MPXJ pin's commit and trees into a SCRATCH bare
+  repository (`--depth=1 --filter=blob:none`, promisor remote) and build with `GIT_ALTERNATE_OBJECT_DIRECTORIES`
+  naming its objects plus `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`. A depth-1 fetch into the clone
+  itself makes the pin a graft boundary and turns
+  `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red.
+
+## An eleventh pull request beside the campaign (2026-12-02, ADR-0550 + ADR-0551 — the schedule import path hardened; the license metadata an SPDX expression; v1.0.304) — MERGED as `b5c6aae5`
 
 Pull request #741 from `claude/happy-dirac-ni70ma` (ready for review — the OPERATOR merges) closes four Law 1
 findings of #738's attack agents in `importers/mspdi.py` and `importers/mpp_mpxj.py`, and moves `project.license` to
@@ -68,7 +93,7 @@ them. v1.0.304: the wheel and the nine installers rebuilt; LODESTAR not touched.
 - **A test that fakes the Java lookup must name a REAL file** (a stand-in it owns): a judged lookup refuses a path
   that names nothing, so a bare `/usr/bin/java` makes the test depend on the machine running it.
 
-## A tenth pull request beside the campaign (2026-12-02 (b), ADR-0552 — the readers' DTD guard is the parser's; LODESTAR 2.2.2 · v1.0.303)
+## A tenth pull request beside the campaign (2026-12-02 (b), ADR-0552 — the readers' DTD guard is the parser's; LODESTAR 2.2.2 · v1.0.303) — MERGED as `92d64277`
 
 A draft pull request from `claude/laughing-galileo-l1qboq` (the OPERATOR merges) moves the DTD refusal of
 `reports/xlsx_read.py` and `reports/pptx_read.py` out of a byte test (`b"<!DOCTYPE" in data`, which every
@@ -89,7 +114,7 @@ named refusal instead of a raw `LookupError` / `ValueError`. `HANDOFF.md` has th
   `git fetch --depth=1 origin <sha>`, then `SF_MPXJ_REF=<sha> python tools/installer/build_installers.py …` —
   the build verifies the tree.
 
-## A ninth pull request beside the campaign (2026-12-02, ADR-0547, ADR-0548 and ADR-0549 — the guards pull request 738's attack agent reported, the 3.10 floor on three systems, the windowless guard by name; tests and CI only)
+## A ninth pull request beside the campaign (2026-12-02, ADR-0547, ADR-0548 and ADR-0549 — the guards pull request 738's attack agent reported, the 3.10 floor on three systems, the windowless guard by name; tests and CI only) — MERGED as `7b05064a`
 
 A draft pull request on `claude/amazing-cori-snuepf` (find it by the branch name; the OPERATOR merges), from
 `main` @ `78685917`. No `src/` change: `main` expects version **1.0.301** before and after it, and ADR **0548**
@@ -659,8 +684,9 @@ them with a mutant.
 
 ## Steward posture
 
-Draft PRs the OPERATOR merges — never mark ready, never merge, never approve. EIGHT checks when `installer/**`
-changes, SIX otherwise. `main`'s own run for a squash is read from its JOBS, **to conclusion**.
+Draft PRs the OPERATOR merges — never mark ready, never merge, never approve. ELEVEN checks when `installer/**`
+changes, NINE otherwise (CI's nine jobs — `check` among them — and installer-smoke's `linux` + `windows`, read off
+`main`'s runs #2082 and #869). `main`'s own run for a squash is read from its JOBS, **to conclusion**.
 `pull_request_read get_status` returns pending / 0 on a fully green PR — use `get_check_runs`. After a
 squash-merge restart the branch with `--prune`; never amend or rebase the squash commit. **Do NOT open a docs-only
 PR to record a merge or a run** — refresh the state docs inside the next work commit. An audit session opens or

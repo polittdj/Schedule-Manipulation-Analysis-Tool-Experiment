@@ -1,21 +1,23 @@
-# Handoff — 2026-12-02 (e) (the Path Analysis page shows driving slack to two decimals, as SSI does: `int()` showed 0.63 d as 0 and −0.5 d as 0 and kept a 0.36 d task inside "Driving Slack ≤ 0 d"; the range now compares exact working minutes; the 11-row tie residual against SSI's own trace log recorded (nine rows pinned by test), not reverse-fitted · ADR-0554 · v1.0.306)
+# Handoff — 2026-12-02 (f) (the Path Analysis page shows driving slack to two decimals, as SSI does: `int()` showed 0.63 d as 0 and −0.5 d as 0 and kept a 0.36 d task inside "Driving Slack ≤ 0 d"; the range now compares exact working minutes; the 11-row tie residual against SSI's own trace log recorded (nine rows pinned by test), not reverse-fitted · ADR-0554 · v1.0.306)
 
 > **A Law-2 investigation, outside the AUDIT-2026-09-23 campaign.** The operator's ask: re-prove another session's
 > testimony that the /path page truncates driving slack, establish what SSI / Acumen show for the same input, and fix it
-> red-first (or explain it if it matches by design). Branch `claude/inspiring-hawking-kdvfi1`, from `main` @ `b5c6aae5`.
+> red-first (or explain it if it matches by design). Branch `claude/inspiring-hawking-kdvfi1`, from `main` @ `b5c6aae5`, merged with `main` @ `7c8a5c77` (#742).
 > The campaign's open disclosures are carried UNCHANGED in the archived 2026-10-01 handoff and
 > `docs/STATE/AUDIT-2026-09-23.md`.
 
-STATUS (current) — a draft pull request from `claude/inspiring-hawking-kdvfi1` (find it by that branch name); the
+STATUS (current) — draft pull request #743 from `claude/inspiring-hawking-kdvfi1`; the
 OPERATOR merges. Highest ADR on disk **ADR-0554**. Version **1.0.306**; LODESTAR **2.2.2**, untouched. Whether any of
 this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
 
-**Recorded here (read through the API, 2026-12-02 and 2026-12-03 ~00:35Z):** #741 squash-merged by the operator at
-18:34:59Z as `b5c6aae5` (tree `5f3543a6`); `main`'s CI #2082 and installer-smoke #869 for it: success. Still open:
-#738 (LODESTAR 2.4, a WIP draft; its head `56d47a9d` adds no ADR and leaves the version at 1.0.304) and #742 (draft,
-opened 2026-12-03 00:13Z: **ADR-0553** at **v1.0.305**, the product's converter and Java; branch
-`claude/jdk-installation-judgment`, no pull request, holds the same pair). This work was written as 0553 / 1.0.305 and
-renumbered at close-out to **ADR-0554 / v1.0.306**; on this branch 0553 is absent until #742 lands.
+**Recorded here (read through the API, 2026-12-03 ~02:55Z):** #741 squash-merged by the operator 2026-12-02 18:34:59Z
+as `b5c6aae5` (tree `5f3543a6`); `main`'s CI #2082 and installer-smoke #869 for it: success. #742 (ADR-0553, the
+product's converter and Java judged and run as one path, v1.0.305) squash-merged by the operator 2026-12-03 01:30:23Z
+as `7c8a5c77`, its tree `b20d9a40` identical to its head `80df4541`'s; installer-smoke #871 for it: success; `main`'s
+CI #2085 for it: success. Still open: #738 (LODESTAR 2.4, a WIP draft; head `48031500` contains `main` @
+`7c8a5c77` and adds no ADR or version of its own). Branch `claude/jdk-installation-judgment` (no pull request) still
+carries #742's ADR-0553 file at v1.0.305. This work was written as 0553 / 1.0.305; #742 took both while it was in
+flight, so it is **ADR-0554 / v1.0.306**.
 
 ## What landed
 
@@ -53,13 +55,16 @@ renumbered at close-out to **ADR-0554 / v1.0.306**; on this branch 0553 is absen
 * Mutants in a shadow `src/` — M1–M7 and a JavaScript `Math.trunc` — each caught by its named test(s); M0 green.
   **Trap paid:** a shadow copy is no repository checkout, so the converter must be named (`SF_MPXJ_HOME`) or every `.mpp`
   test fails its precondition and the M0 baseline is red; it was, and that is how the broken first pass was caught.
-* **Close-out re-read (QC-2) — two claims fell and were corrected before the commit:** the census had never opened
-  `AlltheProjects.zip` (25 `.mpp`; one a distinct 122-row SSI run, now counted), and "Acumen's exports carry no
-  driving slack" was false (2,502 cells). The figures above are the corrected ones; the decision did not move.
-* **Gate, on the final tree (this container):** ruff, ruff format (1,467 files), mypy strict (190), bandit and
-  `node --check` (69) clean. Container restarts killed three whole-suite runs, so the suite ran in eleven sequential
-  shards: 8,266 collected — **8,140 passed, 106 xfailed, 15 skipped, 5 failed**. Each failure fails identically on
-  `main`'s untouched `src` in this container (`main`'s CI #2082 is green on that tree): `test_pdf_export.py`'s two
+* **Close-out re-read (QC-2) — what fell, corrected before the commit:** the census had never opened
+  `AlltheProjects.zip` (25 `.mpp`; one a distinct 122-row SSI run, now counted); "Acumen's exports carry no driving
+  slack" was false (2,502 cells); the lessons entry still said "3,054 of 3,054" (now 3,174); and #742 took 0553 /
+  1.0.305 while this was in flight (now 0554 / 1.0.306). The figures above are the corrected ones; the decision did not
+  move.
+* **Gate, on the merged tree (this container):** ruff, ruff format (its count: 1,468), mypy strict (190), bandit and
+  `node --check` (69) clean. Container restarts killed three whole-suite runs, so the suite ran in sequential shards:
+  8,286 collected — **8,160 passed, 106 xfailed, 15 skipped, 5 failed** (the pre-merge commit, gated the same way:
+  8,140 of 8,266, the same 5 failures, the same 15 skips). Each failure fails identically on `main`'s untouched `src`
+  @ `b5c6aae5` in this container (`main`'s CI #2082 is green on that tree): `test_pdf_export.py`'s two
   pdfdetach tests (this image's `pdfdetach` refuses `-saveall` and quotes names), `test_onepager_caption_browser.py`
   `[3]` / `[40]` (the caption box 0.52 px over the last band) and `test_r10_performance_contract.py`'s `[jarvis]`
   panelkit click (two tiles lit). The 15 skips are the files' own and match `main` (10 need Python 3.10; 2 loopback

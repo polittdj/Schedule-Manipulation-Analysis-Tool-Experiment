@@ -23,6 +23,20 @@ every folder above each — and so is the Java runtime that runs it (the program
 with every folder above it; that real path is what runs, so a link changed after the judgment cannot
 change the program), as LODESTAR's bridge judges its own (ADR-0550's amendment, C5).
 
+**One path each, judged and run.** :func:`probe_mpp_capability` reads the converter folder and the
+Java ONCE — absolute, as written (a ``..`` is not read through the link before it, as LODESTAR's
+bridge reads it) — and those strings are what is judged and what every argv carries, so a change
+of working folder changes neither. The Java is resolved to its REAL path before it is judged, and
+that real path is what runs: a link repointed after the judgment cannot change the program. The
+converter's class path keeps the folder's links as written — the kernel follows them when the JVM
+starts — so every link met on the way is judged (C6): only the operator or root could repoint one.
+Refused by name: a converter folder whose path holds ``os.pathsep`` (Java's class path would split
+it, the part before it an entry never judged), a converter whose ``lib`` holds no ``.jar`` file (the
+class path would load whatever appears there later), an ``SF_JAVA`` that is not a file — a pin is
+the answer, never passed over for another Java — and a relative pin whose working folder cannot be
+read (gone: it names nothing that can be judged). Each was measured before: unjudged code running
+(D6, D7, D8, D9, D15), a silent fallback (D3), an ``OSError`` escaping ``parse_mpp`` (R10).
+
 **Where the JVM writes (ADR-0550).** MPXJ copies its input into ``java.io.tmpdir`` and leaves that
 copy behind when it refuses a file or is killed (measured: a byte-for-byte copy of the schedule in
 the system temp folder). Every JVM therefore gets a private directory as ``java.io.tmpdir`` and as
@@ -119,9 +133,15 @@ def _find_java() -> str | None:
     folders. The folder scans rescue the common Windows cases where Java exists but is not
     on PATH (installers often skip it; locked-down machines can't install at all). Newest
     version wins among scanned candidates.
+
+    ``SF_JAVA``, when set, IS the answer: it is returned whether or not it is a file, and
+    :func:`probe_mpp_capability` refuses it by name when it is not — a pin is never passed over
+    for another Java, which would change the program that runs without a word (measured: an
+    ``SF_JAVA`` that was not a file fell through to ``JAVA_HOME``). Paths are returned as found;
+    the probe reads each one once, as written.
     """
     explicit = os.environ.get("SF_JAVA")
-    if explicit and Path(explicit).is_file():
+    if explicit:
         return explicit
     java_home = os.environ.get("JAVA_HOME")
     if java_home:
@@ -216,10 +236,17 @@ def _mpxj_home() -> Path:
     ``<root>/tools/mpxj`` in a deployed venv), so the not-found error names where it belongs; in a
     layout that is neither a checkout nor the installer's, the historical repo default is named.
     Only a pinned or documented converter is ever USED — :func:`probe_mpp_capability` checks.
+
+    Always absolute. A pin is made so ONCE, here, as written — ``<link>/..`` is not read through
+    the link, as LODESTAR's bridge reads it — and that one folder is checked, judged and given to
+    the JVM. Before, the pin was kept as given: its existence and its judgment read ``l/..``
+    through the link while the class path read it as written (a folder judged, another run —
+    measured, D8), and a RELATIVE pin was resolved again at every command build, so a change of
+    working folder ran a tree never judged (measured, D15).
     """
     env = os.environ.get("SF_MPXJ_HOME")
     if env:
-        return Path(env)
+        return Path(os.path.abspath(env))
     here = Path(__file__).resolve()
     homes = _documented_homes(here)
     for home in homes:
@@ -398,6 +425,18 @@ def _loaded_from(home: Path) -> list[Path]:
     return loaded
 
 
+def _holds_a_jar(lib: Path) -> bool:
+    """Whether ``lib`` is a folder holding at least one ``.jar`` FILE (its name ending ``.jar`` in
+    any case, as :func:`_loaded_from` reads it) — what every complete converter has, and what
+    LODESTAR's bridge requires. The class path names ``lib/*`` whatever ``lib`` is when the JVM
+    starts, while a ``lib`` that is not a folder when it is judged — a link to nothing yet — is
+    left out of the judgment; a folder that appeared there later was loaded unjudged (measured,
+    D7). Raises ``OSError`` when ``lib`` cannot be listed."""
+    return os.path.isdir(lib) and any(
+        name.lower().endswith(".jar") and os.path.isfile(lib / name) for name in os.listdir(lib)
+    )
+
+
 def _changeable_by_others(home: Path) -> Path | None:
     """POSIX: the first place another user could change — the converter folder, anything the JVM
     may load from it (:func:`_loaded_from`), or a folder above any of them (which would let them
@@ -489,14 +528,18 @@ def _first_changeable(targets: tuple[Path, ...]) -> Path | None:
     return None
 
 
-def _java_changeable_by_others(java: str) -> Path | None:
-    """POSIX: the first place another user could change in the Java runtime the lookup found — the
-    program at its REAL path, then every folder above it (ADR-0550's amendment, C5: the program
-    that runs with the schedule in hand is judged as the converter is, and as LODESTAR's bridge
-    judges its own Java, ruling G16). ``None`` when there is none, and always off POSIX."""
+def _java_changeable_by_others(named: str, real: str) -> Path | None:
+    """POSIX: the first place another user could change in the Java runtime the probe will run —
+    every link met on the way to ``named`` (the path the lookup found, made absolute as written:
+    whoever could repoint one of them would choose which program ``real`` is — C6), then
+    ``real``, the program's REAL path, resolved BEFORE this judgment and the very string that runs,
+    with every folder above it (ADR-0550's amendment, C5: the program that runs with the schedule
+    in hand is judged as the converter is, and as LODESTAR's bridge judges its own Java, ruling
+    G16 — which judges ``real`` alone; the product judges the links to it too, refusing more).
+    ``None`` when there is none, and always off POSIX."""
     if os.name != "posix":
         return None
-    return _first_changeable((Path(java),))
+    return _first_changeable((Path(named), Path(real)))
 
 
 # --- the .mpp capability probe (ADR-0293) -------------------------------------------------------
@@ -525,6 +568,11 @@ class MppCapability:
     ``reason`` is empty exactly when the capability is available, and otherwise carries the same
     operator-facing text the conversion path has always raised, so a caller can fail early with an
     identical message instead of discovering the problem after the work is done.
+
+    When it is available, ``mpxj_home`` and ``java`` are the ONE path each that
+    :func:`probe_mpp_capability` judged — absolute, and for the Java its real path on POSIX — and
+    every argv is built from them as they are: the product never resolves them again (the kernel
+    follows the converter folder's links, each one judged, when the JVM starts).
     """
 
     mpxj_home: Path
@@ -548,6 +596,37 @@ _JAVA_OPTIONS_TMPDIR_REASON = (
 )
 
 
+def _relative_pin_reason(subject: str, written: str, variable: str, exc: OSError) -> str:
+    """Why a path named relative to the working folder is not used when that folder cannot be read
+    — deleted under the running tool, ``os.getcwd()`` fails (measured, R10: the ``OSError``
+    escaped ``parse_mpp`` and the upload row said only "[Errno 2]"): it names nothing that can be
+    judged. ``subject`` is how the refusal opens (the converter's, or the Java's)."""
+    return (
+        f"{subject} at {written} is not used: it is named relative to the working folder, which "
+        f"cannot be read ({exc.strerror or type(exc).__name__}), so it cannot be judged. Set "
+        f"{variable} to an absolute path."
+    )
+
+
+def _not_a_file_reason(named: str) -> str:
+    """Why the Java the lookup named is not used when ``named`` is no file: an ``SF_JAVA`` that
+    is not a file is refused by name, never passed over for another Java (D3). Any other path
+    gets here when, read as written, it is no file — a ``..`` after a link, which the probe does
+    not read through the link, or a file gone since the lookup. (A file that is no program is not
+    caught here: it fails to start, and the conversion says so.)"""
+    if os.environ.get("SF_JAVA"):
+        return (
+            f"the Java runtime at {named} is not used: it is not a file. SF_JAVA names it, and the "
+            "Java SF_JAVA names is the one used — never passed over for another — so set SF_JAVA "
+            "to the java program itself, or remove it."
+        )
+    return (
+        f"the Java runtime at {named} is not used: it is not a file (a path is read as written, "
+        "so a '..' after a link is not read through the link). Set SF_JAVA to the java program "
+        "to use."
+    )
+
+
 def probe_mpp_capability() -> MppCapability:
     """Locate the vendored MPXJ runner and a JRE, once.
 
@@ -558,8 +637,23 @@ def probe_mpp_capability() -> MppCapability:
     ``java.io.tmpdir``), each in the same order: runner first. Its amendment (C5) adds a Java
     another user could change, refused by name; on POSIX the capability carries the Java's REAL
     path, so what runs is what was judged.
+
+    One path each: the converter folder is absolute (a pin made so once, as written,
+    :func:`_mpxj_home`), and the Java the lookup found is read once, as written, and resolved to
+    its REAL path BEFORE it is judged — the strings judged are the strings every argv carries.
+    Refused by name before the judgment: a relative pin whose working folder cannot be read, a
+    converter folder whose path holds ``os.pathsep`` and one whose ``lib`` holds no ``.jar`` file;
+    before the Java's, an ``SF_JAVA`` that is not a file.
     """
-    home = _mpxj_home()
+    try:
+        home = _mpxj_home()
+    except OSError as exc:  # a RELATIVE pin, and a working folder that is gone (R10, measured)
+        written = os.environ.get("SF_MPXJ_HOME", "")  # only a pin is read against that folder
+        return MppCapability(
+            mpxj_home=Path(written),
+            java=None,
+            reason=_relative_pin_reason("MPXJ runner", written, "SF_MPXJ_HOME", exc),
+        )
     if not (home / "classes" / "MpxjToMspdi.class").is_file():
         return MppCapability(
             mpxj_home=home,
@@ -578,8 +672,21 @@ def probe_mpp_capability() -> MppCapability:
                 "program run with the schedule in hand. If it is yours, set SF_MPXJ_HOME to it."
             ),
         )
+    if os.pathsep in str(home):  # Java would split the class path there (D6, measured)
+        return MppCapability(
+            mpxj_home=home,
+            java=None,
+            reason=(
+                f"MPXJ runner at {home} is not used: Java's class path cannot name a folder whose "
+                f"path contains {os.pathsep!r} — the JVM would split it there, and the part before "
+                "it, never judged, would be searched for code too. Move the converter, or set "
+                f"SF_MPXJ_HOME to a folder whose path has no {os.pathsep!r}."
+            ),
+        )
+    lib = home / "lib"
     try:
-        changeable = _changeable_by_others(home)
+        complete = _holds_a_jar(lib)
+        changeable = _changeable_by_others(home) if complete else None
     except OSError as exc:  # a folder of the class path whose entries cannot be listed
         unread = exc.filename or home
         return MppCapability(
@@ -589,6 +696,16 @@ def probe_mpp_capability() -> MppCapability:
                 f"MPXJ runner at {home} is not used: {unread} cannot be read "
                 f"({exc.strerror or type(exc).__name__}), so what is in it cannot be vouched for. "
                 "Make it readable by you or set SF_MPXJ_HOME to a converter that is."
+            ),
+        )
+    if not complete:  # the class path would load whatever appears at lib later (D7, measured)
+        return MppCapability(
+            mpxj_home=home,
+            java=None,
+            reason=(
+                f"MPXJ runner at {home} is not used: it is incomplete — {lib} is not a folder "
+                "holding a .jar file, and the class path would load whatever is there when the "
+                "JVM starts. Run tools/mpxj/setup.sh or set SF_MPXJ_HOME to a complete converter."
             ),
         )
     if changeable is not None:
@@ -607,14 +724,27 @@ def probe_mpp_capability() -> MppCapability:
     java = _find_java()
     if java is None:
         return MppCapability(mpxj_home=home, java=None, reason=_NO_JAVA_REASON)
-    changeable = _java_changeable_by_others(java)
+    try:
+        named = os.path.abspath(java)  # read once, as written: no '..' is left to follow a link
+    except OSError as exc:  # a relative path, and a working folder that is gone (R10, measured)
+        return MppCapability(
+            mpxj_home=home,
+            java=None,
+            reason=_relative_pin_reason("the Java runtime", java, "SF_JAVA", exc),
+        )
+    if not os.path.isfile(named):  # an SF_JAVA that is not a file: refused, never passed over
+        return MppCapability(mpxj_home=home, java=None, reason=_not_a_file_reason(named))
+    # the REAL path FIRST (D9, measured): this string is judged and is the program that runs, so
+    # a link repointed after the judgment changes nothing
+    real = os.path.realpath(named) if os.name == "posix" else named
+    changeable = _java_changeable_by_others(named, real)
     if changeable is not None:
         mode = _mode_of(changeable)
         return MppCapability(
             mpxj_home=home,
             java=None,
             reason=(
-                f"the Java runtime at {java} is not used: {changeable} ({mode}) can be changed by "
+                f"the Java runtime at {named} is not used: {changeable} ({mode}) can be changed by "
                 "another user, who could then run their own program on the schedule. Make it "
                 "yours and writable by you alone (chown; chmod go-w; setfacl -b where an "
                 "access-control list grants others write) or set SF_JAVA to a Java that is."
@@ -622,9 +752,7 @@ def probe_mpp_capability() -> MppCapability:
         )
     if "java.io.tmpdir" in os.environ.get("_JAVA_OPTIONS", ""):
         return MppCapability(mpxj_home=home, java=None, reason=_JAVA_OPTIONS_TMPDIR_REASON)
-    if os.name == "posix":  # run exactly what was judged: a link changed later changes nothing
-        java = os.path.realpath(java)
-    return MppCapability(mpxj_home=home, java=java, reason="")
+    return MppCapability(mpxj_home=home, java=real, reason="")
 
 
 def mpp_capability() -> MppCapability:
@@ -633,15 +761,19 @@ def mpp_capability() -> MppCapability:
     Scoping the memo to the batch session is what makes it safe to cache at all — a machine that
     gains (or loses) a JRE between two uploads is re-probed on the next one, so there is no stale
     process-wide answer to invalidate. Outside a session the probe simply runs fresh; it costs
-    microseconds (measured), and the win it buys is the *work it skips*, not its own speed.
+    milliseconds (measured on Linux: a median of 4 to 7 ms with the checkout's converter and a
+    JDK 21), and the win it buys is the *work it skips*, not its own speed.
     """
     batch = _active_batch.get()
     return batch.capability() if batch is not None else probe_mpp_capability()
 
 
 def _classpath(mpxj_home: Path) -> str:
-    """``<home>/classes`` + ``<home>/lib/*``, absolute: the JVM runs in its private directory."""
-    home = os.path.abspath(mpxj_home)
+    """``<home>/classes`` + ``<home>/lib/*`` from the capability's folder AS IT IS — absolute, and
+    the folder :func:`probe_mpp_capability` judged — never resolved again here: it was, at every
+    command build, and a relative ``SF_MPXJ_HOME`` then named whatever the working folder of the
+    moment held (measured, D15). The JVM runs in its private directory, so it must be absolute."""
+    home = str(mpxj_home)
     return os.pathsep.join([os.path.join(home, "classes"), os.path.join(home, "lib", "*")])
 
 
@@ -651,11 +783,13 @@ def _build_command(
     """``java -Djava.io.tmpdir=<work> -cp <classes>:<lib/*> MpxjToMspdi <in> <out>``.
 
     Every path is absolute, because the JVM's working directory is ``work_dir`` (ADR-0550) — a
-    relative input path, ``SF_JAVA`` or ``SF_MPXJ_HOME`` would otherwise resolve inside it."""
+    relative one would resolve inside it. The Java and the class path are the capability's own
+    strings, absolute and exactly what was judged; the input, the output and ``work_dir`` are made
+    absolute here."""
     if cap.java is None:  # pragma: no cover — callers gate on `cap.available` first
         raise ImporterError(cap.reason or _NO_JAVA_REASON)
     return [
-        os.path.abspath(cap.java),
+        cap.java,
         f"-Djava.io.tmpdir={os.path.abspath(work_dir)}",  # MPXJ's own copy of the input lands here
         "-cp",
         _classpath(cap.mpxj_home),
@@ -794,10 +928,11 @@ class _MpxjServer:
 def _server_argv(java: str, mpxj_home: Path, work_dir: Path) -> list[str]:
     """``java -Xmx<cap> -Djava.io.tmpdir=<work> -cp <classes>:<lib/*> MpxjToMspdi --server`` —
     heap capped (``SF_MPXJ_XMX``, default 1g; a real .mpp of ~10 MB converts comfortably under it)
-    so the batch JVM can't run away; every path absolute (the JVM runs in ``work_dir``)."""
+    so the batch JVM can't run away; every path absolute (the JVM runs in ``work_dir``) — ``java``
+    and ``mpxj_home`` are the capability's own, judged, and used as they are."""
     xmx = os.environ.get("SF_MPXJ_XMX", "1g")
     return [
-        os.path.abspath(java),
+        java,
         f"-Xmx{xmx}",
         f"-Djava.io.tmpdir={os.path.abspath(work_dir)}",  # MPXJ's copy of each input lands here
         "-cp",
