@@ -1,21 +1,28 @@
-# Paste this into a new Claude Code session on this repository (WORKING FILE: deleted at close-out)
+# The prompt for the next session (paste it as the first message)
 
-```
-Continue the LODESTAR 2.4 build — draft PR #738, branch claude/nice-fermi-vwsjau (do NOT start a new branch;
-push to that branch, merge commits only, never rebase or force).
+Continue the LODESTAR 2.4 / 2.5 work. Two draft pull requests are open:
 
-Before anything else: run the session-token-guardian meter; `git fetch origin`; check out
-claude/nice-fermi-vwsjau; list the open pull requests; in a new container run
-`pip install -e '.[dev,browser]'` (nothing is installed) and `uv python install 3.10`. Read, in order:
-  1. docs/STATE/lodestar-2.4-build/NEXT-SESSION.md  (its NEWEST "Session N" section wins over older ones)
-  2. docs/STATE/lodestar-2.4-build/CONTRACT.md      (my ask verbatim, my rulings 1-11 verbatim, flags G1-G37)
-  3. docs/STATE/lodestar-2.4-build/STAGE-RULES.md   (how every stage works; the environment-only reds)
+- **#744** — branch `claude/zealous-hamilton-4ldkzt`, LODESTAR 2.4.0, the dates at the bar. Finish its close-out FIRST if
+  the branch holds only its two work-in-progress commits. Do NOT cut another branch for it.
+- **#738** — branch `claude/nice-fermi-vwsjau`, the native-`.mpp` unit, LODESTAR 2.5.0. Push there with merge commits
+  only; never rebase or force.
+
+Before anything else: run the session-token-guardian meter (the context wall was measured at about 357 k tokens, with
+about 150 k of working room — work through agents and push early); `git fetch origin`; list the open pull requests; in a
+new container run `pip install -e '.[dev,browser]'` (nothing is installed) and `uv python install 3.10`.
+
+Read `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on #738 — its **Session 4** section first; it wins over the older
+ones — then `CONTRACT.md` (my ask, my rulings 1-11, flags G1-G37) and `STAGE-RULES.md` as far as the step in hand needs.
 The tree and the API are the truth; every document is testimony — verify before acting on it.
 
-Session 3 ended with my rulings 6-11 (CONTRACT.md): the 2.3 unit is shelved, and #738 is SPLIT — the dates at
-the bar ship first as their own pull request (LODESTAR 2.4.0, on a new branch from main), then #738 continues as the
-native-.mpp unit (LODESTAR 2.5.0). Do the steps of NEXT-SESSION.md's "session 3's FINAL list" in order; read each red
-CI job's OWN log line; the installers' embedded-wheel lockstep is expected red on #738 until its close-out; spend no
-re-run without me. Ask me which model to use if the strongest one is available again (ADR-0240); I last said "continue using
-Opus 5.5".
-```
+Then, in order:
+
+1. **#744.** If its close-out commit is not on the branch, do the close-out there: ADR-0555's pending sections, product
+   v1.0.307, the documents that still call the dates part of the label, the state documents, the wheel and nine
+   installers LAST, the full gate in shards. Read each red CI job's OWN log line; spend no re-run without me. I merge.
+2. **After I merge #744:** #738 merges `main`, is retitled as the native-`.mpp` unit (LODESTAR 2.5.0) and drops every
+   "format 3" reservation (ruling 9).
+3. **Still owed on #738:** the bridge's R10 fix, red first; then stage B, built from G23-G37 v2 as amended by rulings 6-11.
+
+The model (ADR-0240): I last said the strongest available one, for the lead and every agent. Ask me only if it is not
+available.

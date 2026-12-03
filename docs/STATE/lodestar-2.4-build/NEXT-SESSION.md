@@ -3,6 +3,43 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
+## Session 4 (2026-12-03, from ~21:30Z) — the dates are split out as draft pull request #744; where it differs from the sections below, THIS wins
+
+**Testimony — check it against the API and the tree before acting on it.**
+
+- **Ruling 10 carried out.** Branch `claude/zealous-hamilton-4ldkzt` from `main` @ `2fe49955`; DRAFT pull request **#744**,
+  "LODESTAR 2.4.0: a bar's dates stand at the bar". Pushed: `5038c56d` (the 37 files of `git diff 639840f 3262dfc` checked
+  out of this branch + the archive REBUILT there: 1,275,244 bytes, 54 members = `main`'s list) and `a9ff8845` (LODESTAR
+  2.2.2 → 2.4.0, both pins red first; ADR-0555 as a DRAFT with `<!--PENDING:...-->` markers).
+- **Expected red on #744's head `a9ff8845`, and nothing else:** `tests/test_state_docs.py` (ADR-0555 is not named in the
+  hand-off yet) and the installers' embedded-wheel lockstep. Read each red job's OWN log line.
+- **The split's proof** (each by command; written into ADR-0555's draft): the 37 blobs unchanged on `main` since `78685917`
+  and here since `3262dfc`; one patch hash both ways; no stage-A name in them; red control on `main`'s untouched `src`:
+  228 failed / 482 passed / 4 errors; the stand-alone battery on the frozen transfer commit: `tests/reports` 1,677 passed,
+  2 failed (the two pdfdetach reds); its other shards were still running.
+- **IN FLIGHT when this was written — uncommitted, in the session's container, LOST if it died before a third commit
+  reached #744:** the close-out. Its parts: the sentences that still call the dates part of the label
+  (`docs/DESIGN-SYSTEM.md` 7c, `docs/USER-GUIDE.md` 12c, `lodestar/README.md`, and whatever two docs sweeps found);
+  ADR-0555's pending sections (an independent re-measurement of the stage's population figures and a 2.2.2 ↔ 2.4.0
+  compatibility probe were running); `pyproject.toml` 1.0.306 → 1.0.307 and `pip install -e . --no-deps
+  --no-build-isolation`; the state documents (HANDOFF rotation, SESSION-LOG, LESSONS Part VIII, the "fourteenth pull
+  request" section of `docs/STATE/NEXT-SESSION-PROMPT.md` with the thirteenth marked MERGED as `2fe49955`); the archive;
+  the wheel and nine installers LAST (`git fetch --depth 1 origin 163d1942030851cae63bbf6cb50e8ed37795bb5a`, then
+  `SF_MPXJ_REF=` that sha); an adversarial audit; the full gate in sequential shards.
+- **How to tell which it is:** `git log origin/claude/zealous-hamilton-4ldkzt` and the API's view of #744. A third commit
+  = the close-out landed: read its CI. Only the two commits above = the close-out is (re)done ON THAT BRANCH — do NOT
+  cut another one; the facts are in #744's description and in ADR-0555's draft.
+- **Owed records for the close-out's state documents:** #743 squash-merged by the operator 2026-12-03 14:35:37Z as
+  `2fe49955` (parent `7c8a5c77`; tree `ad2620e1` = its green head `1f40535c`; CI #2087 and installer-smoke #872 success);
+  `main`'s CI #2088 and installer-smoke #873: success. The operator was asked which model to use (ADR-0240) and answered:
+  the strongest available one, for the lead and every agent.
+- **NOT started — everything on THIS branch:** merging `main`, the retitle (the native-`.mpp` unit, LODESTAR 2.5.0),
+  dropping the "format 3" reservations, the bridge's R10 fix (red first), stage B. Steps 3 and 4 of session 3's FINAL
+  list below stand as written; step 3 waits for the operator to merge #744.
+- **Trap paid:** this session's context wall was MEASURED at about 357 k tokens (the meter had assumed 920 k) and the
+  fixed preamble alone is about 170 k — roughly 150 k of working room. Read these documents through an agent or in
+  parts, push the reading and the writing into agents, and push work in progress EARLY.
+
 ## Session 3 (2026-12-02, from ~19:05Z) — what it did; where it differs from the sections below, THIS wins
 
 Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff against the tree and the API first.
