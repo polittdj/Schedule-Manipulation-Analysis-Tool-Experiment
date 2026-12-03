@@ -179,4 +179,4 @@ list is not CUI. The Excel downloads always keep the CUI marking.
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.2.2.
+carried inside the program under their own open licences — nothing is fetched. Version 2.4.0.
