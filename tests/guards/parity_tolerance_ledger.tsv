@@ -40,6 +40,7 @@ tests/parity/test_sra_ssi_oracle_uid152_v2.py	tolerance	ast	abs(r2.mean_delta_da
 tests/parity/test_sra_ssi_oracle_uid152_v2.py	tolerance	ast	abs(st.mean(e_off) - st.mean(o_off)) <= 10.0	SRA v2 focus UID 152 (ADR-0339 oracle)
 tests/parity/test_sra_ssi_oracle_uid152_v2.py	tolerance	ast	abs(st.pstdev(e_off) / st.pstdev(o_off) - 1.0) <= 0.05	SRA v2 focus UID 152 (ADR-0339 oracle)
 tests/parity/test_ssi_hardfile_24h_uid155.py	tolerance	ast	abs(float(results[int(u)].driving_slack_days) - expect) <= _TOL_DAYS	SSI 24h focus UID 155
+tests/parity/test_ssi_path_page_slack.py	tolerance	ast	abs(v - want) <= _TWO_DP	SSI /path slack to two decimals
 tests/engine/test_ssi_leveled_uid152.py	tolerance	text	exact = sum(1 for d in diffs.values() if d < 0.02)	SSI leveled focus UID 152 (783 tasks)
 tests/engine/test_ssi_leveled_uid152.py	tolerance	text	assert exact >= 775	SSI leveled focus UID 152 (783 tasks)
 tests/engine/test_ssi_leveled_uid152.py	tolerance	text	assert worst <= 1.01	SSI leveled focus UID 152 (783 tasks)

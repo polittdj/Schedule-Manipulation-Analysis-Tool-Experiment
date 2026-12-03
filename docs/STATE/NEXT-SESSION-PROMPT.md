@@ -26,6 +26,21 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
+## A twelfth pull request beside the campaign (2026-12-02 (e), ADR-0554 — the Path Analysis page shows driving slack to two decimals, as SSI does; v1.0.306)
+
+`claude/inspiring-hawking-kdvfi1`, draft — the OPERATOR merges. `/api/driving` served `int()` of the engine's two-decimal
+driving slack (0.63 → 0, −0.5 → 0) and filtered "Driving Slack ≤ x d" on it (UID 7405 at 0.36 d inside "≤ 0 d"); it now
+serves the two decimals (never −0) and compares exact working minutes. **Do NOT re-open:** the reproduction, the census of
+SSI's own trace log (3,181 rows in eleven runs: engine 3,163, `int()` 956), the mutants. **Open for the OPERATOR:** ADR-0554 decision
+4 — SSI's apparent IEEE-double half-up tie rule (11 rows, 0.01 d each), inferred and deliberately not adopted. **For
+#738:** its README sentence is in ADR-0554's Consequences. **Traps paid:** a shadow `src/` needs `SF_MPXJ_HOME`; the
+census's first sweep saw 19 of 29 `.mpp` and none of the 25 inside `AlltheProjects.zip`; draft #742 took ADR-0553 and
+v1.0.305 while this work was in flight (re-read the open pull requests just before the commit); container restarts killed
+three whole-suite runs (run it in shards, each result on disk). **Not this change's, red here and on `main`'s `src`
+alike:** the two pdfdetach tests, the One-Pager caption box `[3]` / `[40]`, the `[jarvis]` panelkit click. **Measured-false, do NOT
+re-chase:** "the SSI goldens hold whole days only (204 values)" — 1,265 values, 795 fractional; "Acumen shows no
+driving slack" — its Forensic Analysis Reports echo SSI's field (2,502 cells).
+
 ## An eleventh pull request beside the campaign (2026-12-02, ADR-0550 + ADR-0551 — the schedule import path hardened; the license metadata an SPDX expression; v1.0.304)
 
 Pull request #741 from `claude/happy-dirac-ni70ma` (ready for review — the OPERATOR merges) closes four Law 1
@@ -654,5 +669,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0552. Version
-1.0.304. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0554. Version
+1.0.306. Schema 2.17.0.

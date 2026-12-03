@@ -16,6 +16,7 @@ reaching back up into ``app.py`` for them would have made the cut circular.
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import cast
 from urllib.parse import quote
 
@@ -157,6 +158,13 @@ def _whole_schedule_data(sch: Schedule, cpm: CPMResult) -> dict[str, object]:
     }
 
 
+def _shown_days(days: Decimal) -> float:
+    """The engine's two-decimal driving slack as the /path grid serves it (ADR-0554): the
+    figure SSI's own trace log shows (0.63, 7.88, -8.64), never ``int()``'s truncation of it,
+    and a value that rounds to zero is 0.0, never -0.0 (-1 working minute is ``-0.00``)."""
+    return float(days) if days else 0.0
+
+
 def _driving_data(
     sch: Schedule,
     cpm: CPMResult,
@@ -175,7 +183,8 @@ def _driving_data(
 
     SSI Directional Path Tool options (operator 2026-07-08): ``direction`` traces
     predecessors / successors / both; ``range_mode`` "slack" keeps only rows with driving
-    slack <= ``range_days`` (SSI "Get dependencies with Driving Slack <= x"), "all" keeps the
+    slack <= ``range_days`` (SSI "Get dependencies with Driving Slack <= x"), compared on the
+    exact working minutes as SSI compares its exact value (ADR-0554), "all" keeps the
     full trace; ``ignore_constraints`` / ``ignore_leveling`` mirror SSI's same-named options —
     stored dates still govern dated tasks (a fully-dated file traces identically; the flags
     reach only the CPM fallback for undated tasks and the calendar basis — ADR-0251);
@@ -216,11 +225,15 @@ def _driving_data(
         ignore_constraints=ignore_constraints,
         ignore_leveling_delay=ignore_leveling,
     )
+    # the engine's own day: driving_slack_days is these minutes over this calendar's day
+    cal = sch.calendar
+    per_day = cal.working_minutes_per_day
     if range_mode == "slack":
+        # exact minutes, never the truncated day figure: int() put a 0.36 d task inside
+        # "<= 0 d", where SSI's own <= 0 d run leaves it out (ADR-0554)
+        limit = max(0, range_days) * per_day
         keep = {
-            uid
-            for uid, r in results.items()
-            if uid == target or int(r.driving_slack_days) <= max(0, range_days)
+            uid for uid, r in results.items() if uid == target or r.driving_slack_minutes <= limit
         }
         results = {uid: r for uid, r in results.items() if uid in keep}
     drag_by_uid: dict[int, object] = {}
@@ -228,8 +241,6 @@ def _driving_data(
         from schedule_forensics.engine.drag import compute_drag
 
         drag_by_uid = {uid: float(d.drag_days) for uid, d in compute_drag(sch, results).items()}
-    cal = sch.calendar
-    per_day = cal.working_minutes_per_day
     # display the AS-SCHEDULED stored-date axis the slack math runs on — pure CPM
     # timings pack real files' completed work at the project start (wrong bars/dates)
     basis_start, basis_finish = date_basis(sch, cpm)
@@ -288,7 +299,7 @@ def _driving_data(
                 "name": task.name,
                 "wbs": task.wbs or "",
                 "tier": str(results[uid].tier),
-                "driving_slack_days": int(results[uid].driving_slack_days),
+                "driving_slack_days": _shown_days(results[uid].driving_slack_days),
                 "on_driving_path": results[uid].on_driving_path,
                 "calendar": (
                     _cal_name_by_uid.get(task.calendar_uid, _proj_cal_name)

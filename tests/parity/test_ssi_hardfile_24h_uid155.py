@@ -30,9 +30,11 @@ pytestmark = pytest.mark.parity
 
 CASE = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "ssi_hardfile_24h_uid155"
 
-#: SSI reports driving slack in days to full precision; the engine derives it from the same
-#: working-minute arithmetic, so agreement is tight. 0.01 day (~9 working-minutes on an 8h day,
-#: ~14 on a 24h day) absorbs only display rounding in the export, never a real divergence.
+#: SSI's export carries driving slack in days to full precision (the case file transcribes it to
+#: 4 dp); the engine's figure is its working minutes over the PROJECT day, to two decimals. 0.01 day
+#: is 4.8 working minutes on BOTH snapshots -- the 24-hour file's project day is 480 minutes too
+#: (measured, ADR-0554) -- so it absorbs the engine's two-decimal rounding (at most 0.005 d) and the
+#: transcription; a divergence of under 4.8 working minutes would also pass it.
 _TOL_DAYS = 0.01
 
 

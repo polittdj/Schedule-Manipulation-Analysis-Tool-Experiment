@@ -528,6 +528,7 @@ from schedule_forensics.web.driving import _driving_path_body as _driving_path_b
 from schedule_forensics.web.driving import _driving_path_gantt as _driving_path_gantt
 from schedule_forensics.web.driving import _driving_tier_trend as _driving_tier_trend
 from schedule_forensics.web.driving import _driving_tiers_panel as _driving_tiers_panel
+from schedule_forensics.web.driving import _shown_days as _shown_days
 from schedule_forensics.web.driving import _task_iso_dates as _task_iso_dates
 from schedule_forensics.web.driving import _whole_schedule_data as _whole_schedule_data
 
