@@ -140,13 +140,23 @@ Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff again
   EVERY export carries the slack data whatever the switch; the 2.3 question and the scope of "all the data" were put
   back to the operator.
 
-**Next, in order (session 3's list; it replaces the lists below where they differ):**
+**Next, in order (session 3's FINAL list, after the operator's rulings 6-11 of 2026-12-03; it replaces every list below):**
 
-1. Read this branch's next CI run (expected red: ONLY the installer lockstep). Ask the operator about macOS 3.10 (#2083).
-2. Ask the operator for the four lead defaults (above) if they have not ruled; build to the defaults otherwise.
-3. **Stage B — BUILD from v2** (nothing built yet): pins first (G25's RECORD_2_2 from the 2.2.2 archive), then the model
-   and the positional reader (G23, G28, G29), the record (G24, G26, G27), the intake (G31, G33), the tables (G34, G35),
-   as workflows: build → attack → fix → re-verify; the lead commits. Then C, D2, E, F.
+1. `git fetch origin`; list the open pull requests; read `main`'s latest run. `main` is at `2fe49955` (#743) or later.
+2. **The dates pull request (ruling 10), on a NEW branch from `origin/main`:** bring over EXACTLY the dates work — the 37
+   files of `git diff 639840f 3262dfc` (the commit that applied the patch; N1 is in it) WITHOUT `lodestar/LODESTAR.pyz`,
+   whose copy there carries stage A's members: rebuild the archive from the new branch's own sources
+   (`python tools/lodestar/build_lodestar.py`). The dates work was built on a tree WITHOUT stage A (main @ 78685917), so
+   nothing in it should need stage A — PROVE it: the combined battery (`tests/reports`, `tests/lodestar`,
+   `tests/web/test_onepager*`, `tests/guards`, the census) on the new branch, then CI's browser census. Close-out as
+   LODESTAR **2.4.0**: the next free ADR (0555 if still free) folding D1's flags (G1-G3, G9, G12, G19-G21) and the D1c
+   re-check; the next free product version (1.0.307 if still free); README / USER-GUIDE section 12c / DESIGN-SYSTEM
+   section 7c (three sentences still describe the dates as part of the label); the wheel and nine installers LAST
+   (`SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a` in a shallow clone); the state documents; a draft pull request.
+3. **This branch (#738) becomes the native-.mpp unit, LODESTAR 2.5.0:** after the dates pull request merges, merge
+   `main` here (the dates work then arrives identical — expect no conflict in those 37 files), retitle #738, and drop
+   every "format 3" reservation (ruling 9). Then stage B BUILT from G23-G37 v2 as amended by rulings 6-11.
+4. Still owed here: the bridge's R10 fix (a relative pin whose working folder is gone must be refused by name).
 
 ## Session 2 (2026-12-02, from 13:25Z) — what it did; where it differs from session 1's lists below, THIS wins
 

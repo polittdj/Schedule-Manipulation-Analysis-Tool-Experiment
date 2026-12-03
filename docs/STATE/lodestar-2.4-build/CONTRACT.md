@@ -62,7 +62,15 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
    "show driving slack" is on. Whether "all the data" reaches past slack — the names of flagged tasks left off the
    slide (G35 exports counts and Unique IDs only) and fields the operator did not select (G7: none leave) — was put
    back to the operator as a question; until answered, G7 and G35 stand.
-9. **Sequencing against the 2.3 unit (G24):** the operator asked for the question to be clarified (asked again 2026-12-03).
+9. **The 2.3 unit (G24), clarified and answered 2026-12-03:** "Shelve it" — `claude/lodestar-app-updates-q4xos3` is shelved;
+   nothing here reserves "format 3" for it any more: readers take formats 1, 2 and 4 and refuse every other number,
+   3 included, by today's sentence. If its features (pagination, a 7-pt floor, 11 x 17) return, they are rebuilt on top.
+10. **How #738 is handled (lifts ruling 4's "one pull request"):** "Split dates out" — the dates at the bar (D1, with
+   N1) ship as their OWN pull request, LODESTAR **2.4.0**; this branch continues as the native-.mpp unit, LODESTAR
+   **2.5.0** (stage A's schedule core, then stages B-F).
+11. **The scope of ruling 8:** "Slack data only" — exports always carry the slack values, the target and both switches;
+   for everything else ruling 3 stands: only the selected fields leave (G7), and left-out tasks by count and Unique ID
+   (G35).
 
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
