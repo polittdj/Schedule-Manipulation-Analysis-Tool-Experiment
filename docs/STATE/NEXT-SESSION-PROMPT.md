@@ -26,7 +26,32 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A thirteenth pull request beside the campaign (2026-12-02 (f), ADR-0554 — the Path Analysis page shows driving slack to two decimals, as SSI does; v1.0.306)
+## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307)
+
+`claude/zealous-hamilton-4ldkzt`, draft #744 — the OPERATOR merges. The dates work of #738's stage D1 (the operator's ask
+of 2026-12-01, item 1), split out at the operator's ruling 10 of 2026-12-03 and released as LODESTAR **2.4.0**: a bar's
+start date stands at its left end and its finish date at its right end — beside the bar, else inside it — with the name
+on its own; a bar with no place for a date keeps 2.2's one label, never inside the bar; a text inside a bar takes the
+best of three inks; `reports.onepager.DATE_RUNS = False` is 2.2's slide; the record format is untouched (format 2).
+**No LODESTAR 2.3 was ever released** (ruling 9 shelved that unit). **Wherever a section below says "LODESTAR 2.4" of
+#738, read the native-`.mpp` unit, which is now LODESTAR 2.5.0.** **Do NOT re-open:** the split's proof (37 files, one
+patch hash both ways), the red control (228 failed on `main`'s `src`), the stand-alone battery, the re-measurement of
+the stages' figures — ADR-0555's Measured table says, figure by figure, what was re-derived on the branch and what is
+carried as testimony. **Open for the OPERATOR:** merge #744 or not; real PowerPoint, Acrobat and Calibri were never in
+the loop (every render is LibreOffice 24.2, Chromium and metric-compatible faces).@@KICK-OPEN@@ **For #738:** once #744
+is on `main` it merges `main` (the 37 files are the same blobs), is retitled, drops every "format 3" reservation and
+takes the bridge's R10 fix — its own hand-off is `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch;
+ADR-0554's README sentence (driving slack on the slide) goes with 2.5.0. **Traps paid:** the pre-flight fetched the
+MPXJ pin with `--depth 1` INTO the clone — the trap the twelfth section below names — and the three
+`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` cases went red in that clone (use a scratch
+repository; a fresh clone is unaffected); the first push (`a9ff8845`) was a work in progress and CI's `floor` job
+failed exactly the four tests the close-out owed — the two state-document guards, the embedded-wheel lockstep and
+DOC-014, which pins THIS file's closing line; the session's context wall was MEASURED at about 357 k tokens, not the
+920 k the meter assumed. **Not this change's, red here and on `main`'s `src` alike:** the two pdfdetach tests and the
+One-Pager caption box `[3]` / `[40]` (seen again this session); the `[jarvis]` panelkit click is carried from the
+thirteenth — its module was not run by this close-out.
+
+## A thirteenth pull request beside the campaign (2026-12-02 (f), ADR-0554 — the Path Analysis page shows driving slack to two decimals, as SSI does; v1.0.306) — MERGED as `2fe49955`
 
 `claude/inspiring-hawking-kdvfi1`, draft #743 — the OPERATOR merges. `/api/driving` served `int()` of the engine's two-decimal
 driving slack (0.63 → 0, −0.5 → 0) and filtered "Driving Slack ≤ x d" on it (UID 7405 at 0.36 d inside "≤ 0 d"); it now
@@ -695,5 +720,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0554. Version
-1.0.306. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0555. Version
+1.0.307. Schema 2.17.0.

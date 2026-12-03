@@ -20928,3 +20928,31 @@ commit, not a rebase. The resolution:
   skipped, 5 failed (the pre-merge commit: 8,140 of 8,266, the same 5 and the same 15), each failure identical on
   `main`'s untouched `src` here (pdfdetach ×2, the One-Pager caption box ×2, the `[jarvis]` panelkit click); CI's
   parity step 280 passed, 0 skipped. This pull request's CI: not measured when this was written.
+
+## 2026-12-03 — LODESTAR 2.4.0: a bar's dates stand at the bar; the dates work split out of #738 (ADR-0555) · v1.0.307
+
+- **Branch** `claude/zealous-hamilton-4ldkzt` from `main` @ `2fe49955` (#743's squash; CI #2088 and installer-smoke
+  #873 success), draft pull request #744. The operator's ruling 10 of 2026-12-03, "Split dates out": the dates at the
+  bar — built on #738 in stages D1, D1b and D1c, in other containers — ship as their own pull request, LODESTAR 2.4.0,
+  and #738 continues as the native-`.mpp` unit, LODESTAR 2.5.0. Ruling 9 shelved the 2.3 unit: no LODESTAR 2.3 was ever
+  released. Commits: the transfer (`5038c56d` — the 37 files checked out of #738, the archive rebuilt), the number
+  (`a9ff8845` — LODESTAR 2.2.2 → 2.4.0, its two pins moved red first, the ADR's draft), then the close-out (the
+  documents, the ADR, v1.0.307, the wheel and the nine installers).
+- **The split, attacked before the first file moved (QC-3):** on #738, `git diff 639840f 3262dfc` = 37 files plus the
+  archive (14 under `src/`, 23 under `tests/`); none changed on #738 after `3262dfc` or on `main` since `78685917`; the
+  37 at `639840f` are `main`'s, so checking the blobs out reproduces the patch byte for byte (one sha-256 both ways,
+  `b8bef34e…1433b6`); no stage-A name in any of them. Every assumption survived.
+- **What it is:** an activity draws its start date, its finish date and its name as three texts — each date beside the
+  bar at its own end, else inside the bar at that end, the name alone; a bar with no place for a date keeps 2.2's one
+  label, beside the bar or on a line of its own and never inside it (ruling 5); a milestone keeps `Name (m/d/yy)`; a
+  text inside a bar takes the best of three inks; `DATE_RUNS = False` is 2.2's slide. The record format is untouched
+  (`reports/session_payload.py` is `main`'s file, format 2).
+- **Close-out re-read (QC-2):** two independent sweeps — one by container, one by content — and a first-hand probe of
+  the layout found three living documents still describing 2.2's one label: `lodestar/README.md`, `docs/USER-GUIDE.md`
+  §12c and `docs/DESIGN-SYSTEM.md` §7c. Each finding was judged against the code before it was applied; a proposal to
+  call the contrast ink a fifth rule "the LAYOUT owns" fell (the painters and the tokens own it).@@LOG-COMPAT@@
+  Wording left as it is in `src/` — two window notes that say "label", six comments — is listed in ADR-0555.
+- **Measured:** @@LOG-MEASURED@@
+- **Verified:** red control on `main`'s untouched `src`: 228 failed, 482 passed, 4 errors. The stand-alone battery on
+  the frozen transfer commit: 2,938 passed, 4 failed, 2 skipped — the four are this container's (pdfdetach ×2, the
+  One-Pager caption box ×2), red on `main`'s `src` here and green in `main`'s CI. @@LOG-GATE@@

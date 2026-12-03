@@ -274,7 +274,7 @@ dashboard. Stop it with `Ctrl-C`.
     margin-vs-time and projects the **zero-margin date** (with R² shown — an honest trend read, not a
     commitment). Name your buffer activities with the word "margin" so the tool can find them.
 12c. **One-Pager Timeline** and **One-Pager Compare** (`/onepager`, `/onepager-compare`; ADR-0446,
-    ADR-0465, ADR-0539, ADR-0545) — drop a plain Excel list and get the one-slide swimlane timeline,
+    ADR-0465, ADR-0539, ADR-0545, ADR-0555) — drop a plain Excel list and get the one-slide swimlane timeline,
     and a PowerPoint of the same slide built from native, editable shapes. The list is one sheet
     with its header in row 1: **A** the swimlane, **B** the task's **Unique ID**, **C** the task or
     milestone, **D** the **start** date, **E** the **finish** date, **F** complete (a status word —
@@ -294,12 +294,15 @@ dashboard. Stop it with `Ctrl-C`.
     before, and so is the older layout (one date or a range, then the status); the page says so
     when it reads that one, the slide names the column the status was read from, and the upload
     also lets you choose the layout outright.
-    **On the slide** (ADR-0545): a swimlane's name is always set **whole** — it wraps, takes a
-    smaller size, and widens the name column when it must; it is never shortened. A bar is
-    labelled with its name and its **start and finish dates**, a diamond with its name and its
+    **On the slide** (ADR-0545, ADR-0555): a swimlane's name is always set **whole** — it wraps, takes a
+    smaller size, and widens the name column when it must; it is never shortened. A bar carries
+    its name, its **start date at its left end and its finish date at its right end** — beside
+    the bar, or inside it where there is no room beside it (a bar with no room for its dates
+    either way keeps both after its name) — and a diamond its name and its
     date. **Nothing runs off the slide and nothing overlaps**: a label that fits neither beside
-    nor inside its bar goes on a line of its own under it, a long title or subtitle steps down and
-    wraps, and the red data-date line is broken where it would cross a label. A list too long for
+    nor inside its bar goes on a line of its own under it (a label that still carries both dates
+    goes beside its bar or under it, never inside it), a long title or subtitle steps down and
+    wraps, and the red data-date line is broken where it would cross a label or a date. A list too long for
     one slide at the smallest size leaves its **last rows off the slide, by name** — counted in
     the subtitle, listed in a notice and in the PowerPoint's speaker notes (and, in LODESTAR, on a
     page after the slide in its PDF export) — and every row stays in ▦ DATA and the Excel export.
@@ -322,7 +325,7 @@ dashboard. Stop it with `Ctrl-C`.
     Never a second slide. **Every link you ask for is drawn** (ADR-0543): the shortest
     square-cornered route from the predecessor's end to the successor's — out of the item's edge,
     one vertical where the rows differ (placed to pass behind the fewest bars and names), round the
-    successor's row when it must run backward — drawn **behind** the bars, diamonds and names it
+    successor's row when it must run backward — drawn **behind** the bars, diamonds, names and dates it
     passes, so every item stays readable, with its arrowhead and its SS / FF / SF tag on top. Adding
     a link never moves an item, and the PowerPoint draws the same shapes in the same order.
     **The data date** (ADR-0541): the red line on both slides, its caption (`DATA DATE m/d/yy`) and
@@ -361,6 +364,10 @@ Compare's two lists by it, keeps every swimlane name whole and both dates on eve
 everything on the slide, and lists the **change log** in its DATA drawer; a 2.2 export of a
 Unique-ID list is in a newer record format that LODESTAR 2.1 does not restore (its README says
 exactly what 2.1 does with each kind of file).
+**LODESTAR 2.4** (ADR-0555; no 2.3 was released) sets a bar's dates at the bar — the start date at
+its left end, the finish date at its right end, beside the bar or inside it where there is no room
+beside it — with the name on its own, and sets every text inside a bar in the ink that contrasts
+best with that bar's colour.
 
 ## 4. Verifying a number (forensic use)
 

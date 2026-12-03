@@ -85,7 +85,14 @@ are testimony.** This record says, figure by figure, what was re-derived on this
     `tests/lodestar/`, each re-derived by name with a dated comment); product v1.0.307; `lodestar/LODESTAR.pyz`
     rebuilt from this branch's sources; the wheel and nine installers rebuilt last.
 
-<!--PENDING:DOCS-->
+12. **The documents say what the slide now shows.** Three living documents still described 2.2's one label; two sweeps
+    of the tree (one by container, one by content) and a probe of the layout found the sentences, and each was
+    corrected in the document's own voice: `lodestar/README.md` (the Timeline and Compare bullets, the paragraph
+    "nothing is drawn over anything else", the links' sentence@@ADR-DOCS-README@@), `docs/USER-GUIDE.md` §12c (the same
+    sentences, and one saying what LODESTAR 2.4 is) and `docs/DESIGN-SYSTEM.md` §7c (the links' route and halo; rule
+    (2), an item's own dates, a bar's AT the bar; rule (3), the places a date run and a label may take; rule (4), the
+    data-date line; a paragraph for the inside-a-bar ink; the LODESTAR token sentence). The pages' own explainer
+    sentences already follow the switch (`web/onepager_common.py::dates_at_the_bar`) and were not touched.
 
 ## The split — what was brought over, and the proof that it is exactly the dates work
 
@@ -105,7 +112,28 @@ moved (QC-3); every assumption below was tested by a command, and each survived:
 * **Red first:** the dates' own non-browser test modules, run against `main`'s untouched `src`: 228 failed, 482
   passed, 4 errors — the tests cannot pass without the feature.
 
-<!--PENDING:BATTERY-->
+* **The stand-alone battery.** The transfer commit `5038c56d` was frozen in a detached worktree and tested there, one
+  process at a time, while the checkout was being edited (`PYTHONPATH` naming the frozen `src`;
+  `LODESTAR_PRISTINE_SRC` naming `main`'s; a Python 3.10 named for the tests that need one):
+
+  | shard | result |
+  | --- | --- |
+  | `tests/reports` | 1,677 passed, 2 failed |
+  | `tests/lodestar` | 462 passed |
+  | `tests/web/test_onepager*.py` | 319 passed, 2 failed |
+  | `tests/guards`, `tests/ai/test_txlog_law1.py`, `tests/test_state_docs.py` | 480 passed, 2 skipped |
+
+  2,938 passed, 4 failed, 2 skipped (the two skips are `test_loopback_allowlist.py`'s own). The four failures are
+  this container's, not the tree's, and each was shown so in this session:
+  * `tests/reports/test_pdf_export.py::test_pdfdetach_lists_the_attachment_and_saves_the_same_bytes` and
+    `::test_the_reader_agrees_with_pdfdetach_on_the_hand_built_variants` — this image's `pdfdetach` is a wrapper that
+    lists only: it prints the attachment's name in quotes and refuses `-saveall`. The transfer does not touch either
+    test, and both fail with the same two lines in the red control on `main`'s untouched `src`.
+  * `tests/web/test_onepager_caption_browser.py::test_the_data_date_captions_box_clears_the_last_band_on_both_pages[3]`
+    and `[40]` — the caption's box stands 0.52 px over the last band (`495.978 > 496.5` fails). The test file is
+    `main`'s, and run against `main`'s untouched `src` here the same two cases fail on the same two numbers.
+
+  `main`'s own CI is green on all four.
 
 ## Measured
 

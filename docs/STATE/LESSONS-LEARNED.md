@@ -435,6 +435,34 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed
+
+* **A split is a claim.** "These 37 files are exactly the dates work" was proven by blob identity and one patch hash
+  (`git diff 639840f 3262dfc` on #738 against the same 37 blobs checked out onto `main`), not read off a hand-off; and
+  the transferred tests were first run RED against `main`'s untouched `src` (228 failed, 4 errors), so their green means
+  something.
+* **Freeze the tree a battery measures.** The battery ran on a detached worktree of the transfer commit while the
+  version pins, the ADR and the documents were edited in the checkout. The re-measurement went one step further:
+  every script asserted that the package it had imported sat under the tree it was told to measure — in this container
+  a bare `import schedule_forensics` resolves to the checkout's editable install, whose metadata still said 1.0.305
+  while the tree said 1.0.306.
+* **Stage notes are testimony until a tree reproduces them.** The dates work was measured in other containers with
+  scratch scripts that no longer exist. An independent agent rebuilt the instruments and re-measured the frozen
+  commit; ADR-0555's table says, figure by figure, what was re-derived and what is carried.@@LESSON-MEASURED@@
+* **Green tests do not read the manuals.** The feature's own tests were green while the README, the User Guide and the
+  design system still said "its dates after its name". Two sweeps cut differently (by container, by content) found the
+  same core and each found sentences the other missed; and a sweep's PROPOSAL is a claim too — each was judged against
+  the code, and one ("five rules the LAYOUT owns") was rejected.
+* **A documented trap was paid again.** The kickoff's twelfth section says to fetch the MPXJ pin into a SCRATCH
+  repository, because a depth-1 fetch into the clone makes the pin a graft boundary. The pre-flight ran
+  `git fetch --depth 1 origin <pin>` in the clone — the builder's own refusal says "fetch the commit first" — and
+  `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` went red in that clone, three cases (a fresh
+  clone is unaffected). **The lesson:** a trap recorded five hundred lines into a kickoff is not where the command is
+  typed; it belongs in the builder's message and in the session-close skill.
+* **The context wall was MEASURED** at about 357 k tokens, not the 920 k the meter assumed. Plan a session for the
+  measured wall and push the reading into agents; a close-out that waits on other agents' results spends its window
+  waiting unless it polls from the shell.
+
 ### 2026-12-02 (f) — `int()` is not display rounding; read the reference tool's OWN output; a census's population is part of its claim
 
 * `int()` on a two-decimal value truncates toward zero: every activity under a day of negative slack rendered like the
