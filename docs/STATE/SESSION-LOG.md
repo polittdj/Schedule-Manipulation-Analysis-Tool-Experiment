@@ -20903,3 +20903,28 @@ commit, not a rebase. The resolution:
   and two `test_loopback_allowlist` cases skipped by design; the xfails all the audit campaign's. With the pin
   reachable through the scratch alternate, `tests/installer` alone: 75 passed, 0 skipped, the wheel lockstep test
   among them (red by name in a sandbox copy when one byte of a packaged `src` file changes).
+
+## 2026-12-02 (f) — The Path Analysis page shows driving slack to two decimals, as SSI does (ADR-0554) · v1.0.306
+
+- **Branch** `claude/inspiring-hawking-kdvfi1` from `main` @ `b5c6aae5` (#741's squash; CI #2082 and installer-smoke
+  #869 success). Two commits: the work (the fix, four test modules' worth of oracles, the ADR, the documents,
+  v1.0.306), then a merge of `main` @ `7c8a5c77` (#742) — the documents rewritten on top of #742's, the session labels
+  moved to (f) because #742's are (e), the wheel and the nine installers rebuilt from the merged `src`.
+- **Re-proved first:** `/api/driving` served `int()` of the engine's two-decimal slack — 511 of 1,648 values wrong on four
+  fixtures, 32 negative sub-day values shown as 0; the range kept UID 7405 (0.36 d) inside "≤ 0 d" where SSI's own run
+  keeps 60 rows. Testimony refuted: the SSI goldens are not whole days (1,265 values, 795 fractional).
+- **Oracle:** SSI's trace log out of every MS Project file in the intake (29 loose `.mpp`, 25 inside
+  `AlltheProjects.zip`; 11 runs used): 3,181 rows; engine two decimals 3,163, `int()` 956; 11 tie rows (0.01 d)
+  recorded, the nine in the test's five files pinned; 7 minute residuals left to their own classes. Acumen's
+  Forensic Analysis Reports echo SSI's field (2,502 "Driving Slack" cells, all equal to SSI's log).
+- **Close-out re-read:** the census's population fell twice (19 of 29 loose files at first; then the 25 `.mpp` inside
+  `AlltheProjects.zip`, one a distinct 122-row run) and "Acumen carries no driving slack" fell; the ADR and the
+  documents carry the corrected figures. Both numbers fell too: draft #742 took ADR-0553 at v1.0.305 at 00:13Z,
+  eighteen minutes after this session read the open pull requests, so this work is ADR-0554 at v1.0.306 (renumbered
+  in its own lines only, the dictionary regenerated, the wheel and the nine installers rebuilt).
+- **Verified:** 11 red on `main` by their claims, green after; browser test red on `main` and under a JS truncation;
+  seven mutants (M1–M7) and a JavaScript truncation each caught by name, M0 green. Gate on the merged tree: statics clean; the suite in
+  fourteen shards (three whole runs were killed by container restarts) — 8,160 of 8,286 passed, 106 xfailed, 15
+  skipped, 5 failed (the pre-merge commit: 8,140 of 8,266, the same 5 and the same 15), each failure identical on
+  `main`'s untouched `src` here (pdfdetach ×2, the One-Pager caption box ×2, the `[jarvis]` panelkit click); CI's
+  parity step 280 passed, 0 skipped. This pull request's CI: not measured when this was written.

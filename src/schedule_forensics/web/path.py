@@ -197,6 +197,15 @@ scoped to a <b>different</b> target, on the project&#8209;finish critical path (
 target and the project's critical path answer different questions. Turn on the <b>Drives &#8594;</b>
 column to see each activity's logic successors inside this trace (e.g. UID 8022 &#8594; UID 152);
 a <b>*</b> marks the successor that keeps the chain on the driving path.</p></details>
+<details class=path-explainer><summary>How the Slack (d) column is rounded</summary>
+<p class=muted><b>Slack (d)</b> is each activity's driving slack in working days to two decimals
+&mdash; the figure SSI's own Directional Path trace log writes (0.63, 7.88, &minus;8.64) &mdash;
+never truncated to whole days. <b>Driving Slack &le; x d</b> keeps a row when its exact working
+minutes are at most x days, so a 0.36&#8209;day activity falls outside &le; 0 d, as it does in
+SSI's own run. The <b>Tier</b> column still bands whole working days (ADR&#8209;0032): an activity
+under one day of slack is tiered DRIVING although SSI's Path&nbsp;01 holds only the activities at
+exactly 0 &mdash; an open decision (audit U41). An exact half&#8209;hundredth rounds away from zero:
+&minus;6.125 shows &minus;6.13 where SSI's log shows &minus;6.12 (ADR&#8209;0554).</p></details>
 <div class="viz-controls sf-freeze-bar" id=pathControls>
 <label>Schedule <select id=pathSchedule>{options}</select></label>
 <label>Target UID <input id=pathTarget type=number min=1 value="{target_uid if target_uid is not None else ""}" placeholder="UID"></label>

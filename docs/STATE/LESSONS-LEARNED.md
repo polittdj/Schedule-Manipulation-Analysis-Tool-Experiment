@@ -435,6 +435,39 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-02 (f) — `int()` is not display rounding; read the reference tool's OWN output; a census's population is part of its claim
+
+* `int()` on a two-decimal value truncates toward zero: every activity under a day of negative slack rendered like the
+  target (0), and a 0.36 d task sat inside "≤ 0 d". The SSI parity tests pinned the ENGINE; none of the tests that read
+  `/api/driving` compared its slack with the reference tool — the page between them went unmeasured.
+* SSI writes its trace log INTO the schedule (a Number field "Driving Slack" beside "Trace Log Field"). That log — 3,181
+  rows in the committed intake — was the decisive oracle, sharper than the exports: it alone exposed the half-hundredth
+  tie behaviour.
+* A rule that fits 3,174 of 3,174 rows is still inferred. Pin the residual with its delta and hand the rule to the
+  operator; adopting it would be a reverse-fit.
+* The census's population fell TWICE. The first sweep converted 19 of 29 `.mpp` files (the other ten were declared
+  empty only after EVERY Text field was searched, with a positive control beside them). Then the close-out's re-read
+  opened `AlltheProjects.zip`: 25 more `.mpp`, 15 with bytes of their own, one a distinct SSI run (122 rows). "Every
+  `.mpp`" was a glob over NAMES; MS Project bytes inside a container are invisible to it.
+* A claim of absence is a claim too: "Acumen's exports carry no driving slack" had never been searched for, and its
+  Forensic Analysis Reports carry a "Driving Slack" column on every change sheet (2,502 cells, all SSI's own logged
+  value). Search the reference tool's output for the field before writing that it is not there.
+* A shadow `src/` is not a checkout: the converter's discovery (ADR-0550) found no `tools/mpxj` beside it, every `.mpp`
+  test failed its precondition, and M0 was red. Require M0 green before reading any other mutant.
+* The kickoff's closing line "Highest ADR N. Version V." is a pinned drift guard (DOC-014): the state-doc pass
+  INSERTED a section and left that line stale, and only the full suite caught it, red by name. A refresh that adds
+  is not a refresh that updates; read the file's own guard sentence before editing it.
+* Installing a test dependency into the venv a running suite uses changes the measured population mid-run
+  (fixture-level `importorskip` starts executing). Use a separate venv, or wait.
+* The numbers moved after the work was written (ADR 0553 → 0554, v1.0.305 → v1.0.306): the open pull requests were
+  read at 23:55Z and draft #742 took both at 00:13Z. Re-read every open pull request and in-flight branch immediately
+  before the commit — a number is claimed only by a push. Renumber the work's OWN lines, read off `git diff -U0`,
+  never the whole file: the archive's CI run IDs (`30553471610`) carry the same four digits.
+* A 35-minute suite did not survive this container: restarts killed three whole runs (two while the session sat
+  idle). Eleven sequential foreground shards, each under the tool's ten-minute limit with its result on disk, did.
+  A shard's progress characters map one-to-one onto its collection order, so every skip and failure can be named
+  without a re-run; each failure was then run on `main`'s untouched `src` before it was called the environment's.
+
 ### 2026-12-02 (e) — A judgment vouches only for the string it judged: judge the one path you will run, made once; two readings of a path are two paths; and normalizing a path is I/O (ADR-0553)
 
 * **Judge the exact string you will run, made once.** The product's converter judgment (ADR-0550) was right about
