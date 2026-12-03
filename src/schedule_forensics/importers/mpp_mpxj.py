@@ -21,7 +21,11 @@ the owner's user-private group, POSIX access-control lists), at the REAL path of
 JVM may load (``classes`` and everything under it, every ``*.jar`` of ``lib`` in any case) and of
 every folder above each — and so is the Java runtime that runs it (the program at its real path
 with every folder above it; that real path is what runs, so a link changed after the judgment cannot
-change the program), as LODESTAR's bridge judges its own (ADR-0550's amendment, C5).
+change the program), as LODESTAR's bridge judges its own (ADR-0550's amendment, C5). Beyond the
+bridge, the Java's INSTALLATION is judged too — the program's own folder and the ``lib`` and
+``conf`` the JVM loads its libraries, its VM, its class image and its configuration from
+(:func:`_java_installation`; measured: judged by the program and the folders above it alone, a JDK
+whose ``lib`` anyone could write was called available, and the JVM loaded its ``libjvm.so`` there).
 
 **One path each, judged and run.** :func:`probe_mpp_capability` reads the converter folder and the
 Java ONCE — absolute, as written (a ``..`` is not read through the link before it, as LODESTAR's
@@ -485,11 +489,14 @@ def _links_on_the_way(path: Path) -> list[Path]:
     return links
 
 
-def _first_changeable(targets: tuple[Path, ...]) -> Path | None:
+def _first_changeable(targets: tuple[Path, ...], *, absent_ok: bool = False) -> Path | None:
     """POSIX: the first place another user could change among ``targets`` — every link met on the
     way to each (its owner, then its folder with every folder above it, C6), then the target at its
     REAL path (a link followed to what it names) and every folder above that — or ``None``. A place
-    that cannot be examined is returned: it cannot be vouched for."""
+    that cannot be examined is returned: it cannot be vouched for. With ``absent_ok``, a target
+    whose real path does not exist (a link to nothing, or a folder that is not there) is judged
+    where it would be MADE instead: the deepest folder on the way that exists — another user must
+    not be able to add to it, so a sticky bit there protects nothing — and every folder above it."""
     uid = os.geteuid()
     judged: set[tuple[str, bool]] = set()
     for target in targets:
@@ -515,6 +522,8 @@ def _first_changeable(targets: tuple[Path, ...]) -> Path | None:
                 if _others_can_write(place, st, uid, sticky_protects=True):
                     return place
         real = Path(os.path.realpath(target))
+        while absent_ok and not os.path.lexists(real) and real != real.parent:
+            real = real.parent  # where the missing part would be made
         for place, above in ((real, False), *((up, True) for up in real.parents)):
             if (str(place), above) in judged:
                 continue
@@ -528,6 +537,50 @@ def _first_changeable(targets: tuple[Path, ...]) -> Path | None:
     return None
 
 
+#: What the launcher reads in ``lib`` to choose the VM — ``jvm.cfg``, or Debian's fallback
+#: (measured: a JDK 21 without ``jvm.cfg`` started on ``jvm.cfg-default``) — and so what marks a
+#: ``lib`` as a Java 9+ installation's.
+_JAVA_MARKERS = ("jvm.cfg", "jvm.cfg-default")
+#: The VM's own library: its REAL path gives the VM its home (``java.home``).
+_VM_LIBRARIES = ("libjvm.so", "libjvm.dylib")
+
+
+def _java_installation(real: Path) -> tuple[Path, ...]:
+    """POSIX: where the Java at ``real`` loads code or its configuration from, beyond the program
+    itself — each measured on JDK 21. The loader looks for the launcher's libraries in the
+    program's OWN folder first, then in ``lib`` beside it (``RPATH $ORIGIN:$ORIGIN/../lib``: a
+    ``libjli.so`` added to ``bin`` was the one loaded); the launcher reads a marker there
+    (:data:`_JAVA_MARKERS`) to choose the VM and loads it from ``lib``; the VM takes its home from
+    the REAL path of its own library and reads its class image, its natives and ``conf`` there
+    (with ``lib/server`` a link into another JDK, that JDK's ``conf`` was read) — and ``conf`` can
+    name a native library by path (a PKCS#11 provider's: the real converter loaded one).
+
+    So: the program's folder and the ``lib`` beside it, always; with a marker (a Java 9+
+    installation), everything in ``bin``, ``lib`` and ``conf``, and in ``lib`` and ``conf`` of the
+    home of every VM library under ``lib``. A program in no installation (macOS's ``/usr/bin/java``
+    stub, which hands over to a JDK it picks) has its folder and that ``lib`` judged, not
+    everything in that ``lib``. A Java 8 layout (``jre/lib``) is not walked: the converter needs
+    17+. Raises ``OSError`` when a folder of it cannot be listed."""
+    folder = real.parent
+    home = folder.parent
+    lib = home / "lib"
+    places = [folder, lib]
+    if not any(os.path.lexists(lib / marker) for marker in _JAVA_MARKERS):
+        return tuple(places)
+    in_lib = _everything_under(lib)
+    conf = home / "conf"
+    places += [*_everything_under(folder), *in_lib, conf, *_everything_under(conf)]
+    vm_homes: list[Path] = []
+    for found in in_lib:
+        above = Path(os.path.realpath(found)).parents
+        if found.name in _VM_LIBRARIES and len(above) > 2 and above[2] not in (home, *vm_homes):
+            vm_homes.append(above[2])  # <vm home>/lib/<vm>/libjvm.so
+    for vm_home in vm_homes:
+        for part in (vm_home / "lib", vm_home / "conf"):
+            places += [part, *_everything_under(part)]
+    return tuple(places)
+
+
 def _java_changeable_by_others(named: str, real: str) -> Path | None:
     """POSIX: the first place another user could change in the Java runtime the probe will run —
     every link met on the way to ``named`` (the path the lookup found, made absolute as written:
@@ -535,11 +588,15 @@ def _java_changeable_by_others(named: str, real: str) -> Path | None:
     ``real``, the program's REAL path, resolved BEFORE this judgment and the very string that runs,
     with every folder above it (ADR-0550's amendment, C5: the program that runs with the schedule
     in hand is judged as the converter is, and as LODESTAR's bridge judges its own Java, ruling
-    G16 — which judges ``real`` alone; the product judges the links to it too, refusing more).
-    ``None`` when there is none, and always off POSIX."""
+    G16 — which judges ``real`` alone; the product judges the links to it too, refusing more) —
+    then the installation it loads from (:func:`_java_installation`), a link to nothing there
+    judged where it would be made (a stock Debian JDK ships two). ``None`` when there is none, and
+    always off POSIX. Raises ``OSError`` when a folder of the installation cannot be listed."""
     if os.name != "posix":
         return None
-    return _first_changeable((Path(named), Path(real)))
+    return _first_changeable((Path(named), Path(real))) or _first_changeable(
+        _java_installation(Path(real)), absent_ok=True
+    )
 
 
 # --- the .mpp capability probe (ADR-0293) -------------------------------------------------------
@@ -643,7 +700,9 @@ def probe_mpp_capability() -> MppCapability:
     its REAL path BEFORE it is judged — the strings judged are the strings every argv carries.
     Refused by name before the judgment: a relative pin whose working folder cannot be read, a
     converter folder whose path holds ``os.pathsep`` and one whose ``lib`` holds no ``.jar`` file;
-    before the Java's, an ``SF_JAVA`` that is not a file.
+    before the Java's, an ``SF_JAVA`` that is not a file. The Java's judgment covers its
+    installation (:func:`_java_installation`); a folder of it that cannot be listed is refused as
+    the converter's is.
     """
     try:
         home = _mpxj_home()
@@ -737,7 +796,19 @@ def probe_mpp_capability() -> MppCapability:
     # the REAL path FIRST (D9, measured): this string is judged and is the program that runs, so
     # a link repointed after the judgment changes nothing
     real = os.path.realpath(named) if os.name == "posix" else named
-    changeable = _java_changeable_by_others(named, real)
+    try:
+        changeable = _java_changeable_by_others(named, real)
+    except OSError as exc:  # a folder of the Java's installation whose entries cannot be listed
+        unread = exc.filename or real
+        return MppCapability(
+            mpxj_home=home,
+            java=None,
+            reason=(
+                f"the Java runtime at {named} is not used: {unread} cannot be read "
+                f"({exc.strerror or type(exc).__name__}), so what is in it cannot be vouched for. "
+                "Make it readable by you or set SF_JAVA to a Java that is."
+            ),
+        )
     if changeable is not None:
         mode = _mode_of(changeable)
         return MppCapability(
@@ -761,8 +832,9 @@ def mpp_capability() -> MppCapability:
     Scoping the memo to the batch session is what makes it safe to cache at all — a machine that
     gains (or loses) a JRE between two uploads is re-probed on the next one, so there is no stale
     process-wide answer to invalidate. Outside a session the probe simply runs fresh; it costs
-    milliseconds (measured on Linux: a median of 4 to 7 ms with the checkout's converter and a
-    JDK 21), and the win it buys is the *work it skips*, not its own speed.
+    milliseconds (measured on Linux: a median of 18 ms with the checkout's converter and a JDK 21
+    installation judged, 6 ms before the installation was), and the win it buys is the *work it
+    skips*, not its own speed.
     """
     batch = _active_batch.get()
     return batch.capability() if batch is not None else probe_mpp_capability()

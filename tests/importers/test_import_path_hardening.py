@@ -20,6 +20,9 @@ agents (pull request 738) and reproduced red on ``main`` before any fix.
    Java's class path would split, a ``lib`` that holds no jar, an ``SF_JAVA`` that is not a file,
    and a relative pin whose working folder is gone are refused by name (D3, D6, D7, D8, D9, D15,
    R10 — each measured end to end first).
+6. **The Java's installation, judged** (section 2f): the program's folder and the ``lib`` and
+   ``conf`` the JVM loads its libraries, its VM and its configuration from — not only the program
+   and the folders above it (SEC-F1/R11, measured with the launcher's own ``LD_DEBUG``).
 
 Every test here names how it was seen red. The oracles are independent of the code under test:
 ``ET.fromstring`` (the parser the product used before) for the tree, a fake JVM that does what the
@@ -1300,6 +1303,226 @@ def test_a_relative_pin_whose_working_folder_is_gone_is_refused_by_name(
     assert cap.reason.startswith(f"{subject} at {written} is not used: ")
     assert "working folder" in cap.reason and pin in cap.reason
     assert str(parsed.value) == str(uploaded.value) == cap.reason
+
+
+# --- 2f. the Java's installation, judged — what the JVM loads beside the program ----------------
+#
+# The judgment of the Java covered the PROGRAM and the folders above it; the launcher loads its own
+# library from its folder and from ``lib`` beside it, and the VM, its natives, its class image and
+# its configuration come from there too (measured on this host's JDK 21, a copy of it laid out as a
+# runner's: ``lib`` world-writable, the program judged safe, available; ``LD_DEBUG`` read the
+# launcher's ``libjli.so`` and the VM's ``libjvm.so`` out of that ``lib``). The same in LODESTAR's
+# bridge (it judges the real path alone, G16).
+
+
+def _a_jdk(home: Path, *, marker: str = "jvm.cfg") -> Path:
+    """A stand-in Java 9+ installation (the probe judges it, never runs it): ``bin/java``; in
+    ``lib`` the launcher's library, the ``marker`` the launcher reads to choose the VM, the VM and
+    the class image; ``conf`` — folders 0755, files 0644, the program 0755."""
+    java = _a_java(home / "bin")
+    for name, data in (
+        (f"lib/{marker}", b"-server KNOWN\n"),
+        ("lib/libjli.so", b"\x7fELF"),
+        ("lib/server/libjvm.so", b"\x7fELF"),
+        ("lib/modules", b"JIMAGE"),
+        ("conf/security/java.security", b"security.provider.1=SUN\n"),
+    ):
+        (home / name).parent.mkdir(parents=True, exist_ok=True)
+        (home / name).write_bytes(data)
+    _tidy(home)
+    home.chmod(0o755)
+    java.chmod(0o755)
+    return java
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("place", "mode"),
+    [
+        (("lib",), 0o777),
+        (("lib", "libjli.so"), 0o666),
+        (("lib", "server"), 0o777),
+        (("lib", "server", "libjvm.so"), 0o666),
+        (("lib", "modules"), 0o666),
+        (("conf", "security", "java.security"), 0o666),
+        (("bin",), 0o1777),
+    ],
+    ids=[
+        "the folder beside it",
+        "the launcher's library",
+        "the VM's folder",
+        "the VM",
+        "the class image",
+        "the configuration",
+        "its own folder, sticky",
+    ],
+)
+def test_every_place_the_java_loads_code_or_configuration_from_is_judged(
+    place: tuple[str, ...],
+    mode: int,
+    checkout_converter: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SEC-F1/R11: whoever can change what the JVM loads runs their code with the schedule in
+    hand, so the Java's installation is judged as the converter is. The loader looks for the
+    launcher's library in the program's OWN folder first, then in ``lib`` beside it (``RPATH
+    $ORIGIN:$ORIGIN/../lib``; a ``libjli.so`` ADDED to ``bin`` was the one loaded — so a sticky
+    bit there protects nothing); the VM, its class image and ``conf`` come from ``lib`` and
+    ``conf`` (a PKCS#11 provider named in ``conf/security/java.security`` made the REAL converter
+    load a library of its choosing). The twin: the same installation, the operator's alone. Seen
+    red on the one-path fix and on ``b5c6aae5`` (available in all seven: only the program and the
+    folders above it were judged)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    home = tmp_path / "jdk"
+    java = _a_jdk(home)
+    monkeypatch.setenv("SF_JAVA", str(java))
+    assert mpp_mpxj.probe_mpp_capability().available  # the twin
+    loose = home.joinpath(*place)
+    loose.chmod(mode)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and cap.java is None
+    assert cap.reason.startswith(f"the Java runtime at {java} is not used: {loose} (")
+    assert "can be changed by another user" in cap.reason
+
+
+@posix_only
+def test_debians_marker_makes_an_installation_too(
+    checkout_converter: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Debian's launcher reads ``lib/jvm.cfg-default`` when ``lib/jvm.cfg`` is missing (measured:
+    a JDK 21 copy without ``jvm.cfg`` started, ``strace`` showing ``jvm.cfg-default`` read), so
+    either marker makes ``lib`` an installation's, walked whole. Seen red with only ``jvm.cfg``
+    recognised (available: the VM writable by anyone, never judged)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    home = tmp_path / "jdk"
+    java = _a_jdk(home, marker="jvm.cfg-default")
+    monkeypatch.setenv("SF_JAVA", str(java))
+    assert mpp_mpxj.probe_mpp_capability().available  # the twin
+    loose = home / "lib" / "server" / "libjvm.so"
+    loose.chmod(0o666)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and f"{loose} (" in cap.reason
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("mode", "available"),
+    [(0o755, True), (0o1777, False)],
+    ids=["no one else can make it", "anyone may make it"],
+)
+def test_a_link_to_nothing_in_the_installation_is_judged_where_it_would_be_made(
+    mode: int,
+    available: bool,
+    checkout_converter: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stock Debian/Ubuntu JDK ships links to nothing in ``lib`` (``libatk-wrapper.so`` to an
+    optional package's library, ``src.zip`` to the sources — measured on this host's JDK 21):
+    judged strictly, every such JDK would be refused. A link to nothing is judged where its target
+    would be MADE — the deepest folder on the way that exists, which another user must not be able
+    to add to (a sticky bit does not stop an addition), and every folder above it. Seen red: [anyone
+    may make it] on the one-path fix and ``b5c6aae5`` (available: nothing in ``lib`` was judged);
+    [no one else can make it] with a link to nothing judged strictly (refused, the missing target
+    named)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    home = tmp_path / "jdk"
+    java = _a_jdk(home)
+    drop = tmp_path / "drop"
+    drop.mkdir()
+    drop.chmod(mode)
+    (home / "lib" / "libatk-wrapper.so").symlink_to(drop / "jni" / "libatk-wrapper.so")
+    monkeypatch.setenv("SF_JAVA", str(java))
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert cap.available is available
+    if not available:
+        assert f"{drop} (" in cap.reason and "can be changed by another user" in cap.reason
+
+
+@posix_only
+def test_the_home_the_vm_takes_from_its_own_library_is_judged_too(
+    checkout_converter: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The VM takes its home (``java.home``) from the REAL path of its own library, and reads its
+    configuration and its class image there (measured: with ``lib/server`` a link into another
+    JDK, the JVM read THAT JDK's ``java.security``). So the home of every VM library under ``lib``
+    is judged beside the launcher's. Seen red on the one-path fix and ``b5c6aae5`` (available)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    home = tmp_path / "jdk"
+    java = _a_jdk(home)
+    other = tmp_path / "other"
+    _a_jdk(other)
+    shutil.rmtree(home / "lib" / "server")
+    (home / "lib" / "server").symlink_to(other / "lib" / "server")
+    monkeypatch.setenv("SF_JAVA", str(java))
+    assert mpp_mpxj.probe_mpp_capability().available  # the twin
+    loose = other / "conf" / "security" / "java.security"
+    loose.chmod(0o666)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and f"{loose} (" in cap.reason
+
+
+@posix_only
+@pytest.mark.parametrize(
+    "case", ["the lib beside it, writable", "no lib, and anyone may make one", "a file in that lib"]
+)
+def test_outside_a_java_installation_its_folder_and_the_lib_beside_it_are_judged(
+    case: str, checkout_converter: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A program in no Java 9+ installation — macOS's ``/usr/bin/java`` is a stub that hands over
+    to a JDK it picks (ADR-0550's open item) — has no marker in the ``lib`` beside it. The loader
+    still searches the program's folder and that ``lib``, so both are judged (``lib`` where it
+    would be made, when there is none); everything IN that ``lib`` is not (on macOS that is
+    ``/usr/lib``) — the third case pins that bound, a stated limit. Seen red on the one-path fix
+    and ``b5c6aae5`` (the first two available), and the third with every ``lib`` walked whole."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    prefix = tmp_path / "usr"
+    java = _a_java(prefix / "bin")
+    prefix.chmod(0o755)
+    if case == "the lib beside it, writable":
+        loose = prefix / "lib"
+        loose.mkdir(mode=0o755)
+        loose.chmod(0o777)
+    elif case == "no lib, and anyone may make one":
+        loose = prefix
+        loose.chmod(0o1777)
+    else:
+        (prefix / "lib").mkdir(mode=0o755)
+        (prefix / "lib" / "libsomething.dylib").write_bytes(b"\xcf\xfa\xed\xfe")
+        (prefix / "lib" / "libsomething.dylib").chmod(0o666)
+    monkeypatch.setenv("SF_JAVA", str(java))
+    cap = mpp_mpxj.probe_mpp_capability()
+    if case == "a file in that lib":
+        assert cap.available and cap.java == os.path.realpath(java)
+    else:
+        assert not cap.available and f"{loose} (" in cap.reason
+
+
+@posix_only
+def test_a_folder_of_the_installation_that_cannot_be_listed_vouches_for_nothing(
+    checkout_converter: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What is in a folder of the Java's installation that cannot be listed cannot be vouched for:
+    refused, naming the folder and saying why — the converter's rule. Seen red on the one-path fix
+    and ``b5c6aae5`` (available: the folder was never listed)."""
+    monkeypatch.setattr(mpp_mpxj, "_find_java", _FIND_JAVA)
+    home = tmp_path / "jdk"
+    java = _a_jdk(home)
+    hidden = (home / "lib" / "server").resolve()
+    listdir = os.listdir
+
+    def refusing(path: Any = ".") -> list[str]:
+        if Path(path) == hidden:
+            raise PermissionError(errno.EACCES, "Permission denied", str(path))
+        return listdir(path)
+
+    monkeypatch.setenv("SF_JAVA", str(java))
+    monkeypatch.setattr(mpp_mpxj.os, "listdir", refusing)
+    cap = mpp_mpxj.probe_mpp_capability()
+    assert not cap.available and cap.java is None
+    assert cap.reason.startswith(f"the Java runtime at {java} is not used: {hidden} cannot be read")
+    assert "can be changed by another user" not in cap.reason
 
 
 # --- 3 + 4. the JVM: where it writes, what it says --------------------------------------------
