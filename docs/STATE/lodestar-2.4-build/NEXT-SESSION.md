@@ -123,6 +123,8 @@ Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff again
   on copies of `lodestar/mpp_bridge.py` @ `4bef108`) — refuse it by name, red first (stage E at the latest). The Java
   INSTALLATION judgment (SEC-F1/R11) was split out at the operator's ruling for its own pull request; it applies to the
   bridge too. When #742 merges: merge `main` here, rebuild nothing for it (no archive member changes), re-run the twin.
+  **#742 is GREEN and mergeable** on `80df454` (read 2026-12-03 01:27Z: all 11 check runs success — CI #2084, which
+  ran the whole suite on 3.11 / 3.13 / floor, and installer-smoke #870; no review): it waits only on the operator.
 
 **Next, in order (session 3's list; it replaces the lists below where they differ):**
 
