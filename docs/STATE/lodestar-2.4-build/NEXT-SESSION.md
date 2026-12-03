@@ -123,8 +123,15 @@ Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff again
   on copies of `lodestar/mpp_bridge.py` @ `4bef108`) — refuse it by name, red first (stage E at the latest). The Java
   INSTALLATION judgment (SEC-F1/R11) was split out at the operator's ruling for its own pull request; it applies to the
   bridge too. When #742 merges: merge `main` here, rebuild nothing for it (no archive member changes), re-run the twin.
-  **#742 is GREEN and mergeable** on `80df454` (read 2026-12-03 01:27Z: all 11 check runs success — CI #2084, which
-  ran the whole suite on 3.11 / 3.13 / floor, and installer-smoke #870; no review): it waits only on the operator.
+  **#742 MERGED** (read through the API): the operator marked it ready and squash-merged it at 2026-12-03 01:30:23Z as
+  `7c8a5c77` (parent `b5c6aae5`); squash tree `b20d9a40` identical to its green head `80df454` (all 11 check runs
+  success: CI #2084, which ran the whole suite on 3.11 / 3.13 / floor, and installer-smoke #870). `main`'s own runs for
+  `7c8a5c77`, CI #2085 and installer-smoke #871, were IN PROGRESS at session 3's stand-down — read them first. **This
+  branch merged `main` @ `7c8a5c77`** in the commit that writes this line: one conflict, `LESSONS-LEARNED.md` (both
+  added a Part VIII entry; both kept, newest first: #742's (e), then this branch's (d)); the archive stayed current (no
+  member changed); the twin test holds against #742's importer; 677 passed on the merged tree (state documents, the
+  bridge, the hardening tests, the reader, the archive lockstep). Another session's branch appeared meanwhile:
+  `test/ch04-stability-oracle` (no pull request seen) — check the open pull requests before numbering anything.
 
 **Next, in order (session 3's list; it replaces the lists below where they differ):**
 

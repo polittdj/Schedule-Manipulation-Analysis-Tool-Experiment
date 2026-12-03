@@ -198,7 +198,10 @@ was reported as "MPXJ runner failed to start: Command [the whole argv] timed out
   `tools/jre`, fixed system and user install roots). LODESTAR's G16 also refuses a Java another user can write;
   the brief named the converter, so the product's Java got no POSIX check here — measured by the audit
   (C5 in the amendment): a `java` owned by another account, named by `SF_JAVA`, was used. CLOSED by the
-  amendment's C5: the lookup is unchanged, and the Java it finds is now judged and run at its real path.
+  amendment's C5: the Java the lookup finds is now judged and run at its real path. *(Corrected by
+  ADR-0553, D3: the lookup's ORDER is unchanged, but the lookup itself no longer is — an `SF_JAVA` that is
+  set is now the answer whether or not it is a file, and the probe refuses it by name when it is not; before,
+  it was passed over in silence for `JAVA_HOME`, measured.)*
 - **A heap dump turned on by the environment** (`-XX:+HeapDumpOnOutOfMemoryError` in `JAVA_TOOL_OPTIONS`, a
   dump path elsewhere) is not countered: `-XX:` flags are HotSpot's and the product supports any Java 17+.
   UNVERIFIED as a vector; the default writes into the working directory, which is now private.
