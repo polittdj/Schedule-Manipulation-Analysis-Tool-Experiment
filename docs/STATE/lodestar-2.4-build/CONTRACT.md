@@ -52,6 +52,18 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
    take 2.2's last resort, a line of its own just under the bar (the lead's reading: the ruling names no case
    for "neither side"; the count of such items is reported).
 
+## The operator's rulings of 2026-12-03 on session 3's lead defaults (verbatim; they override the defaults in G23–G37 v2)
+
+6. **The driving-slack comparator (G23):** "don't truncate the driving slack" — LODESTAR shows the engine's value to two
+   decimals. (The product's Path page now shows two decimals too, "as SSI does": #743, ADR-0554, v1.0.306.)
+7. **A Summary the file also marks Milestone (G28):** "yes" — it is a milestone.
+8. **Slack leaving the program only while shown (G34):** "no - when you export I want all the data" — every export
+   (PowerPoint, PDF, Excel, the record) carries the driving-slack values, the target and both switches whether or not
+   "show driving slack" is on. Whether "all the data" reaches past slack — the names of flagged tasks left off the
+   slide (G35 exports counts and Unique IDs only) and fields the operator did not select (G7: none leave) — was put
+   back to the operator as a question; until answered, G7 and G35 stand.
+9. **Sequencing against the 2.3 unit (G24):** the operator asked for the question to be clarified (asked again 2026-12-03).
+
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
 - **G1** dates-at-the-bar applies to BOTH slides and to BARS only: a milestone keeps `Name (m/d/yy)` (F2 and

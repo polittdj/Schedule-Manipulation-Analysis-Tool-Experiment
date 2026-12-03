@@ -130,8 +130,15 @@ Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff again
   branch merged `main` @ `7c8a5c77`** in the commit that writes this line: one conflict, `LESSONS-LEARNED.md` (both
   added a Part VIII entry; both kept, newest first: #742's (e), then this branch's (d)); the archive stayed current (no
   member changed); the twin test holds against #742's importer; 677 passed on the merged tree (state documents, the
-  bridge, the hardening tests, the reader, the archive lockstep). Another session's branch appeared meanwhile:
-  `test/ch04-stability-oracle` (no pull request seen) — check the open pull requests before numbering anything.
+  bridge, the hardening tests, the reader, the archive lockstep). (CORRECTION: `test/ch04-stability-oracle`, which a
+  fetch showed then, is an OLD branch — last commit 2026-08-19 — not a session in flight.) This branch's CI #2086 on
+  `48031500`: `test (3.11)`, `test (3.13)`, `floor` each `1 failed, 8326 passed, 605 skipped, 104 xfailed`, the one
+  failure the installer lockstep (close-out). **`main` moved again:** #743 (`2fe49955`, ADR-0554, **v1.0.306**: the
+  product's Path page shows driving slack to two decimals, as SSI does) — merge it here next; ADR **0555** and version
+  **1.0.307** are the next free numbers (re-derive at close-out). **The operator ruled on three of the four lead
+  defaults on 2026-12-03** (CONTRACT.md, rulings 6–8): two-decimal slack, a summary milestone is a milestone, and
+  EVERY export carries the slack data whatever the switch; the 2.3 question and the scope of "all the data" were put
+  back to the operator.
 
 **Next, in order (session 3's list; it replaces the lists below where they differ):**
 
