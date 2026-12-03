@@ -115,6 +115,15 @@ Session 3 (Opus 5.5, the operator's ruling) checked the operator's kickoff again
   the operator asked for it in session 3: built on branch `claude/zen-sagan-tjgge3`, its own pull request and ADR), and
   the Path page's whole-day driving slack (`web/driving.py:291`, `int()` truncation).
 
+- **The product hardening shipped as its own draft pull request #742** (branch `claude/zen-sagan-tjgge3`, ADR-0553,
+  **v1.0.305** — both numbers now TAKEN: this unit's close-out takes the next free ones, re-derived then). It fixes D3,
+  D6–D9, D15 and R10 in `importers/mpp_mpxj.py`; the C6 walk stays byte-identical to the bridge's (this branch's twin
+  test will hold it once both are on `main`). **This bridge owes the same R10 fix:** `capability()` raises
+  `FileNotFoundError` when `LODESTAR_MPXJ` / `SF_MPXJ_HOME` is relative and the working folder is gone (measured twice
+  on copies of `lodestar/mpp_bridge.py` @ `4bef108`) — refuse it by name, red first (stage E at the latest). The Java
+  INSTALLATION judgment (SEC-F1/R11) was split out at the operator's ruling for its own pull request; it applies to the
+  bridge too. When #742 merges: merge `main` here, rebuild nothing for it (no archive member changes), re-run the twin.
+
 **Next, in order (session 3's list; it replaces the lists below where they differ):**
 
 1. Read this branch's next CI run (expected red: ONLY the installer lockstep). Ask the operator about macOS 3.10 (#2083).
