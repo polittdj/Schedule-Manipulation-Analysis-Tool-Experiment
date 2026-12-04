@@ -21005,7 +21005,8 @@ commit, not a rebase. The resolution:
   progress" and its description "do not merge". So `main` took LODESTAR 2.4.0, v1.0.307 and ADR-0555 whole, and took
   this entry, the hand-off, the lessons, the kickoff and the ADR as that snapshot held them: the audits' findings not
   applied, three placeholders where the gate's result belonged, sentences that called later steps done. The entry as
-  it reads now was corrected after the merge; the entry of 2026-12-04 below says how.
+  it reads now was corrected after the merge; the entry "2026-12-04 — The record of #744, corrected after the merge"
+  below says how.
 - **The context wall** was MEASURED at about 357 thousand tokens where the meter assumed 920 thousand (a memory note
   of 2026-12-03 records it; the meter's later line, 360,869, and the number of compactions are the lead's record and
   were not read again at the correction). The work moved to agents and files.
@@ -21038,11 +21039,32 @@ commit, not a rebase. The resolution:
   23:00Z); a depth-2 fetch at 2026-12-04 00:15Z moved the boundary to its parent `66d98c33` (3 failed → 3 passed).
   The close-out's own full gate did not run before the merge: what read the merged tree is CI — CI #2094 and
   installer-smoke #875 on `2067c991` (eleven checks, success), then `main`'s own CI #2096 and installer-smoke #876 on
-  `bb33bd23` (success). The gate that ran is the correction's: the entry of 2026-12-04, below.
+  `bb33bd23` (success). The gate that ran is the correction's: the entry "2026-12-04 — The record of #744, corrected
+  after the merge", below.
+
+## 2026-12-04 — The XER decoder establishes the file's encoding from its bytes or refuses the file by name (ADR-0557) · v1.0.309
+
+- **Branch** `claude/intelligent-mayer-4pee22` from `main` @ `bb33bd23` (#744's squash, merged 2026-12-04 03:51:43Z by
+  the operator; tree `86161b14` identical to its head `2067c991`; `main`'s CI #2096 and installer-smoke #876 success —
+  recorded here, owed by this work commit). Open pull requests at the start: #738 only (no new ADR, v1.0.307). ADR-0556
+  (the brief's MS Project XML twin, branch `claude/kind-dirac-rfs1tm`) was on no pushed branch, so this takes ADR-0557
+  and v1.0.309, leaving 1.0.308 to it.
+- **The brief, re-proved:** the decoder output was as described, but end to end a BOM-less UTF-16 XER was REFUSED with a
+  false reason ("XER has no PROJECT table"), not shown with a wrong name; every UTF-32 likewise. Accepted wrong names
+  came from elsewhere: `0x81` → U+FFFD, a NUL inside a name, a UTF-8 mark dropping a leading `%T` table. Census: one XER
+  in the whole tracked tree (the 2,010-byte ASCII fixture), none in `00_REFERENCE_INTAKE/` in any encoding or container.
+- **Changed:** `importers/xer.py` (`decode_xer_bytes`, `_xer_encoding`, `_decode_strict`, `_XER_BOMS`, `_XER_HEADERS`,
+  `_WIDE_CODECS`); `tests/importers/test_xer_encoding.py` (new, 84 cases); `pyproject.toml` 1.0.307 → 1.0.309; the
+  wheel and the nine installers (MPXJ pin `163d1942`, unchanged, now a measured touch); ADR-0557; the state documents.
+- **Verified:** red first — 65 failed / 17 passed on the untouched decoder, the later offset test 2 of 2 red; 84 passed
+  on the fix; both doors agree in all sixteen probe rows; fifteen sandbox mutants all killed (baseline 84 passed);
+  `engine_version()` `eb38015534c80f37` → `bd043341dbbd1cd9`. Full gate: ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0. pytest on the code-final tree, measured before the documents were written: 7,884 passed, 531 skipped, 104 xfailed, 4 failed — two are the documents' own guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and on the final tree they and every audit, guard, state-document, LODESTAR and installer test pass (557 passed, 4 skipped, 104 xfailed); two are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` @ `bb33bd23` in this container, whose `pdfdetach` is a list-only wrapper. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+- **Open for the operator:** the Windows-1252 residual (cp1251 and stray-byte UTF-8 files still load as their
+  Windows-1252 reading); refusing "mixed" files was measured to refuse genuine French text, so it is a ruling, not a fix.
 
 ## 2026-12-04 — The record of #744, corrected after the merge: documents only (ADR-0555, no new ADR) · v1.0.307
 
-- **Why.** #744 was squash-merged at 03:51:43Z from its third unfinished snapshot (the entry above), so `main` @
+- **Why.** #744 was squash-merged at 03:51:43Z from its third unfinished snapshot (the entry "2026-12-03 — LODESTAR 2.4.0: a bar's dates stand at the bar", above), so `main` @
   `bb33bd23` carried documents written before their audits — and `main`'s hand-off is injected into every session.
   Asked whether the corrected record should be a documents-only pull request of its own from `main` (the lead's
   recommendation) or ride in #738's next work commit, the operator answered "do what you recommend" (04:25Z). Branch

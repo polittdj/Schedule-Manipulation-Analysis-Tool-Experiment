@@ -462,12 +462,32 @@ those fixed defects in earlier "closed" fixes:
   2026-12-04 a first old-against-new probe searched the served HTML and found the class on NEITHER build — zero on
   both sides of a comparison — before a count in Chromium showed none on 2.2.2 and a start and a finish run on each
   bar on 2.4.0. Instead: see the red control differ before the green is read.
-* **A rule kept in prose did not hold: a time was written by estimate a second time.** The entry below records the
-  first ("at 00:35Z" for 00:15:06Z); by the lead's record a note then said "02:25Z" when the clock read 02:13Z,
+* **A rule kept in prose did not hold: a time was written by estimate a second time.** The entry of 2026-12-03
+  ("A split is a claim; …") records the first ("at 00:35Z" for 00:15:06Z); by the lead's record a note then said "02:25Z" when the clock read 02:13Z,
   corrected within minutes: it reached no file of the repository. A third clock time in the lead's notes, CI's green
   at 03:51:25Z, is in no field of the API that was read: the check run's `completed_at` says 03:51:15Z. Instead of
   resolving to read the clock: run `date -u` in the command that writes the line, and name the field a time was read
   from.
+
+### 2026-12-04 — A defect's premise is a claim about the whole path, not the function; a mutation harness must prove its own baseline; fetch a pin at depth 2
+
+* **The function was wrong; the path said something else.** The brief measured `decode_xer_bytes` and concluded "a wrong
+  name". Run end to end through both doors, the same input was REFUSED with a false reason ("XER has no PROJECT table").
+  The real wrong names came from three inputs nobody had listed (an undefined Windows-1252 byte shown as U+FFFD, a NUL
+  inside a name, a UTF-8 mark eating a `%T` table). Measure a defect where the analyst meets it, and probe the
+  neighbouring inputs before writing the rule.
+* **A mutation harness that never checked its baseline reported fifteen "survivors".** The sandbox's overridden `HOME` hid
+  the installed packages; every run was a collection error. Require "N passed" before the first mutant — a harness that
+  counted "not passed" as "killed" would have reported fifteen kills instead, which is worse.
+* **An oracle independent of the decoder is cheap here:** `parse_xer_text` on the string the test encoded, compared as a
+  whole `Schedule` dump; and for the property, "the accepted text re-encodes to the exact bytes under some candidate".
+  Neither needs the decoder's internals, so neither can agree with a decoder bug.
+* **Keeping an assumption is honest only if it is written down as one.** The Windows-1252 fallback stays at the
+  operator's word, and a cp1251 file still reads as Windows-1252 — no byte rule can tell them apart, and the rule that
+  tries refuses genuine French text (`« CAFÉ »` holds the UTF-8 pair `c9 a0`). That is a ruling to ask for, not a fix.
+* **Paid twice: the converter pin fetched at `--depth=1` becomes a graft boundary** and the installer test refuses it;
+  fetch it at `--depth=2`. And bump the version and rebuild the installers before the long suite — the lockstep test is
+  red by construction until then.
 
 ### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
 
@@ -511,7 +531,7 @@ those fixed defects in earlier "closed" fixes:
   embedded-wheel checks. It cost a CI run and a head that said nothing about the state of the work. A second snapshot
   (`0e2dd346`, 2026-12-04 00:59Z) regenerated the nine installers first, and those four checks pass on its tree; a
   third (`2067c991`, 2026-12-04 02:13Z) carried seven documents as their writers left them, before the audits, and
-  nothing else — and it is the one that was merged (the entry of 2026-12-04, above). Instead: say "snapshot" in the
+  nothing else — and it is the one that was merged (the entry "2026-12-04 — A pull request can be merged the moment it is green …", above). Instead: say "snapshot" in the
   commit's subject, write the base an audit compares against in the running notes (`a9ff8845` here), and never read a
   snapshot's CI as the unit's.
 * **2026-12-04 00:08Z — a container restart ends every agent at once, and only the disk survives.** Both pipelines
