@@ -830,8 +830,14 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
     "driving_slack": _doc(
         "driving_slack",
         "Driving Slack",
-        "Days an activity may slip before it delays the focus (target UID).",
-        "anchored backward pass to the focus task; days of slack to the focus",
+        "Working days an activity may slip before it delays the focus (target UID), shown to "
+        "two decimals as SSI's own trace log shows them (0.63, 7.88, -8.64) and never truncated "
+        "or floored to whole days (ADR-0554). The 'Driving Slack <= x d' range keeps a row by its "
+        "exact working minutes, as SSI's own run does; the DRIVING / SECONDARY / TERTIARY tiers "
+        "still band whole working days (ADR-0032), so a row at 0.36 d is DRIVING. An exact "
+        "half-hundredth rounds away from zero: -6.125 d shows -6.13 where SSI's log shows -6.12.",
+        "anchored backward pass to the focus task in working minutes; days = minutes / the "
+        "project calendar's minutes per day, rounded to 0.01 (halves away from zero)",
         _SSI,
     ),
     "driving_path": _doc(

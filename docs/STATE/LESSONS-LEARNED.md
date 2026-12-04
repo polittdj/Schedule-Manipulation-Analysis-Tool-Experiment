@@ -435,6 +435,113 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
+
+* **A split is a claim.** "These 37 files are exactly the dates work" was proven by blob identity and one patch hash
+  (`git diff 639840f 3262dfc` on #738 against the same 37 blobs checked out onto `main`), not read off a hand-off; and
+  the transferred tests were first run RED against `main`'s untouched `src` (228 failed, 4 errors), so their green means
+  something.
+* **Freeze the tree a battery measures.** The battery ran on a detached worktree of the transfer commit while the
+  version pins, the ADR and the documents were edited in the checkout. The re-measurement went one step further:
+  every script asserted that the package it had imported sat under the tree it was told to measure — in this container
+  a bare `import schedule_forensics` resolves to the checkout's editable install, whose metadata still said 1.0.305
+  while the tree said 1.0.306.
+* **Stage notes are testimony until a tree reproduces them.** The dates work was measured in other containers with
+  scratch scripts that no longer exist. An independent agent rebuilt the instruments and re-measured the frozen
+  commit; ADR-0555's table says, figure by figure, what was re-derived and what is carried. Four of the stages'
+  figures fell: they described a first build that is on no commit (the start date beside / inside its bar, 11,332 /
+  826 against 11,331 / 827 here; the air's "one more emergency slide", none here; the name's air as "+25 rows on 28
+  slides", 23 on 27 for the air alone), and "+9.5 %, then +4 %" can only be measured as a sum now, about +14 %.
+  **The lesson:** a note that gives a figure names the commit it was measured on, and "what X costs" changes X alone,
+  on one tree.
+* **Green tests do not read the manuals.** The feature's own tests were green while the README, the User Guide and the
+  design system still described 2.2's one label ("labelled with its name and its start and finish dates", "a label
+  carries the item's own dates"). Two sweeps cut differently (by container, by content) found the same core and each
+  found sentences the other missed; and a sweep's PROPOSAL is a claim too — each was judged against the code, and one
+  ("five rules the LAYOUT owns") was rejected.
+* **A documented trap was paid again.** The kickoff's twelfth section says to fetch the MPXJ pin into a SCRATCH
+  repository, because a depth-1 fetch into the clone makes the pin a graft boundary. The pre-flight ran
+  `git fetch --depth 1 origin <pin>` in the clone — the builder's own refusal says "fetch the commit first" — and
+  `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` went red in that clone, three cases (CI's own
+  clone was never affected). The close-out's first writer found it at 2026-12-03 23:00Z; it was repaired at
+  2026-12-04 00:15Z by deepening that fetch to depth 2, which moved the boundary to the pin's parent (3 failed → 3
+  passed). **The lesson:** a trap recorded in a kickoff — line 63 of 699 here — is not where the command is typed; it
+  belongs in the builder's message and in the session-close skill.
+* **The context wall was MEASURED** at about 357 to 361 thousand tokens, not the 920 thousand the meter assumed. The
+  session compacted twice, and the work moved to agents and files; a memory note records the wall. Plan a session
+  for the measured wall and push the reading into agents.
+* **2026-12-03 23:55Z — a stop hook can force a commit of unfinished work.** It forced a snapshot of the half-written
+  close-out (`b09bcf17`) and, with the push, a CI run that could not be green: the commit carries v1.0.307 while
+  its nine installers still embed the 1.0.306 wheel, so its `floor` job and both `test` jobs failed on the four
+  embedded-wheel checks. It cost a CI run and a head that said nothing about the state of the work. A second
+  snapshot (`0e2dd346`, 2026-12-04 00:59Z) regenerated the nine installers first, and those four checks pass on its
+  tree. Instead: say "snapshot" in the commit's subject, write the base an audit compares against in the running
+  notes (`a9ff8845` here), and never read a snapshot's CI as the unit's.
+* **2026-12-04 00:08Z — a container restart ends every agent at once, and only the disk survives.** Both pipelines
+  died: the writer in its fourth task of six, the re-measurement after its last claim and before its report, the
+  compatibility probe with nothing written. The writer's and the re-measurement's work was recovered from their
+  running notes; the probe's had to be done again. Instead of trusting a report that may never come: notes on disk
+  after every step, each figure beside the command that produced it.
+* **2026-12-04 — an agent that waits for another is stranded when either dies.** The first writer was polling, for
+  up to an hour, for the re-measurement and the probe; the restart took all three, and four sections of the ADR were
+  still placeholders. Instead: the order of work lives in the orchestration script, an agent takes its inputs from
+  files that exist when it starts, says so where one is missing, and carries on.
+* **2026-12-03 — a prediction is a claim.** Three red tests were predicted for CI on `a9ff8845`; CI showed four. The
+  fourth, DOC-014 (the kickoff's closing line "Highest ADR … Version …"), was found by the first writer at 22:57Z —
+  by reading which tests read the documents it was about to edit — 27 minutes before CI reported it. Instead of
+  predicting which guards will fail: list the guards that read each file, then run them.
+* **2026-12-04 — "red here, green in CI" is two claims, and a skip is not a pass.** The four container-only failures
+  were written up, in three documents, as green in `main`'s CI. The jobs' logs say otherwise: the `test` and `floor`
+  jobs SKIP all four (no poppler, no browser); the browser job runs the caption pair, green; no job runs the
+  pdfdetach pair. Instead: quote the job's own `SKIPPED` and `passed` lines for the tests by name.
+* **2026-12-04 — a time is read off a clock, a commit or a file.** After the restart the lead's times were estimates
+  and ran 20 to 30 minutes fast (a repair "at 00:35Z" whose file time is 00:15:06Z); they reached a pull request's
+  description before they were checked. Instead: `date -u`, a commit's own date, a file's time or the API's field.
+* **2026-12-04 — an equality found on a list that fits its slide is that list's.** The compatibility probe found
+  2.2's and 2.4's Excel exports byte-identical on two seven-row lists. Asked of a seeded 750-row list, where each
+  version leaves rows off, the same check failed on all four workbooks: the Notes sheet names what the EXPORTING
+  program left off (278 rows in 2.2.2, 284 in 2.4.0, on the Timeline). The record was identical throughout, so the
+  sentence that reached the README is about the record, not the file. Instead of repeating a probe on its own
+  population: attack its claim with what that population lacked — rows left off, the fallback label — and keep the
+  first red.
+* **2026-12-04 — "once" needs its scope.** The README said of the Desktop shortcut "delete it and it stays deleted";
+  ADR-0541 had made it once per archive. LODESTAR 2.4.0 started from a second folder made a deleted shortcut again
+  (measured on Linux). Instead: a sentence about what a program does once says once per what, and the upgrade — a
+  newer version beside the old one — is the case that tests it.
+
+### 2026-12-02 (f) — `int()` is not display rounding; read the reference tool's OWN output; a census's population is part of its claim
+
+* `int()` on a two-decimal value truncates toward zero: every activity under a day of negative slack rendered like the
+  target (0), and a 0.36 d task sat inside "≤ 0 d". The SSI parity tests pinned the ENGINE; none of the tests that read
+  `/api/driving` compared its slack with the reference tool — the page between them went unmeasured.
+* SSI writes its trace log INTO the schedule (a Number field "Driving Slack" beside "Trace Log Field"). That log — 3,181
+  rows in the committed intake — was the decisive oracle, sharper than the exports: it alone exposed the half-hundredth
+  tie behaviour.
+* A rule that fits 3,174 of 3,174 rows is still inferred. Pin the residual with its delta and hand the rule to the
+  operator; adopting it would be a reverse-fit.
+* The census's population fell TWICE. The first sweep converted 19 of 29 `.mpp` files (the other ten were declared
+  empty only after EVERY Text field was searched, with a positive control beside them). Then the close-out's re-read
+  opened `AlltheProjects.zip`: 25 more `.mpp`, 15 with bytes of their own, one a distinct SSI run (122 rows). "Every
+  `.mpp`" was a glob over NAMES; MS Project bytes inside a container are invisible to it.
+* A claim of absence is a claim too: "Acumen's exports carry no driving slack" had never been searched for, and its
+  Forensic Analysis Reports carry a "Driving Slack" column on every change sheet (2,502 cells, all SSI's own logged
+  value). Search the reference tool's output for the field before writing that it is not there.
+* A shadow `src/` is not a checkout: the converter's discovery (ADR-0550) found no `tools/mpxj` beside it, every `.mpp`
+  test failed its precondition, and M0 was red. Require M0 green before reading any other mutant.
+* The kickoff's closing line "Highest ADR N. Version V." is a pinned drift guard (DOC-014): the state-doc pass
+  INSERTED a section and left that line stale, and only the full suite caught it, red by name. A refresh that adds
+  is not a refresh that updates; read the file's own guard sentence before editing it.
+* Installing a test dependency into the venv a running suite uses changes the measured population mid-run
+  (fixture-level `importorskip` starts executing). Use a separate venv, or wait.
+* The numbers moved after the work was written (ADR 0553 → 0554, v1.0.305 → v1.0.306): the open pull requests were
+  read at 23:55Z and draft #742 took both at 00:13Z. Re-read every open pull request and in-flight branch immediately
+  before the commit — a number is claimed only by a push. Renumber the work's OWN lines, read off `git diff -U0`,
+  never the whole file: the archive's CI run IDs (`30553471610`) carry the same four digits.
+* A 35-minute suite did not survive this container: restarts killed three whole runs (two while the session sat
+  idle). Eleven sequential foreground shards, each under the tool's ten-minute limit with its result on disk, did.
+  A shard's progress characters map one-to-one onto its collection order, so every skip and failure can be named
+  without a re-run; each failure was then run on `main`'s untouched `src` before it was called the environment's.
+
 ### 2026-12-02 (e) — A judgment vouches only for the string it judged: judge the one path you will run, made once; two readings of a path are two paths; and normalizing a path is I/O (ADR-0553)
 
 * **Judge the exact string you will run, made once.** The product's converter judgment (ADR-0550) was right about

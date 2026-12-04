@@ -89,7 +89,9 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     # sentence corrected — different bytes, so a different number (the operator's ruling).
     # RE-DERIVED 2026-12-02 (ADR-0552; was 2.2.1): the archive was re-packed with both readers'
     # XML guard moved into the parser — different bytes, so a different number (the same ruling).
-    assert "LODESTAR 2.2.2" in page  # the version the program reports (README lockstep: pyz test)
+    # RE-DERIVED 2026-12-03 (ADR-0555; was 2.2.2): LODESTAR 2.4 — a bar's dates stand at the bar
+    # (start left, finish right, inside its ends when the row is tight). No 2.3 was released.
+    assert "LODESTAR 2.4.0" in page  # the version the program reports (README lockstep: pyz test)
     # not Polaris²'s words, on either side of the transit
     for polaris in ("POLARIS", "Polaris", "Twelve chapters", "ENTER THE DECK", "GO TO IMPORT"):
         assert polaris not in page, polaris
