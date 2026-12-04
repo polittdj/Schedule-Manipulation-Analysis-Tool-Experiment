@@ -86,11 +86,12 @@ earlier "`node --check` exit 0" written after a glob run verified one file.
   source files), `bandit -q -r src` exit 0, and the new loop exit 0 over 69 files. Suite and parity:
   full suite (a scratch worktree holding this commit's tree; 29:32): 8,294 passed, 534 skipped, 105 xfailed, 2 failed — the 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically here on `main`'s own `src/` (this image's `pdfdetach` is a list-only wrapper that refuses to save); the population, 8,935, equals the previous session's, with 3 more environment skips, not identified · `-m parity`: 280 passed, 34 skipped.
 
-## UNVERIFIED
+## Settled after the first push (was UNVERIFIED)
 
-* **Whether CI's runners have node.** The test needs node and bash, and it SKIPS without them. CI's pytest step
-  prints no skip reasons. What would settle it: the pull request's `test` jobs reporting one more passed and one
-  fewer xfailed than `main`'s run for `5b907599`.
+* **CI's runners have node.** The test needs node and bash, and it skips without them; CI's pytest step
+  prints no skip reasons. Settled by the counts: #752's `test (3.11)` on `dee3c6f7` reported 8,225 passed,
+  605 skipped, 105 xfailed, against 8,224 / 605 / 106 on both of `main`'s `test` jobs for `5b907599`. One
+  test moved from xfailed to passed, and none moved to skipped: the pin runs on CI.
 
 ## Deliberately NOT done
 

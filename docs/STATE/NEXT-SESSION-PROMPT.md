@@ -28,7 +28,7 @@ as the resume line says.
 
 ## A seventeenth pull request (2026-12-04 (c), ADR-0560 — repair unit U18, finding TST-001 only: the documented `node --check` gate fails on any broken file; v1.0.311)
 
-`claude/serene-lamport-pkqsnp` (from `main` @ `5b907599`), draft pull request — the OPERATOR merges. Documents, `.claude/`
+`claude/serene-lamport-pkqsnp` (from `main` @ `5b907599`), draft pull request #752 — handed by the operator (15:10Z, in this session) to session A172 to merge — the merge coordinator they named on 2026-12-04. Documents, `.claude/`
 and one test; no `src/` change, no version bump. Every gate line a session copies is now
 `(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)`, and
 `test_a0923_tst_001_…` (un-xfailed) runs every such line in every instruction document: non-zero exit on a broken file,
