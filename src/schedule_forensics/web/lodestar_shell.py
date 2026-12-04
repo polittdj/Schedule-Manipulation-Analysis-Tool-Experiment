@@ -321,16 +321,32 @@ _STOPPED_STYLE = (
 )
 
 
-def stopped_page(unclassified: bool = False) -> str:
+def stopped_page(unclassified: bool = False, left_behind: tuple[str, ...] = ()) -> str:
     """What the browser shows after Quit — the server has stopped, so this is the last page, and
     it needs nothing from the server: no stylesheet, no script, and an EMPTY ``data:`` icon (so a
     browser does not ask the stopped server for ``/favicon.ico``). It keeps the compliance chrome
     of every LODESTAR page (DESIGN-SYSTEM §6 / §7c): the marking bars top and bottom with the
     frame's own words (:func:`marking` — CUI unless the session was marked Unclassified), and the
-    credit at the top and in the footer."""
+    credit at the top and in the footer.
+
+    ``left_behind`` is one sentence per private folder of a native ``.mpp`` that LODESTAR could
+    not remove: the server stops every conversion BEFORE it sends this page and hands in the
+    bridge's own sentences (``mpp_bridge.left_behind``: the folder, and what to do with it). The
+    page says everything it held was in memory and is gone ONLY when there is none; otherwise it
+    names each one as plain text — escaped, so a folder's path makes no element and asks the
+    stopped server for nothing (G33, G47)."""
     cls, text = marking(unclassified)
     ground, ink = _MARKING_COLOURS[cls]
     bar = f".cui-banner.{cls}{{background:{ground};color:{ink}}}"
+    restart = (
+        "You can close this tab; start it again the way\nyou started it (LODESTAR.bat, "
+        "LODESTAR.command, or sh&nbsp;lodestar.sh)."
+    )
+    if left_behind:
+        named = "".join(f"\n<p>{_e(sentence)}</p>" for sentence in left_behind)
+        held = f"<p>Not everything it held is gone.</p>{named}\n<p>{restart}</p>"
+    else:
+        held = f"<p>Everything it held was in memory and is gone. {restart}</p>"
     return f"""<!doctype html><html lang="en"><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>{NAME} stopped</title>
 <link rel=icon href="data:,"><style>{_STOPPED_STYLE}{bar}</style></head><body>
@@ -339,8 +355,7 @@ def stopped_page(unclassified: bool = False) -> str:
 <main><div class=ls-stop>
 <div class=ls-stop-brand><span aria-hidden=true>&#10022;</span><b>{NAME}</b></div>
 <h1>{NAME} has stopped.</h1>
-<p>Everything it held was in memory and is gone. You can close this tab; start it again the way
-you started it (LODESTAR.bat, LODESTAR.command, or sh&nbsp;lodestar.sh).</p>
+{held}
 <p class=ls-credit><b>{NAME} {VERSION}</b> — {TAGLINE}. {credit_html()}.</p>
 </div></main>
 <div class="cui-banner {cls} bottom" data-no-i18n>{_e(text)}</div>

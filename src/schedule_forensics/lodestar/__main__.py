@@ -3,17 +3,23 @@
 ``python LODESTAR.pyz`` (or a double-click) lands here through the archive's own ``__main__``
 (:mod:`schedule_forensics.lodestar._pyz_main`). The console window it runs in IS its lifetime:
 close the window, press Ctrl+C, or press Quit on the page, and LODESTAR stops — everything it
-held was in memory and is gone.
+held was in memory and is gone — unless a folder is named on the way out.
 
 The one thing it ever puts on disk is a native ``.mpp`` being converted, in a private folder
 (:mod:`schedule_forensics.lodestar.mpp_bridge`). So stopping is also this module's work: a
 termination signal (SIGTERM; SIGHUP when the terminal closes; Ctrl+Break on Windows) ends
 LODESTAR the way Ctrl+C does, and on every way out a conversion still running is stopped — its
-converter killed with every process it started, its folder removed — BEFORE the server closes.
-Once the clean-up has begun (the first signal of any kind, or Quit) every further signal is
-muted until it has finished, so a second Ctrl+C cannot leave the schedule's copy half-removed.
-A LODESTAR killed outright (SIGKILL, a closed Windows console) runs no code at all: the folder
-it leaves is swept at the next start, and at the next conversion.
+converter killed with every process it started, its folder removed — BEFORE the server closes;
+a folder that could not be removed is NAMED, with what to do, before "LODESTAR stopped." (Quit
+names it on the stopped page as well). Once this module's clean-up has begun — at the first
+signal of any kind, or once Quit has stopped the server — every further signal is muted until it
+has finished, so a second Ctrl+C cannot leave the schedule's copy half-removed. Quit itself
+first ends every conversion on its own request thread, BEFORE it sends the stopped page, and a
+Ctrl+C that lands in THAT is not muted: it ends LODESTAR the Ctrl+C way at once — the clean-up
+here still ends every conversion and removes, or names, every folder, and the exit is clean
+(measured) — but the stopped page is then never sent. A LODESTAR killed outright (SIGKILL, a
+closed Windows console) runs no code at all and names nothing: the folder it leaves is swept at
+the next start, and at the next conversion, once it is older than any conversion can live.
 """
 
 from __future__ import annotations
@@ -99,7 +105,7 @@ def _stop_on_signals(clean_up: _CleanUp | None = None) -> Callable[[], None]:
     A signal already ignored stays ignored (``nohup``; a shell's background job ignores SIGINT),
     and one already handled by someone else stays handled; SIGINT at Python's own default is
     taken. Only the FIRST signal, of any kind, raises: it marks ``clean_up`` as begun — as
-    ``main()`` does when Quit starts the clean-up — and from then on every signal is a no-op, so
+    ``main()`` does once Quit has stopped the server — and from then on every signal is a no-op, so
     a second Ctrl+C, or a SIGTERM after one, cannot cut the clean-up short and leave the
     schedule's copy half-removed (measured, the stage-A re-check). The hook mutes them itself:
     SIG_IGN would print "Signal N ignored due to race condition" when two arrive together
@@ -155,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         webbrowser.open(f"http://127.0.0.1:{server.server_port}/launch")
     clean_up = _CleanUp()
     restore = _stop_on_signals(clean_up)
+    left: list[str] = []
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
@@ -166,10 +173,13 @@ def main(argv: list[str] | None = None) -> int:
         # the request threads are daemons that server_close() does not wait for (measured), so a
         # conversion left to its thread would outlive LODESTAR, folder and converter both. It
         # goes BEFORE server_close(), so that a server that did wait for its threads would not
-        # sit out a conversion's 180 s first.
-        mpp_bridge.stop()
+        # sit out a conversion's 180 s first. What it could not remove is kept to be NAMED.
+        left = mpp_bridge.stop()
         server.server_close()
         restore()
+    # every way out names a copy of a schedule still on disk — never "stopped" over it alone
+    for folder in left:
+        _say(mpp_bridge.left_behind(folder))
     _say(f"{NAME} stopped.")
     return 0
 

@@ -31,6 +31,13 @@ operator put it — a root that is no full path on this platform (the Windows in
 POSIX, ``/`` on Windows) is never looked in, nor is a relative ``LOCALAPPDATA`` — and a Java is
 asked its version in a private folder of its own, never the working folder, so a Java named by a
 full path answers when the working folder is gone.
+
+Stage B7 (contract G31's bridge half, G33, G47) added a sixth, seen red the same way: ONE
+conversion at a time, a second refused by name before anything starts for it; the converter's
+output watched while it runs and the converter stopped past the cap; ``stop()`` returning every
+folder still on disk, a folder an ended conversion could not remove remembered until it is gone;
+a conversion ``stop()`` ended saying LODESTAR is stopping; and ``main()`` naming each such folder
+on the way out. (Every LODESTAR test starts from a fresh bridge: ``tests/lodestar/conftest.py``.)
 """
 
 from __future__ import annotations
@@ -197,6 +204,13 @@ if spec["child_sleep"]:
         fh.write(str(kid.pid) + "\\n")
     kid.wait()
 time.sleep(spec["sleep"])
+if spec["grow"]:  # a converter still writing: a chunk of XML now and then, until it is stopped
+    chunk, every = spec["grow"]
+    with open(output, "wb") as fh:
+        while True:
+            fh.write(b"<" * chunk)
+            fh.flush()
+            time.sleep(every)
 if spec["size"] is not None:
     with open(output, "wb") as fh:
         fh.truncate(spec["size"])
@@ -205,6 +219,7 @@ elif spec["payload"] is not None:
         fh.write(bytes.fromhex(spec["payload"]))
     with open(output + ".views.json", "w") as fh:  # the real converter's sidecar
         fh.write("{{}}")
+time.sleep(spec["linger"])  # the output written, the converter not yet ended
 sys.stdout.write(spec["stdout"])
 sys.stderr.write(spec["stderr"].replace("{{source}}", source))
 sys.exit(spec["exit"])
@@ -246,6 +261,8 @@ class Machine:
             "child_escapes": False,
             "payload": XML.hex(),
             "size": None,
+            "grow": None,
+            "linger": 0,
             "stdout": "",
             "stderr": "",
             "exit": 0,
@@ -2133,7 +2150,7 @@ def test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators
     ((argv, kwargs),) = spy.converted()
     assert argv == seen["argv"]
     # the whole start: no shell, nothing inherited — a Popen (LODESTAR 2.5), so that stop() can
-    # end it from another thread; subprocess.run's own pipes, and its timeout on the one wait.
+    # end it from another thread; subprocess.run's own pipes, and a timeout on every wait.
     # AV-08: at the head of a process group of its own (POSIX: a new session; Windows: a new
     # process group), so that a kill reaches every process it starts, a wrapper's JVM included
     assert kwargs == {
@@ -2145,7 +2162,9 @@ def test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators
         "start_new_session": True,
         "cwd": tmp,
     }
-    assert spy.waits == [180]  # nothing unbounded
+    # nothing unbounded: B7's watch (G31) waits on the converter a quarter-second at a time, its
+    # output measured between, until the 180 s cap — once ONE wait of 180 s
+    assert spy.waits and set(spy.waits) == {mpp_bridge._WATCH_S} == {0.25}
     (_asked, version_kwargs) = spy.calls[0]
     # F1: the version is asked in a private folder of its OWN — never the working folder, which
     # a JVM reads when it starts and in which it does not start when it is gone — made as the
@@ -2442,6 +2461,66 @@ def test_a_folder_that_will_not_go_is_said_never_kept_quiet(
     machine.java(java)
     assert mpp_bridge.convert(MPP, NAME) == XML
     assert len(tried) == 2 and waits == [0.25] and machine.left() == []
+
+
+def _removals(monkeypatch: pytest.MonkeyPatch, stand_in: Callable[..., None]) -> None:
+    """Every removal of a folder done by ``stand_in`` instead: ``TemporaryDirectory`` reaches
+    ``rmtree`` through ``shutil`` on some Pythons and through an alias of its own, bound at
+    import, on others (Debian's 3.11 and 3.12)."""
+    monkeypatch.setattr(shutil, "rmtree", stand_in)
+    monkeypatch.setattr(tempfile, "_rmtree", stand_in, raising=False)
+
+
+def _locked(path: str, *_args: Any, **_kwargs: Any) -> None:
+    """A removal that fails: a scanner holds a file of the folder open."""
+    raise PermissionError(13, "Permission denied", str(path))
+
+
+#: ``_discard``'s sentence, typed here from the bridge's words (not imported from it).
+_LEFT_BEHIND = (
+    "The temporary folder {folder} could not be removed ({why}); it holds a copy of the "
+    "schedule — delete that folder by hand."
+)
+
+
+@fake_jvm
+def test_a_second_conversion_is_refused_by_name_while_one_runs(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """G31 (law1's correction, B7): two conversions asked for at once both RAN — two JVMs, two
+    copies of a schedule on disk (map M2, S6). Now ONE runs at a time: a second asked for while
+    one runs is refused at once, by name — never queued with its input waiting on disk — and
+    before anything is started for it: no ``java -version`` (``capability()`` starts a JVM), no
+    private folder, no converter. Once the first is done, the next one converts."""
+    java, _home = machine.ready(monkeypatch, sleep=3)
+    first: list[object] = []
+
+    def work() -> None:
+        try:
+            first.append(mpp_bridge.convert(MPP, "First.mpp"))
+        except BaseException as exc:  # what the first request was told, whatever it was
+            first.append(exc)
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    _converting(java)  # the first one's converter runs, its input on disk
+    started = len(spy.calls)
+    on_disk = sorted(p.name for p in machine.systmp.iterdir())
+    began = time.monotonic()
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    took = time.monotonic() - began
+    assert str(refused.value) == (
+        f"{NAME} was not converted: another .mpp is being converted right now, and LODESTAR "
+        "converts one at a time. Load it again once that one is done."
+    )
+    assert took < 1.0, took  # at once — not once the first is done
+    assert spy.calls[started:] == []  # nothing started for it: no java -version, no converter
+    assert sorted(p.name for p in machine.systmp.iterdir()) == on_disk  # no folder, no input
+    worker.join(timeout=30)
+    assert first == [XML]
+    assert mpp_bridge.convert(MPP, NAME) == XML  # one at a time, not one ever
+    assert len(conversions(java)) == 2 and machine.left() == []
 
 
 # ── when LODESTAR itself stops mid-conversion ────────────────────────────────────────────────
@@ -2769,7 +2848,9 @@ def test_a_ctrl_c_during_a_clean_up_that_quit_began_cannot_cut_it_short(
     """Quit ends ``serve_forever()`` with no signal at all; ``main()`` then marks its clean-up as
     begun, so a Ctrl+C that lands IN it is muted like a second one (the stage-A re-check, AV-01)
     and the clean-up — ``mpp_bridge.stop()`` and the server's close — runs to its end. LODESTAR's
-    real ``main()``, its server and the bridge's stop stood in for."""
+    real ``main()``, its server and the bridge's stop stood in for. (Since B7 the server's Quit
+    runs a ``stop()`` of its own on the request thread BEFORE it answers; this is ``main()``'s,
+    after it, and it returns the folders it could not remove: here none.)"""
     from schedule_forensics.lodestar import __main__ as entry
 
     done: list[str] = []
@@ -2783,11 +2864,12 @@ def test_a_ctrl_c_during_a_clean_up_that_quit_began_cannot_cut_it_short(
         def server_close(self) -> None:
             done.append("closed")
 
-    def stop() -> None:
+    def stop() -> list[str]:
         os.kill(os.getpid(), signal.SIGINT)  # Ctrl+C, in the middle of the clean-up
         for _ in range(100_000):  # bytecode for the signal's handler to run in
             pass
         done.append("stopped")
+        return []  # every folder removed
 
     monkeypatch.setattr(entry, "serve", lambda _port: Quit())
     monkeypatch.setattr(entry.mpp_bridge, "sweep", lambda: [])
@@ -2805,6 +2887,49 @@ def test_a_ctrl_c_during_a_clean_up_that_quit_began_cannot_cut_it_short(
     assert (code, done) == (0, ["stopped", "closed"])
     assert capsys.readouterr().out.splitlines()[-1] == "LODESTAR stopped."
     assert restored is signal.default_int_handler  # main() put it back as it found it
+
+
+def test_main_names_each_folder_stop_left_on_the_way_out_after_a_ctrl_c(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Attack SK2-03 (G47 as amended): on the Ctrl+C way out ``main()`` threw away what its own
+    ``stop()`` could not remove and printed "LODESTAR stopped." over a copy of the schedule still
+    on disk. EVERY way out names what is left: each folder ``stop()`` returns is printed in
+    ``_discard``'s sentence before that last line. LODESTAR's real ``main()``; its server, the
+    shortcut and the start-up sweep stood in for; the removal fails (``rmtree`` a no-op, as a held
+    file makes it on Windows)."""
+    from schedule_forensics.lodestar import __main__ as entry
+
+    folders = [machine.systmp / "lodestar-mpp-abcdefgh", machine.systmp / "lodestar-mpp-ijklmnop"]
+    for folder in folders:
+        folder.mkdir()
+        (folder / "input.mpp").write_bytes(MPP)
+        mpp_bridge._LIVE[str(folder)] = None  # a conversion between two of its steps
+    monkeypatch.setattr(mpp_bridge, "STOP_WAIT_S", 0.05)
+    _removals(monkeypatch, lambda *_args, **_kwargs: None)  # the removal fails, and says nothing
+
+    class CtrlC:
+        server_port = 1
+
+        def serve_forever(self, poll_interval: float) -> None:
+            raise KeyboardInterrupt  # the operator presses Ctrl+C
+
+        def server_close(self) -> None:
+            return None
+
+    monkeypatch.setattr(entry, "serve", lambda _port: CtrlC())
+    monkeypatch.setattr(entry.mpp_bridge, "sweep", lambda: [])
+    before = signal.getsignal(signal.SIGINT)
+    try:
+        code = entry.main(["--no-browser", "--no-shortcut"])
+    finally:
+        signal.signal(signal.SIGINT, before)
+    printed = capsys.readouterr().out.splitlines()
+    assert code == 0 and all((folder / "input.mpp").is_file() for folder in folders)
+    assert printed[-3:] == [
+        *(_LEFT_BEHIND.format(folder=folder, why="it is still there") for folder in folders),
+        "LODESTAR stopped.",
+    ]
 
 
 _CONVERTING_HERE = r"""
@@ -3013,6 +3138,150 @@ def test_stop_removes_a_folder_its_conversion_came_back_without_removing(
     assert not os.path.lexists(left)
 
 
+def test_stop_returns_every_folder_it_could_not_remove(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G33 (B7): ``stop()`` returned None and never looked after ``_remove`` — whose contract is
+    that the caller looks — so with the removal failing a copy of the schedule stayed on disk and
+    nothing said so (map M2, S1). Now it returns every folder still on disk once it has tried: one
+    whose conversion never came back, and one whose conversion came back without removing it —
+    and only those: a folder it did remove is not named. A second ``stop()`` (``main()``'s own,
+    after Quit's) names them again while they are there."""
+    stuck = machine.systmp / "lodestar-mpp-stuck000"
+    back = machine.systmp / "lodestar-mpp-back0000"
+    goes = machine.systmp / "lodestar-mpp-goes0000"
+    for folder in (stuck, back, goes):
+        folder.mkdir()
+        (folder / "input.mpp").write_bytes(MPP)
+        mpp_bridge._LIVE[str(folder)] = None
+    real_rmtree = shutil.rmtree
+
+    def held(path: str, *args: Any, **kwargs: Any) -> None:  # a scanner holds two of them
+        if Path(path) == goes:
+            real_rmtree(path, *args, **kwargs)
+        # stuck's and back's files are held open: nothing is removed, and nothing is said
+
+    _removals(monkeypatch, held)
+    monkeypatch.setattr(mpp_bridge, "STOP_WAIT_S", 0.5)
+
+    def comes_back() -> None:
+        time.sleep(0.1)
+        with mpp_bridge._LIVE_CHANGED:  # as a conversion's way out does, its removal having failed
+            mpp_bridge._LIVE.pop(str(back))
+            mpp_bridge._LIVE_CHANGED.notify_all()
+
+    worker = threading.Thread(target=comes_back, daemon=True)
+    worker.start()
+    left = mpp_bridge.stop()
+    worker.join(timeout=5)
+    assert isinstance(left, list) and sorted(left) == sorted([str(stuck), str(back)])
+    assert len(set(left)) == len(left)  # each folder once
+    assert stuck.is_dir() and back.is_dir() and not goes.exists()
+    again = mpp_bridge.stop()  # back is no longer live: only the bridge's memory can name it
+    assert sorted(again) == sorted([str(stuck), str(back)])
+    real_rmtree(stuck)
+    assert mpp_bridge.stop() == [str(back)]  # gone by hand: named no more
+    real_rmtree(back)
+
+
+@fake_jvm
+def test_a_folder_a_finished_conversion_left_is_remembered_until_it_is_gone(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G47 (map M2, H2 a): a conversion that FINISHED and could not remove its folder told its
+    own upload so (``_discard``'s sentence) — and then dropped the folder from the table of live
+    conversions: a later ``stop()``, with a working removal at hand, neither removed it nor could
+    name it, and Quit's page said "gone" over ``input.mpp`` and ``converted.xml`` (S13). The bridge
+    now REMEMBERS such a folder until it is gone: ``stop()`` names it while it cannot be removed,
+    removes it once it can, and names it no more once it is gone."""
+    java, _home = machine.ready(monkeypatch)
+    real_rmtree = shutil.rmtree
+    _removals(monkeypatch, _locked)
+    with pytest.raises(BridgeError) as kept:
+        mpp_bridge.convert(MPP, NAME)
+    (seen,) = conversions(java)
+    left = Path(seen["argv"][-2]).parent
+    assert str(kept.value) == _LEFT_BEHIND.format(folder=left, why="Permission denied")
+    assert {"input.mpp", "converted.xml"} <= set(os.listdir(left))  # a copy of the schedule, twice
+    assert mpp_bridge.stop() == [str(left)]  # still held: remembered, and named
+    assert mpp_bridge.stop() == [str(left)]  # main()'s own stop() after Quit's names it again
+    _removals(monkeypatch, real_rmtree)  # the scanner lets go
+    assert mpp_bridge.stop() == [] and not left.exists()  # removed now, and named no more
+    assert machine.left() == []
+    # one removed by hand (or swept) meanwhile is named no more either
+    monkeypatch.setattr(mpp_bridge, "_STOPPED", threading.Event())
+    _removals(monkeypatch, _locked)
+    with pytest.raises(BridgeError):
+        mpp_bridge.convert(MPP, NAME)
+    (other,) = [Path(c["argv"][-2]).parent for c in conversions(java)][1:]
+    assert other.is_dir()
+    real_rmtree(other)
+    assert mpp_bridge.stop() == []
+
+
+@fake_jvm
+def test_a_conversion_that_quit_stopped_says_lodestar_is_stopping(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """Map M2, H2 c (B7): a conversion ``stop()`` ended told its upload "The .mpp converter
+    stopped on … (exit -9). Open the schedule in MS Project and save it again …" — advice that is
+    false: nothing is wrong with the file, LODESTAR is stopping. Now it says so. And no conversion
+    asked for once LODESTAR is stopping starts anything — not even ``java -version`` — however
+    close the two come: a ``stop()`` that lands between ``convert()``'s first look and the moment
+    it holds its lock is caught by the second look, before ``capability()``."""
+    stopping = "LODESTAR is stopping, so the .mpp was not converted."
+    java, _home = machine.ready(monkeypatch, sleep=30)
+    told: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            mpp_bridge.convert(MPP, NAME)
+        except BaseException as exc:  # what the request thread was told, whatever it was
+            told.append(exc)
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    seen = _converting(java)
+    mpp_bridge.stop()
+    worker.join(timeout=10)
+    assert [(type(exc), str(exc)) for exc in told] == [(BridgeError, stopping)]
+    assert _gone(seen["pid"]) and machine.left() == []
+    started = len(spy.calls)
+    with pytest.raises(BridgeError) as after:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(after.value) == stopping and spy.calls[started:] == []  # nothing started
+
+    # stop() landing in the instant between convert()'s first look at it and holding the lock
+    monkeypatch.setattr(mpp_bridge, "_STOPPED", threading.Event())
+    machine.java(java)  # a converter that would answer at once
+
+    class StopLandsHere:
+        def __init__(self) -> None:
+            self.lock = threading.Lock()
+
+        def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+            mpp_bridge.stop()
+            return self.lock.acquire(blocking, timeout)
+
+        def release(self) -> None:
+            self.lock.release()
+
+    monkeypatch.setattr(mpp_bridge, "_CONVERTING", StopLandsHere(), raising=False)
+    started = len(spy.calls)
+    with pytest.raises(BridgeError) as raced:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(raced.value) == stopping and spy.calls[started:] == []
+    assert len(conversions(java)) == 1 and machine.left() == []
+
+    # asked for while stop() is still ending the one that holds the lock: stopping, not "busy"
+    held = threading.Lock()
+    held.acquire()  # the conversion stop() is ending holds it
+    monkeypatch.setattr(mpp_bridge, "_CONVERTING", held)
+    with pytest.raises(BridgeError) as meanwhile:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(meanwhile.value) == stopping and spy.calls[started:] == []
+
+
 @fake_jvm
 @posix_only
 def test_stop_ends_a_java_wrapper_and_the_jvm_it_runs_at_once(
@@ -3119,6 +3388,26 @@ def test_the_sweep_finishes_a_removal_an_interruption_cuts_short(
     with pytest.raises(KeyboardInterrupt):
         mpp_bridge.sweep(now=time.time() + 86400)
     assert cut == [str(old)] and not os.path.lexists(old)
+
+
+def test_a_remembered_folder_is_swept_once_old_and_forgotten_once_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B7: a folder an ended conversion could not remove is REMEMBERED, not live — so the sweep
+    (the next start, the next conversion) still removes it once it is older than any conversion
+    can live; and the bridge forgets a remembered folder once it is gone, swept or removed by hand,
+    while one still on disk stays remembered."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    old = tmp_path / "lodestar-mpp-left0000"
+    old.mkdir()
+    (old / "input.mpp").write_bytes(MPP)
+    by_hand = tmp_path / "lodestar-mpp-hand0000"  # removed by the operator meanwhile
+    elsewhere = tmp_path / "another temp folder" / "lodestar-mpp-else0000"  # TEMP changed since
+    elsewhere.mkdir(parents=True)
+    for folder in (old, by_hand, elsewhere):
+        mpp_bridge._LEFT[str(folder)] = None
+    assert mpp_bridge.sweep(now=time.time() + mpp_bridge.SWEEP_AFTER_S + 60) == [str(old)]
+    assert not old.exists() and list(mpp_bridge._LEFT) == [str(elsewhere)]
 
 
 # ── what a failure says ──────────────────────────────────────────────────────────────────────
@@ -3545,6 +3834,117 @@ def test_an_output_over_the_cap_is_refused_by_size_and_one_at_the_cap_is_read(
     machine.java(java, size=4097)
     with pytest.raises(BridgeError, match="converts to 4,097 bytes of XML"):
         mpp_bridge.convert(MPP, NAME)
+    # B7: AT the cap is within it while the converter still runs too — the watch (G31) stops one
+    # only PAST the cap: this one is looked at, AT the cap, for a second before it ends, and read
+    machine.java(java, size=4096, linger=1.0)
+    assert mpp_bridge.convert(MPP, NAME) == bytes(4096)
+    assert machine.left() == []
+
+
+@fake_jvm
+def test_a_converter_past_the_cap_that_ends_before_the_next_look_is_judged_by_what_it_leaves(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B7's watch stops a converter that is past the cap at one look AND still running at the
+    next. One that has written its output and ends before that next look is let finish and judged
+    by the size it LEAVES — the exact count (V-11), not a lower bound — so a converter caught
+    between its last write and its exit is never cut off and misreported. Made deterministic:
+    looks a second apart, the output written half a second in, the converter gone 0.7 s later."""
+    monkeypatch.setattr(mpp_bridge, "_WATCH_S", 1.0)
+    monkeypatch.setattr(mpp_bridge, "MAX_SCHEDULE_BYTES", 4096)
+    machine.ready(monkeypatch, sleep=0.5, size=4097, linger=0.7)
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(refused.value).startswith(
+        f"{NAME} converts to 4,097 bytes of XML, more than the 0 MB LODESTAR reads as one "
+        "schedule. "
+    ), str(refused.value)
+    assert machine.left() == []
+
+
+#: How the watch's refusal begins: the size it SAW, a lower bound of what the file converts to.
+_WATCHED = re.compile(
+    rf"{re.escape(NAME)} converts to at least ([0-9,]+) bytes of XML, more than the 0 MB "
+    r"LODESTAR reads as one schedule, so the converter was stopped\. Save the part of the "
+    r"schedule the slide needs as a file of its own in MS Project and load that\."
+)
+
+
+@fake_jvm
+@pytest.mark.parametrize(
+    "spec",
+    [
+        pytest.param({"size": 4097, "linger": 30}, id="past-the-cap-then-still-running"),
+        pytest.param({"payload": None, "grow": [1000, 0.05]}, id="still-writing"),
+    ],
+)
+def test_a_converter_still_writing_past_the_cap_is_stopped_and_refused_by_size(
+    spec: dict[str, Any], machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G31 (B7): the output's size was read only AFTER the converter exited — one that wrote past
+    ``MAX_SCHEDULE_BYTES`` and went on ran, and wrote, until its own end or the 180 s cap (map
+    M2, S5). Now the output is watched while the converter runs — ``communicate()`` with a short
+    timeout, on the calling thread, the output's size read between (G47 as amended, attack
+    SK2-13: no thread is added, so no thread's traceback can quote the file) — and a converter
+    past the cap and still running at the next look is stopped at once and refused by size: the
+    size it was seen to reach, a lower bound, said as one. Its folder goes."""
+    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", 8)
+    monkeypatch.setattr(mpp_bridge, "MAX_SCHEDULE_BYTES", 4096)
+    java, _home = machine.ready(monkeypatch, **spec)
+    threads: list[str] = []
+    real_start = threading.Thread.start
+
+    def start(self: threading.Thread) -> None:
+        threads.append(self.name)
+        real_start(self)
+
+    monkeypatch.setattr(threading.Thread, "start", start)
+    began = time.monotonic()
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    took = time.monotonic() - began
+    monkeypatch.setattr(threading.Thread, "start", real_start)
+    said = _WATCHED.fullmatch(str(refused.value))
+    assert said is not None, str(refused.value)
+    seen_size = int(said.group(1).replace(",", ""))
+    assert seen_size > 4096 and (seen_size == 4097 or "grow" in spec)
+    assert took < 4, took  # stopped at once: not at its own end, nor at the 8 s cap
+    assert threads == []  # watched on the calling thread
+    (seen,) = conversions(java)
+    assert _gone(seen["pid"]), "the converter outlived the watch"
+    assert machine.left() == []
+
+
+@fake_jvm
+@pytest.mark.parametrize("removal", ["works", "fails"])
+def test_a_converter_stopped_by_the_watch_leaves_its_folder_gone_or_named(
+    removal: str, machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a watch-stop the conversion's folder — the input and the partial XML — is removed;
+    or, when it cannot be, the refusal names it in ``_discard``'s sentence and the bridge
+    remembers it, so ``stop()`` names it too (Quit's page, ``main()``'s last lines): never
+    dropped unremembered."""
+    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", 8)
+    monkeypatch.setattr(mpp_bridge, "MAX_SCHEDULE_BYTES", 4096)
+    java, _home = machine.ready(monkeypatch, payload=None, grow=[1000, 0.05])
+    real_rmtree = shutil.rmtree
+    if removal == "fails":
+        _removals(monkeypatch, _locked)
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    said = str(refused.value)
+    assert said.startswith(f"{NAME} converts to at least "), said
+    (seen,) = conversions(java)
+    private = Path(seen["argv"][-2]).parent
+    if removal == "works":
+        assert _WATCHED.fullmatch(said), said
+        assert not private.exists() and machine.left() == [] and mpp_bridge.stop() == []
+        return
+    assert said.endswith(" " + _LEFT_BEHIND.format(folder=private, why="Permission denied"))
+    assert private.is_dir() and (private / "input.mpp").is_file()
+    assert mpp_bridge.stop() == [str(private)]
+    real_rmtree(private)
+    assert mpp_bridge.stop() == []
 
 
 # ── the module itself: where it may run, what it may import ──────────────────────────────────

@@ -46,11 +46,15 @@ change lands on ``#lsLinks``. The studio API itself is pinned in ``test_lodestar
 from __future__ import annotations
 
 import datetime as dt
+import html
 import http.client
 import http.server
 import json
+import os
 import re
+import shutil
 import socketserver
+import subprocess
 import sys
 import threading
 import xml.etree.ElementTree as ET
@@ -58,6 +62,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from importlib.resources import files
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
@@ -77,6 +82,7 @@ from lodestar_probe import (
     upload,
 )
 
+from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.lodestar import server as server_mod
 from schedule_forensics.lodestar.server import (
     MAX_FORM_BYTES,
@@ -1603,6 +1609,149 @@ def test_mutation_quit_without_shutdown_leaves_the_server_running(
     live.thread.join(timeout=1)
     assert live.thread.is_alive()
     assert request(live.port, "GET", "/onepager").status == 200
+
+
+#: ``_discard``'s sentence (the bridge's), typed here from its words — not imported from it.
+_LEFT_BEHIND = (
+    "The temporary folder {folder} could not be removed (it is still there); it holds a copy of "
+    "the schedule — delete that folder by hand."
+)
+
+
+def _a_conversions_folder(where: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A native .mpp's private folder, a copy of the schedule in it, listed as a conversion still
+    running in this process (one whose request never comes back: ``stop()`` waits 0.2 s)."""
+    where.mkdir(parents=True)
+    (where / "input.mpp").write_bytes(b"\xd0\xcf\x11\xe0 a copy of the schedule")
+    monkeypatch.setitem(mpp_bridge._LIVE, str(where), None)
+    monkeypatch.setattr(mpp_bridge, "STOP_WAIT_S", 0.2)
+    return where
+
+
+@pytest.mark.parametrize("removal", ["works", "fails"])
+def test_the_stopped_page_names_a_folder_still_on_disk_and_says_gone_only_when_none_is(
+    live: Live, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, removal: str
+) -> None:
+    """G33 / G47 (B7): "Everything it held was in memory and is gone" was said whatever was on
+    disk — the server never called the bridge's ``stop()`` (map M2, S3), and a copy of a schedule
+    in a folder that could not be removed went unmentioned. Quit now calls ``mpp_bridge.stop()``
+    FIRST, then sends the page: "gone" only when ``stop()`` left nothing; otherwise each folder
+    named in ``_discard``'s sentence — delete that folder by hand."""
+    folder = _a_conversions_folder(tmp_path / "lodestar-mpp-left0000", monkeypatch)
+    if removal == "fails":
+        monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
+    bye = form(live.port, "/quit", {})
+    assert bye.status == 200 and "LODESTAR has stopped" in bye.text and AUTHOR in bye.text
+    sentence = html.escape(_LEFT_BEHIND.format(folder=folder))
+    if removal == "works":
+        assert not folder.exists()  # stop() ran, and removed it
+        assert "Everything it held was in memory and is gone." in bye.text
+        assert sentence not in bye.text and "could not be removed" not in bye.text
+    else:
+        assert (folder / "input.mpp").is_file()  # still on disk: the page must say so
+        assert sentence in bye.text
+        assert "in memory and is gone" not in bye.text
+    assert _requests_made_by(bye.text) == []
+    live.thread.join(timeout=10)
+    assert not live.thread.is_alive()
+
+
+def test_a_stopped_page_that_names_folders_escapes_them_and_requests_nothing(
+    live: Live, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A folder's path is the operator's temporary folder plus the bridge's name for it, and a
+    path may carry markup. On the stopped page it is text: escaped, no element, nothing asked of
+    the stopped server (the page as sent requests nothing — review SLA-6). Each folder is named."""
+    hostile = tmp_path / 'tmp <img src="/x.png"> & <link rel=stylesheet href=/s.css> "q"'
+    folders = [
+        _a_conversions_folder(hostile / "lodestar-mpp-one00000", monkeypatch),
+        _a_conversions_folder(tmp_path / "lodestar-mpp-two00000", monkeypatch),
+    ]
+    monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
+    bye = form(live.port, "/quit", {})
+    assert bye.status == 200 and "LODESTAR has stopped" in bye.text
+    assert _requests_made_by(bye.text) == []
+    assert [tag for tag, _attrs in _Tags(bye.text).tags if tag in ("img", "link")] == ["link"]
+    for folder in folders:
+        assert html.escape(_LEFT_BEHIND.format(folder=folder)) in bye.text
+    shown = html.unescape(re.sub(r"<[^>]*>", "", bye.text))
+    assert all(_LEFT_BEHIND.format(folder=folder) in shown for folder in folders)
+    live.thread.join(timeout=10)
+
+
+#: Two tests, in this order, in ONE pytest process of their own: an in-process Quit, then a later
+#: test's conversion (the converter itself stood in for — what is under test is whether the
+#: bridge still converts). The second checks that the first ran before it.
+_QUIT_THEN_CONVERT = """
+import http.client, tempfile, threading
+from schedule_forensics.lodestar import mpp_bridge
+from schedule_forensics.lodestar.server import serve
+
+MPP = bytes.fromhex("d0cf11e0a1b11ae1") + bytes(600)
+QUIT: list[int] = []
+
+
+def test_an_in_process_quit():
+    srv = serve(0)
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    conn = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=15)
+    conn.request("POST", "/quit", b"", {"Content-Type": "application/x-www-form-urlencoded"})
+    QUIT.append(conn.getresponse().status)
+    thread.join(timeout=10)
+    srv.server_close()
+    assert QUIT == [200] and not thread.is_alive()
+
+
+def test_a_later_tests_conversion(tmp_path, monkeypatch):
+    assert QUIT == [200], "the Quit test did not run first"
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    ready = mpp_bridge.Capability(True, "java", tmp_path, "")
+    monkeypatch.setattr(mpp_bridge, "capability", lambda: ready)
+    monkeypatch.setattr(mpp_bridge, "_run_converter", lambda *_args: b"<Project/>")
+    assert mpp_bridge.convert(MPP, "plan.mpp") == b"<Project/>"
+"""
+
+
+def test_a_quit_in_this_process_does_not_stop_a_later_tests_conversion(tmp_path: Path) -> None:
+    """G33 (B7, arch's correction made general): since Quit calls ``mpp_bridge.stop()`` in the
+    server's own process, an in-process ``/quit`` — four tests here, one in the frame's browser
+    file — leaves the bridge stopping for good (``_STOPPED`` is never cleared), and every LATER
+    test's conversion in that pytest process answers "LODESTAR is stopping". Every LODESTAR test
+    therefore starts with a fresh bridge: ONE autouse fixture in ``tests/lodestar/conftest.py``.
+    The proof runs the pair — a Quit test, then a conversion test — in a pytest process of its own
+    under that very conftest (loaded as pytest loads it, when it is there). On the tree before
+    Quit called ``stop()`` the pair was green without the fixture (map M2, G33-12): it was seen
+    red only once Quit did, and the fixture made it green."""
+    conftest = Path(__file__).with_name("conftest.py")
+    inner = tmp_path / "inner"
+    inner.mkdir()
+    (inner / "conftest.py").write_text(
+        "import importlib.util, pathlib\n"
+        f"_REAL = pathlib.Path({str(conftest)!r})\n"
+        "if _REAL.is_file():  # the LODESTAR tests' own conftest, as pytest would load it\n"
+        "    _spec = importlib.util.spec_from_file_location('lodestar_tests_conftest', _REAL)\n"
+        "    _mod = importlib.util.module_from_spec(_spec)\n"
+        "    _spec.loader.exec_module(_mod)\n"
+        "    globals().update({k: v for k, v in vars(_mod).items() if not k.startswith('__')})\n",
+        encoding="utf-8",
+    )
+    (inner / "test_quit_then_convert.py").write_text(_QUIT_THEN_CONVERT, encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-rA", "-p", "no:cacheprovider", str(inner)],
+        cwd=inner,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    said = done.stdout + done.stderr
+    assert done.returncode == 0, said[-3000:]
+    assert re.findall(r"^PASSED \S+::(\w+)", said, re.M) == [
+        "test_an_in_process_quit",
+        "test_a_later_tests_conversion",
+    ], said[-3000:]
 
 
 #: A workbook-shaped payload a sloppy multipart parser would damage: every byte value, CRLFs,

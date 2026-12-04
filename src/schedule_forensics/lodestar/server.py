@@ -60,6 +60,7 @@ from importlib.resources import files
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.reports.onepager import OnePagerDoc, layout_json, parse_date
 from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.onepager_links import Link
@@ -711,7 +712,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         get = form.get
         if path == "/quit":
             self._quit = True  # the server stops once this page is written (``_dispatch``)
-            return _html(stopped_page(unclassified=st.unclassified))
+            # every conversion is ended and its folder removed FIRST, so that the page says what
+            # is still on disk — a copy of a schedule is never left unmentioned (G33, G47)
+            left = mpp_bridge.stop()
+            said = tuple(mpp_bridge.left_behind(folder) for folder in left)
+            return _html(stopped_page(unclassified=st.unclassified, left_behind=said))
         back = get("next", "")
         back = back if back in ("/onepager", "/onepager-compare") else "/onepager"
         if path == "/marking":

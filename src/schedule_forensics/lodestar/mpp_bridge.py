@@ -108,12 +108,22 @@ open-ended (:data:`_KILL_WAIT_S`). Not reached: a process that LEFT the converte
 (``setsid``, a daemon) — the wait for it is bounded all the same — and, on Windows, any process
 the converter started (only the converter itself is killed there: UNVERIFIED).
 
+**One at a time, and watched** (G31). A conversion holds the bridge's own lock from before
+anything is started for it — :func:`capability` is itself a JVM — to its end; a second asked
+for meanwhile is refused by name at once, never queued with its input waiting on disk. The
+converter's output is watched while it runs, on the calling thread (no thread is added): one
+past :data:`MAX_SCHEDULE_BYTES` and still writing is stopped and refused by size — the size was
+once read only after the converter exited, up to :data:`CONVERT_TIMEOUT_S` of writing later.
+
 **When LODESTAR itself is stopped mid-conversion.** Every running conversion is listed in
-this process; :func:`stop` — LODESTAR's termination hook (``lodestar.__main__``) calls it on
-Ctrl+C, SIGTERM, a closed terminal's SIGHUP and Quit, every later signal muted until the
-clean-up has finished — kills each converter with every process it started and removes each
-private folder before the process exits: the server's request threads are daemons nobody waits
-for, so a conversion left to them would outlive LODESTAR (measured). A process killed OUTRIGHT
+this process; :func:`stop` — called by the server on Quit before it sends the stopped page, and
+by LODESTAR's termination hook (``lodestar.__main__``) on every way out: Ctrl+C, SIGTERM, a
+closed terminal's SIGHUP, and after Quit — kills each converter with every process it started
+and removes each private folder before the process exits: the server's request threads are
+daemons nobody waits for, so a conversion left to them would outlive LODESTAR (measured). A
+folder that cannot be removed is never kept quiet: :func:`stop` returns it — and every folder a
+conversion that had already ended could not remove, which is remembered until it is gone — and
+the stopped page and the console name each one (:func:`left_behind`). A process killed OUTRIGHT
 (SIGKILL, a closed Windows console, a power cut) runs no code at all: its private folder stays
 until :func:`sweep` — run at LODESTAR's start and before every conversion — finds it older than
 any conversion can live and removes it, and its converter runs on to its own end.
@@ -144,6 +154,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
+from time import monotonic  # the clock every wait here is measured on, bound once
 
 # The largest MSPDI document LODESTAR reads as one schedule is the READER's number: a conversion
 # that writes more is refused here, by size, before its bytes are read into memory.
@@ -166,6 +177,10 @@ HEAP_MB = 512
 SWEEP_AFTER_S = CONVERT_TIMEOUT_S + 120
 #: How long :func:`stop` waits for the conversions it ended to remove their own folders.
 STOP_WAIT_S = 10.0
+#: How often (seconds) the converter's output is measured while the converter runs: one that is
+#: past :data:`MAX_SCHEDULE_BYTES` at one look and still running at the next is stopped, so it
+#: writes at most about two of these past the cap — never up to :data:`CONVERT_TIMEOUT_S`.
+_WATCH_S = 0.25
 
 #: Windows-only ``CREATE_NO_WINDOW`` (0 on POSIX): LODESTAR's Desktop shortcut may run without a
 #: console, and a console child would flash a window and can hang on an inherited stdin handle.
@@ -282,8 +297,22 @@ _RESAVE_WAY = (
     "Open the schedule in MS Project and save it again, or save it as XML (File > Save As > XML "
     "Format) and load that file."
 )
+_PART_WAY = (
+    "Save the part of the schedule the slide needs as a file of its own in MS Project and load "
+    "that."
+)
 _OTHERS = "can be changed by another user of this computer"
 _STOPPING = "LODESTAR is stopping, so the .mpp was not converted."
+_BUSY = (
+    "{shown} was not converted: another .mpp is being converted right now, and LODESTAR "
+    "converts one at a time. Load it again once that one is done."
+)
+#: A private folder that could not be removed — said to the upload it belonged to, on the
+#: stopped page and in the console on the way out (:func:`left_behind`).
+_LEFT_BEHIND = (
+    "The temporary folder {folder} could not be removed ({why}); it holds a copy of the "
+    "schedule — delete that folder by hand."
+)
 
 #: Every message ``org.mpxj.MPXJException`` defines (MPXJ 16.2.0, read from the jar). They are
 #: the library's own words, so one of them may be shown; any other exception text may not.
@@ -406,6 +435,12 @@ _LIVE: dict[str, subprocess.Popen[bytes] | None] = {}
 _LIVE_CHANGED = threading.Condition()
 #: Set by :func:`stop`: no conversion starts after it.
 _STOPPED = threading.Event()
+#: Each private folder a conversion (or :func:`stop`) could not remove, REMEMBERED until it is
+#: gone — so that :func:`stop` can still name it once its conversion has ended (G47). Kept, as
+#: :data:`_LIVE` is, under :data:`_LIVE_CHANGED`.
+_LEFT: dict[str, None] = {}
+#: Held by the ONE conversion that runs: a second is refused by name, never queued (G31).
+_CONVERTING = threading.Lock()
 
 
 class BridgeError(ValueError):
@@ -1074,12 +1109,19 @@ def _remove(folder: str) -> None:
         raise interrupted
 
 
+def left_behind(folder: str, why: str = "") -> str:
+    """The sentence that names a private folder that could not be removed, and what to do: a copy
+    of the schedule left on disk is said, never kept quiet — to the upload it belonged to
+    (:func:`_discard`, with the system's reason), and on every way out LODESTAR takes, for each
+    folder :func:`stop` returns (the stopped page, the console)."""
+    return _LEFT_BEHIND.format(folder=folder, why=why or "it is still there")
+
+
 def _discard(holder: tempfile.TemporaryDirectory[str]) -> str:
     """Remove the private directory. ``""`` once it is gone; otherwise the sentence that names
-    it — a copy of the schedule left on disk is said, never kept quiet. An interruption that
-    lands part-way does not leave it half-removed: ``TemporaryDirectory`` gives up its own safety
-    net when its clean-up STARTS, so the removal is finished here (:func:`_remove`), then the
-    interruption goes on."""
+    it (:func:`left_behind`). An interruption that lands part-way does not leave it half-removed:
+    ``TemporaryDirectory`` gives up its own safety net when its clean-up STARTS, so the removal
+    is finished here (:func:`_remove`), then the interruption goes on."""
     why = ""
     try:
         for attempt in range(_DISCARD_TRIES):
@@ -1094,16 +1136,15 @@ def _discard(holder: tempfile.TemporaryDirectory[str]) -> str:
     except BaseException:
         _remove(holder.name)
         raise
-    return (
-        f"The temporary folder {holder.name} could not be removed ({why or 'it is still there'}); "
-        "it holds a copy of the schedule — delete that folder by hand."
-    )
+    return left_behind(holder.name, why)
 
 
 @contextmanager
 def _private_dir() -> Iterator[Path]:
     """A directory only this user can read, listed as live while the block runs and removed when
-    it ends on EVERY path."""
+    it ends on EVERY path. One that could not be removed is told to the caller
+    (:func:`_discard`'s sentence) AND remembered (:data:`_LEFT`) until it is gone, so that
+    :func:`stop` names it too."""
     with _LIVE_CHANGED:
         if _STOPPED.is_set():
             raise BridgeError(_STOPPING)
@@ -1133,6 +1174,8 @@ def _private_dir() -> Iterator[Path]:
     finally:
         with _LIVE_CHANGED:
             _LIVE.pop(holder.name, None)
+            if os.path.lexists(holder.name):  # its removal failed: no longer live, not forgotten
+                _LEFT[holder.name] = None
             _LIVE_CHANGED.notify_all()
 
 
@@ -1168,14 +1211,36 @@ def _let_go(proc: subprocess.Popen[bytes]) -> None:
         proc.wait(timeout=_KILL_WAIT_S)
 
 
+class _Overrun(Exception):
+    """The converter's output passed :data:`MAX_SCHEDULE_BYTES` while the converter was still
+    running; ``size`` is what it was seen to reach — a lower bound of what it converts to."""
+
+    def __init__(self, size: int) -> None:
+        super().__init__(size)
+        self.size = size
+
+
+def _written(path: Path) -> int:
+    """How many bytes are at ``path`` right now (0 while there is nothing there yet)."""
+    try:
+        return os.stat(path).st_size
+    except OSError:
+        return 0
+
+
 def _converter(argv: list[str], tmp: Path) -> tuple[int, bytes]:
     """Start the converter in ``tmp`` and wait for it: ``(its exit code, its stderr)``. This is
     ``subprocess.run`` — a hard timeout, the process killed on ANY way out (the timeout, Ctrl+C,
-    a termination signal raised as one) — with three things more: while it runs it is listed as
+    a termination signal raised as one) — with four things more: while it runs it is listed as
     live, so :func:`stop` can end it from another thread; it heads a process group of its own, so
-    that a kill reaches every process it started (:func:`_kill`); and no wait after a kill is
+    that a kill reaches every process it started (:func:`_kill`); no wait after a kill is
     open-ended (:func:`_let_go`) — ``subprocess.run`` waits for the pipes to close, which a
-    wrapper's JVM held 20 s past a 2 s cap (measured, the stage-A re-check)."""
+    wrapper's JVM held 20 s past a 2 s cap (measured, the stage-A re-check); and its output is
+    WATCHED while it runs: the wait is ``communicate()`` with a short timeout (:data:`_WATCH_S`),
+    in a loop, on THIS thread — no thread is added, so no thread's traceback can quote the file —
+    the output's size read between, and a converter past :data:`MAX_SCHEDULE_BYTES` at one look
+    and still running at the next is stopped and :class:`_Overrun` raised (one that has merely
+    finished writing and is exiting is let finish, and is judged by the size it leaves)."""
     with _LIVE_CHANGED:
         if _STOPPED.is_set():
             raise BridgeError(_STOPPING)
@@ -1189,10 +1254,24 @@ def _converter(argv: list[str], tmp: Path) -> tuple[int, bytes]:
             cwd=tmp,  # a crashing JVM writes its logs into its working directory
         )
         _LIVE[str(tmp)] = proc
+    output = tmp / _OUTPUT_NAME
+    deadline = monotonic() + CONVERT_TIMEOUT_S
+    past = 0  # the size seen past the cap at the last look (0 while within it)
     try:
         try:
-            _out, err = proc.communicate(timeout=CONVERT_TIMEOUT_S)
-        except BaseException:  # the timeout, Ctrl+C, anything: the JVM goes before its folder
+            while True:
+                try:
+                    wait = max(0.0, min(_WATCH_S, deadline - monotonic()))
+                    _out, err = proc.communicate(timeout=wait)
+                    break
+                except subprocess.TimeoutExpired:
+                    if past:  # past the cap at the last look, and still running at this one
+                        raise _Overrun(max(past, _written(output))) from None
+                    if monotonic() >= deadline:
+                        raise
+                    size = _written(output)
+                    past = size if size > MAX_SCHEDULE_BYTES else 0
+        except BaseException:  # the timeout, the cap, Ctrl+C, anything: the JVM goes first
             _kill(proc)
             _let_go(proc)
             raise
@@ -1271,6 +1350,12 @@ def _run_converter(java: str, mpxj: Path, tmp: Path, data: bytes, shown: str) ->
         ) from exc
     try:
         code, stderr = _converter(argv, tmp)
+    except _Overrun as over:
+        raise BridgeError(
+            f"{shown} converts to at least {over.size:,} bytes of XML, more than the "
+            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB LODESTAR reads as one schedule, so the "
+            f"converter was stopped. {_PART_WAY}"
+        ) from over
     except subprocess.TimeoutExpired as exc:
         raise BridgeError(
             f"The .mpp converter did not finish {shown} within {CONVERT_TIMEOUT_S} seconds and "
@@ -1281,6 +1366,8 @@ def _run_converter(java: str, mpxj: Path, tmp: Path, data: bytes, shown: str) ->
             f"The .mpp converter could not be started: {java} did not run "
             f"({getattr(exc, 'strerror', None) or type(exc).__name__}). {_XML_WAY}"
         ) from exc
+    if _STOPPED.is_set():  # stop() ended it — nothing is wrong with the file, and nothing to read
+        raise BridgeError(_STOPPING)
     if code != 0:
         said = stderr.decode("utf-8", "replace").replace("\r", "")
         raise BridgeError(_failure(code, said, shown, java, mpxj))
@@ -1292,9 +1379,7 @@ def _run_converter(java: str, mpxj: Path, tmp: Path, data: bytes, shown: str) ->
     if size > MAX_SCHEDULE_BYTES:
         raise BridgeError(
             f"{shown} converts to {size:,} bytes of XML, more than the "
-            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB LODESTAR reads as one schedule. Save the "
-            "part of the schedule the slide needs as a file of its own in MS Project and load "
-            "that."
+            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB LODESTAR reads as one schedule. {_PART_WAY}"
         )
     try:
         return output.read_bytes()
@@ -1312,59 +1397,87 @@ def convert(data: bytes, name: str) -> bytes:
     is written to disk under a fixed name. Raises :class:`BridgeError` — a sentence for the
     operator — when the bytes are not a ``.mpp``, when this machine cannot convert one
     (:func:`capability`'s reason), or when the conversion fails, overruns or writes nothing.
-    Every call first sweeps what a LODESTAR killed outright left behind (:func:`sweep`).
+    ONE conversion at a time (G31): the bridge's own lock is taken BEFORE anything is started —
+    before :func:`capability` (itself a JVM) and the private folder — and a second conversion
+    asked for meanwhile is refused by name at once, never queued with its input waiting on disk;
+    once the lock is held, :func:`stop` is looked for again, so nothing starts after it.
+    Every conversion first sweeps what a LODESTAR killed outright left behind (:func:`sweep`).
     """
     shown = _shown(name)
-    sweep()
-    if not data.startswith(_OLE2):
-        raise BridgeError(
-            f"{shown} is not a native MS Project file: it does not begin the way a .mpp does. "
-            "If it is a schedule saved as XML, load it as a .xml file."
-        )
-    cap = capability()
-    if not cap.available or cap.java is None or cap.mpxj is None:
-        raise BridgeError(cap.reason)
-    if "java.io.tmpdir" in os.environ.get("_JAVA_OPTIONS", ""):
-        # measured: _JAVA_OPTIONS overrides the command line, so MPXJ's working copy of the
-        # schedule would be written — and on a refusal left — outside the private directory
-        raise BridgeError(
-            "The .mpp converter was not started: the environment variable _JAVA_OPTIONS sets "
-            "java.io.tmpdir, which would put a working copy of the schedule outside the "
-            f"private folder LODESTAR removes. Remove that setting. {_XML_WAY}"
-        )
-    with _private_dir() as tmp:
-        return _run_converter(cap.java, cap.mpxj, tmp, data, shown)
+    if _STOPPED.is_set():
+        raise BridgeError(_STOPPING)
+    if not _CONVERTING.acquire(blocking=False):
+        raise BridgeError(_BUSY.format(shown=shown))
+    try:
+        if _STOPPED.is_set():  # stop() came between the first look and the lock
+            raise BridgeError(_STOPPING)
+        sweep()
+        if not data.startswith(_OLE2):
+            raise BridgeError(
+                f"{shown} is not a native MS Project file: it does not begin the way a .mpp "
+                "does. If it is a schedule saved as XML, load it as a .xml file."
+            )
+        cap = capability()
+        if not cap.available or cap.java is None or cap.mpxj is None:
+            raise BridgeError(cap.reason)
+        if "java.io.tmpdir" in os.environ.get("_JAVA_OPTIONS", ""):
+            # measured: _JAVA_OPTIONS overrides the command line, so MPXJ's working copy of the
+            # schedule would be written — and on a refusal left — outside the private directory
+            raise BridgeError(
+                "The .mpp converter was not started: the environment variable _JAVA_OPTIONS "
+                "sets java.io.tmpdir, which would put a working copy of the schedule outside "
+                f"the private folder LODESTAR removes. Remove that setting. {_XML_WAY}"
+            )
+        with _private_dir() as tmp:
+            return _run_converter(cap.java, cap.mpxj, tmp, data, shown)
+    finally:
+        _CONVERTING.release()
 
 
 # ── when LODESTAR stops ──────────────────────────────────────────────────────────────────────
 
 
-def stop() -> None:
+def stop() -> list[str]:
     """End every conversion this process is running, now, and start no new one: each converter
-    is killed with every process it started (:func:`_kill`), each private folder removed.
-    LODESTAR's termination hook calls it BEFORE the server is closed — the request threads are
+    is killed with every process it started (:func:`_kill`), each private folder removed; and
+    return every such folder STILL ON DISK, so that the way out can name it (G33, G47).
+    LODESTAR calls it BEFORE the server is closed — the server on Quit, before it sends the
+    stopped page; ``lodestar.__main__`` on every way out — because the request threads are
     daemons that nobody waits for, so a conversion left to its thread would outlive the process.
     Waits at most :data:`STOP_WAIT_S` for the conversions to remove their own folders; then every
     folder that was live when it began and is still on disk — its conversion not back in time, or
-    its removal failed — is removed here, to the end (:func:`_remove`). Raises nothing of its
-    own; an interruption is let through once the removal under way is finished."""
+    its removal failed — and every folder an ENDED conversion could not remove (:data:`_LEFT`)
+    is removed here, to the end (:func:`_remove`). What is still there after that is returned,
+    each once, and remembered until it is gone (a later call names it again); a conversion it
+    ended answers ``LODESTAR is stopping``. Raises nothing of its own; an interruption is let
+    through once the removal under way is finished."""
     with _LIVE_CHANGED:
         _STOPPED.set()
         watched = list(_LIVE)
         running = [proc for proc in _LIVE.values() if proc is not None]
     for proc in running:
         _kill(proc)
-    deadline = time.monotonic() + STOP_WAIT_S
+    deadline = monotonic() + STOP_WAIT_S
     with _LIVE_CHANGED:
         while _LIVE:
-            left = deadline - time.monotonic()
+            left = deadline - monotonic()
             if left <= 0:
                 break
             _LIVE_CHANGED.wait(left)
         stranded = list(_LIVE)
-    for folder in dict.fromkeys([*stranded, *watched]):
+        remembered = list(_LEFT)
+    looked_at = list(dict.fromkeys([*stranded, *watched, *remembered]))
+    for folder in looked_at:
         if os.path.lexists(folder):
             _remove(folder)
+    still = [folder for folder in looked_at if os.path.lexists(folder)]
+    with _LIVE_CHANGED:
+        for folder in looked_at:
+            if folder in still:
+                _LEFT[folder] = None
+            else:
+                _LEFT.pop(folder, None)
+    return still
 
 
 def sweep(now: float | None = None) -> list[str]:
@@ -1377,13 +1490,14 @@ def sweep(now: float | None = None) -> list[str]:
     Returns the folders removed. Raises nothing of its own — it runs at start-up and before every
     conversion — and an interruption (Ctrl+C at start-up) is let through only once the removal
     under way is finished (:func:`_remove`). ``now`` (seconds since the epoch) is the clock it
-    judges age by."""
+    judges age by. A remembered folder (:data:`_LEFT`) that is gone — swept here, or removed by
+    hand — is forgotten."""
     clock = time.time() if now is None else now
     removed: list[str] = []
     try:
         entries = list(os.scandir(tempfile.gettempdir()))
     except OSError:
-        return removed
+        entries = []
     me = None if os.name == "nt" else os.geteuid()
     for entry in entries:
         if not _TMP_NAME.fullmatch(entry.name):
@@ -1406,4 +1520,7 @@ def sweep(now: float | None = None) -> list[str]:
         _remove(entry.path)
         if not os.path.lexists(entry.path):
             removed.append(entry.path)
+    with _LIVE_CHANGED:
+        for folder in [folder for folder in _LEFT if not os.path.lexists(folder)]:
+            del _LEFT[folder]
     return removed
