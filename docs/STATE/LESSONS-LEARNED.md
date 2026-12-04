@@ -435,6 +435,20 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 (b) — "Is my number taken?" is the wrong collision check; a wait that returns at once because the URL already matches waits for nothing
+
+* **A version can collide by going backwards.** The brief asked whether `main`'s new commit took ADR-0556 or v1.0.308. It
+  took neither — it took v1.0.309, so keeping 1.0.308 would have moved `main`'s version backwards on merge. Check against
+  `main` AND every open pull request (here 1.0.310 / 1.0.311) and take the next free number above all of them.
+* **`page.wait_for_url(X)` on a page already at X returns at once** (Playwright then only awaits the current document's load
+  state). A same-URL redirect is never waited for: the next read lands on the old page (a pass that proves nothing) or on
+  the new page before its restore (a red that looks like a flake). Wait on the navigation itself (`expect_navigation`
+  around the action) and prove which document the read hit (a marker on the old window).
+* **A test that can fail only by luck is the same defect as one that cannot fail.** 4 of 4 baseline reads were the old
+  page's: "the choice survives the navigation" was never exercised. Measure where a read lands before believing its colour.
+* **A clean merge of a rotated document still needs the new rotation:** `HANDOFF-ARCHIVE.md` merged clean (both sides had
+  archived the same section); the section `main` had made current still had to move to the archive's top.
+
 ### 2026-12-04 — A twin can be red for its oracle's own error; a redundant check can hide a mutant from every outcome test; a sentence the operator reads must be true on the operator's platform (ADR-0556)
 
 * **What happened.** On POSIX a backslash is no path separator, so `Path(r"C:\Program Files\Java")` is one relative
@@ -467,6 +481,26 @@ those fixed defects in earlier "closed" fixes:
 * **A recorded recipe that worked first time.** The installers were rebuilt in this shallow clone without touching
   it: the MPXJ pin fetched into a scratch bare repository (blobless, depth 1) and reached through
   `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF` — the kickoff's twelfth section; `.git/shallow` unchanged.
+
+### 2026-12-04 — A defect's premise is a claim about the whole path, not the function; a mutation harness must prove its own baseline; fetch a pin at depth 2
+
+* **The function was wrong; the path said something else.** The brief measured `decode_xer_bytes` and concluded "a wrong
+  name". Run end to end through both doors, the same input was REFUSED with a false reason ("XER has no PROJECT table").
+  The real wrong names came from three inputs nobody had listed (an undefined Windows-1252 byte shown as U+FFFD, a NUL
+  inside a name, a UTF-8 mark eating a `%T` table). Measure a defect where the analyst meets it, and probe the
+  neighbouring inputs before writing the rule.
+* **A mutation harness that never checked its baseline reported fifteen "survivors".** The sandbox's overridden `HOME` hid
+  the installed packages; every run was a collection error. Require "N passed" before the first mutant — a harness that
+  counted "not passed" as "killed" would have reported fifteen kills instead, which is worse.
+* **An oracle independent of the decoder is cheap here:** `parse_xer_text` on the string the test encoded, compared as a
+  whole `Schedule` dump; and for the property, "the accepted text re-encodes to the exact bytes under some candidate".
+  Neither needs the decoder's internals, so neither can agree with a decoder bug.
+* **Keeping an assumption is honest only if it is written down as one.** The Windows-1252 fallback stays at the
+  operator's word, and a cp1251 file still reads as Windows-1252 — no byte rule can tell them apart, and the rule that
+  tries refuses genuine French text (`« CAFÉ »` holds the UTF-8 pair `c9 a0`). That is a ruling to ask for, not a fix.
+* **Paid twice: the converter pin fetched at `--depth=1` becomes a graft boundary** and the installer test refuses it;
+  fetch it at `--depth=2`. And bump the version and rebuild the installers before the long suite — the lockstep test is
+  red by construction until then.
 
 ### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
 

@@ -1,7 +1,9 @@
-# ADR-0556 — The product's Java lookup looks only in folders named by an ABSOLUTE path (on Windows, the standard library's own `PATH` lookup aside): on POSIX the seven Windows install folders were seven relative names read from the working folder — a `java.exe` planted under a folder so named was found, preferred over the machine's own Java, judged the operator's own and RUN with the schedule in hand — and so were a relative `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`; each is now passed over, and the operator is told which · v1.0.308
+# ADR-0556 — The product's Java lookup looks only in folders named by an ABSOLUTE path (on Windows, the standard library's own `PATH` lookup aside): on POSIX the seven Windows install folders were seven relative names read from the working folder — a `java.exe` planted under a folder so named was found, preferred over the machine's own Java, judged the operator's own and RUN with the schedule in hand — and so were a relative `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`; each is now passed over, and the operator is told which · v1.0.312
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Extends:** ADR-0553 (Java discovery), ADR-0550 (the import-path
-hardening lineage) · **Ships:** v1.0.308 (the wheel and the nine installers; LODESTAR is not touched —
+hardening lineage) · **Ships:** v1.0.312 (first built as v1.0.308; renumbered when this branch merged `main` @ `676ee840`, which is
+v1.0.309 — v1.0.310 and v1.0.311 are held by the open pull requests #748 and #749 — and the wheel and the nine
+installers rebuilt from the merged tree; LODESTAR is not touched —
 `importers/mpp_mpxj.py` is not an archive member, `build_lodestar.py --check` holds) · **Source of the finding:**
 testimony from the session building LODESTAR's bridge (pull request #738, branch `claude/nice-fermi-vwsjau`),
 measured there on `lodestar/mpp_bridge.py`; its fix is #738's. This ADR is the PRODUCT's twin only.

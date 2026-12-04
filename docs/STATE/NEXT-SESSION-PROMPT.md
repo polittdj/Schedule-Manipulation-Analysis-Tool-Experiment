@@ -26,10 +26,24 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A fifteenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.308)
+## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309)
 
-`claude/friendly-franklin-gxzcls`, from `main` @ `bb33bd23` (#744's squash) — its draft pull request is found by the
-branch name; the OPERATOR merges. On POSIX the seven `_WINDOWS_JAVA_ROOTS` of `importers/mpp_mpxj.py` were relative
+`claude/intelligent-mayer-4pee22`, draft pull request — the OPERATOR merges. `decode_xer_bytes` now lets the bytes
+establish the encoding — a byte-order mark (UTF-32 before UTF-16; the UTF-8 mark stripped), else the `ERMHDR` / `%T`
+header's NUL pattern for UTF-16/32, else strict UTF-8 then strict Windows-1252 — and refuses by name anything it cannot
+establish, any byte its codec rejects (Windows-1252's five undefined bytes included) and any decoded U+0000.
+**Do NOT re-open:** the end-to-end reproduction (a BOM-less UTF-16 file was refused with a false reason, not shown with a
+wrong name), the census (one XER in the tracked tree), the 84 tests and their red-first run, the fifteen mutants.
+**Open for the OPERATOR:** the Windows-1252 residual — a cp1251 file or a UTF-8 file with one stray byte still loads as
+its Windows-1252 reading; refusing "mixed" files refuses genuine French text (measured), so it is a ruling. **When
+ADR-0558 lands** (MS Project XML, #748, branch `claude/kind-dirac-rfs1tm`, v1.0.310 — briefed as ADR-0556, a number #746
+holds), compare its rule with this one.
+
+## A sixteenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312)
+
+`claude/friendly-franklin-gxzcls`, draft pull request #746, from `main` @ `bb33bd23` (#744's squash), brought up to `main` @
+`676ee840` (#745) by a merge that renumbered it 1.0.308 → 1.0.312 (`main` had 1.0.309; #748 / #749 hold 1.0.310 /
+1.0.311) — the OPERATOR merges. On POSIX the seven `_WINDOWS_JAVA_ROOTS` of `importers/mpp_mpxj.py` were relative
 names read from the working folder: a `java.exe` planted under a folder so named was found, judged the operator's own,
 preferred over the machine's own Java and RUN at conversion — and so were a relative `JAVA_HOME`, `LOCALAPPDATA`,
 `tools/jre` and the `.`/empty/relative folders of `PATH`. One gate, `_absolute_here`, now stands before every folder
@@ -43,9 +57,10 @@ as written (ADR-0553); Windows' own `PATH` lookup is kept and only an answer tha
 says what settles each): **Windows by execution** — run `tests/importers/test_java_search_roots.py` and a planted
 `java.exe` probe on a Windows host; macOS; other POSIX systems' `CS_PATH`. **For #738:** its bridge reads a relative
 `JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` as written, by design (read at `a50eca76`) — a stated divergence, the
-product refuses more; reconcile it when #738 merges. **#744's record** (`main` @ `bb33bd23` carries three placeholder
-markers where #744's gate result belongs) is #738's session's — do not duplicate it; if it reaches `main` first, merge
-`main` and rotate the handoff again, so that the archive's top section is the corrected text. **Traps paid:** a twin
+product refuses more; reconcile it when #738 merges. **#744's record** (three placeholder markers on `main`) is #747's
+(documents only) — do not duplicate it. **The `browser` red on `c21d2231`** was `tests/web/test_launch_audio_chromium.py`
+waiting with `wait_for_url` for the URL the page was already on (it returns at once); fixed with
+`expect_navigation(…, wait_until="load")` and an old-window marker — do NOT re-chase it as a flake. **Traps paid:** a twin
 written from memory of the standard library (an unset `PATH` is `os.defpath`) was red on `main` — `shutil.which` reads
 `CS_PATH` first: read the source before writing the oracle · a redundant answer check behind the folder gate made a
 gate mutant invisible to every outcome test (only the kernel watch saw it): provably dead defensive code is removed ·
@@ -760,5 +775,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0556. Version
-1.0.308. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0557. Version
+1.0.312. Schema 2.17.0.
