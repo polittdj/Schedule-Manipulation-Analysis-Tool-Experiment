@@ -92,15 +92,14 @@ folders, and an empty `PATH`) and pinned the fixture's file modes.
 ## Verification
 
 - **`tests/importers/test_java_search_roots.py`** (39 tests, house style of `test_import_path_hardening.py`). On
-  `main` @ `bb33bd23`, the 38 first written: **32 red, 6 green** — green only the class count and the five twins
+  `main` @ `bb33bd23`: **33 red, 6 green** — green only the class count and the five twins
   (an absolute root still found). Each red for its named reason: the 20 relative roots returned the planted path; `tools/jre` found
   `jre/bin/java`; the plant outranked the machine's Java; the four end-to-end runs (install folder / `PATH` ×
   one-shot / batch) RAN the stand-in; the kernel watch saw 15 relative names; `./java` beat an absolute `PATH`
-  folder; the reason was the old text alone; the platform test and the two simulated-Windows tests met no seam.
-  The 39th, added after review (`test_path_is_searched_in_its_order_past_an_absolute_folder_with_no_java`), is red
-  on `main` only at its second half — `_passed_over` is not there; its first half, `PATH`'s order, is green there,
-  which is all its docstring's "Green on `main`" can mean: all 39 on `main`, **33 red, 6 green** (re-run at the
-  close-out). After: **39 green**.
+  folder; the reason was the old text alone; the platform test and the two simulated-Windows tests met no seam;
+  and the 39th, added after review (`test_path_is_searched_in_its_order_past_an_absolute_folder_with_no_java`),
+  only at its last line — `_passed_over` is not there; its first half, `PATH`'s order, held (all 39 re-run on
+  `main` at the close-out). After: **39 green**.
 - **Mutation, by name** (sandbox copy, never the tree under measurement): every gate removed in turn (`JAVA_HOME`
   M1, `PATH` back to the bare lookup M2, `tools/jre` M3, install/`LOCALAPPDATA` folders M4, the POSIX scans M5),
   the Windows answer rule (M6), the reason forgetting `LOCALAPPDATA` (M7) or `PATH` (M7b), a folder taken out of

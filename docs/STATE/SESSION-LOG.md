@@ -21059,9 +21059,9 @@ commit, not a rebase. The resolution:
   needs a check that its answer is absolute (M13 equivalent; removed as dead code) · A8 "not looked in" is true on
   every platform (it is "passed over" on Windows) · A10 the batch run's arguments END in the schedule's path (the
   docstring says "carrying"). Held: A1, A2 (differently: at conversion, never at the probe), A5, A9.
-- **Verified:** `tests/importers/test_java_search_roots.py` (39 tests) on `main`: the 38 first written, 32 red, 6 green
-  (the class count and the five twins), each red for its named reason; the 39th, added after review, red on `main` only
-  at its second half (`_passed_over` is not there) — all 39, 33 red, 6 green; after: 39 green. Mutants M1–M12 and
+- **Verified:** `tests/importers/test_java_search_roots.py` (39 tests) on `main`: 33 red, 6 green (green: the class
+  count and the five twins), each red for its named reason — the 39th, added after review, only at its last line
+  (`_passed_over` is not there; its `PATH` half held); after: 39 green. Mutants M1–M12 and
   M14–M17 each killed by the test that names it (a sandbox copy; all re-run at the close-out); M13 equivalent → A7.
   Re-aimed
   `tests/importers/test_coverage_importers.py::test_find_java_returns_path_executable_when_on_path`; pinned the

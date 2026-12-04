@@ -83,11 +83,10 @@ merged, 52 ahead and 0 behind; highest ADR 0555, v1.0.307 — it claims no ADR n
 
 ## Verified
 
-* **Red first.** `tests/importers/test_java_search_roots.py` on `main` @ `bb33bd23`, the 38 first written: **32 red, 6
-  green** — green only the class count and the five twins (an absolute root still found); each red for its named
-  reason. The 39th, added after review, is red on `main` only at its second half (`_passed_over` is not there; its
-  first half, `PATH`'s order, is green there — all its docstring's "Green on `main`" can mean): all 39 on `main`, 33
-  red, 6 green. After: **39 green**. Re-run at the close-out on this working tree, with the re-aimed and the pinned
+* **Red first.** `tests/importers/test_java_search_roots.py` on `main` @ `bb33bd23`: **33 red, 6 green** — green
+  only the class count and the five twins (an absolute root still found); each red for its named reason, the 39th
+  (added after review) only at its last line (`_passed_over` is not there; its first half, `PATH`'s order, held).
+  After: **39 green**. Re-run at the close-out on this working tree, with the re-aimed and the pinned
   test: 41 passed.
 * **Mutation, by name** (a sandbox copy, never the tree under measurement): M1–M12 and M14–M17 — every gate removed in
   turn, the Windows answer rule, the reason forgetting `LOCALAPPDATA` or `PATH`, a folder taken out of the tuple or

@@ -346,8 +346,9 @@ def test_path_is_searched_in_its_order_past_an_absolute_folder_with_no_java(
     """Two absolute folders after one that holds nothing: the first of them answers — the walk
     carries on past a folder with no ``java`` and keeps ``PATH``'s order. And a ``PATH`` set but
     EMPTY names no setting in the reason: as in the standard library, it is no folder at all.
-    Green on ``main``; seen red with the walk stopping at its first absolute folder, with the
-    folders walked backwards, and with the reason naming an empty ``PATH``."""
+    Red on ``main`` only at its last line (``_passed_over`` is not there; its ``PATH`` half held);
+    seen red with the walk stopping at its first absolute folder, with the folders walked
+    backwards, and with the reason naming an empty ``PATH``."""
     first = _program(tmp_path / "first" / "java")
     second = _program(tmp_path / "second" / "java")
     folders = [str(tmp_path / "nothing-on-the-path"), str(first.parent), str(second.parent)]

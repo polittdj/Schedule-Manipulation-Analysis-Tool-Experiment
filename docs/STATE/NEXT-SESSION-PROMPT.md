@@ -35,8 +35,8 @@ preferred over the machine's own Java and RUN at conversion — and so were a re
 `tools/jre` and the `.`/empty/relative folders of `PATH`. One gate, `_absolute_here`, now stands before every folder
 searched; a relative setting is passed over and named in the no-Java reason ("Passed over: … Give the full path.").
 **Do NOT re-open:** the census (W1–W7, L1–L4, J1–J4, P1–P5, `tools/jre`), the `strace` count (15 of 37 file calls on
-relative names → 0 of 22), the red first (32 red / 6 green on `main` for the 38 first written → 39 green; the 39th,
-added after review, is red on `main` only at its second half), the mutants (M1–M12 and M14–M17 killed by name; M13
+relative names → 0 of 22), the red first (33 red / 6 green on `main` → 39 green; the 39th, added after review, is
+red on `main` only at its last line), the mutants (M1–M12 and M14–M17 killed by name; M13
 equivalent, removed as dead code). **By design, not holes:** the pins `SF_JAVA` / `SF_MPXJ_HOME` are read
 as written (ADR-0553); Windows' own `PATH` lookup is kept and only an answer that is not an absolute path refused;
 `TMPDIR` is observed, not changed. **Open for the OPERATOR:** merge it or not. **Still open** (ADR-0556's UNVERIFIED
