@@ -55,7 +55,8 @@ def main() -> int:
     if home.resolve() != want or cap.mpxj_home.resolve() != want:
         print(f"::error::the deployed tool looks for its converter at {home}, not at {want}")
         return 1
-    if not cap.available and cap.reason != mpp_mpxj._NO_JAVA_REASON:
+    # the no-Java reason may end by naming a relative setting it passed over (ADR-0556)
+    if not cap.available and not cap.reason.startswith(mpp_mpxj._NO_JAVA_REASON):
         print(f"::error::the deployed tool refuses its own converter: {cap.reason}")
         return 1
     if not cap.available or cap.java is None:

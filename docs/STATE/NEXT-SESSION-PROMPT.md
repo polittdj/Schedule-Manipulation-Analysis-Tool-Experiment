@@ -37,6 +37,41 @@ the red-first runs, the mutants. **Open for the OPERATOR:** the tab-in-an-empty-
 8-bit assumption both ways, whitespace / blank-name fallbacks; five pre-existing figure defects (calendar spans,
 `export_flag`, % complete vs dates, `outline_level`, the cache key for non-XER formats), each its own future pull request.
 
+## A seventeenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312)
+
+`claude/friendly-franklin-gxzcls`, draft pull request #746, from `main` @ `bb33bd23` (#744's squash), brought up to `main` @
+`676ee840` (#745) by a merge that renumbered it 1.0.308 → 1.0.312 (`main` had 1.0.309; #748 / #749 held 1.0.310 /
+1.0.311), then to `main` @ `5b907599` (#749, ADR-0559, v1.0.311, squash-merged 2026-12-04 12:47:31Z) by a second merge —
+1.0.312 still holds (#748 holds 1.0.310) — the OPERATOR merges. On POSIX the seven `_WINDOWS_JAVA_ROOTS` of
+`importers/mpp_mpxj.py` were relative
+names read from the working folder: a `java.exe` planted under a folder so named was found, judged the operator's own,
+preferred over the machine's own Java and RUN at conversion — and so were a relative `JAVA_HOME`, `LOCALAPPDATA`,
+`tools/jre` and the `.`/empty/relative folders of `PATH`. One gate, `_absolute_here`, now stands before every folder
+searched; a relative setting is passed over and named in the no-Java reason ("Passed over: … Give the full path.").
+**Do NOT re-open:** the census (W1–W7, L1–L4, J1–J4, P1–P5, `tools/jre`), the `strace` count (15 of 37 file calls on
+relative names → 0 of 22), the red first (33 red / 6 green on `main` → 39 green; the 39th, added after review, is
+red on `main` only at its last line), the mutants (M1–M12 and M14–M17 killed by name; M13
+equivalent, removed as dead code). **By design, not holes:** the pins `SF_JAVA` / `SF_MPXJ_HOME` are read
+as written (ADR-0553); Windows' own `PATH` lookup is kept and only an answer that is not an absolute path refused;
+`TMPDIR` is observed, not changed. **Open for the OPERATOR:** merge it or not; two pull requests follow it — #750, INTO
+this branch (ADR-0556 on Windows: the planted-java census and a path-filtered `windows-latest` job), and #751 (the
+upload page names the passed-over settings; v1.0.313, "merge after #746"). **Still open** (ADR-0556's UNVERIFIED
+says what settles each): **Windows by execution** — run `tests/importers/test_java_search_roots.py` and a planted
+`java.exe` probe on a Windows host; macOS; other POSIX systems' `CS_PATH`. **For #738:** its bridge reads a relative
+`JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` as written, by design (read at `a50eca76`) — a stated divergence, the
+product refuses more; reconcile it when #738 merges. **#744's record** (three placeholder markers on `main`) is #747's
+(documents only) — do not duplicate it. **The `browser` red on `c21d2231`** was `tests/web/test_launch_audio_chromium.py`
+waiting with `wait_for_url` for the URL the page was already on (it returns at once); fixed with
+`expect_navigation(…, wait_until="load")` and an old-window marker — do NOT re-chase it as a flake. **Traps paid:** a twin
+written from memory of the standard library (an unset `PATH` is `os.defpath`) was red on `main` — `shutil.which` reads
+`CS_PATH` first: read the source before writing the oracle · a redundant answer check behind the folder gate made a
+gate mutant invisible to every outcome test (only the kernel watch saw it): provably dead defensive code is removed ·
+a sentence the operator reads is checked against Windows, the platform the operator runs ("passed over", not "not
+looked in") · the installers were built in the shallow clone through a scratch alternate (the twelfth section's
+recipe), `.git/shallow` untouched. **Measured-false, do NOT re-chase:** "the owner / mode judgment stops a plant" (a
+plant the operator owns passes it); "a plant wins only where no real Java is" (`jdk-999` outranked `/usr/lib/jvm`'s
+Java); "the batch run's arguments end in the schedule's path" (the last is the output XML).
+
 ## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309) — MERGED as `676ee840`
 
 `claude/intelligent-mayer-4pee22`, draft pull request — the OPERATOR merges. `decode_xer_bytes` now lets the bytes
@@ -47,8 +82,8 @@ establish, any byte its codec rejects (Windows-1252's five undefined bytes inclu
 wrong name), the census (one XER in the tracked tree), the 84 tests and their red-first run, the fifteen mutants.
 **Open for the OPERATOR:** the Windows-1252 residual — a cp1251 file or a UTF-8 file with one stray byte still loads as
 its Windows-1252 reading; refusing "mixed" files refuses genuine French text (measured), so it is a ruling. **When
-ADR-0556 lands** (MS Project XML, branch `claude/kind-dirac-rfs1tm`), compare its rule with this one; v1.0.308 was left
-to it.
+ADR-0558 lands** (MS Project XML, #748, branch `claude/kind-dirac-rfs1tm`, v1.0.310 — briefed as ADR-0556, a number #746
+holds), compare its rule with this one.
 
 ## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307) — MERGED as `bb33bd23`
 
@@ -765,4 +800,4 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
 each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
-1.0.311. Schema 2.17.0.
+1.0.312. Schema 2.17.0.

@@ -21141,3 +21141,105 @@ commit, not a rebase. The resolution:
   (an edit there forces a rebuild of the wheel, the nine installers and, for a file the archive carries, the archive,
   and this change rebuilds nothing) and the two under `tests/` (they stale nothing; this change touches documents
   alone); a guard that fails on a placeholder left in a state document (a test is not a document).
+
+## 2026-12-04 — The product's Java lookup looks only in folders named by an absolute path; a relative setting is passed over and named (ADR-0556) · v1.0.308
+
+- **Branch** `claude/friendly-franklin-gxzcls` from `main` @ `bb33bd23` (#744's squash); its draft pull request is
+  found by the branch name. **The finding:** testimony from #738's session (flag F5 in its `NEXT-SESSION.md` at
+  `a50eca76`), measured there on LODESTAR's bridge, whose fix is #738's — on POSIX a backslash is no path separator,
+  so the Windows Java roots are relative names read from the working folder. This unit is the PRODUCT's twin only.
+- **Recorded (read through the API, 2026-12-04 06:45Z):** #744 → `bb33bd23`, squash-merged by the operator at
+  03:51:43Z (parent `2fe49955`), tree `86161b14` = its head `2067c991`'s (11 of 11 checks success there); `main`'s CI
+  #2096 (47262301969) and installer-smoke #876 (47262302129) for `bb33bd23`: **success**, all eleven check runs (the
+  last, `browser`, at 05:18:21Z). `main` carries #744's documents as pushed: three placeholder markers stand where its
+  gate result belongs (its handoff section, the last line of the entry above, ADR-0555). #744's record is #738's
+  session's (its `NEXT-SESSION.md`, Session 5, step 5; branch `claude/modest-bell-r39bw3`, not pushed when read) and
+  is not duplicated here; this branch's rotation moved the handoff's marker verbatim into the archive. Open: #738 only
+  (head `a50eca76`; `main` @ `bb33bd23` merged, 52 ahead and 0 behind; highest ADR 0555, v1.0.307 — no number of its
+  own).
+- **Measured first, on `main` @ `bb33bd23`, by execution** (ADR-0556's table has every case): with a planted stand-in
+  `java` that records its runs, one root per fresh process, the seven `_WINDOWS_JAVA_ROOTS` (W1–W7) were found under
+  `<cwd>/C:\Program Files\…/jdk-999`, judged the operator's own, preferred over `/usr/lib/jvm`'s Java and RAN at
+  conversion — once one-shot, twice in a batch; never at the probe, which asks no version. A relative `LOCALAPPDATA`
+  (L1–L4), `JAVA_HOME` (J1–J4) and `PATH` folder (P1–P4: `.`, an empty entry, `bin`) RAN too; `C:\jdk\bin` split at
+  `:` (P5) and a relative `tools/jre` were found (tests). `strace -f -e trace=file` of the lookup alone: 15 of its 37
+  file calls on relative names before, 0 of 22 after.
+- **The fix** (`importers/mpp_mpxj.py`): one gate, `_absolute_here` (`Path(place).is_absolute()`, the file system
+  never asked), before every folder searched — `JAVA_HOME`, each POSIX `PATH` folder, `tools/jre`,
+  `LOCALAPPDATA\Programs\…`, the seven install folders, `/`. `PATH` on POSIX is walked here, in order
+  (`_java_on_path`), an unset `PATH` read as `shutil.which` reads it (`CS_PATH`, then `os.defpath`); on Windows the
+  standard library's lookup is kept and an answer that is not an absolute path never used. The pins `SF_JAVA` /
+  `SF_MPXJ_HOME` are unchanged (ADR-0553). The no-Java reason gains "Passed over: …", naming each relative setting and
+  ending "Give the full path." `tools/installer/check_deployed_mpp.py` matches that reason by prefix (the old equality
+  made its `main()` return 1 on a Java-less runner with a relative setting).
+- **What fell (QC-3):** A3 the judgment stops a plant · A4 a plant only wins where no real Java is · A6 an unset
+  `PATH` is `os.defpath` (the twin was red on `main`: `CS_PATH` first; code and twin corrected) · A7 the POSIX walk
+  needs a check that its answer is absolute (M13 equivalent; removed as dead code) · A8 "not looked in" is true on
+  every platform (it is "passed over" on Windows) · A10 the batch run's arguments END in the schedule's path (the
+  docstring says "carrying"). Held: A1, A2 (differently: at conversion, never at the probe), A5, A9.
+- **Verified:** `tests/importers/test_java_search_roots.py` (39 tests) on `main`: 33 red, 6 green (green: the class
+  count and the five twins), each red for its named reason — the 39th, added after review, only at its last line
+  (`_passed_over` is not there; its `PATH` half held); after: 39 green. Mutants M1–M12 and
+  M14–M17 each killed by the test that names it (a sandbox copy; all re-run at the close-out); M13 equivalent → A7.
+  Re-aimed
+  `tests/importers/test_coverage_importers.py::test_find_java_returns_path_executable_when_on_path`; pinned the
+  environment of `tests/importers/test_mpp_capability_probe.py::test_the_reasons_are_the_ones_the_conversion_path_has_always_raised`
+  (red unpinned, with `JAVA_HOME=jdk`). The census and `strace` re-run on the fixed tree: 0 relative calls. At the
+  close-out, on the working tree, the 39 with the re-aimed and the pinned test: 41 passed.
+- **Shipped:** `pyproject.toml` 1.0.308; the wheel (2,179,012 bytes; its 282 packaged files byte-identical to `src/`)
+  and the nine installers rebuilt once from it — the MPXJ pin `163d1942…` fetched into a scratch bare repository
+  (blobless, depth 1) and reached through `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF` set (its `tools/mpxj`
+  tree equal to `HEAD`'s; the clone's `.git/shallow` untouched). LODESTAR untouched (2.4.0; `build_lodestar.py
+  --check` current, 1,275,244 bytes). `tests/test_state_docs.py` +
+  `tests/installer`: 77 passed, 3 skipped (the MPXJ pin's tree-equality leg: the pin is not in this shallow clone);
+  80 passed with the pin reachable through the scratch alternate. The guards that read these documents, attacked:
+  on the pre-rotation `HANDOFF.md` / `SESSION-LOG.md` (ADR-0556 and 1.0.308 on disk) the state-document guards were
+  red by name, 3 of 5 (the ADR in each document, the version in the handoff's top section), and 5 of 5 green after;
+  a stacked `# (prior)` heading turned the size guard red; DOC-014 was red on the kickoff's old closing line (ADR
+  0555, version 1.0.307) and green on the new; TST-009 stays XFAIL (the archive's two-line header kept).
+- **UNVERIFIED / next:** Windows by execution — run `tests/importers/test_java_search_roots.py` and a planted
+  `java.exe` probe on a Windows host; macOS; other POSIX systems' `CS_PATH` (here `/bin:/usr/bin`, equal to
+  `os.defpath`); #738's bridge reads a relative `JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` as written, by design (at
+  `a50eca76`) — a stated divergence, the product refuses more: re-check it at #738's merge. `TMPDIR` observed, not
+  changed (ADR-0556's "Deliberately NOT done").
+- **The gate:** 2026-12-04, Python 3.13.18, this working tree after the rebuild — `ruff check .` 0 (all checks passed) · `ruff format --check .` 0 (1474 files) · `python -m mypy src/` 0 (190 files) · `bandit -q -r src` 0 · `node --check` 0 (the glob form checks only the first file; one file at a time: 69, 0 failed) · `python -m pytest -q` 1 — 7838 passed, 534 skipped, 104 xfailed, 2 failed, both environment-gated (`tests/reports/test_pdf_export.py`'s two `pdfdetach` tests: this container's `pdfdetach` is a stand-in that quotes `-list` names and refuses `-saveall`; the same 2 fail on `main` @ `bb33bd23` here, whose CI is green); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (shallow clone), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright), 0 xfailed.
+
+## 2026-12-04 (b) — Pull request #746 brought up to `main` @ `676ee840` (#745, ADR-0557): ADR-0556 kept, v1.0.308 → v1.0.312, the wheel and the nine installers rebuilt; the `browser` red root-caused to a wait in its test that never waited, and fixed
+
+- **Branch** `claude/friendly-franklin-gxzcls`, draft pull request #746. `main` had gained `676ee840` (#745: ADR-0557, v1.0.309;
+  squash-merged by the operator 2026-12-04 09:43:36Z; tree `a7ec981c` identical to its head `bb6483e0`'s; `main`'s CI #2114
+  and installer-smoke #881 for it: success, every job). Open at the merge: #738, #747, #748 (ADR-0558, v1.0.310), #749
+  (ADR-0559, v1.0.311).
+- **Merged** `origin/main` (a merge commit, no rebase): conflicts in the four state documents, `pyproject.toml` and the nine
+  installers; the code merged clean (no file touched by both). **Numbers:** ADR-0556 kept (free on `main` and on every open
+  pull request); the version **1.0.312** — `676ee840` did not take 1.0.308 but took 1.0.309, so 1.0.308 would have moved
+  `main`'s version backwards; 1.0.310 / 1.0.311 are held. The entry above keeps its 1.0.308 as that session's history.
+- **Rebuilt:** the wheel (2,180,309 bytes, 282 packaged files byte-identical to `src/`) and the nine
+  installers, the MPXJ pin `163d1942…` reached through a scratch bare repository (`GIT_ALTERNATE_OBJECT_DIRECTORIES`,
+  `SF_MPXJ_REF`); `.git/shallow` unchanged (md5 before and after).
+- **The `browser (measured-box proof)` red on `c21d2231`** (run 47298078866, `tests/web/test_launch_audio_chromium.py:231`):
+  the page was already at `/` when the upload was answered with a redirect to `/`, and `wait_for_url` returns at once when
+  the URL already matches (Playwright 1.65.3's `Frame.wait_for_url`, read in its source). Probe (scratch, never committed):
+  4 of 4 reads on the OLD page as written; with a slow runner and the new page's `launch_audio.js` held, 4 of 4 on the NEW
+  page while `loading` — "false". Fixed in the test: an old-window marker, `expect_navigation(…, wait_until="load")` around
+  the fulfil, the marker asserted gone. Induced: 4 of 4 "true". Mutant (the old wait back): red by name 3 of 3
+  (`assert 1 is None`); fixed: 3 of 3 green; the module: 6 passed. `wait_for_url` has 3 other uses in `tests/`, none
+  aimed at the current URL.
+- **Corrected:** the kickoff's pointer that named ADR-0556 the MS Project XML twin (that is ADR-0558, #748); `main`'s archived
+  text stays verbatim.
+- **The gate on the merged tree:** `ruff check .` 0 (all checks passed) · `ruff format --check .` 0 (1476 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q` on the merged code, measured before the documents and the browser-test fix were written: 1 — 7,920 passed, 534 skipped, 104 xfailed, 4 failed: the documents' own two guards (DOC-014 and `test_handoff_references_latest_adr`, red until this commit's documents, green on the final tree), and `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that refuses `-saveall`; this branch touches no `reports/` file); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright). On the final tree (these documents and the browser-test fix in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 822 passed, 165 skipped, 104 xfailed, 0 failed; `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium); `pytest --collect-only` 8,528 collected.
+- **Then brought up to `main` @ `5b907599`** (#749: ADR-0559, v1.0.311; squash-merged by the operator 2026-12-04
+  12:47:31Z, parent `676ee840`; tree `755f9226` identical to its head `68715973`'s; `main`'s installer-smoke #883 for it:
+  success; CI #2118: success (completed 14:13:22Z), every job (9 of 9, `browser` included)) by a second
+  `git merge origin/main` on top of `81bef00` (a merge commit; no
+  rebase, no force-push, `81bef00` not amended). Conflicts: the same set — the four state documents, `pyproject.toml`, the
+  nine installers; the code merged clean (`main` changed `.githooks/pre-commit`, `importers/loader.py`,
+  `importers/xer.py`, `web/app.py` and three test modules; this branch none of them). `HANDOFF-ARCHIVE.md` merged clean
+  (byte-identical on both sides, #745's section once); #749's section moved to its top, verbatim, demoted. **Numbers:**
+  ADR-0556 still free elsewhere; 1.0.312 still holds (`main` 1.0.311, #748 1.0.310, #751 1.0.313; `pyproject.toml` read on
+  all 24 remote branches through the API — 1.0.312 only here and on #750, a pull request INTO this branch). Open after
+  it: #738, #747, #748, #750, #751, #752 (#751 and #752 both name ADR-0560). The entries above keep their figures as
+  history; the handoff carries the current ones.
+- **Rebuilt again from that tree:** the wheel (2,184,249 bytes, 282 packaged files byte-identical to `src/`) and
+  the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
+- **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
