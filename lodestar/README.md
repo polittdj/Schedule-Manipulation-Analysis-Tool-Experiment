@@ -7,7 +7,9 @@ slide, built from native, editable shapes. It has two pages:
 
 * **Timeline** — one list becomes one slide: a tinted band per swimlane with the swimlane's name
   set **whole** (never shortened — a long name wraps, and the name column widens when it must), a
-  bar per activity labelled with its name and its **start and finish dates**, a diamond per
+  bar per activity with its name, its **start date at the bar's left end and its finish date at
+  its right end** — beside the bar, or inside it where there is no room beside it (a bar with no
+  room for its dates either way keeps both after its name) — a diamond per
   milestone labelled with its name and its date, a check beside what is complete, a month/year
   header and a red line at the **data date** — your computer's date unless
   you set one with the **data date** control above the slide (one setting for both pages; the
@@ -15,8 +17,9 @@ slide, built from native, editable shapes. It has two pages:
   slide was prepared when they differ). Drag its slider and the red line walks across the slide as
   you go; let go and the date is set. **Computer's date** puts it back.
 * **Compare** — two lists (a PRIOR and a CURRENT) on one slide: what slipped, what pulled in, what
-  is new and what was removed, every move in calendar days. Each item is labelled with its own
-  dates in the CURRENT list; how far it moved is written in the **CHANGE SUMMARY** column beside
+  is new and what was removed, every move in calendar days. Each item shows its own dates in the
+  CURRENT list — a bar's at its two ends, a diamond's after its name (a REMOVED item shows the
+  dates it had in the PRIOR list); how far it moved is written in the **CHANGE SUMMARY** column beside
   its swimlane and in the **change log** (the DATA drawer and the Excel export) — never beside the
   item. Tasks are matched by their **Unique ID** (see *The Excel list* below), so the two lists
   need not be in the same order and a renamed task is still one item. **Swap prior and current**
@@ -55,19 +58,29 @@ data — use the **PDF** export. Exports from LODESTAR 2.0 carry no record.
 a newer format. LODESTAR 2.1 refuses such a PowerPoint or PDF by name ("the record is format 2;
 this program reads format 1"), but it has no such check for the **Excel** export: 2.1 opens a 2.2
 Excel export of a Unique-ID list as an **empty slide** ("0 item(s)"). Restore those files with
-LODESTAR 2.2. A slide whose lists have no Unique ID
-column is recorded exactly as 2.1 recorded it, and 2.1 restores it.
+LODESTAR 2.2 or 2.4. A slide whose lists have no Unique ID
+column is recorded exactly as 2.1 recorded it, and 2.1 restores it. LODESTAR 2.4 records a slide
+in the same two formats, and 2.1 does with a 2.4 export what it does with a 2.2 export.
+
+**Opening a 2.2 export in LODESTAR 2.4, and a 2.4 export in LODESTAR 2.2.** The two versions write
+the same record, so each restores the other's PowerPoint, Excel and PDF — the lists, title, dates,
+data date, marking, logic links and risks. The record holds what the slide was made from, not how
+it was drawn, so the program that restores a slide draws it its own way: in LODESTAR 2.4 a bar's
+dates are set at its two ends, as described above, even when 2.2 exported the slide, and in
+LODESTAR 2.2 every bar has one label — its name, then both dates — even when 2.4 exported it. A
+list too long for one slide may leave a different number of rows off in the two versions.
 
 The slide always fills the page: a short list gets large bars and text, a long one smaller, and it
 is never split onto a second slide. **Nothing runs off the slide and nothing is drawn over anything
-else**: a label that fits neither beside nor inside its bar goes on a line of its own under it, a
+else**: a label that fits neither beside nor inside its bar goes on a line of its own under it (a
+label that still carries both dates goes beside its bar or under it, never inside it), a
 long title or subtitle steps down in size and wraps, and the red data-date line is broken wherever
-it would cross a label. A list too long for one slide even at the smallest size leaves its **last
+it would cross a label or a date. A list too long for one slide even at the smallest size leaves its **last
 rows off the slide, by name**: the slide's subtitle counts them, the page lists them, the
 PowerPoint names them in its speaker notes and the PDF on a page after the slide — and every row
 stays in the DATA drawer, the Excel export and the slide's record. Split such a list into two
 one-pagers to draw every row. Every link takes the shortest square-cornered route from the
-predecessor to the successor and is drawn **behind** the bars, diamonds and names it passes — so
+predecessor to the successor and is drawn **behind** the bars, diamonds, names and dates it passes — so
 every item stays readable — with its arrowhead and type tag drawn on top. Adding a link never
 moves an item.
 
@@ -132,6 +145,12 @@ launching* the first time is being careful, not broken). The icon and a one-line
 LODESTAR's own folder under your user profile (`%LOCALAPPDATA%\LODESTAR`, `~/Library/Application
 Support/LODESTAR`, `~/.local/share/lodestar`), never beside the archive.
 
+*Once* is once for each place `LODESTAR.pyz` is kept. A LODESTAR started from another folder — a
+newer version kept beside the old one, say — makes the shortcut again, pointing at itself, even if
+you had deleted it; with two such folders the shortcut points at whichever was started last. A newer
+`LODESTAR.pyz` put in the old one's place writes nothing: the shortcut you have still points there,
+and a deleted one stays deleted (measured on Linux with LODESTAR 2.2 and 2.4).
+
 ## The Excel list
 
 One sheet, one row per item, with the header row in row 1:
@@ -179,4 +198,4 @@ list is not CUI. The Excel downloads always keep the CUI marking.
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.2.2.
+carried inside the program under their own open licences — nothing is fetched. Version 2.4.0.

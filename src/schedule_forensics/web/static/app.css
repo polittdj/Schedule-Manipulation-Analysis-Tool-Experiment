@@ -1238,8 +1238,12 @@ tr.row-found td.sf-frozen-col { background: #fff3b0; }
 .op-item:hover .op-bar,.op-item:hover .op-diamond{stroke:var(--ink);stroke-width:.8}
 /* a label outside its bar is haloed in the slide's ground (.op-bg's --panel) so a logic link's
    shaft passing UNDER it never strikes through it (ADR-0543); the painter sets the halo's width
-   inline at 0.42 x the label size, beside the size it sets inline. A label INSIDE its bar has none. */
-.op-label{fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-linejoin:round} .op-label-in{fill:var(--panel);font-weight:600;stroke:none}
+   inline at 0.42 x the label size, beside the size it sets inline. A label INSIDE its bar has none.
+   A bar's two date runs (.op-date, LODESTAR 2.4) are set exactly as a label; every text INSIDE a
+   bar is set in that bar's contrast ink (flags G9, G19): the painter puts the --lane-N-ink of the
+   item's hue (sf-themes.css) on its group as --bar-ink, and only while the dates are at the bar
+   (flag G20): switched off, 2.2's --panel. */
+.op-label,.op-date{fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-linejoin:round} .op-label-in,.op-date-in{fill:var(--bar-ink,var(--panel));font-weight:600;stroke:none}
 .op-today{font-size:6px;font-weight:700;fill:var(--bad)}
 .op-legend-bar,.op-legend-ms{fill:var(--muted)} .op-legend-today{stroke:var(--bad);stroke-width:1.2}
 .op-legend-text{fill:var(--ink)} /* a legend entry's TEXT is never stroked (ADR-0545): the Compare legend classes each entry's group opc-legend-<kind>, and for the kind ghost that is the dashed swatch's own rule below - its text inherited the dashed outline */ .op-legend-item text{stroke:none}

@@ -691,7 +691,8 @@ _ZORDER = """(p) => {
   const ground = getComputedStyle(svg.querySelector('.op-bg')).fill;
   const halo = (t) => {
     const cs = getComputedStyle(t);
-    return {inside: t.classList.contains('op-label-in'), order: cs.paintOrder, stroke: cs.stroke,
+    return {inside: t.classList.contains('op-label-in') || t.classList.contains('op-date-in'),
+            date: t.classList.contains('op-date'), order: cs.paintOrder, stroke: cs.stroke,
             width: parseFloat(cs.strokeWidth), size: parseFloat(cs.fontSize)};
   };
   return {
@@ -700,7 +701,7 @@ _ZORDER = """(p) => {
     shafts_under_every_item: shafts.every(s => items.every(i => before(s, i))),
     heads_over_every_item: heads.concat(tags).every(h => items.every(i => before(i, h))),
     heads_under_the_dd_line: !!dd && heads.concat(tags).every(h => before(h, dd)),
-    labels: Array.from(svg.querySelectorAll('.op-label')).map(halo),
+    labels: Array.from(svg.querySelectorAll('.op-label, .op-date')).map(halo),
     tag_halos: tags.map(halo),
     retired: svg.querySelectorAll('.op-link-halo, .op-footnote, .op-link-flagged').length,
   };
@@ -755,7 +756,9 @@ def test_shafts_paint_under_the_items_and_heads_tags_over_them_with_haloed_label
     in document order (painted under it), every arrowhead and type tag follows every item group
     and precedes the data-date line; every label outside its bar carries a halo in the slide's
     own ground (``paint-order: stroke``, the ``.op-bg`` fill, 0.42 x its size) and every label
-    inside its bar none; the tags are haloed too; no halo polyline, footnote or flagged link."""
+    inside its bar none; the tags are haloed too; no halo polyline, footnote or flagged link.
+    Since LODESTAR 2.4 a bar's date runs are held to the label's rule (``.op-date``): the
+    slide's dates beside their bars carry the halo."""
     base, api = ready
     _two_links(api, prefix)
     page, errors = _open(browser, base + PATHS[prefix], init=_themed(theme))
@@ -764,6 +767,8 @@ def test_shafts_paint_under_the_items_and_heads_tags_over_them_with_haloed_label
     # a Compare row with a prior side never carries its label inside its bar; the Timeline's
     # Build does, so the "no halo inside a bar" clause is exercised there
     assert prefix == "opc" or any(t["inside"] for t in got["labels"]), got
+    # ... and the dates beside their bars (LODESTAR 2.4) are among what the halo clause reads
+    assert any(t["date"] and not t["inside"] for t in got["labels"]), got
     assert _zorder_errors(got) == []
     assert errors == []
     page.close()
@@ -787,6 +792,7 @@ _SWAPS = {
         ("the shafts painted last (the pristine order)", "shafts_under_every_item"),
         ("the heads painted first", "heads_over_every_item"),
         ("no label halo", "a label without the ground's halo"),
+        ("no date halo", "a label without the ground's halo"),
     ],
 )
 def test_mutation_the_zorder_and_halo_checks_name_the_broken_layer(
@@ -810,10 +816,9 @@ def test_mutation_the_zorder_and_halo_checks_name_the_broken_layer(
         page.route(re.compile(r"/static/onepager_links\.js(\?|$)"), moved)
     page.goto(base + "/onepager")
     page.wait_for_selector("svg.op-svg")
-    if mutant == "no label halo":
-        page.add_style_tag(
-            content=".op-label{paint-order:normal !important;stroke:none !important}"
-        )
+    if mutant in ("no label halo", "no date halo"):
+        cls = ".op-label" if mutant == "no label halo" else ".op-date"
+        page.add_style_tag(content=cls + "{paint-order:normal !important;stroke:none !important}")
     errors = _zorder_errors(page.evaluate(_ZORDER, "op"))
     assert any(e.startswith(named) for e in errors), errors
     page.close()

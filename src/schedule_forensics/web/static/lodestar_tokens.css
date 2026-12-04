@@ -144,6 +144,24 @@
   --viz-5: var(--green-400);
   --viz-6: var(--red-400);
 
+  /* The ink of a text set INSIDE a bar of --viz-N — its name or a date run (LODESTAR 2.4, flags
+     G9 and G19): of THREE candidates — the view's dark label ink (the darker of its inside ink,
+     --accent-contrast, and its label ink, --text-primary), white, and the view's darkest ink
+     (--ink-darkest: #000000 in a light view; in a dark view its --text-inverse, which IS its dark
+     label ink) — the one with the HIGHEST WCAG 2 contrast against the bar; it must reach 4.5:1.
+     Chosen per hue and view, and recomputed from these tokens by
+     tests/web/test_onepager_bar_ink.py, which names any hue and view under 4.5:1. Dark, High
+     contrast and Console: the dark ink on all six (7.07:1 or more) — the ink 2.2 set inside a
+     bar there. The slide's painter sets it only while the dates are at the bar (flag G20): with
+     the switch off a text inside a bar keeps 2.2's ink, --accent-contrast. */
+  --ink-darkest: var(--text-inverse);
+  --viz-1-contrast: var(--accent-contrast);
+  --viz-2-contrast: var(--accent-contrast);
+  --viz-3-contrast: var(--accent-contrast);
+  --viz-4-contrast: var(--accent-contrast);
+  --viz-5-contrast: var(--accent-contrast);
+  --viz-6-contrast: var(--accent-contrast);
+
   /* Chart chrome */
   --grid-line: rgba(124, 144, 172, 0.14);
   --axis-line: var(--deck-500);
@@ -226,6 +244,17 @@
   --viz-4: var(--violet-500);
   --viz-5: var(--green-600);
   --viz-6: var(--red-500);
+
+  /* inside a bar (G19; 2.2 set white on all six, 2.76 to 4.33:1): the darkest ink, black, on
+     all six — cyan 6.33, gold 7.60, blue 5.89, violet 5.24, green 4.85, red 5.52:1 (the label
+     ink #0C1420 reaches 4.27 to 6.69, white 2.76 to 4.33; on green neither reaches 4.5) */
+  --ink-darkest: #000000;
+  --viz-1-contrast: var(--ink-darkest);
+  --viz-2-contrast: var(--ink-darkest);
+  --viz-3-contrast: var(--ink-darkest);
+  --viz-4-contrast: var(--ink-darkest);
+  --viz-5-contrast: var(--ink-darkest);
+  --viz-6-contrast: var(--ink-darkest);
 
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;
@@ -636,6 +665,15 @@
   --viz-4: var(--violet-500);
   --viz-5: var(--green-600);
   --viz-6: var(--red-500);
+
+  /* inside a bar in print: Bright's choice, the same hues and inks (G19) */
+  --ink-darkest: #000000;
+  --viz-1-contrast: var(--ink-darkest);
+  --viz-2-contrast: var(--ink-darkest);
+  --viz-3-contrast: var(--ink-darkest);
+  --viz-4-contrast: var(--ink-darkest);
+  --viz-5-contrast: var(--ink-darkest);
+  --viz-6-contrast: var(--ink-darkest);
 
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;

@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import astuple, dataclass, fields
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
+from schedule_forensics.reports import onepager as _layout
 from schedule_forensics.reports.onepager import OnePagerDoc
 from schedule_forensics.reports.onepager_links import Link
 
@@ -23,14 +24,32 @@ if TYPE_CHECKING:
 #: The Compare page's title (the rail entry, the kicker and the explainer key).
 COMPARE_TITLE = "One-Pager Compare"
 
+
+def dates_at_the_bar() -> bool:
+    """Whether the slides draw a bar's start and finish dates at its own two ends — beside the
+    bar, or inside it where there is no room beside it — and its label is its name alone
+    (LODESTAR 2.4's switch, :data:`~schedule_forensics.reports.onepager.DATE_RUNS`), read when
+    it is asked: every sentence a page says about where an item's dates are follows it, so the
+    words say what the slide draws whichever way the switch is set."""
+    return bool(_layout.DATE_RUNS)
+
+
 #: ``(what it shows, how to read it, why it matters)`` for /onepager-compare. Since ADR-0545 the
-#: slide writes no variance beside an item (its label carries the item's own dates): the move, in
+#: slide writes no variance beside an item (it writes the item's own dates): the move, in
 #: calendar days, is in the CHANGE SUMMARY column and the change log, and a task matched by its
-#: Unique ID is one item whatever it is called now.
+#: Unique ID is one item whatever it is called now. Where the dates are written follows the
+#: switch (:func:`dates_at_the_bar`) — as the module is imported: ``chrome._EXPLAINERS`` holds
+#: this very tuple.
 COMPARE_EXPLAINER: tuple[str, str, str] = (
     "Two One-Pager lists — a prior and a current — on one swimlane slide: the current position "
-    "drawn solid and labelled with its own dates, the prior as a ghost wherever it moved, an "
-    "arrow from the old finish to the new one, NEW and REMOVED items tagged, a check beside "
+    + (
+        "drawn solid with its own dates, a bar's start at its left end and its finish at its "
+        "right end, the prior as a ghost wherever it moved, an "
+        if dates_at_the_bar()
+        else "drawn solid and labelled with its own dates, the prior as a ghost wherever it "
+        "moved, an "
+    )
+    + "arrow from the old finish to the new one, NEW and REMOVED items tagged, a check beside "
     "what the status column marks complete, the logic links the operator adds, and a CHANGE "
     "SUMMARY column per swimlane that counts slips, pull-ins, unchanged items, additions, "
     "removals, renames and completions and lists what changed, in calendar days.",

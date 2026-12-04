@@ -193,15 +193,17 @@ byte** rather than that both "look right": one schedule must never yield two ans
 `--focus` each equal `--warn` in one view. A link is carried by SHAPE — the shortest orthogonal
 route from the predecessor's end to the successor's (out of the item's edge at its centre line, one
 vertical where the rows differ, its column chosen to pass behind the fewest bars, then the fewest
-names; round the successor's row boundary when it must run backward), a filled head that enters the
+names (a bar's two date runs count with the names); round the successor's row boundary when it
+must run backward), a filled head that enters the
 successor's edge, a text tag for SS / FF / SF — and it is painted in TWO layers (ADR-0543, the
 operator's design handoff, superseding ADR-0539's "over a halo"): its SHAFT under the items, so
-every bar, diamond and name it passes stays readable (the names on a halo of the slide's ground),
+every bar, diamond, name and date it passes stays readable (the names and the dates beside a bar
+on a halo of the slide's ground),
 and its HEAD and TAG over them. The head is a polygon of the LAYOUT's points in both painters (a
 DrawingML line-end head is sized by the renderer, three times the page's); the .pptx paints each
 link as two named groups, "Logic link: …" (the shaft, before the first item) and "Logic link
 arrowhead: …" (head and tag, after the items, before the data-date line), and gives the labels
-outside their bar the same halo as a 1.5-pt glow. Picking an
+and the date runs outside their bar the same halo as a 1.5-pt glow. Picking an
 item is shown by a ring AND a text tag (FROM dashed, TO solid), hidden in print. The pick is a
 pointer accelerator: the From/To selects are the form, the no-JS path and the keyboard path, and
 they carry `data-sf-nopersist` (persist.js would otherwise restore the pair just added). An
@@ -243,12 +245,18 @@ wraps to any number of lines, steps 12 → 4.5 pt, the name column widens (`lane
 108 … 210, per layout — no painter may assume 108), a lane takes blank rows for a tall name, and
 only a single word wider than the cell breaks (no mark added). No ellipsis is written anywhere on
 the slide; the same holds off it — the link picker's option cuts a long ITEM name, never the
-swimlane before it. (2) **a label carries the item's own dates** — `Name (m/d/yy – m/d/yy)` for a
-bar, `Name (m/d/yy)` for a diamond — and **no variance run**: how far an item moved is content of
+swimlane before it. (2) **an item's own dates are on the slide, a bar's AT the bar** (ADR-0555,
+LODESTAR 2.4) — its start date left of the bar's start and its finish date right of its end,
+`DATE_GAP` (5 pt) off, each inside the bar at that end (`DATE_PAD`, 2 pt in) where it has no place
+beside it, and its label then the name alone (`place_runs`; `start_label` … `finish_w`); a bar
+with no place for a date keeps ONE label, `Name (m/d/yy – m/d/yy)`; a diamond's label is
+`Name (m/d/yy)` — and **no variance run**: how far an item moved is content of
 the **CHANGE SUMMARY** column and the change log, not decoration beside a shape (a risk row keeps
 its impact; it is a statement about the risk, not a delta). (3) **nothing leaves the slide and no
-text sits on another text or on a foreign shape**: a label goes right of its shape, left of it,
-inside its bar, or on rows of its own under it (`lines`, `label_y`) — there its first line
+text sits on another text or on a foreign shape**: a bar's date run stands beside its own end of
+the bar, else inside the bar at that end; a label goes right of its shape, left of it,
+inside its bar (never the one label of a bar whose dates have no place — the operator's ruling 5,
+ADR-0555), or on rows of its own under it (`lines`, `label_y`) — there its first line
 stands JUST UNDER the ink of its shape's row (the tallest shape a row holds, 3 pt of air, the
 label's halo: `label_drop`), never a row pitch of empty slide below it, and it does not move
 on rows too small for that — and it is always read as
@@ -267,7 +275,8 @@ slide). Widths come from committed per-glyph advance tables
 (`reports/onepager_metrics.py`: IBM Plex Sans 400 / 600, Space Grotesk 600, Helvetica), never a
 flat em factor; each painter's `textLength` squeeze is a BACKSTOP for a substituted face — a slide
 that needs it is a failure, and the browser proof asserts none of the seeded population does.
-(4) **the data-date line never crosses a label**: the layout returns `today_gaps` and every
+(4) **the data-date line never crosses a label or a bar's date run**: the layout returns
+`today_gaps` and every
 painter breaks the line there. **Its furniture keeps clear too**: a year label is centred where
 the layout says (`years[].label_x`, never a painter's own "middle of the band") — beside the
 marker when the marker stands in the middle of its year, not drawn where the band has no room
@@ -282,6 +291,20 @@ now uses. §4's "labeled `DD` / `DATA DATE`" holds by the slide's own dated capt
 no code with the layout (`tests/reports/page_space_oracle.py`) judges the model, and the boxes
 Chromium, poppler and LibreOffice actually paint, over a seeded population.
 
+**A text inside a bar takes that bar's contrast ink (ADR-0555; the operator's ask of
+2026-12-01).** A name or a date run set INSIDE a bar is drawn in whichever of three inks has the
+highest WCAG 2 contrast against the bar's fill — the view's dark label ink, white, and its darkest
+ink (`--ink-darkest`: `#000000` where the view is light) — and it must reach 4.5:1: a hue and view
+on which none does fails `tests/web/test_onepager_bar_ink.py` by name. The ink is a TOKEN per hue
+and view, never a hex at a call site (§0): `--lane-N-ink` in `sf-themes.css` on the Polaris² pages,
+`--viz-N-contrast` in `lodestar_tokens.css` in LODESTAR, each put on the item's group as
+`--bar-ink`; the two exporters make the same choice over the print palette
+(`reports/pptx.py::contrast_ink`). The palette's hues do not change. A painter applies it only
+where the layout says the dates are at the bar (`date_runs`): a slide laid out with
+`reports.onepager.DATE_RUNS` off is painted as 2.2 painted it, colour included. In the .pptx a
+bar's two dates are text boxes of their own, named "Start date: …" and "Finish date: …", painted
+with their item.
+
 **A table that is the record gets its own panel, not a tooltip (ADR-0545).** The Compare page's
 **Change log** — one row per item that is not plainly unchanged — is a §3 table panel (head, a
 one-line description, `⤓ EXCEL`); LODESTAR lists the same rows in its DATA drawer. The slide's
@@ -294,7 +317,9 @@ handoff, adopted 2026-10-01).** LODESTAR no longer loads Polaris²'s sheets or s
 (`sf-themes.css`, `base.css`, `hud.css`, `theme.js`, `gantt.js`, `chartframe.js`, `launch.*`). Its
 tokens are the handoff's A1 "Command Deck" set in `static/lodestar_tokens.css` — verbatim except
 where WCAG 2.1 AA overrode it (Bright's text-bearing tokens darkened to reach 4.5:1 on its darkest
-ground, `--bg-void`; `--text-faint` kept for decoration, never for text that carries meaning) — four
+ground, `--bg-void`; `--text-faint` kept for decoration, never for text that carries meaning) and
+for the inside-a-bar inks LODESTAR 2.4 added (`--ink-darkest`, `--viz-1-contrast` …
+`--viz-6-contrast`; ADR-0555) — four
 views (`dark` default · `bright` · `contrast` · `console`) on `html[data-theme]`, saved by
 `static/lodestar_view.js` under its own key (`lodestar-view`; Polaris²'s `sf-theme` values are
 mapped once) — and **§0's law holds there unchanged in spirit: a hex lives once, as a token on

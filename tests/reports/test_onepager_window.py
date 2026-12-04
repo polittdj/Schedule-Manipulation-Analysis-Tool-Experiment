@@ -65,7 +65,9 @@ def test_today_inside_the_window_is_drawn_and_outside_it_is_not() -> None:
     assert op.build_layout(kept, D(2027, 7, 1), "T", window=WIN).today_x is None
 
 
-def test_a_straddling_bar_is_cut_at_the_edge_and_keeps_its_true_dates_in_its_label() -> None:
+def test_a_straddling_bar_is_cut_at_the_edge_and_keeps_its_true_dates_in_its_label(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     kept, _ = op.window_items(ITEMS, WIN)
     lay = op.build_layout(kept, TODAY, "T", window=WIN)
     by = {p.name: p for p in lay.items}
@@ -73,9 +75,43 @@ def test_a_straddling_bar_is_cut_at_the_edge_and_keeps_its_true_dates_in_its_lab
     assert by["Straddle right"].x1 == pytest.approx(op.X1)
     # Re-derived on purpose (ADR-0545, D4, 2026-11-30): it pinned "Straddle right (9/1/27)", the
     # true FINISH; the label now carries both dates, and both are the item's TRUE dates — the
-    # start that is drawn at the window's edge is not rewritten to the edge's date either
-    assert by["Straddle right"].label == "Straddle right (6/1/27 \u2013 9/1/27)"
-    assert by["Straddle left"].label == "Straddle left (11/1/26 \u2013 3/15/27)"
+    # start that is drawn at the window's edge is not rewritten to the edge's date either.
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — the operator's ruling: the start date at
+    # the bar's left end, the finish date at its right end, inside the bar where the chart has
+    # no room beside it). These pinned ONE string each, "Straddle right (6/1/27 to 9/1/27)" and
+    # "Straddle left (11/1/26 to 3/15/27)": the same two names and the same four TRUE dates are
+    # now three runs per bar, and the date at the CUT edge is the one set inside the bar.
+    right, left = by["Straddle right"], by["Straddle left"]
+    assert (right.label, right.start_label, right.finish_label) == (
+        "Straddle right",
+        "6/1/27",
+        "9/1/27",
+    )
+    assert (left.label, left.start_label, left.finish_label) == (
+        "Straddle left",
+        "11/1/26",
+        "3/15/27",
+    )
+    assert (right.start_inside, right.finish_inside) == (False, True)  # cut at the RIGHT edge
+    assert (left.start_inside, left.finish_inside) == (True, False)  # cut at the LEFT edge
+    assert right.finish_anchor == "end" and right.finish_x == pytest.approx(op.X1 - 2)
+    assert left.start_anchor == "start" and left.start_x == pytest.approx(op.X0 + 2)
+    assert right.start_anchor == "end" and right.start_x == pytest.approx(right.x0 - 5)
+    assert left.finish_anchor == "start" and left.finish_x == pytest.approx(left.x1 + 5)
+    # a 3-pt bar at the chart's edge can hold no date and has no room beside it on that side:
+    # the item is drawn exactly as 2.2 drew it (flag G2) — ONE label, both TRUE dates
+    for name, label in (
+        ("Ends on day one", "Ends on day one (10/1/26 \u2013 1/1/27)"),
+        ("Starts on last day", "Starts on last day (6/30/27 \u2013 8/1/27)"),
+    ):
+        assert (by[name].label, by[name].start_label, by[name].finish_label) == (label, "", "")
+    # ... and with the switch off every label is 2.2's one string, to the character
+    with monkeypatch.context() as off:
+        off.setattr(op, "DATE_RUNS", False)
+        was = {p.name: p for p in op.build_layout(kept, TODAY, "T", window=WIN).items}
+    assert was["Straddle right"].label == "Straddle right (6/1/27 \u2013 9/1/27)"
+    assert was["Straddle left"].label == "Straddle left (11/1/26 \u2013 3/15/27)"
+    assert not any(p.start_label or p.finish_label for p in was.values())
     for p in lay.items:
         assert op.X0 <= p.x0 <= p.x1 <= op.X1, p.name
     # a bar touching only the first day still draws its 3-pt floor INSIDE the chart
@@ -196,6 +232,47 @@ _PRISTINE_COMPARE_STRIPPED_DIGEST = (
 )
 _TIMELINE_DIGEST = "b2bd02efceb3f3613ddd624c94a4c45f5ab937ff9aff8288f945277cfd896353"
 _COMPARE_DIGEST = "457ba689184382353021ec04c4cb4ec4f40f771679d33f59b1e811163c3c331e"
+#: LODESTAR 2.4 (D1, 2026-12-02) — DATES AT THE BAR, behind ``reports.onepager.DATE_RUNS``.
+#: THE FOUR PINS ABOVE DID NOT MOVE. They are 2.2's slides, and the test below reproduces them
+#: with the switch OFF and the keys the unit added taken off — ten on every item and, since
+#: D1c, one on the slide (``reports.onepager.ADDED_2_4``, each at a default that draws
+#: nothing): "with the switch off
+#: every layout equals main's, key for key" — on this list here, on the whole seeded population
+#: against a pristine checkout in ``test_onepager_date_runs.py``. (Until 2026-12-02 the test
+#: digested the slides as built by default; with the switch on those are no longer 2.2's.)
+#:
+#: With the switch ON (the default) the two slides move ON PURPOSE. The two whole-slide digests
+#: below are this tree's own, and the diff against the switch-off slides, field by field, is
+#: TYPED (``_MOVED_2_4``) and ASSERTED by
+#: ``test_with_the_dates_at_the_bar_the_slides_move_only_where_the_ruling_moves_them``:
+#:
+#: * every bar's ``label`` is its name alone, so ``label_w`` shrank and ``label_x`` follows the
+#:   date the name now stands after (on Compare ``badge_x`` follows the text); the two dates
+#:   are the ``ADDED_2_4`` keys;
+#: * on the Timeline three names now stand INSIDE their bars and one changed sides (``inside``,
+#:   ``label_anchor``), and two items took another row (``row``; one swimlane's ``rows`` 2 -> 3,
+#:   another's 3 -> 2 — seven rows as before, so ``row_h`` did not move), which moves ``y`` /
+#:   ``label_y``, two bands (``y0`` / ``y1``) and ``today_gaps``;
+#: * NO SHAPE MOVED along x on either slide — every ``x0`` / ``x1``, the ghosts, the arrows and
+#:   the timescale are 2.2's: the Compare slide's stripped pristine pin holds with the switch
+#:   ON as well (asserted), and on the Timeline nothing outside the fields listed differs.
+#:
+#: MOVED BY NAME (D1c, 2026-12-02): the two whole-slide digests were ee1fbcb0671f… / 03bb4fb153fc…;
+#: the slide itself now says its dates are at the bar (``"date_runs": true``, flag G20 —
+#: ``reports.onepager.ADDED_2_4_SLIDE``). Taken off, each slide is the old pin exactly
+#: (checked when the pins moved) — the name's air and ruling 5 move nothing on these two slides.
+_TIMELINE_DIGEST_2_4 = "e6ec9897187cb1f57df946411644b2947a30d883cfcc69665e170ecbfef95385"
+_COMPARE_DIGEST_2_4 = "752c773c616fd94c3bb0ddd061d70ed005ea31d521e2f54bbb7082b12ac27e6d"
+#: What the switch moves on these two slides beside the ``ADDED_2_4`` keys themselves, by level
+#: (``""``: the slide's own fields) — and nothing else.
+_MOVED_2_4: dict[str, dict[str, list[str]]] = {
+    "timeline": {
+        "": ["today_gaps"],
+        "items": ["inside", "label", "label_anchor", "label_w", "label_x", "label_y", "row", "y"],
+        "lanes": ["rows", "y0", "y1"],
+    },
+    "compare": {"items": ["badge_x", "label", "label_w", "label_x"]},
+}
 #: What ADR-0545 moved or added, per slide and level (see above) — stripped for the two
 #: pristine pins. ``clipped`` is listed because the pristine JSON still carries it.
 _ADDED_0545 = (
@@ -286,12 +363,88 @@ def _digest_slides() -> tuple[dict, dict]:
     return _pristine(op.layout_json(lay)), _pristine(oc.compare_layout_json(cl))
 
 
-def test_without_a_window_the_slides_are_the_pristine_slides() -> None:
+def _without_2_4(layout: dict) -> dict:
+    """The slide without the keys LODESTAR 2.4 added — to its items and to the slide itself
+    (``ADDED_2_4``: since D1c, 2026-12-02, the slide's own ``date_runs`` too)."""
+    out = {k: v for k, v in layout.items() if k not in op.ADDED_2_4}
+    out["items"] = [
+        {k: v for k, v in it.items() if k not in op.ADDED_2_4} for it in layout["items"]
+    ]
+    return out
+
+
+def _fields_that_differ(a: dict, b: dict) -> dict[str, list[str]]:
+    """``{level: [field, ...]}`` — every field whose value differs between two slides' JSON:
+    ``""`` holds the slide's own fields (a list that is not a list of records counts whole)."""
+    out: dict[str, list[str]] = {}
+    for key in sorted(set(a) | set(b)):
+        va, vb = a.get(key), b.get(key)
+        if va == vb:
+            continue
+        records = (
+            isinstance(va, list)
+            and isinstance(vb, list)
+            and len(va) == len(vb)
+            and all(isinstance(e, dict) for e in [*va, *vb])
+        )
+        if not records:
+            out.setdefault("", []).append(key)
+            continue
+        out[key] = sorted(
+            {
+                f
+                for ea, eb in zip(va, vb, strict=True)
+                for f in set(ea) | set(eb)
+                if ea.get(f) != eb.get(f)
+            }
+        )
+    return out
+
+
+def test_without_a_window_the_slides_are_the_pristine_slides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """2.2's four pins, unmoved: the slides with ``DATE_RUNS`` off, less the ``ADDED_2_4`` keys
+    (see the note above ``_TIMELINE_DIGEST_2_4``)."""
+    monkeypatch.setattr(op, "DATE_RUNS", False)
     timeline, compare = _digest_slides()
+    for slide in (timeline, compare):  # the ten new keys are there, and they draw nothing ...
+        assert all(set(op.ADDED_2_4_ITEMS) <= set(it) for it in slide["items"])
+        assert not any(it[key] for it in slide["items"] for key in op.ADDED_2_4_ITEMS)
+        assert slide["date_runs"] is False  # ... and the slide says its dates are not at the bar
+    timeline, compare = _without_2_4(timeline), _without_2_4(compare)
     assert _digest(_unmoved(timeline, "timeline")) == _PRISTINE_TIMELINE_DIGEST
     assert _digest(_unmoved(compare, "compare")) == _PRISTINE_COMPARE_STRIPPED_DIGEST
     assert _digest(timeline) == _TIMELINE_DIGEST
     assert _digest(compare) == _COMPARE_DIGEST
+
+
+def test_with_the_dates_at_the_bar_the_slides_move_only_where_the_ruling_moves_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same two slides with the switch ON (the default): pinned whole, and held field by
+    field to the switch-off slides — what differs is exactly ``_MOVED_2_4`` and the new keys."""
+    assert op.DATE_RUNS is True
+    on_timeline, on_compare = _digest_slides()
+    with monkeypatch.context() as off:
+        off.setattr(op, "DATE_RUNS", False)
+        off_timeline, off_compare = _digest_slides()
+    assert _digest(on_timeline) == _TIMELINE_DIGEST_2_4
+    assert _digest(on_compare) == _COMPARE_DIGEST_2_4
+    for slide, off_slide, on_slide in (
+        ("timeline", off_timeline, on_timeline),
+        ("compare", off_compare, on_compare),
+    ):
+        moved = _fields_that_differ(_without_2_4(off_slide), _without_2_4(on_slide))
+        assert moved == _MOVED_2_4[slide], slide
+        # ... and the new keys do carry runs: a start and a finish date on the same items
+        dated = [it["name"] for it in on_slide["items"] if it["start_label"]]
+        assert len(dated) >= 5 and dated == [
+            it["name"] for it in on_slide["items"] if it["finish_label"]
+        ]
+    # no shape moved: the Compare slide's pristine pin (its labels stripped) holds here too
+    stripped = _digest(_unmoved(_without_2_4(on_compare), "compare"))
+    assert stripped == _PRISTINE_COMPARE_STRIPPED_DIGEST
 
 
 def test_the_pristine_pins_still_cover_every_shapes_x_and_the_timescale() -> None:
@@ -357,7 +510,9 @@ def test_a_row_stays_when_its_prior_or_its_current_position_touches_the_window()
     assert oc.window_compare(full, None) == (full, [])
 
 
-def test_the_compare_slide_cuts_at_the_edge_and_runs_an_arrow_out_of_the_window() -> None:
+def test_the_compare_slide_cuts_at_the_edge_and_runs_an_arrow_out_of_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     view, _ = oc.window_compare(_cmp(PRIOR, CURRENT), WIN)
     lay = oc.build_compare_layout(view, TODAY, "T", window=WIN)
     by = {p.name: p for p in lay.items}
@@ -365,8 +520,25 @@ def test_the_compare_slide_cuts_at_the_edge_and_runs_an_arrow_out_of_the_window(
     assert out.x1 == pytest.approx(oc.X1)  # the current bar is cut at the right edge
     assert out.arrow_x1 == pytest.approx(oc.X1)  # its arrow runs to the edge
     # ...and its move keeps the true figure — in the CHANGE SUMMARY since ADR-0545 (the label
-    # carried it as ``delta == "+92 cal d"``; re-derived 2026-11-30)
-    assert out.delta == "" and out.label == "Slipped out (4/1/27 \u2013 8/1/27)"
+    # carried it as ``delta == "+92 cal d"``; re-derived 2026-11-30).
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02): ``label`` was ONE string, "Slipped out
+    # (4/1/27 to 8/1/27)". The same name and the same two TRUE current dates are three runs —
+    # the start date beside the bar, the finish date (the bar is cut at the window's edge, the
+    # chart has no room beyond it) INSIDE the bar's right end.
+    assert out.delta == "" and out.label == "Slipped out"
+    assert (out.start_label, out.finish_label) == ("4/1/27", "8/1/27")
+    assert (out.start_inside, out.finish_inside) == (False, True)
+    assert out.start_anchor == "end" and out.start_x == pytest.approx(out.x0 - 5)
+    assert out.finish_anchor == "end" and out.finish_x == pytest.approx(oc.X1 - 2)
+    with monkeypatch.context() as off:  # the switch off: 2.2's one string, to the character
+        off.setattr(op, "DATE_RUNS", False)
+        was = oc.build_compare_layout(view, TODAY, "T", window=WIN)
+    old = next(p for p in was.items if p.name == "Slipped out")
+    assert (old.label, old.start_label, old.finish_label) == (
+        "Slipped out (4/1/27 \u2013 8/1/27)",
+        "",
+        "",
+    )
     assert "Slipped out: finish +92 cal d" in " ".join(lay.summaries[0].lines)
     ms = by["MS out"]
     assert ms.x0 is None and ms.ghost_x0 is not None  # the current diamond is off the slide
@@ -398,11 +570,24 @@ def test_the_compare_excel_states_the_window_and_names_every_row_it_left_off() -
     assert oc.compare_subtitle(view, TODAY, WIN).count("window 1/1/27 \u2013 6/30/27") == 1
 
 
-def test_a_bar_filling_the_window_carries_its_label_on_the_bar_not_over_the_lane_names() -> None:
+def test_a_bar_filling_the_window_carries_its_label_on_the_bar_not_over_the_lane_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Rendered 2026-09-24: an UNCHANGED bar spanning the whole window had its label end-anchored
     left of the chart, over the swimlane names ("Overall GTA Window" over "BobbySon"). With a
     window, a row whose ghost and arrow are off the slide — or whose shapes leave no room outside
-    — carries its label on its solid bar when it fits."""
+    — carries its label on its solid bar when it fits.
+
+    MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the name began at
+    ``X0 + 2``, the bar's own left pad. A bar that fills the window has no chart room beside
+    either end, so BOTH its dates are now set inside it — the start date at ``X0 + 2``, the
+    finish date ending at ``X1 - 2`` — and its name begins 4 pt after the start date. The date
+    widths are typed here from the committed advance table of the label face, not read from
+    the layout: a digit is 0.600 em and a slash 0.383 em, so at 14 pt "6/10/26" (5 digits, 2
+    slashes) is 52.724 pt and "5/1/26" (4 and 2) is 44.324 pt. With the switch off the name is
+    back at ``X0 + 2`` (the pin as it stood)."""
+    start_w = {"Overall GTA Window": 52.724, "Long slip": 44.324}
+    finish_w = {"Overall GTA Window": 52.724, "Long slip": 44.324}  # "6/22/28", "2/1/28"
     prior = [
         _item("Overall GTA Window", D(2026, 6, 10), D(2028, 6, 22)),
         _item("Long slip", D(2026, 5, 1), D(2027, 12, 1)),
@@ -420,7 +605,19 @@ def test_a_bar_filling_the_window_carries_its_label_on_the_bar_not_over_the_lane
         # what it stood for is asserted outright — the label lies inside the chart, on its bar
         assert p.inside and p.x0 is not None and p.x1 is not None, name
         assert p.x0 <= p.label_x and p.label_x + p.label_w <= p.x1 <= oc.X1, name
-        assert p.label_anchor == "start" and p.label_x == pytest.approx(oc.X0 + 2), name
+        assert (p.start_inside, p.finish_inside) == (True, True), name
+        assert p.start_anchor == "start" and p.start_x == pytest.approx(oc.X0 + 2), name
+        assert p.finish_anchor == "end" and p.finish_x == pytest.approx(oc.X1 - 2), name
+        assert p.label_anchor == "start", name
+        assert p.label_x == pytest.approx(oc.X0 + 2 + start_w[name] + 4), name
+        # the name ends at least 4 pt before the finish date begins
+        assert p.label_x + p.label_w <= oc.X1 - 2 - finish_w[name] - 4 + 1e-6, name
+    with monkeypatch.context() as off:  # the switch off: the pin as it stood in 2.2
+        off.setattr(op, "DATE_RUNS", False)
+        was = oc.build_compare_layout(view, TODAY, "T", window=WIN)
+    for p in was.items:
+        assert p.inside and p.label_anchor == "start", p.name
+        assert p.label_x == pytest.approx(oc.X0 + 2) and not p.start_label, p.name
     # without a window an unchanged row keeps the ADR-0526 rule — a row with a prior side takes
     # its label OUTSIDE its bar — wherever a side of the row has the room for it.
     # Re-derived on purpose (ADR-0545, D6, 2026-11-30): this pinned ``not inside`` for "Overall

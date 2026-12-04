@@ -356,8 +356,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-movehead.is-pull{fill:var(--status-pass)}
 .lss-done{fill:var(--text-muted)}
 .lss-done-check{fill:none;stroke:var(--bg-panel);stroke-linecap:round;stroke-linejoin:round}
-.lss-label{fill:var(--text-primary);font-family:var(--font-sans);stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke;pointer-events:none}
-.lss-label.is-in{fill:var(--accent-contrast);stroke:none}
+/* an item's name and a bar's two date runs (LODESTAR 2.4) are set alike: beside the shape in the
+   label ink on a halo of the slide's ground; INSIDE a bar in that bar's contrast ink, no halo
+   (flags G9, G19) — the painter puts the --viz-N-contrast of the item's hue on its group as
+   --bar-ink, and only while the dates are at the bar (flag G20): switched off, 2.2's ink */
+.lss-label,.lss-date{fill:var(--text-primary);font-family:var(--font-sans);stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke;pointer-events:none}
+.lss-label.is-in,.lss-date.is-in{fill:var(--bar-ink,var(--accent-contrast));stroke:none}
 .lss-delta{font-family:var(--font-mono);font-weight:600}
 .lss-badge-bg{fill-opacity:.16}
 .lss-badge{font-family:var(--font-mono);font-weight:700;letter-spacing:.4px;stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke}

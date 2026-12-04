@@ -53,7 +53,12 @@ from schedule_forensics.reports.onepager_risks import OnePagerRisk, impact_label
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
-from schedule_forensics.web.onepager_common import cached_layout, link_key, snapshot
+from schedule_forensics.web.onepager_common import (
+    cached_layout,
+    dates_at_the_bar,
+    link_key,
+    snapshot,
+)
 
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_compare import CompareLayout
@@ -589,11 +594,20 @@ def slide_sentences(
         f"{len(lay.lanes)} swimlanes, {ms} milestones and {len(view.items) - ms} activities on one "
         f"slide — {span}."
     )
+    # where an item's dates are on the slide — said as the slide draws them (the switch,
+    # :func:`~.onepager_common.dates_at_the_bar`; LODESTAR 2.4: at a bar's two ends)
+    bars = (
+        "Every bar carries its name, its start date at its left end and its finish date at its "
+        "right end — beside the bar, or inside it where there is no room beside it (a bar with "
+        "no room for its dates either way keeps both after its name); every diamond carries its "
+        "name and its date"
+        if dates_at_the_bar()
+        else "Every bar is labelled with its name and its start and finish dates, every diamond "
+        "with its name and its date"
+    )
     sub = (
-        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. Every bar is labelled with "
-        "its name and its start and finish dates, every diamond with its name and its date, and "
-        "every swimlane name is set whole; ⤓ POWERPOINT exports the same slide as native, "
-        "editable shapes."
+        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. {bars}, and every swimlane "
+        "name is set whole; ⤓ POWERPOINT exports the same slide as native, editable shapes."
     )
     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
     return head, sub, f"SOURCE: {doc.source} · DATA DATE {today.isoformat()}{wtag}"
@@ -668,11 +682,18 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
     notes += window_notice(win, len(view.items), len(doc.items), omitted)
     if lay.today_note:
         notes += f'<div class="notice ok" role=status>{_e(lay.today_note)}</div>'
+    # what the read-me says of an item's dates, as the slide draws them (dates_at_the_bar)
+    labelled = (
+        "each with its name and its dates, a bar's start date at its left end and its finish "
+        "date at its right end (inside the bar where there is no room beside it)"
+        if dates_at_the_bar()
+        else "each labelled with its name and its dates"
+    )
     return f"""{take}{banner}{problems}{left_off}{notes}
 <div class=panel data-export="/export/xlsx/onepager">
 {_panel_head("One-Pager timeline", tools=tools, prov=prov)}
 <p class=muted>What you see is the slide: 16:9, one tinted band per swimlane with its name set whole, bars
-for activities and diamonds for milestones, each labelled with its name and its dates, a check beside
+for activities and diamonds for milestones, {labelled}, a check beside
 what the status column marks complete, the logic links you add
 as arrows, dotted month lines under a month/year header, the red line at the data date (the computer's
 date unless you set one), and the legend along the bottom. Hover any bar or diamond for its dates; click

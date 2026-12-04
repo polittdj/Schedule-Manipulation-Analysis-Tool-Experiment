@@ -292,6 +292,21 @@ def _pulled_in_compare() -> Any:
     return compare_onepager_docs(doc("p.xlsx", D(2027, 10, 1)), doc("c.xlsx", D(2027, 3, 1)))
 
 
+def _date_runs(p: Any) -> list[tuple[float, float]]:
+    """A bar's two DATE RUNS as x-extents (LODESTAR 2.4, D1 — dates at the bar), read off the
+    layout's own fields the way a painter draws them: an ``end``-anchored run lies LEFT of its
+    x, in the width the layout reserved for it. Typed here, not taken from the layout module.
+    None for a milestone, and none for any item when the switch is off."""
+    out = []
+    for label, x, anchor, w in (
+        (p.start_label, p.start_x, p.start_anchor, p.start_w),
+        (p.finish_label, p.finish_x, p.finish_anchor, p.finish_w),
+    ):
+        if label:
+            out.append((x - w, x) if anchor == "end" else (x, x + w))
+    return out
+
+
 def _spy_grid(monkeypatch: pytest.MonkeyPatch, module: Any) -> list[Grid]:
     """Every Grid a slide hands the router (the slide's own call, unchanged)."""
     grids: list[Grid] = []
@@ -329,8 +344,9 @@ def test_a_pulled_in_ghost_right_of_its_bar_is_part_of_the_rows_obstacle(
     assert crossings(beyond_the_arrow, a.y, z.y, grid, (k["A"], k["Z"])) == (1, 0)
 
 
+@pytest.mark.parametrize("date_runs", [True, False], ids=["dates-at-the-bar", "switch-off"])
 def test_the_router_sees_every_part_of_a_moved_rows_shape_layer(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, date_runs: bool
 ) -> None:
     """On the Compare sweep: each row's obstacle spans its current shape, its ghost and its
     move arrow (each diamond at its OWN size), and its names are the label as painted — an
@@ -340,9 +356,16 @@ def test_the_router_sees_every_part_of_a_moved_rows_shape_layer(
     two labels of this sweep that stood left of their ghosts now stand on ROWS OF THEIR OWN, so
     the grid is no longer one obstacle an item (39 for 37). Such an item hands over its shapes
     and tag on its own row and, on each line's own centre line, a NAME with no shape — the
-    label where the painters draw it (``label_y + j * 1.2 * label_pt``, from ``label_x``)."""
+    label where the painters draw it (``label_y + j * 1.2 * label_pt``, from ``label_x``).
+
+    MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): an item's names were its
+    label and its tag. A bar's two date runs are texts on its own row as well — a vertical leg
+    passes behind them as behind a label — so they are handed over after the tag, on the
+    bar's row whichever rows the label takes. With the switch off the names are 2.2's (the
+    second case: the same expectations, no run)."""
     from reports.test_onepager_links import _compare_sweep_doc, _sweep_links
 
+    monkeypatch.setattr(op, "DATE_RUNS", date_runs)
     doc = _compare_sweep_doc(6, 6)
     keys = [r.key for r in doc.rows if r.key]
     grids = _spy_grid(monkeypatch, opc)
@@ -352,7 +375,7 @@ def test_the_router_sees_every_part_of_a_moved_rows_shape_layer(
     assert own_rows, "the sweep carries a label on rows of its own (2 when this was re-derived)"
     assert len(grid.items) == len(lay.items) + sum(len(p.lines) for p in own_rows)
     assert grid.row_h == lay.row_h
-    tagged = moved = 0
+    tagged = moved = dated = 0
     handed = iter(grid.items)
     for p in lay.items:
         ob = next(handed)
@@ -380,7 +403,9 @@ def test_the_router_sees_every_part_of_a_moved_rows_shape_layer(
             )
         )
         tags = [(p.badge_x, p.badge_x + p.badge_w)] if p.badge else []
-        want = tags if p.lines else [words, *tags]
+        runs = _date_runs(p)
+        dated += bool(runs)
+        want = [*([] if p.lines else [words]), *tags, *runs]
         tagged += bool(p.badge)
         assert [tuple(n) for n in ob.names] == [pytest.approx(w) for w in want], p.name
         for j in range(len(p.lines)):  # its label: a name on each of its own lines, no shape
@@ -391,6 +416,7 @@ def test_the_router_sees_every_part_of_a_moved_rows_shape_layer(
             assert [tuple(n) for n in line.names] == [pytest.approx(words)], p.name
     assert next(handed, None) is None
     assert tagged and moved  # the sweep carries NEW / REMOVED tags and move arrows
+    assert (dated > 10) if date_runs else (dated == 0)  # ... and bars that draw their dates
 
 
 def test_an_end_anchored_label_with_a_tag_is_handed_over_as_painted(
@@ -424,14 +450,21 @@ def test_an_end_anchored_label_with_a_tag_is_handed_over_as_painted(
     assert p.badge_x + p.badge_w == pytest.approx(p.label_x)  # the tag ends where the anchor is
 
 
+@pytest.mark.parametrize("date_runs", [True, False], ids=["dates-at-the-bar", "switch-off"])
 def test_the_timeline_hands_the_router_each_items_edges_and_its_label(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, date_runs: bool
 ) -> None:
     """One anchor per item at its shape's edges — a milestone's centre ± half its OWN diamond
     (clamped at the chart's edge, ADR-0540 review F1) — and one obstacle: that extent and the
-    label as painted."""
+    label as painted.
+
+    MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the obstacle's names were
+    the label alone; a bar's two date runs follow it now (texts on the bar's own row). With
+    the switch off the names are 2.2's (the second case)."""
     from reports.test_onepager_links import _sweep_items, _sweep_links
 
+    monkeypatch.setattr(op, "DATE_RUNS", date_runs)
+    dated = 0
     # the sweep plus a milestone on the timescale's first day: its diamond is clamped to 6 pt
     its = keyed(
         [*_sweep_items(6, 6), OnePagerItem("Lane 0", "Edge", D(2027, 1, 1), D(2027, 1, 1), 99)]
@@ -451,7 +484,10 @@ def test_the_timeline_hands_the_router_each_items_edges_and_its_label(
                 p.label_x + p.label_w,
             )
         )
-        assert [tuple(n) for n in ob.names] == [pytest.approx(lab)]
+        runs = _date_runs(p)
+        dated += bool(runs)
+        assert [tuple(n) for n in ob.names] == [pytest.approx(w) for w in (lab, *runs)]
+    assert (dated > 10) if date_runs else (dated == 0)
     by_key = {p.key: p for p in lay.items}
     for ln in lay.links:  # and the routes start and end on those edges
         p, s = by_key[ln.pred], by_key[ln.succ]

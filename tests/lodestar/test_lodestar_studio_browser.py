@@ -20,12 +20,14 @@ happens.
 * **Reduced motion** stills the slide's reveal.
 * **The slide's ink order** — every link shaft under every item, every arrowhead over them — and
   every outside label carries a halo in the panel colour (``paint-order: stroke``, 0.42 x its
-  size), while a label inside its bar carries none.
+  size), while a label inside its bar carries none; since LODESTAR 2.4 so does a bar's date run
+  (beside its bar: the halo; inside it: none).
 * **Contrast** — every visible text on the launch page, the empty studio, a loaded Timeline and
   a loaded Compare, and in the palette, the tour, the DATA drawer, the open handling drawer and a
   toast, reaches WCAG AA (4.5:1; 3:1 for large text) in all four views; every text on the slide
-  reaches 4.5:1 against its halo (or the slide's ground). The lead's sweep found 93 failures
-  before the 2026-10-01 token fix and none after; its JavaScript is reused here.
+  reaches 4.5:1 against its halo (or the slide's ground) — and a text INSIDE a bar against that
+  BAR (flag G9, LODESTAR 2.4). The lead's sweep found 93 failures before the 2026-10-01 token
+  fix and none after; its JavaScript is reused here.
 
 Each load-bearing check has a ``test_mutation_*`` twin that breaks the product (a style injected
 into the page, or the studio's script rewritten in the server's asset table in memory — never on
@@ -310,6 +312,35 @@ def _drag(page: Any, a: str, b: str) -> dict[str, Any]:
     )
     page.mouse.up()
     return dict(mid)
+
+
+#: The screen centre of the slide's first START date (LODESTAR 2.4) and the item it belongs to.
+_FIRST_START = """() => { const t = document.querySelector('#lsSlide text.lss-start-date');
+  t.scrollIntoView({block: 'center'}); const r = t.getBoundingClientRect();
+  return [r.x + r.width / 2, r.y + r.height / 2, t.closest('[data-key]').getAttribute('data-key')];
+}"""
+
+
+@pytest.mark.parametrize("mutant", [False, True], ids=["as-built", "mutation-extent-without-dates"])
+def test_a_click_on_a_bars_date_picks_its_item(browser: Any, mutant: bool) -> None:
+    """A bar's date runs are its own (LODESTAR 2.4): the item's hit area reaches them, so a click
+    on a start date picks the item as a click on its bar does. MUTATION: the extent without the
+    runs — the same click picks nothing."""
+    patch = None
+    if mutant:
+        patch = {
+            "lodestar_slide.js": (
+                "RUNS.forEach(function (r) { var d = runSpan(p, r[0]);"
+                " if (d) xs.push(d[0], d[1]); });",
+                "",
+            )
+        }
+    with _studio(browser, height=1400, patch=patch) as s:
+        _load_example(s.page, s.base)
+        x, y, key = s.page.evaluate(_FIRST_START)
+        s.page.mouse.click(x, y)
+        picked = s.page.input_value("#lsFrom")
+    assert (picked == key) is not mutant, (picked, key)
 
 
 def test_dragging_one_item_onto_another_adds_the_link(browser: Any) -> None:
@@ -836,27 +867,37 @@ def test_mutation_shafts_painted_last_are_named(browser: Any) -> None:
     assert any(p.startswith("shafts:") for p in problems), problems
 
 
+#: Every item text of the slide — its label and (LODESTAR 2.4) a bar's two date runs — with its
+#: halo as the browser computed it.
 _HALO = r"""() => {
   const probe = document.createElementNS('http://www.w3.org/2000/svg', 'text');
   probe.setAttribute('fill', 'var(--bg-panel)');
   const svg = document.querySelector('#lsSlide svg'); svg.appendChild(probe);
   const panel = getComputedStyle(probe).fill; probe.remove();
   const L = LSStudio.state().layout;
-  return [...svg.querySelectorAll('text.lss-label')].map(t => {
+  return [...svg.querySelectorAll('text.lss-label, text.lss-date')].map(t => {
     const cs = getComputedStyle(t);
-    return {inside: t.classList.contains('is-in'), stroke: cs.stroke,
-            width: t.getAttribute('stroke-width'), order: cs.paintOrder, panel: panel,
-            want: (0.42 * L.label_pt).toFixed(3), text: t.textContent};
+    return {inside: t.classList.contains('is-in'), date: t.classList.contains('lss-date'),
+            stroke: cs.stroke, width: t.getAttribute('stroke-width'), order: cs.paintOrder,
+            panel: panel, want: (0.42 * L.label_pt).toFixed(3), text: t.textContent};
   });
 }"""
 
 
-def _halo_problems(labels: list[dict[str, Any]]) -> list[str]:
+def _halo_problems(
+    labels: list[dict[str, Any]], *, dates: str = "outside", inside_label: bool = True
+) -> list[str]:
+    """What the slide must carry for the check to stand on anything: a name outside its bar,
+    one inside it (``inside_label``), and a date run ``dates`` — ``"outside"`` (beside its bar)
+    or ``"inside"`` (in it)."""
     problems = []
     inside = [x for x in labels if x["inside"]]
     outside = [x for x in labels if not x["inside"]]
-    if not inside or not outside:
+    names_in = [x for x in inside if not x["date"]]
+    if (inside_label and not names_in) or not [x for x in outside if not x["date"]]:
         problems.append(f"sample: {len(inside)} inside and {len(outside)} outside labels")
+    if not [x for x in (inside if dates == "inside" else outside) if x["date"]]:
+        problems.append(f"sample: no date run {dates} a bar")
     for x in outside:
         if (
             x["stroke"] != x["panel"]
@@ -871,13 +912,22 @@ def _halo_problems(labels: list[dict[str, Any]]) -> list[str]:
 
 
 def test_outside_labels_carry_a_halo_and_inside_labels_none(browser: Any, tmp_path: Path) -> None:
-    """The probe's list puts Build and Test INSIDE their bars and the two milestones outside."""
+    """The probe's list puts Build and Test INSIDE their bars and the two milestones outside;
+    with the dates at the bar (LODESTAR 2.4) the two bars' four dates stand BESIDE them, haloed.
+    The example pair on Compare sets a date INSIDE its bar (the Lander campaign's finish): no
+    halo there."""
     with _studio(browser) as s:
         page = s.page
         page.goto(s.base + "/onepager")
         page.set_input_files("#lsFile", _list_file(tmp_path))
         page.wait_for_function("() => LSStudio.state().layout !== null")
         assert _halo_problems(page.evaluate(_HALO)) == []
+        compare = s.base + "/onepager-compare"
+        _load_example(page, s.base, "/onepager-compare")
+        assert page.url == compare
+        assert _halo_problems(page.evaluate(_HALO), dates="inside", inside_label=False) == []
+        page.goto(s.base + "/onepager")
+        page.wait_for_function("() => LSStudio.state().layout !== null")
         # v1's completion check: the one row marked Complete carries the check, and the legend
         # names it
         done = page.evaluate(
@@ -892,6 +942,8 @@ def test_outside_labels_carry_a_halo_and_inside_labels_none(browser: Any, tmp_pa
     [
         (".lss-label{paint-order:normal}", "halo:"),
         (".lss-label.is-in{stroke:var(--bg-panel)}", "inside:"),
+        # LODESTAR 2.4: a date run beside its bar that lost its halo
+        (".lss-date{paint-order:normal}", "halo:"),
     ],
 )
 def test_mutation_a_lost_halo_or_a_haloed_inside_label_is_named(
@@ -905,6 +957,17 @@ def test_mutation_a_lost_halo_or_a_haloed_inside_label_is_named(
         page.add_style_tag(content=css)
         problems = _halo_problems(page.evaluate(_HALO))
     assert any(p.startswith(named) for p in problems), problems
+
+
+def test_mutation_a_haloed_inside_date_is_named(browser: Any) -> None:
+    """MUTATION (LODESTAR 2.4): a date run INSIDE its bar given the label's halo — a box of the
+    slide's ground on the bar — on the example pair's Lander campaign finish: named by the same
+    check, ``inside:``."""
+    with _studio(browser) as s:
+        _load_example(s.page, s.base, "/onepager-compare")
+        s.page.add_style_tag(content=".lss-date.is-in{stroke:var(--bg-panel)}")
+        problems = _halo_problems(s.page.evaluate(_HALO), dates="inside", inside_label=False)
+    assert any(p.startswith("inside:") and "6/20/27" in p for p in problems), problems
 
 
 # ── contrast: every visible text, every view (the lead's sweep, reused) ──────────────────────
@@ -951,21 +1014,32 @@ _TEXT_SWEEP = r"""() => {
  }
  return out; }"""
 
-#: Every slide text against its halo (or, with none, the slide's ground) — 4.5:1.
+#: Every slide text against its halo (or, with none, the slide's ground) — 4.5:1. A text INSIDE
+#: a bar (``is-in``: its name or, since LODESTAR 2.4, a date run) is read against that BAR — the
+#: item's own ``.lss-glyph``, what lies under it (flag G9). MOVED BY NAME (2026-12-02): the sweep
+#: read an inside text against the slide's ground, which a text on a bar never touches: the
+#: example pair's inside date, set in the dark ink its bar needs, read 1.08 / 1.05 / 1.01:1 to it
+#: in the Dark, High contrast and Console views (measured) — the old sweep passed only because no
+#: example slide set a text inside a bar before the dates did.
 _SVG_SWEEP = r"""() => {
  const parse = c => { const m = (c||'').match(/[\d.]+/g); if (!m) return null;
    return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]; };
  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v/12.92
    : Math.pow((v+0.055)/1.055, 2.4); }; return .2126*f(c[0]) + .7152*f(c[1]) + .0722*f(c[2]); };
+ const over = (top, bot) => { const a = top[3];
+   return [top[0]*a + bot[0]*(1-a), top[1]*a + bot[1]*(1-a), top[2]*a + bot[2]*(1-a), 1]; };
  const svg = document.querySelector('#lsSlide svg'); if (!svg) return ['no slide'];
  const bg = parse(getComputedStyle(svg.querySelector('rect')).fill), out = [];
  let n = 0;
  svg.querySelectorAll('text').forEach(t => {
    if (!t.textContent.trim() || !t.getClientRects().length) return;
    if (t.closest('.lss-rings,.lss-drag,[aria-hidden=true]')) return;
-   const cs = getComputedStyle(t), fg = parse(cs.fill); if (!fg) return; n++;
+   const cs = getComputedStyle(t), fg0 = parse(cs.fill); if (!fg0) return; n++;
    const sw = parseFloat(cs.strokeWidth) || 0;
-   const g = (sw > 0 && cs.stroke !== 'none' ? parse(cs.stroke) : null) || bg;
+   const bar = t.classList.contains('is-in') && t.parentNode.querySelector('.lss-glyph');
+   const g = (bar ? parse(getComputedStyle(bar).fill) : null)
+     || (sw > 0 && cs.stroke !== 'none' ? parse(cs.stroke) : null) || bg;
+   const fg = over(fg0, g);
    const L1 = lum(fg), L2 = lum(g), r = (Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);
    if (r < 4.5) out.push((t.getAttribute('class') || 'text') + ' ' + r.toFixed(2)
      + ' ' + JSON.stringify(t.textContent.trim().slice(0, 30)));
@@ -1015,6 +1089,11 @@ def _contrast_failures(browser: Any, view: str) -> list[str]:
         page.click("main [data-ls-example]")
         page.wait_for_function("() => LSStudio.state().layout !== null")
         found += _sweep(page, f"{view} compare", slide=True)
+        # the example pair sets a date INSIDE a bar (the Lander campaign's finish, LODESTAR 2.4):
+        # the sweep above read it against that bar, so the G9 ink is judged in every view
+        inside = page.evaluate("() => document.querySelectorAll('#lsSlide text.is-in').length")
+        if not inside:
+            found.append(f"{view} compare slide: no text inside a bar to judge")
     return found
 
 
@@ -1053,6 +1132,28 @@ def test_mutation_the_pre_fix_inks_are_named(
         page.wait_for_timeout(250)  # past any colour transition
         failures = _sweep(page, view)
     assert any(named in f for f in failures), failures
+
+
+@pytest.mark.parametrize(
+    ("view", "ink"),
+    [
+        # 2.2's ink inside a bar in Bright: --accent-contrast, WHITE (3.32:1 on its cyan)
+        ("bright", "var(--accent-contrast)"),
+        # the label's own (light) ink inside a bar in a dark view
+        ("dark", "var(--text-primary)"),
+    ],
+)
+def test_mutation_a_text_inside_a_bar_in_the_lower_ink_is_named(
+    browser: Any, view: str, ink: str
+) -> None:
+    """MUTATION (flag G9, LODESTAR 2.4): every text inside a bar set in the LOWER-contrast ink of
+    the view — the slide sweep, reading it against its bar, names the example pair's inside date
+    (the Lander campaign's finish, on the Dallas lane's cyan) by its class and its text."""
+    with _studio(browser, view=view) as s:
+        _load_example(s.page, s.base, "/onepager-compare")
+        s.page.add_style_tag(content=f".lss-label.is-in,.lss-date.is-in{{fill:{ink}}}")
+        failures = _sweep(s.page, view, slide=True)
+    assert any("lss-finish-date is-in" in f and '"6/20/27"' in f for f in failures), failures
 
 
 # ── the CHANGE SUMMARY strip, the tags and the deltas fit their boxes (ADR-0544) ──────────────

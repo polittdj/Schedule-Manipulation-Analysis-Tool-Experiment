@@ -1214,13 +1214,24 @@ def _runs(root: ET.Element) -> list[tuple[str, str, bool]]:
     return out
 
 
+def _date_runs(lay: Layout | CompareLayout) -> list[tuple[str, Any]]:
+    """``(which, item)`` for every date run the layout places — ``which`` is ``start`` or
+    ``finish`` (LODESTAR 2.4: a bar's dates drawn at its two ends, each a text box of its own)."""
+    return [(w, p) for p in lay.items for w in ("start", "finish") if getattr(p, f"{w}_label")]
+
+
 def _glow_errors(root: ET.Element, lay: Layout | CompareLayout) -> list[str]:
     """The glow is on exactly the intended runs: an item's label OUTSIDE its bar (on Compare its
-    delta run too) and every link's type tag — never a label inside its bar, a NEW / REMOVED tag's
-    text, or any other text on the slide — and each glow is the slide's white at 1.5 pt, between
-    the run's fill and its typeface (DrawingML's schema order)."""
+    delta run too), a bar's date run BESIDE its bar (LODESTAR 2.4: a date outside its bar carries
+    the label's glow, ADR-0543's halo) and every link's type tag — never a label or a date run
+    inside its bar, a NEW / REMOVED tag's text, or any other text on the slide — and each glow is
+    the slide's white at 1.5 pt, between the run's fill and its typeface (DrawingML's schema
+    order)."""
     inside = {f"Label: {p.name}" for p in lay.items if p.inside}
     outside = {f"Label: {p.name}" for p in lay.items if not p.inside}
+    for which, p in _date_runs(lay):
+        box = f"{which.capitalize()} date: {p.name}"
+        (inside if getattr(p, f"{which}_inside") else outside).add(box)
     out = []
     for name, text, glows in _runs(root):
         want = name in outside or name.startswith("Logic link type: ")
@@ -1252,16 +1263,34 @@ def test_labels_outside_their_bars_and_type_tags_glow_and_nothing_else_does(
     Since ADR-0545 (2026-11-30) a compared row's label carries no delta run by default (flag
     F1, ``LABEL_VARIANCE``) — but the run is still a path of the painter (the flag, and every
     risk row's impact), so this slide is built with the flag ON and the rule for that run stays
-    pinned; without it the ``p.delta and not p.inside`` clause below found no run to judge."""
+    pinned; without it the ``p.delta and not p.inside`` clause below found no run to judge.
+
+    LODESTAR 2.4 (2026-12-02, attack F4): a bar's start and finish dates are text boxes of their
+    own — BESIDE the bar with the label's glow, INSIDE it with none. Each slide below carries both
+    kinds, so the rule for a date run is judged both ways.
+
+    And per KIND, per painter (D1c's re-check, its note N1): the painter decides both runs' glow on
+    one line (``pptx.py`` ``glow=not inside``), so a slide set that never holds an INSIDE FINISH
+    run let a mutant that glows one pass. The Timeline slides and the Compare slides here each
+    hold all four — start and finish, beside and inside — the inside finish on a bar that ends at
+    the chart's right edge (:func:`_both_ends_layout`, :func:`_both_ends_compare`). Seen red: that
+    mutant (an inside finish run painted with the glow) against this test, named by its box."""
     doc = _doc(ROUTE_ROWS)
     lay = build_layout(doc.items, TODAY, "T", links=_chain(doc))
     root = _slide(_render(lay))
+    ends, cends = _both_ends_layout(), _both_ends_compare()
+    for slide in (lay, _slipped_layout(), ends, cends):
+        sides = {getattr(p, f"{w}_inside") for w, p in _date_runs(slide)}
+        assert sides == {True, False}, "a slide with a date run beside its bar and one inside"
     assert any(p.inside for p in lay.items) and any(not p.inside for p in lay.items)
     assert any(name.startswith("Logic link type: ") for name, _t, _g in _runs(root))
     assert _glow_errors(root, lay) == []
+    assert _glow_errors(_slide(_render(ends)), ends) == []
     clay = _slipped_layout()
     croot = _slide(pptx.render_onepager_compare_pptx(clay, marking="CUI", source="s"))
     assert _glow_errors(croot, clay) == []
+    cends_root = _slide(pptx.render_onepager_compare_pptx(cends, marking="CUI", source="s"))
+    assert _glow_errors(cends_root, cends) == []
     monkeypatch.setattr(compare_mod, "LABEL_VARIANCE", True)
     tagged = _tagged_compare()
     troot = _slide(pptx.render_onepager_compare_pptx(tagged, marking="CUI", source="s"))
@@ -1269,7 +1298,94 @@ def test_labels_outside_their_bars_and_type_tags_glow_and_nothing_else_does(
     assert any(p.inside for p in tagged.items) and any(
         p.delta and not p.inside for p in tagged.items
     )
+    assert {getattr(p, f"{w}_inside") for w, p in _date_runs(tagged)} == {True, False}
     assert _glow_errors(troot, tagged) == []
+    every_kind = {(w, i) for w in ("start", "finish") for i in (True, False)}
+    for painter, slides in (("Timeline", (lay, ends)), ("Compare", (clay, cends, tagged))):
+        kinds = {(w, bool(getattr(p, f"{w}_inside"))) for s in slides for w, p in _date_runs(s)}
+        assert kinds == every_kind, f"{painter}: the slides judged hold only {sorted(kinds)}"
+
+
+@pytest.mark.parametrize("wrong", ["outside-without", "inside-with"])
+def test_mutation_a_date_run_with_the_wrong_glow_is_named(
+    monkeypatch: pytest.MonkeyPatch, wrong: str
+) -> None:
+    """MUTATION (LODESTAR 2.4): a date run BESIDE its bar painted without the label's glow, or one
+    INSIDE its bar painted with it — the same check names each such run by its box, and only
+    those."""
+    real = pptx._Slide.text
+
+    def text(self: Any, *args: Any, **kw: Any) -> None:
+        if str(kw.get("name", "")).startswith(("Start date: ", "Finish date: ")):
+            kw["glow"] = wrong == "inside-with"
+        real(self, *args, **kw)
+
+    monkeypatch.setattr(pptx._Slide, "text", text)
+    doc = _doc(ROUTE_ROWS)
+    lay = build_layout(doc.items, TODAY, "T", links=_chain(doc))
+    errors = _glow_errors(_slide(_render(lay)), lay)
+    want_inside = wrong == "inside-with"
+    boxes = {
+        f"{w.capitalize()} date: {p.name}"
+        for w, p in _date_runs(lay)
+        if bool(getattr(p, f"{w}_inside")) is want_inside
+    }
+    assert boxes and errors
+    assert {e.split(" (", 1)[0].split(": a label", 1)[0] for e in errors} == boxes, errors
+
+
+def test_mutation_an_inside_finish_date_with_the_glow_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MUTATION (LODESTAR 2.4, D1c's re-check, its note N1): a FINISH date run painted with the
+    label's glow wherever it stands — so the one that stands INSIDE its bar glows — is named by
+    its box, and only that box, on a Timeline and on a Compare slide alike."""
+    real = pptx._Slide.text
+
+    def text(self: Any, *args: Any, **kw: Any) -> None:
+        if str(kw.get("name", "")).startswith("Finish date: "):
+            kw["glow"] = True
+        real(self, *args, **kw)
+
+    monkeypatch.setattr(pptx._Slide, "text", text)
+    ends, cends = _both_ends_layout(), _both_ends_compare()
+    for slide, data in (
+        (ends, _render(ends)),
+        (cends, pptx.render_onepager_compare_pptx(cends, marking="CUI", source="s")),
+    ):
+        errors = _glow_errors(_slide(data), slide)
+        inside = {
+            f"Finish date: {p.name}"
+            for w, p in _date_runs(slide)
+            if w == "finish" and p.finish_inside
+        }
+        assert inside and errors
+        assert {e.split(" (", 1)[0].split(": a label", 1)[0] for e in errors} == inside, errors
+
+
+#: Three bars, the first OPENING the chart (no room on its left: its start date stands inside it)
+#: and the second CLOSING it (no room on its right: its finish date stands inside it).
+_BOTH_ENDS = [
+    OnePagerItem("Lane A", "Opens the chart", D(2027, 1, 4), D(2027, 2, 1), 2),
+    OnePagerItem("Lane A", "Closes the chart", D(2027, 3, 1), D(2027, 12, 31), 3),
+    OnePagerItem("Lane B", "Between them", D(2027, 5, 3), D(2027, 7, 30), 4),
+]
+
+
+def _both_ends_layout() -> Layout:
+    """A Timeline slide holding all four date-run kinds — start and finish, beside and inside."""
+    return build_layout(_BOTH_ENDS, TODAY, "T")
+
+
+def _both_ends_compare() -> CompareLayout:
+    """A Compare slide holding all four date-run kinds: the closing bar slipped to the chart's end
+    (G1: a compared row's runs are its CURRENT shape's dates)."""
+    prior = [*_BOTH_ENDS[:1], replace(_BOTH_ENDS[1], finish=D(2027, 11, 30)), *_BOTH_ENDS[2:]]
+    doc = compare_onepager_docs(
+        OnePagerDoc("p.xlsx", "S", tuple(keyed(prior)), (), ()),
+        OnePagerDoc("c.xlsx", "S", tuple(keyed(_BOTH_ENDS)), (), ()),
+    )
+    return build_compare_layout(doc, TODAY, "T")
 
 
 def _tagged_compare() -> CompareLayout:

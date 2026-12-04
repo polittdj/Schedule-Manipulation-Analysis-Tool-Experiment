@@ -265,10 +265,19 @@ def test_each_rule_the_page_states_about_unique_ids_is_what_the_program_does(
     assert log["Boots Two"] == "renamed (was “Boots 2”); moved +48 cal d (3/28/28 to 5/15/28)"
     assert log["Boots 1"] == "swimlane was “Flight”; moved +26 cal d (6/1/27 to 6/27/27)"
     assert "renamed (was “Boots 2”)" in _text(page)
-    # "the slide writes no variance beside an item — its label carries the item's own dates"
+    # "the slide writes no variance beside an item — it writes each item's own dates, a bar's
+    # at its two ends and a diamond's after its name" (the rule's words since LODESTAR 2.4; with
+    # the switch off they are 2.2's "its label carries the item's own dates")
     labels = {p.name: (p.label, p.delta) for p in lay.items}
     assert labels["Boots Two"] == ("Boots Two (5/15/28)", "")
-    assert labels["Lander Campaign"] == ("Lander Campaign (4/20/27 \u2013 6/20/27)", "")
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): this pinned the bar's
+    # ONE label, "Lander Campaign (4/20/27 to 6/20/27)" with an en dash. The item's own dates
+    # are still what the slide writes beside it — as two runs at the ends of its bar, the name
+    # a run of its own (the one-string label is pinned with the switch off in
+    # tests/reports/test_onepager.py).
+    assert labels["Lander Campaign"] == ("Lander Campaign", "")
+    campaign = next(p for p in lay.items if p.name == "Lander Campaign")
+    assert (campaign.start_label, campaign.finish_label) == ("4/20/27", "6/20/27")
 
 
 def test_without_the_column_the_same_pair_reads_as_the_rules_say_it_does(
@@ -710,16 +719,24 @@ def test_mutation_without_the_notice_the_left_off_rows_are_filed_as_an_assumptio
 
 
 def test_the_takeaway_lines_describe_the_labels_and_the_matching_as_drawn(
-    client: TestClient, state: SessionState
+    client: TestClient, state: SessionState, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     timeline = _text(_timeline(client, CURRENT6))
     assert "labelled with its name and finish date" not in timeline
-    assert "its name and its start and finish dates" in timeline
+    # MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): the line said "Every bar is
+    # labelled with its name and its start and finish dates" — true of 2.2's one label, not of a
+    # bar whose dates stand at its two ends. It says what the slide draws now; with the switch
+    # off it says 2.2's words again (the page reads the switch when it renders)
+    assert "its start date at its left end and its finish date at its right end" in timeline
+    assert "its name and its start and finish dates" not in timeline
     lay = page_timeline.onepager_layout(state, TODAY)
     assert lay is not None
-    labels = {p.name: p.label for p in lay.items}
-    assert labels["Lander Campaign"] == "Lander Campaign (4/20/27 \u2013 6/20/27)"  # both dates
-    assert labels["CDR"] == "CDR (9/25/27)"  # a milestone: its one date
+    # MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the bar's pin was ONE
+    # label, "Lander Campaign (4/20/27 to 6/20/27)" with an en dash; its name and its start and
+    # finish dates are three runs now. A milestone keeps its one label (flag G1).
+    shown = {p.name: (p.label, p.start_label, p.finish_label) for p in lay.items}
+    assert shown["Lander Campaign"] == ("Lander Campaign", "4/20/27", "6/20/27")  # both dates
+    assert shown["CDR"] == ("CDR (9/25/27)", "", "")  # a milestone: its one date
     with_ids = _text(_compare(client, PRIOR6, CURRENT6))
     assert "Items are matched by Unique ID" in with_ids and "no id to follow" not in with_ids
     assert "how far is in the CHANGE SUMMARY beside its swimlane and in the change log" in with_ids
@@ -731,3 +748,8 @@ def test_the_takeaway_lines_describe_the_labels_and_the_matching_as_drawn(
         "Loaded <b>prior.xlsx</b> · 6 item(s) · Unique IDs in column B · no status column." in page
     )
     assert "Loaded <b>current.xlsx</b> · 6 item(s) · column E: 1 complete." in page
+    # ... and the switch off: the line is 2.2's again (last — a layout laid out with the switch off
+    # must not be the one the lines above read)
+    monkeypatch.setattr(op, "DATE_RUNS", False)
+    was = _text(_timeline(client, CURRENT6, "off.xlsx"))
+    assert "its name and its start and finish dates" in was and "at its left end" not in was

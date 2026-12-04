@@ -20928,3 +20928,98 @@ commit, not a rebase. The resolution:
   skipped, 5 failed (the pre-merge commit: 8,140 of 8,266, the same 5 and the same 15), each failure identical on
   `main`'s untouched `src` here (pdfdetach ×2, the One-Pager caption box ×2, the `[jarvis]` panelkit click); CI's
   parity step 280 passed, 0 skipped. This pull request's CI: not measured when this was written.
+
+## 2026-12-03 — LODESTAR 2.4.0: a bar's dates stand at the bar; the dates work split out of #738 (ADR-0555) · v1.0.307
+
+- **Branch** `claude/zealous-hamilton-4ldkzt` from `main` @ `2fe49955` (#743's squash; CI #2088 and installer-smoke
+  #873 success), draft pull request #744. The operator's ruling 10 of 2026-12-03, "Split dates out": the dates at the
+  bar — built on #738 in stages D1, D1b and D1c, in other containers — ship as their own pull request, LODESTAR 2.4.0,
+  and #738 continues as the native-`.mpp` unit, LODESTAR 2.5.0. Ruling 9 shelved the 2.3 unit: no LODESTAR 2.3 was ever
+  released. Commits: the transfer (`5038c56d` — the 37 files checked out of #738, the archive rebuilt), the number
+  (`a9ff8845` — LODESTAR 2.2.2 → 2.4.0, its two pins moved red first, the ADR's draft), a snapshot the stop hook
+  forced while the close-out's first writer was at work (`b09bcf17`, 2026-12-03 23:55Z — the three documents,
+  v1.0.307 and the state documents with placeholders, unaudited), a second snapshot (`0e2dd346`, 2026-12-04 00:59Z —
+  the nine installers regenerated from the 1.0.307 wheel, the measured sections half-written), then the close-out
+  (the finished documents and ADR; the wheel and the nine installers once more only if what they embed had changed).
+- **The split, attacked before the first file moved (QC-3):** on #738, `git diff 639840f 3262dfc` = 37 files plus the
+  archive (14 under `src/`, 23 under `tests/`); none changed on #738 after `3262dfc` or on `main` since `78685917`; the
+  37 at `639840f` are `main`'s, so checking the blobs out reproduces the patch byte for byte (one sha-256 both ways,
+  `b8bef34e…1433b6`); no stage-A name in any of them. Every assumption survived.
+- **What it is:** an activity draws its start date, its finish date and its name as three texts — each date beside the
+  bar at its own end, else inside the bar at that end, the name alone; a bar with no place for a date keeps 2.2's one
+  label, beside the bar or on a line of its own and never inside it (ruling 5); a milestone keeps `Name (m/d/yy)`; a
+  text inside a bar takes the best of three inks; `DATE_RUNS = False` is 2.2's slide. The record format is untouched
+  (`reports/session_payload.py` is `main`'s file, format 2).
+- **Close-out re-read (QC-2):** two independent sweeps — one by container, one by content — and a first-hand probe of
+  the layout found three living documents still describing 2.2's one label: `lodestar/README.md`, `docs/USER-GUIDE.md`
+  §12c and `docs/DESIGN-SYSTEM.md` §7c. Each finding was judged against the code before it was applied; a proposal to
+  call the contrast ink a fifth rule "the LAYOUT owns" fell (the painters and the tokens own it).
+  Wording left as it is in `src/` — two window notes that say "label" and the docstrings above them, six comments,
+  one test docstring: eleven places — is listed in ADR-0555's Consequences.
+- **Across versions (2026-12-04; ADR-0555's Verification has every figure):** the archives of 2.1.0, of `main`'s
+  2.2.2 and of this branch's 2.4.0 were started as programs and driven over HTTP — by the compatibility probe on two
+  seven-row lists (P, 00:21Z to 00:53Z; read in its logs) and by the second writer on a seeded list of 180 rows and
+  one of 750 (X, 01:15Z to 01:34Z). 2.2.2 and 2.4.0 write a byte-identical record (format 1 or 2; no layout, no
+  version), and each restored the other's twelve exports of each list (X: 48 restores, 93 checks a list and none
+  failed; P: 12 of 12 each way, also with 2.2.0 and 2.2.1): the layout is the RESTORING program's own and its
+  re-exports are its own bytes, so 2.4.0 sets the dates at the bar on 2.2's slide and 2.2.2 one label on 2.4's. At
+  750 rows the two leave different numbers of rows off (Timeline 278 / 284; Compare 307 / 318, and 425 / 426
+  without Unique IDs), and the Excel export's Notes sheet differs with them — X's first check, which asked for the
+  byte-identical workbook P had found on its lists, failed on those four. The 2.1.0 program gave one reply and one
+  layout for a 2.2.2 file and its 2.4.0 twin, all twelve kinds. The Desktop shortcut is made once per archive PATH
+  (X on Linux, 25 checks; P): 2.4.0 started from another folder made a deleted shortcut again, pointing at itself.
+  `lodestar/README.md` gained those sentences — "LODESTAR 2.2 or 2.4" and what 2.1 does with a 2.4 export, a
+  paragraph on 2.2 and 2.4, a paragraph on the shortcut's "once" — and the guide's LODESTAR section (the one after
+  12c) one; every sentence a test pins in the README stands. Nothing was written where nothing was measured: a
+  2.4.0 export re-saved by PowerPoint, and a browser tab left open from 2.2 (replayed by P, never run live), are
+  UNVERIFIED in the ADR and the hand-off, each with what would settle it.
+- **The close-out was interrupted twice** (times UTC, read off the commits, the API and file times). At 2026-12-03
+  23:55Z the stop hook forced a snapshot commit of the half-written close-out (`b09bcf17`); its CI run #2091 could not
+  be green — it carries v1.0.307 while its nine installers still embed the 1.0.306 wheel, and its `floor` job and
+  both `test` jobs failed on the four embedded-wheel checks alone (each 4 failed, 7,726 passed, 605 skipped, 104
+  xfailed). At about 2026-12-04 00:08Z the container restarted and ended both pipelines: the two sweeps had
+  finished; the re-measurement had written its notes through its twelfth and last claim but never reported; the
+  compatibility probe left nothing; the writer died in its fourth task of six; the auditor and the gate had not
+  started. The disk survived, and the work was recoverable only because the writer and the re-measurement had kept
+  running notes on it. The dead writer had been WAITING — polling for up to an hour — for the re-measurement and the
+  probe: an agent that waits for another is stranded when either dies. The order of work now lives in the
+  orchestration script, and work is handed over by file.
+- **After the restart (2026-12-04):** #738's hand-off corrected (`4838ff34` on `claude/nice-fermi-vwsjau`, 00:09Z,
+  documents only: this branch's third commit is an unfinished snapshot); the clone's converter pin repaired (00:15Z,
+  under Verified); `origin/main` read as still `2fe49955`, ADR-0555 and v1.0.307 still free there (00:17Z); #744's
+  description given a status notice (00:17Z); a second snapshot pushed (`0e2dd346`, 00:59Z — the nine installers
+  regenerated from the 1.0.307 wheel, the measured sections half-written; the four embedded-wheel checks, run here
+  in one scratch copy of the tree, are 4 failed with `b09bcf17`'s installers and 4 passed with these). The close-out
+  was finished, from 00:21Z, in this order: a compatibility probe beside a writer for the measured sections; a
+  second writer for the cross-version sentences; two independent audits; the lead's review; the last rebuild
+  (archive, wheel, nine installers); the full gate.
+- **The context wall** was MEASURED at about 357 to 361 thousand tokens where the meter assumed 920 thousand. The
+  session compacted twice, and the work moved to agents and files; a memory note records the wall.
+- **Measured** (the seeded population, 648 slides; re-derived on this branch by an independent re-measurement on the
+  frozen commit, M, and by the close-out's own count on the checkout, W — they agree; *carried* = read in the stages'
+  notes on #738 and not re-derived): rows drawn 16,813 → 16,637; label size, median / mean, 8.72 / 9.03 → 9.14 / 9.22
+  pt; slides with rows left off / rows left off 36 / 682 → 37 / 678; at the cap / below 5.0 pt / emergency 195 / 126
+  / 64 → 209 / 122 / 65; 13,183 bars, 12,158 (92.2 %) with three runs and 1,025 keeping 2.2's one label (Timeline 363
+  = left 332 / right 26 / a line of its own 5; Compare 662 = 252 / 263 / 147; none inside its bar); start date beside
+  / inside 11,331 / 827 and finish 10,437 / 1,721, where the stages' notes say 11,332 / 826 and 10,436 / 1,722 (D1's
+  first build, *carried*); oracle 0 faults / 719 advisories (`main` 0 / 708). `DATE_AIR` = 0.0 in memory: 2 oracle
+  faults on 2 slides; 2.0 costs 15 rows and one more row left off, and no emergency slide (the stages' "one more" was
+  D1's build, *carried*). The name's air alone: 23 rows on 27 slides (the stages' "+25 on 28" compared two builds,
+  *carried*). The switch off is `main`: 648 layouts (the eleven `ADDED_2_4` names removed) and 3,240 exported files
+  byte for byte — M on the frozen commit; at the close-out, the exports again on the checkout's sources and the
+  repository's own two tests; the switch ON differs on 613 slides. *Carried:* the browser's DOM (432 slide-views, 0
+  differences), the Excel export, the windowed slides, the mutation battery. Ink inside a bar: lowest 4.78 in the
+  exports (M); 4.85 in LODESTAR Bright and 4.78 in POLARIS² daylight by the token sheets (W). Layout time about +14 %
+  against `main`, approximate (M); the stages' "+9.5 %, then +4 %" cannot be measured apart. ADR-0555's table gives
+  each figure with the stages' value beside it.
+- **Verified:** red control on `main`'s untouched `src`: 228 failed, 482 passed, 4 errors. The stand-alone battery on
+  the frozen transfer commit: 2,938 passed, 4 failed, 2 skipped — the four are this container's (pdfdetach ×2, the
+  One-Pager caption box ×2), red on `main`'s `src` here; CI passes the caption pair in its browser job and runs the
+  pdfdetach pair in no job. CI on `a9ff8845` (CI #2089): `cui-guard`, the three Python 3.10 jobs and the browser job
+  green; `floor` and `test (3.13)` red on the same four tests (4 failed, 7,726 passed, 605 skipped, 104 xfailed) —
+  DOC-014, the wheel's lockstep and the two state-document guards, all the close-out's own. Three had been predicted;
+  the fourth, DOC-014, was found by the first writer at 2026-12-03 22:57Z, before CI said so (23:24Z). The converter
+  pin: a depth-1 fetch into the clone had made it a shallow boundary
+  (`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red here, three cases, found 2026-12-03
+  23:00Z); a depth-2 fetch at 2026-12-04 00:15Z moved the boundary to its parent `66d98c33` (3 failed → 3 passed).
+  @@LOG-GATE@@

@@ -127,7 +127,7 @@
     });
     var barH = L.bar_h, ms = L.ms;
     L.items.forEach(function (p) {
-      var fill = laneVar(L.lanes[p.lane].color), g = el("g", { class: "op-item" + (p.milestone ? " op-ms" : " op-act"), "data-key": p.key || null });
+      var fill = laneVar(L.lanes[p.lane].color), g = el("g", { class: "op-item" + (p.milestone ? " op-ms" : " op-act"), "data-key": p.key || null, style: L.date_runs ? "--bar-ink:" + laneInk(L.lanes[p.lane].color) : null }); // --bar-ink: a text inside its bar (G19), only with the switch on (G20)
       var title = el("title", {}, p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish) + (p.done ? " · complete" + (L.status_label ? " (" + L.status_label + ")" : "") : ""));
       g.appendChild(title);
       if (p.milestone) {
@@ -137,7 +137,7 @@
         g.appendChild(el("rect", { x: p.x0, y: p.y - barH / 2, width: p.x1 - p.x0, height: barH, rx: 1.2, fill: fill, class: "op-bar" }));
       }
       if (p.done && p.done_x !== null) doneBadge(g, p.done_x, p.y, p.done_r);
-      label(g, L, fits, p, p.label_x);
+      dates(g, L, fits, p); label(g, L, fits, p, p.label_x); // a bar's two date runs (LODESTAR 2.4), then its name
       svg.appendChild(g);
     });
     // ── today: the tool-wide DD marker, plus the one-pager's own dated caption ──
@@ -172,6 +172,26 @@
     fitAll(fits);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (svg.isConnected) fitAll(fits); });
     return svg;
+  }
+
+  // ── LODESTAR 2.4 (dates at the bar; the operator's ruling of 2026-12-01): a bar's two DATE
+  // RUNS, its start date (`start_*`) and its finish date (`finish_*`), each where the LAYOUT
+  // put it — beside the bar, in the label's ink on the label's halo, or inside it at that end,
+  // in the bar's contrast ink (flags G9, G19: --bar-ink on the item's group, the view's
+  // --lane-N-ink of its hue — sf-themes.css — set ONLY while the layout says the dates are at
+  // the bar, `date_runs`, flag G20: switched off, the sheet's 2.2 ink) — on the bar's own row and centred like a label there, each
+  // held to the cell the layout reserved for it (`start_w` / `finish_w`). Both helpers sit BELOW
+  // the axis caption's call site, whose line two tests pin (test_dd_line_ledger,
+  // test_r11_panel_contract): a function declaration is hoisted, so paint() calls them above. ──
+  function laneInk(i) { return "var(--lane-" + ((i % 10) + 1) + "-ink)"; }
+  function dates(g, L, fits, p) {
+    ["start", "finish"].forEach(function (side) {
+      var x = p[side + "_x"], inside = !!p[side + "_inside"];
+      if (!p[side + "_label"] || x === null || x === undefined) return;
+      var t = el("text", { x: x, y: p.y + L.label_pt * 0.35, "text-anchor": p[side + "_anchor"], class: "op-date op-" + side + "-date" + (inside ? " op-date-in" : ""), style: "font-size:" + L.label_pt + "px" + (inside ? "" : ";stroke-width:" + 0.42 * L.label_pt + "px") }, p[side + "_label"]);
+      g.appendChild(t);
+      fits.push([t, p[side + "_w"]]);
+    });
   }
 
   function boot() {
