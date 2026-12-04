@@ -21243,3 +21243,29 @@ commit, not a rebase. The resolution:
 - **Rebuilt again from that tree:** the wheel (2,184,249 bytes, 282 packaged files byte-identical to `src/`) and
   the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
 - **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
+
+## 2026-12-04 (c) — The documented `node --check` gate fails on any broken file (ADR-0560; A0923-TST-001 of repair unit U18) · v1.0.311
+
+- **Branch:** `claude/serene-lamport-pkqsnp` from `main` @ `5b907599`; draft pull request #752, handed by the operator (15:10Z, in this session) to session A172 to merge — the merge coordinator they named on 2026-12-04. Recorded
+  #749's merge (squash `5b907599`, tree `755f9226` identical to the head `68715973`, 81 s after 11/11 green) and `main`'s
+  runs for it (installer-smoke #883 success; CI #2118 success: 8,224 passed, 605 skipped, 106 xfailed).
+- **Measured (node v22.23.5):** `node --check` with several files checks only the first — the glob in CLAUDE.md:189,
+  steward:98 and REPO-INVENTORY:474 exits 0 with a broken middle file; the per-file loops in full-gate:56, qc-checker:30
+  and ui-change:89 end `|| echo "JS FAIL: $f"` and exit 0 too. The real tree: 69 of 69 pass per file (the glob only ever
+  checked `a11y.js`). A bare `exit 1` loop closes the shell it is pasted into.
+- **Changed:** those six lines → `(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)`;
+  full-gate and ui-change state both traps in prose; REPO-INVENTORY:789 describes the loop.
+  `tests/audit/test_audit_20260923_tst.py::test_a0923_tst_001_…` un-xfailed and widened: exit status is the verdict, a
+  middle-broken and a clean tree, every instruction document by glob, a six-document carrier floor.
+- **Verified:** red first on `main`'s documents (`1 failed, 11 xfailed`, six carriers named) → green (`1 passed, 11
+  xfailed`); mutants 9/9 red by name, controls 2/2 green, in a scratch worktree with `PYTHONPATH` pinned (the module
+  otherwise reads the main checkout); ruff 0, format 0 (1,476 files), mypy 0 (190), bandit 0, loop 0 over 69 files;
+  full suite (a scratch worktree holding this commit's tree; 29:32): 8,294 passed, 534 skipped, 105 xfailed, 2 failed — the 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically here on `main`'s own `src/` (this image's `pdfdetach` is a list-only wrapper that refuses to save); the population, 8,935, equals the previous session's, with 3 more environment skips, not identified · `-m parity`: 280 passed, 34 skipped.
+- **Settled (was UNVERIFIED):** CI's runners have node: #752's `test (3.11)` on `dee3c6f7` reported 8,225 passed, 605 skipped, 105 xfailed, against `main`'s 8,224 / 605 / 106 for `5b907599` — the pin runs and passes on CI. **Open:** U18's other seven findings.
+- **Merged `main` @ `a4ac3e56` (#747, squash-merged 15:43:32Z, tree identical to its head `fd5d0882`)** into the branch
+  after `7d0f500f` went green 9/9 (both `test` jobs 8,225 passed, 605 skipped, 105 xfailed). Conflicts only in this log and
+  LESSONS-LEARNED (both entries kept). `main`'s CI #2131 for `a4ac3e56`: IN PROGRESS at 16:26Z.
+- **Merged `main` @ `34fdf5a4` (#746, ADR-0556, v1.0.312; squash-merged 17:38:05Z, tree identical to its head
+  `748d5cbd`)** into the branch: #746's handoff section archived under this one, both sides' log and lessons entries
+  kept. `main`'s CI #2131 for `a4ac3e56`: success. installer-smoke #891 for `34fdf5a4`: failure (`linux`, a `curl`
+  HTTP 500, on a tree identical to the green head; not diagnosed here).
