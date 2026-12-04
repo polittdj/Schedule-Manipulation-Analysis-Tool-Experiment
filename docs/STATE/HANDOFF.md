@@ -7,7 +7,8 @@
 > `claude/friendly-franklin-gxzcls` from `main` @ `bb33bd23` (#744's squash). The campaign's open disclosures are
 > carried UNCHANGED in the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`.
 
-STATUS (current) — branch `claude/friendly-franklin-gxzcls`, draft pull request #746; the OPERATOR merges. Highest
+STATUS (current) — branch `claude/friendly-franklin-gxzcls`, draft pull request #746; the merge coordinator (session A172) squash-merges it, at the operator's standing
+request of 2026-12-04, once its checks pass on a head up to date with `main`. Highest
 ADR on disk **ADR-0559** (`main`'s, #749); this branch's own is **ADR-0556**. Version **1.0.312**; LODESTAR **2.4.0**,
 untouched (`importers/mpp_mpxj.py` is not an archive member; `build_lodestar.py --check`: current, 1,275,244 bytes).
 Whether any of this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
@@ -189,7 +190,8 @@ name ADR-0560, so one of them must renumber.
   check behind the folder gate) made a gate mutant invisible to every outcome test; only the kernel watch saw it —
   remove provably dead defensive code so every line can fail a test · a sentence the operator reads must be true on
   Windows, the platform the operator runs, not only on the one the tests run on.
-* **Next:** the operator merges #746 or not. **Verify on a Windows host:** run
+* **Next:** the merge coordinator merges #746 once its checks pass (#747 merged first, as `a4ac3e56`).
+  **Verify on a Windows host:** run
   `tests/importers/test_java_search_roots.py` there and a planted `java.exe` probe (the census's W1–W7, J and L
   cases). **When #738 merges,** reconcile the bridge's divergence above. **Whichever of #746 / #748 merges later**
   (#749 merged as `5b907599`) merges `main` again, re-checks its numbers against the other's and rebuilds the wheel

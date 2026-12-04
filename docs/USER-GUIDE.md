@@ -366,8 +366,8 @@ Unique-ID list is in a newer record format that LODESTAR 2.1 does not restore (i
 exactly what 2.1 does with each kind of file).
 **LODESTAR 2.4** (ADR-0555; no 2.3 was released) sets a bar's dates at the bar — the start date at
 its left end, the finish date at its right end, beside the bar or inside it where there is no room
-beside it — with the name on its own, and sets every text inside a bar in the ink that contrasts
-best with that bar's colour. A 2.4 export carries the same record as a 2.2 export: LODESTAR 2.2 and
+beside it — with the name on its own, and sets every text inside a bar in whichever of three inks
+contrasts best with that bar's colour. A 2.4 export carries the same record as a 2.2 export: LODESTAR 2.2 and
 2.4 each restore the other's PowerPoint, Excel and PDF, each drawing the slide its own way, and
 LODESTAR 2.1 does with a 2.4 export what it does with a 2.2 one (the README has the detail).
 
