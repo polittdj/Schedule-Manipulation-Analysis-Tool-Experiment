@@ -2,6 +2,7 @@
 
 Continue the LODESTAR 2.4 / 2.5 work. Two draft pull requests are open:
 
+- **NEWEST (2026-12-04 03:55Z): #744 IS MERGED** — `main` is `bb33bd23`, a squash of an UNFINISHED snapshot: the program is right (LODESTAR 2.4.0, v1.0.307, ADR-0555), but `main`'s close-out documents are unaudited and hold three `@@…GATE@@` markers. A documents-only follow-up pull request from `claude/zealous-hamilton-4ldkzt` finishes them; check whether it exists and has merged before anything else. Read NEXT-SESSION.md Session 4's 03:55Z UPDATE first; it wins over every bullet below.
 - **Newest state (2026-12-04 02:15Z): read NEXT-SESSION.md Session 4's 02:15Z UPDATE first.** #744 has FIVE commits, the last `2067c991`; the nine installers are ALREADY rebuilt at 1.0.307; the documents are written but unaudited; the full gate has not run; the operator holds a pre-release zip of LODESTAR 2.4.0 for hands-on testing. Where the two bullets below say otherwise, this wins.
 - **#744** — branch `claude/zealous-hamilton-4ldkzt`, LODESTAR 2.4.0, the dates at the bar. Its third commit, `b09bcf17`, is an UNFINISHED
   snapshot of the close-out (a container restart killed the rest). Finish the close-out FIRST, on that branch. Do NOT
