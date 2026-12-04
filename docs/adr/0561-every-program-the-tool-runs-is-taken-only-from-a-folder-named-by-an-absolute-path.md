@@ -1,11 +1,11 @@
-# ADR-0561 — Every program the tool's own code runs by name is taken only from a folder named by an ABSOLUTE path: on POSIX a `.`, an empty entry or a relative folder of `PATH` (and, for the spawns that passed a bare name to `subprocess`, `PATH=""` itself) handed `ollama`, `nvidia-smi`, `pkill`, `sysctl`, `vm_stat` and LODESTAR's `gio` a program planted in the working folder, and each was RUN — so was a planted `ollama.exe` under a relative `LOCALAPPDATA`; one helper now finds every one of them, the ADR-0556 way, and what the tool starts inherits a `PATH` of absolute folders only · v1.0.314
+# ADR-0561 — Every program the tool's own code runs by name is taken only from a folder named by an ABSOLUTE path: on POSIX a `.`, an empty entry or a relative folder of `PATH` (and, for the spawns that passed a bare name to `subprocess`, `PATH=""` itself) handed `ollama`, `nvidia-smi`, `pkill`, `sysctl`, `vm_stat` and LODESTAR's `gio` a program planted in the working folder, and each was RUN — so was a planted `ollama.exe` under a relative `LOCALAPPDATA`; one helper now finds every one of them, the ADR-0556 way, and what the tool starts inherits a `PATH` of absolute folders only · v1.0.315
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Extends:** ADR-0556 (pull request #746 — the product's Java lookup; the
 same rule, written once for every other program; its "Deliberately NOT done" named this class) · **Relates:**
 ADR-0315 (the Ollama lifecycle), ADR-0539 / ADR-0548 (LODESTAR's archive and its Python 3.10 promise) · **Ships:**
-v1.0.314 (v1.0.312 is #746's and v1.0.313 #751's; ADR-0560 is held by #752, `claude/serene-lamport-pkqsnp`, and named
-by #751 too — both pushed mid-session: this ADR was renumbered 0560 → 0561 and its version 1.0.313 → 1.0.314 as each
-appeared)
+v1.0.315, assigned by the merge coordinator, session A172 (v1.0.312 is #746's, v1.0.313 #748's, v1.0.314 #751's;
+ADR-0560 is #752's and ADR-0562 #751's) — after this ADR had been renumbered 0560 → 0561 and its version 1.0.313 →
+1.0.314 as other sessions' numbers appeared mid-session
 
 ## Context — the claim, re-verified by execution on `main` @ `5b907599`
 
@@ -95,12 +95,13 @@ entry; executed). The **claim is CONFIRMED, and the class is wider than the two 
    holding `taskkill` ahead of it) would have left Quit unable to stop Ollama — the ADR-0315 complaint. Only those two
    names; a third-party program gets no system-folder guess.
 
-**Not shared with `importers/mpp_mpxj.py` yet.** #746 holds `_absolute_here` / `_java_on_path` there and is not merged;
-editing that module here would collide with it. The helper's POSIX walk and its Windows refusal are the same algorithm as
+**Not shared with `importers/mpp_mpxj.py`.** #746 holds `_absolute_here` / `_java_on_path` there; it was not merged when
+this was written, and editing that module here would have collided with it. It merged at 17:38Z (`34fdf5a4`) while this
+pull request waited, and the fold was still not made: the coordinator wound POLARIS work down until LODESTAR 2.5.0 ships,
+so this pull request finishes only what it already was. The helper's POSIX walk and its Windows refusal are the same algorithm as
 #746's (read at `81bef00b`, 2026-12-04; the System32 fallback and `absolute_path_env` are this ADR's additions). Whichever
 of #746 / this merges second can fold `_java_on_path` onto `find_program("java")`, alias `_absolute_here` to
-`absolute_here` and pass the JVM `absolute_path_env()` — UNVERIFIED as a differential (no test compares them: #746 is not
-on `main`).
+`absolute_here` and pass the JVM `absolute_path_env()` — UNVERIFIED as a differential (no test compares them).
 
 ## QC-3 — the plan's assumptions, attacked before the first edit (and what fell)
 
@@ -162,7 +163,7 @@ What held, per the reviewer: every POSIX `PATH` shape it tried (`.`, empty first
 * **LODESTAR**: rebuilt (1,283,603 bytes), `--check` current; `tests/lodestar/` before the re-pin: 1 failed (the member
   oracle, the expected one), 303 passed, 158 skipped; on the final archive `test_lodestar_pyz.py` and
   `test_lodestar_py310.py` (Python 3.10.20) 46 passed.
-* **Full gate**, on the code-final tree: ruff, ruff format (1,479 files), mypy --strict (191 source files), bandit and `node --check` exit 0; pytest on the code-final tree (v1.0.314; the wheel, the nine installers and `LODESTAR.pyz` rebuilt), measured before the documents were written: 8,376 passed, 520 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until the work commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main`'s untouched `5b907599` in this container (2 failed, measured by the lead) and skipped by CI. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+* **Full gate**, on the code-final tree: ruff, ruff format (1,479 files), mypy --strict (191 source files), bandit and `node --check` exit 0; pytest on the code-final tree as it stood before #746 merged in (v1.0.314; the wheel, the nine installers and `LODESTAR.pyz` rebuilt), measured before the documents were written: 8,376 passed, 520 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until the work commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main`'s untouched `5b907599` in this container (2 failed, measured by the lead) and skipped by CI. Parity (`pytest -m parity`): 280 passed, 34 skipped.
 
 ## Deliberately NOT done
 

@@ -1,15 +1,13 @@
-# Handoff — 2026-12-04 (c) (every program the tool's own code runs by name is taken only from a folder named by an absolute path, and what it starts inherits a PATH of absolute folders only: a `.`, an empty entry or a relative folder of PATH — and PATH="" for the bare-name spawns — no longer hands ollama, nvidia-smi, pkill, sysctl, vm_stat, taskkill, powershell, py, pwsh or gio a program planted in the working folder; one helper, the ADR-0556 way · ADR-0561 · v1.0.314)
+# Handoff — 2026-12-04 (c) (every program the tool's own code runs by name is taken only from a folder named by an absolute path, and what it starts inherits a PATH of absolute folders only: a `.`, an empty entry or a relative folder of PATH — and PATH="" for the bare-name spawns — no longer hands ollama, nvidia-smi, pkill, sysctl, vm_stat, taskkill, powershell, py, pwsh or gio a program planted in the working folder; one helper, the ADR-0556 way · ADR-0561 · v1.0.315)
 
 > **A Law-1 hardening beside the AUDIT-2026-09-23 campaign**, at the operator's brief of 2026-12-04 (re-verify a claim
 > ADR-0556's adversarial review reported and no lead re-ran). Branch `claude/admiring-mccarthy-xbh7pz`, from `main` @
-> `5b907599`, `main` @ `a4ac3e56` merged in; draft pull request #753 — merged by session A172 (the LODESTAR lead), the
+> `5b907599`, `main` @ `a4ac3e56` and `34fdf5a4` merged in; draft pull request #753 — merged by session A172 (the LODESTAR lead), the
 > single merge coordinator since the operator's word of 2026-12-04 ~15:15Z: marked `READY FOR A172 TO MERGE` once CI
-> is green on a head with the latest `main`, and then nothing more is pushed to it. **ADR-0561 and v1.0.314 on purpose —
-> four other sessions were numbering at the same time:** #746 holds ADR-0556 / v1.0.312, #748 ADR-0558 / v1.0.310, #752
-> (`claude/serene-lamport-pkqsnp`) ADR-0560 at v1.0.311, and #751 (`claude/upbeat-darwin-7d69b9`, "merge after #746")
-> v1.0.313 and names ADR-0560 too; #750 is stacked into #746. This ADR was renumbered 0560 → 0561 and its version
-> 1.0.313 → 1.0.314 as each appeared mid-session. Whichever merges later re-checks both numbers, merges `main` and
-> rebuilds the wheel, the nine installers and `lodestar/LODESTAR.pyz`.
+> is green on a head with the latest `main`, and then nothing more is pushed to it. **ADR-0561 and v1.0.315 — assigned by the
+> coordinator** (A172, 17:38Z: #748 v1.0.313, #751 v1.0.314 with ADR-0562, #752 keeps ADR-0560, #753 v1.0.315 with
+> ADR-0561), after this ADR had been renumbered 0560 → 0561 and its version 1.0.313 → 1.0.314 as other sessions' numbers
+> appeared mid-session (#746 held v1.0.312).
 
 **Recorded first — pull request #749's merge (owed by this work commit, observed through the API).** #749 (ADR-0559,
 v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as `5b907599` (parent `676ee840`), about 81 s after
@@ -18,7 +16,13 @@ its 11 checks went green (last completed 12:46:10Z); squash tree `755f9226` is i
 only — the record of #744) was squash-merged at 15:43:32Z as `a4ac3e56` (parent `5b907599`), about 39 s after its 9
 checks went green (15:42:53Z); squash tree `730340b6` identical to its head `fd5d0882`; `main`'s CI #2131 (47367985243)
 for it was IN PROGRESS when read (~16:20Z). This branch merged `a4ac3e56` (a merge, not a rebase): the lessons log and
-the session log conflicted where both added an entry — both kept, each in its log's order.
+the session log conflicted where both added an entry — both kept, each in its log's order. **And #746** (ADR-0556, v1.0.312 — the Java lookup) was squash-merged at 17:38:05Z as `34fdf5a4` (parent `a4ac3e56`),
+about 45 s after its 11 checks went green (17:37:20Z); squash tree `3ecd3b9c` identical to its head `748d5cbd`; `main`'s
+CI #2136 (47389113724) and installer-smoke #891 (47389112603) for it were IN PROGRESS when read (~17:45Z); `main`'s CI
+#2131 (47367985243) for `a4ac3e56` (#747): success. This branch merged `34fdf5a4` as well: the version, the nine
+installers and four state documents conflicted — the version set to the coordinator's 1.0.315, the wheel and the
+installers rebuilt, #746's handoff section moved to the top of the archive (demoted), both lessons and both session-log
+entries kept.
 
 **The claim, re-verified by execution: CONFIRMED, and the class is wider.** Stand-ins that record when they RUN, planted
 in a fresh working folder and in a relative folder under it; the product's own code called from there (Python 3.13.18).
@@ -41,7 +45,7 @@ call site in `ai/ollama_process.py`, `web/system.py` and `lodestar/shortcut.py` 
 the helper (55 members, oracle re-pinned on purpose; Python 3.10 checked). An AST census keeps the class closed
 (`importers/mpp_mpxj.py` exempt: #746's). Three stop-server tests made hermetic.
 
-**Verified.** Red first, measured by the lead on `main`'s untouched `5b907599` (a separate worktree, only the new test file added): `tests/test_program_lookup.py` 46 failed / 25 passed — the 25 are five `PATH=""` cases the standard library's own lookup also misses, the PATH-order control, and nineteen tests of the census's own teeth — and 71 passed on the fix. Mutants 35/35 killed by name (27 in the product, 8 in the census; one equivalent census mutant retired, explained in the ADR). LODESTAR: `test_lodestar_pyz.py` + `test_lodestar_py310.py` (Python 3.10.20) 46 passed on the final archive. Full gate: ruff, ruff format (1,479 files), mypy --strict (191 source files), bandit and `node --check` exit 0; pytest on the code-final tree (v1.0.314; the wheel, the nine installers and `LODESTAR.pyz` rebuilt), measured before the documents were written: 8,376 passed, 520 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main`'s untouched `5b907599` in this container (2 failed, measured by the lead) and skipped by CI. Parity (`pytest -m parity`): 280 passed, 34 skipped. After the documents: `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards` 527 passed, 4 skipped, 104 xfailed, 0 failed (DOC-014 went green once the kickoff's closing line named ADR 0561 / 1.0.314); `tests/installer`, `tests/lodestar/test_lodestar_pyz.py` and `tests/test_program_lookup.py` passed in the same tree.
+**Verified.** Red first, measured by the lead on `main`'s untouched `5b907599` (a separate worktree, only the new test file added): `tests/test_program_lookup.py` 46 failed / 25 passed — the 25 are five `PATH=""` cases the standard library's own lookup also misses, the PATH-order control, and nineteen tests of the census's own teeth — and 71 passed on the fix. Mutants 35/35 killed by name (27 in the product, 8 in the census; one equivalent census mutant retired, explained in the ADR). LODESTAR: `test_lodestar_pyz.py` + `test_lodestar_py310.py` (Python 3.10.20) 46 passed on the final archive. Full gate: ruff, ruff format (1,479 files), mypy --strict (191 source files), bandit and `node --check` exit 0; pytest on the code-final tree as it stood before #746 merged in (v1.0.314; the wheel, the nine installers and `LODESTAR.pyz` rebuilt), measured before the documents were written: 8,376 passed, 520 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main`'s untouched `5b907599` in this container (2 failed, measured by the lead) and skipped by CI. Parity (`pytest -m parity`): 280 passed, 34 skipped. After the documents: `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards` 527 passed, 4 skipped, 104 xfailed, 0 failed (DOC-014 went green once the kickoff's closing line named ADR 0561 / 1.0.314); `tests/installer`, `tests/lodestar/test_lodestar_pyz.py` and `tests/test_program_lookup.py` passed in the same tree. After merging #746 (v1.0.315, the wheel and the nine installers rebuilt; `LODESTAR.pyz` unchanged and current): statics exit 0 (mypy 191 source files), 9,011 tests collected; `tests/test_program_lookup.py`, `tests/ai`, `tests/importers`, `tests/installer`, `tests/lodestar` (Python 3.10.20 included) and the state-document, standing-rule, audit and guard suites 2,377 passed, 152 skipped, 106 xfailed, 0 failed; the whole suite on the final head is CI's.
 
 **Open for the OPERATOR — rulings, nothing changed for them:**
 (1) **The standard library's `webbrowser`** — measured: `webbrowser.open` (the launcher and LODESTAR, at EVERY start)
@@ -49,8 +53,9 @@ RAN a planted `xdg-open` with `PATH=.:/usr/bin:/bin` and `DISPLAY` set. It looks
 site can pass it a program. Options: (a) rewrite the tool's own `PATH` once at the two entry points with
 `absolute_path_env()`'s rule (it would cover every library the tool calls); (b) the tool opens the page itself via
 `find_program`; (c) leave it. The most exposed member of the class left standing.
-(2) **After #746 merges**, fold `_java_on_path` onto `find_program("java")` and hand the JVM `absolute_path_env()` (same
-algorithm; no differential run).
+(2) **#746 merged (17:38Z)**: folding its `_java_on_path` onto `find_program("java")` and handing the JVM
+`absolute_path_env()` is left undone — the coordinator wound POLARIS work down until LODESTAR 2.5.0 ships (17:00Z), so this
+pull request finishes only what it already was; `importers/mpp_mpxj.py` stays exempt from the census.
 **UNVERIFIED:** Windows by execution (simulated by tests — including the System32 fallback), macOS (`_mac_memory`
 executed on Linux).
 

@@ -458,6 +458,53 @@ those fixed defects in earlier "closed" fixes:
 * **Keep the old failure contract when you move a lookup.** `require_program` raises the `FileNotFoundError` the spawn
   used to raise, so eleven call sites kept their handling untouched.
 
+### 2026-12-04 (b) — "Is my number taken?" is the wrong collision check; a wait that returns at once because the URL already matches waits for nothing
+
+* **A version can collide by going backwards.** The brief asked whether `main`'s new commit took ADR-0556 or v1.0.308. It
+  took neither — it took v1.0.309, so keeping 1.0.308 would have moved `main`'s version backwards on merge. Check against
+  `main` AND every open pull request (here 1.0.310 / 1.0.311) and take the next free number above all of them.
+* **`page.wait_for_url(X)` on a page already at X returns at once** (Playwright then only awaits the current document's load
+  state). A same-URL redirect is never waited for: the next read lands on the old page (a pass that proves nothing) or on
+  the new page before its restore (a red that looks like a flake). Wait on the navigation itself (`expect_navigation`
+  around the action) and prove which document the read hit (a marker on the old window).
+* **A test that can fail only by luck is the same defect as one that cannot fail.** 4 of 4 baseline reads were the old
+  page's: "the choice survives the navigation" was never exercised. Measure where a read lands before believing its colour.
+* **A clean merge of a rotated document still needs the new rotation:** `HANDOFF-ARCHIVE.md` merged clean (both sides had
+  archived the same section); the section `main` had made current still had to move to the archive's top.
+
+### 2026-12-04 — A twin can be red for its oracle's own error; a redundant check can hide a mutant from every outcome test; a sentence the operator reads must be true on the operator's platform (ADR-0556)
+
+* **What happened.** On POSIX a backslash is no path separator, so `Path(r"C:\Program Files\Java")` is one relative
+  file name, read from the working folder. The product's Java lookup searched seven such names, and a relative
+  `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`: a planted `java.exe` was
+  found, judged the operator's own, preferred over the machine's own Java and run at conversion; `strace` counted 15
+  of the lookup's 37 file calls on relative names. One gate — `Path(place).is_absolute()` before every folder
+  searched — took it to 0 of 22. The finding was testimony from #738's session, re-measured on the product first.
+* **A twin can be red on `main` for the oracle's own error.** The plan said an unset `PATH` reads as `os.defpath`; the
+  twin written from it, meant to be green on `main`, was red there — `shutil.which` reads `os.confstr("CS_PATH")`
+  first and `os.defpath` only where the system has none. Code and twin were corrected (two cases). **The lesson:**
+  before writing an oracle that mirrors the standard library, read that library's source for the interpreters the
+  product ships on (3.11.18 and 3.13.18 here); a twin red where nothing changed is a finding about the oracle first.
+* **A redundant second check hid a mutant from every outcome test.** The POSIX `PATH` walk asked only absolute
+  folders AND checked that its answer was absolute. Dropping the answer check was an equivalent mutant (M13: an
+  absolute folder gives an absolute answer), and while that check stood, a mutant of the folder gate changed no
+  answer an outcome test could see — only the kernel-watch test, which counts relative names, went red. The dead
+  check was removed. **The lesson:** remove provably dead defensive code, so that every line can fail a test; belt and
+  braces can leave the braces untestable.
+* **A sentence the operator reads must be true on the platform the operator runs.** The new reason first said a
+  relative setting was "not looked in" — true on POSIX, where the walk is ours; false on Windows, where the standard
+  library still looks in the working folder and only its answer is refused. The operator runs Windows: the text says
+  "Passed over". The same re-reading caught "the batch run's arguments END in the schedule's path" (the last is the
+  output XML; the docstring now says "carrying"). Where the operator's platform cannot be executed here, word the
+  sentence to what is true on both and mark the rest UNVERIFIED.
+* **A judgment says who owns a file, not where the lookup read it from.** Two premises fell at the census, before the
+  first edit: the owner / mode judgment passes a plant the operator owns (A3), and a plant does not need a Java-less
+  machine to win — `jdk-999` outranked `/usr/lib/jvm`'s Java by its version name (A4). Count the class with a census
+  before pricing the fix.
+* **A recorded recipe that worked first time.** The installers were rebuilt in this shallow clone without touching
+  it: the MPXJ pin fetched into a scratch bare repository (blobless, depth 1) and reached through
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF` — the kickoff's twelfth section; `.git/shallow` unchanged.
+
 ### 2026-12-04 — A pull request can be merged the moment it is green, whatever its title says; a sentence written ahead of the work is false until the work is done; an audit's fix is a claim too; a pin on a moving thing goes stale by itself
 
 * **A pull request can be merged the moment it is green.** #744's head was the third snapshot of an unfinished
