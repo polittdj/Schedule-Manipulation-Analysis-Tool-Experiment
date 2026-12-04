@@ -5,6 +5,12 @@ section below is older than the branch's last commit, the commits are the truth:
 
 ## Session 6 (A172) — what it did (2026-12-04, from 10:28Z; the NEWEST: where it differs from Session 5 below, THIS wins)
 
+- **UPDATE ~18:40Z — A172 STANDS DOWN (the NEWEST).** B7b is IN (`b2397474`: the bridge's Java lookup absolute-only; 16
+  red on pristine -> 321 green; lead mutant red; its verifier did not finish). NOT carried in, so A173 re-runs them:
+  **B11** (brief: wip/notes/session5/briefs/B11.md, plus the owed false sentences listed in this section) and **#748's
+  final catch-up** (A172's local merge commits in its container are lost: redo it from main — v1.0.314 after the hotfix —
+  by wip/notes/session6/748.md's rules R1-R8 and 748-verify.md's D1/N1/N2). The hotfix PR is opened by its own agent.
+  The orchestrator role passes to A173.
 - **UPDATE ~18:25Z (A172; the NEWEST — it wins over the 18:10Z bullet).**
   - **`main` is RED from outside:** `opentelemetry-api` 1.46.0 (PyPI, 2026-12-04T17:20:17Z, verified) breaks every FRESH
     install through fastapi 0.165.1 (every request HTTP 500; reproduced by #751's session; installer-smoke `linux` on
