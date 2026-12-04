@@ -41,11 +41,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from lodestar_probe import ROWS, multipart, request, upload
+from lodestar_probe import HEAD, ROWS, multipart, request, upload
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import schedule_read as sr
+from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.schedule_slack import SlackUnavailable, driving_slack
 from schedule_forensics.web import lodestar_actions, lodestar_history
 from schedule_forensics.web import lodestar_schedule as ls
@@ -214,6 +215,15 @@ def plan(*, slipped: bool = False, area: bool = True, deploy: bool = False) -> b
 PRIOR_XML = plan()
 CURRENT_XML = plan(slipped=True, deploy=True)
 MAP = {"lane": LANE, "include": FLAG}
+#: An Excel list of the plan's own tasks by swimlane (Text1: MAP's) and name. A logic link drawn
+#: on it is keyed by swimlane and name; the plan's items, once its fields are chosen, by Unique
+#: ID: choosing them RE-KEYS it (``key_aliases`` — even Build, a day later in CURRENT_XML).
+LIST_ROWS: tuple[tuple[object, ...], ...] = (
+    HEAD,
+    ("Engineering", "Design", "3/2/2026", "3/2/2026", ""),
+    ("Engineering", "Build", "3/3/2026", "3/3/2026", ""),
+    ("Verification", "Test", "3/5/2026", "3/5/2026", ""),
+)
 
 # --- the live server ------------------------------------------------------------------------------
 
@@ -403,7 +413,10 @@ def test_a_mapping_change_redraws_from_the_schedule_and_is_undone_whole(live: Li
     swimlane field — and its driving slack with it (G23: new rows left underived would say "no
     path"); the logic links re-bound as a load re-binds them; ONE step, which one undo takes back
     whole and one redo puts back. Seen red under a mapping that does not derive the slack again
-    (every ``slack_days`` None) and under one that logs the document and the links as two steps."""
+    (every ``slack_days`` None). NOT red under one that logs the document and the links as two
+    steps (B9-verify's mutant V02): these links change only in their labels and stored identities,
+    which a link's equality leaves out, so that second step records nothing — the re-keying test
+    below is the one red under it."""
     _mapped_pair(live)
     got = _call(live, "target", page="compare", target="4")
     assert got["label"] == "Driving-slack target: Unique ID 4"
@@ -443,6 +456,70 @@ def test_a_mapping_change_redraws_from_the_schedule_and_is_undone_whole(live: Li
     assert live.state.onepager_compare_links is links and _log(live) == log
     _call(live, "redo", page="compare")
     assert live.state.onepager_current == now
+
+
+@pytest.mark.parametrize("page", ["compare", "timeline"])
+def test_a_mapping_that_re_keys_a_logic_link_is_one_step_and_one_undo_takes_both_back(
+    live: Live, page: str
+) -> None:
+    """B9-verify's D1. A logic link drawn on an Excel list is keyed by swimlane and name; a schedule
+    dropped on that slot lands unmapped (nothing drawn, so the link is kept as it was); once its
+    fields are chosen its items are keyed by Unique ID, and the mapping RE-KEYS the link — a change
+    a link's equality sees (its keys are part of it, its labels are not: why the test above cannot
+    tell one step from two). Still ONE step: exactly one new log entry; one undo puts back the very
+    document and links OBJECTS the slot held (identity, not equality), one redo the mapping's own.
+    On Compare's CURRENT slot (its links follow the CURRENT side) and on the Timeline. Seen red:
+    [compare] under the document and the links logged as two steps (B9-verify's V02 — and by the
+    identity asserts alone, the count's taken out) and under ONE step whose undo gives back only
+    the links, or only the document; [timeline] under the Timeline's own two steps."""
+    compare = page == "compare"
+    st = live.state
+
+    def held() -> tuple[op.OnePagerDoc | None, tuple[Link, ...]]:
+        if compare:
+            return st.onepager_current, st.onepager_compare_links
+        return st.onepager, st.onepager_links
+
+    if compare:
+        for side in ("prior", "current"):
+            sent = upload(
+                live.port, "/onepager-compare/upload", LIST_ROWS, f"{side}.xlsx", slot=side
+            )
+            assert sent.status == 303, side
+    else:
+        assert upload(live.port, "/onepager/upload", LIST_ROWS, "list.xlsx").status == 303
+    shown = request(live.port, "GET", f"/api/state?page={page}")
+    assert shown.status == 200
+    was = {
+        x["label"].split(" · ")[1].split(" (")[0]: x["key"]
+        for x in json.loads(shown.body)["linkable"]
+    }
+    _call(live, "links", page=page, action="add", pred=was["Design"], succ=was["Build"])
+    said = _drop(live, "April.xml", CURRENT_XML, "current" if compare else "")
+    assert said["toast"]["text"].endswith(CHOOSE)
+    doc, links = held()
+    assert doc is not None and doc.schedule is not None and doc.items == ()
+    assert [(ln.pred, ln.succ) for ln in links] == [(was["Design"], was["Build"])]
+    content, log = _owned(st), _log(live)
+    label = "CURRENT schedule fields changed" if compare else "Schedule fields changed"
+    got = _call(live, "mapping", page=page, **({"slot": "current"} if compare else {}), **MAP)
+    assert got["label"] == label
+    now, moved = held()
+    keys = {x["label"].split(" · ")[1].split(" (")[0]: x["key"] for x in got["linkable"]}
+    # re-keyed: the link's ends are the schedule's items now, under keys the list never had
+    assert [(ln.pred, ln.succ) for ln in moved] == [(keys["Design"], keys["Build"])]
+    assert {keys["Design"], keys["Build"]}.isdisjoint(was.values()) and moved != links
+    # exactly ONE new entry in the log
+    assert _log(live) == [*log, label]
+    # one undo: the SAME document and links objects the slot held, and every other slot's too
+    assert _call(live, "undo", page=page)["toast"]["text"] == f"Undid: {label}"
+    back, back_links = held()
+    assert back is doc and back_links is links
+    assert all(a is b for a, b in zip(_owned(st), content, strict=True)) and _log(live) == log
+    # one redo: the mapping's own objects again
+    _call(live, "redo", page=page)
+    again, again_links = held()
+    assert again is now and again_links is moved and _log(live) == [*log, label]
 
 
 def test_a_mapping_refuses_what_this_file_does_not_carry_a_label_and_a_seventh_extra(
