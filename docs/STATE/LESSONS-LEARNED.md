@@ -435,6 +435,28 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 (c) — A simulation carries its own platform's premise; a check that judges a fix must first catch the bug; a prediction about the OS is a claim too
+
+* **A "simulated Windows" test written on POSIX was red on its first real Windows run — and the product was right.**
+  `test_on_windows_the_posix_scans_start_nowhere` stood `tmp_path` in for a root with no drive: true of `/tmp/…`,
+  false of `C:\Users\…`. A simulation silently assumes the platform it was written on; run it on the other one
+  before trusting it, and when it is red read the line BEFORE the failure (here the control passed: the product
+  scanned as designed). Fix the premise, not the platform: the test now executes the claim on Windows instead of
+  skipping there.
+* **A census that judges a fix must prove, on every run, that it would have caught the bug.** Each case runs the old
+  lookup (emulated, and the emulation checked against the real old tree, 24 of 24) before the new one, and a negative
+  case is NO-TEETH unless the old leg finds the plant. A green from it means something; a check of the new code alone
+  cannot tell "fixed" from "blind".
+* **A prediction about the operating system fell.** "An extension-less `java` cannot run on Windows" — it ran:
+  Windows appends `.exe` only to a command that names no path. Measure the OS; do not recite it.
+* **"No Windows machine attached" is not "no Windows host".** A GitHub `windows-latest` runner is real Windows with
+  administrator rights and two drives — the safe place to plant under `C:\Program Files` and at a drive root, which
+  nobody should do on the operator's own machine. Keep the planting legs on disposable machines and the operator's run
+  safe by construction (empty files, starts intercepted).
+* **A heredoc is not a Python string.** In a quoted (`'EOF'`) heredoc, `"\\n"` reaches Python as a backslash and
+  an `n`: an append wrote a literal `\n` line into SESSION-LOG.md, and an anchor never matched. Caught by the
+  anchor's own count assertion and by reading the diff before committing.
+
 ### 2026-12-04 (b) — "Is my number taken?" is the wrong collision check; a wait that returns at once because the URL already matches waits for nothing
 
 * **A version can collide by going backwards.** The brief asked whether `main`'s new commit took ADR-0556 or v1.0.308. It

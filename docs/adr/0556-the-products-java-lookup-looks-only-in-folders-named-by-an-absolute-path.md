@@ -28,7 +28,7 @@ candidate its version, so nothing runs at the probe; one-shot conversion runs it
 | P1–P4 | `PATH` folders | `.`, a leading / trailing empty entry, `bin` | RAN | never looked in (POSIX); named |
 | P5 | `PATH` | `C:\jdk\bin` | the `:` splits it into `C` and `\jdk\bin`; a `java` planted at `C/java` was found (the test's form) | never looked in |
 | — | `_portable_jre_dir()` (`tools/jre`) | none in fact: it is built from `Path(__file__).resolve()` | a relative one, stood in by a test, was found | gated anyway, against a future edit; held by that test |
-| — | `_POSIX_ROOT` (`/`) **on Windows**: the root of whatever drive the tool was started from | — | not executed (no Windows host) | never looked in (simulated) |
+| D0–D2 | `_POSIX_ROOT` (`/`) **on Windows**: the root of whatever drive the tool was started from | — | not executed then; executed later by #750's census (its emulated pre-ADR leg): started on C:, a plant at `C:\usr\lib\jvm\jdk-999` was found and RAN; started on D:, out of reach | never looked in (executed, #750) |
 | S1, M1 | the pins `SF_JAVA`, `SF_MPXJ_HOME` | `bin/java`, `conv` | read as written, RAN / used | **unchanged, by design** (ADR-0553: a pin is the operator's own statement, read as written) |
 | T1 | `TMPDIR` | `tmp-here` | the JVM's private folder made under the working folder | unchanged: not a search root (see "Deliberately NOT done") |
 | C0 | control: nothing planted | — | the machine's Java | the same |
@@ -129,12 +129,53 @@ folders, and an empty `PATH`) and pinned the fixture's file modes.
   `shutil.which`, so a `.` or empty `PATH` entry hands them the working folder's: a follow-up task. And the
   shipped POSIX/macOS launchers start the tool in whatever folder they are run from — the threat model here.
 
+## Executed on Windows (2026-12-04, pull request #750)
+
+Host: GitHub's `windows-latest` (Windows Server 2025, 10.0.26100), Python 3.11.9 and 3.13.17, through
+`.github/workflows/java-lookup-windows.yml` (path-filtered to the lookup, its tests, the census and itself; it stays).
+Run 47345417407 at #750's head `a5db2eeb`: nine of nine steps green on both Pythons; the workflow green again at the
+merge head `7a8d3a94`. The census, `tools/java_lookup_census.py`, runs every case twice in a fresh process and working
+folder: once with the lookup as it was before this ADR (emulated: the gate says yes, `PATH` is the bare
+`shutil.which`; on POSIX the emulation matched the real pre-ADR tree `676ee840` on 24 of 24 cases) and once as it is.
+A NEGATIVE case holds only if the first leg FINDS the plant and the second neither finds nor starts it, so the census
+cannot pass while blind (on `676ee840` it exits 1, REGRESSION on all 20 POSIX negative cases).
+
+- **This module on Windows: 4 passed, 35 skipped** (the POSIX stand-in tests, as this ADR said). Its FIRST Windows run
+  (`078b5cc1`, run 47344521424) was red on both Pythons: `test_on_windows_the_posix_scans_start_nowhere` took
+  `tmp_path` for a root with no drive - true on POSIX (`/tmp/…`), false on Windows (`C:\Users\…`); its control on
+  the line before (the scan finds the plant) passed. A premise of the TEST, not of the product. It now executes the
+  claim there: `tmp_path` written without its drive (`\Users\…`, the class `/` belongs to) is the scan's root;
+  ungated, Windows reads it from the working folder's drive and the scan reaches the plant; the product's gate refuses
+  it, and `/` itself. POSIX keeps the simulation; no skip was added (39 tests).
+- **The standard library looks in the working folder first - executed.** With a `java.exe` in the working folder and
+  none on `PATH`, `shutil.which("java")` answered `.\java.EXE`, a relative path, on 3.11.9 and 3.13.17; a relative
+  `PATH` folder answered `bin\java.EXE`. Before this ADR each was found and RAN; now each answer is refused (cases P0,
+  P1, P2, P4). An absolute `PATH` folder is still used (P6).
+- **The consequence below - executed.** With a `java.exe` in the working folder AND one in an absolute `PATH` folder,
+  the `PATH` one is not used at that step (PH).
+- **`/` is the root of the working folder's drive - executed.** Started on C:, `os.path.abspath("/")` is `C:\`
+  (`Path("/").is_absolute()` False, the gate False); a plant at `C:\usr\lib\jvm\jdk-999\bin\java` was found and
+  RAN before this ADR and is never looked in now (D1). Started on D:, `/` is `D:\` and the same plant was out of reach
+  in both legs (D2).
+- **The seven install folders - executed.** Each is absolute on Windows and kept by the gate: a `jdk-999` planted
+  under each was found and RAN in both legs (W1-W7, positive controls; planted on a disposable runner only).
+- **Windows-only relative forms - executed.** Drive-relative `JAVA_HOME=C:jdk` and `LOCALAPPDATA=C:appdata`, and
+  rooted ones with no drive (`\…\jdk`, `\…\appdata`): found and RAN before this ADR, passed over now (J3a, J3b,
+  L4a, L4b) - forms the POSIX census could not write. `JAVA_HOME=jdk` or `.` and `LOCALAPPDATA=appdata`: the same
+  (J1, J2, J4, L1-L3); the absolute forms are still found (J5, L5).
+- **A prediction that fell:** an extension-less `java` under a relative `JAVA_HOME` (J1) RAN before this ADR - Windows
+  appends no `.exe` to a command that names a path. (Predicted: it could not run.)
+- **Mutation, by name, on Windows:** the answer rule removed - P0 and PH REGRESSION, and
+  `test_on_windows_an_answer_from_the_working_folder_is_never_used` red; the gate on `/` removed - D1 REGRESSION, and
+  `test_on_windows_the_posix_scans_start_nowhere` red (it found the driveless `\Users\…\bin\java`).
+- **The operator's own machine:** not run yet - the census's safe mode (empty files in temp folders, every start intercepted) and this module, by PowerShell; to be recorded here.
+
 ## UNVERIFIED
 
-- **Windows**, by execution: the standard library's working-folder-first lookup, `/` as the working drive's root,
-  and the answer rule are read in source and simulated (two tests), never run; the POSIX-only tests skip there.
-  What would settle it: `pytest tests/importers/test_java_search_roots.py` and a planted `java.exe` probe on a
-  Windows host.
+- **Windows**: settled by execution for what it names (above). Not run there: Python 3.12; a tool started from a
+  network share or a `subst` drive. `_java_on_path`'s docstring still says the working-folder-first lookup is
+  "UNVERIFIED by execution: no Windows host" - stale since #750; correcting it changes the wheel, so it waits for the
+  next change that rebuilds the wheel and the nine installers.
 - **macOS**: the `/Library/Java/JavaVirtualMachines` scan and its `CS_PATH` — no macOS host.
 - **Other POSIX systems' `CS_PATH`**: measured here as `/bin:/usr/bin`, equal to `os.defpath`.
 - **#738's bridge**, read at `a50eca76` while still a draft: re-check the divergence at its merge.

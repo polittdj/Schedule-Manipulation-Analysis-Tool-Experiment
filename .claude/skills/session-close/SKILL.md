@@ -139,6 +139,9 @@ git push -u origin <branch>                        # retry 2s/4s/8s/16s on netwo
   `installer-smoke.yml`, which is **path-filtered** to `installer/**`, `tools/installer/**` and its own
   workflow file — so a PR outside those paths legitimately shows **four**. Confirm which set applies
   before calling a run incomplete.
+  A PR that touches the Java lookup (`src/schedule_forensics/importers/mpp_mpxj.py`, its test
+  module, `tools/java_lookup_census.py`) also shows `java lookup on Windows (3.11)` and
+  `java lookup on Windows (3.13)`, from the path-filtered `java-lookup-windows.yml` (ADR-0556).
 
 ## 9. Do not merge mid-round
 
