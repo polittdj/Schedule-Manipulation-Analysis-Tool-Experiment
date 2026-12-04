@@ -21060,3 +21060,26 @@ commit, not a rebase. The resolution:
   5/5; full gate ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
 - **Open for the operator:** the tab-in-a-field residual, `%E`/short rows, the 8-bit assumption in both directions,
   whitespace and blank-name fallbacks; five pre-existing figure defects listed in ADR-0559.
+
+## 2026-12-04 (c) — The upload page names the settings the Java lookup passed over (ADR-0560) · v1.0.313 · #751
+
+- **Branch** `claude/upbeat-darwin-7d69b9`, from `main` @ `5b907599` (#749's squash, merged 12:47:31Z; tree `755f9226`
+  identical to its head `68715973`; installer-smoke #883 success, CI #2118 success (completed 2026-12-04 14:13:22Z)). Open pull requests: #738, #746
+  (ADR-0556, v1.0.312 — conflicted with `main` since #749), #747 (documents only), #748 (ADR-0558, v1.0.310).
+- **Premise refuted first:** the brief said ADR-0556 was on `main`; it was on draft #746. Asked, the operator chose
+  "fresh main, red until #746": proven locally on a scratch merge of `main` + #746 (never pushed), shipped on `main`
+  with seven tests that stay red, naming #746, until it merges.
+- **How:** measured the real reason on the union (686 characters, one line, naming at 445; the row 187 characters, no
+  naming); attacked the plan (A1–A9; "the naming in each row" fell to a folder of `.mpp` files, "nothing clips a
+  notice" fell to a 240-character `JAVA_HOME` in a real browser); red first on both trees; mutants; four-theme and
+  90/125 % renders through `#fileInput` on a live loopback server.
+- **Changed:** `web/app.py` (`_refusal_parts`, the `/upload` loop, the flash), `web/state.py` (`_Flash.passed_over`),
+  `web/chrome.py` (`_flash_html`), `static/base.css` (`.notice` `overflow-wrap:break-word`); tests
+  `test_upload_passed_over.py`, `test_upload_passed_over_browser.py` (new); ADR-0560; `pyproject.toml` 1.0.311 →
+  1.0.313; the wheel and the nine installers (MPXJ pin via a scratch bare repository); the state documents.
+- **Verified:** red first 15/1 on both trees → 17 passed on the union, 14/3 on `main`; browser 4 failed before, 4
+  failed by name without the CSS line, 4 passed after, 4 failed on `main`; mutants 12/12; full gate exit 0 (ruff, format, mypy --strict 190 files, bandit, `node --check`); pytest 8,943 passed / 20
+  skipped / 108 xfailed / 14 failed (7 need #746, 2 state-document guards this commit satisfies, 5 red
+  identically on pristine `main` in this container); parity 280 passed; CI on `c4bdefdd` red on exactly those.
+- **Open for the operator:** the reason's middle unreachable on the page; N identical refusals give N rows; the fixed
+  HUD's overlap (pre-existing).

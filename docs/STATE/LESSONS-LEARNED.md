@@ -435,6 +435,24 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 (c) — A truncated message hides its cause; say a machine's fact once, mark every cut, and measure the longest word before shipping text you do not control
+
+* **The brief's premise was false and cheap to check.** "ADR-0556 makes the reason end with…" — but ADR-0556 was on a
+  conflicted draft, not `main`; one `git grep` on `origin/main` said so. The operator chose "red until #746": the
+  dependency now lives in seven tests that fail naming #746, which no merge button can skip past.
+* **The scratch union lied once.** A worktree of `main` + #746 imported the CHECKOUT's package through the editable
+  install, so the first red-first run measured `main` twice. Pin `PYTHONPATH=<tree>/src` and print `__file__` before
+  trusting any number from a second tree.
+* **Count the class beside the case.** "Append the naming to the row" was right for one file and wrong for a folder:
+  the capability is probed once per ingest (ADR-0293), so the naming belongs to the upload, not the file.
+* **Text you do not control needs a long-word test.** The naming echoes environment settings; a 240-character
+  `JAVA_HOME` ran out of its box and widened the page to 2,327 px — invisible to every text assertion, found only by a
+  measured box. `overflow-wrap:break-word` (not `anywhere`) fixed it without moving any ordinary row by a pixel.
+* **A cut without a mark is a silent omission.** The old row ended "No admin rights? Extra" with nothing to say it was
+  cut; the `…` now says so on every refusal longer than the row.
+* **An equivalent mutant through the route can still be a trap in the unit:** the renderer's guard ignored the new
+  field and no route could tell — a one-line unit test made it killable.
+
 ### 2026-12-04 (b) — "Done" is a claim about the whole path; attack it after it is green, before it merges; agents' patches are proven together, not apart
 
 * **The criterion named the product, the work named a function.** ADR-0557 fixed `decode_xer_bytes` and called the

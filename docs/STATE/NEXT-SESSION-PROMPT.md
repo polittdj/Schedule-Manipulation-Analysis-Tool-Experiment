@@ -26,7 +26,19 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311)
+## A seventeenth pull request beside the campaign (2026-12-04 (c), ADR-0560 — the upload page names the settings the Java lookup passed over; v1.0.313) — depends on #746
+
+`claude/upbeat-darwin-7d69b9` (from `main` @ `5b907599`), draft pull request #751 — the OPERATOR merges, and **only after
+#746**: seven of its tests stay red on `main` until ADR-0556's naming exists (the operator's choice, "fresh main, red
+until #746"). After #746 merges: merge `main` here, re-check the version (1.0.313) and the ADR number, rebuild the
+wheel and the nine installers, read CI. The upload page's refusal row keeps the reason's first 160 characters and
+marks a cut `…`; ADR-0556's naming is shown whole, once per upload, in its own `.notice.err` row; `.notice` wraps a
+word wider than the row. **Do NOT re-open:** the measured reason (686 characters, naming at 445), the fallen premises
+(the naming in each row; nothing clips a notice), the red-first runs, the 12 mutants, the four-theme and 90/125 %
+renders. **Open for the OPERATOR:** an expander for the reason's middle; grouping N identical refusals; the fixed
+HUD's overlap (pre-existing).
+
+## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311) — MERGED as `5b907599`
 
 `claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the OPERATOR merges. Fixes
 what four reviewers found accepted and wrong past ADR-0557's decoder: a field's line separator / tab / line break, a
@@ -755,5 +767,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
-1.0.311. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0560. Version
+1.0.313. Schema 2.17.0.

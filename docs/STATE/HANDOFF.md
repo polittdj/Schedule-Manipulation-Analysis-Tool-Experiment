@@ -1,63 +1,69 @@
-# Handoff — 2026-12-04 (b) (the XER path after its adversarial pass: a field's line separator, tab or line break, a column named twice, a doubled or contradicted byte-order mark, NUL padding after %E, an XER under a .mpp/.mpt name and a UTF-16/UTF-32 XER before the CUI guard — each read as the file states it or refused by name; eleven of ADR-0557's claims corrected · ADR-0559 · v1.0.311)
+# Handoff — 2026-12-04 (c) (the upload page names the settings the Java lookup passed over: ADR-0556's naming whole, once per upload; every cut refusal marked `…`; a long setting can no longer widen the page · ADR-0560 · v1.0.313 · red until #746 merges, on purpose)
 
-> **A Law-2 follow-up beside the AUDIT-2026-09-23 campaign.** Branch `claude/intelligent-mayer-4pee22`, restarted from
-> `main` @ `676ee840`, draft pull request — the OPERATOR merges. **v1.0.311 and ADR-0559 on purpose:** #746 holds
-> ADR-0556 / v1.0.308 (the Java lookup) and #748 holds ADR-0558 / v1.0.310 (MS Project XML's text from its bytes — the
-> twin the 2026-12-04 brief misnamed "ADR-0556"). Whichever of #746 / #748 / this merges later re-checks both numbers,
-> merges `main` and rebuilds the wheel and the nine installers.
+> **A UI follow-up to ADR-0556 (pull request #746), beside the AUDIT-2026-09-23 campaign.** Branch
+> `claude/upbeat-darwin-7d69b9`, from `main` @ `5b907599`, draft pull request #751 — the OPERATOR merges. **It depends on
+> #746:** on `main` alone the reason names nothing, so seven tests here are red until #746 is on `main` — the operator
+> chose "fresh main, red until #746" when asked, because the brief's premise (ADR-0556 on `main`) was false.
+> **v1.0.313 and ADR-0560 on purpose:** #746 holds ADR-0556 / v1.0.312; #748 holds ADR-0558 (at a stale v1.0.310).
+> **Merge order: #746, then this** — after this branch merges `main`, re-checks both numbers, rebuilds the wheel and
+> the nine installers and goes green.
 
-**Recorded first — pull request #745's merge (owed by this work commit, observed through the API).** #745 (ADR-0557,
-v1.0.309) was marked ready and squash-merged by the operator at 2026-12-04 09:43:36Z as `676ee840` (parent `bb33bd23`),
-20 minutes after its check suite went green (11/11); squash tree `a7ec981c` is identical to its head `bb6483e0`'s; the
-squash message carries no model name. `main`'s installer-smoke #881 (47309209943) for `676ee840`: success; `main`'s CI
-#2114 (47309209942): success (completed 2026-12-04 10:46:17Z). It merged before the session's follow-up (below) was pushed, so this is a new pull
-request, and ADR-0557's false claims stand on `main` until this merges.
+**Recorded first — pull request #749's merge (owed by this work commit, observed through the API).** #749 (ADR-0559,
+v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as `5b907599` (parent `676ee840`), 81 seconds after
+its 11 checks went green (12:46:10Z); squash tree `755f9226` is identical to its head `68715973`'s; the squash message
+carries no model name. `main`'s installer-smoke #883 (47337543715): success; `main`'s CI #2118 (47337543717):
+success (completed 2026-12-04 14:13:22Z).
 
-**What happened.** With #745 green, the session attacked its own "done" (the operator's criterion is about what the
-PRODUCT accepts, not what the decoder returns): it found the line splitter, then sent four independent reviewers
-(parser, decoder, tests+claims, entry points+cache+Law 1) — 23 findings, each with an executed reproduction; the lead
-re-proved every one acted on. Three implementation agents built the fixes red-first in scratch copies; the lead
-integrated them in a separate worktree, resolved one conflict between them (a doubled mark: the decoder now refuses
-it, so the native-name tests that expected it read moved to the refused table — same outcome as the `.xer` door, the
-tests' own principle), re-placed the upload re-route beside `suffix = …` so it shares no line with #748's edits to the
-same function, and added the auditor's test teeth.
+**What happened.** ADR-0556 decision 5 scoped this follow-up: the upload page kept the first 160 characters of a
+refused file's reason, and the naming of the settings the Java lookup passed over starts at character 445. Re-measured
+on a scratch merge of `main` + #746 (never pushed) with #746's own Java-less machine: a 686-character, one-line reason;
+the row showed 187 characters ending `No admin rights? Extra`; no naming on the page. The plan's premise "add the naming
+to the row" fell to the class beside the case — the capability is probed once per ingest (ADR-0293), so a folder of
+N `.mpp` would repeat it N times — and a real-browser stress (a 240-character `JAVA_HOME`) found the naming could
+widen the page to 2,327 px on a 1,280 px viewport.
 
-**What landed (ADR-0559).** Records end only at CR LF/LF/CR; a row is read only under the columns it has (extra non-empty
-values, a column named twice, a non-record line inside the tables — refused by name); a U+FEFF where no mark can stand,
-and a mark its header contradicts, are refused by name; NUL padding after the final `%E` is read as before (ADR-0557 had
-begun refusing it — its regression); every refusal names the file's byte offset; XER content under a `.mpp`/`.mpt` name
-(`importers/loader.py::is_xer_content`, after any run of marks) is read by the XER importer at both doors, before the
-Java probe; the CUI guard recognises `ERMHDR` in UTF-16/UTF-32 with or without a mark. ADR-0557 carries an amendment
-block naming the eleven claims that fell (valid UTF-8 is an assumption too; the doubled mark; the byte offsets; ADR-0556's
-identity; four test modules → eight; 80 of 84 cases through both doors; a fourth red-first kind; ADR-0026's text; the
-property oracle; "every UTF-32"; the 557/641 figure).
+**What landed (ADR-0560).** `web/app.py::_refusal_parts` splits a reason: the file's row is the first line up to the
+naming, at most 160 characters (the same characters as before), `…` when cut — every cut refusal is now marked; the
+naming (`Passed over: … Give the full path.`) is shown whole, escaped, in a `.notice.err` row of its own, once per
+distinct naming per upload (`_Flash.passed_over`, `chrome._flash_html`); the reason's middle stays off the page;
+`.notice` gained `overflow-wrap:break-word`. JSON answer, redirect, log line, importers and `engine/` unchanged.
 
-**Verified.** Red first, measured by the lead on `main`'s untouched `676ee840`: `test_xer_encoding.py` 180 failed / 131
-passed / 2 xfailed; `test_xer_under_an_mpp_name.py` 93 failed / 9 passed; the guard module on the base hook 57 failed /
-122 passed. On the fix: 311 passed / 2 xfailed, 102, 179. Mutants: 37/37 (decoder+parser), 23/23 (door), 26/26 (guard),
-5/5 (splitter), the re-placed re-route killed by four tests; the reviewers' surviving mutants of ADR-0557's tests are now
-killed (one equivalent, explained in the ADR). Full gate: ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+**Verified.** Red first, each tree's `src` pinned and checked by `__file__`: `test_upload_passed_over.py` 15 failed / 1
+passed on `main` + #746 and on `main`; after, 17 passed on `main` + #746 and 14 passed / 3 failed on `main` (the three
+that need a naming). `test_upload_passed_over_browser.py` (real chromium, the upload through `#fileInput`, four themes):
+4 failed before; 4 failed BY NAME with the fix and without the CSS line (ink 279–2128 px in a 264–1252 px box); 4
+passed after; 4 failed on `main`. Mutants 12/12 killed. Scratch renders: one file / three files / the long word, four
+themes, UI scale 90 / 100 / 125 % — the naming once, 0 clipped, no sideways scroll, `var(--bad)`, 0 page errors.
+Full gate on the code-final tree (`c4bdefdd`): ruff (0.16.9 and 0.16.10), ruff format (1,478 files),
+mypy --strict (190 source files), bandit and `node --check` exit 0. pytest, measured before the documents were
+written: 8,943 passed, 20 skipped, 108 xfailed, 14 failed, exit 1 — the 7 that need #746 (by design), the 2
+state-document guards this commit satisfies (`test_handoff_top_section_pins_the_current_pyproject_version`,
+DOC-014), and 5 that fail identically on pristine `main` @ `5b907599` in this container (the `pdfdetach` pair — a
+wrapper that quotes names and refuses `-saveall`; `test_onepager_caption_browser` [3]/[40] — a box 0.52 px over
+its band; `test_r10_performance_contract` [jarvis] — 2 tiles for 1), the three browser ones green in CI's
+`browser` job. Parity (`pytest -m parity`): 280 passed, exit 0. CI on `c4bdefdd`: `floor` and `test (3.13)` 5
+failed / 8,236 passed (the 3 + the 2; coverage 96.06 %), `browser` 4 failed / 804 passed / 0 skipped (the 4),
+`cui-guard`, `linux`, `windows` and LODESTAR on 3.10 ×3 green.
 
-**Open for the OPERATOR — rulings, nothing changed for them:** (1) a tab inside a field of a row whose last values are
-empty still shifts (pinned as a strict xfail; refuse any extra value, or a row wider than its table's others);
-(2) a file with no `%E`, and short rows read as 0 (two tests pin today's behaviour); (3) both 8-bit readings are
-assumptions (refuse "mixed" files, or say so on the page); (4) whitespace stripping and blank-name fallbacks.
-**Found, not fixed — each wants its own pull request:** calendar spans `f|..|s|..` / 12-hour form ignored; multi-project
-selection ignores `export_flag`; % complete vs `parse_datetime`; `outline_level` from dots; the parse cache's key ignores
-the importer for non-XER formats. Reproductions are in ADR-0559 and the reviewers' reports.
+**Open for the OPERATOR — rulings, nothing changed for them:** (1) the reason's middle (the portable-JDK and `winget`
+advice) is reachable nowhere on the page — an expander, or leave it; (2) N identical refusals still give N file rows
+(only the naming is said once) — group them, or leave it; (3) the fixed CPU/RAM HUD overlaps page content at the
+viewport's corner (every page, before this); (4) a message from session A172 (13:46Z) said the operator made A172
+the one merge coordinator (finished pull requests to open with `READY FOR A172 TO MERGE`) — unverified here, so #751's
+description was not changed for it.
 
 **Traps this session paid for, by name.**
-* **A merged PR's documents are on `main` the moment it merges** — #745 merged 20 minutes after green while a review it
-  could not yet see was running, so its false claims are on `main` until this follow-up merges. Push a correction as
-  soon as one is proven; and see the memory note on fast merges.
-* **Parallel agents' patches can be right alone and wrong together**: the door tests encoded the OLD decoder's reading
-  of a doubled mark. Integrate in a separate worktree and run every suite on the union before believing either.
-* **`"failed" in summary` matches "xfailed"** — a mutation harness's baseline check must match whole words.
-* **The `Edit` tool can turn a typed `\uXXXX` escape into the literal character** (an agent caught a literal U+FEFF in a
-  regex); write escapes through a script, and grep the bytes after.
+* **The editable install imports the CHECKOUT's `src`.** A scratch worktree is measured only with
+  `PYTHONPATH=<tree>/src`, confirmed by `__file__` — the first red-first run "on the union" measured `main` twice.
+* **A brief's premise about `main` is testimony:** ADR-0556 was on a conflicted draft, not `main`. The dependency is
+  carried by red tests that name #746, not by a title (a "do not merge" title has not held here).
+* **The installers in a shallow clone:** the MPXJ pin fetched into a scratch bare repository (blob-less, promisor) and
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES` + `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a` — never into the clone.
+* **A mutant equivalent through the route is still a trap in the unit** (M10: the renderer's guard) — test the unit.
 
-**Next.** The operator merges this or not, and rules on the four items above. Then the campaign's queue, as the archived
-2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
+**Next.** The operator merges #746; this branch then merges `main`, rebuilds, goes green, and the operator merges it
+and rules on the three items above. Then the campaign's queue, as the archived 2026-10-01 handoff and
+`docs/STATE/AUDIT-2026-09-23.md` hold it.
 
 # (prior) handoffs — archived
 
