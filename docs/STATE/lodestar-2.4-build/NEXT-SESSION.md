@@ -3,6 +3,35 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
+## Session 5 — what it did (2026-12-04, from 04:07Z; kept current — where it differs from "START HERE" below, THIS wins)
+
+**Testimony — check it against the API and the tree.** The lead's running notes, the briefs it gave its agents and
+(as they land) the stage-B maps, plan and attack are in `wip/notes/session5/` beside this file.
+
+- **Step 1 DONE.** `main` @ `bb33bd23` merged here as `e2a21b07` (pushed 04:19Z). One conflict, the archive, REBUILT
+  from the merged sources (1,437,530 bytes, 57 members, SHA-256 `3892287c…`; `--check`: current → stale in the
+  conflict → current). The 37 dates files were byte-identical on both sides; `LESSONS-LEARNED.md` merged by itself.
+  The merged tree's targeted battery: `1 failed, 1670 passed, 5 skipped` — the one failure the installers'
+  embedded-wheel lockstep (expected until close-out). CI #2097 runs on `e2a21b07`: read it. `main`'s CI #2096 for
+  `bb33bd23` was still in progress at 04:20Z: read it.
+- **The branch's archive reports "LODESTAR 2.4.0" but is NOT the released 2.4.0** (it carries stage A). The version
+  moves at close-out (stage F); until then hand nobody an archive from this branch.
+- **Step 2:** #738 is retitled "LODESTAR 2.5.0 — native .mpp …" and its description rewritten. The "format 3"
+  reservations stand ONLY in `CONTRACT.md` (header, G24, D4); the planner's brief (`briefs/P.md`) removes them and
+  amends G23 / G24 / G28 / G34 / D4 / D6 for rulings 6–11 — its edit of `CONTRACT.md` is NOT committed until the
+  lead has read the diff (the operator's ask and rulings 1–11 must stay byte for byte).
+- **Step 3 (R10) and the 14 "LODESTAR 2.4" → "2.5" renames in stage A's six files:** agent S23 (`briefs/S23.md`),
+  in a scratch worktree, red first. If this section says no more, it was NOT applied: redo it from the brief.
+- **Step 4 (stage B):** a planning workflow — two maps → the plan → two skeptics → a revision (`briefs/M1, M2, P,
+  SK1, SK2, RV`). Stage B is NOT built until that plan has survived its attack (QC-3).
+- **Step 5 (#744's record): NOT started.** The operator was asked: its own documents-only pull request from `main`
+  (the lead's recommendation) or riding in #738. No answer yet.
+- **What this session learned.** The session API (`get_session`) gives the window: `context_usage.max_tokens` =
+  400,000 — the meter's 1,000,000 is an assumption. It also showed `rate_limit_info`: `seven_day`,
+  `allowed_warning`. This container has 4 CPUs: a workflow runs two agents at once. The lead's own long reasoning
+  fills its context faster than tool results do. A GitHub subscription was NOT taken (a pair of notices cost
+  40 thousand tokens last session): CI is read through the API at checkpoints.
+
 ## Session 5 — START HERE (written 2026-12-04 04:01Z; the operator: "I want to focus on developing 2.5.0 as quickly as possible")
 
 **Testimony — check it against the API and the tree before acting on it.** Session 4 ended at the operator's word; nothing was left running.

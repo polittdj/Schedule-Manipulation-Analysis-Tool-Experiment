@@ -1,0 +1,35 @@
+# Session 5 — the lead's running notes (2026-12-04; container started 04:07Z)
+
+Facts read off the API / tree (not testimony):
+- Session API: model claude-fable-5-2 (configured and last served), effort max, ultracode on,
+  context_usage.max_tokens = 400,000 (so the wall is ~360-368k, as sessions 3-4 MEASURED),
+  rate_limit_info = seven_day / allowed_warning (resets 2026-12-10) — spend agents deliberately.
+- nproc = 4  => a workflow runs at most 2 agents at once.
+- Open pull requests at 04:20Z: only #738 (draft), head 6a3e24ce before this session.
+- main = bb33bd23 (#744). CI #2096 on it was in_progress at 04:13Z (clock read); installer-smoke #876 success.
+
+Step 1 (merge main @ bb33bd23 into claude/nice-fermi-vwsjau):
+- merge-base 7c8a5c77. ours changed 83 files, main 72, both 39: 37 byte-identical (the dates work),
+  LESSONS-LEARNED.md auto-merged (no markers; newest first holds), lodestar/LODESTAR.pyz the one conflict.
+- QC-3: `build_lodestar.py --check` = current before the merge; STALE (exit 1) in the conflicted state (the
+  predicted red); rebuilt -> current, 1,437,530 bytes, 57 members, sha256 3892287c..., `--version` = LODESTAR 2.4.0
+  (main's VERSION wins: lodestar_shell.py is theirs-only; pyproject 1.0.307 theirs-only).
+- NOTE: the branch archive says 2.4.0 but is NOT the released 2.4.0 (it carries stage A's three modules).
+  The released 2.4.0 archive is main's (1,275,244 bytes, sha256 5dd622eb...). Version moves at close-out (stage F).
+- 04:19Z: merge committed as e2a21b07 and PUSHED (CI will run the whole suite; the local targeted battery was
+  still running: log scratchpad/logs/merge_battery.log). Commit trailers follow the branch's practice
+  (Co-Authored-By: Claude, no model name; Claude-Session line).
+Step 2: #738 retitled "WIP — do not merge: LODESTAR 2.5.0 — native .mpp ..." and its description rewritten
+  (old body kept: scratchpad/lead/pr738_body_old.md). "format 3" reservations exist ONLY in CONTRACT.md
+  (header, G24, D4) — the planner (brief P) removes them. The 14 "LODESTAR 2.4" mentions in stage A's six
+  files -> 2.5: agent S23 (worktree scratchpad/wt-r10; patch scratchpad/build/S23.patch).
+Step 3: R10 — agent S23, same worktree, red first. The lead applies the patch, rebuilds the archive, commits.
+Step 4 planning: workflow wf_d89295a6-aa0 (Map x2 -> Plan -> Attack x2 -> Revise); briefs in scratchpad/plan/briefs/,
+  outputs scratchpad/maps/M1.md, M2.md, plan/STAGE-B-PLAN.md, plan/briefs/B*.md, attack/SK1.json, SK2.json, plan/REVISION.md.
+  The planner EDITS docs/STATE/lodestar-2.4-build/CONTRACT.md in the main tree (uncommitted until the lead reviews the diff).
+Step 5 (#744's record): NOT started (weekly rate-limit warning; 4 CPUs). Ask the operator: own PR or ride in #738.
+- 04:22Z: the merged tree's targeted battery (state docs, standing rules, installer, lodestar, schedule reader/slack,
+  session payload, guards, txlog): 1 failed, 1670 passed, 5 skipped in 553 s. The one failure is
+  tests/installer/test_installers.py::test_embedded_wheel_is_in_lockstep_with_the_source_tree (expected until close-out).
+- CI #2097 (47265786635) runs on e2a21b07; main's CI #2096 (47262301969) for bb33bd23 was still in progress at 04:20Z.
+- Context: 269k of ~368k at 04:22Z (73 %). The lead's own long reasoning is what fills it: keep it short.
