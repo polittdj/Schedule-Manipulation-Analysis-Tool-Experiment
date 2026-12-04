@@ -18,6 +18,7 @@ Layering: ``onepager_actions`` -> ``onepager`` / ``onepager_compare`` -> ``htmlk
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -37,7 +38,12 @@ from schedule_forensics.reports.onepager import (
     parse_numbered_workbook,
     uid_remedy_of,
 )
-from schedule_forensics.reports.onepager_compare import compare_tableset, row_label
+from schedule_forensics.reports.onepager_compare import (
+    UNCHANGED,
+    CompareLayout,
+    compare_tableset,
+    row_label,
+)
 from schedule_forensics.reports.onepager_links import (
     Link,
     PlacedLink,
@@ -59,11 +65,14 @@ from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.session_payload import (
     DERIVED,
     FORMAT,
+    HEADINGS,
     ROOT,
     SCHEDULE_FORMAT,
+    VALUES_WIDTH,
     PayloadError,
     Restored,
     ScheduleSentences,
+    _percent_text,
     build_payload,
     check_format,
     export_refusal,
@@ -571,7 +580,7 @@ def _names_ids(items: list[dict[str, Any]]) -> bool:
     return any(str(it.get("uid") or "").strip() for it in items if it.get("kind", "item") == "item")
 
 
-def _from_shapes(page: str, ids: bool = False) -> str:
+def _from_shapes(page: str, ids: bool = False, schedules: Collection[str] = ()) -> str:
     """What a restore from a deck's SHAPES says it could not bring back (ADR-0544; reworded
     for ADR-0545). A shape's alt text names its row — swimlane, item, dates, completion, and
     since ADR-0545 its Unique ID and, on a Compare slide, the name and swimlane a renamed or
@@ -586,23 +595,48 @@ def _from_shapes(page: str, ids: bool = False) -> str:
     (a pair matched by swimlane and name: a blank cell, an id repeated in the prior list) the
     restored page then counts the pair as matched by Unique ID and no longer reports the
     repeat (unless the current rows repeat an id too). The slide is the same; the sentence
-    names what was rebuilt."""
-    rows = "rows the slide left off (skipped, outside its window, or past what one slide holds)"
-    if page == "compare" and ids:
-        lost = (
-            f"{rows}, the risk register, the PRIOR list's Complete column and the PRIOR list's "
-            "own Unique IDs — the prior row of every matched item was rebuilt with the Unique "
-            "ID its CURRENT row carries, so a pair the lists matched by swimlane and name may "
-            "read here as matched by Unique ID, and a Unique ID repeated in the PRIOR list may "
-            "go unreported"
+    names what was rebuilt.
+
+    ``schedules`` are the slots the deck's Title marks as derived from a schedule (LODESTAR 2.5,
+    CONTRACT G27). Such a slot's shapes carry each task's shape and percent complete — so a PRIOR
+    schedule loses no completion — and its own Unique IDs, which a schedule never repeats and
+    which an item's record carries whenever its CURRENT row has none or the same; what the deck
+    lost with its record is NAMED: the extra fields, the driving slack, and the fields chosen as
+    swimlane and include flag with the tasks the selection left out. With no schedule slot the
+    sentence is the Excel list's, word for word."""
+    marked = set(schedules)
+    every = marked >= ({"prior", "current"} if page == "compare" else {"list"})
+    held = "outside its window, or past what one slide holds"
+    lost = [
+        f"tasks the slide left off ({held})"
+        if every
+        else f"rows the slide left off (skipped, {held})"
+    ]
+    lost.append("the risk register")
+    if page == "compare" and "prior" not in marked:
+        lost.append("the PRIOR list's Complete column")
+    if page == "compare" and ids and "prior" not in marked:
+        lost.append(
+            "the PRIOR list's own Unique IDs — the prior row of every matched item was rebuilt "
+            "with the Unique ID its CURRENT row carries, so a pair the lists matched by swimlane "
+            "and name may read here as matched by Unique ID, and a Unique ID repeated in the "
+            "PRIOR list may go unreported"
         )
-    elif page == "compare":
-        lost = f"{rows}, the risk register and the PRIOR list's Complete column"
-    else:
-        lost = f"{rows} and the risk register"
+    said = (
+        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is not "
+        f"restored: {', '.join(lost[:-1])} and {lost[-1]}."
+    )
+    if not marked:
+        return said
+    if page == "compare":
+        whose = "each schedule's" if every else f"the {sorted(marked)[0].upper()} schedule's"
+        return (
+            f"{said} Any extra fields and the driving slack were in the record this deck has "
+            f"lost, with {whose} swimlane field, include flag and left-out tasks."
+        )
     return (
-        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is "
-        f"not restored: {lost}."
+        f"{said} Any extra fields were in the record this deck has lost, with the schedule's "
+        "swimlane field, include flag and left-out tasks."
     )
 
 
@@ -648,7 +682,13 @@ def restore_export(
                     risks_reader=parse_risk_workbook,
                     schedule_sentences=schedule_sentences,
                 )
-                said = _from_shapes(got.page, _names_ids(deck.items))
+                # the slots the Title marks as a schedule's — and, with none, the call (and the
+                # sentence) an Excel list's deck always had
+                marked = _marked(deck.settings or {}, got.page)
+                ids = _names_ids(deck.items)
+                said = (
+                    _from_shapes(got.page, ids, marked) if marked else _from_shapes(got.page, ids)
+                )
                 return Restored(got.page, got.message + said, got.counts)
             else:
                 return _NOT_AN_EXPORT
@@ -672,6 +712,26 @@ def restore_export(
         return f"Nothing restored from {name}: {exc}."
 
 
+#: The sheet a schedule's rows stand in for — ``web.lodestar_schedule.SHEET``, which this module
+#: may not import (it sits above it in the view layer); a schedule rebuilt from a deck names it too.
+_SCHEDULE_SHEET = "Schedule"
+
+
+def _marked(settings: Mapping[str, Any], page: str) -> tuple[str, ...]:
+    """The slots of ``page`` a deck's Title marks as derived from a schedule — the ``derived``
+    key ``_record`` writes into the settings (CONTRACT G27, attack SK1-03): what a deck that lost
+    its record rebuilds by position, never through the sheet parser."""
+    derived = settings.get("derived")
+    if not isinstance(derived, dict):
+        return ()
+    slots = ("prior", "current") if page == "compare" else ("list",)
+    return tuple(slot for slot in slots if derived.get(slot) == DERIVED)
+
+
+def _text(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
 def _payload_from_deck(
     settings: dict[str, Any], items: list[dict[str, Any]], page: str, name: str
 ) -> dict[str, Any]:
@@ -680,10 +740,20 @@ def _payload_from_deck(
     the Title shape the settings and the links. The rows are written in the template's layout,
     so the parser reads them as a dropped list would — WITH the Unique-ID column when any shape
     names an id (``uid``; ADR-0545), and then the record is format 2, as an export of such a
-    list is. A deck whose shapes name none rebuilds the five-column list it always did."""
-    landed = settings.get("page") if settings.get("page") in ("timeline", "compare") else page
+    list is. A deck whose shapes name none rebuilds the five-column list it always did.
+
+    A slot the Title marks as derived from a schedule (:func:`_marked`, LODESTAR 2.5, CONTRACT
+    G27) is rebuilt as a schedule's list instead — format 4, read back by the record's POSITIONAL
+    reader, never the sheet parser (G29): its rows the shapes' swimlane, Unique ID, name and
+    STORED dates, each row's values its shape and percent complete as the shape's alt text says
+    them. What no shape carries is never made up: no field's key (the swimlane field and the
+    include flag are ``""``), no extra field, no left-out task, and on Compare the pair's state
+    with no target and both switches off — the restore's sentence names each as lost
+    (:func:`_from_shapes`)."""
+    landed = str(settings["page"]) if settings.get("page") in ("timeline", "compare") else page
     real = [it for it in items if it.get("kind", "item") == "item"]
     with_ids = _names_ids(items)
+    marked = _marked(settings, landed)
 
     def rows(selected: list[dict[str, Any]]) -> list[list[Any]]:
         out: list[list[Any]] = [[1, list(_TEMPLATE_HEAD if with_ids else _LEGACY_HEAD)]]
@@ -701,6 +771,33 @@ def _payload_from_deck(
             out.append([n, cells])
         return out
 
+    def listed(slot: str, selected: list[dict[str, Any]], source: str) -> dict[str, Any]:
+        if slot not in marked:
+            return {"source": source, "sheet": "Sheet1", "layout": None, "rows": rows(selected)}
+        written: list[list[Any]] = [[1, list(HEADINGS)]]
+        values: list[list[str]] = []
+        for n, it in enumerate(selected, start=2):
+            uid = _text(it.get("uid"))
+            cells = [_text(it.get(k)) for k in ("lane", "name", "start", "finish")]
+            written.append([n, [cells[0], uid, cells[1], cells[2], cells[3], ""]])
+            shown = [_text(it.get("percent")), _text(it.get("shape"))]
+            values.append([str(n), uid, *shown, *[""] * (VALUES_WIDTH - 4)])
+        out: dict[str, Any] = {
+            "source": source,
+            "sheet": _SCHEDULE_SHEET,
+            "layout": None,
+            "rows": written,
+            "derived": DERIVED,
+            "lane": "",
+            "include": "",
+            "extras": [],
+            "values": values,
+            "left_out": [],
+        }
+        if landed == "compare":
+            out["slack"] = {"target": None, "show": False, "change": False}
+        return out
+
     raw_sources = settings.get("sources")
     sources: dict[str, Any] = raw_sources if isinstance(raw_sources, dict) else {}
     lists: dict[str, Any] = {}
@@ -711,11 +808,14 @@ def _payload_from_deck(
             # the PRIOR list's row of a shape: under the name and swimlane the task HAD, when
             # the shape says so (``prior_name`` / ``prior_lane`` — a pair matched by Unique ID
             # that was renamed or moved, ADR-0545). Never the current ones written back into
-            # the prior list: that would launder the rename away.
+            # the prior list: that would launder the rename away. A schedule's row drawn once
+            # says its PRIOR shape and percent the same way, where they differ (LODESTAR 2.5).
             return {
                 **it,
                 "name": it.get("prior_name") or it.get("name", ""),
                 "lane": it.get("prior_lane") or it.get("lane", ""),
+                "shape": it.get("prior_shape") or it.get("shape"),
+                "percent": it.get("prior_percent") or it.get("percent"),
             }
 
         # a moved row's ghost is the prior row; an UNCHANGED row is drawn once, so its prior
@@ -723,29 +823,16 @@ def _payload_from_deck(
         prior = [was(it) for it in real if it.get("side") == "prior"] + [
             was(it) for it in current if it.get("status") == "unchanged"
         ]
-        lists["prior"] = {
-            "source": str(sources.get("prior") or f"{name} (prior)"),
-            "sheet": "Sheet1",
-            "layout": None,
-            "rows": rows(prior),
-        }
-        lists["current"] = {
-            "source": str(sources.get("current") or f"{name} (current)"),
-            "sheet": "Sheet1",
-            "layout": None,
-            "rows": rows(current),
-        }
+        lists["prior"] = listed("prior", prior, str(sources.get("prior") or f"{name} (prior)"))
+        lists["current"] = listed(
+            "current", current, str(sources.get("current") or f"{name} (current)")
+        )
     else:
-        lists["list"] = {
-            "source": str(sources.get("list") or name),
-            "sheet": "Sheet1",
-            "layout": None,
-            "rows": rows(real),
-        }
+        lists["list"] = listed("list", real, str(sources.get("list") or name))
     links = settings.get("links") if isinstance(settings.get("links"), list) else []
     return {
         "lodestar": {
-            "format": FORMAT if with_ids else 1,
+            "format": SCHEDULE_FORMAT if marked else FORMAT if with_ids else 1,
             "program": str(settings.get("program", "")),
             "page": landed,
             "title": str(settings.get("title", "")),
@@ -876,6 +963,41 @@ def attachment(title: str, fallback: str, ext: str) -> str:
     return f"attachment; filename=\"{safe or fallback}.{ext}\"; filename*=UTF-8''{real}"
 
 
+def _facts(doc: OnePagerDoc | None) -> dict[str, dict[str, str]]:
+    """What a schedule's item shapes add to their alt text (LODESTAR 2.5, CONTRACT G27): by
+    Unique ID, each drawn task's ``shape`` and its ``percent`` complete as the RECORD writes it
+    (``0`` is ``"0"``) — taken from the DOCUMENT, never from the layout, which carries neither
+    (attack SK1-01). An Excel list's document adds nothing: ``{}``."""
+    if doc is None or doc.derived != DERIVED:
+        return {}
+    return {it.uid: {"shape": it.shape, "percent": _percent_text(it.percent)} for it in doc.items}
+
+
+def _compare_facts(
+    st: OnePagerSession, lay: CompareLayout
+) -> dict[tuple[str, str], dict[str, str]] | None:
+    """The Compare slide's facts by ``(side, Unique ID)``: a ghost's from the PRIOR document, a
+    solid shape's from the CURRENT one. A row drawn ONCE (unchanged: its ghost would sit under its
+    bar) has no PRIOR shape, so its one shape also says the PRIOR side's shape and percent where
+    they differ from its own (``prior_shape`` / ``prior_percent``, ADR-0545's rule for a renamed
+    pair's ``prior_name``) — a deck that lost its record then rebuilds the PRIOR row as the PRIOR
+    document had it, never as a copy of the CURRENT one. ``None`` when neither slot is a
+    schedule: the deck is written exactly as before."""
+    prior, current = _facts(st.onepager_prior), _facts(st.onepager_current)
+    if not prior and not current:
+        return None
+    out = {("prior", uid): dict(fact) for uid, fact in prior.items()}
+    out.update({("current", uid): dict(fact) for uid, fact in current.items()})
+    for p in lay.items:
+        if p.status != UNCHANGED or p.uid not in prior:
+            continue
+        mine = current.get(p.uid, {})
+        was = {f"prior_{key}": text for key, text in prior[p.uid].items() if mine.get(key) != text}
+        if was:
+            out.setdefault(("current", p.uid), {}).update(was)
+    return out
+
+
 def onepager_pptx(
     st: OnePagerSession,
     today: dt.date,
@@ -910,6 +1032,7 @@ def onepager_pptx(
             product=generator,
             payload=payload,
             settings=settings,
+            facts=_facts(st.onepager) or None,
         ),
         PPTX_MEDIA,
         attachment(lay.title, "one-pager", "pptx"),
@@ -980,6 +1103,7 @@ def compare_pptx(
             product=generator,
             payload=payload,
             settings=settings,
+            facts=_compare_facts(st, lay),
         ),
         PPTX_MEDIA,
         attachment(lay.title, "one-pager-compare", "pptx"),

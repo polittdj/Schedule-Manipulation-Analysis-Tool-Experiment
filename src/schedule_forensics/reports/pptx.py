@@ -30,6 +30,17 @@ once, both opt-in and both leaving the default export byte-identical to before:
   LibreOffice's export, as ``tests/reports/test_pptx_libreoffice_interop.py`` measured it, kept
   the part in 24.2 and 26.2, dropped every ``descr`` in 24.2 and kept them in 26.2 (ADR-0546).
 
+**A schedule's facts (LODESTAR 2.5, CONTRACT G27).** An item drawn from a schedule adds two keys
+to its shape's alt text — its ``shape`` (``task`` or ``milestone``, as the file's Milestone field
+says) and its ``percent`` complete, as TEXT (``"0"`` is written: 0 % is not "the list says
+nothing") — so a deck that lost its record still draws a one-day task as a bar and shades its
+progress. No layout object carries them (a layout field would move 2.4.0's census pins), so the
+painters are HANDED them, ``facts``, by the export actions that build them from the documents —
+by Unique ID, and on Compare by side; the painter writes what it is handed, through :func:`_ids`,
+and nothing of the painting changes. ``facts`` ``None`` (every Excel list) writes every byte as
+before. Nothing of the mapping, the driving-slack target, a switch, an extra field's value or a
+slack value is ever handed here: those travel in the record alone.
+
 A risk (``Placed.kind == "risk"``) is an upward triangle — DrawingML's ``triangle`` preset
 points up — filled in its probability's colour (:data:`RISK_COLORS`) with the slide-white
 outline every item has, and its impact text after the label in that colour, exactly as the
@@ -70,6 +81,7 @@ import json
 import re
 import zipfile
 from collections.abc import Mapping
+from typing import TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
@@ -89,6 +101,8 @@ from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 _EMU_PER_PT = 12700
 _SLIDE_W, _SLIDE_H = 12192000, 6858000  # 13.333 x 7.5 in — 16:9
 _ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
+#: The key a painter's ``facts`` are looked up by: a Unique ID, or on Compare ``(side, Unique ID)``.
+_K = TypeVar("_K")
 _XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 _NS = (
     'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
@@ -873,8 +887,21 @@ def _ids(**fields: str) -> dict[str, str]:
     """The identity facts an item record carries ONLY when the row has them (ADR-0545): its
     Unique ID (``uid``) and, on the Compare slide, the name and swimlane a pair matched by id
     had in the prior list (``prior_name`` / ``prior_lane``). A list without the column writes
-    none of the three keys, so its deck's alt text is what it always was."""
+    none of the three keys, so its deck's alt text is what it always was.
+
+    And a schedule's facts as the painter is handed them (LODESTAR 2.5, CONTRACT G27): ``shape``
+    and ``percent``, and on a Compare row drawn once the PRIOR side's where they differ
+    (``prior_shape`` / ``prior_percent``) — every one TEXT, so a percent of 0 is ``"0"`` and is
+    written. An Excel list is handed none."""
     return {key: value for key, value in fields.items() if value}
+
+
+def _handed(facts: Mapping[_K, Mapping[str, str]] | None, key: _K, kind: str) -> dict[str, str]:
+    """The facts handed for one item shape (LODESTAR 2.5, CONTRACT G27): ``facts[key]``, or none
+    — a risk's shape is no schedule's task, and an Excel list is handed nothing."""
+    if facts is None or kind != "item":
+        return {}
+    return dict(facts.get(key) or {})
 
 
 def _risk_color(prob: str) -> str:
@@ -1329,11 +1356,14 @@ def render_onepager_pptx(
     product: str = PRODUCT,
     payload: bytes | None = None,
     settings: Mapping[str, object] | None = None,
+    facts: Mapping[str, Mapping[str, str]] | None = None,
 ) -> bytes:
     """The layout as one 16:9 slide of native shapes. ``marking`` is the session's CUI banner
     text (top and bottom strips); ``source`` is the provenance footer. ``payload`` and
     ``settings`` (ADR-0544) make the deck a carrier of the session — see the module doc; both
-    ``None`` writes the deck exactly as before."""
+    ``None`` writes the deck exactly as before. ``facts`` (LODESTAR 2.5) are a schedule's items'
+    ``shape`` and ``percent`` by Unique ID, written into their shapes' alt text as handed (the
+    module doc); ``None`` writes every byte as before."""
     lay = layout
     carrying = settings is not None
     s = _Slide()
@@ -1431,7 +1461,7 @@ def render_onepager_pptx(
             kind=p.kind,
             prob=p.prob,
             impact=p.impact,
-            **_ids(uid=p.uid),
+            **_ids(uid=p.uid, **_handed(facts, p.uid, p.kind)),
         )
         if p.kind == "risk":
             risks_drawn = True
@@ -1544,13 +1574,17 @@ def render_onepager_compare_pptx(
     product: str = PRODUCT,
     payload: bytes | None = None,
     settings: Mapping[str, object] | None = None,
+    facts: Mapping[tuple[str, str], Mapping[str, str]] | None = None,
 ) -> bytes:
     """The compare layout as one 16:9 slide of native shapes: the ADR-0446 slide with the PRIOR
     position as a dashed ghost, the CURRENT one solid, an arrow per moved finish carrying its
     calendar-day delta, NEW / REMOVED / DUPLICATE NAME tags, and the per-swimlane summary
     column. Same geometry as the page (one layout unit = one point = 12,700 EMU). ``payload``
     and ``settings`` as on :func:`render_onepager_pptx`; here every item record also carries
-    its ``side`` (``prior`` on a ghost, ``current`` on a solid shape) and its ``status``."""
+    its ``side`` (``prior`` on a ghost, ``current`` on a solid shape) and its ``status``.
+    ``facts`` (LODESTAR 2.5) are keyed by ``(side, Unique ID)``: a ghost's record takes its
+    ``("prior", uid)`` entry, a solid shape's its ``("current", uid)`` one; ``None`` writes every
+    byte as before."""
     lay = layout
     carrying = settings is not None
     s = _Slide()
@@ -1671,6 +1705,9 @@ def render_onepager_compare_pptx(
         # it sat (ADR-0545) — on both of its shapes' records, so a deck whose record was
         # stripped rebuilds the PRIOR row under its own name and swimlane
         ids = _ids(uid=p.uid, prior_name=p.prior_name, prior_lane=p.prior_lane)
+        # a schedule's facts, as the export action hands them: each side's own (LODESTAR 2.5)
+        was = _ids(**_handed(facts, ("prior", p.uid), p.kind))
+        now = _ids(**_handed(facts, ("current", p.uid), p.kind))
         if p.ghost_x0 is not None and p.ghost_x1 is not None:
             # the PRIOR list's row: its dates; its completion is not on this layout (column
             # D's check is the CURRENT list's), so ``None`` — never a guess
@@ -1688,6 +1725,7 @@ def render_onepager_compare_pptx(
                 prob=p.prob,
                 impact=p.impact,
                 **ids,
+                **was,
             )
             if p.ghost_milestone:
                 gms = p.ghost_ms or lay.ms
@@ -1743,6 +1781,7 @@ def render_onepager_compare_pptx(
                 prob=p.prob,
                 impact=p.impact,
                 **ids,
+                **now,
             )
             if p.kind == "risk":
                 risks_drawn = True

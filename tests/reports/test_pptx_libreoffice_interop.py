@@ -66,6 +66,7 @@ from pathlib import Path
 import pytest
 
 from schedule_forensics.lodestar.server import MAX_UPLOAD_BYTES, LodestarState
+from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem, build_layout
 from schedule_forensics.reports.onepager_compare import build_compare_layout, compare_onepager_docs
 from schedule_forensics.reports.onepager_links import Link
@@ -77,6 +78,7 @@ from schedule_forensics.reports.pptx import (
 )
 from schedule_forensics.reports.pptx_read import PptxRead, read_pptx
 from schedule_forensics.reports.session_payload import Restored, build_payload, payload_bytes
+from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_shell import NAME, marking
 from schedule_forensics.web.onepager import linkable_items
@@ -596,7 +598,11 @@ _NOT_THE_SLIDE = frozenset(
 def _slide_of(st: LodestarState) -> dict[str, object]:
     """Every attribute of the slide by name, each one WHOLE. A logic link is opened to all its
     fields: :class:`Link` compares on its keys and its type alone, so ``==`` on two links passes
-    a label or an identity that came back changed."""
+    a label or an identity that came back changed.
+
+    A list derived from a schedule (LODESTAR 2.5) holds two fields no record carries — the
+    schedule itself and its digest, ``None`` and ``""`` after any restore (CONTRACT G24, G36) — and
+    they are blanked here, on every such document; nothing else is."""
     out: dict[str, object] = {}
     for f in dataclasses.fields(LodestarState):
         if f.name in _NOT_THE_SLIDE:
@@ -604,6 +610,8 @@ def _slide_of(st: LodestarState) -> dict[str, object]:
         value = getattr(st, f.name)
         if isinstance(value, tuple):
             value = tuple(dataclasses.astuple(v) if isinstance(v, Link) else v for v in value)
+        if isinstance(value, OnePagerDoc):
+            value = dataclasses.replace(value, schedule=None, schedule_digest="")
         out[f.name] = value
     return out
 
@@ -630,9 +638,18 @@ _REBUILT = "Rebuilt from the deck's shapes"
 
 def _restored(data: bytes, page: str) -> tuple[LodestarState, Restored | str]:
     """``data`` dropped on "Restore a slide" of a FRESH session, the way the program calls it —
-    from ``page``, the page the operator happens to be on."""
+    from ``page``, the page the operator happens to be on — handing in, as LODESTAR's own door
+    does (``lodestar_actions``), the ONE function that writes a schedule's sentences (CONTRACT G35;
+    an Excel list's restore never calls it)."""
     st = LodestarState()
-    return st, actions.restore_export(st, page, "deck.pptx", data, max_bytes=MAX_UPLOAD_BYTES)
+    return st, actions.restore_export(
+        st,
+        page,
+        "deck.pptx",
+        data,
+        max_bytes=MAX_UPLOAD_BYTES,
+        schedule_sentences=ls.schedule_sentences,
+    )
 
 
 def _check_restore(resaved: bytes, written: bytes, exported: LodestarState, page: str) -> None:
@@ -736,6 +753,127 @@ def test_mutation_a_resaved_deck_that_lost_its_record_is_caught_as_its_version_s
         how = "not restored at all: Nothing restored from deck.pptx: the deck carries no LODESTAR"
     with pytest.raises(AssertionError, match=how):
         _check_restore(stripped, carried.written, carried.session, carried.page)
+
+
+# ── a slide fed by two SCHEDULES, its driving slack set (LODESTAR 2.5, CONTRACT G24) ─────────────
+
+_TP4 = _REPO_ROOT / "tests" / "fixtures" / "test_projects"
+#: The driving-slack target: a task both files draw, whose name carries an ampersand.
+_TARGET = 17
+
+
+def _schedule_compare_session() -> LodestarState:
+    """The Compare page fed by two REAL schedules, TP4's v1 and v2, as the program feeds it — each
+    file read by stage A's reader and derived by stage B2's ``document`` (swimlane: the file's WBS,
+    the tasks its Active field marks, two extra fields), the pair's driving-slack state set as the
+    actions set it (B9): a target the slide draws, "Raised floor & containment", and BOTH switches
+    on. Then what the Excel sessions above set too: a logic link, the title, a date window, a data
+    date and the risk register."""
+    st = LodestarState()
+    mapping = sr.FieldMapping("std:WBS", "std:Active", ("std:Duration", "std:% Complete"))
+    docs = []
+    for name in ("TP4_DataCenter_v1.xml", "TP4_DataCenter_v2.xml"):
+        data = (_TP4 / name).read_bytes()
+        schedule = sr.read_mspdi(data, name)
+        docs.append(ls.document(schedule, mapping, source=name, digest=ls.digest(data)))
+    prior = ls.adopt(docs[0], None)
+    current = ls.adopt(docs[1], prior)
+    prior, current = ls.retarget(prior, current, _TARGET)
+    prior, current = ls.switch(prior, current, show=True, change=True)
+    st.onepager_prior, st.onepager_current = prior, current
+    keys = [key for key, _label, _row in linkable_rows(st)]
+    actions.edit_links(st, "compare", "add", keys[0], keys[1], "FS")
+    actions.set_compare_title(st, "Data center — v1 vs v2 “fit-out” <A&B>")
+    actions.set_compare_window(st, "2026-01-01", "2026-06-30", "set")
+    actions.set_today(st, "compare", "2026-03-16", "set")
+    risks = twin_xlsx(_SHEET_RISKS)
+    actions.load_risks(st, "compare", "Risks.xlsx", risks, max_bytes=MAX_UPLOAD_BYTES)
+    return st
+
+
+def _check_schedule_session(st: LodestarState) -> None:
+    """The session is what its docstring says — so a restore compared with it compares the slack
+    state, the extras and the left-out task, never defaults against defaults."""
+    fresh = _slide_of(LodestarState())
+    assert set(_differing(_slide_of(st), fresh)) == _SET_BY["compare"]
+    for doc in (st.onepager_prior, st.onepager_current):
+        assert doc is not None and doc.derived == "schedule"
+        assert doc.schedule is not None and doc.schedule_digest
+        assert doc.slack is not None
+        assert (doc.slack.target, doc.slack.show_slack, doc.slack.show_change) == (
+            _TARGET,
+            True,
+            True,
+        )
+        assert doc.slack.target_name == "Raised floor & containment"
+        assert any(it.slack_days is not None for it in doc.items)
+        assert len(doc.extra_fields) == 2 and doc.left_out == ((0, "lane"), (0, "project"))
+    assert len(st.onepager_compare_links) == 1
+
+
+def test_a_schedule_fed_compare_with_a_target_and_both_switches_survives_libreoffice(
+    soffice: str, tmp_path: Path
+) -> None:
+    """CONTRACT G24's witness: a Compare slide fed by two schedules, its driving-slack target set
+    and both switches on, exported by the program, re-saved by Impress AS A DECK and dropped on the
+    program's own restore comes back as the session that was exported — every attribute of the
+    slide (:func:`_slide_of`), the schedule documents field for field but the two no record
+    carries (the schedule itself and its digest) — and says nothing of rebuilding it from its
+    shapes. The record (format 4: the per-row values, the fields' keys and labels, the left-out
+    task, the pair's state) came through byte for byte, and the alt text — which now carries each
+    task's shape and percent (G27) — did what this LibreOffice was measured doing to an Excel
+    list's (:func:`_check_alt_text`).
+
+    Seen red: under a restore that loses the change switch (the twin below, on every CI leg); and
+    under a record writer that drops the pair's state (the stage's notes)."""
+    st = _schedule_compare_session()
+    _check_schedule_session(st)
+    written = _exported(st, "compare")
+    resaved = _resaved(soffice, written, tmp_path)
+    _check_restore(resaved, written, st, "compare")
+    record = payload_bytes(build_payload(st, "compare", program=NAME, today=st.onepager_today))
+    assert read_pptx(written).payload == record, "the deck as written lacks the record"
+    assert read_pptx(resaved).payload == record, "the record came back changed"
+    assert b'"derived":"schedule"' in record and b'"target":17' in record
+    _check_alt_text(read_pptx(resaved), read_pptx(written), _lo_version(soffice))
+
+
+def test_mutation_a_schedule_slide_restored_without_its_driving_slack_state_is_caught() -> None:
+    """MUTATION, no LibreOffice needed: the restore check holds a schedule's slide to the session
+    it was exported from. The deck itself passes; a program whose restore forgets the change
+    switch (the pair's state, G23) fails it by name, the two documents named; and the comparison
+    blanks only what no record carries — a document that lost a left-out task is seen."""
+    st = _schedule_compare_session()
+    written = _exported(st, "compare")
+    _check_restore(written, written, st, "compare")
+    back, said = _restored(written, "timeline")
+    assert not isinstance(said, str), said
+    for slot in ("onepager_prior", "onepager_current"):
+        live, again = getattr(st, slot), getattr(back, slot)
+        assert live != again  # the digest: a record never carries it
+        assert dataclasses.replace(live, schedule=None, schedule_digest="") == again
+    doc = back.onepager_current
+    assert doc is not None
+    back.onepager_current = dataclasses.replace(doc, left_out=doc.left_out[1:])
+    assert _differing(_slide_of(back), _slide_of(st)) == ["onepager_current"]
+    real = actions.restore_payload
+
+    def forgetful(session: LodestarState, payload: dict[str, object], **more: object) -> Restored:
+        got: Restored = real(session, payload, **more)
+        for name in ("onepager_prior", "onepager_current"):
+            kept = getattr(session, name)
+            slack = dataclasses.replace(kept.slack, show_change=False)
+            setattr(session, name, dataclasses.replace(kept, slack=slack))
+        return got
+
+    with pytest.MonkeyPatch.context() as broken:
+        broken.setattr(actions, "restore_payload", forgetful)
+        with pytest.raises(
+            AssertionError,
+            match=r"AS WRITTEN does not restore .*\['onepager_prior', 'onepager_current'\]",
+        ):
+            _check_restore(written, written, st, "compare")
+    _check_restore(written, written, st, "compare")  # the program is whole again
 
 
 # ── the same checks, broken on purpose with no LibreOffice in sight (every CI leg runs these) ──
