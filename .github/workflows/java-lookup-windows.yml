@@ -1,0 +1,133 @@
+# ADR-0556's Windows claims, executed on a real Windows host whenever the Java lookup changes.
+#
+# ADR-0556 (the product's Java lookup looks only in folders named by an ABSOLUTE path) was measured
+# on POSIX; on Windows three of its claims were read in the standard library's source and never
+# run: the PATH lookup looks in the working folder first (and the product refuses an answer that
+# is not absolute), "/" is the root of the working folder's drive, and the seven install folders
+# are absolute there. The operator ran the census on their own Windows machine once; this job keeps
+# the answer from going stale. It is path-filtered (operator's ruling, 2026-12-04): it runs when the
+# lookup, its tests, the census or this file change.
+#
+# The census (tools/java_lookup_census.py) proves its own teeth on every run: each case runs once
+# with the lookup as it was before ADR-0556 (emulated; the emulation matched the real pre-ADR tree
+# on all 24 POSIX cases) and must SEE the plant there, then with the product as it is. A runner is
+# a disposable machine, so here - and only here - it also plants under the seven install folders
+# and at the drive root, and its stand-ins are real programs that log their runs. Each MUTATION
+# step then breaks one Windows-only rule in a copy of the source and requires the census to go red
+# on the case that names it: a leg that cannot fail proves nothing.
+name: java-lookup-windows
+
+on:
+  pull_request:
+    paths:
+      - "src/schedule_forensics/importers/mpp_mpxj.py"
+      - "tests/importers/test_java_search_roots.py"
+      - "tools/java_lookup_census.py"
+      - ".github/workflows/java-lookup-windows.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/schedule_forensics/importers/mpp_mpxj.py"
+      - "tests/importers/test_java_search_roots.py"
+      - "tools/java_lookup_census.py"
+      - ".github/workflows/java-lookup-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: java-lookup-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: java lookup on Windows (${{ matrix.python-version }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 and 3.13 on purpose: shutil.which's Windows branch changed in 3.12 (PATHEXT, and
+        # whether the working folder is searched first), and ADR-0556 reads both.
+        python-version: ["3.11", "3.13"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The longest ADR file names exceed MAX_PATH under D:\a\<repo>\<repo>\ (see ci.yml's
+      # lodestar-py310 job): core.longpaths in the SYSTEM gitconfig, before the checkout.
+      - name: Enable Windows long paths for checkout
+        run: git config --system core.longpaths true
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install (package + test harness)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: ADR-0556's test module on real Windows
+        run: python -m pytest tests/importers/test_java_search_roots.py -v -rA -p no:cacheprovider
+
+      - name: The census as the operator runs it (temp folders only, nothing started)
+        run: python tools/java_lookup_census.py
+
+      - name: The census on a disposable machine (install folders, drive root, real stand-ins)
+        run: python tools/java_lookup_census.py --plant-system-roots --plant-drive-root --real-stub
+
+      # The census is green only if it would have been red. Each mutant removes ONE Windows-only
+      # rule from a copy of the source; the census must then fail on the case that names it.
+      - name: MUTATION - the Windows answer rule removed, P0 and PH must go red
+        run: |
+          mutant=$(python - "return found if found and _absolute_here(found) else None" "return found" <<'EOF'
+          import os, pathlib, shutil, sys
+          rule, broken = sys.argv[1], sys.argv[2]
+          mutant = pathlib.Path(os.environ["RUNNER_TEMP"]) / "mutant-answer"
+          shutil.rmtree(mutant, ignore_errors=True)
+          shutil.copytree("src", mutant)
+          module = mutant / "schedule_forensics" / "importers" / "mpp_mpxj.py"
+          text = module.read_text(encoding="utf-8")
+          assert text.count(rule) == 1, f"{rule!r} moved: re-aim this mutant"
+          module.write_text(text.replace(rule, broken), encoding="utf-8")
+          print(mutant)
+          EOF
+          )
+          if python tools/java_lookup_census.py --src "$mutant" --case P0 --case PH > mutant.txt; then
+            cat mutant.txt
+            echo "::error::the census stayed green with the Windows answer rule removed"
+            exit 1
+          fi
+          cat mutant.txt
+          grep -E "^P0 .*REGRESSION" mutant.txt
+          grep -E "^PH .*REGRESSION" mutant.txt
+
+      - name: MUTATION - the gate on "/" removed, D1 must go red
+        run: |
+          mutant=$(python - "if _absolute_here(_POSIX_ROOT):" "if True:" <<'EOF'
+          import os, pathlib, shutil, sys
+          rule, broken = sys.argv[1], sys.argv[2]
+          mutant = pathlib.Path(os.environ["RUNNER_TEMP"]) / "mutant-root"
+          shutil.rmtree(mutant, ignore_errors=True)
+          shutil.copytree("src", mutant)
+          module = mutant / "schedule_forensics" / "importers" / "mpp_mpxj.py"
+          text = module.read_text(encoding="utf-8")
+          assert text.count(rule) == 1, f"{rule!r} moved: re-aim this mutant"
+          module.write_text(text.replace(rule, broken), encoding="utf-8")
+          print(mutant)
+          EOF
+          )
+          if python tools/java_lookup_census.py --src "$mutant" --plant-drive-root --case D1 > mutant.txt; then
+            cat mutant.txt
+            echo "::error::the census stayed green with the gate on the drive root removed"
+            exit 1
+          fi
+          cat mutant.txt
+          grep -E "^D1 .*REGRESSION" mutant.txt

@@ -134,6 +134,16 @@ folders, and an empty `PATH`) and pinned the fixture's file modes.
   and the answer rule are read in source and simulated (two tests), never run; the POSIX-only tests skip there.
   What would settle it: `pytest tests/importers/test_java_search_roots.py` and a planted `java.exe` probe on a
   Windows host.
+  **The instrument now exists; its Windows runs are not yet recorded (2026-12-04, draft pull request into
+  #746's branch).** `tools/java_lookup_census.py` runs every case twice in a fresh process and working folder
+  — once with the lookup as it was before this ADR (emulated: the gate says yes, `PATH` is the bare
+  `shutil.which`), once as it is — and fails a NEGATIVE case unless the first leg FINDS the plant and the
+  second neither finds nor starts it. Measured on POSIX (Python 3.13.18): the emulated leg matched the real
+  pre-ADR tree (`676ee840`) on all 24 cases; on that tree the census exits 1 with REGRESSION on all 20
+  negative cases, on this one 0 (23 held, 1 info); with real stand-ins every plant RAN before and only the
+  three absolute controls after. `.github/workflows/java-lookup-windows.yml` runs it, and this module, on
+  `windows-latest` under 3.11 and 3.13 (path-filtered), with two MUTATION steps that must go red by name.
+  Until those runs and the operator's own run are recorded here, every Windows claim above stays UNVERIFIED.
 - **macOS**: the `/Library/Java/JavaVirtualMachines` scan and its `CS_PATH` — no macOS host.
 - **Other POSIX systems' `CS_PATH`**: measured here as `/bin:/usr/bin`, equal to `os.defpath`.
 - **#738's bridge**, read at `a50eca76` while still a draft: re-check the divergence at its merge.
