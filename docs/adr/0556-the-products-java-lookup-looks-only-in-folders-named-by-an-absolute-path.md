@@ -129,7 +129,7 @@ folders, and an empty `PATH`) and pinned the fixture's file modes.
   `shutil.which`, so a `.` or empty `PATH` entry hands them the working folder's: a follow-up task. And the
   shipped POSIX/macOS launchers start the tool in whatever folder they are run from — the threat model here.
 
-## Executed on Windows (2026-12-04, pull request #750, into #746's branch)
+## Executed on Windows (2026-12-04, pull request #750)
 
 Host: GitHub's `windows-latest` (Windows Server 2025, 10.0.26100), Python 3.11.9 and 3.13.17, through
 `.github/workflows/java-lookup-windows.yml` (path-filtered to the lookup, its tests, the census and itself; it stays).

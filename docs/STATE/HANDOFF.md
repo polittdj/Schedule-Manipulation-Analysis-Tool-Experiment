@@ -7,7 +7,8 @@
 > `claude/friendly-franklin-gxzcls` from `main` @ `bb33bd23` (#744's squash). The campaign's open disclosures are
 > carried UNCHANGED in the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`.
 
-STATUS (current) — branch `claude/friendly-franklin-gxzcls`, draft pull request #746; the OPERATOR merges. Highest
+STATUS (current) — branch `claude/friendly-franklin-gxzcls`, draft pull request #746; the merge coordinator (session A172) squash-merges it, at the operator's standing
+request of 2026-12-04, once its checks pass on a head up to date with `main`. Highest
 ADR on disk **ADR-0559** (`main`'s, #749); this branch's own is **ADR-0556**. Version **1.0.312**; LODESTAR **2.4.0**,
 untouched (`importers/mpp_mpxj.py` is not an archive member; `build_lodestar.py --check`: current, 1,275,244 bytes).
 Whether any of this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
@@ -166,7 +167,7 @@ name ADR-0560, so one of them must renumber.
   conversion, never at the probe), A5 (`shutil.which` with a named folder alike on 3.11 / 3.13 POSIX; it differs
   on Windows, `PATHEXT` — hence decision 3), A9 (`__file__` is absolute in normal use; `tools/jre` gated anyway).
 
-## ADR-0556 executed on Windows — pull request #750, into this branch (session A171A-A-B, 2026-12-04)
+## ADR-0556 executed on Windows — pull request #750, opened into this branch (session A171A-A-B, 2026-12-04)
 
 * **What #750 adds:** `tools/java_lookup_census.py` — ADR-0556's census as a permanent instrument: every case twice,
   the lookup as before the ADR (emulated) and as it is; a negative case holds only if the first leg FINDS the plant and
@@ -192,8 +193,8 @@ name ADR-0560, so one of them must renumber.
   importers 1,509 passed, 0 failed.
 * **Open:** the operator's own Windows run (PowerShell: this module and the census's safe mode) — not run yet (steps posted to the operator 2026-12-04 ~13:30Z).
   `_java_on_path`'s docstring still says "UNVERIFIED by execution: no Windows host" (stale; it waits for the next wheel
-  rebuild). Merges: session A172 merges every pull request (the operator's ruling, 2026-12-04); #750 lands INTO this
-  branch before #746 goes to `main`.
+  rebuild). Merges: session A172 merges every pull request (the operator's ruling, 2026-12-04); A172 merges #746 to `main`
+  first (its message, 15:38Z), and #750 then targets `main`, takes `main` in and goes after it.
 
 ## Deliberately NOT done, UNVERIFIED, next
 
@@ -218,8 +219,9 @@ name ADR-0560, so one of them must renumber.
   check behind the folder gate) made a gate mutant invisible to every outcome test; only the kernel watch saw it —
   remove provably dead defensive code so every line can fail a test · a sentence the operator reads must be true on
   Windows, the platform the operator runs, not only on the one the tests run on.
-* **Next:** the operator merges #746 or not. **Windows:** verified by #750 on `windows-latest` (above); the operator's
-  own run is recorded there. **When #738 merges,** reconcile the bridge's divergence above. **Whichever of #746 / #748 merges later**
+* **Next:** the merge coordinator merges #746 once its checks pass (#747 merged first, as `a4ac3e56`).
+  **Windows:** verified by #750 on `windows-latest` (above); the operator's own run is recorded there.
+  **When #738 merges,** reconcile the bridge's divergence above. **Whichever of #746 / #748 merges later**
   (#749 merged as `5b907599`) merges `main` again, re-checks its numbers against the other's and rebuilds the wheel
   and the nine installers. Then the campaign's queue, as the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 * **Next — follow-ups, queued as separate tasks (not in this pull request):** (a) surface ADR-0556's "Passed over:"
