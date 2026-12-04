@@ -85,6 +85,18 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
    for everything else ruling 3 stands: only the selected fields leave (G7), and left-out tasks by count and Unique ID
    (G35).
 
+## The operator's rulings of 2026-12-04 on session 5's open flags (verbatim; session 6)
+
+The operator's words, typed 2026-12-04 ~10:40Z: "My rulings: G38, G39, G41, G49, G50 — take the defaults; G51 — (a),
+leave task 0 out; G35's duration extras — keep 2 decimals."
+
+12. **G38, G39, G41, G49, G50:** "take the defaults" — each flag's default, as its text below states it, is the ruled
+    behaviour.
+13. **G51:** "(a), leave task 0 out" — the project summary task (Unique ID 0) is left out by `select()` under a reason of
+    its own, named on the page only; never drawn, so the Title it carries as its name never enters a document.
+14. **G35's duration extras:** "keep 2 decimals" — the veto is not exercised: a duration extra shows stage A's
+    `display()` at two decimals where the product shows one (the exception STAGE-RULES.md names stands).
+
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
 - **G1** dates-at-the-bar applies to BOTH slides and to BARS only: a milestone keeps `Name (m/d/yy)` (F2 and
@@ -469,7 +481,7 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
   and gains none (map M1, F4) (anchor moved, session 5). A change of slack alone is not a change-log entry (D6).
   Scope: LODESTAR's drawers
   and the shared tablesets; POLARIS² never holds a schedule document.
-- **G35** (stage A's API at the edges) The studio offers Text1–Text30 for the swimlane and Flag1–Flag20 for the flag;
+- **G35** **RULED 2026-12-04 (ruling 14): the duration extras keep 2 decimals; no veto.** (stage A's API at the edges) The studio offers Text1–Text30 for the swimlane and Flag1–Flag20 for the flag;
   `select()` stays general. G7's six-field cap is enforced where the mapping is built (a seventh is refused by name).
   A schedule item's `percent` is the task's stored % complete (0 when the file stores none, MS Project's own 0 %);
   `None` still means an Excel list. `Selection.left_out` becomes a tuple of `(uid, name, reason)` — `name` is
@@ -535,7 +547,7 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
   and says so in the ADR). WHO rules (amended 2026-12-04, attack SK2-11: this header said "the operator's" while G43,
   G44 and G47 said "the lead's"): the OPERATOR — G38, G39, G41, G49 and G50, each about what leaves the machine or what
   the slide shows; the LEAD — G40, G42, G43, G44, G45, G46, G47, G48 and every amendment marked "attack SK".
-- **G38** (what leaves with "show driving slack" OFF: the reading of rulings 8 and 11) With a target set, the DATA
+- **G38** **RULED 2026-12-04 (ruling 12): the default stands.** (what leaves with "show driving slack" OFF: the reading of rulings 8 and 11) With a target set, the DATA
   always leaves and always fills the tables: the slack value of every drawn row, the target — its Unique ID, and its
   name in that file only while it is a drawn row there (G49; amended 2026-12-04, attack SK2-01: "a task that need not
   be on the slide" sent a left-out task's name out, against ruling 11) — each side's day, refusal kind and slack notes,
@@ -547,7 +559,7 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
   the slack in its record and shows none on its slide. Nothing of slack goes into any alt text (G27's limit stands).
   The alternatives: an export ALWAYS draws the slack (the switch being the page's alone); or the target's NAME leaves
   only while shown.
-- **G39** (what leaves with NO target set) No target, no slack data: no slack column appears in any table and no value
+- **G39** **RULED 2026-12-04 (ruling 12): the default stands.** (what leaves with NO target set) No target, no slack data: no slack column appears in any table and no value
   in any record; a schedule-derived list's record on Compare still carries `slack: {target: null, show, change}`, so
   both switches survive a restore. A pair that stops being two schedules — an Excel list loaded beside a schedule that
   holds a target — keeps the state in the remaining schedule document (a schedule loaded again takes it up: G23), with
@@ -561,7 +573,7 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
   `Decimal("-0.00")` for −1 and −2 minutes (map M1, hazard 4; the product's `_shown_days` normalises the same case),
   so the value is normalised ONCE, where it becomes `OnePagerItem.slack_days`. In the record a value is its
   two-decimal TEXT (G26: every cell a string); a `Decimal` never reaches `json.dumps`.
-- **G41** (a one-day task that is not a milestone: from ruling 1 and G28) Such a task is a bar at the 3-pt minimum, and
+- **G41** **RULED 2026-12-04 (ruling 12): the default stands.** (a one-day task that is not a milestone: from ruling 1 and G28) Such a task is a bar at the 3-pt minimum, and
   a bar carries its start date on the left and its finish date on the right: the SAME date twice, which is what the
   released layout draws for it (executed, session 5) — 1,213 of the fixtures' 10,140 tasks. The alternative: one date
   for a bar whose two dates are equal.
@@ -637,7 +649,7 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
 - **G48** ("row N" in a schedule's sentences) No sentence a schedule document produces says "row N" — the row of a
   sheet the operator never saw, G34's reason for dropping the row columns; it says "Unique ID N". G30's census gains
   the pattern beside "column X", "status column" and "carries no calendar".
-- **G49** (the target's name; the OPERATOR's to rule; from attack SK2-01, re-run) The driving-slack target may be ANY
+- **G49** **RULED 2026-12-04 (ruling 12): the default stands.** (the target's name; the OPERATOR's to rule; from attack SK2-01, re-run) The driving-slack target may be ANY
   task of the CURRENT schedule, a left-out one included — and its name, taken as G23 first wrote it, left the machine
   in the record, the Excel settings and the legend, where ruling 11 lets a left-out task leave by count and Unique ID
   only (G35). The SAFE default stage B builds: the name leaves only while the target is a DRAWN row of that document —
@@ -645,7 +657,7 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
   N", and the page alone may name it from the schedule it holds. Open question for the operator: may the name of a
   target that is not on the slide leave with an export? Red first (sub-stage B2): a left-out target with a SENTINEL
   name, grepped in every carrier (B5's census), red under a mutant that takes the name whatever the target.
-- **G50** (flagged tasks LEFT OFF; the OPERATOR's to rule; from attack SK2-02) A flagged task that `select()` keeps but
+- **G50** **RULED 2026-12-04 (ruling 12): the default stands.** (flagged tasks LEFT OFF; the OPERATOR's to rule; from attack SK2-02) A flagged task that `select()` keeps but
   the layout leaves OFF — by capacity or the window — leaves today by lane, name and dates in the left-off
   sentences (built in `reports/onepager.py` — its left-off line and `left_off_note` — and `reports/pptx.py::
   left_off_text`), and as a row of the record and the Excel export. Ruling 8's paragraph asks after "the names of flagged tasks left off the slide"
@@ -654,7 +666,7 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
   from the record and the Excel export, and a restore then rebuilds a different slide — except that a schedule's
   line says "Unique ID N", never "row N" (G48). Sub-stage B11's census covers a schedule slide that leaves rows off.
   Open question for the operator: may a flagged task left off the slide leave by name?
-- **G51** (task 0, the project summary; the OPERATOR's to rule; found by stage B2, 2026-12-04) MPXJ writes task 0 —
+- **G51** **RULED 2026-12-04 (ruling 13): (a) — task 0 is left out by `select()`, named on the page only.** (task 0, the project summary; the OPERATOR's to rule; found by stage B2, 2026-12-04) MPXJ writes task 0 —
   the project summary task, which the product's importer and stage A's reader both treat as a summary (`uid == 0`) —
   with the schedule's Title as its NAME (19 of the 29 MSPDI fixtures). `select()` draws a flagged summary, so a
   flagged task 0 is drawn BY NAME and the Title enters the document, the slide and every export, where G35 says the
