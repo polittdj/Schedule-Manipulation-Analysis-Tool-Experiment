@@ -82,9 +82,10 @@ def _child(spec_file: str) -> int:
     started: list[str] = []
     if spec["intercept"]:
 
-        def refuse(args: Any, *_args: Any, **_kwargs: Any) -> Any:
+        def refuse(args: Any, *_args: Any, **kwargs: Any) -> Any:
             argv = list(args) if isinstance(args, list | tuple) else [args]
-            started.append(os.fspath(argv[0]) if argv else "")
+            if argv and not kwargs.get("shell"):  # a shell line (the platform module's) is no Java
+                started.append(os.fspath(argv[0]))
             raise OSError("java_lookup_census: start intercepted - nothing was run")
 
         subprocess.run = refuse  # type: ignore[assignment]

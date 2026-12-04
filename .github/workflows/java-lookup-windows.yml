@@ -85,7 +85,7 @@ jobs:
 
       # The census is green only if it would have been red. Each mutant removes ONE Windows-only
       # rule from a copy of the source; the census must then fail on the case that names it.
-      - name: MUTATION - the Windows answer rule removed, P0 and PH must go red
+      - name: MUTATION - the Windows answer rule removed, P0, PH and its test must go red
         run: |
           mutant=$(python - "return found if found and _absolute_here(found) else None" "return found" <<'EOF'
           import os, pathlib, shutil, sys
@@ -108,8 +108,16 @@ jobs:
           cat mutant.txt
           grep -E "^P0 .*REGRESSION" mutant.txt
           grep -E "^PH .*REGRESSION" mutant.txt
+          PYTHONPATH="$mutant" python -c "import os, sys, schedule_forensics.importers.mpp_mpxj as m; sys.exit(0 if os.path.normcase(m.__file__).startswith(os.path.normcase(sys.argv[1])) else 'the mutant is not what pytest imports: ' + m.__file__)" "$mutant"
+          if PYTHONPATH="$mutant" python -m pytest tests/importers/test_java_search_roots.py -q -p no:cacheprovider -k answer_from_the_working_folder > mutant-tests.txt 2>&1; then
+            cat mutant-tests.txt
+            echo "::error::answer_from_the_working_folder stayed green with the Windows answer rule removed"
+            exit 1
+          fi
+          cat mutant-tests.txt
+          grep -E "^FAILED .*answer_from_the_working_folder" mutant-tests.txt
 
-      - name: MUTATION - the gate on "/" removed, D1 must go red
+      - name: MUTATION - the gate on "/" removed, D1 and its test must go red
         run: |
           mutant=$(python - "if _absolute_here(_POSIX_ROOT):" "if True:" <<'EOF'
           import os, pathlib, shutil, sys
@@ -131,3 +139,11 @@ jobs:
           fi
           cat mutant.txt
           grep -E "^D1 .*REGRESSION" mutant.txt
+          PYTHONPATH="$mutant" python -c "import os, sys, schedule_forensics.importers.mpp_mpxj as m; sys.exit(0 if os.path.normcase(m.__file__).startswith(os.path.normcase(sys.argv[1])) else 'the mutant is not what pytest imports: ' + m.__file__)" "$mutant"
+          if PYTHONPATH="$mutant" python -m pytest tests/importers/test_java_search_roots.py -q -p no:cacheprovider -k posix_scans_start_nowhere > mutant-tests.txt 2>&1; then
+            cat mutant-tests.txt
+            echo "::error::posix_scans_start_nowhere stayed green with the gate on the drive root removed"
+            exit 1
+          fi
+          cat mutant-tests.txt
+          grep -E "^FAILED .*posix_scans_start_nowhere" mutant-tests.txt
