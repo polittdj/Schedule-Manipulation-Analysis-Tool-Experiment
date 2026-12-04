@@ -2,10 +2,10 @@
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Extends:** ADR-0008 (the XXE guard), ADR-0550 (the import
 path hardened) — and **reverses one of ADR-0550's pins** (below) · **Closes:** audit finding A0923-IMP-004
-(repair unit U11 of `docs/STATE/AUDIT-2026-09-23-REPAIR-PLAN.md`) · **Ships:** v1.0.312 (first built as v1.0.310;
-renumbered when this branch merged `main` @ `5b907599`, which is v1.0.311 — see the amendment at the end — and the wheel
-and the nine installers rebuilt from the merged tree; LODESTAR is not touched — neither `importers/` nor `web/app.py` is
-an archive member) ·
+(repair unit U11 of `docs/STATE/AUDIT-2026-09-23-REPAIR-PLAN.md`) · **Ships:** v1.0.313 (first built as v1.0.310;
+renumbered 1.0.312 when this branch merged `main` @ `5b907599`, which is v1.0.311, and 1.0.313 when it merged `main` @
+`34fdf5a4`, which is v1.0.312 — see the amendments at the end — the wheel and the nine installers rebuilt from each
+merged tree; LODESTAR is not touched — neither `importers/` nor `web/app.py` is an archive member) ·
 **Numbering:** ADR-0556 / v1.0.308 belong to open pull request #746 and ADR-0557 / v1.0.309 to open pull
 request #745; both were opened while this work ran · **Source of the finding:** a read-only mapping agent's
 report on LODESTAR's pull request #738 (2026-12-04) — testimony, reproduced below before anything changed —
@@ -231,21 +231,45 @@ asked one session to coordinate the merges, and that session's agent merged `mai
 What that changes above:
 
 - **Numbering** and **Merge order** describe the pull requests as they stood while this work ran: #745 and #749 have
-  merged; #746 (ADR-0556) is still open. This pull request ships as **v1.0.312**.
+  merged; #746 (ADR-0556) was still open at this merge (it merged before this one — the second amendment). This pull
+  request was renumbered **v1.0.312** here, and v1.0.313 at the second merge.
 - The one source file this pull request shares with #749, `web/app.py::_parse_upload`, merged without a conflict:
   #749's re-route of XER bytes under a `.mpp`/`.mpt` name stands beside `suffix = …`, this decoder on the MSPDI line.
 - **"The XER decoder … pull request #745 carries it"** (Deliberately NOT done): fixed on `main` by ADR-0557 and
   ADR-0559.
 - **The parse cache** on the merged tree: `engine_version()` is `2f1a5e9b820daf93` on `main` @ `5b907599` and
   `e6a619d0c261e892` here.
-- **Red first, re-measured at the merge** (in the merging agent's container): the three changed test files run against
-  `main` @ `5b907599`'s source fail 427, pass 162 and xfail 8 — the same failing set as `bb33bd23`'s in that container
-  (the Verification's 419 / 170 / 8 was measured in this work's own); on the merged tree 589 passed, 8 xfailed.
+- **Red first, re-measured at the merge** (corrected at the second merge; first written here as 427 / 162 / 8, from a
+  copy of `main`'s `src/` without `tools/mpxj`): the three changed test files run against a complete copy of `main` @
+  `5b907599` fail 419, pass 170 and xfail 8 — the same failing set as `bb33bd23`'s, the Verification's record; on the
+  merged tree 589 passed, 8 xfailed.
 - **A claim that falls under a native name (measured at the merge, pre-existing).** Consequences says "No byte sequence
   the product accepts can produce a name that differs from the file's text." That holds under the MSPDI names (`.xml`,
   `.mspdi`) and not under `.mpp` / `.mpt`: those bytes go to MPXJ's own reader, and only the converter's UTF-8 output
-  reaches `decode_mspdi_bytes`. 'Café façade' in windows-1252 (declared or not) or in ISO-8859-1 (declared), named
-  `.mpp` or `.mpt`, loads as 'Caf� fa�ade' through the file door and the upload door; the same bytes named `.xml` are
-  refused by name. `main` @ `5b907599` reads all three garbled under both names. UTF-8, and UTF-16 little-endian with
+  reaches `decode_mspdi_bytes`. 'Café façade' in an 8-bit encoding, named `.mpp` or `.mpt`, can load as 'Caf� fa�ade'
+  through the file door and the upload door: a minimal document did in windows-1252 (declared or not) and in
+  ISO-8859-1 (declared), and a fuller one when undeclared; declaring windows-1252 or ISO-8859-1, the fuller one is
+  refused by MPXJ ("could not recognize the file") — which way a declared file goes depends on the document (corrected
+  at the second merge). The same bytes named `.xml` are refused by name. `main` @ `5b907599` reads the three minimal
+  documents garbled under both names. UTF-8, and UTF-16 little-endian with
   a mark, read the same under `.mpp`; UTF-16 little-endian without a mark (declared UTF-16) is refused there by MPXJ
   ("could not recognize"). Not fixed here: it is the shape #749 closed for XER, and it wants its own pull request, red first.
+
+## Amendment — merged onto `main` @ `34fdf5a4` (2026-12-04)
+
+Pull requests #747 (documents only, `a4ac3e56`) and #746 (ADR-0556, the product's Java lookup, v1.0.312, `34fdf5a4`)
+merged before this one; the coordinating session's agent merged `main` @ `34fdf5a4` into this branch a second time.
+What that changes above:
+
+- **This pull request ships as v1.0.313** (`main` is at 1.0.312; the coordinator assigned 1.0.313). ADR-0558 is kept.
+- **`importers/mpp_mpxj.py`**, the one source file this pull request shares with #746, merged without a conflict and
+  carries both rules: #746's lookup (a Java is looked for only in folders named by an absolute path) and this
+  decoder on the converter's output in `parse_mpp`. Each still fails its own tests when broken (in a scratch copy:
+  #746's gate off, 31 red; this line reverted, 61 red).
+- **The parse cache** on this merged tree: `engine_version()` is `6dbe90141187d847` on `main` @ `34fdf5a4` and
+  `ac98fc6f0119ff30` here.
+- **Red first, against `main` @ `34fdf5a4`:** the three changed test files fail 419, pass 170 and xfail 8 — the same
+  failing set; on the merged tree 589 passed, 8 xfailed.
+- **Two corrections to the amendment above**, both found by the first merge's independent verifier and re-measured
+  here: its red-on-`main` figure (427 / 162 / 8 → 419 / 170 / 8) and its native-name paragraph (whether a declared
+  8-bit file under `.mpp` / `.mpt` loads garbled or is refused depends on the document). Both are corrected in place.

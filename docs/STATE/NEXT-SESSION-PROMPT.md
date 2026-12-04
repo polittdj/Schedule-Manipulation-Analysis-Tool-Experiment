@@ -26,33 +26,36 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A seventeenth pull request beside the campaign (2026-12-04 (c), ADR-0558 — an MSPDI file's text is established from its bytes or refused by name; v1.0.312)
+## An eighteenth pull request beside the campaign (2026-12-04 (d), ADR-0558 — an MSPDI file's text is established from its bytes or refused by name; v1.0.313)
 
-`claude/kind-dirac-rfs1tm`, pull request #748 — built as v1.0.310 on `bb33bd23`, then brought up to `main` @ `5b907599`
-(#745, #749) and renumbered 1.0.312.
+`claude/kind-dirac-rfs1tm`, pull request #748 — built as v1.0.310 on `bb33bd23`, brought up to `main` @ `5b907599`
+(#745, #749) and renumbered 1.0.312, then to `main` @ `34fdf5a4` (#747, #746) and renumbered 1.0.313 — the merge coordinator merges, at the operator's standing request of 2026-12-04.
 **Done — do not re-open:** every MSPDI route (file, upload, the converter's output) decodes through
 `importers/mspdi.py::decode_mspdi_bytes` — UTF-8 or UTF-16 where the mark, bytes and declaration establish it, everything
 else refused by name; `parse_mspdi_text` refuses U+0000. A0923-IMP-004 (repair unit U11) is CLOSED: its reproducer is a
 passing pin. ADR-0550's pin "a plain UTF-16 no-mark document is read" is REVERSED (true only of an ASCII fixture).
-**Next:** an 8-bit MSPDI under a `.mpp`/`.mpt` name still goes to MPXJ's own reader and loads garbled ('Caf� fa�ade'),
-where the same bytes named `.xml` are refused (measured at the merge; pre-existing on `main`) — its own pull request,
-red first, as #749 did for XER. The JSON divergence (`importers/json_schedule.py:113` decodes with `errors="replace"`;
+**Next:** an 8-bit MSPDI under a `.mpp`/`.mpt` name still goes to MPXJ's own reader and can load garbled
+('Caf� fa�ade'; a fuller document declaring windows-1252 or ISO-8859-1 is refused by MPXJ instead — it depends on
+the document), where the same bytes named `.xml` are refused (measured at both merges; pre-existing on `main`) — its
+own pull request, red first, as #749 did for XER. The JSON divergence (`importers/json_schedule.py:113` decodes with `errors="replace"`;
 the upload lets a `UnicodeDecodeError` escape) — its own pull request, red first. XER is #745's and #749's (ADR-0557,
-ADR-0559), merged before this; the fifteenth section's "When ADR-0556 lands (MS Project XML …)" means this pull request
-(ADR-0556 is #746's Java lookup), and the comparison of the two rules it asks for is still to be made. #738's G14 must
+ADR-0559), merged before this; the fifteenth section's "When ADR-0558 lands" is this pull request (#746 corrected that
+pointer), and the comparison of the two rules it asks for is still to be made. #738's G14 must
 mirror ADR-0558.
-**Traps:** ADR/version numbers moved under the work (#746 took 0556/1.0.308, #745 0557/1.0.309, and #749 took 1.0.311
-after this was green, so it lands as 1.0.312) — re-list open PRs right before committing state docs; a `str` handed to
+**Traps:** ADR/version numbers moved under the work (#746 took 0556/1.0.308, #745 0557/1.0.309, #749 took 1.0.311
+after this was green and #746 1.0.312 before it landed, so it lands as 1.0.313) — re-list open PRs right before committing state docs; a `str` handed to
 `pyexpat` is re-sniffed as UTF-16 when its UTF-8 has a `00` in the first two bytes; forced WIP snapshots merge with their
 placeholders (`@@GATE@@`, `@@LOG-GATE@@` in #744's docs); mid-merge, `git ls-files` lists an unmerged path once per
-stage, so a census test over the index fails until every conflict is staged.
+stage, so a census test over the index fails until every conflict is staged; a measurement against a copy of
+`main` needs the whole tree (a `src/`-only copy gave 427 / 162 / 8 for the true 419 / 170 / 8).
 **Measured false — do not re-chase:** "the tracked corpus needs a non-UTF-8 reading" (46 XML / 29 converted `.mpp`, all
 strict UTF-8 declared UTF-8); "the converter's `read_text` newline translation matters" (zero CR bytes; XML 1.0 §2.11
-normalises line ends in the parser — pinned).
+normalises line ends in the parser — pinned); the first merge's "427 failed, 162 passed" for #748's tests on
+`main`'s code (a `src/`-only copy; a complete copy gives 419 / 170 / 8).
 
 ## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311) — MERGED as `5b907599`
 
-`claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the OPERATOR merges. Fixes
+`claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the merge coordinator merges, at the operator's standing request of 2026-12-04. Fixes
 what four reviewers found accepted and wrong past ADR-0557's decoder: a field's line separator / tab / line break, a
 column named twice, a doubled or contradicted mark, NUL padding after `%E` (ADR-0557's own regression), an XER under a
 `.mpp`/`.mpt` name (MPXJ's decoder and another schedule), a UTF-16/UTF-32 XER before the CUI guard; corrects eleven
@@ -61,9 +64,44 @@ the red-first runs, the mutants. **Open for the OPERATOR:** the tab-in-an-empty-
 8-bit assumption both ways, whitespace / blank-name fallbacks; five pre-existing figure defects (calendar spans,
 `export_flag`, % complete vs dates, `outline_level`, the cache key for non-XER formats), each its own future pull request.
 
+## A seventeenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312) — MERGED as `34fdf5a4`
+
+`claude/friendly-franklin-gxzcls`, draft pull request #746, from `main` @ `bb33bd23` (#744's squash), brought up to `main` @
+`676ee840` (#745) by a merge that renumbered it 1.0.308 → 1.0.312 (`main` had 1.0.309; #748 / #749 held 1.0.310 /
+1.0.311), then to `main` @ `5b907599` (#749, ADR-0559, v1.0.311, squash-merged 2026-12-04 12:47:31Z) by a second merge —
+1.0.312 still holds (#748 holds 1.0.310) — the merge coordinator merges, at the operator's standing request of 2026-12-04. On POSIX the seven `_WINDOWS_JAVA_ROOTS` of
+`importers/mpp_mpxj.py` were relative
+names read from the working folder: a `java.exe` planted under a folder so named was found, judged the operator's own,
+preferred over the machine's own Java and RUN at conversion — and so were a relative `JAVA_HOME`, `LOCALAPPDATA`,
+`tools/jre` and the `.`/empty/relative folders of `PATH`. One gate, `_absolute_here`, now stands before every folder
+searched; a relative setting is passed over and named in the no-Java reason ("Passed over: … Give the full path.").
+**Do NOT re-open:** the census (W1–W7, L1–L4, J1–J4, P1–P5, `tools/jre`), the `strace` count (15 of 37 file calls on
+relative names → 0 of 22), the red first (33 red / 6 green on `main` → 39 green; the 39th, added after review, is
+red on `main` only at its last line), the mutants (M1–M12 and M14–M17 killed by name; M13
+equivalent, removed as dead code). **By design, not holes:** the pins `SF_JAVA` / `SF_MPXJ_HOME` are read
+as written (ADR-0553); Windows' own `PATH` lookup is kept and only an answer that is not an absolute path refused;
+`TMPDIR` is observed, not changed. **Open for the OPERATOR:** merge it or not; two pull requests follow it — #750, INTO
+this branch (ADR-0556 on Windows: the planted-java census and a path-filtered `windows-latest` job), and #751 (the
+upload page names the passed-over settings; v1.0.313, "merge after #746"). **Still open** (ADR-0556's UNVERIFIED
+says what settles each): **Windows by execution** — run `tests/importers/test_java_search_roots.py` and a planted
+`java.exe` probe on a Windows host; macOS; other POSIX systems' `CS_PATH`. **For #738:** its bridge reads a relative
+`JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` as written, by design (read at `a50eca76`) — a stated divergence, the
+product refuses more; reconcile it when #738 merges. **#744's record** (three placeholder markers on `main`) is #747's
+(documents only) — do not duplicate it. **The `browser` red on `c21d2231`** was `tests/web/test_launch_audio_chromium.py`
+waiting with `wait_for_url` for the URL the page was already on (it returns at once); fixed with
+`expect_navigation(…, wait_until="load")` and an old-window marker — do NOT re-chase it as a flake. **Traps paid:** a twin
+written from memory of the standard library (an unset `PATH` is `os.defpath`) was red on `main` — `shutil.which` reads
+`CS_PATH` first: read the source before writing the oracle · a redundant answer check behind the folder gate made a
+gate mutant invisible to every outcome test (only the kernel watch saw it): provably dead defensive code is removed ·
+a sentence the operator reads is checked against Windows, the platform the operator runs ("passed over", not "not
+looked in") · the installers were built in the shallow clone through a scratch alternate (the twelfth section's
+recipe), `.git/shallow` untouched. **Measured-false, do NOT re-chase:** "the owner / mode judgment stops a plant" (a
+plant the operator owns passes it); "a plant wins only where no real Java is" (`jdk-999` outranked `/usr/lib/jvm`'s
+Java); "the batch run's arguments end in the schedule's path" (the last is the output XML).
+
 ## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309) — MERGED as `676ee840`
 
-`claude/intelligent-mayer-4pee22`, draft pull request — the OPERATOR merges. `decode_xer_bytes` now lets the bytes
+`claude/intelligent-mayer-4pee22`, draft pull request — the merge coordinator merges, at the operator's standing request of 2026-12-04. `decode_xer_bytes` now lets the bytes
 establish the encoding — a byte-order mark (UTF-32 before UTF-16; the UTF-8 mark stripped), else the `ERMHDR` / `%T`
 header's NUL pattern for UTF-16/32, else strict UTF-8 then strict Windows-1252 — and refuses by name anything it cannot
 establish, any byte its codec rejects (Windows-1252's five undefined bytes included) and any decoded U+0000.
@@ -71,48 +109,56 @@ establish, any byte its codec rejects (Windows-1252's five undefined bytes inclu
 wrong name), the census (one XER in the tracked tree), the 84 tests and their red-first run, the fifteen mutants.
 **Open for the OPERATOR:** the Windows-1252 residual — a cp1251 file or a UTF-8 file with one stray byte still loads as
 its Windows-1252 reading; refusing "mixed" files refuses genuine French text (measured), so it is a ruling. **When
-ADR-0556 lands** (MS Project XML, branch `claude/kind-dirac-rfs1tm`), compare its rule with this one; v1.0.308 was left
-to it.
+ADR-0558 lands** (MS Project XML, #748, branch `claude/kind-dirac-rfs1tm`, v1.0.310 — briefed as ADR-0556, a number #746
+holds), compare its rule with this one.
 
 ## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307) — MERGED as `bb33bd23`
 
-`claude/zealous-hamilton-4ldkzt`, draft #744 — the OPERATOR merges. The dates work of #738's stage D1 (the operator's ask
-of 2026-12-01, item 1), split out at the operator's ruling 10 of 2026-12-03 and released as LODESTAR **2.4.0**: a bar's
-start date stands at its left end and its finish date at its right end — beside the bar, else inside it — with the name
-on its own; a bar with no place for a date keeps 2.2's one label, never inside the bar; a text inside a bar takes the
-best of three inks; `reports.onepager.DATE_RUNS = False` is 2.2's slide; the record format is untouched (format 2).
-**No LODESTAR 2.3 was ever released** (ruling 9 shelved that unit). **Wherever a section below says "LODESTAR 2.4" of
-#738, read the native-`.mpp` unit, which is now LODESTAR 2.5.0.** **Do NOT re-open:** the split's proof (37 files, one
-patch hash both ways), the red control (228 failed on `main`'s `src`), the stand-alone battery, the re-measurement of
-the stages' figures — ADR-0555's Measured table says, figure by figure, what was re-derived on the branch and what is
-carried as testimony. **Open for the OPERATOR:** merge #744 or not; real PowerPoint, Acrobat and Calibri were never in
+`claude/zealous-hamilton-4ldkzt`, #744 — squash-merged by the operator on 2026-12-04 (03:51:43Z) from the THIRD
+snapshot of an unfinished close-out, 28 seconds after its CI went green and with its title still saying "WIP"; its
+record was then corrected from `main` @ `bb33bd23` by a documents-only change (`claude/modest-bell-r39bw3`), and this
+section is that corrected text. The dates work of #738's stage D1 (the operator's ask of 2026-12-01, item 1), split
+out at the operator's ruling 10 of 2026-12-03 and released as LODESTAR **2.4.0**: a bar's start date stands at its
+left end and its finish date at its right end — beside the bar, else inside it — with the name on its own; a bar with
+no place for a date keeps 2.2's one label, never inside the bar; a text inside a bar takes the best of three inks;
+`reports.onepager.DATE_RUNS = False` is 2.2's slide; the record format is untouched (formats 1 and 2). **No LODESTAR
+2.3 was ever released** (ruling 9 shelved that unit). **Wherever a section below says "LODESTAR 2.4" of #738, read the
+native-`.mpp` unit, which is now LODESTAR 2.5.0.** **Do NOT re-open:** the split's proof (37 files, one patch hash
+both ways), the red control (228 failed on `2fe49955`'s `src`, `main` before the merge), the stand-alone battery, the
+re-measurement of the stages' figures — ADR-0555's Measured table says, figure by figure, what was re-derived on the
+branch and what is carried as testimony. **Open for the OPERATOR:** real PowerPoint, Acrobat and Calibri were never in
 the loop (every render is LibreOffice 24.2, Chromium and metric-compatible faces). **Still open after #744** (the
-hand-off and ADR-0555 say what would settle each): a 2.4.0 export re-saved by PowerPoint or Excel; a browser tab
-left open from 2.2 once 2.4.0 answers at its address (replayed, never run live); the Desktop shortcut on Windows and
-macOS; the two pdfdetach tests against a real poppler. The eleven places that still speak 2.2's language (ADR-0555's
-Consequences) go with the next change that rebuilds the wheel and the installers. **For #738:** once #744
-is on `main` it merges `main` (the 37 files are the same blobs), is retitled, drops every "format 3" reservation and
-takes the bridge's R10 fix — its own hand-off is `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch;
-ADR-0554's README sentence (driving slack on the slide) goes with 2.5.0. **Traps paid:** the pre-flight fetched the
-MPXJ pin with `--depth 1` INTO the clone — the trap the twelfth section below names — and the three
+hand-off and ADR-0555 say what would settle each): a 2.4.0 export re-saved by PowerPoint or Excel; a browser tab left
+open from 2.2 once 2.4.0 answers at its address (replayed, never run live); the Desktop shortcut on Windows and macOS;
+the two pdfdetach tests against a real poppler. The twelve places that still speak 2.2's language or carry a figure off
+by 0.01 are listed in ADR-0555's Consequences: rewording the ten under `src/` needs the wheel, the nine installers and,
+for a file the archive carries, the archive rebuilt; the two under `tests/` stale nothing and were left only because the
+correction changed documents alone. **For #738:** it merged `main` @ `bb33bd23` on 2026-12-04 (the 37 files are the same
+blobs) and was retitled LODESTAR 2.5.0; every "format 3" reservation, the bridge's R10 fix and ADR-0554's README
+sentence (driving slack on the slide) are its own — its hand-off is `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on
+that branch, and its state is read there and off the API, not here. **Traps paid:** the pre-flight fetched the MPXJ pin
+with `--depth 1` INTO the clone — the trap the twelfth section below names — and the three
 `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` cases went red in that clone (found 2026-12-03
 23:00Z; repaired 2026-12-04 00:15Z by deepening that fetch to depth 2, 3 failed → 3 passed; CI's runs of this branch
 never failed it; use a scratch repository); the first push (`a9ff8845`) was a work in progress and CI's `floor` and
 `test (3.13)` jobs each failed exactly the four tests the close-out owed — the two state-document guards, the
 embedded-wheel lockstep and DOC-014, which pins THIS file's closing line; the stop hook then forced a snapshot commit
 of the unfinished close-out (`b09bcf17`, 2026-12-03 23:55Z — its CI could not be green, nine installers still
-embedding the 1.0.306 wheel) and a second snapshot followed (`0e2dd346`, 2026-12-04 00:59Z): a snapshot's CI is not
-the unit's; a container restart at about 2026-12-04 00:08Z ended every agent at once, and the work was recovered from
-running notes on disk — no agent waits for another, and the order of work lives in the orchestration script; the
-session's context wall was MEASURED at about 357 to 361 thousand tokens, not the 920 thousand the meter assumed, and
-the session compacted twice. **Not this change's, red here and on `main`'s `src` alike:** the two pdfdetach tests and
-the One-Pager caption box `[3]` / `[40]` (seen again this session) — CI passes the caption pair in its `browser` job
-only and runs the pdfdetach pair in no job, and a skip is not a pass; the `[jarvis]` panelkit click is carried from
-the thirteenth — its module was not run by this close-out.
+embedding the 1.0.306 wheel) and two more snapshots followed (`0e2dd346`, 2026-12-04 00:59Z; `2067c991`, 2026-12-04
+02:13Z): a snapshot's CI is not the unit's — and the third's went green and was merged with the audits' findings not
+applied and three placeholders (in the hand-off, the session log and ADR-0555), so whatever is pushed to a branch with
+an open pull request must be true as it stands; a container restart at about 2026-12-04 00:08Z ended every agent at
+once, and the work was recovered from running notes on disk — no agent waits for another, and the order of work lives in
+the orchestration script; the session's context wall was MEASURED at about 357 thousand tokens, not the 920 thousand the
+meter assumed. **Not this change's, red here and on `2fe49955`'s `src` alike:** the two pdfdetach tests and the
+One-Pager caption box `[3]` / `[40]` (seen again this session) — CI passes the caption pair in its `browser` job only
+and runs the pdfdetach pair in no job, and a skip is not a pass; the `[jarvis]` panelkit click is carried from the
+thirteenth — its module was not run by this close-out. The correction's gate ran it, on `bb33bd23` untouched before its
+first edit and in its whole suite after: red both times, beside the other four.
 
 ## A thirteenth pull request beside the campaign (2026-12-02 (f), ADR-0554 — the Path Analysis page shows driving slack to two decimals, as SSI does; v1.0.306) — MERGED as `2fe49955`
 
-`claude/inspiring-hawking-kdvfi1`, draft #743 — the OPERATOR merges. `/api/driving` served `int()` of the engine's two-decimal
+`claude/inspiring-hawking-kdvfi1`, draft #743 — the merge coordinator merges, at the operator's standing request of 2026-12-04. `/api/driving` served `int()` of the engine's two-decimal
 driving slack (0.63 → 0, −0.5 → 0) and filtered "Driving Slack ≤ x d" on it (UID 7405 at 0.36 d inside "≤ 0 d"); it now
 serves the two decimals (never −0) and compares exact working minutes. **Do NOT re-open:** the reproduction, the census of
 SSI's own trace log (3,181 rows in eleven runs: engine 3,163, `int()` 956), the mutants. **Open for the OPERATOR:** ADR-0554 decision
@@ -127,7 +173,7 @@ driving slack" — its Forensic Analysis Reports echo SSI's field (2,502 cells).
 
 ## A twelfth pull request beside the campaign (2026-12-02 (e), ADR-0553 — the product's converter and Java judged and run as one path; v1.0.305) — MERGED as `7c8a5c77`
 
-The pull request from `claude/zen-sagan-tjgge3` (find it by the branch name; the OPERATOR merges), from `main` @
+The pull request from `claude/zen-sagan-tjgge3` (find it by the branch name; the merge coordinator merges, at the operator's standing request of 2026-12-04), from `main` @
 `b5c6aae5` (#741). It changes `importers/mpp_mpxj.py` and its tests only: the six holes LODESTAR 2.4's session 3
 (#738) found by pairing the product's converter judgment with LODESTAR's bridge (D3, D6–D9, D15) and the regression
 the first fix brought in (R10) are closed, each measured end to end first. `HANDOFF.md` and ADR-0553 have the
@@ -152,7 +198,7 @@ figures. `main` expects ADR **0553** and **1.0.305** after it. What a fresh sess
 
 ## An eleventh pull request beside the campaign (2026-12-02, ADR-0550 + ADR-0551 — the schedule import path hardened; the license metadata an SPDX expression; v1.0.304) — MERGED as `b5c6aae5`
 
-Pull request #741 from `claude/happy-dirac-ni70ma` (ready for review — the OPERATOR merges) closes four Law 1
+Pull request #741 from `claude/happy-dirac-ni70ma` (ready for review — the merge coordinator merges, at the operator's standing request of 2026-12-04) closes four Law 1
 findings of #738's attack agents in `importers/mspdi.py` and `importers/mpp_mpxj.py`, and moves `project.license` to
 `"LicenseRef-Proprietary"` + `license-files` (`setuptools>=77.0.1`, measured). It merged `main` @ `92d64277` (#740) and,
 after the operator's "audit everything", its converter guard was made TRUE (ADR-0550's amendment): four configurations
@@ -179,7 +225,7 @@ them. v1.0.304: the wheel and the nine installers rebuilt; LODESTAR not touched.
 
 ## A tenth pull request beside the campaign (2026-12-02 (b), ADR-0552 — the readers' DTD guard is the parser's; LODESTAR 2.2.2 · v1.0.303) — MERGED as `92d64277`
 
-A draft pull request from `claude/laughing-galileo-l1qboq` (the OPERATOR merges) moves the DTD refusal of
+A draft pull request from `claude/laughing-galileo-l1qboq` (the merge coordinator merges, at the operator's standing request of 2026-12-04) moves the DTD refusal of
 `reports/xlsx_read.py` and `reports/pptx_read.py` out of a byte test (`b"<!DOCTYPE" in data`, which every
 UTF-16 part walked past) and into expat's own document-type callback, and makes an encoding expat cannot use a
 named refusal instead of a raw `LookupError` / `ValueError`. `HANDOFF.md` has the figures. `main` expects ADR
@@ -200,7 +246,7 @@ named refusal instead of a raw `LookupError` / `ValueError`. `HANDOFF.md` has th
 
 ## A ninth pull request beside the campaign (2026-12-02, ADR-0547, ADR-0548 and ADR-0549 — the guards pull request 738's attack agent reported, the 3.10 floor on three systems, the windowless guard by name; tests and CI only) — MERGED as `7b05064a`
 
-A draft pull request on `claude/amazing-cori-snuepf` (find it by the branch name; the OPERATOR merges), from
+A draft pull request on `claude/amazing-cori-snuepf` (find it by the branch name; the merge coordinator merges, at the operator's standing request of 2026-12-04), from
 `main` @ `78685917`. No `src/` change: `main` expects version **1.0.301** before and after it, and ADR **0548**
 after it. `HANDOFF.md` has the figures; the two ADRs have the red-first matrices. What a fresh session must know:
 
@@ -226,7 +272,7 @@ after it. `HANDOFF.md` has the figures; the two ADRs have the red-first matrices
 
 ## An eighth pull request beside the campaign (2026-12-01 (c), pull request #737 — the interop gate restores what it re-saves; tests only, no new ADR) — MERGED as `78685917`
 
-#737 (`claude/vigilant-brown-nasja9`, draft — the OPERATOR merges; re-merged with `main` @ `aaea250e`) changes
+#737 (`claude/vigilant-brown-nasja9`, draft — the merge coordinator merges, at the operator's standing request of 2026-12-04; re-merged with `main` @ `aaea250e`) changes
 ONE file of code, `tests/reports/test_pptx_libreoffice_interop.py`: the Title shape's alt text is pinned by
 LibreOffice version beside the item pin, and a deck LibreOffice re-saved is RESTORED by the program and
 compared with the session that was exported — both measured on 24.2 and on 26.2, closing the two items
@@ -768,16 +814,19 @@ them with a mutant.
 
 ## Steward posture
 
-Draft PRs the OPERATOR merges — never mark ready, never merge, never approve. ELEVEN checks when `installer/**`
+Draft PRs: the merge coordinator has each reviewed and squash-merges it, in order, at the operator's standing
+request of 2026-12-04 (before it, the OPERATOR merged), once its checks pass on a head up to date with `main` — any
+other session never marks ready, never merges, never approves. ELEVEN checks when `installer/**`
 changes, NINE otherwise (CI's nine jobs — `check` among them — and installer-smoke's `linux` + `windows`, read off
 `main`'s runs #2082 and #869). `main`'s own run for a squash is read from its JOBS, **to conclusion**.
-`pull_request_read get_status` returns pending / 0 on a fully green PR — use `get_check_runs`. After a
-squash-merge restart the branch with `--prune`; never amend or rebase the squash commit. **Do NOT open a docs-only
-PR to record a merge or a run** — refresh the state docs inside the next work commit. An audit session opens or
-updates exactly one campaign draft PR and runs the charter §3 pre-push checks (the fast guard set and the allowlist
-gate) before every push.
+`pull_request_read get_status` returns pending / 0 on a fully green PR — use `get_check_runs`. After a squash-merge
+restart the branch with `--prune`; never amend or rebase the squash commit. **Do NOT open a docs-only PR to record a
+merge or a run** — refresh the state docs inside the next work commit. (One exception, by the operator's ruling of
+2026-12-04 on the lead's recommendation: the corrected record of #744, whose merge had left sentences on `main` that were not
+true.) An audit session opens or updates exactly one campaign draft PR and
+runs the charter §3 pre-push checks (the fast guard set and the allowlist gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
 each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
-1.0.312. Schema 2.17.0.
+1.0.313. Schema 2.17.0.

@@ -225,9 +225,16 @@ def test_mute_and_volume_persist_across_navigation_and_reload(served: str) -> No
         assert mute.inner_text() == "♪ MUTED"
         assert page.evaluate("() => localStorage.getItem('sf-hum-mute')") == "1"
 
-        # end the load benignly (redirect home) — the choice must survive the navigation
-        held[0].fulfill(status=200, content_type="application/json", body='{"redirect": "/"}')
-        page.wait_for_url(served + "/", timeout=15000)
+        # end the load benignly (redirect home) — the choice must survive the navigation. The page
+        # is ALREADY at "/", and wait_for_url returns at once when the URL already matches, so it
+        # never waited for this redirect: the read below then landed on the OLD page (a pass that
+        # proved nothing) or on the new one before its DOMContentLoaded restore ("false" — CI run
+        # 47298078866, 2026-12-04). Wait for the redirect's own navigation to load, and prove the
+        # read is the new page's: the marker lives only on the old window.
+        page.evaluate("() => { window.__sfOldDoc = 1; }")
+        with page.expect_navigation(url=served + "/", wait_until="load", timeout=15000):
+            held[0].fulfill(status=200, content_type="application/json", body='{"redirect": "/"}')
+        assert page.evaluate("() => window.__sfOldDoc") is None
         assert page.locator("#humMute").get_attribute("aria-pressed") == "true"
         assert page.evaluate("() => window.SFLaunchAudio.muted()") is True
 

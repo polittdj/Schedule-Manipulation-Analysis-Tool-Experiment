@@ -37,6 +37,19 @@ the answer, never passed over for another Java — and a relative pin whose work
 read (gone: it names nothing that can be judged). Each was measured before: unjudged code running
 (D6, D7, D8, D9, D15), a silent fallback (D3), an ``OSError`` escaping ``parse_mpp`` (R10).
 
+**Where a Java is looked for (ADR-0556).** Only in folders named by an ABSOLUTE path on the platform
+this runs on. ``JAVA_HOME``, each folder of ``PATH`` (on POSIX — on Windows the standard library's
+own ``PATH`` lookup is kept, and only an answer that is not absolute is refused), the portable
+``tools/jre``, the ``LOCALAPPDATA`` folders and the machine-wide install folders all pass one gate
+(:func:`_absolute_here`); anything else would be read from the folder the tool was started in — a
+downloads folder, an extracted archive. Measured before: on POSIX each of the seven Windows install
+folders is ONE relative file name (a backslash is no separator there), and a ``java.exe`` planted
+under a folder so named was found, judged as the operator's own and RUN at the conversion; a
+relative ``JAVA_HOME``, ``LOCALAPPDATA`` or folder of ``PATH`` did the same. A relative setting is
+passed over like a ``JAVA_HOME`` that holds no Java, and named when no Java is found. A PIN
+(``SF_JAVA``, ``SF_MPXJ_HOME``) is not a search: the operator names it, and it is read once, as
+written.
+
 **Where the JVM writes (ADR-0550).** MPXJ copies its input into ``java.io.tmpdir`` and leaves that
 copy behind when it refuses a file or is killed (measured: a byte-for-byte copy of the schedule in
 the system temp folder). Every JVM therefore gets a private directory as ``java.io.tmpdir`` and as
@@ -109,6 +122,60 @@ _POSIX_JAVA_GLOBS = (
 )
 
 
+#: Where the POSIX scans start. Absolute on POSIX only: on Windows ``/`` is the root of whatever
+#: drive the working folder is on, so there it is never looked in (ADR-0556).
+_POSIX_ROOT = Path("/")
+
+#: Windows, where the std-lib's own program lookup differs (:func:`_java_on_path`).
+_WINDOWS = os.name == "nt"
+
+
+def _absolute_here(place: str | os.PathLike[str]) -> bool:
+    """Whether ``place`` is an ABSOLUTE path on the platform this runs on (ADR-0556) — the only
+    kind of folder the Java lookup looks in (on Windows, ``PATH``'s own lookup aside:
+    :func:`_java_on_path`). Anything else is read from the folder the tool was
+    started in, which is no place to take a program from: a download or an extracted archive
+    fills it. That is every one of :data:`_WINDOWS_JAVA_ROOTS` on POSIX — a backslash is no
+    separator there, so ``C:\\Program Files\\Java`` is ONE relative file name (measured: a
+    ``java.exe`` planted under a folder so named, in the working folder, was found, judged as the
+    operator's own and RUN with the schedule in hand) — and a relative ``JAVA_HOME``,
+    ``LOCALAPPDATA`` or folder of ``PATH`` anywhere; on Windows it is :data:`_POSIX_ROOT` too, and
+    any path with no drive. Pure: the file system is never asked."""
+    return Path(place).is_absolute()
+
+
+def _java_on_path() -> str | None:
+    """``java`` from ``PATH`` — looked for only in the folders ``PATH`` names by an absolute path
+    (ADR-0556). A relative folder, ``.`` and an EMPTY entry (which POSIX reads as the working
+    folder) are never asked: measured, each handed the lookup a ``java`` planted in the folder
+    the tool was started in, ahead of the real one. Each absolute folder is asked for its own
+    ``java`` directly, in ``PATH``'s order, so a relative folder before it hides nothing. An unset
+    ``PATH`` is the system's default one, read as ``shutil.which`` reads it (its source, 3.11
+    and 3.13): ``os.confstr("CS_PATH")`` first, ``os.defpath`` where the system has none.
+
+    On Windows the lookup is left as it was — it reads ``PATHEXT``, and asking a folder directly
+    does that differently from one Python version to the next — and there the std-lib looks in
+    the working folder BEFORE ``PATH`` (read in its source, 3.11 and 3.13; UNVERIFIED by
+    execution: no Windows host). So an answer that is not an absolute path is never used: nothing
+    is run from the working folder, though on Windows it is still looked in, and a ``java`` there
+    hides ``PATH``'s own from this step (the install folders are still scanned)."""
+    if _WINDOWS:
+        found = shutil.which("java")
+        return found if found and _absolute_here(found) else None
+    path = os.environ.get("PATH")
+    if path is None:
+        try:
+            path = os.confstr("CS_PATH")
+        except (AttributeError, ValueError):
+            path = os.defpath
+    for folder in (path or "").split(os.pathsep):
+        if _absolute_here(folder):
+            found = shutil.which(os.path.join(folder, "java"))
+            if found:
+                return found
+    return None
+
+
 def _java_version_key(java_path: Path) -> tuple[int, ...]:
     """Sort key from the install dir name (e.g. ``jdk-21.0.4+7`` → (21, 0, 4, 7))."""
     install_dir = java_path.parent.parent  # <install>/bin/java -> <install>
@@ -134,6 +201,12 @@ def _find_java() -> str | None:
     on PATH (installers often skip it; locked-down machines can't install at all). Newest
     version wins among scanned candidates.
 
+    Every folder searched passes :func:`_absolute_here` first (ADR-0556): one that is not an
+    absolute path on this platform — a Windows install folder on POSIX, the POSIX root on Windows,
+    a relative ``JAVA_HOME``, ``LOCALAPPDATA`` or (on POSIX) folder of ``PATH`` — is never looked
+    in, and on Windows an answer of ``PATH``'s own lookup that is not absolute is refused: nothing
+    is ever taken from the folder the tool happens to be started in.
+
     ``SF_JAVA``, when set, IS the answer: it is returned whether or not it is a file, and
     :func:`probe_mpp_capability` refuses it by name when it is not — a pin is never passed over
     for another Java, which would change the program that runs without a word (measured: an
@@ -144,12 +217,12 @@ def _find_java() -> str | None:
     if explicit:
         return explicit
     java_home = os.environ.get("JAVA_HOME")
-    if java_home:
+    if java_home and _absolute_here(java_home):
         for name in ("java.exe", "java"):
             candidate = Path(java_home) / "bin" / name
             if candidate.is_file():
                 return str(candidate)
-    on_path = shutil.which("java")
+    on_path = _java_on_path()
     if on_path:
         return on_path
     # repo-local portable JRE: tools/jre/bin/java or tools/jre/<extracted-dir>/bin/java
@@ -157,6 +230,7 @@ def _find_java() -> str | None:
     portable_hits = [
         p
         for pattern in ("bin/java.exe", "bin/java", "*/bin/java.exe", "*/bin/java")
+        if _absolute_here(portable)
         for p in portable.glob(pattern)
         if p.is_file()
     ]
@@ -174,10 +248,11 @@ def _find_java() -> str | None:
         else ()
     )
     for root in (*user_roots, *_WINDOWS_JAVA_ROOTS):
-        if root.is_dir():
+        if _absolute_here(root) and root.is_dir():
             candidates.extend(p for p in root.glob("*/bin/java.exe") if p.is_file())
-    for pattern in _POSIX_JAVA_GLOBS:
-        candidates.extend(p for p in Path("/").glob(pattern) if p.is_file())
+    if _absolute_here(_POSIX_ROOT):
+        for pattern in _POSIX_JAVA_GLOBS:
+            candidates.extend(p for p in _POSIX_ROOT.glob(pattern) if p.is_file())
     if candidates:
         return str(max(candidates, key=_java_version_key))
     return None
@@ -561,6 +636,44 @@ _NO_JAVA_REASON = (
 )
 
 
+def _passed_over() -> list[str]:
+    """The settings of the Java lookup that name a folder by a path that is NOT absolute on this
+    platform, each as written (ADR-0556): ``JAVA_HOME``, folders of ``PATH`` (an empty entry means
+    the working folder), ``LOCALAPPDATA``. The lookup passed each over: none is looked in, except
+    that on Windows the standard library's own ``PATH`` lookup still looks in a relative folder —
+    a Java found there is not used (:func:`_java_on_path`)."""
+    named: list[str] = []
+    java_home = os.environ.get("JAVA_HOME")
+    if java_home and not _absolute_here(java_home):
+        named.append(f"JAVA_HOME ({java_home})")
+    folders = dict.fromkeys(
+        folder or "an empty entry"
+        for folder in os.environ.get("PATH", "").split(os.pathsep)
+        if not _absolute_here(folder)
+    )
+    if os.environ.get("PATH") and folders:
+        named.append(f"PATH ({', '.join(folders)})")
+    local_appdata = os.environ.get("LOCALAPPDATA")
+    if local_appdata and not _absolute_here(local_appdata):
+        named.append(f"LOCALAPPDATA ({local_appdata})")
+    return named
+
+
+def _no_java_reason() -> str:
+    """:data:`_NO_JAVA_REASON`, verbatim — followed, when a setting was passed over because it
+    names a folder by a relative path (:func:`_passed_over`), by which, and the one thing to
+    do. Without it the text would say ``JAVA_HOME`` and ``PATH`` were checked when a folder they
+    name was, by design, passed over (ADR-0556)."""
+    passed_over = _passed_over()
+    if not passed_over:
+        return _NO_JAVA_REASON
+    return (
+        f"{_NO_JAVA_REASON} Passed over: {'; '.join(passed_over)} — each names a folder by a "
+        "path that is not a full path on this system, which would be read from whatever folder "
+        "the tool was started in. Give the full path."
+    )
+
+
 @dataclass(frozen=True)
 class MppCapability:
     """Whether native ``.mpp`` ingestion works here, and — when it doesn't — the reason to show.
@@ -723,7 +836,7 @@ def probe_mpp_capability() -> MppCapability:
         )
     java = _find_java()
     if java is None:
-        return MppCapability(mpxj_home=home, java=None, reason=_NO_JAVA_REASON)
+        return MppCapability(mpxj_home=home, java=None, reason=_no_java_reason())
     try:
         named = os.path.abspath(java)  # read once, as written: no '..' is left to follow a link
     except OSError as exc:  # a relative path, and a working folder that is gone (R10, measured)

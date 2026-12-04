@@ -454,9 +454,98 @@ those fixed defects in earlier "closed" fixes:
   HANDOFF and SESSION-LOG — grep a close-out's own placeholders before every push.
 - **At the merge with `main` @ `5b907599` (the coordinating session's agent):** a claim that no accepted byte sequence
   shows a wrong name is a claim about every NAME a file can arrive under. An 8-bit MSPDI named `.mpp` still reaches
-  MPXJ's own reader and loads garbled ('Caf� fa�ade') — the shape #749 found for XER the same day; probe the native
-  names before writing such a claim. And a census over the index is true only on a fully staged tree: mid-merge,
-  `git ls-files` lists an unmerged path once per stage (1,698 paths for 1,671 files).
+  MPXJ's own reader and can load garbled ('Caf� fa�ade') — the shape #749 found for XER the same day; probe the
+  native names before writing such a claim. And a census over the index is true only on a fully staged tree:
+  mid-merge, `git ls-files` lists an unmerged path once per stage (1,698 paths for 1,670 files; 1,671 staged with the
+  census's canary).
+- **At the second merge, with `main` @ `34fdf5a4`:** a measurement against a copy of `main` is only as good as the
+  copy. A `src/`-only copy failed nine converter tests for want of `tools/mpxj`, a source census run beside it read the
+  merged tree, and the wrong figure (427 / 162 / 8 for 419 / 170 / 8) reached three documents before an independent
+  verifier re-ran it in complete trees — copy the whole tree and assert the import path. One minimal document does not
+  make "an 8-bit file loads garbled": a fuller one declaring windows-1252 was refused by MPXJ instead. And an ordinal
+  is a number like any other: both branches named their kickoff section the seventeenth, and the later to land
+  renumbered.
+
+### 2026-12-04 (b) — "Is my number taken?" is the wrong collision check; a wait that returns at once because the URL already matches waits for nothing
+
+* **A version can collide by going backwards.** The brief asked whether `main`'s new commit took ADR-0556 or v1.0.308. It
+  took neither — it took v1.0.309, so keeping 1.0.308 would have moved `main`'s version backwards on merge. Check against
+  `main` AND every open pull request (here 1.0.310 / 1.0.311) and take the next free number above all of them.
+* **`page.wait_for_url(X)` on a page already at X returns at once** (Playwright then only awaits the current document's load
+  state). A same-URL redirect is never waited for: the next read lands on the old page (a pass that proves nothing) or on
+  the new page before its restore (a red that looks like a flake). Wait on the navigation itself (`expect_navigation`
+  around the action) and prove which document the read hit (a marker on the old window).
+* **A test that can fail only by luck is the same defect as one that cannot fail.** 4 of 4 baseline reads were the old
+  page's: "the choice survives the navigation" was never exercised. Measure where a read lands before believing its colour.
+* **A clean merge of a rotated document still needs the new rotation:** `HANDOFF-ARCHIVE.md` merged clean (both sides had
+  archived the same section); the section `main` had made current still had to move to the archive's top.
+
+### 2026-12-04 — A twin can be red for its oracle's own error; a redundant check can hide a mutant from every outcome test; a sentence the operator reads must be true on the operator's platform (ADR-0556)
+
+* **What happened.** On POSIX a backslash is no path separator, so `Path(r"C:\Program Files\Java")` is one relative
+  file name, read from the working folder. The product's Java lookup searched seven such names, and a relative
+  `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`: a planted `java.exe` was
+  found, judged the operator's own, preferred over the machine's own Java and run at conversion; `strace` counted 15
+  of the lookup's 37 file calls on relative names. One gate — `Path(place).is_absolute()` before every folder
+  searched — took it to 0 of 22. The finding was testimony from #738's session, re-measured on the product first.
+* **A twin can be red on `main` for the oracle's own error.** The plan said an unset `PATH` reads as `os.defpath`; the
+  twin written from it, meant to be green on `main`, was red there — `shutil.which` reads `os.confstr("CS_PATH")`
+  first and `os.defpath` only where the system has none. Code and twin were corrected (two cases). **The lesson:**
+  before writing an oracle that mirrors the standard library, read that library's source for the interpreters the
+  product ships on (3.11.18 and 3.13.18 here); a twin red where nothing changed is a finding about the oracle first.
+* **A redundant second check hid a mutant from every outcome test.** The POSIX `PATH` walk asked only absolute
+  folders AND checked that its answer was absolute. Dropping the answer check was an equivalent mutant (M13: an
+  absolute folder gives an absolute answer), and while that check stood, a mutant of the folder gate changed no
+  answer an outcome test could see — only the kernel-watch test, which counts relative names, went red. The dead
+  check was removed. **The lesson:** remove provably dead defensive code, so that every line can fail a test; belt and
+  braces can leave the braces untestable.
+* **A sentence the operator reads must be true on the platform the operator runs.** The new reason first said a
+  relative setting was "not looked in" — true on POSIX, where the walk is ours; false on Windows, where the standard
+  library still looks in the working folder and only its answer is refused. The operator runs Windows: the text says
+  "Passed over". The same re-reading caught "the batch run's arguments END in the schedule's path" (the last is the
+  output XML; the docstring now says "carrying"). Where the operator's platform cannot be executed here, word the
+  sentence to what is true on both and mark the rest UNVERIFIED.
+* **A judgment says who owns a file, not where the lookup read it from.** Two premises fell at the census, before the
+  first edit: the owner / mode judgment passes a plant the operator owns (A3), and a plant does not need a Java-less
+  machine to win — `jdk-999` outranked `/usr/lib/jvm`'s Java by its version name (A4). Count the class with a census
+  before pricing the fix.
+* **A recorded recipe that worked first time.** The installers were rebuilt in this shallow clone without touching
+  it: the MPXJ pin fetched into a scratch bare repository (blobless, depth 1) and reached through
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF` — the kickoff's twelfth section; `.git/shallow` unchanged.
+
+### 2026-12-04 — A pull request can be merged the moment it is green, whatever its title says; a sentence written ahead of the work is false until the work is done; an audit's fix is a claim too; a pin on a moving thing goes stale by itself
+
+* **A pull request can be merged the moment it is green.** #744's head was the third snapshot of an unfinished
+  close-out; the pull request's title said "WIP - close-out in progress" and its description "do not merge". CI on
+  that head went green at 03:51:15Z and the operator merged it 28 seconds later, so `main` — whose hand-off is
+  injected into every session — took documents written before their audits. Instead: whatever is pushed to a branch
+  with an open pull request is true as it stands; unfinished text stays on disk until it is finished.
+* **A sentence written ahead of the work is false until the work is done, and a placeholder is not a guard.** The
+  snapshot said the close-out "was finished ... the full gate" when no audit finding had been applied and no gate had
+  run, and three placeholders stood where the gate's result belonged. CI was green on that tree: nothing in the gate
+  reads for either. Instead: write a step when it has run, and commit no line that a later step has to fill.
+* **An audit's finding is a claim, and its offered fix is another.** Of the 31 findings that stood, 18 could be
+  applied as the audits asked, 11 needed the offered fix corrected, one offered fix was false and one finding was left
+  by choice. "Staleness is not the reason" fell to one changed word in a docstring (the wheel's lockstep and the
+  archive's byte-identity both went red in a scratch copy); "four more labels with a free side" is none by the rule's
+  own two tests, nine by ink alone and four with the halo counted; "the figure is carried" was re-derived in two runs
+  of about 80 seconds each. Instead: re-derive the fix, not only the finding.
+* **A word that names a moving thing goes stale by itself.** "#738's head `4838ff34`" was one commit old when the
+  audit read it, eight pushes old when the correction read it again (05:10Z) and ten an hour later;
+  `git show origin/main:lodestar/LODESTAR.pyz` printed 2.2.2's archive when it was written and prints 2.4.0's since
+  the merge; "`main`" in a branch's documents means its base until the day it means the result. Instead: name the
+  commit in a command, and write another branch's state as an event with its time.
+* **A probe that reads the served HTML cannot see what the browser draws.** The date runs get their class in the
+  browser (`web/static/lodestar_slide.js` is the only file under `src/` that names it). By the lead's record of
+  2026-12-04 a first old-against-new probe searched the served HTML and found the class on NEITHER build — zero on
+  both sides of a comparison — before a count in Chromium showed none on 2.2.2 and a start and a finish run on each
+  bar on 2.4.0. Instead: see the red control differ before the green is read.
+* **A rule kept in prose did not hold: a time was written by estimate a second time.** The entry of 2026-12-03
+  ("A split is a claim; …") records the first ("at 00:35Z" for 00:15:06Z); by the lead's record a note then said "02:25Z" when the clock read 02:13Z,
+  corrected within minutes: it reached no file of the repository. A third clock time in the lead's notes, CI's green
+  at 03:51:25Z, is in no field of the API that was read: the check run's `completed_at` says 03:51:15Z. Instead of
+  resolving to read the clock: run `date -u` in the command that writes the line, and name the field a time was read
+  from.
 
 ### 2026-12-04 (b) — "Done" is a claim about the whole path; attack it after it is green, before it merges; agents' patches are proven together, not apart
 
@@ -512,12 +601,12 @@ those fixed defects in earlier "closed" fixes:
   scratch scripts that no longer exist. An independent agent rebuilt the instruments and re-measured the frozen
   commit; ADR-0555's table says, figure by figure, what was re-derived and what is carried. Four of the stages'
   figures fell: they described a first build that is on no commit (the start date beside / inside its bar, 11,332 /
-  826 against 11,331 / 827 here; the air's "one more emergency slide", none here; the name's air as "+25 rows on 28
-  slides", 23 on 27 for the air alone), and "+9.5 %, then +4 %" can only be measured as a sum now, about +14 %.
-  **The lesson:** a note that gives a figure names the commit it was measured on, and "what X costs" changes X alone,
-  on one tree.
+  826 against 11,331 / 827 here; the finish date, 10,436 / 1,722 against 10,437 / 1,721; the air's "one more emergency
+  slide", none here; the name's air as "+25 rows on 28 slides", 23 on 27 for the air alone), and "+9.5 %, then +4 %"
+  can only be measured as a sum now, about +14 %. **The lesson:** a note that gives a figure names the commit it was
+  measured on, and "what X costs" changes X alone, on one tree.
 * **Green tests do not read the manuals.** The feature's own tests were green while the README, the User Guide and the
-  design system still described 2.2's one label ("labelled with its name and its start and finish dates", "a label
+  design system still described 2.2's one label ("labelled with its name and its **start and finish dates**", "a label
   carries the item's own dates"). Two sweeps cut differently (by container, by content) found the same core and each
   found sentences the other missed; and a sweep's PROPOSAL is a claim too — each was judged against the code, and one
   ("five rules the LAYOUT owns") was rejected.
@@ -529,16 +618,19 @@ those fixed defects in earlier "closed" fixes:
   2026-12-04 00:15Z by deepening that fetch to depth 2, which moved the boundary to the pin's parent (3 failed → 3
   passed). **The lesson:** a trap recorded in a kickoff — line 63 of 699 here — is not where the command is typed; it
   belongs in the builder's message and in the session-close skill.
-* **The context wall was MEASURED** at about 357 to 361 thousand tokens, not the 920 thousand the meter assumed. The
-  session compacted twice, and the work moved to agents and files; a memory note records the wall. Plan a session
-  for the measured wall and push the reading into agents.
+* **The context wall was MEASURED** at about 357 thousand tokens, not the 920 thousand the meter assumed (a memory
+  note of 2026-12-03 records it; the meter's later line, 360,869, and the number of compactions are the lead's record
+  and were not read again at the correction). The work moved to agents and files. Plan a session for the measured wall
+  and push the reading into agents.
 * **2026-12-03 23:55Z — a stop hook can force a commit of unfinished work.** It forced a snapshot of the half-written
-  close-out (`b09bcf17`) and, with the push, a CI run that could not be green: the commit carries v1.0.307 while
-  its nine installers still embed the 1.0.306 wheel, so its `floor` job and both `test` jobs failed on the four
-  embedded-wheel checks. It cost a CI run and a head that said nothing about the state of the work. A second
-  snapshot (`0e2dd346`, 2026-12-04 00:59Z) regenerated the nine installers first, and those four checks pass on its
-  tree. Instead: say "snapshot" in the commit's subject, write the base an audit compares against in the running
-  notes (`a9ff8845` here), and never read a snapshot's CI as the unit's.
+  close-out (`b09bcf17`) and, with the push, a CI run that could not be green: the commit carries v1.0.307 while its
+  nine installers still embed the 1.0.306 wheel, so its `floor` job and both `test` jobs failed on the four
+  embedded-wheel checks. It cost a CI run and a head that said nothing about the state of the work. A second snapshot
+  (`0e2dd346`, 2026-12-04 00:59Z) regenerated the nine installers first, and those four checks pass on its tree; a
+  third (`2067c991`, 2026-12-04 02:13Z) carried seven documents as their writers left them, before the audits, and
+  nothing else — and it is the one that was merged (the entry "2026-12-04 — A pull request can be merged the moment it is green …", above). Instead: say "snapshot" in the
+  commit's subject, write the base an audit compares against in the running notes (`a9ff8845` here), and never read a
+  snapshot's CI as the unit's.
 * **2026-12-04 00:08Z — a container restart ends every agent at once, and only the disk survives.** Both pipelines
   died: the writer in its fourth task of six, the re-measurement after its last claim and before its report, the
   compatibility probe with nothing written. The writer's and the re-measurement's work was recovered from their
