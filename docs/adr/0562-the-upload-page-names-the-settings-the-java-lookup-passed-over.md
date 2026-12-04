@@ -1,10 +1,11 @@
-# ADR-0560 — The upload page names the settings the Java lookup passed over: ADR-0556's naming began at character 445 of a 686-character reason and the row showed 160; it is now shown whole, once per upload, every cut row is marked `…` and carries its whole reason behind a closed "Show the full reason", and a long setting can no longer widen the page
+# ADR-0562 — The upload page names the settings the Java lookup passed over: ADR-0556's naming began at character 445 of a 686-character reason and the row showed 160; it is now shown whole, once per upload, every cut row is marked `…` and carries its whole reason behind a closed "Show the full reason", and a long setting can no longer widen the page
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Completes:** ADR-0556 decision 5 (the follow-up it scoped: "surfacing
 it there is a UI change under the design system") · **Depends on:** pull request #746 (ADR-0556, v1.0.312) — the naming
-exists only from it on, so this pull request is red until #746 is on `main`, on purpose · **Relates:** ADR-0293 (the
+exists only from it on, so this pull request was red until #746 was on `main`, on purpose (#746 merged 2026-12-04
+17:38:05Z as `34fdf5a4`; this branch merged `main` there) · **Relates:** ADR-0293 (the
 `.mpp` capability is a property of the machine, probed once per ingest), ADR-0195 (the design system),
-ADR-0304/0305 (the measured-box proof) · **Ships:** v1.0.313 · **Amended the same day** at the operator's rulings
+ADR-0304/0305 (the measured-box proof) · **Ships:** v1.0.314 (number and ADR assigned by the merge coordinator, A172) · **Amended the same day** at the operator's rulings
 (below): the whole reason behind a closed disclosure; no grouping; session A172 merges
 
 ## Context — the testimony, re-proved
@@ -159,8 +160,8 @@ failed / 8,236 passed (the 3 + the 2; coverage 96.06 %), `browser` 4 failed / 80
 
 ## Consequences
 
-* **After #746:** session A172 merges #746; then this branch merges `main`, re-checks the version (1.0.313 — #746 holds
-  1.0.312, #748 holds ADR-0558) and this ADR's number, rebuilds the wheel and the nine installers, goes green, and only
-  then opens its description with `READY FOR A172 TO MERGE`.
+* **After #746 (done):** #746 merged as `34fdf5a4`; this branch merged `main` there, took the numbers the coordinator
+  assigned (ADR-0562 and v1.0.314 — #748 holds v1.0.313, #752 ADR-0560, #753 ADR-0561 / v1.0.315), rebuilt the wheel and
+  the nine installers, and opens its description with `READY FOR A172 TO MERGE` once CI is green.
 * If ADR-0556's naming is reworded, `test_upload_passed_over*.py` go red: they transcribe decision 5's text.
 * Every refusal longer than 160 characters now ends in `…` on the upload page.

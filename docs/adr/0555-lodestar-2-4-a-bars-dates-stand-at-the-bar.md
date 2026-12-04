@@ -1,11 +1,12 @@
-# ADR-0555 — LODESTAR 2.4.0: a bar's dates stand AT the bar — the start date to its left, the finish date to its right, each inside the bar's own end when the row is tight, the name alone beside them; where neither date has a place the item keeps 2.2's one label, beside the bar and never inside it; a text inside a bar takes whichever of three inks contrasts best with it; one switch restores 2.2's slide — and pull request #738 is split by the operator's ruling — v1.0.307
+# ADR-0555 — LODESTAR 2.4.0: a bar's dates stand AT the bar — the start date to its left, the finish date to its right, each inside the bar's own end when the row is tight, the name alone beside them; where a date has no place the item keeps 2.2's one label, beside the bar and never inside it; a text inside a bar takes whichever of three inks contrasts best with it; one switch restores 2.2's slide — and pull request #738 is split by the operator's ruling — v1.0.307
 
 **Status:** Accepted · **Date:** 2026-12-03 · **Amends:** ADR-0545 (LODESTAR 2.2: an activity's ONE label
 `Name (start – finish)` — now the fallback, not the rule; its milestone label, flags F2 and F3, stands) ·
 **Relates:** ADR-0526 (the completion check stands beside its shape), ADR-0543 (a logic link never moves a label),
 ADR-0546 / ADR-0552 (every release that changes the archive moves LODESTAR's number), ADR-0548 (the Python 3.10
 floor, executed), ADR-0554 (whose Consequences left a README sentence to "#738" — see Consequences) ·
-**Built on:** pull request #738 (`claude/nice-fermi-vwsjau`), stages D1 and D1c · **Ships:** LODESTAR 2.4.0, v1.0.307
+**Built on:** pull request #738 (`claude/nice-fermi-vwsjau`), stages D1, D1b and D1c · **Ships:** LODESTAR 2.4.0,
+v1.0.307
 
 ## Context — the ask, the rulings, and why this is a pull request of its own
 
@@ -27,7 +28,7 @@ and the rulings that shaped it, verbatim:
 * **Ruling 10** (2026-12-03, how #738 is handled): "Split dates out" — the dates at the bar ship as their OWN pull
   request, LODESTAR 2.4.0; #738 continues as the native-`.mpp` unit, LODESTAR 2.5.0.
 
-The work was built on #738 between 2026-12-01 and 2026-12-03, in stages: a measurement of the rule's cost before any
+The work was built on #738 on 2026-12-01 and 2026-12-02, in stages: a measurement of the rule's cost before any
 painter was touched, the layout, the page-space oracle's new rules, the five painters, an adversarial attack (eight
 findings, F1–F8), a second pass that fixed what the attack found (D1c), and an independent re-check of that pass.
 Those stages' notes stay on #738 (`docs/STATE/lodestar-2.4-build/wip/notes/D1*.md`) until that pull request closes
@@ -63,9 +64,11 @@ are testimony.** This record says, figure by figure, what was re-derived on this
    item's extent keeps `DATE_AIR` = 2.0 pt beyond itself, so the next item of the row stands one point further from
    the date than the date's own bar does — the margin a label already had. `DATE_AIR = 0.0` restores the contract's
    letter; its cost and what the letter costs are under Measured.
-6. **A text inside a bar takes the best of three inks** (flags G9, G19). 2.2 set white on every hue. Now the ink is
-   whichever of three candidates has the highest WCAG 2 contrast against the bar's fill: the view's dark label ink,
-   white, and a darkest-ink token that is `#000000` where the view is light (`--ink-darkest`; `reports/pptx.py`
+6. **A text inside a bar takes the best of three inks** (flags G9, G19). In the two exports and the three light views
+   2.2 set white on every hue; in the six dark views it set the view's own dark ink (`--accent-contrast`, `--panel`).
+   Now the ink is whichever of three candidates has the highest WCAG 2 contrast against the bar's fill: the view's
+   dark label ink (the darker of its label ink and the ink 2.2 set inside a bar), white, and a darkest-ink token that
+   is `#000000` where the view is light and that same dark ink where it is dark (`--ink-darkest`; `reports/pptx.py`
    `_DARKEST`, `contrast_ink`, `inside_ink`). A hue on which no candidate reaches 4.5:1 fails a test by name
    (`tests/web/test_onepager_bar_ink.py`); none is accepted silently. The palette's hues do not change.
 7. **One switch, and it means the whole slide** (flag G20). `reports.onepager.DATE_RUNS = True`. With `False` every
@@ -84,7 +87,6 @@ are testimony.** This record says, figure by figure, what was re-derived on this
 11. **The number.** LODESTAR 2.4.0 (`web/lodestar_shell.py::VERSION`, `lodestar/README.md`, the two pins in
     `tests/lodestar/`, each re-derived by name with a dated comment); product v1.0.307; `lodestar/LODESTAR.pyz`
     rebuilt from this branch's sources; the wheel and nine installers rebuilt last.
-
 12. **The documents say what the slide now shows.** Three living documents still described 2.2's one label; two sweeps
     of the tree (one by container, one by content) and a probe of the layout found the sentences, and each was
     corrected in the document's own voice: `lodestar/README.md` (the Timeline and Compare bullets, the paragraph
@@ -100,9 +102,11 @@ are testimony.** This record says, figure by figure, what was re-derived on this
 
 ## The split — what was brought over, and the proof that it is exactly the dates work
 
-Ruling 10 was carried out on a new branch from `main` @ `2fe49955` — `claude/zealous-hamilton-4ldkzt`, draft pull
-request #744. The plan was attacked before the first file moved (QC-3); every assumption below was tested by a
-command, and each survived:
+Ruling 10 was carried out on a new branch from `main` @ `2fe49955` — `claude/zealous-hamilton-4ldkzt`, pull request
+#744, a draft until the operator merged it (squash `bb33bd23`, 2026-12-04 03:51:43Z; see Verification, "The three
+snapshots, and the merge"). In this record "this branch" and "this pull request" are that branch and #744, and `main`
+is `main` @ `2fe49955` unless a commit is named. The plan was attacked before the first file moved (QC-3); every
+assumption below was tested by a command, and each survived:
 
 * The dates work on #738 is the 37 files of `git diff 639840f 3262dfc` (plus the archive, which is rebuilt, not
   copied): 14 under `src/`, 23 under `tests/`.
@@ -239,12 +243,12 @@ steps, the first measured on a build that is on no commit: they cannot be measur
 
 * **The split.** The proof above was run again at the close-out, each count beside a control. `git diff --name-only
   639840f 3262dfc` gives 38 names, the 37 and the archive (7,360 insertions, 256 deletions). Of the 37, none changed
-  on #738 between `3262dfc` and its head `4838ff34` (24 other files did), none changed on `main` between `78685917`
-  and `2fe49955` (61 others did), and none differs between `639840f` and `main` (69 others do). The patch over the 37
-  hashes to `b8bef34e…1433b6` on #738 and on this branch; with one file left out of the list it hashes otherwise. No
-  stage-A name stands in the 37 (23 files under #738's `src/` carry one). The commits after the transfer change none
-  of the 37 (`git diff --name-only 5038c56d 0e2dd346`: 23 files — nine documents, the number's file and its two pins,
-  the archive, `pyproject.toml`, the nine installers — none of them).
+  on #738 between `3262dfc` and `6b60a180`, its head when this pull request was merged (24 other files did), none
+  changed on `main` between `78685917` and `2fe49955` (61 others did), and none differs between `639840f` and `main`
+  (69 others do). The patch over the 37 hashes to `b8bef34e…1433b6` on #738 and on this branch; with one file left out
+  of the list it hashes otherwise. No stage-A name stands in the 37 (23 files under #738's `src/` carry one). The
+  commits after the transfer change none of the 37 (`git diff --name-only 5038c56d 2067c991`: 23 files — nine
+  documents, the number's file and its two pins, the archive, `pyproject.toml`, the nine installers — none of them).
 * **Red first.** The dates' non-browser test modules against `main`'s untouched `src`: 228 failed, 482 passed, 4
   errors in 105.61 s — the run's own last line. LODESTAR's two version pins failed on 2.2.2 before the number moved
   and passed after (67 passed with the archive rebuilt): the lead's record, not run again at the close-out.
@@ -271,15 +275,25 @@ steps, the first measured on a build that is on no commit: they cannot be measur
   `tests/test_state_docs.py::test_handoff_references_latest_adr` and `::test_session_log_references_latest_adr`;
   `test (3.11)` was cancelled by the next push. All four are the close-out's own checks — an ADR on disk that the
   state documents and the kickoff did not name yet, and a wheel not rebuilt yet. None is a test of the feature.
-* **The two snapshots.** The close-out was committed twice before it was finished. The first, `b09bcf17`
-  (2026-12-03 23:55Z; run 47231715250, CI #2091), could not be green: it carries v1.0.307 while its nine installers
-  still embed the 1.0.306 wheel. Its `floor` job (144700361706), `test (3.11)` (144700361808) and `test (3.13)`
-  (144700361807) each failed on four embedded-wheel checks of `tests/installer/test_installers.py` and on nothing
-  else (4 failed, 7,726 passed, 605 skipped, 104 xfailed — in 30:58, 1:01:48 and 1:00:29); the two state-document
-  guards and DOC-014 are not among the failures. `cui-guard`, the three Python 3.10 jobs and the browser job
-  (144700361967) succeeded. The second, `0e2dd346` (2026-12-04 00:59Z), carries the nine installers regenerated from
-  the 1.0.307 wheel, and this record half-written. The same four checks run here in one scratch copy of the tree:
-  4 failed with `b09bcf17`'s installers, 4 passed with `0e2dd346`'s.
+* **The three snapshots, and the merge.** The close-out was committed three times while unfinished, and the third of
+  them, `2067c991` (#744's fifth commit), is the one that was merged. The first, `b09bcf17` (2026-12-03 23:55Z; run
+  47231715250, CI #2091), could not be green: it carries v1.0.307 while its nine installers still embed the 1.0.306
+  wheel. Its `floor` job (144700361706), `test (3.11)` (144700361808) and `test (3.13)` (144700361807) each failed on
+  four embedded-wheel checks of `tests/installer/test_installers.py` and on nothing else (4 failed, 7,726 passed, 605
+  skipped, 104 xfailed — in 30:58, 1:01:48 and 1:00:29); the two state-document guards and DOC-014 are not among the
+  failures. `cui-guard`, the three Python 3.10 jobs and the browser job (144700361967) succeeded. The second, `0e2dd346`
+  (2026-12-04 00:59Z), carries the nine installers regenerated from the 1.0.307 wheel, and this record half-written. The
+  same four checks run here in one scratch copy of the tree: 4 failed with `b09bcf17`'s installers, 4 passed with
+  `0e2dd346`'s. Its run (47241723226, CI #2093) was cancelled by the next push with no job red: `floor`, `test (3.13)`,
+  the browser job, `cui-guard` and the Python 3.10 jobs on ubuntu and windows had succeeded, `test (3.11)` had not
+  finished, and the Python 3.10 job on macOS had been cancelled by GitHub before a step ran ("The job was not acquired
+  by Runner of type hosted even after multiple attempts"); it was not run again. The third, `2067c991` (2026-12-04
+  02:13Z), changes seven documents and nothing else: the measured sections and the cross-version sentences as their
+  writers left them, before the audits. Its run (47249972412, CI #2094) and installer-smoke #875 succeeded — eleven
+  checks, the last of them (`check`) at 03:51:15Z. The operator marked the pull request ready at 03:51:38Z and
+  squash-merged it at 03:51:43Z as `bb33bd23` (parent `2fe49955`); the squash's tree, `86161b14`, is `2067c991`'s.
+  `main` @ `bb33bd23` took the product whole and these documents as that snapshot held them: the audits' findings not
+  applied, three placeholders where the gate's result belonged. The record as it reads now is the correction's (below).
 * **The converter pin.** The pre-flight for the installers ran `git fetch --depth 1 origin
   163d1942030851cae63bbf6cb50e8ed37795bb5a` in the clone. That made the pin itself a shallow boundary there, and
   `tests/installer/test_installers.py::test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` went red
@@ -290,7 +304,7 @@ steps, the first measured on a build that is on no commit: they cannot be measur
 * **Across versions** (2026-12-04, after the restart). LODESTAR installs nothing and has no save file: what one
   version leaves for another is its exports, its Desktop shortcut and whatever a browser tab still holds. Three
   archives were started as programs on loopback, one at a time, and driven over HTTP: `main`'s 2.2.2 (`git show
-  origin/main:lodestar/LODESTAR.pyz`, sha-256 `3e0a0898…`), this branch's 2.4.0 (sha-256 `5dd622eb…`, the 1,275,244
+  2fe49955:lodestar/LODESTAR.pyz`, sha-256 `3e0a0898…`), this branch's 2.4.0 (sha-256 `5dd622eb…`, the 1,275,244
   bytes the branch carries) and the 2.1.0 of commit `64643f37`. Two instruments. **P**, the compatibility probe
   (00:21Z to 00:53Z): two seven-row lists, each with and without the Unique ID column; its figures are read in its
   logs and were not run again. **X**, the second writer's own run (01:15Z to 01:34Z): a seeded list of 180 rows and
@@ -298,7 +312,7 @@ steps, the first measured on a build that is on no commit: they cannot be measur
   links, a two-risk register — each with and without the column, chosen so that 2.4 keeps the one label on some bars
   and the slide leaves rows off (93 checks a list, none failed).
   * *One record.* The record's writer and its three readers (`reports/session_payload.py`, `pptx_read.py`,
-    `pdf_read.py`, `xlsx_read.py`) are `main`'s files, unchanged on this branch (`git diff origin/main`: empty). For
+    `pdf_read.py`, `xlsx_read.py`) are `main`'s files, unchanged on this branch (`git diff 2fe49955`: empty). For
     the same slide the two versions write a byte-identical record into the deck (its custom XML part) and into the
     PDF (X: 8 pairs of each; P: no data part differs), format 1 without the Unique ID column and 2 with it. Its keys
     are `format`, `links`, `lists`, `marking`, `page`, `program`, `risks`, `title`, `today` and `window`: no layout
@@ -337,17 +351,46 @@ steps, the first measured on a build that is on no commit: they cannot be measur
     installed `libreoffice-impress` 4:26.2.7.3 and ran `tests/reports/test_pptx_libreoffice_interop.py`, where a
     skip fails the job — 19 passed (the job's own log, read at the close-out).
   * *The Desktop shortcut* (X: Linux, a scratch HOME, 25 checks, none failed; P's two runs agree). The marker in
-    LODESTAR's data folder holds the archive's PATH, and `lodestar/shortcut.py` is the same file in both versions.
-    From one path the shortcut is made once, is not written again, and stays deleted once deleted. 2.4.0 started
-    from ANOTHER folder made the deleted shortcut again, pointing at itself; 2.2.2 started again from its own
-    folder re-pointed it, and 2.4.0 once more pointed it back. A 2.4.0 file put at the path a 2.2.2 file had held
-    wrote nothing: the shortcut went on naming that path, and stayed deleted once deleted. `--shortcut` made it
-    again; `--no-shortcut` made none.
+    LODESTAR's data folder holds the archive's PATH, and `src/schedule_forensics/lodestar/shortcut.py` is the same
+    file in both versions. From one path the shortcut is made once, is not written again, and stays deleted once
+    deleted. 2.4.0 started from ANOTHER folder made the deleted shortcut again, pointing at itself; 2.2.2 started
+    again from its own folder re-pointed it, and 2.4.0 once more pointed it back. A 2.4.0 file put at the path a 2.2.2
+    file had held wrote nothing: the shortcut went on naming that path, and stayed deleted once deleted. `--shortcut`
+    made it again; `--no-shortcut` made none.
   * *The archive holds no README.* `lodestar/LODESTAR.pyz` has 54 members and none is the README (its builder never
     names the file): with the README's new sentences in the tree, `tools/lodestar/build_lodestar.py --check` still
     answers "is current (1,275,244 bytes)".
-
-@@ADR-GATE@@
+* **The correction (2026-12-04; documents only, from `main` @ `bb33bd23`).** Two independent audits had read the third
+  snapshot's documents: 16 findings on the numbers (2 wrong, 3 unsupported, 10 imprecise, 1 nit) and 18 on the prose
+  (1 wrong, 1 unsupported, 8 imprecise, 8 nits) — all 34 ask for wording, none for a change under `src/`. A first
+  re-derivation had ruled on the 16 (ten stood, three stood with a corrected fix, three fell: the time at which
+  DOC-014 was found stands as written) and on ten of the 18 when the work was stopped after the merge; no fix had
+  reached a commit, and neither the gate nor the lead's review had run. At the correction each of the 31 findings that
+  stood was re-derived from the tree, git history and the API before it was applied — 18 as the audits asked, 11 with
+  the offered fix corrected, 2 left as they are — and the three that had fallen were left. What no audit had
+  covered was brought up to the merge at the same time: the three placeholders, the count of snapshots, the sentences
+  that called later steps done, this pull request's and #738's state, and two commands that named `origin/main` where
+  they meant `2fe49955`. Nothing under `src/`, `tests/`, `tools/` or `installer/` changed, so nothing was rebuilt: the
+  archive is still the 1,275,244 bytes of sha-256 `5dd622eb…`.
+* **The gate** (2026-12-04). The close-out's own full gate did not run before the merge. What had read the merged tree
+  is CI: run 47249972412 (CI #2094) and installer-smoke #875 on `2067c991` — eleven checks, success, on the tree that
+  became `bb33bd23` — and then `main`'s own runs for `bb33bd23`, CI #2096 (run 47262301969, nine jobs) and
+  installer-smoke #876: success. The gate that ran is the correction's, in its own container, on
+  `claude/modest-bell-r39bw3`: `bb33bd23`'s sources, tests and artefacts untouched and the eight documents corrected,
+  before the gate's own lines were written (`git diff` sha-256 `10c6c8b1…`; what was written after is in these documents
+  only). Statics (06:11Z): `ruff check .` and `ruff format --check .` exit 0 under ruff 0.16.9 and 0.16.10 (1,472 files
+  already formatted); `python -m mypy src/`, no issues in 190 source files; `bandit -q -r src`, exit 0 (nosec warnings
+  only); `node --check`, file by file, 69 of 69. The whole suite (06:12Z to 07:29Z): 8,568 tests collected from 616
+  files, run in 45 pytest processes over a partition of those files, one at a time, nothing deselected (one process was
+  interrupted and its files run again) — 8,449 passed, 106 xfailed, 8 skipped, 5 failed, no xpass and no error. The five
+  are that container's: each failed with the same assertion on `bb33bd23` untouched, run in the same worktree before the
+  first edit (their three modules: 5 failed, 62 passed) — `tests/reports/test_pdf_export.py`'s two pdfdetach tests (the
+  container's `pdfdetach` quotes names and refuses `-saveall`), `tests/web/test_onepager_caption_browser.py`'s caption
+  box `[3]` and `[40]` (its top at 495.98 px where more than 496.5 is asked) and
+  `tests/web/test_r10_performance_contract.py`'s panelkit click `[jarvis]` (two heights, 20 and 19, where one is asked).
+  The eight skips: two loopback-allowlist cases and three axis-title cases, by design, and the converter pin's
+  tree-equality leg, three cases (the pin is not in the correction's clone). `python -m pytest -m parity` (07:29Z to
+  07:37Z): 280 passed. No coverage is collected locally: the 85 % / 70 % gates are CI's.
 
 ## What fell (QC-3)
 
@@ -373,7 +416,7 @@ Which assumptions were tested, which survived and which were replaced:
   re-measurement and for a compatibility probe. A container restart at about 2026-12-04 00:08Z ended all three: the
   writer was in its fourth task of six, the re-measurement had written its notes but never reported, and the probe
   left nothing. The plan was replaced: no agent waits for another, the order of work lives in the orchestration
-  script, and work is handed over by file. This record was finished from the running notes the writer and the
+  script, and work is handed over by file. This record was taken up again from the running notes the writer and the
   re-measurement had kept on disk.
 * **Fell — the installers' pre-flight**, a depth-1 fetch of the converter pin into the clone (Verification);
   replaced by a depth-2 fetch.
@@ -392,16 +435,49 @@ Which assumptions were tested, which survived and which were replaced:
   check answers "is current", and `tests/lodestar/test_lodestar_pyz.py` passed with the new sentences in the tree.
 * **Could not be tested:** the figures of D1's first build; a 2.4.0 export re-saved by PowerPoint; a browser tab
   left open from 2.2, live — one server and one browser were never run together here (UNVERIFIED).
+* **Fell — a close-out finished before the merge.** The order of work put two audits, a re-derivation, the fixes, the
+  gate and the lead's review after the third snapshot, on a branch whose pull request was an open draft titled work in
+  progress, with CI running on that snapshot. CI went green at 03:51:15Z; the operator marked the pull request ready 23
+  seconds later and merged it 28 seconds after the green (Verification, "The three snapshots, and the merge"). The plan
+  was replaced: the record was finished as a documents-only correction from `main` @ `bb33bd23`, and whatever is pushed
+  to a branch with an open pull request has to be true as it stands, whatever its title says.
+* **Fell at the correction — five things the audits or their first re-derivation had offered**, each re-derived before
+  it was applied. "Staleness is not the reason the wording under `src/` waits": one word changed in a docstring there
+  turned the wheel's lockstep check and the archive's byte-identity check red in a scratch copy, so the reason stands.
+  "Four more labels with a side free of all ink": by the rule's own two tests no own-row fallback label has room on a
+  side; set beside the bar all the same, nine would stand on no ink (compare-192's exactly at its prior diamond's tip),
+  four of them clear of every halo too, and compare-058 alone has nothing drawn on that side (Deliberately NOT done).
+  "The timeline-056 figure is carried, not re-derived": it was re-derived, on the merged tree and on `2fe49955`. "#738's
+  head is `6b60a180`": it had moved again and merged `main`, so the sentences name events and not a head. "The work ran
+  on to the full gate": the merge came first.
+* **Could not be read again at the correction** (the transcript of the session that closed the release out is not on
+  the machine that corrected it): the 22:57Z at which the first writer found DOC-014 (CI's 23:24Z was read again, in
+  the `floor` job's log: 23:23:45Z); the session meter's "360,869" and the number of compactions; and, as before, the
+  figures of D1's first build.
 
 ## Deliberately NOT done
 
-* **The oracle's reading of the completion check** (G21). `whose_pdf`'s reading — the check is its item's shape —
-  puts no label nearer another item's shape on the PDF of all 648 slides; the oracle's reading puts one,
-  timeline-056 item 0, a MILESTONE's 2.2 label, 7.74 pt from another diamond against 8.22 pt from its own —
-  identical on `main`: pre-existing, not this release's. Bringing the oracle to G21's reading is #738's work.
-* **compare-058** (the re-check's note N3): one fallback label takes a line of its own although the left has room —
-  by 2.2's own rule that a side is taken only where the row ENDS with the current shape, and a ghost diamond's
-  reserve ends that row 0.9 pt left of the bar. 2.2's semantics, unchanged.
+* **The oracle's reading of the completion check** (G21). G21's reading — the check is its item's shape, as the attack
+  stage's scratch script `whose_pdf.py` on #738 took it (a file in no tree; #738's `wip/notes/D1-attack.md` names it)
+  — puts no label nearer another item's shape on the PDF of all 648 slides; the oracle's reading puts one,
+  timeline-056 item 0, a MILESTONE's 2.2 label, 7.74 pt from another diamond against 8.22 pt from its own — identical
+  on `main` @ `2fe49955`: pre-existing, not this release's. Re-derived at the correction, the stages' scripts being
+  gone: the product's own PDF export of the 648 slides, read by poppler through the repository's reader and judged by
+  the repository's oracle and by a replica of its rule under each reading. Of 20,281 labels beside a shape, 4,167 of
+  them with a check, the oracle faults this one label and nothing else on any slide; the replica finds it under the
+  oracle's reading and none with the check read as its item's shape; `2fe49955` (20,533 labels, 4,138 with a check)
+  gives the same label at the same two distances. On each tree two texts that the reader did not match, on two slides,
+  are outside the count. Bringing the oracle to G21's reading is #738's work.
+* **compare-058** (the re-check's note N3) **and its class**: a fallback label takes a line of its own although, set
+  beside its bar, it would stand on no ink — by 2.2's own rule that a side is taken only where the row ENDS with the
+  current shape and the label fits the chart. On Compare, 142 fallback labels of a current bar stand on a line of
+  their own, and the rule's two tests fail on both sides for every one of them. Set beside the bar all the same, 133
+  would fit the chart on a side: 124 on other ink, nine on none. In compare-058 nothing is drawn on that side: a ghost
+  diamond's reserve ends the row 0.9 pt left of the bar. In compare-024 and -095 (right) and compare-218 (left) the
+  item's own prior shape reaches 1.7, 0.7 and 0.6 pt past the bar's end; in compare-192 (right) the label would start
+  exactly at its prior diamond's tip; compare-138's three and compare-174's one would stand directly under their own
+  move's connector, inside its halo. 2.2's semantics, unchanged: compare-024, -058, -095 and -218 take a line of their
+  own with the switch off too, compare-192's does not.
 * **The attack's scratch checkers** (note N4) are not adopted as gates: on the whole population they report
   artefacts — wrapped labels joined without a space, an inside run over its own prior diamond that the opaque bar
   covers, link tags — that are not product faults.
@@ -446,10 +522,10 @@ Which assumptions were tested, which survived and which were replaced:
   Starting 2.2, loading a list, stopping it, starting 2.4.0, loading the list again and clicking a page tab in the
   tab left open would settle it. A reload of that tab should fetch 2.4's page and scripts (the page is served
   `no-store`, the scripts `no-cache`, read in P's logs); that was not run either.
-* **The Desktop shortcut on Windows and macOS.** The once-per-path rule is decided before one of the three writers
-  is chosen (`lodestar/shortcut.py::ensure`), but only Linux's writer was run — by X, by P and by the repository's
-  own test. ADR-0541 says the same of the two writers themselves. The sequence under Verification, run on a Windows
-  and on a macOS machine, would settle it.
+* **The Desktop shortcut on Windows and macOS.** The once-per-path rule is decided before one of the three writers is
+  chosen (`src/schedule_forensics/lodestar/shortcut.py::ensure`), but only Linux's writer was run — by X, by P and by
+  the repository's own test. ADR-0541 says the same of the two writers themselves. The sequence under Verification,
+  run on a Windows and on a macOS machine, would settle it.
 * **Across versions, not covered by P or X:** a real schedule's list (theirs are seeded); LibreOffice's interactive
   *Save As* (only its headless conversion was run); a browser other than this container's Chromium 158 and a view
   other than Dark, for what a restored slide paints; whether a One-Pager export of POLARIS² restores in LODESTAR
@@ -464,11 +540,14 @@ Which assumptions were tested, which survived and which were replaced:
 * **A slide takes about 14 % longer to lay out than 2.2's** (Measured, approximate): about 46 ms against 41 ms a
   slide on this machine, more on the Timeline (+17.7 %) than on Compare (+11.2 %). The switch-off path was not timed
   on its own.
-* **Wording left as it is in `src/`.** Eleven places still speak 2.2's language, ten of them under `src/`. None
-  changes what is drawn, and no test pins the words quoted here (one finds the Compare note by its opening words). An
-  edit under `src/` makes the wheel and the nine installers stale (and the archive, for a file it carries), and the
-  two notes are part of the layout, so a new wording has to follow the switch. They go with the next change that
-  rebuilds those artefacts:
+* **Wording left as it is in `src/` and in two tests.** Twelve places still speak 2.2's language or carry a figure off
+  by 0.01, ten of them under `src/` and two under `tests/`. None changes what is drawn, and no test pins the words
+  quoted here (two find a note by other words of it: `tests/reports/test_onepager_window.py:121` the Timeline note by
+  "cut at it", `:552` the Compare note by "run past the date window"). An edit under `src/` makes the wheel and the nine
+  installers stale (and the archive, for a file it carries), so none of the ten can be reworded without a rebuild of
+  those artefacts; and the two notes are part of the layout, so a new wording has to follow the switch. The two under
+  `tests/` stale nothing — the wheel is built from `src/` alone and the archive holds no test — and this correction
+  leaves them only because it changes documents alone. The twelve:
   * two notes a reader sees on a windowed slide — `reports/onepager.py:3209` ("each label keeps its true finish
     date") and `reports/onepager_compare.py:1536-1537` ("every label and move keeps its true dates"); on 2.4 the true
     date may stand in a run of its own, not in the label. The docstrings above them say the same (`onepager.py:3102`,
@@ -480,8 +559,9 @@ Which assumptions were tested, which survived and which were replaced:
     `reports/onepager.py:7-8` ("labelled with its name and its dates"); `web/static/lodestar_tokens.css:1` ("copied
     VERBATIM" from the design handoff: 2.4 added `--ink-darkest` and `--viz-1-contrast` … `--viz-6-contrast`);
     `reports/pptx.py:193` (white on `C55A11` "gives 4.34": the ratio is 4.3347, which rounds to 4.33);
-  * one under `tests/` — `tests/lodestar/test_lodestar_py310.py:7` dates a finding to "LODESTAR 2.4, pull request
-    738"; the release it names is now this pull request's.
+  * two under `tests/` — `tests/reports/test_onepager_painters.py:1417` repeats the "4.34";
+    `tests/lodestar/test_lodestar_py310.py:7` dates a finding to "LODESTAR 2.4, pull request 738"; the release it
+    names is now this pull request's.
 * **Exports pass between 2.2 and 2.4 in both directions, and the drawing is the restoring program's** (Verification,
   "Across versions"). A 2.4 deck sent to someone still on 2.2 restores there as 2.2's slide of the same lists — one
   label a bar, and on a list too long for one slide a different count of rows left off — and nothing in a file says
@@ -498,12 +578,14 @@ Which assumptions were tested, which survived and which were replaced:
   in one order from a PowerPoint or a PDF ("April.xlsx and March.xlsx") and in the other from an Excel export
   ("March.xlsx and April.xlsx") (X). Not this release's; left as it is.
 * **What LODESTAR 2.5.0 inherits on #738.** The 37 files as the same blobs; the oracle's other reading of the
-  completion check (Deliberately NOT done); the wording above; a layout that already costs about 14 % more than
-  2.2's, before anything of the `.mpp` unit is drawn on the slide; and the stages' notes, which stay the only source
-  of every figure this record marks carried. Its own hand-off (`docs/STATE/lodestar-2.4-build/NEXT-SESSION.md`, head
-  `4838ff34`) still describes this close-out as unfinished and still prescribes the depth-1 fetch of the converter
-  pin that Verification records as a trap; both are #738's to correct when it merges `main`.
-* **#738 next:** it merges `main` once this lands (no conflict is expected in the 37 files — they are the same
-  blobs), is retitled as the native-`.mpp` unit, LODESTAR 2.5.0, and drops every "format 3" reservation (ruling 9).
-  ADR-0554's Consequences left one sentence for LODESTAR's README to "#738, which owns LODESTAR 2.4": it describes
-  driving slack on the slide, which is the `.mpp` unit's — it goes with 2.5.0, not with this release.
+  completion check (Deliberately NOT done); the wording above; a layout that already costs about 14 % more than 2.2's,
+  before anything of the `.mpp` unit is drawn on the slide; and the stages' notes, which stay the only source of every
+  figure this record marks carried. Its own hand-off (`docs/STATE/lodestar-2.4-build/NEXT-SESSION.md`) still described
+  this close-out as unfinished at `6b60a180`, #738's head when this pull request was merged, and still prescribed the
+  depth-1 fetch of the converter pin that Verification records as a trap; an older section of it still carried that
+  fetch at `ddecafcb` (read 2026-12-04 05:09Z). Both are #738's to correct.
+* **#738 next:** it merged `main` @ `bb33bd23` on 2026-12-04 (`e2a21b07`, pushed 04:19:56Z; the 37 files are the same
+  blobs on both sides) and was retitled at 04:19:57Z as the native-`.mpp` unit, LODESTAR 2.5.0; dropping every "format
+  3" reservation (ruling 9) is its own work. ADR-0554's Consequences left one sentence "For #738's LODESTAR 2.4
+  README": it describes driving slack on the slide, which is the `.mpp` unit's — it goes with 2.5.0, not with this
+  release.

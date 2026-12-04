@@ -1922,9 +1922,9 @@ def create_app(
         cache = get_default_cache()  # content-hash keyed parse cache (v4 Feature 2; fails soft)
         accepted: list[str] = []
         errors: list[str] = []
-        # ADR-0560: each distinct naming of the settings the Java lookup passed over, once per upload
+        # ADR-0562: each distinct naming of the settings the Java lookup passed over, once per upload
         passed_over: dict[str, None] = {}
-        # ADR-0560: (index into errors, the whole reason) where a file's row shows less than it
+        # ADR-0562: (index into errors, the whole reason) where a file's row shows less than it
         disclosed: list[tuple[int, str]] = []
         duplicate_notes: list[str] = []  # byte-identical uploads collapsed loudly (ADR-0259)
         ignored = 0  # non-schedule files inside a folder upload (skipped, not errored)
@@ -8054,7 +8054,7 @@ def _grouping_notices(projects: tuple[Project, ...]) -> tuple[str, ...]:
 #: How much of a refused file's reason its upload row shows: the first line's first 160 characters.
 _REFUSAL_SHOWN = 160
 
-#: The most of a reason the row's "Show the full reason" disclosure carries (ADR-0560). The longest
+#: The most of a reason the row's "Show the full reason" disclosure carries (ADR-0562). The longest
 #: refusal measured is 686 characters (the no-Java reason with its naming); this bounds a message
 #: nothing else bounds, and counts what it leaves out.
 _REFUSAL_DISCLOSED = 4000
@@ -8066,7 +8066,7 @@ _PASSED_OVER = "Passed over: "
 
 
 def _refusal_parts(reason: str) -> tuple[str, str, str]:
-    """What the upload page shows of one refused file's reason (ADR-0560): the text of the file's
+    """What the upload page shows of one refused file's reason (ADR-0562): the text of the file's
     row; the naming of the settings the Java lookup passed over (ADR-0556), or ``""``; and the
     whole reason for the row's "Show the full reason" disclosure, or ``""`` when the row and the
     naming already show all of it.

@@ -320,7 +320,7 @@ def _flash_html(flash: _Flash | None) -> str:
         parts.append(f'<div class="notice ok">Loaded {len(flash.accepted)}: {names}</div>')
     disclosed = dict(flash.disclosed)
     for i, err in enumerate(flash.errors):
-        # ADR-0560: a row that shows less than its reason carries the whole of it, closed — the
+        # ADR-0562: a row that shows less than its reason carries the whole of it, closed — the
         # house disclosure (.explainer), every line kept, escaped like the row
         whole = disclosed.get(i, "")
         more = (
@@ -331,7 +331,7 @@ def _flash_html(flash: _Flash | None) -> str:
             else ""
         )
         parts.append(f'<div class="notice err">Could not import {_e(err)}{more}</div>')
-    # ADR-0560: the Java lookup's naming, whole, once per upload — after the rows it explains
+    # ADR-0562: the Java lookup's naming, whole, once per upload — after the rows it explains
     for named in flash.passed_over:
         parts.append(f'<div class="notice err">{_e(named)}</div>')
     for note in flash.notices:

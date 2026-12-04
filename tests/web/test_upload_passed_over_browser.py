@@ -1,4 +1,4 @@
-"""ADR-0560, the measured-box half: the naming of the settings the Java lookup passed over is
+"""ADR-0562, the measured-box half: the naming of the settings the Java lookup passed over is
 on the page, whole and inside its box, in every theme — and a long setting never widens the page.
 
 ``test_upload_passed_over.py`` pins the TEXT. This module measures what the operator SEES, in a
@@ -8,8 +8,8 @@ carry: a ``JAVA_HOME`` of 240 characters with no space in it, one word wider tha
 
 Seen red first, measured in all four themes:
 
-* on ``main`` + #746 before ADR-0560 — no naming row at all (the reason was cut at 160 characters);
-* with ADR-0560's rows but without its one CSS line (``.notice`` gained ``overflow-wrap:
+* on ``main`` + #746 before ADR-0562 — no naming row at all (the reason was cut at 160 characters);
+* with ADR-0562's rows but without its one CSS line (``.notice`` gained ``overflow-wrap:
   break-word``) — the naming row was there and its text ran out of its box: the document grew to
   1,892-2,327 px wide on a 1,280 px viewport, so the whole page scrolled sideways.
 
@@ -185,7 +185,7 @@ def test_the_naming_is_whole_and_inside_its_box(browser: Any, served: str, theme
     named = [row for row in seen["rows"] if row["text"].startswith("Passed over: ")]
     assert [row["text"] for row in named] == [NAMING], (
         "no whole 'Passed over:' row on the page: the reason carries one only from ADR-0556 (#746) "
-        "on, and the page shows it only from ADR-0560 on — on a tree without #746, merge it first"
+        "on, and the page shows it only from ADR-0562 on — on a tree without #746, merge it first"
     )
     row = named[0]
     assert row["color"] == seen["bad"]  # the error role's token, as every error row

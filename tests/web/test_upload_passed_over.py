@@ -1,4 +1,4 @@
-"""ADR-0560: the upload page names the settings the Java lookup passed over (ADR-0556, decision 5).
+"""ADR-0562: the upload page names the settings the Java lookup passed over (ADR-0556, decision 5).
 
 ADR-0556 ends the no-Java reason with a naming — ``Passed over: JAVA_HOME (jdk); PATH (bin, an
 empty entry, .); LOCALAPPDATA (appdata) — … Give the full path.`` — when a setting names a folder
@@ -50,10 +50,10 @@ NAMING = (
 )
 
 #: Said when a test that needs the naming finds none. Two trees fail it, for two reasons: before
-#: ADR-0556 (#746) the reason names nothing; before ADR-0560 the page cut the naming off.
+#: ADR-0556 (#746) the reason names nothing; before ADR-0562 the page cut the naming off.
 NEEDS_746 = (
     "the upload page shows no 'Passed over:' naming: the reason carries one only from "
-    "ADR-0556 (#746) on, and the page shows it only from ADR-0560 on — on a tree without #746, "
+    "ADR-0556 (#746) on, and the page shows it only from ADR-0562 on — on a tree without #746, "
     "merge it first"
 )
 
