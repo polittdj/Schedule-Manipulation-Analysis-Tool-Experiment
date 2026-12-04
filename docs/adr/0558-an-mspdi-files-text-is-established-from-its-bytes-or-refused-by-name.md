@@ -2,8 +2,10 @@
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Extends:** ADR-0008 (the XXE guard), ADR-0550 (the import
 path hardened) — and **reverses one of ADR-0550's pins** (below) · **Closes:** audit finding A0923-IMP-004
-(repair unit U11 of `docs/STATE/AUDIT-2026-09-23-REPAIR-PLAN.md`) · **Ships:** v1.0.310 (the wheel and the
-nine installers; LODESTAR is not touched — neither `importers/` nor `web/app.py` is an archive member) ·
+(repair unit U11 of `docs/STATE/AUDIT-2026-09-23-REPAIR-PLAN.md`) · **Ships:** v1.0.312 (first built as v1.0.310;
+renumbered when this branch merged `main` @ `5b907599`, which is v1.0.311 — see the amendment at the end — and the wheel
+and the nine installers rebuilt from the merged tree; LODESTAR is not touched — neither `importers/` nor `web/app.py` is
+an archive member) ·
 **Numbering:** ADR-0556 / v1.0.308 belong to open pull request #746 and ADR-0557 / v1.0.309 to open pull
 request #745; both were opened while this work ran · **Source of the finding:** a read-only mapping agent's
 report on LODESTAR's pull request #738 (2026-12-04) — testimony, reproduced below before anything changed —
@@ -220,3 +222,30 @@ that honours an unaligned `?>`, 9,267 mismatches) and removed; and this ADR's nu
   CI's `windows` installer smoke run is the nearest check.
 - **CI's own runners.** Measured locally on 3.13.18 (expat 2.9.0) and 3.11.18 (expat 2.6.1); CI's
   `test (3.11)` / `test (3.13)` settle it.
+
+## Amendment — merged onto `main` @ `5b907599` (2026-12-04)
+
+Pull requests #745 (ADR-0557, v1.0.309, `676ee840`) and #749 (ADR-0559, v1.0.311, `5b907599`) — the XER decoder and the
+XER path after its adversarial pass — merged before this one. This work's own session had ended; the operator had
+asked one session to coordinate the merges, and that session's agent merged `main` @ `5b907599` into this branch.
+What that changes above:
+
+- **Numbering** and **Merge order** describe the pull requests as they stood while this work ran: #745 and #749 have
+  merged; #746 (ADR-0556) is still open. This pull request ships as **v1.0.312**.
+- The one source file this pull request shares with #749, `web/app.py::_parse_upload`, merged without a conflict:
+  #749's re-route of XER bytes under a `.mpp`/`.mpt` name stands beside `suffix = …`, this decoder on the MSPDI line.
+- **"The XER decoder … pull request #745 carries it"** (Deliberately NOT done): fixed on `main` by ADR-0557 and
+  ADR-0559.
+- **The parse cache** on the merged tree: `engine_version()` is `2f1a5e9b820daf93` on `main` @ `5b907599` and
+  `e6a619d0c261e892` here.
+- **Red first, re-measured at the merge** (in the merging agent's container): the three changed test files run against
+  `main` @ `5b907599`'s source fail 427, pass 162 and xfail 8 — the same failing set as `bb33bd23`'s in that container
+  (the Verification's 419 / 170 / 8 was measured in this work's own); on the merged tree 589 passed, 8 xfailed.
+- **A claim that falls under a native name (measured at the merge, pre-existing).** Consequences says "No byte sequence
+  the product accepts can produce a name that differs from the file's text." That holds under the MSPDI names (`.xml`,
+  `.mspdi`) and not under `.mpp` / `.mpt`: those bytes go to MPXJ's own reader, and only the converter's UTF-8 output
+  reaches `decode_mspdi_bytes`. 'Café façade' in windows-1252 (declared or not) or in ISO-8859-1 (declared), named
+  `.mpp` or `.mpt`, loads as 'Caf� fa�ade' through the file door and the upload door; the same bytes named `.xml` are
+  refused by name. `main` @ `5b907599` reads all three garbled under both names. UTF-8, and UTF-16 little-endian with
+  a mark, read the same under `.mpp`; UTF-16 little-endian without a mark (declared UTF-16) is refused there by MPXJ
+  ("could not recognize"). Not fixed here: it is the shape #749 closed for XER, and it wants its own pull request, red first.

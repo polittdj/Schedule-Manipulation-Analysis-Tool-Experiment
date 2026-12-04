@@ -21024,6 +21024,43 @@ commit, not a rebase. The resolution:
   23:00Z); a depth-2 fetch at 2026-12-04 00:15Z moved the boundary to its parent `66d98c33` (3 failed → 3 passed).
   @@LOG-GATE@@
 
+## 2026-12-04 — The XER decoder establishes the file's encoding from its bytes or refuses the file by name (ADR-0557) · v1.0.309
+
+- **Branch** `claude/intelligent-mayer-4pee22` from `main` @ `bb33bd23` (#744's squash, merged 2026-12-04 03:51:43Z by
+  the operator; tree `86161b14` identical to its head `2067c991`; `main`'s CI #2096 and installer-smoke #876 success —
+  recorded here, owed by this work commit). Open pull requests at the start: #738 only (no new ADR, v1.0.307). ADR-0556
+  (the brief's MS Project XML twin, branch `claude/kind-dirac-rfs1tm`) was on no pushed branch, so this takes ADR-0557
+  and v1.0.309, leaving 1.0.308 to it.
+- **The brief, re-proved:** the decoder output was as described, but end to end a BOM-less UTF-16 XER was REFUSED with a
+  false reason ("XER has no PROJECT table"), not shown with a wrong name; every UTF-32 likewise. Accepted wrong names
+  came from elsewhere: `0x81` → U+FFFD, a NUL inside a name, a UTF-8 mark dropping a leading `%T` table. Census: one XER
+  in the whole tracked tree (the 2,010-byte ASCII fixture), none in `00_REFERENCE_INTAKE/` in any encoding or container.
+- **Changed:** `importers/xer.py` (`decode_xer_bytes`, `_xer_encoding`, `_decode_strict`, `_XER_BOMS`, `_XER_HEADERS`,
+  `_WIDE_CODECS`); `tests/importers/test_xer_encoding.py` (new, 84 cases); `pyproject.toml` 1.0.307 → 1.0.309; the
+  wheel and the nine installers (MPXJ pin `163d1942`, unchanged, now a measured touch); ADR-0557; the state documents.
+- **Verified:** red first — 65 failed / 17 passed on the untouched decoder, the later offset test 2 of 2 red; 84 passed
+  on the fix; both doors agree in all sixteen probe rows; fifteen sandbox mutants all killed (baseline 84 passed);
+  `engine_version()` `eb38015534c80f37` → `bd043341dbbd1cd9`. Full gate: ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0. pytest on the code-final tree, measured before the documents were written: 7,884 passed, 531 skipped, 104 xfailed, 4 failed — two are the documents' own guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and on the final tree they and every audit, guard, state-document, LODESTAR and installer test pass (557 passed, 4 skipped, 104 xfailed); two are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` @ `bb33bd23` in this container, whose `pdfdetach` is a list-only wrapper. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+- **Open for the operator:** the Windows-1252 residual (cp1251 and stray-byte UTF-8 files still load as their
+  Windows-1252 reading); refusing "mixed" files was measured to refuse genuine French text, so it is a ruling, not a fix.
+
+## 2026-12-04 (b) — The XER path after its adversarial pass; eleven of ADR-0557's claims corrected (ADR-0559) · v1.0.311
+
+- **Branch** `claude/intelligent-mayer-4pee22`, restarted from `main` @ `676ee840` (#745's squash, merged 09:43:36Z;
+  tree `a7ec981c` identical to its head `bb6483e0`; installer-smoke #881 success, CI #2114 success (completed 2026-12-04 10:46:17Z)). Open pull
+  requests: #738, #746 (ADR-0556, v1.0.308), #747 (documents only), #748 (ADR-0558, v1.0.310).
+- **How:** the lead found the line splitter (`str.splitlines()` cut a row at VT…U+2029: duration 80 h → 0); four
+  reviewers (workflow `xer-import-adversarial-review`) returned 23 findings with reproductions; three implementation
+  agents (`xer-import-fixes`) built core / door / hook red-first; the lead integrated them in a worktree, resolved the
+  doubled-mark conflict between them, re-placed the upload re-route clear of #748, and added the auditor's test teeth.
+- **Changed:** `importers/xer.py`, `importers/loader.py`, `web/app.py`, `.githooks/pre-commit`; tests
+  `test_xer_encoding.py`, `test_xer_under_an_mpp_name.py` (new), `test_precommit_blocklist.py`; ADR-0559; ADR-0557's
+  amendment block; `pyproject.toml` 1.0.309 → 1.0.311; the wheel and the nine installers; the state documents.
+- **Verified:** red first on `676ee840` 180/131/2, 93/9, 57/122 → green 311/2, 102, 179; mutants 37/37, 23/23, 26/26,
+  5/5; full gate ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+- **Open for the operator:** the tab-in-a-field residual, `%E`/short rows, the 8-bit assumption in both directions,
+  whitespace and blank-name fallbacks; five pre-existing figure defects listed in ADR-0559.
+
 ## 2026-12-04 — An MSPDI file's text is established from its bytes or refused by name; A0923-IMP-004 closed (ADR-0558) · v1.0.310
 
 - **Branch** `claude/kind-dirac-rfs1tm`, fresh from `origin/main` @ `bb33bd23` (#744, merged 03:51:43Z). Brief: the operator's of
@@ -21043,3 +21080,38 @@ commit, not a rebase. The resolution:
   `pytest -q` **2 failed, 8,246 passed, 531 skipped, 103 xfailed** (37:46; parity runs inside it — `addopts` deselects
   nothing). The 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair — this container's `pdfdetach -saveall`
   exits 1 — and fail identically on pristine `main` (2 failed, 7,799 passed there). CI's own runs settle the rest.
+
+## 2026-12-04 (c) — Pull request #748 brought up to `main` @ `5b907599` (#745, ADR-0557; #749, ADR-0559): ADR-0558 kept, v1.0.310 → v1.0.312, the wheel and the nine installers rebuilt; an 8-bit MSPDI under a `.mpp` name found still read garbled (pre-existing, not fixed)
+
+- **Branch** `claude/kind-dirac-rfs1tm`, pull request #748: green on `36704bc2` (11 of 11 checks) on base `bb33bd23`; its
+  session had ended. `main` had gained `676ee840` (#745) and `5b907599` (#749: squash-merged by the operator 2026-12-04
+  12:47:31Z, parent `676ee840`; tree `755f9226` identical to its head `68715973`'s; installer-smoke #883 success;
+  CI #2118: success, all nine jobs, completed 14:13:22Z).
+  At the operator's request that one coordinating session merge the open pull requests in order, that session's agent
+  merged `main` @ `5b907599` into the branch (a merge, no rebase).
+- **Conflicts:** the five state documents, `pyproject.toml` and the nine installers. The code merged clean:
+  `web/app.py::_parse_upload` carries #749's XER re-route beside `suffix = …` and ADR-0558's decoder on the MSPDI line.
+  **Numbers:** ADR-0558 kept (free on `main`); version 1.0.312 (`main` 1.0.311; #746 also holds 1.0.312 on its head
+  `d81a1732` and renumbers at its own merge if this lands first). The entry above keeps its 1.0.310 as that session's
+  history.
+- **Documents:** HANDOFF — #749's section moved verbatim to the archive's top (heading demoted), this branch's section
+  rewritten for the merged tree; SESSION-LOG — #748's entry and this one after #749's; LESSONS — #748's entry above
+  #749's (one bullet added for the merge); kickoff — #748's section is the seventeenth, above #749's (marked MERGED),
+  closing line 0559 / 1.0.312; ADR-0558 — "Ships" line and an amendment; the audit register and the repair plan say
+  v1.0.312.
+- **Rebuilt:** the wheel (2,185,637 bytes) and the nine installers; the MPXJ pin `163d1942…` fetched at depth 2, built
+  with `SF_MPXJ_REF`; against `main`'s nine, only the version strings and the payload differ.
+- **Re-measured:** #748's three changed test files against `main` @ `5b907599`'s source: 427 failed, 162 passed, 8
+  xfailed — the same failing set as `bb33bd23`'s in this container; on the merged tree 589 passed, 8 xfailed.
+  `engine_version()`: `main` `2f1a5e9b820daf93` → `e6a619d0c261e892`.
+- **Found, not fixed:** 'Café façade' in windows-1252 (declared or not) or ISO-8859-1 (declared) under a `.mpp`/`.mpt`
+  name loads as 'Caf� fa�ade' through both doors (MPXJ's own reader substitutes U+FFFD before ADR-0558's decoder sees
+  the converter's output), while the same bytes named `.xml` are refused by name; `main` reads all three garbled under
+  both names. Recorded in the handoff (item 6) and ADR-0558's amendment; its own pull request, red first.
+- **The gate on the merged tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,478 files) · `python -m mypy src/` 0
+  (190 source files) · `bandit -q -r src` 0 · `node --check` 69 files one at a time, 0 failed ·
+  `python -m pytest -q -p no:cacheprovider` (Python 3.13.18, Playwright installed): 5 failed, 9,389 passed, 6 skipped,
+  107 xfailed in 1:20:42 — the `pdfdetach` pair, two `test_onepager_caption_browser` cases and
+  `test_r10_performance_contract`'s `[jarvis]`, each failing the same against `main` @ `5b907599`'s source here ·
+  `python -m pytest -m parity`: 280 passed · the CUI guard over `5b907599`..this tree: clean, its self-test red on a
+  staged `.mpp` · after the documents: the state-document, standing-rule, audit and guard tests 192 passed, 28 xfailed.

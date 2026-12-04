@@ -9,6 +9,7 @@ again.
 
 from __future__ import annotations
 
+import codecs
 import io
 import re
 import shutil
@@ -720,3 +721,131 @@ def test_the_full_detector_stack_finds_nothing_in_the_repos_own_tree(tmp_path: P
     assert flagged == [f"- {canary}  (MSPDI XML content under a non-schedule name)"], (
         f"the hook flagged the repo's own files: {flagged}"
     )
+
+
+# ── ADR-0559: a P6 XER in a UTF-16 / UTF-32 layout under a sniffed name ─────────────────────
+# ADR-0557 made UTF-16-LE/BE and UTF-32-LE/BE first-class XER layouts, with or without a
+# byte-order mark: a P6 export in any of them now LOADS, through both of the product's doors.
+# Their ASCII carries NUL bytes between the letters. The bash text sniff cannot see that (its
+# pattern is a bash string, and a bash string ends at its first NUL), and the python sniffer
+# compared 8-bit bytes only — so every BLOCK case below COMMITTED on the hook at bb6483e0,
+# whatever its name (measured, red first). The marks are Python's own ``codecs`` constants and
+# the bodies are encoded by the codecs themselves: nothing here is read off the hook under test.
+
+_XER_REASON = "P6 XER content under a non-schedule name"
+_WIDE_MARKS = {
+    "utf-16-le": codecs.BOM_UTF16_LE,
+    "utf-16-be": codecs.BOM_UTF16_BE,
+    "utf-32-le": codecs.BOM_UTF32_LE,
+    "utf-32-be": codecs.BOM_UTF32_BE,
+}
+_MARK_OR_NOT = [pytest.param(True, id="mark"), pytest.param(False, id="no-mark")]
+_WIDE_PROSE = "Handover notes: every P6 export opens with an ERMHDR line, then its %T tables.\n"
+
+
+def _wide(codec: str, text: str, *, marked: bool) -> bytes:
+    """``text`` in the wide layout ``codec``, behind that layout's byte-order mark if ``marked``."""
+    return (_WIDE_MARKS[codec] if marked else b"") + text.encode(codec)
+
+
+def _hook_verdicts(repo: Path) -> dict[str, str]:
+    """Run the real hook and read its verdicts as ``{path: reason}``, one per refused file.
+
+    The hook names each refusal on stderr as ``  - <path>  (<reason>)`` — the line
+    ``tools/ci_cui_guard.sh`` parses. Reading the verdict rather than only the exit code means a
+    crash cannot pass for a refusal and a refusal for the wrong reason cannot pass at all; the
+    exit code must agree with the verdicts, so neither can drift from the other unseen.
+    """
+    proc = _run(repo, "bash", str(_HOOK))
+    verdicts: dict[str, str] = {}
+    for line in proc.stderr.splitlines():
+        if line.startswith("  - "):
+            path, _, reason = line[4:].rpartition("  (")
+            verdicts[path] = reason.removesuffix(")")
+    assert (proc.returncode != 0) == bool(verdicts), f"exit {proc.returncode}: {proc.stderr}"
+    return verdicts
+
+
+@pytest.mark.parametrize("name", ["notes.txt", "plan.json", "export", "plan.md"])
+@pytest.mark.parametrize("marked", _MARK_OR_NOT)
+@pytest.mark.parametrize("codec", list(_WIDE_MARKS))
+def test_hook_blocks_a_wide_xer_under_a_sniffed_name(
+    scratch_repo: Path, codec: str, marked: bool, name: str
+) -> None:
+    """Each ADR-0557 wide layout, mark or not, is refused on every route into the python sniffer.
+
+    ``.txt`` / ``.json`` / extension-less names reach it after the bash grep misses (and the
+    bash grep always misses a wide header); ``.md`` reaches it directly. The refusal must be
+    the 8-bit rule's own, not merely a non-zero exit.
+    """
+    _stage(scratch_repo, name, _wide(codec, _XER.decode("ascii"), marked=marked))
+    assert _hook_verdicts(scratch_repo) == {name: _XER_REASON}, f"{name} carries a {codec} XER"
+
+
+@pytest.mark.parametrize("marked", _MARK_OR_NOT)
+@pytest.mark.parametrize("codec", list(_WIDE_MARKS))
+def test_hook_blocks_a_wide_xer_behind_leading_whitespace_in_its_own_layout(
+    scratch_repo: Path, codec: str, marked: bool
+) -> None:
+    """Leading whitespace in the header's own layout does not hide it, as for 8-bit bytes.
+
+    With a mark the product loads such a file; without one it refuses it (ADR-0557 rule 2).
+    The guard refuses both: Law 1 is about the bytes leaving the machine, not about the loader.
+    """
+    _stage(scratch_repo, "notes.txt", _wide(codec, "\r\n \t" + _XER.decode("ascii"), marked=marked))
+    assert _hook_verdicts(scratch_repo) == {"notes.txt": _XER_REASON}
+
+
+@pytest.mark.parametrize(
+    ("mark", "codec"),
+    [
+        pytest.param(mark, codec, id=f"{mark}-mark-on-{codec}")
+        for mark in ("utf-8", *_WIDE_MARKS)
+        for codec in _WIDE_MARKS
+        if mark != codec
+    ],
+)
+def test_hook_blocks_a_wide_xer_behind_a_mark_naming_another_layout(
+    scratch_repo: Path, mark: str, codec: str
+) -> None:
+    """Any one of the five marks ADR-0557's decoder recognises is stripped, whatever it names.
+
+    A mark that names a different layout from the text after it (a UTF-8 mark glued onto a
+    UTF-16 export, say) leaves the bytes no less a schedule. A UTF-16-LE mark on UTF-32-BE text
+    opens ``FF FE 00 00``, which is also UTF-32-LE's mark: that case proves every reading of the
+    leading bytes is tried, not only the one the decoder settles on (UTF-32 first).
+    """
+    marks = {"utf-8": codecs.BOM_UTF8, **_WIDE_MARKS}
+    _stage(scratch_repo, "export", marks[mark] + _XER.decode("ascii").encode(codec))
+    assert _hook_verdicts(scratch_repo) == {"export": _XER_REASON}
+
+
+def test_a_wide_xer_is_refused_for_the_same_reason_as_an_8bit_one(scratch_repo: Path) -> None:
+    """One signature, one reason, whatever the layout: the operator reads the same refusal.
+
+    The 8-bit reference is staged as ``.md`` because an 8-bit ``.txt`` XER is caught first by
+    the bash grep, which words its refusal generically; ``.md`` reaches the python rule. The
+    reason is compared with the one the hook actually gives the 8-bit file, not with a copy.
+    """
+    _stage(scratch_repo, "eight_bit.md", _XER)
+    for codec in _WIDE_MARKS:
+        _stage(scratch_repo, f"{codec}.txt", _wide(codec, _XER.decode("ascii"), marked=False))
+    verdicts = _hook_verdicts(scratch_repo)
+    eight_bit = verdicts.pop("eight_bit.md", None)
+    assert eight_bit == _XER_REASON
+    assert verdicts == {f"{codec}.txt": eight_bit for codec in _WIDE_MARKS}
+
+
+@pytest.mark.parametrize("name", ["notes.txt", "HANDOVER", "guide.md"])
+@pytest.mark.parametrize("marked", _MARK_OR_NOT)
+@pytest.mark.parametrize("codec", list(_WIDE_MARKS))
+def test_hook_allows_wide_prose_that_mentions_the_xer_header_mid_line(
+    scratch_repo: Path, codec: str, marked: bool, name: str
+) -> None:
+    """The wide rule (ADR-0559) is anchored where the 8-bit one is: at the start of the text.
+
+    A document that merely MENTIONS the header starts as prose and must commit freely — a
+    guard that fired on documents would be switched off, and then it guards nothing.
+    """
+    _stage(scratch_repo, name, _wide(codec, _WIDE_PROSE, marked=marked))
+    assert _hook_verdicts(scratch_repo) == {}, f"{name} ({codec}) is prose and must commit freely"

@@ -26,22 +26,55 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A fifteenth pull request beside the campaign (2026-12-04, ADR-0558 — an MSPDI file's text is established from its bytes or refused by name; v1.0.310)
+## A seventeenth pull request beside the campaign (2026-12-04 (c), ADR-0558 — an MSPDI file's text is established from its bytes or refused by name; v1.0.312)
 
+`claude/kind-dirac-rfs1tm`, pull request #748 — built as v1.0.310 on `bb33bd23`, then brought up to `main` @ `5b907599`
+(#745, #749) and renumbered 1.0.312.
 **Done — do not re-open:** every MSPDI route (file, upload, the converter's output) decodes through
 `importers/mspdi.py::decode_mspdi_bytes` — UTF-8 or UTF-16 where the mark, bytes and declaration establish it, everything
 else refused by name; `parse_mspdi_text` refuses U+0000. A0923-IMP-004 (repair unit U11) is CLOSED: its reproducer is a
 passing pin. ADR-0550's pin "a plain UTF-16 no-mark document is read" is REVERSED (true only of an ASCII fixture).
-**Next:** the JSON divergence (`importers/json_schedule.py:113` decodes with `errors="replace"`; the upload lets a
-`UnicodeDecodeError` escape) — its own pull request, red first. XER is #745's (ADR-0557). #738's G14 must mirror ADR-0558.
-**Traps:** ADR/version numbers moved under the work (#746 took 0556/1.0.308, #745 0557/1.0.309) — re-list open PRs
-right before committing state docs; a `str` handed to `pyexpat` is re-sniffed as UTF-16 when its UTF-8 has a `00` in the
-first two bytes; forced WIP snapshots merge with their placeholders (`@@GATE@@`, `@@LOG-GATE@@` in #744's docs).
+**Next:** an 8-bit MSPDI under a `.mpp`/`.mpt` name still goes to MPXJ's own reader and loads garbled ('Caf� fa�ade'),
+where the same bytes named `.xml` are refused (measured at the merge; pre-existing on `main`) — its own pull request,
+red first, as #749 did for XER. The JSON divergence (`importers/json_schedule.py:113` decodes with `errors="replace"`;
+the upload lets a `UnicodeDecodeError` escape) — its own pull request, red first. XER is #745's and #749's (ADR-0557,
+ADR-0559), merged before this; the fifteenth section's "When ADR-0556 lands (MS Project XML …)" means this pull request
+(ADR-0556 is #746's Java lookup), and the comparison of the two rules it asks for is still to be made. #738's G14 must
+mirror ADR-0558.
+**Traps:** ADR/version numbers moved under the work (#746 took 0556/1.0.308, #745 0557/1.0.309, and #749 took 1.0.311
+after this was green, so it lands as 1.0.312) — re-list open PRs right before committing state docs; a `str` handed to
+`pyexpat` is re-sniffed as UTF-16 when its UTF-8 has a `00` in the first two bytes; forced WIP snapshots merge with their
+placeholders (`@@GATE@@`, `@@LOG-GATE@@` in #744's docs); mid-merge, `git ls-files` lists an unmerged path once per
+stage, so a census test over the index fails until every conflict is staged.
 **Measured false — do not re-chase:** "the tracked corpus needs a non-UTF-8 reading" (46 XML / 29 converted `.mpp`, all
 strict UTF-8 declared UTF-8); "the converter's `read_text` newline translation matters" (zero CR bytes; XML 1.0 §2.11
 normalises line ends in the parser — pinned).
 
-## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307)
+## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311) — MERGED as `5b907599`
+
+`claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the OPERATOR merges. Fixes
+what four reviewers found accepted and wrong past ADR-0557's decoder: a field's line separator / tab / line break, a
+column named twice, a doubled or contradicted mark, NUL padding after `%E` (ADR-0557's own regression), an XER under a
+`.mpp`/`.mpt` name (MPXJ's decoder and another schedule), a UTF-16/UTF-32 XER before the CUI guard; corrects eleven
+ADR-0557 claims in an amendment block. **Do NOT re-open:** the 23 findings and their dispositions (ADR-0559's table),
+the red-first runs, the mutants. **Open for the OPERATOR:** the tab-in-an-empty-tail residual, `%E`/short rows, the
+8-bit assumption both ways, whitespace / blank-name fallbacks; five pre-existing figure defects (calendar spans,
+`export_flag`, % complete vs dates, `outline_level`, the cache key for non-XER formats), each its own future pull request.
+
+## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309) — MERGED as `676ee840`
+
+`claude/intelligent-mayer-4pee22`, draft pull request — the OPERATOR merges. `decode_xer_bytes` now lets the bytes
+establish the encoding — a byte-order mark (UTF-32 before UTF-16; the UTF-8 mark stripped), else the `ERMHDR` / `%T`
+header's NUL pattern for UTF-16/32, else strict UTF-8 then strict Windows-1252 — and refuses by name anything it cannot
+establish, any byte its codec rejects (Windows-1252's five undefined bytes included) and any decoded U+0000.
+**Do NOT re-open:** the end-to-end reproduction (a BOM-less UTF-16 file was refused with a false reason, not shown with a
+wrong name), the census (one XER in the tracked tree), the 84 tests and their red-first run, the fifteen mutants.
+**Open for the OPERATOR:** the Windows-1252 residual — a cp1251 file or a UTF-8 file with one stray byte still loads as
+its Windows-1252 reading; refusing "mixed" files refuses genuine French text (measured), so it is a ruling. **When
+ADR-0556 lands** (MS Project XML, branch `claude/kind-dirac-rfs1tm`), compare its rule with this one; v1.0.308 was left
+to it.
+
+## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307) — MERGED as `bb33bd23`
 
 `claude/zealous-hamilton-4ldkzt`, draft #744 — the OPERATOR merges. The dates work of #738's stage D1 (the operator's ask
 of 2026-12-01, item 1), split out at the operator's ruling 10 of 2026-12-03 and released as LODESTAR **2.4.0**: a bar's
@@ -746,5 +779,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0558. Version
-1.0.310. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
+1.0.312. Schema 2.17.0.

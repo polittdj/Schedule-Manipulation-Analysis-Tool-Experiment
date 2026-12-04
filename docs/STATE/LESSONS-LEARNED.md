@@ -452,6 +452,50 @@ those fixed defects in earlier "closed" fixes:
   Re-list the open PRs (their `docs/adr/` and `pyproject.toml`) immediately before writing the state documents.
 - **The trap (inherited):** #744 merged as a forced WIP snapshot with `@@GATE@@` / `@@LOG-GATE@@` unfilled in
   HANDOFF and SESSION-LOG — grep a close-out's own placeholders before every push.
+- **At the merge with `main` @ `5b907599` (the coordinating session's agent):** a claim that no accepted byte sequence
+  shows a wrong name is a claim about every NAME a file can arrive under. An 8-bit MSPDI named `.mpp` still reaches
+  MPXJ's own reader and loads garbled ('Caf� fa�ade') — the shape #749 found for XER the same day; probe the native
+  names before writing such a claim. And a census over the index is true only on a fully staged tree: mid-merge,
+  `git ls-files` lists an unmerged path once per stage (1,698 paths for 1,671 files).
+
+### 2026-12-04 (b) — "Done" is a claim about the whole path; attack it after it is green, before it merges; agents' patches are proven together, not apart
+
+* **The criterion named the product, the work named a function.** ADR-0557 fixed `decode_xer_bytes` and called the
+  criterion met. Four reviewers then found the criterion broken PAST the decoder — the line splitter (duration 80 h → 0),
+  the row builder (a tab shifts every column), MPXJ under a `.mpp` name (another schedule), the CUI guard (blind to wide
+  bytes). Attack a "done" at the scope the criterion names.
+* **Green is not the end of QC-1; the merge is.** #745 merged 20 minutes after green, while the review that refuted
+  eleven of its claims was running — so those claims are on `main` until the follow-up lands. A finding that refutes a
+  pushed claim is pushed as soon as it is proven.
+* **Two patches can each be right and be wrong together.** The door tests encoded the old decoder's reading of a
+  doubled mark, which the decoder patch now refuses. Integrate in a separate worktree, run the union, and settle a
+  conflict by the tests' own principle (the native name gets the `.xer` door's outcome), not by deleting either.
+* **An agent that refutes its own spec is worth more than one that obeys it.** The core agent showed the "non-empty
+  extra values" rule misses a tab in a row with an empty tail and pinned it as a strict xfail instead of shipping a
+  false "fixed"; the door agent showed MPXJ reads behind any RUN of marks, not one.
+* **Mutation harnesses lie in small ways:** `"failed" in s` is true of "xfailed"; a reversed iteration order over
+  mutually exclusive patterns is an equivalent mutant, not a surviving one. Check the baseline by words, and judge a
+  survivor before reporting it.
+
+### 2026-12-04 — A defect's premise is a claim about the whole path, not the function; a mutation harness must prove its own baseline; fetch a pin at depth 2
+
+* **The function was wrong; the path said something else.** The brief measured `decode_xer_bytes` and concluded "a wrong
+  name". Run end to end through both doors, the same input was REFUSED with a false reason ("XER has no PROJECT table").
+  The real wrong names came from three inputs nobody had listed (an undefined Windows-1252 byte shown as U+FFFD, a NUL
+  inside a name, a UTF-8 mark eating a `%T` table). Measure a defect where the analyst meets it, and probe the
+  neighbouring inputs before writing the rule.
+* **A mutation harness that never checked its baseline reported fifteen "survivors".** The sandbox's overridden `HOME` hid
+  the installed packages; every run was a collection error. Require "N passed" before the first mutant — a harness that
+  counted "not passed" as "killed" would have reported fifteen kills instead, which is worse.
+* **An oracle independent of the decoder is cheap here:** `parse_xer_text` on the string the test encoded, compared as a
+  whole `Schedule` dump; and for the property, "the accepted text re-encodes to the exact bytes under some candidate".
+  Neither needs the decoder's internals, so neither can agree with a decoder bug.
+* **Keeping an assumption is honest only if it is written down as one.** The Windows-1252 fallback stays at the
+  operator's word, and a cp1251 file still reads as Windows-1252 — no byte rule can tell them apart, and the rule that
+  tries refuses genuine French text (`« CAFÉ »` holds the UTF-8 pair `c9 a0`). That is a ruling to ask for, not a fix.
+* **Paid twice: the converter pin fetched at `--depth=1` becomes a graft boundary** and the installer test refuses it;
+  fetch it at `--depth=2`. And bump the version and rebuild the installers before the long suite — the lockstep test is
+  red by construction until then.
 
 ### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
 
