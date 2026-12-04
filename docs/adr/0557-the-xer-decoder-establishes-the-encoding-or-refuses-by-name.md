@@ -5,6 +5,44 @@ and the `cp1252` fallback with `errors="replace"`) · **Relates:** ADR-0556 (the
 Project XML importer, branch `claude/kind-dirac-rfs1tm` — not on `main` and on no pushed branch when this was
 written, so it could not be read; see *Deliberately NOT done*) · **Ships:** v1.0.309
 
+> **Amended 2026-12-04 by ADR-0559 — read this block before the text below.** After this ADR merged (pull request
+> #745, squash `676ee840`), four independent reviewers attacked its criterion with executable evidence, and the lead
+> re-proved every finding acted on. These statements below did not survive; the text is kept as written, so the record
+> shows what was claimed:
+>
+> 1. *"Where they do [establish the encoding] (a mark, a header NUL pattern, valid UTF-8) that is the file's text, full
+>    stop."* — **False for valid UTF-8.** A genuine Windows-1252 export whose only high bytes pair into a valid UTF-8
+>    sequence reads as UTF-8: `Install Ø½" water line` (`d8 bd`) shows `Install ؽ" water line`, `PAINT JOSÉ’S OFFICE`
+>    (`c9 92`) shows `PAINT JOSɒS OFFICE`. Without a mark, BOTH 8-bit readings are assumptions; the residual runs in
+>    both directions, and the operator's ruling covers both.
+> 2. *"No accepted XER can … lose a table to a UTF-8 mark"* — **false for a doubled mark** (two marks, or a mark and
+>    U+FEFF): the second glued itself to the first `%T` line and the table vanished (5 links → 0). Fixed by ADR-0559.
+> 3. *"Every refusal names the file's own byte offset (the mark included)"* — **false for the U+0000 refusal**, which
+>    gave a character index ("at character 880" for a NUL at byte 883). Fixed by ADR-0559.
+> 4. *"ADR-0556 (the same defect class in the MS Project XML importer, branch `claude/kind-dirac-rfs1tm`)"* and "v1.0.308
+>    left to it" — **the brief's premise, and wrong**: ADR-0556 is pull request #746's Java lookup (v1.0.308); the MS
+>    Project XML twin is pull request #748, **ADR-0558** (v1.0.310), on that branch, pushed after this ADR was written.
+>    The upload route's MS Project XML branch (`errors="replace"`) is ADR-0558's scope.
+> 5. *"Four test modules build XER text inline"* — **eight**; the census read only each file's first 4 KB.
+> 6. *"Every case through both doors"* — **80 of the 84**; the property, the 123-character test and the header test call
+>    neither door, and the page test only the upload door.
+> 7. *"Every failure was the predicted one"* — the header-uniqueness test failed with `AttributeError` (its constants did
+>    not exist yet), a fourth kind.
+> 8. *"Amends: ADR-0026 (… and the `cp1252` fallback with `errors="replace"`)"* — ADR-0026 records the BOM sniff only;
+>    the fallback was the decoder's, never an ADR's.
+> 9. The property test's oracle ("re-encodes under some candidate") **accepted a decoder that swapped the byte order**,
+>    and its non-vacuity guard passed on a decoder that accepted only `b""` and bare marks. ADR-0559 makes it check the
+>    route the bytes name, judged without the decoder.
+> 10. *"A UTF-16 or UTF-32 XER now loads whether or not it carries a byte-order mark"* (and the handoff's "every UTF-32
+>     now load[s]") — only one that begins `ERMHDR` or `%T`, as rule 2 says.
+> 11. One re-run was reported as "557 passed" in three documents and "641 passed" in the pull request: two selections of
+>     the same run (641 = 557 + this ADR's 84), and neither held "every LODESTAR test" (36 of 462).
+>
+> Beyond these corrections, ADR-0559 closes what the reviewers found ACCEPTED and wrong past the decoder: a field's line
+> separator or tab, a stray line inside the tables, a column named twice, NUL padding after `%E` (which this ADR began to
+> refuse — a regression), a mark contradicted by its header, an XER under a `.mpp`/`.mpt` name (read by MPXJ's own
+> decoder), and a UTF-16/UTF-32 XER the CUI guard could not see.
+
 ## Context — the brief, re-proved
 
 The operator's brief (testimony until re-measured): `decode_xer_bytes` in `importers/xer.py` tries a

@@ -21044,6 +21044,23 @@ commit, not a rebase. The resolution:
 - **Open for the operator:** the Windows-1252 residual (cp1251 and stray-byte UTF-8 files still load as their
   Windows-1252 reading); refusing "mixed" files was measured to refuse genuine French text, so it is a ruling, not a fix.
 
+## 2026-12-04 (b) — The XER path after its adversarial pass; eleven of ADR-0557's claims corrected (ADR-0559) · v1.0.311
+
+- **Branch** `claude/intelligent-mayer-4pee22`, restarted from `main` @ `676ee840` (#745's squash, merged 09:43:36Z;
+  tree `a7ec981c` identical to its head `bb6483e0`; installer-smoke #881 success, CI #2114 success (completed 2026-12-04 10:46:17Z)). Open pull
+  requests: #738, #746 (ADR-0556, v1.0.308), #747 (documents only), #748 (ADR-0558, v1.0.310).
+- **How:** the lead found the line splitter (`str.splitlines()` cut a row at VT…U+2029: duration 80 h → 0); four
+  reviewers (workflow `xer-import-adversarial-review`) returned 23 findings with reproductions; three implementation
+  agents (`xer-import-fixes`) built core / door / hook red-first; the lead integrated them in a worktree, resolved the
+  doubled-mark conflict between them, re-placed the upload re-route clear of #748, and added the auditor's test teeth.
+- **Changed:** `importers/xer.py`, `importers/loader.py`, `web/app.py`, `.githooks/pre-commit`; tests
+  `test_xer_encoding.py`, `test_xer_under_an_mpp_name.py` (new), `test_precommit_blocklist.py`; ADR-0559; ADR-0557's
+  amendment block; `pyproject.toml` 1.0.309 → 1.0.311; the wheel and the nine installers; the state documents.
+- **Verified:** red first on `676ee840` 180/131/2, 93/9, 57/122 → green 311/2, 102, 179; mutants 37/37, 23/23, 26/26,
+  5/5; full gate ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+- **Open for the operator:** the tab-in-a-field residual, `%E`/short rows, the 8-bit assumption in both directions,
+  whitespace and blank-name fallbacks; five pre-existing figure defects listed in ADR-0559.
+
 ## 2026-12-04 — The product's Java lookup looks only in folders named by an absolute path; a relative setting is passed over and named (ADR-0556) · v1.0.308
 
 - **Branch** `claude/friendly-franklin-gxzcls` from `main` @ `bb33bd23` (#744's squash); its draft pull request is
@@ -21130,3 +21147,18 @@ commit, not a rebase. The resolution:
 - **Corrected:** the kickoff's pointer that named ADR-0556 the MS Project XML twin (that is ADR-0558, #748); `main`'s archived
   text stays verbatim.
 - **The gate on the merged tree:** `ruff check .` 0 (all checks passed) · `ruff format --check .` 0 (1476 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q` on the merged code, measured before the documents and the browser-test fix were written: 1 — 7,920 passed, 534 skipped, 104 xfailed, 4 failed: the documents' own two guards (DOC-014 and `test_handoff_references_latest_adr`, red until this commit's documents, green on the final tree), and `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that refuses `-saveall`; this branch touches no `reports/` file); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright). On the final tree (these documents and the browser-test fix in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 822 passed, 165 skipped, 104 xfailed, 0 failed; `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium); `pytest --collect-only` 8,528 collected.
+- **Then brought up to `main` @ `5b907599`** (#749: ADR-0559, v1.0.311; squash-merged by the operator 2026-12-04
+  12:47:31Z, parent `676ee840`; tree `755f9226` identical to its head `68715973`'s; `main`'s installer-smoke #883 for it:
+  success; CI #2118: success (completed 14:13:22Z), every job (9 of 9, `browser` included)) by a second
+  `git merge origin/main` on top of `81bef00` (a merge commit; no
+  rebase, no force-push, `81bef00` not amended). Conflicts: the same set — the four state documents, `pyproject.toml`, the
+  nine installers; the code merged clean (`main` changed `.githooks/pre-commit`, `importers/loader.py`,
+  `importers/xer.py`, `web/app.py` and three test modules; this branch none of them). `HANDOFF-ARCHIVE.md` merged clean
+  (byte-identical on both sides, #745's section once); #749's section moved to its top, verbatim, demoted. **Numbers:**
+  ADR-0556 still free elsewhere; 1.0.312 still holds (`main` 1.0.311, #748 1.0.310, #751 1.0.313; `pyproject.toml` read on
+  all 24 remote branches through the API — 1.0.312 only here and on #750, a pull request INTO this branch). Open after
+  it: #738, #747, #748, #750, #751, #752 (#751 and #752 both name ADR-0560). The entries above keep their figures as
+  history; the handoff carries the current ones.
+- **Rebuilt again from that tree:** the wheel (2,184,249 bytes, 282 packaged files byte-identical to `src/`) and
+  the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
+- **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
