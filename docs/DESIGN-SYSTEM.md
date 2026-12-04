@@ -293,8 +293,9 @@ Chromium, poppler and LibreOffice actually paint, over a seeded population.
 
 **A text inside a bar takes that bar's contrast ink (ADR-0555; the operator's ask of
 2026-12-01).** A name or a date run set INSIDE a bar is drawn in whichever of three inks has the
-highest WCAG 2 contrast against the bar's fill — the view's dark label ink, white, and its darkest
-ink (`--ink-darkest`: `#000000` where the view is light) — and it must reach 4.5:1: a hue and view
+highest WCAG 2 contrast against the bar's fill — the view's dark label ink (the darker of its label
+ink and the ink 2.2 set inside a bar), white, and its darkest ink (`--ink-darkest`: `#000000` where
+the view is light, that same dark ink where it is dark) — and it must reach 4.5:1: a hue and view
 on which none does fails `tests/web/test_onepager_bar_ink.py` by name. The ink is a TOKEN per hue
 and view, never a hex at a call site (§0): `--lane-N-ink` in `sf-themes.css` on the Polaris² pages,
 `--viz-N-contrast` in `lodestar_tokens.css` in LODESTAR, each put on the item's group as
