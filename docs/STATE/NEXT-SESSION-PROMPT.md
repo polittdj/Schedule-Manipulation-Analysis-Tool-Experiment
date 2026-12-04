@@ -26,7 +26,18 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309)
+## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311)
+
+`claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the OPERATOR merges. Fixes
+what four reviewers found accepted and wrong past ADR-0557's decoder: a field's line separator / tab / line break, a
+column named twice, a doubled or contradicted mark, NUL padding after `%E` (ADR-0557's own regression), an XER under a
+`.mpp`/`.mpt` name (MPXJ's decoder and another schedule), a UTF-16/UTF-32 XER before the CUI guard; corrects eleven
+ADR-0557 claims in an amendment block. **Do NOT re-open:** the 23 findings and their dispositions (ADR-0559's table),
+the red-first runs, the mutants. **Open for the OPERATOR:** the tab-in-an-empty-tail residual, `%E`/short rows, the
+8-bit assumption both ways, whitespace / blank-name fallbacks; five pre-existing figure defects (calendar spans,
+`export_flag`, % complete vs dates, `outline_level`, the cache key for non-XER formats), each its own future pull request.
+
+## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309) — MERGED as `676ee840`
 
 `claude/intelligent-mayer-4pee22`, draft pull request — the OPERATOR merges. `decode_xer_bytes` now lets the bytes
 establish the encoding — a byte-order mark (UTF-32 before UTF-16; the UTF-8 mark stripped), else the `ERMHDR` / `%T`
@@ -744,5 +755,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0557. Version
-1.0.309. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
+1.0.311. Schema 2.17.0.

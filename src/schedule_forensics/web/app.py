@@ -227,6 +227,7 @@ from schedule_forensics.importers import (
     supported_extensions,
     to_json_text,
 )
+from schedule_forensics.importers.loader import is_xer_content
 from schedule_forensics.importers.mpp_mpxj import mpp_capability, mpxj_batch_session
 from schedule_forensics.logging_redaction import configure_logging
 from schedule_forensics.model.saved_view import SavedFilter, SavedGroup
@@ -8041,6 +8042,11 @@ def _parse_upload(name: str, data: bytes) -> Schedule:
     # decode EXACTLY like the file-path importers so the same file can never parse
     # differently (or reject) depending on whether it was opened or uploaded
     suffix = Path(name).suffix.lower()
+    if suffix in {".mpp", ".mpt"} and is_xer_content(data):
+        # ADR-0559: an XER under a native name IS an XER -- read here, before the Java probe, never
+        # by MPXJ's own reader (Windows-1252 assumed, U+FFFD substituted, another task list), and so
+        # never cached as that reading for the same bytes named .xer.
+        suffix = ".xer"
     if suffix == ".json":
         return parse_json_text(data.decode("utf-8-sig"))
     if suffix in {".xml", ".mspdi"}:
