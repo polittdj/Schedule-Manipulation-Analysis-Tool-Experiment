@@ -448,7 +448,10 @@ those fixed defects in earlier "closed" fixes:
   committed as `…/wip/notes/session5/B0-derive_record_2_2.py`; the lead had linted only the new test file, and CI's
   `ruff check .` (ADR-0347: the whole tree) would have failed on 16 findings. Kept verbatim as `.py.txt` instead
   (`3ec767cd`). **The lesson:** before EVERY commit run the commands CLAUDE.md names, on the whole tree — never a
-  file-scoped substitute — and a script kept as a record is a `.txt`, not a module.
+  file-scoped substitute — and a script kept as a record is a `.txt`, not a module. The same day it bit a second
+  way: ruff 0.16 FORMATS the Python inside a Markdown ```` ```python ```` fence, so the probe scripts kept verbatim in
+  `wip/notes/session5/probes/*.md` failed `ruff format --check .` until their fences said `text` (caught before the
+  commit, by the whole-tree run).
 * **"Every default says nothing" is false for `repr`, `asdict` and `hash`.** Stage B1 added four fields to
   `OnePagerItem` and seven to `OnePagerDoc`, each defaulted so an Excel list's item "is what it was". Its brief said
   the repr would be unchanged; it was not — a dataclass repr prints every field, so every Excel document's repr

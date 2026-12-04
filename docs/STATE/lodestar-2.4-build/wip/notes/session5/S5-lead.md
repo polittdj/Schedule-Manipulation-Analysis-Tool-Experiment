@@ -75,3 +75,10 @@ Step 5 (#744's record): NOT started (weekly rate-limit warning; 4 CPUs). Ask the
   red/green there, rebuilds the archive.
 - Operator questions G38, G39, G41, G49, G50 (+ the G35 duration-extras exception as a veto) put at 07:45Z;
   safe defaults are built meanwhile.
+
+## 09:16Z (machine clock: `date -u` 09:15:49Z)
+- CORRECTION OWED: NEXT-SESSION.md's "UPDATE 09:45Z" and "Running at 09:45Z" (commit cd08e475) were an ESTIMATE
+  written without reading the clock — the true time of that checkpoint was ~09:14Z. Fix the two stamps in the next
+  commit (after B2 returns, so B2's agent never sees a doc change it did not make) and say so in that commit.
+- #747 opened (draft, documents only, head 87396bdc); subscribed; CI at 09:15Z: cui-guard + lodestar-py310 x3
+  green, test/browser/floor running; no reviews. A 50-minute safety-net check-in is set.

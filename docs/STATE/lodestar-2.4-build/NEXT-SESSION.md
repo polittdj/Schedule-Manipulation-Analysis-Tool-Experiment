@@ -8,14 +8,52 @@ section below is older than the branch's last commit, the commits are the truth:
 **Testimony — check it against the API and the tree.** The lead's running notes, the briefs it gave its agents and
 (as they land) the stage-B maps, plan and attack are in `wip/notes/session5/` beside this file.
 
-- **UPDATE 09:45Z — the NEWEST; it wins below.** Stage B so far, each re-verified by the lead before its commit
+- **UPDATE 10:21Z — HAND-OFF: session 5 ends here; the NEWEST; it wins below.** Session 5's lead hands over to a new
+  session at the operator's request. The branch holds everything: no work of session 5 lives only in its container.
+  - **Committed stage B** (each re-verified by the lead before its commit: red on a pristine scratch worktree, green on
+    the tree, at least one mutant of the lead's own, the whole-tree `ruff check .` / `ruff format --check .`, mypy,
+    bandit, the archive rebuilt and `--check`ed): **B0** `f029700c` (+`3ec767cd`) · **B1** `62bb8c55` · **B7**
+    `fc0fb8ce` · **B2** `495392ed` · **B3** `a957f0ca`. Each stage's notes: `wip/notes/session5/B<n>.md`.
+  - **B3's finding, ruled by the lead:** routing the deck's alt-text completion through ONE helper
+    (`onepager.record_complete`, G8) moved `tests/reports/test_pptx_roundtrip.py::_COMPARE_ITEMS` — its two
+    CURRENT-side items record True / False (their source items' own `complete`) instead of None, the check the slide
+    already drew. The pin moved BY NAME; the old pin is red on the pre-B3 tree, the new one green. No parsed workbook
+    carries `complete` without a status column (B3: 0 of 42; 42 workbooks and 84 pairs byte-identical).
+  - **NEW operator flag G51** (CONTRACT.md, after G50): MPXJ names task 0 — the project summary — after the schedule's
+    Title, so a flagged task 0 would put the Title on the slide, against G35. Nothing is built for it until ruled.
+  - **Open, the operator's:** G38, G39, G41, G49, G50, G51, and a veto on G35's duration extras (2 dp where POLARIS
+    shows 1). Stage B builds their SAFE defaults meanwhile (G51: none yet).
+  - **Next, in dependency order:** B4 (needs B2), B5 (B3 + B4), B6 (B2 + B3), B8 (B2 + B7), B9 (B4 + B8), B10
+    (B8 + B9), B11 (B6 + B10) — briefs in `wip/notes/session5/briefs/`. Stages sharing no file may run at once ONLY in
+    separate worktrees (never two agents in one tree); the lead carries each worktree's diff in and re-verifies it.
+    For B11: B2's list of false sentences about a schedule (`B2.md`) and B3's Compare subtitle "N complete (status
+    column)" said of a schedule (`B3.md`). For stage F's README: B7's "a console closed outright prints nothing; the
+    next start's sweep removes the folder after 300 s" (`B7.md`).
+  - **The briefs and probes name session 5's scratchpad** (`/tmp/claude-0/s/681654402863/scratchpad/...`), which a new
+    container does not have: the briefs, plan and notes are committed under `wip/notes/session5/`, and the probe scripts
+    the briefs name are kept verbatim in `wip/notes/session5/probes/*.md` — re-root every such path.
+  - **#747** (draft, documents only, `claude/modest-bell-r39bw3` @ `87396bdc`): #744's corrected record. Its CI at
+    10:16Z: every finished job green (cui-guard, browser, floor, LODESTAR on 3.10 x3), `test (3.11)` / `(3.13)`
+    running. It now CONFLICTS with `main`: #745 merged as `676ee840` (the XER decoder's encoding, ADR-0557,
+    v1.0.309) and rewrote the same four state documents (HANDOFF, SESSION-LOG, LESSONS-LEARNED, NEXT-SESSION-PROMPT).
+    Merge `main` into `claude/modest-bell-r39bw3` (a merge commit; never rebase or force), carry each correction to
+    wherever #745 left #744's text (its hand-off section may now be in `HANDOFF-ARCHIVE.md`), re-run the drift guards
+    and the document-reading tests. Session 5 unsubscribed at hand-off: subscribe and steward it to green.
+  - **`main` is now `676ee840` (v1.0.309, ADR-0557).** #738 will have to merge it too (state documents, version, the
+    installers' embedded wheel): a merge commit, the archive's conflict REBUILT, never a side picked.
+  - **CI on #738:** read each red job's own log line; the installers' embedded-wheel lockstep is expected red until the
+    close-out. Rate limit: `get_session` showed `seven_day` / `allowed_warning` all session (Fable's weekly limit was
+    spent at ~05:55Z and resets 2026-12-10 05:00Z) — read it before any fan-out.
+  - **A correction:** the 09:14Z update below was first stamped "09:45Z", an estimate written without reading the
+    clock (commit `cd08e475`); its stamps are corrected here.
+- **UPDATE 09:14Z (first stamped "09:45Z" in error: an estimate, not the clock).** Stage B so far, each re-verified by the lead before its commit
   (red on a pristine scratch worktree, green on the tree, at least one mutant of the lead's own, the whole-tree
   ruff/format, the archive rebuilt): **B0** `f029700c` (+ `3ec767cd`: its derivation script kept as `.py.txt` —
   the lead had linted only the test file and CI lints the WHOLE tree) · **B1** `62bb8c55` (the model; 77 related
   files 3,107 passed, browser 279 passed; the four reds are STAGE-RULES' environment-only ones, red on pristine
   too) · **B7** `fc0fb8ce` (built in worktree `scratchpad/wt-b7` at `3e480f36` while B0/B1 ran in the checkout —
   the plan's "never beside another" premise was the ONE tree; carried in byte for byte; LODESTAR non-browser 626
-  passed, browser 178 passed). Running at 09:45Z: **B2** in the main tree (HEAD `fc0fb8ce`) and **B3** in worktree
+  passed, browser 178 passed). Running at 09:14Z: **B2** in the main tree (HEAD `fc0fb8ce`) and **B3** in worktree
   `scratchpad/wt-b3` at `62bb8c55` — the lead carries B3's diff in after B2 commits, re-runs its red/green there,
   rebuilds the archive. Then B4 (depends on B2), B5 (B3+B4), B6 (B2+B3), B8 (B2+B7), B9, B10, B11.
   - **#744's record: draft PR #747** (`claude/modest-bell-r39bw3` @ `87396bdc`, documents only, from `main` @

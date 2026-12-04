@@ -654,6 +654,18 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
   from the record and the Excel export, and a restore then rebuilds a different slide — except that a schedule's
   line says "Unique ID N", never "row N" (G48). Sub-stage B11's census covers a schedule slide that leaves rows off.
   Open question for the operator: may a flagged task left off the slide leave by name?
+- **G51** (task 0, the project summary; the OPERATOR's to rule; found by stage B2, 2026-12-04) MPXJ writes task 0 —
+  the project summary task, which the product's importer and stage A's reader both treat as a summary (`uid == 0`) —
+  with the schedule's Title as its NAME (19 of the 29 MSPDI fixtures). `select()` draws a flagged summary, so a
+  flagged task 0 is drawn BY NAME and the Title enters the document, the slide and every export, where G35 says the
+  Title never enters a document, record, sentence or export. Stage B2's test population (`std:Active` as the flag)
+  draws it in 9 of the 29; a real mapping draws it only where the operator's flag is set on the project summary task.
+  Open question for the operator: may a flagged project summary task be drawn, by its name (the Title)? (a) Left out
+  by `select()` under a reason of its own, named on the page only — the safe default for Law 1; (b) drawn by name, as
+  any flagged task — the operator chose to flag it; (c) drawn, but labelled "Unique ID 0". Nothing is built for it
+  until it is ruled; the lead's recommendation is (a): G35 names the Title explicitly, and a bar spanning the whole
+  project is rarely what a One-Pager's swimlanes are for. UNVERIFIED: whether MS Project's own XML (not MPXJ's)
+  names task 0 the same way.
 - **What fell in the attack** (v1, attacked 2026-12-02; "re-run" marks a check run again for this text):
   - **G29 REFUTED** (law2, arch; re-run): rows written as v1 ruled re-read to the same items on the corpus, not off
     it. Through `list_from_record`, the real restore door, three date-like names of four ("January 2027", …) come back
