@@ -3,6 +3,273 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
+## Session 6 (A172) — what it did (2026-12-04, from 10:28Z; the NEWEST: where it differs from Session 5 below, THIS wins)
+
+- **UPDATE ~18:10Z (A172, after this section was drafted; the NEWEST).** Pushed `e5b3037d` (B5, B10, B5's F1 fix,
+  B9's test fix, rulings 15-18; the LODESTAR regression set 3,212 passed) and merged `main` @ `34fdf5a4` (#747, #749, #746)
+  into #738 as `a3552ba3` (one LESSONS-LEARNED conflict; 316 passed incl. the bridge's twin tests against #746's code), so
+  #738's CI runs again. `main`'s installer-smoke `linux` failure on `34fdf5a4` (HTTP 500 for /static/app.js; the same tree
+  passed on the PR) was re-run ONCE at the operator's word ("rerun"): read run 47389112603 attempt 2 before any POLARIS merge.
+  In flight when this was committed, in A172's container only: wave 5 (B11, B7b + verifiers), #748's final catch-up
+  (wt/748), the Java-on-Windows research. If no later UPDATE says they were carried in, A173 re-runs them (B11's brief:
+  wip/notes/session5/briefs/B11.md; B7b's scope: below and wip/notes/session6/rv746.md).
+
+**Testimony — check it against the API and the tree.** Each SHA, head, check and count below was read from the tree,
+`git ls-remote` or the REST API at the time stamped, or comes from this session's notes: the lead's spine
+`S6-lead.md`, `COMMON-S6.md` and one note per stage and per verifier (`B4.md`, `B4-verify.md`, … `rv746.md`), written in
+the container's scratchpad (`/tmp/claude-0/s/860729141718/scratchpad/build/`). Where they are not committed beside this
+file under `wip/notes/session6/`, they died with the container and this section is the whole record.
+
+- **UPDATE 17:38Z — HAND-OFF (drafted from 17:38:39Z by `date -u`; the lead re-stamps it by the clock when it commits
+  it): session 6 ends here; the NEWEST; it wins below.** The lead of session 6 (A172) hands stage B's last two
+  sub-stages, stages C, D2, E and F, and the merge-coordinator role to session A173.
+  - **The branch at drafting.** Local HEAD `e5b3037d`. `git ls-remote` at 17:31:18Z: `claude/nice-fermi-vwsjau` =
+    `24e70cb3`, so the last five commits (`b7a2c58e`, `f508df14`, `9f0a4564`, `1b59ed73`, `e5b3037d`) were LOCAL ONLY;
+    the lead pushes them once its regression run on `1b59ed73` (`regress-wave4.log`, ~80 % at 17:38Z) is green. A173:
+    `git log origin/claude/nice-fermi-vwsjau` must contain `e5b3037d`; if this section is on the branch, it does.
+    The archive is current on the tree (`build_lodestar.py --check`: 1,602,626 bytes, 17:3xZ); LODESTAR `VERSION` is
+    still `"2.4.0"`, the product `1.0.309`, the highest ADR on the branch 0557. `main` is `34fdf5a4` (#746, v1.0.312,
+    ADR-0556; `git ls-remote` 17:40:16Z).
+  - **`main`'s own installer-smoke `linux` job FAILED on `34fdf5a4`** (run 47389112603, job 145237361997, 17:38:12Z-
+    17:39:21Z): the installed v1.0.312 answered "static asset: HTTP 500" for `/static/app.js`, exit 22. The same tree
+    (`3ecd3b9c`, #746's head `748d5cbd`) passed that job on the PR at 15:49:20Z, and `5b907599`'s passed at 12:48:20Z,
+    both with the runner's Python 3.14.4 — the cause is UNVERIFIED (a flake or the environment, not a code change, by
+    that comparison). A job that RAN and failed goes to the operator first: the standing re-run OK does not cover it.
+  - **#738 HAS HAD NO CI SINCE `c67e281f`.** `main` merged #749 (`5b907599`) at 12:47:31Z and `git merge-tree` shows
+    #738 conflicting with it — and with `main` `34fdf5a4` (17:4xZ) — in ONE file, `docs/STATE/LESSONS-LEARNED.md`;
+    GitHub runs no `pull_request` workflow while a PR conflicts, so `2e995b52`, `f0f630b8` and `24e70cb3` carry no check
+    run at all (REST, 17:3xZ). The last run, on `c67e281f`: `floor`, `test (3.11)` and `test (3.13)` red ONLY on
+    `tests/installer/test_installers.py::test_embedded_wheel_is_in_lockstep_with_the_source_tree` (the expected
+    close-out red), each "1 failed, 8524 passed, 606 skipped, 104 xfailed" by its own log line; `test (3.11)` took
+    1:33:46. Everything since rests on the lead's local runs (below). Merge `main` into #738 early (a merge commit:
+    keep both Part VIII entries, newest first; run `build_lodestar.py --check`, rebuild if stale, never pick a side).
+  - **Committed this session, in branch order.** Each carried in by the lead's `carry.sh` (the worktree's diff applied
+    to the main tree; the stage's named tests on the tree and on the pristine `src` at `bc5728d4` — red there, green
+    here; the archive rebuilt and `--check`ed; the whole-tree `ruff check .`, `ruff format --check .`, mypy and bandit)
+    plus one mutant of the lead's own; from 14:30Z the LODESTAR regression set (`tests/reports tests/lodestar
+    tests/web/test_monolith_split_contract.py`, `-k "not pdfdetach"`) ran ONCE on the combined tree before each push:
+    `f0f630b8` "3128 passed, 1 skipped, 2 deselected" (24:42), `24e70cb3` "3169 passed, 1 skipped, 2 deselected"
+    (22:56). The red/green counts are the lead's carry figures (its summaries print to the console, not the logs).
+    * `bc5728d4` (10:31Z) `main` @ `676ee840` (#745) merged in; one conflict, Part VIII, both entries kept.
+    * `c67e281f` the operator's rulings 12-14 recorded verbatim in `CONTRACT.md`.
+    * **B6** `cdd083cc` — the tables carry the three slack columns, the extras' pairs and a change's signed form. Lead
+      mutant: the change's sign flipped → 6 red. Verifier PASS-WITH-ISSUES: three test gaps (MV-G selection order,
+      MV-H empty Excel cell, MV-I em dash in the drawer), the code right on all three.
+    * **B8** `a281479a` — intake sniffs a file by its bytes (new archive member `lodestar/intake.py`, 58 → 59
+      members), caps each route, reads one schedule at a time, refuses a slot that moved. Lead mutant: dropping the
+      UTF-16-BE mark SURVIVED (a fifth test gap; the code right). Verifier PASS-WITH-ISSUES: 6 of 17 mutants survived.
+    * **G51** `2e995b52` — ruling 13: task 0 is left out by its Unique ID under a sixth kind, `project`, never drawn,
+      its Title in no document; G51-fix's boundary patch to `web/lodestar_schedule.py` applied with it; `CONTRACT.md`
+      G35 amended for the sixth reason. Lead mutant: the Title kept in a left-out name → 5 red.
+    * **B6fix** `85a63599` — MV-G/H/I killed, and G51's two stale SSI pins moved 2126 → 2125 with task 0 asserted
+      absent (2 red → 15 green; lead mutant: a missing extra written as "" → red). See the traps: the carry-in of G51
+      had not re-run B6's files, so `2e995b52` was pushed with these two pins red.
+    * **B8fix** `f9bbc3e7` — every B8 survivor killed by name, and the lead's G31 ruling built (5 red on the code
+      before → 293 green; lead mutant: the generations aliased, not copied → 25 red).
+    * **B4** `e5f8725a` — the record, format 4, through the JSON door and the Excel carrier, with B4's door patch to
+      `web/lodestar_actions.py` (88 red on pristine → 214 green; lead mutant: format 3 accepted → 10 red). Verifier
+      PASS-WITH-ISSUES: 6 survivors (V04 V06 V09 V10 V12 V15), a carriage return lost at the Excel door, shape and
+      percent "" accepted.
+    * `f0f630b8` `CONTRACT.md`: G31's snapshot ruling and G46(g)'s measured gate hold (about `BODY_DEADLINE_S` +
+      `TIMEOUT_S`, not the larger of the two).
+    * **B4fix** `dee654ae` — the six survivors killed, "" shape / percent refused by name, a CR written `&#13;` by
+      `reports/xlsx.py` (103 red → 193 green; lead mutant: CR written as `&#10;` → 2 red; of the 125,416 strings the
+      writer emitted across 170 xlsx-touching test files, none of the 125,404 without a CR moved).
+    * **B9** `24e70cb3` — the actions `mapping`, `target`, `slack`, each one undoable, logged step; a Compare load
+      adopts the pair's state (87 red → 303 green; lead mutant: a mixed pair allowed to set a target → 2 red).
+      Verifier PASS-WITH-ISSUES: D1, mutant V02 (a re-keying mapping logged as two steps) survived.
+    * **B5** `b7a2c58e` — a deck that lost its record restores as the schedule it was: shapes, percents, what it lost
+      named. Carried in BEFORE its verifier ended (122 red → 196 green; lead mutant: `prior_percent` ignored → 2 red).
+      Its verifier then ruled PASS-WITH-ISSUES, 16 of 16 own mutants killed; its D-1 is B5's F1, fixed next.
+    * **B10** `f508df14` — bounds: at most four schedules held (`MAX_HELD = 4`, the walk in
+      `lodestar_history.History._bound`), a task cap of 200,000 and an element cap of 5,000,000 in
+      `schedule_read._parse_document`, every owed measurement taken. Carried in before its verifier (16 red → 401 green;
+      lead mutant: `MAX_HELD` set to 5 → 5 red).
+    * **F1** `9f0a4564` — B5's patch: a schedule rebuilt from its deck says "the fields this slide was drawn with are
+      not known", not "Nothing is drawn yet" (2 red → 53 green).
+    * **B9fix** `1b59ed73` — a mapping that re-keys a link is one step and one undo takes both back, on both pages
+      (red under V02 and its Timeline twin V02t, by name; 77 green).
+    * `e5b3037d` the operator's rulings 15-18 recorded verbatim in `CONTRACT.md`.
+  - **IN FLIGHT at hand-off — every worktree below dies with this container.** If the lead's commit does not say a
+    piece was carried in, A173 re-runs it from the brief named here.
+    * **Wave 5** (workflow `wf_0557462b-230`, builders at most 3 mutants each, a verifier after each), both from
+      `1b59ed73`: **B11, the words**, in `wt/B11` (at 17:38Z its census of the unchanged code had found 13 classes of
+      false sentences about a schedule — "row N" in link labels and left-off lines, "Rows skipped", "Unique IDs in
+      column B", "no status column", "4 complete (status column)", "marked complete in the status column", the rules'
+      paragraphs, the Compare explainer's "a One-Pager list carries no calendar", the Excel table "Skipped rows", an
+      unmapped schedule's export answering "load a one-pager list first", the empty Compare sub-line); and **B7b, the
+      bridge's Java lookup made absolute-only as ADR-0556**, in `wt/B7b` (its QC-3 held: `PATH=.`, an empty `PATH`
+      entry first or last, `PATH=bin`, `JAVA_HOME=jdk`, `JAVA_HOME=.` each RAN a planted `java` and returned it; it
+      fell that a kernel watch for relative names can see this — the bridge makes `JAVA_HOME` absolute before it looks).
+      Re-run briefs: B11 — `wip/notes/session5/briefs/B11.md` plus every "owed to B11" item in this section; B7b —
+      in `lodestar/mpp_bridge.py`, gate `JAVA_HOME` with `_full`, walk only `PATH`'s absolute folders on POSIX, refuse
+      a non-absolute answer on Windows, name every setting passed over (the product's words, on `main` since #746:
+      "Passed over: PATH (.)" … "Give the full path."), keep G22's twin tests green — once #738 merges `main` they
+      compare the bridge with ADR-0556's lookup — red first (B7b's own decisions: name the
+      skipped settings in every unpinned refusal; keep ONE `PATH` candidate; pins stay read as written, ADR-0553).
+      Both edit archive members: the archive is rebuilt at each carry-in.
+    * **B10-verify** (of `f508df14`, still running at 17:38Z): 3 test gaps so far, each shown non-equivalent through
+      the real route — V1 the caps' sentences at their real values ("200,000" / "5,000,000" lose the separator under
+      the mutant; the tests patch the caps to 3 / 50); V2 / V2b an un-namespaced `<Project>`'s task census (the reader
+      and the importer both read one); V3 / V11 the bound's walk over a two-document Compare cache key (five schedules
+      alive, every test green). A **B10fix** (tests only) is owed for each.
+    * **The regression run on `1b59ed73`** and the push of the five local commits after it (above).
+    * **#748's second catch-up** (from 17:39Z, in `wt/748` on the local branch `tmp-748` @ `7a9f62ee`): a merge of
+      `main` `34fdf5a4` (#747 + #746) as v1.0.313 — the plan in the open pull requests below. Unpushed work in
+      `wt/748` dies with the container; `origin/claude/kind-dirac-rfs1tm` still `36704bc2` at 17:40:16Z.
+    * **The Java-on-Windows research** (workflow `wf_9fd02e12-bf1`, its report to `build/java/REPORT.md`) — see
+      "Java on Windows" below.
+  - **Owed before stage C (stage B's leftovers).** B11 and B7b if not carried in; B10fix; the lead's G34 reading is
+    NOT written into `CONTRACT.md` (grep finds no trace) — write it, the operator may overrule; D5's text in
+    `CONTRACT.md` (~:884-890) still plans DISABLED states, which ruling 15 replaces — amend it.
+  - **Stage C (D5) owes.** Every control: the schedule card (swimlane field, include flag, "add a field" chips, the
+    counts, the left-out tasks by name), the driving-slack section, the form routes (`_FORM_ROUTES`), the script, all
+    four views. **Ruling 15:** an option the loaded files cannot support is HIDDEN, with one plain line saying what
+    loading a .mpp would add (B9's actions keep refusing as the backstop). **Ruling 16:** the delta basis — the analyst
+    picks a date field of the same schedule (e.g. Baseline Finish); LODESTAR shows Finish minus it in working days,
+    as MS Project's Finish Variance, in the tables and every export, in 2.5.0. Nothing of it is built; by reading,
+    it reaches B6's tables and B4's record as well as C's picker — plan it and attack the plan before the first edit.
+    **G51's words:** a left-out task 0 is printed "Unique ID 0 — the project summary task", never "(no name)" (false:
+    it has a name, withheld), never the Title (pinned by `tests/reports/test_schedule_task0.py` T4 and T5).
+    **The target picker** waits on the LEAD's Law-1 ruling on the GET routes (`CONTRACT.md` :743-746: `/api/state` and
+    `/export/*` carry no per-session secret, so any local account can read them; the picker would list every task
+    name of the CURRENT schedule) — ruled before C builds it. **B9's open items:** (1) a schedule dropped on a slot
+    that held a schedule document takes neither that document's fields nor its target (the state comes from the
+    OTHER slot only) — not ruled; (2) the switches in a mixed pair are refused (B9's reading of D5; ruling 15 now
+    hides them); (3) the `mapping` action accepts Unique ID, Name, Start and Finish as extras — the picker must not
+    offer them (refuse them in the action too?); (4) a Unique ID past 10 digits cannot be targeted; (5) a checkbox
+    needs its hidden "off" AFTER it (`server._form()` keeps the first value).
+  - **Stage D2 (D6) owes.** Progress shading, the extras' runs, the slack run (`DS 12.00 d (was 15.00 d, −3.00 d)`,
+    U+2212, `+0.00 d`, a neutral ink; the target `DS 0.00 d (target)`), the legend entries (the target by its name
+    only while drawn, else "Unique ID N": G49), `ADDED_2_5`, the tokens, the oracle rules, contrast for every hue,
+    view and tone, the five painters agreeing.
+  - **A test build for the operator's own laptop, BEFORE stage E.** The branch's rebuilt `lodestar/LODESTAR.pyz`
+    (`--check` current) for hands-on use with real .mpp files, as session 4 handed over 2.4.0's pre-release. Java
+    discovery, the no-console flag and the temporary-folder removal are UNVERIFIED on Windows (`CONTRACT.md`
+    "UNVERIFIED": executed on Linux only); settle the Java question below first.
+  - **Stage E owes** (the whole-unit attack, besides the plan's parity, Law 1, rendered studio and exports):
+    * The layout's capacity solve holds the session lock ~10 s at ~4,000 DRAWN items (33 s at 10,000; `/quit` waited
+      10.09 s) whatever the task cap (B10, finding 3): the lead rules a drawn-items bound or a faster layout, or one
+      outside the lock (`reports/onepager.py`). An Excel list that long should hold it as long (inferred, not run).
+    * Slicing the multipart body: B10 measured the email parser at +141 MiB over a 20 MiB body and +396 MiB at 64 MiB,
+      slicing the file part at ~0 over the body — recommended, NOT built (`lodestar/server.py`); the end-to-end
+      figure after slicing UNVERIFIED. Also N bodies within today's 20 MiB cap at once: about +230 MiB each, linear and
+      unbounded (pre-existing in 2.4.0, G46 g) — the lead rules whether to bound them.
+    * The silent client: a body that falls silent mid-way is answered a generic 500, not 408 (pre-existing; B8-verify,
+      re-run by B10): `_body`'s `TimeoutError` should become `_Refused(408)`.
+    * A timing pin that can flake: B8fix's silence test measured a hold of 1.91 s against bounds 1.5-3.0 s on a loaded
+      4-CPU box.
+    * A known-digest shortcut: a re-upload of a held digest could skip ~1.2 s (XML) / ~5.1 s (.mpp) — measured, not
+      built.
+    * B5-verify's pre-existing findings (same on Excel lists): after a deck fallback, a Compare row whose CURRENT side
+      lies past the window's edge comes back "removed" (it slipped) — a false status the restore sentence does not
+      name; the change summary's tie order is not carried by any deck; B4's reader accepts a percent outside 0..100.
+    * UNVERIFIED still: LibreOffice 26.2 (CI's browser image) on the schedule witness (ran on 24.2.7.2 only); whether
+      MS Project's own XML writes a non-whole percent or a CR in a name; MS Project's own XML naming task 0.
+  - **Stage F owes** (the plan's list, `CONTRACT.md` "What stage F owes", plus): `lodestar/README.md:116` "**Python
+    3.10 or newer** — nothing else" is FALSE for a .mpp (Java 17+ and the converter); B7's console note (a console
+    closed outright prints nothing; the next start's sweep removes the folder after 300 s); B5's table of what the
+    released 2.2.1, 2.2.2 and 2.4.0 do with a 2.5 export (each: "Nothing restored from <file>: the record is format 4;
+    this program reads formats 1 and 2."; the restore sheet alone: one-day tasks as diamonds, percents lost, date-like
+    names fabricated); the caps (64 MB, 200,000 tasks, 5,000,000 elements); the `LAYER_ORDER` comment in
+    `tests/web/test_monolith_split_contract.py` (:135-136, "the undo log, which import[s] no web module" — stale since
+    B10); `VERSION` → "2.5.0" and its pins; the product version ABOVE every version `main` holds that day (`main`
+    1.0.312 at 17:40Z; #748 takes 1.0.313, while #751 and #753 claim 1.0.313 and 1.0.314); the ADR the next free
+    number that day (`main` holds 0555, 0556, 0557, 0559; #748 0558, #751 AND #752 both 0560, #753 0561) — fetch and
+    list the open pull requests before taking either; the wheel and the nine installers LAST.
+    LESSONS candidates: an asdict-to-JSON helper with no caller breaks silently when a Decimal field is added (B6);
+    a stage carried in after another must re-run the earlier stage's files (B6fix); an old-signature stub in another
+    owner's test breaks when a call grows an argument (B5); grep a module for a new private name before adding it
+    (B4's `_numbered`); `python -I` ignores `PYTHONPATH` (B5-verify).
+  - **The operator's rulings this session** (verbatim in `CONTRACT.md`): **12** G38, G39, G41, G49, G50 — "take the
+    defaults". **13** G51 — "(a), leave task 0 out". **14** G35's duration extras — "keep 2 decimals". **15** an
+    option a file cannot support — "Hide it + one plain line". **16** the delta basis — "MS Project's way": Finish
+    minus a chosen date field, in working days, in the tables and every export, in 2.5.0. **17** driving slack —
+    "Yes, that's it": from the .mpp's links and calendar, 2 decimals, as POLARIS's engine; the edge cases (finished
+    tasks, constraints, lags, calendars, summary links) checked by test and listed for the operator. **18** dragging
+    bars and hand-added tasks or milestones — "LODESTAR 2.6, right after"; 2.5.0 ships without them.
+  - **The lead's rulings this session.** (1) **G31:** a slot's generation is snapshotted as the request BEGINS, before
+    its body is read, so a schedule whose slot changed while its body arrived is refused, never committed over
+    (built `f9bbc3e7`; `CONTRACT.md` G31 amended `f0f630b8`). (2) **G34:** "the target's name and each side's day and
+    refusal kind fill their table columns" read as PER-DOCUMENT facts that leave in the record and the Excel
+    carrier's settings (B4), no per-row column; the three per-row slack columns are B6's, built — NOT yet in
+    `CONTRACT.md`. (3) **The caps:** 200,000 tasks and 5,000,000 elements, B10's proposal, built (B10's alternative,
+    100,000, would halve the ~1.6-1.7 GB RSS ceiling of four schedules at the cap: estimated). (4) **B5's two
+    deviations accepted:** two lines in B4's `restore_export`, and `prior_shape` / `prior_percent` in the alt text of a
+    Compare row drawn once. (5) **B7b built** from #746's review. (6) **Method, from 17:01Z** (the operator: "taking
+    forever"): waves overlap — a builder is carried in before its verifier ends and the verifier's defects are fixed
+    after; builders run at most 3 mutants, verifiers the campaign; later, a PR to shard CI's test job.
+  - **The merge coordinator — the operator's standing decisions** (memory note `feedback_lead_owns_pr_merges.md`;
+    `S6-lead.md` 13:25Z-17:03Z). The lead squash-merges every pull request, in dependency order, only behind the
+    gates: CI green on a head up to date with `main`, not WIP, its own session finished (the description's first line
+    "READY FOR A172 TO MERGE" — the role passes to A173 with this hand-off), its documents true, an independent
+    review. A ruleset holds `main`: "Protect main", id 28757277, read back at 17:3xZ — active, no bypass, the default
+    branch, deletion and non-fast-forward blocked, a pull request with 0 approvals and squash only, the `check` status
+    (integration 15368) required on an up-to-date branch; `require_extra_approval_for_unattributed_changes` is true
+    and its effect is UNVERIFIED (every commit so far carries the operator's identity: see the traps). The standing OK:
+    re-run ONCE, and tell the operator after, any job GitHub cancelled before a step ran; a job that ran and failed
+    goes to the operator first. POLARIS winds down until LODESTAR 2.5.0 ships (17:01Z): each POLARIS session finishes
+    its current PR, writes the READY line and stops; #750 waits. **Merged by the lead:** #747 as `a4ac3e56`
+    (15:43:32Z, tree == its head `fd5d0882`'s); **#746 as `34fdf5a4`** (17:38:05Z, 45 s after its `check` went green
+    at 17:37:20Z, all 11 checks green; tree `3ecd3b9c` == its head `748d5cbd`'s; its branch deleted; independent review
+    `rv746.md` MERGE-WITH-NOTES, nothing blocking — base ran a planted working-folder `java` in 14 of 14 relative
+    cases, head in 0, strace 15 → 0). **The queue (17:03Z; #746 done):** #748 → #751 → #752 / #753 as each says
+    READY → #750 → #738 LAST.
+  - **The open pull requests at 17:40Z (REST):**
+    * **#748** `claude/kind-dirac-rfs1tm` @ `36704bc2` (POLARIS MSPDI decoder, ADR-0558): ready, `dirty`, its title still
+      "v1.0.310". The lead's first catch-up `7a9f62ee` (a merge of `5b907599`, v1.0.312) was committed only in `wt/748`,
+      never pushed, and is stale twice over (`main` moved on; #746 took 1.0.312). The second, in flight since 17:39Z:
+      merge `main` `34fdf5a4`; v1.0.313; the wheel and nine installers rebuilt; `importers/mpp_mpxj.py`
+      changed on both sides (#746's lines 40, 112, 137, 147-160, 177-181, 564, 726-727; #748's 70 and 1092) → the
+      importer tests; fix 748-verify's D1 (`main`'s src gives "419 failed, 170 passed, 8 xfailed" on #748's three test
+      files, not 427/162/8), N1 ("can load", not "loads"), N2 (1,670 files + the census canary), and the kickoff's
+      "the OPERATOR merges"; commit with an explicit `-m` (git keeps the "# Conflicts:" lines otherwise); retitle; CI;
+      merge. Found by its catch-up and NOT fixed (pre-existing, its own PR later): an 8-bit MSPDI named .mpp / .mpt
+      can load garbled through MPXJ while the same bytes named .xml are refused.
+    * **#751** `claude/upbeat-darwin-7d69b9` @ `a8f3b890` (A171A-A-C): draft, "NOT FINISHED — depends on #746", `dirty`;
+      7 tests red by design until #746 is on `main` (it is, since 17:38:05Z); claims ADR-0560 (so does #752) and
+      v1.0.313 (#748's). Its session said it merges `main` after #746, renumbers, rebuilds, then writes READY.
+    * **#752** `claude/serene-lamport-pkqsnp` @ `1195bf02` (A171A-A-A): draft, no READY line, base `a4ac3e56`; claims
+      ADR-0560; its title says v1.0.311, `main`'s own (it changes no `pyproject.toml`). CI running; its macOS job was
+      cancelled with no runner and 0 steps (run 47377166457) — re-run once under the standing OK when the run ends.
+    * **#753** `claude/admiring-mccarthy-xbh7pz` @ `0b684845` (A171A-A-D): draft, no READY line, base `a4ac3e56`;
+      ADR-0561, v1.0.314; CI running; macOS cancelled the same way (run 47375654287). It changes LODESTAR archive
+      members (`lodestar/shortcut.py`, `program_lookup.py`, `build_lodestar.py`, `test_lodestar_pyz.py`,
+      `LODESTAR.pyz`): #738 merges `main` after it and REBUILDS the archive.
+    * **#750** `claude/magical-gauss-z6xlzq` @ `e2c1693c` (A171A-A-B), opened INTO #746's branch: draft, "NOT READY
+      yet: waiting for the operator's own Windows run (PowerShell)", paused 17:01Z. GitHub retargeted it to `main` when
+      #746's branch was deleted (REST 17:40Z: base `main`, `dirty`): it must merge `main` before it can go green.
+    * **#738** — see the top of this update: `dirty`, no CI since `c67e281f`, LAST in the queue.
+  - **Java on Windows — PENDING at drafting.** The operator says POLARIS loads and parses .mpp files on their own
+    machine and asked which program makes it work; the candidates they named are Git Bash, Miniforge,
+    node-v24.14.1-win-x64 and OpenJDK21U-jdk_x64_windows_hotspot_21.0.10_7, all on that machine. Their PowerShell
+    output did NOT reach the session. The research (`wf_9fd02e12-bf1`) writes `build/java/REPORT.md`, which did not
+    exist at 17:38Z. What the repo itself says: a .mpp is converted by the vendored MPXJ, which is Java (17+ per
+    `CLAUDE.md`). It bears on B7b, the Windows test build and #750.
+  - **Traps this session paid for, by name.**
+    * **Estimated timestamps written ahead of the clock.** The lead's notes correct four of its own (10:45Z, 13:05Z,
+      14:45Z, 14:50Z — each later than the clock read), and the #747 and #748 agents corrected theirs. Read `date -u`
+      before writing a time.
+    * **A carry-in that ran only the new stage's tests:** G51 left task 0 out of the SSI pair and B6's two SSI pins
+      (2126) went red unseen; `2e995b52` was pushed with them red. `carry.sh` now re-runs the regression set.
+    * **A fix agent ran the archive builder in the MAIN tree** (B8fix, 13:39:51Z: `rsync` is not installed, the `cd`
+      never ran, a subagent's shell starts in the main tree). Byte-identical to HEAD's, re-checked by the lead; only the
+      mtime moved. Invoke a copy's builder by its absolute path; write `cd X || exit`.
+    * **`GIT_AUTHOR_*` / `GIT_COMMITTER_*` are set in this environment to the operator's name and address and override
+      `git config`** (set to Claude / noreply before 14:40:36Z): every commit of the session carries the operator's
+      identity. The stop hook called four of them unverified and asked for a rebase; not done — never rebase or force.
+    * **The proxy refused `POST /rulesets` (403) and the permission classifier denied `PUT` branch protection:** the
+      operator set the ruleset in GitHub's settings themselves.
+    * **GitHub runs no `pull_request` CI while a PR conflicts:** #747's `e394313f` got none; #738 has had none since
+      12:47Z (above).
+    * **macOS runners cancelled for capacity** ("not acquired by Runner", no step run): #753's run 47362006110 at
+      16:06Z (stale once its head moved, not re-run), then #752's and #753's current runs.
+    * **#749 merged at 12:47:31Z, ten minutes before the lead pushed #747's merge without fetching** (`e394313f`, already
+      behind `main`): fetch before every push and every merge.
+    * The import trap (`PYTHONPATH=<worktree>/src` for every run; `python -I` ignores it), one pytest at a time on 4
+      CPUs, and a weekly rate limit (`seven_day` / `allowed_warning` at 10:32Z and 11:17Z, reset 2026-12-10 05:00Z): read
+      `get_session` before a fan-out, and have every agent keep its notes on disk as it goes.
+
 ## Session 5 — what it did (2026-12-04, from 04:07Z; kept current — where it differs from "START HERE" below, THIS wins)
 
 **Testimony — check it against the API and the tree.** The lead's running notes, the briefs it gave its agents and
