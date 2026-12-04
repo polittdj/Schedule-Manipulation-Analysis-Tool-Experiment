@@ -28,7 +28,8 @@ as the resume line says.
 
 ## A seventeenth pull request beside the campaign (2026-12-04 (c), ADR-0561 — every program the tool runs is taken only from a folder named by an absolute path; v1.0.314)
 
-`claude/admiring-mccarthy-xbh7pz` (from `main` @ `5b907599`), draft pull request — the OPERATOR merges. Re-verified by
+`claude/admiring-mccarthy-xbh7pz` (from `main` @ `5b907599`, `a4ac3e56` merged in), draft pull request #753 — session
+A172 merges it (the operator's ruling, 2026-12-04 ~15:15Z: A172 is the single merge coordinator). Re-verified by
 execution the claim ADR-0556's review left unchecked (CONFIRMED, and wider: six planted programs RUN, eleven call sites,
 `PATH=""`, relative install roots, and — found by this pull request's own reviewer — what a started program inherits);
 `src/schedule_forensics/program_lookup.py` is the one place a program is looked up and the one environment a started
@@ -66,39 +67,47 @@ to it.
 
 ## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307) — MERGED as `bb33bd23`
 
-`claude/zealous-hamilton-4ldkzt`, draft #744 — the OPERATOR merges. The dates work of #738's stage D1 (the operator's ask
-of 2026-12-01, item 1), split out at the operator's ruling 10 of 2026-12-03 and released as LODESTAR **2.4.0**: a bar's
-start date stands at its left end and its finish date at its right end — beside the bar, else inside it — with the name
-on its own; a bar with no place for a date keeps 2.2's one label, never inside the bar; a text inside a bar takes the
-best of three inks; `reports.onepager.DATE_RUNS = False` is 2.2's slide; the record format is untouched (format 2).
-**No LODESTAR 2.3 was ever released** (ruling 9 shelved that unit). **Wherever a section below says "LODESTAR 2.4" of
-#738, read the native-`.mpp` unit, which is now LODESTAR 2.5.0.** **Do NOT re-open:** the split's proof (37 files, one
-patch hash both ways), the red control (228 failed on `main`'s `src`), the stand-alone battery, the re-measurement of
-the stages' figures — ADR-0555's Measured table says, figure by figure, what was re-derived on the branch and what is
-carried as testimony. **Open for the OPERATOR:** merge #744 or not; real PowerPoint, Acrobat and Calibri were never in
+`claude/zealous-hamilton-4ldkzt`, #744 — squash-merged by the operator on 2026-12-04 (03:51:43Z) from the THIRD
+snapshot of an unfinished close-out, 28 seconds after its CI went green and with its title still saying "WIP"; its
+record was then corrected from `main` @ `bb33bd23` by a documents-only change (`claude/modest-bell-r39bw3`), and this
+section is that corrected text. The dates work of #738's stage D1 (the operator's ask of 2026-12-01, item 1), split
+out at the operator's ruling 10 of 2026-12-03 and released as LODESTAR **2.4.0**: a bar's start date stands at its
+left end and its finish date at its right end — beside the bar, else inside it — with the name on its own; a bar with
+no place for a date keeps 2.2's one label, never inside the bar; a text inside a bar takes the best of three inks;
+`reports.onepager.DATE_RUNS = False` is 2.2's slide; the record format is untouched (formats 1 and 2). **No LODESTAR
+2.3 was ever released** (ruling 9 shelved that unit). **Wherever a section below says "LODESTAR 2.4" of #738, read the
+native-`.mpp` unit, which is now LODESTAR 2.5.0.** **Do NOT re-open:** the split's proof (37 files, one patch hash
+both ways), the red control (228 failed on `2fe49955`'s `src`, `main` before the merge), the stand-alone battery, the
+re-measurement of the stages' figures — ADR-0555's Measured table says, figure by figure, what was re-derived on the
+branch and what is carried as testimony. **Open for the OPERATOR:** real PowerPoint, Acrobat and Calibri were never in
 the loop (every render is LibreOffice 24.2, Chromium and metric-compatible faces). **Still open after #744** (the
-hand-off and ADR-0555 say what would settle each): a 2.4.0 export re-saved by PowerPoint or Excel; a browser tab
-left open from 2.2 once 2.4.0 answers at its address (replayed, never run live); the Desktop shortcut on Windows and
-macOS; the two pdfdetach tests against a real poppler. The eleven places that still speak 2.2's language (ADR-0555's
-Consequences) go with the next change that rebuilds the wheel and the installers. **For #738:** once #744
-is on `main` it merges `main` (the 37 files are the same blobs), is retitled, drops every "format 3" reservation and
-takes the bridge's R10 fix — its own hand-off is `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch;
-ADR-0554's README sentence (driving slack on the slide) goes with 2.5.0. **Traps paid:** the pre-flight fetched the
-MPXJ pin with `--depth 1` INTO the clone — the trap the twelfth section below names — and the three
+hand-off and ADR-0555 say what would settle each): a 2.4.0 export re-saved by PowerPoint or Excel; a browser tab left
+open from 2.2 once 2.4.0 answers at its address (replayed, never run live); the Desktop shortcut on Windows and macOS;
+the two pdfdetach tests against a real poppler. The twelve places that still speak 2.2's language or carry a figure off
+by 0.01 are listed in ADR-0555's Consequences: rewording the ten under `src/` needs the wheel, the nine installers and,
+for a file the archive carries, the archive rebuilt; the two under `tests/` stale nothing and were left only because the
+correction changed documents alone. **For #738:** it merged `main` @ `bb33bd23` on 2026-12-04 (the 37 files are the same
+blobs) and was retitled LODESTAR 2.5.0; every "format 3" reservation, the bridge's R10 fix and ADR-0554's README
+sentence (driving slack on the slide) are its own — its hand-off is `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on
+that branch, and its state is read there and off the API, not here. **Traps paid:** the pre-flight fetched the MPXJ pin
+with `--depth 1` INTO the clone — the trap the twelfth section below names — and the three
 `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` cases went red in that clone (found 2026-12-03
 23:00Z; repaired 2026-12-04 00:15Z by deepening that fetch to depth 2, 3 failed → 3 passed; CI's runs of this branch
 never failed it; use a scratch repository); the first push (`a9ff8845`) was a work in progress and CI's `floor` and
 `test (3.13)` jobs each failed exactly the four tests the close-out owed — the two state-document guards, the
 embedded-wheel lockstep and DOC-014, which pins THIS file's closing line; the stop hook then forced a snapshot commit
 of the unfinished close-out (`b09bcf17`, 2026-12-03 23:55Z — its CI could not be green, nine installers still
-embedding the 1.0.306 wheel) and a second snapshot followed (`0e2dd346`, 2026-12-04 00:59Z): a snapshot's CI is not
-the unit's; a container restart at about 2026-12-04 00:08Z ended every agent at once, and the work was recovered from
-running notes on disk — no agent waits for another, and the order of work lives in the orchestration script; the
-session's context wall was MEASURED at about 357 to 361 thousand tokens, not the 920 thousand the meter assumed, and
-the session compacted twice. **Not this change's, red here and on `main`'s `src` alike:** the two pdfdetach tests and
-the One-Pager caption box `[3]` / `[40]` (seen again this session) — CI passes the caption pair in its `browser` job
-only and runs the pdfdetach pair in no job, and a skip is not a pass; the `[jarvis]` panelkit click is carried from
-the thirteenth — its module was not run by this close-out.
+embedding the 1.0.306 wheel) and two more snapshots followed (`0e2dd346`, 2026-12-04 00:59Z; `2067c991`, 2026-12-04
+02:13Z): a snapshot's CI is not the unit's — and the third's went green and was merged with the audits' findings not
+applied and three placeholders (in the hand-off, the session log and ADR-0555), so whatever is pushed to a branch with
+an open pull request must be true as it stands; a container restart at about 2026-12-04 00:08Z ended every agent at
+once, and the work was recovered from running notes on disk — no agent waits for another, and the order of work lives in
+the orchestration script; the session's context wall was MEASURED at about 357 thousand tokens, not the 920 thousand the
+meter assumed. **Not this change's, red here and on `2fe49955`'s `src` alike:** the two pdfdetach tests and the
+One-Pager caption box `[3]` / `[40]` (seen again this session) — CI passes the caption pair in its `browser` job only
+and runs the pdfdetach pair in no job, and a skip is not a pass; the `[jarvis]` panelkit click is carried from the
+thirteenth — its module was not run by this close-out. The correction's gate ran it, on `bb33bd23` untouched before its
+first edit and in its whole suite after: red both times, beside the other four.
 
 ## A thirteenth pull request beside the campaign (2026-12-02 (f), ADR-0554 — the Path Analysis page shows driving slack to two decimals, as SSI does; v1.0.306) — MERGED as `2fe49955`
 
@@ -761,11 +770,12 @@ them with a mutant.
 Draft PRs the OPERATOR merges — never mark ready, never merge, never approve. ELEVEN checks when `installer/**`
 changes, NINE otherwise (CI's nine jobs — `check` among them — and installer-smoke's `linux` + `windows`, read off
 `main`'s runs #2082 and #869). `main`'s own run for a squash is read from its JOBS, **to conclusion**.
-`pull_request_read get_status` returns pending / 0 on a fully green PR — use `get_check_runs`. After a
-squash-merge restart the branch with `--prune`; never amend or rebase the squash commit. **Do NOT open a docs-only
-PR to record a merge or a run** — refresh the state docs inside the next work commit. An audit session opens or
-updates exactly one campaign draft PR and runs the charter §3 pre-push checks (the fast guard set and the allowlist
-gate) before every push.
+`pull_request_read get_status` returns pending / 0 on a fully green PR — use `get_check_runs`. After a squash-merge
+restart the branch with `--prune`; never amend or rebase the squash commit. **Do NOT open a docs-only PR to record a
+merge or a run** — refresh the state docs inside the next work commit. (One exception, by the operator's ruling of
+2026-12-04 on the lead's recommendation: the corrected record of #744, whose merge had left sentences on `main` that were not
+true.) An audit session opens or updates exactly one campaign draft PR and
+runs the charter §3 pre-push checks (the fast guard set and the allowlist gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before

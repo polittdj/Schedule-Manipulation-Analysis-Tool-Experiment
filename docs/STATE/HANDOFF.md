@@ -2,7 +2,9 @@
 
 > **A Law-1 hardening beside the AUDIT-2026-09-23 campaign**, at the operator's brief of 2026-12-04 (re-verify a claim
 > ADR-0556's adversarial review reported and no lead re-ran). Branch `claude/admiring-mccarthy-xbh7pz`, from `main` @
-> `5b907599`; draft pull request, found by its branch name — the OPERATOR merges. **ADR-0561 and v1.0.314 on purpose —
+> `5b907599`, `main` @ `a4ac3e56` merged in; draft pull request #753 — merged by session A172 (the LODESTAR lead), the
+> single merge coordinator since the operator's word of 2026-12-04 ~15:15Z: marked `READY FOR A172 TO MERGE` once CI
+> is green on a head with the latest `main`, and then nothing more is pushed to it. **ADR-0561 and v1.0.314 on purpose —
 > four other sessions were numbering at the same time:** #746 holds ADR-0556 / v1.0.312, #748 ADR-0558 / v1.0.310, #752
 > (`claude/serene-lamport-pkqsnp`) ADR-0560 at v1.0.311, and #751 (`claude/upbeat-darwin-7d69b9`, "merge after #746")
 > v1.0.313 and names ADR-0560 too; #750 is stacked into #746. This ADR was renumbered 0560 → 0561 and its version
@@ -12,7 +14,11 @@
 **Recorded first — pull request #749's merge (owed by this work commit, observed through the API).** #749 (ADR-0559,
 v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as `5b907599` (parent `676ee840`), about 81 s after
 its 11 checks went green (last completed 12:46:10Z); squash tree `755f9226` is identical to its head `68715973`'s.
-`main`'s installer-smoke #883 (47337543715) for `5b907599`: success. `main`'s CI #2118 (47337543717) for `5b907599`: success (completed 14:13:22Z, every job green).
+`main`'s installer-smoke #883 (47337543715) for `5b907599`: success. `main`'s CI #2118 (47337543717) for `5b907599`: success (completed 14:13:22Z, every job green). **And #747** (documents
+only — the record of #744) was squash-merged at 15:43:32Z as `a4ac3e56` (parent `5b907599`), about 39 s after its 9
+checks went green (15:42:53Z); squash tree `730340b6` identical to its head `fd5d0882`; `main`'s CI #2131 (47367985243)
+for it was IN PROGRESS when read (~16:20Z). This branch merged `a4ac3e56` (a merge, not a rebase): the lessons log and
+the session log conflicted where both added an entry — both kept, each in its log's order.
 
 **The claim, re-verified by execution: CONFIRMED, and the class is wider.** Stand-ins that record when they RUN, planted
 in a fresh working folder and in a relative folder under it; the product's own code called from there (Python 3.13.18).
@@ -64,7 +70,7 @@ executed on Linux).
   builder refuses a graft boundary): `pip install -e ".[dev]"` and `git fetch --unshallow origin` first.
 * **A docstring edit stales `lodestar/LODESTAR.pyz`** — rebuild after the LAST edit to any carried module.
 
-**Next.** The operator merges this or not and rules on (1). Then the campaign's queue, as the archived 2026-10-01
+**Next.** A172 merges this when its description reads `READY FOR A172 TO MERGE`; the operator rules on (1). Then the campaign's queue, as the archived 2026-10-01
 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 
 # (prior) handoffs — archived
