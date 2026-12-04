@@ -241,22 +241,42 @@ class Schedule:
     declared_minutes_per_day: int | None = None
 
 
+#: The most extra fields a slide shows at once (CONTRACT G7): a mapping with more is refused.
+MAX_EXTRAS = 6
+
+#: Why :func:`select` leaves a flagged task out, in the order it lists them: no value in the
+#: swimlane field, no stored start or finish, inactive, no name, a finish before its start.
+LEFT_OUT_REASONS = ("lane", "undated", "inactive", "nameless", "reversed")
+
+
 @dataclass(frozen=True)
 class FieldMapping:
-    """Which field is the swimlane, which selects the tasks to draw, which are shown beside."""
+    """Which field is the swimlane, which selects the tasks to draw, which are shown beside —
+    at most :data:`MAX_EXTRAS` of those: a seventh is refused here, where the mapping is built,
+    by a sentence that says so."""
 
     lane: str = ""
     include: str = ""
     extras: tuple[str, ...] = ()
 
+    def __post_init__(self) -> None:
+        if len(self.extras) > MAX_EXTRAS:
+            raise ValueError(
+                f"At most {MAX_EXTRAS} extra fields can be shown at once; "
+                f"{len(self.extras)} were chosen."
+            )
+
 
 @dataclass(frozen=True)
 class Selection:
-    """The tasks a mapping selects, in file order, each with its swimlane text."""
+    """The tasks a mapping selects, in file order, each with its swimlane text; and each flagged
+    task it leaves out, as ``(Unique ID, name, reason)`` — the name as the file stores it (``""``
+    when it stores none), the reason one of :data:`LEFT_OUT_REASONS` — once per reason that
+    applies to it, so a task left out for two reasons is named under both."""
 
     tasks: tuple[SchedTask, ...]
     lanes: tuple[str, ...]
-    left_out: tuple[str, ...]
+    left_out: tuple[tuple[int, str, str], ...]
     ready: bool
 
 
@@ -1582,17 +1602,17 @@ def _stored_true(raw: str) -> bool:
     return raw.strip().lower() in {"1", "true", "yes"}
 
 
-def _named(tasks: list[SchedTask]) -> str:
-    return "; ".join(f"Unique ID {task.uid} ({task.name})" for task in tasks)
-
-
 def select(schedule: Schedule, mapping: FieldMapping) -> Selection:
     """The tasks whose include flag is stored true, with their swimlane text.
 
     Nothing is selected until ``mapping`` names a swimlane field and a flag field this file
-    defines — never "every task". A flagged summary is selected (it is drawn over its own dates);
-    a flagged task that is inactive, has no stored start or finish, or has no swimlane value is
-    left out and named.
+    defines — never "every task". A flagged summary is selected (it is drawn over its own dates).
+    A flagged task is left out, and listed in :attr:`Selection.left_out`, when it has no swimlane
+    value (``lane``), no stored start or finish (``undated``), is inactive (``inactive``), has no
+    name (``nameless``: the file stores none — the reader's "Task N" is no name, and a name of
+    white space alone reads as none) or a stored finish before its start (``reversed``). It is
+    listed once per reason that applies, the reasons in that order and the tasks of each in file
+    order — the order in which this function's sentences named them before LODESTAR 2.5.
     """
     by_key = {field.key: field for field in schedule.fields}
     lane = by_key.get(mapping.lane)
@@ -1601,9 +1621,7 @@ def select(schedule: Schedule, mapping: FieldMapping) -> Selection:
         return Selection((), (), (), False)
     chosen: list[SchedTask] = []
     lanes: list[str] = []
-    inactive: list[SchedTask] = []
-    undated: list[SchedTask] = []
-    unplaced: list[SchedTask] = []
+    left: dict[str, list[SchedTask]] = {reason: [] for reason in LEFT_OUT_REASONS}
     for task in schedule.tasks:
         stored = value(task, include.key)
         if not (
@@ -1611,27 +1629,29 @@ def select(schedule: Schedule, mapping: FieldMapping) -> Selection:
         ):
             continue
         lane_text = display(schedule, task, lane.key)
-        if not task.active:
-            inactive.append(task)
-        if task.start is None or task.finish is None:
-            undated.append(task)
-        if not lane_text:
-            unplaced.append(task)
-        if task.active and task.start is not None and task.finish is not None and lane_text:
+        start, finish = task.start, task.finish
+        reasons = [
+            reason
+            for reason, applies in (
+                ("lane", not lane_text),
+                ("undated", start is None or finish is None),
+                ("inactive", not task.active),
+                ("nameless", not value(task, "std:Name")),
+                ("reversed", start is not None and finish is not None and finish < start),
+            )
+            if applies
+        ]
+        for reason in reasons:
+            left[reason].append(task)
+        if not reasons:
             chosen.append(task)
             lanes.append(lane_text)
-    left_out: list[str] = []
-    for group, reason in (
-        (unplaced, f"no value in the swimlane field ({lane.label})"),
-        (undated, "no stored start or finish"),
-        (inactive, "been made inactive in the schedule"),
-    ):
-        if group:
-            left_out.append(
-                f"{_plural(len(group), 'flagged task has', 'flagged tasks have')} {reason} "
-                f"and {'is' if len(group) == 1 else 'are'} not drawn: {_named(group)}."
-            )
-    return Selection(tuple(chosen), tuple(lanes), tuple(left_out), True)
+    left_out = tuple(
+        (task.uid, value(task, "std:Name"), reason)
+        for reason in LEFT_OUT_REASONS
+        for task in left[reason]
+    )
+    return Selection(tuple(chosen), tuple(lanes), left_out, True)
 
 
 def guess_mapping(schedule: Schedule) -> FieldMapping:

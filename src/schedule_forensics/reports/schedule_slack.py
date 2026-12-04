@@ -80,15 +80,46 @@ class SlackUnavailable(ValueError):
         self.uids = uids
 
 
+#: The kinds of note a table carries (:attr:`SlackTable.note_kinds`), in the order it gives them:
+#: tasks of the path that name a calendar the file does not define, and logic links into the path
+#: from a summary task.
+NOTE_KINDS = ("calendar", "summary")
+
+
+def note_sentence(kind: str, count: int) -> str:
+    """The sentence a ``(kind, count)`` note is shown as — the ONE function that writes it, for
+    a table's :attr:`SlackTable.notes` and for a record's pairs alike, so a note restored from
+    its pair reads as the page first said it. A kind that is none of :data:`NOTE_KINDS`, or a
+    count below one, is refused: there is no true sentence for it."""
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise ValueError("A driving-slack note counts at least one task or link.")
+    if kind == "calendar":
+        return (
+            f"{count} {'task' if count == 1 else 'tasks'} on this path "
+            f"{'names' if count == 1 else 'name'} a calendar the file does not define; "
+            "the project calendar is used for them."
+        )
+    if kind == "summary":
+        return (
+            f"{count} logic {'link' if count == 1 else 'links'} into this path "
+            f"{'comes' if count == 1 else 'come'} from a summary task and "
+            f"{'is' if count == 1 else 'are'} not followed."
+        )
+    raise ValueError("A driving-slack note is of the kind calendar or summary.")
+
+
 @dataclass(frozen=True)
 class SlackTable:
     """Driving slack, in working minutes, of every task of the trace to ``target_uid`` (the
-    target itself at 0), in Unique ID order. ``per_day`` is the project calendar's day."""
+    target itself at 0), in Unique ID order. ``per_day`` is the project calendar's day.
+    ``note_kinds`` holds the ``(kind, count)`` pairs (:data:`NOTE_KINDS`) the sentences of
+    ``notes`` are written from, one sentence per pair (:func:`note_sentence`)."""
 
     target_uid: int
     minutes: tuple[tuple[int, int], ...]
     per_day: int
     notes: tuple[str, ...]
+    note_kinds: tuple[tuple[str, int], ...] = ()
 
     def of(self, uid: int) -> int | None:
         """The task's driving slack in working minutes; ``None`` when it is not on the trace."""
@@ -413,28 +444,21 @@ def driving_slack(schedule: Schedule, target_uid: int) -> SlackTable:
         # every task of the trace but the target has a link on it: that is how it got there
         slack[uid] = 0 if uid == target_uid else min(via(link) for link in successors[uid])
 
-    notes: list[str] = []
+    kinds: list[tuple[str, int]] = []
     unresolved = sum(
         1
         for uid in trace
         if tasks[uid].calendar_uid is not None and tasks[uid].calendar_uid not in by_uid
     )
     if unresolved:
-        notes.append(
-            f"{unresolved} {'task' if unresolved == 1 else 'tasks'} on this path "
-            f"{'names' if unresolved == 1 else 'name'} a calendar the file does not define; "
-            "the project calendar is used for them."
-        )
+        kinds.append(("calendar", unresolved))
     through = sum(1 for link in schedule.links if link.succ in trace and link.pred in summaries)
     if through:
-        notes.append(
-            f"{through} logic {'link' if through == 1 else 'links'} into this path "
-            f"{'comes' if through == 1 else 'come'} from a summary task and "
-            f"{'is' if through == 1 else 'are'} not followed."
-        )
+        kinds.append(("summary", through))
     return SlackTable(
         target_uid=target_uid,
         minutes=tuple(sorted(slack.items())),
         per_day=schedule.calendar.minutes_per_day,
-        notes=tuple(notes),
+        notes=tuple(note_sentence(kind, count) for kind, count in kinds),
+        note_kinds=tuple(kinds),
     )

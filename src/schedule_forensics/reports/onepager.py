@@ -45,9 +45,10 @@ import hashlib
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
+from decimal import Decimal
 from functools import lru_cache
-from typing import Any, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager_links import (
@@ -59,6 +60,9 @@ from schedule_forensics.reports.onepager_links import (
     route_links,
 )
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
+
+if TYPE_CHECKING:  # the schedule reader's types, for the checker only: no run-time import of it
+    from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
 
 # ── intake ────────────────────────────────────────────────────────────────────────────────────
 
@@ -457,9 +461,44 @@ def parse_span(text: str) -> tuple[dt.date, dt.date] | None:
     return None
 
 
+#: The fields an item and a document had in LODESTAR 2.4 — a repr prints them every time, as the
+#: dataclass repr printed them; each field 2.5 adds is printed only while it holds something
+#: other than its default (:func:`_repr_since_2_4`).
+_ITEM_FIELDS_2_4 = ("lane", "name", "start", "finish", "row", "complete", "key", "uid")
+_DOC_FIELDS_2_4 = (
+    "source",
+    "sheet",
+    "items",
+    "problems",
+    "notes",
+    "completion_notes",
+    "layout",
+    "status_column",
+    "layout_note",
+    "rows",
+    "forced_layout",
+    "uid_column",
+)
+
+
+def _repr_since_2_4(obj: Any, kept: tuple[str, ...]) -> str:
+    """``obj``'s repr as the dataclass repr writes it, over: each field named in ``kept`` (the
+    ones LODESTAR 2.4 printed); a later field only while it holds something other than its
+    default — so an Excel list's item and document print exactly as they did — and never a field
+    marked ``repr=False``: a document's schedule and its digest (CONTRACT G36: a repr reaches
+    assertion messages and logs)."""
+    shown = [
+        f"{f.name}={getattr(obj, f.name)!r}"
+        for f in fields(obj)
+        if f.repr and (f.name in kept or getattr(obj, f.name) != f.default)
+    ]
+    return f"{type(obj).__qualname__}({', '.join(shown)})"
+
+
 @dataclass(frozen=True)
 class OnePagerItem:
-    """One row of the list: a milestone when ``start == finish``, otherwise an activity.
+    """One row of the list — or one task of a schedule: a milestone when the schedule marks it
+    one, else (every Excel list) when ``start == finish``; otherwise an activity.
 
     ``complete`` is the status column read by :func:`read_completion`: ``None`` when the sheet
     has no status column at all — which is not the same as ``False``, "the sheet says it is not
@@ -468,7 +507,16 @@ class OnePagerItem:
     the row's Unique ID as the sheet gives it (:func:`read_uid`; ``""`` — the sheet has no such
     column, or the cell is blank or holds a placeholder or an error value). It is what the sheet
     SAYS, kept even when it repeats: whether it identifies the row is :func:`usable_uids`' to
-    say, never this field's truthiness."""
+    say, never this field's truthiness.
+
+    What a SCHEDULE's task adds (LODESTAR 2.5; each default says nothing, so an Excel list's item
+    is what it was — and prints as it did): ``percent``, the task's stored % complete (``None``:
+    the list says nothing); ``shape``, ``"task"`` or ``"milestone"`` as the file's Milestone field
+    says (``""``: the dates decide, as for every Excel list) — a task the file marks Milestone is
+    one whatever its dates, a Summary too, and a ``"task"`` whose dates fall on one day is a bar,
+    never a diamond (CONTRACT G28); ``extras``, each selected field as ``(field KEY, shown
+    value)``, its label standing once in :attr:`OnePagerDoc.extra_fields`; ``slack_days``, the
+    driving slack to the pair's target AS SHOWN, two decimals (``None``: not on its path)."""
 
     lane: str
     name: str
@@ -478,10 +526,38 @@ class OnePagerItem:
     complete: bool | None = None
     key: str = ""
     uid: str = ""
+    percent: float | None = None
+    shape: str = ""
+    extras: tuple[tuple[str, str], ...] = ()
+    slack_days: Decimal | None = None
 
     @property
     def milestone(self) -> bool:
-        return self.start == self.finish
+        return self.shape == "milestone" or (not self.shape and self.start == self.finish)
+
+    def __repr__(self) -> str:
+        return _repr_since_2_4(self, _ITEM_FIELDS_2_4)
+
+
+@dataclass(frozen=True)
+class SlackInfo:
+    """A Compare document's driving-slack state (CONTRACT G23). The PAIR's, held as identical
+    copies in both documents: ``target``, the target's Unique ID (``None``: none set), and the two
+    switches, ``show_slack`` ("show driving slack") and ``show_change`` ("show the change from
+    PRIOR"). Then this document's own derivation: ``target_name``, the target's stored name while
+    it is a DRAWN row of this document (``""`` otherwise: an undrawn target's name never leaves —
+    G49); ``per_day``, the project calendar's minutes per day the slack is counted in
+    (``SlackTable.per_day``); ``refusal``, ``""`` or the KIND of a refusal
+    (``SlackUnavailable.kind``) — never its sentence; ``notes``, the ``(kind, count)`` pairs of
+    ``SlackTable.note_kinds`` — never sentences (``schedule_slack.note_sentence`` writes them)."""
+
+    target: int | None
+    show_slack: bool
+    show_change: bool
+    target_name: str
+    per_day: int
+    refusal: str
+    notes: tuple[tuple[str, int], ...]
 
 
 @dataclass(frozen=True)
@@ -496,7 +572,18 @@ class OnePagerDoc:
     state (the older layout read from real evidence, a majority decision, a choice at upload).
     ``uid_column`` is the letter of the Unique-ID column the sheet's header declared (``"B"``;
     ``""`` for a list without one — ADR-0545): with it, every other column sits one to the right,
-    so ``status_column`` is F (E in the older layout)."""
+    so ``status_column`` is F (E in the older layout).
+
+    What a document DERIVED from a schedule adds (LODESTAR 2.5; every default says nothing, so an
+    Excel list's document is what it was — and prints as it did): ``derived``, ``"schedule"``
+    (``""``: an Excel list); ``extra_fields``, ``(field key, label)`` of each extra field selected;
+    ``left_out``, ``(Unique ID, kind)`` of each flagged task the selection left out, one per task
+    and reason — never a name (CONTRACT G35); ``mapping``, the field mapping it was derived with;
+    ``slack``, the driving-slack state (:class:`SlackInfo`: a Compare document's only); and
+    ``schedule``, the schedule it was derived from — held so it can be derived again, and NEVER
+    compared, hashed or printed: equality and every cache key go by ``schedule_digest``, the
+    SHA-256 of the uploaded bytes, which is never printed either (G36). After a restore the
+    schedule is ``None`` and the digest ``""``."""
 
     source: str
     sheet: str
@@ -514,11 +601,21 @@ class OnePagerDoc:
     rows: tuple[tuple[int, tuple[str, ...]], ...] = ()
     forced_layout: str | None = None
     uid_column: str = ""
+    derived: str = ""
+    extra_fields: tuple[tuple[str, str], ...] = ()
+    left_out: tuple[tuple[int, str], ...] = ()
+    mapping: FieldMapping | None = None
+    slack: SlackInfo | None = None
+    schedule: Schedule | None = field(default=None, compare=False, hash=False, repr=False)
+    schedule_digest: str = field(default="", repr=False)
 
     @property
     def completion(self) -> bool:
         """Whether the list carries a status column at all."""
         return any(it.complete is not None for it in self.items)
+
+    def __repr__(self) -> str:
+        return _repr_since_2_4(self, _DOC_FIELDS_2_4)
 
 
 #: The sentence every surface (both pages, both Excel exports) states for a sheet read in the

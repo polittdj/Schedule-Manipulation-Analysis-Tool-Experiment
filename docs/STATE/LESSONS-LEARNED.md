@@ -435,6 +435,36 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 — A weekly limit kills agents mid-stage; the whole tree is linted, docs included; "the defaults say nothing" is false for repr; the attack paid for itself
+
+* **A weekly rate limit is a kill switch, not a slowdown.** `get_session`'s `rate_limit_info` said `seven_day` /
+  `allowed_warning` at 04:07Z; two workflows and four agents were launched anyway, and at ~05:55Z the model's weekly
+  limit stopped all six mid-stage. What survived was what each had written to disk AS IT WENT: one writer's applied
+  documents and five green suite chunks, a planner's maps and plan; a workflow resumed from its journal served three
+  finished agents from cache. Two attackers and a reviser died before writing a line and were re-run from zero.
+  **The lesson:** read `rate_limit_info` before a fan-out, and brief every agent to keep notes and partial output
+  on disk with "the exact next step", so a successor resumes instead of restarting.
+* **CI lints the WHOLE tree — a `.py` kept as notes under `docs/` included.** Stage B0's derivation script was
+  committed as `…/wip/notes/session5/B0-derive_record_2_2.py`; the lead had linted only the new test file, and CI's
+  `ruff check .` (ADR-0347: the whole tree) would have failed on 16 findings. Kept verbatim as `.py.txt` instead
+  (`3ec767cd`). **The lesson:** before EVERY commit run the commands CLAUDE.md names, on the whole tree — never a
+  file-scoped substitute — and a script kept as a record is a `.txt`, not a module.
+* **"Every default says nothing" is false for `repr`, `asdict` and `hash`.** Stage B1 added four fields to
+  `OnePagerItem` and seven to `OnePagerDoc`, each defaulted so an Excel list's item "is what it was". Its brief said
+  the repr would be unchanged; it was not — a dataclass repr prints every field, so every Excel document's repr
+  changed (a repr reaches assertion messages and logs, and the contract keeps a schedule's digest out of both). A
+  custom `__repr__` now prints 2.4's fields always and a new one only when set, and matches the released 2.4.0 byte
+  for byte on 180 documents. The lead's own sweep for `asdict(` found one call on a document type (`compare_json`):
+  it takes a `CompareDoc`, which nests no item — unaffected, but only because someone looked.
+* **The attack on the plan paid for itself before a line of stage B was built.** Of 21 findings accepted, one was a
+  Law-1 blocker no reading of the contract had seen: a task `select()` leaves out is a valid driving-slack target, so
+  its name would have left the machine in every export (probe re-run by the lead: CONFIRMED). It became the
+  operator's question G49, with a safe default built meanwhile.
+* **"Never run two stages beside each other" was a premise about ONE tree.** Stage B7 (the bridge, Quit) shares no
+  file with B0/B1; it ran in its own worktree while they ran in the checkout, and its diff is carried in by the lead
+  and re-verified there. The rule's reason — two agents mutating the tree one of them is measuring — is what must
+  hold, not the sentence.
+
 ### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
 
 * **A split is a claim.** "These 37 files are exactly the dates work" was proven by blob identity and one patch hash

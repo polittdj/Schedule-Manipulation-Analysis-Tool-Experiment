@@ -19,6 +19,7 @@ each docstring names that break. Nothing here needs Java or a browser.
 from __future__ import annotations
 
 import ast
+import dataclasses
 import datetime as dt
 import gzip
 import io
@@ -1883,9 +1884,10 @@ def test_a_task_or_status_date_this_reader_does_not_read_is_said_never_passed_ov
     assert not_set.status_date is None and not_set.notes == mine.notes[:2]
     chosen = sr.select(mine, FieldMapping(lane="std:Name", include="ext:188743752"))
     assert [t.uid for t in chosen.tasks] == [1]
-    assert chosen.left_out == (
-        "1 flagged task has no stored start or finish and is not drawn: Unique ID 2 (Activity 2).",
-    )
+    # MOVED BY NAME (LODESTAR 2.5, stage B1, CONTRACT G35): ``left_out`` was this sentence —
+    # "1 flagged task has no stored start or finish and is not drawn: Unique ID 2 (Activity 2)."
+    # — and is now its structure, (Unique ID, name, reason): the page writes the words.
+    assert chosen.left_out == ((2, "Activity 2", "undated"),)
     with pytest.raises(ss.SlackUnavailable, match="Unique ID 2 on its path carries no stored"):
         ss.driving_slack(mine, 2)
 
@@ -2727,19 +2729,25 @@ def test_select_takes_the_flagged_tasks_and_names_every_one_it_leaves_out() -> N
     order, each with its swimlane; three are left out, each named under every reason that applies
     (one of them under two). A stored ``0`` and no value at all are both "not flagged".
 
+    MOVED BY NAME (LODESTAR 2.5, stage B1, CONTRACT G35): ``left_out`` was three sentences, one
+    per reason — "2 flagged tasks have no value in the swimlane field (IPT/ SUB (Text9)) and are
+    not drawn: Unique ID 809 (Pull cable); Unique ID 811 (Descoped test).", "1 flagged task has no
+    stored start or finish and is not drawn: Unique ID 810 (Terminate).", "1 flagged task has been
+    made inactive in the schedule and is not drawn: Unique ID 811 (Descoped test)." — and is now
+    the same entries in the same order as (Unique ID, name, reason): the page writes the words.
+
     Seen red: every task selected whatever its flag; a flagged summary dropped; an undated task
-    drawn; a task named under one reason only; a sentence naming only its first task."""
+    drawn; a task named under one reason only; an entry for each reason's first task only."""
     lane, include = "ext:188743749", "ext:188743753"
     chosen = sr.select(_page(), FieldMapping(lane=lane, include=include))
     assert chosen.ready
     assert [t.uid for t in chosen.tasks] == [806, 807, 808]
     assert chosen.lanes == ("Structures", "Structures", "Controls")
     assert chosen.left_out == (
-        "2 flagged tasks have no value in the swimlane field (IPT/ SUB (Text9)) and are not "
-        "drawn: Unique ID 809 (Pull cable); Unique ID 811 (Descoped test).",
-        "1 flagged task has no stored start or finish and is not drawn: Unique ID 810 (Terminate).",
-        "1 flagged task has been made inactive in the schedule and is not drawn: Unique ID 811 "
-        "(Descoped test).",
+        (809, "Pull cable", "lane"),
+        (811, "Descoped test", "lane"),
+        (810, "Terminate", "undated"),
+        (811, "Descoped test", "inactive"),
     )
 
 
@@ -2795,10 +2803,10 @@ def test_an_inactive_flagged_task_is_left_out_for_that_alone() -> None:
     schedule = _read(_doc(tasks, defs=_define(188743749, "Text9") + _define(188743752, "Flag1")))
     chosen = sr.select(schedule, FieldMapping("ext:188743749", "ext:188743752"))
     assert [t.uid for t in chosen.tasks] == [1]
-    assert chosen.left_out == (
-        "1 flagged task has been made inactive in the schedule and is not drawn: Unique ID 2 "
-        "(Descoped).",
-    )
+    # MOVED BY NAME (LODESTAR 2.5, stage B1, CONTRACT G35): ``left_out`` was the sentence "1
+    # flagged task has been made inactive in the schedule and is not drawn: Unique ID 2
+    # (Descoped)." and is now its structure, (Unique ID, name, reason).
+    assert chosen.left_out == ((2, "Descoped", "inactive"),)
 
 
 def test_nothing_is_selected_until_the_mapping_names_two_fields_of_this_file() -> None:
@@ -2823,6 +2831,126 @@ def test_nothing_is_selected_until_the_mapping_names_two_fields_of_this_file() -
     # a standard yes/no field can be the flag: the milestones, here one, in its swimlane
     milestones = sr.select(page, FieldMapping(lane=lane, include="std:Milestone"))
     assert ([t.uid for t in milestones.tasks], milestones.lanes) == ([808], ("Controls",))
+
+
+#: The swimlane (Text9) and include flag (Flag1) of the documents ``select`` is held to below.
+_SELECT_DEFS = _define(188743749, "Text9") + _define(188743752, "Flag1")
+_SELECT_MAPPING = FieldMapping("ext:188743749", "ext:188743752")
+_ONE_DAY = ("2026-03-02T08:00:00", "2026-03-02T17:00:00")
+
+
+def _flagged(
+    uid: int, name: str | None, start: str, finish: str, *children: str, lane: str = "Lane"
+) -> str:
+    """A task whose include flag is stored true. ``name`` is the text of its ``<Name>`` exactly
+    as written — ``None`` writes no ``<Name>`` at all; ``lane`` ``""`` writes no swimlane value."""
+    parts = [f"<UID>{uid}</UID>"]
+    if name is not None:
+        parts.append(f"<Name>{name}</Name>")
+    if start:
+        parts.append(f"<Start>{start}</Start>")
+    if finish:
+        parts.append(f"<Finish>{finish}</Finish>")
+    values = (_value(188743749, lane) if lane else "") + _value(188743752, "1")
+    return f"<Task>{''.join(parts)}{''.join(children)}{values}</Task>"
+
+
+def test_select_leaves_out_a_nameless_task_and_one_that_finishes_before_it_starts() -> None:
+    """A flagged task with no name — no ``<Name>``, an empty one, or white space alone, which
+    the reader strips to nothing (its ``task.name`` is then the reader's own "Task N", which is
+    no name) — is left out as ``nameless``, its name ``""``; one whose stored finish precedes its
+    start — by days, or by hours within one day — as ``reversed`` (CONTRACT G29, G35). A name
+    with white space at its edges IS a name (stripped by the reader); a finish equal to the start
+    is a milestone, never a reversal; a nameless task that is not flagged is not listed at all.
+
+    Seen red: the reader as it was (both kinds absent: tasks 2-4, 6 and 7 drawn); ``select``
+    without ``nameless`` (2-4 drawn) or without ``reversed`` (6 and 7 drawn); ``task.name``
+    taken for the name (no task nameless); the reversal read on the days alone (7 drawn)."""
+    tasks = (
+        _flagged(1, "Kept", *_ONE_DAY)
+        + _flagged(2, None, *_ONE_DAY)
+        + _flagged(3, "", *_ONE_DAY)
+        + _flagged(4, "  \t ", *_ONE_DAY)
+        + _flagged(5, "  Edge spaced  ", *_ONE_DAY)
+        + _flagged(6, "Backwards", "2026-03-04T08:00:00", "2026-03-03T17:00:00")
+        + _flagged(7, "Same day backwards", "2026-03-02T17:00:00", "2026-03-02T08:00:00")
+        + _flagged(8, "One day", "2026-03-05T17:00:00", "2026-03-05T17:00:00")
+        + f"<Task><UID>9</UID><Start>{_ONE_DAY[0]}</Start><Finish>{_ONE_DAY[1]}</Finish></Task>"
+    )
+    schedule = _read(_doc(tasks, defs=_SELECT_DEFS))
+    chosen = sr.select(schedule, _SELECT_MAPPING)
+    assert [t.uid for t in chosen.tasks] == [1, 5, 8]
+    assert chosen.lanes == ("Lane", "Lane", "Lane")
+    assert chosen.left_out == (
+        (2, "", "nameless"),
+        (3, "", "nameless"),
+        (4, "", "nameless"),
+        (6, "Backwards", "reversed"),
+        (7, "Same day backwards", "reversed"),
+    )
+    named = {t.uid: (t.name, sr.value(t, "std:Name")) for t in schedule.tasks}
+    assert [named[uid] for uid in (2, 3, 4, 5, 9)] == [
+        ("Task 2", ""),
+        ("Task 3", ""),
+        ("Task 4", ""),
+        ("Edge spaced", "Edge spaced"),
+        ("Task 9", ""),
+    ]
+
+
+def test_a_task_left_out_for_two_reasons_is_named_under_both() -> None:
+    """One entry per task AND reason (CONTRACT G45 c), as the sentences before LODESTAR 2.5 named
+    a task under each that applied: the reasons in their order (``sr.LEFT_OUT_REASONS``), the
+    tasks of each in file order — here an inactive task with no swimlane value, a nameless task
+    that finishes before it starts, and one with no swimlane value, no finish and inactive (three
+    reasons). Every task is listed; counted by task there are three.
+
+    Seen red: one entry per TASK, under its first reason only; the reasons in file order of the
+    tasks instead of the reasons' order."""
+    tasks = (
+        _flagged(1, "Kept", *_ONE_DAY)
+        + _flagged(2, "Descoped", *_ONE_DAY, "<Active>0</Active>", lane="")
+        + _flagged(3, None, "2026-03-04T08:00:00", "2026-03-03T17:00:00")
+        + _flagged(4, "Unplanned", _ONE_DAY[0], "", "<Active>0</Active>", lane="")
+    )
+    chosen = sr.select(_read(_doc(tasks, defs=_SELECT_DEFS)), _SELECT_MAPPING)
+    assert [t.uid for t in chosen.tasks] == [1]
+    assert sr.LEFT_OUT_REASONS == ("lane", "undated", "inactive", "nameless", "reversed")
+    assert chosen.left_out == (
+        (2, "Descoped", "lane"),
+        (4, "Unplanned", "lane"),
+        (4, "Unplanned", "undated"),
+        (2, "Descoped", "inactive"),
+        (4, "Unplanned", "inactive"),
+        (3, "", "nameless"),
+        (3, "", "reversed"),
+    )
+    assert sorted({uid for uid, _name, _reason in chosen.left_out}) == [2, 3, 4]
+
+
+def test_a_seventh_extra_field_is_refused_by_name() -> None:
+    """At most six extra fields at once (CONTRACT G7), refused where the mapping is built — by
+    ``FieldMapping`` itself, so no path can make a mapping with seven (``dataclasses.replace``
+    builds one too) — with a sentence that says so and quotes no field.
+
+    Seen red: the reader as it was (no cap, no ``MAX_EXTRAS``); no cap (seven taken); the cap at
+    seven (seven taken); at five (six refused)."""
+    six = tuple(f"ext:{188743731 + n}" for n in range(6))
+    assert sr.MAX_EXTRAS == 6
+    mapping = FieldMapping("ext:188743749", "ext:188743752", six)
+    assert mapping.extras == six
+    seven = (*six, "ext:188743767")
+    sentence = r"^At most 6 extra fields can be shown at once; 7 were chosen\.$"
+    with pytest.raises(ValueError, match=sentence):
+        FieldMapping("ext:188743749", "ext:188743752", seven)
+    with pytest.raises(ValueError, match=sentence):
+        dataclasses.replace(mapping, extras=seven)
+    with pytest.raises(ValueError, match=r"; 12 were chosen\.$"):
+        FieldMapping(extras=six + six)
+    # a mapping with six extras selects what it selects without them
+    tasks = _flagged(1, "Kept", *_ONE_DAY) + _flagged(2, "Unplaced", *_ONE_DAY, lane="")
+    schedule = _read(_doc(tasks, defs=_SELECT_DEFS))
+    assert sr.select(schedule, mapping) == sr.select(schedule, _SELECT_MAPPING)
 
 
 def test_guess_mapping_takes_only_an_alias_that_says_so_and_never_one_of_two() -> None:
