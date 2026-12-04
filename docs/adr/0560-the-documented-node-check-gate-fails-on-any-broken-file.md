@@ -84,7 +84,7 @@ earlier "`node --check` exit 0" written after a glob run verified one file.
   worktree was restored clean after the battery.
 * **The gate:** `ruff check .` 0 (ruff 0.16.9), `ruff format --check .` 0 (1,476 files), `mypy src/` 0 (190
   source files), `bandit -q -r src` exit 0, and the new loop exit 0 over 69 files. Suite and parity:
-  not measured at commit (still running in a scratch worktree).
+  full suite (a scratch worktree holding this commit's tree; 29:32): 8,294 passed, 534 skipped, 105 xfailed, 2 failed — the 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically here on `main`'s own `src/` (this image's `pdfdetach` is a list-only wrapper that refuses to save); the population, 8,935, equals the previous session's, with 3 more environment skips, not identified · `-m parity`: 280 passed, 34 skipped.
 
 ## UNVERIFIED
 

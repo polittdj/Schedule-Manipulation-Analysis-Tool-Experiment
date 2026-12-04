@@ -21065,7 +21065,7 @@ commit, not a rebase. The resolution:
 
 - **Branch:** `claude/serene-lamport-pkqsnp` from `main` @ `5b907599`; draft pull request, the operator merges. Recorded
   #749's merge (squash `5b907599`, tree `755f9226` identical to the head `68715973`, 81 s after 11/11 green) and `main`'s
-  runs for it (installer-smoke #883 success; CI #2118 IN PROGRESS when this was committed (read 13:23Z)).
+  runs for it (installer-smoke #883 success; CI #2118 IN PROGRESS at 13:52Z, `test (3.13)` the one job still running).
 - **Measured (node v22.23.5):** `node --check` with several files checks only the first — the glob in CLAUDE.md:189,
   steward:98 and REPO-INVENTORY:474 exits 0 with a broken middle file; the per-file loops in full-gate:56, qc-checker:30
   and ui-change:89 end `|| echo "JS FAIL: $f"` and exit 0 too. The real tree: 69 of 69 pass per file (the glob only ever
@@ -21077,5 +21077,5 @@ commit, not a rebase. The resolution:
 - **Verified:** red first on `main`'s documents (`1 failed, 11 xfailed`, six carriers named) → green (`1 passed, 11
   xfailed`); mutants 9/9 red by name, controls 2/2 green, in a scratch worktree with `PYTHONPATH` pinned (the module
   otherwise reads the main checkout); ruff 0, format 0 (1,476 files), mypy 0 (190), bandit 0, loop 0 over 69 files;
-  the full suite and `-m parity` not measured at commit (still running).
+  full suite (a scratch worktree holding this commit's tree; 29:32): 8,294 passed, 534 skipped, 105 xfailed, 2 failed — the 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically here on `main`'s own `src/` (this image's `pdfdetach` is a list-only wrapper that refuses to save); the population, 8,935, equals the previous session's, with 3 more environment skips, not identified · `-m parity`: 280 passed, 34 skipped.
 - **UNVERIFIED:** whether CI's runners have node (the test skips without it). **Open:** U18's other seven findings.

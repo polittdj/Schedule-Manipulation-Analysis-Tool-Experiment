@@ -9,7 +9,7 @@
 v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as `5b907599` (parent `676ee840`), 81 seconds after
 its head `68715973`'s 11 checks completed green (12:46:10Z); squash tree `755f9226` is identical to the head's; the squash
 message carries no model name. `main`'s installer-smoke #883 (47337543715) for `5b907599`: success; `main`'s CI #2118
-(47337543717): IN PROGRESS when this was committed (read 13:23Z).
+(47337543717): IN PROGRESS at 13:52Z: 7 of the 8 jobs it lists green (`check` not yet listed) (`browser`, `test (3.11)`, `floor`, `cui-guard`, the three `lodestar on Python 3.10`), `test (3.13)` still running after an hour — the next work commit owes its conclusion.
 
 **What was wrong (measured, node v22.23.5, a throwaway tree `a_ok.js` / broken `m_bad.js` / `z_ok.js`).** The glob in
 CLAUDE.md:189, steward SKILL.md:98 and REPO-INVENTORY.md:474 hands node several files; node checks the FIRST and passes
@@ -29,7 +29,7 @@ documents must each still yield a gate command.
 passed, 11 xfailed`. Mutants (whole module, scratch worktree): 9 of 9 red by name (each carrier reverted, the CLAUDE.md
 line deleted, an always-failing loop, a last-file-only check); controls C1 (bare loop, no subshell) and C2 (comment
 reworded) green. Gate: `ruff check .` 0 (ruff 0.16.9) · `ruff format --check .` 0 (1,476 files) · `mypy src/` 0 (190
-source files) · `bandit -q -r src` exit 0 · the new loop exit 0 over 69 files · the full suite and `-m parity` were still running in a scratch worktree when this was committed — NOT measured at commit.
+source files) · `bandit -q -r src` exit 0 · the new loop exit 0 over 69 files · full suite (a scratch worktree holding this commit's tree; 29:32): 8,294 passed, 534 skipped, 105 xfailed, 2 failed — the 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically here on `main`'s own `src/` (this image's `pdfdetach` is a list-only wrapper that refuses to save); the population, 8,935, equals the previous session's, with 3 more environment skips, not identified · `-m parity`: 280 passed, 34 skipped.
 
 **UNVERIFIED:** whether CI's runners have node — the test skips without it and CI prints no skip reasons. Settled when
 the pull request's `test` jobs show one more passed and one fewer xfailed than `main`'s run for `5b907599`.
