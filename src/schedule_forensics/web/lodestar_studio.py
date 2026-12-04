@@ -26,18 +26,25 @@ import html
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
-from schedule_forensics.reports.onepager import Layout, layout_json, mdy
+from schedule_forensics.reports.onepager import Layout, OnePagerItem, item_done, layout_json, mdy
 from schedule_forensics.reports.onepager_compare import (
+    SLACK_HEADERS,
     CompareDoc,
     CompareLayout,
+    CompareRow,
     change_log_scope,
     compare_layout_json,
+    extras_headers,
+    has_slack,
+    slack_day_note,
     split_problems,
 )
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
+from schedule_forensics.reports.schedule_slack import MINUS, format_days, format_signed_days
 from schedule_forensics.web.htmlkit import _e
 from schedule_forensics.web.lodestar_actions import item_name
 from schedule_forensics.web.lodestar_history import History
@@ -873,7 +880,11 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
     and what changed — the complete record the slide's CHANGE SUMMARY draws from); and the risks
     on the slide when a register is loaded (ADR-0544). A list with the Unique-ID column shows
     each task's id; a list without it shows the tables it always did. The compared rows are the
-    date window's; the change log never is (``onepager_compare.change_log_doc``)."""
+    date window's; the change log never is (``onepager_compare.change_log_doc``).
+
+    A document derived from a SCHEDULE (LODESTAR 2.5, CONTRACT G34) has no sheet the operator
+    saw: no "Row" column; its complete column answers from the task's % complete, as the slide's
+    check does (``item_done``); and one column per selected field follows, read by its KEY."""
     if model.page == "compare":
         cdoc, _omitted = onepager_compare_view(st)
         if cdoc is None:
@@ -887,6 +898,8 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
     if view is None or not view.items:
         return ""
     ids = bool(view.uid_column)
+    sheet = not view.derived
+    fields = view.extra_fields
     rows = "".join(
         "<tr>"
         + _td(i.lane)
@@ -895,20 +908,35 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
         + _td("Milestone" if i.milestone else "Activity")
         + _td(i.start.isoformat(), True)
         + _td(i.finish.isoformat(), True)
-        + _td("yes" if i.complete else ("no" if i.complete is not None else "—"))
-        + _td(i.row, True)
+        + _td(_yes(item_done(i)))
+        + (_td(i.row, True) if sheet else "")
+        + "".join(_td(v) for v in _extras(i, fields))
         + "</tr>"
         for i in view.items
+    )
+    held = (
+        "complete, sheet row"
+        if sheet
+        else "complete (yes at 100 %)" + (", and each selected field" if fields else "")
     )
     return (
         "<div class=ls-data id=lsData hidden><table class=ls-table>"
         f"<caption>Parsed rows — swimlane, {'Unique ID, ' if ids else ''}item, type, start, "
-        "finish, complete, sheet row</caption>"
+        f"finish, {held}</caption>"
         f"<thead><tr><th>Swimlane</th>{'<th>Unique ID</th>' if ids else ''}<th>Item</th>"
         "<th>Type</th><th>Start</th><th>Finish</th>"
-        f"<th>Complete</th><th>Row</th></tr></thead><tbody>{rows}</tbody></table>"
+        f"<th>Complete</th>{'<th>Row</th>' if sheet else ''}"
+        f"{''.join(f'<th>{_e(label)}</th>' for _key, label in fields)}"
+        f"</tr></thead><tbody>{rows}</tbody></table>"
         f"{_risk_rows(st, model.window)}</div>"
     )
+
+
+def _extras(item: OnePagerItem, fields: Sequence[tuple[str, str]]) -> list[str]:
+    """``item``'s value of each selected field, by the field's KEY (never its label: two fields
+    may share one), an em dash where the task holds none."""
+    held = dict(item.extras)
+    return [held.get(key) or "—" for key, _label in fields]
 
 
 def _d(value: dt.date | None) -> str:
@@ -919,14 +947,50 @@ def _signed(value: int | None) -> str:
     return "—" if value is None else f"{value:+d}".replace("-", "\u2212")
 
 
+def _days(value: Decimal | None) -> str:
+    """A driving slack as the drawer writes it: two decimals, half up (``format_days``, so a
+    zero is ``0.00``, never ``-0.00``), a negative with the minus sign U+2212 as every other
+    figure of the drawer; an em dash where the value is missing (CONTRACT G34)."""
+    return "—" if value is None else format_days(value).removesuffix(" d").replace("-", MINUS)
+
+
+def _signed_days(value: Decimal | None) -> str:
+    """A CHANGE of driving slack — :func:`_signed`'s two-decimal form: always a sign, ``+`` or
+    U+2212, and ``+0.00`` when there is none (``format_signed_days``); an em dash where the
+    change is missing (a side has no value, or the two count a day differently: CONTRACT G34)."""
+    return "—" if value is None else format_signed_days(value).removesuffix(" d")
+
+
 def _yes(done: bool | None) -> str:
     return "—" if done is None else ("yes" if done else "no")
 
 
 def _compare_rows(cdoc: CompareDoc) -> str:
     """The compared rows as one table — with each row's Unique ID and what a matched task was
-    called, and which swimlane it sat under, in the prior list when the lists carry ids."""
+    called, and which swimlane it sat under, in the prior list when the lists carry ids.
+
+    What two SCHEDULE documents add (LODESTAR 2.5, CONTRACT G34; a pair of lists keeps the table
+    it had): a side derived from a schedule has no row column; with a driving-slack target set
+    (whether or not the slide shows it: G38) each side's slack and the change follow, then a
+    "Prior <label>" / "Current <label>" pair per field the CURRENT document selects."""
     ids = has_ids(cdoc)
+    keep_prior, keep_current = not cdoc.prior_derived, not cdoc.current_derived
+    slack = has_slack(cdoc)
+    fields = cdoc.extra_fields
+
+    def tail(r: CompareRow) -> str:
+        cells = (
+            _td(_days(r.prior_slack_days), True)
+            + _td(_days(r.current_slack_days), True)
+            + _td(_signed_days(r.slack_change_days), True)
+            if slack
+            else ""
+        )
+        was, now = dict(r.prior_extras), dict(r.current_extras)
+        return cells + "".join(
+            _td(was.get(key) or "—") + _td(now.get(key) or "—") for key, _label in fields
+        )
+
     rows = "".join(
         "<tr>"
         + _td(r.lane)
@@ -941,8 +1005,8 @@ def _compare_rows(cdoc: CompareDoc) -> str:
                 _d(r.current_finish),
                 _signed(r.start_delta_days),
                 _signed(r.finish_delta_days),
-                r.prior_row or "—",
-                r.current_row or "—",
+                *((r.prior_row or "—",) if keep_prior else ()),
+                *((r.current_row or "—",) if keep_current else ()),
             )
         )
         + _td(_yes(r.prior_complete))
@@ -952,11 +1016,12 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             if ids
             else ""
         )
+        + tail(r)
         + "</tr>"
         for r in cdoc.rows
     )
     head = "".join(
-        f"<th>{h}</th>"
+        f"<th>{_e(h)}</th>"
         for h in (
             "Swimlane",
             "Item",
@@ -967,11 +1032,13 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             "Current finish",
             "Start Δ",
             "Finish Δ",
-            "Prior row",
-            "Current row",
+            *(("Prior row",) if keep_prior else ()),
+            *(("Current row",) if keep_current else ()),
             "Prior done",
             "Current done",
             *(("Unique ID", "Prior name", "Prior swimlane") if ids else ()),
+            *(SLACK_HEADERS if slack else ()),
+            *extras_headers(fields),
         )
     )
     more = (
@@ -979,10 +1046,27 @@ def _compare_rows(cdoc: CompareDoc) -> str:
         if ids
         else ""
     )
+    sheet_rows = {
+        (True, True): "sheet rows, ",
+        (True, False): "the prior list's sheet rows, ",
+        (False, True): "the current list's sheet rows, ",
+        (False, False): "",
+    }[keep_prior, keep_current]
+    note = slack_day_note(cdoc)
+    added = (
+        (
+            "; then each side's driving slack to the target and its change, in working days"
+            if slack
+            else ""
+        )
+        + ("; then each selected field, prior and current" if fields else "")
+        + (f". {note}" if note else "")
+    )
     return (
         '<table class="ls-table ls-table-wide">'
-        "<caption>Compared rows — prior and current dates, deltas in calendar days, sheet rows, "
-        f"completion{more}</caption><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>"
+        f"<caption>Compared rows — prior and current dates, deltas in calendar days, {sheet_rows}"
+        f"completion{more}{_e(added)}</caption><thead><tr>{head}</tr></thead><tbody>{rows}"
+        "</tbody></table>"
     )
 
 
@@ -993,6 +1077,8 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
     read only to say, in the caption, how many entries the window keeps off the slide."""
     ids, entries = change_log_rows(full)
     scope = change_log_scope(full, view)
+    # a side derived from a schedule has no sheet row to name (CONTRACT G34)
+    keep_prior, keep_current = not full.prior_derived, not full.current_derived
     body = (
         "".join(
             "<tr>"
@@ -1001,12 +1087,12 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
             + _td(name)
             + f'<td class="ls-st ls-st-{status.replace(" ", "-")}">{_e(status)}</td>'
             + _td(text)
-            + _td(was, True)
-            + _td(now, True)
+            + (_td(was, True) if keep_prior else "")
+            + (_td(now, True) if keep_current else "")
             + "</tr>"
             for uid, lane, name, status, text, was, now in entries
         )
-        or f"<tr><td colspan={7 if ids else 6}>{_e(NO_CHANGES)}</td></tr>"
+        or f"<tr><td colspan={4 + ids + keep_prior + keep_current}>{_e(NO_CHANGES)}</td></tr>"
     )
     head = "".join(
         f"<th>{h}</th>"
@@ -1016,8 +1102,8 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
             "Item",
             "Status",
             "Change",
-            "Prior row",
-            "Current row",
+            *(("Prior row",) if keep_prior else ()),
+            *(("Current row",) if keep_current else ()),
         )
     )
     return (

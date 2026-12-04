@@ -3825,8 +3825,20 @@ def onepager_tableset(
     """The list — scoped to the date window when one is set, with the window and every item it
     left off stated in the Notes table (ADR-0527). A list read WITH the Unique-ID column
     (ADR-0545) carries each task's id in a last column — appended, so every column an older
-    export had keeps its letter; a list without the column writes the table it always did."""
+    export had keeps its letter; a list without the column writes the table it always did.
+
+    A document DERIVED from a schedule (LODESTAR 2.5, CONTRACT G34) has no sheet the operator
+    saw, so no "Source row" column — its Unique ID is the task's identity — and one "<label>"
+    column per selected field after the Unique ID, in selection order, a task's value read by
+    the field's KEY (``None``, an empty cell, where the task holds none). This table has no
+    complete column, and gains none."""
     ids = bool(doc.uid_column)
+    sheet_row = not doc.derived
+
+    def extras(it: OnePagerItem) -> tuple[Cell, ...]:
+        held = dict(it.extras)
+        return tuple(held.get(key) or None for key, _label in doc.extra_fields)
+
     rows: tuple[tuple[Cell, ...], ...] = tuple(
         (
             it.lane,
@@ -3834,18 +3846,24 @@ def onepager_tableset(
             "Milestone" if it.milestone else "Activity",
             it.start.isoformat(),
             it.finish.isoformat(),
-            it.row,
+            *((it.row,) if sheet_row else ()),
             *((it.uid or None,) if ids else ()),
+            *extras(it),
         )
         for it in doc.items
     )
-    head = ("Swimlane", "Item", "Type", "Start", "Finish", "Source row")
+    head = (
+        "Swimlane",
+        "Item",
+        "Type",
+        "Start",
+        "Finish",
+        *(("Source row",) if sheet_row else ()),
+        *(("Unique ID",) if ids else ()),
+        *(label for _key, label in doc.extra_fields),
+    )
     tables = [
-        Table(
-            f"One-Pager items — {doc.source}",
-            (*head, "Unique ID") if ids else head,
-            rows,
-        ),
+        Table(f"One-Pager items — {doc.source}", head, rows),
         Table("Skipped rows", ("Problem",), tuple((p,) for p in doc.problems) or (("none",),)),
         Table(
             "Notes",

@@ -145,6 +145,20 @@ def format_days(value: Decimal) -> str:
     return f"{abs(rounded) if rounded == 0 else rounded:.2f} d"
 
 
+#: The minus sign a CHANGE of slack is written with (U+2212), never the ASCII hyphen.
+MINUS = "\u2212"
+
+
+def format_signed_days(value: Decimal) -> str:
+    """A CHANGE of slack as the slide and the tables show it: two decimals, half up, and always
+    a sign — ``+3.00 d``, or :data:`MINUS` (U+2212, never the ASCII hyphen) before ``3.50 d``
+    — and ``+0.00 d`` when it rounds to zero, never a minus zero (CONTRACT G34, G40).
+    :func:`format_days` writes a VALUE and stays as it is."""
+    rounded = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    sign = MINUS if rounded < 0 else "+"
+    return f"{sign}{abs(rounded):.2f} d"
+
+
 def delta_days(current: Decimal | None, prior: Decimal | None) -> Decimal | None:
     """``current - prior``; ``None`` when either is not available — never a zero."""
     return None if current is None or prior is None else current - prior

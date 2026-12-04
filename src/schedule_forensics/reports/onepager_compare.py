@@ -61,7 +61,8 @@ Round three (operator, 2026-11-30; ADR-0545) — the list may now carry each tas
   (:func:`change_log_scope` says how many entries a window keeps off the slide).
 
 Layering: ``reports.onepager_compare`` -> ``reports.onepager`` (the item and document types, the
-lane key, the date form). Nothing here draws; :func:`build_compare_layout` places the result on
+lane key, the date form) and ``reports.schedule_slack`` (the one subtraction of two shown slack
+values, ``delta_days``). Nothing here draws; :func:`build_compare_layout` places the result on
 the ADR-0446 slide in logical points, and the two painters (``static/onepager_compare.js`` and
 :func:`schedule_forensics.reports.pptx.render_onepager_compare_pptx`) paint those numbers.
 """
@@ -72,6 +73,7 @@ import datetime as dt
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from decimal import Decimal
 from typing import Any
 
 from schedule_forensics.reports import onepager_metrics as om
@@ -110,6 +112,7 @@ from schedule_forensics.reports.onepager import (
     OnePagerItem,
     RiskLike,
     RowsAt,
+    SlackInfo,
     Tick,
     W,
     Window,
@@ -172,7 +175,11 @@ from schedule_forensics.reports.onepager_links import (
     PlacedLink,
     route_links,
 )
+from schedule_forensics.reports.schedule_slack import delta_days
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
+
+#: A driving slack that rounds to zero, as every table writes it (CONTRACT G40).
+_ZERO = Decimal("0.00")
 
 # ── the statuses ──────────────────────────────────────────────────────────────────────────────
 
@@ -250,6 +257,20 @@ class CompareRow:
     #: DIFFERENT swimlane (:func:`lane_key`) — ``lane`` is always the CURRENT one, where the row
     #: is drawn and counted
     prior_lane: str = ""
+    #: What a SCHEDULE's task adds to its row (LODESTAR 2.5, CONTRACT G34; each default says
+    #: nothing, so an Excel list's row is what it was): each side's driving slack AS SHOWN — its
+    #: item's ``slack_days``, two decimals, ``None`` where that side has no row, is no schedule
+    #: or is off the trace — and the CHANGE, the difference of those two SHOWN values (so prior
+    #: + change = current wherever both are written), ``None`` unless both sides carry one in
+    #: working days of the same length (:func:`slack_day_note`)
+    prior_slack_days: Decimal | None = None
+    current_slack_days: Decimal | None = None
+    slack_change_days: Decimal | None = None
+    #: each side's selected fields as its item carries them — ``(field KEY, shown value)``; a
+    #: table pairs them by KEY under the CURRENT document's selection
+    #: (:attr:`CompareDoc.extra_fields`)
+    prior_extras: tuple[tuple[str, str], ...] = ()
+    current_extras: tuple[tuple[str, str], ...] = ()
 
     @property
     def renamed(self) -> bool:
@@ -326,10 +347,59 @@ class CompareDoc:
     #: how many rows were paired by their Unique ID (ADR-0545; 0 when either list has no ids —
     #: every pair is then a swimlane-and-name pair, as in LODESTAR 2.1)
     uid_pairs: int = 0
+    #: What two SCHEDULE documents add (LODESTAR 2.5, CONTRACT G34; each default says nothing,
+    #: so an Excel pair's comparison is what it was): each side's ``OnePagerDoc.derived``
+    #: (``"schedule"``: that side has no sheet the operator saw, so no table shows its row
+    #: column); the CURRENT document's selected fields, ``(key, label)`` in selection order —
+    #: the extras' column pairs; and each side's driving-slack state (``OnePagerDoc.slack``)
+    prior_derived: str = ""
+    current_derived: str = ""
+    extra_fields: tuple[tuple[str, str], ...] = ()
+    prior_slack: SlackInfo | None = None
+    current_slack: SlackInfo | None = None
 
     @property
     def status_label(self) -> str:
         return status_label([self.prior_status_column, self.current_status_column])
+
+
+def has_slack(doc: CompareDoc) -> bool:
+    """Whether a driving-slack target is set — in either document: a pair that is one schedule
+    and one Excel list keeps the state in its schedule (CONTRACT G39). Then the tables carry the
+    three slack columns, filled, whether or not "show driving slack" is on (G38: the switch
+    governs the painting alone); with no target, none (G39)."""
+    return any(s is not None and s.target is not None for s in (doc.prior_slack, doc.current_slack))
+
+
+def same_slack_day(prior: SlackInfo | None, current: SlackInfo | None) -> bool:
+    """Whether both sides count driving slack in working days of ONE length — the only case a
+    change between them is a number (CONTRACT G35: two units are never subtracted)."""
+    return prior is not None and current is not None and prior.per_day == current.per_day
+
+
+def slack_day_note(doc: CompareDoc) -> str:
+    """The sentence saying that the slack change is not computed because the two schedules'
+    project calendars count a day differently — naming both day lengths — or ``""``."""
+    p, c = doc.prior_slack, doc.current_slack
+    if not has_slack(doc) or p is None or c is None or not p.per_day or not c.per_day:
+        return ""
+    if same_slack_day(p, c):
+        return ""
+    return (
+        "Driving slack change not computed: the prior schedule's project calendar works "
+        f"{p.per_day} minutes a day and the current schedule's {c.per_day} minutes — a working "
+        "day is not one length in the two files, so each side's slack is shown in its own days."
+    )
+
+
+def _slack_change(pri: OnePagerItem, cur: OnePagerItem, same_day: bool) -> Decimal | None:
+    """``current - prior`` of the two SHOWN values (CONTRACT G34: was + change = now on the
+    page), ``None`` unless both are there in days of one length; a zero is ``0.00``, never
+    ``-0.00`` (G40)."""
+    if not same_day:
+        return None
+    change = delta_days(cur.slack_days, pri.slack_days)
+    return None if change is None else (_ZERO if change == 0 else change)
 
 
 def _status(start_delta: int | None, finish_delta: int) -> str:
@@ -689,6 +759,8 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             item_done(it),
             it.key,
             it.uid,
+            current_slack_days=it.slack_days,
+            current_extras=it.extras,
         )
 
     def from_prior(it: OnePagerItem, status: str) -> CompareRow:
@@ -710,8 +782,12 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             None,
             "",
             it.uid,
+            prior_slack_days=it.slack_days,
+            prior_extras=it.extras,
         )
 
+    # the slack change is a number only between two sides counted in days of one length
+    same_day = same_slack_day(prior.slack, current.slack)
     rows: list[CompareRow] = []
     for cur in current_items:
         pri = partner.get(id(cur))
@@ -748,6 +824,11 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 cur.uid,
                 was_name,
                 was_lane,
+                pri.slack_days,
+                cur.slack_days,
+                _slack_change(pri, cur, same_day),
+                pri.extras,
+                cur.extras,
             )
         )
         here = f"row {cur.row} ({cur.lane} · {cur.name})"
@@ -872,6 +953,11 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         prior.status_column,
         current.status_column,
         len(by_id),
+        prior.derived,
+        current.derived,
+        current.extra_fields,
+        prior.slack,
+        current.slack,
     )
 
 
@@ -1040,11 +1126,14 @@ def change_log_scope(full: CompareDoc, view: CompareDoc) -> str:
 
 
 def compare_json(doc: CompareDoc) -> dict[str, Any]:
-    """The comparison as plain data (dates ISO) — for the page's non-executable JSON block."""
+    """The comparison as plain data (dates ISO; each driving slack a float as its Excel cell
+    holds it, :func:`slack_cell`) — for the page's non-executable JSON block."""
     out = asdict(doc)
     for row in out["rows"]:
         for k in ("prior_start", "prior_finish", "current_start", "current_finish"):
             row[k] = row[k].isoformat() if row[k] else None
+        for k in ("prior_slack_days", "current_slack_days", "slack_change_days"):
+            row[k] = slack_cell(row[k])
     return out
 
 
@@ -2273,6 +2362,28 @@ def compare_subtitle(
 
 # ── the ⤓ EXCEL side ──────────────────────────────────────────────────────────────────────────
 
+#: The three driving-slack columns of a compared table, in CONTRACT G34's order and words —
+#: every table that carries them (the Excel export, LODESTAR's DATA drawer) heads them so.
+SLACK_HEADERS = (
+    "Prior driving slack (working days)",
+    "Current driving slack (working days)",
+    "Driving slack change (working days)",
+)
+
+
+def extras_headers(fields: Sequence[tuple[str, str]]) -> tuple[str, ...]:
+    """A "Prior <label>" / "Current <label>" column pair per selected field, in order."""
+    return tuple(h for _key, label in fields for h in (f"Prior {label}", f"Current {label}"))
+
+
+def slack_cell(value: Decimal | None) -> Cell:
+    """A slack value or change as an Excel cell: a plain number under the workbook's one body
+    style (General — ``12.0`` shows "12"), never a number format; a zero ``0.0``, never
+    ``-0.0`` (G40); ``None`` — an EMPTY cell — where the value is missing (CONTRACT G34)."""
+    if value is None:
+        return None
+    return 0.0 if value == 0 else float(value)
+
 
 def compare_tableset(
     doc: CompareDoc,
@@ -2292,7 +2403,15 @@ def compare_tableset(
     table is read from it — the Notes then say what the window narrows in this workbook and
     what it does not (:func:`change_log_scope`). ``None``: ``doc`` is taken for the whole
     comparison (and under a window the workbook, its log included, is then the window's — which
-    is what its note says)."""
+    is what its note says).
+
+    What two SCHEDULE documents add (LODESTAR 2.5, CONTRACT G34; an Excel pair's workbook is
+    what it was, column for column): a side derived from a schedule has no "Prior row" /
+    "Current row" column — here or in the change log — for it has no sheet the operator saw;
+    with a driving-slack target set (on or off the slide: G38) three slack columns follow the
+    existing ones, as plain numbers in working days, empty where a value is missing; then a
+    "Prior <label>" / "Current <label>" pair per field the CURRENT document selects, the prior's
+    value only where the prior selects the same field KEY."""
 
     def d(value: dt.date | None) -> Cell:
         return value.isoformat() if value else None
@@ -2302,6 +2421,24 @@ def compare_tableset(
 
     def yes(done: bool | None) -> Cell:
         return None if done is None else ("yes" if done else "no")
+
+    keep_prior, keep_current = not doc.prior_derived, not doc.current_derived
+    slack = has_slack(doc)
+
+    def tail(r: CompareRow) -> tuple[Cell, ...]:
+        """The slack cells (with a target set) and the extras' pairs of one row."""
+        cells: tuple[Cell, ...] = ()
+        if slack:
+            cells = tuple(
+                slack_cell(v)
+                for v in (r.prior_slack_days, r.current_slack_days, r.slack_change_days)
+            )
+        was, now = dict(r.prior_extras), dict(r.current_extras)
+        return cells + tuple(
+            cell
+            for key, _label in doc.extra_fields
+            for cell in (was.get(key) or None, now.get(key) or None)
+        )
 
     rows: tuple[tuple[Cell, ...], ...] = tuple(
         (
@@ -2316,20 +2453,30 @@ def compare_tableset(
             d(r.current_finish),
             r.start_delta_days,
             r.finish_delta_days,
-            r.prior_row,
-            r.current_row,
+            *((r.prior_row,) if keep_prior else ()),
+            *((r.current_row,) if keep_current else ()),
             yes(r.prior_complete),
             yes(r.current_complete),
             r.uid or None,
             r.prior_name or None,
             r.prior_lane or None,
+            *tail(r),
         )
         for r in doc.rows
     )
     log = change_log(doc if full is None else full)
     log_rows: tuple[tuple[Cell, ...], ...] = tuple(
-        (e.uid or None, e.lane, e.name, e.status, e.text, e.prior_row, e.current_row) for e in log
-    ) or ((None, None, None, None, "none", None, None),)
+        (
+            e.uid or None,
+            e.lane,
+            e.name,
+            e.status,
+            e.text,
+            *((e.prior_row,) if keep_prior else ()),
+            *((e.current_row,) if keep_current else ()),
+        )
+        for e in log
+    ) or ((None, None, None, None, "none", *((None,) * (keep_prior + keep_current))),)
     windowed = _window_notes(window, omitted)
     if window is not None and full is not None:
         # the first sentence said "left off the slide and this workbook" — the Change log table
@@ -2361,6 +2508,10 @@ def compare_tableset(
         )
         for s in (*doc.lanes, doc.totals)
     )
+    row_heads = (
+        *(("Prior row",) if keep_prior else ()),
+        *(("Current row",) if keep_current else ()),
+    )
     tables = [
         Table(
             f"Compared items — {doc.prior_source} → {doc.current_source}",
@@ -2376,20 +2527,22 @@ def compare_tableset(
                 "Current finish",
                 "Start delta (calendar days)",
                 "Finish delta (calendar days)",
-                "Prior row",
-                "Current row",
+                *row_heads,
                 "Prior complete",
                 "Current complete",
                 # ADR-0545 — appended, so every column an older export had keeps its letter
                 "Unique ID",
                 "Prior name",
                 "Prior swimlane",
+                # LODESTAR 2.5 (CONTRACT G34) — appended after them, the same way
+                *(SLACK_HEADERS if slack else ()),
+                *extras_headers(doc.extra_fields),
             ),
             rows,
         ),
         Table(
             "Change log",
-            ("Unique ID", "Swimlane", "Item", "Status", "Change", "Prior row", "Current row"),
+            ("Unique ID", "Swimlane", "Item", "Status", "Change", *row_heads),
             log_rows,
         ),
         Table(
@@ -2416,7 +2569,11 @@ def compare_tableset(
         Table(
             "Notes",
             ("Note",),
-            tuple((n,) for n in (*extra_notes, *doc.notes, *windowed)) or (("none",),),
+            tuple(
+                (n,)
+                for n in (*extra_notes, *doc.notes, *filter(None, [slack_day_note(doc)]), *windowed)
+            )
+            or (("none",),),
         ),
         Table(
             "How each list was read",
