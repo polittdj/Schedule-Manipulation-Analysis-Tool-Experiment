@@ -10,9 +10,10 @@ drawer — and nothing else of the schedule with it:
   change the difference of the two SHOWN values; plain floats in Excel and an EMPTY cell where a
   value is missing; in the drawer an em dash, and the change always signed (``+``, U+2212,
   ``+0.00``). Missing across two day lengths, with a note naming both;
-* each selected field: a "Prior <label>" / "Current <label>" pair per field the CURRENT slot
-  selects, the prior's value only where the prior selects the same field KEY; one "<label>" column
-  per field on a Timeline;
+* each selected field, in the order the CURRENT slot selects them: a "Prior <label>" /
+  "Current <label>" pair per field, the prior's value only where the prior selects the same field
+  KEY; one "<label>" column per field on a Timeline; where a task holds no value, an EMPTY cell in
+  Excel and an em dash in the drawer;
 * no row column for a schedule (it has no sheet the operator saw), the Unique ID kept; an Excel
   list keeps every column it had;
 * a complete column answers from the stored percent, as the slide's check does.
@@ -149,17 +150,32 @@ def _calendar(blocks: tuple[tuple[str, str], ...]) -> str:
     return f"<Calendar><UID>1</UID><Name>Standard</Name><WeekDays>{week}</WeekDays></Calendar>"
 
 
-_DEFS = "".join(
-    f"<ExtendedAttribute><FieldID>{fid}</FieldID><FieldName>{raw}</FieldName>"
-    f"<Alias>{alias}</Alias></ExtendedAttribute>"
-    for fid, raw, alias in (
-        (TEXT1, "Text1", "Swimlane"),
-        (TEXT2, "Text2", "Phase"),
-        (TEXT3, "Text2", "Phase"),  # the crafted twin: another field, the same name
-        (TEXT4, "Text4", "Owner"),
-        (FLAG1, "Flag1", "One Pager"),
+def _defs(*fields: tuple[int, str, str]) -> str:
+    """The file's field definitions, one ``(field ID, field name, alias)`` each."""
+    return "".join(
+        f"<ExtendedAttribute><FieldID>{fid}</FieldID><FieldName>{raw}</FieldName>"
+        f"<Alias>{alias}</Alias></ExtendedAttribute>"
+        for fid, raw, alias in fields
     )
+
+
+_DEFS = _defs(
+    (TEXT1, "Text1", "Swimlane"),
+    (TEXT2, "Text2", "Phase"),
+    (TEXT3, "Text2", "Phase"),  # the crafted twin: another field, the same name
+    (TEXT4, "Text4", "Owner"),
+    (FLAG1, "Flag1", "One Pager"),
 )
+#: The same five fields with Text3 under a name of its own: where a test pins the ORDER of the
+#: extras' columns, the headers themselves must tell the two fields apart.
+APART = _defs(
+    (TEXT1, "Text1", "Swimlane"),
+    (TEXT2, "Text2", "Phase"),
+    (TEXT3, "Text3", "Stage"),
+    (TEXT4, "Text4", "Owner"),
+    (FLAG1, "Flag1", "One Pager"),
+)
+PHASE_LABEL, STAGE_LABEL = "Phase (Text2)", "Stage (Text3)"
 
 
 def _ext(field_id: int, stored: str) -> str:
@@ -185,9 +201,11 @@ def _task(
     name: str | None = None,
     lane: str = "Lane A",
     tag: str = "",
+    stores: tuple[int, ...] = (TEXT2, TEXT3),
 ) -> str:
     """One flagged task in ``lane`` from ``day`` to ``last`` (the same day by default), Finish-to-
-    Start after ``after``; its Phase / Stage values ``P<uid><tag>`` / ``S<uid><tag>`` and an
+    Start after ``after``; its Phase / Stage values ``P<uid><tag>`` / ``S<uid><tag>`` — of the
+    fields in ``stores``, both by default: a task stores NO value for any other — and an
     UNSELECTED Owner value on every task."""
     parts = [
         f"<UID>{uid}</UID><Name>{f'Activity {uid}' if name is None else name}</Name>",
@@ -198,7 +216,8 @@ def _task(
     if lane:
         parts.append(_ext(TEXT1, lane))
     parts.append(_ext(FLAG1, "1"))
-    parts.append(_ext(TEXT2, f"P{uid}{tag}") + _ext(TEXT3, f"S{uid}{tag}"))
+    values = {TEXT2: f"P{uid}{tag}", TEXT3: f"S{uid}{tag}"}
+    parts += [_ext(field, values[field]) for field in stores]
     parts.append(_ext(TEXT4, UNSELECTED))
     if after is not None:
         parts.append(
@@ -208,10 +227,10 @@ def _task(
     return f"<Task>{''.join(parts)}</Task>"
 
 
-def _mspdi(tasks: str, blocks: tuple[tuple[str, str], ...] = EIGHT) -> bytes:
+def _mspdi(tasks: str, blocks: tuple[tuple[str, str], ...] = EIGHT, defs: str = _DEFS) -> bytes:
     return (
         f'<?xml version="1.0" encoding="UTF-8"?><Project {NS}><StartDate>{_at(2)}</StartDate>'
-        f"<CalendarUID>1</CalendarUID><ExtendedAttributes>{_DEFS}</ExtendedAttributes>"
+        f"<CalendarUID>1</CalendarUID><ExtendedAttributes>{defs}</ExtendedAttributes>"
         f"<Calendars>{_calendar(blocks)}</Calendars><Tasks>{tasks}</Tasks></Project>"
     ).encode()
 
@@ -290,6 +309,34 @@ def _table(ts: TableSet, head: str) -> Table:
 def _by_uid(table: Table) -> dict[str, dict[str, Any]]:
     col = table.headers.index("Unique ID")
     return {str(r[col]): dict(zip(table.headers, r, strict=True)) for r in table.rows}
+
+
+def _column(index: int) -> str:
+    """A sheet's letters for the 0-based column ``index`` (A … Z, AA, …)."""
+    letters = ""
+    index += 1
+    while index:
+        index, rem = divmod(index - 1, 26)
+        letters = chr(ord("A") + rem) + letters
+    return letters
+
+
+def _sheet_cells(ts: TableSet, heads: tuple[str, ...]) -> dict[str, tuple[str | None, ...]]:
+    """What the sheet ``render_xlsx`` writes for ``ts``'s first table holds under ``heads``, by
+    Unique ID: each cell's text (``""`` for an empty one), or ``None`` where the sheet holds NO
+    cell — no ``<c>`` element — at all."""
+    table = _first(ts)
+    with zipfile.ZipFile(io.BytesIO(render_xlsx(ts))) as z:
+        sheet = z.read("xl/worksheets/sheet1.xml").decode()
+    # every <c> element, self-closing or not; then the content of each that has one
+    cells = dict.fromkeys(re.findall(r'<c r="([A-Z]+[0-9]+)"', sheet), "")
+    cells.update(re.findall(r'<c r="([A-Z]+[0-9]+)"[^>/]*>(.*?)</c>', sheet, re.S))
+    uid = table.headers.index("Unique ID")
+    out: dict[str, tuple[str | None, ...]] = {}
+    for at, row in enumerate(table.rows, start=2):
+        held = [cells.get(f"{_column(table.headers.index(h))}{at}") for h in heads]
+        out[str(row[uid])] = tuple(None if cell is None else _text(cell) for cell in held)
+    return out
 
 
 def _compare(prior: op.OnePagerDoc, current: op.OnePagerDoc) -> TableSet:
@@ -386,13 +433,15 @@ def test_the_three_slack_columns_follow_the_existing_ones_and_name_their_unit() 
 
 
 def test_on_the_ssi_pair_each_slack_cell_is_the_replicas_and_each_change_its_difference() -> None:
-    """Law 2 on the committed SSI pair (every task drawn, target 152): each slack cell of the
-    Excel tableset is stage A's ``SlackTable.days`` for its row's Unique ID, as a float (a zero
-    ``0.0``, never ``-0.0``), and each change cell the difference of the two replica values —
-    subtracted HERE — so prior + change = current; the DATA drawer shows the same figures to two
-    decimals, and on every row its prior plus its change IS its current, as written.
+    """Law 2 on the committed SSI pair (every task drawn but the project summary, Unique ID 0,
+    which ``select()`` leaves out — ruling 13; target 152): each slack cell of the Excel tableset
+    is stage A's ``SlackTable.days`` for its row's Unique ID, as a float (a zero ``0.0``, never
+    ``-0.0``), and each change cell the difference of the two replica values — subtracted HERE —
+    so prior + change = current; the DATA drawer shows the same figures to two decimals, and on
+    every row its prior plus its change IS its current, as written.
 
-    Seen red: on the tree before this sub-stage there is no slack cell to read (KeyError)."""
+    Seen red: on the tree before this sub-stage there is no slack cell to read (KeyError). Its
+    count was 2126 rows before stage G51 left task 0 out: that tree is red here."""
     prior, current, before, after = _ssi()
     table = _first(_compare(prior, current))
     valued = changed = 0
@@ -407,7 +456,8 @@ def test_on_the_ssi_pair_each_slack_cell_is_the_replicas_and_each_change_its_dif
                 assert math.copysign(1.0, cell) > 0, uid
         valued += now is not None
         changed += want is not None and want != 0
-    assert (len(table.rows), valued, changed) == (2126, 783, 731)
+    assert (len(table.rows), valued, changed) == (2125, 783, 731)
+    assert "0" not in _by_uid(table)  # the project summary (ruling 13): no compared row
     _caption, head, rows = _compare_drawer(prior, current)["Compared rows"]
     seen = 0
     for uid, cells in _drawn_by_uid(head, rows).items():
@@ -435,7 +485,8 @@ def test_the_comparison_as_plain_data_dumps_whole_with_each_slack_a_float() -> N
     prior, current, before, after = _ssi()
     whole = json.dumps(oc.compare_json(oc.compare_onepager_docs(prior, current)))
     rows = json.loads(whole)["rows"]
-    assert len(rows) == 2126
+    # every task but the project summary, Unique ID 0 (ruling 13: 2126 before stage G51)
+    assert len(rows) == 2125 and "0" not in {row["uid"] for row in rows}
     for row in rows:
         uid = int(row["uid"])
         was, now = _shown(before.days(uid)), _shown(after.days(uid))
@@ -772,6 +823,127 @@ def test_each_selected_field_is_a_prior_and_current_pair_matched_by_key() -> Non
         shown.append(main[start : main.index("</table></div>", start)])
     for text in shown:
         assert UNSELECTED not in text and LEFT_OUT not in text
+
+
+#: the tasks of :func:`_extras_pair` that store both selected fields
+BOTH = ("1", "2", "3", "4")
+#: a Timeline's columns for the fields the CURRENT slot of :func:`_extras_pair` selects ...
+ONE = (STAGE_LABEL, PHASE_LABEL)
+#: ... and a Compare table's
+PAIRS = (
+    f"Prior {STAGE_LABEL}",
+    f"Current {STAGE_LABEL}",
+    f"Prior {PHASE_LABEL}",
+    f"Current {PHASE_LABEL}",
+)
+
+
+def _extras_pair() -> tuple[op.OnePagerDoc, op.OnePagerDoc]:
+    """Two schedules whose fields each have a name of their own (``APART``), target 4. The
+    CURRENT slot selects Stage THEN Phase — not the fields' key order, in which Text2 comes
+    first — and the prior Phase then Stage. 1-4 are ``_chain``'s and store both fields (the
+    prior's values tagged ``p``); 5 stores NEITHER; 6 stores Phase alone — on both sides, in a
+    lane of their own, linked to nothing."""
+
+    def tasks(second: int, tag: str) -> str:
+        return (
+            _chain_tasks(second, tag=tag)
+            + _task(5, 2, lane="Lane B", tag=tag, stores=())
+            + _task(6, 3, lane="Lane B", tag=tag, stores=(TEXT2,))
+        )
+
+    return _pair(
+        _mspdi(tasks(3, "p"), defs=APART),
+        _mspdi(tasks(4, ""), defs=APART),
+        4,
+        prior_extras=(PHASE, STAGE),
+        current_extras=(STAGE, PHASE),
+    )
+
+
+def test_the_extras_keep_the_current_slots_selection_order_not_the_key_order() -> None:
+    """The CURRENT slot selects Stage THEN Phase, the reverse of the fields' key order, and every
+    table keeps the selection's order, headers and cells alike: one column per field after the
+    Unique ID in the Timeline tableset and the Timeline drawer, a "Prior" / "Current" pair per
+    field after the slack columns in the Compare tableset and the Compare drawer — whatever order
+    the prior selects them in. 1-4 store both fields, so each column's values name its field.
+
+    Seen red: under a mutant that sorts the fields by key in all four tables (the fixtures above
+    select in key order, under one label, so they cannot tell), and under each of its six sites
+    alone — a table's headers or its cells."""
+    p, c = _extras_pair()
+    assert c.extra_fields == ((STAGE, STAGE_LABEL), (PHASE, PHASE_LABEL))
+    assert p.extra_fields == ((PHASE, PHASE_LABEL), (STAGE, STAGE_LABEL))
+    one = {u: (f"S{u}", f"P{u}") for u in BOTH}
+    timeline = _first(op.onepager_tableset(c))
+    assert timeline.headers[-3:] == ("Unique ID", *ONE)
+    tail = {str(r[-3]): tuple(r[-2:]) for r in timeline.rows}
+    assert {u: tail[u] for u in BOTH} == one
+    _caption, head, rows = _timeline_drawer(c)["Parsed rows"]
+    assert tuple(head[-2:]) == ONE
+    drawn = {r[head.index("Unique ID")]: tuple(r[-2:]) for r in rows}
+    assert {u: drawn[u] for u in BOTH} == one
+    pairs = {u: (f"S{u}p", f"S{u}", f"P{u}p", f"P{u}") for u in BOTH}
+    compared = _first(_compare(p, c))
+    assert compared.headers[-7:] == (*SLACK, *PAIRS)
+    tail = {str(r[compared.headers.index("Unique ID")]): tuple(r[-4:]) for r in compared.rows}
+    assert {u: tail[u] for u in BOTH} == pairs
+    _caption, head, rows = _compare_drawer(p, c)["Compared rows"]
+    assert tuple(head[-7:]) == (*SLACK, *PAIRS)
+    drawn = {r[head.index("Unique ID")]: tuple(r[-4:]) for r in rows}
+    assert {u: drawn[u] for u in BOTH} == pairs
+
+
+def test_a_field_a_task_stores_no_value_for_is_an_empty_excel_cell() -> None:
+    """5 stores neither selected field and 6 no Stage: where a task holds no value the sheet holds
+    NO cell — no ``<c>`` element, never an empty text cell (G34) — and the table ``None``, in the
+    Timeline and the Compare tablesets and in the workbooks the export actions write from them;
+    the prior's side too (it selects both fields, and its 5 and 6 hold no more). A value a task
+    holds is written in its column, each column found by its header.
+
+    Seen red: under a mutant that writes a missing value as an empty string in both tablesets
+    (every task of the fixtures above stores every field, so they cannot tell), and under each
+    of its two sites alone."""
+    p, c = _extras_pair()
+    st = LodestarState()
+    st.onepager, st.onepager_prior, st.onepager_current = c, p, c
+    one = {u: (f"S{u}", f"P{u}") for u in BOTH} | {"5": (None, None), "6": (None, "P6")}
+    pairs = {u: (f"S{u}p", f"S{u}", f"P{u}p", f"P{u}") for u in BOTH} | {
+        "5": (None, None, None, None),
+        "6": (None, None, "P6p", "P6"),
+    }
+    for name, ts, heads, want in (
+        ("the Timeline tableset", op.onepager_tableset(c), ONE, one),
+        ("the Timeline workbook", act.onepager_workbook(st, TODAY), ONE, one),
+        ("the Compare tableset", _compare(p, c), PAIRS, pairs),
+        ("the Compare workbook", act.compare_workbook(st, TODAY, TODAY, "L"), PAIRS, pairs),
+    ):
+        assert not isinstance(ts, str), (name, ts)
+        assert _sheet_cells(ts, heads) == want, name
+        cells = _by_uid(_first(ts))
+        assert {u: tuple(v[h] for h in heads) for u, v in cells.items()} == want, name
+
+
+def test_a_field_a_task_stores_no_value_for_is_an_em_dash_in_the_drawers() -> None:
+    """5 stores neither selected field and 6 no Stage: where a task holds no value LODESTAR's DATA
+    drawer shows an em dash — never a blank cell — in the Timeline drawer's column and on both
+    sides of the Compare drawer's pair (the prior selects both fields, and its 5 and 6 hold no
+    more); a value a task holds stands in its column, each column found by its header.
+
+    Seen red: under a mutant that leaves a missing value blank in both drawers (every task of the
+    fixtures above stores every field, so they cannot tell), and under each of its two sites
+    alone."""
+    p, c = _extras_pair()
+    _caption, head, rows = _timeline_drawer(c)["Parsed rows"]
+    drawn = _drawn_by_uid(head, rows)
+    assert {u: tuple(v[h] for h in ONE) for u, v in drawn.items()} == {
+        u: (f"S{u}", f"P{u}") for u in BOTH
+    } | {"5": (DASH, DASH), "6": (DASH, "P6")}
+    _caption, head, rows = _compare_drawer(p, c)["Compared rows"]
+    drawn = _drawn_by_uid(head, rows)
+    assert {u: tuple(v[h] for h in PAIRS) for u, v in drawn.items()} == {
+        u: (f"S{u}p", f"S{u}", f"P{u}p", f"P{u}") for u in BOTH
+    } | {"5": (DASH,) * 4, "6": (DASH, DASH, "P6p", "P6")}
 
 
 # --- the row column and the complete column ------------------------------------------------------
