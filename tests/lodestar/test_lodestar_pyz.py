@@ -10,7 +10,7 @@ their own that I can share with others", citing "David Politte" and "david.j.pol
   names the rebuild command and the members that differ; ``build()`` is deterministic, and blind
   to where the sources sit and to their mtime and mode.
 * **Contents** — the member list is exactly ``members()`` (sorted, no directory entries, fixed
-  stored headers) AND exactly the 57 names typed here (LODESTAR 2.4; an oracle the builder
+  stored headers) AND exactly the 57 names typed here (LODESTAR 2.5; an oracle the builder
   cannot move — no ``docx.py``), and every member is its source file's bytes as committed (a CRLF
   checkout's text read as LF); a CRLF copy of every member source builds the identical
   archive (LS-08); every import in every member — a lazy one inside a function, and a dynamic
@@ -499,7 +499,7 @@ def test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim(
 #: and the carriers that read it back: ``onepager_risks``, ``session_payload``, ``pdf`` /
 #: ``pdf_read``, ``pptx_read``), and ADR-0545 (54, re-derived 2026-11-30: ``onepager_metrics``,
 #: the committed advance tables both layouts now size every string from — ``onepager.py``
-#: imports it, so an archive without it does not start), and LODESTAR 2.4 (57, re-derived
+#: imports it, so an archive without it does not start), and LODESTAR 2.5 (57, re-derived
 #: 2026-12-02 — the schedule core, three std-lib modules: ``schedule_read`` the MSPDI reader,
 #: ``schedule_slack`` the driving-slack replica that reads its ``Schedule``, and
 #: ``lodestar/mpp_bridge`` the bridge to the vendored Java converter, which imports the
@@ -581,11 +581,11 @@ def _member_list_problem(names: list[str]) -> str | None:
     return f"archive members: extra {extra}, missing {missing}, a Word writer {docx}"
 
 
-def test_the_archive_holds_exactly_57_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_4_name(
+def test_the_archive_holds_exactly_57_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5_name(
     tool: ModuleType,
 ) -> None:
     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
-    # 54 -> 57, re-derived on purpose (LODESTAR 2.4, 2026-12-02): ``schedule_read``,
+    # 54 -> 57, re-derived on purpose (LODESTAR 2.5, 2026-12-02): ``schedule_read``,
     # ``schedule_slack`` and ``lodestar/mpp_bridge`` joined — three TEXT members, so
     # ``BINARY_MEMBERS`` stands at twelve
     assert len(MEMBERS) == 57

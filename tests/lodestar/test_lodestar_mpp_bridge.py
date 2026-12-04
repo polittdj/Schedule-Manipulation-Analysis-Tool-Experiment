@@ -16,11 +16,15 @@ layout), the committed converter class file (the Java it needs), and the committ
 of ``Project5.mpp`` (what a real conversion must say). A real JVM is a fourth: it is asked
 whether every class name a message may carry is a Throwable it can load.
 
-LODESTAR 2.4's attack added three groups, each first seen red on the module before its fix: no
+LODESTAR 2.5's attack added three groups, each first seen red on the module before its fix: no
 folder above LODESTAR is searched and nobody else's program is run; no word of the JVM's stderr
 reaches a message; and a LODESTAR stopped mid-conversion — LODESTAR's REAL ``main()`` in a child
 process, the conversion in the server's own request thread — leaves no folder and no converter,
 while one killed outright leaves its folder only until the next start or conversion sweeps it.
+
+R10 (the product's ADR-0553, counted here beside it) added a fourth, seen red the same way: a
+RELATIVE path — in a setting, or the one LODESTAR itself was started by — is never an uncaught
+error when the working folder it would be read from is gone; it is refused, or passed over, by name.
 """
 
 from __future__ import annotations
@@ -48,7 +52,8 @@ import threading
 import time
 import types
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
@@ -446,7 +451,7 @@ def test_the_converter_is_looked_for_in_the_documented_order(
 ) -> None:
     """The two pins, the two folders beside LODESTAR.pyz, the repository checkout it sits in,
     then Polaris²'s three install folders as its installers name them — in that order, and
-    nowhere else (LODESTAR 2.4: no folder above LODESTAR is searched any more)."""
+    nowhere else (LODESTAR 2.5: no folder above LODESTAR is searched any more)."""
     root = machine.as_checkout(monkeypatch)  # <root>/lodestar/LODESTAR.pyz in a checkout
     java = machine.java(root / "pinned java" / "bin" / "java")
     monkeypatch.setenv("LODESTAR_JAVA", str(java))
@@ -1429,7 +1434,7 @@ def test_a_pinned_java_that_cannot_be_used_is_refused_by_name_never_passed_over(
     monkeypatch: pytest.MonkeyPatch,
     spy: Spy,
 ) -> None:
-    """A pin names THE Java to use (LODESTAR 2.4, the lead's ruling on the stage-A flag): one that
+    """A pin names THE Java to use (LODESTAR 2.5, the lead's ruling on the stage-A flag): one that
     is too old or will not say its version is refused by name — a usable Java elsewhere is not
     quietly used in its place, and nothing but the pin is asked."""
     home = machine.mpxj(machine.app / "mpxj")
@@ -1645,6 +1650,273 @@ def test_every_reason_tells_the_operator_both_ways_forward(
         assert "\n" not in reason and "http" not in reason
 
 
+# ── a relative path, and no working folder left to read it from (R10) ────────────────────────
+
+#: What every R10 sentence says after naming the setting — the cause in the system's own words
+#: for a folder that is not there, then the ONE thing to do, and the one that works (a JVM does
+#: not answer from a folder that is gone — measured, OpenJDK 21; nor does the fake java: the two
+#: controls below).
+_NO_FOLDER = (
+    ", which is read from the folder LODESTAR was started in, and that folder cannot be read "
+    f"({os.strerror(errno.ENOENT)}) — start LODESTAR again from a folder that exists"
+)
+_XML_WAY = (
+    "Or load the schedule with none of this: in MS Project choose File > Save As > XML Format "
+    "and load that .xml file, which needs nothing but Python."
+)
+
+
+@contextmanager
+def _working_folder_gone(box: Machine) -> Iterator[None]:
+    """The process's working folder DELETED under it — as when the folder LODESTAR was started
+    in is removed while it runs: ``os.getcwd()`` fails, and with it every reading of a relative
+    path. A folder of this test's own beside the machine's ``cwd`` (which :meth:`Machine.left`
+    goes on looking at), so that ``../x`` names the same place from either. A live working
+    folder is back when the block ends, HOWEVER it ends: no later test inherits a dead one."""
+    folder = box.root / "started here"
+    folder.mkdir()
+    os.chdir(folder)
+    try:
+        folder.rmdir()
+        with pytest.raises(FileNotFoundError):
+            os.getcwd()  # the premise, seen: this process has no working folder now
+        yield
+    finally:
+        os.chdir(box.cwd)
+
+
+def _one_line_both_ways_and_no_more_of_a_path(reason: str, box: Machine) -> None:
+    """What every reason owes the operator — one line that ends with the way that needs none of
+    this — and Law 1's part: of a path, an R10 sentence carries the setting AS IT WAS WRITTEN and
+    nothing of this machine's folders (less than the refusals beside it, which name the place)."""
+    assert reason.endswith(_XML_WAY) and "\n" not in reason and "http" not in reason
+    assert str(box.root) not in reason
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize("pin", ["LODESTAR_MPXJ", "SF_MPXJ_HOME"])
+def test_a_relative_converter_pin_is_refused_by_name_when_the_working_folder_is_gone(
+    pin: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """R10 (the product's ADR-0553; measured here: ``os.path.abspath`` of the pin raised
+    ``FileNotFoundError`` out of ``capability()``, which "never raises"). A pin is the answer or
+    a refusal: the converter beside LODESTAR is not taken in its place, the path the kernel could
+    still follow (``..`` of a deleted folder) is not followed unjudged, and nothing is run. With
+    a folder that exists the same setting is made absolute and used — before, and again after."""
+    machine.ready(monkeypatch)  # a usable converter beside LODESTAR, and a Java
+    pinned = machine.mpxj(machine.root / "conv")
+    written = os.path.join(os.pardir, "conv")
+    monkeypatch.setenv(pin, written)
+    assert mpp_bridge.capability().mpxj == pinned
+    spy.calls.clear()
+    with _working_folder_gone(machine):
+        cap = mpp_bridge.capability()
+        assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
+        assert cap.reason.startswith(
+            f"The .mpp converter was not looked for: {pin} is set to a relative path ({written})"
+            f"{_NO_FOLDER}. Keep the whole mpxj folder (classes and lib) beside LODESTAR.pyz, "
+        )
+        _one_line_both_ways_and_no_more_of_a_path(cap.reason, machine)
+        with pytest.raises(BridgeError) as refused:
+            mpp_bridge.convert(MPP, NAME)
+        assert str(refused.value) == cap.reason
+        assert spy.calls == []  # the converter comes BEFORE java: nothing was even asked
+    assert machine.left() == []
+    assert mpp_bridge.capability().mpxj == pinned  # nothing is remembered
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize("pin", ["LODESTAR_JAVA", "SF_JAVA"])
+@pytest.mark.parametrize(
+    "written",
+    [
+        pytest.param(os.path.join(os.pardir, "jdk-21", "bin", "java"), id="the-program"),
+        pytest.param(os.path.join(os.pardir, "jdk-21"), id="the-java-folder"),
+    ],
+)
+def test_a_relative_java_pin_is_refused_by_name_when_the_working_folder_is_gone(
+    pin: str, written: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The Java pins, in both forms a pin may take. G15 holds here too: the pin is THE Java — the
+    usable one on PATH is not asked in its place, and the pin itself, which cannot be judged, is
+    not run."""
+    home = machine.mpxj(machine.app / "mpxj")
+    java = machine.java(machine.root / "jdk-21" / "bin" / "java")
+    elsewhere = machine.java(machine.root / "on path" / "java")
+    monkeypatch.setenv("PATH", str(machine.root / "on path"))
+    monkeypatch.setenv(pin, written)
+    assert mpp_bridge.capability().java == str(java)
+    spy.calls.clear()
+    with _working_folder_gone(machine):
+        cap = mpp_bridge.capability()
+        assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+        assert cap.reason.startswith(
+            f"{pin} is set to a relative path ({written}){_NO_FOLDER}; the .mpp converter needs "
+            "Java 17 or newer. Correct or remove that setting. "
+        )
+        _one_line_both_ways_and_no_more_of_a_path(cap.reason, machine)
+        with pytest.raises(BridgeError) as refused:
+            mpp_bridge.convert(MPP, NAME)
+        assert str(refused.value) == cap.reason
+        assert spy.calls == []
+    assert calls(elsewhere) == [] and conversions(java) == [] and machine.left() == []
+    assert mpp_bridge.capability().java == str(java)
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize("setting", ["JAVA_HOME", "PATH", "LOCALAPPDATA"])
+def test_a_relative_unpinned_java_is_passed_over_and_named_when_the_working_folder_is_gone(
+    setting: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The three settings that are no pin (each raised ``FileNotFoundError`` too: ``JAVA_HOME``
+    whatever it held, ``PATH`` and ``LOCALAPPDATA`` through ``..``, which the kernel still
+    follows out of a deleted folder). An unpinned Java that cannot be used is passed over and
+    named when no later one qualifies (G16): so the next Java in the order IS asked — it cannot
+    answer from a folder that is gone either, like a real JVM — and the sentence names the first
+    place in the order, the setting that could not be read."""
+    home = machine.mpxj(machine.app / "mpxj")
+    root = machine.root
+    if setting == "JAVA_HOME":
+        java = machine.java(root / "jdk-21" / "bin" / "java")
+        written = os.path.join(os.pardir, "jdk-21")
+        named = f"JAVA_HOME is set to a relative path ({written})"
+    elif setting == "PATH":
+        java = machine.java(root / "on path" / "java")
+        written = os.path.join(os.pardir, "on path")
+        named = f"PATH holds a relative folder ({written})"
+    else:
+        java = machine.java(root / "Local" / "Programs" / "Java" / "jdk-25" / "bin" / "java.exe")
+        written = os.path.join(os.pardir, "Local")
+        named = f"LOCALAPPDATA is set to a relative path ({written})"
+    monkeypatch.setenv(setting, written)
+    assert mpp_bridge.capability().java == str(java)  # a folder that exists: found, as ever
+    later = machine.java(root / "Program Files" / "Java" / "jdk-21" / "bin" / "java.exe")
+    spy.calls.clear()
+    with _working_folder_gone(machine):
+        cap = mpp_bridge.capability()
+        assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+        assert cap.reason.startswith(
+            f"{named}{_NO_FOLDER}; the .mpp converter needs Java 17 or newer. Install Java 17 "
+            "or newer, "
+        )
+        _one_line_both_ways_and_no_more_of_a_path(cap.reason, machine)
+        assert spy.asked() == [str(later)]  # passed over, not the answer: the next one was asked
+        with pytest.raises(BridgeError) as refused:
+            mpp_bridge.convert(MPP, NAME)
+        assert str(refused.value) == cap.reason
+    assert conversions(later) == [] and machine.left() == []
+    assert mpp_bridge.capability().java == str(java)
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize(
+    ("converter_pin", "java_pin"),
+    [
+        pytest.param("LODESTAR_MPXJ", "LODESTAR_JAVA", id="lodestar-pins"),
+        pytest.param("SF_MPXJ_HOME", "SF_JAVA", id="product-pins"),
+    ],
+)
+def test_full_path_pins_are_read_as_before_when_the_working_folder_is_gone(
+    converter_pin: str,
+    java_pin: str,
+    machine: Machine,
+    monkeypatch: pytest.MonkeyPatch,
+    spy: Spy,
+) -> None:
+    """The control: R10's sentences are for a RELATIVE path only. Measured before the fix, and
+    unchanged by it: with full paths the pinned converter is found and judged, and the pinned
+    Java is found, judged and ASKED — and answers nothing, because a JVM does not start from a
+    folder that is gone (OpenJDK 21: "Could not determine current working directory", exit 1;
+    the fake java reads its working folder first too, seen below). So the sentence is the one
+    for a Java that printed no version, as it was — not one of R10's."""
+    machine.mpxj(machine.app / "mpxj")  # beside LODESTAR: the pin is the one found
+    conv = machine.mpxj(machine.root / "conv")
+    java = machine.java(machine.root / "jdk-21" / "bin" / "java")
+    monkeypatch.setenv(converter_pin, str(conv))
+    monkeypatch.setenv(java_pin, str(java))
+    with _working_folder_gone(machine):
+        cap = mpp_bridge.capability()
+        assert (cap.available, cap.java, cap.mpxj) == (False, None, conv)
+        assert spy.asked() == [str(java)]
+        (answer,) = spy.answers
+        assert answer.returncode != 0 and b"FileNotFoundError" in answer.stderr
+        assert cap.reason.startswith(
+            f"{java_pin} points to {java}, but its version could not be read (it printed no "
+            "version); the .mpp converter needs Java 17 or newer. Correct or remove that "
+            "setting. "
+        )
+        with pytest.raises(BridgeError) as refused:
+            mpp_bridge.convert(MPP, NAME)
+        assert str(refused.value) == cap.reason
+    assert conversions(java) == [] and machine.left() == []
+    assert mpp_bridge.capability() == Capability(True, str(java), conv, "")
+
+
+@fake_jvm
+@posix_only
+def test_full_path_unpinned_settings_are_read_as_before_when_the_working_folder_is_gone(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The control for the three settings that are no pin: each holds a full path, so each is
+    read, and every Java found is asked in the documented order, as before — none answers from
+    a folder that is gone, and the sentence names the first one found, as it did."""
+    home = machine.mpxj(machine.app / "mpxj")
+    root = machine.root
+    first = machine.java(root / "jdk-21" / "bin" / "java")
+    second = machine.java(root / "on path" / "java")
+    third = machine.java(root / "Local" / "Programs" / "Java" / "jdk-25" / "bin" / "java.exe")
+    monkeypatch.setenv("JAVA_HOME", str(root / "jdk-21"))
+    monkeypatch.setenv("PATH", str(root / "on path"))
+    monkeypatch.setenv("LOCALAPPDATA", str(root / "Local"))
+    with _working_folder_gone(machine):
+        cap = mpp_bridge.capability()
+        assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+        assert spy.asked() == [str(first), str(second), str(third)]
+        assert cap.reason.startswith(
+            f"Java was found at {first}, but its version could not be read (it printed no "
+            "version); the .mpp converter needs Java 17 or newer. "
+        )
+    assert machine.left() == []
+    assert mpp_bridge.capability() == Capability(True, str(first), home, "")
+
+
+@fake_jvm
+def test_where_lodestar_is_cannot_be_told_nothing_beside_it_is_looked_for_and_it_says_so(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """The state the archive test near the end of this file reaches for real — a LODESTAR
+    started by a relative path from a folder already gone cannot make its own place absolute —
+    stood in for here: ``_HERE`` is ``None``. Then no folder beside LODESTAR is a place (not its
+    ``mpxj``, not a checkout's, not a ``jre``), nothing is run, and the reason says which folder
+    is missing and what to do — whatever the settings hold, for a JVM does not start there
+    either (measured, OpenJDK 21)."""
+    java, beside = machine.ready(monkeypatch)
+    assert mpp_bridge.capability() == Capability(True, str(java), beside, "")
+    spy.calls.clear()
+    monkeypatch.setattr(mpp_bridge, "_HERE", None)
+    assert mpp_bridge._archive_dir() is None and mpp_bridge._checkout() is None
+    places = mpp_bridge._converter_places()
+    assert places == [folder / "tools" / "mpxj" for folder in mpp_bridge._install_roots()]
+    assert not any(machine.app in place.parents for place in places)
+    monkeypatch.setattr(mpp_bridge, "_HERE_UNREAD", os.strerror(errno.ENOENT))
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
+    assert cap.reason == (
+        "The .mpp converter was not looked for: LODESTAR was started by a relative path from a "
+        f"folder that cannot be read ({os.strerror(errno.ENOENT)}), so it cannot tell which "
+        f"folder it is in — start LODESTAR again from a folder that exists. {_XML_WAY}"
+    )
+    _one_line_both_ways_and_no_more_of_a_path(cap.reason, machine)
+    with pytest.raises(BridgeError) as refused:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(refused.value) == cap.reason
+    assert spy.calls == [] and machine.left() == []
+
+
 # ── one conversion ───────────────────────────────────────────────────────────────────────────
 
 
@@ -1673,7 +1945,7 @@ def test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators
     assert seen["input_sha256"] == hashlib.sha256(MPP).hexdigest()
     ((argv, kwargs),) = spy.converted()
     assert argv == seen["argv"]
-    # the whole start: no shell, nothing inherited — a Popen (LODESTAR 2.4), so that stop() can
+    # the whole start: no shell, nothing inherited — a Popen (LODESTAR 2.5), so that stop() can
     # end it from another thread; subprocess.run's own pipes, and its timeout on the one wait.
     # AV-08: at the head of a process group of its own (POSIX: a new session; Windows: a new
     # process group), so that a kill reaches every process it starts, a wrapper's JVM included
@@ -1739,7 +2011,7 @@ def test_a_converter_that_hangs_is_stopped_and_said(
     began = time.monotonic()
     with pytest.raises(BridgeError) as stopped:
         mpp_bridge.convert(MPP, NAME)
-    # stopped AT the timeout: a converter merely waited for would take its own 30 s (LODESTAR 2.4
+    # stopped AT the timeout: a converter merely waited for would take its own 30 s (LODESTAR 2.5
     # starts it with Popen and kills it itself; nothing may wait it out)
     assert time.monotonic() - began < 10
     assert str(stopped.value) == (
@@ -2805,7 +3077,7 @@ def test_no_word_of_the_jvms_stderr_ever_reaches_a_message(
 #: What the REAL converter (MPXJ 16.2.0, OpenJDK 21) printed in the three places a class name is
 #: read from, over 61 failing conversions — five reference ``.mpp`` cut short six ways and
 #: corrupted four, OLE2 noise, a ``.ppt``, a starved heap, a broken class path, a missing input
-#: (LODESTAR 2.4's census, 2026-12-02). Each must be nameable.
+#: (LODESTAR 2.5's census, 2026-12-02). Each must be nameable.
 MEASURED_THROWN = (
     "java.io.FileNotFoundException",
     "java.io.IOException",
@@ -3234,6 +3506,101 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
     found = run()  # a folder copied out: the mpxj beside the archive wins over the one above
     assert (found["mpxj"], found["java"]) == (str(beside), str(own))
     assert bytes.fromhex(found["converted"]) == XML
+    assert machine.left() == []
+
+
+#: A Python that deletes its own working folder and THEN becomes the program named — so that
+#: the program's interpreter begins life in a folder that is already gone.
+_START_IN_A_FOLDER_ALREADY_GONE = (
+    "import os, sys; os.rmdir(os.getcwd()); "
+    'os.execv(sys.executable, [sys.executable, "-I", "-S", *sys.argv[1:]])'
+)
+
+
+@posix_only
+@pytest.mark.parametrize("python", _interpreters(), ids=lambda path: Path(path).name)
+def test_started_by_a_relative_name_from_a_folder_already_gone_lodestar_says_so(
+    python: str, machine: Machine
+) -> None:
+    """R10 where it began for LODESTAR itself (measured: the archive did not START — the
+    module's import raised ``FileNotFoundError`` — where the release before it, 2.4.0, which
+    carries no bridge, does). The real thing, on every interpreter: the module packed into a zip
+    and started from a folder that is already gone. By its FULL name ``__file__`` is absolute
+    and everything is read as before — the ``mpxj`` beside the archive is found, a pin is read.
+    By a RELATIVE name Python keeps the name as given, the module cannot tell which folder it
+    is in, and it says exactly that: it imports, looks beside itself for nothing, converts
+    nothing, and still sweeps."""
+    folder = machine.root / "Desk Top" / "lodestar"
+    folder.mkdir(parents=True)
+    beside = machine.mpxj(folder / "mpxj")
+    with zipfile.ZipFile(folder / "LODESTAR.pyz", "w", zipfile.ZIP_STORED) as archive:
+        for member, source in sorted(_archive_members().items()):
+            archive.writestr(member, source)
+        archive.writestr(
+            "__main__.py",
+            textwrap.dedent(
+                """
+                import json, os, sys
+                from schedule_forensics.lodestar import mpp_bridge
+                out = {"file": mpp_bridge.__file__}
+                try:
+                    out["working_folder"] = os.getcwd()
+                except OSError as gone:
+                    out["working_folder"] = type(gone).__name__
+                cap = mpp_bridge.capability()
+                out.update(java=cap.java, mpxj=str(cap.mpxj), reason=cap.reason)
+                try:
+                    mpp_bridge.convert(bytes.fromhex(sys.argv[1]), "plan.mpp")
+                except mpp_bridge.BridgeError as refused:
+                    out["convert"] = str(refused)
+                out["swept"] = mpp_bridge.sweep()
+                print(json.dumps(out))
+                """
+            ),
+        )
+    no_java = machine.root / "no java here"
+
+    def run(name: str) -> dict[str, Any]:
+        start = machine.root / "started here"
+        start.mkdir()
+        env = {
+            "PATH": str(machine.root / "empty path"),
+            "TMPDIR": str(machine.systmp),
+            "HOME": str(machine.root / "home"),
+            "LODESTAR_JAVA": str(no_java),  # a pin: no Java of the real machine is looked for
+        }
+        done = _REAL_RUN(
+            [python, "-I", "-S", "-c", _START_IN_A_FOLDER_ALREADY_GONE, name, MPP.hex()],
+            cwd=start,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=120,
+            check=False,
+        )
+        assert not start.exists()
+        assert (done.returncode, done.stderr) == (0, b""), done.stderr.decode()
+        result: dict[str, Any] = json.loads(done.stdout)
+        assert result["working_folder"] == "FileNotFoundError"  # the premise, seen in the child
+        return result
+
+    inside = Path("schedule_forensics") / "lodestar" / "mpp_bridge.py"
+    full = run(str(folder / "LODESTAR.pyz"))
+    assert full["file"] == str(folder / "LODESTAR.pyz" / inside)
+    assert (full["mpxj"], full["java"]) == (str(beside), None)
+    assert full["reason"].startswith(f"LODESTAR_JAVA points to {no_java}, which is not a Java")
+    assert full["convert"] == full["reason"] and full["swept"] == []
+
+    relative = os.path.join(os.pardir, "Desk Top", "lodestar", "LODESTAR.pyz")
+    lost = run(relative)
+    assert lost["file"] == os.path.join(relative, inside)  # Python kept the name as given
+    assert (lost["mpxj"], lost["java"]) == ("None", None)
+    assert lost["reason"] == (
+        "The .mpp converter was not looked for: LODESTAR was started by a relative path from a "
+        f"folder that cannot be read ({os.strerror(errno.ENOENT)}), so it cannot tell which "
+        f"folder it is in — start LODESTAR again from a folder that exists. {_XML_WAY}"
+    )
+    assert lost["convert"] == lost["reason"] and lost["swept"] == []
     assert machine.left() == []
 
 

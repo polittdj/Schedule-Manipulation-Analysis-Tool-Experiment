@@ -95,7 +95,7 @@ class _CleanUp:
 def _stop_on_signals(clean_up: _CleanUp | None = None) -> Callable[[], None]:
     """Make each of :data:`_STOP_SIGNALS` raise ``KeyboardInterrupt`` in the main thread — the one
     way out that runs ``main()``'s clean-up — instead of killing LODESTAR where it stands, which
-    left a converter running and the schedule's private folder on disk (measured, LODESTAR 2.4).
+    left a converter running and the schedule's private folder on disk (measured, LODESTAR 2.5).
     A signal already ignored stays ignored (``nohup``; a shell's background job ignores SIGINT),
     and one already handled by someone else stays handled; SIGINT at Python's own default is
     taken. Only the FIRST signal, of any kind, raises: it marks ``clean_up`` as begun — as
