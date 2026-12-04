@@ -444,7 +444,8 @@ those fixed defects in earlier "closed" fixes:
 * **The outage was the second defect; the first was Law 1's, and it was known.** Every fastapi from 0.142.0
   (2026-09-29) lists `opentelemetry-api` in its BASE requirements — 55 of 55 releases since — and `net_guard` forbids it,
   but the guard reads only what `pyproject.toml` declares: `assert_local_only()` PASSED in a venv with it installed. The
-  2026-12-02 handoff had written the remedy ("bound `fastapi<0.142` first") and held it "for its own pull request".
+  2026-12-02 handoff had written the remedy ("bound fastapi first, then let the guard walk the resolved closure") and held it
+  as "its own pull request".
   **The lesson:** a known hole in a Law-1 guard gets its one-line containment the day it is found; only the redesign
   (the guard walking the resolved closure) waits for its own pull request. Two days of waiting cost a red `main`.
 * **Only the leg that served a request saw it.** The `windows` smoke job installs and imports, and was green; the

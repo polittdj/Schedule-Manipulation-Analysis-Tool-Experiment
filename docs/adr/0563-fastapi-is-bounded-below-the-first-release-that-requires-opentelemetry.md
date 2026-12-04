@@ -39,8 +39,8 @@ release since carries it. `opentelemetry-api` is in `net_guard.FORBIDDEN_RUNTIME
 only the requirements `pyproject.toml` declares: in the RED venv, `runtime_requirement_names()` was
 `{fastapi, jinja2, pydantic, python-multipart, uvicorn}` and `assert_local_only()` **passed** with
 `opentelemetry-api` installed. From 2026-09-29 every fresh install carried a forbidden telemetry distribution that
-the guard was built to refuse and could not see (the 2026-12-02 handoff recorded it — "bound `fastapi<0.142` first,
-then let the guard walk the resolved closure" — and held it back for its own pull request).
+the guard was built to refuse and could not see (the 2026-12-02 handoff recorded it — "bound fastapi first, then let the
+guard walk the resolved closure (its own pull request)" — and nothing was bounded until today).
 
 ## Decision
 
@@ -92,14 +92,21 @@ One premise of the inherited comments fell (decision 3): bounding fastapi was be
   0.141.1 and no `opentelemetry*`, `GET /` and `/static/app.js` answered 200, stop, uninstall OK.
 - **`pip-audit`** over a fresh `.[dev]` venv of the bounded tree (what CI's `test` job runs): exit 0, "No known
   vulnerabilities found".
-- **Suites** — recorded in the handoff and the session log with their counts, in two environments: the fresh bounded
-  `.[dev]` venv (fastapi 0.141.1, no `opentelemetry*`) and this container's development environment.
+- **Suites** — recorded in the handoff and the session log: with its counts for the fresh bounded `.[dev]` venv
+  (fastapi 0.141.1, no `opentelemetry*`); the run in this container's development environment was still going at the
+  first push and is NOT measured. The whole suite on `e7fa023d` was then run once, in a fresh `.[dev]` venv, by the
+  merge coordinator's session: the handoff carries its line.
 
 ## Deliberately NOT done
 
 - **`net_guard` walking the RESOLVED closure.** The recorded plan's second step, and the real Law-1 fix: it changes
   the guard every entry point runs at startup, and an urgent hotfix is not where to design it. Until it lands, the
   ceiling and its test are the only things keeping `opentelemetry-api` out.
+- **Nothing removes an `opentelemetry-api` that is already installed.** The bound keeps it out of a FRESH
+  environment. An install made over an existing v1.0.312 environment leaves the package where it is (measured
+  2026-12-04: fastapi 0.141.1 beside opentelemetry-api 1.46.0, pages 200, no `opentelemetry` module loaded when the
+  app is built). Removing it is `pip uninstall opentelemetry-api` in that environment, or a fresh install; whether the
+  installers should do it is the operator's ruling.
 - **No starlette bound.** Nothing under `src/` imports starlette; the httpx→httpx2 transition it carries is a
   TestClient (test-only) risk; starlette 1.10.0 serves and tests green under fastapi 0.141.1.
 - **No constraints change.** `constraints/floor.txt` still pins `fastapi==0.110.2` (the floor did not move);

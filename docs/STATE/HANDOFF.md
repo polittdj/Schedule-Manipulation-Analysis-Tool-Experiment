@@ -14,9 +14,9 @@ on disk **ADR-0563** (this branch's). Version **1.0.313** (`main` is 1.0.312; af
 sentence. QC-1 / QC-2 / QC-3 bind every session.
 
 **Recorded here (read through the API, 2026-12-04 ~18:10Z).** #747 (documents only: the record of #744) was
-squash-merged by the operator at 15:43:32Z as `a4ac3e56` (parent `5b907599`); its tree `730340b6` is identical to its
+squash-merged by the merge coordinator (session A172, at the operator's standing request) at 15:43:32Z as `a4ac3e56` (parent `5b907599`); its tree `730340b6` is identical to its
 head `fd5d0882`'s; `main`'s CI #2131 (run 47367985243) for it: **success**. #746 (ADR-0556, v1.0.312) was squash-merged
-by the operator at 17:38:05Z as `34fdf5a4` (parent `a4ac3e56`); its tree `3ecd3b9c` is identical to its head
+by the merge coordinator (session A172, the same standing request) at 17:38:05Z as `34fdf5a4` (parent `a4ac3e56`); its tree `3ecd3b9c` is identical to its head
 `748d5cbd`'s. `main`'s installer-smoke #891 (run 47389112603) for `34fdf5a4`: **FAILURE** — the `linux` job's
 end-to-end leg got HTTP 500 thirty times, then `static asset: HTTP 500`, exit 22; the `windows` job was green (it
 installs and imports, never serves). That red is this hotfix's reason. `main`'s CI #2136 (run 47389113724) for
@@ -68,6 +68,17 @@ inherits this red until it merges `main` after this lands.
 - **The development environment** (fastapi 0.165.1 beside an older `opentelemetry-api`, 1.45.0, so it does not break;
   playwright present; its editable install's metadata is the main checkout's, so the metadata-reading guards there read
   that, not this tree): the same selection: still running when this was pushed — NOT measured on this head.
+- **Measured after the first push, by the merge coordinator's session (A173), on `e7fa023d` — the tree before this
+  documents-and-one-comment correction:** the WHOLE suite, once, in a fresh `.[dev]` venv (Python 3.13.18, fastapi
+  0.141.1, starlette 1.10.0, pydantic 2.14.4, uvicorn 0.55.0, no `opentelemetry*`): "2 failed, 8344 passed, 523
+  skipped, 106 xfailed, 7 warnings in 1980.76s (0:33:00)" — both failures are that container's `pdfdetach` stand-in
+  (`tests/reports/test_pdf_export.py`, two tests, red alone on `main` @ `34fdf5a4` the same way; CI installs real
+  poppler); the skips are playwright-gated, as in CI's `test` job. An independent review installed the EMBEDDED
+  wheel into fresh environments on Python 3.11, 3.12, 3.13 and 3.14: fastapi 0.141.1, no `opentelemetry*`, `pip
+  check` clean, pages 200 — and `main`'s wheel the same day: fastapi 0.165.1 + opentelemetry-api 1.46.0, every
+  route 500. **An install made OVER an existing v1.0.312 environment keeps the `opentelemetry-api` already in it**
+  (pip removes nothing it no longer needs; measured twice: fastapi 0.141.1 beside opentelemetry-api 1.46.0, pages
+  200, no `opentelemetry` module loaded when the app is built): only a fresh environment carries none.
 - **The real installer, end to end** (the `linux` smoke leg, locally): `SF_INSTALLER_SMOKE=1 bash
   installer/install-tier1.sh` exit 0 → venv (Python 3.13.18) fastapi 0.141.1, no `opentelemetry*` → `GET /` 200,
   `/static/app.js` 200 → stop → down → uninstall OK.

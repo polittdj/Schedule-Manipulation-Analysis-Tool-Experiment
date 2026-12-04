@@ -21,8 +21,10 @@
 # installed. `pyproject.toml`'s `filterwarnings` silences that warning — silencing is not
 # bounding, which is the audit finding this ADR answers. A starlette that finishes the
 # transition and DROPS the httpx fallback would break every web test at import time, so
-# starlette is pinned here and fastapi (which is what actually pulls it) is bounded below
-# a 1.0 in `pyproject.toml`. starlette itself is not a declared dependency — nothing under
+# starlette is pinned here. Bounding fastapi (which is what actually pulls it) in
+# `pyproject.toml` does NOT bound starlette: fastapi 0.141.1 declares `starlette>=0.46.0`
+# with no ceiling, and a fresh install on 2026-12-04 took starlette 1.10.0 (measured,
+# ADR-0563). starlette itself is not a declared dependency — nothing under
 # `src/` imports it (verified: zero matches) — so bounding it belongs in this file, not in
 # `project.dependencies`.
 #
