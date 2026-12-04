@@ -20,7 +20,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "schedule-forensics"
-version = "1.0.312"
+version = "1.0.313"
 description = "Polaris² — local, NASA-themed forensic schedule-analysis tool (CUI-safe, offline)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -57,9 +57,10 @@ dependencies = [
   # generated `hash_func` hashed `self.__dict__.values()`, which on a frozen `Schedule` includes
   # the `tasks_by_id` cache: `TypeError: unhashable type: 'mappingproxy'`.
   "pydantic>=2.6,<3",
-  # `<1` on the two 0.x web deps: a 1.0 from either is a deliberate breaking release, and fastapi
-  # is what pulls starlette — whose TestClient is mid-transition from `httpx` to `httpx2` and will
-  # RuntimeError once the fallback is dropped (see constraints/known-good.txt).
+  # `<1` on uvicorn, and a tighter ceiling on fastapi (below): a 1.0 from either 0.x web dep is a
+  # deliberate breaking release, and fastapi is what pulls starlette — whose TestClient is
+  # mid-transition from `httpx` to `httpx2` and will RuntimeError once the fallback is dropped (see
+  # constraints/known-good.txt).
   #
   # >=0.110.2 IS A LAW 1 FLOOR, found by running the floor for the first time. fastapi 0.110.0 and
   # 0.110.1 serialize a `RequestValidationError` with pydantic's `url` key intact, so a 422 body
@@ -71,7 +72,17 @@ dependencies = [
   # to `exc.errors(include_url=False)` in 0.110.2 — that keyword IS the fix, and it is absent below.
   # The old `>=0.110` therefore DECLARED SUPPORT FOR AN AIR-GAP VIOLATION for a year — nothing
   # caught it because nothing ever installed the bottom of the range.
-  "fastapi>=0.110.2,<1",
+  #
+  # <0.142 IS A LAW 1 CEILING (ADR-0563), measured like the floor. Every fastapi from 0.142.0 on
+  # lists `opentelemetry-api` among its BASE requirements (0.141.1 lists none), and that is a
+  # telemetry distribution net_guard forbids at runtime — but the guard reads only what THIS file
+  # declares, so a fresh install carried it unseen from 0.142.0 (2026-09-29) on. It surfaced on
+  # 2026-12-04: opentelemetry-api 1.46.0 made `get_logger` keyword-only, fastapi 0.165.1's request
+  # telemetry calls it positionally, and a FRESH install answered HTTP 500 on every request
+  # (`TypeError: get_logger() takes 1 positional argument ...` — installer-smoke's linux leg).
+  # Raising this ceiling is a Law 1 decision, not a version bump: opentelemetry is declared nowhere
+  # on purpose, and the guard walking the RESOLVED closure is the step that must come first.
+  "fastapi>=0.110.2,<0.142",
   "uvicorn>=0.29,<1",
   # floors at the patched releases (audit ADR-0250) so a constraints-pinned / offline-mirror install
   # cannot resolve a published-CVE version below what pip-audit would catch: jinja2 < 3.1.6
@@ -342,10 +353,11 @@ filterwarnings = [
   #
   # SILENCING IS NOT BOUNDING — that was the audit's point, and this line on its own was the whole
   # of our answer to the httpx→httpx2 transition. It stays (the warning really is upstream and
-  # unactionable in the shipped product, which imports neither), but the transition is now bounded
-  # where a bound belongs: `fastapi<1` in `dependencies` gates the starlette that carries the
-  # fallback, and `constraints/known-good.txt` pins starlette itself with the mechanism written out.
-  # starlette is deliberately NOT a declared dependency — nothing under `src/` imports it.
+  # unactionable in the shipped product, which imports neither). Bounding fastapi does NOT bound
+  # the starlette that carries the fallback — measured under the `<0.142` ceiling (ADR-0563):
+  # fastapi 0.141.1 declares `starlette>=0.46.0` with no ceiling, and a fresh install took the
+  # newest starlette (1.10.0). Only `constraints/known-good.txt` pins starlette, with the mechanism
+  # written out. starlette is deliberately NOT a declared dependency — nothing under `src/` imports it.
   "ignore:Using `httpx` with `starlette.testclient`:DeprecationWarning",
 ]
 
