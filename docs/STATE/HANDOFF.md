@@ -1,9 +1,10 @@
-# Handoff — 2026-12-04 (c) (the documented `node --check` gate fails on any broken file — one file per call, and the loop's exit status is the verdict: A0923-TST-001 of repair unit U18 · ADR-0560 · v1.0.311)
+# Handoff — 2026-12-04 (c) (the documented `node --check` gate fails on any broken file — one file per call, and the loop's exit status is the verdict: A0923-TST-001 of repair unit U18 · ADR-0560 · v1.0.312)
 
 > **Repair unit U18, finding TST-001 only**, at the operator's brief of 2026-12-04. Branch `claude/serene-lamport-pkqsnp`,
 > from `main` @ `5b907599`, draft pull request, handed by the operator (15:10Z, in this session) to session A172 to merge — the merge coordinator they named on 2026-12-04. Documents, `.claude/` and one test only: no `src/`
-> change, so no version bump, wheel or installers — **v1.0.311 stands**. ADR-0560 was free on `main`, on #738 / #746 /
-> #747 / #748 (they hold 0555, 0556, 0558) and on every remote branch.
+> change, so no version bump, wheel or installers of its own — it carries `main`'s **v1.0.312** (#746's). ADR-0560 was free on `main`, on #738 / #746 /
+> #747 / #748 (they hold 0555, 0556, 0558) and on every remote branch when it was numbered (13:10Z); #751, opened at
+> 13:44Z, also holds ADR-0560 — whichever of the two merges later renumbers, and A172 decides.
 
 **Recorded first — pull request #749's merge (owed by this work commit, observed through the API).** #749 (ADR-0559,
 v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as `5b907599` (parent `676ee840`), 81 seconds after
@@ -15,9 +16,18 @@ message carries no model name. `main`'s installer-smoke #883 (47337543715) for `
 corrected; documents only, ADR-0555 amended, no version change) was squash-merged at 2026-12-04 15:43:32Z as `a4ac3e56`
 (parent `5b907599`), 39 seconds after its head `fd5d0882`'s 9 checks completed green (15:42:53Z); squash tree `730340b6`
 is identical to the head's; unlike the squash messages recorded before it, its co-author trailer names a model.
-`main`'s CI #2131 (47367985243) for `a4ac3e56`: IN PROGRESS at 16:26Z — the next work commit owes its conclusion. This
+`main`'s CI #2131 (47367985243) for `a4ac3e56`: success. This
 branch merged `a4ac3e56` after its own head `7d0f500f` went green (9/9; both `test` jobs 8,225 passed, 605 skipped,
 105 xfailed): the only conflicts were SESSION-LOG's and LESSONS-LEARNED's new entries, and both entries were kept.
+
+**And #746's merge (observed through the API).** #746 (ADR-0556, the product's Java lookup; v1.0.312, the nine
+installers rebuilt) was squash-merged at 2026-12-04 17:38:05Z as `34fdf5a4` (parent `a4ac3e56`), 45 seconds after its
+head `748d5cbd`'s 11 checks completed green (17:37:20Z); squash tree `3ecd3b9c` is identical to the head's; its co-author
+trailer names a model. `main`'s installer-smoke #891 (47389112603) for `34fdf5a4`: **failure** — its `linux` job exited 22
+on a `curl` that got HTTP 500, on a tree identical to the head whose own `linux` check was green; not diagnosed here
+(POLARIS work is winding down and A172 coordinates). `main`'s CI #2136 (47389113724): IN PROGRESS at 17:55Z. This branch
+merged `34fdf5a4`: #746's handoff section is archived under this one, and the logs, the lessons and the kickoff's closing
+line keep both sides.
 
 **What was wrong (measured, node v22.23.5, a throwaway tree `a_ok.js` / broken `m_bad.js` / `z_ok.js`).** The glob in
 CLAUDE.md:189, steward SKILL.md:98 and REPO-INVENTORY.md:474 hands node several files; node checks the FIRST and passes
@@ -53,8 +63,8 @@ operator's four XER rulings and the five found-not-fixed figure defects ADR-0559
 * **A code span carrying arguments in an instruction document is now RUN by the TST-001 pin** — write anti-examples in prose.
 * **This container had no project install** (no fastapi, no bandit): `python -m pip install -e ".[dev]"` before any gate.
 
-**Next.** A172 merges this in its queue order, or not. Whichever of this and #746 / #748 merges later merges `main` and rewrites
-its state documents on top (no ADR clash). Then U18's remaining findings, or the campaign's queue as the archived
+**Next.** A172 merges this in its queue order, or not. Whichever of this and #748 / #751 merges later merges `main` and rewrites
+its state documents on top; #751 also holds ADR-0560, so whichever of the two merges later renumbers it. Then U18's remaining findings, or the campaign's queue as the archived
 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 
 # (prior) handoffs — archived

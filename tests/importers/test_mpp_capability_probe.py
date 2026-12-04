@@ -154,7 +154,12 @@ def test_the_reasons_are_the_ones_the_conversion_path_has_always_raised(
     sample = tmp_path / "x.mpp"
     sample.write_bytes(b"dummy")
 
-    # (a) no JRE — the full install-help message, verbatim
+    # (a) no JRE — the full install-help message, verbatim. The settings the lookup reads are
+    #     pinned to full paths (or unset): one named by a relative path would be named after
+    #     the message, by design (ADR-0556, tests/importers/test_java_search_roots.py)
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path))
     monkeypatch.setattr(mpp_mpxj, "_find_java", lambda: None)
     cap = mpp_mpxj.probe_mpp_capability()
     assert not cap.available and cap.java is None

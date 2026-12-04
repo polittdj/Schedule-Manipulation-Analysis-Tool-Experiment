@@ -464,12 +464,16 @@ def test_portable_jre_dir_points_at_repo_tools_jre() -> None:
 def test_find_java_returns_path_executable_when_on_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # with SF_JAVA / JAVA_HOME unset, a java on PATH is returned directly (line 88).
+    # with SF_JAVA / JAVA_HOME unset, a java on PATH is returned directly. Since ADR-0556 POSIX
+    # asks each ABSOLUTE folder of PATH for its own java; Windows asks by the bare name.
     _blind_discovery(monkeypatch, tmp_path)
+    folder = str(tmp_path / "bin")
+    monkeypatch.setenv("PATH", folder)
+    java = str(tmp_path / "bin" / "java")
     monkeypatch.setattr(
-        mpp_mpxj.shutil, "which", lambda name: "/usr/bin/java" if name == "java" else None
+        mpp_mpxj.shutil, "which", lambda name: java if name in ("java", java) else None
     )
-    assert mpp_mpxj._find_java() == "/usr/bin/java"
+    assert mpp_mpxj._find_java() == java
 
 
 def test_find_java_with_java_home_lacking_a_bin_java_falls_through(
