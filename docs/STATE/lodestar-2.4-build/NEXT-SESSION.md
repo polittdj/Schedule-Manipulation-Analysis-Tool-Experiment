@@ -5,6 +5,25 @@ section below is older than the branch's last commit, the commits are the truth:
 
 ## Session 6 (A172) — what it did (2026-12-04, from 10:28Z; the NEWEST: where it differs from Session 5 below, THIS wins)
 
+- **UPDATE ~18:25Z (A172; the NEWEST — it wins over the 18:10Z bullet).**
+  - **`main` is RED from outside:** `opentelemetry-api` 1.46.0 (PyPI, 2026-12-04T17:20:17Z, verified) breaks every FRESH
+    install through fastapi 0.165.1 (every request HTTP 500; reproduced by #751's session; installer-smoke `linux` on
+    `34fdf5a4`). The operator's "rerun" of that job will fail the same way. At the operator's word A172 launched a hotfix
+    agent: branch `claude/hotfix-fastapi-otel-bound`, `fastapi<0.142` (the repo's recorded plan; no opentelemetry), red then
+    green on fresh installs, v1.0.313, ADR-0563, opened as a DRAFT PR. **A173 merges it FIRST**; then the numbers shift:
+    #748 v1.0.314, #751 v1.0.315 (ADR-0562), #753 v1.0.316 (ADR-0561). If no such PR exists, build it first.
+  - **The operator's laptop (their PowerShell, 2026-12-04):** POLARIS uses
+    `%LOCALAPPDATA%\Programs\Microsoft\jdk-17.0.19+10\bin\java.exe` (Microsoft OpenJDK 17.0.19), and it RUNS there
+    (`java -version` printed) — not the Temurin 21 zip. LODESTAR's bridge scans `%LOCALAPPDATA%\Programs\Microsoft\*`, so it
+    should find the same Java; UNVERIFIED end to end, and the bridge must also find an `mpxj` folder (G6: beside LODESTAR.pyz;
+    POLARIS's copy is `%LOCALAPPDATA%\ScheduleForensics\tools\mpxj`) — the test build (step D) settles both.
+    Research: wip/notes/session6/JAVA-ON-WINDOWS.md.
+  - **Verifiers that finished after the draft:** B10 PASS-WITH-ISSUES — test gaps V3/V11 (the bound must look at every
+    document of a Compare cache key), V2/V2b (the task cap on an MSPDI with no XML namespace), V1 (the cap sentences at
+    their real values); findings for stage E: the element cap does not count attributes (+1,578 MiB on a 64 MiB
+    attribute-heavy file) and the REAL 2,126-task file holds the session lock 9.95 s in layout (a freeze the operator
+    will feel). B5 PASS-WITH-ISSUES — D-1 is the F1 fix already in `9f0a4564`; P-1 (a Compare row past the window carries
+    no current record in the deck) and P-2 (the change summary's tie order) are pre-existing, stage E.
 - **UPDATE ~18:10Z (A172, after this section was drafted; the NEWEST).** Pushed `e5b3037d` (B5, B10, B5's F1 fix,
   B9's test fix, rulings 15-18; the LODESTAR regression set 3,212 passed) and merged `main` @ `34fdf5a4` (#747, #749, #746)
   into #738 as `a3552ba3` (one LESSONS-LEARNED conflict; 316 passed incl. the bridge's twin tests against #746's code), so
