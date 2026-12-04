@@ -21039,4 +21039,7 @@ commit, not a rebase. The resolution:
   unchanged. Implementation by a delegated agent; every claim above re-run by the lead before it was written here.
 - **Numbering:** #746 took ADR-0556 / 1.0.308 and #745 ADR-0557 / 1.0.309 while this ran. #744's own log entry above still
   ends in an unfilled `@@LOG-GATE@@` (a forced WIP snapshot; this log is append-only, so it stays).
-- **Gate:** @@G558@@
+- **Gate:** ruff check, ruff format --check, mypy (190 files), bandit (exit 0) and `node --check` file by file (69/69) all clean;
+  `pytest -q` **2 failed, 8,246 passed, 531 skipped, 103 xfailed** (37:46; parity runs inside it — `addopts` deselects
+  nothing). The 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair — this container's `pdfdetach -saveall`
+  exits 1 — and fail identically on pristine `main` (2 failed, 7,799 passed there). CI's own runs settle the rest.

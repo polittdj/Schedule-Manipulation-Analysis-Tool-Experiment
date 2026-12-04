@@ -14,6 +14,7 @@
 | #745 (`claude/intelligent-mayer-4pee22`) | 0557 | 1.0.309 | the XER decoder establishes the encoding or refuses by name (the same defect class in XER) |
 | this one | **0558** | **1.0.310** | MSPDI text encoding |
 | #738 (`claude/nice-fermi-vwsjau`, WIP) | — (tree at 0555) | 1.0.307 | LODESTAR 2.5.0 |
+| #747 (`claude/modest-bell-r39bw3`) | — (tree at 0555) | 1.0.307 | documents only: corrects #744's record |
 
 All four rotate this file: whichever merges second resolves the HANDOFF / archive / SESSION-LOG conflicts and
 rebuilds the installers. No source file overlaps with #745; #746's `importers/mpp_mpxj.py` hunks (`main`'s lines
@@ -64,7 +65,10 @@ pin "a plain UTF-16 no-mark document is read" held only because its fixture was 
 - QC-3: 46 tracked XML documents (43 MSPDI) decode exactly as before; all 29 reference `.mpp` converted (MPXJ
   16.2.0, OpenJDK 21): strict UTF-8, declared UTF-8, `model_dump()` identical old vs new. The parse cache key
   moves (`engine_version()` `eb38015534c80f37` → `1630d3d7e72179d5`), so no pre-fix parse is served.
-- Full gate: @@GATE@@
+- Full gate: ruff check, ruff format --check, mypy (190 files), bandit (exit 0) and `node --check` file by file (69/69) all clean;
+  `pytest -q` **2 failed, 8,246 passed, 531 skipped, 103 xfailed** (37:46; parity runs inside it — `addopts` deselects
+  nothing). The 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair — this container's `pdfdetach -saveall`
+  exits 1 — and fail identically on pristine `main` (2 failed, 7,799 passed there). CI's own runs settle the rest.
 
 ## Deliberately not fixed — carried forward
 
