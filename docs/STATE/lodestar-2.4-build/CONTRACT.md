@@ -385,7 +385,9 @@ leave task 0 out; G35's duration extras — keep 2 decimals."
   import and POLARIS²'s chrome shares it: G32's base-plus-addition). Red first: a census renders every sentence
   function with a schedule document, live and restored, and finds no "column X", "status column" or "carries no
   calendar"; a mutant that bypasses the helper in one function goes red by that function's name.
-- **G31** (intake, LODESTAR's alone — G11) The sniff and the dispatch live in LODESTAR-only code (`lodestar/server.py`
+- **G31** **(amended 2026-12-04, session 6, the lead's ruling: a slot's generation is taken as the request BEGINS,
+  before a byte of its body is read, so a schedule whose slot changed while its body arrived is refused with the
+  slot-moved sentence, never committed over what the analyst loaded meanwhile — built in f9bbc3e7.)** (intake, LODESTAR's alone — G11) The sniff and the dispatch live in LODESTAR-only code (`lodestar/server.py`
   or a module only it imports); POLARIS²'s intake and the shared readers keep their Excel-only behaviour. Kinds by the
   first bytes: `PK\x03\x04` → today's .xlsx path; the OLE2 magic → refused by name as an old Excel (.xls) file when
   its directory (read with std-lib `struct`, never written to disk) holds a `Workbook` stream, else the bridge ONLY
@@ -633,7 +635,11 @@ leave task 0 out; G35's duration extras — keep 2 decimals."
   is read as today and takes the gate — without waiting, refused by name when it is held — only once the sniff says
   schedule (amended 2026-12-04, attack SK2-09: the gate before EVERY list-route body refused an .xlsx dropped on one
   slot while the other's .mpp converted). The server's docstring ("a client that stalls or trickles its body holds up
-  only itself") is reworded for the larger bodies, whose gate a trickling client holds up to `BODY_DEADLINE_S`.
+  only itself") is reworded for the larger bodies, whose gate a trickling client holds up to `BODY_DEADLINE_S`
+  (amended 2026-12-04, session 6, measured by B8's verifier and B8-fix: up to about `BODY_DEADLINE_S` + `TIMEOUT_S`,
+  90 s as shipped — the deadline is checked as each chunk lands, so a read already waiting when it passes waits out the
+  socket timeout first; a client that falls silent mid-body is answered with a generic 500, not 408: pre-existing, B10
+  or stage E).
   Bodies within today's cap stay unbounded in number, on the restore and risks routes and as .xlsx lists, as in
   2.4.0: sub-stage B10 measures them and the lead rules (attack SK2-14).
 - **G47** (Quit as built; the lead's to confirm) On `/quit` the server calls `mpp_bridge.stop()` and THEN sends the
