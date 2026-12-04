@@ -27,7 +27,7 @@ ruff format --check .
 python -m mypy src/
 bandit -q -r src ; echo "bandit exit: $?"
 python -m pytest -q
-for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || echo "JS FAIL: $f"; done
+(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)
 ```
 
 The doc/drift guards (`tests/test_state_docs.py`, `tests/web/test_docs.py`, `tests/web/test_help.py`,

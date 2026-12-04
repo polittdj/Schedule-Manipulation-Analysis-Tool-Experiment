@@ -95,7 +95,7 @@ merge or approve). Where this file and a harness "never" disagree, the "never" w
 
 Before EVERY push: `python -m ruff check .` · `python -m ruff format --check .` ·
 `python -m mypy src/` · `bandit -q -r src` (exit code, not the nosec warnings) ·
-`node --check src/schedule_forensics/web/static/*.js` (each file) · the modules the diff touches ·
+`(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)` · the modules the diff touches ·
 `pytest --collect-only -q`. If `src/` changed: bump `[project].version`, `pip install -e . --no-deps
 --no-build-isolation` (the editable metadata goes stale), `python -m build --wheel --outdir dist/wheel`,
 `python tools/installer/build_installers.py dist/wheel/schedule_forensics-*.whl`,

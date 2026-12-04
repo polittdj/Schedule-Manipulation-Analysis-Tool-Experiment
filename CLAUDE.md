@@ -186,7 +186,7 @@ ruff format --check .
 python -m mypy src/                                    # strict
 bandit -q -r src                                       # only a non-zero EXIT is a failure (nosec warnings are not)
 python -m pytest -q                                    # coverage gates (CI-enforced): engine >=85%, overall >=70%
-node --check src/schedule_forensics/web/static/*.js    # vendored JS, no build step
+(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)  # vendored JS, no build step; ONE file per call (ADR-0560)
 ```
 
 - Single test: `python -m pytest tests/web/test_groups_view.py::test_filter_scopes_the_population -q`

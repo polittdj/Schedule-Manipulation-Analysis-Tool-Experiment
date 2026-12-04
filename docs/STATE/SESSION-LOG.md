@@ -21060,3 +21060,22 @@ commit, not a rebase. The resolution:
   5/5; full gate ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
 - **Open for the operator:** the tab-in-a-field residual, `%E`/short rows, the 8-bit assumption in both directions,
   whitespace and blank-name fallbacks; five pre-existing figure defects listed in ADR-0559.
+
+## 2026-12-04 (c) — The documented `node --check` gate fails on any broken file (ADR-0560; A0923-TST-001 of repair unit U18) · v1.0.311
+
+- **Branch:** `claude/serene-lamport-pkqsnp` from `main` @ `5b907599`; draft pull request, the operator merges. Recorded
+  #749's merge (squash `5b907599`, tree `755f9226` identical to the head `68715973`, 81 s after 11/11 green) and `main`'s
+  runs for it (installer-smoke #883 success; CI #2118 IN PROGRESS when this was committed (read 13:23Z)).
+- **Measured (node v22.23.5):** `node --check` with several files checks only the first — the glob in CLAUDE.md:189,
+  steward:98 and REPO-INVENTORY:474 exits 0 with a broken middle file; the per-file loops in full-gate:56, qc-checker:30
+  and ui-change:89 end `|| echo "JS FAIL: $f"` and exit 0 too. The real tree: 69 of 69 pass per file (the glob only ever
+  checked `a11y.js`). A bare `exit 1` loop closes the shell it is pasted into.
+- **Changed:** those six lines → `(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)`;
+  full-gate and ui-change state both traps in prose; REPO-INVENTORY:789 describes the loop.
+  `tests/audit/test_audit_20260923_tst.py::test_a0923_tst_001_…` un-xfailed and widened: exit status is the verdict, a
+  middle-broken and a clean tree, every instruction document by glob, a six-document carrier floor.
+- **Verified:** red first on `main`'s documents (`1 failed, 11 xfailed`, six carriers named) → green (`1 passed, 11
+  xfailed`); mutants 9/9 red by name, controls 2/2 green, in a scratch worktree with `PYTHONPATH` pinned (the module
+  otherwise reads the main checkout); ruff 0, format 0 (1,476 files), mypy 0 (190), bandit 0, loop 0 over 69 files;
+  the full suite and `-m parity` not measured at commit (still running).
+- **UNVERIFIED:** whether CI's runners have node (the test skips without it). **Open:** U18's other seven findings.

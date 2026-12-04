@@ -53,11 +53,12 @@ ruff check .                # THE WHOLE TREE. CI runs `ruff check .`, so a narro
 ruff format --check .
 python -m mypy src/                       # strict
 bandit -q -r src ; echo "bandit exit: $?"
-for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || echo "JS FAIL: $f"; done
+(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)
 ```
 
-**`node --check` must be PER FILE.** `node --check src/.../static/*.js` checks only the **first**
-glob match and exits 0 — the loop above is the only correct form.
+**`node --check` must be PER FILE and must FAIL.** Given several files, node checks only the
+**first** (the rest become its arguments) and exits 0; a loop ending in `|| echo` names a broken
+file and still exits 0. The subshell keeps your shell open when `exit 1` fires (ADR-0560).
 
 **Only a non-zero `bandit` EXIT is a failure.** `nosec encountered … but no failed test`
 warnings are not failures. Print the exit code explicitly, as above.

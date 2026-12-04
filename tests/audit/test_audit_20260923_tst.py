@@ -308,14 +308,40 @@ def _workflows() -> dict[str, _Workflow]:
 
 
 # --------------------------------------------------------------------------------------------
-# A0923-TST-001
+# A0923-TST-001 (fixed: ADR-0560)
 # --------------------------------------------------------------------------------------------
+#: The documents that print the gate today. Each must still yield a command the reader below can
+#: see: a gate line deleted, or reworded out of the reader's sight, turns the test red instead of
+#: leaving it green over nothing.
+_NODE_CHECK_CARRIERS = frozenset(
+    {
+        "CLAUDE.md",
+        "docs/STATE/REPO-INVENTORY.md",
+        ".claude/agents/qc-checker.md",
+        ".claude/skills/full-gate/SKILL.md",
+        ".claude/skills/steward/SKILL.md",
+        ".claude/skills/ui-change/SKILL.md",
+    }
+)
+
+
+def _node_check_documents() -> list[str]:
+    """Every document a session takes a gate command from: CLAUDE.md, the repository inventory's
+    copy of the gate, and every agent and skill document, found by glob rather than by a kept
+    list, so a new skill that prints the gate is checked without anyone remembering to add it.
+    Two levels only: a worktree kept under ``.claude/`` is a copy, not an instruction."""
+    found = [*AGENTS.glob("*.md"), *SKILLS.glob("*.md"), *SKILLS.glob("*/*.md")]
+    rels = sorted(p.relative_to(REPO).as_posix() for p in found)
+    return ["CLAUDE.md", "docs/STATE/REPO-INVENTORY.md", *rels]
+
+
 def _documented_node_checks() -> list[tuple[str, str]]:
-    """(where, command) for every node --check invocation CLAUDE.md and the steward skill print —
+    """(where, command) for every node --check invocation the instruction documents print —
     a fenced line (joined with its enclosing `for … done` loop) or an inline code span that
-    carries arguments (a bare mention of the flag is not a command)."""
+    carries arguments (a bare mention of the flag is not a command). So an anti-example in these
+    documents is written in prose: a code span carrying arguments is read as a command and run."""
     out: list[tuple[str, str]] = []
-    for rel in ("CLAUDE.md", ".claude/skills/steward/SKILL.md"):
+    for rel in _node_check_documents():
         lines = _read(rel).splitlines()
         fence_start: int | None = None
         for n, line in enumerate(lines):
@@ -349,14 +375,9 @@ def _documented_node_checks() -> list[tuple[str, str]]:
     return out
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="A0923-TST-001: the documented `node --check static/*.js` gate checks only the first "
-    "file and passes a tree whose later file is broken",
-)
 def test_a0923_tst_001_documented_node_check_catches_a_broken_later_file(tmp_path: Path) -> None:
-    """Every documented ``node --check`` gate command must report a syntax error in ANY file.
+    """Every documented ``node --check`` gate command must FAIL on a broken file anywhere in the
+    static population, and pass a clean one.
 
     Claim (A0923-TST-001): at 8c71c639 the documented gate step
     ``node --check src/schedule_forensics/web/static/*.js`` exits 0 on a tree whose later file
@@ -365,23 +386,53 @@ def test_a0923_tst_001_documented_node_check_catches_a_broken_later_file(tmp_pat
     Authority (verbatim): CLAUDE.md:181 "Full gate — run before every commit." and :189 "node
     --check src/schedule_forensics/web/static/*.js    # vendored JS, no build step";
     .claude/skills/steward/SKILL.md:98 "`node --check src/schedule_forensics/web/static/*.js` (each
-    file)". Checked: each documented command, run by bash in a throwaway tree whose
-    static/ holds a good ``a_ok.js`` and a broken ``z_bad.js``; it must exit non-zero or name the
-    broken file. Needs node and bash (skipped without them). Tier T5.
+    file)".
+
+    Fixed by ADR-0560, which widened what this test holds (it was an xfail until then, and passed
+    any command that merely NAMED the broken file): the per-file loops in full-gate, qc-checker
+    and ui-change ended ``|| echo "JS FAIL: $f"`` — they named the file and exited 0, so a gate
+    read by its exit status passed. Checked now, each documented command run by bash in two
+    throwaway trees: ``a_ok.js, m_bad.js, z_ok.js`` (the broken file in the MIDDLE, so a command
+    that checks only the first match or only the last cannot pass) must exit NON-ZERO and name
+    m_bad.js; ``a_ok.js, z_ok.js`` must exit 0 (a line that always fails is no gate either). Every
+    document in ``_NODE_CHECK_CARRIERS`` must still yield a command. Needs node and bash (skipped
+    without them). Tier T5.
     """
     if shutil.which("node") is None or shutil.which("bash") is None:
         pytest.skip("node and bash are needed to run the documented command")
-    static = tmp_path / "src" / "schedule_forensics" / "web" / "static"
-    static.mkdir(parents=True)
-    (static / "a_ok.js").write_text("var ok = 1;\n", encoding="utf-8")
-    (static / "z_bad.js").write_text("function broken( {\n", encoding="utf-8")
+    commands = _documented_node_checks()
+    carriers = {where.rsplit(":", 1)[0] for where, _ in commands}
+    assert carriers >= _NODE_CHECK_CARRIERS, (
+        f"no node --check gate command is readable in {sorted(_NODE_CHECK_CARRIERS - carriers)}"
+    )
+    trees = {
+        "broken": {"a_ok.js": "var ok = 1;\n", "m_bad.js": "function broken( {\n"},
+        "clean": {"a_ok.js": "var ok = 1;\n"},
+    }
+    for tree, files in trees.items():
+        static = tmp_path / tree / "src" / "schedule_forensics" / "web" / "static"
+        static.mkdir(parents=True)
+        for name, text in {**files, "z_ok.js": "var also_ok = 2;\n"}.items():
+            (static / name).write_text(text, encoding="utf-8")
     missed = []
-    for where, cmd in _documented_node_checks():
-        proc = subprocess.run(
-            ["bash", "-c", cmd], cwd=tmp_path, capture_output=True, text=True, timeout=120
-        )
-        if proc.returncode == 0 and "z_bad.js" not in proc.stdout + proc.stderr:
-            missed.append(f"{where}: `{cmd}` exits 0 and never names z_bad.js")
+    for where, cmd in commands:
+        runs = {
+            tree: subprocess.run(
+                ["bash", "-c", cmd],
+                cwd=tmp_path / tree,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            for tree in trees
+        }
+        bad, good = runs["broken"], runs["clean"]
+        if bad.returncode == 0:
+            missed.append(f"{where}: `{cmd}` exits 0 on a tree whose m_bad.js is broken")
+        elif "m_bad.js" not in bad.stdout + bad.stderr:
+            missed.append(f"{where}: `{cmd}` exits {bad.returncode} and never names m_bad.js")
+        if good.returncode != 0:
+            missed.append(f"{where}: `{cmd}` exits {good.returncode} on a clean tree")
     assert not missed, "; ".join(missed)
 
 

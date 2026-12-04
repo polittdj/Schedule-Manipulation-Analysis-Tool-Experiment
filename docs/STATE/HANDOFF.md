@@ -1,62 +1,53 @@
-# Handoff — 2026-12-04 (b) (the XER path after its adversarial pass: a field's line separator, tab or line break, a column named twice, a doubled or contradicted byte-order mark, NUL padding after %E, an XER under a .mpp/.mpt name and a UTF-16/UTF-32 XER before the CUI guard — each read as the file states it or refused by name; eleven of ADR-0557's claims corrected · ADR-0559 · v1.0.311)
+# Handoff — 2026-12-04 (c) (the documented `node --check` gate fails on any broken file — one file per call, and the loop's exit status is the verdict: A0923-TST-001 of repair unit U18 · ADR-0560 · v1.0.311)
 
-> **A Law-2 follow-up beside the AUDIT-2026-09-23 campaign.** Branch `claude/intelligent-mayer-4pee22`, restarted from
-> `main` @ `676ee840`, draft pull request — the OPERATOR merges. **v1.0.311 and ADR-0559 on purpose:** #746 holds
-> ADR-0556 / v1.0.308 (the Java lookup) and #748 holds ADR-0558 / v1.0.310 (MS Project XML's text from its bytes — the
-> twin the 2026-12-04 brief misnamed "ADR-0556"). Whichever of #746 / #748 / this merges later re-checks both numbers,
-> merges `main` and rebuilds the wheel and the nine installers.
+> **Repair unit U18, finding TST-001 only**, at the operator's brief of 2026-12-04. Branch `claude/serene-lamport-pkqsnp`,
+> from `main` @ `5b907599`, draft pull request — the OPERATOR merges. Documents, `.claude/` and one test only: no `src/`
+> change, so no version bump, wheel or installers — **v1.0.311 stands**. ADR-0560 was free on `main`, on #738 / #746 /
+> #747 / #748 (they hold 0555, 0556, 0558) and on every remote branch.
 
-**Recorded first — pull request #745's merge (owed by this work commit, observed through the API).** #745 (ADR-0557,
-v1.0.309) was marked ready and squash-merged by the operator at 2026-12-04 09:43:36Z as `676ee840` (parent `bb33bd23`),
-20 minutes after its check suite went green (11/11); squash tree `a7ec981c` is identical to its head `bb6483e0`'s; the
-squash message carries no model name. `main`'s installer-smoke #881 (47309209943) for `676ee840`: success; `main`'s CI
-#2114 (47309209942): success (completed 2026-12-04 10:46:17Z). It merged before the session's follow-up (below) was pushed, so this is a new pull
-request, and ADR-0557's false claims stand on `main` until this merges.
+**Recorded first — pull request #749's merge (owed by this work commit, observed through the API).** #749 (ADR-0559,
+v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as `5b907599` (parent `676ee840`), 81 seconds after
+its head `68715973`'s 11 checks completed green (12:46:10Z); squash tree `755f9226` is identical to the head's; the squash
+message carries no model name. `main`'s installer-smoke #883 (47337543715) for `5b907599`: success; `main`'s CI #2118
+(47337543717): IN PROGRESS when this was committed (read 13:23Z).
 
-**What happened.** With #745 green, the session attacked its own "done" (the operator's criterion is about what the
-PRODUCT accepts, not what the decoder returns): it found the line splitter, then sent four independent reviewers
-(parser, decoder, tests+claims, entry points+cache+Law 1) — 23 findings, each with an executed reproduction; the lead
-re-proved every one acted on. Three implementation agents built the fixes red-first in scratch copies; the lead
-integrated them in a separate worktree, resolved one conflict between them (a doubled mark: the decoder now refuses
-it, so the native-name tests that expected it read moved to the refused table — same outcome as the `.xer` door, the
-tests' own principle), re-placed the upload re-route beside `suffix = …` so it shares no line with #748's edits to the
-same function, and added the auditor's test teeth.
+**What was wrong (measured, node v22.23.5, a throwaway tree `a_ok.js` / broken `m_bad.js` / `z_ok.js`).** The glob in
+CLAUDE.md:189, steward SKILL.md:98 and REPO-INVENTORY.md:474 hands node several files; node checks the FIRST and passes
+the rest to it as arguments — exit 0, the broken file never named. full-gate SKILL.md:56, qc-checker.md:30 and ui-change
+SKILL.md:89 already looped per file but ended `|| echo "JS FAIL: $f"` — the file named, exit 0 (broken file in the middle
+or last). On the real tree the glob checked only `a11y.js` of 69; per file, 69 of 69 pass — no syntax error was hiding,
+but every earlier "`node --check` exit 0" after a glob run verified one file.
 
-**What landed (ADR-0559).** Records end only at CR LF/LF/CR; a row is read only under the columns it has (extra non-empty
-values, a column named twice, a non-record line inside the tables — refused by name); a U+FEFF where no mark can stand,
-and a mark its header contradicts, are refused by name; NUL padding after the final `%E` is read as before (ADR-0557 had
-begun refusing it — its regression); every refusal names the file's byte offset; XER content under a `.mpp`/`.mpt` name
-(`importers/loader.py::is_xer_content`, after any run of marks) is read by the XER importer at both doors, before the
-Java probe; the CUI guard recognises `ERMHDR` in UTF-16/UTF-32 with or without a mark. ADR-0557 carries an amendment
-block naming the eleven claims that fell (valid UTF-8 is an assumption too; the doubled mark; the byte offsets; ADR-0556's
-identity; four test modules → eight; 80 of 84 cases through both doors; a fourth red-first kind; ADR-0026's text; the
-property oracle; "every UTF-32"; the 557/641 figure).
+**What landed (ADR-0560).** One gate line wherever a session takes the gate:
+`(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)` — the subshell because a bare
+`exit 1` closes the terminal it is pasted into (measured). `test_a0923_tst_001_documented_node_check_catches_a_broken_later_file`
+lost its strict xfail and now holds every instruction document (CLAUDE.md, REPO-INVENTORY, every agent/skill `.md` two
+levels deep, by glob): exit non-zero AND name the broken file (middle of three), exit 0 on a clean tree, and six carrier
+documents must each still yield a gate command.
 
-**Verified.** Red first, measured by the lead on `main`'s untouched `676ee840`: `test_xer_encoding.py` 180 failed / 131
-passed / 2 xfailed; `test_xer_under_an_mpp_name.py` 93 failed / 9 passed; the guard module on the base hook 57 failed /
-122 passed. On the fix: 311 passed / 2 xfailed, 102, 179. Mutants: 37/37 (decoder+parser), 23/23 (door), 26/26 (guard),
-5/5 (splitter), the re-placed re-route killed by four tests; the reviewers' surviving mutants of ADR-0557's tests are now
-killed (one equivalent, explained in the ADR). Full gate: ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+**Verified.** Red first: `main`'s documents + the new test → `1 failed, 11 xfailed`, all six carriers named. Green: `1
+passed, 11 xfailed`. Mutants (whole module, scratch worktree): 9 of 9 red by name (each carrier reverted, the CLAUDE.md
+line deleted, an always-failing loop, a last-file-only check); controls C1 (bare loop, no subshell) and C2 (comment
+reworded) green. Gate: `ruff check .` 0 (ruff 0.16.9) · `ruff format --check .` 0 (1,476 files) · `mypy src/` 0 (190
+source files) · `bandit -q -r src` exit 0 · the new loop exit 0 over 69 files · the full suite and `-m parity` were still running in a scratch worktree when this was committed — NOT measured at commit.
 
-**Open for the OPERATOR — rulings, nothing changed for them:** (1) a tab inside a field of a row whose last values are
-empty still shifts (pinned as a strict xfail; refuse any extra value, or a row wider than its table's others);
-(2) a file with no `%E`, and short rows read as 0 (two tests pin today's behaviour); (3) both 8-bit readings are
-assumptions (refuse "mixed" files, or say so on the page); (4) whitespace stripping and blank-name fallbacks.
-**Found, not fixed — each wants its own pull request:** calendar spans `f|..|s|..` / 12-hour form ignored; multi-project
-selection ignores `export_flag`; % complete vs `parse_datetime`; `outline_level` from dots; the parse cache's key ignores
-the importer for non-XER formats. Reproductions are in ADR-0559 and the reviewers' reports.
+**UNVERIFIED:** whether CI's runners have node — the test skips without it and CI prints no skip reasons. Settled when
+the pull request's `test` jobs show one more passed and one fewer xfailed than `main`'s run for `5b907599`.
+
+**Not fixed here:** U18's other findings (TST-002, 004–007, 009, 010 — still strict xfails); REPO-INVENTORY.md:474 still
+reads `ruff check src/ tests/` (TST-002's class). **Still open from the 2026-12-04 (b) section (now archived):** the
+operator's four XER rulings and the five found-not-fixed figure defects ADR-0559 lists.
 
 **Traps this session paid for, by name.**
-* **A merged PR's documents are on `main` the moment it merges** — #745 merged 20 minutes after green while a review it
-  could not yet see was running, so its false claims are on `main` until this follow-up merges. Push a correction as
-  soon as one is proven; and see the memory note on fast merges.
-* **Parallel agents' patches can be right alone and wrong together**: the door tests encoded the OLD decoder's reading
-  of a doubled mark. Integrate in a separate worktree and run every suite on the union before believing either.
-* **`"failed" in summary` matches "xfailed"** — a mutation harness's baseline check must match whole words.
-* **The `Edit` tool can turn a typed `\uXXXX` escape into the literal character** (an agent caught a literal U+FEFF in a
-  regex); write escapes through a script, and grep the bytes after.
+* **A gate step is judged by its exit status, not its printout** — a per-file loop ending `|| echo` names the broken file
+  and exits 0; the old reproducer's "exits non-zero OR names the file" criterion would have passed it.
+* **The audit modules find the repository through the installed package** (`REPO = SRC.parent.parent`): a scratch worktree
+  measures its own documents only with `PYTHONPATH=<worktree>/src` — print `schedule_forensics.__file__` before a battery.
+* **A code span carrying arguments in an instruction document is now RUN by the TST-001 pin** — write anti-examples in prose.
+* **This container had no project install** (no fastapi, no bandit): `python -m pip install -e ".[dev]"` before any gate.
 
-**Next.** The operator merges this or not, and rules on the four items above. Then the campaign's queue, as the archived
+**Next.** The operator merges this or not. Whichever of this and #746 / #747 / #748 merges later merges `main` and rewrites
+its state documents on top (no ADR clash). Then U18's remaining findings, or the campaign's queue as the archived
 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 
 # (prior) handoffs — archived

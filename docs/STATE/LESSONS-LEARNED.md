@@ -435,6 +435,21 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 (c) — A gate step is judged by its exit status, not its printout; and a sandbox is trusted only after the instrument is shown to read it
+
+* **The brief named the glob; the census found a second defect.** Three skills already looped `node --check` per file —
+  and ended `|| echo "JS FAIL: $f"`, which exits 0. A reader sees FAIL; anything that reads the exit status sees success.
+* **The pin agreed with the half-fix.** The strict-xfail reproducer accepted "exits non-zero OR names the broken file" —
+  written against the glob, it would have passed the echo loops. Widened to: non-zero exit AND the file named, broken file
+  in the MIDDLE (first-only and last-only both fail), a clean tree must exit 0, every instruction document by glob.
+* **The brief's own loop was right as a gate and wrong for a terminal** — a bare `exit 1` closes the shell it is pasted
+  into (measured). A subshell costs two characters; a control mutant proves the test does not demand it.
+* **The instrument read the wrong tree.** The audit modules find the repository through the installed package, so a
+  scratch worktree silently measured the main checkout's documents until `PYTHONPATH` pointed at the worktree's `src/` —
+  caught by printing `schedule_forensics.__file__` before the battery, not after.
+* **The lesson:** state what a check RETURNS, not what it prints; and before believing a sandbox, prove the instrument
+  reads the sandbox.
+
 ### 2026-12-04 (b) — "Done" is a claim about the whole path; attack it after it is green, before it merges; agents' patches are proven together, not apart
 
 * **The criterion named the product, the work named a function.** ADR-0557 fixed `decode_xer_bytes` and called the
