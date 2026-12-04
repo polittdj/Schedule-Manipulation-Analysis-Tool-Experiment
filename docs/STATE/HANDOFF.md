@@ -166,6 +166,35 @@ name ADR-0560, so one of them must renumber.
   conversion, never at the probe), A5 (`shutil.which` with a named folder alike on 3.11 / 3.13 POSIX; it differs
   on Windows, `PATHEXT` — hence decision 3), A9 (`__file__` is absolute in normal use; `tools/jre` gated anyway).
 
+## ADR-0556 executed on Windows — pull request #750, into this branch (session A171A-A-B, 2026-12-04)
+
+* **What #750 adds:** `tools/java_lookup_census.py` — ADR-0556's census as a permanent instrument: every case twice,
+  the lookup as before the ADR (emulated) and as it is; a negative case holds only if the first leg FINDS the plant and
+  the second neither finds nor starts it; safe by default (on Windows: empty files in temp folders, every start
+  intercepted). `.github/workflows/java-lookup-windows.yml` — `windows-latest`, 3.11 and 3.13, path-filtered to the
+  lookup, its tests, the census and itself (checks `java lookup on Windows (3.11)` / `(3.13)`), with two MUTATION
+  steps that must go red by name. The session-close and steward skills name the two checks.
+* **Measured on Windows** (Windows Server 2025 10.0.26100, Python 3.11.9 and 3.13.17; run 47345417407 at `a5db2eeb`,
+  nine of nine steps green on both; run 47355013320 green again at the merge head `7a8d3a94`): this module 4 passed,
+  35 skipped; the census 18 held + 2 info (the operator's mode) and 27 held + 2 info (disposable: planted under the
+  seven install folders and at the drive root, real stand-ins compiled by `csc.exe`). `shutil.which("java")` answered
+  `.\java.EXE` from the working folder — found and RAN before the ADR, refused now; a working-folder `java.exe` hides
+  an absolute `PATH` Java at that step, as the ADR says; started on C:, `/` is `C:\` — a plant at `C:\usr\lib\jvm`
+  RAN before and is never looked in now; started on D:, out of reach; the seven install folders are absolute there and
+  kept; `C:jdk`, `\…\jdk`, `C:appdata`, `\…\appdata` are passed over. ADR-0556's "Executed on Windows" has every case.
+* **Red, root-caused, fixed:** the first Windows run (`078b5cc1`) was red on `test_on_windows_the_posix_scans_start_nowhere`
+  — the test took `tmp_path` for a driveless root (true on POSIX, `C:\…` on Windows); fixed in `a5db2eeb` to execute
+  the claim on Windows with `tmp_path` written without its drive; no skip added.
+* **Gate (this container, Python 3.13.18):** ruff, ruff format, mypy (190 source files), bandit: 0, at `078b5cc1` and
+  at `7a8d3a94`. Full suite at `078b5cc1`: 7,925 passed, 2 failed, 534 skipped, 104 xfailed — the two are the
+  `pdfdetach` pair in `tests/reports/test_pdf_export.py`, red identically on the untouched base `81bef00b` (this
+  container's `pdfdetach` is a list-only wrapper). At `7a8d3a94`: guards, audit, state documents, standing rules and
+  importers 1,509 passed, 0 failed.
+* **Open:** the operator's own Windows run (PowerShell: this module and the census's safe mode) — not run yet (steps posted to the operator 2026-12-04 ~13:30Z).
+  `_java_on_path`'s docstring still says "UNVERIFIED by execution: no Windows host" (stale; it waits for the next wheel
+  rebuild). Merges: session A172 merges every pull request (the operator's ruling, 2026-12-04); #750 lands INTO this
+  branch before #746 goes to `main`.
+
 ## Deliberately NOT done, UNVERIFIED, next
 
 * **NOT done (ADR-0556):** the pins (`SF_JAVA`, `SF_MPXJ_HOME`) stay read as written (ADR-0553); **`TMPDIR`** is no
@@ -175,9 +204,9 @@ name ADR-0560, so one of them must renumber.
 * **A stated divergence, not a hole on either side:** #738 @ `a50eca76` (WIP) reads a relative `JAVA_HOME`, `PATH`
   folder or `LOCALAPPDATA` as written, from the working folder, by design (its module docstring, R10); the product
   now passes them over — it refuses more. Re-check it when #738 merges.
-* **UNVERIFIED:** **Windows**, by execution — the standard library's working-folder-first lookup, `/` as the working
-  drive's root and the answer rule are read in source and simulated (two tests), never run; the POSIX-only tests skip
-  there. **macOS** — the `/Library/Java/JavaVirtualMachines` scan and its `CS_PATH` (no macOS host). **Other POSIX
+* **UNVERIFIED:** **Windows** — executed by #750 (above): the working-folder-first lookup, `/` as the working
+  drive's root, the answer rule and the seven install folders; not run there: Python 3.12, a share or `subst` drive.
+  **macOS** — the `/Library/Java/JavaVirtualMachines` scan and its `CS_PATH` (no macOS host). **Other POSIX
   systems' `CS_PATH`** — measured here as `/bin:/usr/bin`, equal to `os.defpath`. **#738's bridge** — read at
   `a50eca76` while still a draft.
 * **What operators see:** a machine that relied on a relative `JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` now gets
@@ -189,9 +218,8 @@ name ADR-0560, so one of them must renumber.
   check behind the folder gate) made a gate mutant invisible to every outcome test; only the kernel watch saw it —
   remove provably dead defensive code so every line can fail a test · a sentence the operator reads must be true on
   Windows, the platform the operator runs, not only on the one the tests run on.
-* **Next:** the operator merges #746 or not. **Verify on a Windows host:** run
-  `tests/importers/test_java_search_roots.py` there and a planted `java.exe` probe (the census's W1–W7, J and L
-  cases). **When #738 merges,** reconcile the bridge's divergence above. **Whichever of #746 / #748 merges later**
+* **Next:** the operator merges #746 or not. **Windows:** verified by #750 on `windows-latest` (above); the operator's
+  own run is recorded there. **When #738 merges,** reconcile the bridge's divergence above. **Whichever of #746 / #748 merges later**
   (#749 merged as `5b907599`) merges `main` again, re-checks its numbers against the other's and rebuilds the wheel
   and the nine installers. Then the campaign's queue, as the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 * **Next — follow-ups, queued as separate tasks (not in this pull request):** (a) surface ADR-0556's "Passed over:"

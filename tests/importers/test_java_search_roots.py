@@ -407,12 +407,14 @@ def test_each_platforms_folders_are_absolute_on_that_platform_only() -> None:
 def test_on_windows_an_answer_from_the_working_folder_is_never_used(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """SIMULATED — there is no Windows host here. On Windows the standard library's lookup looks
-    in the working folder BEFORE ``PATH`` (read in its source, Python 3.11.18 and 3.13.18; not
-    executed), and the product leaves that lookup as it is there. What the product adds is the
-    rule on its answer: one that is not an absolute path is never used. The stand-in lookup
-    answers as Windows' would, first from the working folder, then from a folder of ``PATH``.
-    ``main`` has no such seam to be red on; seen red here with the rule on the answer removed."""
+    """SIMULATED here: the stand-in lookup answers as Windows' does. On Windows the standard
+    library's lookup looks in the working folder BEFORE ``PATH`` (read in its source, Python
+    3.11.18 and 3.13.18; executed since by ``tools/java_lookup_census.py`` on windows-latest, 3.11.9
+    and 3.13.17: ``shutil.which("java")`` answered ``.\\java.EXE``), and the product leaves that
+    lookup as it is there. What the product adds is the rule on its answer: one that is not an
+    absolute path is never used. The stand-in lookup answers as Windows' would, first from the
+    working folder, then from a folder of ``PATH``. ``main`` has no such seam to be red on; seen
+    red with the rule on the answer removed, here and in java-lookup-windows.yml's mutation step."""
     monkeypatch.setattr(mpp_mpxj, "_WINDOWS", True)
     asked: list[str] = []
 

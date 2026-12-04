@@ -21162,3 +21162,36 @@ commit, not a rebase. The resolution:
 - **Rebuilt again from that tree:** the wheel (2,184,249 bytes, 282 packaged files byte-identical to `src/`) and
   the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
 - **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
+
+## 2026-12-04 (c) — ADR-0556 executed on Windows: the planted-`java` census and a path-filtered `windows-latest` job (pull request #750, into #746's branch); one non-portable test fixed
+
+- **Asked:** run `tests/importers/test_java_search_roots.py` and a planted-`java.exe` probe (ADR-0556's W, J and L
+  cases) on a Windows host; root-cause any red before a fix; update ADR-0556's UNVERIFIED section and the state
+  documents. **No Windows machine was attached** (the computer-folder list was empty). The operator ruled: they run
+  PowerShell themselves; the results land as a draft pull request INTO #746's branch; a permanent, path-filtered
+  Windows CI job.
+- **Built:** `tools/java_lookup_census.py` and `.github/workflows/java-lookup-windows.yml` (ADR-0556, "Executed on
+  Windows", has what each does and every case); the session-close and steward skills name the job's two checks.
+- **Proved on POSIX first (this container, 3.13.18):** the emulated pre-ADR leg equals the real pre-ADR tree
+  (`676ee840`) on 24 of 24 cases; the census on that tree exits 1, REGRESSION 20 (every negative case); on #746's it
+  exits 0 (23 held, 1 info); with real stand-ins every plant RAN before and only the three absolute controls after;
+  the mutation steps' mechanics (a `PYTHONPATH` mutant beats the editable install, the named test goes red, and the
+  same step on unmutated source fails).
+- **Windows, first run (`078b5cc1`, run 47344521424):** red on both Pythons — 1 failed, 3 passed, 35 skipped:
+  `test_on_windows_the_posix_scans_start_nowhere`, `assert not PureWindowsPath(str(tmp_path)).is_absolute()` with
+  `tmp_path` = `C:/Users/runneradmin/…`; the control on the line before passed. Root cause: the test's premise (a
+  driveless `tmp_path`), not the product. Fixed in `a5db2eeb` to execute the claim on Windows; no skip.
+- **Windows at `a5db2eeb` (run 47345417407; jobs 145083702193 and 145083702807):** nine of nine steps green on
+  3.11.9 and 3.13.17 — the module 4 passed, 35 skipped; the census 18 held + 2 info and 27 held + 2 info; both
+  mutants red by name. Run 47355013320 green again at the merge head `7a8d3a94`.
+- **A prediction that fell:** "an extension-less `java` cannot run on Windows" — it RAN (J1): Windows appends no
+  `.exe` to a command that names a path.
+- **Merged #746 @ `d81a1732` (which holds `main` @ `5b907599`) into #750** as `7a8d3a94`, clean.
+- **Gate:** ruff, ruff format, mypy (190 source files), bandit and `node --check`: 0 at `078b5cc1` and at `7a8d3a94`.
+  Full suite at `078b5cc1` (29 m 50 s): 7,925 passed, 2 failed, 534 skipped, 104 xfailed — the `pdfdetach` pair,
+  red identically on the untouched base `81bef00b` (this container's `pdfdetach` is a list-only wrapper). At
+  `7a8d3a94`: guards, audit, state documents, standing rules and importers 1,509 passed, 4 skipped, 106 xfailed, 0
+  failed; the census exits 0.
+- **Coordination:** session A172 is the one merge coordinator (the operator's answers in A172 at 13:44:49Z, read in its
+  transcript); told A172 at 13:50Z that #750 lands INTO #746 before #746 goes to `main`.
+- **Open:** the operator's own run (not run yet); `_java_on_path`'s stale docstring (waits for a wheel rebuild).
