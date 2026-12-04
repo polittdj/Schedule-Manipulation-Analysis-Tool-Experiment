@@ -75,6 +75,8 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/desktop_icon.py",
     "schedule_forensics/lodestar/__init__.py",
     "schedule_forensics/lodestar/__main__.py",
+    # LODESTAR 2.5: a dropped file's kind, told by its bytes; a schedule read through the bridge
+    "schedule_forensics/lodestar/intake.py",
     # LODESTAR 2.5: native .mpp through the vendored Java converter (imports the reader's size cap)
     "schedule_forensics/lodestar/mpp_bridge.py",
     "schedule_forensics/lodestar/server.py",

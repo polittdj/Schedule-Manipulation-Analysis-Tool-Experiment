@@ -15,10 +15,18 @@ plus what a standard-library server needs on top — each item measured by ADR-0
 * **Size before bytes.** A POST's ``Content-Length`` is checked against the cap BEFORE anything
   is read (``rfile.read(n)`` allocates ``n`` up front), then the body is read in chunks, against
   a deadline for the WHOLE body — and read and parsed BEFORE the state lock is taken, so a client
-  that stalls or trickles its body holds up only itself. An upload's cap is the FILE cap plus
-  the multipart framing around the file, so a list just over the file cap reaches the route and
-  is refused by name on its page; a body past even that is refused unread, with the page's frame
-  (the credit and the marking), never a bare document (ADR-0539's review, UILD-4).
+  that stalls or trickles its body holds up no other request — save one kind: a list-slot upload
+  LARGER than 20 MB plus framing (a schedule may be 64 MB) takes the one-schedule-at-a-time gate
+  BEFORE its body is read, so while a client trickles such a body, every other upload that size
+  or a schedule is refused by name, for as long as the body may take: up to
+  :data:`BODY_DEADLINE_S` of trickling, or :data:`TIMEOUT_S` of silence between two chunks
+  (measured with the deadline at 1 s: the second refused at once, the gate free again once the
+  first was answered 408). Each route's cap is fixed by its route before a byte is read — the
+  list routes the schedule cap, the risk register and a restore 20 MB — plus the multipart
+  framing, so a file just over the file cap reaches the route and is refused by name on its
+  page; a body past even that is refused unread, with the page's frame (the credit and the
+  marking), never a bare document (ADR-0539's review, UILD-4). A path that ends ``/upload`` and
+  is no upload route is refused before its body is read.
 * **A multipart upload is pre-scanned** — a few parts, each with short headers, none that is
   itself split into parts (``multipart/*`` or ``message/*``, as the email parser reads the part's
   own headers) — or it is refused before the email parser sees it: its cost grows faster than
@@ -60,17 +68,19 @@ from importlib.resources import files
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from schedule_forensics.lodestar import mpp_bridge
+from schedule_forensics.lodestar import intake, mpp_bridge
 from schedule_forensics.reports.onepager import OnePagerDoc, layout_json, parse_date
 from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
+from schedule_forensics.reports.schedule_read import MAX_SCHEDULE_BYTES
 from schedule_forensics.reports.tableset import TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as studio_actions
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_launch import lodestar_launch_html
+from schedule_forensics.web.lodestar_schedule import digest
 from schedule_forensics.web.lodestar_shell import NAME, lodestar_page, marking, stopped_page
 from schedule_forensics.web.lodestar_studio import PAGES, studio_page, studio_state
 from schedule_forensics.web.onepager import onepager_layout, onepager_template
@@ -88,8 +98,12 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 #: over :data:`MAX_UPLOAD_BYTES` reaches the route and is refused BY NAME on its page
 #: (``read_list``), not by a raw 413 (review UILD-4).
 MULTIPART_FRAMING_BYTES = 64 * 1024
-#: The upload routes' cap on the whole body — checked, like every cap, before a byte is read.
+#: The risk register's and a restore's cap on the whole body — and, until LODESTAR 2.5, every
+#: upload route's — checked, like every cap, before a byte is read.
 UPLOAD_BODY_CAP = MAX_UPLOAD_BYTES + MULTIPART_FRAMING_BYTES
+#: A list slot also takes a schedule (LODESTAR 2.5, CONTRACT G31): a native ``.mpp`` or its MS
+#: Project XML, whose cap is the reader's (an .xlsx over 20 MB is still refused, by its sentence).
+SCHEDULE_BODY_CAP = MAX_SCHEDULE_BYTES + MULTIPART_FRAMING_BYTES
 #: Every other POST is a small form (a title, two dates, a link's two keys).
 MAX_FORM_BYTES = 64 * 1024
 #: A connection that sends nothing for this long is dropped...
@@ -130,6 +144,30 @@ _UPLOAD_KINDS: dict[str, str] = {
     "/onepager/restore/upload": "restore",
     "/onepager-compare/restore/upload": "restore",
 }
+
+#: Each upload kind's body cap and, for a refusal, what it did not do (G46 d: each names its own).
+_CAPS: dict[str, int] = {
+    "list": SCHEDULE_BODY_CAP,
+    "risks": UPLOAD_BODY_CAP,
+    "restore": UPLOAD_BODY_CAP,
+}
+_NOT_DONE: dict[str, str] = {
+    "list": "List not loaded",
+    "risks": "Risk register not loaded",
+    "restore": "Slide not restored",
+}
+#: A second schedule upload while one is read (G31, G46 g) — refused at once, never queued.
+_BUSY = (
+    "Schedule not loaded — another schedule is being read right now, and LODESTAR reads one at a "
+    "time. Load it again once that one is done."
+)
+#: A schedule read while its slot was replaced by another change (G31): never committed over it.
+_SLOT_MOVED = (
+    "{shown} was not loaded: {where} changed while it was read, so it was not put over that "
+    "change. Load it again if it is still the one wanted."
+)
+#: The documents a slot generation counts: the Timeline's list and Compare's PRIOR and CURRENT.
+SLOTS: tuple[str, ...] = ("onepager", "prior", "current")
 
 #: The ONLY static files LODESTAR serves (ADR-0543, LODESTAR 2.0 — none of Polaris²'s): the view
 #: switch (pre-paint), the A1 design tokens and the studio's styles, the slide's painter, the
@@ -282,6 +320,13 @@ class LodestarServer(http.server.ThreadingHTTPServer):
         self.state = state
         self.today = today
         self.assets = load_assets()
+        #: ONE schedule upload at a time — its body (when it is larger than today's upload cap),
+        #: its conversion and its XML parse (G31, G46 g); taken without waiting, never queued
+        self.gate = threading.Lock()
+        #: each slot's generation (:data:`SLOTS`): it moves on EVERY committed replacement of that
+        #: slot's document — counted here, under the session lock, by identity before and after
+        #: each action, so no writer is missed — and never goes back (G31, G46 f)
+        self.generations: dict[str, int] = dict.fromkeys(SLOTS, 0)
         super().__init__(("127.0.0.1", port), _Handler)
 
     def server_bind(self) -> None:
@@ -380,26 +425,31 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             threading.Thread(target=self.server.shutdown, daemon=True).start()
 
     def _refusal(self, refused: _Refused) -> _Reply:
-        """A refusal's reply: its reason as JSON — except a body too large on an upload route. A
-        person meets that one by choosing too big a file in the page's own form, so it is that
-        page's FRAME (the credit, the CURRENT marking top and bottom) with the cap named and a
-        way back, still 413 and still unread (review UILD-4)."""
-        page = _UPLOAD_PAGES.get(urlsplit(self.path).path)
-        if refused.status == 413 and page is not None and self._wants_json():
-            # the studio posted the file with fetch: it shows the page's own sentence
-            cap = MAX_UPLOAD_BYTES // (1024 * 1024)
-            return _json_error(f"List not loaded — the upload is over the {cap} MB cap.", 413)
-        if refused.status != 413 or page is None:
+        """A refusal's reply: its reason as JSON — except a body too large on an upload route,
+        or a schedule upload while another is read (429). A person meets those by choosing a
+        file in the page's own form, so each is that page's FRAME (the credit, the CURRENT marking
+        top and bottom) with its sentence — the route's own kind and cap — and a way back, still
+        unread (review UILD-4; G46 d)."""
+        path = urlsplit(self.path).path
+        page = _UPLOAD_PAGES.get(path)
+        if refused.status not in (413, 429) or page is None:
             return _json_error(refused.reason, refused.status)
+        sentence = refused.reason
+        if refused.status == 413:
+            kind = _UPLOAD_KINDS[path]
+            cap = (_CAPS[kind] - MULTIPART_FRAMING_BYTES) // (1024 * 1024)
+            sentence = f"{_NOT_DONE[kind]} — the upload is over the {cap} MB cap."
+        if self._wants_json():
+            # the studio posted the file with fetch: it shows the page's own sentence
+            return _json_error(sentence, refused.status)
         back, name = page
         body = (
-            '<div class="notice warn" role=alert>List not loaded — the upload is over the '
-            f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB cap.</div>"
+            f'<div class="notice warn" role=alert>{sentence}</div>'
             f'<p><a href="{back}">Back to the {name}</a></p>'
         )
         unclassified = self.server.state.unclassified
         page_html = lodestar_page(name, body, path=back, unclassified=unclassified)
-        return _Reply(413, page_html.encode("utf-8"), _HTML)
+        return _Reply(refused.status, page_html.encode("utf-8"), _HTML)
 
     def _gate(self, method: str) -> None:
         host = self.headers.get("Host", "").strip().lower()
@@ -444,11 +494,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _upload(self) -> tuple[dict[str, str], str | None, bytes]:
         """``(fields, file name, file bytes)`` of a multipart form — parsed by the standard
-        library's email parser (round-trip-exact on binary workbooks, ADR-0539 measured)."""
+        library's email parser (round-trip-exact on binary workbooks, ADR-0539 measured) — under
+        its ROUTE's body cap (G31)."""
         ctype = self.headers.get("Content-Type", "")
         if not ctype.lower().startswith("multipart/form-data"):
             raise _Refused(400, "an upload must be multipart/form-data")
-        body = self._body(UPLOAD_BODY_CAP)
+        kind = _UPLOAD_KINDS.get(urlsplit(self.path).path, "")
+        body = self._body(_CAPS.get(kind, UPLOAD_BODY_CAP))
         boundary = _prescan(ctype, body)
         # the parser splits on the boundary the prescan split on — never the client's header
         msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
@@ -485,19 +537,24 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         st = self.server.state
         if method == "POST":
+            if path.endswith("/upload"):
+                return self._upload_route(path)
             # the body is read and parsed BEFORE the lock: a slow client holds up only itself
-            upload = self._upload() if path.endswith("/upload") else None
             body: dict[str, str] = {}
             preview: dict[str, Any] = {}
-            if upload is None and path.startswith("/api/"):
+            if path.startswith("/api/"):
                 preview = self._json_body(preview=path == "/api/preview")
                 body = {k: v for k, v in preview.items() if isinstance(v, str)}
-            elif upload is None:
+            else:
                 body = self._form()
             with st.lock:
-                if path.startswith("/api/"):
-                    return self._api(path, body, preview)
-                return self._post(path, upload, body)
+                before = _slots(st)
+                try:
+                    if path.startswith("/api/"):
+                        return self._api(path, body, preview)
+                    return self._post(path, body)
+                finally:
+                    self._count(before)
         if method in ("GET", "HEAD"):
             if path == "/" or path == "":
                 return _redirect("/onepager")
@@ -512,6 +569,104 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             with st.lock:
                 return self._get(path)
         raise _Refused(405, "method not allowed")
+
+    def _upload_route(self, path: str) -> _Reply:
+        """An upload (G31): its route's cap, fixed before a byte is read; for a list slot the
+        kind told by the bytes (:mod:`~schedule_forensics.lodestar.intake`) — a workbook down
+        today's path, a schedule read OUTSIDE the session lock on this very thread (whose errors
+        are silenced: no worker thread), ONE at a time, and committed only if its slot was not
+        replaced meanwhile. The gate is never waited for, and released on every path."""
+        if not self.headers.get("Content-Type", "").lower().startswith("multipart/form-data"):
+            raise _Refused(400, "an upload must be multipart/form-data")
+        kind = _UPLOAD_KINDS.get(path)
+        if kind is None:
+            raise _Refused(404, "no upload route here")  # refused before its body is read (G46 c)
+        srv, st = self.server, self.server.state
+        raw = self.headers.get("Content-Length", "")
+        declared = int(raw) if raw.strip().isdecimal() else 0
+        held = False
+        try:
+            if kind == "list" and UPLOAD_BODY_CAP < declared <= _CAPS[kind]:
+                # a body larger than today's cap takes the gate BEFORE it is read: at most one
+                # such body is held at a time (G46 g; map M2, H4)
+                held = srv.gate.acquire(blocking=False)
+                if not held:
+                    raise _Refused(429, _BUSY)
+            fields, name, data = self._upload()
+            page = "compare" if path.startswith("/onepager-compare") else "timeline"
+            params = {**fields, "page": page, "kind": kind}
+            sniffed = (
+                intake.sniff(data, name) if kind == "list" else intake.Sniffed(intake.WORKBOOK)
+            )
+            if sniffed.kind in (intake.WORKBOOK, intake.REFUSED):
+                if held:  # a workbook never holds the gate past its read
+                    srv.gate.release()
+                    held = False
+                return self._commit(page, params, name, data, sniffed.refusal or None)
+            if not held:
+                held = srv.gate.acquire(blocking=False)
+                if not held:
+                    raise _Refused(429, _BUSY)
+            slot = _slot_of(page, params.get("slot"))
+            with st.lock:
+                seen = srv.generations[slot]
+            got = intake.read(data, name, sniffed)  # the conversion and the parse: no lock held
+            if isinstance(got, str):
+                return self._commit(page, params, name, b"", got)
+            held_schedule = (got, digest(data))
+            return self._commit(page, params, name, b"", held_schedule, (slot, seen))
+        finally:
+            if held:
+                srv.gate.release()
+
+    def _commit(
+        self,
+        page: str,
+        params: dict[str, str],
+        name: str | None,
+        data: bytes,
+        schedule: tuple[Any, str] | str | None,
+        moved: tuple[str, int] | None = None,
+    ) -> _Reply:
+        """The upload's action, under the session lock: ``schedule`` is ``None`` for today's
+        path, a sentence for a refusal, or a schedule with its digest — refused by name when its
+        slot's generation moved while it was read (``moved``: the slot and the generation seen)."""
+        st = self.server.state
+        with st.lock:
+            before = _slots(st)
+            try:
+                if moved is not None and self.server.generations[moved[0]] != moved[1]:
+                    where = (
+                        "the list slot"
+                        if moved[0] == "onepager"
+                        else f"the {moved[0].upper()} slot"
+                    )
+                    schedule = _SLOT_MOVED.format(shown=intake.shown(name), where=where)
+                outcome = studio_actions.perform(
+                    st,
+                    st.history,
+                    "upload",
+                    params,
+                    max_bytes=MAX_UPLOAD_BYTES,
+                    upload=(name, data),
+                    schedule=schedule,
+                )
+                landed = outcome.page or page  # a restore lands on the page its export came from
+                if self._wants_json():
+                    # the studio posts the file with fetch and repaints from the answer
+                    return self._studio(landed, reveal=outcome.label is not None, outcome=outcome)
+                return _redirect(PAGES[landed][0])
+            finally:
+                self._count(before)
+
+    def _count(self, before: tuple[OnePagerDoc | None, ...]) -> None:
+        """Move the generation of every slot whose document was replaced since ``before`` — the
+        ONE place slot generations are counted (G31): it sees every writer, the session lock
+        held, and never moves one back."""
+        now = _slots(self.server.state)
+        for slot, was, doc in zip(SLOTS, before, now, strict=True):
+            if doc is not was:
+                self.server.generations[slot] += 1
 
     def _json_body(self, *, preview: bool) -> dict[str, Any]:
         """A studio API call's body: one small JSON object (``Content-Type: application/json``,
@@ -690,25 +845,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def _wants_json(self) -> bool:
         return "application/json" in self.headers.get("Accept", "")
 
-    def _post(
-        self,
-        path: str,
-        upload: tuple[dict[str, str], str | None, bytes] | None,
-        form: dict[str, str],
-    ) -> _Reply:
+    def _post(self, path: str, form: dict[str, str]) -> _Reply:
         st = self.server.state
-        if path in _UPLOAD_PAGES and upload is not None:
-            fields, name, data = upload
-            page = "compare" if path.startswith("/onepager-compare") else "timeline"
-            params = {**fields, "page": page, "kind": _UPLOAD_KINDS[path]}
-            outcome = studio_actions.perform(
-                st, st.history, "upload", params, max_bytes=MAX_UPLOAD_BYTES, upload=(name, data)
-            )
-            landed = outcome.page or page  # a restore lands on the page its export came from
-            if self._wants_json():
-                # the studio posts the file with fetch and repaints from the answer
-                return self._studio(landed, reveal=outcome.label is not None, outcome=outcome)
-            return _redirect(PAGES[landed][0])
         get = form.get
         if path == "/quit":
             self._quit = True  # the server stops once this page is written (``_dispatch``)
@@ -765,6 +903,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(reply.body)
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
+
+
+def _slots(st: LodestarState) -> tuple[OnePagerDoc | None, ...]:
+    """The documents of :data:`SLOTS`, in order."""
+    return (st.onepager, st.onepager_prior, st.onepager_current)
+
+
+def _slot_of(page: str, slot: str | None) -> str:
+    """The slot an upload to ``page`` replaces: the Timeline's list, or the Compare slot named
+    as ``perform`` reads it (``current`` when none is)."""
+    if page != "compare":
+        return "onepager"
+    return "prior" if (slot or "current").strip().lower() == "prior" else "current"
 
 
 def _same_origin(fetch_site: str | None, origin: str | None, hosts: frozenset[str]) -> bool:

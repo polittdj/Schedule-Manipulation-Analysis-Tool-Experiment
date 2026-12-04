@@ -26,12 +26,17 @@ import datetime as dt
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from schedule_forensics.reports.onepager import key_aliases
+from schedule_forensics.reports.onepager_links import rebind
+from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
+from schedule_forensics.web import lodestar_schedule
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_history import History, capture
-from schedule_forensics.web.onepager import TEMPLATE_HEADER, TEMPLATE_ROWS
+from schedule_forensics.web.onepager import TEMPLATE_HEADER, TEMPLATE_ROWS, link_idents
 from schedule_forensics.web.onepager_common import OnePagerSession
+from schedule_forensics.web.onepager_compare import compare_link_idents
 
 #: The studio's two pages, by the name its API uses.
 PAGES: tuple[str, str] = ("timeline", "compare")
@@ -123,10 +128,14 @@ def perform(
     *,
     max_bytes: int,
     upload: tuple[str | None, bytes] | None = None,
+    schedule: tuple[Schedule, str] | str | None = None,
 ) -> Outcome:
     """Do ``action`` with ``params`` (every value a string, as a form or a JSON body gives it) on
     ``params["page"]``, log it, and say how it went. ``upload`` is ``(file name, bytes)`` for the
-    ``upload`` action. An unknown action changes nothing and says so."""
+    ``upload`` action. ``schedule`` is what LODESTAR's intake made of a LIST upload that is not a
+    workbook (CONTRACT G31): the schedule read and the digest of the uploaded bytes — landed as an
+    unmapped schedule document — or the sentence that refused it; ``None`` (a workbook) takes
+    today's path. An unknown action changes nothing and says so."""
     page = page_of(params.get("page"))
     get = params.get
     before = capture(st)
@@ -153,6 +162,11 @@ def perform(
             label = f"Restored from {actions.source_name(name)}"
             history.record(label, before, st, always=True)
             return Outcome(label, got.message, "pass", page=got.page)
+        if isinstance(schedule, str):
+            _tell(st, page, schedule)
+            return Outcome(None, schedule, "warn")
+        if schedule is not None:
+            return _schedule_loaded(st, history, page, get("slot"), name, schedule, before)
         if compare:
             slot = (get("slot") or "current").strip().lower()
             had = st.onepager_prior if slot == "prior" else st.onepager_current
@@ -250,6 +264,62 @@ def perform(
         toast = f"Marked {word} — the page bars and every PowerPoint now carry it."
         return _logged(history, f"Marking switched to {word}", before, st, toast=toast)
     return Outcome(None, f"Unknown action “{action[:20]}” — nothing changed.", "warn")
+
+
+def _schedule_loaded(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    slot: str | None,
+    name: str | None,
+    schedule: tuple[Schedule, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """A schedule dropped on a list slot lands as an UNMAPPED schedule document — no swimlane
+    field, no include flag: nothing drawn yet — with its own sentence: the file read, how many
+    tasks, what to choose next. A NEW document every time, so the same file dropped twice is
+    loaded twice (``perform`` decides a load by identity). Logged and undoable like any load; the
+    operator's logic links are re-bound exactly as a list's load re-binds them."""
+    read, sign = schedule
+    source = actions.source_name(name)
+    doc = lodestar_schedule.document(read, FieldMapping(), source=source, digest=sign)
+    count = len(read.tasks)
+    tasks = f"{count:,} task" + ("" if count == 1 else "s")
+    choose = "Nothing is drawn yet: choose the swimlane field and the include field."
+    cut = actions.name_cut_notice(name)
+    if page == "compare":
+        which = (slot or "current").strip().lower()
+        if which not in ("prior", "current"):
+            msg = f"Unknown slot “{which[:20]}” — drop the schedule onto PRIOR or CURRENT."
+            _tell(st, page, msg)
+            return Outcome(None, msg, "warn")
+        if which == "prior":
+            st.onepager_prior = doc
+        else:
+            st.onepager_current = doc
+            st.onepager_compare_links = rebind(
+                st.onepager_compare_links,
+                compare_link_idents(st),
+                actions._compare_labels(st),
+                actions._compare_aliases(st),
+            )
+        st.onepager_compare_title = ""
+        st.onepager_compare_msg = (
+            f"Read {source} as the {which.upper()} schedule: {tasks}. {choose}{cut}"
+        )
+        st.onepager_compare_is_error = False
+        label = f"{which.upper()} schedule loaded"
+    else:
+        st.onepager = doc
+        st.onepager_title = ""
+        st.onepager_links = rebind(
+            st.onepager_links, link_idents(st), actions._labels(st), key_aliases(doc.items)
+        )
+        st.onepager_msg = f"Read {source}: {tasks}. {choose}{cut}"
+        st.onepager_is_error = False
+        label = f"Schedule loaded: {source}"
+    history.record(label, before, st, always=True)
+    return _loaded(st, page, label)
 
 
 def st_unclassified(st: object) -> bool:

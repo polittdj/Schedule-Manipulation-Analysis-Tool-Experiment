@@ -408,7 +408,12 @@ def test_uploads_with_accept_json_answer_the_state_and_are_logged(live: Live) ->
     )
     refused = json.loads(bad.body)
     assert bad.status == 200 and refused["label"] is None and refused["toast"]["status"] == "warn"
-    assert refused["toast"]["text"].startswith("Could not read that file")
+    # re-derived 2026-12-04 (stage B8, G31): a list slot also takes a schedule, so a file of no
+    # kind is told what the slot takes — never "not a valid .xlsx" (POLARIS² still says that)
+    assert refused["toast"]["text"] == (
+        "notes.xlsx was not loaded: a list slot takes an Excel list (.xlsx), a native MS Project "
+        "schedule (.mpp) or MS Project's XML (.xml), and this file is none of them."
+    )
     assert _owned(live.state) == before and _state(live)["history"] == log
     assert log == ["CURRENT list loaded", "PRIOR list loaded", "List loaded: Program list.xlsx"]
 
