@@ -13,6 +13,12 @@ Seen red first, measured in all four themes:
   break-word``) — the naming row was there and its text ran out of its box: the document grew to
   1,892-2,327 px wide on a 1,280 px viewport, so the whole page scrolled sideways.
 
+The row's "Show the full reason" disclosure is measured too: closed, its text is not shown
+(``checkVisibility()`` — this chromium keeps a closed text's laid-out box, 840 x 139 px, so a box
+count cannot tell) and the disclosure is no taller than its summary line; opened from the KEYBOARD
+(focus, Enter — no mouse), the whole reason is shown inside the row's box, and the page is no wider
+than the viewport.
+
 On ``main`` alone (no #746) the product names nothing, so this stays red until #746 merges.
 """
 
@@ -64,6 +70,27 @@ _MEASURE = r"""
   });
   return {theme: document.documentElement.dataset.theme || '', viewport: window.innerWidth,
           documentWidth: document.documentElement.scrollWidth, bad, rows};
+}
+"""
+
+
+_DISCLOSURE = r"""
+() => {
+  const details = document.querySelector('.notice.err details.explainer');
+  const text = details.querySelector('p');
+  const row = details.closest('.notice');
+  const box = row.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const ink = range.getBoundingClientRect();
+  // checkVisibility(), not a box count: this chromium keeps the closed text's laid-out box
+  // (840 x 139 px, measured) while painting none of it; the disclosure's own height is the space
+  return {open: details.open, shown: text.checkVisibility(), text: text.innerText,
+          height: details.getBoundingClientRect().height,
+          focused: document.activeElement === details.querySelector('summary'),
+          left: box.left, right: box.right, bottom: box.bottom, inkLeft: ink.left,
+          inkRight: ink.right, inkBottom: ink.bottom, viewport: window.innerWidth,
+          documentWidth: document.documentElement.scrollWidth};
 }
 """
 
@@ -146,6 +173,13 @@ def test_the_naming_is_whole_and_inside_its_box(browser: Any, served: str, theme
             [{"name": "Plan.mpp", "mimeType": "application/octet-stream", "buffer": b"\x00"}],
         )
     seen = page.evaluate(_MEASURE)
+    disclosures = page.locator(".notice.err details.explainer > summary")
+    count = disclosures.count()
+    closed = page.evaluate(_DISCLOSURE) if count else None
+    if count:
+        disclosures.first.focus()
+        page.keyboard.press("Enter")
+    opened = page.evaluate(_DISCLOSURE) if count else None
     context.close()
     assert seen["theme"] == theme and not page_errors
     named = [row for row in seen["rows"] if row["text"].startswith("Passed over: ")]
@@ -164,3 +198,15 @@ def test_the_naming_is_whole_and_inside_its_box(browser: Any, served: str, theme
     assert seen["documentWidth"] <= seen["viewport"], (
         f"the page is {seen['documentWidth']} px wide on a {seen['viewport']} px viewport"
     )
+    assert count == 1 and closed is not None and opened is not None, "no 'Show the full reason'"
+    assert not closed["open"] and not closed["shown"], "the whole reason is shown before asked"
+    assert closed["height"] < opened["height"], "the closed disclosure holds the reason's space"
+    assert opened["open"] and opened["focused"] and opened["shown"], "Enter did not open it"
+    assert opened["text"] == f"{mpp_mpxj._NO_JAVA_REASON} {NAMING}"
+    assert opened["inkLeft"] >= opened["left"] - 0.5
+    assert opened["inkRight"] <= opened["right"] + 0.5, (
+        f"the whole reason runs out of its row: ink to {opened['inkRight']:.0f} px, "
+        f"row to {opened['right']:.0f} px"
+    )
+    assert opened["inkBottom"] <= opened["bottom"] + 0.5
+    assert opened["documentWidth"] <= opened["viewport"]

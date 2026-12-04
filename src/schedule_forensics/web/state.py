@@ -113,6 +113,9 @@ class _Flash:
     #: ADR-0560: each distinct naming of the settings the Java lookup passed over (ADR-0556), once
     #: per upload — it describes the machine, not a file, so it is not repeated in each file's row.
     passed_over: tuple[str, ...] = ()
+    #: ADR-0560: (index into ``errors``, the whole reason) for each refused file whose row shows
+    #: less than its reason — what that row's "Show the full reason" disclosure holds.
+    disclosed: tuple[tuple[int, str], ...] = ()
 
 
 @dataclass(frozen=True)

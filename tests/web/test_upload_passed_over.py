@@ -12,7 +12,9 @@ The contract pinned here:
   characters, and ``…`` when that text was cut (a cut is marked, never silent);
 * the naming is shown whole, in a row of its own, ONCE per upload: the Java lookup is a property of
   the machine, probed once per ingest (ADR-0293), so a folder of ``.mpp`` files does not repeat it;
-* the reason's middle — its generic advice — is not dumped onto the page.
+* the reason's middle — its generic advice — is not dumped onto the page: the row carries the whole
+  reason, every line, behind a closed "Show the full reason" disclosure (the house ``.explainer``),
+  at the operator's ruling of 2026-12-04 ("do what you recommend and follow best practices").
 
 Seen red first, on ``main`` + #746 before this change: the page held the 160-character opening, no
 ``…`` and no naming. On ``main`` alone the product names nothing, so the three tests that need a
@@ -56,6 +58,11 @@ NEEDS_746 = (
 )
 
 _ERR_ROW = re.compile(r'<div class="notice err">(.*?)</div>', re.S)
+_DISCLOSURE = re.compile(
+    r"<details(?P<open> open)? class=explainer><summary>Show the full reason</summary>"
+    r"<p>(?P<text>.*?)</p></details>",
+    re.S,
+)
 
 
 @pytest.fixture
@@ -105,8 +112,17 @@ def _upload(*names: str, data: bytes = b"\x00not a schedule") -> str:
 
 
 def _err_rows(page: str) -> list[str]:
-    """Every error row on the page, as the operator reads it."""
-    return [html.unescape(row) for row in _ERR_ROW.findall(page)]
+    """Every error row on the page, as the operator reads it with every disclosure closed."""
+    return [html.unescape(_DISCLOSURE.sub("", row)) for row in _ERR_ROW.findall(page)]
+
+
+def _disclosures(page: str) -> list[tuple[bool, str]]:
+    """Each error row's "Show the full reason" disclosure: (open, its text, line breaks kept)."""
+    return [
+        (bool(m["open"]), html.unescape(m["text"].replace("<br>", "\n")))
+        for row in _ERR_ROW.findall(page)
+        for m in _DISCLOSURE.finditer(row)
+    ]
 
 
 @posix_only
@@ -117,12 +133,14 @@ def test_the_upload_page_names_the_settings_the_java_lookup_passed_over(
     page, whole, as a row of its own. Seen red on ``main`` + #746: the row stopped at
     "No admin rights? Extra" and the naming was nowhere."""
     _pass_over(no_java, monkeypatch)
-    rows = _err_rows(_upload("Plan.mpp"))
+    page = _upload("Plan.mpp")
+    rows = _err_rows(page)
     assert NAMING in rows, NEEDS_746
     assert rows == [
         f"Could not import Plan.mpp: {mpp_mpxj._NO_JAVA_REASON[:160]}…",
         NAMING,
     ]
+    assert _disclosures(page) == [(False, f"{mpp_mpxj._NO_JAVA_REASON} {NAMING}")]
 
 
 @posix_only
@@ -131,8 +149,10 @@ def test_a_folder_of_mpp_files_is_told_once(no_java: Path, monkeypatch: pytest.M
     its row; the naming — the machine's, probed once for the ingest — is said once, not three
     times."""
     _pass_over(no_java, monkeypatch)
-    rows = _err_rows(_upload("Plan_v1.mpp", "Plan_v2.mpp", "Plan_v3.mpp"))
+    page = _upload("Plan_v1.mpp", "Plan_v2.mpp", "Plan_v3.mpp")
+    rows = _err_rows(page)
     assert rows.count(NAMING) == 1, NEEDS_746
+    assert [opened for opened, _text in _disclosures(page)] == [False, False, False]
     files = [row for row in rows if row != NAMING]
     assert [row.split(":", 1)[0] for row in files] == [
         f"Could not import Plan_v{n}.mpp" for n in (1, 2, 3)
@@ -145,15 +165,19 @@ def test_each_file_keeps_its_row_and_the_reasons_middle_is_not_dumped(
     no_java: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The row is the reason's opening — its first 160 characters, byte for byte what the page
-    showed before — and its cut is marked. The middle, the generic advice, stays off the page."""
+    showed before — and its cut is marked. The middle, the generic advice, is not on the page as
+    the operator reads it: it is only behind the row's closed "Show the full reason"."""
     _pass_over(no_java, monkeypatch)
     page = _upload("Plan.mpp")
     row = f"Could not import Plan.mpp: {mpp_mpxj._NO_JAVA_REASON[:160]}…"
     assert row in _err_rows(page)
+    [(opened, whole)] = _disclosures(page)
+    shown = _DISCLOSURE.sub("", page)
     middle = mpp_mpxj._NO_JAVA_REASON[160:]
     for words in ("aka.ms/download-jdk", "winget install", "no PATH change needed"):
         assert words in middle  # the oracle: each is the reason's own, past the cut
-        assert words not in page
+        assert words in whole and not opened
+        assert words not in shown
 
 
 @posix_only
@@ -162,6 +186,7 @@ def test_with_nothing_passed_over_nothing_is_named(no_java: Path) -> None:
     nothing — no naming is ever made up — and the file's row is the same marked opening."""
     page = _upload("Plan.mpp")
     assert _err_rows(page) == [f"Could not import Plan.mpp: {mpp_mpxj._NO_JAVA_REASON[:160]}…"]
+    assert _disclosures(page) == [(False, mpp_mpxj._NO_JAVA_REASON)]
     assert "Passed over" not in page
 
 
@@ -173,8 +198,9 @@ def test_a_reason_that_fits_is_shown_whole_and_unmarked() -> None:
         parse_json_text(data.decode("utf-8-sig"))  # what the upload does with a .json's bytes
     reason = str(refused.value).splitlines()[0]
     assert 0 < len(reason) <= 160  # the twin's premise, measured, not assumed
-    rows = _err_rows(_upload("broken.json", data=data))
-    assert rows == [f"Could not import broken.json: {reason}"]
+    page = _upload("broken.json", data=data)
+    assert _err_rows(page) == [f"Could not import broken.json: {reason}"]
+    assert "<details" not in "".join(_ERR_ROW.findall(page))  # nothing hidden, nothing to show
 
 
 @posix_only
@@ -187,7 +213,54 @@ def test_the_naming_is_escaped_like_every_row(
     page = _upload("Plan.mpp")
     assert NAMING.replace("(jdk)", "(<b>jdk</b>)") in _err_rows(page), NEEDS_746
     assert "(&lt;b&gt;jdk&lt;/b&gt;)" in page
+    assert "(&lt;b&gt;jdk&lt;/b&gt;)" in "".join(m["text"] for m in _DISCLOSURE.finditer(page))
     assert "<b>jdk</b>" not in page
+
+
+def _refuse_with(reason: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every upload is refused with ``reason``, standing in for what an importer might write."""
+    from schedule_forensics.web import app as app_module
+
+    def refuse(name: str, data: bytes) -> None:
+        raise ImporterError(reason)
+
+    monkeypatch.setattr(app_module, "_parse_upload", refuse)
+
+
+def test_every_line_of_a_reason_is_behind_its_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The row reads the first line; the lines after it were dropped without a mark. Now they are
+    in the row's disclosure, a line each, escaped."""
+    _refuse_with("first line\nsecond <line> & more", monkeypatch)
+    page = _upload("plan.xer")
+    assert _err_rows(page) == ["Could not import plan.xer: first line"]
+    assert _disclosures(page) == [(False, "first line\nsecond <line> & more")]
+    assert "first line<br>second &lt;line&gt; &amp; more" in page
+
+
+def test_a_reason_longer_than_any_measured_is_bounded_and_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The disclosure carries at most 4,000 characters and says how many it left out — never a
+    silent cut, never an unbounded message on the page."""
+    _refuse_with("y" * 5000, monkeypatch)
+    page = _upload("plan.xer")
+    assert _err_rows(page) == ["Could not import plan.xer: " + "y" * 160 + "…"]
+    assert _disclosures(page) == [(False, "y" * 4000 + "… (1,000 more characters)")]
+
+
+def test_a_disclosure_is_the_house_one_closed_and_escaped() -> None:
+    """The renderer: one ``.explainer`` per row that shows less than its reason, closed, each line
+    escaped and kept; none for a row that shows all of it."""
+    from schedule_forensics.web.chrome import _flash_html
+    from schedule_forensics.web.state import _Flash
+
+    flash = _Flash(errors=("a.mpp: cut…", "b.xer: whole"), disclosed=((0, "cut <b>\nnext"),))
+    assert _flash_html(flash) == (
+        '<div class="notice err">Could not import a.mpp: cut…'
+        "<details class=explainer><summary>Show the full reason</summary>"
+        "<p>cut &lt;b&gt;<br>next</p></details></div>"
+        '<div class="notice err">Could not import b.xer: whole</div>'
+    )
 
 
 def test_a_flash_that_holds_only_a_naming_still_shows_it() -> None:
@@ -203,18 +276,31 @@ def test_a_flash_that_holds_only_a_naming_still_shows_it() -> None:
 
 
 @pytest.mark.parametrize(
-    ("reason", "row", "naming"),
+    ("reason", "row", "naming", "whole"),
     [
-        ("", "unreadable file", ""),
-        ("short reason", "short reason", ""),
-        ("x" * 160, "x" * 160, ""),
-        ("x" * 161, "x" * 160 + "…", ""),
-        ("first line\nPassed over: a later line", "first line", ""),
-        ("Passed over: all of it", "Passed over: all of it", ""),
-        ("Java never passed over: lower case", "Java never passed over: lower case", ""),
-        ("Short. Passed over: A (a) — Give it.", "Short.", "Passed over: A (a) — Give it."),
-        ("y" * 200 + " Passed over: B (b).", "y" * 160 + "…", "Passed over: B (b)."),
-        ("z" * 160 + " Passed over: C (c).", "z" * 160, "Passed over: C (c)."),
+        ("", "unreadable file", "", ""),
+        ("short reason", "short reason", "", ""),
+        ("x" * 160, "x" * 160, "", ""),
+        ("x" * 161, "x" * 160 + "…", "", "x" * 161),
+        (
+            "first line\nPassed over: a later line",
+            "first line",
+            "",
+            "first line\nPassed over: a later line",
+        ),
+        ("first line\n  \n", "first line", "", ""),
+        ("Passed over: all of it", "Passed over: all of it", "", ""),
+        ("Java never passed over: lower case", "Java never passed over: lower case", "", ""),
+        ("Short. Passed over: A (a) — Give it.", "Short.", "Passed over: A (a) — Give it.", ""),
+        (
+            "y" * 200 + " Passed over: B (b).",
+            "y" * 160 + "…",
+            "Passed over: B (b).",
+            "y" * 200 + " Passed over: B (b).",
+        ),
+        ("z" * 160 + " Passed over: C (c).", "z" * 160, "Passed over: C (c).", ""),
+        ("w" * 4001, "w" * 160 + "…", "", "w" * 4000 + "… (1 more character)"),
+        ("v" * 4000, "v" * 160 + "…", "", "v" * 4000),
     ],
     ids=[
         "empty",
@@ -222,16 +308,22 @@ def test_a_flash_that_holds_only_a_naming_still_shows_it() -> None:
         "exactly_160",
         "161_is_cut",
         "first_line_only",
+        "blank_lines_hide_nothing",
         "naming_alone_is_the_row",
         "case_and_colon_matter",
         "short_with_naming",
         "long_with_naming",
         "160_before_naming",
+        "4001_is_bounded",
+        "4000_is_whole",
     ],
 )
-def test_the_row_and_the_naming_split_one_reason(reason: str, row: str, naming: str) -> None:
-    """Where the split falls, case by case: only the first line is read, a cut is marked, and only
-    ``Passed over: `` (that case, that colon) after some text opens a naming."""
+def test_the_row_the_naming_and_the_disclosure_split_one_reason(
+    reason: str, row: str, naming: str, whole: str
+) -> None:
+    """Where the split falls, case by case: only the first line is the row, a cut is marked, only
+    ``Passed over: `` (that case, that colon) after some text opens a naming, and the disclosure
+    holds the whole reason exactly when the row and the naming show less of it."""
     from schedule_forensics.web.app import _refusal_parts
 
-    assert _refusal_parts(reason) == (row, naming)
+    assert _refusal_parts(reason) == (row, naming, whole)

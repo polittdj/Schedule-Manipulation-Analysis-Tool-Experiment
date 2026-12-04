@@ -1,12 +1,13 @@
-# Handoff — 2026-12-04 (c) (the upload page names the settings the Java lookup passed over: ADR-0556's naming whole, once per upload; every cut refusal marked `…`; a long setting can no longer widen the page · ADR-0560 · v1.0.313 · red until #746 merges, on purpose)
+# Handoff — 2026-12-04 (c) (the upload page names the settings the Java lookup passed over: ADR-0556's naming whole, once per upload; every cut refusal marked `…` with its whole reason behind a closed "Show the full reason"; a long setting can no longer widen the page · ADR-0560 · v1.0.313 · red until #746 merges, on purpose)
 
 > **A UI follow-up to ADR-0556 (pull request #746), beside the AUDIT-2026-09-23 campaign.** Branch
-> `claude/upbeat-darwin-7d69b9`, from `main` @ `5b907599`, draft pull request #751 — the OPERATOR merges. **It depends on
+> `claude/upbeat-darwin-7d69b9`, from `main` @ `5b907599`, draft pull request #751 — **session A172 merges** (the operator,
+> asked in this session on 2026-12-04: "YES", A172 is the one merge coordinator). **It depends on
 > #746:** on `main` alone the reason names nothing, so seven tests here are red until #746 is on `main` — the operator
 > chose "fresh main, red until #746" when asked, because the brief's premise (ADR-0556 on `main`) was false.
 > **v1.0.313 and ADR-0560 on purpose:** #746 holds ADR-0556 / v1.0.312; #748 holds ADR-0558 (at a stale v1.0.310).
-> **Merge order: #746, then this** — after this branch merges `main`, re-checks both numbers, rebuilds the wheel and
-> the nine installers and goes green.
+> **After #746:** once A172 merges #746, this branch merges `main`, re-checks both numbers, rebuilds the wheel and the
+> nine installers, goes green, and only then opens its description with `READY FOR A172 TO MERGE` — nothing after.
 
 **Recorded first — pull request #749's merge (owed by this work commit, observed through the API).** #749 (ADR-0559,
 v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as `5b907599` (parent `676ee840`), 81 seconds after
@@ -25,7 +26,9 @@ widen the page to 2,327 px on a 1,280 px viewport.
 **What landed (ADR-0560).** `web/app.py::_refusal_parts` splits a reason: the file's row is the first line up to the
 naming, at most 160 characters (the same characters as before), `…` when cut — every cut refusal is now marked; the
 naming (`Passed over: … Give the full path.`) is shown whole, escaped, in a `.notice.err` row of its own, once per
-distinct naming per upload (`_Flash.passed_over`, `chrome._flash_html`); the reason's middle stays off the page;
+distinct naming per upload (`_Flash.passed_over`, `chrome._flash_html`); the reason's middle is not on the page as the
+operator reads it — each row that shows less than its reason carries the whole of it (every line, escaped, ≤ 4,000
+characters and the count of the rest) behind a closed "Show the full reason", the house `.explainer` (`_Flash.disclosed`);
 `.notice` gained `overflow-wrap:break-word`. JSON answer, redirect, log line, importers and `engine/` unchanged.
 
 **Verified.** Red first, each tree's `src` pinned and checked by `__file__`: `test_upload_passed_over.py` 15 failed / 1
@@ -34,6 +37,13 @@ that need a naming). `test_upload_passed_over_browser.py` (real chromium, the up
 4 failed before; 4 failed BY NAME with the fix and without the CSS line (ink 279–2128 px in a 264–1252 px box); 4
 passed after; 4 failed on `main`. Mutants 12/12 killed. Scratch renders: one file / three files / the long word, four
 themes, UI scale 90 / 100 / 125 % — the naming once, 0 clipped, no sideways scroll, `var(--bad)`, 0 page errors.
+**The disclosure round** (after the operator's rulings; a fresh union with #746's head `d81a1732`, which now merges into
+`main` cleanly): red first on this branch's committed code 25 failed / 2 passed → 27 passed; the oracle "closed means no
+box" fell — chromium keeps a closed text's laid-out box (840 × 139 px) — so the measure is `checkVisibility()` and the
+disclosure's own height (39 px closed, 191 px open); opened from the keyboard it is inside its row in all four themes;
+22 of 22 mutants killed; on `main` alone the same 7 #746 tests are red and nothing else (443 passed across the touched
+modules, the installer lockstep and LODESTAR; `pytest --collect-only` 9,091). The wheel and the nine installers were
+rebuilt after the last `src/` edit (still v1.0.313: unreleased).
 Full gate on the code-final tree (`c4bdefdd`): ruff (0.16.9 and 0.16.10), ruff format (1,478 files),
 mypy --strict (190 source files), bandit and `node --check` exit 0. pytest, measured before the documents were
 written: 8,943 passed, 20 skipped, 108 xfailed, 14 failed, exit 1 — the 7 that need #746 (by design), the 2
@@ -45,12 +55,10 @@ its band; `test_r10_performance_contract` [jarvis] — 2 tiles for 1), the three
 failed / 8,236 passed (the 3 + the 2; coverage 96.06 %), `browser` 4 failed / 804 passed / 0 skipped (the 4),
 `cui-guard`, `linux`, `windows` and LODESTAR on 3.10 ×3 green.
 
-**Open for the OPERATOR — rulings, nothing changed for them:** (1) the reason's middle (the portable-JDK and `winget`
-advice) is reachable nowhere on the page — an expander, or leave it; (2) N identical refusals still give N file rows
-(only the naming is said once) — group them, or leave it; (3) the fixed CPU/RAM HUD overlaps page content at the
-viewport's corner (every page, before this); (4) a message from session A172 (13:46Z) said the operator made A172
-the one merge coordinator (finished pull requests to open with `READY FOR A172 TO MERGE`) — unverified here, so #751's
-description was not changed for it.
+**The operator ruled, in this session:** (1) A172 is the one merge coordinator — "YES"; (2) the reason's middle — "do
+what you recommend and follow best practices": the closed disclosure above; (3) grouping identical refusals — their
+machine has Java, so it never arises for them: nothing changed. **Still open:** the fixed CPU/RAM HUD overlaps page
+content at the viewport's corner (every page, before this).
 
 **Traps this session paid for, by name.**
 * **The editable install imports the CHECKOUT's `src`.** A scratch worktree is measured only with
@@ -61,8 +69,8 @@ description was not changed for it.
   `GIT_ALTERNATE_OBJECT_DIRECTORIES` + `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a` — never into the clone.
 * **A mutant equivalent through the route is still a trap in the unit** (M10: the renderer's guard) — test the unit.
 
-**Next.** The operator merges #746; this branch then merges `main`, rebuilds, goes green, and the operator merges it
-and rules on the three items above. Then the campaign's queue, as the archived 2026-10-01 handoff and
+**Next.** A172 merges #746; this branch then merges `main`, rebuilds, goes green, opens its description with
+`READY FOR A172 TO MERGE`, and A172 merges it. Nothing is asked of the operator. Then the campaign's queue, as the archived 2026-10-01 handoff and
 `docs/STATE/AUDIT-2026-09-23.md` hold it.
 
 # (prior) handoffs — archived

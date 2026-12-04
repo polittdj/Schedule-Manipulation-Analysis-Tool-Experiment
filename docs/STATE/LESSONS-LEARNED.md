@@ -452,6 +452,9 @@ those fixed defects in earlier "closed" fixes:
   cut; the `…` now says so on every refusal longer than the row.
 * **An equivalent mutant through the route can still be a trap in the unit:** the renderer's guard ignored the new
   field and no route could tell — a one-line unit test made it killable.
+* **A box is not visibility.** The first oracle for "the disclosure is closed" was "its text has no box" — and chromium
+  keeps a closed `<details>`' text laid out (840 × 139 px) while painting none of it. A probe refuted the oracle before
+  it shipped; `checkVisibility()` and the container's own height (39 px closed, 191 px open) are the measure.
 
 ### 2026-12-04 (b) — "Done" is a claim about the whole path; attack it after it is green, before it merges; agents' patches are proven together, not apart
 

@@ -21081,5 +21081,9 @@ commit, not a rebase. The resolution:
   failed by name without the CSS line, 4 passed after, 4 failed on `main`; mutants 12/12; full gate exit 0 (ruff, format, mypy --strict 190 files, bandit, `node --check`); pytest 8,943 passed / 20
   skipped / 108 xfailed / 14 failed (7 need #746, 2 state-document guards this commit satisfies, 5 red
   identically on pristine `main` in this container); parity 280 passed; CI on `c4bdefdd` red on exactly those.
-- **Open for the operator:** the reason's middle unreachable on the page; N identical refusals give N rows; the fixed
-  HUD's overlap (pre-existing).
+- **Amended after the operator's rulings (same session):** A172 is the one merge coordinator ("YES"); the reason's
+  middle now sits behind a closed "Show the full reason" (the house `.explainer`; every line, escaped, ≤ 4,000
+  characters); no grouping (their machine has Java). Red first on a fresh union with #746's head `d81a1732`: 25
+  failed / 2 passed → 27 passed; the "no box when closed" oracle fell (chromium keeps the box) → `checkVisibility()`
+  and the disclosure's height; 22 of 22 mutants; wheel and nine installers rebuilt (v1.0.313, unreleased).
+- **Open for the operator:** the fixed HUD's overlap (pre-existing). Nothing else — A172 merges.

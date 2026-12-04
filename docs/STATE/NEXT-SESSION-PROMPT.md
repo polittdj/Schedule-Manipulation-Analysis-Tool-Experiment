@@ -28,15 +28,17 @@ as the resume line says.
 
 ## A seventeenth pull request beside the campaign (2026-12-04 (c), ADR-0560 — the upload page names the settings the Java lookup passed over; v1.0.313) — depends on #746
 
-`claude/upbeat-darwin-7d69b9` (from `main` @ `5b907599`), draft pull request #751 — the OPERATOR merges, and **only after
-#746**: seven of its tests stay red on `main` until ADR-0556's naming exists (the operator's choice, "fresh main, red
-until #746"). After #746 merges: merge `main` here, re-check the version (1.0.313) and the ADR number, rebuild the
-wheel and the nine installers, read CI. The upload page's refusal row keeps the reason's first 160 characters and
-marks a cut `…`; ADR-0556's naming is shown whole, once per upload, in its own `.notice.err` row; `.notice` wraps a
-word wider than the row. **Do NOT re-open:** the measured reason (686 characters, naming at 445), the fallen premises
-(the naming in each row; nothing clips a notice), the red-first runs, the 12 mutants, the four-theme and 90/125 %
-renders. **Open for the OPERATOR:** an expander for the reason's middle; grouping N identical refusals; the fixed
-HUD's overlap (pre-existing).
+`claude/upbeat-darwin-7d69b9` (from `main` @ `5b907599`), draft pull request #751 — **session A172 merges** (the
+operator's "YES", 2026-12-04), and **only after #746**: seven of its tests stay red on `main` until ADR-0556's naming
+exists (the operator's choice, "fresh main, red until #746"). After #746 merges: merge `main` here, re-check the
+version (1.0.313) and the ADR number, rebuild the wheel and the nine installers, read CI; when green, open the
+description with `READY FOR A172 TO MERGE` and push nothing more. The upload page's refusal row keeps the reason's first
+160 characters and marks a cut `…`; ADR-0556's naming is shown whole, once per upload, in its own `.notice.err` row; each
+row that shows less than its reason carries the whole of it behind a closed "Show the full reason" (the house
+`.explainer`); `.notice` wraps a word wider than the row. **Do NOT re-open:** the measured reason (686 characters,
+naming at 445), the fallen premises (the naming in each row; nothing clips a notice; "closed means no box"), the
+red-first runs, the 22 mutants, the four-theme and 90/125 % renders, the operator's three rulings (A172 merges; the
+disclosure; no grouping). **Open for the OPERATOR:** the fixed HUD's overlap (pre-existing).
 
 ## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311) — MERGED as `5b907599`
 

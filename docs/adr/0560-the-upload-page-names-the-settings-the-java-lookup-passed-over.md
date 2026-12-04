@@ -1,10 +1,11 @@
-# ADR-0560 — The upload page names the settings the Java lookup passed over: ADR-0556's naming began at character 445 of a 686-character reason and the row showed 160; it is now shown whole, once per upload, every cut row is marked `…`, and a long setting can no longer widen the page
+# ADR-0560 — The upload page names the settings the Java lookup passed over: ADR-0556's naming began at character 445 of a 686-character reason and the row showed 160; it is now shown whole, once per upload, every cut row is marked `…` and carries its whole reason behind a closed "Show the full reason", and a long setting can no longer widen the page
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Completes:** ADR-0556 decision 5 (the follow-up it scoped: "surfacing
 it there is a UI change under the design system") · **Depends on:** pull request #746 (ADR-0556, v1.0.312) — the naming
 exists only from it on, so this pull request is red until #746 is on `main`, on purpose · **Relates:** ADR-0293 (the
 `.mpp` capability is a property of the machine, probed once per ingest), ADR-0195 (the design system),
-ADR-0304/0305 (the measured-box proof) · **Ships:** v1.0.313
+ADR-0304/0305 (the measured-box proof) · **Ships:** v1.0.313 · **Amended the same day** at the operator's rulings
+(below): the whole reason behind a closed disclosure; no grouping; session A172 merges
 
 ## Context — the testimony, re-proved
 
@@ -40,8 +41,13 @@ navigates to the redirect, so that flash is what the operator reads. The capabil
    file rows. It describes the machine, not the file (ADR-0293), so a folder of N `.mpp` files does not repeat it N
    times. `web/app.py::_refusal_parts` splits one reason into (row, naming); `_Flash.passed_over` carries the
    naming; `chrome._flash_html` renders it escaped, and its guard names every field it renders.
-3. **The reason's middle is not dumped** — the generic advice (a portable JDK zip, `winget`, "or set JAVA_HOME") stays
-   off the page, as the operator asked ("without dumping the whole reason").
+3. **The reason's middle is not dumped, and not lost.** The row shows the opening; the generic advice (a portable JDK
+   zip, `winget`, "or set JAVA_HOME") is not on the page as the operator reads it ("without dumping the whole
+   reason"). Each row that shows less than its reason — cut, or with lines after the first — carries the whole of it
+   behind a **closed "Show the full reason" disclosure**: the importer's text, every line, escaped, at most 4,000
+   characters and the count of the rest (the longest refusal measured is 686 characters; the bound is for a message
+   nothing else bounds). It is the house `.explainer` (`<details>`, token-styled, `summary` already wearing the
+   `--focus` ring): no new mechanism, no new token. A row that shows all of its reason carries none.
 4. **`.notice` gains `overflow-wrap:break-word`** (`static/base.css`). The naming carries the settings as written, and
    one word wider than the row — measured with a 240-character `JAVA_HOME` — ran out of its box and widened the
    page. `break-word`, not the `anywhere` that `app.css` gives `.op-links .notice`: it wraps only a word that cannot
@@ -51,6 +57,18 @@ navigates to the redirect, so that flash is what the operator reads. The capabil
    over" (an `SF_JAVA` that is not used); a reason that is nothing but a naming is the row itself.
 6. **Unchanged:** the JSON answer to `X-SF-Ajax` (counts only), the redirect, the log line (no reason is logged),
    the importers, `engine/`. No token, color or font was added; the row uses `.notice.err` as every error row does.
+
+## Amendment — the operator's rulings of 2026-12-04, asked in this session
+
+1. **"Is A172 the one merge coordinator?" — "YES".** Session A172 squash-merges every pull request in order; this one
+   says `READY FOR A172 TO MERGE` on its description's first line only once it is finished (CI green on a head with the
+   latest `main` merged in), and nothing is pushed after that.
+2. **"Should the reason's middle be reachable?" — "Do what you recommend and follow best practices."** Recommended
+   and done: progressive disclosure, closed by default (decision 3) — the summary on the page, the whole reason one
+   keypress away, nothing logged (the log line names no reason, by design).
+3. **"Group identical refusals?"** — the operator's machine has Java, so it never shows N identical no-Java rows; the
+   question only arises on a machine without one. Nothing changed: each file keeps its own row (the upload's manifest),
+   the machine's naming is said once.
 
 ## QC-3 — the plan's assumptions, attacked before the first edit
 
@@ -94,6 +112,16 @@ color the resolved `var(--bad)`, 0 page errors, in all four themes; ordinary row
 the CSS line (64/43 px tall, 1,148/1,384 px wide); the same at UI scale 90 % and 125 % (CSS `zoom`, `sf-scale`), 24
 of 24. No density control reaches a dashboard notice (the product's only "density" is the Gantt/activity-grid pass).
 
+**The disclosure round** (after the operator's rulings), on a fresh union with #746's latest head `d81a1732` (it now
+merges into `main` with no conflict): red first against this branch's committed code (`7fa01aea`) — **25 failed, 2
+passed** (the short-reason twin and the renderer guard) — then **27 passed**. One oracle fell on the way: "closed means
+no box" — this chromium keeps a closed disclosure's text laid out (840 × 139 px, measured) while painting none of it;
+the measure is `checkVisibility()` (false closed, true open) and the disclosure's own height (39 px closed, 191 px open;
+209 in apollo). Opened from the keyboard (focus, Enter), the whole reason is inside its row in all four themes and the
+page is no wider than the viewport. Mutants: **22 of 22 killed** — the twelve below, re-aimed at the new call, plus the
+disclosure not rendered (12), rendered open (11), unescaped (3), unbounded (2), on every row (8), its lines joined (2),
+on the wrong row (11), later lines ignored (2), blank lines counted (1), and the CSS line (4, the browser module).
+
 **Mutants** — on `main` + #746, the whole module, each restored from a scratch copy: **12 of 12 killed**, each by a
 narrow named set — M1 the caller back to `[:160]` (5) · M2 no `…` (5) · M3a the naming left in each row (3) · M3b no
 de-duplication (1) · M4 the renderer skips the naming (4) · M5 the naming unescaped (1) · M6 a lower-case marker (7) ·
@@ -114,11 +142,10 @@ failed / 8,236 passed (the 3 + the 2; coverage 96.06 %), `browser` 4 failed / 80
 
 ## Deliberately NOT done
 
-* **The reason's middle is reachable nowhere on the page** (no expander, no tooltip; nor is it logged). The operator
-  asked for the naming without the whole reason; showing the rest is a ruling, not a fix.
-* **Lines after a reason's first** are still dropped, unmarked, as before.
-* **Identical refusals are not grouped:** N `.mpp` files on a Java-less machine still give N file rows; only the
-  machine's naming is said once.
+* **No tooltip, no log line** for the whole reason: a tooltip is out of reach of a keyboard and a touch screen, and the
+  log names no reason on purpose. The disclosure is the one place.
+* **Identical refusals are not grouped** (the operator's answer, above): N `.mpp` files on a Java-less machine give N
+  file rows, each with its own closed disclosure; only the machine's naming is said once.
 * **No structured field** on `ImporterError` carries the naming: it would edit `importers/mpp_mpxj.py`, #746's file;
   the string seam is guarded end to end instead (A9).
 * **The fixed CPU/RAM HUD** overlaps page content at the viewport's corner (seen in a daylight screenshot) — every page,
@@ -132,7 +159,8 @@ failed / 8,236 passed (the 3 + the 2; coverage 96.06 %), `browser` 4 failed / 80
 
 ## Consequences
 
-* **Merge order:** #746 first, then this. Then merge `main` here, re-check the version (1.0.313 — #746 holds 1.0.312,
-  #748 holds ADR-0558) and this ADR's number, and rebuild the wheel and the nine installers.
+* **After #746:** session A172 merges #746; then this branch merges `main`, re-checks the version (1.0.313 — #746 holds
+  1.0.312, #748 holds ADR-0558) and this ADR's number, rebuilds the wheel and the nine installers, goes green, and only
+  then opens its description with `READY FOR A172 TO MERGE`.
 * If ADR-0556's naming is reworded, `test_upload_passed_over*.py` go red: they transcribe decision 5's text.
 * Every refusal longer than 160 characters now ends in `…` on the upload page.
