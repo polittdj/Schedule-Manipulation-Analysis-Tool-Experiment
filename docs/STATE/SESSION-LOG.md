@@ -21243,3 +21243,36 @@ commit, not a rebase. The resolution:
 - **Rebuilt again from that tree:** the wheel (2,184,249 bytes, 282 packaged files byte-identical to `src/`) and
   the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
 - **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
+
+## 2026-12-04 (c) — The upload page names the settings the Java lookup passed over (ADR-0562) · v1.0.314 · #751
+
+- **Branch** `claude/upbeat-darwin-7d69b9`, from `main` @ `5b907599` (#749's squash, merged 12:47:31Z; tree `755f9226`
+  identical to its head `68715973`; installer-smoke #883 success, CI #2118 success (completed 2026-12-04 14:13:22Z)). Open pull requests: #738, #746
+  (ADR-0556, v1.0.312 — conflicted with `main` since #749), #747 (documents only), #748 (ADR-0558, v1.0.310).
+- **Premise refuted first:** the brief said ADR-0556 was on `main`; it was on draft #746. Asked, the operator chose
+  "fresh main, red until #746": proven locally on a scratch merge of `main` + #746 (never pushed), shipped on `main`
+  with seven tests that stay red, naming #746, until it merges.
+- **How:** measured the real reason on the union (686 characters, one line, naming at 445; the row 187 characters, no
+  naming); attacked the plan (A1–A9; "the naming in each row" fell to a folder of `.mpp` files, "nothing clips a
+  notice" fell to a 240-character `JAVA_HOME` in a real browser); red first on both trees; mutants; four-theme and
+  90/125 % renders through `#fileInput` on a live loopback server.
+- **Changed:** `web/app.py` (`_refusal_parts`, the `/upload` loop, the flash), `web/state.py` (`_Flash.passed_over`),
+  `web/chrome.py` (`_flash_html`), `static/base.css` (`.notice` `overflow-wrap:break-word`); tests
+  `test_upload_passed_over.py`, `test_upload_passed_over_browser.py` (new); ADR-0562; `pyproject.toml` 1.0.311 →
+  1.0.314; the wheel and the nine installers (MPXJ pin via a scratch bare repository); the state documents.
+- **Verified:** red first 15/1 on both trees → 17 passed on the union, 14/3 on `main`; browser 4 failed before, 4
+  failed by name without the CSS line, 4 passed after, 4 failed on `main`; mutants 12/12; full gate exit 0 (ruff, format, mypy --strict 190 files, bandit, `node --check`); pytest 8,943 passed / 20
+  skipped / 108 xfailed / 14 failed (7 need #746, 2 state-document guards this commit satisfies, 5 red
+  identically on pristine `main` in this container); parity 280 passed; CI on `c4bdefdd` red on exactly those.
+- **Amended after the operator's rulings (same session):** A172 is the one merge coordinator ("YES"); the reason's
+  middle now sits behind a closed "Show the full reason" (the house `.explainer`; every line, escaped, ≤ 4,000
+  characters); no grouping (their machine has Java). Red first on a fresh union with #746's head `d81a1732`: 25
+  failed / 2 passed → 27 passed; the "no box when closed" oracle fell (chromium keeps the box) → `checkVisibility()`
+  and the disclosure's height; 22 of 22 mutants; wheel and nine installers rebuilt (v1.0.314, unreleased).
+- **Open for the operator:** the fixed HUD's overlap (pre-existing). Nothing else — A172 merges.
+- **Brought up to `main` @ `34fdf5a4`** (#746 merged at 17:38:05Z) by a merge commit; renumbered to ADR-0562 /
+  v1.0.314 as the coordinator assigned; this PR's two modules 27 passed (the seven that waited for #746 now green); with #746's
+  Java-search, probe, installer-lockstep, LODESTAR, import-feedback, state-document, standing-rule, audit and guard
+  suites: 711 passed + the CUI census, which read the in-flight merge's 3-stage index (28 = 14 files x 2) and
+  passed 179/179 once staged; ruff, format (1,481 files), mypy --strict, bandit, `node --check` exit 0; the wheel
+  and the nine installers rebuilt at v1.0.314 last.

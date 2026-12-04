@@ -312,14 +312,28 @@ def _flash_html(flash: _Flash | None) -> str:
     Notices render even with nothing accepted and no errors — an upload where EVERY file was a
     collapsed byte-identical duplicate (ADR-0259) or unreadable must still say so, never land
     silently on an unchanged dashboard."""
-    if flash is None or (not flash.accepted and not flash.errors and not flash.notices):
+    if flash is None or not (flash.accepted or flash.errors or flash.passed_over or flash.notices):
         return ""
     parts: list[str] = []
     if flash.accepted:
         names = ", ".join(_e(a) for a in flash.accepted)
         parts.append(f'<div class="notice ok">Loaded {len(flash.accepted)}: {names}</div>')
-    for err in flash.errors:
-        parts.append(f'<div class="notice err">Could not import {_e(err)}</div>')
+    disclosed = dict(flash.disclosed)
+    for i, err in enumerate(flash.errors):
+        # ADR-0562: a row that shows less than its reason carries the whole of it, closed — the
+        # house disclosure (.explainer), every line kept, escaped like the row
+        whole = disclosed.get(i, "")
+        more = (
+            "<details class=explainer><summary>Show the full reason</summary><p>"
+            + "<br>".join(_e(line) for line in whole.splitlines())
+            + "</p></details>"
+            if whole
+            else ""
+        )
+        parts.append(f'<div class="notice err">Could not import {_e(err)}{more}</div>')
+    # ADR-0562: the Java lookup's naming, whole, once per upload — after the rows it explains
+    for named in flash.passed_over:
+        parts.append(f'<div class="notice err">{_e(named)}</div>')
     for note in flash.notices:
         parts.append(f'<div class="notice info">{_e(note)}</div>')
     return "".join(parts)

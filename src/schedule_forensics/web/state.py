@@ -110,6 +110,12 @@ class _Flash:
     #: non-blocking grouping notices (v4): folders with disagreeing internal titles, files grouped
     #: by filename needing attention, or a data-date tie broken by last-modified time.
     notices: tuple[str, ...] = ()
+    #: ADR-0562: each distinct naming of the settings the Java lookup passed over (ADR-0556), once
+    #: per upload — it describes the machine, not a file, so it is not repeated in each file's row.
+    passed_over: tuple[str, ...] = ()
+    #: ADR-0562: (index into ``errors``, the whole reason) for each refused file whose row shows
+    #: less than its reason — what that row's "Show the full reason" disclosure holds.
+    disclosed: tuple[tuple[int, str], ...] = ()
 
 
 @dataclass(frozen=True)

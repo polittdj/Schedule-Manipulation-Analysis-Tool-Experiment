@@ -1922,6 +1922,10 @@ def create_app(
         cache = get_default_cache()  # content-hash keyed parse cache (v4 Feature 2; fails soft)
         accepted: list[str] = []
         errors: list[str] = []
+        # ADR-0562: each distinct naming of the settings the Java lookup passed over, once per upload
+        passed_over: dict[str, None] = {}
+        # ADR-0562: (index into errors, the whole reason) where a file's row shows less than it
+        disclosed: list[tuple[int, str]] = []
         duplicate_notes: list[str] = []  # byte-identical uploads collapsed loudly (ADR-0259)
         ignored = 0  # non-schedule files inside a folder upload (skipped, not errored)
         upload_exts = {e.lower() for e in supported_extensions()}
@@ -1993,8 +1997,12 @@ def create_app(
                     try:
                         schedule = _parse_upload(name, data)
                     except (ImporterError, ValueError, OSError) as exc:
-                        reason = str(exc).splitlines()[0][:160] if str(exc) else "unreadable file"
+                        reason, named, whole = _refusal_parts(str(exc))
+                        if whole:  # the row shows less than the reason: its disclosure has it all
+                            disclosed.append((len(errors), whole))
                         errors.append(f"{name}: {reason}")
+                        if named:  # the machine's naming (ADR-0556), said once per upload
+                            passed_over.setdefault(named)
                         logger.warning(
                             "rejected upload; ext=%s bytes=%d", Path(name).suffix, len(data)
                         )
@@ -2075,7 +2083,13 @@ def create_app(
             ignored,
             len(st.schedules),
         )
-        st.flash = _Flash(accepted=tuple(accepted), errors=tuple(errors), notices=tuple(notices))
+        st.flash = _Flash(
+            accepted=tuple(accepted),
+            errors=tuple(errors),
+            notices=tuple(notices),
+            passed_over=tuple(passed_over),
+            disclosed=tuple(disclosed),
+        )
         # a single clean open jumps straight to its report (one file is unambiguous — a title-less
         # loose file's needs-attention flag can wait for /portfolio); but a folder ingest that also
         # skipped non-schedule OR unreadable files goes to the dashboard so its manifest is seen.
@@ -8035,6 +8049,54 @@ def _grouping_notices(projects: tuple[Project, ...]) -> tuple[str, ...]:
     if len(lines) > cap:
         lines = [*lines[:cap], f"(+{len(lines) - cap} more grouping notices)"]
     return tuple(lines)
+
+
+#: How much of a refused file's reason its upload row shows: the first line's first 160 characters.
+_REFUSAL_SHOWN = 160
+
+#: The most of a reason the row's "Show the full reason" disclosure carries (ADR-0562). The longest
+#: refusal measured is 686 characters (the no-Java reason with its naming); this bounds a message
+#: nothing else bounds, and counts what it leaves out.
+_REFUSAL_DISCLOSED = 4000
+
+#: ADR-0556's naming of the settings the Java lookup passed over opens with these words and runs to
+#: the end of the reason's first line (``mpp_mpxj._no_java_reason``). The case and the colon are
+#: part of it: other reasons say "never passed over" (an ``SF_JAVA`` that is not used).
+_PASSED_OVER = "Passed over: "
+
+
+def _refusal_parts(reason: str) -> tuple[str, str, str]:
+    """What the upload page shows of one refused file's reason (ADR-0562): the text of the file's
+    row; the naming of the settings the Java lookup passed over (ADR-0556), or ``""``; and the
+    whole reason for the row's "Show the full reason" disclosure, or ``""`` when the row and the
+    naming already show all of it.
+
+    The row is the reason's first line up to that naming, at most :data:`_REFUSAL_SHOWN`
+    characters of it, and ``…`` when it was cut: the cut is marked, never silent. The naming comes
+    back whole and apart, because it describes the machine, not the file (the probe answers once
+    per ingest, ADR-0293), so the page says it once per upload. It opens only after some text —
+    a reason that is nothing but a naming is the row itself. The disclosure is the reason as the
+    importer wrote it, every line, at most :data:`_REFUSAL_DISCLOSED` characters, and the count of
+    the rest.
+    """
+    if not reason:
+        return "unreadable file", "", ""
+    lines = reason.splitlines()
+    first = lines[0]
+    body, marker, rest = first.partition(_PASSED_OVER)
+    named = ""
+    if marker and body.strip():
+        first, named = body.rstrip(), marker + rest
+    cut = len(first) > _REFUSAL_SHOWN
+    if cut:
+        first = first[:_REFUSAL_SHOWN] + "…"
+    whole = ""
+    if cut or any(line.strip() for line in lines[1:]):
+        whole = reason[:_REFUSAL_DISCLOSED]
+        left = len(reason) - _REFUSAL_DISCLOSED
+        if left > 0:
+            whole += f"… ({left:,} more character{'' if left == 1 else 's'})"
+    return first, named, whole
 
 
 def _parse_upload(name: str, data: bytes) -> Schedule:

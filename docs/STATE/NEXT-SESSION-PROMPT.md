@@ -26,7 +26,20 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311)
+## An eighteenth pull request beside the campaign (2026-12-04 (c), ADR-0562 — the upload page names the settings the Java lookup passed over; v1.0.314) — #746 merged; READY when green
+
+`claude/upbeat-darwin-7d69b9` (from `main` @ `5b907599`), draft pull request #751 — **session A172 merges** (the
+operator's "YES", 2026-12-04), after #746, which merged at 17:38:05Z as `34fdf5a4`; this branch merged `main` there
+(numbers assigned by A172: ADR-0562, v1.0.314). When CI is green on its head, the description opens with
+`READY FOR A172 TO MERGE` and nothing more is pushed. The upload page's refusal row keeps the reason's first
+160 characters and marks a cut `…`; ADR-0556's naming is shown whole, once per upload, in its own `.notice.err` row; each
+row that shows less than its reason carries the whole of it behind a closed "Show the full reason" (the house
+`.explainer`); `.notice` wraps a word wider than the row. **Do NOT re-open:** the measured reason (686 characters,
+naming at 445), the fallen premises (the naming in each row; nothing clips a notice; "closed means no box"), the
+red-first runs, the 22 mutants, the four-theme and 90/125 % renders, the operator's three rulings (A172 merges; the
+disclosure; no grouping). **Open for the OPERATOR:** the fixed HUD's overlap (pre-existing).
+
+## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311) — MERGED as `5b907599`
 
 `claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the OPERATOR merges. Fixes
 what four reviewers found accepted and wrong past ADR-0557's decoder: a field's line separator / tab / line break, a
@@ -37,7 +50,7 @@ the red-first runs, the mutants. **Open for the OPERATOR:** the tab-in-an-empty-
 8-bit assumption both ways, whitespace / blank-name fallbacks; five pre-existing figure defects (calendar spans,
 `export_flag`, % complete vs dates, `outline_level`, the cache key for non-XER formats), each its own future pull request.
 
-## A seventeenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312)
+## A seventeenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312) — MERGED as `34fdf5a4`
 
 `claude/friendly-franklin-gxzcls`, draft pull request #746, from `main` @ `bb33bd23` (#744's squash), brought up to `main` @
 `676ee840` (#745) by a merge that renumbered it 1.0.308 → 1.0.312 (`main` had 1.0.309; #748 / #749 held 1.0.310 /
@@ -799,5 +812,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
-1.0.312. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0562. Version
+1.0.314. Schema 2.17.0.
