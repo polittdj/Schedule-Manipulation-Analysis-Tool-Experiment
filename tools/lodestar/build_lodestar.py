@@ -65,6 +65,8 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/web/onepager_compare.py",
     "schedule_forensics/web/onepager_actions.py",
     "schedule_forensics/web/lodestar_icons.py",
+    # LODESTAR 2.5: a schedule becomes the One-Pager's document (std-lib and the report modules)
+    "schedule_forensics/web/lodestar_schedule.py",
     "schedule_forensics/web/lodestar_history.py",
     "schedule_forensics/web/lodestar_actions.py",
     "schedule_forensics/web/lodestar_shell.py",

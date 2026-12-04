@@ -1,0 +1,406 @@
+"""A schedule becomes a One-Pager document: LODESTAR's derivation, with no markup and no I/O.
+
+LODESTAR 2.5 reads a native ``.mpp`` (through the vendored converter) or its MS Project XML into a
+:class:`~schedule_forensics.reports.schedule_read.Schedule`. This module turns that schedule, under
+the operator's field mapping, into the :class:`~schedule_forensics.reports.onepager.OnePagerDoc`
+every page, table and export already draws from (CONTRACT D3, G29). Pure functions of what they are
+given, each named by the stage-B plan as its contract with the stages after it: loading a slot calls
+:func:`digest` and :func:`document`; the actions :func:`remap`, :func:`retarget`, :func:`switch` and
+:func:`adopt`; the record's restore :func:`schedule_sentences`; the memory bound
+:func:`find_schedule`; the page :func:`left_out_named`. Standard library and the One-Pager's report
+modules only, so LODESTAR carries it unchanged.
+
+**The rows are WRITTEN, never parsed.** A schedule document is built directly from
+:func:`~schedule_forensics.reports.schedule_read.select`. Its ``rows`` are the template's six
+columns: row 1 the headings ``UID_HEADER_TEXT`` names, then one row per task ``select()`` keeps, in
+its order — the swimlane as ``display()`` gives it, the Unique ID, the name as the reader gives it,
+the STORED start and finish in ISO ``yyyy-mm-dd`` (a two-digit year reads back a century late), and
+a blank. The items are made from the same tasks, never read back from those rows: the sheet
+parser's heuristics misread a list whose names look like dates or placeholders (G29: v1 refuted).
+Each item's ``key`` and ``uid`` follow an Excel Unique-ID list's own rule (``onepager.keyed`` over
+the Unique IDs), so logic links, the comparison and the record treat the two alike: on every MSPDI
+fixture an Excel list with the same rows reads back the same items, keys included.
+
+**What enters a document** (G35). The tasks drawn: swimlane, Unique ID, name, stored dates, stored
+percent complete, shape (the file's Milestone field decides: G28, ruling 7) and the selected fields
+as ``display()`` shows them — G35's NAMED Law-2 exception: a duration in the file's declared day to
+two decimals, so 900 minutes on an 8-hour day is ``1.88 d`` where the product's tables show 1.9. A
+flagged task ``select()`` leaves out enters by Unique ID and reason alone; its name is the page's
+(:func:`left_out_named`), from the schedule the document holds. The file's Title, Subject, Author,
+Company, Manager, Category, Keywords and Comments and its project-level Name enter nothing, and nor
+do the reader's own ``Schedule.notes``: those are the page's (G23 as amended, attack SK1-02).
+
+**The pair's driving-slack state** (G23) lives in the documents, as IDENTICAL copies in a Compare
+pair's two: the target's Unique ID and the two switches. Each document then derives its own side
+from its own file. The target's name, while the target is a DRAWN row of it, else ``""`` (G49's
+safe default while the operator has not ruled: an undrawn target's name never leaves, and every
+carrier says "Unique ID N"). The project calendar's day the slack is counted in
+(``SlackTable.per_day``, never the file's declared ``MinutesPerDay``). A refusal as its KIND, one
+of G13's eight (the page writes the sentence). The notes as ``(kind, count)`` pairs. And on each
+drawn item the slack as shown, two decimals, where a value that rounds to zero is ``0.00``, never
+``-0.00`` (G40). With no target set nothing is derived (``per_day`` 0). A Timeline document holds
+no state, and nor does an Excel list's.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+from collections.abc import Iterable
+from dataclasses import replace
+from decimal import Decimal
+
+from schedule_forensics.reports.onepager import (
+    START_FINISH,
+    UID_HEADER_TEXT,
+    OnePagerDoc,
+    OnePagerItem,
+    SlackInfo,
+    keyed,
+)
+from schedule_forensics.reports.schedule_read import (
+    LEFT_OUT_REASONS,
+    FieldMapping,
+    SchedTask,
+    Schedule,
+    display,
+    select,
+    value,
+)
+from schedule_forensics.reports.schedule_slack import SlackUnavailable, driving_slack
+
+#: ``OnePagerDoc.derived`` of a schedule's document, and the sheet its rows stand in for.
+DERIVED = "schedule"
+SHEET = "Schedule"
+#: Row 1 of a schedule document: the template's six headings.
+HEADINGS: tuple[str, ...] = tuple(UID_HEADER_TEXT.split(" · "))
+#: The most Unique IDs one sentence spells out — the driving-slack sentences' rule.
+_NAMED = 10
+#: How each of ``select()``'s reasons reads in a sentence.
+_REASON_WORDS = {
+    "lane": "no swimlane value",
+    "undated": "no stored start or finish",
+    "inactive": "inactive",
+    "nameless": "no name",
+    "reversed": "finish before start",
+}
+_LANE_WORDS = "the field that names each task's swimlane"
+_INCLUDE_WORDS = "the flag that marks the tasks to draw"
+_NONE_FLAGGED = "No task of the schedule is flagged to be drawn."
+_NOT_HELD = (
+    "The schedule this slide was drawn from is not held: the slide was restored from its record. "
+    "Drop the schedule's file again to change its fields or its driving-slack target."
+)
+_ZERO = Decimal("0.00")
+
+
+class Refused(ValueError):
+    """A derivation that cannot be made. The message is a whole sentence for the page and quotes
+    nothing of the file."""
+
+
+def digest(data: bytes) -> str:
+    """The SHA-256 of the UPLOADED bytes, in hex: a document's ``schedule_digest`` (G36) — of the
+    ``.mpp`` itself, never of the XML the converter writes from it (two conversions of one file
+    differ by the converter's clock). Kept in memory only: never in a record, export or sentence."""
+    return hashlib.sha256(data).hexdigest()
+
+
+def document(
+    schedule: Schedule,
+    mapping: FieldMapping,
+    *,
+    source: str,
+    digest: str,
+    pair: SlackInfo | None = None,
+) -> OnePagerDoc:
+    """The schedule's document under ``mapping`` (G29). ``source`` is the upload's file name;
+    ``digest`` the :func:`digest` of its bytes; ``pair`` the pair's driving-slack state a Compare
+    document takes — its target and switches, its own side derived here — and ``None`` for a
+    Timeline document, which holds none.
+
+    Nothing is drawn until the mapping names both the swimlane field and the include flag — the
+    state every upload starts in — and the document's one note then says what to choose. A field
+    the file does not carry, an include field that is no flag, or an extra field chosen twice is
+    :class:`Refused`: a document's mapping is either incomplete or one this file answers, which is
+    what lets :func:`schedule_sentences` tell the two apart from the record alone."""
+    _check(schedule, mapping)
+    chosen = select(schedule, mapping)
+    labels = {field.key: field.label for field in schedule.fields}
+    rows: list[tuple[int, tuple[str, ...]]] = [(1, HEADINGS)]
+    items: list[OnePagerItem] = []
+    for row, (task, lane) in enumerate(zip(chosen.tasks, chosen.lanes, strict=True), start=2):
+        start, finish = _stored_dates(task)
+        name = value(task, "std:Name")
+        uid = str(task.uid)
+        rows.append((row, (lane, uid, name, start.isoformat(), finish.isoformat(), "")))
+        items.append(
+            OnePagerItem(
+                lane,
+                name,
+                start,
+                finish,
+                row,
+                None,
+                "",
+                uid,
+                percent=task.percent,
+                shape="milestone" if task.milestone else "task",
+                extras=tuple((key, display(schedule, task, key)) for key in mapping.extras),
+            )
+        )
+    left_out = tuple((uid, reason) for uid, _name, reason in chosen.left_out)
+    problems, notes = schedule_sentences(mapping, left_out, len(items))
+    doc = OnePagerDoc(
+        source,
+        SHEET,
+        tuple(keyed(items)),
+        problems,
+        notes,
+        layout=START_FINISH,
+        status_column="",
+        rows=tuple(rows),
+        uid_column="B",
+        derived=DERIVED,
+        extra_fields=tuple((key, labels[key]) for key in mapping.extras),
+        left_out=left_out,
+        mapping=mapping,
+        schedule=schedule,
+        schedule_digest=digest,
+    )
+    if pair is None:
+        return doc
+    return _with_state(doc, pair.target, pair.show_slack, pair.show_change)
+
+
+def schedule_sentences(
+    mapping: FieldMapping, left_out: tuple[tuple[int, str], ...], drawn: int
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """``(problems, notes)`` of a schedule document: the ONE function that writes them, from what
+    its record carries — the mapping's keys, the left-out ``(Unique ID, reason)`` pairs and the
+    number of rows drawn — so a restored document says what the live one said (G35).
+
+    ``problems``: one sentence counting the DISTINCT tasks left out, each by Unique ID with its
+    reasons (ten spelled out at most). ``notes``: with a field still to choose, what to choose;
+    with both chosen and no task flagged, that none is. Counts and Unique IDs only — never a name,
+    a field's label or anything else of the file."""
+    problems: tuple[str, ...] = ()
+    if left_out:
+        reasons: dict[int, set[str]] = {}
+        for uid, reason in left_out:
+            if reason not in _REASON_WORDS:
+                raise ValueError(
+                    "A flagged task is left out for one of the reasons lane, undated, inactive, "
+                    "nameless or reversed."
+                )
+            reasons.setdefault(uid, set()).add(reason)
+        named = [
+            f"Unique ID {uid} "
+            f"({'; '.join(_REASON_WORDS[reason] for reason in LEFT_OUT_REASONS if reason in why)})"
+            for uid, why in reasons.items()
+        ]
+        count = len(named)
+        shown = named[:_NAMED] + ([f"{count - _NAMED} more"] if count > _NAMED else [])
+        tasks = "task" if count == 1 else "tasks"
+        problems = (f"{count} flagged {tasks} left out: {_series(shown)}.",)
+    missing = [
+        words
+        for key, words in ((mapping.lane, _LANE_WORDS), (mapping.include, _INCLUDE_WORDS))
+        if not key
+    ]
+    notes: tuple[str, ...] = ()
+    if missing:
+        notes = (f"Nothing is drawn yet: choose {' and '.join(missing)}.",)
+    elif not drawn and not left_out:
+        notes = (_NONE_FLAGGED,)
+    return problems, notes
+
+
+def remap(doc: OnePagerDoc, mapping: FieldMapping) -> OnePagerDoc:
+    """``doc`` derived again from the schedule it holds under a new ``mapping``, its slack with it
+    (G23: new rows left underived would say "no path"); the pair's state it holds is kept."""
+    schedule = _held(doc)
+    return document(
+        schedule, mapping, source=doc.source, digest=doc.schedule_digest, pair=doc.slack
+    )
+
+
+def retarget(
+    prior: OnePagerDoc | None, current: OnePagerDoc | None, target: int | None
+) -> tuple[OnePagerDoc | None, OnePagerDoc | None]:
+    """The pair with ``target`` as the driving-slack target in BOTH documents (identical copies,
+    G23), each side derived from its own file; a target a file lacks is that side's refusal
+    (``unknown``), never an error. ``None`` CLEARS the target wherever a document holds the state
+    — no schedule needed, a mixed pair's and a restored pair's too (G39 as amended, attack SK2-07).
+    SETTING one needs a schedule held in both slots: an Excel list, an empty slot or a document
+    restored from its record is :class:`Refused`, naming the slot."""
+    show, change = _switches(prior, current)
+    if target is None:
+        return _cleared(prior, show, change), _cleared(current, show, change)
+    left = _settable("prior", prior)
+    right = _settable("current", current)
+    return _with_state(left, target, show, change), _with_state(right, target, show, change)
+
+
+def switch(
+    prior: OnePagerDoc | None,
+    current: OnePagerDoc | None,
+    *,
+    show: bool | None = None,
+    change: bool | None = None,
+) -> tuple[OnePagerDoc | None, OnePagerDoc | None]:
+    """The pair with the switches "show driving slack" (``show``) and "show the change from PRIOR"
+    (``change``) set — ``None`` keeps one as it is — as identical copies in every document that
+    holds the state. A switch governs the painting alone: nothing is derived again (G38)."""
+    was_show, was_change = _switches(prior, current)
+    now_show = was_show if show is None else show
+    now_change = was_change if change is None else change
+
+    def one(doc: OnePagerDoc | None) -> OnePagerDoc | None:
+        if doc is None or doc.slack is None:
+            return doc
+        return replace(doc, slack=replace(doc.slack, show_slack=now_show, show_change=now_change))
+
+    return one(prior), one(current)
+
+
+def adopt(doc: OnePagerDoc, other: OnePagerDoc | None) -> OnePagerDoc:
+    """A schedule document loaded into a Compare slot: it takes the pair's state from the other
+    slot's document — its target and switches — and derives its own side; with no state there (an
+    empty slot, an Excel list) it starts from none: no target, both switches off. An Excel list's
+    document holds no state and is returned as it is."""
+    if doc.derived != DERIVED:
+        return doc
+    state = None if other is None else other.slack
+    if state is None:
+        return _with_state(doc, None, False, False)
+    return _with_state(doc, state.target, state.show_slack, state.show_change)
+
+
+def left_out_named(doc: OnePagerDoc) -> tuple[tuple[int, str, str], ...]:
+    """``(Unique ID, name, reason)`` of each task the document leaves out — for the PAGE only, and
+    only while the document holds its schedule (``()`` after a restore: the names need the file
+    again). The name is the one the file stores, ``""`` when it stores none; never a made-up one."""
+    if doc.schedule is None:
+        return ()
+    names = {task.uid: value(task, "std:Name") for task in doc.schedule.tasks}
+    return tuple((uid, names.get(uid, ""), reason) for uid, reason in doc.left_out)
+
+
+def find_schedule(docs: Iterable[OnePagerDoc | None], digest: str) -> Schedule | None:
+    """The ``Schedule`` a document of ``docs`` holds for ``digest`` — the first in the order
+    given — or ``None``. A restored document's empty digest matches nothing."""
+    if not digest:
+        return None
+    for doc in docs:
+        if doc is not None and doc.schedule is not None and doc.schedule_digest == digest:
+            return doc.schedule
+    return None
+
+
+# --- the derivation's parts ---------------------------------------------------------------------
+
+
+def _check(schedule: Schedule, mapping: FieldMapping) -> None:
+    kinds = {field.key: field.kind for field in schedule.fields}
+    if mapping.lane and mapping.lane not in kinds:
+        raise Refused("The swimlane field chosen is not a field of this schedule.")
+    if mapping.include and kinds.get(mapping.include) not in {"flag", "bool"}:
+        raise Refused(
+            "The field chosen to mark the tasks to draw is not a Yes / No field of this schedule."
+        )
+    unknown = sum(1 for key in mapping.extras if key not in kinds)
+    if unknown:
+        raise Refused(
+            f"{unknown} of the extra fields chosen {'is' if unknown == 1 else 'are'} not a field "
+            "of this schedule."
+        )
+    if len(set(mapping.extras)) != len(mapping.extras):
+        raise Refused("An extra field was chosen twice; each is shown once.")
+
+
+def _stored_dates(task: SchedTask) -> tuple[dt.date, dt.date]:
+    start, finish = task.start, task.finish
+    if start is None or finish is None:  # select() keeps no such task
+        raise ValueError(f"Unique ID {task.uid} has no stored start or finish.")
+    return start.date(), finish.date()
+
+
+def _series(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def _held(doc: OnePagerDoc) -> Schedule:
+    if doc.derived != DERIVED:
+        raise Refused(
+            "An Excel list's swimlanes and tasks are its columns: it has no fields to map."
+        )
+    if doc.schedule is None:
+        raise Refused(_NOT_HELD)
+    return doc.schedule
+
+
+def _settable(slot: str, doc: OnePagerDoc | None) -> OnePagerDoc:
+    if doc is None or doc.derived != DERIVED:
+        held = "nothing" if doc is None else "an Excel list"
+        raise Refused(
+            f"A driving-slack target needs a schedule in both slots; the {slot} slot holds {held}."
+        )
+    if doc.schedule is None:
+        raise Refused(
+            f"The {slot} schedule is not held: the slide was restored from its record. Drop that "
+            f"file on the {slot} slot again to set a driving-slack target."
+        )
+    return doc
+
+
+def _switches(*docs: OnePagerDoc | None) -> tuple[bool, bool]:
+    """The pair's two switches, from the first document that holds the state."""
+    for doc in docs:
+        if doc is not None and doc.slack is not None:
+            return doc.slack.show_slack, doc.slack.show_change
+    return False, False
+
+
+def _cleared(doc: OnePagerDoc | None, show: bool, change: bool) -> OnePagerDoc | None:
+    if doc is None or doc.slack is None:
+        return doc
+    return _with_state(doc, None, show, change)
+
+
+def _with_state(doc: OnePagerDoc, target: int | None, show: bool, change: bool) -> OnePagerDoc:
+    """``doc`` holding the pair's state, its own side derived from its own schedule (G23)."""
+    if target is None:
+        info = SlackInfo(None, show, change, "", 0, "", ())
+        return replace(doc, slack=info, items=tuple(_valued(it, None) for it in doc.items))
+    schedule = doc.schedule
+    if schedule is None:
+        raise Refused(_NOT_HELD)
+    name = ""
+    if str(target) in {it.uid for it in doc.items}:
+        # a DRAWN target: its name is on the slide already (a drawn task always has one:
+        # select() leaves a nameless task out)
+        name = next((value(task, "std:Name") for task in schedule.tasks if task.uid == target), "")
+    try:
+        table = driving_slack(schedule, target)
+    except SlackUnavailable as refusal:
+        info = SlackInfo(target, show, change, name, schedule.minutes_per_day, refusal.kind, ())
+        return replace(doc, slack=info, items=tuple(_valued(it, None) for it in doc.items))
+    info = SlackInfo(target, show, change, name, table.per_day, "", table.note_kinds)
+    return replace(
+        doc,
+        slack=info,
+        items=tuple(_valued(it, _shown(table.days(int(it.uid)))) for it in doc.items),
+    )
+
+
+def _shown(days: Decimal | None) -> Decimal | None:
+    """A slack as shown: ``days()`` answers ``-0.00`` for -1 and -2 minutes, and a value that
+    rounds to zero is ``0.00`` (G40) — normalised here, once, where it becomes ``slack_days``."""
+    if days is None:
+        return None
+    return _ZERO if days == 0 else days
+
+
+def _valued(item: OnePagerItem, days: Decimal | None) -> OnePagerItem:
+    return item if item.slack_days is None and days is None else replace(item, slack_days=days)

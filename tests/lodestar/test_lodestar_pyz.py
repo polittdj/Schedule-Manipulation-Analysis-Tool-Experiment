@@ -503,7 +503,9 @@ def test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim(
 #: 2026-12-02 — the schedule core, three std-lib modules: ``schedule_read`` the MSPDI reader,
 #: ``schedule_slack`` the driving-slack replica that reads its ``Schedule``, and
 #: ``lodestar/mpp_bridge`` the bridge to the vendored Java converter, which imports the
-#: reader's size cap — so the bridge without the reader does not import).
+#: reader's size cap — so the bridge without the reader does not import), and LODESTAR 2.5's
+#: derivation (58, 2026-12-04: ``web/lodestar_schedule``, which turns a schedule into the
+#: One-Pager's document — std-lib and the report modules only).
 #: An INDEPENDENT oracle: the lockstep and the test above both judge
 #: the archive against the builder's own list, so a module added to ``MODULES`` and rebuilt would
 #: pass them both (SLA-7). Changing what LODESTAR ships means changing this list, on purpose.
@@ -538,6 +540,7 @@ MEMBERS = (
     "schedule_forensics/web/lodestar_history.py",
     "schedule_forensics/web/lodestar_icons.py",
     "schedule_forensics/web/lodestar_launch.py",
+    "schedule_forensics/web/lodestar_schedule.py",
     "schedule_forensics/web/lodestar_shell.py",
     "schedule_forensics/web/lodestar_studio.py",
     "schedule_forensics/web/onepager.py",
@@ -581,14 +584,15 @@ def _member_list_problem(names: list[str]) -> str | None:
     return f"archive members: extra {extra}, missing {missing}, a Word writer {docx}"
 
 
-def test_the_archive_holds_exactly_57_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5_name(
+def test_the_archive_holds_exactly_58_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5(
     tool: ModuleType,
 ) -> None:
     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
     # 54 -> 57, re-derived on purpose (LODESTAR 2.5, 2026-12-02): ``schedule_read``,
     # ``schedule_slack`` and ``lodestar/mpp_bridge`` joined — three TEXT members, so
-    # ``BINARY_MEMBERS`` stands at twelve
-    assert len(MEMBERS) == 57
+    # ``BINARY_MEMBERS`` stands at twelve; 57 -> 58 (LODESTAR 2.5, 2026-12-04):
+    # ``web/lodestar_schedule`` joined — a TEXT member, ``BINARY_MEMBERS`` unchanged
+    assert len(MEMBERS) == 58
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
     assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
     with zipfile.ZipFile(PYZ) as zf:
