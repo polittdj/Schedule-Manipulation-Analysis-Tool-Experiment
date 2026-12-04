@@ -61,3 +61,17 @@ Step 5 (#744's record): NOT started (weekly rate-limit warning; 4 CPUs). Ask the
   operator switched to Opus 5.5 ("continue"). get_session: context 310,218 of 400,000; autocompact threshold 367,000.
 - 06:30Z resumed: the plan workflow (attacks + revision), the record workflow (from R744-B, "resume, don't restart"
   paragraph added to its brief: c01-c05 green, c06-c15 owed), S23b relaunched (same brief + interruption paragraph).
+
+## 07:55Z — B0 and B7 in flight (Opus 5.5)
+- ebb37133 (S23b, lead-verified 20 red / 242 green, mutants A+B red by name) and 3e480f36 (plan + contract G38-G50,
+  STAGE-RULES 2.5 + G35's Law-2 exception) pushed. CI #2102 (a50eca76): the lockstep alone red in all three jobs
+  (8,352 passed) — expected. CI #2103 runs on 3e480f36.
+- B0 launched in the MAIN tree (owns only tests/reports/test_record_2_2.py; no source).
+- B7 launched in worktree scratchpad/wt-b7 (detached 3e480f36), NOT the main tree. DEVIATION from the plan's
+  "B3 and B7 … never run beside another: one tree": that premise was the ONE tree; B7's files (bridge, __main__,
+  lodestar_shell.stopped_page, server /quit, NEW tests/lodestar/conftest.py, the bridge/server/pyz Quit tests) are
+  disjoint from B0's, and the worktree removes the shared-tree hazard. The lead ports B7's diff into the main tree
+  after B0 commits (before B2, whose registration touches test_lodestar_pyz.py and possibly server.py), re-runs its
+  red/green there, rebuilds the archive.
+- Operator questions G38, G39, G41, G49, G50 (+ the G35 duration-extras exception as a veto) put at 07:45Z;
+  safe defaults are built meanwhile.

@@ -8,7 +8,22 @@ section below is older than the branch's last commit, the commits are the truth:
 **Testimony — check it against the API and the tree.** The lead's running notes, the briefs it gave its agents and
 (as they land) the stage-B maps, plan and attack are in `wip/notes/session5/` beside this file.
 
-- **UPDATE 07:45Z — the NEWEST; it wins below.**
+- **UPDATE 09:45Z — the NEWEST; it wins below.** Stage B so far, each re-verified by the lead before its commit
+  (red on a pristine scratch worktree, green on the tree, at least one mutant of the lead's own, the whole-tree
+  ruff/format, the archive rebuilt): **B0** `f029700c` (+ `3ec767cd`: its derivation script kept as `.py.txt` —
+  the lead had linted only the test file and CI lints the WHOLE tree) · **B1** `62bb8c55` (the model; 77 related
+  files 3,107 passed, browser 279 passed; the four reds are STAGE-RULES' environment-only ones, red on pristine
+  too) · **B7** `fc0fb8ce` (built in worktree `scratchpad/wt-b7` at `3e480f36` while B0/B1 ran in the checkout —
+  the plan's "never beside another" premise was the ONE tree; carried in byte for byte; LODESTAR non-browser 626
+  passed, browser 178 passed). Running at 09:45Z: **B2** in the main tree (HEAD `fc0fb8ce`) and **B3** in worktree
+  `scratchpad/wt-b3` at `62bb8c55` — the lead carries B3's diff in after B2 commits, re-runs its red/green there,
+  rebuilds the archive. Then B4 (depends on B2), B5 (B3+B4), B6 (B2+B3), B8 (B2+B7), B9, B10, B11.
+  - **#744's record: draft PR #747** (`claude/modest-bell-r39bw3` @ `87396bdc`, documents only, from `main` @
+    `bb33bd23`; the lead re-ran the drift guards and the document-reading tests: green; subscribed).
+  - Operator rulings still OPEN (asked 07:45Z): G38, G39, G41, G49, G50, and the G35 duration-extras exception as a
+    veto. The safe defaults are being built.
+  - CI: #2102 (`a50eca76`) red only on the installers' embedded-wheel lockstep (expected until close-out).
+- **UPDATE 07:45Z.**
   - The bridge's F5/F1/F2 fix is DONE: `ebb37133` (S23b, `S23b.md`). Re-verified by the lead in a scratch worktree
     at `a50eca76`: new tests against the old module "20 failed, 222 passed", on the tree "242 passed"; two mutants
     (`os.path.isabs` for pathlib's rule; no private cwd) red by name; ruff/format/mypy/bandit clean; archive rebuilt
