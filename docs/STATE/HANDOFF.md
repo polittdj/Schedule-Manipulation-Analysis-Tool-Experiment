@@ -11,6 +11,14 @@ its head `68715973`'s 11 checks completed green (12:46:10Z); squash tree `755f92
 message carries no model name. `main`'s installer-smoke #883 (47337543715) for `5b907599`: success; `main`'s CI #2118
 (47337543717): success — both `test` jobs 8,224 passed, 605 skipped, 106 xfailed.
 
+**Also recorded — #747's merge (observed through the API after this branch's first push).** #747 (the record of #744
+corrected; documents only, ADR-0555 amended, no version change) was squash-merged at 2026-12-04 15:43:32Z as `a4ac3e56`
+(parent `5b907599`), 39 seconds after its head `fd5d0882`'s 9 checks completed green (15:42:53Z); squash tree `730340b6`
+is identical to the head's; unlike the squash messages recorded before it, its co-author trailer names a model.
+`main`'s CI #2131 (47367985243) for `a4ac3e56`: IN PROGRESS at 16:26Z — the next work commit owes its conclusion. This
+branch merged `a4ac3e56` after its own head `7d0f500f` went green (9/9; both `test` jobs 8,225 passed, 605 skipped,
+105 xfailed): the only conflicts were SESSION-LOG's and LESSONS-LEARNED's new entries, and both entries were kept.
+
 **What was wrong (measured, node v22.23.5, a throwaway tree `a_ok.js` / broken `m_bad.js` / `z_ok.js`).** The glob in
 CLAUDE.md:189, steward SKILL.md:98 and REPO-INVENTORY.md:474 hands node several files; node checks the FIRST and passes
 the rest to it as arguments — exit 0, the broken file never named. full-gate SKILL.md:56, qc-checker.md:30 and ui-change
@@ -45,7 +53,7 @@ operator's four XER rulings and the five found-not-fixed figure defects ADR-0559
 * **A code span carrying arguments in an instruction document is now RUN by the TST-001 pin** — write anti-examples in prose.
 * **This container had no project install** (no fastapi, no bandit): `python -m pip install -e ".[dev]"` before any gate.
 
-**Next.** A172 merges this in its queue order, or not. Whichever of this and #746 / #747 / #748 merges later merges `main` and rewrites
+**Next.** A172 merges this in its queue order, or not. Whichever of this and #746 / #748 merges later merges `main` and rewrites
 its state documents on top (no ADR clash). Then U18's remaining findings, or the campaign's queue as the archived
 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 
