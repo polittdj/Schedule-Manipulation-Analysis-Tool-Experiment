@@ -269,7 +269,7 @@ def _says_nothing_false(doc: op.OnePagerDoc) -> None:
 
 def test_every_fixture_derives_and_its_rows_are_exactly_the_tasks_select_keeps() -> None:
     """G29's population: the 29 MSPDI fixtures, include ``std:Active``, the lane the first Text
-    field (else the WBS, else the name) — 2,150 items, at least one per file. Each document's rows
+    field (else the WBS, else the name) — 2,141 items, at least one per file. Each document's rows
     are the six headings, then one row per task ``select()`` keeps, in its order: the swimlane as
     ``display()`` gives it, the Unique ID, the reader's name, the stored dates in ISO; and an Excel
     Unique-ID list with THOSE rows, read by the sheet parser, gives the very same items — swimlane,
@@ -277,7 +277,13 @@ def test_every_fixture_derives_and_its_rows_are_exactly_the_tasks_select_keeps()
 
     Seen red: before the module existed; and under a writer that leaves the first kept task out
     (the rows one short), one that writes the dates ``m/d/yy``, a shape read from the dates, and
-    items keyed by swimlane and name (the key differs from the Excel list's)."""
+    items keyed by swimlane and name (the key differs from the Excel list's).
+
+    MOVED BY NAME (LODESTAR 2.5, sub-stage G51, CONTRACT G51, the operator's ruling 13): 2,150
+    items became 2,141 — the project summary task (Unique ID 0, named after the Title), flagged by
+    ``std:Active`` and drawn in 9 of the 29 (EVM1, EVM2, Hard_File, Hard_File_updated, Project2,
+    jacked_up_schedule_1, jacked_up_schedule_2, jacked_up_schedule_2_with_deadline, TP5), is left
+    out by ``select()`` (kind ``project``); every other item is unchanged."""
     assert tuple(op.UID_HEADER_TEXT.split(" · ")) == HEADINGS
     total = 0
     for relative in CORPUS:
@@ -308,7 +314,7 @@ def test_every_fixture_derives_and_its_rows_are_exactly_the_tasks_select_keeps()
         assert excel.uid_column == "B"
         assert [_fields_2_4(it) for it in excel.items] == [_fields_2_4(it) for it in doc.items]
         total += len(doc.items)
-    assert (len(CORPUS), total) == (29, 2150)
+    assert (len(CORPUS), total) == (29, 2141)  # MOVED BY NAME (G51): was (29, 2150)
 
 
 @pytest.mark.parametrize(

@@ -26,9 +26,11 @@ percent complete, shape (the file's Milestone field decides: G28, ruling 7) and 
 as ``display()`` shows them — G35's NAMED Law-2 exception: a duration in the file's declared day to
 two decimals, so 900 minutes on an 8-hour day is ``1.88 d`` where the product's tables show 1.9. A
 flagged task ``select()`` leaves out enters by Unique ID and reason alone; its name is the page's
-(:func:`left_out_named`), from the schedule the document holds. The file's Title, Subject, Author,
-Company, Manager, Category, Keywords and Comments and its project-level Name enter nothing, and nor
-do the reader's own ``Schedule.notes``: those are the page's (G23 as amended, attack SK1-02).
+(:func:`left_out_named`), from the schedule the document holds — save the project summary task's
+(kind ``project``): often the Title, it is withheld from the page too, which shows that task by
+its reason (G51, ruling 13). The file's Title, Subject, Author, Company, Manager, Category,
+Keywords and Comments and its project-level Name enter nothing, and nor do the reader's own
+``Schedule.notes``: those are the page's (G23 as amended, attack SK1-02).
 
 **The pair's driving-slack state** (G23) lives in the documents, as IDENTICAL copies in a Compare
 pair's two: the target's Unique ID and the two switches. Each document then derives its own side
@@ -83,6 +85,7 @@ _REASON_WORDS = {
     "inactive": "inactive",
     "nameless": "no name",
     "reversed": "finish before start",
+    "project": "the project summary task",
 }
 _LANE_WORDS = "the field that names each task's swimlane"
 _INCLUDE_WORDS = "the flag that marks the tasks to draw"
@@ -191,7 +194,7 @@ def schedule_sentences(
             if reason not in _REASON_WORDS:
                 raise ValueError(
                     "A flagged task is left out for one of the reasons lane, undated, inactive, "
-                    "nameless or reversed."
+                    "nameless, reversed or project."
                 )
             reasons.setdefault(uid, set()).add(reason)
         named = [
@@ -280,11 +283,17 @@ def adopt(doc: OnePagerDoc, other: OnePagerDoc | None) -> OnePagerDoc:
 def left_out_named(doc: OnePagerDoc) -> tuple[tuple[int, str, str], ...]:
     """``(Unique ID, name, reason)`` of each task the document leaves out — for the PAGE only, and
     only while the document holds its schedule (``()`` after a restore: the names need the file
-    again). The name is the one the file stores, ``""`` when it stores none; never a made-up one."""
+    again). The name is the one the file stores, ``""`` when it stores none; never a made-up one.
+    A task left out as the project summary task (kind ``project``) has ``""`` for its name under
+    EVERY reason it is listed for, whatever the file stores — often the schedule's Title, which
+    enters no sentence (G35; G51, ruling 13) — so the page shows that task by its reason."""
     if doc.schedule is None:
         return ()
+    withheld = {uid for uid, reason in doc.left_out if reason == "project"}
     names = {task.uid: value(task, "std:Name") for task in doc.schedule.tasks}
-    return tuple((uid, names.get(uid, ""), reason) for uid, reason in doc.left_out)
+    return tuple(
+        (uid, "" if uid in withheld else names.get(uid, ""), reason) for uid, reason in doc.left_out
+    )
 
 
 def find_schedule(docs: Iterable[OnePagerDoc | None], digest: str) -> Schedule | None:

@@ -2915,7 +2915,18 @@ def test_a_task_left_out_for_two_reasons_is_named_under_both() -> None:
     )
     chosen = sr.select(_read(_doc(tasks, defs=_SELECT_DEFS)), _SELECT_MAPPING)
     assert [t.uid for t in chosen.tasks] == [1]
-    assert sr.LEFT_OUT_REASONS == ("lane", "undated", "inactive", "nameless", "reversed")
+    # MOVED BY NAME (LODESTAR 2.5, sub-stage G51, CONTRACT G51, the operator's ruling 13): the
+    # reasons were the five ("lane", "undated", "inactive", "nameless", "reversed"); a sixth,
+    # "project" — the project summary task, Unique ID 0 — is appended LAST, so every entry here
+    # keeps its place (tests/reports/test_schedule_task0.py holds the sixth).
+    assert sr.LEFT_OUT_REASONS == (
+        "lane",
+        "undated",
+        "inactive",
+        "nameless",
+        "reversed",
+        "project",
+    )
     assert chosen.left_out == (
         (2, "Descoped", "lane"),
         (4, "Unplanned", "lane"),

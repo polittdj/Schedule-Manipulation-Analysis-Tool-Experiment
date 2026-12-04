@@ -486,7 +486,10 @@ leave task 0 out; G35's duration extras — keep 2 decimals."
   A schedule item's `percent` is the task's stored % complete (0 when the file stores none, MS Project's own 0 %);
   `None` still means an Excel list. `Selection.left_out` becomes a tuple of `(uid, name, reason)` — `name` is
   `value(task, "std:Name")`, printed "(no name)" when empty; reasons `lane`, `undated`, `inactive`, `nameless`,
-  `reversed` — and stage A's three `left_out` pins move by name (`tests/reports/test_schedule_read.py`:
+  `reversed` (amended 2026-12-04, ruling 13: a sixth reason, `project` — the project summary task, Unique ID 0, whose
+  `name` is held as "" under every reason it carries, so the Title never enters a selection; the page shows it by its
+  reason, "Unique ID 0 — the project summary task", never "(no name)", which would be false, and never the Title) —
+  and stage A's three `left_out` pins move by name (`tests/reports/test_schedule_read.py`:
   `test_a_task_or_status_date_this_reader_does_not_read_is_said_never_passed_over`,
   `test_select_takes_the_flagged_tasks_and_names_every_one_it_leaves_out`,
   `test_an_inactive_flagged_task_is_left_out_for_that_alone`). The document keeps `left_out` as (Unique ID, kind); the

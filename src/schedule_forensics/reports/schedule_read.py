@@ -245,8 +245,9 @@ class Schedule:
 MAX_EXTRAS = 6
 
 #: Why :func:`select` leaves a flagged task out, in the order it lists them: no value in the
-#: swimlane field, no stored start or finish, inactive, no name, a finish before its start.
-LEFT_OUT_REASONS = ("lane", "undated", "inactive", "nameless", "reversed")
+#: swimlane field, no stored start or finish, inactive, no name, a finish before its start — and
+#: the project summary task, Unique ID 0 (CONTRACT G51, the operator's ruling 13), never drawn.
+LEFT_OUT_REASONS = ("lane", "undated", "inactive", "nameless", "reversed", "project")
 
 
 @dataclass(frozen=True)
@@ -272,7 +273,12 @@ class Selection:
     """The tasks a mapping selects, in file order, each with its swimlane text; and each flagged
     task it leaves out, as ``(Unique ID, name, reason)`` — the name as the file stores it (``""``
     when it stores none), the reason one of :data:`LEFT_OUT_REASONS` — once per reason that
-    applies to it, so a task left out for two reasons is named under both."""
+    applies to it, so a task left out for two reasons is named under both.
+
+    The project summary task, Unique ID 0, is listed with ``""`` for its name under every reason,
+    whatever the file names it: MPXJ, the converter, often names it after the schedule's Title,
+    which enters no document, record, sentence or export (G35, ruling 13), and a file written
+    another way need not. The rule that finds the task reads its Unique ID, never its name."""
 
     tasks: tuple[SchedTask, ...]
     lanes: tuple[str, ...]
@@ -1606,13 +1612,21 @@ def select(schedule: Schedule, mapping: FieldMapping) -> Selection:
     """The tasks whose include flag is stored true, with their swimlane text.
 
     Nothing is selected until ``mapping`` names a swimlane field and a flag field this file
-    defines — never "every task". A flagged summary is selected (it is drawn over its own dates).
-    A flagged task is left out, and listed in :attr:`Selection.left_out`, when it has no swimlane
-    value (``lane``), no stored start or finish (``undated``), is inactive (``inactive``), has no
-    name (``nameless``: the file stores none — the reader's "Task N" is no name, and a name of
-    white space alone reads as none) or a stored finish before its start (``reversed``). It is
-    listed once per reason that applies, the reasons in that order and the tasks of each in file
-    order — the order in which this function's sentences named them before LODESTAR 2.5.
+    defines — never "every task". A flagged summary is selected (it is drawn over its own dates),
+    all but one. A flagged task is left out, and listed in :attr:`Selection.left_out`, when it has
+    no swimlane value (``lane``), no stored start or finish (``undated``), is inactive
+    (``inactive``), has no name (``nameless``: the file stores none — the reader's "Task N" is no
+    name, and a name of white space alone reads as none), a stored finish before its start
+    (``reversed``), or is the project summary task (``project``). It is listed once per reason
+    that applies, the reasons in that order and the tasks of each in file order — the order in
+    which this function's sentences named them before LODESTAR 2.5.
+
+    The project summary task is Unique ID 0 — the rule by which this reader, like the product's
+    importer, makes it a summary (:func:`_read_task`; ``importers/mspdi.py``) — never a name: its
+    name is often the schedule's Title (the converter writes it so). It is never drawn and its
+    name is never listed, ``""`` under every reason, so the Title enters no selection, document or
+    export by it (CONTRACT G51, the operator's ruling 13: "(a), leave task 0 out"; G35).
+    Unflagged, it is not selected and not listed, as any unflagged task.
     """
     by_key = {field.key: field for field in schedule.fields}
     lane = by_key.get(mapping.lane)
@@ -1621,7 +1635,7 @@ def select(schedule: Schedule, mapping: FieldMapping) -> Selection:
         return Selection((), (), (), False)
     chosen: list[SchedTask] = []
     lanes: list[str] = []
-    left: dict[str, list[SchedTask]] = {reason: [] for reason in LEFT_OUT_REASONS}
+    left: dict[str, list[tuple[int, str]]] = {reason: [] for reason in LEFT_OUT_REASONS}
     for task in schedule.tasks:
         stored = value(task, include.key)
         if not (
@@ -1630,6 +1644,7 @@ def select(schedule: Schedule, mapping: FieldMapping) -> Selection:
             continue
         lane_text = display(schedule, task, lane.key)
         start, finish = task.start, task.finish
+        project = task.uid == 0  # the project summary task: the reader's own rule (summary)
         reasons = [
             reason
             for reason, applies in (
@@ -1638,18 +1653,18 @@ def select(schedule: Schedule, mapping: FieldMapping) -> Selection:
                 ("inactive", not task.active),
                 ("nameless", not value(task, "std:Name")),
                 ("reversed", start is not None and finish is not None and finish < start),
+                ("project", project),
             )
             if applies
         ]
+        name = "" if project else value(task, "std:Name")
         for reason in reasons:
-            left[reason].append(task)
+            left[reason].append((task.uid, name))
         if not reasons:
             chosen.append(task)
             lanes.append(lane_text)
     left_out = tuple(
-        (task.uid, value(task, "std:Name"), reason)
-        for reason in LEFT_OUT_REASONS
-        for task in left[reason]
+        (uid, name, reason) for reason in LEFT_OUT_REASONS for uid, name in left[reason]
     )
     return Selection(tuple(chosen), tuple(lanes), left_out, True)
 
