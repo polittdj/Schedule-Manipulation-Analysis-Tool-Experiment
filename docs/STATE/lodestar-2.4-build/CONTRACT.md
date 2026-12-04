@@ -502,6 +502,14 @@ Asked by the lead as four questions with options; the option each answer chose i
   and gains none (map M1, F4) (anchor moved, session 5). A change of slack alone is not a change-log entry (D6).
   Scope: LODESTAR's drawers
   and the shared tablesets; POLARIS² never holds a schedule document.
+  **(The LEAD's reading, taken in session 6 and written here by session 7, 2026-12-04; the operator may overrule
+  it.)** "The target's name and each side's day and refusal kind fill their table columns" is read as PER-DOCUMENT
+  facts, not per-row ones: each leaves once per document — in the record's `slack` object and in the Excel carrier's
+  settings rows (`"{slot} slack target"`, … : `reports/session_payload.py`, built by sub-stage B4, `e5f8725a`) — and
+  fills NO per-row column, since a column repeating the same name, day and kind on every row would say nothing a row
+  owns. The per-row columns are the three slack columns alone — prior, current, change — built by sub-stage B6
+  (`cdd083cc`: `reports/onepager_compare.py`). The alternative, if the operator wants it: three more columns in the
+  drawer and the Excel export that repeat the target and each side's day on every row.
 - **G35** **RULED 2026-12-04 (ruling 14): the duration extras keep 2 decimals; no veto.** (stage A's API at the edges) The studio offers Text1–Text30 for the swimlane and Flag1–Flag20 for the flag;
   `select()` stays general. G7's six-field cap is enforced where the mapping is built (a seventh is refused by name).
   A schedule item's `percent` is the task's stored % complete (0 when the file stores none, MS Project's own 0 %);
@@ -883,11 +891,20 @@ against a 2.5 export of each kind and what each does is written in the README (a
   a newly loaded second schedule starts from the other slot's mapping where the same fields exist.
 - Compare with two schedules: a DRIVING SLACK section — the target (a typed Unique ID with a list of the
   CURRENT schedule's tasks to pick from; it need not be on the slide, though its name then never leaves: G49),
-  "show driving slack" and "show the change from PRIOR". With an Excel list on either slot the section is shown
-  DISABLED with the reason — save the clearing of a target a schedule document still holds, which stays offered
+  "show driving slack" and "show the change from PRIOR". With an Excel list on either slot the section's controls
+  are HIDDEN and ONE plain line stands in their place, saying what loading a .mpp would add — the operator's ruling
+  15, which replaces the DISABLED state this bullet first planned (amended 2026-12-04, session 7) — save the
+  clearing of a target a schedule document still holds, which stays offered
   (G39; amended 2026-12-04, attacks SK2-01 and SK2-07) — and
   matching falls back to today's rules (Unique ID when the Excel list has the column, else swimlane and name
-  with the standing notice). Swap keeps the target and re-checks it.
+  with the standing notice). Swap keeps the target and re-checks it. The same rule holds for EVERY option a loaded
+  file cannot support (the schedule card's fields on an Excel list, the delta basis of ruling 16, the slack
+  switches): hidden, with one plain line — never greyed out; the actions keep refusing by name as the backstop
+  (sub-stage B9), so a hand-made request is still answered truthfully.
+- The delta basis (the operator's ruling 16; NOT built before stage C — its plan is attacked first): the analyst
+  picks one DATE field of the same schedule (Baseline Finish, for example); LODESTAR shows Finish minus that date
+  in WORKING days of the file's project calendar, as MS Project's own Finish Variance, in the tables and in every
+  export. An Excel list has no such field: the picker is hidden there, with its one line (ruling 15).
 - Every control is a working form without scripting; every action is undoable and named in the session log.
 
 ### D6 — progress, extras and slack on the slide (layout + five painters + legend + tokens)
