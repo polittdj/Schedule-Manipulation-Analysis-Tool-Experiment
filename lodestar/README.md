@@ -18,8 +18,9 @@ slide, built from native, editable shapes. It has two pages:
   you go; let go and the date is set. **Computer's date** puts it back.
 * **Compare** — two lists (a PRIOR and a CURRENT) on one slide: what slipped, what pulled in, what
   is new and what was removed, every move in calendar days. Each item shows its own dates in the
-  CURRENT list — a bar's at its two ends, a diamond's after its name (a REMOVED item shows the
-  dates it had in the PRIOR list); how far it moved is written in the **CHANGE SUMMARY** column beside
+  CURRENT list — a bar's at its two ends (both after its name where a date has no room at the
+  bar), a diamond's after its name (a REMOVED item shows the dates it had in the PRIOR list); how
+  far it moved is written in the **CHANGE SUMMARY** column beside
   its swimlane and in the **change log** (the DATA drawer and the Excel export) — never beside the
   item. Tasks are matched by their **Unique ID** (see *The Excel list* below), so the two lists
   need not be in the same order and a renamed task is still one item. **Swap prior and current**

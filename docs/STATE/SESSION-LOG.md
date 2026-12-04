@@ -20932,15 +20932,17 @@ commit, not a rebase. The resolution:
 ## 2026-12-03 — LODESTAR 2.4.0: a bar's dates stand at the bar; the dates work split out of #738 (ADR-0555) · v1.0.307
 
 - **Branch** `claude/zealous-hamilton-4ldkzt` from `main` @ `2fe49955` (#743's squash; CI #2088 and installer-smoke
-  #873 success), draft pull request #744. The operator's ruling 10 of 2026-12-03, "Split dates out": the dates at the
-  bar — built on #738 in stages D1, D1b and D1c, in other containers — ship as their own pull request, LODESTAR 2.4.0,
-  and #738 continues as the native-`.mpp` unit, LODESTAR 2.5.0. Ruling 9 shelved the 2.3 unit: no LODESTAR 2.3 was ever
-  released. Commits: the transfer (`5038c56d` — the 37 files checked out of #738, the archive rebuilt), the number
-  (`a9ff8845` — LODESTAR 2.2.2 → 2.4.0, its two pins moved red first, the ADR's draft), a snapshot the stop hook
-  forced while the close-out's first writer was at work (`b09bcf17`, 2026-12-03 23:55Z — the three documents,
-  v1.0.307 and the state documents with placeholders, unaudited), a second snapshot (`0e2dd346`, 2026-12-04 00:59Z —
-  the nine installers regenerated from the 1.0.307 wheel, the measured sections half-written), then the close-out
-  (the finished documents and ADR; the wheel and the nine installers once more only if what they embed had changed).
+  #873 success), pull request #744 — a draft until the operator merged it on 2026-12-04 (**The merge**, below). The
+  operator's ruling 10 of 2026-12-03, "Split dates out": the dates at the bar — built on #738 in stages D1, D1b and
+  D1c, in other containers — ship as their own pull request, LODESTAR 2.4.0, and #738 continues as the native-`.mpp`
+  unit, LODESTAR 2.5.0. Ruling 9 shelved the 2.3 unit: no LODESTAR 2.3 was ever released. Commits: the transfer
+  (`5038c56d` — the 37 files checked out of #738, the archive rebuilt), the number (`a9ff8845` — LODESTAR 2.2.2 →
+  2.4.0, its two pins moved red first, the ADR's draft), a snapshot the stop hook forced while the close-out's first
+  writer was at work (`b09bcf17`, 2026-12-03 23:55Z — the three documents, v1.0.307 and the state documents with
+  placeholders, unaudited), a second snapshot (`0e2dd346`, 2026-12-04 00:59Z — the nine installers regenerated from
+  the 1.0.307 wheel, the measured sections half-written) and a third (`2067c991`, 2026-12-04 02:13Z — seven documents
+  as their writers left them, before the audits, and nothing else). No close-out commit followed on the branch: the
+  third snapshot is what was merged.
 - **The split, attacked before the first file moved (QC-3):** on #738, `git diff 639840f 3262dfc` = 37 files plus the
   archive (14 under `src/`, 23 under `tests/`); none changed on #738 after `3262dfc` or on `main` since `78685917`; the
   37 at `639840f` are `main`'s, so checking the blobs out reproduces the patch byte for byte (one sha-256 both ways,
@@ -20949,13 +20951,13 @@ commit, not a rebase. The resolution:
   bar at its own end, else inside the bar at that end, the name alone; a bar with no place for a date keeps 2.2's one
   label, beside the bar or on a line of its own and never inside it (ruling 5); a milestone keeps `Name (m/d/yy)`; a
   text inside a bar takes the best of three inks; `DATE_RUNS = False` is 2.2's slide. The record format is untouched
-  (`reports/session_payload.py` is `main`'s file, format 2).
+  (`reports/session_payload.py` is `main`'s file, formats 1 and 2).
 - **Close-out re-read (QC-2):** two independent sweeps — one by container, one by content — and a first-hand probe of
   the layout found three living documents still describing 2.2's one label: `lodestar/README.md`, `docs/USER-GUIDE.md`
   §12c and `docs/DESIGN-SYSTEM.md` §7c. Each finding was judged against the code before it was applied; a proposal to
-  call the contrast ink a fifth rule "the LAYOUT owns" fell (the painters and the tokens own it).
-  Wording left as it is in `src/` — two window notes that say "label" and the docstrings above them, six comments,
-  one test docstring: eleven places — is listed in ADR-0555's Consequences.
+  call the contrast ink a fifth rule "the LAYOUT owns" fell (the painters and the tokens own it). Wording left as it
+  is — two window notes that say "label" and the docstrings above them, six comments or docstrings, two test
+  docstrings: twelve places, ten under `src/` and two under `tests/` — is listed in ADR-0555's Consequences.
 - **Across versions (2026-12-04; ADR-0555's Verification has every figure):** the archives of 2.1.0, of `main`'s
   2.2.2 and of this branch's 2.4.0 were started as programs and driven over HTTP — by the compatibility probe on two
   seven-row lists (P, 00:21Z to 00:53Z; read in its logs) and by the second writer on a seeded list of 180 rows and
@@ -20973,28 +20975,41 @@ commit, not a rebase. The resolution:
   12c) one; every sentence a test pins in the README stands. Nothing was written where nothing was measured: a
   2.4.0 export re-saved by PowerPoint, and a browser tab left open from 2.2 (replayed by P, never run live), are
   UNVERIFIED in the ADR and the hand-off, each with what would settle it.
-- **The close-out was interrupted twice** (times UTC, read off the commits, the API and file times). At 2026-12-03
-  23:55Z the stop hook forced a snapshot commit of the half-written close-out (`b09bcf17`); its CI run #2091 could not
-  be green — it carries v1.0.307 while its nine installers still embed the 1.0.306 wheel, and its `floor` job and
-  both `test` jobs failed on the four embedded-wheel checks alone (each 4 failed, 7,726 passed, 605 skipped, 104
-  xfailed). At about 2026-12-04 00:08Z the container restarted and ended both pipelines: the two sweeps had
-  finished; the re-measurement had written its notes through its twelfth and last claim but never reported; the
-  compatibility probe left nothing; the writer died in its fourth task of six; the auditor and the gate had not
-  started. The disk survived, and the work was recoverable only because the writer and the re-measurement had kept
-  running notes on it. The dead writer had been WAITING — polling for up to an hour — for the re-measurement and the
-  probe: an agent that waits for another is stranded when either dies. The order of work now lives in the
-  orchestration script, and work is handed over by file.
+- **The close-out was interrupted twice before the merge** (times UTC, read off the commits, the API and file times). At
+  2026-12-03 23:55Z the stop hook forced a snapshot commit of the half-written close-out (`b09bcf17`); its CI run #2091
+  could not be green — it carries v1.0.307 while its nine installers still embed the 1.0.306 wheel, and its `floor` job
+  and both `test` jobs failed on the four embedded-wheel checks alone (each 4 failed, 7,726 passed, 605 skipped, 104
+  xfailed). At about 2026-12-04 00:08Z the container restarted and ended both pipelines: the two sweeps had finished;
+  the re-measurement had written its notes through its twelfth and last claim but never reported; the compatibility
+  probe left nothing; the writer died in its fourth task of six; the auditor and the gate had not started. The disk
+  survived, and the work was recoverable only because the writer and the re-measurement had kept running notes on it.
+  The dead writer had been WAITING — polling for up to an hour — for the re-measurement and the probe: an agent that
+  waits for another is stranded when either dies. The order of work now lives in the orchestration script, and work is
+  handed over by file.
 - **After the restart (2026-12-04):** #738's hand-off corrected (`4838ff34` on `claude/nice-fermi-vwsjau`, 00:09Z,
   documents only: this branch's third commit is an unfinished snapshot); the clone's converter pin repaired (00:15Z,
   under Verified); `origin/main` read as still `2fe49955`, ADR-0555 and v1.0.307 still free there (00:17Z); #744's
   description given a status notice (00:17Z); a second snapshot pushed (`0e2dd346`, 00:59Z — the nine installers
-  regenerated from the 1.0.307 wheel, the measured sections half-written; the four embedded-wheel checks, run here
-  in one scratch copy of the tree, are 4 failed with `b09bcf17`'s installers and 4 passed with these). The close-out
-  was finished, from 00:21Z, in this order: a compatibility probe beside a writer for the measured sections; a
-  second writer for the cross-version sentences; two independent audits; the lead's review; the last rebuild
-  (archive, wheel, nine installers); the full gate.
-- **The context wall** was MEASURED at about 357 to 361 thousand tokens where the meter assumed 920 thousand. The
-  session compacted twice, and the work moved to agents and files; a memory note records the wall.
+  regenerated from the 1.0.307 wheel, the measured sections half-written; the four embedded-wheel checks, run here in
+  one scratch copy of the tree, are 4 failed with `b09bcf17`'s installers and 4 passed with these). The close-out was
+  resumed at 00:21Z and ran in this order: a compatibility probe beside a writer for the measured sections; a second
+  writer for the cross-version sentences; two independent audits of the documents as the third snapshot holds them
+  (`2067c991`, pushed 02:13:57Z — seven documents as their writers left them, nothing else): 16 findings on the
+  numbers and 18 on the prose, all 34 asking for wording and none for a change under `src/`; an independent
+  re-derivation of each finding, finished for the 16 (ten stood, three stood with a corrected fix, three fell) and at
+  ten of the 18 when the work was stopped. The fixes, the gate and the lead's review had not run, and nothing the
+  archive, the wheel or the nine installers embed had changed after `0e2dd346`, so none was rebuilt again.
+- **The merge (2026-12-04).** CI on the third snapshot (CI #2094 and installer-smoke #875, eleven checks) went green
+  at 03:51:15Z; the operator marked #744 ready at 03:51:38Z and squash-merged it at 03:51:43Z as `bb33bd23` (parent
+  `2fe49955`), whose tree `86161b14` is `2067c991`'s. The pull request's title still said "WIP - close-out in
+  progress" and its description "do not merge". So `main` took LODESTAR 2.4.0, v1.0.307 and ADR-0555 whole, and took
+  this entry, the hand-off, the lessons, the kickoff and the ADR as that snapshot held them: the audits' findings not
+  applied, three placeholders where the gate's result belonged, sentences that called later steps done. The entry as
+  it reads now was corrected after the merge; the entry "2026-12-04 — The record of #744, corrected after the merge"
+  below says how.
+- **The context wall** was MEASURED at about 357 thousand tokens where the meter assumed 920 thousand (a memory note
+  of 2026-12-03 records it; the meter's later line, 360,869, and the number of compactions are the lead's record and
+  were not read again at the correction). The work moved to agents and files.
 - **Measured** (the seeded population, 648 slides; re-derived on this branch by an independent re-measurement on the
   frozen commit, M, and by the close-out's own count on the checkout, W — they agree; *carried* = read in the stages'
   notes on #738 and not re-derived): rows drawn 16,813 → 16,637; label size, median / mean, 8.72 / 9.03 → 9.14 / 9.22
@@ -21022,7 +21037,10 @@ commit, not a rebase. The resolution:
   pin: a depth-1 fetch into the clone had made it a shallow boundary
   (`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red here, three cases, found 2026-12-03
   23:00Z); a depth-2 fetch at 2026-12-04 00:15Z moved the boundary to its parent `66d98c33` (3 failed → 3 passed).
-  @@LOG-GATE@@
+  The close-out's own full gate did not run before the merge: what read the merged tree is CI — CI #2094 and
+  installer-smoke #875 on `2067c991` (eleven checks, success), then `main`'s own CI #2096 and installer-smoke #876 on
+  `bb33bd23` (success). The gate that ran is the correction's: the entry "2026-12-04 — The record of #744, corrected
+  after the merge", below.
 
 ## 2026-12-04 — The XER decoder establishes the file's encoding from its bytes or refuses the file by name (ADR-0557) · v1.0.309
 
@@ -21043,3 +21061,185 @@ commit, not a rebase. The resolution:
   `engine_version()` `eb38015534c80f37` → `bd043341dbbd1cd9`. Full gate: ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0. pytest on the code-final tree, measured before the documents were written: 7,884 passed, 531 skipped, 104 xfailed, 4 failed — two are the documents' own guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and on the final tree they and every audit, guard, state-document, LODESTAR and installer test pass (557 passed, 4 skipped, 104 xfailed); two are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` @ `bb33bd23` in this container, whose `pdfdetach` is a list-only wrapper. Parity (`pytest -m parity`): 280 passed, 34 skipped.
 - **Open for the operator:** the Windows-1252 residual (cp1251 and stray-byte UTF-8 files still load as their
   Windows-1252 reading); refusing "mixed" files was measured to refuse genuine French text, so it is a ruling, not a fix.
+
+## 2026-12-04 (b) — The XER path after its adversarial pass; eleven of ADR-0557's claims corrected (ADR-0559) · v1.0.311
+
+- **Branch** `claude/intelligent-mayer-4pee22`, restarted from `main` @ `676ee840` (#745's squash, merged 09:43:36Z;
+  tree `a7ec981c` identical to its head `bb6483e0`; installer-smoke #881 success, CI #2114 success (completed 2026-12-04 10:46:17Z)). Open pull
+  requests: #738, #746 (ADR-0556, v1.0.308), #747 (documents only), #748 (ADR-0558, v1.0.310).
+- **How:** the lead found the line splitter (`str.splitlines()` cut a row at VT…U+2029: duration 80 h → 0); four
+  reviewers (workflow `xer-import-adversarial-review`) returned 23 findings with reproductions; three implementation
+  agents (`xer-import-fixes`) built core / door / hook red-first; the lead integrated them in a worktree, resolved the
+  doubled-mark conflict between them, re-placed the upload re-route clear of #748, and added the auditor's test teeth.
+- **Changed:** `importers/xer.py`, `importers/loader.py`, `web/app.py`, `.githooks/pre-commit`; tests
+  `test_xer_encoding.py`, `test_xer_under_an_mpp_name.py` (new), `test_precommit_blocklist.py`; ADR-0559; ADR-0557's
+  amendment block; `pyproject.toml` 1.0.309 → 1.0.311; the wheel and the nine installers; the state documents.
+- **Verified:** red first on `676ee840` 180/131/2, 93/9, 57/122 → green 311/2, 102, 179; mutants 37/37, 23/23, 26/26,
+  5/5; full gate ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+- **Open for the operator:** the tab-in-a-field residual, `%E`/short rows, the 8-bit assumption in both directions,
+  whitespace and blank-name fallbacks; five pre-existing figure defects listed in ADR-0559.
+
+## 2026-12-04 — The record of #744, corrected after the merge: documents only (ADR-0555, no new ADR) · no version change
+
+- **Why.** #744 was squash-merged at 03:51:43Z from its third unfinished snapshot (the entry "2026-12-03 — LODESTAR 2.4.0: a bar's dates stand at the bar", above), so `main` @
+  `bb33bd23` carried documents written before their audits — and `main`'s hand-off is injected into every session.
+  Asked whether the corrected record should be a documents-only pull request of its own from `main` (the lead's
+  recommendation) or ride in #738's next work commit, the operator answered "do what you recommend" (04:25Z). Branch
+  `claude/modest-bell-r39bw3` from `main` @ `bb33bd23`: the four state documents, ADR-0555 and the three living
+  documents (`lodestar/README.md`, `docs/USER-GUIDE.md`, `docs/DESIGN-SYSTEM.md`); nothing under `src/`, `tests/`,
+  `tools/` or `installer/`, no ADR number, no version, no rebuild — LODESTAR stays 2.4.0 and the product's version is untouched (v1.0.307 when
+  the branch was cut; v1.0.311 on the `main` it lands on, after #745 and #749).
+- **Re-derived before applied (QC-1, QC-2).** The two audits' 34 findings were testimony. Each of the 31 that stood —
+  the prose audit's 18 and the 13 of the numbers audit's 16 that had survived their first re-derivation — was
+  re-derived from the tree, git history and the API: 18 applied as the audits asked, 11 with the offered fix
+  corrected, 2 left as they are (the reason the wording under `src/` waits, which stands; the lessons entry's 14
+  bullets). The three refuted ones — the time at which DOC-014 was found — were left: CI's half was read again in the
+  `floor` job's log (23:23:45Z), the writer's 22:57Z could not be.
+- **What fell** (ADR-0555, "What fell"): "staleness is not the reason the wording under `src/` waits" — one word
+  changed in a docstring there turned the wheel's lockstep check and the archive's byte-identity check red in a
+  scratch copy; "four more labels with a side free of all ink" — none of the 142 by the rule's own two tests, nine by
+  ink alone, four with the halo counted, compare-058 alone with nothing drawn on that side; "the timeline-056 figure
+  is carried" — re-derived on the merged tree and on `2fe49955`, the same label at 7.74 pt against 8.22 pt on both;
+  "#738's head is `6b60a180`" — it had moved again and merged `main`; "the work ran on to the full gate" — the merge
+  came first. And one of the lead's own notes: CI's green, noted as 03:51:25Z, is 03:51:15Z by the check run's
+  `completed_at` and 03:51:16Z by the suite's `updated_at`.
+- **What no audit covered:** the three placeholders where the gate's result belonged (the hand-off, this log, the
+  ADR); the count of snapshots wherever it stood; the sentences that called the audits, a last rebuild and the gate
+  done; every sentence that called #744 a draft or left its merge open; #738's state — it merged `main` @ `bb33bd23`
+  (`e2a21b07`, pushed 04:19:56Z) and was retitled LODESTAR 2.5.0 at 04:19:57Z; two commands in the ADR that named
+  `origin/main`, which is this release itself since the merge (they name `2fe49955` now); and the kickoff's "no
+  docs-only PR", to which this ruling is the one exception.
+- **Read from the API (times UTC):** #744 marked ready 03:51:38Z and merged 03:51:43Z as `bb33bd23` (parent
+  `2fe49955`), its tree `86161b14` its head `2067c991`'s; eleven checks on that head, all success (CI #2094,
+  installer-smoke #875), the last (`check`) at 03:51:15Z; the three snapshots pushed 23:55:15Z, 00:59:20Z and
+  02:13:57Z; CI #2093 on the second cancelled by the third's push with no job red, its Python 3.10 job on macOS
+  cancelled by GitHub before a step ran ("The job was not acquired by Runner of type hosted even after multiple
+  attempts"); `main`'s own runs for `bb33bd23`, installer-smoke #876 and CI #2096 (nine jobs, the last at 05:18:21Z):
+  success.
+- **Carried, not read again** — the lead's record of 2026-12-04 in the stopped workflow's facts file, kept with the
+  two audits on #738 under `docs/STATE/lodestar-2.4-build/wip/notes/closeout-744/`; the transcript of the session that
+  wrote it is not on this machine: at 02:08Z the operator asked how long until there was a program to download and
+  test, and at 02:14Z was handed the archive with its three launchers as a pre-release (1,275,244 bytes, sha-256
+  `5dd622eb…` — the committed archive's, read again here); before handing it over the lead had run 2.2.2's and 2.4.0's
+  archives on Python 3.10 with one four-row list and counted in Chromium — no date run on 2.2.2, a start-date and a
+  finish-date run on each of the two bars on 2.4.0 — after a first probe that searched the served HTML and found the
+  class on neither build (the script writes it in the browser: `web/static/lodestar_slide.js`, the only file under
+  `src/` that names it); and a time was written by estimate a second time, "02:25Z" when the clock read 02:13Z,
+  corrected within minutes: it reached no file of the repository.
+- **The gate** (`bb33bd23`'s sources, tests and artefacts, the eight documents corrected, before the gate's own lines
+  were written: `git diff` sha-256 `10c6c8b1…`, and what was written after changed documents only; 2026-12-04 06:11Z to
+  07:37Z): statics — `ruff check .` and `ruff format --check .` exit 0 (ruff 0.16.9 and 0.16.10; 1,472 files), `mypy
+  src/` strict, no issues in 190 files, `bandit -q -r src` exit 0 (nosec warnings only), `node --check` 69 of 69. The
+  whole suite in 45 pytest processes over a partition of its 616 files, one at a time, niced, nothing deselected:
+  **8,449 passed, 106 xfailed, 8 skipped, 5 failed** of 8,568 collected. The five failures are this container's, each
+  red with the same assertion on `bb33bd23` untouched in the same worktree before the first edit (5 failed, 62 passed in
+  their three modules): pdfdetach ×2, the One-Pager caption box `[3]` / `[40]`, the `[jarvis]` panelkit click. The
+  skips: two loopback cases and three axis-title cases by design, the converter pin's tree-equality leg ×3 (the pin is
+  not in this clone). `python -m pytest -m parity`: 280 passed. No coverage is collected locally (CI's gates).
+- **Not done:** the lessons entry of 2026-12-03 keeps its 14 bullets (the session-close skill's form is 2 to 8; no test
+  pins it, and folding would rewrite nine lessons two audits had just read); the twelve wordings — the ten under `src/`
+  (an edit there forces a rebuild of the wheel, the nine installers and, for a file the archive carries, the archive,
+  and this change rebuilds nothing) and the two under `tests/` (they stale nothing; this change touches documents
+  alone); a guard that fails on a placeholder left in a state document (a test is not a document).
+
+## 2026-12-04 — The product's Java lookup looks only in folders named by an absolute path; a relative setting is passed over and named (ADR-0556) · v1.0.308
+
+- **Branch** `claude/friendly-franklin-gxzcls` from `main` @ `bb33bd23` (#744's squash); its draft pull request is
+  found by the branch name. **The finding:** testimony from #738's session (flag F5 in its `NEXT-SESSION.md` at
+  `a50eca76`), measured there on LODESTAR's bridge, whose fix is #738's — on POSIX a backslash is no path separator,
+  so the Windows Java roots are relative names read from the working folder. This unit is the PRODUCT's twin only.
+- **Recorded (read through the API, 2026-12-04 06:45Z):** #744 → `bb33bd23`, squash-merged by the operator at
+  03:51:43Z (parent `2fe49955`), tree `86161b14` = its head `2067c991`'s (11 of 11 checks success there); `main`'s CI
+  #2096 (47262301969) and installer-smoke #876 (47262302129) for `bb33bd23`: **success**, all eleven check runs (the
+  last, `browser`, at 05:18:21Z). `main` carries #744's documents as pushed: three placeholder markers stand where its
+  gate result belongs (its handoff section, the last line of the entry above, ADR-0555). #744's record is #738's
+  session's (its `NEXT-SESSION.md`, Session 5, step 5; branch `claude/modest-bell-r39bw3`, not pushed when read) and
+  is not duplicated here; this branch's rotation moved the handoff's marker verbatim into the archive. Open: #738 only
+  (head `a50eca76`; `main` @ `bb33bd23` merged, 52 ahead and 0 behind; highest ADR 0555, v1.0.307 — no number of its
+  own).
+- **Measured first, on `main` @ `bb33bd23`, by execution** (ADR-0556's table has every case): with a planted stand-in
+  `java` that records its runs, one root per fresh process, the seven `_WINDOWS_JAVA_ROOTS` (W1–W7) were found under
+  `<cwd>/C:\Program Files\…/jdk-999`, judged the operator's own, preferred over `/usr/lib/jvm`'s Java and RAN at
+  conversion — once one-shot, twice in a batch; never at the probe, which asks no version. A relative `LOCALAPPDATA`
+  (L1–L4), `JAVA_HOME` (J1–J4) and `PATH` folder (P1–P4: `.`, an empty entry, `bin`) RAN too; `C:\jdk\bin` split at
+  `:` (P5) and a relative `tools/jre` were found (tests). `strace -f -e trace=file` of the lookup alone: 15 of its 37
+  file calls on relative names before, 0 of 22 after.
+- **The fix** (`importers/mpp_mpxj.py`): one gate, `_absolute_here` (`Path(place).is_absolute()`, the file system
+  never asked), before every folder searched — `JAVA_HOME`, each POSIX `PATH` folder, `tools/jre`,
+  `LOCALAPPDATA\Programs\…`, the seven install folders, `/`. `PATH` on POSIX is walked here, in order
+  (`_java_on_path`), an unset `PATH` read as `shutil.which` reads it (`CS_PATH`, then `os.defpath`); on Windows the
+  standard library's lookup is kept and an answer that is not an absolute path never used. The pins `SF_JAVA` /
+  `SF_MPXJ_HOME` are unchanged (ADR-0553). The no-Java reason gains "Passed over: …", naming each relative setting and
+  ending "Give the full path." `tools/installer/check_deployed_mpp.py` matches that reason by prefix (the old equality
+  made its `main()` return 1 on a Java-less runner with a relative setting).
+- **What fell (QC-3):** A3 the judgment stops a plant · A4 a plant only wins where no real Java is · A6 an unset
+  `PATH` is `os.defpath` (the twin was red on `main`: `CS_PATH` first; code and twin corrected) · A7 the POSIX walk
+  needs a check that its answer is absolute (M13 equivalent; removed as dead code) · A8 "not looked in" is true on
+  every platform (it is "passed over" on Windows) · A10 the batch run's arguments END in the schedule's path (the
+  docstring says "carrying"). Held: A1, A2 (differently: at conversion, never at the probe), A5, A9.
+- **Verified:** `tests/importers/test_java_search_roots.py` (39 tests) on `main`: 33 red, 6 green (green: the class
+  count and the five twins), each red for its named reason — the 39th, added after review, only at its last line
+  (`_passed_over` is not there; its `PATH` half held); after: 39 green. Mutants M1–M12 and
+  M14–M17 each killed by the test that names it (a sandbox copy; all re-run at the close-out); M13 equivalent → A7.
+  Re-aimed
+  `tests/importers/test_coverage_importers.py::test_find_java_returns_path_executable_when_on_path`; pinned the
+  environment of `tests/importers/test_mpp_capability_probe.py::test_the_reasons_are_the_ones_the_conversion_path_has_always_raised`
+  (red unpinned, with `JAVA_HOME=jdk`). The census and `strace` re-run on the fixed tree: 0 relative calls. At the
+  close-out, on the working tree, the 39 with the re-aimed and the pinned test: 41 passed.
+- **Shipped:** `pyproject.toml` 1.0.308; the wheel (2,179,012 bytes; its 282 packaged files byte-identical to `src/`)
+  and the nine installers rebuilt once from it — the MPXJ pin `163d1942…` fetched into a scratch bare repository
+  (blobless, depth 1) and reached through `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF` set (its `tools/mpxj`
+  tree equal to `HEAD`'s; the clone's `.git/shallow` untouched). LODESTAR untouched (2.4.0; `build_lodestar.py
+  --check` current, 1,275,244 bytes). `tests/test_state_docs.py` +
+  `tests/installer`: 77 passed, 3 skipped (the MPXJ pin's tree-equality leg: the pin is not in this shallow clone);
+  80 passed with the pin reachable through the scratch alternate. The guards that read these documents, attacked:
+  on the pre-rotation `HANDOFF.md` / `SESSION-LOG.md` (ADR-0556 and 1.0.308 on disk) the state-document guards were
+  red by name, 3 of 5 (the ADR in each document, the version in the handoff's top section), and 5 of 5 green after;
+  a stacked `# (prior)` heading turned the size guard red; DOC-014 was red on the kickoff's old closing line (ADR
+  0555, version 1.0.307) and green on the new; TST-009 stays XFAIL (the archive's two-line header kept).
+- **UNVERIFIED / next:** Windows by execution — run `tests/importers/test_java_search_roots.py` and a planted
+  `java.exe` probe on a Windows host; macOS; other POSIX systems' `CS_PATH` (here `/bin:/usr/bin`, equal to
+  `os.defpath`); #738's bridge reads a relative `JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` as written, by design (at
+  `a50eca76`) — a stated divergence, the product refuses more: re-check it at #738's merge. `TMPDIR` observed, not
+  changed (ADR-0556's "Deliberately NOT done").
+- **The gate:** 2026-12-04, Python 3.13.18, this working tree after the rebuild — `ruff check .` 0 (all checks passed) · `ruff format --check .` 0 (1474 files) · `python -m mypy src/` 0 (190 files) · `bandit -q -r src` 0 · `node --check` 0 (the glob form checks only the first file; one file at a time: 69, 0 failed) · `python -m pytest -q` 1 — 7838 passed, 534 skipped, 104 xfailed, 2 failed, both environment-gated (`tests/reports/test_pdf_export.py`'s two `pdfdetach` tests: this container's `pdfdetach` is a stand-in that quotes `-list` names and refuses `-saveall`; the same 2 fail on `main` @ `bb33bd23` here, whose CI is green); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (shallow clone), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright), 0 xfailed.
+
+## 2026-12-04 (b) — Pull request #746 brought up to `main` @ `676ee840` (#745, ADR-0557): ADR-0556 kept, v1.0.308 → v1.0.312, the wheel and the nine installers rebuilt; the `browser` red root-caused to a wait in its test that never waited, and fixed
+
+- **Branch** `claude/friendly-franklin-gxzcls`, draft pull request #746. `main` had gained `676ee840` (#745: ADR-0557, v1.0.309;
+  squash-merged by the operator 2026-12-04 09:43:36Z; tree `a7ec981c` identical to its head `bb6483e0`'s; `main`'s CI #2114
+  and installer-smoke #881 for it: success, every job). Open at the merge: #738, #747, #748 (ADR-0558, v1.0.310), #749
+  (ADR-0559, v1.0.311).
+- **Merged** `origin/main` (a merge commit, no rebase): conflicts in the four state documents, `pyproject.toml` and the nine
+  installers; the code merged clean (no file touched by both). **Numbers:** ADR-0556 kept (free on `main` and on every open
+  pull request); the version **1.0.312** — `676ee840` did not take 1.0.308 but took 1.0.309, so 1.0.308 would have moved
+  `main`'s version backwards; 1.0.310 / 1.0.311 are held. The entry above keeps its 1.0.308 as that session's history.
+- **Rebuilt:** the wheel (2,180,309 bytes, 282 packaged files byte-identical to `src/`) and the nine
+  installers, the MPXJ pin `163d1942…` reached through a scratch bare repository (`GIT_ALTERNATE_OBJECT_DIRECTORIES`,
+  `SF_MPXJ_REF`); `.git/shallow` unchanged (md5 before and after).
+- **The `browser (measured-box proof)` red on `c21d2231`** (run 47298078866, `tests/web/test_launch_audio_chromium.py:231`):
+  the page was already at `/` when the upload was answered with a redirect to `/`, and `wait_for_url` returns at once when
+  the URL already matches (Playwright 1.65.3's `Frame.wait_for_url`, read in its source). Probe (scratch, never committed):
+  4 of 4 reads on the OLD page as written; with a slow runner and the new page's `launch_audio.js` held, 4 of 4 on the NEW
+  page while `loading` — "false". Fixed in the test: an old-window marker, `expect_navigation(…, wait_until="load")` around
+  the fulfil, the marker asserted gone. Induced: 4 of 4 "true". Mutant (the old wait back): red by name 3 of 3
+  (`assert 1 is None`); fixed: 3 of 3 green; the module: 6 passed. `wait_for_url` has 3 other uses in `tests/`, none
+  aimed at the current URL.
+- **Corrected:** the kickoff's pointer that named ADR-0556 the MS Project XML twin (that is ADR-0558, #748); `main`'s archived
+  text stays verbatim.
+- **The gate on the merged tree:** `ruff check .` 0 (all checks passed) · `ruff format --check .` 0 (1476 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q` on the merged code, measured before the documents and the browser-test fix were written: 1 — 7,920 passed, 534 skipped, 104 xfailed, 4 failed: the documents' own two guards (DOC-014 and `test_handoff_references_latest_adr`, red until this commit's documents, green on the final tree), and `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that refuses `-saveall`; this branch touches no `reports/` file); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright). On the final tree (these documents and the browser-test fix in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 822 passed, 165 skipped, 104 xfailed, 0 failed; `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium); `pytest --collect-only` 8,528 collected.
+- **Then brought up to `main` @ `5b907599`** (#749: ADR-0559, v1.0.311; squash-merged by the operator 2026-12-04
+  12:47:31Z, parent `676ee840`; tree `755f9226` identical to its head `68715973`'s; `main`'s installer-smoke #883 for it:
+  success; CI #2118: success (completed 14:13:22Z), every job (9 of 9, `browser` included)) by a second
+  `git merge origin/main` on top of `81bef00` (a merge commit; no
+  rebase, no force-push, `81bef00` not amended). Conflicts: the same set — the four state documents, `pyproject.toml`, the
+  nine installers; the code merged clean (`main` changed `.githooks/pre-commit`, `importers/loader.py`,
+  `importers/xer.py`, `web/app.py` and three test modules; this branch none of them). `HANDOFF-ARCHIVE.md` merged clean
+  (byte-identical on both sides, #745's section once); #749's section moved to its top, verbatim, demoted. **Numbers:**
+  ADR-0556 still free elsewhere; 1.0.312 still holds (`main` 1.0.311, #748 1.0.310, #751 1.0.313; `pyproject.toml` read on
+  all 24 remote branches through the API — 1.0.312 only here and on #750, a pull request INTO this branch). Open after
+  it: #738, #747, #748, #750, #751, #752 (#751 and #752 both name ADR-0560). The entries above keep their figures as
+  history; the handoff carries the current ones.
+- **Rebuilt again from that tree:** the wheel (2,184,249 bytes, 282 packaged files byte-identical to `src/`) and
+  the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
+- **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.

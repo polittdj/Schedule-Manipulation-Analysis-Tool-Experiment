@@ -1,18 +1,170 @@
 # HANDOFF archive
 
-# (prior) Handoff — 2026-12-03 (LODESTAR 2.4.0 — a bar's dates stand at the bar: the start date at its left end, the finish date at its right end, inside the bar where there is no room beside it, the name on its own; a text inside a bar takes the ink that contrasts best with it; the dates work split out of #738 at the operator's ruling 10 · ADR-0555 · v1.0.307)
+# (prior) Handoff — 2026-12-04 (b) (the XER path after its adversarial pass: a field's line separator, tab or line break, a column named twice, a doubled or contradicted byte-order mark, NUL padding after %E, an XER under a .mpp/.mpt name and a UTF-16/UTF-32 XER before the CUI guard — each read as the file states it or refused by name; eleven of ADR-0557's claims corrected · ADR-0559 · v1.0.311)
+
+> **A Law-2 follow-up beside the AUDIT-2026-09-23 campaign.** Branch `claude/intelligent-mayer-4pee22`, restarted from
+> `main` @ `676ee840`, draft pull request — the OPERATOR merges. **v1.0.311 and ADR-0559 on purpose:** #746 holds
+> ADR-0556 / v1.0.308 (the Java lookup) and #748 holds ADR-0558 / v1.0.310 (MS Project XML's text from its bytes — the
+> twin the 2026-12-04 brief misnamed "ADR-0556"). Whichever of #746 / #748 / this merges later re-checks both numbers,
+> merges `main` and rebuilds the wheel and the nine installers.
+
+**Recorded first — pull request #745's merge (owed by this work commit, observed through the API).** #745 (ADR-0557,
+v1.0.309) was marked ready and squash-merged by the operator at 2026-12-04 09:43:36Z as `676ee840` (parent `bb33bd23`),
+20 minutes after its check suite went green (11/11); squash tree `a7ec981c` is identical to its head `bb6483e0`'s; the
+squash message carries no model name. `main`'s installer-smoke #881 (47309209943) for `676ee840`: success; `main`'s CI
+#2114 (47309209942): success (completed 2026-12-04 10:46:17Z). It merged before the session's follow-up (below) was pushed, so this is a new pull
+request, and ADR-0557's false claims stand on `main` until this merges.
+
+**What happened.** With #745 green, the session attacked its own "done" (the operator's criterion is about what the
+PRODUCT accepts, not what the decoder returns): it found the line splitter, then sent four independent reviewers
+(parser, decoder, tests+claims, entry points+cache+Law 1) — 23 findings, each with an executed reproduction; the lead
+re-proved every one acted on. Three implementation agents built the fixes red-first in scratch copies; the lead
+integrated them in a separate worktree, resolved one conflict between them (a doubled mark: the decoder now refuses
+it, so the native-name tests that expected it read moved to the refused table — same outcome as the `.xer` door, the
+tests' own principle), re-placed the upload re-route beside `suffix = …` so it shares no line with #748's edits to the
+same function, and added the auditor's test teeth.
+
+**What landed (ADR-0559).** Records end only at CR LF/LF/CR; a row is read only under the columns it has (extra non-empty
+values, a column named twice, a non-record line inside the tables — refused by name); a U+FEFF where no mark can stand,
+and a mark its header contradicts, are refused by name; NUL padding after the final `%E` is read as before (ADR-0557 had
+begun refusing it — its regression); every refusal names the file's byte offset; XER content under a `.mpp`/`.mpt` name
+(`importers/loader.py::is_xer_content`, after any run of marks) is read by the XER importer at both doors, before the
+Java probe; the CUI guard recognises `ERMHDR` in UTF-16/UTF-32 with or without a mark. ADR-0557 carries an amendment
+block naming the eleven claims that fell (valid UTF-8 is an assumption too; the doubled mark; the byte offsets; ADR-0556's
+identity; four test modules → eight; 80 of 84 cases through both doors; a fourth red-first kind; ADR-0026's text; the
+property oracle; "every UTF-32"; the 557/641 figure).
+
+**Verified.** Red first, measured by the lead on `main`'s untouched `676ee840`: `test_xer_encoding.py` 180 failed / 131
+passed / 2 xfailed; `test_xer_under_an_mpp_name.py` 93 failed / 9 passed; the guard module on the base hook 57 failed /
+122 passed. On the fix: 311 passed / 2 xfailed, 102, 179. Mutants: 37/37 (decoder+parser), 23/23 (door), 26/26 (guard),
+5/5 (splitter), the re-placed re-route killed by four tests; the reviewers' surviving mutants of ADR-0557's tests are now
+killed (one equivalent, explained in the ADR). Full gate: ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+
+**Open for the OPERATOR — rulings, nothing changed for them:** (1) a tab inside a field of a row whose last values are
+empty still shifts (pinned as a strict xfail; refuse any extra value, or a row wider than its table's others);
+(2) a file with no `%E`, and short rows read as 0 (two tests pin today's behaviour); (3) both 8-bit readings are
+assumptions (refuse "mixed" files, or say so on the page); (4) whitespace stripping and blank-name fallbacks.
+**Found, not fixed — each wants its own pull request:** calendar spans `f|..|s|..` / 12-hour form ignored; multi-project
+selection ignores `export_flag`; % complete vs `parse_datetime`; `outline_level` from dots; the parse cache's key ignores
+the importer for non-XER formats. Reproductions are in ADR-0559 and the reviewers' reports.
+
+**Traps this session paid for, by name.**
+* **A merged PR's documents are on `main` the moment it merges** — #745 merged 20 minutes after green while a review it
+  could not yet see was running, so its false claims are on `main` until this follow-up merges. Push a correction as
+  soon as one is proven; and see the memory note on fast merges.
+* **Parallel agents' patches can be right alone and wrong together**: the door tests encoded the OLD decoder's reading
+  of a doubled mark. Integrate in a separate worktree and run every suite on the union before believing either.
+* **`"failed" in summary` matches "xfailed"** — a mutation harness's baseline check must match whole words.
+* **The `Edit` tool can turn a typed `\uXXXX` escape into the literal character** (an agent caught a literal U+FEFF in a
+  regex); write escapes through a script, and grep the bytes after.
+
+**Next.** The operator merges this or not, and rules on the four items above. Then the campaign's queue, as the archived
+2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
+
+# (prior) Handoff — 2026-12-04 (the XER decoder establishes the file's encoding from its bytes or refuses the file by name: UTF-16 without a byte-order mark and every UTF-32 now load; a Windows-1252 byte that code page leaves undefined, a stray NUL, malformed wide text and an unestablished wide file are refused with the cause; a UTF-8 mark no longer eats a leading table · ADR-0557 · v1.0.309)
+
+> **A Law-2 fix beside the AUDIT-2026-09-23 campaign**, at the operator's brief of 2026-12-04: the XER importer's
+> `decode_xer_bytes` (`importers/xer.py`) tried a UTF-16 byte-order mark, then strict UTF-8, then `cp1252` with
+> `errors="replace"`, so a BOM-less UTF-16 XER never reached the UTF-16 branch. Branch `claude/intelligent-mayer-4pee22`
+> from `main` @ `bb33bd23`, draft pull request — the OPERATOR merges. **v1.0.309, not 1.0.308, on purpose:** the brief
+> places ADR-0556 (the same defect class in the MS Project XML importer) on branch `claude/kind-dirac-rfs1tm`, which was
+> on no pushed branch when this was written, and it will most likely take 1.0.308. Whichever merges second re-checks
+> both numbers.
+
+**Recorded first — pull request #744's merge (owed by this work commit, observed through the API).** #744 (LODESTAR
+2.4.0, ADR-0555, v1.0.307) was squash-merged by the operator at 2026-12-04 03:51:43Z as `bb33bd23`; squash tree
+`86161b14` is identical to its head `2067c991`'s. `main`'s own CI #2096 (47262301969) and installer-smoke #876
+(47262302129) for `bb33bd23`: **success**. Its title said WIP and its description "do not merge", so `main` carries three
+unfilled placeholders from an unfinished close-out: `@@GATE@@` in the handoff section this rotation moved to the top of
+`HANDOFF-ARCHIVE.md` (verbatim, as the rotation requires), `@@LOG-GATE@@` in that session's `SESSION-LOG.md` entry and
+`@@ADR-GATE@@` in `docs/adr/0555-…`. They hold figures only that session measured; **not filled here**. What #744 still
+owes is listed on #738's branch (`claude/nice-fermi-vwsjau`), `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md`.
+
+> **Read with #747 (documents only; this paragraph was added when #747 merged `main` into its branch).** The
+> paragraph above describes `main` as #745 found it. #745 itself merged at 2026-12-04 09:43:36Z as `676ee840`. Once
+> #747 is merged, #744's three placeholders are filled and its corrected record stands in `HANDOFF-ARCHIVE.md`'s
+> section "2026-12-03 (LODESTAR 2.4.0 …)", `SESSION-LOG.md` and ADR-0555: the sentences above about "three unfilled
+> placeholders", a section kept "verbatim" and figures "not filled here" then describe `main` before #747, not after it.
+
+**The brief, re-proved — one premise fell.** The decoder output is exactly as the brief says (a NUL after every
+character, cp1252 mojibake). But end to end — `parse_xer` and the upload route's `_parse_upload` alike — a BOM-less
+UTF-16 file was **refused**, not shown with a wrong name: "XER has no PROJECT table", a false reason. Every UTF-32, with
+or without a mark, was refused the same way (UTF-32-LE's mark `FF FE 00 00` was taken for UTF-16-LE's). Wrong names
+**were** real, from inputs the brief did not list: a Windows-1252 byte that code page leaves undefined (`0x81`) shown as
+U+FFFD; a NUL inside an 8-bit file shown inside the task name; a UTF-8 mark before a `%T`-first document gluing U+FEFF
+to that line and dropping the table from an accepted file (every task's WBS `CC.DESIGN` → `None`).
+
+**The population, measured before the rule.** Every tracked file (2,405), every tracked ZIP's members, the 18 gzip
+payloads and the five nested archives' heads, sniffed for `ERMHDR` / `%T` in UTF-8, UTF-16-LE/BE and UTF-32-LE/BE: ONE
+XER — `tests/fixtures/xer/commercial_construction.xer` (2,010 B, ASCII, no NUL, no mark, two `#` lines before `ERMHDR`).
+`00_REFERENCE_INTAKE/` holds no XER in any encoding or container. No real P6 export exists to measure.
+
+**What landed (ADR-0557).** `decode_xer_bytes`, still the one chokepoint both doors use: (1) a byte-order mark
+establishes the encoding — UTF-32 before UTF-16, the UTF-8 mark stripped — and the rest decodes strictly; (2) with no
+mark, a NUL byte means the file is not 8-bit text, and only the header — `ERMHDR` or `%T` in exactly one of
+UTF-16-LE/BE, UTF-32-LE/BE — establishes it, otherwise "XER encoding cannot be established … refused rather than
+guessed"; (3) with neither, strict UTF-8, then strict Windows-1252 (the legacy fallback the brief said to keep), its
+five undefined bytes refused by name; (4) decoded text holding U+0000 is refused. Every refusal is an `ImporterError`
+naming the file's own byte offset. Tests: `tests/importers/test_xer_encoding.py` (84 cases, every case through both
+doors, one through a real upload and the rendered page, and a seeded property over 5,605 byte strings).
+
+**Verified.** Red first on the untouched decoder: 65 failed, 17 passed (the 17 guard what must not change); the offset
+test, added later, 2 of 2 red. On the fix: 84 passed. Before/after through both doors: the six wide cases flip from
+the false refusal to the right name, `0x81` and the BOM'd odd-length file now refuse by name, the doors agree in every
+row. Fifteen mutants in a sandbox copy (baseline 84 passed), **all killed**, including each door bypassing the decoder;
+every test function went red by name under at least one. The parse cache's key moves (`engine_version()`
+`eb38015534c80f37` → `bd043341dbbd1cd9`), so no stale parse is served. Full gate: ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0. pytest on the code-final tree, measured before the documents were written: 7,884 passed, 531 skipped, 104 xfailed, 4 failed — two are the documents' own guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and on the final tree they and every audit, guard, state-document, LODESTAR and installer test pass (557 passed, 4 skipped, 104 xfailed); two are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` @ `bb33bd23` in this container, whose `pdfdetach` is a list-only wrapper. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+
+**Deliberately NOT fixed — open for the OPERATOR.** The Windows-1252 fallback reads any 8-bit file that is not UTF-8 as
+Windows-1252, so a cp1251 file (`Привет` → `Ïðèâåò`) and a UTF-8 file with one stray byte (`Café Ω` → `CafÃ© Î©`, every
+UTF-8 name in the file) still load as their Windows-1252 reading — exactly as on `main`. No byte rule tells them from a
+genuine Windows-ANSI export: the rule that tries ("refuse a file mixing valid UTF-8 with non-UTF-8 bytes") refuses
+genuine French text (`« CAFÉ »` with its no-break spaces holds the UTF-8 pair `c9 a0`). Two options need a ruling:
+refuse "mixed" files anyway, or tell the analyst on the page that a file was read as Windows-1252 by assumption (a UI
+change). Also not done: a shared encoding helper with ADR-0556 (its text was unreadable here); the upload route's MS
+Project XML branch (`errors="replace"`, `web/app.py:8047`) is ADR-0556's scope.
+
+**Traps this session paid for, by name.**
+* **A mutation harness whose baseline is not green measures nothing.** Its first run printed "survived" for all fifteen
+  mutants: the sandbox's overridden `HOME` hid the user site-packages, so collection failed every time. The harness now
+  refuses to run unless the baseline reads "N passed" — had it counted "not passed" as "killed", it would have reported
+  fifteen kills.
+* **The converter pin, fetched at depth 1, becomes a graft boundary** (paid a SECOND time — the 2026-12-03 session paid
+  it at 23:00Z). The shallow clone made `build_installers.py` refuse the boundary `3db94b14`; the GitHub commits API
+  (`path=tools/mpxj`) named `163d1942`, the pin the installers already carry, tree-identical; fetching it with
+  `--depth=1` put it in `.git/shallow` and `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` went red
+  (3 cases) until `--depth=2`. **Fetch the pin at depth 2, then `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`.**
+* **Bump the version and build the installers BEFORE the long suite.** The lockstep test is red by construction until the
+  wheel embeds the new `src/`; a run started earlier with `-x` would have stopped there and hidden everything after it.
+* **This container had neither the project's dependencies nor `build`:** `python -m pip install -e '.[dev]'` (as CI does),
+  then `python -m pip install build`. Test output that carries NUL bytes makes `grep` call it binary: `grep -a`.
+
+**Next.** The operator merges this or not, and rules on the Windows-1252 residual. When ADR-0556 lands, compare its rule
+for MS Project XML with this one; a shared helper is a follow-up. Then the campaign's queue, as the archived 2026-10-01
+handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
+
+# (prior) Handoff — 2026-12-03 (LODESTAR 2.4.0 — a bar's dates stand at the bar: the start date at its left end, the finish date at its right end, inside the bar where there is no room beside it, the name on its own; a text inside a bar takes whichever of three inks contrasts best with it; the dates work split out of #738 at the operator's ruling 10 · ADR-0555 · v1.0.307 — #744 MERGED as `bb33bd23`; its record corrected 2026-12-04)
 
 > **A feature pull request beside the AUDIT-2026-09-23 campaign.** The operator's ask of 2026-12-01, item 1 — a task's
 > start date left of its bar "or at the very worst inside the bar", in a colour that contrasts with the bar — was built
 > on #738 in stages (D1, D1b, D1c), in other containers. On 2026-12-03 the operator ruled "Split dates out": this
 > session cut `claude/zealous-hamilton-4ldkzt` from `main` @ `2fe49955` (#743), brought the 37 dates files over, proved
-> the split, re-measured the stages' figures on this branch and closed the unit out as LODESTAR 2.4.0.
+> the split and re-measured the stages' figures on this branch. The operator merged it on 2026-12-04 as LODESTAR
+> 2.4.0, from a snapshot of the unfinished close-out; this text is that close-out's record, corrected after the merge.
 > The campaign's open disclosures are carried UNCHANGED in the archived 2026-10-01 handoff and
 > `docs/STATE/AUDIT-2026-09-23.md`.
 
-STATUS (current) — draft pull request #744 from `claude/zealous-hamilton-4ldkzt`; the
-OPERATOR merges. Highest ADR on disk **ADR-0555**. Version **1.0.307**; LODESTAR **2.4.0** (no 2.3 was ever released).
-Whether any of this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — pull request #744 (`claude/zealous-hamilton-4ldkzt`) is **MERGED**: the operator marked it ready at
+03:51:38Z on 2026-12-04 and squash-merged it at 03:51:43Z as `bb33bd23` (parent `2fe49955`). Its head, `2067c991`, was
+the THIRD snapshot of an unfinished close-out — the title still said "WIP - close-out in progress" — and the squash's
+tree is that head's tree (`86161b14`). So `main` took the product whole and took these documents as their writers had
+left them: the two audits' findings not applied, three placeholders where the gate's result belonged. Highest ADR on
+disk **ADR-0555**. Version **1.0.307**; LODESTAR **2.4.0** (no 2.3 was ever released). **This text is the corrected
+record**, written on `claude/modest-bell-r39bw3` from `main` @ `bb33bd23` at the operator's ruling of 2026-12-04
+04:25Z: documents only — nothing under `src/`, `tests/`, `tools/` or `installer/`, no new ADR, no new version, nothing
+rebuilt. Whether it is on `main` is read off `main`'s TREE, never off this sentence. Below, "this branch" and "this
+pull request" are #744's, and `main` is `main` @ `2fe49955` — LODESTAR 2.2.2, the base the release was measured
+against — unless a commit is named. QC-1 / QC-2 / QC-3 bind every session.
 
 **Recorded here (read through the API this session, 2026-12-03):** #743 (ADR-0554, the Path Analysis page's two
 decimals, v1.0.306) squash-merged by the operator 2026-12-03 14:35:37Z as `2fe49955` (parent `7c8a5c77`), its tree
@@ -22,10 +174,21 @@ installer-smoke #873 for `2fe49955`: success. The operator's rulings 6–11 of 2
 `claude/lodestar-app-updates-q4xos3` is shelved and **no LODESTAR 2.3 was ever released**; ruling 10, "Split dates
 out" — the dates ship as this pull request, LODESTAR 2.4.0, and #738 continues as the native-`.mpp` unit, LODESTAR
 **2.5.0**. Asked which model to use (ADR-0240), the operator answered: the strongest available one, for the lead and
-every agent. Still open: #738 (`claude/nice-fermi-vwsjau`, a WIP draft; read again 2026-12-04 00:34Z: head `4838ff34`
-of 00:09Z, documents only — its session-4 hand-off, corrected to say that this branch's third commit was an unfinished
-snapshot; it has not merged `main` @ `2fe49955` (41 commits ahead, 1 behind) and adds no ADR or version of its own:
-its tree holds ADR-0553 as its highest, v1.0.305 and LODESTAR 2.2.2).
+every agent. Still open: #738 (`claude/nice-fermi-vwsjau`, a WIP draft); read again through the API and on its
+checkout at the correction, 2026-12-04: its head when #744 was merged was `6b60a180` (pushed 02:16:34Z, documents
+only); it has since merged `main` @ `bb33bd23` (`e2a21b07`, pushed 04:19:56Z) and was retitled at 04:19:57Z as the
+native-`.mpp` unit, LODESTAR 2.5.0; read at `ddecafcb` (05:10Z) its tree holds this release's ADR-0555, v1.0.307 and
+LODESTAR 2.4.0 and no ADR or version of its own. Its head moves with its own session: its state is read off the API
+and its own hand-off, never off this paragraph.
+
+**The merge of #744 (read through the API, 2026-12-04 04:28Z to 05:52Z):** squash-merged by the operator 03:51:43Z as
+`bb33bd23` (parent `2fe49955`), its tree `86161b14` identical to its head `2067c991`'s; CI #2094 and installer-smoke
+#875 on that head: success, eleven checks, the last of them (`check`) at 03:51:15Z; marked ready 03:51:38Z; the branch
+deleted 03:51:46Z. `main`'s own runs for `bb33bd23`: installer-smoke #876 success, and CI #2096 success in all nine
+jobs, the last of them (the browser job) at 05:18:21Z. By the lead's record of 2026-12-04, not read again at the
+correction, the operator was handed the archive and its three launchers at 02:14Z to test before the merge; by the
+size and sha-256 that record gives (1,275,244 bytes, `5dd622eb…`) that archive is the one `main` @ `bb33bd23` holds,
+so a defect reported from that test is a defect of the release.
 
 **How the close-out ran.** The stop hook forced a snapshot commit, `b09bcf17` (2026-12-03 23:55Z), while the
 close-out's first writer was at work; its CI run (#2091) could not be green, its nine installers still embedding the
@@ -34,9 +197,16 @@ about 2026-12-04 00:08Z then ended that writer (in its fourth task of six), the 
 never reported) and the compatibility probe (nothing left); the auditor and the gate had not started. The disk
 survived, and the work was recovered from the running notes on it. A second snapshot, `0e2dd346` (2026-12-04 00:59Z),
 carries the nine installers regenerated from the 1.0.307 wheel (the four checks: 4 failed → 4 passed here) and these
-documents half-written. The work was finished in the order the orchestration script holds: a compatibility probe
-beside a writer for the measured sections, a second writer for the cross-version sentences, two independent audits,
-the lead's review, the last rebuild (archive, wheel, nine installers) and the full gate.
+documents half-written; its CI run (#2093) was cancelled by the next push with no job red. A third, `2067c991`
+(02:13Z), carries seven documents as their writers left them, before the audits, and nothing else. After the restart
+the work ran in the order the orchestration script holds: a compatibility probe beside a writer for the measured
+sections; a second writer for the cross-version sentences; two independent audits of the third snapshot's documents
+(16 findings on the numbers, 18 on the prose — all 34 ask for wording, none for a change under `src/`); an independent
+re-derivation of each finding, finished for the 16 and at ten of the 18 when the work was stopped after the merge. No
+fix had reached a commit; the gate and the lead's review had not run; nothing the archive, the wheel or the installers
+embed had changed after the second snapshot, so none was rebuilt again. **The correction** re-derived each finding
+from the tree, git history and the API before any was applied (ADR-0555, Verification, "The correction", and "What
+fell").
 
 ## What landed
 
@@ -51,16 +221,18 @@ the lead's review, the last rebuild (archive, wheel, nine installers) and the fu
   scripts and four style sheets under `web/static/`, `reports/pptx.py`, `reports/pdf.py`). The new texts are
   `Start date: <name>` / `Finish date: <name>` in PowerPoint, `% Start date: …` / `% Finish date: …` in the PDF,
   `lss-start-date` / `lss-finish-date` in the studio and `op-start-date` / `op-finish-date` on the pages.
-* **The ink.** A text inside a bar takes whichever of three inks — the view's label ink, white, a darkest ink —
-  contrasts best with the bar's fill (`reports/pptx.py::contrast_ink`; tokens `--lane-N-ink`, `--viz-N-contrast`,
-  `--ink-darkest`). `tests/web/test_onepager_bar_ink.py` recomputes every pair and names any under 4.5:1.
+* **The ink.** A text inside a bar takes whichever of three inks — the darker of the view's label ink and the ink 2.2
+  set inside a bar, white, a darkest ink — contrasts best with the bar's fill (`reports/pptx.py::contrast_ink`; tokens
+  `--lane-N-ink`, `--viz-N-contrast`, `--ink-darkest`). `tests/web/test_onepager_bar_ink.py` recomputes every pair and
+  names any under 4.5:1.
 * **One switch.** `reports.onepager.DATE_RUNS = False` is 2.2's slide — layout, painters and colours.
 * **The oracle** (`tests/reports/page_space_oracle.py`) judges the date runs: twelve new fault kinds (38 fault kinds
   and 11 advisory kinds in all). 23 test files moved with the work; three are new (`test_onepager_date_runs.py`,
   `test_onepager_date_run_rules.py`, `test_onepager_bar_ink.py`).
 * **The number.** LODESTAR 2.4.0 (`web/lodestar_shell.py`, `lodestar/README.md`, two pins moved red first);
-  `lodestar/LODESTAR.pyz` rebuilt (1,275,244 bytes, 54 members — `main`'s member list); v1.0.307, the wheel and the nine
-  installers rebuilt last. The record format is untouched: `reports/session_payload.py` is `main`'s file, format 2.
+  `lodestar/LODESTAR.pyz` rebuilt (1,275,244 bytes, 54 members — `main`'s member list); v1.0.307, the wheel and the
+  nine installers rebuilt last. The record format is untouched: `reports/session_payload.py` is `main`'s file, formats
+  1 and 2.
 * **Documents.** `lodestar/README.md`, `docs/USER-GUIDE.md` §12c and `docs/DESIGN-SYSTEM.md` §7c still described
   2.2's one label; each now says what 2.4 draws. The README and the guide's LODESTAR section (the one after 12c)
   also say what happens across versions, each sentence from a run of the real archives (Verified, "Across
@@ -136,19 +308,35 @@ every row, the stages' value beside this branch's.
   again, pointing at itself; put in the old file's place it wrote nothing (X, 25 checks; P). LibreOffice 26.2.7.3
   on this branch's decks is CI's reading (the browser job on `a9ff8845`: the interop module, 19 passed). The archive
   holds no README, so these sentences leave it current (`build_lodestar.py --check`).
-@@GATE@@
+* **The gate.** The close-out's own gate did not run before the merge; what had read the merged tree is CI: CI #2094
+  (run 47249972412) and installer-smoke #875 on `2067c991` — eleven checks, success, on the tree that became `bb33bd23`
+  — and `main`'s own CI #2096 (run 47262301969, nine jobs) and installer-smoke #876 on `bb33bd23`, success. The
+  correction's gate ran in its own container on 2026-12-04, 06:11Z to 07:37Z, on `bb33bd23`'s sources, tests and
+  artefacts with the eight documents corrected, before the gate's lines were written (`git diff` sha-256 `10c6c8b1…`;
+  what was written after changed these documents only): `ruff check .` and `ruff format --check .` exit 0 (ruff 0.16.9
+  and 0.16.10), `python -m mypy src/` no issues in 190 files, `bandit -q -r src` exit 0, `node --check` 69 of 69
+  files; the whole suite, 8,568 tests in 45 pytest processes run one at a time, nothing deselected: 8,449 passed, 106
+  xfailed, 8 skipped, 5 failed; `python -m pytest -m parity` 280 passed. The five failures are that container's, each
+  red with the same assertion on `bb33bd23` untouched, in the same worktree before the first edit: the two pdfdetach
+  tests, the One-Pager caption box `[3]` / `[40]` and the `[jarvis]` panelkit click (ADR-0555, Verification, "The
+  gate"). No coverage is collected locally; the 85 % / 70 % gates are CI's.
 
 ## Deliberately NOT done, UNVERIFIED, next
 
-* NOT done (ADR-0555): the oracle's reading of the completion check (G21; timeline-056, identical on `main`);
-  compare-058's line of its own (2.2's semantics); the attack's scratch checkers as gates; any new control; anything
-  of the native-`.mpp` unit or of the shelved 2.3 unit. Wording left as it is in `src/` — eleven places, each read
-  again on 2026-12-04 and listed in ADR-0555's Consequences: two notes a reader sees on a windowed slide that still
-  say "label" (`reports/onepager.py:3209`, `reports/onepager_compare.py:1536-1537`) and the docstrings above them
-  (`:3102`, `:1394-1395`); six comments (`reports/onepager_links.py:267-268`, `web/static/onepager_links.js:5-6`,
-  `reports/onepager.py:2140-2141` and `:7-8`, `web/static/lodestar_tokens.css:1`, `reports/pptx.py:193`); one test
-  docstring (`tests/lodestar/test_lodestar_py310.py:7`). None changes what is drawn; an edit under `src/` makes the
-  wheel and the installers stale, so they go with the next change that rebuilds them.
+* NOT done (ADR-0555): the oracle's reading of the completion check (G21; timeline-056, identical on `main`); the
+  fallback labels that take a line of their own although, set beside their bar, they would stand on no ink
+  (compare-058 and its class: 2.2's rule, unchanged); the attack's scratch checkers as gates; any new control;
+  anything of the native-`.mpp` unit or of the shelved 2.3 unit. Wording left as it is — twelve places, ten under
+  `src/` and two under `tests/`, each read again on 2026-12-04 and listed in ADR-0555's Consequences: two notes a
+  reader sees on a windowed slide that still say "label" (`reports/onepager.py:3209`,
+  `reports/onepager_compare.py:1536-1537`) and the docstrings above them (`:3102`, `:1394-1395`); six comments or
+  docstrings (`reports/onepager_links.py:267-268`, `web/static/onepager_links.js:5-6`, `reports/onepager.py:2140-2141`
+  and `:7-8`, `web/static/lodestar_tokens.css:1`, `reports/pptx.py:193`); two test docstrings
+  (`tests/lodestar/test_lodestar_py310.py:7`, `tests/reports/test_onepager_painters.py:1417`). None changes what is
+  drawn. Rewording any of the ten under `src/` stales the wheel, the nine installers and, for a file the archive
+  carries, the archive (their lockstep and byte-identity checks go red), so none of the ten can change without a
+  rebuild; the two under `tests/` stale nothing, and this correction leaves them only because it changes documents
+  alone.
 * UNVERIFIED: real PowerPoint, real Acrobat, real Calibri (every render here is LibreOffice 24.2, Chromium, and
   Carlito / IBM Plex / Helvetica metrics); Windows and macOS browsers; Python 3.10 on Windows and macOS (CI's
   `lodestar-py310` job; Linux only here); the two pdfdetach tests against a real poppler (no CI job installs it and
@@ -165,13 +353,13 @@ every row, the stages' value beside this branch's.
   **The Desktop shortcut on Windows and macOS** — only Linux's writer was run; run the same sequence on each.
   Also not run: LibreOffice's interactive *Save As*; a real schedule's list; a POLARIS² One-Pager export restored in
   LODESTAR.
-* Next: the operator merges #744 or not. Then #738 merges `main`, is retitled as the native-`.mpp` unit (LODESTAR
-  2.5.0), drops every "format 3" reservation (ruling 9) and takes the bridge's R10 fix — its own hand-off is
-  `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch, which at `4838ff34` still calls this close-out
-  unfinished and still prescribes the depth-1 fetch of the pin (fetch it at depth 2, as was done here, or into a
-  scratch repository, as the kickoff's twelfth section says). ADR-0554's README sentence about driving slack on the
-  slide goes with 2.5.0. Then the campaign's queue, as the archived 2026-10-01 handoff and
-  `docs/STATE/AUDIT-2026-09-23.md` hold it.
+* Next: #744 is merged and its record is this text. #738 has merged `main` @ `bb33bd23` and is the native-`.mpp` unit,
+  LODESTAR 2.5.0 (see "Recorded here"); its queue — every "format 3" reservation (ruling 9), the bridge's R10 fix,
+  ADR-0554's README sentence about driving slack on the slide — is in its own hand-off,
+  `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch, and is read there, not here. An older section of
+  that file still carried the depth-1 fetch of the converter pin when read at `ddecafcb` (2026-12-04 05:09Z): fetch
+  the pin at depth 2, as was done here, or into a scratch repository, as the kickoff's twelfth section says. Then the
+  campaign's queue, as the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 
 # (prior) Handoff — 2026-12-02 (f) (the Path Analysis page shows driving slack to two decimals, as SSI does: `int()` showed 0.63 d as 0 and −0.5 d as 0 and kept a 0.36 d task inside "Driving Slack ≤ 0 d"; the range now compares exact working minutes; the 11-row tie residual against SSI's own trace log recorded (nine rows pinned by test), not reverse-fitted · ADR-0554 · v1.0.306)
 
