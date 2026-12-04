@@ -11,6 +11,7 @@ never called and nothing written to the temporary folder.
 from __future__ import annotations
 
 import builtins
+import codecs
 import io
 import os
 import struct
@@ -33,6 +34,30 @@ SMALL_MPP = ROOT / "00_REFERENCE_INTAKE" / "mpp" / "Jacked Up Schedule 1.mpp"
 #: The tracked native schedules (the reviser's census, 2026-12-04: 29, every one MPP14).
 TRACKED_MPP = sorted(p for p in (ROOT / "00_REFERENCE_INTAKE").rglob("*") if p.suffix == ".mpp")
 NO_ENTRY, END, FREE, FAT_MARK = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFF, 0xFFFFFFFD
+#: The file formats MPXJ 16.2.0's ``MPPReader`` maps to a reader, TYPED here: read with
+#: ``javap -c -p -constants`` from the vendored ``tools/mpxj/lib/mpxj-16.2.0.jar``
+#: (``org/mpxj/mpp/MPPReader.class``: the eleven ``FILE_CLASS_MAP.put`` calls of its static
+#: initializer; its one read is an EXACT ``Map.get`` of ``CompObj.getFileFormat()``, a miss
+#: being MPXJException "Invalid file format"), by B8-verify and again by B8fix, 2026-12-04 —
+#: an oracle independent of ``intake.READABLE_PROGIDS``, never derived from it.
+MPXJ_FORMATS: tuple[bytes, ...] = (
+    b"MSProject.MPP8",
+    b"MSProject.MPT8",
+    b"MSProject.MPP9",
+    b"MSProject.MPT9",
+    b"MSProject.GLOBAL9",
+    b"MSProject.MPP12",
+    b"MSProject.MPT12",
+    b"MSProject.GLOBAL12",
+    b"MSProject.MPP14",
+    b"MSProject.MPT14",
+    b"MSProject.GLOBAL14",
+)
+#: The reader's own refusal of a byte-order mark (``schedule_read.read_mspdi``), TYPED.
+READER_MARK = (
+    "The file begins with a UTF-16 or UTF-32 byte-order mark; an MS Project XML file is read as "
+    "UTF-8, so save it as UTF-8."
+)
 
 
 # ── a minimal compound-file (MS-CFB v3) writer: the oracle's own, never the reader's ──────────
@@ -177,6 +202,13 @@ KINDS: dict[str, tuple[Callable[[], bytes], str, str, str | None]] = {
     "xml": (MSPDI.read_bytes, "list.xlsx", intake.XML, None),
     "xml-utf8-mark": (utf8_marked, "a.mpp", intake.XML, None),
     "xml-utf16-mark": (lambda: b"\xff\xfe" + wide("<Project/>", "le"), "a.xlsx", intake.XML, None),
+    # the big-endian mark too (B8fix: with it dropped from the sniff, every test still passed)
+    "xml-utf16-be-mark": (
+        lambda: b"\xfe\xff" + wide("<Project/>", "be"),
+        "a.xlsx",
+        intake.XML,
+        None,
+    ),
     "xml-utf32-mark": (lambda: b"\x00\x00\xfe\xff\x00\x00\x00<", "a.xlsx", intake.XML, None),
     "utf16-no-mark": (
         lambda: wide("<Project/>", "le"),
@@ -359,8 +391,10 @@ def test_an_ole2_file_goes_to_the_bridge_only_when_its_compobj_names_a_progid_mp
             intake.REFUSED, None, sentence(intake._NOT_A_PROJECT, "Schedule.mpp")
         ), label
     assert no_converter == [] and list(tmp_path.iterdir()) == []  # never converted, nothing written
-    # each ProgID the reader maps goes on, in a small CompObj and in a big one alike
-    for fmt in sorted(intake.READABLE_PROGIDS):
+    # each format MPXJ's reader maps goes on, in a small CompObj and in a big one alike — the
+    # formats TYPED above, never the set under test (re-derived 2026-12-04, stage B8fix:
+    # iterating ``intake.READABLE_PROGIDS`` could not see a format missing from it)
+    for fmt in MPXJ_FORMATS:
         small = cfb({"\x01CompObj": compobj(fmt), "Props": b"p" * 100})
         big = cfb({"\x01CompObj": compobj(fmt) + b"\x00" * 5000})
         assert intake.sniff(small).kind == intake.sniff(big).kind == intake.MPP, fmt
@@ -386,3 +420,63 @@ def test_the_progid_is_read_through_the_mini_stream_on_every_tracked_mpp() -> No
         raw += b"MSProject.MPP14" in data
     # the twin a raw byte search would be: the ProgID straddles two mini-sectors in four files
     assert raw == 25
+
+
+# ── the formats MPXJ reads, and a byte-order mark in either order (stage B8fix, 2026-12-04) ────
+
+
+@pytest.mark.parametrize("fmt", MPXJ_FORMATS, ids=[f.decode() for f in MPXJ_FORMATS])
+def test_each_format_mpxjs_reader_maps_goes_to_the_converter(
+    fmt: bytes, no_converter: list[str]
+) -> None:
+    """G46 e: every format MPXJ's ``MPPReader`` maps — typed, see :data:`MPXJ_FORMATS` — sniffs as
+    a native schedule, in a small CompObj (the mini-stream) and in a big one (the FAT). B8-verify:
+    with ``MSProject.MPP12`` (Project 2007) dropped from the set, every test passed — the only
+    loop over formats iterated the set under test."""
+    small = cfb({"\x01CompObj": compobj(fmt), "Props": b"p" * 100})
+    big = cfb({"\x01CompObj": compobj(fmt) + b"\x00" * 5000})
+    for data in (small, big):
+        assert intake.sniff(data, "plan.mpp") == intake.Sniffed(intake.MPP), fmt
+    assert no_converter == []
+
+
+def test_the_formats_sent_to_the_converter_are_exactly_those_mpxj_reads(
+    no_converter: list[str],
+) -> None:
+    """A format MPXJ does not map is refused HERE, by name — nothing written, no Java (G46 e) —
+    so the set is exactly MPXJ's: none missing (its files refused as "not a project"), none added
+    (a file written to disk and a JVM started for MPXJ to refuse). Its neighbours are refused."""
+    assert frozenset(MPXJ_FORMATS) == intake.READABLE_PROGIDS
+    for near in (
+        b"MSProject.MPP4",
+        b"MSProject.MPP10",
+        b"MSProject.MPP11",
+        b"MSProject.MPP13",
+        b"MSProject.MPP15",
+        b"MSProject.MPT15",
+        b"MSProject.GLOBAL8",
+        b"MSProject.GLOBAL15",
+        b"MSProject.MPP",
+        b"MSProject.MPP14 ",
+        b"MSProject.Project.9",
+    ):
+        data = cfb({"\x01CompObj": compobj(near), "Props": b"p" * 100})
+        refused = intake.Sniffed(intake.REFUSED, sentence(intake._NOT_A_PROJECT, "plan.mpp"))
+        assert intake.sniff(data, "plan.mpp") == refused, near
+    assert no_converter == []
+
+
+@pytest.mark.parametrize("order", ["le", "be"])
+def test_a_utf_16_mspdi_with_its_mark_is_xml_and_the_reader_names_the_mark(
+    order: str, no_converter: list[str]
+) -> None:
+    """G31: a UTF-16 (or UTF-32) byte-order MARK sends the file to the reader, which refuses it by
+    its own sentence — save it as UTF-8 — in EITHER byte order: a real MSPDI, an accented name in
+    it, under a wrong file name. The marks are the standard library's, not the module's. (B8fix:
+    with the big-endian mark dropped from the sniff, a big-endian file was refused as a file of
+    no kind, and every test passed.)"""
+    mark = codecs.BOM_UTF16_LE if order == "le" else codecs.BOM_UTF16_BE
+    data = mark + wide(accented_mspdi(), order)
+    assert intake.sniff(data, "Plan.xlsx") == intake.Sniffed(intake.XML)
+    assert intake.take(data, "Plan.xlsx") == intake.Intake(intake.XML, None, READER_MARK)
+    assert no_converter == []

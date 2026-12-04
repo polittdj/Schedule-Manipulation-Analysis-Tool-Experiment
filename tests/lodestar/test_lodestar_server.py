@@ -2203,3 +2203,358 @@ def test_a_real_mpp_through_the_real_route_is_an_unmapped_schedule_of_2126_tasks
         said["toast"]["text"]
         == f"Read Large_Test_File.mpp as the CURRENT schedule: 2,126 tasks. {_TAKES}"
     )
+
+
+# ── B8's gaps closed (stage B8fix, 2026-12-04: B8-verify's survivors; the lead's ruling) ──
+
+#: The slot-moved refusal, TYPED here — never read from ``server._SLOT_MOVED`` (a test that took
+#: the sentence from the module it checks could never catch that module saying the wrong thing).
+_MOVED = (
+    "{shown} was not loaded: {where} changed while it was read, so it was not put over that "
+    "change. Load it again if it is still the one wanted."
+)
+#: Each slot a schedule may be dropped on, beside CURRENT (pinned above): its route, the form's
+#: fields, the session attribute holding its document, its page, and the sentence's name for it.
+_OTHER_SLOTS: dict[str, tuple[str, dict[str, str], str, str, str]] = {
+    "timeline": ("/onepager/upload", {}, "onepager", "/onepager", "the list slot"),
+    "prior": (
+        "/onepager-compare/upload",
+        {"slot": "prior"},
+        "onepager_prior",
+        "/onepager-compare",
+        "the PRIOR slot",
+    ),
+}
+_SLOT_CASES = [("timeline", a) for a in ("load", "clear", "restore", "example", "undo", "redo")] + [
+    ("prior", a) for a in ("load", "clear", "swap", "restore", "example", "undo", "redo")
+]
+
+
+def _replace_slot(live: Live, slot: str, action: str, export: bytes) -> None:
+    """``action`` committed on ``slot``'s page while that slot's schedule is read."""
+    route, fields, _attr, page, _where = _OTHER_SLOTS[slot]
+    port = live.port
+    if action in ("load", "undo"):
+        assert upload(port, route, PRIOR_ROWS, "May.xlsx", **fields).status == 303
+        if action == "undo":  # the slot holds what it held when the read began; moved twice
+            assert form(port, "/undo", {"next": page}).status == 303
+    elif action in ("clear", "swap", "example"):
+        assert form(port, f"{page}/{action}", {}).status == 303
+    elif action == "restore":
+        got = _send(port, f"{page}/restore/upload", "export.pptx", export, json_=False)
+        assert got.status == 303
+    else:
+        assert form(port, "/redo", {"next": page}).status == 303
+
+
+@pytest.mark.parametrize(("slot", "action"), _SLOT_CASES, ids=[f"{s}-{a}" for s, a in _SLOT_CASES])
+def test_a_schedule_on_the_timeline_or_prior_whose_slot_changed_meanwhile_is_refused(
+    live: Live, monkeypatch: pytest.MonkeyPatch, slot: str, action: str
+) -> None:
+    """G31, G46 f on the two slots the test above leaves out — the Timeline's list slot and
+    Compare's PRIOR (B8-verify: a server that tracked the Timeline's upload as CURRENT's, or never
+    counted the Timeline's or PRIOR's generation, passed every test, its schedule committed
+    last-wins). Every committed replacement of the slot moves its generation; a schedule read
+    meanwhile is refused by name, the sentence's name for the slot its own, nothing logged."""
+    route, fields, attr, page, where = _OTHER_SLOTS[slot]
+    _load_both(live)
+    # the slot's own load is the last step, so that an undo or a redo moves THIS slot
+    rows = ROWS if slot == "timeline" else PRIOR_ROWS
+    again = upload(live.port, route, rows, "Again.xlsx", **fields)
+    assert again.status == 303
+    stem = "onepager" if slot == "timeline" else "onepager-compare"
+    export = request(live.port, "GET", f"/export/pptx/{stem}").body
+    if action == "redo":
+        assert form(live.port, "/undo", {"next": page}).status == 303
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, route, "plan.mpp", _MPP.read_bytes(), **fields)
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        before = getattr(live.state, attr)
+        _replace_slot(live, slot, action, export)
+        after = getattr(live.state, attr)
+        assert after is not before or action == "undo"
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200
+    said = json.loads(first[0].body)
+    moved = _MOVED.format(shown="plan.mpp", where=where)
+    assert said["toast"] == {"text": moved, "status": "warn"} and said["label"] is None
+    assert getattr(live.state, attr) is after
+    assert after is None or after.derived != "schedule"
+    labels = [step.label for step in live.state.history.past]
+    assert "Schedule loaded: plan.mpp" not in labels and "PRIOR schedule loaded" not in labels
+
+
+@pytest.mark.parametrize("slot", ["timeline", "prior"])
+def test_a_schedule_is_refused_only_when_its_own_slot_changed(
+    live: Live, monkeypatch: pytest.MonkeyPatch, slot: str
+) -> None:
+    """The other side of the slot check: a list loaded on EVERY other slot while a schedule is
+    read refuses nothing — the schedule lands (a Timeline upload tracked as CURRENT's would be
+    refused here)."""
+    route, fields, attr, _page, _where = _OTHER_SLOTS[slot]
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, route, "plan.mpp", _MPP.read_bytes(), **fields)
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        for other, other_fields in (
+            ("/onepager/upload", {}),
+            ("/onepager-compare/upload", {"slot": "prior"}),
+            ("/onepager-compare/upload", {"slot": "current"}),
+        ):
+            if (other, other_fields) != (route, fields):
+                assert upload(live.port, other, ROWS, "Other.xlsx", **other_fields).status == 303
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200
+    said = json.loads(first[0].body)
+    read = "Read plan.mpp: " if slot == "timeline" else "Read plan.mpp as the PRIOR schedule: "
+    assert said["toast"] == {"text": f"{read}28 tasks. {_TAKES}", "status": "pass"}
+    doc = getattr(live.state, attr)
+    assert doc is not None and doc.derived == "schedule"
+
+
+#: A risk register (the risk template's columns), for the routes that never take the gate.
+_RISK_ROWS: tuple[tuple[object, ...], ...] = (
+    ("Swimlane", "Risk", "Potential impact", "Probability", "Date of occurrence"),
+    ("Alpha", "Vendor part late", "30 d", "High", "3/10/2027"),
+    ("Beta", "Range unavailable", "2 wk", "Medium", "6/1/2027"),
+)
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/onepager/risks/upload",
+        "/onepager-compare/risks/upload",
+        "/onepager/restore/upload",
+        "/onepager-compare/restore/upload",
+    ],
+    ids=["risks", "compare-risks", "restore", "compare-restore"],
+)
+def test_the_risk_register_and_restore_routes_never_take_the_schedule_gate(
+    live: Live, monkeypatch: pytest.MonkeyPatch, route: str
+) -> None:
+    """G46 g (brief B8, rule 5: "The risks and restore routes never take it"): while a schedule
+    converts — the gate held — a risk register and a slide to restore are each served as if none
+    were, never answered 429 (B8-verify: a server whose risks routes tried the gate passed every
+    test). The Timeline's schedule, untouched by either, lands after."""
+    _load_both(live)
+    export = request(live.port, "GET", "/export/pptx/onepager-compare").body
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, "/onepager/upload", "plan.mpp", _MPP.read_bytes())
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        assert live.server.gate.locked()
+        if "/risks/" in route:
+            got = _send(live.port, route, "risks.xlsx", twin_xlsx(_RISK_ROWS))
+        else:
+            got = _send(live.port, route, "Compare.pptx", export)
+        assert got.status == 200, got.body[:160]
+        assert live.server.gate.locked(), "the schedule's gate was let go meanwhile"
+    finally:
+        release.set()
+        thread.join(30)
+    said = json.loads(got.body)
+    if "/risks/" in route:
+        assert said["label"] == "Risks loaded: risks.xlsx" and live.state.onepager_risks is not None
+    else:
+        assert said["label"] == "Restored from Compare.pptx" and said["page"] == "compare"
+    assert first and first[0].status == 200
+    assert json.loads(first[0].body)["toast"]["text"] == f"Read plan.mpp: 28 tasks. {_TAKES}"
+
+
+def _answer(sock: socket.socket) -> bytes:
+    """Everything the server sends on ``sock`` until it closes it (HTTP/1.0: one answer)."""
+    got = b""
+    while chunk := sock.recv(65536):
+        got += chunk
+    return got
+
+
+def _body_of_exactly(
+    fields: dict[str, str], name: str, data: bytes, total: int
+) -> tuple[bytes, str]:
+    """A multipart body of EXACTLY ``total`` bytes: the form's own fields and file, and one more
+    small field whose value pads it to the size (the server ignores a field it does not know)."""
+    bare, _ctype = multipart({**fields, "pad": ""}, name, data)
+    body, ctype = multipart({**fields, "pad": "a" * (total - len(bare))}, name, data)
+    assert len(body) == total
+    return body, ctype
+
+
+def test_a_body_of_exactly_todays_cap_is_read_and_one_byte_more_is_refused_unread(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G46 g's boundary (brief B8, rule 5): today's cap is INCLUSIVE. While a schedule converts —
+    the gate held — a list body of EXACTLY 20 MB + 64 KB (typed above, never read from the
+    server) is read as today, and the .xlsx in it loads; ONE byte more is a body larger than
+    today's cap, which takes the gate before it is read, so it is refused at once, unread
+    (B8-verify: a server that gated a body of exactly the cap passed every test)."""
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, "/onepager/upload", "plan.mpp", _MPP.read_bytes())
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        over = _declare_too_big(
+            live.port,
+            "/onepager-compare/upload",
+            _UPLOAD_BODY_CAP + 1,
+            timeout=3,
+            accept="application/json",
+        )
+        assert over is not None, "one byte over today's cap was waited for, not refused unread"
+        assert over.startswith(b"HTTP/1.0 429"), over[:40]
+        assert json.loads(over.partition(b"\r\n\r\n")[2]) == {"error": server_mod._BUSY}
+        xlsx = twin_xlsx(ROWS, omit_blank=True)
+        body, ctype = _body_of_exactly({"slot": "current"}, "April.xlsx", xlsx, _UPLOAD_BODY_CAP)
+        head = (
+            f"POST /onepager-compare/upload HTTP/1.1\r\nHost: 127.0.0.1:{live.port}\r\n"
+            f"Accept: application/json\r\nContent-Type: {ctype}\r\n"
+            f"Content-Length: {len(body)}\r\n\r\n"
+        ).encode()
+        sock = socket.create_connection(("127.0.0.1", live.port), timeout=1.0)
+        try:
+            sock.sendall(head)
+            try:
+                early = sock.recv(200)  # an answer before the body is sent: refused unread
+            except TimeoutError:
+                early = b""
+            assert early == b"", f"a body of exactly today's cap was refused unread: {early!r}"
+            sock.settimeout(60)
+            sock.sendall(body)
+            answer = _answer(sock)
+        finally:
+            sock.close()
+        assert answer.startswith(b"HTTP/1.0 200"), answer[:60]
+        said = json.loads(answer.partition(b"\r\n\r\n")[2])
+        assert said["label"] == "CURRENT list loaded" and live.state.onepager_current is not None
+        assert live.server.gate.locked(), "a workbook took the schedule's gate"
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200
+
+
+def test_a_big_body_that_falls_silent_holds_the_gate_past_the_deadline_by_one_timeout(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The module docstring's claim, measured (B8-verify, re-run by B8fix): a list body over
+    today's cap holds the schedule gate while it arrives, and its deadline is checked only as each
+    chunk lands — so a client that falls SILENT before the deadline holds the gate until its read
+    times out: past BODY_DEADLINE_S, for up to BODY_DEADLINE_S + TIMEOUT_S (not the larger of the
+    two). Scaled: a 1 s deadline, a 1.5 s socket timeout, a trickle for half a second. If the
+    server comes to cut a waiting read at the deadline, this goes red: reword the docstring."""
+    monkeypatch.setattr(server_mod, "BODY_DEADLINE_S", 1.0)
+    monkeypatch.setattr(_H, "timeout", 1.5)
+    head = (
+        f"POST /onepager/upload HTTP/1.1\r\nHost: 127.0.0.1:{live.port}\r\n"
+        "Content-Type: multipart/form-data; boundary=x\r\n"
+        f"Content-Length: {_UPLOAD_BODY_CAP + 1}\r\n\r\n"
+    ).encode()
+    sock = socket.create_connection(("127.0.0.1", live.port), timeout=10)
+    try:
+        sock.sendall(head + b"--x\r\n")
+        assert _until(live.server.gate.locked, 3), "the big body never took the gate"
+        took = time.monotonic()
+        while time.monotonic() - took < 0.5:  # a trickle, then silence well before the deadline
+            sock.sendall(b"a")
+            time.sleep(0.1)
+        assert _until(lambda: not live.server.gate.locked(), 6), "the gate stayed held"
+        held = time.monotonic() - took
+    finally:
+        sock.close()
+    assert max(1.0, 1.5) < held <= 1.0 + 1.5 + 0.5, f"the gate was held {held:.2f} s"
+
+
+_WINDOW_CASES = [
+    # (route, its form's fields, the slot changed meanwhile: its route, fields, attribute, where)
+    ("/onepager/upload", {}, ("/onepager/upload", {}, "onepager", "the list slot")),
+    (
+        "/onepager-compare/upload",
+        {"slot": "prior"},
+        ("/onepager-compare/upload", {"slot": "prior"}, "onepager_prior", "the PRIOR slot"),
+    ),
+    (
+        "/onepager-compare/upload",
+        {"slot": "current"},
+        ("/onepager-compare/upload", {"slot": "current"}, "onepager_current", "the CURRENT slot"),
+    ),
+    # another slot changed: nothing to refuse
+    (
+        "/onepager-compare/upload",
+        {"slot": "prior"},
+        ("/onepager-compare/upload", {"slot": "current"}, "onepager_current", None),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("route", "fields", "change"),
+    _WINDOW_CASES,
+    ids=["timeline", "prior", "current", "another-slot"],
+)
+def test_a_schedule_whose_slot_changed_while_its_body_arrived_is_refused_never_committed(
+    live: Live,
+    monkeypatch: pytest.MonkeyPatch,
+    route: str,
+    fields: dict[str, str],
+    change: tuple[str, dict[str, str], str, str | None],
+) -> None:
+    """THE LEAD'S RULING on G31 (2026-12-04): a slot's generation is taken when the request
+    BEGINS, before a byte of its body is read — so a schedule whose slot was replaced while its
+    body was still ARRIVING is refused by name, never committed over what the analyst loaded
+    meanwhile (B8 took it after the body and the sniff: last-wins, B8-verify's
+    upload_window_probe). A change to another slot refuses nothing. Compare's slot is named in the
+    form, which only the body carries, so every slot's generation is taken at the start; the
+    slots' generations differ here, so one taken for the wrong slot cannot pass for the right."""
+    change_route, change_fields, attr, where = change
+    _load_both(live)  # every slot at generation 1 ...
+    again = upload(live.port, "/onepager-compare/upload", ROWS, "April.xlsx", slot="current")
+    assert again.status == 303  # ... CURRENT at 2
+    began = threading.Event()
+    real_upload = _H._upload
+
+    def reading(self: server_mod._Handler) -> tuple[dict[str, str], str | None, bytes]:
+        began.set()  # the handler has begun to take the body: its request has begun
+        return real_upload(self)
+
+    monkeypatch.setattr(_H, "_upload", reading)
+    body, ctype = multipart(fields, "plan.xml", _MSPDI.read_bytes())
+    head = (
+        f"POST {route} HTTP/1.1\r\nHost: 127.0.0.1:{live.port}\r\nAccept: application/json\r\n"
+        f"Content-Type: {ctype}\r\nContent-Length: {len(body)}\r\n\r\n"
+    ).encode()
+    sock = socket.create_connection(("127.0.0.1", live.port), timeout=30)
+    try:
+        sock.sendall(head + body[: len(body) // 2])
+        assert began.wait(5), "the server never began to take the body"
+        got = upload(live.port, change_route, PRIOR_ROWS, "May.xlsx", **change_fields)
+        assert got.status == 303
+        meanwhile = getattr(live.state, attr)
+        assert meanwhile is not None and meanwhile.source == "May.xlsx"
+        sock.sendall(body[len(body) // 2 :])
+        answer = _answer(sock)
+    finally:
+        sock.close()
+    assert answer.startswith(b"HTTP/1.0 200"), answer[:60]
+    said = json.loads(answer.partition(b"\r\n\r\n")[2])
+    assert getattr(live.state, attr) is meanwhile  # what was loaded meanwhile stands
+    if where is not None:
+        moved = _MOVED.format(shown="plan.xml", where=where)
+        assert said["toast"] == {"text": moved, "status": "warn"} and said["label"] is None
+    else:
+        read = f"Read plan.xml as the PRIOR schedule: 28 tasks. {_TAKES}"
+        assert said["toast"] == {"text": read, "status": "pass"}
+        prior = live.state.onepager_prior
+        assert prior is not None and prior.derived == "schedule"

@@ -18,15 +18,19 @@ plus what a standard-library server needs on top — each item measured by ADR-0
   that stalls or trickles its body holds up no other request — save one kind: a list-slot upload
   LARGER than 20 MB plus framing (a schedule may be 64 MB) takes the one-schedule-at-a-time gate
   BEFORE its body is read, so while a client trickles such a body, every other upload that size
-  or a schedule is refused by name, for as long as the body may take: up to
-  :data:`BODY_DEADLINE_S` of trickling, or :data:`TIMEOUT_S` of silence between two chunks
-  (measured with the deadline at 1 s: the second refused at once, the gate free again once the
-  first was answered 408). Each route's cap is fixed by its route before a byte is read — the
-  list routes the schedule cap, the risk register and a restore 20 MB — plus the multipart
-  framing, so a file just over the file cap reaches the route and is refused by name on its
-  page; a body past even that is refused unread, with the page's frame (the credit and the
-  marking), never a bare document (ADR-0539's review, UILD-4). A path that ends ``/upload`` and
-  is no upload route is refused before its body is read.
+  or a schedule is refused by name, for as long as the body may take — up to about
+  :data:`BODY_DEADLINE_S` + :data:`TIMEOUT_S` (90 s as shipped), not the larger of the two: the
+  deadline is checked as each chunk lands, so a read already waiting when it passes waits out
+  the socket's :data:`TIMEOUT_S` first. Measured with the deadline at 1 s and the timeout at
+  2 s (2026-12-04): a client that trickled to the deadline held the gate 1.00 s and was answered
+  408; one that trickled 0.9 s and then fell silent held it 2.81 s, until its read timed out; a
+  second such body meanwhile was refused at once, and the gate was free after each. Each
+  route's cap is fixed by its route before a byte is read — the list routes the schedule cap,
+  the risk register and a restore 20 MB — plus the multipart framing, so a file just over the
+  file cap reaches the route and is refused by name on its page; a body past even that is
+  refused unread, with the page's frame (the credit and the marking), never a bare document
+  (ADR-0539's review, UILD-4). A path that ends ``/upload`` and is no upload route is refused
+  before its body is read.
 * **A multipart upload is pre-scanned** — a few parts, each with short headers, none that is
   itself split into parts (``multipart/*`` or ``message/*``, as the email parser reads the part's
   own headers) — or it is refused before the email parser sees it: its cost grows faster than
@@ -161,7 +165,8 @@ _BUSY = (
     "Schedule not loaded — another schedule is being read right now, and LODESTAR reads one at a "
     "time. Load it again once that one is done."
 )
-#: A schedule read while its slot was replaced by another change (G31): never committed over it.
+#: A schedule whose slot was replaced by another change since its request began — while its body
+#: arrived or while it was read (G31; the lead's ruling, 2026-12-04): never committed over it.
 _SLOT_MOVED = (
     "{shown} was not loaded: {where} changed while it was read, so it was not put over that "
     "change. Load it again if it is still the one wanted."
@@ -575,13 +580,22 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         kind told by the bytes (:mod:`~schedule_forensics.lodestar.intake`) — a workbook down
         today's path, a schedule read OUTSIDE the session lock on this very thread (whose errors
         are silenced: no worker thread), ONE at a time, and committed only if its slot was not
-        replaced meanwhile. The gate is never waited for, and released on every path."""
+        replaced since the request BEGAN: every slot's generation is taken before a byte of the
+        body is read and the slot's compared at the commit, so a change made while the body
+        arrived refuses it as one made while it was read does (the lead's ruling on G31,
+        2026-12-04). The gate is never waited for, and released on every path."""
         if not self.headers.get("Content-Type", "").lower().startswith("multipart/form-data"):
             raise _Refused(400, "an upload must be multipart/form-data")
         kind = _UPLOAD_KINDS.get(path)
         if kind is None:
             raise _Refused(404, "no upload route here")  # refused before its body is read (G46 c)
         srv, st = self.server, self.server.state
+        began: dict[str, int] = {}
+        if kind == "list":
+            with st.lock:
+                # every slot's generation as the request BEGINS, before a byte of its body is
+                # read (Compare's slot is named in the form, which only the body carries)
+                began = dict(srv.generations)
         raw = self.headers.get("Content-Length", "")
         declared = int(raw) if raw.strip().isdecimal() else 0
         held = False
@@ -608,13 +622,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 if not held:
                     raise _Refused(429, _BUSY)
             slot = _slot_of(page, params.get("slot"))
-            with st.lock:
-                seen = srv.generations[slot]
             got = intake.read(data, name, sniffed)  # the conversion and the parse: no lock held
             if isinstance(got, str):
                 return self._commit(page, params, name, b"", got)
             held_schedule = (got, digest(data))
-            return self._commit(page, params, name, b"", held_schedule, (slot, seen))
+            return self._commit(page, params, name, b"", held_schedule, (slot, began[slot]))
         finally:
             if held:
                 srv.gate.release()
@@ -630,7 +642,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     ) -> _Reply:
         """The upload's action, under the session lock: ``schedule`` is ``None`` for today's
         path, a sentence for a refusal, or a schedule with its digest — refused by name when its
-        slot's generation moved while it was read (``moved``: the slot and the generation seen)."""
+        slot's generation moved since its request began (``moved``: the slot and its generation
+        then)."""
         st = self.server.state
         with st.lock:
             before = _slots(st)
