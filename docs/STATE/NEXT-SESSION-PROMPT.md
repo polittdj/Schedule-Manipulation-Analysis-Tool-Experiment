@@ -26,7 +26,20 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307)
+## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309)
+
+`claude/intelligent-mayer-4pee22`, draft pull request — the OPERATOR merges. `decode_xer_bytes` now lets the bytes
+establish the encoding — a byte-order mark (UTF-32 before UTF-16; the UTF-8 mark stripped), else the `ERMHDR` / `%T`
+header's NUL pattern for UTF-16/32, else strict UTF-8 then strict Windows-1252 — and refuses by name anything it cannot
+establish, any byte its codec rejects (Windows-1252's five undefined bytes included) and any decoded U+0000.
+**Do NOT re-open:** the end-to-end reproduction (a BOM-less UTF-16 file was refused with a false reason, not shown with a
+wrong name), the census (one XER in the tracked tree), the 84 tests and their red-first run, the fifteen mutants.
+**Open for the OPERATOR:** the Windows-1252 residual — a cp1251 file or a UTF-8 file with one stray byte still loads as
+its Windows-1252 reading; refusing "mixed" files refuses genuine French text (measured), so it is a ruling. **When
+ADR-0556 lands** (MS Project XML, branch `claude/kind-dirac-rfs1tm`), compare its rule with this one; v1.0.308 was left
+to it.
+
+## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307) — MERGED as `bb33bd23`
 
 `claude/zealous-hamilton-4ldkzt`, draft #744 — the OPERATOR merges. The dates work of #738's stage D1 (the operator's ask
 of 2026-12-01, item 1), split out at the operator's ruling 10 of 2026-12-03 and released as LODESTAR **2.4.0**: a bar's
@@ -731,5 +744,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0555. Version
-1.0.307. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0557. Version
+1.0.309. Schema 2.17.0.
