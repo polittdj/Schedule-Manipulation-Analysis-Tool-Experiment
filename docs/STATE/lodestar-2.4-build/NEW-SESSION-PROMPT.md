@@ -2,8 +2,9 @@
 
 Continue the LODESTAR 2.4 / 2.5 work. Two draft pull requests are open:
 
-- **#744** — branch `claude/zealous-hamilton-4ldkzt`, LODESTAR 2.4.0, the dates at the bar. Finish its close-out FIRST if
-  the branch holds only its two work-in-progress commits. Do NOT cut another branch for it.
+- **#744** — branch `claude/zealous-hamilton-4ldkzt`, LODESTAR 2.4.0, the dates at the bar. Its third commit, `b09bcf17`, is an UNFINISHED
+  snapshot of the close-out (a container restart killed the rest). Finish the close-out FIRST, on that branch. Do NOT
+  cut another branch for it.
 - **#738** — branch `claude/nice-fermi-vwsjau`, the native-`.mpp` unit, LODESTAR 2.5.0. Push there with merge commits
   only; never rebase or force.
 
@@ -17,7 +18,8 @@ The tree and the API are the truth; every document is testimony — verify befor
 
 Then, in order:
 
-1. **#744.** If its close-out commit is not on the branch, do the close-out there: ADR-0555's pending sections, product
+1. **#744.** Finish the close-out there (Session 4's UPDATE lists what `b09bcf17` holds and what is missing; nothing
+   in it was audited): ADR-0555's pending sections, product
    v1.0.307, the documents that still call the dates part of the label, the state documents, the wheel and nine
    installers LAST, the full gate in shards. Read each red CI job's OWN log line; spend no re-run without me. I merge.
 2. **After I merge #744:** #738 merges `main`, is retitled as the native-`.mpp` unit (LODESTAR 2.5.0) and drops every

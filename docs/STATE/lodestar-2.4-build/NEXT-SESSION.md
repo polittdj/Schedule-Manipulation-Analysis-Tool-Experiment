@@ -7,6 +7,26 @@ section below is older than the branch's last commit, the commits are the truth:
 
 **Testimony — check it against the API and the tree before acting on it.**
 
+- **UPDATE 2026-12-04 ~00:10Z — read this before the bullets below; where they differ, THIS wins.** #744 now holds
+  THREE commits, and the third, `b09bcf17`, is NOT the landed close-out: it is a snapshot of the close-out while its
+  writer was still at work, pushed at the stop hook's request. A container restart then killed the writer, the audit and
+  the gate that were to follow it, the re-measurement and the compatibility probe. Nothing after the snapshot survived.
+  **In `b09bcf17`:** the doc fixes (`docs/DESIGN-SYSTEM.md`, `docs/USER-GUIDE.md`, `lodestar/README.md`), `pyproject.toml`
+  at 1.0.307, the rotated HANDOFF and its archive, the SESSION-LOG / LESSONS / NEXT-SESSION-PROMPT entries, ADR-0555's
+  draft. **Nothing in it was audited — every sentence the writer added is testimony.**
+  **Still missing** — find each with `grep -n '@@[A-Z-]*@@\|PENDING' docs/STATE/HANDOFF.md docs/STATE/SESSION-LOG.md
+  docs/STATE/LESSONS-LEARNED.md docs/STATE/NEXT-SESSION-PROMPT.md docs/adr/0555-*.md` (an `@@SF@@` hit is old text, not a
+  placeholder): the measured figures (re-measure on that branch, or label the stages' figures "carried"); the
+  compatibility findings (re-run the probe of a 2.2.2 program against a 2.4.0 export and the reverse, or say UNVERIFIED);
+  the gate's result; ADR-0555's four PENDING sections; then the archive check, the wheel and the nine installers (they
+  still embed 1.0.306); an independent audit of every figure; the full gate in shards.
+  **CI on `a9ff8845`, read from the jobs' own logs** (`floor`, `test (3.13)`): exactly four failures — the two
+  state-document guards, the embedded-wheel lockstep, and `tests/audit/test_audit_20260923_doc.py::
+  test_a0923_doc_014_next_session_prompt_version_and_pointers_are_the_trees` (the kickoff prompt's "Highest ADR … Version
+  …" pointer line — check that the snapshot moved it); `test (3.13)`: 4 failed, 7,726 passed, 605 skipped, 104 xfailed.
+  **The stand-alone battery finished** on the frozen transfer commit: 2,938 passed, 4 failed (the two pdfdetach tests and
+  the caption box `[3]` / `[40]` — that container's), 2 skipped: nothing in the dates work needs stage A.
+
 - **Ruling 10 carried out.** Branch `claude/zealous-hamilton-4ldkzt` from `main` @ `2fe49955`; DRAFT pull request **#744**,
   "LODESTAR 2.4.0: a bar's dates stand at the bar". Pushed: `5038c56d` (the 37 files of `git diff 639840f 3262dfc` checked
   out of this branch + the archive REBUILT there: 1,275,244 bytes, 54 members = `main`'s list) and `a9ff8845` (LODESTAR
@@ -26,8 +46,8 @@ section below is older than the branch's last commit, the commits are the truth:
   request" section of `docs/STATE/NEXT-SESSION-PROMPT.md` with the thirteenth marked MERGED as `2fe49955`); the archive;
   the wheel and nine installers LAST (`git fetch --depth 1 origin 163d1942030851cae63bbf6cb50e8ed37795bb5a`, then
   `SF_MPXJ_REF=` that sha); an adversarial audit; the full gate in sequential shards.
-- **How to tell which it is:** `git log origin/claude/zealous-hamilton-4ldkzt` and the API's view of #744. A third commit
-  = the close-out landed: read its CI. Only the two commits above = the close-out is (re)done ON THAT BRANCH — do NOT
+- **How to tell which it is:** `git log origin/claude/zealous-hamilton-4ldkzt` and the API's view of #744. SUPERSEDED by the
+  UPDATE above (the third commit is an unfinished snapshot). The close-out is finished ON THAT BRANCH — do NOT
   cut another one; the facts are in #744's description and in ADR-0555's draft.
 - **Owed records for the close-out's state documents:** #743 squash-merged by the operator 2026-12-03 14:35:37Z as
   `2fe49955` (parent `7c8a5c77`; tree `ad2620e1` = its green head `1f40535c`; CI #2087 and installer-smoke #872 success);
