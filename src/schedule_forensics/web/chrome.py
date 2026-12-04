@@ -312,7 +312,7 @@ def _flash_html(flash: _Flash | None) -> str:
     Notices render even with nothing accepted and no errors — an upload where EVERY file was a
     collapsed byte-identical duplicate (ADR-0259) or unreadable must still say so, never land
     silently on an unchanged dashboard."""
-    if flash is None or (not flash.accepted and not flash.errors and not flash.notices):
+    if flash is None or not (flash.accepted or flash.errors or flash.passed_over or flash.notices):
         return ""
     parts: list[str] = []
     if flash.accepted:
@@ -320,6 +320,9 @@ def _flash_html(flash: _Flash | None) -> str:
         parts.append(f'<div class="notice ok">Loaded {len(flash.accepted)}: {names}</div>')
     for err in flash.errors:
         parts.append(f'<div class="notice err">Could not import {_e(err)}</div>')
+    # ADR-0560: the Java lookup's naming, whole, once per upload — after the rows it explains
+    for named in flash.passed_over:
+        parts.append(f'<div class="notice err">{_e(named)}</div>')
     for note in flash.notices:
         parts.append(f'<div class="notice info">{_e(note)}</div>')
     return "".join(parts)

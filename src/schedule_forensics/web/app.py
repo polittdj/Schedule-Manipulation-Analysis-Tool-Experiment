@@ -1922,6 +1922,8 @@ def create_app(
         cache = get_default_cache()  # content-hash keyed parse cache (v4 Feature 2; fails soft)
         accepted: list[str] = []
         errors: list[str] = []
+        # ADR-0560: each distinct naming of the settings the Java lookup passed over, once per upload
+        passed_over: dict[str, None] = {}
         duplicate_notes: list[str] = []  # byte-identical uploads collapsed loudly (ADR-0259)
         ignored = 0  # non-schedule files inside a folder upload (skipped, not errored)
         upload_exts = {e.lower() for e in supported_extensions()}
@@ -1993,8 +1995,10 @@ def create_app(
                     try:
                         schedule = _parse_upload(name, data)
                     except (ImporterError, ValueError, OSError) as exc:
-                        reason = str(exc).splitlines()[0][:160] if str(exc) else "unreadable file"
+                        reason, named = _refusal_parts(str(exc))
                         errors.append(f"{name}: {reason}")
+                        if named:  # the machine's naming (ADR-0556), said once per upload
+                            passed_over.setdefault(named)
                         logger.warning(
                             "rejected upload; ext=%s bytes=%d", Path(name).suffix, len(data)
                         )
@@ -2075,7 +2079,12 @@ def create_app(
             ignored,
             len(st.schedules),
         )
-        st.flash = _Flash(accepted=tuple(accepted), errors=tuple(errors), notices=tuple(notices))
+        st.flash = _Flash(
+            accepted=tuple(accepted),
+            errors=tuple(errors),
+            notices=tuple(notices),
+            passed_over=tuple(passed_over),
+        )
         # a single clean open jumps straight to its report (one file is unambiguous — a title-less
         # loose file's needs-attention flag can wait for /portfolio); but a folder ingest that also
         # skipped non-schedule OR unreadable files goes to the dashboard so its manifest is seen.
@@ -8035,6 +8044,37 @@ def _grouping_notices(projects: tuple[Project, ...]) -> tuple[str, ...]:
     if len(lines) > cap:
         lines = [*lines[:cap], f"(+{len(lines) - cap} more grouping notices)"]
     return tuple(lines)
+
+
+#: How much of a refused file's reason its upload row shows: the first line's first 160 characters.
+_REFUSAL_SHOWN = 160
+
+#: ADR-0556's naming of the settings the Java lookup passed over opens with these words and runs to
+#: the end of the reason's first line (``mpp_mpxj._no_java_reason``). The case and the colon are
+#: part of it: other reasons say "never passed over" (an ``SF_JAVA`` that is not used).
+_PASSED_OVER = "Passed over: "
+
+
+def _refusal_parts(reason: str) -> tuple[str, str]:
+    """What the upload page shows of one refused file's reason (ADR-0560): the text of the file's
+    row, and the naming of the settings the Java lookup passed over (ADR-0556) — or ``""``.
+
+    The row is the reason's first line up to that naming, at most :data:`_REFUSAL_SHOWN`
+    characters of it, and ``…`` when it was cut: the cut is marked, never silent. The naming comes
+    back whole and apart, because it describes the machine, not the file (the probe answers once
+    per ingest, ADR-0293), so the page says it once per upload. It opens only after some text —
+    a reason that is nothing but a naming is the row itself.
+    """
+    if not reason:
+        return "unreadable file", ""
+    first = reason.splitlines()[0]
+    body, marker, rest = first.partition(_PASSED_OVER)
+    named = ""
+    if marker and body.strip():
+        first, named = body.rstrip(), marker + rest
+    if len(first) > _REFUSAL_SHOWN:
+        first = first[:_REFUSAL_SHOWN] + "…"
+    return first, named
 
 
 def _parse_upload(name: str, data: bytes) -> Schedule:

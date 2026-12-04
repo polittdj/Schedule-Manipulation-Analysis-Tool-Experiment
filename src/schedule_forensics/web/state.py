@@ -110,6 +110,9 @@ class _Flash:
     #: non-blocking grouping notices (v4): folders with disagreeing internal titles, files grouped
     #: by filename needing attention, or a data-date tie broken by last-modified time.
     notices: tuple[str, ...] = ()
+    #: ADR-0560: each distinct naming of the settings the Java lookup passed over (ADR-0556), once
+    #: per upload — it describes the machine, not a file, so it is not repeated in each file's row.
+    passed_over: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
