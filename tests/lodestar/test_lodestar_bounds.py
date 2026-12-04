@@ -29,6 +29,8 @@ import datetime as dt
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports.onepager import OnePagerDoc, layout_json
@@ -281,6 +283,77 @@ def test_a_cache_entry_that_alone_holds_a_fifth_schedule_is_dropped() -> None:
     assert "onepager" not in st.onepager_cache
     _render(st)  # laid out again, from the slot's own document
     assert st.onepager_cache["onepager"][0][0] is st.onepager
+
+
+@pytest.mark.parametrize(("third", "place"), [("prior", 0), ("current", 1)])
+def test_a_fifth_schedule_behind_either_document_of_compares_cache_key_drops_the_entry(
+    third: str, place: int
+) -> None:
+    """Compare's cache key holds TWO documents — PRIOR's, then CURRENT's — and the walk looks at
+    BOTH: a schedule past the four that only one of them still holds drops the entry, whichever
+    of the two it is (``third``: the slot the stray file went to; ``place``: where that slot's
+    document stands in the key).
+
+    As an operator reaches it (the same steps were run through the real server — its uploads,
+    its pages, the studio's undo — with the same counts): a pair drawn; a third file dropped on
+    one Compare slot and the page laid out, so the key holds that file's document; the drop
+    undone from the TIMELINE page, which lays out the Timeline and leaves Compare's entry as it
+    was; then two more files dropped on the Timeline. The first clears the redo list, so the
+    third file's schedule is held by Compare's cache key ALONE — the fourth of four: the entry
+    stays. The second makes it the fifth: the entry goes, and the page is laid out again from the
+    slots' own documents.
+
+    Seen red (stage B10's verifier): a walk that looks at a key's FIRST value only (V3: five
+    alive when the stray is CURRENT's — every other test stayed green, each putting its stray
+    document first in its key) and an entry dropped only when ALL its documents are past the
+    bound (V11: five alive whichever it is). And: an entry judged by its first document alone
+    (CURRENT's stray), and one kept whenever a document of its key holds a schedule a slot
+    holds (either)."""
+    st = LodestarState()
+    _drop(st, FILES[0], page="compare", slot="prior")
+    _drop(st, FILES[1], page="compare", slot="current")
+    for slot in ("prior", "current"):
+        assert _map(st, page="compare", slot=slot).label is not None
+    _drop(st, FILES[2], page="compare", slot=third)
+    assert _render(st, "compare") is not None, "a slide is laid out"
+    # onepager_compare_layout's key: PRIOR's document, CURRENT's, then the rest of the state
+    stray = st.onepager_cache["compare"][0][place]
+    assert stray is (st.onepager_prior, st.onepager_current)[place]
+    assert isinstance(stray, OnePagerDoc) and stray.source == Path(FILES[2]).name
+    assert stray.schedule is not None
+    # undone from the Timeline: the server lays out the page it was asked from, not Compare
+    assert st.history.undo(st) is not None
+    _render(st)
+    assert st.onepager_prior is not None and st.onepager_current is not None
+    assert (st.onepager_prior.source, st.onepager_current.source) == (
+        Path(FILES[0]).name,
+        Path(FILES[1]).name,
+    )
+    assert st.onepager_cache["compare"][0][place] is stray
+    _drop(st, FILES[3])
+    _render(st)
+    # the redo list is cleared: Compare's cache key ALONE holds the stray's schedule now — no
+    # slot, no capture and no other key does — the fourth of four, so the entry stays
+    assert not st.history.future
+    key = st.onepager_cache["compare"][0]
+    assert key[place] is stray
+    elsewhere = [doc for values in _holders(st) if values is not key for doc in _docs(values)]
+    assert elsewhere and all(doc.schedule is not stray.schedule for doc in elsewhere)
+    assert _alive(st) == 4
+    _drop(st, FILES[4])
+    _render(st)
+    # the fifth: the three slots' and the nearest capture's are kept, the entry is dropped
+    assert _alive(st) == 4
+    assert "compare" not in st.onepager_cache
+    slots = _docs((st.onepager, st.onepager_prior, st.onepager_current))
+    assert len(slots) == 3 and all(doc.schedule is not None for doc in slots)
+    nearest = st.history.past[-1].content[lodestar_history.CONTENT.index("onepager")]
+    assert isinstance(nearest, OnePagerDoc) and nearest.source == Path(FILES[3]).name
+    assert nearest.schedule is not None
+    assert _render(st, "compare") is not None  # laid out again, from the slots' documents
+    key = st.onepager_cache["compare"][0]
+    assert key[0] is st.onepager_prior and key[1] is st.onepager_current
+    assert _alive(st) == 4
 
 
 def test_a_cache_hit_lets_go_of_the_first_keys_document() -> None:

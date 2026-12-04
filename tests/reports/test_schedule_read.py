@@ -24,6 +24,7 @@ import datetime as dt
 import gzip
 import io
 import random
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -2125,7 +2126,8 @@ def test_a_file_past_the_task_cap_is_refused_by_name(monkeypatch: pytest.MonkeyP
     THE ELEMENTS ARRIVE: the row past the cap never reaches the tree builder, and nothing after it
     is parsed. An extra refusal (G14's safe direction): the product's importer is untouched.
 
-    The cap is patched DOWN here (to 3) for speed; one scratch probe runs it at its real value.
+    The cap is patched DOWN here (to 3) for speed; it is run at its real value by
+    ``test_the_task_cap_at_its_real_value_is_refused_in_words_that_separate_its_thousands``.
     Seen red: the reader as it was (no cap: the fourth task read); the count taken after the parse
     (the builder then saw every element); a cap of none (``10**9``: read)."""
     assert sr.MAX_SCHEDULE_TASKS == 200_000
@@ -2165,9 +2167,11 @@ def test_a_project_of_tiny_elements_past_the_element_cap_is_refused_by_name(
     that names the count allowed and that the file was not read — before the rest of the tree is
     built (the builder sees exactly the elements allowed).
 
-    The cap is patched DOWN here for speed; one scratch probe runs it at its real value. Seen red:
-    the reader as it was (read as no tasks); the count taken after the parse (the builder saw every
-    element); the comparison turned ``>=`` (a document exactly at the cap refused)."""
+    The cap is patched DOWN here for speed; it is run at its real value by
+    ``test_the_element_cap_at_its_real_value_is_refused_in_words_that_separate_its_thousands``.
+    Seen red: the reader as it was (read as no tasks); the count taken after the parse (the
+    builder saw every element); the comparison turned ``>=`` (a document exactly at the cap
+    refused)."""
     assert sr.MAX_SCHEDULE_ELEMENTS == 5_000_000
     tiny = _doc(head="<a/>" * 200).encode()
     count = _elements(tiny)
@@ -2233,6 +2237,178 @@ def test_no_tracked_schedule_comes_near_either_cap() -> None:
         assert tasks < sr.MAX_SCHEDULE_TASKS // 10, (name, tasks)
         worst_elements, worst_tasks = max(worst_elements, elements), max(worst_tasks, tasks)
     assert (worst_elements, worst_tasks) == (484_889, 2_126)
+
+
+def test_the_task_cap_at_its_real_value_is_refused_in_words_that_separate_its_thousands() -> None:
+    """The task cap AT ITS REAL VALUE, nothing patched. A schedule of 200,000 rows — one task and
+    199,999 blank rows, each a row the reader walks — is read; ONE blank row more is refused in
+    the words the operator reads, typed here in full. The count allowed is written with its
+    thousands separated, "200,000", never as a run of digits. The cap's other test patches it
+    down to 3, where a separator cannot show.
+
+    Seen red (stage B10's verifier, V1): the sentence written without the separator ("200000") —
+    every other test stayed green. And: the separator written as an underscore ("200_000"); a cap
+    that fires ONE row late at this size and at no size another test patches it to (the 200,001
+    rows were read), and one that fires one row early (the 200,000 were refused)."""
+    assert sr.MAX_SCHEDULE_TASKS == 200_000
+    at_the_cap = _dated_tasks(1, blank=199_999)
+    assert at_the_cap.count("<Task>") == 200_000
+    assert [t.uid for t in _read(_doc(at_the_cap)).tasks] == [1]
+    one_past = _dated_tasks(1, blank=200_000)
+    assert one_past.count("<Task>") == 200_001
+    with pytest.raises(ScheduleError) as refused:
+        _read(_doc(one_past))
+    assert str(refused.value) == (
+        "The file holds more than 200,000 tasks, the most a schedule may have; it was not read."
+    )
+
+
+class _Counting(ET.TreeBuilder):
+    """A tree builder that counts the elements handed to it and builds NOTHING — for a document
+    too large to build in a test (5,000,000 elements hold about 450 MiB as a tree, measured). The
+    reader's count refuses an element BEFORE it hands it on, so what this does with the ones it is
+    given cannot move the count or the sentence. Reaching :meth:`close` means the parse ran to its
+    end: no cap stopped it."""
+
+    started = 0
+
+    def start(self, tag: Any, attrs: Any) -> Any:
+        type(self).started += 1
+
+    def end(self, tag: Any) -> Any:
+        return None
+
+    def data(self, data: Any) -> Any:
+        return None
+
+    def close(self) -> Any:
+        raise AssertionError("no cap refused the document: it was parsed to its end")
+
+
+def test_the_element_cap_at_its_real_value_is_refused_in_words_that_separate_its_thousands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The element cap AT ITS REAL VALUE — the cap is not patched: a document of 5,000,001
+    elements, ONE past it, is refused in the words the operator reads, typed here in full. The
+    count allowed is written with its thousands separated, "5,000,000", never as a run of digits.
+    The cap's other test patches it down to a few hundred and to 50, where a separator cannot
+    show.
+
+    Only the tree builder is swapped (:class:`_Counting`), for the memory: it is handed exactly
+    the 5,000,000 elements allowed, and the one past them — the document's last — never reaches
+    it.
+
+    Seen red (stage B10's verifier, V1): the sentence written without the separator ("5000000")
+    — every other test stayed green. And: the separator written as an underscore; a cap that
+    fires ONE element late at this size and at no size another test patches it to (the document
+    was parsed to its end), and one that fires one early (the builder was handed 4,999,999)."""
+    assert sr.MAX_SCHEDULE_ELEMENTS == 5_000_000
+    # the frame's elements by the standard library's parser, the rest tiny ones in its head: the
+    # 5,000,001st to arrive is then the document's LAST element, its <Tasks>
+    frame = _elements(_doc().encode())
+    assert _elements(_doc(head="<a/>" * 9).encode()) == frame + 9
+    tiny = _doc(head="<a/>" * (5_000_001 - frame))
+    assert tiny.count("<a/>") + frame == 5_000_001
+    monkeypatch.setattr(sr.ET, "TreeBuilder", _Counting)
+    _Counting.started = 0
+    with pytest.raises(ScheduleError) as refused:
+        _read(tiny)
+    assert str(refused.value) == (
+        "The file holds more than 5,000,000 XML elements, the most a schedule may have; "
+        "it was not read."
+    )
+    assert _Counting.started == 5_000_000
+
+
+_MS_PROJECT = "http://schemas.microsoft.com/project"
+_ANOTHER = "urn:example:another"
+#: How the tags of a ``<Project>`` may carry a namespace, each with the namespace its root, its
+#: task table and a task row then hold, and a row's start tag as it is written. The reader drops
+#: EVERY namespace from a tag before it walks the tree, and so does the product importer, so each
+#: of these is a document both read — and one the task cap must count the rows of. Every tracked
+#: schedule has the first shape (43 of 43).
+_TAG_SHAPES: dict[str, tuple[str, str, str, str]] = {
+    "the MS Project namespace by default": (_MS_PROJECT, _MS_PROJECT, _MS_PROJECT, "<Task>"),
+    "no namespace at all": ("", "", "", "<Task>"),
+    "a prefix on every tag": (_MS_PROJECT, _MS_PROJECT, _MS_PROJECT, "<p:Task>"),
+    "another namespace by default": (_ANOTHER, _ANOTHER, _ANOTHER, "<Task>"),
+    "a plain table of prefixed rows": ("", "", _MS_PROJECT, "<p:Task>"),
+    "a prefixed table of plain rows": ("", _MS_PROJECT, "", "<Task>"),
+}
+
+
+def _shaped(shape: str, tasks: str, *, close: str = "</Project>") -> str:
+    """The document of ``tasks`` with its tags carrying a namespace as ``shape`` says."""
+    if shape == "the MS Project namespace by default":
+        return _doc(tasks, close=close)
+    if shape == "no namespace at all":
+        return _doc(tasks, root="<Project>", close=close)
+    if shape == "another namespace by default":
+        return _doc(tasks, root=f'<Project xmlns="{_ANOTHER}">', close=close)
+    if shape == "a prefix on every tag":
+        declaration, body = _doc(tasks, root="<Project>", close=close).split("?>")
+        body = re.sub(r"<(/?)(?=\w)", r"<\1p:", body)  # every start tag and every end tag
+        return f"{declaration}?>" + body.replace(
+            "<p:Project>", f'<p:Project xmlns:p="{_MS_PROJECT}">'
+        )
+    document = _doc(tasks, root=f'<Project xmlns:p="{_MS_PROJECT}">', close=close)
+    if shape == "a plain table of prefixed rows":
+        for plain in ("<Task>", "</Task>", "<Task/>"):
+            document = document.replace(plain, plain.replace("Task", "p:Task"))
+        return document
+    assert shape == "a prefixed table of plain rows"
+    return document.replace("<Tasks>", "<p:Tasks>").replace("</Tasks>", "</p:Tasks>")
+
+
+def _namespace(element: ET.Element) -> str:
+    """The namespace of ``element``'s tag as the standard library's parser reads it; ``""`` for
+    none."""
+    return str(element.tag)[1:].partition("}")[0] if str(element.tag).startswith("{") else ""
+
+
+@pytest.mark.parametrize("shape", list(_TAG_SHAPES))
+def test_the_task_cap_counts_the_rows_whatever_namespace_the_tags_carry(
+    shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The task cap counts the rows the reader walks — and the reader walks a ``<Project>`` whose
+    tags carry the MS Project namespace, another one, or none at all, and a table and rows that
+    differ in it: it drops every namespace from a tag. Each shape here is a document the product
+    importer reads too (it has no cap); so, whatever the shape, a schedule at the cap is read, one
+    row past it — a blank row counts — is refused by the cap's sentence, and a ``<Task>`` anywhere
+    but the project's first task table is no row of it. The cap's first test writes the MS Project
+    namespace on every document, as every tracked schedule does.
+
+    The cap is patched down (to 3) for speed. Seen red (stage B10's verifier): a plain ``<Task>``
+    no longer counted (V2: "no namespace at all" and "a prefixed table of plain rows" read their
+    fourth row) and a plain ``<Tasks>`` that never opens the count (V2b: "no namespace at all" and
+    "a plain table of prefixed rows") — every other test stayed green under both. And: a count
+    that knows the MS Project namespace only (the other namespace's rows went uncounted); a plain
+    ``<Task>`` counted wherever it stands, and a plain ``<Tasks>`` that opens the count again for
+    a second table (the rows elsewhere were counted)."""
+    four = _shaped(shape, _dated_tasks(4))
+    # the shape is the one named — by the standard library's parser, which keeps the namespaces,
+    # and by the rows' tags as they are written
+    *names, written = _TAG_SHAPES[shape]
+    root = ET.fromstring(four.encode())
+    table = next(child for child in root if str(child.tag).rpartition("}")[2] == "Tasks")
+    assert [_namespace(root), _namespace(table), _namespace(table[0])] == names
+    assert {_namespace(row) for row in table} == {names[2]}
+    assert four.count(written) == 4
+    # a document the product reads, and the reader with it (G14)
+    product = parse_mspdi_text(four, source_file="synthetic.xml")
+    assert [task.unique_id for task in product.tasks] == [1, 2, 3, 4]
+    assert [t.uid for t in _read(four).tasks] == [1, 2, 3, 4]
+    monkeypatch.setattr(sr, "MAX_SCHEDULE_TASKS", 3)
+    assert [t.uid for t in _read(_shaped(shape, _dated_tasks(3))).tasks] == [1, 2, 3]
+    sentence = "The file holds more than 3 tasks, the most a schedule may have; it was not read."
+    for document in (four, _shaped(shape, _dated_tasks(2, blank=2))):
+        with pytest.raises(ScheduleError) as refused:
+            _read(document)
+        assert str(refused.value) == sentence
+    # a second table's rows and an unknown element's are no rows of the project's task table
+    elsewhere = "<Tasks>" + _dated_tasks(4) + "</Tasks><Extra>" + "<Task/>" * 9 + "</Extra>"
+    crowded = _shaped(shape, _dated_tasks(3), close=elsewhere + "</Project>")
+    assert [t.uid for t in _read(crowded).tasks] == [1, 2, 3]
 
 
 @pytest.mark.parametrize(
