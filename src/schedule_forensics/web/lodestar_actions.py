@@ -12,6 +12,12 @@ rule and sentence), and around it does the two things only LODESTAR does:
 * **the toast** — the one-line confirmation or warning the studio floats bottom-right (every
   refusal is also the page's banner, as it always was: never silent, never half-applied).
 
+A schedule's slot (LODESTAR 2.5) has three actions of its own: ``mapping`` — the fields that draw
+it — and, on Compare, ``target`` and ``slack`` — the pair's driving-slack target and its two
+switches, held as identical copies in both documents (CONTRACT G23). Each is ONE step of the log,
+labelled by what it did, which slot and at most a Unique ID — never a field's alias, a task's name
+or a value — and refused by name, changing nothing, where it cannot be made.
+
 It also owns the two example lists LODESTAR offers a newcomer: the template's own six rows as a
 list, and a PRIOR / CURRENT pair built from them that shows every kind of move. They are read
 through the real reader from a real workbook — exactly what downloading the template and
@@ -23,10 +29,11 @@ Std-lib only (the shared actions are), so ``LODESTAR.pyz`` carries it verbatim.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from schedule_forensics.reports.onepager import key_aliases
+from schedule_forensics.reports.onepager import OnePagerDoc, key_aliases
 from schedule_forensics.reports.onepager_links import rebind
 from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
@@ -42,12 +49,48 @@ from schedule_forensics.web.onepager_compare import compare_link_idents
 PAGES: tuple[str, str] = ("timeline", "compare")
 #: What :func:`perform` accepts (``upload`` is a file — a list, the risk register or an export to
 #: restore, by its ``kind`` field; the rest are small JSON / form bodies; ``risks`` clears the
-#: register, ADR-0544).
+#: register, ADR-0544; ``mapping``, ``target`` and ``slack`` are a schedule's, LODESTAR 2.5).
 ACTIONS: frozenset[str] = frozenset(
-    {"upload", "example", "title", "window", "today", "clear", "links", "swap", "marking", "risks"}
+    {
+        "upload",
+        "example",
+        "title",
+        "window",
+        "today",
+        "clear",
+        "links",
+        "swap",
+        "marking",
+        "risks",
+        "mapping",
+        "target",
+        "slack",
+    }
 )
 #: An upload's kinds: a One-Pager list (the default), the risk register, an export to restore.
 UPLOAD_KINDS: tuple[str, ...] = ("list", "risks", "restore")
+
+#: A typed driving-slack target: a Unique ID's digits, as MS Project shows it (ASCII only — Python's
+#: ``int`` would also take other scripts' digits and underscores — and at most ten of them).
+_UNIQUE_ID = re.compile(r"[0-9]{1,10}")
+#: ``extra1`` … ``extraN``: the mapping's extra fields, in N's order (a list travels as strings).
+_EXTRA = re.compile(r"extra([1-9][0-9]{0,2})")
+#: The words a driving-slack switch takes — a form's checkbox sends ``on``.
+_SWITCH_WORDS = {"on": True, "off": False}
+_COMPARE_ONLY = (
+    "Driving slack is the Compare page's: its target and switches need a PRIOR and a CURRENT "
+    "schedule."
+)
+_NOT_A_UID = (
+    "The driving-slack target must be a task's Unique ID — a whole number such as 152. "
+    "Nothing changed."
+)
+_SWITCH_WORD = "A driving-slack switch is set on or off. Nothing changed."
+_SWITCH_NONE = (
+    "Say which driving-slack switch to set — show or change — and on or off. Nothing changed."
+)
+_UNKNOWN_SLOT = "Unknown slot — choose the fields of the PRIOR or the CURRENT schedule."
+_RESTORED = "the slide was restored from its record"
 
 #: The example list's and the example pair's file names — named as examples wherever they show.
 EXAMPLE_LIST = "example-list.xlsx"
@@ -261,6 +304,12 @@ def perform(
     if action == "swap":
         actions.swap_compare(st)
         return _logged(history, "Prior and current swapped", before, st)
+    if action == "mapping":
+        return _mapping(st, history, page, params, before)
+    if action == "target":
+        return _target(st, history, page, params, before)
+    if action == "slack":
+        return _slack(st, history, page, params, before)
     if action == "marking":
         want = (get("marking") or "").strip().lower()
         unclassified = (
@@ -288,10 +337,15 @@ def _schedule_loaded(
     field, no include flag: nothing drawn yet — with its own sentence: the file read, how many
     tasks, what to choose next. A NEW document every time, so the same file dropped twice is
     loaded twice (``perform`` decides a load by identity). Logged and undoable like any load; the
-    operator's logic links are re-bound exactly as a list's load re-binds them."""
+    operator's logic links are re-bound exactly as a list's load re-binds them.
+
+    On Compare it starts from the OTHER slot's fields where this file carries them
+    (:func:`~schedule_forensics.web.lodestar_schedule.reuse_mapping`, D5) and takes the pair's
+    driving-slack state from that slot's document (:func:`~.lodestar_schedule.adopt`, G23): a
+    Compare schedule document always holds the state, so its record restores field for field.
+    The document a dropped schedule REPLACES passes on neither (not ruled: an open question)."""
     read, sign = schedule
     source = actions.source_name(name)
-    doc = lodestar_schedule.document(read, FieldMapping(), source=source, digest=sign)
     count = len(read.tasks)
     tasks = f"{count:,} task" + ("" if count == 1 else "s")
     choose = "Nothing is drawn yet: choose the swimlane field and the include field."
@@ -302,6 +356,22 @@ def _schedule_loaded(
             msg = f"Unknown slot “{which[:20]}” — drop the schedule onto PRIOR or CURRENT."
             _tell(st, page, msg)
             return Outcome(None, msg, "warn")
+        # beside another schedule it starts from that slot's fields where this file carries them
+        # (D5), and it takes the pair's driving-slack state from that slot's document (G23) — a
+        # Compare schedule document always holds one, so its record restores field for field
+        other = st.onepager_current if which == "prior" else st.onepager_prior
+        theirs = (
+            other.mapping
+            if other is not None and other.derived == lodestar_schedule.DERIVED
+            else None
+        )
+        taken = lodestar_schedule.reuse_mapping(read, theirs)
+        doc = lodestar_schedule.adopt(
+            lodestar_schedule.document(read, taken, source=source, digest=sign), other
+        )
+        said = _started(theirs, taken, "PRIOR" if which == "current" else "CURRENT") or choose
+        if doc.slack is not None and doc.slack.target is not None:
+            said += f" It takes the pair's driving-slack target, Unique ID {doc.slack.target}."
         if which == "prior":
             st.onepager_prior = doc
         else:
@@ -314,11 +384,12 @@ def _schedule_loaded(
             )
         st.onepager_compare_title = ""
         st.onepager_compare_msg = (
-            f"Read {source} as the {which.upper()} schedule: {tasks}. {choose}{cut}"
+            f"Read {source} as the {which.upper()} schedule: {tasks}. {said}{cut}"
         )
         st.onepager_compare_is_error = False
         label = f"{which.upper()} schedule loaded"
     else:
+        doc = lodestar_schedule.document(read, FieldMapping(), source=source, digest=sign)
         st.onepager = doc
         st.onepager_title = ""
         st.onepager_links = rebind(
@@ -329,6 +400,273 @@ def _schedule_loaded(
         label = f"Schedule loaded: {source}"
     history.record(label, before, st, always=True)
     return _loaded(st, page, label)
+
+
+def _started(theirs: FieldMapping | None, taken: FieldMapping, other: str) -> str:
+    """What a schedule loaded beside another started from: the other slot's fields where this file
+    carries them, or why it did not (``""``: the other slot had no fields chosen to offer)."""
+    if theirs is None or not (theirs.lane and theirs.include):
+        return ""
+    if not taken.lane:
+        return (
+            f"The {other} schedule's swimlane field or include flag is not a field of this file. "
+            "Nothing is drawn yet: choose the swimlane field and the include field."
+        )
+    had, kept = len(theirs.extras), len(taken.extras)
+    extras = ""
+    if had and kept == had:
+        extras = f" and its {had} extra field" + ("" if had == 1 else "s")
+    elif had:
+        extras = f" and {kept} of its {had} extra fields — this file does not carry the rest"
+    return f"It starts from the {other} schedule's swimlane field and include flag{extras}."
+
+
+# ── a schedule's actions (LODESTAR 2.5): its fields; the pair's driving-slack target, switches ──
+
+
+def _warn(st: OnePagerSession, page: str, msg: str) -> Outcome:
+    """A schedule action refused: nothing changed, nothing logged; the page's banner and the toast
+    say why."""
+    _tell(st, page, msg)
+    return Outcome(None, msg, "warn")
+
+
+def _done(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    before: tuple[object, ...],
+    label: str,
+    toast: str,
+) -> Outcome:
+    """A schedule action that changed the session: ONE step of the log, the banner and the toast
+    its sentence."""
+    if page == "compare":
+        st.onepager_compare_msg, st.onepager_compare_is_error = toast, False
+    else:
+        st.onepager_msg, st.onepager_is_error = toast, False
+    history.record(label, before, st)
+    return Outcome(label, toast, "pass")
+
+
+def _differs(was: OnePagerDoc | None, now: OnePagerDoc | None) -> bool:
+    """Whether ``now`` is a change from ``was`` — an equal re-derivation is none, and is never put
+    in the slot (a new object there would move the slot's generation for nothing)."""
+    return now is not was and now != was
+
+
+def _mapping(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``mapping``: the swimlane field (``lane``), the include flag (``include``) and the extras
+    (``extra1`` … in their order) of the slot's schedule — the Timeline's, or the Compare slot named
+    in ``slot`` (``current`` when none is) — each a field KEY of that file, ``""`` for none: the
+    body is the whole mapping. The document is derived again from the schedule it holds, its
+    driving slack with it, and the logic links re-bound as a load of that slot re-binds them."""
+    get = params.get
+    compare = page == "compare"
+    if compare:
+        slot = (get("slot") or "current").strip().lower()
+        if slot not in ("prior", "current"):
+            return _warn(st, page, _UNKNOWN_SLOT)
+        doc = st.onepager_prior if slot == "prior" else st.onepager_current
+        where, whose = f"the {slot.upper()} slot", f"the {slot.upper()} schedule"
+    else:
+        slot, doc = "list", st.onepager
+        where, whose = "the list slot", "the schedule on the list slot"
+    if doc is None:
+        return _warn(
+            st,
+            page,
+            f"{where[0].upper()}{where[1:]} holds no schedule: drop a .mpp or MS Project XML "
+            "file on it to choose its fields.",
+        )
+    if doc.derived == lodestar_schedule.DERIVED and doc.schedule is None:
+        return _warn(
+            st,
+            page,
+            f"{whose[0].upper()}{whose[1:]} is not held: {_RESTORED}. Drop its file on {where} "
+            "again to change its fields.",
+        )
+    numbered = sorted(
+        (int(match.group(1)), value.strip())
+        for key, value in params.items()
+        if (match := _EXTRA.fullmatch(key)) is not None
+    )
+    try:
+        mapping = FieldMapping(
+            (get("lane") or "").strip(),
+            (get("include") or "").strip(),
+            tuple(value for _n, value in numbered if value),
+        )
+        now = lodestar_schedule.remap(doc, mapping)
+    except ValueError as refused:  # Refused, or the mapping's own seventh-extra refusal (B1)
+        return _warn(st, page, str(refused))
+    if not _differs(doc, now):
+        return Outcome(None)
+    if slot == "prior":
+        st.onepager_prior = now
+    elif slot == "current":
+        st.onepager_current = now
+        st.onepager_compare_links = rebind(
+            st.onepager_compare_links,
+            compare_link_idents(st),
+            actions._compare_labels(st),
+            actions._compare_aliases(st),
+        )
+    else:
+        st.onepager = now
+        st.onepager_links = rebind(
+            st.onepager_links, link_idents(st), actions._labels(st), key_aliases(now.items)
+        )
+    if now.notes:
+        toast = f"Fields chosen for {whose if compare else 'the schedule'}. {' '.join(now.notes)}"
+    else:
+        drawn, left = len(now.items), len({uid for uid, _reason in now.left_out})
+        counts = f"{drawn:,} task" + ("" if drawn == 1 else "s") + " drawn"
+        if left:
+            counts += f", {left:,} flagged task" + ("" if left == 1 else "s") + " left out"
+        toast = f"Fields chosen for {whose if compare else 'the schedule'}: {counts}."
+    label = f"{slot.upper()} schedule fields changed" if compare else "Schedule fields changed"
+    return _done(st, history, page, before, label, toast)
+
+
+def _pair_refusal(
+    prior: OnePagerDoc | None, current: OnePagerDoc | None, what: str, *, held: bool
+) -> str:
+    """Why the pair cannot take ``what`` (``""`` when it can): it needs a schedule document in
+    BOTH slots — every slot at fault is named — and, with ``held``, the schedules themselves
+    (a document restored from its record holds none: its file is needed again)."""
+    pair = (("PRIOR", prior), ("CURRENT", current))
+    faults = [
+        f"the {slot} slot holds {'nothing' if doc is None else 'an Excel list'}"
+        for slot, doc in pair
+        if doc is None or doc.derived != lodestar_schedule.DERIVED
+    ]
+    if faults:
+        return f"{what} a schedule in both slots: {' and '.join(faults)}."
+    gone = [slot for slot, doc in pair if held and doc is not None and doc.schedule is None]
+    if len(gone) == 2:
+        return (
+            f"The PRIOR and CURRENT schedules are not held: {_RESTORED}. Drop each one's file on "
+            "its slot again to set a driving-slack target."
+        )
+    if gone:
+        return (
+            f"The {gone[0]} schedule is not held: {_RESTORED}. Drop its file on the {gone[0]} slot "
+            "again to set a driving-slack target."
+        )
+    return ""
+
+
+def _commit_pair(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    before: tuple[object, ...],
+    pair: tuple[OnePagerDoc | None, OnePagerDoc | None],
+    label: str,
+    toast: str,
+) -> Outcome:
+    """Both documents of a pair-wide change put back together — ONE step — or, when neither
+    differs, nothing at all."""
+    prior, current = pair
+    moved = False
+    if _differs(st.onepager_prior, prior):
+        st.onepager_prior, moved = prior, True
+    if _differs(st.onepager_current, current):
+        st.onepager_current, moved = current, True
+    if not moved:
+        return Outcome(None)
+    return _done(st, history, page, before, label, toast)
+
+
+def _target(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``target``: a typed Unique ID sets the pair's driving-slack target in BOTH documents — each
+    side derived from its own file, a side whose file lacks it holding the refusal's kind — and an
+    empty value clears it wherever a document holds the state (G39 as amended, attack SK2-07: a
+    mixed or restored pair's too). Setting one needs a schedule held in both slots."""
+    if page != "compare":
+        return _warn(st, page, _COMPARE_ONLY)
+    typed = (params.get("target") or "").strip()
+    prior, current = st.onepager_prior, st.onepager_current
+    if not typed:
+        pair = lodestar_schedule.retarget(prior, current, None)
+        cleared = "Driving-slack target cleared"
+        return _commit_pair(st, history, page, before, pair, cleared, f"{cleared}.")
+    if _UNIQUE_ID.fullmatch(typed) is None:
+        return _warn(st, page, _NOT_A_UID)
+    why = _pair_refusal(prior, current, "A driving-slack target needs", held=True)
+    if why:
+        return _warn(st, page, why)
+    target = int(typed)
+    try:
+        pair = lodestar_schedule.retarget(prior, current, target)
+    except lodestar_schedule.Refused as refused:  # the derivation's own guard, behind the above
+        return _warn(st, page, str(refused))
+    label = f"Driving-slack target: Unique ID {target}"
+    toast = f"Driving-slack target set: Unique ID {target}."
+    return _commit_pair(st, history, page, before, pair, label, toast)
+
+
+def _slack(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``slack``: the switches "show driving slack" (``show``) and "show the change from PRIOR"
+    (``change``), each ``on`` or ``off`` and each set alone (absent keeps it), as identical copies
+    in both documents — with or without a target, a restored pair's too. They change the painting
+    only: no value is derived, added or dropped (G38)."""
+    if page != "compare":
+        return _warn(st, page, _COMPARE_ONLY)
+    wanted: dict[str, bool] = {}
+    for name in ("show", "change"):
+        typed = (params.get(name) or "").strip().lower()
+        if typed and typed not in _SWITCH_WORDS:
+            return _warn(st, page, _SWITCH_WORD)
+        if typed:
+            wanted[name] = _SWITCH_WORDS[typed]
+    if not wanted:
+        return _warn(st, page, _SWITCH_NONE)
+    prior, current = st.onepager_prior, st.onepager_current
+    why = _pair_refusal(prior, current, "The driving-slack switches need", held=False)
+    if why:
+        return _warn(st, page, why)
+    pair = lodestar_schedule.switch(
+        prior, current, show=wanted.get("show"), change=wanted.get("change")
+    )
+    was, now = _switches(prior, current), _switches(*pair)
+    said = [
+        f"{what} {'shown' if on else 'hidden'}"
+        for what, on, before_on in zip(
+            ("driving slack", "change from PRIOR"), now, was, strict=True
+        )
+        if on != before_on
+    ]
+    label = "; ".join(said)
+    label = label[:1].upper() + label[1:]
+    return _commit_pair(st, history, page, before, pair, label, f"{label}.")
+
+
+def _switches(*docs: OnePagerDoc | None) -> tuple[bool, bool]:
+    """The pair's two switches as its documents hold them (identical copies: the first one's)."""
+    for doc in docs:
+        if doc is not None and doc.slack is not None:
+            return doc.slack.show_slack, doc.slack.show_change
+    return False, False
 
 
 def st_unclassified(st: object) -> bool:

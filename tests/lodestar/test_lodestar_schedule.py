@@ -867,3 +867,38 @@ def test_what_cannot_be_derived_is_refused_by_name_and_a_clear_never_is() -> Non
     shown = ls.switch(restored, None, show=True)[0]
     assert _state(shown) == (4, True, False) and shown.items == restored.items
     assert _state(ls.adopt(restored, None)) == (None, False, False)  # nothing to derive: no target
+
+
+# --- stage B9: a second Compare slot starts from the other slot's fields (D5) ------------------
+
+
+def test_a_mapping_is_reused_by_key_only_where_this_file_carries_its_fields() -> None:
+    """``reuse_mapping`` (stage B9, D5): the other slot's mapping as far as THIS file carries it —
+    by KEY, never by a label or an alias — reused only when the file carries the swimlane field and
+    the include field as a Yes / No field, the extras it carries kept in their order, the rest
+    dropped; anything less is the unmapped state. Whatever it gives, the file derives (a mapping
+    that kept a field the file lacks would be refused). Seen red under a reuse that keeps every
+    extra, and under one that does not look at the include field's kind."""
+    schedule = sr.read_mspdi(_chain(), "plan.xml")
+    assert {LANE, PHASE, FLAG, WIDER} <= {field.key for field in schedule.fields}
+    unmapped = sr.FieldMapping()
+    for given, want in (
+        (None, unmapped),
+        (unmapped, unmapped),
+        (sr.FieldMapping(LANE, ""), unmapped),
+        (sr.FieldMapping("", FLAG, (PHASE,)), unmapped),
+        (sr.FieldMapping("ext:1", FLAG), unmapped),
+        (sr.FieldMapping(LANE, "ext:2"), unmapped),
+        (sr.FieldMapping(LANE, PHASE), unmapped),
+        (sr.FieldMapping("Swimlane (Text1)", "One Pager (Flag1)"), unmapped),
+        (sr.FieldMapping("Text1", "Flag1"), unmapped),
+        (sr.FieldMapping(LANE, FLAG), sr.FieldMapping(LANE, FLAG)),
+        (
+            sr.FieldMapping(LANE, FLAG, ("ext:1", PHASE, "std:Notes", WIDER, "Phase")),
+            sr.FieldMapping(LANE, FLAG, (PHASE, WIDER)),
+        ),
+        (sr.FieldMapping(PHASE, WIDER, (LANE,)), sr.FieldMapping(PHASE, WIDER, (LANE,))),
+    ):
+        got = ls.reuse_mapping(schedule, given)
+        assert got == want, given
+        ls.document(schedule, got, source="plan.xml", digest="d")  # never refused

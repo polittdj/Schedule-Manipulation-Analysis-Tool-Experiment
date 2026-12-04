@@ -2071,10 +2071,30 @@ def test_an_xlsx_dropped_on_one_slot_loads_while_the_other_converts(
     assert live.state.onepager_prior is not None and live.state.onepager_prior.derived == "schedule"
 
 
+#: A schedule's own actions (stage B9): each replaces the slot's document, so each moves its
+#: generation — ``mapping`` CURRENT's, ``target`` and ``slack`` both slots' (the pair's state is
+#: held in both documents, CONTRACT G23).
+_SCHEDULE_ACTIONS = {
+    "mapping": {"slot": "current", "lane": "std:WBS", "include": "std:Active"},
+    "target": {"target": "5"},
+    "slack": {"show": "on"},
+}
+
+
 def _meanwhile(live: Live, action: str, export: bytes) -> None:
     """``action`` committed on the Compare page while CURRENT's schedule is read."""
     port = live.port
-    if action == "load":
+    if action in _SCHEDULE_ACTIONS:
+        body = json.dumps({"page": "compare", **_SCHEDULE_ACTIONS[action]}).encode()
+        got = request(
+            port,
+            "POST",
+            f"/api/{action}",
+            body=body,
+            headers=[("Content-Type", "application/json")],
+        )
+        assert got.status == 200 and json.loads(got.body)["label"], got.body[:200]
+    elif action == "load":
         assert (
             upload(port, "/onepager-compare/upload", PRIOR_ROWS, "May.xlsx", slot="current").status
             == 303
@@ -2096,14 +2116,23 @@ def _meanwhile(live: Live, action: str, export: bytes) -> None:
         assert form(port, "/redo", {"next": "/onepager-compare"}).status == 303
 
 
-@pytest.mark.parametrize("action", ["load", "clear", "swap", "restore", "example", "undo", "redo"])
+@pytest.mark.parametrize(
+    "action",
+    ["load", "clear", "swap", "restore", "example", "undo", "redo", "mapping", "target", "slack"],
+)
 def test_a_result_whose_slot_changed_meanwhile_is_refused_never_committed(
     live: Live, monkeypatch: pytest.MonkeyPatch, action: str
 ) -> None:
     """G31, G46 f: a slot's generation moves on EVERY committed replacement of its document; a
-    schedule read while it moved is refused by name, never committed last-wins."""
+    schedule read while it moved is refused by name, never committed last-wins. Stage B9 adds a
+    schedule's own three actions — ``mapping``, ``target``, ``slack`` — on a pair of schedules
+    dropped first (2026-12-04: ids 7 -> 10)."""
     _load_both(live)
     export = request(live.port, "GET", "/export/pptx/onepager-compare").body
+    if action in _SCHEDULE_ACTIONS:
+        for slot, name in (("prior", "March.xml"), ("current", "April.xml")):
+            got = _send(live.port, "/onepager-compare/upload", name, _MSPDI.read_bytes(), slot=slot)
+            assert got.status == 200 and json.loads(got.body)["label"], got.body[:200]
     if action == "redo":
         assert form(live.port, "/undo", {"next": "/onepager-compare"}).status == 303
     entered, release = _slow_convert(monkeypatch)
@@ -2126,9 +2155,11 @@ def test_a_result_whose_slot_changed_meanwhile_is_refused_never_committed(
     moved = server_mod._SLOT_MOVED.format(shown="plan.mpp", where="the CURRENT slot")
     assert said["toast"] == {"text": moved, "status": "warn"} and said["label"] is None
     assert live.state.onepager_current is after
-    assert after is None or after.derived != "schedule"
+    assert after is None or after.derived != "schedule" or action in _SCHEDULE_ACTIONS
+    assert after is None or after.source != "plan.mpp"
     # the answer carried the sentence (the one-shot banner went with it); nothing was logged
-    assert "CURRENT schedule loaded" not in [step.label for step in live.state.history.past]
+    labels = [step.label for step in live.state.history.past]
+    assert labels.count("CURRENT schedule loaded") == (action in _SCHEDULE_ACTIONS)
 
 
 def test_a_schedule_dropped_on_a_list_slot_is_held_unmapped_and_says_what_to_choose(

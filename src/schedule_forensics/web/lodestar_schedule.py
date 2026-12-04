@@ -5,8 +5,9 @@ LODESTAR 2.5 reads a native ``.mpp`` (through the vendored converter) or its MS 
 the operator's field mapping, into the :class:`~schedule_forensics.reports.onepager.OnePagerDoc`
 every page, table and export already draws from (CONTRACT D3, G29). Pure functions of what they are
 given, each named by the stage-B plan as its contract with the stages after it: loading a slot calls
-:func:`digest` and :func:`document`; the actions :func:`remap`, :func:`retarget`, :func:`switch` and
-:func:`adopt`; the record's restore :func:`schedule_sentences`; the memory bound
+:func:`digest` and :func:`document` (and on Compare :func:`reuse_mapping` and :func:`adopt`); the
+actions :func:`remap`, :func:`retarget` and :func:`switch`; the record's restore
+:func:`schedule_sentences`; the memory bound
 :func:`find_schedule`; the page :func:`left_out_named`. Standard library and the One-Pager's report
 modules only, so LODESTAR carries it unchanged.
 
@@ -294,6 +295,23 @@ def left_out_named(doc: OnePagerDoc) -> tuple[tuple[int, str, str], ...]:
     return tuple(
         (uid, "" if uid in withheld else names.get(uid, ""), reason) for uid, reason in doc.left_out
     )
+
+
+def reuse_mapping(schedule: Schedule, mapping: FieldMapping | None) -> FieldMapping:
+    """The other Compare slot's ``mapping`` as far as THIS ``schedule`` carries it — what a schedule
+    newly loaded into a slot starts from (D5). Fields are matched by KEY — a custom field's key is
+    MS Project's own field id — never by a label or an alias. It is reused only when this file
+    carries the swimlane field, and the include field as a Yes / No field; the extra fields it
+    carries are kept, in their order, and the rest dropped. Anything less — no mapping, one still
+    incomplete, a swimlane or include field this file lacks — is the unmapped state every upload
+    starts in (the narrowest reading: the contract does not say what part of a mapping carries)."""
+    if mapping is None or not mapping.lane or not mapping.include:
+        return FieldMapping()
+    kinds = {field.key: field.kind for field in schedule.fields}
+    if mapping.lane not in kinds or kinds.get(mapping.include) not in {"flag", "bool"}:
+        return FieldMapping()
+    extras = tuple(key for key in mapping.extras if key in kinds)
+    return FieldMapping(mapping.lane, mapping.include, extras)
 
 
 def find_schedule(docs: Iterable[OnePagerDoc | None], digest: str) -> Schedule | None:
