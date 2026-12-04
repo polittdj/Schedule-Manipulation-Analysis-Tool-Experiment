@@ -17,8 +17,13 @@ from schedule_forensics.reports.tableset import Table, TableSet
 
 
 def _esc(value: str) -> str:
-    """XML-escape text content (this module only WRITES XML; nothing is parsed)."""
-    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    """XML-escape text content (this module only WRITES XML; nothing is parsed). A carriage return
+    is written as the character reference ``&#13;``: a reader's end-of-line handling (XML 1.0,
+    section 2.11) turns a CR written as itself — alone or before a line feed — into a line feed,
+    so a cell holding one would read back without it. Text holding no CR is written as before."""
+    return (
+        value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\r", "&#13;")
+    )
 
 
 def _esc_attr(value: str) -> str:

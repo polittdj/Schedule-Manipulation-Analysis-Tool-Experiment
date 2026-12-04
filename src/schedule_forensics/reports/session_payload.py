@@ -256,7 +256,9 @@ def _values_row(item: OnePagerItem, keys: Sequence[str]) -> list[str]:
 
 def _percent_text(percent: float | None) -> str:
     """A percent complete as text that reads back to the same number: a whole one without its
-    ``.0`` (``0`` is ``"0"``, never dropped as falsy), any other as the shortest exact form."""
+    ``.0`` (``0`` is ``"0"``, never dropped as falsy), any other as the shortest exact form. A
+    schedule's item always states one (the file's, ``0`` where it is silent), so ``""`` — none —
+    is never written for it, and the reader refuses it."""
     if percent is None:
         return ""
     value = float(percent)
@@ -456,7 +458,9 @@ _INT = re.compile(r"0|[1-9][0-9]{0,17}")
 _ISO = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _DAYS = re.compile(r"-?(?:0|[1-9][0-9]*)\.[0-9]{2}")
 _NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?")
-_SHAPES = ("", "task", "milestone")
+#: A schedule's drawn row is a bar or a diamond as the file's Milestone field says (G28) — never
+#: the empty shape an Excel list's item has, which would draw a one-day bar as a diamond.
+_SHAPES = ("task", "milestone")
 
 
 def schedule_from_record(
@@ -672,16 +676,19 @@ def _values_of(
     base: Sequence[OnePagerItem],
     extras: Sequence[tuple[str, str]],
     state: SlackInfo | None,
-) -> dict[int, tuple[float | None, str, tuple[tuple[str, str], ...], Decimal | None]]:
+) -> dict[int, tuple[float, str, tuple[tuple[str, str], ...], Decimal | None]]:
     """Each drawn row's values, by its row — eleven cells, PADDED (a sheet drops trailing blanks)
-    and a longer row refused; one per drawn row, naming that row's Unique ID (G26)."""
+    and a longer row refused; one per drawn row, naming that row's Unique ID (G26). A row states
+    its percent complete and its shape always (a schedule's item has both: ``0`` where the file
+    states no percent, ``task`` where it marks no milestone), so an EMPTY one is a cell no export
+    writes, refused by name like any other (G29)."""
     where = f"the record's {slot} schedule"
     if not isinstance(value, list) or not all(
         isinstance(cells, list) and all(isinstance(c, str) for c in cells) for cells in value
     ):
         raise PayloadError(f"the values of {where} are not rows")
     rows = {it.row: it for it in base}
-    got: dict[int, tuple[float | None, str, tuple[tuple[str, str], ...], Decimal | None]] = {}
+    got: dict[int, tuple[float, str, tuple[tuple[str, str], ...], Decimal | None]] = {}
     for raw in value:
         cells = [str(c) for c in raw]
         if len(cells) > VALUES_WIDTH:
@@ -698,11 +705,13 @@ def _values_of(
         said = f"the values of row {row} of {where}"
         if uid != rows[row].uid:
             raise PayloadError(f"{said} carry another Unique ID than the row")
-        percent: float | None = None
-        if percent_text:
-            percent = float(percent_text) if _NUMBER.fullmatch(percent_text) else math.nan
-            if not math.isfinite(percent):
-                raise PayloadError(f"{said} carry a percent complete that is not a number")
+        if not percent_text:
+            raise PayloadError(f"{said} carry no percent complete")
+        percent = float(percent_text) if _NUMBER.fullmatch(percent_text) else math.nan
+        if not math.isfinite(percent):
+            raise PayloadError(f"{said} carry a percent complete that is not a number")
+        if not shape:
+            raise PayloadError(f"{said} carry no shape")
         if shape not in _SHAPES:
             raise PayloadError(f"{said} carry a shape that is neither task nor milestone")
         days: Decimal | None = None

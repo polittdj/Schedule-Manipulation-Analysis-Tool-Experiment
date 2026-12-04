@@ -19,12 +19,19 @@ the mutant its docstring names; the commands and summary lines are in the stage'
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import datetime as dt
+import gzip
+import io
 import json
+import re
+import zipfile
+import zlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -1054,6 +1061,16 @@ CORRUPT: dict[str, tuple[str, Callable[[dict[str, Any]], None], str]] = {
         "the values of row 2 of the record's list schedule carry a shape that is neither task nor "
         "milestone",
     ),
+    "no percent": (
+        "timeline",
+        _corrupt(("list", "values", 0, 2), ""),
+        "the values of row 2 of the record's list schedule carry no percent complete",
+    ),
+    "no shape": (
+        "timeline",
+        _corrupt(("list", "values", 0, 3), ""),
+        "the values of row 2 of the record's list schedule carry no shape",
+    ),
     "a slack on a Timeline": (
         "timeline",
         _corrupt(("list", "values", 0, 4), "1.00"),
@@ -1158,7 +1175,8 @@ CORRUPT: dict[str, tuple[str, Callable[[dict[str, Any]], None], str]] = {
 def test_a_row_it_cannot_read_is_a_corrupt_record_refused_by_name(case: str) -> None:
     """Each check of the positional reader refuses its own corruption BY NAME, never repairs it:
     removing any one of them lets its case restore (seen: each case below passes the reader of
-    the tree before B4's checks were written)."""
+    the tree before B4's checks were written — "no percent" and "no shape" the reader B4 wrote,
+    which took an empty cell as an Excel list's, until B4's fix)."""
     page, corrupt, sentence = CORRUPT[case]
     st = _timeline() if page == "timeline" else _pair(4)
     rec = _json(st, page)
@@ -1245,3 +1263,361 @@ def test_an_excel_lists_record_is_unchanged_by_format_4() -> None:
         r for r in tables[0].rows if str(r[0]).startswith("list ") and "derived" in str(r[0])
     ]
     assert json.loads(sp.payload_bytes(rec))[sp.ROOT]["format"] == 2
+
+
+# === the verifier's gaps, closed (stage B4's fix) ================================================
+#
+# Each test below was seen GREEN on the tree and RED, by name, under the independent verifier's
+# mutant it names (re-created on a scratch copy of the tree; the commands and summary lines are
+# in the fix's notes): the code was right on these inputs, nothing pinned it.
+
+#: The repository's tracked MSPDI fixtures.
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def _fixture(rel: str) -> bytes:
+    data = (FIXTURES / rel).read_bytes()
+    return gzip.decompress(data) if rel.endswith(".gz") else data
+
+
+def _real(rel: str, mapping: sr.FieldMapping) -> OnePagerDoc:
+    """A real fixture's schedule document under ``mapping`` (its source named for the file)."""
+    data = _fixture(rel)
+    name = rel.rsplit("/", 1)[-1]
+    return ls.document(sr.read_mspdi(data, name), mapping, source=name, digest=ls.digest(data))
+
+
+@pytest.mark.parametrize("target", [6, 99], ids=["unflagged", "absent"])
+def test_a_name_for_a_target_the_slide_does_not_draw_is_refused_whatever_kept_it_off(
+    target: int,
+) -> None:
+    """G49 at the READER, for every target that is no drawn row — not only one ``select()`` left
+    out (the corrupt-record case above names task 7, left out for its swimlane): task 6 is
+    UNFLAGGED (neither drawn nor left out) and Unique ID 99 is in neither file. The writer writes
+    no name for either (the derivation's G49); a record that names one anyway — tampered, in both
+    copies — is refused by name at both doors, and the slide on screen is kept.
+
+    Seen red under the verifier's mutant V04: the reader refuses a name only for a LEFT-OUT
+    target."""
+    st = _pair(target, show=True, change=False)
+    p, c = st.onepager_prior, st.onepager_current
+    assert p is not None and c is not None
+    assert str(target) not in {it.uid for it in (*p.items, *c.items)}
+    assert target not in {uid for uid, _kind in (*p.left_out, *c.left_out)}
+    rec = _json(st, "compare")
+    for side in ("prior", "current"):
+        assert rec[sp.ROOT]["lists"][side]["slack"]["target"] == target
+        assert rec[sp.ROOT]["lists"][side]["slack"]["name"] == ""
+        rec[sp.ROOT]["lists"][side]["slack"]["name"] = "Tampered Name"
+    mine = _pair(None)
+    before = mine.onepager_prior
+    _back, said = _json_restore(rec, mine)
+    assert said == "the record's current driving-slack state names a target the slide does not draw"
+    assert mine.onepager_prior is before
+
+    def tamper(sheet: str, row: tuple[object, ...]) -> tuple[object, ...]:
+        names = ("prior slack name", "current slack name")
+        return (row[0], "Tampered Name") if sheet == sp.SETTINGS_SHEET and row[0] in names else row
+
+    _back, got = _restore(_workbook(st, "compare", tamper), "xlsx", mine)
+    assert got == (
+        "Nothing restored from x.xlsx: the record's prior driving-slack state names a target the "
+        "slide does not draw."
+    )
+    assert mine.onepager_prior is before
+
+
+def _layers(data: bytes) -> list[tuple[str, bytes]]:
+    """Every layer of bytes an export holds: the file, each ZIP member, and each PDF stream as
+    written and inflated (the PDF's record is a Flate-coded attachment)."""
+    out = [("file", data)]
+    if data[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            out += [(f"zip:{name}", zf.read(name)) for name in zf.namelist()]
+    if data[:5] == b"%PDF-":
+        for found in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
+            out.append(("pdf-stream", found.group(1)))
+            with contextlib.suppress(zlib.error):
+                out.append(("pdf-inflated", zlib.decompress(found.group(1))))
+    return out
+
+
+def _spellings(text: str) -> set[bytes]:
+    """The ways a carrier can spell ``text``: UTF-8, XML-escaped (with and without quotes),
+    JSON-escaped, a PDF literal (cp1252, backslash escapes) and UTF-16BE (raw and hex)."""
+    xml = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    pdf = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    utf16 = text.encode("utf-16-be")
+    return {
+        text.encode(),
+        xml.encode(),
+        xml.replace('"', "&quot;").encode(),
+        json.dumps(text)[1:-1].encode(),
+        pdf.encode("cp1252", "replace"),
+        utf16,
+        utf16.hex().encode(),
+        utf16.hex().upper().encode(),
+    }
+
+
+def _where(data: bytes, text: str) -> set[str]:
+    """The layers of ``data`` that hold ``text`` in any spelling."""
+    forms = _spellings(text)
+    return {name for name, layer in _layers(data) if any(f in layer for f in forms)}
+
+
+@pytest.mark.parametrize("slide", ["timeline", "compare"])
+def test_the_schedules_title_is_in_no_byte_of_any_export_when_the_slide_title_is_empty(
+    slide: str,
+) -> None:
+    """G35 and ruling 13: a schedule's Title never prefills the slide's title, and the project
+    summary task (Unique ID 0, named for the project) is never drawn and its name never kept.
+    Real fixtures — TP1 on a Timeline, TP4's snapshots 1 and 2 on a Compare — exported with an
+    EMPTY slide title (what loading a schedule sets): the Title and task 0's name are in NO byte
+    of any export — the record JSON, the slide's XML, the custom XML part, every PDF stream
+    inflated, every sheet of the workbook.
+
+    The grep has teeth: the same exports with an operator's title carry THAT title in the slide's
+    XML, the custom XML part, an inflated PDF stream and a sheet — where the record's title lives,
+    so a Title written there would be found. Seen red under the verifier's mutant V06 (an empty
+    slide title prefilled with the schedule's Title)."""
+    tp4 = "test_projects/TP4_DataCenter_v{}.xml"
+    if slide == "timeline":
+        rel = "test_projects/TP1_Library_Progressed.xml"
+        names = [rel]
+        st = Session(onepager=_real(rel, sr.FieldMapping("std:WBS", "std:Active")))
+    else:
+        names = [tp4.format(1), tp4.format(2)]
+        mapping = sr.FieldMapping("std:WBS", "std:Active")
+        prior = ls.adopt(_real(names[0], mapping), None)
+        st = Session(
+            onepager_prior=prior, onepager_current=ls.adopt(_real(names[1], mapping), prior)
+        )
+    needles: set[str] = set()
+    for rel in names:
+        schedule = sr.read_mspdi(_fixture(rel), rel)
+        task0 = next(t for t in schedule.tasks if t.uid == 0)
+        assert schedule.title and task0.name, rel
+        needles |= {schedule.title, task0.name}
+    docs = [st.onepager] if slide == "timeline" else [st.onepager_prior, st.onepager_current]
+    assert all(d is not None and d.items and (0, "project") in d.left_out for d in docs)
+    assert (st.onepager_title, st.onepager_compare_title) == ("", "")
+    record = sp.payload_bytes(_json(st, slide)).decode()
+    assert json.loads(record)[sp.ROOT]["title"] == ""
+    for needle in sorted(needles):
+        assert needle not in record, needle
+        for kind in ("pptx", "pdf", "xlsx"):
+            assert _where(_export(st, slide, kind), needle) == set(), (needle, kind)
+    # the control: an operator's title IS found where the record's title lives
+    mark = "ZQX Operator Title"
+    if slide == "timeline":
+        st.onepager_title = mark
+    else:
+        st.onepager_compare_title = mark
+    assert {"zip:ppt/slides/slide1.xml", "zip:customXml/item1.xml"} <= _where(
+        _export(st, slide, "pptx"), mark
+    )
+    assert "pdf-inflated" in _where(_export(st, slide, "pdf"), mark)
+    assert any(w.startswith("zip:xl/worksheets/") for w in _where(_export(st, slide, "xlsx"), mark))
+
+
+def test_a_values_row_is_eleven_cells_where_its_last_extra_is_blank() -> None:
+    """The positional reader pads a values row to ELEVEN cells: the Excel carrier drops a trailing
+    blank, so a row whose sixth extra is empty comes back ten cells wide, and padded to eleven its
+    sixth value is "" — the field kept, its value blank. TP1 with six extras, the sixth its Actual
+    Finish, which 22 of its 27 drawn tasks leave blank: the Excel door restores the very document,
+    and its export is the same bytes again.
+
+    Seen red under the verifier's mutant V10 (a values row padded to TEN: the sixth pair lost)."""
+    six = (
+        "std:Duration",
+        "std:% Complete",
+        "std:Outline Level",
+        "std:Priority",
+        "bl:0:Finish",
+        "std:Actual Finish",
+    )
+    live = _real(
+        "test_projects/TP1_Library_Progressed.xml", sr.FieldMapping("std:WBS", "std:Active", six)
+    )
+    assert len(live.items) == 27
+    assert sum(1 for it in live.items if dict(it.extras)["std:Actual Finish"] == "") == 22
+    st = _timeline(live)
+    first = _export(st, "timeline", "xlsx")
+    sheets = read_xlsx_numbered(first, max_columns=actions.RESTORE_COLUMNS)
+    values = sp.payload_from_sheets(sheets)[sp.ROOT]["lists"]["list"]["values"]
+    assert sorted({len(row) for row in values}) == [10, 11]  # the trimmed rows are here
+    back, got = _restore(first, "xlsx")
+    assert not isinstance(got, str), got
+    assert back.onepager == _as_restored(live)
+    assert _export(back, "timeline", "xlsx") == first
+
+
+def _left_out_twelve() -> OnePagerDoc:
+    """Three drawn tasks and twelve flagged ones with no swimlane (Unique IDs 20 to 31), each
+    left out for it — a numbered settings series that runs past 9."""
+    drawn = "".join(_task(n, _at(2), _at(2, 17), name=f"Drawn {n}") for n in (1, 2, 3))
+    lost = "".join(
+        _task(n, _at(3), _at(3, 17), name=f"No lane {n}", lane="") for n in range(20, 32)
+    )
+    return _doc(_mspdi(drawn + lost), sr.FieldMapping(LANE, FLAG))
+
+
+@pytest.mark.parametrize("case", ["twelve, hand-built", "Hard_File_updated, 138"])
+def test_a_numbered_settings_series_of_ten_or_more_is_read_in_number_order(case: str) -> None:
+    """G44: the settings sheet numbers a slot's rows — "list left out 1", "… 2", … — and the
+    Excel door reads them back in NUMBER order, never the labels' text order ("10" sorts before
+    "2"). Twelve hand-built left-out tasks, and a real schedule's 138 (Hard_File_updated, its
+    swimlane a field most of its tasks leave blank): the restored document is the live one, its
+    left-out tasks in the live order.
+
+    Seen red under the verifier's mutant V12 (the series read in text order)."""
+    if case.startswith("twelve"):
+        live, count = _left_out_twelve(), 12
+    else:
+        rel = "golden/fuse_hardfile/Hard_File_updated.mspdi.xml.gz"
+        live, count = _real(rel, sr.FieldMapping("ext:188744380", "std:Active")), 138
+    assert len(live.left_out) == count and live.items
+    st = _timeline(live)
+    back, got = _restore(_export(st, "timeline", "xlsx"), "xlsx")
+    assert not isinstance(got, str), got
+    assert back.onepager is not None and back.onepager.left_out == live.left_out
+    assert back.onepager == _as_restored(live)
+
+
+@pytest.mark.parametrize("door", ["json", "xlsx"])
+def test_a_schedule_with_nothing_drawn_round_trips_without_the_sheet_parser(door: str) -> None:
+    """The state every schedule upload starts in — no swimlane field, no include flag, nothing
+    drawn (``FieldMapping()``). Its record holds no values row, and the positional reader still
+    rebuilds it through the JSON door and the Excel door — the document's one note, its derivation,
+    its empty mapping — never the sheet parser's reading of a headings-only list; a Compare pair
+    of two such documents too.
+
+    Seen red under the verifier's mutant V15 (a schedule's list with no values row read by the
+    sheet parser)."""
+    live = _doc(_plan(), sr.FieldMapping())
+    assert live.items == () and live.notes and live.mapping == sr.FieldMapping()
+    st = _timeline(live)
+    if door == "json":
+        back, got = _json_restore(_json(st, "timeline"))
+    else:
+        back, got = _restore(_export(st, "timeline", "xlsx"), "xlsx")
+    assert not isinstance(got, str), got
+    assert back.onepager == _as_restored(live)
+    prior = ls.adopt(_doc(_plan(0, undated=False), sr.FieldMapping(), "prior.xml"), None)
+    current = ls.adopt(_doc(_plan(1, undated=False), sr.FieldMapping(), "current.xml"), prior)
+    pair = Session(onepager_prior=prior, onepager_current=current)
+    if door == "json":
+        back, got = _json_restore(_json(pair, "compare"))
+    else:
+        back, got = _restore(_export(pair, "compare", "xlsx"), "xlsx")
+    assert not isinstance(got, str), got
+    assert back.onepager_prior == _as_restored(prior)
+    assert back.onepager_current == _as_restored(current)
+
+
+#: Percents complete that are not whole, as a file may state them.
+PERCENTS = ("33.25", "12.125", "66.66666666666667")
+
+
+@pytest.mark.parametrize("door", ["pptx", "pdf", "xlsx"])
+def test_a_percent_that_is_not_whole_round_trips_exactly(door: str) -> None:
+    """The schedule reader takes a percent complete that is not a whole number (33.25 here); so the
+    record writes its exact text (the shortest that reads back to the same float) and every door
+    restores it to the same number — never cut to one decimal. Whether MS Project itself ever
+    writes such a percent is UNVERIFIED (every tracked fixture states whole ones); the reader
+    accepts it, so it must round-trip.
+
+    Seen red under the verifier's mutant V09 (a non-whole percent written to one decimal)."""
+    tasks = "".join(
+        _task(n + 1, _at(2 + n), _at(2 + n, 17), _DUR, f"<PercentComplete>{p}</PercentComplete>")
+        for n, p in enumerate(PERCENTS)
+    )
+    live = _doc(_mspdi(tasks), sr.FieldMapping(LANE, FLAG))
+    assert [it.percent for it in live.items] == [float(p) for p in PERCENTS]
+    rec = _json(_timeline(live), "timeline")
+    assert [row[2] for row in rec[sp.ROOT]["lists"]["list"]["values"]] == list(PERCENTS)
+    back, got = _restore(_export(_timeline(live), "timeline", door), door)
+    assert not isinstance(got, str), got
+    assert back.onepager is not None
+    assert [it.percent for it in back.onepager.items] == [float(p) for p in PERCENTS]
+    assert back.onepager == _as_restored(live)
+
+
+@pytest.mark.parametrize("cell", [2, 3], ids=["percent", "shape"])
+def test_a_values_row_with_no_percent_or_no_shape_is_refused_by_name_at_the_excel_door(
+    cell: int,
+) -> None:
+    """Every row a schedule's export writes carries its percent complete (``0`` where none is
+    stated) and its shape, ``task`` or ``milestone`` (G28): an EMPTY one is a cell no export
+    writes — an edit in Excel — and is refused by name, the slide on screen kept (G29). Read as
+    the record's other lists read it, an empty shape would draw a one-day bar as a diamond and an
+    empty percent would be an Excel list's "none stated"; the same refusals hold at the JSON door
+    (the corrupt-record cases "no percent" and "no shape").
+
+    Seen red on the tree before this fix: both restored — row 2 (Design, one day, 100 %) as a
+    milestone, or with no percent."""
+    st = _timeline()
+    live = st.onepager
+    assert live is not None and live.items[0].row == 2 and not live.items[0].milestone
+    assert live.items[0].start == live.items[0].finish
+
+    def blank(sheet: str, row: tuple[object, ...]) -> tuple[object, ...]:
+        if sheet == sp.SCHEDULE_SHEETS["list"] and row[0] == "2":
+            return (*row[:cell], "", *row[cell + 1 :])
+        return row
+
+    mine = _timeline()
+    before = mine.onepager
+    _back, got = _restore(_workbook(st, "timeline", blank), "xlsx", mine)
+    what = "no percent complete" if cell == 2 else "no shape"
+    assert got == (
+        f"Nothing restored from x.xlsx: the values of row 2 of the record's list schedule carry "
+        f"{what}."
+    )
+    assert mine.onepager is before
+
+
+def _carriage_returns() -> OnePagerDoc:
+    """A schedule whose texts carry carriage returns — as character references, the one way an
+    XML file keeps one — in a task's name, two swimlanes and an extra field's value."""
+    tasks = (
+        _task(1, _at(2), _at(2, 17), name="Pour&#13;slab", lane="Lane&#13;&#10;B", phase="P&#13;1")
+        + _task(2, _at(3), _at(3, 17), name="Cure &amp; test", phase="P2")
+        + _task(3, _at(4), _at(5, 17), name="Line one&#10;line two", lane="Lane&#13;B", phase="P3")
+    )
+    return _doc(_mspdi(tasks), sr.FieldMapping(LANE, FLAG, (PHASE,)))
+
+
+@pytest.mark.parametrize("door", ["pptx", "pdf", "xlsx"])
+def test_a_carriage_return_in_a_schedules_text_survives_every_door(door: str) -> None:
+    """A carriage return in a task's name, a swimlane or an extra field's value comes back as it
+    was, through every door. The Excel door is the one that lost it: a reader's end-of-line
+    handling (XML 1.0, 2.11) turns a CR written as itself — alone or before a line feed — into a
+    line feed, so the workbook writer writes it as the reference ``&#13;``.
+
+    Seen red on the tree before this fix at the Excel door: "Pour\\nslab", "Lane\\nB", "P\\n1"."""
+    live = _carriage_returns()
+    texts = [(it.name, it.lane, *(v for _k, v in it.extras)) for it in live.items]
+    assert sum("\r" in text for row in texts for text in row) == 4, texts
+    back, got = _restore(_export(_timeline(live), "timeline", door), door)
+    assert not isinstance(got, str), got
+    assert back.onepager == _as_restored(live)
+
+
+def test_the_workbook_writer_keeps_a_carriage_return_and_nothing_else_moves() -> None:
+    """The writer's side of the Excel door: a cell holding a CR (alone, or before a line feed)
+    reads back holding it — the CR written as ``&#13;``, never as itself — and a cell without one
+    is written exactly as before (``&``, ``<`` and ``>`` escaped, a line feed as itself).
+
+    Seen red on the tree before this fix: "x\\ry" read back "x\\ny"."""
+    texts = ("x\ry", "x\r\ny", "x\ny", "a & b < c > d")
+    data = render_xlsx(TableSet("t", (Table("S", ("Text",), tuple((t,) for t in texts)),)))
+    assert [cells for _n, cells in read_xlsx_numbered(data)["S"]] == [
+        ["Text"],
+        *([t] for t in texts),
+    ]
+    sheet = zipfile.ZipFile(io.BytesIO(data)).read("xl/worksheets/sheet1.xml")
+    assert b"\r" not in sheet
+    assert b"<t>x&#13;y</t>" in sheet and b"<t>x&#13;\ny</t>" in sheet and b"<t>x\ny</t>" in sheet
+    assert b"<t>a &amp; b &lt; c &gt; d</t>" in sheet
