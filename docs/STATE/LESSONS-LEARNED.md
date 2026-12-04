@@ -435,6 +435,26 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 — A defect's premise is a claim about the whole path, not the function; a mutation harness must prove its own baseline; fetch a pin at depth 2
+
+* **The function was wrong; the path said something else.** The brief measured `decode_xer_bytes` and concluded "a wrong
+  name". Run end to end through both doors, the same input was REFUSED with a false reason ("XER has no PROJECT table").
+  The real wrong names came from three inputs nobody had listed (an undefined Windows-1252 byte shown as U+FFFD, a NUL
+  inside a name, a UTF-8 mark eating a `%T` table). Measure a defect where the analyst meets it, and probe the
+  neighbouring inputs before writing the rule.
+* **A mutation harness that never checked its baseline reported fifteen "survivors".** The sandbox's overridden `HOME` hid
+  the installed packages; every run was a collection error. Require "N passed" before the first mutant — a harness that
+  counted "not passed" as "killed" would have reported fifteen kills instead, which is worse.
+* **An oracle independent of the decoder is cheap here:** `parse_xer_text` on the string the test encoded, compared as a
+  whole `Schedule` dump; and for the property, "the accepted text re-encodes to the exact bytes under some candidate".
+  Neither needs the decoder's internals, so neither can agree with a decoder bug.
+* **Keeping an assumption is honest only if it is written down as one.** The Windows-1252 fallback stays at the
+  operator's word, and a cp1251 file still reads as Windows-1252 — no byte rule can tell them apart, and the rule that
+  tries refuses genuine French text (`« CAFÉ »` holds the UTF-8 pair `c9 a0`). That is a ruling to ask for, not a fix.
+* **Paid twice: the converter pin fetched at `--depth=1` becomes a graft boundary** and the installer test refuses it;
+  fetch it at `--depth=2`. And bump the version and rebuild the installers before the long suite — the lockstep test is
+  red by construction until then.
+
 ### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
 
 * **A split is a claim.** "These 37 files are exactly the dates work" was proven by blob identity and one patch hash

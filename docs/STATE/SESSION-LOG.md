@@ -21023,3 +21023,23 @@ commit, not a rebase. The resolution:
   (`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red here, three cases, found 2026-12-03
   23:00Z); a depth-2 fetch at 2026-12-04 00:15Z moved the boundary to its parent `66d98c33` (3 failed → 3 passed).
   @@LOG-GATE@@
+
+## 2026-12-04 — The XER decoder establishes the file's encoding from its bytes or refuses the file by name (ADR-0557) · v1.0.309
+
+- **Branch** `claude/intelligent-mayer-4pee22` from `main` @ `bb33bd23` (#744's squash, merged 2026-12-04 03:51:43Z by
+  the operator; tree `86161b14` identical to its head `2067c991`; `main`'s CI #2096 and installer-smoke #876 success —
+  recorded here, owed by this work commit). Open pull requests at the start: #738 only (no new ADR, v1.0.307). ADR-0556
+  (the brief's MS Project XML twin, branch `claude/kind-dirac-rfs1tm`) was on no pushed branch, so this takes ADR-0557
+  and v1.0.309, leaving 1.0.308 to it.
+- **The brief, re-proved:** the decoder output was as described, but end to end a BOM-less UTF-16 XER was REFUSED with a
+  false reason ("XER has no PROJECT table"), not shown with a wrong name; every UTF-32 likewise. Accepted wrong names
+  came from elsewhere: `0x81` → U+FFFD, a NUL inside a name, a UTF-8 mark dropping a leading `%T` table. Census: one XER
+  in the whole tracked tree (the 2,010-byte ASCII fixture), none in `00_REFERENCE_INTAKE/` in any encoding or container.
+- **Changed:** `importers/xer.py` (`decode_xer_bytes`, `_xer_encoding`, `_decode_strict`, `_XER_BOMS`, `_XER_HEADERS`,
+  `_WIDE_CODECS`); `tests/importers/test_xer_encoding.py` (new, 84 cases); `pyproject.toml` 1.0.307 → 1.0.309; the
+  wheel and the nine installers (MPXJ pin `163d1942`, unchanged, now a measured touch); ADR-0557; the state documents.
+- **Verified:** red first — 65 failed / 17 passed on the untouched decoder, the later offset test 2 of 2 red; 84 passed
+  on the fix; both doors agree in all sixteen probe rows; fifteen sandbox mutants all killed (baseline 84 passed);
+  `engine_version()` `eb38015534c80f37` → `bd043341dbbd1cd9`. Full gate: ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0. pytest on the code-final tree, measured before the documents were written: 7,884 passed, 531 skipped, 104 xfailed, 4 failed — two are the documents' own guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and on the final tree they and every audit, guard, state-document, LODESTAR and installer test pass (557 passed, 4 skipped, 104 xfailed); two are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` @ `bb33bd23` in this container, whose `pdfdetach` is a list-only wrapper. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+- **Open for the operator:** the Windows-1252 residual (cp1251 and stray-byte UTF-8 files still load as their
+  Windows-1252 reading); refusing "mixed" files was measured to refuse genuine French text, so it is a ruling, not a fix.

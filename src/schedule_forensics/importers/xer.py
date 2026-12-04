@@ -122,16 +122,97 @@ def parse_xer(path: str | os.PathLike[str]) -> Schedule:
     return parse_xer_text(decode_xer_bytes(data), source_file=os.path.basename(file_path))
 
 
+#: Byte-order marks, UTF-32 before UTF-16: UTF-32-LE's mark BEGINS with UTF-16-LE's (ADR-0557).
+_XER_BOMS: tuple[tuple[bytes, str], ...] = (
+    (b"\xff\xfe\x00\x00", "utf-32-le"),
+    (b"\x00\x00\xfe\xff", "utf-32-be"),
+    (b"\xef\xbb\xbf", "utf-8"),
+    (b"\xff\xfe", "utf-16-le"),
+    (b"\xfe\xff", "utf-16-be"),
+)
+#: How an XER document begins: P6's export header line, or a bare table line.
+_XER_HEADERS = ("ERMHDR", "%T")
+#: The encodings whose ASCII carries NUL bytes. With no byte-order mark, only the header's NUL
+#: pattern can name one of them, and each header names exactly one (ADR-0557).
+_WIDE_CODECS = ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be")
+
+
 def decode_xer_bytes(data: bytes) -> str:
-    """Decode raw XER bytes: BOM-tagged UTF-16 first, then UTF-8, then the legacy
-    Windows cp1252 P6 exports. Shared by the file path and the web upload path so the
-    same file can never parse differently depending on how it entered the tool."""
-    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        return data.decode("utf-16")
+    """Decode raw XER bytes, establishing the encoding from the bytes or refusing by name.
+
+    An XER declares no encoding, so the bytes must establish it (ADR-0557):
+
+    1. a byte-order mark names it (UTF-32 checked before UTF-16, whose mark is a prefix of
+       UTF-32-LE's), and the text after the mark must decode strictly;
+    2. with no mark, a NUL byte means the file is not 8-bit text: only its header -- ``ERMHDR``
+       or ``%T`` in UTF-16-LE/BE or UTF-32-LE/BE -- names the encoding; anything else is refused;
+    3. with neither, strict UTF-8, then strict Windows-1252 -- the deliberate fallback for legacy
+       Windows-ANSI P6 exports. The five bytes Windows-1252 leaves undefined are refused, never
+       shown as a substitute character. That a non-UTF-8 file WAS written in Windows-1252 is an
+       assumption the bytes cannot prove: another 8-bit code page reads as Windows-1252 text;
+    4. whatever the route, decoded text holding U+0000 is refused.
+
+    Every refusal is an :class:`ImporterError` that names the cause. Shared by the file path and
+    the web upload path, so the same file can never parse differently depending on how it entered
+    the tool."""
+    codec, start = _xer_encoding(data)
+    if codec is None:
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            text = _decode_strict(data, "cp1252", 0)
+        codec = "utf-8 or windows-1252"
+    else:
+        text = _decode_strict(data[start:], codec, start)
+    nul = text.find("\x00")
+    if nul >= 0:
+        raise ImporterError(
+            f"XER read as {codec.upper()} holds a NUL character (U+0000) at character {nul}: "
+            "that is not schedule text, so the file is refused rather than shown"
+        )
+    return text
+
+
+def _xer_encoding(data: bytes) -> tuple[str | None, int]:
+    """The encoding the bytes themselves establish and the offset where the text starts.
+
+    ``(None, 0)`` means 8-bit text: no byte-order mark and no NUL byte. Raises
+    :class:`ImporterError` when the bytes hold a NUL but neither a mark nor the header names a
+    wide encoding (ADR-0557)."""
+    for bom, codec in _XER_BOMS:
+        if data.startswith(bom):
+            return codec, len(bom)
+    nul = data.find(b"\x00")
+    if nul < 0:
+        return None, 0
+    for codec in _WIDE_CODECS:
+        if any(data.startswith(header.encode(codec)) for header in _XER_HEADERS):
+            return codec, 0
+    raise ImporterError(
+        f"XER encoding cannot be established: a NUL byte at offset {nul}, no byte-order mark, "
+        "and no 'ERMHDR' or '%T' header in UTF-16 or UTF-32 - refused rather than guessed"
+    )
+
+
+def _decode_strict(data: bytes, codec: str, offset: int) -> str:
+    """Decode ``data`` with no substitution; a byte the codec rejects refuses the file by name.
+
+    ``offset`` is where ``data`` starts in the file (the byte-order mark's length), so the
+    reported position is the file's own."""
     try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        return data.decode("cp1252", errors="replace")
+        return data.decode(codec)
+    except UnicodeDecodeError as exc:
+        where = offset + exc.start
+        if codec == "cp1252":
+            raise ImporterError(
+                f"XER is neither UTF-8 nor Windows-1252: byte 0x{data[exc.start]:02X} at offset "
+                f"{where} is not a Windows-1252 character - refused rather than shown as a "
+                "substitute"
+            ) from exc
+        raise ImporterError(
+            f"XER is not valid {codec.upper()} at byte offset {where} ({exc.reason}) - refused "
+            "rather than shown with substituted characters"
+        ) from exc
 
 
 def parse_xer_text(text: str, *, source_file: str | None = None) -> Schedule:
