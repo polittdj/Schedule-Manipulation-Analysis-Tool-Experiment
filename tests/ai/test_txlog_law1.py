@@ -352,7 +352,8 @@ NOT_EVERYWHERE = {
 #: The runtime dependencies declared in ``pyproject.toml`` that the table's third-party rows were
 #: written against (ADR-0547; their closure, measured: annotated-doc, annotated-types, anyio, click,
 #: h11, idna, markupsafe, opentelemetry-api, pydantic-core, starlette, typing-extensions,
-#: typing-inspection). A new one may bring a socket or a spawner the table does not name.
+#: typing-inspection — ADR-0563's `fastapi<0.142` ceiling has since taken opentelemetry-api out).
+#: A new one may bring a socket or a spawner the table does not name.
 REVIEWED_RUNTIME_DEPENDENCIES = frozenset(
     {"fastapi", "jinja2", "pydantic", "python-multipart", "uvicorn"}
 )

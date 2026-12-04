@@ -26,7 +26,26 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311)
+## An eighteenth pull request beside the campaign (2026-12-04 (c), ADR-0563 — HOTFIX: fastapi bounded `<0.142`, a fresh install answered HTTP 500; v1.0.313)
+
+`claude/hotfix-fastapi-otel-bound` from `main` @ `34fdf5a4` (#746's squash), a draft pull request found by its branch
+name — the merge coordinator (session A173) merges it after CI is green, at the operator's standing request. **Why:**
+`opentelemetry-api` 1.46.0 (PyPI, 2026-12-04 17:20:17Z) made `get_logger` keyword-only; fastapi 0.165.1's request
+telemetry calls it positionally, so every request of a FRESH install answered HTTP 500 (`main`'s installer-smoke #891,
+`linux`). Every fastapi from 0.142.0 (2026-09-29) on lists `opentelemetry-api` in its base requirements — 55 of 55 —
+and `net_guard` forbids it but reads only the declared requirements, so it rode in every fresh closure unseen.
+**Do NOT re-open:** the RED / GREEN fresh installs, the mutation (fastapi 0.165.1 + otel 1.46.0 RED, + otel 1.45.3
+GREEN, bounded GREEN), the census of fastapi releases, the ceiling test's red on `main`'s `<1`, the real installer's
+end-to-end run (200 / 200, no `opentelemetry*`). **Next, its own pull request:** `net_guard` walks the RESOLVED closure,
+so a forbidden distribution arriving transitively fails closed at startup — only then can the ceiling be argued.
+**After this merges:** every open pull request merges `main` (its fresh-install jobs are red until it does) and takes
+the next version — #748 1.0.314, #751 1.0.315, #753 1.0.316. **For the operator:** installers at v1.0.312 or earlier
+break on a fresh install or a re-run today; the v1.0.313 installers are the fix. **Traps paid:** `pip install
+<directory>` builds in-tree — install from a scratch copy; bounding fastapi does not bound starlette (0.141.1 leaves it
+open; 1.10.0 resolved); a Law-1 hole held "for its own pull request" became an outage — ship the containment the day
+it is found. **Measured-false, do NOT re-chase:** "`fastapi<1` gates the starlette that carries the fallback".
+
+## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311) — MERGED as `5b907599`
 
 `claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the OPERATOR merges. Fixes
 what four reviewers found accepted and wrong past ADR-0557's decoder: a field's line separator / tab / line break, a
@@ -37,7 +56,7 @@ the red-first runs, the mutants. **Open for the OPERATOR:** the tab-in-an-empty-
 8-bit assumption both ways, whitespace / blank-name fallbacks; five pre-existing figure defects (calendar spans,
 `export_flag`, % complete vs dates, `outline_level`, the cache key for non-XER formats), each its own future pull request.
 
-## A seventeenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312)
+## A seventeenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312) — MERGED as `34fdf5a4`
 
 `claude/friendly-franklin-gxzcls`, draft pull request #746, from `main` @ `bb33bd23` (#744's squash), brought up to `main` @
 `676ee840` (#745) by a merge that renumbered it 1.0.308 → 1.0.312 (`main` had 1.0.309; #748 / #749 held 1.0.310 /
@@ -799,5 +818,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
-1.0.312. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0563. Version
+1.0.313. Schema 2.17.0.

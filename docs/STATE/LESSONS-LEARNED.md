@@ -435,6 +435,28 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 (c) — A guard that reads the declared dependencies cannot see the resolved ones: a forbidden package rode in for two months, and the day it broke, it broke every request (ADR-0563)
+
+* **What happened.** `opentelemetry-api` 1.46.0 reached PyPI at 17:20:17Z and made `get_logger` keyword-only; fastapi
+  0.165.1's request telemetry calls it positionally, so every request of a FRESH install raised `TypeError` and answered
+  HTTP 500. `main`'s installer-smoke #891 (`34fdf5a4`, started 17:38Z) went red on it. The fix is one line:
+  `fastapi>=0.110.2,<0.142` — 0.141.1 is the newest fastapi that does not require the package.
+* **The outage was the second defect; the first was Law 1's, and it was known.** Every fastapi from 0.142.0
+  (2026-09-29) lists `opentelemetry-api` in its BASE requirements — 55 of 55 releases since — and `net_guard` forbids it,
+  but the guard reads only what `pyproject.toml` declares: `assert_local_only()` PASSED in a venv with it installed. The
+  2026-12-02 handoff had written the remedy ("bound `fastapi<0.142` first") and held it "for its own pull request".
+  **The lesson:** a known hole in a Law-1 guard gets its one-line containment the day it is found; only the redesign
+  (the guard walking the resolved closure) waits for its own pull request. Two days of waiting cost a red `main`.
+* **Only the leg that served a request saw it.** The `windows` smoke job installs and imports, and was green; the
+  `linux` one-file leg converts an `.mpp`, and was green; only the end-to-end leg's `curl` of `/` went red. **The
+  lesson:** "it installs and imports" says nothing about a request-time failure — keep one round trip through the
+  DEPLOYED artifact in every platform's smoke, or say which platform has none.
+* **A bound on A bounds B only if A's metadata bounds B.** `pyproject.toml` said `fastapi<1` "gates the starlette that
+  carries the fallback"; fastapi 0.141.1 declares `starlette>=0.46.0` with no ceiling and a fresh install took the
+  newest starlette (1.10.0). Read the dependency's own `requires_dist` before writing what a bound buys.
+* **`pip install <directory>` builds in-tree** (`build/`, `src/*.egg-info`, both gitignored): the probe wrote into the
+  tree under test. Install from a scratch copy of the build inputs (`git ls-files … | tar`) instead.
+
 ### 2026-12-04 (b) — "Is my number taken?" is the wrong collision check; a wait that returns at once because the URL already matches waits for nothing
 
 * **A version can collide by going backwards.** The brief asked whether `main`'s new commit took ADR-0556 or v1.0.308. It
