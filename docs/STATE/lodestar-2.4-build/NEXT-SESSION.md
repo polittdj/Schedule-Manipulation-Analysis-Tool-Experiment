@@ -3,13 +3,13 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
-## Session 5 — START HERE (written 2026-12-04 04:05Z; the operator: "I want to focus on developing 2.5.0 as quickly as possible")
+## Session 5 — START HERE (written 2026-12-04 04:01Z; the operator: "I want to focus on developing 2.5.0 as quickly as possible")
 
 **Testimony — check it against the API and the tree before acting on it.** Session 4 ended at the operator's word; nothing was left running.
 
 **Where things stand (each read from the API or the tree at 04:00Z).**
 - **#744 is MERGED** (2026-12-04 03:51:43Z, by the operator): `main` is `bb33bd23` (parent `2fe49955`), byte-for-byte the tree of the third unfinished snapshot `2067c991`. LODESTAR **2.4.0**, product **v1.0.307** and **ADR-0555** are on `main`. CI on `2067c991` was all green (eleven checks); CI on `bb33bd23` was still running at 04:00Z — read it.
-- The operator holds the 2.4.0 archive (a zip of `lodestar/LODESTAR.pyz` and its three launchers, sent 02:14Z; the archive is `main`'s, 1,275,244 bytes, SHA-256 `5dd622ebfe7ed47545b89ae8db090ded04a1f6597c9bb916f0a987ccc81ff95f`). No defect reported by 04:05Z. If one is reported, it outranks everything below.
+- The operator holds the 2.4.0 archive (a zip of `lodestar/LODESTAR.pyz` and its three launchers, sent 02:14Z; the archive is `main`'s, 1,275,244 bytes, SHA-256 `5dd622ebfe7ed47545b89ae8db090ded04a1f6597c9bb916f0a987ccc81ff95f`). No defect reported by 04:01Z. If one is reported, it outranks everything below.
 - **#738** (`claude/nice-fermi-vwsjau`): 43 commits ahead of `main` and 2 behind before this section's own commit. `git merge-tree --write-tree --name-only HEAD origin/main` at 04:00Z named ONE conflict: `lodestar/LODESTAR.pyz` (binary). `docs/STATE/LESSONS-LEARNED.md` merged by itself.
 - The old branch `claude/zealous-hamilton-4ldkzt` is gone on GitHub (deleted at merge). Nothing unpushed was on it.
 

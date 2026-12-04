@@ -2,7 +2,7 @@
 
 Continue the LODESTAR 2.4 / 2.5 work. Two draft pull requests are open:
 
-## Paste this to start Session 5 (written 2026-12-04 04:05Z; it replaces the older prompt below)
+## Paste this to start Session 5 (written 2026-12-04 04:01Z; it replaces the older prompt below)
 
 ```text
 Continue the LODESTAR build — draft PR #738, branch claude/nice-fermi-vwsjau (do NOT start a new branch for it; push to that branch, merge commits only, never rebase or force). It is now the native-.mpp unit, LODESTAR 2.5.0, and my priority is to develop 2.5.0 as quickly as possible.
