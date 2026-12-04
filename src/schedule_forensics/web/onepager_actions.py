@@ -57,12 +57,16 @@ from schedule_forensics.reports.pdf_read import read_pdf_payload
 from schedule_forensics.reports.pptx import render_onepager_compare_pptx, render_onepager_pptx
 from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.session_payload import (
+    DERIVED,
     FORMAT,
     ROOT,
+    SCHEDULE_FORMAT,
     PayloadError,
     Restored,
+    ScheduleSentences,
     build_payload,
     check_format,
+    export_refusal,
     parse_payload,
     payload_bytes,
     payload_from_sheets,
@@ -201,7 +205,17 @@ def read_list(
             "That workbook is a risk register (its header names a probability and an impact), "
             "not a list — drop it on the Risks slot."
         )
-    if _is_export_workbook(data):
+    exported = _export_record(data)
+    if exported is not None:
+        if exported["format"] == SCHEDULE_FORMAT or any(
+            item.get("derived") for item in exported["lists"].values()
+        ):
+            # a schedule's slide: its "List (restore)" sheet is a schedule's rows, which the
+            # sheet parser misreads (G29) — so no invitation to drop it as a list (G45 d)
+            return (
+                "That workbook is a LODESTAR export, not a list — drop it on “Restore a slide” "
+                "to bring its slide back."
+            )
         return (
             "That workbook is a LODESTAR export, not a list — drop it on “Restore a slide” to "
             "bring its slide back, or drop its “List (restore)” sheet as a list of its own."
@@ -226,15 +240,22 @@ def _is_risk_register(sheets: dict[str, list[tuple[int, list[str]]]]) -> bool:
 
 def _is_export_workbook(data: bytes) -> bool:
     """Whether the workbook carries the settings sheet every LODESTAR export does (ADR-0544)."""
+    return _export_record(data) is not None
+
+
+def _export_record(data: bytes) -> dict[str, Any] | None:
+    """The record an export workbook's settings sheet describes, read at two columns — the
+    tolerant door (:func:`payload_from_sheets` refuses no number it can read, whole or not, so a
+    list slot still knows an export for one) — or ``None`` when the workbook is not an export."""
     try:
         sheets = read_xlsx_numbered(data, max_columns=2)
     except XlsxError:
-        return False
+        return None
     try:
-        payload_from_sheets(sheets)
+        record: dict[str, Any] = payload_from_sheets(sheets)[ROOT]
     except PayloadError:
-        return False
-    return True
+        return None
+    return record
 
 
 def _why_empty(doc: OnePagerDoc) -> str:
@@ -586,11 +607,23 @@ def _from_shapes(page: str, ids: bool = False) -> str:
 
 
 def restore_export(
-    st: OnePagerSession, page: str, filename: str | None, data: bytes, *, max_bytes: int
+    st: OnePagerSession,
+    page: str,
+    filename: str | None,
+    data: bytes,
+    *,
+    max_bytes: int,
+    schedule_sentences: ScheduleSentences | None = None,
 ) -> Restored | str:
     """Put the slide an export carries back on the session — the lists through the parser,
     the settings, the logic links, the risk register — or the sentence saying why not. The
-    export's kind is read from its BYTES; the slide lands on the page it came from."""
+    export's kind is read from its BYTES; the slide lands on the page it came from.
+
+    A list derived from a schedule (format 4) is rebuilt by the record's positional reader, its
+    sentences by ``schedule_sentences`` — ``web.lodestar_schedule.schedule_sentences``, which this
+    module may not import (it sits above it in the view layer), so LODESTAR's one door hands it in;
+    with none such a record is refused by name. A record refused for what it holds leaves the
+    session as it was."""
     if len(data) > max_bytes:
         return f"Nothing restored — file exceeds the {max_bytes // (1024 * 1024)} MB cap."
     kind = sniff_export(data)
@@ -609,7 +642,12 @@ def restore_export(
                 payload = parse_payload(deck.payload)
             elif deck.items:
                 payload = _payload_from_deck(deck.settings or {}, deck.items, page, name)
-                got = restore_payload(st, payload, risks_reader=parse_risk_workbook)
+                got = restore_payload(
+                    st,
+                    payload,
+                    risks_reader=parse_risk_workbook,
+                    schedule_sentences=schedule_sentences,
+                )
                 said = _from_shapes(got.page, _names_ids(deck.items))
                 return Restored(got.page, got.message + said, got.counts)
             else:
@@ -625,9 +663,13 @@ def restore_export(
             check_format(payload[ROOT])
         else:
             return _NOT_AN_EXPORT
+        # a schedule's list is refused here when its record is one no export writes — before
+        # the session is touched (every list is read first)
+        return restore_payload(
+            st, payload, risks_reader=parse_risk_workbook, schedule_sentences=schedule_sentences
+        )
     except PayloadError as exc:
         return f"Nothing restored from {name}: {exc}."
-    return restore_payload(st, payload, risks_reader=parse_risk_workbook)
 
 
 def _payload_from_deck(
@@ -717,11 +759,22 @@ def _payload_from_deck(
     }
 
 
-def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict[str, Any]]:
+def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict[str, Any]] | str:
     """The export's record as bytes, and the settings the PowerPoint's Title shape also carries
-    (the record's settings plus the links and the sources — what the alt-text fallback needs)."""
+    (the record's settings plus the links and the sources — what the alt-text fallback needs) —
+    or the sentence refusing the export: a schedule's record larger than any reader takes
+    (:func:`~schedule_forensics.reports.session_payload.export_refusal`, G24).
+
+    A slot derived from a schedule is MARKED in those settings, ``derived: {slot: "schedule"}``
+    (CONTRACT G27, attack SK1-03: the painter writes what it is handed), so a deck that loses its
+    record can still say which of its slots was a schedule; an Excel list's settings carry no such
+    key, and keep their bytes (B0's pins)."""
     payload = build_payload(st, page, program=generator, today=st.onepager_today)
     rec = payload["lodestar"]
+    raw = payload_bytes(payload)
+    refused = export_refusal(payload, raw)
+    if refused:
+        return refused
     settings = {
         "page": rec["page"],
         "title": rec["title"],
@@ -732,7 +785,12 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         "links": rec["links"],
         "sources": {slot: item["source"] for slot, item in rec["lists"].items()},
     }
-    return payload_bytes(payload), settings
+    derived = {
+        slot: DERIVED for slot, item in rec["lists"].items() if item.get("derived") == DERIVED
+    }
+    if derived:
+        settings["derived"] = derived
+    return raw, settings
 
 
 # ── logic links (both pages) ──────────────────────────────────────────────────────────────────
@@ -840,7 +898,10 @@ def onepager_pptx(
         f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
         f"by {generator}"
     )
-    payload, settings = _record(st, "timeline", generator)
+    recorded = _record(st, "timeline", generator)
+    if isinstance(recorded, str):
+        return recorded
+    payload, settings = recorded
     return Download(
         render_onepager_pptx(
             lay,
@@ -874,7 +935,10 @@ def onepager_pdf(
         f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
         f"by {generator}"
     )
-    payload, _settings = _record(st, "timeline", generator)
+    recorded = _record(st, "timeline", generator)
+    if isinstance(recorded, str):
+        return recorded
+    payload, _settings = recorded
     return Download(
         render_onepager_pdf(
             lay, marking=marking, source=source, product=generator, payload=payload
@@ -904,7 +968,10 @@ def compare_pptx(
         f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
         f"moves in calendar days · generated {made.isoformat()} by {generator}"
     )
-    payload, settings = _record(st, "compare", generator)
+    recorded = _record(st, "compare", generator)
+    if isinstance(recorded, str):
+        return recorded
+    payload, settings = recorded
     return Download(
         render_onepager_compare_pptx(
             lay,
@@ -939,7 +1006,10 @@ def compare_pdf(
         f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
         f"moves in calendar days · generated {made.isoformat()} by {generator}"
     )
-    payload, _settings = _record(st, "compare", generator)
+    recorded = _record(st, "compare", generator)
+    if isinstance(recorded, str):
+        return recorded
+    payload, _settings = recorded
     return Download(
         render_onepager_compare_pdf(
             lay, marking=marking, source=source, product=generator, payload=payload
@@ -1018,9 +1088,10 @@ def _with_record(
     ts: TableSet,
     window: Window | None,
     generator: str = "",
-) -> TableSet:
+) -> TableSet | str:
     """``ts`` plus the risk register's table (when one is loaded) and the record's sheets —
-    what makes the workbook a slide LODESTAR can restore (ADR-0544)."""
+    what makes the workbook a slide LODESTAR can restore (ADR-0544) — or the sentence refusing
+    the export, when a schedule's record is larger than any reader takes (G24)."""
     tables = list(ts.tables)
     register: RiskDoc | None = st.onepager_risks
     if register is not None:
@@ -1036,6 +1107,9 @@ def _with_record(
             )
     program = generator or ts.title.split(" — ", 1)[0]
     payload = build_payload(st, page, program=program, today=st.onepager_today)
+    refused = export_refusal(payload)
+    if refused:
+        return refused
     return TableSet(ts.title, (*tables, *payload_tables(payload)))
 
 

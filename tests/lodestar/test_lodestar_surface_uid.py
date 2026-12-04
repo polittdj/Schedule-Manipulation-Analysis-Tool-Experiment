@@ -662,7 +662,10 @@ def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written(
     legacy, with_ids = _list(_five(CURRENT6)), _list()
     assert sp.record_format([legacy.onepager]) == 1
     assert sp.record_format([with_ids.onepager]) == 2
-    assert sp.FORMATS == (1, 2)
+    # MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24): FORMATS was (1, 2); a schedule's
+    # record is format 4. The README sentence read above stays true and is left as it is: the
+    # README's words about format 4 are stage F's
+    assert sp.FORMATS == (1, 2, 4)
 
 
 def test_the_example_pair_is_matched_by_unique_id_and_the_studio_says_so() -> None:

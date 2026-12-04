@@ -155,7 +155,16 @@ def perform(
             history.record(label, before, st, always=True)
             return _loaded(st, page, label)
         if kind == "restore":
-            got = actions.restore_export(st, page, name, data, max_bytes=max_bytes)
+            # a schedule's slide (record format 4) is rebuilt with the ONE function that wrote
+            # its sentences, which the shared actions sit below and may not import (B4)
+            got = actions.restore_export(
+                st,
+                page,
+                name,
+                data,
+                max_bytes=max_bytes,
+                schedule_sentences=lodestar_schedule.schedule_sentences,
+            )
             if isinstance(got, str):
                 _tell(st, page, got)
                 return Outcome(None, got, "warn")

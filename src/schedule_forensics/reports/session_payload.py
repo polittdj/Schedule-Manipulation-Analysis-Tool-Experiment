@@ -26,10 +26,22 @@ What the record holds, and why each part is what it is:
 * **the settings** — the page, the operator's title (``""`` when the slide uses the file's name),
   the date window, the data date, the marking.
 
+**A list derived from a schedule** (LODESTAR 2.5, format 4: CONTRACT D4, G24, G26, G29) is
+written the same way — its rows as the document holds them — plus what no row of a sheet says:
+each drawn row's VALUES (its percent complete, its shape, its driving slack AS SHOWN and the
+selected fields' values, every one a string), the KEYS of the fields used as swimlane, include
+flag and extras (with the extras' labels), the tasks the selection left out by Unique ID and
+kind, and on Compare the pair's driving-slack state. Such a list is NEVER read back through the
+parser: its rows are a schedule's, which the parser's heuristics misread (G29), so a POSITIONAL
+reader rebuilds the document and refuses, by name, a row it cannot read. Its sentences come from
+the one function that wrote them (``web.lodestar_schedule.schedule_sentences``), which the caller
+hands in: this module is below the web layer and imports none of it.
+
 Nothing here draws or decides: :func:`build_payload` reads a session, :func:`restore_payload`
 writes one (through the parsers), and the two JSON helpers are the one wire form. Std-lib only,
 so LODESTAR carries it verbatim. The key ``"tasks"`` is NEVER written: it is the signature of the
-analysis tool's own Save format, which the repository's CUI guard sniffs for.
+analysis tool's own Save format, which the repository's CUI guard sniffs for — and an operator's
+text (a swimlane, a name, a field's label or value) is only ever a VALUE, never a key.
 """
 
 from __future__ import annotations
@@ -37,31 +49,67 @@ from __future__ import annotations
 import datetime as dt
 import io
 import json
+import math
+import re
 import zipfile
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from decimal import Decimal
 from typing import Any
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
     START_FINISH,
+    UID_HEADER_TEXT,
     OnePagerDoc,
+    OnePagerItem,
+    SlackInfo,
     item_ident,
     item_label,
     key_aliases,
+    keyed,
     parse_numbered_workbook,
 )
 from schedule_forensics.reports.onepager_links import Link, rebind
+from schedule_forensics.reports.schedule_read import LEFT_OUT_REASONS, MAX_EXTRAS, FieldMapping
+from schedule_forensics.reports.schedule_slack import NOTE_KINDS
 from schedule_forensics.reports.tableset import Cell, Table
 
 #: The record's wire formats. FORMAT 1 is LODESTAR 2.1's (ADR-0544). FORMAT 2 (ADR-0545) has the
 #: very same keys — what is new is a list whose rows carry the Unique-ID column, six cells wide,
 #: which a 2.1 program would read as rows it cannot use. So a record is written as 2 ONLY when
 #: one of its lists has that column (:func:`record_format`), and as 1 otherwise: every slide a
-#: 2.1 program could draw still opens in it. This program reads both; a later one is refused by
-#: name rather than guessed at.
+#: 2.1 program could draw still opens in it. A record holding a list derived from a schedule is
+#: :data:`SCHEDULE_FORMAT` (LODESTAR 2.5). This program reads 1, 2 and 4; any other number — 3
+#: included: nothing reserves it (the operator's ruling 9) — is refused by name rather than
+#: guessed at.
 FORMAT = 2
-FORMATS = (1, 2)
+SCHEDULE_FORMAT = 4
+FORMATS = (1, 2, 4)
+#: ``OnePagerDoc.derived`` of a list derived from a schedule (``web.lodestar_schedule.DERIVED``).
+DERIVED = "schedule"
+#: A schedule's rows: the template's six headings in row 1, six cells a row (G29).
+HEADINGS: tuple[str, ...] = tuple(UID_HEADER_TEXT.split(" · "))
+LIST_WIDTH = 6
+#: A drawn row's values (G26): its row, Unique ID, percent complete, shape, driving slack as shown
+#: and the values of at most six extra fields — eleven cells, every one a string.
+VALUES_WIDTH = 11
+VALUES_HEADERS = (
+    "Row",
+    "Unique ID",
+    "Percent complete",
+    "Shape",
+    "Driving slack (working days)",
+    *(f"Value {n}" for n in range(1, MAX_EXTRAS + 1)),
+)
+#: The kinds a driving-slack refusal is carried as (``SlackUnavailable.kind``, CONTRACT G13).
+SLACK_REFUSALS = ("unknown", "summary", "inactive", "date", "undated", "lag", "cycle", "unsolved")
+#: What the restore calls to write a schedule document's ``(problems, notes)`` from what its
+#: record carries — ``web.lodestar_schedule.schedule_sentences``, the ONE function (G35).
+ScheduleSentences = Callable[
+    [FieldMapping, tuple[tuple[int, str], ...], int],
+    tuple[tuple[str, ...], tuple[str, ...]],
+]
 #: The root key every carrier looks for.
 ROOT = "lodestar"
 #: The pages a record can describe, by the studio's API names.
@@ -75,7 +123,14 @@ LIST_SHEETS = {
     "prior": "Prior list (restore)",
     "current": "Current list (restore)",
 }
-#: A cap on what a reader will take as a record (a record of a 144-item list is ~40 KB).
+#: A schedule's drawn rows' values, one sheet per slot beside its list sheet (G26).
+SCHEDULE_SHEETS = {
+    "list": "Schedule (restore)",
+    "prior": "Prior schedule (restore)",
+    "current": "Current schedule (restore)",
+}
+#: A cap on what a reader will take as a record (a record of a 144-item list is ~40 KB) — and a
+#: schedule's record over it is refused at export (:func:`export_refusal`), never written.
 MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
 
 
@@ -107,30 +162,136 @@ def sniff_export(data: bytes) -> str:
 
 
 def record_format(docs: Sequence[OnePagerDoc | None]) -> int:
-    """The format a record of these lists is written in: :data:`FORMAT` when any of them carries
-    the Unique-ID column, else 1 — what LODESTAR 2.1 reads."""
+    """The format a record of these lists is written in: :data:`SCHEDULE_FORMAT` when any of them
+    is derived from a schedule, else :data:`FORMAT` when any carries the Unique-ID column, else 1
+    — what LODESTAR 2.1 reads."""
+    if any(d is not None and d.derived == DERIVED for d in docs):
+        return SCHEDULE_FORMAT
     return FORMAT if any(d is not None and d.uid_column for d in docs) else 1
+
+
+def _formats_read() -> str:
+    """``1, 2 and 4`` — the formats this program reads, as a sentence says them."""
+    *head, last = (str(f) for f in FORMATS)
+    return f"{', '.join(head)} and {last}" if head else last
 
 
 def check_format(rec: Mapping[str, Any]) -> None:
     """Refuse — by name — a record in a format this program does not read. EVERY carrier's
     record goes through here: the PowerPoint's and the PDF's in :func:`parse_payload`, the Excel
     workbook's in the restore (its sheets are read by :func:`payload_from_sheets`, which a list
-    slot also uses to recognise an export and so must not refuse one)."""
+    slot also uses to recognise an export and so must not refuse one).
+
+    The number is one of :data:`FORMATS` — a whole number: a sheet's "2.9" is refused here, by
+    the same sentence. And it agrees with the lists (G45 a): a record that says format 4 holds a
+    list derived from a schedule, and a list that says it was derived from one is format 4's
+    alone; a derivation this program does not know is refused too. Never repaired."""
     got = rec.get("format")
     if isinstance(got, bool) or got not in FORMATS:
         raise PayloadError(
-            f"the record is format {got!r}; this program reads formats "
-            f"{' and '.join(str(f) for f in FORMATS)}"
+            f"the record is format {got!r}; this program reads formats {_formats_read()}"
+        )
+    lists = rec.get("lists")
+    items = (
+        [(str(slot)[:20], item) for slot, item in lists.items() if isinstance(item, dict)]
+        if isinstance(lists, dict)
+        else []
+    )
+    for slot, item in items:
+        if "derived" in item and item["derived"] != DERIVED:
+            raise PayloadError(
+                f"the record's {slot} slot names a derivation this program does not know"
+            )
+    derived = [slot for slot, item in items if "derived" in item]
+    if got == SCHEDULE_FORMAT and not derived:
+        raise PayloadError(
+            "the record is format 4 but none of its lists was derived from a schedule"
+        )
+    if got != SCHEDULE_FORMAT and derived:
+        raise PayloadError(
+            f"the record is format {got!r} but its {derived[0]} slot holds a list derived from a "
+            "schedule, which only format 4 carries"
         )
 
 
 def _list_record(doc: OnePagerDoc) -> dict[str, Any]:
-    return {
+    """A list's record: its rows as the document holds them — and, for a list derived from a
+    schedule (``derived`` set: never for an Excel list, whose record keeps its four keys and its
+    bytes, B0's pins), what no row says: the fields' keys, the extras' labels, each drawn row's
+    values and the tasks left out (G24, G26). The pair's driving-slack state is the page's to add
+    (:func:`build_payload`: Compare only)."""
+    rec: dict[str, Any] = {
         "source": doc.source,
         "sheet": doc.sheet,
         "layout": doc.forced_layout,
         "rows": [[n, list(cells)] for n, cells in doc.rows],
+    }
+    if doc.derived:
+        keys = [key for key, _label in doc.extra_fields]
+        mapping = doc.mapping
+        rec["derived"] = doc.derived
+        rec["lane"] = mapping.lane if mapping is not None else ""
+        rec["include"] = mapping.include if mapping is not None else ""
+        rec["extras"] = [[key, label] for key, label in doc.extra_fields]
+        rec["values"] = [_values_row(it, keys) for it in doc.items]
+        rec["left_out"] = [[uid, kind] for uid, kind in doc.left_out]
+    return rec
+
+
+def _values_row(item: OnePagerItem, keys: Sequence[str]) -> list[str]:
+    """One drawn row's eleven cells: its row and Unique ID (the list row it belongs to), percent
+    complete, shape, driving slack AS SHOWN, then each extra field's value — ``""`` where none."""
+    shown = dict(item.extras)
+    values = [shown.get(key, "") for key in keys]
+    return [
+        str(item.row),
+        item.uid,
+        _percent_text(item.percent),
+        item.shape,
+        _days_text(item.slack_days),
+        *values,
+        *[""] * (MAX_EXTRAS - len(values)),
+    ]
+
+
+def _percent_text(percent: float | None) -> str:
+    """A percent complete as text that reads back to the same number: a whole one without its
+    ``.0`` (``0`` is ``"0"``, never dropped as falsy), any other as the shortest exact form."""
+    if percent is None:
+        return ""
+    value = float(percent)
+    return str(int(value)) if value.is_integer() else repr(value)
+
+
+def _days_text(days: Decimal | None) -> str:
+    """A driving slack as shown — working days to two decimals — and a zero is ``0.00``, never
+    ``-0.00`` (G40): in the record a value is its text, a ``Decimal`` never reaches JSON."""
+    if days is None:
+        return ""
+    return "0.00" if days == 0 else f"{days:.2f}"
+
+
+def _slack_record(info: SlackInfo | None) -> dict[str, Any]:
+    """The pair's driving-slack state as this list holds it (G23, G38, G39): the target and both
+    switches ALWAYS — so the switches survive a restore with no target set — and, WHENEVER a
+    target is set, whether or not "show driving slack" is on, the target's name on this side (its
+    name only while it is a drawn row here: G49), the day the slack is counted in, the refusal's
+    kind and the notes as (kind, count) pairs. A document that holds no state (a schedule loaded
+    before the pair took one up) has no target and both switches off."""
+    if info is None or info.target is None:
+        return {
+            "target": None,
+            "show": bool(info is not None and info.show_slack),
+            "change": bool(info is not None and info.show_change),
+        }
+    return {
+        "target": info.target,
+        "show": info.show_slack,
+        "change": info.show_change,
+        "name": info.target_name,
+        "day": info.per_day,
+        "refusal": info.refusal,
+        "notes": [[kind, count] for kind, count in info.notes],
     }
 
 
@@ -160,10 +321,11 @@ def build_payload(
     docs: list[OnePagerDoc | None]
     if compare:
         docs = [st.onepager_prior, st.onepager_current]
-        if st.onepager_prior is not None:
-            lists["prior"] = _list_record(st.onepager_prior)
-        if st.onepager_current is not None:
-            lists["current"] = _list_record(st.onepager_current)
+        for slot, doc in (("prior", st.onepager_prior), ("current", st.onepager_current)):
+            if doc is not None:
+                lists[slot] = _list_record(doc)
+                if doc.derived:
+                    lists[slot]["slack"] = _slack_record(doc.slack)
         title = st.onepager_compare_title
         window = st.onepager_compare_window
         links = st.onepager_compare_links
@@ -202,6 +364,24 @@ def payload_bytes(payload: Mapping[str, Any]) -> bytes:
     """The record as the bytes every carrier embeds — compact, sorted, UTF-8, deterministic."""
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(
         "utf-8"
+    )
+
+
+def export_refusal(payload: Mapping[str, Any], raw: bytes | None = None) -> str:
+    """``""`` when ``payload`` may leave in an export; else the sentence refusing it — a schedule's
+    record (format 4) larger than :data:`MAX_PAYLOAD_BYTES`, which every reader refuses, is never
+    written to be refused later (G24): every export of it says so instead. ``raw`` is the record's
+    bytes when the caller has them. An Excel list's record is not held to it here (its exports
+    are the released program's bytes, B0's pins)."""
+    if payload[ROOT].get("format") != SCHEDULE_FORMAT:
+        return ""
+    size = len(payload_bytes(payload) if raw is None else raw)
+    if size <= MAX_PAYLOAD_BYTES:
+        return ""
+    return (
+        f"the slide's record is {size:,} bytes, more than the "
+        f"{MAX_PAYLOAD_BYTES / (1024 * 1024):g} MB a record may carry — draw fewer tasks or fewer "
+        "extra fields to export it"
     )
 
 
@@ -268,6 +448,288 @@ def list_from_record(item: Mapping[str, Any]) -> OnePagerDoc:
     return parse_numbered_workbook({sheet: _numbered(item["rows"])}, source, forced)
 
 
+# ── a schedule's list back, by position (format 4: G29) ───────────────────────────────────────
+
+_UID = re.compile(r"0|[1-9][0-9]*")
+#: A whole number as a sheet's text may give it — bounded, so no cell can ask for a huge integer.
+_INT = re.compile(r"0|[1-9][0-9]{0,17}")
+_ISO = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_DAYS = re.compile(r"-?(?:0|[1-9][0-9]*)\.[0-9]{2}")
+_NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?")
+_SHAPES = ("", "task", "milestone")
+
+
+def schedule_from_record(
+    item: Mapping[str, Any],
+    slot: str,
+    page: str,
+    sentences: ScheduleSentences | None,
+) -> OnePagerDoc:
+    """A list derived from a schedule, rebuilt from its record (format 4) — never through the
+    sheet parser and its heuristics (no header, layout, Unique-ID-majority, placeholder or
+    date-name test, no trimming, no date swap: G29), so what the derivation wrote is what comes
+    back. The rows are read by POSITION (:func:`_positional`); each drawn row's values, the
+    fields' keys and labels, the tasks left out and the pair's driving-slack state are laid over
+    them; the sentences are ``sentences``' (the ONE function that wrote them, G35). What the
+    record cannot say — the schedule itself and its digest — stays empty: changing the fields or
+    the target needs the file again (G10). A record no export writes is refused by name."""
+    if item.get("derived") != DERIVED:
+        raise PayloadError(
+            f"the record's {slot} slot names a derivation this program does not know"
+        )
+    if sentences is None:
+        raise PayloadError(
+            "the record holds a list derived from a schedule, which this page cannot restore"
+        )
+    where = f"the record's {slot} schedule"
+    rows, base = _positional(item.get("rows"), slot)
+    lane, include = item.get("lane"), item.get("include")
+    if not isinstance(lane, str) or not isinstance(include, str):
+        raise PayloadError(f"{where} names no swimlane field or include flag")
+    extras = _extras_of(item.get("extras"), where)
+    drawn = {it.uid for it in base}
+    left_out = _left_out_of(item.get("left_out"), where, drawn)
+    state = _state_of(item, slot, page, drawn)
+    values = _values_of(item.get("values"), slot, base, extras, state)
+    items: list[OnePagerItem] = []
+    for it in base:
+        percent, shape, shown, days = values[it.row]
+        items.append(replace(it, percent=percent, shape=shape, extras=shown, slack_days=days))
+    mapping = FieldMapping(lane, include, tuple(key for key, _label in extras))
+    problems, notes = sentences(mapping, left_out, len(items))
+    layout = item.get("layout")
+    return OnePagerDoc(
+        str(item.get("source") or "list.xlsx")[:120],
+        str(item.get("sheet") or "Sheet1"),
+        tuple(keyed(items)),
+        tuple(problems),
+        tuple(notes),
+        layout=START_FINISH,
+        status_column="",
+        rows=rows,
+        forced_layout=layout if layout in (START_FINISH, DATE_STATUS) else None,
+        uid_column="B",
+        derived=DERIVED,
+        extra_fields=extras,
+        left_out=left_out,
+        mapping=mapping,
+        slack=state,
+    )
+
+
+def _positional(
+    rows: object, slot: str
+) -> tuple[tuple[tuple[int, tuple[str, ...]], ...], tuple[OnePagerItem, ...]]:
+    """A schedule's rows, by position: numbered 1 to N, row 1 the six headings, then each drawn
+    row's swimlane, Unique ID, name, stored start and finish (``yyyy-mm-dd``: a reader of another
+    form, or of Python 3.11's wider ISO, would read a date the derivation never wrote) and a blank
+    F. A row is PADDED to six cells — a sheet drops a trailing blank, so F comes back five cells
+    wide (G44) — and a longer one is refused. Nothing is trimmed, swapped or guessed: the rows
+    as they are, and the items they are (``key`` set later, the same rule a live document's
+    took)."""
+    where = f"the record's {slot} schedule"
+    if not isinstance(rows, list) or not all(
+        isinstance(row, list)
+        and len(row) == 2
+        and isinstance(row[0], int)
+        and isinstance(row[1], list)
+        and all(isinstance(c, str) for c in row[1])
+        for row in rows
+    ):
+        raise PayloadError(f"{where} rows are not rows")
+    if not rows or [n for n, _c in rows] != list(range(1, len(rows) + 1)):
+        raise PayloadError(f"{where} rows are not numbered 1 to {max(len(rows), 1)}")
+    padded: list[tuple[int, tuple[str, ...]]] = []
+    for n, cells in rows:
+        if len(cells) > LIST_WIDTH:
+            raise PayloadError(f"row {n} of {where} is wider than six cells")
+        padded.append((n, tuple([*cells, *[""] * (LIST_WIDTH - len(cells))])))
+    if padded[0][1] != HEADINGS:
+        raise PayloadError(f"{where} does not start with the six headings")
+    items: list[OnePagerItem] = []
+    for n, (lane, uid, name, start, finish, column_f) in padded[1:]:
+        if not _UID.fullmatch(uid):
+            raise PayloadError(f"row {n} of {where} carries no Unique ID")
+        begins, ends = _iso(start), _iso(finish)
+        if begins is None or ends is None:
+            raise PayloadError(f"row {n} of {where} carries a date that is not yyyy-mm-dd")
+        if ends < begins:
+            raise PayloadError(f"row {n} of {where} finishes before it starts")
+        if column_f:
+            raise PayloadError(f"row {n} of {where} carries a value in column F")
+        items.append(OnePagerItem(lane, name, begins, ends, n, None, "", uid))
+    return tuple(padded), tuple(items)
+
+
+def _iso(text: str) -> dt.date | None:
+    if not _ISO.fullmatch(text):
+        return None
+    try:
+        return dt.date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def _extras_of(value: object, where: str) -> tuple[tuple[str, str], ...]:
+    if not isinstance(value, list) or not all(
+        isinstance(pair, list)
+        and len(pair) == 2
+        and all(isinstance(x, str) for x in pair)
+        and pair[0]
+        for pair in value
+    ):
+        raise PayloadError(f"{where} names an extra field that is not a key and a label")
+    if len(value) > MAX_EXTRAS:
+        raise PayloadError(f"{where} names more than six extra fields")
+    keys = [key for key, _label in value]
+    if len(set(keys)) != len(keys):
+        raise PayloadError(f"{where} names an extra field twice")
+    return tuple((key, label) for key, label in value)
+
+
+def _left_out_of(value: object, where: str, drawn: set[str]) -> tuple[tuple[int, str], ...]:
+    """The tasks the selection left out, by Unique ID and kind — one per task and reason (G35,
+    G45 c); never a task the slide draws."""
+    if not isinstance(value, list):
+        raise PayloadError(f"{where} lists no left-out tasks")
+    out: list[tuple[int, str]] = []
+    for entry in value:
+        if not (
+            isinstance(entry, list)
+            and len(entry) == 2
+            and isinstance(entry[0], int)
+            and not isinstance(entry[0], bool)
+            and entry[0] >= 0
+            and isinstance(entry[1], str)
+            and entry[1] in LEFT_OUT_REASONS
+        ):
+            raise PayloadError(
+                f"{where} lists a left-out task that is not a Unique ID and a reason"
+            )
+        if str(entry[0]) in drawn:
+            raise PayloadError(f"{where} lists a drawn task as left out")
+        out.append((entry[0], entry[1]))
+    return tuple(out)
+
+
+def _state_of(item: Mapping[str, Any], slot: str, page: str, drawn: set[str]) -> SlackInfo | None:
+    """The pair's driving-slack state as this list carries it (G23): a Compare schedule's always
+    — the target and both switches, and with a target its name (only for a target this side
+    draws: G49), its day, its refusal's kind and its (kind, count) notes; with no target, the
+    switches alone — and a Timeline list's never."""
+    if page != "compare":
+        if "slack" in item:
+            raise PayloadError("a Timeline list carries no driving-slack state")
+        return None
+    if "slack" not in item:
+        raise PayloadError(f"the record's {slot} schedule carries no driving-slack state")
+    state = item["slack"]
+    bad = PayloadError(f"the record's {slot} driving-slack state is not one")
+    if not isinstance(state, dict):
+        raise bad
+    target, show, change = state.get("target"), state.get("show"), state.get("change")
+    if not isinstance(show, bool) or not isinstance(change, bool):
+        raise bad
+    if target is None:
+        if set(state) != {"target", "show", "change"}:
+            raise bad
+        return SlackInfo(None, show, change, "", 0, "", ())
+    full = {"target", "show", "change", "name", "day", "refusal", "notes"}
+    if isinstance(target, bool) or not isinstance(target, int) or target < 0 or set(state) != full:
+        raise bad
+    name, day, refusal, notes = state["name"], state["day"], state["refusal"], state["notes"]
+    if (
+        not isinstance(name, str)
+        or isinstance(day, bool)
+        or not isinstance(day, int)
+        or day < 1
+        or not isinstance(refusal, str)
+        or (refusal and refusal not in SLACK_REFUSALS)
+        or not isinstance(notes, list)
+        or not all(
+            isinstance(note, list)
+            and len(note) == 2
+            and isinstance(note[0], str)
+            and note[0] in NOTE_KINDS
+            and isinstance(note[1], int)
+            and not isinstance(note[1], bool)
+            and note[1] >= 1
+            for note in notes
+        )
+        or (refusal and notes)
+    ):
+        raise bad
+    if name and str(target) not in drawn:
+        raise PayloadError(
+            f"the record's {slot} driving-slack state names a target the slide does not draw"
+        )
+    return SlackInfo(target, show, change, name, day, refusal, tuple((k, c) for k, c in notes))
+
+
+def _values_of(
+    value: object,
+    slot: str,
+    base: Sequence[OnePagerItem],
+    extras: Sequence[tuple[str, str]],
+    state: SlackInfo | None,
+) -> dict[int, tuple[float | None, str, tuple[tuple[str, str], ...], Decimal | None]]:
+    """Each drawn row's values, by its row — eleven cells, PADDED (a sheet drops trailing blanks)
+    and a longer row refused; one per drawn row, naming that row's Unique ID (G26)."""
+    where = f"the record's {slot} schedule"
+    if not isinstance(value, list) or not all(
+        isinstance(cells, list) and all(isinstance(c, str) for c in cells) for cells in value
+    ):
+        raise PayloadError(f"the values of {where} are not rows")
+    rows = {it.row: it for it in base}
+    got: dict[int, tuple[float | None, str, tuple[tuple[str, str], ...], Decimal | None]] = {}
+    for raw in value:
+        cells = [str(c) for c in raw]
+        if len(cells) > VALUES_WIDTH:
+            raise PayloadError(f"a values row of {where} is wider than eleven cells")
+        row_text, uid, percent_text, shape, days_text, *shown = [
+            *cells,
+            *[""] * (VALUES_WIDTH - len(cells)),
+        ]
+        row = int(row_text) if _INT.fullmatch(row_text) else None
+        if row is None or row not in rows:
+            raise PayloadError(f"a values row of {where} names no row of its list")
+        if row in got:
+            raise PayloadError(f"row {row} of {where} has two values rows")
+        said = f"the values of row {row} of {where}"
+        if uid != rows[row].uid:
+            raise PayloadError(f"{said} carry another Unique ID than the row")
+        percent: float | None = None
+        if percent_text:
+            percent = float(percent_text) if _NUMBER.fullmatch(percent_text) else math.nan
+            if not math.isfinite(percent):
+                raise PayloadError(f"{said} carry a percent complete that is not a number")
+        if shape not in _SHAPES:
+            raise PayloadError(f"{said} carry a shape that is neither task nor milestone")
+        days: Decimal | None = None
+        if days_text:
+            if state is None or state.target is None:
+                raise PayloadError(
+                    f"{said} carry a driving slack, but the {slot} schedule has no target"
+                )
+            if state.refusal:
+                raise PayloadError(
+                    f"{said} carry a driving slack, but the {slot} schedule's target is refused"
+                )
+            if days_text == "-0.00":
+                raise PayloadError(f"{said} carry a driving slack of -0.00, where zero is 0.00")
+            if not _DAYS.fullmatch(days_text):
+                raise PayloadError(f"{said} carry a driving slack that is not a two-decimal number")
+            days = Decimal(days_text)
+        if any(shown[len(extras) :]):
+            raise PayloadError(f"{said} carry a value with no field")
+        pairs = tuple((key, text) for (key, _label), text in zip(extras, shown, strict=False))
+        got[row] = (percent, shape, pairs, days)
+    for it in base:
+        if it.row not in got:
+            raise PayloadError(f"row {it.row} of {where} has no values row")
+    return got
+
+
 def links_from_record(
     records: Sequence[Mapping[str, Any]],
     idents: Mapping[str, tuple[str, ...]],
@@ -329,6 +791,8 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
         settings.append((f"{slot} source", item["source"]))
         settings.append((f"{slot} sheet", item["sheet"]))
         settings.append((f"{slot} layout", item["layout"] or ""))
+        if item.get("derived"):
+            settings.extend(_schedule_settings(slot, item))
     risks = rec.get("risks")
     if risks:
         settings.append(("risks source", risks["source"]))
@@ -336,6 +800,9 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
     tables = [Table(SETTINGS_SHEET, ("Setting", "Value"), tuple(settings))]
     for slot, item in rec["lists"].items():
         tables.append(_rows_table(LIST_SHEETS[slot], item["rows"]))
+        if item.get("derived"):
+            values = tuple(tuple(row) for row in item["values"])
+            tables.append(Table(SCHEDULE_SHEETS[slot], VALUES_HEADERS, values))
     links = rec.get("links") or []
     tables.append(
         Table(
@@ -374,6 +841,39 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
     return tables
 
 
+#: How a switch reads in the settings sheet, and back.
+_SWITCH = {True: "on", False: "off"}
+
+
+def _schedule_settings(slot: str, item: Mapping[str, Any]) -> list[tuple[Cell, ...]]:
+    """A schedule's list in the settings sheet, in the ``"{slot} source"`` form: each row under a
+    label of its OWN — the sheet is read back into a dictionary by label, where the last of equal
+    labels wins — numbered where a slot has several (G26, G44). Every value is text."""
+    rows: list[tuple[Cell, ...]] = [
+        (f"{slot} derived", item["derived"]),
+        (f"{slot} lane", item["lane"]),
+        (f"{slot} include", item["include"]),
+    ]
+    for n, (key, label) in enumerate(item["extras"], start=1):
+        rows.append((f"{slot} extra {n} key", key))
+        rows.append((f"{slot} extra {n} label", label))
+    for n, (uid, kind) in enumerate(item["left_out"], start=1):
+        rows.append((f"{slot} left out {n}", f"{uid} {kind}"))
+    state = item.get("slack")
+    if state is not None:
+        target = state["target"]
+        rows.append((f"{slot} slack target", "" if target is None else str(target)))
+        rows.append((f"{slot} slack show", _SWITCH[bool(state["show"])]))
+        rows.append((f"{slot} slack change", _SWITCH[bool(state["change"])]))
+        if target is not None:
+            rows.append((f"{slot} slack name", state["name"]))
+            rows.append((f"{slot} slack day", str(state["day"])))
+            rows.append((f"{slot} slack refusal", state["refusal"]))
+            for n, (kind, count) in enumerate(state["notes"], start=1):
+                rows.append((f"{slot} slack note {n}", f"{kind} {count}"))
+    return rows
+
+
 def _four(ident: object) -> tuple[Cell, Cell, Cell, Cell]:
     parts = [str(x) for x in ident] if isinstance(ident, list) else []
     parts = [*parts, "", "", "", ""][:4]
@@ -403,7 +903,14 @@ def payload_from_sheets(
     sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]],
 ) -> dict[str, Any]:
     """The record back out of an export workbook's sheets (``read_xlsx_numbered``'s shape), or
-    :class:`PayloadError` when the workbook carries no settings sheet (a plain list, then)."""
+    :class:`PayloadError` when the workbook carries no settings sheet (a plain list, then).
+
+    TOLERANT: a list slot recognises an export by this (it reads only two columns), so it refuses
+    nothing a restore can refuse by name later. The format cell is read with ``float()``: no finite
+    number names no format; a whole one is an ``int`` ("4.0" is 4); any other finite one is passed
+    on as it is, for :func:`check_format` to refuse by its sentence (G45 b). A schedule's list
+    (format 4) is turned back into its record's shapes where its text is well formed and passed on
+    as text where it is not — the positional reader refuses that by name."""
     settings_rows = sheets.get(SETTINGS_SHEET)
     if settings_rows is None:
         raise PayloadError("the workbook carries no LODESTAR settings sheet")
@@ -412,9 +919,12 @@ def payload_from_sheets(
         if len(cells) >= 2 and cells[0] and cells[0] != "Setting":
             settings[cells[0]] = cells[1]
     try:
-        fmt = int(float(settings.get("format", "")))
+        number = float(settings.get("format", ""))
     except ValueError as exc:
         raise PayloadError("the settings sheet names no record format") from exc
+    if not math.isfinite(number):
+        raise PayloadError("the settings sheet names no record format")
+    fmt: int | float = int(number) if number.is_integer() else number
     page = settings.get("page", "")
     if page not in PAGES:
         raise PayloadError("the settings sheet names no page")
@@ -430,6 +940,8 @@ def payload_from_sheets(
             "layout": settings.get(f"{slot} layout") or None,
             "rows": _sheet_rows(sheets[sheet_name]),
         }
+        if settings.get(f"{slot} derived"):
+            lists[slot].update(_schedule_from_sheets(settings, sheets, slot))
     links: list[dict[str, Any]] = []
     for _n, cells in sheets.get(LINKS_SHEET, ()):
         c = list(cells) + [""] * 13
@@ -469,6 +981,107 @@ def payload_from_sheets(
     }
 
 
+def _schedule_from_sheets(
+    settings: Mapping[str, str],
+    sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]],
+    slot: str,
+) -> dict[str, Any]:
+    """A schedule's list's format-4 keys from its labelled settings rows and its values sheet
+    (:func:`_schedule_settings` wrote them), as the record holds them. Tolerant: what is not well
+    formed is passed on as the text it is (a gap in a numbered series as ``None``) and the
+    positional reader refuses it by name."""
+    keys = _labelled_series(settings, slot, "extra", " key")
+    labels = _labelled_series(settings, slot, "extra", " label")
+    extras: list[Any] = (
+        [
+            [key, label] if key is not None and label is not None else None
+            for key, label in zip(keys, labels, strict=True)
+        ]
+        if len(keys) == len(labels)
+        else [None]
+    )
+    left_out = _labelled_series(settings, slot, "left out", "")
+    out: dict[str, Any] = {
+        "derived": settings.get(f"{slot} derived", ""),
+        "lane": settings.get(f"{slot} lane", ""),
+        "include": settings.get(f"{slot} include", ""),
+        "extras": extras,
+        "left_out": [_split(entry, r"(0|[1-9][0-9]{0,17}) (\S+)", 1) for entry in left_out],
+        "values": [
+            list(cells)
+            for n, cells in _sheet_rows(sheets.get(SCHEDULE_SHEETS[slot], ()))
+            if n != 1  # row 1 is the sheet's header, never a value
+        ],
+    }
+    if any(f"{slot} slack {what}" in settings for what in ("target", "show", "change")):
+        target_text = settings.get(f"{slot} slack target", "")
+        target: Any = (
+            None
+            if target_text == ""
+            else int(target_text)
+            if _INT.fullmatch(target_text)
+            else target_text
+        )
+        state: dict[str, Any] = {
+            "target": target,
+            "show": _switch_of(settings.get(f"{slot} slack show", "")),
+            "change": _switch_of(settings.get(f"{slot} slack change", "")),
+        }
+        notes = [
+            _split(text, r"(\S+) (0|[1-9][0-9]{0,17})", 2)
+            for text in _labelled_series(settings, slot, "slack note", "")
+        ]
+        if target is not None:
+            day = settings.get(f"{slot} slack day", "")
+            state["name"] = settings.get(f"{slot} slack name", "")
+            state["day"] = int(day) if _INT.fullmatch(day) else day
+            state["refusal"] = settings.get(f"{slot} slack refusal", "")
+            state["notes"] = notes
+        else:
+            # rows the writer never writes for a slot with no target: passed on to be refused
+            for key in ("name", "day", "refusal"):
+                if f"{slot} slack {key}" in settings:
+                    state[key] = settings[f"{slot} slack {key}"]
+            if notes:
+                state["notes"] = notes
+        out["slack"] = state
+    return out
+
+
+def _labelled_series(
+    settings: Mapping[str, str], slot: str, what: str, tail: str
+) -> list[str | None]:
+    """The values under ``"{slot} {what} 1{tail}"``, ``… 2{tail}``, … in order. A series that is
+    not 1 to N — a row deleted, or a number made up — gives a ``None`` for the reader to refuse."""
+    pattern = re.compile(
+        rf"{re.escape(slot)} {re.escape(what)} ([1-9][0-9]{{0,5}}){re.escape(tail)}"
+    )
+    found: dict[int, str] = {}
+    for label, value in settings.items():
+        matched = pattern.fullmatch(label)
+        if matched:
+            found[int(matched.group(1))] = value
+    if set(found) != set(range(1, len(found) + 1)):
+        return [None]
+    return [found[n] for n in range(1, len(found) + 1)]
+
+
+def _split(text: str | None, pattern: str, number_at: int) -> Any:
+    """``"809 lane"`` → ``[809, "lane"]`` (``number_at`` the group holding the number); anything
+    else is passed on as it is."""
+    matched = re.fullmatch(pattern, text) if text is not None else None
+    if not matched:
+        return text
+    parts: list[Any] = [matched.group(1), matched.group(2)]
+    parts[number_at - 1] = int(parts[number_at - 1])
+    return parts
+
+
+def _switch_of(text: str) -> Any:
+    """``"on"`` / ``"off"`` → ``True`` / ``False``; anything else is passed on as it is."""
+    return {"on": True, "off": False}.get(text, text)
+
+
 def _sheet_rows(numbered: Sequence[tuple[int, Sequence[str]]]) -> list[list[Any]]:
     """A restore sheet's rows back to ``(row number, cells)`` — a row the writer left blank is
     dropped (the parser's own reading leaves a blank row out too), trailing blanks trimmed."""
@@ -494,15 +1107,37 @@ class Restored:
     counts: dict[str, int]
 
 
-def restore_payload(st: Any, payload: Mapping[str, Any], *, risks_reader: Any = None) -> Restored:
+def restore_payload(
+    st: Any,
+    payload: Mapping[str, Any],
+    *,
+    risks_reader: Any = None,
+    schedule_sentences: ScheduleSentences | None = None,
+) -> Restored:
     """Put the record's slide on session ``st`` — the lists through the parser, the settings as
     they were, the links re-bound, the risk register through ``risks_reader(sheets, source)``
-    when the record carries one (``None``: the register is left as it is). The caller logs the
-    step and clears the one-shot messages; this only writes the state."""
+    when the record carries one (``None``: the register is left as it is). A list derived from a
+    schedule is rebuilt by the positional reader instead (:func:`schedule_from_record`), its
+    sentences by ``schedule_sentences`` — :class:`PayloadError` when the caller hands none, or
+    when the record is one no export writes. Every list is read before the session is touched, so
+    a refusal leaves it as it was. The caller logs the step and clears the one-shot messages; this
+    only writes the state."""
     rec = payload[ROOT]
     page = str(rec["page"])
     compare = page == "compare"
-    lists = {slot: list_from_record(item) for slot, item in rec["lists"].items()}
+    lists = {
+        slot: schedule_from_record(item, str(slot), page, schedule_sentences)
+        if item.get("derived")
+        else list_from_record(item)
+        for slot, item in rec["lists"].items()
+    }
+    states = {
+        (d.slack.target, d.slack.show_slack, d.slack.show_change)
+        for d in lists.values()
+        if d.slack is not None
+    }
+    if len(states) > 1:
+        raise PayloadError("the record's two copies of the driving-slack state differ")
     counts = {"items": 0, "links": 0, "risks": 0, "not_drawn": 0}
     window = _window(rec.get("window"))
     title = str(rec.get("title") or "")[:120]
