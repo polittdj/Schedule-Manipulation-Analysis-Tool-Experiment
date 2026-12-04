@@ -97,6 +97,25 @@ leave task 0 out; G35's duration extras — keep 2 decimals."
 14. **G35's duration extras:** "keep 2 decimals" — the veto is not exercised: a duration extra shows stage A's
     `display()` at two decimals where the product shows one (the exception STAGE-RULES.md names stands).
 
+## The operator's rulings of 2026-12-04 on the asks of 2026-12-04 (answers to the lead's questions, verbatim; session 6, ~17:30Z)
+
+Asked by the lead as four questions with options; the option each answer chose is quoted verbatim.
+
+15. **Options a file cannot support** — asked: "When the loaded files can't support an option (for example, an Excel list has
+    no driving-slack data, but a .mpp does), what should LODESTAR's screen do with that option?" — answered: "Hide it + one
+    plain line (Recommended)": the option disappears, and one short line says what loading a .mpp would add. This replaces
+    stage C's planned DISABLED states (D5) for options a file type cannot execute.
+16. **The delta basis** — asked: "Your new 'delta' (for example Baseline Finish versus the current Finish). Which version do
+    you want in 2.5.0?" — answered: "MS Project's way (Recommended)": the analyst picks a date field of the same schedule
+    (like Baseline Finish); LODESTAR shows Finish minus it in working days, exactly like MS Project's own 'Finish Variance',
+    in the tables and every export. In 2.5.0.
+17. **Driving slack** — asked whether the plan (how far each task can slip before it pushes the target task to the right,
+    computed from the .mpp's links and calendar to 2 decimals, matching POLARIS's engine, the reason shown where it cannot be
+    exact) is what the operator means — answered: "Yes, that's it (Recommended)". The edge cases (finished tasks, constraints,
+    lags, different calendars, summary links) are to be checked by test and listed for the operator.
+18. **Release plan** — asked when dragging bars up and down and adding tasks or milestones by hand should come — answered:
+    "LODESTAR 2.6, right after (Recommended)": 2.5.0 ships without them; 2.6 is their own unit and design.
+
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
 - **G1** dates-at-the-bar applies to BOTH slides and to BARS only: a milestone keeps `Name (m/d/yy)` (F2 and
