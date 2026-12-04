@@ -3,6 +3,32 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
+## Session 5 — START HERE (written 2026-12-04 04:05Z; the operator: "I want to focus on developing 2.5.0 as quickly as possible")
+
+**Testimony — check it against the API and the tree before acting on it.** Session 4 ended at the operator's word; nothing was left running.
+
+**Where things stand (each read from the API or the tree at 04:00Z).**
+- **#744 is MERGED** (2026-12-04 03:51:43Z, by the operator): `main` is `bb33bd23` (parent `2fe49955`), byte-for-byte the tree of the third unfinished snapshot `2067c991`. LODESTAR **2.4.0**, product **v1.0.307** and **ADR-0555** are on `main`. CI on `2067c991` was all green (eleven checks); CI on `bb33bd23` was still running at 04:00Z — read it.
+- The operator holds the 2.4.0 archive (a zip of `lodestar/LODESTAR.pyz` and its three launchers, sent 02:14Z; the archive is `main`'s, 1,275,244 bytes, SHA-256 `5dd622ebfe7ed47545b89ae8db090ded04a1f6597c9bb916f0a987ccc81ff95f`). No defect reported by 04:05Z. If one is reported, it outranks everything below.
+- **#738** (`claude/nice-fermi-vwsjau`): 43 commits ahead of `main` and 2 behind before this section's own commit. `git merge-tree --write-tree --name-only HEAD origin/main` at 04:00Z named ONE conflict: `lodestar/LODESTAR.pyz` (binary). `docs/STATE/LESSONS-LEARNED.md` merged by itself.
+- The old branch `claude/zealous-hamilton-4ldkzt` is gone on GitHub (deleted at merge). Nothing unpushed was on it.
+
+**Do, in this order (the operator's priority is 2.5.0).**
+1. The kickoff's set-up lines. Then `git merge origin/main` on `claude/nice-fermi-vwsjau` — a merge commit, never a rebase. The archive conflict is resolved by REBUILDING after the sources are merged (`python tools/lodestar/build_lodestar.py`, then `--check`), never by picking a side. Before the first edit, attack the plan (QC-3): which side's `VERSION`, README and section 12c / 7c text wins where both branches changed them (`main`'s is the released 2.4.0 text), and what `main`'s rebuilt wheel and nine installers mean for #738's expected-red lockstep.
+2. Step 3 of session 3's FINAL list (further down this file): #738 is retitled as the native-.mpp unit, **LODESTAR 2.5.0**; every "format 3" reservation goes; stage A's "LODESTAR 2.4" registration comments become 2.5; ADR-0554's README sentence is carried.
+3. Step 4: the bridge's R10 fix — a relative `LODESTAR_MPXJ` / `SF_MPXJ_HOME` pin whose working folder is gone is refused by name, red first.
+4. Stage B from G23–G37 v2 as amended by rulings 6–11 (CONTRACT.md).
+5. **The record of #744 — owed, documents only, and it must not hold up steps 1–4.** `main`'s `docs/STATE/HANDOFF.md` (injected into every session at start), `SESSION-LOG.md`, `LESSONS-LEARNED.md`, `NEXT-SESSION-PROMPT.md`, ADR-0555, `docs/USER-GUIDE.md`, `docs/DESIGN-SYSTEM.md` and `lodestar/README.md` are the writers' text BEFORE their audits. Three markers stand where the gate's result belongs (`@@GATE@@`, `@@LOG-GATE@@`, `@@ADR-GATE@@`), some sentences call the audits and the gate finished, and they count two snapshots where there were three. Everything needed is in `wip/notes/closeout-744/` beside this file: the two audits' 34 findings (3 wrong, 4 unsupported, 18 imprecise, 9 nits; all wording, none under `src/`); the independent verdicts on the numbers auditor's 16 (10 confirmed, 3 partial, **3 REFUTED — N07, N08, N09: do not apply those**); the prose auditor's 18 were NOT finished being re-derived (partial notes only) — re-derive each before applying it, F07 above all (it claims a new measurement); the cross-version probe (2.2.2 against 2.4.0); and the workflow script that was stopped, whose LEAD FACTS L1–L9 are the events the documents must be brought up to. Shape: a fresh branch from `main`, documents only, no new ADR number, no version bump, no rebuild; fill the three markers with a gate that really ran (or say plainly that it did not and that CI's eleven checks on `2067c991` are the evidence); a draft pull request. Run it as a background workflow in its own worktree while steps 1–4 go on, and tell the operator when it is ready.
+
+**What this session learned the hard way (act on these).**
+- **The operator merges as soon as CI is green — a title saying work in progress and a description saying do not merge did not stop it.** Every push to a branch with an open pull request must leave documents that are true if merged that minute. Unfinished state documents stay off the branch until they are finished. (#738 is safe only while its lockstep check is red by design; that ends at its close-out.)
+- After that merge `origin/main` holds the dates work. Anything that used `origin/main` as the OLD 2.2.2 program — the pristine `src` for the dates tests' red control above all — must name `2fe49955` instead.
+- Read the clock in the command that writes a time. The lead estimated twice and ran 12 to 30 minutes fast both times.
+- A probe that searches the served HTML for something the browser draws sees nothing on both sides of a comparison: the date runs are drawn by `lodestar_slide.js`. See the red control DIFFER before reading the green.
+- This session's context wall was MEASURED at 360,869 tokens with about 155 thousand of fixed preamble after each compaction — roughly 200 thousand of working room. A workflow's result, a long plan or an image costs thousands; delegate reading and keep the lead's own notes on disk.
+- A container restart kills agents. Sequence them in a workflow script and hand over by file; a stopped workflow resumes only in the same session.
+
+
 ## Session 4 (2026-12-03, from ~21:30Z) — the dates are split out as draft pull request #744; where it differs from the sections below, THIS wins
 
 **Testimony — check it against the API and the tree before acting on it.**
