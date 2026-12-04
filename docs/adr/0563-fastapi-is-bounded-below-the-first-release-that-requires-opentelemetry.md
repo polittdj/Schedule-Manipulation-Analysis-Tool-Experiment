@@ -52,10 +52,12 @@ guard walk the resolved closure (its own pull request)" — and nothing was boun
    0.142.0. The repo's existing bounds tests constrain the line from the other side (a ceiling below the known-good pin
    0.141.1 fails `test_known_good_pins_satisfy_the_declared_ranges`; no ceiling fails the unbounded-set equality) but
    would have passed `<1` again; this one does not.
-3. **Two comments corrected, no code.** `pyproject.toml`'s `filterwarnings` note said `fastapi<1` "gates the starlette
+3. **Three comments corrected, no code.** `pyproject.toml`'s `filterwarnings` note said `fastapi<1` "gates the starlette
    that carries the fallback" — false, measured: fastapi 0.141.1 declares `starlette>=0.46.0` with no ceiling and the
    fresh install took starlette 1.10.0, the newest. `tests/ai/test_txlog_law1.py`'s note of the closure ADR-0547
-   measured now says the ceiling took `opentelemetry-api` out of it.
+   measured now says the ceiling took `opentelemetry-api` out of it. `constraints/known-good.txt`'s note still said
+   that bounding fastapi bounds starlette; it was corrected after the independent review, in the commit that followed
+   the first push.
 4. **v1.0.313; the wheel and the nine installers rebuilt.** The installers `pip install --force-reinstall` the embedded
    wheel, so they resolve dependencies at install time from the wheel's `Requires-Dist` — the bound reaches an operator
    only through a rebuilt installer.
@@ -94,7 +96,7 @@ One premise of the inherited comments fell (decision 3): bounding fastapi was be
   vulnerabilities found".
 - **Suites** — recorded in the handoff and the session log: with its counts for the fresh bounded `.[dev]` venv
   (fastapi 0.141.1, no `opentelemetry*`); the run in this container's development environment was still going at the
-  first push and is NOT measured. The whole suite on `e7fa023d` was then run once, in a fresh `.[dev]` venv, by the
+  first push: its figure is in the pull request's description only. The whole suite on `e7fa023d` was then run once, in a fresh `.[dev]` venv, by the
   merge coordinator's session: the handoff carries its line.
 
 ## Deliberately NOT done
@@ -109,7 +111,7 @@ One premise of the inherited comments fell (decision 3): bounding fastapi was be
   installers should do it is the operator's ruling.
 - **No starlette bound.** Nothing under `src/` imports starlette; the httpx→httpx2 transition it carries is a
   TestClient (test-only) risk; starlette 1.10.0 serves and tests green under fastapi 0.141.1.
-- **No constraints change.** `constraints/floor.txt` still pins `fastapi==0.110.2` (the floor did not move);
+- **No constraint's value changes** (one comment in `known-good.txt` does: decision 3). `constraints/floor.txt` still pins `fastapi==0.110.2` (the floor did not move);
   `constraints/known-good.txt`'s `fastapi==0.141.1` sits inside the new range; it is not re-captured.
 - **No pin or exclusion of `opentelemetry-api`** — declaring it in any form would put a forbidden distribution's name
   into the shipped metadata.
@@ -119,7 +121,8 @@ One premise of the inherited comments fell (decision 3): bounding fastapi was be
 - A fresh install serving requests on Windows or macOS. The `windows` smoke job imports and never serves; the
   mechanism is pure Python and platform-independent, so the same 500 is expected there — not measured.
 - Python 3.12 and 3.14 fresh installs: 3.11.18 (the scratch venvs) and 3.13.18 (the real installer's venv) were
-  measured; the others were not.
+  measured by the builder; the others were not. The independent review then installed the embedded wheel on 3.11,
+  3.12, 3.13 and 3.14: fastapi 0.141.1, no `opentelemetry*`, pages 200.
 - Whether opentelemetry or fastapi ships a fix. The ceiling does not depend on one: it exists for Law 1.
 
 ## Consequences

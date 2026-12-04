@@ -6,7 +6,7 @@
 > 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; the previous section (now the archive's top, verbatim)
 > carries ADR-0556's open items.
 
-STATUS (current) — branch `claude/hotfix-fastapi-otel-bound`, a draft pull request found by its branch name; the
+STATUS (current) — branch `claude/hotfix-fastapi-otel-bound`, pull request #754 (a draft until 2026-12-04 19:45:44Z, marked ready then), found by its branch name; the
 merge coordinator (session A173) squash-merges it after CI is green, at the operator's standing request. Highest ADR
 on disk **ADR-0563** (this branch's). Version **1.0.313** (`main` is 1.0.312; after this merges #748 takes 1.0.314,
 #751 1.0.315 and #753 1.0.316). LODESTAR **2.4.0**, untouched (no file under `src/` changed; `build_lodestar.py
@@ -20,19 +20,22 @@ by the merge coordinator (session A172, the same standing request) at 17:38:05Z 
 `748d5cbd`'s. `main`'s installer-smoke #891 (run 47389112603) for `34fdf5a4`: **FAILURE** — the `linux` job's
 end-to-end leg got HTTP 500 thirty times, then `static asset: HTTP 500`, exit 22; the `windows` job was green (it
 installs and imports, never serves). That red is this hotfix's reason. `main`'s CI #2136 (run 47389113724) for
-`34fdf5a4`: IN PROGRESS at this writing (read 18:24Z): `cui-guard`, `floor` (at the declared floors: fastapi 0.110.2, no `opentelemetry*`) and the three `lodestar` Python 3.10 jobs green; `test (3.11)`, `test (3.13)` and `browser` still running — the next work commit owes its conclusion. Open at this writing: #738 (WIP, LODESTAR 2.5.0), #748 (ADR-0558, v1.0.310), #750 (ADR-0556
+`34fdf5a4`: IN PROGRESS at this writing (read 18:24Z): `cui-guard`, `floor` (at the declared floors: fastapi 0.110.2, no `opentelemetry*`) and the three `lodestar` Python 3.10 jobs green; `test (3.11)`, `test (3.13)` and `browser` still running then; the run concluded **failure** at 18:30:38Z (read again through the API, 2026-12-04 20:04Z). Open at this writing: #738 (WIP, LODESTAR 2.5.0), #748 (ADR-0558, v1.0.310), #750 (ADR-0556
 on Windows, now based on `main`), #751 (ADR-0562, v1.0.314), #752 (ADR-0560), #753 (ADR-0561, v1.0.315) — each
-inherits this red until it merges `main` after this lands.
+inherits this red until it merges `main` after this lands. (#748's head has since moved — to `e3e940f5`, whose CI run was created at 18:48:35Z — and now
+declares 1.0.313 as well: it takes 1.0.314 once this lands.)
 
-## What landed (ADR-0563; `pyproject.toml`, one test, two comments, the wheel and the nine installers)
+## What landed (ADR-0563; `pyproject.toml`, one test, three comments, the wheel and the nine installers)
 
 - **`"fastapi>=0.110.2,<0.142"`** — the Law-1 floor kept, the ceiling moved from `<1`, with a comment saying why and
   that raising it is a Law-1 decision. `opentelemetry` is declared NOWHERE (no dependency, pin or exclusion).
 - **`tests/test_dependency_bounds.py::test_fastapi_stays_below_the_first_release_that_requires_opentelemetry`** —
   fails if any declared fastapi range admits 0.142.0.
-- **Two comments corrected:** `pyproject.toml`'s `filterwarnings` note (bounding fastapi does NOT bound starlette:
+- **Three comments corrected:** `pyproject.toml`'s `filterwarnings` note (bounding fastapi does NOT bound starlette:
   0.141.1 declares `starlette>=0.46.0` with no ceiling, and the fresh install took 1.10.0, the newest);
-  `tests/ai/test_txlog_law1.py`'s note of the closure ADR-0547 measured (the ceiling took `opentelemetry-api` out).
+  `tests/ai/test_txlog_law1.py`'s note of the closure ADR-0547 measured (the ceiling took `opentelemetry-api` out);
+  and `constraints/known-good.txt`'s note, which still said that bounding fastapi bounds starlette (corrected after
+  the independent review, in the commit that followed the first push; no pin in that file moved).
 - **v1.0.313; the wheel and the nine installers rebuilt** (wheel 2,184,252 bytes, `Requires-Dist:
   fastapi<0.142,>=0.110.2`; MPXJ pin `163d1942…`, whose commit is already in the clone — its parent `66d98c33` is the
   shallow boundary, so no fetch was made; `.git/shallow` md5 unchanged).
@@ -67,13 +70,14 @@ inherits this red until it merges `main` after this lands.
   `tests/test_dependency_bounds.py` + `tests/guards/test_egress.py` + `tests/ai/test_txlog_law1.py`: 2469 passed, 360 skipped (357 `playwright not installed`, 3 by design), exit 0, in 15:54.
 - **The development environment** (fastapi 0.165.1 beside an older `opentelemetry-api`, 1.45.0, so it does not break;
   playwright present; its editable install's metadata is the main checkout's, so the metadata-reading guards there read
-  that, not this tree): the same selection: still running when this was pushed — NOT measured on this head.
+  that, not this tree): the same selection: still running when this was first pushed — its figure is in the pull request's description only.
 - **Measured after the first push, by the merge coordinator's session (A173), on `e7fa023d` — the tree before this
   documents-and-one-comment correction:** the WHOLE suite, once, in a fresh `.[dev]` venv (Python 3.13.18, fastapi
   0.141.1, starlette 1.10.0, pydantic 2.14.4, uvicorn 0.55.0, no `opentelemetry*`): "2 failed, 8344 passed, 523
   skipped, 106 xfailed, 7 warnings in 1980.76s (0:33:00)" — both failures are that container's `pdfdetach` stand-in
-  (`tests/reports/test_pdf_export.py`, two tests, red alone on `main` @ `34fdf5a4` the same way; CI installs real
-  poppler); the skips are playwright-gated, as in CI's `test` job. An independent review installed the EMBEDDED
+  (`tests/reports/test_pdf_export.py`, two tests, red alone on `main` @ `34fdf5a4` the same way; no CI workflow installs
+  poppler's tools (`poppler-utils`), and both tests skip where `pdfdetach` is not on PATH); 514 of the 523 skips are playwright-gated (a
+  `.[dev]` environment has no playwright, as in CI's `test` job). An independent review installed the EMBEDDED
   wheel into fresh environments on Python 3.11, 3.12, 3.13 and 3.14: fastapi 0.141.1, no `opentelemetry*`, `pip
   check` clean, pages 200 — and `main`'s wheel the same day: fastapi 0.165.1 + opentelemetry-api 1.46.0, every
   route 500. **An install made OVER an existing v1.0.312 environment keeps the `opentelemetry-api` already in it**
@@ -101,8 +105,8 @@ survived. **What fell:** an inherited comment's premise that bounding fastapi bo
   `constraints/floor.txt` unchanged (0.110.2 is still the floor); `constraints/known-good.txt` not re-captured (its
   0.141.1 is inside the range).
 - **UNVERIFIED:** a fresh install SERVING on Windows or macOS (the `windows` smoke job imports and never serves; the
-  mechanism is pure Python, so the same 500 is expected — not measured); Python 3.12 / 3.14 fresh installs (3.11.18 and
-  3.13.18 measured); whether opentelemetry or fastapi ships a fix (the ceiling exists for Law 1 either way).
+  mechanism is pure Python, so the same 500 is expected — not measured); Python 3.12 / 3.14 fresh installs by the builder (3.11.18 and
+  3.13.18 measured; the independent review then installed the embedded wheel on all four, above); whether opentelemetry or fastapi ships a fix (the ceiling exists for Law 1 either way).
 - **For the operator:** every installer at v1.0.312 or earlier breaks on a fresh install or a re-run today
   (`--force-reinstall` re-resolves the dependencies); the v1.0.313 installers are the fix. An install made before
   17:20Z keeps the venv it resolved.
@@ -115,9 +119,9 @@ survived. **What fell:** an inherited comment's premise that bounding fastapi bo
 
 - **`pip install <directory>` builds in-tree** (`build/`, `src/*.egg-info`, gitignored): install from a scratch copy of
   the build inputs (`git ls-files pyproject.toml README.md LICENSE src | tar`).
-- **A known Law-1 hole was held "for its own pull request" and became an outage two days later.** Ship the one-line
+- **A known Law-1 hole was held for "its own pull request" and became an outage two days later.** Ship the one-line
   containment the day it is found; defer only the redesign.
-- **"It installs and imports" is not "it serves"** — only the `linux` end-to-end leg's `curl` saw this.
+- **"It installs and imports" is not "it serves"** — of installer-smoke's legs, only the `linux` end-to-end leg's `curl` saw this.
 
 # (prior) handoffs — archived
 
