@@ -482,6 +482,25 @@ those fixed defects in earlier "closed" fixes:
   it: the MPXJ pin fetched into a scratch bare repository (blobless, depth 1) and reached through
   `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF` — the kickoff's twelfth section; `.git/shallow` unchanged.
 
+### 2026-12-04 (b) — "Done" is a claim about the whole path; attack it after it is green, before it merges; agents' patches are proven together, not apart
+
+* **The criterion named the product, the work named a function.** ADR-0557 fixed `decode_xer_bytes` and called the
+  criterion met. Four reviewers then found the criterion broken PAST the decoder — the line splitter (duration 80 h → 0),
+  the row builder (a tab shifts every column), MPXJ under a `.mpp` name (another schedule), the CUI guard (blind to wide
+  bytes). Attack a "done" at the scope the criterion names.
+* **Green is not the end of QC-1; the merge is.** #745 merged 20 minutes after green, while the review that refuted
+  eleven of its claims was running — so those claims are on `main` until the follow-up lands. A finding that refutes a
+  pushed claim is pushed as soon as it is proven.
+* **Two patches can each be right and be wrong together.** The door tests encoded the old decoder's reading of a
+  doubled mark, which the decoder patch now refuses. Integrate in a separate worktree, run the union, and settle a
+  conflict by the tests' own principle (the native name gets the `.xer` door's outcome), not by deleting either.
+* **An agent that refutes its own spec is worth more than one that obeys it.** The core agent showed the "non-empty
+  extra values" rule misses a tab in a row with an empty tail and pinned it as a strict xfail instead of shipping a
+  false "fixed"; the door agent showed MPXJ reads behind any RUN of marks, not one.
+* **Mutation harnesses lie in small ways:** `"failed" in s` is true of "xfailed"; a reversed iteration order over
+  mutually exclusive patterns is an equivalent mutant, not a surviving one. Check the baseline by words, and judge a
+  survivor before reporting it.
+
 ### 2026-12-04 — A defect's premise is a claim about the whole path, not the function; a mutation harness must prove its own baseline; fetch a pin at depth 2
 
 * **The function was wrong; the path said something else.** The brief measured `decode_xer_bytes` and concluded "a wrong

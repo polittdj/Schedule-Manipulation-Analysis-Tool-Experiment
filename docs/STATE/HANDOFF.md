@@ -1,4 +1,4 @@
-# Handoff — 2026-12-04 (b) (pull request #746 brought up to `main` @ `676ee840` (#745, ADR-0557): ADR-0556 kept, the version renumbered 1.0.308 → 1.0.312 because `main` had moved to 1.0.309, the wheel and the nine installers rebuilt from the merged tree; the `browser` check's red root-caused to a wait in its test that never waited, and fixed · the product's Java lookup looks only in folders named by an ABSOLUTE path: on POSIX the seven Windows install folders were relative names read from the working folder — a `java.exe` planted under a folder so named was found, preferred over the machine's own Java, judged the operator's own and RUN at conversion; so were a relative `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`; each is now passed over, and the operator is told which · ADR-0556 · v1.0.312)
+# Handoff — 2026-12-04 (b) (pull request #746 brought up to `main` @ `676ee840` (#745, ADR-0557) and then to `main` @ `5b907599` (#749, ADR-0559): ADR-0556 kept, the version renumbered 1.0.308 → 1.0.312 because `main` had moved to 1.0.309, and 1.0.312 held over `main`'s 1.0.311; the wheel and the nine installers rebuilt from each merged tree; the `browser` check's red root-caused to a wait in its test that never waited, and fixed · the product's Java lookup looks only in folders named by an ABSOLUTE path: on POSIX the seven Windows install folders were relative names read from the working folder — a `java.exe` planted under a folder so named was found, preferred over the machine's own Java, judged the operator's own and RUN at conversion; so were a relative `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`; each is now passed over, and the operator is told which · ADR-0556 · v1.0.312)
 
 > **A security fix to the schedule import path (the ADR-0550 / ADR-0553 lineage), beside the AUDIT-2026-09-23
 > campaign.** The finding is testimony from #738's session (flag F5 in its `NEXT-SESSION.md` at `a50eca76`),
@@ -8,25 +8,50 @@
 > carried UNCHANGED in the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`.
 
 STATUS (current) — branch `claude/friendly-franklin-gxzcls`, draft pull request #746; the OPERATOR merges. Highest
-ADR on disk **ADR-0557** (`main`'s, #745); this branch's own is **ADR-0556**. Version **1.0.312**; LODESTAR **2.4.0**,
+ADR on disk **ADR-0559** (`main`'s, #749); this branch's own is **ADR-0556**. Version **1.0.312**; LODESTAR **2.4.0**,
 untouched (`importers/mpp_mpxj.py` is not an archive member; `build_lodestar.py --check`: current, 1,275,244 bytes).
 Whether any of this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
 
-**Recorded here (read through the API, 2026-12-04 ~12:00Z).** #745 (ADR-0557, the XER decoder, v1.0.309) was
+**Recorded here (read through the API, 2026-12-04 ~12:00Z and ~14:25Z).** #745 (ADR-0557, the XER decoder, v1.0.309) was
 squash-merged by the operator at 2026-12-04 09:43:36Z as `676ee840` (parent `bb33bd23`); its tree `a7ec981c` is identical
 to its head `bb6483e0`'s. `main`'s CI #2114 (run 47309209942) and installer-smoke #881 (run 47309209943) for `676ee840`:
-**success**, every job (`browser` included). #745's own handoff (now the archive's top section, verbatim) already records
-#744's merge. **Two sentences of `main`'s text are wrong, and stay verbatim in the archive** (the rotation's rule): it
+**success**, every job (`browser` included). #745's own handoff (now the archive's SECOND section, verbatim) already records
+#744's merge. **Two sentences of #745's text are wrong, and stay verbatim in the archive** (the rotation's rule): it
 calls ADR-0556 "the same defect class in the MS Project XML importer" on branch `claude/kind-dirac-rfs1tm`, and leaves
 v1.0.308 to it. ADR-0556 is THIS branch's Java lookup (#746); the MS Project XML twin is **ADR-0558** on #748
-(`claude/kind-dirac-rfs1tm`, v1.0.310). The kickoff's copy of that pointer is corrected in place. Open at this writing:
-#738 (`claude/nice-fermi-vwsjau`, WIP, LODESTAR 2.5.0, v1.0.309 on its head, no ADR of its own), #747
-(`claude/modest-bell-r39bw3`, documents only: #744's record and its three placeholder markers — this branch carries those
-byte-identical to `main` and does not duplicate the record), #748 (ADR-0558, v1.0.310), #749 (ADR-0559, v1.0.311).
+(`claude/kind-dirac-rfs1tm`, v1.0.310). The kickoff's copy of that pointer is corrected in place. **#749** (ADR-0559,
+the XER path after its adversarial pass, v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as
+`5b907599` (parent `676ee840`); its tree `755f9226` is identical to its head `68715973`'s. `main`'s installer-smoke #883
+(run 47337543715) for `5b907599`: **success**; `main`'s CI #2118 (run 47337543717): **success** (completed 2026-12-04
+14:13:22Z), every job (9 of 9, `browser` included). #749's own handoff (now the archive's top section, verbatim) records
+#745's merge; it names #746 at v1.0.308 — true when written,
+1.0.312 since this branch's first merge. Open at this writing: #738 (`claude/nice-fermi-vwsjau`, WIP, LODESTAR 2.5.0,
+v1.0.309 on its head `2e995b52`, no ADR of its own), #747 (`claude/modest-bell-r39bw3`, documents only: #744's record and
+its three placeholder markers — this branch carries those byte-identical to `main` and does not duplicate the record),
+#748 (ADR-0558, v1.0.310), and three opened since 13:30Z: #750 (`claude/magical-gauss-z6xlzq`, a pull request INTO
+this branch, based on `81bef00`: ADR-0556 on Windows — the planted-java census and a path-filtered `windows-latest` job;
+v1.0.312, this branch's), #751 (`claude/upbeat-darwin-7d69b9`: the upload page names the settings the Java lookup passed
+over; ADR-0560 in its title, no ADR file on its head `c4bdefdd` yet; v1.0.313; "merge after #746") and #752
+(`claude/serene-lamport-pkqsnp`: the documented `node --check` gate; an ADR-0560 file; v1.0.311) — #751 and #752 both
+name ADR-0560, so one of them must renumber.
 
-## This session — the merge (2026-12-04 (b))
+## This session — the merges (2026-12-04 (b))
 
-* **`git merge origin/main`** (a merge commit; no rebase, no force-push). Conflicts: the four state documents,
+* **The second: `git merge origin/main` @ `5b907599`** (#749), a merge commit on top of `81bef00` (no rebase, no
+  force-push, `81bef00` not amended). Conflicts: the same set — the four state documents, `pyproject.toml` and the nine
+  installers. Code merged clean — `main` changed `.githooks/pre-commit`, `importers/loader.py`, `importers/xer.py`,
+  `web/app.py` and three test modules, this branch none of them. `HANDOFF-ARCHIVE.md` merged clean (byte-identical on
+  both sides: #745's section once); #749's section then moved to its top, verbatim, demoted. The kickoff: #749's
+  section verbatim, this branch's right below it, renumbered "seventeenth" (#749's is the sixteenth). LESSONS: this
+  branch's two entries above #749's; SESSION-LOG: #749's entry, then this branch's two — every line of both parents kept
+  (multiset line containment against `5b907599` and `81bef00` for SESSION-LOG, LESSONS and the archive: 0 missing).
+  **The numbers:** ADR-0556 is still free elsewhere (`main` holds 0557 and 0559, #748 0558); **1.0.312 holds** —
+  `main` is 1.0.311, #748 holds 1.0.310, #751 1.0.313, and of the 24 remote branches (read through the API) only this
+  one and #750's — a pull request INTO this branch — hold 1.0.312.
+  **Rebuilt from this merged tree, once:** the wheel (2,184,249 bytes; its 282 packaged `schedule_forensics/` files
+  byte-identical to `src/`) and the nine installers, through the same scratch alternate and `SF_MPXJ_REF` (the pin's
+  `tools/mpxj` tree `ce261eff` equals both parents'); `.git/shallow` unchanged (md5 `0f288192…` before and after).
+* **The first: `git merge origin/main` @ `676ee840`** (a merge commit; no rebase, no force-push). Conflicts: the four state documents,
   `pyproject.toml` and the nine installers. Code merged clean — `main` changed `importers/xer.py` and its new test, this
   branch `importers/mpp_mpxj.py`, its tests and `tools/installer/check_deployed_mpp.py`; no file is touched by both.
   `HANDOFF-ARCHIVE.md` merged clean (both sides had moved the same 2026-12-03 section into it); `main`'s 2026-12-04
@@ -35,7 +60,7 @@ byte-identical to `main` and does not duplicate the record), #748 (ADR-0558, v1.
   stay 1.0.308**, although `676ee840` did not take it: it took 1.0.309, so 1.0.308 would move `main`'s version BACKWARDS
   when this merges. 1.0.310 and 1.0.311 are #748's and #749's, so this is **1.0.312** — `pyproject.toml`, ADR-0556's
   title and "Ships" line, this handoff and the kickoff; the earlier SESSION-LOG entry keeps its 1.0.308 as history.
-* **Rebuilt from the merged tree, once:** the wheel (2,180,309 bytes; its 282 packaged
+* **Rebuilt from the first merged tree, once:** the wheel (2,180,309 bytes; its 282 packaged
   `schedule_forensics/` files byte-identical to `src/`) and the nine installers. The MPXJ pin `163d1942…` was fetched into
   a SCRATCH bare repository (`--depth=1 --filter=blob:none`, a promisor remote) and reached through
   `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF`; its `tools/mpxj` tree `ce261eff` equals the merged tree's; the
@@ -54,7 +79,7 @@ byte-identical to `main` and does not duplicate the record), #748 (ADR-0558, v1.
   passed (scratch venv, Playwright 1.65.3, the vendored Chromium). The class: `wait_for_url` appears 4 times in
   `tests/`; the other 3 wait for a URL the page is not on yet. Not the product: the choice persists; the new page
   shows it from `DOMContentLoaded`, as designed. `main` carries the same test; this fixes it there on merge.
-* **The gate on the merged tree** (Python 3.13.18): `ruff check .` 0 (all checks passed) · `ruff format --check .` 0 (1476 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q` on the merged code, measured before the documents and the browser-test fix were written: 1 — 7,920 passed, 534 skipped, 104 xfailed, 4 failed: the documents' own two guards (DOC-014 and `test_handoff_references_latest_adr`, red until this commit's documents, green on the final tree), and `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that refuses `-saveall`; this branch touches no `reports/` file); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright). On the final tree (these documents and the browser-test fix in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 822 passed, 165 skipped, 104 xfailed, 0 failed; `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium); `pytest --collect-only` 8,528 collected.
+* **The gate on the merged tree** (`5b907599` merged; Python 3.13.18): `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
 
 ## What landed (ADR-0556; `importers/mpp_mpxj.py`, one tool, tests)
 
@@ -84,8 +109,8 @@ byte-identical to `main` and does not duplicate the record), #748 (ADR-0558, v1.
   folder by name). Pinned: the environment of
   `tests/importers/test_mpp_capability_probe.py::test_the_reasons_are_the_ones_the_conversion_path_has_always_raised`
   (its settings set to full paths; unpinned, with `JAVA_HOME=jdk`, it goes red — the pin has teeth).
-* **v1.0.312** (first built as v1.0.308; renumbered at the merge above, the wheel and the nine installers
-  rebuilt from the merged tree). LODESTAR not touched.
+* **v1.0.312** (first built as v1.0.308; renumbered at the first merge above and held at the second, the wheel and
+  the nine installers rebuilt from each merged tree). LODESTAR not touched.
 
 ## Measured (on `main` @ `bb33bd23`, before any edit; ADR-0556's table has every case)
 
@@ -126,7 +151,8 @@ byte-identical to `main` and does not duplicate the record), #748 (ADR-0558, v1.
   `tests/installer` 77 passed, 3 skipped (the MPXJ pin's tree-equality leg: the pin is not in this shallow clone),
   80 passed with the pin reachable through the scratch alternate; the state-document guards red by name on the
   pre-rotation documents (3 of 5) and green after; DOC-014 red on the kickoff's old closing line, green on the new.
-* The first close-out's gate, on its pre-merge tree, is in SESSION-LOG's ADR-0556 entry; the merged tree's is above.
+* The first close-out's gate, on its pre-merge tree, is in SESSION-LOG's ADR-0556 entry; the first merged tree's in its
+  "(b)" entry; the current merged tree's is above.
 
 ## QC-3 — the plan's assumptions, attacked before the first edit (ADR-0556 has all ten)
 
@@ -165,16 +191,17 @@ byte-identical to `main` and does not duplicate the record), #748 (ADR-0558, v1.
   Windows, the platform the operator runs, not only on the one the tests run on.
 * **Next:** the operator merges #746 or not. **Verify on a Windows host:** run
   `tests/importers/test_java_search_roots.py` there and a planted `java.exe` probe (the census's W1–W7, J and L
-  cases). **When #738 merges,** reconcile the bridge's divergence above. **Whichever of #746 / #748 / #749 merges
-  later** merges `main` again, re-checks its numbers against the others' and rebuilds the wheel and the nine
-  installers. Then the campaign's queue, as the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
+  cases). **When #738 merges,** reconcile the bridge's divergence above. **Whichever of #746 / #748 merges later**
+  (#749 merged as `5b907599`) merges `main` again, re-checks its numbers against the other's and rebuilds the wheel
+  and the nine installers. Then the campaign's queue, as the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 * **Next — follow-ups, queued as separate tasks (not in this pull request):** (a) surface ADR-0556's "Passed over:"
   naming on the upload page, whose error row keeps 160 characters (`web/app.py`; a UI change under
   `docs/DESIGN-SYSTEM.md`); (b) the same class outside the module: `ai/ollama_process.find_ollama_executable` and
   `web/system._find_nvidia_smi` use a bare `shutil.which`, so a `.` or empty `PATH` entry hands them the working folder's
   program (reported by review; re-verify first); (c) run `tests/importers/test_java_search_roots.py` on a Windows host;
   (d) CLAUDE.md's gate line `node --check …/*.js` checks only the FIRST file (measured here: a valid first file and a
-  broken second, `node --check a.js b.js` exits 0; the broken one alone exits 1) — loop over the files.
+  broken second, `node --check a.js b.js` exits 0; the broken one alone exits 1) — loop over the files. Since queued,
+  (a) is #751, (c) is #750 (into this branch) and (d) is #752, all open; (b) has no pull request.
 
 # (prior) handoffs — archived
 

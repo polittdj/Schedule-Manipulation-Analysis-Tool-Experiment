@@ -26,24 +26,24 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309)
+## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311)
 
-`claude/intelligent-mayer-4pee22`, draft pull request — the OPERATOR merges. `decode_xer_bytes` now lets the bytes
-establish the encoding — a byte-order mark (UTF-32 before UTF-16; the UTF-8 mark stripped), else the `ERMHDR` / `%T`
-header's NUL pattern for UTF-16/32, else strict UTF-8 then strict Windows-1252 — and refuses by name anything it cannot
-establish, any byte its codec rejects (Windows-1252's five undefined bytes included) and any decoded U+0000.
-**Do NOT re-open:** the end-to-end reproduction (a BOM-less UTF-16 file was refused with a false reason, not shown with a
-wrong name), the census (one XER in the tracked tree), the 84 tests and their red-first run, the fifteen mutants.
-**Open for the OPERATOR:** the Windows-1252 residual — a cp1251 file or a UTF-8 file with one stray byte still loads as
-its Windows-1252 reading; refusing "mixed" files refuses genuine French text (measured), so it is a ruling. **When
-ADR-0558 lands** (MS Project XML, #748, branch `claude/kind-dirac-rfs1tm`, v1.0.310 — briefed as ADR-0556, a number #746
-holds), compare its rule with this one.
+`claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the OPERATOR merges. Fixes
+what four reviewers found accepted and wrong past ADR-0557's decoder: a field's line separator / tab / line break, a
+column named twice, a doubled or contradicted mark, NUL padding after `%E` (ADR-0557's own regression), an XER under a
+`.mpp`/`.mpt` name (MPXJ's decoder and another schedule), a UTF-16/UTF-32 XER before the CUI guard; corrects eleven
+ADR-0557 claims in an amendment block. **Do NOT re-open:** the 23 findings and their dispositions (ADR-0559's table),
+the red-first runs, the mutants. **Open for the OPERATOR:** the tab-in-an-empty-tail residual, `%E`/short rows, the
+8-bit assumption both ways, whitespace / blank-name fallbacks; five pre-existing figure defects (calendar spans,
+`export_flag`, % complete vs dates, `outline_level`, the cache key for non-XER formats), each its own future pull request.
 
-## A sixteenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312)
+## A seventeenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.312)
 
 `claude/friendly-franklin-gxzcls`, draft pull request #746, from `main` @ `bb33bd23` (#744's squash), brought up to `main` @
-`676ee840` (#745) by a merge that renumbered it 1.0.308 → 1.0.312 (`main` had 1.0.309; #748 / #749 hold 1.0.310 /
-1.0.311) — the OPERATOR merges. On POSIX the seven `_WINDOWS_JAVA_ROOTS` of `importers/mpp_mpxj.py` were relative
+`676ee840` (#745) by a merge that renumbered it 1.0.308 → 1.0.312 (`main` had 1.0.309; #748 / #749 held 1.0.310 /
+1.0.311), then to `main` @ `5b907599` (#749, ADR-0559, v1.0.311, squash-merged 2026-12-04 12:47:31Z) by a second merge —
+1.0.312 still holds (#748 holds 1.0.310) — the OPERATOR merges. On POSIX the seven `_WINDOWS_JAVA_ROOTS` of
+`importers/mpp_mpxj.py` were relative
 names read from the working folder: a `java.exe` planted under a folder so named was found, judged the operator's own,
 preferred over the machine's own Java and RUN at conversion — and so were a relative `JAVA_HOME`, `LOCALAPPDATA`,
 `tools/jre` and the `.`/empty/relative folders of `PATH`. One gate, `_absolute_here`, now stands before every folder
@@ -53,7 +53,9 @@ relative names → 0 of 22), the red first (33 red / 6 green on `main` → 39 gr
 red on `main` only at its last line), the mutants (M1–M12 and M14–M17 killed by name; M13
 equivalent, removed as dead code). **By design, not holes:** the pins `SF_JAVA` / `SF_MPXJ_HOME` are read
 as written (ADR-0553); Windows' own `PATH` lookup is kept and only an answer that is not an absolute path refused;
-`TMPDIR` is observed, not changed. **Open for the OPERATOR:** merge it or not. **Still open** (ADR-0556's UNVERIFIED
+`TMPDIR` is observed, not changed. **Open for the OPERATOR:** merge it or not; two pull requests follow it — #750, INTO
+this branch (ADR-0556 on Windows: the planted-java census and a path-filtered `windows-latest` job), and #751 (the
+upload page names the passed-over settings; v1.0.313, "merge after #746"). **Still open** (ADR-0556's UNVERIFIED
 says what settles each): **Windows by execution** — run `tests/importers/test_java_search_roots.py` and a planted
 `java.exe` probe on a Windows host; macOS; other POSIX systems' `CS_PATH`. **For #738:** its bridge reads a relative
 `JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` as written, by design (read at `a50eca76`) — a stated divergence, the
@@ -69,6 +71,19 @@ looked in") · the installers were built in the shallow clone through a scratch 
 recipe), `.git/shallow` untouched. **Measured-false, do NOT re-chase:** "the owner / mode judgment stops a plant" (a
 plant the operator owns passes it); "a plant wins only where no real Java is" (`jdk-999` outranked `/usr/lib/jvm`'s
 Java); "the batch run's arguments end in the schedule's path" (the last is the output XML).
+
+## A fifteenth pull request beside the campaign (2026-12-04, ADR-0557 — the XER decoder establishes the file's encoding or refuses it by name; v1.0.309) — MERGED as `676ee840`
+
+`claude/intelligent-mayer-4pee22`, draft pull request — the OPERATOR merges. `decode_xer_bytes` now lets the bytes
+establish the encoding — a byte-order mark (UTF-32 before UTF-16; the UTF-8 mark stripped), else the `ERMHDR` / `%T`
+header's NUL pattern for UTF-16/32, else strict UTF-8 then strict Windows-1252 — and refuses by name anything it cannot
+establish, any byte its codec rejects (Windows-1252's five undefined bytes included) and any decoded U+0000.
+**Do NOT re-open:** the end-to-end reproduction (a BOM-less UTF-16 file was refused with a false reason, not shown with a
+wrong name), the census (one XER in the tracked tree), the 84 tests and their red-first run, the fifteen mutants.
+**Open for the OPERATOR:** the Windows-1252 residual — a cp1251 file or a UTF-8 file with one stray byte still loads as
+its Windows-1252 reading; refusing "mixed" files refuses genuine French text (measured), so it is a ruling. **When
+ADR-0558 lands** (MS Project XML, #748, branch `claude/kind-dirac-rfs1tm`, v1.0.310 — briefed as ADR-0556, a number #746
+holds), compare its rule with this one.
 
 ## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307) — MERGED as `bb33bd23`
 
@@ -775,5 +790,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0557. Version
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
 1.0.312. Schema 2.17.0.

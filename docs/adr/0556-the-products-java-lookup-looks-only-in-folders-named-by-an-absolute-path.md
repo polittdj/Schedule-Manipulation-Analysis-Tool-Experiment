@@ -2,8 +2,9 @@
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Extends:** ADR-0553 (Java discovery), ADR-0550 (the import-path
 hardening lineage) · **Ships:** v1.0.312 (first built as v1.0.308; renumbered when this branch merged `main` @ `676ee840`, which is
-v1.0.309 — v1.0.310 and v1.0.311 are held by the open pull requests #748 and #749 — and the wheel and the nine
-installers rebuilt from the merged tree; LODESTAR is not touched —
+v1.0.309 — v1.0.310 and v1.0.311 were held by the open pull requests #748 and #749 — and the wheel and the nine
+installers rebuilt from the merged tree; `main` later moved to v1.0.311 (`5b907599`, #749), merged here in turn, and
+1.0.312 still holds — the wheel and the nine installers rebuilt again from that merged tree; LODESTAR is not touched —
 `importers/mpp_mpxj.py` is not an archive member, `build_lodestar.py --check` holds) · **Source of the finding:**
 testimony from the session building LODESTAR's bridge (pull request #738, branch `claude/nice-fermi-vwsjau`),
 measured there on `lodestar/mpp_bridge.py`; its fix is #738's. This ADR is the PRODUCT's twin only.
