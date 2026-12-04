@@ -125,6 +125,20 @@ from xml.parsers import expat
 #: The largest document read. The 2,126-task reference schedule converts to 23.8 MB, so this is
 #: about 5,700 tasks at that density; checked before a byte is parsed.
 MAX_SCHEDULE_BYTES = 64 * 1024 * 1024
+#: The most task rows a schedule may hold — every ``<Task>`` of the project's task table, a blank
+#: row too (LODESTAR 2.5, CONTRACT G31: an extra refusal, G14's safe direction). Counted AS THE
+#: ELEMENTS ARRIVE in :func:`_parse_document`, so a file past it is refused before the rest of
+#: its tree is built. Measured (stage B10): 200,000 dated, linked tasks (39 MB) read in about 10 s
+#: and hold about 260 MB each once read; more than twice what 64 MB holds at the densest tracked
+#: file's tasks per byte (85,950), and every tracked file holds under a tenth of it (the largest:
+#: 2,126).
+MAX_SCHEDULE_TASKS = 200_000
+#: The most XML elements a document may hold, counted the same way — a ``<Project>`` of tiny
+#: elements that are no tasks escapes a task cap (64 MB of ``<a/>`` is 16.8 million elements,
+#: read as no tasks at about +1.4 GB). About 2.2 times what 64 MB holds at the densest tracked
+#: file's elements per byte (2,259,407), and every tracked file holds under a tenth of it (the
+#: largest: 484,889).
+MAX_SCHEDULE_ELEMENTS = 5_000_000
 
 _MIN_REAL_YEAR = 1985
 _DEFAULT_MINUTES_PER_DAY = 480
@@ -535,6 +549,51 @@ def _refuse_declaration(*_args: object) -> None:
     raise ScheduleError(_DECLARATION_REFUSED)
 
 
+class _Census:
+    """The parse's element handlers: each element counted as expat reports its START, then handed
+    to the tree builder — so a document past :data:`MAX_SCHEDULE_ELEMENTS` elements, or past
+    :data:`MAX_SCHEDULE_TASKS` rows in the project's task table (the ``<Task>`` children of the
+    root's first ``<Tasks>``: what :func:`read_mspdi` walks), is refused before the element past
+    the cap is built, and nothing after it is parsed (CONTRACT G31). The sentences name the count
+    allowed, never the file's."""
+
+    def __init__(self, builder: ET.TreeBuilder) -> None:
+        self._start = builder.start
+        self._end = builder.end
+        self._elements = 0
+        self._tasks = 0
+        self._depth = 0
+        self._in_tasks = False
+        self._seen_tasks = False
+
+    def start(self, tag: str, attrs: dict[str, str]) -> None:
+        self._elements += 1
+        if self._elements > MAX_SCHEDULE_ELEMENTS:
+            raise ScheduleError(
+                f"The file holds more than {MAX_SCHEDULE_ELEMENTS:,} XML elements, the most a "
+                "schedule may have; it was not read."
+            )
+        depth = self._depth
+        if depth == 2:
+            if self._in_tasks and (tag == "Task" or tag.endswith("}Task")):
+                self._tasks += 1
+                if self._tasks > MAX_SCHEDULE_TASKS:
+                    raise ScheduleError(
+                        f"The file holds more than {MAX_SCHEDULE_TASKS:,} tasks, the most a "
+                        "schedule may have; it was not read."
+                    )
+        elif depth == 1:
+            # the root's FIRST <Tasks> is the table read_mspdi walks (``root.find("Tasks")``)
+            self._in_tasks = not self._seen_tasks and (tag == "Tasks" or tag.endswith("}Tasks"))
+            self._seen_tasks = self._seen_tasks or self._in_tasks
+        self._depth = depth + 1
+        self._start(tag, attrs)
+
+    def end(self, tag: str) -> None:
+        self._depth -= 1
+        self._end(tag)
+
+
 def _parse_document(data: bytes) -> ET.Element:
     """The document as an element tree with every namespace dropped from its tags.
 
@@ -543,7 +602,9 @@ def _parse_document(data: bytes) -> ET.Element:
     whatever the file declares — what ``ElementTree.fromstring`` does with the product's string.
     So a file is well-formed here exactly when it is there. expat parses and the C
     ``TreeBuilder`` builds, so the document-type hook below is expat's own and no parser that
-    lacks it is ever given the text. A hook that raises stops expat at once.
+    lacks it is ever given the text. A hook that raises stops expat at once — which is how the
+    task and element caps refuse a document as its elements ARRIVE (:class:`_Census`), before the
+    rest of its tree is built.
     """
     if not data:
         raise ScheduleError("The file is empty.")
@@ -565,8 +626,9 @@ def _parse_document(data: bytes) -> ET.Element:
     parser.buffer_text = True
     # every declaration lives inside a document type, whose START this fires on
     parser.StartDoctypeDeclHandler = _refuse_declaration
-    parser.StartElementHandler = builder.start
-    parser.EndElementHandler = builder.end
+    census = _Census(builder)
+    parser.StartElementHandler = census.start
+    parser.EndElementHandler = census.end
     parser.CharacterDataHandler = builder.data
     try:
         parser.Parse(text, True)  # text, not bytes: expat is told it is UTF-8

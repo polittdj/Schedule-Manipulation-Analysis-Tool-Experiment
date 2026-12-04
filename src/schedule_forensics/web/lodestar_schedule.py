@@ -7,9 +7,9 @@ every page, table and export already draws from (CONTRACT D3, G29). Pure functio
 given, each named by the stage-B plan as its contract with the stages after it: loading a slot calls
 :func:`digest` and :func:`document` (and on Compare :func:`reuse_mapping` and :func:`adopt`); the
 actions :func:`remap`, :func:`retarget` and :func:`switch`; the record's restore
-:func:`schedule_sentences`; the memory bound
-:func:`find_schedule`; the page :func:`left_out_named`. Standard library and the One-Pager's report
-modules only, so LODESTAR carries it unchanged.
+:func:`schedule_sentences`; the memory bound — the session log's walk —
+:func:`bound`, which interns by :func:`find_schedule`; the page :func:`left_out_named`. Standard
+library and the One-Pager's report modules only, so LODESTAR carries it unchanged.
 
 **The rows are WRITTEN, never parsed.** A schedule document is built directly from
 :func:`~schedule_forensics.reports.schedule_read.select`. Its ``rows`` are the template's six
@@ -323,6 +323,93 @@ def find_schedule(docs: Iterable[OnePagerDoc | None], digest: str) -> Schedule |
         if doc is not None and doc.schedule is not None and doc.schedule_digest == digest:
             return doc.schedule
     return None
+
+
+# --- the memory bound (G36) ---------------------------------------------------------------------
+
+#: The most DISTINCT schedules a session holds at once (CONTRACT G36), counted by identity over
+#: everything that can hold one: the three slots, every capture of the session log — undo's and
+#: redo's — and the documents in the layout cache's keys. A ``Schedule`` is large — measured, about
+#: 24 MB for the 23.8 MB reference file and about 260 MB for 200,000 lean tasks — and the log keeps
+#: sixty captures by reference.
+MAX_HELD = 4
+
+#: Whatever a capture or a cache key holds: its documents are found among its values by type.
+Values = tuple[object, ...]
+
+
+def bound(
+    slots: tuple[OnePagerDoc | None, ...],
+    captures: tuple[Values, ...],
+    keys: tuple[Values, ...],
+) -> tuple[tuple[OnePagerDoc | None, ...], tuple[Values, ...], tuple[bool, ...]]:
+    """The session's documents with at most :data:`MAX_HELD` distinct schedules among them — the
+    walk the session log runs after every step it logs, every undo and every redo (G36).
+
+    ``slots`` are the three slots' documents; ``captures`` every capture of the log, NEAREST the
+    present first (the step undo would restore, then redo's, and so on outwards); ``keys`` the
+    layout cache's keys. Returns the slots, the captures (each the SAME tuple when nothing in it
+    changed) and, per key, whether its entry may stay.
+
+    1. **Interned by digest.** A document holding a schedule whose digest — of the uploaded bytes —
+       a capture, a cache key or another slot holds already takes that HELD object (B2's
+       :func:`find_schedule`, the slots looked at last: a schedule just committed is the fresh
+       one) and the fresh one is let go. Only the schedule: the document is a new one, so a file
+       dropped twice is still a new document and a logged step (``perform`` goes by identity).
+    2. **Four kept**: every slot's (never let go), then the nearest captures' in order, then the
+       cache's. A capture past them keeps its documents — items, rows, digest: it draws exactly as
+       it did and compares equal — without their schedule: "needs the file again", as after a
+       restore. A cache entry that holds one past them is dropped, never rewritten: it is laid
+       out again when asked for."""
+    holding = [
+        doc
+        for values in (*captures, *keys, slots)
+        for doc in values
+        if isinstance(doc, OnePagerDoc) and doc.schedule is not None
+    ]
+    if not holding:
+        return slots, captures, tuple(True for _ in keys)
+    canon: dict[int, Schedule] = {}  # id of a held schedule -> the object every holder takes
+    for doc in holding:
+        if doc.schedule is not None and id(doc.schedule) not in canon:
+            held = find_schedule(holding, doc.schedule_digest)
+            canon[id(doc.schedule)] = doc.schedule if held is None else held
+    kept: dict[int, Schedule] = {}
+    for values in (slots, *captures, *keys):  # the slots first: never let go
+        for member in values:
+            if isinstance(member, OnePagerDoc) and member.schedule is not None:
+                taken = canon[id(member.schedule)]
+                if id(taken) not in kept and (len(kept) < MAX_HELD or values is slots):
+                    kept[id(taken)] = taken
+    done: dict[int, OnePagerDoc] = {}
+
+    def held_doc(doc: OnePagerDoc) -> OnePagerDoc:
+        """``doc`` holding its schedule's held object, or none past the four — ``doc`` itself
+        when that is what it holds (one new document per document, however often it is held)."""
+        if doc.schedule is None:
+            return doc
+        if id(doc) not in done:
+            taken = canon[id(doc.schedule)]
+            schedule = taken if id(taken) in kept else None
+            done[id(doc)] = doc if doc.schedule is schedule else replace(doc, schedule=schedule)
+        return done[id(doc)]
+
+    def rebuilt(values: Values) -> Values:
+        now = tuple(held_doc(v) if isinstance(v, OnePagerDoc) else v for v in values)
+        return values if all(a is b for a, b in zip(now, values, strict=True)) else now
+
+    def stays(key: Values) -> bool:
+        return all(
+            doc.schedule is None or held_doc(doc) is doc
+            for doc in key
+            if isinstance(doc, OnePagerDoc)
+        )
+
+    return (
+        tuple(None if doc is None else held_doc(doc) for doc in slots),
+        tuple(rebuilt(values) for values in captures),
+        tuple(stays(key) for key in keys),
+    )
 
 
 # --- the derivation's parts ---------------------------------------------------------------------

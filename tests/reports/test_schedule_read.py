@@ -2089,6 +2089,152 @@ def test_a_file_one_byte_over_the_cap_is_never_said_in_words_that_read_as_within
     )
 
 
+# --- the task cap and the element cap (LODESTAR 2.5, stage B10; CONTRACT G31) ---------------------
+
+
+def _dated_tasks(count: int, *, blank: int = 0) -> str:
+    """``count`` one-day tasks, then ``blank`` blank rows (MS Project's empty rows: ``IsNull``)."""
+    rows = "".join(
+        _task(k, "2026-03-02T08:00:00", "2026-03-02T17:00:00") for k in range(1, count + 1)
+    )
+    return rows + "".join(
+        f"<Task><UID>{900 + k}</UID><IsNull>1</IsNull></Task>" for k in range(blank)
+    )
+
+
+def _elements(data: bytes) -> int:
+    """How many elements a document holds — by the standard library's own parser, not the reader's
+    count (the oracle is independent of the code under test)."""
+    return sum(1 for _ in ET.fromstring(data).iter())
+
+
+class _Watching(ET.TreeBuilder):
+    """The tree builder, counting the elements handed to it."""
+
+    started = 0
+
+    def start(self, tag: Any, attrs: Any) -> ET.Element:
+        type(self).started += 1
+        return super().start(tag, attrs)
+
+
+def test_a_file_past_the_task_cap_is_refused_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A schedule may hold at most ``MAX_SCHEDULE_TASKS`` task rows — blank rows count: each is a
+    ``<Task>`` the reader walks — and one past it is refused by a sentence that names the count
+    allowed and says the file was not read, and quotes nothing of the file. The count is taken AS
+    THE ELEMENTS ARRIVE: the row past the cap never reaches the tree builder, and nothing after it
+    is parsed. An extra refusal (G14's safe direction): the product's importer is untouched.
+
+    The cap is patched DOWN here (to 3) for speed; one scratch probe runs it at its real value.
+    Seen red: the reader as it was (no cap: the fourth task read); the count taken after the parse
+    (the builder then saw every element); a cap of none (``10**9``: read)."""
+    assert sr.MAX_SCHEDULE_TASKS == 200_000
+    monkeypatch.setattr(sr, "MAX_SCHEDULE_TASKS", 3)
+    assert [t.uid for t in _read(_doc(_dated_tasks(3))).tasks] == [1, 2, 3]
+    assert [t.uid for t in _read(_doc(_dated_tasks(2, blank=1))).tasks] == [1, 2]
+    sentence = "The file holds more than 3 tasks, the most a schedule may have; it was not read."
+    for document in (_doc(_dated_tasks(4)), _doc(_dated_tasks(2, blank=2))):
+        with pytest.raises(ScheduleError) as refused:
+            _read(document)
+        assert str(refused.value) == sentence
+    # a <Task> anywhere but the project's task table is no row of it (the reader walks the
+    # root's FIRST <Tasks>): a second table's and an unknown element's are not counted
+    elsewhere = "<Tasks>" + _dated_tasks(4) + "</Tasks><Extra>" + "<Task/>" * 9 + "</Extra>"
+    assert [t.uid for t in _read(_doc(_dated_tasks(3), close=elsewhere + "</Project>")).tasks] == [
+        1,
+        2,
+        3,
+    ]
+    # refused as the fourth row ARRIVES: the builder never sees it, nor anything after it
+    monkeypatch.setattr(sr.ET, "TreeBuilder", _Watching)
+    document = _doc(_dated_tasks(4) + "".join(f"<Note{k}/>" for k in range(500)))
+    _Watching.started = 0
+    with pytest.raises(ScheduleError, match="more than 3 tasks"):
+        _read(document)
+    before_the_fourth = document.split("<Task><UID>4</UID>")[0]
+    assert _Watching.started == before_the_fourth.count("<") - before_the_fourth.count("</") - 1
+    assert _Watching.started < _elements(document.encode()) - 500
+
+
+def test_a_project_of_tiny_elements_past_the_element_cap_is_refused_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ``<Project>`` of tiny elements that are no tasks escapes a task cap (map M2: 64 MiB of
+    ``<a/>`` read as no tasks at +1,415 MB). A document may hold at most ``MAX_SCHEDULE_ELEMENTS``
+    elements, counted inside the parse as each one ARRIVES: one past it is refused by a sentence
+    that names the count allowed and that the file was not read — before the rest of the tree is
+    built (the builder sees exactly the elements allowed).
+
+    The cap is patched DOWN here for speed; one scratch probe runs it at its real value. Seen red:
+    the reader as it was (read as no tasks); the count taken after the parse (the builder saw every
+    element); the comparison turned ``>=`` (a document exactly at the cap refused)."""
+    assert sr.MAX_SCHEDULE_ELEMENTS == 5_000_000
+    tiny = _doc(head="<a/>" * 200).encode()
+    count = _elements(tiny)
+    assert count > 200
+    monkeypatch.setattr(sr, "MAX_SCHEDULE_ELEMENTS", count)
+    assert sr.read_mspdi(tiny).tasks == ()
+    monkeypatch.setattr(sr, "MAX_SCHEDULE_ELEMENTS", count - 1)
+    with pytest.raises(ScheduleError) as refused:
+        sr.read_mspdi(tiny)
+    assert str(refused.value) == (
+        f"The file holds more than {count - 1:,} XML elements, the most a schedule may have; "
+        "it was not read."
+    )
+    monkeypatch.setattr(sr, "MAX_SCHEDULE_ELEMENTS", 50)
+    monkeypatch.setattr(sr.ET, "TreeBuilder", _Watching)
+    _Watching.started = 0
+    with pytest.raises(ScheduleError, match=r"^The file holds more than 50 XML elements"):
+        sr.read_mspdi(tiny)
+    assert _Watching.started == 50
+
+
+def _tracked_schedules() -> dict[str, bytes]:
+    """Every MSPDI in the tree the reader is held to: each file under ``tests/fixtures`` and under
+    ``00_REFERENCE_INTAKE`` — any name, gzip opened (the intake's extensions are not trusted) —
+    whose root element is ``<Project>``."""
+    found: dict[str, bytes] = {}
+    for top in (FIXTURES, ROOT / "00_REFERENCE_INTAKE"):
+        for path in sorted(top.rglob("*")):
+            if not path.is_file():
+                continue
+            with path.open("rb") as raw:
+                packed = raw.read(2) == b"\x1f\x8b"
+            with gzip.open(path, "rb") if packed else path.open("rb") as stream:
+                head = stream.read(65536)
+            if _root_tag(head) != "Project":
+                continue
+            data = path.read_bytes()
+            found[path.relative_to(ROOT).as_posix()] = gzip.decompress(data) if packed else data
+    return found
+
+
+def test_no_tracked_schedule_comes_near_either_cap() -> None:
+    """Every tracked MSPDI — 29 under ``tests/fixtures``, 14 under ``00_REFERENCE_INTAKE``, at the
+    time of writing — holds under a TENTH of each cap, counted by the standard library's parser:
+    a later cap that bites a real file is red here, and stage A's differential suites read every
+    one of them unchanged. (The largest: 484,889 elements and 2,126 tasks.)
+
+    Seen red: the reader as it was (no caps); either cap lowered under ten times the largest."""
+    found = _tracked_schedules()
+    assert sum(name.startswith("tests/") for name in found) >= 29
+    assert sum(name.startswith("00_REFERENCE_INTAKE/") for name in found) >= 14
+    worst_elements, worst_tasks = 0, 0
+    for name, data in found.items():
+        root = ET.fromstring(data)
+        elements = sum(1 for _ in root.iter())
+        tables = [child for child in root if str(child.tag).rpartition("}")[2] == "Tasks"]
+        tasks = (
+            sum(1 for row in tables[0] if str(row.tag).rpartition("}")[2] == "Task")
+            if tables
+            else 0
+        )
+        assert elements < sr.MAX_SCHEDULE_ELEMENTS // 10, (name, elements)
+        assert tasks < sr.MAX_SCHEDULE_TASKS // 10, (name, tasks)
+        worst_elements, worst_tasks = max(worst_elements, elements), max(worst_tasks, tasks)
+    assert (worst_elements, worst_tasks) == (484_889, 2_126)
+
+
 @pytest.mark.parametrize(
     ("data", "sentence"),
     [
