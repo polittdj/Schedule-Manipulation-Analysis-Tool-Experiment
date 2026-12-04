@@ -116,3 +116,17 @@
   until the operator rules on the saving plan. The stage-C reviser (wf_47336ba0-e7d) is left to finish.
   Rough cost seen today: wave 5 = 2.68M subagent tokens for 4 agents; hotfix review 0.75M (2); delta review 0.40M (1).
 - 21:27Z REGRESSION on 9c7c25f4: "3324 passed, 1 skipped, 2 deselected in 998.00s (0:16:38)", exit 0 (baseline 3222 + 92 + 10). PUSHED c912b3e9 + 9c7c25f4 to origin/claude/nice-fermi-vwsjau (fetched first: origin had not moved).
+- 21:30Z session notes committed + pushed: 1266c024 (wip/notes/session7/). The operator APPROVED the saving plan
+  ("Approve plan (Recommended)", via the question dialog ~21:29Z): freeze POLARIS after #754; hand off to a fresh
+  session early; agents at "high" effort; a cheaper model for chores; stage C core then the laptop test build; D2, E, F
+  after the reset (2026-12-10 05:00Z). Memory note appended (pending check, token cd2b63ffc003).
+- 21:49:18Z **MERGED #754** as c04193ae (parent 34fdf5a4; squash tree bb0e92a7 == head 6480a871's tree; all 11 checks
+  green incl. `check`; mergeable_state clean; Codex's one finding on it = the review's N4: the test probes only
+  0.142.0). The hotfix branch is deleted. main's CI #2153 (47432304257) and installer-smoke #898 (47432304177) for
+  c04193ae: IN PROGRESS at 21:50Z — the next work commit owes their conclusions and #754's merge record.
+  POLARIS FROZEN from here: no #748 renumber, no "your turn" messages, until the operator says or after the reset.
+- 22:02Z stage-C planning workflow DONE (wf_47336ba0-e7d: nine agents, 5.06M subagent tokens): 37 findings accepted, 0
+  refuted; fifteen sub-stages; questions O1-O6 for the operator (plan section 5). R-L1 RULED and written into CONTRACT.md.
+  main's installer-smoke #898 for c04193ae: success (22:01Z); CI #2153 in progress.
+- 22:03Z HAND-OFF committed: NEXT-SESSION.md "Session 7 (A173)", wip/notes/session7/A174-KICKOFF.md, the final plan and maps.
+  Worktrees, venvs and scratch under the scratchpad die with this container; everything a successor needs is on the branch.

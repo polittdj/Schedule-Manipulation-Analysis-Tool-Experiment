@@ -714,6 +714,32 @@ Asked by the lead as four questions with options; the option each answer chose i
   until it is ruled; the lead's recommendation is (a): G35 names the Title explicitly, and a bar spanning the whole
   project is rarely what a One-Pager's swimlanes are for. UNVERIFIED: whether MS Project's own XML (not MPXJ's)
   names task 0 the same way.
+- **R-L1 — RULED by the lead, 2026-12-04 (session 7), as the operator asked ("rule the Law-1 question on the GET
+  routes before you build the target picker"); the operator may overrule it.** It closes the law1 MISSING item below
+  ("the GET routes and the target picker: OPEN"). The facts are map C-M2's and attack SKC1's, executed on the released
+  2.4.0 archive and on this tree (`wip/notes/session7/maps/C-M2.md`, `plan/attack-law1.md`); the full text the briefs
+  build to is `wip/notes/session7/plan/STAGE-C-PLAN.md` section 2.1. In short:
+  (1) **No per-session key in 2.5.0.** POLARIS² and LODESTAR 2.2-2.4 serve their pages to any local program that
+  passes the Host gate, and neither has a per-session secret; a key (a one-time launch key exchanged for a cookie,
+  required on every route) changes the launch flow, a second launch and every test that talks to the server: it is
+  offered to the operator as a unit of its OWN after 2.5.0.
+  (2) **No standing list of the schedule's tasks is ever served.** The target is a TYPED Unique ID — the page then
+  names that one task — or one of the rows the CURRENT schedule selects, whose names are on the slide already. D5's
+  "a list of the CURRENT schedule's tasks to pick from" is narrowed to those rows; no search by name in 2.5.0.
+  PAGE-ONLY, never in an export, the record, a log label, a print or a sentence that leaves: the names of flagged
+  tasks left out (G35), the name of a target that is not drawn (G49), the labels of the schedule's fields.
+  (3) Every response that carries content says `Cache-Control: no-store` (the handler's default, pinned).
+  (4) **The exposure is named whole, in plain words**, to the operator and in the README and the ADR: while LODESTAR
+  runs, another program on the same computer — or another person signed in to it — can read the page and every
+  export, load a file of its own, change the slide and stop LODESTAR; LODESTAR itself sends nothing to any network,
+  but the BROWSER has features of its own that can send what a page shows or what is typed (in Microsoft Edge: Find
+  on page's related matches, Translate, writing assistance, the assistant sidebar — UNVERIFIED on the operator's
+  machine). The README's "It serves its pages only to this computer's own browser" is false since 2.2.1 and is
+  corrected in 2.5.0.
+  (5) The page opts out wherever the web has an opt-out (`translate="no"`, no autocomplete, spell-check or writing
+  suggestions on its text boxes). (6) On Windows LODESTAR stops setting `SO_REUSEADDR` (a second bind succeeds there,
+  from another account too: Microsoft's documentation; UNVERIFIED until the test build). (7) The page-only names are
+  not printed: pinned by a test, with scripting on and off.
 - **What fell in the attack** (v1, attacked 2026-12-02; "re-run" marks a check run again for this text):
   - **G29 REFUTED** (law2, arch; re-run): rows written as v1 ruled re-read to the same items on the corpus, not off
     it. Through `list_from_record`, the real restore door, three date-like names of four ("January 2027", …) come back

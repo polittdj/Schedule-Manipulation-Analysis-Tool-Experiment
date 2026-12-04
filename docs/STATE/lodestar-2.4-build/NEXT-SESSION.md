@@ -3,6 +3,104 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
+## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; the NEWEST: where it differs from Session 6 below, THIS wins)
+
+**Testimony — check it against the API and the tree.** The lead's spine is `wip/notes/session7/S7-lead.md` (times read off
+`date -u`); every brief, map, plan and agent note of the session is beside it. Written 22:02Z.
+
+- **HAND-OFF.** Session 7 hands LODESTAR 2.5.0 and the merge-coordinator role to session A174 EARLY, at the operator's approval, to
+  save the weekly allowance. The kickoff: `wip/notes/session7/A174-KICKOFF.md`.
+- **THE SAVING RULES — the operator's approval ("Approve plan (Recommended)", ~21:29Z); they bind A174 until the reset, 2026-12-10
+  05:00Z.** At ~21:20Z the operator read 72 % of the weekly allowance used, most of it in session 7. (1) POLARIS is FROZEN after
+  #754: merge nothing else, send no "your turn" message, redo no catch-up, until the operator says or the reset. (2) A fresh lead
+  session (this hand-off). (3) Agents at `effort: high`, not max; the strongest model for anything that touches numbers or Law 1.
+  (4) A cheaper model for chores only (running suites, reading logs, drafting documents): ADR-0240 allows it. (5) Spend what is
+  left on stage C's CORE — the analyst can pick the fields and the target — then the TEST BUILD for the operator's laptop; stages
+  D2, E and F wait for the reset. Session 7's rough estimate, not a measurement: one agent run at max effort cost about 3 % of the
+  week (wave 5: 2.68 M subagent tokens for four agents). `get_session` showed only `seven_day` / `allowed` all day: ASK the operator
+  for the percentage before any fan-out. One verifier per stage, not per sub-stage. Do not wake idle sessions with messages.
+- **The branch.** After `0fa9be0a`, in order: `c153ff6c` the contract (G34's reading; D5 amended for rulings 15 and 16) ·
+  `a041902d` + `c86d88c9` session A172's late hand-over (the traps, below) · `c912b3e9` B10fix · `9c7c25f4` B11 · `1266c024`
+  session 7's notes · this commit (R-L1 in `CONTRACT.md`, this section, the kickoff). The regression set (`tests/reports
+  tests/lodestar tests/web/test_monolith_split_contract.py -k "not pdfdetach"`): baseline on `c153ff6c` "3222 passed, 1 skipped,
+  2 deselected in 1022.32s"; on `9c7c25f4` "3324 passed, 1 skipped, 2 deselected in 998.00s". The archive is current (1,649,073
+  bytes, 59 members). LODESTAR's `VERSION` is still "2.4.0"; the product is 1.0.312 on this branch.
+- **`main` is `c04193ae`** = #754, the hotfix (`fastapi>=0.110.2,<0.142`, ADR-0563, v1.0.313), squash-merged by the lead at
+  21:49:18Z (parent `34fdf5a4`; squash tree `bb0e92a7` == its head `6480a871`'s; all 11 checks green; an independent review
+  MERGE-WITH-NOTES on `e7fa023d`; the lead's two documents-only corrections `4a8c207c` and `6480a871`, each reviewed). `main`'s
+  installer-smoke #898 (run 47432304177) for it: **success** (read 22:01Z); `main`'s CI #2153 (run 47432304257): IN PROGRESS then —
+  the next work commit owes its conclusion and #754's merge record. **#738 has NOT merged `c04193ae`: do it first** (a merge
+  commit; the hotfix's reviewer dry-ran it on `e7fa023d` and met ONE conflict, `docs/STATE/LESSONS-LEARNED.md` — keep both entries,
+  newest first; then `build_lodestar.py --check`), then re-install (`pip install -e '.[dev,browser]'`: fastapi drops to 0.141.1).
+- **Stage B is BUILT; its hardening is paused.** B11 (the words) is in: the helper `words()` in `reports/onepager.py`, the census
+  `tests/lodestar/test_lodestar_schedule_words.py` (92 tests, a live server, exports read inside their containers). Its verifier
+  ruled PASS-WITH-ISSUES: V1 three sentences of a schedule pair still say "row(s)" / "list" (`onepager_compare.py` ~:723 and
+  ~:1721; a DATA caption in `lodestar_studio`); V2 15 surviving mutants (test gaps); V3 loose "list" / "rows" wording — RULED by
+  the lead: a schedule is not "a list" and holds no "rows"; fix it where the function can know the document; V4 nothing to
+  build. B10fix (tests only) is in. B7b is in, with TWO verifiers' findings (both PASS-WITH-ISSUES): no committed twin test ties
+  the bridge's rule to the product's; the naming is unpinned for the third refusal form; an unset PATH; the 40-link boundary;
+  D-L1, a non-UTF-8 byte in a passed-over setting answers HTTP 500. **PAUSED at the saving rules (stopped mid-run):** B11fix
+  (brief `briefs/B11fix.md`, notes `B11fix.md`, a one-file patch `B11fix-worktree-PAUSED.patch`) and B7bfix (brief `briefs/
+  B7bfix.md`, notes `B7bfix.md`; nothing edited). The lead's advice: fold V1 / V3 into stage C's builder (the same files); keep V2
+  and B7bfix for stage E, after the reset.
+- **Stage C is PLANNED, not built.** Four maps (`maps/C-M1.md` … `C-M4.md`), the plan (`plan/STAGE-C-PLAN.md`: fifteen sub-stages
+  in six groups, a brief each under `plan/briefs/`), three attacks and the revision (`plan/REVISION-C.md`: 37 findings accepted,
+  none refuted). The planning workflow ended at 22:02Z (nine agents, 5.06 M subagent tokens); the branch holds its final files.
+  **What the maps found that the lead must not lose:** nothing of D5's page exists yet — an unmapped schedule (every real
+  upload) shows the empty studio with no way to choose fields; a `mapping` body is the WHOLE mapping; a checkbox with a hidden
+  "off" works without scripting and is INVERTED with it — build switches as submit buttons or selects (C-M1). A client with no
+  browser header reads and drives everything on the released 2.4.0 too, the marking and Quit included; POLARIS² sends NO
+  `Cache-Control`, and its pages WERE found in Chromium's disk cache — a product finding for the operator, not fixed here
+  (C-M2). For ruling 16: every stored `FinishVariance` in the corpus is MPXJ's own calculation, not MS Project's, so nothing
+  here is an MS Project oracle; on the task's own calendar LODESTAR's rule matches MPXJ's figure, on the project calendar 5 %
+  of rows differ — only MS Project on the operator's machine settles which rule is right (the plan's question O2, a
+  fifteen-minute check the operator can make during the freeze) (C-M3). **R-L1 is RULED**
+  (`CONTRACT.md`, after G51; the plan's section 2.1 is its full text). The plan as written costs about thirty agent runs: under
+  the saving rules A174 does NOT run it whole. **C-CORE — the lead's cut; A174 may adjust it after reading the plan:** ONE builder
+  and ONE verifier at high effort for what a test build needs: the pair's gate (no comparison while a schedule waits for its
+  fields — today a half-mapped pair draws "0 slipped … 9 removed": C2a); the form routes over B9's actions as they are (C1a's
+  routes); the schedule card with the swimlane and flag selects, "add a field" and the counts (C5a and the plain part of C5b); the
+  driving-slack section with a TYPED target and the two switches (C6); ruling 15's one plain line where an option is hidden — every
+  control a plain working form. The script's enhancements (C1b), the instruments (C0), the page's hygiene (C1c), ruling 16 (C3,
+  C4, C7, C8, C9) and the whole-page census (C10) wait for the reset. The plan's questions for the operator (its section 5,
+  O1-O6) are NOT asked yet: O3 and O5 before ruling 16 is built; O1 is R-L1's key.
+- **For the operator's laptop — say each at the test build.** (a) R-L1 (4): a browser's own features can send what a page shows or
+  what is typed (Microsoft Edge: Find on page's related matches, Translate, writing assistance) — an InPrivate window, or those
+  features off; true of POLARIS² and LODESTAR 2.2-2.4 today as well; UNVERIFIED on their machine. (b) #754: an update made over an
+  installed v1.0.312 keeps the `opentelemetry-api` already there (never imported): `pip uninstall opentelemetry-api` in that
+  environment, or a fresh install. (c) Java: Microsoft OpenJDK 17.0.19 at `%LOCALAPPDATA%\Programs\Microsoft\jdk-17.0.19+10`
+  (Session 6, below); B7b's verifier, SIMULATED only: on Windows a `java.exe` in the working folder hides PATH's Java, unnamed
+  (D-W1). `wip/notes/session6/JAVA-ON-WINDOWS.md` was NOT read by session 7.
+- **Stage E's list grows by:** B7b's D-P1, D-W1 and D-S1 (`lodestar/shortcut.py` runs a working-folder `gio`; #753 changes that
+  file on `main`); B11's V2; the paused B7bfix; and `tests/lodestar/test_lodestar_py310.py::
+  test_mutation_a_3_11_behaviour_on_the_upload_path_fails_only_the_run_on_3_10`, which lost a race on macOS once
+  (`ConnectionResetError`; run 47407630669, job 145302470719; green on the two runs around it). The operator allowed ONE re-run,
+  which was not needed (a new push re-ran the job). If it fails again: the root cause first, then the operator.
+- **The merge coordinator's state.** POLARIS is FROZEN (above). The sessions: A171A-A-C `session_01DbUKyvsZURYjtjJUB1VVo7` (#751),
+  A171A-A-A `session_01DbUKyxboFSPZDWvjcuj517` (#752) and A171A-A-D `session_01DbUKywUvUSiHqWaa77AqLw` (#753) were told at 18:34Z
+  to push nothing until a "your turn" message and to write "READY FOR A173 TO MERGE" — that line now means A174; A171A-A-B
+  `session_01DbUKyvRd1ZXR4C2E3DtJqD` (#750) waits for the operator's own Windows run; A172 `session_01DbUKyxqAg2gPoLpruaexbx` was
+  asked at 19:25Z to push nothing more. When the freeze lifts each PR merges `main`; by its tree today #748 @ `e3e940f5` declares
+  1.0.313 (A172's catch-up, pushed 18:48Z: it must take 1.0.314), #751 holds 1.0.314 (then 1.0.315), #753 1.0.315 (then 1.0.316),
+  #752 no version; ADRs 0558 / 0562 / 0560 / 0561 stand; the next free ADR is 0564. Owed to POLARIS after the freeze, a PR of its
+  own: the closure guard (#754's one test probes only 0.142.0, and nothing reads the wheel's `Requires-Dist` or the resolved
+  closure — the review's N4 and Codex's finding). Codex's one finding on #746 (the upload error is cut at 160 characters) is what
+  #751 fixes.
+- **The operator's words this session.** "rerun, once. If it fails again I look for the root cause and come back to you."
+  (19:52Z, the macOS job). "Approve plan (Recommended)" (the saving rules). On the stop hook's request to rebase, the operator
+  asked whether the rule should change; the lead advised no — the commit identity comes from the cloud environment's
+  `GIT_AUTHOR_*` / `GIT_COMMITTER_*` variables, which outrank `git config`, so the hook's recipe would re-stamp the same identity;
+  `main`'s ruleset asks for no signature; a squash is signed by GitHub — and the rule stands: never rebase, never force.
+- **Traps this session paid for.** A172 kept running after it "stood down": it opened #754 (18:25Z), pushed #748 (18:48Z) and
+  pushed to THIS branch (19:17Z) — list the open PRs and run `git ls-remote` before building what a hand-off says is missing, and
+  expect a late push. An agent inside a workflow takes no message: stop the workflow and relaunch it. A workflow runs TWO agents
+  at a time on this 4-CPU box. The lead's own documents-only correction to #754 shipped three false clauses ("CI installs real
+  poppler": no workflow installs poppler's tools; "the skips are playwright-gated": 514 of 523 were; "never measured": the figure
+  was in the PR's description) and cost a CI round: have a correction reviewed BEFORE it is pushed. Three time stamps were written
+  ahead of the clock and corrected. `list_sessions` costs about 5,000 tokens of context and `get_session` about 2,500.
+  `rerun-failed-jobs` is refused while its run is in progress. The stop hook nags about unpushed commits and untracked files at
+  every stop: commit and push early.
+
 ## Session 6 (A172) — what it did (2026-12-04, from 10:28Z; the NEWEST: where it differs from Session 5 below, THIS wins)
 
 - **UPDATE ~18:40Z — A172 STANDS DOWN (the NEWEST).** B7b is IN (`b2397474`: the bridge's Java lookup absolute-only; 16
