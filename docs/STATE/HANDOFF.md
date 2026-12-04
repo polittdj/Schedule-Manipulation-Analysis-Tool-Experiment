@@ -26,13 +26,15 @@ snapshot; it has not merged `main` @ `2fe49955` (41 commits ahead, 1 behind) and
 its tree holds ADR-0553 as its highest, v1.0.305 and LODESTAR 2.2.2).
 
 **How the close-out ran.** The stop hook forced a snapshot commit, `b09bcf17` (2026-12-03 23:55Z), while the
-close-out's first writer was at work; its CI run (#2091) could not be green, the wheel and the installers being
-rebuilt last. A container restart at about 2026-12-04 00:08Z then ended that writer (in its fourth task of six), the
-re-measurement (its notes complete, never reported) and the compatibility probe (nothing left); the auditor and the
-gate had not started. The disk survived, and the work was recovered from the running notes on it. It was finished in
-the order the orchestration script holds: a compatibility probe beside a writer for the measured sections, a second
-writer for the cross-version sentences, two independent audits, the lead's review, the rebuild (archive, wheel, nine
-installers last) and the full gate.
+close-out's first writer was at work; its CI run (#2091) could not be green, its nine installers still embedding the
+1.0.306 wheel (`floor` and both `test` jobs: the four embedded-wheel checks, nothing else). A container restart at
+about 2026-12-04 00:08Z then ended that writer (in its fourth task of six), the re-measurement (its notes complete,
+never reported) and the compatibility probe (nothing left); the auditor and the gate had not started. The disk
+survived, and the work was recovered from the running notes on it. A second snapshot, `0e2dd346` (2026-12-04 00:59Z),
+carries the nine installers regenerated from the 1.0.307 wheel (the four checks: 4 failed → 4 passed here) and these
+documents half-written. The work was finished in the order the orchestration script holds: a compatibility probe
+beside a writer for the measured sections, a second writer for the cross-version sentences, two independent audits,
+the lead's review, the last rebuild (archive, wheel, nine installers) and the full gate.
 
 ## What landed
 
@@ -58,7 +60,10 @@ installers last) and the full gate.
   `lodestar/LODESTAR.pyz` rebuilt (1,275,244 bytes, 54 members — `main`'s member list); v1.0.307, the wheel and the nine
   installers rebuilt last. The record format is untouched: `reports/session_payload.py` is `main`'s file, format 2.
 * **Documents.** `lodestar/README.md`, `docs/USER-GUIDE.md` §12c and `docs/DESIGN-SYSTEM.md` §7c still described
-  2.2's one label; each now says what 2.4 draws@@DOCS-COMPAT@@. ADR-0555.
+  2.2's one label; each now says what 2.4 draws. The README and the guide's LODESTAR section (the one after 12c)
+  also say what happens across versions, each sentence from a run of the real archives (Verified, "Across
+  versions"): 2.2 and 2.4 restore each other's exports and each draws the slide its own way; 2.1 does with a 2.4
+  export what it does with a 2.2 one; the Desktop shortcut is made once for each place the archive is kept. ADR-0555.
 
 ## Measured
 
@@ -114,6 +119,21 @@ every row, the stages' value beside this branch's.
 * **The clone's converter pin.** A depth-1 fetch of the pin `163d1942` into this clone made it a shallow boundary and
   turned `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red here, three cases. Fixed
   2026-12-04 00:15Z by deepening the fetch to depth 2 (3 failed → 3 passed). CI's own clone was never affected.
+* **Across versions** (2026-12-04). The archives of 2.1.0, of `main`'s 2.2.2 and of this branch's 2.4.0 were started
+  as programs and driven over HTTP by two instruments: **P**, the compatibility probe, on two seven-row lists (read
+  in its logs, not run again), and **X**, the second writer's own run, on a seeded list of 180 rows and one of 750.
+  2.2.2 and 2.4.0 write a byte-identical record for the same slide (X: 8 decks, 8 PDFs) — format 1 or 2, no layout
+  and no version in it. Each restored the other's twelve exports of each list (X: 48 restores; P: 12 of 12 each way,
+  and with 2.2.0 and 2.2.1): every item, link and risk came back, the layout was the RESTORING program's own and its
+  re-exports were its own bytes — 2.4.0 sets the dates at the bar on 2.2's slide, 2.2.2 one label on 2.4's. At 750
+  rows the two leave different numbers of rows off the same list (Timeline 278 against 284; Compare 307 against 318,
+  and 425 against 426 without Unique IDs), and the Excel export's Notes sheet, which names them, differs; its restore
+  sheets do not. The 2.1.0 program gave one reply and one layout for a 2.2.2 file and its 2.4.0 twin, all twelve
+  kinds (X, P). The comparison can fail: a deck with its title changed is told apart, by both programs. The Desktop
+  shortcut, on Linux, is made once per archive PATH: 2.4.0 started from another folder made a deleted shortcut
+  again, pointing at itself; put in the old file's place it wrote nothing (X, 25 checks; P). LibreOffice 26.2.7.3
+  on this branch's decks is CI's reading (the browser job on `a9ff8845`: the interop module, 19 passed). The archive
+  holds no README, so these sentences leave it current (`build_lodestar.py --check`).
 @@GATE@@
 
 ## Deliberately NOT done, UNVERIFIED, next
@@ -134,6 +154,15 @@ every row, the stages' value beside this branch's.
   windowed slides (the stages' findings, carried); the ink as a browser paints it (the per-view figures are computed
   from the token sheets); the stages' mutation battery (not run again here); every figure of D1's first build; the
   layout cost closer than "about +14 %".
+* UNVERIFIED across versions, each with what would settle it (ADR-0555 has the detail; the README says nothing of
+  the first two): **a 2.4.0 export re-saved by Microsoft PowerPoint, Excel or a PDF editor** — the operator's check
+  of 2026-10-02 predates the date text boxes; save a 2.4.0 PowerPoint export in PowerPoint and drop it on **Restore
+  a slide** in 2.4.0 and in 2.2. **A browser tab left open from 2.2 once 2.4.0 answers at its address** (both try
+  port 47810 first) — the probe's replay drew 2.4's slide with no date at any bar; it was never run live: start 2.2,
+  load a list, stop it, start 2.4.0, load the list again, click a page tab in the tab left open, then reload it.
+  **The Desktop shortcut on Windows and macOS** — only Linux's writer was run; run the same sequence on each.
+  Also not run: LibreOffice's interactive *Save As*; a real schedule's list; a POLARIS² One-Pager export restored in
+  LODESTAR.
 * Next: the operator merges #744 or not. Then #738 merges `main`, is retitled as the native-`.mpp` unit (LODESTAR
   2.5.0), drops every "format 3" reservation (ruling 9) and takes the bridge's R10 fix — its own hand-off is
   `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch, which at `4838ff34` still calls this close-out

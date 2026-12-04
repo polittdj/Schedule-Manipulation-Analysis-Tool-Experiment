@@ -58,8 +58,17 @@ data — use the **PDF** export. Exports from LODESTAR 2.0 carry no record.
 a newer format. LODESTAR 2.1 refuses such a PowerPoint or PDF by name ("the record is format 2;
 this program reads format 1"), but it has no such check for the **Excel** export: 2.1 opens a 2.2
 Excel export of a Unique-ID list as an **empty slide** ("0 item(s)"). Restore those files with
-LODESTAR 2.2. A slide whose lists have no Unique ID
-column is recorded exactly as 2.1 recorded it, and 2.1 restores it.
+LODESTAR 2.2 or 2.4. A slide whose lists have no Unique ID
+column is recorded exactly as 2.1 recorded it, and 2.1 restores it. LODESTAR 2.4 records a slide
+in the same two formats, and 2.1 does with a 2.4 export what it does with a 2.2 export.
+
+**Opening a 2.2 export in LODESTAR 2.4, and a 2.4 export in LODESTAR 2.2.** The two versions write
+the same record, so each restores the other's PowerPoint, Excel and PDF — the lists, title, dates,
+data date, marking, logic links and risks. The record holds what the slide was made from, not how
+it was drawn, so the program that restores a slide draws it its own way: in LODESTAR 2.4 a bar's
+dates are set at its two ends, as described above, even when 2.2 exported the slide, and in
+LODESTAR 2.2 every bar has one label — its name, then both dates — even when 2.4 exported it. A
+list too long for one slide may leave a different number of rows off in the two versions.
 
 The slide always fills the page: a short list gets large bars and text, a long one smaller, and it
 is never split onto a second slide. **Nothing runs off the slide and nothing is drawn over anything
@@ -135,6 +144,12 @@ with **Quit** on the page; on Linux a `LODESTAR.desktop` entry (a desktop that a
 launching* the first time is being careful, not broken). The icon and a one-line record live in
 LODESTAR's own folder under your user profile (`%LOCALAPPDATA%\LODESTAR`, `~/Library/Application
 Support/LODESTAR`, `~/.local/share/lodestar`), never beside the archive.
+
+*Once* is once for each place `LODESTAR.pyz` is kept. A LODESTAR started from another folder — a
+newer version kept beside the old one, say — makes the shortcut again, pointing at itself, even if
+you had deleted it; with two such folders the shortcut points at whichever was started last. A newer
+`LODESTAR.pyz` put in the old one's place writes nothing: the shortcut you have still points there,
+and a deleted one stays deleted (measured on Linux with LODESTAR 2.2 and 2.4).
 
 ## The Excel list
 

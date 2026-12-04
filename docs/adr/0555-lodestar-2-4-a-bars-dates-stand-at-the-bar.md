@@ -88,17 +88,21 @@ are testimony.** This record says, figure by figure, what was re-derived on this
 12. **The documents say what the slide now shows.** Three living documents still described 2.2's one label; two sweeps
     of the tree (one by container, one by content) and a probe of the layout found the sentences, and each was
     corrected in the document's own voice: `lodestar/README.md` (the Timeline and Compare bullets, the paragraph
-    "nothing is drawn over anything else", the links' sentence@@ADR-DOCS-README@@), `docs/USER-GUIDE.md` §12c (the same
-    sentences; and, in the LODESTAR section after it, one saying what LODESTAR 2.4 is) and `docs/DESIGN-SYSTEM.md`
-    §7c (the links' route and halo; rule (2), an item's own dates, a bar's AT the bar; rule (3), the places a date run
-    and a label may take; rule (4), the data-date line; a paragraph for the inside-a-bar ink; the LODESTAR token
-    sentence). The pages' own explainer sentences already follow the switch
-    (`web/onepager_common.py::dates_at_the_bar`) and were not touched.
+    "nothing is drawn over anything else", the links' sentence; and, written from the runs under Verification,
+    "Across versions": the 2.1 paragraph now sends a Unique-ID export to "LODESTAR 2.2 or 2.4" and says what 2.1 does
+    with a 2.4 export, a new paragraph says what 2.2 and 2.4 do with each other's exports, and the Desktop-shortcut
+    section says that "once" is once for each place the archive is kept), `docs/USER-GUIDE.md` §12c (the same
+    sentences; and, in the LODESTAR section after it, one saying what LODESTAR 2.4 is and one on what 2.1, 2.2 and
+    2.4 do with each other's exports) and `docs/DESIGN-SYSTEM.md` §7c (the links' route and halo; rule (2), an
+    item's own dates, a bar's AT the bar; rule (3), the places a date run and a label may take; rule (4), the
+    data-date line; a paragraph for the inside-a-bar ink; the LODESTAR token sentence). The pages' own explainer
+    sentences already follow the switch (`web/onepager_common.py::dates_at_the_bar`) and were not touched.
 
 ## The split — what was brought over, and the proof that it is exactly the dates work
 
-Ruling 10 was carried out on a new branch from `main` @ `2fe49955`. The plan was attacked before the first file
-moved (QC-3); every assumption below was tested by a command, and each survived:
+Ruling 10 was carried out on a new branch from `main` @ `2fe49955` — `claude/zealous-hamilton-4ldkzt`, draft pull
+request #744. The plan was attacked before the first file moved (QC-3); every assumption below was tested by a
+command, and each survived:
 
 * The dates work on #738 is the 37 files of `git diff 639840f 3262dfc` (plus the archive, which is rebuilt, not
   copied): 14 under `src/`, 23 under `tests/`.
@@ -238,8 +242,9 @@ steps, the first measured on a build that is on no commit: they cannot be measur
   on #738 between `3262dfc` and its head `4838ff34` (24 other files did), none changed on `main` between `78685917`
   and `2fe49955` (61 others did), and none differs between `639840f` and `main` (69 others do). The patch over the 37
   hashes to `b8bef34e…1433b6` on #738 and on this branch; with one file left out of the list it hashes otherwise. No
-  stage-A name stands in the 37 (23 files under #738's `src/` carry one). The close-out's own commits change none of
-  the 37 (`git diff --name-only 5038c56d b09bcf17`: 14 files, none of them).
+  stage-A name stands in the 37 (23 files under #738's `src/` carry one). The commits after the transfer change none
+  of the 37 (`git diff --name-only 5038c56d 0e2dd346`: 23 files — nine documents, the number's file and its two pins,
+  the archive, `pyproject.toml`, the nine installers — none of them).
 * **Red first.** The dates' non-browser test modules against `main`'s untouched `src`: 228 failed, 482 passed, 4
   errors in 105.61 s — the run's own last line. LODESTAR's two version pins failed on 2.2.2 before the number moved
   and passed after (67 passed with the archive rebuilt): the lead's record, not run again at the close-out.
@@ -266,12 +271,15 @@ steps, the first measured on a build that is on no commit: they cannot be measur
   `tests/test_state_docs.py::test_handoff_references_latest_adr` and `::test_session_log_references_latest_adr`;
   `test (3.11)` was cancelled by the next push. All four are the close-out's own checks — an ADR on disk that the
   state documents and the kickoff did not name yet, and a wheel not rebuilt yet. None is a test of the feature.
-* **CI on the snapshot `b09bcf17`** (run 47231715250, CI #2091) could not be green, because the wheel and the
-  installers are rebuilt last: its `floor` job (144700361706) failed on four embedded-wheel checks of
-  `tests/installer/test_installers.py` and on nothing else (4 failed, 7,726 passed, 605 skipped, 104 xfailed in
-  30:58), and the two state-document guards and DOC-014 passed there. `cui-guard`, the three Python 3.10 jobs and
-  the browser job (144700361967) succeeded; the two `test` jobs were still running when this was read (2026-12-04
-  00:54Z).
+* **The two snapshots.** The close-out was committed twice before it was finished. The first, `b09bcf17`
+  (2026-12-03 23:55Z; run 47231715250, CI #2091), could not be green: it carries v1.0.307 while its nine installers
+  still embed the 1.0.306 wheel. Its `floor` job (144700361706), `test (3.11)` (144700361808) and `test (3.13)`
+  (144700361807) each failed on four embedded-wheel checks of `tests/installer/test_installers.py` and on nothing
+  else (4 failed, 7,726 passed, 605 skipped, 104 xfailed — in 30:58, 1:01:48 and 1:00:29); the two state-document
+  guards and DOC-014 are not among the failures. `cui-guard`, the three Python 3.10 jobs and the browser job
+  (144700361967) succeeded. The second, `0e2dd346` (2026-12-04 00:59Z), carries the nine installers regenerated from
+  the 1.0.307 wheel, and this record half-written. The same four checks run here in one scratch copy of the tree:
+  4 failed with `b09bcf17`'s installers, 4 passed with `0e2dd346`'s.
 * **The converter pin.** The pre-flight for the installers ran `git fetch --depth 1 origin
   163d1942030851cae63bbf6cb50e8ed37795bb5a` in the clone. That made the pin itself a shallow boundary there, and
   `tests/installer/test_installers.py::test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` went red
@@ -279,6 +287,65 @@ steps, the first measured on a build that is on no commit: they cannot be measur
   the boundary moved to the pin's parent `66d98c33`, the pin measurably touches `tools/mpxj` (2 files, 10 insertions,
   1 deletion), its `tools/mpxj` tree `ce261eff` is HEAD's, and the test went from 3 failed to 3 passed (read again at
   the close-out: 3 passed).
+* **Across versions** (2026-12-04, after the restart). LODESTAR installs nothing and has no save file: what one
+  version leaves for another is its exports, its Desktop shortcut and whatever a browser tab still holds. Three
+  archives were started as programs on loopback, one at a time, and driven over HTTP: `main`'s 2.2.2 (`git show
+  origin/main:lodestar/LODESTAR.pyz`, sha-256 `3e0a0898…`), this branch's 2.4.0 (sha-256 `5dd622eb…`, the 1,275,244
+  bytes the branch carries) and the 2.1.0 of commit `64643f37`. Two instruments. **P**, the compatibility probe
+  (00:21Z to 00:53Z): two seven-row lists, each with and without the Unique ID column; its figures are read in its
+  logs and were not run again. **X**, the second writer's own run (01:15Z to 01:34Z): a seeded list of 180 rows and
+  one of 750 — crowded short bars, long names, a PRIOR list with renames, slips, new and removed rows, three and two
+  links, a two-risk register — each with and without the column, chosen so that 2.4 keeps the one label on some bars
+  and the slide leaves rows off (93 checks a list, none failed).
+  * *One record.* The record's writer and its three readers (`reports/session_payload.py`, `pptx_read.py`,
+    `pdf_read.py`, `xlsx_read.py`) are `main`'s files, unchanged on this branch (`git diff origin/main`: empty). For
+    the same slide the two versions write a byte-identical record into the deck (its custom XML part) and into the
+    PDF (X: 8 pairs of each; P: no data part differs), format 1 without the Unique ID column and 2 with it. Its keys
+    are `format`, `links`, `lists`, `marking`, `page`, `program`, `risks`, `title`, `today` and `window`: no layout
+    and no version (X: neither program's number stands anywhere in its 48 exports, inflated). The Excel export is
+    byte-identical whole where the slide holds every row (P; X at 180 rows, 4 pairs); where rows are left off one
+    part differs, the Notes sheet, which counts and names the rows the EXPORTING program's slide left off (X at 750
+    rows, 4 pairs) — the settings sheet and the "(restore)" sheets do not differ. The comparison can fail: a deck
+    exported after one change of title carries another record (P, X), and X's first form, which asked for a
+    byte-identical workbook, failed on those four.
+  * *Each restores the other's exports and draws the slide its own way.* X, on each of its two lists: 2.4.0 restored
+    the twelve exports of 2.2.2 (with and without the column × two pages × PowerPoint, Excel, PDF) and 2.2.2 the
+    twelve of 2.4.0 — 24 restores a list, 48 in all. Each opened with every item, link and risk; its layout was the
+    restoring program's own layout of the same lists; its three re-exports were byte-identical to that program's own
+    exports. So 2.2's slide restored by 2.4.0 has its dates at the bar (750 rows with Unique IDs: Timeline 390
+    bars, each with three runs; Compare 364, of which 7 keep the one label), and 2.4's slide restored by 2.2.2 has
+    one label on every bar (396 of 396; 375 of 375). At 750 rows the two programs leave a different number of rows
+    off the same list — Timeline 278 (2.2.2) against 284 (2.4.0); Compare 307 against 318 with Unique IDs, 425
+    against 426 without — and a restored slide leaves off what the RESTORING program leaves off; at 180 rows
+    neither leaves a row off. The comparison can fail: a deck whose title was changed is not the restoring
+    program's own layout, in either program. P found the same on its lists (12 of 12 each way) and with the
+    archives of 2.2.0 and 2.2.1 (12 of 12 each way; their exports are byte-identical to 2.2.2's).
+  * *2.1 treats a 2.4 export as it treats a 2.2 export.* X, on both lists, for each of the twelve kinds of file: the
+    2.1.0 program gave one reply and one layout whether 2.2.2 or 2.4.0 had written the file — a Unique-ID PowerPoint
+    or PDF refused by name ("the record is format 2; this program reads format 1."), a Unique-ID Excel export
+    opened as "0 item(s)" with nothing drawn, the six files without the column drawn with every item. P: the same on
+    its lists.
+  * *Read in P's logs only.* A deck stripped of its record is rebuilt from its alt text by either program, whichever
+    wrote it (4 of 4 each way; the risk register does not come back, as the README says of such a deck). A record
+    marked format 3 is refused by both, by name; a record doctored to carry layout keys is restored with those keys
+    ignored and dropped. A 2.0.0 export carries no record, and both say so. 2.4.0's exports on CPython 3.10.20 are
+    byte-identical to its exports on 3.13. LibreOffice 24.2.7.2's headless conversion of the four decks kept the
+    record part and none of the alt text, and both programs restored all four re-saves (8 restores). Chromium 158,
+    painting pages captured from the programs, drew 4 + 4 date texts on the Timeline and 5 + 5 on Compare after
+    2.4.0 restored 2.2's deck, and none after 2.2.2 restored 2.4's.
+  * *LibreOffice 26.2 on this branch's decks* is CI's reading: the browser job on `a9ff8845` (144666195297)
+    installed `libreoffice-impress` 4:26.2.7.3 and ran `tests/reports/test_pptx_libreoffice_interop.py`, where a
+    skip fails the job — 19 passed (the job's own log, read at the close-out).
+  * *The Desktop shortcut* (X: Linux, a scratch HOME, 25 checks, none failed; P's two runs agree). The marker in
+    LODESTAR's data folder holds the archive's PATH, and `lodestar/shortcut.py` is the same file in both versions.
+    From one path the shortcut is made once, is not written again, and stays deleted once deleted. 2.4.0 started
+    from ANOTHER folder made the deleted shortcut again, pointing at itself; 2.2.2 started again from its own
+    folder re-pointed it, and 2.4.0 once more pointed it back. A 2.4.0 file put at the path a 2.2.2 file had held
+    wrote nothing: the shortcut went on naming that path, and stayed deleted once deleted. `--shortcut` made it
+    again; `--no-shortcut` made none.
+  * *The archive holds no README.* `lodestar/LODESTAR.pyz` has 54 members and none is the README (its builder never
+    names the file): with the README's new sentences in the tree, `tools/lodestar/build_lodestar.py --check` still
+    answers "is current (1,275,244 bytes)".
 
 @@ADR-GATE@@
 
@@ -310,7 +377,21 @@ Which assumptions were tested, which survived and which were replaced:
   re-measurement had kept on disk.
 * **Fell — the installers' pre-flight**, a depth-1 fetch of the converter pin into the clone (Verification);
   replaced by a depth-2 fetch.
-* **Could not be tested:** the figures of D1's first build (UNVERIFIED).
+* **Survived — "2.2 and 2.4 restore each other's exports"**, the sentence the README was about to carry. It was
+  attacked with what the probe's two seven-row lists did not hold: crowded bars, so that 2.4 falls back to the one
+  label, and 750 rows, so that the slide leaves rows off. No check failed, and the control deck was told apart.
+* **Replaced — "the Excel export is byte-identical between the two versions"**, true of the probe's lists, which fit
+  their slide. On a list that leaves rows off, the workbook's Notes sheet names what the EXPORTING program left off,
+  and the second writer's first check failed on exactly those four workbooks. What is the same in every case is the
+  record; the README's sentence is about the record.
+* **Replaced — the README's "delete it and it stays deleted"** as a sentence about the computer. It is true of one
+  place the archive is kept (ADR-0541's "once per archive"); a newer version started from another folder makes the
+  shortcut again.
+* **Fell — "a README edit makes the archive stale."** The plan for the close-out's last documents expected the
+  archive's tests to go red on the README until the archive was rebuilt. The archive holds no README: the builder's
+  check answers "is current", and `tests/lodestar/test_lodestar_pyz.py` passed with the new sentences in the tree.
+* **Could not be tested:** the figures of D1's first build; a 2.4.0 export re-saved by PowerPoint; a browser tab
+  left open from 2.2, live — one server and one browser were never run together here (UNVERIFIED).
 
 ## Deliberately NOT done
 
@@ -351,6 +432,28 @@ Which assumptions were tested, which survived and which were replaced:
   air's "one more emergency slide"; "+25 rows on 28 slides"; +9.5 %) cannot be re-derived: that build is on no commit.
 * **The layout cost** was measured once, on a machine shared with other work, and reads within a few points; it was
   not measured in a browser session or on a real schedule.
+* **A 2.4.0 export re-saved by Microsoft PowerPoint, Excel or a PDF editor.** The operator's check of 2026-10-02 —
+  an export re-saved by PowerPoint restores — was made before a deck carried date text boxes, and no run here had
+  PowerPoint. The README's sentence keeps its date and says nothing of 2.4. Beside it stand only the measurements
+  under Verification: the record part is the part 2.2 wrote, and LibreOffice's re-saves of a 2.4.0 deck kept it.
+  Saving a 2.4.0 PowerPoint export in PowerPoint and dropping it on **Restore a slide**, in 2.4.0 and in 2.2, would
+  settle it; the same with Excel for the workbook.
+* **A browser tab left open from 2.2 once 2.4.0 answers at its address.** Both versions try port 47810 first. P
+  could only REPLAY the case — a server and a browser were never run together: 2.2's page and scripts as captured,
+  `/api/state` answered with the replies 2.4.0 had given. After a click on the page's Compare or Timeline tab 2.2's
+  script drew 2.4.0's layout with the names alone — no date at any bar, no error on the page; answered with
+  2.2.2's replies it drew 2.2's labels (the control). Not run live, and nothing is said of it in the README.
+  Starting 2.2, loading a list, stopping it, starting 2.4.0, loading the list again and clicking a page tab in the
+  tab left open would settle it. A reload of that tab should fetch 2.4's page and scripts (the page is served
+  `no-store`, the scripts `no-cache`, read in P's logs); that was not run either.
+* **The Desktop shortcut on Windows and macOS.** The once-per-path rule is decided before one of the three writers
+  is chosen (`lodestar/shortcut.py::ensure`), but only Linux's writer was run — by X, by P and by the repository's
+  own test. ADR-0541 says the same of the two writers themselves. The sequence under Verification, run on a Windows
+  and on a macOS machine, would settle it.
+* **Across versions, not covered by P or X:** a real schedule's list (theirs are seeded); LibreOffice's interactive
+  *Save As* (only its headless conversion was run); a browser other than this container's Chromium 158 and a view
+  other than Dark, for what a restored slide paints; whether a One-Pager export of POLARIS² restores in LODESTAR
+  2.2 or 2.4 (not run in either).
 
 ## Consequences
 
@@ -379,6 +482,21 @@ Which assumptions were tested, which survived and which were replaced:
     `reports/pptx.py:193` (white on `C55A11` "gives 4.34": the ratio is 4.3347, which rounds to 4.33);
   * one under `tests/` — `tests/lodestar/test_lodestar_py310.py:7` dates a finding to "LODESTAR 2.4, pull request
     738"; the release it names is now this pull request's.
+* **Exports pass between 2.2 and 2.4 in both directions, and the drawing is the restoring program's** (Verification,
+  "Across versions"). A 2.4 deck sent to someone still on 2.2 restores there as 2.2's slide of the same lists — one
+  label a bar, and on a list too long for one slide a different count of rows left off — and nothing in a file says
+  which version wrote it. 2.1 does with a 2.4 export what it does with a 2.2 export. The studio's own sentence
+  under **Restore a slide**, "The slide comes back as it was exported" (`web/lodestar_studio.py:1566`, unchanged), is
+  exact within one version only; the README now says what happens across two.
+* **A tab left open from 2.2 can draw 2.4's slide without its dates** — in P's replay; not run live (UNVERIFIED).
+  Nothing guards against it: the page's scripts carry no version, and `/api/state` names none.
+* **The Desktop shortcut follows the folder** (measured on Linux). ADR-0541 made it "once per archive", and the
+  README said "delete it and it stays deleted": true of one place, and the README now says so. Unpacking 2.4.0
+  beside 2.2 and starting it makes the shortcut again, pointing at 2.4.0, also where it had been deleted; starting
+  the older one again points it back.
+* **Seen in passing, the same in 2.1.0, 2.2.2 and 2.4.0:** after a Compare restore the message names the two lists
+  in one order from a PowerPoint or a PDF ("April.xlsx and March.xlsx") and in the other from an Excel export
+  ("March.xlsx and April.xlsx") (X). Not this release's; left as it is.
 * **What LODESTAR 2.5.0 inherits on #738.** The 37 files as the same blobs; the oracle's other reading of the
   completion check (Deliberately NOT done); the wording above; a layout that already costs about 14 % more than
   2.2's, before anything of the `.mpp` unit is drawn on the slide; and the stages' notes, which stay the only source

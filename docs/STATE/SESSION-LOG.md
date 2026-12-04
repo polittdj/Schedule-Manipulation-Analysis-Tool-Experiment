@@ -20938,8 +20938,9 @@ commit, not a rebase. The resolution:
   released. Commits: the transfer (`5038c56d` — the 37 files checked out of #738, the archive rebuilt), the number
   (`a9ff8845` — LODESTAR 2.2.2 → 2.4.0, its two pins moved red first, the ADR's draft), a snapshot the stop hook
   forced while the close-out's first writer was at work (`b09bcf17`, 2026-12-03 23:55Z — the three documents,
-  v1.0.307 and the state documents with placeholders, unaudited), then the close-out (the documents, the ADR,
-  v1.0.307, the wheel and the nine installers).
+  v1.0.307 and the state documents with placeholders, unaudited), a second snapshot (`0e2dd346`, 2026-12-04 00:59Z —
+  the nine installers regenerated from the 1.0.307 wheel, the measured sections half-written), then the close-out
+  (the finished documents and ADR; the wheel and the nine installers once more only if what they embed had changed).
 - **The split, attacked before the first file moved (QC-3):** on #738, `git diff 639840f 3262dfc` = 37 files plus the
   archive (14 under `src/`, 23 under `tests/`); none changed on #738 after `3262dfc` or on `main` since `78685917`; the
   37 at `639840f` are `main`'s, so checking the blobs out reproduces the patch byte for byte (one sha-256 both ways,
@@ -20952,13 +20953,31 @@ commit, not a rebase. The resolution:
 - **Close-out re-read (QC-2):** two independent sweeps — one by container, one by content — and a first-hand probe of
   the layout found three living documents still describing 2.2's one label: `lodestar/README.md`, `docs/USER-GUIDE.md`
   §12c and `docs/DESIGN-SYSTEM.md` §7c. Each finding was judged against the code before it was applied; a proposal to
-  call the contrast ink a fifth rule "the LAYOUT owns" fell (the painters and the tokens own it).@@LOG-COMPAT@@
+  call the contrast ink a fifth rule "the LAYOUT owns" fell (the painters and the tokens own it).
   Wording left as it is in `src/` — two window notes that say "label" and the docstrings above them, six comments,
   one test docstring: eleven places — is listed in ADR-0555's Consequences.
+- **Across versions (2026-12-04; ADR-0555's Verification has every figure):** the archives of 2.1.0, of `main`'s
+  2.2.2 and of this branch's 2.4.0 were started as programs and driven over HTTP — by the compatibility probe on two
+  seven-row lists (P, 00:21Z to 00:53Z; read in its logs) and by the second writer on a seeded list of 180 rows and
+  one of 750 (X, 01:15Z to 01:34Z). 2.2.2 and 2.4.0 write a byte-identical record (format 1 or 2; no layout, no
+  version), and each restored the other's twelve exports of each list (X: 48 restores, 93 checks a list and none
+  failed; P: 12 of 12 each way, also with 2.2.0 and 2.2.1): the layout is the RESTORING program's own and its
+  re-exports are its own bytes, so 2.4.0 sets the dates at the bar on 2.2's slide and 2.2.2 one label on 2.4's. At
+  750 rows the two leave different numbers of rows off (Timeline 278 / 284; Compare 307 / 318, and 425 / 426
+  without Unique IDs), and the Excel export's Notes sheet differs with them — X's first check, which asked for the
+  byte-identical workbook P had found on its lists, failed on those four. The 2.1.0 program gave one reply and one
+  layout for a 2.2.2 file and its 2.4.0 twin, all twelve kinds. The Desktop shortcut is made once per archive PATH
+  (X on Linux, 25 checks; P): 2.4.0 started from another folder made a deleted shortcut again, pointing at itself.
+  `lodestar/README.md` gained those sentences — "LODESTAR 2.2 or 2.4" and what 2.1 does with a 2.4 export, a
+  paragraph on 2.2 and 2.4, a paragraph on the shortcut's "once" — and the guide's LODESTAR section (the one after
+  12c) one; every sentence a test pins in the README stands. Nothing was written where nothing was measured: a
+  2.4.0 export re-saved by PowerPoint, and a browser tab left open from 2.2 (replayed by P, never run live), are
+  UNVERIFIED in the ADR and the hand-off, each with what would settle it.
 - **The close-out was interrupted twice** (times UTC, read off the commits, the API and file times). At 2026-12-03
   23:55Z the stop hook forced a snapshot commit of the half-written close-out (`b09bcf17`); its CI run #2091 could not
-  be green — the wheel and the installers are rebuilt last, and its `floor` job failed on the four embedded-wheel
-  checks alone. At about 2026-12-04 00:08Z the container restarted and ended both pipelines: the two sweeps had
+  be green — it carries v1.0.307 while its nine installers still embed the 1.0.306 wheel, and its `floor` job and
+  both `test` jobs failed on the four embedded-wheel checks alone (each 4 failed, 7,726 passed, 605 skipped, 104
+  xfailed). At about 2026-12-04 00:08Z the container restarted and ended both pipelines: the two sweeps had
   finished; the re-measurement had written its notes through its twelfth and last claim but never reported; the
   compatibility probe left nothing; the writer died in its fourth task of six; the auditor and the gate had not
   started. The disk survived, and the work was recoverable only because the writer and the re-measurement had kept
@@ -20968,9 +20987,12 @@ commit, not a rebase. The resolution:
 - **After the restart (2026-12-04):** #738's hand-off corrected (`4838ff34` on `claude/nice-fermi-vwsjau`, 00:09Z,
   documents only: this branch's third commit is an unfinished snapshot); the clone's converter pin repaired (00:15Z,
   under Verified); `origin/main` read as still `2fe49955`, ADR-0555 and v1.0.307 still free there (00:17Z); #744's
-  description given a status notice (00:17Z). The close-out was then finished in this order: a compatibility probe
-  beside a writer for the measured sections; a second writer for the cross-version sentences; two independent
-  audits; the lead's review; the rebuild (archive, wheel, nine installers last); the full gate.
+  description given a status notice (00:17Z); a second snapshot pushed (`0e2dd346`, 00:59Z — the nine installers
+  regenerated from the 1.0.307 wheel, the measured sections half-written; the four embedded-wheel checks, run here
+  in one scratch copy of the tree, are 4 failed with `b09bcf17`'s installers and 4 passed with these). The close-out
+  was finished, from 00:21Z, in this order: a compatibility probe beside a writer for the measured sections; a
+  second writer for the cross-version sentences; two independent audits; the lead's review; the last rebuild
+  (archive, wheel, nine installers); the full gate.
 - **The context wall** was MEASURED at about 357 to 361 thousand tokens where the meter assumed 920 thousand. The
   session compacted twice, and the work moved to agents and files; a memory note records the wall.
 - **Measured** (the seeded population, 648 slides; re-derived on this branch by an independent re-measurement on the

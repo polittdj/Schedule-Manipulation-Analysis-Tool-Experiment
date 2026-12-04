@@ -471,10 +471,12 @@ those fixed defects in earlier "closed" fixes:
   session compacted twice, and the work moved to agents and files; a memory note records the wall. Plan a session
   for the measured wall and push the reading into agents.
 * **2026-12-03 23:55Z — a stop hook can force a commit of unfinished work.** It forced a snapshot of the half-written
-  close-out (`b09bcf17`) and, with the push, a CI run that could not be green: the wheel and the installers are
-  rebuilt last, so its `floor` job failed on the four embedded-wheel checks. It cost a CI run and a head that said
-  nothing about the state of the work. Instead: say "snapshot" in the commit's subject, write the base an audit
-  compares against in the running notes (`a9ff8845` here), and never read a snapshot's CI as the unit's.
+  close-out (`b09bcf17`) and, with the push, a CI run that could not be green: the commit carries v1.0.307 while
+  its nine installers still embed the 1.0.306 wheel, so its `floor` job and both `test` jobs failed on the four
+  embedded-wheel checks. It cost a CI run and a head that said nothing about the state of the work. A second
+  snapshot (`0e2dd346`, 2026-12-04 00:59Z) regenerated the nine installers first, and those four checks pass on its
+  tree. Instead: say "snapshot" in the commit's subject, write the base an audit compares against in the running
+  notes (`a9ff8845` here), and never read a snapshot's CI as the unit's.
 * **2026-12-04 00:08Z — a container restart ends every agent at once, and only the disk survives.** Both pipelines
   died: the writer in its fourth task of six, the re-measurement after its last claim and before its report, the
   compatibility probe with nothing written. The writer's and the re-measurement's work was recovered from their
@@ -495,6 +497,17 @@ those fixed defects in earlier "closed" fixes:
 * **2026-12-04 — a time is read off a clock, a commit or a file.** After the restart the lead's times were estimates
   and ran 20 to 30 minutes fast (a repair "at 00:35Z" whose file time is 00:15:06Z); they reached a pull request's
   description before they were checked. Instead: `date -u`, a commit's own date, a file's time or the API's field.
+* **2026-12-04 — an equality found on a list that fits its slide is that list's.** The compatibility probe found
+  2.2's and 2.4's Excel exports byte-identical on two seven-row lists. Asked of a seeded 750-row list, where each
+  version leaves rows off, the same check failed on all four workbooks: the Notes sheet names what the EXPORTING
+  program left off (278 rows in 2.2.2, 284 in 2.4.0, on the Timeline). The record was identical throughout, so the
+  sentence that reached the README is about the record, not the file. Instead of repeating a probe on its own
+  population: attack its claim with what that population lacked — rows left off, the fallback label — and keep the
+  first red.
+* **2026-12-04 — "once" needs its scope.** The README said of the Desktop shortcut "delete it and it stays deleted";
+  ADR-0541 had made it once per archive. LODESTAR 2.4.0 started from a second folder made a deleted shortcut again
+  (measured on Linux). Instead: a sentence about what a program does once says once per what, and the upgrade — a
+  newer version beside the old one — is the case that tests it.
 
 ### 2026-12-02 (f) — `int()` is not display rounding; read the reference tool's OWN output; a census's population is part of its claim
 

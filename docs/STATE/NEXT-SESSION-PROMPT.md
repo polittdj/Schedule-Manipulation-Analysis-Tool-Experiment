@@ -38,18 +38,29 @@ best of three inks; `reports.onepager.DATE_RUNS = False` is 2.2's slide; the rec
 patch hash both ways), the red control (228 failed on `main`'s `src`), the stand-alone battery, the re-measurement of
 the stages' figures — ADR-0555's Measured table says, figure by figure, what was re-derived on the branch and what is
 carried as testimony. **Open for the OPERATOR:** merge #744 or not; real PowerPoint, Acrobat and Calibri were never in
-the loop (every render is LibreOffice 24.2, Chromium and metric-compatible faces).@@KICK-OPEN@@ **For #738:** once #744
+the loop (every render is LibreOffice 24.2, Chromium and metric-compatible faces). **Still open after #744** (the
+hand-off and ADR-0555 say what would settle each): a 2.4.0 export re-saved by PowerPoint or Excel; a browser tab
+left open from 2.2 once 2.4.0 answers at its address (replayed, never run live); the Desktop shortcut on Windows and
+macOS; the two pdfdetach tests against a real poppler. The eleven places that still speak 2.2's language (ADR-0555's
+Consequences) go with the next change that rebuilds the wheel and the installers. **For #738:** once #744
 is on `main` it merges `main` (the 37 files are the same blobs), is retitled, drops every "format 3" reservation and
 takes the bridge's R10 fix — its own hand-off is `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch;
 ADR-0554's README sentence (driving slack on the slide) goes with 2.5.0. **Traps paid:** the pre-flight fetched the
 MPXJ pin with `--depth 1` INTO the clone — the trap the twelfth section below names — and the three
-`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` cases went red in that clone (use a scratch
-repository; a fresh clone is unaffected); the first push (`a9ff8845`) was a work in progress and CI's `floor` job
-failed exactly the four tests the close-out owed — the two state-document guards, the embedded-wheel lockstep and
-DOC-014, which pins THIS file's closing line; the session's context wall was MEASURED at about 357 k tokens, not the
-920 k the meter assumed. **Not this change's, red here and on `main`'s `src` alike:** the two pdfdetach tests and the
-One-Pager caption box `[3]` / `[40]` (seen again this session); the `[jarvis]` panelkit click is carried from the
-thirteenth — its module was not run by this close-out.
+`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` cases went red in that clone (found 2026-12-03
+23:00Z; repaired 2026-12-04 00:15Z by deepening that fetch to depth 2, 3 failed → 3 passed; CI's runs of this branch
+never failed it; use a scratch repository); the first push (`a9ff8845`) was a work in progress and CI's `floor` and
+`test (3.13)` jobs each failed exactly the four tests the close-out owed — the two state-document guards, the
+embedded-wheel lockstep and DOC-014, which pins THIS file's closing line; the stop hook then forced a snapshot commit
+of the unfinished close-out (`b09bcf17`, 2026-12-03 23:55Z — its CI could not be green, nine installers still
+embedding the 1.0.306 wheel) and a second snapshot followed (`0e2dd346`, 2026-12-04 00:59Z): a snapshot's CI is not
+the unit's; a container restart at about 2026-12-04 00:08Z ended every agent at once, and the work was recovered from
+running notes on disk — no agent waits for another, and the order of work lives in the orchestration script; the
+session's context wall was MEASURED at about 357 to 361 thousand tokens, not the 920 thousand the meter assumed, and
+the session compacted twice. **Not this change's, red here and on `main`'s `src` alike:** the two pdfdetach tests and
+the One-Pager caption box `[3]` / `[40]` (seen again this session) — CI passes the caption pair in its `browser` job
+only and runs the pdfdetach pair in no job, and a skip is not a pass; the `[jarvis]` panelkit click is carried from
+the thirteenth — its module was not run by this close-out.
 
 ## A thirteenth pull request beside the campaign (2026-12-02 (f), ADR-0554 — the Path Analysis page shows driving slack to two decimals, as SSI does; v1.0.306) — MERGED as `2fe49955`
 
