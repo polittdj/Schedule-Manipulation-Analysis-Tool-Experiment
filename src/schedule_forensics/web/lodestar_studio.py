@@ -10,11 +10,18 @@ plain form posting to a v1 route, which redirects back. With scripting on,
 this module renders for the answer (:func:`studio_state`) — so a sentence, a control or a notice
 exists ONCE, in Python, never again in the browser.
 
-Everything a sentence says comes from the SAME shared pieces Polaris² renders its One-Pager pages
-from (:mod:`schedule_forensics.web.onepager` / :mod:`~schedule_forensics.web.onepager_compare` /
-:mod:`~schedule_forensics.reports`): the takeaway, the provenance chip, every notice, the column
-help, the matching rules and the explainer. The slide's geometry is the server's layout, handed to
-the browser as data (``layout``) for ``static/lodestar_slide.js`` to paint.
+Everything a sentence says about an EXCEL LIST comes from the SAME shared pieces Polaris² renders
+its One-Pager pages from (:mod:`schedule_forensics.web.onepager` /
+:mod:`~schedule_forensics.web.onepager_compare` / :mod:`~schedule_forensics.reports`): the
+takeaway, the provenance chip, every notice, the column help, the matching rules and the
+explainer. LODESTAR also takes a SCHEDULE — a native ``.mpp`` or its MS Project XML — which
+Polaris²'s pages do not, so two things are LODESTAR's own (LODESTAR 2.5; CONTRACT G30, G32): its
+INVITATIONS, each Polaris²'s sentence plus what a schedule adds (:data:`TIMELINE_EMPTY`,
+:data:`COMPARE_EMPTY_HEAD`, :data:`COMPARE_EMPTY_SUB`, :data:`SCHEDULE_HELP`, the tour's first
+step), and what it says ABOUT a schedule, in a schedule's words — through the one helper
+(:func:`~schedule_forensics.reports.onepager.words`) and
+:mod:`~schedule_forensics.web.lodestar_schedule`. The slide's geometry is the server's layout,
+handed to the browser as data (``layout``) for ``static/lodestar_slide.js`` to paint.
 
 Std-lib only (``htmlkit`` and the One-Pager page modules are), so ``LODESTAR.pyz`` carries it.
 """
@@ -29,7 +36,17 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from schedule_forensics.reports.onepager import Layout, OnePagerItem, item_done, layout_json, mdy
+from schedule_forensics.reports.onepager import (
+    FROM_SCHEDULE,
+    Layout,
+    OnePagerDoc,
+    OnePagerItem,
+    Words,
+    item_done,
+    layout_json,
+    mdy,
+    words,
+)
 from schedule_forensics.reports.onepager_compare import (
     SLACK_HEADERS,
     CompareDoc,
@@ -49,27 +66,36 @@ from schedule_forensics.web.htmlkit import _e
 from schedule_forensics.web.lodestar_actions import item_name
 from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_icons import icon
+from schedule_forensics.web.lodestar_schedule import (
+    card_line,
+    compare_waits,
+    slot_line,
+    timeline_waits,
+)
 from schedule_forensics.web.lodestar_shell import VIEWS, frame, json_block, marking_info
 from schedule_forensics.web.onepager import (
     COLUMNS_HELP,
+    EMPTY_HEAD,
+    EMPTY_SENTENCES,
     LAYOUT_OPTIONS,
     WINDOW_LEAVES_OFF,
     left_off_notice,
     linkable_items,
     linkable_lanes,
+    linkable_places,
     onepager_layout,
     onepager_title,
     onepager_view,
     option_label,
     risks_view,
 )
-from schedule_forensics.web.onepager import EMPTY_SENTENCES as TIMELINE_EMPTY
 from schedule_forensics.web.onepager import slide_sentences as timeline_sentences
 from schedule_forensics.web.onepager import window_empty_sentences as timeline_window_empty
 from schedule_forensics.web.onepager_common import COMPARE_EXPLAINER, OnePagerSession, uid_card
 from schedule_forensics.web.onepager_compare import (
     _RULES,
     DUPLICATES_HEAD,
+    EMPTY_SUB,
     MATCHING_HEAD,
     NO_CHANGES,
     REPEATED_IDS_HEAD,
@@ -77,6 +103,7 @@ from schedule_forensics.web.onepager_compare import (
     change_log_rows,
     has_ids,
     linkable_row_lanes,
+    linkable_row_places,
     linkable_rows,
     matching_notice,
     onepager_compare_doc,
@@ -84,7 +111,6 @@ from schedule_forensics.web.onepager_compare import (
     onepager_compare_title,
     onepager_compare_view,
 )
-from schedule_forensics.web.onepager_compare import EMPTY_SUB as COMPARE_EMPTY_SUB
 from schedule_forensics.web.onepager_compare import empty_head as compare_empty_head
 from schedule_forensics.web.onepager_compare import slide_sentences as compare_sentences
 from schedule_forensics.web.onepager_compare import (
@@ -108,6 +134,38 @@ DEMOS: tuple[tuple[str, str, str], ...] = (
 
 #: The design's link-helper hints, by how far the pick has got.
 HINT_NONE = "Click a predecessor on the slide, then a successor — or drag one onto the other."
+
+# ── LODESTAR's own invitations (LODESTAR 2.5, CONTRACT G32) ────────────────────────────────────
+# Polaris²'s pages take an Excel list and nothing else, and their sentences keep their bytes.
+# LODESTAR also takes a schedule, so each of its invitations is Polaris²'s BASE plus what a
+# schedule adds — never a second wording of the base.
+
+#: The Timeline with nothing to draw, ``(takeaway, its line)``: the shared head, then LODESTAR's
+#: own invitation; Polaris²'s line, then what a schedule gives in its place.
+TIMELINE_EMPTY: tuple[str, str] = (
+    f"{EMPTY_HEAD}drop an Excel list, or a .mpp or MS Project XML schedule, to build the "
+    "one-pager.",
+    f"{EMPTY_SENTENCES[1]} A schedule gives the same from its own fields: you choose the field "
+    "that names each task's swimlane and the flag that marks the tasks to draw.",
+)
+#: Compare with nothing loaded: its takeaway, and its line — Polaris²'s whole, then LODESTAR's.
+COMPARE_EMPTY_HEAD = (
+    "Drop two One-Pager lists, or two schedules (.mpp or MS Project XML) — a PRIOR and a "
+    "CURRENT — to see what moved."
+)
+COMPARE_EMPTY_SUB = (
+    f"{EMPTY_SUB} Two schedules are compared the same way, matched by their tasks' Unique IDs."
+)
+#: What a schedule gives, beside "What the Excel list holds" (which stays true of an Excel list).
+SCHEDULE_HELP = (
+    "A native <b>.mpp</b> file or its <b>MS Project XML</b> (.xml). You choose the field that "
+    "names each task's swimlane and the Yes / No field that marks the tasks to draw; the slide "
+    "draws those tasks with the start and finish dates the schedule stores — a diamond for a "
+    "task the file marks as a milestone, a check beside a task at 100 % complete. A task is "
+    "known by its <b>Unique ID</b>, and Compare matches two schedules by it: a schedule has no "
+    "header to set up. A .mpp needs Java 17 or later and LODESTAR's converter folder (mpxj); an "
+    ".xml needs nothing more."
+)
 
 
 @dataclass(frozen=True)
@@ -269,7 +327,10 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
     title = onepager_title(st)
     notices: list[Notice] = []
     if doc is not None and doc.problems:
-        notices.append(Notice("skipped", "fail", "Rows skipped", items=tuple(doc.problems)))
+        # a list's rows are skipped; a schedule skips none — its flagged tasks are left out
+        said = words(doc.derived)
+        key = "left-out" if said.schedule else "skipped"
+        notices.append(Notice(key, "fail", said.left_out, items=tuple(doc.problems)))
     if lay is None and doc is not None and doc.items and win is not None:
         notices.append(
             Notice(
@@ -289,6 +350,13 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
             title=title,
         )
     if lay is None or doc is None or view is None:
+        if doc is not None and words(doc.derived).schedule:
+            # a schedule that draws no task yet: what was read and what to choose — never
+            # "no list loaded", which would be false (CONTRACT G30)
+            head, line = timeline_waits(doc)
+            return PageModel(
+                "timeline", "unusable", head, _e(line), notices=notices, window=win, title=title
+            )
         return PageModel(
             "timeline",
             "unusable" if doc is not None else "empty",
@@ -344,14 +412,17 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
     win = st.onepager_compare_window
     title = onepager_compare_title(st)
     notices: list[Notice] = []
-    skipped = tuple(
-        f"{name}: {p}"
-        for name, doc in (("PRIOR", prior), ("CURRENT", current))
-        if doc is not None
-        for p in doc.problems
-    )
-    if skipped:
-        notices.append(Notice("skipped", "fail", "Rows skipped", items=skipped))
+    # what each file did not draw, under its own words: a list's rows skipped, a schedule's
+    # flagged tasks left out — two notices when the pair is one of each
+    for key, kind in (("skipped", words()), ("left-out", words(FROM_SCHEDULE))):
+        undrawn = tuple(
+            f"{name}: {p}"
+            for name, doc in (("PRIOR", prior), ("CURRENT", current))
+            if doc is not None and words(doc.derived) == kind
+            for p in doc.problems
+        )
+        if undrawn:
+            notices.append(Notice(key, "fail", kind.left_out, items=undrawn))
     if full is not None and full.rows and cdoc is not None and not cdoc.rows and win is not None:
         notices.append(
             Notice(
@@ -372,17 +443,25 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         )
     if cdoc is None or lay is None:
         have = sum(d is not None for d in (prior, current))
+        # with a schedule in a slot the page says which file is loaded and what each lacks —
+        # never that "lists are empty of usable rows" (CONTRACT G30)
+        waits = compare_waits(prior, current)
         return PageModel(
             "compare",
             "empty" if have < 2 else "unusable",
-            compare_empty_head(have),
-            COMPARE_EMPTY_SUB,
+            (COMPARE_EMPTY_HEAD if not have else compare_empty_head(have))
+            if waits is None
+            else waits[0],
+            COMPARE_EMPTY_SUB if waits is None else _e(waits[1]),
             notices=notices,
             window=win,
             title=title,
         )
     t = cdoc.totals
     head, sub, prov = compare_sentences(cdoc, win, today, chosen)
+    # the notices' headings name the pair as it is: two lists, two schedules, or two files
+    said = cdoc.said
+    files = "schedules" if said.schedule else "files" if said.mixed else "lists"
     # two different facts, two notices (ADR-0545): DUPLICATE NAME rows are compared with
     # nothing; rows whose Unique ID repeats ARE compared — by swimlane and name
     duplicates, repeated = split_problems(cdoc.problems)
@@ -392,20 +471,23 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         notices.append(Notice("uid-repeat", "warn", REPEATED_IDS_HEAD, items=repeated))
     if cdoc.flags:
         notices.append(
-            Notice("flags", "warn", "Completion changes between the lists", items=tuple(cdoc.flags))
+            Notice(
+                "flags", "warn", f"Completion changes between the {files}", items=tuple(cdoc.flags)
+            )
         )
     left_off, lay_notes = _left_off_notices(lay)
     notices += left_off
     # the matching mode, said outright: by Unique ID (and for how many), or by name and why —
     # a WARNING when both lists carry Unique IDs and none of them pairs an item
     level, matching = matching_notice(prior, current, full or cdoc)
-    notices.append(Notice("matching", level, MATCHING_HEAD, matching))
+    matched = MATCHING_HEAD if files == "lists" else f"How the {files} were matched"
+    notices.append(Notice("matching", level, matched, matching))
     assumed = lay_notes + tuple(cdoc.notes)
     if assumed:
         notices.append(Notice("assumed", "info", "Read with an assumption", items=assumed))
     if cdoc.sheet_notes:
         notices.append(
-            Notice("read", "info", "How each list was read", items=tuple(cdoc.sheet_notes))
+            Notice("read", "info", f"How each {files[:-1]} was read", items=tuple(cdoc.sheet_notes))
         )
     if win is not None and full is not None:
         notices.append(
@@ -771,6 +853,8 @@ def _empty(model: PageModel) -> str:
         f'<div class="ls-row" style="justify-content:center">{ways}{template}{ex}</div>'
         "<details><summary>What the Excel list holds</summary>"
         f'<p style="margin:8px 0 0">{COLUMNS_HELP}</p></details>'
+        "<details><summary>What a schedule gives</summary>"
+        f'<p style="margin:8px 0 0">{SCHEDULE_HELP}</p></details>'
         '<div class="ls-slidebox ls-demo-box" id=lsDemoBox hidden>'
         '<div id=lsSlide class=ls-slide role=img aria-label="The example slide (a demonstration)"></div>'
         "<div class=ls-demo-note id=lsDemoNote hidden role=status aria-live=polite>"
@@ -898,7 +982,7 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
     if view is None or not view.items:
         return ""
     ids = bool(view.uid_column)
-    sheet = not view.derived
+    sheet = words(view.derived).row_column
     fields = view.extra_fields
     rows = "".join(
         "<tr>"
@@ -974,7 +1058,8 @@ def _compare_rows(cdoc: CompareDoc) -> str:
     (whether or not the slide shows it: G38) each side's slack and the change follow, then a
     "Prior <label>" / "Current <label>" pair per field the CURRENT document selects."""
     ids = has_ids(cdoc)
-    keep_prior, keep_current = not cdoc.prior_derived, not cdoc.current_derived
+    keep_prior = words(cdoc.prior_derived).row_column
+    keep_current = words(cdoc.current_derived).row_column
     slack = has_slack(cdoc)
     fields = cdoc.extra_fields
 
@@ -1078,7 +1163,8 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
     ids, entries = change_log_rows(full)
     scope = change_log_scope(full, view)
     # a side derived from a schedule has no sheet row to name (CONTRACT G34)
-    keep_prior, keep_current = not full.prior_derived, not full.current_derived
+    keep_prior = words(full.prior_derived).row_column
+    keep_current = words(full.current_derived).row_column
     body = (
         "".join(
             "<tr>"
@@ -1111,7 +1197,8 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
         # sentence (a rename beside both dates) is meant to wrap inside the drawer
         "<table class=ls-table id=lsChangeLog>"
         "<caption>Change log — every compared item that is not plainly unchanged: what changed "
-        "between the prior list and the current one, moves in calendar days with both dates"
+        f"between the prior {words(full.prior_derived).list} and the current one, moves in "
+        "calendar days with both dates"
         f"{'. ' + _e(scope) if scope else ''}"
         f"</caption><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
     )
@@ -1121,14 +1208,123 @@ def _notices(model: PageModel) -> str:
     return f"<div class=ls-notices id=lsNotices>{''.join(caveat(n) for n in model.notices)}</div>"
 
 
-#: The six matching rules, read out of the v1 page's one copy (``onepager_compare._RULES``).
+#: The seven matching rules of two Excel lists, read out of the v1 page's one copy
+#: (``onepager_compare._RULES``) — Polaris²'s text, shown verbatim for a pair of Excel lists.
 _RULE_PARAS: tuple[str, ...] = tuple(re.findall(r"<p>.*?</p>", _RULES, flags=re.S))
+
+#: LODESTAR's own seven for a pair of SCHEDULES (LODESTAR 2.5, CONTRACT G30): the same seven
+#: subjects, each as it is true of two schedules. Polaris²'s say "column B", "the list has no
+#: calendar" and "The status column. Column F …" — all false of a schedule, which has no sheet,
+#: carries its calendar and is complete at 100 %. The change log's paragraph is true of both and
+#: is Polaris²'s own.
+_SCHEDULE_RULE_PARAS: tuple[str, ...] = (
+    "<p><b>The key.</b> Two schedules are matched by each task's <b>Unique ID</b> — MS "
+    "Project's own number, which stays with a task whatever it is called, wherever it stands in "
+    "its schedule and whatever swimlane its field names now; the order of the tasks never "
+    "matters. A task whose Unique ID is in only one of the two schedules is <b>NEW</b> or "
+    "<b>REMOVED</b>. Two tasks are never matched by name: one name under one swimlane with two "
+    "Unique IDs is two tasks, and the page says so.</p>",
+    "<p><b>A rename or a swimlane move.</b> It is <b>one item</b>: drawn once, under its "
+    "CURRENT name and in its CURRENT swimlane, and the change is written in the change log — "
+    "<i>renamed (was “the old name”)</i>, <i>swimlane was “the old swimlane”</i>.</p>",
+    _RULE_PARAS[2],
+    "<p><b>The unit.</b> Calendar days, always: a move is the number of days between the dates "
+    "the two schedules store for a task. Any move of one day or more is a change; there is no "
+    "threshold below which an item reads unchanged. Driving slack, where a target is set, is "
+    "counted in working days of each schedule's own project calendar.</p>",
+    "<p><b>Which schedule is prior.</b> Your choice at the two slots — never inferred from a "
+    "file name. Swap them with one click if you dropped them the other way round.</p>",
+    "<p><b>Complete.</b> A task its schedule holds at <b>100 %</b> complete is complete, and "
+    "the slide draws a check beside its current shape; a task below 100 % is not.</p>",
+    "<p><b>Logic links.</b> Only the links you add are drawn, between the items' CURRENT "
+    "positions; a REMOVED item has none to join, and the schedules' own links are not drawn. A "
+    "link keeps its items by their Unique ID — so it survives a rename, a swimlane move, a slip "
+    "and next month's schedule; a link whose item is not on the slide is listed as not drawn, "
+    "with the reason.</p>",
+)
+#: ... and what stands before Polaris²'s seven for a pair of one Excel list and one schedule:
+#: the seven are then true of the LIST, and this says what is true of the schedule.
+_MIXED_RULE_LEAD = (
+    "<p><b>One list, one schedule.</b> The schedule's tasks carry MS Project's own Unique IDs — "
+    "matched against the list's Unique ID column where it has one — and are complete at "
+    "<b>100 %</b>; a schedule has no rows, no columns and no status column, and its dates are "
+    "the ones it stores. What follows says how the Excel list is read and matched.</p>"
+)
+#: How to read a pair of schedules (:func:`compare_explainer`'s second text): Polaris²'s says a
+#: check "means the status column marks it complete" and that moves are calendar days "because
+#: the list carries no calendar" — both false of a schedule.
+_SCHEDULE_HOW = (
+    "An arrow pointing right is a slip and one pointing left a pull-in; how far each moved is "
+    "written in the CHANGE SUMMARY beside its swimlane (finish +N cal d) and in the change log, "
+    "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
+    "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
+    "beside a shape means its schedule holds it at 100 % complete; a thin dark arrow between "
+    "two items is a logic link the operator drew. Moves are calendar days: the days between the "
+    "dates the two schedules store. A task is matched by its Unique ID, so a renamed or "
+    "re-homed task is one item under its current name and the change log says what it was "
+    "called. Two tasks are never matched by name."
+)
+_MIXED_HOW = (
+    "An arrow pointing right is a slip and one pointing left a pull-in; how far each moved is "
+    "written in the CHANGE SUMMARY beside its swimlane (finish +N cal d) and in the change log, "
+    "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
+    "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
+    "beside a shape means the list's status column marks it complete, or the schedule holds it "
+    "at 100 %; a thin dark arrow between two items is a logic link the operator drew. Moves are "
+    "calendar days: the days between the two files' dates. Where the list has a Unique ID "
+    "column a task is matched by its id, so a renamed or re-homed task is one item under its "
+    "current name and the change log says what it was called; an item of the list with no "
+    "usable id is matched by swimlane and name."
+)
+
+
+def rule_paras(said: Words) -> tuple[str, ...]:
+    """The matching rules for the pair ``said`` is the words of: Polaris²'s seven, verbatim, for
+    two Excel lists (or nothing loaded); LODESTAR's own seven for two schedules; for one of
+    each, the lead that says what is true of the schedule, then Polaris²'s seven."""
+    if said.schedule:
+        return _SCHEDULE_RULE_PARAS
+    return (_MIXED_RULE_LEAD, *_RULE_PARAS) if said.mixed else _RULE_PARAS
+
+
+def compare_explainer(said: Words) -> tuple[str, str, str]:
+    """LODESTAR's own "How to read this" — ``(what it shows, how to read it, why it matters)``
+    — for the pair on the page (CONTRACT G30, G32). Two Excel lists: Polaris²'s three texts,
+    the very object. A pair with a schedule in it: a NEW tuple — what it shows is Polaris²'s
+    sentence with the pair and the check named as they are (so it follows the dates-at-the-bar
+    switch with it), how to read it is LODESTAR's own, why it matters is Polaris²'s."""
+    if not (said.schedule or said.mixed):
+        return COMPARE_EXPLAINER
+    what, _how, why = COMPARE_EXPLAINER
+    pair = "Two schedules" if said.schedule else "A One-Pager list and a schedule"
+    check = (
+        "what is 100 % complete"
+        if said.schedule
+        else "what the list's status column marks complete or the schedule holds at 100 %"
+    )
+    what = what.replace("Two One-Pager lists", pair, 1)
+    what = what.replace("what the status column marks complete", check, 1)
+    return what, _SCHEDULE_HOW if said.schedule else _MIXED_HOW, why
+
+
+def _pair_words(st: OnePagerSession) -> Words:
+    """The words of whatever the two Compare slots hold (an empty slot says nothing)."""
+    held = [d.derived for d in (st.onepager_prior, st.onepager_current) if d is not None]
+    return words(*held)
 
 
 def _compare_extras(st: OnePagerSession, model: PageModel) -> str:
+    said = _pair_words(st)
+    matched = (
+        "How the two schedules are matched"
+        if said.schedule
+        else "How the list and the schedule are matched"
+        if said.mixed
+        else "How the two lists are matched"
+    )
     rules = (
-        "<details class=ls-rules id=lsRules><summary class=ls-kicker>How the two lists are matched"
-        f"</summary>{''.join(_RULE_PARAS)}</details>"
+        f"<details class=ls-rules id=lsRules><summary class=ls-kicker>{matched}"
+        f"</summary>{''.join(rule_paras(said))}</details>"
     )
     cdoc, _omitted = onepager_compare_view(st)
     if model.kind != "slide" or cdoc is None:
@@ -1175,7 +1371,7 @@ def _compare_extras(st: OnePagerSession, model: PageModel) -> str:
         )
 
     body = "".join(row(s) for s in cdoc.lanes) + row(cdoc.totals, True)
-    what, how, why = COMPARE_EXPLAINER
+    what, how, why = compare_explainer(cdoc.said)
     return (
         "<div class=ls-cmp-extras>"
         '<div class=ls-card style="overflow:auto"><div class="ls-card-head ls-kicker">'
@@ -1243,13 +1439,22 @@ def _list_section(st: OnePagerSession) -> str:
     card = ""
     if doc is not None:
         lanes = len({it.lane for it in doc.items})
-        ids = _e(uid_card(doc))
+        said = _card_said(doc)
         card = (
             f'<div class=ls-file>{icon("file-spreadsheet", 20)}<div style="min-width:0;flex:1">'
             f"<div class=ls-file-name data-no-i18n>{_e(doc.source)}</div>"
-            f"<div class=ls-file-sub>{len(doc.items)} items · {lanes} swimlanes{ids}</div></div></div>"
+            f"<div class=ls-file-sub>{said or f'{len(doc.items)} items · {lanes} swimlanes'}"
+            f"{'' if said else _e(uid_card(doc))}</div></div></div>"
         )
-    verb = "Replace the list — drop a workbook here, or" if doc else "Drop the Excel list here, or"
+    # the slot takes an Excel list or a schedule (CONTRACT D5): its invitation says both, and a
+    # schedule that stands in it is called a schedule
+    verb = (
+        "Drop the Excel list, or a schedule (.mpp or .xml), here, or"
+        if doc is None
+        else "Replace the schedule — drop a schedule or a workbook here, or"
+        if words(doc.derived).schedule
+        else "Replace the list — drop a workbook or a schedule here, or"
+    )
     clear = (
         '<form action="/onepager/clear" method=post class=ls-inline>'
         + button("Clear list", variant="ghost", size="sm", kind="submit")
@@ -1261,7 +1466,7 @@ def _list_section(st: OnePagerSession) -> str:
         '<form class=ls-drop id=lsDrop data-ls-drop=list action="/onepager/upload" method=post '
         'enctype="multipart/form-data">'
         f"<span>{verb}</span>"
-        '<input type=file name=file accept=".xlsx" id=lsFile class=ls-file-input>'
+        '<input type=file name=file accept=".xlsx,.mpp,.xml" id=lsFile class=ls-file-input>'
         '<div class=ls-row style="justify-content:center">'
         '<label for=lsFile class="aismat-btn aismat-btn--secondary aismat-btn--sm" data-ls-choose=list>'
         f"{icon('upload', 14)}<span>Choose a file</span></label>"
@@ -1288,9 +1493,18 @@ def _list_section(st: OnePagerSession) -> str:
     )
 
 
+def _card_said(doc: OnePagerDoc) -> str:
+    """A SCHEDULE's line on the Timeline's file card, escaped — ``""`` for an Excel list, whose
+    card says its items, its swimlanes and the column its Unique IDs were read from."""
+    return _e(card_line(doc)) if words(doc.derived).schedule else ""
+
+
 def _slot_info(doc: Any) -> str:
     if doc is None:
         return "Nothing loaded yet."
+    if words(doc.derived).schedule:
+        # a schedule has no column B, no status column and no skipped rows: its own line
+        return slot_line(doc)
     done = sum(1 for it in doc.items if it.complete)
     column = (
         f"column {doc.status_column}: {done} complete"
@@ -1316,7 +1530,7 @@ def _two_lists_section(st: OnePagerSession) -> str:
             f"<form class=ls-slot data-ls-drop={slot} id=lsSlot{slot.capitalize()} "
             'action="/onepager-compare/upload" method=post enctype="multipart/form-data">'
             f"<input type=hidden name=slot value={slot}>"
-            f'<input type=file name=file accept=".xlsx" id={sid} class=ls-file-input>'
+            f'<input type=file name=file accept=".xlsx,.mpp,.xml" id={sid} class=ls-file-input>'
             f"<div class=ls-slot-head><b>{slot.upper()}</b><span class=ls-row>"
             f'<label for={sid} class="aismat-btn aismat-btn--secondary aismat-btn--sm" data-ls-choose={slot}>'
             f"{icon('upload', 14)}<span>Choose</span></label>"
@@ -1435,8 +1649,11 @@ def _links_section(st: OnePagerSession, model: PageModel) -> str:
     links = st.onepager_compare_links if compare else st.onepager_links
     drawn = {(d.pred, d.succ, d.kind) for d in (model.layout.links if model.layout else [])}
     lanes = linkable_row_lanes(st) if compare else linkable_lanes(st)
+    # where each item stands, in its document's words: a sheet row — a schedule's Unique ID
+    places = linkable_row_places(st) if compare else linkable_places(st)
     opts = [("", "— pick an item —")] + [
-        (k, option_label(label, row, lanes.get(k, ""))) for k, label, row in linkable
+        (k, option_label(label, row, lanes.get(k, ""), places.get(k, "")))
+        for k, label, row in linkable
     ]
     titles = {k: label for k, label, _row in linkable}
     kinds = "".join(
@@ -1686,7 +1903,9 @@ def rail_region(st: OnePagerSession, model: PageModel, history: History) -> str:
 # ── the page, and the state the studio's script paints from ────────────────────────────────────
 
 #: The guided tour, ``(target, title, body)`` — the design handoff's seven steps; the first
-#: names the template's six columns since ADR-0545 (it named five), the rest are verbatim.
+#: names the template's six columns since ADR-0545 (it named five) and, since LODESTAR 2.5, ends
+#: on LODESTAR's own invitation of a schedule; the second says "the file's name" (a schedule is
+#: no workbook); the rest are verbatim.
 TOUR: tuple[tuple[str, str, str], ...] = (
     (
         "drop",
@@ -1694,12 +1913,13 @@ TOUR: tuple[tuple[str, str, str], ...] = (
         "Drop the Excel list here — one sheet: A swimlane · B Unique ID · C task · D start · E "
         "finish · F complete. Download the template for the header row ready-made — its column-B "
         "heading is what tells LODESTAR the Unique IDs are there. A list without that column is "
-        "still read.",
+        "still read. Or drop a schedule — a .mpp or its MS Project XML — and choose the fields "
+        "that give its swimlanes and mark the tasks to draw.",
     ),
     (
         "title",
         "Name the slide",
-        "The title is the workbook's name until you type your own. Every change redraws the slide "
+        "The title is the file's name until you type your own. Every change redraws the slide "
         "at once — no reload.",
     ),
     (

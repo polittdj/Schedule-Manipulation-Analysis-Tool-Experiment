@@ -33,10 +33,12 @@ from schedule_forensics.reports.onepager import (
     key_aliases,
     layout_notes,
     left_off_note,
+    nothing_drawn,
     onepager_tableset,
     parse_date,
     parse_numbered_workbook,
     uid_remedy_of,
+    words,
 )
 from schedule_forensics.reports.onepager_compare import (
     UNCHANGED,
@@ -998,6 +1000,53 @@ def _compare_facts(
     return out
 
 
+def _no_timeline_slide(doc: OnePagerDoc | None) -> str:
+    """Why the Timeline has no slide to export: a date window that holds no item; a SCHEDULE
+    that draws no task yet — said in the document's own words (what to choose, or that no task
+    is flagged: CONTRACT G30), never that a list is missing; or nothing loaded at all."""
+    if doc is not None and doc.items:
+        return "no item falls inside the date window — there is no slide to export"
+    if doc is not None and words(doc.derived).schedule:
+        return f"{nothing_drawn(doc)} There is no slide to export."
+    return "load a one-pager list first — there is no slide to export"
+
+
+def _no_compare_slide(st: OnePagerSession) -> str:
+    """Why Compare has no slide to export — as :func:`_no_timeline_slide`: with a SCHEDULE in a
+    slot the sentence says which slot is empty, or why each file draws nothing."""
+    full = onepager_compare_doc(st)
+    if full is not None and full.rows:
+        return "no compared item falls inside the date window — there is no slide"
+    slots = (("PRIOR", st.onepager_prior), ("CURRENT", st.onepager_current))
+    if not any(doc is not None and words(doc.derived).schedule for _slot, doc in slots):
+        return "load a PRIOR and a CURRENT one-pager list first — there is no slide"
+    empty = _empty_slot(st)
+    if empty:
+        return f"{empty} — there is no slide"
+    why = " ".join(
+        f"{slot}: {nothing_drawn(doc) if words(doc.derived).schedule else _NO_ITEMS_IN_LIST}"
+        for slot, doc in slots
+        if doc is not None
+    )
+    return f"no task is drawn yet — there is no slide. {why}"
+
+
+def _empty_slot(st: OnePagerSession) -> str:
+    """``the CURRENT slot is empty: Compare needs a PRIOR and a CURRENT`` when one slot holds a
+    SCHEDULE and the other nothing — ``""`` otherwise (two documents; or no schedule, where
+    today's "load a PRIOR and a CURRENT one-pager list first" stands)."""
+    slots = (("PRIOR", st.onepager_prior), ("CURRENT", st.onepager_current))
+    if not any(doc is not None and words(doc.derived).schedule for _slot, doc in slots):
+        return ""
+    empty = [slot for slot, doc in slots if doc is None]
+    return f"the {empty[0]} slot is empty: Compare needs a PRIOR and a CURRENT" if empty else ""
+
+
+#: What :func:`_no_compare_slide` says of an Excel list that stands beside a schedule and holds
+#: no item either.
+_NO_ITEMS_IN_LIST = "The list has no usable item."
+
+
 def onepager_pptx(
     st: OnePagerSession,
     today: dt.date,
@@ -1013,9 +1062,7 @@ def onepager_pptx(
     lay = onepager_layout(st, today, made)
     doc, _omitted = onepager_view(st)
     if lay is None or doc is None:
-        if st.onepager is not None and st.onepager.items:
-            return "no item falls inside the date window — there is no slide to export"
-        return "load a one-pager list first — there is no slide to export"
+        return _no_timeline_slide(st.onepager)
     source = (
         f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
         f"by {generator}"
@@ -1051,9 +1098,7 @@ def onepager_pdf(
     lay = onepager_layout(st, today, made)
     doc, _omitted = onepager_view(st)
     if lay is None or doc is None:
-        if st.onepager is not None and st.onepager.items:
-            return "no item falls inside the date window — there is no slide to export"
-        return "load a one-pager list first — there is no slide to export"
+        return _no_timeline_slide(st.onepager)
     source = (
         f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
         f"by {generator}"
@@ -1083,10 +1128,7 @@ def compare_pptx(
     lay = onepager_compare_layout(st, today, made)
     doc, _omitted = onepager_compare_view(st)
     if lay is None or doc is None:
-        full = onepager_compare_doc(st)
-        if full is not None and full.rows:
-            return "no compared item falls inside the date window — there is no slide"
-        return "load a PRIOR and a CURRENT one-pager list first — there is no slide"
+        return _no_compare_slide(st)
     source = (
         f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
         f"moves in calendar days · generated {made.isoformat()} by {generator}"
@@ -1122,10 +1164,7 @@ def compare_pdf(
     lay = onepager_compare_layout(st, today, made)
     doc, _omitted = onepager_compare_view(st)
     if lay is None or doc is None:
-        full = onepager_compare_doc(st)
-        if full is not None and full.rows:
-            return "no compared item falls inside the date window — there is no slide"
-        return "load a PRIOR and a CURRENT one-pager list first — there is no slide"
+        return _no_compare_slide(st)
     source = (
         f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
         f"moves in calendar days · generated {made.isoformat()} by {generator}"
@@ -1171,7 +1210,12 @@ def onepager_workbook(
         extra_notes=(*layout_notes(doc), *_left_off_notes(lay)),
     )
     # no slide at all: the window hid every item — or the list has none to show (review SKL-5)
-    why = _NO_SLIDE if st.onepager is not None and st.onepager.items else _NO_ITEMS
+    # — or it is a schedule that draws no task yet, which is no list without a usable item
+    said = words(doc.derived)
+    if st.onepager is not None and st.onepager.items:
+        why = _NO_SLIDE_TASKS if said.schedule else _NO_SLIDE
+    else:
+        why = _NO_TASKS if said.schedule else _NO_ITEMS
     ts = _with_links(
         ts, st.onepager_links, lay.links if lay else [], lay.link_notes if lay else [why]
     )
@@ -1186,6 +1230,9 @@ def compare_workbook(
     log" sheet is the whole comparison's (:func:`change_log_doc` — the complete record)."""
     doc, omitted = onepager_compare_view(st)
     if doc is None:
+        empty = _empty_slot(st)
+        if empty:
+            return f"{empty} — nothing to export"
         return "load a PRIOR and a CURRENT one-pager list first — nothing to export"
     lay = onepager_compare_layout(st, today, prepared)
     ts = compare_tableset(
@@ -1196,7 +1243,11 @@ def compare_workbook(
         full=change_log_doc(st),
     )
     full = onepager_compare_doc(st)
-    why = _NO_SLIDE if full is not None and full.rows else _NO_ROWS
+    with_schedule = doc.said.schedule or doc.said.mixed
+    if full is not None and full.rows:
+        why = _NO_SLIDE_FILES if with_schedule else _NO_SLIDE
+    else:
+        why = _NO_FILE_ROWS if with_schedule else _NO_ROWS
     ts = _with_links(
         ts,
         st.onepager_compare_links,
@@ -1242,6 +1293,12 @@ def _with_record(
 _NO_SLIDE = "No item of the list falls inside the date window, so no logic link is drawn."
 _NO_ITEMS = "The list has no usable item, so no logic link is drawn."
 _NO_ROWS = "Neither list has a usable item, so no logic link is drawn."
+#: ... and the same of a schedule (LODESTAR 2.5): it has no "usable items" to lack — no task of
+#: it is drawn — and a pair with a schedule in it is two FILES, not two lists.
+_NO_TASKS = "No task of the schedule is drawn, so no logic link is drawn."
+_NO_FILE_ROWS = "Neither file draws an item, so no logic link is drawn."
+_NO_SLIDE_TASKS = "No task of the schedule falls inside the date window, so no logic link is drawn."
+_NO_SLIDE_FILES = "No compared item falls inside the date window, so no logic link is drawn."
 
 
 def _with_links(

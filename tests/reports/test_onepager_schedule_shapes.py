@@ -268,7 +268,9 @@ def test_it_is_in_the_window_and_in_the_order_its_finish_gives_it() -> None:
     assert [i.name for i in kept] == ["Straddler", "In by finish"]
     assert [i.name for i in omitted] == ["Out by finish"]
     wdoc, said = op.windowed_doc(_doc([straddler, out_by_finish, in_by_finish]), win)
-    assert said == ["Lane · Out by finish (5/3/27, row 3)"]
+    # a schedule's task is named by its Unique ID, never by a row of a sheet the operator never
+    # saw (stage B11, CONTRACT G48: this line read "(5/3/27, row 3)")
+    assert said == ["Lane · Out by finish (5/3/27, Unique ID 2)"]
     with pytest.raises(ValueError, match="outside the window"):
         op.build_layout([out_by_finish], TODAY, "T", window=win)
     keys = {it.name: it.key for it in op.keyed(wdoc.items)}

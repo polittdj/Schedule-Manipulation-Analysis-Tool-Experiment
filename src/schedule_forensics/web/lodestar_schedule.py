@@ -8,8 +8,10 @@ given, each named by the stage-B plan as its contract with the stages after it: 
 :func:`digest` and :func:`document` (and on Compare :func:`reuse_mapping` and :func:`adopt`); the
 actions :func:`remap`, :func:`retarget` and :func:`switch`; the record's restore
 :func:`schedule_sentences`; the memory bound — the session log's walk —
-:func:`bound`, which interns by :func:`find_schedule`; the page :func:`left_out_named`. Standard
-library and the One-Pager's report modules only, so LODESTAR carries it unchanged.
+:func:`bound`, which interns by :func:`find_schedule`; the page :func:`left_out_named` and what it
+says of a schedule's slot — :func:`card_line`, :func:`slot_line`, :func:`timeline_waits`,
+:func:`compare_waits`, :func:`not_held`: a schedule's own words, never a sheet's (CONTRACT G30).
+Standard library and the One-Pager's report modules only, so LODESTAR carries it unchanged.
 
 **The rows are WRITTEN, never parsed.** A schedule document is built directly from
 :func:`~schedule_forensics.reports.schedule_read.select`. Its ``rows`` are the template's six
@@ -59,7 +61,10 @@ from schedule_forensics.reports.onepager import (
     OnePagerDoc,
     OnePagerItem,
     SlackInfo,
+    item_done,
     keyed,
+    nothing_drawn,
+    words,
 )
 from schedule_forensics.reports.schedule_read import (
     LEFT_OUT_REASONS,
@@ -95,9 +100,17 @@ _FIELDS_LOST = (
     "The fields this slide was drawn with are not known: they were in the record its deck lost. "
     "Drop the schedule's file again to choose them."
 )
-_NOT_HELD = (
-    "The schedule this slide was drawn from is not held: the slide was restored from its record. "
-    "Drop the schedule's file again to change its fields or its driving-slack target."
+#: Why a schedule document holds no schedule (:func:`not_held`), each a clause.
+_RESTORED = "the slide was restored from its record"
+_REBUILT = "the slide was rebuilt from the shapes of a deck that had lost its record"
+#: What a schedule's slot says while a Compare page cannot draw (:func:`compare_waits`).
+_PAIR_LINE = (
+    "A schedule's tasks are matched by their Unique IDs — against another schedule's, or "
+    "against an Excel list's Unique ID column — so a renamed or re-homed task is one item, not "
+    "a removal and an addition. The slide draws the current position solid (an unchanged item "
+    "once), the prior as a ghost where it moved, and an arrow for every finish that moved; how "
+    "far, in calendar days, is in the CHANGE SUMMARY beside each swimlane and in the change "
+    "log. NEW and REMOVED items are tagged by name, and a check marks what is complete."
 )
 _ZERO = Decimal("0.00")
 
@@ -306,6 +319,119 @@ def left_out_named(doc: OnePagerDoc) -> tuple[tuple[int, str, str], ...]:
     )
 
 
+# --- what the page says of a schedule's slot (CONTRACT G30: a schedule's own words) ---------------
+
+
+def not_held(doc: OnePagerDoc) -> str:
+    """Why ``doc`` — a schedule's document — holds no schedule, as a clause for a sentence that
+    asks for the file again. Three states, told apart by what the document still carries: the
+    session log let it go to keep at most :data:`MAX_HELD` in memory (its digest is kept: G36);
+    it was rebuilt from the shapes of a deck that had lost its record (rows drawn, no field
+    named: G27); or it was restored from its record (G24). Never one for another: "restored from
+    its record" was said of all three."""
+    if doc.schedule_digest:
+        return (
+            f"LODESTAR keeps at most {MAX_HELD} schedules in memory at a time, and this one was "
+            "let go"
+        )
+    mapping = doc.mapping
+    if doc.items and (mapping is None or not (mapping.lane and mapping.include)):
+        return _REBUILT
+    return _RESTORED
+
+
+def _not_held_sentence(doc: OnePagerDoc) -> str:
+    return (
+        f"The schedule this slide was drawn from is not held: {not_held(doc)}. "
+        "Drop the schedule's file again to change its fields or its driving-slack target."
+    )
+
+
+def _left(doc: OnePagerDoc) -> str:
+    """`` · N flagged task(s) left out`` — distinct tasks — or ``""``."""
+    count = len({uid for uid, _reason in doc.left_out})
+    if not count:
+        return ""
+    return f" · {count:,} flagged task{'' if count == 1 else 's'} left out"
+
+
+def _again(doc: OnePagerDoc) -> str:
+    """`` · its file is needed again to change its fields`` while the schedule is not held (G10)."""
+    return "" if doc.schedule is not None else " · its file is needed again to change its fields"
+
+
+def card_line(doc: OnePagerDoc) -> str:
+    """The line under a schedule's file name on the Timeline's card: what it draws — items,
+    swimlanes, tasks left out — in a schedule's words (an Excel list's card says which column
+    its Unique IDs were read from: a schedule has no column)."""
+    if not doc.items:
+        return f"a schedule · nothing drawn yet{_left(doc)}{_again(doc)}"
+    lanes = len({it.lane for it in doc.items})
+    return (
+        f"a schedule · {len(doc.items)} items · {lanes} swimlanes · by its tasks' Unique IDs"
+        f"{_left(doc)}{_again(doc)}"
+    )
+
+
+def slot_line(doc: OnePagerDoc) -> str:
+    """A Compare slot's line for a schedule: the file, what it draws, how many of its tasks are
+    100 % complete and how many flagged tasks are left out — never "column B", "no status
+    column" or "row(s) skipped", which are a sheet's."""
+    if not doc.items:
+        return f"Loaded {doc.source} · a schedule · nothing drawn yet{_left(doc)}{_again(doc)}."
+    done = sum(1 for it in doc.items if item_done(it))
+    return (
+        f"Loaded {doc.source} · a schedule · {len(doc.items)} item(s) by Unique ID · {done} at "
+        f"100 % complete{_left(doc)}{_again(doc)}."
+    )
+
+
+def timeline_waits(doc: OnePagerDoc) -> tuple[str, str]:
+    """``(takeaway, its line)`` — plain text — of a schedule's document that draws no task: why,
+    in the document's own words (what to choose, that no task is flagged, or that every flagged
+    task is left out), and what was read — never that no list is loaded: one is."""
+    read = (
+        f"{doc.source} is a schedule"
+        if doc.schedule is None
+        else f"{doc.source} is a schedule of {len(doc.schedule.tasks):,} "
+        f"task{'' if len(doc.schedule.tasks) == 1 else 's'}"
+    )
+    return (
+        nothing_drawn(doc),
+        f"{read}. The slide draws the tasks its include flag marks, each in the swimlane its "
+        "swimlane field names, with the start and finish dates the schedule stores.",
+    )
+
+
+def compare_waits(prior: OnePagerDoc | None, current: OnePagerDoc | None) -> tuple[str, str] | None:
+    """``(takeaway, its line)`` — plain text — while Compare cannot draw and a slot holds a
+    SCHEDULE; ``None`` when neither does (two Excel lists, or nothing: their words stand). One
+    slot loaded: which, and that the other is waited for. Both loaded and nothing to compare:
+    what each file lacks — a schedule draws no task (its own note says why), an Excel list has
+    no usable row."""
+    slots = (("PRIOR", prior), ("CURRENT", current))
+    if not any(doc is not None and words(doc.derived).schedule for _slot, doc in slots):
+        return None
+    loaded = [(slot, doc) for slot, doc in slots if doc is not None]
+    if len(loaded) == 1:
+        slot = loaded[0][0]
+        other = "CURRENT" if slot == "PRIOR" else "PRIOR"
+        return (
+            f"The {slot} schedule is loaded — drop a file on the {other} slot to compare.",
+            _PAIR_LINE,
+        )
+    lacks = [
+        f"the {slot} schedule draws no task"
+        if words(doc.derived).schedule
+        else f"the {slot} list has no usable item"
+        for slot, doc in loaded
+    ]
+    why = " ".join(
+        f"{slot}: {nothing_drawn(doc)}" for slot, doc in loaded if words(doc.derived).schedule
+    )
+    return f"Nothing to compare yet: {' and '.join(lacks)}.", why
+
+
 def reuse_mapping(schedule: Schedule, mapping: FieldMapping | None) -> FieldMapping:
     """The other Compare slot's ``mapping`` as far as THIS ``schedule`` carries it — what a schedule
     newly loaded into a slot starts from (D5). Fields are matched by KEY — a custom field's key is
@@ -459,7 +585,7 @@ def _held(doc: OnePagerDoc) -> Schedule:
             "An Excel list's swimlanes and tasks are its columns: it has no fields to map."
         )
     if doc.schedule is None:
-        raise Refused(_NOT_HELD)
+        raise Refused(_not_held_sentence(doc))
     return doc.schedule
 
 
@@ -471,7 +597,7 @@ def _settable(slot: str, doc: OnePagerDoc | None) -> OnePagerDoc:
         )
     if doc.schedule is None:
         raise Refused(
-            f"The {slot} schedule is not held: the slide was restored from its record. Drop that "
+            f"The {slot} schedule is not held: {not_held(doc)}. Drop that "
             f"file on the {slot} slot again to set a driving-slack target."
         )
     return doc
@@ -498,7 +624,7 @@ def _with_state(doc: OnePagerDoc, target: int | None, show: bool, change: bool) 
         return replace(doc, slack=info, items=tuple(_valued(it, None) for it in doc.items))
     schedule = doc.schedule
     if schedule is None:
-        raise Refused(_NOT_HELD)
+        raise Refused(_not_held_sentence(doc))
     name = ""
     if str(target) in {it.uid for it in doc.items}:
         # a DRAWN target: its name is on the slide already (a drawn task always has one:

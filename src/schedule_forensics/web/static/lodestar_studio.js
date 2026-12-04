@@ -76,7 +76,7 @@
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
       .then(function (res) {
         form.classList.remove("is-busy");
-        if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "The list was not loaded.", "warn"); return; }
+        if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "The file was not loaded.", "warn"); return; }
         var moved = res.data && res.data.page && res.data.page !== view.page;
         apply(res.data);
         if (moved) { stopDemo(); try { history.pushState({ page: res.data.page }, "", res.data.path); } catch (e) { /* file: */ } }
@@ -348,7 +348,7 @@
     if (!z && view.page === "timeline") z = $("lsDrop"); // the Timeline takes a drop anywhere
     if (!z) {
       var hint = $("lsDropHint");
-      var msg = "Drop the workbook onto the PRIOR or the CURRENT slot — the page never guesses which list is which.";
+      var msg = "Drop the file onto the PRIOR or the CURRENT slot — the page never guesses which is which.";
       if (hint) { hint.textContent = msg; hint.hidden = false; }
       toast(msg, "warn");
       return;
@@ -492,7 +492,7 @@
 
   // ── print: the slide alone, landscape, on a white ground ───────────────────────────────────
   function printSlide() {
-    if (!view.slide) { toast("There is no slide to print yet — load a list first.", "warn"); return; }
+    if (!view.slide) { toast("There is no slide to print yet — load a list or a schedule first.", "warn"); return; }
     paintMarks();
     try { window.print(); } catch (e) { /* the browser has no print */ }
   }
@@ -509,7 +509,7 @@
 
   // ── the command palette ────────────────────────────────────────────────────────────────────
   var paletteSel = 0, paletteList = [];
-  function exportLink(id) { var a = $(id); if (a) a.click(); else toast("Load a list first — there is nothing to export yet.", "warn"); }
+  function exportLink(id) { var a = $(id); if (a) a.click(); else toast("Load a list or a schedule first — there is nothing to export yet.", "warn"); }
   function commands() {
     var c = [
       { label: S.loaded.timeline ? "Replace the list" : "Load a list", hint: "Timeline", run: function () { goThen("timeline", function () { var i = $("lsFile"); if (i) i.click(); }); } },

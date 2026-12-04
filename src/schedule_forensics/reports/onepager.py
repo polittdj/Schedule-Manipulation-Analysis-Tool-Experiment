@@ -632,6 +632,104 @@ def layout_notes(doc: OnePagerDoc) -> list[str]:
     return [doc.layout_note] if doc.layout_note else []
 
 
+#: ``OnePagerDoc.derived`` of a document drawn from a schedule — what :func:`words` asks for.
+FROM_SCHEDULE = "schedule"
+
+
+@dataclass(frozen=True)
+class Words:
+    """What a sentence calls the things its documents are made of (LODESTAR 2.5; CONTRACT G30,
+    G48) — an Excel list's words, or a schedule's.
+
+    An Excel list IS a sheet: an item stands on a row, its Unique ID in column B, its
+    completion in a status column, and the list carries no calendar. A document drawn from a
+    SCHEDULE (a ``.mpp`` or its MS Project XML) has no sheet the operator ever saw: a sentence
+    about it names a task by its Unique ID, says a task is 100 % complete where a list's names
+    its status column, and never cites a row, a column, a sheet or a missing calendar.
+
+    ``sides`` says, per document the sentence is about, whether it is a schedule's — ONE for a
+    Timeline document, two (PRIOR, CURRENT) for a Compare pair. :func:`words` makes it, and is
+    the only place ``derived`` is read for a sentence: every function that writes one asks it."""
+
+    sides: tuple[bool, ...] = (False,)
+
+    @property
+    def schedule(self) -> bool:
+        """Every document is a schedule's."""
+        return all(self.sides)
+
+    @property
+    def mixed(self) -> bool:
+        """A pair of one Excel list and one schedule."""
+        return any(self.sides) and not all(self.sides)
+
+    @property
+    def row_column(self) -> bool:
+        """Whether a table of the document has a row column: a schedule's has none (G34)."""
+        return not self.schedule
+
+    @property
+    def list(self) -> str:
+        """The document, named: a ``list`` — or a ``schedule``."""
+        return "schedule" if self.schedule else "list"
+
+    @property
+    def sheet(self) -> str:
+        """Where the document's items stand: a ``sheet`` — or a ``schedule``."""
+        return "schedule" if self.schedule else "sheet"
+
+    @property
+    def row(self) -> str:
+        """One item of the document, counted: a ``row`` — or a ``task``."""
+        return "task" if self.schedule else "row"
+
+    @property
+    def marked(self) -> str:
+        """How the document says an item is done: ``marked complete`` (its status column) — or
+        ``100 % complete`` (the task's own percent)."""
+        return "100 % complete" if self.schedule else "marked complete"
+
+    @property
+    def left_out(self) -> str:
+        """The heading over what the document did not draw: a list's ``Rows skipped`` — a
+        schedule skips no row: its ``Flagged tasks left out``."""
+        return "Flagged tasks left out" if self.schedule else "Rows skipped"
+
+    def at(self, row: int, uid: str) -> str:
+        """Where one item stands: ``row 12`` — a schedule's task, ``Unique ID 152`` (G48)."""
+        return f"Unique ID {uid}" if self.schedule else f"row {row}"
+
+    def ats(self, items: Sequence[OnePagerItem]) -> str:
+        """Where several stand, in one phrase: ``rows 4, 9`` — ``Unique IDs 152, 160``."""
+        many = "s" if len(items) > 1 else ""
+        if self.schedule:
+            return f"Unique ID{many} {', '.join(i.uid for i in items)}"
+        return f"row{many} {', '.join(str(i.row) for i in items)}"
+
+
+#: An Excel list's words — what a sentence says when it is handed none.
+EXCEL_WORDS = Words()
+
+
+def words(*derived: str) -> Words:
+    """The words for a sentence about the document(s) whose ``derived`` these are — the ONE
+    helper every sentence about a document answers through (CONTRACT G30): ``words(doc.derived)``
+    for one document, ``words(prior.derived, current.derived)`` for a Compare pair, and
+    ``words()`` an Excel list's."""
+    return Words(tuple(d == FROM_SCHEDULE for d in derived) or (False,))
+
+
+def nothing_drawn(doc: OnePagerDoc) -> str:
+    """Why a SCHEDULE's document draws nothing, in the document's own words: its note says which
+    field is still to choose, or that no task is flagged (``lodestar_schedule`` writes both);
+    with neither, every flagged task was left out and its problems name them."""
+    if doc.notes:
+        return " ".join(doc.notes)
+    if doc.problems:
+        return "No task of the schedule is drawn: every flagged task is left out."
+    return "No task of the schedule is drawn."
+
+
 def status_label(letters: Sequence[str]) -> str:
     """``column E`` / ``column D`` when every list that carries a status uses the same column,
     ``the status column`` when they differ, ``""`` when none says — so no sentence names a
@@ -1794,24 +1892,47 @@ def size_notes(
     total_rows: int,
     n_lanes: int,
     what: str,
+    said: Words = EXCEL_WORDS,
 ) -> list[str]:
     """The density sentences: only when the floors had to step down — and, when the list does
     not fit one slide even at the smallest size, how many rows the slide leaves off (ADR-0545;
-    it used to draw them off the page)."""
+    it used to draw them off the page). ``said`` is the words of the document(s) laid out
+    (:func:`words`): a schedule's tasks are the last of its FLAGGED TASKS, never "rows of the
+    sheet", and the remedy is to flag fewer — it has no list to split."""
     lists = "list" if what == "list" else "lists"
+    are = "are" if left_off != 1 else "is"
+    if left_off and said.schedule:
+        whose = "This schedule" if what == "list" else "This comparison"
+        last = (
+            f"the last {left_off} of its flagged tasks {are}"
+            if what == "list"
+            else f"the last {left_off} task{'s' if left_off != 1 else ''} {are}"
+        )
+        return [
+            f"{whose} does not fit one slide even at the smallest size: {last} left off the "
+            f"slide (named below) and {n_items} are drawn, in {total_rows} rows across "
+            f"{n_lanes} swimlanes. Flag fewer tasks, or split them between two one-pagers."
+        ]
     if left_off:
+        # a pair of one Excel list and one schedule has no one sheet its rows are the last of
+        of = "" if said.mixed else " of the sheet"
         return [
             f"This {what} does not fit one slide even at the smallest size: the last {left_off} "
-            f"row{'s' if left_off != 1 else ''} of the sheet "
-            f"{'are' if left_off != 1 else 'is'} left off the slide (named below) and "
+            f"row{'s' if left_off != 1 else ''}{of} "
+            f"{are} left off the slide (named below) and "
             f"{n_items} are drawn, in {total_rows} rows across {n_lanes} swimlanes. Split the "
             f"{lists} into two one-pagers."
         ]
+    split = (
+        "flagging fewer tasks, or splitting them between two one-pagers"
+        if said.schedule
+        else f"splitting the {lists} into two one-pagers"
+    )
     if row_h < FLOORS[-1][0]:
         return [
             f"Extremely dense {'one-pager' if what == 'list' else 'comparison'}: {n_items} items "
             f"in {total_rows} rows — labels at {label_pt:.1f} pt are too small to read "
-            f"comfortably; consider splitting the {lists} into two one-pagers."
+            f"comfortably; consider {split}."
         ]
     if row_h < FLOORS[0][0]:
         return [
@@ -3226,8 +3347,13 @@ def build_layout(
     status_column: str = "",
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
+    derived: str = "",
 ) -> Layout:
     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
+
+    ``derived`` is the document's (``OnePagerDoc.derived``): it changes no placement — only the
+    WORDS of the sentences the layout writes about what it left off (:func:`words`: a schedule's
+    task is named by its Unique ID, never by a row of a sheet — CONTRACT G48).
 
     ``risks`` (ADR-0544) are the register's rows the caller scoped to the window: each is packed
     into its swimlane's rows by its date like a milestone — a swimlane the list does not carry gets
@@ -3491,8 +3617,9 @@ def build_layout(
         drop = label_drop(row_h, ink, label_pt)
         n_lanes = len(sc.lane_names)
         late = all_items[len(sc.shown) :]
+        spoken = words(derived)
         gone = [
-            *(f"{i.lane} · {i.name} ({item_when(i)}, row {i.row})" for i in late),
+            *(f"{i.lane} · {i.name} ({item_when(i)}, {spoken.at(i.row, i.uid)})" for i in late),
             *(
                 f"risk: {r.lane} · {r.name} ({mdy(r.date)}, row {r.row})"
                 for r in all_risks[len(sc.risks) :]
@@ -3501,7 +3628,9 @@ def build_layout(
         rows_total = sum(frame.rows.values())
         notes = [
             *sc.notes,
-            *size_notes(len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "list"),
+            *size_notes(
+                len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "list", spoken
+            ),
             *left_off_note(gone),
             *([legend_note] if legend_note else []),
         ]
@@ -3808,8 +3937,9 @@ def windowed_doc(doc: OnePagerDoc, window: Window | None) -> tuple[OnePagerDoc, 
     if window is None:
         return doc, []
     kept, omitted = window_items(doc.items, window)
+    said = words(doc.derived)
     return replace(doc, items=tuple(kept)), [
-        f"{i.lane} · {i.name} ({item_when(i)}, row {i.row})" for i in omitted
+        f"{i.lane} · {i.name} ({item_when(i)}, {said.at(i.row, i.uid)})" for i in omitted
     ]
 
 
@@ -3831,9 +3961,12 @@ def onepager_tableset(
     saw, so no "Source row" column — its Unique ID is the task's identity — and one "<label>"
     column per selected field after the Unique ID, in selection order, a task's value read by
     the field's KEY (``None``, an empty cell, where the task holds none). This table has no
-    complete column, and gains none."""
+    complete column, and gains none. Its second table lists what the document did not draw
+    under the document's own words (:func:`words`): a list's "Skipped rows" — a schedule skips
+    no row, and its table is "Flagged tasks left out"."""
     ids = bool(doc.uid_column)
-    sheet_row = not doc.derived
+    said = words(doc.derived)
+    sheet_row = said.row_column
 
     def extras(it: OnePagerItem) -> tuple[Cell, ...]:
         held = dict(it.extras)
@@ -3864,7 +3997,11 @@ def onepager_tableset(
     )
     tables = [
         Table(f"One-Pager items — {doc.source}", head, rows),
-        Table("Skipped rows", ("Problem",), tuple((p,) for p in doc.problems) or (("none",),)),
+        Table(
+            said.left_out if said.schedule else "Skipped rows",
+            ("Problem",),
+            tuple((p,) for p in doc.problems) or (("none",),),
+        ),
         Table(
             "Notes",
             ("Note",),

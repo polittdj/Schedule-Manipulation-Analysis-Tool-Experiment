@@ -36,6 +36,7 @@ from schedule_forensics.reports.onepager import (
     Window,
     item_ident,
     window_text,
+    words,
 )
 from schedule_forensics.reports.onepager_compare import (
     CompareDoc,
@@ -48,6 +49,7 @@ from schedule_forensics.reports.onepager_compare import (
     compare_layout_json,
     compare_onepager_docs,
     compare_subtitle,
+    complete_count,
     delta_text,
     row_label,
     split_problems,
@@ -147,6 +149,22 @@ def linkable_row_lanes(st: SessionState) -> dict[str, str]:
     if doc is None:
         return {}
     return {r.key: r.lane for r in doc.rows if r.key and r.current_start is not None}
+
+
+def linkable_row_places(st: SessionState) -> dict[str, str]:
+    """Every linkable row of a CURRENT document that is a SCHEDULE's, by key -> where its task
+    stands in that document's own words (:func:`~schedule_forensics.reports.onepager.words`):
+    ``Unique ID 152`` — it has no sheet row (LODESTAR 2.5, CONTRACT G48). ``{}`` when the
+    CURRENT document is an Excel list: its picker names the sheet row, as it always did."""
+    doc, _omitted = onepager_compare_view(st)
+    said = words(doc.current_derived if doc is not None else "")
+    if doc is None or not said.schedule:
+        return {}
+    return {
+        r.key: said.at(r.current_row or 0, r.uid)
+        for r in doc.rows
+        if r.key and r.current_start is not None
+    }
 
 
 def compare_link_idents(st: SessionState) -> dict[str, tuple[str, ...]]:
@@ -483,8 +501,10 @@ def _reading_block() -> str:
     )
 
 
-#: What Compare says while it cannot draw (its line under the takeaway) — ONE copy, read by this
-#: page and by LODESTAR's studio (ADR-0543).
+#: What Compare says while it cannot draw (its line under the takeaway): this page's sentence
+#: about two Excel lists, and the BASE of LODESTAR's own — its studio says it whole and adds
+#: that two schedules compare the same way (``lodestar_studio.COMPARE_EMPTY_SUB``; with a
+#: schedule in a slot it says the schedule's own: ``lodestar_schedule.compare_waits``).
 EMPTY_SUB = (
     "The same sheet the One-Pager takes, twice — with an optional status column. Tasks are "
     "matched by their Unique ID when both lists carry the column (a renamed or re-homed task is "
@@ -515,8 +535,9 @@ def window_empty_sentences(full: CompareDoc, win: Window) -> tuple[str, str]:
     )
 
 
-#: The notice that states HOW the two lists were matched (ADR-0545) — its heading, one copy for
-#: this page and LODESTAR's studio.
+#: The notice that states HOW the two lists were matched (ADR-0545) — its heading, on this page
+#: and in LODESTAR's studio for two Excel lists (a pair with a schedule in it is headed as what
+#: it is: "How the schedules were matched", "How the files were matched").
 MATCHING_HEAD = "How the lists were matched"
 #: ... and the heading of the rows whose Unique ID could not be used (it is on two different
 #: rows of one list): they ARE compared — by swimlane and name — so they are never listed under
@@ -554,6 +575,10 @@ def matching_notice(
     col = next((d.uid_column for d in (prior, current) if d is not None and d.uid_column), "B")
     no_id = f"has the Unique ID column (column {col}) but no id in it"
     lost = "so no task could be followed by its id — a rename or a swimlane move reads as one removed and one new"
+    said = words(*(doc.derived for doc in (prior, current) if doc is not None))
+    if said.schedule or said.mixed:
+        # a schedule's Unique IDs are in no column: the pair's own sentence (CONTRACT G30)
+        return _schedule_matching(prior, current, full, states, lost)
     if states == ["ids", "ids"]:
         matched = sum(1 for r in full.rows if r.matched)
         by_name = matched - full.uid_pairs
@@ -612,6 +637,85 @@ def matching_notice(
     )
 
 
+def _schedule_matching(
+    prior: OnePagerDoc | None,
+    current: OnePagerDoc | None,
+    full: CompareDoc,
+    states: list[str],
+    lost: str,
+) -> tuple[str, str]:
+    """:func:`matching_notice` for a pair with a SCHEDULE in it (LODESTAR 2.5, CONTRACT G30). A
+    schedule's Unique IDs are MS Project's own: no column holds them, no row carries them, and
+    there is no column to add, fill or remove — so the sentence says whose ids paired what, and
+    a schedule that draws no task yet is said to draw none (never to "have the column but no id
+    in it")."""
+    slots = (("PRIOR", prior), ("CURRENT", current))
+    kinds = {slot: words(doc.derived if doc is not None else "") for slot, doc in slots}
+    undrawn = [
+        slot for slot, doc in slots if kinds[slot].schedule and doc is not None and not doc.items
+    ]
+    if len(undrawn) == 2:
+        return "info", "Nothing is matched: neither schedule draws a task yet."
+    if undrawn:
+        other = "CURRENT" if undrawn[0] == "PRIOR" else "PRIOR"
+        return "info", (
+            f"Nothing is matched: the {undrawn[0]} schedule draws no task yet, so every item of "
+            f"the {other} {kinds[other].list} reads {'REMOVED' if other == 'PRIOR' else 'NEW'}. "
+            "The note on how it was read says why it draws none."
+        )
+    matched = sum(1 for r in full.rows if r.matched)
+    if all(said.schedule for said in kinds.values()):
+        if not full.uid_pairs:
+            return "warn", (
+                "No task is paired by its Unique ID: no Unique ID is in both schedules, so every "
+                "task reads as removed or as new. If these are two versions of one project, "
+                "check that the right two files are loaded: a Unique ID follows its task only "
+                "within one project."
+            )
+        return "info", (
+            f"By Unique ID: {full.uid_pairs} of the {matched} matched item(s) are paired by the "
+            "schedules' own Unique IDs — whatever each task is called and whatever swimlane it "
+            "is under now. Two tasks are never matched by name."
+        )
+    # one Excel list and one schedule
+    sched, lst = ("PRIOR", "CURRENT") if kinds["PRIOR"].schedule else ("CURRENT", "PRIOR")
+    listed = states[0] if lst == "PRIOR" else states[1]
+    if listed != "ids":
+        column = next((d.uid_column for d in (prior, current) if d is not None), "") or "B"
+        has = (
+            f"has the Unique ID column, column {column}, but no id in it"
+            if listed == "empty"
+            else "has no Unique ID column"
+        )
+        return "info", (
+            f"By swimlane and name: only the {sched} schedule carries Unique IDs (the {lst} "
+            f"list {has}), {lost}."
+        )
+    if not full.uid_pairs:
+        rest = (
+            f"The {matched} matched item(s) are matched by swimlane and name."
+            if matched
+            else "No item is matched."
+        )
+        return "warn", (
+            f"No item is paired by its Unique ID: the {lst} list and the {sched} schedule both "
+            "carry Unique IDs, but no id is in both, so no task could be followed by its id — "
+            "two items that each carry their own Unique ID are never matched by name, and read "
+            f"as one removed and one new. {rest} If the list numbers its tasks differently from "
+            "the schedule, correct its ids, or remove its Unique ID column to match by swimlane "
+            "and name."
+        )
+    by_name = matched - full.uid_pairs
+    rest = f"; the other {by_name} matched by swimlane and name" if by_name > 0 else ""
+    return "info", (
+        f"By Unique ID: {full.uid_pairs} of the {matched} matched item(s) are paired by their "
+        f"Unique ID — the {lst} list's Unique ID column against the {sched} schedule's own "
+        f"Unique IDs — whatever each is called and whatever swimlane it is under now{rest}. An "
+        "item of the list with no usable Unique ID is matched by its swimlane and name; two "
+        "items that each carry their own Unique ID are never matched by name."
+    )
+
+
 def matching_sentence(
     prior: OnePagerDoc | None, current: OnePagerDoc | None, full: CompareDoc
 ) -> str:
@@ -630,11 +734,7 @@ def slide_sentences(
         if t.worst_slip_name and t.worst_slip_days
         else ""
     )
-    done = (
-        f" {t.complete} marked complete in {cdoc.status_label or 'the status column'}."
-        if cdoc.completion
-        else ""
-    )
+    done = f" {complete_count(cdoc, marked=True)}." if cdoc.completion else ""
     head = (
         f"{t.slipped} slipped, {t.pulled_in} pulled in, {t.unchanged} unchanged, {t.new} new, "
         f"{t.removed} removed — {cdoc.prior_source} → {cdoc.current_source}.{worst}{done}"
@@ -653,13 +753,30 @@ def slide_sentences(
         if dates_at_the_bar()
         else "labelled with its own dates"
     )
+    # the pair's own words (LODESTAR 2.5, CONTRACT G30): two schedules have no status column and
+    # carry their calendars — their moves are calendar days because their DATES are compared
+    said = cdoc.said
+    unit = (
+        "Every move is in <b>calendar days</b>, counted between the dates the two schedules store."
+        if said.schedule
+        else "Every move is in <b>calendar days</b> — a One-Pager list carries no calendar."
+    )
+    check = (
+        "a check marks what is 100 % complete"
+        if said.schedule
+        else "a check marks what the list's status column says is complete or the schedule "
+        "holds at 100 %"
+        if said.mixed
+        else "a check marks what the status column says is complete"
+    )
     sub = (
-        "Every move is in <b>calendar days</b> — a One-Pager list carries no calendar. Solid is "
-        f"the current list and an unchanged item is drawn once, {own}; a "
+        f"{unit} Solid is "
+        f"the current {words(cdoc.current_derived).list} and an unchanged item is drawn once, "
+        f"{own}; a "
         "ghost is where a moved item was and an arrow shows which way its finish moved — how "
         "far is in the <b>CHANGE SUMMARY</b> beside its swimlane and in the change log (on this "
-        "page and in the Excel export). NEW and REMOVED are tagged, and a check marks what the "
-        f"status column says is complete. {followed} On this slide {today_words(today, chosen)}."
+        f"page and in the Excel export). NEW and REMOVED are tagged, and {check}. {followed} "
+        f"On this slide {today_words(today, chosen)}."
     )
     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
     prov = (

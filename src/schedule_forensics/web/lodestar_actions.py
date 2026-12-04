@@ -90,7 +90,6 @@ _SWITCH_NONE = (
     "Say which driving-slack switch to set — show or change — and on or off. Nothing changed."
 )
 _UNKNOWN_SLOT = "Unknown slot — choose the fields of the PRIOR or the CURRENT schedule."
-_RESTORED = "the slide was restored from its record"
 
 #: The example list's and the example pair's file names — named as examples wherever they show.
 EXAMPLE_LIST = "example-list.xlsx"
@@ -185,7 +184,7 @@ def perform(
     compare = page == "compare"
     if action == "upload":
         if upload is None:
-            return Outcome(None, "No file arrived — choose the workbook again.", "warn")
+            return Outcome(None, "No file arrived — choose the file again.", "warn")
         name, data = upload
         layout = get("layout", "auto") or "auto"
         kind = (get("kind") or "list").strip().lower()
@@ -486,11 +485,13 @@ def _mapping(
             "file on it to choose its fields.",
         )
     if doc.derived == lodestar_schedule.DERIVED and doc.schedule is None:
+        # WHY it is not held is the document's to say: restored from its record, rebuilt from a
+        # deck that lost it, or let go by the session log (never one sentence for all three)
         return _warn(
             st,
             page,
-            f"{whose[0].upper()}{whose[1:]} is not held: {_RESTORED}. Drop its file on {where} "
-            "again to change its fields.",
+            f"{whose[0].upper()}{whose[1:]} is not held: {lodestar_schedule.not_held(doc)}. "
+            f"Drop its file on {where} again to change its fields.",
         )
     numbered = sorted(
         (int(match.group(1)), value.strip())
@@ -549,15 +550,25 @@ def _pair_refusal(
     ]
     if faults:
         return f"{what} a schedule in both slots: {' and '.join(faults)}."
-    gone = [slot for slot, doc in pair if held and doc is not None and doc.schedule is None]
-    if len(gone) == 2:
+    gone = [
+        (slot, lodestar_schedule.not_held(doc))
+        for slot, doc in pair
+        if held and doc is not None and doc.schedule is None
+    ]
+    if len(gone) == 2 and gone[0][1] == gone[1][1]:
         return (
-            f"The PRIOR and CURRENT schedules are not held: {_RESTORED}. Drop each one's file on "
-            "its slot again to set a driving-slack target."
+            f"The PRIOR and CURRENT schedules are not held: {gone[0][1]}. Drop each one's file "
+            "on its slot again to set a driving-slack target."
+        )
+    if len(gone) == 2:  # each for its own reason
+        return (
+            f"The PRIOR schedule is not held: {gone[0][1]}. The CURRENT schedule is not held: "
+            f"{gone[1][1]}. Drop each one's file on its slot again to set a driving-slack target."
         )
     if gone:
+        slot, why = gone[0]
         return (
-            f"The {gone[0]} schedule is not held: {_RESTORED}. Drop its file on the {gone[0]} slot "
+            f"The {slot} schedule is not held: {why}. Drop its file on the {slot} slot "
             "again to set a driving-slack target."
         )
     return ""

@@ -116,6 +116,7 @@ from schedule_forensics.reports.onepager import (
     Tick,
     W,
     Window,
+    Words,
     _window_notes,
     complete_legend,
     date_fields,
@@ -160,6 +161,7 @@ from schedule_forensics.reports.onepager import (
     usable_uids,
     when_drawn,
     window_text,
+    words,
     wrap_lines,
     year_labels,
 )
@@ -359,8 +361,40 @@ class CompareDoc:
     current_slack: SlackInfo | None = None
 
     @property
+    def said(self) -> Words:
+        """The words for a sentence about the PAIR (:func:`~.onepager.words`): two Excel lists,
+        two schedules, or one of each."""
+        return words(self.prior_derived, self.current_derived)
+
+    @property
     def status_label(self) -> str:
+        """The column the lists' completions were read from — ``""`` when none says, and for a
+        pair with a schedule in it: a schedule's check is its task's own 100 %, so no one
+        column is where "complete" was read, and the legend and the read-me say "Complete"."""
+        if self.said.mixed:
+            return ""
         return status_label([self.prior_status_column, self.current_status_column])
+
+
+def complete_count(doc: CompareDoc, *, marked: bool = False) -> str:
+    """How many of the pair's items are complete, and by what — the clause the subtitle
+    (``4 complete (column F)``) and, with ``marked``, the takeaway (``4 marked complete in
+    column F``) carry. An Excel pair names the status column its lists used (``the status
+    column`` when they differ or none says); a schedule's task is complete at 100 %, so a pair
+    of schedules says ``4 at 100 % complete`` and a mixed pair names both (CONTRACT G30)."""
+    done, said = doc.totals.complete, doc.said
+    column = status_label([doc.prior_status_column, doc.current_status_column])
+    if said.schedule or (said.mixed and not column):
+        return f"{done} at 100 % complete"
+    if said.mixed:
+        return (
+            f"{done} marked complete in {column} or at 100 %"
+            if marked
+            else f"{done} complete ({column} or 100 %)"
+        )
+    if marked:
+        return f"{done} marked complete in {column or 'the status column'}"
+    return f"{done} complete ({column or 'status column'})"
 
 
 def has_slack(doc: CompareDoc) -> bool:
@@ -442,9 +476,9 @@ def _when(it: OnePagerItem) -> str:
     return mdy(it.finish) if it.milestone else f"{mdy(it.start)} to {mdy(it.finish)}"
 
 
-def _rows_of(source: str, items: list[OnePagerItem]) -> str:
-    rows = ", ".join(str(i.row) for i in items)
-    return f"{source} row{'s' if len(items) > 1 else ''} {rows}"
+def _rows_of(doc: OnePagerDoc, items: list[OnePagerItem]) -> str:
+    """``list.xlsx rows 4, 9`` — a schedule's tasks by their Unique IDs (:func:`words`)."""
+    return f"{doc.source} {words(doc.derived).ats(items)}"
 
 
 def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
@@ -480,7 +514,7 @@ def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
                 col = status_label([doc.status_column]) or "the status column"
                 extra = f" — {col} disagrees between them, so it is not marked complete"
             notes.append(
-                f"{_rows_of(doc.source, group)} ({it.lane} · {it.name} · {_when(it)}): the same "
+                f"{_rows_of(doc, group)} ({it.lane} · {it.name} · {_when(it)}): the same "
                 f"swimlane, item and date {len(group)} times — drawn once{extra}"
             )
         kept.append(it)
@@ -532,7 +566,7 @@ def _own_ids(doc: OnePagerDoc, items: list[OnePagerItem], problems: list[str]) -
             repeated.setdefault(u, []).append(it)
     for group in repeated.values():
         problems.append(
-            f"{_rows_of(doc.source, group)}: the Unique ID “{group[0].uid}” is on {len(group)} "
+            f"{_rows_of(doc, group)}: the Unique ID “{group[0].uid}” is on {len(group)} "
             f"{UID_PROBLEM_END}"
         )
     return own
@@ -567,6 +601,28 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
     problems: list[str] = []
     notes: list[str] = []
     flags: list[str] = []
+    # each side in its own words (LODESTAR 2.5, CONTRACT G30, G48): an Excel list's item stands on
+    # a row of its sheet; a schedule's task has no row the operator ever saw — its Unique ID
+    said_p, said_c = words(prior.derived), words(current.derived)
+    both = words(prior.derived, current.derived)
+
+    def here(it: OnePagerItem, *, uid: bool = False) -> str:
+        """A CURRENT item, placed: ``row 5 (lane · name)`` — ``Unique ID 152 (lane · name)``."""
+        also = f", Unique ID {it.uid}" if uid and not said_c.schedule else ""
+        return f"{said_c.at(it.row, it.uid)} ({it.lane} · {it.name}{also})"
+
+    def there(it: OnePagerItem, *, uid: bool = False) -> str:
+        """A PRIOR item, placed: ``prior row 9`` — ``prior Unique ID 140``."""
+        also = f" (Unique ID {it.uid})" if uid and not said_p.schedule else ""
+        return f"prior {said_p.at(it.row, it.uid)}{also}"
+
+    def was(it: OnePagerItem, cur: OnePagerItem) -> tuple[str, str]:
+        """``(who, where)`` of a pair matched by Unique ID, for "<who> was … in the prior
+        <where>": a list's row cites its id and the prior row; a schedule's place IS its id."""
+        who = "it" if said_c.schedule else f"Unique ID {cur.uid}"
+        where = said_p.list if said_p.schedule else f"list (row {it.row})"
+        return who, where
+
     # every item keyed over its own WHOLE sheet (a parsed doc already is; a hand-built one is not)
     prior = replace(prior, items=tuple(keyed(prior.items)))
     current = replace(current, items=tuple(keyed(current.items)))
@@ -681,16 +737,16 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             for tie_p, tie_c in ties:
                 one = tie_c[0]
                 problems.append(
-                    f"{_rows_of(prior.source, tie_p)} and {_rows_of(current.source, tie_c)} "
+                    f"{_rows_of(prior, tie_p)} and {_rows_of(current, tie_c)} "
                     f"({one.lane} · {one.name} · {_when(one)}): {len(tie_p)} prior and "
                     f"{len(tie_c)} current row(s) carry this swimlane, name and date, and no "
                     f"Unique ID says which is which — {TIE_PROBLEM_END}"
                 )
             rest = [
-                _rows_of(source, loose)
-                for source, loose in (
-                    (prior.source, [p for p in amb_p if id(p) not in tied]),
-                    (current.source, [c for c in amb_c if id(c) not in tied]),
+                _rows_of(doc, loose)
+                for doc, loose in (
+                    (prior, [p for p in amb_p if id(p) not in tied]),
+                    (current, [c for c in amb_c if id(c) not in tied]),
                 )
                 if loose
             ]
@@ -711,32 +767,36 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         if gone_p:
             parts.append(f"{len(gone_p)} removed")
         notes.append(
-            f"“{first.name}” ({first.lane}) appears {n_prior} time(s) in the prior list and "
+            f"“{first.name}” ({first.lane}) appears {n_prior} time(s) in the prior "
+            f"{said_p.list} and "
             f"{n_current} in the current: " + ", ".join(parts)
         )
 
     if len(apart) == 1:
         gone, came = apart[0]
         notes.append(
-            f"row {came.row} ({came.lane} · {came.name}, Unique ID {came.uid}) and prior row "
-            f"{gone.row} (Unique ID {gone.uid}) share a swimlane and a name but not a Unique ID "
+            f"{here(came, uid=True)} and {there(gone, uid=True)} share a swimlane and a name "
+            "but not a Unique ID "
             "— two tasks: one new, one removed, never matched by name"
         )
     elif apart:
         pairs = "; ".join(
-            f"row {came.row} ({came.lane} · {came.name}, Unique ID {came.uid}) and prior row "
-            f"{gone.row} (Unique ID {gone.uid})"
-            for gone, came in apart
+            f"{here(came, uid=True)} and {there(gone, uid=True)}" for gone, came in apart
         )
         # when it is most of the rows that carry an id, the two lists number their tasks apart
-        hint = (
-            " If the two lists number the same tasks differently, the ids cannot be followed: "
-            "correct them, or remove the column from both lists to match by swimlane and name."
-            if len(apart) * 2 > len(own_c)
-            else ""
+        # — two schedules have no column to remove: they are not versions of one project
+        remedy = (
+            " If the two schedules number the same tasks differently they are not versions of "
+            "one project, and the Unique IDs cannot be followed."
+            if both.schedule
+            else " If the two lists number the same tasks differently, the ids cannot be "
+            "followed: correct them, or remove the column from both lists to match by swimlane "
+            "and name."
         )
+        hint = remedy if len(apart) * 2 > len(own_c) else ""
         notes.append(
-            f"{len(apart)} rows share a swimlane and a name with a prior row but not a Unique ID "
+            f"{len(apart)} {said_c.row}s share a swimlane and a name with a prior {said_p.row} "
+            "but not a Unique ID "
             f"— two tasks each: one new, one removed, never matched by name: {pairs}.{hint}"
         )
 
@@ -831,43 +891,44 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 cur.extras,
             )
         )
-        here = f"row {cur.row} ({cur.lane} · {cur.name})"
+        placed = here(cur)
         if same_task:
+            who, prior_where = was(pri, cur)
             # one task by its Unique ID: a different name is a RENAME, never a spelling twin
             if was_name and _name_key(pri.name) != _name_key(cur.name):
                 notes.append(
-                    f"{here}: Unique ID {cur.uid} was named “{pri.name}” in the prior list (row "
-                    f"{pri.row}) — one item, drawn under its current name"
+                    f"{placed}: {who} was named “{pri.name}” in the prior {prior_where} "
+                    "— one item, drawn under its current name"
                 )
             elif was_name:
                 notes.append(
-                    f"{here}: Unique ID {cur.uid} was spelled “{pri.name}” in the prior list "
-                    f"(row {pri.row}) — same name, different spacing, case or punctuation"
+                    f"{placed}: {who} was spelled “{pri.name}” in the prior {prior_where} "
+                    "— same name, different spacing, case or punctuation"
                 )
             if was_lane:
                 notes.append(
-                    f"{here}: Unique ID {cur.uid} was under the swimlane “{pri.lane}” in the "
-                    f"prior list (row {pri.row}) — one item, drawn in its current swimlane"
+                    f"{placed}: {who} was under the swimlane “{pri.lane}” in the "
+                    f"prior {prior_where} — one item, drawn in its current swimlane"
                 )
             elif pri.lane != cur.lane:
                 notes.append(
-                    f"{here} matched prior row {pri.row} ({pri.lane} · {pri.name}) by Unique ID "
+                    f"{placed} matched {there(pri)} ({pri.lane} · {pri.name}) by Unique ID "
                     f"{cur.uid} — the swimlane is spelled differently (spacing, case or "
                     "punctuation)"
                 )
         elif (pri.lane, pri.name) != (cur.lane, cur.name):
             notes.append(
-                f"row {cur.row} ({cur.lane} · {cur.name}) matched prior row {pri.row} "
+                f"{placed} matched {there(pri)} "
                 f"({pri.lane} · {pri.name}) on spelling — same name, different spacing, case or "
                 "punctuation"
             )
         if pri.milestone != cur.milestone:
-            was, now = ("milestone", "activity") if pri.milestone else ("activity", "milestone")
+            once, now = ("milestone", "activity") if pri.milestone else ("activity", "milestone")
             notes.append(
-                f"row {cur.row} ({cur.lane} · {cur.name}): a {was} in the prior sheet, an {now} "
+                f"{placed}: a {once} in the prior {said_p.sheet}, an {now} "
                 f"in the current — compared on its finish ({finish_delta:+d} calendar days)"
             )
-        where = f"row {cur.row} ({cur.lane} · {cur.name}): marked complete in the prior list"
+        where = f"{placed}: {said_p.marked} in the prior {said_p.list}"
         if pri_done and cur_done is False:
             flags.append(f"{where}, not complete in the current")
         if pri_done and (start_delta or finish_delta):
@@ -896,31 +957,49 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
     )
     if moved:
         names = ", ".join(f"“{n}”" for n in moved)
+        sheets = "schedules" if both.schedule else "lists" if both.mixed else "sheets"
         notes.append(
-            f"{len(moved)} item name(s) appear in both sheets under different swimlanes ({names}) "
+            f"{len(moved)} item name(s) appear in both {sheets} under different swimlanes "
+            f"({names}) "
             "— counted as one removed and one new each; a swimlane move is not inferred"
         )
     done_gone = [r.name for r in rows if r.status == REMOVED and r.prior_complete]
     if done_gone:
         names = ", ".join(f"“{n}”" for n in done_gone)
         notes.append(
-            f"{len(done_gone)} item(s) marked complete in the prior list are not in the current "
-            f"list: {names}"
+            f"{len(done_gone)} item(s) {said_p.marked} in the prior {said_p.list} are not in the "
+            f"current {said_c.list}: {names}"
         )
     has_ids = [any(it.uid for it in doc.items) for doc in (prior, current)]
     if has_ids[0] != has_ids[1]:
         which, other = ("PRIOR", "current") if has_ids[0] else ("CURRENT", "prior")
-        notes.append(
-            f"only the {which} list carries Unique IDs (the {other} list has none) — every row "
-            "was matched by its swimlane and name"
-        )
+        with_ids, without = (said_p, said_c) if has_ids[0] else (said_c, said_p)
+        if without.schedule:
+            # a schedule always carries its Unique IDs: with none read, it draws no task at all
+            reads = "REMOVED" if has_ids[0] else "NEW"
+            notes.append(
+                f"the {other.upper()} schedule draws no task, so nothing of the {which} "
+                f"{with_ids.list} could be matched — every one of its items reads {reads}"
+            )
+        else:
+            notes.append(
+                f"only the {which} {with_ids.list} carries Unique IDs (the {other} list has "
+                "none) — every row "
+                "was matched by its swimlane and name"
+            )
     renames = sum(1 for r in rows if r.renamed)
     if renames >= 2 and renames * 2 > len(by_id):
-        notes.append(
-            f"{renames} of the {len(by_id)} items matched by Unique ID changed their name — if "
-            "that is not what happened, column B holds something that does not stay with its "
+        doubt = (
+            "the two files are not versions of one schedule: a Unique ID follows its task only "
+            "within one project"
+            if both.schedule
+            else "column B holds something that does not stay with its "
             "task (a row number moves when a row is inserted): use the schedule's own Unique "
             "ID, or remove the column to match by swimlane and name"
+        )
+        notes.append(
+            f"{renames} of the {len(by_id)} items matched by Unique ID changed their name — if "
+            f"that is not what happened, {doubt}"
         )
 
     lane_order: list[str] = []
@@ -1867,7 +1946,7 @@ def build_compare_layout(
         ]
         rows_total = sum(frame.rows.values())
         size = size_notes(
-            len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "comparison"
+            len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "comparison", doc.said
         )
         if late and size:
             # said WITH the omission (the left-off notice's own sentence, the workbook's Notes),
@@ -2350,11 +2429,7 @@ def compare_subtitle(
         + (f"window {window_text(window)} · " if window is not None else "")
         + f"{t.slipped} slipped · {t.pulled_in} pulled in · {t.new} new · {t.removed} removed · "
         f"{t.unchanged} unchanged · "
-        + (
-            f"{t.complete} complete ({doc.status_label or 'status column'}) · "
-            if doc.completion
-            else ""
-        )
+        + (f"{complete_count(doc)} · " if doc.completion else "")
         + (f"{risks} risk{'s' if risks != 1 else ''} · " if risks else "")
         + "moves in calendar days"
     )
@@ -2422,7 +2497,8 @@ def compare_tableset(
     def yes(done: bool | None) -> Cell:
         return None if done is None else ("yes" if done else "no")
 
-    keep_prior, keep_current = not doc.prior_derived, not doc.current_derived
+    keep_prior = words(doc.prior_derived).row_column
+    keep_current = words(doc.current_derived).row_column
     slack = has_slack(doc)
 
     def tail(r: CompareRow) -> tuple[Cell, ...]:
@@ -2576,7 +2652,12 @@ def compare_tableset(
             or (("none",),),
         ),
         Table(
-            "How each list was read",
+            # the pair named as it is: two lists — two schedules, or one file of each kind
+            "How each schedule was read"
+            if doc.said.schedule
+            else "How each file was read"
+            if doc.said.mixed
+            else "How each list was read",
             ("Note",),
             tuple((n,) for n in doc.sheet_notes) or (("none",),),
         ),
