@@ -21062,7 +21062,24 @@ commit, not a rebase. The resolution:
 - **Open for the operator:** the Windows-1252 residual (cp1251 and stray-byte UTF-8 files still load as their
   Windows-1252 reading); refusing "mixed" files was measured to refuse genuine French text, so it is a ruling, not a fix.
 
-## 2026-12-04 — The record of #744, corrected after the merge: documents only (ADR-0555, no new ADR) · v1.0.307
+## 2026-12-04 (b) — The XER path after its adversarial pass; eleven of ADR-0557's claims corrected (ADR-0559) · v1.0.311
+
+- **Branch** `claude/intelligent-mayer-4pee22`, restarted from `main` @ `676ee840` (#745's squash, merged 09:43:36Z;
+  tree `a7ec981c` identical to its head `bb6483e0`; installer-smoke #881 success, CI #2114 success (completed 2026-12-04 10:46:17Z)). Open pull
+  requests: #738, #746 (ADR-0556, v1.0.308), #747 (documents only), #748 (ADR-0558, v1.0.310).
+- **How:** the lead found the line splitter (`str.splitlines()` cut a row at VT…U+2029: duration 80 h → 0); four
+  reviewers (workflow `xer-import-adversarial-review`) returned 23 findings with reproductions; three implementation
+  agents (`xer-import-fixes`) built core / door / hook red-first; the lead integrated them in a worktree, resolved the
+  doubled-mark conflict between them, re-placed the upload re-route clear of #748, and added the auditor's test teeth.
+- **Changed:** `importers/xer.py`, `importers/loader.py`, `web/app.py`, `.githooks/pre-commit`; tests
+  `test_xer_encoding.py`, `test_xer_under_an_mpp_name.py` (new), `test_precommit_blocklist.py`; ADR-0559; ADR-0557's
+  amendment block; `pyproject.toml` 1.0.309 → 1.0.311; the wheel and the nine installers; the state documents.
+- **Verified:** red first on `676ee840` 180/131/2, 93/9, 57/122 → green 311/2, 102, 179; mutants 37/37, 23/23, 26/26,
+  5/5; full gate ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
+- **Open for the operator:** the tab-in-a-field residual, `%E`/short rows, the 8-bit assumption in both directions,
+  whitespace and blank-name fallbacks; five pre-existing figure defects listed in ADR-0559.
+
+## 2026-12-04 — The record of #744, corrected after the merge: documents only (ADR-0555, no new ADR) · no version change
 
 - **Why.** #744 was squash-merged at 03:51:43Z from its third unfinished snapshot (the entry "2026-12-03 — LODESTAR 2.4.0: a bar's dates stand at the bar", above), so `main` @
   `bb33bd23` carried documents written before their audits — and `main`'s hand-off is injected into every session.
@@ -21070,7 +21087,8 @@ commit, not a rebase. The resolution:
   recommendation) or ride in #738's next work commit, the operator answered "do what you recommend" (04:25Z). Branch
   `claude/modest-bell-r39bw3` from `main` @ `bb33bd23`: the four state documents, ADR-0555 and the three living
   documents (`lodestar/README.md`, `docs/USER-GUIDE.md`, `docs/DESIGN-SYSTEM.md`); nothing under `src/`, `tests/`,
-  `tools/` or `installer/`, no ADR number, no version, no rebuild — LODESTAR stays 2.4.0 and the product v1.0.307.
+  `tools/` or `installer/`, no ADR number, no version, no rebuild — LODESTAR stays 2.4.0 and the product's version is untouched (v1.0.307 when
+  the branch was cut; v1.0.311 on the `main` it lands on, after #745 and #749).
 - **Re-derived before applied (QC-1, QC-2).** The two audits' 34 findings were testimony. Each of the 31 that stood —
   the prose audit's 18 and the 13 of the numbers audit's 16 that had survived their first re-derivation — was
   re-derived from the tree, git history and the API: 18 applied as the audits asked, 11 with the offered fix

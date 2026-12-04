@@ -135,6 +135,10 @@ _XER_HEADERS = ("ERMHDR", "%T")
 #: The encodings whose ASCII carries NUL bytes. With no byte-order mark, only the header's NUL
 #: pattern can name one of them, and each header names exactly one (ADR-0557).
 _WIDE_CODECS = ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be")
+#: Where no byte-order mark can stand in decoded text: at its very start (the mark was doubled)
+#: or right after a CR or LF (two marked files joined). There U+FEFF glued itself to the line's
+#: tag, and a ``%T`` line's whole table vanished from an accepted file (ADR-0559).
+_XER_MARK_STARTING_A_LINE = re.compile(r"(?:\A|(?<=[\r\n]))\ufeff")
 
 
 def decode_xer_bytes(data: bytes) -> str:
@@ -143,32 +147,47 @@ def decode_xer_bytes(data: bytes) -> str:
     An XER declares no encoding, so the bytes must establish it (ADR-0557):
 
     1. a byte-order mark names it (UTF-32 checked before UTF-16, whose mark is a prefix of
-       UTF-32-LE's), and the text after the mark must decode strictly;
+       UTF-32-LE's), and the text after the mark must decode strictly; a UTF-16 or UTF-32 mark
+       whose ``ERMHDR`` or ``%T`` header is in a different wide layout is refused;
     2. with no mark, a NUL byte means the file is not 8-bit text: only its header -- ``ERMHDR``
-       or ``%T`` in UTF-16-LE/BE or UTF-32-LE/BE -- names the encoding; anything else is refused;
+       or ``%T`` in UTF-16-LE/BE or UTF-32-LE/BE -- names the encoding; anything else is refused,
+       save a run of NUL padding at the very end of an 8-bit file, after its final ``%E`` record:
+       that is outside the document, and only the bytes before it are decoded;
     3. with neither, strict UTF-8, then strict Windows-1252 -- the deliberate fallback for legacy
        Windows-ANSI P6 exports. The five bytes Windows-1252 leaves undefined are refused, never
        shown as a substitute character. That a non-UTF-8 file WAS written in Windows-1252 is an
        assumption the bytes cannot prove: another 8-bit code page reads as Windows-1252 text;
-    4. whatever the route, decoded text holding U+0000 is refused.
+    4. whatever the route, decoded text holding U+0000 is refused -- once a trailing run of it
+       after the final ``%E`` record is dropped as padding -- and so is a U+FEFF at the start of
+       the text or of a line (:data:`_XER_MARK_STARTING_A_LINE`).
 
-    Every refusal is an :class:`ImporterError` that names the cause. Shared by the file path and
-    the web upload path, so the same file can never parse differently depending on how it entered
-    the tool."""
+    Every refusal is an :class:`ImporterError` that names the cause and the file's own byte
+    offset, the mark included. Shared by the file path and the web upload path, so the same file
+    can never parse differently depending on how it entered the tool."""
     codec, start = _xer_encoding(data)
     if codec is None:
+        # 8-bit text: any NUL byte here is end padding after the %E record (``_xer_encoding``
+        # let nothing else through), so the bytes before the padding are the document.
+        body = data.rstrip(b"\x00")
         try:
-            text = data.decode("utf-8")
+            text, codec = body.decode("utf-8"), "utf-8"
         except UnicodeDecodeError:
-            text = _decode_strict(data, "cp1252", 0)
-        codec = "utf-8 or windows-1252"
+            text, codec = _decode_strict(body, "cp1252", 0), "cp1252"
     else:
-        text = _decode_strict(data[start:], codec, start)
+        text = _without_end_padding(_decode_strict(data[start:], codec, start))
     nul = text.find("\x00")
     if nul >= 0:
         raise ImporterError(
-            f"XER read as {codec.upper()} holds a NUL character (U+0000) at character {nul}: "
-            "that is not schedule text, so the file is refused rather than shown"
+            f"XER read as {codec.upper()} holds a NUL character (U+0000) at byte offset "
+            f"{_byte_offset(text, nul, codec, start)}: that is not schedule text, so the file is "
+            "refused rather than shown"
+        )
+    mark = _XER_MARK_STARTING_A_LINE.search(text)
+    if mark is not None:
+        raise ImporterError(
+            f"XER read as {codec.upper()} has a byte-order mark (U+FEFF) starting a line at byte "
+            f"offset {_byte_offset(text, mark.start(), codec, start)}: a doubled mark, or two "
+            "files joined - refused rather than guessed"
         )
     return text
 
@@ -176,18 +195,29 @@ def decode_xer_bytes(data: bytes) -> str:
 def _xer_encoding(data: bytes) -> tuple[str | None, int]:
     """The encoding the bytes themselves establish and the offset where the text starts.
 
-    ``(None, 0)`` means 8-bit text: no byte-order mark and no NUL byte. Raises
-    :class:`ImporterError` when the bytes hold a NUL but neither a mark nor the header names a
-    wide encoding (ADR-0557)."""
+    ``(None, 0)`` means 8-bit text: no byte-order mark, and no NUL byte outside a trailing run of
+    padding after the final ``%E`` record. Raises :class:`ImporterError` when the bytes hold any
+    other NUL but neither a mark nor the header names a wide encoding, and when a UTF-16 or
+    UTF-32 mark is followed by a header in a different wide layout (ADR-0559)."""
     for bom, codec in _XER_BOMS:
         if data.startswith(bom):
-            return codec, len(bom)
+            start = len(bom)
+            if codec in _WIDE_CODECS and not _starts_with_header(data, start, codec):
+                for other in _WIDE_CODECS:
+                    if _starts_with_header(data, start, other):
+                        raise ImporterError(
+                            f"XER's byte-order mark says {codec.upper()} but its header at byte "
+                            f"offset {start} is {other.upper()} - refused rather than guessed"
+                        )
+            return codec, start
     nul = data.find(b"\x00")
     if nul < 0:
         return None, 0
     for codec in _WIDE_CODECS:
-        if any(data.startswith(header.encode(codec)) for header in _XER_HEADERS):
+        if _starts_with_header(data, 0, codec):
             return codec, 0
+    if len(data.rstrip(b"\x00")) == nul and _ends_with_end_record(data[:nul]):
+        return None, 0  # every NUL byte is padding after the %E record: outside the document
     raise ImporterError(
         f"XER encoding cannot be established: a NUL byte at offset {nul}, no byte-order mark, "
         "and no 'ERMHDR' or '%T' header in UTF-16 or UTF-32 - refused rather than guessed"
@@ -213,6 +243,42 @@ def _decode_strict(data: bytes, codec: str, offset: int) -> str:
             f"XER is not valid {codec.upper()} at byte offset {where} ({exc.reason}) - refused "
             "rather than shown with substituted characters"
         ) from exc
+
+
+def _starts_with_header(data: bytes, start: int, codec: str) -> bool:
+    """Whether ``data`` holds an ``ERMHDR`` or ``%T`` header in ``codec`` at byte ``start``."""
+    return any(data.startswith(header.encode(codec), start) for header in _XER_HEADERS)
+
+
+def _ends_with_end_record(head: bytes) -> bool:
+    """Whether ``head``, less any trailing CR and LF bytes, ends with a ``%E`` record line.
+
+    Read on the bytes of an 8-bit file: CR, LF, TAB and ``%E`` are the same single bytes in UTF-8
+    and in Windows-1252, and no byte of a multi-byte UTF-8 sequence is ASCII (ADR-0559). The test
+    is the parser's own: a line whose first tab-separated token is ``%E`` ends the document."""
+    body = head.rstrip(b"\r\n")
+    last = body[max(body.rfind(b"\r"), body.rfind(b"\n")) + 1 :]
+    return last.split(b"\t", 1)[0] == b"%E"
+
+
+def _without_end_padding(text: str) -> str:
+    """``text`` less a trailing run of U+0000 that follows its final ``%E`` record line.
+
+    Such a run is padding outside the document -- the parser stops at ``%E`` -- so it is dropped,
+    as the bytes of an 8-bit file's padding are (ADR-0559). Any other U+0000 is left in place
+    for :func:`decode_xer_bytes` to refuse."""
+    body = text.rstrip("\x00")
+    if len(body) == len(text):
+        return text
+    rest = body.rstrip("\r\n")
+    last = rest[max(rest.rfind("\r"), rest.rfind("\n")) + 1 :]
+    return body if last.split("\t", 1)[0] == "%E" else text
+
+
+def _byte_offset(text: str, index: int, codec: str, start: int) -> int:
+    """The file's own byte offset of ``text[index]``: ``start`` (the mark's length) plus the
+    bytes ``codec`` spends on the text before it -- never a character index (ADR-0559)."""
+    return start + len(text[:index].encode(codec))
 
 
 def parse_xer_text(text: str, *, source_file: str | None = None) -> Schedule:
@@ -335,12 +401,33 @@ def parse_xer_text(text: str, *, source_file: str | None = None) -> Schedule:
 # --- table parsing ----------------------------------------------------------------
 
 
+#: Where an XER record ends: CR LF, LF or CR -- the universal newlines -- and nowhere else.
+#: ``str.splitlines()`` also ends a line at VT, FF, FS, GS, RS, NEL, U+2028 and U+2029, so a field
+#: holding one was cut there and the rest of its row lost -- the name shortened, the duration 0
+#: (ADR-0559).
+_XER_LINE_END = re.compile(r"\r\n|\r|\n")
+
+
 def _parse_tables(text: str) -> Tables:
-    """Split the ``%T/%F/%R/%E`` stream into ``{table_name: [row_dict, ...]}``."""
+    """Split the ``%T/%F/%R/%E`` stream into ``{table_name: [row_dict, ...]}``.
+
+    A record ends only at CR LF, LF or CR (:data:`_XER_LINE_END`); fields are tab-separated.
+    Lines before the first ``%T`` line that names a table (``ERMHDR``, ``#`` comments, orphan
+    ``%R`` records) are ignored, blank lines are skipped, a row shorter than its ``%F`` line is
+    padded with ``""``, and nothing after ``%E`` is read. Three shapes that would put a value
+    under the wrong column are refused by name instead (ADR-0559):
+
+    * a ``%R`` row holding a non-empty value beyond its table's ``%F`` columns -- a tab inside a
+      field shifts every later column -- named by table and 1-based row number within it; empty
+      values past the last column (a trailing tab) carry nothing and are accepted;
+    * a ``%F`` line naming one column more than once -- one value would be read as the other;
+    * once a table is open, a line that is not a ``%T``, ``%F``, ``%R`` or ``%E`` record -- a
+      field holding a line break cuts its record there, and the rest of it becomes such a line."""
     tables: Tables = {}
     current: str | None = None
     fields: list[str] = []
-    for line in text.splitlines():
+    opened: str | None = None  # the table the last %T line that names one opened
+    for number, line in enumerate(_XER_LINE_END.split(text), start=1):
         if not line:
             continue
         tokens = line.split("\t")
@@ -350,18 +437,38 @@ def _parse_tables(text: str) -> Tables:
             fields = []
             if current is not None:
                 tables.setdefault(current, [])
+                opened = current
         elif tag == "%F":
             fields = tokens[1:]
+            if current is not None:
+                repeated = next((name for name, n in Counter(fields).items() if n > 1), None)
+                if repeated is not None:
+                    raise ImporterError(
+                        f"XER table {current} names the column {repeated!r} more than once in its "
+                        "%F line - refused rather than read one of its values as the other"
+                    )
         elif tag == "%R":
             if current is None:
                 continue
             values = tokens[1:]
-            tables[current].append(
+            rows = tables[current]
+            if any(values[len(fields) :]):
+                raise ImporterError(
+                    f"XER table {current} row {len(rows) + 1} holds a value beyond the "
+                    f"{len(fields)} columns its %F line names - a tab inside a field shifts every "
+                    "later column; refused rather than read shifted"
+                )
+            rows.append(
                 {field: (values[i] if i < len(values) else "") for i, field in enumerate(fields)}
             )
         elif tag == "%E":
             break
-        # ERMHDR and any other leading token are ignored.
+        elif opened is not None:
+            raise ImporterError(
+                f"XER line {number} (table {opened}) is not a %T, %F, %R or %E record - a field "
+                "holding a line break cuts its record there; refused rather than read cut short"
+            )
+        # Before the first table opens, ERMHDR and any other leading line are ignored.
     return tables
 
 

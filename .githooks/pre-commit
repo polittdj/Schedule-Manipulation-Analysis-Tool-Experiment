@@ -29,6 +29,12 @@
 #      extension-less SNIFFED file — never write a signature literal verbatim in these
 #      comments, or the guard wedges the commit that edits it (the whole-tree census
 #      test caught exactly that on 2026-08-14).
+#      ADR-0557 made a P6 XER loadable in UTF-16-LE/BE and UTF-32-LE/BE as well, with or
+#      without a byte-order mark. Those layouts put a NUL byte beside every letter, and a
+#      bash string ends at its first NUL, so no grep here can match the header in them:
+#      the python sniffer reads it, anchored at the start of the text as the 8-bit header
+#      is, for every sniffed name — the .json / .txt / extension-less ones included, once
+#      their grep misses. On the python3-less floor (below) a wide XER is therefore NOT caught.
 #   3. CONTENT (container) — magic-byte checks on every sniffed name: an OLE2 compound
 #      file (the .mpp/.xls/.doc family) under a non-Office name; a ZIP container hiding
 #      under a non-archive name; a real .zip whose member list names a blocked-extension
@@ -54,6 +60,8 @@
 # schedule PRINTED into PDF page content are not inspected — no decisive signature is
 # reachable with std-lib means, and a guess would fire on legitimate files. The chain
 # suffix clause still catches those names when a blocked extension is visible in them.
+# With python3 absent, an XER in a UTF-16/UTF-32 layout (ADR-0557) is not inspected either:
+# only the python sniffer can read a NUL-laced header, and the hook warns that it skipped.
 #
 # Activate with:  git config core.hooksPath .githooks
 # (the SessionStart hook does this automatically each session; a clone that never ran it
@@ -82,6 +90,8 @@ loose_re='\.(json|txt)($|\.)'
 # whitespace-agnostically: a single-quoted xmlns is XML-spec-valid, loads as the identical
 # schedule, and slipped the old double-quote-literal — measured, 2026-08-14 attack battery.
 # (The container sniffer below re-states these in python regex syntax — keep the two in sync.)
+# That sniffer ALSO reads the XER header in UTF-16/UTF-32 (ADR-0559), which this pattern never
+# can: a wide layout puts a NUL beside every letter, and a bash string cannot hold a NUL.
 signature_re='"tasks"[[:space:]]*:[[:space:]]*\[|xmlns[[:space:]]*=[[:space:]]*.http://schemas\.microsoft\.com/project|^ERMHDR[[:space:]|,]'
 
 allow_prefixes=(
@@ -170,7 +180,7 @@ while IFS= read -r -d '' path; do
     if carries_schedule_content "$path"; then
       add_violation "$path" "schedule content under a non-schedule name"
     else
-      sniff_candidates+=("$path")   # still gets the container checks below
+      sniff_candidates+=("$path")   # still gets the container + wide-XER checks below
     fi
   elif printf '%s\n' "$matchbase" | grep -qiE "$sniff_re"; then
     sniff_candidates+=("$path")     # anchored text rules + container checks below
@@ -205,6 +215,26 @@ BLOCKED = (
 SAVE_SIG = re.compile(rb'"tasks"\s*:\s*\[')
 # Quote-agnostic: a single-quoted xmlns is XML-valid and loads identically (measured slip).
 MSPDI_NS = re.compile(rb"xmlns\s*=\s*['\"]http://schemas\.microsoft\.com/project['\"]")
+# The P6 XER export header: the ONLY XER signature, 8-bit or wide (the bare table tag is
+# deliberately not one, in any layout — parity with signature_re).
+XER_HEADER = "ERMHDR"
+# ADR-0557 made UTF-16-LE/BE and UTF-32-LE/BE loadable XER layouts, mark or not, and
+# signature_re can never see them (a bash string holds no NUL), so they are read here alone.
+# The five byte-order marks. UTF-32-LE's BEGINS with UTF-16-LE's, so bytes opening with it are
+# read behind both: ADR-0557's decoder must pick one reading (UTF-32 first), a guard need not.
+# The UTF-8 mark is listed too, so it is stripped like the others rather than read as text.
+BOMS = (b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff", b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")
+# The header in each wide layout, behind leading whitespace in that SAME layout only.
+WIDE_XER = [
+    re.compile(
+        b"(?:%s)*%s"
+        % (
+            b"|".join(re.escape(ch.encode(codec)) for ch in " \t\r\n"),
+            re.escape(XER_HEADER.encode(codec)),
+        )
+    )
+    for codec in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be")
+]
 MEMBER_RE = re.compile(r"\.(%s)$" % BLOCKED, re.IGNORECASE)
 # Bound to a PDF FILESPEC (/F or /UF): an unbound paren-string matched printed page text
 # ("...see attached schedule.xml" in a Tj run) and false-blocked a benign-attachment
@@ -231,6 +261,20 @@ def _staged_blob(path):
     if len(parts) < 2 or not parts[1]:
         return b""
     return subprocess.run(["git", "cat-file", "blob", parts[1].decode()], capture_output=True).stdout
+
+
+def _starts_as_wide_xer(blob):
+    """True when the staged bytes START as a P6 XER in a UTF-16 or UTF-32 layout (ADR-0559).
+
+    Every reading of the leading bytes is tried: as they stand, and behind each one of the five
+    byte-order marks they begin with, one mark at a time, whichever it is — a mark that names
+    a different layout from the text after it leaves the bytes no less a schedule. In a
+    reading, the header must open the text in one wide layout, behind leading whitespace in
+    that same layout only: the 8-bit rule's anchoring, so a wide document that merely MENTIONS
+    the header later in its text never matches.
+    """
+    readings = [blob] + [blob[len(bom) :] for bom in BOMS if blob.startswith(bom)]
+    return any(header.match(text) for text in readings for header in WIDE_XER)
 
 
 def reason_for(path):
@@ -269,8 +313,10 @@ def reason_for(path):
     # (optionally behind a BOM / leading whitespace). A document that merely QUOTES a
     # signature starts as prose and never reaches these checks; for .json/.txt the
     # stricter unanchored sniff has already run in bash.
+    # An XER may also start in a UTF-16/UTF-32 layout (ADR-0557), which that bash sniff can
+    # never see: it is read here for every sniffed name, and refused for the same reason.
     lead = blob.lstrip(b"\xef\xbb\xbf \t\r\n")
-    if lead[:6] == b"ERMHDR":
+    if lead.startswith(XER_HEADER.encode("ascii")) or _starts_as_wide_xer(blob):
         return "P6 XER content under a non-schedule name"
     # The brace must OPEN A JSON OBJECT ('{' then a quoted key): Hugo '{{<' and Jekyll
     # '{%' template starts are PROSE, and a templated doc quoting the save format in a
@@ -293,7 +339,7 @@ for path in sys.argv[1:]:
 PY
 )
   else
-    echo "pre-commit: python3 not found — container/rename sniffing skipped (extension + text checks still ran)" >&2
+    echo "pre-commit: python3 not found — container/rename/wide-XER sniffing skipped (extension + text checks still ran)" >&2
   fi
 fi
 
