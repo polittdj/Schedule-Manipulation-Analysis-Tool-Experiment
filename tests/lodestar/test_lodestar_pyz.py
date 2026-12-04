@@ -499,7 +499,8 @@ def test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim(
 #: and the carriers that read it back: ``onepager_risks``, ``session_payload``, ``pdf`` /
 #: ``pdf_read``, ``pptx_read``), and ADR-0545 (54, re-derived 2026-11-30: ``onepager_metrics``,
 #: the committed advance tables both layouts now size every string from — ``onepager.py``
-#: imports it, so an archive without it does not start).
+#: imports it, so an archive without it does not start), and ADR-0561 (55: ``program_lookup``,
+#: the one place a program the tool runs is looked up — ``lodestar/shortcut.py`` imports it).
 #: An INDEPENDENT oracle: the lockstep and the test above both judge
 #: the archive against the builder's own list, so a module added to ``MODULES`` and rebuilt would
 #: pass them both (SLA-7). Changing what LODESTAR ships means changing this list, on purpose.
@@ -511,6 +512,7 @@ MEMBERS = (
     "schedule_forensics/lodestar/__main__.py",
     "schedule_forensics/lodestar/server.py",
     "schedule_forensics/lodestar/shortcut.py",
+    "schedule_forensics/program_lookup.py",
     "schedule_forensics/reports/__init__.py",
     "schedule_forensics/reports/onepager.py",
     "schedule_forensics/reports/onepager_compare.py",
@@ -574,11 +576,13 @@ def _member_list_problem(names: list[str]) -> str | None:
     return f"archive members: extra {extra}, missing {missing}, a Word writer {docx}"
 
 
-def test_the_archive_holds_exactly_the_54_members_adr_0539_0541_0543_0544_and_0545_name(
+def test_the_archive_holds_exactly_the_55_members_adr_0539_0541_0543_0544_0545_and_0561_name(
     tool: ModuleType,
 ) -> None:
     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined
-    assert len(MEMBERS) == 54
+    # 54 -> 55, on purpose (ADR-0561, 2026-12-04): ``program_lookup`` joined — the shortcut
+    # writer looks its programs up there, and an archive without it does not start
+    assert len(MEMBERS) == 55
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
     assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
     with zipfile.ZipFile(PYZ) as zf:

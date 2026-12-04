@@ -26,7 +26,21 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311)
+## A seventeenth pull request beside the campaign (2026-12-04 (c), ADR-0561 — every program the tool runs is taken only from a folder named by an absolute path; v1.0.314)
+
+`claude/admiring-mccarthy-xbh7pz` (from `main` @ `5b907599`), draft pull request — the OPERATOR merges. Re-verified by
+execution the claim ADR-0556's review left unchecked (CONFIRMED, and wider: six planted programs RUN, eleven call sites,
+`PATH=""`, relative install roots, and — found by this pull request's own reviewer — what a started program inherits);
+`src/schedule_forensics/program_lookup.py` is the one place a program is looked up and the one environment a started
+program gets (ADR-0556's rule written once); LODESTAR carries it (55 members). **Do NOT re-open:** the reproduction
+table, the red-first run (46 failed / 25 passed on `5b907599`), the 35 mutants, the AST census and its eighteen evasion
+forms, the review's six findings and dispositions. **Open for the OPERATOR:** the standard library's `webbrowser` runs a
+planted `xdg-open` at every start (measured; options in ADR-0561) — the most exposed member left standing; after #746
+merges, fold its `_java_on_path` onto `find_program("java")`. **Traps paid:** numbers belong to the first push (ADR-0560
+and v1.0.313 were taken mid-session); `shutil.which` vs `subprocess` on `PATH=""`; a negative-only test passes a fix that
+does nothing; a regex census misses a variable argv.
+
+## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311) — MERGED as `5b907599`
 
 `claude/intelligent-mayer-4pee22` (restarted from `main` @ `676ee840`), draft pull request — the OPERATOR merges. Fixes
 what four reviewers found accepted and wrong past ADR-0557's decoder: a field's line separator / tab / line break, a
@@ -755,5 +769,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0559. Version
-1.0.311. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0561. Version
+1.0.314. Schema 2.17.0.

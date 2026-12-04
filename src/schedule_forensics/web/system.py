@@ -36,6 +36,13 @@ import threading
 import time
 from typing import Any
 
+from schedule_forensics.program_lookup import (
+    absolute_here,
+    absolute_path_env,
+    find_program,
+    require_program,
+)
+
 #: Windows-only ``CREATE_NO_WINDOW`` (0 / no-op on POSIX). The deployed desktop app runs
 #: **windowless** (``pythonw.exe``); a console child spawned WITHOUT this flag flashes a black
 #: console window. These probes run every ``_SLOW_INTERVAL_S`` seconds from tool open to quit,
@@ -43,6 +50,8 @@ from typing import Any
 #: report, 2026-07-07). Pair with ``stdin=DEVNULL`` so no child can block on a console handle —
 #: the same hardening ``importers/mpp_mpxj.py`` applies to the Java converter.
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+#: Windows (a flag, so the install-folder scan of :func:`_find_nvidia_smi` is testable anywhere).
+_WINDOWS = os.name == "nt"
 
 try:  # optional enhancer — NOT a hard runtime dependency (see pyproject [monitor] extra)
     import psutil
@@ -184,7 +193,8 @@ def _mac_memory() -> dict[str, Any]:  # pragma: no cover - exercised on macOS on
     try:
         total = int(
             subprocess.run(  # nosec B603 B607 - fixed argv, local binary, no shell
-                ["sysctl", "-n", "hw.memsize"],
+                [require_program("sysctl"), "-n", "hw.memsize"],  # ADR-0561
+                env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
                 capture_output=True,
                 text=True,
                 timeout=2,
@@ -193,7 +203,8 @@ def _mac_memory() -> dict[str, Any]:  # pragma: no cover - exercised on macOS on
             ).stdout.strip()
         )
         vm = subprocess.run(  # nosec B603 B607 - fixed argv, local binary, no shell
-            ["vm_stat"],
+            [require_program("vm_stat")],  # ADR-0561
+            env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
             capture_output=True,
             text=True,
             timeout=2,
@@ -317,11 +328,14 @@ def parse_nvidia_smi_line(line: str) -> dict[str, Any]:
 
 
 def _find_nvidia_smi() -> str | None:
-    """Locate nvidia-smi: PATH first, then the known Windows install locations."""
-    smi = shutil.which("nvidia-smi")
+    """Locate nvidia-smi: PATH first, then the known Windows install locations — each only from
+    a folder named by an ABSOLUTE path (ADR-0561): ``PATH``'s ``.``, empty and relative folders
+    are never asked, and a relative ``SYSTEMROOT`` / ``PROGRAMFILES`` is passed over. The
+    program found is RUN by :func:`_probe_gpu`, and its output is the GPU read-out."""
+    smi = find_program("nvidia-smi")
     if smi:
         return smi
-    if os.name == "nt":  # pragma: no cover - Windows only
+    if _WINDOWS:
         for candidate in (
             os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "nvidia-smi.exe"),
             os.path.join(
@@ -331,7 +345,7 @@ def _find_nvidia_smi() -> str | None:
                 "nvidia-smi.exe",
             ),
         ):
-            if os.path.isfile(candidate):
+            if absolute_here(candidate) and os.path.isfile(candidate):
                 return candidate
     return None
 
@@ -347,6 +361,7 @@ def _probe_gpu() -> dict[str, Any]:
                     "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
                     "--format=csv,noheader,nounits",
                 ],
+                env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
                 capture_output=True,
                 text=True,
                 timeout=4,
@@ -378,7 +393,8 @@ def _win_gpu_counters() -> dict[str, Any]:  # pragma: no cover - Windows only
     )
     try:
         out = subprocess.run(  # nosec B603 B607 - fixed local powershell argv, no shell string
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            [require_program("powershell"), "-NoProfile", "-NonInteractive", "-Command", script],
+            env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
             capture_output=True,
             text=True,
             timeout=8,
@@ -435,7 +451,8 @@ def _win_cpu_temp() -> float | None:  # pragma: no cover - Windows only
     )
     try:
         out = subprocess.run(  # nosec B603 B607 - fixed local powershell argv, no shell string
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            [require_program("powershell"), "-NoProfile", "-NonInteractive", "-Command", script],
+            env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
             capture_output=True,
             text=True,
             timeout=8,

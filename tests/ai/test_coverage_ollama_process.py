@@ -153,6 +153,7 @@ def test_launcher_shutdown_swallows_terminate_errors(monkeypatch: pytest.MonkeyP
 
 def test_default_stop_server_runs_the_platform_kill(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[list[str]] = []
+    monkeypatch.setattr(op, "require_program", lambda name: f"/resolved/{name}")  # ADR-0561
     monkeypatch.setattr(op.subprocess, "run", lambda cmd, **k: calls.append(cmd))
     op._default_stop_server()
     assert calls  # at least one OS kill was issued
@@ -162,7 +163,11 @@ def test_default_stop_server_runs_the_platform_kill(monkeypatch: pytest.MonkeyPa
         images = {c[-1] for c in calls}
         assert "ollama app.exe" in images and "ollama.exe" in images
     else:
-        assert len(calls) == 1 and calls[0][:2] == ["pkill", "-x"] and "ollama" in calls[0]
+        # argv[0] is the program as found in a folder named by a full path, never a bare name
+        # that subprocess would look up itself (ADR-0561)
+        assert (
+            len(calls) == 1 and calls[0][:2] == ["/resolved/pkill", "-x"] and "ollama" in calls[0]
+        )
 
 
 def test_default_stop_server_swallows_errors(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -185,6 +190,7 @@ def test_stop_server_reports_real_failures_and_tolerates_no_such_process(
     looked exactly like success. A real failure now logs at WARNING; "no such process"
     (taskkill 128 / pkill 1) stays informational. Able to fail: on the pre-ADR-0315 code no
     log record is emitted at all."""
+    monkeypatch.setattr(op, "require_program", lambda name: f"/resolved/{name}")  # ADR-0561
     monkeypatch.setattr(
         op.subprocess,
         "run",
@@ -250,6 +256,7 @@ def test_windows_stop_list_pins_the_images_and_excludes_llama_server(
 
     calls: list[list[str]] = []
     monkeypatch.setattr(op, "sys", SimpleNamespace(platform="win32"))  # never touch real sys
+    monkeypatch.setattr(op, "require_program", lambda name: f"/resolved/{name}")  # ADR-0561
     monkeypatch.setattr(
         op.subprocess,
         "run",

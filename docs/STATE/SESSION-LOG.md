@@ -21060,3 +21060,29 @@ commit, not a rebase. The resolution:
   5/5; full gate ruff, ruff format, mypy --strict (190 source files), bandit and `node --check` exit 0; 8,901 tests collected. pytest on the code-final tree, measured before the documents were written: 8,294 passed, 531 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until this commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main` in this container (a list-only `pdfdetach` wrapper) and skipped by CI. After the documents, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/audit` and `tests/guards`: 527 passed, 4 skipped, 104 xfailed, 0 failed. Parity (`pytest -m parity`): 280 passed, 34 skipped.
 - **Open for the operator:** the tab-in-a-field residual, `%E`/short rows, the 8-bit assumption in both directions,
   whitespace and blank-name fallbacks; five pre-existing figure defects listed in ADR-0559.
+
+## 2026-12-04 (c) — Every program the tool's own code runs by name is taken only from a folder named by an absolute path (ADR-0561) · v1.0.314
+
+- **Branch** `claude/admiring-mccarthy-xbh7pz`, from `main` @ `5b907599` (#749's squash, merged 12:47:31Z by the
+  operator, ~81 s after green; tree `755f9226` identical to its head `68715973`; installer-smoke #883 success;
+  CI #2118 success (completed 14:13:22Z)). Open pull requests at the start: #738, #746 (ADR-0556, v1.0.312), #747 (documents only),
+  #748 (ADR-0558, v1.0.310); opened mid-session: #750 (into #746), #751 (v1.0.313, names ADR-0560), #752 (ADR-0560) —
+  so this ADR was renumbered 0560 → 0561 and its version 1.0.313 → 1.0.314.
+- **Brief:** re-verify, by execution, ADR-0556's review claim that `find_ollama_executable` and `_find_nvidia_smi` take a
+  program from a bare `shutil.which`; if confirmed, fix the class the ADR-0556 way.
+- **How:** planted stand-ins (each records that it RAN) in a fresh working folder and a relative folder under it; the
+  product's own functions called from there under seven `PATH` shapes — CONFIRMED, and six programs were RUN, not two;
+  a census of `src/schedule_forensics` found nine more call sites; `PATH=""` and a relative `LOCALAPPDATA` measured as
+  doors too; the standard library's `webbrowser` measured running a planted `xdg-open` (not fixed — the operator's
+  ruling). QC-3: twelve assumptions attacked; A7–A12 fell or were replaced (ADR-0561's table). One independent
+  adversarial reviewer, before the first push: six findings, each re-run by the lead and acted on (ADR-0561's table) —
+  `absolute_path_env` for what the tool starts, an AST census, positive RUN controls, the Windows System32 fallback,
+  four wordings, a test that undid `conftest.py`'s isolation.
+- **Changed:** `program_lookup.py` (new), `ai/ollama_process.py`, `web/system.py`, `lodestar/shortcut.py`,
+  `tools/lodestar/build_lodestar.py`, `lodestar/LODESTAR.pyz`; tests `test_program_lookup.py` (new),
+  `test_coverage_ollama_process.py`, `test_lodestar_pyz.py`; ADR-0561; `pyproject.toml` 1.0.311 → 1.0.314; the wheel and
+  the nine installers; the state documents.
+- **Verified:** red first on `5b907599` 46 failed / 25 passed → 71 passed; mutants 35/35; statics exit 0 (mypy 191 files); pytest on the code-final tree, before the documents: 8,376 passed / 520 skipped / 106 xfailed / 4 failed (the two state-document guards, the environment's `pdfdetach` pair — red on `main` here too); parity 280 passed / 34 skipped; LODESTAR 46 passed, Python 3.10.20 included; after the documents the state-document, standing-rule,
+  audit and guard suites 527 passed / 4 skipped / 104 xfailed / 0 failed.
+- **Open for the operator:** the `webbrowser` ruling (ADR-0561, "Deliberately NOT done"); folding #746's Java lookup
+  onto the helper once it merges.

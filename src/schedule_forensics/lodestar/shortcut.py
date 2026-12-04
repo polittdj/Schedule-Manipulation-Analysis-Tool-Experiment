@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from schedule_forensics import desktop_icon
+from schedule_forensics.program_lookup import absolute_path_env, find_program
 from schedule_forensics.web.lodestar_shell import AUTHOR, NAME, TAGLINE
 
 #: The marker's name in the data folder: the archive path the shortcut was made for.
@@ -127,7 +128,7 @@ def _interpreter() -> tuple[str, list[str]]:
     (``py -3``) when it exists — it survives the interpreter that made the shortcut being
     upgraded or removed — else the interpreter running now."""
     if sys.platform == "win32":
-        py = shutil.which("py")
+        py = find_program("py")  # only from a folder named by a full path (ADR-0561)
         if py:
             return py, ["-3"]
     return sys.executable, []
@@ -157,12 +158,13 @@ def powershell_script(lnk: Path, archive: Path, program: str, args: list[str], i
 
 def write_windows(desktop: Path, archive: Path, program: str, args: list[str], ico: Path) -> Path:
     lnk = desktop / f"{NAME}.lnk"
-    shell = shutil.which("powershell") or shutil.which("pwsh")
+    shell = find_program("powershell") or find_program("pwsh")  # ADR-0561
     if shell is None:
         raise OSError("PowerShell was not found")
     script = powershell_script(lnk, archive, program, args, ico)
     done = subprocess.run(  # nosec B603 — a fixed program, its own argv, no shell
         [shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+        env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
         capture_output=True,
         text=True,
         timeout=TOOL_TIMEOUT_S,
@@ -241,10 +243,11 @@ def write_linux(desktop: Path, archive: Path, program: str, args: list[str], png
     entry = desktop / f"{NAME}.desktop"
     entry.write_text(desktop_entry(archive, program, args, png), encoding="utf-8")
     entry.chmod(entry.stat().st_mode | 0o111)
-    gio = shutil.which("gio")
+    gio = find_program("gio")  # never a relative PATH folder's (ADR-0561)
     if gio:  # a desktop that gates launchers behind a "trusted" mark (GNOME) is told so
         subprocess.run(  # nosec B603 — a fixed program, its own argv, no shell
             [gio, "set", str(entry), "metadata::trusted", "true"],
+            env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
             capture_output=True,
             timeout=TOOL_TIMEOUT_S,
             check=False,

@@ -435,6 +435,29 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 (c) — A claim about two functions is a sample of a class; count the class by the mechanism, run what the call path enters, and prove the positive half
+
+* **The claim named two functions; the mechanism named eleven sites.** "A bare `shutil.which` reads `.`" was true of
+  `find_ollama_executable` and `_find_nvidia_smi` — and the same `PATH` walk sat behind every spawn handed a bare name
+  (`pkill`, `sysctl`, `vm_stat`, `taskkill`, `powershell`) and LODESTAR's `py` / `pwsh` / `gio`. Census the mechanism,
+  not the names in the report.
+* **Two standard-library lookups disagree about the same variable.** `shutil.which` reads `PATH=""` as no folder;
+  `subprocess` reads it as the working folder and ran the planted program. Resolve the program once, by absolute path,
+  and hand `subprocess` that.
+* **The program you start looks things up too.** A real `gio` that was an `env sh` wrapper ran a planted `sh` through
+  the `PATH` the tool handed it; handing on a `PATH` of absolute folders closed it (and, on POSIX, makes even a bare name
+  safe — so the census, not a behaviour test, has to catch a regressed bare name).
+* **A census sees only what it can parse — and a regex sees only what its author spelled.** The standard library's
+  `webbrowser` ran a planted `xdg-open` at every start, invisible to any census of the tool's code; and the first, regex
+  census missed `main`'s own variable-argv `pkill` sweep. Execute the call path; parse the source (AST); prove the census
+  on every evasion form, by name.
+* **A negative-only test passes a fix that does nothing.** "Never runs the planted `gio`" stayed green when `gio` never
+  ran at all (the reviewer's mutant). Pair every "never the planted one" with "the real one RAN".
+* **Numbers belong to the first push.** Two sessions pushed ADR-0560 and v1.0.313 while this one held both locally:
+  re-scan every branch and open pull request immediately before committing.
+* **Keep the old failure contract when you move a lookup.** `require_program` raises the `FileNotFoundError` the spawn
+  used to raise, so eleven call sites kept their handling untouched.
+
 ### 2026-12-04 (b) — "Done" is a claim about the whole path; attack it after it is green, before it merges; agents' patches are proven together, not apart
 
 * **The criterion named the product, the work named a function.** ADR-0557 fixed `decode_xer_bytes` and called the
