@@ -218,6 +218,7 @@ from schedule_forensics.engine.trend import (
 )
 from schedule_forensics.importers import (
     ImporterError,
+    decode_mspdi_bytes,
     decode_xer_bytes,
     load_schedule,
     parse_json,
@@ -8040,7 +8041,8 @@ def _grouping_notices(projects: tuple[Project, ...]) -> tuple[str, ...]:
 def _parse_upload(name: str, data: bytes) -> Schedule:
     """Parse uploaded bytes by extension — text formats in memory, .mpp via a temp file."""
     # decode EXACTLY like the file-path importers so the same file can never parse
-    # differently (or reject) depending on whether it was opened or uploaded
+    # differently (or reject) depending on whether it was opened or uploaded — for MSPDI with
+    # the importer's own decoder, the one every route uses (ADR-0558)
     suffix = Path(name).suffix.lower()
     if suffix in {".mpp", ".mpt"} and is_xer_content(data):
         # ADR-0559: an XER under a native name IS an XER -- read here, before the Java probe, never
@@ -8050,7 +8052,7 @@ def _parse_upload(name: str, data: bytes) -> Schedule:
     if suffix == ".json":
         return parse_json_text(data.decode("utf-8-sig"))
     if suffix in {".xml", ".mspdi"}:
-        return parse_mspdi_text(data.decode("utf-8-sig", errors="replace"))
+        return parse_mspdi_text(decode_mspdi_bytes(data))
     if suffix == ".xer":
         return parse_xer_text(decode_xer_bytes(data))
     # native .mpp / .mpt — needs the MPXJ runner + a JRE. ADR-0293: ask the ingest-scoped

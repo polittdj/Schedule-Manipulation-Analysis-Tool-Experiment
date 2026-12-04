@@ -1,209 +1,246 @@
-# Handoff — 2026-12-04 (b) (pull request #746 brought up to `main` @ `676ee840` (#745, ADR-0557) and then to `main` @ `5b907599` (#749, ADR-0559): ADR-0556 kept, the version renumbered 1.0.308 → 1.0.312 because `main` had moved to 1.0.309, and 1.0.312 held over `main`'s 1.0.311; the wheel and the nine installers rebuilt from each merged tree; the `browser` check's red root-caused to a wait in its test that never waited, and fixed · the product's Java lookup looks only in folders named by an ABSOLUTE path: on POSIX the seven Windows install folders were relative names read from the working folder — a `java.exe` planted under a folder so named was found, preferred over the machine's own Java, judged the operator's own and RUN at conversion; so were a relative `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`; each is now passed over, and the operator is told which · ADR-0556 · v1.0.312)
+# Handoff — 2026-12-04 (d) (an MSPDI file's text is established from its bytes or refused by name: UTF-16 without a byte-order mark came back garbled, 'Café' → 'Caf뿯½', and so did every Latin-1 / windows-1252 file — ADR-0558, A0923-IMP-004 closed, v1.0.313)
 
-> **A security fix to the schedule import path (the ADR-0550 / ADR-0553 lineage), beside the AUDIT-2026-09-23
-> campaign.** The finding is testimony from #738's session (flag F5 in its `NEXT-SESSION.md` at `a50eca76`),
-> measured there on LODESTAR's bridge, whose fix is #738's. This session re-measured it on the PRODUCT, by execution,
-> on `main` @ `bb33bd23` before any edit, and closed the product's twin red first. Branch
-> `claude/friendly-franklin-gxzcls` from `main` @ `bb33bd23` (#744's squash). The campaign's open disclosures are
-> carried UNCHANGED in the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`.
+> **A Law-2 fix that also closes one audit finding.** The operator's brief (2026-12-04): make the product's MSPDI
+> importer never show a garbled name — a UTF-16 file without a byte-order mark is read correctly or refused by
+> name — on the testimony of a read-only mapping agent working on #738. Reproduced on `main` @ `bb33bd23` before any
+> edit; it closes **A0923-IMP-004** (repair unit **U11**) on the way. Branch `claude/kind-dirac-rfs1tm`, pull
+> request **#748**, **ADR-0558**, **v1.0.313** — built as v1.0.310 on `bb33bd23`, renumbered 1.0.312 when `main` @
+> `5b907599` was merged in and 1.0.313 when `main` @ `34fdf5a4` was (both below).
 
-STATUS (current) — branch `claude/friendly-franklin-gxzcls`, draft pull request #746; the merge coordinator (session A172) squash-merges it, at the operator's standing
-request of 2026-12-04, once its checks pass on a head up to date with `main`. Highest
-ADR on disk **ADR-0559** (`main`'s, #749); this branch's own is **ADR-0556**. Version **1.0.312**; LODESTAR **2.4.0**,
-untouched (`importers/mpp_mpxj.py` is not an archive member; `build_lodestar.py --check`: current, 1,275,244 bytes).
-Whether any of this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — branch `claude/kind-dirac-rfs1tm`, pull request #748; the merge coordinator (session A172)
+squash-merges it, at the operator's standing request of 2026-12-04, once its checks pass on a head up to date with
+`main`. Highest ADR on disk **ADR-0559** (`main`'s, #749); this branch's own is **ADR-0558**. Version **1.0.313**;
+LODESTAR untouched (no archive member changes; `build_lodestar.py --check`: current). Whether any of this is on
+`main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
 
-**Recorded here (read through the API, 2026-12-04 ~12:00Z and ~14:25Z).** #745 (ADR-0557, the XER decoder, v1.0.309) was
-squash-merged by the operator at 2026-12-04 09:43:36Z as `676ee840` (parent `bb33bd23`); its tree `a7ec981c` is identical
-to its head `bb6483e0`'s. `main`'s CI #2114 (run 47309209942) and installer-smoke #881 (run 47309209943) for `676ee840`:
-**success**, every job (`browser` included). #745's own handoff (now the archive's SECOND section, verbatim) already records
-#744's merge. **Two sentences of #745's text are wrong, and stay verbatim in the archive** (the rotation's rule): it
-calls ADR-0556 "the same defect class in the MS Project XML importer" on branch `claude/kind-dirac-rfs1tm`, and leaves
-v1.0.308 to it. ADR-0556 is THIS branch's Java lookup (#746); the MS Project XML twin is **ADR-0558** on #748
-(`claude/kind-dirac-rfs1tm`, v1.0.310). The kickoff's copy of that pointer is corrected in place. **#749** (ADR-0559,
-the XER path after its adversarial pass, v1.0.311) was squash-merged by the operator at 2026-12-04 12:47:31Z as
-`5b907599` (parent `676ee840`); its tree `755f9226` is identical to its head `68715973`'s. `main`'s installer-smoke #883
-(run 47337543715) for `5b907599`: **success**; `main`'s CI #2118 (run 47337543717): **success** (completed 2026-12-04
-14:13:22Z), every job (9 of 9, `browser` included). #749's own handoff (now the archive's top section, verbatim) records
-#745's merge; it names #746 at v1.0.308 — true when written,
-1.0.312 since this branch's first merge. Open at this writing: #738 (`claude/nice-fermi-vwsjau`, WIP, LODESTAR 2.5.0,
-v1.0.309 on its head `2e995b52`, no ADR of its own), #747 (`claude/modest-bell-r39bw3`, documents only: #744's record and
-its three placeholder markers — this branch carries those byte-identical to `main` and does not duplicate the record),
-#748 (ADR-0558, v1.0.310), and three opened since 13:30Z: #750 (`claude/magical-gauss-z6xlzq`, a pull request INTO
-this branch, based on `81bef00`: ADR-0556 on Windows — the planted-java census and a path-filtered `windows-latest` job;
-v1.0.312, this branch's), #751 (`claude/upbeat-darwin-7d69b9`: the upload page names the settings the Java lookup passed
-over; ADR-0560 in its title, no ADR file on its head `c4bdefdd` yet; v1.0.313; "merge after #746") and #752
-(`claude/serene-lamport-pkqsnp`: the documented `node --check` gate; an ADR-0560 file; v1.0.311) — #751 and #752 both
-name ADR-0560, so one of them must renumber.
+## `main` @ `34fdf5a4` merged in — #747 and #746 landed first
 
-## This session — the merges (2026-12-04 (b))
+This branch's first merge with `main` (`5b907599`, below) was committed locally as `7a9f62ee` and not pushed. Before
+it could land, `main` took **#747** (documents only: the corrected record of #744, `a4ac3e56`) and **#746** (ADR-0556,
+the product's Java lookup, v1.0.312, `34fdf5a4`). The coordinating session's agent merged `main` @ `34fdf5a4` into
+this branch a second time (a merge commit, no rebase):
 
-* **The second: `git merge origin/main` @ `5b907599`** (#749), a merge commit on top of `81bef00` (no rebase, no
-  force-push, `81bef00` not amended). Conflicts: the same set — the four state documents, `pyproject.toml` and the nine
-  installers. Code merged clean — `main` changed `.githooks/pre-commit`, `importers/loader.py`, `importers/xer.py`,
-  `web/app.py` and three test modules, this branch none of them. `HANDOFF-ARCHIVE.md` merged clean (byte-identical on
-  both sides: #745's section once); #749's section then moved to its top, verbatim, demoted. The kickoff: #749's
-  section verbatim, this branch's right below it, renumbered "seventeenth" (#749's is the sixteenth). LESSONS: this
-  branch's two entries above #749's; SESSION-LOG: #749's entry, then this branch's two — every line of both parents kept
-  (multiset line containment against `5b907599` and `81bef00` for SESSION-LOG, LESSONS and the archive: 0 missing).
-  **The numbers:** ADR-0556 is still free elsewhere (`main` holds 0557 and 0559, #748 0558); **1.0.312 holds** —
-  `main` is 1.0.311, #748 holds 1.0.310, #751 1.0.313, and of the 24 remote branches (read through the API) only this
-  one and #750's — a pull request INTO this branch — hold 1.0.312.
-  **Rebuilt from this merged tree, once:** the wheel (2,184,249 bytes; its 282 packaged `schedule_forensics/` files
-  byte-identical to `src/`) and the nine installers, through the same scratch alternate and `SF_MPXJ_REF` (the pin's
-  `tools/mpxj` tree `ce261eff` equals both parents'); `.git/shallow` unchanged (md5 `0f288192…` before and after).
-* **The first: `git merge origin/main` @ `676ee840`** (a merge commit; no rebase, no force-push). Conflicts: the four state documents,
-  `pyproject.toml` and the nine installers. Code merged clean — `main` changed `importers/xer.py` and its new test, this
-  branch `importers/mpp_mpxj.py`, its tests and `tools/installer/check_deployed_mpp.py`; no file is touched by both.
-  `HANDOFF-ARCHIVE.md` merged clean (both sides had moved the same 2026-12-03 section into it); `main`'s 2026-12-04
-  section then moved to its top, verbatim, demoted.
-* **The numbers.** ADR-0556 is kept: `main` holds no 0556 and no open pull request uses it. **The version could not
-  stay 1.0.308**, although `676ee840` did not take it: it took 1.0.309, so 1.0.308 would move `main`'s version BACKWARDS
-  when this merges. 1.0.310 and 1.0.311 are #748's and #749's, so this is **1.0.312** — `pyproject.toml`, ADR-0556's
-  title and "Ships" line, this handoff and the kickoff; the earlier SESSION-LOG entry keeps its 1.0.308 as history.
-* **Rebuilt from the first merged tree, once:** the wheel (2,180,309 bytes; its 282 packaged
-  `schedule_forensics/` files byte-identical to `src/`) and the nine installers. The MPXJ pin `163d1942…` was fetched into
-  a SCRATCH bare repository (`--depth=1 --filter=blob:none`, a promisor remote) and reached through
-  `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF`; its `tools/mpxj` tree `ce261eff` equals the merged tree's; the
-  clone's `.git/shallow` unchanged (md5 `0f288192…` before and after).
-* **The `browser (measured-box proof)` red on `c21d2231`** (run 47298078866, one of 804:
-  `tests/web/test_launch_audio_chromium.py:231`, `#humMute` read `aria-pressed=false`) **was a wait in the test that
-  never waited.** The page is already at `/` when the upload is answered `{"redirect": "/"}`, and Playwright's
-  `wait_for_url` returns at once when the URL already matches (`Frame.wait_for_url` in 1.65.3, CI's version, read in its
-  source), so the read raced the redirect: measured in a scratch probe, 4 of 4 reads landed on the OLD page
-  (`readyState` complete, a pass that proved nothing), and with a slow runner (0.8 s) and the new page's
-  `launch_audio.js` held 1.0 s, 4 of 4 landed on the NEW page while `loading`, before `wire()` restores the choice at
-  `DOMContentLoaded` — "false", CI's red. **Fix (test only):** a marker on the old window, the fulfil inside
-  `page.expect_navigation(url=…, wait_until="load")` (the house idiom of eight other browser test modules), and an assertion
-  that the marker is gone before the read. Same induction: 4 of 4 on the new page, "true". The fix's wait reverted
-  (mutant): red by name 3 of 3 (`assert 1 is None` — the read was the old page's); fixed: 3 of 3 green; the module 6
-  passed (scratch venv, Playwright 1.65.3, the vendored Chromium). The class: `wait_for_url` appears 4 times in
-  `tests/`; the other 3 wait for a URL the page is not on yet. Not the product: the choice persists; the new page
-  shows it from `DOMContentLoaded`, as designed. `main` carries the same test; this fixes it there on merge.
-* **The gate on the merged tree** (`5b907599` merged; Python 3.13.18): `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
+- **Code — the one shared file merged by itself.** `importers/mpp_mpxj.py` carries both rules: #746's lookup
+  (`_absolute_here`, `_java_on_path`, `_passed_over`, `_no_java_reason`) and this pull request's import of
+  `decode_mspdi_bytes` and its line in `parse_mpp`. The merged file is exactly both patches — its diff against each
+  parent is the other parent's change, line for line. Every other file is the side that changed it.
+- **Both rules hold, and each can still fail.** `tests/importers/` (all 22 files, both sides' new and changed ones)
+  with `tests/audit/test_audit_20260923_imp.py`: **1,423 passed, 10 xfailed**; #746's
+  `tests/web/test_launch_audio_chromium.py`: 6 passed; `tools/installer/check_deployed_mpp.py` on the merged source:
+  `Hard_File.mpp` converted (142 tasks, Java 21), its truncated copy refused, nothing left in `/tmp`. In a scratch
+  copy, `_absolute_here` made to call every place absolute: 31 red, by name
+  (`test_a_java_under_a_root_that_is_not_absolute_is_never_found[…]`); `parse_mpp`'s line put back to
+  `read_text(…, errors="replace")`: 61 red, by name (`test_every_route_to_the_text_api_decodes_with_the_one_decoder`,
+  the converter route of `test_a_task_name_is_read_exactly_on_every_route`).
+- **Numbers.** ADR-0558 kept (free on `main` and on every open head). Version **1.0.313**: `main` is at 1.0.312
+  (#746), and the coordinator assigned 1.0.313 to this pull request (1.0.314 to #751, 1.0.315 to #753). The wheel and
+  the nine installers were rebuilt from the merged tree (the MPXJ pin `163d1942…` fetched at depth 2 and named in
+  `SF_MPXJ_REF`).
+- **Documents.** #746's handoff section moved verbatim to the top of `HANDOFF-ARCHIVE.md` (heading demoted); #749's,
+  which both branches had rotated in byte for byte, is now the second. This section was rewritten again. The session
+  log carries #748's entries after #746's — the "(c)" entry corrected in place, and a "(d)" entry for this merge; the
+  lessons carry #748's entry above #746's; the kickoff carries #748's section renumbered the **eighteenth** (both
+  branches had named theirs the seventeenth; #746's landed first and is marked MERGED), its closing line 0559 /
+  1.0.313, and every line that said "the OPERATOR merges" now states the coordinator rule (the operator's decision of
+  2026-12-04). ADR-0558's "Ships" line and amendments, the audit register and the repair plan say v1.0.313.
+- **Corrected at this merge** (the first merge's independent verifier found them; each re-measured here): the
+  red-on-`main` figure (419 / 170 / 8, not 427 / 162 / 8 — "Re-measured at the merges", below), item 6's native-name
+  sentence (it depends on the document) and the census count in the traps (1,670 files plus the canary).
 
-## What landed (ADR-0556; `importers/mpp_mpxj.py`, one tool, tests)
+| Open at this merge (API, 2026-12-04 17:45Z) | ADR | version | what |
+| --- | --- | --- | --- |
+| #751 (`claude/upbeat-darwin-7d69b9`, draft) | 0560 on its head (assigned 0562) | 1.0.313 on its head `a8f3b890` (assigned 1.0.314) | the upload page names the settings the Java lookup passed over; needs #746 |
+| #752 (`claude/serene-lamport-pkqsnp`, draft) | 0560 | 1.0.311 (no bump) | the documented `node --check` gate fails on any broken file |
+| #753 (`claude/admiring-mccarthy-xbh7pz`, draft) | 0561 | 1.0.314 on its head `0b684845` (assigned 1.0.315) | every program the tool runs is taken only from a folder named by an absolute path |
+| #750 (`claude/magical-gauss-z6xlzq`, draft, base `main`) | — | 1.0.312 | ADR-0556 on Windows: the planted-java census and a path-filtered `windows-latest` job |
+| #738 (`claude/nice-fermi-vwsjau`, draft) | — | 1.0.309 | LODESTAR 2.5.0, work in progress |
 
-* **One gate.** `_absolute_here(place)` is `Path(place).is_absolute()` — pure, in the running platform's own flavour,
-  the file system never asked. Every folder searched passes it first: `JAVA_HOME`; each folder of `PATH` (POSIX);
-  `tools/jre`; `LOCALAPPDATA\Programs\…`; each of the seven `_WINDOWS_JAVA_ROOTS`; `_POSIX_ROOT` (`/`, which on
-  Windows names no drive). Their VALUES are unchanged, and so is `_links_on_the_way` (#738 holds it textually
-  identical to the bridge's).
-* **`PATH` on POSIX** (`_java_on_path`) is walked here: only its absolute folders are asked, each for its own `java`,
-  in `PATH`'s order — a relative folder before an absolute one hides nothing. An unset `PATH` is read as
-  `shutil.which` reads it: `os.confstr("CS_PATH")` first, `os.defpath` where the system has none (its source, Python
-  3.11.18 and 3.13.18); `PATH=""` finds nothing.
-* **`PATH` on Windows**: the standard library's lookup is left as it is (it reads `PATHEXT`, and asking a folder
-  directly does that differently in 3.11 and 3.13); an answer that is not an absolute path is never used. There the
-  standard library still LOOKS in the working folder first (read in its source; not executed).
-* **The pins are unchanged** — `SF_JAVA` and `SF_MPXJ_HOME` are statements, read as written (ADR-0553).
-* **The operator is told.** With no Java found, the reason is `_NO_JAVA_REASON` verbatim, followed — only when a setting
-  was passed over — by "Passed over: JAVA_HOME (jdk); PATH (bin, an empty entry, .); LOCALAPPDATA (appdata) — each
-  names a folder by a path that is not a full path on this system, which would be read from whatever folder the tool
-  was started in. Give the full path." The probe and the conversion give the same text. "Passed over", not "not
-  looked in": on Windows a relative `PATH` folder IS looked in by the standard library; only its answer is refused.
-* **`tools/installer/check_deployed_mpp.py`** matches the no-Java reason by prefix: a Java-less runner with a relative
-  setting is "no Java here", not "the deployed tool refuses its own converter" (measured: the old equality made its
-  `main()` return 1 there).
-* **Tests.** New: `tests/importers/test_java_search_roots.py`, 39 tests. Re-aimed:
-  `tests/importers/test_coverage_importers.py::test_find_java_returns_path_executable_when_on_path` (asks the absolute
-  folder by name). Pinned: the environment of
-  `tests/importers/test_mpp_capability_probe.py::test_the_reasons_are_the_ones_the_conversion_path_has_always_raised`
-  (its settings set to full paths; unpinned, with `JAVA_HOME=jdk`, it goes red — the pin has teeth).
-* **v1.0.312** (first built as v1.0.308; renumbered at the first merge above and held at the second, the wheel and
-  the nine installers rebuilt from each merged tree). LODESTAR not touched.
+## Merged since the last handoff (read through the API)
 
-## Measured (on `main` @ `bb33bd23`, before any edit; ADR-0556's table has every case)
+**#746** (ADR-0556, v1.0.312) — squash-merged by the merge coordinator 2026-12-04 17:38:05Z as `34fdf5a4` (parent
+`a4ac3e56`); its squash tree `3ecd3b9c` is identical to its head `748d5cbd`'s. `main`'s CI #2136 (47389113724) for
+`34fdf5a4`: in progress when read (18:07Z) — `cui-guard` and the three `lodestar on Python 3.10` jobs
+success; `test` (3.11, 3.13), `floor` and `browser` still running. `main`'s installer-smoke #891 (47389112603) for `34fdf5a4`: **failure** — its `linux` job's
+tier-1 smoke (install → serve → static → stop → uninstall): the deployed server (v1.0.312, Python 3.14.4) answered
+HTTP 500 to `/` and to `/static/app.js` for 30 seconds, after the one-file leg had converted `Hard_File.mpp`; its
+`windows` job passed. The same tree passed installer-smoke #889 on the pull request (15:46Z), and #883 for `5b907599`
+(also Python 3.14.4) served 200. Not diagnosed here: the step does not print the server's log.
+**#747** (documents only: the corrected record of #744) — squash-merged by the merge coordinator 2026-12-04 15:43:32Z
+as `a4ac3e56` (parent `5b907599`); its squash tree `730340b6` is identical to its head `fd5d0882`'s. `main`'s CI #2131
+(47367985243): success (completed 17:19:20Z). #744's own section, now the archive's fourth, says MERGED, and no
+unfilled `@@GATE@@`, `@@LOG-GATE@@` or `@@ADR-GATE@@` line is left in the archive, the session log or ADR-0555.
+#749's merge (`5b907599`) and #745's (`676ee840`) are recorded in #746's section, now the archive's newest.
 
-* **The census.** One root per fresh process; the working folder held a planted stand-in `java` that records every run
-  of itself (a scratch probe, never committed). The product never asks a candidate its version, so nothing runs at
-  the probe; "RAN" means run at conversion — once one-shot, twice in a batch (the `--server` JVM, then the per-file
-  fallback, whose arguments carry the schedule's own path).
-  * **W1–W7**, the seven `_WINDOWS_JAVA_ROOTS` (relative names on POSIX): found under
-    `<cwd>/C:\Program Files\…/jdk-999`, judged the operator's own (owner and mode bits pass for a plant the operator
-    owns), **preferred over `/usr/lib/jvm`'s Java** (the newest version NAME wins), RAN. A `jdk-1` there was
-    outranked; started in another folder, not found.
-  * **L1–L4** (`LOCALAPPDATA` → `Programs/{Eclipse Adoptium, Microsoft, Java}`), **J1–J4** (`JAVA_HOME` as `jdk` with
-    `bin/java` or `bin/java.exe`, `C:\Program Files\Java\jdk-21`, `.`), **P1–P4** (`PATH` folders `.`, a leading /
-    trailing empty entry, `bin`): RAN. **P5** `C:\jdk\bin`: the `:` splits it into `C` and `\jdk\bin`; a `java` at
-    `C/java` was found (the test's form). A relative `tools/jre`: found (test). `/` on Windows (the root of whatever
-    drive the tool was started from): not executed (no Windows host).
-  * **After:** never looked in; the machine's Java used; the control C0 (nothing planted) unchanged. The pins S1 / M1
-    still read as written, by design; `TMPDIR` (T1) observed, not changed.
-* **`strace -f -e trace=file`** of the lookup alone (`JAVA_HOME=jdk`, `LOCALAPPDATA=appdata`,
-  `PATH=bin:<absolute>::.`, an empty working folder): **15 of its 37 file calls were on relative names** on `main`
-  (2 under `JAVA_HOME`, 3 for `PATH`, 3 under `LOCALAPPDATA`, the 7 install folders); **0 of 22** after.
+## The first merge — `main` @ `5b907599` (#745, #749), committed as `7a9f62ee`
 
-## Verified
+This pull request was built on `bb33bd23`; its head `36704bc2` was green (11 of 11 checks). `main` then took **#745**
+(ADR-0557, v1.0.309, `676ee840`) and **#749** (ADR-0559, v1.0.311, `5b907599`): the XER decoder, then the XER path
+after its adversarial pass — the same defect class in the other text importer. This pull request's own session had
+ended; at the operator's request of 2026-12-04 that one coordinating session review and squash-merge the open pull
+requests in order, that session's agent merged `main` @ `5b907599` into this branch (a merge commit, no rebase):
 
-* **Red first.** `tests/importers/test_java_search_roots.py` on `main` @ `bb33bd23`: **33 red, 6 green** — green
-  only the class count and the five twins (an absolute root still found); each red for its named reason, the 39th
-  (added after review) only at its last line (`_passed_over` is not there; its first half, `PATH`'s order, held).
-  After: **39 green**. Re-run at the close-out on this working tree, with the re-aimed and the pinned
-  test: 41 passed.
-* **Mutation, by name** (a sandbox copy, never the tree under measurement): M1–M12 and M14–M17 — every gate removed in
-  turn, the Windows answer rule, the reason forgetting `LOCALAPPDATA` or `PATH`, a folder taken out of the tuple or
-  written without its drive, `os.defpath` read first, the gate refusing everything, the bare constant as the probe's
-  reason, the `PATH` walk's folder gate, the walk stopping at its first absolute folder, `PATH` walked backwards, the
-  reason naming an empty `PATH` — **each killed by the test that names it** (all re-run at the close-out on a sandbox
-  copy of this tree). M13 was equivalent and became QC-3's A7 (below).
-* The census and `strace` re-run on the fixed tree: ADR-0556's "after" column; 0 relative calls.
-* The close-out's own checks: `build_lodestar.py --check` current (1,275,244 bytes); `tests/test_state_docs.py` +
-  `tests/installer` 77 passed, 3 skipped (the MPXJ pin's tree-equality leg: the pin is not in this shallow clone),
-  80 passed with the pin reachable through the scratch alternate; the state-document guards red by name on the
-  pre-rotation documents (3 of 5) and green after; DOC-014 red on the kickoff's old closing line, green on the new.
-* The first close-out's gate, on its pre-merge tree, is in SESSION-LOG's ADR-0556 entry; the first merged tree's in its
-  "(b)" entry; the current merged tree's is above.
+- **Code — no conflict.** The one source file both sides edit, `web/app.py::_parse_upload`, merged by itself: #749's
+  re-route (a `.mpp`/`.mpt` whose bytes are XER is read as `.xer`, before the Java probe) stands beside `suffix = …`,
+  ADR-0558's decoder on the MSPDI line, and the imports carry both (`decode_mspdi_bytes`, `loader.is_xer_content`).
+  #745 and #749 changed `importers/xer.py`, `importers/loader.py` and the CUI hook; this pull request
+  `importers/mspdi.py`, `importers/mpp_mpxj.py` and `importers/__init__.py`. Every test either side added is kept.
+- **Numbers.** ADR-0558 kept (free on `main`). Version 1.0.312 then (`main` was at 1.0.311, so 1.0.310 would have
+  moved it backwards); 1.0.313 since the second merge. The wheel and the nine installers were rebuilt from that merged
+  tree (the MPXJ pin `163d1942…` fetched at depth 2 and named in `SF_MPXJ_REF`).
+- **Documents.** #749's handoff section moved verbatim to the top of `HANDOFF-ARCHIVE.md` (heading demoted) and this
+  section was rewritten for the merged tree. The session log carried #748's entries after #749's; the lessons and the
+  kickoff carried #748's above #749's (the kickoff's sixteenth section marked MERGED, its closing line 0559 /
+  1.0.312). ADR-0558's "Ships" line and an amendment recorded the merge; the audit register and the repair plan said
+  v1.0.312.
 
-## QC-3 — the plan's assumptions, attacked before the first edit (ADR-0556 has all ten)
+## What was measured on `main` @ `bb33bd23` (same on file, upload and text routes)
 
-* **Fell:** A3 "the judgment (owner, mode, ACLs) stops a plant" — a plant the operator owns passes it · A4 "a plant
-  wins only where no real Java is" — `jdk-999` outranked the machine's own Java · A6 "an unset `PATH` is
-  `os.defpath`" — the twin was red on `main`: the standard library reads `CS_PATH` first; code and twin corrected ·
-  A7 "the POSIX walk needs a check that its answer is absolute" — an equivalent mutant (M13); removed as dead code ·
-  A8 "'not looked in' is true on every platform" — Windows' lookup looks; the text says "passed over" · A10 "the
-  batch run's arguments END in the schedule's path" — the last is the output XML; the docstring says "carrying".
-* **Held:** A1 (the constants are relative on POSIX, absolute on Windows), A2 (the product RUNS a plant — at
-  conversion, never at the probe), A5 (`shutil.which` with a named folder alike on 3.11 / 3.13 POSIX; it differs
-  on Windows, `PATHEXT` — hence decision 3), A9 (`__file__` is absolute in normal use; `tools/jre` gated anyway).
+| The file's bytes | `main` showed |
+| --- | --- |
+| UTF-16 LE/BE, no mark (declared UTF-16, declaring no encoding, or undeclared) | **GARBLED** 'Caf뿯½' (LE) / 'Cafï뾽' (BE) |
+| UTF-16 with a mark; every UTF-32 form | refused as "malformed … invalid token" — not by name |
+| Latin-1 declared ISO-8859-1; windows-1252 declared or not | **GARBLED** 'Caf�' (A0923-IMP-004) |
+| UTF-8 bytes declared ISO-8859-1 | read 'Café' (its declaration says 'CafÃ©') |
 
-## Deliberately NOT done, UNVERIFIED, next
+Mechanism (predicted, then matched): `decode("utf-8-sig", errors="replace")` → U+FFFD and NULs; `pyexpat` re-encodes
+the `str` as UTF-8, and expat's first-token scan still switches to UTF-16 on a `00` in the first two bytes. ADR-0550's
+pin "a plain UTF-16 no-mark document is read" held only because its fixture was ASCII — **reversed by ADR-0558**.
 
-* **NOT done (ADR-0556):** the pins (`SF_JAVA`, `SF_MPXJ_HOME`) stay read as written (ADR-0553); **`TMPDIR`** is no
-  place a Java or converter is looked for — observed, not changed (`tempfile` makes a relative `TMPDIR` absolute once
-  and `mkdtemp` makes a NEW 0700 folder; read in the standard library's source, not attacked; ADR-0550 owns where the
-  JVM writes); Windows' own `PATH` lookup is not rewritten; the bridge (#738) and `_links_on_the_way` are not touched.
-* **A stated divergence, not a hole on either side:** #738 @ `a50eca76` (WIP) reads a relative `JAVA_HOME`, `PATH`
-  folder or `LOCALAPPDATA` as written, from the working folder, by design (its module docstring, R10); the product
-  now passes them over — it refuses more. Re-check it when #738 merges.
-* **UNVERIFIED:** **Windows**, by execution — the standard library's working-folder-first lookup, `/` as the working
-  drive's root and the answer rule are read in source and simulated (two tests), never run; the POSIX-only tests skip
-  there. **macOS** — the `/Library/Java/JavaVirtualMachines` scan and its `CS_PATH` (no macOS host). **Other POSIX
-  systems' `CS_PATH`** — measured here as `/bin:/usr/bin`, equal to `os.defpath`. **#738's bridge** — read at
-  `a50eca76` while still a draft.
-* **What operators see:** a machine that relied on a relative `JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` now gets
-  "no Java", each passed-over setting named and the fix stated ("Give the full path"). On Windows a `java.exe` in the
-  working folder hides `PATH`'s Java from that step (the standard library answers with it first; the answer is
-  refused); `JAVA_HOME`, `tools/jre` and the install folders are still searched.
-* **Traps paid:** an oracle written from memory of the standard library (an unset `PATH` is `os.defpath`) was red on
-  `main` — read the standard library's source before writing a twin of it · a redundant second check (the answer
-  check behind the folder gate) made a gate mutant invisible to every outcome test; only the kernel watch saw it —
-  remove provably dead defensive code so every line can fail a test · a sentence the operator reads must be true on
-  Windows, the platform the operator runs, not only on the one the tests run on.
-* **Next:** the merge coordinator merges #746 once its checks pass (#747 merged first, as `a4ac3e56`).
-  **Verify on a Windows host:** run
-  `tests/importers/test_java_search_roots.py` there and a planted `java.exe` probe (the census's W1–W7, J and L
-  cases). **When #738 merges,** reconcile the bridge's divergence above. **Whichever of #746 / #748 merges later**
-  (#749 merged as `5b907599`) merges `main` again, re-checks its numbers against the other's and rebuilds the wheel
-  and the nine installers. Then the campaign's queue, as the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
-* **Next — follow-ups, queued as separate tasks (not in this pull request):** (a) surface ADR-0556's "Passed over:"
-  naming on the upload page, whose error row keeps 160 characters (`web/app.py`; a UI change under
-  `docs/DESIGN-SYSTEM.md`); (b) the same class outside the module: `ai/ollama_process.find_ollama_executable` and
-  `web/system._find_nvidia_smi` use a bare `shutil.which`, so a `.` or empty `PATH` entry hands them the working folder's
-  program (reported by review; re-verify first); (c) run `tests/importers/test_java_search_roots.py` on a Windows host;
-  (d) CLAUDE.md's gate line `node --check …/*.js` checks only the FIRST file (measured here: a valid first file and a
-  broken second, `node --check a.js b.js` exits 0; the broken one alone exits 1) — loop over the files. Since queued,
-  (a) is #751, (c) is #750 (into this branch) and (d) is #752, all open; (b) has no pull request.
+**Re-measured at the merges** (#748's three changed test files run against a complete copy of each `main`, the import
+path asserted): `main` @ `5b907599` and `main` @ `34fdf5a4` each give **419 failed, 170 passed, 8 xfailed** — the same
+failing set as `bb33bd23`'s, #748's own record below (#745, #749, #747 and #746 change no MSPDI decoding); on the
+merged tree **589 passed, 8 xfailed**. The first merge wrote 427 / 162 / 8 here: its copy of `main` held `src/`
+without `tools/mpxj`, so nine converter tests of `test_import_path_hardening.py` failed for want of the converter,
+and the source census `test_every_route_to_the_text_api_decodes_with_the_one_decoder`, run from the merged worktree,
+read the merged source by path and passed. Its verifier found it; a `src/`-only copy reproduces 427 / 162 / 8 exactly.
+
+## What landed
+
+- `importers/mspdi.py::decode_mspdi_bytes` — the one decoder of every route (file, upload, the converter's output),
+  exported from `importers`. UTF-8 and UTF-16 only: a mark decides; no mark + a `00` in the first two bytes = UTF-16,
+  read only when the declaration (read in that order) names UTF-16; UTF-32/UCS-4 refused; US-ASCII / ISO-8859-1 only
+  as ASCII; any other declared name, a declaration contradicting the mark or failing XML 1.0's grammar, and an
+  undecodable byte (with its offset) refused by name. Every refusal: one line ≤ 160 characters ending "Save it as
+  XML again from Microsoft Project, which writes UTF-8."
+- `parse_mspdi_text` refuses any text holding U+0000 by name (the one way a `str` makes expat re-sniff it).
+- `web/app.py::_parse_upload` and `importers/mpp_mpxj.py::parse_mpp` (now `read_bytes()`) use the decoder.
+- Tests: new `tests/importers/test_mspdi_text_encoding.py` (406 cases, fixtures in code, an AST census of the
+  feeders with its own failing self-test); ADR-0550's `test_import_path_hardening.py` amended, never deleted;
+  A0923-IMP-004's reproducer loses its `xfail(strict)` marker and stays as the pin. Audit register row + block and
+  the repair plan's U11 record the close.
+
+## How it was verified
+
+Before the merges, by #748's own session on its own tree:
+
+- Red first, re-run by the lead: the three changed test files on pristine `bb33bd23` **419 failed, 170 passed, 8
+  xfailed**; on its branch **589 passed, 8 xfailed** (3.13.18; 3.11.18 / expat 2.6.1 the same). The product-route
+  reds are the defect: 12 garbled names, 18 "malformed" refusals.
+- Mutation: 32 implementer mutants, each red by name (control 0 red); 3 of the lead's own in a separate worktree
+  (accept undeclared no-mark UTF-16: 36 red; case-sensitive names: 11; weakened UTF-32 rule: 10).
+- QC-3: 46 tracked XML documents (43 MSPDI) decode exactly as before; all 29 reference `.mpp` converted (MPXJ
+  16.2.0, OpenJDK 21): strict UTF-8, declared UTF-8, `model_dump()` identical old vs new. The parse cache key
+  moves (`engine_version()` `eb38015534c80f37` → `1630d3d7e72179d5`), so no pre-fix parse is served.
+- Full gate: ruff check, ruff format --check, mypy (190 files), bandit (exit 0) and `node --check` file by file (69/69) all clean;
+  `pytest -q` **2 failed, 8,246 passed, 531 skipped, 103 xfailed** (37:46; parity runs inside it — `addopts` deselects
+  nothing). The 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair — this container's `pdfdetach -saveall`
+  exits 1 — and fail identically on pristine `main` (2 failed, 7,799 passed there). CI's own runs settle the rest.
+
+After the first merge, on its tree (`7a9f62ee`):
+
+- **Red on `main` @ `5b907599`**: the paragraph "Re-measured at the merges" above (corrected at the second merge).
+- **The parse cache**: `engine_version()` moves from `main`'s `2f1a5e9b820daf93` to `e6a619d0c261e892`, so no parse
+  made by `main`'s importers is served.
+- **Rebuilt**: the wheel `schedule_forensics-1.0.312-py3-none-any.whl` (2,185,637 bytes) and the nine installers, each
+  embedding it and pinning MPXJ `163d1942…`; against `main`'s nine, only the version strings and the payload differ.
+- **The gate**: `ruff check .` 0 (ruff 0.16.10 and 0.16.9: all checks passed) · `ruff format --check .` 0 (1,478 files) ·
+  `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time: 69 files,
+  0 failed · `python -m pytest -q -p no:cacheprovider`, one process on Python 3.13.18 with Playwright installed (so
+  the browser tests ran, which CI's `test` jobs skip), on that tree with its documents drafted: **5 failed, 9,389
+  passed, 6 skipped, 107 xfailed** (1:20:42). The 5 fail the same against `main` @ `5b907599`'s source in the same
+  container: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (`/usr/local/bin/pdfdetach` there is a shell
+  stand-in), `tests/web/test_onepager_caption_browser.py`'s `[3]` and `[40]` (the caption box starts 0.52 px above
+  the last band's bottom edge) and `tests/web/test_r10_performance_contract.py`'s `[jarvis]` (`assert 2 == 1`); those
+  test files and `web/static/` are byte-identical to `main`'s. `python -m pytest -m parity`: 280 passed (7:59). The
+  CUI guard as CI runs it — the hook over `5b907599`..that tree, 25 paths — exit 0; its self-test refused a staged
+  `.mpp`. After those lines were written: the state-document, standing-rule, audit and guard tests 192 passed, 28
+  xfailed; a scratch check of those documents' shape (not committed) 30 of 30, each of its eight mutants red by
+  name.
+
+After the second merge, on this tree:
+
+- **Red on `main` @ `34fdf5a4`**: the paragraph "Re-measured at the merges" above.
+- **The parse cache**: `engine_version()` moves from `main`'s `6dbe90141187d847` to `ac98fc6f0119ff30`, so no parse
+  made by `main`'s importers is served.
+- **Rebuilt**: the wheel `schedule_forensics-1.0.313-py3-none-any.whl` (2,187,550 bytes) and the nine installers,
+  each embedding it and pinning MPXJ `163d1942…`; against `main`'s nine, only the version strings and the payload
+  differ.
+- **The gate** (the files this merge touches; CI runs the whole suite): `ruff check .` 0 (ruff 0.16.9 and 0.16.10: all checks passed) · `ruff format --check .` 0 (1,480 files) ·
+  `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · one `python -m pytest -q -p no:cacheprovider`
+  process (Python 3.13.18), with these documents drafted, over `tests/importers/`,
+  `tests/audit/test_audit_20260923_imp.py`, `tests/test_state_docs.py`, `tests/test_standing_rules.py`,
+  `tests/installer/` and `tests/guards/test_precommit_blocklist.py`: **1,689 passed, 10 xfailed**, none skipped
+  (the MPXJ pin's tree-equality leg ran) · `build_lodestar.py --check`: current (1,275,244 bytes).
+
+## Deliberately not fixed — carried forward
+
+1. **JSON divergence** (U11 asked to decide or record): the Save-format file path decodes with `errors="replace"`
+   (`importers/json_schedule.py:113`); the upload decodes strictly but lets `UnicodeDecodeError` escape unnamed.
+   Its own pull request, red first.
+2. **XER** — the same class, fixed on `main` by #745 (ADR-0557) and #749 (ADR-0559) before this one; the comparison of
+   the two rules that the kickoff's fifteenth section asks for is still to be made.
+3. **Declared single-byte encodings** (windows-1252, …) are refused by name, not decoded — ADR-0558 option (C),
+   reopenable by a future ADR if an operator file needs it. UNVERIFIED: whether any operator export declares one.
+4. **#738's G14** (LODESTAR refuses exactly what the importer refuses) must mirror ADR-0558's contract.
+5. The views sidecar's strict read in `parse_mpp` lets a `UnicodeDecodeError` escape (our own converter writes it).
+6. **An 8-bit MSPDI document under a `.mpp` or `.mpt` name can still be read garbled — measured at both merges.** Such
+   bytes go to MPXJ's own reader; only the converter's UTF-8 output reaches `decode_mspdi_bytes`, and MPXJ has already
+   put U+FFFD in it. A minimal document whose task is 'Café façade', in windows-1252 (declared or not) or ISO-8859-1
+   (declared), loads as 'Caf� fa�ade' through the file door and the upload door, and so does a fuller one (a tracked
+   MSPDI fixture so renamed) when undeclared; declaring windows-1252 or ISO-8859-1, that fuller document is refused by
+   MPXJ ("could not recognize the file") — which way a declared file goes depends on the document. The same bytes
+   named `.xml` are refused by name. Pre-existing: `main` @ `34fdf5a4` reads the three minimal documents garbled under
+   every name, so this pull request mends `.xml` / `.mspdi` and leaves the native names as they were. ADR-0558's "No
+   byte sequence the product accepts can produce a name that differs from the file's text" holds only under the MSPDI
+   names (its amendment says so). It is the shape #749 closed for XER, and ADR-0559 lists the parse cache's key for it
+   as found, not fixed. Its own pull request, red first.
+7. **#749's open rulings for the operator** (its section, now the archive's second, holds them in full): a tab inside a
+   field of a row whose last values are empty, a file with no `%E` and short rows, both 8-bit readings, whitespace and
+   blank-name fallbacks; and its five found-not-fixed figure defects, each its own pull request.
+
+## Traps this session paid for
+
+- **The ADR/version numbers moved under the work**: 0556/1.0.308 were free at 06:30Z and taken by #746 (and
+  0557/1.0.309 by #745) before the close-out — re-list open PRs immediately before committing the state docs.
+- **A forced WIP snapshot merges as-is**: #744's handoff kept `@@GATE@@`. Grep the placeholders before pushing.
+- **`str` into `pyexpat` is not "decoded"**: expat re-sniffs a `str` whose UTF-8 has a `00` in its first two bytes.
+- The Write tool turns `\uXXXX` escapes into literal characters (one became an invisible U+FEFF in a test) —
+  write escapes through a script.
+- **At the first merge (the coordinating session's agent):** mid-merge, `git ls-files` lists each unmerged path once
+  per stage, so the CUI census test `test_the_full_detector_stack_finds_nothing_in_the_repos_own_tree` counted 1,698
+  paths for 1,670 tracked files (14 conflicted paths, two extra stages each) against the 1,671 it staged — the 1,670
+  files and its canary — an artifact of the half-done merge, green once every conflict was staged. Run a census on a
+  fully staged tree. Two open pull requests held the same version at once (#746 and this one, 1.0.312): the merge
+  order decides, and the second renumbers — this one did, at the second merge. `python -m build` was not installed in
+  that container (`pip install build`).
+- **At the second merge:** a measurement against a copy of `main` is only as good as the copy — a `src/`-only copy
+  failed nine converter tests for want of `tools/mpxj`, a source census run beside it read the merged tree, and the
+  wrong figure reached three documents before the independent verifier re-ran it in complete trees. Copy the whole
+  tree (`git archive`) and assert the import path. A sentence about what MPXJ does with a file was measured on one
+  minimal document; a fuller one went the other way — measure such a sentence on more than one document. And both
+  branches named their kickoff section the seventeenth: an ordinal is a number like any other, and the later to land
+  renumbers it.
+
+## Next
+
+The merge coordinator merges this pull request once its checks pass on a head up to date with `main`. Its queue, as
+the coordinator recorded it on 2026-12-04 (17:03Z): #746 (merged), this one, #751 (needs #746; at its own merge it takes
+1.0.314 and ADR-0562), then #752 and #753 as each says it is ready, #750 (it waits on the operator's Windows run), and
+#738 last. The coordinator also recorded the operator's ruling of that afternoon: POLARIS winds down until LODESTAR
+2.5.0 ships — the open pull requests finish, nothing new starts — so item 6's pull request and the other
+carried-forward items wait. `main`'s installer-smoke red on `34fdf5a4` (above) is the coordinator's to settle before
+this pull request's own installer-smoke run is read. The operator's rulings in item 7 above stand. Then the
+campaign's queue, as the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md` hold it.
 
 # (prior) handoffs — archived
 

@@ -21243,3 +21243,100 @@ commit, not a rebase. The resolution:
 - **Rebuilt again from that tree:** the wheel (2,184,249 bytes, 282 packaged files byte-identical to `src/`) and
   the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
 - **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
+
+## 2026-12-04 — An MSPDI file's text is established from its bytes or refused by name; A0923-IMP-004 closed (ADR-0558) · v1.0.310
+
+- **Branch** `claude/kind-dirac-rfs1tm`, fresh from `origin/main` @ `bb33bd23` (#744, merged 03:51:43Z). Brief: the operator's of
+  2026-12-04 — the MSPDI importer never shows a garbled name; a UTF-16 file without a mark is read correctly or refused by name.
+- **Reproduced first** (probe, 16 byte forms × file / upload / text): UTF-16 without a mark GARBLED ('Caf뿯½' LE, 'Cafï뾽' BE);
+  Latin-1 / windows-1252 GARBLED ('Caf\ufffd', A0923-IMP-004); UTF-16 with a mark and UTF-32 refused only as "malformed".
+- **Landed:** `importers/mspdi.py::decode_mspdi_bytes` (UTF-8 / UTF-16 established, everything else refused by name, strict),
+  the NUL rule in `parse_mspdi_text`, the upload and the converter routed through the decoder; new
+  `tests/importers/test_mspdi_text_encoding.py` (406 cases); ADR-0550's tests amended (its no-mark UTF-16 pin REVERSED);
+  A0923-IMP-004's reproducer is a passing pin; the audit register and the repair plan's U11 record the close.
+- **Verified:** red on pristine `bb33bd23` 419 failed / 170 passed / 8 xfailed → 589 passed / 8 xfailed on the branch (lead's
+  re-run); 32 implementer mutants + 3 of the lead's, each red by name; 46 tracked XML and 29 converted reference `.mpp`
+  unchanged. Implementation by a delegated agent; every claim above re-run by the lead before it was written here.
+- **Numbering:** #746 took ADR-0556 / 1.0.308 and #745 ADR-0557 / 1.0.309 while this ran. #744's own log entry above still
+  ends in an unfilled `@@LOG-GATE@@` (a forced WIP snapshot; this log is append-only, so it stays).
+- **Gate:** ruff check, ruff format --check, mypy (190 files), bandit (exit 0) and `node --check` file by file (69/69) all clean;
+  `pytest -q` **2 failed, 8,246 passed, 531 skipped, 103 xfailed** (37:46; parity runs inside it — `addopts` deselects
+  nothing). The 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair — this container's `pdfdetach -saveall`
+  exits 1 — and fail identically on pristine `main` (2 failed, 7,799 passed there). CI's own runs settle the rest.
+
+## 2026-12-04 (c) — Pull request #748 brought up to `main` @ `5b907599` (#745, ADR-0557; #749, ADR-0559): ADR-0558 kept, v1.0.310 → v1.0.312, the wheel and the nine installers rebuilt; an 8-bit MSPDI under a `.mpp` name found still read garbled (pre-existing, not fixed)
+
+- **Branch** `claude/kind-dirac-rfs1tm`, pull request #748: green on `36704bc2` (11 of 11 checks) on base `bb33bd23`; its
+  session had ended. `main` had gained `676ee840` (#745) and `5b907599` (#749: squash-merged by the operator 2026-12-04
+  12:47:31Z, parent `676ee840`; tree `755f9226` identical to its head `68715973`'s; installer-smoke #883 success;
+  CI #2118: success, all nine jobs, completed 14:13:22Z).
+  At the operator's request that one coordinating session merge the open pull requests in order, that session's agent
+  merged `main` @ `5b907599` into the branch (a merge, no rebase).
+- **Conflicts:** the five state documents, `pyproject.toml` and the nine installers. The code merged clean:
+  `web/app.py::_parse_upload` carries #749's XER re-route beside `suffix = …` and ADR-0558's decoder on the MSPDI line.
+  **Numbers:** ADR-0558 kept (free on `main`); version 1.0.312 (`main` 1.0.311; #746 also holds 1.0.312 on its head
+  `d81a1732` and renumbers at its own merge if this lands first). The entry above keeps its 1.0.310 as that session's
+  history.
+- **Documents:** HANDOFF — #749's section moved verbatim to the archive's top (heading demoted), this branch's section
+  rewritten for the merged tree; SESSION-LOG — #748's entry and this one after #749's; LESSONS — #748's entry above
+  #749's (one bullet added for the merge); kickoff — #748's section is the seventeenth, above #749's (marked MERGED),
+  closing line 0559 / 1.0.312; ADR-0558 — "Ships" line and an amendment; the audit register and the repair plan say
+  v1.0.312.
+- **Rebuilt:** the wheel (2,185,637 bytes) and the nine installers; the MPXJ pin `163d1942…` fetched at depth 2, built
+  with `SF_MPXJ_REF`; against `main`'s nine, only the version strings and the payload differ.
+- **Re-measured** (corrected at the second merge — the "(d)" entry; first written here as 427 failed, 162 passed, 8
+  xfailed, from a copy of `main`'s `src/` without `tools/mpxj`): #748's three changed test files against a complete
+  copy of `main` @ `5b907599`: 419 failed, 170 passed, 8 xfailed — the same failing set as `bb33bd23`'s; on the
+  merged tree 589 passed, 8 xfailed. `engine_version()`: `main` `2f1a5e9b820daf93` → `e6a619d0c261e892`.
+- **Found, not fixed:** 'Café façade' in an 8-bit MSPDI under a `.mpp`/`.mpt` name can load as 'Caf� fa�ade'
+  through both doors (MPXJ's own reader substitutes U+FFFD before ADR-0558's decoder sees the converter's output) — a
+  minimal document did in windows-1252 (declared or not) and ISO-8859-1 (declared), while a fuller document declaring
+  either is refused by MPXJ, "could not recognize the file" (corrected at the second merge: it depends on the
+  document); the same bytes named `.xml` are refused by name, and `main` reads the three minimal documents garbled
+  under both names. Recorded in the handoff (item 6) and ADR-0558's amendment; its own pull request, red first.
+- **The gate on the merged tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,478 files) · `python -m mypy src/` 0
+  (190 source files) · `bandit -q -r src` 0 · `node --check` 69 files one at a time, 0 failed ·
+  `python -m pytest -q -p no:cacheprovider` (Python 3.13.18, Playwright installed): 5 failed, 9,389 passed, 6 skipped,
+  107 xfailed in 1:20:42 — the `pdfdetach` pair, two `test_onepager_caption_browser` cases and
+  `test_r10_performance_contract`'s `[jarvis]`, each failing the same against `main` @ `5b907599`'s source here ·
+  `python -m pytest -m parity`: 280 passed · the CUI guard over `5b907599`..this tree: clean, its self-test red on a
+  staged `.mpp` · after the documents: the state-document, standing-rule, audit and guard tests 192 passed, 28 xfailed.
+
+## 2026-12-04 (d) — Pull request #748 brought up to `main` @ `34fdf5a4` (#747, documents only; #746, ADR-0556): ADR-0558 kept, v1.0.312 → v1.0.313, the wheel and the nine installers rebuilt; the first merge's red-on-`main` figure and native-name sentence corrected
+
+- **Branch** `claude/kind-dirac-rfs1tm`, pull request #748. Its first merge with `main` (`5b907599`, the "(c)" entry)
+  was committed locally as `7a9f62ee` and not pushed. `main` then took `a4ac3e56` (#747, squash-merged by the merge
+  coordinator 2026-12-04 15:43:32Z; tree `730340b6` = its head `fd5d0882`'s; CI #2131 success) and `34fdf5a4` (#746,
+  17:38:05Z; tree `3ecd3b9c` = its head `748d5cbd`'s; installer-smoke #891 failed — the deployed server answered HTTP
+  500 in its `linux` tier-1 smoke, where the same tree was green as #889 on the pull request; CI #2136
+  in progress at 18:07Z). The coordinating session's agent merged `main` @ `34fdf5a4` into `7a9f62ee` (a merge commit, no
+  rebase).
+- **Conflicts:** `HANDOFF.md`, `LESSONS-LEARNED.md`, `SESSION-LOG.md` and the nine installers. Merged by themselves:
+  `importers/mpp_mpxj.py` (exactly both patches: #746's lookup and this pull request's decoder line), the kickoff,
+  `HANDOFF-ARCHIVE.md` (both branches had rotated #749's section in byte for byte) and `pyproject.toml` (both at
+  1.0.312). **Numbers:** ADR-0558 kept; version 1.0.313, as the coordinator assigned (#746 holds 1.0.312 on `main`).
+- **Tests on the merged tree:** `tests/importers/` with `tests/audit/test_audit_20260923_imp.py` 1,423 passed, 10
+  xfailed; `tests/web/test_launch_audio_chromium.py` 6 passed; `tools/installer/check_deployed_mpp.py` on the merged
+  source converted `Hard_File.mpp` (142 tasks) and refused its truncated copy. Mutants in a scratch copy: #746's gate
+  off → 31 red, this decoder's line reverted → 61 red, each by name. `engine_version()`: `main` `6dbe90141187d847` →
+  `ac98fc6f0119ff30`.
+- **Corrected (the first merge's verifier found them; each re-measured):** the "(c)" entry, the handoff and ADR-0558's
+  amendment said #748's three test files fail 427, pass 162 and xfail 8 against `main` @ `5b907599` — on a complete
+  copy they give 419 / 170 / 8, as on `bb33bd23` and `34fdf5a4` (the 427 came from a `src/`-only copy: nine converter
+  tests had no `tools/mpxj`, and a source census read the merged tree — reproduced exactly). The native-name sentence
+  depends on the document: a minimal 8-bit document loads garbled under `.mpp`/`.mpt` in all three forms and a fuller
+  one undeclared, but the fuller one declaring windows-1252 or ISO-8859-1 is refused by MPXJ ("could not recognize the
+  file"). The lessons' census count is 1,670 files plus the canary. Each is corrected in place: the handoff's
+  "Corrected at this merge" names all three, and this log and ADR-0558 mark their own.
+- **Documents:** HANDOFF — #746's section moved verbatim to the archive's top, this branch's rewritten; SESSION-LOG —
+  #748's entries after #746's; LESSONS — #748's entry above #746's (one bullet added for this merge); kickoff — #748's
+  section the eighteenth (#746's seventeenth landed first, marked MERGED), closing line 0559 / 1.0.313, and the ten
+  lines that said "the OPERATOR merges" now the coordinator rule (the operator's decision of 2026-12-04); ADR-0558's
+  "Ships" line and amendments, the audit register and the repair plan say v1.0.313.
+- **Rebuilt:** the wheel (2,187,550 bytes) and the nine installers, the MPXJ pin `163d1942…` fetched at depth 2 and
+  named in `SF_MPXJ_REF`.
+- **The gate on the merged tree** (the files this merge touches; CI runs the whole suite): `ruff check .` 0 (0.16.9 and 0.16.10) · `ruff format --check .` 0
+  (1,480 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · one pytest process over
+  `tests/importers/`, the audit file, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/installer/`
+  and `tests/guards/test_precommit_blocklist.py`, with these documents drafted: 1,689 passed, 10 xfailed, none
+  skipped · `build_lodestar.py --check` current (1,275,244 bytes).
