@@ -21243,3 +21243,38 @@ commit, not a rebase. The resolution:
 - **Rebuilt again from that tree:** the wheel (2,184,249 bytes, 282 packaged files byte-identical to `src/`) and
   the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
 - **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
+
+## 2026-12-04 (c) — Every program the tool's own code runs by name is taken only from a folder named by an absolute path (ADR-0561) · v1.0.315
+
+- **Branch** `claude/admiring-mccarthy-xbh7pz`, from `main` @ `5b907599` (#749's squash, merged 12:47:31Z by the
+  operator, ~81 s after green; tree `755f9226` identical to its head `68715973`; installer-smoke #883 success;
+  CI #2118 success (completed 14:13:22Z)). Open pull requests at the start: #738, #746 (ADR-0556, v1.0.312), #747 (documents only),
+  #748 (ADR-0558, v1.0.310); opened mid-session: #750 (into #746), #751 (v1.0.313, names ADR-0560), #752 (ADR-0560) —
+  so this ADR was renumbered 0560 → 0561 and its version 1.0.313 → 1.0.314. Pull request #753; at ~15:15Z the operator
+  made session A172 (the LODESTAR lead) the single merge coordinator, so #753 is marked `READY FOR A172 TO MERGE` once
+  green. #747 merged at 15:43:32Z as `a4ac3e56` (tree identical to its head `fd5d0882`); this branch merged it — the
+  lessons and session logs conflicted where both added an entry, and both were kept. #746 merged at 17:38:05Z as
+  `34fdf5a4` (tree identical to its head `748d5cbd`); the coordinator then assigned this pull request v1.0.315 (keeping
+  ADR-0561), and this branch merged `34fdf5a4` — version, nine installers and four state documents conflicted: version
+  1.0.315, installers rebuilt, #746's handoff moved to the archive, both lessons and both log entries kept. At 17:00Z the
+  coordinator wound POLARIS work down until LODESTAR 2.5.0 ships: this pull request finishes only what it already was.
+- **Brief:** re-verify, by execution, ADR-0556's review claim that `find_ollama_executable` and `_find_nvidia_smi` take a
+  program from a bare `shutil.which`; if confirmed, fix the class the ADR-0556 way.
+- **How:** planted stand-ins (each records that it RAN) in a fresh working folder and a relative folder under it; the
+  product's own functions called from there under seven `PATH` shapes — CONFIRMED, and six programs were RUN, not two;
+  a census of `src/schedule_forensics` found nine more call sites; `PATH=""` and a relative `LOCALAPPDATA` measured as
+  doors too; the standard library's `webbrowser` measured running a planted `xdg-open` (not fixed — the operator's
+  ruling). QC-3: twelve assumptions attacked; A7–A12 fell or were replaced (ADR-0561's table). One independent
+  adversarial reviewer, before the first push: six findings, each re-run by the lead and acted on (ADR-0561's table) —
+  `absolute_path_env` for what the tool starts, an AST census, positive RUN controls, the Windows System32 fallback,
+  four wordings, a test that undid `conftest.py`'s isolation.
+- **Changed:** `program_lookup.py` (new), `ai/ollama_process.py`, `web/system.py`, `lodestar/shortcut.py`,
+  `tools/lodestar/build_lodestar.py`, `lodestar/LODESTAR.pyz`; tests `test_program_lookup.py` (new),
+  `test_coverage_ollama_process.py`, `test_lodestar_pyz.py`; ADR-0561; `pyproject.toml` 1.0.311 → 1.0.315 (the coordinator's number); the wheel and
+  the nine installers; the state documents.
+- **Verified:** red first on `5b907599` 46 failed / 25 passed → 71 passed; mutants 35/35; statics exit 0 (mypy 191 files); pytest on the code-final tree, before the documents: 8,376 passed / 520 skipped / 106 xfailed / 4 failed (the two state-document guards, the environment's `pdfdetach` pair — red on `main` here too); parity 280 passed / 34 skipped; LODESTAR 46 passed, Python 3.10.20 included; after the documents the state-document, standing-rule,
+  audit and guard suites 527 passed / 4 skipped / 104 xfailed / 0 failed. After merging #746 (v1.0.315): statics exit 0;
+  the program-lookup, AI, importer, installer and LODESTAR suites with the doc and guard suites 2,377 passed / 152
+  skipped / 106 xfailed / 0 failed; the whole suite on the final head is CI's.
+- **Open for the operator:** the `webbrowser` ruling (ADR-0561, "Deliberately NOT done"); folding #746's Java lookup
+  onto the helper (#746 has merged; left undone under the wind-down).

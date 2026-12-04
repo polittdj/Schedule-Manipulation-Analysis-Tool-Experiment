@@ -32,7 +32,6 @@ import contextlib
 import json
 import logging
 import os
-import shutil
 import signal
 import socket
 import subprocess  # nosec B404 — only fixed, local argv: `ollama serve` spawn + taskkill/pkill
@@ -42,6 +41,13 @@ import time
 import urllib.request
 from collections.abc import Callable
 from urllib.parse import urlparse
+
+from schedule_forensics.program_lookup import (
+    absolute_here,
+    absolute_path_env,
+    find_program,
+    require_program,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,13 +76,20 @@ def _candidate_paths() -> list[str]:
     return paths
 
 
-def find_ollama_executable(which: Callable[[str], str | None] = shutil.which) -> str | None:
-    """The Ollama executable on PATH, else the first known install location, else ``None``."""
+def find_ollama_executable(which: Callable[[str], str | None] = find_program) -> str | None:
+    """The Ollama executable on PATH, else the first known install location, else ``None``.
+
+    Only from a folder named by an ABSOLUTE path (ADR-0561): ``PATH``'s ``.``, empty and
+    relative folders are never asked (:func:`~schedule_forensics.program_lookup.find_program`),
+    and an install location under a relative ``LOCALAPPDATA`` / ``ProgramFiles`` — or, on
+    Windows, a drive-less POSIX one — is passed over: each would be read from the folder the
+    tool was started in (a drive-less one, on Windows, from the root of that folder's drive), and
+    the program found there is RUN (``ollama serve``)."""
     found = which("ollama")
     if found:
         return found
     for path in _candidate_paths():
-        if os.path.isfile(path):
+        if absolute_here(path) and os.path.isfile(path):
             return path
     return None
 
@@ -104,7 +117,6 @@ def _host_port(endpoint: str) -> str:
 
 def _default_spawn(exe: str, host_port: str) -> subprocess.Popen[bytes]:
     """Start ``ollama serve`` detached, no console window, pinned to a loopback OLLAMA_HOST."""
-    env = {**os.environ, "OLLAMA_HOST": host_port}  # defense in depth: never bind 0.0.0.0
     creationflags = 0
     start_new_session = False
     if sys.platform == "win32":  # pragma: no cover - exercised only on Windows
@@ -120,7 +132,8 @@ def _default_spawn(exe: str, host_port: str) -> subprocess.Popen[bytes]:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         stdin=subprocess.DEVNULL,
-        env=env,
+        # defense in depth: never bind 0.0.0.0; and no relative PATH folder for what it starts
+        env=absolute_path_env({"OLLAMA_HOST": host_port}),  # ADR-0561
         creationflags=creationflags,
         start_new_session=start_new_session,
     )
@@ -151,7 +164,8 @@ def _kill_tree(pid: int) -> None:
     if sys.platform == "win32":  # pragma: no cover - exercised only on Windows
         try:
             res = subprocess.run(  # nosec B603 B607 — fixed OS-utility argv, our own child pid
-                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                [require_program("taskkill"), "/F", "/T", "/PID", str(pid)],  # ADR-0561
+                env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
                 capture_output=True,
                 text=True,
                 stdin=subprocess.DEVNULL,
@@ -234,8 +248,9 @@ def _default_stop_server() -> None:
     for cmd in cmds:
         try:
             # fixed OS-utility argv, no shell, no user input — `ollama*`/`ollama` are local procs
-            res = subprocess.run(  # nosec B603 B607
-                cmd,
+            res = subprocess.run(  # nosec B603 — argv[0] resolved by absolute path (ADR-0561)
+                [require_program(cmd[0]), *cmd[1:]],
+                env=absolute_path_env(),  # no relative PATH folder for what it starts (ADR-0561)
                 capture_output=True,
                 text=True,
                 stdin=subprocess.DEVNULL,

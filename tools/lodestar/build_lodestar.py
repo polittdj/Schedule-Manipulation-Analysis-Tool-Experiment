@@ -68,6 +68,7 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/web/lodestar_studio.py",
     "schedule_forensics/web/lodestar_launch.py",
     "schedule_forensics/desktop_icon.py",
+    "schedule_forensics/program_lookup.py",
     "schedule_forensics/lodestar/__init__.py",
     "schedule_forensics/lodestar/__main__.py",
     "schedule_forensics/lodestar/server.py",
