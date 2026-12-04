@@ -7,7 +7,8 @@ in the bridge's comments and in the member-count test's NAME) and `60ef7fab` (th
 contract, this plan as first written and briefs B0-B7). The anchors of B8-B11 were re-read at `60ef7fab`; the
 checkpoint's copies under `docs/STATE/lodestar-2.4-build/wip/notes/session5/` are OLDER than this file and than
 briefs B7-B11 (section 3, rows 23-27, says what changed after it).
-Authority: `docs/STATE/lodestar-2.4-build/CONTRACT.md` AS AMENDED on 2026-12-04 (rulings 1-11 verbatim; G1-G48).
+Authority: `docs/STATE/lodestar-2.4-build/CONTRACT.md` AS AMENDED on 2026-12-04 (rulings 1-11 verbatim; G1-G50 —
+G49 and G50 and every "attack SK" amendment from the reviser's ruling on attacks SK1 and SK2: `REVISION.md`).
 Everything below is testimony until a sub-stage re-verifies it; line numbers are the pristine tree's and MOVE.
 
 ## 0. How stage B runs
@@ -32,6 +33,10 @@ Everything below is testimony until a sub-stage re-verifies it; line numbers are
   summary line kept); mutates in a scratch copy or in memory, never in the tree; runs named test files only, ONE
   pytest process at a time; runs an archive member it touched under Python 3.10 with a std-lib probe; ends with the
   gate for its files; keeps notes at `/tmp/claude-0/s/681654402863/scratchpad/build/<id>.md`; commits nothing.
+- **Owed by the LEAD before B0** (the reviser does not own the file): STAGE-RULES.md's line 1 says "LODESTAR 2.4"
+  (attack SK2-12), and its Law-2 line must name G35's exception — a duration extra shown by stage A's `display()`
+  where the product shows another rounding (attack SK1-07). **G49 and G50 are the operator's**: stage B builds their
+  SAFE defaults (an undrawn target's name never leaves; left-off tasks as today, "Unique ID N") and says so.
 - **B0's pins are the tripwire of the whole stage**: `tests/reports/test_record_2_2.py` is in EVERY later
   sub-stage's gate and never moves. If it goes red, an Excel list's world has moved: stop.
 
@@ -40,17 +45,17 @@ Everything below is testimony until a sub-stage re-verifies it; line numbers are
 | id | goal (one line) | rulings / flags | depends on |
 |---|---|---|---|
 | B0 | pin an Excel list's record (four carriers, the released 2.2.2) and exports (six, the released 2.4.0); assumption 5 as a failing-first experiment | G25, G37; assumption 5 | — |
-| B1 | the MODEL: D3's fields, G28's `milestone` rule, `select()`'s structured `left_out` with two new kinds, the six-field cap | D3, G28, G29, G35, G45c | B0 |
-| B2 | the DERIVATION: `web/lodestar_schedule.py` — a document from `select()`, G29's rows, the pair's slack state, the digest; registered | G23, G29, G35, G36, G40, ruling 6 | B1 |
+| B1 | the MODEL: D3's fields, G28's `milestone` rule, `select()`'s structured `left_out` with two new kinds, the six-field cap; the slack notes as (kind, count) pairs; the digest unprinted | D3, G23, G28, G29, G35, G36, G45c | B0 |
+| B2 | the DERIVATION: `web/lodestar_schedule.py` — a document from `select()`, G29's rows, the pair's slack state, the digest; registered; the target's name only while drawn; the file's nine properties kept out | G23, G29, G35, G36, G40, G49, ruling 6 | B1 |
 | B3 | the LAYOUT's reading of a schedule item: a file-marked milestone at its finish, the check from the percent, no start delta | ruling 7; G28, G41, G42, G43, G8 | B1 |
-| B4 | the RECORD, format 4: JSON, the Excel carrier, the settings; the positional reader; round trips | rulings 8, 9, 11; G24, G26, G29, G38-G40, G44, G45 | B2 |
-| B5 | the DECK that lost its record; the witnesses: LibreOffice, the released 2.2.1 / 2.2.2 / 2.4.0 on real exports | ruling 10; G27, G35, assumption 8 | B3, B4 |
+| B4 | the RECORD, format 4: JSON, the Excel carrier, the settings (the Title marker, by `_record`); the positional reader; round trips; a whole format number at both doors | rulings 8, 9, 11; G24, G26, G27, G29, G38-G40, G44, G45, G49 | B2 |
+| B5 | the DECK that lost its record (the facts handed to the painters by the export actions); the carrier census; the witnesses: LibreOffice, the released 2.2.1 / 2.2.2 / 2.4.0 on real exports | ruling 10; G27, G35, G36, G49, assumption 8 | B3, B4 |
 | B6 | the TABLES: slack columns, the extras' pairs, row columns, complete columns, signed forms | rulings 2, 8, 11; G34, G38, G39 | B2, B3 |
-| B7 | the BRIDGE's lock and output watch; QUIT that names what it left; tests isolated from a `/quit` | G31 (bridge half), G33, G47 | S23 in (`0c431923`); S23b returned |
-| B8 | INTAKE: the sniff, per-route caps, one schedule upload at a time, slot generations, a schedule into a slot | G31, G46, G11 | B2, B7 |
-| B9 | the ACTIONS: mapping, target, switches — undoable, logged; the pair's state through load, swap, clear, restore | G23, G39, D5's actions | B4, B8 |
+| B7 | the BRIDGE's lock and output watch (on the calling thread); QUIT and `main()` that name what they left; tests isolated from a `/quit` | G31 (bridge half), G33, G47 | S23 in (`0c431923`); S23b returned |
+| B8 | INTAKE: the sniff (OLE2 by its CompObj ProgID), per-route caps, one schedule upload at a time (the gate before the body only past today's cap), slot generations, a schedule into a slot | G31, G46, G11 | B2, B7 |
+| B9 | the ACTIONS: mapping, target, switches — undoable, logged; the pair's state through load, swap, clear, restore; a mixed pair clears, never sets | G23, G39, D5's actions | B4, B8 |
 | B10 | BOUNDS: four schedules across the history, the cache key, task and element caps; every measurement owed | G36, G31's caps, G47 | B8, B9 |
-| B11 | the WORDS: no false sentence about a schedule; LODESTAR invites `.mpp` / `.xml`; POLARIS² stays Excel-only | G30, G32, G48 | B6, B10 |
+| B11 | the WORDS: no false sentence about a schedule (a slide that leaves rows off included); LODESTAR invites `.mpp` / `.xml`; POLARIS² stays Excel-only | G30, G32, G48, G50 | B6, B10 |
 
 B3 and B7 depend on nothing after B1 / S23b and may be moved EARLIER (never run beside another: one tree). The
 two largest are B4 and B8; each has a marked seam where the lead may cut it in two (B4: the JSON door | the Excel
@@ -70,15 +75,15 @@ door; B8: `intake.py` alone | the server's gate and generations).
 | `tools/lodestar/build_lodestar.py`, `tests/web/test_monolith_split_contract.py` | | | own | | | | | | own (build only) | | | |
 | `tests/lodestar/test_lodestar_pyz.py` | | | own (census) | | | | | own (its Quit test) | own (census) | | | |
 | `src/schedule_forensics/reports/onepager_compare.py` | | | | own | | | own (`compare_tableset`) | | | | | own (sentences) |
-| `src/schedule_forensics/reports/pptx.py` | | | | own (the check's alt text) | | own (`_ids`) | | | | | | own (sentences, if any) |
+| `src/schedule_forensics/reports/pptx.py` | | | | own (the check's alt text) | | own (`_ids`; the painters' new facts keyword and the items' alt text: SK1-01) | | | | | | own (sentences, if any) |
 | `tests/reports/test_onepager_schedule_shapes.py` (NEW) | | | | own | | | | | | | | |
 | `src/schedule_forensics/reports/session_payload.py` | | | | | own | own | | | | | | |
-| `src/schedule_forensics/web/onepager_actions.py` | | | | | own | own | own (the workbook builders) | | | own (only if swap / clear must change) | | own (sentences) |
+| `src/schedule_forensics/web/onepager_actions.py` | | | | | own (`_record`'s Title marker included: SK1-03) | own (`_payload_from_deck`, `_from_shapes`; `onepager_pptx` / `compare_pptx` only to pass the facts: SK1-01) | own (the workbook builders) | | | own (only if swap / clear must change) | | own (sentences) |
 | `tests/reports/test_session_payload_uid.py`, `tests/lodestar/test_lodestar_surface_uid.py` | | | | | own | | | | | | | own (surface_uid's words) |
 | `tests/lodestar/test_lodestar_restore_api.py` | | | | | own | | | | own | | | |
 | `tests/reports/test_session_payload_schedule.py` (NEW) | | | | | own | own | | | | | | |
 | `tests/reports/test_pptx_libreoffice_interop.py`, `tests/reports/test_deck_fallback_schedule.py` (NEW) | | | | | | own | | | own (ONE line of `_NOT_THE_SLIDE`, only if the generation is kept on the session) | | | |
-| `src/schedule_forensics/reports/schedule_slack.py` | | | | | | | own (a signed form) | | | | | |
+| `src/schedule_forensics/reports/schedule_slack.py` | | own (`note_kinds` and its one sentence function, additions: SK1-02) | | | | | own (a signed form) | | | | | |
 | `src/schedule_forensics/web/lodestar_studio.py` | | | | | | | own (drawers) | | | | | own |
 | `tests/reports/test_onepager_schedule_tables.py` (NEW) | | | | | | | own | | | | | |
 | `src/schedule_forensics/lodestar/mpp_bridge.py`, `lodestar/__main__.py`, `tests/lodestar/test_lodestar_mpp_bridge.py`, `tests/lodestar/conftest.py` (NEW) | | | | | | | | own | | | | |
@@ -113,16 +118,25 @@ door; B8: `intake.py` alone | the server's gate and generations).
 - D3's fields exactly, at defaults that draw nothing: `OnePagerItem` + `percent: float | None = None`,
   `shape: str = ""`, `extras: tuple[tuple[str, str], ...] = ()`, `slack_days: Decimal | None = None`;
   `OnePagerDoc` + `derived: str = ""`, `extra_fields`, `left_out: tuple[tuple[int, str], ...] = ()`, `mapping`,
-  `slack: SlackInfo | None = None`, `schedule` (`compare=False, hash=False, repr=False`), `schedule_digest: str = ""`.
-  `SlackInfo` (frozen): `target`, `show_slack`, `show_change`, `target_name`, `per_day`, `refusal`, `notes`.
+  `slack: SlackInfo | None = None`, `schedule` (`compare=False, hash=False, repr=False`), `schedule_digest: str = ""`
+  with `repr=False` (G36 as amended: attack SK2-06).
+  `SlackInfo` (frozen): `target`, `show_slack`, `show_change`, `target_name`, `per_day`, `refusal`, `notes` — the
+  `(kind, count)` pairs, `tuple[tuple[str, int], ...]` (G23 as amended: attack SK1-02).
   `OnePagerItem.milestone` = `shape == "milestone" or (not shape and start == finish)`.
+- `reports/schedule_slack.py`, ADDITIONS only (B6 inherits the file): `SlackTable.note_kinds`, the `(kind, count)`
+  pairs — kinds `calendar` and `summary`, from the two counts today's `notes` are built from (:416-439) — and ONE
+  function that renders a pair as today's sentence; `SlackTable.notes` is then built through it, so stage A's text
+  pins in `tests/reports/test_schedule_slack.py` HOLD unchanged (attack SK1-02).
 - `schedule_read`: `Selection.left_out` → `tuple[tuple[int, str, str], ...]` (Unique ID, name, reason), one entry
   per (task, reason); reasons `lane`, `undated`, `inactive`, `nameless`, `reversed`; a seventh extra refused by name.
 - **Tests (named), `tests/reports/test_onepager_schedule_model.py`:**
   `test_an_excel_lists_document_and_items_are_what_they_were`,
   `test_the_schedule_a_document_carries_is_not_compared_hashed_or_printed`,
   `test_two_documents_of_different_digests_differ`,
-  `test_a_marked_milestone_is_one_whatever_its_dates_and_a_one_day_task_is_not`;
+  `test_a_marked_milestone_is_one_whatever_its_dates_and_a_one_day_task_is_not`,
+  `test_the_digest_a_document_carries_is_not_printed` (red: a default `repr`),
+  `test_the_slack_notes_are_kind_and_count_pairs_whose_sentences_are_todays` (red: no `note_kinds`; mutant: a pair
+  rendered by a second function that drifts from today's sentence);
   in `tests/reports/test_schedule_read.py`:
   `test_select_leaves_out_a_nameless_task_and_one_that_finishes_before_it_starts`,
   `test_a_task_left_out_for_two_reasons_is_named_under_both`,
@@ -142,18 +156,28 @@ door; B8: `intake.py` alone | the server's gate and generations).
 - A schedule document: `derived="schedule"`, `sheet="Schedule"`, `source` the upload's file name, `uid_column="B"`,
   `status_column=""`, `rows` = the six headings then one row per task `select()` keeps (G29), items with `percent`
   (0 when the file stores none), `shape`, `extras` by KEY, `slack_days` (G40: never −0.00); `problems` / `notes`
-  carry counts and Unique IDs only (G35); nothing selected → no items and its own true sentence.
+  carry counts and Unique IDs only (G35), built by ONE function of what the record carries — B4's restore calls the
+  same one; the reader's own `Schedule.notes` are the page's, never a document's (G23 as amended: attack SK1-02);
+  nothing selected → no items and its own true sentence. `slack.target_name` is the target's name only while the
+  target is a DRAWN row of that document, else `""` (G49: attack SK2-01). An extra's value is stage A's `display()`
+  — G35's NAMED Law-2 exception, the product showing 1.9 where it shows 1.88 (attack SK1-07).
 - **Tests (named), `tests/lodestar/test_lodestar_schedule.py`:**
   `test_every_fixture_derives_and_its_rows_are_exactly_the_tasks_select_keeps` (29 files, 2,150 items),
   `test_a_schedule_with_nothing_mapped_is_a_document_of_no_items_that_says_so`,
   `test_a_one_day_task_keeps_its_shape_and_a_marked_milestone_its_own`,
   `test_a_date_before_2000_is_written_in_iso`,
   `test_a_mapping_change_derives_the_slack_again`, `test_a_target_with_no_name_is_shown_by_its_unique_id`,
+  `test_a_targets_name_is_carried_only_while_it_is_drawn` (G49; red: G23 as first written takes the name whatever the
+  target; mutant: the name taken for a left-out target),
+  `test_a_duration_extra_is_shown_by_display_g35s_named_exception` (900 minutes on an 8-hour day → `1.88 d`),
+  `test_a_documents_problems_and_notes_are_one_function_of_what_the_record_carries`,
   `test_the_day_is_the_project_calendars_never_the_declared_one`,
   `test_a_slack_that_rounds_to_zero_is_zero_never_minus_zero`,
   `test_the_pairs_state_is_the_same_copy_in_both_documents_and_a_new_schedule_adopts_it`,
   `test_a_refusal_is_kept_as_its_kind_never_as_a_sentence`,
-  `test_no_left_out_name_and_no_title_of_the_file_enters_the_document`,
+  `test_no_left_out_name_and_no_property_of_the_file_enters_the_document` (Title, Subject, Author, Company, Manager,
+  Category, Keywords, Comments and the project-level Name set to SENTINELS in an MSPDI the test builds in memory —
+  no new fixture file; red under a mutant that puts the Author into a sentence: G35 as amended, attack SK2-05),
   `test_the_same_bytes_give_the_same_digest_and_the_held_schedule_object`.
 - **Pins moved (old → new):** `tests/lodestar/test_lodestar_pyz.py::test_the_archive_holds_exactly_57_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5_name`
   (its name since `0c431923`; it ended `…lodestar_2_4_name` when this plan was first written)
@@ -170,6 +194,10 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `_label_for` :1302, `_row_when` :1326, `start_delta` :717, `_status` :726, the flags :784-786, `row_changes` :963).
 - The check: `percent >= 100` draws it, through ONE helper, for the three readers of `complete` (layout :3273,
   legend :3222-3223, the alt text `reports/pptx.py` :1427).
+- `Placed.start` / `Placed.finish` stay the item's STORED dates (`Placed(...)` takes `it.start.isoformat()`,
+  `it.finish.isoformat()`, `reports/onepager.py:3393`): B3 moves where a file-marked milestone is DRAWN, windowed and
+  sorted, never what `Placed` says its dates are — the alt text writes those two, and B5's fallback restores the
+  stored start from them (attack SK1-01's corollary, read by the reviser).
 - **Tests (named), `tests/reports/test_onepager_schedule_shapes.py`:**
   `test_a_marked_milestone_that_started_earlier_stands_at_its_finish_with_one_date`,
   `test_it_is_in_the_window_and_in_the_order_its_finish_gives_it`,
@@ -177,7 +205,8 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `test_a_summary_the_file_marks_milestone_is_drawn_as_a_milestone`,
   `test_a_row_with_a_marked_milestone_on_either_side_has_no_start_delta`,
   `test_the_check_the_legend_and_the_alt_text_answer_from_the_percent`,
-  `test_both_exports_put_the_diamond_where_the_layout_did`.
+  `test_both_exports_put_the_diamond_where_the_layout_did`,
+  `test_a_marked_milestone_keeps_its_stored_start_in_placed_and_in_the_alt_text`.
 - **Pins moved:** none expected. MUST HOLD: `tests/reports/test_onepager_date_runs.py` (the `ADDED_2_4` census and
   `::test_switch_off_is_the_pinned_2_2_population`), `tests/reports/test_onepager_window.py::test_without_a_window_the_slides_are_the_pristine_slides`,
   `tests/reports/test_onepager_painters.py::test_with_the_dates_in_the_label_both_exports_are_mains_bytes`.
@@ -188,7 +217,14 @@ door; B8: `intake.py` alone | the server's gate and generations).
 - `FORMAT` stays 2; `FORMATS = (1, 2, 4)`; `SCHEDULE_FORMAT = 4`; the sentence lists three ("1, 2 and 4"); 3 is
   refused by that sentence. Format-4 keys only when `derived` is non-empty. The positional reader (G29, G44); the
   sheets "Schedule (restore)" / "Prior schedule (restore)" / "Current schedule (restore)" (eleven columns);
-  numbered settings labels; the pair's state (G38, G39); 8 MB refused AT EXPORT; G45 (a), (b), (d).
+  numbered settings labels; the pair's state (G38, G39) with `slack.notes` and G49's `name`; 8 MB refused AT EXPORT;
+  G45 (a), (b) AS AMENDED, (d). `_record` (`web/onepager_actions.py`) writes the Title marker,
+  `settings["derived"] = {slot: "schedule"}`, for each schedule-derived slot only — the painter writes what it is
+  handed (attack SK1-03). G45(b): `payload_from_sheets` reads the format cell with `float()` — non-finite → today's
+  "names no record format"; whole → int; any other finite → passed on — and `check_format` refuses it by today's
+  sentence; `payload_from_sheets` itself raises for none of these, since `_is_export_workbook` recognises an export
+  by it (attack SK2-04; the reviser's own: "inf" is a 500 today). The restore rebuilds a document's `problems` /
+  `notes` with B2's ONE function.
 - **Tests (named), `tests/reports/test_session_payload_schedule.py`:**
   `test_export_then_restore_gives_the_live_documents_and_the_same_record_again[<door>-<slide>]`,
   `test_six_extras_survive_the_excel_door`, `test_a_values_row_given_another_unique_id_is_refused_by_name`,
@@ -199,7 +235,13 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `test_two_copies_of_the_pairs_state_that_differ_are_refused_by_name`,
   `test_derived_under_format_2_and_format_4_without_it_are_refused_by_name`,
   `test_a_record_over_the_cap_is_refused_at_export`, `test_an_operators_text_is_never_a_key_and_tasks_is_never_written`,
-  `test_a_format_4_workbook_on_a_list_slot_is_an_export_and_its_sheet_is_not_offered_as_a_list`.
+  `test_a_format_4_workbook_on_a_list_slot_is_an_export_and_its_sheet_is_not_offered_as_a_list`,
+  `test_the_round_trip_carries_a_slack_note_and_a_left_out_target` (a pair whose path crosses a summary task; a
+  target `select()` left out: G23, G49),
+  `test_the_record_settings_carry_the_marker_only_for_a_schedule_slot` (an Excel list's four carriers: B0's pins),
+  `test_a_format_number_that_is_not_whole_is_refused_by_name_at_both_doors` (red: today "2.9" restores as format 2),
+  `test_a_format_cell_of_inf_is_refused_by_name_never_a_500` (red: OverflowError today),
+  `test_a_list_slot_still_recognises_an_export_whose_format_is_not_whole` (mutant: `payload_from_sheets` raising).
 - **Pins moved (old → new):** `tests/reports/test_session_payload_uid.py::test_a_record_is_format_2_only_when_one_of_its_lists_carries_the_column`
   (`FORMATS == (1, 2)` → `(1, 2, 4)`); `::test_this_program_reads_formats_1_and_2` → `::test_this_program_reads_formats_1_2_and_4`;
   `::test_any_other_format_is_refused_by_name` and `::test_an_excel_export_in_a_later_format_is_refused_by_name_and_the_slide_is_kept`
@@ -207,24 +249,42 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `tests/lodestar/test_lodestar_restore_api.py::test_mutation_a_record_with_the_wrong_format_is_refused` (the same
   sentence); `tests/lodestar/test_lodestar_surface_uid.py::test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written`
   (`FORMATS == (1, 2)` → `(1, 2, 4)`).
-- **Leaves:** the deck's alt text and Title marker → B5; the README's sentences → F.
+- **Leaves:** the deck's alt text → B5, and the marker's test THROUGH the deck → B5 (the marker itself is written
+  here); the README's sentences → F.
 
 ### B5 — the deck that lost its record, and the witnesses
 
-- G27: an item's alt text gains `shape` and `percent` for a schedule-fed item only; the Title settings gain
-  `derived: {slot: "schedule"}` only when a slot is schedule-derived; the fallback rebuilds a marked slot as
-  format 4 through the positional reader and NAMES what the deck lost; nothing of slack, target, mapping, switch or
-  an extra's value in any alt text.
+- G27 AS AMENDED: an item's alt text gains `shape` and `percent` for a schedule-fed item only. No layout object
+  carries them (`Placed` 35 fields, `PlacedCompare` 53) and G43 forbids a field, so the two export actions,
+  `onepager_pptx` and `compare_pptx` (the PowerPoint painters' only callers), build a per-item facts mapping from the
+  DOCUMENTS — by Unique ID, and side on Compare — and hand it to `render_onepager_pptx` /
+  `render_onepager_compare_pptx` as a NEW keyword whose default None leaves every byte as today (attack SK1-01;
+  rejected: the painter parsing its own payload, and `ADDED_2_5` in stage B). The Title marker arrives in the settings
+  B4's `_record` writes (attack SK1-03): B5 tests it through the deck. The fallback rebuilds a marked slot as
+  format 4 through the positional reader, restores the stored start (B3 keeps it in `Placed`) and NAMES what the deck
+  lost; nothing of slack, target, mapping, switch or an extra's value in any alt text.
 - **Tests (named), `tests/reports/test_deck_fallback_schedule.py`:**
   `test_a_deck_that_lost_its_record_keeps_shape_and_percent_and_says_what_it_lost`,
   `test_an_excel_lists_deck_gains_no_key` (with B0's pins), `test_no_alt_text_carries_slack_target_mapping_or_an_extras_value`,
-  `test_no_carrier_holds_a_left_out_name_or_the_files_title` (PPTX members, PDF and its attachment, XLSX sheets);
+  `test_no_carrier_holds_a_left_out_name_an_undrawn_targets_name_a_files_property_or_a_digest` (PPTX members, PDF and
+  its attachment, XLSX sheets; B2's sentinel MSPDI, a left-out target with a sentinel name, both documents' digests;
+  red under three mutants — the left-out names into `doc.problems`, the target's name taken whatever, a digest
+  written into the record: G35, G36, G49 as amended, attacks SK2-01, SK2-05, SK2-06),
+  `test_the_facts_come_from_the_documents_and_without_them_the_bytes_are_todays`,
+  `test_the_title_marker_is_in_a_schedule_decks_title_and_not_in_an_excel_lists`;
   in `tests/reports/test_pptx_libreoffice_interop.py`:
   `test_a_schedule_fed_compare_with_a_target_and_both_switches_survives_libreoffice`.
 - **Runs (scratch; assumption 8):** the released 2.2.1, 2.2.2 and 2.4.0 on real 2.5 exports of each kind — a table
-  in its notes, each sentence verbatim, for the README.
+  in its notes, each sentence verbatim, for the README. Two rows the attack's synthetic deck already showed (SK1-05,
+  re-run by the reviser on 2.2.1 and 2.4.0) are re-measured on REAL exports: the released readers' GENERIC sentence
+  for a deck whose record is gone ("Rebuilt from the deck's shapes — its record was gone — …"), and the shape turned
+  both ways (a one-day task → a diamond; a file-marked Milestone that starts earlier → a bar).
 - **Pins moved:** `tests/reports/test_pptx_libreoffice_interop.py::_slide_of` gains what a schedule document holds
   (blanking `schedule` and `schedule_digest`); `::test_the_sessions_exported_here_exercise_every_attribute_a_restore_writes` must HOLD.
+  MUST HOLD and in B5's gate (attack SK1-01: a layout field reddens them, and B5's gate ran none):
+  `tests/reports/test_onepager_date_runs.py::test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_field`,
+  `::test_the_layout_json_carries_the_new_keys_on_every_item`,
+  `tests/reports/test_onepager_window.py::test_without_a_window_the_slides_are_the_pristine_slides`.
 
 ### B6 — the tables
 
@@ -245,7 +305,8 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `test_a_complete_column_answers_from_the_percent`.
 - **Pins moved:** none for an Excel list — MUST HOLD: `tests/reports/test_onepager_compare_uid.py::test_the_compared_items_table_gains_three_columns_at_its_end_and_a_change_log_follows`,
   the header pins of `tests/lodestar/test_lodestar_surface_uid.py`, `tests/lodestar/test_lodestar_studio_browser.py`
-  and `tests/web/test_onepager_surface_uid.py`.
+  and `tests/web/test_onepager_surface_uid.py`; and B5's carrier census, `tests/reports/test_deck_fallback_schedule.py`
+  (G35's grep — in the gates of B6, B9 and B11, every later sub-stage that writes into a carrier: attack SK1-04).
 - **Leaves to D2:** the slack run and legend on the slide. **To C:** the drawer's place in the studio is unchanged.
 
 ### B7 — the bridge's lock, the output watch, Quit
@@ -255,12 +316,18 @@ door; B8: `intake.py` alone | the server's gate and generations).
   past `MAX_SCHEDULE_BYTES`; `stop()` returns the folders still on disk, and the bridge remembers one a finished
   conversion could not remove (G47); the server calls `stop()` BEFORE the stopped page, which names each folder
   (escaped, requesting nothing); the docstring is reworded to what is then MEASURED; `tests/lodestar/conftest.py`.
+  AS AMENDED (G47; attacks SK2-03, SK2-13): `main()` PRINTS, in `_discard`'s sentence, each folder its own `stop()`
+  returns — on the Ctrl+C path too, where today it discards the return and prints "LODESTAR stopped." over a copy
+  still on disk — and the docstring's "…is gone" becomes "…is gone — unless a folder is named on the way out"; the
+  output watch polls on the CALLING thread (`communicate()` with a short timeout, in a loop) and adds no thread.
 - **Tests (named):** in `tests/lodestar/test_lodestar_mpp_bridge.py`:
   `test_a_second_conversion_is_refused_by_name_while_one_runs`,
   `test_a_converter_still_writing_past_the_cap_is_stopped_and_refused_by_size`,
   `test_stop_returns_every_folder_it_could_not_remove`,
   `test_a_folder_a_finished_conversion_left_is_remembered_until_it_is_gone`,
-  `test_a_conversion_that_quit_stopped_says_lodestar_is_stopping`;
+  `test_a_conversion_that_quit_stopped_says_lodestar_is_stopping`,
+  `test_main_names_each_folder_stop_left_on_the_way_out_after_a_ctrl_c` (`rmtree` a no-op; red today: "LODESTAR
+  stopped." alone), `test_a_converter_stopped_by_the_watch_leaves_its_folder_gone_or_named`;
   in `tests/lodestar/test_lodestar_server.py`:
   `test_the_stopped_page_names_a_folder_still_on_disk_and_says_gone_only_when_none_is`,
   `test_a_stopped_page_that_names_folders_escapes_them_and_requests_nothing`,
@@ -274,11 +341,17 @@ door; B8: `intake.py` alone | the server's gate and generations).
 
 ### B8 — intake (REGISTERS a new archive module: 58 → 59 members; seam: `intake.py` | the server)
 
-- NEW `lodestar/intake.py`: the kind by the first bytes (G31, G46); the OLE2 directory read with `struct`.
+- NEW `lodestar/intake.py`: the kind by the first bytes (G31, G46); the OLE2 directory read with `struct`; an OLE2
+  file goes to the bridge ONLY when its root `CompObj` stream — read through the mini-stream and mini-FAT, where it
+  lives — names one of the eleven ProgIDs MPXJ's `MPPReader` reads, else it is refused by name with nothing written
+  (G46 e AS AMENDED; attack SK2-08: today a .doc is written to disk as `input.mpp` and a JVM started).
   `lodestar/server.py`: caps fixed per route before a byte is read (list 64 MB + framing; risks, restore 20 MB +
   framing); an unknown upload route refused unread; a refusal names its route's kind and cap; ONE schedule upload at
-  a time — the gate taken BEFORE THE BODY IS READ (map M2, H4: G31's "before its multipart parse" leaves any number
-  of 64 MiB bodies, read whole, outside it; contract G46 g), an .xlsx releasing it once its kind is known; the work
+  a time — a body over today's `UPLOAD_BODY_CAP` takes the gate BEFORE it is read (map M2, H4: G31's "before its
+  multipart parse" left any number of 64 MiB bodies outside it), any other takes it, never waiting, only once the
+  sniff says schedule, and an .xlsx never holds it past its read (G46 g AS AMENDED; attack SK2-09: a gate before EVERY
+  body refused an .xlsx dropped on one slot while the other's .mpp converted); the server's docstring ("a client that
+  stalls or trickles its body holds up only itself") is reworded for the larger bodies; the work
   outside the session lock, on the request thread; a generation per slot, counted in ONE LODESTAR-only place (on the
   server beside the gate, or on the session — then `_NOT_THE_SLIDE` names it: the smaller change wins).
   `perform`'s upload lands a schedule as an UNMAPPED schedule document — a NEW object every time (`perform` decides
@@ -287,11 +360,17 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `test_the_kind_is_told_by_the_bytes_never_the_name[<kind>]`,
   `test_utf_16_with_no_mark_is_refused_by_name_never_read`,
   `test_an_old_excel_file_and_a_password_protected_one_are_named`,
-  `test_a_pdf_on_a_list_slot_still_points_at_restore`;
+  `test_a_pdf_on_a_list_slot_still_points_at_restore`,
+  `test_an_ole2_file_goes_to_the_bridge_only_when_its_compobj_names_a_progid_mpxj_reads` (a .doc, an altered ProgID:
+  refused, nothing written, no JVM),
+  `test_the_progid_is_read_through_the_mini_stream_on_every_tracked_mpp` (29 of 29; its red-first twin, a raw byte
+  search, finds 25);
   in `tests/lodestar/test_lodestar_server.py`:
   `test_each_route_refuses_past_its_own_cap_before_a_byte_is_read`,
   `test_an_upload_to_no_route_is_refused_before_its_body_is_read`,
   `test_a_second_schedule_upload_is_refused_by_name_while_one_is_read`,
+  `test_an_xlsx_dropped_on_one_slot_loads_while_the_other_converts` (red under the gate as first planned),
+  `test_at_most_one_body_over_todays_cap_is_held_at_a_time`,
   `test_a_result_whose_slot_changed_meanwhile_is_refused_never_committed[<action>]` (7),
   `test_a_schedule_dropped_on_a_list_slot_is_held_unmapped_and_says_what_to_choose`,
   `test_a_mpp_whose_xml_passes_the_cap_is_refused_by_name`.
@@ -327,12 +406,14 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `test_a_target_is_set_on_both_documents_and_a_refusal_is_kept_as_its_kind`,
   `test_a_schedule_loaded_beside_one_that_holds_a_target_takes_the_pairs_state`,
   `test_a_second_schedule_starts_from_the_other_slots_mapping_where_its_fields_exist`,
-  `test_with_an_excel_list_on_either_slot_the_target_is_refused_with_the_reason`,
+  `test_with_an_excel_list_on_either_slot_a_target_is_refused_with_the_reason_and_a_clear_is_accepted` (G39 AS
+  AMENDED, attack SK2-07: a clear is accepted wherever a document holds the state; only a SET is refused),
   `test_after_a_restore_a_mapping_or_target_change_asks_for_the_file_again`,
   `test_every_new_action_is_in_the_session_log_and_answers_its_api_route`.
 - **Pins moved:** any test that enumerates `ACTIONS` (none found by grep; it reports what it finds). MUST HOLD:
   `tests/lodestar/test_lodestar_studio_api.py`'s `STATE_KEYS` and `OWNED` censuses (the pair's state lives in the
-  documents: no session attribute, no `/api/state` key — the keys are C's).
+  documents: no session attribute, no `/api/state` key — the keys are C's); B5's carrier census,
+  `tests/reports/test_deck_fallback_schedule.py` (attack SK1-04).
 - **Leaves to C:** every control, the form routes (`_FORM_ROUTES`), the script, the disabled states' markup, the
   target picker — and the OPEN Law-1 question on the GET routes, which the lead rules before C builds the picker.
 
@@ -358,7 +439,10 @@ door; B8: `intake.py` alone | the server's gate and generations).
 - **Measurements owed (G31, G36):** 60 alternating re-uploads of the largest MSPDI (23,757,515 bytes) in both slots
   through the real route — RSS before, peak, after; a crafted file at the cap; `select`, the layout, `driving_slack`
   at the task cap, and Quit's wait behind the session lock then (G47); the caps' two numbers PROPOSED with the
-  table behind them — the lead rules them. The largest tracked MSPDI is
+  table behind them — the lead rules them. AND (attack SK2-14, pre-existing in 2.4.0): RSS with FOUR distinct schedules
+  alive at the caps (G36's bound at its limit), and with N bodies within today's 20 MiB cap held at once on the
+  restore route and as .xlsx lists (unbounded in number: the gate does not hold them, G46 g) — the lead rules
+  whether to bound the second. The largest tracked MSPDI is
   `tests/fixtures/golden/ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz` (23,757,515 bytes un-gzipped,
   2,126 tasks: counted at `60ef7fab`).
 
@@ -368,7 +452,10 @@ door; B8: `intake.py` alone | the server's gate and generations).
   schedule document, live and restored, and finds no "column X", "status column", "carries no calendar", "row N",
   "load a one-pager list first" or "No usable rows"; LODESTAR's empty state, help and `accept` attributes invite
   `.mpp` / `.xml` (base-plus-addition: POLARIS²'s sentences keep their bytes); LODESTAR gets its own Compare
-  explainer.
+  explainer. The census includes a schedule slide that LEAVES ROWS OFF (by capacity and by the window): its left-off
+  lines say "Unique ID N", never "row N" (G48), and keep today's lane, name and dates — G50's default while the
+  operator has not ruled (attack SK2-02). MUST HOLD: B5's carrier census, `tests/reports/test_deck_fallback_schedule.py`
+  (attack SK1-04).
 - **Tests (named), `tests/lodestar/test_lodestar_schedule_words.py`:**
   `test_no_sentence_about_a_schedule_cites_a_sheet[<function>]` (the census, live and restored),
   `test_mutation_a_function_that_bypasses_the_helper_is_named`,
@@ -397,7 +484,8 @@ door; B8: `intake.py` alone | the server's gate and generations).
 - **D2** (D6): progress shading, the extras' and slack's runs, the legend entries, `ADDED_2_5`, tokens, oracle rules.
 - **E**: the whole-unit attack — parity, Law 1, the rendered studio, the exports through LibreOffice / poppler / the
   released archives.
-- **F**: `VERSION` → 2.5.0 and its pins, the README (ADR-0554's sentence; what 2.2.x and 2.4.0 do; G38-G48), the
+- **F**: `VERSION` → 2.5.0 and its pins, the README (ADR-0554's sentence; what 2.2.x and 2.4.0 do; G38-G50, G49's and G50's defaults while unruled; a console closed outright; the UTF-16
+  report), the
   USER-GUIDE and DESIGN-SYSTEM, the ADR, the state documents, the archive, the wheel and nine installers LAST.
 
 ## 3. QC-3 — this plan's load-bearing assumptions, each attacked on the pristine tree
@@ -436,12 +524,42 @@ the released archives: `/tmp/claude-0/s/681654402863/scratchpad/plan/p/arch221/`
 | 25 | B7's prerequisite check can tell "S23 applied" from "not applied" | the check run on both commits | HELD — at `ddecafcb`: `LODESTAR 2.4` 1 line in the bridge, the R10 test absent; at `60ef7fab`: 0 lines, present |
 | 26 | (brief B7 as first written) S23 added six tests | `git diff ddecafcb 0c431923`, the `+def test_` lines | **FAILED** — seven. B7 no longer counts them: it holds every test of the bridge file it does not name as moving |
 | 27 | the files B8-B11 name exist where they say | `ls`, `git ls-files`, a gunzip in memory | HELD — `00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp` 9,713,664 bytes; `tests/fixtures/golden/ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz` 23,757,515 bytes un-gzipped, 2,126 tasks; the SSI pair's two folders; `needs_java` / `needs_mpp` in the bridge's tests; both sentences B11 names are made in `web/onepager_actions.py` (:278, :400, :838, :872, :971) |
+| 28 | (B5, SK1-01) a schedule item's `shape` and `percent` reach its alt text from the layout, as `_ids` reads `Placed` | SK1's sandbox (two fields added to `Placed` and `PlacedCompare`), the census tests run there and on the tree; `dataclasses.fields` counted | **FAILED** (re-run by RV) — "3 failed in 1.42s" on the sandbox, "3 passed in 0.59s" on the tree; `Placed` 35 fields, `PlacedCompare` 53, neither carries them. The export actions hand the painters the facts from the documents (B5); the three tests join B5's gate |
+| 29 | (G23, SK1-02) the slack notes are the page's only, and a round trip is still equal | r1 over 730 tables of 29 files; blind spot 6; r7, the reader's notes | **FAILED** — r1 finds no note, but blind spot 6 (a path across a summary task) has one the record lost; r7: 3 of 29 files carry reader notes. Notes become (kind, count) pairs, carried (B1, B2, B4); the reader's notes stay the page's |
+| 30 | (B5, SK1-03) the painter can write the Title marker | `_record` (`web/onepager_actions.py:720-735`) and `_settings_descr` (`reports/pptx.py:858-861`) read | **FAILED** — the settings are `_record`'s; the painter serialises what it is handed. The marker moves to B4; B5 tests it through the deck |
+| 31 | (SK1-04) G35's carrier grep guards every later writer | the briefs' gates read | **FAILED** — B6, B9 and B11 write into carriers and ran no grep. Added to their gates |
+| 32 | (G27, SK1-05) the released readers restore a record-less 2.5 deck "without a word" | r8 re-run under Python 3.10 with `-I` on 2.2.1 and 2.4.0 (archives' checksums verified) | **FAILED** — a generic sentence; a one-day task → a diamond, an earlier-starting milestone → a bar; names kept unless most read as dates. G27 corrected; B5's table gains two rows, on real exports |
+| 33 | (G28, SK1-06) the main Gantt and two path views are the product's account of a milestone | `app.js`, `sra_grid.js`, `path.js`, `driving_path.js` read | **INCOMPLETE** — five views: three at the START (main Gantt, trace timeline, SRA grid), two at the FINISH. G28 corrected; on screen UNVERIFIED |
+| 34 | (G35, SK1-07) duration extras at 2 dp beside the product's 1 dp need no Law-2 word | both roundings computed | **FAILED** — 1.88 / 1.9, 1.04 / 1.0, 6.25 / 6.2 (the product half-to-even on a float). A NAMED exception; STAGE-RULES' Law-2 line is the lead's edit |
+| 35 | (G38, SK2-01) the target's name may always leave | SK2-01's probe re-run: a left-out task as the target, its sentinel name | **FAILED** against ruling 11 (exit 0: the name would leave). G49 (OPERATOR); default: the name only while the target is drawn |
+| 36 | (G35, SK2-02) "left off … named in exports today, rightly" agrees with ruling 8 | ruling 8's paragraph and the left-off builders read | **FAILED** — ruling 8 asks after flagged tasks "left off" under G35's left-OUT rule: the terms crossed. G50 (OPERATOR); default: today's, with "Unique ID N" (G48) |
+| 37 | (G47, SK2-03) every way out names a folder left on disk | `p_ctrl_c_leftover.py` re-run, `rmtree` a no-op | **FAILED** — the copy stays and "LODESTAR stopped." is all it says. B7: `main()` prints each folder `stop()` returns |
+| 38 | (G45 b, SK2-04) the format number is "pinned as found" | the tests grepped; the sheet door probed with "4.9", "2.9", "inf", "1e400", "nan" (`rv/probes/rv_format_cell.py`, `rv_format_route.py`) | **FAILED** — no test pins it; "2.9" RESTORES as format 2 today; and the reviser's own: "inf" and "1e400" raise OverflowError past both doors into the generic 500, as in 2.2.1, 2.2.2 and 2.4.0. B4: whole numbers only, refused in `check_format` |
+| 39 | (G35, SK2-05) the Title and four named properties are all a schedule's metadata that could leak | the 29 fixtures' properties counted, lengths only | **FAILED** — Author 5, Company 6, Manager 5, Category 5, the project Name 29, Title 29. Nine named; a sentinel MSPDI built in the test |
+| 40 | (G36, SK2-06) "the digest is never exported" is tested | the plan's tests read; a document's default `repr` | **FAILED** — no test, and a default `repr` prints it. B1 `repr=False`; B5's census greps both digests |
+| 41 | (B9, SK2-07) a mixed pair may refuse every target change | B9's task 3 read against G39 | **FAILED** — the clear was refused too, leaving a state no control could empty. A clear accepted, a set refused |
+| 42 | (G46 e, SK2-08) any other OLE2 file may go to the bridge | SK2-08's probe re-run; the reviser's CompObj reader over the 29 tracked .mpp; two altered ProgIDs through MPXJ | **FAILED** — a .doc is written as `input.mpp` (9,216 bytes) and a JVM started. The allow-list HELD: 29 of 29 name `MSProject.MPP14` read through the mini-stream (a raw search: 25); MPXJ refuses `MPP15` and Word's, reads the original |
+| 43 | (G46 g, SK2-09) a gate before every list-route body costs nothing | the gate as planned, against an .xlsx on one slot while the other converts | **FAILED** — the .xlsx is refused for up to 180 s: a regression on 2.4.0. Before the body only past today's cap; else after the sniff, never waiting |
+| 44 | (G46 a, SK2-10) the product's UTF-16 defect has an owner | `probe_s19.py` re-run; the contract's lists read | **FAILED** — "Café" garbled, confirmed; no owner. Stage F's list, item 3a; the lead may send it now |
+| 45 | (SK2-11) every reading G38-G48 is the operator's to rule | the flags' own words read | **FAILED** — G43, G44 and G47 said "the lead's". The header now marks each OPERATOR or LEAD |
+| 46 | (SK2-12) STAGE-RULES names this unit | its line 1 read | **FAILED** — "LODESTAR 2.4". The lead's edit (not the reviser's file) |
+| 47 | (B7, SK2-13) the output watch's thread model is settled | B7's task 2 and G31 read | **UNSTATED** — now: `communicate()` with a short timeout on the calling thread, no thread added; Windows UNVERIFIED |
+| 48 | (B10, SK2-14) the memory measurements owed are complete | B10's Part 3 against G36 and G46 g | **INCOMPLETE** — nothing with four schedules at the caps, nothing for N bodies within today's cap held at once (pre-existing in 2.4.0). Added; the lead rules |
 
 What fell, in one line each: G25's single mutant (3); "the property is enough" for G28 (8); "the reader refuses"
 UTF-16 without a mark (12); G33's account of today's Quit and its red-first (13) — the contract carries each as an
 amendment; and three of this plan's OWN: an identity pin it said moves and that must hold (23), a tree it took to
 stand still (24), a count of S23's tests (26) — each corrected here and in the brief it reached. Nothing in this
 plan builds on a row marked UNVERIFIED without saying so in the sub-stage that owns it.
+
+What fell in the plan's attack (SK1, SK2, 2026-12-04; ruled by the reviser, RV, 21 of 21 accepted, each re-run or
+re-read first — `<scratchpad>/plan/REVISION.md`): the layout as the alt text's source (28); "notes, page only" (29);
+the painter as the marker's writer (30); the grep's reach (31); "without a word" (32); the product's milestone (33);
+Law 2 for extras (34); the target's name always leaving (35); "left off … rightly" (36); a Ctrl+C's leftover (37);
+"pinned as found", and an OverflowError the reviser found beside it (38); the metadata list (39); the digest's test
+(40); a mixed pair's clear (41); any OLE2 to disk and a JVM (42); the gate's cost (43); the defect's owner (44); who
+rules (45); the title (46); the thread model (47); the memory owed (48). Two operator questions are new — G49 and
+G50 — and stage B builds their safe defaults meanwhile.
 
 NOT re-verified after the tree moved: rows 2-7 and 10-11 were run at `ddecafcb`; `0c431923` changed the bridge, its
 tests, comments in four other files, the count test's name and the rebuilt archive — no file those rows read — so

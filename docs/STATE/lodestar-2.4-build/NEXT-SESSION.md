@@ -8,7 +8,21 @@ section below is older than the branch's last commit, the commits are the truth:
 **Testimony — check it against the API and the tree.** The lead's running notes, the briefs it gave its agents and
 (as they land) the stage-B maps, plan and attack are in `wip/notes/session5/` beside this file.
 
-- **UPDATE 06:30Z — the NEWEST; it wins below. Fable's weekly limit was hit at ~05:55Z (resets 2026-12-10 05:00Z);
+- **UPDATE 07:45Z — the NEWEST; it wins below.**
+  - The bridge's F5/F1/F2 fix is DONE: `ebb37133` (S23b, `S23b.md`). Re-verified by the lead in a scratch worktree
+    at `a50eca76`: new tests against the old module "20 failed, 222 passed", on the tree "242 passed"; two mutants
+    (`os.path.isabs` for pathlib's rule; no private cwd) red by name; ruff/format/mypy/bandit clean; archive rebuilt
+    (1,446,587 bytes, 57 members); the 3.10 lockstep green.
+  - The stage-B plan SURVIVED its attack: SK1 (7 findings) and SK2 (14, one blocker) → the revision accepted 21 of
+    21 (`plan/REVISION.md`, `attack/SK*.json`); `CONTRACT.md` now carries G38–G50; the operator's ask and rulings
+    1–11 are byte-identical to `d453bf51`, `60ef7fab` and `a50eca76` (the lead's own check: one changed character
+    makes it fail). The lead re-ran SK2-01's probe (a left-out task IS a valid target and its name would leave):
+    CONFIRMED. The lead's two STAGE-RULES edits are made (title 2.5; G35's one named Law-2 exception).
+  - OPEN, the operator's: G38, G39, G41, G49, G50 — put to the operator at 07:45Z. Stage B builds each one's SAFE
+    default meanwhile (the contract names it). NEXT: B0 → B11, one sub-stage at a time in the main tree; the lead
+    verifies each red/green and commits it.
+  - #744's record: its gate ran c06–c15 and parity; the attack and settle stages are running (`wsilh3stv`).
+- **UPDATE 06:30Z — Fable's weekly limit was hit at ~05:55Z (resets 2026-12-10 05:00Z);
   the operator switched the session to Opus 5.5 and said "continue".** What the limit killed, and what each left:
   - R10 and the 2.5 rename were DONE before it (`0c431923`: red "12 failed, 224 passed" → green "236 passed", re-run
     by the lead on the main tree; archive rebuilt). Its leftover flags F1, F2, F5 (`S23-R10.md`): F5 is a SECURITY

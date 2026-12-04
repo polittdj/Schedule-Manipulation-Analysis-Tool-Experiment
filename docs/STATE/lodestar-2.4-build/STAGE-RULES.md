@@ -1,4 +1,4 @@
-# LODESTAR 2.4 — rules every build stage works under (WORKING FILE: deleted at close-out)
+# LODESTAR 2.5 — rules every build stage works under (WORKING FILE: deleted at close-out)
 
 A stage is one agent with one brief. It reads `CONTRACT.md` (beside this file) FIRST, then this file, then its
 brief. `CLAUDE.md`'s two laws and QC-1 / QC-2 / QC-3 bind it.
@@ -44,6 +44,10 @@ brief. `CLAUDE.md`'s two laws and QC-1 / QC-2 / QC-3 bind it.
 ## The method
 
 - **Law 2.** A number the program shows equals the product's on the same input, or is REFUSED BY NAME.
+  ONE named exception (CONTRACT G35, attack SK1-07, 2026-12-04): a duration EXTRA field shows stage A's
+  `display()` — the declared day, 2 dp, a Decimal half-up (900 minutes on an 8-hour day: `1.88 d`) — where
+  the product's tables show the calendar's day, 1 dp, a float half-to-even (`1.9`); the ADR names it. No
+  other figure may differ: driving slack is the product's value to two decimals (ruling 6).
 - **Law 1.** No network, no schedule content in a log or an error message, nothing of the operator's on disk
   beyond what the contract's D7 states.
 - **Red before green.** Every test you add or re-pin is SEEN to fail in the state where its claim is false;
