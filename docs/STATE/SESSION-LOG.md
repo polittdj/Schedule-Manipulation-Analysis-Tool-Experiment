@@ -20936,8 +20936,10 @@ commit, not a rebase. The resolution:
   bar — built on #738 in stages D1, D1b and D1c, in other containers — ship as their own pull request, LODESTAR 2.4.0,
   and #738 continues as the native-`.mpp` unit, LODESTAR 2.5.0. Ruling 9 shelved the 2.3 unit: no LODESTAR 2.3 was ever
   released. Commits: the transfer (`5038c56d` — the 37 files checked out of #738, the archive rebuilt), the number
-  (`a9ff8845` — LODESTAR 2.2.2 → 2.4.0, its two pins moved red first, the ADR's draft), then the close-out (the
-  documents, the ADR, v1.0.307, the wheel and the nine installers).
+  (`a9ff8845` — LODESTAR 2.2.2 → 2.4.0, its two pins moved red first, the ADR's draft), a snapshot the stop hook
+  forced while the close-out's first writer was at work (`b09bcf17`, 2026-12-03 23:55Z — the three documents,
+  v1.0.307 and the state documents with placeholders, unaudited), then the close-out (the documents, the ADR,
+  v1.0.307, the wheel and the nine installers).
 - **The split, attacked before the first file moved (QC-3):** on #738, `git diff 639840f 3262dfc` = 37 files plus the
   archive (14 under `src/`, 23 under `tests/`); none changed on #738 after `3262dfc` or on `main` since `78685917`; the
   37 at `639840f` are `main`'s, so checking the blobs out reproduces the patch byte for byte (one sha-256 both ways,
@@ -20951,8 +20953,51 @@ commit, not a rebase. The resolution:
   the layout found three living documents still describing 2.2's one label: `lodestar/README.md`, `docs/USER-GUIDE.md`
   §12c and `docs/DESIGN-SYSTEM.md` §7c. Each finding was judged against the code before it was applied; a proposal to
   call the contrast ink a fifth rule "the LAYOUT owns" fell (the painters and the tokens own it).@@LOG-COMPAT@@
-  Wording left as it is in `src/` — two window notes that say "label", six comments — is listed in ADR-0555.
-- **Measured:** @@LOG-MEASURED@@
+  Wording left as it is in `src/` — two window notes that say "label" and the docstrings above them, six comments,
+  one test docstring: eleven places — is listed in ADR-0555's Consequences.
+- **The close-out was interrupted twice** (times UTC, read off the commits, the API and file times). At 2026-12-03
+  23:55Z the stop hook forced a snapshot commit of the half-written close-out (`b09bcf17`); its CI run #2091 could not
+  be green — the wheel and the installers are rebuilt last, and its `floor` job failed on the four embedded-wheel
+  checks alone. At about 2026-12-04 00:08Z the container restarted and ended both pipelines: the two sweeps had
+  finished; the re-measurement had written its notes through its twelfth and last claim but never reported; the
+  compatibility probe left nothing; the writer died in its fourth task of six; the auditor and the gate had not
+  started. The disk survived, and the work was recoverable only because the writer and the re-measurement had kept
+  running notes on it. The dead writer had been WAITING — polling for up to an hour — for the re-measurement and the
+  probe: an agent that waits for another is stranded when either dies. The order of work now lives in the
+  orchestration script, and work is handed over by file.
+- **After the restart (2026-12-04):** #738's hand-off corrected (`4838ff34` on `claude/nice-fermi-vwsjau`, 00:09Z,
+  documents only: this branch's third commit is an unfinished snapshot); the clone's converter pin repaired (00:15Z,
+  under Verified); `origin/main` read as still `2fe49955`, ADR-0555 and v1.0.307 still free there (00:17Z); #744's
+  description given a status notice (00:17Z). The close-out was then finished in this order: a compatibility probe
+  beside a writer for the measured sections; a second writer for the cross-version sentences; two independent
+  audits; the lead's review; the rebuild (archive, wheel, nine installers last); the full gate.
+- **The context wall** was MEASURED at about 357 to 361 thousand tokens where the meter assumed 920 thousand. The
+  session compacted twice, and the work moved to agents and files; a memory note records the wall.
+- **Measured** (the seeded population, 648 slides; re-derived on this branch by an independent re-measurement on the
+  frozen commit, M, and by the close-out's own count on the checkout, W — they agree; *carried* = read in the stages'
+  notes on #738 and not re-derived): rows drawn 16,813 → 16,637; label size, median / mean, 8.72 / 9.03 → 9.14 / 9.22
+  pt; slides with rows left off / rows left off 36 / 682 → 37 / 678; at the cap / below 5.0 pt / emergency 195 / 126
+  / 64 → 209 / 122 / 65; 13,183 bars, 12,158 (92.2 %) with three runs and 1,025 keeping 2.2's one label (Timeline 363
+  = left 332 / right 26 / a line of its own 5; Compare 662 = 252 / 263 / 147; none inside its bar); start date beside
+  / inside 11,331 / 827 and finish 10,437 / 1,721, where the stages' notes say 11,332 / 826 and 10,436 / 1,722 (D1's
+  first build, *carried*); oracle 0 faults / 719 advisories (`main` 0 / 708). `DATE_AIR` = 0.0 in memory: 2 oracle
+  faults on 2 slides; 2.0 costs 15 rows and one more row left off, and no emergency slide (the stages' "one more" was
+  D1's build, *carried*). The name's air alone: 23 rows on 27 slides (the stages' "+25 on 28" compared two builds,
+  *carried*). The switch off is `main`: 648 layouts (the eleven `ADDED_2_4` names removed) and 3,240 exported files
+  byte for byte — M on the frozen commit; at the close-out, the exports again on the checkout's sources and the
+  repository's own two tests; the switch ON differs on 613 slides. *Carried:* the browser's DOM (432 slide-views, 0
+  differences), the Excel export, the windowed slides, the mutation battery. Ink inside a bar: lowest 4.78 in the
+  exports (M); 4.85 in LODESTAR Bright and 4.78 in POLARIS² daylight by the token sheets (W). Layout time about +14 %
+  against `main`, approximate (M); the stages' "+9.5 %, then +4 %" cannot be measured apart. ADR-0555's table gives
+  each figure with the stages' value beside it.
 - **Verified:** red control on `main`'s untouched `src`: 228 failed, 482 passed, 4 errors. The stand-alone battery on
   the frozen transfer commit: 2,938 passed, 4 failed, 2 skipped — the four are this container's (pdfdetach ×2, the
-  One-Pager caption box ×2), red on `main`'s `src` here and green in `main`'s CI. @@LOG-GATE@@
+  One-Pager caption box ×2), red on `main`'s `src` here; CI passes the caption pair in its browser job and runs the
+  pdfdetach pair in no job. CI on `a9ff8845` (CI #2089): `cui-guard`, the three Python 3.10 jobs and the browser job
+  green; `floor` and `test (3.13)` red on the same four tests (4 failed, 7,726 passed, 605 skipped, 104 xfailed) —
+  DOC-014, the wheel's lockstep and the two state-document guards, all the close-out's own. Three had been predicted;
+  the fourth, DOC-014, was found by the first writer at 2026-12-03 22:57Z, before CI said so (23:24Z). The converter
+  pin: a depth-1 fetch into the clone had made it a shallow boundary
+  (`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red here, three cases, found 2026-12-03
+  23:00Z); a depth-2 fetch at 2026-12-04 00:15Z moved the boundary to its parent `66d98c33` (3 failed → 3 passed).
+  @@LOG-GATE@@

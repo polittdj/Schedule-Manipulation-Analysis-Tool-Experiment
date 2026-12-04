@@ -435,7 +435,7 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
-### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed
+### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
 
 * **A split is a claim.** "These 37 files are exactly the dates work" was proven by blob identity and one patch hash
   (`git diff 639840f 3262dfc` on #738 against the same 37 blobs checked out onto `main`), not read off a hand-off; and
@@ -448,20 +448,53 @@ those fixed defects in earlier "closed" fixes:
   while the tree said 1.0.306.
 * **Stage notes are testimony until a tree reproduces them.** The dates work was measured in other containers with
   scratch scripts that no longer exist. An independent agent rebuilt the instruments and re-measured the frozen
-  commit; ADR-0555's table says, figure by figure, what was re-derived and what is carried.@@LESSON-MEASURED@@
+  commit; ADR-0555's table says, figure by figure, what was re-derived and what is carried. Four of the stages'
+  figures fell: they described a first build that is on no commit (the start date beside / inside its bar, 11,332 /
+  826 against 11,331 / 827 here; the air's "one more emergency slide", none here; the name's air as "+25 rows on 28
+  slides", 23 on 27 for the air alone), and "+9.5 %, then +4 %" can only be measured as a sum now, about +14 %.
+  **The lesson:** a note that gives a figure names the commit it was measured on, and "what X costs" changes X alone,
+  on one tree.
 * **Green tests do not read the manuals.** The feature's own tests were green while the README, the User Guide and the
-  design system still said "its dates after its name". Two sweeps cut differently (by container, by content) found the
-  same core and each found sentences the other missed; and a sweep's PROPOSAL is a claim too — each was judged against
-  the code, and one ("five rules the LAYOUT owns") was rejected.
+  design system still described 2.2's one label ("labelled with its name and its start and finish dates", "a label
+  carries the item's own dates"). Two sweeps cut differently (by container, by content) found the same core and each
+  found sentences the other missed; and a sweep's PROPOSAL is a claim too — each was judged against the code, and one
+  ("five rules the LAYOUT owns") was rejected.
 * **A documented trap was paid again.** The kickoff's twelfth section says to fetch the MPXJ pin into a SCRATCH
   repository, because a depth-1 fetch into the clone makes the pin a graft boundary. The pre-flight ran
   `git fetch --depth 1 origin <pin>` in the clone — the builder's own refusal says "fetch the commit first" — and
-  `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` went red in that clone, three cases (a fresh
-  clone is unaffected). **The lesson:** a trap recorded five hundred lines into a kickoff is not where the command is
-  typed; it belongs in the builder's message and in the session-close skill.
-* **The context wall was MEASURED** at about 357 k tokens, not the 920 k the meter assumed. Plan a session for the
-  measured wall and push the reading into agents; a close-out that waits on other agents' results spends its window
-  waiting unless it polls from the shell.
+  `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` went red in that clone, three cases (CI's own
+  clone was never affected). The close-out's first writer found it at 2026-12-03 23:00Z; it was repaired at
+  2026-12-04 00:15Z by deepening that fetch to depth 2, which moved the boundary to the pin's parent (3 failed → 3
+  passed). **The lesson:** a trap recorded in a kickoff — line 63 of 699 here — is not where the command is typed; it
+  belongs in the builder's message and in the session-close skill.
+* **The context wall was MEASURED** at about 357 to 361 thousand tokens, not the 920 thousand the meter assumed. The
+  session compacted twice, and the work moved to agents and files; a memory note records the wall. Plan a session
+  for the measured wall and push the reading into agents.
+* **2026-12-03 23:55Z — a stop hook can force a commit of unfinished work.** It forced a snapshot of the half-written
+  close-out (`b09bcf17`) and, with the push, a CI run that could not be green: the wheel and the installers are
+  rebuilt last, so its `floor` job failed on the four embedded-wheel checks. It cost a CI run and a head that said
+  nothing about the state of the work. Instead: say "snapshot" in the commit's subject, write the base an audit
+  compares against in the running notes (`a9ff8845` here), and never read a snapshot's CI as the unit's.
+* **2026-12-04 00:08Z — a container restart ends every agent at once, and only the disk survives.** Both pipelines
+  died: the writer in its fourth task of six, the re-measurement after its last claim and before its report, the
+  compatibility probe with nothing written. The writer's and the re-measurement's work was recovered from their
+  running notes; the probe's had to be done again. Instead of trusting a report that may never come: notes on disk
+  after every step, each figure beside the command that produced it.
+* **2026-12-04 — an agent that waits for another is stranded when either dies.** The first writer was polling, for
+  up to an hour, for the re-measurement and the probe; the restart took all three, and four sections of the ADR were
+  still placeholders. Instead: the order of work lives in the orchestration script, an agent takes its inputs from
+  files that exist when it starts, says so where one is missing, and carries on.
+* **2026-12-03 — a prediction is a claim.** Three red tests were predicted for CI on `a9ff8845`; CI showed four. The
+  fourth, DOC-014 (the kickoff's closing line "Highest ADR … Version …"), was found by the first writer at 22:57Z —
+  by reading which tests read the documents it was about to edit — 27 minutes before CI reported it. Instead of
+  predicting which guards will fail: list the guards that read each file, then run them.
+* **2026-12-04 — "red here, green in CI" is two claims, and a skip is not a pass.** The four container-only failures
+  were written up, in three documents, as green in `main`'s CI. The jobs' logs say otherwise: the `test` and `floor`
+  jobs SKIP all four (no poppler, no browser); the browser job runs the caption pair, green; no job runs the
+  pdfdetach pair. Instead: quote the job's own `SKIPPED` and `passed` lines for the tests by name.
+* **2026-12-04 — a time is read off a clock, a commit or a file.** After the restart the lead's times were estimates
+  and ran 20 to 30 minutes fast (a repair "at 00:35Z" whose file time is 00:15:06Z); they reached a pull request's
+  description before they were checked. Instead: `date -u`, a commit's own date, a file's time or the API's field.
 
 ### 2026-12-02 (f) — `int()` is not display rounding; read the reference tool's OWN output; a census's population is part of its claim
 

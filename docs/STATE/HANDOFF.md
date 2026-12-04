@@ -20,8 +20,19 @@ installer-smoke #873 for `2fe49955`: success. The operator's rulings 6–11 of 2
 `claude/lodestar-app-updates-q4xos3` is shelved and **no LODESTAR 2.3 was ever released**; ruling 10, "Split dates
 out" — the dates ship as this pull request, LODESTAR 2.4.0, and #738 continues as the native-`.mpp` unit, LODESTAR
 **2.5.0**. Asked which model to use (ADR-0240), the operator answered: the strongest available one, for the lead and
-every agent. Still open: #738 (`claude/nice-fermi-vwsjau`, a WIP draft; head `08b99176` carries its own session-4
-hand-off, has not merged `main` @ `2fe49955` and adds no ADR or version of its own).
+every agent. Still open: #738 (`claude/nice-fermi-vwsjau`, a WIP draft; read again 2026-12-04 00:34Z: head `4838ff34`
+of 00:09Z, documents only — its session-4 hand-off, corrected to say that this branch's third commit was an unfinished
+snapshot; it has not merged `main` @ `2fe49955` (41 commits ahead, 1 behind) and adds no ADR or version of its own:
+its tree holds ADR-0553 as its highest, v1.0.305 and LODESTAR 2.2.2).
+
+**How the close-out ran.** The stop hook forced a snapshot commit, `b09bcf17` (2026-12-03 23:55Z), while the
+close-out's first writer was at work; its CI run (#2091) could not be green, the wheel and the installers being
+rebuilt last. A container restart at about 2026-12-04 00:08Z then ended that writer (in its fourth task of six), the
+re-measurement (its notes complete, never reported) and the compatibility probe (nothing left); the auditor and the
+gate had not started. The disk survived, and the work was recovered from the running notes on it. It was finished in
+the order the orchestration script holds: a compatibility probe beside a writer for the measured sections, a second
+writer for the cross-version sentences, two independent audits, the lead's review, the rebuild (archive, wheel, nine
+installers last) and the full gate.
 
 ## What landed
 
@@ -51,7 +62,35 @@ hand-off, has not merged `main` @ `2fe49955` and adds no ADR or version of its o
 
 ## Measured
 
-@@MEASURED@@
+Over the seeded population, 648 slides (324 Timeline + 324 Compare). Re-derived on this branch by two instruments —
+**M**, an independent re-measurement on the frozen transfer commit `5038c56d`, and **W**, the close-out's own count on
+the checkout — unless a line says *carried*: read in the stages' notes on #738, not re-derived. ADR-0555's table has
+every row, the stages' value beside this branch's.
+
+* **Rows drawn** 16,813 (`main`) → **16,637** (Timeline 7,649, Compare 8,988); **label size**, median / mean, 8.72 /
+  9.03 → **9.14 / 9.22 pt**; slides with rows left off / rows left off 36 / 682 → **37 / 678**; slides at the 14-pt
+  cap / below 5.0 pt / at the 3.4-pt emergency size 195 / 126 / 64 → **209 / 122 / 65** (W, M; counted again from the
+  exported decks).
+* **13,183 bars: 12,158 (92.2 %) draw three runs and 1,025 (7.8 %) keep 2.2's one label** — Timeline 363 = left 332 /
+  right 26 / a line of its own 5; Compare 662 = 252 / 263 / 147; **none inside its bar** (W, M).
+* **Start date beside / inside its bar 11,331 / 827; finish date 10,437 / 1,721** (W, M; decks and PDFs). The stages'
+  notes say 11,332 / 826 and 10,436 / 1,722: D1's first build, which is on no commit (*carried*).
+* **Oracle** over the 648 layouts: 0 faults, 719 advisories; `main` 0 / 708 (W, M).
+* **`DATE_AIR` = 0.0**, set in memory: the oracle names 2 slides (a date nearer another item's shape than its own
+  bar). With 2.0 it names none, at 15 more rows and one more row left off; no further slide falls to the emergency
+  size — the stages' "one more emergency slide" was D1's build (*carried*). **The name's air** alone costs 23 rows on
+  27 slides; the stages' "+25 rows on 28 slides" compared two builds (*carried*) (W).
+* **The switch off is `main`:** 648 layouts equal once the eleven `ADDED_2_4` names are removed (M; and the
+  repository's own two tests on the checkout, 2 passed); 3,240 exported files, five per slide, equal byte for byte (M
+  on `5038c56d`; again at the close-out on the checkout's sources). The comparison can fail: the switch ON differs on
+  613 slides and 3,065 files. *Carried:* the browser's DOM (432 slide-views, 200,440 elements, 0 differences), the
+  Excel export and the windowed slides.
+* **Ink inside a bar:** the exports' lowest ratio is 4.78 (white on `8C6D46`; 4,506 texts, none under 4.5) (M). Per
+  view, from the token sheets: LODESTAR Bright and print 4.85, Dark 7.11, Contrast 8.37, Console 7.07; POLARIS²
+  daylight 4.78, console 5.73, apollo 7.89, jarvis 5.17 (W). 2.2's white leaves 645 exported texts under 4.5.
+* **Layout time: about +14 % against `main`** (first layout +14.4 %, re-layout +13.6 %; about 46 ms against 41 ms a
+  slide here), approximate, within a few points (M). The stages' "+9.5 %, then +4 %" cannot be measured apart any
+  more (*carried*).
 
 ## Verified
 
@@ -63,22 +102,43 @@ hand-off, has not merged `main` @ `2fe49955` and adds no ADR or version of its o
 * **The stand-alone battery, on the frozen transfer commit `5038c56d`** (a detached worktree, while the checkout was
   being edited): `tests/reports` 1,677 passed, 2 failed; `tests/lodestar` 462 passed; `tests/web/test_onepager*.py`
   319 passed, 2 failed; `tests/guards` with the transaction-log and state-document guards 480 passed, 2 skipped —
-  2,938 passed, 4 failed, 2 skipped. The four failures are this container's, red on `main`'s `src` here and green in
-  `main`'s CI: `test_pdf_export.py`'s two pdfdetach tests (this image's `pdfdetach` refuses `-saveall` and quotes
-  names) and `test_onepager_caption_browser.py` `[3]` / `[40]` (the caption box 0.52 px over the last band).
+  2,938 passed, 4 failed, 2 skipped. The four failures are this container's, red on `main`'s `src` here too:
+  `test_pdf_export.py`'s two pdfdetach tests (this image's `pdfdetach` refuses `-saveall` and quotes names) and
+  `test_onepager_caption_browser.py` `[3]` / `[40]` (the caption box 0.52 px over the last band). CI is not "green on
+  all four": its browser job passes the caption pair (on `main` and on `a9ff8845`), and no CI job runs the pdfdetach
+  pair — poppler is not installed there, and the `test` and `floor` jobs skip it.
+* **CI on `a9ff8845`** (CI #2089, before the close-out's documents): `cui-guard`, the three Python 3.10 jobs and the
+  browser job succeeded; `floor` and `test (3.13)` failed on the same four tests (4 failed, 7,726 passed, 605 skipped,
+  104 xfailed) — DOC-014, the wheel's lockstep and the two state-document guards, all the close-out's own checks;
+  `test (3.11)` was cancelled by the next push.
+* **The clone's converter pin.** A depth-1 fetch of the pin `163d1942` into this clone made it a shallow boundary and
+  turned `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red here, three cases. Fixed
+  2026-12-04 00:15Z by deepening the fetch to depth 2 (3 failed → 3 passed). CI's own clone was never affected.
 @@GATE@@
 
 ## Deliberately NOT done, UNVERIFIED, next
 
 * NOT done (ADR-0555): the oracle's reading of the completion check (G21; timeline-056, identical on `main`);
   compare-058's line of its own (2.2's semantics); the attack's scratch checkers as gates; any new control; anything
-  of the native-`.mpp` unit or of the shelved 2.3 unit. @@NOTDONE-SRC@@
+  of the native-`.mpp` unit or of the shelved 2.3 unit. Wording left as it is in `src/` — eleven places, each read
+  again on 2026-12-04 and listed in ADR-0555's Consequences: two notes a reader sees on a windowed slide that still
+  say "label" (`reports/onepager.py:3209`, `reports/onepager_compare.py:1536-1537`) and the docstrings above them
+  (`:3102`, `:1394-1395`); six comments (`reports/onepager_links.py:267-268`, `web/static/onepager_links.js:5-6`,
+  `reports/onepager.py:2140-2141` and `:7-8`, `web/static/lodestar_tokens.css:1`, `reports/pptx.py:193`); one test
+  docstring (`tests/lodestar/test_lodestar_py310.py:7`). None changes what is drawn; an edit under `src/` makes the
+  wheel and the installers stale, so they go with the next change that rebuilds them.
 * UNVERIFIED: real PowerPoint, real Acrobat, real Calibri (every render here is LibreOffice 24.2, Chromium, and
   Carlito / IBM Plex / Helvetica metrics); Windows and macOS browsers; Python 3.10 on Windows and macOS (CI's
-  `lodestar-py310` job; Linux only here)@@UNVERIFIED-MORE@@.
+  `lodestar-py310` job; Linux only here); the two pdfdetach tests against a real poppler (no CI job installs it and
+  this image's wrapper refuses to save — true of `main` too); the switch off in a browser, the Excel export and the
+  windowed slides (the stages' findings, carried); the ink as a browser paints it (the per-view figures are computed
+  from the token sheets); the stages' mutation battery (not run again here); every figure of D1's first build; the
+  layout cost closer than "about +14 %".
 * Next: the operator merges #744 or not. Then #738 merges `main`, is retitled as the native-`.mpp` unit (LODESTAR
   2.5.0), drops every "format 3" reservation (ruling 9) and takes the bridge's R10 fix — its own hand-off is
-  `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch. ADR-0554's README sentence about driving slack on the
+  `docs/STATE/lodestar-2.4-build/NEXT-SESSION.md` on that branch, which at `4838ff34` still calls this close-out
+  unfinished and still prescribes the depth-1 fetch of the pin (fetch it at depth 2, as was done here, or into a
+  scratch repository, as the kickoff's twelfth section says). ADR-0554's README sentence about driving slack on the
   slide goes with 2.5.0. Then the campaign's queue, as the archived 2026-10-01 handoff and
   `docs/STATE/AUDIT-2026-09-23.md` hold it.
 

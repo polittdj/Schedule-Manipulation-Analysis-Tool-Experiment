@@ -89,10 +89,11 @@ are testimony.** This record says, figure by figure, what was re-derived on this
     of the tree (one by container, one by content) and a probe of the layout found the sentences, and each was
     corrected in the document's own voice: `lodestar/README.md` (the Timeline and Compare bullets, the paragraph
     "nothing is drawn over anything else", the links' sentence@@ADR-DOCS-README@@), `docs/USER-GUIDE.md` §12c (the same
-    sentences, and one saying what LODESTAR 2.4 is) and `docs/DESIGN-SYSTEM.md` §7c (the links' route and halo; rule
-    (2), an item's own dates, a bar's AT the bar; rule (3), the places a date run and a label may take; rule (4), the
-    data-date line; a paragraph for the inside-a-bar ink; the LODESTAR token sentence). The pages' own explainer
-    sentences already follow the switch (`web/onepager_common.py::dates_at_the_bar`) and were not touched.
+    sentences; and, in the LODESTAR section after it, one saying what LODESTAR 2.4 is) and `docs/DESIGN-SYSTEM.md`
+    §7c (the links' route and halo; rule (2), an item's own dates, a bar's AT the bar; rule (3), the places a date run
+    and a label may take; rule (4), the data-date line; a paragraph for the inside-a-bar ink; the LODESTAR token
+    sentence). The pages' own explainer sentences already follow the switch
+    (`web/onepager_common.py::dates_at_the_bar`) and were not touched.
 
 ## The split — what was brought over, and the proof that it is exactly the dates work
 
@@ -133,15 +134,183 @@ moved (QC-3); every assumption below was tested by a command, and each survived:
     and `[40]` — the caption's box stands 0.52 px over the last band (`495.978 > 496.5` fails). The test file is
     `main`'s, and run against `main`'s untouched `src` here the same two cases fail on the same two numbers.
 
-  `main`'s own CI is green on all four.
+  CI is not green on all four: it passes the caption pair, in its browser job only, and it runs the pdfdetach pair in
+  no job at all — the jobs' own lines are under Verification.
 
 ## Measured
 
-<!--PENDING:MEASURED-->
+All of it is over the seeded page-space population (`tests/reports/page_space_population.py`): 648 slides, 324
+Timeline and 324 Compare. Two instruments re-derived the stages' figures on this branch, each in scratch, and they
+agree wherever both produced a figure:
+
+* **M — the re-measurement** (2026-12-03 23:21Z to 2026-12-04 00:07Z). Scripts of its own against three trees: the
+  frozen transfer commit `5038c56d`, `main`'s untouched `src` in a second worktree, and a copy of the frozen `src`
+  with the one line `DATE_RUNS = True` made `False`. Every script asserted that the package it had imported sat
+  under the tree it was told to measure. It counted by the layout's flags and again by its geometry. "Second route"
+  below means counted once more from the exported decks and PDFs with no product import (zip, XML, content streams).
+* **W — the close-out's count on the checkout**: `pop.build` over the 648 cases with code of its own, the switch or
+  one constant changed in memory for a variant, the repository's oracle run on every layout. It was run twice, before
+  and after the container restart, with equal output. The checkout's `src` differs from `5038c56d` in one line (the
+  number, in `web/lodestar_shell.py`), and its 648 layouts digest to the frozen commit's (`c18662f6…5ef9`).
+
+**Carried** means read in the stages' notes on #738 and NOT re-derived on this branch. The stages built the layout
+twice: D1, a first build that is on no commit (the work reached #738 as one commit, `3262dfc4`, already D1c's), and
+D1c, the build that was brought over. Where a stage's figure and this branch's differ, the table gives both.
+
+| what it is | the stages' value | this branch's value | how re-derived, or carried |
+| --- | --- | --- | --- |
+| slides in the population | 648 = 324 Timeline + 324 Compare | 648 = 324 + 324 | W, M |
+| rows drawn by `main` (2.2's slide) | 16,813 | 16,813 (Timeline 7,708, Compare 9,105) | M on `main`'s `src`; W with the switch off; second route: as painted in `main`'s decks, 648 of 648 slides |
+| rows drawn by 2.4 | D1: 16,612 · D1c: 16,637 (7,649 / 8,988) | **16,637** (7,649 / 8,988) — 176 fewer than `main` | W, M; second route: as painted in the decks, 648 of 648 slides. D1's 16,612 is carried |
+| label size, median / mean | 8.72 / 9.03 → 9.14 / 9.22 pt | 8.7156 / 9.0253 → **9.1415 / 9.2178** pt | W, M; second route: the size written in the decks, 9.145 / 9.2178 (the exporter rounds to 0.01 pt) |
+| slides with rows left off / rows left off | 36 / 682 → 37 / 678 | 36 / 682 → **37 / 678** (Timeline 18 / 338, Compare 19 / 340) | W, M; second route: the decks' own notes and subtitle. The 678 are 675 schedule rows and 3 risks of one slide's register (682 = 679 + 3) |
+| slides at the 14-pt cap / below 5.0 pt / at the 3.4-pt emergency size | 195 / 126 / 64 → D1: 210 / 121 / 65 · D1c: 209 / 122 / 65 | 195 / 126 / 64 → **209 / 122 / 65** | W, M; second route: the sizes written in the decks. D1's three are carried |
+| bars | 13,183 | **13,183** (Timeline 6,447; Compare 6,736, of which 182 are a prior shape alone); `main` draws 13,179 | W, M |
+| bars drawn as three runs | 12,158 (92.2 %) | **12,158** (92.2 %; Timeline 6,084 = 94.4 %, Compare 6,074 = 90.2 %) | W, M; second route: 12,158 `Start date:` and 12,158 `Finish date:` texts in the decks, the same marks in the PDFs |
+| bars that keep 2.2's one label (the fallback) | 1,025 — Timeline 363 = left 332 / right 26 / a line of its own 5; Compare 662 = 252 / 263 / 147; inside 0 | **1,025** (7.8 %), the same split; **inside 0**, by the flag and by geometry; each of the 1,025 carries both dates | W, M |
+| start date beside / inside its bar | 11,332 / 826 (D1; D1c's notes do not give it again) | **11,331 / 827** | W, M; second route: decks and PDFs. The stage's pair is carried |
+| finish date beside / inside its bar | 10,436 / 1,722 (D1) | **10,437 / 1,721** | W, M; second route: decks and PDFs. The stage's pair is carried |
+| both dates inside the bar | 198 | 198 | W, M |
+| slides on which no bar draws a run | 613 of 648 slides change with the switch | 35 — 32 hold no bar; on 3 every bar keeps the one label | W, M |
+| oracle faults / advisories on the 648 layouts | 0 / 719 | **0 / 719**; `main` 0 / 708 | W and M, each with the repository's oracle called as its own test calls it; M a second time over the dumped layouts |
+| `DATE_AIR` 2.0 against 0.0 | on D1's build: 2 oracle faults on 2 of 648 slides without the air; the air costs 15 rows (Timeline 2, Compare 13) on 17 slides, one more emergency slide (64 → 65), one more row left off | on this tree: the same 2 faults without the air, 0 with; the air costs 15 rows net (16,622 → 16,637; Timeline 4, Compare 11; 18 slides move); **no** emergency slide (65 either way); one more slide below 5.0 pt (121 → 122); one more row left off (677 → 678) | W, the constant set to 0.0 in memory. The stage's figures are carried — they are D1's build's |
+| the name's air (`name_air`) against none | "+25 rows (Timeline 11, Compare 14) on 28 slides; the label smaller on 10" — D1's build against D1c's: two builds, not the air alone | the air alone: 23 rows net (16,614 → 16,637; Timeline 11, Compare 12) on 27 slides (24 up, 3 down); the label smaller on 9 slides, by 0.66 pt at most; one slide fewer at the cap (210 → 209), one more below 5.0 pt (121 → 122); 0 faults either way | W, the function made to return 0.0 in memory. The stage's comparison is carried |
+| lowest contrast of a text inside a bar, exports | 4.78 (white on `8C6D46`); black on `C55A11` 4.84, on `B8860B` 6.45, on `1F8A8A` 5.06 | **4.7825**; 4.8446 / 6.4529 / 5.0606; 4,506 texts inside a bar, on all ten hues, none under 4.5 | M: WCAG 2 arithmetic of its own (the product's function never called) over the layouts, then the decks' XML, then the PDFs' content streams |
+| lowest contrast per view, the pages' tokens | LODESTAR Bright 4.85, print 4.85, Dark 7.07 in one note and 7.11 in another, Contrast 8.37, Console 7.07; POLARIS² daylight 4.78, console 5.73, apollo 7.89, jarvis 5.17 | Bright **4.8526**, print 4.8526, Dark **7.1055**, Contrast 8.3712, Console 7.0733; daylight **4.7825**, console 5.7273, apollo 7.8907, jarvis 5.1667 | W: the two token sheets read through the helpers of `tests/web/test_onepager_bar_ink.py`, 70 hue-and-view pairs, each ratio computed a second time by arithmetic of its own (equal on all 70) |
+| layout time against `main` | +9.5 % on D1's build (34.46 → 37.74 s for 648 layouts), then "+4 %" for the name's air on 120 slides — composed, about +13.9 % | **about +14 %** (first layout +14.4 %, re-layout +13.6 %) | M, approximate — see "The layout cost". The stages' two steps are carried |
+
+**The switch off is `main` — what was compared.**
+
+* *Layouts.* M: the 648 layouts of the switch-off copy against `main`'s, as canonical JSON with the eleven names of
+  `ADDED_2_4` removed — 648 equal, 0 differ. With nothing removed, the only keys one side holds and the other does not
+  are those eleven, each at its own level and each at its draw-nothing default. The comparison can fail: the switch ON
+  differs on 613 slides and equals on 35, exactly the 35 that draw no run; leaving `date_runs` or `start_w` in the
+  comparison differs on 648 of 648; one float moved by one unit in the last place differs on exactly 1. On the
+  checkout, at the close-out, the repository's own two tests (`tests/reports/test_onepager_date_runs.py`
+  `::test_switch_off_is_the_pinned_2_2_population` and `::test_switch_off_is_the_pristine_checkout`, with
+  `LODESTAR_PRISTINE_SRC` naming `main`'s `src`): 2 passed. The digest the first one pins, `e20e78d6…1681`, is what
+  `main`'s own code produces in a process of its own (M, and again at the close-out).
+* *Exports.* Every slide exported five ways by each tree — the deck with its record, the PDF with its payload, the
+  deck with its record under POLARIS²'s generator name, the bare deck, the bare PDF — and the 3,240 files compared
+  byte for byte: 0 differ (M, on `5038c56d`, where the number was still 2.2.2; and again at the close-out on a
+  scratch copy of the checkout's `src`, number 2.4.0, with the one switch line off — the two collections are
+  48,916,063 bytes with one sha-256, `8e891d91…3d3c`, in both runs). The comparison can fail: the switch ON differs
+  on 3,065 files, 613 slides × 5 (M); one byte flipped in memory names exactly that file (both runs).
+* *Carried, not re-derived on this branch:* the browser's DOM (the stages: 432 slide-views — 48 slides in 9 views —
+  200,440 elements, 0 differences; the re-check's own 37 slides, 98,145 + 67,640 elements, none); the Excel export
+  (648 of 648 equal; the switch ON differs on 15); the windowed slides (622 slides: no one label inside a bar, lowest
+  ink 4.78). No browser comparison of the two trees was run here.
+
+**`DATE_AIR` = 0.0** (W; the constant's only readers are in `reports/onepager.py`). The oracle then names two slides,
+both `date_run_nearer_other_shape`: on timeline-095-dense the finish date of item 62 stands 4.7 pt from another
+item's diamond and 5.0 pt from its own bar; on compare-300-long-lanes+dense+long-tasks+renames the start date of item
+46 stands 4.2 pt from another item's prior bar and 5.0 pt from its own. They are the two slides the stage named. With
+the air the oracle names none. "One more emergency slide" was true of D1's build and is not true of this tree.
+
+**The oracle's own controls** (M). Five breaks, each made in memory on a copy of one slide whose unbroken layout was
+judged fault-free first, each named by the oracle: an outside start run moved 3 pt off its bar
+(`date_run_not_beside_bar`); a fallback label robbed of its dates (`dates_not_once`); a row dropped and not listed
+as left off (`item_missing`); one of `main`'s labels robbed of its dates (`dates_not_once`); an item moved onto
+another's row (`text_on_text`, `date_run_on_text`, `label_on_glyph`, `label_not_by_own_shape`). Five sampled breaks
+show that the oracle is not inert on these layouts; they do not show that it catches every class of fault. The
+stages' mutation battery — 12 of 13 layout mutants red by name, the 13th an equivalent mutant pinned by a new test,
+every sheet and painter mutant named — is carried; it was not run again here.
+
+**The ink minimums** are the table's two rows. Their controls: white on every hue, which is what `main` and the
+switch-off exports paint, leaves 645 texts under 4.5:1 (white on `B8860B` 3.2543 × 214, on `1F8A8A` 4.1497 × 178, on
+`C55A11` 4.3347 × 253), and white inside LODESTAR Bright's bars is named on all six of its hues (lowest 2.7635). Not
+measured: the ink a browser actually paints on this branch (the tokens were computed, not the pixels), and a hollow
+prior bar, which holds no text inside it anywhere in this population (0 of 182).
+
+**The layout cost** (M; approximate). Only the page's own layout call was timed, on all 648 slides, the two trees in
+three interleaved rounds, one process at a time: the first layout of a slide is +14.4 % against `main` (rounds
++11.9 … +15.7 %), a re-layout +13.6 % (+13.4 … +13.7 %) — Timeline +17.7 %, Compare +11.2 % — and 2.4 is slower on
+566 of the 648 slides. Best time per slide, summed: 26.34 s → 30.10 s, about 41 ms → 46 ms a slide on this machine.
+Two processes of the SAME tree differed by up to 4.6 % within a round, so the figure carries a few points of noise;
+a known 5.0 ms burned inside every call read back as 4.84 ms (120-slide runs). The stages' +9.5 % and "+4 %" are two
+steps, the first measured on a build that is on no commit: they cannot be measured apart any more, and composed
+(+13.9 %) they agree with this reading. The timing was not run again at the close-out.
 
 ## Verification
 
-<!--PENDING:VERIFICATION-->
+* **The split.** The proof above was run again at the close-out, each count beside a control. `git diff --name-only
+  639840f 3262dfc` gives 38 names, the 37 and the archive (7,360 insertions, 256 deletions). Of the 37, none changed
+  on #738 between `3262dfc` and its head `4838ff34` (24 other files did), none changed on `main` between `78685917`
+  and `2fe49955` (61 others did), and none differs between `639840f` and `main` (69 others do). The patch over the 37
+  hashes to `b8bef34e…1433b6` on #738 and on this branch; with one file left out of the list it hashes otherwise. No
+  stage-A name stands in the 37 (23 files under #738's `src/` carry one). The close-out's own commits change none of
+  the 37 (`git diff --name-only 5038c56d b09bcf17`: 14 files, none of them).
+* **Red first.** The dates' non-browser test modules against `main`'s untouched `src`: 228 failed, 482 passed, 4
+  errors in 105.61 s — the run's own last line. LODESTAR's two version pins failed on 2.2.2 before the number moved
+  and passed after (67 passed with the archive rebuilt): the lead's record, not run again at the close-out.
+* **The stand-alone battery** (the table above; finished 2026-12-03 23:01Z): 2,938 passed, 4 failed, 2 skipped on the
+  frozen commit `5038c56d`. The four failures are this container's:
+  * the pdfdetach pair — `/usr/local/bin/pdfdetach` in this image is a 1,740-byte shell wrapper that lists and
+    refuses to save. Both tests fail on the same two lines against `main`'s untouched `src` (the red control's log),
+    and the transfer's four hunks in `tests/reports/test_pdf_export.py` touch neither test;
+  * the caption pair — `495.978 > 496.5` fails by 0.52 px, with the same two numbers on `main`'s `src` here, and the
+    test file is `main`'s.
+
+  What CI says about the four, read in the jobs' own logs: the `test` and `floor` jobs install neither poppler nor a
+  browser, so they SKIP the three tests that call pdfdetach ("poppler's pdfdetach is not on PATH") and the caption
+  module ("playwright not installed"). The caption module runs in the `browser (measured-box proof)` job alone, where
+  a skip fails the job, and it passed there on `main` (CI #2088: 770 passed, 2 xfailed) and on this branch's
+  `a9ff8845` (804 passed, 2 xfailed). No CI job runs the pdfdetach pair: about those two tests CI is silent, on
+  `main` as on this branch (see UNVERIFIED).
+* **CI on `a9ff8845`** (run 47221944111, CI #2089 — the transfer and the number, before the close-out's documents):
+  `cui-guard` success; LODESTAR on Python 3.10 on ubuntu, macos and windows success; `browser (measured-box proof)`
+  success (job 144666195297); `floor` failed (job 144666194780) and `test (3.13)` failed (job 144666195260: 4 failed,
+  7,726 passed, 605 skipped, 104 xfailed in 59:56) on the same four tests —
+  `tests/audit/test_audit_20260923_doc.py::test_a0923_doc_014_next_session_prompt_version_and_pointers_are_the_trees`,
+  `tests/installer/test_installers.py::test_embedded_wheel_is_in_lockstep_with_the_source_tree`,
+  `tests/test_state_docs.py::test_handoff_references_latest_adr` and `::test_session_log_references_latest_adr`;
+  `test (3.11)` was cancelled by the next push. All four are the close-out's own checks — an ADR on disk that the
+  state documents and the kickoff did not name yet, and a wheel not rebuilt yet. None is a test of the feature.
+* **CI on the snapshot `b09bcf17`** (run 47231715250, CI #2091) could not be green, because the wheel and the
+  installers are rebuilt last: its `floor` job (144700361706) failed on four embedded-wheel checks of
+  `tests/installer/test_installers.py` and on nothing else (4 failed, 7,726 passed, 605 skipped, 104 xfailed in
+  30:58), and the two state-document guards and DOC-014 passed there. `cui-guard`, the three Python 3.10 jobs and
+  the browser job (144700361967) succeeded; the two `test` jobs were still running when this was read (2026-12-04
+  00:54Z).
+* **The converter pin.** The pre-flight for the installers ran `git fetch --depth 1 origin
+  163d1942030851cae63bbf6cb50e8ed37795bb5a` in the clone. That made the pin itself a shallow boundary there, and
+  `tests/installer/test_installers.py::test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` went red
+  in this clone, three cases (found 2026-12-03 23:00Z). Fixed 2026-12-04 00:15Z by deepening that fetch to depth 2:
+  the boundary moved to the pin's parent `66d98c33`, the pin measurably touches `tools/mpxj` (2 files, 10 insertions,
+  1 deletion), its `tools/mpxj` tree `ce261eff` is HEAD's, and the test went from 3 failed to 3 passed (read again at
+  the close-out: 3 passed).
+
+@@ADR-GATE@@
+
+## What fell (QC-3)
+
+Which assumptions were tested, which survived and which were replaced:
+
+* **Survived — the split's assumptions** (the 37 files, their blobs, one patch hash, no stage-A name, the archive's
+  member list), each tested by a command before the first file moved and again at the close-out.
+* **Survived — the stages' figures for D1c's build**: rows, label size, rows left off, the three size counts, bars,
+  three runs, the fallback's split with none inside a bar, the oracle's 0 / 719, the exports' ink minimums. Two
+  instruments reproduced each of them here.
+* **Replaced — four of the stages' figures**, which described D1's first build and not the tree that was brought
+  over: the start date beside / inside its bar (11,332 / 826; here 11,331 / 827); the finish date (10,436 / 1,722;
+  here 10,437 / 1,721); `DATE_AIR`'s "one more emergency slide" (none here: 65 either way); the name's air as "+25
+  rows on 28 slides" (the air alone: 23 rows net on 27 slides). LODESTAR Dark's lowest ink, 7.07 in one stage note
+  and 7.11 in another, is 7.11 by the sheet.
+* **Replaced — "+9.5 %, then +4 % more"** as two measured steps: only their sum can be measured now, about +14 %.
+* **Fell — the prediction of three red tests in CI on `a9ff8845`** (the two state-document guards and the wheel's
+  lockstep). CI showed four. The fourth, DOC-014 — the kickoff's closing line "Highest ADR … Version …" — was
+  found by the close-out's first writer at 2026-12-03 22:57Z, before CI reported it at 23:24Z.
+* **Fell — "`main`'s CI is green on all four container-only failures."** The jobs' logs show the caption pair green
+  in the browser job only, and the pdfdetach pair run by no job.
+* **Fell — a writer that waits.** The close-out's first writer was built to wait, polling for up to an hour, for the
+  re-measurement and for a compatibility probe. A container restart at about 2026-12-04 00:08Z ended all three: the
+  writer was in its fourth task of six, the re-measurement had written its notes but never reported, and the probe
+  left nothing. The plan was replaced: no agent waits for another, the order of work lives in the orchestration
+  script, and work is handed over by file. This record was finished from the running notes the writer and the
+  re-measurement had kept on disk.
+* **Fell — the installers' pre-flight**, a depth-1 fetch of the converter pin into the clone (Verification);
+  replaced by a depth-2 fetch.
+* **Could not be tested:** the figures of D1's first build (UNVERIFIED).
 
 ## Deliberately NOT done
 
@@ -166,7 +335,22 @@ moved (QC-3); every assumption below was tested by a command, and each survived:
   IBM Plex / Helvetica metrics. The name's air is computed over the two faces the layout sizes for.
 * **Windows and macOS browsers**, and any Chromium but this container's.
 * **Python 3.10 on Windows and macOS** is CI's `lodestar-py310` job; here it ran on Linux only.
-* <!--PENDING:UNVERIFIED-->
+* **The pdfdetach pair, on any tree.** No run of this branch, here or in CI, executed
+  `test_pdfdetach_lists_the_attachment_and_saves_the_same_bytes` and
+  `test_the_reader_agrees_with_pdfdetach_on_the_hand_built_variants` against a real poppler: this image's wrapper
+  refuses to save, and no CI job installs poppler. The same holds for `main`. One run of
+  `tests/reports/test_pdf_export.py` on a machine with poppler's own `pdfdetach` would settle it.
+* **The switch off, in a browser.** That a page painted with the switch off is 2.2's DOM is the stages' finding
+  (Measured, "Carried"); their instruments are gone and no browser comparison of the two trees was run on this
+  branch. The same goes for the Excel export's equality and for the windowed slides.
+* **The ink as a browser paints it.** The per-view minimums are computed from the two token sheets, not read off a
+  rendered page. A hollow prior bar holds no text inside it in the population, so its case is not measured at all.
+* **The stages' mutation battery** (12 of 13 layout mutants red by name, every sheet and painter mutant named) was not
+  run again here; the oracle's five controls under Measured are a sample, not that battery.
+* **The figures of D1's first build** (rows 16,612; 210 / 121 / 65; start 11,332 / 826; finish 10,436 / 1,722; the
+  air's "one more emergency slide"; "+25 rows on 28 slides"; +9.5 %) cannot be re-derived: that build is on no commit.
+* **The layout cost** was measured once, on a machine shared with other work, and reads within a few points; it was
+  not measured in a browser session or on a real schedule.
 
 ## Consequences
 
@@ -174,7 +358,33 @@ moved (QC-3); every assumption below was tested by a command, and each survived:
   differently from one long one. The operator saw the capacity figure before the painters were built.
 * About 8 % of bars on the seeded population keep 2.2's label. On a real schedule the share depends on how many
   bars are short and crowded; it is the population's figure, not a promise.
-* <!--PENDING:CONSEQUENCES-->
+* **A slide takes about 14 % longer to lay out than 2.2's** (Measured, approximate): about 46 ms against 41 ms a
+  slide on this machine, more on the Timeline (+17.7 %) than on Compare (+11.2 %). The switch-off path was not timed
+  on its own.
+* **Wording left as it is in `src/`.** Eleven places still speak 2.2's language, ten of them under `src/`. None
+  changes what is drawn, and no test pins the words quoted here (one finds the Compare note by its opening words). An
+  edit under `src/` makes the wheel and the nine installers stale (and the archive, for a file it carries), and the
+  two notes are part of the layout, so a new wording has to follow the switch. They go with the next change that
+  rebuilds those artefacts:
+  * two notes a reader sees on a windowed slide — `reports/onepager.py:3209` ("each label keeps its true finish
+    date") and `reports/onepager_compare.py:1536-1537` ("every label and move keeps its true dates"); on 2.4 the true
+    date may stand in a run of its own, not in the label. The docstrings above them say the same (`onepager.py:3102`,
+    `onepager_compare.py:1394-1395`);
+  * six comments or docstrings — `reports/onepager_links.py:267-268` (an obstacle's names are "its label, and a NEW
+    / REMOVED / DUPLICATE NAME tag": silent on a bar's two date runs, which both layouts pass among the names);
+    `web/static/onepager_links.js:5-6` ("bars, diamonds, ghosts, tags and their haloed labels");
+    `reports/onepager.py:2140-2141` (an inside label is "white on the bar's colour": now the best of three inks);
+    `reports/onepager.py:7-8` ("labelled with its name and its dates"); `web/static/lodestar_tokens.css:1` ("copied
+    VERBATIM" from the design handoff: 2.4 added `--ink-darkest` and `--viz-1-contrast` … `--viz-6-contrast`);
+    `reports/pptx.py:193` (white on `C55A11` "gives 4.34": the ratio is 4.3347, which rounds to 4.33);
+  * one under `tests/` — `tests/lodestar/test_lodestar_py310.py:7` dates a finding to "LODESTAR 2.4, pull request
+    738"; the release it names is now this pull request's.
+* **What LODESTAR 2.5.0 inherits on #738.** The 37 files as the same blobs; the oracle's other reading of the
+  completion check (Deliberately NOT done); the wording above; a layout that already costs about 14 % more than
+  2.2's, before anything of the `.mpp` unit is drawn on the slide; and the stages' notes, which stay the only source
+  of every figure this record marks carried. Its own hand-off (`docs/STATE/lodestar-2.4-build/NEXT-SESSION.md`, head
+  `4838ff34`) still describes this close-out as unfinished and still prescribes the depth-1 fetch of the converter
+  pin that Verification records as a trap; both are #738's to correct when it merges `main`.
 * **#738 next:** it merges `main` once this lands (no conflict is expected in the 37 files — they are the same
   blobs), is retitled as the native-`.mpp` unit, LODESTAR 2.5.0, and drops every "format 3" reservation (ruling 9).
   ADR-0554's Consequences left one sentence for LODESTAR's README to "#738, which owns LODESTAR 2.4": it describes
