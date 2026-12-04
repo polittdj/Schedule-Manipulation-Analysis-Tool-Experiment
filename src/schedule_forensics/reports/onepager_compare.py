@@ -122,6 +122,7 @@ from schedule_forensics.reports.onepager import (
     diamond_reserve,
     fit_header,
     header_boxes,
+    item_done,
     keyed,
     label_box,
     label_drop,
@@ -154,6 +155,7 @@ from schedule_forensics.reports.onepager import (
     twin_name_key,
     uid_key,
     usable_uids,
+    when_drawn,
     window_text,
     wrap_lines,
     year_labels,
@@ -330,12 +332,14 @@ class CompareDoc:
         return status_label([self.prior_status_column, self.current_status_column])
 
 
-def _status(start_delta: int, finish_delta: int) -> str:
+def _status(start_delta: int | None, finish_delta: int) -> str:
+    """``start_delta`` ``None``: the row has no start to move — a file-marked milestone on
+    either side is its finish (CONTRACT G42) — so it is never START_MOVED."""
     if finish_delta > 0:
         return SLIPPED
     if finish_delta < 0:
         return PULLED_IN
-    return START_MOVED if start_delta != 0 else UNCHANGED
+    return START_MOVED if start_delta else UNCHANGED
 
 
 def _summary(lane: str, rows: list[CompareRow]) -> LaneSummary:
@@ -682,7 +686,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             None,
             it.milestone,
             None,
-            it.complete,
+            item_done(it),
             it.key,
             it.uid,
         )
@@ -702,7 +706,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             None,
             it.milestone,
             None,
-            it.complete,
+            item_done(it),
             None,
             "",
             it.uid,
@@ -714,8 +718,12 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         if pri is None:
             rows.append(from_current(cur, unpaired[id(cur)]))
             continue
-        start_delta = (cur.start - pri.start).days
+        # a task the file marks Milestone, on EITHER side, is its finish: the row has no start
+        # delta — finish only, missing in every table (CONTRACT G42)
+        marked = "milestone" in (pri.shape, cur.shape)
+        start_delta = None if marked else (cur.start - pri.start).days
         finish_delta = (cur.finish - pri.finish).days
+        pri_done, cur_done = item_done(pri), item_done(cur)
         same_task = id(cur) in by_id
         was_name = pri.name if same_task and pri.name != cur.name else ""
         was_lane = pri.lane if same_task and lane_key(pri.lane) != lane_key(cur.lane) else ""
@@ -734,8 +742,8 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 cur.row,
                 pri.milestone,
                 cur.milestone,
-                pri.complete,
-                cur.complete,
+                pri_done,
+                cur_done,
                 cur.key,
                 cur.uid,
                 was_name,
@@ -779,10 +787,10 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 f"in the current — compared on its finish ({finish_delta:+d} calendar days)"
             )
         where = f"row {cur.row} ({cur.lane} · {cur.name}): marked complete in the prior list"
-        if pri.complete and cur.complete is False:
+        if pri_done and cur_done is False:
             flags.append(f"{where}, not complete in the current")
-        if pri.complete and (start_delta or finish_delta):
-            what, days = ("finish", finish_delta) if finish_delta else ("start", start_delta)
+        if pri_done and (start_delta or finish_delta):
+            what, days = ("finish", finish_delta) if finish_delta else ("start", start_delta or 0)
             flags.append(f"{where}, yet its {what} moved {delta_text(days)} in the current")
     for pri in prior_items:
         if id(pri) in unpaired:
@@ -859,7 +867,8 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         tuple(notes),
         tuple(flags),
         sheet_notes,
-        prior.completion or current.completion,
+        # whether either list carries a completion: a status column, or a schedule's percent
+        any(item_done(it) is not None for doc in (prior, current) for it in doc.items),
         prior.status_column,
         current.status_column,
         len(by_id),
@@ -867,9 +876,14 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
 
 
 def _row_spans(r: CompareRow) -> list[tuple[dt.date, dt.date]]:
+    """Each side's dates as the layout reads them — a milestone is its finish
+    (:func:`~.onepager.when_drawn`): the prior's, then the current's."""
     return [
-        (a, b)
-        for a, b in ((r.prior_start, r.prior_finish), (r.current_start, r.current_finish))
+        when_drawn(a, b, ms)
+        for a, b, ms in (
+            (r.prior_start, r.prior_finish, r.prior_milestone),
+            (r.current_start, r.current_finish, r.current_milestone),
+        )
         if a is not None and b is not None
     ]
 
@@ -1283,10 +1297,13 @@ def _next_month(d: dt.date) -> dt.date:
 
 def _shown_dates(r: CompareRow) -> tuple[dt.date | None, dt.date | None]:
     """``(start, finish)`` as a row's label states them: the CURRENT dates — the PRIOR ones for
-    a row with no current side (REMOVED, a duplicate name's prior copy)."""
-    start, finish = r.current_start, r.current_finish
+    a row with no current side (REMOVED, a duplicate name's prior copy) — a milestone's being
+    its finish alone (:func:`~.onepager.when_drawn`)."""
+    start, finish, milestone = r.current_start, r.current_finish, r.current_milestone
     if finish is None:
-        start, finish = r.prior_start, r.prior_finish
+        start, finish, milestone = r.prior_start, r.prior_finish, r.prior_milestone
+    if start is not None and finish is not None:
+        start, finish = when_drawn(start, finish, milestone)
     return start or finish, finish
 
 
@@ -1316,14 +1333,16 @@ def _label_for(r: CompareRow) -> tuple[str, str, str]:
 
 
 def _row_when(r: CompareRow) -> str:
-    """``prior 3/1/27 to 4/1/27, current 4/15/27`` — the dates a row carries, by side."""
+    """``prior 3/1/27 to 4/1/27, current 4/15/27`` — the dates a row carries, by side (a
+    milestone's its finish: :func:`~.onepager.when_drawn`)."""
     parts = []
-    for side, a, b in (
-        ("prior", r.prior_start, r.prior_finish),
-        ("current", r.current_start, r.current_finish),
+    for side, a, b, ms in (
+        ("prior", r.prior_start, r.prior_finish, r.prior_milestone),
+        ("current", r.current_start, r.current_finish, r.current_milestone),
     ):
         if a is not None and b is not None:
-            parts.append(f"{side} {mdy(b) if a == b else f'{mdy(a)} to {mdy(b)}'}")
+            s, f = when_drawn(a, b, ms)
+            parts.append(f"{side} {mdy(f) if s == f else f'{mdy(s)} to {mdy(f)}'}")
     return ", ".join(parts)
 
 
@@ -1415,14 +1434,10 @@ def build_compare_layout(
     all_risks = list(risks)
     total = len(all_rows) + len(all_risks)
     impacts = {f"risk:{k}": v for k, v in (risk_impacts or {}).items()}
-    # the timescale is the WHOLE comparison's (a row left off at capacity moves no other)
+    # the timescale is the WHOLE comparison's (a row left off at capacity moves no other) — over
+    # each side's dates as drawn: a milestone is its finish (:func:`_row_spans`)
     dates = [
-        *(
-            d
-            for r in all_rows
-            for d in (r.prior_start, r.prior_finish, r.current_start, r.current_finish)
-            if d is not None
-        ),
+        *(d for r in all_rows for span in _row_spans(r) for d in span),
         *(r.date for r in all_risks),
     ]
     lo, hi = min(dates), max(dates)
@@ -1433,9 +1448,10 @@ def build_compare_layout(
 
     def sort_key(r: CompareRow) -> tuple[dt.date, dt.date, int, int]:
         # the tiebreak is sheet-aware: a current row's number and a prior-only row's number come
-        # from different sheets and are never compared with each other
-        s = r.current_start or r.prior_start or t0
-        f = r.current_finish or r.prior_finish or t0
+        # from different sheets and are never compared with each other. A row sorts by the side
+        # it is labelled by, as drawn — a milestone by its finish (:func:`_shown_dates`)
+        shown_start, shown_finish = _shown_dates(r)
+        s, f = shown_start or t0, shown_finish or t0
         if r.current_row is not None:
             return (s, f, 0, r.current_row)
         return (s, f, 1, r.prior_row or 0)
@@ -1446,8 +1462,10 @@ def build_compare_layout(
     def shape(
         start: dt.date, finish: dt.date, milestone: bool | None, x0: float
     ) -> tuple[float, float] | None:
-        """One side's shape in x: a milestone ``(x, x)``, a bar at least 3 pt wide — with a
-        window, cut at its edges, and ``None`` when that side lies wholly outside it."""
+        """One side's shape in x: a milestone ``(x, x)`` at its FINISH (whatever its stored
+        start: :func:`~.onepager.when_drawn`), a bar at least 3 pt wide — with a window, cut at
+        its edges, and ``None`` when that side lies wholly outside it."""
+        start, finish = when_drawn(start, finish, milestone)
         xs, xe = x_of(start, x0), x_of(finish, x0)
         if milestone:
             if window is not None and not overlaps(start, finish, window):
@@ -1974,9 +1992,9 @@ def build_compare_layout(
 
 def row_label(r: CompareRow) -> str:
     """``swimlane · item (current dates)`` — how a logic link names a compared row."""
-    s, f = r.current_start, r.current_finish
-    if s is None or f is None:
+    if r.current_start is None or r.current_finish is None:
         return f"{r.lane} · {r.name}"
+    s, f = when_drawn(r.current_start, r.current_finish, r.current_milestone)
     return f"{r.lane} · {r.name} ({mdy(f) if s == f else f'{mdy(s)} to {mdy(f)}'})"
 
 
@@ -2046,7 +2064,9 @@ def _compare_logic(
             and row.current_start is not None
             and row.current_finish is not None
         ):
-            anchors[p.key] = Anchor(cur[0], cur[1], p.y, row.current_start, row.current_finish)
+            # the dates its current shape is DRAWN at decide whether a link's end is on the slide
+            drawn = when_drawn(row.current_start, row.current_finish, row.current_milestone)
+            anchors[p.key] = Anchor(cur[0], cur[1], p.y, *drawn)
     grid = Grid(row_h, tuple(obstacles), limit, window)
     missing = dict(absent or {})
     for r in rows:

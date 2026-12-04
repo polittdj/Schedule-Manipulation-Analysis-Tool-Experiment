@@ -80,6 +80,7 @@ from schedule_forensics.reports.onepager import (
     Layout,
     LegendEntry,
     Placed,
+    record_complete,
     wrap_lines,
 )
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
@@ -1422,9 +1423,10 @@ def render_onepager_pptx(
             name=p.name,
             start=p.start,
             finish=p.finish,
-            # the list's status column, when it has one; ``None`` says the sheet had none —
-            # not "not complete" (the parser's own distinction); a risk has no such column
-            complete=p.done if lay.status_label and p.kind != "risk" else None,
+            # the check the layout drew, where the slide carries completion — a status column
+            # or a schedule's percent; ``None`` says the list has none — not "not complete" (the
+            # parser's own distinction); a risk has no such column
+            complete=record_complete(p.done, p.kind, lay.status_label, lay.legend),
             key=p.key,
             kind=p.kind,
             prob=p.prob,
@@ -1735,7 +1737,7 @@ def render_onepager_compare_pptx(
                 name=p.name,
                 start=p.current_start,
                 finish=p.current_finish,
-                complete=p.done if lay.status_label and p.kind != "risk" else None,
+                complete=record_complete(p.done, p.kind, lay.status_label, lay.legend),
                 key=p.key,
                 kind=p.kind,
                 prob=p.prob,

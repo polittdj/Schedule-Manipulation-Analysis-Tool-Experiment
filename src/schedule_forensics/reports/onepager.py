@@ -3006,9 +3006,10 @@ def window_items(
     items: list[OnePagerItem] | tuple[OnePagerItem, ...], window: Window
 ) -> tuple[list[OnePagerItem], list[OnePagerItem]]:
     """``(kept, omitted)``: an item touching the window stays (a straddler is cut when drawn);
-    only an item WHOLLY outside it is omitted — and the caller names every one of those."""
-    kept = [i for i in items if overlaps(i.start, i.finish, window)]
-    omitted = [i for i in items if not overlaps(i.start, i.finish, window)]
+    only an item WHOLLY outside it is omitted — and the caller names every one of those. A
+    milestone is its finish (:func:`drawn_dates`)."""
+    kept = [i for i in items if overlaps(*drawn_dates(i), window)]
+    omitted = [i for i in items if not overlaps(*drawn_dates(i), window)]
     return kept, omitted
 
 
@@ -3018,6 +3019,45 @@ def window_text(window: Window) -> str:
 
 def item_when(it: OnePagerItem) -> str:
     return mdy(it.finish) if it.milestone else f"{mdy(it.start)} to {mdy(it.finish)}"
+
+
+def when_drawn(start: dt.date, finish: dt.date, milestone: bool | None) -> tuple[dt.date, dt.date]:
+    """``(start, finish)`` as the LAYOUT reads an item, on both slides — where it stands, sorts
+    and packs, the dates its label states, whether a date window holds it, the date its status
+    is judged on: a MILESTONE is its FINISH, ``(finish, finish)``. A task the schedule marks
+    Milestone stands at its finish whatever its stored start — a Summary too (CONTRACT G28,
+    G42; the operator's ruling 7); an Excel list's milestone is a one-day row, its two dates
+    one. Anything else is its two dates — a one-day TASK too: a bar at the 3-pt minimum (G41).
+    The ITEM keeps its stored dates: every table, :class:`Placed`'s ``start`` / ``finish`` and
+    a deck's alt text state them (G28)."""
+    return (finish, finish) if milestone else (start, finish)
+
+
+def drawn_dates(it: OnePagerItem) -> tuple[dt.date, dt.date]:
+    """One item's :func:`when_drawn`."""
+    return when_drawn(it.start, it.finish, it.milestone)
+
+
+def item_done(it: OnePagerItem) -> bool | None:
+    """Whether ``it`` is complete — the ONE answer the slide's check, the legend's entry for it
+    and a deck's alt text all give, on both slides (CONTRACT G8, G29): a schedule's task by its
+    stored % complete, complete at 100 % (its ``complete`` is ``None``: a schedule has no status
+    column); every other item — every Excel list's — by its status column, ``complete`` as the
+    parser read it (``None``: the list has none)."""
+    return it.percent >= 100 if it.percent is not None else it.complete
+
+
+def record_complete(
+    done: bool, kind: str, status_label: str, legend: Sequence[LegendEntry]
+) -> bool | None:
+    """What a deck's alt text records of a placed item's completion: the layout's own answer —
+    ``done``, the check it draws (:func:`item_done`) — wherever the slide carries completion at
+    all: the list has a status column (``status_label``), or the legend explains the check (a
+    schedule's percent: its document has no status column). ``None`` elsewhere — "the list says
+    nothing", not "not complete" — and for a risk, which has no such column."""
+    if kind == "risk":
+        return None
+    return done if status_label or any(e.kind == "done" for e in legend) else None
 
 
 def timescale(
@@ -3232,7 +3272,7 @@ def build_layout(
     all_items = keyed(items)
     all_risks = list(risks)
     if window is not None:
-        outside = [i for i in all_items if not overlaps(i.start, i.finish, window)]
+        outside = [i for i in all_items if not overlaps(*drawn_dates(i), window)]
         if outside:
             raise ValueError(f"{len(outside)} item(s) lie wholly outside the window")
         if any(not window[0] <= r.date <= window[1] for r in all_risks):
@@ -3240,8 +3280,9 @@ def build_layout(
     impacts = dict(risk_impacts or {})
     total = len(all_items) + len(all_risks)
     # the timescale is the WHOLE list's (a row left off at capacity does not move the others):
-    # whole months, and today when it is anywhere near the data — or the operator's window
-    lo = min([*(i.start for i in all_items), *(r.date for r in all_risks)])
+    # whole months, and today when it is anywhere near the data — or the operator's window (a
+    # milestone is its finish: :func:`drawn_dates`)
+    lo = min([*(drawn_dates(i)[0] for i in all_items), *(r.date for r in all_risks)])
     hi = max([*(i.finish for i in all_items), *(r.date for r in all_risks)])
     t0, t1, today_note = plot_window(lo, hi, today, window)
     days = (t1 - t0).days
@@ -3290,7 +3331,7 @@ def build_layout(
                     "(same name, different spacing or case)"
                 )
         if risks_in and shown:
-            lo_i, hi_i = min(i.start for i in shown), max(i.finish for i in shown)
+            lo_i, hi_i = min(drawn_dates(i)[0] for i in shown), max(i.finish for i in shown)
             far = [r for r in risks_in if r.date < lo_i or r.date > hi_i]
             if far and window is None:
                 notes.append(
@@ -3299,7 +3340,7 @@ def build_layout(
                     + "; ".join(f"{r.name} ({mdy(r.date)})" for r in far)
                 )
         if window is not None:
-            cut = [i for i in seq if i.start < window[0] or i.finish > window[1]]
+            cut = [i for i in seq if drawn_dates(i)[0] < window[0] or i.finish > window[1]]
             if cut:
                 notes.append(
                     f"{len(cut)} item(s) run past the date window's edge and are drawn cut at "
@@ -3317,7 +3358,7 @@ def build_layout(
             ("milestone", "Milestone (date)", -1),
             *(
                 [("done", complete_legend(status_label([status_column])), -1)]
-                if any(i.complete is not None for i in seq)
+                if any(item_done(i) is not None for i in seq)
                 else []
             ),
             ("today", f"Data date ({mdy(today)})", -1),
@@ -3345,8 +3386,10 @@ def build_layout(
             ms_w, bar_h = g * MS_F, g * BAR_F
             ms_half = diamond_reserve(ms_w, row_h, label_pt)
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
-            for it in sorted(lane_items, key=lambda i: (i.start, i.finish, i.row)):
-                xs, xe = x_of(it.start, x0), x_of(it.finish, x0)
+            # a milestone stands, sorts and is labelled by its FINISH (:func:`drawn_dates`)
+            for it in sorted(lane_items, key=lambda i: (*drawn_dates(i), i.row)):
+                start, finish = drawn_dates(it)
+                xs, xe = x_of(start, x0), x_of(finish, x0)
                 risk = risk_of.get(it.key)
                 impact, extra_w = "", 0.0
                 if risk is not None:
@@ -3355,7 +3398,7 @@ def build_layout(
                     if extra_w > (x1 - x0) / 2:  # an impact no row can end with: part of the label
                         label, impact, extra_w = f"{label} {impact}", "", 0.0
                 else:
-                    label = slide_label(it.name, it.start, it.finish)
+                    label = slide_label(it.name, start, finish)
                 bar: tuple[float, float] | None = None
                 if it.milestone:
                     left, right = xs - ms_half, xs + ms_half
@@ -3367,7 +3410,7 @@ def build_layout(
                             xs, xe = (xs, xs + 3) if xs + 3 <= x1 else (xe - 3, xe)
                     left, right = xs, xe
                     bar = (xs, xe)
-                done = it.complete is True
+                done = item_done(it) is True
                 check_r = done_r if done else 0.0
                 # a complete item's label stays outside where it can (its check beside it)
                 inside_first = bar is not None and not done and bar_h >= label_pt
@@ -3723,7 +3766,8 @@ def _logic(
             obstacles.append(Obstacle(p.key, p.y, left, right, (name, *dates)))
         it = by_key.get(p.key)
         if it is not None and p.key not in anchors:
-            anchors[p.key] = Anchor(left, right, p.y, it.start, it.finish)
+            # a link's end is on the slide when the date it is DRAWN at is (a milestone's finish)
+            anchors[p.key] = Anchor(left, right, p.y, *drawn_dates(it))
     grid = Grid(row_h, tuple(obstacles), limit, window)
     return route_links(links, anchors, labels, grid, absent)
 
