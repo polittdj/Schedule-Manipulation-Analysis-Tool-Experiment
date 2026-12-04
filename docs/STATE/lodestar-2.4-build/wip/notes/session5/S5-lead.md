@@ -38,7 +38,7 @@ Step 5 (#744's record): NOT started (weekly rate-limit warning; 4 CPUs). Ask the
   @ bb33bd23), worktree scratchpad/wt-744, workflow wf_f01a58a4-83f (re-derive -> apply + real gate -> attack ->
   settle; briefs R744-*.md; outputs scratchpad/r744/: RULINGS.json, GATE.md, record.patch, C-findings.json, PR-BODY.md).
   Agents never commit: the LEAD reviews record.patch, commits in wt-744, pushes, opens the draft pull request.
-- 05:50-05:58Z: agent S23 returned (92 min). LEAD re-ran its red/green pair on the main tree: new tests alone on the
+- 05:50-05:54Z: agent S23 returned (92 min). LEAD re-ran its red/green pair on the main tree: new tests alone on the
   unfixed bridge = "12 failed, 224 passed"; with the fix = "236 passed". Rename grep empty (14 -> "LODESTAR 2.5");
   the lead also renamed the pyz test function ..._and_lodestar_2_4_name -> ..._2_5_name (its only reference).
   Archive rebuilt: 1,443,201 bytes, 57 members. ruff / format / mypy (193 files) / bandit clean; pyz + py310 +
@@ -51,3 +51,9 @@ Step 5 (#744's record): NOT started (weekly rate-limit warning; 4 CPUs). Ask the
      so a working folder holding a folder literally named `C:\Program Files\Java` gets its jdk-*/bin/java.exe
      ASKED ITS VERSION (run). Judged by owner/modes only. Bridge: fix red-first here (skip a root that is not
      absolute). Product (importers/mpp_mpxj.py): its own pull request — a task was filed for the operator.
+- 05:54Z: the planning workflow has written maps M1/M2, STAGE-B-PLAN.md and briefs B0-B7; its attack is running.
+  CONTRACT.md as amended by the planner (+371 / -119 lines): the operator's ask and rulings 1-11 block is
+  byte-identical to HEAD's (checked by the lead with a script). Committed as a CHECKPOINT only: it is NOT yet
+  attacked or revised, and no stage builds from it until the workflow's revision is in and the lead has read it.
+- Agent S23b launched (brief briefs/S23b.md): the bridge's F5 (security), F1, F2, red first, main tree.
+- Task filed for the operator (task_43be8633): the PRODUCT's twin of F5, its own pull request.

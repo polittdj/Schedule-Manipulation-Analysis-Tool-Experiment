@@ -1,10 +1,21 @@
-# LODESTAR 2.4 — the lead's build contract (WORKING FILE: folded into the ADR and deleted at close-out)
+# LODESTAR 2.5 — the lead's build contract (WORKING FILE: folded into the ADR and deleted at close-out)
 
-Base: `main` @ `78685917` (#737; ADR-0546, v1.0.301, LODESTAR 2.2.1). Branch `claude/nice-fermi-vwsjau`.
-Target: LODESTAR **2.4.0**, v1.0.302, record **format 4**, the next free ADR number at close-out (fetch and
-list the open pull requests first). "2.3", "format 3" and `docs/STATE/lodestar-2.3-build/` belong to another
-session's unmerged unit (`origin/claude/lodestar-app-updates-q4xos3`: pagination, a 7-pt floor, 11 x 17) and
-are NOT used here. A stage reads this file FIRST; where it and the code disagree, the stage reports it.
+Unit: LODESTAR **2.5.0**, the native-`.mpp` unit — draft pull request #738, branch `claude/nice-fermi-vwsjau`
+(amended 2026-12-04, ruling 10). Base: `main` @ `bb33bd23` (#744: LODESTAR 2.4.0, the dates at the bar — D1,
+SHIPPED; merged into this branch as `e2a21b07`). Record **format 4**. The product version and the ADR number are
+the NEXT FREE ones at close-out (fetch and list the open pull requests first); neither is reserved here. The 2.3
+unit (`claude/lodestar-app-updates-q4xos3`: pagination, a 7-pt floor, 11 x 17) is SHELVED and nothing reserves
+"format 3" for it: a reader takes formats 1, 2 and 4 and refuses every other number, 3 included, by today's
+sentence (amended 2026-12-04, ruling 9). This folder keeps its name, `docs/STATE/lodestar-2.4-build/`, until
+close-out; below, "2.4" and "2.4.0" mean the RELEASED dates program, never this unit (two quotations of
+older text aside, each marked).
+
+The three sections that follow are the operator's words, verbatim, and are the authority. Everything after them
+is the lead's; it was amended on 2026-12-04 (session 5) from rulings 6-11 and from two read-only maps of the
+tree (`<scratchpad>/maps/M1.md`, `M2.md`): each sentence rewritten is marked "(amended 2026-12-04, ruling N)"
+or "(anchor moved, session 5)", and each NEW reading taken to apply a ruling is a flag from G38. Stage B's
+plan is `<scratchpad>/plan/STAGE-B-PLAN.md`, its twelve briefs `<scratchpad>/plan/briefs/B0.md` … `B11.md`.
+A stage reads this file FIRST; where it and the code disagree, the stage reports it.
 
 ## The operator's ask (2026-12-01, verbatim)
 
@@ -84,7 +95,8 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
 - **G3** a date stands 5 pt from its bar's edge (a link's 4.2-pt head fits in the gap); heads and type tags
   stay advisories (F5 unchanged; ADR-0543's "no label nudge" stands).
 - **G4** a `.mpp` task is a milestone when the file's Milestone field says so (drawn at its finish), not when
-  its dates are equal; a flagged SUMMARY task is drawn as a bar over its own dates.
+  its dates are equal; a flagged SUMMARY task is drawn as a bar over its own dates — unless the file ALSO marks
+  it Milestone: then it is a milestone (G28) (amended 2026-12-04, ruling 7).
 - **G5** Driving Slack follows the engine's SSI-validated default: each task's slack to the target along its
   PREDECESSOR paths, stored dates, working days of the file's project calendar, two decimals. A task with no
   logic path to the target shows nothing on the slide and an em dash in the tables.
@@ -121,7 +133,8 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
 - **G16** (lead, from the stage-A attack, V-02) the converter and a portable Java are looked for ONLY where the
   operator put them: the environment pins, beside `LODESTAR.pyz` (`mpxj`, `tools/mpxj`, `jre`), the repository
   checkout the archive sits in, and POLARIS²'s install. No walk up through arbitrary parent folders; on POSIX a
-  found converter or Java in a folder another user can write is refused by name. (Wording corrected by session 3, from the
+  found converter or Java in a folder another user can write is refused by name. (Wording corrected by session 3, from
+  the
   code: a found converter and a PINNED Java are refused by name; an UNPINNED Java another user can change is passed
   over — never run — and named only when no later candidate passes.)
 - **G17** (lead, from the stage-A attack, V-01) a LODESTAR stopped mid-conversion: SIGTERM leaves no folder and no
@@ -167,6 +180,8 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   `(field key, shown value)` (G34); on `OnePagerDoc`, `derived: str = ""` (G24),
   `extra_fields: tuple[tuple[str, str], ...] = ()` (G34), `left_out: tuple[tuple[int, str], ...] = ()` (G35),
   `slack: SlackInfo | None = None` (G23) and `schedule_digest: str = ""` (G36), beside D3's `mapping` and `schedule`.
+  The operator's rulings 6-11 (2026-12-03) override G23–G37 where they differ, and session 5's maps moved several
+  anchors: the text below says what STANDS, each change marked; the readings taken to apply the rulings are G38–G48.
 - **G23** (the pair's slack state) The pair's state — the target's Unique ID and the switches "show driving slack" and
   "show the change from PRIOR", both off until the operator turns them on — is held as IDENTICAL COPIES in both
   documents' `OnePagerDoc.slack` (arch's simpler alternative; its probe: v1's session-held state, put in the shared
@@ -179,7 +194,9 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   project calendar's day, the engine's — NEVER `declared_minutes_per_day`); `refusal`, `""` or one of G13's eight
   KINDS, from which the page renders the sentence (no sentence, Unique-ID list or link is stored); `notes`,
   `SlackTable.notes` (page only). Each drawn item holds its value AS SHOWN in `OnePagerItem.slack_days`
-  (`SlackTable.days(uid)`: 2 dp, half-up; None off the trace), for v1's `slack_minutes`. A document's slack is
+  (`SlackTable.days(uid)`: 2 dp, half-up; None off the trace; a value that rounds to zero is held as `0.00`, where
+  `days()` itself answers `Decimal("-0.00")` for −1 and −2 minutes: G40), for v1's `slack_minutes`. A document's slack
+  is
   re-derived WHENEVER the document is derived: a change of the target, of its schedule or of its mapping (new items
   left underived would say "no path"). Swap exchanges the documents and re-derives NOTHING: a side's values and
   refusal depend only on its own file and the target, so swap works on a restored pair too, and v1's "re-check" is the
@@ -188,10 +205,13 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   a Timeline document (driving slack is Compare's, D6). Compare has no per-slot clear today (its "Clear",
   `clear_compare`, empties both slots and the state goes with them); a per-slot clear, if stage C adds one, leaves the
   other document and its copy. COMPARATOR: LODESTAR's slack equals the engine's
-  `DrivingSlackResult.driving_slack_days`, two decimals, half-up (G5, G18). The product's Path page shows `int()` of
-  it (`web/driving.py:291`; its filter, `:223`): whole days truncated toward zero, so a sub-day negative shows there
-  as 0. A PRODUCT discrepancy, reported to the operator separately; the ADR and the README state the difference (lead
-  default — the operator's to confirm). Red first: swap on a RESTORED pair keeps the target and both switches; a
+  `DrivingSlackResult.driving_slack_days`, two decimals, half-up (G5, G18), never truncated — the operator's ruling 6.
+  The product's Path page shows the SAME figure since #743 (ADR-0554, v1.0.306): `web/driving.py::_shown_days` serves
+  the two-decimal value and the page's filter compares exact minutes; v2's "`int()` of it (`web/driving.py:291`)" is
+  no longer the code. Only the text differs — the grid prints "7.5" where LODESTAR prints "7.50 d": 0 different
+  numbers in 7,218,321 synthetic pairs and 59,657 fixture values (map M2, section 5). No product discrepancy is left
+  to report; the README carries ADR-0554's sentence (stage F, below) (amended 2026-12-04, ruling 6). Red first: swap
+  on a RESTORED pair keeps the target and both switches; a
   mapping change re-derives (a mutant that skips it leaves `slack_days` None); a nameless target in the legend (a
   `task.name` mutant prints "Task N"); a file whose MinutesPerDay differs from its calendar's day (a
   `declared_minutes_per_day` mutant).
@@ -204,8 +224,10 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   list record keeps today's four keys and adds — ONLY when `derived` is non-empty, so every format-1 and format-2
   record stays byte-equal to 2.2's — `derived`; `lane` and `include` (field keys); `extras` (`[[key, label], ...]`, at
   most six); `values` (G26's eleven cells per drawn row); `left_out` (`[[Unique ID, kind], ...]`, G35); and on Compare
-  `slack`: `{target, show, change}` always, `name`, `day` (minutes per day) and `refusal` (the kind) only while "show
-  driving slack" is on (G34). An operator's text is only ever a VALUE, never a JSON key (the key `tasks` is never
+  `slack`: `{target, show, change}` always, and `name`, `day` (minutes per day) and `refusal` (the kind) WHENEVER a
+  target is set, whether or not "show driving slack" is on — with the per-row slack cells of `values` (G38; with no
+  target, G39) (amended 2026-12-04, rulings 8 and 11). An operator's text is only ever a VALUE, never a JSON key (the
+  key `tasks` is never
   written). A format-4 list NEVER restores through `list_from_record` and the sheet parser: G29's positional reader
   rebuilds it, then the per-row values, `derived`, the fields' keys and labels and the pair's state are laid over it;
   a record whose two copies of that state differ is refused by name. A format-4 record over `MAX_PAYLOAD_BYTES` (8 MB)
@@ -213,24 +235,29 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   documents equal to the live ones field for field (but `schedule`, None after a restore, and `schedule_digest`,
   `""`), and a second export writes the same record bytes — v1's bytes-only criterion held even where the restored
   ITEMS were fabricated; `tests/reports/test_pptx_libreoffice_interop.py`'s `_slide_of` (every `LodestarState`
-  attribute) carries a schedule-fed Compare with a target and both switches through LibreOffice. 2.2.1 and 2.2.2
-  (`git show 78685917:` / `92d64277:lodestar/LODESTAR.pyz`, a scratch probe) are RUN on real 2.4 exports of each kind
-  (the attack ran synthetic format-4 JSON and .xlsx only: "the record is format 4; this program reads formats 1 and
-  2"); the README says "LODESTAR 2.2.x". Format 3 stays reserved for the 2.3 unit
-  (`claude/lodestar-app-updates-q4xos3`, unmerged; read at `580e652e` through the GitHub API by the attack). Both
-  units touch the format rules, the settings-sheet rows, the Title alt-text keys, `RECORD_2_2` and both cache keys —
-  and `OnePagerSession`, `OnePagerSnapshot`, both session classes and CONTENT only if stage B adds a session attribute
-  (v2's G23 adds none). Whichever merges second reconciles them; recorded, not built (lead default — the operator's to
-  confirm: the sequencing).
+  attribute) carries a schedule-fed Compare with a target and both switches through LibreOffice. The RELEASED readers
+  — 2.2.1, 2.2.2 and 2.4.0 (`git show 78685917:` / `92d64277:` / `bb33bd23:lodestar/LODESTAR.pyz`, a scratch probe
+  under Python 3.10 with `-I`) — are RUN on real 2.5 exports of each kind (the attack ran synthetic format-4 JSON and
+  .xlsx on 2.2.x only: "the record is format 4; this program reads formats 1 and 2"); the README says what "LODESTAR
+  2.2.x and 2.4.0" do with them (amended 2026-12-04, ruling 10). NOTHING reserves format 3: the 2.3 unit
+  (`claude/lodestar-app-updates-q4xos3`) is shelved, a record that says 3 is refused like any other unknown number, by
+  today's sentence, and nothing here is reconciled with that unit — if its features return they are rebuilt on top of
+  this one (amended 2026-12-04, ruling 9). Edges the record's number leaves open: G45.
 - **G25** (pin before change) Before any record code changes, `RECORD_2_2` (the name the 2.3 unit's draft gives the
   same pin) holds byte for byte what the 2.2.2 archive (`git show 92d64277:lodestar/LODESTAR.pyz`, run under
   `python -I`) writes for Unique-ID Excel lists on a Timeline and a Compare slide with links, in all four places a
   record lives: the record JSON, the `payload_tables` output (the LODESTAR, List (restore) and Links (restore) cells),
   `_record`'s settings and the deck's Title-shape description. The oracle is the released program, never this tree
   (QC-1; `RECORD_2_1`'s precedent, derived on the pristine `f9b2a466`): v1 pinned what "this tree" exports — the code
-  under change as its own oracle — and only the JSON. Each pin is seen red under the one-key mutant (`"derived": ""`
-  written into an Excel list's record) before stage B's first record edit. (The attack found the tree, 2.2.1 and 2.2.2
-  equal today on the record, the carrier sheets and the Title settings.)
+  under change as its own oracle — and only the JSON. Each pin is seen red under ITS OWN one-key mutant before stage
+  B's first record edit: the single mutant v2 named (`"derived": ""` written into an Excel list's record by
+  `_list_record`) reddens the record JSON ALONE and leaves the sheets, `_record`'s settings and the Title text green
+  (measured on the pristine tree, session 5), so the sheets take a mutant in `payload_tables`, the settings one in
+  `_record` and the Title text one in `pptx._settings_descr` (anchor moved, session 5). The tree, 2.2.1, 2.2.2 and the
+  released 2.4.0 write the same eight carriers today (four per slide, under Python 3.10 with `-I`), and the SIX whole
+  exports — PowerPoint, PDF and Excel of a Timeline and of a Compare, a link each — are byte-equal between the
+  released 2.4.0 archive and this tree: sub-stage B0 pins those six too, the witness that an Excel list's world is
+  untouched (G27, G37) (anchor moved, session 5).
 - **G26** (the Excel carrier) Format 4's per-row VALUES go in a new sheet per slot, keyed like `LIST_SHEETS`:
   "Schedule (restore)", "Prior schedule (restore)", "Current schedule (restore)" — eleven columns: row, Unique ID,
   percent, shape, slack (as shown, G34), value 1–6; every cell a string, as the list sheets' are, `""` where none; one
@@ -238,30 +265,47 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   `RESTORE_COLUMNS` untouched — v1's sixteen columns came back thirteen wide from `read_xlsx_numbered`, silently
   losing value 5 and the sixth pair. The settings sheet carries, per slot and in today's `"{slot} source"` form,
   two-column rows: `derived`, the lane key, the include key, each extra's key and its label, one row per left-out task
-  (`<Unique ID> <kind>`), and on Compare the pair's state as G34 allows. The `List (restore)` sheets keep today's form
+  (`<Unique ID> <kind>`), and on Compare the pair's state — the target and both switches always; the target's name and
+  each side's day and refusal kind whenever a target is set (G38) (amended 2026-12-04, rulings 8 and 11). Each such
+  row stands under a label of its OWN, numbered where a slot has several (the settings sheet is read into a dictionary
+  by label and the LAST of equal labels wins), and every restore row is PADDED on reading to its fixed width — six
+  cells, eleven — because the sheet writer and `_sheet_rows` both drop trailing blanks, so G29's "F blank" comes back
+  five cells wide (map M1, hazard 2; the reading: G44) (anchor moved, session 5). The `List (restore)` sheets keep
+  today's form
   (G29's six columns). A values row whose Unique ID differs from the list row at the same row number is refused by
   name. `_is_export_workbook`'s two-column read still recognises a format-4 export: the new sheets are read only in a
   restore (`payload_from_sheets` tolerant on the list-slot path, strict in a restore). Red first: a round trip with
-  SIX extras (red at a thirteen-wide read of v1's sixteen); a 2.4 format-4 .xlsx dropped on a list slot answers "That
-  workbook is a LODESTAR export…", never read as a list; a values row given another Unique ID.
+  SIX extras (red at a thirteen-wide read of v1's sixteen); a 2.5 format-4 .xlsx dropped on a list slot answers "That
+  workbook is a LODESTAR export…", never read as a list, and without that sentence's invitation to drop its "List
+  (restore)" sheet as a list (G45) (amended 2026-12-04, ruling 10); a values row given another Unique ID.
 - **G27** (a deck that lost its record) A schedule-fed item's alt text gains `shape` and `percent`, written only for
-  such an item (`_ids`' precedent: an Excel list's deck stays byte-equal to 2.2's); 2.4's fallback restores them, and
-  2.2.x ignores them (`_payload_from_deck` reads named keys only). The Title settings gain the format-4 marker,
+  such an item (`_ids`' precedent: an Excel list's deck stays byte-equal to the RELEASED 2.4.0's — the dates changed
+  the slide since 2.2 — which B0's six export pins hold (anchor moved, session 5)); 2.5's fallback restores them, and
+  the released readers, 2.2.x and 2.4.0, ignore them (`_payload_from_deck` reads named keys only)
+  (amended 2026-12-04, ruling 10). The Title settings gain the format-4 marker,
   `derived: {slot: "schedule"}`, written only when a slot is schedule-derived. No target, mapping, switch, extra value
-  or slack goes into any alt text (law1's constraint, kept). 2.4's fallback rebuilds a marked slot as format 4 and
+  or slack goes into any alt text (law1's constraint, kept — ruling 8's slack data travels in the RECORD, G38). 2.5's
+  fallback rebuilds a marked slot as format 4 and
   reads it with G29's positional reader, never the sheet parser (the decisions do not name the path; Law 2's safe
   direction, since the parser's heuristics are what refuted G29), and NAMES what the deck lost ("the extra fields and
-  driving slack were in the record this deck has lost"). 2.2.x restores such a deck's bars without a word, draws a
-  one-day task the file does not mark Milestone as a diamond (its shape is lost) and reads the rows with its sheet
-  parser (G29's misreading of date-like names), as it does a 2.4 Excel export's `List (restore)` sheet dropped as a
-  list: the README says both.
+  driving slack were in the record this deck has lost"). A released reader (2.2.x, 2.4.0) restores such a deck's bars
+  without a word, draws a one-day task the file does not mark Milestone as a diamond (its shape is lost) and reads the
+  rows with its sheet parser (G29's misreading of date-like names), as it does a 2.5 Excel export's `List (restore)`
+  sheet dropped as a list: the README says both — UNVERIFIED for 2.4.0 until sub-stage B5 runs all three archives on
+  real exports (amended 2026-12-04, ruling 10).
 - **G28** (a milestone's date, G4) The items keep the file's STORED start and finish, so every table stays true; the
   LAYOUT draws a task the file marks Milestone (`shape == "milestone"`) at its FINISH — diamond and `Name (m/d/yy)`
   label — whatever its start. `OnePagerItem.milestone` becomes
   `shape == "milestone" or (not shape and start == finish)`: a `"task"` whose dates fall on one day is a bar at the
-  layout's 3-pt minimum, never a diamond. A Summary the file also marks Milestone is a milestone (lead default — the
-  operator's to confirm), as in the product's main Gantt, which tests `is_milestone` before its summary branch
-  (`web/static/app.js:604`). On Compare a row with a file-marked milestone on either side has NO start delta (finish
+  layout's 3-pt minimum, never a diamond (and so carries both date runs: G41). A Summary the file also marks Milestone
+  IS a milestone — the operator's ruling 7 — as in the product's main Gantt, which tests `is_milestone` before its
+  summary branch (`web/static/app.js:604`) (amended 2026-12-04, ruling 7). The rule on the property is NOT enough: with
+  it alone the released layout draws a Milestone whose start is earlier at its START, both dates in its label, and
+  windows and sorts it by its start (executed, session 5; map M1, hazard 3 lists the start-x and date-equality sites
+  in both layouts) — sub-stage B3 moves those sites, and "at its finish" is read for everything the layout does with
+  such an item (G42) (anchor moved, session 5). In the 29 fixtures' 10,140 tasks: 1,213 one-day tasks not marked
+  Milestone, 7 Milestones with an earlier start, 54 Milestones that are also Summaries. On Compare a row with a
+  file-marked milestone on either side has NO start delta (finish
   only; missing in every table): `_status` never says START_MOVED for a start no diamond stands at. v1's "the file's
   own start appears only as an extra field" is dropped (G34 offers no Start extra; the tables carry the stored start).
   The product itself splits (law2): its main Gantt sets the diamond at the START with the finish as its label
@@ -269,9 +313,13 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   milestone bar style is UNVERIFIED (no MS Project here).
 - **G29** (the derived rows; v1 REFUTED, see the end) A schedule document is built DIRECTLY from `select()`; its
   `rows` are exactly the tasks `select()` keeps — never a left-out one (the layout may still leave some OFF, as for an
-  Excel list) — in the template's six columns: A the lane as `display()` gives it, B the Unique ID, C the name
-  (`value(task, "std:Name")`, verbatim, untrimmed), D / E the STORED start and finish as ISO `yyyy-mm-dd`, F blank;
-  row 1 holds `UID_HEADER_TEXT`'s six headings. A format-4 list is read back by a POSITIONAL reader with no heuristic
+  Excel list) — in the template's six columns: A the lane as `display()` gives it, B the Unique ID, C the name exactly
+  as the READER gives it (`value(task, "std:Name")`) — the reader itself strips a name's edge white space (`text()`),
+  so nothing is trimmed after it and a name of white space alone reads as NAMELESS; v2's "verbatim, untrimmed" was
+  false of the file's own bytes (map M1, F2) (anchor moved, session 5) —, D / E the STORED start and finish as ISO
+  `yyyy-mm-dd`, F blank (on the Excel carrier a trailing blank does not survive the sheet: G44); row 1 holds the six
+  headings `UID_HEADER_TEXT` names (a string, " · " between them). A format-4 list is read back by a POSITIONAL reader
+  with no heuristic
   — no header, layout, Unique-ID-majority, placeholder or date-name test, no trimming, no date swap — so build and
   restore agree by construction; a row it cannot read is a corrupt record, refused by name. An item's `complete` is
   None (F blank); its check is drawn from `percent >= 100` (G8). `select()` also leaves out BY NAME a task with no
@@ -279,11 +327,16 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   stored finish precedes its start: kinds `nameless` and `reversed` (G35). Proof, red first: the population — the 29
   MSPDI fixtures under `tests/fixtures`, with a mapping that selects on every one (include `std:Active`; lane the
   first Text field, else `std:WBS`, else `std:Name`: 2,150 items, at least one per file) — plus hand-built twins the
-  corpus cannot supply (its 10,763 task names hold no blank, edge-spaced or date-like one), each red first under the
-  mutant it guards: date-like names ("January 2027") and five-digit codes ("45000") on most rows — the sheet parser
-  (v1); edge white space — a reader that trims; a blank name, finish before start — a `select()` without the two new
-  kinds; a one-day task — a reader that drops `shape`; placeholder names ("TBD", "N/A") — the sheet parser; a
-  pre-2000 date — a writer of m/d/yy, not ISO (law2's two further reds). Stage A's three `left_out` pins move by name
+  corpus cannot supply (the 29 fixtures' 10,140 tasks AS READ hold no blank, edge-spaced, date-like, five-digit or
+  placeholder name; in the FILES 219 names carry edge white space, 203 trailing and 16 leading, which the reader
+  strips — v2's "10,763 task names" was not the corpus: map M1, F3) (anchor moved, session 5), each red first under
+  the mutant it guards: date-like names ("January 2027") and five-digit codes ("45000") on MOST rows — the sheet
+  parser (v1; one date-like name alone gives equal items and one note); edge white space, which only a hand-built
+  DOCUMENT or RECORD can carry past the reader — a positional reader that trims; a blank name, finish before start —
+  a `select()` without the two new kinds; a one-day task — a reader that drops `shape`; placeholder names ("TBD",
+  "N/A") on EVERY row, the only case the sheet parser misreads — the sheet parser (map M1, hazard 14)
+  (anchor moved, session 5); a pre-2000 date — a writer of m/d/yy, not ISO (law2's two further reds). Stage A's three
+  `left_out` pins move by name
   (G35); none of its tests pins a nameless task as selected.
 - **G30** (no false sentence about a schedule) A schedule document keeps `uid_column = "B"` — its rows carry the
   column, so every table keeps its Unique IDs (with `""` the Timeline tableset drops that column) — and
@@ -297,14 +350,25 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   or a module only it imports); POLARIS²'s intake and the shared readers keep their Excel-only behaviour. Kinds by the
   first bytes: `PK\x03\x04` → today's .xlsx path; the OLE2 magic → refused by name as an old Excel (.xls) file when
   its directory (read with std-lib `struct`, never written to disk) holds a `Workbook` stream, else the bridge, then
-  `read_mspdi`; a first non-space character `<` in UTF-8 or UTF-16 (mark-aware, or `<\0` / `\0<` with no mark; a
-  UTF-32 mark too, law1's addition, so the reader refuses it by its own sentence) → `read_mspdi`, which reads or
-  refuses by its own rules (a DOCTYPE, a non-`Project` root, a UTF-16 mark: each by name); anything else → a sentence
+  `read_mspdi`; a first non-space character `<` in UTF-8, or a UTF-16 or UTF-32 MARK (law1's addition) →
+  `read_mspdi`, which reads or refuses by its own rules (a DOCTYPE, a non-`Project` root, a UTF-16 mark: each by
+  name); `<\0` / `\0<` with NO mark is refused BY THE SNIFF, by name — v2 sent it to the reader "which refuses it",
+  and that was false: the reader READS a UTF-16 file with no mark and garbles its non-ASCII text without a word
+  ("Café" comes back as other characters), as the product's importer does (map M2, G31-07, re-executed in session 5;
+  the reading and the product's side of it: G46) (anchor moved, session 5); anything else → a sentence
   naming .xlsx, .mpp and .xml (today's "not a valid .xlsx" is false once the slot invites a schedule). Body caps are
   fixed per route before a byte is read: the list routes 64 MB plus framing, risks and restore 20 MB plus framing; an
-  .xlsx over 20 MB is refused after the read by today's sentence; a 413 names its route's cap (the five body-cap pins
-  of `tests/lodestar/test_lodestar_server.py` move by name). The 64 MB is the XML's: the page and the README say a
-  .mpp is refused when its XML passes it (the reference .mpp: 9.7 MB → 23.8 MB). ONE schedule upload at a time — its
+  .xlsx over 20 MB is refused after the read by today's sentence; a 413 names its route's cap. Pins that move by name
+  in `tests/lodestar/test_lodestar_server.py`: the one-cap constant `_UPLOAD_BODY_CAP` and the six body-cap tests (v2
+  said five pins) — and, v2 did not count them, the TEN uploads to a list route that are not a zip, in six test
+  functions of four files, which a sniff-first dispatch answers differently: five functions move, one holds (a PDF on
+  a list
+  slot must keep its "Restore a slide" pointer, so the sniff knows `%PDF-`: G46); map M2's census names each
+  (anchor moved, session 5).
+  The 64 MB is the XML's: the page and the README say a
+  .mpp is refused when its XML passes it (the reference files: `Large_Test_File.mpp`, 9,713,664 bytes, gives
+  22,970,660 of XML; `Large Test File Leveled.mpp`, 9,401,344, gives 23,757,515 — v2's "9.7 MB → 23.8 MB" paired one
+  file's size with the other's XML) (anchor moved, session 5). ONE schedule upload at a time — its
   multipart parse, conversion and XML parse: every upload to a list route takes the gate before its multipart parse
   (the kind is known only after it), an .xlsx releases it once read, and a second upload meanwhile is refused by name.
   The work runs outside the session lock but ON the request thread, whose errors are silenced (`handle_error`,
@@ -313,8 +377,10 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   holds it, and refuses a second conversion by name rather than queue one whose input waits on disk (law1's
   correction; the decisions do not place the lock). It polls the converter's output and stops it once past
   `MAX_SCHEDULE_BYTES`, refused by name (today the size is read only after the JVM exits: up to 180 s of writing).
-  Each slot carries a generation number: a result whose slot changed while it was read (a clear, swap, load or
-  restore) is refused by name, never committed last-wins (law1's correction; the decisions are silent). A TASK CAP is
+  Each slot carries a generation number: a result whose slot changed while it was read — by ANY committed action that
+  replaces the slot's document: a clear, swap, load, restore, the example, an undo or a redo (v2 named the first four;
+  `/api/preview` works on a copy and commits nothing: map M2, G31-20) (anchor moved, session 5) — is refused by name,
+  never committed last-wins (law1's correction; the decisions are silent). A TASK CAP is
   a named extra refusal (G14's safe direction), and with it an ELEMENT cap counted inside `_parse_document`, since a
   crafted `<Project>` of tiny non-task elements escapes a task cap (law1's correction; the decisions name the task cap
   only); both values come from stage B's measurement (UNVERIFIED).
@@ -328,17 +394,28 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   whose own contract is "every caller looks afterwards"); the stopped page is sent after `stop()` has run and names
   each such folder with what to do, as `_discard`'s sentence does (a copy of the schedule is still in it: delete that
   folder by hand); today's sentence only when there is none. Red first: a removal that fails (`rmtree` made a no-op),
-  where today's page says "gone". `__main__`'s docstring ("…or Quit… every further signal is muted") is reworded to
-  what happens: Quit's `stop()` runs on its request thread with signals NOT muted, and a Ctrl+C meanwhile ends
-  LODESTAR through main's own `stop()`, which finishes the removal (law1 found it harmless; the decisions are silent;
-  the words are made true rather than the behaviour changed). Every LODESTAR test runs with a fresh `_STOPPED` and
+  where today's page says "gone". `__main__`'s docstring ("…or Quit… every further signal is muted") is TRUE of
+  today's code, where v2 called it false: today the server never calls `stop()` (it does not import the bridge); the
+  stopped page is sent first and `main()` runs `stop()` afterwards on the main thread with its clean-up marked begun,
+  so a Ctrl+C that lands in it IS muted (map M2, G33-07;
+  `test_a_ctrl_c_during_a_clean_up_that_quit_began_cannot_cut_it_short`
+  pins it). It is G33's own change — the server calling `stop()` BEFORE it answers — that puts a `stop()` on the
+  request thread; the docstring is reworded only then, to what the changed program is MEASURED to do (G47)
+  (anchor moved, session 5).
+  Every LODESTAR test runs with a fresh `_STOPPED` and
   `_LIVE` — one autouse fixture in a new `tests/lodestar/conftest.py` (today only the bridge's own fixture resets
   them) — so an in-process `/quit` cannot make a later test's conversion answer "LODESTAR is stopping" (arch's
-  correction, made general); red first: a `/quit` test then a conversion test in one process, without the fixture.
-- **G34** (the tables) Only while "show driving slack" is on do the slack VALUES, the target's name and each side's
-  day and refusal kind fill a table column (the drawers' included) or leave the program in the record or an export
-  (lead default — the operator's to confirm; the alternative: whenever a target is set); the record always carries
-  both switches and the target's Unique ID. Values leave AS SHOWN — working days, 2 dp, half-up (G18) — never minutes.
+  correction, made general); red first: a `/quit` test then a conversion test in one process, without the fixture —
+  a pair that is GREEN on today's tree (an in-process `/quit` does not touch the bridge: map M2, G33-12), so it is
+  written and seen red only AFTER the server calls `stop()`, and the fixture is added after that red
+  (anchor moved, session 5).
+- **G34** (the tables) WHENEVER a target is set, the slack VALUES, the target's name and each side's day and refusal
+  kind fill their table columns (the drawers' included) and leave the program in the record and in every export,
+  whether or not "show driving slack" is on — the operator's ruling 8 ("when you export I want all the data"), scoped
+  by ruling 11 to the slack data: for everything else G7 and G35 stand. The switch governs what the SLIDE draws (G38;
+  with no target set, G39); the record always carries both switches and the target's Unique ID
+  (amended 2026-12-04, rulings 8 and 11).
+  Values leave AS SHOWN — working days, 2 dp, half-up (G18) — never minutes, and a zero is `0.00`, never `−0.00` (G40).
   The change is the difference of the two SHOWN values (`delta_days` over `SlackTable.days`), so was + change = now on
   the page; −0.00 becomes 0.00; on the slide and in the drawer it always carries a sign, `+` or `−` (U+2212), and
   `+0.00` when there is no change — `format_days` (an ASCII minus, no plus) and the drawer's int-only `_signed` each
@@ -355,9 +432,12 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   once per document (`OnePagerDoc.extra_fields`: key and label in selection order), so the pairing survives a restore.
   The standard fields every table shows (Unique ID, Name, Start, Finish) are not offered as extras. A schedule
   document's tables drop the row columns — "Row" in LODESTAR's drawers, "Source row" / "Prior row" / "Current row" in
-  the shared tablesets: a row of a sheet the operator never saw — and keep the Unique ID column; their complete
-  columns answer from `percent >= 100`, as the slide's check does (G8), never "—" beside a drawn check (law2's MISSING
-  item; the decisions are silent). A change of slack alone is not a change-log entry (D6). Scope: LODESTAR's drawers
+  the shared tablesets: a row of a sheet the operator never saw (and no SENTENCE about a schedule cites one either:
+  G48) — and keep the Unique ID column; where a table HAS a complete column it answers from `percent >= 100`, as the
+  slide's check does (G8), never "—" beside a drawn check (law2's MISSING item; the decisions are silent) — LODESTAR's
+  two drawers and the shared Compare tableset have one, the shared Timeline tableset (`onepager_tableset`) has none
+  and gains none (map M1, F4) (anchor moved, session 5). A change of slack alone is not a change-log entry (D6).
+  Scope: LODESTAR's drawers
   and the shared tablesets; POLARIS² never holds a schedule document.
 - **G35** (stage A's API at the edges) The studio offers Text1–Text30 for the swimlane and Flag1–Flag20 for the flag;
   `select()` stays general. G7's six-field cap is enforced where the mapping is built (a seventh is refused by name).
@@ -384,23 +464,107 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   the product's tables (the calendar's day, 1 dp: 1.9). A second slot's mapping is reused by FIELD ID (MS Project's
   fixed constants) — UNVERIFIED for MS Project's own XML (the corpus is MPXJ-written).
 - **G36** (memory and caches) `OnePagerDoc.schedule` is `compare=False, hash=False, repr=False`; equality and both
-  cache keys use `OnePagerDoc.schedule_digest`, the SHA-256 of the UPLOADED bytes (the .mpp itself: MPXJ's XML is not
-  known to be deterministic), kept in memory only — never in a record, export or sentence. Schedules are interned by
+  cache keys use `OnePagerDoc.schedule_digest`, the SHA-256 of the UPLOADED bytes (the .mpp itself: MPXJ's XML is NOT
+  deterministic — two conversions of one file differ in `<CurrentDate>`, the conversion's clock, 8 bytes of
+  22,970,660: map M2, G36-06) (anchor moved, session 5), kept in memory only — never in a record, export or sentence.
+  Schedules are interned by
   digest: an upload whose digest matches a held Schedule reuses that object (otherwise every re-upload makes a new
-  one, and History keeps 60 captures by reference). At most FOUR distinct schedules live across the undo history; a
+  one, and History keeps 60 captures by reference). At most FOUR distinct schedules live across the undo history —
+  counted over everything that can hold one: the session's three slots, `History`'s past AND future, and the
+  documents inside both layout-cache keys (a hit keeps the FIRST key's document alive today: executed, session 5)
+  (anchor moved, session 5); a
   capture past that keeps its documents and drops their schedule ("needs the file again", as after a restore).
   `cached_layout` stores the key on a hit. Stage B measures (UNVERIFIED): 60 alternating re-uploads of the largest
-  MSPDI in both slots, and a crafted file at the cap.
-- **G37** (bytes nobody pins; held) Any change to the PDF's attachment description (`ATTACHMENT_DESC`: "lists, logic
-  links, risks") or the custom XML part's constants needs a byte pin WITH a payload first: the switch-OFF pins carry
-  none. The part's `format="1"` is the PART's format, not the record's, and is never bumped to 4.
+  MSPDI in both slots, and a crafted file at the cap. Known from session 5's sandbox, for one 22,970,660-byte MSPDI
+  (2,126 tasks): the `Schedule` it reads RETAINS 22.9 MB; 60 alternating re-uploads keep 60 distinct schedules alive
+  without interning and 2 with it; an equal re-derivation compares equal in 0.05 ms because the schedule is not
+  compared (a compared one: 13.8 ms).
+- **G37** (bytes almost nobody pins; held) Any change to the PDF's attachment description (`ATTACHMENT_DESC`: "lists,
+  logic links, risks") or the custom XML part's constants needs a byte pin WITH a payload first: the switch-OFF pins
+  carry none. v2's "bytes nobody pins" was half true: the part's `format="1"` and its namespace ARE asserted with a
+  payload (`tests/reports/test_pptx_roundtrip.py::test_the_record_round_trips_through_the_custom_xml_part`), while
+  `ATTACHMENT_DESC` is pinned by nothing — until sub-stage B0's six whole-export pins, taken with a payload from the
+  released 2.4.0 archive, which hold every byte of both (map M1; G25) (anchor moved, session 5). The part's
+  `format="1"` is the PART's format, not the record's, and is never bumped to 4. Stage B changes neither.
+- **The readings taken on 2026-12-04, G38–G48** (planner, session 5: each is a NEW reading that applying rulings 6-11,
+  or a FALSE row of the maps, forced; each one place, cheap to reverse; the operator's to rule on — until then stage B
+  builds them as written and says so in the ADR).
+- **G38** (what leaves with "show driving slack" OFF: the reading of rulings 8 and 11) With a target set, the DATA
+  always leaves and always fills the tables: the slack value of every drawn row, the target — its Unique ID AND its
+  name in that file, a task that need not be on the slide — each side's day and refusal kind, and both switches. They
+  travel in the record's three carriers (the JSON in the PowerPoint's custom part and in the PDF's attachment; the
+  Excel export's restore and settings sheets) and fill the three slack COLUMNS of the Excel export and of the DATA
+  drawer. The switch governs the PAINTING alone: the slack run beside each item and the legend's target entry — on the
+  page, on the PowerPoint's slide and on the PDF's page. So a PowerPoint or a PDF exported with the switch off carries
+  the slack in its record and shows none on its slide. Nothing of slack goes into any alt text (G27's limit stands).
+  The alternatives: an export ALWAYS draws the slack (the switch being the page's alone); or the target's NAME leaves
+  only while shown.
+- **G39** (what leaves with NO target set) No target, no slack data: no slack column appears in any table and no value
+  in any record; a schedule-derived list's record on Compare still carries `slack: {target: null, show, change}`, so
+  both switches survive a restore. A pair that stops being two schedules — an Excel list loaded beside a schedule that
+  holds a target — keeps the state in the remaining schedule document (a schedule loaded again takes it up: G23), with
+  that side's own values in its column and its record, the other side's and the change missing, and nothing drawn (D6
+  needs both lists to be schedules). The alternative: the target is cleared when a slot stops being a schedule.
+- **G40** (zero is 0.00: from ruling 6 and ADR-0554's sentence) A slack value that rounds to zero is `0.00` wherever it
+  is shown or carried — slide, drawer, Excel cell, record — never `−0.00`. `SlackTable.days()` answers
+  `Decimal("-0.00")` for −1 and −2 minutes (map M1, hazard 4; the product's `_shown_days` normalises the same case),
+  so the value is normalised ONCE, where it becomes `OnePagerItem.slack_days`. In the record a value is its
+  two-decimal TEXT (G26: every cell a string); a `Decimal` never reaches `json.dumps`.
+- **G41** (a one-day task that is not a milestone: from ruling 1 and G28) Such a task is a bar at the 3-pt minimum, and
+  a bar carries its start date on the left and its finish date on the right: the SAME date twice, which is what the
+  released layout draws for it (executed, session 5) — 1,213 of the fixtures' 10,140 tasks. The alternative: one date
+  for a bar whose two dates are equal.
+- **G42** (a file-marked milestone IS its finish: from ruling 7 and G28) Wherever the LAYOUT asks when such an item is
+  — its x, the one date in its label, whether the window holds it, where it sorts and packs, the date its status
+  colour is judged on — the answer is its stored FINISH; its stored start stays in the item and in every table. A
+  Compare row with a file-marked milestone on EITHER side has no start delta (today `row_changes` gives one when only
+  ONE side is a milestone). In the fixtures 7 Milestones start before they finish and 54 are also Summaries. The
+  alternative: window and sort by the stored span.
+- **G43** (this unit's layout fields; the lead's to confirm) `ADDED_2_4` is a RELEASED name: it lists what the dates
+  added, and 2.4.0's census pins hold it. Stage B adds NO layout field (`Placed.milestone` and `Placed.done` already
+  carry what G28 and G8 need); the fields stage D2 adds (D6's `progress`, `progress_x`, the runs of the extras and of
+  the slack) go in a new tuple, `ADDED_2_5`, stripped beside `ADDED_2_4` wherever a digest strips; the pristine a
+  switch-off population is compared with is the released 2.4.0 (`bb33bd23`).
+- **G44** (the Excel carrier's widths and labels; the lead's to confirm) The positional reader PADS a format-4 list
+  row to six cells and a values row to eleven, on every carrier, and refuses a LONGER row by name: the sheet drops
+  trailing blanks, so "no heuristic" cannot mean "the cells as written" (a five-cell row's record is 414 bytes against
+  420). A slot's settings rows are labelled apart — `"{slot} extra 1 key"`, `"{slot} extra 1 label"`,
+  `"{slot} left out 1"`, … — because equal labels collapse to the last.
+- **G45** (the record's edges; one place each) (a) A record that says format 4 and holds no schedule-derived list, and
+  a list that carries `derived` under format 1 or 2, are each refused by name, never repaired. (b) The number itself is
+  read as every released reader reads it (the sheet door's `int(float())` takes "4.0" and "4.9" as 4, "3.5" as 3):
+  pinned as found, not changed here. (c) A task left out for two reasons carries BOTH — one `left_out` entry per
+  (task, reason), as `select()` names it under each today — and every count is of distinct tasks. (d) A format-4 export
+  workbook dropped on a list slot is told "…drop it on “Restore a slide” to bring its slide back." and no more: the
+  sentence's tail ("or drop its “List (restore)” sheet as a list of its own") would send a schedule's rows through the
+  sheet parser (G29).
+- **G46** (intake's edges; one place each) (a) UTF-16 with NO mark is refused by the sniff, by name: the reader and G14
+  are untouched, the refusal is LODESTAR's alone and the safe direction (Law 2). That POLARIS²'s importer reads such a
+  file and garbles its text is a PRODUCT defect, reported to the operator separately and not fixed in this unit.
+  (b) The sniff knows `%PDF-`, so a PDF on a list slot keeps its pointer to "Restore a slide" (a PowerPoint is a zip
+  and takes today's path). (c) An upload to a path that is no upload route is refused BEFORE its body is read (today it
+  is read whole, then answered 404). (d) A refusal names its own route's kind and cap (today every route says "List"
+  and the one cap). (e) An OLE2 file whose directory holds `Workbook` or `Book` is an old Excel file; one that holds
+  `EncryptedPackage` is a password-protected Office file, and is told so; any other goes to the bridge — UNVERIFIED on
+  real .doc / .ppt / .msg files (none here). (f) A slot's generation moves on every committed replacement (G31), is
+  not undone (it stays out of `lodestar_history.CONTENT`) and is not part of the slide (`_NOT_THE_SLIDE` names it).
+- **G47** (Quit as built; the lead's to confirm) On `/quit` the server calls `mpp_bridge.stop()` and THEN sends the
+  stopped page; `main()`'s own clean-up still runs afterwards and finds nothing left to do. The page names every
+  folder still on disk: those `stop()` could not remove AND those a FINISHED conversion could not remove earlier,
+  which the bridge today drops from `_LIVE` and forgets once it has told that one upload (map M2, H2) — the bridge
+  REMEMBERS them until they are gone. A folder's name is shown escaped and the page still requests nothing. `/quit`
+  stays behind the session lock (its wait is measured with the task cap). The docstring follows the measurement (G33).
+- **G48** ("row N" in a schedule's sentences) No sentence a schedule document produces says "row N" — the row of a
+  sheet the operator never saw, G34's reason for dropping the row columns; it says "Unique ID N". G30's census gains
+  the pattern beside "column X", "status column" and "carries no calendar".
 - **What fell in the attack** (v1, attacked 2026-12-02; "re-run" marks a check run again for this text):
   - **G29 REFUTED** (law2, arch; re-run): rows written as v1 ruled re-read to the same items on the corpus, not off
     it. Through `list_from_record`, the real restore door, three date-like names of four ("January 2027", …) come back
     as FABRICATED items — the name the Unique ID, the dates a month's — and "Kickoff" is skipped (`_uid_header`: more
     than half of column C dated reads as a 2.1 list, `reports/onepager.py:960-973`); finish before start comes back
     swapped, a blank name skipped; an ordinary list, the control, comes back equal. And v1's proof population was
-    empty: `guess_mapping` selects nothing on 29 of 29 fixtures (nor on any of the 42 tracked MSPDIs the reader reads,
+    empty: `guess_mapping` selects nothing on 29 of 29 fixtures (nor on any of the 43 tracked MSPDIs the reader reads —
+    the 29 and 14 under `00_REFERENCE_INTAKE/`; v2 counted 42 (anchor moved, session 5) —
     though it does select on a hand-built file whose aliases say so); only 4 of the 29 carry a Flag field.
   - G23 (arch, law2, law1): session state → copies in both documents; a kind, not a sentence; comparator named.
   - G24 (law1, law2, arch): `derived` only in format 4; never the sheet parser; items compared; 8 MB at export.
@@ -435,10 +599,36 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
     `MAX_PAYLOAD_BYTES` G24 · an old .xls G31 · positional extras G34 · the LibreOffice `_slide_of` witness G24 ·
     one-day tasks turned diamonds G27, G28, G29 · POLARIS²'s `SessionState` and the session doubles: obviated (G23
     adds no session attribute).
+- **What fell on 2026-12-04** (session 5: the operator's rulings 6-11, maps M1 and M2, the planner's QC-3; "executed"
+  marks a check run on the pristine tree, or on a sandbox copy of it, for this text):
+  - To the rulings: G23's comparator (6 — the Path page now shows the same figure) · G28's Summary-and-Milestone
+    default (7 — confirmed) · G34's "only while shown" (8 and 11 — all the slack data, always; G7 and G35 stand) ·
+    G24's format-3 reservation and its collision list with the 2.3 unit (9 — shelved) · one pull request for dates and
+    `.mpp` (10 — the dates shipped as 2.4.0; this unit is 2.5.0).
+  - G25's one-key mutant (executed): `"derived": ""` in `_list_record` reddens the JSON alone; four mutants, one per
+    carrier.
+  - G29 (M1 F2, F3; hazards 2 and 14): "verbatim, untrimmed" (the reader strips); "10,763 task names"; "F blank" on
+    the Excel carrier (G44); the placeholder twin as described (it needs every row) and a lone date-like name.
+  - G31 (M2 G31-07, G31-12, G31-20; the first executed again): a UTF-16 file with no mark is READ and garbled, not
+    refused (G46); "9.7 MB → 23.8 MB" was a mixed pair; three more actions replace a slot's document; the "five
+    body-cap pins" are a constant, six tests and ten further uploads.
+  - G33 (M2 G33-07, G33-12): the docstring is true of today's code; the red-first pair is green today (G47).
+  - G34 (M1 F4): the shared Timeline tableset has no complete column. G36 (M2 G36-06): MPXJ's XML is NOT
+    deterministic — settled. G37 (M1): the custom part's bytes ARE asserted with a payload.
+  - D3, D4 and D6 as first written — extras as (label, value), "slack minutes", "refuse 3 by name", the unsigned
+    change, the columns' order — each already overruled by G24 / G34 v2 or by a ruling: rewritten in place, below.
+  - What HELD (executed, session 5): assumption 5 — a document that carries its schedule keeps swap, undo / redo,
+    snapshot, the preview copy and both caches working, where three naive designs fail; D3's fields at their defaults
+    leave an Excel list's eight record carriers and six exports byte-equal and 245 existing tests green; the released
+    2.2.1, 2.2.2 and 2.4.0 archives run under Python 3.10 and write this tree's carriers; G29's population (29 files,
+    2,150 items, none empty) and G28's counts; every pin the stage-B plan names exists under that name.
 
 ## Design
 
 ### D1 — dates at the bar (`reports/onepager.py`, `reports/onepager_compare.py`, five painters, the oracle)
+
+SHIPPED as LODESTAR 2.4.0 (#744, `main` @ `bb33bd23`) and no longer this unit's to build: what follows is the record
+of the design, in which "`main`" is the 2.2 program the dates were measured against (amended 2026-12-04, ruling 10).
 
 - An activity draws THREE runs: its start date (`mdy(start)`), its finish date (`mdy(finish)`) and its name.
   Start, first place that holds: LEFT of the bar, end-anchored `DATE_GAP` (5.0 pt) from the bar's start edge,
@@ -454,8 +644,10 @@ are NOT used here. A stage reads this file FIRST; where it and the code disagree
   unchanged. The data-date line breaks at a date run as at any label; link shafts pass under them.
 - `Placed` (and Compare's item) gain, after their last field, with defaults that draw nothing:
   `start_label`, `start_x`, `start_anchor`, `start_inside`, `finish_label`, `finish_x`, `finish_anchor`,
-  `finish_inside`. The names of EVERY field this unit adds to a layout stand in one tuple,
-  `reports.onepager.ADDED_2_4`, so a digest can strip them.
+  `finish_inside`. The names of every field the DATES added to a layout stand in one tuple,
+  `reports.onepager.ADDED_2_4` (`ADDED_2_4_ITEMS`, ten run fields, with `ADDED_2_4_SLIDE`), so a digest can strip
+  them; it is a released name now, and a layout field THIS unit adds goes in a tuple of its own, `ADDED_2_5` (G43)
+  (amended 2026-12-04, ruling 10).
 - THE SWITCH: `reports.onepager.DATE_RUNS = True`. With `False`, every layout equals `main`'s key for key once
   the `ADDED_2_4` keys are removed — proven on the whole seeded population against a pristine checkout.
 - The oracle (`tests/reports/page_space_oracle.py`) models the two runs as roles of their item — on the page,
@@ -479,22 +671,37 @@ the trace, a summary / inactive / unknown target, a cycle; a DTD or entity decla
 
 - `OnePagerItem` gains `percent: float | None = None` (`None`: the list says nothing — every Excel list),
   `shape: str = ""` (`""` by its dates as today, `"task"`, `"milestone"`), `extras: tuple[tuple[str, str], ...]
-  = ()` (field label, shown value). `milestone` becomes `shape == "milestone" or (not shape and start ==
+  = ()` — (field KEY, shown value), the labels standing once per document in `extra_fields`: G34 v2 overruled
+  this line's first "(field label, shown value)" (anchor moved, session 5). `milestone` becomes `shape == "milestone"
+  or (not shape and start ==
   finish)`. `OnePagerDoc` gains `schedule`, `mapping` and `slack` (all `None` for an Excel list): swap, clear,
-  undo, snapshot, preview and both cache keys then need no new place — the document is replaced whole.
+  undo, snapshot, preview and both cache keys then need no new place — the document is replaced whole. The whole
+  list of fields, with G23–G36's, stands at the head of "Stage B's rulings". Executed in a sandbox copy (session 5):
+  with every one of them at its default an Excel list's eight record carriers and six exports are byte-equal, and
+  assumption 5 holds.
 - A schedule document is DERIVED: `select(schedule, mapping)` gives the tasks; its `rows` are the template's
   six columns written from them (so every table and the record keep their row model), each item's `row` its
-  row in that sheet; a flagged task with no swimlane value, no stored dates, or inactive is left out BY NAME.
-  Nothing is drawn until both the swimlane field and the include flag are chosen.
+  row in that sheet; a flagged task with no swimlane value, no stored dates, or inactive is left out BY NAME (and,
+  by G29, one with no name or a finish before its start; "by name" is the PAGE's — an export carries counts and
+  Unique IDs: G35). Nothing is drawn until both the swimlane field and the include flag are chosen — the state EVERY
+  real upload starts in (`guess_mapping` selects nothing on 43 of 43 tracked files): a schedule document of no items,
+  a state today's code already meets for a header-only Excel list (executed, session 5: the slot holds the empty
+  document; the PowerPoint and PDF actions answer a sentence, not a file; the workbook is written) — what its
+  sentences SAY for a schedule ("No usable rows in … the sheet has no task or milestone rows" would be false) is
+  sub-stage B2's and G30's.
 
 ### D4 — the record, format 4 (`reports/session_payload.py`, `web/onepager_actions.py`)
 
 Written exactly when a list carries schedule-derived data; an Excel list's record stays byte-equal to 2.2's
-(the format-1 and format-2 pins hold). It adds, per list: the per-row percent, shape, extras and slack
-minutes, the selected fields' labels, the names of the fields used as swimlane and include flag, and the
-slack's target (Unique ID, name, minutes per day). Never the key `tasks`, never an unselected field, never a
-link of the schedule. Readers take 1, 2 and 4 and refuse 3 by name; the 2.2.1 archive is RUN against a 2.4
-export of each kind and what it does is written in the README.
+(the format-1 and format-2 pins hold; B0's `RECORD_2_2` holds all four carriers). It adds, per list: the per-row
+percent, shape, extras and slack AS SHOWN — working days to two decimals, never minutes (G34, G40); the selected
+fields' keys and labels; the KEYS of the fields used as swimlane and include flag; the left-out tasks by Unique ID
+and kind (G35); and the pair's slack state — the target's Unique ID and both switches always, the target's name
+and each side's minutes per day and refusal kind whenever a target is set, whether or not "show driving slack" is
+on (G38) (amended 2026-12-04, rulings 8 and 11). Never the key `tasks`, never an unselected field, never a
+link of the schedule. Readers take 1, 2 and 4 and refuse every other number, 3 included, by today's sentence:
+nothing reserves format 3 (amended 2026-12-04, ruling 9). The released 2.2.1, 2.2.2 and 2.4.0 archives are RUN
+against a 2.5 export of each kind and what each does is written in the README (amended 2026-12-04, ruling 10).
 
 ### D5 — the studio (`web/lodestar_studio.py`, `web/lodestar_actions.py`, `lodestar/server.py`, the statics)
 
@@ -518,9 +725,14 @@ export of each kind and what it does is written in the README.
   clipped to the bar's shape; a legend entry "Shaded: % complete" when any item carries a percent.
 - Extras: after the name, ` · <label> <value>` for each selected field that has a value.
 - Slack (Compare, a target set, both lists schedules): a run after the name — `DS 12.00 d` and, with the
-  change shown, `(was 15.00 d, -3.00 d)` — in a neutral ink, never the date-status colours; the target itself
-  reads `DS 0.00 d (target)`; a legend entry names the target. Tables: three columns (current, prior, change).
-  A change of slack alone is NOT a change-log entry.
+  change shown, `(was 15.00 d, −3.00 d)`: the change ALWAYS signed, `+` or `−` (U+2212, never the ASCII hyphen this
+  line first showed), and `+0.00 d` when there is none (G34) (anchor moved, session 5) — in a neutral ink, never the
+  date-status colours; the target itself reads `DS 0.00 d (target)`; a legend entry names the target. The run and
+  the legend entry are drawn only while "show driving slack" is on; the DATA leaves and fills the tables whenever a
+  target is set (G38). Tables: three columns in G34's order and words — prior, current, change, each "(working
+  days)" (amended 2026-12-04, rulings 8 and 11). A change of slack alone is NOT a change-log entry.
+- Layout fields: `progress`, `progress_x` and whatever the runs of the extras and of the slack need are THIS unit's,
+  so they stand in `ADDED_2_5`, never in the released `ADDED_2_4` (G43).
 
 ### D7 — Law 1
 
@@ -533,14 +745,43 @@ every path, registered in the transport census; no network; error messages carry
 | stage | where | does | proof it leaves (red first) |
 |---|---|---|---|
 | A | main tree | D2 + archive registration + attack + fixes | differential vs importer and engine on every tracked MSPDI fixture; SSI goldens through the new reader; hand-built blind-spot cases; mutants killed by name; executed under Python 3.10 |
-| D1 | worktree `wt-dates` | D1: measure, layout, oracle, five painters, contrast tokens, pins | switch OFF = `main` on the population; switch ON = 0 oracle faults; every run painted where the layout put it in all painters |
-| D1b | worktree, with A's fixes | D1's painters (five), contrast ink (G9), the painter-dependent reds, then an attack on layout + painters | every run painted where the layout put it, in the four views and in PPTX / PDF |
-| merge | lead, BEFORE B | D1 (layout + painters) applied onto the main tree, archive rebuilt — before B, because B edits `reports/onepager.py` too | both test sets green together |
-| B | main tree, after A | D3, D4, the actions, the server's sniff and cap, the tables' columns | derive → export → restore round trips; the 2.2.1 archive run on 2.4 exports; an Excel list's record byte-equal to 2.2's |
-| C | main tree, after B | D5 | every control by form and by script; undo; disabled states; rendered in the four views |
-| D2 | main tree | D6 | oracle rules for the new marks; contrast computed for every hue, view and tone; five painters agree |
-| E | — | whole-unit attack: parity, Law 1, the rendered studio, exports through LibreOffice / poppler / the 2.2 archive | every finding with a reproducer; fixes red first |
-| F | lead | versions, archive, gate in chunks, README / USER-GUIDE / DESIGN-SYSTEM, the ADR, the state documents (with #737's merge and runs 2062 / 2064), wheel + nine installers LAST, push, draft PR | the gate's counts; the drift guards |
+| D1 | — | SHIPPED as LODESTAR 2.4.0 (#744, `main` @ `bb33bd23`): measure, layout, oracle, five painters, contrast tokens, pins (amended 2026-12-04, ruling 10) | #744's own record — which the operator merged as an unfinished snapshot: unaudited, and not this unit's to hold up for |
+| D1b | — | SHIPPED with D1 as LODESTAR 2.4.0 (#744): the five painters, contrast ink (G9) (amended 2026-12-04, ruling 10) | as D1 |
+| merge | lead, DONE | the other way round: `main` @ `bb33bd23`, with the dates, merged INTO this branch (`e2a21b07`), the archive rebuilt, never a side picked (amended 2026-12-04, ruling 10) | the branch's archive is current and reports 2.4.0 until stage F |
+| R10 | worktree, then the lead | this unit's first step: the bridge's R10 fix, red first, and the bridge's "LODESTAR 2.4" comments renamed 2.5 — its patch applied and the archive rebuilt by the lead BEFORE stage B | a relative pin with the working folder gone is refused by name |
+| B | main tree — THIS unit | D3, D4, the actions, the server's sniff and caps, the tables' columns, in twelve sub-stages one after another (B0 … B11: `<scratchpad>/plan/STAGE-B-PLAN.md`) (amended 2026-12-04, ruling 10) | derive → export → restore round trips; the released 2.2.1, 2.2.2 and 2.4.0 archives run on 2.5 exports; an Excel list's record byte-equal to 2.2's and its six exports byte-equal to 2.4.0's |
+| C | main tree, after B — this unit | D5 | every control by form and by script; undo; disabled states; rendered in the four views |
+| D2 | main tree — this unit | D6 | oracle rules for the new marks; contrast computed for every hue, view and tone; five painters agree |
+| E | — this unit | whole-unit attack: parity, Law 1, the rendered studio, exports through LibreOffice / poppler / the released archives (2.2.x and 2.4.0) | every finding with a reproducer; fixes red first |
+| F | lead — this unit | close-out, in the order of the list below: versions, archive, gate in chunks, README / USER-GUIDE / DESIGN-SYSTEM, the ADR, the state documents (with #737's merge and runs 2062 / 2064), wheel + nine installers LAST, push, draft PR (amended 2026-12-04, ruling 10) | the gate's counts; the drift guards |
+
+### What stage F owes at close-out (amended 2026-12-04, ruling 10)
+
+1. **The version, 2.5.0.** `web/lodestar_shell.py::VERSION` is `"2.4.0"` on this branch — the merge brought it —
+   and becomes `"2.5.0"`; the pins that name the program's version move by name
+   (`tests/lodestar/test_lodestar_surface_uid.py::test_the_program_is_2_4_0_and_its_readme_says_what_2_1_does_with_its_exports`
+   first; the member-count test's name in `tests/lodestar/test_lodestar_pyz.py` carries "lodestar_2_4"). The
+   PRODUCT's version and the ADR's number are the next free ones on that day — fetch, and list the open pull
+   requests, before taking either.
+2. **ADR-0554's sentence, in LODESTAR's README.**
+   `docs/adr/0554-the-path-page-shows-driving-slack-to-two-decimals-as-ssi-does.md`,
+   section "Consequences", its last bullet (lines 155-158, headed "For #738's LODESTAR 2.4 README" — the unit is
+   2.5.0 now), names the sentence the README should carry, verbatim:
+   > Driving slack is shown in working days to two decimals, rounded half away from zero, and never as −0.00 — the
+   > same figure as POLARIS²'s Path Analysis grid (ADR-0554). Against SSI's own trace log (3,181 rows in eleven
+   > committed reference runs) it agrees on 3,163; at 11 exact half-hundredths SSI rounds the other way (−6.125 d:
+   > −6.12 in SSI, −6.13 here), and 7 rows differ in the minutes themselves.
+
+   Its figures are ADR-0554's, testimony until re-run; "never as −0.00" is G40's to make true of LODESTAR.
+3. **The README's other owed sentences**: what the released 2.2.x and 2.4.0 do with a 2.5 export of each kind (G24,
+   G27 — from sub-stage B5's runs); that a `.mpp` is refused when its XML passes 64 MB (G31); the private folder and
+   a stopped LODESTAR (G6, G17, G33); the readings G38–G48 the operator has not reversed. The USER-GUIDE and
+   DESIGN-SYSTEM follow. 2.4.0 is a RELEASED reader now: the README's format sentences name it.
+4. **The archive** rebuilt (`python tools/lodestar/build_lodestar.py`) and checked on Python 3.10; the gate in chunks.
+5. **The ADR** (the next free number) folds this file in — every flag, what fell on each attack, every UNVERIFIED —
+   and the state documents move with it (`tests/test_state_docs.py`).
+6. **The wheel and the nine installers LAST**, after every byte they embed is final: the installers' embedded-wheel
+   lockstep is red on #738 until then, as expected, and no CI re-run is spent without the operator.
 
 ## Assumptions to attack (QC-3) — status
 
@@ -550,36 +791,47 @@ every path, registered in the transport census; no network; error messages carry
 | 2 | MPXJ's MSPDI carries Text / Flag definitions with aliases | executed: 83 definitions in the Large Test File, flags written only when true |
 | 3 | the archive runs on Python 3.10 | executed: 2.2.1 `--version` and imports under CPython 3.10.20 (installed with uv) |
 | 4 | a conversion is quick and bounded | executed by a reader: 1.3–3.4 s, runs under `-Xmx128m`; 9.7 MB `.mpp` gives 23 MB XML |
-| 5 | a document that carries its schedule keeps swap / undo / cache working | UNTESTED — stage B's first step |
-| 6 | three runs per bar do not cost the slide its capacity | UNTESTED — stage D1's first step (measure before building) |
-| 7 | switch OFF equals `main` key for key | UNTESTED — stage D1 |
-| 8 | the 2.2.1 archive refuses a format-4 export by name | UNTESTED — stage B |
-| 9 | a 23 MB MSPDI parses within the server's time and memory | UNTESTED — stage B measures |
+| 5 | a document that carries its schedule keeps swap / undo / cache working | executed in a sandbox copy of `src/` (session 5, the planner's probe `<scratchpad>/plan/p/probes/q2_assumption5.py`, on the Large Test File pair): HOLDS for D3's design — swap, undo and redo by reference, `snapshot()`, the preview copy, both cache keys, an equal re-derivation — and FAILS for three naive ones (a session attribute: POLARIS²'s `snapshot()` raises AttributeError; a COMPARED schedule field: 13.8 ms an equality against 0.05 ms; no interning: 60 re-uploads keep 60 schedules). Sub-stage B0 repeats it as its failing-first experiment; B1 and B2 build it in the tree (anchor moved, session 5) |
+| 6 | three runs per bar do not cost the slide its capacity | D1's — shipped with 2.4.0 (#744); not re-verified by this unit (anchor moved, session 5) |
+| 7 | switch OFF equals `main` key for key | D1's — shipped with 2.4.0 (#744) and pinned there (`tests/reports/test_onepager_date_runs.py`); not re-verified by this unit (anchor moved, session 5) |
+| 8 | the released readers — 2.2.1, 2.2.2 and 2.4.0 — refuse a real format-4 export by name | UNTESTED on real exports — sub-stage B5 (the attack ran synthetic format-4 JSON and .xlsx on 2.2.x only) (amended 2026-12-04, ruling 10) |
+| 9 | a 23 MB MSPDI parses within the server's time and memory | executed (map M2, A-03): the 22.97 and 23.76 MB XML read in 0.76–0.94 s, 2,126 tasks, memory 54 → 239–245 MB; the upload's multipart parse 0.6 s, +242 MB. The real route at the 64 MB cap is still owed (sub-stage B8) (anchor moved, session 5) |
 | 10 | CI has Java 17+ for the one real-conversion test and the parity gate's skip accounting is untouched | UNVERIFIED until the first CI run |
-| 11 | driving-slack comparator: LODESTAR = the engine, 2 dp, held to SSI; the Path page shows `int()` | executed: G23 |
+| 11 | driving-slack comparator: LODESTAR = the engine, 2 dp, held to SSI; the product's Path page shows the same two decimals since #743 (ADR-0554) | executed: G23; map M2, section 5 (amended 2026-12-04, ruling 6) |
 
 ## UNVERIFIED (carried into the ADR unless a stage settles it)
 
 - Microsoft Project's own "Save As XML": every MSPDI in the corpus was written by MPXJ, none by MS Project.
 - Windows and macOS: Java discovery, the no-console flag, temporary-directory removal — executed on Linux only.
-- Real PowerPoint and Acrobat on a 2.4 export; real Calibri.
-- Whether SSI floors a negative sub-day slack as the engine does (ADR-0306's standing ask).
+- Real PowerPoint and Acrobat on an export of this unit; real Calibri (amended 2026-12-04, ruling 10).
+- Whether SSI floors a negative sub-day slack as the engine does (ADR-0306's standing ask). ADR-0554 records what
+  SSI's own trace log shows of the DISPLAY: 3,163 of 3,181 rows agree with two decimals half away from zero, 11 exact
+  half-hundredths round the other way, 7 differ in the minutes themselves — its figures, not re-run here
+  (anchor moved, session 5).
 - Memory, which stage B owes (G31, G36): peak RSS through the real route at the 64 MB cap, one schedule upload at a
-  time, and 60 alternating re-uploads of the largest MSPDI (23.8 MB) in both slots under G36's interning and its
-  four-schedule bound. Known so far only in parts, each measured at 2–16 MB and extrapolated (the attack's probes,
-  tracemalloc or peak deltas; not re-run): the multipart parse about 10.5–12× the body (about 670–770 MB at 64 MB), a
-  real MSPDI's tree about 5.6× its bytes, a crafted `<Project>` of tiny elements about 26×. With the number in hand
+  time (sub-stage B8), and 60 alternating re-uploads of the largest MSPDI (23,757,515 bytes) in both slots under
+  G36's interning and its four-schedule bound (B10). Known so far, MEASURED at size by map M2 (session 4; v2's
+  figures were extrapolated from 2–16 MB): the server's own multipart parse costs 9.6–11.0× the body, +616 to
+  +642 MB at 64 MiB; the real 22.97 MB MSPDI reads at 54 → 239–245 MB; a crafted `<Project>` of tiny elements costs
+  24.0× at 16 MiB and 22.1× at 64 MiB, and 64 MiB of `<a/>` under `<Project>` is READ as no tasks at +1,415 MB in
+  10.5 s (anchor moved, session 5). With the route's number in hand
   the lead rules whether an upload's file part is taken by slicing the body (the email parser then reading the part
   headers only).
-- The task and element caps' values, which stage B owes (G31): 400,000 minimal tasks (16.7 MB) read in 7.3 s at a
-  343 MB peak (the attack's probe; not re-run); `select`, the layout, `driving_slack` and the target picker at about
+- The task and element caps' values, which stage B owes (G31; sub-stage B10): 400,000 minimal tasks (17,489,054
+  bytes) read in 5.8 s at a 503 MB high-water mark (map M2, A-07, its own minimal shape; v2 had 16.7 MB, 7.3 s,
+  343 MB) (anchor moved, session 5); `select`, the layout, `driving_slack` and the target picker at about
   10^6 tasks were not run, and each holds the session lock that Quit waits behind. Until they are measured, the caps
   have no number.
 
-## Order as re-planned (2026-12-02, after two container restarts and a model change)
+## Order as re-planned (2026-12-04, session 5: after rulings 6-11 and #744's merge)
 
-A (built, attacked: 11 findings, 5 to fix) and D1 (layout + oracle + reconcile done; 26 painter-dependent reds
-left by design) are on disk. The previous model's limit stopped A's fix and re-verify agents and D1's attack; the
-operator ruled "continue using Opus 5.5". Next: A's fixes ∥ D1b (painters) → A's re-verify ∥ D1's attack →
-merge → B → C → D2 → E → F. The stage-A attack's findings, reproducers and held list: `<scratchpad>/build/V.md`
+The order of 2026-12-02 (A's fixes ∥ D1b → A's re-verify ∥ D1's attack → merge → B → C → D2 → E → F) is history:
+the operator split the dates out, and they shipped as LODESTAR 2.4.0 (#744) (amended 2026-12-04, ruling 10). What is
+on this branch: stage A, the schedule core (built, attacked, fixed), and `main` @ `bb33bd23` merged in (`e2a21b07`),
+dates and all. What is next, one after another in the main tree: the bridge's R10 fix (its patch applied and the
+archive rebuilt by the lead) → B0 → B1 → B2 → B3 → B4 → B5 → B6 → B7 → B8 → B9 → B10 → B11 → C → D2 → E → F. B0
+changes no source: it pins what stage B must not move, and stage B does not go past it until its pins are in and
+its experiment has answered. A sub-stage that adds an archive member or a static file registers it and says so in
+its return; the LEAD rebuilds the archive. The model: the operator last said the strongest available one for the
+lead and every agent (ADR-0240). The stage-A attack's findings, reproducers and held list: `<scratchpad>/build/V.md`
 and `<scratchpad>/build/V/` (copied into the branch under `docs/STATE/lodestar-2.4-build/wip/notes/`).
