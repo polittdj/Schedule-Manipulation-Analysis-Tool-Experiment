@@ -435,6 +435,39 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 — A twin can be red for its oracle's own error; a redundant check can hide a mutant from every outcome test; a sentence the operator reads must be true on the operator's platform (ADR-0556)
+
+* **What happened.** On POSIX a backslash is no path separator, so `Path(r"C:\Program Files\Java")` is one relative
+  file name, read from the working folder. The product's Java lookup searched seven such names, and a relative
+  `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`: a planted `java.exe` was
+  found, judged the operator's own, preferred over the machine's own Java and run at conversion; `strace` counted 15
+  of the lookup's 37 file calls on relative names. One gate — `Path(place).is_absolute()` before every folder
+  searched — took it to 0 of 22. The finding was testimony from #738's session, re-measured on the product first.
+* **A twin can be red on `main` for the oracle's own error.** The plan said an unset `PATH` reads as `os.defpath`; the
+  twin written from it, meant to be green on `main`, was red there — `shutil.which` reads `os.confstr("CS_PATH")`
+  first and `os.defpath` only where the system has none. Code and twin were corrected (two cases). **The lesson:**
+  before writing an oracle that mirrors the standard library, read that library's source for the interpreters the
+  product ships on (3.11.18 and 3.13.18 here); a twin red where nothing changed is a finding about the oracle first.
+* **A redundant second check hid a mutant from every outcome test.** The POSIX `PATH` walk asked only absolute
+  folders AND checked that its answer was absolute. Dropping the answer check was an equivalent mutant (M13: an
+  absolute folder gives an absolute answer), and while that check stood, a mutant of the folder gate changed no
+  answer an outcome test could see — only the kernel-watch test, which counts relative names, went red. The dead
+  check was removed. **The lesson:** remove provably dead defensive code, so that every line can fail a test; belt and
+  braces can leave the braces untestable.
+* **A sentence the operator reads must be true on the platform the operator runs.** The new reason first said a
+  relative setting was "not looked in" — true on POSIX, where the walk is ours; false on Windows, where the standard
+  library still looks in the working folder and only its answer is refused. The operator runs Windows: the text says
+  "Passed over". The same re-reading caught "the batch run's arguments END in the schedule's path" (the last is the
+  output XML; the docstring now says "carrying"). Where the operator's platform cannot be executed here, word the
+  sentence to what is true on both and mark the rest UNVERIFIED.
+* **A judgment says who owns a file, not where the lookup read it from.** Two premises fell at the census, before the
+  first edit: the owner / mode judgment passes a plant the operator owns (A3), and a plant does not need a Java-less
+  machine to win — `jdk-999` outranked `/usr/lib/jvm`'s Java by its version name (A4). Count the class with a census
+  before pricing the fix.
+* **A recorded recipe that worked first time.** The installers were rebuilt in this shallow clone without touching
+  it: the MPXJ pin fetched into a scratch bare repository (blobless, depth 1) and reached through
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF` — the kickoff's twelfth section; `.git/shallow` unchanged.
+
 ### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
 
 * **A split is a claim.** "These 37 files are exactly the dates work" was proven by blob identity and one patch hash

@@ -21023,3 +21023,65 @@ commit, not a rebase. The resolution:
   (`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red here, three cases, found 2026-12-03
   23:00Z); a depth-2 fetch at 2026-12-04 00:15Z moved the boundary to its parent `66d98c33` (3 failed → 3 passed).
   @@LOG-GATE@@
+
+## 2026-12-04 — The product's Java lookup looks only in folders named by an absolute path; a relative setting is passed over and named (ADR-0556) · v1.0.308
+
+- **Branch** `claude/friendly-franklin-gxzcls` from `main` @ `bb33bd23` (#744's squash); its draft pull request is
+  found by the branch name. **The finding:** testimony from #738's session (flag F5 in its `NEXT-SESSION.md` at
+  `a50eca76`), measured there on LODESTAR's bridge, whose fix is #738's — on POSIX a backslash is no path separator,
+  so the Windows Java roots are relative names read from the working folder. This unit is the PRODUCT's twin only.
+- **Recorded (read through the API, 2026-12-04 06:45Z):** #744 → `bb33bd23`, squash-merged by the operator at
+  03:51:43Z (parent `2fe49955`), tree `86161b14` = its head `2067c991`'s (11 of 11 checks success there); `main`'s CI
+  #2096 (47262301969) and installer-smoke #876 (47262302129) for `bb33bd23`: **success**, all eleven check runs (the
+  last, `browser`, at 05:18:21Z). `main` carries #744's documents as pushed: three placeholder markers stand where its
+  gate result belongs (its handoff section, the last line of the entry above, ADR-0555). #744's record is #738's
+  session's (its `NEXT-SESSION.md`, Session 5, step 5; branch `claude/modest-bell-r39bw3`, not pushed when read) and
+  is not duplicated here; this branch's rotation moved the handoff's marker verbatim into the archive. Open: #738 only
+  (head `a50eca76`; `main` @ `bb33bd23` merged, 52 ahead and 0 behind; highest ADR 0555, v1.0.307 — no number of its
+  own).
+- **Measured first, on `main` @ `bb33bd23`, by execution** (ADR-0556's table has every case): with a planted stand-in
+  `java` that records its runs, one root per fresh process, the seven `_WINDOWS_JAVA_ROOTS` (W1–W7) were found under
+  `<cwd>/C:\Program Files\…/jdk-999`, judged the operator's own, preferred over `/usr/lib/jvm`'s Java and RAN at
+  conversion — once one-shot, twice in a batch; never at the probe, which asks no version. A relative `LOCALAPPDATA`
+  (L1–L4), `JAVA_HOME` (J1–J4) and `PATH` folder (P1–P4: `.`, an empty entry, `bin`) RAN too; `C:\jdk\bin` split at
+  `:` (P5) and a relative `tools/jre` were found (tests). `strace -f -e trace=file` of the lookup alone: 15 of its 37
+  file calls on relative names before, 0 of 22 after.
+- **The fix** (`importers/mpp_mpxj.py`): one gate, `_absolute_here` (`Path(place).is_absolute()`, the file system
+  never asked), before every folder searched — `JAVA_HOME`, each POSIX `PATH` folder, `tools/jre`,
+  `LOCALAPPDATA\Programs\…`, the seven install folders, `/`. `PATH` on POSIX is walked here, in order
+  (`_java_on_path`), an unset `PATH` read as `shutil.which` reads it (`CS_PATH`, then `os.defpath`); on Windows the
+  standard library's lookup is kept and an answer that is not an absolute path never used. The pins `SF_JAVA` /
+  `SF_MPXJ_HOME` are unchanged (ADR-0553). The no-Java reason gains "Passed over: …", naming each relative setting and
+  ending "Give the full path." `tools/installer/check_deployed_mpp.py` matches that reason by prefix (the old equality
+  made its `main()` return 1 on a Java-less runner with a relative setting).
+- **What fell (QC-3):** A3 the judgment stops a plant · A4 a plant only wins where no real Java is · A6 an unset
+  `PATH` is `os.defpath` (the twin was red on `main`: `CS_PATH` first; code and twin corrected) · A7 the POSIX walk
+  needs a check that its answer is absolute (M13 equivalent; removed as dead code) · A8 "not looked in" is true on
+  every platform (it is "passed over" on Windows) · A10 the batch run's arguments END in the schedule's path (the
+  docstring says "carrying"). Held: A1, A2 (differently: at conversion, never at the probe), A5, A9.
+- **Verified:** `tests/importers/test_java_search_roots.py` (39 tests) on `main`: the 38 first written, 32 red, 6 green
+  (the class count and the five twins), each red for its named reason; the 39th, added after review, red on `main` only
+  at its second half (`_passed_over` is not there) — all 39, 33 red, 6 green; after: 39 green. Mutants M1–M12 and
+  M14–M17 each killed by the test that names it (a sandbox copy; all re-run at the close-out); M13 equivalent → A7.
+  Re-aimed
+  `tests/importers/test_coverage_importers.py::test_find_java_returns_path_executable_when_on_path`; pinned the
+  environment of `tests/importers/test_mpp_capability_probe.py::test_the_reasons_are_the_ones_the_conversion_path_has_always_raised`
+  (red unpinned, with `JAVA_HOME=jdk`). The census and `strace` re-run on the fixed tree: 0 relative calls. At the
+  close-out, on the working tree, the 39 with the re-aimed and the pinned test: 41 passed.
+- **Shipped:** `pyproject.toml` 1.0.308; the wheel (2,179,012 bytes; its 282 packaged files byte-identical to `src/`)
+  and the nine installers rebuilt once from it — the MPXJ pin `163d1942…` fetched into a scratch bare repository
+  (blobless, depth 1) and reached through `GIT_ALTERNATE_OBJECT_DIRECTORIES` with `SF_MPXJ_REF` set (its `tools/mpxj`
+  tree equal to `HEAD`'s; the clone's `.git/shallow` untouched). LODESTAR untouched (2.4.0; `build_lodestar.py
+  --check` current, 1,275,244 bytes). `tests/test_state_docs.py` +
+  `tests/installer`: 77 passed, 3 skipped (the MPXJ pin's tree-equality leg: the pin is not in this shallow clone);
+  80 passed with the pin reachable through the scratch alternate. The guards that read these documents, attacked:
+  on the pre-rotation `HANDOFF.md` / `SESSION-LOG.md` (ADR-0556 and 1.0.308 on disk) the state-document guards were
+  red by name, 3 of 5 (the ADR in each document, the version in the handoff's top section), and 5 of 5 green after;
+  a stacked `# (prior)` heading turned the size guard red; DOC-014 was red on the kickoff's old closing line (ADR
+  0555, version 1.0.307) and green on the new; TST-009 stays XFAIL (the archive's two-line header kept).
+- **UNVERIFIED / next:** Windows by execution — run `tests/importers/test_java_search_roots.py` and a planted
+  `java.exe` probe on a Windows host; macOS; other POSIX systems' `CS_PATH` (here `/bin:/usr/bin`, equal to
+  `os.defpath`); #738's bridge reads a relative `JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` as written, by design (at
+  `a50eca76`) — a stated divergence, the product refuses more: re-check it at #738's merge. `TMPDIR` observed, not
+  changed (ADR-0556's "Deliberately NOT done").
+- **The gate:** 2026-12-04, Python 3.13.18, this working tree after the rebuild — `ruff check .` 0 (all checks passed) · `ruff format --check .` 0 (1474 files) · `python -m mypy src/` 0 (190 files) · `bandit -q -r src` 0 · `node --check` 0 (the glob form checks only the first file; one file at a time: 69, 0 failed) · `python -m pytest -q` 1 — 7838 passed, 534 skipped, 104 xfailed, 2 failed, both environment-gated (`tests/reports/test_pdf_export.py`'s two `pdfdetach` tests: this container's `pdfdetach` is a stand-in that quotes `-list` names and refuses `-saveall`; the same 2 fail on `main` @ `bb33bd23` here, whose CI is green); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (shallow clone), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright), 0 xfailed.

@@ -26,7 +26,36 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307)
+## A fifteenth pull request beside the campaign (2026-12-04, ADR-0556 — the product's Java lookup looks only in folders named by an absolute path; v1.0.308)
+
+`claude/friendly-franklin-gxzcls`, from `main` @ `bb33bd23` (#744's squash) — its draft pull request is found by the
+branch name; the OPERATOR merges. On POSIX the seven `_WINDOWS_JAVA_ROOTS` of `importers/mpp_mpxj.py` were relative
+names read from the working folder: a `java.exe` planted under a folder so named was found, judged the operator's own,
+preferred over the machine's own Java and RUN at conversion — and so were a relative `JAVA_HOME`, `LOCALAPPDATA`,
+`tools/jre` and the `.`/empty/relative folders of `PATH`. One gate, `_absolute_here`, now stands before every folder
+searched; a relative setting is passed over and named in the no-Java reason ("Passed over: … Give the full path.").
+**Do NOT re-open:** the census (W1–W7, L1–L4, J1–J4, P1–P5, `tools/jre`), the `strace` count (15 of 37 file calls on
+relative names → 0 of 22), the red first (32 red / 6 green on `main` for the 38 first written → 39 green; the 39th,
+added after review, is red on `main` only at its second half), the mutants (M1–M12 and M14–M17 killed by name; M13
+equivalent, removed as dead code). **By design, not holes:** the pins `SF_JAVA` / `SF_MPXJ_HOME` are read
+as written (ADR-0553); Windows' own `PATH` lookup is kept and only an answer that is not an absolute path refused;
+`TMPDIR` is observed, not changed. **Open for the OPERATOR:** merge it or not. **Still open** (ADR-0556's UNVERIFIED
+says what settles each): **Windows by execution** — run `tests/importers/test_java_search_roots.py` and a planted
+`java.exe` probe on a Windows host; macOS; other POSIX systems' `CS_PATH`. **For #738:** its bridge reads a relative
+`JAVA_HOME`, `PATH` folder or `LOCALAPPDATA` as written, by design (read at `a50eca76`) — a stated divergence, the
+product refuses more; reconcile it when #738 merges. **#744's record** (`main` @ `bb33bd23` carries three placeholder
+markers where #744's gate result belongs) is #738's session's — do not duplicate it; if it reaches `main` first, merge
+`main` and rotate the handoff again, so that the archive's top section is the corrected text. **Traps paid:** a twin
+written from memory of the standard library (an unset `PATH` is `os.defpath`) was red on `main` — `shutil.which` reads
+`CS_PATH` first: read the source before writing the oracle · a redundant answer check behind the folder gate made a
+gate mutant invisible to every outcome test (only the kernel watch saw it): provably dead defensive code is removed ·
+a sentence the operator reads is checked against Windows, the platform the operator runs ("passed over", not "not
+looked in") · the installers were built in the shallow clone through a scratch alternate (the twelfth section's
+recipe), `.git/shallow` untouched. **Measured-false, do NOT re-chase:** "the owner / mode judgment stops a plant" (a
+plant the operator owns passes it); "a plant wins only where no real Java is" (`jdk-999` outranked `/usr/lib/jvm`'s
+Java); "the batch run's arguments end in the schedule's path" (the last is the output XML).
+
+## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307) — MERGED as `bb33bd23`
 
 `claude/zealous-hamilton-4ldkzt`, draft #744 — the OPERATOR merges. The dates work of #738's stage D1 (the operator's ask
 of 2026-12-01, item 1), split out at the operator's ruling 10 of 2026-12-03 and released as LODESTAR **2.4.0**: a bar's
@@ -731,5 +760,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0555. Version
-1.0.307. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0556. Version
+1.0.308. Schema 2.17.0.
