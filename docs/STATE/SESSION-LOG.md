@@ -21023,3 +21023,20 @@ commit, not a rebase. The resolution:
   (`test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact` red here, three cases, found 2026-12-03
   23:00Z); a depth-2 fetch at 2026-12-04 00:15Z moved the boundary to its parent `66d98c33` (3 failed → 3 passed).
   @@LOG-GATE@@
+
+## 2026-12-04 — An MSPDI file's text is established from its bytes or refused by name; A0923-IMP-004 closed (ADR-0558) · v1.0.310
+
+- **Branch** `claude/kind-dirac-rfs1tm`, fresh from `origin/main` @ `bb33bd23` (#744, merged 03:51:43Z). Brief: the operator's of
+  2026-12-04 — the MSPDI importer never shows a garbled name; a UTF-16 file without a mark is read correctly or refused by name.
+- **Reproduced first** (probe, 16 byte forms × file / upload / text): UTF-16 without a mark GARBLED ('Caf뿯½' LE, 'Cafï뾽' BE);
+  Latin-1 / windows-1252 GARBLED ('Caf\ufffd', A0923-IMP-004); UTF-16 with a mark and UTF-32 refused only as "malformed".
+- **Landed:** `importers/mspdi.py::decode_mspdi_bytes` (UTF-8 / UTF-16 established, everything else refused by name, strict),
+  the NUL rule in `parse_mspdi_text`, the upload and the converter routed through the decoder; new
+  `tests/importers/test_mspdi_text_encoding.py` (406 cases); ADR-0550's tests amended (its no-mark UTF-16 pin REVERSED);
+  A0923-IMP-004's reproducer is a passing pin; the audit register and the repair plan's U11 record the close.
+- **Verified:** red on pristine `bb33bd23` 419 failed / 170 passed / 8 xfailed → 589 passed / 8 xfailed on the branch (lead's
+  re-run); 32 implementer mutants + 3 of the lead's, each red by name; 46 tracked XML and 29 converted reference `.mpp`
+  unchanged. Implementation by a delegated agent; every claim above re-run by the lead before it was written here.
+- **Numbering:** #746 took ADR-0556 / 1.0.308 and #745 ADR-0557 / 1.0.309 while this ran. #744's own log entry above still
+  ends in an unfilled `@@LOG-GATE@@` (a forced WIP snapshot; this log is append-only, so it stays).
+- **Gate:** @@G558@@

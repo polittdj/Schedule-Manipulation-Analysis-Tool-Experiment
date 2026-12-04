@@ -1769,6 +1769,7 @@ FINAL MESSAGE (five lines): the unit's status; each reproducer's state (XFAIL ->
 | dependencies | U05 (`web/app.py`) and U07 (`importers/mspdi.py`): start from a base that contains both. |
 | findings covered | A0923-IMP-004 (T2) — `tests/audit/test_audit_20260923_imp.py::test_a0923_imp_004_a_windows_1252_mspdi_keeps_its_names_or_is_refused` |
 | pull requests | One pull request. |
+| status | **LANDED — ADR-0558 (v1.0.310, 2026-12-04)**, with the alternative below (refuse any non-UTF-8 declaration by name), widened to UTF-16 without a byte-order mark; the JSON divergence recorded there, not changed |
 
 **Proven root cause.** `src/schedule_forensics/importers/mspdi.py:135` and `web/app.py:8166` decode every MSPDI as UTF-8 with `errors="replace"`, whatever its XML declaration says. A windows-1252 (or ISO-8859-1) file therefore loads with task names mangled to U+FFFD, no import note, and an upload summary of '1 loaded, 0 rejected'. The 2026-07-13 audit named this decode (L7); it was never registered. A sibling at the same boundary: an uploaded tool `.json` is decoded strictly (`web/app.py:8164`) while the file path decodes it with `errors="replace"` (`importers/json_schedule.py:113`).
 

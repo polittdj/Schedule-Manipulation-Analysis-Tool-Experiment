@@ -26,6 +26,21 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
+## A fifteenth pull request beside the campaign (2026-12-04, ADR-0558 — an MSPDI file's text is established from its bytes or refused by name; v1.0.310)
+
+**Done — do not re-open:** every MSPDI route (file, upload, the converter's output) decodes through
+`importers/mspdi.py::decode_mspdi_bytes` — UTF-8 or UTF-16 where the mark, bytes and declaration establish it, everything
+else refused by name; `parse_mspdi_text` refuses U+0000. A0923-IMP-004 (repair unit U11) is CLOSED: its reproducer is a
+passing pin. ADR-0550's pin "a plain UTF-16 no-mark document is read" is REVERSED (true only of an ASCII fixture).
+**Next:** the JSON divergence (`importers/json_schedule.py:113` decodes with `errors="replace"`; the upload lets a
+`UnicodeDecodeError` escape) — its own pull request, red first. XER is #745's (ADR-0557). #738's G14 must mirror ADR-0558.
+**Traps:** ADR/version numbers moved under the work (#746 took 0556/1.0.308, #745 0557/1.0.309) — re-list open PRs
+right before committing state docs; a `str` handed to `pyexpat` is re-sniffed as UTF-16 when its UTF-8 has a `00` in the
+first two bytes; forced WIP snapshots merge with their placeholders (`@@GATE@@`, `@@LOG-GATE@@` in #744's docs).
+**Measured false — do not re-chase:** "the tracked corpus needs a non-UTF-8 reading" (46 XML / 29 converted `.mpp`, all
+strict UTF-8 declared UTF-8); "the converter's `read_text` newline translation matters" (zero CR bytes; XML 1.0 §2.11
+normalises line ends in the parser — pinned).
+
 ## A fourteenth pull request beside the campaign (2026-12-03, ADR-0555 — LODESTAR 2.4.0: a bar's dates stand at the bar; v1.0.307)
 
 `claude/zealous-hamilton-4ldkzt`, draft #744 — the OPERATOR merges. The dates work of #738's stage D1 (the operator's ask
@@ -731,5 +746,5 @@ gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0555. Version
-1.0.307. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0558. Version
+1.0.310. Schema 2.17.0.

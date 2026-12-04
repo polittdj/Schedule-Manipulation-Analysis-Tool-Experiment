@@ -414,17 +414,18 @@ _CP1252_MSPDI = f"""<?xml version="1.0" encoding="windows-1252" standalone="yes"
 </Project>""".encode("cp1252")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="A0923-IMP-004: parse_mspdi and POST /upload decode an MSPDI declared and encoded as "
-    "windows-1252 as UTF-8 with errors='replace', so task names load with U+FFFD and no import "
-    "note ('loaded 1 schedule(s); 0 rejected')",
-)
 def test_a0923_imp_004_a_windows_1252_mspdi_keeps_its_names_or_is_refused(
     tmp_path: Path,
 ) -> None:
-    """Claim: at 8c71c639 an MSPDI whose XML declaration reads encoding="windows-1252" and whose
+    """FIXED by ADR-0558: every MSPDI route now decodes with ``decode_mspdi_bytes``, which refuses
+    by name any declared encoding but UTF-8, UTF-16 and (for all-ASCII bytes) US-ASCII /
+    ISO-8859-1 ("MSPDI declaring the encoding 'windows-1252' is refused …") — the "loud refusal"
+    this test accepts. This test therefore carries NO xfail marker (it was
+    ``xfail(strict=True, raises=AssertionError)``): it stays as the pin. Negative control: on
+    ``main`` @ bb33bd23 (the tree before ADR-0558) it fails by name with AssertionError, both
+    entry points loading the name as 'Caf\ufffd fa\ufffdade …'.
+
+    Claim: at 8c71c639 an MSPDI whose XML declaration reads encoding="windows-1252" and whose
     bytes are in that encoding loads through parse_mspdi (importers/mspdi.py:135) and POST /upload
     (web/app.py:8166) with 'Café façade \u2013 Müller\u2019s pour' mangled to five U+FFFD, no
     import note and an upload that reports 1 loaded, 0 rejected. (UTF-16 is refused loudly — not

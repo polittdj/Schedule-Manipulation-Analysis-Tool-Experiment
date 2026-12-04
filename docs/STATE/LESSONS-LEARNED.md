@@ -435,6 +435,24 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-04 — A `str` is not decoded text to expat; a pin proven on an ASCII fixture says nothing about the class; numbers move under the work (ADR-0558)
+
+- **What happened:** ADR-0550 pinned "a UTF-16 document without a byte-order mark is read" — on an ASCII fixture. With
+  'Café' the same file came back 'Caf뿯½': the routes decoded with `errors="replace"`, and `pyexpat`, handed a `str`,
+  re-encodes it as UTF-8 while expat's first-token scan still switches to UTF-16 on a `00` in the first two bytes.
+- **The lesson (fixtures):** a reading pin needs a non-ASCII fixture — é, Ω, 中, an astral character and 'Ã©' — and its
+  oracle must be the `str` the bytes were encoded FROM, never the decoder's own output.
+- **The lesson (seams):** "we decode before parsing" is not a guarantee when the parser re-sniffs. Close the seam at
+  the parser's door (here: refuse U+0000 in the text API) AND census the feeders (an AST test with a failing self-test).
+- **What worked:** predicting the garbled strings before the probe ran (the mechanism was proven, not inferred); a
+  prototype full-suite run that predicted 20 test flips — all 20 appeared, plus one unpredicted (the installer lockstep:
+  any `src/` edit moves it). A first draft echoed declared names whole (1,152-character refusals the 160-character
+  upload notice cut before the remedy) — caught by a probe, capped and pinned.
+- **The trap:** ADR-0556/0557 and v1.0.308/309 were free at 06:30Z and taken by #746 and #745 before the close-out.
+  Re-list the open PRs (their `docs/adr/` and `pyproject.toml`) immediately before writing the state documents.
+- **The trap (inherited):** #744 merged as a forced WIP snapshot with `@@GATE@@` / `@@LOG-GATE@@` unfilled in
+  HANDOFF and SESSION-LOG — grep a close-out's own placeholders before every push.
+
 ### 2026-12-03 — A split is a claim; freeze the tree a battery measures; a trap written in the kickoff is still paid where the command is typed; an agent that waits for another is stranded when either dies
 
 * **A split is a claim.** "These 37 files are exactly the dates work" was proven by blob identity and one patch hash
