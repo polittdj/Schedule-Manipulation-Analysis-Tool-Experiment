@@ -929,3 +929,30 @@ def test_a_deck_whose_marked_slot_lacks_the_facts_is_refused_by_name() -> None:
     assert isinstance(got, str), got
     assert "carry no percent complete" in got
     assert back.onepager is None
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_a_schedule_rebuilt_from_its_deck_says_its_fields_are_not_known(page: str) -> None:
+    """A schedule rebuilt from a deck that lost its record draws its rows with no field named
+    (none is in an alt text: G27) — its ONE sentences function says the fields are not known,
+    never "Nothing is drawn yet: choose …" beside a drawn slide (G30: no false sentence), and a
+    second export of it, restored through its record, says the same.
+
+    Seen red: on the sentences function before this patch (it said "Nothing is drawn yet")."""
+    st = _pair() if page == "compare" else _timeline()
+    back, got = _restored(_without_record(_export(st, page, "pptx")), page)
+    assert not isinstance(got, str), got
+    docs = (back.onepager_prior, back.onepager_current) if page == "compare" else (back.onepager,)
+    said = (
+        "The fields this slide was drawn with are not known: they were in the record its deck "
+        "lost. Drop the schedule's file again to choose them.",
+    )
+    for doc in docs:
+        assert doc is not None and doc.items
+        assert doc.notes == said
+    again, got = _restored(_export(back, page, "pptx"), page)
+    assert not isinstance(got, str), got
+    for doc in (
+        (again.onepager_prior, again.onepager_current) if page == "compare" else (again.onepager,)
+    ):
+        assert doc is not None and doc.notes == said

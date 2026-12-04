@@ -91,6 +91,10 @@ _REASON_WORDS = {
 _LANE_WORDS = "the field that names each task's swimlane"
 _INCLUDE_WORDS = "the flag that marks the tasks to draw"
 _NONE_FLAGGED = "No task of the schedule is flagged to be drawn."
+_FIELDS_LOST = (
+    "The fields this slide was drawn with are not known: they were in the record its deck lost. "
+    "Drop the schedule's file again to choose them."
+)
 _NOT_HELD = (
     "The schedule this slide was drawn from is not held: the slide was restored from its record. "
     "Drop the schedule's file again to change its fields or its driving-slack target."
@@ -186,8 +190,9 @@ def schedule_sentences(
 
     ``problems``: one sentence counting the DISTINCT tasks left out, each by Unique ID with its
     reasons (ten spelled out at most). ``notes``: with a field still to choose, what to choose;
-    with both chosen and no task flagged, that none is. Counts and Unique IDs only — never a name,
-    a field's label or anything else of the file."""
+    with both chosen and no task flagged, that none is; with rows drawn and no field named — a
+    slide rebuilt from a deck that lost its record (G27) — that the fields are not known. Counts
+    and Unique IDs only — never a name, a field's label or anything else of the file."""
     problems: tuple[str, ...] = ()
     if left_out:
         reasons: dict[int, set[str]] = {}
@@ -213,7 +218,11 @@ def schedule_sentences(
         if not key
     ]
     notes: tuple[str, ...] = ()
-    if missing:
+    if missing and drawn:
+        # rows drawn with no field named: a deck that lost its record, rebuilt from its shapes
+        # (LODESTAR 2.5, CONTRACT G27) — the fields were in the record it lost, never "nothing"
+        notes = (_FIELDS_LOST,)
+    elif missing:
         notes = (f"Nothing is drawn yet: choose {' and '.join(missing)}.",)
     elif not drawn and not left_out:
         notes = (_NONE_FLAGGED,)
