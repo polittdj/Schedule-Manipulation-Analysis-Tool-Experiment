@@ -33,3 +33,8 @@ Step 5 (#744's record): NOT started (weekly rate-limit warning; 4 CPUs). Ask the
   tests/installer/test_installers.py::test_embedded_wheel_is_in_lockstep_with_the_source_tree (expected until close-out).
 - CI #2097 (47265786635) runs on e2a21b07; main's CI #2096 (47262301969) for bb33bd23 was still in progress at 04:20Z.
 - Context: 269k of ~368k at 04:22Z (73 %). The lead's own long reasoning is what fills it: keep it short.
+- 04:26Z: the operator answered step 5's question: "do what you recommend" = #744's corrected record gets its OWN
+  documents-only draft pull request from main. Branch claude/modest-bell-r39bw3 (this session's own branch, = main
+  @ bb33bd23), worktree scratchpad/wt-744, workflow wf_f01a58a4-83f (re-derive -> apply + real gate -> attack ->
+  settle; briefs R744-*.md; outputs scratchpad/r744/: RULINGS.json, GATE.md, record.patch, C-findings.json, PR-BODY.md).
+  Agents never commit: the LEAD reviews record.patch, commits in wt-744, pushes, opens the draft pull request.
