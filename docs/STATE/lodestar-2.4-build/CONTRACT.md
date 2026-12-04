@@ -14,7 +14,9 @@ The three sections that follow are the operator's words, verbatim, and are the a
 is the lead's; it was amended on 2026-12-04 (session 5) from rulings 6-11 and from two read-only maps of the
 tree (`<scratchpad>/maps/M1.md`, `M2.md`): each sentence rewritten is marked "(amended 2026-12-04, ruling N)"
 or "(anchor moved, session 5)", and each NEW reading taken to apply a ruling is a flag from G38. Stage B's
-plan is `<scratchpad>/plan/STAGE-B-PLAN.md`, its twelve briefs `<scratchpad>/plan/briefs/B0.md` … `B11.md`.
+plan is `<scratchpad>/plan/STAGE-B-PLAN.md`, its twelve briefs `<scratchpad>/plan/briefs/B0.md` … `B11.md`
+(the lead checkpoints both into the branch, under `docs/STATE/lodestar-2.4-build/wip/notes/session5/` — `plan/`
+and `briefs/`, first at `60ef7fab`; a scratch file may be later than its copy).
 A stage reads this file FIRST; where it and the code disagree, the stage reports it.
 
 ## The operator's ask (2026-12-01, verbatim)
@@ -547,7 +549,11 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
   and the one cap). (e) An OLE2 file whose directory holds `Workbook` or `Book` is an old Excel file; one that holds
   `EncryptedPackage` is a password-protected Office file, and is told so; any other goes to the bridge — UNVERIFIED on
   real .doc / .ppt / .msg files (none here). (f) A slot's generation moves on every committed replacement (G31), is
-  not undone (it stays out of `lodestar_history.CONTENT`) and is not part of the slide (`_NOT_THE_SLIDE` names it).
+  not undone (it stays out of `lodestar_history.CONTENT`) and is not part of the slide (if it is kept on the session,
+  `_NOT_THE_SLIDE` names it; on the server beside the gate, nothing needs to: sub-stage B8 takes the smaller change).
+  (g) G31's gate is taken before the BODY is read, not only "before its multipart parse": today the body is read
+  whole first, so any number of 64 MiB bodies could be held outside a gate taken later (map M2, H4); a second upload
+  to a list route meanwhile is refused unread, as an over-size one already is.
 - **G47** (Quit as built; the lead's to confirm) On `/quit` the server calls `mpp_bridge.stop()` and THEN sends the
   stopped page; `main()`'s own clean-up still runs afterwards and finds nothing left to do. The page names every
   folder still on disk: those `stop()` could not remove AND those a FINISHED conversion could not remove earlier,
@@ -617,6 +623,10 @@ A stage reads this file FIRST; where it and the code disagree, the stage reports
     deterministic — settled. G37 (M1): the custom part's bytes ARE asserted with a payload.
   - D3, D4 and D6 as first written — extras as (label, value), "slack minutes", "refuse 3 by name", the unsigned
     change, the columns' order — each already overruled by G24 / G34 v2 or by a ruling: rewritten in place, below.
+  - The planner's own, found after the lead's checkpoint (`60ef7fab`): the tree MOVED while the plan was written
+    (`0c431923`: R10 in, the member-count test renamed) — the anchors of sub-stages B8-B11 were read again there; an
+    identity pin the plan said moves must HOLD (POLARIS²'s chrome keeps `COMPARE_EXPLAINER`, the very object); G31's
+    gate left the body read outside it (G46 g). The plan's QC-3 table, rows 23-27, holds the detail.
   - What HELD (executed, session 5): assumption 5 — a document that carries its schedule keeps swap, undo / redo,
     snapshot, the preview copy and both caches working, where three naive designs fail; D3's fields at their defaults
     leave an Excel list's eight record carriers and six exports byte-equal and 245 existing tests green; the released
@@ -748,7 +758,7 @@ every path, registered in the transport census; no network; error messages carry
 | D1 | — | SHIPPED as LODESTAR 2.4.0 (#744, `main` @ `bb33bd23`): measure, layout, oracle, five painters, contrast tokens, pins (amended 2026-12-04, ruling 10) | #744's own record — which the operator merged as an unfinished snapshot: unaudited, and not this unit's to hold up for |
 | D1b | — | SHIPPED with D1 as LODESTAR 2.4.0 (#744): the five painters, contrast ink (G9) (amended 2026-12-04, ruling 10) | as D1 |
 | merge | lead, DONE | the other way round: `main` @ `bb33bd23`, with the dates, merged INTO this branch (`e2a21b07`), the archive rebuilt, never a side picked (amended 2026-12-04, ruling 10) | the branch's archive is current and reports 2.4.0 until stage F |
-| R10 | worktree, then the lead | this unit's first step: the bridge's R10 fix, red first, and the bridge's "LODESTAR 2.4" comments renamed 2.5 — its patch applied and the archive rebuilt by the lead BEFORE stage B | a relative pin with the working folder gone is refused by name |
+| R10 | worktree, then the lead — DONE (`0c431923`) | this unit's first step: the bridge's R10 fix, red first, and "LODESTAR 2.4" renamed 2.5 in the bridge's comments and in the member-count test's name — applied and the archive rebuilt by the lead BEFORE stage B | a relative pin with the working folder gone is refused by name |
 | B | main tree — THIS unit | D3, D4, the actions, the server's sniff and caps, the tables' columns, in twelve sub-stages one after another (B0 … B11: `<scratchpad>/plan/STAGE-B-PLAN.md`) (amended 2026-12-04, ruling 10) | derive → export → restore round trips; the released 2.2.1, 2.2.2 and 2.4.0 archives run on 2.5 exports; an Excel list's record byte-equal to 2.2's and its six exports byte-equal to 2.4.0's |
 | C | main tree, after B — this unit | D5 | every control by form and by script; undo; disabled states; rendered in the four views |
 | D2 | main tree — this unit | D6 | oracle rules for the new marks; contrast computed for every hue, view and tone; five painters agree |
@@ -760,9 +770,9 @@ every path, registered in the transport census; no network; error messages carry
 1. **The version, 2.5.0.** `web/lodestar_shell.py::VERSION` is `"2.4.0"` on this branch — the merge brought it —
    and becomes `"2.5.0"`; the pins that name the program's version move by name
    (`tests/lodestar/test_lodestar_surface_uid.py::test_the_program_is_2_4_0_and_its_readme_says_what_2_1_does_with_its_exports`
-   first; the member-count test's name in `tests/lodestar/test_lodestar_pyz.py` carries "lodestar_2_4"). The
-   PRODUCT's version and the ADR's number are the next free ones on that day — fetch, and list the open pull
-   requests, before taking either.
+   first; the member-count test's name in `tests/lodestar/test_lodestar_pyz.py` says "lodestar_2_5" since
+   `0c431923` and moves only with the count). The PRODUCT's version and the ADR's number are the next free ones on
+   that day — fetch, and list the open pull requests, before taking either.
 2. **ADR-0554's sentence, in LODESTAR's README.**
    `docs/adr/0554-the-path-page-shows-driving-slack-to-two-decimals-as-ssi-does.md`,
    section "Consequences", its last bullet (lines 155-158, headed "For #738's LODESTAR 2.4 README" — the unit is
@@ -828,10 +838,10 @@ every path, registered in the transport census; no network; error messages carry
 The order of 2026-12-02 (A's fixes ∥ D1b → A's re-verify ∥ D1's attack → merge → B → C → D2 → E → F) is history:
 the operator split the dates out, and they shipped as LODESTAR 2.4.0 (#744) (amended 2026-12-04, ruling 10). What is
 on this branch: stage A, the schedule core (built, attacked, fixed), and `main` @ `bb33bd23` merged in (`e2a21b07`),
-dates and all. What is next, one after another in the main tree: the bridge's R10 fix (its patch applied and the
-archive rebuilt by the lead) → B0 → B1 → B2 → B3 → B4 → B5 → B6 → B7 → B8 → B9 → B10 → B11 → C → D2 → E → F. B0
-changes no source: it pins what stage B must not move, and stage B does not go past it until its pins are in and
-its experiment has answered. A sub-stage that adds an archive member or a static file registers it and says so in
+dates and all. What is next, one after another in the main tree: the bridge's R10 fix (DONE: applied and the
+archive rebuilt by the lead, `0c431923`) → B0 → B1 → B2 → B3 → B4 → B5 → B6 → B7 → B8 → B9 → B10 → B11 → C → D2 →
+E → F. B0 changes no source: it pins what stage B must not move, and stage B does not go past it until its pins are
+in and its experiment has answered. A sub-stage that adds an archive member or a static file registers it and says so in
 its return; the LEAD rebuilds the archive. The model: the operator last said the strongest available one for the
 lead and every agent (ADR-0240). The stage-A attack's findings, reproducers and held list: `<scratchpad>/build/V.md`
 and `<scratchpad>/build/V/` (copied into the branch under `docs/STATE/lodestar-2.4-build/wip/notes/`).

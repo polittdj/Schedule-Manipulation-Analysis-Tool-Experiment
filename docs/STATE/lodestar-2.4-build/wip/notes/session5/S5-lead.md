@@ -57,3 +57,7 @@ Step 5 (#744's record): NOT started (weekly rate-limit warning; 4 CPUs). Ask the
   attacked or revised, and no stage builds from it until the workflow's revision is in and the lead has read it.
 - Agent S23b launched (brief briefs/S23b.md): the bridge's F5 (security), F1, F2, red first, main tree.
 - Task filed for the operator (task_43be8633): the PRODUCT's twin of F5, its own pull request.
+- ~05:55Z Fable's weekly limit hit (resets 2026-12-10 05:00Z): killed SK1, SK2, RV, R744-B/C/D and S23b. 06:2xZ the
+  operator switched to Opus 5.5 ("continue"). get_session: context 310,218 of 400,000; autocompact threshold 367,000.
+- 06:30Z resumed: the plan workflow (attacks + revision), the record workflow (from R744-B, "resume, don't restart"
+  paragraph added to its brief: c01-c05 green, c06-c15 owed), S23b relaunched (same brief + interruption paragraph).

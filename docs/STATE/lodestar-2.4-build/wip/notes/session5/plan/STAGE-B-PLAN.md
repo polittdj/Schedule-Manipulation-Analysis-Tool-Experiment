@@ -1,16 +1,22 @@
 # STAGE B — the plan (LODESTAR 2.5.0, the native-.mpp unit, #738)
 
 Planner, session 5, 2026-12-04. Tree: `/home/user/Schedule-Manipulation-Analysis-Tool-Experiment`, branch
-`claude/nice-fermi-vwsjau`, HEAD `ddecafcb` when this was written (`e2a21b07` + two notes-only commits).
+`claude/nice-fermi-vwsjau`. Written against HEAD `ddecafcb` (`e2a21b07` + two notes-only commits); the tree MOVED
+while it was written — `0c431923` (the lead: S23's R10 fix applied, the archive rebuilt, "LODESTAR 2.4" renamed 2.5
+in the bridge's comments and in the member-count test's NAME) and `60ef7fab` (the lead's checkpoint of the amended
+contract, this plan as first written and briefs B0-B7). The anchors of B8-B11 were re-read at `60ef7fab`; the
+checkpoint's copies under `docs/STATE/lodestar-2.4-build/wip/notes/session5/` are OLDER than this file and than
+briefs B7-B11 (section 3, rows 23-27, says what changed after it).
 Authority: `docs/STATE/lodestar-2.4-build/CONTRACT.md` AS AMENDED on 2026-12-04 (rulings 1-11 verbatim; G1-G48).
 Everything below is testimony until a sub-stage re-verifies it; line numbers are the pristine tree's and MOVE.
 
 ## 0. How stage B runs
 
 - Twelve sub-stages, **one after another, in the MAIN tree**: B0 → B1 → … → B11. One agent, one context each.
-- **Before B1** the lead applies S23's patch (`/tmp/claude-0/s/681654402863/scratchpad/build/S23.patch`: the
-  bridge's R10 fix; `git apply --check` exits 0 on `ddecafcb`) and rebuilds the archive. B0 changes no source and
-  may run before or after.
+- **S23's R10 fix is IN** (`0c431923`: applied by the lead, the archive rebuilt). A second agent, S23b (brief
+  `/tmp/claude-0/s/681654402863/scratchpad/plan/briefs/S23b.md`: the bridge's leftovers F5, F1, F2), was given
+  `lodestar/mpp_bridge.py` and its test file in the main tree when this plan closed: no sub-stage touches those two
+  files until it has returned and the lead has rebuilt — B7 is the first that does. B0 changes no source.
 - **A file is owned by one sub-stage at a time.** The tables below say who inherits it. A sub-stage that finds it
   must touch a file it does not own STOPS and says so in its return.
 - **Archive bookkeeping.** A NEW archive module is registered by the sub-stage that creates it, in all three
@@ -40,13 +46,13 @@ Everything below is testimony until a sub-stage re-verifies it; line numbers are
 | B4 | the RECORD, format 4: JSON, the Excel carrier, the settings; the positional reader; round trips | rulings 8, 9, 11; G24, G26, G29, G38-G40, G44, G45 | B2 |
 | B5 | the DECK that lost its record; the witnesses: LibreOffice, the released 2.2.1 / 2.2.2 / 2.4.0 on real exports | ruling 10; G27, G35, assumption 8 | B3, B4 |
 | B6 | the TABLES: slack columns, the extras' pairs, row columns, complete columns, signed forms | rulings 2, 8, 11; G34, G38, G39 | B2, B3 |
-| B7 | the BRIDGE's lock and output watch; QUIT that names what it left; tests isolated from a `/quit` | G31 (bridge half), G33, G47 | S23 applied |
+| B7 | the BRIDGE's lock and output watch; QUIT that names what it left; tests isolated from a `/quit` | G31 (bridge half), G33, G47 | S23 in (`0c431923`); S23b returned |
 | B8 | INTAKE: the sniff, per-route caps, one schedule upload at a time, slot generations, a schedule into a slot | G31, G46, G11 | B2, B7 |
 | B9 | the ACTIONS: mapping, target, switches — undoable, logged; the pair's state through load, swap, clear, restore | G23, G39, D5's actions | B4, B8 |
 | B10 | BOUNDS: four schedules across the history, the cache key, task and element caps; every measurement owed | G36, G31's caps, G47 | B8, B9 |
 | B11 | the WORDS: no false sentence about a schedule; LODESTAR invites `.mpp` / `.xml`; POLARIS² stays Excel-only | G30, G32, G48 | B6, B10 |
 
-B3 and B7 depend on nothing after B1 / S23 and may be moved EARLIER (never run beside another: one tree). The
+B3 and B7 depend on nothing after B1 / S23b and may be moved EARLIER (never run beside another: one tree). The
 two largest are B4 and B8; each has a marked seam where the lead may cut it in two (B4: the JSON door | the Excel
 door; B8: `intake.py` alone | the server's gate and generations).
 
@@ -59,7 +65,7 @@ door; B8: `intake.py` alone | the server's gate and generations).
 | `src/schedule_forensics/reports/schedule_read.py` | | own | | | | | | | | | own (caps) | |
 | `tests/reports/test_schedule_read.py` | | own | | | | | | | | | own | |
 | `tests/reports/test_onepager_schedule_model.py` (NEW) | | own | | | | | | | | | | |
-| `src/schedule_forensics/web/lodestar_schedule.py` (NEW) | | | own | | | | | | own (slot loading) | own | own (interning walk) | |
+| `src/schedule_forensics/web/lodestar_schedule.py` (NEW) | | | own | | | | | | own (slot loading) | own | own (interning, the bound's walk) | own (sentences) |
 | `tests/lodestar/test_lodestar_schedule.py` (NEW) | | | own | | | | | | | own | | |
 | `tools/lodestar/build_lodestar.py`, `tests/web/test_monolith_split_contract.py` | | | own | | | | | | own (build only) | | | |
 | `tests/lodestar/test_lodestar_pyz.py` | | | own (census) | | | | | own (its Quit test) | own (census) | | | |
@@ -67,21 +73,21 @@ door; B8: `intake.py` alone | the server's gate and generations).
 | `src/schedule_forensics/reports/pptx.py` | | | | own (the check's alt text) | | own (`_ids`) | | | | | | own (sentences, if any) |
 | `tests/reports/test_onepager_schedule_shapes.py` (NEW) | | | | own | | | | | | | | |
 | `src/schedule_forensics/reports/session_payload.py` | | | | | own | own | | | | | | |
-| `src/schedule_forensics/web/onepager_actions.py` | | | | | own | own | own (the workbook builders) | | | own | | |
+| `src/schedule_forensics/web/onepager_actions.py` | | | | | own | own | own (the workbook builders) | | | own (only if swap / clear must change) | | own (sentences) |
 | `tests/reports/test_session_payload_uid.py`, `tests/lodestar/test_lodestar_surface_uid.py` | | | | | own | | | | | | | own (surface_uid's words) |
 | `tests/lodestar/test_lodestar_restore_api.py` | | | | | own | | | | own | | | |
 | `tests/reports/test_session_payload_schedule.py` (NEW) | | | | | own | own | | | | | | |
-| `tests/reports/test_pptx_libreoffice_interop.py`, `tests/reports/test_deck_fallback_schedule.py` (NEW) | | | | | | own | | | | | own (`_NOT_THE_SLIDE`, if a session attribute appears) | |
+| `tests/reports/test_pptx_libreoffice_interop.py`, `tests/reports/test_deck_fallback_schedule.py` (NEW) | | | | | | own | | | own (ONE line of `_NOT_THE_SLIDE`, only if the generation is kept on the session) | | | |
 | `src/schedule_forensics/reports/schedule_slack.py` | | | | | | | own (a signed form) | | | | | |
 | `src/schedule_forensics/web/lodestar_studio.py` | | | | | | | own (drawers) | | | | | own |
 | `tests/reports/test_onepager_schedule_tables.py` (NEW) | | | | | | | own | | | | | |
 | `src/schedule_forensics/lodestar/mpp_bridge.py`, `lodestar/__main__.py`, `tests/lodestar/test_lodestar_mpp_bridge.py`, `tests/lodestar/conftest.py` (NEW) | | | | | | | | own | | | | |
 | `src/schedule_forensics/web/lodestar_shell.py` | | | | | | | | own (`stopped_page`) | | | | |
-| `src/schedule_forensics/lodestar/server.py`, `tests/lodestar/test_lodestar_server.py` | | | | | | | | own (`/quit`) | own | | own (only if a cap needs the server) | |
+| `src/schedule_forensics/lodestar/server.py`, `tests/lodestar/test_lodestar_server.py` | | | | | | | | own (`/quit`) | own | own (ids for B8's generation test) | own (only if a cap needs the server) | |
 | `src/schedule_forensics/lodestar/intake.py` (NEW), `tests/lodestar/test_lodestar_intake.py` (NEW) | | | | | | | | | own | | | |
-| `src/schedule_forensics/web/lodestar_actions.py`, `tests/lodestar/test_lodestar_studio_api.py` | | | | | | | | | own | own | | |
+| `src/schedule_forensics/web/lodestar_actions.py`, `tests/lodestar/test_lodestar_studio_api.py` | | | | | | | | | own (`perform`'s upload branch; the one upload test) | own | | own (sentences in `lodestar_actions.py`) |
 | `tests/lodestar/test_lodestar_schedule_actions.py` (NEW) | | | | | | | | | | own | | |
-| `src/schedule_forensics/web/lodestar_history.py`, `web/onepager_common.py`, `tests/reports/test_onepager_fill_and_fit.py`, `tests/lodestar/test_lodestar_bounds.py` (NEW) | | | | | | | | | | | own | |
+| `src/schedule_forensics/web/lodestar_history.py`, `web/onepager_common.py` (ONLY `cached_layout`), `tests/reports/test_onepager_fill_and_fit.py`, `tests/lodestar/test_lodestar_bounds.py` (NEW) | | | | | | | | | | | own | |
 | `src/schedule_forensics/web/onepager.py`, `web/onepager_compare.py`, `web/lodestar_launch.py`, `web/static/lodestar_studio.js`, `tests/lodestar/test_lodestar_schedule_words.py` (NEW), `tests/web/test_onepager_surface_uid.py` | | | | | | | | | | | | own |
 
 ### B0 — pins before change, and assumption 5
@@ -149,9 +155,11 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `test_a_refusal_is_kept_as_its_kind_never_as_a_sentence`,
   `test_no_left_out_name_and_no_title_of_the_file_enters_the_document`,
   `test_the_same_bytes_give_the_same_digest_and_the_held_schedule_object`.
-- **Pins moved (old → new):** `tests/lodestar/test_lodestar_pyz.py::test_the_archive_holds_exactly_57_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_4_name`
+- **Pins moved (old → new):** `tests/lodestar/test_lodestar_pyz.py::test_the_archive_holds_exactly_57_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5_name`
+  (its name since `0c431923`; it ended `…lodestar_2_4_name` when this plan was first written)
   → `::test_the_archive_holds_exactly_58_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5` (`== 57` → `== 58`;
-  `MEMBERS` + 1); `tools/lodestar/build_lodestar.py::MODULES` 35 → 36; `LAYER_ORDER` + 1.
+  `MEMBERS` + 1); `tools/lodestar/build_lodestar.py::MODULES` 35 → 36 (counted at `60ef7fab`: 35, and
+  `len(MEMBERS) == 57`); `LAYER_ORDER` + 1 (that census lists `web/` modules only).
 - **Leaves:** loading a slot → B8; the session walk for interning and the four-schedule bound → B10; the card → C.
 
 ### B3 — the layout's reading of a schedule item (adds NO layout field: G43)
@@ -269,8 +277,12 @@ door; B8: `intake.py` alone | the server's gate and generations).
 - NEW `lodestar/intake.py`: the kind by the first bytes (G31, G46); the OLE2 directory read with `struct`.
   `lodestar/server.py`: caps fixed per route before a byte is read (list 64 MB + framing; risks, restore 20 MB +
   framing); an unknown upload route refused unread; a refusal names its route's kind and cap; ONE schedule upload at
-  a time (the gate before the multipart parse; an .xlsx releases it once read); the work outside the session lock,
-  on the request thread; a generation per slot. `perform`'s upload lands a schedule as an UNMAPPED schedule document.
+  a time — the gate taken BEFORE THE BODY IS READ (map M2, H4: G31's "before its multipart parse" leaves any number
+  of 64 MiB bodies, read whole, outside it; contract G46 g), an .xlsx releasing it once its kind is known; the work
+  outside the session lock, on the request thread; a generation per slot, counted in ONE LODESTAR-only place (on the
+  server beside the gate, or on the session — then `_NOT_THE_SLIDE` names it: the smaller change wins).
+  `perform`'s upload lands a schedule as an UNMAPPED schedule document — a NEW object every time (`perform` decides
+  a load by identity). One REAL `.mpp` goes through the real route (`00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp`).
 - **Tests (named), `tests/lodestar/test_lodestar_intake.py`:**
   `test_the_kind_is_told_by_the_bytes_never_the_name[<kind>]`,
   `test_utf_16_with_no_mark_is_refused_by_name_never_read`,
@@ -296,32 +308,41 @@ door; B8: `intake.py` alone | the server's gate and generations).
   ("Could not read that file…" → the sentence naming .xlsx, .mpp and .xml); MUST HOLD:
   `tests/lodestar/test_lodestar_restore_api.py::test_an_export_dropped_on_a_list_slot_is_refused_and_points_at_restore`,
   `tests/lodestar/test_lodestar_review_findings.py::test_ls04_a_plain_browser_upload_still_parses_through_the_rebuilt_header`;
-  the member count `58` → `59` (`MEMBERS`, the test's name, `MODULES` 36 → 37).
+  the member count `58` → `59` (`MEMBERS`, the test's name, `MODULES` 36 → 37; no `LAYER_ORDER` entry: `lodestar/`).
 - **Measurement owed (G31):** peak RSS through the REAL route at the 64 MB cap, one schedule upload at a time
   (map M2: the multipart parse alone +616 to +642 MB) — the number the lead rules on (slice the body, or not).
 
 ### B9 — the actions
 
 - `lodestar_actions.ACTIONS` gains `mapping`, `target`, `slack` (each `/api/<name>` through `server._api`, which
-  dispatches any name in `ACTIONS` — READ, not executed: its first check); each is undoable and named in the
-  session log; a change that needs the schedule after a restore is refused by name ("needs the file again").
+  dispatches any name in `ACTIONS` — READ, not executed: its first check; a body's values are strings); each is
+  undoable in ONE step and named in the session log by a label free of names and aliases; a change that needs the
+  schedule after a restore is refused by name ("needs the file again") while the switches still work; a schedule
+  loaded beside another takes the pair's state AND starts from the other slot's mapping where its field keys exist
+  (D5). NOT ruled, so NOT built: a schedule dropped on a slot that already held one does not inherit that slot's
+  mapping — an open question for the operator. B8's generation test gains the three actions (7 → 10 ids).
 - **Tests (named), `tests/lodestar/test_lodestar_schedule_actions.py`:**
   `test_swap_on_a_restored_pair_keeps_the_target_and_both_switches`,
   `test_a_mapping_change_redraws_from_the_schedule_and_is_undone_whole`,
   `test_a_target_is_set_on_both_documents_and_a_refusal_is_kept_as_its_kind`,
   `test_a_schedule_loaded_beside_one_that_holds_a_target_takes_the_pairs_state`,
+  `test_a_second_schedule_starts_from_the_other_slots_mapping_where_its_fields_exist`,
   `test_with_an_excel_list_on_either_slot_the_target_is_refused_with_the_reason`,
   `test_after_a_restore_a_mapping_or_target_change_asks_for_the_file_again`,
   `test_every_new_action_is_in_the_session_log_and_answers_its_api_route`.
-- **Pins moved:** any test that enumerates `ACTIONS` (none found by grep; it reports what it finds).
+- **Pins moved:** any test that enumerates `ACTIONS` (none found by grep; it reports what it finds). MUST HOLD:
+  `tests/lodestar/test_lodestar_studio_api.py`'s `STATE_KEYS` and `OWNED` censuses (the pair's state lives in the
+  documents: no session attribute, no `/api/state` key — the keys are C's).
 - **Leaves to C:** every control, the form routes (`_FORM_ROUTES`), the script, the disabled states' markup, the
   target picker — and the OPEN Law-1 question on the GET routes, which the lead rules before C builds the picker.
 
 ### B10 — bounds, and every measurement owed
 
 - G36: at most four distinct schedules over the session's slots, `History`'s past and future and both cache keys;
-  a capture past that keeps its documents and drops their schedule; `cached_layout` stores the key on a hit;
-  re-uploads intern by digest. G31: a task cap and an element cap in `schedule_read._parse_document`, their VALUES
+  a capture past that keeps its documents and drops their schedule (never a slot's own; the steps are rebuilt, a
+  cache entry that alone holds a fifth is dropped); `cached_layout` stores the key on a hit; re-uploads intern by
+  digest AT COMMIT — the `Schedule`, never the document (skipping the conversion for a known digest needs B8's
+  path: measured, not built). G31: a task cap and an element cap in `schedule_read._parse_document`, their VALUES
   from measurement, each a named refusal (no fixture may reach either: the differential suites must hold).
 - **Tests (named), `tests/lodestar/test_lodestar_bounds.py`:**
   `test_sixty_alternating_re_uploads_keep_two_schedules_alive`,
@@ -331,10 +352,15 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `test_a_project_of_tiny_elements_past_the_element_cap_is_refused_by_name`,
   `test_no_tracked_schedule_comes_near_either_cap`.
 - **Pins moved:** MUST HOLD: `tests/reports/test_onepager_fill_and_fit.py::test_the_layout_is_laid_out_once_per_state_and_again_when_the_state_changes`,
-  `::test_mutation_a_cache_that_ignores_its_key_serves_a_stale_slide`, `::test_the_snapshot_carries_every_attribute_of_the_session_protocol`.
+  `::test_mutation_a_cache_that_ignores_its_key_serves_a_stale_slide`, `::test_the_snapshot_carries_every_attribute_of_the_session_protocol`;
+  the sixty-step log tests of `tests/lodestar/test_lodestar_studio_api.py`; stage A's differential suites
+  (`tests/reports/test_schedule_read.py`, `tests/reports/test_schedule_slack.py`: no test of theirs may move).
 - **Measurements owed (G31, G36):** 60 alternating re-uploads of the largest MSPDI (23,757,515 bytes) in both slots
   through the real route — RSS before, peak, after; a crafted file at the cap; `select`, the layout, `driving_slack`
-  at the task cap, and Quit's wait behind the session lock then (G47); the caps' two numbers and why.
+  at the task cap, and Quit's wait behind the session lock then (G47); the caps' two numbers PROPOSED with the
+  table behind them — the lead rules them. The largest tracked MSPDI is
+  `tests/fixtures/golden/ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz` (23,757,515 bytes un-gzipped,
+  2,126 tasks: counted at `60ef7fab`).
 
 ### B11 — the words
 
@@ -349,9 +375,18 @@ door; B8: `intake.py` alone | the server's gate and generations).
   `test_lodestars_empty_state_and_help_invite_a_schedule_and_polaris_stays_excel_only`,
   `test_a_list_slot_accepts_mpp_and_xml_and_the_other_slots_do_not`,
   `test_a_schedule_with_nothing_mapped_is_never_told_to_load_a_list`.
-- **Pins moved (old → new):** `tests/web/test_onepager_surface_uid.py`'s identity pin (LODESTAR's sentence IS
-  POLARIS²'s → LODESTAR's is POLARIS²'s base plus its addition); `tests/lodestar/test_lodestar_surface_uid.py`'s
-  "What the Excel list holds" pins; MUST HOLD: `tests/web/test_onepager_page.py`'s substring pins and `COLUMNS_HELP`'s.
+- **Pins:** MUST HOLD — POLARIS²'s words and objects: `tests/web/test_onepager_page.py`'s substring pins;
+  `tests/web/test_onepager_surface_uid.py::test_the_column_help_names_the_columns_the_reader_reads`,
+  `::test_mutation_the_five_column_help_is_named_by_its_column`, and
+  `::test_the_rules_no_longer_say_the_sheet_has_no_id_to_follow`, whose line
+  `_EXPLAINERS["One-Pager Compare"] is COMPARE_EXPLAINER` is the ONLY identity pin (POLARIS²'s chrome keeps the
+  object; LODESTAR's own explainer is a new one) — this plan first listed it as a pin that MOVES: wrong, row 23.
+  LODESTAR's own word pins hold for an Excel list and move by name only where an invitation changes:
+  `tests/lodestar/test_lodestar_surface_uid.py::test_the_tours_first_step_names_the_six_columns_of_the_template`,
+  `::test_the_empty_studio_explains_the_six_columns_and_offers_layouts_without_letters`,
+  `::test_the_studio_says_how_the_lists_were_matched_in_each_mode`.
+- **Seam:** the census, the helper and the sentences | G32's invitations. It owns, for their sentences only, the
+  shared `web/onepager_actions.py` too ("load a one-pager list first", "No usable rows" are made there).
 - **Leaves to F:** the README and USER-GUIDE.
 
 ## 2. What stage B leaves to C / D2 / E / F
@@ -387,16 +422,27 @@ the released archives: `/tmp/claude-0/s/681654402863/scratchpad/plan/p/arch221/`
 | 11 | a document of no items is a state the code already meets | `q4_empty_doc.py` | HELD for the exports (the PowerPoint and PDF actions answer a sentence; both workbooks are written); its WORDS are false for a schedule ("load a one-pager list first — there is no slide to export", "No usable rows in … the sheet has no task or milestone rows") → B2, B11 |
 | 12 | G31 v2: a UTF-16 file with no mark is refused by the reader | M2's `probe_s19.py`, re-run | **FAILED** — READ, by the reader and the product alike; "Café" comes back garbled. G46 (a): refused at the sniff; the product's side reported |
 | 13 | G33 v2: Quit's `stop()` runs on the request thread today; the `/quit`-then-conversion pair is red today | map M2, S3 / S4 (NOT re-run by the planner) | **FAILED per M2** — today the server never calls `stop()`; the pair is green. B7 re-measures before it builds |
-| 14 | S23's patch applies to the main tree | `git apply --check` (a read) | HELD — exit 0, six files; it changes no signature of `convert`, `stop` or `_private_dir` |
-| 15 | every pin this plan names exists under that name | a grep of 50 names in their files | HELD — 0 missing |
+| 14 | S23's patch applies to the main tree | `git apply --check` (a read) | HELD — exit 0, six files; it changes no signature of `convert`, `stop` or `_private_dir`. Since APPLIED by the lead (`0c431923`), which also renamed the unit's comments and the count test's name to 2.5 |
+| 15 | every pin this plan names exists under that name | a grep of 50 names in their files; re-run at `60ef7fab` over the plan and all twelve briefs | HELD — 0 missing. At `60ef7fab`: 180 test names; 49 are test functions and 25 test files that exist; the other 106 are the tests and files stage B writes (each read: none is an existing pin gone missing) |
 | 16 | a new name in `ACTIONS` answers `/api/<name>` with no server change | `server._api` READ | UNVERIFIED by execution — B9's first step |
 | 17 | no test enumerates `lodestar_actions.ACTIONS` | grep | HELD by grep; indirect pins UNVERIFIED — B9 reports |
 | 18 | the released readers refuse a real format-4 export by name (contract assumption 8) | needs a format-4 export | UNVERIFIED — B5 |
-| 19 | the count test's name is used nowhere a rename breaks | grep of the tree | HELD — one wip note mentions it |
+| 19 | the count test's name is used nowhere a rename breaks | grep of the tree | HELD — wip notes only; and shown by the event: `0c431923` renamed it (`…lodestar_2_4_name` → `…lodestar_2_5_name`) with nothing else to move |
 | 20 | 2.4.0's switch-off pins do not move in stage B | B3's named files | UNVERIFIED until B3 (predicted: no move) |
 | 21 | each sub-stage fits one context (about 150k tokens) | none executable; the files' lines counted | UNVERIFIED — an estimate. Heaviest reads: B3 (`reports/onepager.py` 3,725 + `onepager_compare.py` 2,407 lines, by site, never whole), B7 (`test_lodestar_mpp_bridge.py` 3,397 + S23's), B8 (`test_lodestar_server.py` 1,657). B4 and B8 carry a seam |
 | 22 | ADR-0554's sentence is where the contract says | the quote compared with the file, white space normalised | HELD — `docs/adr/0554-…md`, "Consequences", lines 155-158; its FIGURES are that ADR's, not re-run |
+| 23 | (this plan, B11) a test pins LODESTAR's shared sentences to POLARIS²'s by identity, and it moves | the tests read: every `is` between the two products' sentences | **FAILED** — the one identity pin is `tests/web/test_onepager_surface_uid.py::test_the_rules_no_longer_say_the_sheet_has_no_id_to_follow` (`_EXPLAINERS["One-Pager Compare"] is COMPARE_EXPLAINER`), POLARIS²'s own, and it must HOLD. B11's block and brief corrected |
+| 24 | the tree stands still while the plan is written | `git log` before the last briefs | **FAILED** — `ddecafcb` → `0c431923` → `60ef7fab` (the lead). Re-read at `60ef7fab`: every anchor B8-B11 cite in `lodestar/server.py`, `web/lodestar_actions.py`, `web/lodestar_history.py`, `web/onepager_common.py`, `reports/schedule_read.py`, `web/lodestar_studio.py`, the launch page and the script holds; `MODULES` 35, `len(MEMBERS) == 57`; the bridge's lines moved (B7 finds by NAME) |
+| 25 | B7's prerequisite check can tell "S23 applied" from "not applied" | the check run on both commits | HELD — at `ddecafcb`: `LODESTAR 2.4` 1 line in the bridge, the R10 test absent; at `60ef7fab`: 0 lines, present |
+| 26 | (brief B7 as first written) S23 added six tests | `git diff ddecafcb 0c431923`, the `+def test_` lines | **FAILED** — seven. B7 no longer counts them: it holds every test of the bridge file it does not name as moving |
+| 27 | the files B8-B11 name exist where they say | `ls`, `git ls-files`, a gunzip in memory | HELD — `00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp` 9,713,664 bytes; `tests/fixtures/golden/ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz` 23,757,515 bytes un-gzipped, 2,126 tasks; the SSI pair's two folders; `needs_java` / `needs_mpp` in the bridge's tests; both sentences B11 names are made in `web/onepager_actions.py` (:278, :400, :838, :872, :971) |
 
 What fell, in one line each: G25's single mutant (3); "the property is enough" for G28 (8); "the reader refuses"
-UTF-16 without a mark (12); G33's account of today's Quit and its red-first (13). The contract carries each as an
-amendment; nothing in this plan builds on a row marked UNVERIFIED without saying so in the sub-stage that owns it.
+UTF-16 without a mark (12); G33's account of today's Quit and its red-first (13) — the contract carries each as an
+amendment; and three of this plan's OWN: an identity pin it said moves and that must hold (23), a tree it took to
+stand still (24), a count of S23's tests (26) — each corrected here and in the brief it reached. Nothing in this
+plan builds on a row marked UNVERIFIED without saying so in the sub-stage that owns it.
+
+NOT re-verified after the tree moved: rows 2-7 and 10-11 were run at `ddecafcb`; `0c431923` changed the bridge, its
+tests, comments in four other files, the count test's name and the rebuilt archive — no file those rows read — so
+they are expected to stand; B0 re-runs 2-4 and 7 as its work.

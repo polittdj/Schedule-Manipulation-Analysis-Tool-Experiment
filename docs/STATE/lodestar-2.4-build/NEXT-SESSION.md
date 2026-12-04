@@ -8,6 +8,21 @@ section below is older than the branch's last commit, the commits are the truth:
 **Testimony — check it against the API and the tree.** The lead's running notes, the briefs it gave its agents and
 (as they land) the stage-B maps, plan and attack are in `wip/notes/session5/` beside this file.
 
+- **UPDATE 06:30Z — the NEWEST; it wins below. Fable's weekly limit was hit at ~05:55Z (resets 2026-12-10 05:00Z);
+  the operator switched the session to Opus 5.5 and said "continue".** What the limit killed, and what each left:
+  - R10 and the 2.5 rename were DONE before it (`0c431923`: red "12 failed, 224 passed" → green "236 passed", re-run
+    by the lead on the main tree; archive rebuilt). Its leftover flags F1, F2, F5 (`S23-R10.md`): F5 is a SECURITY
+    hole, pre-existing in the bridge AND the product (on POSIX the Windows Java roots are relative names, so a
+    working folder holding `C:\Program Files\Java\jdk-*\bin\java.exe` gets it RUN). The bridge's fix: agent S23b
+    (`briefs/S23b.md`), which died after its probes with NO file edited (`S23b-partial.md`) — relaunched on Opus 5.5.
+    The product's fix: a task card was offered to the operator (its own pull request).
+  - Stage-B planning: maps M1 / M2 and the plan (sub-stages B0–B11, flags G38–G48; `CONTRACT.md` amended, the
+    operator's ask and rulings 1–11 byte for byte — checked by script) are DONE (`plan/`, `briefs/B*.md`). The two
+    attacks and the revision died before writing anything: re-run on Opus 5.5. NO stage builds before the revision.
+  - #744's record (branch `claude/modest-bell-r39bw3`, worktree `scratchpad/wt-744`, not pushed): the re-derivation
+    is DONE (`r744/RULINGS.json`, 54 entries; N07–N09 stay refuted); the writer applied them to the eight documents
+    (`r744/record-partial.patch`), ran the static gate (clean) and suite chunks c01–c05 (green) and died in c06;
+    resumed on Opus 5.5 from c06. Its attack and settle stages have not run. `main`'s CI #2096 for `bb33bd23`: success.
 - **Step 1 DONE.** `main` @ `bb33bd23` merged here as `e2a21b07` (pushed 04:19Z). One conflict, the archive, REBUILT
   from the merged sources (1,437,530 bytes, 57 members, SHA-256 `3892287c…`; `--check`: current → stale in the
   conflict → current). The 37 dates files were byte-identical on both sides; `LESSONS-LEARNED.md` merged by itself.
