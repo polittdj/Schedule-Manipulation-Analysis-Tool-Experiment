@@ -25,6 +25,12 @@ while one killed outright leaves its folder only until the next start or convers
 R10 (the product's ADR-0553, counted here beside it) added a fourth, seen red the same way: a
 RELATIVE path — in a setting, or the one LODESTAR itself was started by — is never an uncaught
 error when the working folder it would be read from is gone; it is refused, or passed over, by name.
+
+R10's three leftovers added a fifth, seen red the same way: a Java is looked for only where the
+operator put it — a root that is no full path on this platform (the Windows install folders on
+POSIX, ``/`` on Windows) is never looked in, nor is a relative ``LOCALAPPDATA`` — and a Java is
+asked its version in a private folder of its own, never the working folder, so a Java named by a
+full path answers when the working folder is gone.
 """
 
 from __future__ import annotations
@@ -54,7 +60,7 @@ import types
 import zipfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 from xml.etree import ElementTree as ET
 
@@ -71,8 +77,10 @@ VENDORED = REPO / "tools" / "mpxj"
 PROJECT5 = REPO / "00_REFERENCE_INTAKE" / "mpp" / "Project5.mpp"
 GOLDEN5 = REPO / "tests" / "fixtures" / "golden" / "project2_5" / "Project5.mspdi.xml"
 
+#: The host's real java, found before any fixture empties ``PATH`` (the ``machine`` fixture does).
+_REAL_JAVA = shutil.which("java")
 needs_java = pytest.mark.skipif(
-    shutil.which("java") is None, reason="Java runtime not available in this environment"
+    _REAL_JAVA is None, reason="Java runtime not available in this environment"
 )
 needs_mpp = pytest.mark.skipif(
     not PROJECT5.is_file(), reason="Project5.mpp not present in the reference intake"
@@ -95,6 +103,9 @@ XML = b'<?xml version="1.0" encoding="UTF-8"?><Project><Name>synthetic</Name></P
 NAME = "Top Secret Program.mpp"
 _REAL_RUN = subprocess.run
 _REAL_POPEN = subprocess.Popen
+#: The install roots AS SHIPPED, read before any fixture points them at a machine of its own.
+_SHIPPED_WINDOWS_ROOTS = mpp_bridge._WINDOWS_JAVA_ROOTS
+_SHIPPED_POSIX_ROOT = mpp_bridge._POSIX_ROOT
 
 # What the real converter printed, captured from it (tools/mpxj, MPXJ 16.2.0, OpenJDK 21):
 UNRECOGNISED = "MPXJ could not recognize the file: {source}\n"  # exit 2
@@ -135,6 +146,7 @@ null, zero = os.stat(os.devnull), os.fstat(0)
 call = {{
     "argv": sys.argv,
     "cwd": os.getcwd(),
+    "cwd_mode": oct(os.stat(os.curdir).st_mode & 0o777),
     "pid": os.getpid(),
     "stdin_is_devnull": stat.S_ISCHR(zero.st_mode) and zero.st_rdev == null.st_rdev,
     # whether it was started at the head of a process group of its own (POSIX: a new session)
@@ -1653,12 +1665,14 @@ def test_every_reason_tells_the_operator_both_ways_forward(
 # ── a relative path, and no working folder left to read it from (R10) ────────────────────────
 
 #: What every R10 sentence says after naming the setting — the cause in the system's own words
-#: for a folder that is not there, then the ONE thing to do, and the one that works (a JVM does
-#: not answer from a folder that is gone — measured, OpenJDK 21; nor does the fake java: the two
-#: controls below).
+#: for a folder that is not there, then the two things that work: the path written in full (a
+#: Java is asked its version in a folder of its own, so the Java a full path names answers with
+#: the working folder gone — the two controls below), or a working folder that exists to read the
+#: relative path from, which is what a RELATIVE path needs.
 _NO_FOLDER = (
     ", which is read from the folder LODESTAR was started in, and that folder cannot be read "
-    f"({os.strerror(errno.ENOENT)}) — start LODESTAR again from a folder that exists"
+    f"({os.strerror(errno.ENOENT)}) — write it as a full path, or start LODESTAR again from a "
+    "folder that exists"
 )
 _XML_WAY = (
     "Or load the schedule with none of this: in MS Project choose File > Save As > XML Format "
@@ -1765,37 +1779,57 @@ def test_a_relative_java_pin_is_refused_by_name_when_the_working_folder_is_gone(
     assert mpp_bridge.capability().java == str(java)
 
 
+def _each_question_in_a_folder_of_its_own(spy: Spy, box: Machine) -> list[str]:
+    """F1: where every ``java -version`` the spy saw was asked — each in a private folder of its
+    OWN in the temporary folder, named as a conversion's is (so one a killed LODESTAR left is
+    swept), the fake java started THERE and found it this user's alone (0o700), and the folder
+    gone afterwards. Returns the folders, in the order asked."""
+    folders: list[str] = []
+    for argv, kwargs in spy.calls:
+        if argv[1:] != ["-version"]:
+            continue
+        folder = Path(kwargs["cwd"])
+        assert folder.parent == box.systmp and mpp_bridge._TMP_NAME.fullmatch(folder.name)
+        assert not os.path.lexists(folder)
+        answered = [c for c in calls(Path(argv[0])) if c["argv"][1:] == ["-version"]]
+        assert [c["cwd_mode"] for c in answered if c["cwd"] == str(folder)] == ["0o700"]
+        folders.append(str(folder))
+    assert folders and len(set(folders)) == len(folders)  # one folder per question
+    return folders
+
+
 @fake_jvm
 @posix_only
-@pytest.mark.parametrize("setting", ["JAVA_HOME", "PATH", "LOCALAPPDATA"])
+@pytest.mark.parametrize("setting", ["JAVA_HOME", "PATH"])
 def test_a_relative_unpinned_java_is_passed_over_and_named_when_the_working_folder_is_gone(
     setting: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
 ) -> None:
-    """The three settings that are no pin (each raised ``FileNotFoundError`` too: ``JAVA_HOME``
-    whatever it held, ``PATH`` and ``LOCALAPPDATA`` through ``..``, which the kernel still
-    follows out of a deleted folder). An unpinned Java that cannot be used is passed over and
-    named when no later one qualifies (G16): so the next Java in the order IS asked — it cannot
-    answer from a folder that is gone either, like a real JVM — and the sentence names the first
-    place in the order, the setting that could not be read."""
+    """The two settings that are no pin and are read from the working folder when relative (each
+    raised ``FileNotFoundError`` too: ``JAVA_HOME`` whatever it held, ``PATH`` through ``..``,
+    which the kernel still follows out of a deleted folder; a relative ``LOCALAPPDATA`` is never
+    read at all — its own test, below). An unpinned Java that cannot be used is passed over
+    (G16): the next Java in the order IS asked — in a folder of its own, so it answers (F1) — and
+    is used when it qualifies; when none does, the sentence names the first place in the order,
+    the setting that could not be read."""
     home = machine.mpxj(machine.app / "mpxj")
     root = machine.root
     if setting == "JAVA_HOME":
         java = machine.java(root / "jdk-21" / "bin" / "java")
         written = os.path.join(os.pardir, "jdk-21")
         named = f"JAVA_HOME is set to a relative path ({written})"
-    elif setting == "PATH":
+    else:
         java = machine.java(root / "on path" / "java")
         written = os.path.join(os.pardir, "on path")
         named = f"PATH holds a relative folder ({written})"
-    else:
-        java = machine.java(root / "Local" / "Programs" / "Java" / "jdk-25" / "bin" / "java.exe")
-        written = os.path.join(os.pardir, "Local")
-        named = f"LOCALAPPDATA is set to a relative path ({written})"
     monkeypatch.setenv(setting, written)
     assert mpp_bridge.capability().java == str(java)  # a folder that exists: found, as ever
     later = machine.java(root / "Program Files" / "Java" / "jdk-21" / "bin" / "java.exe")
     spy.calls.clear()
     with _working_folder_gone(machine):
+        assert mpp_bridge.capability() == Capability(True, str(later), home, "")
+        assert spy.asked() == [str(later)]  # passed over: the next one was asked, and is used
+        machine.java(later, version="11.0.20")  # and now no later Java qualifies
+        spy.calls.clear()
         cap = mpp_bridge.capability()
         assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
         assert cap.reason.startswith(
@@ -1807,7 +1841,7 @@ def test_a_relative_unpinned_java_is_passed_over_and_named_when_the_working_fold
         with pytest.raises(BridgeError) as refused:
             mpp_bridge.convert(MPP, NAME)
         assert str(refused.value) == cap.reason
-    assert conversions(later) == [] and machine.left() == []
+    assert conversions(later) == [] and conversions(java) == [] and machine.left() == []
     assert mpp_bridge.capability().java == str(java)
 
 
@@ -1820,50 +1854,49 @@ def test_a_relative_unpinned_java_is_passed_over_and_named_when_the_working_fold
         pytest.param("SF_MPXJ_HOME", "SF_JAVA", id="product-pins"),
     ],
 )
-def test_full_path_pins_are_read_as_before_when_the_working_folder_is_gone(
+def test_full_path_pins_work_when_the_working_folder_is_gone(
     converter_pin: str,
     java_pin: str,
     machine: Machine,
     monkeypatch: pytest.MonkeyPatch,
     spy: Spy,
 ) -> None:
-    """The control: R10's sentences are for a RELATIVE path only. Measured before the fix, and
-    unchanged by it: with full paths the pinned converter is found and judged, and the pinned
-    Java is found, judged and ASKED — and answers nothing, because a JVM does not start from a
-    folder that is gone (OpenJDK 21: "Could not determine current working directory", exit 1;
-    the fake java reads its working folder first too, seen below). So the sentence is the one
-    for a Java that printed no version, as it was — not one of R10's."""
+    """The control: R10's sentences are for a RELATIVE path only. With full paths the pinned
+    converter is found and judged, and the pinned Java is found, judged and asked — in a private
+    folder of its own (F1), so it ANSWERS, is used, and a .mpp converts with the working folder
+    gone. Moved by name from ``…_are_read_as_before_when_the_working_folder_is_gone``, which
+    pinned the sentence before F1: the question was started in the working folder, where a JVM
+    does not start (OpenJDK 21: "Could not determine current working directory", exit 1; the
+    fake java reads its working folder first too), so a CORRECT pin read as "its version could
+    not be read (it printed no version) … Correct or remove that setting" — a false sentence."""
     machine.mpxj(machine.app / "mpxj")  # beside LODESTAR: the pin is the one found
     conv = machine.mpxj(machine.root / "conv")
     java = machine.java(machine.root / "jdk-21" / "bin" / "java")
     monkeypatch.setenv(converter_pin, str(conv))
     monkeypatch.setenv(java_pin, str(java))
     with _working_folder_gone(machine):
-        cap = mpp_bridge.capability()
-        assert (cap.available, cap.java, cap.mpxj) == (False, None, conv)
-        assert spy.asked() == [str(java)]
-        (answer,) = spy.answers
-        assert answer.returncode != 0 and b"FileNotFoundError" in answer.stderr
-        assert cap.reason.startswith(
-            f"{java_pin} points to {java}, but its version could not be read (it printed no "
-            "version); the .mpp converter needs Java 17 or newer. Correct or remove that "
-            "setting. "
-        )
-        with pytest.raises(BridgeError) as refused:
-            mpp_bridge.convert(MPP, NAME)
-        assert str(refused.value) == cap.reason
-    assert conversions(java) == [] and machine.left() == []
+        assert mpp_bridge.capability() == Capability(True, str(java), conv, "")
+        assert mpp_bridge.convert(MPP, NAME) == XML  # convert() asks again: once each
+        assert spy.asked() == [str(java)] * 2
+        assert [answer.returncode for answer in spy.answers] == [0, 0]
+        _each_question_in_a_folder_of_its_own(spy, machine)
+        (seen,) = conversions(java)
+        assert Path(seen["cwd"]).parent == machine.systmp  # the conversion in a folder of ITS own
+    assert machine.left() == []
     assert mpp_bridge.capability() == Capability(True, str(java), conv, "")
 
 
 @fake_jvm
 @posix_only
-def test_full_path_unpinned_settings_are_read_as_before_when_the_working_folder_is_gone(
+def test_full_path_unpinned_settings_work_when_the_working_folder_is_gone(
     machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
 ) -> None:
     """The control for the three settings that are no pin: each holds a full path, so each is
-    read, and every Java found is asked in the documented order, as before — none answers from
-    a folder that is gone, and the sentence names the first one found, as it did."""
+    read in the documented order with the working folder gone, and the Java each names answers
+    (F1: asked in a folder of its own) — the first one found is used, and with it gone the next.
+    Moved by name from ``…_are_read_as_before_when_the_working_folder_is_gone``, which pinned the
+    sentence before F1: none answered, and the sentence named the first one found as a Java
+    whose version could not be read."""
     home = machine.mpxj(machine.app / "mpxj")
     root = machine.root
     first = machine.java(root / "jdk-21" / "bin" / "java")
@@ -1873,15 +1906,15 @@ def test_full_path_unpinned_settings_are_read_as_before_when_the_working_folder_
     monkeypatch.setenv("PATH", str(root / "on path"))
     monkeypatch.setenv("LOCALAPPDATA", str(root / "Local"))
     with _working_folder_gone(machine):
-        cap = mpp_bridge.capability()
-        assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+        assert mpp_bridge.capability() == Capability(True, str(first), home, "")
+        first.unlink()
+        assert mpp_bridge.capability() == Capability(True, str(second), home, "")
+        second.unlink()
+        assert mpp_bridge.capability() == Capability(True, str(third), home, "")
         assert spy.asked() == [str(first), str(second), str(third)]
-        assert cap.reason.startswith(
-            f"Java was found at {first}, but its version could not be read (it printed no "
-            "version); the .mpp converter needs Java 17 or newer. "
-        )
+        _each_question_in_a_folder_of_its_own(spy, machine)
     assert machine.left() == []
-    assert mpp_bridge.capability() == Capability(True, str(first), home, "")
+    assert mpp_bridge.capability() == Capability(True, str(third), home, "")
 
 
 @fake_jvm
@@ -1892,8 +1925,9 @@ def test_where_lodestar_is_cannot_be_told_nothing_beside_it_is_looked_for_and_it
     started by a relative path from a folder already gone cannot make its own place absolute —
     stood in for here: ``_HERE`` is ``None``. Then no folder beside LODESTAR is a place (not its
     ``mpxj``, not a checkout's, not a ``jre``), nothing is run, and the reason says which folder
-    is missing and what to do — whatever the settings hold, for a JVM does not start there
-    either (measured, OpenJDK 21)."""
+    is missing and what to do — whatever the settings hold (kept as it was: since F1 a Java named
+    by a full path would answer here, but which settings are full paths is not this refusal's
+    question)."""
     java, beside = machine.ready(monkeypatch)
     assert mpp_bridge.capability() == Capability(True, str(java), beside, "")
     spy.calls.clear()
@@ -1915,6 +1949,159 @@ def test_where_lodestar_is_cannot_be_told_nothing_beside_it_is_looked_for_and_it
         mpp_bridge.convert(MPP, NAME)
     assert str(refused.value) == cap.reason
     assert spy.calls == [] and machine.left() == []
+
+
+# ── a Java is looked for only where a FULL path names the place (F5, F2) ──────────────────────────
+
+#: The sentence for no Java at all, up to its two ways forward.
+_NO_JAVA = (
+    "No Java runtime was found (checked LODESTAR_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre folder "
+    "beside LODESTAR and the standard install folders); the .mpp converter needs Java 17 or "
+    "newer. "
+)
+
+
+@contextmanager
+def _where_it_looks() -> Iterator[list[str]]:
+    """Every place ``os.path.isdir`` and ``Path.glob`` are asked about while the block runs —
+    what "looked in" means, short of running anything."""
+    looked: list[str] = []
+    real_isdir, real_glob = os.path.isdir, Path.glob
+
+    def isdir(place: Any) -> bool:
+        looked.append(os.fspath(place))
+        return real_isdir(place)
+
+    def glob(self: Path, pattern: str, *args: Any, **kwargs: Any) -> Any:
+        looked.append(os.fspath(self))
+        return real_glob(self, pattern, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(os.path, "isdir", isdir)
+        patch.setattr(Path, "glob", glob)
+        yield looked
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize("kind", ["the-windows-install-folders", "a-root-of-no-full-path"])
+def test_a_root_that_is_no_full_path_on_this_platform_is_never_looked_in(
+    kind: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """F5 (G16: a Java is looked for ONLY where the operator put it). On POSIX each of the seven
+    Windows install folders AS SHIPPED is a RELATIVE name (``C:\\Program Files\\Java`` is one
+    file name here), so the scan read it from the working folder: a working folder holding a
+    folder named like one had its ``jdk-*/bin/java.exe`` asked its version — RUN (measured on
+    the module before this fix, each of the seven). The mirror image: ``/`` is no full path on
+    Windows (the root of the working folder's DRIVE), played here by a relative ``_POSIX_ROOT``.
+    A root that is no full path on this platform is never looked in — not listed, not globbed,
+    nothing run — and the sentence is the one for no Java at all. The twin: the very same
+    folders, named by their full paths, are looked in and every Java there is asked."""
+    home = machine.mpxj(machine.app / "mpxj")
+    cwd = machine.cwd
+    relative: tuple[Path, ...] | Path
+    full: tuple[Path, ...] | Path
+    if kind == "the-windows-install-folders":
+        attribute, relative = "_WINDOWS_JAVA_ROOTS", _SHIPPED_WINDOWS_ROOTS
+        full = tuple(cwd / str(root) for root in _SHIPPED_WINDOWS_ROOTS)
+        planted = [root / "jdk-99" / "bin" / "java.exe" for root in full]
+    else:
+        attribute, relative, full = "_POSIX_ROOT", Path("posix"), cwd / "posix"
+        planted = [full / glob.replace("*", "jdk-99") for glob in mpp_bridge._POSIX_JAVA_GLOBS]
+    for java in planted:
+        machine.java(java, version="11.0.20")  # each one answers, so the twin asks every one
+    monkeypatch.setattr(mpp_bridge, attribute, relative)
+    with _where_it_looks() as looked:
+        cap = mpp_bridge.capability()
+    started = {str(java.relative_to(cwd)): len(calls(java)) for java in planted}
+    assert started == dict.fromkeys(started, 0)  # the marker each would write: never run
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+    assert cap.reason.startswith(_NO_JAVA)
+    assert [place for place in looked if not os.path.isabs(place)] == [] and spy.calls == []
+    monkeypatch.setattr(mpp_bridge, attribute, full)  # the twin: the same folders, full paths
+    cap = mpp_bridge.capability()
+    assert cap.reason.startswith(f"Java 11 was found at {planted[0]}; ")
+    assert spy.asked() == [str(java) for java in planted]
+
+
+@fake_jvm
+@posix_only
+@pytest.mark.parametrize(
+    "written",
+    [
+        pytest.param("Local", id="plain"),
+        pytest.param(os.path.join(os.pardir, "Local"), id="through-dotdot"),
+    ],
+)
+def test_a_relative_localappdata_is_never_looked_in(
+    written: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """F2, the same class: a RELATIVE ``LOCALAPPDATA`` names a folder of the working folder —
+    whatever is there — so its ``Programs\\<vendor>`` roots are never looked in, as
+    ``_install_roots`` already rules for Polaris²'s own install folder. With a working folder
+    that exists, a Java planted there is not run (it was: measured before this fix); with none
+    left (R10) the setting is not read at all, so there is nothing to name — before, it was
+    named and passed over (moved here from ``test_a_relative_unpinned_java_is_passed_over_and_
+    named_when_the_working_folder_is_gone[LOCALAPPDATA]``). The twin: the same folder by its
+    full path is looked in, and the Java there is used."""
+    home = machine.mpxj(machine.app / "mpxj")
+    local = Path(os.path.normpath(machine.cwd / written))
+    planted = machine.java(local / "Programs" / "Java" / "jdk-25" / "bin" / "java.exe")
+    monkeypatch.setenv("LOCALAPPDATA", written)
+    assert [root for root in mpp_bridge._install_roots() if "Local" in root.parts] == []
+    with _where_it_looks() as looked:
+        cap = mpp_bridge.capability()
+    assert calls(planted) == []  # the marker it would write: never run
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+    assert cap.reason.startswith(_NO_JAVA)
+    assert [place for place in looked if not os.path.isabs(place)] == [] and spy.calls == []
+    with _working_folder_gone(machine):
+        with _where_it_looks() as looked:
+            cap = mpp_bridge.capability()
+        assert cap.reason.startswith(_NO_JAVA)  # not R10's sentence: the setting is not read
+        assert [place for place in looked if not os.path.isabs(place)] == [] and spy.calls == []
+    assert calls(planted) == []
+    monkeypatch.setenv("LOCALAPPDATA", str(local))  # the twin: the same folder, its full path
+    assert mpp_bridge.capability() == Capability(True, str(planted), home, "")
+
+
+def test_a_full_path_is_pathlibs_rule_for_the_platform_never_os_path_isabs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Whether a root is a FULL path is read by pathlib's rule for the platform — never
+    ``os.path.isabs``, which on Windows before Python 3.13 calls a path with a root and no drive
+    (``\\Users\\x``, ``/``) absolute, though Windows reads it on the working folder's drive. Each
+    root as shipped is a full path on ONE platform only (F5's census). Windows is played here by
+    pathlib's Windows flavour in the module's ``Path`` — the rule, not a Windows run, which no
+    host here makes (UNVERIFIED)."""
+    for root in _SHIPPED_WINDOWS_ROOTS:
+        assert PureWindowsPath(str(root)).is_absolute()
+        assert not PurePosixPath(str(root)).is_absolute()
+    assert PurePosixPath(str(_SHIPPED_POSIX_ROOT)).is_absolute()
+    assert not PureWindowsPath(str(_SHIPPED_POSIX_ROOT)).is_absolute()
+    windows = os.name == "nt"
+    assert [mpp_bridge._full(root) for root in _SHIPPED_WINDOWS_ROOTS] == [windows] * 7
+    assert mpp_bridge._full(_SHIPPED_POSIX_ROOT) is (not windows)
+    monkeypatch.setattr(mpp_bridge, "Path", PureWindowsPath)
+    rule = {
+        "C:\\Program Files\\Java": True,
+        "\\\\server\\share\\Java": True,
+        "/": False,
+        "\\Users\\someone\\AppData\\Local": False,
+        "/Users/someone/AppData/Local": False,
+        "C:relative": False,
+        "Local": False,
+        "..\\Local": False,
+    }
+    assert {place: mpp_bridge._full(place) for place in rule} == rule
+    assert [mpp_bridge._full(root) for root in _SHIPPED_WINDOWS_ROOTS] == [True] * 7
+    assert mpp_bridge._full(_SHIPPED_POSIX_ROOT) is False
+    for local, kept in (
+        ("/Users/someone/AppData/Local", False),
+        ("C:\\Users\\someone\\AppData\\Local", True),
+    ):
+        monkeypatch.setenv("LOCALAPPDATA", local)
+        assert (PureWindowsPath(local, "ScheduleForensics") in mpp_bridge._install_roots()) is kept
 
 
 # ── one conversion ───────────────────────────────────────────────────────────────────────────
@@ -1960,12 +2147,18 @@ def test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators
     }
     assert spy.waits == [180]  # nothing unbounded
     (_asked, version_kwargs) = spy.calls[0]
+    # F1: the version is asked in a private folder of its OWN — never the working folder, which
+    # a JVM reads when it starts and in which it does not start when it is gone — made as the
+    # conversion's is and gone afterwards; and not the conversion's folder either
+    assert _each_question_in_a_folder_of_its_own(spy, machine) == [version_kwargs["cwd"]]
+    assert version_kwargs["cwd"] != str(tmp)
     assert version_kwargs == {
         "stdin": subprocess.DEVNULL,
         "capture_output": True,
         "timeout": 20,
         "check": False,
         "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        "cwd": version_kwargs["cwd"],
     }
     started_with = json.dumps(seen).replace(str(machine.root), "")
     for word in ("Top", "Secret", "Program", "someone", "Plans"):
@@ -2156,15 +2349,35 @@ def test_a_schedule_that_cannot_be_copied_to_disk_is_said(
 def test_a_machine_with_no_usable_temp_folder_is_said(
     machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
 ) -> None:
-    machine.ready(monkeypatch)
-    monkeypatch.setattr(tempfile, "tempdir", str(machine.root / "no such folder"))
+    """Since F1 a Java is asked its version in a temporary folder too, so with none to be made
+    ``capability()`` says so FIRST — no Java named, no setting called wrong, nothing started (it
+    is no Java's fault) — and ``convert`` says the same. A temp folder that goes between the
+    question and the conversion still gets the conversion's own sentence, as before."""
+    java, home = machine.ready(monkeypatch)
+    nowhere = str(machine.root / "no such folder")
+    monkeypatch.setattr(tempfile, "tempdir", nowhere)
+    cap = mpp_bridge.capability()
+    assert (cap.available, cap.java, cap.mpxj) == (False, None, home)
+    assert cap.reason == (
+        f"No temporary folder could be made ({os.strerror(errno.ENOENT)}): Java is asked its "
+        "version in one, and a .mpp is converted in one. Check the disk and the TEMP folder. "
+        f"{_XML_WAY}"
+    )
+    _one_line_both_ways_and_no_more_of_a_path(cap.reason, machine)
+    with pytest.raises(BridgeError) as failed:
+        mpp_bridge.convert(MPP, NAME)
+    assert str(failed.value) == cap.reason
+    assert spy.calls == [] and calls(java) == [] and machine.left() == []
+    # the temp folder goes once the Java has answered: the conversion's own sentence, as before
+    monkeypatch.setattr(tempfile, "tempdir", str(machine.systmp))
+    spy.before = lambda argv: monkeypatch.setattr(tempfile, "tempdir", nowhere)
     with pytest.raises(BridgeError) as failed:
         mpp_bridge.convert(MPP, NAME)
     assert str(failed.value) == (
         "The .mpp could not be converted: no temporary folder could be made (No such file or "
         "directory). Check the disk and the TEMP folder, then load the file again."
     )
-    assert spy.converted() == [] and machine.left() == []
+    assert spy.asked() == [str(java)] and spy.converted() == [] and machine.left() == []
 
 
 @fake_jvm
@@ -3762,3 +3975,72 @@ def test_a_real_refusal_leaves_no_copy_of_the_file_in_the_jvms_own_temp_folder(
         "The .mpp converter did not recognise Project5.mpp as an MS Project schedule"
     )
     assert list(jvmtmp.iterdir()) == [] and list(systmp.iterdir()) == []
+
+
+def _asked_in_folders_of_their_own(spy: Spy, box: Machine) -> list[str]:
+    """For a REAL java, which keeps no record of its own: each ``java -version`` was started in a
+    private folder of the temporary folder, named as a conversion's is, and that folder is gone."""
+    folders = [kwargs.get("cwd") for argv, kwargs in spy.calls if argv[1:] == ["-version"]]
+    for folder in folders:
+        assert folder is not None and Path(folder).parent == box.systmp
+        assert mpp_bridge._TMP_NAME.fullmatch(Path(folder).name) and not os.path.lexists(folder)
+    assert folders and len(set(folders)) == len(folders)
+    return folders
+
+
+@needs_java
+@needs_mpp
+@posix_only
+def test_a_real_java_named_by_a_full_path_converts_when_the_working_folder_is_gone(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """F1 on a REAL JVM. The version question was started with no ``cwd=``, in LODESTAR's own
+    working folder — and a JVM does not start from a folder that is gone ("Could not determine
+    current working directory", exit 1: measured, OpenJDK 21) — so a CORRECT full-path pin was
+    refused as a Java "whose version could not be read … Correct or remove that setting". Now
+    the question is asked in a private folder of its own: the Java answers, and ``Project5.mpp``
+    converts to the committed golden with the working folder gone."""
+    assert _REAL_JAVA is not None
+    java = os.path.realpath(_REAL_JAVA)
+    monkeypatch.setenv("LODESTAR_JAVA", java)
+    monkeypatch.setenv("LODESTAR_MPXJ", str(VENDORED))
+    with _working_folder_gone(machine):
+        assert mpp_bridge.capability() == Capability(True, java, VENDORED, "")
+        converted = mpp_bridge.convert(PROJECT5.read_bytes(), "Project5.mpp")
+    assert _facts(converted) == _facts(GOLDEN5.read_bytes())
+    assert spy.asked() == [java, java] and len(_asked_in_folders_of_their_own(spy, machine)) == 2
+    assert machine.left() == []
+
+
+@needs_java
+def test_a_real_java_is_asked_its_version_in_a_folder_of_its_own_never_the_working_folder(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
+) -> None:
+    """F1's other half, on a REAL JVM: a JVM LOOKS in its working folder when it starts — with a
+    ``.hotspotrc`` there it says so ("… .hotspotrc file is present but has been ignored":
+    measured, OpenJDK 21) — and the folder LODESTAR runs in is the operator's, whatever it
+    holds. The version question is asked in a private folder of its own, so the JVM it starts
+    never reads the operator's. The control first: the same JVM in that working folder does."""
+    assert _REAL_JAVA is not None
+    java = os.path.realpath(_REAL_JAVA)
+    rc = machine.cwd / ".hotspotrc"
+    rc.write_text("+UnlockDiagnosticVMOptions\n", encoding="utf-8")
+    there = _REAL_RUN(
+        [java, "-version"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=120,
+        check=False,
+        cwd=machine.cwd,
+    )
+    if b".hotspotrc" not in there.stderr + there.stdout:
+        pytest.skip("this JVM does not say that it saw a .hotspotrc: no witness here")
+    spy.calls.clear()  # the spy saw the control start too (run's own Popen): no question of ours
+    home = machine.mpxj(machine.app / "mpxj")
+    monkeypatch.setenv("LODESTAR_JAVA", java)
+    assert mpp_bridge.capability() == Capability(True, java, home, "")
+    (answer,) = spy.answers
+    assert answer.returncode == 0 and b".hotspotrc" not in answer.stderr + answer.stdout
+    assert len(_asked_in_folders_of_their_own(spy, machine)) == 1
+    rc.unlink()
+    assert machine.left() == []

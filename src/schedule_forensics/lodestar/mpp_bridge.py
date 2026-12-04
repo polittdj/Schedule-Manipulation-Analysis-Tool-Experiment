@@ -27,26 +27,33 @@ Java, in this order: ``LODESTAR_JAVA``, else ``SF_JAVA`` (the program, or the Ja
 holds ``bin/java``) — a pin that is set is the answer: too old, unreadable or naming nothing, it
 is refused by name and no other Java is tried; then ``JAVA_HOME``, ``PATH``, a portable
 ``jre`` folder beside ``LODESTAR.pyz`` or beside a converter found in one of the places above
-(``tools/jre``), then the install folders the product scans, newest first. The product stops at
-the first one it finds and never asks its version; the converter class is Java-17 bytecode, so
-here every candidate is ASKED (``java -version``) and the first that answers 17 or newer is used.
-An older Java later than the pins therefore does not hide a usable one after it, and when none
-qualifies the sentence names the first one found and what it answered.
+(``tools/jre``), then the install folders the product scans, newest first — each only where it
+is a FULL path on this platform (:func:`_full`): on POSIX the Windows install folders are
+relative names, on Windows ``/`` is the root of the working folder's drive, and a relative
+``LOCALAPPDATA`` is a folder of the working folder, so none of them is looked in (a working
+folder holding a folder named like a Windows install folder once had the Java in it RUN:
+measured). The product stops at the first one it finds and never asks its version; the
+converter class is Java-17 bytecode, so here every candidate is ASKED (``java -version``) — in a
+private folder of its own, never the working folder (:func:`_ask_version`) — and the first that
+answers 17 or newer is used. An older Java later than the pins therefore does not hide a usable
+one after it, and when none qualifies the sentence names the first one found and what it
+answered.
 
 **A relative path, and no working folder left to read it from** (R10). A setting may hold a
 relative path: it is read as written, from the folder LODESTAR was started in. When that
 folder cannot be read — deleted under a running LODESTAR, ``os.getcwd()`` fails, and the error
 once escaped :func:`capability` (measured) — nothing is guessed, and nothing is followed unjudged
 though the kernel still follows ``..`` out of a deleted folder: a pin (``LODESTAR_MPXJ``,
-``SF_MPXJ_HOME``, ``LODESTAR_JAVA``, ``SF_JAVA``) is refused by name; ``JAVA_HOME``, a relative
-folder of ``PATH`` and a relative ``LOCALAPPDATA`` are passed over like any unpinned Java that
-cannot be used, and named when no later one qualifies; and a LODESTAR started by a relative path
-from a folder ALREADY gone, which cannot tell which folder it is in, looks beside itself for
-nothing and says so. A setting's sentence carries the setting as it was written, and each of
-them the one thing to do: start LODESTAR again from a folder that exists. A full path is read
-as before — and, as before, the Java it names is asked its version FROM that folder, where a JVM
-does not start ("Could not determine current working directory": measured, OpenJDK 21), so
-there it still reads as a Java whose version could not be read.
+``SF_MPXJ_HOME``, ``LODESTAR_JAVA``, ``SF_JAVA``) is refused by name; ``JAVA_HOME`` and a
+relative folder of ``PATH`` are passed over like any unpinned Java that cannot be used, and
+named when no later one qualifies (a relative ``LOCALAPPDATA`` is never read at all: above);
+and a LODESTAR started by a relative path from a folder ALREADY gone, which cannot tell which
+folder it is in, looks beside itself for nothing and says so. A setting's sentence carries the
+setting as it was written, and the two things that work: write it as a full path, or start
+LODESTAR again from a folder that exists. A full path is read as before, and the Java it names
+answers with the working folder gone, because it is asked its version in a folder of its own —
+it did not while it was asked in the working folder, where a JVM does not start ("Could not
+determine current working directory": measured, OpenJDK 21).
 
 **Nobody else's program is run** (POSIX). Before a converter is used or a Java is even asked its
 version, its real path is judged — for a Java the program; for the converter everything the JVM
@@ -255,6 +262,12 @@ _NOWHERE = (
 _XML_WAY = (
     "Or load the schedule with none of this: in MS Project choose File > Save As > XML Format "
     "and load that .xml file, which needs nothing but Python."
+)
+#: A Java is asked its version in a private folder of its own, as a .mpp is converted in one:
+#: with none to be made, no Java can be asked — and no Java, no setting, is at fault.
+_NO_ROOM = (
+    "No temporary folder could be made ({why}): Java is asked its version in one, and a .mpp is "
+    "converted in one. Check the disk and the TEMP folder."
 )
 _JAVA_WAY = (
     f"Install Java {MIN_JAVA} or newer, or set LODESTAR_JAVA to its java program (no admin "
@@ -652,13 +665,15 @@ def _unfollowed(named: str, exc: OSError) -> str:
     fails, and with it every reading of a relative path (measured: the ``FileNotFoundError``
     escaped :func:`capability`). ``named`` says which setting holds the path, AS IT WAS WRITTEN:
     less of a path than the refusals beside this one carry, and of the error only the system's
-    own words for it are kept. ONE thing to do, and the one that works: a JVM does not start
-    from a folder that is gone either (measured, OpenJDK 21), so a full path alone would not be
-    enough."""
+    own words for it are kept. Then the two things that work: the setting written as a full path
+    — the Java a full path names answers with the working folder gone, being asked its version
+    in a folder of its own (:func:`_ask_version`) — or a working folder that exists to read the
+    relative path from."""
     why = exc.strerror or type(exc).__name__
     return (
         f"{named}, which is read from the folder LODESTAR was started in, and that folder "
-        f"cannot be read ({why}) — start LODESTAR again from a folder that exists"
+        f"cannot be read ({why}) — write it as a full path, or start LODESTAR again from a "
+        "folder that exists"
     )
 
 
@@ -705,18 +720,27 @@ def _checkout() -> Path | None:
     return repo if os.path.isfile(repo.joinpath(*_CHECKOUT_MARK)) else None
 
 
+def _full(place: str | os.PathLike[str]) -> bool:
+    """Whether ``place`` is a FULL path on THIS platform — pathlib's rule (on Windows a drive
+    AND a root), never ``os.path.isabs``, which on Windows before Python 3.13 calls ``/`` and
+    ``\\Users\\x`` absolute though Windows reads them on the working folder's drive. A root that
+    is not one names a folder of the working folder, whatever is there (on POSIX each Windows
+    install folder is one relative name), so it is never looked in."""
+    return Path(place).is_absolute()
+
+
 def _install_roots() -> list[Path]:
     """Polaris²'s install folders as its installers name them: ``%LOCALAPPDATA%\\ScheduleForensics``
     (``template.ps1``), ``~/.local/share/ScheduleForensics`` (``template.sh``) and
-    ``~/Library/Application Support/ScheduleForensics`` (``template.command``). Absolute only — a
-    relative setting would mean the folder LODESTAR happens to be started in."""
+    ``~/Library/Application Support/ScheduleForensics`` (``template.command``). Full paths only
+    (:func:`_full`) — a relative setting would mean the folder LODESTAR happens to be started in."""
     roots: list[Path] = []
     local = os.environ.get("LOCALAPPDATA")
-    if local and os.path.isabs(local):
+    if local and _full(local):
         roots.append(Path(local) / _INSTALL_FOLDER)
     if os.name != "nt":
         home = os.path.expanduser("~")
-        if os.path.isabs(home):
+        if _full(home):
             roots.append(Path(home) / ".local" / "share" / _INSTALL_FOLDER)
             roots.append(Path(home) / "Library" / "Application Support" / _INSTALL_FOLDER)
     return roots
@@ -821,10 +845,11 @@ def _newest_first(found: list[Path]) -> list[str]:
 
 def _java_candidates(mpxj: Path) -> Iterator[tuple[str, str]]:
     """Every unpinned place a Java may be, in the order they are asked: ``(the program, "")`` —
-    or ``("", why)`` for a place a setting names by a RELATIVE path when there is no working
-    folder to read it from (R10, :func:`_unfollowed`): no candidate, but a problem to name when
-    no later place has a Java that qualifies. Lazy — the folder scans run only when everything
-    before them failed."""
+    or ``("", why)`` for ``JAVA_HOME`` or a ``PATH`` folder written as a RELATIVE path when there
+    is no working folder to read it from (R10, :func:`_unfollowed`): no candidate, but a problem
+    to name when no later place has a Java that qualifies. An install folder is looked in only
+    where it is a full path on this platform (:func:`_full`). Lazy — the folder scans run only
+    when everything before them failed."""
     java_home = os.environ.get("JAVA_HOME")
     if java_home:
         try:
@@ -859,21 +884,16 @@ def _java_candidates(mpxj: Path) -> Iterator[tuple[str, str]]:
     user_roots = (
         [Path(local) / "Programs" / vendor for vendor in _USER_JAVA_VENDORS] if local else []
     )
-    if local and not os.path.isabs(local):
-        # A RELATIVE LOCALAPPDATA is read from the working folder: its three roots are made real
-        # HERE, where the setting is known, so that one which cannot be read is named. With a
-        # folder that exists nothing changes: the order reads the NAME of each Java folder under
-        # a root, which a real root leaves as it is, and the program's real path is the same.
-        try:
-            user_roots = [Path(os.path.realpath(root)) for root in user_roots]
-        except OSError as exc:
-            user_roots = []
-            yield "", _unfollowed(f"LOCALAPPDATA is set to a relative path ({local})", exc)
+    # A root that is no full path on THIS platform is never looked in — no isdir, no glob,
+    # nothing run: it names a folder of the working folder, whatever is there. On POSIX each
+    # Windows install folder is one relative name, on Windows "/" is the root of the working
+    # folder's drive, and a relative LOCALAPPDATA is relative anywhere (as _install_roots rules).
     for root in (*user_roots, *_WINDOWS_JAVA_ROOTS):
-        if os.path.isdir(root):
+        if _full(root) and os.path.isdir(root):
             scanned.extend(p for p in root.glob("*/bin/java.exe") if os.path.isfile(p))
-    for glob in _POSIX_JAVA_GLOBS:
-        scanned.extend(p for p in _POSIX_ROOT.glob(glob) if os.path.isfile(p))
+    if _full(_POSIX_ROOT):
+        for glob in _POSIX_JAVA_GLOBS:
+            scanned.extend(p for p in _POSIX_ROOT.glob(glob) if os.path.isfile(p))
     for java in _newest_first(scanned):
         yield java, ""
 
@@ -889,8 +909,31 @@ def _java_major(banner: str) -> int | None:
     return int(second) if first == 1 and second is not None else first
 
 
+def _put_away(folder: str) -> None:
+    """Remove a version question's folder. ``java -version`` leaves it empty (measured, OpenJDK
+    21), so one ``rmdir`` does; whatever a JVM was told to write there (a log a relative ``-Xlog``
+    names) goes with it (:func:`_remove`). It never holds a copy of the schedule, and what cannot
+    be removed — or what a LODESTAR stopped mid-question leaves — is :func:`sweep`'s: it bears
+    the name a conversion's folder does."""
+    try:
+        os.rmdir(folder)
+    except OSError:
+        _remove(folder)
+
+
 def _ask_version(java: str) -> tuple[int | None, str]:
-    """``(major, "")`` from ``<java> -version``, or ``(None, why it could not be read)``."""
+    """``(major, "")`` from ``<java> -version``, or ``(None, why it could not be read)``.
+
+    Asked in a private folder of its own, made as a conversion's is and removed afterwards —
+    never the working folder: a JVM reads its working folder when it starts (a ``.hotspotrc``
+    there is seen: measured, OpenJDK 21), and does not start at all when that folder is gone
+    ("Could not determine current working directory"), which once refused a Java named by a
+    CORRECT full path as one whose version could not be read. Raises :class:`BridgeError` when
+    no such folder can be made — which is no Java's fault."""
+    try:
+        folder = tempfile.mkdtemp(prefix=_TMP_PREFIX)
+    except OSError as exc:
+        raise BridgeError(_NO_ROOM.format(why=exc.strerror or type(exc).__name__)) from exc
     try:
         done = subprocess.run(  # nosec B603  # fixed argv, shell=False, a java judged above
             [java, "-version"],
@@ -899,11 +942,14 @@ def _ask_version(java: str) -> tuple[int | None, str]:
             timeout=VERSION_TIMEOUT_S,
             check=False,
             creationflags=_NO_WINDOW,
+            cwd=folder,
         )
     except subprocess.TimeoutExpired:
         return None, f"it did not answer within {VERSION_TIMEOUT_S} seconds"
     except (OSError, subprocess.SubprocessError):
         return None, "it could not be started"
+    finally:
+        _put_away(folder)
     # the banner is on stderr; some launchers use stdout
     major = _java_major((done.stderr + b"\n" + done.stdout).decode("utf-8", "replace"))
     return (major, "") if major is not None else (None, "it printed no version")
@@ -944,12 +990,22 @@ def _pinned_java(var: str, pinned: str) -> tuple[str | None, str]:
 def capability() -> Capability:
     """Look for the converter, then for a Java that can run it — now, every time it is called
     (a Java installed while LODESTAR runs is found by the next call; nothing is remembered).
-    One ``java -version`` per candidate asked, normally one. Never raises, prints nothing."""
+    One ``java -version`` per candidate asked, normally one, each in a private folder of its own.
+    Never raises, prints nothing."""
     if _HERE is None:  # started by a relative path from a folder already gone (R10): see _HERE
         return Capability(False, None, None, f"{_NOWHERE.format(why=_HERE_UNREAD)} {_XML_WAY}")
     mpxj, missing = _find_mpxj()
     if mpxj is None:
         return Capability(False, None, None, f"{missing} {_MPXJ_WAY} {_XML_WAY}")
+    try:
+        return _java_for(mpxj)
+    except BridgeError as unasked:  # no folder to ask a Java in (_ask_version): no Java's fault
+        return Capability(False, None, mpxj, f"{unasked} {_XML_WAY}")
+
+
+def _java_for(mpxj: Path) -> Capability:
+    """:func:`capability`'s second half: the Java pins, then every unpinned candidate in order.
+    Raises :class:`BridgeError` when no Java can be asked at all (:func:`_ask_version`)."""
     need = f"the .mpp converter needs Java {MIN_JAVA} or newer."
     for var in _JAVA_PINS:
         pinned = os.environ.get(var)
@@ -1002,7 +1058,8 @@ def _remove(folder: str) -> None:
     part-way through (``shutil.rmtree`` is many system calls) does not abandon the removal, which
     is taken up again and finished first; then the interruption goes on. (A few times at most: a
     removal interrupted again and again is left to the next :func:`sweep`.) What cannot be
-    removed stays, silently: every caller looks afterwards."""
+    removed stays, silently, for the caller to look at: every folder removed here is named as
+    :func:`sweep` takes one, so what stays is sweep's."""
     interrupted: BaseException | None = None
     for _attempt in range(_REMOVE_TRIES):
         try:
