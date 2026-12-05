@@ -402,3 +402,14 @@
 - 13:36Z THE OPERATOR was given the test build of `ab48e3ec` (`TEST-BUILD.md`, its new first section) and six questions:
   the three open ones and D2's three (how the finished part looks; what gives way to long labels; where it ends).
 - THE LEAD'S CONTEXT: 70.6 % at 13:34Z (the meter's WARN). A fresh lead session is now the cheaper way on.
+- 23:38Z THE OPERATOR ANSWERED the six questions (verbatim and as rulings 19-24 in CONTRACT.md): (1) a Flag field — "a
+  Yes/No choice"; (2) wants a Desktop icon for the new version, custom, to do the port test; (3) Chrome is their default,
+  Edge not tried; (4) A — a lighter shade plus a thin line where "done" ends; (5) B — and **no task dropped: go to two
+  pages, only if needed** (NEW SCOPE: more than one slide); (6) **match MS Project** for where the finished part ends.
+- 23:43Z THE TEST BUILD'S OWN DESKTOP ICON made by the lead (`test-build/`): `LODESTAR-2.5-test.ico` (6,592 bytes, five PNG
+  frames 256 … 16, read back by the product's own `desktop_icon.ico_frames`), drawn with the product's geometry and
+  encoders, the colours turned round — a GOLD tile, a NAVY star, a teal dot — so it is told from the released icon at a
+  glance (`make_test_icon.py.txt` is the generator; the 256-pixel PNG was LOOKED AT). The operator's PowerShell makes
+  `LODESTAR 2.5 TEST.lnk` on the Desktop: `python "<folder>\LODESTAR.pyz" --no-shortcut`, its own icon. `--no-shortcut`
+  is the point: the test build then cannot re-point the released LODESTAR's shortcut at itself (the README's "whichever
+  was started last"). **UNVERIFIED: every step of it on Windows** (the lines mirror `shortcut.powershell_script`).

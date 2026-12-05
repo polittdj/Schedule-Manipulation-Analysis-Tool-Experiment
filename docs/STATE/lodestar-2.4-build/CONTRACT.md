@@ -116,6 +116,40 @@ Asked by the lead as four questions with options; the option each answer chose i
 18. **Release plan** — asked when dragging bars up and down and adding tasks or milestones by hand should come — answered:
     "LODESTAR 2.6, right after (Recommended)": 2.5.0 ships without them; 2.6 is their own unit and design.
 
+## The operator's answers of 2026-12-05 to the six questions asked with the test build (verbatim; session 8, 23:38Z)
+
+The whole message, verbatim: "1.  A (however in MS Project a Flag field is a Yes/No choice) 2.  I need you to make me a desktop
+icon for the new version in order to accomplish this.  Make the icon custom.  3.  I haven't tried using Edge yet.  Google Crome
+is my default.  4.  A  5.  B (I don't want tasks dropped.  If you can't fit all the tasks onto one page then go to two but only
+if you have too.  6.  I want you to match how Microsoft project does it."
+
+19. **How the real schedules mark the One-Pager tasks** — asked: a Flag field (A), another Yes / No field (B), a Text field (C),
+    not marked yet (D) — answered: "A (however in MS Project a Flag field is a Yes/No choice)". The include flag as built
+    (Flag1-Flag20) is the right door. THE LEAD'S READING (a flag, cheap to reverse): the operator thinks of it as a Yes / No
+    choice, so the page's words may say both ("the Yes / No (Flag) field"); nothing else is asked.
+20. **A Desktop icon for the new version, custom** — said in answer to the port question: "I need you to make me a desktop icon
+    for the new version in order to accomplish this. Make the icon custom." THE LEAD'S READING: the TEST BUILD gets its own
+    Desktop shortcut with its own picture, beside the released LODESTAR's and never in its place (the test build is started
+    with `--no-shortcut`, so it cannot re-point the released shortcut). Done the same day: `wip/notes/session8/test-build/`.
+    Whether 2.5.0 itself should carry a new picture at release is NOT asked here and is not assumed.
+21. **The browser** — "I haven't tried using Edge yet. Google Crome is my default." The laptop notes and every browser check
+    of stage E are re-aimed: CHROME first (its translate offer, enhanced spell check, "Help me write", history / sync), Edge
+    second. The translate question stays open, now about Chrome.
+22. **How the finished part of a bar looks (D2's O1)** — answered: "A": a lighter shade of the bar's colour (darker for the
+    dark colours in PowerPoint and PDF) plus a thin line where "done" ends.
+23. **What gives way when labels are long (D2's O2) — and NO TASK IS DROPPED** — answered: "B (I don't want tasks dropped. If
+    you can't fit all the tasks onto one page then go to two but only if you have too." So: a task loses its extra fields
+    before anything else gives way; a task is NEVER left off; when all the tasks cannot fit one page the output goes to TWO
+    pages, and only then. THIS IS NEW SCOPE — more than one slide — and it replaces "left off the slide, named below"
+    (ADR-0545) wherever it applies. OPEN, asked back the same day: (a) the order (extras off first, then a second page — or a
+    second page before any label is shortened); (b) what happens when two pages are still not enough; (c) whether an Excel
+    list does the same or keeps 2.4.0's behaviour.
+24. **Where the finished part of a bar ends (the lead's O3)** — answered: "I want you to match how Microsoft project does
+    it." LAW 2: the finished part ends where MS Project's own Gantt progress bar ends for that task. To be ESTABLISHED before
+    the layout is built (UNVERIFIED today): what MS Project draws to (its documentation), which fields of the file give that
+    date (`Stop`? Actual Start + Actual Duration in the task's calendar?), and one bar compared by the operator's own eye in
+    MS Project. Percent x calendar length is NOT the rule.
+
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
 - **G1** dates-at-the-bar applies to BOTH slides and to BARS only: a milestone keeps `Name (m/d/yy)` (F2 and

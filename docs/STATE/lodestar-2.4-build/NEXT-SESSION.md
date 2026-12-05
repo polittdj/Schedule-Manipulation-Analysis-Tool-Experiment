@@ -132,14 +132,18 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   **WAITING FOR 2026-12-10 (Fable): ruling 16 (numbers), ZF-09 (the headline's count), whether the slack numbers seen on
   the real pair are right, stage E (the Fable attack on Law 1 and the numbers; the re-check of everything Opus built),
   stage F (close-out). Nothing merges before. POLARIS stays FROZEN.**
-- **SIX QUESTIONS ARE WITH THE OPERATOR (asked 13:36Z; the first three since 05:41Z, not yet answered):** (1) how their real
-  schedules mark the One-Pager tasks (a Flag field, another Yes / No field, a Text field, not marked yet); (2) whether a
-  second start of LODESTAR shows a different port; (3) whether Edge shows a "Translate this page?" bar or "related
-  matches" in Ctrl+F on LODESTAR's page; (4) D2-O1 how the finished part of a bar looks (A lighter shade + a thin line
-  where "done" ends — recommended; B shade only; C a line through the bar's middle); (5) D2-O2 what gives way to long
-  labels (A tasks that do not fit are left off and named — recommended; B a task loses its extra fields first);
-  (6) the lead's O3: where the finished part ends (A at MS Project's Stop date where the file has one — recommended,
-  to be verified; B at percent x the bar's length in calendar days).
+- **THE OPERATOR ANSWERED THE SIX QUESTIONS (23:38Z; rulings 19-24 in CONTRACT.md, verbatim there):** a Flag field ("a
+  Yes/No choice"); a custom Desktop icon for the new version (MADE: `wip/notes/session8/test-build/`, given 23:43Z); Chrome
+  is the default browser (Edge not tried: stage E's browser checks go to Chrome first); the finished part of a bar = a
+  lighter shade plus a thin line (A); **extra fields give way first and NO TASK IS DROPPED — a second page, only when one
+  cannot hold them (NEW SCOPE)**; **the finished part ends where MS PROJECT's own bar ends (Law 2 — percent x calendar
+  length is not the rule; what MS Project draws to is still to be established).** STILL OPEN WITH THE OPERATOR: the port
+  on a second start (they will try it with the icon); Chrome's translate offer; and three points on the second page
+  (the order; more than two pages; Excel lists too).
+- **SO STAGE D2's PLAN (`plan9/`) MUST BE REVISED BEFORE D2a IS CUT:** O2 is B, not the plan's default A (labels lose their
+  extra fields before a task gives way — and no task gives way: a second page); `progress_x` is MS Project's, not
+  calendar-linear (b.2 falls); and the second page is a stage of its own (layout, the five painters, both exporters, the
+  page's preview, print, the record, links across pages, Compare) to be mapped, planned and attacked like D2.
 - **THE LEAD'S CONTEXT stood at 71 % at 13:34Z. A FRESH LEAD SESSION is the cheaper way on: start it with the prompt in
   `wip/notes/session8/NEXT-LEAD-PROMPT.md`.**
 
