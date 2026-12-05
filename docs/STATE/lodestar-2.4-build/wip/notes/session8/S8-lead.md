@@ -67,3 +67,24 @@
   before the reset; Law 1 and the numbers get their Fable attack in stage E, before anything merges. Wave 1: the
   independent verifier of stage C's core, and a re-plan of the REST of stage C (ruling 16 aside) against the tree as
   C-core left it — plan, attack, revision — before any more is built.
+- 05:04Z WAVE 1 launched as one workflow, five agents, all on `claude-opus-5-5` at high effort (read off the agents' own
+  transcripts, not off the request). 05:36Z it returned: 32 minutes, 1,259,925 subagent tokens, 289 tool uses.
+  * THE INDEPENDENT VERIFIER of stage C's core (`wave1/Ccore-verify.md`): PASS-WITH-ISSUES — one gap, two notes, no blocking
+    defect; 10 of 12 mutants killed by name; nine ruling-15 states "ALL OK"; an Excel-only session's six exports byte-identical
+    to the pristine side; the sentinels (Title, nine project properties, Notes, a left-out name, a picker label …) in no export,
+    log label or restored page; a real browser on the Large Test File pair through the Java bridge, all six exports restored.
+    NOT seen by it: a slack NUMBER on the real pair (every target it tried was a summary or had no path): UNVERIFIED there.
+    CV-1 (gap, mutant M11: `counts()` counting (task, reason) pairs) — RE-RUN AND CLOSED BY THE LEAD: a new test
+    `::test_a_task_left_out_for_two_reasons_is_counted_once`, under M11 "1 failed, 49 passed", on the tree "50 passed".
+    N1 (task 0's name guard in `left_out_listed` has no unit test; nothing visible changes) and N2 (a stage-B heading:
+    the record sheets carry the slack column's heading with no target set, no values) are carried to stage E.
+  * THE RE-PLAN of the rest of stage C, ruling 16 aside (`plan8/REST-OF-C-PLAN.md`, seven briefs, `plan8/REVISION8.md`):
+    seven sub-stages in four groups — G1 {D the server's doors, A the actions, P1 the page's hygiene} -> G2 {S the script,
+    W the reports' words} -> G3 {P2 the card's and the section's rest} -> G4 {Z the whole page, tests only}. Two attacks
+    (law1, arch): 13 findings, 12 accepted, 1 in part, 0 refuted; five of the planner's own assumptions fell to its checks.
+  * THE LEAD'S RULINGS: `plan8/LEAD-RULINGS-8.md` — every default of L-a … L-k, L-i as BOTH with a proof on CI's real
+    Windows runner added for D, L-k narrowed to a default-keeping keyword. The lead read the plan whole and brief D whole;
+    briefs A, P1, S, W, P2, Z were NOT read whole by the lead (their Law-1 items are read and run at each carry-in).
+- 05:39Z WAVE 2, GROUP 1 launched: D, A and P1, each in its own worktree at this commit — a builder, then an independent
+  verifier, then a fixer where the verifier finds a blocking defect or a gap; all on Opus at high effort. The lead carries
+  each in (never an agent's archive), rebuilds once, re-runs the named reds and greens and the regression set.

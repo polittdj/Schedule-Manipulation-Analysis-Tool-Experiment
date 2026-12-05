@@ -614,6 +614,23 @@ def test_the_counts_line_says_flagged_selected_and_left_out_and_the_page_names_w
     assert LEFT_NAME not in json.dumps(live.log()) and PICKER_ALIAS not in json.dumps(live.log())
 
 
+def test_a_task_left_out_for_two_reasons_is_counted_once(live: Live) -> None:
+    """The counts are of TASKS: a flagged task left out for two reasons — no swimlane value AND
+    inactive — is ONE task left out, on one line that gives both reasons. Seen red under a
+    ``counts()`` that counts the document's (task, reason) pairs: "7 flagged … 3 left out"
+    (the independent verifier's surviving mutant M11, 2026-12-05)."""
+    twice = PRIOR_XML.decode().replace(
+        f"<Name>{LEFT_NAME}</Name>", f"<Name>{LEFT_NAME}</Name><Active>0</Active>"
+    )
+    assert twice != PRIOR_XML.decode()
+    _drop(live, "March.xml", twice.encode())
+    _choose(live, "list")
+    card = _text(live.page("timeline").block("lsFields", "details"))
+    assert "6 flagged: 4 selected in 2 swimlanes, 2 left out" in card, card
+    assert card.count(f"Unique ID 5 — {LEFT_NAME} — ") == 1, card
+    assert f"Unique ID 5 — {LEFT_NAME} — no swimlane value; inactive" in card, card
+
+
 def test_an_extra_field_is_added_and_removed_by_its_own_form_and_keeps_the_others(
     live: Live,
 ) -> None:

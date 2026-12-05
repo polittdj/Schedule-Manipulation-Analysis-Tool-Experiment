@@ -39,3 +39,11 @@
 - (A174) THE OPERATOR'S WEEKLY ALLOWANCE IS NEARLY SPENT. Work in a straight line: read what your brief names and no more,
   build, prove, return. Write your notes file EARLY and after every finished item — if a limit stops you mid-stage, a
   successor resumes from it and nothing is paid for twice. No extra exploration, no extra renders, no extra mutants.
+- (A174, WAVE 1, from 05:05Z) STAGE C's CORE IS IN THE MAIN TREE: commit `ced1bfd1` (what it built, left out and did not
+  verify: `docs/STATE/lodestar-2.4-build/wip/notes/session8/Ccore.md`; the lead's own checks: `S8-lead.md` beside it). The main
+  tree's head is `89e70076` (= `ced1bfd1` + documents + one test-patience fix); its parent before C-core is `7d8b0170`. The
+  worktree `$B/wt/Ccore` is GONE. The main tree is READ-ONLY to every agent of this wave: take what you need with
+  `git -C /home/user/Schedule-Manipulation-Analysis-Tool-Experiment archive <commit> src tests tools pyproject.toml lodestar | tar -x -C <your scratch>/<name>`
+  and run there with `PYTHONPATH=<that copy>/src` (prove the import once). Nobody commits; nobody edits the main tree.
+- (A174) You run on a model that is NOT the lead's. The lead re-runs every claim before it is used: give each finding
+  its exact command and the line it printed. A claim with no executed evidence is dropped. Say UNVERIFIED where you did not run.

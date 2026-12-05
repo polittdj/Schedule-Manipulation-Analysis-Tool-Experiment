@@ -1,10 +1,10 @@
 # Brief — independent verification of C-CORE (the studio's schedule controls). You did not build it. Try to REFUTE it.
 
 Read $B/COMMON-S8.md first (B=/tmp/claude-0/s/422178489013/scratchpad/build). Your id: `Ccore-verify`. Notes: $B/notes/Ccore-verify.md. Scratch:
-$B/scratch/Ccore-verify/. The builder's worktree $B/wt/Ccore is READ-ONLY to you: work on scratch copies
-(`cp -r` its src, tests, tools, pyproject.toml), PYTHONPATH=<copy>/src. The pristine side is `git -C /home/user/Schedule-Manipulation-Analysis-Tool-Experiment archive 7d8b0170` (the parent of the build, `ced1bfd1`; A174, 02:21Z: the build is IN the branch now, so "the builder's worktree" below is the main tree at `ced1bfd1`).
+$B/scratch/Ccore-verify/. The BUILT side is the main tree at `89e70076` (READ-ONLY to you; the worktree is gone): work on scratch copies
+(`git archive 89e70076 src tests tools pyproject.toml lodestar | tar -x`), PYTHONPATH=<copy>/src. The pristine side is `git -C /home/user/Schedule-Manipulation-Analysis-Tool-Experiment archive 7d8b0170` (the parent of the build, `ced1bfd1`; A174, 02:21Z: the build is IN the branch now, so "the builder's worktree" below is the main tree at `ced1bfd1`).
 The builder's brief is $B/briefs/Ccore.md (read its IN / OUT lists: judge what is IN; what is OUT is not a defect);
-its notes $B/notes/Ccore.md. CONTRACT.md: rulings 15 and 17, G35, G39, G49, G51, D5, R-L1.
+its notes docs/STATE/lodestar-2.4-build/wip/notes/session8/Ccore.md (the lead's own checks: S8-lead.md beside it — do not repeat them, go where they did not). CONTRACT.md: rulings 15 and 17, G35, G39, G49, G51, D5, R-L1.
 This is the build the OPERATOR will run on their own laptop with real schedules. Attack what would hurt them:
 1. END TO END WITH A REAL .mpp through the real server and the Java bridge (the tracked, non-CUI reference files
    under 00_REFERENCE_INTAKE/ — find two versions of one schedule, e.g. the Large Test File pair): upload on the
