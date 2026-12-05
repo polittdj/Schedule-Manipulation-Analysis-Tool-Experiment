@@ -324,10 +324,10 @@
       machine), at most 100 left-out names per card, the 100 written in the test (F6). The draft:
       `wave2/g4/test_weight_draft.py.txt`.
     - ZV-1: ZF-08's reproducer is `q8.py` alone. ZV-3: answered by the ruling on ZF-03.
-- 11:58Z WAVE 2, GROUP 5 launched: F, the fixer of those findings (F1 … F8: brief `plan8/briefs/F.md`) — a builder, an
+- 11:49Z WAVE 2, GROUP 5 launched: F, the fixer of those findings (F1 … F8: brief `plan8/briefs/F.md`) — a builder, an
   independent verifier (first the Excel world's bytes, then "no number moved", then Law 1 with three mutants of its
   own), a fixer; Opus, high effort; worktree `build/wt/F` cut at `254ea1f9`. The script: `workflows/lodestar-c-wave2-g5.js.txt`.
-- 12:20Z STAGE D2's PLAN launched (PLAN ONLY — nothing is built before the operator has seen it): two mappers (what
+- 12:08Z STAGE D2's PLAN launched (PLAN ONLY — nothing is built before the operator has seen it): two mappers (what
   paints; what the painters would read), a planner (the design, the sub-stages, the oracle, stand-alone briefs under the
   scratchpad's `build/plan9/`), two attackers (`truth`: numbers, Law 1, the bytes; `build`), a reviser that also words
   the operator's questions. Opus, high effort. Briefs: `briefs/D2-map.md`, `D2-plan.md`, `D2-attack.md`,

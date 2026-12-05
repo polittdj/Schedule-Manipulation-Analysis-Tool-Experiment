@@ -108,7 +108,7 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   lead's rulings on each are in S8-lead.md. **ONE IS A NUMBER AND WAITS FOR THE LEAD'S OWN MODEL (stage E): ZF-09 — the
   page's headline says "400 activities on one slide" of a schedule whose slide leaves 285 off and draws 115
   (`web/onepager.py`, shared with POLARIS²; an Excel list that does not fit says the same).**
-- **RUNNING WHEN THIS WAS WRITTEN (12:25Z), both on Opus:**
+- **RUNNING WHEN THIS WAS WRITTEN (12:10Z), both on Opus:**
   (1) **G5 = F, the fixer of Z's findings** (F1 … F8: `wip/notes/session8/plan8/briefs/F.md`; worktree `build/wt/F` cut at
   `254ea1f9`; a builder, a verifier, a fixer). It changes a few SENTENCES of `web/lodestar_studio.py` and
   `reports/onepager.py` (`size_notes`, the slide's subtitle — a schedule's only) and adds tests; no number moves; an Excel
