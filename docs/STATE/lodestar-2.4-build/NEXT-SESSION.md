@@ -77,6 +77,27 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   close-out wait for 2026-12-10. Three questions are with the operator (how their schedules mark One-Pager tasks; a second
   start's port; Edge's translate bar and "related matches").**
 
+- **WAVE 2, GROUP 2 IS IN (`2a174f99`, pushed 08:54Z).** **S, the script:** a schedule's forms are live calls (no page
+  load per press); a select commits by itself; a choice made while a call is in flight waits its turn; a choice made while
+  its slot's schedule is being replaced (undo, redo, clear, swap, example, upload) is NOT sent and a toast says so (the
+  verifier's best find: it used to land on the wrong schedule); a swap keeps what is open, typed and focused; a file
+  dropped on a slot's card lands in that slot; the tour opens over the first slide only. **W, the reports' words:** of a
+  schedule the sentences count tasks, never rows ("the selected tasks do not fit one page"); an Excel list and a mixed pair
+  keep their bytes. **The regression set: "3484 passed, 1 skipped, 2 deselected in 1240.35s", exit 0.** The archive:
+  1,714,917 bytes, 59 members, SHA-256 `03d5a9ba9266240a580f6ae3ff2139c7ff9412d321fc7f07b85e3c4466bbfd5b`. The lead's
+  real-browser probe on it (the real `.mpp` pair, scripting on): 12 checks, "ALL OK" (`lead-probe-g2.py.txt`).
+  **CI #2163 on group 1 (`534b33c5`): the Windows job ran the new bind test — "11 passed", no skip.** UNVERIFIED: keyboard
+  use of an open select list on Windows / macOS; Edge itself. **A hook re-stamped the one unpushed commit as
+  `noreply@anthropic.com` (GitHub's Verified mark); commits from here on are made with the session's `GIT_AUTHOR_*` /
+  `GIT_COMMITTER_*` unset; pushed history is untouched.**
+- **RUNNING WHEN THIS WAS WRITTEN: G3 = P2** (the card's rest: "Use the PRIOR schedule's fields", the picker of SELECTED
+  tasks — Law 1: the lead reads and runs it —, the help's words, the untested states, AA and focus, "Compared tasks —").
+  Its worktree: the scratchpad's `build/wt/P2` (gone if the container was reclaimed: re-cut it at the branch head and
+  re-run the workflow script named in S8-lead.md). **THEN: G4 = Z (the whole-page census, tests only); then stage D2's
+  plan (the slide's painters) on Opus — maps, plan, attack, revision — before any painter is built. WAITING FOR
+  2026-12-10 (Fable): ruling 16 (numbers), stage E (the Fable attack on Law 1 and the numbers; the re-check of everything
+  Opus built), stage F (close-out: the version, the wheel and installers, the ADR, the hand-off). Nothing merges before.**
+
 ## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; where it differs from Session 6 below, THIS wins)
 
 **Testimony — check it against the API and the tree.** The lead's spine is `wip/notes/session7/S7-lead.md` (times read off

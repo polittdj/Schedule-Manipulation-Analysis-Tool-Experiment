@@ -158,6 +158,75 @@
     foreign LINK to a page shows in the analyst's own window (D's named limit), a client with no fetch metadata, the
     render-side case of two day lengths when "change" was ON before the target (the page hides it by `same_slack_day`;
     no test drives it through a replacing load), the Windows restart cost of `SO_EXCLUSIVEADDRUSE`.
-- 07:2xZ WAVE 2, GROUP 2 launched from `07399267`'s successor (the record commit): S (the script) and W (the reports'
+- 07:22Z WAVE 2, GROUP 2 launched from `07399267`'s successor (the record commit): S (the script) and W (the reports'
   words), each in its own worktree — builder, independent verifier, fixer — on Opus at high effort. Both briefs gained
   one block, "GROUP 1 AS THE LEAD CARRIED IT IN" (`plan8/briefs/_G1-CARRIED-IN.txt`): the tree wins over the brief.
+- 07:24Z CI READ THROUGH THE API. #2161 on `e5ebd71a` (run 47484989661): `browser`, `cui-guard` and LODESTAR on Python
+  3.10 on Linux, macOS and Windows green; `floor`, `test (3.11)` and `test (3.13)` red, each on ONE test, the expected
+  one — `tests/installer/test_installers.py::test_embedded_wheel_is_in_lockstep_with_the_source_tree` ("1 failed, 9406
+  passed"). 08:28Z: #2163 on `534b33c5` (run 47493675637; GROUP 1 IN): LODESTAR on Python 3.10 green on all three
+  systems — **the Windows job's line is "11 passed in 15.29s", no skip: the new
+  `::test_a_second_bind_on_a_running_lodestars_port_is_refused` RAN on a real Windows machine and the second bind was
+  refused.** NOT seen: that test RED on Windows before the change (it rests on Microsoft's table). `floor` and
+  `test (3.13)`: the one expected red each ("1 failed, 9478 passed"); `test (3.11)` was still running.
+- 08:22Z WAVE 2, GROUP 2 returned: 60 minutes, six agents on Opus at high effort, 1,228,581 subagent tokens, 302 tool
+  uses. Both verdicts PASS-WITH-ISSUES, no blocking defect. THE LEAD then (08:23Z-08:53Z): read every changed SOURCE
+  line (S: the script 149/11, the page hooks 51/20; W: 73/34 over four files) and every DELETED test line; carried in
+  `src/` and `tests/` only; RED on the unchanged source — the studio's browser file "24 failed, 55 passed", the
+  controls file "1 failed, 50 passed", the words census "7 failed, 103 passed" (32 reds, each by its name) — GREEN
+  with the source in: "79 passed", "68 passed" (controls + the two hygiene files), "110 passed". Rebuilt the archive
+  ONCE: 1,714,917 bytes, 59 members, SHA-256 `03d5a9ba9266240a580f6ae3ff2139c7ff9412d321fc7f07b85e3c4466bbfd5b`;
+  pyz + py310 "47 passed"; ruff, format (1,702 files — this ruff counts the Markdown notes too), mypy (195), bandit
+  exit 0, `node --check` exit 0.
+  * S — THE SCRIPT (`web/static/lodestar_studio.js`; hooks in `web/lodestar_studio.py`): `API` gains `mapping`,
+    `target`, `slack` (a schedule's forms are live calls: no page load per press); the submit listener keeps the FIRST
+    value of a repeated name (the form door's rule); a queue keyed by the form's id (`enqueue` / `flushQueue` / `run`:
+    the latest submission per form, in the order the forms were first submitted); `moves` / `hold` / `letGo` /
+    `movingWhy` (a call that replaces or moves a slot's schedule — undo, redo, clear, example, swap, upload — holds
+    the slot from SEND to ANSWER: a choice waiting for it is dropped, one made meanwhile is not sent, one toast each);
+    auto selects (`isAuto` / `commitAuto`: a pointer choice at once, a keyboard change once on blur or Enter); `swap`
+    keeps `details[data-ls-keep]`, unsent text and focus (`data-ls-focus-next`, a list of ids); `CARD_ZONE` (a drop on
+    a card goes to its slot's form by a FIXED table); `maybeAutoTour` waits for `kind === "slide"`. Law 1, read by the
+    lead: `notSent`'s toast is built from the action's fixed words and `SLOT_NAME` only. Verifier: SV-1 (gap, and the
+    most useful find of the wave: a choice made WHILE an undo or a swap was in flight was queued and then changed a
+    schedule other than the one it was made on) FIXED by the fixer — the hold above — with
+    `::test_a_choice_made_while_its_slots_schedule_is_replaced_is_dropped_with_a_word[undo|swap|upload]`, red first
+    "3 failed"; SV-2 (gap: the queue's order unpinned) FIXED, red under the `unshift` mutant; SV-3 (note) folded into
+    SV-1. One pin moved (`test_mutation_a_studio_that_lets_forms_post_navigates`: its anchor retyped, same claim).
+    UNVERIFIED: arrow keys and Enter on a select's OPEN list in Chrome / Edge on Windows and macOS (headless Chromium
+    on Linux only) — at worst a keyboard choice commits on blur instead of at once, never twice and never lost (the
+    lead's reading of `commitAuto`, not run on those systems); the hold for redo, clear and the example has no browser
+    test (the same code path as undo and swap); the page-left toast. Two readings the lead names: a typed target the
+    server refuses is not put back in the box; text typed again that equals the last text SENT is not kept by a swap.
+  * W — THE REPORTS' WORDS (`reports/onepager.py`, `reports/onepager_compare.py`, `web/onepager.py`,
+    `web/onepager_actions.py` — files POLARIS² shares): every change is behind `said.schedule` / a keyword that
+    defaults to the Excel words, so an Excel list's and a mixed pair's bytes do not move (the record tripwire and the
+    product's eleven page files are green, below). Of schedules: "task(s) matched by Unique ID", "N task(s) run past
+    the date window's edge", "(the selected tasks do not fit one page; …", `LEFT_OFF_TASKS_REASON`, "N tasks left
+    off", "N more task", `SUMMARY_COUNTS_ALL_TASKS`, `left_off_notice(lay, said=)`, `LEFT_OFF_LEAD_TASKS`. Verifier:
+    WV-1 (gap: the Compare half of the link reason unpinned) and WV-2 (gap: a mixed pair's two sentences unpinned)
+    FIXED by the fixer with tests, each red under its mutant. LEFT, by exact phrase: the pptx's and the pdf's "rows
+    left off" (stage D2's painters), `onepager_links.py`'s "is no longer in the list", and for P2 the Compare
+    drawer's "Compared rows —". UNVERIFIED: a left-off RISK on a schedule's slide is counted as a task.
+  * THE LEAD'S REAL-BROWSER PROBE (`lead-probe-g2.py.txt`): the REBUILT archive as its own process under Python 3.10,
+    the real `Large Test File` pair, headless Chromium with scripting on — 12 checks, "RESULT: ALL OK": an unmapped
+    schedule opens no tour; "Apply fields" is hidden; 27 Text and 16 Flag fields offered; choosing on the selects is
+    `POST /api/mapping` with ONE page load in all; "78 flagged: 22 selected in 2 swimlanes, 56 left out"; the state of
+    the slide holds no "row" / "list" sentence; the tour opened over the first slide; no toast names a field's label;
+    the Compare forms carry their ids; no script error. One render LOOKED AT (the Timeline, Dark, 1440 x 900): the
+    slide draws 2 swimlanes, 5 milestones, 17 activities; nothing overlaps. Seen in it: the footer still reads
+    "LODESTAR 2.4.0" (the version moves at close-out, stage F).
+  * THE REGRESSION SET with group 2 in (08:31:21Z -> 08:52:48Z): "3484 passed, 1 skipped, 2 deselected in 1240.35s
+    (0:20:40)", exit 0 — 3452 + the 32 new; the product's eleven non-browser One-Pager page files: "218 passed in
+    40.65s". COMMITTED `2a174f99` and PUSHED after it.
+  * A HOOK AND THE COMMIT'S IDENTITY: this session's environment sets `GIT_AUTHOR_*` / `GIT_COMMITTER_*` to the
+    operator's identity, and the commits are signed with the session's key — which GitHub verifies only for the
+    committer `noreply@anthropic.com`. The repository's stop hook flagged the unpushed tip and asked for it to be
+    re-stamped; done for that ONE unpushed commit (`f0c8b2eb` -> `2a174f99`, the same tree), and the commits from here
+    on are made with those four variables unset. The commits already pushed keep the operator's name: no pushed
+    history is rewritten (the operator's rule: never rebase, never force).
+- 08:5xZ WAVE 2, GROUP 3 launched from the record commit: P2 (the card's and the section's rest) alone in its
+  worktree — builder, independent verifier, fixer — on Opus at high effort. Its brief gained the two "AS THE LEAD
+  CARRIED IT IN" blocks and two handed-over items (10: "Compared tasks —" and a caption that wraps; 11: W's keyword
+  at the studio's `left_off_notice` call). P2 holds the wave's Law-1 item the lead must read and run at carry-in:
+  THE PICKER (options are the CURRENT schedule's SELECTED tasks only — never the schedule's tasks: R-L1 (2)).

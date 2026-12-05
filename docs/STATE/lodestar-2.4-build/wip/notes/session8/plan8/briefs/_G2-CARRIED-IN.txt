@@ -1,0 +1,39 @@
+
+---
+## GROUP 2 AS THE LEAD CARRIED IT IN (your worktree's head holds groups 1 AND 2 — read this before your QC-3)
+
+Where this block and the brief above disagree about what the tree holds, THE TREE WINS — find every anchor by name, and say in your
+return what moved.
+
+- **S (`web/static/lodestar_studio.js`; hooks in `web/lodestar_studio.py`)**: `API` holds `mapping`, `target`, `slack` — a schedule's
+  forms are live calls. `_press(…, more=)` carries a button's hooks. Form ids: `lsFieldsForm<Sfx>`, `lsAddForm<Sfx>`, `lsRmForm<Sfx>-<hex
+  of key>`, `lsTargetForm`, `lsTargetClearForm`, `lsShowForm`, `lsChangeForm`. `data-ls-auto` on the swimlane, include and "Add a field"
+  selects (a pointer choice commits at once; a keyboard change once, on blur or Enter); their buttons `lsApply<Sfx>` / `lsAddGo<Sfx>`
+  carry `data-ls-nojs` (hidden with scripting on). `data-ls-focus-next` (a SPACE-SEPARATED list of ids, tried in order) on each chip's
+  Remove and on "Clear the target". The queue is keyed by a FORM's `id` (a form with no id is never queued); a choice whose slot's
+  schedule is being replaced (undo, redo, clear, swap, example, upload) is NOT sent — `slotsOf(seg, fields)` decides the slot from the
+  action and the body's `slot`, so your two new forms must post `slot` as the card's other forms do (take-fields) or be a `target` form
+  (the picker). A swap keeps `details[data-ls-keep]` open/closed, the unsent text of `input[data-ls-keep]`, and focus by id. A drop on a
+  `.ls-sched[data-ls-slot]` card uploads through its slot's form. The tour opens on the first `kind === "slide"` on the Timeline.
+  MUST HOLD with your forms in: `tests/lodestar/test_lodestar_studio_schedule_controls.py::
+  test_every_schedule_form_has_a_stable_id_and_every_control_that_vanishes_names_where_focus_goes`, the whole of
+  `tests/lodestar/test_lodestar_studio_browser.py` (79), `tests/lodestar/test_lodestar_page_hygiene.py` and `…_browser.py`.
+- **W (`reports/onepager.py`, `reports/onepager_compare.py`, `web/onepager.py`, `web/onepager_actions.py`)**: of a schedule, or a pair of
+  them: "task(s) matched by Unique ID", "N task(s) run past the date window's edge", "(the selected tasks do not fit one page; …",
+  `LEFT_OFF_TASKS_REASON`, "N tasks left off", "N more task", `SUMMARY_COUNTS_ALL_TASKS`, `left_off_notice(lay, said=EXCEL_WORDS)`
+  (recognises the note in either wording), `LEFT_OFF_LEAD_TASKS`. The census file gained `_w_sessions` / `_w_census`, `LIST_WORDS`,
+  `LIST_WORDS_LATER` and the tests that hold them; its `TABLE`: `legend_chips_note` HELPER; `left_off_subtitle` and
+  `build_compare_layout.scene` are gone from it; `SUMMARY_COUNTS_ALL` and `LEFT_OFF_LEAD` are typed "excel:".
+- **HANDED TO YOU (in ADDITION to the IN list above; each with its red-first test):**
+  10. **The Compare drawer's caption (P1's verifier, P1V-4).** For a PAIR OF SCHEDULES it still opens "Compared rows —": say "Compared
+      tasks —" (an Excel pair and a mixed pair keep "Compared rows —" byte for byte); and the caption is cut off by `nowrap` — its last
+      words ("… in the PRIOR schedule") can only be read by scrolling the box sideways, for Excel pairs too: let it WRAP (CSS only; no
+      word of an Excel caption moves). Test: the census's `LIST_WORDS` gains the phrase (W left "Compared rows —" to you — find how its
+      census exempts or lists it, by name, and move it); a browser test that the caption's box is not wider than the drawer at 1440 and
+      at 1152 wide. The slot heading "1 · The two lists" STAYS (said of any slot; W's census exempts it by its exact phrase).
+  11. **Item 7a is owed**: W left the studio's call of `left_off_notice` on the Excel default (`lodestar_studio._left_off_notices`): pass
+      the page's words. W's verifier read (not ran) that the fallback lead `LEFT_OFF_LEAD_TASKS` is unreachable because `size_notes`
+      always writes the density lead: EXECUTE that — if it is unreachable, say so with the printed line and add no test that cannot fail.
+- The lead's own probe of the rebuilt archive in a real browser, the real `Large Test File` pair: 27 Text fields and 16 Flag fields
+  offered; with Text1 and one flag "78 flagged: 22 selected in 2 swimlanes, 56 left out" — a real pair whose picker would hold 22
+  options and whose left-out list holds 56 (your cap tests use fixtures; say what the real pair shows if you run it).
