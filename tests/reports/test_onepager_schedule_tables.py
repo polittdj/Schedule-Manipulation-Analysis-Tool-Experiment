@@ -426,7 +426,7 @@ def test_the_three_slack_columns_follow_the_existing_ones_and_name_their_unit() 
     book = act.compare_workbook(st, TODAY, TODAY, "LODESTAR")
     assert not isinstance(book, str), book
     assert _first(book).headers == want
-    _caption, head, _rows = _compare_drawer(prior, current)["Compared rows"]
+    _caption, head, _rows = _compare_drawer(prior, current)["Compared tasks"]
     assert tuple(head) == (*_without(DRAWER_COMPARED, *ROWS), *SLACK, *pair)
     ssi_prior, ssi_current, _p, _c = _ssi()
     assert _first(_compare(ssi_prior, ssi_current)).headers == (*_without(COMPARED, *ROWS), *SLACK)
@@ -458,7 +458,7 @@ def test_on_the_ssi_pair_each_slack_cell_is_the_replicas_and_each_change_its_dif
         changed += want is not None and want != 0
     assert (len(table.rows), valued, changed) == (2125, 783, 731)
     assert "0" not in _by_uid(table)  # the project summary (ruling 13): no compared row
-    _caption, head, rows = _compare_drawer(prior, current)["Compared rows"]
+    _caption, head, rows = _compare_drawer(prior, current)["Compared tasks"]
     seen = 0
     for uid, cells in _drawn_by_uid(head, rows).items():
         was_text, now_text, change_text = (cells[h] for h in SLACK)
@@ -546,7 +546,7 @@ def test_they_are_filled_with_the_switch_off_and_absent_with_no_target() -> None
         "4": (0.0, 0.0, 0.0),
     }
     assert _first(_compare(*on)) == table
-    _caption, head, rows = _compare_drawer(*off)["Compared rows"]
+    _caption, head, rows = _compare_drawer(*off)["Compared tasks"]
     drawn = _drawn_by_uid(head, rows)
     assert (drawn["2"][SLACK[0]], drawn["2"][SLACK[1]], drawn["2"][SLACK[2]]) == (
         "1.00",
@@ -559,7 +559,7 @@ def test_they_are_filled_with_the_switch_off_and_absent_with_no_target() -> None
     tables = _compare(*none)
     assert _first(tables).headers == _without(COMPARED, *ROWS)
     assert not [h for t in tables.tables for h in t.headers if "slack" in h.lower()]
-    _caption, head, _rows = _compare_drawer(*none)["Compared rows"]
+    _caption, head, _rows = _compare_drawer(*none)["Compared tasks"]
     assert tuple(head) == _without(DRAWER_COMPARED, *ROWS)
     # a mixed pair: the schedule keeps the state (G39), its side filled, the other side missing
     mixed = _first(_compare(_excel(EXCEL_ROWS), off[1]))
@@ -643,7 +643,7 @@ def test_excel_holds_floats_and_an_empty_cell_and_the_drawer_a_sign_and_a_dash()
                 f'<c r="{letters[head]}{at}" s="{lane.group(1)}"><v>{value!r}</v></c>'
             ), (row[uid_col], head)
             assert "<v>-0.0</v>" not in got.group(0)
-    _caption, head, rows = _compare_drawer(p, c)["Compared rows"]
+    _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
     drawn = {u: tuple(v[h] for h in SLACK) for u, v in _drawn_by_uid(head, rows).items()}
     assert drawn == {
         "1": ("1.00", "0.00", f"{MINUS}1.00"),
@@ -663,7 +663,7 @@ def test_excel_holds_floats_and_an_empty_cell_and_the_drawer_a_sign_and_a_dash()
     assert all(zero[h] == 0 and math.copysign(1.0, zero[h]) > 0 for h in SLACK), zero
     with zipfile.ZipFile(io.BytesIO(render_xlsx(zts))) as z:
         assert "<v>-0.0</v>" not in z.read("xl/worksheets/sheet1.xml").decode()
-    _caption, head, rows = _compare_drawer(zp, zc)["Compared rows"]
+    _caption, head, rows = _compare_drawer(zp, zc)["Compared tasks"]
     assert tuple(_drawn_by_uid(head, rows)["1"][h] for h in SLACK) == ("0.00", "0.00", "+0.00")
     # the slide's form, beside format_days (which still writes an ASCII minus and no plus)
     signed = {"3": "+3.00 d", "-3.5": f"{MINUS}3.50 d", "-0.001": "+0.00 d", "0.005": "+0.01 d"}
@@ -689,7 +689,7 @@ def test_a_removed_row_shows_its_prior_slack_and_an_added_row_no_was() -> None:
     cells = _by_uid(_first(oc.compare_tableset(cd)))
     assert tuple(cells["2"][h] for h in SLACK) == (1.0, None, None)
     assert tuple(cells["5"][h] for h in SLACK) == (None, 1.0, None)
-    _caption, head, rows = _compare_drawer(p, c)["Compared rows"]
+    _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
     drawn = _drawn_by_uid(head, rows)
     assert tuple(drawn["2"][h] for h in SLACK) == ("1.00", DASH, DASH)
     assert tuple(drawn["5"][h] for h in SLACK) == (DASH, "1.00", DASH)
@@ -724,7 +724,7 @@ def test_the_change_is_the_difference_of_the_shown_values_where_rounding_differs
     prior, current = _pair(_chain(3, last_finish="16:58:00"), _chain(3, last_finish="16:56:00"), 4)
     cells = _by_uid(_first(_compare(prior, current)))
     assert tuple(cells["3"][h] for h in SLACK) == (0.0, 0.01, 0.01)
-    _caption, head, rows = _compare_drawer(prior, current)["Compared rows"]
+    _caption, head, rows = _compare_drawer(prior, current)["Compared tasks"]
     assert tuple(_drawn_by_uid(head, rows)["3"][h] for h in SLACK) == ("0.00", "0.01", "+0.01")
 
 
@@ -752,7 +752,7 @@ def test_across_two_day_lengths_the_change_is_missing_and_the_note_names_both() 
     }
     notes = [r[0] for r in _table(ts, "Notes").rows if "480" in str(r[0])]
     assert len(notes) == 1 and "600" in str(notes[0])
-    caption, head, rows = _compare_drawer(p, c)["Compared rows"]
+    caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
     assert [r[head.index(SLACK[2])] for r in rows] == [DASH, DASH]
     assert "480 minutes" in caption and "600 minutes" in caption
     # one day on both sides: the change is there, and no note
@@ -792,7 +792,7 @@ def test_each_selected_field_is_a_prior_and_current_pair_matched_by_key() -> Non
     at = len(table.headers) - 4
     got = {str(r[table.headers.index("Unique ID")]): r[at:] for r in table.rows}
     assert got == {u: (None, f"P{u}", f"S{u}p", f"S{u}") for u in ("1", "2", "3", "4")}
-    _caption, head, rows = _compare_drawer(p, c)["Compared rows"]
+    _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
     assert tuple(head[-4:]) == pairs
     drawn = {r[head.index("Unique ID")]: tuple(r[-4:]) for r in rows}
     assert drawn == {u: (DASH, f"P{u}", f"S{u}p", f"S{u}") for u in ("1", "2", "3", "4")}
@@ -888,7 +888,7 @@ def test_the_extras_keep_the_current_slots_selection_order_not_the_key_order() -
     assert compared.headers[-7:] == (*SLACK, *PAIRS)
     tail = {str(r[compared.headers.index("Unique ID")]): tuple(r[-4:]) for r in compared.rows}
     assert {u: tail[u] for u in BOTH} == pairs
-    _caption, head, rows = _compare_drawer(p, c)["Compared rows"]
+    _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
     assert tuple(head[-7:]) == (*SLACK, *PAIRS)
     drawn = {r[head.index("Unique ID")]: tuple(r[-4:]) for r in rows}
     assert {u: drawn[u] for u in BOTH} == pairs
@@ -939,7 +939,7 @@ def test_a_field_a_task_stores_no_value_for_is_an_em_dash_in_the_drawers() -> No
     assert {u: tuple(v[h] for h in ONE) for u, v in drawn.items()} == {
         u: (f"S{u}", f"P{u}") for u in BOTH
     } | {"5": (DASH, DASH), "6": (DASH, "P6")}
-    _caption, head, rows = _compare_drawer(p, c)["Compared rows"]
+    _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
     drawn = _drawn_by_uid(head, rows)
     assert {u: tuple(v[h] for h in PAIRS) for u, v in drawn.items()} == {
         u: (f"S{u}p", f"S{u}", f"P{u}p", f"P{u}") for u in BOTH
@@ -979,10 +979,13 @@ def test_a_schedules_tables_carry_no_row_column_and_an_excel_lists_keep_theirs()
         assert _first(ts).headers == _without(COMPARED, *gone), gone
         assert _table(ts, "Change log").headers == _without(LOG, *gone), gone
         drawer = _compare_drawer(prior, current)
-        assert tuple(drawer["Compared rows"][1]) == _without(DRAWER_COMPARED, *gone), gone
+        # the drawer's caption: "Compared tasks" of a PAIR of schedules only — an Excel pair
+        # and a mixed pair keep "Compared rows" (a KeyError here is that rule broken)
+        named = "Compared tasks" if gone is ROWS else "Compared rows"
+        assert tuple(drawer[named][1]) == _without(DRAWER_COMPARED, *gone), gone
         assert tuple(drawer["Change log"][1]) == _without(LOG, *gone), gone
         assert all(len(r) == len(t.headers) for t in ts.tables[:2] for r in t.rows), gone
-        _caption, head, rows = drawer["Compared rows"]
+        _caption, head, rows = drawer[named]
         assert rows and all(len(r) == len(head) for r in rows), gone
 
 
@@ -1017,7 +1020,7 @@ def test_a_complete_column_answers_from_the_percent() -> None:
         "3": ("no", "no"),
         "4": (None, "no"),
     }
-    _c, head, rows = _compare_drawer(p, c)["Compared rows"]
+    _c, head, rows = _compare_drawer(p, c)["Compared tasks"]
     drawn = _drawn_by_uid(head, rows)
     assert {u: (v["Prior done"], v["Current done"]) for u, v in drawn.items()} == {
         "1": ("no", "yes"),
