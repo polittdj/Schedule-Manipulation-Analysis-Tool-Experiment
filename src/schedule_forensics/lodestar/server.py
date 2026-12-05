@@ -225,9 +225,31 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     "/onepager-compare/example": ("example", "compare"),
     "/onepager/risks": ("risks", "timeline"),
     "/onepager-compare/risks": ("risks", "compare"),
+    # a schedule's own actions (LODESTAR 2.5, stage C): each form route beside its /api twin
+    "/onepager/mapping": ("mapping", "timeline"),
+    "/onepager-compare/mapping": ("mapping", "compare"),
+    "/onepager-compare/target": ("target", "compare"),
+    "/onepager-compare/slack": ("slack", "compare"),
 }
-#: Where a form route lands after its redirect (the links block, as v1 did, for a link change).
-_LANDING = {"links": "#lsLinks"}
+#: Where a form route lands after its redirect (the links block, as v1 did, for a link change;
+#: a schedule's driving-slack section for its target and switches).
+_LANDING = {"links": "#lsLinks", "target": "#lsSlack", "slack": "#lsSlack"}
+#: Where a ``mapping`` form lands: on the card of its own slot. The fragment goes into a
+#: ``Location`` header, so it is ONE OF THIS FIXED TABLE — chosen by the page and a slot that is
+#: exactly ``prior`` or ``current`` — and never built from the form's text.
+_FIELDS_LANDING = {
+    ("timeline", ""): "#lsFields",
+    ("compare", "prior"): "#lsFieldsPrior",
+    ("compare", "current"): "#lsFieldsCurrent",
+}
+
+
+def _landing(action: str, page: str, form: dict[str, str]) -> str:
+    """The fragment a form route's redirect lands on (``""`` for none)."""
+    if action == "mapping":
+        slot = "" if page == "timeline" else form.get("slot", "")
+        return _FIELDS_LANDING.get((page, slot), "")
+    return _LANDING.get(action, "")
 
 
 def load_assets() -> dict[str, tuple[bytes, str]]:
@@ -893,7 +915,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         studio_actions.perform(
             st, st.history, action, {**form, "page": page}, max_bytes=MAX_UPLOAD_BYTES
         )
-        return _redirect(PAGES[page][0] + _LANDING.get(action, ""))
+        return _redirect(PAGES[page][0] + _landing(action, page, form))
 
     def _download(self, got: actions.Download | str) -> _Reply:
         if isinstance(got, str):

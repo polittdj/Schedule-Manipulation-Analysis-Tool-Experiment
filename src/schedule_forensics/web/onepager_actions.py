@@ -38,6 +38,7 @@ from schedule_forensics.reports.onepager import (
     parse_date,
     parse_numbered_workbook,
     uid_remedy_of,
+    waits_for_fields,
     words,
 )
 from schedule_forensics.reports.onepager_compare import (
@@ -1023,6 +1024,14 @@ def _no_compare_slide(st: OnePagerSession) -> str:
     empty = _empty_slot(st)
     if empty:
         return f"{empty} — there is no slide"
+    waiting = [slot for slot, doc in slots if waits_for_fields(doc)]
+    if waiting and any(doc is not None and doc.items for _slot, doc in slots):
+        # the pair's gate (LODESTAR 2.5): one file draws items, and nothing is compared while
+        # the schedule beside it has no swimlane field or include flag chosen
+        return (
+            f"the {waiting[0]} schedule waits for its swimlane field and include flag — "
+            "nothing is compared yet, so there is no slide"
+        )
     why = " ".join(
         f"{slot}: {nothing_drawn(doc) if words(doc.derived).schedule else _NO_ITEMS_IN_LIST}"
         for slot, doc in slots
@@ -1246,6 +1255,8 @@ def compare_workbook(
     with_schedule = doc.said.schedule or doc.said.mixed
     if full is not None and full.rows:
         why = _NO_SLIDE_FILES if with_schedule else _NO_SLIDE
+    elif waits_for_fields(st.onepager_prior) or waits_for_fields(st.onepager_current):
+        why = _WAITS_FOR_FIELDS
     else:
         why = _NO_FILE_ROWS if with_schedule else _NO_ROWS
     ts = _with_links(
@@ -1299,6 +1310,11 @@ _NO_TASKS = "No task of the schedule is drawn, so no logic link is drawn."
 _NO_FILE_ROWS = "Neither file draws an item, so no logic link is drawn."
 _NO_SLIDE_TASKS = "No task of the schedule falls inside the date window, so no logic link is drawn."
 _NO_SLIDE_FILES = "No compared item falls inside the date window, so no logic link is drawn."
+#: ... and of a pair that is not compared because a schedule has no fields chosen yet.
+_WAITS_FOR_FIELDS = (
+    "Nothing is compared while a schedule waits for its swimlane field and include flag, so no "
+    "logic link is drawn."
+)
 
 
 def _with_links(

@@ -75,7 +75,8 @@ UPLOAD_KINDS: tuple[str, ...] = ("list", "risks", "restore")
 _UNIQUE_ID = re.compile(r"[0-9]{1,10}")
 #: ``extra1`` … ``extraN``: the mapping's extra fields, in N's order (a list travels as strings).
 _EXTRA = re.compile(r"extra([1-9][0-9]{0,2})")
-#: The words a driving-slack switch takes — a form's checkbox sends ``on``.
+#: The words a driving-slack switch takes: the page's own forms send one of them in a hidden
+#: field (no checkbox anywhere: a box and its hidden twin post one name twice).
 _SWITCH_WORDS = {"on": True, "off": False}
 _COMPARE_ONLY = (
     "Driving slack is the Compare page's: its target and switches need a PRIOR and a CURRENT "
@@ -84,6 +85,12 @@ _COMPARE_ONLY = (
 _NOT_A_UID = (
     "The driving-slack target must be a task's Unique ID — a whole number such as 152. "
     "Nothing changed."
+)
+_TYPE_A_UID = "Type the task's Unique ID — a whole number such as 152. Nothing changed."
+_NO_FIELD = "Say which field to change. Nothing changed."
+_NOT_SHOWN = "The field to remove is not one of the fields shown. Nothing changed."
+_EXTRAS_OR_ONE = (
+    "Send the whole list of extra fields, or add or remove one — not both. Nothing changed."
 )
 _SWITCH_WORD = "A driving-slack switch is set on or off. Nothing changed."
 _SWITCH_NONE = (
@@ -462,10 +469,16 @@ def _mapping(
     before: tuple[object, ...],
 ) -> Outcome:
     """``mapping``: the swimlane field (``lane``), the include flag (``include``) and the extras
-    (``extra1`` … in their order) of the slot's schedule — the Timeline's, or the Compare slot named
-    in ``slot`` (``current`` when none is) — each a field KEY of that file, ``""`` for none: the
-    body is the whole mapping. The document is derived again from the schedule it holds, its
-    driving slack with it, and the logic links re-bound as a load of that slot re-binds them."""
+    of the slot's schedule — the Timeline's, or the Compare slot named in ``slot`` (``current``
+    when none is) — each a field KEY of that file. **The action keeps what a body does not
+    name** (the switches' rule, stage C): ``lane`` / ``include`` ABSENT is kept, PRESENT sets,
+    present and EMPTY clears — so a form that sends one field cannot empty the others, and a
+    form drawn before another change undoes nothing. The extras: ``extra1`` … (in their order)
+    REPLACE them; ``add=<key>`` appends ONE and ``remove=<key>`` removes ONE; none of the three
+    keeps them. ``extraN`` beside ``add`` or ``remove``, a ``remove`` of a field not shown and a
+    body that names no field at all are refused by name. The document is derived again from the
+    schedule it holds, its driving slack with it, and the logic links re-bound as a load of that
+    slot re-binds them."""
     get = params.get
     compare = page == "compare"
     if compare:
@@ -498,11 +511,25 @@ def _mapping(
         for key, value in params.items()
         if (match := _EXTRA.fullmatch(key)) is not None
     )
+    add, remove = (get("add") or "").strip(), (get("remove") or "").strip()
+    named = [key for key in ("lane", "include", "add", "remove") if key in params]
+    if not named and not numbered:
+        return _warn(st, page, _NO_FIELD)
+    if numbered and ("add" in params or "remove" in params):
+        return _warn(st, page, _EXTRAS_OR_ONE)
+    had = doc.mapping or FieldMapping()
+    extras = tuple(value for _n, value in numbered if value) if numbered else had.extras
+    if remove:
+        if remove not in extras:
+            return _warn(st, page, _NOT_SHOWN)
+        extras = tuple(key for key in extras if key != remove)
+    if add:
+        extras = (*extras, add)
     try:
         mapping = FieldMapping(
-            (get("lane") or "").strip(),
-            (get("include") or "").strip(),
-            tuple(value for _n, value in numbered if value),
+            (get("lane") or "").strip() if "lane" in params else had.lane,
+            (get("include") or "").strip() if "include" in params else had.include,
+            extras,
         )
         now = lodestar_schedule.remap(doc, mapping)
     except ValueError as refused:  # Refused, or the mapping's own seventh-extra refusal (B1)
@@ -604,17 +631,22 @@ def _target(
     before: tuple[object, ...],
 ) -> Outcome:
     """``target``: a typed Unique ID sets the pair's driving-slack target in BOTH documents — each
-    side derived from its own file, a side whose file lacks it holding the refusal's kind — and an
-    empty value clears it wherever a document holds the state (G39 as amended, attack SK2-07: a
-    mixed or restored pair's too). Setting one needs a schedule held in both slots."""
+    side derived from its own file, a side whose file lacks it holding the refusal's kind.
+    **Only ``action=clear`` clears it** (stage C; attack SKC3-04) — wherever a document holds
+    the state, a mixed or a restored pair's too (G39 as amended), whatever else the body says.
+    Without it a ``target`` that is absent or empty is refused by name: "set" and "clear" once
+    posted the same bytes, parted by the browser's ``required`` alone. Setting one needs a
+    schedule held in both slots."""
     if page != "compare":
         return _warn(st, page, _COMPARE_ONLY)
     typed = (params.get("target") or "").strip()
     prior, current = st.onepager_prior, st.onepager_current
-    if not typed:
+    if (params.get("action") or "apply").strip().lower() == "clear":
         pair = lodestar_schedule.retarget(prior, current, None)
         cleared = "Driving-slack target cleared"
         return _commit_pair(st, history, page, before, pair, cleared, f"{cleared}.")
+    if not typed:
+        return _warn(st, page, _TYPE_A_UID)
     if _UNIQUE_ID.fullmatch(typed) is None:
         return _warn(st, page, _NOT_A_UID)
     why = _pair_refusal(prior, current, "A driving-slack target needs", held=True)
@@ -640,7 +672,11 @@ def _slack(
     """``slack``: the switches "show driving slack" (``show``) and "show the change from PRIOR"
     (``change``), each ``on`` or ``off`` and each set alone (absent keeps it), as identical copies
     in both documents — with or without a target, a restored pair's too. They change the painting
-    only: no value is derived, added or dropped (G38)."""
+    only: no value is derived, added or dropped (G38). Turning one ON needs a schedule document
+    in both slots; turning one OFF is ALWAYS accepted wherever a document holds the state — a
+    schedule beside an Excel list or an empty slot too (stage C; G39's amendment: a state no
+    control could empty). A body that turns one on and the other off in such a pair is refused
+    whole."""
     if page != "compare":
         return _warn(st, page, _COMPARE_ONLY)
     wanted: dict[str, bool] = {}
@@ -654,7 +690,7 @@ def _slack(
         return _warn(st, page, _SWITCH_NONE)
     prior, current = st.onepager_prior, st.onepager_current
     why = _pair_refusal(prior, current, "The driving-slack switches need", held=False)
-    if why:
+    if why and any(wanted.values()):
         return _warn(st, page, why)
     pair = lodestar_schedule.switch(
         prior, current, show=wanted.get("show"), change=wanted.get("change")

@@ -730,6 +730,20 @@ def nothing_drawn(doc: OnePagerDoc) -> str:
     return "No task of the schedule is drawn."
 
 
+def waits_for_fields(doc: OnePagerDoc | None) -> bool:
+    """Whether ``doc`` is a SCHEDULE's document that draws nothing because its swimlane field or
+    its include flag is still to choose — the state every upload starts in. While one waits, its
+    slot's pair is not compared (LODESTAR 2.5: a schedule with no field chosen has no task to
+    lose, so "4 removed" would be false). NOT waiting: an Excel list; a schedule with both
+    fields chosen that draws nothing (no task flagged, or every flagged task left out — an
+    all-new or all-removed comparison of it is a comparison); a schedule rebuilt from a deck
+    that lost its record, which draws its tasks with no field known."""
+    if doc is None or doc.derived != FROM_SCHEDULE or doc.items:
+        return False
+    mapping = doc.mapping
+    return mapping is None or not (mapping.lane and mapping.include)
+
+
 def status_label(letters: Sequence[str]) -> str:
     """``column E`` / ``column D`` when every list that carries a status uses the same column,
     ``the status column`` when they differ, ``""`` when none says — so no sentence names a

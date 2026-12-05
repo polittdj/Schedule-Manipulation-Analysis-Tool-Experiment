@@ -29,12 +29,14 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from dataclasses import replace
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
     OnePagerDoc,
     Window,
     item_ident,
+    waits_for_fields,
     window_text,
     words,
 )
@@ -101,10 +103,25 @@ def onepager_compare_title(st: SessionState) -> str:
 
 def onepager_compare_doc(st: SessionState) -> CompareDoc | None:
     """The comparison, or ``None`` until BOTH slots hold a list (either may be empty of items —
-    an all-NEW or all-REMOVED comparison is an honest one)."""
-    if st.onepager_prior is None or st.onepager_current is None:
+    an all-NEW or all-REMOVED comparison is an honest one).
+
+    The ONE gate of a pair that waits (LODESTAR 2.5): while either slot holds a schedule with no
+    swimlane field or include flag chosen (:func:`~schedule_forensics.reports.onepager.
+    waits_for_fields`), NOTHING is compared — the comparison holds no item of either side, as
+    two such schedules' always did — so the page, the takeaway, the tables, the change log and
+    every export say no "N removed" of tasks that were never drawn. Never ``None`` for it: the
+    workbook of such a pair is still written, and restores."""
+    prior, current = st.onepager_prior, st.onepager_current
+    if prior is None or current is None:
         return None
-    return compare_onepager_docs(st.onepager_prior, st.onepager_current)
+    if waits_for_fields(prior) or waits_for_fields(current):
+        return compare_onepager_docs(_itemless(prior), _itemless(current))
+    return compare_onepager_docs(prior, current)
+
+
+def _itemless(doc: OnePagerDoc) -> OnePagerDoc:
+    """``doc`` with no item to compare (itself when it has none)."""
+    return replace(doc, items=()) if doc.items else doc
 
 
 def onepager_compare_view(st: SessionState) -> tuple[CompareDoc | None, list[str]]:

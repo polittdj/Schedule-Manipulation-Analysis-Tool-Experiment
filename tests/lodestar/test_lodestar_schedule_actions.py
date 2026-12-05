@@ -9,8 +9,9 @@ schedules dropped through the REAL upload route (MS Project XML: no converter ne
   the document is derived again from its schedule, its driving slack with it, in ONE undoable step.
   A key the file lacks, a label, a seventh extra, a slot with no schedule: refused by name.
 * **target** (Compare only) — a typed Unique ID sets the pair's target in BOTH documents, each side
-  derived from its own file; a side whose file lacks it keeps the refusal as its KIND. An empty
-  value clears it wherever a document holds the state; a SET needs a schedule held in both slots.
+  derived from its own file; a side whose file lacks it keeps the refusal as its KIND. Only
+  ``action=clear`` clears it (stage C: an empty value alone is refused), wherever a document
+  holds the state; a SET needs a schedule held in both slots.
 * **slack** (Compare only) — the two switches, each set alone, painting only: no value moves.
 * **load / swap / clear / restore** — a schedule loaded beside another takes the pair's state and
   the other slot's fields where this file carries them; swap re-derives nothing (a pin); clear
@@ -584,8 +585,8 @@ def test_a_mapping_of_the_same_fields_is_not_a_step(live: Live) -> None:
 def test_a_target_is_set_on_both_documents_and_a_refusal_is_kept_as_its_kind(live: Live) -> None:
     """A typed Unique ID is the target of BOTH documents — identical copies (G23) — and each side
     is derived from its OWN file: Deploy (6) is in CURRENT only, so PRIOR keeps the refusal as its
-    kind, ``unknown``, and draws nothing; an empty value clears it everywhere, the switches kept
-    (G39). Text that is no Unique ID is refused by name. Seen red under a target written to ONE
+    kind, ``unknown``, and draws nothing; ``action=clear`` clears it everywhere, the switches
+    kept (G39). Text that is no Unique ID is refused by name. Seen red under a target written to ONE
     document, and under an undo that takes back half of it."""
     _mapped_pair(live)
     _call(live, "slack", page="compare", show="on")
@@ -617,14 +618,17 @@ def test_a_target_is_set_on_both_documents_and_a_refusal_is_kept_as_its_kind(liv
         got["label"] == "Driving-slack target: Unique ID 4"
         and _state(live.state.onepager_prior)[0] == 4
     )
-    got = _call(live, "target", page="compare", target="")
+    got = _call(live, "target", page="compare", target="", action="clear")
     assert got["label"] == "Driving-slack target cleared"
     for doc in (live.state.onepager_prior, live.state.onepager_current):
         assert _state(doc) == (None, True, False) and doc is not None
         assert all(it.slack_days is None for it in doc.items)
         assert doc.slack is not None and (doc.slack.per_day, doc.slack.refusal) == (0, "")
     log = _log(live)
-    assert _call(live, "target", page="compare", target="")["label"] is None and _log(live) == log
+    assert (
+        _call(live, "target", page="compare", target="", action="clear")["label"] is None
+        and _log(live) == log
+    )
 
 
 def test_after_a_target_every_drawn_items_slack_is_the_replicas_on_the_ssi_pair(
@@ -959,7 +963,7 @@ def test_with_an_excel_list_on_either_slot_a_target_is_refused_with_the_reason_a
         assert got["label"] is None and got["toast"] == {"text": said, "status": "warn"}, verb
         assert _owned(live.state) == before and _log(live) == log
     assert _side(live.state.onepager_prior) == kept
-    got = _call(live, "target", page="compare", target="")
+    got = _call(live, "target", page="compare", target="", action="clear")
     assert got["label"] == "Driving-slack target cleared"
     prior = live.state.onepager_prior
     assert _state(prior) == (None, False, True) and prior is not None
@@ -973,7 +977,10 @@ def test_with_an_excel_list_on_either_slot_a_target_is_refused_with_the_reason_a
         TARGET_BOTH, "the PRIOR slot holds nothing and the CURRENT slot holds an Excel list"
     )
     log = _log(live)
-    assert _call(live, "target", page="compare", target="")["label"] is None and _log(live) == log
+    assert (
+        _call(live, "target", page="compare", target="", action="clear")["label"] is None
+        and _log(live) == log
+    )
 
 
 def test_after_a_restore_a_mapping_or_target_change_asks_for_the_file_again(live: Live) -> None:
@@ -1063,7 +1070,7 @@ def test_every_new_action_is_in_the_session_log_and_answers_its_api_route(live: 
         ("target", {"target": "5"}, "Driving-slack target: Unique ID 5"),
         ("slack", {"show": "on"}, "Driving slack shown"),
         ("slack", {"change": "on"}, "Change from PRIOR shown"),
-        ("target", {"target": ""}, "Driving-slack target cleared"),
+        ("target", {"target": "", "action": "clear"}, "Driving-slack target cleared"),
     ]
     seen = []
     for verb, fields, label in steps:
