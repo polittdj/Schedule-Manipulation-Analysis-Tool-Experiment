@@ -18,7 +18,7 @@ section below is older than the branch's last commit, the commits are the truth:
   1.0.313. `main`'s CI #2153 for `c04193ae`: **success** (23:09:17Z). The regression set on the merged tree was started and
   STOPPED unfinished at the operator's "stop": A174 runs it as its own baseline. **C-CORE's briefs are WRITTEN and NOT
   launched:** `wip/notes/session7/briefs/Ccore.md` (one builder) and `Ccore-verify.md` (one verifier), for a worktree at
-  `dbf823d4`. **The usage meter changed:** `get_session` at 01:18Z said `seven_day_overage_included` / `allowed_warning` (it said
+  `dbf823d4`. **The usage meter changed:** `get_session`, read between 01:16Z and 01:18Z, said `seven_day_overage_included` / `allowed_warning` (it said
   `allowed` all of 2026-12-04) — the weekly limit is near, and extra paid usage may be switched on: ask the operator for the
   percentage and a go or a wait BEFORE any agent starts.
 - **HAND-OFF.** Session 7 hands LODESTAR 2.5.0 and the merge-coordinator role to session A174 EARLY, at the operator's approval, to

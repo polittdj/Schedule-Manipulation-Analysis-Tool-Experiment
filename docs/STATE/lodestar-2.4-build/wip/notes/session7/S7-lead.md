@@ -136,7 +136,7 @@
   branch's first; archive unchanged and current; re-installed: fastapi 0.141.1; 154 passed + the expected installer
   lockstep red; ruff clean). main's CI #2153 for c04193ae: SUCCESS (23:09:17Z). Regression set started on the merged
   tree in the new environment (notes/regress-merged-main.log).
-- 01:18Z C-CORE brief written (briefs/Ccore.md, briefs/Ccore-verify.md; worktree wt/Ccore @ dbf823d4). NOT LAUNCHED:
+- 01:17Z (between 01:16Z and 01:18Z by the clock) C-CORE brief written (briefs/Ccore.md, briefs/Ccore-verify.md; worktree wt/Ccore @ dbf823d4). NOT LAUNCHED:
   get_session now says rate limit "seven_day_overage_included" / "allowed_warning" (was "allowed" all of 12-04);
   context 610,903 / 901,600. Asked the operator for the percentage and a go / wait before the fan-out.
 - 01:18Z OPERATOR: "Actually stop. I will start a new session." -> the regression run on the merged tree was stopped unfinished (no result); nothing is running; the hand-off updated for A174 (merge done, C-core brief written, not launched).
