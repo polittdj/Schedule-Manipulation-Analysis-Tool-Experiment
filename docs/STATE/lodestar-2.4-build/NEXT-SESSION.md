@@ -5,19 +5,48 @@ section below is older than the branch's last commit, the commits are the truth:
 
 ## Session 8 (A174) — what it did (2026-12-05, from 01:15Z; the NEWEST: where it differs from Session 7 below, THIS wins)
 
-**Testimony — check it against the API and the tree.** The lead's spine is `wip/notes/session8/S8-lead.md`; the briefs it
-launched from are beside it. Kept current as the session goes; written first at 01:40Z.
+**Testimony — check it against the API and the tree.** The lead's spine is `wip/notes/session8/S8-lead.md`; the briefs,
+the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`TEST-BUILD.md`) are beside it.
 
 - **#754's merge and `main`'s runs, read through the API (01:17Z-01:21Z):** #754 was squash-merged 2026-12-04T21:49:18Z as
   `c04193ae` (its head `6480a871`); `main`'s CI #2153 (run 47432304257): **success** (23:09:17Z); `main`'s installer-smoke #898
   (run 47432304177): **success** (21:54:30Z). `main` is `c04193ae`.
 - **Step A was already done by session 7** (`dbf823d4`, 01:15:41Z) and is CHECKED here: `c04193ae` is an ancestor of the head;
-  a fresh install gives fastapi 0.141.1; the archive is current (1,649,073 bytes). **The baseline regression set on `0ffe6a52`:
-  "3324 passed, 1 skipped, 2 deselected in 1151.93s (0:19:11)", exit 0** — session 7's counts on `9c7c25f4`, unchanged by the merge.
-- **The operator (01:23Z), asked for the usage percentage and a go: "80-90 % - builder only".** The C-CORE builder was started
-  at 01:24Z (one agent, effort high); the verifier is NOT started until the operator is asked again.
-- **The briefs:** `wip/notes/session8/COMMON-S8.md`, `briefs/Ccore.md`, `briefs/Ccore-verify.md` — session 7's, with its dead
-  scratch path and two outgrown facts replaced. The cut is unchanged.
+  a fresh install gives fastapi 0.141.1. **The baseline regression set on `0ffe6a52`: "3324 passed, 1 skipped, 2 deselected in
+  1151.93s", exit 0** — session 7's counts on `9c7c25f4`, unchanged by the merge.
+- **STAGE C's CORE IS BUILT (`ced1bfd1`): one builder at high effort, 33 minutes; NO VERIFIER YET.** The operator, asked twice
+  for the usage figure: "80-90 % - builder only" (01:23Z), then "Test build now (Recommended)" (02:03Z) — the verifier runs
+  AFTER the reset (2026-12-10 05:00Z), before anything merges; its brief is ready (`wip/notes/session8/briefs/Ccore-verify.md`,
+  for a worktree at `ced1bfd1`'s parent `7d8b0170` as the pristine side). In: the pair's gate (`reports/onepager.
+  waits_for_fields`: a half-mapped pair is not compared); the form routes for `mapping` / `target` / `slack` and their fixed
+  landings; `mapping` keeps what a body does not name (`add=` / `remove=`); only `action=clear` clears a target; OFF is always
+  accepted; the schedule card per slot (swimlane and flag selects, "add a field", the counts line, the left-out tasks by name
+  — page only); the driving-slack section (a TYPED target, named on the page; clear; two switches); ruling 15's plain lines.
+  New: `tests/lodestar/test_lodestar_studio_schedule_controls.py` (27 functions, 49 ids): 48 failed + 1 passed on the old
+  source, 49 passed on the new. Three pins of `test_lodestar_schedule_actions.py` moved by name (`action=clear`).
+  **The regression set with it in: "3373 passed, 1 skipped, 2 deselected in 1141.09s", exit 0** (3324 + 49). The archive:
+  1,688,064 bytes, 59 members, SHA-256 `9fd8b48f23c69879bf6a806fa384d9070b1368123cea3a1ca3d7513051ee4934`.
+- **The lead's own checks** (S8-lead.md has each line): every changed source line read; the archive run black-box under the
+  real Python 3.10 with two real .mpp by plain forms — "ALL OK"; one leak mutant killed by name by two tests; lint, types,
+  bandit clean; two renders looked at. NOT run here: the browser files of `tests/web`, the whole suite, anything on Windows.
+- **THE TEST BUILD was handed to the operator** (step C): `wip/notes/session8/TEST-BUILD.md` — the archive of `ced1bfd1`, six
+  PowerShell steps, the three laptop notes. What comes back from the laptop is the next session's first input: whether Java
+  and the converter are found on Windows, and whatever the operator's real files show.
+- **Left OUT of the cut (the builder's list; all after the reset):** the script's enhancements (C1b: the new forms reload the
+  page; no auto-submit; a file dropped ON a card is not taken — `lodestar_studio.js::upload` builds `FormData(zone)` and would
+  THROW on a non-form drop zone: change it before a card becomes one); C1a beyond the routes (the cross-origin GET rule, a
+  repeated JSON key, the Windows bind); C2b's A1 (a schedule that REPLACES a mapped one starts unmapped: every monthly
+  update), A3 (a target stays 10 digits), A5, A9, A10; "use the PRIOR schedule's fields"; the picker of selected rows;
+  `SCHEDULE_HELP`'s words (it still says "the Yes / No field"); C0, C1c, ruling 16 (C3, C4, C7, C8, C9), C10; every painter
+  (stage D2: the slide draws no percent shading, extras or slack yet — the section says so). B11's V1 / V3 are NOT folded in.
+- **UNVERIFIED (built, no test of its own):** the two-day-lengths line and its hidden "show the change"; the section of a
+  restored pair; one empty slot beside a schedule (the lead's probe covers only "nothing loaded"); a card "rebuilt" or "let
+  go"; the left-out list past its cap of 100; AA contrast and focus rings of the card and the section; High contrast and
+  Console were saved, not looked at; 1152 x 720 not rendered.
+- **A finding for the operator, said at the test build:** a .mpp with NO Flag1-Flag20 field draws nothing and cannot
+  (`Hard_File.mpp` and its updates: one Text field, no Flag field; map C-M1 counted 20 of the 27 real files so). The card
+  says so in one line. The plan's question L5 — also offer MS Project's own Yes / No fields — is open.
+- **POLARIS stayed FROZEN:** no PR merged, no session messaged. #738 is not subscribed to (CI is read through the API).
 
 ## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; where it differs from Session 6 below, THIS wins)
 

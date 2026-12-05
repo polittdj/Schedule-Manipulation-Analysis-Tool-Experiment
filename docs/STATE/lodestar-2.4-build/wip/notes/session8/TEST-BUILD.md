@@ -1,0 +1,46 @@
+# LODESTAR 2.5 — the TEST BUILD of 2026-12-04 (ET) for the operator's own Windows laptop
+
+**What it is.** `lodestar/LODESTAR.pyz` as rebuilt with stage C's CORE in: 1,688,064 bytes, 59 members, SHA-256
+`9fd8b48f23c69879bf6a806fa384d9070b1368123cea3a1ca3d7513051ee4934`. Its screen still says "LODESTAR 2.4.0": the number
+moves at close-out (stage F). **Builder + lead checked; NOT independently verified** (the operator's choice, 2026-12-05
+02:03Z: "Test build now" — the verifier runs after the reset, before anything merges). Nothing here has run on Windows.
+
+**What you can do in it.** Drop a `.mpp` on the Timeline or on the two Compare slots. Under the slot a card opens: pick
+the swimlane field (Text1-Text30) and the include flag (Flag1-Flag20), press **Apply fields**; add up to six extra
+fields, remove any. On Compare with a `.mpp` in both slots: type the driving-slack target's Unique ID, press **Set
+target**; **Show / Hide driving slack**; **Show / Hide the change from PRIOR**; **Clear the target**.
+
+**What is NOT in yet (after the reset).** The slide does not draw the % complete shading, the extra fields or the
+driving slack beside each bar: they are in the tables under the slide (DATA) and in the Excel export. Each press
+reloads the page. A file dropped ON a card is not taken: drop it on the slot above the card. A new monthly file on a
+slot starts with no fields chosen. The delta basis (ruling 16) is not built.
+
+**Your .mpp must carry** a Text field for the swimlane and a Flag field (Flag1-Flag20) set to Yes on the tasks to draw.
+A file with no Flag field draws nothing, and the card says so.
+
+## The steps (PowerShell, one at a time)
+
+1. `New-Item -ItemType Directory -Force "$env:USERPROFILE\LODESTAR-test"`
+2. `Invoke-WebRequest -Uri "https://raw.githubusercontent.com/polittdj/Schedule-Manipulation-Analysis-Tool-Experiment/ced1bfd1ba361d758e057ac5c7c49b3494a44cb2/lodestar/LODESTAR.pyz" -OutFile "$env:USERPROFILE\LODESTAR-test\LODESTAR.pyz"`
+3. `(Get-FileHash "$env:USERPROFILE\LODESTAR-test\LODESTAR.pyz" -Algorithm SHA256).Hash`
+   (it must read `9FD8B48F23C69879BF6A806FA384D9070B1368123CEA3A1CA3D7513051EE4934`)
+4. `Set-Location "$env:USERPROFILE\LODESTAR-test"`
+5. `python --version`  (3.10 or newer)
+6. `python .\LODESTAR.pyz --no-shortcut`
+
+Stop it with **Quit** on the page. `--no-shortcut` keeps the test build from writing a Desktop shortcut.
+
+## The three laptop notes (session 7's list)
+
+- **(a) Your browser.** LODESTAR sends nothing to any network. The BROWSER has features of its own that can send what
+  a page shows or what you type (Microsoft Edge: Find on page's related matches, Translate, writing assistance, the
+  sidebar). Open LODESTAR in an InPrivate window, or switch those features off. True of POLARIS and LODESTAR 2.2-2.4
+  as well. UNVERIFIED on the operator's machine. Also: while LODESTAR runs, another program on the same computer, or
+  another person signed in to it, can read its pages (R-L1 (4)).
+- **(b) POLARIS, not LODESTAR (#754).** A POLARIS updated over an installed v1.0.312 keeps an `opentelemetry-api` it
+  never uses: `pip uninstall opentelemetry-api` in POLARIS's own environment, or a fresh install.
+- **(c) Java and the converter.** A `.mpp` needs Java 17 or newer and the `mpxj` converter folder. LODESTAR looks for
+  the Java POLARIS uses (`%LOCALAPPDATA%\Programs\Microsoft\jdk-17.0.19+10`) and borrows POLARIS's converter
+  (`%LOCALAPPDATA%\ScheduleForensics\tools\mpxj`). UNVERIFIED on Windows end to end. Start LODESTAR from its own folder
+  (step 4): a `java.exe` in the folder you start it from would be found before PATH's (simulated only, D-W1). If a
+  `.mpp` is refused, the page says why by name: send that sentence back.

@@ -2,7 +2,7 @@
 
 Read $B/COMMON-S8.md first (B=/tmp/claude-0/s/422178489013/scratchpad/build). Your id: `Ccore-verify`. Notes: $B/notes/Ccore-verify.md. Scratch:
 $B/scratch/Ccore-verify/. The builder's worktree $B/wt/Ccore is READ-ONLY to you: work on scratch copies
-(`cp -r` its src, tests, tools, pyproject.toml), PYTHONPATH=<copy>/src. The pristine side is `git -C /home/user/Schedule-Manipulation-Analysis-Tool-Experiment archive 0ffe6a52`.
+(`cp -r` its src, tests, tools, pyproject.toml), PYTHONPATH=<copy>/src. The pristine side is `git -C /home/user/Schedule-Manipulation-Analysis-Tool-Experiment archive 7d8b0170` (the parent of the build, `ced1bfd1`; A174, 02:21Z: the build is IN the branch now, so "the builder's worktree" below is the main tree at `ced1bfd1`).
 The builder's brief is $B/briefs/Ccore.md (read its IN / OUT lists: judge what is IN; what is OUT is not a defect);
 its notes $B/notes/Ccore.md. CONTRACT.md: rulings 15 and 17, G35, G39, G49, G51, D5, R-L1.
 This is the build the OPERATOR will run on their own laptop with real schedules. Attack what would hurt them:
