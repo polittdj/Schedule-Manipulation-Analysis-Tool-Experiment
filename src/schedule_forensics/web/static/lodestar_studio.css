@@ -219,6 +219,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-table td.ls-num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ls-table tr.is-total td{font-weight:700}
 .ls-table-wide{white-space:nowrap}
+.ls-data{container-type:inline-size}
+.ls-table-wide caption{white-space:normal;position:sticky;left:0;max-width:100cqw;box-sizing:border-box}
 .ls-table-wide th,.ls-table-wide td{padding:6px 10px}
 .ls-st{font-weight:600;white-space:nowrap}
 .ls-st-slipped{color:var(--status-fail)}

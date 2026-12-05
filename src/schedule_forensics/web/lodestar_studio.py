@@ -28,6 +28,7 @@ Std-lib only (``htmlkit`` and the One-Pager page modules are), so ``LODESTAR.pyz
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import html
 import re
@@ -64,7 +65,7 @@ from schedule_forensics.reports.onepager_compare import (
 )
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
-from schedule_forensics.reports.schedule_read import MAX_EXTRAS
+from schedule_forensics.reports.schedule_read import MAX_EXTRAS, MAX_SCHEDULE_BYTES, FieldMapping
 from schedule_forensics.reports.schedule_slack import (
     MINUS,
     format_days,
@@ -85,6 +86,7 @@ from schedule_forensics.web.lodestar_schedule import (
     lane_offer,
     left_out_listed,
     refusal_sentence,
+    reuse_mapping,
     slack_valued,
     slot_line,
     target_name,
@@ -96,6 +98,8 @@ from schedule_forensics.web.onepager import (
     EMPTY_HEAD,
     EMPTY_SENTENCES,
     LAYOUT_OPTIONS,
+    LEFT_OFF_LEAD,
+    LEFT_OFF_LEAD_TASKS,
     WINDOW_LEAVES_OFF,
     left_off_notice,
     linkable_items,
@@ -176,13 +180,18 @@ COMPARE_EMPTY_SUB = (
 )
 #: What a schedule gives, beside "What the Excel list holds" (which stays true of an Excel list).
 SCHEDULE_HELP = (
-    "A native <b>.mpp</b> file or its <b>MS Project XML</b> (.xml). You choose the field that "
-    "names each task's swimlane and the Yes / No field that marks the tasks to draw; the slide "
+    "A native <b>.mpp</b> file or its <b>MS Project XML</b> (.xml), at most "
+    f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB: the file you drop and, for a .mpp, the MS "
+    "Project XML it converts to. You choose its swimlane field from its Text fields (Text1 to "
+    "Text30) and the include flag that marks the tasks to draw from its Flag fields (Flag1 to "
+    f"Flag20), and you may add up to {MAX_EXTRAS} more fields to show beside each task; the slide "
     "draws those tasks with the start and finish dates the schedule stores — a diamond for a "
     "task the file marks as a milestone, a check beside a task at 100 % complete. A task is "
     "known by its <b>Unique ID</b>, and Compare matches two schedules by it: a schedule has no "
-    "header to set up. A .mpp needs Java 17 or later and LODESTAR's converter folder (mpxj); an "
-    ".xml needs nothing more."
+    "header to set up. With a .mpp in both slots of Compare, set a target task to see each "
+    "task's <b>driving slack</b>: how far it can slip before it pushes the target task to the "
+    "right. A .mpp needs Java 17 or later and LODESTAR's converter folder (mpxj); an .xml needs "
+    "nothing more."
 )
 
 
@@ -360,10 +369,20 @@ def _left_off_notices(lay: Layout | CompareLayout) -> tuple[list[Notice], tuple[
 def _left_off_titled(found: list[Notice], said: Words) -> list[Notice]:
     """The left-off notice (:func:`_left_off_notices`) in the words of the slide's document(s):
     a schedule's slide — or a pair of schedules' — leaves TASKS off (a schedule holds no rows:
-    the lead's ruling on B11's V3); an Excel list's, and a mixed pair's, keep their title."""
+    the lead's ruling on B11's V3); an Excel list's, and a mixed pair's, keep their title. Where
+    the layout wrote no density sentence the lead is ``left_off_notice``'s fallback, which reads
+    in a list's words unless told the page's: a schedule's is ``LEFT_OFF_LEAD_TASKS`` (W's;
+    attack SK8A-01)."""
     if not said.schedule:
         return found
-    return [replace(n, title=f"Tasks left off the slide — {len(n.items)}") for n in found]
+    return [
+        replace(
+            n,
+            title=f"Tasks left off the slide — {len(n.items)}",
+            text=LEFT_OFF_LEAD_TASKS if n.text == LEFT_OFF_LEAD else n.text,
+        )
+        for n in found
+    ]
 
 
 def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
@@ -1257,7 +1276,8 @@ def _compare_rows(cdoc: CompareDoc) -> str:
     )
     return (
         '<table class="ls-table ls-table-wide">'
-        f"<caption>Compared rows — prior and current dates, deltas in calendar days, {sheet_rows}"
+        f"<caption>Compared {'tasks' if cdoc.said.schedule else 'rows'} — prior and current "
+        f"dates, deltas in calendar days, {sheet_rows}"
         f"completion{more}{_e(added)}</caption><thead><tr>{head}</tr></thead><tbody>{rows}"
         "</tbody></table>"
     )
@@ -1669,7 +1689,9 @@ def _two_lists_section(st: OnePagerSession) -> str:
         # the slot's schedule card is a SIBLING of its upload form (a form in a form is dropped
         # by the browser); an Excel list beside a schedule has no card and one plain line
         if doc is not None and words(doc.derived).schedule:
-            slots += _schedule_card(doc, slot)
+            slots += _schedule_card(
+                doc, slot, dict(pair)["current" if slot == "prior" else "prior"]
+            )
         elif doc is not None and any_schedule:
             slots += _plain_line(_FIELD_OPTIONS, _EXCEL_SLOT_LINE)
     if not any_schedule and any(d is not None for _slot, d in pair):
@@ -2056,6 +2078,10 @@ _SLACK_ON_COMPARE = (
     "Driving slack is on the Compare page: load last month's and this month's .mpp there."
 )
 _SET_A_TARGET = "Set a target to show driving slack."
+#: The most tasks the target picker lists (the lead's ruling L-b: 300) — past it, one line.
+PICK_CAP = 300
+_PICK_MORE = "Any other task: type its Unique ID above."
+_PICK_OUTSIDE = "The target, Unique ID {}, is not one of these tasks."
 _SLACK_WHERE = (
     "Driving-slack values are in the tables under the slide (DATA) and in the Excel export "
     "whenever a target is set. The two switches are kept with the slide and its exports; the "
@@ -2147,7 +2173,94 @@ def _field_select(
     ) + (f"<div class=ls-fine>{_e(label)}: {_e(chosen)}</div>" if chosen else "")
 
 
-def _schedule_card(doc: OnePagerDoc, slot: str) -> str:
+def _mapped(doc: OnePagerDoc | None) -> FieldMapping | None:
+    """A SCHEDULE document's mapping when its swimlane field and include flag are both chosen;
+    ``None`` for anything else (an Excel list, an empty slot, a schedule that waits)."""
+    if doc is None or not words(doc.derived).schedule or doc.mapping is None:
+        return None
+    return doc.mapping if doc.mapping.lane and doc.mapping.include else None
+
+
+def _take_fields(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None) -> str:
+    """ "Use the PRIOR schedule's fields" (or CURRENT's): on a Compare card whose schedule waits
+    for its swimlane field or include flag, beside a HELD schedule whose fields are chosen and
+    where THIS file carries them (:func:`reuse_mapping` keeps the swimlane) — ONE form that sends
+    the whole mapping on purpose (every field of :class:`FieldMapping`, a list as ``extra1`` …,
+    an empty one as one empty ``extra1``) and ONE nameless button. Beside it the labels of those
+    fields in THIS file (page only: LAW 1) and, where this file lacks some extras, how many it
+    keeps. ``""`` where it cannot work."""
+    mine, theirs = doc.mapping or FieldMapping(), _mapped(other)
+    if doc.schedule is None or (mine.lane and mine.include) or theirs is None:
+        return ""
+    if other is None or other.schedule is None:
+        return ""
+    taken = reuse_mapping(doc.schedule, theirs)
+    if not taken.lane or taken == mine:
+        return ""
+    whose = "CURRENT" if slot == "prior" else "PRIOR"
+    suffix = slot.capitalize()
+    sent = f"<input type=hidden name=slot value={slot}>"
+    for one in dataclasses.fields(FieldMapping):
+        got = getattr(taken, one.name)
+        if isinstance(got, tuple):
+            stem = one.name.removesuffix("s")
+            for at, key in enumerate(got or ("",), start=1):
+                sent += f'<input type=hidden name={stem}{at} value="{_e(key)}">'
+        else:
+            sent += f'<input type=hidden name={one.name} value="{_e(got)}">'
+    labels = {f.key: f.label for f in doc.schedule.fields}
+    said = f"Swimlane field: {labels.get(taken.lane, taken.lane)}; include flag: " + labels.get(
+        taken.include, taken.include
+    )
+    if taken.extras:
+        said += "; extra fields: " + ", ".join(labels.get(k, k) for k in taken.extras)
+    had, kept = len(theirs.extras), len(taken.extras)
+    lacks = (
+        f"<div class=ls-fine>This file carries {kept} of its {had} extra fields: the rest are "
+        "left out.</div>"
+        if kept < had
+        else ""
+    )
+    return (
+        f'<form action="/onepager-compare/mapping" method=post class=ls-sched-form '
+        f"id=lsTakeForm{suffix}>{sent}"
+        + _press(
+            f"Use the {whose} schedule's fields",
+            "take-fields",
+            f"lsTake{suffix}",
+            more=f' data-ls-focus-next="lsLane{suffix}"',
+        )
+        + f"</form><div class=ls-fine data-no-i18n>{_e(said)}</div>{lacks}"
+    )
+
+
+def _extras_unpaired(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None) -> str:
+    """What the Compare tables do with this card's extra fields that the OTHER slot does not
+    show (G34; extras pair by key): they show a "Prior / Current" pair per field CURRENT shows
+    — so a PRIOR field CURRENT lacks is not in them, and a CURRENT field PRIOR lacks is blank
+    for PRIOR (executed: the DATA drawer's "—", no value in the workbook). One line, only while
+    the pair compares. ``""`` when every field is shown by both."""
+    mine, theirs = _mapped(doc), _mapped(other)
+    if slot == "list" or mine is None or theirs is None:
+        return ""
+    n = sum(1 for key in mine.extras if key not in theirs.extras)
+    if not n:
+        return ""
+    these = f"{n} of these fields"
+    if slot == "prior":
+        said = (
+            f"CURRENT does not show {these}: the tables show a PRIOR field only where CURRENT "
+            "shows it too."
+        )
+    else:
+        said = (
+            f"PRIOR does not show {these}: the tables leave {'it' if n == 1 else 'them'} blank "
+            "for PRIOR."
+        )
+    return f"<div class=ls-fine>{_e(said)}</div>"
+
+
+def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None) -> str:
     """A schedule's card on its slot — the Timeline's (``list``) or a Compare slot: the swimlane
     field and the include flag (ONE form), the chosen extra fields — each with its own remove —,
     "add a field", ONE counts line and the tasks left out by name. Shown whatever the page's
@@ -2170,9 +2283,11 @@ def _schedule_card(doc: OnePagerDoc, slot: str) -> str:
         shown = ", ".join(labels.get(key, "") for key in extras if labels.get(key))
         if shown:
             body += f"<div class=ls-fine>Extra fields shown: {_e(shown)}</div>"
+        body += _extras_unpaired(doc, slot, other)
         body += _left_out_block(doc, suffix) + _plain_line(_FIELD_OPTIONS, _NEEDS_FILE)
     else:
         lanes, flags = lane_offer(doc), include_offer(doc)
+        body += _take_fields(doc, slot, other) if compare else ""
         picks = ""
         if lanes:
             picks += _field_select(
@@ -2231,6 +2346,7 @@ def _schedule_card(doc: OnePagerDoc, slot: str) -> str:
             body += (
                 f"<div class=ls-kicker>Extra fields</div><div class=ls-sched-chips>{chips}</div>"
             )
+        body += _extras_unpaired(doc, slot, other)
         offer = extra_offer(doc)
         if len(extras) >= MAX_EXTRAS:
             body += _plain_line("add", _SIX_SHOWN)
@@ -2266,10 +2382,13 @@ def _schedule_card(doc: OnePagerDoc, slot: str) -> str:
 
 
 def _day_hours(minutes: int) -> str:
-    """``8-hour`` / ``7.5-hour``: a project calendar's day, as the line about two day lengths
-    says it."""
-    hours = Decimal(minutes) / Decimal(60)
-    return f"{hours.normalize():f}-hour"
+    """``an 8-hour`` / ``a 7.5-hour``: a project calendar's day with its article, as the line
+    about two day lengths says it — "an" where the number is said with a vowel first (8, 11, 18;
+    a day is at most 24 hours)."""
+    hours = f"{(Decimal(minutes) / Decimal(60)).normalize():f}"
+    whole = hours.split(".")[0]
+    vowel = whole.startswith("8") or whole in ("11", "18")
+    return f"{'an' if vowel else 'a'} {hours}-hour"
 
 
 def _switch_form(name: str, on: bool, sid: str, what: str) -> str:
@@ -2282,6 +2401,39 @@ def _switch_form(name: str, on: bool, sid: str, what: str) -> str:
         f"<input type=hidden name={name} value={value}>"
         + _press(f"{verb} {what}", option, sid)
         + "</form>"
+    )
+
+
+def _target_picker(current: OnePagerDoc, target: int | None) -> str:
+    """The PICKER of the target (R-L1 (2), LAW 1): a select of the tasks the CURRENT schedule
+    SELECTS — its ``items``, never the schedule's tasks — each by its bare Unique ID, labelled
+    "<Unique ID> — <name>"; no empty option and no ``data-ls-auto`` (a choice is posted by its
+    one button alone); :data:`PICK_CAP` options at most, then one line for any other task, and
+    one line, by Unique ID alone, where the target in force is not among the options. Page
+    only: the names are those the slide's own document holds. ``""`` with nothing selected."""
+    found = [(it.uid, f"{it.uid} — {it.name}") for it in current.items if it.uid]
+    if not found:
+        return ""
+    shown = found[:PICK_CAP]
+    # a target in force that is no option (typed, or past the cap): a browser shows the first
+    # option, so ONE line says the target is not among them — by its Unique ID alone (LAW 1)
+    outside = target is not None and str(target) not in {uid for uid, _label in shown}
+    return (
+        '<form action="/onepager-compare/target" method=post class=ls-sched-form '
+        "id=lsTargetPickForm>"
+        + select_html(
+            "target",
+            shown,
+            value="" if target is None else str(target),
+            label="Or pick a task the CURRENT schedule selects",
+            sid="lsTargetPick",
+            attrs=" data-ls-option=target-set data-no-i18n",
+            titles=dict(shown),
+        )
+        + _press("Use this task", "target-set", "lsTargetUse")
+        + "</form>"
+        + (f"<div class=ls-fine>{_e(_PICK_OUTSIDE.format(target))}</div>" if outside else "")
+        + (f"<div class=ls-fine>{_e(_PICK_MORE)}</div>" if len(found) > PICK_CAP else "")
     )
 
 
@@ -2342,13 +2494,14 @@ def _slack_section(st: OnePagerSession) -> str:
                 sid="lsTarget",
                 mono=True,
                 attrs=(
-                    ' required inputmode=numeric pattern="\\s*[0-9]{1,10}\\s*" '
+                    ' required inputmode=numeric pattern="\\s*[0-9]{1,18}\\s*" '
                     'title="digits only, such as 152" autocomplete=off spellcheck=false '
                     "writingsuggestions=false data-ls-keep data-ls-option=target-set"
                 ),
             )
             + _press("Set target", "target-set", "lsTargetSet", variant="primary")
             + "</form>"
+            + _target_picker(schedules[1][1], target)
         )
     elif both:
         gone = [side for side, d in schedules if d.schedule is None]
@@ -2357,7 +2510,9 @@ def _slack_section(st: OnePagerSession) -> str:
             if len(gone) == 2
             else f"the {gone[0]} schedule's file on its slot"
         )
-        parts.append(_plain_line("target-set", f"To choose another target, drop {where} again."))
+        # "another" only where a target stands (a deck rebuilt from its shapes holds none)
+        which = "a" if target is None else "another"
+        parts.append(_plain_line("target-set", f"To choose {which} target, drop {where} again."))
     else:
         side, other = next((s, d) for s, d in sides if d is None or not words(d.derived).schedule)
         holds = f"the {side} slot is empty" if other is None else f"{side} holds an Excel list"
@@ -2406,8 +2561,8 @@ def _slack_section(st: OnePagerSession) -> str:
             parts.append(
                 _plain_line(
                     "change-on",
-                    f"The change is not shown: PRIOR counts a {_day_hours(p.per_day)} day and "
-                    f"CURRENT a {_day_hours(c.per_day)} day.",
+                    f"The change is not shown: PRIOR counts {_day_hours(p.per_day)} day and "
+                    f"CURRENT {_day_hours(c.per_day)} day.",
                 )
             )
     parts.append(f"<div class=ls-fine>{_e(_SLACK_WHERE)}</div>")

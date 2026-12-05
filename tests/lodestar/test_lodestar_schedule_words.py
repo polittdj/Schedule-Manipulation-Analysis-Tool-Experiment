@@ -1820,7 +1820,9 @@ def test_lodestars_empty_state_and_help_invite_a_schedule_and_polaris_stays_exce
     assert timeline["kind"] == "empty" and timeline["takeaway"] == studio.TIMELINE_EMPTY[0]
     main = canon(timeline["regions"]["main"])
     assert "What the Excel list holds A the swimlane name" in main
-    assert "What a schedule gives A native .mpp file or its MS Project XML (.xml)." in main
+    # MOVED BY NAME (P2, item 3): the help's first sentence now says the size a schedule may be
+    gives = "What a schedule gives A native .mpp file or its MS Project XML (.xml), at most 64 MB"
+    assert gives in main
     assert "Drop the Excel list, or a schedule (.mpp or .xml), here, or" in canon(
         timeline["regions"]["rail"]
     )
@@ -2483,6 +2485,7 @@ LIST_WORDS: dict[str, str] = {
     r"▦ DATA and the Excel list\b": "the date window's notice (P1)",
     r"\bList cleared\b": "the clear action (A)",
     r"\bBoth lists cleared\b": "the clear action (A)",
+    r"\bCompared rows\b": "the DATA drawer's Compare caption (P2: Compared tasks)",
 }
 #: ``(surface, its EXACT phrase)``: said of a schedule today, owned by a later stage (D2's
 #: painters: ``reports/pdf.py::_ANNEX_HEAD``) — exempt on that surface only, and each must

@@ -887,13 +887,15 @@ def test_a_typed_target_is_named_on_the_page_and_a_name_that_is_not_drawn_never_
     _mapped_pair(live)
     page = live.page("compare")
     assert page.block("lsSlack", "section") != ""
-    box = page.one("/onepager-compare/target", "target-set")
+    # the TYPED box — one of the two forms that set a target (the picker is the other: P2)
+    box = page.one("/onepager-compare/target", "target-set", target="")
     assert box.body() == {"target": ""} and box.buttons == ["Set target"]
     (typed,) = [
         a for tag, a in page.reader.elements if tag == "input" and a.get("name") == "target"
     ]
     assert typed["type"] == "text" and "required" in typed and typed["autocomplete"] == "off"
-    assert typed["pattern"] == r"\s*[0-9]{1,10}\s*"
+    # MOVED BY NAME (P2, item 5): {1,10} -> {1,18}, the digits the action takes since A
+    assert typed["pattern"] == r"\s*[0-9]{1,18}\s*"
     assert (
         live.press("/onepager-compare/target", box.body(target="4")) == "/onepager-compare#lsSlack"
     )
@@ -1311,10 +1313,25 @@ def test_every_schedule_form_has_a_stable_id_and_every_control_that_vanishes_nam
     ids = sorted(f.attrs.get("id", "") for f in _schedule_forms(page))
     assert ids == sorted(
         [f"{base}{sfx}" for base in ("lsFieldsForm", "lsAddForm") for sfx in ("Prior", "Current")]
-        + ["lsTargetForm", "lsTargetClearForm", "lsShowForm", "lsChangeForm"]
+        + ["lsTargetForm", "lsTargetPickForm", "lsTargetClearForm", "lsShowForm", "lsChangeForm"]
     ), ids
     chain = _attrs_of(page, "lsTargetClear")["data-ls-focus-next"]
     live.press(
         "/onepager-compare/target", page.one("/onepager-compare/target", "target-clear").body()
     )
     assert _lands_on(live.page("compare"), chain) == "lsTarget"
+    # P2: a schedule that waits beside a mapped one takes its fields by ONE form, keyed by its id;
+    # the form vanishes when pressed and the keyboard goes to the card's swimlane select
+    live.press("/onepager-compare/clear", {})
+    _drop(live, "March.xml", PRIOR_XML, "prior")
+    _drop(live, "April.xml", CURRENT_XML, "current")
+    _choose(live, "prior")
+    page = live.page("compare")
+    take = page.one("/onepager-compare/mapping", "take-fields")
+    assert take.attrs["id"] == "lsTakeFormCurrent"
+    assert "lsTakeFormCurrent" in {f.attrs.get("id", "") for f in _schedule_forms(page)}
+    chain = _attrs_of(page, "lsTakeCurrent")["data-ls-focus-next"]
+    live.press("/onepager-compare/mapping", take.body())
+    after = live.page("compare")
+    assert "lsTakeFormCurrent" not in after.reader.ids
+    assert _lands_on(after, chain) == "lsLaneCurrent"
