@@ -149,11 +149,15 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   MS Project's (ruling 24: b.2 falls) and with NOTHING giving way (the plan's O2 default "left off by name" and the
   operator's first "B" both fall); (ii) a new stage, MORE THAN ONE SLIDE, for every document — the layout, the five
   painters, both exporters, the page's preview, print, the record, links whose ends land on different slides, Compare,
-  POLARIS²'s shared One-Pager code; "left off the slide, named below" (ADR-0545) ends. **RUNNING WHEN THIS WAS WRITTEN
-  (23:56Z): two mappers on Opus (`wip/notes/session8/briefs/D3-map.md`; maps in the scratchpad's `build/maps10/`, to be
-  copied to `wip/notes/session8/plan10/` by the lead).** THEN: one plan for (i) + (ii) — planner, two attackers, reviser,
-  on Opus — shown to the operator in plain words before anything is built. The order between D2 and the pages (both own
-  the layout) is the plan's first question.
+  POLARIS²'s shared One-Pager code; "left off the slide, named below" (ADR-0545) ends. **THE TWO MAPS ARE IN `wip/notes/session8/plan10/maps/`** (MS Project draws
+  progress from Actual Start to Complete Through; every in-progress task of the two real files carries `Stop`; percent x
+  calendar length is a day or more off on nearly all of them; one slide holds 115 rows at the smallest sizes). **RUNNING
+  WHEN THIS WAS WRITTEN (23:59Z): ONE PLAN on Opus for (i) + (ii)** — `wip/notes/session8/briefs/D3-plan.md`, script
+  `workflows/lodestar-plan10.js.txt`, output in the scratchpad's `build/plan10/` (PLAN-10.md, REVISION-10.md, briefs): the
+  lead copies it to `wip/notes/session8/plan10/`, reads the revision, re-runs its load-bearing lines, and shows it to the
+  operator in plain words before anything is built. ASKED OF THE OPERATOR 23:59Z: one bar by eye in MS Project (Unique ID
+  6997 of `Large Test File.mpp`: about 7 Feb 2025, 9 Dec 2024 or 8 Jan 2025?) and how small the text may get before
+  another slide starts.
 - **THE LEAD'S CONTEXT stood at 71 % at 13:34Z. A FRESH LEAD SESSION is the cheaper way on: start it with the prompt in
   `wip/notes/session8/NEXT-LEAD-PROMPT.md`.**
 

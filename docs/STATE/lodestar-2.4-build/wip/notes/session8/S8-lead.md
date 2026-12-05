@@ -420,3 +420,24 @@
   worked on Windows; the port is the SAME (47810) on a second start; 7 B — a second slide first, **every label stays
   whole** (this supersedes "extra fields give way first"); 8 A — **as many slides as needed**; 9 A — **Excel lists too**.
   The `pages` mapper's item (4), "labels giving way", is therefore moot; its other items stand.
+- 23:57Z THE TWO MAPS RETURNED (Opus, 0.51 M tokens, 10 minutes; kept under `plan10/maps/`, notes under `plan10/notes/`):
+  * `msp` — IN THE OPERATOR'S OWN FILES every saved Gantt view draws its "Progress" bar from Actual Start to Complete
+    Through, for Normal tasks, never for a summary (30 views, read through the converter's `GanttChartView.getBarStyles`).
+    Microsoft Learn defines Complete Through as Actual Start plus Actual Duration; it is not an element of the XML. Every
+    in-progress task of both files carries `Stop` (108/108, 92/92); `Stop` equals the calendar walk on 86/108 and 70/92 —
+    the misses are mostly SPLIT actual work; **percent x calendar length (stage D2's planned rule) is more than a day off
+    `Stop` on 93/108 and 92/92: the lead's flag L6 stands, plan9's `progress_x` falls.** `schedule_read` keeps `std:Stop`
+    on every task. ONE CHECK FOR THE OPERATOR'S EYE: Unique ID 6997 of `Large Test File.mpp` (2024-11-01 -> 2025-03-14,
+    51 %): the bar's finished part ends about 7 Feb 2025 (`Stop`), 9 Dec 2024 (the walk) or 8 Jan 2025 (percent x length).
+    NOT REACHED there: support.microsoft.com (blocked), whether the converter stores or computes `Stop`, any render.
+  * `pages` — one slide holds 115 rows at the smallest sizes (59 at a 5.0 pt label); the PDF writer already makes pages,
+    the PowerPoint writer only `slide1.xml`; the record belongs to no slide and the released 2.2.2 / 2.4.0 readers opened
+    a hand-made two-slide deck; the byte pins are `test_record_2_2.py`'s 14 digests, of a list that fits; about 20 tests
+    on left-off rows move by name; the names once "left off, named below" already left in the notes, the annex and the
+    Notes sheet (G50), so several slides let nothing new leave. A FOURTH QUESTION FOR THE OPERATOR: how small the text
+    may get before another slide starts.
+  * NONE OF THIS IS RE-RUN BY THE LEAD YET: it is testimony for the planner, which re-runs it, and for the lead at build.
+- 23:59Z ONE PLAN launched on Opus (`briefs/D3-plan.md`; script `workflows/lodestar-plan10.js.txt`; output to the
+  scratchpad's `build/plan10/`): stage D2 as rulings 22 and 24 change it (default: the finished part ends at `Stop`,
+  one named switch to the calendar walk) and MORE THAN ONE SLIDE (rulings 23, 25-27) — a planner, two attackers
+  (`truth`, `build`), a reviser that words at most four questions for the operator and an honest range of agent-hours.
