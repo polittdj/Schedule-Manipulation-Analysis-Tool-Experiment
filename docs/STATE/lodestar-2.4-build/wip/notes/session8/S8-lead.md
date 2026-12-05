@@ -272,3 +272,67 @@
   The four workflow scripts of wave 2 (the exact prompts each agent got) are kept beside this file under `workflows/`
   as `.js.txt`: to run group 4 again in a new container, make the worktree `build/wt/Z` at the branch head, set `B`,
   `H` and the paths in `lodestar-c-wave2-g4.js.txt` to the new session's, and run it with the Workflow tool.
+- 11:39Z WAVE 2, GROUP 4 (Z) RETURNED and was CARRIED IN — tests only, no source, the archive unchanged
+  (SHA-256 `7c8e6f05…`, the same before and after):
+  * WHAT CAME BACK (four agents on Opus, 1.07 M tokens, 90 minutes): three NEW files — `tests/lodestar/schedule_page.py`
+    (the helper: 31 states built through the routes, a form reader that posts what a browser with scripting off posts),
+    `tests/lodestar/test_lodestar_schedule_page.py` (505 tests) and `tests/lodestar/test_lodestar_schedule_page_browser.py`
+    (162 tests). The verifier: "PASS-WITH-ISSUES", four notes / one gap (ZV-1 … ZV-4), every finding ZF-01 … ZF-10 run
+    again and confirmed, thirteen mutants (two equivalent, none a real survivor). The agents' notes: `wave2/g4/`.
+  * OWNERSHIP, by the lead: `git -C wt/Z status --short` lists the three files only; the worktree's archive is
+    byte-identical to the tree's; `git diff --stat 56179b23 d69e6fe5 -- src tests lodestar tools` is empty (so Z's
+    worktree and the main tree differ in documents only).
+  * READ by the lead: the two census tables (`SLOT_TABLE`, `PAIR_TABLE`) whole, the walk, the passive check, the marked
+    let-throughs (ZF-03, ZF-05, ZF-06; ZF-04 typed as the tree has it) and both files' test names. NOT read line by
+    line: the helper's fixtures and the browser file (the verifier's mutants are the evidence there) — said, not hidden.
+  * RUN by the lead in the main tree: the no-browser file "505 passed in 34.28s"; `ruff check .` "All checks passed!";
+    `ruff format --check .` "1717 files already formatted".
+  * THE LEAD'S OWN MUTANT (a scratch copy by `git archive`, `scratch/lead/g4mut`): in `lodestar_actions._kind`,
+    `parts += [f"a field added: {key}" for key in added] + …` — a field's KEY in the log label. Z's no-browser file:
+    **"505 passed" — the mutant SURVIVES Z**; group 1's per-action test names it
+    (`test_lodestar_schedule_actions.py::test_the_log_names_the_kind_of_a_single_field_change_and_never_a_label[add]`,
+    with four more: "5 failed, 169 passed"). So the whole-page walk presses every control and never READS what a press
+    said: a gap, handed to the fixer as F7 (Law 1).
+  * THE REGRESSION SET with group 4 in (11:41Z -> 12:06Z): **"4188 passed, 1 skipped, 2 deselected in 1508.88s", exit 0**
+    (3521 before + 667 new; the skip is `LODESTAR_PRISTINE_SRC` not set). This run also closes group 3's open point
+    (the set had not been run whole after the lead's caption-pin fix). Z-b's own figure for the same set, "4224 passed",
+    is 36 more than the lead's count and is NOT explained (its file may have held more ids when it ran): the lead's
+    figure is the one to use. COMMITTED `254ea1f9`, PUSHED 12:07Z.
+  * THE LEAD'S RULINGS ON Z's FINDINGS (none of them puts a name where it must not be):
+    - ZF-01 (gap) the change switch ON across two day lengths shows "Change from PRIOR: shown" and no line — FIX (F1).
+    - ZF-02 / P2V-6 (gap) "in 115 rows across 1 swimlanes" of a crowded schedule — FIX, words only, a schedule's
+      sentences only; an Excel list's bytes do not move (F2).
+    - ZF-03: **THE TREE STANDS.** A switch is a setting of the documents, set "with or without a target" (stage C's
+      core, `_slack`'s docstring); D5's backstop is for what a loaded FILE cannot support. The page hides "Show" with
+      one line; a hand-made POST is one undoable step that paints nothing until a target is set. The census types "+"
+      and loses its let-through (F8). Stage E may ask for more.
+    - ZF-04 (note) a restored / let-go Timeline schedule has no "driving slack is on the Compare page" line — STANDS.
+    - ZF-05 (gap) the three `data-ls-pick` buttons ("Choose a file" …) are dead with scripting off — FIX (F3). It was
+      there in 2.4.0.
+    - ZF-06 (note) Swap / Clear on an empty pair says so and makes no step — STANDS (2.4.0's world).
+    - ZF-08 (note) no focus ring on a date box's 4th Tab stop (the browser's own inner control) — for the README.
+    - **ZF-09 — A NUMBER, WAITS FOR THE LEAD'S OWN MODEL (stage E): the page's takeaway headline says "1 swimlanes, 0
+      milestones and 400 activities on one slide" while 285 are left off and 115 are drawn** (`web/onepager.py`, shared
+      with POLARIS²'s One-Pager; reproducer `scratch/Z-b/zf_crowded_headline.py`, kept in `wave2/g4/Z-b.md`). An Excel
+      list that does not fit says the same today. Nobody touches it before the reset.
+    - ZF-10 (note -> fix) with scripting off the slide frame is an empty box and no line says why — FIX: one plain
+      line shown only with scripting off (F4).
+    - ZV-2 / the wording pair: the page says "needs a .mpp in both slots", yet an MS Project XML pair takes a target
+      (the verifier printed it) — FIX: "a schedule in both slots", as the action says (F5).
+    - ZV-4 (gap) the weight test had no bound — THE LEAD'S BOUND: the largest pair's page at most 2,000,000 bytes
+      (measured 1,363,357), one swap at most 5.0 s (measured 0.05–0.07 s: there to catch a blow-up, not to time the
+      machine), at most 100 left-out names per card, the 100 written in the test (F6). The draft:
+      `wave2/g4/test_weight_draft.py.txt`.
+    - ZV-1: ZF-08's reproducer is `q8.py` alone. ZV-3: answered by the ruling on ZF-03.
+- 11:58Z WAVE 2, GROUP 5 launched: F, the fixer of those findings (F1 … F8: brief `plan8/briefs/F.md`) — a builder, an
+  independent verifier (first the Excel world's bytes, then "no number moved", then Law 1 with three mutants of its
+  own), a fixer; Opus, high effort; worktree `build/wt/F` cut at `254ea1f9`. The script: `workflows/lodestar-c-wave2-g5.js.txt`.
+- 12:20Z STAGE D2's PLAN launched (PLAN ONLY — nothing is built before the operator has seen it): two mappers (what
+  paints; what the painters would read), a planner (the design, the sub-stages, the oracle, stand-alone briefs under the
+  scratchpad's `build/plan9/`), two attackers (`truth`: numbers, Law 1, the bytes; `build`), a reviser that also words
+  the operator's questions. Opus, high effort. Briefs: `briefs/D2-map.md`, `D2-plan.md`, `D2-attack.md`,
+  `D2-revise.md`; the script: `workflows/lodestar-d2-plan.js.txt`. It runs beside F under a load rule (one short
+  python process at a time, no browser file, no whole test directory). Every derivation the plan defines (where a
+  completed span ends) is marked "NUMBERS — the lead's model checks this"; ruling 16 is OUT of it.
+- THE LEAD'S CONTEXT: an automatic summary at 11:35Z brought it from 84 % to 32 %; 47 % at 12:06Z. This session goes on;
+  `NEXT-LEAD-PROMPT.md` is brought up to date for the day a fresh one is cheaper.

@@ -99,20 +99,38 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   set was NOT re-run by the lead after that one-file fix — Z's gate runs it.** The archive: 1,722,910 bytes, 59 members,
   SHA-256 `7c8e6f0510ea5c24c57be13c4bf34ffae9a424d66195c233b50eb946740da897`. The lead's probe on the real pair: 12
   checks "ALL OK" (`lead-probe-g3.py.txt`). STILL UNVERIFIED: a slack NUMBER shown on the real `.mpp` pair.
-- **RUNNING WHEN THIS WAS WRITTEN: G4 = Z** (the whole page — tests and findings, no source; Z-a then Z-b, a verifier, a
-  fixer; Opus). Its worktree: the scratchpad's `build/wt/Z` (gone if the container was reclaimed: re-cut it at the branch
-  head and re-run the workflow script named in S8-lead.md). **WHEN Z RETURNS, THE LEAD:** carries its three new test files
-  in (tests only), runs them and the regression set, and gives Z's FINDINGS (and P2V-6) to ONE small fixer on Opus, verified
-  and carried in the same way. **THEN stage C is built but for ruling 16.** Next: stage D2's plan (the slide's painters:
-  percent shading, the extra fields, slack on the slide) on Opus — maps, plan, two attacks, revision — before any painter
-  is built; a NEW TEST BUILD for the operator's laptop once the fixer is in (the page no longer reloads; the fields carry
-  over to next month's file). **WAITING FOR 2026-12-10 (Fable): ruling 16 (numbers), stage E (the Fable attack on Law 1 and
-  the numbers; the re-check of everything Opus built), stage F (close-out). Nothing merges before. POLARIS stays FROZEN.**
+- **G4 = Z (the whole page: tests only) is IN — `254ea1f9`, pushed 12:07Z.** Three new files: `tests/lodestar/schedule_page.py`,
+  `test_lodestar_schedule_page.py` (505) and `test_lodestar_schedule_page_browser.py` (162): 31 states, every option a
+  control or one plain line (ruling 15), every control does its job or says why, the two doors, what a GET shows and what
+  one POST can put on a page (Law 1), print, the four views, focus, the keyboard. **The regression set, by the lead: "4188
+  passed, 1 skipped, 2 deselected in 1508.88s", exit 0** (it also closes group 3's open point). No source moved; the archive
+  is still 1,722,910 bytes, SHA-256 `7c8e6f05…`. Z found ten things (ZF-01 … ZF-10: `wip/notes/session8/wave2/g4/`); the
+  lead's rulings on each are in S8-lead.md. **ONE IS A NUMBER AND WAITS FOR THE LEAD'S OWN MODEL (stage E): ZF-09 — the
+  page's headline says "400 activities on one slide" of a schedule whose slide leaves 285 off and draws 115
+  (`web/onepager.py`, shared with POLARIS²; an Excel list that does not fit says the same).**
+- **RUNNING WHEN THIS WAS WRITTEN (12:25Z), both on Opus:**
+  (1) **G5 = F, the fixer of Z's findings** (F1 … F8: `wip/notes/session8/plan8/briefs/F.md`; worktree `build/wt/F` cut at
+  `254ea1f9`; a builder, a verifier, a fixer). It changes a few SENTENCES of `web/lodestar_studio.py` and
+  `reports/onepager.py` (`size_notes`, the slide's subtitle — a schedule's only) and adds tests; no number moves; an Excel
+  list's bytes must not move (the verifier checks that first). **WHEN F RETURNS, THE LEAD** carries it in as every group
+  before: ownership, every changed source line read, tests applied first and seen RED on the unchanged source, then the
+  source and GREEN, the archive rebuilt ONCE (`python tools/lodestar/build_lodestar.py`), the pyz and py310 files, the
+  static gate, a probe of the rebuilt archive on the real pair, the regression set, the product's eleven non-browser
+  One-Pager files, commit, push. **THEN stage C is built but for ruling 16**, and the operator gets a NEW TEST BUILD.
+  (2) **STAGE D2's PLAN** (the slide's painters: percent shading, the extra fields, slack on the slide) — maps, a plan with
+  stand-alone briefs, two attacks, a revision that words the operator's questions; everything under the scratchpad's
+  `build/plan9/` and `build/maps9/` (gone if the container was reclaimed: re-run `workflows/lodestar-d2-plan.js.txt` with
+  the paths of the new session). **NOTHING of D2 is built before the operator has seen the plan**; when it returns the lead
+  reads the revision, re-runs its load-bearing lines, copies plan and briefs into `wip/notes/session8/plan9/`, and puts the
+  operator's questions to them in plain words.
+  **WAITING FOR 2026-12-10 (Fable): ruling 16 (numbers), ZF-09, stage E (the Fable attack on Law 1 and the numbers; the
+  re-check of everything Opus built), stage F (close-out). Nothing merges before. POLARIS stays FROZEN.**
 - **THREE QUESTIONS ARE WITH THE OPERATOR (asked 05:41Z, not yet answered):** how their real schedules mark the One-Pager
   tasks (a Flag field, another Yes / No field, a Text field, not marked yet); whether a second start of LODESTAR shows a
   different port; whether Edge shows a "Translate this page?" bar or "related matches" in Ctrl+F on LODESTAR's page.
-- **THE LEAD'S CONTEXT stood at 82 % when this was written. A FRESH LEAD SESSION is the cheaper way on (each turn of a
-  long session re-reads all of it on Fable): start it with the prompt in `wip/notes/session8/NEXT-LEAD-PROMPT.md`.**
+- **THE LEAD'S CONTEXT: an automatic summary at 11:35Z brought it from 84 % to 32 % (47 % at 12:06Z), so session A174
+  goes on. When a fresh lead session becomes the cheaper way, start it with the prompt in
+  `wip/notes/session8/NEXT-LEAD-PROMPT.md` (kept up to date).**
 
 ## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; where it differs from Session 6 below, THIS wins)
 
