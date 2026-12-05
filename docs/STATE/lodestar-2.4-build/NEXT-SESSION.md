@@ -8,6 +8,19 @@ section below is older than the branch's last commit, the commits are the truth:
 **Testimony — check it against the API and the tree.** The lead's spine is `wip/notes/session7/S7-lead.md` (times read off
 `date -u`); every brief, map, plan and agent note of the session is beside it. Written 22:02Z.
 
+- **UPDATE 2026-12-05 01:18Z (the NEWEST; it wins over the bullets below).** The operator resumed session 7 once ("Continue with
+  work pertaining to Lodestar and my previous request"; the Finish Variance check in MS Project is DEFERRED: "We can come back to
+  that later"), then said "Actually stop. I will start a new session." What that resume did: **`main` @ `c04193ae` IS merged into
+  #738 as `dbf823d4`** (one conflict, `docs/STATE/LESSONS-LEARNED.md`: both Part VIII entries kept, this branch's first; the
+  archive unchanged and current, 1,649,073 bytes; the environment re-installed: fastapi 0.141.1; the state documents, standing
+  rules, dependency bounds, Law-1 transaction log and installer tests: 154 passed, 3 skipped, 1 failed — the installers'
+  lockstep, this branch's expected red; whole-tree ruff and ruff format exit 0). The product version on this branch is now
+  1.0.313. `main`'s CI #2153 for `c04193ae`: **success** (23:09:17Z). The regression set on the merged tree was started and
+  STOPPED unfinished at the operator's "stop": A174 runs it as its own baseline. **C-CORE's briefs are WRITTEN and NOT
+  launched:** `wip/notes/session7/briefs/Ccore.md` (one builder) and `Ccore-verify.md` (one verifier), for a worktree at
+  `dbf823d4`. **The usage meter changed:** `get_session` at 01:18Z said `seven_day_overage_included` / `allowed_warning` (it said
+  `allowed` all of 2026-12-04) — the weekly limit is near, and extra paid usage may be switched on: ask the operator for the
+  percentage and a go or a wait BEFORE any agent starts.
 - **HAND-OFF.** Session 7 hands LODESTAR 2.5.0 and the merge-coordinator role to session A174 EARLY, at the operator's approval, to
   save the weekly allowance. The kickoff: `wip/notes/session7/A174-KICKOFF.md`.
 - **THE SAVING RULES — the operator's approval ("Approve plan (Recommended)", ~21:29Z); they bind A174 until the reset, 2026-12-10
