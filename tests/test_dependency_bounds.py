@@ -143,6 +143,26 @@ def test_the_only_unbounded_requirements_are_the_named_exemptions() -> None:
     )
 
 
+#: The first fastapi whose BASE requirements include ``opentelemetry-api`` (read from PyPI's
+#: per-release ``requires_dist``: 0.141.1 lists none, 0.142.0 lists ``opentelemetry-api>=1.44.0``).
+FIRST_FASTAPI_REQUIRING_OPENTELEMETRY = Version("0.142.0")
+
+
+def test_fastapi_stays_below_the_first_release_that_requires_opentelemetry() -> None:
+    """ADR-0563, a LAW 1 CEILING. ``opentelemetry-api`` is a distribution ``net_guard`` forbids at
+    runtime, but the guard reads only the requirements declared in ``pyproject.toml`` — so a fresh
+    install carried it unseen from fastapi 0.142.0 on, and on 2026-12-04 opentelemetry-api 1.46.0
+    turned every request of a fresh install into an HTTP 500 (fastapi's request telemetry calls the
+    ``get_logger`` that release made keyword-only). Until the guard walks the resolved closure, the
+    ceiling is the only thing keeping that distribution out; raising it has to be argued in a diff
+    that changes this test, not inherited from a version bump."""
+    ceiling = FIRST_FASTAPI_REQUIRING_OPENTELEMETRY
+    for group, req in _declared()["fastapi"]:
+        assert not req.specifier.contains(ceiling, prereleases=True), (
+            f"{group} declares {req}, which admits fastapi {ceiling}+ and with it opentelemetry-api"
+        )
+
+
 # ---- constraints/floor.txt is the declared floor, not a separate opinion ------------------
 
 
