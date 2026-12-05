@@ -56,6 +56,27 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   So until the reset: agents on Opus at high effort; the Fable lead validates by running; ruling 16 (numbers) is not built;
   Law 1 and the numbers get their Fable attack in stage E.
 
+- **WAVE 2, GROUP 1 OF THE REST OF STAGE C IS IN (`07399267`, pushed 07:22Z; S8-lead.md has each line).** Built on Opus at
+  high effort in three worktrees (builder, independent verifier, fixer each), carried in by the lead — every changed source
+  line read, the new tests run red on the old source and green on the new, the archive rebuilt once. **D, the server's
+  doors:** a GET another origin made the browser send is answered only as a link to a page (`PAGE_PATHS`, `_may_get`); a JSON
+  field named twice is refused; Windows binds with `SO_EXCLUSIVEADDRUSE` and no `SO_REUSEADDR` (`_bind_options`; a no-skip
+  test runs on CI's Windows runner — read that run). **A, the actions:** a schedule that replaces a schedule KEEPS its
+  fields where the new file carries them (A1: every monthly update) and says so by counts; a target of 18 digits; "show the
+  change" refused across two day lengths; the target's toast says why a side shows nothing; the log names the kind of a
+  one-part mapping change; "Schedule cleared" / "Both schedules cleared" / "Both slots cleared". **P1, the page's hygiene:**
+  every page opts out of the browser's translation; spell-check and writing suggestions off; script-only controls hide with
+  scripting off and the drawer is shown; the studio's own sentences speak of a schedule's tasks. The lead fixed the one
+  cross-piece break (the words census's "let go" scenario counted eight undos; A1 made that undo past the first load) and
+  ruled AV-3 (an Excel list beside an empty slot keeps "Both lists cleared"). **The regression set: "3452 passed, 1 skipped,
+  2 deselected in 1228.66s", exit 0.** The archive: 1,702,887 bytes, 59 members, SHA-256
+  `91b5dd29f637bfaaafd5e1a34e873766f1afb2c07afbeba1f0f443cabb3b1838`. The lead's black-box probe on it under Python 3.10
+  with the real `.mpp` pair: 25 checks, "ALL OK" (`wip/notes/session8/lead-probe-g1.py.txt`). UNVERIFIED: everything on
+  Windows (the bind; a quick restart may open on another port), Edge honouring the opt-outs. **NEXT: G2 {S the script, W the
+  reports' words} -> G3 {P2} -> G4 {Z}, the same way; then stage D2's plan. Ruling 16, stage E's Fable attack and the
+  close-out wait for 2026-12-10. Three questions are with the operator (how their schedules mark One-Pager tasks; a second
+  start's port; Edge's translate bar and "related matches").**
+
 ## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; where it differs from Session 6 below, THIS wins)
 
 **Testimony — check it against the API and the tree.** The lead's spine is `wip/notes/session7/S7-lead.md` (times read off

@@ -88,3 +88,76 @@
 - 05:39Z WAVE 2, GROUP 1 launched: D, A and P1, each in its own worktree at this commit — a builder, then an independent
   verifier, then a fixer where the verifier finds a blocking defect or a gap; all on Opus at high effort. The lead carries
   each in (never an agent's archive), rebuilds once, re-runs the named reds and greens and the regression set.
+- 06:48Z WAVE 2, GROUP 1 returned: 69 minutes, nine agents (three builders, three verifiers, three fixers) on Opus at high
+  effort, 1,754,394 subagent tokens, 441 tool uses. Every verdict PASS-WITH-ISSUES; one blocking item, and it was a
+  CROSS-PIECE one (below). THE LEAD then (06:50Z-07:21Z): read every changed SOURCE line of the three pieces (D 83/7,
+  A 139/37, P1 110/34) and every DELETED test line; carried in `src/` and `tests/` only, never an agent's archive;
+  ran the new tests RED on the unchanged source — server "18 failed, 179 passed"; actions + controls "30 failed,
+  63 passed"; hygiene + schedule tables "16 failed, 11 passed"; the census "1 failed" (`-x`) and its three new tests
+  "3 failed, 3 passed" (the three that pass are the mixed pair's HOLDS) — then GREEN with the source in: "197 passed",
+  "94 passed", "27 passed", "103 passed". Rebuilt the archive ONCE: 1,702,887 bytes, 59 members, SHA-256
+  `91b5dd29f637bfaaafd5e1a34e873766f1afb2c07afbeba1f0f443cabb3b1838`; `--check` current; pyz + py310 "47 passed";
+  ruff, format (1,693 files), mypy (195 files), bandit exit 0, `node --check` exit 0.
+  * D — THE SERVER'S DOORS (`lodestar/server.py`): `PAGE_PATHS`, `_may_get` (a GET or HEAD with `Sec-Fetch-Site`
+    `cross-site` / `same-site` is answered only as a navigation to a document of a page; else 403), `_no_repeat` (a JSON
+    field named twice: 400, a preview's too), `_bind_options(os_name)` + `allow_reuse_address = False` (Windows: no
+    `SO_REUSEADDR`, `SO_EXCLUSIVEADDRUSE` 1). Verifier: DV-1 (gap: nothing pinned the POSIX half) FIXED by the fixer —
+    `::test_a_quit_lodestar_gets_its_port_back_at_once_on_posix`, red under its mutant M8 "assert 0 == 1"; DV-2 (note:
+    dropping the `Sec-Fetch-Mode` check survives — very likely an equivalent mutant) left; DV-3 (note: two comments
+    called the Linux stand-in "Winsock's value") REWORDED BY THE LEAD. NAMED LIMITS: a request with no fetch metadata
+    is answered as before; a link from another site to a page opens it, and that page shows a one-shot sentence in the
+    analyst's own window. The lead read the one GET handler that reads a query (`/api/state`, the page's name): a
+    foreign navigation never reaches it. CI's `lodestar on Python 3.10` job runs `test_lodestar_py310.py` on
+    windows-latest and macos-latest (`.github/workflows/ci.yml:379`): the new
+    `::test_a_second_bind_on_a_running_lodestars_port_is_refused` gets its first Windows run there — UNVERIFIED until
+    that run is read. A cost on Windows, named and UNVERIFIED: LODESTAR quit and started again at once may open on
+    another port.
+  * A — THE ACTIONS (`web/lodestar_actions.py`): A1 (`_schedule_loaded`, `_fields_of`, `_started(whose)`: a schedule that
+    replaces a schedule document keeps its fields where the new file carries them, a restored document's too; else, on
+    Compare, the other slot's), A3 (a target of 1-18 digits), A4 (i) (`_two_day_lengths`, `_DAY_LENGTHS`: "show the
+    change" ON refused while the pair counts a day differently), A5 (the target's toast adds each refusing side's
+    sentence; warn when both refuse), A9 ("selected"), A10 (`_kind`: the log names the KIND of a one-part change),
+    V3 (`_clear`: "Schedule cleared", "Both schedules cleared", "Both slots cleared"). Law 1, read by the lead: the load
+    sentence, the toast and the labels carry counts, a Unique ID the analyst typed and a slot's name — never a field's
+    label, alias or key, never a task's name. Verifier: AV-1 BLOCKING, and not A's defect — A1 made the words census's
+    "let go" scenario undo past the first load (re-drops keep the fields, so four `mapping` calls log no step): FIXED
+    BY THE LEAD in the census file (`_let_go_session` undoes UNTIL the first schedule is back, not a counted eight; red
+    reproduced in a scratch copy with the old count: "1 failed, 2 passed"). AV-2 (gap: `_kind`'s re-order branch
+    untested) FIXED by the fixer, red under its mutant. AV-3 (note) RULED BY THE LEAD: an Excel list beside an EMPTY
+    slot keeps "Both lists cleared" (no schedule on the page: nothing of an Excel list's world moves) — pinned as the
+    new case `[one-list]` of `::test_clearing_a_schedule_says_schedule_and_an_excel_list_keeps_its_words`, red under
+    the lead's mutant L-M1 by that name alone ("1 failed, 5 passed"). AV-4 (a stale comment) REWORDED BY THE LEAD.
+    Pins moved, each by its reason: "drawn" -> "selected" (2), target 6's toast (A5), eleven -> nineteen digits (A3),
+    the clear labels (V3), the kind labels (A10; two in stage C's core file). A reading the lead accepts and names: a
+    replaced document whose mapping is INCOMPLETE (a swimlane field and no include flag) passes on nothing.
+  * P1 — THE PAGE'S HYGIENE AND THE STUDIO'S OWN SENTENCES (`web/lodestar_shell.py`, `lodestar_launch.py`,
+    `lodestar_studio.py`, `static/lodestar_studio.css`): `translate="no"` + `NO_TRANSLATE` on every page (frame, launch,
+    refusal, stopped); `spellcheck=false writingsuggestions=false` on the two text boxes that lacked them;
+    `data-ls-jsonly` on the five script-only controls and the drawer SHOWN with scripting off; "Excel layout"; for
+    schedules: `_SCHEDULE_LEAVES_OFF`, `window_head(said=)`, `_panel(model, said)`, `_left_off_titled`, "Selected tasks —",
+    "… in the PRIOR schedule". Verifier: three gaps (the toolbar's words where the two pages hold different kinds; a
+    window that holds no task; a mixed pair's toolbar), ALL FIXED by the fixer with tests, each red under its mutant.
+    P1V-4 (note) goes to P2 (G3): the Compare drawer's caption still opens "Compared rows —" for two schedules and is
+    cut off by `nowrap`; "1 · The two lists" heads two schedules (exempt by its exact phrase until D2 — W's brief).
+    UNVERIFIED: that Microsoft Edge honours `translate="no"`, the meta or `writingsuggestions` on a loopback page.
+  * THE LEAD'S BLACK-BOX PROBE (`lead-probe-g1.py.txt` beside this file): the REBUILT archive as its own process under
+    Python 3.10.20, the real `Large Test File` pair through the Java bridge, raw HTTP — 25 checks, "RESULT: ALL OK":
+    the three pages opt out of translation; a second month's `.mpp` dropped on a mapped Timeline says "Read Large Test
+    File.mpp: 2,126 tasks. It keeps the replaced schedule's swimlane field and include flag and its 1 extra field." and
+    still selects; the three labels the page showed are in no sentence, label or toast; five foreign image GETs and
+    three foreign navigations (the state, an export, a static file) 403 with no-store; a link from another local page
+    opens the page; the page's own export still downloads; a repeated JSON field 400 and the title unchanged; 18 digits
+    read as a Unique ID, 19 refused; "Both schedules cleared", "Schedule cleared".
+  * THE REGRESSION SET with group 1 in (06:59:31Z -> 07:20:53Z): "3452 passed, 1 skipped, 2 deselected in 1228.66s
+    (0:20:28)", exit 0 — 3374 before (stage C's core and CV-1) + 78 new; and the product's eleven non-browser One-Pager
+    page files of `tests/web`: "218 passed in 46.87s" (the earlier "230" counted the state-document guards with them).
+    COMMITTED `07399267` and PUSHED after it (the operator's rule: the regression set before a push).
+  * NOT DONE BY THE LEAD: the two new browser hygiene tests were run inside the regression set only, not looked at as
+    renders (the builder saved six and looked; the verifier rendered two); nothing on Windows; DV-2's optional extra case.
+  * CARRIED FORWARD: to P2 (G3) — "Compared rows —" and the caption's `nowrap`; to stage E — the one-shot sentence a
+    foreign LINK to a page shows in the analyst's own window (D's named limit), a client with no fetch metadata, the
+    render-side case of two day lengths when "change" was ON before the target (the page hides it by `same_slack_day`;
+    no test drives it through a replacing load), the Windows restart cost of `SO_EXCLUSIVEADDRUSE`.
+- 07:2xZ WAVE 2, GROUP 2 launched from `07399267`'s successor (the record commit): S (the script) and W (the reports'
+  words), each in its own worktree — builder, independent verifier, fixer — on Opus at high effort. Both briefs gained
+  one block, "GROUP 1 AS THE LEAD CARRIED IT IN" (`plan8/briefs/_G1-CARRIED-IN.txt`): the tree wins over the brief.
