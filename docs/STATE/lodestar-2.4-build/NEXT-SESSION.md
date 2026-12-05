@@ -47,6 +47,14 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   (`Hard_File.mpp` and its updates: one Text field, no Flag field; map C-M1 counted 20 of the 27 real files so). The card
   says so in one line. The plan's question L5 — also offer MS Project's own Yes / No fields — is open.
 - **POLARIS stayed FROZEN:** no PR merged, no session messaged. #738 is not subscribed to (CI is read through the API).
+- **AFTER THE TEST BUILD (04:45Z on; S8-lead.md has each line).** The operator: "Everything appears to work as expected so
+  far. Continue" (their Windows laptop; no detail given). CI #2159 on `a569c05f`: `browser`, `cui-guard` and LODESTAR on
+  Python 3.10 on Linux, macOS and Windows green; the installers' lockstep red as expected; and on `test (3.13)` alone a
+  stage-B test's 15 s client time-out on the SSI pair (the call takes 5.7 s here; the same before and after stage C's core) —
+  fixed, tests only: that call gets the 180 s its uploads have. **The operator on usage: Fable is at 84 % until 2026-12-10;
+  the overall weekly meter was reset, so "there is plenty of headroom as long as we use other models so plan accordingly."**
+  So until the reset: agents on Opus at high effort; the Fable lead validates by running; ruling 16 (numbers) is not built;
+  Law 1 and the numbers get their Fable attack in stage E.
 
 ## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; where it differs from Session 6 below, THIS wins)
 

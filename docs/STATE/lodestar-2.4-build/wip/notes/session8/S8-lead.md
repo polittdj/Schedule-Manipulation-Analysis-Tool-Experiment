@@ -48,3 +48,22 @@
 - 02:04Z committed locally as `ced1bfd1` (the stop hook asked for a commit); PUSHED only after the regression set, as
   the operator's kickoff says. The test build's steps: `TEST-BUILD.md` (this folder).
 - NOT RUN here: the browser files of `tests/web`, the whole suite (CI runs both on the push), anything on Windows.
+- 04:45Z THE OPERATOR came back: "Everything appears to work as expected so far.  Continue" — the test build runs on
+  their Windows laptop, in their words; which steps and which files they ran was not said (UNVERIFIED in detail).
+- 04:47Z CI #2159 on `a569c05f` (run 47467192865), read through the API, each red by its job's own line: `browser`,
+  `cui-guard` and `lodestar on Python 3.10` on ubuntu, macos and WINDOWS: success. `floor` and `test (3.11)`: 1 failed —
+  the installers' lockstep, this branch's expected red — 9,405 passed. `test (3.13)`: 2 failed — the lockstep and
+  `tests/lodestar/test_lodestar_schedule_actions.py::test_after_a_target_every_drawn_items_slack_is_the_replicas_on_the_ssi_pair`
+  — `TimeoutError` in the test's own `_call` (the probe's 15 s default) at the `target` call on the 2,126-task SSI pair.
+  MEASURED here: that call takes 5.74 s (and answers 3.8 MB); the whole test 18.06 s on `7d8b0170` and 18.12 s on the
+  head, so stage C's core did not slow it; #2152's `test (3.13)` passed it. The cause is the client's patience on a
+  slow runner, not the program. FIXED, tests only: `_call` takes `timeout`, and that one call gets the 180 s its
+  uploads already have. Red: with 1 s, "TimeoutError: timed out … 1 failed"; green: the file "19 passed in 22.55s".
+  (A stage-E note stands: a target or a switch on a 2,000-item slide takes about 6 s and returns 3.8 MB.)
+- 05:01Z THE OPERATOR, asked for the meter and what to continue: "84% is where my Fable usage for the week is and it
+  will reset on Dec. 10 however my weekly usage was just reset today so there is plenty of headroom as long as we use
+  other models so plan accordingly." THE LEAD'S PLAN from it: agents run on Opus (high effort) until 2026-12-10; the
+  Fable lead takes few turns and validates every result by running it; what touches NUMBERS (ruling 16) is not built
+  before the reset; Law 1 and the numbers get their Fable attack in stage E, before anything merges. Wave 1: the
+  independent verifier of stage C's core, and a re-plan of the REST of stage C (ruling 16 aside) against the tree as
+  C-core left it — plan, attack, revision — before any more is built.

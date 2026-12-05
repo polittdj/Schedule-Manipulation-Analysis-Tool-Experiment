@@ -259,9 +259,16 @@ def live() -> Iterator[Live]:
         one.thread.join(timeout=10)
 
 
-def _call(live: Live, verb: str, /, **fields: str) -> dict[str, Any]:
+def _call(live: Live, verb: str, /, *, timeout: float = 15.0, **fields: str) -> dict[str, Any]:
+    """One ``/api/<verb>`` call. ``timeout`` is the CLIENT's patience, never a claim about speed:
+    the calls on the 2,126-task SSI pair give it what their uploads already have."""
     got = request(
-        live.port, "POST", f"/api/{verb}", body=json.dumps(fields).encode(), headers=[JSON_CT]
+        live.port,
+        "POST",
+        f"/api/{verb}",
+        body=json.dumps(fields).encode(),
+        headers=[JSON_CT],
+        timeout=timeout,
     )
     assert got.status == 200, (verb, got.status, got.body[:200])
     return dict(json.loads(got.body))
@@ -655,7 +662,7 @@ def test_after_a_target_every_drawn_items_slack_is_the_replicas_on_the_ssi_pair(
     assert current is not None and current.mapping == sr.FieldMapping(
         "std:WBS", "std:Active", ("std:Duration",)
     )
-    assert _call(live, "target", page="compare", target="152")["label"] == (
+    assert _call(live, "target", timeout=180, page="compare", target="152")["label"] == (
         "Driving-slack target: Unique ID 152"
     )
     valued = []
