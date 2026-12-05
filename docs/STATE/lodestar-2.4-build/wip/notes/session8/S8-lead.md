@@ -225,8 +225,47 @@
     re-stamped; done for that ONE unpushed commit (`f0c8b2eb` -> `2a174f99`, the same tree), and the commits from here
     on are made with those four variables unset. The commits already pushed keep the operator's name: no pushed
     history is rewritten (the operator's rule: never rebase, never force).
-- 08:5xZ WAVE 2, GROUP 3 launched from the record commit: P2 (the card's and the section's rest) alone in its
+- 08:54Z WAVE 2, GROUP 3 launched from the record commit: P2 (the card's and the section's rest) alone in its
   worktree — builder, independent verifier, fixer — on Opus at high effort. Its brief gained the two "AS THE LEAD
   CARRIED IT IN" blocks and two handed-over items (10: "Compared tasks —" and a caption that wraps; 11: W's keyword
   at the studio's `left_off_notice` call). P2 holds the wave's Law-1 item the lead must read and run at carry-in:
   THE PICKER (options are the CURRENT schedule's SELECTED tasks only — never the schedule's tasks: R-L1 (2)).
+- 09:38Z WAVE 2, GROUP 3 returned: 44 minutes, three agents on Opus at high effort, 727,889 subagent tokens, 212 tool
+  uses. Verdict PASS-WITH-ISSUES, no blocking defect; four gaps, all fixed by the fixer with tests red under their
+  mutants (P2V-1 take-fields' guard; P2V-2 the labels beside it are THIS file's; P2V-3 "an 11-hour" / "an 18-hour";
+  P2V-4 below). THE LEAD then (09:39Z-10:10Z): read every changed SOURCE line (`web/lodestar_studio.py` 173/18, the
+  stylesheet 2/0) and every DELETED test line; carried in `src/` and `tests/` only; RED on the unchanged source "33
+  failed, 165 passed" over the four owned test files (each red by its name), GREEN with the source in "198 passed", and
+  "122 passed" over the studio's browser file, the two hygiene files and `test_lodestar_surface_uid.py`. Rebuilt the
+  archive ONCE: 1,722,910 bytes, 59 members, SHA-256 `7c8e6f0510ea5c24c57be13c4bf34ffae9a424d66195c233b50eb946740da897`;
+  pyz + py310 "47 passed"; ruff, format (1,710 files), mypy (195), bandit exit 0, `node --check` exit 0.
+  * P2 — `_take_fields` ("Use the PRIOR schedule's fields": one form that posts the field KEYS, the labels beside it
+    page-only), `_extras_unpaired`, `_target_picker` (`PICK_CAP` 300; options = the CURRENT document's `items` ONLY —
+    R-L1 (2), read by the lead), `_PICK_OUTSIDE`, `_mapped`, `_day_hours` with its article, `SCHEDULE_HELP`, the box at
+    18 digits, "Compared tasks —" and a caption that wraps. THE LEAD'S RULING ON P2V-4 (a target in force that is no
+    option left the picker showing its first option, so "Use this task" would move the target): the fixer's line stands
+    — "The target, Unique ID N, is not one of these tasks." — by Unique ID alone, no empty option; stage E may ask for
+    more. The help's two claims RUN by the lead: 64 MB caps the dropped file (`server.SCHEDULE_BODY_CAP`,
+    `schedule_read`) AND the converter's output (`mpp_bridge`). LEFT AS IT IS, for stage E: the page says "Driving
+    slack needs a .mpp in both slots" while the action says "a schedule in both slots" (an MS Project XML pair does
+    take a target).
+  * THE LEAD'S BLACK-BOX PROBE (`lead-probe-g3.py.txt`): the rebuilt archive under Python 3.10, the real `Large Test
+    File` pair, plain forms — 12 checks, "RESULT: ALL OK": CURRENT mapped "78 flagged: 22 selected in 2 swimlanes, 56
+    left out"; PRIOR is offered CURRENT's fields and ONE press maps it; the picker holds exactly 22 options, bare
+    Unique IDs, no empty one; a picked task sets the target (Unique ID 5459: a summary in both files, so the toast says
+    why no slack shows); the xlsx, pptx and pdf of Compare carry no word of the picker or of take-fields. NOT seen: a
+    slack NUMBER on the real pair (the target tried is a summary) — still UNVERIFIED there.
+  * THE REGRESSION SET with group 3 in (09:44:33Z -> 10:06:29Z): **"12 failed, 3509 passed, 1 skipped, 2 deselected in
+    1260.87s", exit 1** — all twelve in `tests/reports/test_onepager_schedule_tables.py`, each `KeyError: 'Compared
+    rows'`: fifteen reads keyed the drawer by its old caption, in a file P2 did not own and its must-hold list did not
+    name. FIXED BY THE LEAD, tests only: the reads follow the caption, and the four-pair test pins BOTH ("Compared
+    tasks" of a pair of schedules; "Compared rows" of an Excel pair and of a mixed pair): that file "15 passed". THE
+    WHOLE SET WAS NOT RUN AGAIN by the lead after this one-file fix (no source moved); Z's gate runs it once more.
+    The product's eleven non-browser One-Pager page files: "218 passed in 48.84s". COMMITTED `4425f07f` (group 3) and
+    the pin commit after it, PUSHED 10:11Z. A LESSON, the third time in this wave (A1 and the census; here): a
+    sub-stage's must-hold list is the planner's guess — only the lead's whole regression set finds the file nobody named.
+- 10:12Z WAVE 2, GROUP 4 launched: Z (the whole page: tests and findings, no source) in its worktree, cut in two at
+  the plan's seam — Z-a (no browser: the helper, the fixtures and states, the census of ruling 15, every control,
+  the ways out) then Z-b (browser: the two doors, the surface — Law 1 —, the four views and the keyboard) — then an
+  independent verifier, then a fixer; all on Opus at high effort. Known findings were handed to it (P2V-5 the target
+  box far down the rail; P2V-6 "in 115 rows across 1 swimlanes" of a crowded schedule; ".mpp" against "a schedule").

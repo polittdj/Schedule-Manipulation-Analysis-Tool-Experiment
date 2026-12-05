@@ -149,3 +149,107 @@ already built (its table (a)): `$B/plan8/REST-OF-C-PLAN.md`. Everything there an
 
 ## The lead's rulings (2026-12-05 05:39Z)
 Read `$B/plan8/LEAD-RULINGS-8.md` before you build: every default of the plan's L-a … L-k stands as written there; the C-core test file now holds 50 ids (a lead test was added: `::test_a_task_left_out_for_two_reasons_is_counted_once`).
+
+---
+## GROUP 1 AS THE LEAD CARRIED IT IN (your worktree's head holds it — read this before your QC-3)
+
+Your worktree is detached at the head the lead names in your prompt: group 1 (D, A, P1) is IN it. Where this block and the brief above
+disagree about what the tree holds, THE TREE WINS — find every anchor by name, and say in your return what moved.
+
+- **D (`lodestar/server.py`)**: a GET or HEAD whose `Sec-Fetch-Site` is `cross-site` or `same-site` is answered ONLY as a navigation
+  (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`) to a path of `PAGE_PATHS` (`/`, `/launch`, `/onepager`, `/onepager-compare`);
+  anything else is 403 "cross-site request refused". A studio call whose JSON names a field twice is 400 "a request field is repeated".
+  `_bind_options(os_name)`; `LodestarServer.allow_reuse_address = False`. The page's OWN requests (same-origin) are untouched.
+- **A (`web/lodestar_actions.py`)**: a schedule dropped on a slot that holds a schedule document KEEPS that document's fields where the
+  new file carries them (A1) — the sentence: "Read <file>: N tasks. It keeps the replaced schedule's swimlane field and include flag and
+  its 2 extra fields."; so a `mapping` call after such a drop that names the same fields changes nothing and logs NO step. The log label
+  of a mapping change that changes ONE part is its kind: "Swimlane field chosen" / "Include flag chosen" / "A field added" / "A field
+  removed" (Compare: "CURRENT: a field added" …); several parts, a field cleared or the extras re-ordered: "Schedule fields changed" /
+  "CURRENT schedule fields changed". The mapping toast says "N tasks selected" (not "drawn"). A target takes 1-18 digits; its toast adds
+  each refusing side's sentence. "Show the change" ON is refused while the pair counts a working day differently (`_DAY_LENGTHS`).
+  `clear`: "Schedule cleared"; Compare: "Both schedules cleared" (two schedules), "Both slots cleared" (a schedule beside an Excel list
+  or an empty slot); with no schedule on the page an Excel list keeps "List cleared" / "Both lists cleared" (a list beside an empty slot too).
+- **P1 (`web/lodestar_shell.py`, `lodestar_launch.py`, `lodestar_studio.py`, `static/lodestar_studio.css`)**: `translate="no"` and
+  `NO_TRANSLATE` on every page; `spellcheck=false writingsuggestions=false` on `lsPaletteQ` and `lsTitle`; `data-ls-jsonly` on the five
+  script-only controls (Dismiss, explain, data, full, `#lsPrint`) — hidden by `.no-js [data-ls-jsonly]`; `.no-js #lsData[hidden]
+  {display:block!important}`; the upload forms' layout select is labelled "Excel layout"; `_SCHEDULE_LEAVES_OFF`, `window_head(…, said=)`,
+  `_panel(model, said)`, `_left_off_titled(found, said)` ("Tasks left off the slide — N" for schedules), the Timeline drawer's caption
+  "Selected tasks — …" for a schedule; `main_region` hands `_panel` the page's words. NEW test files: `tests/lodestar/
+  test_lodestar_page_hygiene.py`, `tests/lodestar/test_lodestar_page_hygiene_browser.py` (they assert the five `data-ls-jsonly` controls
+  and that no control is dead with scripting off — a control you add or change must keep them green).
+- **The census file (`tests/lodestar/test_lodestar_schedule_words.py`)**: `TABLE` types `web.lodestar_studio._panel` as HELPER; the
+  sentence test gained the case `window-empty`; NEW `test_each_pages_toolbar_speaks_of_its_own_document[schedule|excel]` and
+  `test_a_mixed_pair_keeps_the_excel_words_of_the_studios_own_sentences[…]`; `_let_go_session` now undoes UNTIL the first schedule is back
+  (not a counted eight) because of A1.
+- **Still said of a pair of schedules, and NOT yours unless your brief names it** (P2 owns them in G3): the Compare drawer's caption
+  opens "Compared rows —" (and is cut off by `nowrap`); the slot heading "1 · The two lists".
+- The group head's archive is `lodestar/LODESTAR.pyz` as committed; the regression set is green on it.
+
+---
+## GROUP 2 AS THE LEAD CARRIED IT IN (your worktree's head holds groups 1 AND 2 — read this before your QC-3)
+
+Where this block and the brief above disagree about what the tree holds, THE TREE WINS — find every anchor by name, and say in your
+return what moved.
+
+- **S (`web/static/lodestar_studio.js`; hooks in `web/lodestar_studio.py`)**: `API` holds `mapping`, `target`, `slack` — a schedule's
+  forms are live calls. `_press(…, more=)` carries a button's hooks. Form ids: `lsFieldsForm<Sfx>`, `lsAddForm<Sfx>`, `lsRmForm<Sfx>-<hex
+  of key>`, `lsTargetForm`, `lsTargetClearForm`, `lsShowForm`, `lsChangeForm`. `data-ls-auto` on the swimlane, include and "Add a field"
+  selects (a pointer choice commits at once; a keyboard change once, on blur or Enter); their buttons `lsApply<Sfx>` / `lsAddGo<Sfx>`
+  carry `data-ls-nojs` (hidden with scripting on). `data-ls-focus-next` (a SPACE-SEPARATED list of ids, tried in order) on each chip's
+  Remove and on "Clear the target". The queue is keyed by a FORM's `id` (a form with no id is never queued); a choice whose slot's
+  schedule is being replaced (undo, redo, clear, swap, example, upload) is NOT sent — `slotsOf(seg, fields)` decides the slot from the
+  action and the body's `slot`, so your two new forms must post `slot` as the card's other forms do (take-fields) or be a `target` form
+  (the picker). A swap keeps `details[data-ls-keep]` open/closed, the unsent text of `input[data-ls-keep]`, and focus by id. A drop on a
+  `.ls-sched[data-ls-slot]` card uploads through its slot's form. The tour opens on the first `kind === "slide"` on the Timeline.
+  MUST HOLD with your forms in: `tests/lodestar/test_lodestar_studio_schedule_controls.py::
+  test_every_schedule_form_has_a_stable_id_and_every_control_that_vanishes_names_where_focus_goes`, the whole of
+  `tests/lodestar/test_lodestar_studio_browser.py` (79), `tests/lodestar/test_lodestar_page_hygiene.py` and `…_browser.py`.
+- **W (`reports/onepager.py`, `reports/onepager_compare.py`, `web/onepager.py`, `web/onepager_actions.py`)**: of a schedule, or a pair of
+  them: "task(s) matched by Unique ID", "N task(s) run past the date window's edge", "(the selected tasks do not fit one page; …",
+  `LEFT_OFF_TASKS_REASON`, "N tasks left off", "N more task", `SUMMARY_COUNTS_ALL_TASKS`, `left_off_notice(lay, said=EXCEL_WORDS)`
+  (recognises the note in either wording), `LEFT_OFF_LEAD_TASKS`. The census file gained `_w_sessions` / `_w_census`, `LIST_WORDS`,
+  `LIST_WORDS_LATER` and the tests that hold them; its `TABLE`: `legend_chips_note` HELPER; `left_off_subtitle` and
+  `build_compare_layout.scene` are gone from it; `SUMMARY_COUNTS_ALL` and `LEFT_OFF_LEAD` are typed "excel:".
+- **HANDED TO YOU (in ADDITION to the IN list above; each with its red-first test):**
+  10. **The Compare drawer's caption (P1's verifier, P1V-4).** For a PAIR OF SCHEDULES it still opens "Compared rows —": say "Compared
+      tasks —" (an Excel pair and a mixed pair keep "Compared rows —" byte for byte); and the caption is cut off by `nowrap` — its last
+      words ("… in the PRIOR schedule") can only be read by scrolling the box sideways, for Excel pairs too: let it WRAP (CSS only; no
+      word of an Excel caption moves). Test: the census's `LIST_WORDS` gains the phrase (W left "Compared rows —" to you — find how its
+      census exempts or lists it, by name, and move it); a browser test that the caption's box is not wider than the drawer at 1440 and
+      at 1152 wide. The slot heading "1 · The two lists" STAYS (said of any slot; W's census exempts it by its exact phrase).
+  11. **Item 7a is owed**: W left the studio's call of `left_off_notice` on the Excel default (`lodestar_studio._left_off_notices`): pass
+      the page's words. W's verifier read (not ran) that the fallback lead `LEFT_OFF_LEAD_TASKS` is unreachable because `size_notes`
+      always writes the density lead: EXECUTE that — if it is unreachable, say so with the printed line and add no test that cannot fail.
+- The lead's own probe of the rebuilt archive in a real browser, the real `Large Test File` pair: 27 Text fields and 16 Flag fields
+  offered; with Text1 and one flag "78 flagged: 22 selected in 2 swimlanes, 56 left out" — a real pair whose picker would hold 22
+  options and whose left-out list holds 56 (your cap tests use fixtures; say what the real pair shows if you run it).
+
+---
+## GROUP 3 AS THE LEAD CARRIED IT IN (your worktree's head holds groups 1, 2 AND 3 — read this before your QC-3)
+
+Where this block and the brief above disagree about what the tree holds, THE TREE WINS — find every anchor by name, and say in your
+return what moved.
+
+- **P2 (`web/lodestar_studio.py`, `static/lodestar_studio.css`)**: `_take_fields` — "Use the PRIOR schedule's fields" / "Use the CURRENT
+  schedule's fields" (`data-ls-option="take-fields"`, form `lsTakeForm<Sfx>`, button `lsTake<Sfx>`), offered on a Compare card whose
+  schedule waits beside a HELD schedule whose fields are chosen and which this file carries; beside it this file's own labels and, where
+  it lacks some, "This file carries K of its M extra fields: the rest are left out." `_extras_unpaired` — PRIOR: "CURRENT does not show
+  N of these fields: the tables show a PRIOR field only where CURRENT shows it too."; CURRENT: "PRIOR does not show N of these fields:
+  the tables leave it/them blank for PRIOR." `_target_picker` — `<select name=target id=lsTargetPick>` in form `lsTargetPickForm`, button
+  "Use this task" (`lsTargetUse`, `data-ls-option=target-set`), options = the CURRENT document's `items` only, at most `PICK_CAP` = 300,
+  then "Any other task: type its Unique ID above."; and "The target, Unique ID N, is not one of these tasks." where the target in force
+  is no option (the lead's ruling on P2V-4: the line, by Unique ID alone; no empty option). The typed box's pattern is
+  `\s*[0-9]{1,18}\s*`. `_day_hours` returns its article ("an 8-hour", "a 7.5-hour"). `SCHEDULE_HELP` names Text1 to Text30, Flag1 to
+  Flag20, "up to 6 more fields", "at most 64 MB" and driving slack. The Compare drawer's caption opens "Compared tasks —" for a pair of
+  schedules and wraps (`.ls-data{container-type:inline-size}`, caption `max-width:100cqw`). A not-held pair with no target says "To
+  choose a target, drop … again." NEW test files: `tests/lodestar/test_lodestar_schedule_card.py`, `…_card_browser.py`.
+- **KNOWN BEFORE YOU START — confirm each in passing, do not spend your budget re-finding it:**
+  * (P2V-5) the driving-slack target box sits far down a rail that scrolls (measured 1,921 px at 1440 x 900 and at 1152 x 720): judge
+    it under your item 8 (the keyboard reaches it; is it reachable without a mouse wheel? what does Tab order say?) and report.
+  * (P2V-6) a CROWDED schedule slide's density sentence (`reports/onepager.py::size_notes`) says "in 115 rows across 1 swimlanes" — a
+    "rows" word said of a schedule, and a plural for one swimlane; no census session holds a crowded schedule. Put a crowded schedule
+    state in YOUR registry; your proof of it is a FINDING (red on the tree as built): hand over the reproducer, keep it out of the files.
+  * the page's line says "Driving slack needs a .mpp in both slots" and the action's refusal "needs a schedule in both slots" — an MS
+    Project XML pair DOES take a target (the stage-B tests set one): the two wordings disagree. Report it under your item 3; do not
+    rule on it.
+  * the footer reads "LODESTAR 2.4.0" (the version moves at close-out).

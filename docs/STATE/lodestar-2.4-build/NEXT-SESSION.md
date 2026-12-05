@@ -90,13 +90,29 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   use of an open select list on Windows / macOS; Edge itself. **A hook re-stamped the one unpushed commit as
   `noreply@anthropic.com` (GitHub's Verified mark); commits from here on are made with the session's `GIT_AUTHOR_*` /
   `GIT_COMMITTER_*` unset; pushed history is untouched.**
-- **RUNNING WHEN THIS WAS WRITTEN: G3 = P2** (the card's rest: "Use the PRIOR schedule's fields", the picker of SELECTED
-  tasks — Law 1: the lead reads and runs it —, the help's words, the untested states, AA and focus, "Compared tasks —").
-  Its worktree: the scratchpad's `build/wt/P2` (gone if the container was reclaimed: re-cut it at the branch head and
-  re-run the workflow script named in S8-lead.md). **THEN: G4 = Z (the whole-page census, tests only); then stage D2's
-  plan (the slide's painters) on Opus — maps, plan, attack, revision — before any painter is built. WAITING FOR
-  2026-12-10 (Fable): ruling 16 (numbers), stage E (the Fable attack on Law 1 and the numbers; the re-check of everything
-  Opus built), stage F (close-out: the version, the wheel and installers, the ADR, the hand-off). Nothing merges before.**
+- **WAVE 2, GROUP 3 IS IN (`4425f07f` + the pin commit after it, pushed).** **P2:** "Use the PRIOR schedule's fields" in one
+  press; the picker of the target (the tasks the CURRENT schedule SELECTS, never the schedule's tasks; 300 at most; a line
+  by Unique ID alone where the target in force is not one of them); what the tables do with an extra field the other slot
+  lacks; the help's words; 18 digits; "an 8-hour day"; "Compared tasks —" and a caption that wraps; tests for every state
+  the core left untested, AA and focus rings. **The regression set: "12 failed, 3509 passed" — all twelve one stale caption
+  key in `tests/reports/test_onepager_schedule_tables.py`, fixed by the lead (tests only; that file "15 passed"); the whole
+  set was NOT re-run by the lead after that one-file fix — Z's gate runs it.** The archive: 1,722,910 bytes, 59 members,
+  SHA-256 `7c8e6f0510ea5c24c57be13c4bf34ffae9a424d66195c233b50eb946740da897`. The lead's probe on the real pair: 12
+  checks "ALL OK" (`lead-probe-g3.py.txt`). STILL UNVERIFIED: a slack NUMBER shown on the real `.mpp` pair.
+- **RUNNING WHEN THIS WAS WRITTEN: G4 = Z** (the whole page — tests and findings, no source; Z-a then Z-b, a verifier, a
+  fixer; Opus). Its worktree: the scratchpad's `build/wt/Z` (gone if the container was reclaimed: re-cut it at the branch
+  head and re-run the workflow script named in S8-lead.md). **WHEN Z RETURNS, THE LEAD:** carries its three new test files
+  in (tests only), runs them and the regression set, and gives Z's FINDINGS (and P2V-6) to ONE small fixer on Opus, verified
+  and carried in the same way. **THEN stage C is built but for ruling 16.** Next: stage D2's plan (the slide's painters:
+  percent shading, the extra fields, slack on the slide) on Opus — maps, plan, two attacks, revision — before any painter
+  is built; a NEW TEST BUILD for the operator's laptop once the fixer is in (the page no longer reloads; the fields carry
+  over to next month's file). **WAITING FOR 2026-12-10 (Fable): ruling 16 (numbers), stage E (the Fable attack on Law 1 and
+  the numbers; the re-check of everything Opus built), stage F (close-out). Nothing merges before. POLARIS stays FROZEN.**
+- **THREE QUESTIONS ARE WITH THE OPERATOR (asked 05:41Z, not yet answered):** how their real schedules mark the One-Pager
+  tasks (a Flag field, another Yes / No field, a Text field, not marked yet); whether a second start of LODESTAR shows a
+  different port; whether Edge shows a "Translate this page?" bar or "related matches" in Ctrl+F on LODESTAR's page.
+- **THE LEAD'S CONTEXT stood at 82 % when this was written. A FRESH LEAD SESSION is the cheaper way on (each turn of a
+  long session re-reads all of it on Fable): start it with the prompt in `wip/notes/session8/NEXT-LEAD-PROMPT.md`.**
 
 ## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; where it differs from Session 6 below, THIS wins)
 
