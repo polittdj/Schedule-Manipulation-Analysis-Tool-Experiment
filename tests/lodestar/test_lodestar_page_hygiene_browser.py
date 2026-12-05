@@ -17,15 +17,19 @@ job. Every id, heading and sentence below is TYPED here.
 
 from __future__ import annotations
 
+import io
 import socketserver
 import threading
+import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import pytest
 import test_lodestar_studio_schedule_controls as cc
-from lodestar_probe import form, request
+from lodestar_probe import ROWS, form, request, twin_xlsx
+from test_lodestar_frame_browser import _over, _ratio, _rgba
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from web.browser_chrome import chrome_kwargs
@@ -95,8 +99,11 @@ def _served() -> Iterator[cc.Live]:
 
 
 def _load(live: cc.Live, state: str) -> None:
-    """``example``: the example list and the example pair, by their own forms. ``schedule``: a
-    mapped schedule on the Timeline, a mapped pair holding a driving-slack target."""
+    """``empty``: nothing loaded. ``example``: the example list and the example pair, by their
+    own forms. ``schedule``: a mapped schedule on the Timeline, a mapped pair holding a
+    driving-slack target."""
+    if state == "empty":
+        return
     if state == "example":
         for path in ("/onepager/example", "/onepager-compare/example"):
             got = form(live.port, path, {})
@@ -134,11 +141,13 @@ def _page(browser: Any, live: cc.Live, page: str, *, scripting: bool) -> Iterato
 @pytest.mark.parametrize("page", ["timeline", "compare"])
 def test_with_scripting_off_no_visible_control_is_dead(browser: Any, page: str) -> None:
     """Attack SKC3-06 / SK8A-02: with scripting off, a visible button no form owns does nothing
-    when pressed. In each state — the example list and pair (the notice's Dismiss shows), a
-    mapped schedule pair holding a target — every visible control is a form's or a link; and
-    every form so used is one the server ANSWERS (a POST to its action is not "no route").
-    Seen red on the tree before P1: the five script-only controls, on both pages."""
-    for state in ("example", "schedule"):
+    when pressed. In each state — the EMPTY page, the example list and pair (the notice's
+    Dismiss shows), a mapped schedule pair holding a target — every visible control is a form's
+    or a link; and every form so used is one the server ANSWERS (a POST to its action is not "no
+    route"). Seen red on the tree before P1: the five script-only controls, on both pages; and
+    before F (ZF-05) on the empty pages: "Choose a file" / "Choose the PRIOR list" / "Choose the
+    CURRENT list" (``data-ls-pick``)."""
+    for state in ("empty", "example", "schedule"):
         with _served() as live:
             _load(live, state)
             with _page(browser, live, page, scripting=False) as tab:
@@ -219,3 +228,104 @@ def test_with_scripting_on_the_drawer_stays_closed_until_asked_and_the_five_cont
             tab.wait_for_function("() => window.__printed === 1")
             tab.click("[data-ls-explain]")
             tab.wait_for_selector("#lsDemoNote", state="visible")
+
+
+#: Each page's upload forms in the rail — the plain way in with scripting off: ``(form, file box)``.
+UPLOADS = {
+    "timeline": (("#lsDrop", "#lsFile"),),
+    "compare": (("#lsSlotPrior", "#lsFilePrior"), ("#lsSlotCurrent", "#lsFileCurrent")),
+}
+#: The empty page's three script-only buttons (ZF-05).
+PICKS = "[data-ls-pick]"
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_with_scripting_off_an_empty_page_takes_its_file_by_the_rail_upload_form(
+    browser: Any, page: str
+) -> None:
+    """ZF-05: on an EMPTY page with scripting off the main column's "Choose …" buttons (which
+    only the script can work) are hidden, and the plain way in is visible and works: each of the
+    rail's upload forms shows its "Choose" label and its Upload button; a file chosen in its box
+    and Upload pressed lands on the slide (an Excel list: the slide frame is drawn)."""
+    with _served() as live, _page(browser, live, page, scripting=False) as tab:
+        picks = tab.locator(PICKS)
+        assert picks.count() == len(UPLOADS[page]), page
+        assert not any(picks.nth(n).is_visible() for n in range(picks.count())), page
+        for form_sel, box in UPLOADS[page]:
+            assert tab.locator(f"label[for={box[1:]}]").is_visible(), (page, box)
+            upload = tab.locator(f"{form_sel} button[type=submit]")
+            assert upload.is_visible() and upload.inner_text().strip() == "Upload", page
+            xlsx = {"name": "list.xlsx", "mimeType": "application/octet-stream"}
+            tab.set_input_files(box, files=[{**xlsx, "buffer": twin_xlsx(ROWS)}])
+            with tab.expect_navigation():
+                upload.click()
+        assert tab.locator("#lsSlideBox").is_visible(), page
+        docs = (
+            [live.state.onepager]
+            if page == "timeline"
+            else [live.state.onepager_prior, live.state.onepager_current]
+        )
+        assert all(d is not None and d.items for d in docs), page
+
+
+#: The one line under an empty slide frame with scripting off (ZF-10) — TYPED.
+NO_SCRIPT_LINE = (
+    "The slide is drawn by this page's script, and scripting is off. The downloads under "
+    "“4 · Take it with you” are complete without it."
+)
+VIEWS = ("dark", "bright", "contrast", "console")
+_INK_AND_GROUND = r"""(sel) => {
+  const el = document.querySelector(sel), grounds = [];
+  for (let e = el; e; e = e.parentElement) grounds.push(getComputedStyle(e).backgroundColor);
+  return {ink: getComputedStyle(el).color, grounds};
+}"""
+
+
+def _contrast(tab: Any, sel: str) -> float:
+    """The line's ink against what is under it: every ancestor's background colour composited
+    from the canvas (white) up — WCAG 2.x arithmetic (``test_lodestar_frame_browser``'s)."""
+    got = tab.evaluate(_INK_AND_GROUND, sel)
+    ground: tuple[float, float, float] = (255.0, 255.0, 255.0)
+    for css in reversed(got["grounds"]):
+        ground = _over(_rgba(css), ground)
+    return _ratio(_over(_rgba(got["ink"]), ground), ground)
+
+
+@pytest.mark.parametrize("state", ["schedule", "example"])
+def test_with_scripting_off_one_line_says_why_the_slide_frame_is_empty(
+    browser: Any, state: str
+) -> None:
+    """ZF-10: with scripting off the slide frame is empty (a schedule's and an Excel list's, on
+    the Timeline and on Compare): ONE plain line under it says why and that the downloads do not
+    need the script — visible, its words as typed, at least 4.5:1 in each of the four views; not
+    shown in print; not shown with scripting on. Its second sentence is TRUE: with scripting off
+    each download of "4 · Take it with you" is pressed and its file arrives whole (a PowerPoint
+    with its slide, a workbook, a PDF)."""
+    with _served() as live:
+        _load(live, state)
+        for page in ("timeline", "compare"):
+            with _page(browser, live, page, scripting=False) as tab:
+                line = tab.locator("#lsNoScriptSlide")
+                assert line.count() == 1 and line.is_visible(), (state, page)
+                assert " ".join(line.inner_text().split()) == NO_SCRIPT_LINE
+                assert tab.locator("#lsSlideBox").is_visible()
+                for view in VIEWS:
+                    tab.evaluate(
+                        "(v) => document.documentElement.setAttribute('data-theme', v)", view
+                    )
+                    ratio = _contrast(tab, "#lsNoScriptSlide")
+                    assert ratio >= 4.5, (state, page, view, round(ratio, 2))
+                for link, magic in (("#lsPptx", b"PK"), ("#lsXlsx", b"PK"), ("#lsPdf", b"%PDF")):
+                    with tab.expect_download() as got:
+                        tab.click(link)
+                    path = got.value.path()
+                    data = Path(path).read_bytes()
+                    assert data[: len(magic)] == magic, (state, page, link, data[:8])
+                    if link == "#lsPptx":
+                        with zipfile.ZipFile(io.BytesIO(data)) as z:
+                            assert "ppt/slides/slide1.xml" in z.namelist(), (state, page)
+                tab.emulate_media(media="print")
+                assert not line.is_visible(), (state, page, "print")
+            with _page(browser, live, page, scripting=True) as tab:
+                tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+                assert not tab.locator("#lsNoScriptSlide").is_visible(), (state, page)

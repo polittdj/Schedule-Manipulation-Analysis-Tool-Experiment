@@ -531,7 +531,7 @@ def test_every_state_the_core_left_untested(live: cc.Live, state: str) -> None:
         cc._drop(live, "April.xml", cc.CURRENT_XML, "current")
         cc._choose(live, "current")
         page = live.page("compare")
-        line = "Driving slack needs a .mpp in both slots — the PRIOR slot is empty."
+        line = "Driving slack needs a schedule in both slots — the PRIOR slot is empty."
         assert ("target-set show-on change-on", line) in page.plain()
         assert page.forms("/onepager-compare/target") == []
         assert page.forms("/onepager-compare/slack") == []

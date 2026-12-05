@@ -896,6 +896,14 @@ def _history_panel(history: History) -> str:
     )
 
 
+#: The one line under an empty slide frame with scripting off (ZF-10): why it is empty, and that
+#: the downloads are whole without the script. It names no file, no field and no task.
+NO_SCRIPT_SLIDE = (
+    "The slide is drawn by this page's script, and scripting is off. The downloads under "
+    "“4 · Take it with you” are complete without it."
+)
+
+
 def _banner(model: PageModel) -> str:
     if model.banner is None:
         return ""
@@ -908,16 +916,20 @@ def _empty(model: PageModel) -> str:
     compare = model.page == "compare"
     if model.cards:
         return _waiting(model)
+    # the three "Choose …" buttons open the rail's file box by script: with scripting off they
+    # are hidden (``data-ls-jsonly``) — the rail's upload form is the plain way in (ZF-05)
     if compare:
-        ways = button("Choose the PRIOR list", left="upload", attrs=" data-ls-pick=prior") + button(
+        ways = button(
+            "Choose the PRIOR list", left="upload", attrs=" data-ls-pick=prior data-ls-jsonly"
+        ) + button(
             "Choose the CURRENT list",
             variant="secondary",
             left="upload",
-            attrs=" data-ls-pick=current",
+            attrs=" data-ls-pick=current data-ls-jsonly",
         )
         example = ("/onepager-compare/example", "Load the example pair")
     else:
-        ways = button("Choose a file", left="upload", attrs=" data-ls-pick=list")
+        ways = button("Choose a file", left="upload", attrs=" data-ls-pick=list data-ls-jsonly")
         example = ("/onepager/example", "Load the example list")
     template = button(
         "Download the template",
@@ -1028,6 +1040,9 @@ def _panel(model: PageModel, said: Words = EXCEL_WORDS) -> str:
             '<span class="ls-dot ls-dot-gold"></span><span class=ls-demo-text id=lsDemoText></span>'
             + button("Stop", variant="ghost", size="sm", attrs=" data-ls-demo-stop")
             + "</div></div>"
+            # with scripting off the frame above stays empty: ONE plain line says why, and that
+            # the downloads do not need the script (ZF-10); hidden with scripting on and in print
+            + f"<p class=ls-noscript-slide id=lsNoScriptSlide data-ls-nojs>{_e(NO_SCRIPT_SLIDE)}</p>"
         )
     elif model.kind == "window":
         slide = caveat(
@@ -2517,7 +2532,7 @@ def _slack_section(st: OnePagerSession) -> str:
         side, other = next((s, d) for s, d in sides if d is None or not words(d.derived).schedule)
         holds = f"the {side} slot is empty" if other is None else f"{side} holds an Excel list"
         parts.append(
-            _plain_line(_SLACK_OPTIONS, f"Driving slack needs a .mpp in both slots — {holds}.")
+            _plain_line(_SLACK_OPTIONS, f"Driving slack needs a schedule in both slots — {holds}.")
         )
     same_day = True
     if both and target is not None:
@@ -2555,14 +2570,21 @@ def _slack_section(st: OnePagerSession) -> str:
         )
     if both and target is None:
         parts.append(_plain_line("show-on change-on", _SET_A_TARGET))
-    elif can_show and not same_day and not change:
+    elif can_show and not same_day:
+        # the switch ON or OFF: no change is computed across two day lengths (G35) — while it is
+        # ON the line says so and that its Hide (above) is the way out (ZF-01)
         p, c = schedules[0][1].slack, schedules[1][1].slack
         if p is not None and c is not None:
+            days = (
+                f"PRIOR counts {_day_hours(p.per_day)} day and CURRENT {_day_hours(c.per_day)} day."
+            )
             parts.append(
                 _plain_line(
                     "change-on",
-                    f"The change is not shown: PRIOR counts {_day_hours(p.per_day)} day and "
-                    f"CURRENT {_day_hours(c.per_day)} day.",
+                    f"The change is not computed: {days} Hide it, or load schedules that count "
+                    "the same day."
+                    if change
+                    else f"The change is not shown: {days}",
                 )
             )
     parts.append(f"<div class=ls-fine>{_e(_SLACK_WHERE)}</div>")

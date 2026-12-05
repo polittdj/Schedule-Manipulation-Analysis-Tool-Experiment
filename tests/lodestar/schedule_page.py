@@ -161,6 +161,24 @@ T5, T6, T7, REGION = (f"ext:{n}" for n in (TEXT5, TEXT6, TEXT7, TEXT8))
 #: The six extra fields of the ``six`` states.
 SIX = (PHASE, AREA, T5, T6, T7, WIDER)
 _ELAPSED_DAYS = 8  # MSPDI DurationFormat "ed" — an elapsed day
+#: Every field :func:`schedule` defines — ``(field id, raw name, alias)``: Text1 … Text8 always,
+#: Flag1 … Flag3 unless ``flags=False``. A field's key (``ext:<id>``), raw name and alias are
+#: PAGE-ONLY (LAW 1): the census of what a press says reads them from HERE, never the product.
+TEXT_DEFS: tuple[tuple[int, str, str], ...] = (
+    (TEXT1, "Text1", "Swimlane"),
+    (TEXT2, "Text2", "Phase"),
+    (TEXT3, "Text3", MARKS),
+    (TEXT4, "Text4", PICKER_ALIAS),
+    (TEXT5, "Text5", "Five"),
+    (TEXT6, "Text6", "Six"),
+    (TEXT7, "Text7", "Seven"),
+    (TEXT8, "Text8", "Region"),
+)
+FLAG_DEFS: tuple[tuple[int, str, str], ...] = (
+    (FLAG1, "Flag1", "One Pager"),
+    (FLAG2, "Flag2", "Wider"),
+    (FLAG3, "Flag3", "Nobody"),
+)
 
 # --- the schedules --------------------------------------------------------------------------------
 
@@ -211,26 +229,11 @@ def schedule(
     variant: int = 0,
 ) -> bytes:
     """MS Project XML with every sentinel (the module's docstring says which task is which)."""
-    defs = [
-        (TEXT1, "Text1", "Swimlane"),
-        (TEXT2, "Text2", "Phase"),
-        (TEXT3, "Text3", _x(MARKS)),
-        (TEXT4, "Text4", PICKER_ALIAS),
-        (TEXT5, "Text5", "Five"),
-        (TEXT6, "Text6", "Six"),
-        (TEXT7, "Text7", "Seven"),
-        (TEXT8, "Text8", "Region"),
-    ]
-    if flags:
-        defs += [
-            (FLAG1, "Flag1", "One Pager"),
-            (FLAG2, "Flag2", "Wider"),
-            (FLAG3, "Flag3", "Nobody"),
-        ]
+    defs = TEXT_DEFS + (FLAG_DEFS if flags else ())
     head = (
         "".join(
             f"<ExtendedAttribute><FieldID>{fid}</FieldID><FieldName>{raw}</FieldName>"
-            f"<Alias>{alias}</Alias></ExtendedAttribute>"
+            f"<Alias>{_x(alias)}</Alias></ExtendedAttribute>"
             for fid, raw, alias in defs
         )
         if fields

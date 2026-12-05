@@ -20,21 +20,27 @@ is not pressed — it stops the server and the bridge for the whole process (``c
 
 from __future__ import annotations
 
+import gzip
 import html
 import json
 import re
+import time
 import zipfile
 from collections.abc import Callable, Iterator
 from html.parser import HTMLParser
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import pytest
-from lodestar_probe import multipart, request
+from lodestar_probe import HEAD, multipart, request, twin_xlsx
 from schedule_page import (
+    _MESSAGE_ATTRS,
     AREA,
+    CROWD,
     CURRENT_XML,
     FLAG,
+    FLAG_DEFS,
     LANE,
     LEFT_NAME,
     MARKS,
@@ -52,6 +58,7 @@ from schedule_page import (
     T5,
     T6,
     T7,
+    TEXT_DEFS,
     UNFLAGGED,
     WIDER,
     NoScriptReader,
@@ -74,7 +81,9 @@ from test_lodestar_studio_schedule_controls import (
     _leaks,
 )
 
+from schedule_forensics.reports import onepager as op
 from schedule_forensics.web.lodestar_history import capture
+from schedule_forensics.web.lodestar_schedule import counts
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -205,13 +214,14 @@ PAIR_TABLE: dict[str, dict[str, tuple[str, str]]] = {
         "change-on": ("L", "0x"),
         "change-off": ("C", "+"),
     },
-    # two held schedules, no target: set it; no switch can be turned on (one line)
+    # two held schedules, no target: set it; no switch can be turned on from the page (one
+    # line) — a hand-made POST that turns one ON is DONE (the lead's ruling on ZF-03, below)
     "held-none": {
         "target-set": ("C", "+"),
         "target-clear": _OFF,
-        "show-on": ("L", "x"),
+        "show-on": ("L", "+"),
         "show-off": _OFF,
-        "change-on": ("L", "x"),
+        "change-on": ("L", "+"),
         "change-off": _OFF,
     },
     "target": {
@@ -248,13 +258,14 @@ PAIR_TABLE: dict[str, dict[str, tuple[str, str]]] = {
         "change-on": ("L", "x"),
         "change-off": ("N", "0"),
     },
-    # the same reached AFTER the change was ON: its Hide stays
+    # the same reached AFTER the change was ON: its Hide stays, and ONE line says the change is
+    # not computed across two day lengths (ZF-01: no line while it reads "shown")
     "two-days-change-on": {
         "target-set": ("C", "+"),
         "target-clear": ("C", "+"),
         "show-on": ("N", "0"),
         "show-off": ("C", "+"),
-        "change-on": ("N", "0x"),
+        "change-on": ("L", "0x"),
         "change-off": ("C", "+"),
     },
     # a pair not held (restored; PRIOR restored, CURRENT dropped again) still holding target 4
@@ -267,24 +278,33 @@ PAIR_TABLE: dict[str, dict[str, tuple[str, str]]] = {
         "change-on": ("N", "0"),
         "change-off": ("C", "+"),
     },
-    # a pair not held with no target (rebuilt from a deck that lost its record; let go)
+    # a pair not held with no target (rebuilt from a deck that lost its record; let go): the
+    # same ruling — a switch turned ON by a hand-made POST is DONE
     "notheld-none": {
         "target-set": ("L", "x"),
         "target-clear": _OFF,
-        "show-on": ("L", "x"),
+        "show-on": ("L", "+"),
         "show-off": _OFF,
-        "change-on": ("L", "x"),
+        "change-on": ("L", "+"),
         "change-off": _OFF,
     },
 }
-#: FINDING ZF-03 (handed to the lead with its reproducer, kept out of this file's red): with no
-#: target the page hides "Show" (one line) — but a hand-made POST turning a switch ON is DONE
-#: (a step that paints nothing), where D5 asks the action to refuse by name as the backstop. The
-#: typed answer stays "x"; the tree's "+" is let through on these rows alone until the lead rules.
-ANSWERED_OTHERWISE: dict[tuple[str, str], str] = {
-    (pair, option): "+"
-    for pair in ("held-none", "notheld-none")
-    for option in ("show-on", "change-on")
+#: THE LEAD'S RULING ON ZF-03 (typed above, rows ``held-none`` and ``notheld-none``): a switch is a
+#: setting of the documents, set "with or without a target" (``_slack``'s docstring, stage C's
+#: core). The page hides "Show" with one line; a hand-made POST that turns a switch ON with no
+#: target is ACCEPTED — ONE undoable step that paints nothing until a target is set. D5's
+#: backstop is for what a loaded FILE cannot support, and a missing target is not a file's limit.
+#: The WORDS of a plain line, typed where they are a state's own (pair kind, option): the two
+#: day lengths of the ``two-days`` states (CURRENT a 10-hour day) — while the change is OFF, and
+#: while it is ON (ZF-01: true of that state, the Hide its way out).
+LINE_WORDS: dict[tuple[str, str], str] = {
+    ("two-days", "change-on"): (
+        "The change is not shown: PRIOR counts an 8-hour day and CURRENT a 10-hour day."
+    ),
+    ("two-days-change-on", "change-on"): (
+        "The change is not computed: PRIOR counts an 8-hour day and CURRENT a 10-hour day. "
+        "Hide it, or load schedules that count the same day."
+    ),
 }
 #: The pair kinds whose page holds ONE line standing for the card's options too (an Excel pair).
 PAIR_FIELD_LINE = frozenset({"excel"})
@@ -427,6 +447,8 @@ def test_every_option_is_a_control_or_one_plain_line_in_every_state(
         assert bool(here) == (presence == "C"), (presence, [f.ident for f in here])
         expected_lines = int(presence == "L")
     assert len(lines) == expected_lines, (expected_lines, lines)
+    if (state.pair, option) in LINE_WORDS:
+        assert lines == [LINE_WORDS[state.pair, option]], lines
     # asked anyway, by a hand-made POST
     if option in CARD_OPTIONS:
         for slot, kind in zip(_slots(state.page), state.slots, strict=True):
@@ -437,17 +459,13 @@ def test_every_option_is_a_control_or_one_plain_line_in_every_state(
             )
             assert got in want, (slot, kind, option, want, got, why)
     else:
-        want = PAIR_TABLE[state.pair][option][1] + ANSWERED_OTHERWISE.get((state.pair, option), "")
+        want = PAIR_TABLE[state.pair][option][1]
         got, why = _outcome(s, state.page, lambda: _post_slack(s, state.page, option))
         assert got in want, (state.pair, option, want, got, why)
 
 
 # --- 4: every control does its job (scripting off) ------------------------------------------------
 
-#: FINDING ZF-05 (handed to the lead with its reproducer, kept out of this file's red): the
-#: empty page's "Choose a file" / "Choose the PRIOR list" / "Choose the CURRENT list" are
-#: ``<button type=button data-ls-pick>`` outside every form, shown with scripting off, and do
-#: nothing there; ``data-ls-pick`` is let through above on that ground alone.
 #: FINDING ZF-06 (a note, 2.4.0's Swap and Clear both): on an empty pair each changes nothing
 #: and logs nothing, yet leaves "Prior and current swapped." / "Both lists cleared." for the
 #: next page view.
@@ -487,7 +505,6 @@ def test_every_control_of_every_state_does_its_job_or_says_why(scope: Scope) -> 
         (e.tag, e.attrs.get("id", ""), e.attrs.get("class", ""))
         for e in page.reader.elements
         if e.visible
-        and "data-ls-pick" not in e.attrs  # FINDING ZF-05, handed to the lead (see below)
         and (
             (e.tag in _INTERACTIVE and e.form is None)
             or (e.tag == "a" and not e.attrs.get("href"))
@@ -629,6 +646,11 @@ def _own(form: Any, body: dict[str, str]) -> dict[str, str]:
 def _chosen(form: Any) -> Any:
     """The body an analyst posts who CHOSE something: each select left on its empty first option
     set to the first option that names a field, the target box typed "3"."""
+    return form.body(**_typed(form))
+
+
+def _typed(form: Any) -> dict[str, str]:
+    """What :func:`_chosen` types and picks."""
     typed: dict[str, str] = {}
     for c in form.controls:
         if c.tag == "select" and not any(o[2] for o in c.options):
@@ -637,7 +659,7 @@ def _chosen(form: Any) -> Any:
                 typed[c.name] = real[0]
         elif c.tag == "input" and c.kind == "text" and c.name == "target":
             typed[c.name] = "3"
-    return form.body(**typed)
+    return typed
 
 
 @pytest.mark.parametrize("scope", list(STATES), indirect=True)
@@ -1214,6 +1236,194 @@ def test_what_a_client_with_no_browser_header_can_put_on_a_page() -> None:
         put_back(s, snap)
 
 
+#: A field as the fixture DEFINES it (``schedule_page.TEXT_DEFS`` / ``FLAG_DEFS``, never read
+#: from the product): its key, its raw name and its alias — page-only (LAW 1).
+FIELD_WORDS = tuple(
+    word for fid, raw, alias in TEXT_DEFS + FLAG_DEFS for word in (f"ext:{fid}", raw, alias)
+)
+#: Never in what a press SAYS — the log label of the step it made, the one-shot sentence it left
+#: (the toast's words and the banner's), its 303's ``Location``, any header of its reply: a
+#: field's key, raw name or alias; a task's name (the crowded schedule's ``Crowd n`` too); the
+#: nine properties; a task's Notes — and ANY field key's shape (``ext:<id>``, ``std:<name>``:
+#: a standard field such as ``std:WBS`` is a key the fixture does not define).
+SAID_NEVER = (*FIELD_WORDS, *TASK_NAMES.values(), *NEVER)
+_SAID_RX = re.compile(
+    "|".join(rf"(?<![\w:]){re.escape(word)}(?!\w)" for word in SAID_NEVER)
+    + r"|\bCrowd \d+\b|\b(?:ext|std):\w+"
+)
+
+
+def _said_by(s: Server, steps: int, reply: Any) -> list[tuple[str, str]]:
+    """``(where, words)`` of everything a press said: each log label it added, every one-shot
+    sentence the session holds for the next page view, every header of its reply."""
+    st = s.state
+    said = [("log label", label) for label in s.log()[steps:]]
+    said += [
+        (name, value)
+        for name in _MESSAGE_ATTRS
+        if isinstance(value := getattr(st, name, None), str)
+    ]
+    said += [(f"header {key}", value) for key, value in reply.headers.items()]
+    return said
+
+
+def _forbidden_in(words: str) -> list[str]:
+    return [m.group(0) for m in _SAID_RX.finditer(words)]
+
+
+#: HAND-MADE bodies of a schedule's three actions, TYPED here (never read off a page), each
+#: posted in every state through its form route (where the page has one) AND ``/api/<verb>``: the
+#: page's own presses all come back 303 and reach no refusal of these actions (FV-1), so what a
+#: REFUSAL says — the pair's "a schedule in both slots", a typed target's, a mapping's own — is
+#: read here. Most are refused in every state; some are accepted in some (a target "3" on a held
+#: pair, a switch ON): their answers are read all the same. A body that names a field names one
+#: the fixture defines (a refusal that echoed it would be caught).
+_HANDMADE: dict[str, tuple[dict[str, str], ...]] = {
+    "mapping": (
+        {},  # names no field
+        {"extra1": PHASE, "add": AREA},  # the whole list AND one added
+        {"remove": REGION},  # a field not shown (Text8 is never an extra)
+        {"lane": "ext:1"},  # not a field of the file
+        {"include": LANE},  # not a Yes / No field
+        {"extra1": PHASE, "extra2": PHASE},  # chosen twice
+        {"add": REGION},  # a seventh extra where six are shown
+    ),
+    "target": (
+        {"target": ""},  # typed nothing
+        {"target": "Design"},  # not a Unique ID
+        {"target": "3"},  # an empty slot / an Excel list / a schedule not held
+        {"target": "99999"},  # a Unique ID no file holds: each side's refusal sentence
+    ),
+    "slack": (
+        {},  # names no switch
+        {"show": "maybe"},  # neither on nor off
+        {"show": "on"},  # ON beside an empty slot or an Excel list
+        {"change": "on"},  # ON across two day lengths, too
+        {"show": "on", "change": "off"},
+    ),
+}
+#: The hand-made bodies REFUSED in every state (nothing changed, nothing logged, a sentence): the
+#: sweep's proof that it reaches the refusals it is there to read.
+_ALWAYS_REFUSED = (("mapping", {}), ("target", {"target": ""}), ("slack", {}))
+
+
+def _handmade(page: str) -> Iterator[tuple[str, str, dict[str, str]]]:
+    """``(door, verb, body)``: each hand-made body through each door the page has — the form
+    route (a Timeline has only its mapping's) and the studio's JSON door — and, on Compare, for
+    each slot's mapping, plus one slot that is neither."""
+    slots = ("prior", "current") if page == "compare" else ("",)
+    for verb, bodies in _HANDMADE.items():
+        for body in bodies:
+            for slot in slots if verb == "mapping" else ("",):
+                sent = {**body, "slot": slot} if slot else dict(body)
+                if page == "compare" or verb == "mapping":
+                    yield "form", verb, sent
+                yield "api", verb, sent
+    if page == "compare":
+        for door in ("form", "api"):
+            yield door, "mapping", {"slot": "middle", "lane": LANE}
+
+
+def _answered(reply: Any) -> list[tuple[str, str]]:
+    """What a reply's BODY says: a JSON answer's log label, toast and banner; any 4xx body."""
+    if reply.status >= 400:
+        return [("body", reply.text)]
+    if "json" not in reply.headers.get("content-type", ""):
+        return []
+    got = json.loads(reply.body)
+    toast, banner = got.get("toast") or {}, got.get("banner") or {}
+    return [
+        (where, words)
+        for where, words in (
+            ("json label", got.get("label")),
+            ("json toast", toast.get("text")),
+            ("json banner", banner.get("text")),
+        )
+        if isinstance(words, str)
+    ]
+
+
+def _refused_by(s: Server, steps: int, door: str, reply: Any) -> bool:
+    """Whether a press was REFUSED with a sentence: no step logged, and the sentence left for
+    the next page (the form route) or toasted as a warning (the JSON door)."""
+    if len(s.state.history.past) != steps:
+        return False
+    if door == "form":
+        return reply.status == 303 and any(
+            isinstance(getattr(s.state, name, None), str) and getattr(s.state, name)
+            for name in _MESSAGE_ATTRS
+        )
+    got = json.loads(reply.body) if reply.status == 200 else {}
+    return got.get("label") is None and (got.get("toast") or {}).get("status") == "warn"
+
+
+@pytest.mark.parametrize("scope", list(STATES), indirect=True)
+def test_what_every_press_says_names_no_field_and_no_task(scope: Scope) -> None:
+    """Item 6 (c), BESIDE THE WALK (LAW 1 — the lead's model checks this; the lead's ZL-1): every
+    button of every form of every state, pressed as the reader says AND as an analyst who chose
+    something presses it (each empty select on its first field, the target box typed "3"),
+    whatever it answers: the log label it adds, the one-shot sentence it leaves (the toast's
+    words), the 303's ``Location`` and every header carry no field's key, raw name or alias, no
+    task's name, no property and no Notes (:data:`SAID_NEVER`). And the same of every HAND-MADE
+    body (:data:`_HANDMADE`) through the form route AND the JSON door — whose answer's label,
+    toast and banner, and any 4xx body, are read too — for the REFUSALS no page press reaches
+    (FV-1); the bodies refused in every state are seen refused. Seen red BY NAME under four
+    scratch mutants: a field's KEY in the mapping's log label (the lead's), the chosen swimlane
+    field's ALIAS in the mapping's toast, the target task's NAME in the target's toast, a
+    left-out task's NAME in the pair's refusal ("a schedule in both slots")."""
+    s = scope.server
+    state = scope.state
+    page = s.page(state.page)
+    hits: list[tuple[str, str, str, str, list[str]]] = []
+    pressed = 0
+    for form in page.forms:
+        if form.action in NOT_PRESSED:
+            continue
+        for button in form.buttons:
+            bodies: list[list[tuple[str, str]]] = []
+            for body in (form.body(button), form.body(button, **_typed(form))):
+                if isinstance(body, list) and body not in bodies:
+                    bodies.append(body)
+            for body in bodies:
+                put_back(s, scope.snap)
+                steps = len(s.state.history.past)
+                reply = _press_form(s, form, body)
+                pressed += 1
+                for where, words in _said_by(s, steps, reply):
+                    found = _forbidden_in(words)
+                    if found:
+                        hits.append((form.action, button.label, where, words, found))
+    unrefused: list[tuple[str, str, dict[str, str], int]] = []
+    for door, verb, body in _handmade(state.page):
+        put_back(s, scope.snap)
+        steps = len(s.state.history.past)
+        if door == "form":
+            reply = s.post(f"{PATH[state.page]}/{verb}", body)
+        else:
+            reply = request(
+                s.port,
+                "POST",
+                f"/api/{verb}",
+                body=json.dumps({"page": state.page, **body}).encode(),
+                headers=[("Content-Type", JSON)],
+                timeout=60,
+            )
+        pressed += 1
+        assert reply.status < 500, (door, verb, body, reply.status)
+        for where, words in _said_by(s, steps, reply) + _answered(reply):
+            found = _forbidden_in(words)
+            if found:
+                hits.append((f"{door} {verb}", repr(body), where, words, found))
+        if (verb, {k: v for k, v in body.items() if k != "slot"}) in _ALWAYS_REFUSED and not (
+            _refused_by(s, steps, door, reply)
+        ):
+            unrefused.append((door, verb, body, reply.status))
+    put_back(s, scope.snap)
+    assert pressed, "no form was pressed"
+    assert unrefused == [], unrefused
+    assert hits == [], hits
+
+
 #: The five marks as the record carries them (JSON in XML) — for a record edited to carry them.
 _RECORD_MARKS = html.escape(json.dumps(MARKS)[1:-1], quote=False)
 
@@ -1395,3 +1605,180 @@ def test_a_get_from_another_origin_leaves_the_one_shot_sentence() -> None:
             assert _said(s, "compare")[0] is None
     finally:
         put_back(s, snap)
+
+
+# --- the count words of a schedule's slide (F2: ZF-02, P2V-6 — WORDS ONLY, no number moves) ------
+
+
+def _slide_words(deck: bytes) -> str:
+    """Every text run of a deck's slides, in order (entities read)."""
+    with zipfile.ZipFile(BytesIO(deck)) as z:
+        return " ".join(
+            html.unescape(run)
+            for part in sorted(z.namelist())
+            if re.fullmatch(r"ppt/slides/slide\d+\.xml", part)
+            for run in re.findall(r"<a:t>([^<]*)</a:t>", z.read(part).decode("utf-8"))
+        )
+
+
+def _sizes(text: str, whose: str) -> list[str]:
+    return sorted(
+        {text_of(m.group(0)) for m in re.finditer(rf"This {whose} does not fit[^<\"]*", text)}
+    )
+
+
+def _subtitles(text: str) -> list[str]:
+    """Each slide subtitle in ``text``: "Prepared <date> · … activities" (or "… activity")."""
+    return re.findall(r"Prepared \d{4}-\d{2}-\d{2} · [^<\"]*?activit(?:y|ies)", text)
+
+
+#: An Excel list of ONE swimlane that the slide cannot hold — the CONTROL: its words are pinned as
+#: 2.4.0 says them (an Excel list's world does not move, "1 swimlanes" included).
+_CROWDED_LIST = twin_xlsx(
+    [HEAD] + [("Crowd", f"Crowd {n}", "3/2/2026", "3/6/2026", "") for n in range(CROWD)]
+)
+EXCEL_CROWDED_SIZE = (
+    "This list does not fit one slide even at the smallest size: the last 285 rows of the sheet "
+    "are left off the slide (named below) and 115 are drawn, in 115 rows across 1 swimlanes. "
+    "Split the list into two one-pagers."
+)
+EXCEL_CROWDED_SUBTITLE = (
+    "Prepared 2026-09-01 · 400 items · 1 swimlanes · 0 milestones · 400 activities · 285 rows "
+    "left off (does not fit one slide)"
+)
+
+
+def test_a_crowded_schedule_says_one_swimlane_and_an_excel_list_keeps_its_words() -> None:
+    """State ``t-crowded`` (ONE swimlane): the page's size sentence and the exported slide's
+    subtitle say "1 swimlane", never "1 swimlanes" — and an Excel list of one swimlane, crowded
+    the same, still says exactly what it says today (the control, pinned: an Excel list's world
+    does not move). Red before F2: "… in 115 rows across 1 swimlanes." (Z's ZF-02)."""
+    s = built("t-crowded")
+    page = s.page("timeline").text
+    said = _sizes(page, "schedule")
+    assert len(said) == 1, said
+    assert re.search(r"\bin \d+ rows? across 1 swimlane\. ", said[0]), said
+    assert "1 swimlanes" not in said[0], said
+    # the slide's subtitle, as the deck draws it and as the page hands it to the slide (the
+    # page's takeaway headline is NOT judged here: ZF-09, the lead's stage E)
+    for where, text in (("deck", _slide_words(s.export("pptx", "timeline"))), ("page", page)):
+        subtitle = _subtitles(text)
+        assert subtitle, (where, "no subtitle")
+        assert all(" · 1 swimlane · " in sub for sub in subtitle), (where, subtitle)
+        assert not any("1 swimlanes" in sub for sub in subtitle), (where, subtitle)
+    x = Server.start()
+    try:
+        x.drop("crowd.xlsx", _CROWDED_LIST)
+        assert _sizes(x.page("timeline").text, "list") == [EXCEL_CROWDED_SIZE]
+        assert EXCEL_CROWDED_SUBTITLE in _slide_words(x.export("pptx", "timeline"))
+    finally:
+        x.close()
+
+
+def test_every_size_sentence_of_a_schedule_agrees_with_its_count() -> None:
+    """``size_notes`` with every count at ONE, for each sentence a schedule can say — the
+    left-off one (a Timeline's and a Compare's), "Extremely dense …" and "Dense …": "1 is drawn,
+    in 1 row across 1 swimlane", "1 item in 1 row", "1 item across 1 swimlane". An Excel list's
+    and a mixed pair's sentences at the same counts keep 2.4.0's bytes (pinned as they are)."""
+    sched, mixed = op.words(op.FROM_SCHEDULE), op.words(op.FROM_SCHEDULE, "")
+    head = "does not fit one slide even at the smallest size: the last 1"
+    drawn = "left off the slide (named below) and 1 is drawn, in 1 row across 1 swimlane."
+    assert op.size_notes(1, 5.0, 4.0, 1, 1, 1, "list", sched) == [
+        f"This schedule {head} of its flagged tasks is {drawn} Flag fewer tasks, or split them "
+        "between two one-pagers."
+    ]
+    assert op.size_notes(1, 5.0, 4.0, 1, 1, 1, "comparison", sched) == [
+        f"This comparison {head} task is {drawn} Flag fewer tasks, or split them between two "
+        "one-pagers."
+    ]
+    assert op.size_notes(0, 1.0, 4.0, 1, 1, 1, "list", sched) == [
+        "Extremely dense one-pager: 1 item in 1 row — labels at 4.0 pt are too small to read "
+        "comfortably; consider flagging fewer tasks, or splitting them between two one-pagers."
+    ]
+    assert op.size_notes(0, 6.0, 4.0, 1, 1, 1, "comparison", sched) == [
+        "Dense comparison: 1 item across 1 swimlane — labels reduced to 4.0 pt to fit one slide."
+    ]
+    assert op.size_notes(0, 6.0, 4.0, 2, 2, 2, "list", sched) == [
+        "Dense one-pager: 2 items across 2 swimlanes — labels reduced to 4.0 pt to fit one slide."
+    ]
+    # the CONTROL: an Excel list's and a mixed pair's words at the same counts, as 2.4.0 says them
+    were = "left off the slide (named below) and 1 are drawn, in 1 rows across 1 swimlanes."
+    for said, of in ((op.EXCEL_WORDS, " of the sheet"), (mixed, "")):
+        assert op.size_notes(1, 5.0, 4.0, 1, 1, 1, "comparison", said) == [
+            f"This comparison {head} row{of} is {were} Split the lists into two one-pagers."
+        ]
+        assert op.size_notes(0, 1.0, 4.0, 1, 1, 1, "list", said) == [
+            "Extremely dense one-pager: 1 items in 1 rows — labels at 4.0 pt are too small to "
+            "read comfortably; consider splitting the list into two one-pagers."
+        ]
+        assert op.size_notes(0, 6.0, 4.0, 1, 1, 1, "list", said) == [
+            "Dense one-pager: 1 items across 1 swimlanes — labels reduced to 4.0 pt to fit one "
+            "slide."
+        ]
+
+
+# --- 7b: THE WEIGHT (ZV-4) — the lead's bound -----------------------------------------------------
+
+#: The lead's bounds, TYPED (no environment variable): the Compare page's bytes for the largest
+#: pair (measured 1,363,357 B) and one swap's time (measured 0.05-0.07 s — the bound is there to
+#: catch a blow-up, not to time the machine).
+WEIGHT_BYTES = 2_000_000
+WEIGHT_SWAP_S = 5.0
+#: G35: the page lists at most 100 left-out tasks a card — TYPED here, never read off the product.
+LEFT_OUT_CAP = 100
+_GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"
+
+
+def test_an_answer_for_the_largest_pair_stays_within_its_bound() -> None:
+    """The SSI pair (2,126 tasks), mapped (Text10 / Flag18, extras Text2 and % Complete), target
+    152 (the picker drawn), then included by Active so the left-out list runs past its cap: the
+    Compare page's bytes and one swap's time stay within the lead's bound; the cap holds on the
+    page. Seen red three ways in a scratch copy: the bytes bound lowered, the swap bound lowered,
+    the product's cap raised."""
+    prior, current = (
+        gzip.decompress((_GOLDEN / p).read_bytes())
+        for p in (
+            "ssi_uid152/Large_Test_File.mspdi.xml.gz",
+            "ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz",
+        )
+    )
+    s = Server.start()
+    try:
+        s.drop("Large_Test_File.xml", prior, "prior")
+        s.drop("Large_Test_File_Leveled.xml", current, "current")
+        held = s.state.onepager_prior
+        assert held is not None and held.schedule is not None
+        key = {f.label: f.key for f in held.schedule.fields}
+        lane, flag, text2 = (
+            next(k for label, k in key.items() if f"({code})" in label)
+            for code in ("Text10", "Flag18", "Text2")
+        )
+        for slot in ("prior", "current"):
+            s.press("/onepager-compare/mapping", {"slot": slot, "lane": lane, "include": flag})
+            s.press("/onepager-compare/mapping", {"slot": slot, "add": text2})
+            s.press("/onepager-compare/mapping", {"slot": slot, "add": "std:% Complete"})
+        s.post("/onepager-compare/target", {"target": "152"})
+        picker = [
+            c
+            for f in s.page("compare").forms
+            for c in f.controls
+            if c.name == "target" and c.tag == "select"
+        ]
+        assert picker and len(picker[0].options) > 1, "the picker is drawn"
+        for slot in ("prior", "current"):
+            s.post("/onepager-compare/mapping", {"slot": slot, "include": "std:Active"})
+        docs = (s.state.onepager_prior, s.state.onepager_current)
+        left = [counts(d) for d in docs if d is not None]
+        assert left and all(c.left_out > LEFT_OUT_CAP for c in left), left
+        page = request(s.port, "GET", "/onepager-compare", timeout=120)
+        assert page.status == 200
+        assert page.text.count(" — no swimlane value") <= 2 * LEFT_OUT_CAP, "the cap holds"
+        assert len(page.body) <= WEIGHT_BYTES, f"{len(page.body):,} B > {WEIGHT_BYTES:,} B"
+        start = time.monotonic()
+        s.post("/onepager-compare/swap", {})
+        took = time.monotonic() - start
+        assert took <= WEIGHT_SWAP_S, f"one swap took {took:.3f} s > {WEIGHT_SWAP_S} s"
+        after = request(s.port, "GET", "/onepager-compare", timeout=120)
+        assert len(after.body) <= WEIGHT_BYTES, f"after the swap {len(after.body):,} B"
+    finally:
+        s.close()

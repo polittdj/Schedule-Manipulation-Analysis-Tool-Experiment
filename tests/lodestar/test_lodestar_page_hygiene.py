@@ -321,3 +321,21 @@ def test_the_studios_stylesheet_holds_no_colour_literal_but_the_three_named() ->
         (".ls-new", "#fff"),
         (".ls-new", "red"),
     ]
+
+
+def test_every_variable_the_studios_stylesheet_reads_is_defined_somewhere() -> None:
+    """The lead's, group 5: a ``var(--name)`` that no stylesheet, script or page module defines
+    makes its declaration say nothing (a colour silently inherits) — the design system's "tokens
+    only" rule kept in name and broken in fact. Seen red on the tree: ``var(--text)`` read by
+    three rules (two of stage C's core, one of group 5's line) while the token is
+    ``--text-primary``."""
+    static = Path(cc.STATIC)
+    read = set(re.findall(r"var\((--[a-z0-9-]+)", CSS.read_text(encoding="utf-8")))
+    defined: set[str] = set()
+    for src in (*static.glob("*.css"), *static.glob("*.js"), *static.parent.glob("lodestar*.py")):
+        text = src.read_text(encoding="utf-8")
+        defined |= set(re.findall(r"(--[a-z0-9-]+)\s*:", text))
+        defined |= set(re.findall(r"setProperty\(\s*[\"'](--[a-z0-9-]+)", text))
+    assert len(read) > 50, "the stylesheet reads too few variables: the check proves nothing"
+    assert "--text-primary" in defined and "--ls-no-such-token" not in defined
+    assert sorted(read - defined) == []

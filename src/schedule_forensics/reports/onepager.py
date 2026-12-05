@@ -1915,6 +1915,12 @@ def size_notes(
     sheet", and the remedy is to flag fewer — it has no list to split."""
     lists = "list" if what == "list" else "lists"
     are = "are" if left_off != 1 else "is"
+
+    def counted(n: int, word: str) -> str:
+        # a SCHEDULE's count words agree with their number ("1 swimlane"); an Excel list's and
+        # a mixed pair's keep 2.4.0's bytes ("1 swimlanes") — words only, no number moves (F2)
+        return f"{n} {word}{'' if said.schedule and n == 1 else 's'}"
+
     if left_off and said.schedule:
         whose = "This schedule" if what == "list" else "This comparison"
         last = (
@@ -1924,8 +1930,9 @@ def size_notes(
         )
         return [
             f"{whose} does not fit one slide even at the smallest size: {last} left off the "
-            f"slide (named below) and {n_items} are drawn, in {total_rows} rows across "
-            f"{n_lanes} swimlanes. Flag fewer tasks, or split them between two one-pagers."
+            f"slide (named below) and {n_items} {'is' if n_items == 1 else 'are'} drawn, in "
+            f"{counted(total_rows, 'row')} across {counted(n_lanes, 'swimlane')}. Flag fewer "
+            "tasks, or split them between two one-pagers."
         ]
     if left_off:
         # a pair of one Excel list and one schedule has no one sheet its rows are the last of
@@ -1944,14 +1951,16 @@ def size_notes(
     )
     if row_h < FLOORS[-1][0]:
         return [
-            f"Extremely dense {'one-pager' if what == 'list' else 'comparison'}: {n_items} items "
-            f"in {total_rows} rows — labels at {label_pt:.1f} pt are too small to read "
+            f"Extremely dense {'one-pager' if what == 'list' else 'comparison'}: "
+            f"{counted(n_items, 'item')} in {counted(total_rows, 'row')} — labels at "
+            f"{label_pt:.1f} pt are too small to read "
             f"comfortably; consider {split}."
         ]
     if row_h < FLOORS[0][0]:
         return [
-            f"Dense {'one-pager' if what == 'list' else 'comparison'}: {n_items} items across "
-            f"{n_lanes} swimlanes — labels reduced to {label_pt:.1f} pt to fit one slide."
+            f"Dense {'one-pager' if what == 'list' else 'comparison'}: "
+            f"{counted(n_items, 'item')} across {counted(n_lanes, 'swimlane')} — labels reduced "
+            f"to {label_pt:.1f} pt to fit one slide."
         ]
     return []
 
@@ -3942,12 +3951,17 @@ def subtitle_for(
     slide draws (ADR-0544) — named only when there are any."""
     ms = sum(i.milestone for i in doc.items)
     made = today if prepared is None else prepared
+    one = words(doc.derived).schedule  # a SCHEDULE's count words agree with one (F2, words only);
+    # an Excel list's keep 2.4.0's bytes ("1 swimlanes")
+    n, acts = len(doc.items), len(doc.items) - ms
     return (
         f"Prepared {made.isoformat()} · "
         + (f"data date {today.isoformat()} · " if made != today else "")
         + (f"window {window_text(window)} · " if window is not None else "")
-        + f"{len(doc.items)} items · {layout_lanes} swimlanes · "
-        f"{ms} milestones · {len(doc.items) - ms} activities"
+        + f"{n} item{'' if one and n == 1 else 's'} · "
+        f"{layout_lanes} swimlane{'' if one and layout_lanes == 1 else 's'} · "
+        f"{ms} milestone{'' if one and ms == 1 else 's'} · "
+        f"{acts} {'activity' if one and acts == 1 else 'activities'}"
         + (f" · {risks} risk{'s' if risks != 1 else ''}" if risks else "")
     )
 

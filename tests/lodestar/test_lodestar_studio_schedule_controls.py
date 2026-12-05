@@ -93,7 +93,7 @@ NEEDS_FILE = (
     "To change these fields or see the left-out names, drop the schedule's file here again."
 )
 PICK_A_TARGET = "Set a target to show driving slack."
-MIXED_LINE = "Driving slack needs a .mpp in both slots — PRIOR holds an Excel list."
+MIXED_LINE = "Driving slack needs a schedule in both slots — PRIOR holds an Excel list."
 WAITS_CURRENT = (
     "Choose the CURRENT schedule's swimlane field and include flag to compare it with PRIOR."
 )
