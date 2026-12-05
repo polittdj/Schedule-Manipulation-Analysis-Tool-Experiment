@@ -26,9 +26,14 @@ A file with no Flag field draws nothing, and the card says so.
    (it must read `9FD8B48F23C69879BF6A806FA384D9070B1368123CEA3A1CA3D7513051EE4934`)
 4. `Set-Location "$env:USERPROFILE\LODESTAR-test"`
 5. `python --version`  (3.10 or newer)
-6. `python .\LODESTAR.pyz --no-shortcut`
+6. `python .\LODESTAR.pyz --no-shortcut --no-browser`
+7. In Microsoft Edge: Ctrl+Shift+N (an InPrivate window), then the address the PowerShell window prints
+   (`http://127.0.0.1:47810/onepager` when that port is free).
 
-Stop it with **Quit** on the page. `--no-shortcut` keeps the test build from writing a Desktop shortcut.
+Stop it with **Quit** on the page. `--no-shortcut` keeps the test build from writing a Desktop shortcut; `--no-browser`
+keeps it from opening the default browser's ordinary window, so the page is first seen InPrivate (note (a) below).
+As handed to the operator at 02:24Z. The address was checked from this container: it serves 1,688,064 bytes with the
+SHA-256 above. No step was run on Windows.
 
 ## The three laptop notes (session 7's list)
 
