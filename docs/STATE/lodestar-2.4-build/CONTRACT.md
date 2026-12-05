@@ -150,6 +150,29 @@ if you have too.  6.  I want you to match how Microsoft project does it."
     date (`Stop`? Actual Start + Actual Duration in the task's calendar?), and one bar compared by the operator's own eye in
     MS Project. Percent x calendar length is NOT the rule.
 
+## The operator's answers of 2026-12-05 (the second message, ~23:55Z) on the second page, and the port (verbatim; session 8)
+
+The whole message, verbatim: "http://127.0.0.1:47810/launch / http://127.0.0.1:47810/launch / The port is the same number. /
+7.  B / 8.  A / 9.  A".
+
+25. **A slide is too full — what happens first** — asked: labels lose their extra fields and only then a second slide (A), or
+    a second slide first and every label stays whole (B) — answered: "B". **A LABEL NEVER LOSES A FIELD; the output goes to
+    another slide.** THIS SUPERSEDES the "extra fields give way first" half of ruling 23 (the operator's "B" there chose that
+    option's letter while their own words asked for no task dropped; asked again as question 7, they chose whole labels). The
+    lead said so to the operator the same hour, to be corrected if wrong.
+26. **Two slides are still not enough** — asked: keep adding slides until every task is drawn (A), or stop at two and name the
+    tasks that did not fit (B) — answered: "A". **AS MANY SLIDES AS THE TASKS NEED; no task is ever left off.**
+27. **Excel lists** — asked: the same rule (A: "This changes what 2.4 does today for big Excel lists"), or leave Excel lists as
+    they are (B) — answered: "A". **AN EXCEL LIST THAT DOES NOT FIT ONE SLIDE ALSO GOES TO MORE SLIDES.** So "an Excel list's
+    world does not move" now holds for a list that FITS one slide (its six exports byte-equal to 2.4.0's, its record to
+    2.2's); a list that does not fit changes by this ruling — "left off the slide, named below" (ADR-0545) ends for every
+    document.
+- **THE PORT (the lead's question 2, an OBSERVATION by the operator on their Windows laptop, test build `ab48e3ec`):** started,
+  quit, started again from the Desktop icon: `http://127.0.0.1:47810/launch` both times — "The port is the same number." So
+  with `SO_EXCLUSIVEADDRUSE` and no `SO_REUSEADDR` (group 1, L-i) a quick restart re-opens the SAME port on Windows; the
+  carried UNVERIFIED "a quick restart may open on another port" is settled for that machine. It also shows the two PowerShell
+  lines of the test build's icon ran on Windows.
+
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
 - **G1** dates-at-the-bar applies to BOTH slides and to BARS only: a milestone keeps `Name (m/d/yy)` (F2 and

@@ -413,3 +413,10 @@
   `LODESTAR 2.5 TEST.lnk` on the Desktop: `python "<folder>\LODESTAR.pyz" --no-shortcut`, its own icon. `--no-shortcut`
   is the point: the test build then cannot re-point the released LODESTAR's shortcut at itself (the README's "whichever
   was started last"). **UNVERIFIED: every step of it on Windows** (the lines mirror `shortcut.powershell_script`).
+- 23:47Z TWO MAPPERS launched on Opus (`briefs/D3-map.md`; maps to the scratchpad's `build/maps10/`): `msp` — where MS Project
+  ends the finished part of a bar, from Microsoft's own pages, the vendored converter and COUNTS over the two real
+  schedules; `pages` — everything that assumes one slide, the byte pins, the split's design options, the size of the work.
+- ~23:55Z THE OPERATOR'S SECOND MESSAGE (rulings 25-27 and the port observation, verbatim in CONTRACT.md): the Desktop icon
+  worked on Windows; the port is the SAME (47810) on a second start; 7 B — a second slide first, **every label stays
+  whole** (this supersedes "extra fields give way first"); 8 A — **as many slides as needed**; 9 A — **Excel lists too**.
+  The `pages` mapper's item (4), "labels giving way", is therefore moot; its other items stand.

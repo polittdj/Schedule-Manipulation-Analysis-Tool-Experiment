@@ -140,10 +140,20 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   length is not the rule; what MS Project draws to is still to be established).** STILL OPEN WITH THE OPERATOR: the port
   on a second start (they will try it with the icon); Chrome's translate offer; and three points on the second page
   (the order; more than two pages; Excel lists too).
-- **SO STAGE D2's PLAN (`plan9/`) MUST BE REVISED BEFORE D2a IS CUT:** O2 is B, not the plan's default A (labels lose their
-  extra fields before a task gives way — and no task gives way: a second page); `progress_x` is MS Project's, not
-  calendar-linear (b.2 falls); and the second page is a stage of its own (layout, the five painters, both exporters, the
-  page's preview, print, the record, links across pages, Compare) to be mapped, planned and attacked like D2.
+- **THE OPERATOR'S SECOND MESSAGE (~23:55Z; rulings 25-27 in CONTRACT.md):** the test build's Desktop icon works on their
+  Windows laptop; **the port is the SAME (47810) on a second start** (the Windows bind's open point is settled there);
+  **a label never loses a field — the output goes to another slide (25, superseding "extras give way first"); as many
+  slides as the tasks need (26); Excel lists too (27).** STILL OPEN WITH THE OPERATOR: Chrome's translate offer; later,
+  one bar compared by eye in MS Project.
+- **SO THE WORK AFTER STAGE C IS NOW (nothing of it built):** (i) stage D2 as planned in `plan9/` BUT with `progress_x`
+  MS Project's (ruling 24: b.2 falls) and with NOTHING giving way (the plan's O2 default "left off by name" and the
+  operator's first "B" both fall); (ii) a new stage, MORE THAN ONE SLIDE, for every document — the layout, the five
+  painters, both exporters, the page's preview, print, the record, links whose ends land on different slides, Compare,
+  POLARIS²'s shared One-Pager code; "left off the slide, named below" (ADR-0545) ends. **RUNNING WHEN THIS WAS WRITTEN
+  (23:56Z): two mappers on Opus (`wip/notes/session8/briefs/D3-map.md`; maps in the scratchpad's `build/maps10/`, to be
+  copied to `wip/notes/session8/plan10/` by the lead).** THEN: one plan for (i) + (ii) — planner, two attackers, reviser,
+  on Opus — shown to the operator in plain words before anything is built. The order between D2 and the pages (both own
+  the layout) is the plan's first question.
 - **THE LEAD'S CONTEXT stood at 71 % at 13:34Z. A FRESH LEAD SESSION is the cheaper way on: start it with the prompt in
   `wip/notes/session8/NEXT-LEAD-PROMPT.md`.**
 
