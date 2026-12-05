@@ -51,8 +51,19 @@ plus what a standard-library server needs on top — each item measured by ADR-0
   ``Cache-Control: no-store`` on every page and export.
 * **The cross-site gate is exact.** Without ``Sec-Fetch-Site`` an ``Origin`` must be THIS server
   (``127.0.0.1:<port>`` / ``localhost:<port>``), not any loopback port.
-* **No socket code here** — the listening socket is the standard server's own — so the Law-1
-  transport census (``tests/ai/test_txlog_law1.py``) sees no new network site.
+* **A GET from another origin is answered only as a link to a page** (R-L1 (4)): a GET or HEAD
+  whose ``Sec-Fetch-Site`` is ``cross-site`` or ``same-site`` is answered only when it is a
+  top-level navigation to a document (``Sec-Fetch-Mode: navigate``, ``Sec-Fetch-Dest: document``)
+  of a path in :data:`PAGE_PATHS`; every other one — the state, an export, a static file — is
+  refused as a cross-site POST is. Such a page cannot READ an answer, but an answer that renders
+  the session TAKES the one-shot sentence a refusal left for the analyst. Two limits, named:
+  a request with NO fetch metadata (an old browser, a program) is answered as before; and a
+  link from another site to a page opens it, and that page shows the sentence in its own window.
+* **A studio call that names a field twice is refused** — the form door keeps the first of a
+  repeated field, so the JSON door may not keep the last (one rule for both doors).
+* **No socket is made here** — the listening socket is the standard server's own — so the Law-1
+  transport census (``tests/ai/test_txlog_law1.py``) sees no new network site; only its options
+  before the bind are this module's (:func:`_bind_options`: no ``SO_REUSEADDR`` on Windows).
 """
 
 from __future__ import annotations
@@ -62,7 +73,9 @@ import email.parser
 import email.policy
 import http.server
 import json
+import os
 import re
+import socket
 import socketserver
 import threading
 import time
@@ -244,6 +257,40 @@ _FIELDS_LANDING = {
 }
 
 
+#: The PAGES a page of another origin may still open with a link (R-L1 (4); attack SK8L-01) — the
+#: root's redirect, the launch screen and the two studios — and nothing else: a navigation to the
+#: state, an export or a static file from another origin is refused (``_Handler._gate``).
+PAGE_PATHS: frozenset[str] = frozenset({"/", "/launch", *(route for route, *_ in PAGES.values())})
+#: The ``Sec-Fetch-Site`` values of a request a page of ANOTHER origin made the browser send.
+_FOREIGN_SITES = frozenset({"cross-site", "same-site"})
+
+
+def _bind_options(os_name: str) -> tuple[tuple[int, int, int], ...]:
+    """The ``(level, option, value)`` set on the listening socket BEFORE it is bound — the ONE
+    place (R-L1 (6)). On POSIX, ``SO_REUSEADDR`` 1 (what ``http.server`` always set: a port left
+    in TIME_WAIT can be bound again at once). On Windows, NOT ``SO_REUSEADDR`` — there it lets a
+    SECOND socket bind the very port a live LODESTAR listens on, another account's too — and
+    ``SO_EXCLUSIVEADDRUSE`` 1 (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE": "All
+    server applications must set SO_EXCLUSIVEADDRUSE"). Its one cost — a port so held is not
+    bound again at once after close — is harmless: ``__main__`` falls back to a free port. The
+    constant exists only on Windows' Python; elsewhere a stand-in marks its place (only a test asks
+    for the Windows set there, and it is never applied to a socket)."""
+    if os_name == "nt":
+        exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", ~socket.SO_REUSEADDR)
+        return ((socket.SOL_SOCKET, exclusive, 1),)
+    return ((socket.SOL_SOCKET, socket.SO_REUSEADDR, 1),)
+
+
+def _no_repeat(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object's ``object_pairs_hook``: the object, or a refusal when a key is repeated."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise _Refused(400, "a request field is repeated")
+        out[key] = value
+    return out
+
+
 def _landing(action: str, page: str, form: dict[str, str]) -> str:
     """The fragment a form route's redirect lands on (``""`` for none)."""
     if action == "mapping":
@@ -338,10 +385,13 @@ def _safe_header(value: str) -> str:
 
 class LodestarServer(http.server.ThreadingHTTPServer):
     """The standard threading server, bound to 127.0.0.1 only, with the host-name lookup
-    ``HTTPServer.server_bind`` performs (``getfqdn``) skipped and every error kept off the
-    console."""
+    ``HTTPServer.server_bind`` performs (``getfqdn``) skipped, its socket's options before the
+    bind :func:`_bind_options`'s (never ``SO_REUSEADDR`` on Windows), and every error kept off
+    the console."""
 
     daemon_threads = True
+    #: ``socketserver`` would set ``SO_REUSEADDR`` itself; :meth:`server_bind` sets the options
+    allow_reuse_address = False
 
     def __init__(self, port: int, state: LodestarState, today: dt.date | None = None) -> None:
         self.state = state
@@ -357,7 +407,10 @@ class LodestarServer(http.server.ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), _Handler)
 
     def server_bind(self) -> None:
-        socketserver.TCPServer.server_bind(self)
+        # the OS name is read at bind time (a test reads the Windows set on any platform)
+        for level, option, value in _bind_options(os.name):
+            self.socket.setsockopt(level, option, value)
+        socketserver.TCPServer.server_bind(self)  # the bind itself, as the standard server does
         host, port = self.server_address[:2]
         self.server_name = str(host)
         self.server_port = int(port)
@@ -493,6 +546,23 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 and _same_origin(fetch_site, origin, self.server.origin_hosts)
             ):
                 raise _Refused(403, "cross-site request refused")
+        elif not self._may_get():
+            raise _Refused(403, "cross-site request refused")
+
+    def _may_get(self) -> bool:
+        """A GET or HEAD a page of ANOTHER origin made the browser send (``Sec-Fetch-Site``
+        ``cross-site`` / ``same-site``) is answered only as a top-level navigation to a document
+        of a page (:data:`PAGE_PATHS`) — a link followed; never an image, a script, a ``fetch``,
+        a frame, or a navigation to the state, an export or a static file (R-L1 (4); SK8L-01).
+        ``same-origin``, ``none`` and NO ``Sec-Fetch-Site`` (an old browser, a program) pass, as
+        before: the last is a named limit — such a client can still take the one-shot sentence."""
+        site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if site not in _FOREIGN_SITES:
+            return True
+        mode = (self.headers.get("Sec-Fetch-Mode") or "").strip().lower()
+        dest = (self.headers.get("Sec-Fetch-Dest") or "").strip().lower()
+        path = urlsplit(self.path).path
+        return mode == "navigate" and dest == "document" and path in PAGE_PATHS
 
     def _body(self, cap: int) -> bytes:
         raw = self.headers.get("Content-Length")
@@ -708,13 +778,20 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         the form cap) whose values are strings, passed whole as the form path passes them (each
         action caps its own field). A PREVIEW may also carry a flag (``example``) and a list of
         two short dates (``window``). Anything else is refused by name before the lock is taken
-        — never read as a missing field (a ``"title": true`` once cleared the title)."""
+        — never read as a missing field (a ``"title": true`` once cleared the title).
+
+        A field named TWICE is refused too ("a request field is repeated"), a preview's included:
+        the form door keeps the first of a repeated field, and the JSON door kept the last, so
+        ``{"show": "off", "show": "on"}`` turned a switch ON. That is consistency, not a browser
+        defence — no browser page can send it (a cross-site JSON POST is refused, its preflight
+        405, and the studio's script builds an object): it holds the two doors to ONE rule
+        against a client that sends no fetch headers (attacks SKC1-08, SK8L-04)."""
         ctype = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
         if ctype != "application/json":
             raise _Refused(415, "a studio call must be application/json")
         raw = self._body(MAX_FORM_BYTES)
         try:
-            data = json.loads(raw.decode("utf-8") or "{}")
+            data = json.loads(raw.decode("utf-8") or "{}", object_pairs_hook=_no_repeat)
         except (UnicodeDecodeError, ValueError) as exc:
             raise _Refused(400, "the request body is not JSON") from exc
         if not isinstance(data, dict):

@@ -438,7 +438,8 @@ def test_a_mapping_change_redraws_from_the_schedule_and_is_undone_whole(live: Li
     got = _call(live, "mapping", page="compare", slot="current", lane=PHASE, include=WIDER)
     assert got["label"] == "CURRENT schedule fields changed"
     assert got["toast"] == {
-        "text": "Fields chosen for the CURRENT schedule: 6 tasks drawn, 1 flagged task left out.",
+        "text": "Fields chosen for the CURRENT schedule: 6 tasks selected, 1 flagged task left "
+        "out.",
         "status": "pass",
     }
     now = live.state.onepager_current
@@ -600,7 +601,12 @@ def test_a_target_is_set_on_both_documents_and_a_refusal_is_kept_as_its_kind(liv
     before = _owned(live.state)
     got = _call(live, "target", page="compare", target="6")
     assert got["label"] == "Driving-slack target: Unique ID 6"
-    assert got["toast"] == {"text": "Driving-slack target set: Unique ID 6.", "status": "pass"}
+    # set on both, and the toast says why PRIOR shows nothing (A5); one side refusing: "pass"
+    assert got["toast"] == {
+        "text": "Driving-slack target set: Unique ID 6. Unique ID 6 is not a task of the PRIOR "
+        "schedule.",
+        "status": "pass",
+    }
     prior, current = live.state.onepager_prior, live.state.onepager_current
     assert _state(prior) == _state(current) == (6, True, False)
     assert prior is not None and prior.slack is not None and prior.slack.refusal == "unknown"
@@ -615,7 +621,7 @@ def test_a_target_is_set_on_both_documents_and_a_refusal_is_kept_as_its_kind(liv
     _call(live, "undo", page="compare")
     assert _owned(live.state) == before
     _call(live, "redo", page="compare")
-    for typed in ("Ship", "4.0", "-4", "+4", "4 5", "١٤", "1_0", "12345678901", "#4"):
+    for typed in ("Ship", "4.0", "-4", "+4", "4 5", "١٤", "1_0", "1234567890123456789", "#4"):
         held, log = _owned(live.state), _log(live)
         got = _call(live, "target", page="compare", target=typed)
         assert got["label"] is None and got["toast"] == {"text": NOT_A_UID, "status": "warn"}, typed
@@ -793,7 +799,7 @@ def test_on_the_timeline_a_target_and_the_switches_are_refused_and_a_mapping_wor
     got = _call(live, "mapping", page="timeline", **MAP, extra1=PHASE)
     assert got["label"] == "Schedule fields changed"
     assert got["toast"]["text"] == (
-        "Fields chosen for the schedule: 4 tasks drawn, 2 flagged tasks left out."
+        "Fields chosen for the schedule: 4 tasks selected, 2 flagged tasks left out."
     )
     doc = live.state.onepager
     assert doc is not None and doc.slack is None and len(doc.items) == 4
@@ -868,7 +874,11 @@ def test_a_second_schedule_starts_from_the_other_slots_mapping_where_its_fields_
     current = live.state.onepager_current
     assert current is not None and current.mapping == sr.FieldMapping(LANE, FLAG, (PHASE,))
     assert len(current.items) == 4
-    # a PRIOR whose swimlane field this file does not carry: nothing is reused
+    # a PRIOR whose swimlane field this file does not carry: nothing is reused — a FIRST drop
+    # on CURRENT (the slots emptied: a CURRENT that holds a mapped schedule passes on its own
+    # fields, A1 — attack SKC3-17)
+    _call(live, "clear", page="compare")
+    _drop(live, "March.xml", PRIOR_XML, "prior")
     _call(live, "mapping", page="compare", slot="prior", lane=AREA, include=FLAG)
     said = _drop(live, "May.xml", plan(area=False), "current")
     assert said["toast"]["text"] == (
@@ -918,7 +928,9 @@ def test_swap_on_a_restored_pair_keeps_the_target_and_both_switches(live: Live) 
 def test_clear_empties_both_slots_and_the_state_goes_with_them(live: Live) -> None:
     """Compare's clear empties both slots, and the pair's state, held only in the documents, goes
     with them; the Timeline's clear likewise empties its slot. A PIN: clear is unchanged by this
-    stage and was already right (the state is set here with B2's functions)."""
+    stage and was already right (the state is set here with B2's functions) — but for its
+    words: a schedule is not "a list" (V3), so its labels are "Both schedules cleared" and
+    "Schedule cleared"."""
     _pair(live)
     st = live.state
     mapping = sr.FieldMapping(LANE, FLAG)
@@ -929,12 +941,12 @@ def test_clear_empties_both_slots_and_the_state_goes_with_them(live: Live) -> No
         *ls.retarget(prior, current, 4), show=True, change=True
     )
     assert _state(st.onepager_prior) == _state(st.onepager_current) == (4, True, True)
-    assert _call(live, "clear", page="compare")["label"] == "Both lists cleared"
+    assert _call(live, "clear", page="compare")["label"] == "Both schedules cleared"
     assert st.onepager_prior is None and st.onepager_current is None
     _drop(live, "plan.xml", PRIOR_XML)
     assert st.onepager is not None
     st.onepager = ls.remap(st.onepager, mapping)
-    assert _call(live, "clear", page="timeline")["label"] == "List cleared"
+    assert _call(live, "clear", page="timeline")["label"] == "Schedule cleared"
     assert st.onepager is None
 
 
@@ -1031,7 +1043,7 @@ def test_after_a_restore_a_mapping_or_target_change_asks_for_the_file_again(live
         == "Driving-slack target: Unique ID 3"
     )
     got = _call(live, "mapping", page="compare", slot="current", lane=PHASE, include=FLAG)
-    assert got["label"] == "CURRENT schedule fields changed"
+    assert got["label"] == "CURRENT: swimlane field chosen"  # one part changed: its kind (A10)
     # the Timeline: restored, its mapping asks for the file on the list slot
     _drop(live, "plan.xml", PRIOR_XML)
     _call(live, "mapping", page="timeline", **MAP)
@@ -1098,3 +1110,434 @@ def test_every_new_action_is_in_the_session_log_and_answers_its_api_route(live: 
     )
     assert (out.label, out.status) == ("Driving-slack target: Unique ID 3", "pass")
     assert {"mapping", "target", "slack"} <= lodestar_actions.ACTIONS
+
+
+# --- the rest of stage C, sub-stage A: the actions (B9 items; CONTRACT D5, G13, G23, G39) -------
+
+#: CURRENT_XML on a 10-hour day (08-12, 13-19): its project calendar counts 600 minutes a day
+#: where PRIOR_XML's counts 480 — the planner's probe p1's pair (two day lengths).
+CURRENT_600 = CURRENT_XML.replace(b"<ToTime>17:00:00</ToTime>", b"<ToTime>19:00:00</ToTime>")
+EIGHTEEN, NINETEEN = "123456789012345678", "1234567890123456789"
+#: The words a replacing load says, typed (A1).
+KEEPS = "It keeps the replaced schedule's swimlane field and include flag"
+LACKS = "The replaced schedule's swimlane field or include flag is not a field of this file."
+DAY_LENGTHS = (
+    "The change from PRIOR cannot be shown: the PRIOR and CURRENT schedules' project calendars "
+    "count a working day differently, and driving slack in two day lengths is never subtracted. "
+    "Nothing changed."
+)
+#: A task with no stored start or finish (7) and an inactive one (8), both flagged in a lane:
+#: sentinel names, so a toast that named either is caught.
+UNDATED_NAME, DORMANT_NAME = "ZQXUNDATEDQZX", "ZQXDORMANTQZX"
+_ODD = (
+    f"<Task><UID>7</UID><Name>{UNDATED_NAME}</Name>{_ext(TEXT1, 'Engineering')}"
+    f"{_ext(FLAG1, '1')}</Task>" + _task(8, DORMANT_NAME, MON, "Engineering", "<Active>0</Active>")
+).encode()
+#: Why a target shows nothing, per G13 kind, typed: ``{t}`` the target, ``{side}`` the slot.
+WHY = {
+    "unknown": "Unique ID {t} is not a task of the {side} schedule.",
+    "summary": (
+        "In the {side} schedule Unique ID {t} is a summary task; driving slack is measured to a "
+        "task or a milestone, not to a summary."
+    ),
+    "inactive": (
+        "In the {side} schedule Unique ID {t} is an inactive task; it is not part of the "
+        "schedule's logic."
+    ),
+    "undated": (
+        "Driving slack to Unique ID {t} cannot be shown for the {side} schedule: a task on its "
+        "path carries no stored start or finish, and this program does not calculate a date the "
+        "file leaves out."
+    ),
+}
+
+
+def _odd(data: bytes) -> bytes:
+    return data.replace(b"</Tasks>", _ODD + b"</Tasks>")
+
+
+def _do(st: LodestarState, verb: str, **fields: str) -> lodestar_actions.Outcome:
+    """The action through ``perform`` itself — the door the form routes and ``/api`` share."""
+    return lodestar_actions.perform(st, st.history, verb, fields, max_bytes=1 << 20)
+
+
+def _replacing_sentence(source: str, slot: str, tasks: int, said: str) -> str:
+    where = f" as the {slot} schedule" if slot else ""
+    return f"Read {source}{where}: {tasks} tasks. {said}"
+
+
+@pytest.mark.parametrize(
+    "beside", ["timeline", "beside-nothing", "beside-an-excel-list", "beside-a-schedule"]
+)
+def test_a_schedule_that_replaces_one_starts_from_its_fields_and_keeps_the_pairs_state(
+    live: Live, beside: str
+) -> None:
+    """A1 (B9 item 1; plan L4): every monthly update is a schedule dropped on a slot that holds
+    last month's. It starts from THAT document's fields where this file carries them — on the
+    Timeline from the replaced document's alone, on Compare before the other slot's — and the
+    pair's driving-slack state comes from the other slot's document when it holds one, else from
+    the replaced document's. The load's sentence says which it started from by counts alone,
+    never a field's label; one step, one undo puts the replaced document back. Red before: every
+    replacing load started unmapped ("mapping = ('', '') items 0")."""
+    st = live.state
+    fields = {**MAP, "extra1": PHASE, "extra2": AREA}
+    kept = sr.FieldMapping(LANE, FLAG, (PHASE, AREA))
+    if beside == "timeline":
+        _drop(live, "March.xml", PRIOR_XML)
+        _call(live, "mapping", page="timeline", **fields)
+        replaced, log = st.onepager, _log(live)
+        said = _drop(live, "April.xml", CURRENT_XML)
+        assert said["label"] == "Schedule loaded: April.xml"
+        assert said["toast"]["text"] == _replacing_sentence(
+            "April.xml", "", 7, f"{KEEPS} and its 2 extra fields."
+        )
+        doc = st.onepager
+        assert doc is not None and doc.mapping == kept and len(doc.items) == 5
+        assert doc.slack is None  # a Timeline document holds no state
+        assert _log(live) == [*log, "Schedule loaded: April.xml"]
+        _call(live, "undo", page="timeline")
+        assert st.onepager is replaced
+        return
+    _pair(live)
+    _call(live, "mapping", page="compare", slot="prior", lane=PHASE, include=FLAG)
+    _call(live, "mapping", page="compare", slot="current", **fields)
+    _call(live, "target", page="compare", target="4")
+    _call(live, "slack", page="compare", show="on")
+    if beside == "beside-nothing":
+        st.onepager_prior = None  # the state set directly: no route empties one slot alone
+    elif beside == "beside-an-excel-list":
+        sent = upload(live.port, "/onepager-compare/upload", ROWS, "March.xlsx", slot="prior")
+        assert sent.status == 303
+    assert _state(st.onepager_current) == (4, True, False)
+    replaced, log = st.onepager_current, _log(live)
+    said = _drop(live, "April.xml", CURRENT_XML, "current")
+    assert said["label"] == "CURRENT schedule loaded"
+    assert said["toast"]["text"] == _replacing_sentence(
+        "April.xml",
+        "CURRENT",
+        7,
+        f"{KEEPS} and its 2 extra fields. It takes the pair's driving-slack target, Unique ID 4.",
+    )
+    doc = st.onepager_current
+    # the replaced document's fields — never PRIOR's (Text2 as the swimlane)
+    assert doc is not None and doc.mapping == kept and len(doc.items) == 5
+    assert _state(doc) == (4, True, False)
+    want = _replica(CURRENT_XML, 4)
+    assert {it.uid: it.slack_days for it in doc.items} == {it.uid: want[it.uid] for it in doc.items}
+    assert ALIAS not in said["toast"]["text"] and "Phase" not in said["toast"]["text"]
+    assert _log(live) == [*log, "CURRENT schedule loaded"]
+    _call(live, "undo", page="compare")
+    assert st.onepager_current is replaced
+
+
+def test_a_replacing_schedule_that_lacks_the_fields_starts_unmapped_and_says_so(
+    live: Live,
+) -> None:
+    """A1: a replaced schedule whose swimlane field this file does not carry passes on nothing —
+    the narrowest reading, D5's — and the load says so; on Compare the other slot's fields are
+    then the ones offered (today's rule), and through ``perform`` the same. Red before: the
+    sentence said only "Nothing is drawn yet"."""
+    st = live.state
+    _drop(live, "March.xml", PRIOR_XML)
+    _call(live, "mapping", page="timeline", lane=AREA, include=FLAG)
+    said = _drop(live, "May.xml", plan(area=False))
+    assert said["toast"]["text"] == _replacing_sentence("May.xml", "", 6, f"{LACKS} {CHOOSE}")
+    assert st.onepager is not None and st.onepager.mapping == sr.FieldMapping()
+    # Compare: the replaced CURRENT lacks here, so PRIOR's fields are the ones taken
+    _pair(live)
+    _call(live, "mapping", page="compare", slot="prior", **MAP)
+    _call(live, "mapping", page="compare", slot="current", lane=AREA, include=FLAG)
+    said = _drop(live, "May.xml", plan(area=False), "current")
+    assert said["toast"]["text"] == _replacing_sentence(
+        "May.xml",
+        "CURRENT",
+        6,
+        "It starts from the PRIOR schedule's swimlane field and include flag.",
+    )
+    assert st.onepager_current is not None and st.onepager_current.mapping == sr.FieldMapping(
+        LANE, FLAG
+    )
+    # through perform: a Timeline schedule whose replaced one lacks its fields
+    data = plan(area=False)
+    out = lodestar_actions.perform(
+        st,
+        st.history,
+        "upload",
+        {"page": "timeline"},
+        max_bytes=1 << 20,
+        upload=("June.xml", data),
+        schedule=(sr.read_mspdi(data, "June.xml"), ls.digest(data)),
+    )
+    assert out.label == "Schedule loaded: June.xml"
+    assert out.toast == _replacing_sentence("June.xml", "", 6, CHOOSE)  # May was unmapped
+
+
+def test_a_replaced_schedule_that_is_not_held_still_passes_on_its_fields(live: Live) -> None:
+    """A1: a document restored from its record holds no schedule, but its field KEYS: the file
+    dropped on it starts from them — on the Timeline, and on Compare from the REPLACED
+    document's (Text2) before the other slot's (Text1). Red before: PRIOR's fields, or none."""
+    st = live.state
+    _drop(live, "plan.xml", PRIOR_XML)
+    _call(live, "mapping", page="timeline", **MAP, extra1=PHASE)
+    _restore(live, "pptx", _export(live, "pptx", "onepager"), "onepager")
+    assert st.onepager is not None and st.onepager.schedule is None
+    said = _drop(live, "plan.xml", PRIOR_XML)
+    assert said["toast"]["text"] == _replacing_sentence(
+        "plan.xml", "", 6, f"{KEEPS} and its 1 extra field."
+    )
+    assert st.onepager is not None and st.onepager.mapping == sr.FieldMapping(LANE, FLAG, (PHASE,))
+    _pair(live)
+    _call(live, "mapping", page="compare", slot="prior", **MAP)
+    _call(live, "mapping", page="compare", slot="current", lane=PHASE, include=FLAG)
+    _call(live, "target", page="compare", target="4")
+    _restore(live, "xlsx", _export(live, "xlsx"))
+    assert st.onepager_current is not None and st.onepager_current.schedule is None
+    said = _drop(live, "April.xml", CURRENT_XML, "current")
+    assert said["toast"]["text"] == _replacing_sentence(
+        "April.xml",
+        "CURRENT",
+        7,
+        f"{KEEPS}. It takes the pair's driving-slack target, Unique ID 4.",
+    )
+    current = st.onepager_current
+    assert current is not None and current.mapping == sr.FieldMapping(PHASE, FLAG)
+    assert _state(current) == (4, False, False)
+
+
+def test_a_unique_id_of_eighteen_digits_is_a_target_and_one_of_nineteen_is_not(
+    live: Live,
+) -> None:
+    """A3 (ruling L-e): a Unique ID of 1 to 18 ASCII digits is a target — a file no schedule
+    holds is still SET (G13) — and 19 digits, a sign, a space inside or another script's digits
+    are refused by name, changing nothing; through ``/api`` and through ``perform``. Red before:
+    eleven digits were refused."""
+    _pair(live)
+    st = live.state
+    got = _call(live, "target", page="compare", target=EIGHTEEN)
+    assert got["label"] == f"Driving-slack target: Unique ID {EIGHTEEN}"
+    assert _state(st.onepager_prior)[0] == _state(st.onepager_current)[0] == int(EIGHTEEN)
+    for typed in (NINETEEN, "-" + EIGHTEEN[1:], "12345 678", "١٢٣", "0" + EIGHTEEN):
+        held, log = _owned(st), _log(live)
+        got = _call(live, "target", page="compare", target=typed)
+        assert got["label"] is None and got["toast"] == {"text": NOT_A_UID, "status": "warn"}, typed
+        assert _owned(st) == held and _log(live) == log
+        out = _do(st, "target", page="compare", target=typed)
+        assert (out.label, out.toast) == (None, NOT_A_UID) and _owned(st) == held
+    out = _do(st, "target", page="compare", target="999999999999999999")
+    assert out.label == "Driving-slack target: Unique ID 999999999999999999"
+
+
+def test_an_eighteen_digit_target_survives_every_export_and_its_restore(live: Live) -> None:
+    """Law 2: an 18-digit target round-trips — the record's settings text is ``str(target)`` and
+    its reader takes 18 digits — through the PowerPoint, the PDF and the workbook: each restored
+    pair holds the SAME target, field for field (but the schedule and its digest, G24). Red
+    before: the target could not be set."""
+    _mapped_pair(live)
+    _call(live, "slack", page="compare", show="on")
+    assert _call(live, "target", page="compare", target=EIGHTEEN)["label"] is not None
+    st = live.state
+    live_pair = (st.onepager_prior, st.onepager_current)
+    for fmt in ("pptx", "pdf", "xlsx"):
+        _restore(live, fmt, _export(live, fmt))
+        back = (st.onepager_prior, st.onepager_current)
+        assert [_state(d) for d in back] == [(int(EIGHTEEN), True, False)] * 2, fmt
+        assert back == tuple(_bare(d) for d in live_pair), fmt
+        st.onepager_prior, st.onepager_current = live_pair
+
+
+def test_the_change_is_refused_on_where_the_two_files_count_a_day_differently_and_off_always_works(
+    live: Live,
+) -> None:
+    """A4 (i): while both documents hold a target and their files count a working day
+    differently (480 and 600 minutes), "show the change" turned ON is refused by name — alone,
+    or with "show" in one body (refused WHOLE) — changing nothing; "show" alone is accepted, and
+    OFF is always accepted. With no target the switch may be turned on (nothing is subtracted
+    then). Red before: "Change from PRIOR shown" passed."""
+    st = live.state
+    _pair(live, PRIOR_XML, CURRENT_600)
+    for slot in ("prior", "current"):
+        _call(live, "mapping", page="compare", slot=slot, **MAP)
+    assert _call(live, "slack", page="compare", change="on")["label"] == "Change from PRIOR shown"
+    _call(live, "target", page="compare", target="4")
+    prior, current = st.onepager_prior, st.onepager_current
+    assert prior is not None and prior.slack is not None and prior.slack.per_day == 480
+    assert current is not None and current.slack is not None and current.slack.per_day == 600
+    got = _call(live, "slack", page="compare", change="off")
+    assert got["label"] == "Change from PRIOR hidden"
+    for fields in ({"change": "on"}, {"show": "on", "change": "on"}, {"change": "ON"}):
+        held, log = _owned(st), _log(live)
+        got = _call(live, "slack", page="compare", **fields)
+        assert got["label"] is None and got["toast"] == {"text": DAY_LENGTHS, "status": "warn"}
+        assert _owned(st) == held and _log(live) == log, fields
+        out = _do(st, "slack", page="compare", **fields)
+        assert (out.label, out.toast, out.status) == (None, DAY_LENGTHS, "warn")
+    assert _state(st.onepager_prior) == (4, False, False)
+    assert _call(live, "slack", page="compare", show="on")["label"] == "Driving slack shown"
+    assert _call(live, "slack", page="compare", show="off", change="off")["label"] == (
+        "Driving slack hidden"
+    )
+    # the same pair on ONE day length: the change is a number, and may be shown
+    _drop(live, "April.xml", CURRENT_XML, "current")
+    assert _call(live, "slack", page="compare", change="on")["label"] == "Change from PRIOR shown"
+
+
+@pytest.mark.parametrize("kind", ["unknown", "summary", "undated", "inactive"])
+def test_a_target_no_file_holds_is_set_and_the_toast_says_why_nothing_shows(
+    live: Live, kind: str
+) -> None:
+    """A5 (G13): a target no file holds, a summary, an undated or an inactive task is still SET
+    — one step, the label unchanged — and the toast says why nothing shows, each refusing side's
+    sentence after "Driving-slack target set", ``warn`` when both sides refuse; it names no task
+    (Law 1: the sentinel names are nowhere in the answer). Red before: the toast said only that
+    the target was set."""
+    target = {"unknown": 999, "summary": 0, "undated": 7, "inactive": 8}[kind]
+    _pair(live, _odd(PRIOR_XML), _odd(CURRENT_XML))
+    for slot in ("prior", "current"):
+        _call(live, "mapping", page="compare", slot=slot, **MAP)
+    got = _call(live, "target", page="compare", target=str(target))
+    assert got["label"] == f"Driving-slack target: Unique ID {target}"
+    why = [WHY[kind].format(t=target, side=side) for side in ("PRIOR", "CURRENT")]
+    assert got["toast"] == {
+        "text": f"Driving-slack target set: Unique ID {target}. {why[0]} {why[1]}",
+        "status": "warn",
+    }
+    said = json.dumps([got["label"], got["toast"], got["history"]])
+    assert not [w for w in (UNDATED_NAME, DORMANT_NAME, TITLE, LEFT_NAME) if w in said]
+    for doc in (live.state.onepager_prior, live.state.onepager_current):
+        assert doc is not None and doc.slack is not None and doc.slack.refusal == kind
+
+
+def test_the_fields_sentence_says_selected(live: Live) -> None:
+    """A9: the fields' toast counts the tasks SELECTED — the card's word — not "drawn": the slide
+    may still leave some off. Red before: "4 tasks drawn"."""
+    _drop(live, "plan.xml", PRIOR_XML)
+    got = _call(live, "mapping", page="timeline", **MAP)
+    assert got["toast"]["text"] == (
+        "Fields chosen for the schedule: 4 tasks selected, 2 flagged tasks left out."
+    )
+    _pair(live)
+    got = _call(live, "mapping", page="compare", slot="current", lane=PHASE, include=FLAG)
+    assert got["toast"]["text"] == (
+        "Fields chosen for the CURRENT schedule: 6 tasks selected, 1 flagged task left out."
+    )
+
+
+#: A10's kinds: what one body changes, from MAP + Phase as extras, and the label it is logged
+#: under (Compare's CURRENT; the Timeline's is the same without "CURRENT: ", capitalised).
+_KINDS = {
+    "lane": ({"lane": AREA}, "swimlane field chosen"),
+    "include": ({"include": WIDER}, "include flag chosen"),
+    "add": ({"add": AREA}, "a field added"),
+    "remove": ({"remove": PHASE}, "a field removed"),
+}
+
+
+@pytest.mark.parametrize("kind", list(_KINDS))
+def test_the_log_names_the_kind_of_a_single_field_change_and_never_a_label(
+    live: Live, kind: str
+) -> None:
+    """A10: a body that changes exactly ONE part of the mapping is logged by its KIND — on
+    Compare "<SLOT>: …", on the Timeline the same capitalised — and never by a field's label,
+    alias or key (Law 1). The whole list of extras sent with one more is "a field added" too.
+    Red before: every change was "… fields changed"."""
+    body, said = _KINDS[kind]
+    _drop(live, "plan.xml", PRIOR_XML)
+    _call(live, "mapping", page="timeline", **MAP, extra1=PHASE)
+    _pair(live)
+    _call(live, "mapping", page="compare", slot="current", **MAP, extra1=PHASE)
+    for page, label in (("compare", f"CURRENT: {said}"), ("timeline", said[:1].upper() + said[1:])):
+        got = _call(live, "mapping", page=page, slot="current", **body)
+        assert got["label"] == label and got["history"][0] == label, (page, got.get("toast"))
+        shown = json.dumps([got["label"], got["history"]])
+        assert not [w for w in (ALIAS, "Phase", "Area", "Wider", "Text", "ext:") if w in shown]
+    if kind == "add":  # the whole list of extras, one more than before
+        out = _do(live.state, "mapping", page="compare", slot="current", extra1=PHASE, extra2=AREA)
+        assert out.label is None  # Area is there already: no change, no step
+        out = _do(live.state, "mapping", page="compare", slot="current", extra1=AREA)
+        assert out.label == "CURRENT: a field removed"
+        out = _do(live.state, "mapping", page="compare", slot="current", extra1=AREA, extra2=WIDER)
+        assert out.label == "CURRENT: a field added"
+
+
+def test_a_body_that_changes_several_parts_keeps_the_fields_changed_label(live: Live) -> None:
+    """A10: a body that changes more than one part — the swimlane and the flag, two extras — or
+    one that chooses no field — a swimlane cleared, the extras re-ordered — keeps "<SLOT> schedule
+    fields changed" / "Schedule fields changed". A HOLD: green before (every change had this
+    label) but for the swimlane chosen again. The last two bodies add — then remove — ONE extra
+    field AND re-order the ones kept: two parts, so not "a field added" / "a field removed"
+    (the re-order is a part of its own: AV-2, red when ``_kind`` does not see it)."""
+    _pair(live)
+    _call(live, "mapping", page="compare", slot="current", **MAP)
+    for body in (
+        {"lane": PHASE, "include": WIDER},
+        {"extra1": AREA, "extra2": WIDER},
+        {"extra1": WIDER, "extra2": AREA},
+        {"lane": ""},
+        {"lane": LANE},
+        {"extra1": AREA, "extra2": WIDER, "extra3": PHASE},  # (WIDER, AREA) + PHASE, re-ordered
+        {"extra1": PHASE, "extra2": AREA},  # WIDER removed, AREA and PHASE re-ordered
+    ):
+        got = _call(live, "mapping", page="compare", slot="current", **body)
+        if body == {"lane": LANE}:
+            assert got["label"] == "CURRENT: swimlane field chosen"
+            continue
+        assert got["label"] == "CURRENT schedule fields changed", body
+    _drop(live, "plan.xml", PRIOR_XML)
+    out = _do(live.state, "mapping", page="timeline", **MAP, extra1=PHASE)
+    assert out.label == "Schedule fields changed"
+
+
+def _cleared(live: Live, page: str) -> tuple[str | None, str | None]:
+    """The clear through ``/api`` — its label — then undone, and the same clear through
+    ``perform`` — the page's sentence, read before a page view takes it (it is said once)."""
+    label = _call(live, "clear", page=page)["label"]
+    _call(live, "undo", page=page)
+    st = live.state
+    out = _do(st, "clear", page=page)
+    assert out.label == label
+    return label, st.onepager_compare_msg if page == "compare" else st.onepager_msg
+
+
+@pytest.mark.parametrize(
+    "case", ["timeline", "one-slot", "both-schedules", "mixed", "both-lists", "one-list"]
+)
+def test_clearing_a_schedule_says_schedule_and_an_excel_list_keeps_its_words(
+    live: Live, case: str
+) -> None:
+    """V3 (the lead's ruling on B11): a schedule is not "a list". Clearing a slot that holds a
+    schedule is "Schedule cleared"; Compare's clear says "Both schedules cleared" when both
+    slots hold schedules and "Both slots cleared" when a schedule is beside an Excel list or an
+    empty slot — the label and the page's sentence alike. An Excel list keeps its words, byte for
+    byte: "List cleared", "Both lists cleared" (a HOLD: green before)."""
+    st = live.state
+    if case == "timeline":
+        _drop(live, "plan.xml", PRIOR_XML)
+        assert _cleared(live, "timeline") == ("Schedule cleared", "Schedule cleared.")
+        assert st.onepager is None
+        return
+    if case == "both-lists":
+        for side in ("prior", "current"):
+            upload(live.port, "/onepager-compare/upload", ROWS, f"{side}.xlsx", slot=side)
+        upload(live.port, "/onepager/upload", ROWS, "list.xlsx")
+        assert _cleared(live, "compare") == ("Both lists cleared", "Both lists cleared.")
+        assert _cleared(live, "timeline") == ("List cleared", "List cleared.")
+        return
+    if case == "one-list":
+        # the lead's ruling on AV-3: an Excel list beside an EMPTY slot keeps its words too —
+        # no schedule is on the page, so nothing of an Excel list's world moves (a HOLD)
+        upload(live.port, "/onepager-compare/upload", ROWS, "prior.xlsx", slot="prior")
+        assert _cleared(live, "compare") == ("Both lists cleared", "Both lists cleared.")
+        return
+    if case == "one-slot":
+        _drop(live, "April.xml", CURRENT_XML, "current")
+        want = "Both slots cleared"
+    elif case == "both-schedules":
+        _pair(live)
+        want = "Both schedules cleared"
+    else:
+        upload(live.port, "/onepager-compare/upload", ROWS, "March.xlsx", slot="prior")
+        _drop(live, "April.xml", CURRENT_XML, "current")
+        want = "Both slots cleared"
+    assert _cleared(live, "compare") == (want, f"{want}.")
+    assert st.onepager_prior is None and st.onepager_current is None
+    assert _log(live)[-1] == want

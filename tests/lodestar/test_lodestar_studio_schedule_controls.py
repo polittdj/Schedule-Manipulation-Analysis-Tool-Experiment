@@ -670,7 +670,8 @@ def test_an_extra_field_is_added_and_removed_by_its_own_form_and_keeps_the_other
     assert doc is not None and doc.mapping == ls.FieldMapping(
         LANE, FLAG, ("std:Actual Start", PHASE)
     )
-    assert live.log()[-4:] == ["Schedule fields changed"] * 4
+    # each body changed ONE part: the log names its kind, never the field (A10)
+    assert live.log()[-4:] == ["A field added"] * 3 + ["A field removed"]
     live.press("/undo", {"next": "/onepager"})
     doc = live.state.onepager
     assert doc is not None and doc.mapping is not None and len(doc.mapping.extras) == 3
@@ -1157,7 +1158,7 @@ def test_a_form_and_its_api_twin_do_the_same(live: Live) -> None:
     assert by_form[2] == [
         "PRIOR schedule fields changed",
         "CURRENT schedule fields changed",
-        "CURRENT schedule fields changed",
+        "CURRENT: a field added",
         "Driving-slack target: Unique ID 4",
         "Change from PRIOR shown",
     ]

@@ -802,7 +802,7 @@ def test_each_selected_field_is_a_prior_and_current_pair_matched_by_key() -> Non
     assert {str(r[-3]): r[-2:] for r in timeline.rows} == {
         u: (f"P{u}", f"S{u}") for u in ("1", "2", "3", "4")
     }
-    _caption, head, rows = _timeline_drawer(c)["Parsed rows"]
+    _caption, head, rows = _timeline_drawer(c)["Selected tasks"]
     assert tuple(head[-2:]) == (SAME_LABEL, SAME_LABEL)
     assert {r[1]: tuple(r[-2:]) for r in rows} == {
         u: (f"P{u}", f"S{u}") for u in ("1", "2", "3", "4")
@@ -879,7 +879,7 @@ def test_the_extras_keep_the_current_slots_selection_order_not_the_key_order() -
     assert timeline.headers[-3:] == ("Unique ID", *ONE)
     tail = {str(r[-3]): tuple(r[-2:]) for r in timeline.rows}
     assert {u: tail[u] for u in BOTH} == one
-    _caption, head, rows = _timeline_drawer(c)["Parsed rows"]
+    _caption, head, rows = _timeline_drawer(c)["Selected tasks"]
     assert tuple(head[-2:]) == ONE
     drawn = {r[head.index("Unique ID")]: tuple(r[-2:]) for r in rows}
     assert {u: drawn[u] for u in BOTH} == one
@@ -934,7 +934,7 @@ def test_a_field_a_task_stores_no_value_for_is_an_em_dash_in_the_drawers() -> No
     fixtures above stores every field, so they cannot tell), and under each of its two sites
     alone."""
     p, c = _extras_pair()
-    _caption, head, rows = _timeline_drawer(c)["Parsed rows"]
+    _caption, head, rows = _timeline_drawer(c)["Selected tasks"]
     drawn = _drawn_by_uid(head, rows)
     assert {u: tuple(v[h] for h in ONE) for u, v in drawn.items()} == {
         u: (f"S{u}", f"P{u}") for u in BOTH
@@ -962,7 +962,7 @@ def test_a_schedules_tables_carry_no_row_column_and_an_excel_lists_keep_theirs()
     excel = _excel(EXCEL_ROWS)
     assert _first(op.onepager_tableset(sched)).headers == _without(TIMELINE, "Source row")
     assert _first(op.onepager_tableset(excel)).headers == TIMELINE
-    _c, head, _r = _timeline_drawer(sched)["Parsed rows"]
+    _c, head, _r = _timeline_drawer(sched)["Selected tasks"]
     assert tuple(head) == _without(DRAWER_TIMELINE, "Row")
     _c, head, _r = _timeline_drawer(excel)["Parsed rows"]
     assert tuple(head) == DRAWER_TIMELINE
@@ -996,7 +996,7 @@ def test_a_complete_column_answers_from_the_percent() -> None:
     and under a mutant that reads the Compare rows' ``complete`` instead of the percent."""
     current = _doc(_chain(3))  # 1 at 100 %, 2 at 50 %, 3 at 0 %, 4 stores none (0 %)
     assert [it.percent for it in current.items] == [100.0, 50.0, 0.0, 0.0]
-    _c, head, rows = _timeline_drawer(current)["Parsed rows"]
+    _c, head, rows = _timeline_drawer(current)["Selected tasks"]
     assert {r[1]: r[head.index("Complete")] for r in rows} == {
         "1": "yes",
         "2": "no",

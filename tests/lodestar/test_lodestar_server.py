@@ -623,6 +623,17 @@ def _hardening_matrix(live: Live) -> dict[str, tuple[int, Reply]]:
         ),
         "nothing to export": (422, request(port, "GET", "/export/pptx/onepager")),
         "unexpected error": (500, request(port, "GET", "/boom")),
+        # a schedule's four form routes (LODESTAR 2.5, stage C) answer by redirect, as every
+        # form route does — and a redirect after a change is no more cacheable than the page
+        **{
+            f"form {route}": (303, form(port, route, {}))
+            for route in (
+                "/onepager/mapping",
+                "/onepager-compare/mapping",
+                "/onepager-compare/target",
+                "/onepager-compare/slack",
+            )
+        },
     }
 
 
@@ -634,6 +645,14 @@ def test_every_response_carries_the_security_headers(
     static files (``no-cache``); and every refusal closes its connection."""
     monkeypatch.setattr(_H, "_get", _raise_on("/boom", RuntimeError("boom")))
     matrix = _hardening_matrix(live)
+    # every answer whose Cache-Control is wrong, named together (not only the first)
+    stale = [
+        label
+        for label, (_status, reply) in matrix.items()
+        if reply.headers.get("cache-control")
+        != ("no-cache" if label in ("static", "font") else "no-store")
+    ]
+    assert stale == []
     for label, (status, reply) in matrix.items():
         assert reply.status == status, (label, reply.status, reply.body[:120])
         assert _security_problems(reply) == [], label
@@ -901,6 +920,239 @@ def test_cross_site_quit_is_refused_and_the_server_keeps_running(live: Live) -> 
     assert refused.status == 403
     assert request(live.port, "GET", "/onepager").status == 200
     assert live.thread.is_alive()
+
+
+# ── a GET from another origin (R-L1 (4); attacks SKC1-04, SK8L-01) ───────────────────────────
+# A page of another origin cannot READ LODESTAR's answer (no CORS header is ever sent), but on
+# 89e70076 its GET was still ANSWERED — and an answer that renders the session TAKES the one-shot
+# sentence a refusal left for the analyst (``/api/state`` and the pages both consume it). So a GET
+# or HEAD whose ``Sec-Fetch-Site`` is ``cross-site`` or ``same-site`` is answered only as a
+# top-level navigation to a document of a PAGE path; every other one is refused as a cross-site
+# POST is. The sentence used here is a refused date window — a one-shot sentence that needs no
+# schedule (its page's message, consumed by the next render of that page).
+
+#: The one-shot sentence a refused date window leaves on the Compare page.
+_ONE_SHOT = "Date window not applied"
+#: A browser's top-level navigation to a document (a link followed, ``window.open``, a
+#: ``location`` change) from a page of another site.
+_NAVIGATE = [("Sec-Fetch-Mode", "navigate"), ("Sec-Fetch-Dest", "document")]
+
+
+def _leave_the_sentence(live: Live) -> None:
+    """A refused date window on the Compare page: the one-shot sentence waits for the analyst."""
+    window = {"start": "2027-05-01", "end": "2027-01-01", "action": "apply"}
+    assert form(live.port, "/onepager-compare/window", window).status == 303
+    assert (live.state.onepager_compare_msg or "").startswith(_ONE_SHOT)
+
+
+def _refused_as_cross_site(reply: Reply) -> bool:
+    return (
+        reply.status == 403
+        and json.loads(reply.body) == {"error": "cross-site request refused"}
+        and reply.headers.get("cache-control") == "no-store"
+        and "content-disposition" not in reply.headers
+    )
+
+
+#: ``id -> (the fetch headers a browser sends, the path)``: what a page of another origin can
+#: make a browser ask for — an image, a ``fetch``, an iframe (a PAGE path: a document, but not a
+#: top-level one), and a navigation to the state route.
+_FOREIGN_GETS = {
+    "cross-site-image": (
+        [
+            ("Sec-Fetch-Site", "cross-site"),
+            ("Sec-Fetch-Mode", "no-cors"),
+            ("Sec-Fetch-Dest", "image"),
+        ],
+        "/api/state?page=compare",
+    ),
+    "same-site-image": (
+        [
+            ("Sec-Fetch-Site", "same-site"),
+            ("Sec-Fetch-Mode", "no-cors"),
+            ("Sec-Fetch-Dest", "image"),
+        ],
+        "/api/state?page=compare",
+    ),
+    "cross-site-fetch": (
+        [("Sec-Fetch-Site", "cross-site"), ("Sec-Fetch-Mode", "cors"), ("Sec-Fetch-Dest", "empty")],
+        "/api/state?page=compare",
+    ),
+    "same-site-iframe": (
+        [
+            ("Sec-Fetch-Site", "same-site"),
+            ("Sec-Fetch-Mode", "navigate"),
+            ("Sec-Fetch-Dest", "iframe"),
+        ],
+        "/onepager-compare",
+    ),
+    "cross-site-navigate-api-state": (
+        [("Sec-Fetch-Site", "cross-site"), *_NAVIGATE],
+        "/api/state?page=compare",
+    ),
+    "same-site-navigate-api-state": (
+        [("Sec-Fetch-Site", "same-site"), *_NAVIGATE],
+        "/api/state?page=compare",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(_FOREIGN_GETS))
+def test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence(
+    live: Live, case: str
+) -> None:
+    """LAW 1 (R-L1 (4)): a form refusal leaves its sentence; a GET a page of another origin makes
+    the browser send is refused (403, as a cross-site POST is) — so it never takes the sentence,
+    and the analyst's next page still shows it."""
+    _leave_the_sentence(live)
+    headers, path = _FOREIGN_GETS[case]
+    got = request(live.port, "GET", path, headers=headers)
+    assert _refused_as_cross_site(got), (got.status, got.body[:200])
+    assert _ONE_SHOT not in got.text
+    assert _ONE_SHOT in request(live.port, "GET", "/onepager-compare").text
+
+
+def test_a_static_file_asked_from_another_origin_is_refused(live: Live) -> None:
+    """A script, a stylesheet, a font and the icon, asked for by a page of another origin (or of
+    another port of this machine — ``same-site``): refused, so no foreign page can even tell that
+    LODESTAR runs here by loading one of its files; HEAD alike."""
+    asked = {
+        ("GET", "/static/lodestar_studio.js", "cross-site", "script"),
+        ("GET", "/static/lodestar_studio.css", "same-site", "style"),
+        ("HEAD", "/static/fonts/space-grotesk-latin-700-normal.woff2", "cross-site", "font"),
+        ("GET", "/favicon.ico", "same-site", "image"),
+    }
+    for method, path, site, dest in sorted(asked):
+        headers = [
+            ("Sec-Fetch-Site", site),
+            ("Sec-Fetch-Mode", "no-cors"),
+            ("Sec-Fetch-Dest", dest),
+        ]
+        got = request(live.port, method, path, headers=headers)
+        assert got.status == 403, (method, path, got.status)
+        assert got.headers.get("content-type", "").startswith("application/json"), path
+    # the page's own requests are same-origin, and are served
+    own = [("Sec-Fetch-Site", "same-origin"), ("Sec-Fetch-Mode", "no-cors")]
+    assert request(live.port, "GET", "/static/lodestar_studio.js", headers=own).status == 200
+
+
+#: ``id -> path``: what a navigation from another origin may target that is NOT a page — the
+#: state, the exports (a download would start), a static file, the icon (attack SK8L-01).
+_NOT_A_PAGE = {
+    "api-state": "/api/state?page=compare",
+    "export-xlsx": "/export/xlsx/onepager-compare",
+    "export-pdf": "/export/pdf/onepager-compare",
+    "export-pptx": "/export/pptx/onepager",
+    "static": "/static/lodestar_studio.js",
+    "favicon": "/favicon.ico",
+}
+
+
+@pytest.mark.parametrize("case", list(_NOT_A_PAGE))
+def test_a_navigation_from_another_origin_to_anything_but_a_page_is_refused(
+    live: Live, case: str
+) -> None:
+    """``window.open('/api/state')`` or a ``location`` change to an export is a top-level
+    navigation to a document too (attack SK8L-01): the navigation exemption is for a PAGE path
+    only — anything else is refused, and no download starts."""
+    _load_both(live)
+    path = _NOT_A_PAGE[case]
+    assert request(live.port, "GET", path).status == 200, path  # served to the analyst
+    for site in ("cross-site", "same-site"):
+        got = request(live.port, "GET", path, headers=[("Sec-Fetch-Site", site), *_NAVIGATE])
+        assert _refused_as_cross_site(got), (site, path, got.status, got.body[:120])
+
+
+def test_a_navigation_from_another_origin_to_a_page_shows_the_sentence_there(live: Live) -> None:
+    """A NAMED LIMIT (SK8L-01; the lead's ruling L-j): a link from another site to a PAGE is
+    answered — so the page it opens shows (and so consumes) the one-shot sentence, in the window
+    that navigation opened, in front of the analyst. Nothing is readable by the other origin
+    (no CORS header; ``frame-ancestors 'none'``); the analyst may miss one sentence there."""
+    _leave_the_sentence(live)
+    got = request(
+        live.port,
+        "GET",
+        "/onepager-compare",
+        headers=[("Sec-Fetch-Site", "cross-site"), *_NAVIGATE],
+    )
+    assert got.status == 200
+    assert _ONE_SHOT in got.text
+    assert "access-control-allow-origin" not in got.headers
+    assert _ONE_SHOT not in request(live.port, "GET", "/onepager-compare").text
+
+
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_a_link_from_another_page_still_opens_lodestar(live: Live, site: str) -> None:
+    """A link to LODESTAR from another page (a bookmark page, a document's link, another port of
+    this machine) still opens each page — the root's redirect, the launch screen and both
+    studios; and the page it opens asks for its own files same-origin, which are served."""
+    headers = [("Sec-Fetch-Site", site), *_NAVIGATE]
+    assert {
+        path: request(live.port, "GET", path, headers=headers).status
+        for path in ("/", "/launch", "/onepager", "/onepager-compare")
+    } == {"/": 303, "/launch": 200, "/onepager": 200, "/onepager-compare": 200}
+    assert request(live.port, "HEAD", "/onepager", headers=headers).status == 200
+
+
+def test_a_get_with_no_fetch_metadata_is_answered_as_before(live: Live) -> None:
+    """A NAMED LIMIT (R-L1 (4)): a request with NO ``Sec-Fetch-Site`` — an old browser, or a client
+    that is no browser at all (a program on this machine) — is answered as before, and it DOES
+    take the one-shot sentence: the gate cannot tell it from the analyst's own tools. A program
+    already running on the analyst's machine is outside what a browser gate can stop."""
+    _leave_the_sentence(live)
+    got = request(live.port, "GET", "/api/state?page=compare")
+    assert got.status == 200
+    assert _ONE_SHOT in got.text
+    assert _ONE_SHOT not in request(live.port, "GET", "/onepager-compare").text
+
+
+# ── a JSON body that names a field twice (attack SKC1-08) ────────────────────────────────────
+# Consistency, not a browser defence (attack SK8L-04): no browser page can send it (a cross-site
+# JSON POST is 403, its preflight 405, and the studio's script builds an object). It holds the
+# two doors to ONE rule against a client that sends no fetch headers (R-L1 (1)): the form door
+# keeps the FIRST of a repeated field, the JSON door kept the LAST — ``{"show":"off","show":"on"}``
+# turned the switch ON. Now the JSON door refuses a repeated key by name, before the lock.
+
+#: ``id -> (action, the raw JSON body)``: each names one field twice, the second value the one a
+#: last-wins reader would act on.
+_TWICE = {
+    "title": ("title", b'{"page": "timeline", "title": "First", "title": "Second"}'),
+    "show": ("slack", b'{"page": "compare", "show": "off", "show": "on"}'),
+    "target": ("target", b'{"page": "compare", "target": "4", "target": "5"}'),
+    "preview": ("preview", b'{"page": "timeline", "today": "2027-01-01", "today": "2027-02-01"}'),
+}
+
+
+def _session(live: Live) -> tuple[object, ...]:
+    """What a studio call could change: every field of the session but its lock, its layout cache
+    and its log — and the log's labels, undo and redo both."""
+    st = live.state
+    kept = tuple(
+        getattr(st, f)
+        for f in st.__dataclass_fields__
+        if f not in ("lock", "history", "onepager_cache")
+    )
+    return (*kept, [s.label for s in st.history.past], [s.label for s in st.history.future])
+
+
+@pytest.mark.parametrize("case", list(_TWICE))
+def test_a_studio_call_that_names_a_field_twice_is_refused(live: Live, case: str) -> None:
+    """A studio call whose JSON names a field twice is refused BY NAME (400, "a request field is
+    repeated") before the lock is taken: the session and its log are exactly as they were — a
+    preview call included (it changes nothing anyway, and is held to the same rule)."""
+    import test_lodestar_studio_schedule_controls as controls
+
+    controls._mapped_pair(controls.Live(live.server, live.state, live.thread))
+    assert form(live.port, "/onepager-compare/target", {"target": "4"}).status == 303
+    before = _session(live)
+    action, body = _TWICE[case]
+    got = _api_raw(live.port, action, body)
+    assert (got.status, json.loads(got.body)) == (400, {"error": "a request field is repeated"})
+    assert got.headers.get("cache-control") == "no-store"
+    assert _session(live) == before
+    # the same call with the field named once is answered (the refusal is the repeat, nothing else)
+    once = json.dumps(dict(json.loads(body.decode()))).encode()
+    assert _api_raw(live.port, action, once).status == 200
 
 
 def _ambiguous_post(live: Live) -> Reply:
@@ -2589,3 +2841,103 @@ def test_a_schedule_whose_slot_changed_while_its_body_arrived_is_refused_never_c
         assert said["toast"] == {"text": read, "status": "pass"}
         prior = live.state.onepager_prior
         assert prior is not None and prior.derived == "schedule"
+
+
+# ── the Windows bind (R-L1 (6); attacks SK8L-02, SK8L-03, SK8A-03) ───────────────────────────
+# ``http.server.HTTPServer`` sets ``allow_reuse_address``, and ``socketserver.TCPServer`` then
+# sets ``SO_REUSEADDR`` before the bind. On Linux that only lets a port in TIME_WAIT be bound again;
+# on Windows it lets a SECOND socket bind the very port a live LODESTAR listens on — another
+# account's too (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE"). LODESTAR's options
+# before the bind come from ONE pure function of the OS name, read at bind time.
+
+#: The option as the server names it: Windows' constant, or the server's stand-in where this
+#: Python has none (Winsock defines ``SO_EXCLUSIVEADDRUSE`` as ``(int)(~SO_REUSEADDR)``; the
+#: stand-in's NUMBER on this platform is not Winsock's, and it is recorded, never applied).
+_EXCLUSIVE = getattr(socket, "SO_EXCLUSIVEADDRUSE", ~socket.SO_REUSEADDR)
+
+
+def test_lodestar_does_not_share_its_port_where_a_second_bind_would_succeed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On ``nt`` the options before the bind hold NO ``SO_REUSEADDR`` and hold
+    ``SO_EXCLUSIVEADDRUSE`` 1 ("All server applications must set SO_EXCLUSIVEADDRUSE"); on
+    ``posix`` they are ``SO_REUSEADDR`` 1 alone (today's behaviour). And a LodestarServer served
+    with ``os.name`` read as ``nt`` binds a socket whose ``SO_REUSEADDR`` reads 0 — Windows' own
+    option recorded, not applied, where this platform has no such option (SK8A-03: a check of the
+    class attribute alone would pass a server that still set the option)."""
+    options = server_mod._bind_options
+    assert options("posix") == ((socket.SOL_SOCKET, socket.SO_REUSEADDR, 1),)
+    nt = options("nt")
+    assert [opt for _level, opt, _value in nt if opt == socket.SO_REUSEADDR] == []
+    assert (socket.SOL_SOCKET, _EXCLUSIVE, 1) in nt
+    set_on: list[tuple[int, int, int]] = []
+    real = socket.socket.setsockopt
+
+    def recording(sock: socket.socket, level: int, option: int, value: object) -> None:
+        set_on.append((level, option, value))  # type: ignore[arg-type]
+        if option == _EXCLUSIVE and not hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            return  # Windows' option: this platform's kernel has no such thing
+        real(sock, level, option, value)  # type: ignore[call-overload]
+
+    assets = server_mod.load_assets()  # read before ``os.name`` lies: pathlib reads it too
+    monkeypatch.setattr(server_mod, "load_assets", lambda: assets)
+    monkeypatch.setattr(socket.socket, "setsockopt", recording)
+    with monkeypatch.context() as during:
+        during.setattr(server_mod.os, "name", "nt")  # only while the server is made and bound
+        srv = serve(0)
+    try:
+        assert srv.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR) == 0
+        assert (socket.SOL_SOCKET, _EXCLUSIVE, 1) in set_on
+        assert [opt for _l, opt, _v in set_on if opt == socket.SO_REUSEADDR] == []
+    finally:
+        srv.server_close()
+
+
+def test_a_quit_lodestar_gets_its_port_back_at_once_on_posix() -> None:
+    """The POSIX half of the bind (DV-1): ``SO_REUSEADDR`` 1 is KEPT there, so a LODESTAR quit and
+    started again at once binds the same port while the connection it closed sits in TIME_WAIT
+    (without it the bind fails with "address in use" and ``__main__`` opens on another port). The
+    server closes first (HTTP/1.0: it ends the connection), so the TIME_WAIT is its own, every run.
+    A server that set no option on POSIX (verifier's mutant M8) fails both reads here. On Windows
+    the served socket's ``SO_REUSEADDR`` must read 0 instead — that platform's rule, whose cost is
+    exactly this restart (the other test above, and ``test_lodestar_py310.py`` on CI)."""
+    srv = serve(0)
+    port = srv.server_port
+    reuse = srv.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR)
+    if os.name == "nt":
+        srv.server_close()
+        assert reuse == 0
+        return
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    try:
+        assert reuse == 1
+        hello = f"GET /launch HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\r\n".encode()
+        answer = raw_exchange(port, hello, timeout=10)
+        assert answer is not None and answer.startswith(b"HTTP/1.0 200")
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(5)
+    again = serve(port)  # OSError 98 ("address in use") without SO_REUSEADDR
+    try:
+        assert again.server_port == port
+    finally:
+        again.server_close()
+
+
+def test_a_second_lodestar_on_a_served_port_is_refused_here() -> None:
+    """A LINUX CONTROL, NOT PROOF (SK8L-03 / SK8A-03): on Linux a second bind on a port a socket
+    LISTENS on is refused whether ``SO_REUSEADDR`` is set or not — measured green on 89e70076
+    ("E6 second bind on Linux (flag ON, unchanged tree) -> OSError: 98", and with the flag off
+    alike), so this passes before the fix and under every mutant; it is never counted as a red.
+    It pins that the change keeps Linux as it was: a second LODESTAR on a served port fails to bind
+    (and ``__main__`` then serves on a free port). The proof on Windows is
+    ``tests/lodestar/test_lodestar_py310.py``'s run on CI's windows-latest job."""
+    first = serve(0)
+    try:
+        with pytest.raises(OSError):
+            second = serve(first.server_port)
+            second.server_close()
+    finally:
+        first.server_close()

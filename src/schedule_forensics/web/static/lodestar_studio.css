@@ -210,6 +210,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 
 .ls-data{border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:auto;max-height:360px}
 .ls-data[hidden]{display:none}
+/* with scripting off the drawer's button cannot open it: its tables are shown */
+.no-js #lsData[hidden]{display:block!important}
 .ls-table{width:100%;border-collapse:collapse;font-size:12px}
 .ls-table caption{text-align:left;padding:10px 12px;font:600 10px var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
 .ls-table th{text-align:left;padding:6px 12px;color:var(--text-muted);font:600 10px var(--font-sans);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}

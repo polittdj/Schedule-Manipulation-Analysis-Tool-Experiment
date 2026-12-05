@@ -32,11 +32,12 @@ import datetime as dt
 import html
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any
 
 from schedule_forensics.reports.onepager import (
+    EXCEL_WORDS,
     FROM_SCHEDULE,
     Layout,
     OnePagerDoc,
@@ -258,18 +259,37 @@ def _consume(
     return banner, links
 
 
+#: What a window leaves off besides the slide and the PowerPoint, said of SCHEDULES (a schedule
+#: is no list: what the window leaves off is its tasks, in the Excel EXPORT) — beside Polaris²'s
+#: ``onepager.WINDOW_LEAVES_OFF``, which an Excel list and a mixed pair keep byte for byte.
+_SCHEDULE_LEAVES_OFF = {
+    False: "▦ DATA and the Excel export:",
+    True: (
+        "the compared tasks of ▦ DATA and the Excel export — the change log keeps every one "
+        "that changed:"
+    ),
+}
+
+
 def window_head(
-    window: tuple[dt.date, dt.date], shown: int, total: int, omitted: int, log: bool = False
+    window: tuple[dt.date, dt.date],
+    shown: int,
+    total: int,
+    omitted: int,
+    log: bool = False,
+    said: Words = EXCEL_WORDS,
 ) -> str:
     """The date window, stated — how many items it shows, and that the ones left off are named.
     ``log`` (Compare): the DATA drawer's change log is not narrowed by the window, so the
-    sentence does not say the items are left off ▦ DATA (``onepager.WINDOW_LEAVES_OFF``)."""
+    sentence does not say the items are left off ▦ DATA (``onepager.WINDOW_LEAVES_OFF``).
+    ``said``: the words of the document(s) on the page — a schedule's (or a pair of them) speak
+    of tasks and the Excel export."""
+    leaves = _SCHEDULE_LEAVES_OFF if said.schedule else WINDOW_LEAVES_OFF
     return (
         f"Date window {window[0].isoformat()} to {window[1].isoformat()}: showing {shown} of "
         f"{total} item(s)"
         + (
-            f"; {omitted} wholly outside it are left off the slide, the PowerPoint, "
-            f"{WINDOW_LEAVES_OFF[log]}"
+            f"; {omitted} wholly outside it are left off the slide, the PowerPoint, {leaves[log]}"
             if omitted
             else " — none lies wholly outside it."
         )
@@ -337,6 +357,15 @@ def _left_off_notices(lay: Layout | CompareLayout) -> tuple[list[Notice], tuple[
     return [Notice("left-off", "warn", f"Rows left off the slide — {len(gone)}", lead, gone)], rest
 
 
+def _left_off_titled(found: list[Notice], said: Words) -> list[Notice]:
+    """The left-off notice (:func:`_left_off_notices`) in the words of the slide's document(s):
+    a schedule's slide — or a pair of schedules' — leaves TASKS off (a schedule holds no rows:
+    the lead's ruling on B11's V3); an Excel list's, and a mixed pair's, keep their title."""
+    if not said.schedule:
+        return found
+    return [replace(n, title=f"Tasks left off the slide — {len(n.items)}") for n in found]
+
+
 def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
     """The Timeline page's model — the sentences the v1 page body says, in the same words."""
     doc = st.onepager
@@ -357,7 +386,7 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
                 "window",
                 "info",
                 "Date window",
-                window_head(win, 0, len(doc.items), len(omitted)),
+                window_head(win, 0, len(doc.items), len(omitted), said=words(doc.derived)),
                 tuple(omitted),
             )
         )
@@ -395,7 +424,7 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
     head, sub, prov = timeline_sentences(lay, view, doc, win, today, chosen)
     ms = sum(i.milestone for i in view.items)
     left_off, lay_notes = _left_off_notices(lay)
-    notices += left_off
+    notices += _left_off_titled(left_off, words(doc.derived))
     assumed = (
         lay_notes
         + ((doc.layout_note,) if doc.layout_note else ())
@@ -410,7 +439,9 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
                 "window",
                 "info",
                 "Date window",
-                window_head(win, len(view.items), len(doc.items), len(omitted)),
+                window_head(
+                    win, len(view.items), len(doc.items), len(omitted), said=words(doc.derived)
+                ),
                 tuple(omitted),
             )
         )
@@ -456,7 +487,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
                 "window",
                 "info",
                 "Date window",
-                window_head(win, 0, len(full.rows), len(omitted), log=True),
+                window_head(win, 0, len(full.rows), len(omitted), log=True, said=full.said),
                 tuple(omitted),
             )
         )
@@ -508,7 +539,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
             )
         )
     left_off, lay_notes = _left_off_notices(lay)
-    notices += left_off
+    notices += _left_off_titled(left_off, said)
     # the matching mode, said outright: by Unique ID (and for how many), or by name and why —
     # a WARNING when both lists carry Unique IDs and none of them pairs an item
     level, matching = matching_notice(prior, current, full or cdoc)
@@ -527,7 +558,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
                 "window",
                 "info",
                 "Date window",
-                window_head(win, len(cdoc.rows), len(full.rows), len(omitted), log=True),
+                window_head(win, len(cdoc.rows), len(full.rows), len(omitted), log=True, said=said),
                 tuple(omitted),
             )
         )
@@ -630,7 +661,8 @@ def caveat(n: Notice) -> str:
 
 def toast_html(text: str, status: str, *, closable: bool = True, attrs: str = "") -> str:
     """An A1 Toast — the inline page banner, and the floating confirmations the script raises."""
-    close = icon_button("x", "Dismiss", attrs=" data-ls-dismiss") if closable else ""
+    # the script alone can dismiss: with scripting off the button hides and the notice stays
+    close = icon_button("x", "Dismiss", attrs=" data-ls-dismiss data-ls-jsonly") if closable else ""
     role = "alert" if status in ("warn", "fail") else "status"
     return (
         f'<div class="aismat-toast aismat-toast--{status}" role={role}{attrs}>'
@@ -926,26 +958,42 @@ def _layout_blob(model: PageModel) -> dict[str, Any] | None:
     return layout_json(lay)
 
 
-def _panel(model: PageModel) -> str:
+def _panel(model: PageModel, said: Words = EXCEL_WORDS) -> str:
     """The slide's A1 InstrumentPanel: eyebrow, takeaway, the fixed toolbar (? DATA ⤓ ⛶), the
-    sub-sentence, the provenance chip and the 16:9 slide box the script paints."""
+    sub-sentence, the provenance chip and the 16:9 slide box the script paints. ``said``: the
+    words of the page's document(s) — a schedule's (or a pair of them) toolbar speaks of tasks
+    and tables, never rows."""
     eyebrow = PAGES[model.page][3]
     stem = "onepager-compare" if model.page == "compare" else "onepager"
     has_slide = model.layout is not None
-    tools = (
-        icon_button("circle-help", "How to read this — run the demo", attrs=" data-ls-explain")
-        + icon_button(
-            "grid-3x3",
+    if said.schedule:
+        grid = (
+            "Data grid — the compared tasks and the change log"
+            if model.page == "compare"
+            else "Data grid — the selected tasks"
+        )
+        export = "Export the tables to Excel"
+    else:
+        grid = (
             "Data grid — the compared rows and the change log"
             if model.page == "compare"
-            else "Data grid — the parsed rows",
-            attrs=" data-ls-data aria-pressed=false",
+            else "Data grid — the parsed rows"
+        )
+        export = "Export the rows to Excel"
+    tools = (
+        icon_button(
+            "circle-help",
+            "How to read this — run the demo",
+            attrs=" data-ls-explain data-ls-jsonly",
         )
         + icon_button(
-            "download", "Export the rows to Excel", href=f"/export/xlsx/{stem}", attrs=" download"
+            "grid-3x3",
+            grid,
+            attrs=" data-ls-data data-ls-jsonly aria-pressed=false",
         )
+        + icon_button("download", export, href=f"/export/xlsx/{stem}", attrs=" download")
         + (
-            icon_button("maximize-2", "Full-screen slide", attrs=" data-ls-full")
+            icon_button("maximize-2", "Full-screen slide", attrs=" data-ls-full data-ls-jsonly")
             if has_slide
             else ""
         )
@@ -1034,7 +1082,8 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
     if view is None or not view.items:
         return ""
     ids = bool(view.uid_column)
-    sheet = words(view.derived).row_column
+    said = words(view.derived)
+    sheet = said.row_column
     fields = view.extra_fields
     rows = "".join(
         "<tr>"
@@ -1057,7 +1106,8 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
     )
     return (
         "<div class=ls-data id=lsData hidden><table class=ls-table>"
-        f"<caption>Parsed rows — swimlane, {'Unique ID, ' if ids else ''}item, type, start, "
+        f"<caption>{'Selected tasks' if said.schedule else 'Parsed rows'} — swimlane, "
+        f"{'Unique ID, ' if ids else ''}item, type, start, "
         f"finish, {held}</caption>"
         f"<thead><tr><th>Swimlane</th>{'<th>Unique ID</th>' if ids else ''}<th>Item</th>"
         "<th>Type</th><th>Start</th><th>Finish</th>"
@@ -1179,7 +1229,13 @@ def _compare_rows(cdoc: CompareDoc) -> str:
         )
     )
     more = (
-        ", and each row's Unique ID with the name and swimlane a matched task had in the prior list"
+        (
+            ", and each task's Unique ID with the name and swimlane a matched task had in the "
+            "PRIOR schedule"
+            if cdoc.said.schedule
+            else ", and each row's Unique ID with the name and swimlane a matched task had in "
+            "the prior list"
+        )
         if ids
         else ""
     )
@@ -1446,7 +1502,12 @@ def main_region(st: OnePagerSession, model: PageModel, history: History, today: 
     if model.kind in ("empty", "unusable"):
         parts.append(_empty(model))
     else:
-        parts.append(_panel(model))
+        # the toolbar's words are the page's documents' (a schedule's speak of tasks)
+        doc = st.onepager
+        said = (
+            _pair_words(st) if model.page == "compare" else words(*([doc.derived] if doc else []))
+        )
+        parts.append(_panel(model, said))
         parts.append(_data_drawer(st, model))
     parts.append(_notices(model))
     if model.page == "compare":
@@ -1481,7 +1542,11 @@ def _log(history: History) -> str:
 
 def _layout_pick(sid: str) -> str:
     return select_html(
-        "layout", ((v, label) for v, label in LAYOUT_OPTIONS), value="auto", label="Layout", sid=sid
+        "layout",
+        ((v, label) for v, label in LAYOUT_OPTIONS),
+        value="auto",
+        label="Excel layout",
+        sid=sid,
     )
 
 
@@ -1661,7 +1726,7 @@ def _shape_section(model: PageModel) -> str:
             label="Slide title",
             value=model.title,
             sid="lsTitle",
-            attrs=" maxlength=120 autocomplete=off",
+            attrs=" maxlength=120 autocomplete=off spellcheck=false writingsuggestions=false",
         )
         + button("Apply", variant="secondary", size="sm", kind="submit", attrs=" data-ls-nojs")
         + "</form>"
@@ -1824,7 +1889,7 @@ def _export_section(model: PageModel) -> str:
             variant="ghost",
             size="sm",
             left="printer",
-            attrs=" data-ls-print id=lsPrint",
+            attrs=" data-ls-print data-ls-jsonly id=lsPrint",
         )
         + "<div class=ls-fine>Every export carries the slide — its lists, dates, logic links and "
         "risks — so dropping it on “Restore a slide” brings the slide back. Print makes a page "

@@ -51,6 +51,13 @@ TABS: tuple[tuple[str, str, str, str], ...] = (
     ("/onepager-compare", "compare", "Compare", "git-compare-arrows"),
 )
 #: Head assets: the view switch FIRST (pre-paint, synchronous), then the two style sheets.
+#: R-L1 (5): what a page shows can leave by the BROWSER's own translation, which sends it to a
+#: service of its own. Every page LODESTAR serves opts out where the web has an opt-out:
+#: ``translate="no"`` on ``<html>`` (the standard) and this meta in ``<head>`` (Google's, which
+#: Chrome and Edge read). Whether Edge honours either on a loopback page is UNVERIFIED (no Edge
+#: where this was built).
+NO_TRANSLATE = '<meta name="google" content="notranslate">'
+
 _HEAD = (
     '<link rel=icon href="/static/lodestar.ico">'
     '<script src="/static/lodestar_view.js"></script>'
@@ -230,6 +237,7 @@ def overlays() -> str:
         "<div class=ls-palette-box><div class=ls-palette-q><div class=aismat-inputwrap>"
         f"<span class=aismat-inputwrap__icon>{icon('search', 16)}</span>"
         '<input type=text id=lsPaletteQ class="aismat-input aismat-input--haspre" autocomplete=off '
+        "spellcheck=false writingsuggestions=false "
         'aria-label="Type a command" aria-controls=lsPaletteList '
         'placeholder="Type a command — load, export, data date, link, theme, tour…"></div></div>'
         '<ul class=ls-palette-list id=lsPaletteList role=listbox aria-label="Commands"></ul>'
@@ -276,7 +284,8 @@ def frame(
     page's JSON blocks; ``scripts`` the static scripts loaded at the end of the body."""
     tail = "".join(f'<script src="/static/{s}"></script>' for s in scripts)
     return (
-        '<!doctype html><html lang="en" class=no-js data-theme=dark><head><meta charset=utf-8>'
+        '<!doctype html><html lang="en" translate="no" class=no-js data-theme=dark><head>'
+        f"<meta charset=utf-8>{NO_TRANSLATE}"
         '<meta name=viewport content="width=device-width,initial-scale=1">'
         f"<title>{_e(title)} — {NAME}</title>{_HEAD}</head>"
         f'<body class="ls-app lodestar"{f" data-page={page}" if page else ""}>{sprite()}'
@@ -347,8 +356,8 @@ def stopped_page(unclassified: bool = False, left_behind: tuple[str, ...] = ()) 
         held = f"<p>Not everything it held is gone.</p>{named}\n<p>{restart}</p>"
     else:
         held = f"<p>Everything it held was in memory and is gone. {restart}</p>"
-    return f"""<!doctype html><html lang="en"><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>{NAME} stopped</title>
+    return f"""<!doctype html><html lang="en" translate="no"><head><meta charset=utf-8>
+{NO_TRANSLATE}<meta name=viewport content="width=device-width,initial-scale=1"><title>{NAME} stopped</title>
 <link rel=icon href="data:,"><style>{_STOPPED_STYLE}{bar}</style></head><body>
 <div class="cui-banner {cls} top" data-no-i18n>{_e(text)}</div>
 <p class=ls-credit style="padding:6px 16px">{credit_html()}</p>

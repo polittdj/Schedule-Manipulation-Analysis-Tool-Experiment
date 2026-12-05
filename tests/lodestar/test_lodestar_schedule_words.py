@@ -50,13 +50,15 @@ import zipfile
 import zlib
 from collections import Counter
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, is_dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 import pytest
-from lodestar_probe import multipart, request
+import test_lodestar_studio_schedule_controls as cc
+from lodestar_probe import multipart, request, upload
 
 import schedule_forensics
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
@@ -823,8 +825,13 @@ def _let_go_session(seen: Seen) -> None:
         for n in range(1, 6):
             s.drop(f"plan{n}.xml", _variant(n))
             s.api("mapping", page="timeline", **MAP)
-        for _ in range(8):  # back to the first schedule, its fields chosen: a slide is drawn
+        # back to the first schedule, its fields chosen (a slide is drawn). Undo until it is
+        # there, not a counted number of steps: a schedule that replaces a mapped one KEEPS its
+        # fields (A1), so the mapping calls after the later drops change nothing and log no step
+        for _ in range(12):
             got = s.api("undo", page="timeline")
+            if s.state.onepager is not None and s.state.onepager.source == "plan1.xml":
+                break
         doc = s.state.onepager
         assert doc is not None and doc.source == "plan1.xml", doc
         assert doc.schedule is None and doc.schedule_digest, "the bound let no schedule go"
@@ -1072,7 +1079,8 @@ TABLE: dict[str, str] = {
     "web.lodestar_studio._risk_notices": REGISTER,
     "web.lodestar_studio._left_off_notices": SLIDE_ROWS,
     "web.lodestar_studio.list_to_slide": "plain: the teaching animation's markup",
-    "web.lodestar_studio._panel": SLIDE_ROWS,
+    # P1: it speaks through the words it is handed (a schedule's toolbar: "tasks", "the tables")
+    "web.lodestar_studio._panel": HELPER,
     "web.lodestar_studio._risk_rows": REGISTER,
     "web.lodestar_studio._data_drawer": HELPER,
     "web.lodestar_studio._compare_rows": HELPER,
@@ -2013,3 +2021,300 @@ def test_the_helper_gives_each_kind_of_document_its_own_words() -> None:
     assert lodestar_schedule.not_held(let_go) == (
         "LODESTAR keeps at most 4 schedules in memory at a time, and this one was let go"
     )
+
+
+# --- the studio's own sentences about a schedule (sub-stage P1; B11's verifier V1 (iii), V3) ----
+
+#: A schedule is not "a list" and holds no "rows" (the lead's ruling on B11's V3). ``id -> (what a
+#: SCHEDULE session must say, what it must not, what the same sentence says of EXCEL lists — kept
+#: byte for byte)``. Each a sentence of the studio itself; the shared reports' are not here.
+STUDIO_SENTENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
+    "compare-data-caption": (
+        (
+            ", and each task's Unique ID with the name and swimlane a matched task had in the "
+            "PRIOR schedule",
+        ),
+        ("had in the prior list", "each row's Unique ID"),
+        (
+            ", and each row's Unique ID with the name and swimlane a matched task had in the "
+            "prior list",
+        ),
+    ),
+    "timeline-data-caption": (
+        (
+            "Selected tasks — swimlane, Unique ID, item, type, start, finish, complete (yes at "
+            "100 %)",
+        ),
+        ("Parsed rows",),
+        ("Parsed rows — swimlane, item, type, start, finish, complete, sheet row",),
+    ),
+    "left-off-title": (
+        ("Tasks left off the slide — ",),
+        ("Rows left off the slide",),
+        ("Rows left off the slide — ",),
+    ),
+    "window-notice": (
+        (
+            "left off the slide, the PowerPoint, ▦ DATA and the Excel export:",
+            "left off the slide, the PowerPoint, the compared tasks of ▦ DATA and the Excel "
+            "export — the change log keeps every one that changed:",
+        ),
+        ("▦ DATA and the Excel list", "the compared rows of ▦ DATA"),
+        (
+            "left off the slide, the PowerPoint, ▦ DATA and the Excel list:",
+            "left off the slide, the PowerPoint, the compared rows of ▦ DATA and the Excel list "
+            "— the change log keeps every one that changed:",
+        ),
+    ),
+    # a window that holds no task: both pages say it on a path of their own (P1V-2)
+    "window-empty": (
+        (
+            "left off the slide, the PowerPoint, ▦ DATA and the Excel export:",
+            "left off the slide, the PowerPoint, the compared tasks of ▦ DATA and the Excel "
+            "export — the change log keeps every one that changed:",
+        ),
+        ("▦ DATA and the Excel list", "the compared rows of ▦ DATA"),
+        (
+            "left off the slide, the PowerPoint, ▦ DATA and the Excel list:",
+            "left off the slide, the PowerPoint, the compared rows of ▦ DATA and the Excel list "
+            "— the change log keeps every one that changed:",
+        ),
+    ),
+    "panel-labels": (
+        (
+            'aria-label="Data grid — the selected tasks"',
+            'aria-label="Data grid — the compared tasks and the change log"',
+            'aria-label="Export the tables to Excel"',
+        ),
+        ("Data grid — the parsed rows", "Export the rows", "Data grid — the compared rows"),
+        (
+            'aria-label="Data grid — the parsed rows"',
+            'aria-label="Data grid — the compared rows and the change log"',
+            'aria-label="Export the rows to Excel"',
+        ),
+    ),
+}
+#: An Excel list carrying Unique IDs, PRIOR and CURRENT (typed: the template's six columns).
+_ID_HEAD = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
+_ID_PRIOR = (
+    _ID_HEAD,
+    ("Engineering", "1", "Design", "3/2/2026", "3/2/2026", ""),
+    ("Engineering", "2", "Build", "3/3/2026", "3/3/2026", ""),
+    ("Verification", "4", "Ship", "3/6/2026", "3/6/2026", ""),
+)
+_ID_CURRENT = (
+    _ID_HEAD,
+    ("Engineering", "1", "Design", "3/2/2026", "3/2/2026", ""),
+    ("Engineering", "2", "Build", "3/4/2026", "3/4/2026", ""),
+    ("Verification", "4", "Ship", "3/6/2026", "3/6/2026", ""),
+)
+#: The date window each window case sets on both pages: one that still shows tasks, and one
+#: wholly outside every task (each page then says the sentence on a path of its own).
+_WINDOWS = {
+    "window-notice": ("2026-03-02", "2026-03-03"),
+    "window-empty": ("2030-01-01", "2030-01-02"),
+}
+#: More swimlanes than one slide holds at its smallest size: some are left off it.
+_CROWD = 60
+
+
+def _crowded(xml: bytes) -> bytes:
+    """``xml`` (the C-core file's ``plan()``) with ``_CROWD`` more flagged tasks, each on a
+    swimlane of its own."""
+    more = "".join(
+        cc._task(100 + n, f"Step {n:02d}", cc._on(2 + n % 5), f"Lane {n:02d}")
+        for n in range(_CROWD)
+    )
+    return xml.replace(b"</Tasks>", more.encode() + b"</Tasks>")
+
+
+def _crowded_rows() -> tuple[tuple[object, ...], ...]:
+    return (
+        _ID_HEAD,
+        *(
+            (f"Lane {n:02d}", "", f"Step {n:02d}", "3/2/2026", "3/3/2026", "")
+            for n in range(_CROWD)
+        ),
+    )
+
+
+@contextmanager
+def _served() -> Iterator[cc.Live]:
+    st = LodestarState(onepager_today=None)
+    srv = LodestarServer(0, st, TODAY)
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    try:
+        yield cc.Live(srv, st, thread)
+    finally:
+        socketserver.BaseServer.shutdown(srv)
+        srv.server_close()
+        thread.join(timeout=10)
+
+
+def _window(live: cc.Live, page: str, start: str, end: str) -> None:
+    route = f"{cc.PATH[page]}/window"
+    live.press(route, {"start": start, "end": end, "action": "apply"})
+
+
+def _schedule_pages(case: str) -> str:
+    """Both pages of a session that holds SCHEDULES only, as markup and as read text."""
+    with _served() as live:
+        crowd = case == "left-off-title"
+        prior = _crowded(cc.PRIOR_XML) if crowd else cc.PRIOR_XML
+        current = _crowded(cc.CURRENT_XML) if crowd else cc.CURRENT_XML
+        cc._drop(live, "March.xml", current)
+        cc._choose(live, "list")
+        cc._drop(live, "March.xml", prior, "prior")
+        cc._drop(live, "April.xml", current, "current")
+        cc._choose(live, "prior")
+        cc._choose(live, "current")
+        if case in _WINDOWS:
+            _window(live, "timeline", *_WINDOWS[case])
+            _window(live, "compare", *_WINDOWS[case])
+        return _both(live)
+
+
+def _excel_pages(case: str) -> str:
+    """... and the same session made of EXCEL lists (the control: the sentences are kept)."""
+    with _served() as live:
+        crowd = case == "left-off-title"
+        ids = case == "compare-data-caption"
+        timeline = _crowded_rows() if crowd else cc.LIST_ROWS
+        prior = _crowded_rows() if crowd else _ID_PRIOR if ids else cc.LIST_ROWS
+        current = _crowded_rows() if crowd else _ID_CURRENT if ids else cc.LIST_ROWS
+        for path, rows, name, slot in (
+            ("/onepager/upload", timeline, "list.xlsx", ""),
+            ("/onepager-compare/upload", prior, "a.xlsx", "prior"),
+            ("/onepager-compare/upload", current, "b.xlsx", "current"),
+        ):
+            got = upload(live.port, path, rows, name, **({"slot": slot} if slot else {}))
+            assert got.status == 303, (case, name, got.status)
+        if case == "window-notice":
+            _window(live, "timeline", "2026-03-02", "2026-03-02")
+            _window(live, "compare", "2026-03-02", "2026-03-02")
+        elif case in _WINDOWS:
+            _window(live, "timeline", *_WINDOWS[case])
+            _window(live, "compare", *_WINDOWS[case])
+        return _both(live)
+
+
+def _both(live: cc.Live) -> str:
+    pages = [live.page(page).text for page in ("timeline", "compare")]
+    return "\n".join([*(html.unescape(p) for p in pages), *(cc._text(p) for p in pages)])
+
+
+@pytest.mark.parametrize("case", list(STUDIO_SENTENCES))
+def test_the_studios_own_sentences_speak_of_a_schedules_tasks(case: str) -> None:
+    """V1 (iii) and V3 of B11's verifier, the lead's ruling: what the STUDIO itself says of a
+    schedule — the DATA drawer's two captions, the left-off notice's title, the date window's
+    sentence, the panel's toolbar labels — speaks of its tasks, its PRIOR schedule and the Excel
+    export; never of rows, of a list, or of "the Excel list". The control: the same sentences of
+    EXCEL lists keep their bytes. Seen red on the tree before P1 (each case: the schedule's old
+    words were there)."""
+    said, unsaid, excel = STUDIO_SENTENCES[case]
+    schedule = _schedule_pages(case)
+    assert [s for s in said if s not in schedule] == [], case
+    assert [s for s in unsaid if s in schedule] == [], case
+    lists = _excel_pages(case)
+    assert [s for s in excel if s not in lists] == [], case
+    assert [s for s in said if s in lists] == [], case
+
+
+#: Each page's toolbar labels, by the kind of document the page holds (``True``: a schedule, or a
+#: pair of schedules). The Compare toolbar's follow the PAIR, never the Timeline's document.
+_TOOLBAR = {
+    ("timeline", True): (
+        'aria-label="Data grid — the selected tasks"',
+        'aria-label="Export the tables to Excel"',
+    ),
+    ("timeline", False): (
+        'aria-label="Data grid — the parsed rows"',
+        'aria-label="Export the rows to Excel"',
+    ),
+    ("compare", True): (
+        'aria-label="Data grid — the compared tasks and the change log"',
+        'aria-label="Export the tables to Excel"',
+    ),
+    ("compare", False): (
+        'aria-label="Data grid — the compared rows and the change log"',
+        'aria-label="Export the rows to Excel"',
+    ),
+}
+
+
+@pytest.mark.parametrize("timeline", ["schedule", "excel"])
+def test_each_pages_toolbar_speaks_of_its_own_document(timeline: str) -> None:
+    """The verifier's P1V-1: the two pages hold DIFFERENT kinds of document — a schedule on the
+    Timeline and two Excel lists on Compare, and the reverse. Each page's toolbar speaks of its
+    own: the Timeline's of its document, Compare's of the pair (``_pair_words``). Seen red under
+    the verifier's mutant V10 (Compare's toolbar taking the Timeline's document's words)."""
+    schedule_first = timeline == "schedule"
+    with _served() as live:
+        if schedule_first:
+            cc._drop(live, "March.xml", cc.CURRENT_XML)
+            cc._choose(live, "list")
+            for rows, name, slot in (
+                (cc.LIST_ROWS, "a.xlsx", "prior"),
+                (cc.LIST_ROWS, "b.xlsx", "current"),
+            ):
+                got = upload(live.port, "/onepager-compare/upload", rows, name, slot=slot)
+                assert got.status == 303, (name, got.status)
+        else:
+            got = upload(live.port, "/onepager/upload", cc.LIST_ROWS, "list.xlsx")
+            assert got.status == 303, got.status
+            cc._mapped_pair(live)
+        pages = {p: html.unescape(live.page(p).text) for p in ("timeline", "compare")}
+    holds = {"timeline": schedule_first, "compare": not schedule_first}
+    for page, markup in pages.items():
+        said, other = _TOOLBAR[page, holds[page]], _TOOLBAR[page, not holds[page]]
+        assert [s for s in said if s not in markup] == [], (timeline, page)
+        assert [s for s in other if s in markup and s not in said] == [], (timeline, page)
+
+
+#: A mixed pair (PRIOR an Excel list, CURRENT a schedule) keeps the Excel bytes of the studio's
+#: own sentences: ``case -> (what Compare must say, what it must not)``.
+MIXED_SENTENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "panel-and-left-off": (
+        (*_TOOLBAR["compare", False], "Rows left off the slide — "),
+        (*_TOOLBAR["compare", True], "Tasks left off the slide"),
+    ),
+    "window-notice": (
+        (
+            "left off the slide, the PowerPoint, the compared rows of ▦ DATA and the Excel list "
+            "— the change log keeps every one that changed:",
+        ),
+        ("the compared tasks of ▦ DATA and the Excel export",),
+    ),
+    "window-empty": (
+        (
+            "left off the slide, the PowerPoint, the compared rows of ▦ DATA and the Excel list "
+            "— the change log keeps every one that changed:",
+        ),
+        ("the compared tasks of ▦ DATA and the Excel export",),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(MIXED_SENTENCES))
+def test_a_mixed_pair_keeps_the_excel_words_of_the_studios_own_sentences(case: str) -> None:
+    """The verifier's P1V-3 (the brief: "a mixed pair's Excel side keep[s its] bytes"): a pair of
+    one Excel list and one schedule keeps the Excel words of the panel's toolbar, the left-off
+    notice's title and the date window's sentence. Seen red under the verifier's mutant V1 (the
+    toolbar treating a mixed pair as schedules)."""
+    said, unsaid = MIXED_SENTENCES[case]
+    crowd = case == "panel-and-left-off"
+    with _served() as live:
+        rows = _crowded_rows() if crowd else cc.LIST_ROWS
+        got = upload(live.port, "/onepager-compare/upload", rows, "a.xlsx", slot="prior")
+        assert got.status == 303, got.status
+        cc._drop(
+            live, "April.xml", _crowded(cc.CURRENT_XML) if crowd else cc.CURRENT_XML, "current"
+        )
+        cc._choose(live, "current")
+        if case in _WINDOWS:
+            _window(live, "compare", *_WINDOWS[case])
+        page = live.page("compare").text
+    text = "\n".join((html.unescape(page), cc._text(page)))
+    assert [s for s in said if s not in text] == [], case
+    assert [s for s in unsaid if s in text] == [], case
