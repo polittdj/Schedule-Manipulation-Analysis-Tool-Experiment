@@ -1,4 +1,38 @@
-# LODESTAR 2.5 — the TEST BUILD of 2026-12-04 (ET) for the operator's own Windows laptop
+# LODESTAR 2.5 — the TEST BUILD of 2026-12-05 (ET) for the operator's own Windows laptop (the newest: use this one)
+
+**What it is.** `lodestar/LODESTAR.pyz` at commit `ab48e3ec`, with ALL of stage C but ruling 16: 1,725,242 bytes, 59
+members, SHA-256 `22e131909f21ff3748dd584713f03f82dc9eb5474bc4dbee24a7366f4f25affd`. Its screen still says "LODESTAR
+2.4.0" (the number moves at close-out). Built and verified by agents on Opus, every result re-run by the lead; the
+Fable attack (stage E) has NOT run. Nothing here has run on Windows, except CI's port test on a Windows machine.
+
+**New since the build of 2026-12-04.** The page no longer reloads on each press. A new month's file dropped on a slot
+keeps the fields you chose. One button copies the other schedule's fields. A pick-list of the selected tasks sets the
+driving-slack target (or type any Unique ID). A schedule is described in "tasks", not "rows". Another web page cannot
+read LODESTAR's data. With scripting off the page says so and still works by its plain buttons.
+
+**Still NOT in.** The slide does not draw the % complete shading, the extra fields or driving slack beside each bar
+(stage D2: planned, not built) — they are in the tables under the slide (DATA) and in the Excel export. Ruling 16.
+
+**A tip from the lead's own run on the `Large Test File` pair.** If every task in the target pick-list is a summary
+task, no slack number shows (the page says why): choose the swimlane field and the flag so that ordinary tasks are
+selected, or type the Unique ID of an ordinary task as the target.
+
+## The steps (PowerShell, one at a time)
+
+1. `New-Item -ItemType Directory -Force "$env:USERPROFILE\LODESTAR-test"`
+2. `Invoke-WebRequest -Uri "https://raw.githubusercontent.com/polittdj/Schedule-Manipulation-Analysis-Tool-Experiment/ab48e3ecd609efd718c2f8ee253d54ecdf5bdfb5/lodestar/LODESTAR.pyz" -OutFile "$env:USERPROFILE\LODESTAR-test\LODESTAR.pyz"`
+3. `(Get-FileHash "$env:USERPROFILE\LODESTAR-test\LODESTAR.pyz" -Algorithm SHA256).Hash`
+   (it must read `22E131909F21FF3748DD584713F03F82DC9EB5474BC4DBEE24A7366F4F25AFFD`)
+4. `Set-Location "$env:USERPROFILE\LODESTAR-test"`
+5. `python .\LODESTAR.pyz --no-shortcut --no-browser`
+6. In Microsoft Edge: Ctrl+Shift+N (an InPrivate window), then the address the PowerShell window prints.
+
+As handed to the operator at 13:36Z. The address was fetched from this container: 1,725,242 bytes, the SHA-256 above.
+No step was run on Windows. The three laptop notes at the end of this file still hold.
+
+---
+
+# (earlier) the TEST BUILD of 2026-12-04 (ET)
 
 **What it is.** `lodestar/LODESTAR.pyz` as rebuilt with stage C's CORE in: 1,688,064 bytes, 59 members, SHA-256
 `9fd8b48f23c69879bf6a806fa384d9070b1368123cea3a1ca3d7513051ee4934`. Its screen still says "LODESTAR 2.4.0": the number

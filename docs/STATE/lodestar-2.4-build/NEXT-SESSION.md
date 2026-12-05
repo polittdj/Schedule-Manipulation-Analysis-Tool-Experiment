@@ -108,29 +108,40 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   lead's rulings on each are in S8-lead.md. **ONE IS A NUMBER AND WAITS FOR THE LEAD'S OWN MODEL (stage E): ZF-09 — the
   page's headline says "400 activities on one slide" of a schedule whose slide leaves 285 off and draws 115
   (`web/onepager.py`, shared with POLARIS²; an Excel list that does not fit says the same).**
-- **RUNNING WHEN THIS WAS WRITTEN (12:10Z), both on Opus:**
-  (1) **G5 = F, the fixer of Z's findings** (F1 … F8: `wip/notes/session8/plan8/briefs/F.md`; worktree `build/wt/F` cut at
-  `254ea1f9`; a builder, a verifier, a fixer). It changes a few SENTENCES of `web/lodestar_studio.py` and
-  `reports/onepager.py` (`size_notes`, the slide's subtitle — a schedule's only) and adds tests; no number moves; an Excel
-  list's bytes must not move (the verifier checks that first). **WHEN F RETURNS, THE LEAD** carries it in as every group
-  before: ownership, every changed source line read, tests applied first and seen RED on the unchanged source, then the
-  source and GREEN, the archive rebuilt ONCE (`python tools/lodestar/build_lodestar.py`), the pyz and py310 files, the
-  static gate, a probe of the rebuilt archive on the real pair, the regression set, the product's eleven non-browser
-  One-Pager files, commit, push. **THEN stage C is built but for ruling 16**, and the operator gets a NEW TEST BUILD.
-  (2) **STAGE D2's PLAN** (the slide's painters: percent shading, the extra fields, slack on the slide) — maps, a plan with
-  stand-alone briefs, two attacks, a revision that words the operator's questions; everything under the scratchpad's
-  `build/plan9/` and `build/maps9/` (gone if the container was reclaimed: re-run `workflows/lodestar-d2-plan.js.txt` with
-  the paths of the new session). **NOTHING of D2 is built before the operator has seen the plan**; when it returns the lead
-  reads the revision, re-runs its load-bearing lines, copies plan and briefs into `wip/notes/session8/plan9/`, and puts the
-  operator's questions to them in plain words.
-  **WAITING FOR 2026-12-10 (Fable): ruling 16 (numbers), ZF-09, stage E (the Fable attack on Law 1 and the numbers; the
-  re-check of everything Opus built), stage F (close-out). Nothing merges before. POLARIS stays FROZEN.**
-- **THREE QUESTIONS ARE WITH THE OPERATOR (asked 05:41Z, not yet answered):** how their real schedules mark the One-Pager
-  tasks (a Flag field, another Yes / No field, a Text field, not marked yet); whether a second start of LODESTAR shows a
-  different port; whether Edge shows a "Translate this page?" bar or "related matches" in Ctrl+F on LODESTAR's page.
-- **THE LEAD'S CONTEXT: an automatic summary at 11:35Z brought it from 84 % to 32 % (47 % at 12:06Z), so session A174
-  goes on. When a fresh lead session becomes the cheaper way, start it with the prompt in
-  `wip/notes/session8/NEXT-LEAD-PROMPT.md` (kept up to date).**
+- **G5 = F (the fixer of Z's findings) is IN — `ab48e3ec`, pushed 13:35Z. STAGE C IS BUILT BUT FOR RULING 16.** Words
+  and tests, no number moved, an Excel list's bytes did not move (the verifier compared 14 states' exports: 0
+  differences). What changed for the analyst: across two day lengths the page says the change is not computed while its
+  switch is ON; a schedule says "1 swimlane"; with scripting off the dead "Choose a file" buttons are hidden and one line
+  says why the slide frame is empty; "Driving slack needs a schedule in both slots". The whole-page walk now READS what
+  every press said (Law 1). The lead's own fix: `var(--text)` was defined nowhere (three rules) — now `--text-primary`,
+  with a guard. **The archive: 1,725,242 bytes, 59 members, SHA-256
+  `22e131909f21ff3748dd584713f03f82dc9eb5474bc4dbee24a7366f4f25affd`. The regression set: "4227 passed, 1 skipped, 2
+  deselected in 1555.01s", exit 0; the product's eleven files "218 passed".** A driving-slack NUMBER was SEEN on the real
+  pair for the first time (15 rows for target Unique ID 5603, two decimals, signed changes) — **whether the numbers are
+  RIGHT is NOT checked: stage E.** Details: S8-lead.md, its entry of 12:55Z.
+- **STAGE D2's PLAN IS WRITTEN, ATTACKED AND REVISED — `wip/notes/session8/plan9/` (`D2-PLAN.md`, `REVISION-D2.md`, six
+  briefs, two maps). NOTHING OF IT IS BUILT.** Six sub-stages: D2a (layout) -> {D2b oracle, D2t tones, D2c PowerPoint /
+  PDF} -> D2p (the three browser painters) -> D2e. BEFORE D2a IS CUT, THE LEAD: reads the plan and the six briefs whole
+  (only the revision and section b.2 were read), re-runs their load-bearing lines on the tree as it then is (the plan is
+  about `254ea1f9`; group 5 has since changed `size_notes`, the subtitle and three sentences of the studio), rules on
+  L2 … L5 and on **L6 — the lead's own flag: the plan ends a bar's finished part at percent x calendar length and says
+  the reader holds no Stop date; `reports/schedule_read.py` DOES list `Stop` and `Resume` as standard fields** — and has
+  the operator's answers to O1, O2 and the lead's O3 (asked 13:36Z). D2's NUMBERS and LAW 1 items are re-checked by the
+  lead's own model before anything merges.
+- **THE OPERATOR HOLDS A NEW TEST BUILD (`ab48e3ec`; `wip/notes/session8/TEST-BUILD.md`, first section), given 13:36Z.**
+  **WAITING FOR 2026-12-10 (Fable): ruling 16 (numbers), ZF-09 (the headline's count), whether the slack numbers seen on
+  the real pair are right, stage E (the Fable attack on Law 1 and the numbers; the re-check of everything Opus built),
+  stage F (close-out). Nothing merges before. POLARIS stays FROZEN.**
+- **SIX QUESTIONS ARE WITH THE OPERATOR (asked 13:36Z; the first three since 05:41Z, not yet answered):** (1) how their real
+  schedules mark the One-Pager tasks (a Flag field, another Yes / No field, a Text field, not marked yet); (2) whether a
+  second start of LODESTAR shows a different port; (3) whether Edge shows a "Translate this page?" bar or "related
+  matches" in Ctrl+F on LODESTAR's page; (4) D2-O1 how the finished part of a bar looks (A lighter shade + a thin line
+  where "done" ends — recommended; B shade only; C a line through the bar's middle); (5) D2-O2 what gives way to long
+  labels (A tasks that do not fit are left off and named — recommended; B a task loses its extra fields first);
+  (6) the lead's O3: where the finished part ends (A at MS Project's Stop date where the file has one — recommended,
+  to be verified; B at percent x the bar's length in calendar days).
+- **THE LEAD'S CONTEXT stood at 71 % at 13:34Z. A FRESH LEAD SESSION is the cheaper way on: start it with the prompt in
+  `wip/notes/session8/NEXT-LEAD-PROMPT.md`.**
 
 ## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; where it differs from Session 6 below, THIS wins)
 

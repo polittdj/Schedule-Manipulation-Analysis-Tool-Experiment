@@ -336,3 +336,69 @@
   completed span ends) is marked "NUMBERS — the lead's model checks this"; ruling 16 is OUT of it.
 - THE LEAD'S CONTEXT: an automatic summary at 11:35Z brought it from 84 % to 32 %; 47 % at 12:06Z. This session goes on;
   `NEXT-LEAD-PROMPT.md` is brought up to date for the day a fresh one is cheaper.
+- 12:55Z WAVE 2, GROUP 5 (F) RETURNED (three agents on Opus, 0.78 M tokens, 66 minutes) and was CARRIED IN:
+  * THE BUILDER'S RETURN WAS EMPTY ("Waiting for the final run's result." — it ended its turn on a background run that
+    never finished: its log stopped at 6 %). Its notes (`wave2/g5/F.md`) and the VERIFIER's verdict carried the facts:
+    "PASS-WITH-ISSUES", one gap (FV-1: the new Law 1 check never read a REFUSAL of a schedule action nor the JSON door —
+    a left-out task's name put into a refusal sentence stayed green) and three notes. The FIXER closed FV-1 (tests only):
+    a second sweep of hand-made bodies through the form route AND `/api/<verb>` in all 31 states; red by name under
+    three mutants ("5 failed", "16 failed", "19 failed") and a teeth mutant ("25 failed").
+  * OWNERSHIP, by the lead: eight files modified, all the brief's; head `254ea1f9`.
+  * EVERY CHANGED SOURCE LINE READ by the lead (`reports/onepager.py` 30 lines, `web/lodestar_studio.py` 36,
+    `lodestar_studio.css` 3) and every deleted test line. No count, sum, date or comparison changed: `counted()` and the
+    subtitle pick a word by `said.schedule and n == 1`; the one changed condition (`elif can_show and not same_day`)
+    picks which line shows. `web/onepager.py` is untouched.
+  * RED THEN GREEN in the main tree (tests applied first, on the unchanged source): the page file "7 failed, 532 passed",
+    the card file "1 failed", the controls file "1 failed", the hygiene browser file "6 failed, 3 passed"; with the
+    source: "539 passed", "24 passed", "51 passed", "9 passed".
+  * THE LEAD'S OWN FINDING AND FIX: `color:var(--text)` — read by THREE rules of `lodestar_studio.css` (two of stage C's
+    core, one of F's new line) and DEFINED NOWHERE (the token is `--text-primary`), so each rule silently inherited.
+    A guard added to `tests/lodestar/test_lodestar_page_hygiene.py`
+    (`::test_every_variable_the_studios_stylesheet_reads_is_defined_somewhere`): RED "assert ['--text'] == []", then the
+    three rules read `--text-primary`: "13 passed". Of 90 variables the stylesheet reads, that was the only one undefined.
+  * THE ARCHIVE REBUILT ONCE: **1,725,242 bytes, 59 members, SHA-256
+    `22e131909f21ff3748dd584713f03f82dc9eb5474bc4dbee24a7366f4f25affd`**; pyz + py310 files "47 passed"; `ruff check .`
+    "All checks passed!", `ruff format --check .` "1726 files already formatted", mypy "no issues found in 195 source
+    files", bandit exit 0, `node --check` clean.
+  * THE LEAD'S PROBES of the rebuilt archive under Python 3.10 with the real `Large Test File` pair
+    (`lead-probe-g5.py.txt`, `lead-probe-g5-slack.py.txt`): the "Choose" buttons are marked script-only on both empty
+    pages and a plain upload form stands there; one schedule beside an empty slot reads "Driving slack needs a schedule
+    in both slots — the PRIOR slot is empty."; the slide page carries the one no-script line; the stylesheet reads no
+    `var(--text)`. Two of the first probe's checks were the PROBE's own faults (a size threshold of 20,000 bytes for a
+    PowerPoint of 18,831; an export asked of a pair that selected nothing) — said, not hidden.
+  * **A DRIVING-SLACK NUMBER IS NOW SEEN ON THE REAL PAIR** (UNVERIFIED all session). With the first Text field as the
+    swimlane, EVERY pickable task of every flag is a SUMMARY in PRIOR (no slack shows, and the toast says why). With
+    the 9th flag and the 26th swimlane field: "186 flagged: 186 selected in 6 swimlanes, 0 left out" (PRIOR 185 / 1
+    left out), and of 24 targets tried the one with most rows — Unique ID 5603 — shows **15 rows with values**, each to
+    two decimals, each change signed (`+0.00` … `+661.11`; e.g. prior 56.00, current 686.36, change +630.36); the Excel
+    export names the three columns. **SEEN, NOT CHECKED: whether those numbers are RIGHT for that target (no reference
+    run for it here) — stage E, the lead's own model.** The slide draws none of it yet (stage D2).
+  * THE REGRESSION SET with group 5 in (13:07:45Z -> 13:33:44Z): **"4227 passed, 1 skipped, 2 deselected in 1555.01s",
+    exit 0**; the product's eleven non-browser One-Pager files "218 passed in 48.24s". COMMITTED `ab48e3ec`, PUSHED
+    13:35Z. The address `raw.githubusercontent.com/…/ab48e3ec…/lodestar/LODESTAR.pyz` serves 1,725,242 bytes with the
+    SHA-256 above (fetched from this container). **STAGE C IS BUILT BUT FOR RULING 16.**
+  * LEFT OPEN from group 5: FV-2 (the walk never makes a single-part "Swimlane field chosen" step; group 1's test
+    guards it), FV-3 (the print rule of the no-script line is redundant), the "Extremely dense" sentence of an Excel
+    list in a real export (no fixture reaches it), F4 looked at in the dark view only, Windows.
+- 12:57Z STAGE D2's PLAN RETURNED (six agents on Opus, 1.58 M tokens, 49 minutes) — kept whole under `plan9/`
+  (`D2-PLAN.md` 50 KB, `REVISION-D2.md`, six briefs + `_COMMON-D2.txt`, the two maps, the four agents' notes):
+  * SIX SUB-STAGES: D2a the layout (alone, first) -> {D2b the oracle (tests), D2t the tones, D2c PowerPoint and PDF} ->
+    D2p the three browser painters -> D2e the page's line, the five-painter check, the archive. 32 owned files, none twice.
+  * THE ATTACKS: 14 findings (6 `truth`, 8 `build`), 13 accepted, 1 in part, 0 refuted — among them: a legend that said
+    "Shaded" with nothing shaded; a finished-part shade only 1.07–1.45 : 1 from its bar in the dark views (remedy: a thin
+    "done" mark); a percent of 150 from a tampered record reaching the slide (the layout clamps); a 1000-character
+    target name pushing the legend off the slide; a browser check that could not see clipping at all (BLOCKING, test
+    rewritten).
+  * READ BY THE LEAD: the planner's and the reviser's returns and `REVISION-D2.md` whole; of the plan, section b.2
+    only. **NOT read: the rest of the plan and the six briefs — they are read, and their load-bearing lines re-run,
+    before D2a is cut.**
+  * **THE LEAD'S FLAG L6 (NUMBERS):** the plan ends the finished part at percent x the bar's calendar length and calls
+    it approximate, saying "the reader holds no Stop/Resume". That is FALSE in part: `reports/schedule_read.py` lists
+    `_Standard("Stop", "Stop", "date")` and `_Standard("Resume", …)`. MS Project's own progress bar ends at a
+    working-time date, so percent x calendar length can sit a weekend away from what the scheduler sees in MS Project.
+    To settle before D2a: whether the finished part should end at the file's Stop date where it has one (UNVERIFIED:
+    that Stop is what MS Project's bar draws to; that the converter fills it). Put to the operator as a question.
+  * NOTHING OF D2 IS BUILT. Its NUMBERS and LAW 1 items wait for the lead's own model before any merge.
+- 13:36Z THE OPERATOR was given the test build of `ab48e3ec` (`TEST-BUILD.md`, its new first section) and six questions:
+  the three open ones and D2's three (how the finished part looks; what gives way to long labels; where it ends).
+- THE LEAD'S CONTEXT: 70.6 % at 13:34Z (the meter's WARN). A fresh lead session is now the cheaper way on.

@@ -16,13 +16,14 @@ Start: (1) run the session-token-guardian meter and read `get_session`; (2) `git
 STAGE-RULES.md beside them. The tree, `git ls-remote` and the GitHub API are the truth; every document, this prompt
 included, is testimony.
 
-Then, in order: (A) group 4 (Z, the whole-page tests) is IN (`254ea1f9`). If group 5 (F, the fixer of Z's findings) is
-not carried in, do that as NEXT-SESSION.md says — its worktree and notes are in the scratchpad of session A174 only if
-that container still lives; otherwise re-run it from `wip/notes/session8/plan8/briefs/F.md` and
-`workflows/lodestar-c-wave2-g5.js.txt` on a fresh worktree; (B) give me a NEW TEST BUILD for the Windows laptop (exact
-PowerShell steps, one command at a time) and ask me the three open questions again; (C) stage D2's plan (the slide's
-painters): if `wip/notes/session8/plan9/` holds it, read its revision and put its questions to me in plain words; if not,
-re-run `workflows/lodestar-d2-plan.js.txt` on Opus — build nothing of it before I have seen the plan. Commit with the four
+Then, in order: (A) stage C is built but for ruling 16 (groups 1 to 5 are in; head `ab48e3ec` or later). I hold a
+test build of that commit and six questions (NEXT-SESSION.md lists them): if I have answered, act on the answers; if
+not, ask me again, shortly. (B) Stage D2 (the slide's painters) is PLANNED, not built: `wip/notes/session8/plan9/`. Read
+`REVISION-D2.md`, then `D2-PLAN.md` and the six briefs whole; re-run their load-bearing lines on today's tree; rule on
+L2 to L6 (L6 is the lead's own: end a bar's finished part at the file's Stop date?); then, with my answers to O1 to O3,
+build D2a alone on Opus (builder, verifier, fixer), carry it in as S8-lead.md shows for every group, then the next
+groups. Its NUMBERS and LAW 1 items are re-checked by you on Fable before anything merges. (C) After the reset on
+2026-12-10: ruling 16, ZF-09, the slack numbers on the real pair, stage E, stage F. Commit with the four
 `GIT_AUTHOR_*` / `GIT_COMMITTER_*` variables unset (S8-lead.md says why).
 Run the LODESTAR regression set before every push.
 
