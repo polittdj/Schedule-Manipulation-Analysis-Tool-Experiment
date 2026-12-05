@@ -16,14 +16,16 @@ Start: (1) run the session-token-guardian meter and read `get_session`; (2) `git
 STAGE-RULES.md beside them. The tree, `git ls-remote` and the GitHub API are the truth; every document, this prompt
 included, is testimony.
 
-Then, in order: (A) stage C is built but for ruling 16 (groups 1 to 5 are in; head `ab48e3ec` or later). I hold a
-test build of that commit and six questions (NEXT-SESSION.md lists them): if I have answered, act on the answers; if
-not, ask me again, shortly. (B) Stage D2 (the slide's painters) is PLANNED, not built: `wip/notes/session8/plan9/`. Read
-`REVISION-D2.md`, then `D2-PLAN.md` and the six briefs whole; re-run their load-bearing lines on today's tree; rule on
-L2 to L6 (L6 is the lead's own: end a bar's finished part at the file's Stop date?); then, with my answers to O1 to O3,
-build D2a alone on Opus (builder, verifier, fixer), carry it in as S8-lead.md shows for every group, then the next
-groups. Its NUMBERS and LAW 1 items are re-checked by you on Fable before anything merges. (C) After the reset on
-2026-12-10: ruling 16, ZF-09, the slack numbers on the real pair, stage E, stage F. Commit with the four
+Then, in order: (A) stage C is built but for ruling 16 (groups 1 to 5 are in). I hold a test build of `ab48e3ec` and
+its own Desktop icon, and I answered the six questions (rulings 19-24 in CONTRACT.md): no task is ever dropped — a second
+page only when one cannot hold them; a bar's finished part ends where MS Project's own bar ends; Chrome is my browser.
+Ask me what is still open (NEXT-SESSION.md lists it), shortly. (B) Stage D2 is PLANNED, not built
+(`wip/notes/session8/plan9/`), and my answers change it: read `REVISION-D2.md`, the plan and the six briefs whole; if
+`wip/notes/session8/plan10/` holds the maps or the plan for "MS Project's progress bar" and "more than one slide", go on
+from them; if not, run that mapping and planning on Opus (maps, plan, two attacks, revision) before any painter is
+built, and show me the plan in plain words. Then build group by group on Opus (builder, verifier, fixer), carried in as
+S8-lead.md shows. Every NUMBERS and LAW 1 item is re-checked by you on Fable before anything merges. (C) After the reset
+on 2026-12-10: ruling 16, ZF-09, the slack numbers on the real pair, stage E, stage F. Commit with the four
 `GIT_AUTHOR_*` / `GIT_COMMITTER_*` variables unset (S8-lead.md says why).
 Run the LODESTAR regression set before every push.
 

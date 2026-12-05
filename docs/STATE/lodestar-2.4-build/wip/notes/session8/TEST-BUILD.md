@@ -30,6 +30,22 @@ selected, or type the Unique ID of an ordinary task as the target.
 As handed to the operator at 13:36Z. The address was fetched from this container: 1,725,242 bytes, the SHA-256 above.
 No step was run on Windows. The three laptop notes at the end of this file still hold.
 
+
+## The test build's own Desktop icon (asked by the operator 2026-12-05 23:38Z; given 23:46Z)
+
+A shortcut **LODESTAR 2.5 TEST** on the Desktop, with its own picture (a gold tile, a navy star, a teal dot — the released
+LODESTAR's is a navy tile with a gold star). It starts the archive of steps 1-3 with `--no-shortcut`, so the released
+LODESTAR's own shortcut is never re-pointed at the test build; a PowerShell window shows the address and the default
+browser opens. After steps 1-3 above:
+
+A. `Invoke-WebRequest -Uri "https://raw.githubusercontent.com/polittdj/Schedule-Manipulation-Analysis-Tool-Experiment/0805d0be8513dfe1b1fe591158464591ae97034a/docs/STATE/lodestar-2.4-build/wip/notes/session8/test-build/LODESTAR-2.5-test.ico" -OutFile "$env:USERPROFILE\LODESTAR-test\LODESTAR-2.5-test.ico"`
+B. `$s = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\LODESTAR 2.5 TEST.lnk"); $s.TargetPath = (Get-Command python).Source; $s.Arguments = "`"$env:USERPROFILE\LODESTAR-test\LODESTAR.pyz`" --no-shortcut"; $s.WorkingDirectory = "$env:USERPROFILE\LODESTAR-test"; $s.IconLocation = "$env:USERPROFILE\LODESTAR-test\LODESTAR-2.5-test.ico,0"; $s.Description = "LODESTAR 2.5 test build"; $s.Save()`
+
+The `.ico`: 6,592 bytes, SHA-256 `a954410027e5279df52de21e05359c9c3a8db471b019a28b1dd84bd16d1b8ec7` (the address was
+fetched from this container). Line B mirrors the product's own `shortcut.powershell_script`. **UNVERIFIED: both lines on
+Windows** (no PowerShell in the build container). THE PORT TEST with it: double-click, read the port in the address,
+press Quit on the page, double-click again, read the port again.
+
 ---
 
 # (earlier) the TEST BUILD of 2026-12-04 (ET)
