@@ -3,7 +3,23 @@
 Written by the lead of session 1 (2026-12-01 19:50Z → 2026-12-02), kept current as the session went. If the "state"
 section below is older than the branch's last commit, the commits are the truth: read `git log` first.
 
-## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; the NEWEST: where it differs from Session 6 below, THIS wins)
+## Session 8 (A174) — what it did (2026-12-05, from 01:15Z; the NEWEST: where it differs from Session 7 below, THIS wins)
+
+**Testimony — check it against the API and the tree.** The lead's spine is `wip/notes/session8/S8-lead.md`; the briefs it
+launched from are beside it. Kept current as the session goes; written first at 01:40Z.
+
+- **#754's merge and `main`'s runs, read through the API (01:17Z-01:21Z):** #754 was squash-merged 2026-12-04T21:49:18Z as
+  `c04193ae` (its head `6480a871`); `main`'s CI #2153 (run 47432304257): **success** (23:09:17Z); `main`'s installer-smoke #898
+  (run 47432304177): **success** (21:54:30Z). `main` is `c04193ae`.
+- **Step A was already done by session 7** (`dbf823d4`, 01:15:41Z) and is CHECKED here: `c04193ae` is an ancestor of the head;
+  a fresh install gives fastapi 0.141.1; the archive is current (1,649,073 bytes). **The baseline regression set on `0ffe6a52`:
+  "3324 passed, 1 skipped, 2 deselected in 1151.93s (0:19:11)", exit 0** — session 7's counts on `9c7c25f4`, unchanged by the merge.
+- **The operator (01:23Z), asked for the usage percentage and a go: "80-90 % - builder only".** The C-CORE builder was started
+  at 01:24Z (one agent, effort high); the verifier is NOT started until the operator is asked again.
+- **The briefs:** `wip/notes/session8/COMMON-S8.md`, `briefs/Ccore.md`, `briefs/Ccore-verify.md` — session 7's, with its dead
+  scratch path and two outgrown facts replaced. The cut is unchanged.
+
+## Session 7 (A173) — what it did (2026-12-04, from 18:08Z; where it differs from Session 6 below, THIS wins)
 
 **Testimony — check it against the API and the tree.** The lead's spine is `wip/notes/session7/S7-lead.md` (times read off
 `date -u`); every brief, map, plan and agent note of the session is beside it. Written 22:02Z.
