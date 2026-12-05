@@ -262,10 +262,13 @@
     tasks" of a pair of schedules; "Compared rows" of an Excel pair and of a mixed pair): that file "15 passed". THE
     WHOLE SET WAS NOT RUN AGAIN by the lead after this one-file fix (no source moved); Z's gate runs it once more.
     The product's eleven non-browser One-Pager page files: "218 passed in 48.84s". COMMITTED `4425f07f` (group 3) and
-    the pin commit after it, PUSHED 10:11Z. A LESSON, the third time in this wave (A1 and the census; here): a
+    the pin commit after it, PUSHED 10:08Z. A LESSON, the third time in this wave (A1 and the census; here): a
     sub-stage's must-hold list is the planner's guess — only the lead's whole regression set finds the file nobody named.
-- 10:12Z WAVE 2, GROUP 4 launched: Z (the whole page: tests and findings, no source) in its worktree, cut in two at
+- 10:10Z WAVE 2, GROUP 4 launched: Z (the whole page: tests and findings, no source) in its worktree, cut in two at
   the plan's seam — Z-a (no browser: the helper, the fixtures and states, the census of ruling 15, every control,
   the ways out) then Z-b (browser: the two doors, the surface — Law 1 —, the four views and the keyboard) — then an
   independent verifier, then a fixer; all on Opus at high effort. Known findings were handed to it (P2V-5 the target
   box far down the rail; P2V-6 "in 115 rows across 1 swimlanes" of a crowded schedule; ".mpp" against "a schedule").
+  The four workflow scripts of wave 2 (the exact prompts each agent got) are kept beside this file under `workflows/`
+  as `.js.txt`: to run group 4 again in a new container, make the worktree `build/wt/Z` at the branch head, set `B`,
+  `H` and the paths in `lodestar-c-wave2-g4.js.txt` to the new session's, and run it with the Workflow tool.
