@@ -91,6 +91,7 @@ from schedule_forensics.reports.onepager import (
     LANE_PAD,
     LANES_Y0,
     LEFT_OFF_REASON,
+    LEFT_OFF_TASKS_REASON,
     MON_Y1,
     MONO_CHAR_W,
     MS_F,
@@ -720,7 +721,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             parts.append(
                 f"{by_uid_c} matched by Unique ID"
                 if by_uid_p == by_uid_c
-                else f"{by_uid_p} prior and {by_uid_c} current row(s) matched by Unique ID"
+                else f"{by_uid_p} prior and {by_uid_c} current {both.row}(s) matched by Unique ID"
             )
         if paired:
             parts.append(f"{paired} paired on an identical date (unchanged)")
@@ -1718,9 +1719,9 @@ def build_compare_layout(
             cut = [r for r in rows if any(a < window[0] or b > window[1] for a, b in _row_spans(r))]
             if cut:
                 notes.append(
-                    f"{len(cut)} row(s) run past the date window's edge — a shape is cut at the "
-                    "edge, one wholly outside is not drawn and its arrow runs to the edge; every "
-                    "label and move keeps its true dates: "
+                    f"{len(cut)} {doc.said.row}(s) run past the date window's edge — a shape is "
+                    "cut at the edge, one wholly outside is not drawn and its arrow runs to the "
+                    "edge; every label and move keeps its true dates: "
                     + "; ".join(f"{r.name} ({r.status})" for r in cut)
                 )
         by_lane: dict[int, list[CompareRow]] = {}
@@ -1923,7 +1924,7 @@ def build_compare_layout(
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> CompareLayout:
         row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
-        legend_note = legend_chips_note(chips_saved) if chips_saved else ""
+        legend_note = legend_chips_note(chips_saved, doc.said) if chips_saved else ""
         glyph = min(frame.glyph_h, GLYPH_MAX)
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
@@ -1951,8 +1952,14 @@ def build_compare_layout(
         if late and size:
             # said WITH the omission (the left-off notice's own sentence, the workbook's Notes),
             # never filed under "Read with an assumption"
-            size = [f"{size[0]} {SUMMARY_COUNTS_ALL}", *size[1:]]
-        notes = [*sc.notes, *size, *left_off_note(gone), *([legend_note] if legend_note else [])]
+            counts = SUMMARY_COUNTS_ALL_TASKS if doc.said.schedule else SUMMARY_COUNTS_ALL
+            size = [f"{size[0]} {counts}", *size[1:]]
+        notes = [
+            *sc.notes,
+            *size,
+            *left_off_note(gone, doc.said),
+            *([legend_note] if legend_note else []),
+        ]
         # the CHANGE SUMMARY is the SWIMLANE's, for the comparison the slide was given: its
         # counts, its worst slip and its change lines, whether or not the slide had the room to
         # DRAW the row. (It was recounted over the rows drawn — and rows are left off in sheet
@@ -2060,7 +2067,8 @@ def build_compare_layout(
                 )
             y += h + LANE_GAP
         lanes_y1 = y - LANE_GAP
-        missing = {**{r.key: LEFT_OFF_REASON for r in late if r.key}, **(absent or {})}
+        reason = LEFT_OFF_TASKS_REASON if doc.said.schedule else LEFT_OFF_REASON
+        missing = {**{r.key: reason for r in late if r.key}, **(absent or {})}
         drawn, link_notes = _compare_logic(
             sc.rows,
             placed,
@@ -2094,7 +2102,7 @@ def build_compare_layout(
         gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
         link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
         entries = [*sc.head, *link_entry, *sc.chips]
-        said = left_off_subtitle(subtitle, len(gone))
+        said = left_off_subtitle(subtitle, len(gone), doc.said)
         head = fit_header(title, said)
         return CompareLayout(
             W,
@@ -2250,6 +2258,11 @@ def _compare_logic(
 SUMMARY_COUNTS_ALL = (
     "The CHANGE SUMMARY beside each swimlane counts every row of its swimlane and lists its "
     "largest changes — the rows left off the slide included."
+)
+#: ... said of a pair of schedules, whose tasks are no rows (the lead's ruling on B11's V3).
+SUMMARY_COUNTS_ALL_TASKS = (
+    "The CHANGE SUMMARY beside each swimlane counts every task of its swimlane and lists its "
+    "largest changes — the tasks left off the slide included."
 )
 
 

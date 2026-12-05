@@ -1956,22 +1956,25 @@ def size_notes(
     return []
 
 
-def left_off_note(left_off: Sequence[str]) -> list[str]:
+def left_off_note(left_off: Sequence[str], said: Words = EXCEL_WORDS) -> list[str]:
     """The notice naming every row the slide could not hold (ADR-0545) — the rows stay in the
-    list, in ▦ DATA, in ⤓ EXCEL and in the session record."""
+    list, in ▦ DATA, in ⤓ EXCEL and in the session record. ``said`` is the words of the
+    document(s) laid out (:func:`words`): a schedule is not a list — its selected TASKS do not
+    fit (the lead's ruling on B11's V3); an Excel list's, and a mixed pair's, keep their bytes."""
     if not left_off:
         return []
+    what = "the selected tasks do not" if said.schedule else "the list does not"
     return [
-        f"left off the slide (the list does not fit one page; still in the data and the "
+        f"left off the slide ({what} fit one page; still in the data and the "
         f"Excel export): {'; '.join(left_off)}"
     ]
 
 
-def legend_chips_note(saved: int) -> str:
+def legend_chips_note(saved: int, said: Words = EXCEL_WORDS) -> str:
     """What a slide says when its legend gave up the swimlane colour chips
     (:data:`LEGEND_CHIPS_YIELD`): ``saved`` is how many MORE rows the slide would leave off
-    with them."""
-    more = f"{saved} more row{'s' if saved != 1 else ''}"
+    with them — a schedule's slide, more TASKS (``said``, :func:`words`)."""
+    more = f"{saved} more {said.row}{'s' if saved != 1 else ''}"
     return (
         f"The legend leaves out the swimlane colour chips on this slide: with them {more} "
         "would be left off it. Every swimlane's name stands on its own colour in the swimlane "
@@ -1979,12 +1982,13 @@ def legend_chips_note(saved: int) -> str:
     )
 
 
-def left_off_subtitle(subtitle: str, left_off: int) -> str:
-    """The subtitle with the count of rows left off — said on the slide itself."""
+def left_off_subtitle(subtitle: str, left_off: int, said: Words = EXCEL_WORDS) -> str:
+    """The subtitle with the count of rows left off — said on the slide itself; a schedule's
+    slide counts its TASKS (``said``, :func:`words`)."""
     if not left_off:
         return subtitle
-    said = f"{left_off} row{'s' if left_off != 1 else ''} left off (does not fit one slide)"
-    return f"{subtitle} · {said}" if subtitle else said
+    count = f"{left_off} {said.row}{'s' if left_off != 1 else ''} left off (does not fit one slide)"
+    return f"{subtitle} · {count}" if subtitle else count
 
 
 def fit_rows(
@@ -3324,6 +3328,8 @@ DONE_F, DONE_GAP = 0.55, 1.5
 _LINK_LEGEND_MAX = "Logic link (finish-to-start; FF/SF/SS tagged)"
 #: Why a link's end is not drawn when its row is one the slide had to leave off.
 LEFT_OFF_REASON = "is left off the slide (the list does not fit one page)"
+#: ... when the slide is a schedule's, or a pair of schedules' (a schedule is not a list).
+LEFT_OFF_TASKS_REASON = "is left off the slide (the selected tasks do not fit one page)"
 
 
 @dataclass(frozen=True)
@@ -3620,7 +3626,8 @@ def build_layout(
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> Layout:
         row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
-        legend_note = legend_chips_note(chips_saved) if chips_saved else ""
+        spoken = words(derived)
+        legend_note = legend_chips_note(chips_saved, spoken) if chips_saved else ""
         glyph = min(frame.glyph_h, GLYPH_MAX)
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
@@ -3631,7 +3638,6 @@ def build_layout(
         drop = label_drop(row_h, ink, label_pt)
         n_lanes = len(sc.lane_names)
         late = all_items[len(sc.shown) :]
-        spoken = words(derived)
         gone = [
             *(f"{i.lane} · {i.name} ({item_when(i)}, {spoken.at(i.row, i.uid)})" for i in late),
             *(
@@ -3645,7 +3651,7 @@ def build_layout(
             *size_notes(
                 len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "list", spoken
             ),
-            *left_off_note(gone),
+            *left_off_note(gone, spoken),
             *([legend_note] if legend_note else []),
         ]
         # lanes top-down
@@ -3704,7 +3710,8 @@ def build_layout(
                 )
             y += h + LANE_GAP
         lanes_y1 = y - LANE_GAP
-        missing = {**{i.key: LEFT_OFF_REASON for i in late}, **(absent or {})}
+        reason = LEFT_OFF_TASKS_REASON if spoken.schedule else LEFT_OFF_REASON
+        missing = {**{i.key: reason for i in late}, **(absent or {})}
         drawn, link_notes = _logic(
             sc.shown,
             placed,
@@ -3746,7 +3753,7 @@ def build_layout(
         # link entry as drawn is never longer than the one the zone was sized for)
         link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
         entries = [*sc.head, *link_entry, *sc.chips]
-        said = left_off_subtitle(subtitle, len(gone))
+        said = left_off_subtitle(subtitle, len(gone), spoken)
         head = fit_header(title, said)
         return Layout(
             W,

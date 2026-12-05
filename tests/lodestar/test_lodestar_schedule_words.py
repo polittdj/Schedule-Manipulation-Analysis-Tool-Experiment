@@ -51,7 +51,7 @@ import zlib
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field, is_dataclass
+from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -284,6 +284,36 @@ LONG_APRIL = _mspdi(
     long_day=True,
 )
 MAP = {"lane": LANE, "include": FLAG}
+#: A plan whose "Review" REPEATS, and its next version: 20 is renamed, 21 stands and 23 is a new
+#: Review — so the repeated name's note counts the tasks matched on each side (two prior, one
+#: current) — and "Fit out" runs past the edge of a window that ends on the 17th.
+TWINS_PRIOR = _mspdi(
+    [
+        _task(20, "Review", 4, 4, "Lane D"),
+        _task(21, "Review", 5, 5, "Lane D"),
+        _task(22, "Fit out", 16, 20, "Lane D"),
+    ]
+)
+TWINS_CURRENT = _mspdi(
+    [
+        _task(20, "Inspect", 4, 4, "Lane D"),
+        _task(21, "Review", 5, 5, "Lane D"),
+        _task(23, "Review", 6, 6, "Lane D"),
+        _task(22, "Fit out", 16, 20, "Lane D"),
+    ]
+)
+#: Two files that NUMBER the same three tasks apart (1, 2, 3 against 101, 102, 103): every task
+#: shares its swimlane and name with one of the other file and none shares a Unique ID.
+APART_PRIOR = _mspdi(
+    [_task(1, "Dig", 2, 3, "Site"), _task(2, "Pour", 4, 5, "Site"), _task(3, "Cure", 6, 10, "Site")]
+)
+APART_CURRENT = _mspdi(
+    [
+        _task(101, "Dig", 2, 3, "Site"),
+        _task(102, "Pour", 4, 5, "Site"),
+        _task(103, "Cure", 6, 10, "Site"),
+    ]
+)
 
 # --- one session behind its real server -----------------------------------------------------------
 
@@ -983,8 +1013,8 @@ TABLE: dict[str, str] = {
     "reports.onepager.parse_workbook": READER,
     "reports.onepager.parse_numbered_workbook": READER,
     "reports.onepager.size_notes": HELPER,
-    "reports.onepager.legend_chips_note": SLIDE_ROWS,
-    "reports.onepager.left_off_subtitle": SLIDE_ROWS,
+    # W: it counts the rows — a schedule's slide, the tasks — the words it is handed say
+    "reports.onepager.legend_chips_note": HELPER,
     "reports.onepager.build_layout.draw": HELPER,
     "reports.onepager.onepager_tableset": HELPER,
     # reports/onepager_compare.py — the comparison's sentences
@@ -1002,9 +1032,11 @@ TABLE: dict[str, str] = {
     "reports.onepager_compare.compare_onepager_docs.was": HELPER,
     "reports.onepager_compare.compare_onepager_docs": HELPER,
     "reports.onepager_compare.build_compare_layout": "plain: an internal error's message",
-    "reports.onepager_compare.build_compare_layout.scene": SLIDE_ROWS,
     "reports.onepager_compare.build_compare_layout.draw": HELPER,
-    "reports.onepager_compare.SUMMARY_COUNTS_ALL": SLIDE_ROWS,
+    "reports.onepager_compare.SUMMARY_COUNTS_ALL": (
+        "excel: two lists' or a mixed pair's — a pair of schedules is told "
+        "SUMMARY_COUNTS_ALL_TASKS (W)"
+    ),
     "reports.onepager_compare.compare_tableset": HELPER,
     "reports.pptx.left_off_text": (
         "never: handed the layout, whose left-off lines the layout wrote through the helper; its "
@@ -1018,7 +1050,10 @@ TABLE: dict[str, str] = {
     ),
     "web.onepager.WINDOW_LEAVES_OFF": SLIDE_ROWS,
     "web.onepager._data_table": POLARIS,
-    "web.onepager.LEFT_OFF_LEAD": SLIDE_ROWS,
+    "web.onepager.LEFT_OFF_LEAD": (
+        "excel: a list's or a mixed pair's fallback lead — a schedule's slide is told "
+        "LEFT_OFF_LEAD_TASKS where the caller names its words (W)"
+    ),
     "web.onepager.left_off_block": POLARIS,
     "web.onepager.COLUMNS_HELP": "help: what an Excel list holds",
     "web.onepager._dropzone": POLARIS,
@@ -2318,3 +2353,346 @@ def test_a_mixed_pair_keeps_the_excel_words_of_the_studios_own_sentences(case: s
     text = "\n".join((html.unescape(page), cc._text(page)))
     assert [s for s in said if s not in text] == [], case
     assert [s for s in unsaid if s in text] == [], case
+
+
+# --- the reports' own sentences about a schedule (sub-stage W; B11's verifier V1 (i), (ii), V3) --
+
+#: The date window the TWINS pairs are shown under: "Fit out" (the 16th to the 20th) runs past it.
+_TWINS_WINDOW = ("2026-03-01", "2026-03-17")
+#: The TWINS pair as two EXCEL lists carrying Unique IDs: the same facts, in a sheet's words.
+_TWINS_ROWS_PRIOR: tuple[tuple[object, ...], ...] = (
+    HEAD,
+    ("Lane D", 20, "Review", "3/4/2026", "3/4/2026", ""),
+    ("Lane D", 21, "Review", "3/5/2026", "3/5/2026", ""),
+    ("Lane D", 22, "Fit out", "3/16/2026", "3/20/2026", ""),
+)
+_TWINS_ROWS_CURRENT: tuple[tuple[object, ...], ...] = (
+    HEAD,
+    ("Lane D", 20, "Inspect", "3/4/2026", "3/4/2026", ""),
+    ("Lane D", 21, "Review", "3/5/2026", "3/5/2026", ""),
+    ("Lane D", 23, "Review", "3/6/2026", "3/6/2026", ""),
+    ("Lane D", 22, "Fit out", "3/16/2026", "3/20/2026", ""),
+)
+#: The C-core file's fields: its swimlane field and include flag.
+_CC_MAP = {"lane": cc.LANE, "include": cc.FLAG}
+
+
+@dataclass
+class _Said:
+    """The W sessions: what a schedule session and an Excel session said (``seen``), the page
+    state each crowded session served (``states``) and the slide each laid out (``layouts``)."""
+
+    seen: Seen = field(default_factory=Seen)
+    states: dict[str, dict[str, Any]] = field(default_factory=dict)
+    layouts: dict[str, Any] = field(default_factory=dict)
+
+
+def _cleared(said: _Said, session: str, got: dict[str, Any]) -> None:
+    """A clear's label and toast only — the page it leaves is EMPTY, of no document."""
+    toast = (got.get("toast") or {}).get("text", "")
+    said.seen.surfaces.append((session, "answer to clear", f"{got['label']} | {toast}"))
+
+
+def _as_rows(xml: bytes) -> tuple[tuple[object, ...], ...]:
+    """The tasks a schedule draws, as an Excel list's rows with their Unique IDs: the same slide,
+    in a sheet's words (the control's crowded lists)."""
+    s = Studio()
+    try:
+        s.drop("Crowd.xml", xml)
+        s.api("mapping", page="timeline", **_CC_MAP)
+        doc = s.state.onepager
+        assert doc is not None and doc.items
+        return (
+            HEAD,
+            *(
+                (i.lane, i.uid, i.name, f"{i.start:%m/%d/%Y}", f"{i.finish:%m/%d/%Y}", "")
+                for i in doc.items
+            ),
+        )
+    finally:
+        s.close()
+
+
+def _w_sessions(schedule: bool) -> _Said:
+    """The TWINS pair under its window; a crowded Timeline and a crowded pair (they leave tasks
+    off); each page's slots cleared — as SCHEDULES, or (``schedule`` false) as Excel lists."""
+    from schedule_forensics.web.onepager import onepager_layout
+    from schedule_forensics.web.onepager_compare import onepager_compare_layout
+
+    said, s = _Said(), Studio()
+    tag = "" if schedule else "excel "
+    try:
+        if schedule:
+            s.drop("Twins1.xml", TWINS_PRIOR, "prior")
+            s.drop("Twins2.xml", TWINS_CURRENT, "current")
+            for slot in ("prior", "current"):
+                s.api("mapping", page="compare", slot=slot, **MAP)
+        else:
+            _excel(s, _TWINS_ROWS_PRIOR, "a.xlsx", "prior")
+            _excel(s, _TWINS_ROWS_CURRENT, "b.xlsx", "current")
+        start, end = _TWINS_WINDOW
+        s.api("window", page="compare", start=start, end=end, action="apply")
+        _collect(s, said.seen, f"{tag}twins", "compare")
+        s.api("window", page="compare", action="clear")
+        if schedule:
+            s.drop("Crowd.xml", _crowded(cc.CURRENT_XML))
+            s.api("mapping", page="timeline", **_CC_MAP)
+            s.drop("P.xml", _crowded(cc.PRIOR_XML), "prior")
+            s.drop("C.xml", _crowded(cc.CURRENT_XML), "current")
+            for slot in ("prior", "current"):
+                got = s.api("mapping", page="compare", slot=slot, **_CC_MAP)
+            # a link to a task the crowded pair leaves off: its reason is said of a schedule
+            keys = [one["key"] for one in got["linkable"]]
+            s.api("links", page="compare", action="add", pred=keys[0], succ=keys[-1])
+        else:
+            _excel(s, _as_rows(_crowded(cc.CURRENT_XML)), "crowd.xlsx")
+            _excel(s, _as_rows(_crowded(cc.PRIOR_XML)), "a.xlsx", "prior")
+            _excel(s, _as_rows(_crowded(cc.CURRENT_XML)), "b.xlsx", "current")
+        for session, page in ((f"{tag}crowded", "timeline"), (f"{tag}crowded pair", "compare")):
+            _collect(s, said.seen, session, page)
+            status, body = s.get(f"/api/state?page={page}")
+            assert status == 200, (session, status)
+            said.states[session] = json.loads(body)
+        said.layouts[f"{tag}crowded"] = onepager_layout(s.state, TODAY)
+        said.layouts[f"{tag}crowded pair"] = onepager_compare_layout(s.state, TODAY)
+        _cleared(said, f"{tag}cleared", s.api("clear", page="timeline"))
+        _cleared(said, f"{tag}cleared", s.api("clear", page="compare"))
+    finally:
+        s.close()
+    return said
+
+
+@cache
+def _w_census() -> tuple[_Said, _Said]:
+    """``(the schedule sessions, the Excel sessions)`` of :func:`_w_sessions`."""
+    return _w_sessions(True), _w_sessions(False)
+
+
+#: THE SECOND TYPED ORACLE (B11's verifier V3; the lead's ruling: a schedule is not "a list" and
+#: holds no "rows"): ``pattern -> who said it of a schedule``. None stands on any surface of a
+#: schedule-only session; the control finds each in an Excel session.
+LIST_WORDS: dict[str, str] = {
+    r"row\(s\) matched by Unique ID": "compare_onepager_docs, the repeated name's note (V1 (i))",
+    r"row\(s\) run past": "build_compare_layout.scene, the window's cut shapes (V1 (ii))",
+    r"\bthe prior list\b": "the DATA drawer's Compare caption (P1)",
+    r"\bParsed rows\b": "the DATA drawer's Timeline caption (P1)",
+    r"\bRows left off the slide\b": "the left-off notice's title (P1)",
+    r"\bthe list does not fit one page\b": "left_off_note, LEFT_OFF_REASON",
+    r"\brows left off\b": "left_off_subtitle; SUMMARY_COUNTS_ALL",
+    r"\bmore rows? would be left off\b": "legend_chips_note",
+    r"▦ DATA and the Excel list\b": "the date window's notice (P1)",
+    r"\bList cleared\b": "the clear action (A)",
+    r"\bBoth lists cleared\b": "the clear action (A)",
+}
+#: ``(surface, its EXACT phrase)``: said of a schedule today, owned by a later stage (D2's
+#: painters: ``reports/pdf.py::_ANNEX_HEAD``) — exempt on that surface only, and each must
+#: still be found there, so the exemption cannot outlive what it exempts.
+LIST_WORDS_LATER: tuple[tuple[str, str], ...] = (("pdf", "Rows left off the slide"),)
+
+
+def _list_words(surfaces: list[tuple[str, str, str]]) -> list[tuple[str, str, str, str]]:
+    """``(session, surface, words, context)`` of every LIST_WORDS phrase, the later ones out."""
+    out = []
+    for session, surface, text in surfaces:
+        for where, phrase in LIST_WORDS_LATER:
+            if surface.startswith(where):
+                text = text.replace(phrase, " ")
+        for pattern in LIST_WORDS:
+            for m in re.finditer(pattern, text):
+                context = text[max(0, m.start() - 60) : m.end() + 40]
+                out.append((session, surface, m.group(0), context))
+    return out
+
+
+def test_a_schedule_pair_never_counts_its_tasks_as_rows() -> None:
+    """V1 (i) and (ii) of B11's verifier: a pair of SCHEDULES whose "Review" repeats — one copy
+    renamed, one new — shown under a date window that cuts "Fit out". The repeated name's note
+    counts the tasks matched by Unique ID on each side, and the cut shapes are tasks: on the page,
+    in the state and (the note) in the workbook — never rows. Seen red on 534b33c5."""
+    seen = _w_census()[0].seen
+    matched = (
+        "“Review” (Lane D) appears 2 time(s) in the prior schedule and 2 in the current: 2 prior "
+        "and 1 current task(s) matched by Unique ID, 1 new"
+    )
+    cut = "1 task(s) run past the date window's edge — a shape is cut at the edge"
+    for surface in ("page", "api", "xlsx"):
+        assert matched in _texts(seen, "twins", surface), surface
+    for surface in ("page", "api"):
+        assert cut in _texts(seen, "twins", surface), surface
+    assert "a matched task had in the PRIOR schedule" in _texts(seen, "twins", "page")
+    said = _texts(seen, "twins")
+    assert [n for n in ("row(s) matched", "row(s) run past", "the prior list") if n in said] == []
+
+
+def test_no_surface_of_a_schedule_session_calls_it_a_list_or_its_tasks_rows() -> None:
+    """The second typed oracle over every schedule-only session — the census's and the W
+    sessions (a repeated name, a window, tasks left off, slots cleared): no surface calls a
+    schedule a list or its tasks rows. The phrases a later stage owns are exempt by their exact
+    words on their own surface, and are still there. Seen red on 89e70076 (every phrase) and on
+    534b33c5 (the reports' phrases)."""
+    surfaces = [*_schedule_census().surfaces, *_w_census()[0].seen.surfaces]
+    for where, phrase in LIST_WORDS_LATER:
+        assert any(s.startswith(where) and phrase in t for _n, s, t in surfaces), (where, phrase)
+    found = _list_words(surfaces)
+    assert found == [], (sorted({words for _n, _s, words, _c in found}), found[:6])
+    # ... and the first oracle holds over the W sessions too: no sheet word
+    assert _w_census()[0].seen.found(exempt_texts()) == []
+
+
+#: A schedule slide's left-off note, as the layout writes it (the names follow).
+_TASKS_LEFT_OFF = (
+    "left off the slide (the selected tasks do not fit one page; still in the data and the "
+    "Excel export): "
+)
+_ROWS_LEFT_OFF = (
+    "left off the slide (the list does not fit one page; still in the data and the Excel export): "
+)
+
+
+@pytest.mark.parametrize("case", ["timeline", "compare", "workbook-notes"])
+def test_the_left_off_sentences_of_a_schedule_slide_speak_of_tasks(case: str) -> None:
+    """V3: a schedule slide that leaves tasks OFF says so in a schedule's words — its subtitle,
+    its left-off note, its legend's sentence, the change summary's sentence (Compare), and the
+    workbook's Notes — and the left-off sentence stands in the notice of its OWN, never among
+    "Read with an assumption" (attack SK8A-01). Seen red on 534b33c5."""
+    seen = _w_census()[0]
+    if case == "workbook-notes":
+        for session in ("crowded", "crowded pair"):
+            gone = seen.states[session]["layout"]["left_off"]
+            book = _texts(seen.seen, session, "xlsx")
+            assert _TASKS_LEFT_OFF + gone[0] in book, session
+            assert "does not fit one slide even at the smallest size: the last" in book, session
+            assert "the list does not fit one page" not in book, session
+        return
+    session = "crowded" if case == "timeline" else "crowded pair"
+    st = seen.states[session]
+    lay = st["layout"]
+    gone = lay["left_off"]
+    assert len(gone) >= 5, len(gone)
+    assert lay["subtitle"].endswith(f" · {len(gone)} tasks left off (does not fit one slide)")
+    assert _TASKS_LEFT_OFF + "; ".join(gone) in lay["notes"]
+    assert re.fullmatch(
+        r"The legend leaves out the swimlane colour chips on this slide: with them \d+ more "
+        r"tasks? would be left off it\. Every swimlane's name stands on its own colour in the "
+        r"swimlane column\.",
+        lay["legend_note"],
+    ), lay["legend_note"]
+    notices = {n["key"]: n for n in st["notices"]}
+    left = notices["left-off"]
+    assert left["title"] == f"Tasks left off the slide — {len(gone)}"
+    assert list(left["items"]) == gone
+    whose = "This schedule" if case == "timeline" else "This comparison"
+    assert left["text"].startswith(f"{whose} does not fit one slide"), left["text"]
+    if case == "compare":
+        # the link to a left-off task gives its reason in a schedule's words (WV-1)
+        for surface in ("page", "api"):
+            linked = _texts(seen.seen, session, surface)
+            assert op.LEFT_OFF_TASKS_REASON in linked, surface
+            assert op.LEFT_OFF_REASON not in linked, surface
+        assert left["text"].endswith(
+            "The CHANGE SUMMARY beside each swimlane counts every task of its swimlane and lists "
+            "its largest changes — the tasks left off the slide included."
+        ), left["text"]
+    assumed = notices.get("assumed", {"items": []})["items"]
+    assert not [a for a in assumed if "left off the slide" in a], assumed
+
+
+def test_the_left_off_notice_recognises_its_note_in_either_wording() -> None:
+    """Attack SK8A-01: ``left_off_notice`` takes the layout's left-off note out of the notes it
+    hands on — in a schedule's words as in a list's — so it is never filed as an assumption, on
+    LODESTAR's page (its call names no document) or in the workbook. With the layout's own lead
+    gone, its fallback speaks the document's words. Red under the reviser's mutant (the note
+    reworded, the notice matching only the list's)."""
+    from schedule_forensics.web.onepager import LEFT_OFF_LEAD, left_off_notice
+
+    schedules, lists = _w_census()
+    for said, tag, note in ((schedules, "", _TASKS_LEFT_OFF), (lists, "excel ", _ROWS_LEFT_OFF)):
+        for page in ("crowded", "crowded pair"):
+            lay = said.layouts[f"{tag}{page}"]
+            assert [n for n in lay.notes if n.startswith(note)], (tag, page)
+            for kind in ("", "schedule"):
+                lead, gone, rest = left_off_notice(lay, op.words(kind))
+                assert gone == tuple(lay.left_off) and "does not fit one slide" in lead
+                assert [n for n in rest if n.startswith("left off the slide (")] == [], (tag, kind)
+                assert len(rest) == len(lay.notes) - 2, (tag, page, kind)
+            assert left_off_notice(lay)[2] == left_off_notice(lay, op.words("schedule"))[2]
+            # with the layout's own lead gone, the fallback is the document's
+            bare = replace(lay, notes=[n for n in lay.notes if "does not fit one slide" not in n])
+            assert left_off_notice(bare)[0] == LEFT_OFF_LEAD
+            assert left_off_notice(bare, op.words("schedule"))[0] == (
+                "The slide cannot hold every selected task at the smallest size: the tasks below "
+                "are left off it. Every task is still in the data and in the Excel export."
+            )
+
+
+def test_an_excel_session_keeps_every_one_of_these_sentences() -> None:
+    """THE CONTROL: the same sessions made of EXCEL lists keep every one of these sentences byte
+    for byte — rows matched and cut, rows left off, the list that does not fit, the legend's row,
+    "List cleared" — and the second oracle finds each of its phrases in an Excel session (a
+    phrase it could not find would prove nothing about a schedule)."""
+    lists = _w_census()[1]
+    seen = lists.seen
+    matched = (
+        "“Review” (Lane D) appears 2 time(s) in the prior list and 2 in the current: 2 prior and "
+        "1 current row(s) matched by Unique ID, 1 new"
+    )
+    for surface in ("page", "api", "xlsx"):
+        assert matched in _texts(seen, "excel twins", surface), surface
+    cut = "1 row(s) run past the date window's edge — a shape is cut at the edge"
+    for surface in ("page", "api"):
+        assert cut in _texts(seen, "excel twins", surface), surface
+    for session in ("excel crowded", "excel crowded pair"):
+        st = lists.states[session]
+        lay = st["layout"]
+        gone = lay["left_off"]
+        assert len(gone) >= 5, len(gone)
+        assert lay["subtitle"].endswith(f" · {len(gone)} rows left off (does not fit one slide)")
+        assert _ROWS_LEFT_OFF + "; ".join(gone) in lay["notes"]
+        assert _ROWS_LEFT_OFF + gone[0] in _texts(seen, session, "xlsx")
+        if lay["legend_note"]:
+            assert re.search(r"with them \d+ more rows? would be left off it", lay["legend_note"])
+        left = {n["key"]: n for n in st["notices"]}["left-off"]
+        assert left["title"] == f"Rows left off the slide — {len(gone)}"
+        assert f"the last {len(gone)} rows" in left["text"], left["text"]
+    left = {n["key"]: n for n in lists.states["excel crowded pair"]["notices"]}["left-off"]
+    assert left["text"].endswith(opc.SUMMARY_COUNTS_ALL), left["text"]
+    cleared = _texts(seen, "excel cleared")
+    assert "List cleared" in cleared and "Both lists cleared" in cleared
+    # the oracle's control: every phrase is found where it is true
+    texts = [t for _n, _s, t in (*_control_census().surfaces, *seen.surfaces)]
+    assert [p for p in LIST_WORDS if not any(re.search(p, t) for t in texts)] == []
+
+
+@pytest.mark.parametrize("schedule", ["current", "prior"])
+def test_a_mixed_pair_keeps_the_excel_words_of_the_reports_sentences(schedule: str) -> None:
+    """A schedule beside an Excel list (on either side): the pair holds a list, so the repeated
+    name's note counts ROWS matched by Unique ID on both sides and the window's cut shapes are
+    rows — on the page, in the state and (the note) in the workbook — never one side's words
+    alone (WV-2: a note in the current side's words, or a cut counted in tasks whenever either
+    side is a schedule)."""
+    s, seen = Studio(), Seen()
+    try:
+        if schedule == "current":
+            _excel(s, _TWINS_ROWS_PRIOR, "a.xlsx", "prior")
+            s.drop("Twins2.xml", TWINS_CURRENT, "current")
+        else:
+            s.drop("Twins1.xml", TWINS_PRIOR, "prior")
+            _excel(s, _TWINS_ROWS_CURRENT, "b.xlsx", "current")
+        s.api("mapping", page="compare", slot=schedule, **MAP)
+        start, end = _TWINS_WINDOW
+        s.api("window", page="compare", start=start, end=end, action="apply")
+        _collect(s, seen, "mixed", "compare")
+    finally:
+        s.close()
+    prior = "list" if schedule == "current" else "schedule"
+    matched = (
+        f"“Review” (Lane D) appears 2 time(s) in the prior {prior} and 2 in the current: 2 prior "
+        "and 1 current row(s) matched by Unique ID, 1 new"
+    )
+    cut = "1 row(s) run past the date window's edge — a shape is cut at the edge"
+    for surface in ("page", "api", "xlsx"):
+        assert matched in _texts(seen, "mixed", surface), surface
+    for surface in ("page", "api"):
+        assert cut in _texts(seen, "mixed", surface), surface
+    said = _texts(seen, "mixed")
+    assert [n for n in ("task(s) matched", "task(s) run past") if n in said] == []

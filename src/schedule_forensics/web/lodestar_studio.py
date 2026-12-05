@@ -2069,16 +2069,25 @@ def _plain_line(stands_for: str, text: str) -> str:
     return f'<div class=ls-plain data-ls-stands-for="{_e(stands_for)}">{_e(text)}</div>'
 
 
-def _press(label: str, option: str, sid: str, *, said: str = "", variant: str = "secondary") -> str:
+def _press(
+    label: str,
+    option: str,
+    sid: str,
+    *,
+    said: str = "",
+    variant: str = "secondary",
+    more: str = "",
+) -> str:
     """The ONE submit button of a form: nameless (it must not ride on the script's submitter),
-    its words — or ``said``, its accessible name — saying what it acts on."""
+    its words — or ``said``, its accessible name — saying what it acts on. ``more``: the
+    script's hooks (``data-ls-nojs``, ``data-ls-focus-next``), already escaped."""
     name = f' aria-label="{_e(said)}" title="{_e(said)}"' if said else ""
     return button(
         label,
         variant=variant,
         size="sm",
         kind="submit",
-        attrs=f' id="{_e(sid)}"' + (f" data-ls-option={option}" if option else "") + name,
+        attrs=f' id="{_e(sid)}"' + (f" data-ls-option={option}" if option else "") + name + more,
     )
 
 
@@ -2133,7 +2142,7 @@ def _field_select(
         value=value,
         label=label,
         sid=sid,
-        attrs=f" data-ls-option={name}" + (f' title="{_e(chosen)}"' if chosen else ""),
+        attrs=f" data-ls-option={name} data-ls-auto" + (f' title="{_e(chosen)}"' if chosen else ""),
         titles=labels,
     ) + (f"<div class=ls-fine>{_e(label)}: {_e(chosen)}</div>" if chosen else "")
 
@@ -2185,8 +2194,11 @@ def _schedule_card(doc: OnePagerDoc, slot: str) -> str:
             )
         if picks:
             body += (
-                f'<form action="{route}" method=post class=ls-sched-form>{hidden}{picks}'
-                + _press("Apply fields", "", f"lsApply{suffix}", variant="primary")
+                f'<form action="{route}" method=post class=ls-sched-form '
+                f"id=lsFieldsForm{suffix}>{hidden}{picks}"
+                + _press(
+                    "Apply fields", "", f"lsApply{suffix}", variant="primary", more=" data-ls-nojs"
+                )
                 + "</form>"
             )
         if not lanes:
@@ -2194,18 +2206,24 @@ def _schedule_card(doc: OnePagerDoc, slot: str) -> str:
         if not flags:
             body += _plain_line("include", _NO_FLAG_FIELD)
         chips = ""
-        for key in extras:
+        # where the keyboard goes when a chip's Remove is gone: the next chip's Remove, else
+        # "Add a field", else the swimlane — ids tried in order by the script's swap
+        rm_ids = [f"lsRm{suffix}-{key.encode('utf-8').hex()}" for key in extras]
+        for at, key in enumerate(extras):
             label = labels.get(key, key)
+            nxt = " ".join([*rm_ids[at + 1 : at + 2], f"lsAdd{suffix}", f"lsLane{suffix}"])
             chips += (
                 f"<div class=ls-field-chip><span data-no-i18n>{_e(label)}</span>"
-                f'<form action="{route}" method=post class=ls-inline>{hidden}'
+                f'<form action="{route}" method=post class=ls-inline id="lsRmForm{suffix}-'
+                f'{key.encode("utf-8").hex()}">{hidden}'
                 f'<input type=hidden name=remove value="{_e(key)}">'
                 + _press(
                     "Remove",
                     "remove",
-                    f"lsRm{suffix}-{key.encode('utf-8').hex()}",
+                    rm_ids[at],
                     said=f"Remove {label}",
                     variant="ghost",
+                    more=f' data-ls-focus-next="{_e(nxt)}"',
                 )
                 + "</form></div>"
             )
@@ -2228,13 +2246,13 @@ def _schedule_card(doc: OnePagerDoc, slot: str) -> str:
             )
             sid = f"lsAdd{suffix}"
             body += (
-                f'<form action="{route}" method=post class=ls-sched-form>{hidden}'
-                f'<div class="aismat-field"><label class="aismat-label" for={sid}>Add a field</label>'
-                f'<div class="aismat-selectwrap"><select name=add id={sid} '
-                'class="aismat-select aismat-select--sm" data-ls-option=add>'
+                f'<form action="{route}" method=post class=ls-sched-form id=lsAddForm{suffix}>'
+                f'{hidden}<div class="aismat-field"><label class="aismat-label" for={sid}>'
+                f'Add a field</label><div class="aismat-selectwrap"><select name=add id={sid} '
+                'class="aismat-select aismat-select--sm" data-ls-option=add data-ls-auto>'
                 f'<option value="">Add a field…</option>{groups}</select>'
                 f'<span class="aismat-selectwrap__chev">{icon("chevron-down", 16)}</span></div></div>'
-                + _press("Add field", "add", f"lsAddGo{suffix}")
+                + _press("Add field", "add", f"lsAddGo{suffix}", more=" data-ls-nojs")
                 + "</form>"
             )
         body += _left_out_block(doc, suffix)
@@ -2255,10 +2273,12 @@ def _day_hours(minutes: int) -> str:
 
 
 def _switch_form(name: str, on: bool, sid: str, what: str) -> str:
-    """One switch's ONE form: a hidden field and one button that says what it acts on."""
+    """One switch's ONE form: a hidden field and one button that says what it acts on. The form's
+    id and the button's do not change as it flips (the script's swap keeps the keyboard on it)."""
     verb, value, option = ("Show", "on", f"{name}-on") if on else ("Hide", "off", f"{name}-off")
     return (
-        '<form action="/onepager-compare/slack" method=post class=ls-inline>'
+        '<form action="/onepager-compare/slack" method=post class=ls-inline '
+        f"id=ls{name.capitalize()}Form>"
         f"<input type=hidden name={name} value={value}>"
         + _press(f"{verb} {what}", option, sid)
         + "</form>"
@@ -2297,14 +2317,25 @@ def _slack_section(st: OnePagerSession) -> str:
             said = f"The target is still Unique ID {target}."
         parts.append(
             f"<div class=ls-slack-target data-no-i18n>{_e(said)}</div>"
-            '<form action="/onepager-compare/target" method=post class=ls-inline>'
-            "<input type=hidden name=action value=clear>"
-            + _press("Clear the target", "target-clear", "lsTargetClear", variant="ghost")
+            '<form action="/onepager-compare/target" method=post class=ls-inline '
+            "id=lsTargetClearForm><input type=hidden name=action value=clear>"
+            + _press(
+                "Clear the target",
+                "target-clear",
+                "lsTargetClear",
+                variant="ghost",
+                # the keyboard's next stop once it is gone: the box, else the section's first
+                # control (a switch left on)
+                more=' data-ls-focus-next="'
+                + ("lsTarget" if held else "lsShowSwitch lsChangeSwitch")
+                + '"',
+            )
             + "</form>"
         )
     if held:
         parts.append(
-            '<form action="/onepager-compare/target" method=post class=ls-sched-form>'
+            '<form action="/onepager-compare/target" method=post class=ls-sched-form '
+            "id=lsTargetForm>"
             + input_html(
                 "target",
                 label="Target task's Unique ID",

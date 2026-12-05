@@ -27,10 +27,13 @@ from typing import TYPE_CHECKING
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    EXCEL_WORDS,
+    FROM_SCHEDULE,
     START_FINISH,
     Layout,
     OnePagerDoc,
     Window,
+    Words,
     build_layout,
     item_ident,
     item_label,
@@ -496,28 +499,42 @@ def _data_table(doc: OnePagerDoc) -> str:
     )
 
 
-def left_off_notice(lay: Layout | CompareLayout) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+def left_off_notice(
+    lay: Layout | CompareLayout, said: Words = EXCEL_WORDS
+) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
     """``(lead sentence, the rows left off, the layout's other notes)`` — ADR-0545, capacity.
 
     A list that does not fit one slide at the smallest size leaves its LAST rows off it, and the
     layout names them (``left_off``). That is an omission, not an assumption: both programs give
     it a notice of its own — the layout's sentence saying how many rows and why, then one line
     per row — and keep it out of "Read with an assumption". ``("", (), notes)`` when the slide
-    holds its whole list."""
+    holds its whole list.
+
+    The layout says its one-sentence form of the names in its document's words — a list's, or a
+    schedule's tasks (:func:`~schedule_forensics.reports.onepager.left_off_note`) — and a layout
+    carries no word of which: the note is recognised in EITHER wording (attack SK8A-01). ``said``
+    (:func:`~schedule_forensics.reports.onepager.words`) is only the fallback lead's: a caller
+    that names no document keeps today's words."""
     gone = tuple(lay.left_off)
     if not gone:
         return "", (), tuple(lay.notes)
-    named = set(left_off_note(gone))  # the layout's own one-sentence form of the same names
+    # the layout's own one-sentence form of the same names, in a list's words or a schedule's
+    named = {*left_off_note(gone), *left_off_note(gone, words(FROM_SCHEDULE))}
     notes = [n for n in lay.notes if n not in named]
     lead = next((n for n in notes if "does not fit one slide" in n), "")
     rest = tuple(n for n in notes if n != lead)
-    return lead or LEFT_OFF_LEAD, gone, rest
+    return lead or (LEFT_OFF_LEAD_TASKS if said.schedule else LEFT_OFF_LEAD), gone, rest
 
 
 #: What the left-off notice says when the layout's own density sentence is not among its notes.
 LEFT_OFF_LEAD = (
     "The slide cannot hold every row at the smallest size: the rows below are left off it. "
     "Every row is still in the data and in the Excel export."
+)
+#: ... of a schedule's slide, or a pair of schedules' (a schedule holds no rows).
+LEFT_OFF_LEAD_TASKS = (
+    "The slide cannot hold every selected task at the smallest size: the tasks below are left "
+    "off it. Every task is still in the data and in the Excel export."
 )
 
 

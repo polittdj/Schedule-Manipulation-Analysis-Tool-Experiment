@@ -1246,3 +1246,75 @@ def test_the_page_only_names_are_not_printed(live: Live, scripting: bool) -> Non
     assert LEFT_NAME in seen, on_screen
     assert {word for word, _tag, _visible in on_screen} >= {LEFT_NAME, PICKER_ALIAS}
     assert [row for row in printed if row[2] and row[1] != "OPTION"] == [], printed
+
+
+# --- the hooks the studio's script reads (sub-stage S) --------------------------------------------
+
+
+def _schedule_forms(page: Page) -> list[Form]:
+    return [f for f in page.reader.forms if f.action.rsplit("/", 1)[-1] in SCHEDULE_VERBS]
+
+
+SCHEDULE_VERBS = ("mapping", "target", "slack")
+
+
+def _attrs_of(page: Page, ident: str) -> dict[str, str]:
+    (found,) = [a for _tag, a in page.reader.elements if a.get("id") == ident]
+    return found
+
+
+def _lands_on(page: Page, chain: str) -> str:
+    """The first id of a ``data-ls-focus-next`` chain that stands on ``page`` (``""``: none)."""
+    return next((i for i in chain.split() if i in page.reader.ids), "")
+
+
+def test_every_schedule_form_has_a_stable_id_and_every_control_that_vanishes_names_where_focus_goes(
+    live: Live,
+) -> None:
+    """The script's queue keeps the latest submission of a form BY ITS ID, and its swap puts the
+    keyboard back BY ID: so every form of a schedule carries a stable id (typed here, never read
+    from the module), and every control a press makes vanish — a chip's "Remove …", "Clear the
+    target" — names in ``data-ls-focus-next`` the ids focus goes to, tried in order: pressed as a
+    browser with scripting off presses it, the first that stands on the next page is a control of
+    the same card (the next chip, else "Add a field", else the swimlane) or section. The auto
+    selects carry ``data-ls-auto`` and the buttons they stand in for ``data-ls-nojs``. Red before:
+    "8 | with an id: 0" (the planner's probe p3)."""
+    _drop(live, "March.xml", PRIOR_XML)
+    _choose(live, "list")
+    for key in ("std:Actual Start", PHASE):
+        live.press("/onepager/mapping", {"slot": "list", "add": key})
+    page = live.page("timeline")
+    rm = [f"lsRmForm-{key.encode().hex()}" for key in ("std:Actual Start", PHASE)]
+    assert sorted(f.attrs.get("id", "") for f in _schedule_forms(page)) == sorted(
+        ["lsFieldsForm", "lsAddForm", *rm]
+    )
+    for auto in ("lsLane", "lsInclude", "lsAdd"):
+        assert "data-ls-auto" in _attrs_of(page, auto), auto
+    for nojs in ("lsApply", "lsAddGo"):
+        assert "data-ls-nojs" in _attrs_of(page, nojs), nojs
+    first = f"lsRm-{b'std:Actual Start'.hex()}"
+    last = f"lsRm-{PHASE.encode().hex()}"
+    assert _attrs_of(page, first)["data-ls-focus-next"].split() == [last, "lsAdd", "lsLane"]
+    assert _attrs_of(page, last)["data-ls-focus-next"].split() == ["lsAdd", "lsLane"]
+    # pressed: the chain's first standing id is the next chip; the last chip's, "Add a field"
+    live.press("/onepager/mapping", page.forms("/onepager/mapping", "remove")[0].body())
+    after = live.page("timeline")
+    assert first not in after.reader.ids
+    assert _lands_on(after, _attrs_of(page, first)["data-ls-focus-next"]) == last
+    live.press("/onepager/mapping", after.one("/onepager/mapping", "remove").body())
+    assert _lands_on(live.page("timeline"), _attrs_of(after, last)["data-ls-focus-next"]) == "lsAdd"
+    # Compare: the two cards' forms, the target's two and the switches' two
+    _mapped_pair(live)
+    live.press("/onepager-compare/target", {"target": "4"})
+    live.press("/onepager-compare/slack", {"show": "on"})
+    page = live.page("compare")
+    ids = sorted(f.attrs.get("id", "") for f in _schedule_forms(page))
+    assert ids == sorted(
+        [f"{base}{sfx}" for base in ("lsFieldsForm", "lsAddForm") for sfx in ("Prior", "Current")]
+        + ["lsTargetForm", "lsTargetClearForm", "lsShowForm", "lsChangeForm"]
+    ), ids
+    chain = _attrs_of(page, "lsTargetClear")["data-ls-focus-next"]
+    live.press(
+        "/onepager-compare/target", page.one("/onepager-compare/target", "target-clear").body()
+    )
+    assert _lands_on(live.page("compare"), chain) == "lsTarget"

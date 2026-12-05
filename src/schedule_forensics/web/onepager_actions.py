@@ -28,6 +28,7 @@ from schedule_forensics.reports.onepager import (
     START_FINISH,
     OnePagerDoc,
     Window,
+    Words,
     has_uid_column,
     item_label,
     key_aliases,
@@ -1191,16 +1192,17 @@ def compare_pdf(
     )
 
 
-def _left_off_notes(lay: Any) -> list[str]:
+def _left_off_notes(lay: Any, said: Words) -> list[str]:
     """What the workbook's Notes table says about the rows a full slide leaves off (ADR-0545):
     the layout's own sentence — how many and why — then the rows by name. The workbook's tables
     hold EVERY row whatever the slide could draw; this is how it says which of them the slide
     of this very export does not show. ``[]`` when the slide holds the whole list (or there is
-    no slide)."""
+    no slide). ``said`` is the words of the slide's document(s) (:func:`words`): a schedule's
+    tasks are no list's rows (the lead's ruling on B11's V3)."""
     if lay is None:
         return []
-    lead, gone, _rest = left_off_notice(lay)
-    return [lead, *left_off_note(gone)] if gone else []
+    lead, gone, _rest = left_off_notice(lay, said)
+    return [lead, *left_off_note(gone, said)] if gone else []
 
 
 def onepager_workbook(
@@ -1216,7 +1218,7 @@ def onepager_workbook(
         doc,
         st.onepager_window,
         omitted,
-        extra_notes=(*layout_notes(doc), *_left_off_notes(lay)),
+        extra_notes=(*layout_notes(doc), *_left_off_notes(lay, words(doc.derived))),
     )
     # no slide at all: the window hid every item — or the list has none to show (review SKL-5)
     # — or it is a schedule that draws no task yet, which is no list without a usable item
@@ -1248,7 +1250,7 @@ def compare_workbook(
         doc,
         st.onepager_compare_window,
         omitted,
-        extra_notes=_left_off_notes(lay),
+        extra_notes=_left_off_notes(lay, doc.said),
         full=change_log_doc(st),
     )
     full = onepager_compare_doc(st)
