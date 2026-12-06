@@ -420,7 +420,12 @@ _TIMELINE_ITEMS = [
 ]
 #: ...and on the Compare fixture: a ghost is the PRIOR side (its completion unknown to the
 #: layout: ``None``), a solid shape the CURRENT side, a risk a current-side ``risk`` status.
-#: The compare docs carry no status column, so every ``complete`` is ``None`` here.
+#: The compare docs carry no status column, but their CURRENT items carry ``complete`` (True,
+#: False) and the slide draws the check and explains it in the legend: since LODESTAR 2.5
+#: (stage B3, contract G8) the alt text records the check the layout drew wherever the slide
+#: carries completion (``onepager.record_complete``), so those two say True and False — the
+#: pin moved from None, by name, 2026-12-04; 2.4.0 recorded None under a drawn check. No
+#: parsed workbook carries ``complete`` without a status column (stage B3: 0 of 42).
 _COMPARE_ITEMS = [
     {
         "complete": None,
@@ -436,7 +441,7 @@ _COMPARE_ITEMS = [
         "status": "slipped",
     },
     {
-        "complete": None,
+        "complete": True,
         "finish": "2026-04-01",
         "impact": "",
         "key": "e669869dcd5b7554",
@@ -462,7 +467,7 @@ _COMPARE_ITEMS = [
         "status": "slipped",
     },
     {
-        "complete": None,
+        "complete": False,
         "finish": "2026-08-26",
         "impact": "",
         "key": "4a20fa75f453e53f",

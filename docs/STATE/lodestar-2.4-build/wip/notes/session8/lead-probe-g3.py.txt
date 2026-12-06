@@ -1,0 +1,156 @@
+"""The lead's black-box probe of wave 2 group 1: the BUILT ARCHIVE as its own process, real .mpp, raw HTTP.
+
+Run: python probe_g1.py <python> <LODESTAR.pyz> <prior.mpp> <current.mpp> <port>
+"""
+from __future__ import annotations
+
+import html, json, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
+
+PY, PYZ, PRIOR, CURRENT, PORT = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+BASE = f"http://127.0.0.1:{PORT}"
+BOUNDARY = "----leadprobeg1"
+bad: list[str] = []
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def call(method, path, body=None, ctype="", headers=None, timeout=300):
+    req = urllib.request.Request(BASE + path, data=body, method=method)
+    if ctype:
+        req.add_header("Content-Type", ctype)
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    try:
+        with OPENER.open(req, timeout=timeout) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+def form(path, **fields):
+    return call("POST", path, urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded")
+
+
+def api(verb, raw=None, **fields):
+    body = raw if raw is not None else json.dumps(fields).encode()
+    s, h, b = call("POST", f"/api/{verb}", body, "application/json")
+    try:
+        return s, json.loads(b.decode() or "{}")
+    except ValueError:
+        return s, {"raw": b.decode("utf-8", "replace")[:200]}
+
+
+def upload(path, file, **fields):
+    parts = [f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items()]
+    parts.append(f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="{Path(file).name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode() + Path(file).read_bytes() + b"\r\n")
+    parts.append(f"--{BOUNDARY}--\r\n".encode())
+    return call("POST", path, b"".join(parts), f"multipart/form-data; boundary={BOUNDARY}")
+
+
+def page(path):
+    return call("GET", path)[2].decode("utf-8")
+
+
+def text(markup):
+    return html.unescape(re.sub(r"<[^>]+>", " ", markup))
+
+
+def card(t, cid):
+    start = t.find(f"id={cid}")
+    return "" if start < 0 else t[start : t.find("</section>", start)]
+
+
+def options(block, name):
+    m = re.search(rf"<select[^>]*\bname=\"?{name}\"?[^>]*>(.*?)</select>", block, re.S)
+    if not m:
+        return []
+    return [(html.unescape(v), html.unescape(re.sub(r"<[^>]+>", "", lab)).strip()) for v, lab in re.findall(r'<option[^>]*\bvalue="([^"]*)"[^>]*>(.*?)</option>', m.group(1), re.S) if v]
+
+
+def counts(block):
+    m = re.search(r"class=ls-sched-counts>(.*?)</span>", block, re.S)
+    return html.unescape(m.group(1)) if m else "(no counts line)"
+
+
+def expect(what, ok, detail=""):
+    print(("ok   " if ok else "BAD  ") + what + (f" | {detail}" if detail else ""))
+    if not ok:
+        bad.append(what)
+
+
+
+import io, zipfile
+proc = subprocess.Popen([PY, PYZ, "--no-browser", "--no-shortcut", "--port", str(PORT)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+try:
+    for _ in range(100):
+        try:
+            if call("GET", "/onepager", timeout=2)[0] == 200:
+                break
+        except Exception:
+            time.sleep(0.2)
+    for slot, f in (("prior", PRIOR), ("current", CURRENT)):
+        upload("/onepager-compare/upload", f, slot=slot)
+    t = page("/onepager-compare")
+    cur = card(t, "lsFieldsCurrent")
+    lanes, flags = options(cur, "lane"), options(cur, "include")
+    # CURRENT first: the flag x lane that selects the most tasks (of the first 2 lanes)
+    best = (0, None)
+    for fkey, flab in flags:
+        form("/onepager-compare/mapping", slot="current", lane=lanes[0][0], include=fkey)
+        cc = counts(card(page("/onepager-compare"), "lsFieldsCurrent"))
+        got = re.search(r"([\d,]+) selected", cc)
+        n = int(got.group(1).replace(",", "")) if got else 0
+        if n > best[0]:
+            best = (n, fkey, cc)
+    form("/onepager-compare/mapping", slot="current", lane=lanes[0][0], include=best[1])
+    t = page("/onepager-compare")
+    expect("CURRENT mapped selects tasks", best[0] > 0, best[2])
+    # PRIOR waits beside a mapped CURRENT: one press takes its fields
+    take = re.search(r'<form[^>]*id=lsTakeFormPrior[^>]*>(.*?)</form>', t, re.S)
+    expect("PRIOR is offered CURRENT's fields in one press", take is not None)
+    if take:
+        fields = dict(re.findall(r'<input type=hidden name=(\w+) value="?([^">]*)"?>', take.group(1)))
+        s, h, _b = form("/onepager-compare/mapping", **fields)
+        expect("the press is a form post that lands", s == 303, f"{s} fields {sorted(fields)}")
+    t = page("/onepager-compare")
+    pc = counts(card(t, "lsFieldsPrior"))
+    expect("PRIOR now selects tasks", "selected" in pc and "0 selected" not in pc, pc)
+    pick = re.search(r'<select[^>]*id="?lsTargetPick"?[^>]*>(.*?)</select>', t, re.S)
+    opts = re.findall(r'<option[^>]*value="([^"]*)"[^>]*>(.*?)</option>', pick.group(1), re.S) if pick else []
+    n_sel = int(re.search(r"([\d,]+) selected", counts(card(t, "lsFieldsCurrent"))).group(1).replace(",", ""))
+    expect("the picker lists exactly CURRENT's selected tasks", pick is not None and len(opts) == min(n_sel, 300), f"{len(opts)} options; CURRENT selects {n_sel}")
+    expect("the picker has no empty option and bare Unique IDs", all(v.isdigit() for v, _l in opts), str([v for v, _l in opts][:6]))
+    names = [html.unescape(l).split(" — ", 1)[1] for v, l in opts if " — " in html.unescape(l)]
+    s, got = api("target", page="compare", target=opts[0][0])
+    expect("a picked task sets the target", s == 200 and got.get("label") == f"Driving-slack target: Unique ID {opts[0][0]}", f"{got.get('label')!r} toast {str(got.get('toast'))[:200]}")
+    t2 = text(page("/onepager-compare"))
+    slack = re.findall(r"-?\d+\.\d\d d", t2)
+    print("     slack values on the page (2 decimals):", len(slack), slack[:8])
+    s, got = api("target", page="compare", target="999999")
+    t3 = text(page("/onepager-compare"))
+    expect("a target outside the options is said by Unique ID alone", "The target, Unique ID 999999, is not one of these tasks." in t3 or "999999" not in t3, re.search(r"[^.]*999999[^.]*\.", t3).group(0)[:200] if "999999" in t3 else "refused: " + str(got.get("toast"))[:160])
+    api("target", page="compare", target=opts[0][0])
+    api("slack", page="compare", show="on")
+    page_words = ["Use this task", "Or pick a task", "Any other task", "Use the PRIOR", "Use the CURRENT", "is not one of these tasks"]
+    for kind, path in (("xlsx", "/export/xlsx/onepager-compare"), ("pptx", "/export/pptx/onepager-compare"), ("pdf", "/export/pdf/onepager-compare")):
+        s, h, b = call("GET", path)
+        blob = b
+        if b[:2] == b"PK":
+            z = zipfile.ZipFile(io.BytesIO(b))
+            blob = b"\n".join(z.read(n) for n in z.namelist())
+        hit = [w for w in page_words if w.encode() in blob]
+        expect(f"the {kind} export carries no word of the picker or take-fields", s == 200 and not hit, f"{s} {len(b)}B {hit}")
+finally:
+    proc.terminate()
+    try:
+        proc.communicate(timeout=20)
+    except Exception:
+        proc.kill()
+print("RESULT:", "ALL OK" if not bad else f"{len(bad)} BAD: {bad}")

@@ -32,6 +32,7 @@
     pick: { from: "", to: "", kind: "FS" }, hover: "", drag: null,
     dataOpen: false, historyOpen: false, tour: null, demo: null, timers: [],
     scrubbing: false, previewSeq: 0, autoTourDone: false, busy: false, pendingToday: null,
+    queue: [], sent: {}, moving: {},
   };
   try { view.autoTourDone = sessionStorage.getItem("lodestar-tour-seen") === "1"; } catch (e) { /* none */ }
 
@@ -47,13 +48,87 @@
     if (view.busy && action !== "preview") return Promise.resolve(null);
     view.busy = true;
     var body = Object.assign({ page: view.page }, fields || {});
+    var m = moves(action, body.page);
+    hold(m);
     return post("/api/" + action, body).then(function (res) {
       view.busy = false;
-      if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "LODESTAR refused that.", "warn"); flushPendingToday(); return null; }
+      letGo(m);
+      if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "LODESTAR refused that.", "warn"); flushQueue(); flushPendingToday(); return null; }
       apply(res.data);
+      flushQueue();
       flushPendingToday();
       return res.data;
-    }, function () { view.busy = false; toast("LODESTAR is not answering — is its window still open?", "fail"); flushPendingToday(); return null; });
+    }, function () { view.busy = false; letGo(m); toast("LODESTAR is not answering — is its window still open?", "fail"); flushQueue(); flushPendingToday(); return null; });
+  }
+  // A FORM submitted while another call is in flight is never dropped: its LATEST submission
+  // waits — one place per form, keyed by the form's id, in the order the forms were first
+  // submitted — and is sent when the answer lands. A form with no id is not queued (as before).
+  var SLOT_NAME = { list: "the Timeline's schedule", prior: "PRIOR", current: "CURRENT" };
+  function slotsOf(seg, fields) {
+    if (seg === "mapping") {
+      if (fields.page !== "compare") return ["list"];
+      return fields.slot === "prior" || fields.slot === "current" ? [fields.slot] : [];
+    }
+    return seg === "target" || seg === "slack" ? ["prior", "current"] : [];
+  }
+  function enqueue(id, seg, fields) {
+    for (var i = 0; i < view.queue.length; i++) {
+      if (view.queue[i].id === id) { view.queue[i].seg = seg; view.queue[i].fields = fields; return; }
+    }
+    view.queue.push({ id: id, seg: seg, fields: fields, page: fields.page, slots: slotsOf(seg, fields) });
+  }
+  function notSent(gone, why) {
+    // LAW 1: the action and the slot — never a field, a task or a value
+    if (!gone.length) return;
+    var names = [];
+    gone.forEach(function (e) { e.slots.forEach(function (x) { var n = SLOT_NAME[x]; if (n && names.indexOf(n) < 0) names.push(n); }); });
+    var who = names.length ? names.join(" and ") : "this page";
+    toast((gone.length === 1 ? "The choice waiting for " + who + " was" : gone.length + " choices waiting for " + who + " were") + " not sent: " + why + ".", "warn");
+  }
+  function dropQueued(slots, why) {
+    var gone = [];
+    view.queue = view.queue.filter(function (e) {
+      var hit = e.slots.some(function (x) { return slots.indexOf(x) >= 0; });
+      if (hit) gone.push(e);
+      return !hit;
+    });
+    notSent(gone, why);
+  }
+  // A call that replaces or moves a slot's schedule (an undo, a redo, a clear, the example, a
+  // swap, an upload) holds that slot from the moment it is SENT until its answer lands: a choice
+  // still waiting for the slot is dropped then, and a choice made on its card meanwhile is not
+  // sent at all — it would change a schedule other than the one it was made on. One toast each.
+  function moves(action, page) {
+    var pageSlots = page === "compare" ? ["prior", "current"] : ["list"];
+    if (action === "undo" || action === "redo") return { slots: ["list", "prior", "current"], why: (action === "undo" ? "Undo" : "Redo") + " was sent first" };
+    if (action === "clear") return { slots: pageSlots, why: "the slot was cleared" };
+    if (action === "example") return { slots: pageSlots, why: "the example was loaded first" };
+    if (action === "swap") return { slots: ["prior", "current"], why: "the two slots were swapped first" };
+    return null;
+  }
+  function hold(m) {
+    if (!m) return;
+    dropQueued(m.slots, m.why);
+    m.slots.forEach(function (x) { var h = view.moving[x] || (view.moving[x] = { n: 0, why: "" }); h.n += 1; h.why = m.why; });
+  }
+  function letGo(m) {
+    if (!m) return;
+    m.slots.forEach(function (x) { var h = view.moving[x]; if (h && (h.n -= 1) <= 0) delete view.moving[x]; });
+  }
+  function movingWhy(slots) {
+    for (var i = 0; i < slots.length; i++) if (view.moving[slots[i]]) return view.moving[slots[i]].why;
+    return "";
+  }
+  function flushQueue() {
+    setTimeout(function () {
+      if (view.busy || !view.queue.length) return;
+      var e = view.queue.shift();
+      if (e.page !== view.page) { notSent([e], "the page was left"); flushQueue(); return; }
+      run(e.seg, e.fields);
+    }, 0);
+  }
+  function run(seg, fields) {
+    return act(seg, fields).then(function (st) { if (seg === "example" || seg === "mapping") maybeAutoTour(st); return st; });
   }
   // a data date set while another request is in flight is never dropped: the LATEST one waits
   // and is sent the moment the server answers (an arrow key held on the scrubber, a quick drag)
@@ -70,18 +145,24 @@
   function upload(form, file) {
     var fd = new FormData(form);
     if (file) fd.set("file", file, file.name);
+    // a choice waiting for this slot would land on the file that replaces its schedule: dropped
+    var to = form.getAttribute("action") || "", slot = to === "/onepager/upload" ? "list" : "";
+    if (to === "/onepager-compare/upload") { var sv = fd.get("slot"); slot = sv === "prior" || sv === "current" ? sv : ""; }
+    var m = slot ? { slots: [slot], why: "a file was loaded into its slot" } : null;
+    hold(m);
     form.classList.add("is-busy");
     return fetch(form.getAttribute("action"), {
       method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd,
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
       .then(function (res) {
         form.classList.remove("is-busy");
-        if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "The list was not loaded.", "warn"); return; }
+        letGo(m);
+        if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "The file was not loaded.", "warn"); return; }
         var moved = res.data && res.data.page && res.data.page !== view.page;
         apply(res.data);
         if (moved) { stopDemo(); try { history.pushState({ page: res.data.page }, "", res.data.path); } catch (e) { /* file: */ } }
         maybeAutoTour(res.data);
-      }, function () { form.classList.remove("is-busy"); toast("The upload did not reach LODESTAR.", "fail"); });
+      }, function () { form.classList.remove("is-busy"); letGo(m); toast("The upload did not reach LODESTAR.", "fail"); });
   }
   function loadPage(page, push) {
     return fetch("/api/state?page=" + encodeURIComponent(page), { credentials: "same-origin", headers: { Accept: "application/json" } })
@@ -95,14 +176,31 @@
   }
 
   // ── applying a state: swap the regions, repaint the slide, refresh the frame ───────────────
+  // A swap keeps what the analyst left, by element id: the open / closed state of every
+  // details[data-ls-keep]; the typed, unsent value of every input[data-ls-keep] whose server value
+  // did not change; and the keyboard — on the same id, else on the first id that stands of the
+  // ones the focused control named in data-ls-focus-next (read BEFORE the swap), else unchanged.
+  function each(host, sel, fn) { Array.prototype.forEach.call(host.querySelectorAll(sel), fn); }
   function swap(id, html) {
     var host = $(id);
     if (!host || typeof html !== "string") return;
-    var active = D.activeElement, keep = active && host.contains(active) && active.id ? active.id : "";
+    var active = D.activeElement, inside = !!active && host.contains(active);
+    var keep = inside && active.id ? active.id : "";
+    var next = inside && active.getAttribute ? (active.getAttribute("data-ls-focus-next") || "").split(" ") : [];
+    var opened = {}, typed = {};
+    each(host, "details[data-ls-keep][id]", function (d) { opened[d.id] = d.open; });
+    each(host, "input[data-ls-keep][id]", function (i) { typed[i.id] = { value: i.value, server: i.defaultValue }; });
     var scroll = host.scrollTop;
     host.innerHTML = html;
+    each(host, "details[data-ls-keep][id]", function (d) { if (Object.prototype.hasOwnProperty.call(opened, d.id)) d.open = opened[d.id]; });
+    each(host, "input[data-ls-keep][id]", function (i) {
+      var t = Object.prototype.hasOwnProperty.call(typed, i.id) ? typed[i.id] : null;
+      if (t && i.defaultValue === t.server && t.value !== t.server && t.value !== view.sent[i.id]) i.value = t.value;
+    });
     host.scrollTop = scroll;
-    if (keep) { var again = $(keep); if (again && again.focus) try { again.focus({ preventScroll: true }); } catch (e) { again.focus(); } }
+    var to = keep && $(keep) ? $(keep) : null;
+    for (var n = 0; !to && n < next.length; n++) to = next[n] ? $(next[n]) : null;
+    if (to && to.focus) try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
   }
   function apply(st) {
     if (!st) return;
@@ -284,7 +382,7 @@
   D.addEventListener("pointercancel", function () { view.drag = null; rings(); });
 
   // ── forms: every submit becomes a live call (scripting off, they post as they are) ──────────
-  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1 };
+  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1, mapping: 1, target: 1, slack: 1 };
   D.addEventListener("submit", function (ev) {
     var form = ev.target, url = form.getAttribute("action") || "";
     if (url === "/quit") { stopDemo(); return; } // the stopped page is a real navigation
@@ -292,7 +390,8 @@
     var fd = new FormData(form);
     if (ev.submitter && ev.submitter.name) fd.set(ev.submitter.name, ev.submitter.value);
     var fields = {};
-    fd.forEach(function (v, k) { if (typeof v === "string" && k !== "next") fields[k] = v; });
+    // a name the form carries twice posts its FIRST value, as the form door keeps it (v[0])
+    fd.forEach(function (v, k) { if (typeof v === "string" && k !== "next" && !Object.prototype.hasOwnProperty.call(fields, k)) fields[k] = v; });
     if (seg === "upload") {
       ev.preventDefault();
       var input = form.querySelector("input[type=file]");
@@ -310,8 +409,36 @@
       addLink(fields.pred, fields.succ, fields.kind || view.pick.kind);
       return;
     }
-    act(seg, fields).then(function (st) { if (seg === "example") maybeAutoTour(st); });
+    var held = slotsOf(seg, fields), why = movingWhy(held);
+    if (why) { notSent([{ slots: held }], why); return; }
+    // a typed value sent is no longer unsent text: a swap does not put it back
+    each(form, "input[data-ls-keep][id]", function (i) { view.sent[i.id] = i.value; });
+    if (view.busy && form.id) { enqueue(form.id, seg, fields); return; }
+    run(seg, fields);
   });
+  // An auto select (data-ls-auto) commits its form without its button: a POINTER choice at once;
+  // a KEYBOARD change on blur or Enter, ONCE, and only if it differs from the value the server
+  // rendered (three ArrowDown are one step, not three).
+  function isAuto(t) { return !!t && t.tagName === "SELECT" && t.hasAttribute("data-ls-auto") && !!t.form; }
+  function rendered(sel) {
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].defaultSelected) return sel.options[i].value;
+    return sel.options.length ? sel.options[0].value : "";
+  }
+  function commitAuto(sel) {
+    var v = sel.value;
+    if (v === rendered(sel) || v === sel.getAttribute("data-ls-sent") || (sel.name === "add" && !v)) return;
+    sel.setAttribute("data-ls-sent", v);
+    sel.form.requestSubmit();
+  }
+  var autoByKey = false;
+  D.addEventListener("keydown", function (ev) {
+    if (!isAuto(ev.target)) return;
+    if (ev.key === "Enter") { ev.preventDefault(); commitAuto(ev.target); return; }
+    if (ev.key !== "Tab" && ev.key !== "Shift") autoByKey = true;
+  }, true);
+  D.addEventListener("pointerdown", function (ev) { if (isAuto(ev.target)) autoByKey = false; }, true);
+  D.addEventListener("focusin", function (ev) { if (isAuto(ev.target)) autoByKey = false; });
+  D.addEventListener("focusout", function (ev) { if (isAuto(ev.target)) commitAuto(ev.target); });
   // the title commits on blur / Enter; a date input commits when it changes
   D.addEventListener("change", function (ev) {
     var t = ev.target;
@@ -321,13 +448,23 @@
     if (t.id === "lsTo") { view.pick.to = t.value; syncPick(); return; }
     if (t.name === "kind" && t.closest && t.closest("#lsKind")) { view.pick.kind = t.value; markKind(); rings(); return; }
     if (t.type === "file" && t.form && t.files && t.files.length) { upload(t.form); return; }
+    if (isAuto(t)) { if (!autoByKey) commitAuto(t); return; }
   });
   D.addEventListener("keydown", function (ev) {
     if (ev.key === "Enter" && ev.target && ev.target.id === "lsTitle") { ev.preventDefault(); ev.target.blur(); }
   });
 
   // ── drop zones ─────────────────────────────────────────────────────────────────────────────
-  function zoneOf(target) { return target && target.closest ? target.closest("[data-ls-drop]") : null; }
+  // a schedule's card is no drop zone itself (upload() takes a FORM): a drop on it goes to its
+  // slot's form, found by this FIXED table — never by a selector built from the attribute's text
+  var CARD_ZONE = { list: "lsDrop", prior: "lsSlotPrior", current: "lsSlotCurrent" };
+  function zoneOf(target) {
+    if (!target || !target.closest) return null;
+    var z = target.closest("[data-ls-drop]");
+    if (z) return z;
+    var card = target.closest(".ls-sched[data-ls-slot]"), slot = card ? card.getAttribute("data-ls-slot") : "";
+    return slot && Object.prototype.hasOwnProperty.call(CARD_ZONE, slot) ? $(CARD_ZONE[slot]) : null;
+  }
   ["dragenter", "dragover"].forEach(function (name) {
     D.addEventListener(name, function (ev) {
       ev.preventDefault();
@@ -348,7 +485,7 @@
     if (!z && view.page === "timeline") z = $("lsDrop"); // the Timeline takes a drop anywhere
     if (!z) {
       var hint = $("lsDropHint");
-      var msg = "Drop the workbook onto the PRIOR or the CURRENT slot — the page never guesses which list is which.";
+      var msg = "Drop the file onto the PRIOR or the CURRENT slot — the page never guesses which is which.";
       if (hint) { hint.textContent = msg; hint.hidden = false; }
       toast(msg, "warn");
       return;
@@ -492,7 +629,7 @@
 
   // ── print: the slide alone, landscape, on a white ground ───────────────────────────────────
   function printSlide() {
-    if (!view.slide) { toast("There is no slide to print yet — load a list first.", "warn"); return; }
+    if (!view.slide) { toast("There is no slide to print yet — load a list or a schedule first.", "warn"); return; }
     paintMarks();
     try { window.print(); } catch (e) { /* the browser has no print */ }
   }
@@ -509,7 +646,7 @@
 
   // ── the command palette ────────────────────────────────────────────────────────────────────
   var paletteSel = 0, paletteList = [];
-  function exportLink(id) { var a = $(id); if (a) a.click(); else toast("Load a list first — there is nothing to export yet.", "warn"); }
+  function exportLink(id) { var a = $(id); if (a) a.click(); else toast("Load a list or a schedule first — there is nothing to export yet.", "warn"); }
   function commands() {
     var c = [
       { label: S.loaded.timeline ? "Replace the list" : "Load a list", hint: "Timeline", run: function () { goThen("timeline", function () { var i = $("lsFile"); if (i) i.click(); }); } },
@@ -623,8 +760,9 @@
   }
   window.addEventListener("resize", function () { if (view.tour) placeTour(); });
   function maybeAutoTour(st) {
-    // the tour starts by itself after the FIRST list load of a session, from step 2
-    if (!st || !st.label || view.autoTourDone || st.page !== "timeline") return;
+    // the tour starts by itself over the session's FIRST slide on the Timeline, from step 2 —
+    // never over a schedule whose fields are not chosen yet (it draws no slide)
+    if (!st || st.kind !== "slide" || view.autoTourDone || st.page !== "timeline") return;
     setTimeout(function () { startTour(1); }, 650);
   }
 

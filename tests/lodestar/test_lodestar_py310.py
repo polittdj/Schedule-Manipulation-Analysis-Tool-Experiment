@@ -247,6 +247,41 @@ def test_end_to_end_on_python_3_10(py310: str, tmp_path: Path) -> None:
     pyz._end_to_end(py310, pyz.PYZ, tmp_path)
 
 
+def test_a_second_bind_on_a_running_lodestars_port_is_refused(py310: str, tmp_path: Path) -> None:
+    """R-L1 (6), on the REAL platform (CI's windows-latest job runs this module): LODESTAR started
+    from the archive, then a second socket — made the attacker's way, ``SO_REUSEADDR`` set — binds
+    its address. On Windows that bind SUCCEEDED while LODESTAR set ``SO_REUSEADDR`` itself (another
+    account's socket too, by Microsoft's table); LODESTAR now sets ``SO_EXCLUSIVEADDRUSE`` and not
+    ``SO_REUSEADDR``, so it is REFUSED (``WSAEACCES``, or ``WSAEADDRINUSE``). On POSIX the same bind
+    is refused whatever LODESTAR sets (``EADDRINUSE``): there this is the Linux control, not proof.
+    No skip: the platform is a branch, not a reason to stop."""
+    import errno
+    import socket
+
+    proc, port, _out, _err = pyz._launch(
+        [py310, str(pyz.PYZ), "--no-browser", "--no-shortcut"], tmp_path
+    )
+    try:
+        attacker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            attacker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            with pytest.raises(OSError) as refused:
+                attacker.bind(("127.0.0.1", port))
+        finally:
+            attacker.close()
+        if os.name == "nt":
+            # Winsock's codes: WSAEACCES 10013 (the table's ACCESS), WSAEADDRINUSE 10048 (INUSE)
+            assert refused.value.errno in (10013, 10048, errno.EACCES, errno.EADDRINUSE), refused
+        else:
+            assert refused.value.errno == errno.EADDRINUSE, refused
+    finally:
+        pyz._quit(port)
+        try:
+            proc.wait(timeout=30)
+        finally:
+            pyz._stop(proc)
+
+
 # ── twins: each check, broken one way, red by name ────────────────────────────────────────────
 
 

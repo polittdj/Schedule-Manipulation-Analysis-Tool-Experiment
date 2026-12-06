@@ -7,9 +7,9 @@ asked for, in both directions:
 
 * a record is **format 2 only when one of its lists carries the column**, and format 1 — the
   bytes LODESTAR 2.1 itself wrote — for every slide a 2.1 program could draw;
-* this program reads formats 1 and 2 and refuses the next one BY NAME on every carrier — the
-  Excel workbook included, which until now was never checked (a format-2 workbook restored in
-  2.1 as "0 item(s)", replacing the slide on screen);
+* this program reads formats 1 and 2 (and, since LODESTAR 2.5, a schedule's format 4) and refuses
+  any other BY NAME on every carrier — the Excel workbook included, which until now was never
+  checked (a format-2 workbook restored in 2.1 as "0 item(s)", replacing the slide on screen);
 * a list with the column restores to a document EQUAL to the exported one (ids, keys, notes,
   skipped rows) through the Excel sheets, the PDF attachment and the PowerPoint part;
 * a record LODESTAR 2.1 wrote restores exactly as 2.1 restored it (derived on the pristine tree);
@@ -147,7 +147,9 @@ def test_a_record_is_format_2_only_when_one_of_its_lists_carries_the_column() ->
     assert fmt(_compare(PRIOR5, ROWS6), "compare") == 2  # either list is enough
     assert fmt(_compare(PRIOR6, ROWS5), "compare") == 2
     assert fmt(_compare(PRIOR5, ROWS5), "compare") == 1
-    assert fmt(Session(), "timeline") == 1 and sp.FORMAT == 2 and sp.FORMATS == (1, 2)
+    # MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24): FORMATS was (1, 2); a schedule's
+    # record is format 4 (SCHEDULE_FORMAT), and FORMAT — the Unique-ID format — stays 2
+    assert fmt(Session(), "timeline") == 1 and sp.FORMAT == 2 and sp.FORMATS == (1, 2, 4)
 
 
 def test_the_record_of_a_list_with_the_column_holds_its_six_cells_as_read() -> None:
@@ -163,18 +165,27 @@ def test_the_record_of_a_list_with_the_column_holds_its_six_cells_as_read() -> N
     assert len(rec["lodestar"]["links"][0]["pred_ident"]) == 4  # the identity is unchanged
 
 
-@pytest.mark.parametrize("fmt", [1, 2])
-def test_this_program_reads_formats_1_and_2(fmt: int) -> None:
+@pytest.mark.parametrize("fmt", [1, 2, 4])
+def test_this_program_reads_formats_1_2_and_4(fmt: int) -> None:
+    """MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24): was
+    ``test_this_program_reads_formats_1_and_2``, over 1 and 2. Format 4 is a schedule's: a
+    record that says 4 holds a list that says it was derived from one (G45 a), so that is what
+    the record read here carries."""
     rec = sp.build_payload(_timeline(), "timeline", program="p")
     rec["lodestar"]["format"] = fmt
+    if fmt == sp.SCHEDULE_FORMAT:
+        rec["lodestar"]["lists"]["list"]["derived"] = sp.DERIVED
     assert sp.parse_payload(sp.payload_bytes(rec))["lodestar"]["format"] == fmt
 
 
-@pytest.mark.parametrize("bad", [3, 0, "2", None, True, 2.5])
+@pytest.mark.parametrize("bad", [3, 0, "2", None, True, 2.5, 5])
 def test_any_other_format_is_refused_by_name(bad: object) -> None:
+    """MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24 and the operator's ruling 9): the
+    sentence was "this program reads formats 1 and 2"; it lists the three it reads now, and 3 —
+    reserved by nothing — is refused by it like any other number (5 joins the numbers tried)."""
     rec = sp.build_payload(_timeline(), "timeline", program="p")
     rec["lodestar"]["format"] = bad
-    with pytest.raises(sp.PayloadError, match=r"this program reads formats 1 and 2") as err:
+    with pytest.raises(sp.PayloadError, match=r"this program reads formats 1, 2 and 4") as err:
         sp.parse_payload(sp.payload_bytes(rec))
     assert f"the record is format {bad!r};" in str(err.value)
 
@@ -300,14 +311,17 @@ def _workbook_in_format(st: Session, fmt: object) -> bytes:
 
 def test_an_excel_export_in_a_later_format_is_refused_by_name_and_the_slide_is_kept() -> None:
     """Until 2.2 the Excel carrier's record was never checked: a workbook from a later program
-    restored as whatever its rows happened to read as, REPLACING the slide on screen."""
+    restored as whatever its rows happened to read as, REPLACING the slide on screen.
+
+    MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24, ruling 9): the sentence was "…reads
+    formats 1 and 2."; 3 stays the number refused — nothing reserves it."""
     later = _workbook_in_format(_timeline(), 3)
     st = _timeline(ROWS5)
     mine = st.onepager
     got = actions.restore_export(st, "timeline", "later.xlsx", later, max_bytes=_CAP)
     assert got == (
         "Nothing restored from later.xlsx: the record is format 3; this program reads formats "
-        "1 and 2."
+        "1, 2 and 4."
     )
     assert st.onepager is mine and len(st.onepager_links) == 2  # nothing was touched
     # formats 1 and 2 restore through the same door

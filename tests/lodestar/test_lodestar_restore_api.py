@@ -17,13 +17,16 @@ import json
 import socketserver
 import threading
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 import pytest
 from lodestar_probe import PRIOR_ROWS, ROWS, Reply, multipart, request, upload
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports import session_payload as sp
+from schedule_forensics.web import lodestar_schedule as ls
 from web.onepager_twin import twin_xlsx
 
 TODAY = dt.date(2026, 9, 1)
@@ -286,5 +289,44 @@ def test_mutation_a_record_with_the_wrong_format_is_refused(live: Live) -> None:
     # with the Unique-ID column) and reads, so the wrong format is the next one, 3
     rec["lodestar"]["format"] = 3
     bad = sp.payload_bytes(rec)
-    with pytest.raises(sp.PayloadError, match="format 3; this program reads formats 1 and 2"):
+    # MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24, ruling 9): the sentence was "…reads
+    # formats 1 and 2"; it names the three read now, and 3 — reserved by nothing — is refused
+    with pytest.raises(sp.PayloadError, match="format 3; this program reads formats 1, 2 and 4"):
         sp.parse_payload(bad)
+
+
+# ── a schedule's slide (LODESTAR 2.5, record format 4: stage B4) ───────────────────────────────
+
+#: A real MSPDI of 28 tasks (the server tests' own).
+_MSPDI = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures"
+    / "test_projects"
+    / "TP1_Library_Progressed.xml"
+)
+
+
+@pytest.mark.parametrize("fmt", ["pptx", "xlsx", "pdf"])
+def test_a_schedules_export_restores_through_lodestars_one_door(live: Live, fmt: str) -> None:
+    """A schedule dropped on the Timeline, its fields chosen, exported and restored over HTTP:
+    the slide comes back through the studio's ONE door as the document it was — field for field,
+    but the schedule it held and its digest (G24) — because the door hands the record's positional
+    reader the one function that writes a schedule document's sentences. Seen red without the
+    door's ``schedule_sentences``: "the record holds a list derived from a schedule, which this
+    page cannot restore"."""
+    assert _drop(live, "/onepager/upload", "plan.xml", _MSPDI.read_bytes()).status == 200
+    held = live.state.onepager
+    assert held is not None and held.derived == "schedule" and held.schedule is not None
+    text = sr.text_fields(held.schedule)
+    lane = text[0].key if text else "std:WBS"
+    live.state.onepager = ls.remap(held, sr.FieldMapping(lane=lane, include="std:Active"))
+    was = live.state.onepager
+    assert was.items, "the mapping draws nothing"
+    data = _exported(live, fmt, "onepager")
+    _api(live, "clear", page="timeline")
+    assert live.state.onepager is None
+    got = _drop(live, "/onepager/restore/upload", f"export.{fmt}", data)
+    assert got.status == 200, got.text[:300]
+    said = json.loads(got.body)
+    assert said["label"] == f"Restored from export.{fmt}", said["toast"]["text"]
+    assert live.state.onepager == replace(was, schedule=None, schedule_digest="")

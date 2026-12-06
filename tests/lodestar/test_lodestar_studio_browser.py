@@ -37,6 +37,7 @@ disk) and asserts the SAME check goes red by name.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import socketserver
 import threading
@@ -48,6 +49,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import test_lodestar_studio_schedule_controls as cc
 from lodestar_probe import ROWS, upload
 
 from schedule_forensics.lodestar import server as server_mod
@@ -248,7 +250,7 @@ def test_mutation_a_studio_that_lets_forms_post_navigates(browser: Any, tmp_path
     patch = {
         "lodestar_studio.js": (
             "var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, "
-            "example: 1, risks: 1 };",
+            "example: 1, risks: 1, mapping: 1, target: 1, slack: 1 };",
             "var API = {};",
         )
     }
@@ -1491,3 +1493,554 @@ def test_the_tour_opens_on_the_six_columns_of_the_template(browser: Any) -> None
         body = page.inner_text(".ls-tour")
     assert "A swimlane · B Unique ID · C task · D start · E finish · F complete" in body
     assert "B item" not in body
+
+
+# ── a schedule's controls with scripting on (LODESTAR 2.5, stage C, sub-stage S) ─────────────
+#
+# The schedule's forms (its fields, the pair's target and switches) post as live calls; its
+# selects choose at once; a choice made while a call is in flight waits its turn (the latest of a
+# form's); a swap keeps a closed card, unsent text and the keyboard's place; a file dropped on a
+# card lands in its slot; the tour waits for a slide. A slow answer is a server HELD BY AN EVENT.
+
+#: The toast a queued choice dropped by an upload to its slot says (typed; LAW 1: the action and
+#: the slot, never a field or a task).
+DROPPED_BY_UPLOAD = "The choice waiting for PRIOR was not sent: a file was loaded into its slot."
+
+
+def _live(s: Studio) -> Any:
+    """The C-core file's no-script driver on this studio's server (its reader, its forms)."""
+    return cc.Live(s.server, s.state, threading.current_thread())
+
+
+def _posts(page: Any, base: str) -> list[tuple[str, str]]:
+    """Every POST the page sends from now on: ``(path, body)``."""
+    sent: list[tuple[str, str]] = []
+    page.on(
+        "request",
+        lambda r: (
+            sent.append((r.url[len(base) :], r.post_data or "")) if r.method == "POST" else None
+        ),
+    )
+    return sent
+
+
+def _until(page: Any, test: Any, what: str, timeout: float = 10.0) -> None:
+    """Wait until ``test()`` holds (the server's own state), or fail naming ``what``."""
+    end = time.monotonic() + timeout
+    while not test():
+        assert time.monotonic() < end, f"never: {what}"
+        page.wait_for_timeout(50)
+
+
+def _quiet(page: Any) -> None:
+    page.wait_for_function(
+        "() => !LSStudio.view.busy && (LSStudio.view.queue || []).length === 0"
+        " && LSStudio.view.pendingToday === null",
+        timeout=10_000,
+    )
+    page.wait_for_timeout(200)
+
+
+def _hold(monkeypatch: pytest.MonkeyPatch, path: str) -> tuple[threading.Event, threading.Event]:
+    """The server holds the FIRST studio call to ``path`` until the test lets it go — in its body
+    read, before the session lock, so the browser really has a call in flight. ``(arrived,
+    release)``."""
+    arrived, release = threading.Event(), threading.Event()
+    real = server_mod._Handler._json_body
+
+    def held(self: Any, **kw: Any) -> dict[str, Any]:
+        if self.path == path and not arrived.is_set():
+            arrived.set()
+            release.wait(timeout=20)
+        return real(self, **kw)  # type: ignore[no-any-return]
+
+    monkeypatch.setattr(server_mod._Handler, "_json_body", held)
+    return arrived, release
+
+
+def _schedule(s: Studio, *, mapped: bool = True, extras: tuple[str, ...] = ()) -> None:
+    """A schedule on the Timeline (posted as a no-script browser does), then the page."""
+    live = _live(s)
+    cc._drop(live, "March.xml", cc.PRIOR_XML)
+    if mapped:
+        cc._choose(live, "list")
+    for key in extras:
+        live.press("/onepager/mapping", {"slot": "list", "add": key})
+    s.page.goto(s.base + "/onepager")
+
+
+def _pair(s: Studio, *, target: str = "", show: bool = False) -> None:
+    """A mapped pair on Compare (a target, the slack switch on, as asked), then the page."""
+    live = _live(s)
+    cc._mapped_pair(live)
+    if target:
+        live.press("/onepager-compare/target", {"target": target})
+    if show:
+        live.press("/onepager-compare/slack", {"show": "on"})
+    s.page.goto(s.base + "/onepager-compare")
+
+
+def _lane(s: Studio) -> str:
+    doc = s.state.onepager
+    return "" if doc is None or doc.mapping is None else doc.mapping.lane
+
+
+def _slack_state(s: Studio) -> tuple[int | None, bool]:
+    doc = s.state.onepager_current
+    return (
+        (None, False)
+        if doc is None or doc.slack is None
+        else (doc.slack.target, doc.slack.show_slack)
+    )
+
+
+@pytest.mark.parametrize("verb", ["mapping", "target", "slack"])
+def test_a_schedule_form_is_a_live_call_with_scripting_on(browser: Any, verb: str) -> None:
+    """A schedule's form — its fields, the target, a switch — is a studio call: a ``POST
+    /api/<verb>``, the session changed, no new document. Red before S: each navigated."""
+    with _studio(browser) as s:
+        page = s.page
+        if verb == "mapping":
+            _schedule(s, mapped=False)
+        else:
+            _pair(s, target="4" if verb == "slack" else "")
+        loads, sent = _watch_loads(page), _posts(page, s.base)
+        if verb == "mapping":
+            page.evaluate(
+                """([lane, flag]) => { document.getElementById('lsLane').value = lane;
+                  document.getElementById('lsInclude').value = flag;
+                  document.getElementById('lsFieldsForm').requestSubmit(); }""",
+                [cc.LANE, cc.FLAG],
+            )
+            _until(page, lambda: _lane(s) == cc.LANE, "the fields chosen")
+        elif verb == "target":
+            page.fill("#lsTarget", "4")
+            page.click("#lsTargetSet")
+            _until(page, lambda: _slack_state(s)[0] == 4, "the target set")
+        else:
+            page.click("#lsShowSwitch")
+            _until(page, lambda: _slack_state(s)[1] is True, "the switch on")
+        page.wait_for_timeout(300)
+        assert _loads(page, loads) == 0
+        assert [p for p, _b in sent] == [f"/api/{verb}"]
+
+
+def test_a_one_button_form_with_a_hidden_field_posts_it_without_a_submitter(browser: Any) -> None:
+    """Stage C's one-button forms carry their meaning in a HIDDEN field, never on the button: a
+    browser that gives the submit no ``submitter`` still posts it whole."""
+    with _studio(browser) as s:
+        page = s.page
+        _pair(s, target="4")
+        page.evaluate(
+            "() => Object.defineProperty(SubmitEvent.prototype, 'submitter',"
+            " { get() { return undefined; }, configurable: true })"
+        )
+        loads, sent = _watch_loads(page), _posts(page, s.base)
+        page.click("#lsShowSwitch")
+        _until(page, lambda: _slack_state(s)[1] is True, "the switch on")
+        assert _loads(page, loads) == 0
+        assert [(p, json.loads(b).get("show")) for p, b in sent] == [("/api/slack", "on")]
+
+
+def test_a_pointer_choice_on_an_auto_select_is_one_call_at_once(browser: Any) -> None:
+    """A choice from the list (Playwright's ``select_option``: the value set and ``change`` fired,
+    no key pressed) commits at once: ONE call, ONE step, no button pressed."""
+    with _studio(browser) as s:
+        page = s.page
+        _schedule(s)
+        steps, sent = len(s.state.history.past), _posts(page, s.base)
+        page.select_option("#lsLane", cc.PHASE)
+        _until(page, lambda: _lane(s) == cc.PHASE, "the swimlane chosen")
+        _quiet(page)
+        assert [p for p, _b in sent] == ["/api/mapping"]
+        assert [x.label for x in s.state.history.past[steps:]] == ["Swimlane field chosen"]
+
+
+@pytest.mark.parametrize("then", ["blur", "enter"])
+def test_arrow_keys_on_an_auto_select_are_one_step_on_blur_or_enter(
+    browser: Any, then: str
+) -> None:
+    """Three ArrowDown on a closed select move its value three times and send NOTHING; leaving it
+    (Tab) or Enter sends ONE call — one step in the log, the value the keys reached. UNVERIFIED
+    beyond headless Chromium on Linux (a closed select on an arrow key in Chrome / Edge on
+    Windows and macOS)."""
+    with _studio(browser) as s:
+        page = s.page
+        _schedule(s, mapped=False)
+        steps, sent = len(s.state.history.past), _posts(page, s.base)
+        page.focus("#lsLane")
+        for _ in range(3):
+            page.keyboard.press("ArrowDown")
+        page.wait_for_timeout(400)
+        assert page.input_value("#lsLane") == cc.AREA and sent == []
+        page.keyboard.press("Tab" if then == "blur" else "Enter")
+        _until(page, lambda: _lane(s) == cc.AREA, "the swimlane chosen")
+        _quiet(page)
+        assert [p for p, _b in sent] == ["/api/mapping"]
+        assert [x.label for x in s.state.history.past[steps:]] == ["Swimlane field chosen"]
+
+
+def test_an_auto_selects_button_is_hidden_with_scripting_on_and_submits_with_it_off(
+    browser: Any,
+) -> None:
+    """ "Apply fields" and "Add field" stand for the selects' own commit: hidden with scripting
+    on, and with it off the very buttons that submit the forms."""
+    with _studio(browser) as s:
+        _schedule(s, mapped=False)
+        assert s.page.is_hidden("#lsApply") and s.page.is_hidden("#lsAddGo")
+        off = browser.new_context(java_script_enabled=False)
+        try:
+            tab = off.new_page()
+            tab.goto(s.base + "/onepager")
+            assert tab.is_visible("#lsApply") and tab.is_visible("#lsAddGo")
+            tab.select_option("#lsLane", cc.LANE)
+            tab.select_option("#lsInclude", cc.FLAG)
+            with tab.expect_navigation():
+                tab.click("#lsApply")
+            assert _lane(s) == cc.LANE
+            tab.select_option("#lsAdd", cc.PHASE)
+            with tab.expect_navigation():
+                tab.click("#lsAddGo")
+            doc = s.state.onepager
+            assert doc is not None and doc.mapping is not None
+            assert doc.mapping.extras == (cc.PHASE,)
+        finally:
+            off.close()
+
+
+def _while_a_title_is_held(
+    s: Studio, monkeypatch: pytest.MonkeyPatch
+) -> tuple[threading.Event, list[tuple[str, str]]]:
+    """A mapped schedule on the Timeline and a title call the server holds: in flight."""
+    arrived, release = _hold(monkeypatch, "/api/title")
+    _schedule(s)
+    sent = _posts(s.page, s.base)
+    s.page.fill("#lsTitle", "Held title")
+    s.page.press("#lsTitle", "Enter")
+    assert arrived.wait(timeout=10), "the title call never reached the server"
+    assert s.page.evaluate("() => LSStudio.view.busy") is True
+    return release, sent
+
+
+def test_a_choice_made_while_a_call_is_in_flight_is_not_lost(
+    browser: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A field added while a title call is in flight waits its turn and lands after it: both
+    changes, two steps, in that order. Red before S: the choice was dropped without a word."""
+    with _studio(browser) as s:
+        release, sent = _while_a_title_is_held(s, monkeypatch)
+        s.page.select_option("#lsAdd", cc.PHASE)
+        s.page.wait_for_timeout(200)
+        release.set()
+        _until(s.page, lambda: s.state.onepager_title == "Held title", "the title")
+        _quiet(s.page)
+        doc = s.state.onepager
+        assert doc is not None and doc.mapping is not None and doc.mapping.extras == (cc.PHASE,)
+        assert [x.label for x in s.state.history.past[-2:]] == [
+            "Slide title changed",
+            "A field added",
+        ]
+        assert [p for p, _b in sent] == ["/api/title", "/api/mapping"]
+
+
+def test_the_latest_of_two_submissions_of_one_form_wins_while_busy(
+    browser: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two choices on ONE form while a call is in flight: the LATEST is sent, once."""
+    with _studio(browser) as s:
+        release, sent = _while_a_title_is_held(s, monkeypatch)
+        s.page.select_option("#lsLane", cc.PHASE)
+        s.page.select_option("#lsLane", cc.AREA)
+        s.page.wait_for_timeout(200)
+        release.set()
+        _until(s.page, lambda: s.state.onepager_title == "Held title", "the title")
+        _quiet(s.page)
+        assert _lane(s) == cc.AREA
+        assert [p for p, _b in sent] == ["/api/title", "/api/mapping"]
+        assert s.state.history.past[-1].label == "Swimlane field chosen"
+
+
+def test_a_choice_queued_before_an_upload_to_its_slot_is_dropped_with_a_word(
+    browser: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A choice for PRIOR waits behind a call in flight; a file is then loaded into PRIOR: the
+    choice is NOT sent onto the file that replaced its schedule, and one toast says so — the
+    action and the slot, never a field. Red before S: nothing was queued, the choice was lost
+    without a word."""
+    arrived, release = _hold(monkeypatch, "/api/title")
+    with _studio(browser) as s:
+        page = s.page
+        _pair(s)
+        sent = _posts(page, s.base)
+        page.fill("#lsTitle", "Held title")
+        page.press("#lsTitle", "Enter")
+        assert arrived.wait(timeout=10)
+        page.select_option("#lsLanePrior", cc.PHASE)
+        page.wait_for_timeout(200)
+        nxt = tmp_path / "May.xml"
+        nxt.write_bytes(cc.PRIOR_XML)
+        page.set_input_files("#lsFilePrior", str(nxt))
+        _until(page, lambda: (s.state.onepager_prior or op_none).source == "May.xml", "the upload")
+        release.set()
+        _quiet(page)
+        toasts = page.eval_on_selector_all(".aismat-toast__msg", "ns => ns.map(n => n.textContent)")
+        assert DROPPED_BY_UPLOAD in toasts, toasts
+        assert "/api/mapping" not in [p for p, _b in sent]
+        prior = s.state.onepager_prior
+        assert prior is not None and prior.mapping is not None and prior.mapping.lane == cc.LANE
+
+
+#: What a choice made WHILE its slot's schedule is being replaced or moved is told (typed; LAW 1:
+#: the action and the slot, never a field or a task).
+DROPPED_IN_FLIGHT = {
+    "undo": "The choice waiting for the Timeline's schedule was not sent: Undo was sent first.",
+    "swap": "The choice waiting for PRIOR was not sent: the two slots were swapped first.",
+    "upload": (
+        "The choice waiting for the Timeline's schedule was not sent:"
+        " a file was loaded into its slot."
+    ),
+}
+
+
+def _hold_upload(
+    monkeypatch: pytest.MonkeyPatch, path: str
+) -> tuple[threading.Event, threading.Event]:
+    """As :func:`_hold`, for the FIRST upload to ``path`` (its multipart read)."""
+    arrived, release = threading.Event(), threading.Event()
+    real = server_mod._Handler._upload
+
+    def held(self: Any) -> tuple[dict[str, str], str | None, bytes]:
+        if self.path == path and not arrived.is_set():
+            arrived.set()
+            release.wait(timeout=20)
+        return real(self)
+
+    monkeypatch.setattr(server_mod._Handler, "_upload", held)
+    return arrived, release
+
+
+@pytest.mark.parametrize("move", ["undo", "swap", "upload"])
+def test_a_choice_made_while_its_slots_schedule_is_replaced_is_dropped_with_a_word(
+    browser: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, move: str
+) -> None:
+    """A choice made on a card WHILE an undo, a swap or an upload that replaces or moves that
+    card's schedule is in flight is NOT sent after it lands — it would change a schedule other
+    than the one it was made on — and one toast says so: the action and the slot. Red before the
+    fix: the choice waited, then landed on the schedule the undo restored / the swap moved in, with
+    no word; beside an upload it was sent at once and the server then refused the FILE ("the list
+    slot changed while it was read") — the analyst's upload lost (verifier S-verify, SV-1)."""
+    with _studio(browser) as s:
+        page = s.page
+        if move == "swap":
+            _pair(s)
+            moved_from = (s.state.onepager_prior or op_none).source
+        else:
+            live = _live(s)
+            cc._drop(live, "March.xml", cc.PRIOR_XML)
+            cc._choose(live, "list")
+            if move == "undo":
+                cc._drop(live, "May.xml", cc.CURRENT_XML)  # keeps March.xml's fields (A1)
+            page.goto(s.base + "/onepager")
+        if move == "upload":  # held only now: the set-up loads its schedule the same way
+            arrived, release = _hold_upload(monkeypatch, "/onepager/upload")
+        else:
+            arrived, release = _hold(monkeypatch, "/api/" + move)
+        sent = _posts(page, s.base)
+        if move == "undo":
+            page.evaluate("() => document.activeElement && document.activeElement.blur()")
+            page.keyboard.press("Control+z")
+        elif move == "swap":
+            page.click("form[action='/onepager-compare/swap'] button")
+        else:
+            nxt = tmp_path / "May.xml"
+            nxt.write_bytes(cc.CURRENT_XML)
+            page.set_input_files("#lsFile", str(nxt))
+        assert arrived.wait(timeout=10), f"the {move} never reached the server"
+        page.select_option("#lsLanePrior" if move == "swap" else "#lsLane", cc.PHASE)
+        page.wait_for_timeout(200)
+        release.set()
+        if move == "upload":
+            _until(page, lambda: (s.state.onepager or op_none).source == "May.xml", "the upload")
+        _quiet(page)
+        toasts = page.eval_on_selector_all(".aismat-toast__msg", "ns => ns.map(n => n.textContent)")
+        assert DROPPED_IN_FLIGHT[move] in toasts, toasts
+        assert "/api/mapping" not in [p for p, _b in sent]
+        if move == "swap":
+            prior, current = s.state.onepager_prior, s.state.onepager_current
+            assert prior is not None and current is not None
+            assert prior.source != moved_from, "the swap did not land"
+            assert [d.mapping.lane for d in (prior, current) if d.mapping] == [cc.LANE, cc.LANE]
+        else:
+            doc = s.state.onepager
+            assert doc is not None and doc.mapping is not None
+            assert (doc.source, doc.mapping.lane) == (
+                "March.xml" if move == "undo" else "May.xml",
+                cc.LANE,
+            )
+
+
+def test_queued_choices_on_two_forms_are_sent_in_the_order_they_were_first_made(
+    browser: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two DIFFERENT forms wait behind a call in flight: they are sent in the order the analyst
+    made them — the history log and Undo walk them in that order. (The mutant that puts the
+    newest form first survived every other test: verifier S-verify, SV-2.)"""
+    with _studio(browser) as s:
+        release, sent = _while_a_title_is_held(s, monkeypatch)
+        s.page.select_option("#lsLane", cc.PHASE)  # lsFieldsForm, first
+        s.page.select_option("#lsAdd", cc.AREA)  # lsAddForm, second
+        s.page.wait_for_timeout(200)
+        release.set()
+        _until(s.page, lambda: s.state.onepager_title == "Held title", "the title")
+        _quiet(s.page)
+        assert [x.label for x in s.state.history.past[-3:]] == [
+            "Slide title changed",
+            "Swimlane field chosen",
+            "A field added",
+        ]
+        assert [p for p, _b in sent] == ["/api/title", "/api/mapping", "/api/mapping"]
+
+
+class _NoDoc:
+    source = ""
+
+
+op_none = _NoDoc()
+
+
+def test_an_open_panel_a_closed_card_and_unsent_text_survive_a_swap(browser: Any) -> None:
+    """What the analyst left stands through a swap: a card they CLOSED stays closed (the server
+    renders it open), a panel they opened stays open, and text typed and not sent stays typed."""
+    with _studio(browser) as s:
+        page = s.page
+        _pair(s)
+        page.evaluate(
+            """() => { document.getElementById('lsFieldsPrior').open = false;
+              document.getElementById('lsLeftOutCurrent').open = false; }"""
+        )
+        page.fill("#lsTarget", "15")
+        _act(page, "title", {"title": "Swapped"})
+        assert _state(page)["title"] == "Swapped"  # the regions were swapped
+        got = page.evaluate(
+            """() => [document.getElementById('lsFieldsPrior').open,
+              document.getElementById('lsFieldsCurrent').open,
+              document.getElementById('lsLeftOutCurrent').open,
+              document.getElementById('lsTarget').value]"""
+        )
+        assert got == [False, True, False, "15"]
+
+
+@pytest.mark.parametrize("control", ["a-chip", "the-clear"])
+def test_focus_stays_in_the_card_after_a_control_that_is_gone(browser: Any, control: str) -> None:
+    """Keyboard only: Enter on a control the change makes vanish — a chip's Remove, "Clear the
+    target" — leaves the keyboard in the card or section (the next chip; the target's box), never
+    on the page's BODY."""
+    with _studio(browser) as s:
+        page = s.page
+        if control == "a-chip":
+            _schedule(s, extras=("std:Actual Start", cc.PHASE))
+            first, then = (f"lsRm-{k.encode().hex()}" for k in ("std:Actual Start", cc.PHASE))
+            page.focus(f"#{first}")
+            page.keyboard.press("Enter")
+            _until(page, lambda: len(s.state.onepager.mapping.extras) == 1, "the chip removed")  # type: ignore[union-attr]
+        else:
+            _pair(s, target="4")
+            then = "lsTarget"
+            page.focus("#lsTargetClear")
+            page.keyboard.press("Enter")
+            _until(page, lambda: _slack_state(s)[0] is None, "the target cleared")
+        _quiet(page)
+        assert page.evaluate("() => document.activeElement.id") == then
+
+
+def test_focus_stays_on_a_switch_after_it_flips(browser: Any) -> None:
+    """Keyboard only: Enter on "Show driving slack" turns it on, and the keyboard stays on the
+    switch — now "Hide driving slack"."""
+    with _studio(browser) as s:
+        page = s.page
+        _pair(s, target="4")
+        page.focus("#lsShowSwitch")
+        page.keyboard.press("Enter")
+        _until(page, lambda: _slack_state(s)[1] is True, "the switch on")
+        _quiet(page)
+        assert page.evaluate(
+            "() => [document.activeElement.id, document.activeElement.textContent.trim()]"
+        ) == [
+            "lsShowSwitch",
+            "Hide driving slack",
+        ]
+
+
+_DROP_BYTES = """async ([b64, name, selector]) => {
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const data = new DataTransfer();
+  data.items.add(new File([bytes], name, {type: 'text/xml'}));
+  document.querySelector(selector).dispatchEvent(new DragEvent('drop',
+    {dataTransfer: data, bubbles: true, cancelable: true}));
+}"""
+
+
+@pytest.mark.parametrize("slot", ["list", "prior", "current"])
+def test_a_file_dropped_on_a_slots_card_lands_in_that_slot(browser: Any, slot: str) -> None:
+    """A real ``drop`` with a File on a schedule's card (its counts line) uploads through ITS
+    slot's form. Red before S on Compare (a card was no drop zone); the Timeline took a drop
+    anywhere already."""
+    import base64
+
+    with _studio(browser) as s:
+        page = s.page
+        if slot == "list":
+            _schedule(s)
+        else:
+            _pair(s)
+        card = cc.CARD[slot]
+        data = base64.b64encode(cc.CURRENT_XML).decode("ascii")
+        page.evaluate(_DROP_BYTES, [data, "Dropped.xml", f"#{card} .ls-sched-counts"])
+        docs = {"list": lambda: s.state.onepager, "prior": lambda: s.state.onepager_prior}
+        docs["current"] = lambda: s.state.onepager_current
+        _until(page, lambda: (docs[slot]() or op_none).source == "Dropped.xml", "the drop landed")
+        others = [d() for k, d in docs.items() if k != slot and d() is not None]
+        assert all(d.source != "Dropped.xml" for d in others)
+
+
+def test_the_tour_opens_over_the_first_slide_and_never_over_a_schedule_with_no_fields_chosen(
+    browser: Any, tmp_path: Path
+) -> None:
+    """A schedule loaded with no fields chosen draws no slide: the tour does not start over it.
+    The fields chosen draw the session's first slide — and the tour starts there, at STEP 2.
+    Red before S: it opened over the unmapped schedule."""
+    with _studio(browser, tour_seen=False) as s:
+        page = s.page
+        page.goto(s.base + "/onepager")
+        path = tmp_path / "March.xml"
+        path.write_bytes(cc.PRIOR_XML)
+        page.set_input_files("#lsFile", str(path))
+        page.wait_for_function("() => (LSStudio.state().label || '').indexOf('March.xml') >= 0")
+        page.wait_for_timeout(1200)  # past the 650-ms start
+        assert page.is_hidden("#lsTour")
+        page.evaluate(
+            """([lane, flag]) => { document.getElementById('lsLane').value = lane;
+              document.getElementById('lsInclude').value = flag;
+              document.getElementById('lsFieldsForm').requestSubmit(); }""",
+            [cc.LANE, cc.FLAG],
+        )
+        page.wait_for_selector("#lsTour:not([hidden])", timeout=5000)
+        assert _tour(page)[:2] == ("STEP 2 OF 7", "Name the slide")
+
+
+def test_a_repeated_field_name_posts_its_first_value_as_the_form_does(browser: Any) -> None:
+    """A form that names a field twice means its FIRST value to the form door (``server._form``
+    keeps ``v[0]``): the script sends the same. Red before S: it sent the last."""
+    with _studio(browser) as s:
+        page = s.page
+        _load_example(page, s.base)
+        page.evaluate(
+            """() => { const f = document.createElement('form');
+              f.action = '/onepager/title'; f.method = 'post'; f.id = 'lsTwice';
+              f.innerHTML = '<input type=hidden name=title value=First>'
+                + '<input type=hidden name=title value=Second><button id=lsTwiceGo>Go</button>';
+              document.body.appendChild(f); }"""
+        )
+        page.click("#lsTwiceGo")
+        _until(page, lambda: s.state.onepager_title in ("First", "Second"), "the title")
+        assert s.state.onepager_title == "First"

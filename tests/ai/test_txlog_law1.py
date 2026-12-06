@@ -413,6 +413,14 @@ TRANSPORT_SITES: dict[str, frozenset[str]] = {
     "lodestar/server.py": frozenset({"http.server.ThreadingHTTPServer", "socketserver.TCPServer"}),
     # ADR-0547 (on main all along, ADR-0539): opens the browser at http://127.0.0.1:<port>/launch
     "lodestar/__main__.py": frozenset({"webbrowser.open"}),
+    # LODESTAR 2.5 (#738): the std-lib bridge to the vendored MPXJ converter starts a LOCAL Java,
+    # nothing else — `java -version` and one conversion per file, each a fixed argv with no shell,
+    # standard input closed and a hard timeout. This is the one place LODESTAR puts a schedule on
+    # disk: in a private temporary directory (the JVM's own temp folder is pointed there too) that
+    # is removed on every path LODESTAR runs code on — success, a refusal, a timeout, Ctrl+C,
+    # SIGTERM; a hard kill (SIGKILL, a closed Windows console) leaves it until the next start or
+    # conversion sweeps it (G17). No socket, nothing logged
+    "lodestar/mpp_bridge.py": frozenset({"subprocess.Popen", "subprocess.run"}),
 }
 
 

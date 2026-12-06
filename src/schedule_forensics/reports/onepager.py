@@ -45,9 +45,10 @@ import hashlib
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
+from decimal import Decimal
 from functools import lru_cache
-from typing import Any, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager_links import (
@@ -59,6 +60,9 @@ from schedule_forensics.reports.onepager_links import (
     route_links,
 )
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
+
+if TYPE_CHECKING:  # the schedule reader's types, for the checker only: no run-time import of it
+    from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
 
 # ── intake ────────────────────────────────────────────────────────────────────────────────────
 
@@ -457,9 +461,44 @@ def parse_span(text: str) -> tuple[dt.date, dt.date] | None:
     return None
 
 
+#: The fields an item and a document had in LODESTAR 2.4 — a repr prints them every time, as the
+#: dataclass repr printed them; each field 2.5 adds is printed only while it holds something
+#: other than its default (:func:`_repr_since_2_4`).
+_ITEM_FIELDS_2_4 = ("lane", "name", "start", "finish", "row", "complete", "key", "uid")
+_DOC_FIELDS_2_4 = (
+    "source",
+    "sheet",
+    "items",
+    "problems",
+    "notes",
+    "completion_notes",
+    "layout",
+    "status_column",
+    "layout_note",
+    "rows",
+    "forced_layout",
+    "uid_column",
+)
+
+
+def _repr_since_2_4(obj: Any, kept: tuple[str, ...]) -> str:
+    """``obj``'s repr as the dataclass repr writes it, over: each field named in ``kept`` (the
+    ones LODESTAR 2.4 printed); a later field only while it holds something other than its
+    default — so an Excel list's item and document print exactly as they did — and never a field
+    marked ``repr=False``: a document's schedule and its digest (CONTRACT G36: a repr reaches
+    assertion messages and logs)."""
+    shown = [
+        f"{f.name}={getattr(obj, f.name)!r}"
+        for f in fields(obj)
+        if f.repr and (f.name in kept or getattr(obj, f.name) != f.default)
+    ]
+    return f"{type(obj).__qualname__}({', '.join(shown)})"
+
+
 @dataclass(frozen=True)
 class OnePagerItem:
-    """One row of the list: a milestone when ``start == finish``, otherwise an activity.
+    """One row of the list — or one task of a schedule: a milestone when the schedule marks it
+    one, else (every Excel list) when ``start == finish``; otherwise an activity.
 
     ``complete`` is the status column read by :func:`read_completion`: ``None`` when the sheet
     has no status column at all — which is not the same as ``False``, "the sheet says it is not
@@ -468,7 +507,16 @@ class OnePagerItem:
     the row's Unique ID as the sheet gives it (:func:`read_uid`; ``""`` — the sheet has no such
     column, or the cell is blank or holds a placeholder or an error value). It is what the sheet
     SAYS, kept even when it repeats: whether it identifies the row is :func:`usable_uids`' to
-    say, never this field's truthiness."""
+    say, never this field's truthiness.
+
+    What a SCHEDULE's task adds (LODESTAR 2.5; each default says nothing, so an Excel list's item
+    is what it was — and prints as it did): ``percent``, the task's stored % complete (``None``:
+    the list says nothing); ``shape``, ``"task"`` or ``"milestone"`` as the file's Milestone field
+    says (``""``: the dates decide, as for every Excel list) — a task the file marks Milestone is
+    one whatever its dates, a Summary too, and a ``"task"`` whose dates fall on one day is a bar,
+    never a diamond (CONTRACT G28); ``extras``, each selected field as ``(field KEY, shown
+    value)``, its label standing once in :attr:`OnePagerDoc.extra_fields`; ``slack_days``, the
+    driving slack to the pair's target AS SHOWN, two decimals (``None``: not on its path)."""
 
     lane: str
     name: str
@@ -478,10 +526,38 @@ class OnePagerItem:
     complete: bool | None = None
     key: str = ""
     uid: str = ""
+    percent: float | None = None
+    shape: str = ""
+    extras: tuple[tuple[str, str], ...] = ()
+    slack_days: Decimal | None = None
 
     @property
     def milestone(self) -> bool:
-        return self.start == self.finish
+        return self.shape == "milestone" or (not self.shape and self.start == self.finish)
+
+    def __repr__(self) -> str:
+        return _repr_since_2_4(self, _ITEM_FIELDS_2_4)
+
+
+@dataclass(frozen=True)
+class SlackInfo:
+    """A Compare document's driving-slack state (CONTRACT G23). The PAIR's, held as identical
+    copies in both documents: ``target``, the target's Unique ID (``None``: none set), and the two
+    switches, ``show_slack`` ("show driving slack") and ``show_change`` ("show the change from
+    PRIOR"). Then this document's own derivation: ``target_name``, the target's stored name while
+    it is a DRAWN row of this document (``""`` otherwise: an undrawn target's name never leaves —
+    G49); ``per_day``, the project calendar's minutes per day the slack is counted in
+    (``SlackTable.per_day``); ``refusal``, ``""`` or the KIND of a refusal
+    (``SlackUnavailable.kind``) — never its sentence; ``notes``, the ``(kind, count)`` pairs of
+    ``SlackTable.note_kinds`` — never sentences (``schedule_slack.note_sentence`` writes them)."""
+
+    target: int | None
+    show_slack: bool
+    show_change: bool
+    target_name: str
+    per_day: int
+    refusal: str
+    notes: tuple[tuple[str, int], ...]
 
 
 @dataclass(frozen=True)
@@ -496,7 +572,18 @@ class OnePagerDoc:
     state (the older layout read from real evidence, a majority decision, a choice at upload).
     ``uid_column`` is the letter of the Unique-ID column the sheet's header declared (``"B"``;
     ``""`` for a list without one — ADR-0545): with it, every other column sits one to the right,
-    so ``status_column`` is F (E in the older layout)."""
+    so ``status_column`` is F (E in the older layout).
+
+    What a document DERIVED from a schedule adds (LODESTAR 2.5; every default says nothing, so an
+    Excel list's document is what it was — and prints as it did): ``derived``, ``"schedule"``
+    (``""``: an Excel list); ``extra_fields``, ``(field key, label)`` of each extra field selected;
+    ``left_out``, ``(Unique ID, kind)`` of each flagged task the selection left out, one per task
+    and reason — never a name (CONTRACT G35); ``mapping``, the field mapping it was derived with;
+    ``slack``, the driving-slack state (:class:`SlackInfo`: a Compare document's only); and
+    ``schedule``, the schedule it was derived from — held so it can be derived again, and NEVER
+    compared, hashed or printed: equality and every cache key go by ``schedule_digest``, the
+    SHA-256 of the uploaded bytes, which is never printed either (G36). After a restore the
+    schedule is ``None`` and the digest ``""``."""
 
     source: str
     sheet: str
@@ -514,11 +601,21 @@ class OnePagerDoc:
     rows: tuple[tuple[int, tuple[str, ...]], ...] = ()
     forced_layout: str | None = None
     uid_column: str = ""
+    derived: str = ""
+    extra_fields: tuple[tuple[str, str], ...] = ()
+    left_out: tuple[tuple[int, str], ...] = ()
+    mapping: FieldMapping | None = None
+    slack: SlackInfo | None = None
+    schedule: Schedule | None = field(default=None, compare=False, hash=False, repr=False)
+    schedule_digest: str = field(default="", repr=False)
 
     @property
     def completion(self) -> bool:
         """Whether the list carries a status column at all."""
         return any(it.complete is not None for it in self.items)
+
+    def __repr__(self) -> str:
+        return _repr_since_2_4(self, _DOC_FIELDS_2_4)
 
 
 #: The sentence every surface (both pages, both Excel exports) states for a sheet read in the
@@ -533,6 +630,118 @@ OLDER_LAYOUT_NOTE = (
 def layout_notes(doc: OnePagerDoc) -> list[str]:
     """The sentence stating how the sheet's layout was read, when there is one."""
     return [doc.layout_note] if doc.layout_note else []
+
+
+#: ``OnePagerDoc.derived`` of a document drawn from a schedule — what :func:`words` asks for.
+FROM_SCHEDULE = "schedule"
+
+
+@dataclass(frozen=True)
+class Words:
+    """What a sentence calls the things its documents are made of (LODESTAR 2.5; CONTRACT G30,
+    G48) — an Excel list's words, or a schedule's.
+
+    An Excel list IS a sheet: an item stands on a row, its Unique ID in column B, its
+    completion in a status column, and the list carries no calendar. A document drawn from a
+    SCHEDULE (a ``.mpp`` or its MS Project XML) has no sheet the operator ever saw: a sentence
+    about it names a task by its Unique ID, says a task is 100 % complete where a list's names
+    its status column, and never cites a row, a column, a sheet or a missing calendar.
+
+    ``sides`` says, per document the sentence is about, whether it is a schedule's — ONE for a
+    Timeline document, two (PRIOR, CURRENT) for a Compare pair. :func:`words` makes it, and is
+    the only place ``derived`` is read for a sentence: every function that writes one asks it."""
+
+    sides: tuple[bool, ...] = (False,)
+
+    @property
+    def schedule(self) -> bool:
+        """Every document is a schedule's."""
+        return all(self.sides)
+
+    @property
+    def mixed(self) -> bool:
+        """A pair of one Excel list and one schedule."""
+        return any(self.sides) and not all(self.sides)
+
+    @property
+    def row_column(self) -> bool:
+        """Whether a table of the document has a row column: a schedule's has none (G34)."""
+        return not self.schedule
+
+    @property
+    def list(self) -> str:
+        """The document, named: a ``list`` — or a ``schedule``."""
+        return "schedule" if self.schedule else "list"
+
+    @property
+    def sheet(self) -> str:
+        """Where the document's items stand: a ``sheet`` — or a ``schedule``."""
+        return "schedule" if self.schedule else "sheet"
+
+    @property
+    def row(self) -> str:
+        """One item of the document, counted: a ``row`` — or a ``task``."""
+        return "task" if self.schedule else "row"
+
+    @property
+    def marked(self) -> str:
+        """How the document says an item is done: ``marked complete`` (its status column) — or
+        ``100 % complete`` (the task's own percent)."""
+        return "100 % complete" if self.schedule else "marked complete"
+
+    @property
+    def left_out(self) -> str:
+        """The heading over what the document did not draw: a list's ``Rows skipped`` — a
+        schedule skips no row: its ``Flagged tasks left out``."""
+        return "Flagged tasks left out" if self.schedule else "Rows skipped"
+
+    def at(self, row: int, uid: str) -> str:
+        """Where one item stands: ``row 12`` — a schedule's task, ``Unique ID 152`` (G48)."""
+        return f"Unique ID {uid}" if self.schedule else f"row {row}"
+
+    def ats(self, items: Sequence[OnePagerItem]) -> str:
+        """Where several stand, in one phrase: ``rows 4, 9`` — ``Unique IDs 152, 160``."""
+        many = "s" if len(items) > 1 else ""
+        if self.schedule:
+            return f"Unique ID{many} {', '.join(i.uid for i in items)}"
+        return f"row{many} {', '.join(str(i.row) for i in items)}"
+
+
+#: An Excel list's words — what a sentence says when it is handed none.
+EXCEL_WORDS = Words()
+
+
+def words(*derived: str) -> Words:
+    """The words for a sentence about the document(s) whose ``derived`` these are — the ONE
+    helper every sentence about a document answers through (CONTRACT G30): ``words(doc.derived)``
+    for one document, ``words(prior.derived, current.derived)`` for a Compare pair, and
+    ``words()`` an Excel list's."""
+    return Words(tuple(d == FROM_SCHEDULE for d in derived) or (False,))
+
+
+def nothing_drawn(doc: OnePagerDoc) -> str:
+    """Why a SCHEDULE's document draws nothing, in the document's own words: its note says which
+    field is still to choose, or that no task is flagged (``lodestar_schedule`` writes both);
+    with neither, every flagged task was left out and its problems name them."""
+    if doc.notes:
+        return " ".join(doc.notes)
+    if doc.problems:
+        return "No task of the schedule is drawn: every flagged task is left out."
+    return "No task of the schedule is drawn."
+
+
+def waits_for_fields(doc: OnePagerDoc | None) -> bool:
+    """Whether ``doc`` is a SCHEDULE's document that draws nothing because its swimlane field or
+    its include flag is still to choose — the state every upload starts in. While one waits, its
+    slot's pair is not compared (LODESTAR 2.5: a schedule with no field chosen has no task to
+    lose, so "4 removed" would be false). NOT waiting: an Excel list; a schedule with both
+    fields chosen that draws nothing (no task flagged, or every flagged task left out — an
+    all-new or all-removed comparison of it is a comparison); a schedule rebuilt from a deck
+    that lost its record, which draws its tasks with no field known."""
+    if doc is None or doc.derived != FROM_SCHEDULE or doc.items:
+        return False
+    mapping = doc.mapping
+    return mapping is None or not (mapping.lane and mapping.include)
 
 
 def status_label(letters: Sequence[str]) -> str:
@@ -1697,49 +1906,84 @@ def size_notes(
     total_rows: int,
     n_lanes: int,
     what: str,
+    said: Words = EXCEL_WORDS,
 ) -> list[str]:
     """The density sentences: only when the floors had to step down — and, when the list does
     not fit one slide even at the smallest size, how many rows the slide leaves off (ADR-0545;
-    it used to draw them off the page)."""
+    it used to draw them off the page). ``said`` is the words of the document(s) laid out
+    (:func:`words`): a schedule's tasks are the last of its FLAGGED TASKS, never "rows of the
+    sheet", and the remedy is to flag fewer — it has no list to split."""
     lists = "list" if what == "list" else "lists"
+    are = "are" if left_off != 1 else "is"
+
+    def counted(n: int, word: str) -> str:
+        # a SCHEDULE's count words agree with their number ("1 swimlane"); an Excel list's and
+        # a mixed pair's keep 2.4.0's bytes ("1 swimlanes") — words only, no number moves (F2)
+        return f"{n} {word}{'' if said.schedule and n == 1 else 's'}"
+
+    if left_off and said.schedule:
+        whose = "This schedule" if what == "list" else "This comparison"
+        last = (
+            f"the last {left_off} of its flagged tasks {are}"
+            if what == "list"
+            else f"the last {left_off} task{'s' if left_off != 1 else ''} {are}"
+        )
+        return [
+            f"{whose} does not fit one slide even at the smallest size: {last} left off the "
+            f"slide (named below) and {n_items} {'is' if n_items == 1 else 'are'} drawn, in "
+            f"{counted(total_rows, 'row')} across {counted(n_lanes, 'swimlane')}. Flag fewer "
+            "tasks, or split them between two one-pagers."
+        ]
     if left_off:
+        # a pair of one Excel list and one schedule has no one sheet its rows are the last of
+        of = "" if said.mixed else " of the sheet"
         return [
             f"This {what} does not fit one slide even at the smallest size: the last {left_off} "
-            f"row{'s' if left_off != 1 else ''} of the sheet "
-            f"{'are' if left_off != 1 else 'is'} left off the slide (named below) and "
+            f"row{'s' if left_off != 1 else ''}{of} "
+            f"{are} left off the slide (named below) and "
             f"{n_items} are drawn, in {total_rows} rows across {n_lanes} swimlanes. Split the "
             f"{lists} into two one-pagers."
         ]
+    split = (
+        "flagging fewer tasks, or splitting them between two one-pagers"
+        if said.schedule
+        else f"splitting the {lists} into two one-pagers"
+    )
     if row_h < FLOORS[-1][0]:
         return [
-            f"Extremely dense {'one-pager' if what == 'list' else 'comparison'}: {n_items} items "
-            f"in {total_rows} rows — labels at {label_pt:.1f} pt are too small to read "
-            f"comfortably; consider splitting the {lists} into two one-pagers."
+            f"Extremely dense {'one-pager' if what == 'list' else 'comparison'}: "
+            f"{counted(n_items, 'item')} in {counted(total_rows, 'row')} — labels at "
+            f"{label_pt:.1f} pt are too small to read "
+            f"comfortably; consider {split}."
         ]
     if row_h < FLOORS[0][0]:
         return [
-            f"Dense {'one-pager' if what == 'list' else 'comparison'}: {n_items} items across "
-            f"{n_lanes} swimlanes — labels reduced to {label_pt:.1f} pt to fit one slide."
+            f"Dense {'one-pager' if what == 'list' else 'comparison'}: "
+            f"{counted(n_items, 'item')} across {counted(n_lanes, 'swimlane')} — labels reduced "
+            f"to {label_pt:.1f} pt to fit one slide."
         ]
     return []
 
 
-def left_off_note(left_off: Sequence[str]) -> list[str]:
+def left_off_note(left_off: Sequence[str], said: Words = EXCEL_WORDS) -> list[str]:
     """The notice naming every row the slide could not hold (ADR-0545) — the rows stay in the
-    list, in ▦ DATA, in ⤓ EXCEL and in the session record."""
+    list, in ▦ DATA, in ⤓ EXCEL and in the session record. ``said`` is the words of the
+    document(s) laid out (:func:`words`): a schedule is not a list — its selected TASKS do not
+    fit (the lead's ruling on B11's V3); an Excel list's, and a mixed pair's, keep their bytes."""
     if not left_off:
         return []
+    what = "the selected tasks do not" if said.schedule else "the list does not"
     return [
-        f"left off the slide (the list does not fit one page; still in the data and the "
+        f"left off the slide ({what} fit one page; still in the data and the "
         f"Excel export): {'; '.join(left_off)}"
     ]
 
 
-def legend_chips_note(saved: int) -> str:
+def legend_chips_note(saved: int, said: Words = EXCEL_WORDS) -> str:
     """What a slide says when its legend gave up the swimlane colour chips
     (:data:`LEGEND_CHIPS_YIELD`): ``saved`` is how many MORE rows the slide would leave off
-    with them."""
-    more = f"{saved} more row{'s' if saved != 1 else ''}"
+    with them — a schedule's slide, more TASKS (``said``, :func:`words`)."""
+    more = f"{saved} more {said.row}{'s' if saved != 1 else ''}"
     return (
         f"The legend leaves out the swimlane colour chips on this slide: with them {more} "
         "would be left off it. Every swimlane's name stands on its own colour in the swimlane "
@@ -1747,12 +1991,13 @@ def legend_chips_note(saved: int) -> str:
     )
 
 
-def left_off_subtitle(subtitle: str, left_off: int) -> str:
-    """The subtitle with the count of rows left off — said on the slide itself."""
+def left_off_subtitle(subtitle: str, left_off: int, said: Words = EXCEL_WORDS) -> str:
+    """The subtitle with the count of rows left off — said on the slide itself; a schedule's
+    slide counts its TASKS (``said``, :func:`words`)."""
     if not left_off:
         return subtitle
-    said = f"{left_off} row{'s' if left_off != 1 else ''} left off (does not fit one slide)"
-    return f"{subtitle} · {said}" if subtitle else said
+    count = f"{left_off} {said.row}{'s' if left_off != 1 else ''} left off (does not fit one slide)"
+    return f"{subtitle} · {count}" if subtitle else count
 
 
 def fit_rows(
@@ -2909,9 +3154,10 @@ def window_items(
     items: list[OnePagerItem] | tuple[OnePagerItem, ...], window: Window
 ) -> tuple[list[OnePagerItem], list[OnePagerItem]]:
     """``(kept, omitted)``: an item touching the window stays (a straddler is cut when drawn);
-    only an item WHOLLY outside it is omitted — and the caller names every one of those."""
-    kept = [i for i in items if overlaps(i.start, i.finish, window)]
-    omitted = [i for i in items if not overlaps(i.start, i.finish, window)]
+    only an item WHOLLY outside it is omitted — and the caller names every one of those. A
+    milestone is its finish (:func:`drawn_dates`)."""
+    kept = [i for i in items if overlaps(*drawn_dates(i), window)]
+    omitted = [i for i in items if not overlaps(*drawn_dates(i), window)]
     return kept, omitted
 
 
@@ -2921,6 +3167,45 @@ def window_text(window: Window) -> str:
 
 def item_when(it: OnePagerItem) -> str:
     return mdy(it.finish) if it.milestone else f"{mdy(it.start)} to {mdy(it.finish)}"
+
+
+def when_drawn(start: dt.date, finish: dt.date, milestone: bool | None) -> tuple[dt.date, dt.date]:
+    """``(start, finish)`` as the LAYOUT reads an item, on both slides — where it stands, sorts
+    and packs, the dates its label states, whether a date window holds it, the date its status
+    is judged on: a MILESTONE is its FINISH, ``(finish, finish)``. A task the schedule marks
+    Milestone stands at its finish whatever its stored start — a Summary too (CONTRACT G28,
+    G42; the operator's ruling 7); an Excel list's milestone is a one-day row, its two dates
+    one. Anything else is its two dates — a one-day TASK too: a bar at the 3-pt minimum (G41).
+    The ITEM keeps its stored dates: every table, :class:`Placed`'s ``start`` / ``finish`` and
+    a deck's alt text state them (G28)."""
+    return (finish, finish) if milestone else (start, finish)
+
+
+def drawn_dates(it: OnePagerItem) -> tuple[dt.date, dt.date]:
+    """One item's :func:`when_drawn`."""
+    return when_drawn(it.start, it.finish, it.milestone)
+
+
+def item_done(it: OnePagerItem) -> bool | None:
+    """Whether ``it`` is complete — the ONE answer the slide's check, the legend's entry for it
+    and a deck's alt text all give, on both slides (CONTRACT G8, G29): a schedule's task by its
+    stored % complete, complete at 100 % (its ``complete`` is ``None``: a schedule has no status
+    column); every other item — every Excel list's — by its status column, ``complete`` as the
+    parser read it (``None``: the list has none)."""
+    return it.percent >= 100 if it.percent is not None else it.complete
+
+
+def record_complete(
+    done: bool, kind: str, status_label: str, legend: Sequence[LegendEntry]
+) -> bool | None:
+    """What a deck's alt text records of a placed item's completion: the layout's own answer —
+    ``done``, the check it draws (:func:`item_done`) — wherever the slide carries completion at
+    all: the list has a status column (``status_label``), or the legend explains the check (a
+    schedule's percent: its document has no status column). ``None`` elsewhere — "the list says
+    nothing", not "not complete" — and for a risk, which has no such column."""
+    if kind == "risk":
+        return None
+    return done if status_label or any(e.kind == "done" for e in legend) else None
 
 
 def timescale(
@@ -3052,6 +3337,8 @@ DONE_F, DONE_GAP = 0.55, 1.5
 _LINK_LEGEND_MAX = "Logic link (finish-to-start; FF/SF/SS tagged)"
 #: Why a link's end is not drawn when its row is one the slide had to leave off.
 LEFT_OFF_REASON = "is left off the slide (the list does not fit one page)"
+#: ... when the slide is a schedule's, or a pair of schedules' (a schedule is not a list).
+LEFT_OFF_TASKS_REASON = "is left off the slide (the selected tasks do not fit one page)"
 
 
 @dataclass(frozen=True)
@@ -3089,8 +3376,13 @@ def build_layout(
     status_column: str = "",
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
+    derived: str = "",
 ) -> Layout:
     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
+
+    ``derived`` is the document's (``OnePagerDoc.derived``): it changes no placement — only the
+    WORDS of the sentences the layout writes about what it left off (:func:`words`: a schedule's
+    task is named by its Unique ID, never by a row of a sheet — CONTRACT G48).
 
     ``risks`` (ADR-0544) are the register's rows the caller scoped to the window: each is packed
     into its swimlane's rows by its date like a milestone — a swimlane the list does not carry gets
@@ -3135,7 +3427,7 @@ def build_layout(
     all_items = keyed(items)
     all_risks = list(risks)
     if window is not None:
-        outside = [i for i in all_items if not overlaps(i.start, i.finish, window)]
+        outside = [i for i in all_items if not overlaps(*drawn_dates(i), window)]
         if outside:
             raise ValueError(f"{len(outside)} item(s) lie wholly outside the window")
         if any(not window[0] <= r.date <= window[1] for r in all_risks):
@@ -3143,8 +3435,9 @@ def build_layout(
     impacts = dict(risk_impacts or {})
     total = len(all_items) + len(all_risks)
     # the timescale is the WHOLE list's (a row left off at capacity does not move the others):
-    # whole months, and today when it is anywhere near the data — or the operator's window
-    lo = min([*(i.start for i in all_items), *(r.date for r in all_risks)])
+    # whole months, and today when it is anywhere near the data — or the operator's window (a
+    # milestone is its finish: :func:`drawn_dates`)
+    lo = min([*(drawn_dates(i)[0] for i in all_items), *(r.date for r in all_risks)])
     hi = max([*(i.finish for i in all_items), *(r.date for r in all_risks)])
     t0, t1, today_note = plot_window(lo, hi, today, window)
     days = (t1 - t0).days
@@ -3193,7 +3486,7 @@ def build_layout(
                     "(same name, different spacing or case)"
                 )
         if risks_in and shown:
-            lo_i, hi_i = min(i.start for i in shown), max(i.finish for i in shown)
+            lo_i, hi_i = min(drawn_dates(i)[0] for i in shown), max(i.finish for i in shown)
             far = [r for r in risks_in if r.date < lo_i or r.date > hi_i]
             if far and window is None:
                 notes.append(
@@ -3202,7 +3495,7 @@ def build_layout(
                     + "; ".join(f"{r.name} ({mdy(r.date)})" for r in far)
                 )
         if window is not None:
-            cut = [i for i in seq if i.start < window[0] or i.finish > window[1]]
+            cut = [i for i in seq if drawn_dates(i)[0] < window[0] or i.finish > window[1]]
             if cut:
                 notes.append(
                     f"{len(cut)} item(s) run past the date window's edge and are drawn cut at "
@@ -3220,7 +3513,7 @@ def build_layout(
             ("milestone", "Milestone (date)", -1),
             *(
                 [("done", complete_legend(status_label([status_column])), -1)]
-                if any(i.complete is not None for i in seq)
+                if any(item_done(i) is not None for i in seq)
                 else []
             ),
             ("today", f"Data date ({mdy(today)})", -1),
@@ -3248,8 +3541,10 @@ def build_layout(
             ms_w, bar_h = g * MS_F, g * BAR_F
             ms_half = diamond_reserve(ms_w, row_h, label_pt)
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
-            for it in sorted(lane_items, key=lambda i: (i.start, i.finish, i.row)):
-                xs, xe = x_of(it.start, x0), x_of(it.finish, x0)
+            # a milestone stands, sorts and is labelled by its FINISH (:func:`drawn_dates`)
+            for it in sorted(lane_items, key=lambda i: (*drawn_dates(i), i.row)):
+                start, finish = drawn_dates(it)
+                xs, xe = x_of(start, x0), x_of(finish, x0)
                 risk = risk_of.get(it.key)
                 impact, extra_w = "", 0.0
                 if risk is not None:
@@ -3258,7 +3553,7 @@ def build_layout(
                     if extra_w > (x1 - x0) / 2:  # an impact no row can end with: part of the label
                         label, impact, extra_w = f"{label} {impact}", "", 0.0
                 else:
-                    label = slide_label(it.name, it.start, it.finish)
+                    label = slide_label(it.name, start, finish)
                 bar: tuple[float, float] | None = None
                 if it.milestone:
                     left, right = xs - ms_half, xs + ms_half
@@ -3270,7 +3565,7 @@ def build_layout(
                             xs, xe = (xs, xs + 3) if xs + 3 <= x1 else (xe - 3, xe)
                     left, right = xs, xe
                     bar = (xs, xe)
-                done = it.complete is True
+                done = item_done(it) is True
                 check_r = done_r if done else 0.0
                 # a complete item's label stays outside where it can (its check beside it)
                 inside_first = bar is not None and not done and bar_h >= label_pt
@@ -3340,7 +3635,8 @@ def build_layout(
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> Layout:
         row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
-        legend_note = legend_chips_note(chips_saved) if chips_saved else ""
+        spoken = words(derived)
+        legend_note = legend_chips_note(chips_saved, spoken) if chips_saved else ""
         glyph = min(frame.glyph_h, GLYPH_MAX)
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
@@ -3352,7 +3648,7 @@ def build_layout(
         n_lanes = len(sc.lane_names)
         late = all_items[len(sc.shown) :]
         gone = [
-            *(f"{i.lane} · {i.name} ({item_when(i)}, row {i.row})" for i in late),
+            *(f"{i.lane} · {i.name} ({item_when(i)}, {spoken.at(i.row, i.uid)})" for i in late),
             *(
                 f"risk: {r.lane} · {r.name} ({mdy(r.date)}, row {r.row})"
                 for r in all_risks[len(sc.risks) :]
@@ -3361,8 +3657,10 @@ def build_layout(
         rows_total = sum(frame.rows.values())
         notes = [
             *sc.notes,
-            *size_notes(len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "list"),
-            *left_off_note(gone),
+            *size_notes(
+                len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "list", spoken
+            ),
+            *left_off_note(gone, spoken),
             *([legend_note] if legend_note else []),
         ]
         # lanes top-down
@@ -3421,7 +3719,8 @@ def build_layout(
                 )
             y += h + LANE_GAP
         lanes_y1 = y - LANE_GAP
-        missing = {**{i.key: LEFT_OFF_REASON for i in late}, **(absent or {})}
+        reason = LEFT_OFF_TASKS_REASON if spoken.schedule else LEFT_OFF_REASON
+        missing = {**{i.key: reason for i in late}, **(absent or {})}
         drawn, link_notes = _logic(
             sc.shown,
             placed,
@@ -3463,7 +3762,7 @@ def build_layout(
         # link entry as drawn is never longer than the one the zone was sized for)
         link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
         entries = [*sc.head, *link_entry, *sc.chips]
-        said = left_off_subtitle(subtitle, len(gone))
+        said = left_off_subtitle(subtitle, len(gone), spoken)
         head = fit_header(title, said)
         return Layout(
             W,
@@ -3626,7 +3925,8 @@ def _logic(
             obstacles.append(Obstacle(p.key, p.y, left, right, (name, *dates)))
         it = by_key.get(p.key)
         if it is not None and p.key not in anchors:
-            anchors[p.key] = Anchor(left, right, p.y, it.start, it.finish)
+            # a link's end is on the slide when the date it is DRAWN at is (a milestone's finish)
+            anchors[p.key] = Anchor(left, right, p.y, *drawn_dates(it))
     grid = Grid(row_h, tuple(obstacles), limit, window)
     return route_links(links, anchors, labels, grid, absent)
 
@@ -3651,12 +3951,17 @@ def subtitle_for(
     slide draws (ADR-0544) — named only when there are any."""
     ms = sum(i.milestone for i in doc.items)
     made = today if prepared is None else prepared
+    one = words(doc.derived).schedule  # a SCHEDULE's count words agree with one (F2, words only);
+    # an Excel list's keep 2.4.0's bytes ("1 swimlanes")
+    n, acts = len(doc.items), len(doc.items) - ms
     return (
         f"Prepared {made.isoformat()} · "
         + (f"data date {today.isoformat()} · " if made != today else "")
         + (f"window {window_text(window)} · " if window is not None else "")
-        + f"{len(doc.items)} items · {layout_lanes} swimlanes · "
-        f"{ms} milestones · {len(doc.items) - ms} activities"
+        + f"{n} item{'' if one and n == 1 else 's'} · "
+        f"{layout_lanes} swimlane{'' if one and layout_lanes == 1 else 's'} · "
+        f"{ms} milestone{'' if one and ms == 1 else 's'} · "
+        f"{acts} {'activity' if one and acts == 1 else 'activities'}"
         + (f" · {risks} risk{'s' if risks != 1 else ''}" if risks else "")
     )
 
@@ -3667,8 +3972,9 @@ def windowed_doc(doc: OnePagerDoc, window: Window | None) -> tuple[OnePagerDoc, 
     if window is None:
         return doc, []
     kept, omitted = window_items(doc.items, window)
+    said = words(doc.derived)
     return replace(doc, items=tuple(kept)), [
-        f"{i.lane} · {i.name} ({item_when(i)}, row {i.row})" for i in omitted
+        f"{i.lane} · {i.name} ({item_when(i)}, {said.at(i.row, i.uid)})" for i in omitted
     ]
 
 
@@ -3684,8 +3990,23 @@ def onepager_tableset(
     """The list — scoped to the date window when one is set, with the window and every item it
     left off stated in the Notes table (ADR-0527). A list read WITH the Unique-ID column
     (ADR-0545) carries each task's id in a last column — appended, so every column an older
-    export had keeps its letter; a list without the column writes the table it always did."""
+    export had keeps its letter; a list without the column writes the table it always did.
+
+    A document DERIVED from a schedule (LODESTAR 2.5, CONTRACT G34) has no sheet the operator
+    saw, so no "Source row" column — its Unique ID is the task's identity — and one "<label>"
+    column per selected field after the Unique ID, in selection order, a task's value read by
+    the field's KEY (``None``, an empty cell, where the task holds none). This table has no
+    complete column, and gains none. Its second table lists what the document did not draw
+    under the document's own words (:func:`words`): a list's "Skipped rows" — a schedule skips
+    no row, and its table is "Flagged tasks left out"."""
     ids = bool(doc.uid_column)
+    said = words(doc.derived)
+    sheet_row = said.row_column
+
+    def extras(it: OnePagerItem) -> tuple[Cell, ...]:
+        held = dict(it.extras)
+        return tuple(held.get(key) or None for key, _label in doc.extra_fields)
+
     rows: tuple[tuple[Cell, ...], ...] = tuple(
         (
             it.lane,
@@ -3693,19 +4014,29 @@ def onepager_tableset(
             "Milestone" if it.milestone else "Activity",
             it.start.isoformat(),
             it.finish.isoformat(),
-            it.row,
+            *((it.row,) if sheet_row else ()),
             *((it.uid or None,) if ids else ()),
+            *extras(it),
         )
         for it in doc.items
     )
-    head = ("Swimlane", "Item", "Type", "Start", "Finish", "Source row")
+    head = (
+        "Swimlane",
+        "Item",
+        "Type",
+        "Start",
+        "Finish",
+        *(("Source row",) if sheet_row else ()),
+        *(("Unique ID",) if ids else ()),
+        *(label for _key, label in doc.extra_fields),
+    )
     tables = [
+        Table(f"One-Pager items — {doc.source}", head, rows),
         Table(
-            f"One-Pager items — {doc.source}",
-            (*head, "Unique ID") if ids else head,
-            rows,
+            said.left_out if said.schedule else "Skipped rows",
+            ("Problem",),
+            tuple((p,) for p in doc.problems) or (("none",),),
         ),
-        Table("Skipped rows", ("Problem",), tuple((p,) for p in doc.problems) or (("none",),)),
         Table(
             "Notes",
             ("Note",),

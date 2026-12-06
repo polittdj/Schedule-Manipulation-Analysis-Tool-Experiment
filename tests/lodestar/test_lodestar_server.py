@@ -46,18 +46,25 @@ change lands on ``#lsLinks``. The studio API itself is pinned in ``test_lodestar
 from __future__ import annotations
 
 import datetime as dt
+import html
 import http.client
 import http.server
 import json
+import os
 import re
+import shutil
+import socket
 import socketserver
+import subprocess
 import sys
 import threading
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from importlib.resources import files
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
@@ -77,6 +84,7 @@ from lodestar_probe import (
     upload,
 )
 
+from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.lodestar import server as server_mod
 from schedule_forensics.lodestar.server import (
     MAX_FORM_BYTES,
@@ -85,8 +93,10 @@ from schedule_forensics.lodestar.server import (
     LodestarState,
     serve,
 )
+from schedule_forensics.reports.schedule_read import FieldMapping
 from schedule_forensics.web import security
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
+from schedule_forensics.web.lodestar_schedule import digest
 from web.onepager_twin import twin_xlsx
 from web.test_airgap import _external_refs
 
@@ -613,6 +623,17 @@ def _hardening_matrix(live: Live) -> dict[str, tuple[int, Reply]]:
         ),
         "nothing to export": (422, request(port, "GET", "/export/pptx/onepager")),
         "unexpected error": (500, request(port, "GET", "/boom")),
+        # a schedule's four form routes (LODESTAR 2.5, stage C) answer by redirect, as every
+        # form route does — and a redirect after a change is no more cacheable than the page
+        **{
+            f"form {route}": (303, form(port, route, {}))
+            for route in (
+                "/onepager/mapping",
+                "/onepager-compare/mapping",
+                "/onepager-compare/target",
+                "/onepager-compare/slack",
+            )
+        },
     }
 
 
@@ -624,6 +645,14 @@ def test_every_response_carries_the_security_headers(
     static files (``no-cache``); and every refusal closes its connection."""
     monkeypatch.setattr(_H, "_get", _raise_on("/boom", RuntimeError("boom")))
     matrix = _hardening_matrix(live)
+    # every answer whose Cache-Control is wrong, named together (not only the first)
+    stale = [
+        label
+        for label, (_status, reply) in matrix.items()
+        if reply.headers.get("cache-control")
+        != ("no-cache" if label in ("static", "font") else "no-store")
+    ]
+    assert stale == []
     for label, (status, reply) in matrix.items():
         assert reply.status == status, (label, reply.status, reply.body[:120])
         assert _security_problems(reply) == [], label
@@ -893,6 +922,239 @@ def test_cross_site_quit_is_refused_and_the_server_keeps_running(live: Live) -> 
     assert live.thread.is_alive()
 
 
+# ── a GET from another origin (R-L1 (4); attacks SKC1-04, SK8L-01) ───────────────────────────
+# A page of another origin cannot READ LODESTAR's answer (no CORS header is ever sent), but on
+# 89e70076 its GET was still ANSWERED — and an answer that renders the session TAKES the one-shot
+# sentence a refusal left for the analyst (``/api/state`` and the pages both consume it). So a GET
+# or HEAD whose ``Sec-Fetch-Site`` is ``cross-site`` or ``same-site`` is answered only as a
+# top-level navigation to a document of a PAGE path; every other one is refused as a cross-site
+# POST is. The sentence used here is a refused date window — a one-shot sentence that needs no
+# schedule (its page's message, consumed by the next render of that page).
+
+#: The one-shot sentence a refused date window leaves on the Compare page.
+_ONE_SHOT = "Date window not applied"
+#: A browser's top-level navigation to a document (a link followed, ``window.open``, a
+#: ``location`` change) from a page of another site.
+_NAVIGATE = [("Sec-Fetch-Mode", "navigate"), ("Sec-Fetch-Dest", "document")]
+
+
+def _leave_the_sentence(live: Live) -> None:
+    """A refused date window on the Compare page: the one-shot sentence waits for the analyst."""
+    window = {"start": "2027-05-01", "end": "2027-01-01", "action": "apply"}
+    assert form(live.port, "/onepager-compare/window", window).status == 303
+    assert (live.state.onepager_compare_msg or "").startswith(_ONE_SHOT)
+
+
+def _refused_as_cross_site(reply: Reply) -> bool:
+    return (
+        reply.status == 403
+        and json.loads(reply.body) == {"error": "cross-site request refused"}
+        and reply.headers.get("cache-control") == "no-store"
+        and "content-disposition" not in reply.headers
+    )
+
+
+#: ``id -> (the fetch headers a browser sends, the path)``: what a page of another origin can
+#: make a browser ask for — an image, a ``fetch``, an iframe (a PAGE path: a document, but not a
+#: top-level one), and a navigation to the state route.
+_FOREIGN_GETS = {
+    "cross-site-image": (
+        [
+            ("Sec-Fetch-Site", "cross-site"),
+            ("Sec-Fetch-Mode", "no-cors"),
+            ("Sec-Fetch-Dest", "image"),
+        ],
+        "/api/state?page=compare",
+    ),
+    "same-site-image": (
+        [
+            ("Sec-Fetch-Site", "same-site"),
+            ("Sec-Fetch-Mode", "no-cors"),
+            ("Sec-Fetch-Dest", "image"),
+        ],
+        "/api/state?page=compare",
+    ),
+    "cross-site-fetch": (
+        [("Sec-Fetch-Site", "cross-site"), ("Sec-Fetch-Mode", "cors"), ("Sec-Fetch-Dest", "empty")],
+        "/api/state?page=compare",
+    ),
+    "same-site-iframe": (
+        [
+            ("Sec-Fetch-Site", "same-site"),
+            ("Sec-Fetch-Mode", "navigate"),
+            ("Sec-Fetch-Dest", "iframe"),
+        ],
+        "/onepager-compare",
+    ),
+    "cross-site-navigate-api-state": (
+        [("Sec-Fetch-Site", "cross-site"), *_NAVIGATE],
+        "/api/state?page=compare",
+    ),
+    "same-site-navigate-api-state": (
+        [("Sec-Fetch-Site", "same-site"), *_NAVIGATE],
+        "/api/state?page=compare",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(_FOREIGN_GETS))
+def test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence(
+    live: Live, case: str
+) -> None:
+    """LAW 1 (R-L1 (4)): a form refusal leaves its sentence; a GET a page of another origin makes
+    the browser send is refused (403, as a cross-site POST is) — so it never takes the sentence,
+    and the analyst's next page still shows it."""
+    _leave_the_sentence(live)
+    headers, path = _FOREIGN_GETS[case]
+    got = request(live.port, "GET", path, headers=headers)
+    assert _refused_as_cross_site(got), (got.status, got.body[:200])
+    assert _ONE_SHOT not in got.text
+    assert _ONE_SHOT in request(live.port, "GET", "/onepager-compare").text
+
+
+def test_a_static_file_asked_from_another_origin_is_refused(live: Live) -> None:
+    """A script, a stylesheet, a font and the icon, asked for by a page of another origin (or of
+    another port of this machine — ``same-site``): refused, so no foreign page can even tell that
+    LODESTAR runs here by loading one of its files; HEAD alike."""
+    asked = {
+        ("GET", "/static/lodestar_studio.js", "cross-site", "script"),
+        ("GET", "/static/lodestar_studio.css", "same-site", "style"),
+        ("HEAD", "/static/fonts/space-grotesk-latin-700-normal.woff2", "cross-site", "font"),
+        ("GET", "/favicon.ico", "same-site", "image"),
+    }
+    for method, path, site, dest in sorted(asked):
+        headers = [
+            ("Sec-Fetch-Site", site),
+            ("Sec-Fetch-Mode", "no-cors"),
+            ("Sec-Fetch-Dest", dest),
+        ]
+        got = request(live.port, method, path, headers=headers)
+        assert got.status == 403, (method, path, got.status)
+        assert got.headers.get("content-type", "").startswith("application/json"), path
+    # the page's own requests are same-origin, and are served
+    own = [("Sec-Fetch-Site", "same-origin"), ("Sec-Fetch-Mode", "no-cors")]
+    assert request(live.port, "GET", "/static/lodestar_studio.js", headers=own).status == 200
+
+
+#: ``id -> path``: what a navigation from another origin may target that is NOT a page — the
+#: state, the exports (a download would start), a static file, the icon (attack SK8L-01).
+_NOT_A_PAGE = {
+    "api-state": "/api/state?page=compare",
+    "export-xlsx": "/export/xlsx/onepager-compare",
+    "export-pdf": "/export/pdf/onepager-compare",
+    "export-pptx": "/export/pptx/onepager",
+    "static": "/static/lodestar_studio.js",
+    "favicon": "/favicon.ico",
+}
+
+
+@pytest.mark.parametrize("case", list(_NOT_A_PAGE))
+def test_a_navigation_from_another_origin_to_anything_but_a_page_is_refused(
+    live: Live, case: str
+) -> None:
+    """``window.open('/api/state')`` or a ``location`` change to an export is a top-level
+    navigation to a document too (attack SK8L-01): the navigation exemption is for a PAGE path
+    only — anything else is refused, and no download starts."""
+    _load_both(live)
+    path = _NOT_A_PAGE[case]
+    assert request(live.port, "GET", path).status == 200, path  # served to the analyst
+    for site in ("cross-site", "same-site"):
+        got = request(live.port, "GET", path, headers=[("Sec-Fetch-Site", site), *_NAVIGATE])
+        assert _refused_as_cross_site(got), (site, path, got.status, got.body[:120])
+
+
+def test_a_navigation_from_another_origin_to_a_page_shows_the_sentence_there(live: Live) -> None:
+    """A NAMED LIMIT (SK8L-01; the lead's ruling L-j): a link from another site to a PAGE is
+    answered — so the page it opens shows (and so consumes) the one-shot sentence, in the window
+    that navigation opened, in front of the analyst. Nothing is readable by the other origin
+    (no CORS header; ``frame-ancestors 'none'``); the analyst may miss one sentence there."""
+    _leave_the_sentence(live)
+    got = request(
+        live.port,
+        "GET",
+        "/onepager-compare",
+        headers=[("Sec-Fetch-Site", "cross-site"), *_NAVIGATE],
+    )
+    assert got.status == 200
+    assert _ONE_SHOT in got.text
+    assert "access-control-allow-origin" not in got.headers
+    assert _ONE_SHOT not in request(live.port, "GET", "/onepager-compare").text
+
+
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_a_link_from_another_page_still_opens_lodestar(live: Live, site: str) -> None:
+    """A link to LODESTAR from another page (a bookmark page, a document's link, another port of
+    this machine) still opens each page — the root's redirect, the launch screen and both
+    studios; and the page it opens asks for its own files same-origin, which are served."""
+    headers = [("Sec-Fetch-Site", site), *_NAVIGATE]
+    assert {
+        path: request(live.port, "GET", path, headers=headers).status
+        for path in ("/", "/launch", "/onepager", "/onepager-compare")
+    } == {"/": 303, "/launch": 200, "/onepager": 200, "/onepager-compare": 200}
+    assert request(live.port, "HEAD", "/onepager", headers=headers).status == 200
+
+
+def test_a_get_with_no_fetch_metadata_is_answered_as_before(live: Live) -> None:
+    """A NAMED LIMIT (R-L1 (4)): a request with NO ``Sec-Fetch-Site`` — an old browser, or a client
+    that is no browser at all (a program on this machine) — is answered as before, and it DOES
+    take the one-shot sentence: the gate cannot tell it from the analyst's own tools. A program
+    already running on the analyst's machine is outside what a browser gate can stop."""
+    _leave_the_sentence(live)
+    got = request(live.port, "GET", "/api/state?page=compare")
+    assert got.status == 200
+    assert _ONE_SHOT in got.text
+    assert _ONE_SHOT not in request(live.port, "GET", "/onepager-compare").text
+
+
+# ── a JSON body that names a field twice (attack SKC1-08) ────────────────────────────────────
+# Consistency, not a browser defence (attack SK8L-04): no browser page can send it (a cross-site
+# JSON POST is 403, its preflight 405, and the studio's script builds an object). It holds the
+# two doors to ONE rule against a client that sends no fetch headers (R-L1 (1)): the form door
+# keeps the FIRST of a repeated field, the JSON door kept the LAST — ``{"show":"off","show":"on"}``
+# turned the switch ON. Now the JSON door refuses a repeated key by name, before the lock.
+
+#: ``id -> (action, the raw JSON body)``: each names one field twice, the second value the one a
+#: last-wins reader would act on.
+_TWICE = {
+    "title": ("title", b'{"page": "timeline", "title": "First", "title": "Second"}'),
+    "show": ("slack", b'{"page": "compare", "show": "off", "show": "on"}'),
+    "target": ("target", b'{"page": "compare", "target": "4", "target": "5"}'),
+    "preview": ("preview", b'{"page": "timeline", "today": "2027-01-01", "today": "2027-02-01"}'),
+}
+
+
+def _session(live: Live) -> tuple[object, ...]:
+    """What a studio call could change: every field of the session but its lock, its layout cache
+    and its log — and the log's labels, undo and redo both."""
+    st = live.state
+    kept = tuple(
+        getattr(st, f)
+        for f in st.__dataclass_fields__
+        if f not in ("lock", "history", "onepager_cache")
+    )
+    return (*kept, [s.label for s in st.history.past], [s.label for s in st.history.future])
+
+
+@pytest.mark.parametrize("case", list(_TWICE))
+def test_a_studio_call_that_names_a_field_twice_is_refused(live: Live, case: str) -> None:
+    """A studio call whose JSON names a field twice is refused BY NAME (400, "a request field is
+    repeated") before the lock is taken: the session and its log are exactly as they were — a
+    preview call included (it changes nothing anyway, and is held to the same rule)."""
+    import test_lodestar_studio_schedule_controls as controls
+
+    controls._mapped_pair(controls.Live(live.server, live.state, live.thread))
+    assert form(live.port, "/onepager-compare/target", {"target": "4"}).status == 303
+    before = _session(live)
+    action, body = _TWICE[case]
+    got = _api_raw(live.port, action, body)
+    assert (got.status, json.loads(got.body)) == (400, {"error": "a request field is repeated"})
+    assert got.headers.get("cache-control") == "no-store"
+    assert _session(live) == before
+    # the same call with the field named once is answered (the refusal is the repeat, nothing else)
+    once = json.dumps(dict(json.loads(body.decode()))).encode()
+    assert _api_raw(live.port, action, once).status == 200
+
+
 def _ambiguous_post(live: Live) -> Reply:
     """A POST framed two ways at once — ``Transfer-Encoding: chunked`` AND a ``Content-Length``
     that frames an un-chunked body (the classic smuggling ambiguity)."""
@@ -959,9 +1221,34 @@ def _declare_too_big(
     return raw_exchange(port, head.encode(), timeout=timeout)
 
 
-#: The upload routes' BODY cap, typed here (not read from the server): the 20 MB FILE cap plus a
-#: 64 KB allowance for the multipart framing around the file (review UILD-4, 2026-09-29).
+#: The risk register's and a restore's BODY cap, typed here (not read from the server): the 20 MB
+#: FILE cap plus a 64 KB allowance for the multipart framing around the file (review UILD-4,
+#: 2026-09-29) — every upload route's until LODESTAR 2.5.
 _UPLOAD_BODY_CAP = 20 * 1024 * 1024 + 64 * 1024
+#: The two LIST routes' body cap since LODESTAR 2.5 (G31): a list slot takes a schedule, up to the
+#: reader's 64 MB, plus the same framing (re-derived 2026-12-04, stage B8: a cap per route).
+_SCHEDULE_BODY_CAP = 64 * 1024 * 1024 + 64 * 1024
+
+
+def _cap_of(route: str) -> int:
+    """The body cap of an upload route: the list routes the schedule's, the others today's."""
+    return _UPLOAD_BODY_CAP if "/risks/" in route or "/restore/" in route else _SCHEDULE_BODY_CAP
+
+
+def _cap_sentence(route: str) -> str:
+    """A route's own 413 sentence — its kind and its cap (G46 d: once "List … 20 MB" on all six)."""
+    what = (
+        "Risk register not loaded"
+        if "/risks/" in route
+        else "Slide not restored"
+        if "/restore/" in route
+        else "List not loaded"
+    )
+    return (
+        f"{what} — the upload is over the {(_cap_of(route) - 64 * 1024) // (1024 * 1024)} MB cap."
+    )
+
+
 #: Each upload route and the page it belongs to.
 _UPLOAD_ROUTES = pytest.mark.parametrize(
     ("route", "page", "fields"),
@@ -981,11 +1268,13 @@ _UPLOAD_ROUTES = pytest.mark.parametrize(
 # multipart framing around a file just over 20 MB tripped it and ``load_list``'s named refusal
 # could never be reached; their cap is now the BODY cap (the file cap + 64 KB of framing). Size
 # before bytes is unchanged — a declared length past THAT cap is still refused unread.
+# Re-derived 2026-12-04 (LODESTAR 2.5, stage B8, G31): the two LIST rows move to the schedule's
+# body cap (64 MB + framing); the risk register's and a restore's stay at 20 MB + framing.
 @pytest.mark.parametrize(
     ("path", "cap"),
     [
-        ("/onepager/upload", _UPLOAD_BODY_CAP),
-        ("/onepager-compare/upload", _UPLOAD_BODY_CAP),
+        ("/onepager/upload", _SCHEDULE_BODY_CAP),
+        ("/onepager-compare/upload", _SCHEDULE_BODY_CAP),
         ("/onepager/risks/upload", _UPLOAD_BODY_CAP),
         ("/onepager/restore/upload", _UPLOAD_BODY_CAP),
         ("/onepager/title", MAX_FORM_BYTES),
@@ -998,6 +1287,7 @@ def test_an_oversized_declared_body_is_refused_before_a_byte_is_read(
     never sent and the server does not wait for it (a 3 s socket timeout would catch a wait)."""
     assert MAX_UPLOAD_BYTES == 20 * 1024 * 1024
     assert server_mod.UPLOAD_BODY_CAP == _UPLOAD_BODY_CAP
+    assert server_mod.SCHEDULE_BODY_CAP == _SCHEDULE_BODY_CAP
     got = _declare_too_big(live.port, path, cap + 1, timeout=3)
     assert got is not None, "the server waited for a body it should have refused unread"
     assert got.startswith(b"HTTP/1.0 413"), got[:60]
@@ -1009,8 +1299,13 @@ def test_a_list_just_over_the_cap_is_refused_by_name_on_its_page(
 ) -> None:
     """Review UILD-4: a file of 20 MB + 1 byte, sent the way the page's own form sends it,
     reaches the route and comes back to ITS page (303) with the page's own named refusal —
-    never a raw ``{"error": …}`` document outside the frame. Nothing is loaded."""
-    body, ctype = multipart(fields, "Big list.xlsx", b"\0" * (MAX_UPLOAD_BYTES + 1))
+    never a raw ``{"error": …}`` document outside the frame. Nothing is loaded.
+
+    Re-derived 2026-12-04 (stage B8): the file begins as a zip does — 20 MB + 1 ZERO bytes are no
+    kind on a list slot (the sniff's own sentence answers them), and the claim here is that an
+    over-size WORKBOOK is refused by size, by today's sentence."""
+    big = b"PK\x03\x04".ljust(MAX_UPLOAD_BYTES + 1, b"\0")
+    body, ctype = multipart(fields, "Big list.xlsx", big)
     got = request(
         live.port, "POST", route, body=body, headers=[("Content-Type", ctype)], timeout=60
     )
@@ -1024,8 +1319,9 @@ def test_a_list_just_over_the_cap_is_refused_by_name_on_its_page(
 
 
 def _too_large_page(live: Live, route: str) -> tuple[str, str]:
-    """``(status-and-headers, page)`` of an upload whose declared body is past the body cap."""
-    got = _declare_too_big(live.port, route, _UPLOAD_BODY_CAP + 1, timeout=3)
+    """``(status-and-headers, page)`` of an upload whose declared body is past ITS ROUTE's body
+    cap (re-derived 2026-12-04, stage B8: one cap -> one per route)."""
+    got = _declare_too_big(live.port, route, _cap_of(route) + 1, timeout=3)
     assert got is not None, "the server waited for a body it should have refused unread"
     head, _sep, page = got.partition(b"\r\n\r\n")
     return head.decode("latin-1").lower(), page.decode("utf-8", "replace")
@@ -1050,7 +1346,7 @@ def test_an_upload_past_the_body_cap_answers_its_page_in_the_frame(
     assert _frame_order_problems(text, "cui") == []
     assert _external_refs(text) == []
     main = _between(text, "<main", "</main>")
-    assert "20 MB" in main and f'href="{page}"' in main, main
+    assert _cap_sentence(route) in main and f'href="{page}"' in main, main
 
     flip = form(live.port, "/marking", {"marking": "unclassified"})
     assert flip.status == 303
@@ -1071,14 +1367,15 @@ def test_an_upload_past_the_body_cap_answers_the_studios_script_in_json(
     answer as a toast — so the same refusal (413, still unread) comes back as ONE JSON sentence
     naming the cap, never a page it would have to parse; nothing is loaded."""
     got = _declare_too_big(
-        live.port, route, _UPLOAD_BODY_CAP + 1, timeout=3, accept="application/json"
+        live.port, route, _cap_of(route) + 1, timeout=3, accept="application/json"
     )
     assert got is not None, "the server waited for a body it should have refused unread"
     head, _sep, body = got.partition(b"\r\n\r\n")
     lowered = head.decode("latin-1").lower()
     assert lowered.startswith("http/1.0 413") and "content-type: application/json" in lowered
     assert _security_problems_in(lowered) == []
-    assert json.loads(body) == {"error": "List not loaded — the upload is over the 20 MB cap."}
+    # re-derived 2026-12-04 (stage B8, G46 d): each route names its own kind and cap
+    assert json.loads(body) == {"error": _cap_sentence(route)}
     assert live.state.onepager is None and live.state.onepager_current is None
     assert page in ("/onepager", "/onepager-compare")
 
@@ -1089,8 +1386,8 @@ def test_mutation_an_upload_cap_deaf_to_accept_answers_the_script_a_page(
     """MUTATION: a server that never hears the script's ``Accept: application/json`` — the same
     probe gets the framed HTML page, which the JSON check above refuses."""
     monkeypatch.setattr(_H, "_wants_json", lambda self: False)
-    got = _declare_too_big(
-        live.port, "/onepager/upload", _UPLOAD_BODY_CAP + 1, timeout=3, accept="application/json"
+    got = _declare_too_big(  # re-derived 2026-12-04 (stage B8): past the LIST route's own cap
+        live.port, "/onepager/upload", _SCHEDULE_BODY_CAP + 1, timeout=3, accept="application/json"
     )
     assert got is not None
     head = got.partition(b"\r\n\r\n")[0].decode("latin-1").lower()
@@ -1117,8 +1414,11 @@ def test_mutation_a_read_first_body_makes_the_server_wait(
         return data
 
     monkeypatch.setattr(_H, "_body", greedy)
-    # re-derived 2026-09-29 (review UILD-4): the same probe as above, past the upload BODY cap
-    assert _declare_too_big(live.port, "/onepager/upload", _UPLOAD_BODY_CAP + 1, timeout=2) is None
+    # re-derived 2026-09-29 (review UILD-4): the same probe as above, past the upload BODY cap;
+    # re-derived 2026-12-04 (stage B8): past the LIST route's own cap (64 MB + framing) — under
+    # it, the server waits for the body whatever ``_body`` does, and this mutant would prove nothing
+    probe = _declare_too_big(live.port, "/onepager/upload", _SCHEDULE_BODY_CAP + 1, timeout=2)
+    assert probe is None
 
 
 # ── static files: the allowlist only ──────────────────────────────────────────────────────────
@@ -1605,9 +1905,155 @@ def test_mutation_quit_without_shutdown_leaves_the_server_running(
     assert request(live.port, "GET", "/onepager").status == 200
 
 
+#: ``_discard``'s sentence (the bridge's), typed here from its words — not imported from it.
+_LEFT_BEHIND = (
+    "The temporary folder {folder} could not be removed (it is still there); it holds a copy of "
+    "the schedule — delete that folder by hand."
+)
+
+
+def _a_conversions_folder(where: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A native .mpp's private folder, a copy of the schedule in it, listed as a conversion still
+    running in this process (one whose request never comes back: ``stop()`` waits 0.2 s)."""
+    where.mkdir(parents=True)
+    (where / "input.mpp").write_bytes(b"\xd0\xcf\x11\xe0 a copy of the schedule")
+    monkeypatch.setitem(mpp_bridge._LIVE, str(where), None)
+    monkeypatch.setattr(mpp_bridge, "STOP_WAIT_S", 0.2)
+    return where
+
+
+@pytest.mark.parametrize("removal", ["works", "fails"])
+def test_the_stopped_page_names_a_folder_still_on_disk_and_says_gone_only_when_none_is(
+    live: Live, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, removal: str
+) -> None:
+    """G33 / G47 (B7): "Everything it held was in memory and is gone" was said whatever was on
+    disk — the server never called the bridge's ``stop()`` (map M2, S3), and a copy of a schedule
+    in a folder that could not be removed went unmentioned. Quit now calls ``mpp_bridge.stop()``
+    FIRST, then sends the page: "gone" only when ``stop()`` left nothing; otherwise each folder
+    named in ``_discard``'s sentence — delete that folder by hand."""
+    folder = _a_conversions_folder(tmp_path / "lodestar-mpp-left0000", monkeypatch)
+    if removal == "fails":
+        monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
+    bye = form(live.port, "/quit", {})
+    assert bye.status == 200 and "LODESTAR has stopped" in bye.text and AUTHOR in bye.text
+    sentence = html.escape(_LEFT_BEHIND.format(folder=folder))
+    if removal == "works":
+        assert not folder.exists()  # stop() ran, and removed it
+        assert "Everything it held was in memory and is gone." in bye.text
+        assert sentence not in bye.text and "could not be removed" not in bye.text
+    else:
+        assert (folder / "input.mpp").is_file()  # still on disk: the page must say so
+        assert sentence in bye.text
+        assert "in memory and is gone" not in bye.text
+    assert _requests_made_by(bye.text) == []
+    live.thread.join(timeout=10)
+    assert not live.thread.is_alive()
+
+
+def test_a_stopped_page_that_names_folders_escapes_them_and_requests_nothing(
+    live: Live, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A folder's path is the operator's temporary folder plus the bridge's name for it, and a
+    path may carry markup. On the stopped page it is text: escaped, no element, nothing asked of
+    the stopped server (the page as sent requests nothing — review SLA-6). Each folder is named."""
+    hostile = tmp_path / 'tmp <img src="/x.png"> & <link rel=stylesheet href=/s.css> "q"'
+    folders = [
+        _a_conversions_folder(hostile / "lodestar-mpp-one00000", monkeypatch),
+        _a_conversions_folder(tmp_path / "lodestar-mpp-two00000", monkeypatch),
+    ]
+    monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
+    bye = form(live.port, "/quit", {})
+    assert bye.status == 200 and "LODESTAR has stopped" in bye.text
+    assert _requests_made_by(bye.text) == []
+    assert [tag for tag, _attrs in _Tags(bye.text).tags if tag in ("img", "link")] == ["link"]
+    for folder in folders:
+        assert html.escape(_LEFT_BEHIND.format(folder=folder)) in bye.text
+    shown = html.unescape(re.sub(r"<[^>]*>", "", bye.text))
+    assert all(_LEFT_BEHIND.format(folder=folder) in shown for folder in folders)
+    live.thread.join(timeout=10)
+
+
+#: Two tests, in this order, in ONE pytest process of their own: an in-process Quit, then a later
+#: test's conversion (the converter itself stood in for — what is under test is whether the
+#: bridge still converts). The second checks that the first ran before it.
+_QUIT_THEN_CONVERT = """
+import http.client, tempfile, threading
+from schedule_forensics.lodestar import mpp_bridge
+from schedule_forensics.lodestar.server import serve
+
+MPP = bytes.fromhex("d0cf11e0a1b11ae1") + bytes(600)
+QUIT: list[int] = []
+
+
+def test_an_in_process_quit():
+    srv = serve(0)
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    conn = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=15)
+    conn.request("POST", "/quit", b"", {"Content-Type": "application/x-www-form-urlencoded"})
+    QUIT.append(conn.getresponse().status)
+    thread.join(timeout=10)
+    srv.server_close()
+    assert QUIT == [200] and not thread.is_alive()
+
+
+def test_a_later_tests_conversion(tmp_path, monkeypatch):
+    assert QUIT == [200], "the Quit test did not run first"
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    ready = mpp_bridge.Capability(True, "java", tmp_path, "")
+    monkeypatch.setattr(mpp_bridge, "capability", lambda: ready)
+    monkeypatch.setattr(mpp_bridge, "_run_converter", lambda *_args: b"<Project/>")
+    assert mpp_bridge.convert(MPP, "plan.mpp") == b"<Project/>"
+"""
+
+
+def test_a_quit_in_this_process_does_not_stop_a_later_tests_conversion(tmp_path: Path) -> None:
+    """G33 (B7, arch's correction made general): since Quit calls ``mpp_bridge.stop()`` in the
+    server's own process, an in-process ``/quit`` — four tests here, one in the frame's browser
+    file — leaves the bridge stopping for good (``_STOPPED`` is never cleared), and every LATER
+    test's conversion in that pytest process answers "LODESTAR is stopping". Every LODESTAR test
+    therefore starts with a fresh bridge: ONE autouse fixture in ``tests/lodestar/conftest.py``.
+    The proof runs the pair — a Quit test, then a conversion test — in a pytest process of its own
+    under that very conftest (loaded as pytest loads it, when it is there). On the tree before
+    Quit called ``stop()`` the pair was green without the fixture (map M2, G33-12): it was seen
+    red only once Quit did, and the fixture made it green."""
+    conftest = Path(__file__).with_name("conftest.py")
+    inner = tmp_path / "inner"
+    inner.mkdir()
+    (inner / "conftest.py").write_text(
+        "import importlib.util, pathlib\n"
+        f"_REAL = pathlib.Path({str(conftest)!r})\n"
+        "if _REAL.is_file():  # the LODESTAR tests' own conftest, as pytest would load it\n"
+        "    _spec = importlib.util.spec_from_file_location('lodestar_tests_conftest', _REAL)\n"
+        "    _mod = importlib.util.module_from_spec(_spec)\n"
+        "    _spec.loader.exec_module(_mod)\n"
+        "    globals().update({k: v for k, v in vars(_mod).items() if not k.startswith('__')})\n",
+        encoding="utf-8",
+    )
+    (inner / "test_quit_then_convert.py").write_text(_QUIT_THEN_CONVERT, encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-rA", "-p", "no:cacheprovider", str(inner)],
+        cwd=inner,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    said = done.stdout + done.stderr
+    assert done.returncode == 0, said[-3000:]
+    assert re.findall(r"^PASSED \S+::(\w+)", said, re.M) == [
+        "test_an_in_process_quit",
+        "test_a_later_tests_conversion",
+    ], said[-3000:]
+
+
 #: A workbook-shaped payload a sloppy multipart parser would damage: every byte value, CRLFs,
 #: a line that starts like a boundary, a trailing CRLF, and no trailing newline stripping.
 _NASTY = bytes(range(256)) * 3 + b"\r\n--" + b"\r\n\r\n" + b"PK\x03\x04\r\n"
+#: ...behind a zip's first bytes (re-derived 2026-12-04, stage B8): a list slot now sniffs its
+#: file, and bytes of no kind are refused before ``load_list`` — these still reach it, byte-exact.
+_NASTY_ZIP = b"PK\x03\x04" + _NASTY
 
 
 @pytest.mark.parametrize("payload", ["twin", "nasty"])
@@ -1616,7 +2062,7 @@ def test_an_upload_reaches_the_route_byte_exact(
 ) -> None:
     """The std-lib email parser hands the route the file's EXACT bytes and its name, with the
     form's other fields beside it — a workbook, and a payload built to be mangled."""
-    data = twin_xlsx(ROWS, omit_blank=True) if payload == "twin" else _NASTY
+    data = twin_xlsx(ROWS, omit_blank=True) if payload == "twin" else _NASTY_ZIP
     seen: list[tuple[str | None, bytes, str]] = []
 
     def capture(st: object, name: str | None, got: bytes, **kw: object) -> None:
@@ -1649,9 +2095,849 @@ def test_mutation_a_naive_multipart_split_is_caught(
         server_mod.actions, "load_list", lambda _st, _n, got, **_kw: seen.append(got)
     )
     monkeypatch.setattr(_H, "_upload", naive)
-    body, ctype = multipart({"layout": "start-finish"}, "Program list.xlsx", _NASTY)
+    body, ctype = multipart({"layout": "start-finish"}, "Program list.xlsx", _NASTY_ZIP)
     got = request(
         live.port, "POST", "/onepager/upload", body=body, headers=[("Content-Type", ctype)]
     )
     assert got.status == 303
-    assert len(seen) == 1 and seen[0] != _NASTY
+    assert len(seen) == 1 and seen[0] != _NASTY_ZIP
+
+
+# ── intake (LODESTAR 2.5, stage B8: CONTRACT G31, G46) ─────────────────────────────────────────
+
+_REPO = Path(__file__).resolve().parents[2]
+#: A real native schedule (its CompObj names MSProject.MPP14) and a real MSPDI of 28 tasks.
+_MPP = _REPO / "00_REFERENCE_INTAKE" / "mpp" / "Jacked Up Schedule 1.mpp"
+_MSPDI = _REPO / "tests" / "fixtures" / "test_projects" / "TP1_Library_Progressed.xml"
+_LARGE_MPP = _REPO / "00_REFERENCE_INTAKE" / "mpp" / "Large_Test_File.mpp"
+_needs_java = pytest.mark.skipif(shutil.which("java") is None, reason="no Java runtime here")
+_needs_large = pytest.mark.skipif(not _LARGE_MPP.is_file(), reason="Large_Test_File.mpp absent")
+_TAKES = "Nothing is drawn yet: choose the swimlane field and the include field."
+
+
+def _send(
+    port: int,
+    route: str,
+    name: str,
+    data: bytes,
+    *,
+    json_: bool = True,
+    timeout: float = 60,
+    **fields: str,
+) -> Reply:
+    """POST ``data`` as the page's form would, as the studio's script does (``json_``) or not."""
+    body, ctype = multipart(fields, name, data)
+    accept = [("Accept", "application/json")] if json_ else []
+    return request(
+        port, "POST", route, body=body, headers=[("Content-Type", ctype), *accept], timeout=timeout
+    )
+
+
+def _slow_convert(monkeypatch: pytest.MonkeyPatch) -> tuple[threading.Event, threading.Event]:
+    """The converter replaced by one that says it has started, then waits to be let go and
+    writes the TP1 schedule's XML — a conversion that takes as long as the test needs."""
+    entered, release = threading.Event(), threading.Event()
+
+    def convert(data: bytes, name: str) -> bytes:
+        entered.set()
+        assert release.wait(30), "the test never let the conversion finish"
+        return _MSPDI.read_bytes()
+
+    monkeypatch.setattr(mpp_bridge, "convert", convert)
+    return entered, release
+
+
+def _in_thread(call: Callable[[], Reply]) -> tuple[threading.Thread, list[Reply]]:
+    out: list[Reply] = []
+    thread = threading.Thread(target=lambda: out.append(call()), daemon=True)
+    thread.start()
+    return thread, out
+
+
+def _until(check: Callable[[], bool], seconds: float = 10.0) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+@_UPLOAD_ROUTES
+def test_each_route_refuses_past_its_own_cap_before_a_byte_is_read(
+    live: Live, route: str, page: str, fields: dict[str, str]
+) -> None:
+    """G31, G46 d: each route's cap is fixed by the route before a byte is read, and its refusal
+    names its own kind and cap; a list route takes a body past today's 20 MB cap (it may be a
+    schedule) — the server waits for it — where the risk register and a restore refuse it."""
+    got = _declare_too_big(
+        live.port, route, _cap_of(route) + 1, timeout=3, accept="application/json"
+    )
+    assert got is not None and got.startswith(b"HTTP/1.0 413"), got
+    assert json.loads(got.partition(b"\r\n\r\n")[2]) == {"error": _cap_sentence(route)}
+    waited = _declare_too_big(live.port, route, _UPLOAD_BODY_CAP + 1, timeout=1.5)
+    if _cap_of(route) == _SCHEDULE_BODY_CAP:
+        assert waited is None, "a list route refused a body within its own cap"
+    else:
+        assert waited is not None and waited.startswith(b"HTTP/1.0 413")
+
+
+def test_an_upload_to_no_route_is_refused_before_its_body_is_read(live: Live) -> None:
+    """G46 c: a path that ends ``/upload`` and is no upload route is answered 404 at once — its
+    body never read (once it was read whole, parsed, then answered 404)."""
+    for path in ("/nope/upload", "/onepager/links/upload", "/onepager-compare/x/upload"):
+        got = _declare_too_big(live.port, path, 5 * 1024 * 1024, timeout=3)
+        assert got is not None, f"{path}: the server waited for the body of no route"
+        assert got.startswith(b"HTTP/1.0 404"), (path, got[:40])
+
+
+def test_a_second_schedule_upload_is_refused_by_name_while_one_is_read(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G31, G46 g: ONE schedule upload at a time — a second, meanwhile, is refused by name (in
+    JSON for the script, in the frame for a form), never queued; the work runs OUTSIDE the
+    session lock (a page answers while it converts); the gate is released on every path."""
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, "/onepager/upload", "plan.mpp", _MPP.read_bytes())
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        assert request(live.port, "GET", "/onepager").status == 200  # the lock is free
+        second = _send(
+            live.port, "/onepager-compare/upload", "other.xml", _MSPDI.read_bytes(), slot="prior"
+        )
+        assert second.status == 429 and json.loads(second.body) == {"error": server_mod._BUSY}
+        framed = _send(
+            live.port, "/onepager-compare/upload", "other.xml", _MSPDI.read_bytes(), json_=False
+        )
+        assert framed.status == 429 and "text/html" in framed.headers["content-type"]
+        assert server_mod._BUSY in html.unescape(framed.text) and AUTHOR in framed.text
+        assert live.state.onepager_prior is None and live.state.onepager_current is None
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200 and live.state.onepager is not None
+    assert live.state.onepager.derived == "schedule"
+    third = _send(
+        live.port, "/onepager-compare/upload", "other.xml", _MSPDI.read_bytes(), slot="prior"
+    )
+    assert third.status == 200 and live.state.onepager_prior is not None
+    assert not live.server.gate.locked()
+
+
+def test_an_error_while_a_schedule_is_read_is_the_500_page_and_frees_the_gate(
+    live: Live, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """G31-14: the conversion runs on the request thread, off the lock — an ``Exception`` there
+    is the generic 500 page with NOTHING on the console (a traceback would carry the file's name),
+    the slot untouched and the gate released: the next schedule loads."""
+
+    def convert(data: bytes, name: str) -> bytes:
+        raise RuntimeError(f"{SECRET}: {name}")
+
+    monkeypatch.setattr(mpp_bridge, "convert", convert)
+    capfd.readouterr()
+    got = _send(live.port, "/onepager/upload", f"{SECRET}.mpp", _MPP.read_bytes())
+    assert got.status == 500 and got.body == b"LODESTAR hit an unexpected error."
+    out, err = capfd.readouterr()
+    assert (out, err) == ("", "")
+    assert live.state.onepager is None and not live.server.gate.locked()
+    assert _send(live.port, "/onepager/upload", "plan.xml", _MSPDI.read_bytes()).status == 200
+    assert live.state.onepager is not None and live.state.onepager.derived == "schedule"
+
+
+def test_a_schedule_its_reader_refuses_frees_the_gate_for_the_next(live: Live) -> None:
+    """G46 g: the gate is released on EVERY path — a schedule the reader refuses (an XML cut
+    short) is refused by the reader's own sentence, nothing loaded, and the next one loads."""
+    got = _send(live.port, "/onepager/upload", "cut.xml", _MSPDI.read_bytes()[:400])
+    said = json.loads(got.body)
+    assert got.status == 200 and said["label"] is None and said["toast"]["status"] == "warn"
+    assert said["toast"]["text"].startswith("The file is not well-formed XML")
+    assert live.state.onepager is None and not live.server.gate.locked()
+    assert _send(live.port, "/onepager/upload", "plan.xml", _MSPDI.read_bytes()).status == 200
+    assert live.state.onepager is not None and live.state.onepager.derived == "schedule"
+
+
+def test_at_most_one_body_over_todays_cap_is_held_at_a_time(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G46 g (map M2, H4): a list body LARGER than today's cap takes the gate before it is read —
+    a second such body, meanwhile, is refused at once and unread; a body within today's cap is
+    never gated (an .xlsx still loads). A client that trickles holds the gate until its body's
+    deadline answers it 408; then the gate is free (the docstring's measurement, at 1 s)."""
+    monkeypatch.setattr(server_mod, "BODY_DEADLINE_S", 1.0)
+    size = _UPLOAD_BODY_CAP + 1
+    head = (
+        f"POST /onepager/upload HTTP/1.1\r\nHost: 127.0.0.1:{live.port}\r\n"
+        f"Content-Type: multipart/form-data; boundary=x\r\nContent-Length: {size}\r\n\r\n"
+    ).encode()
+    held = socket.create_connection(("127.0.0.1", live.port), timeout=10)
+    try:
+        held.sendall(head + b"--x\r\n")
+        assert _until(live.server.gate.locked), "the first big body never took the gate"
+        got = _declare_too_big(
+            live.port, "/onepager-compare/upload", size, timeout=3, accept="application/json"
+        )
+        assert got is not None, "the second big body was waited for, not refused unread"
+        assert got.startswith(b"HTTP/1.0 429"), got[:40]
+        assert json.loads(got.partition(b"\r\n\r\n")[2]) == {"error": server_mod._BUSY}
+        assert upload(live.port, "/onepager-compare/upload", ROWS, "April.xlsx").status == 303
+        assert live.state.onepager_current is not None
+        held.settimeout(0.25)
+        answer = b""
+        for _ in range(40):  # a trickle: a byte a quarter second until the deadline answers
+            held.sendall(b"a")
+            try:
+                answer = held.recv(200)
+            except TimeoutError:
+                continue
+            break
+    finally:
+        held.close()
+    assert answer.startswith(b"HTTP/1.0 408"), answer[:40]
+    assert _until(lambda: not live.server.gate.locked()), "the gate stayed held"
+
+
+def test_an_xlsx_dropped_on_one_slot_loads_while_the_other_converts(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G46 g as amended (attack SK2-09): the gate is no gate on a workbook — an .xlsx dropped on
+    CURRENT loads while PRIOR's .mpp converts (a gate before EVERY list body refused it)."""
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(
+            live.port, "/onepager-compare/upload", "March.mpp", _MPP.read_bytes(), slot="prior"
+        )
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        got = upload(live.port, "/onepager-compare/upload", ROWS, "April.xlsx", slot="current")
+        assert got.status == 303
+        current = live.state.onepager_current
+        assert current is not None and current.derived != "schedule" and current.items
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200
+    assert live.state.onepager_prior is not None and live.state.onepager_prior.derived == "schedule"
+
+
+#: A schedule's own actions (stage B9): each replaces the slot's document, so each moves its
+#: generation — ``mapping`` CURRENT's, ``target`` and ``slack`` both slots' (the pair's state is
+#: held in both documents, CONTRACT G23).
+_SCHEDULE_ACTIONS = {
+    "mapping": {"slot": "current", "lane": "std:WBS", "include": "std:Active"},
+    "target": {"target": "5"},
+    "slack": {"show": "on"},
+}
+
+
+def _meanwhile(live: Live, action: str, export: bytes) -> None:
+    """``action`` committed on the Compare page while CURRENT's schedule is read."""
+    port = live.port
+    if action in _SCHEDULE_ACTIONS:
+        body = json.dumps({"page": "compare", **_SCHEDULE_ACTIONS[action]}).encode()
+        got = request(
+            port,
+            "POST",
+            f"/api/{action}",
+            body=body,
+            headers=[("Content-Type", "application/json")],
+        )
+        assert got.status == 200 and json.loads(got.body)["label"], got.body[:200]
+    elif action == "load":
+        assert (
+            upload(port, "/onepager-compare/upload", PRIOR_ROWS, "May.xlsx", slot="current").status
+            == 303
+        )
+    elif action in ("clear", "swap", "example"):
+        assert form(port, f"/onepager-compare/{action}", {}).status == 303
+    elif action == "restore":
+        got = _send(port, "/onepager-compare/restore/upload", "Compare.pptx", export, json_=False)
+        assert got.status == 303
+    elif action == "undo":
+        # a load, then its undo: the slot holds what it held when the read began — and its
+        # generation has still moved twice (an undo never winds a generation back)
+        assert (
+            upload(port, "/onepager-compare/upload", PRIOR_ROWS, "May.xlsx", slot="current").status
+            == 303
+        )
+        assert form(port, "/undo", {"next": "/onepager-compare"}).status == 303
+    else:
+        assert form(port, "/redo", {"next": "/onepager-compare"}).status == 303
+
+
+@pytest.mark.parametrize(
+    "action",
+    ["load", "clear", "swap", "restore", "example", "undo", "redo", "mapping", "target", "slack"],
+)
+def test_a_result_whose_slot_changed_meanwhile_is_refused_never_committed(
+    live: Live, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    """G31, G46 f: a slot's generation moves on EVERY committed replacement of its document; a
+    schedule read while it moved is refused by name, never committed last-wins. Stage B9 adds a
+    schedule's own three actions — ``mapping``, ``target``, ``slack`` — on a pair of schedules
+    dropped first (2026-12-04: ids 7 -> 10)."""
+    _load_both(live)
+    export = request(live.port, "GET", "/export/pptx/onepager-compare").body
+    if action in _SCHEDULE_ACTIONS:
+        for slot, name in (("prior", "March.xml"), ("current", "April.xml")):
+            got = _send(live.port, "/onepager-compare/upload", name, _MSPDI.read_bytes(), slot=slot)
+            assert got.status == 200 and json.loads(got.body)["label"], got.body[:200]
+    if action == "redo":
+        assert form(live.port, "/undo", {"next": "/onepager-compare"}).status == 303
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(
+            live.port, "/onepager-compare/upload", "plan.mpp", _MPP.read_bytes(), slot="current"
+        )
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        before = live.state.onepager_current
+        _meanwhile(live, action, export)
+        after = live.state.onepager_current
+        assert after is not before or action == "undo"
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200
+    said = json.loads(first[0].body)
+    moved = server_mod._SLOT_MOVED.format(shown="plan.mpp", where="the CURRENT slot")
+    assert said["toast"] == {"text": moved, "status": "warn"} and said["label"] is None
+    assert live.state.onepager_current is after
+    assert after is None or after.derived != "schedule" or action in _SCHEDULE_ACTIONS
+    assert after is None or after.source != "plan.mpp"
+    # the answer carried the sentence (the one-shot banner went with it); nothing was logged
+    labels = [step.label for step in live.state.history.past]
+    assert labels.count("CURRENT schedule loaded") == (action in _SCHEDULE_ACTIONS)
+
+
+def test_a_schedule_dropped_on_a_list_slot_is_held_unmapped_and_says_what_to_choose(
+    live: Live,
+) -> None:
+    """G31, D5: a schedule lands as an UNMAPPED schedule document — nothing drawn yet, its
+    schedule held, its digest that of the UPLOADED bytes — with its own sentence (the file, how
+    many tasks, what to choose), logged and undoable; one file dropped twice is loaded twice."""
+    data = _MSPDI.read_bytes()
+    docs = []
+    for _ in range(2):
+        got = _send(live.port, "/onepager/upload", "Plan B.xlsx", data)  # XML under an .xlsx name
+        said = json.loads(got.body)
+        doc = live.state.onepager
+        assert got.status == 200 and doc is not None and doc.derived == "schedule"
+        assert doc.items == () and doc.mapping == FieldMapping() and doc.source == "Plan B.xlsx"
+        assert doc.schedule is not None and len(doc.schedule.tasks) == 28
+        assert doc.schedule_digest == digest(data)
+        assert said["label"] == "Schedule loaded: Plan B.xlsx"
+        assert said["toast"] == {"text": f"Read Plan B.xlsx: 28 tasks. {_TAKES}", "status": "pass"}
+        docs.append(doc)
+    assert docs[0] is not docs[1] and len(live.state.history.past) == 2
+    assert form(live.port, "/undo", {"next": "/onepager"}).status == 303
+    assert live.state.onepager is docs[0]
+    got = _send(
+        live.port, "/onepager-compare/upload", "Plan B.xml", data, json_=False, slot="prior"
+    )
+    assert got.status == 303
+    page = html.unescape(request(live.port, "GET", "/onepager-compare").text)
+    assert f"Read Plan B.xml as the PRIOR schedule: 28 tasks. {_TAKES}" in page
+    assert "No usable rows" not in page and "the sheet has" not in page
+
+
+@_needs_java
+def test_a_mpp_whose_xml_passes_the_cap_is_refused_by_name(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G31 (B7's watch): a .mpp whose XML passes the cap is refused by the bridge's sentence —
+    here with the cap lowered to 10,000 bytes and a REAL conversion — shown on the page."""
+    monkeypatch.setattr(mpp_bridge, "MAX_SCHEDULE_BYTES", 10_000)
+    got = _send(live.port, "/onepager/upload", "Jacked.mpp", _MPP.read_bytes(), json_=False)
+    assert got.status == 303 and live.state.onepager is None
+    page = html.unescape(request(live.port, "GET", "/onepager").text)
+    said = "bytes of XML, more than the 0 MB LODESTAR reads as one schedule"
+    assert "Jacked.mpp converts to " in page and said in page, page[:400]
+
+
+@_needs_java
+@_needs_large
+def test_a_real_mpp_through_the_real_route_is_an_unmapped_schedule_of_2126_tasks(
+    live: Live,
+) -> None:
+    """ONE real conversion end to end: the committed reference .mpp dropped on a list slot comes
+    back an unmapped schedule of 2,126 tasks, its digest that of the .mpp's own bytes."""
+    data = _LARGE_MPP.read_bytes()
+    assert len(data) == 9_713_664
+    got = _send(
+        live.port,
+        "/onepager-compare/upload",
+        "Large_Test_File.mpp",
+        data,
+        timeout=600,
+        slot="current",
+    )
+    said = json.loads(got.body)
+    doc = live.state.onepager_current
+    assert got.status == 200 and doc is not None and doc.schedule is not None, said.get("toast")
+    assert (
+        len(doc.schedule.tasks) == 2126 and doc.items == () and doc.schedule_digest == digest(data)
+    )
+    assert (
+        said["toast"]["text"]
+        == f"Read Large_Test_File.mpp as the CURRENT schedule: 2,126 tasks. {_TAKES}"
+    )
+
+
+# ── B8's gaps closed (stage B8fix, 2026-12-04: B8-verify's survivors; the lead's ruling) ──
+
+#: The slot-moved refusal, TYPED here — never read from ``server._SLOT_MOVED`` (a test that took
+#: the sentence from the module it checks could never catch that module saying the wrong thing).
+_MOVED = (
+    "{shown} was not loaded: {where} changed while it was read, so it was not put over that "
+    "change. Load it again if it is still the one wanted."
+)
+#: Each slot a schedule may be dropped on, beside CURRENT (pinned above): its route, the form's
+#: fields, the session attribute holding its document, its page, and the sentence's name for it.
+_OTHER_SLOTS: dict[str, tuple[str, dict[str, str], str, str, str]] = {
+    "timeline": ("/onepager/upload", {}, "onepager", "/onepager", "the list slot"),
+    "prior": (
+        "/onepager-compare/upload",
+        {"slot": "prior"},
+        "onepager_prior",
+        "/onepager-compare",
+        "the PRIOR slot",
+    ),
+}
+_SLOT_CASES = [("timeline", a) for a in ("load", "clear", "restore", "example", "undo", "redo")] + [
+    ("prior", a) for a in ("load", "clear", "swap", "restore", "example", "undo", "redo")
+]
+
+
+def _replace_slot(live: Live, slot: str, action: str, export: bytes) -> None:
+    """``action`` committed on ``slot``'s page while that slot's schedule is read."""
+    route, fields, _attr, page, _where = _OTHER_SLOTS[slot]
+    port = live.port
+    if action in ("load", "undo"):
+        assert upload(port, route, PRIOR_ROWS, "May.xlsx", **fields).status == 303
+        if action == "undo":  # the slot holds what it held when the read began; moved twice
+            assert form(port, "/undo", {"next": page}).status == 303
+    elif action in ("clear", "swap", "example"):
+        assert form(port, f"{page}/{action}", {}).status == 303
+    elif action == "restore":
+        got = _send(port, f"{page}/restore/upload", "export.pptx", export, json_=False)
+        assert got.status == 303
+    else:
+        assert form(port, "/redo", {"next": page}).status == 303
+
+
+@pytest.mark.parametrize(("slot", "action"), _SLOT_CASES, ids=[f"{s}-{a}" for s, a in _SLOT_CASES])
+def test_a_schedule_on_the_timeline_or_prior_whose_slot_changed_meanwhile_is_refused(
+    live: Live, monkeypatch: pytest.MonkeyPatch, slot: str, action: str
+) -> None:
+    """G31, G46 f on the two slots the test above leaves out — the Timeline's list slot and
+    Compare's PRIOR (B8-verify: a server that tracked the Timeline's upload as CURRENT's, or never
+    counted the Timeline's or PRIOR's generation, passed every test, its schedule committed
+    last-wins). Every committed replacement of the slot moves its generation; a schedule read
+    meanwhile is refused by name, the sentence's name for the slot its own, nothing logged."""
+    route, fields, attr, page, where = _OTHER_SLOTS[slot]
+    _load_both(live)
+    # the slot's own load is the last step, so that an undo or a redo moves THIS slot
+    rows = ROWS if slot == "timeline" else PRIOR_ROWS
+    again = upload(live.port, route, rows, "Again.xlsx", **fields)
+    assert again.status == 303
+    stem = "onepager" if slot == "timeline" else "onepager-compare"
+    export = request(live.port, "GET", f"/export/pptx/{stem}").body
+    if action == "redo":
+        assert form(live.port, "/undo", {"next": page}).status == 303
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, route, "plan.mpp", _MPP.read_bytes(), **fields)
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        before = getattr(live.state, attr)
+        _replace_slot(live, slot, action, export)
+        after = getattr(live.state, attr)
+        assert after is not before or action == "undo"
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200
+    said = json.loads(first[0].body)
+    moved = _MOVED.format(shown="plan.mpp", where=where)
+    assert said["toast"] == {"text": moved, "status": "warn"} and said["label"] is None
+    assert getattr(live.state, attr) is after
+    assert after is None or after.derived != "schedule"
+    labels = [step.label for step in live.state.history.past]
+    assert "Schedule loaded: plan.mpp" not in labels and "PRIOR schedule loaded" not in labels
+
+
+@pytest.mark.parametrize("slot", ["timeline", "prior"])
+def test_a_schedule_is_refused_only_when_its_own_slot_changed(
+    live: Live, monkeypatch: pytest.MonkeyPatch, slot: str
+) -> None:
+    """The other side of the slot check: a list loaded on EVERY other slot while a schedule is
+    read refuses nothing — the schedule lands (a Timeline upload tracked as CURRENT's would be
+    refused here)."""
+    route, fields, attr, _page, _where = _OTHER_SLOTS[slot]
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, route, "plan.mpp", _MPP.read_bytes(), **fields)
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        for other, other_fields in (
+            ("/onepager/upload", {}),
+            ("/onepager-compare/upload", {"slot": "prior"}),
+            ("/onepager-compare/upload", {"slot": "current"}),
+        ):
+            if (other, other_fields) != (route, fields):
+                assert upload(live.port, other, ROWS, "Other.xlsx", **other_fields).status == 303
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200
+    said = json.loads(first[0].body)
+    read = "Read plan.mpp: " if slot == "timeline" else "Read plan.mpp as the PRIOR schedule: "
+    assert said["toast"] == {"text": f"{read}28 tasks. {_TAKES}", "status": "pass"}
+    doc = getattr(live.state, attr)
+    assert doc is not None and doc.derived == "schedule"
+
+
+#: A risk register (the risk template's columns), for the routes that never take the gate.
+_RISK_ROWS: tuple[tuple[object, ...], ...] = (
+    ("Swimlane", "Risk", "Potential impact", "Probability", "Date of occurrence"),
+    ("Alpha", "Vendor part late", "30 d", "High", "3/10/2027"),
+    ("Beta", "Range unavailable", "2 wk", "Medium", "6/1/2027"),
+)
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/onepager/risks/upload",
+        "/onepager-compare/risks/upload",
+        "/onepager/restore/upload",
+        "/onepager-compare/restore/upload",
+    ],
+    ids=["risks", "compare-risks", "restore", "compare-restore"],
+)
+def test_the_risk_register_and_restore_routes_never_take_the_schedule_gate(
+    live: Live, monkeypatch: pytest.MonkeyPatch, route: str
+) -> None:
+    """G46 g (brief B8, rule 5: "The risks and restore routes never take it"): while a schedule
+    converts — the gate held — a risk register and a slide to restore are each served as if none
+    were, never answered 429 (B8-verify: a server whose risks routes tried the gate passed every
+    test). The Timeline's schedule, untouched by either, lands after."""
+    _load_both(live)
+    export = request(live.port, "GET", "/export/pptx/onepager-compare").body
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, "/onepager/upload", "plan.mpp", _MPP.read_bytes())
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        assert live.server.gate.locked()
+        if "/risks/" in route:
+            got = _send(live.port, route, "risks.xlsx", twin_xlsx(_RISK_ROWS))
+        else:
+            got = _send(live.port, route, "Compare.pptx", export)
+        assert got.status == 200, got.body[:160]
+        assert live.server.gate.locked(), "the schedule's gate was let go meanwhile"
+    finally:
+        release.set()
+        thread.join(30)
+    said = json.loads(got.body)
+    if "/risks/" in route:
+        assert said["label"] == "Risks loaded: risks.xlsx" and live.state.onepager_risks is not None
+    else:
+        assert said["label"] == "Restored from Compare.pptx" and said["page"] == "compare"
+    assert first and first[0].status == 200
+    assert json.loads(first[0].body)["toast"]["text"] == f"Read plan.mpp: 28 tasks. {_TAKES}"
+
+
+def _answer(sock: socket.socket) -> bytes:
+    """Everything the server sends on ``sock`` until it closes it (HTTP/1.0: one answer)."""
+    got = b""
+    while chunk := sock.recv(65536):
+        got += chunk
+    return got
+
+
+def _body_of_exactly(
+    fields: dict[str, str], name: str, data: bytes, total: int
+) -> tuple[bytes, str]:
+    """A multipart body of EXACTLY ``total`` bytes: the form's own fields and file, and one more
+    small field whose value pads it to the size (the server ignores a field it does not know)."""
+    bare, _ctype = multipart({**fields, "pad": ""}, name, data)
+    body, ctype = multipart({**fields, "pad": "a" * (total - len(bare))}, name, data)
+    assert len(body) == total
+    return body, ctype
+
+
+def test_a_body_of_exactly_todays_cap_is_read_and_one_byte_more_is_refused_unread(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G46 g's boundary (brief B8, rule 5): today's cap is INCLUSIVE. While a schedule converts —
+    the gate held — a list body of EXACTLY 20 MB + 64 KB (typed above, never read from the
+    server) is read as today, and the .xlsx in it loads; ONE byte more is a body larger than
+    today's cap, which takes the gate before it is read, so it is refused at once, unread
+    (B8-verify: a server that gated a body of exactly the cap passed every test)."""
+    entered, release = _slow_convert(monkeypatch)
+    thread, first = _in_thread(
+        lambda: _send(live.port, "/onepager/upload", "plan.mpp", _MPP.read_bytes())
+    )
+    try:
+        assert entered.wait(5), "the .mpp never reached the converter"
+        over = _declare_too_big(
+            live.port,
+            "/onepager-compare/upload",
+            _UPLOAD_BODY_CAP + 1,
+            timeout=3,
+            accept="application/json",
+        )
+        assert over is not None, "one byte over today's cap was waited for, not refused unread"
+        assert over.startswith(b"HTTP/1.0 429"), over[:40]
+        assert json.loads(over.partition(b"\r\n\r\n")[2]) == {"error": server_mod._BUSY}
+        xlsx = twin_xlsx(ROWS, omit_blank=True)
+        body, ctype = _body_of_exactly({"slot": "current"}, "April.xlsx", xlsx, _UPLOAD_BODY_CAP)
+        head = (
+            f"POST /onepager-compare/upload HTTP/1.1\r\nHost: 127.0.0.1:{live.port}\r\n"
+            f"Accept: application/json\r\nContent-Type: {ctype}\r\n"
+            f"Content-Length: {len(body)}\r\n\r\n"
+        ).encode()
+        sock = socket.create_connection(("127.0.0.1", live.port), timeout=1.0)
+        try:
+            sock.sendall(head)
+            try:
+                early = sock.recv(200)  # an answer before the body is sent: refused unread
+            except TimeoutError:
+                early = b""
+            assert early == b"", f"a body of exactly today's cap was refused unread: {early!r}"
+            sock.settimeout(60)
+            sock.sendall(body)
+            answer = _answer(sock)
+        finally:
+            sock.close()
+        assert answer.startswith(b"HTTP/1.0 200"), answer[:60]
+        said = json.loads(answer.partition(b"\r\n\r\n")[2])
+        assert said["label"] == "CURRENT list loaded" and live.state.onepager_current is not None
+        assert live.server.gate.locked(), "a workbook took the schedule's gate"
+    finally:
+        release.set()
+        thread.join(30)
+    assert first and first[0].status == 200
+
+
+def test_a_big_body_that_falls_silent_holds_the_gate_past_the_deadline_by_one_timeout(
+    live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The module docstring's claim, measured (B8-verify, re-run by B8fix): a list body over
+    today's cap holds the schedule gate while it arrives, and its deadline is checked only as each
+    chunk lands — so a client that falls SILENT before the deadline holds the gate until its read
+    times out: past BODY_DEADLINE_S, for up to BODY_DEADLINE_S + TIMEOUT_S (not the larger of the
+    two). Scaled: a 1 s deadline, a 1.5 s socket timeout, a trickle for half a second. If the
+    server comes to cut a waiting read at the deadline, this goes red: reword the docstring."""
+    monkeypatch.setattr(server_mod, "BODY_DEADLINE_S", 1.0)
+    monkeypatch.setattr(_H, "timeout", 1.5)
+    head = (
+        f"POST /onepager/upload HTTP/1.1\r\nHost: 127.0.0.1:{live.port}\r\n"
+        "Content-Type: multipart/form-data; boundary=x\r\n"
+        f"Content-Length: {_UPLOAD_BODY_CAP + 1}\r\n\r\n"
+    ).encode()
+    sock = socket.create_connection(("127.0.0.1", live.port), timeout=10)
+    try:
+        sock.sendall(head + b"--x\r\n")
+        assert _until(live.server.gate.locked, 3), "the big body never took the gate"
+        took = time.monotonic()
+        while time.monotonic() - took < 0.5:  # a trickle, then silence well before the deadline
+            sock.sendall(b"a")
+            time.sleep(0.1)
+        assert _until(lambda: not live.server.gate.locked(), 6), "the gate stayed held"
+        held = time.monotonic() - took
+    finally:
+        sock.close()
+    assert max(1.0, 1.5) < held <= 1.0 + 1.5 + 0.5, f"the gate was held {held:.2f} s"
+
+
+_WINDOW_CASES = [
+    # (route, its form's fields, the slot changed meanwhile: its route, fields, attribute, where)
+    ("/onepager/upload", {}, ("/onepager/upload", {}, "onepager", "the list slot")),
+    (
+        "/onepager-compare/upload",
+        {"slot": "prior"},
+        ("/onepager-compare/upload", {"slot": "prior"}, "onepager_prior", "the PRIOR slot"),
+    ),
+    (
+        "/onepager-compare/upload",
+        {"slot": "current"},
+        ("/onepager-compare/upload", {"slot": "current"}, "onepager_current", "the CURRENT slot"),
+    ),
+    # another slot changed: nothing to refuse
+    (
+        "/onepager-compare/upload",
+        {"slot": "prior"},
+        ("/onepager-compare/upload", {"slot": "current"}, "onepager_current", None),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("route", "fields", "change"),
+    _WINDOW_CASES,
+    ids=["timeline", "prior", "current", "another-slot"],
+)
+def test_a_schedule_whose_slot_changed_while_its_body_arrived_is_refused_never_committed(
+    live: Live,
+    monkeypatch: pytest.MonkeyPatch,
+    route: str,
+    fields: dict[str, str],
+    change: tuple[str, dict[str, str], str, str | None],
+) -> None:
+    """THE LEAD'S RULING on G31 (2026-12-04): a slot's generation is taken when the request
+    BEGINS, before a byte of its body is read — so a schedule whose slot was replaced while its
+    body was still ARRIVING is refused by name, never committed over what the analyst loaded
+    meanwhile (B8 took it after the body and the sniff: last-wins, B8-verify's
+    upload_window_probe). A change to another slot refuses nothing. Compare's slot is named in the
+    form, which only the body carries, so every slot's generation is taken at the start; the
+    slots' generations differ here, so one taken for the wrong slot cannot pass for the right."""
+    change_route, change_fields, attr, where = change
+    _load_both(live)  # every slot at generation 1 ...
+    again = upload(live.port, "/onepager-compare/upload", ROWS, "April.xlsx", slot="current")
+    assert again.status == 303  # ... CURRENT at 2
+    began = threading.Event()
+    real_upload = _H._upload
+
+    def reading(self: server_mod._Handler) -> tuple[dict[str, str], str | None, bytes]:
+        began.set()  # the handler has begun to take the body: its request has begun
+        return real_upload(self)
+
+    monkeypatch.setattr(_H, "_upload", reading)
+    body, ctype = multipart(fields, "plan.xml", _MSPDI.read_bytes())
+    head = (
+        f"POST {route} HTTP/1.1\r\nHost: 127.0.0.1:{live.port}\r\nAccept: application/json\r\n"
+        f"Content-Type: {ctype}\r\nContent-Length: {len(body)}\r\n\r\n"
+    ).encode()
+    sock = socket.create_connection(("127.0.0.1", live.port), timeout=30)
+    try:
+        sock.sendall(head + body[: len(body) // 2])
+        assert began.wait(5), "the server never began to take the body"
+        got = upload(live.port, change_route, PRIOR_ROWS, "May.xlsx", **change_fields)
+        assert got.status == 303
+        meanwhile = getattr(live.state, attr)
+        assert meanwhile is not None and meanwhile.source == "May.xlsx"
+        sock.sendall(body[len(body) // 2 :])
+        answer = _answer(sock)
+    finally:
+        sock.close()
+    assert answer.startswith(b"HTTP/1.0 200"), answer[:60]
+    said = json.loads(answer.partition(b"\r\n\r\n")[2])
+    assert getattr(live.state, attr) is meanwhile  # what was loaded meanwhile stands
+    if where is not None:
+        moved = _MOVED.format(shown="plan.xml", where=where)
+        assert said["toast"] == {"text": moved, "status": "warn"} and said["label"] is None
+    else:
+        read = f"Read plan.xml as the PRIOR schedule: 28 tasks. {_TAKES}"
+        assert said["toast"] == {"text": read, "status": "pass"}
+        prior = live.state.onepager_prior
+        assert prior is not None and prior.derived == "schedule"
+
+
+# ── the Windows bind (R-L1 (6); attacks SK8L-02, SK8L-03, SK8A-03) ───────────────────────────
+# ``http.server.HTTPServer`` sets ``allow_reuse_address``, and ``socketserver.TCPServer`` then
+# sets ``SO_REUSEADDR`` before the bind. On Linux that only lets a port in TIME_WAIT be bound again;
+# on Windows it lets a SECOND socket bind the very port a live LODESTAR listens on — another
+# account's too (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE"). LODESTAR's options
+# before the bind come from ONE pure function of the OS name, read at bind time.
+
+#: The option as the server names it: Windows' constant, or the server's stand-in where this
+#: Python has none (Winsock defines ``SO_EXCLUSIVEADDRUSE`` as ``(int)(~SO_REUSEADDR)``; the
+#: stand-in's NUMBER on this platform is not Winsock's, and it is recorded, never applied).
+_EXCLUSIVE = getattr(socket, "SO_EXCLUSIVEADDRUSE", ~socket.SO_REUSEADDR)
+
+
+def test_lodestar_does_not_share_its_port_where_a_second_bind_would_succeed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On ``nt`` the options before the bind hold NO ``SO_REUSEADDR`` and hold
+    ``SO_EXCLUSIVEADDRUSE`` 1 ("All server applications must set SO_EXCLUSIVEADDRUSE"); on
+    ``posix`` they are ``SO_REUSEADDR`` 1 alone (today's behaviour). And a LodestarServer served
+    with ``os.name`` read as ``nt`` binds a socket whose ``SO_REUSEADDR`` reads 0 — Windows' own
+    option recorded, not applied, where this platform has no such option (SK8A-03: a check of the
+    class attribute alone would pass a server that still set the option)."""
+    options = server_mod._bind_options
+    assert options("posix") == ((socket.SOL_SOCKET, socket.SO_REUSEADDR, 1),)
+    nt = options("nt")
+    assert [opt for _level, opt, _value in nt if opt == socket.SO_REUSEADDR] == []
+    assert (socket.SOL_SOCKET, _EXCLUSIVE, 1) in nt
+    set_on: list[tuple[int, int, int]] = []
+    real = socket.socket.setsockopt
+
+    def recording(sock: socket.socket, level: int, option: int, value: object) -> None:
+        set_on.append((level, option, value))  # type: ignore[arg-type]
+        if option == _EXCLUSIVE and not hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            return  # Windows' option: this platform's kernel has no such thing
+        real(sock, level, option, value)  # type: ignore[call-overload]
+
+    assets = server_mod.load_assets()  # read before ``os.name`` lies: pathlib reads it too
+    monkeypatch.setattr(server_mod, "load_assets", lambda: assets)
+    monkeypatch.setattr(socket.socket, "setsockopt", recording)
+    with monkeypatch.context() as during:
+        during.setattr(server_mod.os, "name", "nt")  # only while the server is made and bound
+        srv = serve(0)
+    try:
+        assert srv.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR) == 0
+        assert (socket.SOL_SOCKET, _EXCLUSIVE, 1) in set_on
+        assert [opt for _l, opt, _v in set_on if opt == socket.SO_REUSEADDR] == []
+    finally:
+        srv.server_close()
+
+
+def test_a_quit_lodestar_gets_its_port_back_at_once_on_posix() -> None:
+    """The POSIX half of the bind (DV-1): ``SO_REUSEADDR`` 1 is KEPT there, so a LODESTAR quit and
+    started again at once binds the same port while the connection it closed sits in TIME_WAIT
+    (without it the bind fails with "address in use" and ``__main__`` opens on another port). The
+    server closes first (HTTP/1.0: it ends the connection), so the TIME_WAIT is its own, every run.
+    A server that set no option on POSIX (verifier's mutant M8) fails both reads here. On Windows
+    the served socket's ``SO_REUSEADDR`` must read 0 instead — that platform's rule, whose cost is
+    exactly this restart (the other test above, and ``test_lodestar_py310.py`` on CI)."""
+    srv = serve(0)
+    port = srv.server_port
+    reuse = srv.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR)
+    if os.name == "nt":
+        srv.server_close()
+        assert reuse == 0
+        return
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    try:
+        assert reuse == 1
+        hello = f"GET /launch HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\r\n".encode()
+        answer = raw_exchange(port, hello, timeout=10)
+        assert answer is not None and answer.startswith(b"HTTP/1.0 200")
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(5)
+    again = serve(port)  # OSError 98 ("address in use") without SO_REUSEADDR
+    try:
+        assert again.server_port == port
+    finally:
+        again.server_close()
+
+
+def test_a_second_lodestar_on_a_served_port_is_refused_here() -> None:
+    """A LINUX CONTROL, NOT PROOF (SK8L-03 / SK8A-03): on Linux a second bind on a port a socket
+    LISTENS on is refused whether ``SO_REUSEADDR`` is set or not — measured green on 89e70076
+    ("E6 second bind on Linux (flag ON, unchanged tree) -> OSError: 98", and with the flag off
+    alike), so this passes before the fix and under every mutant; it is never counted as a red.
+    It pins that the change keeps Linux as it was: a second LODESTAR on a served port fails to bind
+    (and ``__main__`` then serves on a free port). The proof on Windows is
+    ``tests/lodestar/test_lodestar_py310.py``'s run on CI's windows-latest job."""
+    first = serve(0)
+    try:
+        with pytest.raises(OSError):
+            second = serve(first.server_port)
+            second.server_close()
+    finally:
+        first.server_close()

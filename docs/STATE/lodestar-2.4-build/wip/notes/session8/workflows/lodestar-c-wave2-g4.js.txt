@@ -1,0 +1,74 @@
+export const meta = {
+  name: 'lodestar-c-wave2-g4',
+  description: 'LODESTAR 2.5 wave 2, group 4 (Opus agents): Z — the whole schedule page, tests and findings only (no source): Z-a (no browser) then Z-b (browser) in one worktree; then an independent verifier; then a fixer for blocking defects and gaps in Z\'s own test files',
+  phases: [
+    { title: 'Build Z-a', detail: 'the helper, fixtures and states, the ruling-15 census, every control, the ways out (no browser)', model: 'opus' },
+    { title: 'Build Z-b', detail: 'the two doors, the surface (Law 1), print, the four views and the keyboard (browser)', model: 'opus' },
+    { title: 'Verify', detail: 'one independent verifier of Z\'s proofs (can each fail? mutants; are the findings real?)', model: 'opus' },
+    { title: 'Fix', detail: 'a fixer where the verifier found a blocking defect or a gap in Z\'s files', model: 'opus' },
+  ],
+}
+
+const B = '/tmp/claude-0/s/422178489013/scratchpad/build'
+const REPO = '/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+const H = '56179b23'
+const INTRO = `You work on LODESTAR 2.5.0 (the standalone One-Pager program, lodestar/LODESTAR.pyz) in the repo ${REPO} (branch claude/nice-fermi-vwsjau, draft PR #738). The MAIN TREE is READ-ONLY to you; never git add / commit / push / stash / checkout / reset anywhere. The main tree's head, and the head your worktree was cut at, is ${H}: it HOLDS GROUPS 1, 2 AND 3 of the rest of stage C (D, A, P1; S, W; P2), each carried in by the lead, plus documents. Where COMMON-S8.md, the lead's rulings or a brief speak of "the tree as built" or "today", that is ${H}. READ FIRST: ${B}/COMMON-S8.md (the common facts; its last bullets are the newest), then the brief ${B}/plan8/briefs/Z.md WHOLE — it ends with the block common to every brief, the lead's rulings, and three blocks "GROUP 1 / 2 / 3 AS THE LEAD CARRIED IT IN" (what the tree now holds, and what is ALREADY KNOWN — confirm those in passing, do not spend your budget re-finding them: THE TREE WINS over the brief; find every anchor by name) — then ${B}/plan8/LEAD-RULINGS-8.md. Z changes NO file under src/: a defect goes to the lead with its reproducer; a proof that is red on the tree as built is a FINDING — keep it OUT of the test files (the files you leave must be GREEN on the tree) and hand over the reproducer as a script under your scratch directory, with the exact command and the line it printed. Keep your notes file current AS YOU GO; if it already exists a predecessor was stopped: read it, verify by running, continue. Your final message IS your return: raw facts in the shape the brief names, no pleasantries.`
+const WT = `${B}/wt/Z`
+const RUN = `Every python / pytest command: cd ${WT} || exit 1; PYTHONPATH=$PWD/src python ... ONE heavy process at a time (4 cores).`
+
+const VERDICT = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string', enum: ['PASS', 'PASS-WITH-ISSUES', 'FAIL'] },
+    defects: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          severity: { type: 'string', enum: ['blocking', 'gap', 'note'] },
+          claim: { type: 'string', description: 'what is wrong WITH Z\'S TESTS OR ITS FINDINGS, in one or two sentences' },
+          evidence: { type: 'string', description: 'the exact command and the line it printed' },
+          fix: { type: 'string', description: 'the fix you propose' },
+        },
+        required: ['id', 'severity', 'claim', 'evidence', 'fix'],
+      },
+    },
+    findings_confirmed: { type: 'string', description: 'each PRODUCT finding of Z-a / Z-b (a defect of src, not of Z\'s tests): its id, CONFIRMED or REFUTED by your own run, the command and the printed line' },
+    executed: { type: 'string', description: 'what you ran and what held, compactly' },
+    not_reached: { type: 'string' },
+  },
+  required: ['verdict', 'defects', 'findings_confirmed', 'executed', 'not_reached'],
+}
+
+phase('Build Z-a')
+const za = await agent(
+  `${INTRO}\n\nYou are the BUILDER of Z-a: the brief's items 1, 2, 3, 4 and 7 (NO browser) — the helper tests/lodestar/schedule_page.py FIRST (the fixtures, the states registry, the reader; include a CROWDED schedule state and the states the "ALREADY KNOWN" list needs), then tests/lodestar/test_lodestar_schedule_page.py. Z-b follows you in the SAME worktree and imports your helper: leave it importable, documented in its docstring (every state by name, how to add one), and GREEN.\nYOUR CHECKOUT: ${WT} — a git worktree detached at ${H}, already made. Create ONLY the two files named. ${RUN}\nNOTES: ${B}/notes/Z-a.md. SCRATCH: ${B}/scratch/Z-a/ (your reproducers of FINDINGS go here).\nRed first as the brief's "Red first" says, each proof under its mutant in a scratch COPY of src. The gate for Z-a: your file; ruff check and ruff format --check on the whole tree; no archive change (say so). Do NOT run the stage's whole regression (Z-b's gate runs it).\nRETURN (under 350 words): status; the states of your registry; per item (1, 2, 3, 4, 7) what is PROVEN by which test and seen red under which mutant; the plan's table (a) rows you covered; every FINDING (id ZF-nn, severity blocks | gap | note, the reproducer's path, the command, the printed line, a proposed fix and its test by name); what Z-b must know about the helper; UNVERIFIED.`,
+  { label: 'Z-a-build', phase: 'Build Z-a', model: 'opus', effort: 'high' }
+)
+if (!za) return { za: null }
+
+phase('Build Z-b')
+const zb = await agent(
+  `${INTRO}\n\nYou are the BUILDER of Z-b: the brief's items 5, 6 and 8 (the two doors; THE SURFACE — R-L1 (2), (7), LAW 1: what a GET shows, what a POST answers, what PRINT shows; the four views and the keyboard) — the NEW file tests/lodestar/test_lodestar_schedule_page_browser.py (and, for item 5 and the passive / POST halves of item 6 that need no browser, ADD tests to tests/lodestar/test_lodestar_schedule_page.py). Z-a built the helper tests/lodestar/schedule_page.py and the no-browser file before you, in the SAME worktree: import the helper, do not rewrite it (add a state through its own registry if you need one).\nYOUR CHECKOUT: ${WT} (cut at ${H}; it holds Z-a's uncommitted files). ${RUN}\nNOTES: ${B}/notes/Z-b.md. SCRATCH: ${B}/scratch/Z-b/.\n\nZ-a's RETURN (testimony — run its file once before you build on it):\n${za}\n\nRed first as the brief's "Red first" says (the surface under a picker built from every task; print under .ls-sched{visibility:visible}; the doors under a form route patched to another action). THE GATE (the whole of Z's): the three files; tests/guards/test_browser_resolver.py; ruff check and ruff format --check on the whole tree; then the stage's regression ONCE, exactly as the brief's Gate names it, with LODESTAR_PYTHON310=/root/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/bin/python3.10 set — read to its summary line and quote it. No archive change: say so.\nRETURN (under 350 words) in the shape the brief's "Return" names, for the WHOLE of Z (fold Z-a's in): status; the plan's table (a) as a checklist; session 7's rows 26-55 (GONE or still there); every FINDING (id ZF-nn continuing Z-a's numbers, severity, the reproducer's path, command, printed line, proposed fix and its test by name); what you saw in the views and how many pictures you LOOKED at; the sizes; what stage F's README must say; the regression's summary line; UNVERIFIED.`,
+  { label: 'Z-b-build', phase: 'Build Z-b', model: 'opus', effort: 'high' }
+)
+if (!zb) return { za, zb: null }
+
+phase('Verify')
+const verdict = await agent(
+  `${INTRO}\n\nYou are the INDEPENDENT VERIFIER of Z (the whole-page tests and findings). You did not write them: try to REFUTE them.\nYOUR BRIEF: ${B}/briefs/Sub-verify.md, with <SUB> = Z and the pristine head = ${H} — READ IT WITH THIS DIFFERENCE: Z adds TESTS ONLY, so (a) "red then green" means: each of Z's proofs must be able to FAIL — take the mutants the brief Z.md names under "Red first" plus up to SIX of your own (one per file area: the census, the walk, the doors, the passive surface, the POST surface, print), each in a scratch COPY of src, and say which test goes red BY NAME or that the mutant SURVIVES (a survivor is a gap of Z); (b) every one of Z's three files must be GREEN on the built worktree; (c) every PRODUCT finding Z reports (ZF-nn) is re-run by you from its reproducer: CONFIRMED or REFUTED with the printed line — a finding you cannot reproduce is dropped by the lead. The built side: the worktree ${WT} (READ-ONLY to you: work on scratch copies). Notes: ${B}/notes/Z-verify.md. Scratch: ${B}/scratch/Z-verify/.\n\nZ-a's RETURN:\n${za}\n\nZ-b's RETURN (the whole of Z):\n${zb}\n\nReturn the structured verdict. "defects" are defects of Z's TESTS (a proof that cannot fail, a state missing from the registry that the brief names, a finding that is wrong); "findings_confirmed" is your re-run of each PRODUCT finding.`,
+  { label: 'Z-verify', phase: 'Verify', model: 'opus', effort: 'high', schema: VERDICT }
+)
+if (!verdict) return { za, zb, verdict: null }
+
+const todo = (verdict.defects || []).filter(d => d.severity === 'blocking' || d.severity === 'gap')
+if (!todo.length) return { za, zb, verdict, fix: null }
+log(`Z: ${todo.length} defect(s) of its tests to fix (${todo.map(d => d.id + ':' + d.severity).join(', ')})`)
+
+phase('Fix')
+const fix = await agent(
+  `${INTRO}\n\nYou are the FIXER of Z's TEST FILES (tests only — you change NO file under src/; a product finding is NOT yours to fix).\nYOUR BRIEF: ${B}/briefs/Sub-fix.md, with <SUB> = Z. You work IN the worktree ${WT} (cut at ${H}; it holds Z's three uncommitted files), under the brief ${B}/plan8/briefs/Z.md. Notes: ${B}/notes/Z-fix.md. Scratch: ${B}/scratch/Z-fix/.\n\nTHE VERIFIER'S DEFECTS TO FIX (blocking and gap; its notes: ${B}/notes/Z-verify.md):\n${todo.map(d => `- ${d.id} [${d.severity}] ${d.claim}\n  EVIDENCE: ${d.evidence}\n  PROPOSED FIX: ${d.fix}`).join('\n')}\n\nEach fix: the new or tightened test seen RED under the verifier's surviving mutant (a scratch copy of src) and GREEN on the worktree. Gate: Z's three files; ruff check and ruff format --check on the whole tree. RETURN as the brief says (under 250 words).`,
+  { label: 'Z-fix', phase: 'Fix', model: 'opus', effort: 'high' }
+)
+return { za, zb, verdict, fix }

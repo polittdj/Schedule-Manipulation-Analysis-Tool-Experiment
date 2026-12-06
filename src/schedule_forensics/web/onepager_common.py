@@ -180,12 +180,16 @@ T = TypeVar("T")
 def cached_layout(st: OnePagerSession, page: str, key: object, compute: Callable[[], T]) -> T:
     """``page``'s last laid-out slide when ``key`` — EVERYTHING the layout is computed from —
     is unchanged, else ``compute()``, kept under that key (ADR-0540). One entry per page; a
-    session object without the cache attribute is simply computed for every time."""
+    session object without the cache attribute is simply computed for every time. On a hit the
+    entry takes THIS key — an equal one, so the same slide — and lets go of the first, which
+    would otherwise keep the first state's objects alive behind every later equal one: in
+    LODESTAR a document and the schedule it holds (CONTRACT G36, M2's S11)."""
     cache = getattr(st, "onepager_cache", None)
     if cache is None:
         return compute()
     hit = cache.get(page)
     if hit is not None and hit[0] == key:
+        cache[page] = (key, hit[1])
         return hit[1]  # type: ignore[no-any-return]
     lay = compute()
     cache[page] = (key, lay)
