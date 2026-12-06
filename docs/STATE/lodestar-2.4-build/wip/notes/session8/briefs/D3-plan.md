@@ -1,18 +1,18 @@
-# Brief — ONE PLAN for what the slide draws (stage D2, as the operator's rulings 22 and 24 change it) AND for MORE THAN ONE SLIDE (rulings 23, 25, 26, 27)
+# Brief — ONE PLAN for what the slide draws (stage D2, as the operator's rulings 22 and 24 change it) AND for MORE THAN ONE SLIDE (rulings 23, 25, 26, 27, 28)
 
 Read $B/COMMON-S8.md first (B=/tmp/claude-0/s/422178489013/scratchpad/build). Your id: `D3-plan`. Notes: $B/notes/D3-plan.md.
 Scratch: $B/scratch/D3-plan/. You write a PLAN and BRIEFS under $B/plan10/; you build nothing and edit no file of the repository.
 
 INPUT (all TESTIMONY until you re-run what your plan rests on).
-- docs/STATE/lodestar-2.4-build/CONTRACT.md: the operator's ask, rulings 1-27 WHOLE (19-27 are of 2026-12-05, in two sections,
+- docs/STATE/lodestar-2.4-build/CONTRACT.md: the operator's ask, rulings 1-28 WHOLE (19-28 are of 2026-12-05, in three sections,
   verbatim), "### D6", D7, G34, G35, G38, G43, G49, G50, R-L1; STAGE-RULES.md; the ADR on rows left off (docs/adr/, ADR-0545).
 - Stage D2's plan as attacked and revised: $B/plan9/D2-PLAN.md, REVISION-D2.md, briefs/ (six + _COMMON-D2.txt), $B/maps9/.
 - The two new maps: $B/maps10/D3-map-msp.md (where MS Project ends a bar's finished part; counts over the two real files) and
   $B/maps10/D3-map-pages.md (everything that assumes one slide; capacity; the byte pins; the split's options).
 - The lead's lessons at every carry-in: docs/STATE/lodestar-2.4-build/wip/notes/session8/S8-lead.md (every "LESSON", and group
   5's entry: a builder that ended on a background run returned nothing — say in every brief "never end your turn on a run").
-- The tree: the main tree at `10870473` (all of stage C but ruling 16), READ-ONLY; scratch copies by `git archive`. D2's
-  prototype of the layout ($B/scratch/D2-plan/proto) is of an older head: re-make what you need on a copy of `10870473`.
+- The tree: the main tree at `2ba98ec3` (all of stage C but ruling 16), READ-ONLY; scratch copies by `git archive`. D2's
+  prototype of the layout ($B/scratch/D2-plan/proto) is of an older head: re-make what you need on a copy of `2ba98ec3`.
 LOAD: you are alone on a 4-core machine: ONE python process at a time, no whole test directory, nothing left in the background.
 Never end your turn on a run: finish it or say it did not finish.
 
@@ -37,10 +37,15 @@ WHAT THE OPERATOR RULED (it binds; quote the rulings, do not re-word them in the
   FITS one slide stays byte-equal to 2.4.0's six exports and to 2.2's record (prove it on a prototype: the pins are the
   tripwire). "Left off the slide, named below" (ADR-0545) ENDS: plan what becomes of `left_off`, its cap, `size_notes`, the
   left-off lists on the page and in the exports' notes / annex / Notes sheet (G50), and of every test the map lists as moving.
-- STILL OPEN WITH THE OPERATOR — plan the default, make the other a ONE-CONSTANT change, and say so: how small the text may get
-  before another slide starts. DEFAULT: today's ladder down to its smallest sizes ("only if you have to", the operator's
-  words) — one slide then holds up to about 115 rows; ALTERNATIVE: stop at a readable size (the map: 59 rows at a 5.0 pt label)
-  and start another slide sooner.
+- 28 (answered after the maps were made): THE TEXT STOPS SHRINKING AT A READABLE SIZE — a label of 5.0 pt (the map: about 59
+  rows a slide with one swimlane, 54 with six) — and what does not fit at that size goes to ANOTHER SLIDE. So the size ladder
+  ends at the step you name as "5.0 pt" (define it exactly, by the ladder's own constants: NUMBERS — the lead's model checks
+  this); the smaller steps are no longer reached by ANY document. THE CONSEQUENCE, already told to the operator: a DENSE Excel
+  list that 2.4.0 squeezes onto one slide below that size now comes out on more than one slide — "byte-equal to 2.4.0" holds
+  for a list that fits AT THE READABLE SIZE. Find out, by running it, whether the byte pins' own list
+  (`tests/reports/test_record_2_2.py`) and the page-space population's cases fit at that size; count how many pinned or
+  golden outputs MOVE because of ruling 28 alone, name each, and say which are released-behaviour pins (2.2 / 2.4.0) — the lead
+  must see that list before anything is built. The "Dense" / "Extremely dense" sentences: say which cases remain.
 
 SCOPE. IN: everything of plan9 that the rulings leave standing (carry it — do not re-plan it; mark each plan9 brief KEPT,
 CHANGED (how) or FALLEN) and the pages. OUT, and say so: ruling 16; stage E; stage F (version, README, installers); any new
