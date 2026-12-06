@@ -447,3 +447,94 @@
   as re-launched). STILL WITH THE OPERATOR: the one bar by eye in MS Project (Unique ID 6997); Chrome's translate offer.
 - THE LEAD'S CONTEXT: 88 % at 00:01Z (the meter's WARN_85). The hand-off documents are current; an automatic summary is
   expected before the plan returns.
+- 01:09Z (12-06) THE PLAN IS BACK (run `wf_4d44c93f-261`, four Opus agents, 67 minutes, 337 tool uses; nothing of the
+  repository edited by them). KEPT WHOLE in `plan10/`: `PLAN-10.md` (as the reviser rewrote it), `REVISION-10.md` (18
+  findings of the two attacks: 17 accepted, 1 in part, 0 refuted), 24 briefs + `_COMMON-10.txt`, the four notes.
+  WHAT IT SAYS: 19 sub-stages in 9 groups; paging comes before D2 in each file; ONE switch `paged` (default off =
+  POLARIS²'s bytes; LODESTAR on); the finished part is the FRACTION `done_part` = (Stop - Start) / (Finish - Start)
+  of the file's own instants (`PROGRESS_END = "stop"`, its other value `"walk"`, both built and tested); the split is
+  FEWEST slides, whole swimlanes only when that costs no slide; a risk rides with its swimlane; "(continued)" in the
+  drawn lines only; one colour per swimlane across slides; the record stays ONE and gains a 12th cell "Done part";
+  `/api/state` gains `slides` only when n > 1; print of n slides is a redesign (its own sub-stage). ITS ESTIMATE: 40 to
+  80 agent-hours (about 55), 14 to 27 hours of wall time — an estimate, not a measurement.
+- 01:11Z-01:15Z THE LEAD RE-RAN, on its OWN copies (`scratch/lead/p10/`: `tree` = `git archive 2ba98ec3`; `r28` = a
+  copy of the planner's ruling-28 prototype, its 4 hunks READ; both `.mpp` files converted AFRESH — they differ from the
+  planner's XML in `<CurrentDate>` alone):
+  * capacity (`p_cap.py`, tree): `lanes=1 fits 115 (row_h 3.62 label 3.40)`, `largest n with row_h>=7.0: 59 (label
+    5.00)`; `lanes=6 fits 105`, `… 54 (label 5.00)`. HOLDS.
+  * the finished part (`p_frac.py`): `Large Test File` UID 6997 `start 2024-11-01 08:00 finish 2025-03-14 17:00 Stop
+    2025-02-07 17:00 pct 51.0 frac 0.7376`; 108 in-progress tasks, none without a fraction, `min 0.0026 max 0.9963`;
+    `Large Test File2`: 92, `min 0.0023 max 0.956`, and THE SAME UID 6997 there: `finish 2027-10-12 11:58 … pct 52.0
+    frac 0.0915` — A TASK 52 % COMPLETE SHADED OVER 9 % OF ITS BAR, because the rest of its work was pushed far out.
+    That is what "where the done work stops on the calendar" means; it is NOT the percent. THE OPERATOR IS TOLD.
+  * the census (`r24_census.py`): `stop==walk (instant)` 86 of 108 and 70 of 92; `Stop AFTER the status date` 3 (UIDs
+    5505, 4616, 1489) and 0; the 22 differences `[-3, -3, 1, 2, 9, … 290]` days, the same list in both files. HOLDS.
+    (`Resume > Stop` on 105 / 92 tasks is NOT evidence of splits: 17:00 to the next 08:00 is the ordinary case.)
+  * the split (`p_greedy.py`, r28): `[30, 30, 30, 30]` by lane 4 slides, filled 3; `[20, 45, 20, 45]` 4 / 3; `[58, 2,
+    58, 2]` 4 / 3; `[40, 40, 40]` 3 / 3; `[10]*12` 3 / 3. HOLDS (a stand-in split, not the plan's code).
+  * the byte pins (`test_record_2_2.py` on r28): `22 passed in 2.90s`; THE LEAD'S OWN red twin (`BAR_F` 0.68 -> 0.66
+    in a second copy): `5 failed, 17 passed`. So ruling 28 alone leaves a list that FITS byte-equal, and the file can
+    fail. The planner's 41 moved tests (23 + 11 + 4 + 2 + 1 in its five batch files, READ, not re-run).
+  * THE LEAD'S OWN PROBE (`lead-probe-p10-small-text.py.txt`, r28): of the population's 534 slides that fit ONE slide
+    at the readable size, none has a label or a legend under 5.0 pt, and 9 (4 Timeline, 5 Compare) carry a SWIMLANE
+    NAME at 4.5 pt.
+- THE LEAD'S RULINGS ON THE PLAN'S QUESTIONS (QC-3: what the lead attacked, and what fell):
+  * Q2 FALLS as defaulted. Ruling 28's words are "the text stops shrinking at a readable size", not "the label".
+    In the paged path NOTHING drawn is under 5.0 pt — swimlane names and the legend included — but for a forced
+    slide, which the page says. P1a measures what that costs on the population (9 one-slide cases today) and comes
+    back if it adds a slide to any other case. The brief `P1a.md` must be changed before G1 starts.
+  * Q6 (LAW 1) STAYS OPEN, the lead's: the fraction with the item's start and finish gives the Stop date back to
+    about a day, so "no calendar date leaves" is not true as written. The lead leans to the NARROW form (the cell
+    for the slot whose finished part a slide can draw); decided at group 2's carry-in, where `S` lands, after a read
+    of how the prior slot can come to be drawn.
+  * Q1, Q4, Q7-Q12: the defaults stand. Q3 and Q5 are the operator's (questions 12 and 13 below).
+  * O4 is NOT ASKED: POLARIS² is frozen by the operator's standing word, so it stays as it is; the operator is told.
+  * NOT READ BY THE LEAD YET: the 24 briefs (each is read whole before its group starts; the operator's answers
+    change three of them). UNVERIFIED still: everything the plan's (g) lists.
+- CORRECTION (01:19Z; this entry first said 01:45Z, a guessed clock — `date -u` read 01:20Z after its push): commit `5d88c3c4` said here, and in NEXT-SESSION.md and NEXT-LEAD-PROMPT.md, that the operator
+  "was shown the plan ~8:35 PM ET and asked for go and three answers (11, 12, 13)". THAT WAS WRITTEN BEFORE IT WAS DONE,
+  AND IT WAS NEVER DONE (the lead's fault: a record of an act not yet made). What happened instead is the next entry.
+- 01:16Z THE PUSH OF `5d88c3c4` WAS REFUSED: the branch held two commits this session lacked — `6f9e1f19` (00:03Z) and
+  the merge `49dad5fc` (00:27Z), both by ANOTHER LEAD SESSION, "A175" (`session_01DbUKyy8J4S1Vw9LizPRXY6`, created
+  23:40Z from this session's own NEXT-LEAD-PROMPT.md; `get_session`: model `claude-opus-5-5`, `user_switched_model`
+  the same; its record `wip/notes/session9/S9-lead.md`). Merged here as `3284188e` (a merge commit; documents only:
+  2 files under `session9/`). SO TWO LEADS WORKED ONE BRANCH FROM 23:40Z, and the operator answered questions in both.
+  THE LESSON: a prompt for a fresh lead is an invitation; the old lead must ask "has it been started?" at every turn
+  (`git ls-remote` showed nothing until A175's first push at ~00:27Z; `list_sessions` would have, from 23:40Z).
+- READ FROM A175's OWN RECORD AND ITS SESSION EVENTS (the API; testimony of what the operator chose THERE, not typed here):
+  * 00:10Z-00:15Z, question boxes: the finished part ends "At the Stop date (Recommended)"; "Shade + thin line
+    (Recommended)"; "A Flag field"; in their own words "Figure out a way to show all request fields on all tasks even if
+    you have to go to two pages or more.  The goal is to keep it all on one-page."; pagination "Inside 2.5.0".
+  * 01:07Z "Which one should lead from now on?" = "A175, this one (Recommended)".
+  * 01:13Z "What should A174 do?" = "Finish plan10 first"; POLARIS²'s page = "Give it extra slides too"; a swimlane's
+    continuation marked "(continued)" = "Yes, that's fine (Recommended)"; 11 x 17 paper = "Later (Recommended)".
+  * A175 holds TWO plans of its own in ITS scratchpad (not on the branch at 01:20Z): a revision of plan9's D2a for the
+    stored Stop (`REVISION-D2a-L6.md`, `briefs/D2a-r2.md`, `RECHECK-1807d003.md`) and a pagination plan (`planP/`:
+    `P-PLAN.md`, `REVISION-P.md`, `map-23.md` — it read CONTRACT ruling 9 and the shelved 2.3 branch
+    `claude/lodestar-app-updates-q4xos3`, which plan10 did NOT). It waits for plan10 to compare, then builds.
+- SO A174 STANDS DOWN AS LEAD once plan10 is on the remote: no question 11-13 is asked here, no "go" is asked here,
+  nothing is built here, no workflow is running here. A174's rulings above (Q2, Q6, O4) are now A174's ADVICE to
+  A175, which leads.
+- FOR A175, WHEN IT COMPARES THE PLANS — what this lead would check first (each re-run above, on real files):
+  1. PLACING THE FINISHED PART BY A DATE (`REVISION-10.md` T-01, PLAN-10 b.2 and (e) row 17): LODESTAR's bar runs from
+     a start DATE to a finish DATE, so `x_of(Stop date)` drew a 90 % task whose Stop is on its last day WHOLE and a
+     20 % task whose Stop is on its first day as NOT STARTED. plan10 draws the FRACTION (Stop - Start) / (Finish -
+     Start) of the file's instants. Does "the stored Stop, reduced by the Finish rule" survive `r24_false.py`?
+  2. WHAT THE STOP DATE LOOKS LIKE: UID 6997 is 51 % complete with 74 % of its bar shaded in `Large Test File`, and
+     52 % complete with 9 % shaded in `Large Test File2` (its finish moved to 2027-10-12). Right by MS Project's rule,
+     and a reader will take the shaded part for the percent. THE OPERATOR SHOULD BE TOLD in plain words (A174 told
+     them in its last message).
+  3. LAW 1: whatever the record carries for the finished part (a Stop date in A175's plan, a fraction in plan10) is a
+     field the analyst did not select, and it travels for PRIOR items that no slide shades (`build_payload` writes
+     both slots; T-05). plan10's Q6 is open on it.
+  4. RULING 28 (CONTRACT.md since `2ba98ec3`; A175's question box of 01:09Z says its plans "already use your rulings
+     19-28"): the text stops at a readable size. Measured here on a ruling-28 prototype: a 5.0 pt label holds 59
+     rows (54 in six swimlanes), and 9 one-slide population cases still carry a swimlane NAME at 4.5 pt.
+  5. POLARIS²: plan10 keeps it on one slide behind a switch (b.10) and shows what breaks without one — its painters
+     and page do not loop, so slide 2 would be silently dropped. The operator's "Give it extra slides too" (01:13Z,
+     in A175) overturns plan10's default: that work is NOT in plan10's 19 sub-stages or its 40-80 agent-hours.
+  6. plan10's own UNVERIFIED list (PLAN-10 (g)) and the 41 tests ruling 28 moves ((f)).
+- 01:20Z PUSHED: `49dad5fc..5f6c5e3c` (plan10, this record, the merge of A175's two commits); `git ls-remote` = `5f6c5e3c`.
+  The document guards "191 passed" before each of the two commits; no source, test or archive file moved since
+  `ab48e3ec`, so no regression set was run for these documents. A175 was told by `send_message` (facts only).
+  A174 takes no further step unless the operator asks here.

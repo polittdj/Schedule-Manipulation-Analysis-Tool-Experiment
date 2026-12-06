@@ -151,11 +151,21 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   painters, both exporters, the page's preview, print, the record, links whose ends land on different slides, Compare,
   POLARIS²'s shared One-Pager code; "left off the slide, named below" (ADR-0545) ends. **THE TWO MAPS ARE IN `wip/notes/session8/plan10/maps/`** (MS Project draws
   progress from Actual Start to Complete Through; every in-progress task of the two real files carries `Stop`; percent x
-  calendar length is a day or more off on nearly all of them; one slide holds 115 rows at the smallest sizes). **RUNNING
-  WHEN THIS WAS WRITTEN (23:59Z): ONE PLAN on Opus for (i) + (ii)** — `wip/notes/session8/briefs/D3-plan.md`, script
-  `workflows/lodestar-plan10.js.txt`, output in the scratchpad's `build/plan10/` (PLAN-10.md, REVISION-10.md, briefs): the
-  lead copies it to `wip/notes/session8/plan10/`, reads the revision, re-runs its load-bearing lines, and shows it to the
-  operator in plain words before anything is built. ASKED OF THE OPERATOR 23:59Z: one bar by eye in MS Project (Unique ID
+  calendar length is a day or more off on nearly all of them; one slide holds 115 rows at the smallest sizes). **THE PLAN IS BACK
+  (01:09Z of 12-06) AND KEPT IN `wip/notes/session8/plan10/`** — `PLAN-10.md`, `REVISION-10.md` (18 attack findings:
+  17 accepted, 1 in part), 24 briefs + `_COMMON-10.txt`, four notes. 19 sub-stages in 9 groups; estimate 40 to 80
+  agent-hours and 14 to 27 hours of wall time. The lead re-ran its load-bearing lines on its own copies (S8-lead.md,
+  01:11Z entry: capacity 59 / 54 rows, UID 6997's dates and fraction 0.7376, the Stop-versus-walk census, the split
+  counts, the byte pins with a red twin of the lead's own) and RULED: Q2 falls (nothing drawn under 5.0 pt in the
+  paged path — `P1a.md` must be changed before group 1 starts); Q6 (LAW 1: the record's "Done part" cell) stays open
+  until group 2's carry-in; POLARIS² stays as it is (frozen — not asked). **NOTHING IS BUILT, AND A174 NO LONGER
+  LEADS: at 01:07Z of 12-06 the operator chose session A175 (`session_01DbUKyy8J4S1Vw9LizPRXY6`, on Opus, started
+  23:40Z from NEXT-LEAD-PROMPT.md) to lead, and at 01:13Z ruled "Finish plan10 first" for A174 — both read from A175's
+  record and session events, not typed to A174. A174 pushed plan10 and STOOD DOWN; it never showed the plan to the
+  operator and asked nothing more. A175's spine is `wip/notes/session9/S9-lead.md`; it holds two plans of its own
+  and compares them with plan10 before building. What A174 would check first in that comparison: S8-lead.md, its
+  last entry (six points).** The 24 briefs were NOT read by A174's lead.
+  ASKED OF THE OPERATOR 23:59Z: one bar by eye in MS Project (Unique ID
   6997 of `Large Test File.mpp`: about 7 Feb 2025, 9 Dec 2024 or 8 Jan 2025?) (not yet answered). **RULING 28 (answered ~00:00Z of 12-06): the text
   stops shrinking at a readable size, a 5.0 pt label — about 59 rows a slide — and the rest goes to another slide; so a
   DENSE Excel list that 2.4.0 squeezed onto one slide now comes out on more than one. The planning run was restarted at
