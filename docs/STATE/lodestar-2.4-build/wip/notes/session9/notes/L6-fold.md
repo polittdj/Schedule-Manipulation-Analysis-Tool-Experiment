@@ -1,0 +1,18 @@
+# L6-fold notes (sub-agent of the lead, A175)
+- scratch t = git archive 1807d003; import proven above
+- copies under $S=$B/scratch/L6-fold: t (H), m (apply_design.py = attack's typing of items 2+8), w12 (H + blank 12th cell, width 12), m4 (m with 12th cell only when stop set)
+- L6A-01 re-run: sched_zero on t/w12/m/m4 -> w12 & m pptx 97c5794c… pdf d72a28b3…; m4 = H bit for bit (all six). H reads m exports: pptx/pdf "wider than eleven cells"; H reads m4: Restored x3. ACCEPTED.
+- L6A-02 re-run (m4): pptx WITHOUT record -> ('1', 40.0, None); sentence names no shading. ACCEPTED (remedy needs onepager_actions.py + test_deck_fallback_schedule.py: no D2 brief owns either).
+- L6A-03 re-run (m4): CURRENT 4136 83.0 … 2026-05-06 stop 2024-05-31; whole doc placed 40, 4136 False; alone x(stop) 338.23 vs 83% 784.89. ACCEPTED.
+- L6A-04 re-run: my OWN MPXJ of the 24h file (differs only in CurrentDate) -> 267 Stop==Start, 302/385 Stop==Finish. ACCEPTED as note.
+- L6A-05 census over 7 files: ODD total 0 everywhere; real_through BAD 0 on 24h+LTF. ACCEPTED as note.
+- L6A-06 positional.py on t: fields {12,24,35,53}; all-positional CompareRow onepager_compare.py:868 only. ACCEPTED (note).
+- L6A-07: H record -> m4 restores (None stops) on pptx/pdf/xlsx; H reads m4 exports WITH a Stop: refused x3 "wider than eleven"; 2.4.0 refuses format 4 by name; record_2_2 22 passed on m4. ACCEPTED (note).
+- NEW (from folding L6A-01): on m4 the width pin test_a_row_is_padded_to_its_width… fails as Restored (11+1 = 12 now legal) -> pin must pad to VALUES_WIDTH+1; m4p: 94 passed; same test on H: 1 failed (teeth).
+- L6A-08 on m4: -0/-0.0/0.0/100.0/050/1e2/5e-1 restored. m4c (+ canonical check `_percent_text(percent) != percent_text`): all 7 refused "no export writes"; odd live percents 37.5/33.333333333333336/0.30000000000000004/1e-07/99.99999999999999 restore on pptx/pdf/xlsx; suites green: sps 94, deck_fallback 25, record_2_2 22, sp 18, sp_uid 41, restore_api 15, schedule_actions 44, tables 15; schedule_model 1 failed (the named NEW_ITEM pin).
+- L6A-09 re-run m4: prior values row carries '2026-03-04'; capacity_stop.py (m4c): 120 items, 115 placed, 5 unplaced rows carry a Stop; leftout_stop: set() x3. ACCEPTED.
+- L6A-10: bar_end 6446 bitwise; proto_nobranch one-day bar progress_x = its left end; m2 -> numbered_settings[Hard_File_updated, 138] red. ACCEPTED.
+- L6A-11: my m (apply_design only) lacks matched-row keywords -> tables 15 passed without conversion; m5 with keywords -> TypeError red. ACCEPTED IN PART + my L6A-F1.
+- L6A-12: read plot_window / drawn_dates. ACCEPTED for D2b.
+- m6 (item 9a sentences): deck_fallback 4 failed (the four named), 21 passed.
+- DONE: folded into plan9/briefs/D2a-r2.md (25+ [L6A] marks; 9a placed after 9) and plan9/REVISION-D2a-L6.md (§2.4, §3, IF OTHERWISE, new §5 table + D-1..D-5). Backups: scratch/L6-fold/*.before.md

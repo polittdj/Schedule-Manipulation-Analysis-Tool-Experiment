@@ -1,0 +1,14 @@
+# recheck notes (started 23:49Z); tree /tmp/claude-0/s/015439778365/scratchpad/build/scratch/recheck/t = git archive 1807d003
+- t = 1807d003 import proven (.../recheck/t/src/schedule_forensics/__init__.py); p = git archive 254ea1f9 (for the group-5 comparison)
+- src diff 254ea1f9..1807d003: onepager.py (size_notes counted(); subtitle_for singular words for schedules), lodestar_studio.py, lodestar_studio.css; LODESTAR.pyz
+- zprobe (mine; planner's sched_same.py gone): group 5 moves a Timeline layout/pptx/pdf digest ONLY when the subtitle comes from subtitle_for AND a count is 1 (1-lane fixture: layout c5fe74cb.. on 254ea1f9 -> 8bc7b89c.. on H); bare build_layout and Compare subtitle unchanged.
+- lprobe: SLACKALONE rows 1-3 unchanged (1.00->2.00, 1.00->2.00, 0.00->1.00), row 4 slipped 03-06->03-09 — HOLDS; TWODAYS slide notes [] HOLDS; reader clamps 150->100, -5->0 HOLDS; P2 pt/day 26.8387 HOLDS.
+- EXISTING TEST: test_onepager_schedule_tables.py::test_a_change_of_slack_alone_is_not_a_change_log_entry already pins rows 1-3 UNCHANGED (plan (a) row 13 "a test is owed" is stale).
+- tones.py: 80 pairs, 4 ties HOLD; sep 1.067..1.841, 49 <1.5, 0 >=3 HOLD; dark-view max 1.46 (plan 1.45); inside-on-tone min 6.57 (plan 6.56); MARK min 4.78 polaris:daylight & export:print HOLD; A bright 2.82 (2.83) daylight 2.94 (2.93) export 3.00 (2.99/3.00), 1F8A8A 3.17 (3.16); feasible 35/80 HOLD; LANE_TONE half-up = planner's ten HOLD; muted 5.62..12.85 lodestar, polaris 5.0..5.95 over --bg (jarvis 5.4), _MUTED 5.83 HOLD
+- pins on H: record_2_2 22 passed; window 15 passed; date_runs 92 passed 1 skipped 111.65s; schedule_slack ASCII pin + existing slack-alone test 2 passed
+- _SLACK_WHERE: first sentence PINNED by tests/lodestar/test_lodestar_schedule_card.py::SLACK_WHERE (substring); SCHEDULE_HELP pinned by EQUALITY (HELP, line 330) -> D2e's "add ONE clause to SCHEDULE_HELP" turns a file it does not own red.
+- group 5's ZF-01 line (two day lengths: "The change is not computed/shown: PRIOR counts ... day ...") now shows whenever can_show and two day lengths -> D2a item 9 (day sentence into layout notes) duplicates it on the page.
+- L6: OnePagerItem has no stop; VALUES_WIDTH 11 ("wider than eleven cells" refusal); onepager_actions.py writes values rows (VALUES_WIDTH-4) from deck facts (percent, shape) -> Stop in the record ripples to session_payload format, onepager_actions (unowned), pptx facts (D2c), web/lodestar_schedule.py (unowned by D2a). std:Stop readable: value(t,'std:Stop') -> '2026-03-06T17:00:00'. _task has no Stop param.
+- restore: _NUMBER + isfinite only -> '150' accepted (L5 gap HOLDS by reading); schedule restore is schedule_from_record, not list_from_record.
+- wrote /tmp/claude-0/s/015439778365/scratchpad/build/plan9/RECHECK-1807d003.md; counts above (00:03Z)
+- counts corrected: HOLDS 54 CHANGED 6 FALSE 7 NOT RUN 3

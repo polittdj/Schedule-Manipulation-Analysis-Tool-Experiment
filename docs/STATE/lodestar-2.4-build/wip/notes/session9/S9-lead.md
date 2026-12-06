@@ -102,3 +102,18 @@
 - 01:25Z RECONCILE WORKFLOW launched (Opus, high; plan only): judge-D (the progress bar: plan10 vs D2a-r2 / L6), judge-P
   (more than one slide: plan10 vs planP, with POLARIS² paginated), then one merged order + G1's briefs ready to build, an
   attack on them, a fold. Outputs under `$B/planR/`. The regression set runs on the merge commit meanwhile.
+- 02:07:40Z → 02:29Z THE REGRESSION SET on `1425f526` (the merge of plan10 + the spine; no code moved since `ab48e3ec`):
+  "4227 passed, 1 skipped, 2 deselected in 1278.33s", exit 0. PUSHED `ffd5f1c9..1425f526`. (A run launched with a bare `&`
+  at 01:25Z never ran — the `&` backgrounded the whole `&&` chain and the job died with the tool call; the lead's error,
+  caught when the operator asked "Are you stuck?". Long runs go through `run_in_background` only.)
+- 02:38Z THE RECONCILE WORKFLOW RETURNED (5 agents, 1.24 M tokens, 76 min) — kept under `session9/planR/` (PLAN-R.md with the
+  fold's rulings table, JUDGE-D.md, JUDGE-P.md, briefs/ for G1: `_COMMON-R.txt`, D2a.md, P0.md, D2t.md); A175's own plans
+  under `session9/planP/` and `session9/plan9-rev/`; every agent's notes under `session9/notes/`. ORDER: G1 {D2a, P0, D2t} →
+  G2 {Pa, D2b, D2c} → G3 {Px, D2p} → G4 {Pb, Pq} → G5 {Pj, D2e} → G6 {Pe}. The shading ends at the fraction (Stop − Start) /
+  (Finish − Start) of the file's INSTANTS (plan10's T-01 won: A175's date rule drew UID 4593 at 1 % as not started); a full
+  bar ends exactly at drawn[1]. The attack: 0 BLOCKING, 3 GAPs (RA-01 add an in-suite witness over the 24-h file's UIDs
+  267/302/385/389 and LTF2's 6997; RA-02 POLARIS² daylight: 7 of 10 done tones come out DARKER than their bar — forcing them
+  lighter drops the inside ink to 2.52:1; RA-03 under L-1, 117 complete summaries per file would be shaded whole while MS
+  Project's Gantt Chart draws no progress on a summary), 6 NOTEs (RA-04: `slack_legend` lost the "target_name non-empty"
+  check). THE LEAD'S CONTEXT HIT THE WALL HERE (meter TRIP, 95.9 %): the lead's decisions L-1 … L-14 and the operator's
+  questions are handed to the next lead — `session9/NEXT-LEAD-PROMPT.md`. NOTHING OF D2 OR P IS BUILT.
