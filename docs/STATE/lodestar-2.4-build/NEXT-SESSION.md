@@ -156,8 +156,10 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   `workflows/lodestar-plan10.js.txt`, output in the scratchpad's `build/plan10/` (PLAN-10.md, REVISION-10.md, briefs): the
   lead copies it to `wip/notes/session8/plan10/`, reads the revision, re-runs its load-bearing lines, and shows it to the
   operator in plain words before anything is built. ASKED OF THE OPERATOR 23:59Z: one bar by eye in MS Project (Unique ID
-  6997 of `Large Test File.mpp`: about 7 Feb 2025, 9 Dec 2024 or 8 Jan 2025?) and how small the text may get before
-  another slide starts.
+  6997 of `Large Test File.mpp`: about 7 Feb 2025, 9 Dec 2024 or 8 Jan 2025?) (not yet answered). **RULING 28 (answered ~00:00Z of 12-06): the text
+  stops shrinking at a readable size, a 5.0 pt label — about 59 rows a slide — and the rest goes to another slide; so a
+  DENSE Excel list that 2.4.0 squeezed onto one slide now comes out on more than one. The planning run was restarted at
+  00:02Z with it.**
 - **THE LEAD'S CONTEXT stood at 71 % at 13:34Z. A FRESH LEAD SESSION is the cheaper way on: start it with the prompt in
   `wip/notes/session8/NEXT-LEAD-PROMPT.md`.**
 

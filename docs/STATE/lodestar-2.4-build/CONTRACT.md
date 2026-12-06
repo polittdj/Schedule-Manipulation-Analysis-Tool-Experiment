@@ -173,6 +173,17 @@ The whole message, verbatim: "http://127.0.0.1:47810/launch / http://127.0.0.1:4
   carried UNVERIFIED "a quick restart may open on another port" is settled for that machine. It also shows the two PowerShell
   lines of the test build's icon ran on Windows.
 
+## The operator's answer of 2026-12-05 (the third message, ~00:00Z of 12-06) on the size of the text (verbatim; session 8)
+
+28. **How small the text may get before a new slide starts** — asked: "A (what 'only if you have to' says) shrink to the
+    smallest size first. One slide then holds about 115 rows, but the text is very small (about 3.4 pt). / B stop at a
+    readable size (5 pt). One slide holds about 59 rows, and you get more slides sooner." — answered: "10.  B". **THE TEXT
+    STOPS SHRINKING AT A READABLE SIZE (a label of 5.0 pt); what does not fit at that size goes to another slide.** A
+    CONSEQUENCE THE LEAD TOLD THE OPERATOR THE SAME HOUR: with ruling 27, a DENSE Excel list that 2.4.0 squeezes onto one
+    slide below that size will now come out on more than one slide — so "a list that fits one slide stays byte-equal to
+    2.4.0" holds for a list that fits AT THE READABLE SIZE. The "Dense" / "Extremely dense" size sentences lose their cases
+    accordingly. Which step of the size ladder is "5.0 pt" exactly is the plan's to define and the lead's to check (NUMBERS).
+
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
 - **G1** dates-at-the-bar applies to BOTH slides and to BARS only: a milestone keeps `Name (m/d/yy)` (F2 and

@@ -441,3 +441,9 @@
   scratchpad's `build/plan10/`): stage D2 as rulings 22 and 24 change it (default: the finished part ends at `Stop`,
   one named switch to the calendar walk) and MORE THAN ONE SLIDE (rulings 23, 25-27) — a planner, two attackers
   (`truth`, `build`), a reviser that words at most four questions for the operator and an honest range of agent-hours.
+- ~00:00Z (12-06) THE OPERATOR'S THIRD MESSAGE: "10.  B" — ruling 28: the text stops shrinking at a readable size (5.0 pt);
+  what does not fit goes to another slide. The planning run (3 minutes old, planning the OTHER default) was STOPPED by the
+  lead and started again at 00:02Z with ruling 28 in its brief (`briefs/D3-plan.md`, `workflows/lodestar-plan10.js.txt`
+  as re-launched). STILL WITH THE OPERATOR: the one bar by eye in MS Project (Unique ID 6997); Chrome's translate offer.
+- THE LEAD'S CONTEXT: 88 % at 00:01Z (the meter's WARN_85). The hand-off documents are current; an automatic summary is
+  expected before the plan returns.
