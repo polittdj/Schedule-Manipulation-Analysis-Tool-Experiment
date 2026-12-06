@@ -88,3 +88,17 @@
   the lead COMPARES the two plans before building); POLARIS²'s One-Pager — **"Give it extra slides too"** (inside 2.5.0: P's
   default A is OVERRULED — the P plan must be revised for POLARIS²'s page); "(continued)" — "Yes, that's fine
   (Recommended)"; 11 x 17 — "Later (Recommended)". NOTHING IS BUILT until plan10 is on the branch and compared.
+- 01:20Z A MESSAGE FROM A174 (send_message; data, checked against the tree): plan10 is on the branch (`ffd5f1c9`), A174 HAS
+  STOOD DOWN ("Nothing is running here … will push nothing more unless they ask me to here"). Its points to check first: (a)
+  REVISION-10 T-01 — the bar runs from a start DATE to a finish DATE, so placing the finished part at the Stop DATE drew a
+  90 % task whose Stop is on its last day as whole and a 20 % task whose Stop is on its first day as not started; plan10
+  draws the fraction (Stop − Start) / (Finish − Start) of the file's INSTANTS instead (cf. RECHECK row 67, the one-day bar);
+  (b) UID 6997: 51 % complete with 74 % shaded (Large Test File), 52 % with 9 % shaded (Large Test File2) — right by Stop,
+  easy to misread as the percent (A174 told the operator); (c) plan10 keeps POLARIS² on one slide behind a switch — the
+  operator's "Give it extra slides too" overturns it; (d) plan10 did not read ruling 9 or the shelved 2.3 branch; planP did.
+- 01:24Z the stale run on `fafeaa3b` STOPPED by the lead (exit 144, killed on purpose: the branch moved); `ffd5f1c9`
+  MERGED (documents only: `git diff --stat HEAD...FETCH_HEAD -- src tests tools lodestar pyproject.toml` empty). plan10:
+  `wip/notes/session8/plan10/` (PLAN-10.md 49 KB, REVISION-10.md 17 KB, 24 briefs + `_COMMON-10.txt`, maps, notes).
+- 01:25Z RECONCILE WORKFLOW launched (Opus, high; plan only): judge-D (the progress bar: plan10 vs D2a-r2 / L6), judge-P
+  (more than one slide: plan10 vs planP, with POLARIS² paginated), then one merged order + G1's briefs ready to build, an
+  attack on them, a fold. Outputs under `$B/planR/`. The regression set runs on the merge commit meanwhile.
