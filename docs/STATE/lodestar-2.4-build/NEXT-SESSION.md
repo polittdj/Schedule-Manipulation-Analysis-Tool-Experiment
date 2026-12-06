@@ -151,11 +151,17 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   painters, both exporters, the page's preview, print, the record, links whose ends land on different slides, Compare,
   POLARIS²'s shared One-Pager code; "left off the slide, named below" (ADR-0545) ends. **THE TWO MAPS ARE IN `wip/notes/session8/plan10/maps/`** (MS Project draws
   progress from Actual Start to Complete Through; every in-progress task of the two real files carries `Stop`; percent x
-  calendar length is a day or more off on nearly all of them; one slide holds 115 rows at the smallest sizes). **RUNNING
-  WHEN THIS WAS WRITTEN (23:59Z): ONE PLAN on Opus for (i) + (ii)** — `wip/notes/session8/briefs/D3-plan.md`, script
-  `workflows/lodestar-plan10.js.txt`, output in the scratchpad's `build/plan10/` (PLAN-10.md, REVISION-10.md, briefs): the
-  lead copies it to `wip/notes/session8/plan10/`, reads the revision, re-runs its load-bearing lines, and shows it to the
-  operator in plain words before anything is built. ASKED OF THE OPERATOR 23:59Z: one bar by eye in MS Project (Unique ID
+  calendar length is a day or more off on nearly all of them; one slide holds 115 rows at the smallest sizes). **THE PLAN IS BACK
+  (01:09Z of 12-06) AND KEPT IN `wip/notes/session8/plan10/`** — `PLAN-10.md`, `REVISION-10.md` (18 attack findings:
+  17 accepted, 1 in part), 24 briefs + `_COMMON-10.txt`, four notes. 19 sub-stages in 9 groups; estimate 40 to 80
+  agent-hours and 14 to 27 hours of wall time. The lead re-ran its load-bearing lines on its own copies (S8-lead.md,
+  01:11Z entry: capacity 59 / 54 rows, UID 6997's dates and fraction 0.7376, the Stop-versus-walk census, the split
+  counts, the byte pins with a red twin of the lead's own) and RULED: Q2 falls (nothing drawn under 5.0 pt in the
+  paged path — `P1a.md` must be changed before group 1 starts); Q6 (LAW 1: the record's "Done part" cell) stays open
+  until group 2's carry-in; POLARIS² stays as it is (frozen — not asked). **NOTHING IS BUILT: the operator was shown
+  the plan ~8:35 PM ET of 12-05 and asked for "go" and three answers — 11 the one bar by eye, 12 the split, 13 the
+  screen.** The 24 briefs are NOT yet read by the lead: each whole, before its group starts.
+  ASKED OF THE OPERATOR 23:59Z: one bar by eye in MS Project (Unique ID
   6997 of `Large Test File.mpp`: about 7 Feb 2025, 9 Dec 2024 or 8 Jan 2025?) (not yet answered). **RULING 28 (answered ~00:00Z of 12-06): the text
   stops shrinking at a readable size, a 5.0 pt label — about 59 rows a slide — and the rest goes to another slide; so a
   DENSE Excel list that 2.4.0 squeezed onto one slide now comes out on more than one. The planning run was restarted at

@@ -20,11 +20,13 @@ Then, in order: (A) stage C is built but for ruling 16 (groups 1 to 5 are in). I
 its own Desktop icon, and I answered the six questions (rulings 19-24 in CONTRACT.md): no task is ever dropped — a second
 page only when one cannot hold them; a bar's finished part ends where MS Project's own bar ends; Chrome is my browser.
 Ask me what is still open (NEXT-SESSION.md lists it), shortly. (B) Stage D2 is PLANNED, not built
-(`wip/notes/session8/plan9/`), and my answers change it: read `REVISION-D2.md`, the plan and the six briefs whole; if
-`wip/notes/session8/plan10/` holds the maps or the plan for "MS Project's progress bar" and "more than one slide", go on
-from them; if not, run that mapping and planning on Opus (maps, plan, two attacks, revision) before any painter is
-built, and show me the plan in plain words. Then build group by group on Opus (builder, verifier, fixer), carried in as
-S8-lead.md shows. Every NUMBERS and LAW 1 item is re-checked by you on Fable before anything merges. (C) After the reset
+(`wip/notes/session8/plan9/`), and my answers change it: read `REVISION-D2.md`, the plan and the six briefs whole; the plan
+that replaces it is `wip/notes/session8/plan10/` (`PLAN-10.md`, `REVISION-10.md`, 24 briefs): "MS Project's progress
+bar" and "more than one slide", 19 sub-stages in 9 groups. I was shown it on 2026-12-05 and asked for "go" and three
+answers (11 the one bar by eye, 12 the split, 13 the screen): look in S8-lead.md and CONTRACT.md for what I answered,
+and ask me if nothing is recorded. Build NOTHING before my "go". Before group 1: change `P1a.md` as the lead ruled (Q2:
+nothing drawn under 5.0 pt). Then build group by group on Opus (builder, verifier, fixer), carried in as S8-lead.md
+shows; read each brief whole before its group starts. Every NUMBERS and LAW 1 item is re-checked by you on Fable before anything merges. (C) After the reset
 on 2026-12-10: ruling 16, ZF-09, the slack numbers on the real pair, stage E, stage F. Commit with the four
 `GIT_AUTHOR_*` / `GIT_COMMITTER_*` variables unset (S8-lead.md says why).
 Run the LODESTAR regression set before every push.
