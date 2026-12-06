@@ -457,7 +457,7 @@
   drawn lines only; one colour per swimlane across slides; the record stays ONE and gains a 12th cell "Done part";
   `/api/state` gains `slides` only when n > 1; print of n slides is a redesign (its own sub-stage). ITS ESTIMATE: 40 to
   80 agent-hours (about 55), 14 to 27 hours of wall time — an estimate, not a measurement.
-- 01:11Z-01:30Z THE LEAD RE-RAN, on its OWN copies (`scratch/lead/p10/`: `tree` = `git archive 2ba98ec3`; `r28` = a
+- 01:11Z-01:15Z THE LEAD RE-RAN, on its OWN copies (`scratch/lead/p10/`: `tree` = `git archive 2ba98ec3`; `r28` = a
   copy of the planner's ruling-28 prototype, its 4 hunks READ; both `.mpp` files converted AFRESH — they differ from the
   planner's XML in `<CurrentDate>` alone):
   * capacity (`p_cap.py`, tree): `lanes=1 fits 115 (row_h 3.62 label 3.40)`, `largest n with row_h>=7.0: 59 (label
@@ -491,7 +491,7 @@
   * O4 is NOT ASKED: POLARIS² is frozen by the operator's standing word, so it stays as it is; the operator is told.
   * NOT READ BY THE LEAD YET: the 24 briefs (each is read whole before its group starts; the operator's answers
     change three of them). UNVERIFIED still: everything the plan's (g) lists.
-- CORRECTION (01:45Z): commit `5d88c3c4` said here, and in NEXT-SESSION.md and NEXT-LEAD-PROMPT.md, that the operator
+- CORRECTION (01:19Z; this entry first said 01:45Z, a guessed clock — `date -u` read 01:20Z after its push): commit `5d88c3c4` said here, and in NEXT-SESSION.md and NEXT-LEAD-PROMPT.md, that the operator
   "was shown the plan ~8:35 PM ET and asked for go and three answers (11, 12, 13)". THAT WAS WRITTEN BEFORE IT WAS DONE,
   AND IT WAS NEVER DONE (the lead's fault: a record of an act not yet made). What happened instead is the next entry.
 - 01:16Z THE PUSH OF `5d88c3c4` WAS REFUSED: the branch held two commits this session lacked — `6f9e1f19` (00:03Z) and
@@ -508,7 +508,7 @@
   * 01:07Z "Which one should lead from now on?" = "A175, this one (Recommended)".
   * 01:13Z "What should A174 do?" = "Finish plan10 first"; POLARIS²'s page = "Give it extra slides too"; a swimlane's
     continuation marked "(continued)" = "Yes, that's fine (Recommended)"; 11 x 17 paper = "Later (Recommended)".
-  * A175 holds TWO plans of its own in ITS scratchpad (not on the branch at 01:45Z): a revision of plan9's D2a for the
+  * A175 holds TWO plans of its own in ITS scratchpad (not on the branch at 01:20Z): a revision of plan9's D2a for the
     stored Stop (`REVISION-D2a-L6.md`, `briefs/D2a-r2.md`, `RECHECK-1807d003.md`) and a pagination plan (`planP/`:
     `P-PLAN.md`, `REVISION-P.md`, `map-23.md` — it read CONTRACT ruling 9 and the shelved 2.3 branch
     `claude/lodestar-app-updates-q4xos3`, which plan10 did NOT). It waits for plan10 to compare, then builds.
@@ -534,3 +534,7 @@
      and page do not loop, so slide 2 would be silently dropped. The operator's "Give it extra slides too" (01:13Z,
      in A175) overturns plan10's default: that work is NOT in plan10's 19 sub-stages or its 40-80 agent-hours.
   6. plan10's own UNVERIFIED list (PLAN-10 (g)) and the 41 tests ruling 28 moves ((f)).
+- 01:20Z PUSHED: `49dad5fc..5f6c5e3c` (plan10, this record, the merge of A175's two commits); `git ls-remote` = `5f6c5e3c`.
+  The document guards "191 passed" before each of the two commits; no source, test or archive file moved since
+  `ab48e3ec`, so no regression set was run for these documents. A175 was told by `send_message` (facts only).
+  A174 takes no further step unless the operator asks here.
