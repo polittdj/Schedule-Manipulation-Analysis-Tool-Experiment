@@ -158,9 +158,13 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   01:11Z entry: capacity 59 / 54 rows, UID 6997's dates and fraction 0.7376, the Stop-versus-walk census, the split
   counts, the byte pins with a red twin of the lead's own) and RULED: Q2 falls (nothing drawn under 5.0 pt in the
   paged path — `P1a.md` must be changed before group 1 starts); Q6 (LAW 1: the record's "Done part" cell) stays open
-  until group 2's carry-in; POLARIS² stays as it is (frozen — not asked). **NOTHING IS BUILT: the operator was shown
-  the plan ~8:35 PM ET of 12-05 and asked for "go" and three answers — 11 the one bar by eye, 12 the split, 13 the
-  screen.** The 24 briefs are NOT yet read by the lead: each whole, before its group starts.
+  until group 2's carry-in; POLARIS² stays as it is (frozen — not asked). **NOTHING IS BUILT, AND A174 NO LONGER
+  LEADS: at 01:07Z of 12-06 the operator chose session A175 (`session_01DbUKyy8J4S1Vw9LizPRXY6`, on Opus, started
+  23:40Z from NEXT-LEAD-PROMPT.md) to lead, and at 01:13Z ruled "Finish plan10 first" for A174 — both read from A175's
+  record and session events, not typed to A174. A174 pushed plan10 and STOOD DOWN; it never showed the plan to the
+  operator and asked nothing more. A175's spine is `wip/notes/session9/S9-lead.md`; it holds two plans of its own
+  and compares them with plan10 before building. What A174 would check first in that comparison: S8-lead.md, its
+  last entry (six points).** The 24 briefs were NOT read by A174's lead.
   ASKED OF THE OPERATOR 23:59Z: one bar by eye in MS Project (Unique ID
   6997 of `Large Test File.mpp`: about 7 Feb 2025, 9 Dec 2024 or 8 Jan 2025?) (not yet answered). **RULING 28 (answered ~00:00Z of 12-06): the text
   stops shrinking at a readable size, a 5.0 pt label — about 59 rows a slide — and the rest goes to another slide; so a
