@@ -116,6 +116,74 @@ Asked by the lead as four questions with options; the option each answer chose i
 18. **Release plan** — asked when dragging bars up and down and adding tasks or milestones by hand should come — answered:
     "LODESTAR 2.6, right after (Recommended)": 2.5.0 ships without them; 2.6 is their own unit and design.
 
+## The operator's answers of 2026-12-05 to the six questions asked with the test build (verbatim; session 8, 23:38Z)
+
+The whole message, verbatim: "1.  A (however in MS Project a Flag field is a Yes/No choice) 2.  I need you to make me a desktop
+icon for the new version in order to accomplish this.  Make the icon custom.  3.  I haven't tried using Edge yet.  Google Crome
+is my default.  4.  A  5.  B (I don't want tasks dropped.  If you can't fit all the tasks onto one page then go to two but only
+if you have too.  6.  I want you to match how Microsoft project does it."
+
+19. **How the real schedules mark the One-Pager tasks** — asked: a Flag field (A), another Yes / No field (B), a Text field (C),
+    not marked yet (D) — answered: "A (however in MS Project a Flag field is a Yes/No choice)". The include flag as built
+    (Flag1-Flag20) is the right door. THE LEAD'S READING (a flag, cheap to reverse): the operator thinks of it as a Yes / No
+    choice, so the page's words may say both ("the Yes / No (Flag) field"); nothing else is asked.
+20. **A Desktop icon for the new version, custom** — said in answer to the port question: "I need you to make me a desktop icon
+    for the new version in order to accomplish this. Make the icon custom." THE LEAD'S READING: the TEST BUILD gets its own
+    Desktop shortcut with its own picture, beside the released LODESTAR's and never in its place (the test build is started
+    with `--no-shortcut`, so it cannot re-point the released shortcut). Done the same day: `wip/notes/session8/test-build/`.
+    Whether 2.5.0 itself should carry a new picture at release is NOT asked here and is not assumed.
+21. **The browser** — "I haven't tried using Edge yet. Google Crome is my default." The laptop notes and every browser check
+    of stage E are re-aimed: CHROME first (its translate offer, enhanced spell check, "Help me write", history / sync), Edge
+    second. The translate question stays open, now about Chrome.
+22. **How the finished part of a bar looks (D2's O1)** — answered: "A": a lighter shade of the bar's colour (darker for the
+    dark colours in PowerPoint and PDF) plus a thin line where "done" ends.
+23. **What gives way when labels are long (D2's O2) — and NO TASK IS DROPPED** — answered: "B (I don't want tasks dropped. If
+    you can't fit all the tasks onto one page then go to two but only if you have too." So: a task loses its extra fields
+    before anything else gives way; a task is NEVER left off; when all the tasks cannot fit one page the output goes to TWO
+    pages, and only then. THIS IS NEW SCOPE — more than one slide — and it replaces "left off the slide, named below"
+    (ADR-0545) wherever it applies. OPEN, asked back the same day: (a) the order (extras off first, then a second page — or a
+    second page before any label is shortened); (b) what happens when two pages are still not enough; (c) whether an Excel
+    list does the same or keeps 2.4.0's behaviour.
+24. **Where the finished part of a bar ends (the lead's O3)** — answered: "I want you to match how Microsoft project does
+    it." LAW 2: the finished part ends where MS Project's own Gantt progress bar ends for that task. To be ESTABLISHED before
+    the layout is built (UNVERIFIED today): what MS Project draws to (its documentation), which fields of the file give that
+    date (`Stop`? Actual Start + Actual Duration in the task's calendar?), and one bar compared by the operator's own eye in
+    MS Project. Percent x calendar length is NOT the rule.
+
+## The operator's answers of 2026-12-05 (the second message, ~23:55Z) on the second page, and the port (verbatim; session 8)
+
+The whole message, verbatim: "http://127.0.0.1:47810/launch / http://127.0.0.1:47810/launch / The port is the same number. /
+7.  B / 8.  A / 9.  A".
+
+25. **A slide is too full — what happens first** — asked: labels lose their extra fields and only then a second slide (A), or
+    a second slide first and every label stays whole (B) — answered: "B". **A LABEL NEVER LOSES A FIELD; the output goes to
+    another slide.** THIS SUPERSEDES the "extra fields give way first" half of ruling 23 (the operator's "B" there chose that
+    option's letter while their own words asked for no task dropped; asked again as question 7, they chose whole labels). The
+    lead said so to the operator the same hour, to be corrected if wrong.
+26. **Two slides are still not enough** — asked: keep adding slides until every task is drawn (A), or stop at two and name the
+    tasks that did not fit (B) — answered: "A". **AS MANY SLIDES AS THE TASKS NEED; no task is ever left off.**
+27. **Excel lists** — asked: the same rule (A: "This changes what 2.4 does today for big Excel lists"), or leave Excel lists as
+    they are (B) — answered: "A". **AN EXCEL LIST THAT DOES NOT FIT ONE SLIDE ALSO GOES TO MORE SLIDES.** So "an Excel list's
+    world does not move" now holds for a list that FITS one slide (its six exports byte-equal to 2.4.0's, its record to
+    2.2's); a list that does not fit changes by this ruling — "left off the slide, named below" (ADR-0545) ends for every
+    document.
+- **THE PORT (the lead's question 2, an OBSERVATION by the operator on their Windows laptop, test build `ab48e3ec`):** started,
+  quit, started again from the Desktop icon: `http://127.0.0.1:47810/launch` both times — "The port is the same number." So
+  with `SO_EXCLUSIVEADDRUSE` and no `SO_REUSEADDR` (group 1, L-i) a quick restart re-opens the SAME port on Windows; the
+  carried UNVERIFIED "a quick restart may open on another port" is settled for that machine. It also shows the two PowerShell
+  lines of the test build's icon ran on Windows.
+
+## The operator's answer of 2026-12-05 (the third message, ~00:00Z of 12-06) on the size of the text (verbatim; session 8)
+
+28. **How small the text may get before a new slide starts** — asked: "A (what 'only if you have to' says) shrink to the
+    smallest size first. One slide then holds about 115 rows, but the text is very small (about 3.4 pt). / B stop at a
+    readable size (5 pt). One slide holds about 59 rows, and you get more slides sooner." — answered: "10.  B". **THE TEXT
+    STOPS SHRINKING AT A READABLE SIZE (a label of 5.0 pt); what does not fit at that size goes to another slide.** A
+    CONSEQUENCE THE LEAD TOLD THE OPERATOR THE SAME HOUR: with ruling 27, a DENSE Excel list that 2.4.0 squeezes onto one
+    slide below that size will now come out on more than one slide — so "a list that fits one slide stays byte-equal to
+    2.4.0" holds for a list that fits AT THE READABLE SIZE. The "Dense" / "Extremely dense" size sentences lose their cases
+    accordingly. Which step of the size ladder is "5.0 pt" exactly is the plan's to define and the lead's to check (NUMBERS).
+
 ## Readings taken as FLAGS (each one place, cheap to reverse; the operator's to rule on)
 
 - **G1** dates-at-the-bar applies to BOTH slides and to BARS only: a milestone keeps `Name (m/d/yy)` (F2 and

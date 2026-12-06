@@ -402,3 +402,48 @@
 - 13:36Z THE OPERATOR was given the test build of `ab48e3ec` (`TEST-BUILD.md`, its new first section) and six questions:
   the three open ones and D2's three (how the finished part looks; what gives way to long labels; where it ends).
 - THE LEAD'S CONTEXT: 70.6 % at 13:34Z (the meter's WARN). A fresh lead session is now the cheaper way on.
+- 23:38Z THE OPERATOR ANSWERED the six questions (verbatim and as rulings 19-24 in CONTRACT.md): (1) a Flag field — "a
+  Yes/No choice"; (2) wants a Desktop icon for the new version, custom, to do the port test; (3) Chrome is their default,
+  Edge not tried; (4) A — a lighter shade plus a thin line where "done" ends; (5) B — and **no task dropped: go to two
+  pages, only if needed** (NEW SCOPE: more than one slide); (6) **match MS Project** for where the finished part ends.
+- 23:43Z THE TEST BUILD'S OWN DESKTOP ICON made by the lead (`test-build/`): `LODESTAR-2.5-test.ico` (6,592 bytes, five PNG
+  frames 256 … 16, read back by the product's own `desktop_icon.ico_frames`), drawn with the product's geometry and
+  encoders, the colours turned round — a GOLD tile, a NAVY star, a teal dot — so it is told from the released icon at a
+  glance (`make_test_icon.py.txt` is the generator; the 256-pixel PNG was LOOKED AT). The operator's PowerShell makes
+  `LODESTAR 2.5 TEST.lnk` on the Desktop: `python "<folder>\LODESTAR.pyz" --no-shortcut`, its own icon. `--no-shortcut`
+  is the point: the test build then cannot re-point the released LODESTAR's shortcut at itself (the README's "whichever
+  was started last"). **UNVERIFIED: every step of it on Windows** (the lines mirror `shortcut.powershell_script`).
+- 23:47Z TWO MAPPERS launched on Opus (`briefs/D3-map.md`; maps to the scratchpad's `build/maps10/`): `msp` — where MS Project
+  ends the finished part of a bar, from Microsoft's own pages, the vendored converter and COUNTS over the two real
+  schedules; `pages` — everything that assumes one slide, the byte pins, the split's design options, the size of the work.
+- ~23:55Z THE OPERATOR'S SECOND MESSAGE (rulings 25-27 and the port observation, verbatim in CONTRACT.md): the Desktop icon
+  worked on Windows; the port is the SAME (47810) on a second start; 7 B — a second slide first, **every label stays
+  whole** (this supersedes "extra fields give way first"); 8 A — **as many slides as needed**; 9 A — **Excel lists too**.
+  The `pages` mapper's item (4), "labels giving way", is therefore moot; its other items stand.
+- 23:57Z THE TWO MAPS RETURNED (Opus, 0.51 M tokens, 10 minutes; kept under `plan10/maps/`, notes under `plan10/notes/`):
+  * `msp` — IN THE OPERATOR'S OWN FILES every saved Gantt view draws its "Progress" bar from Actual Start to Complete
+    Through, for Normal tasks, never for a summary (30 views, read through the converter's `GanttChartView.getBarStyles`).
+    Microsoft Learn defines Complete Through as Actual Start plus Actual Duration; it is not an element of the XML. Every
+    in-progress task of both files carries `Stop` (108/108, 92/92); `Stop` equals the calendar walk on 86/108 and 70/92 —
+    the misses are mostly SPLIT actual work; **percent x calendar length (stage D2's planned rule) is more than a day off
+    `Stop` on 93/108 and 92/92: the lead's flag L6 stands, plan9's `progress_x` falls.** `schedule_read` keeps `std:Stop`
+    on every task. ONE CHECK FOR THE OPERATOR'S EYE: Unique ID 6997 of `Large Test File.mpp` (2024-11-01 -> 2025-03-14,
+    51 %): the bar's finished part ends about 7 Feb 2025 (`Stop`), 9 Dec 2024 (the walk) or 8 Jan 2025 (percent x length).
+    NOT REACHED there: support.microsoft.com (blocked), whether the converter stores or computes `Stop`, any render.
+  * `pages` — one slide holds 115 rows at the smallest sizes (59 at a 5.0 pt label); the PDF writer already makes pages,
+    the PowerPoint writer only `slide1.xml`; the record belongs to no slide and the released 2.2.2 / 2.4.0 readers opened
+    a hand-made two-slide deck; the byte pins are `test_record_2_2.py`'s 14 digests, of a list that fits; about 20 tests
+    on left-off rows move by name; the names once "left off, named below" already left in the notes, the annex and the
+    Notes sheet (G50), so several slides let nothing new leave. A FOURTH QUESTION FOR THE OPERATOR: how small the text
+    may get before another slide starts.
+  * NONE OF THIS IS RE-RUN BY THE LEAD YET: it is testimony for the planner, which re-runs it, and for the lead at build.
+- 23:59Z ONE PLAN launched on Opus (`briefs/D3-plan.md`; script `workflows/lodestar-plan10.js.txt`; output to the
+  scratchpad's `build/plan10/`): stage D2 as rulings 22 and 24 change it (default: the finished part ends at `Stop`,
+  one named switch to the calendar walk) and MORE THAN ONE SLIDE (rulings 23, 25-27) — a planner, two attackers
+  (`truth`, `build`), a reviser that words at most four questions for the operator and an honest range of agent-hours.
+- ~00:00Z (12-06) THE OPERATOR'S THIRD MESSAGE: "10.  B" — ruling 28: the text stops shrinking at a readable size (5.0 pt);
+  what does not fit goes to another slide. The planning run (3 minutes old, planning the OTHER default) was STOPPED by the
+  lead and started again at 00:02Z with ruling 28 in its brief (`briefs/D3-plan.md`, `workflows/lodestar-plan10.js.txt`
+  as re-launched). STILL WITH THE OPERATOR: the one bar by eye in MS Project (Unique ID 6997); Chrome's translate offer.
+- THE LEAD'S CONTEXT: 88 % at 00:01Z (the meter's WARN_85). The hand-off documents are current; an automatic summary is
+  expected before the plan returns.

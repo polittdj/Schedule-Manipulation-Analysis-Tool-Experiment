@@ -132,14 +132,34 @@ the builder's notes (`Ccore.md`), the lead's probe and the test build's steps (`
   **WAITING FOR 2026-12-10 (Fable): ruling 16 (numbers), ZF-09 (the headline's count), whether the slack numbers seen on
   the real pair are right, stage E (the Fable attack on Law 1 and the numbers; the re-check of everything Opus built),
   stage F (close-out). Nothing merges before. POLARIS stays FROZEN.**
-- **SIX QUESTIONS ARE WITH THE OPERATOR (asked 13:36Z; the first three since 05:41Z, not yet answered):** (1) how their real
-  schedules mark the One-Pager tasks (a Flag field, another Yes / No field, a Text field, not marked yet); (2) whether a
-  second start of LODESTAR shows a different port; (3) whether Edge shows a "Translate this page?" bar or "related
-  matches" in Ctrl+F on LODESTAR's page; (4) D2-O1 how the finished part of a bar looks (A lighter shade + a thin line
-  where "done" ends — recommended; B shade only; C a line through the bar's middle); (5) D2-O2 what gives way to long
-  labels (A tasks that do not fit are left off and named — recommended; B a task loses its extra fields first);
-  (6) the lead's O3: where the finished part ends (A at MS Project's Stop date where the file has one — recommended,
-  to be verified; B at percent x the bar's length in calendar days).
+- **THE OPERATOR ANSWERED THE SIX QUESTIONS (23:38Z; rulings 19-24 in CONTRACT.md, verbatim there):** a Flag field ("a
+  Yes/No choice"); a custom Desktop icon for the new version (MADE: `wip/notes/session8/test-build/`, given 23:43Z); Chrome
+  is the default browser (Edge not tried: stage E's browser checks go to Chrome first); the finished part of a bar = a
+  lighter shade plus a thin line (A); **extra fields give way first and NO TASK IS DROPPED — a second page, only when one
+  cannot hold them (NEW SCOPE)**; **the finished part ends where MS PROJECT's own bar ends (Law 2 — percent x calendar
+  length is not the rule; what MS Project draws to is still to be established).** STILL OPEN WITH THE OPERATOR: the port
+  on a second start (they will try it with the icon); Chrome's translate offer; and three points on the second page
+  (the order; more than two pages; Excel lists too).
+- **THE OPERATOR'S SECOND MESSAGE (~23:55Z; rulings 25-27 in CONTRACT.md):** the test build's Desktop icon works on their
+  Windows laptop; **the port is the SAME (47810) on a second start** (the Windows bind's open point is settled there);
+  **a label never loses a field — the output goes to another slide (25, superseding "extras give way first"); as many
+  slides as the tasks need (26); Excel lists too (27).** STILL OPEN WITH THE OPERATOR: Chrome's translate offer; later,
+  one bar compared by eye in MS Project.
+- **SO THE WORK AFTER STAGE C IS NOW (nothing of it built):** (i) stage D2 as planned in `plan9/` BUT with `progress_x`
+  MS Project's (ruling 24: b.2 falls) and with NOTHING giving way (the plan's O2 default "left off by name" and the
+  operator's first "B" both fall); (ii) a new stage, MORE THAN ONE SLIDE, for every document — the layout, the five
+  painters, both exporters, the page's preview, print, the record, links whose ends land on different slides, Compare,
+  POLARIS²'s shared One-Pager code; "left off the slide, named below" (ADR-0545) ends. **THE TWO MAPS ARE IN `wip/notes/session8/plan10/maps/`** (MS Project draws
+  progress from Actual Start to Complete Through; every in-progress task of the two real files carries `Stop`; percent x
+  calendar length is a day or more off on nearly all of them; one slide holds 115 rows at the smallest sizes). **RUNNING
+  WHEN THIS WAS WRITTEN (23:59Z): ONE PLAN on Opus for (i) + (ii)** — `wip/notes/session8/briefs/D3-plan.md`, script
+  `workflows/lodestar-plan10.js.txt`, output in the scratchpad's `build/plan10/` (PLAN-10.md, REVISION-10.md, briefs): the
+  lead copies it to `wip/notes/session8/plan10/`, reads the revision, re-runs its load-bearing lines, and shows it to the
+  operator in plain words before anything is built. ASKED OF THE OPERATOR 23:59Z: one bar by eye in MS Project (Unique ID
+  6997 of `Large Test File.mpp`: about 7 Feb 2025, 9 Dec 2024 or 8 Jan 2025?) (not yet answered). **RULING 28 (answered ~00:00Z of 12-06): the text
+  stops shrinking at a readable size, a 5.0 pt label — about 59 rows a slide — and the rest goes to another slide; so a
+  DENSE Excel list that 2.4.0 squeezed onto one slide now comes out on more than one. The planning run was restarted at
+  00:02Z with it.**
 - **THE LEAD'S CONTEXT stood at 71 % at 13:34Z. A FRESH LEAD SESSION is the cheaper way on: start it with the prompt in
   `wip/notes/session8/NEXT-LEAD-PROMPT.md`.**
 
