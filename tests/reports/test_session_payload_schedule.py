@@ -573,8 +573,8 @@ def test_mutation_a_writer_of_m_d_yy_reddens_the_pre_2000_twin(
 def test_a_row_is_padded_to_its_width_and_a_longer_one_refused() -> None:
     """The Excel carrier drops a trailing blank: a schedule's row — column F blank — comes back
     FIVE cells wide from the sheets (map M1 hazard 2), and the reader pads it to six, so the
-    restored rows are the live ones (G44). A list row of seven cells, or a values row of twelve, is
-    refused by name, at both doors.
+    restored rows are the live ones (G44). A list row of seven cells, or a values row of thirteen,
+    is refused by name, at both doors.
 
     Seen red on the tree before B4 (the five-cell rows went to the sheet parser)."""
     st = _timeline()
@@ -592,9 +592,11 @@ def test_a_row_is_padded_to_its_width_and_a_longer_one_refused() -> None:
     rec[sp.ROOT]["lists"]["list"]["rows"][2][1].append("")
     assert _json_restore(rec)[1] == "row 3 of the record's list schedule is wider than six cells"
     rec = _json(st, "timeline")
-    rec[sp.ROOT]["lists"]["list"]["values"][0].append("")
+    # D2a: a row is written ELEVEN cells, or twelve with a done part — one cell past the width
+    row = rec[sp.ROOT]["lists"]["list"]["values"][0]
+    row.extend([""] * (sp.VALUES_WIDTH + 1 - len(row)))
     assert _json_restore(rec)[1] == (
-        "a values row of the record's list schedule is wider than eleven cells"
+        "a values row of the record's list schedule is wider than twelve cells"
     )
 
     def wider(sheet: str, row: tuple[object, ...]) -> tuple[object, ...]:
@@ -1422,11 +1424,11 @@ def test_the_schedules_title_is_in_no_byte_of_any_export_when_the_slide_title_is
 
 
 def test_a_values_row_is_eleven_cells_where_its_last_extra_is_blank() -> None:
-    """The positional reader pads a values row to ELEVEN cells: the Excel carrier drops a trailing
-    blank, so a row whose sixth extra is empty comes back ten cells wide, and padded to eleven its
-    sixth value is "" — the field kept, its value blank. TP1 with six extras, the sixth its Actual
-    Finish, which 22 of its 27 drawn tasks leave blank: the Excel door restores the very document,
-    and its export is the same bytes again.
+    """The positional reader pads a values row to TWELVE cells: the Excel carrier drops a trailing
+    blank, so a row whose sixth extra is empty comes back ten cells wide, and padded to twelve its
+    sixth value is "" — the field kept, its value blank (and no done part). TP1 with six extras,
+    the sixth its Actual Finish, which 22 of its 27 drawn tasks leave blank: the Excel door
+    restores the very document, and its export is the same bytes again.
 
     Seen red under the verifier's mutant V10 (a values row padded to TEN: the sixth pair lost)."""
     six = (
@@ -1446,7 +1448,18 @@ def test_a_values_row_is_eleven_cells_where_its_last_extra_is_blank() -> None:
     first = _export(st, "timeline", "xlsx")
     sheets = read_xlsx_numbered(first, max_columns=actions.RESTORE_COLUMNS)
     values = sp.payload_from_sheets(sheets)[sp.ROOT]["lists"]["list"]["values"]
-    assert sorted({len(row) for row in values}) == [10, 11]  # the trimmed rows are here
+    # the trimmed rows are here; and (L-1 of A176) each COMPLETE task's row carries its done part
+    # 1.0 in a twelfth cell — TP1 stores no Stop, so no row in progress carries one
+    assert sorted({len(row) for row in values}) == [10, 11, 12]
+    assert live.schedule is not None
+    drawn = {it.uid for it in live.items}
+    complete = {
+        str(t.uid)
+        for t in live.schedule.tasks
+        if str(t.uid) in drawn and t.percent >= 100 and not t.summary and not t.milestone
+    }
+    assert complete and {row[1] for row in values if len(row) == 12} == complete
+    assert all(row[11] == "1.0" for row in values if len(row) == 12)
     back, got = _restore(first, "xlsx")
     assert not isinstance(got, str), got
     assert back.onepager == _as_restored(live)

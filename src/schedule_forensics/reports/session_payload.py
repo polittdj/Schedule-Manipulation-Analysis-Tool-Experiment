@@ -28,8 +28,9 @@ What the record holds, and why each part is what it is:
 
 **A list derived from a schedule** (LODESTAR 2.5, format 4: CONTRACT D4, G24, G26, G29) is
 written the same way — its rows as the document holds them — plus what no row of a sheet says:
-each drawn row's VALUES (its percent complete, its shape, its driving slack AS SHOWN and the
-selected fields' values, every one a string), the KEYS of the fields used as swimlane, include
+each drawn row's VALUES (its percent complete, its shape, its driving slack AS SHOWN, the
+selected fields' values and — only on a row that carries one — its DONE PART, the share of its
+bar a slide shades, every one a string), the KEYS of the fields used as swimlane, include
 flag and extras (with the extras' labels), the tasks the selection left out by Unique ID and
 kind, and on Compare the pair's driving-slack state. Such a list is NEVER read back through the
 parser: its rows are a schedule's, which the parser's heuristics misread (G29), so a POSITIONAL
@@ -92,8 +93,13 @@ DERIVED = "schedule"
 HEADINGS: tuple[str, ...] = tuple(UID_HEADER_TEXT.split(" · "))
 LIST_WIDTH = 6
 #: A drawn row's values (G26): its row, Unique ID, percent complete, shape, driving slack as shown
-#: and the values of at most six extra fields — eleven cells, every one a string.
-VALUES_WIDTH = 11
+#: and the values of at most six extra fields — eleven cells, and a twelfth — the done part
+#: (``OnePagerItem.done_part``) — only on a row that carries one, every one a string. A row with
+#: no done part is written ELEVEN cells, byte for byte as LODESTAR 2.4.0 wrote it. LAW 1: the
+#: done part travels for every drawn task of BOTH documents that carries one, PRIOR's included
+#: (no Compare slide shades a PRIOR bar): a fraction of the task's span, which with the row's
+#: dates carries its finished point to about a day — a stored field the analyst did not select.
+VALUES_WIDTH = 12
 VALUES_HEADERS = (
     "Row",
     "Unique ID",
@@ -101,6 +107,7 @@ VALUES_HEADERS = (
     "Shape",
     "Driving slack (working days)",
     *(f"Value {n}" for n in range(1, MAX_EXTRAS + 1)),
+    "Done part",
 )
 #: The kinds a driving-slack refusal is carried as (``SlackUnavailable.kind``, CONTRACT G13).
 SLACK_REFUSALS = ("unknown", "summary", "inactive", "date", "undated", "lag", "cycle", "unsolved")
@@ -239,8 +246,11 @@ def _list_record(doc: OnePagerDoc) -> dict[str, Any]:
 
 
 def _values_row(item: OnePagerItem, keys: Sequence[str]) -> list[str]:
-    """One drawn row's eleven cells: its row and Unique ID (the list row it belongs to), percent
-    complete, shape, driving slack AS SHOWN, then each extra field's value — ``""`` where none."""
+    """One drawn row's eleven cells, and a twelfth — the done part — only on a row that carries
+    one: its row and Unique ID (the list row it belongs to), percent complete, shape, driving
+    slack AS SHOWN, then each extra field's value — ``""`` where none — then the item's
+    ``done_part`` as ``repr`` writes the float. A row with no done part ends at its eleventh
+    cell, as 2.4.0 wrote it (a blank twelfth on every row would move every schedule export)."""
     shown = dict(item.extras)
     values = [shown.get(key, "") for key in keys]
     return [
@@ -251,6 +261,7 @@ def _values_row(item: OnePagerItem, keys: Sequence[str]) -> list[str]:
         _days_text(item.slack_days),
         *values,
         *[""] * (MAX_EXTRAS - len(values)),
+        *([] if item.done_part is None else [repr(item.done_part)]),
     ]
 
 
@@ -497,8 +508,10 @@ def schedule_from_record(
     values = _values_of(item.get("values"), slot, base, extras, state)
     items: list[OnePagerItem] = []
     for it in base:
-        percent, shape, shown, days = values[it.row]
-        items.append(replace(it, percent=percent, shape=shape, extras=shown, slack_days=days))
+        percent, shape, shown, days, part = values[it.row]
+        items.append(
+            replace(it, percent=percent, shape=shape, extras=shown, slack_days=days, done_part=part)
+        )
     mapping = FieldMapping(lane, include, tuple(key for key, _label in extras))
     problems, notes = sentences(mapping, left_out, len(items))
     layout = item.get("layout")
@@ -676,24 +689,33 @@ def _values_of(
     base: Sequence[OnePagerItem],
     extras: Sequence[tuple[str, str]],
     state: SlackInfo | None,
-) -> dict[int, tuple[float, str, tuple[tuple[str, str], ...], Decimal | None]]:
-    """Each drawn row's values, by its row — eleven cells, PADDED (a sheet drops trailing blanks)
+) -> dict[int, tuple[float, str, tuple[tuple[str, str], ...], Decimal | None, float | None]]:
+    """Each drawn row's values, by its row — eleven cells, and a twelfth — the done part — only
+    on a row that carries one; PADDED to twelve (a sheet drops trailing blanks, and a row of the
+    2.4.0 record, or one with no done part, is eleven wide: no done part, no span, no refusal)
     and a longer row refused; one per drawn row, naming that row's Unique ID (G26). A row states
     its percent complete and its shape always (a schedule's item has both: ``0`` where the file
     states no percent, ``task`` where it marks no milestone), so an EMPTY one is a cell no export
-    writes, refused by name like any other (G29)."""
+    writes, refused by name like any other (G29) — and so is a percent outside 0 to 100, a percent
+    written as no export writes it, and a done part that is not a number in ``(0, 1]``, is written
+    as no export writes it, stands on a row not in progress or complete, or on a milestone. A
+    COMPLETE row's done part is ``1.0`` or none (a summary carries none). The done part is never
+    checked against the row's dates."""
     where = f"the record's {slot} schedule"
     if not isinstance(value, list) or not all(
         isinstance(cells, list) and all(isinstance(c, str) for c in cells) for cells in value
     ):
         raise PayloadError(f"the values of {where} are not rows")
     rows = {it.row: it for it in base}
-    got: dict[int, tuple[float, str, tuple[tuple[str, str], ...], Decimal | None]] = {}
+    got: dict[
+        int, tuple[float, str, tuple[tuple[str, str], ...], Decimal | None, float | None]
+    ] = {}
     for raw in value:
         cells = [str(c) for c in raw]
         if len(cells) > VALUES_WIDTH:
-            raise PayloadError(f"a values row of {where} is wider than eleven cells")
-        row_text, uid, percent_text, shape, days_text, *shown = [
+            raise PayloadError(f"a values row of {where} is wider than twelve cells")
+        # the twelfth cell is the done part, never an extra's value
+        row_text, uid, percent_text, shape, days_text, *shown, part_text = [
             *cells,
             *[""] * (VALUES_WIDTH - len(cells)),
         ]
@@ -710,6 +732,10 @@ def _values_of(
         percent = float(percent_text) if _NUMBER.fullmatch(percent_text) else math.nan
         if not math.isfinite(percent):
             raise PayloadError(f"{said} carry a percent complete that is not a number")
+        if not 0 <= percent <= 100:
+            raise PayloadError(f"{said} carry a percent complete outside 0 to 100")
+        if _percent_text(percent) != percent_text:
+            raise PayloadError(f"{said} carry a percent complete no export writes")
         if not shape:
             raise PayloadError(f"{said} carry no shape")
         if shape not in _SHAPES:
@@ -729,10 +755,28 @@ def _values_of(
             if not _DAYS.fullmatch(days_text):
                 raise PayloadError(f"{said} carry a driving slack that is not a two-decimal number")
             days = Decimal(days_text)
+        part: float | None = None
+        if part_text:
+            try:
+                part = float(part_text)
+            except ValueError:
+                part = math.nan
+            if not (math.isfinite(part) and 0 < part <= 1):
+                raise PayloadError(f"{said} carry a done part that is not a number between 0 and 1")
+            if repr(round(part, 6)) != part_text:
+                raise PayloadError(f"{said} carry a done part no export writes")
+            if not 0 < percent <= 100:
+                raise PayloadError(
+                    f"{said} carry a done part, but no percent complete above 0 and up to 100"
+                )
+            if percent >= 100 and part != 1.0:
+                raise PayloadError(f"{said} carry a done part no export writes")
+            if shape == "milestone":
+                raise PayloadError(f"{said} carry a done part on a milestone")
         if any(shown[len(extras) :]):
             raise PayloadError(f"{said} carry a value with no field")
         pairs = tuple((key, text) for (key, _label), text in zip(extras, shown, strict=False))
-        got[row] = (percent, shape, pairs, days)
+        got[row] = (percent, shape, pairs, days, part)
     for it in base:
         if it.row not in got:
             raise PayloadError(f"row {it.row} of {where} has no values row")

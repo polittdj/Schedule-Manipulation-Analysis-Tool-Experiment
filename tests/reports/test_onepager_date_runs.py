@@ -182,8 +182,10 @@ COMPARE_LAYOUT_2_2 = (
 
 def test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_field() -> None:
     assert len(PLACED_2_2) == 25 and len(PLACED_COMPARE_2_2) == 43
-    assert set(added_fields(op.Placed, PLACED_2_2)) == set(op.ADDED_2_4_ITEMS)
-    assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == set(op.ADDED_2_4_ITEMS)
+    # LODESTAR 2.5 (D2a) adds its own four after 2.4's, named by ``ADDED_2_5_ITEMS``
+    after_2_2 = set(op.ADDED_2_4_ITEMS) | set(op.ADDED_2_5_ITEMS)
+    assert set(added_fields(op.Placed, PLACED_2_2)) == after_2_2
+    assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == after_2_2
     assert len(set(op.ADDED_2_4)) == len(op.ADDED_2_4)
     # the contract's eight lead the items' tuple, in its order; the two reserved widths follow
     assert op.ADDED_2_4_ITEMS[:8] == CONTRACT_EIGHT
@@ -881,7 +883,9 @@ def test_the_layout_json_carries_the_new_keys_on_every_item() -> None:
     lay = timeline([item("Mid", 300, 400, 2), item("Gate", 600, 600, 3)])
     as_json = op.layout_json(lay)
     assert all(set(op.ADDED_2_4_ITEMS) <= set(p) for p in as_json["items"])
-    assert len(as_json["items"][0]) == len(PLACED_2_2) + len(op.ADDED_2_4_ITEMS)
+    assert len(as_json["items"][0]) == (
+        len(PLACED_2_2) + len(op.ADDED_2_4_ITEMS) + len(op.ADDED_2_5_ITEMS)  # 2.5's too (D2a)
+    )
     # ... and the slide's own one (flag G20)
     assert as_json["date_runs"] is True
     json.dumps(as_json)  # and it is JSON
@@ -1530,8 +1534,8 @@ def date_run_problems(lay: dict[str, Any]) -> list[str]:
 
 def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's JSON without the keys 2.4 added — to its items and to the slide itself
-    (``ADDED_2_4``)."""
-    drop = set(op.ADDED_2_4)
+    (``ADDED_2_4``) — and the four 2.5 added to its items (``ADDED_2_5``, D2a)."""
+    drop = set(op.ADDED_2_4) | set(op.ADDED_2_5)
     items = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
     return {**{k: v for k, v in as_json.items() if k not in drop}, "items": items}
 
@@ -1739,7 +1743,7 @@ sys.path.insert(0, sys.argv[1])
 import schedule_forensics
 from reports import page_space_population as pop
 from schedule_forensics.reports import onepager as op
-drop = set(getattr(op, "ADDED_2_4", ()))
+drop = set(getattr(op, "ADDED_2_4", ())) | set(getattr(op, "ADDED_2_5", ()))
 if hasattr(op, "DATE_RUNS"):
     op.DATE_RUNS = False
 out = {"__file__": schedule_forensics.__file__}

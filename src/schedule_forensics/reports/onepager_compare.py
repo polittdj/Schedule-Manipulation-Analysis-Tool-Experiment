@@ -92,9 +92,12 @@ from schedule_forensics.reports.onepager import (
     LANES_Y0,
     LEFT_OFF_REASON,
     LEFT_OFF_TASKS_REASON,
+    LEGEND_SIZES,
+    LEGEND_X0,
     MON_Y1,
     MONO_CHAR_W,
     MS_F,
+    PROGRESS_LEGEND,
     RISK_LEGEND,
     RISK_PROBS,
     SUB_PT,
@@ -125,12 +128,14 @@ from schedule_forensics.reports.onepager import (
     date_spans,
     diamond_half,
     diamond_reserve,
+    extras_text,
     fit_header,
     header_boxes,
     item_done,
     keyed,
     label_box,
     label_drop,
+    label_width,
     layout_notes,
     left_off_note,
     left_off_subtitle,
@@ -145,11 +150,14 @@ from schedule_forensics.reports.onepager import (
     place_legend,
     place_runs,
     plot_window,
+    progress_x,
     risk_label,
     risk_prob,
     row_ink,
     row_reach,
     settle_capacity,
+    shade_part,
+    shade_shows,
     size_notes,
     slide_label,
     status_label,
@@ -178,7 +186,11 @@ from schedule_forensics.reports.onepager_links import (
     PlacedLink,
     route_links,
 )
-from schedule_forensics.reports.schedule_slack import delta_days
+from schedule_forensics.reports.schedule_slack import (
+    delta_days,
+    format_signed_days,
+    format_value_days,
+)
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 
 #: A driving slack that rounds to zero, as every table writes it (CONTRACT G40).
@@ -274,6 +286,11 @@ class CompareRow:
     #: (:attr:`CompareDoc.extra_fields`)
     prior_extras: tuple[tuple[str, str], ...] = ()
     current_extras: tuple[tuple[str, str], ...] = ()
+    #: the CURRENT item's percent complete and done part (``OnePagerItem.percent`` /
+    #: ``done_part``) — what the slide shades on the CURRENT bar (:func:`current_shade`), the only
+    #: bar a Compare slide shades; ``None`` with no current side. Never read for a status.
+    current_percent: float | None = None
+    current_done_part: float | None = None
 
     @property
     def renamed(self) -> bool:
@@ -822,6 +839,8 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             it.uid,
             current_slack_days=it.slack_days,
             current_extras=it.extras,
+            current_percent=it.percent,
+            current_done_part=it.done_part,
         )
 
     def from_prior(it: OnePagerItem, status: str) -> CompareRow:
@@ -890,6 +909,8 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 _slack_change(pri, cur, same_day),
                 pri.extras,
                 cur.extras,
+                current_percent=cur.percent,
+                current_done_part=cur.done_part,
             )
         )
         placed = here(cur)
@@ -1374,6 +1395,16 @@ class PlacedCompare:
     finish_inside: bool = False
     start_w: float = 0.0
     finish_w: float = 0.0
+    #: LODESTAR 2.5 (:data:`~.onepager.ADDED_2_5_ITEMS`), as :class:`~.onepager.Placed` carries
+    #: them, for the CURRENT bar only (a ghost is never shaded): ``progress`` / ``progress_x`` the
+    #: shaded finished part (``None``: none drawn); ``slack`` the row's driving-slack run
+    #: (:func:`slack_run`; ``""`` none — it follows the label after ``delta``, in the run's face);
+    #: ``done_part`` the share of the current bar :func:`~.onepager.shade_part` gave, whether or
+    #: not a window hides it (``None``: a milestone, a risk, a row with no current bar, none).
+    progress: float | None = None
+    progress_x: float | None = None
+    slack: str = ""
+    done_part: float | None = None
 
 
 @dataclass(frozen=True)
@@ -1552,6 +1583,62 @@ class _Scene:
     rows_at: RowsAt
 
 
+def current_part(r: CompareRow, schedule: bool) -> float | None:
+    """The share of ``r``'s CURRENT bar the slide shades (:func:`~.onepager.shade_part`), or
+    ``None``: a row with no current side, a current milestone, none. ``schedule``: the CURRENT
+    list is a schedule (its items carry the file's shape — ``CompareDoc.current_derived``)."""
+    if r.current_start is None or r.current_finish is None:
+        return None
+    return shade_part(bool(r.current_milestone), r.current_percent, r.current_done_part, schedule)
+
+
+def current_shade(r: CompareRow, window: Window | None, schedule: bool) -> float | None:
+    """The CURRENT bar's shaded share when the slide shows any of it
+    (:func:`~.onepager.shade_shows`, in DAYS, on the current dates), else ``None`` — the ONE
+    computation the legend (in ``scene``) and the span (in ``draw``) share."""
+    part = current_part(r, schedule)
+    if part is None or r.current_start is None or r.current_finish is None:
+        return None
+    start, finish = when_drawn(r.current_start, r.current_finish, r.current_milestone)
+    return part if shade_shows(start, finish, part, window) else None
+
+
+def slack_run(r: CompareRow, doc: CompareDoc) -> str:
+    """The row's DRIVING-SLACK run on the slide (CONTRACT G34, G38), ``""`` for none: only
+    between two schedules, with CURRENT's target set and "show driving slack" on, on a row with a
+    current side that carries a slack and is not a risk. The target's own row reads
+    ``DS v (target)``; with "show the change" on and both sides' values and the change known,
+    ``DS v (was p, ±c)``; otherwise ``DS v`` (an ADDED row, a prior refusal or off the prior's
+    trace, two day lengths — no "was" in another day length is set beside it). A negative value
+    is written with U+2212 (:func:`~.schedule_slack.format_value_days`)."""
+    p, c = doc.prior_slack, doc.current_slack
+    if p is None or c is None or c.target is None or not c.show_slack:
+        return ""
+    if r.status == RISK or r.current_finish is None or r.current_slack_days is None:
+        return ""
+    v = format_value_days(r.current_slack_days)
+    if r.uid == str(c.target):
+        return f"DS {v} (target)"
+    if c.show_change and r.prior_slack_days is not None and r.slack_change_days is not None:
+        was = format_value_days(r.prior_slack_days)
+        return f"DS {v} (was {was}, {format_signed_days(r.slack_change_days)})"
+    return f"DS {v}"
+
+
+def slack_legend(doc: CompareDoc, x_right: float) -> str:
+    """The legend's words for the slack run: ``DS: driving slack to <name> (working days)`` while
+    CURRENT's target is a DRAWN row (its ``target_name`` non-empty — an undrawn target's name never
+    leaves, G49) and the entry fits one legend row at the smallest normal size; otherwise
+    ``DS: driving slack to Unique ID <n> (working days)`` — nothing cut. ``""`` with no target."""
+    c = doc.current_slack
+    if c is None or c.target is None:
+        return ""
+    entry = f"DS: driving slack to {c.target_name} (working days)"
+    if c.target_name and 22 + label_width(entry, 1.0) * LEGEND_SIZES[-1] <= x_right - LEGEND_X0:
+        return entry
+    return f"DS: driving slack to Unique ID {c.target} (working days)"
+
+
 def build_compare_layout(
     doc: CompareDoc,
     today: dt.date,
@@ -1627,6 +1714,12 @@ def build_compare_layout(
 
     def x_of(d: dt.date, x0: float) -> float:
         return x0 + (d - t0).days / days * (x1 - x0)
+
+    # the CURRENT list is a schedule: its items carry the file's shape (:func:`current_part`)
+    schedule = bool(doc.current_derived)
+
+    def slacked(rows: Sequence[CompareRow]) -> bool:
+        return any(slack_run(r, doc) for r in rows)
 
     def shape(
         start: dt.date, finish: dt.date, milestone: bool | None, x0: float
@@ -1740,6 +1833,13 @@ def build_compare_layout(
             ("new", "NEW", -1),
             ("removed", "REMOVED (ghost only)", -1),
             *([("done", complete_legend(doc.status_label), -1)] if doc.completion else []),
+            # the CURRENT bars' finished part, decided in DAYS as ``draw`` decides each span
+            *(
+                [("progress", PROGRESS_LEGEND, -1)]
+                if any(current_shade(r, window, schedule) is not None for r in seq)
+                else []
+            ),
+            *([("slack", slack_legend(doc, SUMMARY_X1), -1)] if slacked(seq) else []),
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
@@ -1822,9 +1922,21 @@ def build_compare_layout(
                     label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
                 else:
                     label, delta, badge = _label_for(r)
-                # the run after the label and the tag are set in a monospace face on the page
-                # (ADR-0544); the label is sized glyph by glyph (ADR-0545)
-                extra_w = text_w(f" {delta}", label_pt, MONO_CHAR_W) if delta else 0.0
+                # the CURRENT side's selected extra fields follow the WHOLE label (none on a
+                # row with no current side, none on a risk)
+                more = (
+                    extras_text(r.current_extras, doc.extra_fields)
+                    if risk is None and r.current_finish is not None
+                    else ""
+                )
+                label += more
+                # the run after the label — the delta, then the driving-slack run — and the tag
+                # are set in a monospace face on the page (ADR-0544); the label is sized glyph by
+                # glyph (ADR-0545)
+                run = " ".join(
+                    x for x in (delta, "" if risk is not None else slack_run(r, doc)) if x
+                )
+                extra_w = text_w(f" {run}", label_pt, MONO_CHAR_W) if run else 0.0
                 if risk is not None and extra_w > (x1 - x0) / 2:
                     label, delta, extra_w = f"{label} {delta}", "", 0.0  # no row ends with it
                 bw = tag_width(badge, label_pt) if badge else 0.0
@@ -1850,7 +1962,7 @@ def build_compare_layout(
                 starts, ends = _shown_dates(r)
                 spot: LabelSpot | None = None
                 if at is not None and starts is not None and ends is not None:
-                    name = slide_label(r.name, starts, ends, runs=True)
+                    name = slide_label(r.name, starts, ends, runs=True) + more
                     spot = place_runs(
                         name,
                         mdy(starts),
@@ -1960,6 +2072,11 @@ def build_compare_layout(
             *left_off_note(gone, doc.said),
             *([legend_note] if legend_note else []),
         ]
+        # a slack run drawn while the two files count a day differently: the sentence that says
+        # why no change is set beside it goes with the slide (the page shows it beside the slide)
+        day_note = slack_day_note(doc) if slacked(sc.seq) else ""
+        if day_note:
+            notes.append(day_note)
         # the CHANGE SUMMARY is the SWIMLANE's, for the comparison the slide was given: its
         # counts, its worst slip and its change lines, whether or not the slide had the room to
         # DRAW the row. (It was recounted over the rows drawn — and rows are left off in sheet
@@ -2003,6 +2120,20 @@ def build_compare_layout(
                 elif r.matched and r.finish_delta_days and gx1 is not None and px1 is not None:
                     arrow = (gx1, px1)
                 risky = r.key in sc.risk_of
+                # the CURRENT bar's finished part: the legend's decision, then its x on the
+                # UNCUT current bar, held to the bar as drawn
+                part = current_part(r, schedule)
+                shaded: float | None = None
+                if (
+                    pk.cur is not None
+                    and r.current_start is not None
+                    and r.current_finish is not None
+                    and current_shade(r, window, schedule) is not None
+                    and part is not None
+                ):
+                    a = x_of(r.current_start, x0)
+                    b = max(x_of(r.current_finish, x0), a + 3)
+                    shaded = progress_x(part, a, b, pk.cur)
                 placed.append(
                     PlacedCompare(
                         r.name,
@@ -2055,6 +2186,14 @@ def build_compare_layout(
                         prior_name="" if risky else r.prior_name,
                         prior_lane="" if risky else r.prior_lane,
                         **date_fields(spot),
+                        progress=(
+                            min(100.0, r.current_percent)
+                            if shaded is not None and r.current_percent is not None
+                            else None
+                        ),
+                        progress_x=shaded,
+                        slack="" if risky else slack_run(r, doc),
+                        done_part=part,
                     )
                 )
             lane = lane_key(sc.lane_names[li])

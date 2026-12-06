@@ -516,7 +516,18 @@ class OnePagerItem:
     one whatever its dates, a Summary too, and a ``"task"`` whose dates fall on one day is a bar,
     never a diamond (CONTRACT G28); ``extras``, each selected field as ``(field KEY, shown
     value)``, its label standing once in :attr:`OnePagerDoc.extra_fields`; ``slack_days``, the
-    driving slack to the pair's target AS SHOWN, two decimals (``None``: not on its path)."""
+    driving slack to the pair's target AS SHOWN, two decimals (``None``: not on its path);
+    ``done_part``, the share of the task's own Start-to-Finish span, in wall-clock time measured
+    in exact microseconds (nothing of a stored fraction of a second is cut), that the file's
+    stored Stop says is done — MS Project's Gantt progress bar ends at Stop (CONTRACT ruling 24,
+    the operator's "At the Stop date") — ROUNDED TO WHOLE DRAWN DAYS (the operator's "round it to
+    whole days for now": ``k / days`` of the bar's calendar days, half up, to six places), so
+    this is the part of the bar a slide shades: set for a non-summary, non-milestone task with
+    ``0 < percent <= 100`` whose share rounds to at least one day (``1.0`` for a complete one: the
+    whole bar), ``None`` for a summary at ANY percent — MS Project's Gantt Chart view draws no
+    progress on a summary — for a task in progress whose file stores no Stop (LAW 2: no guess),
+    whose share rounds to no day or whose ``k / days`` rounds to nothing at six places, and for
+    every Excel list's item."""
 
     lane: str
     name: str
@@ -530,6 +541,7 @@ class OnePagerItem:
     shape: str = ""
     extras: tuple[tuple[str, str], ...] = ()
     slack_days: Decimal | None = None
+    done_part: float | None = None
 
     @property
     def milestone(self) -> bool:
@@ -1634,6 +1646,17 @@ ADDED_2_4_SLIDE: tuple[str, ...] = ("date_runs",)
 #: EVERY key LODESTAR 2.4 adds to a layout, the slide's and its items': a digest that must
 #: equal 2.2's strips exactly these, wherever they stand.
 ADDED_2_4: tuple[str, ...] = (*ADDED_2_4_ITEMS, *ADDED_2_4_SLIDE)
+#: The fields LODESTAR 2.5 adds to a layout's ITEMS (:class:`Placed`,
+#: :class:`~.onepager_compare.PlacedCompare`), each LAST, each with a default that draws nothing:
+#: ``progress`` (the percent complete a shaded bar states, clamped to 100), ``progress_x`` (where
+#: its shading ends — :func:`progress_x`), ``slack`` (a Compare row's driving-slack run —
+#: :func:`~.onepager_compare.slack_run`; never set on the Timeline: one tuple for both classes
+#: keeps every strip symmetric, as :data:`ADDED_2_4_ITEMS` is) and ``done_part`` (the share of the
+#: bar :func:`shade_part` gave, from which an oracle recomputes ``progress_x``). A digest that must
+#: equal 2.4.0's strips these beside :data:`ADDED_2_4`. The slide itself gains no field.
+ADDED_2_5_ITEMS: tuple[str, ...] = ("progress", "progress_x", "slack", "done_part")
+#: EVERY key LODESTAR 2.5 adds to a layout.
+ADDED_2_5: tuple[str, ...] = ADDED_2_5_ITEMS
 
 
 def date_runs_on() -> bool:
@@ -2974,6 +2997,20 @@ class Placed:
     finish_inside: bool = False
     start_w: float = 0.0
     finish_w: float = 0.0
+    #: LODESTAR 2.5 (:data:`ADDED_2_5_ITEMS`) — the bar's FINISHED PART, shaded from its left end
+    #: to ``progress_x`` (``None``: nothing shaded — a milestone, a risk, a bar not started, a
+    #: task whose file stores no Stop, a summary, every Excel list's bar, and a bar whose done
+    #: part lies wholly before a date window's left edge); ``progress`` the percent complete the
+    #: shaded bar states, clamped to 100, set exactly when ``progress_x`` is; ``slack`` is the
+    #: Compare row's (``""`` here, always); ``done_part`` the share of the UNCUT bar
+    #: :func:`shade_part` gave for it — whether or not a window hides it — ``None`` with none.
+    #: Painters read ``progress_x``; an oracle recomputes it from ``done_part`` and the item's
+    #: dates. The shading is NOT ``progress`` per cent of the bar: it ends at the file's Stop
+    #: (CONTRACT ruling 24), so the legend says what it is (:data:`PROGRESS_LEGEND`).
+    progress: float | None = None
+    progress_x: float | None = None
+    slack: str = ""
+    done_part: float | None = None
 
 
 class _Dated(Protocol):
@@ -3195,6 +3232,75 @@ def item_done(it: OnePagerItem) -> bool | None:
     return it.percent >= 100 if it.percent is not None else it.complete
 
 
+#: The legend's words for a shaded bar (LODESTAR 2.5). NOT "% complete": the shading ends at the
+#: file's Stop (CONTRACT ruling 24) — a task 51 % complete can be 74 % shaded — so the words say
+#: what is drawn. The operator's to change: ONE constant, which no test repeats.
+PROGRESS_LEGEND = "Shaded: work done through the Stop date"
+
+
+def shade_part(
+    milestone: bool, percent: float | None, done_part: float | None, schedule: bool
+) -> float | None:
+    """The share of a bar the slide shades — the ONE answer the legend and the span both give,
+    on both slides — or ``None``: nothing. A milestone, an item with no percent (every Excel
+    list's) and one not started shade nothing. A SCHEDULE's task (``schedule``: its item carries
+    the file's shape) shades exactly its ``done_part`` — the file's word only, so a summary, which
+    carries none, is never shaded at any percent (CONTRACT ruling 24: MS Project's Gantt Chart
+    draws no progress on a summary) and a task in progress with no Stop draws nothing (LAW 2).
+    Any other item with a percent (no Stop, no summaries) shades the whole bar when complete."""
+    if milestone or percent is None or percent <= 0:
+        return None
+    if schedule:
+        return done_part
+    return 1.0 if percent >= 100 else None
+
+
+def shade_shows(start: dt.date, finish: dt.date, part: float | None, window: Window | None) -> bool:
+    """Whether a bar from ``start`` to ``finish`` (its drawn dates) shows any of its shaded
+    ``part`` — decided in DAYS, scale-free, so the legend (decided before the slide's x scale is
+    known) and the span (drawn after) are one computation. With no window every positive part
+    shows. With one, a bar wholly outside shows nothing; a bar whose left end is not cut shows it;
+    a bar cut at the window's LEFT edge shows it only when its done point lies past the window's
+    first day. A 3-pt bar cut at that edge is decided here too, never in points.
+
+    That last test is in WHOLE DAYS (A176 L-16): a schedule's done point is day ``k`` of its bar
+    (``part`` is ``k / days`` to six places, L-15), so ``part * days`` is ``k`` to within 5e-7 of
+    a day per day of the bar and rounding it half up gives ``k`` back exactly — never the 6th
+    decimal deciding (``0.666667 * 3`` is ``2.000001``). A done point EXACTLY on the window's first
+    day shows NOTHING: no span, no legend entry. A part off the ``k / days`` grid (only a hand-made
+    record carries one: the restore checks no part against its row's dates) is decided at its
+    nearest whole day, half up. Over about 1,000,000 days the rounding is no longer exact —
+    UNVERIFIED, and absurd for a schedule."""
+    if part is None:
+        return False
+    if window is None:
+        return True  # part > 0, so a + part * (b - a) > a, the drawn left end
+    if not overlaps(start, finish, window):
+        return False
+    if part >= 1.0 or start >= window[0]:
+        return True  # the bar's left end is not cut
+    return int(part * (finish - start).days + 0.5) > (window[0] - start).days  # whole days, half up
+
+
+def progress_x(part: float, a: float, b: float, drawn: tuple[float, float]) -> float:
+    """Where the shading of a bar ends: ``part`` of the UNCUT bar ``a..b`` (``b`` already floored
+    to ``a + 3``), held to the bar as drawn (``drawn``, after a window's cut) — and, for a whole
+    bar, EXACTLY its drawn right end (never re-derived: ``a + 1.0 * (b - a)`` need not equal it,
+    and a bar relocated inside a window's edge ends elsewhere)."""
+    if part >= 1.0:
+        return drawn[1]
+    return min(max(a + part * (b - a), drawn[0]), drawn[1])
+
+
+def extras_text(extras: Sequence[tuple[str, str]], fields: Sequence[tuple[str, str]]) -> str:
+    """The extra fields' run a label carries after its whole label (LODESTAR 2.5): `` · <label>
+    <value>`` for each SELECTED field (``fields``: ``(key, label)`` in selection order) that holds
+    a value, a field whose value is ``""`` skipped — values as held, never cut or escaped here
+    (each painter escapes it as it does a name). A field not selected never reaches it (LAW 1)."""
+    held = dict(extras)
+    return "".join(f" \u00b7 {label} {held[key]}" for key, label in fields if held.get(key, ""))
+
+
 def record_complete(
     done: bool, kind: str, status_label: str, legend: Sequence[LegendEntry]
 ) -> bool | None:
@@ -3377,8 +3483,15 @@ def build_layout(
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
+    extra_fields: Sequence[tuple[str, str]] = (),
 ) -> Layout:
     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
+
+    ``extra_fields`` are the document's selected extra fields, ``(key, label)`` in selection
+    order (``OnePagerDoc.extra_fields``): each item's values for them follow its whole label
+    (:func:`extras_text`) — nothing of a field not selected. A bar's FINISHED PART is shaded to
+    ``progress_x`` (:func:`shade_part`, :func:`shade_shows`, :func:`progress_x`) and the legend
+    says so (:data:`PROGRESS_LEGEND`) exactly when some kept item's shading shows.
 
     ``derived`` is the document's (``OnePagerDoc.derived``): it changes no placement — only the
     WORDS of the sentences the layout writes about what it left off (:func:`words`: a schedule's
@@ -3449,6 +3562,11 @@ def build_layout(
     def x_of(d: dt.date, x0: float) -> float:
         return x0 + (d - t0).days / days * (x1 - x0)
 
+    def part_of(it: OnePagerItem) -> float | None:
+        """The share of ``it``'s bar the slide shades (:func:`shade_part`) — a schedule's task
+        is the one whose item carries the file's shape."""
+        return shade_part(it.milestone, it.percent, it.done_part, bool(it.shape))
+
     def scene(k: int, with_chips: bool) -> _Scene:
         """The first ``k`` rows — the items, then the risks — ready to lay out; ``with_chips``
         puts one colour chip per swimlane in the legend (:data:`LEGEND_CHIPS_YIELD`)."""
@@ -3516,6 +3634,12 @@ def build_layout(
                 if any(item_done(i) is not None for i in seq)
                 else []
             ),
+            # the finished part: decided in DAYS, as :meth:`draw` decides each span
+            *(
+                [("progress", PROGRESS_LEGEND, -1)]
+                if any(shade_shows(*drawn_dates(i), part_of(i), window) for i in shown)
+                else []
+            ),
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
@@ -3554,6 +3678,9 @@ def build_layout(
                         label, impact, extra_w = f"{label} {impact}", "", 0.0
                 else:
                     label = slide_label(it.name, start, finish)
+                # the selected extra fields follow the WHOLE label (a risk carries none)
+                more = "" if risk is not None else extras_text(it.extras, extra_fields)
+                label += more
                 bar: tuple[float, float] | None = None
                 if it.milestone:
                     left, right = xs - ms_half, xs + ms_half
@@ -3572,7 +3699,7 @@ def build_layout(
                 # a BAR draws its dates at its two ends and its name apart (DATE_RUNS) ...
                 spot: LabelSpot | None = None
                 if bar is not None:
-                    name = slide_label(it.name, it.start, it.finish, runs=True)
+                    name = slide_label(it.name, it.start, it.finish, runs=True) + more
                     spot = place_runs(
                         name,
                         mdy(it.start),
@@ -3687,6 +3814,14 @@ def build_layout(
                 it, spot = p.it, p.spot
                 cy = y + LANE_PAD + p.row * row_h + row_h / 2
                 risky = it.key in sc.risk_of
+                # the finished part: the SAME decision the legend made in :meth:`scene`, then
+                # its x on the UNCUT bar, held to the bar as drawn
+                part = part_of(it)
+                shaded: float | None = None
+                if part is not None and shade_shows(*drawn_dates(it), part, window):
+                    a = x_of(drawn_dates(it)[0], x0)
+                    b = max(x_of(drawn_dates(it)[1], x0), a + 3)
+                    shaded = progress_x(part, a, b, (p.x0, p.x1))
                 placed.append(
                     Placed(
                         it.name,
@@ -3715,6 +3850,13 @@ def build_layout(
                         label_y=cy + drop if spot.below is not None else cy,
                         uid="" if risky else it.uid,
                         **date_fields(spot),
+                        progress=(
+                            min(100.0, it.percent)
+                            if shaded is not None and it.percent is not None
+                            else None
+                        ),
+                        progress_x=shaded,
+                        done_part=part,
                     )
                 )
             y += h + LANE_GAP

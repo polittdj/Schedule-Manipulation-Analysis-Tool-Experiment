@@ -252,6 +252,7 @@ def _onepager_layout(
         risks=risks,
         risk_impacts=impacts,
         derived=doc.derived,
+        extra_fields=doc.extra_fields,
     )
     return build_layout(
         doc.items,
@@ -266,6 +267,7 @@ def _onepager_layout(
         risks=risks,
         risk_impacts=impacts,
         derived=doc.derived,
+        extra_fields=doc.extra_fields,
     )
 
 

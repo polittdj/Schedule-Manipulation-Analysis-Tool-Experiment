@@ -606,8 +606,10 @@ def _from_shapes(page: str, ids: bool = False, schedules: Collection[str] = ()) 
     schedule loses no completion — and its own Unique IDs, which a schedule never repeats and
     which an item's record carries whenever its CURRENT row has none or the same; what the deck
     lost with its record is NAMED: the extra fields, the driving slack, and the fields chosen as
-    swimlane and include flag with the tasks the selection left out. With no schedule slot the
-    sentence is the Excel list's, word for word."""
+    swimlane and include flag with the tasks the selection left out — and, where the slide shaded
+    a schedule's bars (the Timeline's schedule; on Compare the CURRENT side only), each task's
+    finished part (LODESTAR 2.5: the record's done part; the alt text never carries it). With no
+    schedule slot the sentence is the Excel list's, word for word."""
     marked = set(schedules)
     every = marked >= ({"prior", "current"} if page == "compare" else {"list"})
     held = "outside its window, or past what one slide holds"
@@ -634,13 +636,21 @@ def _from_shapes(page: str, ids: bool = False, schedules: Collection[str] = ()) 
         return said
     if page == "compare":
         whose = "each schedule's" if every else f"the {sorted(marked)[0].upper()} schedule's"
+        if "current" in marked:
+            # a Compare slide shades the CURRENT bars only: their finished parts were drawn
+            return (
+                f"{said} Any extra fields, each task's finished part (where its shading ends) and "
+                "the driving slack were in the record this deck has lost, with "
+                f"{whose} swimlane field, include flag and left-out tasks."
+            )
         return (
             f"{said} Any extra fields and the driving slack were in the record this deck has "
             f"lost, with {whose} swimlane field, include flag and left-out tasks."
         )
     return (
-        f"{said} Any extra fields were in the record this deck has lost, with the schedule's "
-        "swimlane field, include flag and left-out tasks."
+        f"{said} Any extra fields and each task's finished part (where its shading ends) were in "
+        "the record this deck has lost, with the schedule's swimlane field, include flag and "
+        "left-out tasks."
     )
 
 

@@ -63,7 +63,13 @@ DOC_2_4 = (
     "uid_column",
 )
 #: What 2.5 adds, each at its default: "says nothing".
-NEW_ITEM: dict[str, Any] = {"percent": None, "shape": "", "extras": (), "slack_days": None}
+NEW_ITEM: dict[str, Any] = {
+    "percent": None,
+    "shape": "",
+    "extras": (),
+    "slack_days": None,
+    "done_part": None,  # D2a: the done part (an Excel list's item has none)
+}
 NEW_DOC: dict[str, Any] = {
     "derived": "",
     "extra_fields": (),

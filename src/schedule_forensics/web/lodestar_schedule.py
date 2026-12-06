@@ -77,6 +77,7 @@ from schedule_forensics.reports.schedule_read import (
     FieldMapping,
     SchedTask,
     Schedule,
+    _parse_datetime,
     display,
     flag_fields,
     select,
@@ -217,6 +218,7 @@ def document(
                 percent=task.percent,
                 shape="milestone" if task.milestone else "task",
                 extras=tuple((key, display(schedule, task, key)) for key in mapping.extras),
+                done_part=_done_part(task),
             )
         )
     left_out = tuple((uid, reason) for uid, _name, reason in chosen.left_out)
@@ -787,6 +789,49 @@ def _stored_dates(task: SchedTask) -> tuple[dt.date, dt.date]:
     if start is None or finish is None:  # select() keeps no such task
         raise ValueError(f"Unique ID {task.uid} has no stored start or finish.")
     return start.date(), finish.date()
+
+
+def _done_part(task: SchedTask) -> float | None:
+    """The share of ``task``'s bar that is DONE, as a slide shades it
+    (``OnePagerItem.done_part``): MS Project's Gantt progress bar runs from the bar's start to
+    the task's Stop (CONTRACT ruling 24, the operator's "At the Stop date"), so the share is
+    ``(Stop - Start) / (Finish - Start)`` of the file's own INSTANTS, in EXACT MICROSECONDS
+    (``timedelta``'s own resolution: the reader keeps a fraction of a second, so nothing is cut,
+    and a bar of under a second still has a length — A176 L-15a) — never percent times length.
+    The operator's "round it to whole days for now" (A176 L-15): the share is then ROUNDED TO
+    WHOLE DRAWN DAYS — ``k`` of the bar's ``days`` calendar days (its stored dates, as it is
+    drawn), half up in exact integer arithmetic — and the part is ``k / days`` to six places; a
+    same-day bar is whole or nothing.
+
+    ``None`` — nothing shaded — for a summary at ANY percent (MS Project's Gantt Chart view draws
+    no progress on a summary, ruling 24), a milestone, a task not started, a task in progress
+    whose file stores no Stop or whose Stop is not past its Start (LAW 2: no span, never a
+    guess), one whose share rounds to no whole day, and one whose ``k / days`` rounds to nothing
+    at six places (one day of a bar of more than about 2,000,000 days: a part of ``0.0`` would
+    draw nothing yet write a cell no door restores). A COMPLETE task is ``1.0``, the whole bar,
+    and so is a share that rounds to every day of the bar."""
+    if task.summary or task.milestone or task.percent is None or task.percent <= 0:
+        return None
+    if task.percent >= 100:
+        return 1.0  # complete: the whole bar
+    stop = _parse_datetime(value(task, "std:Stop") or None)
+    start, finish = task.start, task.finish
+    if stop is None or start is None or finish is None or finish <= start:
+        return None  # LAW 2: no Stop stored -> no span, never a guess
+    num = (stop - start) // dt.timedelta(microseconds=1)  # exact: timedelta's own resolution
+    den = (finish - start) // dt.timedelta(microseconds=1)  # > 0 exactly when finish > start
+    days = (finish.date() - start.date()).days  # the drawn bar's length in calendar days
+    if num <= 0:
+        return None
+    if days <= 0:  # a same-day bar (drawn 3 pt): whole or nothing
+        return 1.0 if 2 * num >= den else None
+    k = (2 * num * days + den) // (2 * den)  # half up, exact integers: no float rounding at .5
+    if k <= 0:
+        return None
+    if k >= days:
+        return 1.0
+    part = round(k / days, 6)
+    return part if part > 0 else None  # a share that rounds to nothing at 6 places draws nothing
 
 
 def _series(parts: list[str]) -> str:

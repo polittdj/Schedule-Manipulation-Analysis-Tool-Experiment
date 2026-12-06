@@ -159,6 +159,13 @@ def format_signed_days(value: Decimal) -> str:
     return f"{sign}{abs(rounded):.2f} d"
 
 
+def format_value_days(value: Decimal) -> str:
+    """A slack VALUE as the slide's driving-slack run writes it: :func:`format_days` with
+    :data:`MINUS` (U+2212) for a negative value, as the drawer writes one — :func:`format_days`
+    itself stays ASCII."""
+    return format_days(value).replace("-", MINUS)
+
+
 def delta_days(current: Decimal | None, prior: Decimal | None) -> Decimal | None:
     """``current - prior``; ``None`` when either is not available — never a zero."""
     return None if current is None or prior is None else current - prior

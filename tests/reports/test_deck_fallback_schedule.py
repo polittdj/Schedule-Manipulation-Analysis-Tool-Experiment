@@ -46,6 +46,7 @@ from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.onepager import onepager_layout
+from schedule_forensics.web.onepager_compare import onepager_compare_layout
 from web.onepager_twin import twin_xlsx
 
 CAP = 64 * 1024 * 1024
@@ -256,10 +257,18 @@ def _timeline(data: bytes | None = None, *, title: str = "") -> LodestarState:
     return st
 
 
-def _pair(target: int | None = 9, *, show: bool = True, change: bool = True) -> LodestarState:
-    """The Compare slide of the two files, the pair's state set as the actions set it (B9)."""
+def _pair(
+    target: int | None = 9,
+    *,
+    show: bool = True,
+    change: bool = True,
+    current_data: bytes | None = None,
+) -> LodestarState:
+    """The Compare slide of the two files, the pair's state set as the actions set it (B9) — the
+    CURRENT file ``current_data`` when given (the CURRENT ``_plan`` otherwise)."""
     prior = ls.adopt(_doc(_plan(False), "March.mpp"), None)
-    current = ls.adopt(_doc(_plan(True), "April.mpp"), prior)
+    data = _plan(True) if current_data is None else current_data
+    current = ls.adopt(_doc(data, "April.mpp"), prior)
     pair = ls.retarget(prior, current, target)
     p, c = ls.switch(*pair, show=show, change=change)
     st = LodestarState()
@@ -383,14 +392,19 @@ _REBUILT = (
 )
 _TASKS_OFF = "tasks the slide left off (outside its window, or past what one slide holds)"
 _ROWS_OFF = "rows the slide left off (skipped, outside its window, or past what one slide holds)"
+#: D2a (LODESTAR 2.5): a deck that lost its record also lost each task's FINISHED PART (the
+#: record's done part, which no alt text carries) — named on the Timeline, and on Compare only
+#: when CURRENT is a schedule (a Compare slide shades CURRENT's bars only) [RA-09].
+_FINISHED = "each task's finished part (where its shading ends)"
 SAID_TIMELINE = (
-    f"{_REBUILT}{_TASKS_OFF} and the risk register. Any extra fields were in the record this deck "
-    "has lost, with the schedule's swimlane field, include flag and left-out tasks."
+    f"{_REBUILT}{_TASKS_OFF} and the risk register. Any extra fields and {_FINISHED} were in the "
+    "record this deck has lost, with the schedule's swimlane field, include flag and left-out "
+    "tasks."
 )
 SAID_COMPARE = (
-    f"{_REBUILT}{_TASKS_OFF} and the risk register. Any extra fields and the driving slack were in "
-    "the record this deck has lost, with each schedule's swimlane field, include flag and left-out "
-    "tasks."
+    f"{_REBUILT}{_TASKS_OFF} and the risk register. Any extra fields, {_FINISHED} and the driving "
+    "slack were in the record this deck has lost, with each schedule's swimlane field, include "
+    "flag and left-out tasks."
 )
 _IDS_LOST = (
     "the PRIOR list's own Unique IDs — the prior row of every matched item was rebuilt with the "
@@ -399,8 +413,8 @@ _IDS_LOST = (
 )
 SAID_MIXED = (
     f"{_REBUILT}{_ROWS_OFF}, the risk register, the PRIOR list's Complete column and {_IDS_LOST}. "
-    "Any extra fields and the driving slack were in the record this deck has lost, with the "
-    "CURRENT schedule's swimlane field, include flag and left-out tasks."
+    f"Any extra fields, {_FINISHED} and the driving slack were in the record this deck has lost, "
+    "with the CURRENT schedule's swimlane field, include flag and left-out tasks."
 )
 SAID_MIXED_THE_OTHER_WAY = (
     f"{_REBUILT}{_ROWS_OFF} and the risk register. Any extra fields and the driving slack were in "
@@ -496,6 +510,71 @@ def test_a_deck_that_lost_its_record_keeps_shape_and_percent_and_says_what_it_lo
         drawn = {p.uid: p for p in lay.items}
         assert not drawn["2"].milestone and drawn["3"].milestone
         assert drawn["3"].start == "2026-03-05" and drawn["3"].finish == "2026-03-06"
+
+
+def _stopped(data: bytes) -> bytes:
+    """``data`` (a ``_plan`` file) with Frame (UID 4, 3/9 08:00 to 3/11 17:00) storing a Stop at
+    17:00 on 3/10 — its finished part worked by hand (A176's L-15): 118800 s of 205200 s, times
+    its 2 drawn days, is 1.16, so k is 1 of 2: 0.5."""
+    out = data.replace(
+        b"<Name>Frame</Name>", b"<Name>Frame</Name><Stop>2026-03-10T17:00:00</Stop>", 1
+    )
+    assert out != data
+    return out
+
+
+def _frame(st: LodestarState, page: str) -> tuple[Any, Any]:
+    """``(the CURRENT document's Frame item, Frame as the slide places it)``."""
+    if page == "timeline":
+        doc, lay = st.onepager, onepager_layout(st, TODAY, TODAY)
+    else:
+        doc, lay = st.onepager_current, onepager_compare_layout(st, TODAY, TODAY)
+    assert doc is not None and lay is not None
+    (item,) = [it for it in doc.items if it.uid == "4"]
+    (placed,) = [p for p in lay.items if p.uid == "4"]
+    return item, placed
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare", "prior schedule alone"])
+def test_a_deck_that_lost_its_record_names_the_finished_parts_it_lost(page: str) -> None:
+    """A task in progress whose file stores a Stop is shaded live — its finished part rides in the
+    record, never in the shapes' alt text — so a deck that lost its record restores it with NO
+    finished part and draws no shading, and the restore NAMES the finished parts among what the
+    deck lost (L-6: no sentence of its own). A Compare pair whose PRIOR alone is a schedule
+    [RA-09] — its PRIOR's Frame carrying a Stop too — draws no shading (only CURRENT's bars are
+    shaded), so its sentence does NOT name the finished parts.
+
+    Seen red on the tree before D2a (no finished part, no such clause)."""
+    if page == "prior schedule alone":
+        st = LodestarState()
+        st.onepager_prior = ls.adopt(_doc(_stopped(_plan(False)), "March.mpp"), None)
+        _excel(st, "current")
+        st.onepager_today = TODAY
+        assert st.onepager_prior is not None
+        (frame,) = [it for it in st.onepager_prior.items if it.uid == "4"]
+        assert frame.done_part == 0.5  # PRIOR's Frame is 20 % with its Stop: carried, not drawn
+        written = _export(st, "compare", "pptx")
+        _back, got = _restored(_without_record(written), "timeline")
+        assert not isinstance(got, str), got
+        assert got.message.endswith(SAID_MIXED_THE_OTHER_WAY), got.message
+        assert _FINISHED not in got.message
+        return
+    data = _stopped(_plan(True))
+    st = _pair(current_data=data) if page == "compare" else _timeline(data)
+    item, placed = _frame(st, page)
+    assert item.done_part == 0.5 and placed.done_part == 0.5
+    assert placed.progress_x is not None and placed.progress == 60.0  # shaded live: the teeth
+    written = _export(st, page, "pptx")
+    elsewhere = "timeline" if page == "compare" else "compare"
+    back, got = _restored(_without_record(written), elsewhere)
+    assert not isinstance(got, str), got
+    assert got.page == page
+    said = SAID_COMPARE if page == "compare" else SAID_TIMELINE
+    assert got.message.endswith(said) and _FINISHED in got.message, got.message
+    item, placed = _frame(back, page)
+    assert item.percent == 60.0  # the percent comes back through the alt text
+    assert item.done_part is None and placed.done_part is None
+    assert placed.progress_x is None and placed.progress is None
 
 
 @pytest.mark.parametrize("schedule_is", ["current", "prior"])
