@@ -46,3 +46,45 @@
   every selected field on every task, one page first, more pages only when it cannot fit; rebuilt on top of the shelved
   2.3 work (ruling 9). Its PLAN is launched now (plan only, beside the L6 revision): `$B/planP/`. D2 keeps its order
   (D2a → {D2b, D2t, D2c} → D2p → D2e); where P lands in that order is the plan's to propose and the lead's to rule.
+- 00:03:58Z → 00:26:48Z THE REGRESSION SET on `6f9e1f19` (documents only past `1807d003`; `LODESTAR_PYTHON310` set): "4227
+  passed, 1 skipped, 2 deselected in 1366.26s", exit 0 — S8's count on `ab48e3ec`, unchanged. THE PUSH WAS REJECTED: the
+  remote branch had moved to `36466642` — SESSION 8 (A174) IS STILL ALIVE and pushed six commits from 23:44Z to 00:02Z
+  (documents only: `git diff --stat 1807d003 36466642 -- src tests tools lodestar pyproject.toml` is empty): the
+  operator's answers to its six questions as CONTRACT rulings 19-28 (verbatim), a Desktop icon for the test build, and
+  plan10 (a "combined plan": MS Project's progress bar and more than one slide) LAUNCHED in its own container. Rulings
+  23 + 25-28 = no task ever left off, a label never loses a field, as many slides as needed, Excel lists too, the text
+  stops at a 5.0-pt label; 24 = "match how Microsoft project does it" (to be ESTABLISHED: its docs, which field, one bar
+  by the operator's eye); 21 = Chrome, not Edge; the port: the same on a quick restart. MERGED (no rebase, no force) as
+  `49dad5fc`. My two workflows DUPLICATE plan10 — the operator is asked which lead continues.
+- 00:50Z-01:00Z (before a CONTAINER RESTART; the disk survived): the regression set on the merge `49dad5fc`: "4227 passed, 1
+  skipped, 2 deselected in 1316.71s", exit 0 (`$R/run-49dad5fc.log`). BOTH WORKFLOWS COMPLETED before the restart — outputs on
+  disk: `$B/plan9/REVISION-D2a-L6.md` (34 KB), `$B/plan9/briefs/D2a-r2.md` (31 KB), `$B/plan9/RECHECK-1807d003.md` (19 KB),
+  `$B/planP/` (`P-PLAN.md` 52 KB, `REVISION-P.md`, `map-23.md`, `map-now.md`, `briefs/`); the agents' returns in the task
+  outputs `wbqgoxfx1.output` / `woudvbhk7.output` (the session's tasks folder). NOT YET READ BY THE LEAD.
+- ~01:05Z THE OPERATOR, asked which lead continues: **"A175, this one (Recommended)"** — the option read: "Tell A174 to
+  finish its running plan, push it and then stop. I stop my two copies and build from A174's plan." (My two copies had
+  already finished.) So: A174 finishes plan10, pushes, stops; A175 merges it and RECONCILES plan10 with its own two plans.
+- THE LEAD'S CONTEXT: 84.0 % at 01:08Z (wall 368,000). An automatic summary is near: this spine is the state.
+- **NEXT, in order (A175):** (1) push `49dad5fc` (the tested merge) — DONE 01:10Z (`36466642..49dad5fc`); this spine's own edits
+  ride in the next tested push. (2) when A174's plan10 lands on the branch: `git fetch origin`, merge (no rebase, no force),
+  read plan10's plan and REVISION, then my `REVISION-D2a-L6.md` / `RECHECK-1807d003.md` / `planP/REVISION-P.md`; reconcile
+  into ONE D2a brief and ONE pagination plan that obey rulings 19-28 (24: establish MS Project's progress-bar end — Stop is
+  the measured candidate; 25-27: whole labels, as many slides as needed, Excel lists too; 28: the text stops at a 5.0-pt
+  label). (3) build D2a on Opus at high effort (builder, verifier, fixer) in a worktree at the then-head; carry in (read
+  every changed source line; red on the old source, green on the new; rebuild the archive once; the regression set); push.
+  (4) the pagination stages, the same way. (5) after 2026-12-10 05:00Z (Fable): ruling 16, ZF-09, the slack numbers on the
+  real pair, stage E, stage F. Every NUMBERS / LAW 1 line waits for Fable. POLARIS stays frozen.
+- 01:10Z-01:20Z READ: the L6 workflow's returns — L6-fold: 11 accepted, 1 in part (L6A-11), 0 refuted, + its own gap L6A-F1
+  (no test on H checks a matched row's current_stop); the brief `D2a-r2.md` now also owns `web/onepager_actions.py`
+  (`_from_shapes` only) and `tests/reports/test_deck_fallback_schedule.py`; LEAD DECISIONS D-1 … D-5, defaults: name the lost
+  Stops in the deck-fallback sentence; refuse a percent in a form no export writes; the record carries PRIOR's Stops and those
+  of rows left off (amend CONTRACT G10/G26/G44); values rows 11 or 12 cells; D2b finds the window's left edge from t0. RECHECK:
+  70 lines — 54 hold, 6 changed, 7 false (one is L6's: a ONE-DAY task's finish maps to its 3-pt bar's LEFT edge, so "Stop ==
+  Finish → the whole bar" fails there), 3 not run. The P workflow's returns — P-revise: 32 findings, 27 accepted, 5 in part, 0
+  refuted (the agents read the CONTRACT after the merge, so rulings 19-28 are in it); DECK_FLOOR = FLOORS[0] (7.0, 5.0) by
+  ruling 28 (NUMBERS): 526 of the 648 population cases stay one page and byte-equal, 122 go to 2+ pages; order G1 {D2a, P0} →
+  G2 {D2b, D2t, D2c, Pa} → G3 {D2p, Px} → G4 {Pb} → G5 {D2e, Pe}; its lead decisions all default YES.
+- ~01:20Z THE OPERATOR ANSWERED (question box): A174 — **"Finish plan10 first"** (A174 finishes and pushes plan10, then stops;
+  the lead COMPARES the two plans before building); POLARIS²'s One-Pager — **"Give it extra slides too"** (inside 2.5.0: P's
+  default A is OVERRULED — the P plan must be revised for POLARIS²'s page); "(continued)" — "Yes, that's fine
+  (Recommended)"; 11 x 17 — "Later (Recommended)". NOTHING IS BUILT until plan10 is on the branch and compared.
