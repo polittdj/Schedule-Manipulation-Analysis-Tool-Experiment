@@ -66,13 +66,15 @@ from schedule_forensics.reports.onepager_links import (
 from schedule_forensics.reports.onepager_risks import OnePagerRisk, impact_label
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
-from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
 from schedule_forensics.web.onepager_common import (
+    PAGE_GENERATOR,
     cached_layout,
     dates_at_the_bar,
     link_key,
     snapshot,
+    timeline_source,
 )
+from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
 
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_compare import CompareLayout
@@ -834,6 +836,14 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
     blob = json.dumps(layout_json(lay)).replace("<", "\\u003c")
     pages = deck_pages_blob("op", deck_json(deck) if k > 1 else None)
     prov = f"<span class=prov-chip data-no-i18n>{_e(prov_text)}</span>"
+    # the exports' own source line, on the slide's host at every K (LAW 1; LODESTAR 2.5, stage
+    # Ps). Stage Ps writes the word and prints nothing: the attribute is what the print of stage
+    # G5 (Pj, ruling R-44) is to read and set beside the marking, and until that stage no
+    # printed sheet of this page says it. Its date is taken as the export actions take it:
+    # ``prepared`` whenever it is given — every route of both programs gives it, and gives the
+    # computer's date — and, with no ``prepared``, the date this was given as ``today`` (the
+    # data date, if that is what it was given)
+    source = timeline_source(view, today if prepared is None else prepared, PAGE_GENERATOR)
     tools = _shell_tools(export_title="Export the parsed list (swimlane · item · dates) to Excel")
     data_btn = (
         '<button type=button data-sf-data aria-pressed=false aria-label="Show the parsed rows">'
@@ -891,7 +901,7 @@ date unless you set one), and the legend along the bottom. Hover any bar or diam
 two of them to link them.</p>
 {controls}
 {links_form("/onepager/links", "op", linkable_items(st), link_msg, link_error, linkable_lanes(st))}
-<div id=opHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}"></div>
+<div id=opHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}" data-source="{_e(source)}"></div>
 <script id=opData type="application/json">{blob}</script>{pages}
 {links_list("/onepager/links", "op", st.onepager_links, deck_links(deck), deck_link_notes(deck), k)}
 {_data_table(view)}

@@ -1109,13 +1109,13 @@ TABLE: dict[str, str] = {
     "web.onepager_actions._no_timeline_slide": HELPER,
     "web.onepager_actions._no_compare_slide": HELPER,
     "web.onepager_actions._NO_ITEMS_IN_LIST": "plain: said of the Excel list beside a schedule",
-    "web.onepager_actions.compare_pptx": SLIDE_ROWS,
-    "web.onepager_actions.compare_pdf": SLIDE_ROWS,
     "web.onepager_actions.onepager_workbook": HELPER,
     "web.onepager_actions.compare_workbook": HELPER,
     "web.onepager_actions._NO_ITEMS": "excel: an Excel list's — a schedule's is _NO_TASKS",
     "web.onepager_actions._NO_ROWS": "excel: two Excel lists' — with a schedule, _NO_FILE_ROWS",
-    # web/onepager_common.py — Polaris²'s chrome
+    # web/onepager_common.py — Polaris²'s chrome, and the slides' source line (stage Ps: the
+    # "N rows" of the Compare source line moved here from compare_pptx / compare_pdf, word for word)
+    "web.onepager_common.compare_source": SLIDE_ROWS,
     "web.onepager_common.COMPARE_EXPLAINER": (
         "excel: Polaris²'s — lodestar_studio.compare_explainer gives a pair with a schedule its own"
     ),

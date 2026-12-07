@@ -85,7 +85,9 @@ from schedule_forensics.web.onepager import (
 )
 from schedule_forensics.web.onepager_common import (
     COMPARE_EXPLAINER,
+    PAGE_GENERATOR,
     cached_layout,
+    compare_source,
     dates_at_the_bar,
     ids_read,
     link_key,
@@ -950,6 +952,14 @@ def _onepager_compare_body(
     k = len(deck.pages)
     pages = deck_pages_blob("opc", compare_deck_json(deck) if k > 1 else None)
     prov = f"<span class=prov-chip data-no-i18n>{_e(prov_text)}</span>"
+    # the exports' own source line, on the slide's host at every K (LAW 1; LODESTAR 2.5, stage
+    # Ps). Stage Ps writes the word and prints nothing: the attribute is what the print of stage
+    # G5 (Pj, ruling R-44) is to read and set beside the marking, and until that stage no
+    # printed sheet of this page says it. Its date is taken as the export actions take it:
+    # ``prepared`` whenever it is given — every route of both programs gives it, and gives the
+    # computer's date — and, with no ``prepared``, the date this was given as ``today`` (the
+    # data date, if that is what it was given)
+    source = compare_source(cdoc, today if prepared is None else prepared, PAGE_GENERATOR)
     tools = _shell_tools(
         export_title="Export the compared rows (prior · current · delta in calendar days) to Excel"
     )
@@ -1016,7 +1026,7 @@ the red line at the data date (the computer's date unless you set one), and the 
 Hover any item for its dates; click two of them to link them.</p>
 {controls}
 {links_form("/onepager-compare/links", "opc", linkable_rows(st), link_msg, link_error, linkable_row_lanes(st))}
-<div id=opcHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}"></div>
+<div id=opcHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}" data-source="{_e(source)}"></div>
 <script id=opcData type="application/json">{blob}</script>{pages}
 {links_list("/onepager-compare/links", "opc", st.onepager_compare_links, deck_links(deck), deck_link_notes(deck), k)}
 {_data_table(cdoc)}

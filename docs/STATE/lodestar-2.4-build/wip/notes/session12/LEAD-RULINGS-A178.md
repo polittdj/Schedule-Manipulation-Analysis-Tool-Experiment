@@ -142,3 +142,31 @@ released-reader run) ACCEPTED.
 ## R-48 — ORDER: G4 push -> Ps (builder, v1 + <=2 fixes, v2 + <=2 fixes; Fable) -> carry Ps in (lead) -> G5 {Pj, D2e} at the Ps head
 (Fable, full chain) -> G6 {Pe} -> stage E (Fable: every NUMBERS / LAW 1 line G1-G6), ruling 16, ZF-09's final word, the slack numbers
 on the real pair -> stage F.
+## R-49 (Pj, second pass; the lead on Fable, 2026-12-07 23:20Z) — ATK2-Pj's amendments ACCEPTED as `G5/Pj-ADDENDUM.md` section F
+(F1 file name without a slash; F2 landscape asserted by `/MediaBox`; F3 pager K == headline K for the Timeline only; F4 sheets built
+off-screen and laid out; F6 the sentinel judged on the print-media DOM, poppler in a probe only; F7 the one-shot key as read at document
+start, removed at script start; F8 four LAW 1 tests: `data-no-i18n` strips under Spanish, an UNCLASSIFIED session, a K = 1 Compare, the
+line's ink on white in four themes; F9-F11; mutant cap 10). AUTHORITY for G5: rulings, then the addendum (its last section first), then
+the brief.
+## R-50 (D2e, second pass) — ATK2-D2e's amendments ACCEPTED as `G5/D2e-ADDENDUM.md` section E: `source` sits IMMEDIATELY BEFORE
+`pages` (LAST reds an ungranted pin) and stays in the boot block; `lodestar/server.py::_preview` GRANTED so a print mid-preview says
+the previewed slide's line; both print pins must FIRE the print and see the line under print media; R-43 wins over R-37 (H's 18 digest
+literals stay); T8 / T10 get teeth; the `source` fixtures leave items off the window and split the data date from the clock; mutant
+cap 12. RECORD for stage E: "121 rows" on a schedule pair's line, "1 items", the clock at the last state answer.
+## R-51 — `_COMMON-R4.txt` (R3 + THE A178 G5 BLOCK) is G5's common brief: H5 = the local Ps commit; the lessons of Ps; the lead and
+every agent on Fable 5.2 from 22:18Z (the operator switched the session; `get_session`: `model: claude-fable-5-2`).
+## R-52 (G5-CRITIC2's nine gaps, 23:26Z; the first critic's eleven: all closed) —
+1 (LAW 1, Pj): `data-no-i18n` on the strips AND the source line AND the pager's count; F8(a) answers `/api/translate` with a stub that
+answers every text, and asserts no request holds the line or the marking; mutant "strips only". The sheet's SLIDE is shielded exactly as
+the page's own `#opHost` is on screen (print what it carries; the sheet shows what the screen shows). 2 (D2e): MUST HOLD adds
+`tests/reports/test_onepager_painters.py`, `test_onepager_progress_oracle.py`, `tests/lodestar/test_lodestar_page_space_browser.py`,
+`test_lodestar_server.py`; "REBUILD NEEDED" names `server.py`; the 3.10 scratch-pyz probe calls `/api/preview`. 3 (D2e; Pe later):
+playwright stays behind the browser FIXTURE in every file the `test` / `floor` jobs run, and the launch call's text never enters
+`test_onepager_painters_render.py`, comments included (the browser census is a regex over file text; any tool skip there would fail the
+browser job). 4 (Pj): C9 is ONE new test, shipped face, default theme. 5 (lead): `planR/STAGE-E-G5.md` = the critic's list (13 NUMBERS +
+17 LAW 1); each G5 RETURN gives `file::test` per id or "RECORD". 6 (Pj): the pager uses the studio's glyphs (‹ ›); the RETURN records
+what the sheet line counts (the document's "110 items" on slides of 58 and 52). 7 (stage F list): `lodestar/README.md` :54, :105-106,
+`docs/USER-GUIDE.md` :354. 8 (join): the lead runs `test_onepager_painters_render.py` WHOLE here (LibreOffice and poppler present; CI
+holds neither leg). 9 (RECORD, outside G5, POLARIS frozen): `web/i18n.py` :1008 the Spanish marking lacks "No" (line 88 has it right).
+ALSO: the attack's amendment strings, verbatim, in `notes/ATK2-Pj-AMENDMENTS.md` (18) and `notes/ATK2-D2e-AMENDMENTS.md` (11) are
+ACCEPTED wherever they do not contradict R-49 / R-50; `notes/G5-CRITIC2-AMENDMENTS.md` (9) as ruled here.

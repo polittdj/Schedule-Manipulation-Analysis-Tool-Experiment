@@ -457,6 +457,25 @@ those fixed defects in earlier "closed" fixes:
   file no G4 stage owned. The builder stopped that part and asked; the lead deferred it to one ruling for both programs (R-39), and
   G5's critic found its owner (a pre-stage, R-42). A ruling written as "X is the same as Y" is a hypothesis until a probe prints both.
 
+### 2026-12-07 (c) — A line held at one K, one count or one route is open at the others; the lead's own addendum fell on seven points; a model switch keeps running agents (LODESTAR 2.5, stage Ps)
+
+- **What happened.** Stage Ps moved four copies of the slides' source line into one function and put the line on POLARIS²'s page. Six
+  independent verifies in a row found the PRODUCT right (up to 112 exports byte-identical to the old ones) and the TESTS short, each
+  time by a new mutant of the same family: the PDF route with a date window set; a deck of two slides or more under a window; one
+  item; a private copy in the frozen words; a same-named local function; and last, the plain default state with no window at all.
+- **Lesson 1.** A test of a line, a count or a word holds it at K = 1 AND K >= 2, with a window that leaves items off AND without
+  one, at ONE item, through the route the program really takes — and holds the IDENTITY of the shared function at each site, so a
+  private copy in the right words is still seen. Write that matrix first; six fix rounds wrote it one cell at a time.
+- **Lesson 2.** A stand-in that accepts any argument proves nothing about the argument: keep one unpatched control per stand-in.
+- **Lesson 3 (QC-3 on the lead).** The lead's two G5 addenda — written from its own rulings — fell on seven points under attack on
+  the real head: a state key placed where an ungranted pin forbids it; a test file name the server's cleaner cuts at the slash; a
+  headline count one of the two pages does not have; a "search the PDF bytes" check that can never fail (the text is font-encoded);
+  a print pin that never fires the print; a preview that prints a slide under the committed state's line; a translation pass that
+  would have sent the sheet's source line to the model. An instruction is a plan: attack it before it is built from.
+- **Lesson 4.** A comment about what a later stage will do is false at this head unless it names the stage and says "will".
+- **Lesson 5.** Switching the session's model mid-run left both running workflows untouched (their agents name their model).
+- **How to apply.** `_COMMON-R4.txt`'s G5 block carries lessons 1, 2 and 4 to every builder, verifier and fixer.
+
 ### 2026-12-07 — Two container restarts lost nothing that was on disk; "stopped" is not "lost"; a mutant's threshold is caught only by a real gap smaller than it (LODESTAR 2.5, G3)
 
 * **A restart stops every agent, not their work.** The container restarted at ~07:42Z and again at ~08:10Z; both times

@@ -5,6 +5,11 @@ and action code is typed against — Polaris²'s :class:`~schedule_forensics.web
 and LODESTAR's own small state both satisfy it structurally, so the page modules never import the
 engine-laden session — and the Compare page's three-part explainer, which ``chrome._EXPLAINERS``
 reads for the nav and the page reads for its "How to read this" block (one text, never two).
+
+It is also the ONE home of the slides' SOURCE LINE (LODESTAR 2.5, stage Ps):
+:func:`timeline_source` and :func:`compare_source` write the sentence every exported slide and PDF
+page carries (the Excel and Word exports carry no such line), so a page or a printed sheet that
+must carry it too (LAW 1) says the slides' own words, not a copy.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ from schedule_forensics.reports.onepager import OnePagerDoc
 from schedule_forensics.reports.onepager_links import Link
 
 if TYPE_CHECKING:
+    from schedule_forensics.reports.onepager_compare import CompareDoc
     from schedule_forensics.reports.onepager_risks import RiskDoc
 
 #: The Compare page's title (the rail entry, the kicker and the explainer key).
@@ -67,6 +73,50 @@ COMPARE_EXPLAINER: tuple[str, str, str] = (
     "new and removed rows are real scope changes — with Unique IDs a rename no longer hides as "
     "one of each — before the slide goes to the review board.",
 )
+
+
+#: The program Polaris²'s two One-Pager PAGES (``web/onepager.py``, ``web/onepager_compare.py``)
+#: are served by: the ``generator`` its export routes hand the actions (``web/app.py``), so the
+#: source line a page carries is the one its exports carry — ``tests/web/test_onepager_source.py``
+#: holds the page's word to the string the route hands the renderer. LODESTAR serves neither
+#: page: its EXPORT routes hand the actions its own name (``web/lodestar_shell.py``'s ``NAME``).
+#: Its studio's source word is no part of stage Ps — stage D2e builds it (ruling R-43).
+PAGE_GENERATOR = "POLARIS²"
+
+
+def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str) -> str:
+    """The Timeline's SOURCE LINE: the file's name, how many items the slide's document holds,
+    the day the slide was made and the program that made it. Every exported slide and PDF page
+    carries it, and (LAW 1) so does Polaris²'s page, as the ``data-source`` of the slide's host
+    (``#opHost``; the Compare's line on ``#opcHost``). LODESTAR's studio's word and the printed
+    sheets of both programs are no part of stage Ps: stage G5 builds them from this line
+    (rulings R-43 and R-44).
+
+    ``doc`` is the document the slides are drawn from — the session's list scoped to its date
+    window (:func:`~schedule_forensics.web.onepager.onepager_view`), so the count is that
+    DOCUMENT's: the items the window keeps, not the whole list's, and not one slide's — every
+    slide of a deck says the same count. ``made`` is the date the line says, by the export
+    actions' rule: ``prepared`` whenever it is given — every route of both programs gives it,
+    and gives the computer's date, so a line made through a route says when the file was
+    written (the data date is drawn on the slide) — and, with no ``prepared``, the date the
+    caller was given as ``today`` (the data date, if that is what it was given). ``generator``
+    is the program's name. FILE NAMES and counts only — nothing of a task; the caller escapes
+    it for its own sink."""
+    return (
+        f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
+        f"by {generator}"
+    )
+
+
+def compare_source(doc: CompareDoc, made: dt.date, generator: str) -> str:
+    """The Compare's SOURCE LINE, as :func:`timeline_source`: both files' names, how many
+    compared rows the slide's comparison holds (the comparison scoped to its date window,
+    :func:`~schedule_forensics.web.onepager_compare.onepager_compare_view`), the unit of every
+    move, the day the slide was made and the program that made it."""
+    return (
+        f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
+        f"moves in calendar days · generated {made.isoformat()} by {generator}"
+    )
 
 
 def ids_read(doc: OnePagerDoc | None) -> bool:

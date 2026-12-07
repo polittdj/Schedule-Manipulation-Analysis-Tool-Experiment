@@ -103,7 +103,11 @@ from schedule_forensics.web.onepager import (
     onepager_view,
     risks_view,
 )
-from schedule_forensics.web.onepager_common import OnePagerSession
+from schedule_forensics.web.onepager_common import (
+    OnePagerSession,
+    compare_source,
+    timeline_source,
+)
 from schedule_forensics.web.onepager_compare import (
     change_log_doc,
     compare_link_idents,
@@ -1096,10 +1100,7 @@ def onepager_pptx(
     doc, _omitted = onepager_view(st)
     if deck is None or doc is None:
         return _no_timeline_slide(st.onepager)
-    source = (
-        f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
-        f"by {generator}"
-    )
+    source = timeline_source(doc, made, generator)
     recorded = _record(st, "timeline", generator)
     if isinstance(recorded, str):
         return recorded
@@ -1133,10 +1134,7 @@ def onepager_pdf(
     doc, _omitted = onepager_view(st)
     if deck is None or doc is None:
         return _no_timeline_slide(st.onepager)
-    source = (
-        f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
-        f"by {generator}"
-    )
+    source = timeline_source(doc, made, generator)
     recorded = _record(st, "timeline", generator)
     if isinstance(recorded, str):
         return recorded
@@ -1164,10 +1162,7 @@ def compare_pptx(
     doc, _omitted = onepager_compare_view(st)
     if deck is None or doc is None:
         return _no_compare_slide(st)
-    source = (
-        f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
-        f"moves in calendar days · generated {made.isoformat()} by {generator}"
-    )
+    source = compare_source(doc, made, generator)
     recorded = _record(st, "compare", generator)
     if isinstance(recorded, str):
         return recorded
@@ -1201,10 +1196,7 @@ def compare_pdf(
     doc, _omitted = onepager_compare_view(st)
     if deck is None or doc is None:
         return _no_compare_slide(st)
-    source = (
-        f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
-        f"moves in calendar days · generated {made.isoformat()} by {generator}"
-    )
+    source = compare_source(doc, made, generator)
     recorded = _record(st, "compare", generator)
     if isinstance(recorded, str):
         return recorded

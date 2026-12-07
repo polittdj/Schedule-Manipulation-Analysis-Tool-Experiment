@@ -1,3 +1,27 @@
+# STATE AT 2026-12-07 23:35Z (6:35 PM ET) — THIS BLOCK WINS over everything below it (the text below was written after G4)
+
+- Branch `claude/nice-fermi-vwsjau`, draft PR #738. G4 = 584fba9b (CI all green). ON TOP: the Ps commit (G5a, R-42: one home for the
+  slides' source line; POLARIS²'s pages carry it as `data-source`) — pushed WITHOUT a local whole-suite run (targeted "1117 passed",
+  six independent verifies, exports byte-identical). READ CI ON THE BRANCH HEAD FIRST.
+- The lead and every agent run on Fable 5.2 (the operator switched the session at 22:18Z and reset the weekly limits; next reset
+  Thursday 2026-12-10 05:00Z).
+- NEXT, in order: (1) Ps's last TEETH defect — apply `session12/scratch-PsX2-fix.patch` to `tests/web/test_onepager_source.py` if it is
+  not yet in (check `git log`), re-prove red/green, commit test-only. (2) G5 = {Pj, D2e}: worktrees at the head, `Workflow` with
+  `session12/briefs/g5-build-verify.js` and `args {H5: <head sha>}` (builder → v1 + ≤2 fixes → v2 + ≤2 fixes, all Fable/high). The
+  build instructions are: `_COMMON-R4.txt`, LEAD-RULINGS-A178 R-42 … R-52, `G5/<id>.md` (a DRAFT) + `G5/<id>-ADDENDUM.md` (wins over
+  the brief; its LAST section wins inside it), `notes/ATK2-<id>-AMENDMENTS.md`, `STAGE-E-G5.md`. (3) the G5 join: read every changed
+  line; `test_onepager_painters_render.py` WHOLE here; Pj's page-space files against D2e's `page_space_painters.py`; archive once,
+  wheel + 9 installers (SF_MPXJ_REF); the gate; THE WHOLE SUITE in 3 chunks; push. (4) G6 {Pe}; stage E; ruling 16; ZF-09; slack
+  numbers; stage F (its list now also: `lodestar/README.md` :54, :105-106, `docs/USER-GUIDE.md` :354; the comments in
+  `web/onepager.py` / `onepager_compare.py` that say "until that stage no printed sheet … says it"; H's "1 items" / "1 rows").
+- A NEW SESSION starts on a new machine: the scratch folder `$B` is gone. Re-make it from `session12/` (briefs/, notes/, the rulings),
+  set B to the new scratchpad path in `_COMMON-R4.txt` and the workflow script, `pip install -e '.[dev,browser]'`, `uv python install 3.10`.
+- RECORDS for the operator (not yet asked): R-35, R-40 (swap time 1.975 s → 4.722 s), R-44's cost (notes, link list and table no
+  longer print from POLARIS²), the new words (STAGE-E-G5.md, W1-W6), `web/i18n.py` :1008 (the Spanish marking lacks "No"; POLARIS
+  frozen), a schedule pair's line says "121 rows".
+
+---
+
 Session A179 — LODESTAR 2.5.0, lead and merge coordinator, after session A178. Continue draft PR #738 on branch
 claude/nice-fermi-vwsjau (merge commits only: never rebase, never force, never a new branch). A178 built, verified and pushed G4
 {Pb (LODESTAR's studio on the deck: pager, keys, full screen, every page printed on its own marked sheet, /api/state pages /
