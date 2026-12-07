@@ -1023,7 +1023,48 @@ _TEXT_SWEEP = r"""() => {
 #: example pair's inside date, set in the dark ink its bar needs, read 1.08 / 1.05 / 1.01:1 to it
 #: in the Dark, High contrast and Console views (measured) — the old sweep passed only because no
 #: example slide set a text inside a bar before the dates did.
+#: MOVED BY NAME (LODESTAR 2.5, D2p — :data:`_SVG_SWEEP_BEFORE_2_5` is the sweep it replaces): every
+#: ``<tspan>`` is judged by ITS OWN fill as well (a Compare row's driving-slack run, a delta), on
+#: the ground its ``<text>`` stands on; and a text inside a bar is read against the BAR (named
+#: as the bar: never a finished-part copy) AND against each ``.lss-done-span`` of its item — the
+#: bar's FINISHED part, a tone of its own under the same text — the lower ratio counting. The old
+#: sweep read only ``<text>`` fills and only the item's FIRST shape, so a run in the ground's ink
+#: and a span in the inside ink both passed it (measured: ``[]`` on both plants,
+#: ``test_mutation_a_run_or_a_span_the_old_sweep_could_not_see_is_named``).
 _SVG_SWEEP = r"""() => {
+ const parse = c => { const m = (c||'').match(/[\d.]+/g); if (!m) return null;
+   return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]; };
+ const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v/12.92
+   : Math.pow((v+0.055)/1.055, 2.4); }; return .2126*f(c[0]) + .7152*f(c[1]) + .0722*f(c[2]); };
+ const over = (top, bot) => { const a = top[3];
+   return [top[0]*a + bot[0]*(1-a), top[1]*a + bot[1]*(1-a), top[2]*a + bot[2]*(1-a), 1]; };
+ const ratio = (fg0, g) => { const fg = over(fg0, g), L1 = lum(fg), L2 = lum(g);
+   return (Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05); };
+ const fill = e => parse(getComputedStyle(e).fill);
+ const svg = document.querySelector('#lsSlide svg'); if (!svg) return ['no slide'];
+ const bg = parse(getComputedStyle(svg.querySelector('rect')).fill), out = [];
+ let n = 0;
+ svg.querySelectorAll('text, tspan').forEach(t => {
+   if (!t.textContent.trim() || !t.getClientRects().length) return;
+   if (t.closest('.lss-rings,.lss-drag,[aria-hidden=true]')) return;
+   const cs = getComputedStyle(t), fg0 = parse(cs.fill); if (!fg0) return; n++;
+   const sw = parseFloat(cs.strokeWidth) || 0, text = t.closest('text');
+   const item = text.classList.contains('is-in') ? text.parentNode : null;
+   const bar = item && item.querySelector('.lss-glyph:not(.lss-done-span):not(.lss-done-mark)');
+   const grounds = bar ? [bar, ...item.querySelectorAll('.lss-done-span')].map(fill)
+     .filter(Boolean) : [];
+   const halo = sw > 0 && cs.stroke !== 'none' ? parse(cs.stroke) : null;
+   if (!grounds.length) grounds.push(halo || bg);
+   const r = Math.min(...grounds.map(g => ratio(fg0, g)));
+   if (r < 4.5) out.push((t.getAttribute('class') || t.tagName) + ' ' + r.toFixed(2)
+     + ' ' + JSON.stringify(t.textContent.trim().slice(0, 30)));
+ });
+ return n ? out : ['no slide text']; }"""
+
+#: The slide sweep as it stood before LODESTAR 2.5 (HEAD 52435142), kept VERBATIM only as the
+#: control of ``test_mutation_a_run_or_a_span_the_old_sweep_could_not_see_is_named``: it must
+#: pass the plants that :data:`_SVG_SWEEP` names.
+_SVG_SWEEP_BEFORE_2_5 = r"""() => {
  const parse = c => { const m = (c||'').match(/[\d.]+/g); if (!m) return null;
    return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]; };
  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v/12.92
@@ -1156,6 +1197,44 @@ def test_mutation_a_text_inside_a_bar_in_the_lower_ink_is_named(
         s.page.add_style_tag(content=f".lss-label.is-in,.lss-date.is-in{{fill:{ink}}}")
         failures = _sweep(s.page, view, slide=True)
     assert any("lss-finish-date is-in" in f and '"6/20/27"' in f for f in failures), failures
+
+
+#: P6's two plants on the example pair's slide: a driving-slack run in the slide GROUND's ink after
+#: an outside label (a ``<tspan>``: the old sweep read ``<text>`` fills only), and a finished-part
+#: copy of a bar right AFTER it, filled in the ink of the text set inside that bar (the old sweep
+#: read the item's FIRST shape only). Returns the two texts the plants sit under.
+_PLANTS = r"""() => {
+  const svg = document.querySelector('#lsSlide svg'), NS = 'http://www.w3.org/2000/svg';
+  const out = [...svg.querySelectorAll('text.lss-label')].find(e => !e.classList.contains('is-in'));
+  const run = document.createElementNS(NS, 'tspan');
+  run.textContent = ' DS 9.99 d'; run.setAttribute('class', 'lss-slack');
+  run.setAttribute('style', 'fill:' + getComputedStyle(svg.querySelector('rect')).fill);
+  out.appendChild(run);
+  const ins = svg.querySelector('text.is-in'), bar = ins.parentNode.querySelector('.lss-glyph');
+  const span = bar.cloneNode();
+  span.setAttribute('fill', getComputedStyle(ins).fill);
+  span.setAttribute('class', 'lss-glyph lss-done-span');
+  bar.after(span);
+  return [out.textContent, ins.textContent];
+}"""
+
+
+def test_mutation_a_run_or_a_span_the_old_sweep_could_not_see_is_named(browser: Any) -> None:
+    """MUTATION (LODESTAR 2.5, D2p): the two inks the 2.4 sweep could not see, planted on the
+    example pair's slide — a slack run in the ground's own ink, and a finished part in the ink of
+    the text inside its bar. :data:`_SVG_SWEEP` names BOTH by class and text; the sweep it
+    replaced (:data:`_SVG_SWEEP_BEFORE_2_5`) passes the very same slide."""
+    with _studio(browser, view="dark") as s:
+        _load_example(s.page, s.base, "/onepager-compare")
+        assert s.page.evaluate(_SVG_SWEEP) == [], "the example slide fails before any plant"
+        outside, inside = s.page.evaluate(_PLANTS)
+        found = s.page.evaluate(_SVG_SWEEP)
+        old = s.page.evaluate(_SVG_SWEEP_BEFORE_2_5)
+    assert outside.endswith(" DS 9.99 d") and inside
+    assert any(f.startswith("lss-slack 1.0") and '"DS 9.99 d"' in f for f in found), found
+    assert any("is-in 1.0" in f and json.dumps(inside.strip()[:30]) in f for f in found), found
+    assert len(found) == 2, found
+    assert old == [], old
 
 
 # ── the CHANGE SUMMARY strip, the tags and the deltas fit their boxes (ADR-0544) ──────────────

@@ -1,7 +1,7 @@
 Session A178 — LODESTAR 2.5.0, lead and merge coordinator, after session A177. Continue draft PR #738 on branch
 claude/nice-fermi-vwsjau (merge commits only: never rebase, never force, never a new branch). A177 built, joined and pushed
-G2 {Pa, D2b, D2c} on top of A176's G1 — and found that G1's push (e3c2e81) had been RED on CI (four repo-wide guards its
-regression subset never ran); G2's push fixes them. If A177 went on past G2, the LAST lines of
+G2 {Pa, D2b, D2c} (52435142: all CI green) and G3 {Px, D2p} on top of A176's G1 — and found that G1's push (e3c2e81) had
+been RED on CI (four repo-wide guards its regression subset never ran); G2's push fixed them. NEXT: G4 = {Pb, Pq}. If A177 went on past G2, the LAST lines of
 docs/STATE/lodestar-2.4-build/wip/notes/session11/S11-lead.md say where it stopped: start there.
 
 SAVE FABLE until the reset (2026-12-10 05:00Z): agents on Opus at high effort through the Workflow tool (builder,
@@ -12,7 +12,7 @@ LAW 1 line waits for a Fable check (stage E). POLARIS PRs stay FROZEN (this LODE
 Start: (1) the session-token-guardian meter and get_session — say which model the lead runs on; (2) git fetch origin; check
 out the branch; READ CI's OWN RESULT on the branch head (gh api .../commits/<head>/check-runs) before anything else;
 (3) pip install -e '.[dev,browser]' and uv python install 3.10; (4) read session11/S11-lead.md WHOLE, then
-session11/LEAD-RULINGS-A177.md WHOLE (R-1 … R-20; with session10/LEAD-RULINGS-A176.md they OVERRIDE every brief), then
+session11/LEAD-RULINGS-A177.md WHOLE (R-1 … R-26; with session10/LEAD-RULINGS-A176.md they OVERRIDE every brief), then
 session9/planR/PLAN-R.md (the ONE plan: G3 = {Px, D2p}, G4 = {Pb, Pq}, G5 = {Pj, D2e}, G6 = {Pe}). Set B to YOUR scratchpad's
 build/ and copy session9/planR, planP and session11/briefs into it. The tree, ls-remote and the API are the truth; every
 document is testimony.
@@ -24,11 +24,12 @@ web/onepager_compare.py onepager_compare_deck) — no page, route or export serv
 `done_part` (tests/guards) is NUMBERS for stage E. The installers embed v1.0.313 with changed code: the version bump is the
 close-out's (stage F).
 
-Then: (A) G3 — the drafts session11/briefs/G3/Px.md and D2p.md: ATTACK them at the G2 head first (Q-Px1 "keep 'past what
-one slide holds' for released crowded decks" — the draft's default keeps it, LEAD RULING NEEDED; D2p's CLAIM that POLARIS²'s
-One-Pager loads only Excel lists that never carry a percent — EXECUTE it before the POLARIS² painter part is built or dropped;
-A177's G3 note: browser painters must paint the slack run INSIDE the label <text>), then build, verify twice where it makes
-numbers, carry in. Then G4, G5, G6. (B) After the reset: ruling 16, ZF-09, the slack numbers on the real pair, stage E,
+Then: (A) G4 = {Pb (the LODESTAR studio on the deck: pager, keys, full screen, print every page, /api/state pages), Pq
+(POLARIS²'s page model: K pages, the left-off block gone)} — WRITE their briefs from PLAN-R's G4 rows at the G3 head, ATTACK the
+briefs first (as A177 did for G3: ATK per brief + a completeness critic), rule, build, verify twice where a number is made,
+carry in. Then G5 {Pj, D2e}, G6 {Pe}. G3's records for later: R-21 (Q-Px1 drop for schedule decks only), R-22 (POLARIS²'s
+painter half dropped: unreachable today), from G3 on POLARIS²'s EXPORTS write K slides while its PAGE lists left-off rows
+until Pq. (B) After the reset: ruling 16, ZF-09, the slack numbers on the real pair, stage E,
 stage F.
 
 CARRY-IN, every group: every changed source line read by the lead; red on the old source, green on the new; the archive

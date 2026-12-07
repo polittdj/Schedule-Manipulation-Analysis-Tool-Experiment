@@ -435,6 +435,25 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-07 — Two container restarts lost nothing that was on disk; "stopped" is not "lost"; a mutant's threshold is caught only by a real gap smaller than it (LODESTAR 2.5, G3)
+
+* **A restart stops every agent, not their work.** The container restarted at ~07:42Z and again at ~08:10Z; both times
+  `/tmp` (the scratchpad, the worktrees, the notes) survived, and the agents' notes, written AS THEY WENT, showed both
+  interrupted fixers had already finished: their tests built, red by name under each mutant, green on the build. Relaunching
+  the "stopped" chain from its run id would have re-run a finished fixer on a file it had already changed (a duplicate test
+  at best). **Rule:** after a restart read the journal AND the on-disk notes first; relaunch only the steps no note records
+  as done, with prompts that say what the predecessor finished.
+* **A verify that finds only test gaps is closed by the fixer's red-by-name proof plus the lead's re-run** — but each round
+  found a smaller gap. The done mark ("only where the part stops short of the bar's end", `px < x1`) survived a mutant
+  that tolerated half a point, then one that tolerated a tenth, because the tests' "nearly done" bars were 0.18 pt short.
+  A threshold mutant is caught only by a REAL case whose gap is smaller than the threshold (a 31-year bar done to the day
+  before is 0.073 pt short); below the smallest gap a schedule can produce the mutant is equivalent in practice — say so.
+* **The lead's carry-in found one more red the builders' gates passed:** `ruff check .` (B905, `zip()` without `strict=`)
+  on a line a fixer added after its own gate ran. The gate is a property of the final tree, not of each agent's step.
+* **A stage boundary drawn by a plan can hide a file.** `tests/reports/test_onepager_painters_render.py` pinned the
+  one-slide-with-rows-left-off export in eight tests that neither PLAN-R's Px row nor the draft named; the builder found it
+  red, asked for it by name (OWNS-CHANGE), and the lead re-ran it before granting it (R-26).
+
 ### 2026-12-06 — A regression SUBSET is a claim about where the breakage can be; a worktree imports the checkout's package; an oracle older than the feature is the first suspect, and a fixer cannot fix what it does not own (LODESTAR 2.5, G1 / G2)
 
 * **The G1 push went red on four tests no one ran.** Session A176's carry-in ran the named regression subset

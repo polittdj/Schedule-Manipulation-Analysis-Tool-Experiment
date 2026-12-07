@@ -167,3 +167,6 @@ LibreOffice lines; pins moved; Q-Px1 as built; each AFTER-G2 premise as printed;
     writer's deck: your run. 11. planP's `$B/scratch/P-plan/x/L1.xml` / `L2.xml`: GONE (committed goldens, probes only).
 12. PLAN-R 1.1's witness values: SUPERSEDED (A177).
 UNVERIFIED: each fixture's K (AFTER-G2); `deck_json` after an alt-text restore; Pa's K-slides words; D2c's legend shape name.
+
+
+## LEAD AMENDMENTS (A177, 2026-12-07) — LEAD-RULINGS-A177.md R-21 to R-25 WIN over every line above. Head = 52435142 (G2 pushed); worktree $B/wt/Px.

@@ -15,8 +15,9 @@ words (so a line an exporter dropped, or drew a row away, is named); every other
 page is the exporter's own furniture — the two marking strips, the source line, the read-me —
 and nothing else; and the oracle judges the measured boxes, furniture included: no fault.
 
-Rows left off a slide are read back the same two ways: poppler reads them off the PDF's page
-after the slide, LibreOffice off the deck's notes page.
+Rows the ONE slide of 2.4 left off are read back the same two ways on the deck that replaces it
+(LODESTAR 2.5, ruling 28 — nothing is left off for space on any export; A177's R-26): poppler and
+LibreOffice each read K pages, none a left-off page or note, and each such row on a later page.
 
 Poppler and LibreOffice are instruments this module cannot do without: when one is absent the
 test SKIPS and names it (the convention of ``test_pdf_export.py`` and
@@ -27,7 +28,10 @@ in memory and watches the same measurement name the break.
 from __future__ import annotations
 
 import datetime as dt
+import json
+import subprocess
 import xml.etree.ElementTree as ET
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from functools import cache
@@ -36,6 +40,8 @@ from typing import Any
 
 import pytest
 
+from reports import deck_oracle as deck_judge
+from reports import deck_population as dpop
 from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
@@ -122,6 +128,51 @@ def _report(
     return [*painted.problems, *_furniture_problems(furniture, lay), *(str(f) for f in judged)]
 
 
+# ── the deck the exports write (LODESTAR 2.5, A177's R-26) ────────────────────────────────────
+
+
+def _deck(kind: str, index: int) -> Any:
+    """The deck the export action lays out for :func:`_built`'s session: the six export actions
+    write EVERY page of it (ruling 28 — nothing is left off for space on any export)."""
+    st, _lay, _expect = _built(kind, index)
+    seam = page_compare.onepager_compare_deck if kind == "compare" else page_timeline.onepager_deck
+    deck = seam(st, _case(kind, index).today)
+    assert deck is not None
+    return deck
+
+
+def _pages_judged(kind: str, index: int) -> list[tuple[Any, oracle.Expect]]:
+    """``(page, its Expect)`` per page of the deck. ONE page is the old slide (asserted), judged as
+    before with the whole list's Expect; on K >= 2 each page's Expect is the deck oracle's
+    (``deck_oracle._page_expect``: the CASE's rows drawn on that page, each continued swimlane
+    spelled as the page draws it)."""
+    st, lay, expect = _built(kind, index)
+    deck = _deck(kind, index)
+    as_json = oc.compare_layout_json if kind == "compare" else op.layout_json
+    if len(deck.pages) == 1:
+        assert as_json(deck.pages[0]) == as_json(lay)
+        return [(lay, expect)]
+    case = _case(kind, index)
+    whole = (oc.compare_deck_json if kind == "compare" else op.deck_json)(deck)
+    dc = dpop.DeckCase(case.ident, kind, "population", case=case)
+    judged = deck_judge._Deck(json.loads(json.dumps(whole)), dpop.deck_expect(dc, st, lay))
+    return [(page, deck_judge._page_expect(judged, k)) for k, page in enumerate(deck.pages)]
+
+
+def _poppler_pages(exe: str, path: Path) -> int:
+    """How many pages poppler reads in ``path`` (``pdftotext`` ends each with a form feed)."""
+    done = subprocess.run([exe, str(path), "-"], capture_output=True, check=True, timeout=120)
+    return done.stdout.count(b"\f")
+
+
+def _labels_read(page: Any, painted: painters.Painted) -> Counter[str]:
+    """The names of the items of ``page`` whose label the instrument READ (a line of it found
+    where the page's model sets it), each once."""
+    owners = {(b.role, b.n): b.owner for b in oracle.scene(page).texts}
+    found = {owners[key] for key in painted.placed if key[0] == "label"}
+    return Counter(p.name for i, p in enumerate(page.items) if f"item:{i}" in found)
+
+
 # ── the PDF, read by poppler ──────────────────────────────────────────────────────────────────
 
 
@@ -130,18 +181,29 @@ def _report(
 def test_the_pdf_as_poppler_reads_it_keeps_the_page(
     tmp_path: Path, kind: str, subject: str
 ) -> None:
+    """Each page of the PDF as poppler reads it keeps the page. RE-PINNED by A177's R-26 (ruling
+    28 — nothing is left off for space on any export): the export is the DECK, one page per
+    slide, so poppler reads K pages (printed), each judged against ITS page of the deck, and
+    every item of the list is read ONCE across them — the dense lists are K >= 2 now."""
     exe = painters.tool("pdftotext")
     index = _subject(kind, subject)
-    _st, lay, expect = _built(kind, index)
+    _st, _lay, expect = _built(kind, index)
     path = tmp_path / "slide.pdf"
     path.write_bytes(_export(kind, index, "pdf"))
-    words = painters.pdf_words(exe, path)
-    painted, furniture = _read(lay, words, painters.HELVETICA)
-    assert len(painted.placed) == len(oracle.text_boxes(lay)) >= 20
-    assert _report(painted, furniture, lay, expect) == []
-    # the words were found WHERE the layout puts them — on its baselines, at its sizes (the
-    # title and the subtitle at the exports' own scale) — not merely somewhere on the page
-    assert painters.misplaced(painted, lay, drop=painters.PDF_DROP, em=0.004) == []
+    judged = _pages_judged(kind, index)
+    print(kind, subject, "K", len(judged), "poppler pages", _poppler_pages(exe, path))
+    assert _poppler_pages(exe, path) == len(judged)
+    read: Counter[str] = Counter()
+    for k, (page, page_expect) in enumerate(judged, start=1):
+        words = painters.pdf_words(exe, path, k)
+        painted, furniture = _read(page, words, painters.HELVETICA)
+        assert len(painted.placed) == len(oracle.text_boxes(page)) >= 20, k
+        assert _report(painted, furniture, page, page_expect) == [], k
+        # the words were found WHERE the layout puts them — on its baselines, at its sizes (the
+        # title and the subtitle at the exports' own scale) — not merely somewhere on the page
+        assert painters.misplaced(painted, page, drop=painters.PDF_DROP, em=0.004) == [], k
+        read += _labels_read(page, painted)
+    assert read == Counter(name for _lane, name in expect.items)
 
 
 def test_mutation_a_pdf_title_set_as_one_run_is_named_by_what_poppler_reads(
@@ -214,12 +276,34 @@ def _deck_words(tmp_path: Path, data: bytes) -> list[painters.Word]:
 def test_the_deck_as_libreoffice_renders_it_keeps_the_page(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, subject: str
 ) -> None:
+    """Each slide of the deck as LibreOffice renders it keeps the page. RE-PINNED by A177's R-26
+    (ruling 28): the deck is K slides, so the render is K pages (printed), each judged against
+    ITS page of the deck, and every item of the list is read ONCE across them."""
     index = _subject(kind, subject)
-    _st, lay, expect = _built(kind, index)
-    words = _deck_words(tmp_path, _export(kind, index, "pptx"))
-    painted, furniture = _read(lay, words, painters.CARLITO)
-    assert len(painted.placed) == len(oracle.text_boxes(lay)) >= 20
-    assert painted.problems == []
+    _st, _lay, expect = _built(kind, index)
+    first = _deck_words(tmp_path, _export(kind, index, "pptx"))
+    rendered = tmp_path / "lo" / "slide.pdf"  # where ``_deck_words`` had LibreOffice write it
+    exe = painters.tool("pdftotext")
+    judged = _pages_judged(kind, index)
+    print(kind, subject, "K", len(judged), "LibreOffice pages", _poppler_pages(exe, rendered))
+    assert _poppler_pages(exe, rendered) == len(judged)
+    read: Counter[str] = Counter()
+    # ``DATE_TOL`` is LibreOffice's drift (LO_DATE_TOL, LODESTAR 2.4) for the judgement below
+    monkeypatch.setattr(oracle, "DATE_TOL", LO_DATE_TOL)
+    for k, (lay, page_expect) in enumerate(judged, start=1):
+        words = first if k == 1 else painters.pdf_words(exe, rendered, k)
+        painted, furniture = _read(lay, words, painters.CARLITO)
+        assert len(painted.placed) == len(oracle.text_boxes(lay)) >= 20, k
+        assert painted.problems == [], k
+        read += _labels_read(lay, painted)
+        _the_render_keeps_the_page(painted, furniture, lay, page_expect)
+    assert read == Counter(name for _lane, name in expect.items)
+
+
+def _the_render_keeps_the_page(
+    painted: painters.Painted, furniture: list[oracle.Box], lay: Any, expect: oracle.Expect
+) -> None:
+    """One page of the LibreOffice render, judged as this module always judged its one slide."""
     # every line is where the deck's box put it: LibreOffice sets Carlito a constant 0.048 em
     # under the layout's rule in ANY box (``painters.CARLITO_DROP`` — measured), and every
     # title, subtitle, swimlane-name, label, tag, caption and legend line is that far under
@@ -231,8 +315,8 @@ def test_the_deck_as_libreoffice_renders_it_keeps_the_page(
     # the data-date caption over a legend symbol, a 4-pt label over the next row's connector;
     # whether PowerPoint has them hangs on where IT sets Calibri: UNVERIFIED, said in ADR-0545.)
     level, floor = painters.lifted(painted, furniture, painters.CARLITO_DROP)
-    # ... a date run's place held to LibreOffice's own measured drift (LO_DATE_TOL, LODESTAR 2.4)
-    monkeypatch.setattr(oracle, "DATE_TOL", LO_DATE_TOL)
+    # ... a date run's place held to LibreOffice's own measured drift (LO_DATE_TOL, LODESTAR 2.4:
+    # set by the caller)
     assert _report(level, floor, lay, expect) == []
 
 
@@ -476,6 +560,22 @@ def test_mutation_a_source_line_in_its_old_box_is_found_on_the_read_me(
 
 
 # ── rows left off, read back by both instruments ──────────────────────────────────────────────
+# RE-PINNED by A177's R-26 (ruling 28 — nothing is left off for space on any export): the lists
+# whose ONE slide left rows off (:data:`LEFT_OFF`, the old seam's ``left_off``) export a DECK —
+# no "Rows left off the slide" page, no left-off notes, and every row the old slide left off is
+# read on the page of the deck that draws it, by its label, through the same two instruments —
+# some of them on a LATER page. (R-26's "each on a later page" FELL on compare-068: the old slide
+# left off three REMOVED rows the deck draws on page 1 — it cuts in order, the old slide dropped
+# removed rows first.)
+
+
+def _left_by_the_old_slide(kind: str, index: int) -> Counter[str]:
+    """The names of the rows the OLD one-slide layout left off: the case's rows less the ones it
+    drew (counted, so two namesakes stay two) — as many as its own ``left_off`` lines."""
+    _st, lay, expect = _built(kind, index)
+    gone = Counter(name for _lane, name in expect.items) - Counter(p.name for p in lay.items)
+    assert len(lay.left_off) >= 5 and sum(gone.values()) == len(lay.left_off), (gone, lay.left_off)
+    return gone
 
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
@@ -484,26 +584,33 @@ def test_poppler_reads_the_rows_left_off_on_the_page_after_the_slide(
 ) -> None:
     exe = painters.tool("pdftotext")
     index = LEFT_OFF[kind]
-    _st, lay, _expect = _built(kind, index)
-    assert len(lay.left_off) >= 5
+    gone = _left_by_the_old_slide(kind, index)
     path = tmp_path / "slide.pdf"
     path.write_bytes(_export(kind, index, "pdf"))
-    first = " ".join(w.text for w in painters.pdf_words(exe, path, 1))
-    second = painters.pdf_words(exe, path, 2)
-    text = " ".join(w.text for w in sorted(second, key=lambda w: (round(w.y0, 1), w.x0)))
-    for n, row in enumerate(lay.left_off, start=1):
-        assert f"{n}. {' '.join(row.split())}" in text, row
-    assert "Rows left off the slide" in text and text.count(MARKING) == 2
-    assert f"{len(lay.left_off)} rows left off" in first  # ... and the slide's subtitle counts them
-    assert all(w.x0 >= 0 and w.x1 <= 960 and w.y0 >= 0 and w.y1 <= 540 for w in second)
+    judged = _pages_judged(kind, index)
+    print(kind, "K", len(judged), "poppler pages", _poppler_pages(exe, path), "gone", len(gone))
+    assert _poppler_pages(exe, path) == len(judged) >= 2
+    read: Counter[str] = Counter()
+    later: Counter[str] = Counter()
+    for k, (page, _expect) in enumerate(judged, start=1):
+        words = painters.pdf_words(exe, path, k)
+        text = " ".join(w.text for w in words)
+        assert "Rows left off the slide" not in text and "left off" not in text, k
+        assert text.count(MARKING) == 2, k
+        assert all(w.x0 >= 0 and w.x1 <= 960 and w.y0 >= 0 and w.y1 <= 540 for w in words), k
+        labels = _labels_read(page, _read(page, words, painters.HELVETICA)[0])
+        read += labels
+        later += labels if k >= 2 else Counter()
+    assert gone - read == Counter(), gone - read
+    print(kind, "rows the old slide left off, read on a later page:", sum((gone & later).values()))
+    assert gone & later, "no row the old slide left off is on a later page"
 
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
 def test_libreoffice_reads_the_rows_left_off_in_the_decks_notes(tmp_path: Path, kind: str) -> None:
-    import subprocess
-
     soffice = painters.tool("soffice")
     index = LEFT_OFF[kind]
+    gone = _left_by_the_old_slide(kind, index)
     _st, lay, _expect = _built(kind, index)
     deck = tmp_path / "slide.pptx"
     deck.write_bytes(_export(kind, index, "pptx"))
@@ -534,13 +641,33 @@ def test_libreoffice_reads_the_rows_left_off_in_the_decks_notes(tmp_path: Path, 
         "o": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
     }
     pages = ET.parse(flat).getroot().findall(".//o:body//d:page", ns)
-    assert len(pages) == 1
-    notes = pages[0].find("p:notes", ns)
-    assert notes is not None
+    k = len(_deck(kind, index).pages)
+    print(kind, "K", k, "LibreOffice pages", len(pages), "gone", len(gone))
+    assert len(pages) == k >= 2
     text_p = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}p"
-    said = ["".join(el.itertext()) for el in notes.iter(text_p)]
-    assert [s for s in said if s] == pp.left_off_text(lay) and said[1:] != []
-    assert [s for s in said if s][1:] == list(lay.left_off)
+    shown: list[Counter[str]] = []
+    for n, page in enumerate(pages, start=1):
+        notes = page.find("p:notes", ns)
+        said = [] if notes is None else ["".join(el.itertext()) for el in notes.iter(text_p)]
+        assert not any("left off" in s for s in said) and not set(said) & set(lay.left_off), n
+        if notes is not None:
+            page.remove(notes)
+        # each paragraph LibreOffice shows on the slide, whole (a label's line is one paragraph)
+        lines = Counter(" ".join("".join(el.itertext()).split()) for el in page.iter(text_p))
+        assert not any("left off" in line for line in lines), n
+        shown.append(lines)
+    # every row the old slide left off: each line of its label a WHOLE paragraph of the page
+    # of the deck that draws it (never a word inside another row's label)
+    where = [
+        (k, p) for k, pg in enumerate(_deck(kind, index).pages) for p in pg.items if p.name in gone
+    ]
+    assert Counter(p.name for _k, p in where) >= gone  # a namesake the old slide drew: its too
+    for k, p in where:
+        for line in p.lines or [p.label]:
+            assert shown[k][" ".join(line.split())] >= 1, (k + 1, p.name, line)
+    later = sorted(p.name for k, p in where if k >= 1)
+    print(kind, "rows the old slide left off, on a later page:", len(later))
+    assert later, "no row the old slide left off is on a later page"
 
 
 def test_the_subjects_of_this_module_are_what_it_says() -> None:

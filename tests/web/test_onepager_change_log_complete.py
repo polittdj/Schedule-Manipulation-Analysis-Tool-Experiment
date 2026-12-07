@@ -32,8 +32,10 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+import io
 import json
 import re
+import zipfile
 from typing import Any
 
 import pytest
@@ -406,4 +408,17 @@ def test_over_capacity_every_surface_states_the_same_counts_and_the_same_worst_s
     warning = page.split("id=opLeftOff", 1)[1].split("<ul", 1)[0]
     assert oc.SUMMARY_COUNTS_ALL in _text(warning)
     assert _text(page).count(oc.SUMMARY_COUNTS_ALL) == 1
-    assert any(str(r[0]).endswith(oc.SUMMARY_COUNTS_ALL) for r in sheets["Notes"][1:])
+    # the EXPORT leaves no row off (LODESTAR 2.5, stage Px): the workbook's Notes carry no such
+    # caveat (Pa's deck has no variant of it: every row is drawn, its box counts what it shows),
+    # and say once how many slides the export's deck takes
+    notes = [str(r[0]) for r in sheets["Notes"][1:]]
+    assert not any(oc.SUMMARY_COUNTS_ALL in x or "left off" in x for x in notes), notes
+    deck = client.get("/export/pptx/onepager-compare")
+    assert deck.status_code == 200
+    names = zipfile.ZipFile(io.BytesIO(deck.content)).namelist()
+    k = sum(1 for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
+    said = (
+        f"This comparison needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+        "every compared row is drawn once."
+    )
+    assert k >= 2 and notes.count(said) == 1, (k, notes)

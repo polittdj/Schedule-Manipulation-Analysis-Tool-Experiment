@@ -159,3 +159,6 @@ worst channel per view; render paths, one line each; the mutants' red names; "RE
 8. plan9 "Polaris² tones lighter" — daylight DARKER on hues 1, 3, 4, 7, 8, 9, 10 (D2t): no test says "lighter".
 UNVERIFIED: T1(v)'s anti-aliasing; a date crossing the mark; the clip under the reveal's `scaleX` (tests run reduced motion); inside
 ink on the tone with the date-runs switch OFF (`--bar-ink` only with `L.date_runs`; on in the product); every AFTER-G2 line.
+
+
+## LEAD AMENDMENTS (A177, 2026-12-07) — LEAD-RULINGS-A177.md R-21 to R-25 WIN over every line above. Head = 52435142 (G2 pushed); worktree $B/wt/D2p.

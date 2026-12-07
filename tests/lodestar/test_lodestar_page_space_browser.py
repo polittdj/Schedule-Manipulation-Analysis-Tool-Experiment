@@ -45,6 +45,7 @@ import datetime as dt
 import json
 import socketserver
 import threading
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -272,6 +273,143 @@ def test_no_painted_slide_of_the_population_has_a_fault_or_needs_the_squeeze(
     assert texts > 20_000, texts  # a population that painted nothing proves nothing
     assert faults == [], f"{len(faults)} fault(s), e.g. {faults[:5]}"
     assert squeezed == [], f"{len(squeezed)} text(s) held only by the backstop: {squeezed[:5]}"
+
+
+# ── the schedule population (LODESTAR 2.5, D2b's cases), painted ──────────────────────────────
+
+#: D2b's schedule slides (``page_space_population.schedule_cases``): the finished part at two data
+#: dates, at the floor, on and past a window's first day, cut at both edges, relocated, the extra
+#: fields, the Compare shading, the driving-slack runs and their key, the committed SSI pair.
+SCHEDULES = [c.ident for c in pop.schedule_cases()]
+
+#: Per item group, in the layout's order: how many finished-part spans and done marks it paints,
+#: and each span's tone — the ``fill`` it names and the colour the page resolves it to.
+_DONE_PARTS = r"""() => [...document.querySelectorAll('#lsSlide svg g.lss-item')].map(g =>
+  [g.querySelectorAll('.lss-done-span').length, g.querySelectorAll('.lss-done-mark').length,
+   [...g.querySelectorAll('.lss-done-span')].map(r =>
+     [r.getAttribute('fill'), getComputedStyle(r).fill])])"""
+
+#: A token's colour as the page resolves it: a probe rect painted in ``var(...)`` in the slide.
+_TOKEN = r"""(v) => { const svg = document.querySelector('#lsSlide svg');
+  const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  r.setAttribute('fill', v); svg.appendChild(r); const c = getComputedStyle(r).fill; r.remove();
+  return c; }"""
+
+#: The design's order of the six hues (the legend chip's and the exporters' LANE_PALETTE's): a
+#: swimlane of colour ``c`` is ``--viz-_PAL[c % 6]``, its finished tone ``--viz-_PAL[c % 6]-done``
+#: — its COLOUR, never its place on the slide (F-2; D2p-v2-r1's surviving mutant R2 took the
+#: place).
+_PAL = (3, 1, 2, 5, 4, 6)
+
+
+def _tone(layout: dict[str, Any], p: dict[str, Any]) -> str:
+    """The ``fill`` a shaded item's span must name: its swimlane COLOUR's ``-done`` tone."""
+    return f"var(--viz-{_PAL[layout['lanes'][p['lane']]['color'] % 6]}-done)"
+
+
+def _place_is_not_colour(layout: dict[str, Any], p: dict[str, Any]) -> bool:
+    """A shaded bar whose swimlane's PLACE on the slide and COLOUR name different hues — the
+    items that tell a span toned by its swimlane's colour from one toned by its place."""
+    return (
+        p.get("progress_x") is not None and p["lane"] % 6 != layout["lanes"][p["lane"]]["color"] % 6
+    )
+
+
+def _schedule_slide(ident: str) -> tuple[dict[str, Any], oracle.Expect]:
+    case = next(c for c in pop.schedule_cases() if c.ident == ident)
+    lay, expect = pop.build_schedule(case)
+    to_json = compare_layout_json if case.kind == "compare" else layout_json
+    return json.loads(json.dumps(to_json(lay))), expect
+
+
+@pytest.fixture(scope="module")
+def schedule_page(browser: Any) -> Iterator[Any]:
+    """ONE studio (its sheet and its faces loaded) every schedule slide is painted into."""
+    with _served(browser, dt.date(2026, 3, 10)) as (srv, page):
+        _open(srv, page, _case("timeline", "operator"))
+        yield page
+
+
+@pytest.mark.parametrize("ident", SCHEDULES)
+def test_every_schedule_case_as_painted_keeps_the_page(schedule_page: Any, ident: str) -> None:
+    """LODESTAR 2.5 as painted: each schedule slide's strings, baselines and sizes are the
+    model's — a Compare row's driving-slack run inside its label's own ``<text>``, its key's "DS"
+    legend furniture — the measured slide has no fault and needs no squeeze, and each item paints
+    exactly the finished-part spans and done marks the oracle's scene gives it, each span in its
+    swimlane COLOUR's finished tone (named and resolved), never its swimlane's place's."""
+    layout, expect = _schedule_slide(ident)
+    schedule_page.evaluate(_PAINT, layout)
+    painted = _measure(schedule_page, layout)
+    assert painted.problems == []
+    assert painters.unplaced(painted, layout) == []
+    assert _report(painted, expect) == []
+    assert painted.squeezed == []
+    glyphs = Counter(
+        (g.owner, g.kind) for g in oracle.scene(layout).glyphs if g.kind in oracle.DONE_KINDS
+    )
+    want = [
+        [glyphs[(f"item:{i}", "done-span")], glyphs[(f"item:{i}", "done-mark")]]
+        for i in range(len(layout["items"]))
+    ]
+    got = schedule_page.evaluate(_DONE_PARTS)
+    assert [[spans, marks] for spans, marks, _tones in got] == want
+    toned = []
+    for i, (p, (_spans, _marks, tones)) in enumerate(zip(layout["items"], got, strict=True)):
+        if tones:
+            tone = _tone(layout, p)
+            toned += [
+                f"item {i} {p['name']!r} (place {p['lane']}, colour "
+                f"{layout['lanes'][p['lane']]['color']}): span {named!r} = {ink}, want {tone!r} "
+                f"= {schedule_page.evaluate(_TOKEN, tone)}"
+                for named, ink in tones
+                if named != tone or ink != schedule_page.evaluate(_TOKEN, tone)
+            ]
+    assert toned == []
+
+
+def test_the_schedule_population_paints_spans_marks_and_runs() -> None:
+    """The cases the painted proof stands on carry what it is about: finished parts, done marks
+    and driving-slack runs — counted from the layouts (a population that shades nothing proves
+    nothing about shading) — and shaded bars whose swimlane's place and colour name different hues
+    (without them the tone check cannot tell colour from place: D2p-v2-r1's mutant R2). Counted at
+    52435142 + D2p: the two SSI window slides, 39 swimlanes each, items 23 (place 22, colour 2:
+    hue _PAL[2] = 2, not _PAL[22 % 6 = 4] = 4) and 26 (place 25, colour 5: hue _PAL[5] = 6, not
+    _PAL[25 % 6 = 1] = 1) — 4 in all."""
+    spans = marks = runs = apart = 0
+    for ident in SCHEDULES:
+        layout, _expect = _schedule_slide(ident)
+        shaded = [p for p in layout["items"] if p.get("progress_x") is not None]
+        spans += len(shaded)
+        marks += sum(p["progress_x"] < p["x1"] for p in shaded)
+        runs += sum(bool(p.get("slack")) for p in layout["items"])
+        apart += sum(_place_is_not_colour(layout, p) for p in shaded)
+    counts = (spans, marks, runs, apart)
+    assert len(SCHEDULES) >= 28 and spans >= 20 and marks >= 10 and runs >= 10, counts
+    assert apart >= 4, counts
+
+
+def test_mutation_a_painter_that_drops_the_slack_run_is_named(browser: Any) -> None:
+    """MUTATION: the painter as it was before LODESTAR 2.5 drew a Compare row's label — without
+    its driving-slack run. Every row the layout gave a run is named by the strings check: painted
+    as its bare line where the model has the line and the run."""
+    patch = {
+        _SLIDE_JS: (
+            'if (p.slack && j === lines.length - 1) t.appendChild(el("tspan", '
+            '{ class: "lss-slack" }, " " + p.slack));',
+            "",
+        )
+    }
+    layout, _expect = _schedule_slide("c2-change")
+    with _served(browser, dt.date(2026, 3, 10), patch=patch) as (srv, page):
+        _open(srv, page, _case("timeline", "operator"))
+        page.evaluate(_PAINT, layout)
+        painted = _measure(page, layout)
+    rows = [p for p in layout["items"] if p["slack"]]
+    assert len(rows) == 4
+    for p in rows:
+        line = p["lines"][-1] if p["lines"] else p["label"]
+        said = f"painted {line!r}, the model has {line + ' ' + p['slack']!r}"
+        assert any(said in x for x in painted.problems), (said, painted.problems)
 
 
 # ── mutation twins: the product broken in the served script, the same checks red by name ──────

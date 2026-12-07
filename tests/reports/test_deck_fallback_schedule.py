@@ -40,7 +40,10 @@ import pytest
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports.onepager import OnePagerDoc, SlackInfo
-from schedule_forensics.reports.pptx import render_onepager_compare_pptx, render_onepager_pptx
+from schedule_forensics.reports.pptx import (
+    render_onepager_compare_deck_pptx,
+    render_onepager_deck_pptx,
+)
 from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_schedule as ls
@@ -390,7 +393,12 @@ _REBUILT = (
     " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is not "
     "restored: "
 )
-_TASKS_OFF = "tasks the slide left off (outside its window, or past what one slide holds)"
+#: LODESTAR 2.5 (R-21, stage Px): a deck whose Title MARKS a schedule slot (``derived``) was written
+#: by a program that reads schedules — none released before 2.5, which leaves no row off for
+#: space — so it lacks only what lay outside its window; an Excel list's deck (no mark) may be a
+#: released crowded one and keeps "past what one slide holds".
+_TASKS_OFF = "tasks the slide left off (outside its window)"
+_ROWS_OFF_MARKED = "rows the slide left off (skipped, outside its window)"
 _ROWS_OFF = "rows the slide left off (skipped, outside its window, or past what one slide holds)"
 #: D2a (LODESTAR 2.5): a deck that lost its record also lost each task's FINISHED PART (the
 #: record's done part, which no alt text carries) — named on the Timeline, and on Compare only
@@ -412,14 +420,15 @@ _IDS_LOST = (
     "here as matched by Unique ID, and a Unique ID repeated in the PRIOR list may go unreported"
 )
 SAID_MIXED = (
-    f"{_REBUILT}{_ROWS_OFF}, the risk register, the PRIOR list's Complete column and {_IDS_LOST}. "
+    f"{_REBUILT}{_ROWS_OFF_MARKED}, the risk register, the PRIOR list's Complete column and "
+    f"{_IDS_LOST}. "
     f"Any extra fields, {_FINISHED} and the driving slack were in the record this deck has lost, "
     "with the CURRENT schedule's swimlane field, include flag and left-out tasks."
 )
 SAID_MIXED_THE_OTHER_WAY = (
-    f"{_REBUILT}{_ROWS_OFF} and the risk register. Any extra fields and the driving slack were in "
-    "the record this deck has lost, with the PRIOR schedule's swimlane field, include flag and "
-    "left-out tasks."
+    f"{_REBUILT}{_ROWS_OFF_MARKED} and the risk register. Any extra fields and the driving slack "
+    "were in the record this deck has lost, with the PRIOR schedule's swimlane field, include flag "
+    "and left-out tasks."
 )
 #: Today's sentences for an Excel list's deck (ADR-0544, ADR-0545) — unchanged by this stage.
 SAID_EXCEL = {
@@ -870,7 +879,9 @@ def test_the_facts_come_from_the_documents_and_without_them_the_bytes_are_todays
     )
     setattr(st, slot, dataclasses.replace(doc, items=items))
     handed: dict[str, Any] = {}
-    name = "render_onepager_compare_pptx" if page == "compare" else "render_onepager_pptx"
+    # the action paints through the DECK renderer (LODESTAR 2.5, stage Px): the spy is aimed at the
+    # name the action calls, and ``layout`` holds the deck it hands over
+    name = "render_onepager_compare_deck_pptx" if page == "compare" else "render_onepager_deck_pptx"
     real = getattr(actions, name)
 
     def spy(layout: Any, **kw: Any) -> bytes:
@@ -908,7 +919,7 @@ def test_the_facts_come_from_the_documents_and_without_them_the_bytes_are_todays
     # the painter without the facts: every member as before but the slide's alt text, and that
     # differs by the facts' keys alone
     paint: Callable[..., bytes] = (
-        render_onepager_compare_pptx if page == "compare" else render_onepager_pptx
+        render_onepager_compare_deck_pptx if page == "compare" else render_onepager_deck_pptx
     )
     rest = {k: v for k, v in handed.items() if k not in {"layout", "facts"}}
     plain = paint(handed["layout"], **rest)

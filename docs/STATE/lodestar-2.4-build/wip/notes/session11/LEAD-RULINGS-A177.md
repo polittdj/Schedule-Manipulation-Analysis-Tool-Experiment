@@ -166,3 +166,55 @@ asserts both — strip pytest-cov's COV_CORE_* / COVERAGE_* variables from the c
 under `--cov` and without), the same input and seam as now, COLD each run, min of 3 runs printed with the load; bounds unchanged:
 LP11 3 s (the plan's budget), stress 10 s. Each keeps its 0.001-s twin, and a twin that proves the child's clock is the product's: a
 deliberate sleep injected into the deck in the child (a scratch copy) -> red by name. Both tests green under `--cov` AND without.
+
+# G3 RULINGS — A177, 2026-12-07 ~02:25Z (ATK-Px SOME-REFUTED, ATK-D2p SOME-REFUTED, G3-CRITIC 7 GAPS; all read whole by the lead)
+## R-21 (Q-Px1, `_from_shapes`' "outside its window, or past what one slide holds") — DROP THE CLAUSE FOR A SCHEDULE'S DECK ONLY.
+ATK-Px (3.10 -I, released pyz 92d64277 / bb33bd23): a released crowded Excel deck restored without its record yields 115 of 130 and
+needs the clause; no released program reads a schedule (P5 "format 4", `lodestar_schedule` 0 in every released pyz) and 2.5 never
+leaves a row off — so on a SCHEDULE'S deck the clause is always false; today it prints even for a fitting stripped deck (4/4). RULE:
+`held` reads "outside its window" when the stripped deck is PROVABLY a schedule's (the builder first prints which surviving mark proves
+it — item alt-text keys such as a Unique ID, the settings record — and its twin on an Excel deck); every other deck keeps the clause
+(the 2.4 compatibility promise). If no mark survives the stripping reliably: KEEP everywhere and report. The pins this moves, red first
+by name: `test_deck_fallback_schedule.py` (the schedule ones), `test_session_payload_uid.py` :704 / :846 / :875 (the sentence spans two
+lines there) — OWNS granted for those lines. The operator may overrule (hand-off).
+## R-22 (D2p's POLARIS² half) — DROPPED from G3. ATK-D2p EXECUTED P5 through the real routes (TestClient): no POLARIS² route loads a
+schedule or a record with a percent (MSPDI / .mpp / .xer "bad zip"; a LODESTAR export "is a LODESTAR export"; no restore route), so
+POLARIS²'s span / mark / run / legend code would be unreachable and testable only on hand-built layouts. D2p = LODESTAR's painter
+(`lodestar_slide.js`, `lodestar_studio.css`) and its tests; `onepager.js`, `onepager_compare.js`, `app.css`,
+`tests/web/test_onepager_page_space_browser.py` leave D2p's OWNS. RECORD (hand-off): when POLARIS² gains a schedule path its painters
+need the span / mark / run; latent today: its legend fallback `laneVar(-1)` = `var(--lane-0)` paints black; POLARIS² names a "Restore a
+slide" it lacks.
+## R-23 (OWNS-CHANGE for D2p) — `tests/reports/page_space_painters.py` `SYMBOL_CLASSES` gains `lss-legend-ds` (the DS legend glyph is
+legend furniture, not a label): red first (ATK-D2p's prototype: `label_on_glyph: 6` on the c2 cases), green after. Nothing else there.
+## R-24 (D2p geometry) — the browser copies D2c number for number (ATK-D2p item 5, file:line): span `x0..progress_x`; the mark only when
+`progress_x < x1`, `max(x0, progress_x - 1)..progress_x`, in the bar's inside ink; tone `LANE_TONE[color % 10]` = the CSS done token;
+legend `progress` a 10 x 5 box at `(x, cy - 2.5)` in the first lane hue with its left 6 in that hue's tone and NO mark; legend `slack` a
+bold "DS" centred in the cell `(x, cy - 3.5, 10, 7)` at the LEGEND size, muted (NOT the draft's 5-px mono start-anchored text). The
+slack run is a `tspan` INSIDE the label's own `<text>` (ATK-D2p: inside `problems 0`, a separate `<text>` `problems 23`). F-2 also on a
+DECK page (page 4 of deck14: 4 of 4 bands differ from their chips today).
+## R-25 (Px amendments, all of ATK-Px's eleven and the critic's) — (1) 10 test files call the old renderers; (2) "K = 1 is HEAD's bytes"
+EXCEPT the five AT_THE_FLOOR cases (drawn at 5.0, old 4.6): F3's population = K = 1 minus those five, plus P-PLAN F3's real-file pair on
+the committed `Large_Test_File.mspdi.xml.gz` ('Plng Pkg' 46 tasks 6.02 pt K 1; 'Honeycutt' 75 tasks 5.0 pt K 1); (3) the painter takes
+`carrying` apart from `settings`: every slide's items carry their alt text, the settings record only on slide 1 (`carrying = settings is
+not None` at pptx :1499 / :1736 would strip slides 2..K) — the ONE painting line that moves; (4) a cross-slide link gives TWO notes ("is
+on slide m" at each end): annex, workbook and tests expect both; (5) mutant 1 reds only `described_once` (the reader keeps the FIRST
+settings); (6) a test that the PDF carries ONE record attachment (the reader takes the first); (7) mutant 6: both end-notes asserted and a
+link drawn on a page >= 2; (8) the legend test counts two shapes per key; (9) the K-slides sentence is `deck_notes(deck)[0]`; (10) Q-Px1
+per R-21; (11) RECORD: `schedule-120-tasks-3-lanes-6-extras` pages [40, 39, 1, 40] — page 3 holds ONE item (the whole-swimlane cut, L-9,
+legal: same K as the fill) — NUMBERS for stage E / the operator. CRITIC: Px owns `tests/lodestar/test_lodestar_schedule_page.py` :1673
+(the pptx subtitle `EXCEL_CROWDED_SUBTITLE`, an EXPORT pin; Pb keeps :1672); R-12's typing rule applies to every moved or new qualname
+in `pptx.py` / `onepager_actions.py` (census modules); the builder runs `tests/guards` and `tests/installer` (the wheel goes stale by
+construction: "REBUILD NEEDED" is expected, a ledger red is not) — the lead runs the WHOLE suite, with `--cov`, at carry-in. RECORD:
+from G3 on, POLARIS²'s EXPORTS write K slides while its PAGE still lists left-off rows until Pq (G4).
+
+# G3 OWNS RULING — A177, 2026-12-07 ~04:10Z (Px builder PARTLY: one OWNS-CHANGE request)
+## R-26 (OWNS-CHANGE GRANTED to Px's fixers) — `tests/reports/test_onepager_painters_render.py`, the EIGHT tests the lead re-ran red on
+wt/Px ("8 failed, 38 passed"; HEAD 46 passed): `test_the_pdf_as_poppler_reads_it_keeps_the_page[compare-dense|timeline-dense]`,
+`test_the_deck_as_libreoffice_renders_it_keeps_the_page[compare-dense|timeline-dense]`,
+`test_poppler_reads_the_rows_left_off_on_the_page_after_the_slide[timeline|compare]`,
+`test_libreoffice_reads_the_rows_left_off_in_the_decks_notes[timeline|compare]`. They pin the ONE-slide-with-rows-left-off export that Px
+replaces by design (ruling 28: text stops at 5.0 pt; nothing is left off for space on any export) — a file PLAN-R's Px row and the draft
+missed. RE-PIN BY NAME with that reason, never loosen: the dense lists now render K pages (poppler / LibreOffice read K, printed) and
+every item of the list is read ONCE across them; the left-off tests become "no 'Rows left off the slide' page and no left-off notes, and
+every row the old slide left off is on a later page" (by name, read through poppler / LibreOffice as the tests read now). Red first: each
+new assertion red on HEAD's code (a HEAD copy), green on the build. Nothing else in that file.

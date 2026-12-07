@@ -4,8 +4,8 @@
 // the same geometry the PowerPoint export draws) as one SVG in the slide's own 960 × 540-point
 // coordinates. Nothing here computes geometry: every x, y, size and route arrives in the layout;
 // this file only chooses the paint, in the design's z-order —
-//   lanes and grid → logic-link SHAFTS → items (bars, diamonds, ghosts, badges, haloed names
-//   and a bar's date runs)
+//   lanes and grid → logic-link SHAFTS → items (bars and their finished parts, diamonds, ghosts,
+//   badges, haloed names and a bar's date runs)
 //   → arrowheads and type tags → the data-date line → the legend → pick rings and the drag lead
 // — so a link passes BEHIND every bar and name it crosses and its head stays on top. Every colour
 // is a token (lodestar_tokens.css), so the four views restyle the slide.
@@ -28,6 +28,17 @@
 // at the bar (`date_runs`, flag G20): with the switch off the group carries no style and the sheet
 // falls back to 2.2's inside ink, so the slide is main's, colour included.
 //
+// LODESTAR 2.5 (CONTRACT rulings 22 and 24; the exporters' twin is reports/pptx.py `_finished_part`):
+// a bar's FINISHED part is the layout's `progress_x` — read, never computed here from a percent, a
+// done part or a date (LAW 2: no `progress_x`, nothing drawn). Right after the bar (so the bar stays
+// the item's first shape) come two COPIES of it, each clipped to a band: the SPAN, `x0 .. progress_x`
+// in the hue's `--viz-N-done` tone, and — only where the part stops short of the bar's end — the
+// MARK, its last point (`max(x0, progress_x − 1) .. progress_x`) in the bar's inside ink. Both carry
+// the bar's own class and transform origin, so they grow with it on the reveal. A Compare row's
+// driving-slack run (`slack`) follows its label's last line in the neutral ink, as text only. The
+// legend draws the `progress` and `slack` kinds as the exporters do; a swimlane's hue is its
+// `color` (the legend chip's) — never its index, which runs past the palette on a long deck.
+//
 // It also draws the overlays the studio drives (the FROM / TO pick rings, the hover ring, a
 // demo's pulsing ring, the drag lead) and moves the red line for the data-date scrubber while it
 // is dragged — the one position computed here, and only as feedback until the server's own layout
@@ -37,7 +48,9 @@
 (function () {
   "use strict";
   var NS = "http://www.w3.org/2000/svg", D = document;
-  var PAL = [3, 1, 2, 5, 4, 6]; // swimlane i → --viz-PAL[i mod 6] (the design's order)
+  var PAL = [3, 1, 2, 5, 4, 6]; // swimlane colour c → --viz-PAL[c mod 6] (the design's order)
+  // every paint's own clip ids: K pages, a repaint and a print of every page never share one
+  var serial = 0;
 
   function el(tag, attrs, text) {
     var n = document.createElementNS(NS, tag);
@@ -50,9 +63,12 @@
   // a risk's glyph (ADR-0544): a triangle pointing UP, its apex at the row's top, never a diamond
   function triangle(x, y, h) { return x + "," + (y - h) + " " + (x + h) + "," + (y + h) + " " + (x - h) + "," + (y + h); }
   function riskClass(p) { return "is-risk-" + (p.prob || "unknown"); }
-  // a swimlane's hue: the N of --viz-N
+  // a swimlane's hue: the N of --viz-N — from the lane's `color`, the number its legend chip and
+  // the exporters' LANE_PALETTE read (F-2, LODESTAR 2.5: the index runs on past ten swimlanes and
+  // across a deck's pages, the colour does not); a layout older than `color` keeps the index
   function laneHue(L, laneIdx) {
-    var ln = L.lanes[laneIdx], i = ln && typeof ln.index === "number" ? ln.index : laneIdx;
+    var ln = L.lanes[laneIdx];
+    var i = ln && typeof ln.color === "number" ? ln.color : ln && typeof ln.index === "number" ? ln.index : laneIdx;
     return PAL[((i % 6) + 6) % 6];
   }
   function laneColor(L, laneIdx) { return "var(--viz-" + laneHue(L, laneIdx) + ")"; }
@@ -117,6 +133,26 @@
     });
   }
 
+  // a COPY of a box clipped to the band ``a .. b`` (a <clipPath> in the slide's one <defs>): the
+  // finished part's span and mark, and the legend's tone — the copy keeps the box's rounded ends
+  function clipped(clip, id, box, a, b, attrs) {
+    var cp = el("clipPath", { id: id });
+    cp.appendChild(el("rect", { x: a, y: box.y, width: Math.max(0, b - a), height: box.height }));
+    clip().appendChild(cp);
+    var r = el("rect", { x: box.x, y: box.y, width: box.width, height: box.height, rx: box.rx, "clip-path": "url(#" + id + ")", "aria-hidden": "true" });
+    for (var k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) r.setAttribute(k, attrs[k]);
+    return r;
+  }
+  // a bar's FINISHED part (LODESTAR 2.5) — the layout's `progress_x`, read: the span from the bar's
+  // left end in the hue's tone, and, only where it stops short of the bar's end, the 1-pt mark in
+  // the bar's inside ink (lodestar_studio.css .lss-done-mark). Nothing without a `progress_x`.
+  function finishedPart(g, clip, id, p, box, hue, origin) {
+    var px = p.progress_x;
+    if (px === null || px === undefined) return;
+    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--viz-" + hue + "-done)", class: "lss-glyph lss-done-span", style: origin }));
+    if (px < p.x1) g.appendChild(clipped(clip, id + "-m", box, Math.max(p.x0, px - 1), px, { class: "lss-glyph lss-done-mark", style: origin }));
+  }
+
   function doneBadge(parent, cx, cy, r) {
     parent.appendChild(el("circle", { cx: cx, cy: cy, r: r, class: "lss-done" }));
     parent.appendChild(el("polyline", {
@@ -175,7 +211,7 @@
   }
 
   // ── the legend ──
-  function legend(svg, L, right, fits) {
+  function legend(svg, L, right, fits, clip, sid) {
     svg.appendChild(el("line", { x1: L.lane_col_x0, y1: L.legend_y0, x2: right, y2: L.legend_y0, class: "lss-rule" }));
     (L.legend || []).forEach(function (e) {
       var g = el("g", { class: "lss-legend", "data-kind": e.kind }), cy = e.y - 2.5;
@@ -187,6 +223,15 @@
       else if (e.kind === "slip") moveArrow(g, e.x, e.x + 10, cy, 2.4, true);
       else if (e.kind === "pull") moveArrow(g, e.x + 10, e.x, cy, 2.4, false);
       else if (e.kind === "new") g.appendChild(el("text", { x: e.x, y: cy + 2, class: "lss-legend-new" }, "NEW"));
+      else if (e.kind === "progress") {
+        // the activity box in the first swimlane hue, its left 6 pt that hue's finished tone; no mark
+        var box = { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1 };
+        g.appendChild(el("rect", { x: box.x, y: box.y, width: 10, height: 5, rx: 1, fill: "var(--viz-" + PAL[0] + ")", class: "lss-legend-done" }));
+        g.appendChild(clipped(clip, sid + "-legend", box, e.x, e.x + 6, { fill: "var(--viz-" + PAL[0] + "-done)", class: "lss-legend-done" }));
+      } else if (e.kind === "slack") {
+        // the run's own two letters, centred in the symbol's 10 x 7 cell at the legend's size
+        g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, "DS"));
+      }
       else if (e.kind.indexOf("risk-") === 0) g.appendChild(el("polygon", { points: triangle(e.x + 5, cy, 3.6), class: "lss-legend-risk is-" + e.kind }));
       else if (e.kind === "link") {
         g.appendChild(el("line", { x1: e.x, y1: cy, x2: e.x + 7.4, y2: cy, class: "lss-legend-linkline" }));
@@ -210,7 +255,14 @@
       viewBox: "0 0 " + L.w + " " + L.h, class: "lss" + (opts.reveal ? " is-reveal" : ""),
       role: "img", "aria-label": L.title, "data-ls-slide": "1", preserveAspectRatio: "xMidYMid meet",
     });
-    svg.appendChild(el("rect", { x: 0, y: 0, width: L.w, height: L.h, class: "lss-bg" }));
+    var ground = svg.appendChild(el("rect", { x: 0, y: 0, width: L.w, height: L.h, class: "lss-bg" }));
+    // the slide's one <defs>, made when a clip first needs it — right AFTER the ground, so the
+    // ground stays the slide's first rect and a slide with nothing finished is drawn as before
+    var defs = null, sid = "lss-pc-" + (++serial);
+    function clip() {
+      if (!defs) defs = svg.insertBefore(el("defs", {}), ground.nextSibling);
+      return defs;
+    }
     // every text with the width of the cell the layout gave it: [element, width, tolerance]
     var fits = [];
     // ── the title and the subtitle AS THE LAYOUT FITTED THEM (ADR-0545): its size, its lines —
@@ -275,7 +327,7 @@
     // ── the items ──
     var items = el("g", { class: "lss-items" }), index = {};
     var barH = L.bar_h, rowH = L.row_h || 10;
-    L.items.forEach(function (p) {
+    L.items.forEach(function (p, i) {
       var risk = p.kind === "risk";
       var c = laneColor(L, p.lane), key = p.key || "", hot = !!(key && !risk && (!linkable || linkable[key]));
       var g = el("g", {
@@ -298,7 +350,11 @@
         var origin = "transform-origin:" + p.x0 + "px " + p.y + "px;--d:" + (p.lane * 70 + 60) + "ms";
         if (risk) g.appendChild(el("polygon", { points: triangle(p.x0, p.y, (p.ms || L.ms) / 2), class: "lss-glyph lss-risk " + riskClass(p), style: origin }));
         else if (p.milestone) g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), fill: c, class: "lss-glyph", style: origin }));
-        else g.appendChild(el("rect", { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2, fill: c, class: "lss-glyph", style: origin }));
+        else {
+          var box = { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2 };
+          g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, fill: c, class: "lss-glyph", style: origin }));
+          finishedPart(g, clip, sid + "-" + i, p, box, laneHue(L, p.lane), origin);
+        }
       }
       if (p.done && p.done_x !== null && p.done_x !== undefined) doneBadge(g, p.done_x, p.y, p.done_r);
       dateRuns(g, L, fits, p); // a bar's start and finish dates, where the layout put them
@@ -313,6 +369,9 @@
           class: "lss-label" + (p.inside ? " is-in" : ""), "stroke-width": p.inside ? null : (0.42 * L.label_pt).toFixed(3),
         }, line);
         if (extra && j === lines.length - 1) t.appendChild(el("tspan", { class: "lss-delta " + (risk ? riskClass(p) : "is-st-" + slug(p.status)) }, " " + extra));
+        // a Compare row's driving-slack run (LODESTAR 2.5) after the delta: the layout's text, set as
+        // text (never markup), in the neutral ink — never a date-status colour
+        if (p.slack && j === lines.length - 1) t.appendChild(el("tspan", { class: "lss-slack" }, " " + p.slack));
         g.appendChild(t);
         fits.push([t, p.label_w, 1.02]);
       });
@@ -339,7 +398,7 @@
     svg.appendChild(ddLayer);
     if (L.today_x !== null && L.today_x !== undefined) dataDate(ddLayer, L, L.today_x, L.today_label, L.today_label_x, L.today_label_anchor, L.today_gaps);
     // ── the legend ──
-    legend(svg, L, right, fits);
+    legend(svg, L, right, fits, clip, sid);
     // ── the overlays: rings (picks, hover, demo) and the drag lead — never printed ──
     var rings = el("g", { class: "lss-rings", "data-noprint": "1" });
     var lead = el("g", { class: "lss-drag", "data-noprint": "1" });

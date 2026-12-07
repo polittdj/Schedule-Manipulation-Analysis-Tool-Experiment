@@ -185,8 +185,10 @@ POLARIS_ROLES: Mapping[str, str] = {
 #: A text's parent group that names its role when the text itself carries no class.
 GROUP_ROLES: Mapping[str, str] = {"lss-dd": "caption"}
 #: Texts that are a SYMBOL the oracle already holds as a shape: LODESTAR draws the legend's
-#: "NEW" entry as that word, three letters wide, where every other entry has its 10 x 6 symbol.
-SYMBOL_CLASSES = frozenset({"lss-legend-new"})
+#: "NEW" entry as that word, three letters wide, where every other entry has its 10 x 6 symbol —
+#: and (LODESTAR 2.5, A177 R-23) the driving-slack entry's "DS", the run's two letters centred in
+#: that symbol's cell (legend furniture, not a label).
+SYMBOL_CLASSES = frozenset({"lss-legend-new", "lss-legend-ds"})
 
 
 @dataclass(frozen=True)

@@ -18,7 +18,7 @@ Layering: ``onepager_actions`` -> ``onepager`` / ``onepager_compare`` -> ``htmlk
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -26,14 +26,15 @@ from urllib.parse import quote
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
     START_FINISH,
+    Deck,
     OnePagerDoc,
     Window,
-    Words,
+    deck_links,
+    deck_notes,
     has_uid_column,
     item_label,
     key_aliases,
     layout_notes,
-    left_off_note,
     nothing_drawn,
     onepager_tableset,
     parse_date,
@@ -44,7 +45,7 @@ from schedule_forensics.reports.onepager import (
 )
 from schedule_forensics.reports.onepager_compare import (
     UNCHANGED,
-    CompareLayout,
+    PlacedCompare,
     compare_tableset,
     row_label,
 )
@@ -62,9 +63,15 @@ from schedule_forensics.reports.onepager_risks import (
     read_risks,
     risks_table,
 )
-from schedule_forensics.reports.pdf import render_onepager_compare_pdf, render_onepager_pdf
+from schedule_forensics.reports.pdf import (
+    render_onepager_compare_deck_pdf,
+    render_onepager_deck_pdf,
+)
 from schedule_forensics.reports.pdf_read import read_pdf_payload
-from schedule_forensics.reports.pptx import render_onepager_compare_pptx, render_onepager_pptx
+from schedule_forensics.reports.pptx import (
+    render_onepager_compare_deck_pptx,
+    render_onepager_deck_pptx,
+)
 from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.session_payload import (
     DERIVED,
@@ -90,10 +97,9 @@ from schedule_forensics.reports.session_payload import (
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx_numbered
 from schedule_forensics.web.onepager import (
-    left_off_notice,
     link_idents,
     linkable_items,
-    onepager_layout,
+    onepager_deck,
     onepager_view,
     risks_view,
 )
@@ -102,8 +108,8 @@ from schedule_forensics.web.onepager_compare import (
     change_log_doc,
     compare_link_idents,
     linkable_rows,
+    onepager_compare_deck,
     onepager_compare_doc,
-    onepager_compare_layout,
     onepager_compare_view,
 )
 
@@ -591,7 +597,10 @@ def _from_shapes(page: str, ids: bool = False, schedules: Collection[str] = ()) 
     moved task had — so the sentence names only what NO shape carries: a row the slide did not
     draw (skipped by the reader, outside the date window, or past what one slide holds), the
     risk register, and on a Compare slide the PRIOR list's Complete column (a ghost says where
-    the task was, never whether it was done).
+    the task was, never whether it was done). LODESTAR 2.5 (R-21): a deck whose Title marks a
+    schedule slot (``schedules``) was written by a program that reads schedules — none released
+    before 2.5, and 2.5 leaves nothing off for space — so its sentence drops "past what one slide
+    holds"; every other deck keeps it (it may be a released crowded deck: the 2.4 promise).
 
     And, when the shapes name ids (``ids``), the PRIOR list's OWN Unique IDs (the review of
     2026-12-01): an item's record carries one id — its CURRENT row's when it has one — so the
@@ -612,7 +621,10 @@ def _from_shapes(page: str, ids: bool = False, schedules: Collection[str] = ()) 
     schedule slot the sentence is the Excel list's, word for word."""
     marked = set(schedules)
     every = marked >= ({"prior", "current"} if page == "compare" else {"list"})
-    held = "outside its window, or past what one slide holds"
+    # LODESTAR 2.5 (R-21): a deck whose Title marks a schedule slot was written by a program that
+    # reads schedules — none released before 2.5, which leaves no row off for space — so its
+    # shapes lack only what lay outside the window; any other deck may be a released crowded one
+    held = "outside its window" if marked else "outside its window, or past what one slide holds"
     lost = [
         f"tasks the slide left off ({held})"
         if every
@@ -988,7 +1000,7 @@ def _facts(doc: OnePagerDoc | None) -> dict[str, dict[str, str]]:
 
 
 def _compare_facts(
-    st: OnePagerSession, lay: CompareLayout
+    st: OnePagerSession, items: Sequence[PlacedCompare]
 ) -> dict[tuple[str, str], dict[str, str]] | None:
     """The Compare slide's facts by ``(side, Unique ID)``: a ghost's from the PRIOR document, a
     solid shape's from the CURRENT one. A row drawn ONCE (unchanged: its ghost would sit under its
@@ -996,13 +1008,14 @@ def _compare_facts(
     they differ from its own (``prior_shape`` / ``prior_percent``, ADR-0545's rule for a renamed
     pair's ``prior_name``) — a deck that lost its record then rebuilds the PRIOR row as the PRIOR
     document had it, never as a copy of the CURRENT one. ``None`` when neither slot is a
-    schedule: the deck is written exactly as before."""
+    schedule: the deck is written exactly as before. ``items`` are the drawn rows of EVERY page of
+    the deck (LODESTAR 2.5): a row on slide 2 is described as a row on slide 1 is."""
     prior, current = _facts(st.onepager_prior), _facts(st.onepager_current)
     if not prior and not current:
         return None
     out = {("prior", uid): dict(fact) for uid, fact in prior.items()}
     out.update({("current", uid): dict(fact) for uid, fact in current.items()})
-    for p in lay.items:
+    for p in items:
         if p.status != UNCHANGED or p.uid not in prior:
             continue
         mine = current.get(p.uid, {})
@@ -1079,9 +1092,9 @@ def onepager_pptx(
     the slide's data date, ``prepared`` the computer's date the deck says it was generated on
     (``today`` when not given — ADR-0541)."""
     made = today if prepared is None else prepared
-    lay = onepager_layout(st, today, made)
+    deck = onepager_deck(st, today, made)
     doc, _omitted = onepager_view(st)
-    if lay is None or doc is None:
+    if deck is None or doc is None:
         return _no_timeline_slide(st.onepager)
     source = (
         f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
@@ -1092,8 +1105,8 @@ def onepager_pptx(
         return recorded
     payload, settings = recorded
     return Download(
-        render_onepager_pptx(
-            lay,
+        render_onepager_deck_pptx(
+            deck,
             marking=marking,
             source=source,
             product=generator,
@@ -1102,7 +1115,7 @@ def onepager_pptx(
             facts=_facts(st.onepager) or None,
         ),
         PPTX_MEDIA,
-        attachment(lay.title, "one-pager", "pptx"),
+        attachment(deck.pages[0].title, "one-pager", "pptx"),
     )
 
 
@@ -1113,11 +1126,12 @@ def onepager_pdf(
     generator: str,
     prepared: dt.date | None = None,
 ) -> Download | str:
-    """The Timeline slide as a one-page PDF carrying its record (ADR-0544) — or the refusal."""
+    """The Timeline slides as a PDF carrying its record (ADR-0544) — one page per slide of the
+    deck (LODESTAR 2.5) — or the refusal."""
     made = today if prepared is None else prepared
-    lay = onepager_layout(st, today, made)
+    deck = onepager_deck(st, today, made)
     doc, _omitted = onepager_view(st)
-    if lay is None or doc is None:
+    if deck is None or doc is None:
         return _no_timeline_slide(st.onepager)
     source = (
         f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
@@ -1128,11 +1142,11 @@ def onepager_pdf(
         return recorded
     payload, _settings = recorded
     return Download(
-        render_onepager_pdf(
-            lay, marking=marking, source=source, product=generator, payload=payload
+        render_onepager_deck_pdf(
+            deck, marking=marking, source=source, product=generator, payload=payload
         ),
         PDF_MEDIA,
-        attachment(lay.title, "one-pager", "pdf"),
+        attachment(deck.pages[0].title, "one-pager", "pdf"),
     )
 
 
@@ -1143,11 +1157,12 @@ def compare_pptx(
     generator: str,
     prepared: dt.date | None = None,
 ) -> Download | str:
-    """The compare slide, as native PowerPoint shapes — or the refusal sentence."""
+    """The compare slides, as native PowerPoint shapes — one slide per page of the deck
+    (LODESTAR 2.5) — or the refusal sentence."""
     made = today if prepared is None else prepared
-    lay = onepager_compare_layout(st, today, made)
+    deck = onepager_compare_deck(st, today, made)
     doc, _omitted = onepager_compare_view(st)
-    if lay is None or doc is None:
+    if deck is None or doc is None:
         return _no_compare_slide(st)
     source = (
         f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
@@ -1158,17 +1173,17 @@ def compare_pptx(
         return recorded
     payload, settings = recorded
     return Download(
-        render_onepager_compare_pptx(
-            lay,
+        render_onepager_compare_deck_pptx(
+            deck,
             marking=marking,
             source=source,
             product=generator,
             payload=payload,
             settings=settings,
-            facts=_compare_facts(st, lay),
+            facts=_compare_facts(st, [p for page in deck.pages for p in page.items]),
         ),
         PPTX_MEDIA,
-        attachment(lay.title, "one-pager-compare", "pptx"),
+        attachment(deck.pages[0].title, "one-pager-compare", "pptx"),
     )
 
 
@@ -1179,11 +1194,12 @@ def compare_pdf(
     generator: str,
     prepared: dt.date | None = None,
 ) -> Download | str:
-    """The Compare slide as a one-page PDF carrying its record (ADR-0544) — or the refusal."""
+    """The Compare slides as a PDF carrying its record (ADR-0544) — one page per slide of the
+    deck (LODESTAR 2.5) — or the refusal."""
     made = today if prepared is None else prepared
-    lay = onepager_compare_layout(st, today, made)
+    deck = onepager_compare_deck(st, today, made)
     doc, _omitted = onepager_compare_view(st)
-    if lay is None or doc is None:
+    if deck is None or doc is None:
         return _no_compare_slide(st)
     source = (
         f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
@@ -1194,25 +1210,32 @@ def compare_pdf(
         return recorded
     payload, _settings = recorded
     return Download(
-        render_onepager_compare_pdf(
-            lay, marking=marking, source=source, product=generator, payload=payload
+        render_onepager_compare_deck_pdf(
+            deck, marking=marking, source=source, product=generator, payload=payload
         ),
         PDF_MEDIA,
-        attachment(lay.title, "one-pager-compare", "pdf"),
+        attachment(deck.pages[0].title, "one-pager-compare", "pdf"),
     )
 
 
-def _left_off_notes(lay: Any, said: Words) -> list[str]:
-    """What the workbook's Notes table says about the rows a full slide leaves off (ADR-0545):
-    the layout's own sentence — how many and why — then the rows by name. The workbook's tables
-    hold EVERY row whatever the slide could draw; this is how it says which of them the slide
-    of this very export does not show. ``[]`` when the slide holds the whole list (or there is
-    no slide). ``said`` is the words of the slide's document(s) (:func:`words`): a schedule's
-    tasks are no list's rows (the lead's ruling on B11's V3)."""
-    if lay is None:
+def _deck_notes(deck: Deck | None) -> list[str]:
+    """What the workbook's Notes table says about the slides (LODESTAR 2.5, stage P): nothing is
+    left off for space on any export, so no left-off sentence — and on a deck of two or more
+    slides its one sentence saying how many and why (page 1's first note, the deck's own words:
+    :func:`~schedule_forensics.reports.onepager.slides_note`). ``[]`` for one slide, or none."""
+    if deck is None or len(deck.pages) < 2:
         return []
-    lead, gone, _rest = left_off_notice(lay, said)
-    return [lead, *left_off_note(gone, said)] if gone else []
+    return deck_notes(deck)[:1]
+
+
+def _deck_link_parts(deck: Deck | None, why: str) -> tuple[list[PlacedLink], list[str]]:
+    """The workbook's "Logic links" inputs over EVERY page of the deck (LODESTAR 2.5): the links
+    drawn on any slide, and every page's link notes in page order — a link across two slides is
+    drawn on neither and named from each end; a link handed to one page is noted once. With no
+    deck, nothing drawn and ``why``."""
+    if deck is None:
+        return [], [why]
+    return deck_links(deck), [n for page in deck.pages for n in page.link_notes]
 
 
 def onepager_workbook(
@@ -1223,12 +1246,12 @@ def onepager_workbook(
     doc, omitted = onepager_view(st)
     if doc is None:
         return "load a one-pager list first — there is nothing to export"
-    lay = onepager_layout(st, today, prepared)
+    deck = onepager_deck(st, today, prepared)
     ts = onepager_tableset(
         doc,
         st.onepager_window,
         omitted,
-        extra_notes=(*layout_notes(doc), *_left_off_notes(lay, words(doc.derived))),
+        extra_notes=(*layout_notes(doc), *_deck_notes(deck)),
     )
     # no slide at all: the window hid every item — or the list has none to show (review SKL-5)
     # — or it is a schedule that draws no task yet, which is no list without a usable item
@@ -1237,9 +1260,7 @@ def onepager_workbook(
         why = _NO_SLIDE_TASKS if said.schedule else _NO_SLIDE
     else:
         why = _NO_TASKS if said.schedule else _NO_ITEMS
-    ts = _with_links(
-        ts, st.onepager_links, lay.links if lay else [], lay.link_notes if lay else [why]
-    )
+    ts = _with_links(ts, st.onepager_links, *_deck_link_parts(deck, why))
     return _with_record(st, "timeline", ts, st.onepager_window, generator)
 
 
@@ -1255,12 +1276,12 @@ def compare_workbook(
         if empty:
             return f"{empty} — nothing to export"
         return "load a PRIOR and a CURRENT one-pager list first — nothing to export"
-    lay = onepager_compare_layout(st, today, prepared)
+    deck = onepager_compare_deck(st, today, prepared)
     ts = compare_tableset(
         doc,
         st.onepager_compare_window,
         omitted,
-        extra_notes=_left_off_notes(lay, doc.said),
+        extra_notes=_deck_notes(deck),
         full=change_log_doc(st),
     )
     full = onepager_compare_doc(st)
@@ -1271,12 +1292,7 @@ def compare_workbook(
         why = _WAITS_FOR_FIELDS
     else:
         why = _NO_FILE_ROWS if with_schedule else _NO_ROWS
-    ts = _with_links(
-        ts,
-        st.onepager_compare_links,
-        lay.links if lay else [],
-        lay.link_notes if lay else [why],
-    )
+    ts = _with_links(ts, st.onepager_compare_links, *_deck_link_parts(deck, why))
     return _with_record(st, "compare", ts, st.onepager_compare_window, generator)
 
 

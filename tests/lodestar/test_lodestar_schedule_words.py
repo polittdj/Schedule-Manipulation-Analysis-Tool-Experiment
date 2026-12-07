@@ -1253,7 +1253,13 @@ def test_the_census_sees_the_sheet_words_of_an_excel_session() -> None:
     found = seen.found()
     by_surface = Counter(surface.split(" ")[0] for _session, surface, _w, _c in found)
     assert set(by_surface) == {"answer", "page", "api", "pptx", "pdf", "xlsx"}, by_surface
-    assert all(count >= 30 for count in by_surface.values()), by_surface
+    # LODESTAR 2.5 (stage Px): no export leaves a row off for space, so the left-off rows — one
+    # "row N" each, most of what the exports used to carry — are on none of them; the exports'
+    # floor is what they write without them (measured at the Px build: pptx 10, pdf 7, xlsx 15)
+    pages = {k: n for k, n in by_surface.items() if k in ("answer", "page", "api")}
+    exports = {k: n for k, n in by_surface.items() if k in ("pptx", "pdf", "xlsx")}
+    assert all(count >= 30 for count in pages.values()), by_surface
+    assert all(count >= 5 for count in exports.values()), by_surface
     kinds = {
         name
         for name, pattern in PATTERNS.items()
@@ -1286,7 +1292,8 @@ def test_the_census_reads_inside_the_containers() -> None:
         assert len(files) >= 4, (kind, len(files))
         read_inside = sum(len(hits(text)) for data in files for _part, text in inside(data))
         in_the_bytes = sum(len(hits(canon(data.decode("latin-1")))) for data in files)
-        assert read_inside >= 30 and in_the_bytes == 0, (kind, read_inside, in_the_bytes)
+        # >= 5, not 30 (LODESTAR 2.5, stage Px): the left-off rows are on no export any more
+        assert read_inside >= 5 and in_the_bytes == 0, (kind, read_inside, in_the_bytes)
 
 
 def test_no_surface_of_a_schedule_session_cites_a_sheet() -> None:
@@ -1579,11 +1586,23 @@ def test_a_schedule_slide_that_leaves_tasks_off_names_them_by_unique_id() -> Non
         "flagged tasks are left off the slide (named below) and 39 are drawn, in 39 rows across "
         "39 swimlanes. Flag fewer tasks, or split them between two one-pagers."
     )
-    for surface in ("api state", "pptx ppt/notesSlides", "pdf", "xlsx"):
+    # the PAGE's one slide still leaves them off (its half moves with stage Pb, G4) ...
+    assert line in _texts(seen, "timeline capacity", "api state")
+    assert lead in _texts(seen, "timeline capacity", "api state")
+    # ... and NO export leaves a task off for space (LODESTAR 2.5, stage Px): the deck draws
+    # every flagged task once, on as many slides as it takes, and the workbook says how many
+    for surface in ("pptx", "pdf", "xlsx"):
         said = _texts(seen, "timeline capacity", surface)
-        assert line in said, surface
-    for surface in ("api state", "xlsx"):
-        assert lead in _texts(seen, "timeline capacity", surface), surface
+        assert line not in said and lead not in said, surface
+        assert "left off" not in said, surface
+    needs = re.findall(
+        r"This schedule needs (\d+) slides so that its labels stay readable \(at least 5\.0 pt\): "
+        r"every flagged task is drawn once\.",
+        _texts(seen, "timeline capacity", "xlsx"),
+    )
+    deck = zipfile.ZipFile(io.BytesIO(seen.exports[("timeline capacity", "pptx")]))
+    slides = [n for n in deck.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)]
+    assert len(needs) == 1 and int(needs[0]) == len(slides) >= 2, (needs, sorted(slides))
     gone = "1.1 · Notice to proceed (1/5/26, Unique ID 11)"
     for surface in ("api state", "xlsx"):
         assert gone in _texts(seen, "timeline window", surface), surface
@@ -2498,7 +2517,9 @@ LIST_WORDS: dict[str, str] = {
 #: ``(surface, its EXACT phrase)``: said of a schedule today, owned by a later stage (D2's
 #: painters: ``reports/pdf.py::_ANNEX_HEAD``) — exempt on that surface only, and each must
 #: still be found there, so the exemption cannot outlive what it exempts.
-LIST_WORDS_LATER: tuple[tuple[str, str], ...] = (("pdf", "Rows left off the slide"),)
+#: (LODESTAR 2.5, stage Px: the PDF's "Rows left off the slide" page is written by no export any
+#: more — nothing is left off for space — so its exemption is gone and the phrase is caught.)
+LIST_WORDS_LATER: tuple[tuple[str, str], ...] = ()
 
 
 def _list_words(surfaces: list[tuple[str, str, str]]) -> list[tuple[str, str, str, str]]:
@@ -2568,11 +2589,28 @@ def test_the_left_off_sentences_of_a_schedule_slide_speak_of_tasks(case: str) ->
     "Read with an assumption" (attack SK8A-01). Seen red on 534b33c5."""
     seen = _w_census()[0]
     if case == "workbook-notes":
-        for session in ("crowded", "crowded pair"):
+        # LODESTAR 2.5 (stage Px): the workbook belongs to the export, and no export leaves a
+        # task off — its Notes say how many slides the deck takes, in a schedule's words
+        for session, said in (
+            (
+                "crowded",
+                "This schedule needs {k} slides so that its labels stay readable (at "
+                "least 5.0 pt): every flagged task is drawn once.",
+            ),
+            (
+                "crowded pair",
+                "This comparison needs {k} slides so that its labels stay readable "
+                "(at least 5.0 pt): every compared task is drawn once.",
+            ),
+        ):
             gone = seen.states[session]["layout"]["left_off"]
             book = _texts(seen.seen, session, "xlsx")
-            assert _TASKS_LEFT_OFF + gone[0] in book, session
-            assert "does not fit one slide even at the smallest size: the last" in book, session
+            assert gone and _TASKS_LEFT_OFF + gone[0] not in book, session
+            assert "does not fit one slide" not in book and "left off" not in book, session
+            pptx = seen.seen.exports[(session, "pptx")]
+            names = zipfile.ZipFile(io.BytesIO(pptx)).namelist()
+            k = sum(1 for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
+            assert k >= 2 and book.count(said.format(k=k)) == 1, (session, k)
             assert "the list does not fit one page" not in book, session
         return
     session = "crowded" if case == "timeline" else "crowded pair"
@@ -2659,7 +2697,25 @@ def test_an_excel_session_keeps_every_one_of_these_sentences() -> None:
         assert len(gone) >= 5, len(gone)
         assert lay["subtitle"].endswith(f" · {len(gone)} rows left off (does not fit one slide)")
         assert _ROWS_LEFT_OFF + "; ".join(gone) in lay["notes"]
-        assert _ROWS_LEFT_OFF + gone[0] in _texts(seen, session, "xlsx")
+        # the export's workbook leaves no row off (LODESTAR 2.5, stage Px): its Notes say how
+        # many slides the deck takes, in a list's (a comparison's) words — kept for an Excel list
+        book = _texts(seen, session, "xlsx")
+        assert _ROWS_LEFT_OFF + gone[0] not in book and "left off" not in book, session
+        what, every = (
+            ("comparison", "every compared row")
+            if session.endswith("pair")
+            else ("list", "every row of the list")
+        )
+        names = zipfile.ZipFile(io.BytesIO(seen.exports[(session, "pptx")])).namelist()
+        k = sum(1 for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
+        assert k >= 2, (session, k)
+        assert (
+            book.count(
+                f"This {what} needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+                f"{every} is drawn once."
+            )
+            == 1
+        ), (session, k)
         if lay["legend_note"]:
             assert re.search(r"with them \d+ more rows? would be left off it", lay["legend_note"])
         left = {n["key"]: n for n in st["notices"]}["left-off"]

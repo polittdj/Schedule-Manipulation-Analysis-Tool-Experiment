@@ -392,6 +392,14 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-label,.lss-date{fill:var(--text-primary);font-family:var(--font-sans);stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke;pointer-events:none}
 .lss-label.is-in,.lss-date.is-in{fill:var(--bar-ink,var(--accent-contrast));stroke:none}
 .lss-delta{font-family:var(--font-mono);font-weight:600}
+/* LODESTAR 2.5: a bar's finished part — the span in its hue's --viz-N-done tone (the painter's fill)
+   and the done mark in the bar's INSIDE ink, the ink a text set inside that bar takes (--bar-ink with
+   the dates at the bar, else 2.2's) — and a Compare row's driving-slack run in the neutral muted ink,
+   or, inside its bar, in that bar's ink like the label it follows */
+.lss-done-span,.lss-done-mark,.lss-legend-done{stroke:none;pointer-events:none}
+.lss-done-mark{fill:var(--bar-ink,var(--accent-contrast))}
+.lss-slack{font-family:var(--font-mono);font-weight:600;fill:var(--text-muted)}
+.lss-label.is-in .lss-slack{fill:var(--bar-ink,var(--accent-contrast))}
 .lss-badge-bg{fill-opacity:.16}
 .lss-badge{font-family:var(--font-mono);font-weight:700;letter-spacing:.4px;stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke}
 .is-st-slipped{fill:var(--status-fail)}
@@ -419,6 +427,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-legend-dd{stroke:var(--status-fail);stroke-width:1;stroke-dasharray:2 1.5}
 .lss-legend-linkline{stroke:var(--text-primary);stroke-width:.9}
 .lss-legend-new{fill:var(--status-info);font-family:var(--font-mono);font-size:5px;font-weight:700}
+/* the driving-slack key's "DS": the run's two letters, bold, at the legend's size (the painter's) */
+.lss-legend-ds{fill:var(--text-muted);font-family:var(--font-sans);font-weight:700}
 .lss-item{cursor:default}
 .lss-item.is-hot{cursor:pointer}
 .lss-hit{fill:transparent}

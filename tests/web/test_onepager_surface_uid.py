@@ -26,7 +26,9 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+import io
 import re
+import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
@@ -631,6 +633,14 @@ def _capacity_rows(n: int) -> tuple[tuple[object, ...], ...]:
     return tuple(out)
 
 
+def _slides(download: object) -> int:
+    """The slide parts of an exported deck (LODESTAR 2.5: an export draws every row once)."""
+    data = getattr(download, "content", None)
+    assert isinstance(data, bytes), download
+    names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+    return sum(1 for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
+
+
 def test_rows_a_full_slide_leaves_off_are_named_in_a_warning_of_their_own(
     client: TestClient, state: SessionState
 ) -> None:
@@ -655,13 +665,19 @@ def test_rows_a_full_slide_leaves_off_are_named_in_a_warning_of_their_own(
     # every row left off is still in ▦ DATA ...
     drawer = page[page.index("<div class=sf-drawer hidden>") :]
     assert drawer.count("<tr><td>") == 130 and "Row 129" in drawer
-    # ... and in the workbook, whose Notes say which rows its own slide does not show
+    # ... and in the workbook — whose export leaves no row off (LODESTAR 2.5, stage Px): its Notes
+    # name none, and say how many slides the export's deck takes to draw every row once
     ts = actions.onepager_workbook(state, TODAY)
     assert not isinstance(ts, str)
     assert len(ts.tables[0].rows) == 130
-    notes = [r[0] for r in next(t for t in ts.tables if t.title == "Notes").rows]
-    assert any(f"the last {n} rows of the sheet are left off the slide" in str(x) for x in notes)
-    assert any(str(x).startswith("left off the slide (") and "Row 129" in str(x) for x in notes)
+    notes = [str(r[0]) for r in next(t for t in ts.tables if t.title == "Notes").rows]
+    assert not any("left off" in x for x in notes), notes
+    k = _slides(actions.onepager_pptx(state, TODAY, "CUI", "POLARIS²"))
+    said = (
+        f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
+        "row of the list is drawn once."
+    )
+    assert k >= 2 and notes.count(said) == 1, (k, notes)
 
 
 def test_a_slide_that_holds_its_list_says_nothing_about_rows_left_off(
@@ -691,12 +707,18 @@ def test_the_compare_page_names_its_left_off_rows_too(
     # the change log and the compared rows are of the LISTS, not of what the slide could draw
     _head, compared = _table(page, "opc-table")
     assert len(compared) == 130
-    # ... and the workbook's Notes say which rows its own slide does not show
+    # ... and the workbook leaves no row off (LODESTAR 2.5, stage Px): its Notes name none, and
+    # say how many slides the export's deck takes to draw every compared row once
     ts = actions.compare_workbook(state, TODAY)
     assert not isinstance(ts, str)
     notes = [str(r[0]) for r in next(t for t in ts.tables if t.title == "Notes").rows]
-    assert any(f"the last {n} rows of the sheet are left off the slide" in x for x in notes)
-    assert any(x.startswith("left off the slide (") and "Row 129" in x for x in notes)
+    assert not any("left off" in x for x in notes), notes
+    k = _slides(actions.compare_pptx(state, TODAY, "CUI", "POLARIS²"))
+    said = (
+        f"This comparison needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+        "every compared row is drawn once."
+    )
+    assert k >= 2 and notes.count(said) == 1, (k, notes)
     compared_table = next(t for t in ts.tables if t.title.startswith("Compared items"))
     assert len(compared_table.rows) == 130
 

@@ -61,6 +61,16 @@ slide — and so is a legend that gave up its swimlane colour chips to make room
 (``legend_note``); only then does the package gain its notes parts: a deck that leaves nothing
 off is the sixteen parts it always was.
 
+**A deck of K slides (LODESTAR 2.5, stage P).** :func:`render_onepager_deck_pptx` and
+:func:`render_onepager_compare_deck_pptx` write every page of a
+:class:`~schedule_forensics.reports.onepager.Deck` as one slide, each painted by the same code as
+the one-slide deck (:func:`_timeline_slide` / :func:`_compare_slide`), with BOTH marking strips
+and the source line: nothing is left off for space, so no slide of a deck carries a left-off
+note. The Title of slide 1 alone carries the settings record; every slide's items carry their
+alt text, each naming its swimlane BARE (:func:`bare_lane_names` — never the drawn
+"… (continued)"). A slide's speaker notes are only its logic links to ANOTHER slide
+(:func:`cross_slide_notes`). A deck that fits one slide is the one-slide deck, byte for byte.
+
 **Dates at the bar (LODESTAR 2.4).** Where the layout draws a bar's start and finish dates as
 runs of their own (:data:`~schedule_forensics.reports.onepager.DATE_RUNS`; the operator's ruling
 of 2026-12-01: the start date LEFT of the bar, the finish RIGHT of it, or inside it at that end),
@@ -86,9 +96,11 @@ from typing import TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
+    ON_SLIDE_REASON,
     SUB_EXPORT_F,
     TITLE_EXPORT_F,
     Band,
+    Deck,
     Lane,
     Layout,
     LegendEntry,
@@ -485,12 +497,14 @@ def _core(product: str) -> str:
     )
 
 
-def _app(product: str) -> str:
+def _app(product: str, slides: int = 1) -> str:
+    """The extended properties: the program, and the deck's slide count (``1`` on a one-slide
+    deck, as always written)."""
     return (
         _XML + "<Properties "
         'xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
         'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
-        f"<Application>{_esc(product)}</Application><Slides>1</Slides></Properties>"
+        f"<Application>{_esc(product)}</Application><Slides>{slides}</Slides></Properties>"
     )
 
 
@@ -839,11 +853,70 @@ def _package(
     relationship to it. With ``notes`` (ADR-0545: the rows a slide left off, one paragraph each)
     four more join — a notes master, its theme, the slide's notes page and their rels — with
     their Overrides, the presentation's ``notesMasterIdLst`` and the slide's relationship to its
-    notes. Without either, exactly the sixteen parts written before, byte for byte."""
+    notes. Without either, exactly the sixteen parts written before, byte for byte. One slide:
+    :func:`_package_deck`'s first case."""
+    return _package_deck([slide], product, payload, [notes or []])
+
+
+def _slide_rels(n: int, noted: bool) -> str:
+    """Slide ``n``'s relationships: its layout, and its notes page when it has one."""
+    if not noted:
+        return _SLIDE_RELS
+    return _rels(
+        [
+            ("slideLayout", "../slideLayouts/slideLayout1.xml"),
+            ("notesSlide", f"../notesSlides/notesSlide{n}.xml"),
+        ]
+    )
+
+
+def _notes_slide_rels(n: int) -> str:
+    """Notes page ``n``'s relationships: the notes master and the slide it belongs to."""
+    return _rels(
+        [("notesMaster", "../notesMasters/notesMaster1.xml"), ("slide", f"../slides/slide{n}.xml")]
+    )
+
+
+def _package_deck(
+    slides: Sequence[_Slide],
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    notes: Sequence[Sequence[str]] = (),
+) -> bytes:
+    """The zip of a deck of ``K = len(slides)`` slides (LODESTAR 2.5, stage P): ``notes[n - 1]``
+    is slide ``n``'s speaker notes, one paragraph each (none: no notes page for it). ONE slide is
+    the package :func:`_package` always wrote, byte for byte. Slides 2..K each add their part, its
+    rels and its content-type Override (after slide 1's), a ``sldId`` (``256 + n - 1``) and a
+    presentation relationship APPENDED after every pair a one-slide deck has (customXml and the
+    notes master included), so no relationship id of the one-slide deck renumbers; the app
+    properties count ``<Slides>K</Slides>``. A notes master and its theme are written once, when
+    any slide has notes; a notes page only for a slide with notes, related both ways. NUMBERS."""
+    count = len(slides)
+    if count < 1:
+        raise ValueError("a deck has at least one slide")
+    per = [list(notes[n]) if n < len(notes) else [] for n in range(count)]
+    noted = [n + 1 for n, lines in enumerate(per) if lines]
     carrying = payload is not None
-    noted = bool(notes)
     content_types = _CONTENT_TYPES
-    for extra, wanted in ((_CUSTOM_XML_OVERRIDE, carrying), (_NOTES_OVERRIDES, noted)):
+    if count > 1:
+        slide_ct = 'presentationml.slide+xml"/>'
+        more = "".join(
+            f'<Override PartName="/ppt/slides/slide{n}.xml" ContentType="{_CT_BASE}{slide_ct}'
+            for n in range(2, count + 1)
+        )
+        first = f'<Override PartName="/ppt/slides/slide1.xml" ContentType="{_CT_BASE}{slide_ct}'
+        content_types = content_types.replace(first, first + more)
+    notes_overrides = (
+        f'<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="{_CT_BASE}'
+        'presentationml.notesMaster+xml"/>'
+        + "".join(
+            f'<Override PartName="/ppt/notesSlides/notesSlide{n}.xml" ContentType="{_CT_BASE}'
+            'presentationml.notesSlide+xml"/>'
+            for n in noted
+        )
+        + f'<Override PartName="/ppt/theme/theme2.xml" ContentType="{_CT_BASE}theme+xml"/>'
+    )
+    for extra, wanted in ((_CUSTOM_XML_OVERRIDE, carrying), (notes_overrides, bool(noted))):
         if wanted:
             content_types = content_types.replace("</Types>", extra + "</Types>")
     pres_pairs = [*_PRESENTATION_REL_PAIRS, *([_CUSTOM_XML_REL] if carrying else [])]
@@ -856,12 +929,19 @@ def _package(
             "</p:sldMasterIdLst><p:notesMasterIdLst>"
             f'<p:notesMasterId r:id="rId{len(pres_pairs)}"/></p:notesMasterIdLst>',
         )
-    presentation_rels = _rels(pres_pairs) if carrying or noted else _PRESENTATION_RELS
+    if count > 1:
+        ids = ""
+        for n in range(2, count + 1):
+            pres_pairs.append(("slide", f"slides/slide{n}.xml"))
+            ids += f'<p:sldId id="{255 + n}" r:id="rId{len(pres_pairs)}"/>'
+        presentation = presentation.replace("</p:sldIdLst>", ids + "</p:sldIdLst>")
+    changed = carrying or bool(noted) or count > 1
+    presentation_rels = _rels(pres_pairs) if changed else _PRESENTATION_RELS
     parts = [
         ("[Content_Types].xml", content_types),
         ("_rels/.rels", _ROOT_RELS),
         ("docProps/core.xml", _core(product)),
-        ("docProps/app.xml", _app(product)),
+        ("docProps/app.xml", _app(product, count)),
         ("ppt/presentation.xml", presentation),
         ("ppt/_rels/presentation.xml.rels", presentation_rels),
         ("ppt/theme/theme1.xml", _THEME),
@@ -872,23 +952,29 @@ def _package(
         ("ppt/slideMasters/_rels/slideMaster1.xml.rels", _MASTER_RELS),
         ("ppt/slideLayouts/slideLayout1.xml", _LAYOUT_PART),
         ("ppt/slideLayouts/_rels/slideLayout1.xml.rels", _LAYOUT_RELS),
-        ("ppt/slides/slide1.xml", slide.xml()),
-        ("ppt/slides/_rels/slide1.xml.rels", _SLIDE_NOTES_RELS if noted else _SLIDE_RELS),
     ]
+    for n, slide in enumerate(slides, start=1):
+        parts += [
+            (f"ppt/slides/slide{n}.xml", slide.xml()),
+            (f"ppt/slides/_rels/slide{n}.xml.rels", _slide_rels(n, n in noted)),
+        ]
     if payload is not None:
         parts += [
             ("customXml/item1.xml", _custom_xml_item(payload)),
             ("customXml/itemProps1.xml", _CUSTOM_XML_PROPS),
             ("customXml/_rels/item1.xml.rels", _CUSTOM_XML_ITEM_RELS),
         ]
-    if notes:
+    if noted:
         parts += [
             ("ppt/notesMasters/notesMaster1.xml", _NOTES_MASTER),
             ("ppt/notesMasters/_rels/notesMaster1.xml.rels", _NOTES_MASTER_RELS),
             ("ppt/theme/theme2.xml", _THEME),
-            ("ppt/notesSlides/notesSlide1.xml", _notes_slide(notes)),
-            ("ppt/notesSlides/_rels/notesSlide1.xml.rels", _NOTES_SLIDE_RELS),
         ]
+        for n in noted:
+            parts += [
+                (f"ppt/notesSlides/notesSlide{n}.xml", _notes_slide(per[n - 1])),
+                (f"ppt/notesSlides/_rels/notesSlide{n}.xml.rels", _notes_slide_rels(n)),
+            ]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, content in parts:
@@ -1244,28 +1330,13 @@ def left_off_text(lay: Layout | CompareLayout) -> list[str]:
     return [f"{lead} {lay.legend_note}" if lay.legend_note else lead, *rows]
 
 
-# ── the notes page (ADR-0545): written ONLY for a slide that leaves something off ─────────────
+# ── the notes page (ADR-0545): written ONLY for a slide that leaves something off — or, on a
+#    deck (LODESTAR 2.5), for a slide with a logic link to another slide ─────────────────────────
 
-_NOTES_OVERRIDES = (
-    f'<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="{_CT_BASE}'
-    'presentationml.notesMaster+xml"/>'
-    f'<Override PartName="/ppt/notesSlides/notesSlide1.xml" ContentType="{_CT_BASE}'
-    'presentationml.notesSlide+xml"/>'
-    f'<Override PartName="/ppt/theme/theme2.xml" ContentType="{_CT_BASE}theme+xml"/>'
-)
 _NOTES_MASTER_REL = ("notesMaster", "notesMasters/notesMaster1.xml")
 #: A notes master relates to a theme part OF ITS OWN (every PowerPoint-authored package gives
 #: each master one), so the slide's theme is written a second time as ``theme2.xml``.
 _NOTES_MASTER_RELS = _rels([("theme", "../theme/theme2.xml")])
-_NOTES_SLIDE_RELS = _rels(
-    [("notesMaster", "../notesMasters/notesMaster1.xml"), ("slide", "../slides/slide1.xml")]
-)
-_SLIDE_NOTES_RELS = _rels(
-    [
-        ("slideLayout", "../slideLayouts/slideLayout1.xml"),
-        ("notesSlide", "../notesSlides/notesSlide1.xml"),
-    ]
-)
 
 
 def _notes_ph(ident: int, name: str, ph: str, locks: str, body: str) -> str:
@@ -1495,8 +1566,36 @@ def render_onepager_pptx(
     ``None`` writes the deck exactly as before. ``facts`` (LODESTAR 2.5) are a schedule's items'
     ``shape`` and ``percent`` by Unique ID, written into their shapes' alt text as handed (the
     module doc); ``None`` writes every byte as before."""
-    lay = layout
-    carrying = settings is not None
+    return _package(
+        _timeline_slide(
+            layout,
+            marking=marking,
+            source=source,
+            settings=settings,
+            carrying=settings is not None,
+            facts=facts,
+        ),
+        product,
+        payload,
+        left_off_text(layout),
+    )
+
+
+def _timeline_slide(
+    lay: Layout,
+    *,
+    marking: str,
+    source: str,
+    settings: Mapping[str, object] | None,
+    carrying: bool,
+    facts: Mapping[str, Mapping[str, str]] | None,
+    lanes: Mapping[int, str] | None = None,
+) -> _Slide:
+    """One Timeline slide's shapes — :func:`render_onepager_pptx`'s painting, moved here whole so
+    a deck paints each of its pages with it (LODESTAR 2.5, stage P). ``settings`` is written on
+    the Title (a deck's FIRST slide only); ``carrying`` writes every item's alt text (each slide
+    of a deck that carries a record); ``lanes`` names an item's swimlane in that alt text by its
+    deck index — the BARE name (:func:`bare_lane_names`) — and ``None`` by its drawn name."""
     s = _Slide()
     s.text(0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)")
     s.text(
@@ -1580,7 +1679,7 @@ def render_onepager_pptx(
         hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
         descr = _item_descr(
             carrying,
-            lane=lay.lanes[p.lane].name,
+            lane=_alt_lane(lay, p.lane, lanes),
             name=p.name,
             start=p.start,
             finish=p.finish,
@@ -1682,7 +1781,7 @@ def render_onepager_pptx(
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
         s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
     _footer(s, lay, source, timeline_read_me(risks_drawn), lay.x1)
-    return _package(s, product, payload, left_off_text(lay))
+    return s
 
 
 # ── the One-Pager COMPARE slide (ADR-0465) ────────────────────────────────────────────────────
@@ -1732,8 +1831,35 @@ def render_onepager_compare_pptx(
     ``facts`` (LODESTAR 2.5) are keyed by ``(side, Unique ID)``: a ghost's record takes its
     ``("prior", uid)`` entry, a solid shape's its ``("current", uid)`` one; ``None`` writes every
     byte as before."""
-    lay = layout
-    carrying = settings is not None
+    return _package(
+        _compare_slide(
+            layout,
+            marking=marking,
+            source=source,
+            settings=settings,
+            carrying=settings is not None,
+            facts=facts,
+        ),
+        product,
+        payload,
+        left_off_text(layout),
+    )
+
+
+def _compare_slide(
+    lay: CompareLayout,
+    *,
+    marking: str,
+    source: str,
+    settings: Mapping[str, object] | None,
+    carrying: bool,
+    facts: Mapping[tuple[str, str], Mapping[str, str]] | None,
+    lanes: Mapping[int, str] | None = None,
+) -> _Slide:
+    """One Compare slide's shapes — :func:`render_onepager_compare_pptx`'s painting, moved here
+    whole (as :func:`_timeline_slide`): ``settings`` on the Title of a deck's first slide only,
+    ``carrying`` every item's alt text, ``lanes`` the BARE swimlane names by deck index — on the
+    ghost's record and the solid shape's alike (``prior_lane`` stays the data it was)."""
     s = _Slide()
     s.text(0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)")
     s.text(
@@ -1847,7 +1973,7 @@ def render_onepager_compare_pptx(
     risks_drawn = False
     for p in lay.items:
         hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
-        lane_name = lay.lanes[p.lane].name
+        lane_name = _alt_lane(lay, p.lane, lanes)
         # the row's Unique ID and, for a pair matched by it, what the task WAS called and where
         # it sat (ADR-0545) — on both of its shapes' records, so a deck whose record was
         # stripped rebuilds the PRIOR row under its own name and swimlane
@@ -2066,4 +2192,100 @@ def render_onepager_compare_pptx(
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
         s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
     _footer(s, lay, source, compare_read_me(lay.status_label, risks_drawn), lay.summary_x1)
-    return _package(s, product, payload, left_off_text(lay))
+    return s
+
+
+# ── the deck: K slides in one package (LODESTAR 2.5, stage P) ───────────────────────────────
+
+
+def _alt_lane(lay: Layout | CompareLayout, at: int, lanes: Mapping[int, str] | None) -> str:
+    """The swimlane an item's alt text names: by deck index from ``lanes`` (the bare name) on a
+    deck's slide, else the drawn name (the one-slide renderers, as always)."""
+    lane = lay.lanes[at]
+    return lane.name if lanes is None else lanes[lane.index]
+
+
+def bare_lane_names(deck: Deck) -> dict[int, str]:
+    """Every swimlane of ``deck`` by its deck index (``Lane.index``), named as its FIRST part is
+    drawn — the earliest page that holds it at a position NOT in that page's ``continued`` —
+    never by stripping :data:`~schedule_forensics.reports.onepager.CONTINUED` (a real swimlane
+    may be named "X (continued)"). What every DATA write of a deck takes (PT-02)."""
+    names: dict[int, str] = {}
+    for k, page in enumerate(deck.pages):
+        later = set(deck.continued[k]) if k < len(deck.continued) else set()
+        for at, lane in enumerate(page.lanes):
+            if at not in later:
+                names.setdefault(lane.index, lane.name)
+    return names
+
+
+def cross_slide_notes(page: Layout | CompareLayout, slides: int) -> list[str]:
+    """``page``'s logic-link notes that say an end is drawn on ANOTHER slide of a ``slides``-slide
+    deck (:data:`~schedule_forensics.reports.onepager.ON_SLIDE_REASON`) — the speaker notes of
+    its slide and the PDF's links annex; ``[]`` on a one-slide deck. A link across two slides is
+    named on each, from its own end."""
+    reasons = tuple(f"” {ON_SLIDE_REASON.format(m=m)}." for m in range(1, slides + 1))
+    return [n for n in page.link_notes if slides >= 2 and n.endswith(reasons)]
+
+
+def render_onepager_deck_pptx(
+    deck: Deck,
+    *,
+    marking: str,
+    source: str,
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    settings: Mapping[str, object] | None = None,
+    facts: Mapping[str, Mapping[str, str]] | None = None,
+) -> bytes:
+    """``deck``'s pages as ONE package of K slides (K = ``len(deck.pages)``), each painted as
+    :func:`render_onepager_pptx` paints one, with the marking strips and the source line on every
+    slide. ``settings`` go on slide 1's Title only; with them every slide's items carry their alt
+    text (bare swimlane names). A slide's notes are its links to another slide; nothing else. A
+    one-page deck is :func:`render_onepager_pptx`'s bytes on that page."""
+    lanes = bare_lane_names(deck)
+    count = len(deck.pages)
+    slides = [
+        _timeline_slide(
+            page,
+            marking=marking,
+            source=source,
+            settings=settings if k == 0 else None,
+            carrying=settings is not None,
+            facts=facts,
+            lanes=lanes,
+        )
+        for k, page in enumerate(deck.pages)
+    ]
+    notes = [cross_slide_notes(page, count) for page in deck.pages]
+    return _package_deck(slides, product, payload, notes)
+
+
+def render_onepager_compare_deck_pptx(
+    deck: Deck,
+    *,
+    marking: str,
+    source: str,
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    settings: Mapping[str, object] | None = None,
+    facts: Mapping[tuple[str, str], Mapping[str, str]] | None = None,
+) -> bytes:
+    """A Compare ``deck`` as one package of K slides — :func:`render_onepager_deck_pptx` with
+    each page painted as :func:`render_onepager_compare_pptx` paints one."""
+    lanes = bare_lane_names(deck)
+    count = len(deck.pages)
+    slides = [
+        _compare_slide(
+            page,
+            marking=marking,
+            source=source,
+            settings=settings if k == 0 else None,
+            carrying=settings is not None,
+            facts=facts,
+            lanes=lanes,
+        )
+        for k, page in enumerate(deck.pages)
+    ]
+    notes = [cross_slide_notes(page, count) for page in deck.pages]
+    return _package_deck(slides, product, payload, notes)

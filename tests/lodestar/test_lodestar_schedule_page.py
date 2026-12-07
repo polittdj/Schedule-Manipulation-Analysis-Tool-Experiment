@@ -1670,7 +1670,14 @@ def test_a_crowded_schedule_says_one_swimlane_and_an_excel_list_keeps_its_words(
     try:
         x.drop("crowd.xlsx", _CROWDED_LIST)
         assert _sizes(x.page("timeline").text, "list") == [EXCEL_CROWDED_SIZE]
-        assert EXCEL_CROWDED_SUBTITLE in _slide_words(x.export("pptx", "timeline"))
+        # the EXPORT (LODESTAR 2.5, stage Px): nothing is left off for space — the 400 rows are
+        # drawn on K slides, each subtitle the list's 2.4.0 counts, then " · slide k of K"
+        deck = x.export("pptx", "timeline")
+        parts = zipfile.ZipFile(BytesIO(deck)).namelist()
+        k = sum(1 for n in parts if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
+        drawn, counts = _slide_words(deck), EXCEL_CROWDED_SUBTITLE.split(" · 285 rows left")[0]
+        assert k >= 2 and "left off" not in drawn and EXCEL_CROWDED_SUBTITLE not in drawn, k
+        assert all(f"{counts} · slide {n} of {k}" in drawn for n in range(1, k + 1)), k
     finally:
         x.close()
 
