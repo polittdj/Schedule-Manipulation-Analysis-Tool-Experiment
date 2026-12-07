@@ -27,6 +27,10 @@ slide and to the no-overlap rule like any other text. A painted word that is nei
 text nor furniture is reported — nothing on the slide goes unjudged.
 
 A box is the oracle's INK box: as wide as measured, one em tall about the measured baseline.
+
+Every DOM judge asserts ``painted.problems == []`` — not :func:`unplaced`, which skips a text it
+never found — and a compare item's slack run (LODESTAR 2.5) is part of its label's ``<text>``,
+not a role of its own.
 """
 
 from __future__ import annotations

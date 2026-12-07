@@ -78,9 +78,10 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import re
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
@@ -125,6 +126,26 @@ LANE_PALETTE = (
     "556B2F",
     "4A6FA5",
     "8C6D46",
+)
+#: The FINISHED part of a bar of each print hue (LODESTAR 2.5, CONTRACT ruling 22 — the span from
+#: the bar's left end to the layout's ``progress_x``), by THE TONE RULE: each channel 35 % of the
+#: way from the hue to a POLE, integer half up — ``(13 * hue + 7 * pole + 10) // 20`` — the pole
+#: white (255) where the hue's contrast ink (:func:`contrast_ink`) is DARKER than the hue, black
+#: (0) where it is lighter. So the text set inside the bar keeps its ink and its 4.5:1 over the
+#: finished part too (8.37:1 at the least), and the done mark, drawn in that ink, stands out of
+#: both. Lighter than its hue on the orange, the amber and the teal (black ink), darker on the
+#: other seven (white ink). POLARIS² daylight's ``--lane-K-done`` tokens hold the same ten.
+LANE_TONE = (
+    "1E3C64",
+    "D99464",
+    "26512C",
+    "502967",
+    "D1B060",
+    "6DB3B3",
+    "682133",
+    "37461F",
+    "30486B",
+    "5B472E",
 )
 _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
 _TODAY, _WHITE, _CUI, _SYMBOL = "C00000", "FFFFFF", "4B2E83", "6B7280"
@@ -225,6 +246,64 @@ def inside_ink(lay: Layout | CompareLayout, hue: str) -> str:
     switch off, white on every hue, as 2.2 set it — so that slide is painted byte for byte as
     main painted it, colour included."""
     return contrast_ink(hue) if lay.date_runs else _WHITE
+
+
+#: DrawingML's ``roundRect`` default corner: 16.667 % of the shorter side (its ``adj`` 16667) —
+#: the corner every painter rounds a bar with. ONE constant: the PDF painter imports this one.
+_ROUND_F = 0.16667
+#: The straight segments a quarter arc of :func:`done_span_points` is drawn with.
+_ARC_STEPS = 8
+
+
+def _clip_x(
+    points: list[tuple[float, float]], edge: float, keep_left: bool
+) -> list[tuple[float, float]]:
+    """One step of Sutherland-Hodgman: the polygon ``points`` clipped to ``x <= edge``
+    (``keep_left``) or ``x >= edge``; a crossing lands EXACTLY on the edge."""
+    out: list[tuple[float, float]] = []
+    for i, cur in enumerate(points):
+        prev = points[i - 1]
+        cur_in = cur[0] <= edge if keep_left else cur[0] >= edge
+        prev_in = prev[0] <= edge if keep_left else prev[0] >= edge
+        if cur_in != prev_in:
+            t = (edge - prev[0]) / (cur[0] - prev[0])
+            out.append((edge, prev[1] + t * (cur[1] - prev[1])))
+        if cur_in:
+            out.append(cur)
+    return out
+
+
+def done_span_points(
+    x0: float, x1: float, y0: float, h: float, px: float, left: float | None = None
+) -> list[tuple[float, float]]:
+    """The outline of a bar's FINISHED part (LODESTAR 2.5) in slide points: the bar's rounded
+    rectangle — ``x0 .. x1`` wide, ``h`` high from ``y0``, its corner radius ``min(w, h) *``
+    :data:`_ROUND_F` (DrawingML's default, so the part follows the bar's own corners), each
+    quarter arc :data:`_ARC_STEPS` straight segments — clipped to ``x <= px`` and, with ``left``,
+    to ``x >= left`` (the done MARK: ``left = max(x0, px - 1)``). The ring is CLOSED (its first
+    point repeated last). ``[]`` — nothing to paint, never an error (LAW 2) — when nothing is
+    left: ``px <= x0``, ``left >= px``, or a bar with no width or height. ``px`` is the layout's
+    ``progress_x``, read, never computed here."""
+    w = x1 - x0
+    if w <= 0 or h <= 0 or px <= x0 or (left is not None and left >= px):
+        return []
+    r = min(w, h) * _ROUND_F
+    ring: list[tuple[float, float]] = []
+    for cx, cy, a0 in (
+        (x1 - r, y0 + r, -90.0),
+        (x1 - r, y0 + h - r, 0.0),
+        (x0 + r, y0 + h - r, 90.0),
+        (x0 + r, y0 + r, 180.0),
+    ):
+        for i in range(_ARC_STEPS + 1):
+            a = math.radians(a0 + 90.0 * i / _ARC_STEPS)
+            ring.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    ring = _clip_x(ring, px, keep_left=True)
+    if left is not None:
+        ring = _clip_x(ring, left, keep_left=False)
+    if len(ring) < 3:
+        return []
+    return [*ring, ring[0]]
 
 
 def _rels(pairs: list[tuple[str, str]]) -> str:
@@ -1287,20 +1366,72 @@ def _label(
     s: _Slide,
     lay: Layout | CompareLayout,
     p: Placed | PlacedCompare,
-    extra: tuple[str, str] | None,
+    runs: Sequence[tuple[str, str]],
     hue: str,
 ) -> None:
     """An item's label (:func:`label_block`) — bold inside its bar of ``hue``, in that bar's
     inside ink (:func:`inside_ink`: white, or on a slide with the dates at the bar its contrast
-    ink), glowing outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta) as
-    a bold run after the LAST line."""
+    ink), glowing outside it — with ``runs`` (``(text, colour)`` each: a risk's impact or a
+    delta, then the Compare row's driving-slack run) as bold runs after the LAST line, each after
+    a space — the text the layout measured (``" " + " ".join(runs)``)."""
     lines, align, x, y, w, h = label_block(lay, p)
     ink = inside_ink(lay, hue) if p.inside else _INK
     paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
-    if extra is not None:
-        paras[-1].append((" " + extra[0], extra[1], True))
+    for text, color in runs:
+        paras[-1].append((" " + text, color, True))
     s.paragraphs(
         x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
+    )
+
+
+def _slack_ink(lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> str:
+    """The driving-slack run's ink (LODESTAR 2.5, CONTRACT D6): the slide's neutral muted ink —
+    never a date-status colour — or, for a label set inside its bar, that bar's inside ink."""
+    return inside_ink(lay, hue) if p.inside else _MUTED
+
+
+def _finished_part(
+    s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, color: int
+) -> None:
+    """A bar's FINISHED part (LODESTAR 2.5, CONTRACT ruling 22), painted right over its bar: the
+    SPAN ``Done part: <name>`` from the bar's drawn left end to the layout's ``progress_x`` in the
+    lane's :data:`LANE_TONE`, its shape the bar's own rounded outline cut there
+    (:func:`done_span_points`), and — where the part stops short of the bar's end — the MARK
+    ``Done mark: <name>``, the last 1 pt of it, in the bar's inside ink. Nothing where the layout
+    carries no ``progress_x`` (LAW 2: never derived here from a percent), and nothing for an
+    outline clipped to nothing."""
+    px = p.progress_x
+    if px is None or p.x0 is None or p.x1 is None:
+        return
+    y0 = p.y - lay.bar_h / 2
+    span = done_span_points(p.x0, p.x1, y0, lay.bar_h, px)
+    if span:
+        tone = LANE_TONE[color % len(LANE_TONE)]
+        s.freeform(span, line=None, line_pt=0, fill=tone, closed=True, name=f"Done part: {p.name}")
+    if px < p.x1:
+        mark = done_span_points(p.x0, p.x1, y0, lay.bar_h, px, left=max(p.x0, px - 1))
+        if mark:
+            ink = inside_ink(lay, LANE_PALETTE[color % len(LANE_PALETTE)])
+            s.freeform(
+                mark, line=None, line_pt=0, fill=ink, closed=True, name=f"Done mark: {p.name}"
+            )
+
+
+#: The legend's slack glyph: the run's own two letters, and its constant name (no task's name).
+_SLACK_GLYPH, _SLACK_GLYPH_NAME = "DS", "Legend: driving slack"
+
+
+def _progress_legend(s: _Slide, x: float, cy: float, label: str) -> None:
+    """The legend's ``progress`` glyph: the activity box 10 x 5 in the first lane hue with its
+    left 6 pt as a finished part in that hue's tone — both named for the entry's words."""
+    s.shape(x, cy - 2.5, 10, 5, LANE_PALETTE[0], prst="roundRect", name=f"Legend: {label}")
+    s.freeform(
+        done_span_points(x, x + 10, cy - 2.5, 5, x + 6),
+        line=None,
+        line_pt=0,
+        fill=LANE_TONE[0],
+        closed=True,
+        name=f"Legend: {label}",
     )
 
 
@@ -1492,12 +1623,13 @@ def render_onepager_pptx(
                 name=f"Activity: {p.name}",
                 descr=descr,
             )
+            _finished_part(s, lay, p, lay.lanes[p.lane].color)
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
         # a risk's impact follows its label in the probability's colour — the Compare slide's
         # delta run, in the Timeline's own ink (a risk is never inside a bar)
         impact = p.kind == "risk" and p.impact
-        _label(s, lay, p, (p.impact, _risk_color(p.prob)) if impact else None, hue)
+        _label(s, lay, p, [(p.impact, _risk_color(p.prob))] if impact else [], hue)
         _dates(s, lay, p, hue)
     _link_heads(s, lay.links)  # over every item, under the data-date line (ADR-0543)
     _today(s, lay)
@@ -1530,6 +1662,21 @@ def render_onepager_pptx(
             )
         elif e.kind.startswith("risk-"):
             _risk_legend(s, e.kind, e.x, cy)
+        elif e.kind == "progress":
+            _progress_legend(s, e.x, cy, e.label)
+        elif e.kind == "slack":
+            s.text(
+                e.x,
+                cy - 3.5,
+                10,
+                7,
+                [_SLACK_GLYPH],
+                lp,
+                _MUTED,
+                bold=True,
+                align="ctr",
+                name=_SLACK_GLYPH_NAME,
+            )
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
@@ -1813,6 +1960,7 @@ def render_onepager_compare_pptx(
                     name=f"Activity: {p.name}",
                     descr=descr,
                 )
+                _finished_part(s, lay, p, lay.lanes[p.lane].color)
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
         # the run after the label: a risk's impact in its probability's colour (the layout
@@ -1823,7 +1971,10 @@ def render_onepager_compare_pptx(
             run, run_color = p.impact or p.delta, _risk_color(p.prob)
         else:
             run, run_color = p.delta, {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
-        _label(s, lay, p, (run, run_color) if run else None, hue)
+        runs = [(run, run_color)] if run else []
+        if p.slack:  # the driving-slack run follows (LODESTAR 2.5), in the neutral ink
+            runs.append((p.slack, _slack_ink(lay, p, hue)))
+        _label(s, lay, p, runs, hue)
         _dates(s, lay, p, hue)
         if p.badge:
             s.shape(
@@ -1895,6 +2046,21 @@ def render_onepager_compare_pptx(
             )
         elif e.kind.startswith("risk-"):
             _risk_legend(s, e.kind, e.x, cy)
+        elif e.kind == "progress":
+            _progress_legend(s, e.x, cy, e.label)
+        elif e.kind == "slack":
+            s.text(
+                e.x,
+                cy - 3.5,
+                10,
+                7,
+                [_SLACK_GLYPH],
+                lp,
+                _MUTED,
+                bold=True,
+                align="ctr",
+                name=_SLACK_GLYPH_NAME,
+            )
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")

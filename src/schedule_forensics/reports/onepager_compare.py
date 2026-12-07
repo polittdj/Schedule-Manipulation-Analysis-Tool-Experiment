@@ -82,6 +82,7 @@ from schedule_forensics.reports.onepager import (
     BAR_F,
     CAPTION_ZONE,
     CHART_GAP,
+    CONTINUED,
     GLYPH_MAX,
     LABEL_HALO,
     LABEL_PITCH,
@@ -107,6 +108,7 @@ from schedule_forensics.reports.onepager import (
     YEAR_Y0,
     YEAR_Y1,
     Band,
+    Deck,
     Frame,
     H,
     LabelSpot,
@@ -121,6 +123,9 @@ from schedule_forensics.reports.onepager import (
     W,
     Window,
     Words,
+    _Engine,
+    _Pick,
+    _Unit,
     _window_notes,
     complete_legend,
     date_fields,
@@ -146,6 +151,8 @@ from schedule_forensics.reports.onepager import (
     mdy,
     mono_width,
     overlaps,
+    pager_trial,
+    paginate,
     place_label,
     place_legend,
     place_runs,
@@ -1581,6 +1588,10 @@ class _Scene:
     avail: float
     pack: Callable[[list[CompareRow], float, float, float], tuple[list[_Packed], int]]
     rows_at: RowsAt
+    #: the deck's explicit selection (``None``: the old seam's "first k"), and each lane
+    #: position's DECK swimlane (its first-seen index over the whole comparison)
+    pick: _Pick | None = None
+    index: list[int] = field(default_factory=list)
 
 
 def current_part(r: CompareRow, schedule: bool) -> float | None:
@@ -1680,6 +1691,28 @@ def build_compare_layout(
     its swimlane's counts, worst slip and changes for the comparison given, the rows left off
     included (they are left off in sheet order, so the worst slip can be one of them), and the
     note that counts the rows left off says so (:data:`SUMMARY_COUNTS_ALL`)."""
+    e = _compare(doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full)
+    # the whole list when the slide holds it; else the legend's swimlane chips give way before
+    # a row does; else the last rows are left off, by name — the Timeline's own decision
+    return settle_capacity(e.total, e.scene, e.draw)
+
+
+def _compare(
+    doc: CompareDoc,
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    absent: Mapping[str, str] | None = None,
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    full: CompareDoc | None = None,
+) -> _Engine[_Scene, CompareLayout]:
+    """:func:`build_compare_layout`'s comparison made ready to lay out — its ``scene`` and
+    ``draw`` (the old seam's two, byte for byte on ``scene(k, …)``) and the DECK's units
+    (:func:`build_compare_deck`): a compared row is ONE unit (its ghost, shape, arrow, label and
+    slack run), a REMOVED row and a risk units of their swimlane."""
     if not doc.rows and not risks:
         raise ValueError("nothing to lay out")
     if window is not None and not all(row_in_window(r, window) for r in doc.rows):
@@ -1752,45 +1785,100 @@ def build_compare_layout(
             a, b = min(max(a, x0), x1), min(max(b, x0), x1)
         return None if window is not None and abs(b - a) < 0.5 else (a, b)
 
-    def scene(k: int, with_chips: bool) -> _Scene:
-        """The first ``k`` rows — the compared rows, then the risks — ready to lay out;
-        ``with_chips`` puts one colour chip per swimlane in the legend
-        (:data:`~.onepager.LEGEND_CHIPS_YIELD`)."""
-        rows = all_rows[: min(k, len(all_rows))]
-        risks_in = all_risks[: max(0, k - len(all_rows))]
-        notes: list[str] = []
+    def risk_row(r: RiskLike) -> CompareRow:
         # a risk packs as a current-side milestone of its lane: a synthetic row keyed by the
         # register's own key (prefixed, so it can never collide with a compared row's)
+        return CompareRow(
+            r.lane,
+            r.name,
+            RISK,
+            None,
+            None,
+            r.date,
+            r.date,
+            None,
+            None,
+            None,
+            None,
+            None,
+            True,
+            None,
+            None,
+            f"risk:{r.key}",
+        )
+
+    # THE DECK's view of the WHOLE comparison (stage P): its swimlanes first-seen over the rows,
+    # then the risks (Compare's own merge key, :func:`lane_key`), each named by its FIRST
+    # spelling; its units in that order, inside a swimlane the packer's own (``sort_key``)
+    whole = [*all_rows, *(risk_row(r) for r in all_risks)]
+    deck_of: dict[str, int] = {}
+    deck_names: list[str] = []
+    deck_merged: dict[int, list[str]] = {}
+    for r in whole:
+        key = lane_key(r.lane)
+        if key not in deck_of:
+            deck_of[key] = len(deck_names)
+            deck_names.append(r.lane)
+        elif r.lane != deck_names[deck_of[key]] and r.lane not in deck_merged.setdefault(
+            deck_of[key], []
+        ):
+            deck_merged[deck_of[key]].append(r.lane)
+    compared_all = {lane_key(r.lane) for r in all_rows}
+    n_rows = len(all_rows)
+    order = sorted(
+        range(len(whole)), key=lambda s: (deck_of[lane_key(whole[s].lane)], *sort_key(whole[s]))
+    )
+    units = tuple(
+        _Unit(deck_of[lane_key(whole[s].lane)], "item", s, whole[s].key)
+        if s < n_rows
+        else _Unit(deck_of[lane_key(whole[s].lane)], "risk", s - n_rows, "")
+        for s in order
+    )
+    lane_cache: dict[tuple[tuple[int, ...], float, float, float], int] = {}
+
+    def scene(k: int | _Pick, with_chips: bool) -> _Scene:
+        """The first ``k`` rows — the compared rows, then the risks — ready to lay out;
+        ``with_chips`` puts one colour chip per swimlane in the legend
+        (:data:`~.onepager.LEGEND_CHIPS_YIELD`). A DECK's page passes its explicit selection (a
+        :class:`~.onepager._Pick`): its swimlanes in deck order under the deck's names (a later
+        part's with :data:`~.onepager.CONTINUED`) and colours, a swimlane named only in the risk
+        register and a merge judged over the WHOLE comparison and said once, on its first part."""
+        pick: _Pick | None = None
+        if isinstance(k, _Pick):
+            pick = k
+            rows = [all_rows[units[u].at] for u in pick.units if units[u].kind == "item"]
+            risks_in = [all_risks[units[u].at] for u in pick.units if units[u].kind == "risk"]
+        else:  # the old seam: the first ``k``
+            rows = all_rows[: min(k, len(all_rows))]
+            risks_in = all_risks[: max(0, k - len(all_rows))]
+        notes: list[str] = []
         risk_of: dict[str, RiskLike] = {f"risk:{r.key}": r for r in risks_in}
-        seq: list[CompareRow] = [
-            *rows,
-            *(
-                CompareRow(
-                    r.lane,
-                    r.name,
-                    RISK,
-                    None,
-                    None,
-                    r.date,
-                    r.date,
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    True,
-                    None,
-                    None,
-                    f"risk:{r.key}",
-                )
-                for r in risks_in
-            ),
-        ]
+        seq: list[CompareRow] = [*rows, *(risk_row(r) for r in risks_in)]
         compared_lanes = {lane_key(r.lane) for r in rows}
         lane_of: dict[str, int] = {}
         lane_names: list[str] = []
         merged: dict[int, list[str]] = {}
-        for r in seq:
+        index: list[int] = []
+        if pick is not None:
+            index = sorted({units[u].lane for u in pick.units})
+            for li, d in enumerate(index):
+                lane_of[lane_key(deck_names[d])] = li
+                lane_names.append(deck_names[d] + (CONTINUED if d in pick.continued else ""))
+                if deck_merged.get(d):
+                    merged[li] = list(deck_merged[d])
+                if d in pick.continued:
+                    continue
+                if lane_key(deck_names[d]) not in compared_all:
+                    notes.append(
+                        f"swimlane “{deck_names[d]}” is named only in the risk register — drawn "
+                        "as a band of its own, holding its risks alone"
+                    )
+                notes += [
+                    f"swimlane “{v}” merged into “{deck_names[d]}” "
+                    "(same name, different spacing, case or punctuation)"
+                    for v in deck_merged.get(d, [])
+                ]
+        for r in seq if pick is None else ():
             key = lane_key(r.lane)
             if key not in lane_of:
                 lane_of[key] = len(lane_names)
@@ -1808,6 +1896,8 @@ def build_compare_layout(
                     f"swimlane “{r.lane}” merged into “{lane_names[lane_of[key]]}” "
                     "(same name, different spacing, case or punctuation)"
                 )
+        if pick is None:
+            index = list(range(len(lane_names)))
         if window is not None:
             cut = [r for r in rows if any(a < window[0] or b > window[1] for a, b in _row_spans(r))]
             if cut:
@@ -1844,9 +1934,12 @@ def build_compare_layout(
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
         chips = [
-            ("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names) if with_chips
+            ("lane", name, index[li] % LANE_COLORS)
+            for li, name in enumerate(lane_names)
+            if with_chips
         ]
-        reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if links else []), *chips]
+        handed = links if pick is None else pick.links
+        reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if handed else []), *chips]
         legend_pt, legend_y0 = legend_zone(reserve, SUMMARY_X1)
         lanes_max = legend_y0 - CAPTION_ZONE
         avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
@@ -2008,12 +2101,31 @@ def build_compare_layout(
             return out, len(row_end)
 
         cache: dict[tuple[float, float, float], dict[int, int]] = {}
+        # a deck's page: each swimlane part's rows kept across the trials
+        parts = (
+            {}
+            if pick is None
+            else {
+                li: tuple(u for u in pick.units if units[u].lane == d) for li, d in enumerate(index)
+            }
+        )
 
         def rows_at(gutter: float, label_pt: float, row_h: float) -> dict[int, int]:
             at = (gutter, label_pt, row_h)
             if at not in cache:
                 x0 = gutter + CHART_GAP
-                cache[at] = {li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)}
+                if pick is None:
+                    cache[at] = {
+                        li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)
+                    }
+                else:
+                    got: dict[int, int] = {}
+                    for li in range(n_lanes):
+                        part = (parts[li], gutter, label_pt, row_h)
+                        if part not in lane_cache:
+                            lane_cache[part] = pack(by_lane[li], label_pt, row_h, x0)[1]
+                        got[li] = lane_cache[part]
+                    cache[at] = got
             return cache[at]
 
         return _Scene(
@@ -2032,6 +2144,8 @@ def build_compare_layout(
             avail,
             pack,
             rows_at,
+            pick,
+            index,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> CompareLayout:
@@ -2049,12 +2163,14 @@ def build_compare_layout(
         # the move arrow stays inside its own row: on a small row a shorter head, set lower
         head_len, lift = arrow_fit(row_h, bar_h, label_pt)
         n_lanes = len(sc.lane_names)
-        late = all_rows[len(sc.rows) :]
+        pick = sc.pick
+        # on a deck's page nothing is "left off": a row not on it is on another page
+        late = all_rows[len(sc.rows) :] if pick is None else []
         gone = [
             *(f"{r.lane} · {r.name} — {r.status} ({_row_when(r)})" for r in late),
             *(
                 f"risk: {r.lane} · {r.name} ({mdy(r.date)}, row {r.row})"
-                for r in all_risks[len(sc.risks) :]
+                for r in (all_risks[len(sc.risks) :] if pick is None else [])
             ),
         ]
         rows_total = sum(frame.rows.values())
@@ -2067,6 +2183,7 @@ def build_compare_layout(
             counts = SUMMARY_COUNTS_ALL_TASKS if doc.said.schedule else SUMMARY_COUNTS_ALL
             size = [f"{size[0]} {counts}", *size[1:]]
         notes = [
+            *(pick.lead if pick is not None else ()),
             *sc.notes,
             *size,
             *left_off_note(gone, doc.said),
@@ -2101,11 +2218,11 @@ def build_compare_layout(
                     sc.lane_names[li],
                     lines,
                     pt,
-                    li,
+                    sc.index[li],
                     y,
                     y + h,
                     frame.rows[li],
-                    li % LANE_COLORS,
+                    sc.index[li] % LANE_COLORS,
                     sc.merged.get(li, []),
                 )
             )
@@ -2196,18 +2313,24 @@ def build_compare_layout(
                         done_part=part,
                     )
                 )
-            lane = lane_key(sc.lane_names[li])
+            # the SWIMLANE's box on every part of it: a deck's page names it by its bare name
+            bare = sc.lane_names[li] if pick is None else deck_names[sc.index[li]]
+            lane = lane_key(bare)
             if lane in lane_rows:
                 counted = by_summary.get(lane)
                 if counted is None:  # a comparison handed over without its summaries
-                    counted = _summary(sc.lane_names[li], lane_rows[lane])
+                    counted = _summary(bare, lane_rows[lane])
                 summaries.append(
                     _summary_box(counted, lane_rows[lane], li, y, y + h, logged.get(lane, 0))
                 )
             y += h + LANE_GAP
         lanes_y1 = y - LANE_GAP
         reason = LEFT_OFF_TASKS_REASON if doc.said.schedule else LEFT_OFF_REASON
-        missing = {**{r.key: reason for r in late if r.key}, **(absent or {})}
+        missing = {
+            **{r.key: reason for r in late if r.key},
+            **(pick.elsewhere if pick is not None else {}),
+            **(absent or {}),
+        }
         drawn, link_notes = _compare_logic(
             sc.rows,
             placed,
@@ -2216,7 +2339,7 @@ def build_compare_layout(
             label_pt,
             sc.legend_y0 - CAPTION_ZONE,
             window,
-            links,
+            links if pick is None else pick.links,
             names,
             missing,
         )
@@ -2241,7 +2364,7 @@ def build_compare_layout(
         gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
         link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
         entries = [*sc.head, *link_entry, *sc.chips]
-        said = left_off_subtitle(subtitle, len(gone), doc.said)
+        said = left_off_subtitle(subtitle if pick is None else pick.subtitle, len(gone), doc.said)
         head = fit_header(title, said)
         return CompareLayout(
             W,
@@ -2300,9 +2423,63 @@ def build_compare_layout(
             date_runs=date_runs_on(),
         )
 
-    # the whole list when the slide holds it; else the legend's swimlane chips give way before
-    # a row does; else the last rows are left off, by name — the Timeline's own decision
-    return settle_capacity(total, scene, draw)
+    return _Engine(
+        total, scene, draw, units, tuple(deck_names), tuple(links), subtitle, doc.said, True
+    )
+
+
+def build_compare_deck(
+    doc: CompareDoc,
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    absent: Mapping[str, str] | None = None,
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    full: CompareDoc | None = None,
+) -> Deck:
+    """THE PAGES of a comparison (LODESTAR 2.5, stage P): :func:`build_compare_layout`'s
+    parameters exactly, laid out as :func:`~.onepager.build_deck` lays a list — one page first
+    (the old slide wherever it fits at 5.0 pt or more), else the fewest slides at the largest
+    size that keeps them, every compared row drawn ONCE, every part of a split swimlane with
+    the SWIMLANE's change summary. Raises ``ValueError`` with nothing to place."""
+    return paginate(
+        _compare(doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full)
+    )
+
+
+def compare_deck_trial(
+    deck: Deck,
+    doc: CompareDoc,
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    absent: Mapping[str, str] | None = None,
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    full: CompareDoc | None = None,
+) -> Callable[[Sequence[str]], bool]:
+    """``deck``'s OWN one-page trial (:func:`~.onepager.pager_trial`) — ``deck`` built by
+    :func:`build_compare_deck` from these same parameters."""
+    return pager_trial(
+        _compare(doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full),
+        deck,
+    )
+
+
+def compare_deck_json(deck: Deck) -> dict[str, Any]:
+    """A comparison's deck as plain JSON values: ``{"pages": [compare_layout_json…], "size",
+    "continued", "more"}``."""
+    return {
+        "pages": [compare_layout_json(p) for p in deck.pages],
+        "size": list(deck.size),
+        "continued": [list(c) for c in deck.continued],
+        "more": [list(m) for m in deck.more],
+    }
 
 
 def row_label(r: CompareRow) -> str:

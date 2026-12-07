@@ -29,10 +29,13 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from collections.abc import Callable, Sequence
 from dataclasses import replace
+from typing import Any
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    Deck,
     OnePagerDoc,
     Window,
     item_ident,
@@ -45,9 +48,11 @@ from schedule_forensics.reports.onepager_compare import (
     CompareLayout,
     CompareRow,
     LaneSummary,
+    build_compare_deck,
     build_compare_layout,
     change_log,
     change_log_scope,
+    compare_deck_trial,
     compare_layout_json,
     compare_onepager_docs,
     compare_subtitle,
@@ -252,6 +257,93 @@ def _onepager_compare_layout(
         risk_impacts=risk_impacts(risks),
         full=change_log_doc(st),
     )
+
+
+def onepager_compare_deck(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Deck | None:
+    """THE PAGES of the session's comparison (LODESTAR 2.5, stage P —
+    :func:`~.reports.onepager_compare.build_compare_deck`), or ``None`` exactly when
+    :func:`onepager_compare_layout` has nothing to draw: the old slide's snapshot and key, in the
+    deck's OWN cache slot (``"onepager-compare-deck"``)."""
+    return _cached_compare_deck(st, today, prepared)
+
+
+def _cached_compare_deck(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Deck | None:
+    """:func:`onepager_compare_deck`'s body — the trial (:func:`_compare_deck_trial`) reads the
+    SAME cached deck through it, never through the public name."""
+    snap = snapshot(st)
+    made = today if prepared is None else prepared
+    key = (
+        snap.onepager_prior,
+        snap.onepager_current,
+        snap.onepager_compare_window,
+        snap.onepager_compare_title,
+        today,
+        made,
+        link_key(snap.onepager_compare_links),
+        snap.onepager_risks,
+    )
+    return cached_layout(
+        st, "onepager-compare-deck", key, lambda: _onepager_compare_deck(snap, today, made)
+    )
+
+
+def _compare_deck_inputs(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> dict[str, Any] | None:
+    """:func:`~.reports.onepager_compare.build_compare_deck`'s arguments for the session's
+    comparison (``None``: nothing to draw) — ONE place, read by the deck and by its trial."""
+    doc, _omitted = onepager_compare_view(st)
+    if doc is None or not doc.rows:
+        return None
+    win = st.onepager_compare_window
+    full = onepager_compare_doc(st)
+    shown = {r.key for r in doc.rows}
+    absent = {
+        r.key: "is outside the date window"
+        for r in (full.rows if full is not None else ())
+        if r.key and r.key not in shown
+    }
+    idents = compare_link_idents(st)
+    for ln in st.onepager_compare_links:
+        for key, ident in ((ln.pred, ln.pred_ident), (ln.succ, ln.succ_ident)):
+            if key not in idents:
+                absent[key] = gone_reason(ident, idents)
+    risks, _omitted_risks = risks_view(st, win)
+    return {
+        "doc": doc,
+        "today": today,
+        "title": onepager_compare_title(st),
+        "subtitle": compare_subtitle(doc, today, win, prepared, len(risks)),
+        "window": win,
+        "links": st.onepager_compare_links,
+        "absent": absent,
+        "risks": risks,
+        "risk_impacts": risk_impacts(risks),
+        "full": change_log_doc(st),
+    }
+
+
+def _onepager_compare_deck(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Deck | None:
+    args = _compare_deck_inputs(st, today, prepared)
+    return None if args is None else build_compare_deck(**args)
+
+
+def _compare_deck_trial(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Callable[[Sequence[str]], bool] | None:
+    """The comparison deck's OWN one-page trial (the deck oracle's ``slide_minimal`` (a), NOT
+    independent)."""
+    snap = snapshot(st)
+    made = today if prepared is None else prepared
+    deck = _cached_compare_deck(st, today, prepared)
+    args = _compare_deck_inputs(snap, today, made)
+    return None if deck is None or args is None else compare_deck_trial(deck, **args)
 
 
 def _notice_list(heading: str, items: tuple[str, ...] | list[str], cls: str, role: str) -> str:

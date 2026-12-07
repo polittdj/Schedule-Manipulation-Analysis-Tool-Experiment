@@ -414,7 +414,7 @@ def _codes(
     code: types.CodeType, tail: str, parent: str = ""
 ) -> Iterator[tuple[types.CodeType, str]]:
     """``code`` and every code object nested in it, each under the name it is charged by:
-    ``<module>.<qualified name>`` (``reports.onepager.build_layout.draw``) — a lambda or a
+    ``<module>.<qualified name>`` (``reports.onepager._timeline.draw``) — a lambda or a
     comprehension under the function it stands in."""
     own = f"{tail}.{code.co_qualname.replace('.<locals>', '')}"
     name = parent if code.co_name.startswith("<") and parent else own
@@ -1015,7 +1015,14 @@ TABLE: dict[str, str] = {
     "reports.onepager.size_notes": HELPER,
     # W: it counts the rows — a schedule's slide, the tasks — the words it is handed say
     "reports.onepager.legend_chips_note": HELPER,
-    "reports.onepager.build_layout.draw": HELPER,
+    # LODESTAR 2.5 P (A177 R-10): build_layout's draw is now _timeline's (shared with the deck),
+    # NOT verbatim (an AST compare first differs at its 11th statement) — a new function, typed
+    # by its own class: it asks the helper, and the census reaches it
+    "reports.onepager._timeline.draw": HELPER,
+    "reports.onepager.slides_note": (
+        "never: handed a count and the words its caller asked the helper for (words(derived), "
+        "CompareDoc.said) — never a document; a pair of schedules is told 'every compared task'"
+    ),
     "reports.onepager.onepager_tableset": HELPER,
     # reports/onepager_compare.py — the comparison's sentences
     "reports.onepager_compare.complete_count": HELPER,
@@ -1031,8 +1038,9 @@ TABLE: dict[str, str] = {
     ),
     "reports.onepager_compare.compare_onepager_docs.was": HELPER,
     "reports.onepager_compare.compare_onepager_docs": HELPER,
-    "reports.onepager_compare.build_compare_layout": "plain: an internal error's message",
-    "reports.onepager_compare.build_compare_layout.draw": HELPER,
+    # LODESTAR 2.5 P (A177 R-10): build_compare_layout's body is now _compare's, NOT verbatim
+    "reports.onepager_compare._compare": "plain: an internal error's message",
+    "reports.onepager_compare._compare.draw": HELPER,
     "reports.onepager_compare.SUMMARY_COUNTS_ALL": (
         "excel: two lists' or a mixed pair's — a pair of schedules is told "
         "SUMMARY_COUNTS_ALL_TASKS (W)"
@@ -1149,7 +1157,7 @@ FUNCTIONS = sorted(
 
 def _sheet_scopes(path: Path) -> dict[str, list[str]]:
     """``qualified name -> its string literals that carry a sheet stem`` for one module: a
-    function's own name (``build_layout.draw``, ``Words.at``), or a module-level name's. Docstrings
+    function's own name (``_timeline.draw``, ``Words.at``), or a module-level name's. Docstrings
     are not sentences; nor is a bare lower-case word outside an f-string (a key, a field name)."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     docstrings: set[int] = set()
@@ -1259,7 +1267,7 @@ def test_the_census_sees_the_sheet_words_of_an_excel_session() -> None:
         "web.onepager.option_label",
         "web.lodestar_studio._slot_info",
         "reports.onepager.size_notes",
-        "reports.onepager.build_layout.draw",
+        "reports.onepager._timeline.draw",
         "reports.onepager.windowed_doc",
         "reports.onepager.status_label",
         "web.onepager_compare.matching_notice",
@@ -2475,7 +2483,7 @@ def _w_census() -> tuple[_Said, _Said]:
 #: schedule-only session; the control finds each in an Excel session.
 LIST_WORDS: dict[str, str] = {
     r"row\(s\) matched by Unique ID": "compare_onepager_docs, the repeated name's note (V1 (i))",
-    r"row\(s\) run past": "build_compare_layout.scene, the window's cut shapes (V1 (ii))",
+    r"row\(s\) run past": "_compare.scene, the window's cut shapes (V1 (ii))",
     r"\bthe prior list\b": "the DATA drawer's Compare caption (P1)",
     r"\bParsed rows\b": "the DATA drawer's Timeline caption (P1)",
     r"\bRows left off the slide\b": "the left-off notice's title (P1)",

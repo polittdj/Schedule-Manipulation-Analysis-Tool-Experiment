@@ -30,11 +30,13 @@ POLARIS² paginates too), looked up by name: absent, :func:`build_deck` skips.
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import hashlib
 import json
 import random
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import Any
 from xml.sax.saxutils import escape
@@ -42,9 +44,29 @@ from xml.sax.saxutils import escape
 import pytest
 
 import reports.page_space_population as pop
-from reports.deck_oracle import OBJECT_NOTES, CaseItem, DeckExpect
-from reports.page_space_population import Case, Row, _phrase, _prior_of, _row_id, _task_name
-from reports.test_onepager_schedule_tables import FLAG1, TEXT1, _defs, _doc, _mspdi, _pair
+from reports.deck_oracle import OBJECT_NOTES, CaseItem, DeckExpect, Side
+from reports.page_space_population import (
+    Case,
+    Row,
+    ScheduleCase,
+    _phrase,
+    _prior_of,
+    _row_id,
+    _task_name,
+)
+from reports.test_onepager_schedule_tables import (
+    FIXTURES,
+    FLAG1,
+    LEFT_OUT,
+    SSI_PAIR,
+    TEXT1,
+    UNSELECTED,
+    _defs,
+    _doc,
+    _mspdi,
+    _pair,
+    _ssi,
+)
 from schedule_forensics.reports import onepager as layout_engine
 from schedule_forensics.reports import onepager_compare as compare_engine
 from schedule_forensics.reports import onepager_metrics as om
@@ -98,8 +120,10 @@ class Sched:
 
 @dataclass(frozen=True)
 class DeckCase:
-    """One deck to judge: a list case (``case``, with 2.3's named links in ``link_pairs``) or a
-    schedule (``sched``). ``family``: ``population`` / ``deck23`` / ``schedule`` (or D2b's)."""
+    """One deck to judge: a list case (``case``, with 2.3's named links in ``link_pairs``), a
+    schedule this module writes (``sched``) or one of ``page_space_population``'s schedule cases
+    (``schedule``, D2b's ``ScheduleCase``: A177's R-1). ``family``: ``population`` / ``deck23`` /
+    ``schedule`` / ``d2b``."""
 
     ident: str
     kind: str
@@ -107,6 +131,7 @@ class DeckCase:
     case: Case | None = None
     link_pairs: tuple[tuple[int, int, str], ...] = ()
     sched: Sched | None = None
+    schedule: ScheduleCase | None = None
 
 
 # ── the schedule writer ───────────────────────────────────────────────────────────────────────
@@ -638,9 +663,9 @@ def deck_cases() -> tuple[DeckCase, ...]:
         DeckCase(c.ident, c.kind, "population", case=c)
         for c in (*pop.timeline_cases(), *pop.compare_cases())
     ]
-    more: Callable[[], Sequence[Any]] | None = getattr(pop, "schedule_cases", None)
+    more: Callable[[], Sequence[ScheduleCase]] | None = getattr(pop, "schedule_cases", None)
     for c in more() if more is not None else ():
-        out.append(DeckCase(c.ident, c.kind, "d2b", case=c))
+        out.append(DeckCase(c.ident, c.kind, "d2b", schedule=c))
     return (*out, *deck23_cases(), *schedule_family())
 
 
@@ -661,6 +686,8 @@ def rows_digest(cases: Sequence[DeckCase]) -> str:
 
 def session(dc: DeckCase) -> Any:
     """The session a browser would be in after uploading ``dc`` — every step the product's own."""
+    if dc.schedule is not None:
+        return _d2b_session(dc.schedule)
     if dc.sched is None:
         assert dc.case is not None, dc.ident
         st = pop.session(dc.case)
@@ -683,6 +710,25 @@ def session(dc: DeckCase) -> Any:
     return st
 
 
+def _d2b_session(c: ScheduleCase) -> Any:
+    """A D2b schedule case (A177's R-1) read the way its own ``build_schedule`` reads it — the
+    builders' ``_doc`` / ``_pair`` (target, "show", CURRENT's extras), or the committed SSI pair —
+    put on a session as this module's schedules are, with the case's date window set on the
+    session (the page's own window: the deck seam scopes the list with it)."""
+    st = SessionState()
+    if c.kind == "timeline":
+        st.onepager = _ssi()[1] if c.current == pop.SSI else _doc(c.current, c.extras)
+        st.onepager_window = c.window
+        return st
+    if c.current == pop.SSI:
+        prior, current = _ssi()[:2]
+    else:
+        prior, current = _pair(c.prior, c.current, c.target, show=c.show, current_extras=c.extras)
+    st.onepager_prior, st.onepager_current = prior, current
+    st.onepager_compare_window = c.window
+    return st
+
+
 def _add_link_pairs(st: Any, dc: DeckCase) -> None:
     """2.3's NAMED links, each through the page's own action — and each must be TAKEN. A row's end
     is found by its sheet row (row 1 is the header)."""
@@ -699,6 +745,8 @@ def _add_link_pairs(st: Any, dc: DeckCase) -> None:
 
 
 def today(dc: DeckCase) -> dt.date:
+    if dc.schedule is not None:
+        return dc.schedule.today
     if dc.sched is not None:
         return dc.sched.today
     assert dc.case is not None
@@ -716,8 +764,83 @@ def old_layout(dc: DeckCase) -> Any:
     return lay
 
 
+#: ``(swimlane, name, drawn start, drawn finish, milestone)`` of one flagged task, by its Unique ID.
+_Read = dict[str, tuple[str, str, dt.date, dt.date, bool]]
+
+
+def _read_file(data: bytes, ssi: bool) -> _Read:
+    """A D2b case's file read HERE, by the std-lib (never the product's reader): every task the
+    file flags — the builders' Flag1 = 1, swimlane Text1; the SSI pair's own mapping (swimlane
+    WBS, include Active) — but the project's own summary task (Unique ID 0); a milestone at its
+    Finish (the drawn dates: it stands there). Seen equal, whole identity and count, to the
+    product's read on every D2b case (the G2 JOIN's probe at the carry-in: 33 of 33)."""
+    root = ET.fromstring(data)
+    ns = root.tag[: root.tag.index("}") + 1] if root.tag.startswith("{") else ""
+    out: _Read = {}
+    for t in root.iter(f"{ns}Task"):
+
+        def text(tag: str, t: ET.Element = t) -> str:
+            return t.findtext(f"{ns}{tag}") or ""
+
+        ext = {
+            a.findtext(f"{ns}FieldID"): a.findtext(f"{ns}Value") or ""
+            for a in t.findall(f"{ns}ExtendedAttribute")
+        }
+        flagged = text("Active") == "1" if ssi else ext.get(str(FLAG1)) == "1"
+        if not flagged or not text("Start") or text("UID") == "0":
+            continue
+        lane = text("WBS") if ssi else ext.get(str(TEXT1), "")
+        start = dt.datetime.fromisoformat(text("Start")).date()
+        finish = dt.datetime.fromisoformat(text("Finish")).date()
+        milestone = text("Milestone") == "1"
+        if milestone:
+            start = finish
+        out[text("UID")] = (lane, text("Name"), start, finish, milestone)
+    return out
+
+
+def _d2b_read(c: ScheduleCase) -> tuple[_Read, _Read]:
+    """``(current, prior)`` as :func:`_read_file` reads the case's files (``prior`` empty on a
+    Timeline case); the SSI pair from its committed files (Large Test File the PRIOR)."""
+    if c.current == pop.SSI:
+        prior, current = (gzip.decompress((FIXTURES / rel).read_bytes()) for rel in SSI_PAIR)
+        return _read_file(current, True), _read_file(prior, True)
+    return _read_file(c.current, False), _read_file(c.prior, False) if c.prior else {}
+
+
+def _touches(start: dt.date, finish: dt.date, window: tuple[dt.date, dt.date] | None) -> bool:
+    return window is None or (start <= window[1] and finish >= window[0])
+
+
+def _d2b_items(c: ScheduleCase) -> tuple[tuple[CaseItem, str], ...]:
+    """Every item a D2b case asks for, with its Unique ID: on a Timeline each flagged task that
+    touches the window; on a pair a task in both files ``matched`` (kept when its CURRENT or its
+    PRIOR dates touch the window — the operator's 2026-09-23 ruling), one in CURRENT only a
+    ``row``, one in PRIOR only ``removed`` (its PRIOR dates)."""
+    cur, pri = _d2b_read(c)
+    w = c.window
+
+    def item(t: tuple[str, str, dt.date, dt.date, bool], role: str) -> CaseItem:
+        return (t[0], t[1], t[2].isoformat(), t[3].isoformat(), role)
+
+    if c.kind == "timeline":
+        return tuple((item(t, "row"), u) for u, t in cur.items() if _touches(t[2], t[3], w))
+    out = []
+    for u, t in cur.items():
+        if u in pri and (_touches(t[2], t[3], w) or _touches(pri[u][2], pri[u][3], w)):
+            out.append((item(t, "matched"), u))
+        elif u not in pri and _touches(t[2], t[3], w):
+            out.append((item(t, "row"), u))
+    out += [
+        (item(t, "removed"), u) for u, t in pri.items() if u not in cur and _touches(t[2], t[3], w)
+    ]
+    return tuple(out)
+
+
 def _items(dc: DeckCase) -> tuple[CaseItem, ...]:
     """Every item the case asks for, from the rows THIS side wrote (never the product's read)."""
+    if dc.schedule is not None:
+        return tuple(it for it, _uid in _d2b_items(dc.schedule))
     if dc.sched is not None:
         s = dc.sched
         if dc.kind == "timeline":
@@ -760,7 +883,32 @@ def _items(dc: DeckCase) -> tuple[CaseItem, ...]:
     return (*cur, *gone, *risks)
 
 
-def _extras(dc: DeckCase) -> tuple[tuple[tuple[str, str], tuple[tuple[str, str], ...]], ...]:
+def _sides(c: ScheduleCase) -> tuple[tuple[CaseItem, Side, Side], ...]:
+    """R-16 — each MATCHED row of a D2b pair with its PRIOR and its CURRENT side as the case's own
+    files give them (:func:`_read_file`: ``(start, finish, milestone)``, a milestone at its
+    finish) — what d.19 judges against the case's window."""
+    if c.kind != "compare":
+        return ()
+    cur, pri = _d2b_read(c)
+
+    def side(t: tuple[str, str, dt.date, dt.date, bool]) -> Side:
+        return (t[2].isoformat(), t[3].isoformat(), t[4])
+
+    return tuple(
+        (it, side(pri[uid]), side(cur[uid])) for it, uid in _d2b_items(c) if it[4] == "matched"
+    )
+
+
+def _extras(dc: DeckCase) -> tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...]:
+    if dc.schedule is not None:
+        # D2b's ``values`` (R-6, by hand per Unique ID), keyed by the row's WHOLE item (R-7) —
+        # none on a REMOVED row (no current side; d.14 exempts it)
+        values = dict(dc.schedule.values)
+        return tuple(
+            (it, values[uid])
+            for it, uid in _d2b_items(dc.schedule)
+            if uid in values and it[4] != "removed"
+        )
     s = dc.sched
     if s is None or not s.selected:
         return ()
@@ -790,7 +938,18 @@ def deck_expect(dc: DeckCase, st: Any, old: Any) -> DeckExpect:
         title = page_timeline.onepager_title(st)
         made = st.onepager_links
         old_json = layout_engine.layout_json(old)
-    unselected = (SENTINEL,) if dc.sched is not None else ()
+    unselected: tuple[str, ...] = (SENTINEL,) if dc.sched is not None else ()
+    window: tuple[str, str] | None = None
+    sides: tuple[tuple[CaseItem, Side, Side], ...] = ()
+    if dc.schedule is not None:
+        # every builders' task stores UNSELECTED in its unselected Owner; S7 one the sentinel;
+        # C2's unflagged target is named LEFT_OUT (only its Unique ID may be said)
+        unselected = (UNSELECTED, pop.SENTINEL, LEFT_OUT)
+        # R-16: the case's OWN input window (the one put on the session) and each matched
+        # row's two sides, for d.19 — never the layout's t0 / t1
+        w = dc.schedule.window
+        window = None if w is None else (w[0].isoformat(), w[1].isoformat())
+        sides = _sides(dc.schedule)
     return DeckExpect(
         items=items,
         lanes=lanes,
@@ -804,6 +963,8 @@ def deck_expect(dc: DeckCase, st: Any, old: Any) -> DeckExpect:
         at_the_floor=dc.ident.startswith(AT_THE_FLOOR_PREFIXES),
         # ``trial`` stays None here: stage Pa (G2) wires the layout's own one-page trial
         trial=None,
+        window=window,
+        sides=sides,
     )
 
 
@@ -836,4 +997,6 @@ def build_deck(dc: DeckCase) -> tuple[Any, DeckExpect]:
             deck = json.loads(deck)
         if notes is not None:
             deck = {**deck, OBJECT_NOTES: notes}
-    return deck, deck_expect(dc, st, old_layout(dc))
+    # ``trial`` (stage Pa): the layout's OWN one-page trial, from ONE private helper per seam
+    helper = page_compare._compare_deck_trial if dc.kind == "compare" else page_timeline._deck_trial
+    return deck, replace(deck_expect(dc, st, old_layout(dc)), trial=helper(st, today(dc)))

@@ -1,0 +1,20 @@
+# JOIN-fix-v-r1 notes (A177 G2 JOIN fixer, round r1)
+- 18:06Z start. Read _COMMON-R2, A176, A177 (R-1..R-16: R-16 amends R-15 for the JOIN's fixers: deck_oracle._d19_slide_pair + window threaded in deck_population). Defect list: JOIN-v-r1-RETURN (1 defect: c3 slide_pair 20).
+- Defect 1 RE-RUN (scratch pre = cp -a of wt/G2; JOIN-v probes/c3.py): "slide_pair faults 20"; "window (2025-01-01, 2025-06-30)"; "missing CURRENT wholly outside 8; missing PRIOR wholly outside 12; missing side touching the window 0". REAL. R-16 grants deck_oracle._d19_slide_pair + the window threaded via deck_population.
+- PLAN: DeckExpect gains (LAST, defaulted) `window` (ISO first/last day, inclusive) and `sides` (per matched case row: prior and current (start, finish, milestone) from the CASE's own std-lib read); d.19 demands a side's shape only if its drawn dates (milestone at finish) touch expect.window; window None -> as before. deck_population: _read_file carries the Milestone flag; deck_expect fills window/sides for d2b cases.
+- QC-3 (probes/qc3.py on pre): P1 windowed sessions ONLY d2b: {timeline 10, compare 9} -> other families' d.19 unchanged (window None). P2 per-side drawn dates read == product CompareRow by UID: agree 885 / disagree 0 (milestone flag re-checked after the edit). P3 over every drawn MOVED matched item of the 9 windowed compare decks: (side, touches INPUT window, drawn): prior T/T 629, F/F 12; current T/T 633, F/F 8; no T/F or F/T -> the rule "drawn iff touches" matches the product exactly on the population. Milestone rows: both-sides 14, none change kind. SURVIVED.
+- Window-padded t0/t1 cannot be told apart on the population (product's windowed scale = the window): the twins hand-build padded pages for the t0/t1 mutant.
+- EDITS (wt/G2, tests only): deck_oracle.py — `Side` alias, DeckExpect.window / .sides (LAST, defaulted), `_admitted`, `_d19_slide_pair` window-aware (no window / no entry / disagreeing entries -> both sides asked, as before); deck_population.py — `_Read` carries the Milestone flag, `_sides(c)`, deck_expect fills window (the case's own input window) + sides for d2b; test_deck_oracle_rules.py — 5 R-16 twins.
+- post copy: c3 probe "slide_pair faults 0"; qc3 P2 (now with per-side milestone flag) agree 885 disagree 0; P3 unchanged.
+- Twins wt: "5 passed, 29 deselected". MUTANTS (scratch mut-*, deck_oracle only; 4 = one over the cap: R-16 names four claims, each needs its own teeth):
+  blind (_admitted always True = pre-fix rule): FAILED day_before, milestone_side "2 failed, 3 passed"
+  t0t1 (JOIN's page-scale proposal): FAILED day_before, milestone_side "2 failed, 3 passed"
+  edge (finish > window[0]): FAILED first_day "1 failed, 4 passed"
+  ms (milestone flag ignored): FAILED milestone_side "1 failed, 4 passed"
+- RED by name on the pre copy: test_every_schedule_of_the_deck_population_draws_a_correct_deck "AssertionError: 1 of 64 decks fail: {'slide_pair': 20} — c3-ssi-compare-window" "1 failed in 112.99s".
+- grep of changed names (DeckExpect, _d19_slide_pair, _Read, deck_expect, _d2b_items, .sides): only deck_oracle / deck_population / test_deck_oracle_rules / test_onepager_deck (src onepager.py's `sides` is an unrelated field). All in the must-hold batch.
+- IN PROGRESS: must-hold batch (scratch/JOIN-fix-v-r1/mustholds.sh -> mustholds.log), one pytest at a time in wt/G2.
+- MUST-HOLD (wt/G2, one at a time, import .../wt/G2/src; uptime load 0.84 -> 1.00): rules "34 passed in 146.83s" (29 + 5 R-16 twins); words "111 passed"; record_2_2 "22 passed"; page_space "203 passed"; progress_oracle "34 passed"; progress_exports "167 passed"; painters "100 passed"; deck_layout "23 passed"; deck WHOLE "48 passed in 374.51s" (0 SKIPPED, -rs).
+- R-16's "plus JOIN-v defect 2 (m2twin)": already in the file (JOIN-fix-v's test_an_entry_naming_two_rows_is_given_to_the_row_only_it_names), green in the 34.
+- GATE: ruff check . "All checks passed!"; format "1854 files already formatted"; src identical to pre copy (diff -rq) -> mypy/bandit unaffected; only 3 owned test files differ. pyz: not touched; REBUILD NEEDED stands (Pa/D2c src).
+- DONE. FIXED.

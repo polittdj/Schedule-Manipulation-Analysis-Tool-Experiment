@@ -48,7 +48,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from decimal import Decimal
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager_links import (
@@ -1777,10 +1777,13 @@ def text_w(s: str, size: float, char_w: float = CHAR_W) -> float:
     return len(s) * size * char_w
 
 
-@lru_cache(maxsize=16384)
+@lru_cache(maxsize=65536)
 def _em(text: str, faces: tuple[str, ...]) -> float:
     """``text``'s width in em: the widest of ``faces`` (cached — a layout sizes one string at
-    many sizes, and a width is linear in the size)."""
+    many sizes, and a width is linear in the size). The cache holds 65,536 strings (LODESTAR
+    2.5, stage P): a deck's size search measures a 300-task list's wrapped labels at up to 19
+    sizes — 37,392 distinct strings measured on the 300-task, 8-swimlane, six-field schedule,
+    which 16,384 entries evicted and re-measured (the time a cache size buys, not a value)."""
     return om.widest(text, 1.0, faces)
 
 
@@ -2024,7 +2027,11 @@ def left_off_subtitle(subtitle: str, left_off: int, said: Words = EXCEL_WORDS) -
 
 
 def fit_rows(
-    pack: Callable[[float, float], dict[int, int]], avail: float
+    pack: Callable[[float, float], dict[int, int]],
+    avail: float,
+    *,
+    floor: tuple[float, float] | None = None,
+    label: float | None = None,
 ) -> tuple[float, float, float, bool]:
     """The sizes at which the rows fill ``avail`` (ADR-0540): ``pack(label_pt, row_h)`` returns
     the rows each swimlane needs at those sizes. The label only ever shrinks from its cap, so
@@ -2045,21 +2052,36 @@ def fit_rows(
     smallest label whatever its rows turned out to be (with both dates on every label more
     lists pass the last floor). The last answer tried is the emergency sizes themselves, so
     ``fits`` is exactly "the rows packed at :data:`EMERGENCY` fit ``avail``" — the capacity a
-    trial layout asks about (:func:`emergency_gutter`)."""
+    trial layout asks about (:func:`emergency_gutter`).
+
+    THE DECK (LODESTAR 2.5, stage P — CONTRACT ruling 28: the text stops shrinking at a 5.0-pt
+    label). ``floor`` given: the ladder is that ONE pair ``(row pitch, label)``, and its last check
+    and the fallback are AT it — never :data:`EMERGENCY` and never a lower floor (the old ladder is
+    reached only with ``floor`` left ``None``; nothing here compares a size with ``EMERGENCY`` on
+    that path, so a deck's five-task list keeps its 14-pt label). ``label`` given (with ``floor``):
+    the label is FIXED at it and only the pitch is iterated — ``max(row pitch floor, avail /
+    rows)``, the fill — keeping the "a row more: size down to it" step, so ``glyph_h`` is still the
+    pitch the rows were PACKED at. Both ``None``: exactly the old behaviour."""
     row_h = label_pt = 0.0
     last_row, last_label = FLOORS[-1]
-    for row_min, label_min in (*FLOORS, EMERGENCY):
+    ladder = (*FLOORS, EMERGENCY) if floor is None else (floor,)
+    for row_min, label_min in ladder:
+        if label is not None:
+            label_min = label
         if max(1, sum(pack(label_min, row_min).values())) * row_min > avail + 0.01:
             row_h, label_pt = row_min, label_min
             continue
-        if (row_min, label_min) == EMERGENCY:
+        if floor is None and (row_min, label_min) == EMERGENCY:
             label_pt, row_h, ratio = last_label, last_row, last_label / last_row
         else:
-            label_pt, row_h, ratio = max(label_min, LABEL_MAX), avail, LABEL_F
+            top = max(label_min, LABEL_MAX) if label is None else label
+            label_pt, row_h, ratio = top, avail, LABEL_F
         for _ in range(12):
             rows = pack(label_pt, row_h)
             nr = max(row_min, avail / max(1, sum(rows.values())))
             nl = max(label_min, min(label_pt, min(LABEL_MAX, nr * ratio)))
+            if label is not None:
+                nl = label
             if abs(nr - row_h) < 0.05 and abs(nl - label_pt) < 0.05:
                 break
             row_h, label_pt = nr, nl
@@ -2069,7 +2091,9 @@ def fit_rows(
             need = max(1, sum(pack(label_pt, row_h).values()))
         if need * row_h <= avail + 0.01:
             return max(row_h, avail / need), row_h, label_pt, True
-    row_min, label_min = EMERGENCY
+    row_min, label_min = EMERGENCY if floor is None else floor
+    if label is not None:
+        label_min = label
     need = max(1, sum(pack(label_min, row_min).values()))
     if need * row_min <= avail + 0.01:
         return avail / need, row_min, label_min, True
@@ -2115,14 +2139,25 @@ def _with_names(rows_at: RowsAt, gutter: float, need: Sequence[float]) -> RowsAt
     return at
 
 
-def emergency_gutter(lane_names: Sequence[str], avail: float, rows_at: RowsAt) -> float | None:
+def emergency_gutter(
+    lane_names: Sequence[str],
+    avail: float,
+    rows_at: RowsAt,
+    *,
+    size: tuple[float, float] | None = None,
+    gutters: Sequence[float] | None = None,
+) -> float | None:
     """THE CAPACITY TRIAL, shared by both slides: the name column (one of :data:`GUTTERS`) at
     which these swimlanes fit ``avail`` at the smallest sizes a slide is drawn at
     (:data:`EMERGENCY`), every swimlane given the rows its whole name needs — the one needing
-    the fewest rows — or ``None``: the rows do not fit one slide. Capacity is ROWS."""
-    row_min, label_min = EMERGENCY
+    the fewest rows — or ``None``: the rows do not fit one slide. Capacity is ROWS.
+
+    A deck (LODESTAR 2.5) asks it at its own ``size`` (:data:`DECK_FLOOR` or a pair of
+    :data:`DECK_LADDER`) and in its ONE column (``gutters``); left ``None`` they are the old
+    trial's, :data:`EMERGENCY` and :data:`GUTTERS` READ AT CALL TIME (a test rebinds them)."""
+    row_min, label_min = EMERGENCY if size is None else size
     best: tuple[int, float] | None = None
-    for gutter in GUTTERS:
+    for gutter in GUTTERS if gutters is None else gutters:
         need = [name_need(name, gutter) for name in lane_names]
         rows = sum(_with_names(rows_at, gutter, need)(gutter, label_min, row_min).values())
         if rows * row_min <= avail + 0.01 and (best is None or rows < best[0]):
@@ -2147,7 +2182,14 @@ def capacity_prefix(total: int, fits: Callable[[int], bool]) -> int:
 
 
 def frame_lanes(
-    lane_names: Sequence[str], avail: float, rows_at: RowsAt, *, force: bool = False
+    lane_names: Sequence[str],
+    avail: float,
+    rows_at: RowsAt,
+    *,
+    force: bool = False,
+    floor: tuple[float, float] | None = None,
+    label: float | None = None,
+    gutters: Sequence[float] | None = None,
 ) -> Frame | None:
     """Settle the name column and the sizes (ADR-0545, D5) — the ladder, in order:
 
@@ -2160,12 +2202,26 @@ def frame_lanes(
     5. a word wider than a line broken where the line ends.
 
     ``None`` when not even step 5 fits: the caller leaves rows off (:func:`capacity_prefix`).
-    ``force`` returns the smallest frame regardless (a slide is never refused outright)."""
+    ``force`` returns the smallest frame regardless (a slide is never refused outright).
+
+    A DECK's page (LODESTAR 2.5) passes ``floor`` / ``label`` to :func:`fit_rows` (its one-page
+    try: ``floor=DECK_FLOOR``; a page of a K-slide deck: the deck's pair, the label fixed) and its
+    ONE name column as ``gutters``: steps 1-5 then run at that column alone (step 4's trial at
+    ``floor``). The defaults are the old ladder, unchanged."""
     n = len(lane_names)
     solved: dict[float, tuple[float, float, float, bool, dict[int, int]]] = {}
+    columns = GUTTERS if gutters is None else gutters  # read at CALL time (a test rebinds it)
 
     def solve(gutter: float, at: RowsAt) -> tuple[float, float, float, bool, dict[int, int]]:
-        row_h, glyph_h, label_pt, fits = fit_rows(lambda lp, rh: at(gutter, lp, rh), avail)
+        def pack(lp: float, rh: float) -> dict[int, int]:
+            return at(gutter, lp, rh)
+
+        # the old call exactly as HEAD made it (a test stands in for ``fit_rows`` with the old
+        # two-argument signature); the deck's floor and label only when the deck asks
+        if floor is None and label is None:
+            row_h, glyph_h, label_pt, fits = fit_rows(pack, avail)
+        else:
+            row_h, glyph_h, label_pt, fits = fit_rows(pack, avail, floor=floor, label=label)
         return row_h, glyph_h, label_pt, fits, at(gutter, label_pt, glyph_h)
 
     def names_in(
@@ -2183,7 +2239,7 @@ def frame_lanes(
         return out
 
     for low in (NAME_FLOOR, NAME_MIN):  # steps 1-2, then 3
-        for gutter in GUTTERS:
+        for gutter in columns:
             if any(name_lines(s, low, gutter, break_words=False) is None for s in lane_names):
                 continue  # a word does not fit a line of this column at any size of this step
             if gutter not in solved:
@@ -2194,10 +2250,11 @@ def frame_lanes(
             names = names_in(gutter, low, rows, row_h, label_pt, False)
             if names is not None:
                 return Frame(gutter, row_h, glyph_h, label_pt, rows, names)
-    chosen = emergency_gutter(lane_names, avail, rows_at)  # steps 4-5
+    trial = EMERGENCY if floor is None else (floor[0], floor[1] if label is None else label)
+    chosen = emergency_gutter(lane_names, avail, rows_at, size=trial, gutters=columns)  # 4-5
     if chosen is None and not force:
         return None
-    gutter = GUTTERS[-1] if chosen is None else chosen
+    gutter = columns[-1] if chosen is None else chosen
     need = [name_need(name, gutter) for name in lane_names]
     row_h, glyph_h, label_pt, _fits, rows = solve(gutter, _with_names(rows_at, gutter, need))
     names = names_in(gutter, NAME_MIN, rows, row_h, label_pt, True)
@@ -3447,6 +3504,417 @@ LEFT_OFF_REASON = "is left off the slide (the list does not fit one page)"
 LEFT_OFF_TASKS_REASON = "is left off the slide (the selected tasks do not fit one page)"
 
 
+# ── the DECK (LODESTAR 2.5, stage P — PLAN-R 1.2; CONTRACT rulings 23, 25-28) ────────────────
+
+#: The one-page try's floor and a K-slide deck's smallest size (ruling 28: the text stops
+#: shrinking at a 5.0-pt LABEL): the first floor, ``(row pitch, label)``. Every function reads it
+#: at CALL time (a test may patch it). NUMBERS — the lead's model checks this.
+DECK_FLOOR: tuple[float, float] = FLOORS[0]
+#: The sizes a K-slide deck may be drawn at — ONE per deck, the LARGEST that keeps the fewest
+#: slides, searched top-down (:func:`build_deck`): the floor, then a label of 5.5, 6.0 … 14.0 pt
+#: with the row pitch it fills at (``L / LABEL_F``) — 19 pairs, none under a 5.0-pt label, built
+#: from integers (``k / 2``), never by adding 0.5 in a loop. Read at CALL time. NUMBERS.
+DECK_LADDER: tuple[tuple[float, float], ...] = (
+    DECK_FLOOR,
+    *((k / 2 / LABEL_F, k / 2) for k in range(11, 29)),
+)
+#: How a swimlane's LATER part is named on its page — its name AND its legend chip (the operator:
+#: "its name ends with '(continued)'"). A DRAWING only: every data write takes the bare name from
+#: ``Deck.continued``, never by stripping this (a real swimlane may be named "X (continued)").
+CONTINUED = " (continued)"
+#: Why a link's end is not drawn on a page: it is drawn on another slide of the deck (``m`` counts
+#: from 1). A link across two pages is drawn on neither and named on both (route_links' notes).
+ON_SLIDE_REASON = "is on slide {m}"
+
+
+def slide_of(k: int, n: int) -> str:
+    """A K-slide deck's page mark, set at the end of each page's subtitle: ``" · slide k of n"``."""
+    return f" · slide {k} of {n}"
+
+
+def slides_note(k: int, said: Words, compare: bool = False) -> str:
+    """The deck's sentence, first among page 1's notes when ``k >= 2`` (default words — the
+    operator's to change; NUMBERS / LAW 1: counts only). ``said`` is the document's words — the
+    pair's for a comparison (:func:`words`): a schedule's task is never a row (CONTRACT G48), so
+    a schedule says "every flagged task", a list "every row of the list", a comparison "every
+    compared row" — of a pair of schedules, "every compared task". The size is
+    :data:`DECK_FLOOR`'s label, read at call time."""
+    if compare:
+        what, every = "comparison", f"every compared {said.row}"
+    elif said.schedule:
+        what, every = "schedule", "every flagged task"
+    else:
+        what, every = "list", "every row of the list"
+    return (
+        f"This {what} needs {k} slides so that its labels stay readable (at least "
+        f"{DECK_FLOOR[1]:.1f} pt): {every} is drawn once."
+    )
+
+
+@dataclass(frozen=True)
+class Deck:
+    """The slides a One-Pager needs (LODESTAR 2.5, stage P): ``pages`` — one :class:`Layout` (or
+    ``CompareLayout``) per slide, every item on exactly one of them and NOTHING left off; ``size``
+    — the deck's ONE ``(row pitch floor, label)`` (a one-slide deck: its own ``(row_h,
+    label_pt)``); ``continued[k]`` / ``more[k]`` — the lane POSITIONS on page ``k`` that continue
+    a swimlane FROM an earlier page / ONTO a later one (a later part's drawn name carries
+    :data:`CONTINUED`; its bare name is the swimlane's — read it by these, never by the suffix)."""
+
+    pages: tuple[Any, ...]
+    size: tuple[float, float]
+    continued: tuple[tuple[int, ...], ...]
+    more: tuple[tuple[int, ...], ...]
+
+
+@dataclass(frozen=True)
+class _Unit:
+    """One thing a page holds, in DECK order: its deck swimlane (``lane``, first-seen over the
+    whole list), ``kind`` (``"item"`` / ``"risk"``), ``at`` (its place among the list's items —
+    a Compare's rows — or its risks) and ``key`` (a link end's key; ``""`` for a risk or a row
+    with none)."""
+
+    lane: int
+    kind: str
+    at: int
+    key: str
+
+
+@dataclass(frozen=True)
+class _Pick:
+    """One page's explicit selection (the OLD seam's ``scene(k)`` is the selection "first k"):
+    ``units`` (indices into the engine's units, deck order), the deck swimlanes ``continued``
+    from an earlier page, the ``links`` handed to it (those with an end on it; page 1 also those
+    with no end on any page), ``elsewhere`` — a link end on another page and why
+    (:data:`ON_SLIDE_REASON`) — its ``subtitle`` and the notes that open it (``lead``)."""
+
+    units: tuple[int, ...]
+    continued: frozenset[int] = frozenset()
+    links: tuple[Link, ...] = ()
+    elsewhere: Mapping[str, str] = field(default_factory=dict)
+    subtitle: str = ""
+    lead: tuple[str, ...] = ()
+
+
+class _PageLike(Protocol):
+    """What the deck reads of a laid-out page (either slide)."""
+
+    @property
+    def row_h(self) -> float: ...
+    @property
+    def label_pt(self) -> float: ...
+    @property
+    def lane_col_x1(self) -> float: ...
+
+
+class _PickScene(_Trial, Protocol):
+    """What the deck reads of a page's scene (either slide)."""
+
+    @property
+    def index(self) -> list[int]: ...
+
+
+_PickSceneT = TypeVar("_PickSceneT", bound=_PickScene)
+_PageT = TypeVar("_PageT", bound=_PageLike)
+
+
+@dataclass(frozen=True)
+class _Engine(Generic[_PickSceneT, _PageT]):
+    """A list made ready to lay out, for the old seam AND the deck: ``scene(k | pick, chips)`` and
+    ``draw(scene, frame, saved)`` (the old seam's own two), the ``units`` in DECK order (the
+    swimlanes first-seen in the whole list — the items in sheet order, then a risk-only swimlane;
+    inside a swimlane the packer's own date order), the deck swimlanes' ``names`` (first
+    spelling), the operator's ``links``, the ``subtitle``, the document's words (``said``) and
+    whether it is a comparison (``compare``) — both for :func:`slides_note`."""
+
+    total: int
+    scene: Callable[[int | _Pick, bool], _PickSceneT]
+    draw: Callable[[_PickSceneT, Frame, int], _PageT]
+    units: tuple[_Unit, ...]
+    names: tuple[str, ...]
+    links: tuple[Link, ...]
+    subtitle: str
+    said: Words
+    compare: bool
+
+
+def deck_gutter(names: Sequence[str]) -> float:
+    """The deck's ONE name column (every page at it — the timescale's x then agrees on every
+    page): the narrowest of :data:`GUTTERS` in which every swimlane name of the list is set WHOLE
+    (no word broken) at :data:`NAME_FLOOR`, else at :data:`NAME_MIN`; else the widest (its words
+    then break where a line ends, :func:`frame_lanes` step 5). A default, the lead's to rule."""
+    for low in (NAME_FLOOR, NAME_MIN):
+        for gutter in GUTTERS:
+            if all(name_lines(s, low, gutter, break_words=False) is not None for s in names):
+                return gutter
+    return GUTTERS[-1]
+
+
+class _Pager(Generic[_PickSceneT, _PageT]):
+    """THE PAGES of one list (PLAN-R 1.2): the fit trial over an explicit run of units, the FILL
+    (fewest slides), the whole-swimlane cut (L-9), the one size per deck, and the pages drawn.
+
+    ``fits(i, j, first, size)`` lays out units ``i .. j-1`` as ONE page — its own legend (the
+    swimlane chips always), the links it would be handed — in the deck's one column at ``size``
+    (the label fixed), and answers whether :func:`frame_lanes` holds them. A longer run never fits
+    where a shorter one does not (its rows, its swimlanes and its legend only grow), so the
+    longest run that fits is found by bisection."""
+
+    def __init__(self, engine: _Engine[_PickSceneT, _PageT], gutter: float | None = None) -> None:
+        self.e = engine
+        self.n = len(engine.units)
+        self.gutter = deck_gutter(engine.names) if gutter is None else gutter
+        ends = {u.key for u in engine.units if u.key}
+        self.nowhere = frozenset(
+            i for i, ln in enumerate(engine.links) if ln.pred not in ends and ln.succ not in ends
+        )
+        self.seen: dict[tuple[int, int, bool, tuple[float, float]], bool] = {}
+
+    def continued(self, i: int) -> frozenset[int]:
+        """The deck swimlane a page starting at unit ``i`` continues (none, or its first)."""
+        units = self.e.units
+        if 0 < i < self.n and units[i - 1].lane == units[i].lane:
+            return frozenset({units[i].lane})
+        return frozenset()
+
+    def handed(self, i: int, j: int, first: bool) -> tuple[Link, ...]:
+        """The links a page of units ``i .. j-1`` is handed: those with an end on it, and on the
+        FIRST page also those with no end on any page (one note, the old words)."""
+        keys = {self.e.units[u].key for u in range(i, j)} - {""}
+        return tuple(
+            ln
+            for n, ln in enumerate(self.e.links)
+            if ln.pred in keys or ln.succ in keys or (first and n in self.nowhere)
+        )
+
+    def frame(
+        self, sc: _PickSceneT, size: tuple[float, float], force: bool = False
+    ) -> Frame | None:
+        return frame_lanes(
+            sc.lane_names,
+            sc.avail,
+            sc.rows_at,
+            force=force,
+            floor=size,
+            label=size[1],
+            gutters=(self.gutter,),
+        )
+
+    def fits(self, i: int, j: int, first: bool, size: tuple[float, float]) -> bool:
+        """Whether units ``i .. j-1`` make ONE page at ``size`` — exactly "the page's frame
+        (:meth:`frame`) is not ``None``". Asked first the cheap way: when the rows, every
+        swimlane given the rows its name needs, fit at the size's OWN sizes in the deck's column
+        (:func:`emergency_gutter` at ``size``), :func:`frame_lanes` answers a frame — its steps
+        1-3 do, or step 4 finds that very column — so the whole ladder is run only when they
+        do not."""
+        at = (i, j, first, size)
+        if at not in self.seen:
+            pick = _Pick(tuple(range(i, j)), self.continued(i), self.handed(i, j, first))
+            sc = self.e.scene(pick, True)
+            roomy = emergency_gutter(
+                sc.lane_names, sc.avail, sc.rows_at, size=size, gutters=(self.gutter,)
+            )
+            self.seen[at] = roomy is not None or self.frame(sc, size) is not None
+        return self.seen[at]
+
+    def longest(self, i: int, lo: int, hi: int, first: bool, size: tuple[float, float]) -> int:
+        """The largest ``j`` in ``lo .. hi`` with ``fits(i, j)`` (``fits(i, lo)`` holds or
+        ``lo == i``) — at least ``i + 1``: an empty page takes one unit, drawn forced. Found by
+        GALLOPING up from ``lo`` (1, 2, 4 … units more), then bisecting the last step: a trial
+        packs only the units it asks about, so the small runs are tried first."""
+        good, step = lo, 1
+        while good < hi:
+            j = min(hi, good + step)
+            if not self.fits(i, j, first, size):
+                hi = j
+                break
+            good, step = j, step * 2
+        else:
+            return max(good, i + 1)
+        while hi - good > 1:
+            mid = (good + hi) // 2
+            if self.fits(i, mid, first, size):
+                good = mid
+            else:
+                hi = mid
+        return max(good, i + 1)
+
+    def fill(
+        self, size: tuple[float, float], cap: int | None = None
+    ) -> list[tuple[int, int]] | None:
+        """FEWEST slides at ``size``: each page the longest run in deck order that fits — a
+        swimlane cut at its longest date-ordered prefix. ``None`` past ``cap`` slides."""
+        runs: list[tuple[int, int]] = []
+        i = 0
+        while i < self.n:
+            if cap is not None and len(runs) >= cap:
+                return None
+            j = self.longest(i, i, self.n, not runs, size)
+            runs.append((i, j))
+            i = j
+        return runs
+
+    def lanes_whole(self, size: tuple[float, float], cap: int) -> list[tuple[int, int]] | None:
+        """The whole-swimlane cut at ``size`` (planP b.3): a swimlane goes on the page while it
+        fits there; one that does not but fits an EMPTY page starts the next page; one taller than
+        an empty page fills the room left with its longest date-ordered prefix and goes on.
+        ``None`` once it needs more than ``cap`` slides."""
+        spans: list[tuple[int, int]] = []
+        for u, unit in enumerate(self.e.units):
+            if spans and self.e.units[spans[-1][0]].lane == unit.lane:
+                spans[-1] = (spans[-1][0], u + 1)
+            else:
+                spans.append((u, u + 1))
+        runs: list[tuple[int, int]] = []
+        cur = 0
+        for a, b in spans:
+            if self.fits(cur, b, not runs, size):
+                continue
+            if cur < a and self.fits(a, b, False, size):
+                runs.append((cur, a))
+                cur = a
+            else:
+                while cur < b and not self.fits(cur, b, not runs, size):
+                    j = self.longest(cur, max(cur, a), b, not runs, size)
+                    runs.append((cur, j))
+                    cur = j
+            if len(runs) + (cur < self.n) > cap:  # the pages closed, and the one still open
+                return None
+        if cur < self.n:
+            runs.append((cur, self.n))
+        return runs if len(runs) <= cap else None
+
+    def plan(self) -> tuple[list[tuple[int, int]], tuple[float, float], int, bool]:
+        """``(runs, size, least, whole)``: the pages as unit runs, the deck's ONE size, the fewest
+        slides at :data:`DECK_FLOOR` (K_min) and whether the whole-swimlane cut was taken.
+
+        ONE SIZE PER DECK: the first pair of :data:`DECK_LADDER` TOP-DOWN whose fill still needs
+        no more than K_min slides (a trial is abandoned past K_min; the count is not monotone in
+        the size, so the search is top-down, never a bisection). THEN, at that size, the
+        whole-swimlane cut when it needs the SAME number of slides as the fill (L-9), else the
+        fill. Both are defaults, the lead's to rule (GA-Pa-06)."""
+        floor = DECK_FLOOR
+        least = self.fill(floor)
+        if least is None:  # no cap: never
+            raise ValueError("nothing to lay out")
+        runs, size = least, floor
+        for pair in reversed(DECK_LADDER):
+            got = least if pair == floor else self.fill(pair, cap=len(least))
+            if got is not None:
+                runs, size = got, pair
+                break
+        whole = self.lanes_whole(size, len(runs))
+        if whole is not None and len(whole) == len(runs):
+            return whole, size, len(least), True
+        return runs, size, len(least), False
+
+    def draw(self, runs: Sequence[tuple[int, int]], size: tuple[float, float]) -> Deck:
+        """Every page of ``runs`` at ``size`` in the deck's one column: page ``k``'s subtitle
+        ends ``slide_of(k, K)`` (K >= 2), page 1's notes open with :func:`slides_note`, a link
+        end on another page is ``"is on slide m"``."""
+        e, units, count = self.e, self.e.units, len(runs)
+        page_of = {units[u].key: k for k, (i, j) in enumerate(runs) for u in range(i, j)}
+        page_of.pop("", None)
+        pages: list[_PageT] = []
+        continued: list[tuple[int, ...]] = []
+        more: list[tuple[int, ...]] = []
+        for k, (i, j) in enumerate(runs):
+            links = self.handed(i, j, k == 0)
+            elsewhere = {
+                key: ON_SLIDE_REASON.format(m=page_of[key] + 1)
+                for ln in links
+                for key in (ln.pred, ln.succ)
+                if key in page_of and page_of[key] != k
+            }
+            pick = _Pick(
+                tuple(range(i, j)),
+                self.continued(i),
+                links,
+                elsewhere,
+                e.subtitle + (slide_of(k + 1, count) if count >= 2 else ""),
+                (slides_note(count, e.said, e.compare),) if k == 0 and count >= 2 else (),
+            )
+            sc = e.scene(pick, True)
+            frame = self.frame(sc, size) or self.frame(sc, size, force=True)
+            if frame is None:  # ``force`` always answers
+                raise ValueError("nothing to lay out")
+            pages.append(e.draw(sc, frame, 0))
+            onto = units[j - 1].lane if j < self.n and units[j].lane == units[j - 1].lane else -1
+            continued.append(tuple(p for p, d in enumerate(sc.index) if d in pick.continued))
+            more.append(tuple(p for p, d in enumerate(sc.index) if d == onto))
+        if count == 1:
+            size = (pages[0].row_h, pages[0].label_pt)
+        return Deck(tuple(pages), size, tuple(continued), tuple(more))
+
+
+def paginate(engine: _Engine[_PickSceneT, _PageT]) -> Deck:
+    """ONE PAGE FIRST (PLAN-R 1.2, ruling 28): the whole list with its whole legend (the chips
+    KEPT) on one slide, the old ladder down to :data:`DECK_FLOOR` and no lower — that slide is the
+    old seam's, byte for byte, wherever the old seam fits at 5.0 pt or more. Else THE PAGES
+    (:class:`_Pager`): nothing is left off, every item on exactly one page."""
+    whole = engine.scene(engine.total, True)
+    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at, floor=DECK_FLOOR)
+    if frame is not None:
+        page = engine.draw(whole, frame, 0)
+        return Deck((page,), (page.row_h, page.label_pt), ((),), ((),))
+    pager = _Pager(engine)
+    runs, size, _least, _whole = pager.plan()
+    return pager.draw(runs, size)
+
+
+def pager_trial(
+    engine: _Engine[_PickSceneT, _PageT], deck: Deck
+) -> Callable[[Sequence[str]], bool]:
+    """The layout's OWN one-page trial for ``deck`` (``deck_oracle``'s ``slide_minimal`` (a) — NOT
+    independent): do the items of two CONSECUTIVE pages, given by their placed keys in page
+    order, fit ONE page at the deck's size and in its column (the same :meth:`_Pager.fits` that
+    cut the deck). Pages are runs of units, so page ``k`` starts where the pages before it end."""
+    pager = _Pager(engine, deck.pages[0].lane_col_x1)
+    keys = [[str(p.key) for p in page.items] for page in deck.pages]
+    starts = [0]
+    for page in deck.pages:
+        starts.append(starts[-1] + len(page.items))
+
+    def trial(asked: Sequence[str]) -> bool:
+        for k in range(len(deck.pages) - 1):
+            if list(asked) == keys[k] + keys[k + 1]:
+                return pager.fits(starts[k], starts[k + 2], k == 0, deck.size)
+        raise ValueError("not the items of two consecutive pages of this deck")
+
+    return trial
+
+
+def deck_lanes(deck: Deck) -> int:
+    """The deck's distinct swimlanes (either program's deck): one per deck index, a risk-only
+    swimlane included — what the subtitle and the headline count. NUMBERS."""
+    return len({lane.index for page in deck.pages for lane in page.lanes})
+
+
+def deck_links(deck: Deck) -> list[PlacedLink]:
+    """Every link DRAWN on the deck, in page order (a link across pages is drawn on none)."""
+    return [ln for page in deck.pages for ln in page.links]
+
+
+def deck_link_notes(deck: Deck) -> list[str]:
+    """Every link note of the deck, each once, in page order."""
+    return list(dict.fromkeys(n for page in deck.pages for n in page.link_notes))
+
+
+def deck_notes(deck: Deck) -> list[str]:
+    """Every page note of the deck, each once, in page order (page 1's first: the K-slides
+    sentence on a deck of two or more)."""
+    return list(dict.fromkeys(n for page in deck.pages for n in page.notes))
+
+
+def deck_json(deck: Deck) -> dict[str, Any]:
+    """The deck as plain JSON values: ``{"pages": [layout_json…], "size", "continued", "more"}``."""
+    return {
+        "pages": [layout_json(p) for p in deck.pages],
+        "size": list(deck.size),
+        "continued": [list(c) for c in deck.continued],
+        "more": [list(m) for m in deck.more],
+    }
+
+
 @dataclass(frozen=True)
 class _Scene:
     """One prefix of the list, ready to lay out: its swimlanes, the legend's zone (so the lane
@@ -3468,6 +3936,10 @@ class _Scene:
     avail: float
     pack: Callable[[list[OnePagerItem], float, float, float], tuple[list[_Row], int]]
     rows_at: RowsAt
+    #: the deck's explicit selection (``None``: the old seam's "first k"), and each lane
+    #: position's DECK swimlane (its first-seen index over the whole list; the old seam's own)
+    pick: _Pick | None = None
+    index: list[int] = field(default_factory=list)
 
 
 def build_layout(
@@ -3535,6 +4007,41 @@ def build_layout(
     under them. A milestone, a risk and a bar with no place for a date keep ONE label carrying
     the dates — such a bar's beside it or on a line of its own, never inside it (the operator's
     ruling of 2026-12-02). The slide says which it is (``date_runs``)."""
+    e = _timeline(
+        items,
+        today,
+        title,
+        subtitle,
+        window,
+        links,
+        names,
+        absent,
+        status_column,
+        risks,
+        risk_impacts,
+        derived,
+        extra_fields,
+    )
+    return settle_capacity(e.total, e.scene, e.draw)
+
+
+def _timeline(
+    items: list[OnePagerItem] | tuple[OnePagerItem, ...],
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    names: Mapping[str, str] | None = None,
+    absent: Mapping[str, str] | None = None,
+    status_column: str = "",
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    derived: str = "",
+    extra_fields: Sequence[tuple[str, str]] = (),
+) -> _Engine[_Scene, Layout]:
+    """:func:`build_layout`'s list made ready to lay out — its ``scene`` and ``draw`` (the old
+    seam's two, byte for byte on ``scene(k, …)``) and the DECK's units (:func:`build_deck`)."""
     if not items and not risks:
         raise ValueError("nothing to lay out")
     all_items = keyed(items)
@@ -3567,25 +4074,88 @@ def build_layout(
         is the one whose item carries the file's shape."""
         return shade_part(it.milestone, it.percent, it.done_part, bool(it.shape))
 
-    def scene(k: int, with_chips: bool) -> _Scene:
+    def risk_item(r: RiskLike) -> OnePagerItem:
+        # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the
+        # register's own key (never an item's)
+        return OnePagerItem(r.lane, r.name, r.date, r.date, r.row, None, r.key)
+
+    # THE DECK's view of the WHOLE list (stage P): its swimlanes first-seen over the items, then
+    # the risks — each named by its FIRST spelling, its variants merged — and its units: the
+    # swimlanes in that order, inside one the packer's own order (``pack`` sorts by the drawn
+    # dates, then the row — a stable sort over the items, then the risks)
+    whole = [*all_items, *(risk_item(r) for r in all_risks)]
+    deck_of: dict[str, int] = {}
+    deck_names: list[str] = []
+    deck_merged: dict[int, list[str]] = {}
+    for it in whole:
+        key = _lane_key(it.lane)
+        if key not in deck_of:
+            deck_of[key] = len(deck_names)
+            deck_names.append(it.lane)
+        elif it.lane != deck_names[deck_of[key]] and it.lane not in deck_merged.setdefault(
+            deck_of[key], []
+        ):
+            deck_merged[deck_of[key]].append(it.lane)
+    listed_all = {_lane_key(i.lane) for i in all_items}
+    n_items = len(all_items)
+    order = sorted(
+        range(len(whole)),
+        key=lambda s: (deck_of[_lane_key(whole[s].lane)], *drawn_dates(whole[s]), whole[s].row),
+    )
+    units = tuple(
+        _Unit(deck_of[_lane_key(whole[s].lane)], "item", s, whole[s].key)
+        if s < n_items
+        else _Unit(deck_of[_lane_key(whole[s].lane)], "risk", s - n_items, "")
+        for s in order
+    )
+    lane_cache: dict[tuple[tuple[int, ...], float, float, float], int] = {}
+
+    def scene(k: int | _Pick, with_chips: bool) -> _Scene:
         """The first ``k`` rows — the items, then the risks — ready to lay out; ``with_chips``
-        puts one colour chip per swimlane in the legend (:data:`LEGEND_CHIPS_YIELD`)."""
-        shown = all_items[: min(k, len(all_items))]
-        risks_in = all_risks[: max(0, k - len(all_items))]
+        puts one colour chip per swimlane in the legend (:data:`LEGEND_CHIPS_YIELD`). A DECK's
+        page passes its explicit selection (a :class:`_Pick`) instead of ``k``: its swimlanes in
+        deck order under the deck's names (a later part's with :data:`CONTINUED`) and colours,
+        the notes judged over the WHOLE list (the far risks, a swimlane named only in the risk
+        register, a merge — the last two once, on the swimlane's first part)."""
+        pick: _Pick | None = None
+        if isinstance(k, _Pick):
+            pick = k
+            shown = [all_items[units[u].at] for u in pick.units if units[u].kind == "item"]
+            risks_in = [all_risks[units[u].at] for u in pick.units if units[u].kind == "risk"]
+        else:  # the old seam: the first ``k``
+            shown = all_items[: min(k, len(all_items))]
+            risks_in = all_risks[: max(0, k - len(all_items))]
         notes: list[str] = []
         # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the
         # register's own key (never an item's), remembered here so its placement is marked a risk
         risk_of: dict[str, RiskLike] = {r.key: r for r in risks_in}
-        seq = [
-            *shown,
-            *(OnePagerItem(r.lane, r.name, r.date, r.date, r.row, None, r.key) for r in risks_in),
-        ]
+        seq = [*shown, *(risk_item(r) for r in risks_in)]
         listed = {_lane_key(i.lane) for i in shown}
         # swimlanes in first-seen order; spacing/case variants of one name merge, and say so
         lane_of: dict[str, int] = {}
         lane_names: list[str] = []
         merged: dict[int, list[str]] = {}
-        for it in seq:
+        index: list[int] = []
+        if pick is not None:
+            index = sorted({units[u].lane for u in pick.units})
+            for li, d in enumerate(index):
+                lane_of[_lane_key(deck_names[d])] = li
+                lane_names.append(deck_names[d] + (CONTINUED if d in pick.continued else ""))
+                if deck_merged.get(d):
+                    merged[li] = list(deck_merged[d])
+                if d in pick.continued:
+                    continue
+                if _lane_key(deck_names[d]) not in listed_all:
+                    notes.append(
+                        f"swimlane “{deck_names[d]}” is named only in the risk register — drawn "
+                        "as a band of its own, holding its risks alone"
+                    )
+                notes += [
+                    f"swimlane “{v}” merged into “{deck_names[d]}” "
+                    "(same name, different spacing or case)"
+                    for v in deck_merged.get(d, [])
+                ]
+        for it in seq if pick is None else ():
             key = _lane_key(it.lane)
             if key not in lane_of:
                 lane_of[key] = len(lane_names)
@@ -3603,8 +4173,12 @@ def build_layout(
                     f"swimlane “{it.lane}” merged into “{lane_names[lane_of[key]]}” "
                     "(same name, different spacing or case)"
                 )
-        if risks_in and shown:
-            lo_i, hi_i = min(drawn_dates(i)[0] for i in shown), max(i.finish for i in shown)
+        if pick is None:
+            index = list(range(len(lane_names)))
+        # the far risks: judged over the list's OWN span — on a deck's page the WHOLE list's
+        span = shown if pick is None else all_items
+        if risks_in and span:
+            lo_i, hi_i = min(drawn_dates(i)[0] for i in span), max(i.finish for i in span)
             far = [r for r in risks_in if r.date < lo_i or r.date > hi_i]
             if far and window is None:
                 notes.append(
@@ -3644,9 +4218,12 @@ def build_layout(
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
         chips = [
-            ("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names) if with_chips
+            ("lane", name, index[li] % LANE_COLORS)
+            for li, name in enumerate(lane_names)
+            if with_chips
         ]
-        reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if links else []), *chips]
+        handed = links if pick is None else pick.links
+        reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if handed else []), *chips]
         legend_pt, legend_y0 = legend_zone(reserve, X1)
         lanes_max = legend_y0 - CAPTION_ZONE
         avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
@@ -3734,12 +4311,32 @@ def build_layout(
             return out, len(row_end)
 
         cache: dict[tuple[float, float, float], dict[int, int]] = {}
+        # a deck's page: each swimlane part's rows kept across the trials (the same units pack
+        # the same rows at the same sizes, whatever else the page holds)
+        parts = (
+            {}
+            if pick is None
+            else {
+                li: tuple(u for u in pick.units if units[u].lane == d) for li, d in enumerate(index)
+            }
+        )
 
         def rows_at(gutter: float, label_pt: float, row_h: float) -> dict[int, int]:
             at = (gutter, label_pt, row_h)
             if at not in cache:
                 x0 = gutter + CHART_GAP
-                cache[at] = {li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)}
+                if pick is None:
+                    cache[at] = {
+                        li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)
+                    }
+                else:
+                    got: dict[int, int] = {}
+                    for li in range(n_lanes):
+                        part = (parts[li], gutter, label_pt, row_h)
+                        if part not in lane_cache:
+                            lane_cache[part] = pack(by_lane[li], label_pt, row_h, x0)[1]
+                        got[li] = lane_cache[part]
+                    cache[at] = got
             return cache[at]
 
         return _Scene(
@@ -3758,6 +4355,8 @@ def build_layout(
             avail,
             pack,
             rows_at,
+            pick,
+            index,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> Layout:
@@ -3773,16 +4372,19 @@ def build_layout(
         ink = row_ink(bar_h, ms_most, min(label_pt * DONE_F, reach), label_pt)
         drop = label_drop(row_h, ink, label_pt)
         n_lanes = len(sc.lane_names)
-        late = all_items[len(sc.shown) :]
+        pick = sc.pick
+        # on a deck's page nothing is "left off": an item not on it is on another page
+        late = all_items[len(sc.shown) :] if pick is None else []
         gone = [
             *(f"{i.lane} · {i.name} ({item_when(i)}, {spoken.at(i.row, i.uid)})" for i in late),
             *(
                 f"risk: {r.lane} · {r.name} ({mdy(r.date)}, row {r.row})"
-                for r in all_risks[len(sc.risks) :]
+                for r in (all_risks[len(sc.risks) :] if pick is None else [])
             ),
         ]
         rows_total = sum(frame.rows.values())
         notes = [
+            *(pick.lead if pick is not None else ()),
             *sc.notes,
             *size_notes(
                 len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "list", spoken
@@ -3802,11 +4404,11 @@ def build_layout(
                     sc.lane_names[li],
                     lines,
                     pt,
-                    li,
+                    sc.index[li],
                     y,
                     y + h,
                     frame.rows[li],
-                    li % LANE_COLORS,
+                    sc.index[li] % LANE_COLORS,
                     sc.merged.get(li, []),
                 )
             )
@@ -3862,7 +4464,11 @@ def build_layout(
             y += h + LANE_GAP
         lanes_y1 = y - LANE_GAP
         reason = LEFT_OFF_TASKS_REASON if spoken.schedule else LEFT_OFF_REASON
-        missing = {**{i.key: reason for i in late}, **(absent or {})}
+        missing = {
+            **{i.key: reason for i in late},
+            **(pick.elsewhere if pick is not None else {}),
+            **(absent or {}),
+        }
         drawn, link_notes = _logic(
             sc.shown,
             placed,
@@ -3871,7 +4477,7 @@ def build_layout(
             label_pt,
             sc.legend_y0 - CAPTION_ZONE,
             window,
-            links,
+            links if pick is None else pick.links,
             labels,
             missing,
         )
@@ -3904,7 +4510,7 @@ def build_layout(
         # link entry as drawn is never longer than the one the zone was sized for)
         link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
         entries = [*sc.head, *link_entry, *sc.chips]
-        said = left_off_subtitle(subtitle, len(gone), spoken)
+        said = left_off_subtitle(subtitle if pick is None else pick.subtitle, len(gone), spoken)
         head = fit_header(title, said)
         return Layout(
             W,
@@ -3957,7 +4563,93 @@ def build_layout(
             date_runs=DATE_RUNS,
         )
 
-    return settle_capacity(total, scene, draw)
+    return _Engine(
+        total,
+        scene,
+        draw,
+        units,
+        tuple(deck_names),
+        tuple(links),
+        subtitle,
+        words(derived),
+        False,
+    )
+
+
+def build_deck(
+    items: list[OnePagerItem] | tuple[OnePagerItem, ...],
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    names: Mapping[str, str] | None = None,
+    absent: Mapping[str, str] | None = None,
+    status_column: str = "",
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    derived: str = "",
+    extra_fields: Sequence[tuple[str, str]] = (),
+) -> Deck:
+    """THE PAGES of a One-Pager (LODESTAR 2.5, stage P — PLAN-R 1.2): :func:`build_layout`'s
+    parameters exactly. ONE PAGE FIRST — the old slide itself wherever it fits at 5.0 pt or more
+    (:func:`paginate`) — else the fewest slides at the largest size that keeps them, every item
+    drawn ONCE and nothing left off. Raises ``ValueError`` with nothing to place."""
+    return paginate(
+        _timeline(
+            items,
+            today,
+            title,
+            subtitle,
+            window,
+            links,
+            names,
+            absent,
+            status_column,
+            risks,
+            risk_impacts,
+            derived,
+            extra_fields,
+        )
+    )
+
+
+def deck_trial(
+    deck: Deck,
+    items: list[OnePagerItem] | tuple[OnePagerItem, ...],
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    names: Mapping[str, str] | None = None,
+    absent: Mapping[str, str] | None = None,
+    status_column: str = "",
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    derived: str = "",
+    extra_fields: Sequence[tuple[str, str]] = (),
+) -> Callable[[Sequence[str]], bool]:
+    """``deck``'s OWN one-page trial (:func:`pager_trial`) — ``deck`` built by :func:`build_deck`
+    from these same parameters."""
+    return pager_trial(
+        _timeline(
+            items,
+            today,
+            title,
+            subtitle,
+            window,
+            links,
+            names,
+            absent,
+            status_column,
+            risks,
+            risk_impacts,
+            derived,
+            extra_fields,
+        ),
+        deck,
+    )
 
 
 def item_label(it: OnePagerItem) -> str:

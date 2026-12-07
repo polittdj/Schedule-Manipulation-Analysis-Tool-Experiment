@@ -23,18 +23,23 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
     EXCEL_WORDS,
     FROM_SCHEDULE,
     START_FINISH,
+    Deck,
     Layout,
     OnePagerDoc,
     Window,
     Words,
+    _lane_key,
+    build_deck,
     build_layout,
+    deck_trial,
     item_ident,
     item_label,
     layout_json,
@@ -269,6 +274,81 @@ def _onepager_layout(
         derived=doc.derived,
         extra_fields=doc.extra_fields,
     )
+
+
+def onepager_deck(st: SessionState, today: dt.date, prepared: dt.date | None = None) -> Deck | None:
+    """THE PAGES of the session's list (LODESTAR 2.5, stage P — :func:`build_deck`), or ``None``
+    exactly when :func:`onepager_layout` has nothing to draw: the old slide's snapshot and key,
+    in the deck's OWN cache slot (``"onepager-deck"``: the old slide and the deck never evict
+    each other). The subtitle counts the DECK's swimlanes — every swimlane of the list and of
+    its risks (:func:`~.reports.onepager.deck_lanes`) — not those the old first build drew."""
+    return _cached_deck(st, today, prepared)
+
+
+def _cached_deck(st: SessionState, today: dt.date, prepared: dt.date | None = None) -> Deck | None:
+    """:func:`onepager_deck`'s body — the trial (:func:`_deck_trial`) reads the SAME cached deck
+    through it, never through the public name."""
+    snap = snapshot(st)
+    made = today if prepared is None else prepared
+    key = (
+        snap.onepager,
+        snap.onepager_window,
+        snap.onepager_title,
+        today,
+        made,
+        link_key(snap.onepager_links),
+        snap.onepager_risks,
+    )
+    return cached_layout(st, "onepager-deck", key, lambda: _onepager_deck(snap, today, made))
+
+
+def _deck_inputs(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> dict[str, Any] | None:
+    """:func:`build_deck`'s arguments for the session's list (``None``: nothing to draw) — ONE
+    place, read by the deck and by its trial (:func:`_deck_trial`)."""
+    doc, _omitted = onepager_view(st)
+    if doc is None or not doc.items:
+        return None
+    win = st.onepager_window
+    names, absent = _link_context(st)
+    risks, _omitted_risks = risks_view(st, win)
+    lanes = len({*(_lane_key(i.lane) for i in doc.items), *(_lane_key(r.lane) for r in risks)})
+    return {
+        "items": doc.items,
+        "today": today,
+        "title": onepager_title(st),
+        "subtitle": subtitle_for(doc, lanes, today, win, prepared, len(risks)),
+        "window": win,
+        "links": st.onepager_links,
+        "names": names,
+        "absent": absent,
+        "status_column": doc.status_column,
+        "risks": risks,
+        "risk_impacts": risk_impacts(risks),
+        "derived": doc.derived,
+        "extra_fields": doc.extra_fields,
+    }
+
+
+def _onepager_deck(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Deck | None:
+    args = _deck_inputs(st, today, prepared)
+    return None if args is None else build_deck(**args)
+
+
+def _deck_trial(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Callable[[Sequence[str]], bool] | None:
+    """The deck's OWN one-page trial (:func:`~.reports.onepager.deck_trial`; the deck oracle's
+    ``slide_minimal`` (a), NOT independent): do two consecutive pages' items, by key, fit one
+    page at the deck's size and in its column."""
+    snap = snapshot(st)
+    made = today if prepared is None else prepared
+    deck = _cached_deck(st, today, prepared)
+    args = _deck_inputs(snap, today, made)
+    return None if deck is None or args is None else deck_trial(deck, **args)
 
 
 #: A dropdown option names an item in at most this many characters — a long task name made the
@@ -630,18 +710,24 @@ def slide_sentences(
     win: Window | None,
     today: dt.date,
     chosen: bool,
+    slides: int = 1,
+    lanes: int | None = None,
 ) -> tuple[str, str, str]:
     """``(takeaway — plain text, its line — HTML, provenance — plain text)`` of a drawn slide:
-    ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543)."""
+    ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543). A DECK
+    (LODESTAR 2.5) passes its ``slides`` and its swimlanes (``lanes``,
+    :func:`~.reports.onepager.deck_lanes`); the defaults are the one slide's own words."""
     ms = sum(i.milestone for i in view.items)
+    drawn = len(lay.lanes) if lanes is None else lanes
+    on = "one slide" if slides < 2 else f"{slides} slides"
     span = (
         f"the date window {window_text(win)}"
         if win is not None
         else f"{lay.years[0].label} to {lay.years[-1].label}"
     )
     head = (
-        f"{len(lay.lanes)} swimlanes, {ms} milestones and {len(view.items) - ms} activities on one "
-        f"slide — {span}."
+        f"{drawn} swimlanes, {ms} milestones and {len(view.items) - ms} activities on {on} "
+        f"— {span}."
     )
     # where an item's dates are on the slide — said as the slide draws them (the switch,
     # :func:`~.onepager_common.dates_at_the_bar`; LODESTAR 2.4: at a bar's two ends)
@@ -656,7 +742,9 @@ def slide_sentences(
     )
     sub = (
         f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. {bars}, and every swimlane "
-        "name is set whole; ⤓ POWERPOINT exports the same slide as native, editable shapes."
+        "name is set whole; ⤓ POWERPOINT exports "
+        + ("the same slide" if slides < 2 else f"the {slides} slides")
+        + " as native, editable shapes."
     )
     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
     return head, sub, f"SOURCE: {doc.source} · DATA DATE {today.isoformat()}{wtag}"

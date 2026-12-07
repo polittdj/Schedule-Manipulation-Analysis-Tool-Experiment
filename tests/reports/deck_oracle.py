@@ -33,6 +33,20 @@ the population, never failed there, until the paginating stage (Pa) shows they h
 strict=True)`` fails them too (the hand-built twins use it). ``room_left`` is a NECESSARY test of
 "fewest slides", not a sufficient one (a gutter chosen per page and first-fit rows move a lane's
 rows); ``slide_minimal``'s part (a) is the layout's OWN one-page trial, so it is NOT independent.
+
+YIELDED (:data:`YIELD_KINDS`, A177's R-8): ``old_slide_fault`` — on a K = 1 deck that d.12 holds to
+the OLD slide, a page fault the old slide carries identically (kind, owner, detail). A list that
+fits one slide IS the old slide, byte for byte (the 2.4 compatibility promise), so the deck cannot
+fix it. Returned by :func:`advisories`, NEVER by :func:`judge` (strict or not); not a rule's kind.
+
+IDENTITY (A177's R-7). Two rows of a list may share their swimlane AND their name. A drawn item is
+the case's row ``(swimlane identity, name, start, finish, role)`` (:func:`case_identity`,
+:meth:`_Deck.identity`) — read from the item's own dates (a Compare row's CURRENT dates, a removed
+row's PRIOR ones) and its role (a risk; a Compare row's status). Every rule that counts, orders or
+pairs rows (d.3, d.4, d.9, d.10's risks, d.14, d.19) uses it: a rule keyed by ``(swimlane, name)``
+counts two rows as one. d.9, d.14 and d.19 judge an item whose own dates the case does not give
+as the case's ONE row of its ``(swimlane, name)`` when there is exactly one (as before R-7; d.4
+names it ``task_unknown``); d.10 a risk's unknown date by its name.
 """
 
 from __future__ import annotations
@@ -98,6 +112,13 @@ OBJECT_NOTES = "_deck_notes_read_on_the_deck_object"
 #: (a Timeline row, or a Compare row new in the current list), ``"matched"`` (a Compare row in both
 #: lists), ``"removed"`` (a Compare row only in the prior list) or ``"risk"``.
 CaseItem = tuple[str, str, str, str, str]
+#: A row's WHOLE identity (R-7): ``(swimlane identity, name, start, finish, role)`` — the swimlane
+#: folded (:func:`~reports.page_space_oracle._fold`), each date its ``YYYY-MM-DD``.
+Identity = tuple[str, str, str, str, str]
+#: R-16 — one side of a matched row as the CASE has it: ``(start ISO, finish ISO, milestone)``.
+Side = tuple[str, str, bool]
+#: R-8 — the kinds :func:`advisories` returns and :func:`judge` never does (no rule's kind).
+YIELD_KINDS: tuple[str, ...] = ("old_slide_fault",)
 
 
 @dataclass(frozen=True)
@@ -119,20 +140,25 @@ class DeckExpect:
 
     ``items`` every row and risk the deck must draw (:data:`CaseItem`), in the list's own order;
     ``lanes`` the swimlanes as the list spells them, first seen (rows, then risk-only swimlanes);
-    ``title`` the title asked for; ``extras`` per ``(swimlane, name)`` the SELECTED fields with a
-    value as ``(label, value)`` in selection order; ``unselected`` the sentinels put in fields NOT
-    selected (no page may show them); ``links`` the operator's links as ``(pred key, succ key,
-    type)``; ``old_left_off`` / ``old_layout_json`` / ``old_label_pt`` the OLD seam's one-page
-    layout of the same case (d.12); ``at_the_floor`` whether the case is one of the five lists
-    drawn at 4.6 pt today that fit one page at 5.0 (d.12 (b)); ``headline`` the page's headline
-    sentence (d.16 is judged only when given); ``trial`` "do these item keys, in deck order, fit
-    ONE page at the deck's size" — the layout's own trial (``slide_minimal`` (a), not independent;
-    ``None``: not judged)."""
+    ``title`` the title asked for; ``extras`` per row the SELECTED fields with a value as
+    ``(label, value)`` in selection order, keyed by ``(swimlane, name)`` or by the row's whole
+    :data:`CaseItem` (R-7: only the whole key tells two namesakes apart, d.14); ``unselected``
+    the sentinels put in fields NOT selected (no page may show them); ``links`` the operator's
+    links as ``(pred key, succ key, type)``; ``old_left_off`` / ``old_layout_json`` /
+    ``old_label_pt`` the OLD seam's one-page layout of the same case (d.12); ``at_the_floor``
+    whether the case is one of the five lists drawn at 4.6 pt today that fit one page at 5.0
+    (d.12 (b)); ``headline`` the page's headline sentence (d.16 is judged only when given);
+    ``trial`` "do these item keys, in deck order, fit ONE page at the deck's size" — the layout's
+    own trial (``slide_minimal`` (a), not independent; ``None``: not judged); ``window`` the
+    CASE'S INPUT date window as ``(first day, last day)`` ISO, both inclusive (``None``: none);
+    ``sides`` per MATCHED row of the case its PRIOR and its CURRENT side as ``(start ISO, finish
+    ISO, milestone)``, read from the case's own files (d.19 judges a side against ``window`` from
+    these — A177's R-16; a row with no entry has both sides asked for)."""
 
     items: tuple[CaseItem, ...]
     lanes: tuple[str, ...]
     title: str
-    extras: tuple[tuple[tuple[str, str], tuple[tuple[str, str], ...]], ...]
+    extras: tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...]
     unselected: tuple[str, ...]
     links: tuple[tuple[str, str, str], ...]
     old_left_off: tuple[str, ...]
@@ -141,9 +167,17 @@ class DeckExpect:
     at_the_floor: bool
     headline: str | None = None
     trial: Callable[[Sequence[str]], bool] | None = None
+    window: tuple[str, str] | None = None
+    sides: tuple[tuple[CaseItem, Side, Side], ...] = ()
 
 
 # ── reading ───────────────────────────────────────────────────────────────────────────────────
+
+
+def case_identity(item: CaseItem) -> Identity:
+    """A case row's whole identity (R-7)."""
+    lane, name, start, finish, role = item
+    return (_fold(lane), name, str(start)[:10], str(finish)[:10], role)
 
 
 def _get(obj: Any, name: str, default: Any = None) -> Any:
@@ -241,6 +275,37 @@ class _Deck:
                 if isinstance(pos, int) and 0 <= pos < len(self.lanes[k]):
                     ident = self.lanes[k][pos][2]
                 self.drawn.append((k, item, (ident, str(_get(item, "name", "")))))
+        #: R-7 — each drawn item's WHOLE identity, in ``drawn``'s order
+        self.whole: list[Identity] = [self.identity(it, ident[0]) for _k, it, ident in self.drawn]
+        #: R-7 — how many rows of the case have each whole identity
+        self.want: Counter[Identity] = Counter(case_identity(it) for it in expect.items)
+        #: R-7 — the case's row each drawn item IS (``drawn``'s order): its whole identity when
+        #: the case has it; else, as before R-7, the ONE row of the case with its ``(swimlane,
+        #: name)`` (a name taken off its own dates is still judged as that row); else ``None``
+        alone: dict[tuple[str, str], list[Identity]] = {}
+        for row in self.want:
+            alone.setdefault(row[:2], []).extend([row] * self.want[row])
+        self.row: list[Identity | None] = []
+        for (_k, _item, ident), whole in zip(self.drawn, self.whole, strict=True):
+            named = alone.get(ident, [])
+            self.row.append(whole if whole in self.want else named[0] if len(named) == 1 else None)
+
+    @staticmethod
+    def identity(item: Any, lane: str) -> Identity:
+        """A drawn item's whole identity (R-7), from the item's OWN fields: a Compare row
+        (``status`` present) is ``removed`` (its PRIOR dates), ``row`` when ``new``, else
+        ``matched`` (its CURRENT dates); a Timeline item is a ``row``; a risk is a ``risk``."""
+        risk = _get(item, "kind") == "risk"
+        if _get(item, "status") is not None:
+            status = _get(item, "status")
+            role = "risk" if risk else {"removed": "removed", "new": "row"}.get(status, "matched")
+            side = "prior" if role == "removed" else "current"
+            start, finish = _get(item, f"{side}_start"), _get(item, f"{side}_finish")
+        else:
+            role = "risk" if risk else "row"
+            start, finish = _get(item, "start"), _get(item, "finish")
+        name = str(_get(item, "name", ""))
+        return (lane, name, str(start)[:10], str(finish)[:10], role)
 
     def fault(self, kind: str, where: str, detail: str) -> None:
         self.out.append(DeckFault(kind, where, detail))
@@ -265,28 +330,98 @@ def _item_text(item: Any) -> str:
 # ── the rules ─────────────────────────────────────────────────────────────────────────────────
 
 
-def _d01_page_fault(d: _Deck) -> None:
-    """d.1 — every page by the page oracle, its Expect THE PAGE'S: each continued part's swimlane
-    written as the page draws it (``"<name> (continued)"``) in ``Expect.lanes`` and in every one of
-    its items' lanes (with the bare name the oracle would call those items missing)."""
+def _page_extras(d: _Deck, k: int) -> tuple[tuple[int, tuple[oracle.Run, ...]], ...]:
+    """A177's R-6 — page ``k``'s ``Expect.extras``: per drawn item of the page, by its INDEX in the
+    page's ``items`` (its identity on the page: two namesakes never share one), the extras run(s)
+    the CASE gives it (:attr:`DeckExpect.extras`) — none on a risk, a REMOVED row or a row with no
+    current side (d.14's exemptions). A run keyed by the row's whole :data:`CaseItem` is the run of
+    the drawn item that IS that row (``_Deck.row``); one keyed by ``(swimlane, name)`` is that
+    item's when the case has ONE row of that key, and when it has more (namesakes) every run of
+    the key, or none, is accepted on the page — which is whose is d.14's to match."""
+    whole: dict[Identity, list[oracle.Run]] = {}
+    pair: dict[tuple[str, str], list[oracle.Run]] = {}
+    for key, run in d.expect.extras:
+        if len(key) == 5:
+            lane, name, start, finish, role = key
+            whole.setdefault(case_identity((lane, name, start, finish, role)), []).append(run)
+        else:
+            pair.setdefault((_fold(key[0]), key[1]), []).append(run)
+    rows: Counter[tuple[str, str]] = Counter()
+    for row, n in d.want.items():
+        rows[row[:2]] += n
+    out: list[tuple[int, tuple[oracle.Run, ...]]] = []
+    i = -1
+    for (kk, item, ident), row in zip(d.drawn, d.row, strict=True):
+        if kk != k:
+            continue
+        i += 1  # the item's index in the page's ``items`` (``drawn`` keeps the page's order)
+        no_current = "current_finish" in item and item["current_finish"] is None
+        if _get(item, "kind") == "risk" or _get(item, "status") == "removed" or no_current:
+            continue
+        if row is not None and row in whole:
+            runs = whole[row]
+        elif ident in pair:
+            runs = pair[ident] if rows[ident] == 1 else [*pair[ident], ()]
+        else:
+            continue
+        out.append((i, tuple(dict.fromkeys(tuple(r) for r in runs))))
+    return tuple(out)
+
+
+def _page_expect(d: _Deck, k: int) -> Expect:
+    """Page ``k``'s Expect: each continued part's swimlane written as the page draws it
+    (``"<name> (continued)"``) in ``Expect.lanes`` and in every one of its items' lanes (with the
+    bare name the oracle would call those items missing); one ``(swimlane, name)`` per DRAWN item
+    of the case, spelled as the case spells its swimlane (two namesakes share that spelling);
+    and each drawn item's extras run (:func:`_page_extras`, A177's R-6)."""
     spelled: dict[tuple[str, str], str] = {}
     for lane, name, *_rest in d.expect.items:
         spelled.setdefault((_fold(lane), name), lane)
+    lanes: list[str] = []
+    for pos, (_name, bare, ident) in enumerate(d.lanes[k]):
+        mark = d.mark if pos in d.continued[k] else ""
+        lanes += [spelling + mark for spelling in d.spellings(ident) or [bare]]
+    items: list[tuple[str, str]] = []
+    for kk, item, ident in d.drawn:
+        lane = spelled.get(ident)
+        if kk != k or lane is None:
+            continue
+        pos = _get(item, "lane")
+        items.append((lane + (d.mark if pos in d.continued[k] else ""), ident[1]))
+    return Expect(tuple(lanes), tuple(items), d.expect.title, extras=_page_extras(d, k))
+
+
+def _fits_one(e: DeckExpect) -> bool:
+    """d.12 (a)'s test: the OLD seam leaves nothing off, draws its label at >= ``DECK_FLOOR[1]``
+    and writes no chip note — the deck is then ONE page, and that page IS the old slide."""
+    old_note = str(_get(e.old_layout_json or {}, "legend_note", "") or "")
+    return not e.old_left_off and e.old_label_pt >= _deck_floor()[1] - 1e-9 and not old_note
+
+
+def _d01_page_fault(d: _Deck) -> None:
+    """d.1 — every page by the page oracle, its Expect THE PAGE'S (:func:`_page_expect`).
+
+    R-8 (A177) — on a K = 1 deck that d.12 holds to the OLD slide (:func:`_fits_one`, the case's
+    old layout given), the page oracle also judges the OLD slide, with the Expect built the same
+    way; a page fault the old slide carries IDENTICALLY — kind, owner and detail, counted — is the
+    advisory ``old_slide_fault`` (:data:`YIELD_KINDS`: :func:`advisories`, never :func:`judge`).
+    Every other page fault stays ``page_fault``: one the old slide lacks, one that differs in any
+    word, a page of a K >= 2 deck, and a K = 1 deck d.12 does not hold to the old slide."""
+    old: Counter[tuple[str, str, str]] = Counter()
+    if d.k == 1 and d.expect.old_layout_json is not None and _fits_one(d.expect):
+        one = {"pages": [d.expect.old_layout_json], "size": list(d.size)}
+        was = _Deck(one, d.expect)
+        old.update(
+            (f.kind, f.where, f.detail)
+            for f in oracle.faults(was.pages[0], expect=_page_expect(was, 0))
+        )
     for k, page in enumerate(d.pages):
-        lanes: list[str] = []
-        for pos, (_name, bare, ident) in enumerate(d.lanes[k]):
-            mark = d.mark if pos in d.continued[k] else ""
-            lanes += [spelling + mark for spelling in d.spellings(ident) or [bare]]
-        items: list[tuple[str, str]] = []
-        for kk, item, ident in d.drawn:
-            lane = spelled.get(ident)
-            if kk != k or lane is None:
-                continue
-            pos = _get(item, "lane")
-            items.append((lane + (d.mark if pos in d.continued[k] else ""), ident[1]))
-        ask = Expect(tuple(lanes), tuple(items), d.expect.title)
-        for f in oracle.faults(page, expect=ask):
-            d.fault("page_fault", _where(k), str(f))
+        for f in oracle.faults(page, expect=_page_expect(d, k)):
+            if old[(f.kind, f.where, f.detail)] > 0:
+                old[(f.kind, f.where, f.detail)] -= 1
+                d.fault("old_slide_fault", _where(k), str(f))
+            else:
+                d.fault("page_fault", _where(k), str(f))
 
 
 def _d02_left_off_on_deck(d: _Deck) -> None:
@@ -303,7 +438,8 @@ def _d02_left_off_on_deck(d: _Deck) -> None:
 
 
 def _d03_task_twice(d: _Deck) -> None:
-    """d.3 — an item key on more than one page, or an item drawn more often than the case has it."""
+    """d.3 — an item key on more than one page, or an item drawn more often than the case has it
+    (counted by WHOLE identity, R-7: two namesakes are two rows)."""
     pages_of: dict[str, set[int]] = {}
     for k, item, _ident in d.drawn:
         key = str(_get(item, "key", "") or "")
@@ -312,24 +448,28 @@ def _d03_task_twice(d: _Deck) -> None:
     for key, pages in pages_of.items():
         if len(pages) > 1:
             d.fault("task_twice", "deck", f"key {key} on pages {sorted(p + 1 for p in pages)}")
-    want = Counter((_fold(it[0]), it[1]) for it in d.expect.items)
-    have = Counter(ident for _k, _item, ident in d.drawn)
+    have = Counter(d.whole)
     for ident, n in have.items():
-        if ident in want and n > want[ident]:
+        if ident in d.want and n > d.want[ident]:
             d.fault(
-                "task_twice", "deck", f"{ident[1]!r} drawn {n} times, the case has {want[ident]}"
+                "task_twice", "deck", f"{ident[1]!r} drawn {n} times, the case has {d.want[ident]}"
             )
 
 
 def _d04_task_missing(d: _Deck) -> None:
-    """d.4 — every expected item on exactly one page; nothing else drawn (``task_unknown``)."""
-    want = Counter((_fold(it[0]), it[1]) for it in d.expect.items)
-    have = Counter(ident for _k, _item, ident in d.drawn)
-    for ident, n in want.items():
+    """d.4 — every expected item on exactly one page; nothing else drawn (``task_unknown``) —
+    by WHOLE identity (R-7): a namesake drawn twice does not stand in for the other, and a row
+    drawn with dates or a role the case does not give it is not the case's row."""
+    have = Counter(d.whole)
+    for ident, n in d.want.items():
         if have[ident] < n:
-            d.fault("task_missing", "deck", f"{ident[1]!r}: {n - have[ident]} of {n} not drawn")
+            d.fault(
+                "task_missing",
+                "deck",
+                f"{ident[1]!r}: {n - have[ident]} of {n} not drawn ({ident[2]} to {ident[3]})",
+            )
     for ident in have:
-        if ident not in want:
+        if ident not in d.want:
             d.fault(
                 "task_unknown", "deck", f"{ident[1]!r} in swimlane {ident[0]!r}: not the case's"
             )
@@ -413,15 +553,12 @@ def _d08_continued_mark(d: _Deck) -> None:
 
 def _d09_split_order(d: _Deck) -> None:
     """d.9 — inside a split swimlane, part i's items all sort before part i+1's by ``(start,
-    finish)`` — the CASE's dates (an item the case names twice is not judged)."""
-    dates: dict[tuple[str, str], list[tuple[str, str]]] = {}
-    for lane, name, start, finish, _role in d.expect.items:
-        dates.setdefault((_fold(lane), name), []).append((start, finish))
+    finish)`` — the CASE's dates, of the case's row each drawn item is (``_Deck.row``, R-7: two
+    namesakes are judged each by its own dates; an item that is no row of the case is d.4's)."""
     parts: dict[str, dict[int, list[tuple[str, str]]]] = {}
-    for k, _item, ident in d.drawn:
-        when = dates.get(ident, [])
-        if len(when) == 1:
-            parts.setdefault(ident[0], {}).setdefault(k, []).append(when[0])
+    for (k, _item, ident), row in zip(d.drawn, d.row, strict=True):
+        if row is not None:
+            parts.setdefault(ident[0], {}).setdefault(k, []).append((row[2], row[3]))
     for lane, by_page in parts.items():
         pages = sorted(by_page)
         for a, b in pairwise(pages):
@@ -455,12 +592,17 @@ def _d10_lane_order(d: _Deck) -> None:
     ranks = [d.order.get(ident, math.inf) for ident in dict.fromkeys(seen)]
     if ranks != sorted(ranks):
         d.fault("lane_order", "deck", "the swimlanes are not in the list's own order")
-    risk_lanes: dict[str, set[str]] = {}
-    for lane, name, *_rest, role in d.expect.items:
+    # a risk is told by its name AND its date (R-7: two risks may share a name): drawn in a
+    # swimlane none of the case's risks of that name and date is in, it is away from its own;
+    # a date no risk of the case has falls back to the name (as before R-7)
+    risk_lanes: dict[tuple[str, ...], set[str]] = {}
+    for lane, name, start, finish, role in d.expect.items:
         if role == "risk":
-            risk_lanes.setdefault(name, set()).add(_fold(lane))
-    for k, item, ident in d.drawn:
-        if _get(item, "kind") == "risk" and ident[0] not in risk_lanes.get(ident[1], {ident[0]}):
+            risk_lanes.setdefault((name, start[:10], finish[:10]), set()).add(_fold(lane))
+            risk_lanes.setdefault((name,), set()).add(_fold(lane))
+    for (k, item, ident), whole in zip(d.drawn, d.whole, strict=True):
+        lanes = risk_lanes.get(whole[1:4], risk_lanes.get(whole[1:2], {ident[0]}))
+        if _get(item, "kind") == "risk" and ident[0] not in lanes:
             d.fault("lane_order", _where(k), f"risk {ident[1]!r} away from its swimlane")
 
 
@@ -497,9 +639,7 @@ def _d12_one_page_not_tried(d: _Deck) -> None:
     byte-equal; K >= 2 everywhere else."""
     e = d.expect
     floor = _deck_floor()[1]
-    old_note = str(_get(e.old_layout_json or {}, "legend_note", "") or "")
-    fits = not e.old_left_off and e.old_label_pt >= floor - 1e-9 and not old_note
-    if fits:
+    if _fits_one(e):
         if d.k != 1:
             d.fault("one_page_not_tried", "deck", f"{d.k} pages where the old seam fits one")
         elif e.old_layout_json is not None:
@@ -561,22 +701,69 @@ def _d13_legend_not_page(d: _Deck) -> None:
             d.fault("legend_not_page", _where(k), "a check is drawn and the legend has no 'done'")
 
 
+def _unmatched(runs: Sequence[str], labels: Sequence[str]) -> list[str]:
+    """The runs left over by a MAXIMUM matching of ``runs`` to ``labels`` — each run to a
+    different label that holds it (augmenting paths: small, exact)."""
+    holder: dict[int, int] = {}  # label index -> run index
+
+    def place(r: int, seen: set[int]) -> bool:
+        for j, own in enumerate(labels):
+            if j in seen or _squeeze(runs[r]) not in own:
+                continue
+            seen.add(j)
+            if j not in holder or place(holder[j], seen):
+                holder[j] = r
+                return True
+        return False
+
+    placed = {r for r in range(len(runs)) if place(r, set())}
+    return [runs[r] for r in range(len(runs)) if r not in placed]
+
+
 def _d14_field_not_shown(d: _Deck) -> None:
     """d.14 (LAW 1 — the lead's model checks this) — every drawn task whose case selected extras
     shows, in its OWN label, ``" · <label> <value>"`` for every selected field with a value, in
     selection order; EXEMPT a Compare REMOVED row (or a duplicate's prior copy: no current side) and
-    a risk. NO text of any page holds a sentinel put in an UNSELECTED field."""
-    wanted = {(_fold(lane), name): run for (lane, name), run in d.expect.extras}
-    for k, item, ident in d.drawn:
-        run = wanted.get(ident)
-        if not run or _get(item, "kind") == "risk":
+    a risk. NO text of any page holds a sentinel put in an UNSELECTED field.
+
+    R-7 — a run keyed by the row's WHOLE :data:`CaseItem` is the label of the drawn item that IS
+    that row (``_Deck.row``). A run keyed by ``(swimlane, name)`` cannot say which of
+    two namesakes is its own: the runs of one key are then MATCHED to the key's drawn labels, each
+    run to a different label that holds it (a namesake with no run of its own takes none) —
+    every run unmatched is named; two namesakes' runs SWAPPED are not seen by this key."""
+    whole_runs: dict[Identity, list[str]] = {}
+    pair_runs: dict[tuple[str, str], list[str]] = {}
+    for key, run in d.expect.extras:
+        text = "".join(f" · {label} {value}" for label, value in run if value)
+        if not text:
+            continue
+        if len(key) == 5:
+            lane, name, start, finish, role = key
+            whole_runs.setdefault(case_identity((lane, name, start, finish, role)), []).append(text)
+        else:
+            pair_runs.setdefault((_fold(key[0]), key[1]), []).append(text)
+    labels: dict[tuple[str, str], list[tuple[int, str]]] = {}
+    for (k, item, ident), row in zip(d.drawn, d.row, strict=True):
+        if _get(item, "kind") == "risk":
             continue
         no_current = "current_finish" in item and item["current_finish"] is None
         if _get(item, "status") == "removed" or no_current:
             continue
-        text = "".join(f" · {label} {value}" for label, value in run if value)
-        if _squeeze(text) not in _item_text(item):
-            d.fault("field_not_shown", _where(k), f"{ident[1]!r}: its own label lacks {text!r}")
+        own = _item_text(item)
+        for text in whole_runs.get(row, []) if row is not None else []:
+            if _squeeze(text) not in own:
+                d.fault("field_not_shown", _where(k), f"{ident[1]!r}: its own label lacks {text!r}")
+        labels.setdefault(ident, []).append((k, own))
+    for ident, runs in pair_runs.items():
+        drawn = labels.get(ident, [])
+        if not drawn:
+            continue  # not drawn (d.4's) or exempt: as before R-7
+        for text in _unmatched(runs, [own for _k, own in drawn]):
+            d.fault(
+                "field_not_shown",
+                _where(drawn[0][0]),
+                f"{ident[1]!r}: its own label lacks {text!r}",
+            )
     for k, page in enumerate(d.pages):
         for s in _strings(page):
             for sentinel in d.expect.unselected:
@@ -698,24 +885,56 @@ def _d18_slide_small(d: _Deck) -> None:
             d.fault("slide_small", _where(k), f"row {row:.2f} label {label:.2f}")
 
 
+def _admitted(side: Side, window: tuple[str, str] | None) -> bool:
+    """R-16 — whether the case's INPUT window admits one side of a row: its DRAWN dates (a
+    milestone at its FINISH, whatever its stored start) touch the window, inclusive days. No
+    window admits every side. Never the page's ``t0`` / ``t1`` (a padded scale would ask for a
+    side the window hides) and never whether a shape was drawn."""
+    if window is None:
+        return True
+    start, finish, milestone = str(side[0])[:10], str(side[1])[:10], side[2]
+    if milestone:
+        start = finish
+    return start <= window[1] and finish >= window[0]
+
+
 def _d19_slide_pair(d: _Deck) -> None:
     """Compare — every MATCHED row of the case is on exactly ONE page and, where it has both, with
-    its ghost (``ghost_x0``) and its current shape (``x0``) on the same placed row."""
-    matched = {
-        (_fold(lane), name) for lane, name, *_rest, role in d.expect.items if role == "matched"
-    }
-    pages_of: dict[tuple[str, str], set[int]] = {}
-    for k, item, ident in d.drawn:
-        if ident not in matched or _get(item, "kind") == "risk":
+    its ghost (``ghost_x0``) and its current shape (``x0``) on the same placed row.
+
+    R-7 (A177) — a row is the case's row the item IS (``_Deck.row``: its WHOLE identity —
+    swimlane, name, CURRENT dates, ``matched`` — never ``(swimlane, name)`` alone): two namesakes
+    may sit on different pages, each whole. A row is drawn ONCE; a row the case has ``n`` times
+    drawn more than ``n`` times across more than one page is a row drawn apart (``deck``).
+
+    R-16 (A177) — under a date window the product draws NO shape for a side lying wholly outside
+    it, and keeps the row (ruling 2026-09-23). So a moved row's placed item must carry the shape
+    of each side the CASE'S window admits (:func:`_admitted`, from ``expect.window`` and the
+    row's own sides in ``expect.sides``): an admitted side with no shape on the row's placed item
+    is ``slide_pair`` here (the row drawn once, that side on no page); the whole row on no page is
+    d.4's ``task_missing``. A row whose sides the case does not give (no window, or no entry —
+    two entries of one identity that disagree included) has BOTH sides asked for, as before."""
+    window = d.expect.window
+    sides: dict[Identity, list[tuple[Side, Side]]] = {}
+    for item, prior, current in d.expect.sides:
+        sides.setdefault(case_identity(item), []).append((prior, current))
+    drawn: dict[Identity, list[int]] = {}
+    for (k, item, ident), row in zip(d.drawn, d.row, strict=True):
+        if row is None or row[4] != "matched" or _get(item, "kind") == "risk":
             continue
-        pages_of.setdefault(ident, set()).add(k)
+        drawn.setdefault(row, []).append(k)
         moved = _get(item, "status") not in ("unchanged", "removed", "new")
-        whole = _get(item, "x0") is not None and _get(item, "ghost_x0") is not None
-        if moved and not whole and _get(item, "prior_finish") and _get(item, "current_finish"):
+        if not (moved and _get(item, "prior_finish") and _get(item, "current_finish")):
+            continue
+        asks = {(_admitted(p, window), _admitted(c, window)) for p, c in sides.get(row, [])}
+        prior_asked, current_asked = asks.pop() if len(asks) == 1 else (True, True)
+        if (prior_asked and _get(item, "ghost_x0") is None) or (
+            current_asked and _get(item, "x0") is None
+        ):
             d.fault("slide_pair", _where(k), f"{ident[1]!r}: ghost and current shape apart")
-    for ident, pages in pages_of.items():
-        if len(pages) > 1:
-            d.fault("slide_pair", "deck", f"{ident[1]!r} on pages {sorted(p + 1 for p in pages)}")
+    for row, pages in drawn.items():
+        if len(set(pages)) > 1 and len(pages) > d.want[row]:
+            d.fault("slide_pair", "deck", f"{row[1]!r} on pages {sorted({p + 1 for p in pages})}")
 
 
 def _d20_slide_minimal(d: _Deck) -> None:
@@ -768,7 +987,7 @@ RULES: tuple[Callable[[_Deck], None], ...] = (
 
 
 def judge_all(deck: Any, expect: DeckExpect) -> list[DeckFault]:
-    """Every fault of the deck, advisories included."""
+    """Every fault of the deck, advisories and yielded old-slide faults included."""
     d = _Deck(deck, expect)
     for rule in RULES:
         rule(d)
@@ -778,14 +997,17 @@ def judge_all(deck: Any, expect: DeckExpect) -> list[DeckFault]:
 def judge(deck: Any, expect: DeckExpect, strict: bool = False) -> list[DeckFault]:
     """The deck's faults — ``[]`` is the pass. On the population (``strict=False``) the advisories
     (:data:`ADVISORY_KINDS`) are left out (:func:`advisories` counts them); the twins judge
-    ``strict=True``, which fails them too."""
-    found = judge_all(deck, expect)
+    ``strict=True``, which fails them too. A yielded old-slide fault (:data:`YIELD_KINDS`, R-8)
+    is NEVER returned here, strict or not."""
+    found = [f for f in judge_all(deck, expect) if f.kind not in YIELD_KINDS]
     return found if strict else [f for f in found if f.kind not in ADVISORY_KINDS]
 
 
 def advisories(deck: Any, expect: DeckExpect) -> list[DeckFault]:
-    """What is counted and printed on the population, never failed there."""
-    return [f for f in judge_all(deck, expect) if f.kind in ADVISORY_KINDS]
+    """What is counted and printed on the population, never failed there: the advisories and
+    the old slide's own faults a K = 1 deck yields (R-8)."""
+    keep = (*ADVISORY_KINDS, *YIELD_KINDS)
+    return [f for f in judge_all(deck, expect) if f.kind in keep]
 
 
 def by_kind(found: Iterable[DeckFault]) -> dict[str, int]:

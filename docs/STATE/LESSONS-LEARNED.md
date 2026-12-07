@@ -435,6 +435,47 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-06 — A regression SUBSET is a claim about where the breakage can be; a worktree imports the checkout's package; an oracle older than the feature is the first suspect, and a fixer cannot fix what it does not own (LODESTAR 2.5, G1 / G2)
+
+* **The G1 push went red on four tests no one ran.** Session A176's carry-in ran the named regression subset
+  (`tests/reports tests/lodestar tests/web/test_monolith_split_contract.py`, "4433 passed") and pushed `e3c2e81`. CI's
+  whole-suite jobs (3.11, 3.13, floor) all failed the SAME four: the round-site ledger twice and the audit report's
+  census (D2a added `round(part, 6)` and `round(k / days, 6)`), and the installer lockstep (any change under `src/` makes
+  the embedded wheel stale). A subset is a claim that nothing outside it can break; repo-wide guards break on
+  ANY src change. **Rule:** before every push run the whole suite as CI's `test` job runs it (`pytest --cov=…
+  --cov-fail-under=70`), and read CI's own result on the previous push at the start of a session — A177 found G1's
+  reds eleven hours after they were posted.
+* **A worktree imports the checkout's package.** In `git worktree add` trees of this repo a bare
+  `import schedule_forensics` resolves to the MAIN checkout's editable install, so a pytest run there silently tests
+  the old source. Every measurement sets `PYTHONPATH=<tree>/src:<tree>/tests` and prints `__file__` (paid on
+  2026-12-03 too; caught before a number was read this time).
+* **The installer builder misreads a worktree.** `build_installers.py`'s MPXJ ref read `git rev-parse --git-dir`
+  (worktree-private) and pinned the clone's SHALLOW boundary; `tests/installer` passed 75/75 with the wrong pin. The
+  fixer rebuilt with the right ref (the last commit touching the vendored converter, tree equal to HEAD's) and proved
+  every installer byte-identical to HEAD's outside the payload. Not fixed in `tools/` (out of scope): build installers
+  from a full checkout, or check MPXJ_REF against HEAD's.
+* **When a new feature reds an old oracle, suspect the oracle first — and prove it.** Pa's three STOPs and the join's
+  fourth were all oracle defects: `dates_not_once` predated the extras run, d.19 keyed a row by (lane, name) and two
+  'Structures' rows collided, a one-slide deck was charged the old slide's own faults, and d.19 ignored the case's
+  date window that the product honours on purpose. Each ruling was applied only after an attacker FAILED to refute its
+  premise by independent geometry; one proposed fix (judge by the layout's own `t0`/`t1`) was refused because it would
+  have let the oracle agree with the product by construction.
+* **A fixer cannot fix outside its OWNS, so the lead rules BEFORE the next round.** Two fix rounds were spent on a
+  defect in a file the fixers were not granted; the rulings file is re-read by every agent at its start, so a ruling
+  appended mid-workflow reached the next fixer and closed it.
+* **A twin that asserts a bug as its "premise" pins the bug.** A matching twin asserted that 'Pour (phase 2)''s
+  left-off entry names 'Pour' — the very prefix bug F1 then fixed; the twin went red and had to be rewritten.
+* **An independent model is a question, not a verdict.** A verifier's model said 11 decks could be 0.5 pt larger; the
+  investigation showed the model had switched on a window-only rule and dropped a status column (hand-built decks at
+  the bigger size carried 1–20 page faults). The product stood.
+* **A wall-clock bound in a suite that CI runs under coverage measures the tracer.** R-9's two deck time tests (3 s, 10 s)
+  passed untraced (0.7 s / 4.5 s) and failed under CI's own `--cov` command (2.91 s / 12.92 s here). It surfaced only
+  because the whole run with coverage hit the 2-hour background-command limit at 93 %: its progress dots, mapped to
+  `pytest --collect-only` order, named the one unexplained red. Fixed (R-20): the deck is timed in a child interpreter
+  PROVEN untraced (pytest-cov's `COV_CORE_*` and coverage's `COVERAGE_*` stripped; the child asserts `sys.gettrace()`, no
+  `coverage` import and no `sys.monitoring` tool) — and a sleep injected into the product still turns it red. The whole
+  suite here no longer fits one background command: run it in chunks whose counts sum to the collection count.
+
 ### 2026-12-04 — A weekly limit kills agents mid-stage; the whole tree is linted, docs included; "the defaults say nothing" is false for repr; the attack paid for itself
 
 * **A weekly rate limit is a kill switch, not a slowdown.** `get_session`'s `rate_limit_info` said `seven_day` /

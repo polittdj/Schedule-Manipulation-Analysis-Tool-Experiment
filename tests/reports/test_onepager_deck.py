@@ -684,22 +684,18 @@ def _judge_family(family: str, kind: str | None = None) -> None:
 
 
 def test_every_timeline_list_of_the_population_draws_a_correct_deck() -> None:
-    pytest.skip("LODESTAR 2.5 P: deleted by Pa when the deck seam exists")
     _judge_family("population", "timeline")
 
 
 def test_every_compare_pair_of_the_population_draws_a_correct_deck() -> None:
-    pytest.skip("LODESTAR 2.5 P: deleted by Pa when the deck seam exists")
     _judge_family("population", "compare")
 
 
 def test_every_one_of_2_3s_deck_cases_draws_a_correct_deck() -> None:
-    pytest.skip("LODESTAR 2.5 P: deleted by Pa when the deck seam exists")
     _judge_family("deck23")
 
 
 def test_every_schedule_of_the_deck_population_draws_a_correct_deck() -> None:
-    pytest.skip("LODESTAR 2.5 P: deleted by Pa when the deck seam exists")
     _judge_family("schedule")
 
 
@@ -707,7 +703,6 @@ def test_a_five_task_list_keeps_its_fourteen_point_label_on_the_deck() -> None:
     """JUDGE-P F-1: a ruling-28 ladder written ``EMERGENCY = FLOORS[0]`` lands EVERY list at 5.0
     pt. A five-task list's deck page keeps the label its old layout draws (read from the old
     layout, never typed)."""
-    pytest.skip("LODESTAR 2.5 P: deleted by Pa when the deck seam exists")
     rows = tuple(
         (str(i + 1), "Critical Path", f"Step {i + 1}", start, start + dt.timedelta(days=4), "")
         for i, start in enumerate(T0 + dt.timedelta(days=7 * n) for n in range(5))
@@ -726,7 +721,6 @@ def test_the_one_page_census_is_531_526_and_the_five() -> None:
     """NUMBERS — the lead's model checks this: of the 648 population cases, ONE page for 531 —
     byte-equal to the old layout for the 526 the old seam fits at >= 5.0 pt, and the five
     AT_THE_FLOOR at exactly 5.0 pt — and K >= 2 for the other 117."""
-    pytest.skip("LODESTAR 2.5 P: deleted by Pa when the deck seam exists")
     one: list[str] = []
     equal: list[str] = []
     for dc in dp.deck_cases()[:648]:
