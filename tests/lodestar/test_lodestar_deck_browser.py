@@ -1,0 +1,465 @@
+"""LODESTAR's studio shows a DECK one slide at a time, in a real browser (LODESTAR 2.5, stage Pb —
+P-PLAN b.6; the operator, 2026-12-06: "One at a time, arrows"; LEAD-RULINGS-A178 R-28 / R-36).
+
+* **One slide is the studio it was**: no pager, no print sheets, the same elements and ids (H's
+  census, d20f393d, printed by ``scratch/Pb-brief/probes/p8_dom.py`` and re-run on an H copy).
+* **The pager walks the deck**: "Slide k of K", Previous / Next (disabled at the ends — no wrap),
+  ← / → with focus outside a field and no modifier; PageUp / PageDown only on the slide, the pager
+  or full screen (elsewhere they scroll the page, as before). What is painted is ``pages[k]``.
+* **The page shown survives** a change while it exists, else falls to the last; full screen, a
+  link pick and the data-date preview all work on the page shown.
+* **Print** gives every slide a sheet of its own (Letter AND A4), each between its two marking
+  strips (LAW 1) — built once however often it is asked for, gone after the print.
+* **A page booted without ``pages``** (the page's weight bound) takes them from ONE
+  ``/api/state`` call and keeps its banner.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+import test_lodestar_studio_browser as sb
+from lodestar_probe import upload
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reports"))
+import deck_population as dp
+import test_onepager_deck_exports as dx
+
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.web.htmlkit import CUI_MARKING
+from web.browser_chrome import chrome_kwargs
+
+#: H's one-slide census (P10, d20f393d): elements outside the slide and the toasts, ids, the
+#: sorted ids' sha256 (16 hex) and the slide svg's elements — the example list / pair loaded.
+H_CENSUS = {
+    "/onepager": (594, 92, "769628da7e5ba64a", 143),
+    "/onepager-compare": (878, 99, "ccbc287568f5ab48", 194),
+}
+CENSUS = """() => {
+  const all = [...document.querySelectorAll('body *')]
+    .filter(e => !e.closest('#lsSlide') && !e.closest('#lsToasts'));
+  const ids = all.map(e => e.id).filter(Boolean).sort();
+  return {elements: all.length, ids: ids, slide: document.querySelectorAll('#lsSlide svg *').length,
+          pager: document.querySelectorAll('#lsPager, .ls-pager').length,
+          sheets: document.querySelectorAll('#lsPrintPages, .ls-print-page').length,
+          tabindex: document.getElementById('lsSlideBox').getAttribute('tabindex')}; }"""
+PAINTED = (
+    "(sel) => [...document.querySelectorAll(sel + ' [data-key]')]"
+    ".map(g => g.getAttribute('data-key'))"
+)
+
+
+@pytest.fixture(scope="module")
+def browser() -> Iterator[Any]:
+    pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
+    from playwright.sync_api import sync_playwright
+
+    pw = sync_playwright().start()
+    b = pw.chromium.launch(**chrome_kwargs())
+    yield b
+    b.close()
+    pw.stop()
+
+
+def _hold(target: LodestarState, source: Any) -> None:
+    """Put ``source``'s Timeline on the server's session — what an upload leaves there."""
+    for name in ("onepager", "onepager_title", "onepager_today", "onepager_links"):
+        setattr(target, name, getattr(source, name))
+
+
+@contextmanager
+def _deck(
+    browser: Any, source: Any, *, patch: dict[str, tuple[str, str]] | None = None
+) -> Iterator[sb.Studio]:
+    """A studio whose session holds ``source``'s Timeline, opened on /onepager (its boot block
+    carries no ``pages``: the script asks for them) and waited for until the pager stands."""
+    with sb._studio(browser, patch=patch) as s:
+        _hold(s.state, source)
+        s.page.goto(s.base + "/onepager")
+        s.page.wait_for_selector("#lsPager")
+        yield s
+
+
+def _pages(page: Any) -> list[dict[str, Any]]:
+    return list(page.evaluate("() => LSStudio.state().pages"))
+
+
+def _keys(layout: dict[str, Any]) -> list[str]:
+    return [p["key"] for p in layout["items"] if p.get("key")]
+
+
+def _painted(page: Any, sel: str = "#lsSlide") -> list[str]:
+    return list(page.evaluate(PAINTED, sel))
+
+
+def _of(page: Any) -> str:
+    return str(page.text_content("#lsPageOf"))
+
+
+# ── one slide: the studio it was ──────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("path", ["/onepager", "/onepager-compare"])
+def test_one_slide_has_no_pager_and_the_old_dom(browser: Any, path: str) -> None:
+    import hashlib
+    import json
+
+    with sb._studio(browser) as s:
+        sb._load_example(s.page, s.base, path)
+        s.page.wait_for_timeout(300)
+        got = s.page.evaluate(CENSUS)
+        assert sb._state(s.page)["pages"] is None
+    ids = hashlib.sha256(json.dumps(got["ids"]).encode()).hexdigest()[:16]
+    assert (got["elements"], len(got["ids"]), ids, got["slide"]) == H_CENSUS[path], got
+    assert (got["pager"], got["sheets"], got["tabindex"]) == (0, 0, None), got
+
+
+# ── the pager and the keys ────────────────────────────────────────────────────────────────────
+
+
+def test_the_pager_walks_the_deck(browser: Any) -> None:
+    """The 130-row list (K = 3) through the pager's buttons and the keys."""
+    with _deck(browser, dx._cap()) as s:
+        page = s.page
+        pages = _pages(page)
+        assert len(pages) == 3 and _of(page) == "Slide 1 of 3"
+        assert _painted(page) == _keys(pages[0])
+        assert page.get_attribute("#lsPagePrev", "aria-label") == "Previous slide"
+        assert page.get_attribute("#lsPageNext", "aria-label") == "Next slide"
+        assert page.get_attribute("#lsPageOf", "aria-live") == "polite"
+        assert page.is_disabled("#lsPagePrev") and not page.is_disabled("#lsPageNext")
+        page.click("#lsPageNext")
+        assert _of(page) == "Slide 2 of 3" and _painted(page) == _keys(pages[1])
+        page.click("#lsPagePrev")
+        assert _of(page) == "Slide 1 of 3" and _painted(page) == _keys(pages[0])
+        # ← / → with focus outside a field; never with a modifier, never while typing
+        page.evaluate("() => document.activeElement && document.activeElement.blur()")
+        page.keyboard.press("ArrowRight")
+        assert _of(page) == "Slide 2 of 3" and _painted(page) == _keys(pages[1])
+        page.keyboard.press("Shift+ArrowRight")
+        page.keyboard.press("Alt+ArrowRight")
+        assert _of(page) == "Slide 2 of 3"
+        # Ctrl and Meta too (R-36 KEYS: "no Ctrl/Meta/Alt/Shift")
+        page.keyboard.press("Control+ArrowRight")
+        assert _of(page) == "Slide 2 of 3", "Control+ArrowRight paged the deck"
+        page.keyboard.press("Meta+ArrowRight")
+        assert _of(page) == "Slide 2 of 3", "Meta+ArrowRight paged the deck"
+        page.keyboard.press("ArrowLeft")
+        assert _of(page) == "Slide 1 of 3"
+        page.focus("#lsTitle")
+        page.keyboard.press("ArrowRight")
+        assert _of(page) == "Slide 1 of 3"
+        # PageDown on the page scrolls it, as before (never prevented, never a page turn); on the
+        # slide it pages the deck
+        page.evaluate(
+            """() => { window.__pd = []; window.addEventListener('keydown', e => {
+              if (e.key === 'PageDown') window.__pd.push(e.defaultPrevented); });
+              document.getElementById('lsMain').scrollTop = 0; }"""
+        )
+        page.click("#lsTakeaway")
+        page.keyboard.press("PageDown")
+        assert _of(page) == "Slide 1 of 3"
+        assert page.evaluate("() => window.__pd") == [False]
+        # (the browser's own page scroll is animated: wait for it, never a page turn)
+        page.wait_for_function("() => document.getElementById('lsMain').scrollTop > 0")
+        assert _of(page) == "Slide 1 of 3"
+        page.focus("#lsSlideBox")
+        page.keyboard.press("PageDown")
+        page.keyboard.press("PageDown")
+        assert _of(page) == "Slide 3 of 3" and _painted(page) == _keys(pages[2])
+        assert page.is_disabled("#lsPageNext") and not page.is_disabled("#lsPagePrev")
+        page.keyboard.press("PageDown")
+        page.keyboard.press("ArrowRight")
+        assert _of(page) == "Slide 3 of 3", "no wrap"
+        page.keyboard.press("PageUp")
+        assert _of(page) == "Slide 2 of 3"
+
+
+def test_full_screen_shows_the_page_shown_and_pages_with_the_keys(browser: Any) -> None:
+    with _deck(browser, dx._cap()) as s:
+        page = s.page
+        pages = _pages(page)
+        page.click("#lsPageNext")
+        page.click("[data-ls-full]")
+        page.wait_for_selector("#lsFull:not([hidden])")
+        assert _painted(page, "#lsFullBox") == _keys(pages[1])
+        page.keyboard.press("ArrowRight")
+        assert _painted(page, "#lsFullBox") == _keys(pages[2]) and _of(page) == "Slide 3 of 3"
+        page.keyboard.press("PageUp")
+        assert _painted(page, "#lsFullBox") == _keys(pages[1]) and _of(page) == "Slide 2 of 3"
+        page.keyboard.press("Escape")
+        assert page.is_hidden("#lsFull") and _painted(page) == _keys(pages[1])
+
+
+def test_the_keys_do_not_page_while_the_tour_or_a_demo_runs(browser: Any) -> None:
+    """BUILD 5: ← / → leave the deck alone while the guided tour or a "Show me" demo runs; once
+    it has ended (Escape), the same key pages again."""
+    with _deck(browser, dx._cap()) as s:
+        page = s.page
+        blur = "() => document.activeElement && document.activeElement.blur()"
+        page.evaluate("() => LSStudio.startTour(0)")
+        page.wait_for_function("() => !!LSStudio.view.tour")
+        page.evaluate(blur)
+        page.keyboard.press("ArrowRight")
+        assert page.evaluate("() => !!LSStudio.view.tour"), "the tour ended under the key"
+        assert _of(page) == "Slide 1 of 3", "ArrowRight paged the deck during the tour"
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => !LSStudio.view.tour")
+        page.click("[data-ls-demo=links]")
+        page.wait_for_function("() => !!LSStudio.view.demo")
+        page.evaluate(blur)
+        page.keyboard.press("ArrowRight")
+        assert page.evaluate("() => !!LSStudio.view.demo"), "the demo ended under the key"
+        assert _of(page) == "Slide 1 of 3", "ArrowRight paged the deck during a demo"
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => !LSStudio.view.demo")
+        page.evaluate(blur)
+        page.keyboard.press("ArrowRight")
+        assert _of(page) == "Slide 2 of 3", "the key does not page at all (the control)"
+
+
+def _spread() -> LodestarState:
+    """130 overlapping rows in one swimlane: 70 in early 2027 and 60 in early 2028 — K 3 whole,
+    K 2 inside a 2028 window."""
+    rows = list(dx._rows(70))
+    later = dx._rows(60)
+    for r in later:
+        rows.append((r[0], int(str(r[1])) + 1000, f"Late {r[2]}", *_year_on(r[3:5]), r[5]))
+    st = LodestarState()
+    dx.act.load_list(st, "spread.xlsx", dx._book(tuple(rows)), max_bytes=dx.CAP)
+    st.onepager_title = "Spread list"
+    st.onepager_today = dx.TODAY
+    return st
+
+
+def _year_on(dates: Any) -> tuple[str, ...]:
+    out = []
+    for d in dates:
+        day = dt.datetime.strptime(str(d), "%m/%d/%Y").date()
+        out.append(f"{day.replace(year=day.year + 1):%m/%d/%Y}")
+    return tuple(out)
+
+
+def test_the_page_shown_survives_a_change_or_falls_to_the_last(browser: Any) -> None:
+    with _deck(browser, _spread()) as s:
+        page = s.page
+        assert len(_pages(page)) == 3
+        page.click("#lsPageNext")
+        page.click("#lsPageNext")
+        page.fill("#lsTitle", "Renamed deck")
+        page.press("#lsTitle", "Enter")
+        page.wait_for_function("() => LSStudio.state().title === 'Renamed deck'")
+        assert _of(page) == "Slide 3 of 3" and _painted(page) == _keys(_pages(page)[2])
+        page.fill("#lsWinFrom", "2028-01-01")
+        page.fill("#lsWinTo", "2028-12-31")
+        page.click("#lsWindowForm button[value=apply]")
+        page.wait_for_function("() => (LSStudio.state().window || [])[0] === '2028-01-01'")
+        pages = _pages(page)
+        assert len(pages) == 2 and _of(page) == "Slide 2 of 2"
+        assert _painted(page) == _keys(pages[1])
+
+
+def test_a_new_page_or_a_new_list_starts_at_slide_1(browser: Any, tmp_path: Path) -> None:
+    """R-36 / ATK-Pb-10: the page shown is slide 1 after a program-page change (both ways) and
+    after an upload, the example, a clear and a swap — never the slide left open before. The
+    example and a clear leave at most ONE slide, so their reset shows when Undo brings the deck
+    back: Undo keeps the page shown, and that is slide 1."""
+    pair = dx._cap_pair()
+    with sb._studio(browser) as s:
+        _hold(s.state, dx._cap())
+        for name in (
+            "onepager_prior",
+            "onepager_current",
+            "onepager_compare_links",
+            "onepager_compare_title",
+        ):
+            setattr(s.state, name, getattr(pair, name))
+        page = s.page
+        page.goto(s.base + "/onepager")
+        page.wait_for_selector("#lsPager")
+
+        def landed(do: Any) -> None:
+            page.evaluate("() => { window.__was = LSStudio.state(); }")
+            do()
+            page.wait_for_function("() => LSStudio.state() !== window.__was")
+
+        def last() -> None:
+            k = len(_pages(page))
+            for _ in range(k - 1):
+                page.click("#lsPageNext")
+            assert k >= 2 and _of(page) == f"Slide {k} of {k}"
+
+        def first(why: str) -> None:
+            pages = _pages(page)
+            assert len(pages) >= 2, why
+            got = (_of(page), _painted(page))
+            assert got == (f"Slide 1 of {len(pages)}", _keys(pages[0])), (why, got[0])
+
+        def one_or_none(why: str) -> None:
+            assert page.query_selector("#lsPager") is None, why
+            assert page.evaluate("() => LSStudio.view.at") == 0, why
+
+        def undo() -> None:
+            landed(lambda: page.click("#lsUndo"))
+
+        last()
+        landed(lambda: page.click("[data-ls-tab=compare]"))
+        first("the Timeline -> the Compare page")
+        last()
+        landed(lambda: page.click("form[action='/onepager-compare/swap'] button"))
+        first("swap")
+        last()
+        landed(lambda: page.click("form[action='/onepager-compare/clear'] button"))
+        one_or_none("clear (Compare)")
+        undo()
+        first("clear (Compare), then Undo")
+        last()
+        landed(lambda: page.click("form[action='/onepager-compare/example'] button:visible"))
+        one_or_none("the example pair")
+        undo()
+        first("the example pair, then Undo")
+        last()
+        landed(lambda: page.click("[data-ls-tab=timeline]"))
+        first("the Compare page -> the Timeline")
+        last()
+        book = tmp_path / "ground.xlsx"
+        book.write_bytes(dx._book(dx._rows(lane="Ground")))
+        landed(lambda: page.set_input_files("#lsFile", str(book)))
+        first("upload")
+        last()
+        landed(lambda: page.click("form[action='/onepager/clear'] button"))
+        one_or_none("clear (Timeline)")
+        undo()
+        first("clear (Timeline), then Undo")
+        last()
+        landed(lambda: page.click("form[action='/onepager/example'] button:visible"))
+        one_or_none("the example list")
+        undo()
+        first("the example list, then Undo")
+
+
+def test_a_link_is_picked_on_the_page_shown(browser: Any) -> None:
+    with _deck(browser, dx._cap()) as s:
+        page = s.page
+        page.click("#lsPageNext")
+        keys = _keys(_pages(page)[1])
+        a, b = keys[0], keys[1]
+        for key in (a, b):
+            x, y = sb._centre(page, key)
+            page.mouse.click(x, y)
+        assert page.input_value("#lsFrom") == a and page.input_value("#lsTo") == b
+        page.click("#lsAddLink")
+        page.wait_for_function("() => LSStudio.state().links.length === 1")
+        assert sb._state(page)["links"][0]["drawn"] is True
+        assert _of(page) == "Slide 2 of 3"
+
+
+def test_the_preview_paints_the_page_shown(browser: Any) -> None:
+    """Scrubbing the data date on page 2 paints page 2 of the PREVIEW's deck — never its page 1,
+    and never the state's page 2: the painted data-date line stands where the PREVIEW's page 2
+    puts it (its ``today_x``), not where the committed state's page 2 does."""
+    with _deck(browser, dx._cap()) as s:
+        page = s.page
+        page.click("#lsPageNext")
+        with page.expect_response(lambda r: r.url.endswith("/api/preview")) as answer:
+            page.evaluate(
+                """() => { const r = document.getElementById('lsScrubRange');
+                r.value = String(Math.max(1, +r.value - 20));
+                r.dispatchEvent(new Event('input', {bubbles: true})); }"""
+            )
+        preview = answer.value.json()
+        page.wait_for_timeout(200)
+        assert _of(page) == "Slide 2 of 3"
+        assert _painted(page) == _keys(_pages(page)[1])
+        # the two decks hold the same items: only the data-date line tells their page 2s apart
+        wanted, state_x = float(preview["pages"][1]["today_x"]), float(_pages(page)[1]["today_x"])
+        assert abs(wanted - state_x) > 1.0, (wanted, state_x)
+        x1 = page.evaluate(
+            "() => document.querySelector('#lsSlide .lss-dd line').getAttribute('x1')"
+        )
+        assert abs(float(x1) - wanted) < 0.01, (x1, wanted, state_x)
+
+
+# ── print: every slide its own marked sheet ───────────────────────────────────────────────────
+
+_SHEETS = """() => {
+  const visible = (el) => getComputedStyle(el).visibility === 'visible'
+    && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0;
+  return [...document.querySelectorAll('#lsPrintPages .ls-print-page')].map(p => ({
+    marks: [...p.querySelectorAll('.ls-print-mark')].map(m => [visible(m), m.textContent.trim()]),
+    slide: visible(p.querySelector('svg')), keys: p.querySelectorAll('[data-key]').length}));
+}"""
+
+
+def _s120() -> Any:
+    dc = next(d for d in dp.schedule_family() if d.ident == "schedule-120-tasks-3-lanes-2-extras")
+    return dp.session(dc)
+
+
+@pytest.mark.parametrize("which", ["cap130", "s120"])
+def test_print_gives_every_page_its_own_marked_sheet(browser: Any, which: str) -> None:
+    source = dx._cap() if which == "cap130" else _s120()
+    with _deck(browser, source) as s:
+        page = s.page
+        pages = _pages(page)
+        k = len(pages)
+        assert k == (3 if which == "cap130" else 2)
+        # built twice, printed once: the builder removes what it built before
+        page.evaluate(
+            "() => { dispatchEvent(new Event('beforeprint'));"
+            " dispatchEvent(new Event('beforeprint')); }"
+        )
+        page.emulate_media(media="print")
+        sheets = page.evaluate(_SHEETS)
+        assert len(sheets) == k, sheets
+        for n, sheet in enumerate(sheets):
+            assert sheet["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], (n, sheet)
+            assert sheet["slide"] and sheet["keys"] == len(_keys(pages[n])), (n, sheet)
+        page.emulate_media(media=None)
+        assert {fmt: sb._pdf_pages(page, fmt) for fmt in ("Letter", "A4")} == {"Letter": k, "A4": k}
+        page.evaluate("() => dispatchEvent(new Event('afterprint'))")
+        gone = (
+            "() => [!!document.getElementById('lsPrintPages'),"
+            " document.body.classList.contains('ls-paged')]"
+        )
+        assert page.evaluate(gone) == [False, False]
+
+
+def test_a_later_page_paints_its_finished_part(browser: Any) -> None:
+    """Px's shaded schedule: its 50 % task sits on the LAST slide — paged to, it is painted with
+    its finished part (one span, one mark)."""
+    st, _name = dx._shaded_schedule()
+    st.onepager_today = dt.date(2026, 9, 1)
+    with _deck(browser, st) as s:
+        page = s.page
+        k = len(_pages(page))
+        assert k >= 2
+        for _ in range(k - 1):
+            page.click("#lsPageNext")
+        assert _of(page) == f"Slide {k} of {k}"
+        got = page.evaluate(
+            "() => [document.querySelectorAll('#lsSlide .lss-done-span').length,"
+            " document.querySelectorAll('#lsSlide .lss-done-mark').length]"
+        )
+        assert got == [1, 1], got
+
+
+def test_a_page_booted_without_its_pages_takes_them_and_keeps_its_banner(browser: Any) -> None:
+    """The 130-row list uploaded by the plain form (303, the no-script route): the page that opens
+    says so in its banner, asks ``/api/state`` once for its pages and keeps the banner (R-28)."""
+    with sb._studio(browser) as s:
+        rows = (dx.HEAD6, *dx._rows())
+        got = upload(s.server.server_port, "/onepager/upload", rows, "long.xlsx")
+        assert got.status == 303
+        asked: list[str] = []
+        s.page.on("request", lambda r: asked.append(r.url) if "/api/state" in r.url else None)
+        s.page.goto(s.base + "/onepager")
+        s.page.wait_for_selector("#lsPager")
+        assert s.page.is_visible("#lsBanner"), "the banner was lost"
+        assert len(asked) == 1 and len(_pages(s.page)) == 3, asked

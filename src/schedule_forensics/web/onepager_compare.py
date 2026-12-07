@@ -38,6 +38,9 @@ from schedule_forensics.reports.onepager import (
     Deck,
     OnePagerDoc,
     Window,
+    deck_link_notes,
+    deck_links,
+    deck_notes,
     item_ident,
     waits_for_fields,
     window_text,
@@ -52,6 +55,7 @@ from schedule_forensics.reports.onepager_compare import (
     build_compare_layout,
     change_log,
     change_log_scope,
+    compare_deck_json,
     compare_deck_trial,
     compare_layout_json,
     compare_onepager_docs,
@@ -66,14 +70,16 @@ from schedule_forensics.reports.onepager_links import gone_reason
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager import (
     COLUMNS_HELP,
+    deck_page_note,
+    deck_pages_blob,
     layout_select,
-    left_off_block,
     links_form,
     links_list,
     risk_impacts,
     risks_view,
     today_form,
     today_words,
+    what_you_see,
     window_form,
     window_notice,
 )
@@ -918,7 +924,10 @@ def _onepager_compare_body(
             )
     full = onepager_compare_doc(st)
     cdoc, omitted = onepager_compare_view(st)
-    lay = onepager_compare_layout(st, today, prepared)
+    # the page lays out the DECK (LODESTAR 2.5, stage Pq): page 1 is the slide it paints; a deck
+    # of two or more also hands every page to the pager (G5) — nothing is left off for space
+    deck = onepager_compare_deck(st, today, prepared)
+    lay = None if deck is None else deck.pages[0]
     win = st.onepager_compare_window
     if full is not None and full.rows and cdoc is not None and not cdoc.rows and win is not None:
         # the window holds nothing: say so, and keep the control that clears it on the page —
@@ -930,7 +939,7 @@ def _onepager_compare_body(
             f"{window_notice(win, 0, len(full.rows), omitted, log=True)}"
             f"{_change_log_panel(change_log_doc(st) or full, cdoc)}{_slots(st)}{_RULES}{_SCRIPT}"
         )
-    if cdoc is None or lay is None:
+    if cdoc is None or deck is None or lay is None:
         take = _utility_takeaway(
             empty_head(sum(d is not None for d in (prior, current))), EMPTY_SUB
         )
@@ -938,6 +947,8 @@ def _onepager_compare_body(
     head, sub, prov_text = slide_sentences(cdoc, win, today, chosen)
     take = _utility_takeaway(_e(head), sub)
     blob = json.dumps(compare_layout_json(lay)).replace("<", "\\u003c")
+    k = len(deck.pages)
+    pages = deck_pages_blob("opc", compare_deck_json(deck) if k > 1 else None)
     prov = f"<span class=prov-chip data-no-i18n>{_e(prov_text)}</span>"
     tools = _shell_tools(
         export_title="Export the compared rows (prior · current · delta in calendar days) to Excel"
@@ -967,14 +978,17 @@ def _onepager_compare_body(
     problems = _notice_list(DUPLICATES_HEAD, duplicates, "warn", "alert")
     problems += _notice_list(REPEATED_IDS_HEAD, repeated, "warn", "alert")
     flags = _notice_list("Completion changes between the lists", cdoc.flags, "warn", "alert")
-    # the rows a full slide leaves off are an omission, said in a notice of their own
-    left_off, lay_notes = left_off_block(lay)
+    # a deck leaves nothing off: its notes (page 1's first — the K-slides sentence) are read as
+    # assumptions; a page that paints slide 1 of K says so in a notice of its own
+    deck_note = deck_page_note(k, "opc")
     # ... a WARNING when both lists carry Unique IDs and none of them pairs an item
     level, matching = matching_notice(prior, current, full or cdoc)
     notes = _notice_list(
         MATCHING_HEAD, (matching,), *(("warn", "alert") if level == "warn" else ("ok", "status"))
     )
-    notes += _notice_list("Read with an assumption", lay_notes + cdoc.notes, "ok", "status")
+    notes += _notice_list(
+        "Read with an assumption", tuple(deck_notes(deck)) + cdoc.notes, "ok", "status"
+    )
     # each list's own reading: an inherited swimlane (the decision that places a task in its
     # lane), a spelling merge, a column-D word it could not read
     notes += _notice_list("How each list was read", cdoc.sheet_notes, "ok", "status")
@@ -990,10 +1004,10 @@ def _onepager_compare_body(
         if dates_at_the_bar()
         else "labelled with its name and its own dates"
     )
-    return f"""{take}{banner}{problems}{flags}{skipped}{left_off}{notes}
+    return f"""{take}{banner}{problems}{flags}{skipped}{deck_note}{notes}
 <div class=panel data-export="/export/xlsx/onepager-compare">
 {_panel_head("One-Pager compare", tools=tools, prov=prov)}
-<p class=muted>What you see is the slide: 16:9, one tinted band per swimlane, the current position solid
+<p class=muted>{what_you_see(k)} 16:9, one tinted band per swimlane, the current position solid
 (an unchanged item drawn once, at its one date) and the prior as a dashed ghost wherever it moved, an
 arrow from the old finish to the new one, every item {labelled}, NEW and
 REMOVED tags, a check beside what the status column marks complete, the logic links you add as arrows
@@ -1003,8 +1017,8 @@ Hover any item for its dates; click two of them to link them.</p>
 {controls}
 {links_form("/onepager-compare/links", "opc", linkable_rows(st), link_msg, link_error, linkable_row_lanes(st))}
 <div id=opcHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}"></div>
-<script id=opcData type="application/json">{blob}</script>
-{links_list("/onepager-compare/links", "opc", st.onepager_compare_links, lay.links, lay.link_notes)}
+<script id=opcData type="application/json">{blob}</script>{pages}
+{links_list("/onepager-compare/links", "opc", st.onepager_compare_links, deck_links(deck), deck_link_notes(deck), k)}
 {_data_table(cdoc)}
 </div>
 {_change_log_panel(change_log_doc(st) or cdoc, cdoc)}

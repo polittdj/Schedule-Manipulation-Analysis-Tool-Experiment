@@ -201,6 +201,14 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-panel-body{display:flex;flex-direction:column;gap:10px}
 .ls-slidebox{position:relative;width:100%;aspect-ratio:16/9;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg-panel)}
 .ls-slidebox svg{display:block;width:100%;height:100%}
+/* a deck's pager (LODESTAR 2.5, stage P): made by the script only for two or more slides */
+.ls-slidebox:focus-visible{outline:none;box-shadow:var(--ring)}
+.ls-pager{display:flex;align-items:center;justify-content:center;gap:10px}
+.ls-pager-btn{font:600 18px/1 var(--font-sans)}
+.ls-pager-of{font:600 12px var(--font-mono);color:var(--text-secondary);letter-spacing:.04em;min-width:9em;text-align:center}
+/* a deck's print sheets are built for the print alone: laid out (so the painter measures its
+   text) but never seen on screen, then removed */
+#lsPrintPages{position:fixed;left:-300vw;top:0;width:10in;visibility:hidden;pointer-events:none}
 .ls-demo-note{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:80%;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--surface-raised);border:1px solid var(--accent-border);box-shadow:var(--shadow-md);animation:ls-rise .3s ease both;z-index:2}
 .ls-demo-note[hidden]{display:none}
 .ls-demo-text{font-size:13px;line-height:1.4}
@@ -505,4 +513,14 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
   .ls-print-zone #lsSlide svg{width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ls-print-zone .lss-rings,.ls-print-zone .lss-drag,.ls-print-zone .ls-demo-note{display:none!important}
   .ls-noscript-slide{display:none!important}
+  /* a deck: the studio leaves the print; each slide prints on a sheet of its own, between its
+     two marking strips (one landscape sheet on Letter and on A4: 7.3in fits both) */
+  body.ls-app.ls-paged .ls-root{display:none!important}
+  body.ls-app #lsPrintPages,body.ls-app #lsPrintPages *{visibility:visible}
+  #lsPrintPages{position:static;width:auto}
+  .ls-print-page{height:7.3in;display:grid;grid-template-rows:auto minmax(0,1fr) auto;break-after:page;break-inside:avoid;background:var(--bg-panel)}
+  .ls-print-page:last-child{break-after:auto}
+  .ls-print-page .ls-print-mark{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ls-print-host{min-height:0}
+  .ls-print-host svg{display:block;width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

@@ -435,6 +435,28 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-07 (b) — A split's counts must sum to the whole; stop a workflow only between read-only steps; a ruling that says two strings are equal is a premise, not a fact (LODESTAR 2.5, G4)
+
+* **`--ignore-glob='tests/test_*.py'` dropped a directory.** The whole suite was split in two chunks (`tests/web tests/lodestar
+  tests/desktop tests/test_*.py` | the rest). The second chunk ignored `tests/test_*.py` with `--ignore-glob`, whose `*` matches
+  `/` (fnmatch), so `tests/test_projects/` (73 tests) fell out of BOTH chunks. The chunks read 5,130 + 6,710 = 11,840 against a
+  collect total of 11,913; the rule "the chunks' counts sum to `--collect-only`'s total" caught it before a result was read, and
+  the 73 ran as a third chunk. **Rule:** split with `--ignore=<dir>` per directory, never a glob that can cross a path separator,
+  and print the three numbers before the run starts.
+* **Coverage over chunks needs one data file each.** Two `--cov` runs in the same tree write the same `.coverage`; and
+  `--cov-fail-under=70` on one chunk judges a fraction of the suite. Each chunk ran with its own `COVERAGE_FILE` and
+  `--cov-fail-under=0`; then `coverage combine` and `coverage report --fail-under=70` judged the whole (96.47 %).
+* **Stopping a workflow is safe only while every agent in flight is read-only.** At 91 % of the weekly limit the operator chose
+  "Trim it". By the time the trim was ready both running checks had returned and both FIXERS were editing their worktrees;
+  stopping then would have left two half-changed trees. The lead waited for the two fixers, then stopped the run while only the
+  next (read-only) re-verifies were in flight, and launched the trimmed remainder (one independent second check each) as a new
+  workflow, so nothing depended on positional resume across two interleaved chains.
+* **A ruling's premise fell on the builder's first probe, and the STOP rule did its job.** R-32 said the studio's printed sheet
+  should carry "the same string the exports hand `source=`", using `model.prov` only if proven equal. It was not equal
+  ("SOURCE: long.xlsx · DATA DATE …" vs "Source: long.xlsx · 130 items · generated … by LODESTAR"), and the producer was local to a
+  file no G4 stage owned. The builder stopped that part and asked; the lead deferred it to one ruling for both programs (R-39), and
+  G5's critic found its owner (a pre-stage, R-42). A ruling written as "X is the same as Y" is a hypothesis until a probe prints both.
+
 ### 2026-12-07 — Two container restarts lost nothing that was on disk; "stopped" is not "lost"; a mutant's threshold is caught only by a real gap smaller than it (LODESTAR 2.5, G3)
 
 * **A restart stops every agent, not their work.** The container restarted at ~07:42Z and again at ~08:10Z; both times

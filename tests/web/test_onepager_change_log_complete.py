@@ -348,13 +348,16 @@ def test_mutation_a_log_read_from_the_windows_part_is_three_entries_short(
 def test_mutation_a_slide_laid_out_without_the_whole_comparison_points_at_nothing(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    real = page_compare.build_compare_layout
+    # RE-AIMED PER CALL SITE (LODESTAR 2.5, stage Pq): the page lays out the DECK, so the slide's
+    # layout call is ``page_compare.build_compare_deck`` (``_onepager_compare_deck``) — a patch of
+    # ``build_compare_layout`` no longer reaches the page and went inert
+    real = page_compare.build_compare_deck
 
     def without_full(*a: Any, **kw: Any) -> Any:
         kw.pop("full")
         return real(*a, **kw)
 
-    monkeypatch.setattr(page_compare, "build_compare_layout", without_full)
+    monkeypatch.setattr(page_compare, "build_compare_deck", without_full)
     _load(client, PRIOR, CURRENT)
     _window(client)
     with pytest.raises(AssertionError, match=r"the box says \+0 more"):
@@ -378,36 +381,64 @@ def _capacity_pair() -> tuple[tuple, tuple]:
     return (HEAD, *prior), (HEAD, *cur)
 
 
+def _pages(page: str) -> dict[str, Any]:
+    """The page's ``#opcPages`` blob — every slide of a deck of two or more (stage Pq)."""
+    m = re.search(r'<script id=opcPages type="application/json">(.*?)</script>', page, re.S)
+    assert m, "no #opcPages on the page"
+    found: dict[str, Any] = json.loads(m.group(1))
+    return found
+
+
+def _parts(pages: dict[str, Any], lane: str) -> list[list[str]]:
+    """Every part's CHANGE SUMMARY box of swimlane ``lane``, over the pages — a later part's lane
+    read bare by the deck's ``continued`` positions."""
+    out = []
+    for k, pg in enumerate(pages["pages"]):
+        for s in pg["summaries"]:
+            name = pg["lanes"][s["lane"]]["name"]
+            if s["lane"] in pages["continued"][k] and name.endswith(" (continued)"):
+                name = name[: -len(" (continued)")]
+            if name == lane:
+                out.append(s["lines"])
+    return out
+
+
 def test_over_capacity_every_surface_states_the_same_counts_and_the_same_worst_slip(
     client: TestClient,
 ) -> None:
+    """RE-PINNED BY NAME (LODESTAR 2.5, stage Pq): the page lays out the DECK — nothing is left
+    off for space (ruling 23) — so each worst slip is DRAWN on some page, and every part of a
+    swimlane continued across slides carries a box with the same counts."""
     _load(client, *_capacity_pair())
     page = _page(client)
-    lay, sheets = _layout(page), _sheets(client)
-    assert 0 < len(lay["left_off"]) < 150
-    drawn = {p["name"] for p in lay["items"]}
+    lay, pages, sheets = _layout(page), _pages(page), _sheets(client)
+    assert not lay["left_off"] and lay == pages["pages"][0] and len(pages["pages"]) >= 2
+    drawn = [p["name"] for pg in pages["pages"] for p in pg["items"]]
+    assert len(drawn) == 150
     table = {r[0]: r for r in _table(page, "opc-summary-table")}
     excel = {r[0]: r for r in sheets["Per-swimlane summary"][1:]}
     for lane, worst in WORST.items():
-        assert worst not in drawn  # the worst slip's row is one the slide left off
-        lines = _box(lay, lane)
-        text = " ".join(lines)
-        slipped = int(re.match(r"slipped (\d+)", lines[0]).group(1))  # type: ignore[union-attr]
-        assert slipped == int(table[lane][1]) == int(excel[lane][1]) == 75
-        assert f"worst slip: {worst} (+403 cal d)" in text
+        assert drawn.count(worst) == 1  # the worst slip's row is drawn, once, on some page
+        parts = _parts(pages, lane)
+        assert len(parts) >= 2, (lane, len(parts))  # this list continues each swimlane
+        # R-35: stage E decides the disclosure — each part's box counts its WHOLE swimlane (75)
+        # and lists rows drawn on other slides (PLAN-R b.4 LP6); no sentence says so (below)
+        for lines in parts:
+            text = " ".join(lines)
+            slipped = int(re.match(r"slipped (\d+)", lines[0]).group(1))  # type: ignore[union-attr]
+            assert slipped == int(table[lane][1]) == int(excel[lane][1]) == 75
+            assert f"worst slip: {worst} (+403 cal d)" in text
+            assert f"{worst}: finish +403 cal d" in text  # and a line of the box names it
+            # a box line may wrap (a part's narrower box): count the entries in the joined text
+            shown = text.count(": finish +")
+            in_log = sum(1 for r in sheets["Change log"][1:] if r[1] == lane)
+            assert _more(lines) + shown == in_log == 75, (lane, _more(lines), shown)
         assert (table[lane][9], table[lane][10]) == (worst, "+403")
         assert (excel[lane][9], int(excel[lane][10])) == (worst, 403)
-        assert f"{worst}: finish +403 cal d" in text  # and a line of the box names it
-        shown = [ln for ln in lines if ": finish +" in ln]
-        in_log = sum(1 for r in sheets["Change log"][1:] if r[1] == lane)
-        assert _more(lines) + len(shown) == in_log == 75
     assert "Worst slip: Flight software release +403 cal d" in _text(page)
     assert "150 slipped" in _text(page) and "150 slipped" in lay["subtitle"]
-    # the page says what the boxes count WITH the omission — in the left-off warning's own
-    # sentence and in the workbook's Notes, never under "Read with an assumption"
-    warning = page.split("id=opLeftOff", 1)[1].split("<ul", 1)[0]
-    assert oc.SUMMARY_COUNTS_ALL in _text(warning)
-    assert _text(page).count(oc.SUMMARY_COUNTS_ALL) == 1
+    # no left-off warning, so no sentence of it (R-35: stage E decides the disclosure)
+    assert "opLeftOff" not in page and oc.SUMMARY_COUNTS_ALL not in page
     # the EXPORT leaves no row off (LODESTAR 2.5, stage Px): the workbook's Notes carry no such
     # caveat (Pa's deck has no variant of it: every row is drawn, its box counts what it shows),
     # and say once how many slides the export's deck takes

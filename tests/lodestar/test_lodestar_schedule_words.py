@@ -1013,8 +1013,13 @@ TABLE: dict[str, str] = {
     "reports.onepager.parse_workbook": READER,
     "reports.onepager.parse_numbered_workbook": READER,
     "reports.onepager.size_notes": HELPER,
-    # W: it counts the rows — a schedule's slide, the tasks — the words it is handed say
-    "reports.onepager.legend_chips_note": HELPER,
+    # W: it counts the rows — a schedule's slide, the tasks — the words it is handed say. Re-typed
+    # by stage Pb (G4, LEAD-RULINGS-A178 R-30): LODESTAR draws every slide on the DECK, where the
+    # chips never yield [PT-01], so no schedule's slide reaches it — the census holds it to that
+    "reports.onepager.legend_chips_note": (
+        "never: only the OLD one-slide seam's legend gives up its chips, and LODESTAR draws every "
+        "slide on the deck, where they never yield [PT-01]"
+    ),
     # LODESTAR 2.5 P (A177 R-10): build_layout's draw is now _timeline's (shared with the deck),
     # NOT verbatim (an AST compare first differs at its 11th statement) — a new function, typed
     # by its own class: it asks the helper, and the census reaches it
@@ -1120,7 +1125,6 @@ TABLE: dict[str, str] = {
     ),
     # web/lodestar_studio.py — the studio
     "web.lodestar_studio._risk_notices": REGISTER,
-    "web.lodestar_studio._left_off_notices": SLIDE_ROWS,
     "web.lodestar_studio.list_to_slide": "plain: the teaching animation's markup",
     # P1: it speaks through the words it is handed (a schedule's toolbar: "tasks", "the tables")
     "web.lodestar_studio._panel": HELPER,
@@ -1272,8 +1276,10 @@ def test_the_census_sees_the_sheet_words_of_an_excel_session() -> None:
         "web.onepager_common.uid_card",
         "web.onepager.option_label",
         "web.lodestar_studio._slot_info",
-        "reports.onepager.size_notes",
-        "reports.onepager._timeline.draw",
+        # (re-pinned by stage Pb, G4: ``reports.onepager.size_notes`` and
+        # ``reports.onepager._timeline.draw`` wrote their sheet words only in the OLD one-slide
+        # seam's left-off and size sentences — nothing is left off the studio's slide now, and
+        # no LODESTAR surface draws on that seam: they are no longer charged here)
         "reports.onepager.windowed_doc",
         "reports.onepager.status_label",
         "web.onepager_compare.matching_notice",
@@ -1575,10 +1581,11 @@ def test_a_left_out_project_summary_task_is_named_by_its_reason_never_its_name()
 
 
 def test_a_schedule_slide_that_leaves_tasks_off_names_them_by_unique_id() -> None:
-    """G48, G50: a schedule slide that leaves tasks OFF — past what one slide holds, or outside
-    its date window — names each by swimlane, name, dates and "Unique ID N", never "row N", on
-    every carrier: the page's notice, the PowerPoint's notes, the PDF's page after the slide and
-    the workbook's Notes. The sentence that counts them speaks of the schedule's flagged tasks."""
+    """G48, G50: a schedule slide that leaves tasks OFF — outside its date window — names each by
+    swimlane, name, dates and "Unique ID N", never "row N", on the page's state and the
+    workbook's Notes. Past what one slide holds NOTHING is left off any more (LODESTAR 2.5: the
+    exports since stage Px, the studio's page since stage Pb — re-pinned, ruling 23): the deck's
+    sentence says how many slides, in the schedule's words, on the state and in the workbook."""
     seen = _schedule_census()
     line = "Chain 02 step 020 · Chain 02 step 020 (12/12/20 to 2/24/21, Unique ID 40)"
     lead = (
@@ -1586,23 +1593,28 @@ def test_a_schedule_slide_that_leaves_tasks_off_names_them_by_unique_id() -> Non
         "flagged tasks are left off the slide (named below) and 39 are drawn, in 39 rows across "
         "39 swimlanes. Flag fewer tasks, or split them between two one-pagers."
     )
-    # the PAGE's one slide still leaves them off (its half moves with stage Pb, G4) ...
-    assert line in _texts(seen, "timeline capacity", "api state")
-    assert lead in _texts(seen, "timeline capacity", "api state")
-    # ... and NO export leaves a task off for space (LODESTAR 2.5, stage Px): the deck draws
-    # every flagged task once, on as many slides as it takes, and the workbook says how many
-    for surface in ("pptx", "pdf", "xlsx"):
+    # NOTHING leaves a task off for space (LODESTAR 2.5): not the exports (stage Px) and not the
+    # page (stage Pb, G4 — re-pinned: "nothing is left off the studio's slide", ruling 23) — the
+    # deck draws every flagged task once, on as many slides as it takes, and says how many
+    for surface in ("api state", "pptx", "pdf", "xlsx"):
         said = _texts(seen, "timeline capacity", surface)
         assert line not in said and lead not in said, surface
-        assert "left off" not in said, surface
-    needs = re.findall(
-        r"This schedule needs (\d+) slides so that its labels stay readable \(at least 5\.0 pt\): "
-        r"every flagged task is drawn once\.",
-        _texts(seen, "timeline capacity", "xlsx"),
-    )
+        # (the state's regions carry the static demo blurb "items left off are named")
+        assert ("Tasks left off the slide" if surface == "api state" else "left off") not in said
     deck = zipfile.ZipFile(io.BytesIO(seen.exports[("timeline capacity", "pptx")]))
     slides = [n for n in deck.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)]
-    assert len(needs) == 1 and int(needs[0]) == len(slides) >= 2, (needs, sorted(slides))
+    for surface in ("api state", "xlsx"):
+        needs = re.findall(
+            r"This schedule needs (\d+) slides so that its labels stay readable \(at least 5\.0 "
+            r"pt\): every flagged task is drawn once\.",
+            _texts(seen, "timeline capacity", surface),
+        )
+        # the workbook says it once; the state in its notice, the notice's markup and page 1's
+        # own notes (``layout`` and ``pages[0]``) — every time the same K
+        assert needs and set(needs) == {str(len(slides))} and len(slides) >= 2, (surface, needs)
+        assert surface != "xlsx" or len(needs) == 1, needs
+    # the task the old slide left off is DRAWN on a page the state hands the studio
+    assert "Chain 02 step 020" in _texts(seen, "timeline capacity", "api state")
     gone = "1.1 · Notice to proceed (1/5/26, Unique ID 11)"
     for surface in ("api state", "xlsx"):
         assert gone in _texts(seen, "timeline window", surface), surface
@@ -2112,10 +2124,20 @@ STUDIO_SENTENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, .
         ("Parsed rows",),
         ("Parsed rows — swimlane, item, type, start, finish, complete, sheet row",),
     ),
-    "left-off-title": (
-        ("Tasks left off the slide — ",),
-        ("Rows left off the slide",),
-        ("Rows left off the slide — ",),
+    # re-pinned by stage Pb (G4; was "left-off-title"): nothing is left off the studio's slide
+    # (ruling 23) — no left-off notice for either; the deck's sentence, each in its own words
+    "deck-sentence": (
+        (
+            "This schedule needs ",
+            "every flagged task is drawn once.",
+            "every compared task is drawn once.",
+        ),
+        ("Tasks left off the slide", "Rows left off the slide", "every row of the list"),
+        (
+            "This list needs ",
+            "every row of the list is drawn once.",
+            "every compared row is drawn once.",
+        ),
     ),
     "window-notice": (
         (
@@ -2224,7 +2246,7 @@ def _window(live: cc.Live, page: str, start: str, end: str) -> None:
 def _schedule_pages(case: str) -> str:
     """Both pages of a session that holds SCHEDULES only, as markup and as read text."""
     with _served() as live:
-        crowd = case == "left-off-title"
+        crowd = case == "deck-sentence"
         prior = _crowded(cc.PRIOR_XML) if crowd else cc.PRIOR_XML
         current = _crowded(cc.CURRENT_XML) if crowd else cc.CURRENT_XML
         cc._drop(live, "March.xml", current)
@@ -2242,7 +2264,7 @@ def _schedule_pages(case: str) -> str:
 def _excel_pages(case: str) -> str:
     """... and the same session made of EXCEL lists (the control: the sentences are kept)."""
     with _served() as live:
-        crowd = case == "left-off-title"
+        crowd = case == "deck-sentence"
         ids = case == "compare-data-caption"
         timeline = _crowded_rows() if crowd else cc.LIST_ROWS
         prior = _crowded_rows() if crowd else _ID_PRIOR if ids else cc.LIST_ROWS
@@ -2339,9 +2361,16 @@ def test_each_pages_toolbar_speaks_of_its_own_document(timeline: str) -> None:
 #: A mixed pair (PRIOR an Excel list, CURRENT a schedule) keeps the Excel bytes of the studio's
 #: own sentences: ``case -> (what Compare must say, what it must not)``.
 MIXED_SENTENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "panel-and-left-off": (
-        (*_TOOLBAR["compare", False], "Rows left off the slide — "),
-        (*_TOOLBAR["compare", True], "Tasks left off the slide"),
+    # re-pinned by stage Pb (G4; was "panel-and-left-off"): no left-off notice — the deck's
+    # sentence, in the PAIR's words (a mixed pair compares ROWS)
+    "panel-and-deck-sentence": (
+        (*_TOOLBAR["compare", False], "every compared row is drawn once."),
+        (
+            *_TOOLBAR["compare", True],
+            "Tasks left off the slide",
+            "Rows left off the slide",
+            "every compared task",
+        ),
     ),
     "window-notice": (
         (
@@ -2367,7 +2396,7 @@ def test_a_mixed_pair_keeps_the_excel_words_of_the_studios_own_sentences(case: s
     notice's title and the date window's sentence. Seen red under the verifier's mutant V1 (the
     toolbar treating a mixed pair as schedules)."""
     said, unsaid = MIXED_SENTENCES[case]
-    crowd = case == "panel-and-left-off"
+    crowd = case == "panel-and-deck-sentence"
     with _served() as live:
         rows = _crowded_rows() if crowd else cc.LIST_ROWS
         got = upload(live.port, "/onepager-compare/upload", rows, "a.xlsx", slot="prior")
@@ -2584,9 +2613,14 @@ _ROWS_LEFT_OFF = (
 @pytest.mark.parametrize("case", ["timeline", "compare", "workbook-notes"])
 def test_the_left_off_sentences_of_a_schedule_slide_speak_of_tasks(case: str) -> None:
     """V3: a schedule slide that leaves tasks OFF says so in a schedule's words — its subtitle,
-    its left-off note, its legend's sentence, the change summary's sentence (Compare), and the
-    workbook's Notes — and the left-off sentence stands in the notice of its OWN, never among
-    "Read with an assumption" (attack SK8A-01). Seen red on 534b33c5."""
+    its left-off note, its legend's sentence (judged on the OLD one-slide seam, which still
+    writes them) and the workbook's Notes (attack SK8A-01). Seen red on 534b33c5.
+
+    Re-pinned by stage Pb (G4, ATK-Pb-08 accepted by LEAD-RULINGS-A178 R-36): "nothing is left
+    off the studio's slide" (ruling 23) — the STATE the studio is handed draws the crowded
+    schedule on K slides, carries no left-off notice, opens "Read with an assumption" with the
+    deck's sentence in a schedule's words, and gives a link to a task on another slide its reason
+    as ``ON_SLIDE_REASON`` ("is on slide m") — never a left-off reason."""
     seen = _w_census()[0]
     if case == "workbook-notes":
         # LODESTAR 2.5 (stage Px): the workbook belongs to the export, and no export leaves a
@@ -2603,7 +2637,8 @@ def test_the_left_off_sentences_of_a_schedule_slide_speak_of_tasks(case: str) ->
                 "(at least 5.0 pt): every compared task is drawn once.",
             ),
         ):
-            gone = seen.states[session]["layout"]["left_off"]
+            # the OLD seam's witness: the tasks it leaves off (the state's page leaves none)
+            gone = list(seen.layouts[session].left_off)
             book = _texts(seen.seen, session, "xlsx")
             assert gone and _TASKS_LEFT_OFF + gone[0] not in book, session
             assert "does not fit one slide" not in book and "left off" not in book, session
@@ -2614,36 +2649,44 @@ def test_the_left_off_sentences_of_a_schedule_slide_speak_of_tasks(case: str) ->
             assert "the list does not fit one page" not in book, session
         return
     session = "crowded" if case == "timeline" else "crowded pair"
-    st = seen.states[session]
-    lay = st["layout"]
-    gone = lay["left_off"]
+    # the V3 words, on the OLD one-slide seam (Polaris²'s page still draws it; ATK-Pb-08)
+    old = seen.layouts[session]
+    gone = list(old.left_off)
     assert len(gone) >= 5, len(gone)
-    assert lay["subtitle"].endswith(f" · {len(gone)} tasks left off (does not fit one slide)")
-    assert _TASKS_LEFT_OFF + "; ".join(gone) in lay["notes"]
+    assert old.subtitle.endswith(f" · {len(gone)} tasks left off (does not fit one slide)")
+    assert _TASKS_LEFT_OFF + "; ".join(gone) in old.notes
     assert re.fullmatch(
         r"The legend leaves out the swimlane colour chips on this slide: with them \d+ more "
         r"tasks? would be left off it\. Every swimlane's name stands on its own colour in the "
         r"swimlane column\.",
-        lay["legend_note"],
-    ), lay["legend_note"]
+        old.legend_note,
+    ), old.legend_note
+    # the STATE (stage Pb): K slides, nothing left off, the deck's sentence in a schedule's words
+    st = seen.states[session]
+    k = len(st["pages"])
+    assert k >= 2 and st["layout"] == st["pages"][0], k
+    assert all(lay["left_off"] == [] and not lay["legend_note"] for lay in st["pages"])
     notices = {n["key"]: n for n in st["notices"]}
-    left = notices["left-off"]
-    assert left["title"] == f"Tasks left off the slide — {len(gone)}"
-    assert list(left["items"]) == gone
-    whose = "This schedule" if case == "timeline" else "This comparison"
-    assert left["text"].startswith(f"{whose} does not fit one slide"), left["text"]
+    assert "left-off" not in notices, notices["left-off"]["title"]
+    what, every = (
+        ("schedule", "every flagged task")
+        if case == "timeline"
+        else ("comparison", "every compared task")
+    )
+    assumed = notices["assumed"]["items"]
+    assert assumed[0] == (
+        f"This {what} needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+        f"{every} is drawn once."
+    ), assumed[:1]
+    assert not [a for a in assumed if "left off" in a], assumed
     if case == "compare":
-        # the link to a left-off task gives its reason in a schedule's words (WV-1)
+        # a link to a task on another slide gives THAT reason — never a left-off one (WV-1's
+        # words stay the old seam's)
         for surface in ("page", "api"):
             linked = _texts(seen.seen, session, surface)
-            assert op.LEFT_OFF_TASKS_REASON in linked, surface
+            assert "is on slide " in linked, surface
+            assert op.LEFT_OFF_TASKS_REASON not in linked, surface
             assert op.LEFT_OFF_REASON not in linked, surface
-        assert left["text"].endswith(
-            "The CHANGE SUMMARY beside each swimlane counts every task of its swimlane and lists "
-            "its largest changes — the tasks left off the slide included."
-        ), left["text"]
-    assumed = notices.get("assumed", {"items": []})["items"]
-    assert not [a for a in assumed if "left off the slide" in a], assumed
 
 
 def test_the_left_off_notice_recognises_its_note_in_either_wording() -> None:
@@ -2692,8 +2735,12 @@ def test_an_excel_session_keeps_every_one_of_these_sentences() -> None:
         assert cut in _texts(seen, "excel twins", surface), surface
     for session in ("excel crowded", "excel crowded pair"):
         st = lists.states[session]
-        lay = st["layout"]
-        gone = lay["left_off"]
+        # the rows left off, the subtitle and the notes: the OLD one-slide seam's, which keeps
+        # them byte for byte (Polaris²'s page draws it); the studio's STATE leaves nothing off
+        # (re-pinned by stage Pb, G4 — ruling 23)
+        old = lists.layouts[session]
+        lay = {"subtitle": old.subtitle, "notes": old.notes, "legend_note": old.legend_note}
+        gone = list(old.left_off)
         assert len(gone) >= 5, len(gone)
         assert lay["subtitle"].endswith(f" · {len(gone)} rows left off (does not fit one slide)")
         assert _ROWS_LEFT_OFF + "; ".join(gone) in lay["notes"]
@@ -2718,15 +2765,25 @@ def test_an_excel_session_keeps_every_one_of_these_sentences() -> None:
         ), (session, k)
         if lay["legend_note"]:
             assert re.search(r"with them \d+ more rows? would be left off it", lay["legend_note"])
-        left = {n["key"]: n for n in st["notices"]}["left-off"]
-        assert left["title"] == f"Rows left off the slide — {len(gone)}"
-        assert f"the last {len(gone)} rows" in left["text"], left["text"]
-    left = {n["key"]: n for n in lists.states["excel crowded pair"]["notices"]}["left-off"]
-    assert left["text"].endswith(opc.SUMMARY_COUNTS_ALL), left["text"]
+        # the STATE: no left-off notice; the deck's sentence, the same K, in the list's words
+        notices = {n["key"]: n for n in st["notices"]}
+        assert "left-off" not in notices and len(st["pages"]) == k, (session, len(st["pages"]))
+        assert notices["assumed"]["items"][0] == (
+            f"This {what} needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+            f"{every} is drawn once."
+        ), session
     cleared = _texts(seen, "excel cleared")
     assert "List cleared" in cleared and "Both lists cleared" in cleared
-    # the oracle's control: every phrase is found where it is true
+    # the oracle's control: every phrase is found where it is true. Since stage Pb (G4) the
+    # left-off phrases stand on no LODESTAR surface (nothing is left off the studio's slide): the
+    # control reads them where they are still written — the OLD one-slide seam's own notes,
+    # subtitle and legend note, and Polaris²'s left-off notice of that slide (``left_off_block``)
+    from schedule_forensics.web.onepager import left_off_block
+
     texts = [t for _n, _s, t in (*_control_census().surfaces, *seen.surfaces)]
+    for session in ("excel crowded", "excel crowded pair"):
+        old = lists.layouts[session]
+        texts += [*old.notes, old.subtitle, old.legend_note, left_off_block(old)[0]]
     assert [p for p in LIST_WORDS if not any(re.search(p, t) for t in texts)] == []
 
 

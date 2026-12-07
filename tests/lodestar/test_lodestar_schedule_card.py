@@ -668,33 +668,31 @@ def test_the_compare_drawer_says_compared_tasks_of_a_pair_of_schedules(live: cc.
     assert "<caption>Compared rows — prior and current dates" in live.page("compare").text
 
 
-# --- 11 (7a). the left-off notice's lead in a schedule's words ---
+# --- 11 (7a). a crowded schedule's slides, said in a schedule's words ---
 
 
-def test_the_left_off_lead_of_a_schedule_slide_is_said_in_tasks(live: cc.Live) -> None:
-    """The left-off notice is said in the page's words: where a layout's own density sentence is
-    absent the fallback lead speaks of TASKS for a schedule (W's ``LEFT_OFF_LEAD_TASKS``), of
-    rows for a list. Red before P2: a schedule's notice kept the list's lead. On a crowded
-    schedule slide the product always writes the density sentence (executed here and in P2's
-    notes), so this is the plumbing's test, by a layout whose notes were emptied."""
-    import dataclasses
-
-    from schedule_forensics.reports import onepager as op
+def test_a_crowded_schedule_says_its_slides_in_tasks_and_leaves_none_off(live: cc.Live) -> None:
+    """Re-pinned by stage Pb (G4; was ``test_the_left_off_lead_of_a_schedule_slide_is_said_in_
+    tasks``, whose left-off plumbing is gone — LEAD-RULINGS-A178 R-30): "nothing is left off the
+    studio's slide" (ruling 23). The crowded schedule the OLD seam leaves tasks off is drawn on K
+    slides; the state says so ONCE, in a schedule's words ("every flagged task", never a row),
+    and nothing on it says a task is left off or that the slide does not fit."""
     from schedule_forensics.web.onepager import onepager_layout
 
     cc._drop(live, "Big.xml", _many(400))
     cc._choose(live, "list")
     lay = onepager_layout(live.state, cc.TODAY)
-    assert lay.left_off, "the crowded slide leaves tasks off"
-    density = [n for n in lay.notes if "does not fit one slide" in n]
-    assert density and "flagged tasks" in density[0], lay.notes
-    bare = dataclasses.replace(lay, notes=[])
-    found = studio._left_off_titled(studio._left_off_notices(bare)[0], op.words(op.FROM_SCHEDULE))
-    assert found[0].text == (
-        "The slide cannot hold every selected task at the smallest size: the tasks below are "
-        "left off it. Every task is still in the data and in the Excel export."
+    assert lay is not None and lay.left_off, "the OLD seam leaves tasks off this slide"
+    state = live.api("timeline")
+    k = len(state["pages"])
+    assert k >= 2
+    # the state's data (its regions carry the static demo blurbs, "items left off are named")
+    shown = json.dumps({k: v for k, v in state.items() if k != "regions"}, ensure_ascii=False)
+    said = (
+        f"This schedule needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+        "every flagged task is drawn once."
     )
-    found = studio._left_off_titled(studio._left_off_notices(bare)[0], op.words())
-    assert found[0].text.startswith("The slide cannot hold every row at the smallest size")
-    shown = json.dumps(live.api("timeline"))
-    assert density[0] in shown
+    (assumed,) = [n for n in state["notices"] if n["key"] == "assumed"]
+    assert assumed["items"][0] == said and assumed["items"].count(said) == 1, (k, assumed)
+    for gone in ("left off", "does not fit one slide", "every row"):
+        assert gone not in shown, gone

@@ -27,8 +27,10 @@ from __future__ import annotations
 import datetime as dt
 import html
 import io
+import json
 import re
 import zipfile
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -641,43 +643,53 @@ def _slides(download: object) -> int:
     return sum(1 for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
 
 
-def test_rows_a_full_slide_leaves_off_are_named_in_a_warning_of_their_own(
+def _pages(page: str, prefix: str) -> dict[str, Any]:
+    """The page's ``#opPages`` / ``#opcPages`` blob — every slide of a deck of two or more
+    (LODESTAR 2.5, stage Pq)."""
+    m = re.search(rf'<script id={prefix}Pages type="application/json">(.*?)</script>', page, re.S)
+    assert m, f"no #{prefix}Pages on the page"
+    found: dict[str, Any] = json.loads(m.group(1))
+    return found
+
+
+def _drawn_names(pages: dict[str, Any]) -> list[str]:
+    return [str(it["name"]) for pg in pages["pages"] for it in pg["items"]]
+
+
+def test_a_list_a_full_slide_cannot_hold_is_drawn_whole_over_the_pages_with_no_left_off_notice(
     client: TestClient, state: SessionState
 ) -> None:
+    """RE-PINNED BY NAME (LODESTAR 2.5, stage Pq; was ``test_rows_a_full_slide_leaves_off_are_
+    named_in_a_warning_of_their_own``): the page lays out the deck — nothing is left off for
+    space (ruling 23) — so no row is named in a left-off warning: every row is drawn once over
+    the pages, and the page, ▦ DATA, the workbook and the deck agree."""
     page = _timeline(client, _capacity_rows(130), "long.xlsx")
-    lay = page_timeline.onepager_layout(state, TODAY)
-    assert lay is not None and len(lay.left_off) >= 5, len(lay.left_off if lay else [])
-    n = len(lay.left_off)
-    assert len(lay.items) + n == 130
-    notice = re.search(
-        rf'<div class="notice warn" role=alert id=opLeftOff><b>Rows left off the slide — {n}</b>'
-        r"<p>(.*?)</p><ul class=op-notes>(.*?)</ul></div>",
-        page,
-        re.S,
-    )
-    assert notice, "no left-off notice on the page"
-    assert f"the last {n} rows of the sheet are left off the slide" in _text(notice.group(1))
-    named = [_text(x) for x in re.findall(r"<li>(.*?)</li>", notice.group(2))]
-    assert named == list(lay.left_off) and named[-1].startswith("Flight · Row 129 (")
-    # an omission is not an assumption: the joined sentence is NOT filed under that heading
+    assert "opLeftOff" not in page and "Rows left off the slide" not in page
+    pages = _pages(page, "op")
+    k = len(pages["pages"])
+    names = _drawn_names(pages)
+    assert sorted(names) == [f"Row {i:03d}" for i in range(130)], len(names)
+    # nothing left off is filed anywhere — the deck's notes are read as assumptions
     assumed = _notice(page, "Read with an assumption") or []
     assert not any("left off the slide" in a for a in assumed), assumed
-    # every row left off is still in ▦ DATA ...
+    said = (
+        f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
+        "row of the list is drawn once."
+    )
+    assert k >= 2 and assumed.count(said) == 1, (k, assumed)
+    # every row is still in ▦ DATA ...
     drawer = page[page.index("<div class=sf-drawer hidden>") :]
     assert drawer.count("<tr><td>") == 130 and "Row 129" in drawer
     # ... and in the workbook — whose export leaves no row off (LODESTAR 2.5, stage Px): its Notes
-    # name none, and say how many slides the export's deck takes to draw every row once
+    # name none, and say how many slides the export's deck takes to draw every row once — the
+    # same K the page lays out
     ts = actions.onepager_workbook(state, TODAY)
     assert not isinstance(ts, str)
     assert len(ts.tables[0].rows) == 130
     notes = [str(r[0]) for r in next(t for t in ts.tables if t.title == "Notes").rows]
     assert not any("left off" in x for x in notes), notes
-    k = _slides(actions.onepager_pptx(state, TODAY, "CUI", "POLARIS²"))
-    said = (
-        f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
-        "row of the list is drawn once."
-    )
-    assert k >= 2 and notes.count(said) == 1, (k, notes)
+    assert _slides(actions.onepager_pptx(state, TODAY, "CUI", "POLARIS²")) == k
+    assert notes.count(said) == 1, (k, notes)
 
 
 def test_a_slide_that_holds_its_list_says_nothing_about_rows_left_off(
@@ -694,45 +706,65 @@ def test_a_slide_that_holds_its_list_says_nothing_about_rows_left_off(
     assert not any("left off" in x for x in notes)
 
 
-def test_the_compare_page_names_its_left_off_rows_too(
+def test_the_compare_page_draws_every_compared_row_over_its_pages_too(
     client: TestClient, state: SessionState
 ) -> None:
+    """RE-PINNED BY NAME (LODESTAR 2.5, stage Pq; was ``test_the_compare_page_names_its_left_off_
+    rows_too``): the page lays out the deck — nothing is left off for space (ruling 23)."""
     rows = _capacity_rows(130)
     page = _compare(client, rows, rows)
-    lay = page_compare.onepager_compare_layout(state, TODAY)
-    assert lay is not None and lay.left_off
-    n = len(lay.left_off)
-    assert f"<b>Rows left off the slide — {n}</b>" in page
-    assert page.count("<li>Flight · Row 129 — unchanged") == 1
-    # the change log and the compared rows are of the LISTS, not of what the slide could draw
+    assert "opLeftOff" not in page and "Rows left off the slide" not in page
+    pages = _pages(page, "opc")
+    k = len(pages["pages"])
+    names = _drawn_names(pages)
+    assert names.count("Row 129") == 1
+    assert sorted(names) == [f"Row {i:03d}" for i in range(130)], len(names)
+    # the change log and the compared rows are of the LISTS, not of what one slide could draw
     _head, compared = _table(page, "opc-table")
     assert len(compared) == 130
     # ... and the workbook leaves no row off (LODESTAR 2.5, stage Px): its Notes name none, and
-    # say how many slides the export's deck takes to draw every compared row once
+    # say how many slides the export's deck takes to draw every compared row once — the same K
+    # the page lays out
     ts = actions.compare_workbook(state, TODAY)
     assert not isinstance(ts, str)
     notes = [str(r[0]) for r in next(t for t in ts.tables if t.title == "Notes").rows]
     assert not any("left off" in x for x in notes), notes
-    k = _slides(actions.compare_pptx(state, TODAY, "CUI", "POLARIS²"))
+    assert _slides(actions.compare_pptx(state, TODAY, "CUI", "POLARIS²")) == k
     said = (
         f"This comparison needs {k} slides so that its labels stay readable (at least 5.0 pt): "
         "every compared row is drawn once."
     )
     assert k >= 2 and notes.count(said) == 1, (k, notes)
+    assert (_notice(page, "Read with an assumption") or []).count(said) == 1
     compared_table = next(t for t in ts.tables if t.title.startswith("Compared items"))
     assert len(compared_table.rows) == 130
 
 
-def test_mutation_without_the_notice_the_left_off_rows_are_filed_as_an_assumption(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
+def test_mutation_a_page_laid_out_from_the_old_slide_leaves_rows_off_and_files_them_as_assumed(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient, state: SessionState
 ) -> None:
-    """MUTATION: the page as it was — the layout's notes shown whole under "Read with an
-    assumption", no notice of their own — and the same reads name both failures."""
-    monkeypatch.setattr(
-        page_timeline, "left_off_block", lambda lay: ("", tuple(lay.notes)), raising=True
-    )
+    """MUTATION (RE-AIMED BY NAME, stage Pq; was ``test_mutation_without_the_notice_the_left_off_
+    rows_are_filed_as_an_assumption`` — its patch of ``left_off_block`` went inert when the page
+    stopped calling it): the page laid out from the OLD one-slide seam, as a one-page deck — and
+    the same reads name it: no pages blob, the slide short of 130 rows with its own left-off
+    names, and the old slide's left-off sentence filed under "Read with an assumption"."""
+    real = page_timeline.onepager_layout
+
+    def old_slide(st: SessionState, today: dt.date, prepared: dt.date | None = None) -> object:
+        lay = real(st, today, prepared)
+        if lay is None:
+            return None
+        return op.Deck((lay,), (lay.row_h, lay.label_pt), ((),), ((),))
+
+    monkeypatch.setattr(page_timeline, "onepager_deck", old_slide, raising=True)
     page = _timeline(client, _capacity_rows(130), "long.xlsx")
-    assert "opLeftOff" not in page
+    assert "id=opPages" not in page
+    with pytest.raises(AssertionError, match="no #opPages on the page"):
+        _pages(page, "op")
+    m = re.search(r'<script id=opData type="application/json">(.*?)</script>', page, re.S)
+    assert m
+    slide = json.loads(m.group(1))
+    assert len(slide["items"]) < 130 and slide["left_off"], len(slide["items"])
     assumed = _notice(page, "Read with an assumption") or []
     assert any(a.startswith("left off the slide (") for a in assumed)
 

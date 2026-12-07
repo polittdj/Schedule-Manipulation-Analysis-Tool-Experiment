@@ -33,17 +33,22 @@ import datetime as dt
 import html
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
 from schedule_forensics.reports.onepager import (
     EXCEL_WORDS,
     FROM_SCHEDULE,
+    Deck,
     Layout,
     OnePagerDoc,
     OnePagerItem,
     Words,
+    deck_lanes,
+    deck_link_notes,
+    deck_links,
+    deck_notes,
     item_done,
     layout_json,
     mdy,
@@ -98,14 +103,11 @@ from schedule_forensics.web.onepager import (
     EMPTY_HEAD,
     EMPTY_SENTENCES,
     LAYOUT_OPTIONS,
-    LEFT_OFF_LEAD,
-    LEFT_OFF_LEAD_TASKS,
     WINDOW_LEAVES_OFF,
-    left_off_notice,
     linkable_items,
     linkable_lanes,
     linkable_places,
-    onepager_layout,
+    onepager_deck,
     onepager_title,
     onepager_view,
     option_label,
@@ -128,8 +130,8 @@ from schedule_forensics.web.onepager_compare import (
     linkable_row_places,
     linkable_rows,
     matching_notice,
+    onepager_compare_deck,
     onepager_compare_doc,
-    onepager_compare_layout,
     onepager_compare_title,
     onepager_compare_view,
 )
@@ -220,7 +222,9 @@ class Notice:
 class PageModel:
     """Everything one page shows, computed once from the session — the regions render it and the
     state API serialises it. ``kind`` is ``empty`` (nothing to draw), ``window`` (a date window
-    that holds no item), ``unusable`` (a list with no usable row) or ``slide``."""
+    that holds no item), ``unusable`` (a list with no usable row) or ``slide``. ``deck`` — the
+    slides the list needs (LODESTAR 2.5, stage P): ``layout`` is its page 1, and nothing is left off
+    any of them; ``None`` exactly when ``layout`` is."""
 
     page: str
     kind: str
@@ -237,6 +241,7 @@ class PageModel:
     #: While a schedule draws nothing: ``(card id, link text)`` of each card the main column
     #: points at — where its fields are chosen (stage C) — in place of the Excel invitations.
     cards: tuple[tuple[str, str], ...] = ()
+    deck: Deck | None = None
 
 
 # ── the two pages' models (the shared sentences, in one place for the studio) ──────────────────
@@ -343,45 +348,28 @@ def _risk_hud(
     return [("RISKS", str(len(kept)), "warn")]
 
 
-def _link_notices(links: Sequence[Link], notes: Sequence[str]) -> list[Notice]:
+def _drawn(deck: Deck | None) -> set[tuple[str, str, str]]:
+    """``(pred, succ, kind)`` of every link the deck DRAWS, on any of its slides — a link whose
+    ends sit on two slides is drawn on neither (:func:`~.reports.onepager.deck_links`)."""
+    return {(d.pred, d.succ, d.kind) for d in (deck_links(deck) if deck is not None else [])}
+
+
+def _link_notices(links: Sequence[Link], deck: Deck) -> list[Notice]:
+    """The links the deck does not draw: the title counts the links drawn on NO slide, of all of
+    them; the items are the deck's link notes, each once — a link across two slides is named at
+    both its ends ("is on slide m"). NUMBERS (LEAD-RULINGS-A178 R-29)."""
+    notes = deck_link_notes(deck)
     if not notes:
         return []
+    drawn = _drawn(deck)
+    undrawn = sum((ln.pred, ln.succ, ln.kind) not in drawn for ln in links)
     return [
         Notice(
             "links",
             "warn",
-            f"Logic links not drawn — {len(notes)} of {len(links)}",
+            f"Logic links not drawn — {undrawn} of {len(links)}",
             items=tuple(notes),
         )
-    ]
-
-
-def _left_off_notices(lay: Layout | CompareLayout) -> tuple[list[Notice], tuple[str, ...]]:
-    """``(the notice naming the rows a full slide leaves off — none when it holds its whole
-    list, the layout's other notes)`` (ADR-0545). An omission is never filed under "Read with an
-    assumption": it is a warning of its own, one line per row."""
-    lead, gone, rest = left_off_notice(lay)
-    if not gone:
-        return [], rest
-    return [Notice("left-off", "warn", f"Rows left off the slide — {len(gone)}", lead, gone)], rest
-
-
-def _left_off_titled(found: list[Notice], said: Words) -> list[Notice]:
-    """The left-off notice (:func:`_left_off_notices`) in the words of the slide's document(s):
-    a schedule's slide — or a pair of schedules' — leaves TASKS off (a schedule holds no rows:
-    the lead's ruling on B11's V3); an Excel list's, and a mixed pair's, keep their title. Where
-    the layout wrote no density sentence the lead is ``left_off_notice``'s fallback, which reads
-    in a list's words unless told the page's: a schedule's is ``LEFT_OFF_LEAD_TASKS`` (W's;
-    attack SK8A-01)."""
-    if not said.schedule:
-        return found
-    return [
-        replace(
-            n,
-            title=f"Tasks left off the slide — {len(n.items)}",
-            text=LEFT_OFF_LEAD_TASKS if n.text == LEFT_OFF_LEAD else n.text,
-        )
-        for n in found
     ]
 
 
@@ -390,7 +378,8 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
     doc = st.onepager
     chosen = st.onepager_today is not None
     win = st.onepager_window
-    lay = onepager_layout(st, today, made)
+    deck = onepager_deck(st, today, made)
+    lay = deck.pages[0] if deck is not None else None
     view, omitted = onepager_view(st)
     title = onepager_title(st)
     notices: list[Notice] = []
@@ -417,7 +406,7 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
             window=win,
             title=title,
         )
-    if lay is None or doc is None or view is None:
+    if deck is None or lay is None or doc is None or view is None:
         if doc is not None and words(doc.derived).schedule:
             # a schedule that draws no task yet: what was read and what to choose — never
             # "no list loaded", which would be false (CONTRACT G30)
@@ -440,12 +429,15 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
             window=win,
             title=title,
         )
-    head, sub, prov = timeline_sentences(lay, view, doc, win, today, chosen)
+    # the headline counts the DECK: its slides and every swimlane on any of them (ZF-09, R-27)
+    lanes = deck_lanes(deck)
+    head, sub, prov = timeline_sentences(
+        lay, view, doc, win, today, chosen, slides=len(deck.pages), lanes=lanes
+    )
     ms = sum(i.milestone for i in view.items)
-    left_off, lay_notes = _left_off_notices(lay)
-    notices += _left_off_titled(left_off, words(doc.derived))
+    # nothing is left off for space (ruling 23): the deck's notes, its K-slides sentence first
     assumed = (
-        lay_notes
+        tuple(deck_notes(deck))
         + ((doc.layout_note,) if doc.layout_note else ())
         + tuple(doc.notes)
         + tuple(doc.completion_notes)
@@ -466,17 +458,17 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
         )
     if lay.today_note:
         notices.append(Notice("today", "info", "Data date", lay.today_note))
-    notices += _link_notices(st.onepager_links, lay.link_notes)
+    notices += _link_notices(st.onepager_links, deck)
     notices += _risk_notices(st, win)
     hud = [
-        ("SWIMLANES", str(len(lay.lanes)), ""),
+        ("SWIMLANES", str(lanes), ""),
         ("ACTIVITIES", str(len(view.items) - ms), ""),
         ("MILESTONES", str(ms), ""),
         ("LOGIC LINKS", str(len(st.onepager_links)), "accent"),
         *_risk_hud(st, win),
         ("WINDOW", "set" if win is not None else "all", "gold"),
     ]
-    return PageModel("timeline", "slide", head, sub, prov, lay, notices, hud, win, title)
+    return PageModel("timeline", "slide", head, sub, prov, lay, notices, hud, win, title, deck=deck)
 
 
 def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
@@ -485,7 +477,8 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
     prior, current = st.onepager_prior, st.onepager_current
     full = onepager_compare_doc(st)
     cdoc, omitted = onepager_compare_view(st)
-    lay = onepager_compare_layout(st, today, made)
+    deck = onepager_compare_deck(st, today, made)
+    lay = deck.pages[0] if deck is not None else None
     win = st.onepager_compare_window
     title = onepager_compare_title(st)
     notices: list[Notice] = []
@@ -518,7 +511,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
             window=win,
             title=title,
         )
-    if cdoc is None or lay is None:
+    if cdoc is None or deck is None or lay is None:
         have = sum(d is not None for d in (prior, current))
         # with a schedule in a slot the page says which file is loaded and what each lacks —
         # never that "lists are empty of usable rows" (CONTRACT G30)
@@ -557,14 +550,12 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
                 "flags", "warn", f"Completion changes between the {files}", items=tuple(cdoc.flags)
             )
         )
-    left_off, lay_notes = _left_off_notices(lay)
-    notices += _left_off_titled(left_off, said)
     # the matching mode, said outright: by Unique ID (and for how many), or by name and why —
     # a WARNING when both lists carry Unique IDs and none of them pairs an item
     level, matching = matching_notice(prior, current, full or cdoc)
     matched = MATCHING_HEAD if files == "lists" else f"How the {files} were matched"
     notices.append(Notice("matching", level, matched, matching))
-    assumed = lay_notes + tuple(cdoc.notes)
+    assumed = tuple(deck_notes(deck)) + tuple(cdoc.notes)
     if assumed:
         notices.append(Notice("assumed", "info", "Read with an assumption", items=assumed))
     if cdoc.sheet_notes:
@@ -583,7 +574,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         )
     if lay.today_note:
         notices.append(Notice("today", "info", "Data date", lay.today_note))
-    notices += _link_notices(st.onepager_compare_links, lay.link_notes)
+    notices += _link_notices(st.onepager_compare_links, deck)
     notices += _risk_notices(st, win)
     hud = [
         ("SLIPPED", str(t.slipped), "fail"),
@@ -593,7 +584,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         ("NEW", str(t.new), "info"),
         *_risk_hud(st, win),
     ]
-    return PageModel("compare", "slide", head, sub, prov, lay, notices, hud, win, title)
+    return PageModel("compare", "slide", head, sub, prov, lay, notices, hud, win, title, deck=deck)
 
 
 def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) -> PageModel:
@@ -980,13 +971,31 @@ def _waiting(model: PageModel) -> str:
     )
 
 
+def _page_json(lay: Layout | CompareLayout) -> dict[str, Any]:
+    if isinstance(lay, CompareLayout):
+        return compare_layout_json(lay)
+    return layout_json(lay)
+
+
 def _layout_blob(model: PageModel) -> dict[str, Any] | None:
     lay = model.layout
     if lay is None:
         return None
-    if isinstance(lay, CompareLayout):
-        return compare_layout_json(lay)
-    return layout_json(lay)
+    return _page_json(lay)
+
+
+def deck_blob(deck: Deck | None) -> dict[str, Any]:
+    """The state's three PAGES keys (LODESTAR 2.5, stage P; LEAD-RULINGS-A178 R-28): ``pages`` —
+    every page's layout JSON, page 1 included (the state's ``layout`` IS page 1); ``continued`` /
+    ``more`` — the deck's own lists. All three ``None`` for a deck of ONE slide and with no
+    slide: a list that fits one slide adds nothing to what the studio is handed."""
+    if deck is None or len(deck.pages) < 2:
+        return {"pages": None, "continued": None, "more": None}
+    return {
+        "pages": [_page_json(p) for p in deck.pages],
+        "continued": [list(c) for c in deck.continued],
+        "more": [list(m) for m in deck.more],
+    }
 
 
 def _panel(model: PageModel, said: Words = EXCEL_WORDS) -> str:
@@ -1819,7 +1828,7 @@ def _links_section(st: OnePagerSession, model: PageModel) -> str:
     base = PAGES[model.page][0]
     linkable = linkable_rows(st) if compare else linkable_items(st)
     links = st.onepager_compare_links if compare else st.onepager_links
-    drawn = {(d.pred, d.succ, d.kind) for d in (model.layout.links if model.layout else [])}
+    drawn = _drawn(model.deck)
     lanes = linkable_row_lanes(st) if compare else linkable_lanes(st)
     # where each item stands, in its document's words: a sheet row — a schedule's Unique ID
     places = linkable_row_places(st) if compare else linkable_places(st)
@@ -1928,9 +1937,9 @@ def _export_section(model: PageModel) -> str:
             left="printer",
             attrs=" data-ls-print data-ls-jsonly id=lsPrint",
         )
-        + "<div class=ls-fine>Every export carries the slide — its lists, dates, logic links and "
-        "risks — so dropping it on “Restore a slide” brings the slide back. Print makes a page "
-        "for paper; a PDF saved from the Print dialog cannot be restored.</div>"
+        + "<div class=ls-fine>Every export carries every slide — their lists, dates, logic links "
+        "and risks — so dropping it on “Restore a slide” brings the slides back. Print makes a "
+        "page for each slide; a PDF saved from the Print dialog cannot be restored.</div>"
     )
     return _sec("4 · Take it with you", body, tour="export")
 
@@ -2651,8 +2660,8 @@ TOUR: tuple[tuple[str, str, str], ...] = (
     (
         "export",
         "Take it to the review board",
-        "POWERPOINT hands back the same slide as native, editable shapes. EXCEL returns the parsed "
-        "list with every decision the page made.",
+        "POWERPOINT hands back every slide the page shows, as native, editable shapes. EXCEL "
+        "returns the parsed list with every decision the page made.",
     ),
     (
         "marking",
@@ -2698,8 +2707,9 @@ def studio_state(
     """Everything the studio's script paints one page from — the design handoff's ``/api/state``
     (``layout``, ``takeaway``, ``sub``, ``prov``, ``banner``, ``notices``, ``links``,
     ``linkable``, ``history``, ``canUndo``, ``canRedo``, ``marking``, ``dataDate``, ``window``,
-    ``title``) plus the HUD, the scrubber's range, and — with ``regions`` — the MAIN and RAIL
-    HTML the script swaps in. Reading it consumes the page's one-shot banner, as a page view
+    ``title``) plus the HUD, the scrubber's range, the deck's ``pages`` / ``continued`` / ``more``
+    (:func:`deck_blob`: null at one slide) and — with ``regions`` — the MAIN and RAIL HTML the
+    script swaps in. Reading it consumes the page's one-shot banner, as a page view
     always has."""
 
     model = page_model(st, page, today, made)
@@ -2707,7 +2717,7 @@ def studio_state(
     lay = model.layout
     linkable = linkable_rows(st) if compare else linkable_items(st)
     links = st.onepager_compare_links if compare else st.onepager_links
-    drawn = {(d.pred, d.succ, d.kind) for d in (lay.links if lay is not None else [])}
+    drawn = _drawn(model.deck)
     scrub = None
     if lay is not None:
         first, last, span, value = scrub_range(lay, today)
@@ -2765,6 +2775,8 @@ def studio_state(
             "risks": st.onepager_risks is not None,
         },
         "reveal": reveal,
+        # the deck's pages (R-28): LAST, all three null at one slide
+        **deck_blob(model.deck),
     }
     if regions:
         state["regions"] = {
@@ -2790,6 +2802,9 @@ def studio_page(
 
     state = studio_state(st, history, page, today, made)
     regions = state.pop("regions")
+    # the boot block carries no pages (the page's own weight bound, R-28): with two or more
+    # slides the script asks /api/state for them once, and takes nothing else from it
+    state.pop("pages")
     work = (
         f"<main class=ls-main id=lsMain aria-live=polite>{regions['main']}</main>"
         f'<aside class=ls-rail id=lsRail aria-label="Studio controls">{regions["rail"]}</aside>'

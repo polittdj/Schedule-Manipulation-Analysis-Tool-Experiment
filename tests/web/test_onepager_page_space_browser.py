@@ -45,6 +45,7 @@ import json
 import socket
 import threading
 import time
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -200,6 +201,47 @@ def _measure(page: Any, layout: dict[str, Any]) -> painters.Painted:
     return painters.dom_scene(layout, texts, painters.POLARIS_ROLES)
 
 
+def _pages(page: Any, compare: bool) -> dict[str, Any] | None:
+    """The page's ``#opPages`` / ``#opcPages`` blob — every slide of a deck of two or more
+    (LODESTAR 2.5, stage Pq) — or ``None`` (one slide)."""
+    found = page.evaluate(
+        "(id) => { const e = document.getElementById(id); return e ? JSON.parse(e.textContent)"
+        " : null; }",
+        "opcPages" if compare else "opPages",
+    )
+    return None if found is None else dict(found)
+
+
+def _union(pages: dict[str, Any]) -> Counter[tuple[str, str]]:
+    """Every drawn row of every page as ``(swimlane identity, name)``, a continued part's lane
+    read bare by the deck's own ``continued`` positions (a risk is not a row)."""
+    got: Counter[tuple[str, str]] = Counter()
+    for k, one in enumerate(pages["pages"]):
+        for item in one["items"]:
+            if item.get("kind") == "risk":
+                continue
+            name = one["lanes"][item["lane"]]["name"]
+            if item["lane"] in pages["continued"][k] and name.endswith(op.CONTINUED):
+                name = name[: -len(op.CONTINUED)]
+            got[(oracle._fold(name), item["name"])] += 1
+    return got
+
+
+def _page_one(full: oracle.Expect, layout: dict[str, Any]) -> oracle.Expect:
+    """Page 1's Expect: one ``(swimlane, name)`` per row it DRAWS, spelled as the case spells
+    it (page 1 continues no swimlane); whether every row is drawn is the union's to judge."""
+    spelled: dict[tuple[str, str], str] = {}
+    for lane, name in full.items:
+        spelled.setdefault((oracle._fold(lane), name), lane)
+    names = [str(ln["name"]) for ln in layout["lanes"]]
+    items = tuple(
+        (spelled[(oracle._fold(names[it["lane"]]), it["name"])], it["name"])
+        for it in layout["items"]
+        if it.get("kind") != "risk"
+    )
+    return replace(full, lanes=tuple(dict.fromkeys(lane for lane, _n in items)), items=items)
+
+
 def _report(painted: painters.Painted, expect: oracle.Expect | None = None) -> list[str]:
     return [*painted.problems, *(str(f) for f in painters.judged(painted, expect))]
 
@@ -223,10 +265,24 @@ def test_the_page_as_painted_keeps_the_slide(
         " title: (document.querySelector('svg.op-svg .ch-dd title') || {}).textContent || '',"
         " caption: (document.querySelector('svg.op-svg .op-today') || {}).textContent || ''})"
     )
+    pages = _pages(page, kind == "compare")
     page.close()
     assert errors == []
     expect = replace(pop.expect(case, pop.session(case)), title=str(layout["title"]))
-    assert len(layout["items"]) >= len(case.rows) and not layout["left_off"], case.ident
+    # the text stops shrinking at a 5.0-pt label: a list that needs more is drawn on more slides
+    assert layout["label_pt"] >= 5.0, (case.ident, layout["label_pt"])
+    if pages is None:
+        assert len(layout["items"]) >= len(case.rows) and not layout["left_off"], case.ident
+    else:
+        # RE-PINNED BY NAME (LODESTAR 2.5, stage Pq — A178's R-34; the dense pair): nothing is
+        # left off for space (ruling 23) and no text is set under 5.0 pt (ruling 28: H drew this
+        # pair on ONE slide at 4.1 pt). The page paints page 1 of the deck — judged against
+        # page 1 — and its pages blob holds every row of the case, each once.
+        assert layout == pages["pages"][0] and not layout["left_off"], case.ident
+        want = Counter((oracle._fold(lane), name) for lane, name in expect.items)
+        got = _union(pages)
+        assert got == want and max(got.values()) == 1, case.ident
+        expect = _page_one(expect, layout)
     assert len(painted.placed) == len(oracle.text_boxes(layout)) >= 20
     assert painted.problems == []
     assert _report(painted, expect) == []
@@ -744,8 +800,11 @@ def test_every_text_inside_a_bar_is_set_in_its_bars_contrast_ink(
 @pytest.mark.parametrize(
     ("theme", "subject", "ink", "lane"),
     [
-        # 2.2's ink in daylight — the slide's white ground — on the amber lane 5 (3.25:1)
-        ("daylight", "dense", "var(--panel)", 5),
+        # RE-PINNED BY NAME (LODESTAR 2.5, stage Pq — A178's R-34; was ``daylight-dense-var(--panel)
+        # -5``: 2.2's white ink on the amber lane 5, which the dense pair now draws on SLIDE 2,
+        # where the page cannot go until G5's pager): the dark label ink inside a bar in daylight,
+        # on lane 4, which slide 1 draws (2.38:1)
+        ("daylight", "dense", "var(--ink)", 4),
         # the light label ink inside a bar in console
         ("console", "operator", "var(--ink)", 2),
     ],

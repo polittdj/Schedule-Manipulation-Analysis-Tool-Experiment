@@ -54,6 +54,8 @@ from typing import Any
 import pytest
 from lodestar_probe import multipart, request
 
+from reports import deck_oracle
+from reports import deck_population as dp
 from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
@@ -188,28 +190,81 @@ def _report(painted: painters.Painted, expect: oracle.Expect | None = None) -> l
 # ── three pairs through the app ───────────────────────────────────────────────────────────────
 
 
+def _studio_pages(page: Any, layout: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every page the studio holds (LODESTAR 2.5, stage Pb): a deck's ``pages`` — taken by the
+    page's one ``/api/state`` call after its boot — else the one slide."""
+    page.wait_for_function(
+        "() => { const S = LSStudio.state(); return !!S.pages || (S.continued || []).length < 2; }"
+    )
+    return list(page.evaluate("() => LSStudio.state().pages") or [layout])
+
+
+def _page_expects(case: pop.Case, pages: list[dict[str, Any]], state: dict[str, Any]) -> list[Any]:
+    """Each page's own Expect, as the deck oracle builds it (d.1: a continued swimlane as the page
+    names it, only the rows drawn on that page) — a deck's; a single slide keeps ``_expect``."""
+    if len(pages) == 1:
+        return [_expect(case, pages[0])]
+    dc = dp.DeckCase(case.ident, case.kind, "population", case=case)
+    st = dp.session(dc)
+    expect = dp.deck_expect(dc, st, dp.old_layout(dc))
+    d = deck_oracle._Deck(
+        {
+            "pages": pages,
+            "size": [0.0, 0.0],
+            "continued": state["continued"],
+            "more": state["more"],
+        },
+        expect,
+    )
+    return [
+        replace(deck_oracle._page_expect(d, k), title=str(lay["title"]))
+        for k, lay in enumerate(pages)
+    ]
+
+
 @pytest.mark.parametrize("pair", list(PAIRS))
 @pytest.mark.parametrize("kind", ["compare", "timeline"])
 def test_the_slide_as_painted_keeps_the_page(browser: Any, kind: str, pair: str) -> None:
+    """Re-pinned by stage Pb (G4, LEAD-RULINGS-A178 R-34) for the DENSE pair, which no longer fits
+    one slide: "nothing is left off for space (ruling 23)" — EVERY page of the deck is painted
+    through the studio's pager and judged against its own ``pages[k]``, and the union of the
+    pages' items is the case's rows, each once. A pair that fits one slide is judged as before."""
     case = _case(kind, pair)
+    seen = []
     with _served(browser, case.today) as (srv, page):
         layout = _open(srv, page, case)
-        painted = _measure(page, layout)
-        today = page.evaluate(painters.SVG_TODAY, f"{SVG} .lss-dd line")
-    # the slide the test thinks it is looking at: every row of the list, drawn
-    assert len(layout["items"]) >= len(case.rows) and not layout["left_off"], case.ident
-    assert len(painted.placed) == len(oracle.text_boxes(layout)) >= 20
-    # the painted strings, baselines and sizes ARE the model's ...
-    assert painted.problems == []
-    assert painters.unplaced(painted, layout) == []
-    # ... the measured slide keeps the page ...
-    assert _report(painted, _expect(case, layout)) == []
-    # ... no text needed the backstop ...
-    assert painted.squeezed == []
-    # ... and the red line is drawn between the layout's gaps, at its own x
-    assert layout["today_x"] is not None and layout["today_gaps"], case.ident
-    assert painters.spans_problems([(a, b) for a, b, _x in today], layout) == []
-    assert {round(x, 3) for _a, _b, x in today} == {round(layout["today_x"], 3)}
+        pages = _studio_pages(page, layout)
+        state = dict(page.evaluate("() => LSStudio.state()"))
+        for k, lay in enumerate(pages):
+            if k:
+                page.click("#lsPageNext")
+                page.wait_for_function(
+                    "(t) => document.getElementById('lsPageOf').textContent === t",
+                    arg=f"Slide {k + 1} of {len(pages)}",
+                )
+                page.evaluate("() => new Promise(r => requestAnimationFrame(() => r(true)))")
+            seen.append(
+                (lay, _measure(page, lay), page.evaluate(painters.SVG_TODAY, f"{SVG} .lss-dd line"))
+            )
+    assert layout == pages[0], case.ident
+    # the slides the test thinks it is looking at: every row of the list, drawn ONCE over them
+    drawn = Counter(p["name"] for lay in pages for p in lay["items"] if p["kind"] == "item")
+    assert drawn == Counter(name for _lane, name in _expect(case, layout).items), case.ident
+    assert not any(lay["left_off"] for lay in pages), case.ident
+    for lay, painted, today in seen:
+        expect = _page_expects(case, pages, state)[pages.index(lay)]
+        assert len(painted.placed) == len(oracle.text_boxes(lay)) >= 20
+        # the painted strings, baselines and sizes ARE the model's ...
+        assert painted.problems == []
+        assert painters.unplaced(painted, lay) == []
+        # ... the measured slide keeps the page ...
+        assert _report(painted, expect) == []
+        # ... no text needed the backstop ...
+        assert painted.squeezed == []
+        # ... and the red line is drawn between the layout's gaps, at its own x
+        assert lay["today_x"] is not None and lay["today_gaps"], case.ident
+        assert painters.spans_problems([(a, b) for a, b, _x in today], lay) == []
+        assert {round(x, 3) for _a, _b, x in today} == {round(lay["today_x"], 3)}
 
 
 def test_the_three_pairs_are_what_their_names_say() -> None:

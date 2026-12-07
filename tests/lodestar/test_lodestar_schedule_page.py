@@ -1648,17 +1648,30 @@ EXCEL_CROWDED_SUBTITLE = (
 )
 
 
+def _needs(text: str, whose: str) -> list[str]:
+    """The deck's sentence (LODESTAR 2.5): "This <whose> needs K slides …", each wording once."""
+    return sorted({text_of(m.group(0)) for m in re.finditer(rf"This {whose} needs [^<\"]*", text)})
+
+
 def test_a_crowded_schedule_says_one_swimlane_and_an_excel_list_keeps_its_words() -> None:
-    """State ``t-crowded`` (ONE swimlane): the page's size sentence and the exported slide's
-    subtitle say "1 swimlane", never "1 swimlanes" — and an Excel list of one swimlane, crowded
-    the same, still says exactly what it says today (the control, pinned: an Excel list's world
-    does not move). Red before F2: "… in 115 rows across 1 swimlanes." (Z's ZF-02)."""
+    """State ``t-crowded`` (ONE swimlane): the exported slides' subtitles and the page's say
+    "1 swimlane", never "1 swimlanes" — and an Excel list of one swimlane, crowded the same, keeps
+    its 2.4.0 counts (the control: an Excel list's world does not move). Red before F2: "… in 115
+    rows across 1 swimlanes." (Z's ZF-02). The PAGE's half re-pinned by stage Pb (G4: nothing is
+    left off the studio's slide, ruling 23): the page says the deck's sentence ONCE — in a
+    schedule's words for the schedule, a list's for the list — and no size sentence at all."""
     s = built("t-crowded")
     page = s.page("timeline").text
-    said = _sizes(page, "schedule")
-    assert len(said) == 1, said
-    assert re.search(r"\bin \d+ rows? across 1 swimlane\. ", said[0]), said
-    assert "1 swimlanes" not in said[0], said
+    assert _sizes(page, "schedule") == []
+    k = sum(
+        1
+        for n in zipfile.ZipFile(BytesIO(s.export("pptx", "timeline"))).namelist()
+        if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)
+    )
+    assert k >= 2 and _needs(page, "schedule") == [
+        f"This schedule needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+        "every flagged task is drawn once."
+    ], (k, _needs(page, "schedule"))
     # the slide's subtitle, as the deck draws it and as the page hands it to the slide (the
     # page's takeaway headline is NOT judged here: ZF-09, the lead's stage E)
     for where, text in (("deck", _slide_words(s.export("pptx", "timeline"))), ("page", page)):
@@ -1669,7 +1682,9 @@ def test_a_crowded_schedule_says_one_swimlane_and_an_excel_list_keeps_its_words(
     x = Server.start()
     try:
         x.drop("crowd.xlsx", _CROWDED_LIST)
-        assert _sizes(x.page("timeline").text, "list") == [EXCEL_CROWDED_SIZE]
+        listed = x.page("timeline").text
+        # H's page said EXCEL_CROWDED_SIZE; the page leaves no row off now (stage Pb)
+        assert _sizes(listed, "list") == [] and EXCEL_CROWDED_SIZE not in html.unescape(listed)
         # the EXPORT (LODESTAR 2.5, stage Px): nothing is left off for space — the 400 rows are
         # drawn on K slides, each subtitle the list's 2.4.0 counts, then " · slide k of K"
         deck = x.export("pptx", "timeline")
@@ -1678,6 +1693,12 @@ def test_a_crowded_schedule_says_one_swimlane_and_an_excel_list_keeps_its_words(
         drawn, counts = _slide_words(deck), EXCEL_CROWDED_SUBTITLE.split(" · 285 rows left")[0]
         assert k >= 2 and "left off" not in drawn and EXCEL_CROWDED_SUBTITLE not in drawn, k
         assert all(f"{counts} · slide {n} of {k}" in drawn for n in range(1, k + 1)), k
+        # the PAGE (stage Pb): the list's own words, the same K, and its subtitle's 2.4.0 counts
+        assert _needs(listed, "list") == [
+            f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+            "every row of the list is drawn once."
+        ], (k, _needs(listed, "list"))
+        assert f"{counts} · slide 1 of {k}" in html.unescape(listed)
     finally:
         x.close()
 
