@@ -1,4 +1,13 @@
+> **Next-session card (ADR-0564), for the next session on `main`:** model **Opus 5.5** · effort **high** ·
+> Ultracode **on** for a build stage, **off** for a single fix.
+> Why: Opus at high effort is the routed default for the lead and builders and spares Fable's weekly limit
+> for the numbers / LAW 1 second verifier; Ultracode's agents pay for themselves only across a stage's units.
+
 # Kickoff prompt — next session (handed over 2026-09-30, after AUDIT-2026-09-23 session 8 — WP-CPM round 4: the scheduling options a file declares are never read; 5 classes confirmed, WP-CPM CLOSED on the evidence, the next lane is MET, ADR-0542)
+
+**Which document wins (ADR-0564).** On `main`, `docs/STATE/HANDOFF.md`'s STATUS section (auto-injected at
+session start) is the live truth; this file is a pointer to it and never wins over it. A build branch's own
+lead prompt governs only that branch's build.
 
 ## ⚠ FIRST, BEFORE ANYTHING: verify this prompt is about THIS repository
 
@@ -806,7 +815,8 @@ them with a mutant.
 
 ## Steward posture
 
-Draft PRs the OPERATOR merges — never mark ready, never merge, never approve. ELEVEN checks when `installer/**`
+Draft PRs the LODESTAR lead session squash-merges once each PR's gates hold (ADR-0564); any other session never marks
+ready, never merges, never approves. ELEVEN checks when `installer/**`
 changes, NINE otherwise (CI's nine jobs — `check` among them — and installer-smoke's `linux` + `windows`, read off
 `main`'s runs #2082 and #869). `main`'s own run for a squash is read from its JOBS, **to conclusion**.
 `pull_request_read get_status` returns pending / 0 on a fully green PR — use `get_check_runs`. After a squash-merge
@@ -817,6 +827,6 @@ true.) An audit session opens or updates exactly one campaign draft PR and
 runs the charter §3 pre-push checks (the fast guard set and the allowlist gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
-Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0563. Version
+Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
+`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0564. Version
 1.0.313. Schema 2.17.0.

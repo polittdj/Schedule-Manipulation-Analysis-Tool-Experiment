@@ -21284,3 +21284,27 @@ commit, not a rebase. The resolution:
 - **Gate on the final tree:** `ruff check .` 0 (ruff 0.16.10, the version CI resolves) · `ruff format --check .` 0 (1479 files) · `python -m mypy src/` 0 (190 source files, mypy 2.4.1) · `bandit -q -r src` exit 0 · `node --check` 69 files, 0 failed · `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/test_dependency_bounds.py`, `tests/guards/test_egress.py`, `tests/installer/` and the kickoff pin `test_a0923_doc_014`: 121 passed · `build_lodestar.py --check` current; the full suite is CI's.
 - **Corrected after an independent review (the merge coordinator's session, A173; this commit, written 19:21Z — documents and one comment, no code):** the handoff said the operator squash-merged #747 and #746 — the merge coordinator (session A172) did, at the operator's standing request, as both squash messages say; the ADR said the suites were recorded "in two environments" where the second's figure reached the pull request's description only; the ADR and the lessons entry quoted the 2026-12-02 handoff as "bound `fastapi<0.142` first" where it wrote "bound fastapi first"; `constraints/known-good.txt` still said bounding fastapi bounds starlette (ADR-0563's own decision 3 measured that false). Added, measured after the first push on `e7fa023d`: the whole suite in a fresh `.[dev]` venv ("2 failed, 8344 passed, 523 skipped, 106 xfailed" — both failures the container's `pdfdetach` stand-in, red on `main` the same way), fresh installs of the embedded wheel on Python 3.11-3.14 (no `opentelemetry*`, pages 200), and that an install over an existing v1.0.312 environment keeps the `opentelemetry-api` already there. The review's verdict: MERGE-WITH-NOTES; its other notes — the one test probes only 0.142.0 and nothing reads the wheel's `Requires-Dist` or the resolved closure — are the closure guard's, its own pull request.
 - **That correction was itself reviewed, and three of its clauses fell (a second independent review; corrected in the commit after it):** "CI installs real poppler" — no CI workflow installs poppler's tools (`poppler-utils`), and the two `pdfdetach` tests skip where the tool is not on PATH; "the skips are playwright-gated" — 514 of the 523 are; "never measured" — the development environment's figure is in the pull request's description. Five statements it had left stale were brought up to date with it: `main`'s CI #2136 (concluded failure, 18:30:38Z), "two comments" and "no constraints change" (three; one comment in `known-good.txt`), Python 3.12 / 3.14 "UNVERIFIED" (installed by the first review), a quotation mark around a word the 2026-12-02 handoff did not write, and #748's version (its new head `e3e940f5` declares 1.0.313 too); and, from that review's second pass, three more — the pull request is no longer a draft, the handoff's own "NOT measured on this head", and "only the `linux` end-to-end leg's `curl` saw this" (of installer-smoke's legs).
+
+## 2026-12-08 — ADR-0564: the build process is routed, capped and measured; the rule documents agree again
+
+- **Branch** `claude/modest-davinci-vttuyi` from `main` @ `c04193ae` (#754's squash), its own pull request (a process
+  change goes in its own pull request from `main`). Authorised by the operator in session A178 (~15:30Z, the eleven
+  audit items "1Y … 11Y"); evidence: the rules audit of 2026-12-08 on PR #738's branch. Built by a helper agent in the
+  lead's worktree; the lead commits. Nothing under `src/` changed; version stays 1.0.313.
+- **Text:** CLAUDE.md (model routing and the verify loop under the Model & audit protocol; the gate's timing; QC-2's
+  logs-over-256-KB sentence; who merges; the long-running build PR's merge-commits-only rule; lesson timing against the
+  stop hook; the qc-checker never beside a frozen-tree measurement) · qc-checker `ruff check .` · session-close and
+  steward check counts (11 on an installer PR, 9 otherwise — counted from the two workflow files by hand and by the
+  test's own reader) · full-gate's CI model and gate timing · steward's who-merges · `.claude/agents/README.md` ·
+  `tests/README.md` (ADR-0152) · NEXT-SESSION-PROMPT's card and precedence note · `.claude/settings.json` (the lead's,
+  decisions 4 and 5).
+- **Tests:** the strict xfails of A0923-TST-002 / -004 / -005 removed — each RED (`--runxfail`) on `c04193ae` and RED on
+  the old text in a scratch copy carrying the new test file, GREEN on the new text; mutants red by name (qc-checker
+  `ruff check src/`, session-close "ten", a dropped `windows`, full-gate `ruff>=0.16`). New guard
+  `tests/guards/test_no_merge_leftovers.py`: GREEN here; RED on an injected `.orig` and `.rej`, on an empty population,
+  and on two rule mutants (`.rej` dropped; substring match).
+- **What fell (QC-3):** the first full-gate ruff wording ("to the newest 0.16.x") silently switched off TST-005's ruff
+  check, whose pattern reads "to the latest" — the mutant stayed green; reworded, and the mutant then went red.
+  TST-005 now pins only the ruff bound (its other three statements were rewritten or removed); its docstring says so.
+- **Deferred:** the `node --check` lines and A0923-TST-001 (#752) · the month archive of the logs (after #748, #750–#753)
+  · conflict 15's guard (after #752) · item 10 (after LODESTAR 2.5).
