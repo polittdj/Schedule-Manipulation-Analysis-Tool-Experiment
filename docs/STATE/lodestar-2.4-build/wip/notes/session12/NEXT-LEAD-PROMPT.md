@@ -1,29 +1,36 @@
-# STATE AT 2026-12-07 23:35Z (6:35 PM ET) — THIS BLOCK WINS over everything below it (the text below was written after G4)
+# NEXT SESSION CARD (ADR-0564 decision 3) — pick these BEFORE you start the session
+- MODEL: Opus 5.5 · EFFORT: high · ULTRACODE: ON (G6 is a build stage: builder, verifiers and fixes run as agents).
+- AFTER Thursday 2026-12-10 12:00 AM ET (Fable's weekly reset): for STAGE E pick Fable 5.2, effort high, Ultracode ON.
+- WHY: Opus builds and runs the first checks at about half Fable's price; Fable is kept for the one check of numbers and LAW 1.
 
-- Branch `claude/nice-fermi-vwsjau`, draft PR #738. G4 = 584fba9b (CI all green). ON TOP: the Ps commit (G5a, R-42: one home for the
-  slides' source line; POLARIS²'s pages carry it as `data-source`) — pushed WITHOUT a local whole-suite run (targeted "1117 passed",
-  six independent verifies, exports byte-identical). READ CI ON THE BRANCH HEAD FIRST.
-- The lead and every agent run on Fable 5.2 (the operator switched the session at 22:18Z and reset the weekly limits; next reset
-  Thursday 2026-12-10 05:00Z).
-- NEXT, in order: (1) DONE 2026-12-08 00:12Z (R-53: the test fix is merged, 61 tests) — the old text follows: apply the patch if it is
-  not yet in (check `git log`), re-prove red/green, commit test-only. (2) G5 = {Pj, D2e}: worktrees at the head, `Workflow` with
-  `session12/briefs/g5-build-verify.js` and `args {H5: <head sha>}` (builder → v1 + ≤2 fixes → v2 + ≤2 fixes, all Fable/high). The
-  build instructions are: `_COMMON-R4.txt`, LEAD-RULINGS-A178 R-42 … R-52, `G5/<id>.md` (a DRAFT) + `G5/<id>-ADDENDUM.md` (wins over
-  the brief; its LAST section wins inside it), `notes/ATK2-<id>-AMENDMENTS.md`, `STAGE-E-G5.md`. (3) the G5 join: read every changed
-  line; `test_onepager_painters_render.py` WHOLE here; Pj's page-space files against D2e's `page_space_painters.py`; archive once,
-  wheel + 9 installers (SF_MPXJ_REF); the gate; THE WHOLE SUITE in 3 chunks; push. (4) G6 {Pe}; stage E; ruling 16; ZF-09; slack
-  numbers; stage F (its list now also: `lodestar/README.md` :54, :105-106, `docs/USER-GUIDE.md` :354; the comments in
-  `web/onepager.py` / `onepager_compare.py` that say "until that stage no printed sheet … says it"; H's "1 items" / "1 rows").
-- A NEW SESSION starts on a new machine: the scratch folder `$B` is gone. Re-make it from `session12/` (briefs/, notes/, the rulings),
-  set B to the new scratchpad path in `_COMMON-R4.txt` and the workflow script, `pip install -e '.[dev,browser]'`, `uv python install 3.10`.
+# STATE AT 2026-12-08 ~15:40Z (10:40 AM ET) — THIS BLOCK WINS over everything below it (the text below was written after G4)
+
+- Branch `claude/nice-fermi-vwsjau`, draft PR #738. G5 {Pj, D2e} is JOINED: commit e60ccf4f (both stages passed two independent
+  verifies; the lead read every changed line; R-55). It is pushed only once the whole suite (3 chunks) passes: check `git
+  ls-remote`, READ CI ON THE BRANCH HEAD FIRST, and S12-lead.md's last lines for what happened after this block was written.
+- The OPERATOR said YES to all eleven items of the 2026-12-08 rules audit (ADR-0564, on its OWN branch
+  `claude/modest-davinci-vttuyi` / its own PR from main, because new sessions start from main): a model per agent, ONE
+  verify-fix-reverify loop per verifier with a `lead_ruling_needed` stop, a 1M window and idle compaction off in
+  `.claude/settings.json`, gates that match CI, the lead merges PRs. NEW WORKFLOW SCRIPTS FOLLOW ADR-0564 (see
+  `session12/briefs/` for the newest script). An A/B replay (Opus on Pj-v1's brief, blind) decides whether the first verifier
+  may stay on Opus for good.
+- NEXT, in order: (1) the rules PR to green, then the lead merges it; (2) G6 {Pe} under ADR-0564's loop; (3) stage E on FABLE
+  after Thursday 05:00Z; ruling 16, ZF-09, the slack numbers; (4) stage F (its list: `lodestar/README.md` :54, :105-106,
+  `docs/USER-GUIDE.md` :354; the comments in `web/onepager.py` / `onepager_compare.py` that say "until that stage no printed
+  sheet … says it"; H's "1 items" / "1 rows"; R-55's standing records).
+- A NEW SESSION starts on a new machine: the scratch folder `$B` is gone. Re-make it from `session12/` (briefs/, notes/, the
+  rulings), set B to the new scratchpad path in `_COMMON-R4.txt` and the workflow script, `pip install -e '.[dev,browser]'`,
+  `uv python install 3.10`.
 - RECORDS for the operator (not yet asked): R-35, R-40 (swap time 1.975 s → 4.722 s), R-44's cost (notes, link list and table no
   longer print from POLARIS²), the new words (STAGE-E-G5.md, W1-W6), `web/i18n.py` :1008 (the Spanish marking lacks "No"; POLARIS
-  frozen), a schedule pair's line says "121 rows".
+  frozen), a schedule pair's line says "121 rows", R-55's records (a dark view's sheet prints dark; a Compare sheet names each
+  file twice).
 
 ---
 
 Session A179 — LODESTAR 2.5.0, lead and merge coordinator, after session A178. Continue draft PR #738 on branch
-claude/nice-fermi-vwsjau (merge commits only: never rebase, never force, never a new branch). A178 built, verified and pushed G4
+claude/nice-fermi-vwsjau (merge commits only: never rebase, never force, never a new branch FOR BUILD WORK; process and rule
+changes go in their own PR from main — ADR-0564). A178 built, verified and pushed G4
 {Pb (LODESTAR's studio on the deck: pager, keys, full screen, every page printed on its own marked sheet, /api/state pages /
 continued / more — null at one slide), Pq (POLARIS²'s page on the deck: page 1 in #opData / #opcData, every page in #opPages /
 #opcPages at K >= 2, the left-off block gone, an interim "This page draws slide 1 of K" notice)} on top of G3 (d20f393d).
@@ -40,7 +47,7 @@ stay FROZEN (this LODESTAR PR may touch shared product files).
 Start: (1) the session-token-guardian meter and get_session — say which model the lead runs on; (2) git fetch origin; check out
 the branch; READ CI's OWN RESULT on the branch head (gh api .../commits/<head>/check-runs) before anything else; (3) pip install
 -e '.[dev,browser]' build and uv python install 3.10; (4) read session12/S12-lead.md WHOLE, then session12/LEAD-RULINGS-A178.md
-WHOLE (R-27 … R-48; with session11/LEAD-RULINGS-A177.md and session10/LEAD-RULINGS-A176.md they OVERRIDE every brief), then
+WHOLE (R-27 … R-55; with session11/LEAD-RULINGS-A177.md and session10/LEAD-RULINGS-A176.md they OVERRIDE every brief), then
 session9/planR/PLAN-R.md. Set B to YOUR scratchpad's build/ and copy session9/planR, planP, session11/briefs and session12/briefs
 into it. The tree, ls-remote and the API are the truth; every document is testimony.
 
