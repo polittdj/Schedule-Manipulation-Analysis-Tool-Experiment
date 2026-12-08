@@ -177,3 +177,11 @@ PsX2-v-r2's four survivors (N1, N6b: a second `return` past 1000 items; N2, N3b:
 each is a departure written to be a no-op on every tested input; the only hold that ends that class pins the WHOLE body of six
 functions, at the price of a re-pin at every edit of them (Pj and Pq edit both page bodies). The cost passes the value: RECORDED for
 stage E, not built. PRODUCT: clean in all seven independent verifies of Ps.
+## R-54 (2026-12-08 ~10:00Z; the lead on Opus 5.5) — THE FABLE WEEKLY LIMIT WAS SPENT at about 07:20Z (Pj-v2 and D2e-v2 failed at
+their first call: "You've hit your Fable limit · resets Dec 10, 5am (UTC)"). The operator switched the session to Opus 5.5 and wrote
+"Continue using Opus 5.5 Ultracode". So: the lead and every agent run on Opus 5.5 until the reset; the rule "every NUMBERS / LAW 1
+line waits for a Fable check" STANDS — stage E runs on Fable after 2026-12-10 05:00Z. G5's state: D2e's first verify ended PASS
+(D2e-v1-r2, after two fix rounds); Pj's ended FIX-NEEDED with its two fix rounds spent (Pj-v1-r2: 0 PRODUCT, 4 TEETH, 1 TEXT — saved
+verbatim in `notes/Pj-v1-r2-DEFECTS.md`). RULED: one more fixer for Pj (Pj-fix-v1-r3) and one more verify (Pj-v1-r3), then the second
+independent verify of BOTH stages with up to two fix rounds each — `planR/briefs/g5-finish-opus.js` (the G5 script's own functions;
+model `opus`).

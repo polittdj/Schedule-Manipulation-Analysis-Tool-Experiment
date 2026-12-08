@@ -435,6 +435,28 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-08 — Measure the process like the product: where the tokens went, which round found what, and what the meter mistook for a wall (rules audit, session A178)
+
+* **Helpers are the bill; the rounds after the first are most of it.** This session's 70 helper agents were about 96 % of
+  the spend (list-price $). By role: verify about 38 %, fix 25 %, plan attack 18 %, build 18 %. In sessions 10-12, every
+  wrong-output defect came from a FIRST-round verify (Pj-v1, Pa-v1) or from the first pass of the one independent second
+  verifier (D2a-v2-A: a ZeroDivisionError the lead's own line-by-line read had missed). No re-verify round found one,
+  with n of about 4-5. Stage Ps ran about nine verify rounds for 102 product lines and found no product defect. But
+  re-verify rounds did find LAW-1 test gaps outside the fix diff (Ps-v1-r1). So a cap on rounds must still re-run the
+  LAW and numbers guards. See `wip/notes/session12/RULES-AUDIT-2026-12-08.md`.
+* **The 5-minute prompt cache expires inside an agent's long test run.** 37 full cache re-writes in agents came after
+  more than 300 s of silence (median 405 s), about 14 % of agent $. A blocking `pytest` or browser run over about
+  4.5 minutes pays for the whole context again. Run it in the background and check it within 4 minutes.
+* **Idle compaction is not a wall.** "Compacted using a summary written while you were away" fired twice, at about 450k
+  tokens and after about 1 hour idle, the second time after `/autocompact 1m`. The token guardian recorded the first one
+  as a MEASURED wall (451,722) and called a false TRIP; the real threshold was 901,600. A compaction event says when it
+  fired, not where the limit is: read `get_session`.
+* **The attack on the audit was worth it.** The Opus critic refuted three premises of the lead's own draft: that CI was
+  red only because of stale installers, that docs commits were the ritual (they were working notes), and that
+  routing saves tokens (it saves $ and Fable-meter use, not raw tokens). It also found a stray
+  `tests/web/test_onepager_source.py.orig` that the lead had committed and that nine verify rounds never saw.
+  **Rule:** a verifier reads the diff it was given. A `git ls-files` census of the commit is a separate check.
+
 ### 2026-12-07 (b) — A split's counts must sum to the whole; stop a workflow only between read-only steps; a ruling that says two strings are equal is a premise, not a fact (LODESTAR 2.5, G4)
 
 * **`--ignore-glob='tests/test_*.py'` dropped a directory.** The whole suite was split in two chunks (`tests/web tests/lodestar
