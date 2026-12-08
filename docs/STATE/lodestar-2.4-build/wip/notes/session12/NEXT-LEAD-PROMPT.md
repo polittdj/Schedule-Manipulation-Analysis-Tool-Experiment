@@ -5,7 +5,7 @@
   six independent verifies, exports byte-identical). READ CI ON THE BRANCH HEAD FIRST.
 - The lead and every agent run on Fable 5.2 (the operator switched the session at 22:18Z and reset the weekly limits; next reset
   Thursday 2026-12-10 05:00Z).
-- NEXT, in order: (1) Ps's last TEETH defect — apply `session12/scratch-PsX2-fix.patch` to `tests/web/test_onepager_source.py` if it is
+- NEXT, in order: (1) DONE 2026-12-08 00:12Z (R-53: the test fix is merged, 61 tests) — the old text follows: apply the patch if it is
   not yet in (check `git log`), re-prove red/green, commit test-only. (2) G5 = {Pj, D2e}: worktrees at the head, `Workflow` with
   `session12/briefs/g5-build-verify.js` and `args {H5: <head sha>}` (builder → v1 + ≤2 fixes → v2 + ≤2 fixes, all Fable/high). The
   build instructions are: `_COMMON-R4.txt`, LEAD-RULINGS-A178 R-42 … R-52, `G5/<id>.md` (a DRAFT) + `G5/<id>-ADDENDUM.md` (wins over

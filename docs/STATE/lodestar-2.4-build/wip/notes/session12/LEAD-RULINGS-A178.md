@@ -170,3 +170,10 @@ what the sheet line counts (the document's "110 items" on slides of 58 and 52). 
 holds neither leg). 9 (RECORD, outside G5, POLARIS frozen): `web/i18n.py` :1008 the Spanish marking lacks "No" (line 88 has it right).
 ALSO: the attack's amendment strings, verbatim, in `notes/ATK2-Pj-AMENDMENTS.md` (18) and `notes/ATK2-D2e-AMENDMENTS.md` (11) are
 ACCEPTED wherever they do not contradict R-49 / R-50; `notes/G5-CRITIC2-AMENDMENTS.md` (9) as ruled here.
+## R-53 (Ps's tests: WHERE THE BOUNDARY SITS; 2026-12-08 00:10Z) — PsX2's block is MERGED into `tests/web/test_onepager_source.py` (61
+tests) and the chain of fixes ENDS here. Held: the IDENTITY of the shared function at each of the six sites, each site's own return,
+a deck under a window, no window, ONE item, a thousand items and whole file names, one direct call per site. NOT held, by ruling:
+PsX2-v-r2's four survivors (N1, N6b: a second `return` past 1000 items; N2, N3b: a store through an attribute round the typed call) —
+each is a departure written to be a no-op on every tested input; the only hold that ends that class pins the WHOLE body of six
+functions, at the price of a re-pin at every edit of them (Pj and Pq edit both page bodies). The cost passes the value: RECORDED for
+stage E, not built. PRODUCT: clean in all seven independent verifies of Ps.
