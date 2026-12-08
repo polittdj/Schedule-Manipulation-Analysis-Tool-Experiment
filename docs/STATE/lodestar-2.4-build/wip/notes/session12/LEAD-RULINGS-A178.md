@@ -250,3 +250,14 @@ the attacker's 17 amendments (`notes/ATK-Pe-AMENDMENTS.md`). ALL 17 AMENDMENTS A
    real-file look (4) stays.
 MODELS (ADR-0564): builder Opus high; first verifier the strongest available (Opus until Fable resets 2026-12-10 05:00Z); second
 verifier Fable high (a LAW 1 stage) — Opus in its place while Fable is spent; ONE loop each; `lead_ruling_needed` stops the chain.
+## R-59 (2026-12-08 ~19:10Z; the lead on Opus 5.5) — CI's browser job on 10bf48f9: 2 failed / 1298 passed. R-57's product fix HOLDS on
+CI (the translator print test, red at dd0fc94c, is green). The 2 reds are the name-cap ids [compare-full-width-k1 / k3]: `_held_alike`
+finds text 1 (the title, a 930-unit cell) held on one side and not the other with the sheet's own length 869.1 — 6.5 % inside its cell,
+far beyond the 0.5 % hair. On CI (Chrome 159 + the runner's fonts; not reproducible here: Chrome 159 cannot be downloaded) the screen
+and the off-screen sheet pick DIFFERENT fallback faces for the full-width glyphs, so one draws the title wider than its cell and the
+other narrower. Nothing is cut: `_on_paper` (every text of the sheet's slide ends inside it) passed on CI. RULED (test only): the
+sheet's painter is judged against ITS OWN rendering, not the screen's — on every sheet, a text is held exactly when its own length
+exceeds its cell (beyond the hair), a held text is held to its cell, and every text has a length > 0 (a sheet not laid out measures
+0). That keeps fix-v1-r3 D3's property (the sheet is laid out and its painter measured) and catches both mutants (M1 "the sheet holds
+every text": a held text inside its cell; M2 "the sheet holds nothing": an unheld text past its cell or length 0). The screen-vs-sheet
+comparison is dropped; UNVERIFIED whether a real printer's machine picks different faces for screen and print.

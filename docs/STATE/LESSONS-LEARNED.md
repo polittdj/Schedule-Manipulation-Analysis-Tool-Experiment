@@ -435,6 +435,23 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-08 (d) — A number measured in one browser's fonts is a claim about that machine: CI's runner has other faces (R-57, R-59, PR #756)
+
+* **Three times in one afternoon** a print test green on the build machine went red on CI's browser job, and each time the
+  font set was the cause:
+  - Pj's "the sheet holds as many texts as the screen" (a count that moves with the render scale);
+  - the same check again once it compared text by text, because on CI's Chrome 159 the screen and the off-screen sheet pick
+    DIFFERENT fallback faces for full-width glyphs (a title 869 units on one, past its 930-unit cell on the other);
+  - #756's "/help prints 21 sheets" (22 on CI).
+  Each test was right about the product (nothing was cut on paper) and wrong about the machine.
+* **What worked.** A fontconfig file holding only the runner's font packages (read off the job log's `--with-deps` install)
+  reproduced the first and showed the second's mechanism. It also turned up a REAL product defect: a translated label was
+  never re-fitted (R-57). Chrome 159 itself could not be downloaded here, so the last one is judged by reasoning plus CI.
+* **Rule:** a test may assert a property (every sheet marked; every text inside its slide; a sheet's painter consistent with
+  its own measurements), never a count or a cross-context equality measured on one machine's fonts. Where a count is needed,
+  derive it from the artifact under test. Run every new browser test under the runner's font set before the first push
+  (`notes/PjCI-fonts-ci3.conf.txt` on PR #738's branch).
+
 ### 2026-12-08 (c) — A blind A/B replay settles "which model verifies" in one run; and a different model finds different things (ADR-0564's gate, R-56)
 
 * **The replay.** Opus 5.5, effort high, got Fable's Pj-v1 verifier brief word for word. It ran against the very tree Pj-v1
