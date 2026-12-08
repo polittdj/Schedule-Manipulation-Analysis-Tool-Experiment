@@ -214,3 +214,18 @@ with a window that holds nothing prints 6 sheets — sheet 1 opens with the mark
 names each and no marking; /help prints 21 sheets, marked [1, 0 x 19, 1]. Pages that draw a slide print Pj's sheets, each marked
 twice (2 of 2). Not in the A0923 register (grep). RULED: not fixed in #738 (POLARIS frozen; the page bodies are shared); taken to
 the operator as a POLARIS fix in its own PR (every printed sheet marked), LAW 1 priority.
+## R-57 (2026-12-08 ~17:15Z; the lead on Opus 5.5) — CI's BROWSER JOB on dd0fc94c: 3 of Pj's print tests red (green locally).
+PjCI-fix (`notes/PjCI-fix-RETURN.md`) reproduced the third with CI's own font set (a fontconfig of the runner's packages: Calibri
+resolves to Liberation Sans there, to Carlito here) and the mechanism of the first two (the render scale).
+1. ACCEPTED (test only): `sheet["held"] == held` (lines 1525, 1686) becomes `_held_alike` — text by text, held on both, on
+   neither, or apart only where the text is within 0.5 % of its cell on BOTH sides (a text measures 929.94 on screen and 928.53 on
+   the 960-px sheet for a 930-unit cell). The property kept is fix-v1-r3 D3's: a sheet is laid out and its painter holds texts as
+   the screen's does, up to rounding; mutant M1 ("the sheet holds every text") is still red 10/10 by name. UNVERIFIED on CI itself
+   until the next run.
+2. RULED IN (product, Pj's OWNS): the One-Pager painters (`onepager.js`, `onepager_compare.js` paint()) fit each text to its cell
+   at paint time and on fonts.ready but NEVER after the page translator rewrites a text, so a translated label can run past the
+   slide and is cut at the svg's edge — ON SCREEN AND ON PAPER, at every K (pre-existing at H5: measured with CI's fonts, 3 labels
+   past the viewBox on the screen's slide). The cure: a MutationObserver on the slide's svg (childList, subtree, characterData —
+   NOT attributes, so fitting never re-triggers itself) that re-runs the fit while the svg is connected. This is a deliberate
+   change to R-55's "at K = 1 nothing changes on screen", for TRANSLATED text only; an untranslated page must be byte-for-byte
+   what it was: the re-verify proves the K = 1 screen DOM (outerHTML) unchanged for untranslated sessions on both pages.
