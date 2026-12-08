@@ -235,27 +235,51 @@ _SHEETS = """() => {
 }""".replace("__FIT__", _FIT_JS)
 #: Each text of the slide on SCREEN, in order, as :data:`_FIT_JS` reads it.
 _HELD = "(p) => [...document.querySelectorAll('#' + p + 'Host svg text')].map(" + _FIT_JS + ")"
-#: How far, as a share of its cell, a text's own length may move with the scale it is drawn at.
-#: The face is measured at the size it is RENDERED: on CI's fonts the same title (a 930-unit
-#: cell) measures 929.94 on the screen (scale 1.225) and 928.53 on the 960-px off-screen sheet
-#: (0.998) — 0.15 %. A text that close to its cell is held on one and not the other.
+#: How far, as a share of its cell, a text's own length may sit from that cell and still be read
+#: as "at it". The face is measured at the size it is RENDERED, and a text whose length is
+#: within this of its cell is held or not by the scale it is drawn at: on CI's fonts the same
+#: title (a 930-unit cell) measures 929.94 on the screen (scale 1.225) and 928.53 on the 960-px
+#: off-screen sheet (0.998) — 0.15 %. Beyond it, the painter's decision is not rounding.
 _HAIR = 0.005
 
 
+def _held_to_its_cell(texts: list[list[Any]], cells: list[float | None], at: object) -> None:
+    """One slide's texts judged by THEIR OWN lengths (:data:`_FIT_JS`'s ``[cell, length]``): a
+    slide that is laid out measures every text above 0 (one not laid out — ``display:none`` —
+    measures nothing and is held to nothing); a text the painter held is held to a cell it
+    really overruns (its length is not inside that cell by more than the hair); and a text the
+    painter did not hold is not past ITS cell by more than the hair. ``cells``: the cell the
+    layout gave each text where one is known (a held text's own ``textLength``, or the one the
+    same text was held to elsewhere) — a text left unheld has no cell of its own to be judged
+    against, so the one it was held to on the other side is what it is."""
+    for i, ((own, natural), cell) in enumerate(zip(texts, cells, strict=True)):
+        assert natural > 0, (at, i, "not laid out", natural)
+        if own is not None:
+            assert natural > own * (1 - _HAIR), (at, i, "held inside its cell", natural, own)
+        if own is None and cell is not None:
+            assert natural <= cell * (1 + _HAIR), (at, i, "unheld past its cell", natural, cell)
+
+
 def _held_alike(sheet: list[list[Any]], screen: list[list[Any]], at: object) -> None:
-    """The sheet's painter held its texts as the screen's did (fix-v1-r3's D3: a sheet is laid
-    out, never ``display:none``, so the painter MEASURES its texts — one not laid out measures
-    nothing and is held to nothing). Text by text: held on both, on neither, or — where the two
-    differ — only a text whose own length, measured on each, is within a hair (:data:`_HAIR`)
-    of its cell, i.e. a text the two render scales may honestly round either way. A text that
-    overruns its cell by more than that and is held on one but not the other is the defect."""
+    """The sheet's painter held its texts as its own lengths demand (fix-v1-r3's D3: a sheet is
+    laid out, never ``display:none``, so the painter MEASURES its texts — one not laid out
+    measures nothing and is held to nothing). R-59: each side is judged against ITS OWN
+    rendering, never against the other's — on CI's fonts the screen and the off-screen sheet
+    resolve the full-width glyphs to different fallback faces, so the same title is wider than
+    its cell on one and 6.5 % inside it on the other, and neither is wrong. Per text, on the
+    sheet and on the screen: its own length above 0; held only when its length is not inside its
+    cell by more than :data:`_HAIR`, left unheld only when it is not past its cell by more than
+    that (a text at its cell may honestly go either way); and a text held on both sides is held
+    to the SAME cell (the cell is
+    the layout's, in the svg's own units, whatever scale it is drawn at)."""
     assert len(sheet) == len(screen), (at, "texts", len(sheet), len(screen))
-    for i, (one, other) in enumerate(zip(sheet, screen, strict=True)):
-        if (one[0] is None) == (other[0] is None):
-            continue
-        cell = one[0] if one[0] is not None else other[0]
-        for side, (_held, natural) in (("sheet", one), ("screen", other)):
-            assert abs(natural - cell) <= _HAIR * cell, (at, i, side, "held apart", natural, cell)
+    cells: list[float | None] = []
+    for i, (mine, theirs) in enumerate(zip(sheet, screen, strict=True)):
+        if mine[0] is not None and theirs[0] is not None:
+            assert mine[0] == theirs[0], (at, i, "held to two cells", mine[0], theirs[0])
+        cells.append(mine[0] if mine[0] is not None else theirs[0])
+    _held_to_its_cell(sheet, cells, (at, "sheet"))
+    _held_to_its_cell(screen, cells, (at, "screen"))
 
 
 #: What the print would show: the body's children that are not ``display:none``.

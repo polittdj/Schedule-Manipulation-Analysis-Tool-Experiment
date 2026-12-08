@@ -97,3 +97,9 @@
   wheel + 9 installers rebuilt (the pyz carries neither script: --check current); installer tests 75 passed.
 - Operator 2026-12-08 ~17:45Z: "1Y 2Y" — merge #755 on green; open a POLARIS PR for the CUI marking on every printed sheet
   (branch claude/cui-marking-every-printed-sheet-1796752103, workflow wf_c9a37e5d-e61).
+- 18:30Z #738 was DIRTY against main after #755 merged (a conflict stops pull_request CI from running: 8538ccbf got NO run). Merged
+  origin/main in (10bf48f9; LESSONS conflict resolved, both entries kept). CI on 10bf48f9: R-57's translator test GREEN on CI; browser
+  2 failed (name-cap [compare-full-width-k1/k3]: the screen and the sheet pick different fallback faces on CI's Chrome 159) → R-59:
+  each side judged against its own rendering (`_held_to_its_cell`). PjCI-r59 (Sonnet) FIXED → PjCI-r59-v (Sonnet) PASS + 1 TEXT
+  (the docstring's "exactly", fixed by the lead). M2 ("the sheet holds nothing") is EQUIVALENT on 8 of 10 params (the painter holds
+  nothing there either) — recorded, not a gap the check can close.
