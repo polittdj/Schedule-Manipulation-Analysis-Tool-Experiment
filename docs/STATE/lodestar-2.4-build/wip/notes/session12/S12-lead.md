@@ -77,3 +77,14 @@
 - The lead read EVERY changed line (R-55): no defect. One cross-stage probe: nothing but the pager is ever inserted after the One-Pager's .cf-frame (grep of every static script's insertBefore / after), so the `:has(+ .op-pager)` adjacency holds.
 - WHOLE SUITE (launched 14:31Z) on a frozen copy (wt/G5 = HEAD + the 28 changed paths), collect 12131 = A tests/web 3080 + B the rest 8872 + C root tests/test_*.py 179; LODESTAR_PYTHON310 set; COVERAGE_FILE per chunk. C: "179 passed" (its own --cov-fail-under fires per chunk: combine after). A and B running (scratch/build/g5suite.{A,B}.log).
 - G5's notes (53 files: every Pj / D2e brief, verify, fix and RETURN) copied into session12/notes.
+- WHOLE SUITE on wt/G5 (HEAD 2a5af0f9 + the 28 G5 paths), LODESTAR_PYTHON310 set: A tests/web "3 failed, 3074 passed, 3 skipped"
+  (1:01:11; caption [3] / [40], r10 [jarvis] — environment-only, known); B "2 failed, 8759 passed, 3 skipped, 108 xfailed"
+  (1:50:31; the 2 pdfdetach tests — environment-only, known); C "179 passed". 3080 + 8872 + 179 = 12131 = collect. Coverage
+  combined 96.45 % (>= 70), engine 97.58 % (>= 85). All 5 reds environment-only, as at G4.
+- PUSHED e60ccf4f + dd0fc94c at 15:56Z, before chunk B ended, under ADR-0564 decision 7 (operator "7Y": the join's whole suite in CI
+  or background chunks). CI on dd0fc94c: cui-guard, linux, windows, lodestar-py310 ubuntu / windows green; macOS "not acquired by
+  Runner" (capacity; no step ran); test / floor / browser running at 16:21Z.
+- ADR-0564's rules PR #755 (branch claude/modest-davinci-vttuyi): built → v1 FIX-NEEDED (4 TEXT, one the lead's own false claim) →
+  lead fixed → v1-r1 PASS → the A/B result added → re-verify 1 defect + 2 nits fixed. Merge waits on the operator's yes.
+- A/B replay (R-56): Opus missed both of Pj-v1's PRODUCT defects → the first verifier stays on the strongest model. LAW 1 print gap
+  (POLARIS-wide, pre-existing) reproduced by the lead; taken to the operator.
