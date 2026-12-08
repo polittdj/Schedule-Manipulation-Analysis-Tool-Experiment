@@ -124,6 +124,9 @@ correction is made** — the fix is itself a claim, and it gets proven or refute
 - **Read the whole artifact, not the part that looks relevant.** A sweep's glob, population and
   pattern are part of its claim; a search that cannot see a compressed, wrapped, or renamed file
   under-reports by construction and will look exhaustive while being partial.
+- Logs over 256 KB (SESSION-LOG, HANDOFF-ARCHIVE, LESSONS-LEARNED, a CI log): search them for what
+  bears on the task; reading one whole is not required. Every other artifact is still read whole.
+  (ADR-0564)
 
 ### QC-3 — The plan is wrong until it survives your attempt to refute it
 
@@ -176,9 +179,47 @@ prove-or-refute gate that a delegated finding must pass before the lead reports 
 "no finding is reported until the lead has independently re-verified it against the actual
 code/fixtures" is QC-1 applied to multi-agent work, and QC-1 is the stricter statement of it.
 
+### Which model does which job (ADR-0564, amending ADR-0240)
+
+The operator's directive above stands. ADR-0564 (operator-approved 2026-12-08) sets the model per
+agent in each build's workflow scripts:
+
+- **The lead:** Opus 5.5, except a session whose own work is parity, engine, testimony or CUI (a
+  stage E check of numbers and LAW 1 included): the strongest available model leads that one.
+- **Builders, the first verifier and plan attackers:** Opus, effort high.
+- **The one second verifier:** Fable, effort high, on a stage that touches numbers or LAW 1; on any
+  other stage Opus, effort high. While Fable's weekly limit is spent, Opus takes its place.
+- **A fix that touches only text or tests:** Sonnet 5.5, under an anti-weakening check — no
+  existing assert is deleted or changed without a lead note, and the verifier's red mutants must
+  still go red.
+- **A re-verify:** Opus when the fix touches `src/` or a LAW guard, otherwise Sonnet.
+- **Chores** (inventories, log reading, docs): Sonnet.
+- **The gate on the first verifier:** before it moves to Opus for good, an A/B replay runs — Opus,
+  effort high, gets Pj-v1's brief against the pre-fix Pj tree. If it does not find both PRODUCT
+  defects Pj-v1 found, this sub-rule falls and the first verifier stays on the strongest model.
+- Anything parity-, engine-, testimony- or CUI-relevant still stays on the strongest available
+  model (the directive's last bullet stands).
+
+### One verify loop, and where a build stops (ADR-0564)
+
+- **One loop per verifier: verify, fix, re-verify.** The re-verify covers the fix's diff AND re-runs
+  the stage's LAW 1, LAW 2 and numbers guards against the verifier's mutants; a survivor of those
+  guards reopens the stage like a PRODUCT finding. Other TEETH and TEXT findings go to a costed
+  backlog, fixed once per stage in stage E. A survivor is dismissed only when it is shown to be
+  equivalent, or unreachable on real inputs.
+- **STOP, not RECORD.** A fixer that changes behaviour beyond its defect may not record it: it
+  returns STOP, names the change, and the lead rules.
+- **Every workflow return carries a `lead_ruling_needed` field.** The script stops that chain when
+  the field is not empty, and nothing runs on until the lead has answered.
+- **No agent tool call blocks for more than about 4.5 minutes.** Long suites run in the background
+  with their results on disk and are checked within 4 minutes, so the 5-minute prompt cache stays
+  warm.
+
 ## Commands
 
-Full gate — run before every commit. CI (Python 3.11 + 3.13) runs the Python steps plus pip-audit and enforces the coverage gates; the `node --check` step is local-only, and plain local `pytest -q` does NOT collect coverage (the 85/70 numbers are CI-enforced):
+Full gate. **When it runs (ADR-0564):** each commit runs the statics (every line below except
+`pytest`) plus the tests the change touches; once per stage join the whole suite runs, in CI or in
+background chunks with the results on disk; nothing is called green until CI is. CI (Python 3.11 + 3.13) runs the Python steps plus pip-audit and enforces the coverage gates; the `node --check` step is local-only, and plain local `pytest -q` does NOT collect coverage (the 85/70 numbers are CI-enforced):
 
 ```bash
 ruff check .                                           # THE WHOLE TREE — CI runs exactly this (ADR-0347)
@@ -347,7 +388,9 @@ one page shell per PR → new panels; never big-bang, and never touch `engine/` 
   deploy surprise, a decision that paid off or backfired). Do not batch it for the end. When a lesson
   generalizes, promote it into the relevant themed section (Parts IV–VI). This log is a first-class
   durable-state doc alongside HANDOFF/SESSION-LOG — treat keeping it current as part of the
-  end-of-session ritual.
+  end-of-session ritual. **Timing against the stop hook (ADR-0564):** a lesson is written the same
+  day into the tree and goes out with the next push the stop hook asks for; unfinished drafts stay
+  in the scratchpad.
 - `docs/adr/NNNN-*.md` — one ADR per significant decision.
 - `tests/test_state_docs.py` **fails** unless the highest ADR number on disk appears in BOTH `HANDOFF.md`
   and `SESSION-LOG.md` (so any change that adds an ADR must refresh both docs in the same commit) **and**
@@ -358,6 +401,12 @@ one page shell per PR → new panels; never big-bang, and never touch `engine/` 
 
 - Branch from `main`, open a **draft PR**, get CI green, squash-merge. Squash-merges make stacked
   branches conflict, so branch fresh from `main` and merge-resolve rather than stacking.
+- **Who merges (ADR-0564):** the LODESTAR lead session squash-merges pull requests, in dependency
+  order, once each one's gates hold — CI green on a head up to date with `main`, not WIP, its own
+  session finished, its documents true, an independent review. Any other session never merges.
+- **A long-running build PR** (today #738, LODESTAR 2.5) takes merge commits only: `main` is merged
+  into it, it is never rebased, and its build work never moves to a new branch. Process and rule
+  changes go in their own PR from `main` (ADR-0564).
 - **Always `git fetch origin` before you branch or rebase** (best practice, all sessions). The local
   `main` goes stale between sessions; `git fetch origin` updates the remote-tracking refs *without*
   touching your working branches, so you branch/rebase onto the real latest `origin/main`
@@ -372,3 +421,5 @@ one page shell per PR → new panels; never big-bang, and never touch `engine/` 
   `inherited_from_main` rule.
 - The `qc-checker` subagent (`.claude/agents/`) runs the full gate, triages real errors vs
   environment-gated skips / flakes, and fixes them — on demand or via a throttled SessionStart trigger.
+  It never runs while a frozen-tree measurement or a suite chunk is running, and never edits a tree
+  an agent or the lead is measuring (QC-1: never mutate the instrument; ADR-0564).

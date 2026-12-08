@@ -11,6 +11,9 @@ doc/drift guards), **triages every failure to confirm it's a real error** (not a
 environment-gated skip such as a missing CUI `.mpp`/no-Java/no-Ollama, nor a flake), fixes
 the genuine ones with minimal in-scope edits, re-verifies the gate is green, and reports.
 It is read-and-fix only: it never commits, pushes, opens PRs, or touches CUI files.
+It never runs while a frozen-tree measurement or a suite chunk is running, and never edits
+a tree an agent or the lead is measuring (ADR-0564) — so the loop and the hook below are for a
+session that is not measuring.
 
 ### Run it on demand
 Ask Claude: "run the qc-checker agent" (or invoke the `Agent` tool with
