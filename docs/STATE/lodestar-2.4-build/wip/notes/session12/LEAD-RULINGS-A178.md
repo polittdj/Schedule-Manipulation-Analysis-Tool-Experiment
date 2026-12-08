@@ -229,3 +229,24 @@ resolves to Liberation Sans there, to Carlito here) and the mechanism of the fir
    NOT attributes, so fitting never re-triggers itself) that re-runs the fit while the svg is connected. This is a deliberate
    change to R-55's "at K = 1 nothing changes on screen", for TRANSLATED text only; an untranslated page must be byte-for-byte
    what it was: the re-verify proves the K = 1 screen DOM (outerHTML) unchanged for untranslated sessions on both pages.
+## R-58 (2026-12-08 ~17:35Z; the lead on Opus 5.5) — G6 / Pe's brief: the planner's draft (`planR/briefs/G6/Pe.md`, 157 lines) and
+the attacker's 17 amendments (`notes/ATK-Pe-AMENDMENTS.md`). ALL 17 AMENDMENTS ACCEPTED, as ruled here:
+1. R-56's pin (Q-Pe1; AMEND 4, 5): OPTION B. Option A has no instrument (the strip's fill is not in Chromium's page-print PDF
+   without poppler, and `position:fixed` does not flip it), and a `strict=True` xfail in #738 on code a separate POLARIS PR may
+   change goes red on whichever branch first holds both. Pe's sheet census covers the SLIDE sheets; the module docstring and the
+   RETURN name the gap and R-56. No xfail.
+2. The studio's blank no-slide sheet (Q-Pe2): pinned as "no data word on it" ONLY — never "no strip" (a LAW 1 fix that adds strips
+   must not go red). A sheet with no data carries no CUI content.
+3. The whole gate (Q-Pe3): ADR-0564 decision 7 — the LEAD runs the whole suite at the G6 join (background chunks) and CI runs it.
+   Pe runs its own three files, the must-hold set, the 3.10 file and `build_lodestar.py --check`, one process at a time.
+4. The real-file look (Q-Pe4): APPROVED on the committed goldens `tests/fixtures/golden/fuse_ltf/Large_Test_File{,2}.mspdi.xml.gz`
+   (non-CUI reference inputs, CLAUDE.md Law 1) — probe only, screenshots under scratch, counts and colours only in notes, never a
+   task name. F-2's case is the synthetic `timeline-006-many-lanes`.
+5. AMEND 10's new C4 (LODESTAR's painter on every page of the population's K >= 2 decks, risk cases included): ACCEPTED, inside a
+   budget of about 10 minutes for that test on this machine; over it, Pe STOPs with the measured time.
+6. Pe's head: the commit that carries R-57's fix in (not d5935f66). Pe's browser module passes under BOTH font sets: this machine's
+   and CI's (`scratch/PjCI-fix/fc/fonts-ci3.conf`; the file name is whatever PjCI-fix left — Pe reads its RETURN).
+7. F-2 (AMEND 1, attack Q6): FIXED since G3 — A3 / C2 are REGRESSION guards; the separate by-eye look of F-2 is DROPPED. The
+   real-file look (4) stays.
+MODELS (ADR-0564): builder Opus high; first verifier the strongest available (Opus until Fable resets 2026-12-10 05:00Z); second
+verifier Fable high (a LAW 1 stage) — Opus in its place while Fable is spent; ONE loop each; `lead_ruling_needed` stops the chain.
