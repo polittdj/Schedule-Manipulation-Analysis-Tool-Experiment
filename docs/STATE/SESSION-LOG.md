@@ -21284,3 +21284,36 @@ commit, not a rebase. The resolution:
 - **Gate on the final tree:** `ruff check .` 0 (ruff 0.16.10, the version CI resolves) · `ruff format --check .` 0 (1479 files) · `python -m mypy src/` 0 (190 source files, mypy 2.4.1) · `bandit -q -r src` exit 0 · `node --check` 69 files, 0 failed · `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/test_dependency_bounds.py`, `tests/guards/test_egress.py`, `tests/installer/` and the kickoff pin `test_a0923_doc_014`: 121 passed · `build_lodestar.py --check` current; the full suite is CI's.
 - **Corrected after an independent review (the merge coordinator's session, A173; this commit, written 19:21Z — documents and one comment, no code):** the handoff said the operator squash-merged #747 and #746 — the merge coordinator (session A172) did, at the operator's standing request, as both squash messages say; the ADR said the suites were recorded "in two environments" where the second's figure reached the pull request's description only; the ADR and the lessons entry quoted the 2026-12-02 handoff as "bound `fastapi<0.142` first" where it wrote "bound fastapi first"; `constraints/known-good.txt` still said bounding fastapi bounds starlette (ADR-0563's own decision 3 measured that false). Added, measured after the first push on `e7fa023d`: the whole suite in a fresh `.[dev]` venv ("2 failed, 8344 passed, 523 skipped, 106 xfailed" — both failures the container's `pdfdetach` stand-in, red on `main` the same way), fresh installs of the embedded wheel on Python 3.11-3.14 (no `opentelemetry*`, pages 200), and that an install over an existing v1.0.312 environment keeps the `opentelemetry-api` already there. The review's verdict: MERGE-WITH-NOTES; its other notes — the one test probes only 0.142.0 and nothing reads the wheel's `Requires-Dist` or the resolved closure — are the closure guard's, its own pull request.
 - **That correction was itself reviewed, and three of its clauses fell (a second independent review; corrected in the commit after it):** "CI installs real poppler" — no CI workflow installs poppler's tools (`poppler-utils`), and the two `pdfdetach` tests skip where the tool is not on PATH; "the skips are playwright-gated" — 514 of the 523 are; "never measured" — the development environment's figure is in the pull request's description. Five statements it had left stale were brought up to date with it: `main`'s CI #2136 (concluded failure, 18:30:38Z), "two comments" and "no constraints change" (three; one comment in `known-good.txt`), Python 3.12 / 3.14 "UNVERIFIED" (installed by the first review), a quotation mark around a word the 2026-12-02 handoff did not write, and #748's version (its new head `e3e940f5` declares 1.0.313 too); and, from that review's second pass, three more — the pull request is no longer a draft, the handoff's own "NOT measured on this head", and "only the `linux` end-to-end leg's `curl` saw this" (of installer-smoke's legs).
+
+## 2026-12-08 — Every printed sheet of a POLARIS page carries the session's marking, top and bottom (ADR-0565, ruling R-56) · v1.0.317
+
+- **Branch** `claude/cui-marking-every-printed-sheet-1796752103` from `main` @ `c04193ae` (#754, v1.0.313), built in its
+  own worktree by the lead's workflow (sub-agent CUI-b); the lead commits. v1.0.317 because #748 / #751 / #753 hold
+  1.0.314-316; ADR-0564 is held by the G6 Pe work.
+- **RED, reproduced first** (Chromium 158.0.8127.88, `page.pdf`, `pdftotext` per sheet): `/help` 21 sheets
+  `[1, 0 x 19, 1]` on Letter and A4; the no-slide `/onepager` 6 `[1,0,0,0,0,1]` / A4 5; `/analysis/TP5` 11 with the last
+  sheet unmarked; `/` 4 `[1,0,1,0]`. Legibility (raster, `pdftoppm`): the in-flow bar 3.76:1 with backgrounds off, jarvis
+  ~1:1 (its fixed `body::after` scanline whites out the printed page area).
+- **QC-3:** `position:fixed` bars FELL (overlap 2-34 words a sheet), table header/footer groups FELL (no repeat),
+  `string-set` FELL (unsupported); named-page `@page` margin boxes SURVIVED on seven pages x Letter/A4, UNCLASSIFIED,
+  Spanish, explicit margins 0-25 mm, Chrome's own header/footer, four themes x backgrounds off/on (21:1).
+- **The change:** one `@media print` block in `src/schedule_forensics/web/static/base.css` (margin boxes in
+  `@page cui` / `@page unclassified`, chosen by `:root:has(>body>.cui-banner.<class>)`; the in-flow bars
+  `print-color-adjust: exact` and `position:relative; z-index:2`). `chrome.py` untouched. New
+  `tests/web/test_cui_marking_every_sheet_browser.py` (21 tests) with a std-lib PDF reader, checked against `pdftotext`
+  on 16 PDFs (per-sheet counts identical; heights within 2 pt of `-bbox`).
+- **GREEN / RED:** the module 21 passed on the worktree; 21 failed + 1 error, 0 passed against a scratch copy with
+  `c04193ae`'s `base.css`. Mutation twins red by name in the suite (block removed, `:first`, top only, the bars without
+  the block in jarvis, the block as `@media all`); in scratch: z-index, `print-color-adjust`, the text one letter short,
+  `#ddd` ink — each red by its own name.
+- **Selections:** 22 CSP / air-gap / banner / theme modules: 303 passed, 3 skipped, 18 xfailed; `tests/installer/` 75
+  passed. Gate: `ruff check .` 0 (ruff 0.16.9 here) · `ruff format --check .` 0 (1481 files) · `bandit -q -r src` exit 0 ·
+  mypy and `node --check` not required (no `.py` / `.js` under `src/` changed) · `tests/test_state_docs.py`,
+  `tests/test_standing_rules.py` and `tests/audit/test_audit_20260923_doc.py` (the kickoff pin): 13 passed, 16 xfailed ·
+  `tests/guards/test_browser_resolver.py` + `test_precommit_blocklist.py` + the new module: 205 passed. The full suite is CI's.
+- **Wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.317-py3-none-any.whl` (2,184,961 bytes);
+  the nine installers with `SF_MPXJ_REF=163d1942…` — the builder's own resolution pinned the shallow graft boundary
+  `60d75e93` in this linked worktree without refusing (its guard reads `<git-dir>/shallow`; the list is in the common
+  dir); recorded for the lead. `build_lodestar.py --check` current (1,275,244 bytes).
+- **For the lead (beyond R-56):** jarvis prints near-blank pages (the scanline); the sysmon HUD prints; the installer
+  builder's worktree blind spot; Firefox / Safari and the real dialog's "Margins: None" UNVERIFIED.

@@ -26,6 +26,18 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
+## A pull request beside the campaign (2026-12-08, ADR-0565 — LAW 1, R-56: every printed sheet carries the marking; v1.0.317)
+
+`claude/cui-marking-every-printed-sheet-1796752103` from `main` @ `c04193ae`. **Why:** the CUI bars are in the page's
+flow, so a page that printed to several sheets was marked on its first and last sheet only (`/help` 21 sheets
+`[1, 0 x 19, 1]`). **What:** `@page` margin boxes in `@page cui` / `@page unclassified`, chosen by the bar's own class;
+the in-flow bars print their ground and sit above jarvis's scanline. `tests/web/test_cui_marking_every_sheet_browser.py`
+reads the paper (std-lib PDF reader). **Do NOT re-open:** fixed-position bars (overlap), table header groups (no
+repeat), `string-set` (unsupported in Chromium 158) — each measured. **Next (lead rulings):** jarvis prints near-blank
+pages (its fixed `body::after` scanline); the sysmon HUD prints; `build_installers.py`'s shallow guard is blind in a
+linked worktree. **Traps paid:** `pdftotext` text is uppercase (the bar's `text-transform`); `emulate_media("screen")`
+before `page.pdf()` prints screen media; a cross-load screen diff is noise — diff inside one page.
+
 ## An eighteenth pull request beside the campaign (2026-12-04 (c), ADR-0563 — HOTFIX: fastapi bounded `<0.142`, a fresh install answered HTTP 500; v1.0.313)
 
 `claude/hotfix-fastapi-otel-bound` from `main` @ `34fdf5a4` (#746's squash), a draft pull request found by its branch
@@ -818,5 +830,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0563. Version
-1.0.313. Schema 2.17.0.
+each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0565. Version
+1.0.317. Schema 2.17.0.
