@@ -97,7 +97,7 @@ from schedule_forensics.web.lodestar_schedule import (
     target_name,
     timeline_waits,
 )
-from schedule_forensics.web.lodestar_shell import VIEWS, frame, json_block, marking_info
+from schedule_forensics.web.lodestar_shell import NAME, VIEWS, frame, json_block, marking_info
 from schedule_forensics.web.onepager import (
     COLUMNS_HELP,
     EMPTY_HEAD,
@@ -115,7 +115,13 @@ from schedule_forensics.web.onepager import (
 )
 from schedule_forensics.web.onepager import slide_sentences as timeline_sentences
 from schedule_forensics.web.onepager import window_empty_sentences as timeline_window_empty
-from schedule_forensics.web.onepager_common import COMPARE_EXPLAINER, OnePagerSession, uid_card
+from schedule_forensics.web.onepager_common import (
+    COMPARE_EXPLAINER,
+    OnePagerSession,
+    compare_source,
+    timeline_source,
+    uid_card,
+)
 from schedule_forensics.web.onepager_compare import (
     _RULES,
     DUPLICATES_HEAD,
@@ -188,7 +194,9 @@ SCHEDULE_HELP = (
     "Text30) and the include flag that marks the tasks to draw from its Flag fields (Flag1 to "
     f"Flag20), and you may add up to {MAX_EXTRAS} more fields to show beside each task; the slide "
     "draws those tasks with the start and finish dates the schedule stores — a diamond for a "
-    "task the file marks as a milestone, a check beside a task at 100 % complete. A task is "
+    "task the file marks as a milestone, a check beside a task at 100 % complete; the part of "
+    "a task's bar done through its Stop date is shaded, to whole days (the whole bar once the "
+    "task is complete; a summary's bar never is). A task is "
     "known by its <b>Unique ID</b>, and Compare matches two schedules by it: a schedule has no "
     "header to set up. With a .mpp in both slots of Compare, set a target task to see each "
     "task's <b>driving slack</b>: how far it can slip before it pushes the target task to the "
@@ -2108,8 +2116,11 @@ _PICK_MORE = "Any other task: type its Unique ID above."
 _PICK_OUTSIDE = "The target, Unique ID {}, is not one of these tasks."
 _SLACK_WHERE = (
     "Driving-slack values are in the tables under the slide (DATA) and in the Excel export "
-    "whenever a target is set. The two switches are kept with the slide and its exports; the "
-    "slide itself does not draw driving slack yet."
+    "whenever a target is set. The two switches are kept with the slides and their exports; "
+    "while driving slack is shown and both slots hold a schedule, a task that has a CURRENT "
+    "value carries it after its label on its slide (DS, in working days) — the target task "
+    "marked as the target, any other with PRIOR's value and the change when the change is shown "
+    "and PRIOR has a value."
 )
 
 
@@ -2694,6 +2705,24 @@ def _plain(html_text: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", html_text))
 
 
+def source_line(st: OnePagerSession, page: str, deck: Deck | None, made: dt.date) -> str | None:
+    """The SOURCE LINE of the slides ``page`` shows (LAW 1; LEAD-RULINGS-A178 R-43): the very
+    string the export of that page hands its renderer — ``timeline_source`` / ``compare_source``
+    of the session's own view (the list, or the comparison, scoped to its date window), the day
+    ``made`` and LODESTAR's name, as ``onepager_actions``' four export actions build it. The
+    studio's script writes it on every page it prints, beside the two marking strips. ``None``
+    with no slide (``deck`` is ``None``: nothing loaded, nothing to draw, nothing inside the
+    window) — the exports refuse there, and nothing is printed to carry a line. File names,
+    counts, a date and the program's name: nothing of a task."""
+    if deck is None:
+        return None
+    if page == "compare":
+        pair = onepager_compare_view(st)[0]
+        return None if pair is None else compare_source(pair, made, NAME)
+    view = onepager_view(st)[0]
+    return None if view is None else timeline_source(view, made, NAME)
+
+
 def studio_state(
     st: OnePagerSession,
     history: History,
@@ -2707,8 +2736,10 @@ def studio_state(
     """Everything the studio's script paints one page from — the design handoff's ``/api/state``
     (``layout``, ``takeaway``, ``sub``, ``prov``, ``banner``, ``notices``, ``links``,
     ``linkable``, ``history``, ``canUndo``, ``canRedo``, ``marking``, ``dataDate``, ``window``,
-    ``title``) plus the HUD, the scrubber's range, the deck's ``pages`` / ``continued`` / ``more``
-    (:func:`deck_blob`: null at one slide) and — with ``regions`` — the MAIN and RAIL HTML the
+    ``title``) plus the HUD, the scrubber's range, ``source`` (:func:`source_line`: what every
+    printed page says beside its marking; null with no slide), the deck's ``pages`` /
+    ``continued`` / ``more`` (:func:`deck_blob`: null at one slide) and — with ``regions`` — the
+    MAIN and RAIL HTML the
     script swaps in. Reading it consumes the page's one-shot banner, as a page view
     always has."""
 
@@ -2775,6 +2806,8 @@ def studio_state(
             "risks": st.onepager_risks is not None,
         },
         "reveal": reveal,
+        # the exports' source line, for the print (R-43): just before the pages keys
+        "source": source_line(st, page, model.deck, made),
         # the deck's pages (R-28): LAST, all three null at one slide
         **deck_blob(model.deck),
     }
@@ -2803,7 +2836,8 @@ def studio_page(
     state = studio_state(st, history, page, today, made)
     regions = state.pop("regions")
     # the boot block carries no pages (the page's own weight bound, R-28): with two or more
-    # slides the script asks /api/state for them once, and takes nothing else from it
+    # slides the script asks /api/state for them once, and takes nothing else from it. It KEEPS
+    # ``source`` (R-50): a page of one slide never asks, and prints the line from this block
     state.pop("pages")
     work = (
         f"<main class=ls-main id=lsMain aria-live=polite>{regions['main']}</main>"

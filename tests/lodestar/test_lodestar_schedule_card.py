@@ -45,7 +45,9 @@ HELP = (
     "fields (Text1 to Text30) and the include flag that marks the tasks to draw from its Flag "
     "fields (Flag1 to Flag20), and you may add up to 6 more fields to show beside each task; the "
     "slide draws those tasks with the start and finish dates the schedule stores — a diamond for "
-    "a task the file marks as a milestone, a check beside a task at 100 % complete. A task is "
+    "a task the file marks as a milestone, a check beside a task at 100 % complete; the part of a "
+    "task's bar done through its Stop date is shaded, to whole days (the whole bar once the task "
+    "is complete; a summary's bar never is). A task is "
     "known by its Unique ID, and Compare matches two schedules by it: a schedule has no header "
     "to set up. With a .mpp in both slots of Compare, set a target task to see each task's "
     "driving slack: how far it can slip before it pushes the target task to the right. A .mpp "
@@ -326,7 +328,9 @@ def test_the_help_says_what_the_card_offers_the_size_and_driving_slack(live: cc.
     """The help said "the Yes / No field" (the card offers Flag fields) and no size. Now it names
     the Text and Flag fields, the six extras, the 64 MB a schedule may be — the dropped file and
     the XML a .mpp converts to (``MAX_SCHEDULE_BYTES`` caps both: the server's body cap and the
-    converter's stop) — and driving slack in ruling 17's words. On both empty pages."""
+    converter's stop) — and driving slack in ruling 17's words. On both empty pages. Since stage
+    D2e (LODESTAR 2.5, R-46) it also says what the shading on a bar is: the part done through the
+    Stop date, to whole days (``HELP`` gained that clause; red on 7c0fed12, which lacks it)."""
     assert html.unescape(re.sub(r"<[^>]*>", "", studio.SCHEDULE_HELP)) == HELP
     for page in ("timeline", "compare"):
         text = " ".join(html.unescape(re.sub(r"<[^>]*>", "", live.page(page).text)).split())

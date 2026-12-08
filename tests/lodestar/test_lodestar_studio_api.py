@@ -73,6 +73,8 @@ STATE_KEYS = frozenset(
         "window",
         "title",
         "regions",
+        # LODESTAR 2.5 (stage D2e, R-43): the exports' source line, for the printed sheets
+        "source",
     }
 )
 #: What the operator owns — the session's content an undo must restore (typed here, not read off

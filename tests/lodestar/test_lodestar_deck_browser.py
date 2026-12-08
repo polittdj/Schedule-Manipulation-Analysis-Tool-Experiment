@@ -402,33 +402,80 @@ def _s120() -> Any:
     return dp.session(dc)
 
 
+#: Each deck's SOURCE LINE on the studio file's clock (30 September 2026), typed: the 130-row
+#: list's and the 120-task schedule's — and the line of the 131-row list the session is handed
+#: afterwards (a state change that MOVES the line).
+_SHEET_SOURCE = {
+    "cap130": "Source: long.xlsx · 130 items · generated 2026-09-30 by LODESTAR",
+    "s120": (
+        "Source: schedule-120-tasks-3-lanes-2-extras.xml · 120 items · generated 2026-09-30 by "
+        "LODESTAR"
+    ),
+}
+_LONGER_SOURCE = "Source: longer.xlsx · 131 items · generated 2026-09-30 by LODESTAR"
+
+
+def _longer() -> LodestarState:
+    """A list of 131 rows under another file name: what the session holds after the change."""
+    st = LodestarState()
+    dx.act.load_list(st, "longer.xlsx", dx._book(dx._rows(131)), max_bytes=dx.CAP)
+    return st
+
+
 @pytest.mark.parametrize("which", ["cap130", "s120"])
 def test_print_gives_every_page_its_own_marked_sheet(browser: Any, which: str) -> None:
+    """Every slide of a deck prints on a sheet of its own (Letter and A4), between its two
+    marking strips. EXTENDED by stage D2e (LAW 1; R-43, R-50): each sheet also says the exports'
+    SOURCE LINE — the state's ``source``, typed here — seen under print media, exactly ONE per
+    sheet, and gone after the print; on a page entered by its boot block (which carries the line
+    and no ``pages``), and again after a state change that moves the line (the session handed
+    another list, the next studio call's ANSWER carrying its line). The lines are for the PRINT
+    alone: while the sheets stand built and the page is still on screen, none is laid out there.
+    Red on 7c0fed12: no sheet carries a source line."""
     source = dx._cap() if which == "cap130" else _s120()
     with _deck(browser, source) as s:
         page = s.page
         pages = _pages(page)
         k = len(pages)
         assert k == (3 if which == "cap130" else 2)
+        assert sb._state(page)["source"] == _SHEET_SOURCE[which]
         # built twice, printed once: the builder removes what it built before
         page.evaluate(
             "() => { dispatchEvent(new Event('beforeprint'));"
             " dispatchEvent(new Event('beforeprint')); }"
         )
+        assert sb._screen_problems(page, k) == []
         page.emulate_media(media="print")
         sheets = page.evaluate(_SHEETS)
         assert len(sheets) == k, sheets
         for n, sheet in enumerate(sheets):
             assert sheet["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], (n, sheet)
             assert sheet["slide"] and sheet["keys"] == len(_keys(pages[n])), (n, sheet)
+        assert sb._source_problems(page, _SHEET_SOURCE[which], k) == []
         page.emulate_media(media=None)
         assert {fmt: sb._pdf_pages(page, fmt) for fmt in ("Letter", "A4")} == {"Letter": k, "A4": k}
         page.evaluate("() => dispatchEvent(new Event('afterprint'))")
         gone = (
             "() => [!!document.getElementById('lsPrintPages'),"
-            " document.body.classList.contains('ls-paged')]"
+            " document.body.classList.contains('ls-paged'),"
+            " document.querySelectorAll('.ls-print-source').length]"
         )
-        assert page.evaluate(gone) == [False, False]
+        assert page.evaluate(gone) == [False, False, 0]
+        # the session is handed another list; the next studio call's answer carries ITS line,
+        # and the print says that line — read from the state when the print is built
+        _hold(s.state, _longer())
+        sb._act(page, "title", {"title": "Changed"})
+        assert sb._state(page)["source"] == _LONGER_SOURCE
+        longer = len(_pages(page))
+        assert longer >= 2
+        page.emulate_media(media="null")  # the screen's again (``None`` above kept the print's)
+        page.evaluate("() => { dispatchEvent(new Event('beforeprint')); }")
+        assert sb._screen_problems(page, longer) == []
+        page.emulate_media(media="print")  # set here: the read below is of the print's layout
+        assert sb._source_problems(page, _LONGER_SOURCE, longer) == []
+        page.emulate_media(media="null")
+        page.evaluate("() => dispatchEvent(new Event('afterprint'))")
+        assert page.evaluate(gone) == [False, False, 0]
 
 
 def test_a_later_page_paints_its_finished_part(browser: Any) -> None:

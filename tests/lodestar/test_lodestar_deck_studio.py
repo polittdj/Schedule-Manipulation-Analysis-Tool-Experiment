@@ -7,6 +7,9 @@ one slide, and that a list which fits one slide is handed EXACTLY what it was ha
   the five lists drawn at 4.6 pt before (``AT_THE_FLOOR``: drawn at 5.0 now, R-25 (2)) and
   compare-030's 4.6-pt sentence with them, and the rail's export words (R-31). Each is pinned by
   name against H's digest (d20f393d, printed by ``scratch/Pb/probes/q2.py`` on an H copy).
+  Stage D2e (R-43, R-50) adds ONE more key, ``source`` — the exports' source line, just before
+  the three pages keys — and rewords the driving-slack section's last sentence (ruling 15: the
+  slide draws driving slack now): both are undone BY NAME in ``_as_h``, and H's digests stay.
 * **A list past one slide** is drawn on K slides and NOTHING is left off: the state's ``pages``
   hold every page (page 1 is ``layout``), each item once across them; no left-off notice; the
   deck's sentence opens "Read with an assumption".
@@ -190,6 +193,18 @@ NEW_FINE = (
     "on “Restore a slide” brings the slides back. Print makes a page for each slide; a PDF saved "
     "from the Print dialog cannot be restored."
 )
+#: The driving-slack section's last sentence (a pair of schedules' rail): H's, which said the
+#: slide draws no driving slack, and stage D2e's (ruling 15; the operator may reword).
+H_SLACK = (
+    "The two switches are kept with the slide and its exports; the slide itself does not draw "
+    "driving slack yet."
+)
+NEW_SLACK = (
+    "The two switches are kept with the slides and their exports; while driving slack is shown "
+    "and both slots hold a schedule, a task that has a CURRENT value carries it after its label "
+    "on its slide (DS, in working days) — the target task marked as the target, any other with "
+    "PRIOR's value and the change when the change is shown and PRIOR has a value."
+)
 
 
 def _digest(obj: Any) -> str:
@@ -232,7 +247,14 @@ def _as_h(state: dict[str, Any], ident: str) -> dict[str, Any]:
     out = dict(state)
     for key in PAGES_KEYS:
         out.pop(key)
+    # stage D2e's two moves (R-43): the ``source`` key — a string wherever there is a slide — and
+    # the driving-slack section's last sentence, on the rail of a pair of schedules only
+    assert isinstance(out.pop("source"), str), ident
     regions = dict(out["regions"])
+    new_slack = html.escape(NEW_SLACK)
+    assert H_SLACK not in regions["rail"] and html.escape(H_SLACK) not in regions["rail"], ident
+    assert regions["rail"].count(new_slack) == regions["rail"].count("id=lsSlack"), ident
+    regions["rail"] = regions["rail"].replace(new_slack, html.escape(H_SLACK))
     assert regions["rail"].count(NEW_FINE) == 1, ident
     regions["rail"] = regions["rail"].replace(NEW_FINE, H_FINE)
     out["regions"] = regions
@@ -253,9 +275,11 @@ def _as_h(state: dict[str, Any], ident: str) -> dict[str, Any]:
 
 def test_a_fitting_list_is_the_old_studio_plus_three_keys() -> None:
     """Every one-slide case of the sample: the three pages keys are there, LAST before the
-    regions, and ``null``; with the moves this stage names undone the state is H's, digest for
-    digest — so no other byte moved. The five ``AT_THE_FLOOR`` lists by name: their ``layout`` is
-    the deck's page 1 (5.0 pt), which is NOT H's slide. Red at H: the three keys are missing."""
+    regions, and ``null``; with the moves stages Pb and D2e name undone (``_as_h``: the three
+    keys, D2e's fourth — ``source`` — and the two reworded sentences) the state is H's, digest
+    for digest — so no other byte moved. The five ``AT_THE_FLOOR`` lists by name: their
+    ``layout`` is the deck's page 1 (5.0 pt), which is NOT H's slide. Red at H: the three keys are
+    missing; red on 7c0fed12 (before D2e): ``KeyError: 'source'``."""
     seen, wrong = set(), []
     for dc in _sample():
         st, today, page = dp.session(dc), dp.today(dc), _page(dc)

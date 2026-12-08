@@ -590,6 +590,28 @@ def pdf_scene(
                 pt=pt,
             )
         )
+    # The DRIVING-SLACK key's symbol IS two letters, "DS" (A177's R-24: bold, centred in the
+    # key's 10-pt cell) — a glyph of the legend, not a text of the model, and not the exporter's
+    # furniture: its cell claims exactly ONE unused "DS" (A178's R-46, the PDF twin of R-23's
+    # ``lss-legend-ds``), so the judge does not read the key's own symbol as a word lying on it.
+    # A cell with none, or with two, is named.
+    for e in getattr(layout, "legend", None) or ():
+        if getattr(e, "kind", "") != "slack":
+            continue
+        x, y = float(e.x), float(e.y)
+        pt = float(getattr(layout, "legend_pt", 6.5))
+        cell = [
+            k
+            for k, w in enumerate(lined)
+            if k not in used
+            and _fold(w.text) == "DS"
+            and x - 1.0 <= w.x0
+            and w.x1 <= x + oracle.LEGEND_SYM_W + 1.0
+            and abs(w.baseline(face) - y) <= pt
+        ]
+        if len(cell) != 1:
+            problems.append(f"the driving-slack key's cell holds {len(cell)} 'DS', not 1")
+        used.update(cell[:1])
     rest = [w for k, w in enumerate(lined) if k not in used]
     return Painted(replace(sc, texts=measured), [], [], problems, placed), rest
 

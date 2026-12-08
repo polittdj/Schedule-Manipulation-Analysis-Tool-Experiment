@@ -435,6 +435,28 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-08 (b) — A fix that RECORDS a behaviour change has slipped it past the brief; a finding "for the lead" inside a running workflow reaches no lead (G5 join, session A178)
+
+* **The fix was the defect.** Pj-v1 found that the One-Pager's arrows could not page in full screen on a wide screen.
+  Fix-v1-r1 cured it with `.cf-frame:fullscreen .op-host{max-width:none}` at EVERY K, and it RECORDED in its return
+  that a ONE-slide list's full screen changed too. The brief said "At K = 1 nothing changes on screen". Three
+  first-verifier rounds passed it, because a recorded change reads as a decision someone already made. The second
+  independent verifier (Pj-v2, 11:52Z) wrote it up as a "FINDING for the lead". Its re-verify (Pj-v2-r1, 13:12Z)
+  finally called it a PRODUCT defect, and fix-v2-r2 scoped the rule to a deck: `:has(+ .op-pager)`. Ruled in R-55.
+* **Nobody was there to read the finding.** The workflow script logs only PASS / FIX-NEEDED / STOP. A finding
+  addressed to the lead inside a FIX-NEEDED return rides on to the next agent, and the lead (busy with an audit) saw
+  it only at the join, after it had already been fixed. Rule for the next scripts:
+  - A return gets a `lead_ruling_needed` field.
+  - The chain stops when the field is non-empty.
+  - A fixer that changes behaviour beyond its defect returns STOP, not a RECORD.
+* **This refutes this morning's sample.** The rules audit had found no re-verify round that caught a wrong-output
+  defect (n of about 4–5). This one did. The cap proposed in the audit (item 2) is amended in
+  `RULES-AUDIT-2026-12-08.md`: without the two parts above it would have shipped the K = 1 change unruled.
+* **What paid:** the second verifier measured K = 1 against H5's OWN static files served side by side, in both
+  full-screen modes (`probes/fs_scope.py`: the frame's scroll and client widths, the host's computed max-width), and
+  looked at both screenshots. H5 gave 2077 / 1884 / "1400px", the build 1884 / 1884 / "none". That turned a "record"
+  into a measured difference. (Its 17-property DOM diff at K = 1 was EQUAL: that diff never entered full screen.)
+
 ### 2026-12-08 — Measure the process like the product: where the tokens went, which round found what, and what the meter mistook for a wall (rules audit, session A178)
 
 * **Helpers are the bill; the rounds after the first are most of it.** This session's 70 helper agents were about 96 % of
@@ -443,7 +465,8 @@ those fixed defects in earlier "closed" fixes:
   verifier (D2a-v2-A: a ZeroDivisionError the lead's own line-by-line read had missed). No re-verify round found one,
   with n of about 4-5. Stage Ps ran about nine verify rounds for 102 product lines and found no product defect. But
   re-verify rounds did find LAW-1 test gaps outside the fix diff (Ps-v1-r1). So a cap on rounds must still re-run the
-  LAW and numbers guards. See `wip/notes/session12/RULES-AUDIT-2026-12-08.md`.
+  LAW and numbers guards. See `wip/notes/session12/RULES-AUDIT-2026-12-08.md`. (CORRECTED the same day, entry (b) above:
+  a re-verify round, Pj-v2-r1, did find a PRODUCT defect, one that a fix had put in.)
 * **The 5-minute prompt cache expires inside an agent's long test run.** 37 full cache re-writes in agents came after
   more than 300 s of silence (median 405 s), about 14 % of agent $. A blocking `pytest` or browser run over about
   4.5 minutes pays for the whole context again. Run it in the background and check it within 4 minutes.

@@ -1303,6 +1303,50 @@ tr.row-found td.sf-frozen-col { background: #fff3b0; }
 .op-layout-row{margin:.4em 0 0} .op-layout-pick{font-size:12px;color:var(--muted)}
 .op-link-listing{margin:.6em 0}
 @media print{.op-links,.op-layout-row,.op-pick,.op-link-remove,.op-link-clear{display:none}}
+/* ── the deck on the two One-Pager pages (LODESTAR 2.5, stage Pj; onepager_links.js section 4) ──
+   The pager stands right after the chart frame, off the slide; tokens only.
+   FULL SCREEN, ON A DECK (a chart frame the pager follows): the slide's host gives up its
+   1400-px cap, so the slide the chart frame fits to the screen stands INSIDE its frame on a wide
+   screen too — nothing to pan sideways, and the arrow keys page (onepager_links.js: the arrows
+   pan a slide that is wider than its frame). A list of ONE slide has no pager, so the rule does
+   not reach it: its full screen is drawn as it was before stage Pj (the host keeps its cap; on
+   a screen wider than about 1436 px the slide still hangs past its host and the frame scrolls
+   sideways — an older defect left as it was: at one slide nothing on screen changes).
+   PRINT: a page that DRAWS A SLIDE prints ONE MARKED LANDSCAPE SHEET PER SLIDE (one slide
+   included) — the page itself leaves the print and the sheets the script builds on `beforeprint`
+   take it. A page that draws no slide (no list loaded, or a date window that holds nothing)
+   builds no sheet and prints whole and portrait, as it did before stage Pj. Each sheet: the
+   session's marking strip, the slide, the exports' source line, the marking strip — and it is
+   ONE PAGE TALL (100vh: in this Chromium's print, the printed page's own height): the strips and
+   the line keep their height and the SLIDE YIELDS (drawn smaller, whole and centred) when a long
+   source line or a low paper leaves it less room. So a sheet holds its one page — held by test on
+   Letter, A4, Legal and A5 with two file names at the server's 120-character cap (before, such a
+   sheet spilled its bottom strip onto a second one) — and the line is not cut: only the slide
+   gives way. The sheets are built OFF-SCREEN BUT LAID OUT (never display:none: the painter
+   measures its texts). The landscape is a NAMED page, so no other page of the program turns; the
+   strips keep their ground and ink (print-color-adjust), and the source line takes the print's
+   own ink — base.css's black on white — in every theme. */
+.cf-frame:fullscreen:has(+ .op-pager) .op-host,.cf-frame.cf-max:has(+ .op-pager) .op-host{max-width:none}
+.op-pager{display:flex;align-items:center;justify-content:center;gap:10px;margin:.5em 0 .2em}
+.op-pager-btn{font:inherit;font-size:18px;font-weight:600;line-height:1;padding:3px 11px;cursor:pointer;
+  background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.op-pager-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.op-pager-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.op-pager-btn:disabled{color:var(--muted);cursor:default}
+.op-pager-of{font-size:12px;font-weight:600;color:var(--ink);min-width:9em;text-align:center}
+.op-print-pages{position:fixed;left:-300vw;top:0;width:10in;visibility:hidden;pointer-events:none}
+@page opslide{size:landscape}
+@media print{
+  body.op-paged>:not(.op-print-pages){display:none!important}
+  .op-print-pages{position:static;width:auto;visibility:visible}
+  .op-print-page{page:opslide;break-after:page;break-inside:avoid;
+    display:flex;flex-direction:column;height:100vh;box-sizing:border-box}
+  .op-print-page:last-child{break-after:auto}
+  .op-print-mark{flex:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .op-print-host{flex:0 1 auto;min-height:0}
+  .op-print-host .op-svg{max-height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .op-print-source{flex:none;font-size:9pt;line-height:1.3;padding:3pt 2pt;overflow-wrap:anywhere}
+}
 
 /* /volatility — the Claude Design "How stable is the path" layout (operator 2026-09-02). Tokens only;
    the ten visuals keep their .tile shells inside the five numbered panels. */

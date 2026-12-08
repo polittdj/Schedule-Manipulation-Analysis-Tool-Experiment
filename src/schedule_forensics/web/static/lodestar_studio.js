@@ -283,6 +283,15 @@
     return P ? P[Math.min(view.at, P.length - 1)] : (data ? data.layout : null);
   }
   function shown() { return pageOf(S); }
+  // A slide a PREVIEW answered (the scrubber, a Show-me demo) is remembered with that answer's
+  // own source line: printed while the slide box shows it, its page says the line of what it
+  // shows — never the committed state's (LAW 1: the line counts the document the slide draws).
+  var previewSource = new WeakMap();
+  function previewed(data) {
+    var L = pageOf(data);
+    if (L) previewSource.set(L, data.source || null);
+    return L;
+  }
   function pagerButton(id, label, step, glyph) {
     var b = D.createElement("button");
     b.type = "button"; b.id = id; b.className = "aismat-iconbtn aismat-iconbtn--sm ls-pager-btn";
@@ -604,7 +613,7 @@
     previewTimer = setTimeout(function () {
       post("/api/preview", { page: view.page, today: iso }).then(function (res) {
         if (!res.ok || seq !== view.previewSeq || !view.scrubbing) return;
-        var L = pageOf(res.data);
+        var L = previewed(res.data);
         if (L) paintSlide(false, L);
       });
     }, 90);
@@ -709,15 +718,34 @@
   // A deck prints EVERY slide, each on a sheet of its own between its two marking strips: the
   // sheets are built for the print (outside the studio, which leaves the print) and removed
   // after it. ONE builder: it removes any sheets already built, so building twice prints once.
+  // EVERY printed sheet — one slide's too — says the exports' SOURCE LINE above its second strip
+  // (LAW 1): the state's ``source``, read when the print is built and written as text; with ONE
+  // slide what prints is the slide box itself, and a preview shown there prints its own line.
+  function printedSource() {
+    var L = !pages() && view.slide ? view.slide.L : null;
+    return L && previewSource.has(L) ? previewSource.get(L) : S.source;
+  }
+  function sourceLine(text) {
+    var line = D.createElement("div");
+    line.className = "ls-print-source";
+    line.textContent = text;
+    return line;
+  }
   function noPrintPages() {
     var old = $("lsPrintPages");
     if (old) old.parentNode.removeChild(old);
+    Array.prototype.forEach.call(D.querySelectorAll(".ls-print-source"), function (n) { n.parentNode.removeChild(n); });
     D.body.classList.remove("ls-paged");
   }
   function printPages() {
     noPrintPages();
-    var P = pages();
-    if (!P || !window.LSSlide) return;
+    var P = pages(), text = printedSource();
+    if (!P) {
+      var zone = D.querySelector(".ls-print-zone"), marks = zone ? zone.querySelectorAll(".ls-print-mark") : [];
+      if (text && marks.length === 2) zone.insertBefore(sourceLine(text), marks[1]);
+      return;
+    }
+    if (!window.LSSlide) return;
     var all = D.createElement("div");
     all.id = "lsPrintPages";
     D.body.appendChild(all);
@@ -728,7 +756,7 @@
       [0, 1].forEach(function (i) {
         var bar = D.createElement("div");
         bar.className = "ls-mark-bar ls-print-mark";
-        if (i) sheet.appendChild(host);
+        if (i) { sheet.appendChild(host); if (text) sheet.appendChild(sourceLine(text)); }
         sheet.appendChild(bar);
       });
       all.appendChild(sheet);
@@ -891,7 +919,7 @@
     paintSlide(false);
   }
   function preview(body) {
-    return post("/api/preview", Object.assign({ page: view.page }, body)).then(function (res) { return res.ok ? pageOf(res.data) : null; });
+    return post("/api/preview", Object.assign({ page: view.page }, body)).then(function (res) { return res.ok ? previewed(res.data) : null; });
   }
   function keysOf(L) { return L ? L.items.filter(function (p) { return p.key && p.x0 !== null; }).map(function (p) { return p.key; }) : []; }
   function longDate(iso) {

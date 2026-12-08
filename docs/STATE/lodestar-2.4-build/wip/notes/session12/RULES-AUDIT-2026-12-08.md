@@ -22,6 +22,11 @@ Fable-meter use, but may save nothing on a meter that counts raw tokens (UNVERIF
   ZeroDivisionError that the lead's line-by-line read, the first verifier and the fixer all missed). No re-verify round
   (-r1/-r2/-r3) found a wrong-output defect. That is n of about 4–5, a small sample. Re-verify rounds DID find
   LAW-1 test gaps twice (Ps-v1-r1, Pj-v1-r1) and test-oracle defects.
+  - CORRECTED 2026-12-08 ~14:40Z, after G5 ended: a re-verify round DID find a PRODUCT defect. Pj-v2-r1 (the second
+    verifier's re-verify) found that at K = 1 full screen no longer matched H5. A FIX had introduced it (fix-v1-r1's
+    unscoped `max-width:none`), and the fix RECORDED the change instead of escalating it. Pj-v2 had flagged it as a
+    "FINDING for the lead" 80 minutes earlier, inside the running workflow, where nothing stopped for it. Four verify
+    rounds saw it as a record. See item 2's amendment.
 - Ps: 102 product lines. 16 agents, $133, about 9 verify rounds counting PsX2, 0 product defects. The product stayed
   right through six verifies (LESSONS-LEARNED.md:462-464).
 - Cache expiry inside agents: 37 full cache re-writes (each over 60k tokens) came after more than 5 minutes of silence
@@ -78,6 +83,14 @@ Fable-meter use, but may save nothing on a meter that counts raw tokens (UNVERIF
    - A survivor is dismissed only when shown equivalent or unreachable on real inputs.
 
    Saves about 13% (verify rounds avoided) to about 33% of agent $ (fix rounds deferred). Tokens: about -26%.
+
+   AMENDED 2026-12-08 ~14:40Z (the G5 evidence above). Two more parts, or item 2 is unsafe:
+   - A fixer that changes behaviour beyond its defect may not RECORD it. It returns STOP and names the change, and
+     the lead rules.
+   - Every workflow return gets a `lead_ruling_needed` field. The script stops that chain when the field is non-empty,
+     and the lead answers before anything runs on.
+   - Under the cap as first written, Pj would have shipped the K = 1 change unruled. Its first verifier's re-verify
+     saw it only as a record.
 3. Next-session card: 3–5 lines (model, effort, Ultracode on/off, why). Shown at the TOP of the kickoff prompt the operator
    copies, and as the last lines of each session's final message. No new test.
 4. 1M window by default: commit `modelSettings` `autoCompactWindow: 1000000` for claude-opus-5-5 and claude-sonnet-5-5

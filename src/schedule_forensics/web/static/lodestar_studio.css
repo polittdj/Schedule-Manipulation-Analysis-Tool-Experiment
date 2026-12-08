@@ -496,8 +496,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 
 /* ═══ print: the slide alone, landscape, on a white ground, marked top and bottom ═══════════
    (lodestar_tokens.css switches every view to the Bright values under print, so the ground is
-   white and the ink dark whatever view is on screen; the overlays never print) */
-.ls-print-mark{display:none}
+   white and the ink dark whatever view is on screen; the overlays never print). Every sheet says
+   the exports' source line above its second marking strip: the script writes it for the print */
+.ls-print-mark,.ls-print-source{display:none}
 @page{size:landscape;margin:.4in}
 @media print{
   html,body{height:auto;overflow:visible;background:var(--bg-panel)}
@@ -509,6 +510,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
   body.ls-app .ls-print-zone,body.ls-app .ls-print-zone *{visibility:visible}
   .ls-print-zone{position:fixed;inset:0;display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;border:0;border-radius:0;aspect-ratio:auto;background:var(--bg-panel)}
   .ls-print-zone .ls-print-mark{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ls-print-source{display:block;padding:2px 6px;font:500 9px var(--font-mono);color:var(--text-secondary);background:var(--bg-panel);overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ls-print-zone #lsSlide{min-height:0}
   .ls-print-zone #lsSlide svg{width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ls-print-zone .lss-rings,.ls-print-zone .lss-drag,.ls-print-zone .ls-demo-note{display:none!important}

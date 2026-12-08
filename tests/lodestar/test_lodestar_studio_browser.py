@@ -40,8 +40,10 @@ import datetime as dt
 import json
 import re
 import socketserver
+import struct
 import threading
 import time
+import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -737,16 +739,341 @@ def _pdf_pages(page: Any, fmt: str) -> int:
     return len(re.findall(rb"/Type\s*/Page[^s]", pdf))
 
 
+#: The WCAG contrast of an element's TEXT AS IT REACHES A WHITE SHEET (a script fragment the
+#: print readers share, here and in ``test_lodestar_progress_page.py``): the colour the text is
+#: FILLED with (``-webkit-text-fill-color`` wins over ``color``), its alpha times every
+#: ``opacity`` from the element up to the root, laid over white — and only then the ratio. A
+#: transparent ink, or a line faded to nothing, reads 1 : 1 here; read from the first three
+#: numbers of ``color`` alone (as these readers did at first) it read 21 : 1.
+_INK_JS = r"""const ink = (n) => {
+  const cs = getComputedStyle(n);
+  const c = (cs.webkitTextFillColor || cs.color).match(/[\d.]+/g).map(Number);
+  let a = c.length > 3 ? c[3] : 1;
+  for (let e = n; e; e = e.parentElement) a *= parseFloat(getComputedStyle(e).opacity);
+  const lin = (v) => { v = (a * v + (1 - a) * 255) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 1.05 / (0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]) + 0.05);
+};
+// a line is PLACED when its box lies inside its sheet (all four sides), under the slide and over
+// the second strip
+const placed = (n, sheet) => {
+  const slide = sheet.querySelector('#lsSlide') || sheet.querySelector('.ls-print-host');
+  const strips = sheet.querySelectorAll('.ls-print-mark');
+  if (!slide || strips.length !== 2) return false;
+  const r = n.getBoundingClientRect(), s = sheet.getBoundingClientRect();
+  return r.left >= s.left - 1 && r.right <= s.right + 1 && r.width > 0
+    && r.top >= s.top - 1 && r.bottom <= s.bottom + 1
+    && r.top >= slide.getBoundingClientRect().bottom - 1
+    && r.bottom <= strips[1].getBoundingClientRect().top + 1;
+};
+"""
+
+#: The print's SOURCE LINES as laid out UNDER PRINT MEDIA (stage D2e, LEAD-RULINGS-A178 R-43), per
+#: printed sheet — a deck's ``.ls-print-page`` sheets, else the one slide's print zone: where the
+#: line sits among the sheet's laid-out children, its text, whether it is SEEN (a box of some
+#: height, displayed, visible), whether that box is PLACED inside its sheet between the slide and
+#: the second strip, how many elements it holds (a line is text) and its ink against the white
+#: sheet (the WCAG contrast ratio of :data:`_INK_JS`).
+_PRINT_SOURCE = (
+    r"""() => {
+"""
+    + _INK_JS
+    + r"""
+  const deck = [...document.querySelectorAll('#lsPrintPages .ls-print-page')];
+  const sheets = deck.length ? deck : [...document.querySelectorAll('.ls-print-zone')];
+  return sheets.map(p => ({
+    kids: [...p.children].filter(c => getComputedStyle(c).display !== 'none')
+      .map(c => c.id === 'lsSlide' || c.classList.contains('ls-print-host') ? 'slide'
+        : c.classList.contains('ls-print-source') ? 'source'
+        : c.classList.contains('ls-print-mark') ? 'mark' : c.className),
+    lines: [...p.querySelectorAll('.ls-print-source')].map(n => ({text: n.textContent,
+      seen: getComputedStyle(n).visibility === 'visible' && getComputedStyle(n).display !== 'none'
+        && n.getBoundingClientRect().height > 0,
+      placed: placed(n, p), elements: n.childElementCount, contrast: ink(n)}))}));
+}"""
+)
+
+
+def _png_rows(png: bytes) -> tuple[int, int, list[bytearray]]:
+    """A screenshot's pixel rows, std-lib only (Chromium writes 8-bit RGB or RGBA, not
+    interlaced): ``(width, bytes a pixel, the rows top to bottom)``, the five PNG filters undone."""
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    pos, width, height, colour, idat = 8, 0, 0, 6, b""
+    while pos < len(png):
+        (size,) = struct.unpack(">I", png[pos : pos + 4])
+        kind, body = png[pos + 4 : pos + 8], png[pos + 8 : pos + 8 + size]
+        if kind == b"IHDR":
+            width, height, depth, colour = struct.unpack(">IIBB", body[:10])
+            assert depth == 8 and colour in (2, 6) and body[12] == 0, (depth, colour, body[12])
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + size
+    step = 4 if colour == 6 else 3
+    raw, stride = zlib.decompress(idat), width * step
+    before, at, rows = bytearray(stride), 0, []
+    for _ in range(height):
+        kind_of, row = raw[at], bytearray(raw[at + 1 : at + 1 + stride])
+        at += 1 + stride
+        for i in range(stride):
+            left = row[i - step] if i >= step else 0
+            up = before[i]
+            corner = before[i - step] if i >= step else 0
+            if kind_of == 1:
+                row[i] = (row[i] + left) & 255
+            elif kind_of == 2:
+                row[i] = (row[i] + up) & 255
+            elif kind_of == 3:
+                row[i] = (row[i] + ((left + up) >> 1)) & 255
+            elif kind_of == 4:
+                p = left + up - corner
+                pl, pu, pc = abs(p - left), abs(p - up), abs(p - corner)
+                near = left if pl <= pu and pl <= pc else up if pu <= pc else corner
+                row[i] = (row[i] + near) & 255
+        before = row
+        rows.append(row)
+    return width, step, rows
+
+
+def _png_ink(png: bytes, ring: int = 0) -> tuple[int, int, int]:
+    """``(dark, white, all)`` pixels of a screenshot, its outermost ``ring`` pixels left out: a
+    pixel is DARK under half luminance (Rec. 601) and WHITE when every channel is at least 250.
+    What a box really shows — no computed style is trusted."""
+    width, step, rows = _png_rows(png)
+    dark = white = 0
+    for row in rows[ring : len(rows) - ring]:
+        for i in range(ring * step, (width - ring) * step, step):
+            r, g, b = row[i], row[i + 1], row[i + 2]
+            dark += 299 * r + 587 * g + 114 * b < 128_000
+            white += min(r, g, b) >= 250
+    return dark, white, max(0, width - 2 * ring) * max(0, len(rows) - 2 * ring)
+
+
+def _blank_cells(png: bytes, cells: list[list[Any]], ring: int = 1) -> str:
+    """The characters of a line that show NO INK where they stand: ``cells`` are each
+    character's own box in the screenshot's pixels (``[left, top, right, bottom, character]``,
+    already rounded inward), and a character is blank when no pixel of its cell — the shot's
+    outermost ``ring`` left out, as in :func:`_png_ink` — is anything but white (a channel under
+    250). A character clipped away, pushed out of the box or painted over in white is blank."""
+    width, step, rows = _png_rows(png)
+    blank = []
+    for left, top, right, bottom, character in cells:
+        inked = any(
+            min(rows[y][x * step : x * step + 3]) < 250
+            for y in range(max(ring, top), min(len(rows) - ring, bottom))
+            for x in range(max(ring, left), min(width - ring, right))
+        )
+        if not inked:
+            blank.append(character)
+    return "".join(blank)
+
+
+#: ONE source line as it is laid out under the media the caller has set (print), sheet and line
+#: counted from 0 — what tells a line that is WHOLE on its sheet from one that is CUT: the fonts
+#: loaded first; its ``scroll`` sizes beside its client sizes (text wider or taller than the box
+#: that shows it is clipped, or spills out of it); the ``rows`` of type it is set in (the distinct
+#: tops of its characters' own boxes), one line of ``type`` (a character box's height) and its
+#: box's ``height`` and vertical ``pad``; the width the text ``natural``ly takes on ONE line in
+#: the line's own font, beside the box's ``inner`` width; and each character's own cell in the
+#: pixels of the line's screenshot (rounded INWARD — a cell rounded outward takes in the
+#: neighbouring row's ink; the shot starts at the floor of the box's place in the document).
+_LINE_CELLS = r"""async ([sheet, line]) => {
+  const deck = [...document.querySelectorAll('#lsPrintPages .ls-print-page')];
+  const p = (deck.length ? deck : [...document.querySelectorAll('.ls-print-zone')])[sheet];
+  const n = p.querySelectorAll('.ls-print-source')[line];
+  n.getBoundingClientRect();
+  await document.fonts.ready;
+  const cs = getComputedStyle(n), r = n.getBoundingClientRect();
+  const fx = (r.left + scrollX) - Math.floor(r.left + scrollX);
+  const fy = (r.top + scrollY) - Math.floor(r.top + scrollY);
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.font = cs.font;
+  const cells = [], tops = new Set();
+  let type = 0;
+  const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const t = walk.currentNode;
+    for (let i = 0; i < t.data.length; i++) {
+      if (!t.data[i].trim()) continue;
+      const g = document.createRange();
+      g.setStart(t, i);
+      g.setEnd(t, i + 1);
+      const c = g.getBoundingClientRect();
+      type = Math.max(type, c.height);
+      tops.add(Math.round(c.top - r.top));
+      cells.push([Math.ceil(c.left - r.left + fx), Math.ceil(c.top - r.top + fy),
+                  Math.floor(c.right - r.left + fx), Math.floor(c.bottom - r.top + fy), t.data[i]]);
+    }
+  }
+  return {cells, rows: tops.size, type, height: r.height,
+    pad: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom),
+    scroll: [n.scrollWidth, n.clientWidth, n.scrollHeight, n.clientHeight],
+    natural: pen.measureText(n.textContent).width,
+    inner: n.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)};
+}"""
+
+
+def _line_whole(page: Any, sheet: int, line: int = 0) -> dict[str, Any]:
+    """ONE source line's own box as the browser lays it out AND paints it under the media the
+    caller has set (print): sheet ``sheet`` (from 0) of the deck's sheets, else the print zone.
+    :data:`_LINE_CELLS`' facts, plus ``ink`` — the ``(dark, white, all)`` pixels of the box — and
+    ``blank`` — the characters that show no ink where they stand (:func:`_blank_cells`), both read
+    from ONE screenshot of the box. The shot's outermost pixel ring is left out of both: a box at a
+    fractional position is shot rounded OUTWARD, so that ring is its neighbours' as much as its
+    own (measured: the last sheet of a three-sheet deck shows a full row of the marking strip
+    under the line, 1440 dark pixels)."""
+    facts = dict(page.evaluate(_LINE_CELLS, [sheet, line]))
+    deck = page.locator("#lsPrintPages .ls-print-page")
+    scope = (deck if deck.count() else page.locator(".ls-print-zone")).nth(sheet)
+    shot = scope.locator(".ls-print-source").nth(line).screenshot(timeout=10_000)
+    facts["ink"] = _png_ink(shot, ring=1)
+    facts["blank"] = _blank_cells(shot, facts.pop("cells"))
+    return facts
+
+
+def _ink_problem(text: str, ink: tuple[int, int, int]) -> str | None:
+    """What is wrong with a line's painted box: its text must put INK on the sheet — at least
+    one dark pixel for every character that is not a space — on a ground that is mostly white."""
+    dark, white, every = ink
+    letters = len("".join(text.split()))
+    if dark >= letters > 0 and 2 * white > every:
+        return None
+    return f"{dark} dark and {white} white of {every} pixels for {letters} characters"
+
+
+def _whole_problem(whole: dict[str, Any]) -> str | None:
+    """What is wrong with a line that must be WHOLE on its sheet (:func:`_line_whole`'s facts):
+    its text may not be wider or taller than the box that shows it (a line kept on one line of
+    type and clipped, a box held one line high), and every character must show ink where it
+    stands (a box painted in part). That the box itself lies on its sheet is ``placed``'s."""
+    wide, width, tall, height = whole["scroll"]
+    if wide > width or tall > height:
+        return f"the line is cut: {wide} x {tall} of text in a box of {width} x {height}"
+    if whole["blank"]:
+        lost = whole["blank"]
+        return f"{len(lost)} of its characters show no ink where they stand: {lost[:16]!r}"
+    return None
+
+
+#: Where a printed line belongs (``placed`` in :data:`_INK_JS`), as both readers say it.
+_PLACED = "inside its sheet between the slide and the strip"
+
+
+def _source_problems(page: Any, line: str, sheets: int) -> list[str]:
+    """What is wrong with the SOURCE LINE of the print the page has built — read under print
+    media, which the caller has set: ``sheets`` sheets, each laid out strip / slide / line /
+    strip with exactly ONE line, seen, placed inside its sheet between the slide and the second
+    strip, its text ``line`` and nothing but text, in an ink that reads on the white sheet (WCAG
+    AA, 4.5 : 1, the ink's alpha and every opacity counted) — that ink really PAINTED in the
+    line's box, and the line WHOLE there: nothing of it clipped, every character showing ink
+    where it stands."""
+    got = page.evaluate(_PRINT_SOURCE)
+    problems = [] if len(got) == sheets else [f"{len(got)} sheet(s), not {sheets}"]
+    for n, sheet in enumerate(got, start=1):
+        if sheet["kids"] != ["mark", "slide", "source", "mark"]:
+            problems.append(f"sheet {n}: laid out as {sheet['kids']}")
+        for j, found in enumerate(sheet["lines"]):
+            if found["text"] != line:
+                problems.append(f"sheet {n}: the line reads {found['text']!r}")
+            if not found["seen"] or found["elements"] or found["contrast"] < 4.5:
+                problems.append(f"sheet {n}: the line is not text seen in a dark ink: {found}")
+            elif not found["placed"]:
+                problems.append(f"sheet {n}: the line is not {_PLACED}")
+            else:
+                whole = _line_whole(page, n - 1, j)
+                if painted := _ink_problem(found["text"], whole["ink"]):
+                    problems.append(f"sheet {n}: the line's box shows {painted}")
+                elif cut := _whole_problem(whole):
+                    problems.append(f"sheet {n}: {cut}")
+        if len(sheet["lines"]) != 1:
+            problems.append(f"sheet {n}: {len(sheet['lines'])} source line(s)")
+    return problems
+
+
+#: PRINT-ONLY (R-32): what the page shows ON SCREEN of the print it has built — between
+#: ``beforeprint`` and ``afterprint`` the page stays on screen behind the print dialog. Every
+#: source line's computed ``display`` and how many boxes it has, and whether the print medium is
+#: (still) matched: a read under an emulation left on would prove nothing of the screen.
+_ON_SCREEN = """() => ({print: matchMedia('print').matches,
+  lines: [...document.querySelectorAll('.ls-print-source')]
+    .map(n => [getComputedStyle(n).display, n.getClientRects().length])})"""
+
+
+def _screen_problems(page: Any, lines: int | None = None) -> list[str]:
+    """What is wrong ON SCREEN with the source lines a fired print has built: under SCREEN media
+    every one computes ``display: none`` and has no box (``lines`` of them, when given)."""
+    got = page.evaluate(_ON_SCREEN)
+    problems = ["read under print media, not the screen's"] if got["print"] else []
+    if lines is not None and len(got["lines"]) != lines:
+        problems.append(f"{len(got['lines'])} source line(s) built, not {lines}")
+    for n, (display, boxes) in enumerate(got["lines"], start=1):
+        if display != "none" or boxes:
+            problems.append(f"line {n}: on screen as display {display} with {boxes} box(es)")
+    return problems
+
+
+#: The example list's and the example pair's SOURCE LINE on this file's clock (30 September 2026)
+#: — six items; seven compared rows — and under the window 2027 (1 January to 31 December), BY
+#: HAND from the example's dates: the list keeps Boots 1 (6/27/27), the Uncrewed Lander Campaign
+#: (4/20 to 6/20/27), CDR (9/25/27) and MET Testing (12/1/26 to 4/30/27) and leaves off Boots 2
+#: (3/28/28) and MET On-Dock (10/15/26): 4 of 6. The pair keeps those four and Crew Readiness
+#: Review (removed; it was on 2/1/27) and leaves off the same two: 5 of 7.
+_EXAMPLE_SOURCE = {
+    "/onepager": (
+        "Source: example-list.xlsx · 6 items · generated 2026-09-30 by LODESTAR",
+        "Source: example-list.xlsx · 4 items · generated 2026-09-30 by LODESTAR",
+    ),
+    "/onepager-compare": (
+        "Prior: example-prior.xlsx · Current: example-current.xlsx · 7 rows · moves in calendar "
+        "days · generated 2026-09-30 by LODESTAR",
+        "Prior: example-prior.xlsx · Current: example-current.xlsx · 5 rows · moves in calendar "
+        "days · generated 2026-09-30 by LODESTAR",
+    ),
+}
+
+
+def _the_one_sheet_is_marked_and_says(page: Any, line: str) -> None:
+    """A print of ONE slide, fired the way ``page.pdf()`` and the browser's own print fire it
+    (``beforeprint`` — twice here: the line is written ONCE) and read under print media: the
+    slide alone, on white, between its two marking strips, with its ONE source line, ``line``;
+    and after the print the line is gone from the page. The line is for the PRINT alone: while
+    the print is built and the page is still on screen, it is not laid out there."""
+    page.evaluate(
+        "() => { dispatchEvent(new Event('beforeprint'));"
+        " dispatchEvent(new Event('beforeprint')); }"
+    )
+    assert _screen_problems(page, 1) == []
+    page.emulate_media(media="print")
+    got = page.evaluate(_PRINT_PROBE)
+    assert got["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], got
+    assert got["ground"] == "rgb(255, 255, 255)" and got["slide"], got
+    assert got["credit"] == 0 and got["stray"] == [], got
+    assert _source_problems(page, line, 1) == []
+    page.emulate_media(media="null")
+    page.evaluate("() => { dispatchEvent(new Event('afterprint')); }")
+    assert page.evaluate("() => document.querySelectorAll('.ls-print-source').length") == 0
+
+
 @pytest.mark.parametrize("path", ["/onepager", "/onepager-compare"])
 def test_print_is_the_slide_alone_marked_on_white_on_one_sheet(browser: Any, path: str) -> None:
+    """ONE slide prints alone, on white, on ONE sheet (Letter and A4), between its two marking
+    strips. EXTENDED by stage D2e (LAW 1; R-43, R-50): the sheet also says the exports' SOURCE
+    LINE — the state's ``source``, typed here — seen under print media, exactly once; the print
+    is FIRED (before D2e this test only emulated the print medium, which fires no ``beforeprint``
+    and builds nothing); and the page is entered three ways: by a studio call's answer, by the
+    page's own boot block (a page of one slide never asks ``/api/state``), and after a change
+    that moves the line (a window that leaves items off). Red on 7c0fed12: no source line."""
+    whole, windowed = _EXAMPLE_SOURCE[path]
     with _studio(browser) as s:
         page = s.page
-        _load_example(page, s.base, path)
-        page.emulate_media(media="print")
-        got = page.evaluate(_PRINT_PROBE)
-        assert got["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], got
-        assert got["ground"] == "rgb(255, 255, 255)" and got["slide"], got
-        assert got["credit"] == 0 and got["stray"] == [], got
+        _load_example(page, s.base, path)  # the state is a studio call's ANSWER
+        assert _state(page)["source"] == whole
+        _the_one_sheet_is_marked_and_says(page, whole)
+        page.goto(s.base + path)  # ... and now the page's own boot block
+        page.wait_for_function("() => window.LSStudio && document.querySelector('#lsSlide svg')")
+        _the_one_sheet_is_marked_and_says(page, whole)
+        _act(page, "window", {"start": "2027-01-01", "end": "2027-12-31"})  # the line moves
+        assert _state(page)["source"] == windowed != whole
+        _the_one_sheet_is_marked_and_says(page, windowed)
         assert {fmt: _pdf_pages(page, fmt) for fmt in ("Letter", "A4")} == {"Letter": 1, "A4": 1}
 
 

@@ -99,7 +99,13 @@ from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_launch import lodestar_launch_html
 from schedule_forensics.web.lodestar_schedule import digest
 from schedule_forensics.web.lodestar_shell import NAME, lodestar_page, marking, stopped_page
-from schedule_forensics.web.lodestar_studio import PAGES, deck_blob, studio_page, studio_state
+from schedule_forensics.web.lodestar_studio import (
+    PAGES,
+    deck_blob,
+    source_line,
+    studio_page,
+    studio_state,
+)
 from schedule_forensics.web.onepager import onepager_deck, onepager_template
 from schedule_forensics.web.onepager_compare import onepager_compare_deck
 from schedule_forensics.web.security import _SECURITY_HEADERS, _csrf_safe
@@ -891,14 +897,22 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 str(raw.get("kind") or "FS"),
             )
         # the copy's DECK (LODESTAR 2.5, stage P): ``layout`` is its page 1, then the state's three
-        # pages keys (null at one slide) — the studio previews the page it shows
+        # pages keys (null at one slide) — the studio previews the page it shows. ``source`` is
+        # the COPY's source line (R-50): a slide printed while it shows a preview says the line
+        # of what it shows, never the committed session's
         seam = onepager_compare_deck if compare else onepager_deck
         deck = seam(copy, today, made)
         blob = None
         if deck is not None:
             first = deck.pages[0]
             blob = compare_layout_json(first) if compare else layout_json(first)
-        out = {"page": page, "layout": blob, "dataDate": today.isoformat(), **deck_blob(deck)}
+        out = {
+            "page": page,
+            "layout": blob,
+            "dataDate": today.isoformat(),
+            "source": source_line(copy, page, deck, made),
+            **deck_blob(deck),
+        }
         return _Reply(200, json.dumps(out, ensure_ascii=False).encode("utf-8"), _JSON)
 
     def _get(self, path: str) -> _Reply:

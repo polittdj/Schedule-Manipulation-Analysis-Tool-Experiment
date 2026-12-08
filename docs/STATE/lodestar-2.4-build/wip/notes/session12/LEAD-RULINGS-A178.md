@@ -185,3 +185,16 @@ line waits for a Fable check" STANDS — stage E runs on Fable after 2026-12-10 
 verbatim in `notes/Pj-v1-r2-DEFECTS.md`). RULED: one more fixer for Pj (Pj-fix-v1-r3) and one more verify (Pj-v1-r3), then the second
 independent verify of BOTH stages with up to two fix rounds each — `planR/briefs/g5-finish-opus.js` (the G5 script's own functions;
 model `opus`).
+## R-55 (2026-12-08 ~14:35Z; the lead on Opus 5.5) — G5 JOIN. Pj (Pj-v2-r2 PASS, 14:28Z) and D2e (D2e-v2-r2 PASS, 11:33Z) are
+JOINED into the main tree: 18 paths copied from wt/Pj and wt/D2e (each path == H5's blob in the main tree first; cmp OK after; the
+two stages touch DISJOINT paths). The lead read every changed line: 349 of product (Pj: app.css, onepager.js, onepager_compare.js,
+onepager_links.js; D2e: lodestar/server.py, web/lodestar_studio.py, lodestar_studio.css/.js) and the tests (Pj 2,471 new + 219
+changed; D2e 1,825 new + 1,033 changed). No defect found. RULED on Pj-fix-v2-r2's open choice: AT K = 1 FULL SCREEN STAYS H5'S
+PICTURE — the brief's "At K = 1 nothing changes on screen" wins; the `:has(+ .op-pager)` scope stands. H5's own sideways hang of a
+one-slide list on screens wider than about 1436 px (193 px native / 184 px fallback at 1920) is an OLDER defect: BACKLOG, after
+2.5, not stage F. STANDING RECORDS from Pj-v2-r2 (not defects of this build), for stage F's notes: a page with no slide prints H5's
+whole page; a sheet printed from a dark view prints dark (UNVERIFIED by the lead whether H5's page print did the same); a Compare
+sheet names each file twice (the line and the slide's subtitle); a submit another script cancels would leave the one-shot key (one
+integer; the next arrival lands on that slide). PROCESS (LESSONS 2026-12-08 (b)): fix-v1-r1 RECORDED the K = 1 full-screen change
+and Pj-v2 raised it as a "FINDING for the lead" at 11:52Z — inside the running workflow, where nothing stops for a lead finding —
+and only Pj-v2-r1 (13:12Z) called it a PRODUCT defect. A finding addressed to the lead is a STOP for the lead's ruling, not a note.
