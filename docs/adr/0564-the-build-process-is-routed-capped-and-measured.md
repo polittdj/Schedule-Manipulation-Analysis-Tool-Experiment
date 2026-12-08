@@ -34,7 +34,8 @@ session's 70 helper agents and its own transcript, de-duplicated by message id:
 1. **A model per agent, set in each workflow script** (amends ADR-0240):
    - The lead runs on Opus 5.5, except a session whose own work is parity, engine, testimony or CUI (stage E's check of
      every NUMBERS / LAW 1 line included): the strongest available model leads that one.
-   - Builders, the first verifier and plan attackers run on Opus, effort high.
+   - Builders and plan attackers run on Opus, effort high. The first verifier runs on the strongest available model (see
+     the Gate and its Result below: its move to Opus fell).
    - The second verifier runs on Fable, effort high, on a stage that touches numbers or LAW 1; on any other stage it runs
      on Opus, effort high. While Fable's weekly limit is spent, Opus takes its place, as ruling R-54 already does.
    - A fix that touches only text or tests runs on Sonnet 5.5, under an anti-weakening check: no existing assert is
@@ -44,6 +45,12 @@ session's 70 helper agents and its own transcript, de-duplicated by message id:
    - **Gate:** before the first verifier moves to Opus for good, an A/B replay runs. Opus, effort high, gets Pj-v1's
      brief against the pre-fix Pj tree. If it does not find both PRODUCT defects that Pj-v1 found, this sub-rule falls
      and the first verifier stays on the strongest model.
+   - **Result, 2026-12-08 ~16:30Z:** the replay ran blind (a sandbox holding only what Pj-v1 could read). Opus found 0
+     of the 2 PRODUCT defects as defects: it missed the A4 sheet that spills at the 120-character name cap, and it
+     measured the full-screen overflow but passed it to the lead as a ruling. **The sub-rule fell:** the first verifier
+     runs on the strongest available model. It did find a LAW 1 print gap that predates the build (a POLARIS page
+     that prints to several sheets, other than the One-Pager's slide sheets, marks only its first and last sheet), and
+     three test gaps. n = 1.
    - Anything parity-, engine-, testimony- or CUI-relevant still stays on the strongest available model (ADR-0240's
      last clause stands).
 2. **One verify loop per verifier: verify, fix, re-verify.**

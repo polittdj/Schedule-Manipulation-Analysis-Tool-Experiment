@@ -12,9 +12,9 @@ off this sentence. QC-1 / QC-2 / QC-3 bind every session.
 
 ## What ADR-0564 decided (read the ADR for the evidence)
 
-A model per agent (lead Opus 5.5, the strongest model for a parity / engine / testimony / CUI session; builders, first verifier, attackers Opus high; the one second verifier Fable high on
+A model per agent (lead Opus 5.5, the strongest model for a parity / engine / testimony / CUI session; builders and attackers Opus high; the first verifier on the strongest model, because the A/B replay failed its gate (2026-12-08); the one second verifier Fable high on
 numbers or LAW 1 stages, else Opus high; text-or-test-only fixes Sonnet under an anti-weakening check; chores Sonnet;
-an A/B replay gates the first verifier's move to Opus) · one verify-fix-reverify loop, LAW guards re-run, survivors
+the A/B replay that gated the first verifier's move to Opus failed its gate, 2026-12-08) · one verify-fix-reverify loop, LAW guards re-run, survivors
 reopen the stage, a costed backlog · STOP, not RECORD, and a `lead_ruling_needed` field that stops the chain · a
 next-session card · a 1M window and idle compaction off (`.claude/settings.json`) · the token guardian off every turn
 (the operator's own preference line) · gates that match CI · logs archived by month later · the rule conflicts fixed ·

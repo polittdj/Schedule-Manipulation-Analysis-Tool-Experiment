@@ -186,7 +186,8 @@ agent in each build's workflow scripts:
 
 - **The lead:** Opus 5.5, except a session whose own work is parity, engine, testimony or CUI (a
   stage E check of numbers and LAW 1 included): the strongest available model leads that one.
-- **Builders, the first verifier and plan attackers:** Opus, effort high.
+- **Builders and plan attackers:** Opus, effort high.
+- **The first verifier:** the strongest available model (Fable while its weekly limit allows).
 - **The one second verifier:** Fable, effort high, on a stage that touches numbers or LAW 1; on any
   other stage Opus, effort high. While Fable's weekly limit is spent, Opus takes its place.
 - **A fix that touches only text or tests:** Sonnet 5.5, under an anti-weakening check — no
@@ -194,9 +195,10 @@ agent in each build's workflow scripts:
   still go red.
 - **A re-verify:** Opus when the fix touches `src/` or a LAW guard, otherwise Sonnet.
 - **Chores** (inventories, log reading, docs): Sonnet.
-- **The gate on the first verifier:** before it moves to Opus for good, an A/B replay runs — Opus,
-  effort high, gets Pj-v1's brief against the pre-fix Pj tree. If it does not find both PRODUCT
-  defects Pj-v1 found, this sub-rule falls and the first verifier stays on the strongest model.
+- **Why the first verifier is not on Opus:** the A/B replay ADR-0564 set as its gate ran on
+  2026-12-08 — Opus, effort high, blind, on Pj-v1's own brief against the pre-fix Pj tree. It found
+  0 of the 2 PRODUCT defects Fable's Pj-v1 found (it measured one symptom and passed it to the lead
+  as a ruling), so that sub-rule fell. n = 1: re-run the replay before changing this again.
 - Anything parity-, engine-, testimony- or CUI-relevant still stays on the strongest available
   model (the directive's last bullet stands).
 
