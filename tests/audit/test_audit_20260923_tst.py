@@ -386,7 +386,7 @@ def test_a0923_tst_001_documented_node_check_catches_a_broken_later_file(tmp_pat
 
 
 # --------------------------------------------------------------------------------------------
-# A0923-TST-002
+# A0923-TST-002 (fixed: ADR-0564)
 # --------------------------------------------------------------------------------------------
 def _ruff_check_paths(commands: str) -> list[list[str]]:
     return [
@@ -401,12 +401,6 @@ def _covers(scope: list[str], path: str) -> bool:
     return any(s == "." or path == s or path.startswith(s + "/") for s in norm)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="A0923-TST-002: the qc-checker's 'full gate' lints `src/ tests/` while CI lints the "
-    "whole tree",
-)
 def test_a0923_tst_002_qc_checker_lints_at_least_what_ci_lints() -> None:
     """The qc-checker's ruff scope must cover every path CI's ruff step lints.
 
@@ -418,6 +412,8 @@ def test_a0923_tst_002_qc_checker_lints_at_least_what_ci_lints() -> None:
     format · mypy · bandit · pytest · `node --check` · the"; the source of truth,
     .github/workflows/ci.yml:50-51 "- name: Lint (ruff)" / "run: ruff check .". Checked: every CI
     ``ruff check`` path must lie inside the agent's scope. Tier T5.
+
+    Fixed by ADR-0564 (it was a strict xfail until then): the qc-checker now runs ``ruff check .``.
     """
     ci_scopes = [
         scope or ["."]
@@ -439,14 +435,8 @@ def test_a0923_tst_002_qc_checker_lints_at_least_what_ci_lints() -> None:
 
 
 # --------------------------------------------------------------------------------------------
-# A0923-TST-004
+# A0923-TST-004 (fixed: ADR-0564)
 # --------------------------------------------------------------------------------------------
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="A0923-TST-004: session-close says SEVEN checks (no cui-guard) and FOUR outside "
-    "installer paths; the workflows post 8 and 6",
-)
 def test_a0923_tst_004_session_close_check_set_is_the_workflows() -> None:
     """session-close §8's check set and counts must be the contexts the workflows post on a PR.
 
@@ -460,6 +450,10 @@ def test_a0923_tst_004_session_close_check_set_is_the_workflows() -> None:
     the contexts derived from .github/workflows/*.yml (job name or id, matrix expanded; a
     workflow counts for an installer PR when its pull_request paths filter admits an installer
     file). Tier T5.
+
+    Fixed by ADR-0564 (it was a strict xfail until then): session-close lists the eleven contexts
+    the workflows post on an installer PR (ci.yml's nine, with the three ``lodestar-py310`` legs,
+    plus installer-smoke's two) and nine elsewhere.
     """
     installer_file = next(
         (p.relative_to(REPO).as_posix() for p in sorted((REPO / "installer").glob("*"))),
@@ -498,7 +492,7 @@ def test_a0923_tst_004_session_close_check_set_is_the_workflows() -> None:
 
 
 # --------------------------------------------------------------------------------------------
-# A0923-TST-005
+# A0923-TST-005 (fixed: ADR-0564)
 # --------------------------------------------------------------------------------------------
 def _modules_run(job: _Job) -> set[str]:
     """The test modules a job's `pytest` steps run — explicit paths, and a shell variable set
@@ -563,12 +557,6 @@ def _parity_collected() -> int:
     return int(m.group(1))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="A0923-TST-005: full-gate's CI model is stale — browser job 'only r11', tip family run "
-    "by no CI job, parity '49 tests', CI resolves 'ruff>=0.6'",
-)
 def test_a0923_tst_005_full_gate_ci_model_is_the_workflows() -> None:
     """The full-gate skill's four statements about CI must match ci.yml, pyproject and pytest.
 
@@ -584,6 +572,12 @@ def test_a0923_tst_005_full_gate_ci_model_is_the_workflows() -> None:
     Checked: the named job's modules (its census executed as CI executes it), the tip-family
     modules against every job that installs the browser extra, a ``--collect-only -m parity``
     subprocess, and pyproject's ruff requirement. The '~250 s' timing is not measured. Tier T5.
+
+    Fixed by ADR-0564 (it was a strict xfail until then): full-gate names the browser job's census
+    and says CI runs the tip family, states pyproject's ruff bound, and no longer prints a parity
+    count (a count goes stale with every new parity test; ``-m parity`` itself is the measure).
+    So today it holds the ruff bound; a re-introduced ``**only**`` row, "no CI job ever runs" or
+    parity count is checked again by the same code.
     """
     raw = _read(".claude/skills/full-gate/SKILL.md")
     text = _plain(raw)

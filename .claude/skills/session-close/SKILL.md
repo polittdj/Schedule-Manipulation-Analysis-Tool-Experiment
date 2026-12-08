@@ -73,12 +73,17 @@ Operator directive (2026-07-19): **update this log every working day** — every
 codebase, at the moment a lesson is learned. When a lesson generalizes, promote it into the themed
 sections (Parts IV–VI). Update Part VII's key numbers when they move.
 
+**Timing against the stop hook (ADR-0564):** a lesson is written the same day into the tree and goes
+out with the next push the stop hook asks for; unfinished drafts stay in the scratchpad.
+
 ## 5. Refresh the kickoff prompt
 
 `docs/STATE/NEXT-SESSION-PROMPT.md` — a **pointer, not a status snapshot** (HANDOFF always wins on a
 disagreement). Refresh it whenever the queue changes; a stale kickoff steers a fresh session at work
 that is already done. Keep its four blocks current: WHAT'S DONE (do not re-open) · NEXT · the traps
-this session paid for, **by name** · measured-false, do NOT re-chase.
+this session paid for, **by name** · measured-false, do NOT re-chase. At its TOP stands the **next-session card**
+(ADR-0564 decision 3): three to five lines — model, effort, Ultracode on or off, and why — for the operator to pick BEFORE
+the next session starts; the same card is the last lines of the session's final message.
 
 ## 6. If shipped code changed: version + wheel + nine installers, ONCE
 
@@ -132,13 +137,16 @@ git push -u origin <branch>                        # retry 2s/4s/8s/16s on netwo
   restart the branch from the latest default branch and open a **new** PR. Never stack new commits on
   already-merged history.
 - CI takes ~11 min to register checks; `test (3.11)`/`test (3.13)` run ~30 min. On a PR that touches
-  the installers, **seven** checks must go green: `check` · `floor (declared minimum)` · `linux` ·
-  `windows` · `browser (measured-box proof)` · `test (3.11)` · `test (3.13)`. `floor` is new in
+  the installers, **eleven** checks must go green: `test (3.11)` · `test (3.13)` ·
+  `browser (measured-box proof)` · `floor (declared minimum)` ·
+  `cui-guard (Law 1 blocklist over this push/PR's diff)` · `lodestar on Python 3.10 (ubuntu-latest)` ·
+  `lodestar on Python 3.10 (windows-latest)` · `lodestar on Python 3.10 (macos-latest)` · `check` ·
+  `linux` · `windows` (counted from `ci.yml` and `installer-smoke.yml`, 2026-12-08). `floor` is new in
   ADR-0346 — it installs at `constraints/floor.txt`, asserts the pins actually bound, then runs the
-  suite and parity; it IS in `check`'s `needs` (unlike `browser`). `linux`/`windows` come from
-  `installer-smoke.yml`, which is **path-filtered** to `installer/**`, `tools/installer/**` and its own
-  workflow file — so a PR outside those paths legitimately shows **four**. Confirm which set applies
-  before calling a run incomplete.
+  suite and parity. `check` needs `test`, `floor`, `cui-guard` and `lodestar-py310` (not `browser`).
+  `linux`/`windows` come from `installer-smoke.yml`, which is **path-filtered** to `installer/**`,
+  `tools/installer/**` and its own workflow file — so a PR outside those paths legitimately shows
+  **nine**. Confirm which set applies before calling a run incomplete.
 
 ## 9. Do not merge mid-round
 
