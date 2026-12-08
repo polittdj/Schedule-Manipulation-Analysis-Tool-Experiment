@@ -2,8 +2,8 @@
 
 > Built by the lead's workflow (sub-agent CUI-b) in its own worktree, branch `claude/cui-marking-every-printed-sheet-1796752103`
 > from `main` @ `c04193ae` (#754, v1.0.313). The campaign's open disclosures are carried UNCHANGED in the archived
-> 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; the previous section (now the archive's top, verbatim)
-> carries ADR-0563's open items.
+> 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; the archive's top section is ADR-0564's (#755, verbatim);
+> ADR-0563's section follows it and carries ADR-0563's open items.
 
 STATUS (current) — Highest ADR on disk **ADR-0565** (ADR-0564 is #755's, on `main` @ `231cc3bf`). Version
 **1.0.317**: open pull requests #748, #751 and #753 claim 1.0.314, 1.0.315 and 1.0.316. LODESTAR **2.4.0**, untouched
@@ -25,8 +25,10 @@ on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3
 - **The in-flow bars stay** (fallback for a browser without margin boxes), `print-color-adjust: exact` (their ground
   prints: 10.37:1, jarvis 14.41:1 — economy mode had 3.76:1, jarvis ~1:1) and `position:relative; z-index:2` (above
   jarvis's fixed `body::after` scanline). `chrome.py` untouched; the screen unchanged.
-- **`tests/web/test_cui_marking_every_sheet_browser.py`** (25 tests; the computed browser census picks it up): prints
-  with Chromium and reads the paper with a std-lib PDF reader (CI's browser job has no poppler).
+- **`tests/web/test_cui_marking_every_sheet_browser.py`** (30 tests; the computed browser census picks it up): prints
+  with Chromium and reads the paper with a std-lib PDF reader (CI's browser job has no poppler). Per sheet: ONE line in
+  each margin band, the page's own text, 8 pt (less 0.5), and its ink AS PRINTED — the fill alpha composited over the
+  ground — at 4.5:1 or more.
 
 ## What was measured (Chromium 158, `page.pdf`, per-sheet `pdftotext`; candidates appended to the served `base.css`)
 
@@ -43,14 +45,22 @@ on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3
 
 ## How it was verified
 
-- The module: **25 passed** on the worktree (default fonts, /help 21 sheets; and under CI's font set, 22 sheets —
-  the sheet counts are derived from the PDF, never typed); against a scratch copy with `c04193ae`'s `base.css`: **25
-  failed, 1 error, 0 passed**. Mutation twins in the suite, red by name: block removed (all 42 sheet-bands), `@page cui:first`
-  (sheets 2-21 exactly), top only (every bottom band), bars in jarvis without the block, the block as `@media all`
-  ("the screen changes"). In scratch: z-index removed, `print-color-adjust` removed, text one letter short, ink
-  `#ddd` — each red by its own name.
+- The module: **30 tests collected, 30 passed** on the worktree (default fonts, /help 21 sheets; and under CI's font
+  set, 22 sheets — the sheet counts are derived from the PDF, never typed); against a scratch copy of the tree with
+  `231cc3bf`'s `base.css` (no R-56 block): **29 failed, 1 passed, 1 error**, under both font sets (the 1 pass is the
+  hand-built reader test, which never loads `base.css`). Mutation twins in the suite, red by name: block removed (all
+  42 sheet-bands; 44 under CI's fonts), `@page cui:first` (sheets 2-21 exactly; 2-22 under CI's), top only (every bottom band), **the 8 pt size check and its
+  twin** (`font:700 1pt`, Letter and A4: every sheet-band "marking is 1.0 pt"), **the alpha check and its twin**
+  (`color:rgba(0,0,0,.06)`, Letter and A4: every sheet-band "illegible … alpha 0.06 … 1.1:1"; red first: the previous
+  `_faults` returned 0 faults on that PDF), bars in jarvis without the block, the block as `@media all` ("the screen
+  changes"); the reader's alpha state (`gs`, `q` / `Q`, forms, lowest of a line) on a hand-built sheet, five reader
+  mutants red. In scratch: z-index removed, `print-color-adjust` removed, text one letter short, ink `#ddd`, 7 pt,
+  `#fff`, pages' strings swapped, `text-indent:-3000px`, `max-height:1px`, `@page` bottom margin 0 — each red by its
+  own name.
 - CSP / air-gap / banner / theme selection (22 modules): 303 passed, 3 skipped, 18 xfailed. `tests/installer/` 75
-  passed. Gate on the final tree: see SESSION-LOG.
+  passed. Gate on the final tree: see SESSION-LOG's last TWO bullets of the ADR-0565 entry
+  ("Final tree, wheel and gate" — the wheel, the file count, the statics; "Final tree (CUI-fix-r64)" — the test counts),
+  not the builder's earlier gate bullets.
 
 ## Deliberately NOT fixed — separate tasks (each is beyond R-56; the lead's rulings 4 and 5)
 

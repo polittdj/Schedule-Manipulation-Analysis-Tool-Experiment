@@ -74,13 +74,16 @@ text with each page's own bar.
 
 ## Verification
 
-`tests/web/test_cui_marking_every_sheet_browser.py` (25 tests, in CI's computed browser census) prints with
+`tests/web/test_cui_marking_every_sheet_browser.py` (30 tests, in CI's computed browser census) prints with
 Chromium and reads the PAPER with a std-lib PDF reader (xref, streams by their own `/Length`, `ToUnicode`
 maps, the CTM, fill colours) — CI's browser job has no poppler. The reader was checked against `pdftotext`
 on 16 PDFs (pristine and changed, four pages, both sizes): the same per-sheet marking count on every sheet,
 and the marking's height on the sheet within 2 pt of `pdftotext -bbox`. Per sheet it asserts ONE line in
-the top margin band and ONE in the bottom, each the page's own bar text, at 4.5:1 or more on the ground
-under it. `/help` and the no-slide `/onepager` on Letter and A4; an UNCLASSIFIED session (no CUI text on
+the top margin band and ONE in the bottom, each the page's own bar text, set at the declared 8 pt (less 0.5 pt:
+a 1 pt marking is a dotted line) and in an ink at 4.5:1 or more on the ground under it — the ink AS PRINTED, the
+fill alpha (`/ca`, set by `gs`) composited over its ground, `alpha x ink + (1 - alpha) x ground` per channel,
+before the contrast is taken: a marking at 6% prints as nothing however black it is (the reader keeps the alpha
+through `q` / `Q` and into form XObjects, and records each line's lowest). `/help` and the no-slide `/onepager` on Letter and A4; an UNCLASSIFIED session (no CUI text on
 any sheet); a Spanish session; four themes x backgrounds off/on plus the in-flow bars; the screen — every
 element's box and every computed property, the block removed and restored inside one page in one
 synchronous step, in all four themes.
@@ -91,13 +94,30 @@ synchronous step, in all four themes.
   sheet 1..n, 2..n, every bottom band) with a lower bound (`PAGES`: `/help` >= 10, the no-slide One-Pager
   >= 3) so it still proves a multi-sheet print. Run under both font sets: green on the default fonts (21
   sheets) and under CI's (22); the three twins were red under CI's fonts before this change (`22 == 21`).
-- **Red on `c04193ae`:** the module run against a scratch copy whose `base.css` is `c04193ae`'s — 25 failed,
-  1 error (the mutation twins cannot find the block), 0 passed.
-- **Mutation twins, red by name, in the suite:** the block removed → all 42 sheet-bands; scoped to
-  `@page cui:first` → sheets 2-21 exactly; top only → every bottom band; the bars without the block in
-  jarvis → "ground does not print" + "an overlay covers it"; the block served as `@media all` → "the screen
-  changes". Outside the suite (scratch): z-index removed, `print-color-adjust` removed, the text one letter
-  short, the ink `#ddd` → each red by its own name.
+- **Green:** 30 tests collected; 30 passed on the worktree under the default fonts (/help 21 sheets) and 30 passed
+  under CI's font set (22 sheets).
+- **Red on the pre-R-56 `base.css`** (`231cc3bf`'s, which has no R-56 block): the module run against a scratch
+  copy of the tree with that file — **29 failed, 1 passed, 1 error**, under the default fonts and under CI's alike.
+  The 1 error is raised at the teardown of `test_mutation_the_scanline_rule_on_screen_changes_the_screen`:
+  closing the browser re-raises that twin's route assertion ("the scanline rule is not where the mutation expects
+  it" — the old `base.css` has no scanline rule to rewrite); the 1 pass is the hand-built reader
+  test (`test_the_paper_keeps_the_fill_alpha_through_q_Q_and_forms`), which reads a synthetic sheet and never
+  loads `base.css`.
+- **Mutation twins, red by name, in the suite:** the block removed → all 42 sheet-bands (44 under CI's fonts); scoped to
+  `@page cui:first` → sheets 2-21 exactly (2-22 under CI's); top only → every bottom band; **the 8 pt size check and its twin**
+  `test_mutation_the_marking_size_goes_red_by_name` (Letter, A4: `font:700 1pt` in both margin boxes → every
+  sheet-band "marking is 1.0 pt"); **the alpha check and its twin** `test_mutation_the_marking_alpha_goes_red_by_name`
+  (Letter, A4: both margin boxes `color:rgba(0,0,0,.06)` → every sheet-band "illegible: ink (0.00, 0.00, 0.00) at
+  alpha 0.06 over (1.00, 1.00, 1.00) prints as (0.94, 0.94, 0.94), 1.1:1"; red first: the module's previous
+  `_faults` returned 0 faults on that mutant's PDF, 21 sheets, both sizes, while a 100 dpi raster of its bands holds
+  no dark pixel); the bars without the block in jarvis → "ground does not print" + "an overlay covers it"; the
+  block served as `@media all` → "the screen changes". The reader's alpha state (`gs`, `q` / `Q`, forms, the lowest
+  alpha of a line) is held by `test_the_paper_keeps_the_fill_alpha_through_q_Q_and_forms` on a hand-built sheet
+  (a margin box sets its alpha once, outside any `q`, so a browser twin cannot see those three): five reader
+  mutants — `gs` ignored, `Q` not restoring the alpha, `q` saving 1.0, a form not inheriting, the last run's alpha
+  instead of the lowest — each red there. Outside the suite (scratch): z-index removed, `print-color-adjust`
+  removed, the text one letter short, the ink `#ddd`, 7 pt, `#fff`, the two pages' strings swapped,
+  `text-indent:-3000px`, `max-height:1px`, `@page` bottom margin 0 → each red by its own name.
 
 ## Consequences
 

@@ -15,18 +15,24 @@ on the machine this was written on the reader was checked against ``pdftotext`` 
 PDFs (pristine and changed, four pages, both sizes): the same marking count on every sheet.
 
 Per sheet: exactly one text line in the top margin band (above the content area) and one in the
-bottom band, each the page's OWN banner text (its DOM ``textContent``, as printed: uppercase), in
-an ink at least 4.5:1 on whatever ground lies under it; nothing else shares those bands, so the
-marking covers nothing. Pages: ``/help`` (21 or 22 Letter sheets, by the fonts) and the no-slide
-One-Pager; a CUI session, an UNCLASSIFIED session (whose sheets carry no CUI text at all), and a
-Spanish one; all four themes with background graphics on and off. The in-flow bars themselves
-print legibly in all four themes (their ground printed, above jarvis's fixed scanline). The
-screen is untouched: the rules are removed and restored inside ONE page and every element's box
-and style compared.
+bottom band, each the page's OWN banner text (its DOM ``textContent``, as printed: uppercase), set
+at the declared 8 pt (less 0.5 pt: a 1 pt marking is a dotted line) and in an ink at least 4.5:1 on
+whatever ground lies under it — the ink AS PRINTED, composited over that ground at its fill alpha
+(the PDF's ``/ca``, set by ``gs``): a marking at 6% prints as nothing, however black it is. Nothing
+else shares those bands, so the marking covers nothing. Pages: ``/help`` (21 or 22 Letter sheets, by
+the fonts) and the no-slide One-Pager; a CUI session, an UNCLASSIFIED session (whose sheets carry no
+CUI text at all), and a Spanish one; all four themes with background graphics on and off. The
+in-flow bars themselves print legibly in all four themes (their ground printed, above jarvis's
+fixed scanline). The screen is untouched: the rules are removed and restored inside ONE page and
+every element's box and style compared.
 
 Each load-bearing check has a ``test_mutation_*`` twin: the served ``base.css`` is rewritten in the
-page (a route — never the file on disk) to c04193ae's rules, to a rule scoped to the first sheet,
-and to a top-only rule, and the same check goes red BY NAME.
+page (a route — never the file on disk) and the same check goes red BY NAME: c04193ae's rules, a
+rule scoped to the first sheet, a top-only rule (the paper check); the marking at 1 pt (the size
+check, Letter and A4); the marking at ``rgba(0,0,0,.06)`` (the alpha check, Letter and A4); the
+in-flow bars without the block; the block served outside print (the screen check). The reader's
+fill-alpha state (``gs``, ``q`` / ``Q``, forms, the lowest alpha of a line) is held by a
+hand-built sheet that needs no browser, because a Chromium margin box sets its alpha once.
 
 The only skip is the suite's own module gate (no Python ``playwright``: the non-browser matrix);
 CI's browser job installs it and fails on any skip.
@@ -34,6 +40,7 @@ CI's browser job installs it and fails on any skip.
 
 from __future__ import annotations
 
+import math
 import re
 import socket
 import threading
@@ -57,6 +64,10 @@ REPO = Path(__file__).resolve().parents[2]
 BASE_CSS = REPO / "src" / "schedule_forensics" / "web" / "static" / "base.css"
 #: ``base.css``'s print ``@page{margin:14mm}``: the content area starts this far into the sheet.
 MARGIN_PT = 14 / 25.4 * 72
+#: the marking's declared size (``base.css``: ``font:700 8pt``), and what a printed glyph may fall
+#: short of it — Chromium prints 8pt as 7.99 pt; a 1 pt marking is a dotted line, not a marking.
+MARKING_PT = 8.0
+MARKING_PT_TOLERANCE = 0.5
 FORMATS = ("Letter", "A4")
 THEMES = ("console", "daylight", "apollo", "jarvis")
 #: A One-Pager date window that holds nothing — the page draws no slide and prints its list.
@@ -74,6 +85,12 @@ class _Sheet:
     lines: dict[float, tuple[str, tuple[float, float, float]]] = field(default_factory=dict)
     #: filled shapes: (top, bottom, rgb) — distances from the top of the sheet
     fills: list[tuple[float, float, tuple[float, float, float]]] = field(default_factory=list)
+    #: the glyph size (pt on the sheet: the ``Tf`` size x the text matrix x the CTM scale) of the
+    #: smallest run on each line of ``lines``, keyed alike
+    sizes: dict[float, float] = field(default_factory=dict)
+    #: the lowest fill alpha (``/ca`` of the ExtGState the ``gs`` operator set) of any run on each
+    #: line of ``lines``, keyed alike: 1.0 is opaque ink, 0.06 is ink you cannot see
+    alphas: dict[float, float] = field(default_factory=dict)
     #: every glyph run, in paint order: (order, x, top) — where its baseline starts on the sheet
     runs: list[tuple[int, float, float]] = field(default_factory=list)
     #: every filled shape, in paint order: (order, left, right, top, bottom) on the sheet
@@ -256,7 +273,12 @@ class _Paper:
         sheet: _Sheet,
         ctm0: tuple[float, ...],
         depth: int,
-        paint0: tuple[tuple[float, float, float], bool, bool] = ((0.0, 0.0, 0.0), True, True),
+        paint0: tuple[tuple[float, float, float], bool, bool, float] = (
+            (0.0, 0.0, 0.0),
+            True,
+            True,
+            1.0,
+        ),
     ) -> None:
         fonts = {
             k: int(v)
@@ -276,11 +298,14 @@ class _Paper:
         }
         ctm = ctm0
         #: the fill colour, and does a fill paint ONE opaque colour (not a pattern or gradient, not
-        #: translucent)? A form XObject starts from the graphics state it is drawn in.
-        ink, solid, opaque = paint0
-        saved: list[tuple[tuple[float, ...], tuple[float, float, float], bool, bool]] = []
+        #: translucent)? ``alpha`` is the fill alpha itself (``/ca``): the ink composites over its
+        #: ground at that strength, so a marking at 6% prints as nothing. A form XObject starts
+        #: from the graphics state it is drawn in; ``q`` / ``Q`` save and restore all four.
+        ink, solid, opaque, alpha = paint0
+        saved: list[tuple[tuple[float, ...], tuple[float, float, float], bool, bool, float]] = []
         tm = tlm = _ID
         font: tuple[int, dict[int, str]] = (1, {})
+        fsize = 1.0
         path: list[tuple[float, float]] = []
         stack: list[bytes] = []
 
@@ -301,6 +326,9 @@ class _Paper:
             y = round(top_of(0, 0, at), 1)
             line, _ = sheet.lines.get(y, ("", ink))
             sheet.lines[y] = (line + text, ink)
+            em = fsize * math.hypot(at[2], at[3])
+            sheet.sizes[y] = min(sheet.sizes.get(y, em), em)
+            sheet.alphas[y] = min(sheet.alphas.get(y, alpha), alpha)
             sheet.runs.append((sheet._order(), at[4], sheet.height - at[5]))
 
         for found in _TOKEN.finditer(content):
@@ -325,9 +353,9 @@ class _Paper:
                     stack.append(found.group(0))
                 continue
             if op == b"q":
-                saved.append((ctm, ink, solid, opaque))
+                saved.append((ctm, ink, solid, opaque, alpha))
             elif op == b"Q" and saved:
-                ctm, ink, solid, opaque = saved.pop()
+                ctm, ink, solid, opaque, alpha = saved.pop()
             elif op == b"cm":
                 ctm = _mul(tuple(nums(6)), ctm)
             elif op == b"rg":
@@ -341,8 +369,10 @@ class _Paper:
             elif op == b"gs":
                 name = stack[-1][1:] if stack else b""
                 if name in states:
-                    alpha = re.search(rb"/ca\s+([\d.]+)", self._head(states[name]))
-                    opaque = alpha is None or float(alpha.group(1)) >= 1
+                    found_alpha = re.search(rb"/ca\s+([\d.]+)", self._head(states[name]))
+                    opaque = found_alpha is None or float(found_alpha.group(1)) >= 1
+                    if found_alpha is not None:
+                        alpha = min(1.0, float(found_alpha.group(1)))
             elif op == b"BT":
                 tm = tlm = _ID
             elif op == b"Tm":
@@ -354,6 +384,7 @@ class _Paper:
                 name = stack[-2][1:] if len(stack) >= 2 else b""
                 if name in fonts:
                     font = self._cmap(fonts[name])
+                fsize = float(stack[-1]) if stack else fsize
             elif op in (b"Tj", b"'", b'"'):
                 if stack and stack[-1][:1] == b"\x00":
                     show(stack[-1][1:])
@@ -394,9 +425,32 @@ class _Paper:
                         sheet,
                         _mul(own, ctm),
                         depth + 1,
-                        (ink, solid, opaque),
+                        (ink, solid, opaque, alpha),
                     )
             stack.clear()
+
+
+def _pdf_of(objects: list[bytes]) -> bytes:
+    """A classic-xref PDF whose object ``n`` (1-based) is ``objects[n - 1]`` (the body of the
+    object, a dictionary or a stream with its ``/Length``), object 1 the catalogue."""
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for n, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (n, body)
+    xref_at = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for at in offsets:
+        out += b"%010d 00000 n \n" % at
+    out += b"trailer\n<</Root 1 0 R /Size %d>>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref_at,
+    )
+    return bytes(out)
+
+
+def _stream_of(head: bytes, body: bytes) -> bytes:
+    return b"<<%s /Length %d>>\nstream\n%s\nendstream" % (head, len(body), body)
 
 
 def _norm(text: str) -> str:
@@ -416,10 +470,25 @@ def _contrast(a: tuple[float, float, float], b: tuple[float, float, float]) -> f
     return (hi + 0.05) / (lo + 0.05)
 
 
+def _composite(
+    ink: tuple[float, float, float], alpha: float, ground: tuple[float, float, float]
+) -> tuple[float, float, float]:
+    """``ink`` drawn at ``alpha`` over ``ground``: ``alpha x ink + (1 - alpha) x ground``."""
+    r, g, b = (alpha * i + (1 - alpha) * k for i, k in zip(ink, ground, strict=True))
+    return (r, g, b)
+
+
+def _shown_rgb(rgb: tuple[float, float, float]) -> str:
+    return "(" + ", ".join(f"{v:.2f}" for v in rgb) + ")"
+
+
 def _faults(pdf: bytes, marking: str) -> tuple[list[_Sheet], list[str]]:
     """Every sheet: the top margin band holds ONE text line, the marking; the bottom band holds
-    ONE, the marking; each in an ink at least 4.5:1 on the ground under it (the paper, or the last
-    shape filled across that line). Returns the sheets and every fault, each naming its sheet."""
+    ONE, the marking; each set at the declared 8 pt (less the tolerance) and in an ink at least
+    4.5:1 on the ground under it (the paper, or the last shape filled across that line) — the ink
+    AS PRINTED: composited over that ground at its lowest fill alpha, ``alpha x ink + (1 - alpha)
+    x ground`` per channel, before the contrast is taken. Returns the sheets and every fault, each
+    naming its sheet."""
     sheets = _Paper(pdf).sheets
     want = _norm(marking)
     faults: list[str] = []
@@ -436,11 +505,20 @@ def _faults(pdf: bytes, marking: str) -> tuple[list[_Sheet], list[str]]:
                 faults.append(f"{where}: the {band} margin holds {texts}, not {want}")
                 continue
             (y, (_text, ink)) = held[0]
+            size = sheet.sizes[y]
+            if size < MARKING_PT - MARKING_PT_TOLERANCE:
+                faults.append(f"{where}: the {band} marking is {size:.1f} pt")
             grounds = [rgb for t0, t1, rgb in sheet.fills if t0 <= y <= t1]
             ground = grounds[-1] if grounds else (1.0, 1.0, 1.0)
-            ratio = _contrast(ink, ground)
+            alpha = sheet.alphas[y]
+            printed = _composite(ink, alpha, ground)
+            ratio = _contrast(printed, ground)
             if ratio < 4.5:
-                faults.append(f"{where}: the {band} marking is illegible {ink} on {ground}")
+                faults.append(
+                    f"{where}: the {band} marking is illegible: ink {_shown_rgb(ink)} at alpha "
+                    f"{alpha:.2f} over {_shown_rgb(ground)} prints as {_shown_rgb(printed)}, "
+                    f"{ratio:.1f}:1"
+                )
     return sheets, faults
 
 
@@ -843,6 +921,108 @@ def test_mutation_the_paper_check_goes_red_by_name(
     with pytest.raises(AssertionError):
         _judge(page.pdf(format="Letter"), _banner_text(page), at="mutant", at_least=10)
     page.context.close()
+
+
+def _one_point(css: str) -> str:
+    """The marking set at 1 pt in both margin boxes of the R-56 block (a dotted line)."""
+    out = css.replace("font:700 8pt", "font:700 1pt")
+    assert out.count("font:700 1pt") == 2, "the margin boxes' font is not where expected"
+    return out
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_mutation_the_marking_size_goes_red_by_name(
+    browser: Any, served: tuple[str, SessionState], fmt: str
+) -> None:
+    """The marking at 1 pt is still on every sheet, top and bottom, in the right words and ink; the
+    size check names every sheet and band (the rest of the check cannot see it)."""
+    base, _st = served
+    page = _open(browser, base, "/help", css=_one_point)
+    sheets, faults = _faults(page.pdf(format=fmt), _banner_text(page))
+    n = len(sheets)
+    assert n >= PAGES["/help"], ("/help no longer prints several sheets", n)
+    assert faults == [
+        f"sheet {i} of {n}: the {band} marking is 1.0 pt"
+        for i in range(1, n + 1)
+        for band in ("top", "bottom")
+    ], faults
+    with pytest.raises(AssertionError):
+        _judge(page.pdf(format=fmt), _banner_text(page), at="1pt", at_least=10)
+    page.context.close()
+
+
+def _faint(css: str) -> str:
+    """The marking at 6% alpha in both margin boxes of the R-56 block: the words, the place, the
+    size and the black are all right, and the paper shows nothing."""
+    out = css.replace(
+        "color:#000;vertical-align:middle", "color:rgba(0,0,0,.06);vertical-align:middle"
+    )
+    assert out.count("rgba(0,0,0,.06)") == 2, "the margin boxes' colour is not where expected"
+    return out
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_mutation_the_marking_alpha_goes_red_by_name(
+    browser: Any, served: tuple[str, SessionState], fmt: str
+) -> None:
+    """The marking at ``rgba(0,0,0,.06)`` is on every sheet, top and bottom, in the right words,
+    at 8 pt, and its ink is black — the PDF sets the fill alpha (``/ca .0588``) by ``gs`` and the
+    sheet shows (0.94, 0.94, 0.94) on white, 1.1:1 (a raster of it holds no dark pixel). The alpha
+    check names every sheet and band (the rest of the check cannot see it)."""
+    base, _st = served
+    page = _open(browser, base, "/help", css=_faint)
+    sheets, faults = _faults(page.pdf(format=fmt), _banner_text(page))
+    n = len(sheets)
+    assert n >= PAGES["/help"], ("/help no longer prints several sheets", n)
+    assert faults == [
+        f"sheet {i} of {n}: the {band} marking is illegible: ink (0.00, 0.00, 0.00) at alpha "
+        "0.06 over (1.00, 1.00, 1.00) prints as (0.94, 0.94, 0.94), 1.1:1"
+        for i in range(1, n + 1)
+        for band in ("top", "bottom")
+    ], faults
+    with pytest.raises(AssertionError):
+        _judge(page.pdf(format=fmt), _banner_text(page), at="6%", at_least=10)
+    page.context.close()
+
+
+def test_the_paper_keeps_the_fill_alpha_through_q_Q_and_forms() -> None:
+    """The reader's graphics state, on a hand-built sheet (no browser): the fill alpha is what the
+    ``gs`` operator's ExtGState (``/ca``) set; ``Q`` restores the alpha ``q`` saved; a form
+    XObject starts from the alpha it is drawn at; a line holding two runs records the LOWEST. (A
+    Chromium margin box sets its alpha once, outside any ``q``, so the browser twins cannot see
+    these three — each is red here by name.)"""
+    text = b"BT /F1 8 Tf 1 0 0 1 10 %d Tm (x) Tj ET"
+    page = (
+        b"/G2 gs q /G1 gs "
+        + text % 190
+        + b" Q "
+        + text % 170  # .25 inside q, .5 after Q
+        + b" q /G3 gs /Fm1 Do Q "  # the form's own line (150) is drawn at .1
+        + b"/G1 gs "
+        + text % 130
+        + b" /G2 gs BT /F1 8 Tf 1 0 0 1 40 130 Tm (x) Tj ET"
+    )
+    pdf = _pdf_of(
+        [
+            b"<</Type /Catalog /Pages 2 0 R>>",
+            b"<</Type /Pages /Kids [3 0 R] /Count 1>>",
+            b"<</Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources "
+            b"<</Font <</F1 5 0 R>> /ExtGState <</G1 6 0 R /G2 7 0 R /G3 8 0 R>> "
+            b"/XObject <</Fm1 9 0 R>>>>>>",
+            _stream_of(b"", page),
+            b"<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>",
+            b"<</Type /ExtGState /ca .25>>",
+            b"<</Type /ExtGState /ca .5>>",
+            b"<</Type /ExtGState /ca .1>>",
+            _stream_of(
+                b"/Type /XObject /Subtype /Form /BBox [0 0 200 200] "
+                b"/Resources <</Font <</F1 5 0 R>>>>",
+                text % 150,
+            ),
+        ]
+    )
+    (sheet,) = _Paper(pdf).sheets
+    assert sheet.alphas == {10.0: 0.25, 30.0: 0.5, 50.0: 0.1, 70.0: 0.25}, sheet.alphas
 
 
 def test_mutation_the_in_flow_bars_go_red_by_name(
