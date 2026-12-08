@@ -7,12 +7,15 @@
 
 - #738 (claude/nice-fermi-vwsjau) head ccd66645: G5 joined (e60ccf4f) + main merged (10bf48f9) + R-57 (translated texts re-fitted;
   proven on CI) + R-59. CI: everything green EXCEPT the browser job's two name-cap ids [compare-full-width-k1/k3] → R-60 (test
-  change, NOT yet made: Sonnet fixer + Sonnet re-verify in wt/PjCI, then copy, push) and macOS py3.10 "not acquired" (re-run once).
+  change, NOT yet made: Sonnet fixer + Sonnet re-verify on a worktree of 0a98195c — session12/briefs/pj-ci-r59.js is the
+  pattern — then copy, push; CI's font set: session12/notes/PjCI-fonts-ci3.conf.txt) and macOS py3.10 "not acquired" (re-run once).
 - #755 MERGED (231cc3bf, ADR-0564; main's run all green). #756 (CUI marking on every printed sheet, ADR-0565, v1.0.317, branch
   claude/cui-marking-every-printed-sheet-1796752103, worktree wt/cui): product verified; its chain (workflow wf_c9a37e5d-e61) was
-  in CUI-v2 (second LAW 1 verify) at 20:12Z; the fixer's work (25 tests, CI-font-proof count) is UNCOMMITTED in wt/cui — commit it,
-  push, read CI; MERGE NEEDS THE OPERATOR'S YES (their "1Y" covered #755 only).
-- G6 / Pe: brief + 17 amendments ruled (R-58; planR/briefs/G6/Pe.md, notes/ATK-Pe-AMENDMENTS.md). Build chain NOT started: start it
+  STOPPED by the lead at 20:30Z during CUI-v2 (the second LAW 1 verify, read-only) when the session handed off. Everything is
+  PUSHED at 3d3536c7 (25 tests; the CI-font-proof sheet count; jarvis's scanline hidden in print; the Chromium print path stated).
+  NEXT: re-run the second independent LAW 1 verify on 3d3536c7 (script: session12/briefs/cui-every-printed-sheet.js; its notes and
+  rulings 1-10: session12/notes/cui/), read CI; MERGE NEEDS THE OPERATOR'S YES (their "1Y" covered #755 only).
+- G6 / Pe: brief + 17 amendments ruled (R-58; session12/briefs/G6/Pe.md, session12/notes/ATK-Pe-AMENDMENTS.md). Build chain NOT started: start it
   when #738 is green (ADR-0564 models; one loop; lead_ruling_needed stop).
 - Rulings R-55 … R-60 in LEAD-RULINGS-A178.md. Two suggested side tasks are with the operator (installer shallow guard; sysmon HUD
   in print). Item 8's log archive waits for the open PRs.

@@ -103,3 +103,6 @@
   each side judged against its own rendering (`_held_to_its_cell`). PjCI-r59 (Sonnet) FIXED → PjCI-r59-v (Sonnet) PASS + 1 TEXT
   (the docstring's "exactly", fixed by the lead). M2 ("the sheet holds nothing") is EQUIVALENT on 8 of 10 params (the painter holds
   nothing there either) — recorded, not a gap the check can close.
+- 20:30Z HANDOFF (context at 87 %): the CUI workflow stopped during CUI-v2 (read-only); pending check-ins deleted; PR subscriptions
+  dropped (the next lead re-subscribes #738 and #756). G6's brief, amendments and the CUI / R-59 scripts and notes copied into
+  session12/ (the scratch folder does not survive a new machine). NEXT-LEAD-PROMPT's top block is the state.
