@@ -42,9 +42,10 @@ flow, so a page that printed to several sheets was marked on its first and last 
 `[1, 0 x 19, 1]`). **What:** `@page` margin boxes in `@page cui` / `@page unclassified`, chosen by the bar's own class;
 the in-flow bars print their ground and sit above jarvis's scanline. `tests/web/test_cui_marking_every_sheet_browser.py`
 reads the paper (std-lib PDF reader). **Do NOT re-open:** fixed-position bars (overlap), table header groups (no
-repeat), `string-set` (unsupported in Chromium 158) — each measured. **Next (lead rulings):** jarvis prints near-blank
-pages (its fixed `body::after` scanline); the sysmon HUD prints; `build_installers.py`'s shallow guard is blind in a
-linked worktree. **Traps paid:** `pdftotext` text is uppercase (the bar's `text-transform`); `emulate_media("screen")`
+repeat), `string-set` (unsupported in Chromium 158) — each measured. **Separate tasks (not this PR; jarvis's
+scanline IS fixed in it):** the sysmon HUD prints on sheets; `build_installers.py`'s shallow guard is blind in a
+linked worktree. **Limit:** the supported print path is Chromium (Edge, Chrome); Firefox / Safari mark the first and
+last sheet only. **Traps paid:** `pdftotext` text is uppercase (the bar's `text-transform`); `emulate_media("screen")`
 before `page.pdf()` prints screen media; a cross-load screen diff is noise — diff inside one page.
 
 ## An eighteenth pull request beside the campaign (2026-12-04 (c), ADR-0563 — HOTFIX: fastapi bounded `<0.142`, a fresh install answered HTTP 500; v1.0.313)

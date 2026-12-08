@@ -266,6 +266,10 @@ cursor:pointer;text-decoration:underline}
   :root:has(>body>.cui-banner.cui){page:cui}
   :root:has(>body>.cui-banner.unclassified){page:unclassified}
   .cui-banner{-webkit-print-color-adjust:exact;print-color-adjust:exact;position:relative;z-index:2}
+  /* jarvis's decorative scanline (hud.css: a fixed, full-viewport body::after, mix-blend-mode
+     screen) prints WITHOUT background graphics as one opaque white sheet over every page's
+     content: measured on /help, 21 sheets blank but for the margin marking. Off the paper. */
+  html[data-theme=jarvis] body::after{display:none}
 }
 
 /* A9 (WCAG 1.4.10 reflow) + a real small-screen (phone/tablet) layout: at ~200% zoom or narrow

@@ -17,11 +17,12 @@ PDFs (pristine and changed, four pages, both sizes): the same marking count on e
 Per sheet: exactly one text line in the top margin band (above the content area) and one in the
 bottom band, each the page's OWN banner text (its DOM ``textContent``, as printed: uppercase), in
 an ink at least 4.5:1 on whatever ground lies under it; nothing else shares those bands, so the
-marking covers nothing. Pages: ``/help`` (21 sheets) and the no-slide One-Pager; a CUI session, an
-UNCLASSIFIED session (whose sheets carry no CUI text at all), and a Spanish one; all four themes
-with background graphics on and off. The in-flow bars themselves print legibly in all four themes
-(their ground printed, above jarvis's fixed scanline). The screen is untouched: the rules are
-removed and restored inside ONE page and every element's box and style compared.
+marking covers nothing. Pages: ``/help`` (21 or 22 Letter sheets, by the fonts) and the no-slide
+One-Pager; a CUI session, an UNCLASSIFIED session (whose sheets carry no CUI text at all), and a
+Spanish one; all four themes with background graphics on and off. The in-flow bars themselves
+print legibly in all four themes (their ground printed, above jarvis's fixed scanline). The
+screen is untouched: the rules are removed and restored inside ONE page and every element's box
+and style compared.
 
 Each load-bearing check has a ``test_mutation_*`` twin: the served ``base.css`` is rewritten in the
 page (a route — never the file on disk) to c04193ae's rules, to a rule scoped to the first sheet,
@@ -73,6 +74,13 @@ class _Sheet:
     lines: dict[float, tuple[str, tuple[float, float, float]]] = field(default_factory=dict)
     #: filled shapes: (top, bottom, rgb) — distances from the top of the sheet
     fills: list[tuple[float, float, tuple[float, float, float]]] = field(default_factory=list)
+    #: every glyph run, in paint order: (order, x, top) — where its baseline starts on the sheet
+    runs: list[tuple[int, float, float]] = field(default_factory=list)
+    #: every filled shape, in paint order: (order, left, right, top, bottom) on the sheet
+    paints: list[tuple[int, float, float, float, float]] = field(default_factory=list)
+
+    def _order(self) -> int:
+        return len(self.runs) + len(self.paints)
 
 
 def _mul(m: tuple[float, ...], n: tuple[float, ...]) -> tuple[float, ...]:
@@ -242,7 +250,13 @@ class _Paper:
         return sheet
 
     def _paint(
-        self, content: bytes, resources: bytes, sheet: _Sheet, ctm0: tuple[float, ...], depth: int
+        self,
+        content: bytes,
+        resources: bytes,
+        sheet: _Sheet,
+        ctm0: tuple[float, ...],
+        depth: int,
+        paint0: tuple[tuple[float, float, float], bool, bool] = ((0.0, 0.0, 0.0), True, True),
     ) -> None:
         fonts = {
             k: int(v)
@@ -254,8 +268,17 @@ class _Paper:
                 rb"/([^\s/<>]+)\s+(\d+)\s+0\s+R", self._dict(resources, b"XObject")
             )
         }
-        ctm, ink = ctm0, (0.0, 0.0, 0.0)
-        saved: list[tuple[tuple[float, ...], tuple[float, float, float]]] = []
+        states = {
+            k: int(v)
+            for k, v in re.findall(
+                rb"/([^\s/<>]+)\s+(\d+)\s+0\s+R", self._dict(resources, b"ExtGState")
+            )
+        }
+        ctm = ctm0
+        #: the fill colour, and does a fill paint ONE opaque colour (not a pattern or gradient, not
+        #: translucent)? A form XObject starts from the graphics state it is drawn in.
+        ink, solid, opaque = paint0
+        saved: list[tuple[tuple[float, ...], tuple[float, float, float], bool, bool]] = []
         tm = tlm = _ID
         font: tuple[int, dict[int, str]] = (1, {})
         path: list[tuple[float, float]] = []
@@ -274,9 +297,11 @@ class _Paper:
                 table.get(int.from_bytes(raw[i : i + width], "big"), "�")
                 for i in range(0, len(raw) - width + 1, width)
             )
-            y = round(top_of(0, 0, _mul(tm, ctm)), 1)
+            at = _mul(tm, ctm)
+            y = round(top_of(0, 0, at), 1)
             line, _ = sheet.lines.get(y, ("", ink))
             sheet.lines[y] = (line + text, ink)
+            sheet.runs.append((sheet._order(), at[4], sheet.height - at[5]))
 
         for found in _TOKEN.finditer(content):
             op = found.group(3)
@@ -300,15 +325,24 @@ class _Paper:
                     stack.append(found.group(0))
                 continue
             if op == b"q":
-                saved.append((ctm, ink))
+                saved.append((ctm, ink, solid, opaque))
             elif op == b"Q" and saved:
-                ctm, ink = saved.pop()
+                ctm, ink, solid, opaque = saved.pop()
             elif op == b"cm":
                 ctm = _mul(tuple(nums(6)), ctm)
             elif op == b"rg":
-                ink = (nums(3)[0], nums(3)[1], nums(3)[2])
+                ink, solid = (nums(3)[0], nums(3)[1], nums(3)[2]), True
             elif op == b"g":
-                ink = (nums(1)[0],) * 3
+                ink, solid = (nums(1)[0],) * 3, True
+            elif op == b"cs":
+                solid = stack[-1:] != [b"/Pattern"]
+            elif op == b"scn":
+                solid = not (stack and stack[-1][:1] == b"/")
+            elif op == b"gs":
+                name = stack[-1][1:] if stack else b""
+                if name in states:
+                    alpha = re.search(rb"/ca\s+([\d.]+)", self._head(states[name]))
+                    opaque = alpha is None or float(alpha.group(1)) >= 1
             elif op == b"BT":
                 tm = tlm = _ID
             elif op == b"Tm":
@@ -340,6 +374,11 @@ class _Paper:
                 if path:
                     tops = [top_of(x, y, ctm) for x, y in path]
                     sheet.fills.append((min(tops), max(tops), ink))
+                    lefts = [ctm[0] * x + ctm[2] * y + ctm[4] for x, y in path]
+                    if solid and opaque:
+                        sheet.paints.append(
+                            (sheet._order(), min(lefts), max(lefts), min(tops), max(tops))
+                        )
                 path = []
             elif op in (b"n", b"S", b"s"):
                 path = []
@@ -355,6 +394,7 @@ class _Paper:
                         sheet,
                         _mul(own, ctm),
                         depth + 1,
+                        (ink, solid, opaque),
                     )
             stack.clear()
 
@@ -402,6 +442,20 @@ def _faults(pdf: bytes, marking: str) -> tuple[list[_Sheet], list[str]]:
             if ratio < 4.5:
                 faults.append(f"{where}: the {band} marking is illegible {ink} on {ground}")
     return sheets, faults
+
+
+def _shown(sheet: _Sheet) -> tuple[int, int]:
+    """(glyph runs in the content area, those of them NOT painted over by a shape filled after
+    them across the point their baseline starts at) — what the sheet shows, not what it holds."""
+    content = [r for r in sheet.runs if MARGIN_PT <= r[2] <= sheet.height - MARGIN_PT]
+    shown = 0
+    for order, x, top in content:
+        if not any(
+            later > order and left <= x <= right and t0 <= top <= t1
+            for later, left, right, t0, t1 in sheet.paints
+        ):
+            shown += 1
+    return len(content), shown
 
 
 def _judge(pdf: bytes, marking: str, *, at: object, at_least: int) -> list[_Sheet]:
@@ -602,20 +656,64 @@ def test_the_marking_prints_legibly_in_every_theme(
     page.context.close()
 
 
-_SNAPSHOT = """() => [...document.querySelectorAll('*')].map(e => {
-  const r = e.getBoundingClientRect(), c = getComputedStyle(e);
-  let text = [r.x, r.y, r.width, r.height].join(',');
+#: The share of a sheet's content-area glyph runs that must SHOW (not be painted over). Measured
+#: on /help and the no-slide One-Pager, Letter, backgrounds off and on: every sheet in every theme
+#: shows 64% or more (a rotated chart shape's bounding box over-counts what it covers); jarvis's
+#: scanline, printed without background graphics, left 1.1% or less showing on every sheet.
+SHOWN_AT_LEAST = 0.5
+#: base.css's print rule that keeps jarvis's scanline off the paper (lead ruling 1 on R-56)
+_SCANLINE_RULE = "html[data-theme=jarvis] body::after{display:none}"
+
+
+def _blank_faults(pdf: bytes) -> tuple[list[_Sheet], list[str]]:
+    """Every sheet whose content area shows less than :data:`SHOWN_AT_LEAST` of its text."""
+    sheets = _Paper(pdf).sheets
+    faults = []
+    for number, sheet in enumerate(sheets, 1):
+        content, shown = _shown(sheet)
+        if not content or shown < SHOWN_AT_LEAST * content:
+            faults.append(f"sheet {number} of {len(sheets)}: shows {shown} of {content} runs")
+    return sheets, faults
+
+
+@pytest.mark.parametrize("path", list(PAGES))
+def test_a_jarvis_print_shows_its_content_on_every_sheet(
+    browser: Any, served: tuple[str, SessionState], path: str
+) -> None:
+    """jarvis draws a decorative scanline as a fixed, full-viewport ``body::after`` blended with
+    ``mix-blend-mode: screen``. Printed WITHOUT background graphics (Chrome's default) Chromium
+    paints it as one opaque WHITE rectangle over the whole content area of every sheet, after the
+    content: the text is still in the PDF, but every sheet came out blank except its margin
+    marking. base.css keeps the overlay off the paper. THE PAPER is read: per sheet, the content
+    area's glyph runs that no later opaque solid fill paints over."""
+    base, _st = served
+    page = _open(browser, base, path, theme="jarvis")
+    for backgrounds in (False, True):
+        sheets, faults = _blank_faults(page.pdf(format="Letter", print_background=backgrounds))
+        assert len(sheets) >= PAGES[path], (path, "too few sheets", len(sheets))
+        assert not faults, (path, "backgrounds", backgrounds, faults)
+    page.context.close()
+
+
+#: every element's box and computed style — and the root's and body's ``::before``/``::after``
+#: (jarvis draws its scanline as ``body::after``: an element-only walk cannot see it)
+_SNAPSHOT = """() => [...document.querySelectorAll('*')].map(e => [e, null])
+    .concat([document.documentElement, document.body].flatMap(e =>
+      ['::before', '::after'].map(p => [e, p])))
+    .map(([e, pseudo]) => {
+  const r = e.getBoundingClientRect(), c = getComputedStyle(e, pseudo);
+  let text = pseudo ? pseudo : [r.x, r.y, r.width, r.height].join(',');
   for (let i = 0; i < c.length; i++) text += ';' + c[i] + ':' + c.getPropertyValue(c[i]);
   let h = 2166136261;  // FNV-1a over every computed property and the box
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-  return e.tagName + '#' + c.length + '#' + h;
+  return e.tagName + (pseudo || '') + '#' + c.length + '#' + h;
 })"""
-_TOGGLE = """(on) => {
+_TOGGLE = """(on, anchor) => {
   const sheet = [...document.styleSheets].find(s => (s.href || '').includes('/static/base.css'));
   if (!on) {
     window.__r56 = [];
     [...sheet.cssRules].forEach((rule, i) => {
-      if (rule.cssText.includes('@page cui')) window.__r56.push([i, rule.cssText]);
+      if (rule.cssText.includes(anchor)) window.__r56.push([i, rule.cssText]);
     });
     window.__r56.slice().reverse().forEach(([i]) => sheet.deleteRule(i));
     return window.__r56.length;
@@ -625,13 +723,16 @@ _TOGGLE = """(on) => {
 }"""
 
 
-def _screen_unchanged(page: Any, theme: str) -> None:
+def _screen_unchanged(page: Any, theme: str, anchor: str = "@page cui") -> None:
+    """Remove base.css's rule holding ``anchor`` (the R-56 block) and restore it, snapshotting
+    the screen with and without it."""
     with_rules, removed, without, restored = page.evaluate(
-        f"() => {{ const snap = {_SNAPSHOT}, toggle = {_TOGGLE};"
-        " const a = snap(); const n = toggle(false); const b = snap(); toggle(true);"
-        " return [a, n, b, snap()]; }"
+        f"(anchor) => {{ const snap = {_SNAPSHOT}, toggle = {_TOGGLE};"
+        " const a = snap(); const n = toggle(false, anchor); const b = snap(); toggle(true);"
+        " return [a, n, b, snap()]; }",
+        anchor,
     )
-    assert removed == 1, ("the R-56 rule block is not one @media print rule of base.css", removed)
+    assert removed == 1, ("the rule block is not ONE rule of base.css", anchor, removed)
     assert len(with_rules) == len(without) > 500, (len(with_rules), len(without))
     changed = [i for i, (a, b) in enumerate(zip(with_rules, without, strict=True)) if a != b]
     assert not changed, (
@@ -703,17 +804,23 @@ def _top_only(css: str) -> str:
     return out
 
 
-_ALL = [
-    f"sheet {n} of 21: no marking at the {band}" for n in range(1, 22) for band in ("top", "bottom")
-]
+def _all_unmarked(n: int) -> list[str]:
+    """The faults of a print of ``n`` sheets none of which carries the marking — ``n`` is what the
+    PDF HAS (the number of sheets depends on the machine's fonts: /help prints 21 Letter sheets on
+    one font set and 22 on CI's), never a count typed from one machine."""
+    return [
+        f"sheet {i} of {n}: no marking at the {band}"
+        for i in range(1, n + 1)
+        for band in ("top", "bottom")
+    ]
 
 
 @pytest.mark.parametrize(
     ("mutation", "expected"),
     [
-        (_without_block, _ALL),
-        (_first_sheet_only, _ALL[2:]),
-        (_top_only, [f for f in _ALL if f.endswith("bottom")]),
+        (_without_block, lambda every: every),
+        (_first_sheet_only, lambda every: every[2:]),
+        (_top_only, lambda every: [f for f in every if f.endswith("bottom")]),
     ],
     ids=["c04193ae", "first-sheet-only", "top-only"],
 )
@@ -721,15 +828,18 @@ def test_mutation_the_paper_check_goes_red_by_name(
     browser: Any,
     served: tuple[str, SessionState],
     mutation: Callable[[str], str],
-    expected: list[str],
+    expected: Callable[[list[str]], list[str]],
 ) -> None:
-    """/help prints 21 Letter sheets: the faults are exactly the sheets and bands the mutant
-    leaves unmarked — the first-sheet-only rule passes sheet 1 and fails 2..21 by name."""
+    """/help prints several Letter sheets: the faults are exactly the sheets and bands the mutant
+    leaves unmarked — the first-sheet-only rule passes sheet 1 and fails 2..n by name. ``n`` is
+    the sheet count the PDF has (it varies with the fonts), with a lower bound so the test still
+    proves a multi-sheet print."""
     base, _st = served
     page = _open(browser, base, "/help", css=mutation)
     sheets, faults = _faults(page.pdf(format="Letter"), _banner_text(page))
-    assert len(sheets) == 21, len(sheets)
-    assert faults == expected, faults
+    n = len(sheets)
+    assert n >= PAGES["/help"], ("/help no longer prints several sheets", n)
+    assert faults == expected(_all_unmarked(n)), faults
     with pytest.raises(AssertionError):
         _judge(page.pdf(format="Letter"), _banner_text(page), at="mutant", at_least=10)
     page.context.close()
@@ -765,4 +875,44 @@ def test_mutation_a_rule_outside_print_changes_the_screen(
     page = _open(browser, base, "/help", css=leak)
     with pytest.raises(AssertionError, match="the screen changes"):
         _screen_unchanged(page, "console")
+    page.context.close()
+
+
+def _scanline_printed(css: str) -> str:
+    """base.css without the print rule that hides jarvis's scanline."""
+    out = css.replace(_SCANLINE_RULE, "")
+    assert out != css, "the scanline rule is not where the mutation expects it"
+    return out
+
+
+def test_mutation_the_scanline_blanks_every_jarvis_sheet_by_name(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    """Without the rule every one of /help's sheets is blank, by name; with background graphics
+    on, the overlay prints as its faint gradient and the same sheets show (the check reads what is
+    painted, not the theme's name)."""
+    base, _st = served
+    page = _open(browser, base, "/help", theme="jarvis", css=_scanline_printed)
+    sheets, faults = _blank_faults(page.pdf(format="Letter"))
+    n = len(sheets)
+    assert n >= PAGES["/help"], ("/help no longer prints several sheets", n)
+    assert [f.split(":")[0] for f in faults] == [f"sheet {i} of {n}" for i in range(1, n + 1)], (
+        faults
+    )
+    assert not _blank_faults(page.pdf(format="Letter", print_background=True))[1]
+    page.context.close()
+
+
+def test_mutation_the_scanline_rule_on_screen_changes_the_screen(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    """The screen check sees the overlay: the same rule served OUTSIDE print goes red."""
+    base, _st = served
+
+    def leak(css: str) -> str:
+        return _scanline_printed(css) + "\n" + _SCANLINE_RULE + "\n"
+
+    page = _open(browser, base, "/help", theme="jarvis", css=leak)
+    with pytest.raises(AssertionError, match="the screen changes"):
+        _screen_unchanged(page, "jarvis", anchor="body::after")
     page.context.close()

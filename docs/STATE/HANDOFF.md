@@ -5,7 +5,7 @@
 > 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; the previous section (now the archive's top, verbatim)
 > carries ADR-0563's open items.
 
-STATUS (current) — Highest ADR on disk **ADR-0565** (ADR-0564 is held by the G6 Pe work on its own branch). Version
+STATUS (current) — Highest ADR on disk **ADR-0565** (ADR-0564 is #755's, on `main` @ `231cc3bf`). Version
 **1.0.317**: open pull requests #748, #751 and #753 claim 1.0.314, 1.0.315 and 1.0.316. LODESTAR **2.4.0**, untouched
 (`base.css` is not one of its members; `build_lodestar.py --check`: current, 1,275,244 bytes). Whether any of this is
 on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
@@ -16,10 +16,16 @@ on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3
   `@page unclassified`, chosen by `:root:has(>body>.cui-banner.cui|unclassified)`. Chromium paints margin boxes on
   every sheet, outside the content area — nothing is covered. The two strings are pinned word for word to
   `htmlkit.CUI_MARKING` / `UNCLASSIFIED_MARKING` through `_cui_marking`.
+- **jarvis's scanline kept off the paper** (the lead's ruling 1): `html[data-theme=jarvis] body::after{display:none}`
+  in the same `@media print` block. Printed without background graphics the fixed, full-viewport scanline is ONE
+  opaque white rectangle over each sheet's content — `/help` all sheets blank but for the margin marking (the
+  module's reader and a `pdftoppm` raster alike). Pinned by `test_a_jarvis_print_shows_its_content_on_every_sheet`
+  (red without the rule, green with it, backgrounds off and on) and two twins red by name; the screen unchanged in
+  all four themes.
 - **The in-flow bars stay** (fallback for a browser without margin boxes), `print-color-adjust: exact` (their ground
   prints: 10.37:1, jarvis 14.41:1 — economy mode had 3.76:1, jarvis ~1:1) and `position:relative; z-index:2` (above
   jarvis's fixed `body::after` scanline). `chrome.py` untouched; the screen unchanged.
-- **`tests/web/test_cui_marking_every_sheet_browser.py`** (21 tests; the computed browser census picks it up): prints
+- **`tests/web/test_cui_marking_every_sheet_browser.py`** (25 tests; the computed browser census picks it up): prints
   with Chromium and reads the paper with a std-lib PDF reader (CI's browser job has no poppler).
 
 ## What was measured (Chromium 158, `page.pdf`, per-sheet `pdftotext`; candidates appended to the served `base.css`)
@@ -37,24 +43,25 @@ on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3
 
 ## How it was verified
 
-- The module: **21 passed** on the worktree; against a scratch copy with `c04193ae`'s `base.css`: **21 failed, 1
-  error, 0 passed**. Mutation twins in the suite, red by name: block removed (all 42 sheet-bands), `@page cui:first`
+- The module: **25 passed** on the worktree (default fonts, /help 21 sheets; and under CI's font set, 22 sheets —
+  the sheet counts are derived from the PDF, never typed); against a scratch copy with `c04193ae`'s `base.css`: **25
+  failed, 1 error, 0 passed**. Mutation twins in the suite, red by name: block removed (all 42 sheet-bands), `@page cui:first`
   (sheets 2-21 exactly), top only (every bottom band), bars in jarvis without the block, the block as `@media all`
   ("the screen changes"). In scratch: z-index removed, `print-color-adjust` removed, text one letter short, ink
   `#ddd` — each red by its own name.
 - CSP / air-gap / banner / theme selection (22 modules): 303 passed, 3 skipped, 18 xfailed. `tests/installer/` 75
   passed. Gate on the final tree: see SESSION-LOG.
 
-## Deliberately NOT fixed — for the lead (each is beyond R-56)
+## Deliberately NOT fixed — separate tasks (each is beyond R-56; the lead's rulings 4 and 5)
 
-- **jarvis prints near-BLANK pages:** its fixed `body::after` scanline (`mix-blend-mode:screen`) whites out the whole
-  printed page area. `@media print{html[data-theme=jarvis] body::after{display:none}}` restores the content
-  (measured) — a change to every jarvis printout, so a ruling. Only the bar is lifted above it.
 - **The sysmon telemetry HUD prints** (fixed, bottom right) on sheets beside the bottom bar.
 - **`build_installers.py`'s shallow-boundary guard misses in a linked worktree** (reads `<git-dir>/shallow`; the list
   is in the common dir): it pinned the graft boundary `60d75e93` without refusing. Rebuilt with
   `SF_MPXJ_REF=163d1942…` (the ref `main`'s installers carry; tree-identical, verified by the tool).
-- Firefox / Safari print and the real print dialog's "Margins: None": UNVERIFIED.
+- **LIMIT: the supported print path is a Chromium-based browser (Edge, Windows' default, and Chrome).** The margin-box
+  marking is a Chromium feature; Firefox / Safari still print the in-flow bars on the first and last sheet only (the
+  lead's ruling 8; no detection, no print-time warning). Not run there: UNVERIFIED as a print. The real print
+  dialog's "Margins: None" is UNVERIFIED too.
 - The One-Pager's slide sheets (#738, stage Pj) are not on `main` and were not assumed.
 
 ## Traps this work paid for

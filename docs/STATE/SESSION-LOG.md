@@ -21313,7 +21313,7 @@ commit, not a rebase. The resolution:
 
 - **Branch** `claude/cui-marking-every-printed-sheet-1796752103` from `main` @ `c04193ae` (#754, v1.0.313), built in its
   own worktree by the lead's workflow (sub-agent CUI-b); the lead commits. v1.0.317 because #748 / #751 / #753 hold
-  1.0.314-316; ADR-0564 is held by the G6 Pe work.
+  1.0.314-316; ADR-0564 is #755's, on main at 231cc3bf (merged into this branch).
 - **RED, reproduced first** (Chromium 158.0.8127.88, `page.pdf`, `pdftotext` per sheet): `/help` 21 sheets
   `[1, 0 x 19, 1]` on Letter and A4; the no-slide `/onepager` 6 `[1,0,0,0,0,1]` / A4 5; `/analysis/TP5` 11 with the last
   sheet unmarked; `/` 4 `[1,0,1,0]`. Legibility (raster, `pdftoppm`): the in-flow bar 3.76:1 with backgrounds off, jarvis
@@ -21324,9 +21324,9 @@ commit, not a rebase. The resolution:
 - **The change:** one `@media print` block in `src/schedule_forensics/web/static/base.css` (margin boxes in
   `@page cui` / `@page unclassified`, chosen by `:root:has(>body>.cui-banner.<class>)`; the in-flow bars
   `print-color-adjust: exact` and `position:relative; z-index:2`). `chrome.py` untouched. New
-  `tests/web/test_cui_marking_every_sheet_browser.py` (21 tests) with a std-lib PDF reader, checked against `pdftotext`
+  `tests/web/test_cui_marking_every_sheet_browser.py` (25 tests) with a std-lib PDF reader, checked against `pdftotext`
   on 16 PDFs (per-sheet counts identical; heights within 2 pt of `-bbox`).
-- **GREEN / RED:** the module 21 passed on the worktree; 21 failed + 1 error, 0 passed against a scratch copy with
+- **GREEN / RED:** the module 25 passed on the worktree (and under CI's font set); 25 failed + 1 error, 0 passed against a scratch copy with
   `c04193ae`'s `base.css`. Mutation twins red by name in the suite (block removed, `:first`, top only, the bars without
   the block in jarvis, the block as `@media all`); in scratch: z-index, `print-color-adjust`, the text one letter short,
   `#ddd` ink — each red by its own name.
@@ -21341,3 +21341,4 @@ commit, not a rebase. The resolution:
   dir); recorded for the lead. `build_lodestar.py --check` current (1,275,244 bytes).
 - **For the lead (beyond R-56):** jarvis prints near-blank pages (the scanline); the sysmon HUD prints; the installer
   builder's worktree blind spot; Firefox / Safari and the real dialog's "Margins: None" UNVERIFIED.
+- **jarvis's scanline — FIXED in this PR (the lead's ruling 1):** `html[data-theme=jarvis] body::after{display:none}` inside the same `@media print` block keeps the overlay (printed without background graphics as ONE opaque white rectangle over each sheet's content — `/help` 21 of 21 sheets blank but for the margin marking, by the module's reader and by a `pdftoppm` raster alike) off the paper, pinned by `test_a_jarvis_print_shows_its_content_on_every_sheet` (the reader now keeps paint order and counts a content glyph run as shown unless a later opaque solid fill covers it; red on the merged branch, green with the rule, backgrounds off and on) and two twins red by name — the rule removed (every sheet) and the rule served outside print (the screen snapshot now includes the root's and body's pseudo-elements) — with the screen unchanged in all four themes and the module at 25 tests.
