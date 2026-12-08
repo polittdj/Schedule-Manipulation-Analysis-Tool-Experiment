@@ -435,6 +435,19 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-08 (e) — The dev install can bring a Playwright that cannot launch the machine's browser (session A179)
+
+* **What happened.** On a new cloud machine, `pip install -e '.[dev,browser]'` resolved `playwright>=1.45,<2` to 1.65.3.
+  Its driver's `browsers.json` names chromium build 1255 (Chrome 159, the one CI runs). This machine ships only build 1243
+  (Chrome 158, under `/opt/pw-browsers`, the build Node's `playwright-core` 1.63.0 names), so every browser test would have
+  died at launch, before one assertion ran. (A178 found the browser download host blocked; not retried here.)
+* **What worked.** Reading the two `browsers.json` files side by side, then `pip install 'playwright==1.63.0'`: a launch
+  printed `chromium 158.0.8127.88`.
+* **Rule:** after installing the dev extras on a new machine, launch the browser ONCE and print its version before any
+  browser test or agent runs. If it fails, pin the Python package to the version whose `browsers.json` names the build on
+  disk; never `playwright install` here. A green browser run here is Chrome 158; CI's is Chrome 159 — a difference beside
+  the fonts of entry (d), and one more reason a local green is not CI's green.
+
 ### 2026-12-08 (d) — A number measured in one browser's fonts is a claim about that machine: CI's runner has other faces (R-57, R-59, PR #756)
 
 * **Three times in one afternoon** a print test green on the build machine went red on CI's browser job, and each time the
