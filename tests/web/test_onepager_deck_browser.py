@@ -85,6 +85,11 @@ one-slide test is re-pinned BY NAME to that picture (renamed: it stood "inside i
 under the rule it no longer meets), seen red on the build as the verifier judged it and green
 after; the blob test gains the same full-screen leg.
 
+Added after CI's browser job (A178's R-57, 2026-12-08; seen red first on CI's font set without
+the painters' re-fit, both pages, and green with it): a slide the translator rewrites keeps its
+texts inside the svg on screen
+(:func:`test_a_translated_slide_keeps_its_texts_inside_it_on_screen`).
+
 The only skip is the suite's own module gate (no Python ``playwright``: the non-browser test
 matrix); CI's browser job installs it and fails on any skip.
 """
@@ -160,6 +165,12 @@ _SUB = (
     ".map(t => t.textContent).join(' ')"
 )
 _STORE = "() => JSON.stringify(Object.entries(sessionStorage))"
+#: One svg text as the painter left it: ``[the cell it was held to (its ``textLength``) or null,
+#: its own length — measured with the hold lifted for that instant and then put back]``.
+_FIT_JS = """(t) => { const cell = t.getAttribute('textLength');
+    t.removeAttribute('textLength'); const natural = t.getComputedTextLength();
+    if (cell !== null) t.setAttribute('textLength', cell);
+    return [cell === null ? null : parseFloat(cell), natural]; }"""
 #: Every sheet as built: its children in order, its strips, its source lines, its slide — and
 #: ``paper``: what the PRINT shows of it (read under print media). For the sheet, each of its
 #: children and its slide's svg: the computed ``visibility``, whether it and every ancestor is
@@ -169,8 +180,8 @@ _STORE = "() => JSON.stringify(Object.entries(sessionStorage))"
 #: its ``scrollWidth`` and ``clientWidth``, its computed ``overflow-x``, and the left and right
 #: edges of its TEXT (a Range over its contents) beside its own box's — and ``texts``: for the
 #: slide's svg, ``[its texts that have a box, how many of them end outside the svg's box, the
-#: farthest any ends outside it, px]``. ``held``: how many of the slide's texts the painter held
-#: to their cells (``textLength``).
+#: farthest any ends outside it, px]``. ``held``: each of the slide's texts, in order, as
+#: :data:`_FIT_JS` reads it (held to its cell or not, and its own length).
 _SHEETS = """() => {
   const part = (e) => { const r = e.getBoundingClientRect(); let shown = true, opacity = 1;
     for (let n = e; n && n.nodeType === 1; n = n.parentElement) {
@@ -219,11 +230,34 @@ _SHEETS = """() => {
                 Math.max(...t.map(r => Math.max(b.left - r.left, r.right - b.right)))];
       }),
     },
-    held: s.querySelectorAll('.op-print-host svg text[textLength]').length,
+    held: [...s.querySelectorAll('.op-print-host svg text')].map(__FIT__),
   }));
-}"""
-#: How many texts of the slide on SCREEN the painter held to their cells (``textLength``).
-_HELD = "(p) => document.querySelectorAll('#' + p + 'Host svg text[textLength]').length"
+}""".replace("__FIT__", _FIT_JS)
+#: Each text of the slide on SCREEN, in order, as :data:`_FIT_JS` reads it.
+_HELD = "(p) => [...document.querySelectorAll('#' + p + 'Host svg text')].map(" + _FIT_JS + ")"
+#: How far, as a share of its cell, a text's own length may move with the scale it is drawn at.
+#: The face is measured at the size it is RENDERED: on CI's fonts the same title (a 930-unit
+#: cell) measures 929.94 on the screen (scale 1.225) and 928.53 on the 960-px off-screen sheet
+#: (0.998) — 0.15 %. A text that close to its cell is held on one and not the other.
+_HAIR = 0.005
+
+
+def _held_alike(sheet: list[list[Any]], screen: list[list[Any]], at: object) -> None:
+    """The sheet's painter held its texts as the screen's did (fix-v1-r3's D3: a sheet is laid
+    out, never ``display:none``, so the painter MEASURES its texts — one not laid out measures
+    nothing and is held to nothing). Text by text: held on both, on neither, or — where the two
+    differ — only a text whose own length, measured on each, is within a hair (:data:`_HAIR`)
+    of its cell, i.e. a text the two render scales may honestly round either way. A text that
+    overruns its cell by more than that and is held on one but not the other is the defect."""
+    assert len(sheet) == len(screen), (at, "texts", len(sheet), len(screen))
+    for i, (one, other) in enumerate(zip(sheet, screen, strict=True)):
+        if (one[0] is None) == (other[0] is None):
+            continue
+        cell = one[0] if one[0] is not None else other[0]
+        for side, (_held, natural) in (("sheet", one), ("screen", other)):
+            assert abs(natural - cell) <= _HAIR * cell, (at, i, side, "held apart", natural, cell)
+
+
 #: What the print would show: the body's children that are not ``display:none``.
 _SHOWN = (
     "() => [...document.body.children].filter(e => getComputedStyle(e).display !== 'none')"
@@ -1521,8 +1555,8 @@ def test_print_gives_every_slide_its_own_marked_sheet(
         # sheet, so the PDF's count alone cannot tell the rule from its absence)
         assert sheet["breaks"] == ["page" if at < k - 1 else "auto", "avoid"], (at, sheet["breaks"])
     assert left == [0, False] and after == on_screen and left_by_pdf == 0
-    # the sheet of the slide the screen shows holds as many texts to their cells as the screen
-    assert sheets[0]["held"] == held, (sheets[0]["held"], held)
+    # the sheet of the slide the screen shows holds its texts to their cells as the screen does
+    _held_alike(sheets[0]["held"], held, 0)
     for fmt, long_side in (("Letter", 792.0), ("A4", 842.0)):
         assert len(paper[fmt]) == k, (fmt, paper[fmt])
         for width, height in paper[fmt]:
@@ -1682,8 +1716,8 @@ def test_a_source_line_at_the_name_cap_prints_whole_on_one_sheet_per_slide(
             assert sheet["order"] == ["mark", "slide", "source", "mark"], (shape, at)
             assert sheet["source"] == [[source, True, 0]], (shape, at)
             assert sheet["keys"] == _keys(pages[at]), (shape, at)
-            if at == 0:  # the slide the screen shows: as many texts held to their cells
-                assert sheet["held"] == held, (shape, sheet["held"], held)
+            if at == 0:  # the slide the screen shows: its texts held to their cells as there
+                _held_alike(sheet["held"], held, (shape, at))
             svg = sheet["paper"]["svgs"][0]
             box_w, box_h, _aspect = sheet["paper"]["fit"][0]
             natural = (svg[5] - svg[3]) * box_h / box_w
@@ -1840,6 +1874,75 @@ def test_the_pages_own_catalog_rewrites_the_marking_only_where_it_is_not_shielde
     for sheet in sheets:
         assert [s[1] for s in sheet["strips"]] == [marking, marking]
         assert sheet["source"] == [[source, True, 0]]
+
+
+#: The slide on SCREEN: ``[its texts that have a box, how many of them the stub rewrote, each
+#: text that ends past the svg's viewBox as [class, text, how far past, in viewBox units]]`` —
+#: the viewBox's corners mapped to the screen by the svg's own matrix.
+_PAST_VIEWBOX = """(p) => { const g = document.querySelector('#' + p + 'Host svg');
+  const m = g.getScreenCTM(), vb = g.viewBox.baseVal;
+  const a = new DOMPoint(vb.x, vb.y).matrixTransform(m);
+  const b = new DOMPoint(vb.x + vb.width, vb.y + vb.height).matrixTransform(m);
+  const t = [...g.querySelectorAll('text')].map(x => [x, x.getBoundingClientRect()])
+    .filter(([x, r]) => r.width > 0);
+  return [t.length, t.filter(([x]) => x.textContent.includes('<<MODEL ')).length,
+    t.map(([x, r]) => [x.getAttribute('class'), x.textContent,
+                       Math.max(a.x - r.left, r.right - b.x, a.y - r.top, r.bottom - b.y) / m.a])
+     .filter(e => e[2] > 0.1)];
+}"""
+
+
+def test_a_translated_slide_keeps_its_texts_inside_it_on_screen(browser: Any) -> None:
+    """A178's R-57: the painter fits each text to its cell again AFTER THE PAGE TRANSLATOR
+    REWRITES IT — at paint time and on ``fonts.ready`` only, a translated label runs past the
+    slide and is cut at the svg's edge. In a Spanish session with the translator ANSWERED (the
+    stub above: every text comes back longer), on BOTH pages and on every slide the pager shows,
+    once the slide's own texts were handed over and answered (a witness added after them comes
+    back rewritten), no text of the screen's slide ends past the svg's viewBox. Red first on CI's
+    font set (Calibri falls to Liberation Sans) without the observer: a label 3.76 units past on
+    the Timeline's slide 1 (a probe of that slide found three), a legend text past on the
+    Compare's."""
+
+    def answer(route: Any) -> None:
+        texts = [str(t) for t in json.loads(route.request.post_data or "{}").get("texts", [])]
+        route.fulfill(json={"translations": {t: f"<<MODEL {t}>>" for t in texts}})
+
+    for ident, k in ((TIMELINE_K2, 2), (COMPARE_K1, 1)):
+        case, st = _session(ident)
+        st.language = "es"
+        p, path = _where(case.kind)
+        with _serve(create_app(st)) as base:
+            context = browser.new_context(viewport={"width": 1500, "height": 950})
+            page = context.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+            page.route("**/api/translate", answer)
+            page.goto(base + path)
+            _painted(page)
+            assert len(_deck(page, p)) == k, ident
+            for at in range(1, k + 1):
+                if k > 1:
+                    assert _label(page, p) == f"Slide {at} of {k}", (ident, at)
+                witness = f"Zeuge nach der Folie {at}"
+                page.evaluate(
+                    "(w) => { const e = document.createElement('p'); e.className = 'pjWitness';"
+                    " e.textContent = w; document.body.appendChild(e); }",
+                    witness,
+                )
+                page.wait_for_function(
+                    "(w) => [...document.querySelectorAll('.pjWitness')]"
+                    ".some(e => e.textContent === '<<MODEL ' + w + '>>')",
+                    arg=witness,
+                )
+                _painted(page)
+                texts, rewritten, past = page.evaluate(_PAST_VIEWBOX, p)
+                assert texts > 50 and rewritten > texts // 2, (ident, at, texts, rewritten)
+                assert past == [], (ident, at, "past the slide", past)
+                if at < k:
+                    page.click(f"#{p}PageNext")
+                    _painted(page)
+            context.close()
+        assert errors == [], (ident, errors)
 
 
 # ── the slide shown across ONE form post ──────────────────────────────────────────────────────

@@ -88,3 +88,12 @@
   lead fixed → v1-r1 PASS → the A/B result added → re-verify 1 defect + 2 nits fixed. Merge waits on the operator's yes.
 - A/B replay (R-56): Opus missed both of Pj-v1's PRODUCT defects → the first verifier stays on the strongest model. LAW 1 print gap
   (POLARIS-wide, pre-existing) reproduced by the lead; taken to the operator.
+- 16:30Z CI browser job on dd0fc94c: 3 failed / 1296 passed (Pj's name_cap [compare-full-width-k1/k3] held 2 vs 3; the translator
+  print test 2 of 157 texts 13.4 px past the slide). One PR comment posted. PjCI-fix reproduced (3) under CI's font set (a
+  fontconfig of the runner's packages, `notes/PjCI-fonts-ci3.conf.txt`) and the mechanism of (1)(2) (render scale). R-57: the
+  held-count pin made per-text (0.5 %); translated texts re-fitted by a MutationObserver (3 lines per painter). PjCI-r57 FIXED →
+  PjCI-r57-v: 1 TEXT (a docstring's count, fixed by the lead) — untranslated K = 1 / K >= 2 hosts byte-identical (outerHTML, both
+  font sets), translated: 0 texts past on screen and sheets, both pages; the observer's fit count bounded. Carried in: 3 paths;
+  wheel + 9 installers rebuilt (the pyz carries neither script: --check current); installer tests 75 passed.
+- Operator 2026-12-08 ~17:45Z: "1Y 2Y" — merge #755 on green; open a POLARIS PR for the CUI marking on every printed sheet
+  (branch claude/cui-marking-every-printed-sheet-1796752103, workflow wf_c9a37e5d-e61).

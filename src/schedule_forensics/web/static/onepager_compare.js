@@ -229,6 +229,9 @@
     host.appendChild(svg);
     fitAll(fits);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (svg.isConnected) fitAll(fits); });
+    // R-57 (A178): a text the page translator rewrites has a new length, so fit it to its cell
+    // again (fitting sets attributes only, which this does not observe: it cannot re-trigger)
+    if (window.MutationObserver) new MutationObserver(function () { if (svg.isConnected) fitAll(fits); }).observe(svg, { childList: true, subtree: true, characterData: true });
     return svg;
   }
 

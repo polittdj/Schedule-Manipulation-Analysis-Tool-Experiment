@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <dir>/usr/share/fonts/X11/Type1</dir>
+  <dir>/usr/share/fonts/opentype/ipafont-gothic</dir>
+  <dir>/usr/share/fonts/opentype/tlwg</dir>
+  <dir>/usr/share/fonts/opentype/unifont</dir>
+  <dir>/usr/share/fonts/truetype/freefont</dir>
+  <dir>/usr/share/fonts/truetype/liberation</dir>
+  <dir>/usr/share/fonts/truetype/noto</dir>
+  <dir>/usr/share/fonts/truetype/wqy</dir>
+  <dir>/usr/share/fonts/truetype/dejavu</dir>
+  <dir>/tmp/claude-0/s/140378229121/scratchpad/build/scratch/PjCI-fix/fonts/mincho/usr/share/fonts</dir>
+  <cachedir>/tmp/claude-0/s/140378229121/scratchpad/build/scratch/PjCI-fix/fc/cache</cachedir>
+  <include ignore_missing="yes">/etc/fonts/conf.d</include>
+  <include ignore_missing="yes">/tmp/claude-0/s/140378229121/scratchpad/build/scratch/PjCI-fix/fonts/mincho/etc/fonts/conf.avail/65-fonts-ipafont-mincho.conf</include>
+</fontconfig>
