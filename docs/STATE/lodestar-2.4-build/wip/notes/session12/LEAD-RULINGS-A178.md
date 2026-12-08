@@ -261,3 +261,11 @@ exceeds its cell (beyond the hair), a held text is held to its cell, and every t
 0). That keeps fix-v1-r3 D3's property (the sheet is laid out and its painter measured) and catches both mutants (M1 "the sheet holds
 every text": a held text inside its cell; M2 "the sheet holds nothing": an unheld text past its cell or length 0). The screen-vs-sheet
 comparison is dropped; UNVERIFIED whether a real printer's machine picks different faces for screen and print.
+## R-60 (2026-12-08 ~20:20Z; the lead on Opus 5.5) — CI's browser job on ccd66645: 2 failed / 1298 passed, the same two name-cap ids
+[compare-full-width-k1 / k3], now "held inside its cell": the SHEET's title is held to 930 while its own length, read later, is 879.3
+(CI log scratch browserjob3.log). On CI's Chrome 159 the full-width glyphs' fallback face changes between the painter's fit (at
+`beforeprint`) and the test's read — system fallback faces are not FontFace objects, so `document.fonts.ready` does not wait for
+them. Nothing is cut (`_on_paper` green); on paper such a title can be STRETCHED (textLength), cosmetic. RULED: (1) TEST: the two
+held sub-checks of `_held_to_its_cell` apply to texts whose glyphs the slide's face covers; a text with full-width / fallback glyphs
+keeps "length > 0" and `_on_paper`'s "inside the slide" — say why in the docstring; M1 must stay red on the latin params. (2) The
+cosmetic stretch is RECORDED for stage F (UNVERIFIED on the operator's machine: Edge on Windows). Sonnet fixer + Sonnet re-verify.

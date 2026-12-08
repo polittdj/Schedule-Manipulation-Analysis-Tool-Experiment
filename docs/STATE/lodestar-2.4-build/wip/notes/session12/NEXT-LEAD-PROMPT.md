@@ -3,21 +3,20 @@
 - AFTER Thursday 2026-12-10 12:00 AM ET (Fable's weekly reset): for STAGE E pick Fable 5.2, effort high, Ultracode ON.
 - WHY: Opus builds and runs the first checks at about half Fable's price; Fable is kept for the one check of numbers and LAW 1.
 
-# STATE AT 2026-12-08 ~15:40Z (10:40 AM ET) — THIS BLOCK WINS over everything below it (the text below was written after G4)
+# STATE AT 2026-12-08 ~20:25Z (3:25 PM ET) — THIS BLOCK WINS over everything below it
 
-- Branch `claude/nice-fermi-vwsjau`, draft PR #738. G5 {Pj, D2e} is JOINED: commit e60ccf4f (both stages passed two independent
-  verifies; the lead read every changed line; R-55). It is pushed only once the whole suite (3 chunks) passes: check `git
-  ls-remote`, READ CI ON THE BRANCH HEAD FIRST, and S12-lead.md's last lines for what happened after this block was written.
-- The OPERATOR said YES to all eleven items of the 2026-12-08 rules audit (ADR-0564, on its OWN branch
-  `claude/modest-davinci-vttuyi` / its own PR from main, because new sessions start from main): a model per agent, ONE
-  verify-fix-reverify loop per verifier with a `lead_ruling_needed` stop, a 1M window and idle compaction off in
-  `.claude/settings.json`, gates that match CI, the lead merges PRs. NEW WORKFLOW SCRIPTS FOLLOW ADR-0564 (see
-  `session12/briefs/` for the newest script). An A/B replay (Opus on Pj-v1's brief, blind) decides whether the first verifier
-  may stay on Opus for good.
-- NEXT, in order: (1) the rules PR to green, then the lead merges it; (2) G6 {Pe} under ADR-0564's loop; (3) stage E on FABLE
-  after Thursday 05:00Z; ruling 16, ZF-09, the slack numbers; (4) stage F (its list: `lodestar/README.md` :54, :105-106,
-  `docs/USER-GUIDE.md` :354; the comments in `web/onepager.py` / `onepager_compare.py` that say "until that stage no printed
-  sheet … says it"; H's "1 items" / "1 rows"; R-55's standing records).
+- #738 (claude/nice-fermi-vwsjau) head ccd66645: G5 joined (e60ccf4f) + main merged (10bf48f9) + R-57 (translated texts re-fitted;
+  proven on CI) + R-59. CI: everything green EXCEPT the browser job's two name-cap ids [compare-full-width-k1/k3] → R-60 (test
+  change, NOT yet made: Sonnet fixer + Sonnet re-verify in wt/PjCI, then copy, push) and macOS py3.10 "not acquired" (re-run once).
+- #755 MERGED (231cc3bf, ADR-0564; main's run all green). #756 (CUI marking on every printed sheet, ADR-0565, v1.0.317, branch
+  claude/cui-marking-every-printed-sheet-1796752103, worktree wt/cui): product verified; its chain (workflow wf_c9a37e5d-e61) was
+  in CUI-v2 (second LAW 1 verify) at 20:12Z; the fixer's work (25 tests, CI-font-proof count) is UNCOMMITTED in wt/cui — commit it,
+  push, read CI; MERGE NEEDS THE OPERATOR'S YES (their "1Y" covered #755 only).
+- G6 / Pe: brief + 17 amendments ruled (R-58; planR/briefs/G6/Pe.md, notes/ATK-Pe-AMENDMENTS.md). Build chain NOT started: start it
+  when #738 is green (ADR-0564 models; one loop; lead_ruling_needed stop).
+- Rulings R-55 … R-60 in LEAD-RULINGS-A178.md. Two suggested side tasks are with the operator (installer shallow guard; sysmon HUD
+  in print). Item 8's log archive waits for the open PRs.
+
 - A NEW SESSION starts on a new machine: the scratch folder `$B` is gone. Re-make it from `session12/` (briefs/, notes/, the
   rulings), set B to the new scratchpad path in `_COMMON-R4.txt` and the workflow script, `pip install -e '.[dev,browser]'`,
   `uv python install 3.10`.
