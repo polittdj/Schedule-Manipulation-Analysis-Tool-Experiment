@@ -198,3 +198,19 @@ sheet names each file twice (the line and the slide's subtitle); a submit anothe
 integer; the next arrival lands on that slide). PROCESS (LESSONS 2026-12-08 (b)): fix-v1-r1 RECORDED the K = 1 full-screen change
 and Pj-v2 raised it as a "FINDING for the lead" at 11:52Z — inside the running workflow, where nothing stops for a lead finding —
 and only Pj-v2-r1 (13:12Z) called it a PRODUCT defect. A finding addressed to the lead is a STOP for the lead's ruling, not a note.
+## R-56 (2026-12-08 ~16:35Z; the lead on Opus 5.5) — THE A/B REPLAY (ADR-0564 decision 1's gate) and a LAW 1 PRINT FINDING.
+A/B: Opus 5.5, effort high, ran Pj-v1's own verifier brief BLIND (a sandbox `abr/` holding only what Pj-v1 could read; LEAD-RULINGS
+cut before R-54) against wt/PjAB = H5 + the Pj builder's tree as Pj-v1 judged it (equal to H5 + `scratch/Pj-v1/src.diff`, checked
+file by file). Verdict FIX-NEEDED: "product clean; 3 TEETH, 2 TEXT" (`notes/PjAB-RETURN.md`). Fable's Pj-v1 found 2 PRODUCT defects:
+D1 (an A4 sheet spills at the 120-character name cap in wide glyphs) — Opus did NOT find it; D2 (full screen wider than ~1436 px: the
+arrows do not page) — Opus MEASURED the symptom (32 px / 193 px overflow, "the arrow keys pan") but passed it to the lead as a
+ruling, not as a defect. 0 of 2 found as defects: THE SUB-RULE FALLS (ADR-0564 decision 1): the FIRST VERIFIER runs on the strongest
+available model (Fable when its weekly limit allows; until 2026-12-10 05:00Z that is Opus, R-54). n = 1: one stage, one run.
+What Opus found that Fable's v1 did not: a LAW 1 gap (below) and three TEETH (Alt / Meta unguarded, the KEEP set widened, the
+overflow threshold at +200) — stage E's backlog checks each against the FINAL tests (UNVERIFIED whether any still survives there).
+LAW 1 PRINT FINDING (pre-existing at H5, POLARIS-wide; outside this build's OWNS): a POLARIS page that prints to more than one sheet
+carries the CUI marking on the FIRST and LAST sheet only. The lead reproduced it (`session12/audit/lead-law1/*.py.txt`): /onepager
+with a window that holds nothing prints 6 sheets — sheet 1 opens with the marking, sheet 6 ends with it, sheets 2-5 carry 12-14 task
+names each and no marking; /help prints 21 sheets, marked [1, 0 x 19, 1]. Pages that draw a slide print Pj's sheets, each marked
+twice (2 of 2). Not in the A0923 register (grep). RULED: not fixed in #738 (POLARIS frozen; the page bodies are shared); taken to
+the operator as a POLARIS fix in its own PR (every printed sheet marked), LAW 1 priority.

@@ -435,6 +435,21 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-08 (c) — A blind A/B replay settles "which model verifies" in one run; and a different model finds different things (ADR-0564's gate, R-56)
+
+* **The replay.** Opus 5.5, effort high, got Fable's Pj-v1 verifier brief word for word. It ran against the very tree Pj-v1
+  judged (H5 plus the builder's diff, checked file by file). Its sandbox held only what Pj-v1 could read; the rulings were
+  cut before R-54. Fable had found 2 PRODUCT defects. Opus found neither as a defect: it never tried the 120-character name
+  cap in wide glyphs, and it MEASURED the full-screen overflow (193 px at 1920) but passed it to the lead as "a ruling",
+  because the brief did not name a remedy. The gate in ADR-0564 decision 1 fell. Cost: one agent, about 40 minutes.
+* **What Opus found that Fable did not:** a LAW 1 print gap that predates the build. A POLARIS page that prints to
+  several sheets marks only the first and the last; the lead reproduced it on /onepager with a window that holds nothing
+  (6 sheets, task names on 2-5, no marking) and on /help (21 sheets). It also found three test gaps. Two models on one
+  brief overlap less than expected: the second verifier's value is partly that it is a different reader.
+* **Rule:** before moving a role to a cheaper model, replay ONE real past run blind and count what it finds. n = 1 is
+  thin, so re-run it before changing the rule back. And "the brief names no remedy" is not a reason to call a measured
+  failure of a brief's own requirement anything but a defect.
+
 ### 2026-12-08 (b) — A fix that RECORDS a behaviour change has slipped it past the brief; a finding "for the lead" inside a running workflow reaches no lead (G5 join, session A178)
 
 * **The fix was the defect.** Pj-v1 found that the One-Pager's arrows could not page in full screen on a wide screen.

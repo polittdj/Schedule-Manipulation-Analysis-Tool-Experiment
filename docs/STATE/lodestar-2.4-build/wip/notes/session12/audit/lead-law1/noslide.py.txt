@@ -1,0 +1,38 @@
+"""Lead's own check: a One-Pager page that draws NO slide (window holds nothing) — does every printed sheet carry the CUI marking?"""
+import contextlib, socket, subprocess, sys, tempfile, threading, time
+from pathlib import Path
+from reports import page_space_population as pop
+from schedule_forensics.web.app import create_app, SessionState
+from schedule_forensics.web.chrome import _cui_marking
+import schedule_forensics, uvicorn
+from playwright.sync_api import sync_playwright
+print("import", schedule_forensics.__file__)
+case = next(c for c in pop.timeline_cases() if c.ident == "timeline-005-dense+long-tasks")
+st = pop.session(case); st.onepager_today = case.today
+_, marking = _cui_marking(st)
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+srv = uvicorn.Server(uvicorn.Config(create_app(st), host="127.0.0.1", port=port, log_level="error"))
+threading.Thread(target=srv.run, daemon=True).start()
+while not srv.started: time.sleep(0.1)
+base = f"http://127.0.0.1:{port}"
+names = [str(r[2]) for r in case.rows]
+with sync_playwright() as pw:
+    from web.browser_chrome import chrome_kwargs; b = pw.chromium.launch(**chrome_kwargs()); page = b.new_page(viewport={"width": 1500, "height": 950})
+    for label, window in (("whole list (a slide)", None), ("window holds nothing", ("1990-01-01", "1990-01-02"))):
+        page.goto(base + "/onepager"); page.wait_for_load_state("networkidle")
+        if window:
+            page.fill('form[action="/onepager/window"] input[name=start]', window[0])
+            page.fill('form[action="/onepager/window"] input[name=end]', window[1])
+            with page.expect_navigation(): page.click('form[action="/onepager/window"] button[value=apply]')
+        host = page.evaluate("() => !!document.getElementById('opHost')")
+        pdf = page.pdf(format="Letter")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "x.pdf"; p.write_bytes(pdf)
+            out = subprocess.run(["pdftotext", "-layout", str(p), "-"], capture_output=True, text=True).stdout
+        sheets = out.split("\f")[:-1] if out.endswith("\f") else out.split("\f")
+        per = [(marking in " ".join(sh.split()), sum(1 for n in names if n and n in sh)) for sh in sheets]
+        print("  marking:", repr(marking)); [print("  sheet", i+1, "head:", repr(" ".join(sh.split())[:110]), "| tail:", repr(" ".join(sh.split())[-110:])) for i, sh in enumerate(sheets)]
+        print(label, "| host:", host, "| sheets:", len(sheets), "| (marking on sheet, task names on sheet):", per)
+    b.close()
+srv.should_exit = True
