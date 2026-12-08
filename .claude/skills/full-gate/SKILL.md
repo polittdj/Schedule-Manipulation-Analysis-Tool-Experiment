@@ -1,11 +1,13 @@
 ---
 name: full-gate
-description: Run POLARIS/SMAT's complete pre-commit quality gate (ruff, ruff format, mypy --strict, bandit, pytest, node --check, parity) and triage every failure as real-vs-environment before touching anything. Use before EVERY commit, push, or PR in this repo; when asked to "run the gate", "run the tests", "run the checks", "is it green?", "check CI will pass"; after any edit to src/, tests/, docs/ or the vendored JS; and whenever a suite result needs to be reported. Encodes the exit-code, buffering and per-file traps this repo has already paid for.
+description: Run POLARIS/SMAT's complete pre-commit quality gate (ruff, ruff format, mypy --strict, bandit, pytest, node --check, parity) and triage every failure as real-vs-environment before touching anything. Use before every commit (the statics plus the touched tests) and at each stage join (the whole suite; ADR-0564); when asked to "run the gate", "run the tests", "run the checks", "is it green?", "check CI will pass"; after any edit to src/, tests/, docs/ or the vendored JS; and whenever a suite result needs to be reported. Encodes the exit-code, buffering and per-file traps this repo has already paid for.
 ---
 
 # The full gate
 
-CLAUDE.md: **run this before every commit.** CI (Python 3.11 + 3.13) runs the Python steps plus
+CLAUDE.md (ADR-0564): **each commit runs the statics (§1) plus the tests the change touches; once
+per stage join the whole suite (§2) runs, in CI or in background chunks with the results on disk;
+nothing is called green until CI is.** CI (Python 3.11 + 3.13) runs the Python steps plus
 `pip-audit` and enforces the coverage gates. The `node --check` step is local-only. Plain local
 `pytest -q` does **not** collect coverage — the 85/70 numbers are CI-enforced, so a local green
 `pytest` is not a coverage claim.
@@ -32,7 +34,8 @@ which -a ruff && pip show ruff | head -2      # PATH order vs installed version
 | 0.16.1 | **867** files — python **plus fenced `python` blocks inside markdown** |
 
 So a `SKILL.md`, ADR or doc containing an unformatted `python` block passes locally under the
-shadowed 0.15.x and **fails CI**, which resolves `ruff>=0.6` to the latest. If the two disagree, run
+shadowed 0.15.x and **fails CI**, which resolves `ruff>=0.16.1,<0.17` to the latest release inside that
+bound (pyproject's `dev` extra). If the two disagree, run
 the absolute path of the version CI will use. (`audit/*.md` is excluded in `pyproject.toml` on purpose
 — a formatter must never rewrite quoted evidence.)
 
@@ -64,9 +67,12 @@ warnings are not failures. Print the exit code explicitly, as above.
 
 ## 2. The suite
 
+Once per stage join, not per commit (ADR-0564). A whole local run outlasts one tool call: run it in
+the background with its output on disk (or in chunks) and read the summary line within 4 minutes.
+
 ```bash
 python -m pytest -q                                   # full suite
-python -m pytest -m parity                            # the Law-2 acceptance gate (~250 s, 49 tests)
+python -m pytest -m parity                            # the Law-2 acceptance gate (CI: `test` and `floor`)
 ```
 
 Single test / module:
@@ -101,7 +107,8 @@ coverage report --include='*/schedule_forensics/engine/*' --fail-under=85
 - `bandit` nosec *warnings* (see above).
 - A test that passes on a clean targeted re-run — that is a flake. Note it; do not edit it.
 - **Known intermittent:** the `/analysis` focus→tip family (`tests/web/test_float_tip_dismiss.py`,
-  `tests/web/test_float_tip_scroll.py`) — adjudicated, pre-existing, has **never** failed on CI.
+  `tests/web/test_float_tip_scroll.py`) — adjudicated, pre-existing; CI has run it since ADR-0418's census, and its first CI run failed both modules (a test race,
+  fixed with `settle_scroll()`; SESSION-LOG 2026-08-17 (d)).
   Do NOT chase.
 
 ### Installing playwright locally makes CI-invisible tests execute
@@ -111,11 +118,13 @@ Verified from `.github/workflows/ci.yml` + `pyproject.toml`, 2026-08-03:
 | job | installs | runs |
 | --- | --- | --- |
 | `test (3.11)` / `test (3.13)` | `.[dev]` — **no playwright** | everything; all playwright-gated tests **skip** |
-| `browser (measured-box proof)` | `.[dev,browser]` | **only** `tests/web/test_r11_panel_contract.py` |
+| `browser (measured-box proof)` | `.[dev,browser]` | every module `python tools/browser_modules.py` computes (a census, ADR-0418; a skip fails the job) plus `tests/reports/test_pptx_libreoffice_interop.py` |
 
-`playwright` lives in its own `[browser]` extra, not `[dev]`. So the moment you
-`pip install playwright` locally, ~19 browser tests start executing that **no CI job ever runs** —
-including the tip family above. Measured the same day: that family returned **2 failed**, then
+`playwright` lives in its own `[browser]` extra, not `[dev]`, so the `test` jobs skip every browser
+test and only the `browser` job runs them — the whole census, the tip family above included
+(re-read from `ci.yml` 2026-12-08; on 2026-08-03 that job ran one module and ~19 browser tests ran in
+no CI job). Installing playwright locally makes them execute in your container too. Measured
+2026-08-03: the tip family returned **2 failed**, then
 **0 failed** (pristine tree), then **1 failed** — three different answers on trees whose only
 difference was *markdown*. A varying count on an identical tree is the proof of a flake; **a pristine
 pass is not a discriminator when the diff cannot be causal — it is just another sample.**
@@ -147,7 +156,8 @@ Smallest correct change that resolves the root cause; match surrounding style an
 weakening an assertion — Law 2 outranks a green gate. If a real error needs a large refactor or a
 judgment call, report it with a precise diagnosis instead of fixing it.
 
-After fixing, **re-run the affected check and then the whole gate**. A fix verified only against the
+After fixing, **re-run the affected check, then the statics and every test the fix touches** (ADR-0564 decision 7:
+the whole suite runs once per stage join, in CI or in background chunks). A fix verified only against the
 test it targeted is how this repo shipped regressions.
 
 ## 6. Report

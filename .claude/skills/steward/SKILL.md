@@ -1,6 +1,6 @@
 ---
 name: steward
-description: Drive, watch and stand down on a POLARIS/SMAT pull request the way this repo has learned to — draft PRs the OPERATOR merges, the exact check set that means green, how a red cell is diagnosed (tree hashes first, the job's own log line second, "flake" never), what may be pushed and what may be posted, and how the branch is restarted after a squash-merge. Use whenever a session is subscribed to PR activity, a CI check is red or a merge conflict appears, a PR event or a self check-in arrives, or the operator asks to watch, babysit, steward or autofix a PR — and before any comment, merge or ready-for-review action on GitHub.
+description: Drive, watch and stand down on a POLARIS/SMAT pull request the way this repo has learned to — draft PRs the LODESTAR lead session squash-merges (ADR-0564), the exact check set that means green, how a red cell is diagnosed (tree hashes first, the job's own log line second, "flake" never), what may be pushed and what may be posted, and how the branch is restarted after a squash-merge. Use whenever a session is subscribed to PR activity, a CI check is red or a merge conflict appears, a PR event or a self check-in arrives, or the operator asks to watch, babysit, steward or autofix a PR — and before any comment, merge or ready-for-review action on GitHub.
 ---
 
 # PR steward (this repo's conventions and posture)
@@ -12,10 +12,11 @@ merge or approve). Where this file and a harness "never" disagree, the "never" w
 
 ## 1. Who does what
 
-- **Claude opens DRAFT PRs and drives them to green. The OPERATOR marks them ready and
-  squash-merges.** Every campaign PR (#620 … #637) followed this; a session never merges, never
-  marks ready, never approves. When the head is green and mergeable the session's job is to say so
-  in its handoff and stand down — a green, mergeable head is the only state that waits on a human.
+- **Claude opens DRAFT PRs and drives them to green. The LODESTAR lead session squash-merges them**
+  (ADR-0564; the operator's ask of 2026-12-04, confirmed 2026-12-08), in dependency order, once each
+  PR's gates hold: CI green on a head up to date with `main`, not WIP, its own session finished, its
+  documents true, an independent review. Any other session never merges, never marks ready, never
+  approves: when its head is green and mergeable it says so in its handoff and stands down.
 - One PR per branch, branched FRESH from `origin/main` (`git fetch origin` first — the local `main`
   is stale between sessions). Squash-merges make stacked branches conflict: never stack.
 - **After a squash-merge, restart the branch with `--prune`:**
@@ -33,17 +34,18 @@ merge or approve). Where this file and a harness "never" disagree, the "never" w
 ## 2. What "green" means here — read `ci.yml`, not memory
 
 - `.github/workflows/ci.yml`: jobs `test (3.11)` · `test (3.13)` · `floor (declared minimum)` ·
-  `browser (measured-box proof)` · `cui-guard (Law 1 blocklist over this push/PR's diff)` · `check`
-  (needs `test`, `floor`, `cui-guard`; `browser` is NOT in its `needs`). A concurrency group per ref
+  `browser (measured-box proof)` · `cui-guard (Law 1 blocklist over this push/PR's diff)` ·
+  `lodestar on Python 3.10 (…)` on ubuntu-latest, windows-latest and macos-latest · `check`
+  (needs `test`, `floor`, `cui-guard`, `lodestar-py310`; `browser` is NOT in its `needs`). A concurrency group per ref
   with `cancel-in-progress: true`: **every push cancels the previous run** — a cancelled run is not
   a verdict, and the PR's verdict is read on its FINAL head only.
 - `.github/workflows/installer-smoke.yml` (`linux` · `windows`) is **path-filtered** to
   `installer/**`, `tools/installer/**` and its own file: a PR that rebuilt the installers shows
-  **eight** checks; a docs-only or `.claude/`-only PR legitimately shows **six**. Confirm which set
-  applies before calling a run incomplete.
+  **eleven** checks; a docs-only or `.claude/`-only PR legitimately shows **nine** (counted from both
+  workflow files, 2026-12-08). Confirm which set applies before calling a run incomplete.
 - No *Claude Approvals* check runs on this repository as of 2026-09-04. If one appears, its rows are
   blockers to work, never an ask to the author.
-- **After the operator merges, read `main`'s OWN run for the squash commit** (the run created seconds
+- **After the merge, read `main`'s OWN run for the squash commit** (the run created seconds
   after the merge — #1728 for `c89e9c3b`, #1732 for `3c3c398`). A red cell on `main` for a tree
   identical to the green PR head is the RUNNER's claim, not the merge's: compare
   `git rev-parse <merge>^{tree}` with `git rev-parse <pr-head>^{tree}` before believing it, and
@@ -104,9 +106,11 @@ Commit with the session's trailers; `git push -u origin <branch>`, retrying only
 (2 s / 4 s / 8 s / 16 s). One validated push beats three speculative ones — each push cancels the
 run in flight.
 
-The full suite (~40 min) does not gate the first push of a session's work; its result is recorded
-in a **docs-only follow-up commit** to `SESSION-LOG.md` (the PR number, the gate figures, `main`'s
-run) — the pattern every campaign PR used. That follow-up push restarts CI; read the final head.
+The full suite (~40 min) does not gate each commit (ADR-0564): each commit runs the statics plus the
+tests it touches; once per stage join the whole suite runs, in CI or in background chunks with the
+results on disk; nothing is called green until CI is. Its result is recorded in a **docs-only
+follow-up commit** to `SESSION-LOG.md` (the PR number, the gate figures, `main`'s run) — the pattern
+every campaign PR used. That follow-up push restarts CI; read the final head.
 
 ## 5. What may be posted on GitHub
 

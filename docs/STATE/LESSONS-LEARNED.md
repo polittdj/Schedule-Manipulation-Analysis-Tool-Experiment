@@ -495,6 +495,18 @@ those fixed defects in earlier "closed" fixes:
   `tests/web/test_onepager_source.py.orig` that the lead had committed and that nine verify rounds never saw.
   **Rule:** a verifier reads the diff it was given. A `git ls-files` census of the commit is a separate check.
 
+### 2026-12-08 — A pin keyed on a statement's wording goes silent when the fix rewords the statement: mutate the NEW text, not only the old
+
+* **What happened.** ADR-0564 retired three strict xfails (A0923-TST-002 / -004 / -005) by correcting the skill text they
+  read. Each test checks a statement only when its phrasing matches (TST-005's ruff check looks for "which resolves
+  `ruff…` to the latest"). The first rewrite said "to the newest 0.16.x": the test went GREEN, and a mutant that put
+  a wrong bound into the new sentence stayed GREEN too — the check had switched itself off.
+* **What worked.** Mutating the NEW text, after the red-on-old / green-on-new pair: the silent mutant exposed it, the
+  wording was put back inside the pattern, and the mutant went red by name.
+* **The lesson.** Red on the old text and green on the new is not enough for a statement-keyed pin: the green can come
+  from the statement having left the pin's sight. Mutate the corrected statement and watch the pin go red, and say in
+  the test which statements it still holds (TST-005 now holds one of its four).
+
 ### 2026-12-07 (b) — A split's counts must sum to the whole; stop a workflow only between read-only steps; a ruling that says two strings are equal is a premise, not a fact (LODESTAR 2.5, G4)
 
 * **`--ignore-glob='tests/test_*.py'` dropped a directory.** The whole suite was split in two chunks (`tests/web tests/lodestar
