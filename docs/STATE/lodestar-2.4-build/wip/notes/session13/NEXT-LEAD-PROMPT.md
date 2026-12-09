@@ -5,6 +5,8 @@
 
 # STATE AT 2026-12-09 ~03:30Z (10:30 PM ET 12-08) — THIS BLOCK WINS over everything below it (A179's hand-off)
 
+- #738 head 24dd5a92 = G6 JOINED (its 3 test files + LESSONS 2026-12-09 + these notes); CI on 24dd5a92: 11/11 GREEN
+  (the whole-suite check of the join). A docs-only commit after it records this line: read CI on the CURRENT head first.
 - #738 (claude/nice-fermi-vwsjau) head 7be803ab: R-60 landed (2668bf89, CI 11/11), #756 MERGED into it (83b56373, the nine
   installers regenerated at v1.0.317, SF_MPXJ_REF=163d1942…), session13 notes (7be803ab). CI on 7be803ab: 11/11 GREEN.
 - #756 (ADR-0565, every printed sheet carries the CUI marking) MERGED by A179 on the operator's yes (R-62): main @ 59ca3053, squash
