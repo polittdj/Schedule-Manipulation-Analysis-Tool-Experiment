@@ -435,6 +435,20 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-09 — A fix round closes the instance it is handed; say the CLASS, or the next verifier finds its twin (G6 / Pe, #756; session A179)
+
+* **What happened.** Four verify rounds in a row found a LAW 1 guard that ran a CUI session only: the studio's printed strips
+  (C1), the two programs' export routes (A2), then the K = 1 print path. Each fixer closed exactly the case it was named,
+  and the next verifier found the same hole one sink or one K away. Ruling R-65 stopped it by naming the class: EVERY
+  marking assertion runs under a CUI AND an UNCLASSIFIED session, on both programs, on every sink, at K = 1 and K >= 2.
+  #756 showed the same shape in its paper check: words and place were pinned, then size (a 1 pt marking passed), then
+  alpha (a 6 % marking passed).
+* **Also paid for:** marking a draft ready starts a Codex review that lands about six minutes later — after an immediate
+  merge. And this machine type restarted the container four times in eight hours; `/tmp`, the worktrees and pip survived
+  every time, so `Workflow({scriptPath, args, resumeFromRunId})` lost only the agent in flight.
+* **Rule:** a fixer's brief names the CLASS a defect belongs to (every session kind, every sink, every K), and its
+  re-verify re-runs every mutant named so far. Read the bot reviewer before the merge, not after.
+
 ### 2026-12-08 (e) — The dev install can bring a Playwright that cannot launch the machine's browser (session A179)
 
 * **What happened.** On a new cloud machine, `pip install -e '.[dev,browser]'` resolved `playwright>=1.45,<2` to 1.65.3.

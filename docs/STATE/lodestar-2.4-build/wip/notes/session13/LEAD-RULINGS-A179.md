@@ -36,3 +36,57 @@ THE BOUNDARY (R-53's rule): this round closes the legibility class the existing 
 the size, the ink, the alpha. The re-verify re-runs every mutant named so far (1 pt, 7 pt, alpha, #fff, page swap, text-indent,
 max-height, margin 0). A survivor of a NEW kind found after this round is RECORDED and ruled by the lead, not fixed in a further
 automatic round.
+
+## R-65 (2026-12-09 ~01:35Z) — G6 / Pe after the first loop: Pe-v1 FIX-NEEDED -> Pe-fix-v1 FIXED -> Pe-v1-r1 FIX-NEEDED. PRODUCT CLEAN
+in every check (both programs, CUI and UNCLASSIFIED probes). The re-verify found a SECOND instance of Pe-v1's class: a marking guard
+that runs a CUI session only (A2: POLARIS²'s pptx routes can hard-code the CUI text — mutant O3 — and every test stays green), plus
+a TEETH gap on a LAW 1 pin (A2 never checks the swimlane's name whole: mutant O4 drops `<b>` from it, green). ADR-0564: LAW 1 guard
+survivors reopen the stage. RULED: ONE more round, and it closes the CLASS, not the instance (the lesson of Ps): EVERY marking
+assertion in Pe's three files runs under a CUI session AND an UNCLASSIFIED session, for BOTH programs and EVERY sink Pe judges —
+each program's pptx slides, LODESTAR's pdf pages (annex included), each program's printed sheets (C1, done in fix-v1), the studio
+over HTTP (B1's /marking) — with O3, its LODESTAR twin (the export route hard-codes the CUI text) and V1 red by name. A2 asserts
+the shape named "Lane name: " + MARKS holds MARKS whole on each program's pptx (and LODESTAR's pdf lane block); O4 red by name.
+TEXT: C2's docstrings say what C2 judges (the inside-bar texts) — the every-text POLARIS² sweep is BACKLOG for stage E (~1 h);
+C1's "the same, byte for byte" becomes "equal as values; A1 holds the bytes". The re-verify re-runs EVERY mutant named so far
+(builder MA1-MC4b, V1, V5, the dates mutant, O3 + its twin, O4). Then the chain goes on to the second independent verify (v2).
+BOUNDARY (R-53 / R-64): a survivor of a NEW kind after this round is recorded for the lead, not fixed in another automatic round.
+
+## R-66 (2026-12-09 ~02:25Z) — G6 / Pe: Pe-fix-v1-r2 FIXED (the class closed: every marking assertion runs CUI AND UNCLASSIFIED on
+both programs and every sink; O3, O3L, O4, O4P, V1, V4, MK and every earlier mutant red by name); Pe-v1-r2 STOP for ONE lead ruling,
+otherwise clean (0 product faults in 4 LENS A runs). THE NEW KIND (verified by the lead in the code): `reports/session_payload.py`
+writes the record's `"marking"` from `getattr(st, "unclassified", False)` (:368, since 64643f37 / #732, 2026-10-01); POLARIS²'s
+`SessionState` has no `unclassified` (web/state.py: 0 hits; its classification is `ai_config.classification`), so POLARIS²'s One-Pager
+exports RECORD `cui` in an UNCLASSIFIED session beside correct UNCLASSIFIED strips, and a restore of such a file into LODESTAR re-marks
+the session CUI. Over-marking — the safe direction — but the file's record contradicts its strips. RULED (a): RECORDED for the operator
+as a POLARIS fix (src, shared file, POLARIS frozen: its own PR, beside the Firefox / Safari question); A1 stays a CUI-session test and
+its docstring says why (no xfail, no typed divergence — no cross-PR wedge). The lead fixed Pe-v1-r2's two TEXT items in wt/Pe: A2's
+"the last PDF page" -> "the last slide's PDF page — the annex follows it"; A1 and the module docstrings "byte for byte" -> "as canonical
+JSON (types kept)" (the browser module's pointer to A1 too). ruff / format clean; the reports file "10 passed in 19.07s". RECORD
+(over-marking, pre-existing, not Pe's): the workbook's print header / footer is the fixed CUI sentence in an UNCLASSIFIED session too
+(reports/xlsx.py :69-78). The chain goes on to the SECOND independent verify (Pe-v2) with its one loop.
+
+## R-67 (2026-12-09 ~03:00Z) — G6 / Pe: Pe-v2 (the SECOND independent verify) FIX-NEEDED with a lead question. PRODUCT CLEAN: its own
+oracle, 8 sessions x both programs (Timeline / Compare, K2 / K1, CUI / UNCLASSIFIED), "CHECKS ok 1200 FAULTS 0", with teeth. D1: the
+studio's K = 1 printed sheet (`.ls-print-zone`, the `if (!P)` branch of printPages) is held in NO test for an UNCLASSIFIED session —
+mutant K1Z (the K = 1 branch writes the CUI sentence) survives Pe's module, test_lodestar_studio_browser.py whole and the deck /
+progress files. RULED: NOT a new kind — it is R-65's CLASS at another K (the lesson of Ps: hold a line at K = 1 AND K >= 2; the
+brief's LAW 1 line names "every printed sheet, both programs, K = 1 and K >= 2"). FIX in the one v2 loop: C1's UNCLASSIFIED twin
+gains a K = 1 case for each page (Timeline and Compare) on BOTH programs — the studio's one sheet and POLARIS²'s one sheet: both
+strips == UNCLASSIFIED_MARKING (never the CUI sentence), visible under print media, ONE source line == the typed route line,
+page.pdf 1 sheet on Letter and A4 — K1Z red by name, every earlier mutant still red; plus Pe-v2's two TEXT items (the reports module
+docstring's "uploaded the way a browser uploads it" is A1's only; the lodestar file names /onepager-compare/clear for Compare).
+Sonnet fixer (tests only, anti-weakening), Opus re-verify. V3 (POLARIS²'s every-text contrast sweep) stays BACKLOG for stage E.
+
+## R-68 (2026-12-09 ~03:40Z) — G6 / Pe ENDS. Pe-fix-v2 FIXED (R-67: the K = 1 print of both programs in CUI and UNCLASSIFIED; K1Z,
+K1P, K1N red) -> Pe-v2-r1 FIX-NEEDED + a lead question. PRODUCT CLEAN: its own oracle "CHECKS 1428 FAULTS 0" (K3 / K1, CUI /
+UNCLASSIFIED, both programs, every sink), with teeth; every mutant named in G6 (MA1-3, V1, V4, V5, O3, O3L, O4, O4P, R1-3, MB1, MB2,
+MK, MC1-3, MC4b, T23, K1Z, K1P, K1N, the dates mutant) red by name on the final files. THE NEW KIND: no module holds that
+LODESTAR's printed strips reach the PAPER legibly (print-color-adjust:exact, ink on ground >= 4.5:1) at any K — N6a / N6b / N6c
+survive every test, the whole LODESTAR print files included; Polaris²'s strips are held by Pj (:204 / :1599 / _on_paper). The gap
+dates from D2e (G5; STAGE-E-G5's L10 held the studio's strips by text only); today every sheet carries two legible strips on paper
+(the verifier's raster probe ink.py: 16 sessions x 2 programs, 0 unmarked). RULED (b): RECORDED for STAGE E as an extension of
+L10 — the fix the verifier wrote (C1, its twin and the K = 1 test read each LODESTAR strip's computed printColorAdjust == 'exact'
+and its ink on ground >= 4.5:1, as Pj's _on_paper does; N6a red on the K = 1 ids, N6b on C1 and the twin, N6c on all), ~30 min.
+The G6 chain stops here; the lead JOINS Pe. The verifier's TEXT item ("K = 1 is a code path of its own on each program" — true of
+LODESTAR's `if (!P)` branch only; Polaris² builds its one sheet through the same sheets()) is fixed by the lead at the join. V3
+(Polaris²'s every-text contrast sweep, ~1 h) stays in stage E's backlog.
