@@ -90,3 +90,11 @@ and its ink on ground >= 4.5:1, as Pj's _on_paper does; N6a red on the K = 1 ids
 The G6 chain stops here; the lead JOINS Pe. The verifier's TEXT item ("K = 1 is a code path of its own on each program" — true of
 LODESTAR's `if (!P)` branch only; Polaris² builds its one sheet through the same sheets()) is fixed by the lead at the join. V3
 (Polaris²'s every-text contrast sweep, ~1 h) stays in stage E's backlog.
+
+## R-69 (2026-12-09 ~06:10Z) — THE OPERATOR'S ANSWERS (typed "1. Y 2. N"): (1) YES — a POLARIS fix so a print from a browser that
+does not paint @page margin boxes (Firefox / Safari: the Codex P1 on #756; CUI ruling 8's LIMIT) gives ONE sheet that says to print
+from Edge or Chrome instead of sheets with no marking: its own POLARIS PR from main 59ca3053, ADR-0566, v1.0.318 (#748 / #751 / #753
+claim 1.0.314-316; #756 took 1.0.317), fail closed (a browser that is not shown to be Chromium-based prints the notice), built and
+verified as #756 was (builder, two independent LAW 1 verifies, one loop each; Opus while Fable is spent). (2) NO — the Polaris²
+export record's "cui" in an UNCLASSIFIED session (R-66) is NOT fixed: it stays a RECORD (over-marking, the safe direction); A1
+stays a CUI-session test.

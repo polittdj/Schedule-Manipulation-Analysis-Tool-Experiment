@@ -23,10 +23,13 @@
   and ink on ground — mutants N6a / N6b / N6c survive; today every sheet is legible) — extend STAGE-E-G5's L10, ~30 min;
   Polaris²'s every-text contrast sweep in C2 (V3, ~1 h).
 - Rulings R-61 … R-68: `session13/LEAD-RULINGS-A179.md` (with A178's R-27 … R-60, A177, A176 — they override every brief).
-- ASKED, NOT ANSWERED (A179, ~02:30Z): 1. a POLARIS fix so a Firefox / Safari print gives one "print from Edge or Chrome" sheet
-  instead of unmarked middle sheets; 2. a POLARIS fix so an UNCLASSIFIED One-Pager export records "unclassified" (R-66:
-  `reports/session_payload.py` :368 reads `st.unclassified`, which POLARIS²'s SessionState lacks — over-marking, safe direction).
-  Each is its own small POLARIS PR if the operator says yes.
+- THE OPERATOR ANSWERED ("1. Y 2. N", R-69): (1) YES — a POLARIS fix so a print from a browser that does not paint @page margin
+  boxes (Firefox / Safari) gives ONE marked sheet saying print from Edge or Chrome, fail closed: ADR-0566, v1.0.318, branch
+  claude/polaris-print-guard-non-chromium from main 59ca3053. A179 LAUNCHED its build (session13/briefs/print-guard-r69.js;
+  builder + two LAW 1 verifies). If S13-lead.md's last lines do not show it committed and pushed, the worktree may be gone
+  (a new machine): re-run that script from the start on a fresh worktree of the branch. Merging it: the lead, when its gates
+  hold (the operator's standing ask). (2) NO — the Polaris² export record's "cui" in an UNCLASSIFIED session (R-66) stays a
+  RECORD.
 - RECORDS for the operator (not yet asked): R-35, R-40 (swap time 1.975 s -> 4.722 s), R-44's cost, the new words (STAGE-E-G5.md,
   W1-W6), web/i18n.py :1008 (the Spanish marking lacks "No"), "121 rows", R-55's records; NEW from A179: the workbook's print
   header / footer says CUI in an UNCLASSIFIED session too (reports/xlsx.py :69-78, over-marking); the CLI exhibit pack
