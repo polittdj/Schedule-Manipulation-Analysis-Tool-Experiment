@@ -25,9 +25,10 @@
 - Rulings R-61 … R-68: `session13/LEAD-RULINGS-A179.md` (with A178's R-27 … R-60, A177, A176 — they override every brief).
 - THE OPERATOR ANSWERED ("1. Y 2. N", R-69): (1) YES — a POLARIS fix so a print from a browser that does not paint @page margin
   boxes (Firefox / Safari) gives ONE marked sheet saying print from Edge or Chrome, fail closed: ADR-0566, v1.0.318, branch
-  claude/polaris-print-guard-non-chromium from main 59ca3053. A179 LAUNCHED its build (session13/briefs/print-guard-r69.js;
-  builder + two LAW 1 verifies). If S13-lead.md's last lines do not show it committed and pushed, the worktree may be gone
-  (a new machine): re-run that script from the start on a fresh worktree of the branch. Merging it: the lead, when its gates
+  claude/polaris-print-guard-non-chromium from main 59ca3053. BUILT, verified twice (PASS, PASS), re-run by A179 and
+  PUSHED as DRAFT PR #757 (head fba0aeeb, from main 59ca3053). NEXT: read #757's CI; when green, mark it ready, wait ~6 min
+  for the Codex review, then squash-merge (the lead's job, R-69); then #738 merges main (rebuild its wheel + nine installers)
+  and re-runs its print files — #757 adds a print guard that hides page content in a non-Chromium print (Pj's sheets too). Merging it: the lead, when its gates
   hold (the operator's standing ask). (2) NO — the Polaris² export record's "cui" in an UNCLASSIFIED session (R-66) stays a
   RECORD.
 - RECORDS for the operator (not yet asked): R-35, R-40 (swap time 1.975 s -> 4.722 s), R-44's cost, the new words (STAGE-E-G5.md,
