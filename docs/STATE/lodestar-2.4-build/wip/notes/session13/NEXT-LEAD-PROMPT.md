@@ -26,7 +26,9 @@
 - THE OPERATOR ANSWERED ("1. Y 2. N", R-69): (1) YES — a POLARIS fix so a print from a browser that does not paint @page margin
   boxes (Firefox / Safari) gives ONE marked sheet saying print from Edge or Chrome, fail closed: ADR-0566, v1.0.318, branch
   claude/polaris-print-guard-non-chromium from main 59ca3053. BUILT, verified twice (PASS, PASS), re-run by A179 and
-  PUSHED as DRAFT PR #757 (head fba0aeeb, from main 59ca3053). NEXT: read #757's CI; when green, mark it ready, wait ~6 min
+  PUSHED as DRAFT PR #757 (head d54ec39e after a test-only fix: the shipped-static census pin 79 -> 80 for printguard.js).
+  At A179's stand-down its CI was green but for one test job still running and macOS py3.10 'not acquired by Runner' (0 steps):
+  re-run that job ONCE when the run completes (the operator's standing OK; tell them). NEXT: subscribe to #757; read its CI; when green, mark it ready, wait ~6 min
   for the Codex review, then squash-merge (the lead's job, R-69); then #738 merges main (rebuild its wheel + nine installers)
   and re-runs its print files — #757 adds a print guard that hides page content in a non-Chromium print (Pj's sheets too). Merging it: the lead, when its gates
   hold (the operator's standing ask). (2) NO — the Polaris² export record's "cui" in an UNCLASSIFIED session (R-66) stays a
