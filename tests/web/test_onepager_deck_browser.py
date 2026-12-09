@@ -121,6 +121,17 @@ from schedule_forensics.web.app import SessionState, create_app
 from schedule_forensics.web.chrome import _cui_marking
 from web.browser_chrome import chrome_kwargs
 from web.onepager_twin import twin_xlsx
+from web.test_print_guard_non_chromium_browser import (
+    _FORCE_UNLAYERED,
+    NOT_CHROMIUM,
+    NOTICE,
+    _banner_text,
+    _force_removed,
+    _guard_faults,
+    _lifted,
+    _no_layer,
+    _rewriter,
+)
 
 #: The cases, by the population's own names, and the K each needs (``test_onepager_deck_page``'s).
 TIMELINE_K1 = "timeline-008-full-span+links"
@@ -148,9 +159,14 @@ FILE_MARKS = 'Area & "Team" <b>\'s.xlsx'
 PLAIN = "Area n xTeamx xxscriptxxbxxs"
 #: The one-slide page's census at H5, with H5's scripts: ``(elements outside the slide's host,
 #: sha256 of the page's sorted ids)`` — printed by this test on the H5 copy (2026-12-08).
+#: 2026-12-09, ADR-0566 (main's print guard, merged in): +2 elements, the ids unchanged — the
+#: ``printguard.js`` ``<script>`` in the head and the ``.sf-print-guard`` ``<div>`` in the body,
+#: neither with an id. Measured on the merged tree: the census without those two is H5's
+#: (627 / 977, the same hashes), with them 629 / 979. (In Chromium ``printguard.js`` also sets
+#: the class ``sf-print-marks`` on ``<html>`` — an attribute, not an element: not counted.)
 H_CENSUS = {
-    "timeline": (627, "67b71b47dd59300b45c631d669dc6628be01ab891cb4540bd2cce851fb986273"),
-    "compare": (977, "a2694cc0e0c66e61ae17d3846ab41e8cb07d89b8ce37b2886a41706d5945d07d"),
+    "timeline": (629, "67b71b47dd59300b45c631d669dc6628be01ab891cb4540bd2cce851fb986273"),
+    "compare": (979, "a2694cc0e0c66e61ae17d3846ab41e8cb07d89b8ce37b2886a41706d5945d07d"),
 }
 
 _KEYS = (
@@ -2568,6 +2584,100 @@ def test_a_list_of_one_item_prints_one_marked_sheet(browser: Any, kind: str, lin
     for fmt in ("Letter", "A4"):
         assert len(paper[fmt]) == 1 and paper[fmt][0][0] > paper[fmt][0][1], (fmt, paper[fmt])
         assert len(paints[fmt]) == 1 and paints[fmt][0] >= 3 + 1, (fmt, paints[fmt])
+
+
+# ── main's print guard (ADR-0566) over the deck ───────────────────────────────────────────────
+
+#: Each print's own record, written by a ``beforeprint`` listener added AFTER the page's scripts
+#: (so it runs after the deck's builder): ``[the body's op-paged class, sheets built]``.
+_AT_PRINT = """() => { window.__sfAtPrint = [];
+  addEventListener('beforeprint', () => window.__sfAtPrint.push([
+    document.body.classList.contains('op-paged'),
+    document.querySelectorAll('.op-print-pages .op-print-page').length])); }"""
+#: the two faults the guard's judge names when the marking bars are not printed
+_NO_BARS = ["no marking bar at the top of the sheet", "no marking bar at the bottom of the sheet"]
+
+
+def _guarded_print(
+    browser: Any, ident: str, formats: tuple[str, ...], css: Any = None
+) -> tuple[int, str, list[tuple[str, list[str]]], list[list[Any]], list[str]]:
+    """The deck page printed by a browser that is NOT shown to be Chromium (main's
+    ``NOT_CHROMIUM`` init script: no ``userAgentData``, so ``printguard.js`` keeps the guard),
+    ``css`` rewriting the served ``base.css`` in the page (a route, never the file). Returns
+    ``(K, the marking, [(format, the guard's faults)], each print's record, page errors)``."""
+    case, st = _session(ident)
+    p, path = _where(case.kind)
+    _cls, marking = _cui_marking(st)
+    with _serve(create_app(st)) as base:
+        context = browser.new_context(viewport={"width": 1500, "height": 950})
+        context.add_init_script(NOT_CHROMIUM)
+        page = context.new_page()
+        if css is not None:
+            page.route(re.compile(r".*/static/base\.css(\?.*)?$"), _rewriter(css))
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(base + path)
+        _painted(page)
+        assert not _lifted(page), "the guard is lifted"
+        assert _banner_text(page) == marking
+        k = len(_deck(page, p))
+        page.evaluate(_AT_PRINT)
+        faults = []
+        for fmt in formats:
+            _sheets, found = _guard_faults(page.pdf(format=fmt), marking, NOTICE["en"])
+            faults.append((fmt, found))
+        at_print = page.evaluate("() => window.__sfAtPrint")
+        _close(page)
+    return k, marking, faults, at_print, errors
+
+
+@pytest.mark.parametrize(
+    ("ident", "k"),
+    [(TIMELINE_K1, 1), (TIMELINE_K2, 2), (COMPARE_K3, 3)],
+    ids=["timeline-k1", "timeline-k2", "compare-k3"],
+)
+def test_a_browser_not_shown_to_be_chromium_prints_the_deck_as_one_guarded_sheet(
+    browser: Any, ident: str, k: int
+) -> None:
+    """Main's print guard (ADR-0566, R-70) over this deck: a browser not shown to be Chromium
+    prints the One-Pager — at K = 1, 2 and 3, on Letter and A4 — as ONE sheet holding both
+    marking bars and the notice and nothing else, judged by main's own ``_guard_faults``. The
+    deck's print rule (``body.op-paged>:not(.op-print-pages){display:none!important}``) IS in
+    effect at each print — the deck built its K sheets and set ``op-paged`` — and the guard's
+    FORCE rules out-rank it (the mutation twin below takes them out: red by name)."""
+    found, _marking, faults, at_print, errors = _guarded_print(browser, ident, ("Letter", "A4"))
+    assert errors == [] and found == k
+    assert at_print == [[True, k], [True, k]], at_print
+    assert faults == [("Letter", []), ("A4", [])], faults
+
+
+def test_mutation_the_guards_force_rules_removed_hide_the_bars_on_the_deck(browser: Any) -> None:
+    """The twin, red by name: ``base.css`` served WITHOUT R-70's force rules (the
+    ``@layer sf-print-guard`` block and the unlayered force rule, removed in the page by main's
+    own mutation helpers) — the deck's print rule hides both marking bars, the notice alone
+    prints. The deck test above is what this proves able to fail."""
+    found, _marking, faults, at_print, errors = _guarded_print(
+        browser,
+        TIMELINE_K2,
+        ("Letter",),
+        css=lambda c: _force_removed(_no_layer(c), _FORCE_UNLAYERED),
+    )
+    assert errors == [] and found == 2 and at_print == [[True, 2]], at_print
+    assert faults == [("Letter", _NO_BARS)], faults
+
+
+def test_without_the_layer_the_unlayered_force_alone_holds_on_the_deck(browser: Any) -> None:
+    """A browser that does not parse ``@layer`` drops the guard's ``@layer sf-print-guard``
+    block (simulated here: ``base.css`` served without it, by main's own helper): the UNLAYERED,
+    id-boosted force rule (1,2,2) must then hold the two marking bars against the deck's print
+    rule (0,2,1) on its own — the property that browser depends on. The two-copy test above
+    cannot show it: with either copy alone the bars still print. Red by name when the unlayered
+    force rule is removed as well (the lead's R-73 check, 2026-12-09)."""
+    found, _marking, faults, at_print, errors = _guarded_print(
+        browser, TIMELINE_K2, ("Letter",), css=_no_layer
+    )
+    assert errors == [] and found == 2 and at_print == [[True, 2]], at_print
+    assert faults == [("Letter", [])], faults
 
 
 # ── the pager in every theme ──────────────────────────────────────────────────────────────────
