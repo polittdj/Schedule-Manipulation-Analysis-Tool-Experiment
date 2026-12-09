@@ -167,14 +167,15 @@ def test_shipped_static_assets_are_not_mislabelled() -> None:
     frame of LODESTAR — the standalone One-Pager program); 72 -> 74 in ADR-0541 (``lodestar.ico``,
     ``lodestar_launch.css``); 74 -> 79 in ADR-0543, LODESTAR 2.0 (+6: ``lodestar_view.js``,
     ``lodestar_slide.js``, ``lodestar_studio.js``, ``lodestar_launch.js``,
-    ``lodestar_tokens.css``, ``lodestar_studio.css``; -1: v1's ``lodestar.css``, deleted). The
+    ``lodestar_tokens.css``, ``lodestar_studio.css``; -1: v1's ``lodestar.css``, deleted); 79 -> 80
+    in ADR-0566 (``printguard.js``, the print guard of a browser that cannot mark every sheet). The
     count is pinned deliberately: this guard's subject is a bulk-upload rotation that mislabelled
     99 intake files, so a NEW shipped asset must be an explicit decision rather than something
     that slips in under a glob. Top-level files only — the one sub-folder is pinned by its own
     test below.
     """
     assets = sorted(p for p in STATIC.iterdir() if p.is_file())
-    assert len(assets) == 79  # ADR-0543: LODESTAR 2.0's own files (+6 -1)
+    assert len(assets) == 80  # ADR-0566: printguard.js (+1)
     wrong = {
         p.name: tool.detect_family(p.read_bytes())
         for p in assets
