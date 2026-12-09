@@ -1,0 +1,649 @@
+"""A browser that cannot mark every printed sheet prints ONE sheet that says so (Law 1).
+
+R-69 / ADR-0566. ADR-0565 marks every printed sheet of a POLARIS page by drawing the marking in
+the ``@page`` margin boxes — a Chromium feature. A browser that does not paint margin boxes prints
+the two in-flow marking bars on the FIRST and LAST sheet only, the sheets between them unmarked.
+So ``base.css`` now prints, by default, ONE sheet: the two bars (the session's own marking text)
+and a notice in the session's language — "This browser cannot mark every printed sheet. Print this
+page from Microsoft Edge or Google Chrome." — and nothing of the page's content.
+``static/printguard.js`` lifts that guard (``html.sf-print-marks``) only where the browser SHOWS
+it is Chromium-based: a ``Chromium`` entry, version 131 or later, in
+``navigator.userAgentData.brands``.
+
+There is no Firefox or Safari here. A browser that is not shown to be Chromium is SIMULATED in
+Chromium by an init script that deletes ``Navigator.prototype.userAgentData`` before any page
+script runs (Firefox and Safari have no ``userAgentData``); Chromium still paints its margin boxes
+on that sheet, so the check reads the CONTENT AREA, which is what a browser without margin boxes
+prints: the top bar first, the bottom bar last, the notice between them, nothing else — and the
+margin bands hold nothing but the marking.
+
+THE PAPER IS READ with ADR-0565's std-lib reader (``_Paper`` in
+``test_cui_marking_every_sheet_browser``), never poppler. The pages: ``/help`` (21 or 22 Letter
+sheets, by the fonts) and the One-Pager with a date window that holds nothing (several sheets);
+Letter and A4; CUI, UNCLASSIFIED and Spanish sessions; four themes, background graphics off and
+on; the boot screen and the home page; scripting off.
+
+With the guard LIFTED (Chromium, as served) the print is the print without this change, sheet for
+sheet: the same page is printed, then the change is taken out of it in place — its two
+``base.css`` rules, the notice, the class — and printed again; every text line, glyph size, fill
+alpha, glyph run and filled shape of every sheet must match. The machine's telemetry HUD prints on
+every sheet and changes every two seconds, so ``/api/system`` answers both prints with ONE
+response. The screen is unchanged in Chromium and in the simulated browser: every element's box
+and computed style, with the change and without it, in one synchronous step.
+
+Mutation twins, red by name: the guard never set (the script lifts it everywhere; the CSS guard
+removed), the guard set in Chromium too (the script never lifts it), the notice without the
+marking, the guard served outside print (the screen).
+
+The only skip is the suite's own module gate (no Python ``playwright``: the non-browser matrix);
+CI's browser job installs it and fails on any skip.
+"""
+
+from __future__ import annotations
+
+import re
+import socket
+import threading
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import replace
+from typing import Any
+
+import pytest
+
+from reports import page_space_population as pop
+from schedule_forensics.ai.backend import AIConfig, Classification
+from schedule_forensics.web import i18n
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
+from web.browser_chrome import chrome_kwargs
+from web.test_cui_marking_every_sheet_browser import (
+    EMPTY_WINDOW,
+    FORMATS,
+    MARGIN_PT,
+    THEMES,
+    _composite,
+    _contrast,
+    _norm,
+    _Paper,
+    _Sheet,
+    _shown_rgb,
+)
+
+#: What the ONE sheet says, per language — written here, not read from the product: the test
+#: states what the paper must say.
+NOTICE = {
+    "en": "This browser cannot mark every printed sheet. Print this page from Microsoft Edge or "
+    "Google Chrome.",
+    "es": "Este navegador no puede marcar cada hoja impresa. Imprima esta página desde Microsoft "
+    "Edge o Google Chrome.",
+    "fr": "Ce navigateur ne peut pas marquer chaque feuille imprimée. Imprimez cette page depuis "
+    "Microsoft Edge ou Google Chrome.",
+    "de": "Dieser Browser kann nicht jedes gedruckte Blatt kennzeichnen. Drucken Sie diese Seite "
+    "aus Microsoft Edge oder Google Chrome.",
+    "pt": "Este navegador não consegue marcar todas as folhas impressas. Imprima esta página a "
+    "partir do Microsoft Edge ou do Google Chrome.",
+}
+#: A browser with no ``navigator.userAgentData`` (Firefox, Safari), simulated in Chromium.
+NOT_CHROMIUM = "delete Navigator.prototype.userAgentData;"
+#: (path, the fewest sheets it prints with the guard lifted — the defect needs several)
+PAGES = {"/help": 10, "/onepager?empty-window": 3}
+#: the class printguard.js sets where the guard is lifted
+LIFTED = "sf-print-marks"
+
+
+# ── the served session ────────────────────────────────────────────────────────────────────────
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@pytest.fixture(scope="module")
+def served() -> Iterator[tuple[str, SessionState]]:
+    pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
+    import uvicorn
+
+    case = next(c for c in pop.timeline_cases() if c.ident == "timeline-005-dense+long-tasks")
+    st = pop.session(case)
+    st.onepager_today = case.today
+    app = create_app(st)
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    threading.Thread(target=server.run, daemon=True).start()
+    for _ in range(150):
+        if server.started:
+            break
+        time.sleep(0.1)
+    yield f"http://127.0.0.1:{port}", st
+    server.should_exit = True
+
+
+@pytest.fixture(scope="module")
+def browser() -> Iterator[Any]:
+    pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
+    from playwright.sync_api import sync_playwright
+
+    pw = sync_playwright().start()
+    b = pw.chromium.launch(**chrome_kwargs())
+    yield b
+    b.close()
+    pw.stop()
+
+
+def _rewriter(rewrite: Callable[[str], str]) -> Callable[[Any], None]:
+    """A route handler serving the fetched body through ``rewrite`` (ONE argument: playwright
+    passes the request too to a handler that takes two)."""
+
+    def serve(route: Any) -> None:
+        response = route.fetch()
+        route.fulfill(response=response, body=rewrite(response.text()))
+
+    return serve
+
+
+def _open(
+    browser: Any,
+    base: str,
+    path: str,
+    *,
+    theme: str = "console",
+    chromium: bool = True,
+    script: bool = True,
+    init: str | None = None,
+    css: Callable[[str], str] | None = None,
+    guard_js: Callable[[str], str] | None = None,
+) -> Any:
+    """``path`` in a new context. ``chromium=False`` simulates a browser with no
+    ``userAgentData``; ``script=False`` turns scripting off; ``init`` is one more init script;
+    ``css`` / ``guard_js`` rewrite the served ``base.css`` / ``printguard.js`` IN THE PAGE (a route,
+    never the file on disk). ``/api/system`` answers every poll with its first response."""
+    ctx = browser.new_context(viewport={"width": 1500, "height": 950}, java_script_enabled=script)
+    ctx.add_init_script(f"try{{localStorage.setItem('sf-theme','{theme}')}}catch(e){{}}")
+    if not chromium:
+        ctx.add_init_script(NOT_CHROMIUM)
+    if init is not None:
+        ctx.add_init_script(init)
+    page = ctx.new_page()
+    frozen: list[str] = []
+
+    def system(route: Any) -> None:
+        if not frozen:
+            frozen.append(route.fetch().text())
+        route.fulfill(status=200, content_type="application/json", body=frozen[0])
+
+    page.route(re.compile(r".*/api/system(\?.*)?$"), system)
+    for pattern, rewrite in (
+        (r".*/static/base\.css(\?.*)?$", css),
+        (r".*/static/printguard\.js(\?.*)?$", guard_js),
+    ):
+        if rewrite is not None:
+            page.route(re.compile(pattern), _rewriter(rewrite))
+    if path == "/onepager?empty-window":
+        page.goto(base + "/onepager")
+        page.wait_for_load_state("networkidle")
+        form = 'form[action="/onepager/window"]'
+        page.fill(f"{form} input[name=start]", EMPTY_WINDOW[0])
+        page.fill(f"{form} input[name=end]", EMPTY_WINDOW[1])
+        with page.expect_navigation():
+            page.click(f"{form} button[value=apply]")
+        assert page.evaluate("() => !document.getElementById('opHost')"), "the window drew a slide"
+    else:
+        page.goto(base + path)
+    page.wait_for_load_state("networkidle")
+    if script:
+        assert page.evaluate("document.documentElement.dataset.theme") == theme
+    return page
+
+
+def _lifted(page: Any) -> bool:
+    return bool(page.evaluate(f"document.documentElement.classList.contains('{LIFTED}')"))
+
+
+def _banner_text(page: Any) -> str:
+    texts = page.evaluate(
+        "[...document.querySelectorAll('body > .cui-banner')].map(e => e.textContent)"
+    )
+    assert len(texts) == 2 and texts[0] == texts[1], texts
+    return str(texts[0])
+
+
+# ── the check: ONE sheet, the two bars, the notice, nothing else ─────────────────────────────
+
+
+def _legibility(sheet: _Sheet, y: float, ink: tuple[float, float, float]) -> float:
+    """The contrast of the line at ``y`` AS PRINTED (ADR-0565's rule): its ink composited at its
+    lowest fill alpha over the ground under it (the last shape filled across it, else paper)."""
+    grounds = [rgb for t0, t1, rgb in sheet.fills if t0 <= y <= t1]
+    ground = grounds[-1] if grounds else (1.0, 1.0, 1.0)
+    printed = _composite(ink, sheet.alphas[y], ground)
+    return _contrast(printed, ground)
+
+
+def _guard_faults(pdf: bytes, marking: str, notice: str) -> tuple[list[_Sheet], list[str]]:
+    """The guard's sheet, read from the paper: exactly ONE sheet; its content area's first line is
+    the marking bar and its last line is the marking bar (what a browser without margin boxes
+    shows); every line between them is the notice, and nothing else; the margin bands hold
+    nothing but the marking (Chromium's margin boxes); the bars and the notice print at 4.5:1 or
+    more. Returns the sheets and every fault, by name."""
+    sheets = _Paper(pdf).sheets
+    bar, said = _norm(marking), _norm(notice)
+    if len(sheets) != 1:
+        faults = [f"prints {len(sheets)} sheets, not one"]
+        everything = "".join(_norm(t) for s in sheets for t, _ink in s.lines.values())
+        if said not in everything:
+            faults.append("no notice on any sheet")
+        return sheets, faults
+    (sheet,) = sheets
+    faults = []
+    ordered = sorted(sheet.lines.items())
+    inside = [(y, t, ink) for y, (t, ink) in ordered if MARGIN_PT <= y <= sheet.height - MARGIN_PT]
+    for y, (text, _ink) in ordered:
+        if (y < MARGIN_PT or y > sheet.height - MARGIN_PT) and _norm(text) != bar:
+            faults.append(f"the margin holds {text!r}")
+    texts = [_norm(t) for _y, t, _ink in inside]
+    rest = list(inside)
+    if texts[:1] == [bar]:
+        rest = rest[1:]
+    else:
+        faults.append("no marking bar at the top of the sheet")
+    if texts[-1:] == [bar] and len(texts) > 1:
+        rest = rest[:-1]
+    else:
+        faults.append("no marking bar at the bottom of the sheet")
+    held = "".join(_norm(t) for _y, t, _ink in rest)
+    if said in held:
+        extra = held.replace(said, "", 1)
+        if extra:
+            faults.append(f"the sheet holds more than the notice: {extra[:80]}")
+    else:
+        faults.append("no notice on the sheet")
+        if held:
+            faults.append(f"the sheet holds more than the notice: {held[:80]}")
+    for y, text, ink in inside:
+        ratio = _legibility(sheet, y, ink)
+        if ratio < 4.5:
+            faults.append(f"{text[:24]!r} is illegible: ink {_shown_rgb(ink)}, {ratio:.1f}:1")
+    return sheets, faults
+
+
+def _judge(page: Any, fmt: str, notice: str, *, at: object, backgrounds: bool = False) -> None:
+    """THE CHECK on a page the browser has not shown to be Chromium."""
+    assert not _lifted(page), (at, "the guard is lifted")
+    marking = _banner_text(page)
+    _sheets, faults = _guard_faults(
+        page.pdf(format=fmt, print_background=backgrounds), marking, notice
+    )
+    assert not faults, (at, faults)
+
+
+# ── the contract: not shown to be Chromium → ONE sheet ───────────────────────────────────────
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("path", list(PAGES))
+def test_a_browser_not_shown_to_be_chromium_prints_one_sheet(
+    browser: Any, served: tuple[str, SessionState], path: str, fmt: str
+) -> None:
+    base, _st = served
+    page = _open(browser, base, path, chromium=False)
+    assert _banner_text(page) == CUI_MARKING
+    _judge(page, fmt, NOTICE["en"], at=(path, fmt))
+    page.context.close()
+
+
+@pytest.mark.parametrize("path", ["/launch", "/"])
+def test_every_polaris_page_carries_the_guard(
+    browser: Any, served: tuple[str, SessionState], path: str
+) -> None:
+    """The boot screen (its own document, ``launch.py``, its own grey ink on a dark ground) and
+    the home page, background graphics off and on."""
+    base, _st = served
+    page = _open(browser, base, path, chromium=False)
+    for backgrounds in (False, True):
+        _judge(page, "Letter", NOTICE["en"], at=(path, backgrounds), backgrounds=backgrounds)
+    page.context.close()
+
+
+def test_an_unclassified_session_prints_its_own_marking_on_the_one_sheet(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    base, st = served
+    before = st.ai_config
+    st.ai_config = replace(before, classification=Classification.UNCLASSIFIED)
+    try:
+        page = _open(browser, base, "/help", chromium=False)
+        assert _banner_text(page) == UNCLASSIFIED_MARKING
+        _judge(page, "Letter", NOTICE["en"], at="UNCLASSIFIED")
+        page.context.close()
+    finally:
+        st.ai_config = before
+
+
+def test_a_spanish_session_prints_the_notice_in_spanish(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    """The bars keep the standard wording (``data-no-i18n``); the notice is the session's
+    language, rendered by the server."""
+    base, st = served
+    before = st.language
+    st.language = "es"
+    try:
+        page = _open(browser, base, "/onepager?empty-window", chromium=False)
+        assert page.evaluate("document.documentElement.lang") == "es"
+        assert _banner_text(page) == CUI_MARKING
+        _judge(page, "A4", NOTICE["es"], at="es")
+        page.context.close()
+    finally:
+        st.language = before
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_one_sheet_is_legible_in_every_theme(
+    browser: Any, served: tuple[str, SessionState], theme: str
+) -> None:
+    base, _st = served
+    page = _open(browser, base, "/help", theme=theme, chromium=False)
+    for backgrounds in (False, True):
+        _judge(page, "Letter", NOTICE["en"], at=(theme, backgrounds), backgrounds=backgrounds)
+    page.context.close()
+
+
+def test_scripting_off_keeps_the_guard_even_in_chromium(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    """FAIL CLOSED: with scripting off nothing shows the browser is Chromium, so even Chromium
+    prints the one sheet (the cost of failing closed, ADR-0566)."""
+    base, _st = served
+    page = _open(browser, base, "/help", script=False)
+    _judge(page, "Letter", NOTICE["en"], at="scripting off")
+    page.context.close()
+
+
+def _brands(*pairs: tuple[str, str]) -> str:
+    """An init script that makes ``navigator.userAgentData.brands`` exactly ``pairs``."""
+    listed = ",".join(f'{{brand:"{b}",version:"{v}"}}' for b, v in pairs)
+    return (
+        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
+        f"get(){{return {{brands:[{listed}],mobile:false,platform:'Windows'}}}}}});"
+    )
+
+
+@pytest.mark.parametrize(
+    ("brands", "lifted"),
+    [
+        ((("Microsoft Edge", "158"), ("Chromium", "158"), ("Not.A/Brand", "24")), True),
+        ((("Not.A/Brand", "24"), ("Chromium", "131"), ("Google Chrome", "131")), True),
+        ((("Chromium", "130"), ("Google Chrome", "130")), False),
+        ((("Google Chrome", "158"), ("Not.A/Brand", "24")), False),
+        ((), False),
+    ],
+    ids=["edge-158", "chrome-131", "chromium-130", "no-chromium-brand", "no-brands"],
+)
+def test_only_a_chromium_brand_at_131_or_later_lifts_the_guard(
+    browser: Any,
+    served: tuple[str, SessionState],
+    brands: tuple[tuple[str, str], ...],
+    lifted: bool,
+) -> None:
+    """The script's one decision, on the brand lists it can meet: a ``Chromium`` entry at 131
+    (margin boxes) or later lifts the guard; an older Chromium, a list without ``Chromium`` and an
+    empty list keep it."""
+    base, _st = served
+    page = _open(browser, base, "/help", init=_brands(*brands))
+    assert _lifted(page) is lifted, (brands, _lifted(page))
+    page.context.close()
+
+
+# ── the guard lifted (Chromium): the print is the print without this change ──────────────────
+
+
+#: Take ADR-0566's change out of the page IN PLACE: its two base.css rules, the notice, the class.
+_STRIP = """() => {
+  const sheet = [...document.styleSheets].find(s => (s.href || '').includes('/static/base.css'));
+  const rules = [...sheet.cssRules].map((r, i) => [i, r.cssText])
+    .filter(([, text]) => text.includes('sf-print'));
+  rules.slice().reverse().forEach(([i]) => sheet.deleteRule(i));
+  const notes = [...document.querySelectorAll('.sf-print-guard')];
+  notes.forEach(n => n.remove());
+  const had = document.documentElement.classList.contains('sf-print-marks');
+  document.documentElement.classList.remove('sf-print-marks');
+  return [rules.length, notes.length, had];
+}"""
+
+
+def _paper_key(sheet: _Sheet) -> tuple[Any, ...]:
+    """Everything the reader recovers of a sheet, rounded to 0.01 pt."""
+
+    def r(v: float) -> float:
+        return round(v, 2)
+
+    return (
+        r(sheet.height),
+        sorted(sheet.lines.items()),
+        sorted(sheet.sizes.items()),
+        sorted(sheet.alphas.items()),
+        [(r(a), r(b), ink) for a, b, ink in sheet.fills],
+        [(o, r(x), r(t)) for o, x, t in sheet.runs],
+        [(o, r(a), r(b), r(c), r(d)) for o, a, b, c, d in sheet.paints],
+    )
+
+
+def _paper_differences(served_pdf: bytes, without_pdf: bytes) -> list[str]:
+    a, b = _Paper(served_pdf).sheets, _Paper(without_pdf).sheets
+    if len(a) != len(b):
+        return [f"prints {len(a)} sheets; without the guard the page prints {len(b)}"]
+    return [
+        f"sheet {i} of {len(a)} differs"
+        for i, (x, y) in enumerate(zip(a, b, strict=True), 1)
+        if _paper_key(x) != _paper_key(y)
+    ]
+
+
+def _print_twice(page: Any, fmt: str) -> tuple[bytes, bytes]:
+    """The page as served, then the same page with the change taken out of it."""
+    served_pdf = page.pdf(format=fmt)
+    rules, notes, _had = page.evaluate(_STRIP)
+    assert (rules, notes) == (2, 1), ("the change is not where the strip expects it", rules, notes)
+    return served_pdf, page.pdf(format=fmt)
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("path", list(PAGES))
+def test_chromium_prints_every_sheet_as_before(
+    browser: Any, served: tuple[str, SessionState], path: str, fmt: str
+) -> None:
+    base, _st = served
+    page = _open(browser, base, path)
+    assert _lifted(page), "Chromium did not lift the guard"
+    served_pdf, without_pdf = _print_twice(page, fmt)
+    assert len(_Paper(served_pdf).sheets) >= PAGES[path], (path, "too few sheets")
+    assert not _paper_differences(served_pdf, without_pdf), (path, fmt)
+    page.context.close()
+
+
+# ── the screen: unchanged, in Chromium and in a browser that is not ─────────────────────────
+
+
+#: every element's box and computed style (the notice left out: it is what the change adds) — and
+#: the root's and body's ``::before``/``::after`` (ADR-0565's snapshot, the notice filtered)
+_SNAPSHOT = """() => [...document.querySelectorAll('*')]
+    .filter(e => !e.classList.contains('sf-print-guard')).map(e => [e, null])
+    .concat([document.documentElement, document.body].flatMap(e =>
+      ['::before', '::after'].map(p => [e, p])))
+    .map(([e, pseudo]) => {
+  const r = e.getBoundingClientRect(), c = getComputedStyle(e, pseudo);
+  let text = pseudo ? pseudo : [r.x, r.y, r.width, r.height].join(',');
+  for (let i = 0; i < c.length; i++) text += ';' + c[i] + ':' + c.getPropertyValue(c[i]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return e.tagName + (pseudo || '') + '#' + c.length + '#' + h;
+})"""
+#: the change out and back IN ONE synchronous step: rules, notice and class restored as they were
+_OUT_AND_BACK = """() => {
+  const snap = %SNAPSHOT%;
+  const sheet = [...document.styleSheets].find(s => (s.href || '').includes('/static/base.css'));
+  const note = document.querySelector('.sf-print-guard');
+  const shown = getComputedStyle(note).display;
+  const a = snap();
+  const rules = [...sheet.cssRules].map((r, i) => [i, r.cssText])
+    .filter(([, text]) => text.includes('sf-print'));
+  rules.slice().reverse().forEach(([i]) => sheet.deleteRule(i));
+  const parent = note.parentNode, next = note.nextSibling;
+  note.remove();
+  const had = document.documentElement.classList.contains('sf-print-marks');
+  document.documentElement.classList.remove('sf-print-marks');
+  const b = snap();
+  rules.forEach(([i, text]) => sheet.insertRule(text, i));
+  parent.insertBefore(note, next);
+  if (had) document.documentElement.classList.add('sf-print-marks');
+  return [a, b, snap(), rules.length, shown];
+}""".replace("%SNAPSHOT%", _SNAPSHOT.strip())
+
+
+def _screen_unchanged(page: Any, at: object) -> None:
+    with_change, without, restored, rules, shown = page.evaluate(_OUT_AND_BACK)
+    assert rules == 2, ("the change is not where the screen check expects it", rules)
+    assert shown == "none", (at, "the notice is on the screen", shown)
+    assert len(with_change) == len(without) > 500, (len(with_change), len(without))
+    changed = [i for i, (a, b) in enumerate(zip(with_change, without, strict=True)) if a != b]
+    first = [with_change[i] for i in changed[:3]]
+    assert not changed, (at, "the screen changes", len(changed), first)
+    assert restored == with_change
+
+
+@pytest.mark.parametrize("chromium", [True, False], ids=["chromium", "not-chromium"])
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_screen_is_unchanged(
+    browser: Any, served: tuple[str, SessionState], theme: str, chromium: bool
+) -> None:
+    base, _st = served
+    page = _open(browser, base, "/help", theme=theme, chromium=chromium)
+    assert _lifted(page) is chromium
+    _screen_unchanged(page, (theme, chromium))
+    page.context.close()
+
+
+# ── the words (no browser) ───────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("lang", list(NOTICE))
+def test_the_notice_is_rendered_in_the_session_language(lang: str) -> None:
+    """Every POLARIS page's notice is the server's ONE rendering of it, in the session's language
+    from the catalog, kept out of ``translate.js`` (``data-no-i18n``)."""
+    from schedule_forensics.web.chrome import _PRINT_GUARD_NOTICE, _print_guard_html
+
+    assert NOTICE["en"] == _PRINT_GUARD_NOTICE
+    assert i18n.translate(NOTICE["en"], lang) == NOTICE[lang]
+    st = SessionState(ai_config=AIConfig())
+    st.language = lang
+    assert _print_guard_html(st) == (
+        f'<div class=sf-print-guard lang="{lang}" data-no-i18n>{NOTICE[lang]}</div>'
+    )
+
+
+# ── mutation twins: the served files rewritten IN THE PAGE, the same check red by name ────────
+
+
+def _lifts_everywhere(js: str) -> str:
+    """The script sets the class in ANY browser (the guard never set)."""
+    lift = 'document.documentElement.classList.add("sf-print-marks");'
+    out = js.replace('"use strict";', '"use strict"; ' + lift, 1)
+    assert out != js, "the script is not where the mutation expects it"
+    return out
+
+
+_GUARD_BLOCK = re.compile(r"\n\.sf-print-guard\{display:none\}\n@media print\{\n.*?\n\}\n", re.S)
+
+
+def _guard_css_removed(css: str) -> str:
+    """base.css without ADR-0566's block (the notice is then a bare unstyled div: hidden here so
+    only the guard's absence is measured)."""
+    out, n = _GUARD_BLOCK.subn("\n.sf-print-guard{display:none}\n", css)
+    assert n == 1, "the guard block is not where the mutation expects it"
+    return out
+
+
+@pytest.mark.parametrize(
+    ("guard_js", "css"),
+    [(_lifts_everywhere, None), (None, _guard_css_removed)],
+    ids=["script-lifts-it-everywhere", "css-guard-removed"],
+)
+def test_mutation_the_guard_never_set_goes_red_by_name(
+    browser: Any,
+    served: tuple[str, SessionState],
+    guard_js: Callable[[str], str] | None,
+    css: Callable[[str], str] | None,
+) -> None:
+    """The simulated browser prints every sheet of /help, sheets 2..n-1 unmarked, no notice."""
+    base, _st = served
+    page = _open(browser, base, "/help", chromium=False, guard_js=guard_js, css=css)
+    pdf = page.pdf(format="Letter")
+    sheets, faults = _guard_faults(pdf, _banner_text(page), NOTICE["en"])
+    n = len(sheets)
+    assert n >= PAGES["/help"], ("/help no longer prints several sheets", n)
+    assert faults == [f"prints {n} sheets, not one", "no notice on any sheet"], faults
+    page.context.close()
+
+
+def _never_lifts(js: str) -> str:
+    """The script never sets the class (the guard set in Chromium too)."""
+    out = js.replace('classList.add("sf-print-marks")', 'classList.add("sf-print-mutant")')
+    assert out != js, "the script is not where the mutation expects it"
+    return out
+
+
+def test_mutation_the_guard_set_in_chromium_too_goes_red_by_name(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    base, _st = served
+    page = _open(browser, base, "/help", guard_js=_never_lifts)
+    assert not _lifted(page)
+    served_pdf, without_pdf = _print_twice(page, "Letter")
+    n = len(_Paper(without_pdf).sheets)
+    assert n >= PAGES["/help"], ("/help no longer prints several sheets", n)
+    differences = _paper_differences(served_pdf, without_pdf)
+    assert differences == [f"prints 1 sheets; without the guard the page prints {n}"], differences
+    page.context.close()
+
+
+def _bars_hidden_too(css: str) -> str:
+    """The guard hides the marking bars with the content: the notice without the marking."""
+    old = "body>*:not(.cui-banner):not(.sf-print-guard)"
+    out = css.replace(old, "body>*:not(.sf-print-guard)")
+    assert out.count("body>*:not(.sf-print-guard)") == 1, "the guard rule is not where expected"
+    return out
+
+
+def test_mutation_the_notice_without_the_marking_goes_red_by_name(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    base, _st = served
+    page = _open(browser, base, "/help", chromium=False, css=_bars_hidden_too)
+    _sheets, faults = _guard_faults(page.pdf(format="Letter"), _banner_text(page), NOTICE["en"])
+    assert faults == [
+        "no marking bar at the top of the sheet",
+        "no marking bar at the bottom of the sheet",
+    ], faults
+    page.context.close()
+
+
+def test_mutation_the_guard_on_screen_changes_the_screen(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    """The screen check has teeth: the guard's print block served as ``@media all``."""
+    base, _st = served
+
+    def leak(css: str) -> str:
+        out, n = re.subn(
+            r"(\n\.sf-print-guard\{display:none\}\n)@media print\{", r"\1@media all{", css
+        )
+        assert n == 1
+        return out
+
+    page = _open(browser, base, "/help", chromium=False, css=leak)
+    with pytest.raises(AssertionError, match=r"the screen changes|the notice is on the screen"):
+        _screen_unchanged(page, "leak")
+    page.context.close()

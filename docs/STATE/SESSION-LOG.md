@@ -21369,3 +21369,43 @@ commit, not a rebase. The resolution:
   bottom margin 0; the reader's `gs` ignored / `Q` not restoring alpha / `q` saving 1.0 / a form not inheriting / the last run's
   alpha instead of the lowest — each red on the hand-built test; no compositing — red on the alpha twin. The wheel and the
   installers are unchanged (tests and text only: no `src/`).
+
+## 2026-12-09 — A browser that cannot mark every printed sheet prints ONE sheet that says so (ADR-0566, ruling R-69) · v1.0.318
+
+- **Branch** `claude/polaris-print-guard-non-chromium` from `main` @ `59ca3053` (#756, v1.0.317), built in its own
+  worktree by the lead's workflow (sub-agent FF-b); the lead commits. v1.0.318 (#748 / #751 / #753 claim 1.0.314-316).
+- **Why (R-69, the operator's "1. Y"):** ADR-0565's every-sheet marking is drawn in `@page` margin boxes, Chromium-only;
+  a browser without them printed sheets 2..n-1 unmarked, and `launcher.py` opens the OS default browser.
+- **QC-3 (unchanged tree):** `userAgentData.brands` lists `Chromium 158` in the headless shell, full headless and headed
+  (Xvfb), on `http://127.0.0.1` (secure context); an init script deleting it removes it; the guard CSS forced on prints
+  ONE sheet on `/help`, no-slide `/onepager`, `/analysis/TP5`, `/`, `/launch` (console, jarvis; Letter, A4). FELL on the
+  built tree: the notice inheriting the boot screen's grey ink (2.6:1) — it now has its own black on white; two prints
+  of one page are not identical (the sysmon HUD) — `/api/system` frozen for the comparison.
+- **The change:** `src/schedule_forensics/web/static/printguard.js` (new; first script in `chrome._LAYOUT`'s head and
+  `launch.py`'s); a `base.css` block after ADR-0565's; `chrome._PRINT_GUARD_NOTICE` / `_print_guard_html` (re-exported
+  by `web.app`) before the bottom bar of every POLARIS page; an i18n term (es / fr / de / pt);
+  `tests/web/test_axis_titles.py` EXEMPT gains `printguard.js`. New `tests/web/test_print_guard_non_chromium_browser.py`.
+- **GREEN:** the module 40 passed (default fonts, 61.1 s) and 40 passed (CI's font set, 54.8 s); ADR-0565's module whole
+  30 passed under each (82.5 s / 75.6 s).
+- **RED on `59ca3053`** (`git archive`, the module copied in): 36 failed, 4 passed, by name — `prints 21 sheets, not
+  one` + `no notice on any sheet`, the One-Pager 6 / 5 sheets, the boot screen's content, Edge / Chrome lists not
+  lifted, the strip finding 0 rules; the 4 passes are the cases the old tree shares (three keep-the-guard brand lists,
+  the lifts-everywhere twin). Twins in the suite, red by name: the guard never set (script; CSS), set in Chromium too,
+  the notice without the marking, `@media all` (screen). Scratch `printguard.js` mutants (no floor, floor 132, any
+  brand, `/Chrom/`): each red on its brand case.
+- **Independent oracle (scratch):** the same session served by `59ca3053` and by this tree, Chromium as served, six
+  pages x console / jarvis x Letter / A4: 20 of 24 papers identical; the other 4 (`/` sheet 1: one animated shape ~3 pt)
+  differ the same way between two `59ca3053` servers.
+- **Selections:** 22 files (air-gap, strict-CSP scripts, security headers, inline handlers, HUD, app, i18n, boot screen,
+  launch sequence / invalidation, theme, axis titles, DD ledger, monolith contract, title escaping, accessibility,
+  catch conflations, r10 resources / performance, observed banner, state docs, standing rules): all green but
+  `test_r10_performance_contract.py::test_panelkit_click_drives_a_performance_tile[jarvis]` (`[20, 19]`), which fails
+  identically on `59ca3053` — pre-existing. `tests/installer/` 75 passed.
+- **Wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.318-py3-none-any.whl` (2,187,553 bytes,
+  sha256 `4ce32b541c7630e6…`); the nine installers with `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`.
+  `build_lodestar.py --check` current (1,275,244 bytes). Gate: see the final bullet below.
+- **Gate on the final tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · `mypy src/` 0 (190 files) ·
+  `bandit -q -r src` exit 0 · `node --check printguard.js` 0 · state docs, standing rules, the audit doc / tst pins, i18n,
+  axis titles, monolith contract, browser resolver, pre-commit blocklist, the LODESTAR pyz pin: 375 passed, 3 skipped,
+  25 xfailed · browser: boot screen, print/noprint, chartframe load order, render-throw, launch invalidation: 39 passed.
+  The full suite is CI's.

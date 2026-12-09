@@ -272,6 +272,22 @@ cursor:pointer;text-decoration:underline}
   html[data-theme=jarvis] body::after{display:none}
 }
 
+/* R-69 / ADR-0566 (Law 1): the print guard. The block above marks sheets 2..n-1 in @page margin
+   boxes, which only Chromium paints; any other browser printed them UNMARKED. Unless <html>
+   carries .sf-print-marks — set by printguard.js only where the browser shows it is Chromium
+   131+ — a print of any page is ONE sheet: the two in-flow marking bars and the notice
+   (.sf-print-guard, in the session's language), nothing of the page's content. Fail closed: no
+   script, no class, the guard stays. The notice is never on the screen, and where the guard is
+   lifted the print is exactly what it was. Black on its own white ground, as the print block
+   above sets the body: legible on every theme's ground (the boot screen's grey ink was 2.6:1). */
+.sf-print-guard{display:none}
+@media print{
+  html:not(.sf-print-marks) body>*:not(.cui-banner):not(.sf-print-guard){display:none!important}
+  html:not(.sf-print-marks) body>.sf-print-guard{display:block!important;margin:10mm 0;
+    padding:4mm;font-size:12pt;font-weight:700;line-height:1.4;text-align:center;
+    color:#000;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
 /* A9 (WCAG 1.4.10 reflow) + a real small-screen (phone/tablet) layout: at ~200% zoom or narrow
    widths the header collapses behind a hamburger, controls become touch-sized and stack, the card
    grids drop to one column, and wide tables/Gantts scroll inside their panel — never a horizontal

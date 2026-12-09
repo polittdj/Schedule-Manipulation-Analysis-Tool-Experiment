@@ -435,6 +435,25 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-09 — A fallback that depends on the reader's browser must fail CLOSED and be simulated, and a "same print" claim needs a baseline that is not the thing changed
+
+* **What happened.** ADR-0565's every-sheet marking is drawn in `@page` margin boxes, which only Chromium paints; the
+  launcher opens the OS default browser. R-69: any browser not SHOWN to be Chromium 131+ (`navigator.userAgentData`
+  brands) prints ONE sheet — the bars and a notice — and nothing else (ADR-0566).
+* **Simulate what you cannot run.** No Firefox or Safari here: an init script deleting `Navigator.prototype.userAgentData`
+  makes Chromium the browser that is not shown to be Chromium; its margin boxes still paint, so the check reads the
+  CONTENT AREA (what a margin-box-less browser prints) and says so. The brand decision is tested on spoofed lists.
+* **Inherited ink is the page's ink.** The notice inherited the print block's black on every `_page` route, but the
+  boot screen's own grey printed it at 2.6:1 — found only because the check measured the paper on a second document.
+* **"Unchanged" needs an independent baseline.** Two prints of one page differ (the sysmon HUD's text); `/` differs
+  even between two servers of the SAME old tree (an animated shape). The suite strips the change out of the page in place
+  and prints again (HUD frozen); a scratch run served the old tree and the new side by side — 20 of 24 identical, the
+  other 4 the same noise the old tree shows against itself.
+* **A playwright route handler with a defaulted second parameter is called with `(route, request)`:** the request
+  overwrote the closure. Build handlers with a factory.
+* **The lesson:** a protection that depends on the client must default to the safe output and be lifted only by positive
+  evidence — and its cost (here: Chromium with scripting off prints the notice) belongs in the ADR, measured.
+
 ### 2026-12-08 — A marking in the page's flow is a marking on two sheets: read the PAPER, sheet by sheet, before trusting "every page is marked"
 
 * **What happened.** The CUI bars top and bottom of every POLARIS page are ordinary blocks in the flow, so a page that

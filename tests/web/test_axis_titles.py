@@ -80,6 +80,8 @@ EXEMPT = {
     "onepager_links.js",
     "panelkit.js",
     "persist.js",
+    # ADR-0566: the print guard — sets one class on <html>, draws nothing
+    "printguard.js",
     "settings.js",
     "sra_risk.js",
     "story.js",

@@ -65,6 +65,7 @@ _LAYOUT = Template(
 <meta name=sf-launch content="{{ launch_token }}">
 <title>{{ title }} — POLARIS²</title>
 <link rel=icon href="/static/favicon.ico">
+<script src="/static/printguard.js"></script>
 <script id=sfI18nBoot type="application/json">{{ i18n_boot_json }}</script>
 <script src="/static/theme.js"></script>
 <script src="/static/chrome.js"></script>
@@ -141,6 +142,7 @@ title="POLARIS² — Program Oversight &amp; Logic Analysis for Risk &amp; Integ
 <script src="/static/hints.js"></script>
 <script src="/static/vizhints.js"></script>
 <script src="/static/story.js"></script>
+{{ print_guard }}
 <div class="cui-banner {{ cui_class }} bottom" data-no-i18n>{{ cui_text }}</div>
 </body></html>"""
 )
@@ -1319,6 +1321,28 @@ def _cui_marking(state: SessionState) -> tuple[str, str]:
     )
 
 
+#: R-69 / ADR-0566 (Law 1): what a browser that cannot mark every printed sheet prints INSTEAD of
+#: the page. The marking on sheets 2..n-1 is drawn in ``@page`` margin boxes (ADR-0565), which
+#: only Chromium paints; ``static/printguard.js`` lifts the guard where the browser shows it is
+#: Chromium-based, and everywhere else (or with scripting off) a print of any page is ONE sheet:
+#: the two in-flow marking bars and this sentence. It is an ``i18n`` catalog key.
+_PRINT_GUARD_NOTICE = (
+    "This browser cannot mark every printed sheet. Print this page from Microsoft Edge or "
+    "Google Chrome."
+)
+
+
+def _print_guard_html(state: SessionState) -> str:
+    """The print-guard notice, in the session's language — the ONE copy every POLARIS page
+    (``_page`` and the boot screen) carries. Rendered server-side, so it is in the session's
+    language with scripting off, and ``data-no-i18n`` keeps ``translate.js`` from sending it to
+    the AI fallback. ``base.css`` keeps it off the screen in every browser and off the paper
+    wherever the guard is lifted."""
+    lang = i18n.normalize(state.language)
+    text = i18n.translate(_PRINT_GUARD_NOTICE, lang)
+    return f'<div class=sf-print-guard lang="{_e(lang)}" data-no-i18n>{_e(text)}</div>'
+
+
 def _page(
     state: SessionState,
     title: str,
@@ -1371,6 +1395,8 @@ def _page(
                 cui_class=cui_class,
                 cui_text=cui_text,
                 drawer=_compliance_drawer(state),
+                # R-69 / ADR-0566: the ONE sheet a browser without margin boxes prints
+                print_guard=_print_guard_html(state),
                 # OR-06: scopes the browser's ADR-0186 page-selection memory to this
                 # launch + wipe generation (persist.js clears its layers on a change)
                 launch_token=state.launch_token,

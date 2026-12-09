@@ -30,7 +30,7 @@ import datetime as dt
 import json
 from dataclasses import dataclass
 
-from .chrome import _compliance_drawer, _e, tool_version
+from .chrome import _compliance_drawer, _e, _print_guard_html, tool_version
 from .state import SessionState
 
 #: The em dash the design system requires for "the session cannot supply this". The LITERAL
@@ -165,6 +165,7 @@ def _launch_html(state: SessionState, *, cui_class: str, cui_text: str) -> str:
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>Launch Sequence — POLARIS²</title>
 <link rel=icon href="/static/favicon.ico">
+<script src="/static/printguard.js"></script>
 <script id=sfBootData type="application/json">{boot_json}</script>
 <script src="/static/theme.js"></script>
 <script src="/static/launch_audio.js"></script>
@@ -227,5 +228,6 @@ def _launch_html(state: SessionState, *, cui_class: str, cui_text: str) -> str:
 
 </div>
 </div>
+{_print_guard_html(state)}
 <div class="cui-banner bottom {cui_class}" data-no-i18n>{cui_text}</div>
 </body></html>"""
