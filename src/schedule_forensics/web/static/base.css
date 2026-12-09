@@ -286,6 +286,25 @@ cursor:pointer;text-decoration:underline}
   html:not(.sf-print-marks) body>.sf-print-guard{display:block!important;margin:10mm 0;
     padding:4mm;font-size:12pt;font-weight:700;line-height:1.4;text-align:center;
     color:#000;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* R-70: the guard FORCES the two bars and the notice onto the sheet; leaving them out of its
+     own hide rule was not enough — a page print rule that hides the body's children (#738's
+     deck: body.op-paged>:not(.op-print-pages), 0,2,1) printed the notice alone, unmarked. An
+     !important rule in a cascade layer beats every unlayered !important one whatever its
+     specificity (measured in Chromium 158); a browser that does not parse @layer drops that
+     block, so the unlayered rule, which out-ranks any class-only selector (an id in :not()),
+     stays too. The bars are divs: block is their own display. */
+  html:not(.sf-print-marks):not(#sf-print-guard) body>.cui-banner,
+  html:not(.sf-print-marks):not(#sf-print-guard) body>.sf-print-guard{display:block!important}
+  /* R-71, the converse: a page print rule that FORCES a body child displayed out-ranked the hide
+     rule above (0,3,2) and printed the page — /help 21 sheets, unmarked between the first and
+     the last where margin boxes are not painted. The hide rule is held the same two ways. */
+  html:not(.sf-print-marks):not(#sf-print-guard) body>*:not(.cui-banner):not(.sf-print-guard){
+    display:none!important}
+  @layer sf-print-guard{
+    html:not(.sf-print-marks) body>*:not(.cui-banner):not(.sf-print-guard){display:none!important}
+    html:not(.sf-print-marks) body>.cui-banner,
+    html:not(.sf-print-marks) body>.sf-print-guard{display:block!important}
+  }
 }
 
 /* A9 (WCAG 1.4.10 reflow) + a real small-screen (phone/tablet) layout: at ~200% zoom or narrow

@@ -45,6 +45,8 @@ import re
 import socket
 import threading
 import time
+import urllib.parse
+import urllib.request
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any
@@ -191,11 +193,26 @@ def _open(
             page.click(f"{form} button[value=apply]")
         assert page.evaluate("() => !document.getElementById('opHost')"), "the window drew a slide"
     else:
+        if path == "/onepager":
+            # 2026-12-09 (R-72): the module's session is shared, and the "?empty-window" cases set
+            # its date window (the session keeps it). "/onepager" names the DEFAULT One-Pager: clear
+            # the window through the route they set it by, whatever ran before, and check it drew
+            # a slide (the empty window draws none).
+            _clear_window(base)
         page.goto(base + path)
+        if path == "/onepager":
+            assert page.evaluate("() => !!document.getElementById('opHost')"), "no slide drawn"
     page.wait_for_load_state("networkidle")
     if script:
         assert page.evaluate("document.documentElement.dataset.theme") == theme
     return page
+
+
+def _clear_window(base: str) -> None:
+    """``POST /onepager/window`` with ``action=clear``: the One-Pager shows all dates again."""
+    body = urllib.parse.urlencode({"action": "clear"}).encode()
+    with urllib.request.urlopen(base + "/onepager/window", body, timeout=30) as reply:
+        assert reply.status == 200, reply.status
 
 
 def _lifted(page: Any) -> bool:
@@ -526,7 +543,336 @@ def test_the_screen_is_unchanged(
     page.context.close()
 
 
-# ── the words (no browser) ───────────────────────────────────────────────────────────────────
+# ── R-70: a page's own print CSS cannot hide the bars or the notice ──────────────────────────
+
+
+#: A page print rule that hides the body's children, the marking bars included (R-70). The
+#: One-Pager deck of #738 shipped one (``body.op-paged>:not(.op-print-pages)``, 0,2,1): on a trial
+#: merge with this guard the one sheet held the notice ALONE, both bars computed ``display:none``.
+#: The four shapes of the class: every body child (0,0,1); a body class keeping one child
+#: (0,2,1, #738's own shape); one that out-ranks every selector of the guard's (2,3,1, two ids),
+#: which only the cascade layer can beat; and (R-72) a class-only one that out-ranks the force
+#: rule WITHOUT its id (0,5,1 against 0,2,2) and not with it (1,2,2) — the shape that measures the
+#: id. Each is added AFTER every page stylesheet (adopted), the page's worst case for a tie.
+HOSTILE = {
+    "body-children": "body>*{display:none!important}",
+    "body-class-keeps-one": "body.sf-hostile>:not(.sf-hostile-keep){display:none!important}",
+    "out-ranks-the-guard": (
+        ":root:not(#sf-a):not(#sf-b) body.sf-hostile>:not(.sf-hostile-keep){display:none!important}"
+    ),
+    "classes-out-rank-the-force": (
+        ":root:not(.sf-a):not(.sf-b) body.sf-hostile>:not(.sf-hostile-keep){display:none!important}"
+    ),
+}
+#: Adds a page print stylesheet through the CSSOM (as a page's own stylesheet; the CSP governs
+#: what a page loads, not this) and gives the body the class the rule keys on.
+_ADD_HOSTILE = """(rule) => {
+  const s = new CSSStyleSheet();
+  s.replaceSync('@media print{' + rule + '}');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+  document.body.classList.add('sf-hostile');
+  return getComputedStyle(document.body).display;
+}"""
+#: the pages of R-70: a content page, the boot screen (its own document) and the One-Pager
+HOSTILE_PAGES = ("/help", "/launch", "/onepager")
+
+
+def _hostile(page: Any, shape: str) -> None:
+    page.evaluate(_ADD_HOSTILE, HOSTILE[shape])
+    page.emulate_media(media="print")
+    hidden = page.evaluate(
+        "[...document.body.children].filter(e => getComputedStyle(e).display === 'none').length"
+    )
+    page.emulate_media(media=None)
+    assert hidden > 0, (shape, "the hostile rule hides nothing: it is not measured")
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("shape", list(HOSTILE))
+@pytest.mark.parametrize("path", HOSTILE_PAGES)
+def test_a_page_print_rule_cannot_hide_the_bars_or_the_notice(
+    browser: Any, served: tuple[str, SessionState], path: str, shape: str, fmt: str
+) -> None:
+    """R-70: in guard mode the two bars and the notice print whatever the page's own print CSS
+    says — the guard FORCES them, it does not merely leave them out of its own hide rule."""
+    base, _st = served
+    page = _open(browser, base, path, chromium=False)
+    _hostile(page, shape)
+    _judge(page, fmt, NOTICE["en"], at=(path, shape, fmt))
+    page.context.close()
+
+
+#: R-70's force rules in base.css, each removable IN THE PAGE by a mutation twin
+_FORCE_UNLAYERED = re.compile(
+    r"\n  html:not\(\.sf-print-marks\):not\(#sf-print-guard\)[^{]*\{display:block!important\}"
+)
+_FORCE_LAYER = re.compile(r"\n  @layer sf-print-guard\{\n.*?\n  \}", re.S)
+
+
+def _force_removed(css: str, which: re.Pattern[str]) -> str:
+    out, n = which.subn("", css)
+    assert n == 1, "the force rule is not where the mutation expects it"
+    return out
+
+
+def _no_layer(css: str) -> str:
+    """A browser that does not parse ``@layer`` drops the whole block: the unlayered rule must
+    hold on its own against every class-only page rule."""
+    return _force_removed(css, _FORCE_LAYER)
+
+
+@pytest.mark.parametrize(
+    "shape", ["body-children", "body-class-keeps-one", "classes-out-rank-the-force"]
+)
+def test_without_the_layer_the_unlayered_force_still_holds(
+    browser: Any, served: tuple[str, SessionState], shape: str
+) -> None:
+    base, _st = served
+    page = _open(browser, base, "/help", chromium=False, css=_no_layer)
+    _hostile(page, shape)
+    _judge(page, "Letter", NOTICE["en"], at=("no @layer", shape))
+    page.context.close()
+
+
+@pytest.mark.parametrize("shape", list(HOSTILE))
+def test_the_layer_alone_holds_against_every_shape(
+    browser: Any, served: tuple[str, SessionState], shape: str
+) -> None:
+    """The cascade layer is what out-ranks a page rule of ANY specificity: with the unlayered
+    rule taken out, every shape still prints the bars and the notice (measured in Chromium)."""
+    base, _st = served
+    page = _open(
+        browser,
+        base,
+        "/help",
+        chromium=False,
+        css=lambda c: _force_removed(c, _FORCE_UNLAYERED),
+    )
+    _hostile(page, shape)
+    _judge(page, "Letter", NOTICE["en"], at=("layer alone", shape))
+    page.context.close()
+
+
+@pytest.mark.parametrize(
+    ("css", "shape"),
+    [
+        (lambda c: _force_removed(_no_layer(c), _FORCE_UNLAYERED), "body-children"),
+        (lambda c: _force_removed(_no_layer(c), _FORCE_UNLAYERED), "body-class-keeps-one"),
+        (_no_layer, "out-ranks-the-guard"),
+    ],
+    ids=["force-removed/body-children", "force-removed/body-class", "layer-removed/out-ranks"],
+)
+def test_mutation_the_force_removed_goes_red_by_name(
+    browser: Any, served: tuple[str, SessionState], css: Callable[[str], str], shape: str
+) -> None:
+    """The force rules have teeth: without them the page rule hides the bars (and, for the shape
+    that out-ranks the guard, the notice too) — the defect R-70 found, red by name."""
+    base, _st = served
+    page = _open(browser, base, "/help", chromium=False, css=css)
+    _hostile(page, shape)
+    _sheets, faults = _guard_faults(page.pdf(format="Letter"), _banner_text(page), NOTICE["en"])
+    bars = ["no marking bar at the top of the sheet", "no marking bar at the bottom of the sheet"]
+    expected = [*bars, "no notice on the sheet"] if shape == "out-ranks-the-guard" else bars
+    assert faults == expected, (shape, faults)
+    page.context.close()
+
+
+def _force_id_removed(css: str) -> str:
+    """``@layer`` stripped (a browser that does not parse it) AND the unlayered force rule without
+    its ``:not(#sf-print-guard)`` id: the force rule at (0,2,2) instead of (1,2,2)."""
+    out, n = _FORCE_UNLAYERED.subn(
+        lambda m: m.group(0).replace(":not(#sf-print-guard)", ""), _no_layer(css)
+    )
+    assert n == 1 and out.count(":not(#sf-print-guard)") == 1, "the id is not where expected"
+    return out
+
+
+@pytest.mark.parametrize(
+    ("shape", "red"),
+    [
+        ("body-children", False),
+        ("body-class-keeps-one", False),
+        ("classes-out-rank-the-force", True),
+    ],
+)
+def test_mutation_the_force_without_its_id_goes_red_by_name(
+    browser: Any, served: tuple[str, SessionState], shape: str, red: bool
+) -> None:
+    """R-72: the id in the unlayered force rule has teeth. Without it (and without ``@layer``) a
+    class-only page rule of five classes out-ranks the rule: both bars AND the notice are gone,
+    red by name. The ``red=False`` rows say which shapes the id is NOT needed for (0,0,1 and
+    0,2,1 are below the id-less rule's 0,2,2)."""
+    base, _st = served
+    page = _open(browser, base, "/help", chromium=False, css=_force_id_removed)
+    _hostile(page, shape)
+    _sheets, faults = _guard_faults(page.pdf(format="Letter"), _banner_text(page), NOTICE["en"])
+    bars = ["no marking bar at the top of the sheet", "no marking bar at the bottom of the sheet"]
+    assert faults == ([*bars, "no notice on the sheet"] if red else []), (shape, faults)
+    page.context.close()
+
+
+# ── R-71: a page's own print CSS cannot SHOW what the guard hides ────────────────────────────
+
+
+#: The converse of R-70: a page print rule that FORCES a body child displayed. Against the guard's
+#: hide rule (``html:not(.sf-print-marks) body>*:not(.cui-banner):not(.sf-print-guard)``, 0,3,2)
+#: a force-show that out-ranks it printed the page's content — /help as 21 sheets, the middle ones
+#: unmarked where margin boxes are not painted (measured by R-70's fixer; no shipped stylesheet
+#: has such a rule, on main or in #738). The shapes: two class-only ones the old hide rule already
+#: beat (0,0,2 and 0,2,1); a class-only one that out-ranks it (0,6,1, no id); and one with two ids
+#: (2,1,2), which only the cascade layer can beat. ``body>details`` is in every page (the boot
+#: screen has no ``<main>``). Each is added AFTER every page stylesheet (adopted).
+FORCE_SHOW = {
+    "type-only": "body>main,body>details{display:block!important}",
+    "every-child": "body>:not(.sf-print-guard):not(.cui-banner){display:block!important}",
+    "classes-out-rank-the-hide": (
+        ":root:not(.sf-a):not(.sf-b):not(.sf-c) body>:not(.sf-print-guard):not(.cui-banner)"
+        "{display:block!important}"
+    ),
+    "two-ids": (
+        ":root:not(#sf-a):not(#sf-b) body>main,:root:not(#sf-a):not(#sf-b) body>details"
+        "{display:block!important}"
+    ),
+}
+#: Is the force-show rule IN EFFECT under print media? Measured with the guard lifted for one
+#: synchronous step (the rules' selectors do not name the guard's class, so lifting it changes
+#: only which rule wins, not what matches) over a non-important control sheet that hides every
+#: body child: the number of body children whose computed display the force-show sheet changes.
+_FORCE_SHOW_APPLIES = """() => {
+  const root = document.documentElement, had = root.classList.contains('sf-print-marks');
+  const sheets = [...document.adoptedStyleSheets], hostile = sheets[sheets.length - 1];
+  const control = new CSSStyleSheet();
+  control.replaceSync('@media print{body>*{display:none}}');
+  const shown = () => [...document.body.children].map(e => getComputedStyle(e).display);
+  root.classList.add('sf-print-marks');
+  document.adoptedStyleSheets = [control, ...sheets.filter(s => s !== hostile)];
+  const off = shown();
+  document.adoptedStyleSheets = [control, ...sheets];
+  const on = shown();
+  document.adoptedStyleSheets = sheets;
+  if (!had) root.classList.remove('sf-print-marks');
+  return off.filter((d, i) => d !== on[i]).length;
+}"""
+
+
+def _force_show(page: Any, shape: str) -> None:
+    page.evaluate(_ADD_HOSTILE, FORCE_SHOW[shape])
+    page.emulate_media(media="print")
+    changed = page.evaluate(_FORCE_SHOW_APPLIES)
+    page.emulate_media(media=None)
+    assert changed > 0, (shape, "the force-show rule changes nothing: it is not measured")
+    assert not _lifted(page), (shape, "the applies check left the guard lifted")
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("shape", list(FORCE_SHOW))
+@pytest.mark.parametrize("path", HOSTILE_PAGES)
+def test_a_page_print_rule_cannot_show_what_the_guard_hides(
+    browser: Any, served: tuple[str, SessionState], path: str, shape: str, fmt: str
+) -> None:
+    """R-71: in guard mode the sheet is the bars and the notice whatever the page's own print CSS
+    forces onto it — the guard's hide rule is id-boosted and layered, like R-70's force rules."""
+    base, _st = served
+    page = _open(browser, base, path, chromium=False)
+    _force_show(page, shape)
+    _judge(page, fmt, NOTICE["en"], at=(path, shape, fmt))
+    page.context.close()
+
+
+#: R-71's two copies of the hide rule in base.css, each removable IN THE PAGE by a mutation twin
+_HIDE_UNLAYERED = re.compile(
+    r"\n  html:not\(\.sf-print-marks\):not\(#sf-print-guard\) body>\*:not\(\.cui-banner\)"
+    r":not\(\.sf-print-guard\)\{\n    display:none!important\}"
+)
+_HIDE_LAYERED = re.compile(
+    r"\n    html:not\(\.sf-print-marks\) body>\*:not\(\.cui-banner\):not\(\.sf-print-guard\)"
+    r"\{display:none!important\}"
+)
+
+
+@pytest.mark.parametrize("shape", ["type-only", "every-child", "classes-out-rank-the-hide"])
+def test_without_the_layer_the_unlayered_hide_copy_still_holds(
+    browser: Any, served: tuple[str, SessionState], shape: str
+) -> None:
+    """A browser that does not parse ``@layer``: the id-boosted copy out-ranks every class-only
+    force-show (an id beats any number of classes)."""
+    base, _st = served
+    page = _open(browser, base, "/help", chromium=False, css=_no_layer)
+    _force_show(page, shape)
+    _judge(page, "Letter", NOTICE["en"], at=("no @layer", shape))
+    page.context.close()
+
+
+@pytest.mark.parametrize("shape", list(FORCE_SHOW))
+def test_the_layered_hide_alone_holds_against_every_force_show(
+    browser: Any, served: tuple[str, SessionState], shape: str
+) -> None:
+    """The cascade layer out-ranks a force-show of ANY specificity: with the unlayered copy taken
+    out, every shape still prints the one sheet (measured in Chromium)."""
+    base, _st = served
+    page = _open(
+        browser,
+        base,
+        "/help",
+        chromium=False,
+        css=lambda c: _force_removed(c, _HIDE_UNLAYERED),
+    )
+    _force_show(page, shape)
+    _judge(page, "Letter", NOTICE["en"], at=("layered hide alone", shape))
+    page.context.close()
+
+
+def _layered_hide_removed(css: str) -> str:
+    return _force_removed(css, _HIDE_LAYERED)
+
+
+def _both_hide_copies_removed(css: str) -> str:
+    """@layer stripped (a browser that does not parse it) AND the id-boosted copy removed: the
+    hide rule as it was before R-71."""
+    return _force_removed(_no_layer(css), _HIDE_UNLAYERED)
+
+
+@pytest.mark.parametrize(
+    ("css", "shape", "red"),
+    [
+        (_layered_hide_removed, "two-ids", True),
+        (_layered_hide_removed, "classes-out-rank-the-hide", False),
+        (_both_hide_copies_removed, "classes-out-rank-the-hide", True),
+        (_both_hide_copies_removed, "two-ids", True),
+        (_both_hide_copies_removed, "every-child", False),
+    ],
+    ids=[
+        "layered-hide-removed/two-ids",
+        "layered-hide-removed/classes",
+        "both-copies-removed/classes",
+        "both-copies-removed/two-ids",
+        "both-copies-removed/every-child",
+    ],
+)
+def test_mutation_the_hide_copies_removed_goes_red_by_name(
+    browser: Any,
+    served: tuple[str, SessionState],
+    css: Callable[[str], str],
+    shape: str,
+    red: bool,
+) -> None:
+    """The hide copies have teeth: without the layered one a two-id force-show out-ranks the
+    id-boosted copy (1,3,2) and the page prints all its sheets; without both, a class-only one
+    that out-ranks the old hide rule (0,3,2) does too — the converse R-71 closed, red by name.
+    The ``red=False`` rows say which copy holds the shape that stays one sheet."""
+    base, _st = served
+    page = _open(browser, base, "/help", chromium=False, css=css)
+    _force_show(page, shape)
+    sheets, faults = _guard_faults(page.pdf(format="Letter"), _banner_text(page), NOTICE["en"])
+    if red:
+        assert len(sheets) >= PAGES["/help"], (shape, len(sheets))
+        assert faults == [f"prints {len(sheets)} sheets, not one"], (shape, faults)
+    else:
+        assert faults == [], (shape, faults)
+    page.context.close()
+
+
+# ── the words (no browser)───────────────────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize("lang", list(NOTICE))
@@ -610,11 +956,16 @@ def test_mutation_the_guard_set_in_chromium_too_goes_red_by_name(
 
 
 def _bars_hidden_too(css: str) -> str:
-    """The guard hides the marking bars with the content: the notice without the marking."""
+    """The guard hides the marking bars with the content: the notice without the marking. Since
+    R-70 the guard also FORCES the bars, so the mutant takes the force rules out with the
+    exclusion (otherwise the force would put the bars back and nothing would be measured)."""
     old = "body>*:not(.cui-banner):not(.sf-print-guard)"
     out = css.replace(old, "body>*:not(.sf-print-guard)")
-    assert out.count("body>*:not(.sf-print-guard)") == 1, "the guard rule is not where expected"
-    return out
+    # 2026-12-09 (R-71): re-derived 1 -> 3. The hide rule is now held three ways (the rule, its
+    # id-boosted unlayered copy, its copy in @layer sf-print-guard); the mutant takes the bars'
+    # exclusion out of every one, and exactly those three.
+    assert out.count("body>*:not(.sf-print-guard)") == 3, "the guard rule is not where expected"
+    return _force_removed(_no_layer(out), _FORCE_UNLAYERED)
 
 
 def test_mutation_the_notice_without_the_marking_goes_red_by_name(
