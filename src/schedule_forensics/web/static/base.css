@@ -237,6 +237,41 @@ cursor:pointer;text-decoration:underline}
   @page{margin:14mm}
 }
 
+/* R-56 / ADR-0565 (Law 1): EVERY printed sheet carries the session's marking, top and bottom.
+   The two .cui-banner bars are in the flow, so they print on the first and last sheet only —
+   measured: /help prints 21 sheets marked [1, 0 x 19, 1]. The marking is therefore ALSO drawn
+   in the @page margin boxes, which Chromium paints on every sheet, outside the content area (so
+   it covers nothing). The text cannot come from the bar itself (Chromium has no string-set), so
+   each marking is a NAMED page chosen by the bar's own class; the two strings are pinned to
+   htmlkit.CUI_MARKING / UNCLASSIFIED_MARKING by tests/web/test_cui_marking_every_sheet_browser.py.
+   Black ink on the paper — legible in every theme, backgrounds printed or not. The in-flow bars
+   stay (a browser without margin boxes still marks the first and last sheet), print their own
+   ground (economy mode dropped it: 3.76:1, jarvis ~1:1) and sit above jarvis's fixed scanline,
+   which otherwise whites them out. All of it is print-only: the screen is untouched. */
+@media print{
+  @page{
+    @top-center{font:700 8pt/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+      letter-spacing:2px;text-transform:uppercase;color:#000;vertical-align:middle}
+    @bottom-center{font:700 8pt/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+      letter-spacing:2px;text-transform:uppercase;color:#000;vertical-align:middle}
+  }
+  @page cui{
+    @top-center{content:"Controlled Unclassified Information \2022  CUI"}
+    @bottom-center{content:"Controlled Unclassified Information \2022  CUI"}
+  }
+  @page unclassified{
+    @top-center{content:"Unclassified \2022  no CUI controls asserted"}
+    @bottom-center{content:"Unclassified \2022  no CUI controls asserted"}
+  }
+  :root:has(>body>.cui-banner.cui){page:cui}
+  :root:has(>body>.cui-banner.unclassified){page:unclassified}
+  .cui-banner{-webkit-print-color-adjust:exact;print-color-adjust:exact;position:relative;z-index:2}
+  /* jarvis's decorative scanline (hud.css: a fixed, full-viewport body::after, mix-blend-mode
+     screen) prints WITHOUT background graphics as one opaque white sheet over every page's
+     content: measured on /help, 21 sheets blank but for the margin marking. Off the paper. */
+  html[data-theme=jarvis] body::after{display:none}
+}
+
 /* A9 (WCAG 1.4.10 reflow) + a real small-screen (phone/tablet) layout: at ~200% zoom or narrow
    widths the header collapses behind a hamburger, controls become touch-sized and stack, the card
    grids drop to one column, and wide tables/Gantts scroll inside their panel — never a horizontal

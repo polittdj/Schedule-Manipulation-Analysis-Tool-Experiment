@@ -21308,3 +21308,64 @@ commit, not a rebase. The resolution:
   TST-005 now pins only the ruff bound (its other three statements were rewritten or removed); its docstring says so.
 - **Deferred:** the `node --check` lines and A0923-TST-001 (#752) · the month archive of the logs (after #748, #750–#753)
   · conflict 15's guard (after #752) · item 10 (after LODESTAR 2.5).
+
+## 2026-12-08 — Every printed sheet of a POLARIS page carries the session's marking, top and bottom (ADR-0565, ruling R-56) · v1.0.317
+
+- **Branch** `claude/cui-marking-every-printed-sheet-1796752103` from `main` @ `c04193ae` (#754, v1.0.313), built in its
+  own worktree by the lead's workflow (sub-agent CUI-b); the lead commits. v1.0.317 because #748 / #751 / #753 hold
+  1.0.314-316; ADR-0564 is #755's, on main at 231cc3bf (merged into this branch).
+- **RED, reproduced first** (Chromium 158.0.8127.88, `page.pdf`, `pdftotext` per sheet): `/help` 21 sheets
+  `[1, 0 x 19, 1]` on Letter and A4; the no-slide `/onepager` 6 `[1,0,0,0,0,1]` / A4 5; `/analysis/TP5` 11 with the last
+  sheet unmarked; `/` 4 `[1,0,1,0]`. Legibility (raster, `pdftoppm`): the in-flow bar 3.76:1 with backgrounds off, jarvis
+  ~1:1 (its fixed `body::after` scanline whites out the printed page area).
+- **QC-3:** `position:fixed` bars FELL (overlap 2-34 words a sheet), table header/footer groups FELL (no repeat),
+  `string-set` FELL (unsupported); named-page `@page` margin boxes SURVIVED on seven pages x Letter/A4, UNCLASSIFIED,
+  Spanish, explicit margins 0-25 mm, Chrome's own header/footer, four themes x backgrounds off/on (21:1).
+- **The change:** one `@media print` block in `src/schedule_forensics/web/static/base.css` (margin boxes in
+  `@page cui` / `@page unclassified`, chosen by `:root:has(>body>.cui-banner.<class>)`; the in-flow bars
+  `print-color-adjust: exact` and `position:relative; z-index:2`). `chrome.py` untouched. New
+  `tests/web/test_cui_marking_every_sheet_browser.py` (30 tests at the final tree; 25 when first built) with a std-lib PDF
+  reader, checked against `pdftotext` on 16 PDFs (per-sheet counts identical; heights within 2 pt of `-bbox`).
+- **GREEN / RED (as first built; the final tree's counts are in the "Final tree" bullets below):** the module 25 passed on the
+  worktree (and under CI's font set); 25 failed + 1 error, 0 passed against a scratch copy with `c04193ae`'s `base.css`. Mutation twins red by name in the suite (block removed, `:first`, top only, the bars without
+  the block in jarvis, the block as `@media all`); in scratch: z-index, `print-color-adjust`, the text one letter short,
+  `#ddd` ink — each red by its own name.
+- **Selections:** 22 CSP / air-gap / banner / theme modules: 303 passed, 3 skipped, 18 xfailed; `tests/installer/` 75
+  passed. Gate: `ruff check .` 0 (ruff 0.16.9 here) · `ruff format --check .` 0 (1481 files) · `bandit -q -r src` exit 0 ·
+  mypy and `node --check` not required (no `.py` / `.js` under `src/` changed) · `tests/test_state_docs.py`,
+  `tests/test_standing_rules.py` and `tests/audit/test_audit_20260923_doc.py` (the kickoff pin): 13 passed, 16 xfailed ·
+  `tests/guards/test_browser_resolver.py` + `test_precommit_blocklist.py` + the new module: 205 passed. The full suite is CI's.
+- **Wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.317-py3-none-any.whl` (2,184,961 bytes);
+  the nine installers with `SF_MPXJ_REF=163d1942…` — the builder's own resolution pinned the shallow graft boundary
+  `60d75e93` in this linked worktree without refusing (its guard reads `<git-dir>/shallow`; the list is in the common
+  dir); recorded for the lead. `build_lodestar.py --check` current (1,275,244 bytes).
+- **For the lead (beyond R-56):** jarvis prints near-blank pages (the scanline); the sysmon HUD prints; the installer
+  builder's worktree blind spot; Firefox / Safari and the real dialog's "Margins: None" UNVERIFIED.
+- **jarvis's scanline — FIXED in this PR (the lead's ruling 1):** `html[data-theme=jarvis] body::after{display:none}` inside the same `@media print` block keeps the overlay (printed without background graphics as ONE opaque white rectangle over each sheet's content — `/help` 21 of 21 sheets blank but for the margin marking, by the module's reader and by a `pdftoppm` raster alike) off the paper, pinned by `test_a_jarvis_print_shows_its_content_on_every_sheet` (the reader now keeps paint order and counts a content glyph run as shown unless a later opaque solid fill covers it; red on the merged branch, green with the rule, backgrounds off and on) and two twins red by name — the rule removed (every sheet) and the rule served outside print (the screen snapshot now includes the root's and body's pseudo-elements) — with the screen unchanged in all four themes and the module at 25 tests (at that point; see "Final tree").
+- **Final tree, wheel and gate (CUI-fix-v2; read this one and the CUI-fix-r64 bullet after it, not the earlier gate and wheel bullets, which pre-date the scanline rule; this bullet's "27 tests" is superseded by r64's 30):**
+  the wheel after the LAST `src/` edit (the scanline rule included) is `schedule_forensics-1.0.317-py3-none-any.whl` of
+  **2,185,081 bytes** (sha256 `025b04f3…`), not 2,184,961: all six `.sh` / `.command` installers embed that one wheel,
+  and its `base.css` is byte-identical to the tree's (extracted and compared; `base.css` did not change after, so no
+  rebuild). `ruff check .` 0 and `ruff format --check .` 0 on **1,483 files** (not 1,481), `bandit -q -r src` exit 0,
+  `tests/test_state_docs.py` + `tests/test_standing_rules.py` + `tests/audit/test_audit_20260923_doc.py` 13 passed, 16
+  xfailed. New in this round: the module's reader records each glyph run's size (the `Tf` size x text matrix x CTM
+  scale), `_faults` reports "sheet i of n: the <band> marking is <s> pt" below 8 pt less 0.5, and
+  `test_mutation_the_marking_size_goes_red_by_name` (Letter, A4) fails by name on `font:700 1pt`: before it, the old
+  `_faults` returned 0 faults on that mutant's PDF (21 sheets, both sizes) and the new one 42; the module is 27 tests,
+  27 passed (and the size tests under CI's font set). The full suite is CI's.
+- **Final tree (CUI-fix-r64; the counts to read: they supersede 25 and 27 above):** the module's reader keeps the fill alpha
+  (`/ca` of the ExtGState the `gs` operator sets) in its graphics state — saved and restored by `q` / `Q`, inherited into a
+  form XObject's content — and records each text line's lowest alpha; `_faults` composites the ink over its ground
+  (`alpha x ink + (1 - alpha) x ground` per channel) BEFORE the 4.5:1 check, and its fault says so ("illegible: ink (0.00,
+  0.00, 0.00) at alpha 0.06 over (1.00, 1.00, 1.00) prints as (0.94, 0.94, 0.94), 1.1:1"). The 8 pt size check and its twin
+  `test_mutation_the_marking_size_goes_red_by_name` stand; new: `test_mutation_the_marking_alpha_goes_red_by_name` (Letter, A4;
+  both margin boxes `color:rgba(0,0,0,.06)`; the faults are exactly the illegible fault on every band of the n sheets the PDF
+  has) and `test_the_paper_keeps_the_fill_alpha_through_q_Q_and_forms` (a hand-built sheet, no browser). **Red first:** the
+  previous `_faults` returned 0 faults on the alpha mutant's PDF (21 sheets, Letter and A4); a 100 dpi raster of its margin
+  bands holds no pixel darker than 240/255. **Counts:** 30 tests collected; **30 passed** under the default fonts (87.6 s) and
+  under CI's font set (84.7 s); against a scratch copy of the tree with `231cc3bf`'s `base.css` **29 failed, 1 passed, 1 error**
+  under both font sets (the 1 pass is the hand-built reader test, which never loads `base.css`). Mutants, red by name on the
+  final module: 1 pt, 7 pt, alpha .06, `#fff`, the pages' strings swapped, `text-indent:-3000px`, `max-height:1px`, `@page`
+  bottom margin 0; the reader's `gs` ignored / `Q` not restoring alpha / `q` saving 1.0 / a form not inheriting / the last run's
+  alpha instead of the lowest — each red on the hand-built test; no compositing — red on the alpha twin. The wheel and the
+  installers are unchanged (tests and text only: no `src/`).

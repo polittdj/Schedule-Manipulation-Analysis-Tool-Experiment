@@ -1,60 +1,87 @@
-# Handoff — 2026-12-08 (the build process is routed, capped and measured; the rule documents agree again · ADR-0564 · v1.0.313)
+# Handoff — 2026-12-08 (LAW 1, ruling R-56: a POLARIS page that printed to several sheets carried the CUI marking on its first and last sheet only — `/help` 21 sheets `[1, 0 x 19, 1]`; every sheet now carries the session's marking top and bottom, drawn in the `@page` margin boxes of a named page chosen by the bar's own class; the in-flow bars print their ground and sit above jarvis's scanline · ADR-0565 · v1.0.317)
 
-> **A process and rule-text change, authorised by the operator** in session A178 (2026-12-08 ~15:30Z, answering the
-> eleven items of the rules audit "1Y 2Y 3Y 4Y 5Y 6Y 7Y 8Y 9Y 10Y 11Y"). Branch `claude/modest-davinci-vttuyi` from
-> `main` @ `c04193ae` (#754's squash). Nothing under `src/` changed. The previous section (ADR-0563's hotfix) is now
-> the archive's top, verbatim, demoted.
+> Built by the lead's workflow (sub-agent CUI-b) in its own worktree, branch `claude/cui-marking-every-printed-sheet-1796752103`
+> from `main` @ `c04193ae` (#754, v1.0.313). The campaign's open disclosures are carried UNCHANGED in the archived
+> 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; the archive's top section is ADR-0564's (#755, verbatim);
+> ADR-0563's section follows it and carries ADR-0563's open items.
 
-STATUS (current) — branch `claude/modest-davinci-vttuyi`, its own pull request from `main` (a process change goes in its
-own pull request, ADR-0564). Highest ADR on disk **ADR-0564**. Version **1.0.313**, unchanged (no file under `src/`
-changed, so no wheel, installer or LODESTAR rebuild). Whether any of this is on `main` is read off `main`'s TREE, never
-off this sentence. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0565** (ADR-0564 is #755's, on `main` @ `231cc3bf`). Version
+**1.0.317**: open pull requests #748, #751 and #753 claim 1.0.314, 1.0.315 and 1.0.316. LODESTAR **2.4.0**, untouched
+(`base.css` is not one of its members; `build_lodestar.py --check`: current, 1,275,244 bytes). Whether any of this is
+on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
 
-## What ADR-0564 decided (read the ADR for the evidence)
+## What landed (ADR-0565; one `@media print` block in `base.css`, one browser test module, the wheel, the nine installers)
 
-A model per agent (lead Opus 5.5, the strongest model for a parity / engine / testimony / CUI session; builders and attackers Opus high; the first verifier on the strongest model, because the A/B replay failed its gate (2026-12-08); the one second verifier Fable high on
-numbers or LAW 1 stages, else Opus high; text-or-test-only fixes Sonnet under an anti-weakening check; chores Sonnet;
-the A/B replay that gated the first verifier's move to Opus failed its gate, 2026-12-08) · one verify-fix-reverify loop, LAW guards re-run, survivors
-reopen the stage, a costed backlog · STOP, not RECORD, and a `lead_ruling_needed` field that stops the chain · a
-next-session card · a 1M window and idle compaction off (`.claude/settings.json`) · the token guardian off every turn
-(the operator's own preference line) · gates that match CI · logs archived by month later · the rule conflicts fixed ·
-the lead session merges · no agent tool call over ~4.5 min.
+- **`@page` margin boxes** `@top-center` / `@bottom-center` (bold 8 pt, uppercase, black) inside `@page cui` /
+  `@page unclassified`, chosen by `:root:has(>body>.cui-banner.cui|unclassified)`. Chromium paints margin boxes on
+  every sheet, outside the content area — nothing is covered. The two strings are pinned word for word to
+  `htmlkit.CUI_MARKING` / `UNCLASSIFIED_MARKING` through `_cui_marking`.
+- **jarvis's scanline kept off the paper** (the lead's ruling 1): `html[data-theme=jarvis] body::after{display:none}`
+  in the same `@media print` block. Printed without background graphics the fixed, full-viewport scanline is ONE
+  opaque white rectangle over each sheet's content — `/help` all sheets blank but for the margin marking (the
+  module's reader and a `pdftoppm` raster alike). Pinned by `test_a_jarvis_print_shows_its_content_on_every_sheet`
+  (red without the rule, green with it, backgrounds off and on) and two twins red by name; the screen unchanged in
+  all four themes.
+- **The in-flow bars stay** (fallback for a browser without margin boxes), `print-color-adjust: exact` (their ground
+  prints: 10.37:1, jarvis 14.41:1 — economy mode had 3.76:1, jarvis ~1:1) and `position:relative; z-index:2` (above
+  jarvis's fixed `body::after` scanline). `chrome.py` untouched; the screen unchanged.
+- **`tests/web/test_cui_marking_every_sheet_browser.py`** (30 tests; the computed browser census picks it up): prints
+  with Chromium and reads the paper with a std-lib PDF reader (CI's browser job has no poppler). Per sheet: ONE line in
+  each margin band, the page's own text, 8 pt (less 0.5), and its ink AS PRINTED — the fill alpha composited over the
+  ground — at 4.5:1 or more.
 
-## What landed here
+## What was measured (Chromium 158, `page.pdf`, per-sheet `pdftotext`; candidates appended to the served `base.css`)
 
-- **CLAUDE.md:** the model routing and the verify loop as two subsections of the Model & audit protocol (the operator's
-  directive and its file pointer kept); the Commands gate line says when each part runs; QC-2 gains the ADR's
-  logs-over-256-KB sentence (every clause `tests/test_standing_rules.py` pins still passes); who merges; a long-running
-  build PR takes merge commits only; lesson timing against the stop hook; the qc-checker never runs beside a frozen-tree
-  measurement.
-- **Skills and agents:** qc-checker lints `ruff check .`; session-close and steward state the check set CI posts now
-  (11 on an installer PR, 9 otherwise, counted from `ci.yml` and `installer-smoke.yml`); full-gate's CI model (the
-  browser census, ADR-0418; pyproject's ruff bound; no stale parity count) and its gate timing; steward's who-merges;
-  `.claude/agents/README.md`'s frozen-tree line; `tests/README.md` agrees with ADR-0152.
-- **Tests:** A0923-TST-002, -004 and -005 lose their strict xfail and stand as pins (each RED on the old text in a scratch
-  copy, GREEN here, mutants red by name); a new guard `tests/guards/test_no_merge_leftovers.py` (no tracked `*.orig` /
-  `*.rej`; RED on an injected path, an empty-population control and two rule mutants).
-- **`docs/STATE/NEXT-SESSION-PROMPT.md`:** the next-session card at its top; HANDOFF's STATUS is the live truth on
-  `main`, and a build branch's lead prompt governs only that branch's build.
-- **`.claude/settings.json`** (decisions 4 and 5): `modelSettings` 1M for Opus 5.5 and Sonnet 5.5, a SessionStart
-  `compact` matcher, `idleCompaction: false`.
+- **Pristine:** `/help` 21 `[1,0x19,1]` (Letter and A4); no-slide `/onepager` 6 `[1,0,0,0,0,1]` / A4 5; `/analysis/TP5`
+  11 with the LAST sheet unmarked; `/` 4 `[1,0,1,0]`.
+- **Fell:** `position:fixed` bars (repeat, but over 2-34 words of content per sheet; offset into the margin still
+  overlaps); table header/footer groups (no repeat; `/analysis` lost every marking); `string-set` (unsupported).
+- **Survived:** named-page margin boxes — `/help`, no-slide `/onepager`, `/analysis/TP5`, `/`, `/launch`,
+  `/onepager-compare`, `/settings`, Letter and A4: every sheet's first and last line is the marking, sheet counts
+  unchanged; UNCLASSIFIED session (no CUI text anywhere); Spanish session (24 sheets); explicit margins 0-25 mm,
+  `preferCSSPageSize`, Chrome's own header/footer; all four themes, backgrounds off and on — 21:1.
+- **The instrument:** the test's PDF reader agrees with `pdftotext` on all 16 dumped PDFs (per-sheet counts; heights
+  within 2 pt of `-bbox`).
 
-## Deferred, by decision
+## How it was verified
 
-- **The `node --check` lines and A0923-TST-001** — open PR #752 (ADR-0560) owns them; untouched here.
-- **The month archive of SESSION-LOG / HANDOFF-ARCHIVE / LESSONS Part VIII** — one lead commit after the open pull
-  requests that edit them (#748, #750 to #753) merge or close.
-- **Conflict 15's guard** (every copy of the gate command list equal to CLAUDE.md's) — after #752 lands.
-- **Item 10** (installers and `LODESTAR.pyz` as release assets) — its own ADR after LODESTAR 2.5 ships.
-- **UNVERIFIED** (ADR-0564's own list): that a cloud session honours `modelSettings` / `idleCompaction`; Sonnet 5.5's
-  1M window; the savings estimates.
+- The module: **30 tests collected, 30 passed** on the worktree (default fonts, /help 21 sheets; and under CI's font
+  set, 22 sheets — the sheet counts are derived from the PDF, never typed); against a scratch copy of the tree with
+  `231cc3bf`'s `base.css` (no R-56 block): **29 failed, 1 passed, 1 error**, under both font sets (the 1 pass is the
+  hand-built reader test, which never loads `base.css`). Mutation twins in the suite, red by name: block removed (all
+  42 sheet-bands; 44 under CI's fonts), `@page cui:first` (sheets 2-21 exactly; 2-22 under CI's), top only (every bottom band), **the 8 pt size check and its
+  twin** (`font:700 1pt`, Letter and A4: every sheet-band "marking is 1.0 pt"), **the alpha check and its twin**
+  (`color:rgba(0,0,0,.06)`, Letter and A4: every sheet-band "illegible … alpha 0.06 … 1.1:1"; red first: the previous
+  `_faults` returned 0 faults on that PDF), bars in jarvis without the block, the block as `@media all` ("the screen
+  changes"); the reader's alpha state (`gs`, `q` / `Q`, forms, lowest of a line) on a hand-built sheet, five reader
+  mutants red. In scratch: z-index removed, `print-color-adjust` removed, text one letter short, ink `#ddd`, 7 pt,
+  `#fff`, pages' strings swapped, `text-indent:-3000px`, `max-height:1px`, `@page` bottom margin 0 — each red by its
+  own name.
+- CSP / air-gap / banner / theme selection (22 modules): 303 passed, 3 skipped, 18 xfailed. `tests/installer/` 75
+  passed. Gate on the final tree: see SESSION-LOG's last TWO bullets of the ADR-0565 entry
+  ("Final tree, wheel and gate" — the wheel, the file count, the statics; "Final tree (CUI-fix-r64)" — the test counts),
+  not the builder's earlier gate bullets.
 
-## For the merge
+## Deliberately NOT fixed — separate tasks (each is beyond R-56; the lead's rulings 4 and 5)
 
-- Every open pull request rotates these state documents, so whichever lands second re-rotates (the documented way).
-- #750 appends lines right after the check-count sentences this branch rewrites in session-close §8 and steward §2:
-  a textual conflict; keep both (its lines add `java-lookup-windows.yml`, path-filtered, which does not change the
-  11 / 9 counts).
+- **The sysmon telemetry HUD prints** (fixed, bottom right) on sheets beside the bottom bar.
+- **`build_installers.py`'s shallow-boundary guard misses in a linked worktree** (reads `<git-dir>/shallow`; the list
+  is in the common dir): it pinned the graft boundary `60d75e93` without refusing. Rebuilt with
+  `SF_MPXJ_REF=163d1942…` (the ref `main`'s installers carry; tree-identical, verified by the tool).
+- **LIMIT: the supported print path is a Chromium-based browser (Edge, Windows' default, and Chrome).** The margin-box
+  marking is a Chromium feature; Firefox / Safari still print the in-flow bars on the first and last sheet only (the
+  lead's ruling 8; no detection, no print-time warning). Not run there: UNVERIFIED as a print. The real print
+  dialog's "Margins: None" is UNVERIFIED too.
+- The One-Pager's slide sheets (#738, stage Pj) are not on `main` and were not assumed.
+
+## Traps this work paid for
+
+- **pdftotext prints uppercase** (the bar's `text-transform`): a case-sensitive probe reads "no marking" everywhere.
+- **`page.emulate_media("screen")` before `page.pdf()` prints SCREEN media** — reset with `media=None`.
+- **A cross-load screen diff is noise** (live sysmon meters, lazily built tips): compare inside ONE page, rules
+  removed and restored in one synchronous step.
+- **A light ink with backgrounds off is darkened by Chromium, not dropped** (`#ddd` printed as 0.54 grey) — measure the
+  paper, not the computed style.
 
 # (prior) handoffs — archived
 

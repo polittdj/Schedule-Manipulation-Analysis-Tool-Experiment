@@ -435,6 +435,23 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-08 — A marking in the page's flow is a marking on two sheets: read the PAPER, sheet by sheet, before trusting "every page is marked"
+
+* **What happened.** The CUI bars top and bottom of every POLARIS page are ordinary blocks in the flow, so a page that
+  printed to 21 sheets carried them on sheet 1 and sheet 21 (`/help`: `[1, 0 x 19, 1]`) — and on `/analysis` the LAST
+  sheet was unmarked too (content after the bottom bar). Every screen-side test of the bars was green the whole time.
+* **What fell.** `position:fixed` bars repeat on every sheet but sit over the content; table header/footer groups do not
+  repeat here; `string-set` does not exist in Chromium 158. What survived: `@page` margin boxes in a NAMED page chosen
+  by the bar's own class (`:root:has(>body>.cui-banner.cui){page:cui}`) — outside the content area, every sheet.
+* **Legibility is a separate claim.** With background graphics off (Chrome's default) the bar's light ink printed at
+  3.76:1, and in jarvis at ~1:1 — its fixed `mix-blend-mode:screen` scanline whites out the whole printed page area.
+  A computed-style contrast check passes all of that; only the raster of the printed sheet showed it.
+* **The instrument needs no poppler.** A std-lib PDF reader (xref, `/Length` streams, `ToUnicode`, the CTM) gives each
+  sheet's text lines with their height and ink; it agreed with `pdftotext` on 16 PDFs before the test trusted it.
+* **The lesson:** a compliance property stated per PAGE ("CUI bars on every page and every print") must be measured per
+  SHEET, on the paper, in every theme — and a screen-identical claim is proven inside one page (rules removed and
+  restored in one synchronous step), never across two loads, where live meters make every diff noise.
+
 ### 2026-12-08 — A pin keyed on a statement's wording goes silent when the fix rewords the statement: mutate the NEW text, not only the old
 
 * **What happened.** ADR-0564 retired three strict xfails (A0923-TST-002 / -004 / -005) by correcting the skill text they
