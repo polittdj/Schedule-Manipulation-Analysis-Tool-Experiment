@@ -435,6 +435,28 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-09 — A merge-ahead trial is where a cross-PR defect shows: run the incoming guard over the build's own pages before either merges (R-70 … R-73, session A180)
+
+* **What happened.** #757 (ADR-0566, the print guard for browsers without `@page` margin boxes) was green, verified
+  twice, and Codex found nothing. Before merging it, the lead trial-merged it into the build (#738) and had a verifier
+  print the build's NEW page — the One-Pager deck — under the guard's own not-Chromium simulation: ONE sheet with the
+  notice and NO marking. The deck's print rule hid every body child but its own sheets; the guard had only exempted its
+  bars from its own hide rule. Each pull request's suite was green; the defect lived only in their combination.
+* **The fix went to the source, as a class** (R-70, R-71): the guard now forces what it relies on and its hide rule
+  wins too, each as an id-boosted unlayered rule plus a copy in `@layer` (a layered `!important` beats any unlayered
+  one). Then the build pins the combination with its own deck test (R-73).
+* **Two verify rounds still found test teeth missing after a green, correct product** (R-72, R-73): an id that only
+  matters where `@layer` is not parsed had no test able to fail; a class test's page depended on test order; the
+  build's deck test went red only when BOTH force copies were gone. A shape below the rule's own specificity cannot
+  test the part of the rule that out-ranks it — pick the hostile shape from the specificity you claim to beat.
+* **Environment traps paid for:** an editable install points every worktree at ONE tree — run with
+  `PYTHONPATH=<tree>/src` and print `schedule_forensics.__file__`; this clone is shallow, so the installer builder's
+  `SF_MPXJ_REF=163d1942…` needs `git fetch --depth=1 origin 163d1942…` first (it refuses an unverifiable ref, rightly);
+  `git rerere` (enabled in the common config) replays a resolution only for an identical conflict.
+* **The lesson:** before merging a pull request that a long-running build will absorb, trial-merge it into the build
+  and run its guard over the build's pages — the incoming change's tests cannot see pages that only the build has, and
+  the build's tests cannot see a guard that is not there yet.
+
 ### 2026-12-09 — A guard must FORCE what it relies on, not merely exempt it from its own rule (R-70, R-71)
 
 * **What happened.** ADR-0566's print guard hid every body child but the two marking bars and the notice — it

@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-10 ~00:50Z by `session14/NEXT-LEAD-PROMPT.md` (A180's hand-off: #757 merged as 54c5c962, #738 merged main as 8bdeb674 + deck guard tests 811be591; rulings R-70 … R-73). Read that one; this file is A179's record.**
+
 # NEXT SESSION CARD (ADR-0564 decision 3) — pick these BEFORE you start the session
 - Until Thursday's reset: MODEL Opus 5.5 · EFFORT high (CI, records, the operator's two questions; no NUMBERS / LAW 1 work).
 - From Thursday 2026-12-10 12:00 AM ET (05:00Z, Fable's weekly reset) for STAGE E: Fable 5.2, effort high, Ultracode ON.
