@@ -31,9 +31,9 @@ const RET = {
   },
   required: ['id', 'status', 'built_or_checked', 'files_changed', 'findings', 'gate', 'unverified', 'return_path', 'lead_ruling_needed'],
 }
-const short = r => r ? { id: r.id, status: String(r.status).slice(0, 260), built: String(r.built_or_checked).slice(0, 420), files: r.files_changed, pins: (r.pins_moved || []).slice(0, 8).map(p => String(p).slice(0, 140)), findings: (r.findings || []).map(f => f.id + ' ' + f.cls + ': ' + String(f.title).slice(0, 150)), gate: String(r.gate).slice(0, 240), rebuild: r.rebuild_needed, unverified: (r.unverified || []).slice(0, 5).map(u => String(u).slice(0, 140)), ruling: String(r.lead_ruling_needed || '').slice(0, 600), ret: r.return_path } : { failed: true }
+const short = r => r ? { id: r.id, status: String(r.status).slice(0, 220), files: (r.files_changed || []).length, findings: (r.findings || []).filter(f => f.cls !== 'NOTE').map(f => f.id + ' ' + f.cls + ': ' + String(f.title).slice(0, 110)), ruling: String(r.lead_ruling_needed || '').slice(0, 500), ret: r.return_path } : { failed: true }
 const chain = []
-const stop = why => ({ lane: L, stopped: why, chain })
+const stop = why => ({ lane: L, stopped: why, last: chain.slice(-1), steps: chain.map(o => Object.keys(o)[0]) })
 
 phase('Build')
 const b = await agent(
@@ -80,4 +80,4 @@ const l1 = await loop(1, args.lens1 || 'YOUR LENS: every item of the lane brief,
 if (l1.stop) return stop(l1.stop)
 const l2 = await loop(2, args.lens2 || 'YOUR LENS as the second verifier: what the first left UNVERIFIED, the inputs it did not build, and the ordinary flows it did not walk.')
 if (l2.stop) return stop(l2.stop)
-return { lane: L, done: true, chain }
+return { lane: L, done: true, steps: chain.map(o => Object.keys(o)[0] + ': ' + String(Object.values(o)[0].status || '').slice(0, 70)) }

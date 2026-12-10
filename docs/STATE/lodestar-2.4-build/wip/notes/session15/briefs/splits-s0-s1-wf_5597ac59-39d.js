@@ -30,9 +30,9 @@ const RET = {
   },
   required: ['id', 'status', 'built_or_checked', 'files_changed', 'findings', 'gate', 'unverified', 'return_path', 'lead_ruling_needed'],
 }
-const short = r => r ? { id: r.id, status: String(r.status).slice(0, 300), built: String(r.built_or_checked).slice(0, 500), files: r.files_changed, findings: (r.findings || []).map(f => f.id + ' ' + f.cls + ': ' + String(f.title).slice(0, 180)), gate: String(r.gate).slice(0, 300), rebuild: r.rebuild_needed, unverified: (r.unverified || []).slice(0, 6).map(u => String(u).slice(0, 160)), ruling: String(r.lead_ruling_needed || '').slice(0, 600), ret: r.return_path } : { failed: true }
+const short = r => r ? { id: r.id, status: String(r.status).slice(0, 220), files: (r.files_changed || []).length, findings: (r.findings || []).filter(f => f.cls !== 'NOTE').map(f => f.id + ' ' + f.cls + ': ' + String(f.title).slice(0, 110)), ruling: String(r.lead_ruling_needed || '').slice(0, 500), ret: r.return_path } : { failed: true }
 const log_ = []
-const stop = (why, extra) => ({ stopped: why, chain: log_, ...extra })
+const stop = (why, extra) => ({ stopped: why, last: log_.slice(-1), steps: log_.map(o => Object.keys(o)[0]), ...extra })
 
 phase('S0 oracle')
 const s0 = await agent(
@@ -125,4 +125,4 @@ const l1 = await verifyLoop(1, `YOUR LENS: correctness of the rule and the oracl
 if (l1.stop) return stop(l1.stop)
 const l2 = await verifyLoop(2, `YOUR LENS as the second verifier: what the first one left — its UNVERIFIED list, the inputs it did not build, the committed schedules it did not diff, a hostile schedule (malformed stamps, a huge Value, 10^5 blocks, an XML entity in a stamp), and the claim "a schedule with no split task is read exactly as before" proved on the whole committed population rather than a sample.`)
 if (l2.stop) return stop(l2.stop)
-return { done: true, chain: log_ }
+return { done: true, steps: log_.map(o => Object.keys(o)[0] + ': ' + String(Object.values(o)[0].status || '').slice(0, 70)) }

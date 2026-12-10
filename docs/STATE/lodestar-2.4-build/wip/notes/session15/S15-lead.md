@@ -246,3 +246,17 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
     installer-smoke #940 1bd831ae claude/nice-fermi-vwsjau completed/success
     CI #2230 1bd831ae claude/nice-fermi-vwsjau in_progress/null
     CI #2229 c885e4e8 claude/nice-fermi-vwsjau completed/cancelled
+
+## 19:39Z — CONTEXT at 80 % (739,220 of 920,000 at 19:35Z): the chains restarted with terse returns; every lane's tree saved as a patch
+- The agents' returns (each chain repeated its whole history in every return) cost ~95k tokens in 40 minutes. The three build
+  chains were STOPPED and resumed with `short()` and the final return cut down (no prompt changed: finished agents replay from
+  cache). Stopped mid-agent, restarted from their notes: C2A (re-pin under R-95), lane S's builder (item 7), lane X's builder.
+- `session15/wip/SPL.patch` (S0 + S1 + C2A as far as built, 177 KB), `LS.patch` (items 1-6 and part of 7, 68 KB), `LX.patch`
+  (18 KB): each is `git diff` (untracked files included) of that lane's worktree against the head it was made at — SPL
+  e0a0c215, LS 1bd831ae, LX 2c32671f (all the same CODE as b8ac3528). To pick a lane up in a NEW container:
+  `git worktree add --detach <dir> <that head> && git -C <dir> apply --index <patch>`, then run the lane's test files, then
+  re-launch its chain from `briefs/` (the lane brief + the rulings file carry every ruling; the notes in `verify/`).
+  A patch is a SNAPSHOT of 19:39Z: the chains keep working after it; the lead refreshes the patches at each checkpoint.
+- PLAN for the rest of THIS session (told to the operator): carry C' through both verify loops to the early test build
+  (R-87), keep lanes S and X running under their two verifiers, take lane P's design, then hand over. If the meter passes
+  85 % before that, hand over at once with fresh patches.

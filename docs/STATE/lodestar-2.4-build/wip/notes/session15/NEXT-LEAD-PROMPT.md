@@ -3,7 +3,7 @@
   400k window; A181 lost an hour of room to that).
 - WHY: stage E is the one check of every NUMBERS and LAW 1 line — the strongest model's job (R-48, R-76).
 
-# STATE AT 2026-12-10 19:01Z (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
+# STATE AT 2026-12-10 19:39Z (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
 
 - NOTHING BUT NOTES has changed on #738 since A180: head c664873d = b8ac3528's code + `wip/notes/session15/`. main is 54c5c962
   (CI #2214, installer-smoke #925: success). #738 at b8ac3528: CI #2215, installer-smoke #926: success. READ c664873d's CI FIRST.
@@ -23,6 +23,9 @@
      Compare labels) and DD (the data date) after C', the TEETH / TEXT backlog ONCE, last. EVERY LANE'S WORK IS UNCOMMITTED IN
      A181's CONTAINER until the lead carries it in: what `git log` on #738 does not show was NOT carried — rebuild that lane
      from its brief (a lane's patch is saved under `session15/wip/` if A181 handed over mid-lane).
+     PATCHES ARE THERE: `session15/wip/SPL.patch`, `LS.patch`, `LX.patch` (how to apply them, and which head each was cut
+     from, is in S15-lead.md's last entries). Rulings R-90 … R-95 changed the lanes' briefs after four builder stops: the
+     rulings file wins over every brief and every design.
   5. THEN stage F (R-48's order): LODESTAR 2.5.0's version bump, the installers, the README / USER-GUIDE lines R-52 (7) lists,
      the ADR (it says in words that ruling 16 is not in 2.5.0), the records, the 17 questions for the operator.
 - THE OPERATOR'S ANSWERS TODAY (R-77, R-78; verbatim in LEAD-RULINGS-A181.md): LODESTAR's pages get the print guard — YES;
