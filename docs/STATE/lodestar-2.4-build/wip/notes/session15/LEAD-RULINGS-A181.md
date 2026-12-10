@@ -203,3 +203,35 @@ to use the most recent version, 4 no - but in the future I want to be able to do
    words "(Fable already defaults to 1M)" FELL today: this Fable 5.2 session began at max_tokens 400,000 / threshold 367,000
    (source "experiment", enforced — `get_session`, 13:45Z). UNVERIFIED, and the ADR must say so: that a project-file entry
    beats that source; the next Fable session's first `get_session` settles it.
+
+## R-85 (18:20Z) — S0's question: how the reader shows a task whose segments are WITHHELD (S0 stopped the chain for this)
+- RULED (b), with the reason: `SchedTask.segments_withheld: str = ""`, the LAST field, after `segments`. Empty = the rule judged
+  the task (its `segments` is `()` or two or more ranges). Not empty = the NAME of the refusal, one of a closed set of module
+  constants in `reports/schedule_read.py` (a reversed block; a worked block outside the task's span; an unreadable block) — a
+  fixed string with NO schedule content in it (LAW 1). A withheld task's `segments` stays `()`, so S0's `()` pins stand unedited.
+  WHY NOT `None`: `if task.segments:` treats `None` and `()` alike, and the failure L3 forbids is exactly a withheld task taken
+  for an unsplit one and shaded; a named field with the reason is also what the "named" sentence needs downstream.
+  S1 adds the tests S0 could not write: on every real-file case of the oracle table and every hand-built withhold case,
+  `segments_withheld` is non-empty exactly for the table's withheld Unique IDs (by class) and empty for every other task.
+- THE SCREEN LITERALS STAY in `tests/reports/splits_oracle.py`: ten date pairs for four tasks of the reference schedule, whose
+  committed twin (`00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp`) carries the same ranges to the minute (PA1, P3); dates only,
+  no name, no field; their header says where they were read (MS Project's own screen, the operator's screenshot of 2026-12-10)
+  and by whom re-read. The screenshot itself is not committed.
+- S0-N2: the oracle TABLE decides which tasks are withheld (UID 210 in Hard_File_updated2 too), not the lists in R-83 / DESIGN-v2.
+- OWED AT CARRY-IN (the lead): read CI's own log line for `test_schedule_splits.py`'s regeneration test — a SKIP there (no
+  `jdk.compiler` on the runner) means the committed table is re-derived by nothing on CI, and that is a finding, not a pass.
+
+## R-86 (18:20Z) — C' is built and verified as ONE unit: S0 + S1 + C2a (the operator's "save this for later", R-84 (1))
+- C2a (NUMBERS, LAW 2), after S1, in the same worktree: `web.lodestar_schedule._done_part` consults the reader's segments.
+  THE RULE: for a non-summary, non-milestone task, the done part is None (no span, no mark, an eleven-cell record row) when
+  (i) `segments_withheld` is not empty, or (ii) the task has two or more segments and some segment ENDS on a date strictly
+  before the done point's date (a stop lies inside what would be shaded) — complete tasks included; their Complete check stays.
+  A stop that begins AT the done point or after it leaves the shading as today (nothing false is shaded). Every other task:
+  byte-for-byte today's answer.
+- "SAYS SO": (a) the studio names each DRAWN task so treated, with its Unique ID and the reason — a task that is not an item
+  of the document (left out, unflagged) is NEVER named, only counted (LAW 1, the build's standing rule); (b) THE SLIDE ITSELF
+  carries one plain sentence wherever a bar on THAT slide was so treated — studio, print, PPTX, PDF — default words (the
+  operator co-decides them at close-out): "N bars not shaded: work stopped part-way (gaps are not drawn in this version)".
+  N counts the bars drawn on that slide, at K = 1 and K >= 2. If that sentence cannot be added at ONE seam that every painter
+  already reads, the builder STOPS with the map and the lead rules — no painter is edited on a guess.
+- DD (the data date starts at the file's status date; Compare: the CURRENT role's — R-84 (3)) is its own chain after this unit.
