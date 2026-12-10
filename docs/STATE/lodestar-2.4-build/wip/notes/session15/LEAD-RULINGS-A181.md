@@ -429,3 +429,22 @@ see the design's notes) before anything is built on it. If the boxes vanish ther
   a full browser talks to its maker unless told not to. Lane S's FIRST VERIFIER settles it by measuring: the lane's own tests
   and LODESTAR started from the built archive, each run ALONE, while the proxy's log is read — LODESTAR itself must open no
   connection (LAW 1). A connection traced to LODESTAR's own process is a PRODUCT finding of the first rank.
+
+## R-95 (19:37Z) — C2A has BUILT C' (green in every file it owns) and stopped on 17 asserts in two test files it did not own
+`tests/reports/test_onepager_progress_layout.py` (7) and `tests/reports/test_onepager_progress_exports.py` (10): every one is a
+real-file witness that C' now leaves unshaded (6997 and 4136; the 23 treated Unique IDs of the census; 3849 and 3858 in
+`SSI_SPANS`). DESIGN-v2's own list of moving tests was wrong (C2A-F3) — the real list came from RUNNING. RULED:
+1. C2A may edit those two files for EXACTLY these pins, each BY NAME with its reason beside it (the stop's dates from S0's
+   oracle table and the done point's arithmetic written out) — and the old value stays in the comment as what C' takes away.
+2. ANTI-WEAKENING — THE NUMBER OF HAND-COMPUTED REAL-FILE DONE PARTS DOES NOT GO DOWN. For each of the six numeric witnesses
+   that becomes None, an UNSTOPPED in-progress task of the same document is added as a witness, its expected value computed BY
+   HAND in the test from the dates it prints (A176's rule: literals with the arithmetic beside them, never by calling the rule
+   under test) and shown NOT to be treated by the oracle table. A test that only asserts None has lost its teeth on the number.
+3. The census's expected set is derived IN THE TEST from S0's oracle table and each task's own dates — never by calling
+   `unshaded_why` or `_done_part`. `SSI_SPANS` becomes the three that still draw a span, and the lane's own new test module
+   asserts, in the PPTX and the PDF, that 3849 and 3858 now draw NO "Done part" and NO "Done mark" shape.
+4. THE NOTICE'S WORDS (C2A-F4) stand as defaults, the operator's to change at close-out: title "Bars drawn without shading";
+   "1 bar is drawn without shading: the file records that work on it stopped for a working day or more before the Stop date.
+   LODESTAR does not draw work stoppages yet."; "N bars are drawn without shading: the file's records of the work on them
+   could not be read."; list items "… — work stopped before the Stop date" and "… — not read: <the reader's reason>".
+5. The lead reads every changed assert of these two files at carry-in.
