@@ -3,7 +3,7 @@
   400k window; A181 lost an hour of room to that).
 - WHY: stage E is the one check of every NUMBERS and LAW 1 line — the strongest model's job (R-48, R-76).
 
-# STATE AT 2026-12-10 16:45Z (11:45 AM ET) (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
+# STATE AT 2026-12-10 18:16Z (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
 
 - NOTHING BUT NOTES has changed on #738 since A180: head c664873d = b8ac3528's code + `wip/notes/session15/`. main is 54c5c962
   (CI #2214, installer-smoke #925: success). #738 at b8ac3528: CI #2215, installer-smoke #926: success. READ c664873d's CI FIRST.
@@ -41,6 +41,15 @@
   (uncommitted until the lead carries it in — if this container is gone, S0 / S1 are rebuilt from `briefs/splits-s0-s1-*.js`).
   After it: C2a (`_done_part` consults segments), DD (the data date's default), then stage E's fix round.
 - PRODUCT findings waiting for their second verifier at 16:45Z: E-04-F1, E-07-F1, E-08-F1, E-08-F2 (R-79, R-82).
+- THE OPERATOR WANTS AN EARLY TEST BUILD (R-87, verbatim there): when C' (S0 + S1 + C2A) has passed BOTH verify loops, carry
+  it into #738, build a LABELLED test archive from a scratch copy (`briefs/mk_test_build.sh.txt`; dry-run done: 1,848,016
+  bytes, 59 members), run it on their own file, LOOK, and hand it over as `session8/TEST-BUILD.md` did (PowerShell, one
+  step at a time, a raw address at a pushed commit, the SHA-256). Then go on with the rest without waiting for them.
+- THE DATA DATE (R-84 (3)) IS DESIGNED AND RULED, NOT BUILT: `session15/dd/DESIGN-DD-v2.md` + R-88 (L1 is NO: the record
+  carries only the date the slide draws). Built AFTER C' is carried in, DD-a then DD-b, one worktree.
+- PROCESS PULL REQUEST #758 (ADR-0567, branch `claude/quirky-bell-uuce65` @ 677ef504, draft, subscribed): Fable 5.2's 1M entry in
+  `.claude/settings.json`. The lead merges it when CI is green on a head current with main; then #738 merges main (HANDOFF,
+  SESSION-LOG, LESSONS, NEXT-SESSION-PROMPT: both sides kept). ADR 0567 is TAKEN; the build's own ADR takes the next free one.
 - NOT ASKED YET: the 17 questions (`worklist.json` -> `record_questions`). Ask them in plain words, a few at a time.
 - UNVERIFIED and staying so on this machine: a real Firefox / Safari print; any number whose only oracle is MS Project on the
   operator's machine.
