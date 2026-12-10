@@ -249,3 +249,32 @@ to use the most recent version, 4 no - but in the future I want to be able to do
   SHA-256 to compare) with what to test and what NOT to trust; (5) goes on with the rest of the build without waiting for them.
 - WHAT ONLY THEIR MACHINE CAN SHOW (ask them to look): Windows itself, real PowerPoint against LibreOffice's render, Edge's
   print dialog and a real printer, MS Project side by side.
+
+## R-88 (18:14Z) — the data date's design after its attack (`session15/dd/DESIGN-DD-v2.md` §"rulings"): L1-L10
+The attack (Opus, executed probes) held 9 premises, left 2 for the operator's machine (A7, A8) and found 5 the design had not
+listed; v2 was rewritten on them. The lead read the attack's own list and the design's LAW 1 passages.
+- L1 **NO — the lead overrules the design's default.** The record carries ONLY the date the slide DRAWS (and where it came
+  from), never a status date the slide does not show: not the PRIOR's on Compare, not the file's own under a typed date.
+  WHY: the attack measured that v2 would send the PRIOR's 2025-02-07 out in a Compare export whose slide draws 2025-03-10 —
+  schedule content the analyst did not put on the slide, leaving in every deck. The build's precedent is G49 (a name leaves
+  only while it is drawn) and G10's closed list of what the record carries; the status date is not one of G35's nine
+  properties, so no PIN is broken, but the principle is. LAW 1 is the law whose miss costs most: the conservative side needs
+  no permission; the convenience would need the operator's, as G49 did. WHAT IS GIVEN UP, and the page must SAY so where it
+  bites: a deck restored WITHOUT its .mpp cannot go back to "the file's status date" after a typed date is cleared, and
+  cannot give the other file's date after Swap — in both cases it falls to the computer's date and says which.
+- L2 YES — the Title's settings text carries the DRAWN status date only (key `status`, the drawn slot, nothing typed), so a
+  deck that lost its record restores the date it drew (the attack's G-1: without it a status-default deck restores at the
+  clock under a subtitle that says another date — a LAW 2 defect the first design would have CREATED).
+- L3 YES (`OnePagerDoc.status_date`: last field, `repr=False`). L4 YES — ADR-0541's "one data date per session" is amended
+  in words: the analyst's typed date is still one setting for both pages; with nothing typed each page starts at its own
+  file's status date, so two dates can be live at once, and the launch tile, the restore sentence and the clear message say
+  which page. L5 YES — the studio says so when the PRIOR's status date is LATER than the CURRENT's (the operator said "use the
+  most recent version"; the lead reads that as the CURRENT role — A7 stays theirs to correct — and this notice is what
+  catches two files loaded the wrong way round). L6 YES (the slide gets no new words). L7 YES. L8 YES (the orphan legend
+  entry is backlog). L9 YES — the F3 re-pin is SPLIT: the old digest stays for the 33 cases that do not move; the two
+  large-test-file cases are pinned by their old bytes plus exactly the new key (anti-weakening: the lead sees each assert).
+- L10 YES, and LATER: DD-a (the document and the record) then DD-b (the seam and the words) run in ONE worktree AFTER the C'
+  unit is carried in — C2A and DD both edit `web/lodestar_schedule.py` and the slide's sentences, and two builders on one
+  function is how a merge goes wrong. So the early test build (R-87) most likely does NOT hold the data date's default.
+- STILL OPEN, the operator's machine only: A8 (what MS Project itself falls back to when a file has no status date); A5's
+  sub-case (a status stamp at 00:00 — no instance in 72 committed files).

@@ -1,0 +1,163 @@
+{
+ "area": "E-18",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "E-18-v1 (Fable 5.2), 2026-12-10 17:17Z-18:15Z",
+ "scratch": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-18",
+ "entries": [
+  {
+   "id": "NUM-434",
+   "verdict": "HOLDS",
+   "oracle": "(1) each case's workbook BYTES read back by my own zipfile+ET reader (never the product's reader, never pop.expect) against every page of the deck the page's seam builds; (2) the PAINTED page read off the DOM through the page's own Next button: item <title> names, item count, computed text sizes, the pager's words; (3) the headline and data-source as served by GET /onepager; (4) a date window through the real routes with inclusive-day arithmetic by hand.",
+   "evidence": "Test at head, WHOLE population (the file has no every-4th path; R-45's fallback was not taken): `python -u -m pytest tests/web/test_onepager_page_space_browser.py::test_every_slide_of_every_deck_of_the_population_is_painted_through_the_pager -q -p no:cacheprovider` -> `1 passed in 174.09s` (n5_head.out). p_num.py -> `K >= 2 DECKS, no register: {'timeline': 44, 'compare': 64} SLIDES: {'timeline': 96, 'compare': 139}`, `ROWS != FILE ROWS (any K, register or not): 0` (648 cases), `K >= 2 page under 5.0 pt: 0`. p_dom.py (416 s, all decks) -> `DECKS painted and read: {'timeline': 44, 'compare': 64} of 108`, `SLIDES: {'timeline': 96, 'compare': 139} | texts 47228 | page errors []`, `smallest PAINTED label/date/badge text: 5 pt`, `PROBLEMS: 0`. p_head.py -> 297 Timeline cases, headline (swimlanes, milestones, activities, K) and the source line's count == the file's: `PROBLEMS: 0`. p_window.py (POST upload, POST /window, GET) on timeline-005, compare-068, timeline-014 with no window / middle half / whole span / ONE item / nothing / cleared: `EQUAL True` in all 15 drawn cells, `NO SLIDE` with 0 wanted in the 3 empty ones. Mutants m4, m5, m6, m7 killed by this test's name."
+  },
+  {
+   "id": "LAW1-190",
+   "verdict": "HOLDS",
+   "oracle": "The real routes of create_app (TestClient): a census of every route that takes a file, then a hostile feed — a real .mpp (00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp, probe only), real MS Project XML (TP4_DataCenter_v2.xml), a real XER, the gz MSPDI and its inflated XML, the tool's Save .json, the pair's XML, LODESTAR's own schedule-pair exports (pptx, pdf, xlsx) and that xlsx with each of its 13 sheets blanked in turn — posted at the three uploads; after each post the session's three documents and the page's words.",
+   "evidence": "p_l15.py -> `FILE DOORS OF THE APP: 6` of which the One-Pager's are `/onepager/upload` and `/onepager-compare/upload` (slot prior / current); `ONEPAGER ROUTES: 20`; `ANY 'restore' ROUTE: []`; 23 files x 3 uploads = 69 posts: 66 `NOT TAKEN` (`Could not read that file: not a valid .xlsx file (bad zip)` / `That is a PowerPoint, not a list …` / `That is a PDF …` / `That workbook is a LODESTAR export, not a list …`), `leak []` on every one, `docs [False, False, False]`; 3 `TAKEN` = the LODESTAR workbook with its settings sheet blanked, read as an EMPTY list: `items 0 derived '' percent-not-None 0 done_part-not-None 0 schedule False slack None` (`121 row(s) skipped`). `DOCUMENTS TAKEN: 3 of 69`. grep: no parser in reports/onepager.py sets `percent=` (the only setters are LODESTAR's schedule path and the restore, which POLARIS² has no route to). The named test at the head: `pytest …::test_polaris_takes_no_schedule_so_its_painters_are_not_judged …::test_compare_rows_pack_prefix_stable -s` -> `2 passed in 4.64s`; mutants m1 (refusal sentence echoes the file) and m2 (CURRENT slot takes an XML) both red by its name."
+  },
+  {
+   "id": "LAW1-107",
+   "verdict": "MOOT",
+   "oracle": "The tree (grep) and the ruling that dropped the work.",
+   "evidence": "A177's R-22 (wip/notes/session11/LEAD-RULINGS-A177.md:180): \"R-22 (D2p's POLARIS² half) — DROPPED from G3 … no POLARIS² route loads a schedule or a record with a percent\". `grep -rn opc-slack src tests` -> 0 hits; `grep -n slack` in onepager.js / onepager_compare.js -> 0 hits. The half was never built, so there is no `opc-slack` to give a LAW 1 twin. R-22's premise is LAW1-190, which HOLDS."
+  },
+  {
+   "id": "NUM-265",
+   "verdict": "HOLDS",
+   "oracle": "The OLD seam's own layout of compare-068 (its left_off) beside the deck's pages, by item key; the case's rows from its own files.",
+   "evidence": "p_337.py -> `compare-068-many-lanes+long-lanes | old slide: items 71 left_off 26 label 3.4 | deck K 3 items/page [35, 30, 32]`; `rows the old slide did not draw, by the deck page that draws them: {1: 3, 2: 3, 3: 20} | by (page, status): {(1, 'removed'): 3, …}` -> 3 REMOVED rows on deck page 1, 23 of 26 on a later page. The R-26 render tests at head: `pytest tests/reports/test_onepager_painters_render.py -k rows_left_off` -> `4 passed, 58 deselected in 5.40s` (LibreOffice and poppler present here)."
+  },
+  {
+   "id": "NUM-337",
+   "verdict": "HOLDS",
+   "oracle": "Each windowed pair's own FILES read by my own ET walk (Text1 = 188743731, Flag1 = 188743752 typed; the SSI pair by Active / WBS), the case's window, inclusive-day arithmetic: a side touches <=> start <= last and finish >= first, a milestone at its finish. Against the deck's ghost_x0 / x0.",
+   "evidence": "p_337.py -> `d2b cases: 33 | with a window: {'timeline': 10, 'compare': 9}`; `per-side reads compared with the product's: 4338 disagree 0` (a superset: both sides of every d2b pair); the note's 885 = the matched rows of the 9 windowed pairs (8 x 1 + 877 on c3-ssi-compare-window, counted with deck_population._sides); `c3-ssi-compare-window window 2025-01-01..2025-06-30 K 30 moved 641 {('prior', True, True): 629, ('current', True, True): 633, ('prior', False, False): 12, ('current', False, False): 8}`; `PROBLEMS: 0`. All 641 moved rows are the SSI pair's: the 8 hand-built windowed pairs have 0 moved rows."
+  },
+  {
+   "id": "NUM-389",
+   "verdict": "HOLDS",
+   "oracle": "The deck's pages and my own reader of the workbook bytes.",
+   "evidence": "p_num.py -> `WATCH compare-014-many-lanes+long-lanes+risks+renames | K 3 | items/page [29, 28, 26] | kinds {'item': 80, 'risk': 3} | file rows 80 | … risks in case 3`; `WATCH compare-068-many-lanes+long-lanes | K 3 | … kinds {'item': 97} | file rows 97 | drawn non-risk 97 | equal True`; `WATCH timeline-005-dense+long-tasks | K 2 | items/page [58, 52] | kinds {'item': 110} | file rows 110`. So 110 / 97 are timeline-005 and compare-068; compare-014 is 80 + 3."
+  },
+  {
+   "id": "NUM-407",
+   "verdict": "HOLDS",
+   "oracle": "The printed PDF (Chromium page.pdf, Letter and A4) split per sheet by poppler; the marking typed by hand.",
+   "evidence": "In today's terms (A178's R-44: one marked landscape sheet per slide, K = 1 included). p_print.py + pdfinfo / pdftotext -> `compare-000-Letter.pdf pages=1 size=792x612 : [mark=2 src=1]`, A4 the same; `compare-068-Letter.pdf pages=3 … [mark=2 src=1] x3`; `timeline-008 pages=1`; `timeline-005 pages=2`: every sheet two marking strips and one source line. Compare K 1 prints ONE sheet (7 - 6). NOT re-measured: the 7 sheets of the pre-Pj head (G4), which no longer exists in the tree."
+  },
+  {
+   "id": "NUM-178",
+   "verdict": "HOLDS",
+   "oracle": "git: the files on origin/main (the plan's tree) and at the head; the files run at the head.",
+   "evidence": "A plan line of session 9, superseded as a rule by PLAN-R.md:136-141 (\"the twelve POLARIS² non-browser files\"). Its count is true of the tree it was written on: `git ls-tree origin/main tests/web/ | grep -c test_onepager` -> 16; `git grep -l 'playwright|chrome_kwargs' origin/main -- tests/web/test_onepager*.py | wc -l` -> 5. At the head: 20 files, 7 with a browser, 13 without. The 13 at the head: `377 passed in 81.89s` (pages13_head.out)."
+  },
+  {
+   "id": "NUM-186",
+   "verdict": "HOLDS",
+   "oracle": "The FROZEN product itself: origin/main's own src AND its own tests/reports population, in a process of its own (scratch/E-18/main), laying out the 648 cases with the old seam; the head doing the same in another process; sha256 per case, switch OFF and switch ON, and the inputs' digest.",
+   "evidence": "w_digest.py under main and under the head -> `inputs cases 648 648 same idents True differ 0`, `off cases 648 648 … differ 0`, `on cases 648 648 … differ 0`, `head: items carrying a non-default 2.5 key (switch on): 0`, `head list digest … e20e78d622b7104c267a5158a81ad0d40f66dfa8b60ce5e0ecc6115910a01681` = the pin, and the pin's literal is the same on origin/main (git show). The three old-seam files at the head with LODESTAR_PRISTINE_SRC set: `1 failed, 310 passed in 168.09s` — the one red is finding E-18-F1 (the comparison test cannot run), not a moved pin. `git diff origin/main HEAD` on the three files: additions and the ADDED_2_5 strip only; no assert deleted."
+  },
+  {
+   "id": "NUM-187",
+   "verdict": "HOLDS",
+   "oracle": "The Compare packer asked directly: a swimlane's date-ordered prefix of EVERY length (the test samples three) on every second pair of the population, three sizes; the in-probe twin (every other row) to show the check can fail.",
+   "evidence": "The test exists: tests/reports/test_onepager_deck_layout.py:66 `test_compare_rows_pack_prefix_stable` (every 6th pair, with its own twin); at the head it prints `U1 compare prefix-stability: checked 3804 differing 0`, `U1 twin (every other row): checked 456 differing 446` and passes. p_u1.py stride 2 -> `pairs 162 swimlanes 1862 | every prefix length x 3 sizes: checked 11907 differing 0 []`, `twin (every other row): checked 1347 differing 1198`. The note's own counts (81 / 0, 5 of 6, 1484 / 0) are the plan probes' samples and were not re-derived."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-18-F1",
+   "class": "TEETH",
+   "law": "2",
+   "title": "test_switch_off_is_the_pristine_checkout — \"THE comparison\" of the old seam with a pristine POLARIS — cannot run: its worker dies on an ImportError under ANY pristine src",
+   "repro": "cd wt/E-18; git archive origin/main src | tar -x -C scratch/E-18/main; LODESTAR_PRISTINE_SRC=scratch/E-18/main/src PYTHONPATH=src:tests python -u -m pytest tests/reports/test_onepager_date_runs.py tests/reports/test_onepager_window.py tests/reports/test_onepager_page_space.py -q -p no:cacheprovider",
+   "printed": "1 failed, 310 passed in 168.09s — tests/reports/test_onepager_date_runs.py:1816: `ImportError: cannot import name 'schedule_read' from 'schedule_forensics.reports'` (the worker imports the HEAD's tests/reports/page_space_population.py, which since D2b imports reports.test_onepager_schedule_tables -> schedule_forensics.reports.schedule_read, a 2.5 module no pristine checkout has). CI never sees it: with the variable unset the test SKIPS, and its skip message and the comment at :1731-1734 both say the comparison exists.",
+   "files": ["tests/reports/test_onepager_date_runs.py", "tests/reports/page_space_population.py"],
+   "not_established": "Which commit broke it (read: D2b's import, G2). The product is NOT wrong: my own two-process comparison (w_digest.py) is equal on 648 of 648, switch off and on."
+  },
+  {
+   "id": "E-18-F2",
+   "class": "TEETH",
+   "law": "2",
+   "title": "No test reads a SHAPE on slide 2 or later of a POLARIS² Compare deck as painted: a pager that strips every prior-position ghost after Next passes all of them",
+   "repro": "copy scratch/E-18/m, src/schedule_forensics/web/static/onepager_links.js go(): after `o.show(host, P[at]);` add `Array.prototype.forEach.call(host.querySelectorAll(\".opc-ghost\"), function (n) { n.parentNode.removeChild(n); });` (m13.diff); then pytest tests/web/test_onepager_deck_browser.py tests/web/test_onepager_compare_browser.py tests/web/test_onepager_links_browser.py; pytest tests/web/test_onepager_page_space_browser.py -k \"test_every_slide_of_every_deck or (test_the_page_as_painted_keeps_the_slide and compare)\"; pytest tests/web/test_onepager_deck_render.py; behaviour: python scratch/E-18/p_ghost.py",
+   "printed": "`117 passed in 256.27s`, `5 passed, 39 deselected in 196.20s`, `18 passed in 139.82s` (m13.out, m13c.out) — SURVIVED every file that pages a POLARIS² deck. Behaviour changed (p_ghost.out, compare-068, K 3): mutant `('Slide 2 of 3', 'ghosts painted', 0, 'asked by the JSON', 13 …)`, `('Slide 3 of 3', 'ghosts painted', 0, 'asked by the JSON', 6 …)`; head `10 / 13 / 6` painted == asked.",
+   "files": ["tests/web/test_onepager_page_space_browser.py", "tests/web/test_onepager_deck_browser.py", "tests/web/test_onepager_deck_render.py", "src/schedule_forensics/web/static/onepager_links.js"],
+   "not_established": "The same question for bars, diamonds, arrows and done checks on later slides (only the ghost was mutated), and for the Timeline page. The page's JSON side IS held (deck_oracle d.19, tests/reports/test_onepager_deck.py — not re-run by me). On slide 1 the ghost count is held (m12 killed). The head paints them right."
+  },
+  {
+   "id": "E-18-F3",
+   "class": "TEXT",
+   "law": "2",
+   "title": "The re-pin comment \"no text is set under 5.0 pt (ruling 28 …)\" is false of the very pair it sits on: a deck page sets text down to 3.2 pt (only the LABEL stops at 5.0)",
+   "repro": "python scratch/E-18/p_small.py wt/E-18 (layout sizes by field, every K >= 2 page of the population) and p_dom.py (computed sizes of the painted texts)",
+   "printed": "`('compare', 'K>=2') pages 139 | pages with a size under 5.0 pt, by field: {'sub_pt': 15, 'summary pt (min)': 135, 'lane name_pt (min)': 6}`, smallest `summary 3.2`, `sub_pt 4.0`, `lane name 4.5`; `('timeline', 'K>=2') pages 96 | {'lane name_pt (min)': 11}`; the dense pair itself: `compare-005-dense+… page 1: sub_pt 4.2, summary 3.56`; painted: `smallest of ANY text on a slide: 3.2 pt` while `smallest PAINTED label/date/badge text: 5 pt`.",
+   "files": ["tests/web/test_onepager_page_space_browser.py"],
+   "not_established": "Whether the operator's ruling 28 (\"stop at a readable size (5 pt)\"; CONTRACT.md:178-185 bolds \"a label of 5.0 pt\") is meant to reach the Compare change-summary strip, the subtitle and a swimlane's name on a deck page. As WRITTEN it is the label, and that HOLDS on all 235 pages. The sizes are main's own (SUMMARY_MIN 3.2 is on origin/main)."
+  },
+  {
+   "id": "E-18-F4",
+   "class": "TEXT",
+   "law": "2",
+   "title": "POLARIS²'s two list pages tell the analyst to drop an export on “Restore a slide”, a control POLARIS² does not have (on origin/main already; R-22 recorded it)",
+   "repro": "python scratch/E-18/p_l15.py wt/E-18 (a LODESTAR .pptx / .pdf / .xlsx posted at /onepager/upload and /onepager-compare/upload); grep -n 'Restore a slide' src/schedule_forensics/web/onepager.py src/schedule_forensics/web/onepager_compare.py src/schedule_forensics/web/app.py",
+   "printed": "`That is a PowerPoint, not a list — drop it on “Restore a slide” to bring its slide back.` (and the PDF and workbook sentences) on all three POLARIS² uploads; the grep prints nothing: no page of POLARIS² offers that control; `ANY 'restore' ROUTE: []`. `git grep -c 'Restore a slide' origin/main -- src/schedule_forensics/web/onepager_actions.py` -> 3: the frozen product says it too.",
+   "files": ["src/schedule_forensics/web/onepager_actions.py"],
+   "not_established": "Nothing further. POLARIS is frozen: this is the operator's own pull request (the #756 precedent), not #738."
+  },
+  {
+   "id": "E-18-N1",
+   "class": "NOTE",
+   "law": "2",
+   "title": "For the lead: on K >= 2 decks the Compare change-summary strip is under 5.0 pt on 135 of 139 pages (down to 3.2 pt), the subtitle on 15 (4.0), a swimlane's name on 17 pages of both kinds (4.5)",
+   "repro": "python scratch/E-18/p_small.py wt/E-18",
+   "printed": "see E-18-F3; LODESTAR lays its decks out with the same engine, so the same sizes are on its slides and exports (not measured there by me).",
+   "files": ["src/schedule_forensics/reports/onepager_compare.py"],
+   "not_established": "Whether that is inside ruling 28 as the operator meant it."
+  },
+  {
+   "id": "E-18-N2",
+   "class": "NOTE",
+   "law": "1",
+   "title": "A LODESTAR schedule workbook with its settings sheet emptied is read by POLARIS² as an EMPTY list whose 121 rows are listed as skipped on the local page (no item, no percent, nothing drawn)",
+   "repro": "python scratch/E-18/p_l15.py wt/E-18",
+   "printed": "`lodestar-pair-sheet8-blanked(LODESTAR).xlsx /onepager/upload list -> 303 TAKEN items 0 derived '' percent-not-None 0 … | No usable rows in … — 121 row(s) skipped; see th…`",
+   "files": ["src/schedule_forensics/web/onepager_actions.py"],
+   "not_established": "A hand-tampered file only; a local page; nothing leaves the machine."
+  },
+  {
+   "id": "E-18-N3",
+   "class": "NOTE",
+   "law": "2",
+   "title": "One parameter alone does not notice a painter that sets labels 1.5 pt under the layout's size; the file does",
+   "repro": "m7 (onepager.js: font-size L.label_pt - 1.5): pytest …::test_the_page_as_painted_keeps_the_slide -k \"timeline and dense\"; then the whole file",
+   "printed": "`1 passed, 7 deselected in 2.94s`; whole file `6 failed, 38 passed in 511.21s` (the N5 test, both timeline population parameters, [timeline-wrapped], the two label-under-its-shape tests). Read: page_space_painters.unplaced (painted size == the model's) is called by no POLARIS² browser file.",
+   "files": ["tests/web/test_onepager_page_space_browser.py", "tests/reports/page_space_painters.py"],
+   "not_established": "The same mutant on the Compare painter (onepager_compare.js) was not run."
+  }
+ ],
+ "mutants": [
+  {"what": "m1 the refusal sentence echoes the file's bytes (LAW 1, L15)", "file": "src/schedule_forensics/web/onepager_actions.py", "killed_by": "tests/reports/test_onepager_painters_render.py::test_polaris_takes_no_schedule_so_its_painters_are_not_judged"},
+  {"what": "m2 the CURRENT slot takes an XML file as a document (LAW 1, L15)", "file": "src/schedule_forensics/web/onepager_actions.py", "killed_by": "tests/reports/test_onepager_painters_render.py::test_polaris_takes_no_schedule_so_its_painters_are_not_judged"},
+  {"what": "m4 _Pager.draw drops the last unit of a deck's last page", "file": "src/schedule_forensics/reports/onepager.py", "killed_by": "tests/web/test_onepager_page_space_browser.py::test_every_slide_of_every_deck_of_the_population_is_painted_through_the_pager (108 faults: the deck's rows are not the case's)"},
+  {"what": "m5 the pager paints the slide before the one it names", "file": "src/schedule_forensics/web/static/onepager_links.js", "killed_by": "tests/web/test_onepager_page_space_browser.py::test_every_slide_of_every_deck_of_the_population_is_painted_through_the_pager (keys)"},
+  {"what": "m6 DECK_FLOOR = FLOORS[1]: a deck may be drawn at a 4.6-pt label", "file": "src/schedule_forensics/reports/onepager.py", "killed_by": "tests/web/test_onepager_page_space_browser.py::test_every_slide_of_every_deck_of_the_population_is_painted_through_the_pager (counts {35, 60} / {75, 124})"},
+  {"what": "m7 the Timeline painter sets a label 1.5 pt under the layout's size", "file": "src/schedule_forensics/web/static/onepager.js", "killed_by": "tests/web/test_onepager_page_space_browser.py: 6 tests, the N5 test among them (NOT by [timeline-dense] alone: NOTE E-18-N3)"},
+  {"what": "m8 the window's last day made exclusive (overlaps: start < last)", "file": "src/schedule_forensics/reports/onepager.py", "killed_by": "tests/reports/test_onepager_window.py::test_window_items_keeps_every_item_that_touches_the_window_and_omits_the_rest"},
+  {"what": "m9 the old seam's EMERGENCY label 3.4 -> 3.5", "file": "src/schedule_forensics/reports/onepager.py", "killed_by": "tests/reports/test_onepager_date_runs.py::test_switch_off_is_the_pinned_2_2_population"},
+  {"what": "m10 the pages blob written without the '<' escape (LAW 1)", "file": "src/schedule_forensics/web/onepager.py", "killed_by": "tests/web/test_onepager_deck_page.py::test_law_1_the_pages_blob_is_text[timeline] ((27, 22))"},
+  {"what": "m11 the Compare page's data-source written unescaped (LAW 1)", "file": "src/schedule_forensics/web/onepager_compare.py", "killed_by": "tests/web/test_onepager_source.py::test_law_1_a_file_named_with_the_five_marks_reaches_the_attribute_as_text[compare-1]"},
+  {"what": "m12 the Compare painter draws the prior-position ghost only for a slide's first three rows", "file": "src/schedule_forensics/web/static/onepager_compare.js", "killed_by": "tests/web/test_onepager_compare_browser.py::test_the_two_slots_upload_and_the_delta_encoding_is_painted"},
+  {"what": "m13 after Next the pager strips every prior-position ghost from the slide it has just painted", "file": "src/schedule_forensics/web/static/onepager_links.js", "killed_by": "SURVIVED"}
+ ],
+ "unverified": [
+  "R-45's condition \"if the file's run time passes 2x H's\": H's run time of the file is not measurable from this tree; what IS measured: the test at the head runs the whole population in 174 s alone on a loaded machine.",
+  "NUM-407's 7 sheets at the pre-Pj head (G4): testimony; that head's print path is gone.",
+  "NUM-187's own counts (81 / 1484): the plan probes' samples, not re-derived; the claim itself was re-checked on 11907 prefixes.",
+  "The area's five source files were NOT read whole (QC-2): onepager.py and onepager_compare.py were read at the upload, deck, blob and print seams only; app.css only its print block; the two page scripts at boot, paint of items and the pager.",
+  "A real Firefox / Safari print (R-76: Chromium only on this machine).",
+  "tests/reports/test_onepager_deck.py (deck_oracle d.19 on the whole deck population) was not run by me; another verifier was running it at the time."
+ ],
+ "lead_ruling_needed": ""
+}

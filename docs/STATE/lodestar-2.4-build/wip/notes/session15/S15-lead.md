@@ -176,3 +176,14 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   the build's LAW 1 rule keeps from every sink. Output `$S/build/dd/DESIGN-DD-v2.md`. Nothing is built by it.
 - CI: my notes pushes kept cancelling #738's own runs (three in twenty minutes). Notes are now committed locally and pushed
   at checkpoints about an hour apart, or before any long wait.
+
+## 18:14Z — the data date's design is attacked and ruled (R-88); S1 has built the reader and is running its mutants
+- `data-date-design`: 884k tokens (Opus), 48 min. The attack's most important finding: v2's record would carry a status date
+  the slide does not show (LAW 1) -> L1 NO. Its second: a status-default deck that lost its record would restore at the
+  clock (LAW 2) -> L2's `status` key. DD is built after C' is carried in (L10).
+- S1 (from its notes at 18:13Z; not returned yet): `SchedTask.segments` + `segments_withheld`, `_worked_segments` beside
+  `_refuse_unread_assignments` (its code hash unchanged), S0's file "29 failed, 27 passed" -> "56 passed in 65.53s",
+  `test_schedule_read.py` 277 -> "316 passed in 91.77s"; its five mutants are running in copies.
+- Stage E: 17 of 21 first verifiers back; no second verifier has started (the pipeline runs
+  every first verifier before any second one — two at a time per workflow).
+- CI: #2228 (#758) and #2229 (#738's notes head c885e4e8) in progress at 18:13Z.
