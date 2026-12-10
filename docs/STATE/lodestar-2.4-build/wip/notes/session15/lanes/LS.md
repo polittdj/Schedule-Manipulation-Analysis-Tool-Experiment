@@ -58,3 +58,10 @@ common brief; additionally run EVERY file under `tests/lodestar/` whose name hol
 - N1 of the predecessor (3.10 and 3.11+ read a record's data date differently) is NOT yours to fix: say what the lane's own
   E-14-F1 fix does with `20250207` on each interpreter (refused by name on both? on one?) — if the two interpreters DIFFER on
   what is refused, that is a `lead_ruling_needed`.
+
+## AMENDED BY R-94 (it WINS)
+- ITEM 7 (new): every date read from a RECORD (the data date; the window's two dates) is checked for the shape yyyy-mm-dd FIRST,
+  on every interpreter, then parsed; anything else is refused by the name the lane already uses. Prove the record's writer
+  writes no other shape (read it; round-trip the pinned populations); red first on 3.13 for `20250207` and `2025-W06-5`, and
+  the same answer under Python 3.10 (run both); mutant "shape check removed" red BY NAME.
+- N6: the FIRST VERIFIER measures whether LODESTAR's own process opens any connection (see R-94); the builder changes nothing for it.

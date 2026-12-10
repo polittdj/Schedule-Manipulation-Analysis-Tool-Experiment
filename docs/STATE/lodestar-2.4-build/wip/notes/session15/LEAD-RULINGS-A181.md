@@ -412,3 +412,20 @@ see the design's notes) before anything is built on it. If the boxes vanish ther
 - Recorded from the builder's notes, not built: N1 (`fromisoformat` reads a record's data date differently on 3.10 and 3.11+:
   a NUMBERS difference between interpreters — to lane R's list), N3 (the risks upload answers 500 on a 400-digit figure),
   N4 (a record's data date that is a JSON number silently means the computer's date) — backlog, each costed there.
+
+## R-94 (19:35Z) — lane S, all six items built; the builder's N1 (two interpreters, two answers) is ruled: STRICT on both
+- MEASURED by the builder: a record's data date written `20250207` or `2025-W06-5` is RESTORED as 2025-02-07 on Python 3.13 and
+  REFUSED by name on 3.10 (`date.fromisoformat` differs by version); the window's two dates split the same way.
+- RULED: every date READ FROM A RECORD (the data date; the window's two dates) must be written yyyy-mm-dd — its shape is checked
+  first, on every interpreter, then parsed. WHY: one input must give one answer on every interpreter the archive supports
+  (LAW 2; the floor is 3.10 and the operator's machine may run any newer one); the refusal already says "not a date written
+  yyyy-mm-dd", and on 3.13 that sentence was not the rule applied; the record's own writer writes no other shape (the builder
+  PROVES that by reading the writer and by a round trip of every pinned population before relying on it — if the writer can
+  write another shape, STOP). Red first on 3.13 for both forms; the mutant "shape check removed" red BY NAME on 3.13.
+  The CLASS beside the case — a date TYPED into the page's own controls — is listed with what each interpreter does, and is
+  changed only if it shares the helper; otherwise it goes to lane R's list.
+- N6 IS NOT WAVED THROUGH: one test run saw the machine's proxy refuse four connections to www.google.com:443 and the source
+  was not identified. The lead's reading (UNVERIFIED): lane P's design was driving the FULL Chromium headed at that time, and
+  a full browser talks to its maker unless told not to. Lane S's FIRST VERIFIER settles it by measuring: the lane's own tests
+  and LODESTAR started from the built archive, each run ALONE, while the proxy's log is read — LODESTAR itself must open no
+  connection (LAW 1). A connection traced to LODESTAR's own process is a PRODUCT finding of the first rank.
