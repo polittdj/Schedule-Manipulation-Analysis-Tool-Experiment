@@ -4117,10 +4117,10 @@ index 237f1948..a03aaecc 100644
 +    assert read >= 43
 diff --git a/tests/reports/test_schedule_splits.py b/tests/reports/test_schedule_splits.py
 new file mode 100644
-index 00000000..547754a5
+index 00000000..6d4b4e6c
 --- /dev/null
 +++ b/tests/reports/test_schedule_splits.py
-@@ -0,0 +1,738 @@
+@@ -0,0 +1,768 @@
 +"""Where a task's recorded work STOPS — LODESTAR's reader held to its oracles (LODESTAR 2.5, the
 +split-bars work, stage S0; lead rulings R-80, R-81, R-83).
 +
@@ -4771,6 +4771,36 @@ index 00000000..547754a5
 +        {1: ()},
 +    ),
 +}
++
++#: The cases above that lead ruling R-99 and the first verifier's survivors added (SPL-FIX1):
++#: every task of each is JUDGED — none withheld — so a ``()`` there means one run of work.
++JUDGED = (
++    "no work from 08:00 to 17:00 of a working Wednesday is a stop; on its holiday it is not",
++    "no work over two whole working days between an 08:00 end and a 17:00 resume is a stop",
++    "a pause from one midnight to the next over a working day is a stop",
++    "a pause a minute short of a working day's last minute is no stop",
++    "a pause from a minute past a working day's first minute is no stop",
++    "a working exception's own hours decide its day; the week's hours do not",
++    "a pause that ends at midnight needs nothing of the next day's hours",
++    "a whole working day strictly inside a pause decides it without any day's hours",
++    "a recurring holiday the reader does not read is judged as a working day",
++    "a task naming a calendar the file does not hold is judged on the project's",
++    "a block of a second booking inside a longer one leaves one run of work",
++)
++
++
++@pytest.mark.parametrize("name", JUDGED)
++def test_a_judged_case_withholds_no_task(name: str) -> None:
++    """Each R-99 case's ``()`` is a verdict, not a refusal: no task of it carries a withheld
++    reason (a withheld task's segments are ``()`` too, so the case's own test cannot tell).
++
++    Seen red: the day a pause ends on consulted for its hours when the pause ends at that day's
++    midnight (the case "a pause that ends at midnight ..." is then withheld for hours unread)."""
++    schedule = sr.read_mspdi(CASES[name][0], "splits.xml")
++    assert {task.uid: task.segments_withheld for task in schedule.tasks} == {
++        task.uid: "" for task in schedule.tasks
++    }
++
 +
 +#: name -> (the document, Unique ID -> the reason the reader WITHHOLDS it for) — a pause whose
 +#: verdict turns on a day whose working hours the reader cannot read (lead ruling R-99 (iii)):

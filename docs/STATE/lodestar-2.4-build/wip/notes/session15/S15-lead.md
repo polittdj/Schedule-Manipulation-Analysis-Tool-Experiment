@@ -260,3 +260,10 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 - PLAN for the rest of THIS session (told to the operator): carry C' through both verify loops to the early test build
   (R-87), keep lanes S and X running under their two verifiers, take lane P's design, then hand over. If the meter passes
   85 % before that, hand over at once with fresh patches.
+
+## 21:19Z — FINAL: A181 hands over (the meter passed 85 %)
+- The three build chains were STOPPED mid-agent and each lane's tree saved (`wip/SPL.patch`, `LS.patch`, `LX.patch`, cut at
+  21:19Z; every agent's notes and returns are in `verify/`). Lane P's design returned (R-100) with a LAW 1 finding on main.
+  `NEXT-LEAD-PROMPT.md` was rewritten whole: it is the hand-off. CI #2231 on a6e81648: completed/success.
+- NOT DONE by A181 and owed: the early test build (R-87); every lane's verification to the end; the POLARIS hotfix (R-100);
+  #738's merge of main; the conclusion of main's run for a6e81648 if it reads "in_progress" above.

@@ -14,3 +14,12 @@ Import trap: PYTHONPATH=T/src:T/tests -> .../wt/LX/src/schedule_forensics/__init
   (every member sha); UNC xlsx 43/43: only xl/worksheets/sheetN.xml moved, every sheet header+footer "&C"+UNC (pre: ADR0113); 49 other
   UNC (docx/pptx/non-200) identical.
 ## in progress: (e) gate subset (scratch/LX-RV1/gate-results.txt), then statics, 3.10 probe
+## (e) GATE — done (scratch/LX-RV1/gate-results.txt): 21 files one per run: 20 rc=0 (workbook_marking 10, per_request 2, exports 17,
+  record_2_2 22, deck_exports 30, frame_browser 49, studio_browser 80, server 197, page_hygiene 13, surface_uid 26, py310 11, audit doc/cui/web,
+  operator_kit 6, packaging 4, sra_excel_templates 17, monolith 88, app 32, airgap 5); test_lodestar_pyz 2 failed = expected lockstep (REBUILD NEEDED).
+  ruff rc0; format rc0 (2289); mypy Success 195; bandit rc0.
+- 3.10: archive built in the COPY (post): probe310.py under 3.10.20 -I: None/UNC/hostile markings -> every sheet as typed (True x3); new title,
+  new tour served. ls_archive.py (LX-V1's) on that archive, port 18761: 54 exports, 36 CUI = ADR0113, 18 UNC = the sentence; CUI round trip []; exit 0; no files left.
+## extra mutant X1-revert (tour + lodestar/README back to "always keep"): frame_browser 49, surface_uid 26, schedule_words 109, studio_browser 80 ALL
+  PASS -> TEETH (text, backlog): nothing pins the corrected sentences except the switch title. Restored.
+## STATUS: PASS — return written.
