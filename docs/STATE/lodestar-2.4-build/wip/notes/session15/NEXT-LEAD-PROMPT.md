@@ -35,12 +35,14 @@ map) · `session15/S15-lead.md` from its last entry upward as far as you need. E
     The FIRST verifier (Fable) FAILED the RULE: a stop of one or two whole working days is missed when the stamps sit ON the
     stop's day — and the oracle shared the rule's date arithmetic (`verify/SPL-V1-RETURN.md`). **R-99 rules L1's words**
     (working time on the task's calendar, by instants; the oracle's generator AND the reader change; the table regenerated;
-    never a guess). The R-99 fixer had JUST STARTED: owed = that fix, a re-verify, the SECOND Fable verifier, its fix and
+    never a guess). The R-99 fixer was MID-RUN (`verify/SPL-FIX1.md`; the patch holds its partial edits — VERIFY before trusting): owed = that fix, a re-verify, the SECOND Fable verifier, its fix and
     re-verify. Then the lead carries it in and builds **the early test build** (R-87; `briefs/mk_test_build.sh.txt`).
   * **Lane S — server, start-up, restore** (`LS.patch`; R-89, R-93, R-94, R-96, R-98): items 1-7 built; the first verifier
     (Fable) held all seven, MEASURED that LODESTAR opens no connection, and found one more LAW 1 defect (an unreadable
-    marking -> CUI) and Windows' opener fallback. The R-98 fixer was running: owed = it, a re-verify, the second verifier.
-  * **Lane X — the workbook's marking** (`LX.patch`; R-92, R-97): built; first verifier done; the R-97 fixer was running.
+    marking -> CUI) and Windows' opener fallback. The R-98 fixer AND its re-verify had RETURNED when A181 stopped the chain
+    (`verify/LS-FIX1-RETURN.md`, `LS-RV1-RETURN.md` — A181 did NOT read them: read both first); owed = the second Fable verifier, its fix and re-verify.
+  * **Lane X — the workbook's marking** (`LX.patch`; R-92, R-97): built; first verifier done; the R-97 fixer AND its re-verify had RETURNED
+    (`verify/LX-FIX1-RETURN.md`, `LX-RV1-RETURN.md` — NOT read by A181); the second verifier was mid-run (`verify/LX-V2.md`): owed = it, to the end.
     **NEVER carried in before lane S** (R-97's last bullet: a LAW 1 ordering). It touches the PRODUCT (`web/app.py`).
   * **Lane P — LODESTAR's printed sheets and guard**: DESIGNED and RULED (R-100; `lanep/DESIGN-P-v2.md`), NOT built. After S, X, C'.
   * **Lane R — reader and Compare** (E-08-F2, E-11-F1, E-11-F2, E-20-F1; typed dates' two-interpreter class): NOT started. After C'.
