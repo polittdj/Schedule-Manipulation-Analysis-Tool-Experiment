@@ -63,7 +63,7 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 ## ~14:45Z — the operator: `/autocompact 1m` ran ("Auto-compact window for Fable 5.2 set to 1m tokens"); ruling 16: "Don't do this now."
 - Recorded under R-74. Ruling 16 is out of 2.5.0; stage F owes the sentence that says so.
 
-## 15:20Z — the work-list survived its attack (version 2); R-75, R-76; stage E's verifiers launch
+## 14:50Z — the work-list survived its attack (version 2); R-75, R-76; stage E's verifiers launch
 - Attack: 15 completeness findings (F-01 … F-15) all applied; 25 plan findings, 24 applied, P-25 to the lead (-> R-75: stage C's
   lines are IN). Four applied differently, reasons in `worklist/FOLD.md`. 1.06 M tokens (Opus), 35 min.
 - VERSION 2: 2,371 canonical; open 1,506; 21 CHECK AREAS holding 335 canonical lines (200 NUM, 135 LAW1; the largest area 32):
@@ -77,3 +77,15 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   changed_by / restated, files, tests, oracle and a brief (printed per area; none missing).
 - STILL OPEN after both attacks: conflicts X-05, X-06, X-07 (three counts to re-derive on the head — given to E-19 / E-13 / E-12's
   verifiers through the entries); which .mpp copy session 8's probe read (E-11's verifier settles it from S8-lead :363-375).
+
+## 15:00Z — stage E's verifiers are running (R-76)
+- H = c664873d (the pushed head: b8ac3528's code + session 15's notes). 21 detached worktrees `$S/build/wt/E-01 … E-21` at H.
+- Script `briefs/stage-e-verify-wf_df599fc3-4b3.js`, launched TWICE (two at a time each, so four verifiers side by side on four
+  cores): run wf_df599fc3-4b3 with areas E-01, 03, 05 … 21; run wf_95ae0ccd-fba with areas E-02, 04 … 20. Each area: a Fable
+  verifier (high) -> if it reports a PRODUCT finding, a second Fable verifier that tries to refute each finding from scratch.
+  Per area on disk: `$S/build/notes/E-nn-v1.md` (running notes), `-v1.json`, `-v1-RETURN.md`, and `-v2.*` for the second.
+- Per-area extras in the launch (the script's EXTRA table): E-01 no real Firefox / Safari here; E-07 / E-08 R-75; E-11 the real
+  pair (settle which copies, LODESTAR's route against the product's engine on the same bytes, target 5603, two or three links by
+  hand, SSI where an export exists); E-12 ZF-09 and X-07; E-13 X-06; E-19 X-05; E-21 line by line, no mutants.
+- The check-in is re-armed for 16:45Z (the workflows report on their own when they finish; the check-in is for a restart).
+- Times in the two entries above were first written from a guess; corrected against `date -u` (14:58Z at the worktree check).

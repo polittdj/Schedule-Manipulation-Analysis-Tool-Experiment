@@ -19,14 +19,14 @@
   O3 and O5 are not asked now; stage F's ADR and README say in words that the delta basis is not in 2.5.0 (later, if the
   operator asks). R-48's "ruling 16" item is CLOSED this way; X-01 is closed.
 
-## R-75 (15:25Z) — stage C's built NUMBERS / LAW 1 lines ARE in stage E (the plan attacker's P-25)
+## R-75 (14:55Z) — stage C's built NUMBERS / LAW 1 lines ARE in stage E (the plan attacker's P-25)
 - R-48 names "every NUMBERS / LAW 1 line G1-G6" only; stage C (the studio, the server's doors, the disk, the Java bridge) was built
   on Opus in sessions 7-8 BEFORE G1. Read by the lead: NEXT-SESSION.md :56-57 "Law 1 and the numbers get their Fable attack in stage
   E"; :132-134 "stage E (the Fable attack on Law 1 and the numbers; the re-check of everything Opus built)". No later passage
   withdraws either. RULED: IN — areas E-07 (the server's doors) and E-08 (disk, temp folders, the Java bridge) are launched with
   the rest, and the "stage-C built" lines of E-05 and E-11 are checked like any other.
 
-## R-76 (15:25Z) — stage E's shape in this session
+## R-76 (14:55Z) — stage E's shape in this session
 - ONE Fable verifier (effort high) per check area E-01 … E-21 of `worklist.json` (version 2, after the two attacks and the fold),
   each in its own detached worktree at the head, under `briefs/_BRIEF-E-VERIFY.md`: refute with an independent oracle, mutants
   only in copies, FIX NOTHING. An area whose verifier reports a PRODUCT finding gets a SECOND Fable verifier that tries to

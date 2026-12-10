@@ -1,0 +1,35 @@
+# NEXT SESSION CARD (ADR-0564 decision 3) — pick these BEFORE you start the session
+- STAGE E, continued: MODEL Fable 5.2 · EFFORT high · Ultracode ON. Type `/autocompact 1m` FIRST (a new session starts at a
+  400k window; A181 lost an hour of room to that).
+- WHY: stage E is the one check of every NUMBERS and LAW 1 line — the strongest model's job (R-48, R-76).
+
+# STATE AT 2026-12-10 15:00Z (10:00 AM ET) (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
+
+- NOTHING BUT NOTES has changed on #738 since A180: head c664873d = b8ac3528's code + `wip/notes/session15/`. main is 54c5c962
+  (CI #2214, installer-smoke #925: success). #738 at b8ac3528: CI #2215, installer-smoke #926: success. READ c664873d's CI FIRST.
+- THE OPERATOR, 2026-12-10 ~9:45 AM ET, on ruling 16 (the finish variance / delta basis): "Don't do this now." -> R-74: it is
+  NOT in 2.5.0; nothing of it is built; stage F's ADR and README say so. Do not ask again.
+- STAGE E, where it stands (rulings R-74 … R-76 in `session15/LEAD-RULINGS-A181.md`, read WHOLE):
+  1. DONE — the inventory: 2,516 raw lines from 215 files (`session15/inv/*.jsonl`), coverage-checked (`inv/coverage.out`).
+  2. DONE — the work-list, attacked and folded: `session15/worklist/worklist.json` + `STAGE-E-WORKLIST.md` (1 MB: read it through
+     an agent or by area with python, never whole). 21 check areas E-01 … E-21 = 335 canonical NUMBERS / LAW 1 lines; the other
+     lists (ATTACK 306, UNVER 282, BACKLOG 242, RECORD 134 = 17 questions, STAGEF 138, ZF09 35, SLACK 34) sit beside them.
+  3. RUNNING at 15:00Z — one Fable verifier per area, a second on any PRODUCT finding (`briefs/_BRIEF-E-VERIFY.md`,
+     `briefs/stage-e-verify-wf_df599fc3-4b3.js`). Results land in A181's container only (`/tmp/claude-0/s/563901153162/
+     scratchpad/build/notes/E-nn-v1*.{md,json}`); A181 copies them to `session15/verify/` and pushes as they come.
+     IF `session15/verify/` IS MISSING AN AREA when you read this: that area was not finished — re-run it from the brief.
+  4. OWED AFTER THE VERIFIERS: the lead reads every CONFIRMED PRODUCT finding, re-runs its reproducer (ADR-0240), rules the fix
+     round (builder Opus high; a fix of tests / text only: Sonnet under the anti-weakening check; re-verify Opus when `src/` or a
+     LAW guard moved), ONE loop per verifier; then the backlog ONCE (TEETH / TEXT, the costed 135 min + what the verifiers add);
+     then the whole suite as the join's check (CI on the pushed head), the archive rebuilt after the last `src` edit.
+  5. THEN stage F (R-48's order): LODESTAR 2.5.0's version bump, the installers, the README / USER-GUIDE lines R-52 (7) lists,
+     the ADR (it says in words that ruling 16 is not in 2.5.0), the records, the 17 questions for the operator.
+- NOT ASKED YET: the 17 questions (`worklist.json` -> `record_questions`). Ask them in plain words, a few at a time.
+- UNVERIFIED and staying so on this machine: a real Firefox / Safari print; any number whose only oracle is MS Project on the
+  operator's machine.
+
+# ENVIRONMENT — session14's block stands (`session14/NEXT-LEAD-PROMPT.md`), plus:
+- A new container: `pip install -e '.[dev,browser]'` then `pip install 'playwright==1.63.0'`; `uv python install 3.10`.
+- One worktree per agent, made by the lead, detached at the head; `PYTHONPATH=<tree>/src:<tree>/tests`.
+- Do NOT subscribe to #738's GitHub events (one pair of notices costs ~40k tokens of the lead's window): read CI through the API.
+- How to talk to the operator: begin with "YOU DO:" and the one thing they must do. Times in ET.
