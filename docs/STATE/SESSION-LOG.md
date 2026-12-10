@@ -21526,3 +21526,43 @@ commit, not a rebase. The resolution:
   identical test by test to a selected run). No assert deleted or loosened (diffed against the pre-R-72 copy). Statics
   0 · ADR-0565's module 30 passed · state docs + standing rules + `tests/installer/` 87 passed · `build_lodestar.py
   --check` current. Coverage note, backlog: no class test now prints the EMPTY-window One-Pager (HANDOFF's NOT done).
+
+## 2026-12-10 — Fable 5.2 is added to the repo's 1M-window settings; ADR-0564's "Fable already defaults to 1M" did not hold (ADR-0567) · v1.0.318
+
+- **Branch** `claude/quirky-bell-uuce65` from `main` @ `54c5c962` (ADR-0566's squash, v1.0.318), the main checkout; a
+  helper agent wrote it and the lead of session A181 commits. Found by its branch name; no pull request number is
+  known at the time of writing, and CI has not yet run. Nothing under `src/`, `tests/`, `lodestar/`, `tools/` or
+  `00_REFERENCE_INTAKE/` changed; the version stays 1.0.318; no wheel, no installer. LODESTAR build PR #738 (stage E,
+  lead A181) is not touched.
+- **Why (measured by the lead of A181, 2026-12-10):** a Fable 5.2 cloud session created 13:00Z from `main` @ `54c5c962`
+  began with `get_session` `max_tokens` 400,000 and `autocompact_state` {`effective_window` 380,000, `threshold`
+  367,000, `source` "experiment", `enforced` true}, and reached 72 % of that wall (264,623 of 368,000) in about 90
+  minutes, before any build work. `/autocompact 1m` moved it to `max_tokens` 1,000,000, `threshold` 901,600,
+  `effective_window` 980,000, `source` "settings", but wrote only the container's own `~/.claude/settings.json`. The
+  operator said "keep autocompact for all models at 1M" and answered "5 yes" to adding Fable 5.2 to the repo's settings.
+- **The change:** `.claude/settings.json` `modelSettings` gains `"claude-fable-5-2": {"autoCompactWindow": 1000000}`
+  (3 lines added, nothing else). Checked red first: before the edit, `json.load` then
+  `modelSettings["claude-fable-5-2"]` raised `KeyError`; after it, the entry equals `{"autoCompactWindow": 1000000}`
+  and the three model keys are exactly `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`.
+- **Docs:** ADR-0567 (corrects ADR-0564 decision 4's parenthesis; ADR-0564's file untouched) · HANDOFF rotated (the
+  ADR-0566 section moved verbatim to the top of HANDOFF-ARCHIVE, demoted to `# (prior) Handoff`; a short new section in
+  its place) · this entry · LESSONS-LEARNED Part VIII entry · NEXT-SESSION-PROMPT's closing line "Highest ADR" 0566 ->
+  0567 (a test, `A0923-DOC-014`'s pin, re-derives it from the tree) and nothing else in that file.
+- **Premise grep:** `CLAUDE.md` and `.claude/skills/` state no "Fable already defaults to 1M" premise; only ADR-0564
+  decision 4 does. `CLAUDE.md` is not edited (pinned by `tests/test_standing_rules.py`, the operator's).
+- **UNVERIFIED:** whether a project-file `modelSettings` entry for `claude-fable-5-2` beats the "experiment" source in
+  a NEW cloud session. The next Fable 5.2 session's first `get_session` settles it (1,000,000: the entry won; 400,000:
+  it did not, and the operator types `/autocompact 1m` as before).
+- **Gate (run once before the edits, once after; each file alone, summary lines read):** `tests/test_state_docs.py`
+  5 passed and `tests/test_standing_rules.py` 7 passed (12 passed together, before and after) ·
+  `tests/audit/test_audit_20260923_tst.py` 3 passed, 9 xfailed (before and after) ·
+  `tests/guards/test_precommit_blocklist.py` 179 passed (before and after) · the other test files that read HANDOFF /
+  SESSION-LOG / LESSONS-LEARNED / `docs/adr`, each alone, after: the nine other `tests/audit/test_audit_20260923_*.py`
+  files (ai 5 xfailed, cpm 50 xfailed, cui 4 xfailed, doc 1 passed 16 xfailed, exp 1 xfailed, imp 9 xfailed, met 2
+  xfailed, ui 2 xfailed, web 5 xfailed), `tests/engine/test_actual_start_floor_own_calendar.py` 4 passed,
+  `test_chain_acumen_reference.py` 3 passed, `test_evm_acumen_reference.py` 6 passed,
+  `tests/guards/test_loopback_allowlist.py` 102 passed, 2 skipped · `ruff check .` clean · `ruff format --check .` 1,486
+  files already formatted · `.claude/settings.json` parses as JSON. Not run: the two browser files that mention a state
+  document only in a comment or path (`tests/web/test_timescale_dialog_browser.py`,
+  `tests/web/test_long_span_gantt_browser.py`); `mypy`, `bandit`, the full suite and CI (not yet run) — no Python
+  changed. No test was edited.
