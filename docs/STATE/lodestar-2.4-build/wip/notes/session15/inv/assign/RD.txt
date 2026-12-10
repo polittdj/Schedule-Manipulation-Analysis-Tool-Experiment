@@ -1,0 +1,14 @@
+wip/notes/session12/notes/ATK-D2e-RETURN.md
+wip/notes/session12/notes/ATK-Pb-RETURN.md
+wip/notes/session12/notes/ATK-Pj-RETURN.md
+wip/notes/session12/notes/ATK-Pq-RETURN.md
+wip/notes/session12/notes/ATK2-D2e-RETURN.md
+wip/notes/session12/notes/ATK2-Pj-RETURN.md
+wip/notes/session12/notes/D2e-RETURN.md
+wip/notes/session12/notes/D2e-brief-RETURN.md
+wip/notes/session12/notes/D2e-fix-v1-r1-RETURN.md
+wip/notes/session12/notes/D2e-fix-v1-r2-RETURN.md
+wip/notes/session12/notes/D2e-fix-v2-r1-RETURN.md
+wip/notes/session12/notes/D2e-fix-v2-r2-RETURN.md
+wip/notes/session12/notes/D2e-v1-RETURN.md
+wip/notes/session12/notes/D2e-v1-r1-RETURN.md
