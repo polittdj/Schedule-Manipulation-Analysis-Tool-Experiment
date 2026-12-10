@@ -435,6 +435,22 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-10 — A default stated without a measurement is a claim about one day: re-read `get_session` at the start of every session (ADR-0567)
+
+* **What happened.** ADR-0564 decision 4 committed a 1M window for Opus 5.5 and Sonnet 5.5 and said, in a
+  parenthesis, "(Fable already defaults to 1M)". On 2026-12-10 a Fable 5.2 cloud session created at 13:00Z from `main`
+  began with `get_session` reporting `max_tokens` 400,000 and `autocompact_state` source "experiment". It was at 72 % of
+  its wall (264,623 of 368,000) within about 90 minutes, before any build work.
+* **What was tried.** `/autocompact 1m` moved it to 1,000,000 (`source` "settings"), but it wrote only the container's
+  own `~/.claude/settings.json`, which does not outlive the session — ADR-0564's Context bullet "`/autocompact 1m` does not last", met again.
+  The operator asked for 1M on every model, and a `claude-fable-5-2` entry went into the repo's `.claude/settings.json`.
+* **What is not known.** Whether a project-file entry beats the "experiment" source in a NEW session was not tested;
+  it is UNVERIFIED in ADR-0567, and the next Fable 5.2 session's first `get_session` settles it.
+* **The lesson.** A default stated without a measurement — in a document, or carried over from one earlier session — is a claim about one day (ADR-0564's own Context already said every new cloud session started at the 400k default, and its decision 4 said the opposite of Fable in a parenthesis),
+  and a parenthesis in an ADR carries it into later sessions as though it were measured. Read `get_session` at the
+  start of every session, name the number, and write what it came from. The correction is made by a new ADR that
+  names the old one, with the number and the date.
+
 ### 2026-12-09 — A merge-ahead trial is where a cross-PR defect shows: run the incoming guard over the build's own pages before either merges (R-70 … R-73, session A180)
 
 * **What happened.** #757 (ADR-0566, the print guard for browsers without `@page` margin boxes) was green, verified
