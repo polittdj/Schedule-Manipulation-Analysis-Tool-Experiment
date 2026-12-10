@@ -312,3 +312,36 @@ first verifier; a Fable second verifier — LAW 1 / numbers; fix and re-verify a
 - LANE P (print): E-04-F1 + the print guard + E-02-F1 + Chrome's translate offer off (answer 4; the page head) — design first.
 - LANE X (the workbook's and the .docx's header / footer follow the session's marking — answer 2): after the odd areas return.
 - LANE R (reader): E-08-F2, E-20-F1 — after C' is carried in. DD (R-88) after C' as well. The TEETH / TEXT backlog ONCE, last.
+
+## R-90 (18:54Z) — C2A STOPPED on R-86's "says so": three of the lead's own premises FELL; R-86's parts (a) / (b) are REPLACED
+C2A (Opus) mapped before editing, as its brief ordered, and returned STOP with nothing edited. What fell (QC-3, recorded):
+- "ONE seam feeds every painter" — FALSE. The read-me line exists only in the PPTX and PDF writers; the studio's slide and the
+  printed sheet paint none; the layout's subtitle and legend are built in two modules, and an unknown legend kind is drawn by
+  all three painters as a SWIMLANE SWATCH. A per-slide count also needs each item to say it was treated, and `OnePagerItem`
+  cannot (done part None already means "in progress, no Stop").
+- "the record can keep the why" — FALSE without a format change: a treated row (eleven cells and its percent) is identical to
+  the row of an in-progress task with no Stop.
+- "name them through doc.notes" — FALSE: `doc.notes` is one function of what the record carries (the G35 pin), reaches the
+  workbook's Notes and both Compare slots, and vanishes on a restore.
+RULED INSTEAD — C' stays the small thing the operator chose ("save this for later"); an on-slide sentence would need the item
+field, the record cell and three painters, which is most of what they deferred:
+1. THE RULE, restated on what is DRAWN: `_done_part` returns None for a non-summary, non-milestone task when
+   `segments_withheld` is not empty, or when some segment other than the last ENDS on a date strictly before the DRAWN done
+   point (the task's start date plus the k whole days `_done_part` computes today; the finish date for a complete task). A
+   stop that begins exactly at the done point leaves today's answer. No new item field; no record, layout, legend or painter
+   change; a treated row writes eleven cells like any unshaded row.
+2. THE SLIDE CARRIES NO NEW WORDS. An unshaded bar makes no claim (the build's LAW 2 convention: a missing value draws
+   nothing) — as an in-progress bar with no Stop date already does. NAMED RISK, told to the operator: a reader of an exported
+   slide may take an unshaded 95 % bar for "no work done"; the legend still defines only what SHADED means.
+3. THE STUDIO PAGE SAYS SO, live session only: a page-only notice, built like `left_out_named` (its caps, its escaping), in
+   `web/lodestar_studio.py`: how many DRAWN bars are without shading because the file records a stop of a working day or more
+   before the Stop date, and their names with Unique IDs; a second sentence for bars whose work records could not be read
+   (R-a / R-c), by the reason's fixed words. A task that is not drawn is neither named NOR counted (it is not on the slide).
+   Default words (the operator's to change at close-out): "N bars are drawn without shading: the file records that work on
+   them stopped for a working day or more before the Stop date. LODESTAR does not draw work stoppages yet." The notice never
+   enters an export, the record, the workbook's Notes or `doc.notes`.
+4. AFTER A RESTORE without the .mpp the bars stay unshaded and the page cannot say why (the schedule is not there). Accepted;
+   the README says it in words (stage F). No weaker sentence is invented.
+5. C2A now OWNS, beside R-86's list: the notice function and its ONE call site in `web/lodestar_studio.py`; and the F3 digest
+   re-pin in `tests/reports/test_onepager_deck_exports.py`, SPLIT as R-88 L9 does (the old digest stays for every case that
+   does not move; the case whose task 3948 loses its shading is pinned anew, the reason beside it; the lead reads each assert).
