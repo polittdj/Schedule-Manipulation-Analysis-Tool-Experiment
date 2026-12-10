@@ -867,5 +867,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
-`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0566. Version
+`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0567. Version
 1.0.318. Schema 2.17.0.
