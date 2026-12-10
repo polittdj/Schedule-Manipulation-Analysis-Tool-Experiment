@@ -1,17 +1,20 @@
-# LS-B RETURN (lane S builder, relaunched after R-93) — checkout wt/LS @ 1bd831ae
+# LS-B RETURN (lane S builder, 4th launch, after R-94) — checkout wt/LS @ 1bd831ae
 
-STATUS: DONE, items 1-6 in T. lead_ruling_needed: N1 (interpreters differ on what is refused).
+STATUS: DONE, items 1-7 in T. REBUILD NEEDED. lead_ruling_needed: the window (below).
 
-- Items 2-6 (predecessor's) VERIFIED by one run: doors 18, restore 11, card 1 passed.
-- Item 1 E-08-F1: reproduced again on T first (gio, xdg-settings, xdg-open RAN). Patch applied. QC-3 A3 FELL: the patch's
-  opener `subprocess.Popen` had no `creationflags` -> tests/test_windowless_subprocess.py RED by name; fixed with
-  `creationflags=mpp_bridge._NO_WINDOW` (15 passed). After: MARK none, console names the address; 3.10 archive likewise.
-- R-93 conditions: bridge-identity pins untouched; test_lodestar_mpp_bridge 263 before / 263 after; java_search_roots 39/39;
-  shortcut 8/8; launch 5/5; launch_browser 14/14; review_findings 29/29; txlog 63/63 (after the pin move).
-- Mutants (copies): gio, py/powershell, webbrowser, inherited PATH, bare-which rule, old census pin — all red by name.
-- PIN MOVED: tests/ai/test_txlog_law1.py census (test_every_transport_primitive_lives_in_a_pinned_module):
-  "lodestar/__main__.py" {"webbrowser.open"} -> {"webbrowser.open","subprocess.Popen"} — Linux opener by full path.
-- Gate: ruff, format, mypy (195), bandit rc 0; every file naming a change green except test_lodestar_pyz's two lockstep
-  tests: REBUILD NEEDED. py310 test on a scratch archive: 11 passed.
-- N1: '20250207' / '2025-W06-5' RESTORED on 3.13, REFUSED by name on 3.10 (n1.txt). LEAD RULING.
-UNVERIFIED: Windows (py, powershell, os.startfile), macOS (osascript; 3.10 bare name), a real xdg-open.
+- Items 1-6 VERIFIED, not rebuilt (`r4/run-verify16.txt`): doors 18, restore 11, card 1, tools 13, txlog 63 passed.
+- ITEM 7 (R-94). RED first on 3.13 (`r4/red-dates-before.txt`): 12 failed — 20250207 / 2025-W06-5 / 2025W065 restored as data
+  date, taken as window, through the restore form. FIX (session_payload.py): the data date and both window dates go through
+  `_iso` (the positional reader's existing shape-then-parse helper; no second rule); a non-shape data date -> DATA_DATE_REFUSED.
+  GREEN 35 passed, incl. the same answer under a real 3.10.
+- Writer proof: read build_payload + every setter (all dt.date -> isoformat); census of 32 population files (r3 + r4 copy):
+  1608 written records, all yyyy-mm-dd or None.
+- Mutants (copies): data-date check removed 6 red; window check removed 7 red; `_iso` fullmatch removed 12 red — by name.
+- CLASS: typed dates use `onepager.parse_date` — same answer on 3.10 and 3.13 (11 cases); `lodestar_actions.today_or` differs
+  but has no caller anywhere -> lane R's list, unchanged.
+- Fell in QC-3: "3.11+ reads the first five" (3.13 reads three) — test text corrected; "the window has a name to refuse by".
+- Gate: 21 files green; test_lodestar_pyz 2 lockstep reds; ruff/format/mypy(195)/bandit rc 0.
+- PINS MOVED: none by me (predecessor: tests/ai/test_txlog_law1.py census pin, per R-93).
+UNVERIFIED: 3.11/3.12 not run; Windows/macOS (items 1, R-93).
+LEAD: a record window with a non-shape date is NOT TAKEN (all dates shown — 3.10's answer). The brief's "refused by the
+name the lane already uses" has no window name; confirm, or rule a named refusal.

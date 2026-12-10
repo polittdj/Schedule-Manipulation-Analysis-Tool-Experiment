@@ -153,3 +153,51 @@
 - Read: _COMMON-S15-BUILD whole, STAGE-RULES whole, LEAD-RULINGS R-74..R-94 (R-93/R-94 whole), lanes/LS.md whole incl. the
   R-93 / R-94 amendments, this file, LS-B-RETURN. Scratch: scratch/LS-B/r3/.
 - Task: verify items 1-6 by one run of each test file; build ONLY item 7 (R-94: record dates shape-checked yyyy-mm-dd first).
+
+# ===== FOURTH BUILDER (LS-B, relaunched: the third was stopped while building ITEM 7), 2026-12-10 =====
+- Read: _COMMON-S15-BUILD whole, R-93 / R-94 whole, lanes/LS.md whole incl. both amendments, this file, LS-B-RETURN, r3 scratch.
+- State found: items 1-6 in T (diff as the second builder left it); NEW untracked tests/lodestar/test_lodestar_lane_s_dates.py
+  (the third builder's, item 7's test) — session_payload.py has NO shape check yet (data date and _window still call
+  fromisoformat directly). r3 census of record dates was cut off at tests/web/test_onepager_links_page.py (no DONE).
+- Scratch: scratch/LS-B/r4/.
+- Import trap: PYTHONPATH=T/src:T/tests -> T/src/schedule_forensics/__init__.py (printed).
+- ITEMS 1-6 VERIFIED by one run each (not rebuilt) `r4/run-verify16.txt`: doors 18, restore 11, card 1, tools 13, txlog 63 passed.
+- ITEM 7 RED on T before my edit (3.13.x) `r4/red-dates-before.txt`: 12 failed / 23 passed — data date 20250207, 2025-W06-5,
+  2025W065 restored (3 red); window first/last x those three taken (6 red); the hand-written probe (1); the restore form x2.
+  The 3.10 test PASSES before the fix (3.10 already strict) — expected.
+- MEASURED `r4/fromiso-both.txt`: date.fromisoformat on 3.13 reads 20250207, 2025-W06-5, 2025W065 (-> 2025-02-07); NOT 2025-038,
+  2025-02-07T00:00, 2025-2-7, 46090, trailing space, full-width digits. 3.10 reads none. -> the third builder's comment "3.11+
+  reads the first five" FELL; corrected in the test text (and "the whole of ISO 8601", and "3.11+" -> "3.13": 3.11/3.12 not run).
+- QC-3 (item 7): Q1 "the record's writer writes only yyyy-mm-dd": READ — build_payload writes `window[i].isoformat()` and
+  `today.isoformat()`; `today: dt.date | None`; its two callers pass st.onepager_today; every setter of onepager_today /
+  onepager_window / onepager_compare_window in src (grep) assigns a dt.date from parse_date (dt.date(...), strptime().date(),
+  _EXCEL_EPOCH + timedelta) or from the restore itself -> date.isoformat = %04d-%02d-%02d. CENSUS: r3 (13 files) 1063 written all
+  shape, read-xlsx/restored non-shape only the lane's own injected refusals (46090, next Tuesday); r4 census of the remaining
+  population on a COPY (`r4/ctree`, pre-fix, never the instrument) -> `r4/census-rest.*`.
+  Q2 "a helper with the shape rule exists": `_iso` (the positional reader's row dates) = `_ISO.fullmatch` [0-9]{4}-[0-9]{2}-[0-9]{2}
+  then fromisoformat in try -> REUSED, no second rule. `[0-9]` is ASCII-only (full-width refused).
+  Q3 "the window has a refusal by name to reuse": FELL — _window never refused anything (an unreadable window -> None = all dates,
+  on both interpreters). Built: the window shape-checked by `_iso`, a non-shape window NOT TAKEN (3.10's answer). The brief's
+  "refused by the name the lane already uses" has no window name (DATA_DATE_REFUSED names the data date) -> lead_ruling_needed.
+- FIX (session_payload.py): data date -> `_iso(today)`, None -> PayloadError(DATA_DATE_REFUSED); `_window` -> `_iso` on both dates.
+- Mutants prepared r4/m1 (data date back to fromisoformat), m2 (window back to fromisoformat), m3 (`_iso` without the fullmatch).
+- CENSUS DONE on the copy `r4/census-rest.{txt,jsonl,-summary.txt}`: 19 more files, all passed (rc=0 x19), 633 record events
+  (545 written, 5 read-xlsx, 83 restored) ALL yyyy-mm-dd or None. With r3's 13 files: 1608 written, none of another shape.
+  Q1 SURVIVES.
+- GREEN on T `r4/green-dates.txt`: 35 passed (the 3.10 test RAN, not skipped; also with LODESTAR_PYTHON310 named: 1 passed
+  `r4/py310-named.txt`). 3.10 py_compile of session_payload OK; the 3.10 probe inside the test runs restore_payload under 3.10.
+- MUTANTS `r4/mutants-dates.txt`: m1 data-date shape check removed -> 6 red by name (3 data-date shapes, hand-written probe,
+  restore form x2); m2 window shape check removed -> 7 red (6 window cases + probe); m3 `_iso` without its fullmatch -> 12 red.
+- CLASS (R-94) `r4/class.txt` (probe through the committed archive; onepager.py unchanged since 1bd831ae): typed dates go
+  through `onepager.parse_date` (set_today, set_window/parse_window, the preview's `today`) — SAME answer on 3.13 and 3.10 for
+  all 11 cases (no fromisoformat; does NOT share `_iso`) -> unchanged. `lodestar_actions.today_or` (fromisoformat(value[:10]))
+  DIFFERS (20250207 / 2025-W06-5 / 2025W065 -> 2025-02-07 on 3.13, the fallback on 3.10) but has NO caller in src or tests
+  (dead) and does not share the helper -> lane R's list, not changed.
+- IN PROGRESS: r4/run-gate.txt (21 files + test_lodestar_pyz).
+- GATE `r4/run-gate.txt` (21 files naming a changed thing + the brief's server/restore/shortcut/launch/doors files, one at a time):
+  all passed; test_lodestar_pyz 2 failed / 34 passed = the lockstep pair -> REBUILD NEEDED. NOTE: a COMMENT-only edit to
+  session_payload.py landed while this gate ran; re-ran dates (35) and test_session_payload (18) after it.
+- STATICS `r4/statics.txt` + `r4/final-check.txt`: ruff check . All checks passed (after fixing the dates test's E501 x2 and
+  RUF001 full-width literal -> \uff.. escapes, same value); format 2275 already formatted; mypy no issues in 195; bandit rc 0.
+  Mutants re-run on the final test file: m1 6 red, m2 7 red, m3 12 red; T 35 passed.
+- STATUS: lane S complete in T (items 1-7). lead_ruling_needed: the WINDOW's answer for a non-shape date (not taken vs refused).

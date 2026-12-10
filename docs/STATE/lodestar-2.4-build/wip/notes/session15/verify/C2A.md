@@ -133,3 +133,45 @@ NOT edited (not owned). Proposed re-pins for the lead: see RETURN.
 - RETURNED STOP: lead to rule on re-pinning test_onepager_progress_layout.py / test_onepager_progress_exports.py.
 - EXACT NEXT STEP (if the lead gives me those files): re-pin by name — witnesses 6997/4136 -> None with the hand reason; the
   census subtracts the MPXJ_W-predicted treated set (independent) and recounts; SSI_SPANS minus {3849, 3858}.
+
+# ===== C2A (third agent, R-95) — re-pin the 17 asserts in progress_layout / progress_exports; 3849/3858 no-shape asserts =====
+Start 19:40Z. Found scratch/C2A/r95/ (verify + before logs 19:38-39, no notes) from an interrupted instance: re-running myself.
+VERIFY (by running, 19:41Z): stopped_tasks "16 passed"; test_lodestar_schedule "28 passed"; F3 file "30 passed" (r95 log);
+progress_layout "7 failed, 92 passed", progress_exports "10 failed, 157 passed" on T (the 17 of R-95).
+## QC-3 (R-95 re-pin) — assumptions, each attacked by an executed probe (scratch/C2A/r95/probes/)
+- B1 the fixtures ARE conversions of these table entries (map_fixtures.py, reader segments vs MPXJ_W, to the minute):
+  ssi_uid152 -> Large_Test_File.mpp 27/27 (and only it); ssi_uid152_leveled -> Large Test File Leveled.mpp 27/27;
+  fuse_ltf/LTF2 -> Large Test File2.mpp 100/100 (SRA LTF2 has the same segments); H24 -> Hard_File_updated4 24 hour 1/1,
+  withheld {210} both. HELD.
+- B2 the six old witnesses are treated by the TABLE (read in splits_oracle.py by awk, not by the probe): 6997's first segment
+  ends 2024-11-01 in all three entries, done point 2025-02-07; 4136's ends 2023-12-01, done point 2024-05-31. HELD.
+- B3 new UNSTOPPED witnesses exist in each document (witness.py + bash date/bc hand arithmetic): twin 3951 (split, first
+  segment ends 2025-01-03 = its done point: kept, 396/473 = 0.837209) + 4074 (no entry, 549/601 = 0.913478); leveled 3951
+  (396/476 = 0.831933) + 4074 (549/617 = 0.889789); LTF2 has NO unsplit in-progress shaded task (ltf2_plain.py: 0) -> both
+  boundary witnesses: 1468 (ends 2025-02-07 = done point, 86/124 = 0.693548), 3981 (ends 2025-01-10 = done point, 266/389 =
+  0.683805). Probe parts == hand parts on all six. HELD (FELL: "an unsplit witness in every document" — not in LTF2).
+- B4 3849 / 3858 are the ONLY SSI_SPANS members the table treats on the leveled entry (6673, 7195, 7199 have no entry). HELD.
+## R-95 EDITS (third agent) — originals copied to scratch/C2A/r95/*.ORIG.py before the first edit
+- progress_layout: + `from reports import splits_oracle as so`; + TABLE (fixture -> S0 entry), `_done_point` (test's own k from
+  the TYPED seconds), `_table_stop` (table-only rule), TABLE_STOPS (6 typed segment ends; name STOPS collided with the window
+  test's STOPS -> renamed), `_segments`, NEW premise test test_each_committed_document_is_the_conversion_of_its_table_entry[4].
+  SSI_WITNESSES: 6997/4136 x prior/current -> None (old value in the comment); + 3951 (split, stop AT done point) and 4074
+  (unsplit) per side. COMMITTED: LTF2 6997/4136 -> None; + 1468, 3981 (both split, stop AT done point: LTF2 has no unsplit).
+  Both witness tests assert `_table_stop(...) == TABLE_STOPS.get(...)`. Census: expected = want - stopped (table-derived),
+  len(stopped) == 23 per document (== the predecessor's population list, two independent derivations agree), stopped all None.
+- progress_exports: SSI_SPANS {6673,3849,3858,7195,7199} -> {6673,7195,7199} + the hand reason; EXPECTED comment.
+- stopped_tasks: + import of the exports helpers; LEVELED, SSI_STOPPED, SSI_SHADED; NEW
+  test_the_ssi_slides_paint_no_done_part_and_no_done_mark_on_3849_and_3858[pptx/pdf x SSI-T/SSI-C].
+GREEN on T: progress_layout "109 passed in 8.54s"; progress_exports "167 passed in 9.86s"; stopped_tasks "20 passed in 10.29s".
+RED on red0 (S1 behaviour, my three files copied in): layout "7 failed, 102 passed" (the six None witnesses "assert 0.736842 ==
+None" ... + census); exports "10 failed, 157 passed" (the ten SSI); stopped "16 failed, 4 passed" (12 old + my 4 new:
+"assert (True, True) == (False, False)"). Logs: scratch/C2A/r95/red_*.log.
+IN PROGRESS: mutants M1 M2 M3 M6 M7 on the three files (scratch/C2A/r95/mutants/SUMMARY.txt).
+MUTANTS (copies, scratch/C2A/r95/mutants/SUMMARY.txt; my three files): M1 at-or-before -> layout 5 failed (3951 prior/current,
+1468, 3981 witnesses + census), stopped 9 failed; M2 no-withheld -> stopped 6 failed (real files hold no withheld task in these
+documents: the progress files stay green, as expected); M3 complete-exempt -> layout census 1 failed, stopped 8; M6 Stop date
+-> stopped 6; M7 gate removed -> stopped 3. Every mutant red BY NAME. (M4/M4b/M5/M8 are page/notice mutants: predecessor's run.)
+Refactor for ruff B023 (census helper -> module `_census_done_point`); re-run green; census still red on red0 (7 failed).
+GATE: ruff check . "All checks passed!"; ruff format --check . "2253 files already formatted"; mypy src/ "Success: no issues
+found in 195 source files"; bandit exit 0; layout 109p, exports 167p, stopped 20p, test_lodestar_schedule 28p, F3 file 30p;
+test_lodestar_pyz 2 failed (lockstep: REBUILD NEEDED), 34 passed. test_onepager_deck_layout.py (imports `_with` from layout) running.

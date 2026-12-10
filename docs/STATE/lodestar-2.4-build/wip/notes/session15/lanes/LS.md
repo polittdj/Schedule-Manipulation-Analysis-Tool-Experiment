@@ -65,3 +65,8 @@ common brief; additionally run EVERY file under `tests/lodestar/` whose name hol
   writes no other shape (read it; round-trip the pinned populations); red first on 3.13 for `20250207` and `2025-W06-5`, and
   the same answer under Python 3.10 (run both); mutant "shape check removed" red BY NAME.
 - N6: the FIRST VERIFIER measures whether LODESTAR's own process opens any connection (see R-94); the builder changes nothing for it.
+
+## AMENDED BY R-98 (it WINS) — for the FIXER after the first verifier
+- F1: a record's marking that is present but neither word is treated as CUI (applied, and named in the restore's sentence); red first.
+- N1: on win32 the opener calls `os.startfile` itself; on failure it prints the address; no bare-name fallback (simulate the failure).
+- T1 / T2: tests that kill "a relative-NAMED PATH folder is taken" for each tool and for the opener's PATH, BY NAME. T3, T4, X1 too.

@@ -1,17 +1,15 @@
-# C2A-RETURN — STOP (lead ruling needed): C' BUILT and green in my files; pins in TWO files I do not own move
-BUILT (T): web/lodestar_schedule.py — `unshaded_why` (the ONE helper: withheld, or a non-last segment ending strictly before
-the DRAWN done point = start + k days / finish when complete; only for a task shaded today), `unshaded_named` (page facts, as
-`left_out_named`), `_done_part` -> `_shading` (part, done point; part byte-identical). web/lodestar_studio.py — import +
-`_unshaded_notices` + ONE call in `page_model` (Timeline; Compare = CURRENT only). NEW tests/lodestar/test_lodestar_stopped_tasks.py
-(16). F3 SPLIT re-pin (F3_DIGESTS kept; Honeycutt/3948 pinned anew, part 319/372 put back reproduces the old digest).
-RED/GREEN: new tests 12f/4p on S1 behaviour (6997 "0.736842 is None") -> 16p; F3 old file on tree 3f, new on S1 3f -> 3p.
-POPULATION: 68 committed schedules, HEAD vs tree: only done_part moves, exactly R-90's set = MPXJ_W; 8 tasks by hand.
-EXPORTS of no-treated decks: every member identical (Timeline+Compare, pptx/pdf/xlsx); slide gets no words.
-MUTANTS 9/9 red by name. 3.10 -I -S probe OK. REBUILD NEEDED (2 pyz lockstep reds, as S1's).
-GATE: ruff/format/mypy/bandit clean; 56 files one by one: all green but pyz(2, expected) and the two below.
-STOP: tests/reports/test_onepager_progress_layout.py (7: 6997/4136 witnesses x6, census) and test_onepager_progress_exports.py
-(10: SSI_SPANS 3849, 3858) go red — every assert explained by a treated task (census diff == the 23 treated UIDs). Not owned.
-DESIGN-v2's list was wrong (schedule_model / test_lodestar_schedule stay green).
-WORDS to confirm: "1 bar is drawn … on it stopped"; 2nd sentence "N bars are drawn without shading: the file's records of the
-work on them could not be read."; title "Bars drawn without shading" (warn). UNVERIFIED: browser render in 4 views; browser
-test files not run (no blocks in their schedules). Notes: build/notes/C2A.md.
+# C2A-RETURN (R-95) — DONE for the WHOLE C' unit; REBUILD NEEDED
+VERIFIED predecessor's C' by running: stopped_tasks 16p, test_lodestar_schedule 28p, F3 file 30p (not rebuilt).
+R-95 BUILT (tests only): progress_layout — TABLE (fixture -> S0 entry, premise test x4: reader == table to the minute),
+`_done_point`/`_table_stop` (table-only), TABLE_STOPS; witnesses 6997/4136 (SSI prior, current, LTF2) -> None, old value +
+table stop + done point arithmetic in the comment; +6 hand witnesses (3951/4074 per SSI side, 1468/3981 LTF2 — LTF2 has no
+unsplit candidate, so boundary ones: stop AT the done point); census = want - table-stopped, 23 per document.
+progress_exports — SSI_SPANS minus 3849/3858 (hand reason). stopped_tasks — new 3849/3858 no Done part / no Done mark test
+(pptx/pdf x SSI-T/SSI-C, with a positive control 6673/7199).
+PINS MOVED: listed in the structured return (built_or_checked).
+RED (S1 behaviour, red0): layout 7f, exports 10f, stopped 16f (4 new). GREEN: 109p / 167p / 20p.
+MUTANTS (r95/mutants): M1 at-or-before red in layout (3951x2, 1468, 3981, census) + stopped; M2, M3, M6, M7 red by name.
+GATE: ruff, format, mypy (195), bandit 0 clean; deck_layout 23p, deck_exports 30p, lodestar_schedule 28p;
+test_lodestar_pyz 2 lockstep reds -> REBUILD NEEDED.
+NOTE: F3's per-case "unshaded" assert (predecessor) calls `ls.unshaded_why` — the code under test (its digest pins are the oracle).
+UNVERIFIED: browser render of the notice in the four views (predecessor's, unchanged).

@@ -196,7 +196,7 @@ index c0cd535d..f253cf72 100644
          subprocess.run(  # nosec B603 — a fixed program, its own argv, no shell
              [gio, "set", str(entry), "metadata::trusted", "true"],
 diff --git a/src/schedule_forensics/reports/session_payload.py b/src/schedule_forensics/reports/session_payload.py
-index 2ee87f97..5e740c90 100644
+index 2ee87f97..fed4faa0 100644
 --- a/src/schedule_forensics/reports/session_payload.py
 +++ b/src/schedule_forensics/reports/session_payload.py
 @@ -121,6 +121,11 @@ ScheduleSentences = Callable[
@@ -225,7 +225,7 @@ index 2ee87f97..5e740c90 100644
      rec = payload[ROOT]
      page = str(rec["page"])
      compare = page == "compare"
-@@ -1194,45 +1200,52 @@ def restore_payload(
+@@ -1194,45 +1200,55 @@ def restore_payload(
      counts = {"items": 0, "links": 0, "risks": 0, "not_drawn": 0}
      window = _window(rec.get("window"))
      title = str(rec.get("title") or "")[:120]
@@ -237,10 +237,13 @@ index 2ee87f97..5e740c90 100644
 +    labels = list_labels(doc) if doc is not None else {}
 +    links = links_from_record(rec.get("links") or [], idents, labels, list_aliases(doc))
 +    today = rec.get("today")
-+    try:
-+        data_date = dt.date.fromisoformat(today) if isinstance(today, str) and today else None
-+    except ValueError as exc:
-+        raise PayloadError(DATA_DATE_REFUSED) from exc
++    data_date: dt.date | None = None
++    if isinstance(today, str) and today:
++        # the SHAPE first, on every interpreter (R-94): from 3.11 fromisoformat also reads
++        # "20250207" and "2025-W06-5" (measured on 3.13), 3.10's does not — one record, one answer
++        data_date = _iso(today)
++        if data_date is None:
++            raise PayloadError(DATA_DATE_REFUSED)
 +    marking = rec.get("marking")
 +    risks = rec.get("risks")
 +    read_risks = bool(risks) and risks_reader is not None
@@ -304,6 +307,21 @@ index 2ee87f97..5e740c90 100644
          st.onepager_risks = register
          counts["risks"] = len(register.risks)
      elif risks is None:
+@@ -1258,10 +1274,11 @@ def restore_payload(
+ 
+ 
+ def _window(value: object) -> tuple[dt.date, dt.date] | None:
++    """A record's window — both dates by the SHAPE yyyy-mm-dd first (:func:`_iso`, R-94), on every
++    interpreter; a window that is not two such dates in order is not taken (all dates shown)."""
+     if not isinstance(value, list) or len(value) != 2:
+         return None
+-    try:
+-        a, b = dt.date.fromisoformat(str(value[0])), dt.date.fromisoformat(str(value[1]))
+-    except ValueError:
++    a, b = _iso(str(value[0])), _iso(str(value[1]))
++    if a is None or b is None:
+         return None
+     return (a, b) if a <= b else None
 diff --git a/src/schedule_forensics/web/lodestar_actions.py b/src/schedule_forensics/web/lodestar_actions.py
 index 8c4dc065..b00417a5 100644
 --- a/src/schedule_forensics/web/lodestar_actions.py
@@ -439,22 +457,23 @@ index 00000000..665043ab
 +    assert card.text == NAME, card.text
 diff --git a/tests/lodestar/test_lodestar_lane_s_dates.py b/tests/lodestar/test_lodestar_lane_s_dates.py
 new file mode 100644
-index 00000000..5cbe35e0
+index 00000000..2c5c2a05
 --- /dev/null
 +++ b/tests/lodestar/test_lodestar_lane_s_dates.py
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,260 @@
 +"""A record's dates are read by their SHAPE first — ``yyyy-mm-dd`` — on every interpreter, then
 +parsed (LODESTAR 2.5, stage E's fix round, lane S, the lead's ruling R-94).
 +
 +Measured by lane S's builder (N1): a record whose data date was written ``20250207`` or
-+``2025-W06-5`` was RESTORED as 2025-02-07 on Python 3.11+ and REFUSED by name on Python 3.10 —
-+``datetime.date.fromisoformat`` reads the whole of ISO 8601 from 3.11 on and only ``yyyy-mm-dd``
-+before it — and the window's two dates split the same way. One input must give one answer on every
++``2025-W06-5`` was RESTORED as 2025-02-07 on Python 3.13 and REFUSED by name on Python 3.10 —
++``datetime.date.fromisoformat`` reads more ISO 8601 forms from 3.11 on (the basic and the week
++forms; measured on 3.13, 3.11 / 3.12 not run here) and only ``yyyy-mm-dd`` before it — and the
++window's two dates split the same way. One input must give one answer on every
 +interpreter the archive supports (LAW 2; the floor is 3.10, the operator's machine may run any
-+newer one), and on 3.11+ the refusal's own words ("not a date written yyyy-mm-dd") were not the
-+rule applied. Now every date READ FROM A RECORD is checked for the shape ``[0-9]{4}-[0-9]{2}-[0-9]{2}``
-+first and only then parsed — the one helper the positional reader already used for a schedule
-+row's dates (``session_payload._iso``), no second rule:
++newer one), and on 3.13 the refusal's own words ("not a date written yyyy-mm-dd") were not the
++rule applied. Now every date READ FROM A RECORD is checked for the shape
++``[0-9]{4}-[0-9]{2}-[0-9]{2}`` first and only then parsed — the one helper the positional reader
++already used for a schedule row's dates (``session_payload._iso``), no second rule:
 +
 +* the DATA DATE: anything else is refused by the name the lane already uses
 +  (``DATA_DATE_REFUSED``), the session untouched;
@@ -498,9 +517,10 @@ index 00000000..5cbe35e0
 +TODAY = dt.date(2026, 9, 1)
 +SRC = Path(sp.__file__).resolve().parents[2]
 +
-+#: Data dates no record's writer writes, each of which some Python reads as a date: Python 3.11+
-+#: reads the first five (the basic, week and ordinal forms, a time after the date, a sign-less
-+#: year with no dashes), and NONE is ``yyyy-mm-dd``.
++#: Data dates no record's writer writes, NONE of them ``yyyy-mm-dd``. Python 3.13's
++#: ``date.fromisoformat`` reads the first three as 2025-02-07 (the basic form, the extended and the
++#: basic week forms) and Python 3.10's reads none of them (measured, lane S's notes); the rest no
++#: interpreter here reads — they hold the refusal's other half.
 +_OTHER_SHAPES = (
 +    "20250207",
 +    "2025-W06-5",
@@ -510,7 +530,7 @@ index 00000000..5cbe35e0
 +    "2025-2-7",
 +    "46090",
 +    "2025-02-07 ",
-+    "２０２５-０２-０７",  # full-width digits
++    "\uff12\uff10\uff12\uff15-\uff10\uff12-\uff10\uff17",  # 2025-02-07 in full-width digits
 +)
 +#: ... and the ones every interpreter reads alike: the shape, a real day.
 +_THE_SHAPE = {"2025-02-07": "2025-02-07", "0001-01-01": "0001-01-01", "9999-12-31": "9999-12-31"}
@@ -545,8 +565,11 @@ index 00000000..5cbe35e0
 +    today.update({t: f"R {d}" for t, d in _THE_SHAPE.items()})
 +    window = {t: "None" for t in _OTHER_SHAPES}
 +    window.update(
-+        {t: f"(datetime.date({int(d[:4])}, {int(d[5:7])}, {int(d[8:])}), "
-+            "datetime.date(9999, 12, 31))" for t, d in _THE_SHAPE.items()}
++        {
++            t: f"(datetime.date({int(d[:4])}, {int(d[5:7])}, {int(d[8:])}), "
++            "datetime.date(9999, 12, 31))"
++            for t, d in _THE_SHAPE.items()
++        }
 +    )
 +    return {"today": today, "window": window}
 +
@@ -568,7 +591,7 @@ index 00000000..5cbe35e0
 +def test_a_record_data_date_of_another_shape_is_refused_by_name_and_touches_nothing(
 +    text: str,
 +) -> None:
-+    """R-94: refused by the lane's own words on THIS interpreter (3.11+ read the first five)."""
++    """R-94: refused by the lane's own words on THIS interpreter (3.13 reads the first three)."""
 +    st = types.SimpleNamespace(unclassified=True, onepager_today=dt.date(2027, 3, 1))
 +    before = dict(vars(st))
 +    record = {sp.ROOT: {"page": "timeline", "lists": {}, "today": text, "marking": "cui"}}
@@ -681,10 +704,8 @@ index 00000000..5cbe35e0
 +
 +
 +@pytest.mark.parametrize("text", ["20250207", "2025-W06-5"])
-+def test_the_restore_form_refuses_a_retyped_date_of_another_shape(
-+    live: Live, text: str
-+) -> None:
-+    """End to end: the export's date cell retyped in a form Python 3.11+ reads — refused by name
++def test_the_restore_form_refuses_a_retyped_date_of_another_shape(live: Live, text: str) -> None:
++    """End to end: the export's date cell retyped in a form Python 3.13 reads — refused by name
 +    through the plain form, the session holding another list and marked Unclassified unchanged."""
 +    port, st = live.port, live.state
 +    data = _export_with_today(port, text)

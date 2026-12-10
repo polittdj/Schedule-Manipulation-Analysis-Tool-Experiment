@@ -1,0 +1,180 @@
+{
+ "id": "LS-V1",
+ "lane": "LS",
+ "role": "verifier 1 of 2",
+ "checkout": "/tmp/claude-0/s/563901153162/scratchpad/build/wt/LS @ 1bd831ae (builders' edits; no tracked file edited by me)",
+ "status": "FINDINGS",
+ "summary": "Items 1-7 HOLD as built: 0 PRODUCT against any of them, each original defect reproduced on the pre-fix archive and gone on an archive rebuilt in a copy (Python 3.10; 3.13 where it matters). Beside the lane: 1 PRODUCT (pre-existing), 2 surviving mutants on a LAW 1 guard, 2 other survivors, 1 TEXT. N6: LODESTAR opens no connection.",
+ "items": [
+  {
+   "item": 1,
+   "finding": "E-08-F1",
+   "verdict": "HOLDS on Linux",
+   "evidence": "i1/rig.sh (strace -f, python3.10 -I, env -i, 49 planted names in ./ and ./rel): OLD archive runs ./gio, ./xdg-settings, ./xdg-open; NEW archive on 7 PATH shapes: MARK none, execve only python3.10 and /usr/bin/gio, console 'No browser was opened: open http://127.0.0.1:<p>/launch in your browser.'; opener in a full folder is started by its full path with a PATH of full entries only. Start-up with / without --no-shortcut / --no-browser ran.",
+   "unverified": "Windows, macOS; a real xdg-open"
+  },
+  {
+   "item": 2,
+   "finding": "E-07-F1",
+   "verdict": "HOLDS",
+   "evidence": "probes/p2.py, real Chromium 158, a page of another origin, 12 vectors x 2 hosts: OLD 8 of 24 take the analyst's sentence (the WebSocket vectors); NEW 24 of 24 leave it. Own navigation 200, own fetch 200, a followed link 200. 562 page requests: 0 with Upgrade."
+  },
+  {
+   "item": 3,
+   "finding": "E-07-T1",
+   "verdict": "HOLDS",
+   "evidence": "the program's own LISTEN socket in /proc/net/tcp: 127.0.0.1 only, free port and busy-port fall-back; mutant 0.0.0.0 red by name (2 tests)."
+  },
+  {
+   "item": 4,
+   "finding": "E-14-F1",
+   "verdict": "HOLDS",
+   "evidence": "probes/p4.py: OLD = HTTP 500, the file's list under an Unclassified strip; NEW on 3.10 and 3.13 (identical): 10 of 10 refused by name, session unchanged, next PowerPoint holds none of the file. probes/fuzz.py: 53 hostile records, 0 raise anything but the named refusal, 0 touch the session on a refusal."
+  },
+  {
+   "item": 5,
+   "finding": "E-14-F2",
+   "verdict": "HOLDS",
+   "evidence": "p4b.py / p5.py: the landed page's banner carries the restore's sentence with 'marking Unclassified applied to both pages.' on Timeline and Compare, scripting off; a toast with it on (one sentence, no duplicate); 0 elements made from the five marks."
+  },
+  {
+   "item": 6,
+   "finding": "E-06-F1",
+   "verdict": "HOLDS",
+   "evidence": "the card test is red by name with _e(doc.source) removed; in Chromium the page's element census under a hostile name equals its benign twin, scripting on and off."
+  },
+  {
+   "item": 7,
+   "finding": "R-94",
+   "verdict": "HOLDS (window: as R-96 confirms)",
+   "evidence": "probes/p7.py on 3.10 and 3.13 (outputs identical): 7 other-shape data dates refused by name through the xlsx cell, the PowerPoint's record and a record-less deck's alt text; a window of another shape restores with no window. OLD on 3.13 restored 20270301 and took the window; OLD on 3.10 answered 500."
+  }
+ ],
+ "n6": {
+  "verdict": "SETTLED: not LODESTAR",
+  "evidence": "strace -f on LODESTAR's own tree from the built archive, ordinary environment, 3 starts (no browser; browser; first run) while pages, an upload, 3 exports and 3 restores were served: socket() 1, bind 127.0.0.1, connect() 0, sendto/sendmsg 0. 15 more env -i starts: connect() 0. Each lane test file and the windowless census ALONE under strace: only loopback and two failed AF_UNIX lookups. The proxy's www.google.com refusals: /proc/net/tcp + /proc/<pid>/fd caught 53 of 58 proxy sockets owned by the FULL Chromium's network service started by lanep/probes/A/dlg/run_ls.py under xvfb-run; 5 closed before their owner was read; 0 owned by python.",
+  "note": "ss is not installed on this machine."
+ },
+ "findings": [
+  {
+   "id": "LS-V1-F1",
+   "cls": "PRODUCT",
+   "law": "LAW 1",
+   "pre_existing": true,
+   "in_lane_brief": false,
+   "title": "A record whose marking is present but neither word restores a CUI export into an Unclassified session, marking unchanged, and says nothing of the marking",
+   "reproducer": "python3 -I /tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/probes/p7.py 310   (lines 'xlsx MARKING cell'); also p7.py 313, and '310 old'",
+   "printed": "[xlsx MARKING cell -> 'CUI' (CUI export into an Unclassified session)] HTTP 200; toast='Restored the Timeline slide from cui list.xlsx: 4 item(s). Data date 2027-03-01 applied to both pages.' / after: marking=unclassified … source='SOURCE: cui list.xlsx …'  (the same for '', 'Unclassified', 'cui '; old archive the same; 3.10 == 3.13)",
+   "where": "reports/session_payload.py restore_payload: `if marking in (\"cui\", \"unclassified\")` — read, never judged",
+   "reach": "one typed cell of the settings sheet (or the record's JSON), as E-14-F1's date cell; an ABSENT marking also keeps the session's"
+  },
+  {
+   "id": "LS-V1-T1",
+   "cls": "TEETH",
+   "law_guard": true,
+   "title": "The PATH rule taking a relative-NAMED folder for gio / py / powershell / xdg-open survives every test",
+   "reproducer": "python3 /tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/mut/mut.py <out> V11b-rule-takes-relative-folders-for-the-lane-tools ; python3 /tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/mut/show.py <copy> rule",
+   "printed": "tools 13 passed, mpp_bridge 263 passed, txlog, windowless passed; behaviour: PLANTED rel/gio RAN: rel/gio set …/Desktop/LODESTAR.desktop metadata::trusted true / PLANTED rel/xdg-open RAN: rel/xdg-open http://127.0.0.1:1/launch",
+   "fix_shape": "tests only: a relative-named PATH entry with the tools planted in it, in the three parametrized tests"
+  },
+  {
+   "id": "LS-V1-T2",
+   "cls": "TEETH",
+   "law_guard": true,
+   "title": "The opener's PATH keeping relative-named folders survives every test",
+   "reproducer": "mut.py <out> V19-opener-env-keeps-relative-named-folders ; show.py <copy> env",
+   "printed": "tools 13, launch 5, txlog passed; behaviour: full-folder xdg-open ran, PATH=rel:<case>/safe:/usr/bin:/bin / PLANTED rel/gio RAN: rel/gio open http://127.0.0.1:1/launch"
+  },
+  {
+   "id": "LS-V1-T3",
+   "cls": "TEETH",
+   "law_guard": false,
+   "title": "The opener's `except OSError` has no test: an xdg-open that cannot be executed would end start-up with a traceback",
+   "reproducer": "mut.py <out> V16-opener-oserror-not-caught ; show.py <copy> oserror",
+   "printed": "tools 13 passed; open_browser RAISED OSError [Errno 8] Exec format error"
+  },
+  {
+   "id": "LS-V1-T4",
+   "cls": "TEETH",
+   "law_guard": false,
+   "title": "A successful restore's banner drawn as a warning survives (the test reads its text, not its kind)",
+   "reproducer": "mut.py <out> V9-banner-flagged-as-an-error",
+   "printed": "restore 11 passed"
+  },
+  {
+   "id": "LS-V1-X1",
+   "cls": "TEXT",
+   "title": "server.py (module docstring and _may_get) calls the no-fetch-metadata, no-Origin request 'a program on this machine'; a browser without fetch metadata sends the same for another site's image and is answered",
+   "reproducer": "python3 -I /tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/probes/p2b.py",
+   "printed": "image-shaped GET with a foreign Referer, no Origin, no Sec-Fetch-*: 200 30108 bytes; sentence in the answer: True / the analyst's next page still shows the sentence: False"
+  },
+  {
+   "id": "LS-V1-N1",
+   "cls": "NOTE",
+   "title": "Windows: webbrowser.open falls back to `firefox` and five more by a BARE name when os.startfile fails, and finds them in the working folder first (simulated; UNVERIFIED on Windows)",
+   "reproducer": "python3.10 -I /tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/probes/win_sim.py <T>/src",
+   "printed": "shutil.which('firefox') with a working-folder firefox.exe -> ./firefox.EXE / webbrowser.open -> True | try order: ['windows-default', 'firefox'] | programs it STARTED (argv): [['firefox', 'http://127.0.0.1:1/launch']]"
+  },
+  {
+   "id": "LS-V1-N2",
+   "cls": "NOTE",
+   "title": "Linux behaviour beyond the planted-program case: with no DISPLAY xdg-open is now started (before: nothing); BROWSER is no longer read; no xdg-open means no browser even with firefox installed (R-93 rules the last)"
+  },
+  {
+   "id": "LS-V1-N3",
+   "cls": "NOTE",
+   "title": "A window ending 9999-12-31 — in a record or typed into the page's own control — makes the Timeline, its state and its exports answer HTTP 500 until the window is cleared (pre-existing; the marking is applied; reports/onepager.py)",
+   "reproducer": "python3 -I /tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/probes/p8.py ; p8c.py"
+  },
+  {
+   "id": "LS-V1-N4",
+   "cls": "NOTE",
+   "title": "A program asking for h2c is refused 403 'cross-site request refused'; an Origin that cannot be parsed answers 500 (nothing served)"
+  },
+  {
+   "id": "LS-V1-N5",
+   "cls": "NOTE",
+   "title": "The dates test's Python 3.10 half skips wherever python3.10 is not on PATH; CI's 3.10 job runs test_lodestar_py310.py only (read, not run)"
+  }
+ ],
+ "mutants": {
+  "run": 34,
+  "red_by_name": 30,
+  "survived": [
+   "V11b (LAW 1 guard)",
+   "V19 (LAW 1 guard)",
+   "V16",
+   "V9"
+  ],
+  "files": [
+   "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/mut/run1.txt",
+   "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/mut/run2.txt",
+   "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/mut/run3.txt",
+   "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1/mut/run4.txt"
+  ],
+  "builders_families_rerun": "origin check removed 3 red; upgrade check removed 3; 0.0.0.0 2; date judged after the first write 7 + 13; banner dropped 2; card escape removed 1; gio / py / powershell bare which 3 each; browser through webbrowser 4; opener inherits PATH 1; data-date shape check removed 4+; window shape check removed 6+; old census pin 1"
+ },
+ "gate": {
+  "lane_files": "doors 18, restore 11, card 1, tools 13, dates 35, txlog 63 passed",
+  "other_files": "18 files green (server 197, mpp_bridge 263, …)",
+  "pyz": "2 failed / 34 passed in T = the lockstep pair; both pass in a copy after the rebuild",
+  "py310": "test_lodestar_py310.py 11 passed on the fresh archive; six changed modules compile on 3.10",
+  "statics": "ruff check . rc 0; ruff format --check . rc 0 (2275 files); mypy src/ rc 0 (195 files); bandit rc 0"
+ },
+ "pins_moved": [],
+ "files_changed": [],
+ "rebuild_needed": true,
+ "unverified": [
+  "Windows and macOS",
+  "a real xdg-open",
+  "Edge / Firefox / Safari",
+  "Excel itself",
+  "Python 3.11 / 3.12",
+  "the PDF carrier with an edited record",
+  "CI's skip of the dates test's 3.10 half",
+  "the owner of 5 of 58 proxy sockets"
+ ],
+ "lead_ruling_needed": "(1) LS-V1-F1: a record's marking that is neither word — refuse by name, treat as CUI, or fold into the operator's question on lowering. (2) LS-V1-N1: Windows' bare-name fallback behind os.startfile — close it now or record it as macOS's was.",
+ "notes_file": "/tmp/claude-0/s/563901153162/scratchpad/build/notes/LS-V1.md",
+ "scratch": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/LS-V1"
+}

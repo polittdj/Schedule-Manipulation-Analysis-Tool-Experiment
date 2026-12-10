@@ -473,3 +473,17 @@ real-file witness that C' now leaves unshaded (6997 and 4136; the 23 treated Uni
   Unclassified session by the restore bugs) the workbook's header said CUI before lane X — the over-marking MASKED the bug —
   and says "Unclassified" after it (measured both). So LANE X IS NEVER CARRIED IN BEFORE LANE S: together, or S first.
   The same holds for a test build: one that holds lane X must hold lane S.
+
+## R-98 (20:32Z) — lane S's first verifier (Fable): items 1-7 HOLD; N6 is SETTLED; one pre-existing LAW 1 finding; rulings
+- N6 SETTLED BY MEASUREMENT — NOT LODESTAR: its own process tree under strace over 18 starts opened ONE socket, bound
+  127.0.0.1, and made 0 connect() calls; the lane's tests alone: loopback only; 53 of 58 of the proxy's refused sockets were
+  owned by the FULL Chromium of lane P's print-dialog probe. (A probe that drives a full browser gets
+  `--disable-background-networking --disable-component-update --no-first-run` from now on.)
+- LS-V1-F1 (LAW 1, PRODUCT, pre-existing, the old archive too): a record whose marking is present but is neither word restores
+  a CUI export into an Unclassified session with the marking unchanged and the sentence silent. RULED: a marking the reader
+  cannot read is CUI — the safe direction, LAW 1's default — applied like any CUI record's and SAID in the restore's sentence;
+  red first. No operator question is needed to fail closed. -> lane S's fixer (the restore path it already owns).
+- LS-V1-N1 (Windows, the operator's platform): `webbrowser.open` falls back to bare-name browsers when `os.startfile` fails.
+  RULED: closed now — on win32 LODESTAR calls `os.startfile` itself and, if it fails, prints the address; never the bare-name
+  fallback. Shown by simulation only (no Windows host): UNVERIFIED on Windows, said so in the README's limits.
+- T1, T2 (surviving mutants on the PATH rule — a relative-NAMED folder): tests that kill them BY NAME. T3, T4, X1: the fixer.
