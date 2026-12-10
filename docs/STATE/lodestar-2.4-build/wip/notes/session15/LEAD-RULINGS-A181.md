@@ -457,3 +457,15 @@ real-file witness that C' now leaves unshaded (6997 and 4136; the 23 treated Uni
   was right to ask). NAMED, to the backlog (costed ~20 min, tests and one sentence): a record whose window cannot be read
   restores with no window and the page does not say so — the restore's sentence should name a window it dropped.
 - Lane S goes on to its first verifier with the builder's result as it stands.
+
+## R-97 (20:20Z) — lane X: built; the first verifier (Fable) says FAIL on two things and asks the lead about both
+- T1 (TEETH on a LAW 1 guard, POLARIS): nothing holds that the workbook's marking is read PER REQUEST — a mutant in `web/app.py`
+  that reads it once survives. RULED: fix round, tests only — a new POLARIS test module flips the marking through the real
+  `POST /settings` after `create_app`, in BOTH directions, and reads each workbook's header; red BY NAME on the mutant.
+- X1 (TEXT): shipped sentences still say the Excel exports ALWAYS keep the CUI marking — false once this lane lands (the
+  verifier lists them: LODESTAR's tour in `web/lodestar_studio.py`, the switch's title in `web/lodestar_shell.py` with its pinned
+  test, `lodestar/README.md`, `README.md`, and what else its RETURN names). RULED: a sentence a change makes false is corrected
+  IN that change, never left for close-out (a false LAW 1 sentence must not ship, not even in a test build). Lane X's fixer
+  owns EXACTLY those sentences and the one pinned test, BY NAME; words (the operator's to change at close-out): the Excel
+  workbook's printed header and footer follow the session's marking. In `web/lodestar_studio.py` it touches the tour's
+  sentence ONLY (the C' unit holds a notice function elsewhere in that file: the lead merges the two at carry-in).

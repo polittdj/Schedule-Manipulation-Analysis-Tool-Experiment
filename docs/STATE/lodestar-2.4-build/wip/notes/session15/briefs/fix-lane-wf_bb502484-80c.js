@@ -57,7 +57,7 @@ const loop = async (n, lens) => {
     { label: `verify:${L}-V${n}`, phase: 'Verify ' + n, model: 'fable', effort: 'high', schema: RET })
   chain.push({ ['V' + n]: short(v) })
   if (!v) return { stop: `V${n} returned nothing` }
-  if (v.lead_ruling_needed) return { stop: `V${n} needs the lead` }
+  if (v.lead_ruling_needed && args.ruledV !== n) return { stop: `V${n} needs the lead` }  // args.ruledV: the lead answered verifier n in the rulings file and the lane brief
   const hard = (v.findings || []).filter(f => f.cls === 'PRODUCT' || f.cls === 'TEETH')
   if (hard.length === 0) return { ok: true }
   const fx = await agent(

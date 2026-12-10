@@ -36,3 +36,11 @@ red BY NAME: the marking hard-wired to CUI; to UNCLASSIFIED; taken from the wron
   `_get` (the `_EXPORT_MEDIA` loop and the risks-template route). Touch nothing else in either file: lane S is editing other
   functions of `server.py` in another worktree and the lead merges the two.
 - `web/app.py` is exempt from E501 and is NOT carried by LODESTAR's archive; `server.py` and `xlsx.py` ARE (3.10 probe).
+
+## AMENDED BY R-97 (it WINS) — for the FIXER after the first verifier
+- T1: a NEW test module `tests/web/test_workbook_marking_per_request.py` (POLARIS): flip the marking by the real `POST /settings`
+  after `create_app`, both directions, read each workbook's header with zipfile; red BY NAME on the verifier's mutant.
+- X1: you also OWN, for the false sentences ONLY (list each in pins_moved with old -> new): the tour's sentence in
+  `src/schedule_forensics/web/lodestar_studio.py`, the switch's title in `src/schedule_forensics/web/lodestar_shell.py` and
+  its pinned test, `lodestar/README.md`, `README.md`, and any other shipped sentence the verifier's RETURN names. Say what is
+  TRUE now: the workbook's printed header and footer follow the session's marking. Touch nothing else in those files.

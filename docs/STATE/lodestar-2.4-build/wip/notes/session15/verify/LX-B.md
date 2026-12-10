@@ -77,3 +77,32 @@ left unmarked: test_lodestar_…
 - LibreOffice 24.2 printed (scratch/LX-B/lo): UNC workbook -> 'Unclassified • no CUI controls asserted' header+footer on BOTH sheets;
   marking 'R&D &P <x>' prints literally (the && is right, &P not a page number); CUI default prints ADR-0113's words. Real Excel UNVERIFIED.
 ## STATUS: DONE — return written (LX-B-RETURN.md, second run).
+
+# LX-B (third run) — 2026-12-10
+- Launched as "the second was STOPPED mid-build". Found: T has the second run's diff (server.py, xlsx.py, web/app.py, new
+  tests/reports/test_workbook_marking.py); notes say DONE; LX-V1.md (a verifier) also in progress. Plan: re-verify every claim by
+  running (pristine red, T green, pins, mutants, gate, 3.10), keep what verifies.
+## run 3 — re-verified by running (scratch/LX-B/run3/)
+- import trap: T prints .../wt/LX/src/schedule_forensics/__init__.py. pristine copy run3/pre = git archive 2c32671f (+ the new test).
+- RED on pristine: test_workbook_marking.py -> 7 failed, 3 passed; pristine render_xlsx(_TS) sha == _TODAY_SHA (True). GREEN on T: 10 passed.
+- pins on T, NONE touched: test_record_2_2 22 passed; test_onepager_deck_exports 30 passed; test_exports 17 passed.
+- mutants (run3/m*, mutants.log), each red by name: mA CUI hard-wired (5), mB_ls_loop / mB_ls_risk UNC hard-wired (test_lodestar_…),
+  mB_pol UNC hard-wired (polaris[False] + polaris_cui_…), mC_ls wrong field onepager_is_error (test_lodestar_…), mC_pol fresh
+  SessionState() not the live one (polaris[True]), mD sheet 1 only (5), mE no && (escaped test), mF no XML escape (5), mG_ls / mG_pol
+  CUI session handed the CUI strip sentence (test_lodestar_… / polaris[False] + polaris_cui_…).
+- POLARIS² ALL 41 xlsx routes through _export_response reached (run3/pol_routes.py; pol-T.json, pol-pre.json): 82/82 HTTP 200 —
+  CUI 41/41 byte-identical to pristine; UNC 41/41 moved, every sheet '&CUnclassified • no CUI controls asserted'; pristine UNC said
+  ADR-0113's words (defect reproduced on all 41). Closes the predecessor's "10 not reached" UNVERIFIED.
+- LODESTAR (predecessor's probe_hash.py ls, re-run by me on pristine and T): 24/24 200; CUI 12 SAME; UNC 12 moved, worksheets only,
+  every sheet the sentence (1 / 2 / 10+ sheets).
+- NOTE for the lead (R-94 N6): during pol_routes.py on the PRISTINE copy (TestClient only, no browser) the proxy logged 3 refused
+  connects to www.google.com:443; `ps` at that moment showed ANOTHER agent's Playwright Chromium running. The same script on T
+  logged none. Not attributed to LODESTAR/POLARIS by me; UNVERIFIED.
+- item 4 re-measured: POL /export/docx/onepager-template header1/footer1 = 'CONTROLLED UNCLASSIFIED INFORMATION (CUI)' in BOTH markings.
+- 3.10: ast feature_version (3,10) + compile of xlsx.py / server.py OK; scratch archive run3/LODESTAR-run3.pyz under 3.10.20:
+  CUI -> ADR-0113 words, UNC -> the sentence, onepager-template + risks-template.
+- statics: ruff check . clean; ruff format --check . (2288 formatted); mypy src/ Success 195; bandit exit 0.
+- GATE (run3/gate-results.txt): 123 named files, one per run: 120 rc=0; reds = env-only pdfdetach x2, [jarvis] x1, and the
+  EXPECTED lockstep test_lodestar_pyz.py x2 (REBUILD NEEDED). Proxy again logged 9 refused www.google.com connects during the gate
+  (other agents' Chromium were running; source not identified by me).
+## STATUS: DONE (run 3) — return rewritten.
