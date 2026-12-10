@@ -83,3 +83,32 @@ Asked in plain words (the lead's message of ~15:02Z); the questions are Q11, Q8,
 - RULED: if the second verifier confirms F1, the fix and answer 1 are planned as one item — LODESTAR marks every PHYSICAL
   printed sheet by the mechanism the re-check just held for POLARIS (ADR-0565's margin boxes + ADR-0566's guard), not by
   fixed-height pages. Planned after E-04's second verifier returns; builder Opus high; a Fable verify (LAW 1).
+
+## R-80 (16:25Z) — LAW 2: 2.5.0 does NOT ship shading that crosses a recorded no-work period (the operator-file probe's findings 1-2)
+- MEASURED on the operator's own file by two Fable agents independently (probe + checker, `session15/operator-probe/PROBE.md`,
+  `CHECK.md`) and SEEN by the lead in the head's render (`lodestar-2.5-slide.png`):
+  * Q14 HOLDS: on all eight tasks with progress the head's shading ENDS on the file's Stop date, which is where MS Project's
+    progress line ends (hand arithmetic = the state's done_part = the deck's shape widths to 1 EMU = the record's 12th cell;
+    the screenshot read to +-1 day). 15 of 15 screenshot rows equal the file. Ruling 24 (the END) is met.
+  * THE MIDDLE IS WRONG on 4 of those 8: the shading is one unbroken run from the start to the Stop, across periods for which the
+    file records NO work — 6997 2024-11-04 … 2025-01-03 (61 calendar days), 5541 2024-11-04 … 12-04, 5540 2024-09-18 … 10-11,
+    5543 2025-01-13 — under a legend that reads "Shaded: work done through the Stop date". MS Project breaks its line at each gap.
+  * MPXJ's `Task.getWorkSplits()` equals the screenshot's segments to the day on all 9 segments of the four flagged split tasks
+    (not checked on the file's other 30 split tasks: UNVERIFIED). The segments are in the converted XML already (assignment
+    TimephasedData, ADR-0491 turned it on) but BOTH readers skip assignments with ResourceUID < 0, and all four flagged tasks
+    hold their split there (27 of 29 such assignments are unassigned — the checker corrected the probe's unit).
+- RULED (the lead's own model, a NUMBERS line): a picture that says "work done" over days the file says had none is a LAW 2
+  defect of the shading built in G1-G3, not a missing feature. 2.5.0 does not ship it. HOW is the operator's (asked):
+  (A) draw the gaps and shade only worked segments, in 2.5.0 — LARGE, the probe's judgement, not a measured plan;
+  (B) 2.5.0 leaves a task with a stoppage UNSHADED and says so by name; the gaps come in a later version.
+  Under either, the reader must learn a task's worked segments, the unassigned assignment included — a deliberate departure from
+  the product importer's skip that the design must defend and its attack must test. NO build before the design
+  (`splits-understand`, running) has survived its attack (QC-3).
+- ALSO FROM THE PROBE, each confirmed by the checker: (i) the head draws the three FLAGGED SUMMARIES (UIDs 6446, 6528, 5570) as
+  ordinary unshaded bars and counts "18 activities"; 5570 stretches the axis to July 2025 — the operator's call (asked);
+  (ii) the data date defaults to the computer's date although the file stores StatusDate 2025-02-07 (MS Project's red line),
+  so no line is drawn until the analyst types one — the operator's call (asked); (iii) every archive, the head's too, says
+  "LODESTAR 2.4.0" (`web/lodestar_shell.py` VERSION) and no export carries a build identity — stage F's bump, and NO archive goes
+  to the operator before it says 2.5.0; (iv) "1 swimlanes" in the studio headline (`web/onepager.py` ~:776) — backlog, TEXT;
+  (v) the operator's installed build is the 2.5 development archive of 2026-12-05 (ab48e3e reproduces their deck's 19 members
+  byte for byte; origin/main's archive cannot read a .mpp at all).

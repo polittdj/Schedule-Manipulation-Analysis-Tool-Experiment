@@ -106,3 +106,10 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 - E-04 source line: 12 entries, 11 HOLD, PRODUCT 1 = E-04-F1 (LAW 1, see R-79), 2 TEXT; 23 mutants all red.
 - CI on the notes-only heads: #2219 cancelled by the newer push (as expected), #2220 on 63ce9b41 queued at 15:51Z.
 - The verifiers' files are copied to `session15/verify/` as they land.
+
+## 16:25Z — the operator-file probe is back, checked by a second agent; R-80
+- 541k tokens (two Fable agents), 22 min. 10 findings, the checker CONFIRMED 13 of 15 claims, corrected one unit (27 of 29
+  ASSIGNMENTS, not blocks), left the size estimate UNDECIDED (a judgement). The lead looked at the head's render itself.
+- In `session15/operator-probe/`: PROBE.md, CHECK.md, splitprobe.txt, the head's slide and the operator's slide as PNG. NOT there
+  and never to be: the operator's .mpp and its converted XML (scratch only).
+- Three questions go to the operator (work stoppage now or later; flagged summaries; the data date's default).
