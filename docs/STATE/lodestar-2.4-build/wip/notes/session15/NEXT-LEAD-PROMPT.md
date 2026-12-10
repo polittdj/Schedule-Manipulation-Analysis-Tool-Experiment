@@ -3,7 +3,7 @@
   400k window; A181 lost an hour of room to that).
 - WHY: stage E is the one check of every NUMBERS and LAW 1 line — the strongest model's job (R-48, R-76).
 
-# STATE AT 2026-12-10 15:00Z (10:00 AM ET) (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
+# STATE AT 2026-12-10 16:45Z (11:45 AM ET) (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
 
 - NOTHING BUT NOTES has changed on #738 since A180: head c664873d = b8ac3528's code + `wip/notes/session15/`. main is 54c5c962
   (CI #2214, installer-smoke #925: success). #738 at b8ac3528: CI #2215, installer-smoke #926: success. READ c664873d's CI FIRST.
@@ -24,6 +24,17 @@
      then the whole suite as the join's check (CI on the pushed head), the archive rebuilt after the last `src` edit.
   5. THEN stage F (R-48's order): LODESTAR 2.5.0's version bump, the installers, the README / USER-GUIDE lines R-52 (7) lists,
      the ADR (it says in words that ruling 16 is not in 2.5.0), the records, the 17 questions for the operator.
+- THE OPERATOR'S ANSWERS TODAY (R-77, R-78; verbatim in LEAD-RULINGS-A181.md): LODESTAR's pages get the print guard — YES;
+  the workbook's header / footer follow the session's marking — YES; the Spanish banner in its own POLARIS pull request after
+  2.5.0 — YES; Chrome's translate offer off — YES; draw the gaps where work stopped (split tasks) — "YES", WHEN not said.
+- R-80 (LAW 2): on a split task the head's shading runs across weeks the file records no work (the operator's own file; probe +
+  independent check in `session15/operator-probe/`; the END is right on 8 of 8). 2.5.0 does NOT ship that. The design, its maps
+  and its premise attacks are in `session15/splits/` (read DESIGN-v2.md if it exists, else DESIGN-OPTIONS.md + ATTACK-PA*.md).
+  R-81: the oracles and the reader's worked segments start once the attack is folded; painters / record / Compare wait for the
+  operator's answer on WHEN. Their file (Text4 = swimlane, Flag13 = include) is scratch-only: never committed.
+- UNANSWERED (ask in chat as numbered yes / no lines, never as a dialog): work stoppage in 2.5.0 or later; flagged summaries;
+  the data date starting at the file's status date; do they ever load an .xml.
+- PRODUCT findings waiting for their second verifier at 16:45Z: E-04-F1, E-07-F1, E-08-F1, E-08-F2 (R-79, R-82).
 - NOT ASKED YET: the 17 questions (`worklist.json` -> `record_questions`). Ask them in plain words, a few at a time.
 - UNVERIFIED and staying so on this machine: a real Firefox / Safari print; any number whose only oracle is MS Project on the
   operator's machine.

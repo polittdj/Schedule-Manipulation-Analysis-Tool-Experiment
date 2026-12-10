@@ -1,0 +1,302 @@
+{
+ "area": "E-07",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "oracle_note": "The BUILT archive lodestar/LODESTAR.pyz as its own process under python3.10 -I (--no-browser --no-shortcut, HOME and TMPDIR in scratch), driven by http.client / raw sockets; a real Chromium 158.0.8127.88 on a page of another origin served by the probe's own std-lib server; CPython audit events; /proc/net/tcp. No import of the product in any oracle. Head tests: test_lodestar_server.py + test_lodestar_page_hygiene.py + tests/ai/test_txlog_law1.py = 273 passed.",
+ "entries": [
+  {
+   "id": "LAW1-186",
+   "verdict": "HOLDS",
+   "oracle": "the Content-Security-Policy header read off the wire of the built archive",
+   "evidence": "python3 scratch/E-07/p8_misc.py -> CSP on the wire: \"default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; connect-src 'self'; img-src 'self' data:; form-action 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'\". ADR-0565:69 'the strict CSP does not forbid inline styles' is true; security.py:29 is the line."
+  },
+  {
+   "id": "LAW1-004",
+   "verdict": "HOLDS",
+   "oracle": "CPython audit hook (socket.*, subprocess.*, open-for-write, os.remove/rename/mkdir) on the archive through a doors session with the hostile feed (xlsx at K=4 and an MSPDI with the five marks + sentinel in Notes); the console files; HOME/TMPDIR walked after Quit; every >=400 answer searched for the tags",
+   "evidence": "python3 scratch/E-07/p4_census.py -> AUDIT EVENT COUNTS {'open-for-write': 3, 'os.remove': 1, 'socket.__new__': 48, 'socket.bind': 1, 'os.rename': 1}; socket.bind (..., ('127.0.0.1', 55229)); 0 socket.connect / getaddrinfo / subprocess.Popen; the writes are tempfile's own probe file in TMPDIR (removed at once, before any upload) and one std-lib .pyc; 'refusal bodies carrying a tag: []'; 'console tags: []'; 'left on disk under home_p4: [] / tmp_p4: []'. /proc: one LISTEN socket 127.0.0.1:P. NOT exercised here: a native .mpp through the door (the Java bridge and its folder are E-08's)."
+  },
+  {
+   "id": "LAW1-032",
+   "verdict": "HOLDS",
+   "oracle": "raw HTTP with no browser header against the built archive; response headers",
+   "evidence": "p1_matrix.py: the 'program(no metadata)' column is 200/303 on every page, the state and every export; no Set-Cookie, no key in any answer (p8_misc.py 'other:' line). p2_posts.py: a no-metadata POST sets the title, flips the marking, loads a file, quits. So R-L1 (1) is as ruled: no per-session key; any local program passing the Host gate is served. NOT checked here: the picker's list (restated LAW1-042; R-L1 (2) at CONTRACT.md:793-796 is its explicit ruling; LAW1-085's area). NO RECORD that the operator accepted R-L1 (1) (question O1 never asked)."
+  },
+  {
+   "id": "LAW1-051",
+   "verdict": "HOLDS",
+   "oracle": "Cache-Control of every answer off the wire; a real Chromium profile folder searched for the hostile tags after browsing",
+   "evidence": "p1_matrix.py: 676 GET/HEAD answers, 'Cache-Control anomalies: 0' (statics say no-cache and are byte-identical before/after a list is loaded: p8_misc.py; everything else no-store, refusals and std-lib error pages 400/414/431/501/505 included). K=1 with and without a window, K=3 with (p3_k2.py), K=4 without (p11_profile.py). Stage C's routes: /api/mapping /api/target /api/slack 200 and the four form routes 303, all no-store (p9_timing.py). p11_profile.py: 'profile files searched: 74 | files carrying a tag: NONE'; the HTTP disk cache holds LODESTAR's statics only. Mutants M5 M6 M7 M14 M15 killed by name."
+  },
+  {
+   "id": "LAW1-052",
+   "verdict": "FAILS",
+   "oracle": "the README that ships at the head, read whole, against CONTRACT.md:800-806 (R-L1 (4))",
+   "evidence": "lodestar/README.md:192 still says 'It serves its pages only to this computer's own browser (address 127.0.0.1)' — false (p1/p2: any local program reads, loads, changes, stops). The exposure is named nowhere in README; grep 'another program|another person' lodestar/README.md -> only :48 (PowerPoint). STAGE-C-PLAN 2.1 (4) puts it in stage F, but CONTRACT.md's 'What stage F owes at close-out' (items 1-6) does not list it. Finding E-07-F2."
+  },
+  {
+   "id": "LAW1-054",
+   "verdict": "UNVERIFIED",
+   "oracle": "none possible here: no Windows. Linux control: a second socket's bind on the served port",
+   "evidence": "p8b_bind.py (Linux): second bind on 127.0.0.1:P and 0.0.0.0:P refused 'Address already in use' plain, with SO_REUSEADDR, with SO_REUSEPORT, with both; a second LODESTAR asked for the same --port ran on another port and the first still answered 200. _bind_options('nt') is pinned (mutant M13 killed by test_lodestar_does_not_share_its_port_where_a_second_bind_would_succeed). Settles it: tests/lodestar/test_lodestar_py310.py::test_a_second_bind_on_a_running_lodestars_port_is_refused green on CI's windows-latest job at this head (not looked at), or the operator's test build starting LODESTAR twice. localhost -> ::1 also UNVERIFIED: this container has no IPv6 (/proc/net/tcp6 absent)."
+  },
+  {
+   "id": "LAW1-056",
+   "verdict": "HOLDS",
+   "oracle": "raw HTTP without fetch metadata on the built archive; POLARIS2's own app through its test client for the header",
+   "evidence": "p2_posts.py: 'no metadata (program) -> 200 title=T0'; marking flipped; 'quit -> 200 ... exit 0'. So the named limit stands as named for a program. Its wording '(an old browser, a program)' understates: see E-07-F1. POLARIS2 at this head still sends no Cache-Control on its pages: 'POLARIS2 GET / -> 200 Cache-Control=None', '/onepager -> 200 Cache-Control=None' (statics no-cache, /api/system no-store). NOT re-run: the released 2.4.0 archive; POLARIS2's pages in Chromium's disk cache."
+  },
+  {
+   "id": "LAW1-058",
+   "verdict": "HOLDS",
+   "oracle": "raw JSON bodies with a repeated key against the built archive; the title read back",
+   "evidence": "p2_posts.py: plain dup, escaped dup (titl\\u0065), nested dup, dup page -> each 400 {\"error\": \"a request field is repeated\"}, title unchanged; preview dup 400. Form door keeps the FIRST ('FORM dup -> 303 title now First'). Mutant M10 killed by test_a_studio_call_that_names_a_field_twice_is_refused[title|show|target|preview]. NOTE E-07-N1: the multipart upload door keeps the LAST of a repeated field."
+  },
+  {
+   "id": "LAW1-062",
+   "verdict": "HOLDS",
+   "oracle": "a real Chromium driving the built archive's own pages, every response's status recorded",
+   "evidence": "p5_browser.py: 'A. own requests: 77 GET: 77 refused(403): []' ; own Sec-Fetch-Site values same-origin 71, none 6; the page's own export download arrived. 'A page from the internet' literally: UNVERIFIED (no internet, by LAW 1); run instead against a page of another origin on this machine, cross-site (localhost:Q) and same-site (127.0.0.1:Q) — which found E-07-F1."
+  },
+  {
+   "id": "LAW1-065",
+   "verdict": "FAILS",
+   "oracle": "the request a real Chromium 158 puts on the wire for each kind of fetch from a foreign page (captured by the probe's raw socket), replayed to the built archive; and the same end to end in the browser, with a control",
+   "evidence": "p6_wire.py: 20 of 21 kinds carry Sec-Fetch-Site: cross-site and are refused 403 as ruled (img, script, css, iframe, object, embed, video, fetch cors/no-cors, EventSource, beacon, ping, prefetch, preload, import). The WebSocket handshake carries NONE ({\"Connection\": \"Upgrade\", \"Upgrade\": \"websocket\", \"Origin\": \"http://localhost:34641\", \"Sec-WebSocket-Version\": \"13\"}) -> '/api/state:200 TOOK-THE-SENTENCE BODY-HAS-NAMES', '/onepager:200 TOOK-THE-SENTENCE BODY-HAS-NAMES', '/export/pptx/onepager:200'. p7_ws.py end to end: img page -> refusal still shown: True; ws page -> False. README names no such limit. Finding E-07-F1."
+  },
+  {
+   "id": "LAW1-076",
+   "verdict": "HOLDS",
+   "oracle": "hand-stated table from CONTRACT/R-L1 (4): a foreign GET is answered only as navigate+document to /, /launch, /onepager, /onepager-compare; checked on 676 forged requests and on a real Chromium's own navigations",
+   "evidence": "p1_matrix.py: 'ORACLE MISMATCHES: 6', all six '//onepager' (the std-lib collapses the leading slashes: it IS /onepager; gate and route read one path) — none real. p5_browser.py: link click / location.assign / form GET / meta refresh from a foreign page -> /api/state, /export/pptx/onepager, /static/lodestar_studio.js 403; /onepager 200, cross-site and same-site. p6_wire.py: a link click and window.open send cross-site / navigate / document / ?1 exactly as the tests forge them (settles UNVER-068 for Chromium 158). Mutants M1 M2 M3 M4 killed by name. The one request this rule does not see is E-07-F1's."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-07-F1",
+   "class": "PRODUCT",
+   "law": "LAW 1 (R-L1 (4), plan L19 / SKC1-04)",
+   "title": "A page of another origin still gets a full answer from LODESTAR, and takes the one-shot sentence, through a WebSocket handshake: Chromium 158 sends no Sec-Fetch-* on it, and the GET gate reads no Origin",
+   "repro": "cd $B/wt/E-07 && PYTHONPATH=$B/wt/E-07/src:$B/wt/E-07/tests python -u $B/scratch/E-07/p7_ws.py   (end to end, built archive under python3.10 -I, real Chromium);  ... p6_wire.py  (the wire capture and the replay)",
+   "printed": "foreign page http://localhost:Q/img.html script saw: 'fetch opaque' | the analyst's next read shows the refusal: True  //  foreign page http://localhost:Q/ws.html script saw: 'error after 5 ms; readyState 3' | the analyst's next read shows the refusal: False  //  GET /k-websocket {\"Connection\": \"Upgrade\", \"Upgrade\": \"websocket\", \"Origin\": \"http://localhost:34641\", \"Sec-WebSocket-Version\": \"13\"} replayed -> ['/api/state:200 TOOK-THE-SENTENCE BODY-HAS-NAMES', '/onepager:200 TOOK-THE-SENTENCE BODY-HAS-NAMES', '/export/pptx/onepager:200']",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py (_may_get :558-571; module docstring :54-61)",
+    "tests/lodestar/test_lodestar_server.py (_FOREIGN_GETS :960; test_a_get_with_no_fetch_metadata_is_answered_as_before :1097)"
+   ],
+   "not_established": "The foreign page READ nothing: its script saw only an error event. It can time it: median 41.7 ms at 400 rows against 14.9 at 3 rows and 11.0 with nothing listening (p9_timing.py, 15 samples each, shared cores) — a size signal, not content. Not run: Edge, Firefox, Safari; the race a foreign page must win to take a sentence between a no-script form's POST and its redirect. The other reading: this is inside the named limit 'a request with no fetch metadata is answered as before' — then the limit's words '(an old browser, a program)' and the test's 'the gate cannot tell it from the analyst's own tools' are the false part: the handshake carries a foreign Origin, which the POST gate already refuses."
+  },
+  {
+   "id": "E-07-T1",
+   "class": "TEETH",
+   "law": "LAW 1",
+   "title": "Nothing pins the address LODESTAR listens on: a server bound to 0.0.0.0 passes every test run against it, and serves the state with its task names to this machine's network address",
+   "repro": "bash $B/scratch/E-07/m11_deep.sh  (copy scratch/E-07/m1: server.py ('127.0.0.1', port) -> ('0.0.0.0', port), archive REBUILT there, ten test files) ; python3 $B/scratch/E-07/p10_m11.py",
+   "printed": "mutants_run2.txt: 'M11 the server binds every interface (0.0.0.0) -> SURVIVED | 273 passed'; m11_tests.txt: '2 failed, 385 passed' (the two reds are the copy's missing .githooks/pre-commit, FileNotFoundError); p10.txt: 'M11 mutant archive LISTEN row [00000000:A8B5] | GET /api/state through this machine's NON-loopback address, Host forged -> 200, 31389 bytes, task names in it: True' against 'HEAD archive LISTEN row [0100007F:D071] ... refused (Connection refused)'",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py:413",
+    "tests/lodestar/test_lodestar_server.py",
+    "tests/lodestar/test_lodestar_pyz.py",
+    "tests/lodestar/test_lodestar_py310.py",
+    "tests/ai/test_txlog_law1.py:411 (a comment says 'bound to 127.0.0.1'; the census names the call site, never the address)"
+   ],
+   "not_established": "Run against 10 test files (server, page_hygiene, txlog, pyz, py310, launch, studio_api, restore_api, shortcut, guards/test_egress), not the whole suite; grep of tests/ finds no read of server_address / getsockname / /proc/net for LODESTAR."
+  },
+  {
+   "id": "E-07-T2",
+   "class": "TEETH",
+   "law": "LAW 1 (marking)",
+   "title": "Quit's stopped page framed Unclassified whatever the session's marking survives: the server-side test checks only the flip to Unclassified, never that a CUI session's last page says CUI",
+   "repro": "cd $B/scratch/E-07/m1 && python3 $B/scratch/E-07/mutants.py M21",
+   "printed": "M21 the stopped page is framed Unclassified whatever the session's marking -> SURVIVED | 273 passed in 38.76s  //  scratch/E-07/p12.txt: 'HEAD archive: default (CUI) session, Quit -> 200 [(cui top, Controlled Unclassified Information • CUI), (cui bottom, ...)]' ; 'M21 mutant archive (rebuilt in the copy): default (CUI) session, Quit -> 200 [(unclassified top, Unclassified • no CUI controls asserted), (unclassified bottom, ...)]'",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py:985",
+    "tests/lodestar/test_lodestar_server.py::test_quits_stopped_page_carries_the_marking_the_session_was_set_to (:1883)"
+   ],
+   "not_established": "tests/lodestar/test_lodestar_frame_browser.py pins stopped_page()'s own default (CUI) at the function, not the server's hand-off; not run against M21 (a browser file)."
+  },
+  {
+   "id": "E-07-F2",
+   "class": "TEXT",
+   "law": "LAW 1 (R-L1 (4))",
+   "title": "The README that ships still says LODESTAR 'serves its pages only to this computer's own browser' and names the exposure nowhere; stage F's owed list in CONTRACT.md does not carry the correction",
+   "repro": "grep -n 'own browser' lodestar/README.md ; sed -n 1021,1070p docs/STATE/lodestar-2.4-build/CONTRACT.md",
+   "printed": "lodestar/README.md:192:LODESTAR runs entirely on your own computer. It serves its pages only to this computer's own browser",
+   "files": [
+    "lodestar/README.md:190-195",
+    "docs/STATE/lodestar-2.4-build/CONTRACT.md:800-806 and 'What stage F owes at close-out'"
+   ],
+   "not_established": "Whether the lead already holds it on a stage F list outside CONTRACT.md."
+  },
+  {
+   "id": "E-07-F3",
+   "class": "TEXT",
+   "law": "LAW 1",
+   "title": "server.py's docstring and a test's docstring say the no-fetch-metadata limit is 'an old browser, a program' that 'the gate cannot tell from the analyst's own tools': a current Chromium's WebSocket handshake is such a request and names its foreign Origin",
+   "repro": "sed -n 54,61p src/schedule_forensics/lodestar/server.py ; sed -n 1097,1102p tests/lodestar/test_lodestar_server.py ; p6_wire.py",
+   "printed": "'Two limits, named: a request with NO fetch metadata (an old browser, a program) is answered as before' ; 'the gate cannot tell it from the analyst's own tools'",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py:54-61,558-564",
+    "tests/lodestar/test_lodestar_server.py:1097-1102"
+   ]
+  },
+  {
+   "id": "E-07-N1",
+   "class": "NOTE",
+   "law": "LAW 1 (row 35's rule)",
+   "title": "The multipart upload door keeps the LAST of a repeated field (slot=prior then slot=current loads CURRENT) where the form door keeps the first and the JSON door refuses; only a client with no fetch metadata can send it",
+   "repro": "python3 $B/scratch/E-07/p2_posts.py",
+   "printed": "MULTIPART dup slot (prior first, current last) -> 303 loaded: {\"timeline\": true, \"prior\": false, \"current\": true, \"risks\": false}",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py:617-626"
+   ]
+  },
+  {
+   "id": "E-07-N2",
+   "class": "NOTE",
+   "law": "LAW 1",
+   "title": "POLARIS2's pages still carry no Cache-Control at this head (C-M2's finding 'for the operator, not fixed here'); no stage F item reports it to the operator",
+   "repro": "TestClient(create_app()) GET / and /onepager (command in notes/E-07-v1.md)",
+   "printed": "POLARIS2 GET / -> 200 Cache-Control=None ; POLARIS2 GET /onepager -> 200 Cache-Control=None",
+   "files": [
+    "src/schedule_forensics/web/app.py:1582-1650"
+   ]
+  },
+  {
+   "id": "E-07-N3",
+   "class": "NOTE",
+   "law": "LAW 1",
+   "title": "Two equivalent or unreachable leniencies, measured: a POST with no Sec-Fetch-Site and Origin https://127.0.0.1:P passes (the scheme is not compared; no other server can hold that port); of two Sec-Fetch-Site headers the first is read (no browser sends two)",
+   "repro": "p2_posts.py ; p8_misc.py",
+   "printed": "no SFS, Origin https own -> 200 title='T5' ; two SFS (same-origin first) -> HTTP/1.0 200 OK",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py:1049-1055,565"
+   ]
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 _may_get answers every foreign GET",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[cross-site-image], test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[same-site-image], test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[cross-site-fetch]",
+   "summary": "13 failed, 260 passed in 38.25s"
+  },
+  {
+   "what": "M2 foreign navigation may target any path (not only a page)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[cross-site-navigate-api-state], test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[same-site-navigate-api-state], test_a_navigation_from_another_origin_to_anything_but_a_page_is_refused[api-state]",
+   "summary": "8 failed, 265 passed in 36.71s"
+  },
+  {
+   "what": "M3 same-site is not foreign (GET)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[same-site-image], test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[same-site-iframe], test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[same-site-navigate-api-state]",
+   "summary": "10 failed, 263 passed in 36.24s"
+  },
+  {
+   "what": "M4 a foreign frame navigation to a page is answered (dest not checked)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_a_get_from_another_origin_neither_reads_nor_takes_the_one_shot_sentence[same-site-iframe]",
+   "summary": "1 failed, 272 passed in 36.37s"
+  },
+  {
+   "what": "M5 no-store dropped from both places",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_every_export_a_loaded_page_offers_is_served[/onepager], test_every_export_a_loaded_page_offers_is_served[/onepager-compare], test_every_response_carries_the_security_headers",
+   "summary": "26 failed, 247 passed in 38.04s"
+  },
+  {
+   "what": "M6 exports and downloads say Cache-Control: private (not no-store)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_every_export_a_loaded_page_offers_is_served[/onepager], test_every_export_a_loaded_page_offers_is_served[/onepager-compare]",
+   "summary": "2 failed, 271 passed in 38.68s"
+  },
+  {
+   "what": "M7 /api/state says Cache-Control: no-cache",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_every_response_carries_the_security_headers",
+   "summary": "1 failed, 272 passed in 44.38s"
+  },
+  {
+   "what": "M8 Host gate ignores the port (any loopback port's name)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_host_must_be_exactly_this_server[127.0.0.1-400], test_host_must_be_exactly_this_server[127.0.0.1:1-400], test_mutation_host_check_goes_red_when_the_allowlist_admits_a_foreign_name",
+   "summary": "3 failed, 270 passed in 42.77s"
+  },
+  {
+   "what": "M9 POST: any Origin passes without Sec-Fetch-Site from a loopback port (exact-origin rule off)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_a_post_from_another_loopback_port_is_refused_without_fetch_metadata",
+   "summary": "1 failed, 272 passed in 41.94s"
+  },
+  {
+   "what": "M10 JSON door keeps the last of a repeated field",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_a_studio_call_that_names_a_field_twice_is_refused[title], test_a_studio_call_that_names_a_field_twice_is_refused[show], test_a_studio_call_that_names_a_field_twice_is_refused[target]",
+   "summary": "4 failed, 269 passed in 40.00s"
+  },
+  {
+   "what": "M11 the server binds every interface (0.0.0.0)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "SURVIVED",
+   "summary": "273 passed in 37.85s"
+  },
+  {
+   "what": "M12 an unexpected error's page carries the exception text",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_an_unexpected_error_is_a_generic_500, test_an_error_while_a_schedule_is_read_is_the_500_page_and_frees_the_gate",
+   "summary": "2 failed, 271 passed in 40.23s"
+  },
+  {
+   "what": "M13 Windows bind sets SO_REUSEADDR again",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_lodestar_does_not_share_its_port_where_a_second_bind_would_succeed",
+   "summary": "1 failed, 272 passed in 41.00s"
+  },
+  {
+   "what": "M14 a studio page (HTML) says Cache-Control: no-cache",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_every_response_carries_the_security_headers, test_a_studio_call_that_names_a_field_twice_is_refused[title], test_a_studio_call_that_names_a_field_twice_is_refused[show]",
+   "summary": "12 failed, 261 passed in 40.83s"
+  },
+  {
+   "what": "M15 the xlsx exports say Cache-Control: no-cache",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_every_export_a_loaded_page_offers_is_served[/onepager], test_every_export_a_loaded_page_offers_is_served[/onepager-compare]",
+   "summary": "2 failed, 271 passed in 39.66s"
+  },
+  {
+   "what": "M17 POST: a cross-site Sec-Fetch-Site passes (SEC-2 gate off)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_every_response_carries_the_security_headers, test_cross_site_posts_are_refused_and_never_reach_the_route[form], test_cross_site_posts_are_refused_and_never_reach_the_route[api]",
+   "summary": "7 failed, 266 passed in 49.34s"
+  },
+  {
+   "what": "M20 the 413/429 refusal page is framed Unclassified whatever the session's marking",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_an_upload_past_the_body_cap_answers_its_page_in_the_frame[timeline], test_an_upload_past_the_body_cap_answers_its_page_in_the_frame[compare], test_an_upload_past_the_body_cap_answers_its_page_in_the_frame[risks]",
+   "summary": "6 failed, 267 passed in 38.48s"
+  },
+  {
+   "what": "M21 the stopped page is framed Unclassified whatever the session's marking",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "SURVIVED",
+   "summary": "273 passed in 38.76s"
+  },
+  {
+   "what": "M22 the chunked-body refusal is dropped",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_every_response_carries_the_security_headers, test_a_transfer_encoding_is_refused_not_dechunked, test_a_refused_body_is_never_parsed_as_a_second_request[te-400]",
+   "summary": "5 failed, 268 passed in 41.66s"
+  }
+ ],
+ "mutants_note": "19 mutants in the copy scratch/E-07/m1 (git archive of HEAD + the two .mpp the tests read; its unmutated baseline: 273 passed). A first run is INVALID and kept as mutants_run1_invalid.*: the copy lacked those .mpp (34 baseline reds) and --maxfail hid later tests. M4/M5/M7 etc. each killed by a named test; survivors M11 and M21.",
+ "unverified": [
+  "Windows: the second bind with SO_EXCLUSIVEADDRUSE (LAW1-054; UNVER-012/035/044/059) — settled by CI's windows-latest run of test_a_second_bind_on_a_running_lodestars_port_is_refused or the operator's test build",
+  "localhost -> ::1 (UNVER-035/047): this container has no IPv6",
+  "Edge, Firefox, Safari: every browser claim here is Chromium 158 headless shell (UNVER-034/045/064/072 untouched; UNVER-068 settled for Chromium only)",
+  "'a page from the internet' (LAW1-062) literally: only a foreign origin on this machine",
+  "the released 2.4.0 archive against a no-header client (LAW1-056's 'too'); POLARIS2 pages in Chromium's disk cache (only the missing header was measured)",
+  "that the operator accepted R-L1 (1), no per-session key: no record (O1 not asked)",
+  "a native .mpp through the doors (the Java bridge): E-08's; the picker's list (LAW1-042 restated): LAW1-085's area",
+  "M11 against the whole suite (10 files run); E-07-F1's race in the no-script flow"
+ ]
+}

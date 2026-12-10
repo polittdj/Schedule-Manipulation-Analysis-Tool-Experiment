@@ -112,3 +112,31 @@ Asked in plain words (the lead's message of ~15:02Z); the questions are Q11, Q8,
   to the operator before it says 2.5.0; (iv) "1 swimlanes" in the studio headline (`web/onepager.py` ~:776) — backlog, TEXT;
   (v) the operator's installed build is the 2.5 development archive of 2026-12-05 (ab48e3e reproduces their deck's 19 members
   byte for byte; origin/main's archive cannot read a .mpp at all).
+
+## R-81 (16:45Z) — the operator did not answer the four questions of 16:30Z; what the build does meanwhile
+- The four (work stoppage: when; flagged summaries; the data date's default; do they ever load an .xml) went out as a tap dialog;
+  the operator dismissed it with a message about something else ("NO....keep autocompact for all models at 1M", then typed
+  `/autocompact keep all` and "continue"). NONE of the four is answered. They are not asked again as a dialog; they stand in
+  chat as numbered yes / no lines, each with the default below.
+- THE COMMON PATH STARTS WITHOUT THE ANSWER: every way out of R-80 (draw the gaps on one slide, on both, or leave a stopped task
+  unshaded) needs the same two things first — the ORACLES (MPXJ's segments and MS Project's screen, from a committed file) and
+  LODESTAR's own READER learning a task's worked segments. These are the fix of a LAW 2 defect (R-80), not the new feature, so
+  R-78's "nothing is BUILT until they say" does not hold them back. They start only after the design's premise attack has
+  been folded (QC-3) and the lead has ruled on what fell. Painters, the record and Compare wait for the operator's answer.
+- DEFAULTS while unanswered (each is "no change"): flagged summaries stay drawn as today; the data date keeps starting at the
+  computer's date; an .xml with no gap information draws as today.
+
+## R-82 (16:45Z) — second batch of first verifiers (E-05 … E-08, E-10): what the lead holds until the second verifiers return
+- E-07-F1 (LAW 1, PRODUCT): a page of another origin gets a 200 for the state, a page and an export, and TAKES the one-shot
+  sentence, through a WebSocket handshake (no `Sec-Fetch-*` there; `_may_get` reads no Origin). It reads nothing; it changes
+  state and can time the answer. E-07-T1 (TEETH on a LAW 1 guard): nothing pins the listening address — bound to 0.0.0.0, 385
+  tests pass. ADR-0564: a survivor of a LAW 1 guard reopens the stage like a PRODUCT finding -> both go to the fix round.
+- E-08-F1 (LAW 1, PRODUCT): the first run executes a `gio` planted in the working folder when PATH holds `.` or an empty entry
+  (`lodestar/shortcut.py` bare `shutil.which`; also `py`, `powershell`). Known since session 6 (D-S1); #753 (ADR-0561, open,
+  POLARIS frozen) holds the product-side rule. E-08-F2 (LAW 2): an MS Project XML that declares ISO-8859-1 / windows-1252 is
+  read as UTF-8 (garbled names on the slide, no word); the product does the same and #748 (ADR-0558, open) is its fix.
+  RULED for both: the fix lands in LODESTAR's own modules inside #738 (the archive ships them); #748 / #753 stay untouched and
+  are named in the ADR as the product's twins. Planned after the second verifiers return.
+- E-06-F1 (TEETH on a LAW 1 escape: LODESTAR's file card, `_e(doc.source)` removed, 256 tests pass) -> fix round, not backlog.
+- E-05 (what a sink may carry): 31 of 32 HOLD, 14 mutants all red — clean. E-10 (shading): 7 of 8 HOLD, 3 TEETH, 1 TEXT; its N1
+  repeats R-80 from a third independent reading.

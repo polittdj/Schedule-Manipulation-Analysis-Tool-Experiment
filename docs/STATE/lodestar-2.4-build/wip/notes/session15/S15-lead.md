@@ -113,3 +113,15 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 - In `session15/operator-probe/`: PROBE.md, CHECK.md, splitprobe.txt, the head's slide and the operator's slide as PNG. NOT there
   and never to be: the operator's .mpp and its converted XML (scratch only).
 - Three questions go to the operator (work stoppage now or later; flagged summaries; the data date's default).
+
+## 16:45Z — nine areas back; the split-bars design and its premise attack; R-81, R-82
+- First verifiers back: E-01 … E-08, E-10 (9 of 21). PRODUCT so far: E-04-F1 (print on short paper: unmarked sheets), E-07-F1
+  (foreign origin through a WebSocket handshake), E-08-F1 (planted `gio`), E-08-F2 (declared encoding ignored) — each waits for
+  its second verifier — plus R-80 (the shading crosses no-work periods), found on the operator's file, confirmed three times.
+- `splits/`: the four maps, DESIGN-OPTIONS.md (A: both slides, 3-5 days; B: the Timeline, 2-4 days; C: no gaps, a stopped task
+  unshaded, 0.5-1.5 days — the designer's estimates, not measured), the three premise attacks (PA1 data, PA2 reader, PA3 layout
+  and record; the fold to DESIGN-v2 is running).
+- The operator typed `/autocompact 1m` again and `/autocompact keep all` ("Kept 1M · models on auto set to 1M"). The repo's
+  `.claude/settings.json` already sets Opus 5.5 and Sonnet 5.5 to 1,000,000 and idle compaction off; it has NO Fable 5.2 entry
+  (why this session began at 400k). Whether a repo entry would beat the "experiment" source is UNVERIFIED.
+- The meter at 16:40Z: 418,736 of 920,000 (45.5 %).
