@@ -469,3 +469,7 @@ real-file witness that C' now leaves unshaded (6997 and 4136; the 23 treated Uni
   owns EXACTLY those sentences and the one pinned test, BY NAME; words (the operator's to change at close-out): the Excel
   workbook's printed header and footer follow the session's marking. In `web/lodestar_studio.py` it touches the tour's
   sentence ONLY (the C' unit holds a notice function elsewhere in that file: the lead merges the two at carry-in).
+- CARRY-IN ORDER (the verifier's N1, a LAW 1 dependency BETWEEN lanes): on the ground of E-14-F1 / E-14-F2 (a CUI list left in an
+  Unclassified session by the restore bugs) the workbook's header said CUI before lane X — the over-marking MASKED the bug —
+  and says "Unclassified" after it (measured both). So LANE X IS NEVER CARRIED IN BEFORE LANE S: together, or S first.
+  The same holds for a test build: one that holds lane X must hold lane S.

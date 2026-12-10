@@ -23,6 +23,7 @@
      Compare labels) and DD (the data date) after C', the TEETH / TEXT backlog ONCE, last. EVERY LANE'S WORK IS UNCOMMITTED IN
      A181's CONTAINER until the lead carries it in: what `git log` on #738 does not show was NOT carried — rebuild that lane
      from its brief (a lane's patch is saved under `session15/wip/` if A181 handed over mid-lane).
+     CARRY-IN ORDER IS A LAW 1 MATTER: lane X is never carried in before lane S (R-97's last bullet).
      PATCHES ARE THERE: `session15/wip/SPL.patch`, `LS.patch`, `LX.patch` (how to apply them, and which head each was cut
      from, is in S15-lead.md's last entries). Rulings R-90 … R-95 changed the lanes' briefs after four builder stops: the
      rulings file wins over every brief and every design.
