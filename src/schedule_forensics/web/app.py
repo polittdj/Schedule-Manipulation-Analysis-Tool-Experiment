@@ -358,6 +358,9 @@ from schedule_forensics.web.chrome import (
     _OP_TEXT as _OP_TEXT,
 )
 from schedule_forensics.web.chrome import (
+    _PRINT_GUARD_NOTICE as _PRINT_GUARD_NOTICE,
+)
+from schedule_forensics.web.chrome import (
     _SPINE as _SPINE,
 )
 from schedule_forensics.web.chrome import (
@@ -437,6 +440,9 @@ from schedule_forensics.web.chrome import (
 )
 from schedule_forensics.web.chrome import (
     _page_explainer as _page_explainer,
+)
+from schedule_forensics.web.chrome import (
+    _print_guard_html as _print_guard_html,
 )
 from schedule_forensics.web.chrome import (
     _render_nav as _render_nav,

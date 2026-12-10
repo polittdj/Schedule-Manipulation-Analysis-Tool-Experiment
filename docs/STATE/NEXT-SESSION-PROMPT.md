@@ -35,6 +35,32 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
+## A pull request beside the campaign (2026-12-09, ADR-0566 — LAW 1, R-69: a browser that cannot mark every sheet prints ONE sheet that says so; v1.0.318)
+
+`claude/polaris-print-guard-non-chromium` from `main` @ `59ca3053`. **Why:** ADR-0565's margin-box marking is
+Chromium-only; Firefox / Safari printed sheets 2..n-1 unmarked, and `launcher.py` opens the OS default browser.
+**What:** `static/printguard.js` (first in both heads) sets `html.sf-print-marks` only for a `Chromium` brand >= 131 in
+`navigator.userAgentData.brands`; otherwise `base.css` prints ONE sheet — the two bars and the notice
+(`chrome._print_guard_html`, the session's language, `data-no-i18n`). Fail closed: Chromium with scripting OFF prints
+the notice. **Amended R-70:** the guard FORCES the two bars and the notice (`display:block!important`, an unlayered
+rule with an id in `:not()` plus the same in `@layer sf-print-guard`) — #738's deck rule
+`body.op-paged>:not(.op-print-pages){display:none!important}` had printed the notice alone, unmarked, on a trial
+merge. **Amended R-71:** the guard's HIDE rule is held the same two ways (an unlayered copy with the id, 1,3,2, and
+the hide rule inside `@layer sf-print-guard`), so a page print rule FORCING a body child displayed above the old hide
+rule (0,3,2, measured) cannot print the page — it had printed `/help` as 21 sheets; none ships.
+`tests/web/test_print_guard_non_chromium_browser.py` (113) simulates the other browser by deleting `userAgentData` in
+an init script, and adds page print rules — four hiding shapes, four force-show shapes — to `/help`, `/launch`,
+`/onepager`. **Outside the class, disclosed, not fixed:** `visibility`, `opacity`, an inline `style="…!important"`, an
+`!important` rule in an earlier-declared page cascade layer; in a browser without `@layer`, a two-id force-show beats
+the id copy. **Do NOT re-open:** a print in Firefox / Safari / Edge / Chrome was never run, nor `@layer` there
+(UNVERIFIED, stated). **Amended R-72 (tests and docs only):** the unlayered force rule's id is measured by a 0,5,1 class-only hide shape
+(`classes-out-rank-the-force`) and an id-removed twin; `/onepager` in the class tests no longer depends on test order
+(the session's date window is cleared by `POST /onepager/window`, `action=clear`, and the slide asserted). **Backlog:** a
+locator helper failing inside a route handler surfaces as a `Page.goto` timeout (HANDOFF, "Deliberately NOT done").
+**Traps paid:** a playwright route handler with a defaulted second parameter is CALLED with
+`(route, request)`; the sysmon HUD makes two prints of one page differ (freeze `/api/system`); `/` has an animated
+shape that differs between two prints of the SAME tree.
+
 ## A pull request beside the campaign (2026-12-08, ADR-0565 — LAW 1, R-56: every printed sheet carries the marking; v1.0.317)
 
 `claude/cui-marking-every-printed-sheet-1796752103` from `main` @ `c04193ae`. **Why:** the CUI bars are in the page's
@@ -841,5 +867,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
-`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0565. Version
-1.0.317. Schema 2.17.0.
+`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0566. Version
+1.0.318. Schema 2.17.0.

@@ -21369,3 +21369,160 @@ commit, not a rebase. The resolution:
   bottom margin 0; the reader's `gs` ignored / `Q` not restoring alpha / `q` saving 1.0 / a form not inheriting / the last run's
   alpha instead of the lowest — each red on the hand-built test; no compositing — red on the alpha twin. The wheel and the
   installers are unchanged (tests and text only: no `src/`).
+
+## 2026-12-09 — A browser that cannot mark every printed sheet prints ONE sheet that says so (ADR-0566, ruling R-69) · v1.0.318
+
+- **Branch** `claude/polaris-print-guard-non-chromium` from `main` @ `59ca3053` (#756, v1.0.317), built in its own
+  worktree by the lead's workflow (sub-agent FF-b); the lead commits. v1.0.318 (#748 / #751 / #753 claim 1.0.314-316).
+- **Why (R-69, the operator's "1. Y"):** ADR-0565's every-sheet marking is drawn in `@page` margin boxes, Chromium-only;
+  a browser without them printed sheets 2..n-1 unmarked, and `launcher.py` opens the OS default browser.
+- **QC-3 (unchanged tree):** `userAgentData.brands` lists `Chromium 158` in the headless shell, full headless and headed
+  (Xvfb), on `http://127.0.0.1` (secure context); an init script deleting it removes it; the guard CSS forced on prints
+  ONE sheet on `/help`, no-slide `/onepager`, `/analysis/TP5`, `/`, `/launch` (console, jarvis; Letter, A4). FELL on the
+  built tree: the notice inheriting the boot screen's grey ink (2.6:1) — it now has its own black on white; two prints
+  of one page are not identical (the sysmon HUD) — `/api/system` frozen for the comparison.
+- **The change:** `src/schedule_forensics/web/static/printguard.js` (new; first script in `chrome._LAYOUT`'s head and
+  `launch.py`'s); a `base.css` block after ADR-0565's; `chrome._PRINT_GUARD_NOTICE` / `_print_guard_html` (re-exported
+  by `web.app`) before the bottom bar of every POLARIS page; an i18n term (es / fr / de / pt);
+  `tests/web/test_axis_titles.py` EXEMPT gains `printguard.js`. New `tests/web/test_print_guard_non_chromium_browser.py`.
+- **GREEN:** the module 40 passed (default fonts, 61.1 s) and 40 passed (CI's font set, 54.8 s); ADR-0565's module whole
+  30 passed under each (82.5 s / 75.6 s).
+- **RED on `59ca3053`** (`git archive`, the module copied in): 36 failed, 4 passed, by name — `prints 21 sheets, not
+  one` + `no notice on any sheet`, the One-Pager 6 / 5 sheets, the boot screen's content, Edge / Chrome lists not
+  lifted, the strip finding 0 rules; the 4 passes are the cases the old tree shares (three keep-the-guard brand lists,
+  the lifts-everywhere twin). Twins in the suite, red by name: the guard never set (script; CSS), set in Chromium too,
+  the notice without the marking, `@media all` (screen). Scratch `printguard.js` mutants (no floor, floor 132, any
+  brand, `/Chrom/`): each red on its brand case.
+- **Independent oracle (scratch):** the same session served by `59ca3053` and by this tree, Chromium as served, six
+  pages x console / jarvis x Letter / A4: 20 of 24 papers identical; the other 4 (`/` sheet 1: one animated shape ~3 pt)
+  differ the same way between two `59ca3053` servers.
+- **Selections:** 22 files (air-gap, strict-CSP scripts, security headers, inline handlers, HUD, app, i18n, boot screen,
+  launch sequence / invalidation, theme, axis titles, DD ledger, monolith contract, title escaping, accessibility,
+  catch conflations, r10 resources / performance, observed banner, state docs, standing rules): all green but
+  `test_r10_performance_contract.py::test_panelkit_click_drives_a_performance_tile[jarvis]` (`[20, 19]`), which fails
+  identically on `59ca3053` — pre-existing. `tests/installer/` 75 passed.
+- **Wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.318-py3-none-any.whl` (2,187,553 bytes,
+  sha256 `4ce32b541c7630e6…`); the nine installers with `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`.
+  `build_lodestar.py --check` current (1,275,244 bytes). Gate: see the final bullet below.
+- **Gate on the final tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · `mypy src/` 0 (190 files) ·
+  `bandit -q -r src` exit 0 · `node --check printguard.js` 0 · state docs, standing rules, the audit doc / tst pins, i18n,
+  axis titles, monolith contract, browser resolver, pre-commit blocklist, the LODESTAR pyz pin: 375 passed, 3 skipped,
+  25 xfailed · browser: boot screen, print/noprint, chartframe load order, render-throw, launch invalidation: 39 passed.
+  The full suite is CI's.
+- **R-70 (amended 2026-12-09, unreleased: still v1.0.318).** A verifier (Pj-guard-v) printed #738's One-Pager deck on a
+  TRIAL merge of #738 + this PR in the simulated browser: ONE sheet holding the notice ALONE — #738's
+  `body.op-paged>:not(.op-print-pages){display:none!important}` (0,2,1) hid both bars, which the guard only exempted
+  from its own hide rule. The lead ruled: fix the CLASS at the source. Built by a fixer sub-agent in `wt757fix`; the
+  lead commits.
+- **R-70 QC-3 / red (`d54ec39e`, scratch worktree, the new module copied in):** a page print stylesheet (adopted) of
+  three shapes — `body>*` (0,0,1), `body.X>:not(.Y)` (0,2,1), a two-id selector (2,3,1) — on `/help`, `/launch`,
+  `/onepager` x Letter, A4: 18 failed of 18, by name `no marking bar at the top / bottom of the sheet` (the two-id
+  shape also `no notice on the sheet`).
+- **R-70 fix (`base.css`, inside ADR-0566's `@media print` block):** the two bars and the notice forced
+  `display:block!important` by an unlayered rule with an id in `:not()` (1,2,2) and by the same selectors in
+  `@layer sf-print-guard`. Measured in Chromium 158: the layer alone holds against all three shapes; the unlayered rule
+  alone (a browser that drops `@layer`) against the two class-only shapes — **corrected by R-72:** those two shapes sit
+  below the id-less rule (0,2,2), so that check could not test the id; the 0,5,1 shape does (below).
+  `@layer` in Firefox / Safari: UNVERIFIED.
+- **R-70 tests:** the module 40 -> 66 (class test 18, unlayered-alone 2, layer-alone 3, twins 3: both force rules removed
+  -> the bar faults by name; the layer removed -> the bar faults and `no notice on the sheet`). The existing twin "the
+  notice without the marking" now removes the force rules too: the old mutant on the fixed `base.css` printed a clean
+  sheet (`[]`, measured). Green: 66 passed (83.9 s, default fonts).
+- **R-70 on #738 (trial merge `f965d5e8`, read-only; the fixed `base.css` served into the page):** the deck K = 1, 2, 3
+  in the simulated browser — the bars computed `block`, ONE sheet, `_guard_faults` `[]`; Chromium as served 1 / 2 / 3
+  sheets, `_paper_differences` empty against the unfixed print.
+- **R-70, not fixed (latent, to the lead; CLOSED by R-71 below, and the hide rule is 0,3,2, measured there):** a page
+  print rule FORCING a body child displayed above (0,2,2) beats the guard's hide rule — `:root:not(#sf-a) body>main{display:block!important}` printed `/help` as 21 sheets
+  (`body>main{display:block!important}` did not). No shipped stylesheet of a POLARIS page has one (`main`; #738's
+  `app.css`).
+- **R-70 gate on the final tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · `mypy src/` 0 (190
+  files) · `bandit -q -r src` exit 0 · `node --check` on all 70 `static/*.js` 0 · the module 66 passed (85.2 s) ·
+  ADR-0565's module, standing rules, intake manifest, axis titles, i18n, monolith contract, the LODESTAR pyz pin: 224
+  passed, 3 skipped · state docs / standing rules / intake manifest after the last doc edit: 24 passed ·
+  `build_lodestar.py --check` current (1,275,244 bytes) · every other test file that reads `base.css` (27 files): 556
+  passed, 9 xfailed, 1 failed — `test_panelkit_click_drives_a_performance_tile[jarvis]` (`[20, 19]`), the pre-existing
+  failure above.
+- **R-70 wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.318-py3-none-any.whl` (2,187,876
+  bytes, sha256 `8d6b9f4c29d5b412…`; its `base.css` byte-identical to the tree's); the nine installers with
+  `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`; `tests/installer/` 75 passed. The lockstep pin has teeth:
+  the fixed `base.css` on `d54ec39e`'s installers fails `test_embedded_wheel_is_in_lockstep_with_the_source_tree`.
+- **R-71 (the lead's ruling, 2026-12-09, unreleased: still v1.0.318).** (a) The R-70 fixer's re-aim of the twin
+  helper `_bars_hidden_too` accepted. (b) The converse closed in this PR by R-70's mechanism: the guard's HIDE rule gets
+  an id-boosted unlayered copy and a copy inside `@layer sf-print-guard`. Outside the class, disclosed, not fixed:
+  `visibility`, `opacity`, an inline `style="…!important"`, an `!important` rule in an earlier-declared page cascade
+  layer (no `@layer` in `src/` but the guard's). Built by a second fixer sub-agent in `wt757fix`; the lead commits.
+- **R-71 red (the R-70 tree, before any R-71 `src/` edit):** a force-show print stylesheet (adopted, after every page
+  stylesheet), simulated browser, four shapes x `/help`, `/launch`, `/onepager` x Letter, A4 — 12 failed, 12 passed.
+  Red by name: `:root:not(.sf-a):not(.sf-b):not(.sf-c) body>:not(.sf-print-guard):not(.cui-banner)` (0,6,1, no id) and
+  `:root:not(#sf-a):not(#sf-b) body>main` / `…body>details` (2,1,2): `/help` `prints 21 sheets, not one`, `/onepager`
+  `prints 2 sheets, not one`, `/launch` `the sheet holds more than the notice` (+ illegible-ink faults). Green already:
+  `body>main,body>details` (0,0,2), `body>:not(.sf-print-guard):not(.cui-banner)` (0,2,1). Every rule first shown to
+  change a computed `display` under print media (guard lifted one synchronous step, over a non-important control
+  sheet); the first version of that check measured 0 for every shape (`adoptedStyleSheets` is a live array) and
+  FAILED — it never passed unapplied.
+- **R-71 measured:** the hide rule is **0,3,2**, not 0,2,2 (R-70's text and the brief) — on the R-70 `base.css` a
+  force-show at 0,3,1 printed one clean sheet, at 0,3,2 (a tie, declared later) 21 sheets.
+- **R-71 fix (`base.css`, ADR-0566's `@media print` block only):**
+  `html:not(.sf-print-marks):not(#sf-print-guard) body>*:not(.cui-banner):not(.sf-print-guard){display:none!important}`
+  (1,3,2) unlayered, and the hide rule as the first rule of the existing `@layer sf-print-guard` block. Two top-level
+  `sf-print` rules still (the module's census unchanged).
+- **R-71 tests:** the module 66 -> 102 (class test 24; the id copy alone, `@layer` stripped, vs the three class-only
+  shapes 3; the layered hide alone vs all four 4; twins 5). Twins red by name: layered hide removed -> two-id `prints 21
+  sheets, not one` (0,6,1 stays `[]`); `@layer` stripped + id copy removed -> 0,6,1 and two-id each `prints 21 sheets,
+  not one` (0,2,1 stays `[]`). The twin's red assert on the unmutated `base.css` fails (1 sheet). `_bars_hidden_too`'s
+  locator pin re-derived 1 -> 3 (dated). Green: 102 passed (118.2 s, default fonts).
+- **R-71 gate on the final tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · `mypy src/` 0 (190
+  files) · `bandit -q -r src` exit 0 · `node --check` on all 70 `static/*.js` 0 · the module 102 passed (118.2 s) ·
+  ADR-0565's module, axis titles, i18n, monolith contract, the LODESTAR pyz pin: 205 passed, 3 skipped ·
+  `build_lodestar.py --check` current (1,275,244 bytes) · state docs / standing rules / intake manifest after the last
+  doc edit: 24 passed.
+- **R-71 wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.318-py3-none-any.whl` (2,187,991
+  bytes, sha256 `712b686a2f7705d7…`; its `base.css` byte-identical to the tree's); the nine installers with
+  `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`; `tests/installer/` 75 passed. The lockstep pin has teeth: in
+  a scratch copy of the tree with the R-70 `base.css` put back, `test_embedded_wheel_is_in_lockstep_with_the_source_tree`
+  fails against these installers.
+- **R-72 (the lead's ruling on the verifier's FAIL of R-70 + R-71, 2026-12-09; tests and docs only — `src/`, `base.css`,
+  the wheel and the installers untouched; still v1.0.318).** Three fixes and one disclosure, built by a third fixer
+  sub-agent in `wt757fix`; the lead commits. (1) The id in the unlayered force rule had no product assert — the
+  no-layer twin's shapes sit below the id-less rule's 0,2,2. (2) ADR-0566's R-70 QC-3 row said SURVIVED on evidence
+  that could not refute it. (3) `/onepager` in the class tests depended on test order. (4) A locator helper failing in
+  a route handler surfaces as a `Page.goto` timeout — backlog, not fixed.
+- **R-72 (1), red then green:** the shape `classes-out-rank-the-force`
+  (`:root:not(.sf-a):not(.sf-b) body.sf-hostile>:not(.sf-hostile-keep){display:none!important}`, 0,5,1) added to
+  `HOSTILE` and to the no-layer unlayered-force test, plus a twin with the id taken out. RED BY PRODUCT NAME on a copy
+  of the verifier's `force-unlayered-no-id` tree (this module copied in):
+  `test_without_the_layer_the_unlayered_force_still_holds[classes-out-rank-the-force]` failed with `['no marking bar at
+  the top of the sheet', 'no marking bar at the bottom of the sheet', 'no notice on the sheet']` (the locator pins of
+  two other tests also fail there, plus `Page.goto` timeouts — noise). Green on this tree.
+- **R-72 (2):** ADR-0566's R-70 QC-3 row, the HANDOFF R-70 bullet and the R-70 fix bullet above corrected: the evidence
+  (`body>*`, `body.X>:not(.Y)`) did not test the id; the 0,5,1 shape does.
+- **R-72 (3), measured:** a scratch pytest plugin (`fix757/r72/plug/r72trace.py`, not product) logged, per case,
+  whether `#opHost` — the slide — was drawn. Before the fix, a WHOLE-module run (102 passed): all 14 class-test
+  `/onepager` opens had no slide (the empty-window page the `?empty-window` cases leave in the module's one session);
+  a selected run: slide drawn. After: all 16 class-test opens drew it in a whole-module run. `_open("/onepager")` now
+  clears the window by `POST /onepager/window` (`action=clear`) and asserts the slide. The docs' `/onepager` figure,
+  re-measured on the R-70 tree's `base.css` with this module: whole module, the four red force-show cases `prints 2
+  sheets, not one`; one of them selected: the same.
+- **R-72 tests:** the module 102 -> 113 passed (this tree, default fonts, 120.7 s): R-70 class test +6, layer-alone +1,
+  no-layer force +1, the id-removed twin +3 (two `red=False` rows: `body>*` and `body.X>:not(.Y)` stay `[]` without the
+  id; one red). No existing assert deleted or changed (a `parametrize` list widened, a comment reworded).
+- **R-72 anti-weakening (8 of the verifier's 16 mutants, copies in `fix757/r72/mut/`, this module, WHOLE-module
+  runs):** every mutant that was red stays red — `d54-css` 64 failed (was 52; the R-70 class test 24 of 24 by name, was 18),
+  `R70-css` 29 (25), `force-unlayered-no-id` 13 (8; **now `test_without_the_layer_the_unlayered_force_still_holds[
+  classes-out-rank-the-force]` red by the three product faults** — before, only locator pins and timeouts),
+  `force-layered-removed` 10 (9), `force-unlayered-removed` 15 (10), `hide-idcopy-removed` 16 (12),
+  `hide-layered-removed` 12 (12), `layer-stripped` 39 (35). Three tests that were red before are green now, each one a
+  cascade/locator artifact in the verifier's run (`Route.fulfill` x N): `layer-removed/out-ranks` on
+  `force-unlayered-no-id` and `force-unlayered-removed`, `/help-type-only-Letter` on `layer-stripped` — no product-fault
+  red was lost. The twin's red assert is false on the unmutated rule (the no-layer test is green with the id: `[]`).
+  Gate on the tree: `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · the module 113 passed (120.7 s) ·
+  `build_lodestar.py --check` current (1,275,244 bytes) · `src/` diff identical to before R-72.
+- **R-72 re-verify (independent, Opus): PASS.** The final module run whole on copies of ALL 16 of the verifier's mutants
+  plus the unmutated control (113 passed): every mutant red, no product-fault red lost, `force-unlayered-no-id` red by
+  product name. Across the 16, FIVE tests red before are green now, not three: `layer-removed/out-ranks` on
+  `force-unlayered-no-id` (locator), `force-unlayered-removed` and `force-unlayered-no-important` (cascade), and
+  `/help-type-only-Letter` on `layer-stripped` and `layer-unwrapped` (cascade) — none was a product detection. The module
+  whole, twice: 113 passed both times, every class-test `/onepager` open the default page with its slide drawn (a trace,
+  identical test by test to a selected run). No assert deleted or loosened (diffed against the pre-R-72 copy). Statics
+  0 · ADR-0565's module 30 passed · state docs + standing rules + `tests/installer/` 87 passed · `build_lodestar.py
+  --check` current. Coverage note, backlog: no class test now prints the EMPTY-window One-Pager (HANDOFF's NOT done).
