@@ -83,6 +83,8 @@ log_.push({ C2A: short(c2) })
 if (!c2) return stop('C2A returned nothing')
 if (c2.lead_ruling_needed) return stop('C2A needs the lead')
 
+const RULED_V = 1  // the lead answered verifier 1: R-99
+const R99 = `THE LEAD HAS RULED ON VERIFIER 1's F1: read R-99 in the rulings file WHOLE — it WINS, and it LIFTS the rule "if the oracle table is wrong, STOP" for exactly this change: the oracle's generator AND the reader both move to R-83 L1's words (a hole is a gap when ALL the working time of some day of the task's own calendar lies inside the hole's instants), the table is regenerated from the .mpp files and its diff is listed task by task in your return, and a boundary date whose working hours the reader cannot establish WITHHOLDS the task's segments by a new fixed reason. `
 const verifyLoop = async (n, lens) => {
   phase('Verify ' + n)
   const v = await agent(
@@ -98,11 +100,11 @@ const verifyLoop = async (n, lens) => {
     { label: `verify:SPL-V${n}`, phase: 'Verify ' + n, model: 'fable', effort: 'high', schema: RET })
   log_.push({ ['V' + n]: short(v) })
   if (!v) return { stop: `V${n} returned nothing` }
-  if (v.lead_ruling_needed) return { stop: `V${n} needs the lead` }
+  if (v.lead_ruling_needed && n !== RULED_V) return { stop: `V${n} needs the lead` }
   const hard = (v.findings || []).filter(f => f.cls === 'PRODUCT' || f.cls === 'TEETH')
   if (hard.length === 0) return { ok: true }
   const fx = await agent(
-    `You are FIXER SPL-FIX${n} of the split-bars sub-stages S0 and S1 (LODESTAR 2.5.0, a NUMBERS stage). Your id is SPL-FIX${n}. ` + HEAD_NOTE +
+    `You are FIXER SPL-FIX${n} of the split-bars sub-stages S0 and S1 (LODESTAR 2.5.0, a NUMBERS stage). Your id is SPL-FIX${n}. ` + HEAD_NOTE + R85 + (n === 1 ? R99 : '') +
     `Verifier V${n} found ${hard.length} finding(s) of class PRODUCT or TEETH: read \`${B}/notes/SPL-V${n}.json\` and \`${B}/notes/SPL-V${n}-RETURN.md\` WHOLE; its mutants and probes are under \`${B}/scratch/SPL-V${n}/\`. A finding is testimony: reproduce each FIRST (command + printed line); one you cannot reproduce is returned as "not reproduced", not fixed. ` +
     `YOU OWN: \`src/schedule_forensics/reports/schedule_read.py\`, \`tests/reports/test_schedule_read.py\`, \`tests/reports/test_schedule_splits.py\`, \`tests/reports/splits_oracle.py\`, \`tests/reports/GapSplits.java\`, \`src/schedule_forensics/web/lodestar_schedule.py\`, \`tests/lodestar/test_lodestar_schedule.py\`, \`tests/lodestar/test_lodestar_stopped_tasks.py\`, and any other file C2A's return lists as changed — and nothing else. For a PRODUCT finding: a test that is RED on the defect first, then the smallest fix. For a TEETH finding: the test that kills the verifier's mutant BY NAME (show it red on the mutant copy, green on the tree). ` +
     `ANTI-WEAKENING: no existing assert is deleted or loosened; if the ORACLE TABLE itself is wrong, STOP — the lead rules on a changed oracle (\`lead_ruling_needed\`). STOP, NOT RECORD: if a fix would change behaviour beyond the finding or contradict R-83 or DESIGN-v2 §3, return STOP and name it. TEXT findings: fix the sentence. Then the full gate of the common brief. Return the structured fields (findings = what you fixed / did not, by the verifier's ids).`,
@@ -111,7 +113,7 @@ const verifyLoop = async (n, lens) => {
   if (!fx) return { stop: `FIX${n} returned nothing` }
   if (fx.lead_ruling_needed) return { stop: `FIX${n} needs the lead` }
   const rv = await agent(
-    `You are RE-VERIFIER SPL-RV${n} of the split-bars sub-stages S0 and S1 (LODESTAR 2.5.0, a NUMBERS stage). Your id is SPL-RV${n}. ` + HEAD_NOTE +
+    `You are RE-VERIFIER SPL-RV${n} of the split-bars sub-stages S0 and S1 (LODESTAR 2.5.0, a NUMBERS stage). Your id is SPL-RV${n}. ` + HEAD_NOTE + R85 + (n === 1 ? R99 + `CHECK R-99 item by item: your OWN implementation of L1's words (working time on the task's calendar, by instants) against the regenerated table and against the reader on every committed file; UID 187 of Hard_File_updated2 / 3 / 4 now unshaded; the operator's eight bars unchanged; every task whose table entry moved, explained. ` : '') +
     `Verifier V${n} found defects (\`${B}/notes/SPL-V${n}.json\`), fixer SPL-FIX${n} answered them (\`${B}/notes/SPL-FIX${n}-RETURN.md\`). You edit no tracked file. ADR-0564's re-verify: (a) read the fix's whole diff (\`git -C ${T} diff\` — it holds S0, S1 and the fix; the fixer's notes say which hunks are its own) and say whether any existing assert was deleted or loosened and whether the fix changed behaviour beyond its findings; ` +
     `(b) re-run EVERY mutant of V${n} (\`${B}/scratch/SPL-V${n}/\`) against the fixed tree: each must be red BY NAME now; a survivor on a numbers guard reopens the stage; (c) re-run V${n}'s reproducers for each PRODUCT finding: gone? (d) re-run the stage's LAW 2 guards: the reader's output diff against ${H} on every committed schedule (only \`segments\` and the withhold marker differ), \`_refuse_unread_assignments\` byte-identical, the G14 pin, no new refusal; (e) the touched test files one at a time, ruff, format, mypy, bandit, the 3.10 probe. ` +
     `Return the structured fields (status "PASS" or "REOPEN"; findings = what still stands).`,

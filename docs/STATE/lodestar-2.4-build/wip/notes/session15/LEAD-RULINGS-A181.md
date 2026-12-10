@@ -487,3 +487,26 @@ real-file witness that C' now leaves unshaded (6997 and 4136; the 23 treated Uni
   RULED: closed now — on win32 LODESTAR calls `os.startfile` itself and, if it fails, prints the address; never the bare-name
   fallback. Shown by simulation only (no Windows host): UNVERIFIED on Windows, said so in the README's limits.
 - T1, T2 (surviving mutants on the PATH rule — a relative-NAMED folder): tests that kill them BY NAME. T3, T4, X1: the fixer.
+
+## R-99 (20:46Z) — C' (S0 + S1 + C2A), the first verifier (Fable): FAIL on the RULE itself; the lead rules for L1's WORDS
+- WHAT HELD (the verifier's own implementation and oracle): the table regenerated from 25 .mpp, 864 literals, 0 differences;
+  its own reading of DESIGN-v2 §3 against S1's reader on 43 MSPDI + 29 bridged .mpp + the operator's XML: 0 disagreements;
+  the reader's output against the base on 73 files / 30,299 tasks: only the two new fields and one counting note; C' by hand
+  on 12 split files and the operator's (6997, 5541, 5540, 5543 unshaded; 6530, 6531, 5542, 6998 kept); the notice names
+  exactly the drawn treated bars and reaches no export; unstopped schedules byte-identical; R-95's asserts each explained.
+- F1 (LAW 2, PRODUCT): a stop of one or two WHOLE working days is MISSED when the blocks around it end at 08:00 of the stop's
+  day and resume at 17:00 (or midnight) — DESIGN-v2 §3 counts only DATES strictly between the two stamps, and the reader, the
+  rule AND the oracle's generator (`GapSplits.workingDateBetween`) all do the same, so the table could never catch it (the
+  oracle shared the rule's arithmetic: QC-1's own warning). Committed witness: Hard_File_updated2 / 3 / 4, Unique ID 187,
+  shaded across Wed 2026-08-12 while MPXJ's own calendar finds 8.0 hours of the task's working time in the gap.
+- RULED — R-83 L1's WORDS win over §3's arithmetic: a hole is a gap when ALL the working time of some day of the task's own
+  calendar lies inside the hole's INSTANTS. (i) THE ORACLE: `GapSplits` merges a gap only when MPXJ's calendar finds NO day
+  whose whole working time lies in it (minute level, MPXJ's own calendar API — look each method up with javap); the table is
+  regenerated from the .mpp files; the diff of the table is listed task by task in the fixer's return and the lead reads it.
+  (ii) THE READER: for the hole's two BOUNDARY dates it must know that date's working hours on the task's calendar, read from
+  the XML it already holds (the week days' working times, an exception day's); dates strictly between stay as they are.
+  (iii) NEVER A GUESS: where the reader cannot establish a boundary date's working hours (a calendar shape it does not read),
+  the task's segments are WITHHELD by a new fixed reason and C' leaves it unshaded and names it — it is not assumed unstopped.
+  (iv) The rule's Python and the oracle's Java stay two implementations from L1's words, on two readings of the calendar.
+- T1, T3 (surviving mutants on numbers guards), T2, TX1-TX3: the fixer. The verifier's notes on complete bars shaded over
+  uncovered lead / trail days and on MS-Project-style day blocks go to the SECOND verifier's lens.
