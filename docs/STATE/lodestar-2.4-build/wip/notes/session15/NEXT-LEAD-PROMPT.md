@@ -32,8 +32,14 @@
   and its premise attacks are in `session15/splits/` (read DESIGN-v2.md if it exists, else DESIGN-OPTIONS.md + ATTACK-PA*.md).
   R-81: the oracles and the reader's worked segments start once the attack is folded; painters / record / Compare wait for the
   operator's answer on WHEN. Their file (Text4 = swimlane, Flag13 = include) is scratch-only: never committed.
-- UNANSWERED (ask in chat as numbered yes / no lines, never as a dialog): work stoppage in 2.5.0 or later; flagged summaries;
-  the data date starting at the file's status date; do they ever load an .xml.
+- ANSWERED 12:50 PM ET (R-84, verbatim there): the work gaps are drawn LATER — 2.5.0 ships C' (a task with a stop before its
+  done point is UNSHADED, the slide says so; R-83 holds the data rule, DESIGN-v2 in `session15/splits/`); a flagged summary
+  stays IN; the data date starts at the file's own status date (Compare: the most recent version = the CURRENT role, the
+  lead's reading, told to the operator); an .xml from MS Project is a FUTURE ask; Fable 5.2 goes into the repo's settings
+  through its own pull request from main (branch `claude/quirky-bell-uuce65`).
+- BUILD IN FLIGHT at 17:55Z: workflow `splits-s0-s1` in worktree `/tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL`
+  (uncommitted until the lead carries it in — if this container is gone, S0 / S1 are rebuilt from `briefs/splits-s0-s1-*.js`).
+  After it: C2a (`_done_part` consults segments), DD (the data date's default), then stage E's fix round.
 - PRODUCT findings waiting for their second verifier at 16:45Z: E-04-F1, E-07-F1, E-08-F1, E-08-F2 (R-79, R-82).
 - NOT ASKED YET: the 17 questions (`worklist.json` -> `record_questions`). Ask them in plain words, a few at a time.
 - UNVERIFIED and staying so on this machine: a real Firefox / Safari print; any number whose only oracle is MS Project on the

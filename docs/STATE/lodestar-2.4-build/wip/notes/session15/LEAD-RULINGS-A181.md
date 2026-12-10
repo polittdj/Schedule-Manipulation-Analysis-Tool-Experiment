@@ -173,3 +173,33 @@ was rewritten on what fell (QC-3: recorded in DESIGN-v2 §1-§2). The lead read 
   AND a test regenerates it wherever Java is present (CI has Java) and compares: a committed table that nothing re-derives rots.
   NO new file under `tests/fixtures/` (the build's standing rule): synthetic schedules are built in test code; the real-file
   witnesses are the committed `00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp` and the fixtures already in the tree.
+
+## R-84 (17:55Z) — THE OPERATOR'S FIVE ANSWERS of 2026-12-10 ~12:50 PM ET, verbatim, and what each makes owed
+Asked as five numbered yes / no lines (the lead's message of ~16:48Z, question 1 re-priced at ~17:40Z: "main slide only, 3-6
+working days; both slides, 4-7; no gaps but stopped tasks left unshaded, 1-2"). Their reply, whole:
+"1 no - save this for later, 2 no - if a summary row is flagged i want it included, 3 yes - and if comparing files I want you
+to use the most recent version, 4 no - but in the future I want to be able to do that, 5 yes".
+1. DRAW THE WORK GAPS IN 2.5.0? — NO, LATER. So 2.5.0 ships C' (R-83 L6 / L9, DESIGN-v2 §4): no gap is drawn; every
+   non-summary task whose worked segments put a stop of a working day or more BEFORE its done point is drawn UNSHADED, complete
+   ones included (their Complete check stays), and the withheld (R-a / R-c) tasks the same. OWED in 2.5.0: S0 + S1 (running),
+   then C2 — `_done_part` consults the segments; the SLIDE ITSELF says that some bars are not shaded and why (R-80's "says so by
+   name": a reader of an exported slide must not take an unshaded 95 % bar for "no work done"); the studio names the tasks;
+   README / CONTRACT / ADR sentences. OWED LATER (not 2.5.0): the gaps themselves — DESIGN-v2's options A / B, the maps and
+   the attacks are kept (stage F moves `session15/splits/` to a durable place before the working notes are deleted).
+   Questions Q3, Q4, Q5, Q7 of the design fall away for 2.5.0; Q8 (621 / 7376 on MS Project's screen) stays open, optional.
+2. LEAVE FLAGGED SUMMARIES OFF THE SLIDE? — NO: "if a summary row is flagged i want it included". An OPERATOR RULING: a
+   flagged summary is drawn and counted as today (unshaded, L-1). Nothing to build. The CONTRACT gets the sentence at stage F.
+3. START THE DATA DATE AT THE FILE'S OWN STATUS DATE? — YES, "and if comparing files I want you to use the most recent
+   version". OWED in 2.5.0 (a NUMBERS line: the data-date line and the subtitle's date): a schedule's data date starts at
+   its StatusDate; on Compare at the status date of the MOST RECENT version. THE LEAD'S READING, told to the operator in
+   plain words so they can object: "most recent version" = the file in the CURRENT role (the newer of the two as the analyst
+   loaded them; Swap changes it with the roles). A file with no status date starts at the computer's date, as today, and the
+   page keeps saying which it is. An Excel list is untouched. The analyst can always type another date.
+4. DO YOU EVER LOAD AN .xml SAVED FROM MS PROJECT? — NO, "but in the future I want to be able to do that". Nothing in 2.5.0.
+   RECORDED as a future requirement (stage F's "after 2.5.0" list): an .xml saved by MS Project itself must be accepted and
+   checked; whether such a file carries the work blocks at all (P10) needs one file from the operator at that time.
+5. ADD FABLE 5.2 TO THE REPO'S SETTINGS SO NEW SESSIONS START AT 1M? — YES. A process change: its own pull request from
+   `main` (ADR-0564), on this session's own branch `claude/quirky-bell-uuce65`. It also corrects ADR-0564 decision 4, whose
+   words "(Fable already defaults to 1M)" FELL today: this Fable 5.2 session began at max_tokens 400,000 / threshold 367,000
+   (source "experiment", enforced — `get_session`, 13:45Z). UNVERIFIED, and the ADR must say so: that a project-file entry
+   beats that source; the next Fable session's first `get_session` settles it.

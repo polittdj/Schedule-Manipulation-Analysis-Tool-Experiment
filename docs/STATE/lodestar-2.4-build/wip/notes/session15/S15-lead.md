@@ -125,3 +125,14 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   `.claude/settings.json` already sets Opus 5.5 and Sonnet 5.5 to 1,000,000 and idle compaction off; it has NO Fable 5.2 entry
   (why this session began at 400k). Whether a repo entry would beat the "experiment" source is UNVERIFIED.
 - The meter at 16:40Z: 418,736 of 920,000 (45.5 %).
+
+## 17:55Z — the operator answered all five (R-84); the design's attack (R-83); S0 + S1 running
+- Premise attack: 1.2 M tokens (Opus), 35 min. P2, P13, P4 and six unlisted premises FELL; DESIGN-v2 rewritten on them; the lead
+  ruled L1-L9 (R-83) after reading §3 and §4's first two sub-stages whole.
+- Workflow `splits-s0-s1` (run wf_5597ac59-39d, worktree `$S/build/wt/SPL` from e0a0c215): S0 oracle (Opus) -> S1 reader only
+  (Opus) -> V1 (Fable) -> fix / re-verify -> V2 (Fable) -> fix / re-verify; it stops on any `lead_ruling_needed`.
+- The operator: gaps LATER (so C' ships), flagged summaries stay IN, the data date starts at the file's status date (Compare:
+  the most recent version), .xml not now, Fable 5.2 into the repo's settings (its own pull request from main).
+- NEXT, in order: (1) the settings pull request from `claude/quirky-bell-uuce65`; (2) when S0 + S1 return: chain 2 in the same
+  worktree — C2a (`_done_part` consults segments; the slide says so), DD (the data date's default), their two verify loops;
+  (3) stage E's fix round once the second verifiers are back (R-79, R-82), sequenced so that no two builders hold one file.
