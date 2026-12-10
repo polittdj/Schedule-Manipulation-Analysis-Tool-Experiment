@@ -35,3 +35,30 @@
 - E-21 ("process lines") is not a seam: its verifier says, line by line, which area's check covers it, or checks it.
 - UNVERIFIED by construction (no agent may claim otherwise): a real Firefox / Safari print (only Chromium is on this machine);
   "right against MS Project" for any number whose only oracle is the operator's machine.
+
+## R-77 (15:20Z) — THE OPERATOR'S ANSWERS of 2026-12-10 ~10:15 AM ET (typed: "1 yes, 2 yes, 3 yes, 4 yes"), and what each makes owed
+Asked in plain words (the lead's message of ~15:02Z); the questions are Q11, Q8, Q5, Q17 and Q14 of `worklist.json`.
+1. Q11 — "Should LODESTAR's own pages force the CUI marking onto every printed sheet in any browser, the way POLARIS now does?"
+   YES. OWED in 2.5.0 (LAW 1, a BUILD item): LODESTAR's pages get the print guard. Planned only after E-01 and E-02's verifiers
+   return (a guard copied from a pattern the re-check then faults is waste); builder Opus high, then a Fable verify (LAW 1).
+2. Q8 — "The Excel workbook's print header and footer say CUI even when the session is marked UNCLASSIFIED. Should they follow
+   the session's marking?" YES. OWED (LAW 1 marking, `reports/xlsx.py` — shared with the product: the change is named in the
+   ADR as a product change riding in #738, or goes to its own POLARIS pull request; the lead rules after E-02 returns).
+3. Q5 — the Spanish banner ("Clasificada", the "No" missing, `web/i18n.py`): YES, in its own POLARIS pull request AFTER 2.5.0.
+   Nothing in #738. Recorded for stage F's "after 2.5.0" list.
+4. Q17 — "Chrome offers to translate the LODESTAR page. Turn that offer off?" YES. OWED in 2.5.0; planned after E-03 returns.
+5. Q14 — not answerable on the operator's machine yet. Their words: "In the version of Lodestar that you last loaded on my
+   computer, this was version 2.4 I believe, it does not show the shaded 'done' parts and the task bars also don't show where
+   work stoppage occurred on tasks. I used Text 4 for the swimlane and Flag 13 to indicate if I wanted the task to be included
+   in the onepager or not." They sent: an MS Project screenshot of Large Test File (Flag13 = Yes, swimlane TEST: 15 non-summary
+   tasks, 4 of them drawn SPLIT with dotted gaps, the progress lines ending at the status-date line), their `.mpp`
+   (sha256 b196f7b4…, NOT byte-identical to any of the five intake copies: their own edit — scratch only, never committed), and
+   the deck their installed build made today (LODESTAR, "Prepared 2026-12-10 · data date 2025-02-07 · 18 items · 1 swimlane ·
+   0 milestones · 18 activities": the 15 tasks plus 3 rows the MS Project view hides — the lead's reading: flagged SUMMARY rows
+   at IDs 1239, 1244, 1251, UNVERIFIED until the probe reads the file).
+   - The lead's reading (UNVERIFIED): their installed build is session 8's TEST BUILD (native .mpp and field mapping, before
+     the shading was built; its footer says 2.4.0).
+   - "WORK STOPPAGE" (split tasks) is NOT in CONTRACT.md (grep: no line). It is a NEW ask until the operator says otherwise:
+     asked in plain words whether they want the gaps drawn, and when. Nothing is built for it without their answer.
+   - A probe (workflow `operator-file-probe`) runs their file through the head's archive and sets it beside the screenshot:
+     MS Project's own screen is an INDEPENDENT oracle for the done part (E-09, E-10) that no verifier had at launch.

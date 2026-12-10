@@ -89,3 +89,10 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   hand, SSI where an export exists); E-12 ZF-09 and X-07; E-13 X-06; E-19 X-05; E-21 line by line, no mutants.
 - The check-in is re-armed for 16:45Z (the workflows report on their own when they finish; the check-in is for a restart).
 - Times in the two entries above were first written from a guess; corrected against `date -u` (14:58Z at the worktree check).
+
+## 15:20Z — the operator answered five questions and sent a real file (R-77)
+- 1 / 2 / 4 = three new BUILD items in 2.5.0 (LODESTAR's print guard; the workbook's header / footer follow the session's
+  marking; Chrome's translate offer off), each planned after its area's verifier returns. 3 = a POLARIS pull request after 2.5.0.
+- Their files are staged in `$S/build/scratch/operator/` (mpp, pptx, shot — each in its own folder; read with `python -I`).
+  NEVER into a worktree's tracked paths, never committed (a new .mpp: the guard would refuse it, rightly).
+- Probe launched: worktree `$S/build/wt/OP` at c664873d.
