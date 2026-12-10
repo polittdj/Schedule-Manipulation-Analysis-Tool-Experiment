@@ -140,3 +140,36 @@ Asked in plain words (the lead's message of ~15:02Z); the questions are Q11, Q8,
 - E-06-F1 (TEETH on a LAW 1 escape: LODESTAR's file card, `_e(doc.source)` removed, 256 tests pass) -> fix round, not backlog.
 - E-05 (what a sink may carry): 31 of 32 HOLD, 14 mutants all red — clean. E-10 (shading): 7 of 8 HOLD, 3 TEETH, 1 TEXT; its N1
   repeats R-80 from a third independent reading.
+
+## R-83 (17:35Z) — the split-bars design after its premise attack: the lead's rulings L1-L9 (`session15/splits/DESIGN-v2.md` §6)
+The attack (three Opus attackers, executed probes on the untouched tree) FELLED P2, P13, P4 and six unlisted premises; the design
+was rewritten on what fell (QC-3: recorded in DESIGN-v2 §1-§2). The lead read §3 (the data rule) and §4's first two sub-stages whole.
+- L1 YES — the data rule is THE STOPPAGE RULE of §3: the Type 1 / Type 2 blocks of EVERY booking of a task (the unassigned one
+  included); a block with no Value or a zero Value is a hole; a hole is a GAP only if a whole working day of the task's own
+  calendar lies in it. One segment = `()` = drawn exactly as today. The oracle is MPXJ_W (MPXJ's `getWorkSplits` on the .mpp,
+  gaps merged where MPXJ's own calendar finds no working day) — measured equal to the minute on 30 committed files and the
+  operator's, one task refused by name. NAMED LIMITS (the ADR says them): MS Project's own screen backs the rule on FOUR bars
+  (ten segments) only; what it draws for the no-working-day class (621, 732, 5766, 5767) and the same-day pair (7376, 7378) is
+  UNVERIFIED (question Q8); MPXJ_W and the rule share MPXJ's reading of the .mpp, so they are not fully independent of each
+  other — the screenshot is the only oracle that is; a calendar with recurring exceptions the reader does not read could flip
+  a verdict (no instance in 30 files).
+- L2 YES — unassigned bookings are read LENIENTLY for segments only; `_refuse_unread_assignments` and the G14 pin do not move;
+  the reader's docstrings that the departure falsifies (schedule_read.py :5, :9-13, :76-80, :1114-1121) are corrected in the
+  same commit. The product's importer, `work_pieces`, the CPM, `tools/mpxj/**`, the bridge and the installers do not move.
+- L3 YES — a task whose blocks are reversed, outside its span or unreadable has its segments WITHHELD: drawn whole, UNSHADED,
+  named in the document's notes. Never the file refused; never shading over a stretch the rule could not judge (R-80).
+  A task with NO blocks at all draws exactly as today (the file is silent, not contradicting): README sentence owed.
+- L4 CONDITIONAL — the record's 13th heading is written only on a list that has a split row (a schedule with no stoppage moves
+  no byte); the reader accepts exactly the two shapes and refuses any other by name; RESTORE_COLUMNS rises with VALUES_WIDTH and
+  the 14-cell refusal is tested through the Excel door.
+- L5 NO — the done mark STAYS where the done point is a segment's end (the operator's ruling 22: "a thin line where done
+  ends" — no edge case is carved out of an operator ruling by the lead; every "one Done mark per shaded, not complete item"
+  pin keeps its meaning). The one-day segment's floor is the floor a one-day BAR already gets: no new number.
+- L6 YES, L9 YES — if the operator says "later", what ships is C': every task with a stop before its done point is UNSHADED,
+  complete ones included; D (today's drawing plus a README sentence) is forbidden by R-80.
+- L7 YES — S0 (oracles) and S1 (the reader) start now (R-81). S1 is the READER ONLY: `SchedTask.segments` and its tests;
+  `web/lodestar_schedule.py`, the item, the layout, every painter and the record wait for the operator's WHEN.
+- L8 AMENDED — the MPXJ_W table is committed as a Python module of literals with its provenance, beside its Java generator,
+  AND a test regenerates it wherever Java is present (CI has Java) and compares: a committed table that nothing re-derives rots.
+  NO new file under `tests/fixtures/` (the build's standing rule): synthetic schedules are built in test code; the real-file
+  witnesses are the committed `00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp` and the fixtures already in the tree.
