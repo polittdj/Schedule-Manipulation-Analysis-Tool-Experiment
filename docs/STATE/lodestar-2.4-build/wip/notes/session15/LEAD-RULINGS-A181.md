@@ -345,3 +345,32 @@ field, the record cell and three painters, which is most of what they deferred:
 5. C2A now OWNS, beside R-86's list: the notice function and its ONE call site in `web/lodestar_studio.py`; and the F3 digest
    re-pin in `tests/reports/test_onepager_deck_exports.py`, SPLIT as R-88 L9 does (the old digest stays for every case that
    does not move; the case whose task 3948 loses its shading is pinned anew, the reason beside it; the lead reads each assert).
+
+## R-91 (19:00Z) — STAGE E's RE-CHECK IS COMPLETE: 21 of 21 areas, 335 lines (26 Fable agents, 9.2 M tokens)
+THE COUNT: 306 HOLD · 11 FAIL · 9 MOOT · 9 UNVERIFIED. PRODUCT findings: NINE, each confirmed by a second verifier's own
+reproducer or (R-80) by three independent readings — LAW 1: E-04-F1, E-07-F1, E-08-F1, E-14-F1, E-14-F2; LAW 2: R-80, E-08-F2,
+E-11-F1, E-11-F2. None is dismissed (ADR-0564: only an equivalent or an unreachable one may be).
+R-48's THREE NAMED ITEMS ARE CLOSED:
+- "The slack numbers on the real pair" — RIGHT. The pair is `Large Test File.mpp` / `Large Test File2.mpp` (session 8's counts
+  and its 15 rows reproduce). Target 5603: the page, Excel, four slides, four PDF pages and the restore from all three carriers
+  equal the product's engine (186 rows, 0 off), the verifier's own brute-force oracle from the raw XML (142 of 142, both files)
+  and three links by hand; every task as target: 211,513 values, 0 differences. Against SSI's own exports (UID 152, both
+  files): PRIOR 783 of 783 at two decimals, CURRENT 782 of 783 — the one is the PRODUCT's known A0923-IMP-010 (a holiday;
+  UID 6123: 955.77 against SSI's 956.77), which LODESTAR repeats as LAW 2 orders it to. UNVERIFIED: target 5603 against SSI or
+  MS Project (no export of it exists).
+- ZF-09 — RIGHT (E-12, 18 of 18): the headline's K equals the PPTX's slides, the pager's pages and the printed sheets.
+- Ruling 16 — the operator: "Don't do this now." (R-74).
+NEW TO THE FIX ROUND (confirmed; reachable by ONE MS Project action each, though no committed file reaches them):
+- E-11-F1 (LAW 2): Compare pairs an extra field by its id alone, so where the two files give one id two names PRIOR's values
+  stand under CURRENT's label, on the page and in Excel. RULED: each side's values are headed by ITS OWN file's label; where
+  the two differ the page says so in words; the same for the swimlane and include fields copied by "use the other
+  schedule's fields" (the second verifier's same-class site). Never a silent pairing. -> lane R (after C').
+- E-11-F2 (LAW 2): a duration extra's day is named nowhere though CONTRACT says "named" ("19 d" beside "15.2 d" for one
+  9,120-minute task under an 8- and a 10-hour day). RULED: the day is named TO THE READER where the figure stands (the
+  extra's heading: the hours of the day it is counted in), not only in the ADR. -> lane R.
+- TEETH on LAW guards, to the fix round: E-13-T1 (a PDF with no done mark on pages 2..K passes every test), E-15-T1 (the
+  exporters' finished tone taken from the lane's place instead of its colour passes 506 tests), beside R-89's four.
+E-01's QUESTION IS OPENED, not waved through: whether Chromium's REAL print dialog at "Margins: None / Minimum" still prints
+the @page margin boxes that carry POLARIS's marking (ADR-0565 left it UNVERIFIED; it is the SUPPORTED path, and lane P would
+copy the mechanism). Lane P's design must MEASURE it in a headed Chromium (the full browser is on this machine; xvfb-run:
+see the design's notes) before anything is built on it. If the boxes vanish there, that is a LAW 1 finding on `main`.

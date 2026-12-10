@@ -3,7 +3,7 @@
   400k window; A181 lost an hour of room to that).
 - WHY: stage E is the one check of every NUMBERS and LAW 1 line — the strongest model's job (R-48, R-76).
 
-# STATE AT 2026-12-10 18:16Z (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
+# STATE AT 2026-12-10 19:01Z (A181's hand-off, kept current) — THIS BLOCK WINS over session14's block
 
 - NOTHING BUT NOTES has changed on #738 since A180: head c664873d = b8ac3528's code + `wip/notes/session15/`. main is 54c5c962
   (CI #2214, installer-smoke #925: success). #738 at b8ac3528: CI #2215, installer-smoke #926: success. READ c664873d's CI FIRST.
@@ -14,14 +14,15 @@
   2. DONE — the work-list, attacked and folded: `session15/worklist/worklist.json` + `STAGE-E-WORKLIST.md` (1 MB: read it through
      an agent or by area with python, never whole). 21 check areas E-01 … E-21 = 335 canonical NUMBERS / LAW 1 lines; the other
      lists (ATTACK 306, UNVER 282, BACKLOG 242, RECORD 134 = 17 questions, STAGEF 138, ZF09 35, SLACK 34) sit beside them.
-  3. RUNNING at 15:00Z — one Fable verifier per area, a second on any PRODUCT finding (`briefs/_BRIEF-E-VERIFY.md`,
-     `briefs/stage-e-verify-wf_df599fc3-4b3.js`). Results land in A181's container only (`/tmp/claude-0/s/563901153162/
-     scratchpad/build/notes/E-nn-v1*.{md,json}`); A181 copies them to `session15/verify/` and pushes as they come.
-     IF `session15/verify/` IS MISSING AN AREA when you read this: that area was not finished — re-run it from the brief.
-  4. OWED AFTER THE VERIFIERS: the lead reads every CONFIRMED PRODUCT finding, re-runs its reproducer (ADR-0240), rules the fix
-     round (builder Opus high; a fix of tests / text only: Sonnet under the anti-weakening check; re-verify Opus when `src/` or a
-     LAW guard moved), ONE loop per verifier; then the backlog ONCE (TEETH / TEXT, the costed 135 min + what the verifiers add);
-     then the whole suite as the join's check (CI on the pushed head), the archive rebuilt after the last `src` edit.
+  3. DONE — the re-check: 21 of 21 areas, 26 Fable agents (R-91): 306 HOLD, 11 FAIL, 9 MOOT, 9 UNVERIFIED; NINE PRODUCT
+     findings, all confirmed (LAW 1: E-04-F1, E-07-F1, E-08-F1, E-14-F1, E-14-F2; LAW 2: R-80, E-08-F2, E-11-F1, E-11-F2). The
+     slack numbers on the real pair and ZF-09 are RIGHT. Every verifier's files are in `session15/verify/`.
+  4. THE FIX ROUND, in lanes with disjoint files (R-89, R-91; briefs in `session15/lanes/`, the generic script
+     `briefs/fix-lane-wf_bb502484-80c.js`): C' (S0 + S1 + C2A: a stopped task is unshaded — R-90), lane S (server, start-up,
+     restore), lane X (the workbook's marking), lane P (print: design first, `briefs/lane-p-design-*.js`), lane R (reader and
+     Compare labels) and DD (the data date) after C', the TEETH / TEXT backlog ONCE, last. EVERY LANE'S WORK IS UNCOMMITTED IN
+     A181's CONTAINER until the lead carries it in: what `git log` on #738 does not show was NOT carried — rebuild that lane
+     from its brief (a lane's patch is saved under `session15/wip/` if A181 handed over mid-lane).
   5. THEN stage F (R-48's order): LODESTAR 2.5.0's version bump, the installers, the README / USER-GUIDE lines R-52 (7) lists,
      the ADR (it says in words that ruling 16 is not in 2.5.0), the records, the 17 questions for the operator.
 - THE OPERATOR'S ANSWERS TODAY (R-77, R-78; verbatim in LEAD-RULINGS-A181.md): LODESTAR's pages get the print guard — YES;

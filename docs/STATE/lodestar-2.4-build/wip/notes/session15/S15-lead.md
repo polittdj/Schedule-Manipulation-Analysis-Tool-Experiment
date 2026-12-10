@@ -211,3 +211,21 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   and one settings line; a merge commit, both sides' entries kept, newest first), then the state-docs tests.
 - Notes are committed locally and NOT pushed until #738's own run #2229 (in progress since 17:19Z) has finished: a push now
   would cancel the first whole-suite run on this branch today.
+
+## 19:01Z — STAGE E's RE-CHECK IS COMPLETE (R-91); lanes X and P-design launched; C2A restarted under R-90
+- Odd areas (wf_df599fc3-4b3): 13 agents, 4.74 M tokens, 4 h. Both workflows: 26 Fable agents, 9.2 M tokens.
+  335 lines: 306 HOLD, 11 FAIL, 9 MOOT, 9 UNVERIFIED. Nine PRODUCT findings (five LAW 1, four LAW 2), every one confirmed.
+  The slack numbers on the real pair are RIGHT (211,513 values, 0 differences against the engine; SSI 783 / 783 and 782 / 783
+  for UID 152, the one being the product's known A0923-IMP-010). ZF-09 is RIGHT.
+- C2A returned STOP (nothing edited): R-86's "one seam", "the record keeps the why" and "doc.notes" all fell -> R-90. The chain
+  (run wf_5597ac59-39d) was resumed at C2A with S0 and S1 from cache.
+- Running at 19:01Z: C2A (then V1 / V2 over the C' unit, worktree SPL); lane S (wf_bb502484-80c, worktree LS); lane X (same
+  script, run wf_c561cfdd-596, worktree LX at 2c32671f, brief `lanes/LX.md`); lane P's design (wf_6f2b60a4-723: the REAL print
+  dialog measured first — E-01's open question — then map, design, attack, fold; output `$S/build/lanep/DESIGN-P-v2.md`).
+- Waiting: lane R (E-08-F2, E-11-F1, E-11-F2, E-20-F1) and DD after C' is carried in; the TEETH / TEXT backlog last.
+- CI seen at 19:01Z:
+    CI #2231 a6e81648 main in_progress/null
+    installer-smoke #940 1bd831ae claude/nice-fermi-vwsjau completed/success
+    CI #2230 1bd831ae claude/nice-fermi-vwsjau in_progress/null
+    CI #2229 c885e4e8 claude/nice-fermi-vwsjau completed/cancelled
+    installer-smoke #939 c885e4e8 claude/nice-fermi-vwsjau completed/success
