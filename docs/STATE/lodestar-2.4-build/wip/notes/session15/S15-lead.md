@@ -96,3 +96,13 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 - Their files are staged in `$S/build/scratch/operator/` (mpp, pptx, shot — each in its own folder; read with `python -I`).
   NEVER into a worktree's tracked paths, never committed (a new .mpp: the guard would refuse it, rightly).
 - Probe launched: worktree `$S/build/wt/OP` at c664873d.
+
+## 15:55Z — first four areas back (first verifiers); the operator: "YES" to drawing work stoppage (R-78); R-79
+- E-01 POLARIS printed sheets / guard: 22 entries, 19 HOLD, 0 PRODUCT, 2 TEETH (a string version compare; a fail-open catch — both
+  survive 143 tests; the head's code is right on both), UNVERIFIED: real Firefox / Safari, the real print dialog's margins.
+- E-02 marking strips: 22 entries, 21 HOLD, 0 PRODUCT, 1 TEETH (no test holds that LODESTAR's printed strips can be READ — R-68 (b)
+  never built; N6a-d survive). NOTE F2: the over-marking of Q8 is wider (LODESTAR's workbook, POLARIS²'s .docx too).
+- E-03 translation: 5 entries, 4 HOLD, 0 PRODUCT, 1 TEETH, 2 TEXT (the Spanish marking, known Q5; README :192).
+- E-04 source line: 12 entries, 11 HOLD, PRODUCT 1 = E-04-F1 (LAW 1, see R-79), 2 TEXT; 23 mutants all red.
+- CI on the notes-only heads: #2219 cancelled by the newer push (as expected), #2220 on 63ce9b41 queued at 15:51Z.
+- The verifiers' files are copied to `session15/verify/` as they land.

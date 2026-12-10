@@ -1,0 +1,266 @@
+{
+ "area": "E-04",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "LAW1-217",
+   "verdict": "HOLDS",
+   "oracle": "hostile feed through the real routes; the sentinel S1<b>&\"' in an unselected column (Excel 'Notes'; the pair's Text4 'Owner'); state JSON, served page, pptx (zipfile), export pdf and Chromium print PDF (pdftotext) searched",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe6.py -> 'sentinel (Text4, unselected) not in state', 'sentinel in no slide', 'PRINT Letter: sentinel on no sheet', \"undrawn target's name 'Ship' per sheet [0, 0, 0]\" (unflagged); probe1.py / probe2.py the same for Excel lists; BAD COUNT 0"
+  },
+  {
+   "id": "LAW1-234",
+   "verdict": "HOLDS",
+   "oracle": "file names of 150 characters uploaded through the real routes (cut at 120 by hand: name[:120]); the print PDF read back per page with pdftotext: the WHOLE typed line once per sheet, 2 strips per sheet, sheets == K, page size from pdfinfo",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe4.py L:one L:deck P:one P:deck -> Letter / A4 / Legal: 'WHOLE typed line/sheet [1, 1, 1]; strips/sheet [2, 2, 2]' for K=1 and K=3, Timeline (173-175 chars) and Compare (329-330 chars), both programs; LAW1-166's A4 spill: POLARIS² A4 3 sheets for K=3. On A5 the LODESTAR DECK fails (7 sheets) - that is finding E-04-F1, not the name cap (probe5.py: same with 'list.xlsx')"
+  },
+  {
+   "id": "LAW1-236",
+   "verdict": "HOLDS",
+   "oracle": "mutant in a copy (the print takes the demo's last preview line while a demo runs) + my own real-PDF read late in the demo",
+   "evidence": "mut-M15.log: '5 failed, 1 passed' incl. test_a_slide_printed_after_the_demo_restored_it_says_the_states_line[list, all dates],[list, window],[schedule, all dates],[deck of a list, all dates]; at the head the same tests pass (base-A.log 91 passed)"
+  },
+  {
+   "id": "LAW1-237",
+   "verdict": "HOLDS",
+   "oracle": "typed line with my hand count (9; window 6/10-7/20 -> 5; deck 140), print PDF read back while the demo still runs and shows the committed slide",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe3b.py -> 'P3b LATE in the demo, one, window=False: 1 sheets; the STATE's line/sheet [1]' ; window=True [1]; deck '3 sheets; the STATE's line/sheet [1, 1, 1]'; the demo's previews said 7/8, 2/4, 138/139 items (differ from the state's)"
+  },
+  {
+   "id": "LAW1-253",
+   "verdict": "HOLDS",
+   "oracle": "typed line, count by my own inclusive-overlap rule over the rows I uploaded (list 9 -> 5, pair 11 -> 7; deck 140 -> 136, 142 -> 138), clock 2026-08-19, data date 2026-05-13; /api/state, boot block, pptx paragraphs (zipfile), export pdf and print PDF (pdftotext) per page",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe1.py one / deck -> every '/api/state source == typed', 'boot block source == typed', 'pptx N slides, typed line per slide [1,..]', 'export pdf ... [1,..]', 'PRINT Letter|A4: K sheets; typed line/sheet [1,..]; any generated [1,..]; strips/sheet [2,..]'; BAD COUNT 0 (K=1 and K=3, window and none, both pages)"
+  },
+  {
+   "id": "LAW1-260",
+   "verdict": "HOLDS",
+   "oracle": "the demo's proposed window read from its own request; my count of my rows inside it; print PDF read back mid-demo",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe3.py one:all one:win deck:all empty -> 'MID-DEMO print (K=1): sheets 1, the PREVIEW's line [1]' (7 of 9; 2 of 5), 'AFTER the demo: state's line/sheet [1]', deck 'STATE's line/sheet [1, 1, 1]', '/api/preview source == typed line of ITS window'; mutants M6, M9, T2, T3 red by name"
+  },
+  {
+   "id": "LAW1-267",
+   "verdict": "HOLDS",
+   "oracle": "files named `Area & \"Team\" <b>'s.xlsx`, `… P.xlsx` and `<img src=x onerror=\"document.title='PWNED'\">.xlsx` uploaded through POLARIS²'s real routes; the attribute as served; DOM after print",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe2.py one / deck -> 'served data-source (unescaped) == typed', 'the attribute is escaped as served: Prior: Area &amp; &quot;Team&quot; &lt;b&gt;&#x27;s P.xlsx …', 'no element made of a file name; nothing left after print ({title: One-Pager Compare — POLARIS², imgs: 0, left: 0})'; M3 (unescaped) red by name. NOTE E-04-N1: a real browser's upload spells the quote %22"
+  },
+  {
+   "id": "LAW1-S01",
+   "verdict": "FAILS",
+   "oracle": "print PDF per physical sheet read with pdftotext (strips, source line, schedule text) and pdftoppm; controls Letter / A4 green",
+   "evidence": "HOLDS on Letter, A4, Legal for both programs at K=1 and K>=2 (probe1/2/4/6/7) and 'a host with no source prints none' (probe3b: 'source lines [0, 0, 0], strips [2, 2, 2]'). FAILS for a LODESTAR deck on shorter paper or a scaled print: see E-04-F1 (probe5.py: 'Executive landscape: 7 physical sheets; strips/sheet [1, 0, 1, 0, 1, 0, 1]; … sheets with schedule text and fewer than 2 strips: [2, 4, 6]')"
+  },
+  {
+   "id": "NUM-396",
+   "verdict": "HOLDS",
+   "oracle": "the census's own counters read at the head + a pin removed in a copy",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe9.py -> 'TABLE: True … | compare_pptx typed: False | compare_pdf typed: False', 'census calls: 76 | charged: None | handed: 76', 'sessions: 28 | exports: 65 | errors: []'; base-B.log '109 passed in 23.17s'; C1 red: test_every_function_that_carries_a_sheet_word_is_typed. The note's '22 calls' was Ps's head: 76 today (D2e added the state key)"
+  },
+  {
+   "id": "NUM-430",
+   "verdict": "HOLDS",
+   "oracle": "the pair served through its forms at two clocks; items per slide counted from the state's pages; totals by my count (121)",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe6.py -> 'NUM-430: at clock 2026-09-01 the flagged pair splits [41, 41, 39]', 'at clock 2026-11-17 it splits [45, 45, 31]; totals 121 / 121'; unflagged [41, 41, 38] / [45, 45, 30]; the line says 121 / 120 rows at either clock, dated by that clock"
+  },
+  {
+   "id": "NUM-484",
+   "verdict": "HOLDS",
+   "oracle": "hand counts by my window rule on four inputs (Excel list, pair of lists, the schedule pair, the real SSI pair parsed from its XML by me); the probe's clock vs a data date set another day",
+   "evidence": "probe1.py (LODESTAR clock 2026-08-19 vs data 2026-05-13: 9->5, 11->7, 140->136, 142->138), probe2.py (POLARIS², dt.date.today() 2026-12-10), probe6.py (121->41, 120->40), probe10b.py: 'SSI pair window=None: my count 185 … state source == typed (185 rows)', windows -> 31 and 29, pptx and pdf one typed line each; mutants M7, M8, M10a, M10b, M11, T5, T6 red by name. The literal '783 -> 320' of d1.out is not re-derived (see unverified)"
+  },
+  {
+   "id": "NUM-489",
+   "verdict": "HOLDS",
+   "oracle": "items per slide counted from the deck JSON vs the count on each printed sheet's line; my count of the input",
+   "evidence": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe7.py -> list-005.xlsx: 'the deck's slides hold [[58, 52]] (sum == my count 110)', 'PRINT Letter: 2 sheets; the document's line/sheet [1, 1]'; compare-068: 97 rows (= Unique IDs on either side, 90 + 92 rows) on [35, 30, 32]; probe6: '121 rows' on 41/41/39; probe3b / tests: '1 items'. By design per the area brief (operator question Q6, not yet answered): the meaning is not mine to rule"
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-04-F1",
+   "class": "PRODUCT",
+   "law": "LAW 1",
+   "title": "A LODESTAR deck (K >= 2) printed on paper shorter than Letter/A4, or scaled up, puts each slide on a physical sheet with NO marking strip and no source line",
+   "repro": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe5.py deck one ; cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe5b.py   (short file name 'list.xlsx', 140 items, K = 3; page.pdf(landscape, prefer_css_page_size) read with pdftotext / pdftoppm)",
+   "printed": "P5 deck K=3 Executive landscape: 7 physical sheets; strips/sheet [1, 0, 1, 0, 1, 0, 1]; line/sheet [0, 0, 0, 0, 0, 0, 1]; sheets with schedule text and fewer than 2 strips: [2, 4, 6]  (the same for B5-ISO, B5-JIS, A5, Statement). P5b: 'A4 scale 1.03: 6 physical sheets; strips/sheet [1, 1, 1, 1, 1, 1]', 'Letter scale 1.1: 6', 'A4 scale 1.1: 7 … [2, 4, 6]'. Letter / A4 / Legal / Tabloid / A3 at 100 %: 3 sheets, [2, 2, 2]. K = 1: one sheet, 2 strips on every paper. out/exec-2.png: the whole slide, no strip.",
+   "files": [
+    "src/schedule_forensics/web/static/lodestar_studio.css (.ls-print-page{height:7.3in}, inside @media print)",
+    "src/schedule_forensics/web/static/lodestar_studio.js (printPages)",
+    "lodestar/README.md:106 (\"Print prints the slide alone, with its marking, for paper\")",
+    "tests/lodestar/test_lodestar_progress_page.py (holds sheets == K on Letter / A4 / Legal only)"
+   ],
+   "not_established": "a real printer or Chrome's own dialog (page.pdf is the stand-in); Firefox / Safari; POLARIS² decks on papers other than A5 (A5: fine, height:100vh). Known before only as a page COUNT (ATTACK-347 / UNVER-266, A6 run, A5 by arithmetic); no ruling found."
+  },
+  {
+   "id": "E-04-T1",
+   "class": "TEXT",
+   "law": "-",
+   "title": "test_no_surface_of_a_schedule_session_calls_it_a_list_or_its_tasks_rows (name, docstring) and TABLE's reason for compare_source (\"counts the slide's or a table's own rows\") are false of the source line: a pair of schedules' line says 'N rows' - the DOCUMENT's tasks - on every state answer, exported slide, PDF page and printed sheet",
+   "repro": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe9.py ; probe6.py",
+   "printed": "surfaces of the schedule sessions that say 'N rows · moves in calendar days': [('answer to a link', '11 rows · moves in calendar days'), …]; 'Prior: March.xml · Current: April.xml · 121 rows · …' on sheets of 41/41/39",
+   "files": [
+    "tests/lodestar/test_lodestar_schedule_words.py:986, :1118, :2588"
+   ],
+   "not_established": "whether the operator wants 'rows' there (the not-yet-asked record '121 rows')"
+  },
+  {
+   "id": "E-04-T2",
+   "class": "TEXT",
+   "law": "-",
+   "title": "test_the_slides_and_the_sheets_carry_the_marks_as_text says 'at K >= 2 and at K = 1, on both pages'; its ids hold no Compare page at K = 1",
+   "repro": "mut-M2.log (-k 'carry_the_marks_as_text or print_gives_every_slide')",
+   "printed": "3 failed: [timeline-three-slides], [timeline-one-slide], [compare-three-slides] - there is no compare-one-slide id",
+   "files": [
+    "tests/web/test_onepager_deck_browser.py:2479-2494"
+   ],
+   "not_established": "nothing leaks there: my probe2 printed a Compare K = 1 sheet with hostile file names (text, no element)"
+  },
+  {
+   "id": "E-04-N1",
+   "class": "NOTE",
+   "law": "-",
+   "title": "A file whose name holds a double quote, uploaded by a real Chromium, reaches the source line (state, printed sheet, pptx; POLARIS² data-source) as %22 - the form encoding, undone by neither server",
+   "repro": "cd $B/wt/E-04; WT=$PWD OUT=$B/scratch/E-04/out PYTHONPATH=$WT/src:$WT/tests python -u $B/scratch/E-04/probe8.py",
+   "printed": "LODESTAR printed line: [\"Source: Area & %22Team%22 <b>'s.xlsx · 9 items · generated 2026-08-19 by LODESTAR\"]; POLARIS data-source: Source: Area & %22Team%22 <b>'s.xlsx · 9 items · …",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py (_upload)",
+    "src/schedule_forensics/web/app.py (onepager_upload)"
+   ],
+   "not_established": "LAW 1 holds (text, no element). A quote cannot be in a Windows file name; macOS / Linux only. First noted by D2e-v2-RETURN.md:22; not in the work-list."
+  },
+  {
+   "id": "E-04-N2",
+   "class": "NOTE",
+   "law": "-",
+   "title": "Records: POLARIS² has no One-Pager PDF route (404, by design); the empty studio prints one blank sheet (no strip, nothing of the operator's); NUM-396's '22 calls' is 76 at this head",
+   "repro": "probe2.py ('/export/pdf/onepager -> 404'), probe3.py empty, probe9.py",
+   "printed": "see the logs under scratch/E-04/out",
+   "files": [],
+   "not_established": ""
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 studio line written with innerHTML",
+   "file": "web/static/lodestar_studio.js",
+   "killed_by": "test_lodestar_progress_page.py::test_law_1_a_file_named_with_the_five_marks_reaches_every_sheet_as_text[one-slide],[deck]"
+  },
+  {
+   "what": "M2 POLARIS² line written with innerHTML",
+   "file": "web/static/onepager_links.js",
+   "killed_by": "test_onepager_deck_browser.py::test_the_slides_and_the_sheets_carry_the_marks_as_text x3"
+  },
+  {
+   "what": "M3 data-source written unescaped",
+   "file": "web/onepager.py",
+   "killed_by": "test_onepager_source.py::test_law_1_a_file_named_with_the_five_marks_reaches_the_attribute_as_text[timeline-1],[timeline-2] (+3)"
+  },
+  {
+   "what": "M4 a deck's line on its first sheet only",
+   "file": "web/static/lodestar_studio.js",
+   "killed_by": "test_each_printed_sheet_carries_its_slide_its_strips_and_its_source[Letter],[A4]; test_lodestar_deck_browser.py::test_print_gives_every_page_its_own_marked_sheet x2"
+  },
+  {
+   "what": "M5 no line on the one-slide print",
+   "file": "web/static/lodestar_studio.js",
+   "killed_by": "test_lodestar_studio_browser.py::test_print_is_the_slide_alone_marked_on_white_on_one_sheet x2 (+1)"
+  },
+  {
+   "what": "M6 a previewed slide prints the state's line",
+   "file": "web/static/lodestar_studio.js",
+   "killed_by": "test_a_slide_printed_while_it_shows_a_preview_says_the_previews_line"
+  },
+  {
+   "what": "M7 the studio's line counts the WHOLE list",
+   "file": "web/lodestar_studio.py",
+   "killed_by": "test_the_state_says_the_line_each_export_route_hands_its_renderer[list, window] (+6)"
+  },
+  {
+   "what": "M8 the studio's line dated by the data date",
+   "file": "web/lodestar_studio.py",
+   "killed_by": "test_the_state_says_the_line_each_export_route_hands_its_renderer (20 failed)"
+  },
+  {
+   "what": "M9 /api/preview answers the session's line",
+   "file": "lodestar/server.py",
+   "killed_by": "test_a_preview_answers_the_previewed_slides_own_line"
+  },
+  {
+   "what": "M10a POLARIS² Timeline page counts the whole list",
+   "file": "web/onepager.py",
+   "killed_by": "test_onepager_source.py::test_the_page_carries_the_source_the_export_route_hands_the_renderer[timeline-1] (+8)"
+  },
+  {
+   "what": "M10b POLARIS² Compare page dated by the data date",
+   "file": "web/onepager_compare.py",
+   "killed_by": "test_onepager_source.py::test_the_page_carries_the_source_the_export_route_hands_the_renderer[compare-1] (+9)"
+  },
+  {
+   "what": "M11 compare_pdf's source from the whole comparison",
+   "file": "web/onepager_actions.py",
+   "killed_by": "test_the_state_says_…[pair of lists, window] (+4); test_onepager_source.py::…[render_onepager_compare_deck_pdf] x3"
+  },
+  {
+   "what": "M12 POLARIS² line only at K >= 2",
+   "file": "web/static/onepager_links.js",
+   "killed_by": "test_print_gives_every_slide_its_own_marked_sheet[timeline-k1],[compare-k1]; test_a_list_of_one_item_prints_one_marked_sheet x2"
+  },
+  {
+   "what": "M15 while a demo runs the print says its last preview's line",
+   "file": "web/static/lodestar_studio.js",
+   "killed_by": "test_a_slide_printed_after_the_demo_restored_it_says_the_states_line x4 (+1)"
+  },
+  {
+   "what": "M16 the print rule loses display:block",
+   "file": "web/static/lodestar_studio.css",
+   "killed_by": "test_each_printed_sheet_carries… x2; five_marks x2"
+  },
+  {
+   "what": "M17 app.css loses overflow-wrap:anywhere",
+   "file": "web/static/app.css",
+   "killed_by": "test_a_source_line_at_the_name_cap_prints_whole_on_one_sheet_per_slide x3"
+  },
+  {
+   "what": "M18 studio css loses overflow-wrap:anywhere",
+   "file": "web/static/lodestar_studio.css",
+   "killed_by": "test_a_source_line_longer_than_one_line_of_type_is_whole_on_every_sheet x4 (+12)"
+  },
+  {
+   "what": "T2 a deck prints a preview's line",
+   "file": "web/static/lodestar_studio.js",
+   "killed_by": "test_a_deck_printed_while_its_slide_box_shows_a_preview_prints_the_states_slides_and_line"
+  },
+  {
+   "what": "T3 a preview's line dated by its proposed data date",
+   "file": "lodestar/server.py",
+   "killed_by": "test_a_preview_answers_the_previewed_slides_own_line"
+  },
+  {
+   "what": "T5 POLARIS² pptx route drops `prepared`",
+   "file": "web/app.py",
+   "killed_by": "test_onepager_source.py::test_the_page_carries_the_source_the_export_route_hands_the_renderer[timeline-1],[timeline-2] (+4)"
+  },
+  {
+   "what": "T6 LODESTAR pptx route drops `made`",
+   "file": "lodestar/server.py",
+   "killed_by": "test_the_state_says_the_line_each_export_route_hands_its_renderer (15 failed)"
+  },
+  {
+   "what": "S4 the printed line frozen at page load",
+   "file": "web/static/lodestar_studio.js",
+   "killed_by": "test_print_gives_every_page_its_own_marked_sheet[cap130],[s120]; test_print_is_the_slide_alone_marked_on_white_on_one_sheet x2 (4 failed, 225 passed)"
+  },
+  {
+   "what": "C1 (test side) the TABLE pin of compare_source removed",
+   "file": "tests/lodestar/test_lodestar_schedule_words.py",
+   "killed_by": "test_every_function_that_carries_a_sheet_word_is_typed"
+  }
+ ],
+ "unverified": [
+  "The literal '783 -> 320 rows' of d1.out (NUM-484's witness): its lane field and window are not recorded and 'std:Active' is not offered by the mapping form. Settled by: the d1 script, or the lead naming the mapping and window. (The same pair under MY mapping: 185 / 31 / 29 == my XML count.)",
+  "NUM-396's '22 calls' at Ps's head: not re-run there; 76 at this head.",
+  "A real printer, Chrome's own print dialog, Firefox and Safari (only Chromium's page.pdf here; R-76).",
+  "F1 on POLARIS² decks for papers other than A5, and at a scale other than 100 % (not measured; its sheet is height:100vh).",
+  "LAW 1 sinks outside the sheet (log, error message, disk) for a hostile FILE NAME: not probed here (the doors / disk areas)."
+ ]
+}

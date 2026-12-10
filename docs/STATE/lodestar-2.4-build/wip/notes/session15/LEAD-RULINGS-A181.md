@@ -62,3 +62,24 @@ Asked in plain words (the lead's message of ~15:02Z); the questions are Q11, Q8,
      asked in plain words whether they want the gaps drawn, and when. Nothing is built for it without their answer.
    - A probe (workflow `operator-file-probe`) runs their file through the head's archive and sets it beside the screenshot:
      MS Project's own screen is an INDEPENDENT oracle for the done part (E-09, E-10) that no verifier had at launch.
+
+## R-78 (15:55Z) — THE OPERATOR on work stoppage (split tasks), 2026-12-10 ~10:50 AM ET — a NEW operator ruling
+- Asked: "The gaps where work stopped — do you want LODESTAR to draw them like MS Project does (the dotted stretch in the middle
+  of a bar)? (a) Yes, in 2.5.0. (b) Yes, but later — ship 2.5.0 without them. (c) No." Answer, verbatim: "YES". They did not
+  pick (a) or (b): WHEN is asked again in one line; nothing is BUILT for it until they say. Mapping and design start now (they
+  are owed under either answer, and the facts decide a 2.5.0 question either way — see the next bullet).
+- THE FACTS SO FAR (the probe's `splitprobe.txt`, MPXJ's own answer on the operator's file — read by the lead): the vendored
+  MPXJ exposes `task.getWorkSplits()`; UID 6997 has TWO segments, 2024-11-01 08:00-17:00 and 2025-01-06 08:00 - 2025-03-14 17:00
+  (no work 2024-11-04 … 2025-01-03), Stop 2025-02-07 17:00 = the status date. The MSPDI LODESTAR reads carries Stop / Resume
+  only. So TODAY's shading (start -> Stop, ruling 24) runs across nine weeks in which the file records no work: a LAW 2 question
+  for 2.5.0 whether or not the gaps are drawn (UNVERIFIED until the probe's render is read: what the head actually draws).
+- NOT the lead's to decide: when it ships; how a gap looks (the operator said "like MS Project does": a dotted stretch).
+
+## R-79 (15:55Z) — E-04-F1 (LAW 1, PRODUCT, first verifier; the second verifier is attacking it) and answer 1 are ONE build item
+- E-04's first verifier: a LODESTAR deck (K >= 2) printed on paper shorter than Letter / A4, or scaled 103 % / 110 %, puts whole
+  slides on sheets with NO marking strip and no source line ("strips/sheet [1, 0, 1, 0, 1, 0, 1]"; cause named:
+  `lodestar_studio.css` `.ls-print-page{height:7.3in}`). E-01's verifier: POLARIS's margin-box marking and its guard HOLD
+  (22 entries, 0 PRODUCT; 2 TEETH). The operator's answer 1 (R-77): LODESTAR's pages get the guard.
+- RULED: if the second verifier confirms F1, the fix and answer 1 are planned as one item — LODESTAR marks every PHYSICAL
+  printed sheet by the mechanism the re-check just held for POLARIS (ADR-0565's margin boxes + ADR-0566's guard), not by
+  fixed-height pages. Planned after E-04's second verifier returns; builder Opus high; a Fable verify (LAW 1).
