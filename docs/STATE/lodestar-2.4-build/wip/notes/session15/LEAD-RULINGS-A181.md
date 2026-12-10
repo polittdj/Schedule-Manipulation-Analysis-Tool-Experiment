@@ -448,3 +448,12 @@ real-file witness that C' now leaves unshaded (6997 and 4136; the 23 treated Uni
    LODESTAR does not draw work stoppages yet."; "N bars are drawn without shading: the file's records of the work on them
    could not be read."; list items "… — work stopped before the Stop date" and "… — not read: <the reader's reason>".
 5. The lead reads every changed assert of these two files at carry-in.
+
+## R-96 (19:52Z) — lane S, items 1-7 built; the builder asks what a record's WINDOW does with a date of the wrong shape
+- BUILT: such a window is NOT TAKEN (the slide shows all dates) — what Python 3.10 already did and what `_window` does with ANY
+  unreadable window on both interpreters; the two interpreters now give ONE answer, which was the finding (R-94).
+- RULED: CONFIRMED as built. R-94's "refused by the name the lane already uses" was written for the data date; making every
+  unreadable window REFUSE the whole restore would change a behaviour older than this lane (STOP, not RECORD: the builder
+  was right to ask). NAMED, to the backlog (costed ~20 min, tests and one sentence): a record whose window cannot be read
+  restores with no window and the page does not say so — the restore's sentence should name a window it dropped.
+- Lane S goes on to its first verifier with the builder's result as it stands.

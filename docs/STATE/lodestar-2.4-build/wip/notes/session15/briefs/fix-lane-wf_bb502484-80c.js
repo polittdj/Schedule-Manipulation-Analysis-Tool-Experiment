@@ -42,7 +42,7 @@ const b = await agent(
   { label: `build:${L}`, phase: 'Build', model: 'opus', effort: 'high', schema: RET })
 chain.push({ B: short(b) })
 if (!b) return stop('builder returned nothing')
-if (b.lead_ruling_needed) return stop('builder needs the lead')
+if (b.lead_ruling_needed && !args.ruled) return stop('builder needs the lead')  // args.ruled: the lead answered in the rulings file
 
 const loop = async (n, lens) => {
   phase('Verify ' + n)
