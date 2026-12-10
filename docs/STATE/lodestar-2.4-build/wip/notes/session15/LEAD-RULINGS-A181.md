@@ -235,3 +235,17 @@ to use the most recent version, 4 no - but in the future I want to be able to do
   N counts the bars drawn on that slide, at K = 1 and K >= 2. If that sentence cannot be added at ONE seam that every painter
   already reads, the builder STOPS with the map and the lead rules — no painter is edited on a guess.
 - DD (the data date starts at the file's status date; Compare: the CURRENT role's — R-84 (3)) is its own chain after this unit.
+
+## R-87 (17:23Z) — THE OPERATOR on the early test build, 2026-12-10 ~12:25 PM ET
+- Asked: "do you want an early test build as soon as the shading fix passes both verifiers? [default: yes]". Told: it would hold
+  the shading fix only (the data date's default only if its chain finishes in time), NOT the LAW 1 fixes, so "Large Test File
+  only, no real schedules, and don't print CUI from it"; the finished 2.5.0 is estimated Saturday to Monday. Answer, verbatim:
+  "yes - send me the early test build once it is ready however once that is done continue with the rest of the build".
+- SO: when C' (S0 + S1 + C2A) has passed BOTH verify loops, the lead (1) carries it into #738 (its own read of the diff, the gate,
+  the archive rebuilt, pushed, CI read); (2) builds a TEST archive from a scratch COPY of that commit whose screen names itself
+  — "LODESTAR 2.5.0 TEST" with the date and the commit — never the branch's own archive with "2.4.0" on it (R-80 (iii));
+  (3) runs it on the operator's own file (Text4 / Flag13), under Python 3.10 too, exports, renders and LOOKS; (4) hands it over
+  the way session 8 did (`session8/TEST-BUILD.md`: PowerShell, one step at a time, a raw address at a pushed commit, the
+  SHA-256 to compare) with what to test and what NOT to trust; (5) goes on with the rest of the build without waiting for them.
+- WHAT ONLY THEIR MACHINE CAN SHOW (ask them to look): Windows itself, real PowerPoint against LibreOffice's render, Edge's
+  print dialog and a real printer, MS Project side by side.

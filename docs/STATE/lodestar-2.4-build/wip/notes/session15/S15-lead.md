@@ -165,3 +165,14 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   again (HANDOFF / SESSION-LOG / LESSONS / NEXT-SESSION-PROMPT: both sides kept, newest first) — at the next carry-in.
 - ADR NUMBERS: 0567 is taken by #758. The build's own ADR (stage F) takes the next free number AT THAT TIME.
 - Stage E returns on disk now: 13 first verifiers, 0 second verifiers.
+
+## 17:24Z — the operator wants the early test build (R-87); the data date's design is running
+- Their words: "yes - send me the early test build once it is ready however once that is done continue with the rest of the build".
+- `briefs/mk_test_build.sh.txt`: builds a LABELLED archive from a scratch copy of a tree (tracked files plus the tree's
+  uncommitted work), VERSION patched in the copy only. Dry run on the head: see the log lines the lead read (BUILD DONE 17:23Z).
+- Workflow `data-date-design` (run wf_5377a36d-d02; Opus designer -> Opus attacker with executed probes -> fold): where the
+  default is decided (state, the control, the actions, LODESTAR's server, the layout's line, the subtitle, the record,
+  Compare), the smallest true change, what POLARIS² shares, whether the status date is one of the nine project properties
+  the build's LAW 1 rule keeps from every sink. Output `$S/build/dd/DESIGN-DD-v2.md`. Nothing is built by it.
+- CI: my notes pushes kept cancelling #738's own runs (three in twenty minutes). Notes are now committed locally and pushed
+  at checkpoints about an hour apart, or before any long wait.
