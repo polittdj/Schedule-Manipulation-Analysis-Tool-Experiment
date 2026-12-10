@@ -435,6 +435,61 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-09 — A guard must FORCE what it relies on, not merely exempt it from its own rule (R-70, R-71)
+
+* **What happened.** ADR-0566's print guard hid every body child but the two marking bars and the notice — it
+  EXEMPTED the bars from its own hide rule and trusted them to stay. #738's One-Pager deck brings its own print rule,
+  `body.op-paged>:not(.op-print-pages){display:none!important}`; on a trial merge the guard's one sheet held the notice
+  alone, both bars `display:none`: in a browser without margin boxes, a sheet with no marking. Every test of the guard
+  was green, because no page on `main` had such a rule.
+* **The class, not the case.** The fix was written against the class — any page print rule that hides the body's
+  children — and proved on `main`'s own pages with injected rules of three shapes (18 of 18 red by name before, 0
+  after), not only against #738's selector.
+* **Which mechanism wins was measured, not assumed.** An `!important` declaration in a cascade layer beats an unlayered
+  `!important` one of any specificity (Chromium 158: the layer alone held against a two-id selector); an id in
+  `:not()` lifts an unlayered fallback above a class-only rule — NOT "any" (R-72 below: the first evidence for the id
+  could not test it) — and a two-id selector still beats it, so each piece has its own twin.
+* **A fix can silently disarm an old mutant.** The twin "the notice without the marking" removed the exemption; once
+  the force existed, that mutant printed a clean sheet (`[]`). A mutation twin is a mutant of the CURRENT code: when
+  the protection gains a second layer, the twin must remove both.
+* **The lesson:** whatever a safety output depends on, the guard asserts directly (here: displayed, whatever the page
+  says); an exemption only says "not by me". And when the protection is fixed, re-attack its converse — here a page
+  rule that forces content displayed above the guard's specificity still broke it (measured: `/help` 21 sheets).
+* **The converse, closed the same way (R-71).** The hide rule now has the same two holds as the force (an id-boosted
+  unlayered copy, a copy in the layer): on the R-70 tree 12 of 24 force-show cases were red by name, after it 0. Two
+  things fell on the way. The hide rule's specificity was written as 0,2,2 and is 0,3,2 — measured with a 0,3,1 and a
+  0,3,2 force-show, not counted by eye. And the "is the hostile rule applied?" check first measured 0 for every shape:
+  `document.adoptedStyleSheets` is a LIVE array, so a copy taken by reference lost the sheet it meant to toggle. The
+  check failed closed (`changed > 0`), which is why a broken instrument stopped the run instead of passing it.
+* **A SURVIVED row is only as good as the check that was capable of refuting it (R-72).** R-70's QC-3 table recorded
+  "an id in `:not()` lets an unlayered rule out-rank any class-only page rule" as SURVIVED on two hostile shapes that
+  sit BELOW the id-less rule (0,0,1 and 0,2,1 against 0,2,2): they pass with or without the id. The verifier took the
+  id out (a mutant of the new code) and the suite stayed green on every product assert; only a shape between the two
+  specificities (0,5,1, class-only) tests the id — measured, red by name on the mutant, clean on the fix. Before
+  writing SURVIVED, mutate the thing the row is about and see which assert goes red. Second R-72 lesson: a case that
+  names "the default page" must not borrow a shared session's state from an earlier case — `/onepager` printed the
+  empty-window page in a whole-module run and the default one in a selected run; the fix clears the state and asserts
+  the page drew its slide, so the case fails by name if the premise slips.
+
+### 2026-12-09 — A fallback that depends on the reader's browser must fail CLOSED and be simulated, and a "same print" claim needs a baseline that is not the thing changed
+
+* **What happened.** ADR-0565's every-sheet marking is drawn in `@page` margin boxes, which only Chromium paints; the
+  launcher opens the OS default browser. R-69: any browser not SHOWN to be Chromium 131+ (`navigator.userAgentData`
+  brands) prints ONE sheet — the bars and a notice — and nothing else (ADR-0566).
+* **Simulate what you cannot run.** No Firefox or Safari here: an init script deleting `Navigator.prototype.userAgentData`
+  makes Chromium the browser that is not shown to be Chromium; its margin boxes still paint, so the check reads the
+  CONTENT AREA (what a margin-box-less browser prints) and says so. The brand decision is tested on spoofed lists.
+* **Inherited ink is the page's ink.** The notice inherited the print block's black on every `_page` route, but the
+  boot screen's own grey printed it at 2.6:1 — found only because the check measured the paper on a second document.
+* **"Unchanged" needs an independent baseline.** Two prints of one page differ (the sysmon HUD's text); `/` differs
+  even between two servers of the SAME old tree (an animated shape). The suite strips the change out of the page in place
+  and prints again (HUD frozen); a scratch run served the old tree and the new side by side — 20 of 24 identical, the
+  other 4 the same noise the old tree shows against itself.
+* **A playwright route handler with a defaulted second parameter is called with `(route, request)`:** the request
+  overwrote the closure. Build handlers with a factory.
+* **The lesson:** a protection that depends on the client must default to the safe output and be lifted only by positive
+  evidence — and its cost (here: Chromium with scripting off prints the notice) belongs in the ADR, measured.
+
 ### 2026-12-09 — A fix round closes the instance it is handed; say the CLASS, or the next verifier finds its twin (G6 / Pe, #756; session A179)
 
 * **What happened.** Four verify rounds in a row found a LAW 1 guard that ran a CUI session only: the studio's printed strips
