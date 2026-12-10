@@ -374,3 +374,22 @@ E-01's QUESTION IS OPENED, not waved through: whether Chromium's REAL print dial
 the @page margin boxes that carry POLARIS's marking (ADR-0565 left it UNVERIFIED; it is the SUPPORTED path, and lane P would
 copy the mechanism). Lane P's design must MEASURE it in a headed Chromium (the full browser is on this machine; xvfb-run:
 see the design's notes) before anything is built on it. If the boxes vanish there, that is a LAW 1 finding on `main`.
+
+## R-92 (19:07Z) — lane X's builder STOPPED before editing (two premises of the lane brief fell); the lead rules
+- FELL: "the workbook can be handed the marking inside reports/" — `reports/*` imports nothing from `web/*`; LODESTAR's only seam
+  holding the session's sentence is `lodestar/server.py` `_get` (lane S's file), POLARIS's is `web/app.py` `_export_response`.
+  FELL: "the header says exactly what the slide's strips say AND a CUI workbook does not move" — the strips read "Controlled
+  Unclassified Information • CUI", the workbook (ADR-0113) "CONTROLLED UNCLASSIFIED INFORMATION (CUI)"; changing the CUI words
+  turned 21 pins red in a copy, the input hashes of `test_record_2_2.py` among them.
+- RULED (the builder's own proposal): `render_xlsx(tableset, *, marking: str | None = None)`. None writes TODAY'S BYTES — every
+  CUI workbook and every internal caller is unchanged, ADR-0113's words stand, and a caller that forgets the argument
+  OVER-marks (the safe direction). A call site hands in the session's UNCLASSIFIED sentence (the one the slide's strips
+  carry in that session — one source of the words) only when the session is UNCLASSIFIED. Escaped for XML and for Excel's
+  header codes. The operator asked that the header FOLLOW the session's marking, not that the CUI wording change.
+- OWNERSHIP: lane X takes POLARIS's call site in `web/app.py` `_export_response` (no lane holds it; say in the return every
+  export route that passes through it), and — ONLY the export call-site lines — in `lodestar/server.py` `_get` (the
+  `_EXPORT_MEDIA` loop and the risks-template route). Lane S is editing OTHER functions of that file in its own worktree: the
+  lead merges the two at carry-in (three-way; a conflict there is the lead's to resolve by reading both). Nothing else in
+  `server.py` is lane X's.
+- NAMED CONSEQUENCE: `web/app.py` is the PRODUCT. Every POLARIS workbook exported in an UNCLASSIFIED session changes its printed
+  header and footer; the ADR says so, and the product's version moves at the build's close-out (stage F), not in this lane.

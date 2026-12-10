@@ -26,3 +26,13 @@ return before you touch them; if a call site sits in a file another lane holds �
 `tests/reports/test_workbook_marking.py`; an existing test file only to move a pin BY NAME.
 The module is carried by the archive: Python 3.10 syntax, std-lib only, a 3.10 probe, "REBUILD NEEDED". MUTANTS in copies, each
 red BY NAME: the marking hard-wired to CUI; to UNCLASSIFIED; taken from the wrong session field; missing on the second sheet.
+
+## AMENDED BY R-92 (read it WHOLE in the rulings file; it WINS over items 2 and 3 above and over "YOU OWN")
+- THE SEAM: `render_xlsx(tableset, *, marking: str | None = None)`; None = today's bytes (prove every CUI pin unmoved: the three
+  pinning files green with NO pin touched); a call site passes the session's UNCLASSIFIED sentence only in an UNCLASSIFIED
+  session — the same constant the slide's strips use there (find it; one source of the words).
+- YOU ALSO OWN: `src/schedule_forensics/web/app.py` — ONLY `_export_response`'s call (list every export route that passes
+  through it, and show each in both markings); `src/schedule_forensics/lodestar/server.py` — ONLY the export call-site lines of
+  `_get` (the `_EXPORT_MEDIA` loop and the risks-template route). Touch nothing else in either file: lane S is editing other
+  functions of `server.py` in another worktree and the lead merges the two.
+- `web/app.py` is exempt from E501 and is NOT carried by LODESTAR's archive; `server.py` and `xlsx.py` ARE (3.10 probe).
