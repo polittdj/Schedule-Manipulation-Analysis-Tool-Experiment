@@ -39,3 +39,23 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   NUMBERS / LAW 1 line is closed only by the lead's model or a ruling), checks every pointer against the tree, groups the open
   lines into 8-14 CHECK AREAS with an independent oracle each -> two Opus attackers (completeness; is the plan checkable) -> fold.
   Outputs: `$S/build/STAGE-E-WORKLIST.md`, `worklist.json`, `notes/ATTACK-*.md`, `notes/FOLD.md` (copied here when done).
+
+## 14:22Z-14:40Z — the synthesizer's first pass; R-74; the attack is running
+
+- Synthesizer (Opus high, 10 min, 284k tokens): 2,516 raw -> 2,361 canonical, 2,025 OPEN (NUM 495, LAW1 321, ATTACK 308, UNVER 282,
+  BACKLOG 238, RECORD 143, STAGEF 132, R16 39, SLACK 34, ZF09 33), 336 closed / superseded; 816 open NUM + LAW1 lines in 15 areas
+  (E-01 … E-15; near-duplicate restatements remain, so the ~40-line cap did not hold); 147 pointers NOT FOUND today (renamed or
+  removed: a verifier locates by behaviour); 8 conflicts X-01 … X-08; 18 questions for the operator; the costed backlog sums to
+  135 min (most backlog lines carry no cost). ITS OWN CAVEAT: dedupe and filing are by word overlap — testimony until attacked.
+- It STOPPED the chain with `lead_ruling_needed` = X-01 (does stage E build ruling 16?). The lead read the four passages it cited
+  (CONTRACT :998, S7-lead :133, NEXT-SESSION :182 and :249) and grep'd the tree (0 hits) -> R-74 in `LEAD-RULINGS-A181.md`:
+  NOT built inside stage E's re-check; one question to the operator with O3 and O5; default "not in 2.5.0".
+- "The real pair" per the synthesizer (UNVERIFIED by the lead): `00_REFERENCE_INTAKE/mpp/Large Test File.mpp` and
+  `Large Test File2.mpp`, target Unique ID 5603, probe `session8/lead-probe-g5-slack.py.txt`, 15 rows seen and never checked;
+  SSI path exports exist only for UID 152. The oracle: the product's own driving-slack engine on the same files and target.
+- Resumed the workflow (same run id) with R-74 in the attackers' and the folder's prompts; the synthesizer's result replays from cache.
+- Written while it runs: `briefs/_BRIEF-E-VERIFY.md` — the common brief of stage E's verifiers (Fable, effort high; one check area
+  each, in its own detached worktree `$S/build/wt/E-nn`; refute with an independent oracle; mutants only in copies; fix nothing;
+  findings PRODUCT / TEETH / TEXT; a JSON file and a RETURN per area; a 75-minute cap, "not reached" = UNVERIFIED).
+- CONTEXT at 14:25Z: 264,623 of 368,000 (71.9 %, the meter's WARN_70). The operator has not typed `/autocompact 1m` yet
+  (`get_session`: max_tokens 400,000, threshold 367,000). The hand-off (`NEXT-LEAD-PROMPT.md` here) is written before 85 %.
