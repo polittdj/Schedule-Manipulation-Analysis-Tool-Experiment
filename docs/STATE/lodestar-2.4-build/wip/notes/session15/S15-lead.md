@@ -187,3 +187,15 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 - Stage E: 17 of 21 first verifiers back; no second verifier has started (the pipeline runs
   every first verifier before any second one — two at a time per workflow).
 - CI: #2228 (#758) and #2229 (#738's notes head c885e4e8) in progress at 18:13Z.
+
+## 18:48Z — stage E's even half is in (R-89); fix lane S launched; #758 marked ready
+- Workflow wf_95ae0ccd-fba: 13 agents, 4.48 M tokens, 3 h 47 min. Ten areas, 5 PRODUCT findings, ALL FIVE confirmed by a second
+  verifier's own reproducer: E-04-F1 (print, LAW 1), E-08-F1 (+ a second site, `xdg-open`; LAW 1), E-08-F2 (encoding, LAW 2,
+  no known writer reaches it), E-14-F1 and E-14-F2 (restore, LAW 1; F1 also in the released 2.4.0). E-07-F1 confirmed too
+  (`E-07-v2-RETURN.md`, from the odd workflow). ZF-09: E-12 held 18 of 18 — the headline's K and counts are right.
+- R-89 sets four fix lanes with disjoint files. LANE S is running: workflow `fix-lane` (generic script
+  `briefs/fix-lane-wf_bb502484-80c.js`, args lane LS; brief `lanes/LS.md`; worktree `$S/build/wt/LS` at 1bd831ae).
+  Lane P's design, lane X, lane R and DD wait as R-89 says. First verifiers back: 20 of 21.
+- #758: nine of nine checks green on 677ef504 (CI #2228), mergeable clean, current with main 54c5c962; marked ready 18:44Z
+  (the steward skill read first); the Codex review started 18:44Z; the lead merges after it, or at 18:55Z's check-in.
+- ASKED OF THE OPERATOR: may a restored file ever LOWER the session's marking (E-14-F2)? The lead recommends never.

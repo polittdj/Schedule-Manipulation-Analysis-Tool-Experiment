@@ -1,0 +1,50 @@
+# LANE S — the server's doors, start-up and restore (LAW 1). Lead A181, ruling R-89. Read R-82 and R-89 WHOLE first.
+
+Head H = the commit your checkout was made at. Five confirmed or first-verifier findings and two surviving mutants on LAW 1
+guards. For EACH: read the verifier's own files (testimony: reproduce it FIRST on the untouched checkout, command + printed
+line in your notes), then a test that is RED on the defect, then the smallest fix. Verifier files are under `/tmp/claude-0/s/563901153162/scratchpad/build/notes/`
+(`<area>-v1.json`, `-v1-RETURN.md`, `-v2.json`, `-v2-RETURN.md`) and their probes under `/tmp/claude-0/s/563901153162/scratchpad/build/scratch/<area>/`.
+
+1. E-08-F1 (v1 + v2 CONFIRMED). `src/schedule_forensics/lodestar/shortcut.py` looks `gio`, `py`, `powershell` up with a bare
+   `shutil.which`; `src/schedule_forensics/lodestar/__main__.py` opens the browser through `webbrowser.open`, which ran a planted
+   `./xdg-open`. FIX: every program LODESTAR starts is found by the rule the bridge already uses for Java (find it in the
+   bridge module by name — E-08-v2 cites it — and REUSE it; do not write a second rule): never the working folder, never a
+   relative or empty PATH entry. For the browser: do not let `webbrowser` search PATH on its own — find out by READING
+   CPython's `webbrowser` module in THIS interpreter and in 3.10 how it resolves a browser, and choose the smallest change that
+   makes a planted `./xdg-open`, `./x-www-browser`, `./gio` unreachable on Linux and leaves Windows (`os.startfile`) and
+   macOS (`open`) as they are; say what you could not run (Windows, macOS: UNVERIFIED) and never guess an API. If no program
+   passes the rule, LODESTAR prints the address and says so — it never falls back to an unsafe lookup.
+2. E-07-F1 (v1; the second verifier is still out). A page of another origin reaches the state, a page and an export, and takes
+   the one-shot sentence, through a WebSocket handshake (no `Sec-Fetch-*`, only `Origin` + `Upgrade`). FIX in
+   `src/schedule_forensics/lodestar/server.py` (`_may_get` and what it serves): a request that carries an `Origin` that is not
+   this server's own, or an `Upgrade` / `Connection: upgrade` header, is refused BEFORE any state is read or changed — fail
+   closed; the page's own same-origin requests and a plain address-bar navigation still work (prove both, in a real Chromium).
+   Correct the false sentence the verifier names (E-07-F3: "an old browser, a program").
+3. E-07-T1 (TEETH). Nothing pins the listening address: bound to 0.0.0.0, 385 tests pass. ADD the test that reads the BOUND
+   socket's own address of the real server and is red BY NAME on that mutant.
+4. E-14-F1 (v1 + v2 CONFIRMED; also in released 2.4.0). `restore_payload` (find it: `reports/session_payload.py`, and its caller
+   in `web/onepager_actions.py` / `web/lodestar_actions.py`) writes the record's lists to the session, THEN raises on a data
+   date that is not yyyy-mm-dd, BEFORE the record's marking is applied. FIX: everything that can refuse is read and judged
+   BEFORE the session is touched; a bad date is refused BY NAME (the house wording for a refused record), the session unchanged
+   to the byte (lists, marking, settings — assert it); no HTTP 500. Then look for the CLASS: every other value of the record
+   read after the first write to the session (the second verifier lists sites in `E-14-v2.json`) — fix each the same way or say
+   why it cannot raise.
+5. E-14-F2 (v1 + v2 CONFIRMED). On the no-script form route a restore that changes the session's marking says nothing. FIX: the
+   restore's sentence reaches the landed page's banner on the form route as it reaches the toast on the scripted one (the
+   verifier points at `web/lodestar_actions.py`), escaped, on both pages. DO NOT change WHETHER a restore may lower the marking:
+   that is asked of the operator; build nothing for it.
+6. E-06-F1 (TEETH). `web/lodestar_studio.py`'s file card: with `_e(doc.source)` removed, 256 tests pass. ADD the test that feeds
+   a file NAME holding the five marks through the real upload route and counts the elements the card makes; red BY NAME on it.
+
+YOU OWN: `src/schedule_forensics/lodestar/shortcut.py`, `src/schedule_forensics/lodestar/__main__.py`,
+`src/schedule_forensics/lodestar/server.py`, `src/schedule_forensics/reports/session_payload.py`,
+`src/schedule_forensics/web/lodestar_actions.py`, `src/schedule_forensics/web/onepager_actions.py` (the restore path only), and
+NEW test modules `tests/lodestar/test_lodestar_lane_s_*.py`; an EXISTING test file only to move a pin BY NAME with its reason.
+NOT YOURS (other lanes hold them): `reports/schedule_read.py`, `web/lodestar_schedule.py`, `reports/onepager*.py`, every
+`web/static/*`, `web/lodestar_shell.py`, `web/lodestar_launch.py`, `web/lodestar_studio.py` (item 6 adds a TEST only),
+`reports/xlsx.py`. If a fix needs one of them: STOP with `lead_ruling_needed`.
+EVERY module here is carried by the archive: Python 3.10 syntax, std-lib only, a 3.10 probe of each changed module, "REBUILD
+NEEDED". MUTANTS in copies, each red BY NAME: the PATH rule bypassed for each of the tools; the Origin check removed; the
+Upgrade check removed; the date judged after the first write; the banner sentence dropped; 0.0.0.0. The full gate of the
+common brief; additionally run EVERY file under `tests/lodestar/` whose name holds `server`, `restore`, `shortcut`, `main`,
+`doors`, `origin` or `launch`, one at a time, before your edit and after.

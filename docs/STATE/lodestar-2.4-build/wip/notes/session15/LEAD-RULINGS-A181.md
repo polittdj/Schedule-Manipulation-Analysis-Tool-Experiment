@@ -278,3 +278,37 @@ listed; v2 was rewritten on them. The lead read the attack's own list and the de
   function is how a merge goes wrong. So the early test build (R-87) most likely does NOT hold the data date's default.
 - STILL OPEN, the operator's machine only: A8 (what MS Project itself falls back to when a file has no status date); A5's
   sub-case (a status stamp at 00:00 — no instance in 72 committed files).
+
+## R-89 (18:47Z) — stage E, the EVEN areas are in (E-02 … E-20: ten first verifiers, three second verifiers; 4.48 M tokens)
+CONFIRMED by a second Fable verifier with its own reproducer (each goes to the fix round; none is dismissed):
+- E-04-F1 (LAW 1): a deck of K >= 2 printed on paper whose short side is under 8.1 in (Executive, B5, A5, Statement), or scaled
+  (Letter >= 120 %, A4 >= 110 %: a bare sheet; Letter 106-110 %, A4 103 %: one strip lost), puts whole slides on sheets with NO
+  marking. One site: `lodestar_studio.css` `.ls-print-page{height:7.3in}`. POLARIS² measured fine. -> LANE P (R-79: the margin
+  boxes and the guard; with the operator's answer 1). Designed and attacked before it is built.
+- E-08-F1 (LAW 1): the first run executes a working-folder `gio` when PATH holds `.` or an empty entry (`shortcut.py`), AND
+  every start executes a working-folder `xdg-open` through `__main__.py`'s `webbrowser.open` (the second verifier's
+  same-class site). Windows (`py`, `powershell`): read only, UNVERIFIED. -> LANE S: tools are looked up by the bridge's own
+  PATH rule (`mpp_bridge.py`: never the working folder, never a relative or empty entry), the browser opener included.
+- E-08-F2 (LAW 2): an XML that declares a single-byte encoding, or declares UTF-8 over invalid bytes, is read as UTF-8 and
+  draws U+FFFD with a pass toast. No known writer produces one (MS Project and MPXJ write UTF-8; 38 tracked XML files: none).
+  RULED: REFUSED BY NAME (a declared encoding that is not UTF-8; bytes that are not valid UTF-8) — never read by the
+  declaration (G14 stands), never drawn garbled. -> LANE R, after C' is carried in (same file as S1's reader).
+- E-14-F1 (LAW 1, also in the RELEASED 2.4.0): a record whose data date is not yyyy-mm-dd (the export's date cell TYPED in a
+  spreadsheet) answers HTTP 500 AFTER its lists are on the session and BEFORE its marking is applied: a CUI export's list is
+  then drawn and exported under Unclassified strips. -> LANE S: the date is read before the session is touched; refused by name.
+- E-14-F2 (LAW 1): on the no-script form route a restore that LOWERS the session's marking says nothing, and the other page's
+  CUI deck loses its strips. -> LANE S: the restore's sentence is written to the landed page's banner. WHETHER A FILE MAY LOWER
+  THE MARKING AT ALL is the operator's (asked in plain words; the lead recommends: a restore may raise it, never lower it).
+ALSO TO THE FIX ROUND, not the backlog (a surviving mutant on a LAW guard reopens the stage, ADR-0564): E-07-T1 (nothing pins
+the listening address), E-06-F1 (the file card's escape), E-20-F1 (no test reads a schedule on Python 3.10), E-02-F1 (no test
+holds that LODESTAR's printed strips can be READ — lane P). E-07-F1 (a foreign page through a WebSocket handshake) is in LANE S
+now on the first verifier's reproducer; its second verifier (the odd workflow) is still to return — if it REFUTES, the lead
+rules again before that fix is kept.
+HELD: E-12 (pager, headline, sheets: 18 of 18; ZF-09's final word is YES, the counts are right — 3 TEETH, 2 TEXT to the
+backlog), E-16 (13 of 14; R-35's change-summary box is still the operator's Q1), E-06, E-10, E-18, E-20 (no PRODUCT).
+THE LANES (each: a builder on Opus high in its OWN worktree, files strictly disjoint from every other lane in flight; a Fable
+first verifier; a Fable second verifier — LAW 1 / numbers; fix and re-verify after each; the lead carries each lane in):
+- LANE S (server, start-up, restore): E-07-F1, E-07-T1, E-08-F1 (+ the opener), E-14-F1, E-14-F2 (the sentence), E-06-F1.
+- LANE P (print): E-04-F1 + the print guard + E-02-F1 + Chrome's translate offer off (answer 4; the page head) — design first.
+- LANE X (the workbook's and the .docx's header / footer follow the session's marking — answer 2): after the odd areas return.
+- LANE R (reader): E-08-F2, E-20-F1 — after C' is carried in. DD (R-88) after C' as well. The TEETH / TEXT backlog ONCE, last.
