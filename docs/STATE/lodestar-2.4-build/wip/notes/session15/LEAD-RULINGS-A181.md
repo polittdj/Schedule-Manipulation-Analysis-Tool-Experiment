@@ -141,7 +141,7 @@ Asked in plain words (the lead's message of ~15:02Z); the questions are Q11, Q8,
 - E-05 (what a sink may carry): 31 of 32 HOLD, 14 mutants all red — clean. E-10 (shading): 7 of 8 HOLD, 3 TEETH, 1 TEXT; its N1
   repeats R-80 from a third independent reading.
 
-## R-83 (17:35Z) — the split-bars design after its premise attack: the lead's rulings L1-L9 (`session15/splits/DESIGN-v2.md` §6)
+## R-83 (16:50Z) — the split-bars design after its premise attack: the lead's rulings L1-L9 (`session15/splits/DESIGN-v2.md` §6)
 The attack (three Opus attackers, executed probes on the untouched tree) FELLED P2, P13, P4 and six unlisted premises; the design
 was rewritten on what fell (QC-3: recorded in DESIGN-v2 §1-§2). The lead read §3 (the data rule) and §4's first two sub-stages whole.
 - L1 YES — the data rule is THE STOPPAGE RULE of §3: the Type 1 / Type 2 blocks of EVERY booking of a task (the unassigned one
@@ -174,7 +174,7 @@ was rewritten on what fell (QC-3: recorded in DESIGN-v2 §1-§2). The lead read 
   NO new file under `tests/fixtures/` (the build's standing rule): synthetic schedules are built in test code; the real-file
   witnesses are the committed `00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp` and the fixtures already in the tree.
 
-## R-84 (17:55Z) — THE OPERATOR'S FIVE ANSWERS of 2026-12-10 ~12:50 PM ET, verbatim, and what each makes owed
+## R-84 (17:03Z) — THE OPERATOR'S FIVE ANSWERS of 2026-12-10 ~12:50 PM ET, verbatim, and what each makes owed
 Asked as five numbered yes / no lines (the lead's message of ~16:48Z, question 1 re-priced at ~17:40Z: "main slide only, 3-6
 working days; both slides, 4-7; no gaps but stopped tasks left unshaded, 1-2"). Their reply, whole:
 "1 no - save this for later, 2 no - if a summary row is flagged i want it included, 3 yes - and if comparing files I want you
@@ -204,7 +204,7 @@ to use the most recent version, 4 no - but in the future I want to be able to do
    (source "experiment", enforced — `get_session`, 13:45Z). UNVERIFIED, and the ADR must say so: that a project-file entry
    beats that source; the next Fable session's first `get_session` settles it.
 
-## R-85 (18:20Z) — S0's question: how the reader shows a task whose segments are WITHHELD (S0 stopped the chain for this)
+## R-85 (17:10Z) — S0's question: how the reader shows a task whose segments are WITHHELD (S0 stopped the chain for this)
 - RULED (b), with the reason: `SchedTask.segments_withheld: str = ""`, the LAST field, after `segments`. Empty = the rule judged
   the task (its `segments` is `()` or two or more ranges). Not empty = the NAME of the refusal, one of a closed set of module
   constants in `reports/schedule_read.py` (a reversed block; a worked block outside the task's span; an unreadable block) — a
@@ -221,7 +221,7 @@ to use the most recent version, 4 no - but in the future I want to be able to do
 - OWED AT CARRY-IN (the lead): read CI's own log line for `test_schedule_splits.py`'s regeneration test — a SKIP there (no
   `jdk.compiler` on the runner) means the committed table is re-derived by nothing on CI, and that is a finding, not a pass.
 
-## R-86 (18:20Z) — C' is built and verified as ONE unit: S0 + S1 + C2a (the operator's "save this for later", R-84 (1))
+## R-86 (17:10Z) — C' is built and verified as ONE unit: S0 + S1 + C2a (the operator's "save this for later", R-84 (1))
 - C2a (NUMBERS, LAW 2), after S1, in the same worktree: `web.lodestar_schedule._done_part` consults the reader's segments.
   THE RULE: for a non-summary, non-milestone task, the done part is None (no span, no mark, an eleven-cell record row) when
   (i) `segments_withheld` is not empty, or (ii) the task has two or more segments and some segment ENDS on a date strictly

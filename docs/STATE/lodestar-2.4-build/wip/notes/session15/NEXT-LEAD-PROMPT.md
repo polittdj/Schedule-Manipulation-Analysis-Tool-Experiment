@@ -37,7 +37,7 @@
   stays IN; the data date starts at the file's own status date (Compare: the most recent version = the CURRENT role, the
   lead's reading, told to the operator); an .xml from MS Project is a FUTURE ask; Fable 5.2 goes into the repo's settings
   through its own pull request from main (branch `claude/quirky-bell-uuce65`).
-- BUILD IN FLIGHT at 17:55Z: workflow `splits-s0-s1` in worktree `/tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL`
+- BUILD IN FLIGHT at 17:03Z: workflow `splits-s0-s1` in worktree `/tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL`
   (uncommitted until the lead carries it in — if this container is gone, S0 / S1 are rebuilt from `briefs/splits-s0-s1-*.js`).
   After it: C2a (`_done_part` consults segments), DD (the data date's default), then stage E's fix round.
 - PRODUCT findings waiting for their second verifier at 16:45Z: E-04-F1, E-07-F1, E-08-F1, E-08-F2 (R-79, R-82).

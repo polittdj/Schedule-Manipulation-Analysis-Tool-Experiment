@@ -126,7 +126,7 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   (why this session began at 400k). Whether a repo entry would beat the "experiment" source is UNVERIFIED.
 - The meter at 16:40Z: 418,736 of 920,000 (45.5 %).
 
-## 17:55Z — the operator answered all five (R-84); the design's attack (R-83); S0 + S1 running
+## 17:03Z — the operator answered all five (R-84); the design's attack (R-83); S0 + S1 running
 - Premise attack: 1.2 M tokens (Opus), 35 min. P2, P13, P4 and six unlisted premises FELL; DESIGN-v2 rewritten on them; the lead
   ruled L1-L9 (R-83) after reading §3 and §4's first two sub-stages whole.
 - Workflow `splits-s0-s1` (run wf_5597ac59-39d, worktree `$S/build/wt/SPL` from e0a0c215): S0 oracle (Opus) -> S1 reader only
@@ -136,3 +136,17 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 - NEXT, in order: (1) the settings pull request from `claude/quirky-bell-uuce65`; (2) when S0 + S1 return: chain 2 in the same
   worktree — C2a (`_done_part` consults segments; the slide says so), DD (the data date's default), their two verify loops;
   (3) stage E's fix round once the second verifiers are back (R-79, R-82), sequenced so that no two builders hold one file.
+
+## 17:11Z — S0 back and stopped for the lead (R-85); the chain extended to C' (R-86); a lesson about the lead's own clock
+- S0 (Opus, 16.5 min, 303k tokens): `tests/reports/GapSplits.java`, `splits_oracle.py` (1,627 lines of literals: every committed
+  .mpp, MPXJ 16.2.0), `test_schedule_splits.py` — "29 failed, 27 passed": all 29 `AttributeError: 'SchedTask' object has no
+  attribute 'segments'` (red as designed). Its scratch prototype of the rule equals MPXJ_W to the minute on all 12 split-bearing
+  committed files; the "every hole splits" twin gives 151 on the committed twin (red by name). It asked how a withheld task is
+  shown -> R-85. The chain was resumed (same run id; S0 from cache) with S1 -> C2A -> two Fable verify loops over the unit.
+- THE SETTINGS CHANGE (R-84 (5)) is being built by workflow `settings-fable-1m` IN THE MAIN CHECKOUT (branch
+  `claude/quirky-bell-uuce65`). MISTAKE, the lead's: it should have had its own worktree — the stop hook saw the builder's
+  half-written files there and asked for a commit and a push. NOT done mid-flight: a commit now would publish half-rotated
+  state documents and empty the `git diff` the independent reviewer reads (QC-1: never mutate the instrument). It is committed
+  and pushed the moment the reviewer returns.
+- LESSON (for LESSONS-LEARNED at close-out): the lead wrote ruling times from memory three times today and was up to an hour
+  off each time; every notes entry now takes its time from `date -u` in the same command that writes it.
