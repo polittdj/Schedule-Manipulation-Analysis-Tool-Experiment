@@ -59,3 +59,6 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   findings PRODUCT / TEETH / TEXT; a JSON file and a RETURN per area; a 75-minute cap, "not reached" = UNVERIFIED).
 - CONTEXT at 14:25Z: 264,623 of 368,000 (71.9 %, the meter's WARN_70). The operator has not typed `/autocompact 1m` yet
   (`get_session`: max_tokens 400,000, threshold 367,000). The hand-off (`NEXT-LEAD-PROMPT.md` here) is written before 85 %.
+
+## ~14:45Z — the operator: `/autocompact 1m` ran ("Auto-compact window for Fable 5.2 set to 1m tokens"); ruling 16: "Don't do this now."
+- Recorded under R-74. Ruling 16 is out of 2.5.0; stage F owes the sentence that says so.

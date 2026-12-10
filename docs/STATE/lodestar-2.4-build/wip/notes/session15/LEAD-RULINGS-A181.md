@@ -13,3 +13,8 @@
   2.5.0, or 2.5.0 ships without it) together with O3 and O5; until they answer, the default is: not in 2.5.0, and stage F's ADR
   and README say so in words. WHY: building a NUMBERS feature on unanswered operator questions is the failure QC-3 names
   (a plan executed on an untested premise), and it is not the lead's to decide what the operator asked to leave for later.
+- THE OPERATOR ANSWERED (typed in this session, 2026-12-10 ~14:45Z / 9:45 AM ET). Asked: "Should LODESTAR 2.5.0 include the
+  'Finish minus a date you pick, in working days' column (your ruling 16, the finish variance) — or ship 2.5.0 without it and do
+  it later?" Answer, verbatim: "Don't do this now." So ruling 16 is NOT in 2.5.0: nothing of it is built in stage E or stage F;
+  O3 and O5 are not asked now; stage F's ADR and README say in words that the delta basis is not in 2.5.0 (later, if the
+  operator asks). R-48's "ruling 16" item is CLOSED this way; X-01 is closed.
