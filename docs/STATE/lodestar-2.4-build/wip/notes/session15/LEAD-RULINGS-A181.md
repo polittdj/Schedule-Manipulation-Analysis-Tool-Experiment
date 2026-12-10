@@ -510,3 +510,26 @@ real-file witness that C' now leaves unshaded (6997 and 4136; the 23 treated Uni
   (iv) The rule's Python and the oracle's Java stay two implementations from L1's words, on two readings of the calendar.
 - T1, T3 (surviving mutants on numbers guards), T2, TX1-TX3: the fixer. The verifier's notes on complete bars shaded over
   uncovered lead / trail days and on MS-Project-style day blocks go to the SECOND verifier's lens.
+
+## R-100 (21:04Z) — lane P's design (measured, attacked, folded: `session15/lanep/DESIGN-P-v2.md`). A LAW 1 FINDING ON MAIN FIRST
+- **LAW 1, POLARIS ON `main` (v1.0.318), MEASURED:** in Chromium's REAL print dialog at **Margins: None**, sheets 2 … n-1 of
+  every multi-sheet POLARIS page print with NO marking — ADR-0565's margin boxes are placed off the paper (the top line at
+  y = -3.2 pt, no bottom line): `/help` on A4, sheets 2-20 of 21; on Letter, 2-22 of 23. Three drivers and two routes of the
+  dialog agree (the designer's two, the attacker's own); through the kiosk route "Minimum" fails the same way, through the
+  dialog's own select it marks every sheet. ADR-0565 :132-133 left exactly this UNVERIFIED; E-01's HOLD on it is REOPENED.
+  RULED: its OWN POLARIS item, from `main`, a hotfix like #757 — NOT lane P, NOT #738. The next lead designs it (measured
+  input: `position:fixed` print bars repeat on every sheet at None but cover content rows). THE OPERATOR IS TOLD NOW, with
+  the workaround: print POLARIS pages with the dialog's Margins at "Default".
+- LANE P (LODESTAR), the design's twelve questions: 2 YES — R-79 is AMENDED: LODESTAR prints page-high in-flow sheets
+  (`100vh`), NO margin boxes (measured: K = 3 gives 3 sheets, 2 strips and 1 source line each, at A5 None / Minimum, Letter
+  130 %, A4 110 %); 3 YES (LODESTAR serves POLARIS's `printguard.js` unchanged; ADR-0543 amended for that one file); 4 YES;
+  5 YES (the launch page and the empty studio print the two bars and "Nothing on this page prints. Load a list or a
+  schedule, then print its slides." — the operator's words to change); 6 YES (the three false sentences corrected in the
+  change); 7 YES (eleven pins move BY NAME, a lead note each; the archive test's "59" becomes "60"); 8 YES (A6 at 200 % with
+  a 330-character source line is a README limit); 9 YES; 10 YES; 11 YES — the operator's answer 4 needs no markup change
+  (the opt-outs are already in the page), and whether Chrome or Edge still OFFER to translate is asked of the operator on
+  the test build (not observable headless: UNVERIFIED); 12 — the proxy refuses every such connection; noted, no rule added.
+- LANE P IS NOT BUILT. The next lead launches it from DESIGN-P-v2 §"sub-stages" (P1 the sheets, P2 the guard and the words,
+  P3 the documents) with the generic fix-lane script, a Fable first and second verifier (LAW 1). It touches
+  `web/lodestar_shell.py`, `lodestar/server.py` (STATIC_ASSETS) and `web/lodestar_studio.py` — files lanes S, X and C' also
+  hold: build it AFTER they are carried in.

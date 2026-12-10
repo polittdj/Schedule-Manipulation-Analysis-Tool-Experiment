@@ -1,8 +1,8 @@
 diff --git a/src/schedule_forensics/reports/schedule_read.py b/src/schedule_forensics/reports/schedule_read.py
-index 2bbfb5be..9496d516 100644
+index 2bbfb5be..5281732d 100644
 --- a/src/schedule_forensics/reports/schedule_read.py
 +++ b/src/schedule_forensics/reports/schedule_read.py
-@@ -3,14 +3,18 @@
+@@ -3,14 +3,20 @@
  LODESTAR is one file that runs on Python 3.10 with no third-party package, so it cannot carry the
  product's importer (:mod:`schedule_forensics.importers.mspdi` needs pydantic and Python 3.11).
  This module reads the same document the same way, for the part a One-Pager needs: the tasks, the
@@ -19,12 +19,14 @@ index 2bbfb5be..9496d516 100644
  something the product does not (the row number, the baselines numbered 1 to 10, a custom field
 -with no value) the value is the file's own text, never a derived one.
 +with no value) the value is the file's own text, never a derived one — save ONE reading, named:
-+a task's worked segments are DERIVED, from work blocks the product never reads, and are held to
-+MPXJ and to MS Project's own screen instead (``tests/reports/test_schedule_splits.py``).
++a task's worked segments are DERIVED — from the work blocks of every booking of the task, the
++unassigned booking's among them, which the product never reads (it reads a resourced booking's,
++for its own purposes) — and are held to MPXJ and to MS Project's own screen instead
++(``tests/reports/test_schedule_splits.py``).
  
  **What a task carries.** ``SchedTask.values`` holds the text the file stores, under one key per
  field: ``std:<MS Project field name>`` for a catalogued standard field (``std:Start``,
-@@ -77,7 +81,9 @@ resource, work, remaining work, units, leveling delay, time-phased values, basel
+@@ -77,7 +83,9 @@ resource, work, remaining work, units, leveling delay, time-phased values, basel
  actual cost (``mspdi.py:760-1408``; ``model/resource.py``, ``model/schedule.py``). Where the
  product passes a field over (a blank summary row, a baseline that is not the primary, an
  unnamed resource, a rate table other than A, an assignment of no resource, a block it skips), so
@@ -35,7 +37,7 @@ index 2bbfb5be..9496d516 100644
  
  **Where this module refuses MORE than the product** — the safe direction, each said in its
  sentence. G14's three: two calendars that read as the same calendar Unique ID (the product's
-@@ -111,6 +117,38 @@ document, whatever the encoding, and stops the parse before an entity is declare
+@@ -111,6 +119,50 @@ document, whatever the encoding, and stops the parse before an entity is declare
  nothing left to expand. Since ADR-0550 the product refuses with the same pair, in the same order
  (``importers/mspdi.py:307-317``): the callback is no longer this module refusing more than the
  product, it is G14 itself — remove it and a file the product refuses is read here.
@@ -44,37 +46,49 @@ index 2bbfb5be..9496d516 100644
 +R-83, R-85). :attr:`SchedTask.segments` holds a task's worked segments when its recorded work
 +stops for a working day or more. They are read from the Type 1 (remaining) and Type 2 (actual)
 +time-phased blocks of EVERY booking of the task, MS Project's unassigned booking (``ResourceUID``
-+-65535) included. The product's importer reads none of this: it skips an assignment of no
-+resource before reading anything in it (``importers/mspdi.py``, its ``resource_uid < 0`` skip),
++-65535) included. The product's importer reads the Type 1 / Type 2 blocks of a booking that HAS
++a resource (``importers/mspdi.py``, ``_timephased_pieces``, for its own work pieces) but never the
++unassigned booking's: it skips an assignment of no resource before reading anything in it (its
++``resource_uid < 0`` skip),
 +and so does :func:`_refuse_unread_assignments` here — the open product finding A0923-CPM-002
 +(``tests/audit/test_audit_20260923_cpm.py``, a strict xfail) records that the skip drops an
 +unresourced task's split. This module reads the unassigned booking all the same because it is
 +often the ONLY record of where such a task's work stopped: the reference schedule's four split
 +bars carry their only booking there. So these values are derived, not the file's text; they are
-+held to MPXJ (``getWorkSplits`` on the ``.mpp``, every gap in which MPXJ's own calendar finds no
-+working day merged) and to MS Project's own screen, not to the product; and reading them
-+refuses NOTHING — G14 stands as written above.
++held to MPXJ (``getWorkSplits`` on the ``.mpp``, every gap merged in which MPXJ's own calendar
++finds no day ALL of whose working time lies inside the gap) and to MS Project's own screen, not
++to the product; and reading them refuses NOTHING — G14 stands as written above.
 +
 +The rule (the "stoppage rule", DESIGN-v2 §3): a block is WORKED when its ``Value`` is a span of
 +more than zero minutes; one with no ``Value`` or a zero one is a hole, which neither opens nor
 +closes a segment. The worked blocks of every booking of the task, sorted by start then finish,
 +are walked: each joins the open segment when it starts at or before that segment's end, or when
-+no WORKING DAY of the task's own calendar lies strictly between the segment's last day and the
-+block's first; else it opens a new segment. A working day is the product's
-+``Calendar.is_worked`` on the calendar this module builds (the task's own; the project's where it
-+names none or one not built). One segment, or none, is ``()``, and nothing about the task
-+changes. A summary or a milestone gets none. No page reads either field yet: lead ruling R-86
-+gives them to the slide's done part, a later stage of the same work. A task with a block that
-+cannot be read, a block that ends before it starts, or work outside its own start and finish by
-+more than a minute has its segments WITHHELD — ``()``, with
++the pause between them holds no WHOLE working day of the task's own calendar — no day ALL of
++whose working time lies inside the pause's instants (lead ruling R-83 L1's words, as R-99 reads
++them); else it opens a new segment. A day the pause covers from midnight to midnight is judged by
++whether it is a working day — the product's ``Calendar.is_worked`` on the calendar this module
++builds (the task's own; the project's where it names none or one not built). A day it covers only
++part of (the day it begins on, the day it ends on) is judged by that day's working HOURS, read
++from the same calendar's XML (:class:`_DayHours`: the week's working times, a working exception's
++own), so a pause from 08:00 to 17:00 of a day worked 08:00-17:00 is a stop. One segment, or none,
++is ``()``, and nothing about the task changes. A summary or a milestone gets none. What reads
++them: LODESTAR's slide leaves the shading off a bar whose work stops before its done point, and
++the studio's page names it (``web/lodestar_schedule.py``, ``unshaded_why``; lead rulings R-86,
++R-90). A task with a block that cannot be read, a block that ends before it starts, work outside
++its own start and finish by more than a minute, or a pause that turns on a day whose working
++hours cannot be read (R-99 (iii): never a guess) has its segments WITHHELD — ``()``, with
 +:attr:`SchedTask.segments_withheld` naming which (:data:`SEGMENTS_WITHHELD`), so a withheld task
 +is never taken for one with no stop — and :attr:`Schedule.notes` counts such tasks, naming none.
-+A calendar's recurring exceptions are not read (above), so a stop whose only working day is a
-+recurring holiday is judged on the calendar as read.
++A calendar's recurring exceptions are not read (above). A recurring HOLIDAY is therefore judged
++as a working day — a stop may be found the file would not call one, never one hidden; a
++recurring WORKING exception, or an alternate work week, over a day whose hours a pause turns on
++withholds the task (they could add working time this module cannot see). A day strictly between
++a pause's two dates is judged on the calendar as read, recurrences and work weeks not read
++(R-83 L1's named limit).
  """
  
  from __future__ import annotations
-@@ -118,7 +156,8 @@ from __future__ import annotations
+@@ -118,7 +170,8 @@ from __future__ import annotations
  import datetime as dt
  import re
  import xml.etree.ElementTree as ET  # nosec B405  # builds the tree only; _parse_document parses
@@ -84,7 +98,7 @@ index 2bbfb5be..9496d516 100644
  from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
  from xml.parsers import expat
  
-@@ -203,7 +242,14 @@ class SchedCalendar:
+@@ -203,7 +256,15 @@ class SchedCalendar:
  class SchedTask:
      """One task. ``values`` holds ``(FieldDef.key, text as stored)`` for every field it carries;
      ``duration_formats`` the ``DurationFormat`` beside each duration value that has one, as
@@ -92,7 +106,8 @@ index 2bbfb5be..9496d516 100644
 +    stored — :func:`display` reads it as a code, and shows the value as stored when it is none.
 +
 +    ``segments`` (LODESTAR 2.5): the task's worked segments, two or more ``(start, end)``
-+    instants in order, when its recorded work stops for a working day or more; ``()`` otherwise
++    instants in order, when its recorded work stops for a whole working day or more (some day's
++    working time lies wholly inside a pause between two of them); ``()`` otherwise
 +    (one run of work, none recorded, a summary, a milestone — or withheld). ``segments_withheld``:
 +    ``""`` when the rule judged the task, else which of :data:`SEGMENTS_WITHHELD` kept its
 +    segments from being read (they are then ``()``). Both DERIVED, by the stoppage rule of the
@@ -100,7 +115,7 @@ index 2bbfb5be..9496d516 100644
  
      uid: int
      id: int | None
-@@ -221,6 +267,8 @@ class SchedTask:
+@@ -221,6 +282,8 @@ class SchedTask:
      wbs: str
      values: tuple[tuple[str, str], ...]
      duration_formats: tuple[tuple[str, str], ...] = ()
@@ -109,7 +124,7 @@ index 2bbfb5be..9496d516 100644
  
  
  @dataclass(frozen=True)
-@@ -1111,8 +1159,12 @@ def _unread_record(blocks: list[ET.Element], kind: str) -> bool:
+@@ -1111,8 +1174,12 @@ def _unread_record(blocks: list[ET.Element], kind: str) -> bool:
  
  
  def _refuse_unread_assignments(root: ET.Element) -> None:
@@ -124,20 +139,28 @@ index 2bbfb5be..9496d516 100644
      container = root.find("Assignments")
      for element in [] if container is None else container.findall("Assignment"):
          task_uid = _int(element, "TaskUID", "An assignment of the file")
-@@ -1146,6 +1198,129 @@ def _refuse_unread_assignments(root: ET.Element) -> None:
+@@ -1146,6 +1213,320 @@ def _refuse_unread_assignments(root: ET.Element) -> None:
          _refuse_unread_number(_text(element, "ActualCost"), "ActualCost", where)
  
  
 +# --- where a task's recorded work stops (LODESTAR 2.5: the stoppage rule, DESIGN-v2 §3) -------
 +
-+#: Why a task's worked segments are WITHHELD (:attr:`SchedTask.segments_withheld`; lead ruling
-+#: R-85): a block of its recorded work that cannot be read, one that ends before it starts, or
-+#: work it records outside its own start and finish. Fixed words, nothing of the file's (LAW 1).
-+#: Where more than one applies, the first of :data:`SEGMENTS_WITHHELD` is named.
++#: Why a task's worked segments are WITHHELD (:attr:`SchedTask.segments_withheld`; lead rulings
++#: R-85, R-99): a block of its recorded work that cannot be read, one that ends before it starts,
++#: work it records outside its own start and finish, or a pause in its work beside a day whose
++#: working hours this module cannot read (so whether a whole working day lies in the pause
++#: cannot be told). Fixed words, nothing of the file's (LAW 1). Where more than one applies, the
++#: first of :data:`SEGMENTS_WITHHELD` is named.
 +SEGMENTS_UNREADABLE = "a block of its recorded work cannot be read"
 +SEGMENTS_REVERSED = "a block of its recorded work ends before it starts"
 +SEGMENTS_OUTSIDE = "it records work outside its own start and finish"
-+SEGMENTS_WITHHELD = (SEGMENTS_UNREADABLE, SEGMENTS_REVERSED, SEGMENTS_OUTSIDE)
++SEGMENTS_HOURS_UNREAD = "the working hours of a day its recorded work pauses on cannot be read"
++SEGMENTS_WITHHELD = (
++    SEGMENTS_UNREADABLE,
++    SEGMENTS_REVERSED,
++    SEGMENTS_OUTSIDE,
++    SEGMENTS_HOURS_UNREAD,
++)
 +#: The time-phased series read for segments: 1 is remaining work, 2 actual work.
 +_WORK_SERIES = frozenset({"1", "2"})
 +#: How far past its task's start or finish a block with work in it may lie and still be inside
@@ -170,8 +193,181 @@ index 2bbfb5be..9496d516 100644
 +    return count > bisect_left(holidays, before) - bisect_left(holidays, first)
 +
 +
++def _is_worked(calendar: SchedCalendar, day: dt.date) -> bool:
++    """The product's ``Calendar.is_worked`` on one day: a day the calendar lists as worked, or a
++    working weekday that is not a holiday (both lists kept sorted by :func:`_build_calendar`)."""
++    worked, holidays = calendar.working_days, calendar.holidays
++    at = bisect_left(worked, day)
++    if at < len(worked) and worked[at] == day:
++        return True
++    at = bisect_left(holidays, day)
++    return day.weekday() in calendar.work_weekdays and not (
++        at < len(holidays) and holidays[at] == day
++    )
++
++
++_Spans = tuple[tuple[int, int], ...]
++
++
++class _DayHours:
++    """A calendar's working HOURS on a given day, read from its XML — what the stoppage rule needs
++    for the two days a pause in the work begins and ends on (lead ruling R-99 (ii)), which the
++    calendar :func:`_build_calendar` builds does not hold (one day's pattern only). Read from the
++    same chain, in the same way: the week's pattern from the first member that has one, every
++    member's dated exceptions over it. :meth:`on` answers ``None`` — the hours cannot be READ, and
++    never a guess (R-99 (iii)) — for a day inside a period this module does not read and that may
++    ADD working time (a WORKING exception's recurrence, the days of a working exception past
++    :data:`_MAX_EXCEPTION_RANGE_DAYS`, an alternate work week), a working weekday or working exception whose times are not stated or do
++    not parse, a day two working exceptions give different times, and every day of a calendar
++    that is not in the file at all (the default one :func:`read_mspdi` falls back to)."""
++
++    def __init__(self, target_uid: str | None, by_uid: dict[str, ET.Element]) -> None:
++        self.known = False
++        self.week: dict[int, _Spans | None] = {}
++        self.dated: dict[dt.date, _Spans | None] = {}
++        self.unread: list[tuple[dt.date, dt.date]] = []
++        chain: list[ET.Element] = []
++        seen: set[str] = set()
++        cursor_uid = target_uid
++        cursor = None if target_uid is None else by_uid.get(target_uid)
++        while cursor is not None and cursor_uid is not None and cursor_uid not in seen:
++            chain.append(cursor)
++            seen.add(cursor_uid)
++            cursor_uid = _text(cursor, "BaseCalendarUID")
++            cursor = by_uid.get(cursor_uid) if cursor_uid is not None else None
++        try:
++            self._read(chain)
++        except (_UnreadDate, ValueError, ArithmeticError):  # read leniently: then nothing is known
++            return
++        self.known = bool(chain)
++
++    @staticmethod
++    def _spans(element: ET.Element) -> _Spans | None:
++        """An entry's working times, sorted; ``None`` when it states none, or one that does not
++        parse (the reader then works "the default day", whose hours no file states)."""
++        spans: list[tuple[int, int]] = []
++        for block in element.iter("WorkingTime"):
++            span = _working_time_span(_text(block, "FromTime"), _text(block, "ToTime"))
++            if span is None:
++                return None
++            spans.append(span)
++        return tuple(sorted(spans)) or None
++
++    def _read(self, chain: list[ET.Element]) -> None:
++        pattern_found = False
++        for member in chain:
++            week = member.find("WeekDays")
++            entries = [] if week is None else week.findall("WeekDay")
++            dated = [entry for entry in entries if (_int(entry, "DayType") or 0) == 0]
++            for entry in dated:
++                self._exception(entry, None)
++            day_entries = [entry for entry in entries if (_int(entry, "DayType") or 0) != 0]
++            if day_entries and not pattern_found:
++                pattern_found = True
++                for entry in day_entries:
++                    day_type = _int(entry, "DayType") or 0
++                    if not 1 <= day_type <= 7 or not _bool(entry, "DayWorking", False):
++                        continue
++                    weekday = (day_type + 5) % 7
++                    spans = self._spans(entry)
++                    if weekday in self.week and self.week[weekday] != spans:
++                        spans = None  # two working entries for one weekday that disagree
++                    self.week[weekday] = spans
++            for exception in member.iter("Exception"):
++                self._exception(exception, _int(exception, "Occurrences"))
++            works = member.find("WorkWeeks")
++            for work_week in [] if works is None else works.findall("WorkWeek"):
++                self._unread_period(work_week.find("TimePeriod"))
++
++    def _unread_period(self, period: ET.Element | None) -> None:
++        start = None if period is None else _parse_datetime(_text(period, "FromDate"))
++        finish = None if period is None else _parse_datetime(_text(period, "ToDate"))
++        if start is None or finish is None:  # a period this module cannot place: every day of it
++            self.unread.append((dt.date.min, dt.date.max))
++        elif start <= finish:
++            self.unread.append((start.date(), finish.date()))
++
++    def _exception(self, entry: ET.Element, occurrences: int | None) -> None:
++        period = entry.find("TimePeriod")
++        days = _exception_range(period, occurrences)
++        if not _bool(entry, "DayWorking", False):
++            # A NON-working exception only ever takes working time away. Where this module does
++            # not read its days (a recurrence; the days past the cap) the calendar as built still
++            # works them, so a day's hours here can only be MORE than the file's: a pause judged
++            # on them may be called a stop the file would not call one, never the reverse — no
++            # stop is hidden (R-99 (iii)'s concern) — the limit the dates strictly between a
++            # pause's ends already carry (R-83 L1, a named limit).
++            return
++        if period is not None:
++            start = _parse_datetime(_text(period, "FromDate"))
++            finish = _parse_datetime(_text(period, "ToDate"))
++            if start is not None and finish is not None and start <= finish:
++                span = (finish.date() - start.date()).days + 1
++                if not days:  # a recurrence: the days it works are not read
++                    self.unread.append((start.date(), finish.date()))
++                elif span > len(days):  # the days past the cap are not read
++                    self.unread.append((max(days) + dt.timedelta(days=1), finish.date()))
++        spans = self._spans(entry)
++        for day in days:
++            if day in self.dated and self.dated[day] != spans:
++                spans_here: _Spans | None = None  # two working exceptions that disagree
++            else:
++                spans_here = spans
++            self.dated[day] = spans_here
++
++    def on(self, calendar: SchedCalendar, day: dt.date) -> _Spans | None:
++        """``day``'s working times as minutes from midnight, ``()`` for a day ``calendar`` (the one
++        :func:`_build_calendar` made of the same chain) does not work, ``None`` when they cannot
++        be read."""
++        if not self.known or any(first <= day <= last for first, last in self.unread):
++            return None
++        if not _is_worked(calendar, day):
++            return ()
++        if day in self.dated:
++            return self.dated[day]
++        return self.week.get(day.weekday())
++
++
++def _a_whole_working_day_in(
++    calendar: SchedCalendar, hours: _DayHours, end: dt.datetime, start: dt.datetime
++) -> bool | None:
++    """Whether ALL the working time of some day of ``calendar`` lies inside the pause from
++    ``end`` to ``start`` (``end < start``) — lead ruling R-83 L1's words, as R-99 reads them. A
++    day the pause covers from midnight to midnight — every day strictly between the two dates,
++    and the day the pause begins on when it begins at that day's midnight — holds all its working
++    time inside, so it decides by whether it is a working day at all
++    (:func:`_a_working_day_between`, the question the rule always asked). A day the pause covers
++    only part of — the day it begins on after midnight, the day it ends on after midnight — decides
++    by its working HOURS (:class:`_DayHours`): the pause must begin at or before the day's first
++    working minute and end at or after its last. ``None`` when that turns on a day whose hours
++    cannot be read (R-99 (iii): the task's segments are then withheld, never assumed one run)."""
++    midnight = dt.time()
++    # the days covered whole lie strictly between ``before_whole`` and the date the pause ends
++    # on (no date is stepped past: a pause near the last representable day reads too)
++    before_whole = end.date() - dt.timedelta(days=1) if end.time() == midnight else end.date()
++    if _a_working_day_between(calendar, before_whole, start.date()):
++        return True
++    partial = [end.date()] if end.time() != midnight else []
++    if start.time() != midnight and start.date() not in partial:
++        partial.append(start.date())
++    unread = False
++    for day in partial:
++        spans = hours.on(calendar, day)
++        if spans is None:
++            unread = True
++            continue
++        if not spans:
++            continue
++        opened = dt.datetime.combine(day, midnight)
++        first = dt.timedelta(minutes=spans[0][0])  # the day's first and last working minutes
++        last = dt.timedelta(minutes=max(to for _from, to in spans))
++        if end - opened <= first and last <= start - opened:
++            return True
++    return None if unread else False
++
++
 +def _stoppage(
-+    task: SchedTask, blocks: list[ET.Element], calendar: SchedCalendar
++    task: SchedTask, blocks: list[ET.Element], calendar: SchedCalendar, hours: _DayHours
 +) -> tuple[_Segments, str]:
 +    """``(segments, why withheld)`` of one task from the work blocks of all its bookings, by the
 +    stoppage rule (the module docstring): ``((), reason)`` where a block cannot be judged;
@@ -198,7 +394,9 @@ index 2bbfb5be..9496d516 100644
 +            outside = True
 +        worked.append((start, finish))
 +    for reason, applies in zip(
-+        SEGMENTS_WITHHELD, (unreadable, reversed_block, outside), strict=True
++        (SEGMENTS_UNREADABLE, SEGMENTS_REVERSED, SEGMENTS_OUTSIDE),
++        (unreadable, reversed_block, outside),
++        strict=True,
 +    ):
 +        if applies:
 +            return (), reason
@@ -206,7 +404,10 @@ index 2bbfb5be..9496d516 100644
 +    for start, finish in sorted(worked):
 +        if segments:
 +            opened, end = segments[-1]
-+            if start <= end or not _a_working_day_between(calendar, end.date(), start.date()):
++            stop = start > end and _a_whole_working_day_in(calendar, hours, end, start)
++            if stop is None:
++                return (), SEGMENTS_HOURS_UNREAD
++            if not stop:
 +                segments[-1] = (opened, max(end, finish))
 +                continue
 +        segments.append((start, finish))
@@ -218,13 +419,18 @@ index 2bbfb5be..9496d516 100644
 +    by_task: dict[int, SchedTask],
 +    registry: dict[int, SchedCalendar],
 +    project_calendar: SchedCalendar,
++    by_uid: dict[str, ET.Element],
++    sources: dict[int | None, str | None],
 +) -> dict[int, tuple[_Segments, str]]:
 +    """Each task's ``(segments, why withheld)`` where either is not empty, from the Type 1 and
 +    Type 2 time-phased blocks of EVERY booking of a task that is neither a summary nor a
 +    milestone — the unassigned one too, which the product and :func:`_refuse_unread_assignments`
 +    pass over. Read leniently: nothing here refuses the file. A task is judged on its own
 +    calendar as :func:`read_mspdi` builds it, the project calendar where it names none or one
-+    that is not built — the calendar its driving slack is measured on."""
++    that is not built — the calendar its driving slack is measured on. ``sources`` names the
++    ``<Calendar>`` each of those was built from (its UID text; the project's is keyed ``None``,
++    and is ``None`` itself where the project calendar was not in the file): the hours of a day a
++    pause begins or ends on are read from it (:class:`_DayHours`, lead ruling R-99)."""
 +    blocks: dict[int, list[ET.Element]] = {}
 +    container = root.find("Assignments")
 +    for element in [] if container is None else container.findall("Assignment"):
@@ -238,14 +444,14 @@ index 2bbfb5be..9496d516 100644
 +            if _text(block, "Type") in _WORK_SERIES
 +        )
 +    out: dict[int, tuple[_Segments, str]] = {}
++    read: dict[int | None, _DayHours] = {}
 +    for uid, found in blocks.items():
 +        task = by_task[uid]
-+        calendar = (
-+            project_calendar
-+            if task.calendar_uid is None
-+            else registry.get(task.calendar_uid, project_calendar)
-+        )
-+        segments, withheld = _stoppage(task, found, calendar)
++        key = task.calendar_uid if task.calendar_uid in registry else None
++        calendar = project_calendar if key is None else registry[key]
++        if key not in read:
++            read[key] = _DayHours(sources.get(key), by_uid)
++        segments, withheld = _stoppage(task, found, calendar, read[key])
 +        if segments or withheld:
 +            out[uid] = (segments, withheld)
 +    return out
@@ -254,7 +460,7 @@ index 2bbfb5be..9496d516 100644
  def _read_task(
      element: ET.Element, definitions: dict[str, tuple[str, str]], counts: _Counts
  ) -> SchedTask:
-@@ -1345,6 +1520,7 @@ def _notes(
+@@ -1345,6 +1726,7 @@ def _notes(
      minutes_per_day: int,
      declared: int | None,
      status_unread: bool,
@@ -262,7 +468,7 @@ index 2bbfb5be..9496d516 100644
  ) -> tuple[str, ...]:
      notes: list[str] = []
      if counts.null_rows:
-@@ -1421,6 +1597,13 @@ def _notes(
+@@ -1421,6 +1803,14 @@ def _notes(
              f"calendar works {minutes_per_day} minutes a day; a duration is shown in days of "
              f"{declared} minutes, driving slack in days of {minutes_per_day}."
          )
@@ -270,18 +476,31 @@ index 2bbfb5be..9496d516 100644
 +        notes.append(
 +            f"{_plural(withheld, 'task has', 'tasks have')} recorded work this program cannot "
 +            "place (a block that cannot be read, that ends before it starts, or that lies outside "
-+            "the task's start and finish); where the work on "
++            "the task's start and finish, or a pause in it beside a day whose working hours are "
++            "not read); where the work on "
 +            f"{'it' if withheld == 1 else 'them'} stopped is not read."
 +        )
      return tuple(notes)
  
  
-@@ -1501,6 +1684,14 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
+@@ -1484,6 +1874,7 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
+ 
+     # every calendar a task is scheduled on, beside the project's own (mspdi.py:515-528)
+     registry: dict[int, SchedCalendar] = {}
++    sources: dict[int | None, str | None] = {None: None if calendar_defaulted else project_uid}
+     needed = ([] if project_uid is None else [project_uid]) + sorted(
+         {str(task.calendar_uid) for task in tasks if task.calendar_uid is not None}
+     )
+@@ -1498,9 +1889,18 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
+                 "a task is scheduled on cannot be told."
+             )
+         registry[built.uid] = built
++        sources[built.uid] = uid_text
      unresolved = sum(
          1 for task in tasks if task.calendar_uid is not None and task.calendar_uid not in registry
      )
 +    # where each task's recorded work stops: derived, read leniently, refusing nothing (R-83)
-+    stopped = _worked_segments(root, by_task, registry, project_calendar)
++    stopped = _worked_segments(root, by_task, registry, project_calendar, by_uid, sources)
 +    tasks = [
 +        replace(task, segments=stopped[task.uid][0], segments_withheld=stopped[task.uid][1])
 +        if task.uid in stopped
@@ -291,7 +510,7 @@ index 2bbfb5be..9496d516 100644
  
      return Schedule(
          source=source,
-@@ -1523,6 +1714,7 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
+@@ -1523,6 +1923,7 @@ def read_mspdi(data: bytes, source: str = "") -> Schedule:
              minutes_per_day=project_calendar.minutes_per_day,
              declared=declared,
              status_unread=status_text is not None and _parse_iso(status_text) is None,
@@ -539,10 +758,10 @@ index 53401601..52f84478 100644
  
 diff --git a/tests/lodestar/test_lodestar_stopped_tasks.py b/tests/lodestar/test_lodestar_stopped_tasks.py
 new file mode 100644
-index 00000000..a33a9fe6
+index 00000000..73a859d0
 --- /dev/null
 +++ b/tests/lodestar/test_lodestar_stopped_tasks.py
-@@ -0,0 +1,601 @@
+@@ -0,0 +1,621 @@
 +"""LODESTAR 2.5.0, C' (lead rulings R-80, R-84 (1), R-86, R-90): a bar whose recorded work STOPS
 +before the point its shading would reach is drawn WITHOUT SHADING, and the studio PAGE — nothing
 +that leaves it — says which drawn bars and why.
@@ -819,6 +1038,26 @@ index 00000000..a33a9fe6
 +    name."""
 +    doc = _derive(plan_xml(QUIET))
 +    assert {int(it.uid): it.done_part for it in doc.items} == TODAY
++
++
++def test_an_in_progress_bar_shaded_to_its_whole_length_is_judged_at_its_finish_date() -> None:
++    """The in-progress bar whose shading rounds to EVERY drawn day (k = days): its done point is
++    its FINISH date, as a complete task's is — so a stop inside it unshades it like any other.
++    BY HAND: 99 %, Stop 03-21 17:00 = the Finish, 441 of 441 hours: k = floor(18 * 441 / 441 +
++    1/2) = 18 = the bar's 18 calendar days -> the whole bar, done point 03-21. Task 1 (STOPPED)
++    has a segment ending 03-07, before 03-21 -> None; task 2 (WHOLE: a weekend hole, one run of
++    work) -> today's 1.0.
++
++    Seen red (SPL-V1's surviving mutant C2A-MY, SPL-FIX1): that bar's done point taken as its
++    START date (03-03, before every segment's end) — task 1 then keeps its whole shading."""
++    whole = {
++        1: ("Whole bar, stopped", 99, _at(21, "17:00"), STOPPED, True),
++        2: ("Whole bar, one run", 99, _at(21, "17:00"), WHOLE, True),
++    }
++    doc = _derive(plan_xml(whole))
++    assert {int(it.uid): it.done_part for it in doc.items} == {1: None, 2: 1.0}
++    tasks = {t.uid: t for t in sr.read_mspdi(plan_xml(whole), "plan.xml").tasks}
++    assert ls.unshaded_why(tasks[1]) == ls.STOPPED and ls.unshaded_why(tasks[2]) == ""
 +
 +
 +# --- the reference schedules, against MPXJ's table --------------------------------------------
@@ -1146,10 +1385,10 @@ index 00000000..a33a9fe6
 +    assert (a.notes, a.problems, a.rows, a.left_out) == (b.notes, b.problems, b.rows, b.left_out)
 diff --git a/tests/reports/GapSplits.java b/tests/reports/GapSplits.java
 new file mode 100644
-index 00000000..dd711c89
+index 00000000..5e2d07ae
 --- /dev/null
 +++ b/tests/reports/GapSplits.java
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,190 @@
 +// The generator of tests/reports/splits_oracle.py (LODESTAR 2.5, the split-bars work, stage S0).
 +//
 +// WHAT IT PRINTS, for each MS Project file named on the command line, read by the vendored MPXJ
@@ -1161,12 +1400,17 @@ index 00000000..dd711c89
 +//   W <Unique ID> <reversed|outside>[,outside]       one line per task the rule must WITHHOLD
 +//
 +// MPXJ_W: Task.getWorkSplits() (MPXJ's own ranges of worked time), then every gap between two
-+// consecutive ranges MERGED when MPXJ's own calendar for the task (Task.getEffectiveCalendar(),
-+// ProjectCalendar.isWorkingDate) finds NO working date strictly between the date the open range
-+// ends and the date the next one starts — and merged when the next range starts at or before the
-+// open one's end (an overlap). A task left with fewer than two ranges is not split. This is the
-+// stoppage rule of DESIGN-v2 §3 (lead ruling R-83 L1) computed from MPXJ's reading of the .mpp
-+// and MPXJ's calendar, with nothing of LODESTAR's reader in it.
++// consecutive ranges MERGED when MPXJ's own calendar for the task (Task.getEffectiveCalendar())
++// finds NO day ALL of whose working time lies inside the gap's instants — asked day by day from
++// the date the open range ends to the date the next one starts, both included, at the minute
++// (ProjectCalendar.getWork(LocalDate) against getWork(LocalDateTime, LocalDateTime) over the part
++// of that day the gap covers) — and merged when the next range starts at or before the open
++// one's end (an overlap). A task left with fewer than two ranges is not split. This is the
++// stoppage rule in lead ruling R-83 L1's words, as R-99 reads them ("a hole is a gap when ALL the
++// working time of some day of the task's own calendar lies inside the hole's instants"; until
++// R-99 this program counted only the dates strictly between, and so missed a whole working day
++// at a gap's ends), computed from MPXJ's reading of the .mpp and MPXJ's calendar, with nothing
++// of LODESTAR's reader in it.
 +//
 +// WITHHOLD (DESIGN-v2 §3 refusal R-a): a non-summary task one of whose bookings (every
 +// ResourceAssignment, the unassigned one included) holds a raw time-phased block of actual or
@@ -1178,7 +1422,8 @@ index 00000000..dd711c89
 +// Every method used was looked up with javap on mpxj-16.2.0.jar (2026-12-10): UniversalProjectReader
 +// .read(String); ProjectFile.getTasks(); Task.getUniqueID/getSummary/getMilestone/getStart/
 +// getFinish/getWorkSplits/getEffectiveCalendar/getResourceAssignments; LocalDateTimeRange.getStart/
-+// getEnd; ProjectCalendar.isWorkingDate(LocalDate); ResourceAssignment.getRawTimephasedActual
++// getEnd; ProjectCalendar.getWork(LocalDate, TimeUnit) and getWork(LocalDateTime, LocalDateTime,
++// TimeUnit) (looked up 2026-12-10 for R-99); ResourceAssignment.getRawTimephasedActual
 +// RegularWork/getRawTimephasedRemainingRegularWork; TimephasedItem.getStart/getFinish/
 +// getTotalAmount; Duration.getDuration.
 +//
@@ -1204,11 +1449,14 @@ index 00000000..dd711c89
 +import org.mpxj.ProjectFile;
 +import org.mpxj.ResourceAssignment;
 +import org.mpxj.Task;
++import org.mpxj.TimeUnit;
 +import org.mpxj.TimephasedWork;
 +import org.mpxj.reader.UniversalProjectReader;
 +
 +public class GapSplits {
 +    private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
++    // MPXJ sums a day's working time in floating point: a millionth of a minute is equality
++    private static final double MINUTE_TOLERANCE = 1e-6;
 +
 +    public static void main(String[] args) throws Exception {
 +        for (String path : args) {
@@ -1270,7 +1518,7 @@ index 00000000..dd711c89
 +        }
 +    }
 +
-+    // MPXJ's ranges, in MPXJ's order, merged across every gap holding no working date of the
++    // MPXJ's ranges, in MPXJ's order, merged across every gap holding no whole working day of the
 +    // task's own calendar (as MPXJ reads it), and across every overlap.
 +    private static List<LocalDateTime[]> mergeWithoutWorkingDay(List<LocalDateTimeRange> ranges, ProjectCalendar calendar) {
 +        List<LocalDateTime[]> out = new ArrayList<>();
@@ -1278,7 +1526,7 @@ index 00000000..dd711c89
 +            LocalDateTime start = range.getStart(), end = range.getEnd();
 +            if (!out.isEmpty()) {
 +                LocalDateTime[] open = out.get(out.size() - 1);
-+                if (!start.isAfter(open[1]) || !workingDateBetween(calendar, open[1], start)) {
++                if (!start.isAfter(open[1]) || !wholeWorkingDayInside(calendar, open[1], start)) {
 +                    if (end.isAfter(open[1])) open[1] = end;
 +                    continue;
 +                }
@@ -1288,9 +1536,23 @@ index 00000000..dd711c89
 +        return out;
 +    }
 +
-+    private static boolean workingDateBetween(ProjectCalendar calendar, LocalDateTime end, LocalDateTime start) {
-+        for (LocalDate d = end.toLocalDate().plusDays(1); d.isBefore(start.toLocalDate()); d = d.plusDays(1)) {
-+            if (calendar.isWorkingDate(d)) return true;
++    // R-83 L1's words (lead ruling R-99): the hole from `end` to `start` is a STOP when ALL the
++    // working time of some day of the task's calendar lies inside its instants. Asked of MPXJ's
++    // calendar day by day, from the date the hole opens to the date it closes, both included:
++    // the day's working minutes (getWork(LocalDate)) against the working minutes MPXJ counts
++    // between the later of `end` and the day's midnight and the earlier of `start` and the next
++    // midnight (getWork(LocalDateTime, LocalDateTime)). Equal and more than none: the whole
++    // working day is inside the hole.
++    private static boolean wholeWorkingDayInside(ProjectCalendar calendar, LocalDateTime end, LocalDateTime start) {
++        for (LocalDate d = end.toLocalDate(); !d.isAfter(start.toLocalDate()); d = d.plusDays(1)) {
++            double day = calendar.getWork(d, TimeUnit.MINUTES).getDuration();
++            if (day <= 0) continue;
++            LocalDateTime from = d.atStartOfDay(), to = d.plusDays(1).atStartOfDay();
++            if (end.isAfter(from)) from = end;
++            if (start.isBefore(to)) to = start;
++            if (!to.isAfter(from)) continue;
++            double inside = calendar.getWork(from, to, TimeUnit.MINUTES).getDuration();
++            if (Math.abs(inside - day) < MINUTE_TOLERANCE) return true;
 +        }
 +        return false;
 +    }
@@ -1319,10 +1581,10 @@ index 00000000..dd711c89
 +}
 diff --git a/tests/reports/splits_oracle.py b/tests/reports/splits_oracle.py
 new file mode 100644
-index 00000000..17b2af5c
+index 00000000..1984f7f1
 --- /dev/null
 +++ b/tests/reports/splits_oracle.py
-@@ -0,0 +1,1627 @@
+@@ -0,0 +1,1656 @@
 +"""The ORACLES of the split-bars work (LODESTAR 2.5, stage S0): where each committed schedule's
 +recorded work STOPS, taken from MPXJ's reading of the ``.mpp`` itself and, for four bars, from
 +MS Project's own screen. Literals only: nothing here is computed, and nothing here was printed by
@@ -1338,9 +1600,17 @@ index 00000000..17b2af5c
 +and its output laid out below as literals, unchanged (path, sha256 and the counts are the
 +generator's own ``F`` line; every segment its ``S`` line; every withheld task its ``W`` line).
 +For each task MPXJ_W is MPXJ's ``Task.getWorkSplits()`` with every gap merged in which MPXJ's own
-+calendar for the task (``getEffectiveCalendar().isWorkingDate``) finds no working date strictly
-+between the two ranges, and every overlap merged — the stoppage rule of DESIGN-v2 §3 (lead ruling
-+R-83 L1) computed from MPXJ's reading and MPXJ's calendar. A task is listed only when two or more
++calendar for the task (``getEffectiveCalendar()``) finds no day ALL of whose working time lies
++inside the gap's instants (``getWork`` of the day against ``getWork`` of the part of it the gap
++covers, at the minute, from the gap's first date to its last, both included), and every overlap
++merged — the stoppage rule in lead ruling R-83 L1's words, as R-99 reads them, computed from
++MPXJ's reading and MPXJ's calendar. REGENERATED for R-99 the same day (stage SPL-FIX1): the first
++generator counted only the dates STRICTLY BETWEEN the two ranges and so merged a gap that holds
++one whole working day at its ends (``Hard_File_updated2.mpp`` UID 187: no work from 08:00 to
++17:00 on Wednesday 2026-08-12, which MPXJ's calendar works 08:00-12:00 and 13:00-17:00). Five
++tasks entered the table then, and nothing else moved: UID 187 of ``Hard_File_updated.mpp``,
++``Hard_File_updated2.mpp``, ``Hard_File_updated3.mpp`` and ``Hard_File_updated4 24 hour
++calendar.mpp``, and UID 269 of ``Hard_File_updated2.mpp``. A task is listed only when two or more
 +segments remain. ``"<start>/<end>"`` is local wall time as MPXJ reads it, cut to the minute
 +(``off_the_minute`` counts the segment ends whose seconds were cut: MPXJ, not the reader, holds
 +them). ``withheld`` names each task the rule must WITHHOLD (refusal R-a: a booking holds a block
@@ -1476,6 +1746,10 @@ index 00000000..17b2af5c
 +        mpxj_split=5,
 +        off_the_minute=0,
 +        segments={
++            187: (
++                "2026-08-05T08:00/2026-08-12T08:00",
++                "2026-08-12T17:00/2026-08-17T08:00",
++            ),
 +            403: (
 +                "2026-08-21T13:00/2026-08-21T17:00",
 +                "2026-08-25T08:00/2026-08-26T17:00",
@@ -1491,7 +1765,16 @@ index 00000000..17b2af5c
 +        tasks=110,
 +        mpxj_split=3,
 +        off_the_minute=0,
-+        segments={},
++        segments={
++            187: (
++                "2026-08-05T08:00/2026-08-12T08:00",
++                "2026-08-12T17:00/2026-08-18T17:00",
++            ),
++            269: (
++                "2026-10-12T22:15/2026-10-13T00:00",
++                "2026-10-13T18:00/2026-10-14T00:15",
++            ),
++        },
 +        withheld={210: "outside,reversed"},
 +    ),
 +    "00_REFERENCE_INTAKE/mpp/Hard_File_updated3.mpp": OracleFile(
@@ -1500,6 +1783,10 @@ index 00000000..17b2af5c
 +        mpxj_split=3,
 +        off_the_minute=0,
 +        segments={
++            187: (
++                "2026-08-05T08:00/2026-08-12T08:00",
++                "2026-08-12T17:00/2026-08-18T17:00",
++            ),
 +            403: (
 +                "2026-10-19T15:00/2026-10-21T12:00",
 +                "2026-10-28T13:00/2026-10-30T15:00",
@@ -1513,6 +1800,10 @@ index 00000000..17b2af5c
 +        mpxj_split=16,
 +        off_the_minute=0,
 +        segments={
++            187: (
++                "2026-08-05T08:00/2026-08-12T08:00",
++                "2026-08-12T17:00/2026-08-18T17:00",
++            ),
 +            403: (
 +                "2026-10-15T08:00/2026-10-15T12:00",
 +                "2026-10-21T13:00/2026-10-23T17:00",
@@ -3425,7 +3716,7 @@ index ecfb461d..8c95a9ea 100644
          in_progress = [u for u in summaries if 0 < tasks[u].percent < 100]
          complete = [u for u in summaries if tasks[u].percent >= 100]
 diff --git a/tests/reports/test_schedule_read.py b/tests/reports/test_schedule_read.py
-index 237f1948..57019d6d 100644
+index 237f1948..a03aaecc 100644
 --- a/tests/reports/test_schedule_read.py
 +++ b/tests/reports/test_schedule_read.py
 @@ -13,7 +13,9 @@ reads IS what ``importers.mspdi.parse_mspdi`` reads. The oracles here are never
@@ -3456,7 +3747,7 @@ index 237f1948..57019d6d 100644
  from schedule_forensics.importers import _common as product_common
  from schedule_forensics.importers import mspdi as product_mspdi
  from schedule_forensics.importers._common import ImporterError
-@@ -3467,3 +3472,336 @@ def test_the_modules_import_and_read_with_nothing_but_the_standard_library() ->
+@@ -3467,3 +3472,367 @@ def test_the_modules_import_and_read_with_nothing_but_the_standard_library() ->
      )
      assert done.returncode == 0, done.stderr.decode()
      assert done.stdout.decode().strip() == "((1, 480), (2, 0)) 1.00 d []"
@@ -3574,6 +3865,28 @@ index 237f1948..57019d6d 100644
 +    assert asked >= 4000
 +
 +
++def _holds_a_whole_working_day(calendar: Any, end: dt.datetime, after: dt.datetime) -> bool:
++    """The ORACLE of a stop, from the PRODUCT's calendar, in R-83 L1's words as R-99 reads them:
++    a day the product's ``Calendar.is_worked`` calls worked ALL of whose working time lies inside
++    ``end`` .. ``after`` — its working window taken from the product's ``day_segments`` (the first
++    minute of the first segment to the last of the last), or the whole calendar day where the
++    product holds no segments. Walked day by day from ``end``'s date to ``after``'s, both
++    included."""
++    day = end.date()
++    while day <= after.date():
++        if calendar.is_worked(day):
++            opened = dt.datetime.combine(day, dt.time())
++            if calendar.day_segments:
++                first = opened + dt.timedelta(minutes=calendar.day_segments[0][0])
++                last = opened + dt.timedelta(minutes=max(e for _s, e in calendar.day_segments))
++            else:
++                first, last = opened, opened + dt.timedelta(days=1)
++            if end <= first and last <= after:
++                return True
++        day += dt.timedelta(days=1)
++    return False
++
++
 +def _withheld(schedule: sr.Schedule) -> dict[int, str]:
 +    return {task.uid: task.segments_withheld for task in schedule.tasks if task.segments_withheld}
 +
@@ -3689,6 +4002,8 @@ index 237f1948..57019d6d 100644
 +        ).encode(),
 +        {},
 +    ),
++    # lead ruling R-99 (iii): a pause whose verdict turns on a day whose hours are not read
++    **{name: (data, want) for name, (data, want) in splits.HOURS_UNREAD.items()},
 +    "a summary's and a milestone's blocks are not judged": (
 +        _doc(
 +            _task(1, _S, _F, "<Summary>1</Summary>") + _task(2, _S, _F, "<Milestone>1</Milestone>"),
@@ -3726,9 +4041,12 @@ index 237f1948..57019d6d 100644
 +        assert counted == []
 +        return
 +    tasks = "task has" if len(want) == 1 else "tasks have"
++    # PIN MOVED (SPL-FIX1, lead ruling R-99 (iii)): the sentence names the fourth reason too —
++    # it was "... or that lies outside the task's start and finish); where the work ..."
 +    assert counted == [
 +        f"{len(want)} {tasks} recorded work this program cannot place (a block that cannot be "
-+        "read, that ends before it starts, or that lies outside the task's start and finish); "
++        "read, that ends before it starts, or that lies outside the task's start and finish, or "
++        "a pause in it beside a day whose working hours are not read); "
 +        f"where the work on {'it' if len(want) == 1 else 'them'} stopped is not read."
 +    ]
 +    names = {task.name for task in schedule.tasks}
@@ -3762,7 +4080,11 @@ index 237f1948..57019d6d 100644
 +    milestone; else ``()`` or two or more ``(start, end)`` in order, each inside the task's
 +    start and finish (a minute's grace), never overlapping; a withheld task carries ``()`` and one
 +    of the closed reasons. On the fixtures the product also reads, every gap between two
-+    segments holds a working day of the task's calendar as the PRODUCT reads it.
++    segments holds a WHOLE working day of the task's calendar as the PRODUCT reads it
++    (:func:`_holds_a_whole_working_day`; PIN MOVED by SPL-FIX1 for lead ruling R-99: until then
++    it asked for a working day strictly between the gap's two DATES, which a stop of one whole
++    working day at a gap's end — Hard_File UID 187, the 08:00 to 17:00 of a Wednesday — does not
++    have, and it still holds of every gap that has one).
 +
 +    Seen red: a reversed block made a refusal of the file (Hard_File's fixtures hold one); the
 +    rule run without a calendar (a gap with no working day appears)."""
@@ -3791,14 +4113,14 @@ index 237f1948..57019d6d 100644
 +                    own = task.calendar_uid in built and task.calendar_uid is not None
 +                    uid = task.calendar_uid if own else schedule.calendar.uid
 +                    oracle = by_uid.get(uid, product.calendar)
-+                    assert _worked_on(oracle, end.date(), after.date()), (name, task.uid)
++                    assert _holds_a_whole_working_day(oracle, end, after), (name, task.uid)
 +    assert read >= 43
 diff --git a/tests/reports/test_schedule_splits.py b/tests/reports/test_schedule_splits.py
 new file mode 100644
-index 00000000..49c189c2
+index 00000000..547754a5
 --- /dev/null
 +++ b/tests/reports/test_schedule_splits.py
-@@ -0,0 +1,510 @@
+@@ -0,0 +1,738 @@
 +"""Where a task's recorded work STOPS — LODESTAR's reader held to its oracles (LODESTAR 2.5, the
 +split-bars work, stage S0; lead rulings R-80, R-81, R-83).
 +
@@ -3812,7 +4134,7 @@ index 00000000..49c189c2
 +fails on the missing field, and S1 turns them green without editing this file.
 +
 +**The oracles, none of them the reader's own output.** ``splits_oracle.MPXJ_W``: MPXJ's
-+``getWorkSplits`` on each committed ``.mpp``, merged where MPXJ's own calendar finds no working day
++``getWorkSplits`` on each committed ``.mpp``, merged where MPXJ's own calendar finds no whole working day
 +(``GapSplits.java``, regenerated and compared below wherever Java is present).
 +``splits_oracle.SCREEN``: MS Project's own screen, hand-typed, for the four bars the operator
 +showed. The synthetic schedules below: hand-written MSPDI built in this file (no fixture file),
@@ -4106,12 +4428,16 @@ index 00000000..49c189c2
 +    )
 +
 +
-+def _mspdi(tasks: str, bookings: str = "", *, resources: str = "") -> bytes:
++def _mspdi(
++    tasks: str, bookings: str = "", *, resources: str = "", calendars: str = "", project: int = 1
++) -> bytes:
++    """A schedule on calendars 1 and 2 (and ``calendars``, more of them); ``project`` names the
++    project's calendar."""
 +    return (
 +        f'<?xml version="1.0" encoding="UTF-8"?><Project {_NS}><Name>splits</Name>'
 +        "<StartDate>2025-03-03T08:00:00</StartDate><MinutesPerDay>480</MinutesPerDay>"
-+        f"<CalendarUID>1</CalendarUID><Calendars>{_calendar(1)}"
-+        f"{_calendar(2, ('2025-03-05',))}</Calendars><Tasks>{tasks}</Tasks>"
++        f"<CalendarUID>{project}</CalendarUID><Calendars>{_calendar(1)}"
++        f"{_calendar(2, ('2025-03-05',))}{calendars}</Calendars><Tasks>{tasks}</Tasks>"
 +        f"<Resources>{resources}</Resources><Assignments>{bookings}</Assignments></Project>"
 +    ).encode()
 +
@@ -4124,6 +4450,80 @@ index 00000000..49c189c2
 +def _seg(first: int, last: int, start: str = "08:00", end: str = "17:00") -> str:
 +    """A segment as the table writes it: 2025-03-<first> ``start`` to 2025-03-<last> ``end``."""
 +    return f"2025-03-{first:02d}T{start}/2025-03-{last:02d}T{end}"
++
++
++def _shapes(task: int, *runs: tuple[str, str]) -> str:
++    """An unassigned booking of ``task`` working each ``(start, finish)`` of ``runs`` (actual
++    work; the Value is any positive span — the rule reads only that it is more than zero)."""
++    return _booking(task, *(_block(2, start, finish, "PT8H0M0S") for start, finish in runs))
++
++
++def _with_week(uid: int, wednesday: str, extra: str = "", base: int = -1) -> str:
++    """A calendar like :func:`_calendar`'s whose Wednesday entry is ``wednesday`` and which carries
++    ``extra`` after its week (its exceptions, its work weeks)."""
++    week = "".join(
++        f"<WeekDay><DayType>{day}</DayType><DayWorking>0</DayWorking></WeekDay>"
++        if day in (1, 7)
++        else wednesday
++        if day == 4
++        else f"<WeekDay><DayType>{day}</DayType><DayWorking>1</DayWorking>{_HOURS}</WeekDay>"
++        for day in range(1, 8)
++    )
++    return (
++        f"<Calendar><UID>{uid}</UID><Name>Calendar {uid}</Name><IsBaseCalendar>1</IsBaseCalendar>"
++        f"<BaseCalendarUID>{base}</BaseCalendarUID><WeekDays>{week}</WeekDays>{extra}</Calendar>"
++    )
++
++
++_WEDNESDAY = f"<WeekDay><DayType>4</DayType><DayWorking>1</DayWorking>{_HOURS}</WeekDay>"
++#: Calendar 3: the project's week, with Wednesday 2025-03-05 worked 08:00-12:00 only (a working
++#: exception with its own hours).
++_HALF_WEDNESDAY = _with_week(
++    3,
++    _WEDNESDAY,
++    "<Exceptions><Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod>"
++    "<FromDate>2025-03-05T00:00:00</FromDate><ToDate>2025-03-05T23:59:00</ToDate></TimePeriod>"
++    "<Occurrences>1</Occurrences><Name>Short day</Name><Type>1</Type><DayWorking>1</DayWorking>"
++    "<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime>"
++    "</WorkingTime></WorkingTimes></Exception></Exceptions>",
++)
++#: Calendar 4: Wednesday is a working day whose times are not stated.
++_UNSTATED_WEDNESDAY = _with_week(
++    4, "<WeekDay><DayType>4</DayType><DayWorking>1</DayWorking></WeekDay>"
++)
++
++
++def _recurring(uid: int, *, working: bool) -> str:
++    """Calendar ``uid``: the project's week and an exception recurring every Wednesday of March
++    2025 (four occurrences over a 29-day period: a recurrence the reader does not read), a
++    holiday or a working day."""
++    hours = (
++        "<WorkingTimes><WorkingTime><FromTime>06:00:00</FromTime><ToTime>20:00:00</ToTime>"
++        "</WorkingTime></WorkingTimes>"
++        if working
++        else ""
++    )
++    return _with_week(
++        uid,
++        _WEDNESDAY,
++        "<Exceptions><Exception><EnteredByOccurrences>1</EnteredByOccurrences><TimePeriod>"
++        "<FromDate>2025-03-05T00:00:00</FromDate><ToDate>2025-04-02T23:59:00</ToDate>"
++        "</TimePeriod><Occurrences>5</Occurrences><Name>Wednesdays</Name><Type>6</Type>"
++        f"<PeriodFrequency>1</PeriodFrequency><DaysOfWeek>8</DaysOfWeek>"
++        f"<DayWorking>{int(working)}</DayWorking>{hours}</Exception></Exceptions>",
++    )
++
++
++#: Calendar 6: the project's week with an alternate work week over 2025-03-03 .. 03-09.
++_WORK_WEEK = _with_week(
++    6,
++    _WEDNESDAY,
++    "<WorkWeeks><WorkWeek><TimePeriod><FromDate>2025-03-03T00:00:00</FromDate>"
++    "<ToDate>2025-03-09T23:59:00</ToDate></TimePeriod><Name>Short week</Name><WeekDays>"
++    "<WeekDay><DayType>4</DayType><DayWorking>1</DayWorking><WorkingTimes><WorkingTime>"
++    "<FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime></WorkingTimes>"
++    "</WeekDay></WeekDays></WorkWeek></WorkWeeks>",
++)
 +
 +
 +#: The 6997 shape: a week worked, a week booked with no work, a week worked (actual then
@@ -4278,7 +4678,157 @@ index 00000000..49c189c2
 +        ),
 +        {1: (), 2: ()},
 +    ),
++    # --- lead ruling R-99: a pause is a stop when ALL of some day's working hours lie inside
++    # its INSTANTS (R-83 L1's words), the days at its two ends included (the 187 shape) ---
++    "no work from 08:00 to 17:00 of a working Wednesday is a stop; on its holiday it is not": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00")) + _task(2, _at(3), _at(7, "17:00"), calendar=2),
++            _shapes(1, (_at(3), _at(5)), (_at(5, "17:00"), _at(7, "17:00")))
++            + _shapes(2, (_at(3), _at(5)), (_at(5, "17:00"), _at(7, "17:00"))),
++        ),
++        {1: (_seg(3, 5, end="08:00"), _seg(5, 7, start="17:00")), 2: ()},
++    ),
++    "no work over two whole working days between an 08:00 end and a 17:00 resume is a stop": (
++        _mspdi(
++            _task(1, _at(3), _at(10, "17:00")),
++            _shapes(1, (_at(3), _at(4)), (_at(5, "17:00"), _at(10, "17:00"))),
++        ),
++        {1: (_seg(3, 4, end="08:00"), _seg(5, 10, start="17:00"))},
++    ),
++    "a pause from one midnight to the next over a working day is a stop": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00")),
++            _shapes(1, (_at(3), _at(5, "00:00")), (_at(6, "00:00"), _at(7, "17:00"))),
++        ),
++        {1: (_seg(3, 5, end="00:00"), _seg(6, 7, start="00:00"))},
++    ),
++    "a pause a minute short of a working day's last minute is no stop": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00")),
++            _shapes(1, (_at(3), _at(5)), (_at(5, "16:59"), _at(7, "17:00"))),
++        ),
++        {1: ()},
++    ),
++    "a pause from a minute past a working day's first minute is no stop": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00")),
++            _shapes(1, (_at(3), _at(5, "08:01")), (_at(5, "17:00"), _at(7, "17:00"))),
++        ),
++        {1: ()},
++    ),
++    "a working exception's own hours decide its day; the week's hours do not": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00"), calendar=3) + _task(2, _at(3), _at(7, "17:00")),
++            _shapes(1, (_at(3), _at(5)), (_at(5, "12:00"), _at(7, "17:00")))
++            + _shapes(2, (_at(3), _at(5)), (_at(5, "12:00"), _at(7, "17:00"))),
++            calendars=_HALF_WEDNESDAY,
++        ),
++        {1: (_seg(3, 5, end="08:00"), _seg(5, 7, start="12:00")), 2: ()},
++    ),
++    "a pause that ends at midnight needs nothing of the next day's hours": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00"), calendar=4),
++            _shapes(1, (_at(3), _at(4, "17:00")), (_at(5, "00:00"), _at(7, "17:00"))),
++            calendars=_UNSTATED_WEDNESDAY,
++        ),
++        {1: ()},
++    ),
++    "a whole working day strictly inside a pause decides it without any day's hours": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00"), calendar=4),
++            _shapes(1, (_at(3), _at(4, "17:00")), (_at(6), _at(7, "17:00"))),
++            calendars=_UNSTATED_WEDNESDAY,
++        ),
++        {1: (_seg(3, 4), _seg(6, 7))},
++    ),
++    "a recurring holiday the reader does not read is judged as a working day": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00"), calendar=5),
++            _shapes(1, (_at(3), _at(5)), (_at(5, "17:00"), _at(7, "17:00"))),
++            calendars=_recurring(5, working=False),
++        ),
++        {1: (_seg(3, 5, end="08:00"), _seg(5, 7, start="17:00"))},
++    ),
++    "a task naming a calendar the file does not hold is judged on the project's": (
++        _mspdi(_task(1, _at(3), _at(21, "17:00"), calendar=99), _stopped(1)),
++        {1: _STOPPED},
++    ),
++    "a block of a second booking inside a longer one leaves one run of work": (
++        _mspdi(
++            _task(1, _at(3), _at(21, "17:00")),
++            _booking(
++                1,
++                _block(2, _at(3), _at(12, "17:00"), "PT64H0M0S"),
++                _block(1, _at(13), _at(21, "17:00"), "PT56H0M0S"),
++                resource=1,
++            )
++            + _booking(1, _block(2, _at(4), _at(4, "17:00"), "PT8H0M0S"), resource=2),
++            resources=(
++                "<Resource><UID>1</UID><Name>Crew A</Name></Resource>"
++                "<Resource><UID>2</UID><Name>Crew B</Name></Resource>"
++            ),
++        ),
++        {1: ()},
++    ),
 +}
++
++#: name -> (the document, Unique ID -> the reason the reader WITHHOLDS it for) — a pause whose
++#: verdict turns on a day whose working hours the reader cannot read (lead ruling R-99 (iii)):
++#: never a guess, never taken for one run of work.
++HOURS_UNREAD: dict[str, tuple[bytes, dict[int, str]]] = {
++    "a pause beside a working day whose times the calendar does not state": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00"), calendar=4) + _task(2, _at(3), _at(7, "17:00")),
++            _shapes(1, (_at(3), _at(4, "17:00")), (_at(5), _at(7, "17:00")))
++            + _shapes(2, (_at(3), _at(4, "17:00")), (_at(5), _at(7, "17:00"))),
++            calendars=_UNSTATED_WEDNESDAY,
++        ),
++        {1: sr.SEGMENTS_HOURS_UNREAD},
++    ),
++    "a pause in a schedule whose project calendar is not in the file": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00")),
++            _shapes(1, (_at(3), _at(4, "17:00")), (_at(5), _at(7, "17:00"))),
++            project=77,
++        ),
++        {1: sr.SEGMENTS_HOURS_UNREAD},
++    ),
++    "a pause beside a day a recurring working exception may work": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00"), calendar=5),
++            _shapes(1, (_at(3), _at(4, "17:00")), (_at(5), _at(7, "17:00"))),
++            calendars=_recurring(5, working=True),
++        ),
++        {1: sr.SEGMENTS_HOURS_UNREAD},
++    ),
++    "a pause beside a day of an alternate work week": (
++        _mspdi(
++            _task(1, _at(3), _at(7, "17:00"), calendar=6),
++            _shapes(1, (_at(3), _at(4, "17:00")), (_at(5), _at(7, "17:00"))),
++            calendars=_WORK_WEEK,
++        ),
++        {1: sr.SEGMENTS_HOURS_UNREAD},
++    ),
++}
++
++
++@pytest.mark.parametrize("name", list(HOURS_UNREAD))
++def test_a_pause_beside_a_day_whose_hours_are_not_read_withholds_the_task(name: str) -> None:
++    """R-99 (iii): where a pause is a stop or not only by the hours of a day at one of its ends,
++    and the reader cannot read that day's hours, the task's segments are WITHHELD by the fixed
++    reason — ``()``, never taken for one run of work; any other task of the file is judged as
++    ever (task 2 of the first case: the same pause on the project calendar, no stop), and the
++    file is read.
++
++    Seen red: the hours of an unstated day taken as the week's dominant day; the default
++    calendar's hours taken as 08:00-17:00; a recurring working exception's period ignored; an
++    alternate work week ignored."""
++    data, want = HOURS_UNREAD[name]
++    schedule = sr.read_mspdi(data, "splits.xml")
++    got = {task.uid: task.segments_withheld for task in schedule.tasks if task.segments_withheld}
++    assert got == want
++    for task in schedule.tasks:
++        assert task.segments == (), task.uid
 +
 +
 +@pytest.mark.parametrize("name", list(CASES))

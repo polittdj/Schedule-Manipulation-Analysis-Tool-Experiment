@@ -39,3 +39,10 @@ the _OVERCLAIM comment and test_no_lodestar_copy… docstring in test_lodestar_f
 comments, now stale: they say the Excel keeps a fixed CUI header).
 - statics: ruff check . clean; format --check clean (2289); mypy Success 195; bandit rc 0.
 ## in progress: gate (scratch/LX-FIX1/gate.sh -> gate-results.txt, 173 files, background)
+## GATE DONE (scratch/LX-FIX1/gate-results.txt): 173 named files, one per run (-k excludes the known hang test): 165 rc=0; 5 rc=5 are
+helper modules with no tests (conftest, lodestar_probe, schedule_page, page_space_oracle, xml_part_attacks); reds = EXPECTED lockstep
+test_lodestar_pyz x2 (REBUILD NEEDED) + env-only pdfdetach x2 + [jarvis] x1. frame_browser 49, studio_browser 80, py310 11, record_2_2 22,
+deck_exports 30, test_exports 17, workbook_marking 10, per_request 2 — all green, no CUI pin touched.
+- 3.10: scratch archive (scratch/LX-FIX1/arch, build_lodestar.py in a COPY) under 3.10.20 -I: the tour's new sentence served, the old gone;
+  the switch's new title rendered. The committed lodestar/LODESTAR.pyz NOT rebuilt.
+## STATUS: DONE — return written.

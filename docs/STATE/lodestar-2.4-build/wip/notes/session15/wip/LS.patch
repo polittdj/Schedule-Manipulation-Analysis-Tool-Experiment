@@ -1,5 +1,5 @@
 diff --git a/src/schedule_forensics/lodestar/__main__.py b/src/schedule_forensics/lodestar/__main__.py
-index 6b94bc8d..add69c56 100644
+index 6b94bc8d..1bbc58e1 100644
 --- a/src/schedule_forensics/lodestar/__main__.py
 +++ b/src/schedule_forensics/lodestar/__main__.py
 @@ -25,7 +25,9 @@ the next start, and at the next conversion, once it is older than any conversion
@@ -12,7 +12,7 @@ index 6b94bc8d..add69c56 100644
  import sys
  import webbrowser
  from collections.abc import Callable
-@@ -63,6 +65,43 @@ def _say(text: str) -> None:
+@@ -63,6 +65,53 @@ def _say(text: str) -> None:
          print(ascii_text.encode("ascii", "replace").decode("ascii"), file=out, flush=True)
  
  
@@ -28,12 +28,22 @@ index 6b94bc8d..add69c56 100644
 +
 +
 +def open_browser(url: str) -> bool:
-+    """Open ``url`` in the desktop's browser; ``False`` when no opener passed the rule. Windows
-+    (``os.startfile``) and macOS (``osascript``) keep the standard library's own way. Elsewhere
-+    the standard library is NOT asked: it runs ``xdg-settings`` and every browser it knows by a
-+    BARE name, so a ``./xdg-open`` planted in the working folder RAN (E-08-F1) — ``xdg-open`` is
-+    found by the bridge's ``PATH`` rule and started by its full path."""
-+    if sys.platform == "win32" or sys.platform == "darwin":
++    """Open ``url`` in the desktop's browser; ``False`` when no opener passed the rule or the one
++    asked failed. On Windows ``os.startfile`` is called HERE — what the standard library's own
++    Windows way does — and its failure is ``False``: ``webbrowser.open`` would then fall back to
++    ``firefox`` and the others by a BARE name, which Windows looks for in the working folder first
++    (LS-V1-N1, R-98; simulated only, UNVERIFIED on Windows). macOS (``osascript``) keeps the
++    standard library's own way. Elsewhere the standard library is NOT asked: it runs
++    ``xdg-settings`` and every browser it knows by a BARE name, so a ``./xdg-open`` planted in the
++    working folder RAN (E-08-F1) — ``xdg-open`` is found by the bridge's ``PATH`` rule and started
++    by its full path."""
++    if sys.platform == "win32":
++        try:
++            os.startfile(url)  # nosec B606 — the desktop's own handler for this URL, no shell
++        except OSError:
++            return False
++        return True
++    if sys.platform == "darwin":
 +        return webbrowser.open(url)
 +    opener = mpp_bridge._program_on_path("xdg-open")
 +    if opener is None:
@@ -56,7 +66,7 @@ index 6b94bc8d..add69c56 100644
  def _parser() -> argparse.ArgumentParser:
      # ASCII only: argparse writes --help straight to the console, and a console that cannot show
      # an em dash (an ASCII or cp437 one) would crash the help with a UnicodeEncodeError
-@@ -158,7 +197,9 @@ def main(argv: list[str] | None = None) -> int:
+@@ -158,7 +207,9 @@ def main(argv: list[str] | None = None) -> int:
      if not args.no_browser:
          # the browser opens on the LAUNCH page (ADR-0541), the studio's front door; the banner
          # names the Timeline page, the address that stays useful once the browser is open
@@ -100,10 +110,10 @@ index 037b5260..bcfc307b 100644
                  return found
      return None
 diff --git a/src/schedule_forensics/lodestar/server.py b/src/schedule_forensics/lodestar/server.py
-index b8cb4721..a06bd027 100644
+index b8cb4721..de7daf13 100644
 --- a/src/schedule_forensics/lodestar/server.py
 +++ b/src/schedule_forensics/lodestar/server.py
-@@ -56,9 +56,16 @@ plus what a standard-library server needs on top — each item measured by ADR-0
+@@ -56,9 +56,17 @@ plus what a standard-library server needs on top — each item measured by ADR-0
    top-level navigation to a document (``Sec-Fetch-Mode: navigate``, ``Sec-Fetch-Dest: document``)
    of a path in :data:`PAGE_PATHS`; every other one — the state, an export, a static file — is
    refused as a cross-site POST is. Such a page cannot READ an answer, but an answer that renders
@@ -117,13 +127,14 @@ index b8cb4721..a06bd027 100644
 +  answered — and took the sentence — that way. And a request asking to ``Upgrade`` the connection
 +  (``Upgrade``, or ``Connection: upgrade``) is refused whoever sends it: LODESTAR speaks no
 +  WebSocket, and no page of its own sends one (measured in Chromium: 0 of 96 requests). Two
-+  limits, named: a request with no fetch metadata and NO ``Origin`` — a program on this machine
-+  — is answered as before; and a link from another site to a page opens it, and that page shows
-+  the sentence in its own window.
++  limits, named: a request with no fetch metadata and NO ``Origin`` is answered as before — a
++  program on this machine sends that, and so does a browser that sends no fetch metadata for
++  another site's image or link (LS-V1-X1, measured: answered, and the sentence taken); and a link
++  from another site to a page opens it, and that page shows the sentence in its own window.
  * **A studio call that names a field twice is refused** — the form door keeps the first of a
    repeated field, so the JSON door may not keep the last (one rule for both doors).
  * **No socket is made here** — the listening socket is the standard server's own — so the Law-1
-@@ -560,9 +567,20 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+@@ -560,9 +568,21 @@ class _Handler(http.server.BaseHTTPRequestHandler):
          ``cross-site`` / ``same-site``) is answered only as a top-level navigation to a document
          of a page (:data:`PAGE_PATHS`) — a link followed; never an image, a script, a ``fetch``,
          a frame, or a navigation to the state, an export or a static file (R-L1 (4); SK8L-01).
@@ -133,8 +144,9 @@ index b8cb4721..a06bd027 100644
 +        NO ``Sec-Fetch-Site`` whose ``Origin`` is not this server's own is refused as the POST
 +        door refuses it (:func:`_same_origin`) — a browser's WebSocket handshake from another
 +        origin carries exactly that, and no fetch metadata (E-07-F1). ``same-origin``, ``none``,
-+        and NO ``Sec-Fetch-Site`` with no ``Origin`` (a program on this machine) pass, as before:
-+        the last is a named limit — such a client can still take the one-shot sentence."""
++        and NO ``Sec-Fetch-Site`` with no ``Origin`` pass, as before: the last is a named limit —
++        a program on this machine, or a browser that sends no fetch metadata for another site's
++        image or link (LS-V1-X1), can still take the one-shot sentence."""
 +        connection = (self.headers.get("Connection") or "").lower().split(",")
 +        if "Upgrade" in self.headers or "upgrade" in (token.strip() for token in connection):
 +            return False
@@ -196,7 +208,7 @@ index c0cd535d..f253cf72 100644
          subprocess.run(  # nosec B603 — a fixed program, its own argv, no shell
              [gio, "set", str(entry), "metadata::trusted", "true"],
 diff --git a/src/schedule_forensics/reports/session_payload.py b/src/schedule_forensics/reports/session_payload.py
-index 2ee87f97..fed4faa0 100644
+index 2ee87f97..a6c660d8 100644
 --- a/src/schedule_forensics/reports/session_payload.py
 +++ b/src/schedule_forensics/reports/session_payload.py
 @@ -121,6 +121,11 @@ ScheduleSentences = Callable[
@@ -225,7 +237,7 @@ index 2ee87f97..fed4faa0 100644
      rec = payload[ROOT]
      page = str(rec["page"])
      compare = page == "compare"
-@@ -1194,45 +1200,55 @@ def restore_payload(
+@@ -1194,45 +1200,58 @@ def restore_payload(
      counts = {"items": 0, "links": 0, "risks": 0, "not_drawn": 0}
      window = _window(rec.get("window"))
      title = str(rec.get("title") or "")[:120]
@@ -294,7 +306,10 @@ index 2ee87f97..fed4faa0 100644
      applied = [f"data date {today}" if st.onepager_today else "the computer's date"]
 -    if rec.get("marking") in ("cui", "unclassified"):
 -        st.unclassified = rec["marking"] == "unclassified"
-+    if marking in ("cui", "unclassified"):
++    if "marking" in rec:
++        # only the word ``unclassified`` lowers the marking: one PRESENT that is neither word (a
++        # cell retyped "CUI", "Unclassified", emptied) is CUI — LAW 1's safe direction, applied
++        # and said like any CUI record's (LS-V1-F1, R-98); an absent one leaves the session's
 +        st.unclassified = marking == "unclassified"
          applied.append(f"marking {'Unclassified' if st.unclassified else 'CUI'}")
 -    risks = rec.get("risks")
@@ -307,7 +322,7 @@ index 2ee87f97..fed4faa0 100644
          st.onepager_risks = register
          counts["risks"] = len(register.risks)
      elif risks is None:
-@@ -1258,10 +1274,11 @@ def restore_payload(
+@@ -1258,10 +1277,11 @@ def restore_payload(
  
  
  def _window(value: object) -> tuple[dt.date, dt.date] | None:
@@ -341,18 +356,21 @@ index 8c4dc065..b00417a5 100644
              return Outcome(label, got.message, "pass", page=got.page)
          if isinstance(schedule, str):
 diff --git a/tests/ai/test_txlog_law1.py b/tests/ai/test_txlog_law1.py
-index 866a4463..5ba7fb92 100644
+index 866a4463..7c042638 100644
 --- a/tests/ai/test_txlog_law1.py
 +++ b/tests/ai/test_txlog_law1.py
-@@ -412,7 +412,10 @@ TRANSPORT_SITES: dict[str, frozenset[str]] = {
+@@ -412,7 +412,13 @@ TRANSPORT_SITES: dict[str, frozenset[str]] = {
      # only (its `server_bind` skips HTTPServer's host-name lookup)
      "lodestar/server.py": frozenset({"http.server.ThreadingHTTPServer", "socketserver.TCPServer"}),
      # ADR-0547 (on main all along, ADR-0539): opens the browser at http://127.0.0.1:<port>/launch
 -    "lodestar/__main__.py": frozenset({"webbrowser.open"}),
 +    # — on Windows / macOS through `webbrowser.open`; elsewhere (LODESTAR 2.5, stage E lane S,
 +    # E-08-F1: the standard library ran `./xdg-open` from the working folder) the desktop's own
-+    # `xdg-open`, found by the bridge's PATH rule and started by its FULL path with that URL alone
-+    "lodestar/__main__.py": frozenset({"webbrowser.open", "subprocess.Popen"}),
++    # `xdg-open`, found by the bridge's PATH rule and started by its FULL path with that URL alone;
++    # and on Windows `os.startfile(url)` called by LODESTAR itself — the standard library's own
++    # Windows way, without `webbrowser`'s fallback to bare-name browsers when it fails (LS-V1-N1,
++    # ruled R-98) — so macOS alone still goes through `webbrowser.open`
++    "lodestar/__main__.py": frozenset({"webbrowser.open", "subprocess.Popen", "os.startfile"}),
      # LODESTAR 2.5 (#738): the std-lib bridge to the vendored MPXJ converter starts a LOCAL Java,
      # nothing else — `java -version` and one conversion per file, each a fixed argv with no shell,
      # standard input closed and a hard timeout. This is the one place LODESTAR puts a schedule on
@@ -995,12 +1013,184 @@ index 00000000..07aaa848
 +        foreign.shutdown()
 +        foreign.server_close()
 +        thread.join(timeout=10)
+diff --git a/tests/lodestar/test_lodestar_lane_s_marking.py b/tests/lodestar/test_lodestar_lane_s_marking.py
+new file mode 100644
+index 00000000..a9e9d93c
+--- /dev/null
++++ b/tests/lodestar/test_lodestar_lane_s_marking.py
+@@ -0,0 +1,166 @@
++"""A record's marking that the reader cannot read is CUI — applied and SAID (LODESTAR 2.5, stage E's
++fix round, lane S: LS-V1-F1, LAW 1, ruled R-98).
++
++LS-V1-F1 (pre-existing; the released archive the same): the restore applied a record's marking only
++when it was exactly ``cui`` or ``unclassified``. A CUI export whose marking cell was retyped in a
++spreadsheet — ``CUI``, ``Unclassified``, ``cui `` (a trailing space), an emptied cell — restored its
++CUI list into an UNCLASSIFIED session with the marking unchanged and the sentence silent on it: the
++list was then drawn and exported under Unclassified strips (measured by the first verifier, Python
++3.10 and 3.13 alike). Now a marking that is PRESENT and is neither word is read as CUI — LAW 1's
++safe direction, needing no operator question to fail closed — applied like any CUI record's and
++named in the restore's sentence. The two words keep their meaning exactly (the controls).
++"""
++
++from __future__ import annotations
++
++import datetime as dt
++import io
++import json
++import socketserver
++import threading
++import zipfile
++from collections.abc import Iterator
++from dataclasses import dataclass
++
++import pytest
++from lodestar_probe import PRIOR_ROWS, ROWS, form, multipart, request, upload
++
++from schedule_forensics.lodestar.server import LodestarServer, LodestarState
++from schedule_forensics.reports import session_payload as sp
++from schedule_forensics.reports.onepager import parse_numbered_workbook
++
++TODAY = dt.date(2026, 9, 1)
++SAID_CUI = "marking CUI applied to both pages."
++SAID_UNCLASSIFIED = "marking Unclassified applied to both pages."
++
++
++@dataclass
++class Live:
++    server: LodestarServer
++    state: LodestarState
++
++    @property
++    def port(self) -> int:
++        return int(self.server.server_port)
++
++
++@pytest.fixture
++def live() -> Iterator[Live]:
++    st = LodestarState()
++    srv = LodestarServer(0, st, TODAY)
++    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
++    thread.start()
++    try:
++        yield Live(srv, st)
++    finally:
++        socketserver.BaseServer.shutdown(srv)
++        srv.server_close()
++        thread.join(timeout=10)
++
++
++def _mark(live: Live, marking: str) -> None:
++    assert form(live.port, "/marking", {"marking": marking, "next": "/onepager"}).status == 303
++    assert live.state.unclassified is (marking == "unclassified")
++
++
++#: ``id -> the settings sheet's marking cell (B8) as a spreadsheet leaves it once retyped``.
++_RETYPED = {
++    "upper-case-CUI": b'<c r="B8" s="0" t="inlineStr"><is><t>CUI</t></is></c>',
++    "capitalised-Unclassified": b'<c r="B8" s="0" t="inlineStr"><is><t>Unclassified</t></is></c>',
++    "trailing-space": b'<c r="B8" s="0" t="inlineStr"><is><t>cui </t></is></c>',
++    "emptied": b'<c r="B8" s="0" t="inlineStr"><is><t></t></is></c>',
++    "another-word": b'<c r="B8" s="0" t="inlineStr"><is><t>secret</t></is></c>',
++    "a-number": b'<c r="B8" s="0"><v>1</v></c>',
++}
++#: The two words, retyped as the writer writes them: their meaning is kept (the controls).
++_WORDS = {
++    "cui": b'<c r="B8" s="0" t="inlineStr"><is><t>cui</t></is></c>',
++    "unclassified": b'<c r="B8" s="0" t="inlineStr"><is><t>unclassified</t></is></c>',
++}
++
++
++def _cui_export_with_its_marking_retyped(live: Live, cell: bytes) -> bytes:
++    """The Timeline list exported as CUI, its settings sheet's marking cell then replaced."""
++    assert upload(live.port, "/onepager/upload", ROWS, "cui list.xlsx").status == 303
++    _mark(live, "cui")
++    exported = request(live.port, "GET", "/export/xlsx/onepager").body
++    was = b'<c r="B8" s="0" t="inlineStr"><is><t>cui</t></is></c>'
++    out = io.BytesIO()
++    with zipfile.ZipFile(io.BytesIO(exported)) as zin, zipfile.ZipFile(out, "w") as zout:
++        hits = 0
++        for member in zin.namelist():
++            data = zin.read(member)
++            if b"<t>marking</t>" in data:
++                hits += data.count(was)
++                data = data.replace(was, cell)
++            zout.writestr(member, data)
++    assert hits == 1  # the test changes exactly the one cell
++    return out.getvalue()
++
++
++def _restore_into_an_unclassified_session(live: Live, data: bytes) -> str:
++    """Restore ``data`` through the Timeline's plain form (no script) into an UNCLASSIFIED session
++    holding another list; the landed page's sentence."""
++    assert upload(live.port, "/onepager/upload", PRIOR_ROWS, "kept list.xlsx").status == 303
++    _mark(live, "unclassified")
++    body, ctype = multipart({}, "retyped.xlsx", data)
++    got = request(
++        live.port, "POST", "/onepager/restore/upload", body=body, headers=[("Content-Type", ctype)]
++    )
++    assert got.status == 303, got.body[:200]
++    assert live.state.onepager is not None
++    assert sorted(it.name for it in live.state.onepager.items) == sorted(
++        str(row[1]) for row in ROWS[1:]
++    )  # the FILE's list is on the session
++    assert not live.state.onepager_is_error
++    return str(live.state.onepager_msg)
++
++
++@pytest.mark.parametrize("retyped", list(_RETYPED))
++def test_a_marking_the_reader_cannot_read_is_applied_as_cui_and_said(
++    live: Live, retyped: str
++) -> None:
++    """LAW 1 (LS-V1-F1): a CUI export whose marking cell was retyped, restored into an UNCLASSIFIED
++    session: the session is CUI afterwards, and the restore's sentence says so."""
++    data = _cui_export_with_its_marking_retyped(live, _RETYPED[retyped])
++    said = _restore_into_an_unclassified_session(live, data)
++    assert live.state.unclassified is False
++    assert said.endswith(SAID_CUI), said
++
++
++@pytest.mark.parametrize("word", list(_WORDS))
++def test_the_two_words_keep_their_meaning(live: Live, word: str) -> None:
++    """The controls: ``cui`` and ``unclassified`` exactly as the writer writes them."""
++    data = _cui_export_with_its_marking_retyped(live, _WORDS[word])
++    said = _restore_into_an_unclassified_session(live, data)
++    assert live.state.unclassified is (word == "unclassified")
++    assert said.endswith(SAID_UNCLASSIFIED if word == "unclassified" else SAID_CUI), said
++
++
++def _record(marking: object) -> bytes:
++    """A CUI Timeline record written by the record's own writer, its marking then replaced."""
++    st = LodestarState()
++    st.onepager = parse_numbered_workbook(
++        {"Sheet1": [(n, [str(c) for c in row]) for n, row in enumerate(ROWS, 1)]},
++        "cui list.xlsx",
++        None,
++    )
++    st.unclassified = False
++    rec = json.loads(sp.payload_bytes(sp.build_payload(st, "timeline", program="t")))
++    assert rec[sp.ROOT]["marking"] == "cui"  # the writer's own word
++    rec[sp.ROOT]["marking"] = marking
++    return json.dumps(rec).encode()
++
++
++@pytest.mark.parametrize(
++    "marking", ["CUI", "", "Unclassified", "cui ", None, 0, ["unclassified"], "secret"]
++)
++def test_the_record_door_reads_an_unreadable_marking_as_cui(marking: object) -> None:
++    """The same through the record the PowerPoint and the PDF carry (``restore_payload`` behind
++    every carrier): any PRESENT marking that is neither word — JSON ``null``, a number, a list
++    included — puts the session at CUI and the sentence names it."""
++    st = LodestarState()
++    st.unclassified = True
++    got = sp.restore_payload(st, sp.parse_payload(_record(marking)))
++    assert st.unclassified is False
++    assert got.message.endswith(SAID_CUI), got.message
 diff --git a/tests/lodestar/test_lodestar_lane_s_restore.py b/tests/lodestar/test_lodestar_lane_s_restore.py
 new file mode 100644
-index 00000000..43eb0561
+index 00000000..59900b17
 --- /dev/null
 +++ b/tests/lodestar/test_lodestar_lane_s_restore.py
-@@ -0,0 +1,269 @@
+@@ -0,0 +1,277 @@
 +"""A restore judges everything that can refuse BEFORE the session is touched, and says what it did
 +on the page it lands on with scripting off (LODESTAR 2.5, stage E's fix round, lane S: E-14-F1,
 +E-14-F2 — both confirmed by two verifiers; F1 also in the released 2.4.0).
@@ -1204,16 +1394,22 @@ index 00000000..43eb0561
 +
 +
 +class _Banner(HTMLParser):
-+    """The landed page's banner: its text, and every element made INSIDE it."""
++    """The landed page's banner: its text, every element made INSIDE it, and the KIND of its notice
++    (the first element's class and role: a pass is ``aismat-toast--pass`` / ``status``, a warning
++    ``aismat-toast--warn`` / ``alert``)."""
 +
 +    def __init__(self) -> None:
 +        super().__init__(convert_charrefs=True)
 +        self.depth = 0
 +        self.text = ""
 +        self.tags: list[str] = []
++        self.kind: tuple[str | None, str | None] | None = None
 +
 +    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
 +        if self.depth:
++            if self.kind is None:
++                got = dict(attrs)
++                self.kind = (got.get("class"), got.get("role"))
 +            self.depth += 1
 +            self.tags.append(tag)
 +        elif ("id", "lsBanner") in attrs:
@@ -1268,14 +1464,16 @@ index 00000000..43eb0561
 +    assert banner.text.strip().startswith(f"Restored the {page_name} slide from {_MARKED}")
 +    assert "marking Unclassified applied to both pages." in banner.text
 +    assert banner.tags.count("b") == 0, banner.tags  # the name made no element
++    # a restore that succeeded is said as one (LS-V1-T4: drawn as a warning, it survived)
++    assert banner.kind == ("aismat-toast aismat-toast--pass", "status"), banner.kind
 +    # the sentence is one-shot: the next view of that page no longer shows it
 +    assert _banner(request(live.port, "GET", landed).text).text == ""
 diff --git a/tests/lodestar/test_lodestar_lane_s_tools.py b/tests/lodestar/test_lodestar_lane_s_tools.py
 new file mode 100644
-index 00000000..0238d22a
+index 00000000..14a66ed0
 --- /dev/null
 +++ b/tests/lodestar/test_lodestar_lane_s_tools.py
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,246 @@
 +"""Every program LODESTAR starts is found by the Java bridge's ONE ``PATH`` rule — never the working
 +folder, never a relative or empty entry (LODESTAR 2.5, stage E's fix round, lane S: E-08-F1, LAW 1,
 +confirmed by two verifiers).
@@ -1287,8 +1485,14 @@ index 00000000..0238d22a
 +``./xdg-settings get default-web-browser``, ``./xdg-open http://127.0.0.1:…/launch``). Each case
 +plants programs that leave a mark, puts ``.`` (or an empty entry) FIRST on ``PATH``, and checks the
 +mark is never written; the controls put a program in a FULL folder and see it found — and the
-+opener started with a ``PATH`` that holds no working-folder entry. Windows' and macOS's own browser
-+ways (``os.startfile``, ``osascript``) are kept and only read here: UNVERIFIED by execution.
++opener started with a ``PATH`` that holds no working-folder entry. A relative-NAMED folder of
++``PATH`` (``rel``, which POSIX reads inside the working folder) is planted too: the rule never
++asks it, and the opener's own ``PATH`` drops it (LS-V1-T1 / T2: mutants that took it survived
++every test). An opener that cannot be executed is "no browser", never a traceback (LS-V1-T3). On
++Windows LODESTAR calls ``os.startfile`` itself and a failure is "no browser" — never
++``webbrowser``'s fallback to ``firefox`` and the others by a BARE name (LS-V1-N1, R-98); macOS
++keeps ``osascript`` through ``webbrowser.open``. Both are simulated here (no such host):
++UNVERIFIED by execution.
 +"""
 +
 +from __future__ import annotations
@@ -1340,12 +1544,14 @@ index 00000000..0238d22a
 +
 +@pytest.fixture
 +def planted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-+    """A working folder holding every tool, entered; the mark file beside it."""
++    """A working folder holding every tool — and its relative-NAMED folder ``rel`` holding every
++    tool too — entered; the mark file beside it."""
 +    work = tmp_path / "work"
-+    work.mkdir()
++    (work / "rel").mkdir(parents=True)
 +    mark = tmp_path / "MARK"
 +    for name in TOOLS:
 +        _plant(work, name, mark)
++        _plant(work / "rel", name, mark)
 +    monkeypatch.chdir(work)
 +    monkeypatch.setenv("DISPLAY", ":99")
 +    return mark
@@ -1353,7 +1559,13 @@ index 00000000..0238d22a
 +
 +pytestmark = pytest.mark.skipif(os.name != "posix", reason="planted shell programs: POSIX only")
 +
-+_PATHS = {"dot-first": ".:/usr/bin:/bin", "empty-first": ":/usr/bin:/bin", "dot-last": "/nowhere:."}
++_PATHS = {
++    "dot-first": ".:/usr/bin:/bin",
++    "empty-first": ":/usr/bin:/bin",
++    "dot-last": "/nowhere:.",
++    # a folder named by a RELATIVE path: POSIX reads it in the working folder (LS-V1-T1)
++    "relative-named-first": "rel:/usr/bin:/bin",
++}
 +
 +
 +@pytest.mark.parametrize("path", list(_PATHS))
@@ -1440,13 +1652,71 @@ index 00000000..0238d22a
 +    assert _marks(planted) == []
 +
 +
-+@pytest.mark.parametrize("platform", ["win32", "darwin"])
-+def test_windows_and_macos_keep_the_standard_librarys_own_way(
-+    monkeypatch: pytest.MonkeyPatch, platform: str
++def test_the_opener_gets_no_relative_named_folder_on_its_path(
++    planted: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 +) -> None:
-+    """READ, not run (no such host): Windows opens with ``os.startfile`` and macOS with
-+    ``osascript`` through ``webbrowser.open`` — kept as they were."""
++    """LS-V1-T2 (LAW 1): an opener in a FULL folder BEHIND a relative-named one is found, and its
++    own ``PATH`` holds no relative entry — a script opener (``xdg-open`` is one) that looks a tool
++    up by a bare name never reaches ``rel/gio``."""
++    tools = tmp_path / "bin"
++    tools.mkdir()
++    real = tmp_path / "REAL"
++    _plant(tools, "xdg-open", real)
++    monkeypatch.setenv("PATH", f"rel:{tools}:rel/sub:/usr/bin:/bin")
++    monkeypatch.setattr(start, "sys", _Sys("linux"))
++    assert start.open_browser(URL) is True
++    (line,) = _marks(real, wait=5.0)
++    name, argv, child_path = line.split("|")
++    assert (name, argv) == ("xdg-open", URL)
++    assert child_path.split(os.pathsep) == [str(tools), "/usr/bin", "/bin"]
++    assert _marks(planted) == []
++
++
++def test_an_opener_that_cannot_be_executed_is_no_browser_not_a_traceback(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """LS-V1-T3: an ``xdg-open`` in a full folder whose bytes are no program (the kernel refuses
++    it: ``OSError``, exec format error) — ``open_browser`` answers ``False`` (the caller then
++    prints the address); start-up never ends in a traceback."""
++    tools = tmp_path / "bin"
++    tools.mkdir()
++    broken = tools / "xdg-open"
++    broken.write_bytes(b"\x00\x01 not a program")
++    broken.chmod(0o755)
++    monkeypatch.setenv("PATH", f"{tools}:/nowhere")
++    monkeypatch.setattr(start, "sys", _Sys("linux"))
++    assert mpp_bridge._program_on_path("xdg-open") == str(broken)
++    assert start.open_browser(URL) is False
++
++
++def test_macos_keeps_the_standard_librarys_own_way(monkeypatch: pytest.MonkeyPatch) -> None:
++    """READ, not run (no such host): macOS opens with ``osascript`` through ``webbrowser.open``
++    — kept as it was. (Its Windows twin moved, R-98: see the two tests below.)"""
 +    asked: list[str] = []
-+    monkeypatch.setattr(start, "sys", _Sys(platform))
++    monkeypatch.setattr(start, "sys", _Sys("darwin"))
 +    monkeypatch.setattr(webbrowser, "open", lambda url, *a, **k: asked.append(url) or True)
 +    assert start.open_browser(URL) is True and asked == [URL]
++
++
++@pytest.mark.parametrize("handler", ["opens", "fails"])
++def test_windows_opens_with_os_startfile_itself_and_never_the_bare_name_fallback(
++    monkeypatch: pytest.MonkeyPatch, handler: str
++) -> None:
++    """LS-V1-N1 (R-98), SIMULATED (no Windows host: UNVERIFIED there): on ``win32`` LODESTAR calls
++    ``os.startfile(url)`` itself — what the standard library's Windows way does — and when it
++    fails the answer is ``False`` (the console then prints the address). ``webbrowser`` is never
++    asked: its next step would start ``firefox`` and the others by a BARE name."""
++    started: list[str] = []
++    asked: list[str] = []
++
++    def startfile(target: str) -> None:
++        started.append(target)
++        if handler == "fails":
++            raise OSError(22, "No application is associated with the specified file")
++
++    monkeypatch.setattr(start, "sys", _Sys("win32"))
++    monkeypatch.setattr(start.os, "startfile", startfile, raising=False)
++    monkeypatch.setattr(webbrowser, "open", lambda url, *a, **k: asked.append(url) or True)
++    assert start.open_browser(URL) is (handler == "opens")
++    assert started == [URL]
++    assert asked == []
