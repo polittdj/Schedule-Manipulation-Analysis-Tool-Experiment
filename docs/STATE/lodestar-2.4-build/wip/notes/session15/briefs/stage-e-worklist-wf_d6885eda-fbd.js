@@ -37,9 +37,9 @@ const v1 = await agent(
   `The inventory has 2,516 raw lines in 17 JSONL files: work with python scripts kept under \`${S}/build/scratch/synth/\`, never by eye. Return the structured fields only (summary under 450 words).`,
   { label: 'synth', phase: 'Synthesize', model: 'opus', effort: 'high', schema: SUM })
 if (!v1) return { failed: 'synth returned nothing' }
-if (v1.lead_ruling_needed) return { stopped_at: 'synth', v1 }
+const RULING = `THE LEAD HAS RULED on the synthesizer's X-01 (ruling 16): read \`${S}/build/notes/LEAD-RULINGS-A181.md\` R-74 WHOLE first; it wins. `
 phase('Attack')
-const COMMON = `You are a PLAN ATTACKER (CLAUDE.md QC-3: the plan is wrong until it survives). The plan is stage E's work-list \`${S}/build/STAGE-E-WORKLIST.md\` and \`${S}/build/worklist.json\`, ` +
+const COMMON = RULING + `You are a PLAN ATTACKER (CLAUDE.md QC-3: the plan is wrong until it survives). The plan is stage E's work-list \`${S}/build/STAGE-E-WORKLIST.md\` and \`${S}/build/worklist.json\`, ` +
   `made from the raw inventory \`${O}/*.jsonl\` (brief: \`${O}/_BRIEF-INVENTORY.md\`; the synthesizer's brief: \`${O}/_BRIEF-SYNTH.md\`). The notes it was made from are under N = \`${W}/docs/STATE/lodestar-2.4-build\`; the tree is \`${W}\` (head b8ac3528). ` +
   `Change nothing in the tree, run no test suite (a one-line python probe or a grep is fine), no git. Write your findings as you go to the file named below: each finding = what is wrong, the evidence (path:line, quoted), and the fix to the work-list. ` +
   `Try to REFUTE; a finding you could not support with a quoted passage is not a finding. Return only: the findings file, the count, the worst five in one line each, and lead_ruling_needed (empty unless the lead must rule). `
@@ -62,7 +62,7 @@ const attacks = await parallel([
 ])
 phase('Fold')
 const v2 = await agent(
-  `You are the SYNTHESIZER of the LODESTAR 2.5.0 stage E work-list, second pass. Read \`${O}/_BRIEF-SYNTH.md\` (your first brief), your notes \`${S}/build/notes/SYNTH.md\`, then the two attack files ` +
+  RULING + `You are the SYNTHESIZER of the LODESTAR 2.5.0 stage E work-list, second pass. Apply R-74 to the work-list (X-01 closed that way; the R16 list marked "awaits the operator"; no area holds a ruling-16 line). The areas may be split or re-cut where an attack shows it (no area above ~40 canonical lines after you ALSO merge near-duplicate restatements inside each area by hand-checked rules); add to each area in worklist.json a field "brief": the 5-10 lines a verifier needs to know that are NOT in the entries (what the seam is, where to start reading, the witness data to use). Read \`${O}/_BRIEF-SYNTH.md\` (your first brief), your notes \`${S}/build/notes/SYNTH.md\`, then the two attack files ` +
   `\`${S}/build/notes/ATTACK-complete.md\` and \`${S}/build/notes/ATTACK-plan.md\` WHOLE. For EACH finding: verify it yourself against the passage it quotes (a finding is testimony too), then either apply it to ` +
   `\`${S}/build/STAGE-E-WORKLIST.md\` and \`${S}/build/worklist.json\`, or reject it with the reason. Keep a table "finding -> applied / rejected, why" in \`${S}/build/notes/FOLD.md\`. ` +
   `Then add to the work-list a section "ORDER" : the areas ranked by risk (LAW 1 first, then numbers a reader sees on a slide or an export, then the rest), and for each area the final oracle. ` +

@@ -62,3 +62,18 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 
 ## ~14:45Z — the operator: `/autocompact 1m` ran ("Auto-compact window for Fable 5.2 set to 1m tokens"); ruling 16: "Don't do this now."
 - Recorded under R-74. Ruling 16 is out of 2.5.0; stage F owes the sentence that says so.
+
+## 15:20Z — the work-list survived its attack (version 2); R-75, R-76; stage E's verifiers launch
+- Attack: 15 completeness findings (F-01 … F-15) all applied; 25 plan findings, 24 applied, P-25 to the lead (-> R-75: stage C's
+  lines are IN). Four applied differently, reasons in `worklist/FOLD.md`. 1.06 M tokens (Opus), 35 min.
+- VERSION 2: 2,371 canonical; open 1,506; 21 CHECK AREAS holding 335 canonical lines (200 NUM, 135 LAW1; the largest area 32):
+  E-01 … E-08 LAW 1 (POLARIS printed sheets and the print guard; LODESTAR / POLARIS² strips; translation; the source line; what a
+  sink may carry; escaping; the server's doors; disk and the Java bridge), E-09 … E-20 numbers (the done part; shading; driving
+  slack and the real pair; pager / headline / sheets with ZF-09; the exports' K; the record; colours; the studio's state; the
+  deck's cut; POLARIS² pages; population censuses; real files and run-time figures), E-21 process lines.
+- The lists beside the areas (in `worklist/worklist.json`): ATTACK 306, UNVER 282, BACKLOG 242 (costed part: 135 min), RECORD 134
+  (17 questions for the operator), STAGEF 138, ZF09 35, SLACK 34, R16 112 (closed by the operator's "Don't do this now.").
+- The lead's check of the file before launch: every area has entries with id / claim / srcs / pointers_found / pointers_missing /
+  changed_by / restated, files, tests, oracle and a brief (printed per area; none missing).
+- STILL OPEN after both attacks: conflicts X-05, X-06, X-07 (three counts to re-derive on the head — given to E-19 / E-13 / E-12's
+  verifiers through the entries); which .mpp copy session 8's probe read (E-11's verifier settles it from S8-lead :363-375).
