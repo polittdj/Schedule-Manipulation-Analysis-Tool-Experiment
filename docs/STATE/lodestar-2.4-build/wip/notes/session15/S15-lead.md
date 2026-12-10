@@ -150,3 +150,18 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
   and pushed the moment the reviewer returns.
 - LESSON (for LESSONS-LEARNED at close-out): the lead wrote ruling times from memory three times today and was up to an hour
   off each time; every notes entry now takes its time from `date -u` in the same command that writes it.
+
+## 17:18Z — the settings change is draft pull request #758 (ADR-0567), from `claude/quirky-bell-uuce65` @ 677ef504
+- Built by a Sonnet helper (ADR-0564: docs are chores), reviewed by an Opus reviewer: "CHANGES NEEDED", five TEXT findings —
+  a false count (eight / nine audit files); two sentences that the first CI run would falsify ("CI has not yet run");
+  a "house style" the precedents contradict (ADR-0108 and ADR-0407 carry "superseded by" pointers); a provenance asserted
+  without evidence ("read once from a binary" — nothing records where ADR-0564's parenthesis came from, and ADR-0564's own
+  Context already said every new session started at the 400k default); a pointer by position instead of by content. All five
+  applied by the lead, each fact re-checked by grep first; the lead read the new HANDOFF section whole and re-ran the gate
+  ("16 passed, 25 xfailed"; ruff check / format clean). Committed only after the reviewer returned (the stop hook had asked
+  earlier; see the entry above).
+- #758 is subscribed (a small pull request; #738 is still NOT subscribed). The lead merges it when its gates hold: CI green on
+  a head up to date with main, the independent review done (it is), documents true. AFTER it merges, #738 must merge main
+  again (HANDOFF / SESSION-LOG / LESSONS / NEXT-SESSION-PROMPT: both sides kept, newest first) — at the next carry-in.
+- ADR NUMBERS: 0567 is taken by #758. The build's own ADR (stage F) takes the next free number AT THAT TIME.
+- Stage E returns on disk now: 13 first verifiers, 0 second verifiers.
