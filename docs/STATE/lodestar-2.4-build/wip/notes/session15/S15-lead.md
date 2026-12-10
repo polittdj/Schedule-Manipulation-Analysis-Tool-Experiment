@@ -229,3 +229,20 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
     CI #2230 1bd831ae claude/nice-fermi-vwsjau in_progress/null
     CI #2229 c885e4e8 claude/nice-fermi-vwsjau completed/cancelled
     installer-smoke #939 c885e4e8 claude/nice-fermi-vwsjau completed/success
+
+## 19:38Z — rulings R-92 … R-95 (four builder stops, each on a premise of the LEAD's brief that fell); the google connections
+- Lane X stopped before editing (the seam and the words) -> R-92; resumed. Lane S built five items, stopped on a file it did not
+  own -> R-93; then built the sixth and returned the two-interpreter date split -> R-94 (strict yyyy-mm-dd; item 7); resumed.
+  C2A built C' and stopped on 17 pinned asserts in two unowned test files -> R-95 (BY NAME, anti-weakening); resumed.
+  LESSON for LESSONS-LEARNED: four of four builder stops today were the lead's own untested premises (one seam; reuse as it
+  stands; the words equal the strips'; the design's list of moving tests). The builders' QC-3-first maps caught every one
+  BEFORE an edit — the brief's "STOP, not RECORD" paid for itself four times in an afternoon.
+- www.google.com:443: at 19:38Z the proxy reported THREE refused connections during one of the LEAD's own commands (a file edit
+  and a local git commit — no network call in it). So the proxy reports by TIME WINDOW, machine-wide, not by process: the
+  builder's N6 need not be its test. The likeliest source is a full Chromium another agent drives (lane P's design).
+  Still to be MEASURED per process by lane S's first verifier (R-94) — not concluded from this.
+- CI seen at 19:38Z:
+    CI #2231 a6e81648 main in_progress/null
+    installer-smoke #940 1bd831ae claude/nice-fermi-vwsjau completed/success
+    CI #2230 1bd831ae claude/nice-fermi-vwsjau in_progress/null
+    CI #2229 c885e4e8 claude/nice-fermi-vwsjau completed/cancelled
