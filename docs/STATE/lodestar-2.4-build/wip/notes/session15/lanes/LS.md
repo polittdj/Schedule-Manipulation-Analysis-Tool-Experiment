@@ -48,3 +48,13 @@ NEEDED". MUTANTS in copies, each red BY NAME: the PATH rule bypassed for each of
 Upgrade check removed; the date judged after the first write; the banner sentence dropped; 0.0.0.0. The full gate of the
 common brief; additionally run EVERY file under `tests/lodestar/` whose name holds `server`, `restore`, `shortcut`, `main`,
 `doors`, `origin` or `launch`, one at a time, before your edit and after.
+
+## AMENDED BY R-93 (read it WHOLE in the rulings file; it WINS)
+- YOU ALSO OWN `src/schedule_forensics/lodestar/mpp_bridge.py` for ONE change (`_program_on_path(name)`, same body;
+  `_java_on_path()` returns `_program_on_path("java")`), `tests/ai/test_txlog_law1.py` for ONE pin move BY NAME, and the new
+  `tests/lodestar/test_lodestar_lane_s_tools.py`. The predecessor's patch `scratch/LS-B/item1-E-08-F1.patch` is prepared and
+  was proven in a scratch copy: apply it to T, then RUN everything R-93 conditions it on (the bridge-identity pins untouched;
+  each `tests/lodestar/*bridge*` file before / after; the shortcut and start-up tests; the 3.10 probe).
+- N1 of the predecessor (3.10 and 3.11+ read a record's data date differently) is NOT yours to fix: say what the lane's own
+  E-14-F1 fix does with `20250207` on each interpreter (refused by name on both? on one?) — if the two interpreters DIFFER on
+  what is refused, that is a `lead_ruling_needed`.

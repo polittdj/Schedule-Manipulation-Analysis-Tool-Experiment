@@ -393,3 +393,22 @@ see the design's notes) before anything is built on it. If the boxes vanish ther
   `server.py` is lane X's.
 - NAMED CONSEQUENCE: `web/app.py` is the PRODUCT. Every POLARIS workbook exported in an UNCLASSIFIED session changes its printed
   header and footer; the ADR says so, and the product's version moves at the build's close-out (stage F), not in this lane.
+
+## R-93 (19:25Z) — lane S's builder: items 2-6 are built; item 1 (E-08-F1) stopped on a file it did not own. RULED: yes, narrowly
+- The brief's premise "the bridge's Java rule can be reused as it stands" FELL: `_java_on_path()` hard-wires "java". Lane S now
+  OWNS `src/schedule_forensics/lodestar/mpp_bridge.py` for ONE change: `_program_on_path(name)` with the SAME body, and
+  `_java_on_path()` returning `_program_on_path("java")` — one rule, no second copy. CONDITIONS: every test that holds a part of
+  the bridge identical to the product's importer (`importers/mpp_mpxj.py`) passes UNTOUCHED — if such a pin covers the changed
+  function, STOP again; the Java judgment's own tests (`tests/lodestar/*bridge*`) are run one file at a time before and after.
+- The census pin in `tests/ai/test_txlog_law1.py` may move BY NAME — `lodestar/__main__.py`: {"webbrowser.open"} ->
+  {"webbrowser.open", "subprocess.Popen"} — with its reason beside it (on Linux LODESTAR starts `xdg-open` itself, found by the
+  rule, by its full path, under a PATH of full entries only, because `webbrowser` runs `xdg-open` AND `xdg-settings` by bare
+  name). The lead reads that assert at carry-in (anti-weakening).
+- Linux with no qualifying `xdg-open`: nothing is opened and the console prints the address — fail closed. Windows
+  (`os.startfile`) and macOS keep `webbrowser.open`. macOS on Python 3.10 runs `osascript` by bare name (the same class):
+  NOT changed blind — no host here can run it; RECORDED for the README's limits and the backlog, UNVERIFIED.
+- UNVERIFIED on Windows (the operator's platform): the `py` and `powershell` look-ups under the rule. The operator's own
+  machine is the first real run: the test build's note asks them to look at the Desktop shortcut once it holds lane S.
+- Recorded from the builder's notes, not built: N1 (`fromisoformat` reads a record's data date differently on 3.10 and 3.11+:
+  a NUMBERS difference between interpreters — to lane R's list), N3 (the risks upload answers 500 on a 400-digit figure),
+  N4 (a record's data date that is a JSON number silently means the computer's date) — backlog, each costed there.
