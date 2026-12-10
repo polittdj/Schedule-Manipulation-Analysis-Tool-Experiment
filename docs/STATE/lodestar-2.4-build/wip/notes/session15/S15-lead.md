@@ -199,3 +199,15 @@ Times are UTC here; ET in anything said to the operator. This file is testimony 
 - #758: nine of nine checks green on 677ef504 (CI #2228), mergeable clean, current with main 54c5c962; marked ready 18:44Z
   (the steward skill read first); the Codex review started 18:44Z; the lead merges after it, or at 18:55Z's check-in.
 - ASKED OF THE OPERATOR: may a restored file ever LOWER the session's marking (E-14-F2)? The lead recommends never.
+
+## 18:49Z — #758 is MERGED by the lead (ADR-0564's gates held): main @ a6e81648
+- Gates read at 18:50Z: CI #2228 nine of nine green on 677ef504 (a `.claude` / docs change shows nine, the steward skill §2);
+  mergeable clean; 0 commits behind main 54c5c962; the independent review done and its five findings applied; the Codex review
+  (started on "ready", 18:44Z) completed 18:47Z with no findings and a +1; documents read whole by the lead.
+- Squash a6e81648 (parent 54c5c962), merged with the head's sha as a guard; squash tree 089f26963812 == the head 677ef504's tree.
+  main's own run CI #2231 was QUEUED at 18:49Z — its conclusion is OWED here (read it before calling main green).
+- Unsubscribed; the 18:55Z check-in deleted; `claude/quirky-bell-uuce65` restarted on origin/main with --prune.
+- OWED BY #738 at the next carry-in: merge main a6e81648 (HANDOFF / HANDOFF-ARCHIVE / SESSION-LOG / LESSONS / NEXT-SESSION-PROMPT
+  and one settings line; a merge commit, both sides' entries kept, newest first), then the state-docs tests.
+- Notes are committed locally and NOT pushed until #738's own run #2229 (in progress since 17:19Z) has finished: a push now
+  would cancel the first whole-suite run on this branch today.
