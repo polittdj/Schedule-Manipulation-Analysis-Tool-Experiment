@@ -84,20 +84,33 @@ def planted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="planted shell programs: POSIX only")
 
+#: ``{full}`` is a FULL folder that exists and holds NO tool (:func:`_path`): the tests must not depend
+#: on what this machine's ``/usr/bin`` holds — CI's runner HAS a real ``pwsh`` and ``xdg-open`` there,
+#: so ``.:/usr/bin:/bin`` found them by the rule (rightly: a full entry) and six asserts that meant
+#: "the PLANTED one is never taken" read "nothing is found" instead (CI #2234, 2026-12-11; reproduced
+#: here by giving the machine a ``pwsh`` and an ``xdg-open`` in ``/usr/bin``). What the planted
+#: programs prove is unchanged: ``_marks`` is still empty on every case.
 _PATHS = {
-    "dot-first": ".:/usr/bin:/bin",
-    "empty-first": ":/usr/bin:/bin",
+    "dot-first": ".:{full}",
+    "empty-first": ":{full}",
     "dot-last": "/nowhere:.",
     # a folder named by a RELATIVE path: POSIX reads it in the working folder (LS-V1-T1)
-    "relative-named-first": "rel:/usr/bin:/bin",
+    "relative-named-first": "rel:{full}",
 }
+
+
+def _path(name: str, planted: Path) -> str:
+    """The case's ``PATH``, its full folder an EMPTY one beside the planted working folder."""
+    full = planted.parent / "full-and-empty"
+    full.mkdir(exist_ok=True)
+    return _PATHS[name].replace("{full}", str(full))
 
 
 @pytest.mark.parametrize("path", list(_PATHS))
 def test_the_shortcut_never_runs_a_gio_from_the_working_folder(
     planted: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:
-    monkeypatch.setenv("PATH", _PATHS[path])
+    monkeypatch.setenv("PATH", _path(path, planted))
     desktop = tmp_path / "Desktop"
     desktop.mkdir()
     png = tmp_path / "x.png"
@@ -113,7 +126,7 @@ def test_the_windows_tools_are_never_taken_from_the_working_folder(
 ) -> None:
     """``py`` (the shortcut's target) and ``powershell`` / ``pwsh`` (its writer), looked up as on
     Windows — by the rule's POSIX body here, the planted ones on ``PATH`` — are never taken."""
-    monkeypatch.setenv("PATH", _PATHS[path])
+    monkeypatch.setenv("PATH", _path(path, planted))
     monkeypatch.setattr(shortcut, "sys", _Sys("win32"))
     assert shortcut._interpreter() == (sys.executable, [])
     with pytest.raises(OSError, match="PowerShell was not found"):
@@ -126,7 +139,7 @@ def test_the_browser_opener_never_runs_a_program_from_the_working_folder(
     planted: Path, monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:
     """No ``xdg-open`` in a FULL folder of ``PATH``: nothing is run, and the caller is told."""
-    monkeypatch.setenv("PATH", _PATHS[path])
+    monkeypatch.setenv("PATH", _path(path, planted))
     monkeypatch.setattr(start, "sys", _Sys("linux"))
     assert start.open_browser(URL) is False
     assert _marks(planted, wait=1.0) == []
