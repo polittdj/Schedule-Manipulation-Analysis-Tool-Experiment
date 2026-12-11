@@ -182,6 +182,9 @@ workflows (red with the new job before the edit, green after).
 - **Chromium 158 only.** Every faithfulness and dialog measurement is Chromium 158 (Playwright 1.63.0's build 1243).
   `pyproject.toml` leaves playwright unpinned (`>=1.45,<2`); CI's `browser` job on 2026-12-10 installed Playwright
   1.65.3 and Chrome for Testing 159 (HOT-V2 N-pw): the simulation's faithfulness to the dialog there is UNVERIFIED.
+  This PR's own first `print-marking` run (2026-12-11) installed Playwright 1.66.0 and Chrome for Testing 160:
+  every positive witness passed there; two mutation twins had pinned Chromium 158's exact damage pattern and
+  were made browser-independent (R-141: each still red BY NAME on a checker that reads only sheet 1).
 - `printguard.js` now reads where the page is scrolled to and clears the selection before a print; it still sends
   nothing anywhere (ADR-0566's sentence "reads nothing of the page" is amended below).
 - v1.0.319; the wheel and the nine installers rebuilt (`SF_MPXJ_REF` = 163d1942…, its `tools/mpxj` tree verified

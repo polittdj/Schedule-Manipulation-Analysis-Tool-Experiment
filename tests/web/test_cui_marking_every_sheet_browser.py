@@ -1085,9 +1085,15 @@ def test_mutation_the_scanline_blanks_every_jarvis_sheet_by_name(
     sheets, faults = _blank_faults(page.pdf(format="Letter"))
     n = len(sheets)
     assert n >= PAGES["/help"], ("/help no longer prints several sheets", n)
-    assert [f.split(":")[0] for f in faults] == [f"sheet {i} of {n}" for i in range(1, n + 1)], (
-        faults
-    )
+    # R-141: WHICH sheets the overlay hides is the browser's — Chromium 158 blanks all 25,
+    # Chrome for Testing 160 (CI, 2026-12-11) left sheets 2, 10, 13, 23, 25 showing every run.
+    # What this twin holds on any Chromium: the blank check fires BY NAME on sheet 1 AND on a
+    # later sheet (it reads past the first), and every fault names a real sheet.
+    named = [f.split(":")[0] for f in faults]
+    every_sheet = [f"sheet {i} of {n}" for i in range(1, n + 1)]
+    assert named[:1] == [every_sheet[0]], faults
+    assert set(named[1:]) & set(every_sheet[1:]), faults
+    assert set(named) <= set(every_sheet), faults
     assert not _blank_faults(page.pdf(format="Letter", print_background=True))[1]
     page.context.close()
 
@@ -1599,7 +1605,11 @@ def test_mutation_the_bars_in_the_flow_go_red_by_name(
     base, _st = served
     n, faults = _twin_faults(browser, base, _bars_not_fixed)
     kinds = _by_kind(faults)
-    assert kinds["missing"] == _every(n, ("bottom",)) | _every(n, ("top",)) - {(1, "top")}, faults
+    # R-141: main's defect, by name — every sheet after the first loses both lines. Sheet 1's TOP
+    # line is the one cell the browser decides: Chromium 158 prints it, Chrome for Testing 160
+    # (CI, 2026-12-11) lost it too. Nothing else may differ.
+    expected = _every(n, ("bottom",)) | _every(n, ("top",)) - {(1, "top")}
+    assert expected <= kinds["missing"] <= expected | {(1, "top")}, faults
     assert all(sheet == 1 for sheet, _band in kinds["under"]), faults
     assert not kinds["size"] | kinds["ink"] | kinds["inset"] | kinds["other"], faults
 
