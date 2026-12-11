@@ -64,12 +64,15 @@ from web.test_cui_marking_every_sheet_browser import (
     FORMATS,
     MARGIN_PT,
     THEMES,
+    _at_margin,
     _composite,
     _contrast,
+    _dialog_pdf,
     _norm,
     _Paper,
     _Sheet,
     _shown_rgb,
+    _whole,
 )
 
 #: What the ONE sheet says, per language — written here, not read from the product: the test
@@ -997,4 +1000,163 @@ def test_mutation_the_guard_on_screen_changes_the_screen(
     page = _open(browser, base, "/help", chromium=False, css=leak)
     with pytest.raises(AssertionError, match=r"the screen changes|the notice is on the screen"):
         _screen_unchanged(page, "leak")
+    page.context.close()
+
+
+# ── R-104 / ADR-0568: the guarded sheet at the dialog's margin None and at the screen's Size ──
+#
+# base.css now ALSO prints the two bars as FIXED boxes (ADR-0565's margin boxes are off the paper
+# at the dialog's "Margins: None": see ``test_cui_marking_every_sheet_browser``). Guarded, the
+# print is ONE sheet, so the bars stay in the flow (ADR-0568's rule G): above and below the notice,
+# never over it. The dialog's margin is simulated as there (``page.pdf`` at margin 0 with the
+# @page margin injected; measured faithful to the real dialog, Chromium 158). The paged One-Pager
+# deck (``body.op-paged``, #738) gets no room for fixed bars: there a fixed top bar covered the
+# notice's first line on a LANDSCAPE sheet (measured; portrait cleared it), so both are run.
+
+
+def _guarded_edge_faults(pdf: bytes, marking: str, notice: str) -> list[str]:
+    """The guarded sheet at margin 0, read from the paper: exactly ONE sheet; on it two lines that
+    are the marking word for word and WHOLLY on the paper (the first and the last such line are
+    the bars); every other line between them is the notice, and nothing else; no notice line
+    within one of a bar's ems of its baseline (nothing under a bar); the bars legible as printed.
+    Every fault by name."""
+    sheets = _Paper(pdf).sheets
+    if len(sheets) != 1:
+        return [f"prints {len(sheets)} sheets, not one"]
+    (sheet,) = sheets
+    bar, said = _norm(marking), _norm(notice)
+    marks = sorted(y for y, (t, _ink) in sheet.lines.items() if _norm(t) == bar)
+    whole = [y for y in marks if _whole(sheet, y)]
+    if len(whole) < 2:
+        return [f"{len(whole)} whole marking bar(s) on the sheet, not two"]
+    top, bottom = whole[0], whole[-1]
+    faults = []
+    rest = [(y, t) for y, (t, _ink) in sorted(sheet.lines.items()) if y not in marks]
+    if any(not top < y < bottom for y, _t in rest):
+        faults.append("a line prints outside the two bars")
+    held = "".join(_norm(t) for _y, t in rest)
+    if held != said:
+        faults.append(f"the sheet holds {held[:80]!r}, not the notice alone")
+    for band, y in (("top", top), ("bottom", bottom)):
+        size = sheet.sizes[y]
+        under = [t for other, t in rest if y - size <= other <= y + size]
+        if under:
+            faults.append(f"the notice prints under the {band} bar: {under}")
+        ratio = _legibility(sheet, y, sheet.lines[y][1])
+        if ratio < 4.5:
+            faults.append(f"the {band} bar is illegible: {ratio:.1f}:1")
+    return faults
+
+
+def _open_guarded_at_none(
+    browser: Any,
+    base: str,
+    *,
+    paged: bool,
+    css: Callable[[str], str] | None = None,
+    size: str | None = None,
+) -> Any:
+    """/help in a browser not shown to be Chromium, base.css with the dialog's None injected;
+    ``paged`` gives the body the paged deck's class; ``size`` is the screen's Size menu."""
+    margin = _at_margin("0", css)
+    page = _open(
+        browser,
+        base,
+        "/help",
+        chromium=False,
+        init=None
+        if size is None
+        else f"try{{localStorage.setItem('sf-scale','{size}')}}catch(e){{}}",
+        css=margin,
+    )
+    if size is not None:
+        assert page.evaluate("document.documentElement.style.zoom") == size, "Size not applied"
+    if paged:
+        page.evaluate("document.body.classList.add('op-paged')")
+    assert not _lifted(page), "the guard is lifted"
+    return page
+
+
+@pytest.mark.parametrize("landscape", [False, True], ids=["portrait", "landscape"])
+@pytest.mark.parametrize("paged", [False, True], ids=["page", "paged-deck"])
+def test_the_guarded_sheet_at_margin_none_keeps_the_bars_off_the_notice(
+    browser: Any, served: tuple[str, SessionState], paged: bool, landscape: bool
+) -> None:
+    """W8: one sheet, both bars whole on it, nothing under either."""
+    base, _st = served
+    page = _open_guarded_at_none(browser, base, paged=paged)
+    pdf = _dialog_pdf(page, "Letter", landscape=landscape)
+    faults = _guarded_edge_faults(pdf, _banner_text(page), NOTICE["en"])
+    assert not faults, (paged, landscape, faults)
+    page.context.close()
+
+
+#: ADR-0568's rule G in ADR-0566's block: guarded, the bars back in the flow
+_RULE_G = (
+    "  html:not(.sf-print-marks) body>.cui-banner{position:relative!important;\n"
+    "    top:auto;bottom:auto;margin:2.6vw 0!important}\n"
+)
+
+
+def _no_rule_g(css: str) -> str:
+    """mG: rule G dropped — guarded, the bars stay fixed."""
+    assert css.count(_RULE_G) == 1, "rule G is not where the twin expects it"
+    return css.replace(_RULE_G, "")
+
+
+@pytest.mark.parametrize(
+    ("landscape", "red"), [(True, True), (False, False)], ids=["landscape", "portrait"]
+)
+def test_mutation_the_guarded_bars_left_fixed_go_red_by_name(
+    browser: Any, served: tuple[str, SessionState], landscape: bool, red: bool
+) -> None:
+    """W8's twin (mG): the paged deck, guarded, with the bars left fixed — on a LANDSCAPE sheet
+    the top bar covers the notice's first line, red by the under-a-bar check alone. Portrait
+    clears it (the bar is shorter than the notice's top margin): the twin survives there, which
+    is why W8 runs landscape."""
+    base, _st = served
+    page = _open_guarded_at_none(browser, base, paged=True, css=_no_rule_g)
+    faults = _guarded_edge_faults(
+        _dialog_pdf(page, "Letter", landscape=landscape), _banner_text(page), NOTICE["en"]
+    )
+    if red:
+        assert faults and all(f.startswith("the notice prints under the top bar:") for f in faults)
+    else:
+        assert faults == [], faults
+    page.context.close()
+
+
+@pytest.mark.parametrize("landscape", [False, True], ids=["portrait", "landscape"])
+def test_the_guarded_sheet_ignores_the_screen_size(
+    browser: Any, served: tuple[str, SessionState], landscape: bool
+) -> None:
+    """W11 (rule Z): at the Size menu's 175 % the guarded sheet's bars carry the marking word for
+    word. GREEN on main too (main's in-flow bar wrapped, whole): this is mZ's witness — without
+    rule Z the one-line bar loses its last letters (``… • C``) on the ONE sheet a browser
+    without margin boxes prints."""
+    base, _st = served
+    page = _open_guarded_at_none(browser, base, paged=False, size="1.75")
+    pdf = _dialog_pdf(page, "Letter", landscape=landscape)
+    faults = _guarded_edge_faults(pdf, _banner_text(page), NOTICE["en"])
+    assert not faults, (landscape, faults)
+    page.context.close()
+
+
+def _size_reaches_the_paper(css: str) -> str:
+    """mZ: rule Z dropped (DESIGN-H-v2's v4)."""
+    rule = "html{zoom:1!important}"
+    assert css.count(rule) == 1, "rule Z is not where the twin expects it"
+    return css.replace(rule, "")
+
+
+def test_mutation_the_screen_size_on_the_guarded_sheet_goes_red_by_name(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    """W11's twin (mZ): no whole marking bar on the one sheet."""
+    base, _st = served
+    page = _open_guarded_at_none(
+        browser, base, paged=False, css=_size_reaches_the_paper, size="1.75"
+    )
+    faults = _guarded_edge_faults(_dialog_pdf(page, "Letter"), _banner_text(page), NOTICE["en"])
+    assert faults == ["0 whole marking bar(s) on the sheet, not two"], faults
     page.context.close()

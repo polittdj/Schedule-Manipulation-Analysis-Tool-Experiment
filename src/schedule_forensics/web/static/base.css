@@ -266,6 +266,52 @@ cursor:pointer;text-decoration:underline}
   :root:has(>body>.cui-banner.cui){page:cui}
   :root:has(>body>.cui-banner.unclassified){page:unclassified}
   .cui-banner{-webkit-print-color-adjust:exact;print-color-adjust:exact;position:relative;z-index:2}
+  /* R-104 / ADR-0568 (Law 1): the print dialog's Margins "None", "Minimum" (its "Headers and
+     footers" box off) and a small "Custom" take the @page margin away, and the margin boxes
+     above go with it: Chromium places them off the paper, so every sheet between the first and
+     the last printed with NO marking (measured in the real dialog, /help at None: Letter sheets
+     2..22 of 23). The two bars are therefore ALSO fixed boxes, which Chromium paints on every
+     sheet at every margin. The machine's telemetry dock is the one other fixed box at the
+     bottom edge: it does not print, so nothing shares the bars' bands and no machine figure
+     reaches the paper. */
+  #sysmonDock{display:none!important}
+  /* Rule F (R-119): a chart put in full screen (chartframe.js, the Fullscreen API) is in the
+     browser's top layer, painted above every z-index: printed, it covered both bars on every
+     sheet (measured in the real dialog, Margins None: every sheet unmarked). It does not print;
+     the page prints as at rest. chartframe.js also leaves full screen before a print, which
+     gives the chart back to the page where the browser lays the print out after the exit. */
+  :not(:root):fullscreen{display:none!important}
+  /* Rule Z: the screen's Size menu (theme.js sets the root's zoom from the operator's choice)
+     does not reach the bars. Zoomed to 175 %, their one-line marking below ran past the
+     sheet's right edge and lost its last letters, on every sheet AND on the guarded sheet of
+     the block after this one (where the in-flow bar had wrapped, whole). The paper is the
+     100 % print — but what a script drew at the screen's Size keeps it (the timeline's tick
+     labels); a page wider than the sheet at 100 % needs the print dialog's Scale, not the Size
+     menu (measured: a print at Size 90 % kept a column of /standards that the 100 % print
+     cuts; the dialog's Scale 90 % gives it back). */
+  html{zoom:1!important}
+  /* The bars: fixed (painted on every sheet), the full width, ONE line sized in vw (in print
+     the page area's width, so the marking is 2 % of it on any paper, scale or margin), black on
+     white in every theme with or without "Background graphics", above every other fixed box,
+     and set 2.6vw in from the paper's edge. position is !important so that a page's own
+     unlayered type-only position rule cannot put them back in the flow. That is ALL it holds
+     (a disclosed limit, ADR-0568): a layered or a more specific !important rule, a rule that
+     hides, clips, shrinks or moves the bars, and a rule that makes the body or the root their
+     containing block (a transform, filter, perspective, backdrop-filter, contain or will-change
+     there) can each take the marking off sheets or make it unreadable; the last kind ties the
+     bars to the body, so they print once or not at all (measured). */
+  body>.cui-banner{position:fixed!important;left:0;right:0;margin:0!important;z-index:2147483000;
+    font:700 2vw/1.25 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.12em;
+    padding:.35vw 1vw;white-space:nowrap;color:#000!important;background:#fff!important;
+    border:0!important;box-shadow:none!important}
+  body>.cui-banner:not(.bottom){top:2.6vw}
+  body>.cui-banner.bottom{bottom:2.6vw}
+  /* The bars' room: the body's padding at the top and the bottom of EVERY sheet. "clone" repeats
+     the padding at each sheet break; without it (padding alone) the content of every sheet but
+     the first ran under the top bar. The paged One-Pager deck (body.op-paged) lays out its own
+     sheets and is left alone. */
+  body:not(.op-paged){-webkit-box-decoration-break:clone;box-decoration-break:clone;
+    padding-top:7vw!important;padding-bottom:7vw!important}
   /* jarvis's decorative scanline (hud.css: a fixed, full-viewport body::after, mix-blend-mode
      screen) prints WITHOUT background graphics as one opaque white sheet over every page's
      content: measured on /help, 21 sheets blank but for the margin marking. Off the paper. */
@@ -300,6 +346,11 @@ cursor:pointer;text-decoration:underline}
      the last where margin boxes are not painted. The hide rule is held the same two ways. */
   html:not(.sf-print-marks):not(#sf-print-guard) body>*:not(.cui-banner):not(.sf-print-guard){
     display:none!important}
+  /* R-104 / ADR-0568: guarded, the print is ONE sheet, so the bars need not be fixed: they stay
+     in the flow, as ADR-0566 measured them, above and below the notice and never over it (left
+     fixed, the top bar covered the notice's first line on a landscape sheet of the paged deck). */
+  html:not(.sf-print-marks) body>.cui-banner{position:relative!important;
+    top:auto;bottom:auto;margin:2.6vw 0!important}
   @layer sf-print-guard{
     html:not(.sf-print-marks) body>*:not(.cui-banner):not(.sf-print-guard){display:none!important}
     html:not(.sf-print-marks) body>.cui-banner,

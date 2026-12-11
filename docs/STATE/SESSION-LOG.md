@@ -21566,3 +21566,42 @@ commit, not a rebase. The resolution:
   document only in a comment or path (`tests/web/test_timescale_dialog_browser.py`,
   `tests/web/test_long_span_gantt_browser.py`); `mypy`, `bandit`, the full suite and CI (not yet run) — no Python
   changed. No test was edited.
+
+## 2026-12-11 — Every printed sheet of a POLARIS page is marked at every print-dialog margin (ADR-0568, the POLARIS print hotfix; rulings R-100 … R-136) · v1.0.319
+
+- **Branch** `claude/gallant-carson-8qzjsc` from `main` @ `a6e81648` (v1.0.318); built in a worktree by the hotfix chain
+  of sessions 16-17 (leads A182, A183); the lead commits and opens the draft pull request. CI's result is read off the
+  pull request's checks, never off this entry.
+- **The defect (real dialog, Chromium 158 headed under Xvfb):** at Margins None ADR-0565's margin boxes sit off the paper
+  — `/help` Letter sheets 2-22 of 23 unmarked (R-100); at Minimum + "Headers and footers" the top marking lost on sheets
+  2..24 (HOT-V1 N3). Also unmarked: Size > 100 % (the remedy without rule Z: "CUI" cut at 175 %), a chart in full screen
+  (HOT-V1 P1), a page scrolled at print time (HOT-FIX1B: the fixed layer's foot clipped by a band growing with the scroll
+  offset), "Selection only" (HOT-V2 S1).
+- **The change:** `base.css` rules H, F, Z, B, T, U, R (ADR-0565's print block) and G (ADR-0566's); `chartframe.js` leaves
+  full screen on `beforeprint`; `printguard.js` prints from the top (scroll 0,0, back after) and clears the selection;
+  CI job `print-marking` in `check`'s needs (the two modules only, a skip fails, >= 211 PASSED; no `if:` on it, its steps
+  or `check`); `tests/guards/test_print_marking_ci_wiring.py` (10 tests); the session-close skill's §8 list (R-118);
+  version 1.0.319, the wheel and the nine installers (`SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`, its
+  `tools/mpxj` tree ce261eff = HEAD's); ADR-0568, dated amendments to ADR-0565 and ADR-0566; HANDOFF rotated (ADR-0567's
+  section moved verbatim to the top of HANDOFF-ARCHIVE); LESSONS-LEARNED Part VIII four 2026-12-11 entries;
+  NEXT-SESSION-PROMPT's closing line "Highest ADR 0568. Version 1.0.319." (DOC-014's pin) and nothing else in that file.
+- **Verified by the chain:** two attacks (H-A1 interim, H-A2), builder HOT-B, first verifier HOT-V1 (Fable 5.2), fixers
+  HOT-FIX1 / HOT-FIX1B / HOT-FIX2, re-verifiers HOT-RV1 / RV1B / RV1C / RV2 (Opus 5.5), second verifier HOT-V2 (OPUS 5.5:
+  Fable's week spent ~13:01Z, R-128). HOT-RV2: PASS. Every named twin and wiring mutant red by name (ADR-0568).
+- **Close-out gate on the tree (session 17, each file alone, summary lines read):** the two print modules together
+  `211 passed` (= the floor) · wiring guard 10 · `test_audit_20260923_tst` 3 passed 9 xfailed · `_doc` 1 passed 16
+  xfailed · `test_state_docs` 5 (red on this entry's absence first, 5 passed after it) · `test_standing_rules` 7 · `test_installers` 75 · `test_precommit_blocklist` 179 ·
+  version_chip 4 + browser 8 · ui_scale 2 · ui_chrome_controls_browser 8 · airgap 5 · sec_hardening 9 · print_noprint 1 ·
+  static_cache 4 · lodestar_pyz 36 · lodestar_server 119 · lodestar_frame_browser 49 · 26 more web / guard files (45 files in all, one per run)
+  green; `test_r10_performance_contract.py::…[jarvis]` red (the environment-only red, on `main` too) · ruff clean ·
+  format 1,488 files · mypy 190 files clean · bandit exit 0 · `node --check` printguard.js / chartframe.js · ci.yml parses.
+- **Trial merge into #738's head `daee665` (R-104), in a scratch worktree only:** `git merge` of this change: the nine
+  installers CONFLICT (each side embeds its own wheel — regenerate them from the merged tree); every other file merges
+  clean, and the merged `base.css`, `printguard.js`, `chartframe.js`, `ci.yml` and both print modules equal this tree's.
+  On the merged tree: the two print modules `211 passed`; wiring guard 10; `test_audit_20260923_tst` 3 passed 9
+  xfailed; `test_lodestar_pyz` 36; LODESTAR's 20 served assets byte-equal to #738's. PRINTED, LODESTAR from the merged
+  tree and from #738 side by side, in the REAL dialog (full Chromium 158 headed under Xvfb; a driver re-created from
+  DESIGN-H §1; Chrome's own header off) and by the cheap `page.pdf` route: the studio's deck (1 slide) at None and
+  Default, a 3-slide deck at None, Default and Minimum, the Compare and launch pages — every pair PIXEL-EQUAL at 72 dpi;
+  every deck sheet carries both marking strips whole. (The empty Compare and launch pages print a blank sheet on both
+  trees: #738's own, not this change.)
