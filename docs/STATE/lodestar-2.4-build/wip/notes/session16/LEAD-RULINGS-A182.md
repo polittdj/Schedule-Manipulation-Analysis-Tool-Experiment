@@ -583,3 +583,13 @@
   (LODESTAR_MPXJ / SF_MPXJ_HOME set to some other MPXJ). ASKED (one line): did they load the .mpp itself or drop an exported
   file? The next lead's design for R-132's hole covers BOTH routes: no shading may stand silently on work records LODESTAR did
   not read itself (a restored record's done part, or a converter that wrote none) — say it on the page, or withhold.
+
+## R-134 (15:26Z) — THE OPERATOR: "I loaded the .mpp file itself. The same one I uploaded to you." The restore route FELL too
+- So OPFILE2's route (3) (a restored record) is refuted by the operator's own account, and route (2) through their POLARIS
+  1.0.294 install is refuted by its source (R-133). LEFT, each UNVERIFIED and only their machine can show it: (i) a converter
+  pin (LODESTAR_MPXJ / SF_MPXJ_HOME) or another, older MPXJ found earlier in the bridge's search order (another install root);
+  (ii) their installed MpxjToMspdi.class not matching the 1.0.294 source; (iii) something Windows-specific in the conversion or
+  the read that a Linux probe cannot see. ASKED of the operator now: two PowerShell lines (the MPXJ / Java environment variables,
+  and every MpxjToMspdi.class on the machine with its date and SHA-256). b738's class sha256 for comparison: db634566…
+- R-132's hole stands whatever the answer: LODESTAR must say WHICH converter it used (path and fingerprint) on the page and in
+  the console, and must never shade silently on a conversion that carries no work blocks while tasks have progress.

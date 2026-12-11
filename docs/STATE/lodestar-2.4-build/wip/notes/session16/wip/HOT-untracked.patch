@@ -1,11 +1,19 @@
 diff --git a/tests/guards/test_print_marking_ci_wiring.py b/tests/guards/test_print_marking_ci_wiring.py
 new file mode 100644
-index 00000000..a0328fb5
+index 00000000..7594609d
 --- /dev/null
 +++ b/tests/guards/test_print_marking_ci_wiring.py
-@@ -0,0 +1,251 @@
-+"""The CI job that witnesses LAW 1 on paper can block a merge, runs both print modules, and fails
-+on a skip (R-104 / R-116 Q4 / R-119 T1, ADR-0568).
+@@ -0,0 +1,299 @@
++"""The CI job that witnesses LAW 1 on paper is in ``check``'s needs, runs both print modules, fails
++on a skip, and nothing can switch it or ``check`` off (R-104 / R-116 Q4 / R-119 T1 / R-128,
++ADR-0568).
++
++What ``check``'s needs buy, exactly: a red ``print-marking`` leaves ``check`` SKIPPED, never green
++— and GitHub counts a skipped required check as passing ("A job that is skipped will report its
++status as Success. It will not prevent a pull request from merging, even if it is a required
++check": its own documentation, HOT-V2 N-ci1). So the merge waits on the lead reading every
++context (ADR-0564), not on GitHub alone; R-128 ruled that no ``if:`` may sit on the job, its steps
++or ``check``, so that ``check`` can never report success over a red sheet.
 +
 +``tests/web/test_cui_marking_every_sheet_browser.py`` and
 +``tests/web/test_print_guard_non_chromium_browser.py`` read every printed sheet of a POLARIS page.
@@ -39,9 +47,10 @@ index 00000000..a0328fb5
 +
 +#: the job, and the two modules it must run — named here, not read from the workflow
 +JOB = "print-marking"
-+#: the fewest tests the job must see PASSED: what the two modules hold (cui 83 + guard 122,
-+#: measured on this tree, R-122). Named here, not read from the workflow.
-+MIN_PASSED = 205
++#: the fewest tests the job must see PASSED: what the two modules hold (cui 89 + guard 122,
++#: measured on this tree: 83 + 122 = 205 at R-122, + 6 at R-128). Named here, not read from the
++#: workflow.
++MIN_PASSED = 211
 +MODULES = (
 +    "tests/web/test_cui_marking_every_sheet_browser.py",
 +    "tests/web/test_print_guard_non_chromium_browser.py",
@@ -255,3 +264,42 @@ index 00000000..a0328fb5
 +    assert _job_exit(tmp_path, skipped, block.group(0)) != 0, ("a skip passed", skipped[-300:])
 +    passed = _pytest_output(tmp_path, 3)
 +    assert _job_exit(tmp_path, passed, block.group(0)) == 0, passed[-300:]
++
++
++#: YAML keys that switch a job or a step off, or hand its script to another shell, wherever they
++#: sit on a line (block or flow style, quoted or not) — ``if`` / ``shell`` / ``defaults`` /
++#: ``needs`` / ``continue-on-error``
++_KEY = r"(?:^|[\s{{,\[-])[\"']?(?:{})[\"']?\s*:(?=\s|$)"
++
++
++def _keyed(lines: list[str], *keys: str) -> list[str]:
++    """The code lines of ``lines`` that carry one of ``keys`` as a YAML key."""
++    pattern = re.compile(_KEY.format("|".join(re.escape(k) for k in keys)))
++    return [line for line in _code(lines) if pattern.search(line)]
++
++
++def test_nothing_on_the_print_job_or_its_steps_can_switch_it_off() -> None:
++    """R-128 (HOT-V2 T-ci2 / T-ci3): no ``if:`` on the job or on ANY of its steps, no ``shell:``
++    and no ``defaults:`` (a step or a job default shell of ``true {0}`` runs nothing and passes),
++    no ``needs:`` (a red ``browser`` it waited for would SKIP it, and ``check`` with it), no
++    ``continue-on-error``. Red BY NAME on ``cvStepIf``, ``cvStepIfHashFiles``, ``cvStepShell``,
++    ``cvJobDefaultsShell`` and ``cvPrintNeedsBrowser``."""
++    lines = _job(JOB)
++    for key in ("if", "shell", "defaults", "needs", "continue-on-error"):
++        assert not _keyed(lines, key), (f"{key}: on the print job", _keyed(lines, key))
++
++
++def test_check_has_no_if() -> None:
++    """R-128 (HOT-V2 T-ci2, N-ci1): ``check`` carries no ``if:`` — ``if: always()`` there runs it,
++    and passes it, whatever ``print-marking`` did. Red BY NAME on ``cvCheckAlways``."""
++    assert not _keyed(_job("check"), "if"), _keyed(_job("check"), "if")
++
++
++def test_the_workflow_sets_no_default_shell() -> None:
++    """R-128 (HOT-V2 T-ci3): no workflow-level ``defaults:`` — its ``run.shell`` reaches every
++    step of every job, the print job's included, from ABOVE ``jobs:`` (outside every job's
++    lines). Red BY NAME on ``cvWfDefaultsShell``."""
++    lines = WORKFLOW.read_text(encoding="utf-8").splitlines()
++    top = [line for line in _code(lines) if line and not line[0].isspace()]
++    assert "jobs:" in top, top
++    assert not [line for line in top if re.match(r"[\"']?defaults[\"']?\s*:", line)], top

@@ -25,10 +25,10 @@ index 7d3611db..e450fdd5 100644
  ## 9. Do not merge mid-round
  
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index a488cdc6..9f74f0ab 100644
+index a488cdc6..9f8afb58 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -197,6 +197,58 @@ jobs:
+@@ -197,6 +197,62 @@ jobs:
              exit 1
            fi
  
@@ -40,9 +40,13 @@ index a488cdc6..9f74f0ab 100644
 +  # printed from its top — NOT for one printed while scrolled, which only the dialog clips: R-122),
 +  # and each check's twin red by name. Main printed the middle sheets of every multi-sheet page UNMARKED at
 +  # "None" and nothing in `check`'s needs could see it: the `browser` job above runs these modules
-+  # too, but it is outside `needs` for its render flakes. A Law 1 witness that cannot block a merge
-+  # guards nothing, so this job runs ONLY these two modules (no render-flake module) and IS in
-+  # `needs`. Same install as `browser`.
++  # too, but it is outside `needs` for its render flakes. So this job runs ONLY these two modules
++  # (no render-flake module) and IS in `check`'s `needs`: a red one leaves `check` SKIPPED, never
++  # green. That alone does not make GitHub refuse the merge — its documentation says a skipped job
++  # "will not prevent a pull request from merging, even if it is a required check" (HOT-V2 N-ci1,
++  # ADR-0568) — so the merge waits on the lead reading every context (ADR-0564). No `if:`,
++  # `shell:`, `defaults:` or `needs:` on this job or its steps, no `if:` on `check`, no
++  # workflow-level `defaults:` (R-128; the wiring guard). Same install as `browser`.
 +  print-marking:
 +    name: print marking (Law 1, every sheet)
 +    runs-on: ubuntu-latest
@@ -79,15 +83,15 @@ index a488cdc6..9f74f0ab 100644
 +          # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
 +          # least the tests the two modules hold (R-122). Raise the floor with the modules.
 +          passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
-+          if [ "${passed:-0}" -lt 205 ]; then
-+            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 205"
++          if [ "${passed:-0}" -lt 211 ]; then
++            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 211"
 +            exit 1
 +          fi
 +
    # The DECLARED MINIMUM, executed (ADR-0346). The `test` matrix above installs unbounded and
    # therefore always measures the NEWEST resolution; nothing measured the oldest one we claim to
    # support. That gap was not theoretical — the same commit gave pytest 8.0.2 FAIL / 8.4.2 FAIL /
-@@ -441,9 +493,12 @@ jobs:
+@@ -441,9 +497,12 @@ jobs:
    # means a schedule/Office artifact is about to enter the tree — Law 1 must block the merge.
    # `lodestar-py310` joins (ADR-0548): std-lib only, no browser, and a red one means the program
    # the operator shares no longer runs on the Python its README tells a recipient to install.
@@ -102,10 +106,10 @@ index a488cdc6..9f74f0ab 100644
      steps:
        - run: echo "all matrix jobs passed"
 diff --git a/src/schedule_forensics/web/static/base.css b/src/schedule_forensics/web/static/base.css
-index e732fc49..ba3bb587 100644
+index e732fc49..138afd32 100644
 --- a/src/schedule_forensics/web/static/base.css
 +++ b/src/schedule_forensics/web/static/base.css
-@@ -266,6 +266,47 @@ cursor:pointer;text-decoration:underline}
+@@ -266,6 +266,52 @@ cursor:pointer;text-decoration:underline}
    :root:has(>body>.cui-banner.cui){page:cui}
    :root:has(>body>.cui-banner.unclassified){page:unclassified}
    .cui-banner{-webkit-print-color-adjust:exact;print-color-adjust:exact;position:relative;z-index:2}
@@ -137,7 +141,12 @@ index e732fc49..ba3bb587 100644
 +     the page area's width, so the marking is 2 % of it on any paper, scale or margin), black on
 +     white in every theme with or without "Background graphics", above every other fixed box,
 +     and set 2.6vw in from the paper's edge. position is !important so that a page's own
-+     unlayered type-only rule cannot put them back in the flow (a layered one can: ADR-0568). */
++     unlayered type-only position rule cannot put them back in the flow. That is ALL it holds
++     (a disclosed limit, ADR-0568): a layered or a more specific !important rule, a rule that
++     hides, clips, shrinks or moves the bars, and a rule that makes the body or the root their
++     containing block (a transform, filter, perspective, backdrop-filter, contain or will-change
++     there) can each take the marking off sheets or make it unreadable; the last kind ties the
++     bars to the body, so they print once or not at all (measured). */
 +  body>.cui-banner{position:fixed!important;left:0;right:0;margin:0!important;z-index:2147483000;
 +    font:700 2vw/1.25 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.12em;
 +    padding:.35vw 1vw;white-space:nowrap;color:#000!important;background:#fff!important;
@@ -153,7 +162,7 @@ index e732fc49..ba3bb587 100644
    /* jarvis's decorative scanline (hud.css: a fixed, full-viewport body::after, mix-blend-mode
       screen) prints WITHOUT background graphics as one opaque white sheet over every page's
       content: measured on /help, 21 sheets blank but for the margin marking. Off the paper. */
-@@ -300,6 +341,11 @@ cursor:pointer;text-decoration:underline}
+@@ -300,6 +346,11 @@ cursor:pointer;text-decoration:underline}
       the last where margin boxes are not painted. The hide rule is held the same two ways. */
    html:not(.sf-print-marks):not(#sf-print-guard) body>*:not(.cui-banner):not(.sf-print-guard){
      display:none!important}
@@ -184,19 +193,20 @@ index ad2a4cfc..532ce586 100644
        fsBtn.textContent = fsElement() === wrap ? "✕" : "⤢";
        reflowSoon();
 diff --git a/src/schedule_forensics/web/static/printguard.js b/src/schedule_forensics/web/static/printguard.js
-index dbf92d78..eb0b56f2 100644
+index dbf92d78..6480689a 100644
 --- a/src/schedule_forensics/web/static/printguard.js
 +++ b/src/schedule_forensics/web/static/printguard.js
-@@ -13,7 +13,7 @@
+@@ -13,7 +13,8 @@
   * scripting off, or this file not loaded: the class is never set and the guard stays.
   *
   * Loaded first in <head>, synchronously, so the class is on <html> before anything can print.
 - * It reads nothing of the page and sends nothing anywhere. */
-+ * It reads nothing of the page but where it is scrolled to (below), and sends nothing anywhere. */
++ * It reads nothing of the page but where it is scrolled to, clears any text selection before a
++ * print (both below), and sends nothing anywhere. */
  (function () {
    "use strict";
    var FIRST_WITH_MARGIN_BOXES = 131;
-@@ -33,3 +33,37 @@
+@@ -33,3 +34,55 @@
      /* fail closed: the guard stays */
    }
  })();
@@ -234,8 +244,26 @@ index dbf92d78..eb0b56f2 100644
 +    /* no print events: nothing to move */
 +  }
 +})();
++
++/* R-128 / ADR-0568 (Law 1) — no "Selection only" print. With text selected on the page (or in a
++ * text box), the print dialog opened by Ctrl+P or the browser's menu offers "Selection only",
++ * and that prints the selection alone, with none of base.css's print rules: every sheet came out
++ * with NO marking (measured in the real dialog, Margins None and Default). So the selection is
++ * cleared on "beforeprint": the dialog then does not offer the box (measured), and the whole
++ * page prints, marked. The selection is not given back after the print. */
++(function () {
++  "use strict";
++  try {
++    window.addEventListener("beforeprint", function () {
++      var selection = window.getSelection();
++      if (selection) selection.removeAllRanges();
++    });
++  } catch (e) {
++    /* no print events or no selection: nothing to clear */
++  }
++})();
 diff --git a/tests/web/test_cui_marking_every_sheet_browser.py b/tests/web/test_cui_marking_every_sheet_browser.py
-index 1df0246b..ccdda424 100644
+index 1df0246b..b1cbefec 100644
 --- a/tests/web/test_cui_marking_every_sheet_browser.py
 +++ b/tests/web/test_cui_marking_every_sheet_browser.py
 @@ -95,6 +95,8 @@ class _Sheet:
@@ -275,7 +303,7 @@ index 1df0246b..ccdda424 100644
      page = ctx.new_page()
      if css is not None:
          rewrite = css
-@@ -1096,3 +1105,863 @@ def test_mutation_the_scanline_rule_on_screen_changes_the_screen(
+@@ -1096,3 +1105,1015 @@ def test_mutation_the_scanline_rule_on_screen_changes_the_screen(
      with pytest.raises(AssertionError, match="the screen changes"):
          _screen_unchanged(page, "jarvis", anchor="body::after")
      page.context.close()
@@ -1069,9 +1097,13 @@ index 1df0246b..ccdda424 100644
 +_RESET_ON_PRINT = (
 +    'window.addEventListener("beforeprint", function () {\n      left = window.scrollX;'
 +)
-+#: how far down the witness scrolls (the clip takes the bottom bar from ~20 px down)
++#: how far down the witness scrolls (HOT-FIX1B in the real dialog: a scroll of 20 px clipped a
++#: ~10 pt band at the foot of every sheet, one of 100 px took the whole bottom bar)
 +_SCROLLED = 1500
 +_LEAST_SCROLL = 100
++#: and the least scroll there is (HOT-V2 T-pg2: a reset that left scrolls of 300 px or less alone
++#: passed the 1500 px witness, and lost every bottom bar in the dialog at 250 px)
++_SCROLLED_A_LITTLE = 1
 +
 +
 +def _scroll_down(page: Any) -> int:
@@ -1080,12 +1112,21 @@ index 1df0246b..ccdda424 100644
 +    return y
 +
 +
++#: ``beforeprint``, then ``afterprint``, each read in the SAME synchronous step as its dispatch —
++#: the browser lays the print out right after ``beforeprint`` (``window.print()``), so a reset
++#: deferred to a timer lands too late (HOT-V2 T-pg1: a ``setTimeout(…, 0)`` reset passed a witness
++#: that read in a second evaluate, and lost every bottom bar in the dialog)
++_PRINT_EVENTS = """() => {
++  window.dispatchEvent(new Event('beforeprint'));
++  const during = window.scrollX + window.scrollY;
++  window.dispatchEvent(new Event('afterprint'));
++  return [during, window.scrollY];
++}"""
++
++
 +def _printed_from(page: Any) -> list[int]:
-+    """Where the page stands after ``beforeprint``, and after ``afterprint``."""
-+    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
-+    during = int(page.evaluate("() => window.scrollX + window.scrollY"))
-+    page.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
-+    return [during, int(page.evaluate("() => window.scrollY"))]
++    """Where the page stands right after ``beforeprint``, and right after ``afterprint``."""
++    return [int(v) for v in page.evaluate(_PRINT_EVENTS)]
 +
 +
 +def test_a_scrolled_page_prints_from_its_top(
@@ -1095,6 +1136,18 @@ index 1df0246b..ccdda424 100644
 +    clipped), and ``afterprint`` gives it back its place."""
 +    page = _open(browser, served[0], "/help")
 +    y = _scroll_down(page)
++    assert _printed_from(page) == [0, y]
++    page.context.close()
++
++
++def test_a_page_scrolled_a_little_prints_from_its_top(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """R-128 (HOT-V2 T-pg2): the reset has no threshold — a page scrolled by the least there is
++    (1 px) is put at its top too, and given its place back."""
++    page = _open(browser, served[0], "/help")
++    y = int(page.evaluate(f"() => (window.scrollTo(0, {_SCROLLED_A_LITTLE}), window.scrollY)"))
++    assert y == _SCROLLED_A_LITTLE, y
 +    assert _printed_from(page) == [0, y]
 +    page.context.close()
 +
@@ -1114,8 +1167,7 @@ index 1df0246b..ccdda424 100644
 +    assert page.evaluate(_IN_FULL_SCREEN), "the chart is not in full screen"
 +    y = int(page.evaluate("() => window.scrollY"))
 +    assert y >= _LEAST_SCROLL, y
-+    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
-+    assert page.evaluate("() => window.scrollX + window.scrollY") == 0
++    assert _printed_from(page)[0] == 0
 +    ctx.close()
 +
 +
@@ -1139,6 +1191,134 @@ index 1df0246b..ccdda424 100644
 +    y = _scroll_down(page)
 +    assert _printed_from(page)[0] == y, "put at its top without the reset"
 +    ctx.close()
++
++
++# ── R-128 / ADR-0568: a page printed with text SELECTED ───────────────────────────────────────────
++#
++# With text selected on the page or in a text box, the dialog opened by Ctrl+P (or the browser's
++# menu) offers "Selection only", which prints the selection alone with none of base.css's print
++# rules: every sheet UNMARKED (HOT-V2 S1 in the real dialog, Margins None and Default; HOT-FIX2:
++# a selection in /analysis's find box too). printguard.js clears the selection on
++# ``beforeprint``; the dialog then does not offer the box and prints the whole page, marked
++# (HOT-FIX2, the real dialog). ``page.pdf`` has no "Selection only", so this witness reads the
++# EVENT, in the same synchronous step as its dispatch; the paper is the dialog battery's.
++
++_CLEAR_ON_PRINT = (
++    'window.addEventListener("beforeprint", function () {\n'
++    "      var selection = window.getSelection();\n"
++    "      if (selection) selection.removeAllRanges();"
++)
++#: forty-one of /help's paragraphs, list items and cells, from a third of the way down (S1's own)
++_SELECT_TEXT = """() => {
++  const ps = [...document.querySelectorAll('main p, main li, main td')];
++  const i = Math.floor(ps.length / 3);
++  const r = document.createRange();
++  r.setStartBefore(ps[i]);
++  r.setEndAfter(ps[Math.min(ps.length - 1, i + 40)]);
++  getSelection().removeAllRanges();
++  getSelection().addRange(r);
++  return String(getSelection()).length;
++}"""
++#: text typed into the timeline's find box and selected there
++_SELECT_IN_BOX = """() => {
++  const box = document.getElementById('gridFind');
++  box.focus();
++  box.value = 'Task Task Task';
++  box.select();
++  return String(getSelection()).length;
++}"""
++_SELECTED_AFTER_PRINT = """() => {
++  window.dispatchEvent(new Event('beforeprint'));
++  return [String(getSelection()).length, getSelection().rangeCount];
++}"""
++
++
++def _selection_printed(page: Any, select: str) -> list[int]:
++    """What is selected right after ``beforeprint``: [its characters, its ranges]."""
++    assert int(page.evaluate(select)) > 10, "nothing was selected"
++    return [int(v) for v in page.evaluate(_SELECTED_AFTER_PRINT)]
++
++
++def test_a_selection_is_cleared_before_the_print(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """R-128 (HOT-V2 S1): text selected on the page is gone once ``beforeprint`` has run, so the
++    dialog offers no "Selection only" and prints the whole page, marked."""
++    page = _open(browser, served[0], "/help")
++    assert _selection_printed(page, _SELECT_TEXT) == [0, 0]
++    page.context.close()
++
++
++def test_a_selection_in_a_text_box_is_cleared_before_the_print(browser: Any, charted: str) -> None:
++    """R-128 (HOT-FIX2): text selected in a text box (the timeline's find box) offers "Selection
++    only" too (measured in the real dialog: one unmarked sheet); ``beforeprint`` clears it."""
++    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
++    page = ctx.new_page()
++    page.goto(charted + CHART_PAGE)
++    page.wait_for_load_state("networkidle")
++    assert _selection_printed(page, _SELECT_IN_BOX) == [0, 0]
++    ctx.close()
++
++
++def test_mutation_no_selection_clear_on_print_keeps_it_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """mSel: printguard.js without its ``beforeprint`` clear — the selection is still there (the
++    real dialog then offers "Selection only", which prints every sheet unmarked)."""
++    assert PRINTGUARD_JS.read_text(encoding="utf-8").count(_CLEAR_ON_PRINT) == 1, "the clear moved"
++    off = _CLEAR_ON_PRINT.replace("beforeprint", "sf-no-such-event")
++
++    def no_clear(js: str) -> str:
++        assert js.count(_CLEAR_ON_PRINT) == 1, "the clear is not where the twin expects it"
++        return js.replace(_CLEAR_ON_PRINT, off)
++
++    ctx = browser.new_context(viewport={"width": 1500, "height": 950})
++    page = ctx.new_page()
++    page.route(re.compile(r".*/static/printguard\.js(\?.*)?$"), _served(no_clear))
++    page.goto(served[0] + "/help")
++    page.wait_for_load_state("networkidle")
++    chars, ranges = _selection_printed(page, _SELECT_TEXT)
++    assert chars > 10 and ranges == 1, ("cleared without the clear", chars, ranges)
++    ctx.close()
++
++
++# ── rule H stays on paper: the telemetry dock still shows on SCREEN ───────────────────────────
++#
++# Rule H (``#sysmonDock{display:none!important}``) is a print rule. ``_screen_unchanged`` toggles
++# only the block that holds ``@page cui``, so the same rule leaked OUTSIDE print was in both of its
++# snapshots and passed every screen test (HOT-V2 vHscreen): the dock gone from every page.
++
++_HUD_DISPLAY = "() => getComputedStyle(document.getElementById('sysmonDock')).display"
++
++
++def _hud_shown(page: Any) -> None:
++    """The dock is on the screen (sysmon.js builds it on load; it shows by default, ADR-0147),
++    and not on paper."""
++    page.wait_for_selector("#sysmonDock", state="attached")
++    shown = page.evaluate(_HUD_DISPLAY)
++    assert shown != "none", ("the telemetry dock is gone from the screen", shown)
++    page.emulate_media(media="print")
++    assert page.evaluate(_HUD_DISPLAY) == "none", "the telemetry dock prints"
++    page.emulate_media(media="screen")
++
++
++def test_the_telemetry_dock_shows_on_screen(browser: Any, served: tuple[str, SessionState]) -> None:
++    """Rule H hides the dock on paper only."""
++    page = _open(browser, served[0], "/help")
++    _hud_shown(page)
++    page.context.close()
++
++
++def test_mutation_the_telemetry_dock_hidden_on_screen_goes_red_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """vHscreen (HOT-V2): rule H served outside print as well — the dock is gone from the screen,
++    red by that name."""
++    assert BASE_CSS.read_text(encoding="utf-8").count(_HUD_RULE) == 1, "rule H moved"
++    page = _open(browser, served[0], "/help", css=lambda css: css + "\n" + _HUD_RULE + "\n")
++    with pytest.raises(AssertionError, match="the telemetry dock is gone from the screen"):
++        _hud_shown(page)
++    page.context.close()
 diff --git a/tests/web/test_print_guard_non_chromium_browser.py b/tests/web/test_print_guard_non_chromium_browser.py
 index 78857a06..8c9b824c 100644
 --- a/tests/web/test_print_guard_non_chromium_browser.py
