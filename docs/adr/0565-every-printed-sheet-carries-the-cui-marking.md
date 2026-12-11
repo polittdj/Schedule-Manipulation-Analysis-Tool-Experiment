@@ -142,3 +142,20 @@ synchronous step, in all four themes.
   it pinned the graft boundary `60d75e93` without refusing; the installers were rebuilt with
   `SF_MPXJ_REF=163d1942…` (the ref `main`'s installers carry; its `tools/mpxj` tree verified identical).
 - The One-Pager's slide sheets (#738, stage Pj) are not on `main` and were not assumed.
+
+## Amended 2026-12-11 (ADR-0568, R-100 / R-104 / R-116) — "None" is REFUTED; the bars are also fixed boxes
+
+- **The UNVERIFIED line above is REFUTED.** In Chromium 158's REAL print dialog at **Margins: None** the margin boxes
+  are placed off the paper (the top line at y = -3.2 pt, no bottom line): sheets 2..n-1 of every multi-sheet page
+  printed with NO marking (`/help` on Letter sheets 2-22 of 23, on A4 2-20 of 21; R-100), and at Minimum with
+  "Headers and footers" on the TOP marking was lost on sheets 2..24 of 24 (HOT-V1 N3). Playwright's explicit
+  `margin=0` (the measurement this ADR relied on) is not the dialog's None.
+- **What changes in this ADR's block** (ADR-0568 has each rule and its measurement): the margin boxes STAY (R-116 Q1);
+  the two `.cui-banner` bars are ALSO fixed boxes in print (rules B / T / U: `position:fixed!important`, 2vw, black on
+  white, inset 2.6vw, above every other fixed box), with room reserved on every sheet (rule R, `box-decoration-break:
+  clone`, `body:not(.op-paged)`); so the QC-3 row "position:fixed bars … FELL — they sit over 2-34 words" no longer
+  describes the shipped CSS (measured `under 0` on every sheet). This ADR's "Deliberately NOT done" item **the sysmon
+  HUD prints** is now DONE: rule H hides it in print. Rule Z (`html{zoom:1!important}`) keeps the screen's Size off the
+  paper; rule F (`:not(:root):fullscreen{display:none!important}`) keeps a full-screen chart off it.
+- The browser LIMIT above (Firefox / Safari mark the first and last sheet only) is unchanged; ADR-0566 still prints
+  one sheet there. Version 1.0.319.
