@@ -210,10 +210,21 @@ FIXTURES: dict[str, Any] = {
     "INS": _ins,
     "LONG": _long,
 }
-SSI_SPANS = {"6673", "3849", "3858", "7195", "7199"}
+#: The windowed SSI slides' shaded bars. BEFORE C' they were five — 6673, 3849, 3858, 7195, 7199
+#: (D2c-attack's printed census) — and C' (lead rulings R-86, R-90, R-95) takes 3849 and 3858
+#: away: on the CURRENT document both slides shade (``Large Test File Leveled.mpp`` in S0's table,
+#: ``splits_oracle.MPXJ_W``) each one's drawn done point is 2025-02-07 — 3849: 66301200 /
+#: 69304800 * 802 = 767.24 -> k 767, 2023-01-02 + 767 d; 3858: 11610000 / 14613600 * 169 =
+#: 134.26 -> k 134, 2024-09-26 + 134 d — and the table ends a segment strictly before it (3849:
+#: 2024-09-27, 11-01, 11-27, 2025-01-10; 3858: 2024-11-01, 11-27): no work is recorded across
+#: those stops, so neither is shaded now. The lane's own module
+#: (``tests/lodestar/test_lodestar_stopped_tasks.py``) holds that they paint NO "Done part" and NO
+#: "Done mark" in the PPTX and the PDF. 6673, 7195 and 7199 have no entry in the table.
+SSI_SPANS = {"6673", "7195", "7199"}
 #: ``(spans, marks, checks)`` by Unique ID — each from the hand work above (TL, CMP), D2c-attack's
-#: printed census (SSI: ``spans 5 marks 4`` — all but 7195, 100 %), and LAW 2 (SLK 2 / INS 1: 50 %
-#: with no Stop; TL 4: 0 %; TL 6 / CMP 6: a complete summary).
+#: printed census (SSI: ``spans 5 marks 4`` — all but 7195, 100 % — before C'; ``spans 3 marks
+#: 2`` since: 3849 and 3858, above), and LAW 2 (SLK 2 / INS 1: 50 % with no Stop; TL 4: 0 %;
+#: TL 6 / CMP 6: a complete summary).
 EXPECTED: dict[str, tuple[set[str], set[str], set[str] | None]] = {
     "TL": ({"1", "2", "3", "5"}, {"1", "2"}, {"3", "6"}),
     "CMP": ({"1", "2", "3", "7"}, {"1", "2", "3"}, {"6", "7"}),

@@ -357,13 +357,41 @@ F3_DIGESTS = {
     "pdf": "a529da54bafeb24bb0e4efab446e4fcbfa422b08bc360aacf4394d93724a825f",
     "xlsx": "95d4c459d4b18b07275474b4a39d75ea5449a7fb8b3f0b88a6911856734f72f7",
 }
+#: LODESTAR 2.5.0, C' (lead rulings R-86, R-90 item 5: the F3 pin SPLIT, as R-88 L9 splits it) —
+#: the ONE F3 case that moves, and the one task in it that moves: the Honeycutt flag of the
+#: committed Large Test File draws task 3948, whose recorded work stops after 2024-11-01 (MPXJ_W:
+#: segments 2024-02-19 .. 11-01, 11-27, 12-31 .. 2025-01-03, 02-11 .. 02-25) before its drawn
+#: done point 2025-01-03 — by hand: Start 2024-02-19 08:00, Finish 2025-02-25 17:00 (372 days),
+#: Stop 2025-01-03 17:00, 7,665 of 8,937 hours: k = floor(372 * 7665 / 8937 + 1/2) = 319, so it
+#: WAS shaded 319/372 = 0.857527 and is not now. The case still enters the OLD digest, as the
+#: export of the same session with that one done part put back — which must be the old bytes —
+#: and its new bytes are pinned below (printed by C2A's probe ``f3_cases.py`` on the tree).
+F3_MOVED = {"large-test-file-Honeycutt": ("3948", 0.857527)}
+F3_MOVED_NOW = {
+    "pptx": "d47557e918c8390a20453f9e952341b366aeb065805a871849c1a1b23dc2a0b1",
+    "pdf": "e6efe57d2018f9e54fc03ce2ffcbbd4436ecbe31de2300afaf6254b0b850385c",
+    "xlsx": "3eb3629cf456cff5a6780568fab6ac91e1a32194d5555609b7b737feaf5ccb77",
+}
+
+
+def _part_put_back(st: Any, uid: str, part: float) -> Any:
+    """``st``'s Timeline session with item ``uid``'s done part set to ``part``: nothing else."""
+    from dataclasses import replace
+
+    doc = st.onepager
+    items = tuple(replace(it, done_part=part) if it.uid == uid else it for it in doc.items)
+    back = SessionState()
+    back.onepager = replace(doc, items=items)
+    return back
 
 
 @pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
 def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
     """F3 (the 2.4 compatibility promise): wherever the deck is ONE page, every export is the
-    bytes HEAD wrote — the deck path changes nothing a fitting list exports. Every K printed."""
+    bytes HEAD wrote — the deck path changes nothing a fitting list exports. Every K printed.
+    The one case C' moves (:data:`F3_MOVED`) is the old bytes but for its one unshaded task."""
     seen = []
+    moved: dict[str, str] = {}
     digest = hashlib.sha256()
     for ident, page, st, today in _f3_sessions():
         k = len(_deck(st, page, today).pages)
@@ -371,8 +399,17 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
         if k != 1:
             continue
         data = _export(st, page, kind, today)
-        digest.update(ident.encode() + b"\0" + hashlib.sha256(data).digest())
         assert data == _old_export(st, page, kind, today), ident
+        if st.onepager is not None and st.onepager.schedule is not None:
+            tasks = {str(t.uid): t for t in st.onepager.schedule.tasks}
+            unshaded = [it.uid for it in st.onepager.items if ls.unshaded_why(tasks[it.uid])]
+            assert unshaded == ([F3_MOVED[ident][0]] if ident in F3_MOVED else []), ident
+        if ident in F3_MOVED:
+            moved[ident] = hashlib.sha256(data).hexdigest()
+            data = _export(_part_put_back(st, *F3_MOVED[ident]), page, kind, today)
+            assert hashlib.sha256(data).hexdigest() != moved[ident], ident
+        digest.update(ident.encode() + b"\0" + hashlib.sha256(data).digest())
+    assert moved == {ident: F3_MOVED_NOW[kind] for ident in F3_MOVED}, moved
     print("F3 K per case:", seen)
     print("F3", kind, "digest", digest.hexdigest())
     # ... and the SAME bytes HEAD's own writer wrote (independent of this tree's package writer,

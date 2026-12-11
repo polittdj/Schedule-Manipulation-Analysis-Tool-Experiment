@@ -13,7 +13,9 @@ reads IS what ``importers.mspdi.parse_mspdi`` reads. The oracles here are never 
   ``Project5.mpp`` and ``Large_Test_File.mpp``.
 
 Every test was seen to fail first, by breaking the rule it pins in a scratch copy of the module;
-each docstring names that break. Nothing here needs Java or a browser.
+each docstring names that break. Nothing here needs a browser, and only one test needs Java: the
+split-bars test that reads each committed ``.mpp`` through LODESTAR's bridge (it skips by name
+where there is no Java, as ``test_schedule_splits.py``'s do).
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ import ast
 import dataclasses
 import datetime as dt
 import gzip
+import hashlib
 import io
 import random
 import re
@@ -34,6 +37,8 @@ from typing import Any
 
 import pytest
 
+from reports import splits_oracle as so
+from reports import test_schedule_splits as splits
 from schedule_forensics.importers import _common as product_common
 from schedule_forensics.importers import mspdi as product_mspdi
 from schedule_forensics.importers._common import ImporterError
@@ -3467,3 +3472,387 @@ def test_the_modules_import_and_read_with_nothing_but_the_standard_library() -> 
     )
     assert done.returncode == 0, done.stderr.decode()
     assert done.stdout.decode().strip() == "((1, 480), (2, 0)) 1.00 d []"
+
+
+# --- where a task's recorded work stops (LODESTAR 2.5, the split-bars work; R-83, R-85) -------
+#
+# The rule itself is held to its oracles in ``test_schedule_splits.py`` (stage S0: MPXJ_W, MS
+# Project's own screen, hand-written schedules). Held here, what that file does not hold: the
+# WITHHELD channel (R-85); the calendar question the rule asks, against the PRODUCT's calendar;
+# that reading the unassigned booking refuses nothing and leaves ``_refuse_unread_assignments`` as
+# it was (R-83 L2); and the module's own sentences about the departure, each as behaviour.
+
+#: sha256 of ``_refuse_unread_assignments``' CODE — its ``def`` line and every line after its
+#: docstring — measured on the tree the split-bars work started from (e0a0c215, before stage S1
+#: touched the module). R-83 L2: the refusals of an assignment do not move when the reader starts
+#: reading the unassigned booking's blocks. Its DOCSTRING is corrected by the same ruling (it said
+#: "none of it feeds a number here"), so the docstring is not under this pin: the code is.
+_REFUSALS_OF_AN_ASSIGNMENT = "6a146113c34f66851006318a2e7a2f761d12620b05474b6c5d37fdc749cd882b"
+
+
+def _code_without_docstring(source: str, name: str) -> str:
+    """The source lines of the top-level function ``name``, its docstring's lines left out."""
+    tree = ast.parse(source)
+    (node,) = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name]
+    lines = source.splitlines()
+    first = node.body[0]
+    assert isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+    assert node.end_lineno is not None and first.end_lineno is not None
+    kept = lines[node.lineno - 1 : first.lineno - 1] + lines[first.end_lineno : node.end_lineno]
+    return "\n".join(kept)
+
+
+def test_the_refusals_of_an_assignment_did_not_move_when_segments_came() -> None:
+    """R-83 L2: reading the unassigned booking's work blocks, for segments, moves none of the
+    refusals an assignment is held to — ``_refuse_unread_assignments`` is the same code, byte for
+    byte, as before the split-bars work, and the G14 case that pins its skip of an assignment of no
+    resource stands in :data:`_G14_READ_BY_BOTH`, unedited.
+
+    Seen red: the skip of ``resource_uid < 0`` taken out (ATTACK-PA2's variant V, which refuses a
+    file the product reads); one space added inside the body. A docstring-only edit stays green,
+    by design (the ruling corrects that docstring)."""
+    code = _code_without_docstring(
+        Path(sr.__file__).read_text(encoding="utf-8"), "_refuse_unread_assignments"
+    )
+    assert hashlib.sha256(code.encode("utf-8")).hexdigest() == _REFUSALS_OF_AN_ASSIGNMENT
+    assert "an assignment of no resource, whose work is not a span" in _G14_READ_BY_BOTH
+
+
+def _worked_on(calendar: Any, after: dt.date, before: dt.date) -> bool:
+    """The ORACLE of the rule's calendar question, from the product: a day strictly between
+    ``after`` and ``before`` that the product's ``Calendar.is_worked`` calls worked, walked."""
+    day = after + dt.timedelta(days=1)
+    while day < before:
+        if calendar.is_worked(day):
+            return True
+        day += dt.timedelta(days=1)
+    return False
+
+
+#: A calendar whose answer turns on every field the question reads: Monday to Friday; a holiday
+#: Wednesday 2026-03-04 and a holiday week 2026-03-09 .. 03-13; a worked Saturday 2026-03-21; a
+#: holiday Monday 2026-03-23 that an exception also works (worked wins, as the product reads it).
+_ASKED = _calendar(
+    "1",
+    "<WeekDays>"
+    + _week()
+    + _dated("2026-03-04", "2026-03-04")
+    + _dated("2026-03-09", "2026-03-13")
+    + _dated("2026-03-21", "2026-03-21", working=True)
+    + _dated("2026-03-23", "2026-03-23")
+    + "</WeekDays>"
+    + "<Exceptions>"
+    + _exception("2026-03-23", "2026-03-23", working=True)
+    + "</Exceptions>",
+)
+
+
+def test_a_working_day_between_two_dates_is_the_products_is_worked_counted() -> None:
+    """The rule asks of the task's calendar "does a working day lie strictly between these two
+    dates" (DESIGN-v2 §3). The reader answers by COUNTING (weekdays less holidays, plus the extra
+    working days — bounded time however far apart two blocks lie); the oracle WALKS the days with
+    the product's ``Calendar.is_worked`` on the same file. Every pair of dates within three weeks
+    of each other over three months of a calendar built to turn on each field, and 4,000 random
+    pairs on every calendar of every tracked fixture, both readings of each file.
+
+    Seen red: the extra working days ignored; a holiday counted on a non-working weekday; the
+    interval taken as closed at its end; the weekday of the first day taken from ``after``."""
+    product = parse_mspdi_text(_doc(_task(1, _S, _F), calendars=_ASKED))
+    mine = _read(_doc(_task(1, _S, _F), calendars=_ASKED))
+    assert mine.calendar.working_days and mine.calendar.holidays  # the fields the case turns on
+    origin = dt.date(2026, 2, 23)
+    pairs = [
+        (origin + dt.timedelta(days=a), origin + dt.timedelta(days=a + b))
+        for a in range(90)
+        for b in range(-1, 22)
+    ]
+    for after, before in pairs:
+        want = _worked_on(product.calendar, after, before)
+        assert sr._a_working_day_between(mine.calendar, after, before) == want, (after, before)
+    rng = random.Random(20261210)
+    asked = 0
+    for relative in CORPUS:
+        theirs, ours = _pair(relative)
+        by_uid = {calendar.uid: calendar for calendar in (*theirs.calendars, theirs.calendar)}
+        for calendar in (ours.calendar, *ours.calendars):
+            oracle = by_uid[calendar.uid]
+            centre = ours.project_start.date()
+            for _ in range(150):
+                after = centre + dt.timedelta(days=rng.randint(-800, 800))
+                before = after + dt.timedelta(days=rng.randint(-2, 40))
+                want = _worked_on(oracle, after, before)
+                assert sr._a_working_day_between(calendar, after, before) == want, relative
+                asked += 1
+    assert asked >= 4000
+
+
+def _holds_a_whole_working_day(calendar: Any, end: dt.datetime, after: dt.datetime) -> bool:
+    """The ORACLE of a stop, from the PRODUCT's calendar, in R-83 L1's words as R-99 reads them:
+    a day the product's ``Calendar.is_worked`` calls worked ALL of whose working time lies inside
+    ``end`` .. ``after`` — its working window taken from the product's ``day_segments`` (the first
+    minute of the first segment to the last of the last), or the whole calendar day where the
+    product holds no segments. Walked day by day from ``end``'s date to ``after``'s, both
+    included."""
+    day = end.date()
+    while day <= after.date():
+        if calendar.is_worked(day):
+            opened = dt.datetime.combine(day, dt.time())
+            if calendar.day_segments:
+                first = opened + dt.timedelta(minutes=calendar.day_segments[0][0])
+                last = opened + dt.timedelta(minutes=max(e for _s, e in calendar.day_segments))
+            else:
+                first, last = opened, opened + dt.timedelta(days=1)
+            if end <= first and last <= after:
+                return True
+        day += dt.timedelta(days=1)
+    return False
+
+
+def _withheld(schedule: sr.Schedule) -> dict[int, str]:
+    return {task.uid: task.segments_withheld for task in schedule.tasks if task.segments_withheld}
+
+
+#: The committed MSPDI conversion of the twin of the operator's file (``Large_Test_File.mpp``).
+_TWIN_FIXTURE = "golden/ssi_uid152/Large_Test_File.mspdi.xml.gz"
+
+#: The class names of the oracle table's ``W`` lines -> the reader's names; the reader names the
+#: FIRST of :data:`schedule_read.SEGMENTS_WITHHELD` that applies.
+_TABLE_CLASS = {"reversed": sr.SEGMENTS_REVERSED, "outside": sr.SEGMENTS_OUTSIDE}
+
+
+def _named_first(classes: str) -> str:
+    named = {_TABLE_CLASS[one] for one in classes.split(",")}
+    return next(reason for reason in sr.SEGMENTS_WITHHELD if reason in named)
+
+
+def test_the_twins_committed_xml_withholds_no_task() -> None:
+    """The committed twin's conversion, read with no Java: the table withholds nothing there, so
+    no task carries a withheld reason — and the split tasks' segments are the table's (the twin
+    test of ``test_schedule_splits.py`` holds them to the minute)."""
+    schedule = _pair(_TWIN_FIXTURE)[1]
+    assert so.MPXJ_W[so.TWIN].withheld == {}
+    assert _withheld(schedule) == {}
+    assert sum(1 for task in schedule.tasks if task.segments) == 27
+
+
+@splits.needs_java
+@pytest.mark.parametrize("relative", sorted([*so.MPXJ_W, *so.NO_SPLIT]))
+def test_a_task_is_withheld_exactly_where_the_table_withholds_it(relative: str) -> None:
+    """R-85: on every committed ``.mpp`` the oracle table speaks for, through LODESTAR's real
+    route, ``segments_withheld`` is non-empty for exactly the table's withheld Unique IDs — named
+    by the first of the reader's reasons the table's classes hold — and empty for every other
+    task; a withheld task carries no segments; a file the table finds no split in has no split
+    and no withheld task.
+
+    Seen red: a withheld task returned as unsplit (reason dropped); the reasons' order swapped;
+    the "outside" test made inclusive of the minute's grace."""
+    schedule = splits._through_the_bridge(relative)
+    entry = so.MPXJ_W.get(relative)
+    want = {} if entry is None else {uid: _named_first(why) for uid, why in entry.withheld.items()}
+    assert _withheld(schedule) == want, relative
+    for task in schedule.tasks:
+        assert not (task.segments and task.segments_withheld), (relative, task.uid)
+    if entry is None:
+        assert not [task.uid for task in schedule.tasks if task.segments], relative
+
+
+#: name -> (document, Unique ID -> the reason the reader must name; every other task names none)
+_WITHHELD_CASES: dict[str, tuple[bytes, dict[int, str]]] = {
+    **{
+        name: (splits.CASES[name][0], {1: reason})
+        for name, reason in (
+            (
+                "a reversed block withholds that task's segments, and only that task's",
+                sr.SEGMENTS_REVERSED,
+            ),
+            (
+                "a worked block outside the task's span withholds that task's segments",
+                sr.SEGMENTS_OUTSIDE,
+            ),
+            (
+                "an unreadable Value in an unassigned booking withholds the task and refuses "
+                "no file",
+                sr.SEGMENTS_UNREADABLE,
+            ),
+            # lead ruling R-121, T-B (SPL-FIX2): a Value the product's decimal context overflows on
+            (
+                "a Value with more digits than a span can mean withholds the task and refuses "
+                "no file",
+                sr.SEGMENTS_UNREADABLE,
+            ),
+        )
+    },
+    # the product's own G14 documents: it passes over a block it cannot date, so the file is read
+    # — and the reader, which cannot place the block, withholds the task rather than guess
+    "an undated block on an assigned booking": (
+        _G14_READ_BY_BOTH["an undated block of remaining work that is not a span"].encode(),
+        {1: sr.SEGMENTS_UNREADABLE},
+    ),
+    "a block whose start is no date at all": (
+        _G14_READ_BY_BOTH["a block whose start is no date at all"].encode(),
+        {1: sr.SEGMENTS_UNREADABLE},
+    ),
+    "a reversed block beside work outside the span: the reversed block is named": (
+        _booked(
+            _CREW,
+            _assignment(
+                1,
+                -65535,
+                _block(2, "PT8H0M0S", _S, _F),
+                _block(1, "PT0H0M0S", _F, _S),
+                _block(1, "PT8H0M0S", "2026-03-04T08:00:00", "2026-03-04T17:00:00"),
+            ),
+        ).encode(),
+        {1: sr.SEGMENTS_REVERSED},
+    ),
+    "work a minute past the finish is inside the span; two minutes is outside": (
+        _doc(
+            _task(1, _S, _F) + _task(2, _S, _F),
+            close=(
+                "<Assignments>"
+                + _assignment(1, -65535, _block(2, "PT8H1M0S", _S, "2026-03-02T17:01:00"))
+                + _assignment(2, -65535, _block(2, "PT8H2M0S", _S, "2026-03-02T17:02:00"))
+                + "</Assignments></Project>"
+            ),
+        ).encode(),
+        {2: sr.SEGMENTS_OUTSIDE},
+    ),
+    "a block with no work outside the span withholds nothing": (
+        _booked(
+            _CREW,
+            _assignment(
+                1,
+                -65535,
+                _block(2, "PT8H0M0S", _S, _F),
+                _block(1, "PT0H0M0S", "2026-03-09T08:00:00", "2026-03-09T17:00:00"),
+            ),
+        ).encode(),
+        {},
+    ),
+    # lead ruling R-99 (iii): a pause whose verdict turns on a day whose hours are not read
+    **{name: (data, want) for name, (data, want) in splits.HOURS_UNREAD.items()},
+    # lead ruling R-111: a pause on a calendar the reader does not read faithfully
+    **{name: (data, want) for name, (data, want) in splits.UNFAITHFUL.items()},
+    # lead ruling R-114: a pause on a calendar of a shape not allowed, or in a file whose
+    # calendars as a whole are not
+    **{name: (data, want) for name, (data, want) in splits.NOT_ALLOWED.items()},
+    **{name: (data, want) for name, (data, want) in splits.FILE_NOT_ALLOWED.items()},
+    # lead ruling R-117: a pause where the calendars' check and their reading could part
+    **{name: (data, want) for name, (data, want) in splits.READ_APART.items()},
+    "a summary's and a milestone's blocks are not judged": (
+        _doc(
+            _task(1, _S, _F, "<Summary>1</Summary>") + _task(2, _S, _F, "<Milestone>1</Milestone>"),
+            close=(
+                "<Assignments>"
+                + _assignment(1, -65535, _block(2, _MARK, _F, _S))
+                + _assignment(2, -65535, _block(2, _MARK, _F, _S))
+                + "</Assignments></Project>"
+            ),
+        ).encode(),
+        {},
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(_WITHHELD_CASES))
+def test_a_withheld_task_is_named_by_its_reason_and_no_file_is_refused(name: str) -> None:
+    """R-85, every hand-built withhold case: the reason the reader names is exactly the case's,
+    on exactly the case's task; every other task names none; a withheld task's segments are
+    ``()``; the file is read (L3: never the file refused); and the reader's notes COUNT the
+    withheld tasks in a sentence that names none of them (LAW 1; R-86: naming a DRAWN task is the
+    studio's, from this field).
+
+    Seen red: a withheld task returned as unsplit; an unreadable block made a refusal of the
+    file; the grace minute dropped; a summary judged; the note dropped, and the note given the
+    task's Unique ID."""
+    data, want = _WITHHELD_CASES[name]
+    schedule = sr.read_mspdi(data, "synthetic.xml")
+    assert _withheld(schedule) == want
+    for task in schedule.tasks:
+        if task.segments_withheld:
+            assert task.segments == ()
+    counted = [note for note in schedule.notes if "recorded work" in note]
+    if not want:
+        assert counted == []
+        return
+    tasks = "task has" if len(want) == 1 else "tasks have"
+    # PIN MOVED (SPL-FIX1, lead ruling R-99 (iii)): the sentence names the fourth reason too —
+    # it was "... or that lies outside the task's start and finish); where the work ...".
+    # PIN MOVED again (SPL-FIX1, R-109): "beside a day" -> "over a day" — the withhold now
+    # reaches a day strictly between a pause's ends, which no pause is "beside".
+    # PIN MOVED a third time (SPL-FIX1, R-111): "over a day whose working hours are not read" ->
+    # "on a calendar this program cannot read in full" — the withhold now reaches a pause on a
+    # calendar not read FAITHFULLY (derived, not built, a mis-read recurrence), far from any day
+    # whose hours are unread, where the old words were false.
+    assert counted == [
+        f"{len(want)} {tasks} recorded work this program cannot place (a block that cannot be "
+        "read, that ends before it starts, or that lies outside the task's start and finish, or "
+        "a pause in it on a calendar this program cannot read in full); "
+        f"where the work on {'it' if len(want) == 1 else 'them'} stopped is not read."
+    ]
+    names = {task.name for task in schedule.tasks}
+    assert not [n for n in names if n in counted[0]] and not re.search(r"\d{2,}", counted[0])
+
+
+def test_the_product_still_skips_the_booking_the_segments_are_read_from() -> None:
+    """The module's sentence "the product's importer reads none of this: it skips an assignment of
+    no resource", as behaviour, on the committed twin: the operator's four split bars carry their
+    ONLY booking on MS Project's unassigned placeholder, the product's reading of each holds no
+    booking at all, and the reader's holds two or more segments for each."""
+    product, mine = _pair(_TWIN_FIXTURE)
+    root = ET.fromstring(_bytes(_TWIN_FIXTURE))
+    ns = "{http://schemas.microsoft.com/project}"
+    bookings: dict[int, list[int]] = {}
+    for booking in root.iter(f"{ns}Assignment"):
+        task_uid = int(booking.findtext(f"{ns}TaskUID") or "0")
+        bookings.setdefault(task_uid, []).append(int(booking.findtext(f"{ns}ResourceUID") or "0"))
+    theirs = {task.unique_id: task for task in product.tasks}
+    ours = {task.uid: task for task in mine.tasks}
+    for uid in (6997, 5541, 5540, 5543):
+        assert bookings[uid] == [-65535], uid
+        assert theirs[uid].resource_assignments == (), uid
+        assert len(ours[uid].segments) >= 2, uid
+
+
+def test_every_tracked_schedule_reads_with_no_new_refusal_and_well_formed_segments() -> None:
+    """Every MSPDI in the tree (the suite's own enumerator, 43 files at the time of writing) is
+    read — reading the work blocks of every booking, the unassigned one included, refuses NO
+    file — and every task's segments keep the shape the module states: none on a summary or a
+    milestone; else ``()`` or two or more ``(start, end)`` in order, each inside the task's
+    start and finish (a minute's grace), never overlapping; a withheld task carries ``()`` and one
+    of the closed reasons. On the fixtures the product also reads, every gap between two
+    segments holds a WHOLE working day of the task's calendar as the PRODUCT reads it
+    (:func:`_holds_a_whole_working_day`; PIN MOVED by SPL-FIX1 for lead ruling R-99: until then
+    it asked for a working day strictly between the gap's two DATES, which a stop of one whole
+    working day at a gap's end — Hard_File UID 187, the 08:00 to 17:00 of a Wednesday — does not
+    have, and it still holds of every gap that has one).
+
+    Seen red: a reversed block made a refusal of the file (Hard_File's fixtures hold one); the
+    rule run without a calendar (a gap with no working day appears)."""
+    read = 0
+    for name, data in _tracked_schedules().items():
+        schedule = sr.read_mspdi(data, name)
+        read += 1
+        relative = name.removeprefix("tests/fixtures/")
+        product = _pair(relative)[0] if relative in CORPUS else None
+        by_uid = {c.uid: c for c in (*product.calendars, product.calendar)} if product else {}
+        built = {calendar.uid for calendar in schedule.calendars}
+        for task in schedule.tasks:
+            assert task.segments_withheld in ("", *sr.SEGMENTS_WITHHELD), (name, task.uid)
+            if task.summary or task.milestone or task.segments_withheld:
+                assert task.segments == (), (name, task.uid)
+            if not task.segments:
+                continue
+            assert len(task.segments) >= 2 and task.start and task.finish, (name, task.uid)
+            grace = dt.timedelta(minutes=1)
+            assert task.start - grace <= task.segments[0][0], (name, task.uid)
+            assert task.segments[-1][1] <= task.finish + grace, (name, task.uid)
+            for (start, end), (after, _) in zip(task.segments, task.segments[1:], strict=False):
+                assert start <= end < after, (name, task.uid)
+                if product is not None:
+                    # the calendar the reader judged the task on: its own where built
+                    own = task.calendar_uid in built and task.calendar_uid is not None
+                    uid = task.calendar_uid if own else schedule.calendar.uid
+                    oracle = by_uid.get(uid, product.calendar)
+                    assert _holds_a_whole_working_day(oracle, end, after), (name, task.uid)
+    assert read >= 43

@@ -82,6 +82,8 @@ from schedule_forensics.web.lodestar_actions import item_name
 from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_icons import icon
 from schedule_forensics.web.lodestar_schedule import (
+    LEFT_OUT_CAP,
+    STOPPED,
     card_line,
     chosen_labels,
     compare_waits,
@@ -96,6 +98,7 @@ from schedule_forensics.web.lodestar_schedule import (
     slot_line,
     target_name,
     timeline_waits,
+    unshaded_named,
 )
 from schedule_forensics.web.lodestar_shell import NAME, VIEWS, frame, json_block, marking_info
 from schedule_forensics.web.onepager import (
@@ -381,6 +384,55 @@ def _link_notices(links: Sequence[Link], deck: Deck) -> list[Notice]:
     ]
 
 
+def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
+    """The bars the slide DRAWS without the shading they had before LODESTAR read where work stops
+    (lead rulings R-86, R-90: no gap is drawn yet) — PAGE ONLY, while the schedule is held
+    (``lodestar_schedule.unshaded_named``, built as the left-out list is: its cap, ``_e`` in
+    :func:`caveat`); it enters no export, record, workbook or document. The schedule is the
+    Timeline's, and on Compare the CURRENT one: only the current bar is shaded there. A task
+    that is not drawn is neither named nor counted."""
+    doc = st.onepager_current if model.page == "compare" else st.onepager
+    if doc is None or model.deck is None:
+        return []
+    keys = (p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key)
+    named = unshaded_named(doc, keys)
+    if not named:
+        return []
+
+    def bars(n: int) -> tuple[str, str]:
+        return (f"{n:,} bar is", "it") if n == 1 else (f"{n:,} bars are", "them")
+
+    stopped = sum(why == STOPPED for _uid, _name, why in named)
+    said = []
+    if stopped:
+        head, them = bars(stopped)
+        said.append(
+            f"{head} drawn without shading: the file records that work on {them} stopped for a "
+            "working day or more before the Stop date. LODESTAR does not draw work stoppages yet."
+        )
+    if len(named) > stopped:
+        head, them = bars(len(named) - stopped)
+        said.append(
+            f"{head} drawn without shading: the file's records of the work on {them} could not "
+            "be read."
+        )
+
+    def reason(why: str) -> str:
+        return "work stopped before the Stop date" if why == STOPPED else f"not read: {why}"
+
+    ordered = sorted(named, key=lambda n: n[2] != STOPPED)  # the stops first, as the sentences
+    items = [
+        " — ".join([f"Unique ID {uid}", *([name] if name else []), reason(why)])
+        for uid, name, why in ordered[:LEFT_OUT_CAP]
+    ]
+    more: dict[str, int] = {}
+    for _uid, _name, why in ordered[LEFT_OUT_CAP:]:
+        more[reason(why)] = more.get(reason(why), 0) + 1
+    if more:
+        items.append(f"And more, by reason: {', '.join(f'{n:,} {w}' for w, n in more.items())}.")
+    return [Notice("unshaded", "warn", "Bars drawn without shading", " ".join(said), tuple(items))]
+
+
 def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
     """The Timeline page's model — the sentences the v1 page body says, in the same words."""
     doc = st.onepager
@@ -597,6 +649,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
 
 def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) -> PageModel:
     model = compare_model(st, today, made) if page == "compare" else timeline_model(st, today, made)
+    model.notices += _unshaded_notices(st, model)
     model.banner, model.links_msg = _consume(st, page)
     return model
 

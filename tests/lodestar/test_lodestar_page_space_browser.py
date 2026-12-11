@@ -429,7 +429,15 @@ def test_the_schedule_population_paints_spans_marks_and_runs() -> None:
     (without them the tone check cannot tell colour from place: D2p-v2-r1's mutant R2). Counted at
     52435142 + D2p: the two SSI window slides, 39 swimlanes each, items 23 (place 22, colour 2:
     hue _PAL[2] = 2, not _PAL[22 % 6 = 4] = 4) and 26 (place 25, colour 5: hue _PAL[5] = 6, not
-    _PAL[25 % 6 = 1] = 1) — 4 in all."""
+    _PAL[25 % 6 = 1] = 1) — 4 in all.
+
+    MOVED BY NAME at C''s carry-in (lead ruling R-129; R-95 item 3): items 23 and 26 are Unique IDs
+    3849 and 3858, and C' draws both WITHOUT shading (their recorded work stops before the drawn
+    done point — S0's oracle table), so the real population now holds NO shaded bar whose place and
+    colour differ: ``apart`` was ``>= 4`` and is pinned ``== 0``, so a change that shades them again
+    is seen here. Mutant R2 (the tone taken from the lane's place) stays killed by the synthetic
+    ``test_lodestar_progress_browser.py::test_a_finished_span_takes_its_swimlanes_colour_never_its_place``
+    (measured red on R2 by the carry-in reviewer, 2 failed)."""
     spans = marks = runs = apart = 0
     for ident in SCHEDULES:
         layout, _expect = _schedule_slide(ident)
@@ -440,7 +448,8 @@ def test_the_schedule_population_paints_spans_marks_and_runs() -> None:
         apart += sum(_place_is_not_colour(layout, p) for p in shaded)
     counts = (spans, marks, runs, apart)
     assert len(SCHEDULES) >= 28 and spans >= 20 and marks >= 10 and runs >= 10, counts
-    assert apart >= 4, counts
+    # was: assert apart >= 4, counts  (3849 / 3858 shaded before C')
+    assert apart == 0, counts
 
 
 def test_mutation_a_painter_that_drops_the_slack_run_is_named(browser: Any) -> None:
