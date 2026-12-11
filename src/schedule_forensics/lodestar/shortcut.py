@@ -23,6 +23,11 @@ deleted is never put back unbidden (``--shortcut`` makes it again, ``--no-shortc
 makes one); it is **best-effort** — no Desktop folder, no archive (a source-tree run), a
 refusal from the desktop — each is a sentence on the console, never a stopped program, never a
 line on stderr; and it carries **nothing of the operator's data** — a path, an icon, a name.
+Each desktop tool (``py``, ``powershell`` / ``pwsh``, ``gio``) is found by the Java bridge's ONE
+``PATH`` rule (:func:`~schedule_forensics.lodestar.mpp_bridge._program_on_path`): never a relative
+or empty ``PATH`` entry, so the working folder is never searched unless ``PATH`` names it by its
+full path — a ``gio`` planted there RAN through ``.`` (E-08-F1; LS-V2-X1, R-110: a FULL entry the
+user put on ``PATH`` is the user's choice, whatever folder it names).
 Std-lib only. Windows and macOS are written by reading (no such host builds this): UNVERIFIED
 there, stated in ADR-0541; Linux is run for real by ``tests/lodestar/test_lodestar_shortcut.py``.
 """
@@ -39,6 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from schedule_forensics import desktop_icon
+from schedule_forensics.lodestar.mpp_bridge import _program_on_path
 from schedule_forensics.web.lodestar_shell import AUTHOR, NAME, TAGLINE
 
 #: The marker's name in the data folder: the archive path the shortcut was made for.
@@ -127,7 +133,7 @@ def _interpreter() -> tuple[str, list[str]]:
     (``py -3``) when it exists — it survives the interpreter that made the shortcut being
     upgraded or removed — else the interpreter running now."""
     if sys.platform == "win32":
-        py = shutil.which("py")
+        py = _program_on_path("py")
         if py:
             return py, ["-3"]
     return sys.executable, []
@@ -157,7 +163,7 @@ def powershell_script(lnk: Path, archive: Path, program: str, args: list[str], i
 
 def write_windows(desktop: Path, archive: Path, program: str, args: list[str], ico: Path) -> Path:
     lnk = desktop / f"{NAME}.lnk"
-    shell = shutil.which("powershell") or shutil.which("pwsh")
+    shell = _program_on_path("powershell") or _program_on_path("pwsh")
     if shell is None:
         raise OSError("PowerShell was not found")
     script = powershell_script(lnk, archive, program, args, ico)
@@ -241,7 +247,7 @@ def write_linux(desktop: Path, archive: Path, program: str, args: list[str], png
     entry = desktop / f"{NAME}.desktop"
     entry.write_text(desktop_entry(archive, program, args, png), encoding="utf-8")
     entry.chmod(entry.stat().st_mode | 0o111)
-    gio = shutil.which("gio")
+    gio = _program_on_path("gio")
     if gio:  # a desktop that gates launchers behind a "trusted" mark (GNOME) is told so
         subprocess.run(  # nosec B603 — a fixed program, its own argv, no shell
             [gio, "set", str(entry), "metadata::trusted", "true"],

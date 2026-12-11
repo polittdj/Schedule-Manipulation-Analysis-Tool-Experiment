@@ -95,6 +95,9 @@ _EXTRAS_OR_ONE = (
     "Send the whole list of extra fields, or add or remove one — not both. Nothing changed."
 )
 _SWITCH_WORD = "A driving-slack switch is set on or off. Nothing changed."
+#: A marking request naming neither word: refused, nothing changed (R-108 Nd — it toggled, so it
+#: could LOWER a CUI session). Public: the tests pin it by name.
+MARKING_REFUSED = "The marking is set to CUI or Unclassified. Nothing changed."
 _SWITCH_NONE = (
     "Say which driving-slack switch to set — show or change — and on or off. Nothing changed."
 )
@@ -225,6 +228,13 @@ def perform(
                 _tell(st, page, got)
                 return Outcome(None, got, "warn")
             label = f"Restored from {actions.source_name(name)}"
+            # the restore's sentence — the marking and data date it applied included — goes on
+            # the LANDED page's banner too: with scripting off there is no toast, and a restore
+            # that changed the marking said nothing (E-14-F2; ADR-0544 "and SAYS so")
+            if got.page == "compare":
+                st.onepager_compare_msg, st.onepager_compare_is_error = got.message, False
+            else:
+                st.onepager_msg, st.onepager_is_error = got.message, False
             history.record(label, before, st, always=True)
             return Outcome(label, got.message, "pass", page=got.page)
         if isinstance(schedule, str):
@@ -321,14 +331,18 @@ def perform(
         return _slack(st, history, page, params, before)
     if action == "marking":
         want = (get("marking") or "").strip().lower()
-        unclassified = (
-            (not st_unclassified(st))
-            if want not in ("cui", "unclassified")
-            else (want == "unclassified")
-        )
+        if want not in ("cui", "unclassified"):
+            # a request naming neither word changes NOTHING (R-108 Nd: it used to TOGGLE, so any
+            # other word — or none — lowered a CUI session); fixed words, nothing of it echoed,
+            # on the page's banner too: with scripting off there is no toast (R-113 (2))
+            return _warn(st, page, MARKING_REFUSED)
+        unclassified = want == "unclassified"
         set_unclassified(st, unclassified)
         word = "Unclassified" if unclassified else "CUI"
-        toast = f"Marked {word} — the page bars and every PowerPoint now carry it."
+        toast = (
+            f"Marked {word} — the page bars and every PowerPoint, PDF and Excel export now "
+            "carry it."
+        )
         return _logged(history, f"Marking switched to {word}", before, st, toast=toast)
     return Outcome(None, f"Unknown action “{action[:20]}” — nothing changed.", "warn")
 

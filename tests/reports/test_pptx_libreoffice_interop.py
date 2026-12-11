@@ -637,11 +637,22 @@ _REBUILT = "Rebuilt from the deck's shapes"
 
 
 def _restored(data: bytes, page: str) -> tuple[LodestarState, Restored | str]:
-    """``data`` dropped on "Restore a slide" of a FRESH session, the way the program calls it —
-    from ``page``, the page the operator happens to be on — handing in, as LODESTAR's own door
-    does (``lodestar_actions``), the ONE function that writes a schedule's sentences (CONTRACT G35;
-    an Excel list's restore never calls it)."""
+    """``data`` dropped on "Restore a slide" of a FRESH session marked Unclassified, the way the
+    program calls it — from ``page``, the page the operator happens to be on — handing in, as
+    LODESTAR's own door does (``lodestar_actions``), the ONE function that writes a schedule's
+    sentences (CONTRACT G35; an Excel list's restore never calls it)."""
+    # PIN MOVED BY NAME (lane S fixer 2, lead ruling R-113; the operator's ruling R-105: a restored
+    # file may RAISE the session's marking, NEVER lower it). Was:
+    #     st = LodestarState()
+    # — a fresh state is CUI, so the Timeline session's Unclassified deck came back Unclassified
+    # only by LOWERING the receiving session, the restore R-105 forbids (it now keeps CUI and says
+    # so). The receiving session is made Unclassified first instead: the Timeline deck still
+    # round-trips its marking, and the Compare deck (CUI) must RAISE it — so the marking stays a
+    # value every restore here writes and :func:`_slide_of` compares (``_SET_BY`` keeps it). The
+    # refused lowering and its sentence are held by
+    # ``tests/lodestar/test_lodestar_lane_s_marking_doors.py`` (KEPT_CUI).
     st = LodestarState()
+    st.unclassified = True
     return st, actions.restore_export(
         st,
         page,
@@ -656,7 +667,8 @@ def _check_restore(resaved: bytes, written: bytes, exported: LodestarState, page
     """THE RESTORE CHECK: ``resaved`` — the deck ``written`` after another program re-saved it —
     restores the slide that was exported. Three sessions are compared attribute by attribute
     (:func:`_slide_of`): the one the deck was exported from, a fresh one restored from the deck as
-    written (the yardstick, checked first), and a fresh one restored from the re-saved deck. Both
+    written (the yardstick, checked first), and a fresh one restored from the re-saved deck (each
+    fresh one marked Unclassified first, :func:`_restored` — R-105, R-113). Both
     decks are dropped on the OTHER page, so a slide that comes back at all has landed where its
     record says. The restore must not say it rebuilt the slide from its shapes — on a LibreOffice
     that keeps the alt text, a lost record would otherwise come back as a slide that looks right

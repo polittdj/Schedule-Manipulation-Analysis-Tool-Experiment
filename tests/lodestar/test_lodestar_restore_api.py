@@ -199,14 +199,20 @@ def test_a_timeline_export_restores_the_slide_its_links_and_its_risks(live: Live
     st = json.loads(got.body)
     assert st["label"] == f"Restored from export.{fmt}" and st["page"] == "timeline"
     assert "4 item(s), 2 logic link(s), 3 risk(s)" in st["toast"]["text"]
-    assert "marking Unclassified" in st["toast"]["text"]
+    # PIN MOVED BY NAME (lane S fixer 2, the operator's ruling R-105): the export was marked
+    # Unclassified and the fresh session CUI — this restore used to LOWER it ("marking
+    # Unclassified" applied, ``unclassified`` back to True). A file may now raise the marking,
+    # never lower it: the session stays CUI and the toast says so; everything else round-trips.
+    assert "marking Unclassified" not in st["toast"]["text"]
+    assert sp.KEPT_CUI in st["toast"]["text"]
+    assert live.state.unclassified is False and was[5] is True
     now = (
         live.state.onepager,
         live.state.onepager_links,
         live.state.onepager_title,
         live.state.onepager_window,
         live.state.onepager_today,
-        live.state.unclassified,
+        True,  # was: live.state.unclassified — the marking the file can no longer lower (above)
         live.state.onepager_risks,
     )
     assert now == was

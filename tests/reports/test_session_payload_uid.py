@@ -429,7 +429,12 @@ def test_a_slide_without_the_column_is_recorded_byte_for_byte_as_lodestar_2_1_re
 
 
 def test_a_record_lodestar_2_1_wrote_restores_exactly_as_2_1_restored_it() -> None:
-    back = Session()
+    """PIN MOVED BY NAME (lane S fixer 2, the operator's ruling R-105): the 2.1 record is marked
+    ``unclassified``; restored into a fresh (CUI) session it used to LOWER it — a file may now
+    raise the marking, never lower it. So it is restored into a session already Unclassified, the
+    one where today's rule and 2.1's agree, and the pinned digest ``RESTORED_2_1`` stands as it
+    was (its ``settings`` hold the marking: still ``True``)."""
+    back = Session(unclassified=True)  # was: Session() — CUI, which the record then lowered
     got = sp.restore_payload(back, sp.parse_payload(RECORD_2_1.encode("utf-8")))
     assert _state_facts(back) == RESTORED_2_1
     assert back.onepager == _legacy_session().onepager  # ...and equal to the list read afresh
@@ -449,7 +454,9 @@ def test_mutation_a_reader_that_shifts_every_headed_sheet_restores_a_2_1_record_
         return (content[0], "") if content and op._is_header(stripped[content[0]]) else (None, "")
 
     monkeypatch.setattr(op, "_uid_header", always)
-    back = Session()
+    # MOVED BY NAME with its pin above (R-105): the same Unclassified session, so the digest can
+    # differ only by what the mutation does (a CUI session would differ by the marking alone)
+    back = Session(unclassified=True)
     sp.restore_payload(back, sp.parse_payload(RECORD_2_1.encode("utf-8")))
     assert _state_facts(back) != RESTORED_2_1
     with pytest.raises(AssertionError):

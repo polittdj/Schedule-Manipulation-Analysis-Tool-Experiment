@@ -66,11 +66,12 @@ _STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellXfs count="2"><xf fontId="0"/><xf fontId="1" applyFont="1"/></cellXfs>
 </styleSheet>"""
 
-#: CUI banner/footer marking stamped on every printed page of every sheet (Law 1 — every
-#: exported artifact carries its handling caveat). ``&amp;C`` (XML-escaped ``&C``) centers the
-#: text; Excel un-escapes and interprets the header/footer codes. Placed after ``<sheetData>``,
-#: which is where the OOXML worksheet schema expects ``headerFooter`` — so the cell grid (and the
-#: tests that read it) is untouched.
+#: CUI banner/footer marking stamped on every printed page of every sheet whenever the writer is
+#: handed no marking (Law 1 — every exported artifact carries its handling caveat; an UNCLASSIFIED
+#: session's sentence replaces it through ``render_xlsx``'s ``marking``, R-92). ``&amp;C``
+#: (XML-escaped ``&C``) centers the text; Excel un-escapes and interprets the header/footer codes.
+#: Placed after ``<sheetData>``, which is where the OOXML worksheet schema expects
+#: ``headerFooter`` — so the cell grid (and the tests that read it) is untouched.
 _CUI_BANNER = "CONTROLLED UNCLASSIFIED INFORMATION (CUI)"
 _CUI_HEADER_FOOTER = (
     f"<headerFooter><oddHeader>&amp;C{_CUI_BANNER}</oddHeader>"
@@ -78,8 +79,26 @@ _CUI_HEADER_FOOTER = (
 )
 
 
-def render_xlsx(tableset: TableSet) -> bytes:
-    """Serialize a :class:`TableSet` as a deterministic .xlsx workbook (bytes)."""
+def _header_footer(marking: str | None) -> str:
+    """Every sheet's printed header and footer (R-77 (2), R-92: they follow the session's
+    marking). ``None`` is TODAY'S block — ADR-0113's CUI words, byte for byte — so a caller that
+    hands no marking over-marks, the safe direction. A marking is the session's sentence; it is
+    escaped twice: Excel's header codes first (``&`` starts a code — ``&P`` would print the page
+    number — so a literal one is ``&&``), then XML."""
+    if marking is None:
+        return _CUI_HEADER_FOOTER
+    text = _esc("&C" + marking.replace("&", "&&"))
+    return (
+        f"<headerFooter><oddHeader>{text}</oddHeader><oddFooter>{text}</oddFooter></headerFooter>"
+    )
+
+
+def render_xlsx(tableset: TableSet, *, marking: str | None = None) -> bytes:
+    """Serialize a :class:`TableSet` as a deterministic .xlsx workbook (bytes).
+
+    ``marking`` is the session's marking sentence for every sheet's printed header and footer;
+    ``None`` (the default) prints ADR-0113's CUI words, as every workbook did before R-92."""
+    header_footer = _header_footer(marking)
     sheets = list(_sheet_names(tableset.tables))
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -121,7 +140,7 @@ def render_xlsx(tableset: TableSet) -> bytes:
         )
         _add(zf, "xl/styles.xml", _STYLES)
         for i, table in enumerate(tableset.tables):
-            _add(zf, f"xl/worksheets/sheet{i + 1}.xml", _sheet_xml(table))
+            _add(zf, f"xl/worksheets/sheet{i + 1}.xml", _sheet_xml(table, header_footer))
     return buf.getvalue()
 
 
@@ -137,7 +156,7 @@ def _sheet_names(tables: tuple[Table, ...]) -> list[str]:
     return names
 
 
-def _sheet_xml(table: Table) -> str:
+def _sheet_xml(table: Table, header_footer: str) -> str:
     cols = "".join(
         f'<col min="{i + 1}" max="{i + 1}" width="{_width(table, i)}" customWidth="1"/>'
         for i in range(len(table.headers))
@@ -149,7 +168,7 @@ def _sheet_xml(table: Table) -> str:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         f"<cols>{cols}</cols><sheetData>{''.join(rows)}</sheetData>"
-        f"{_CUI_HEADER_FOOTER}</worksheet>"
+        f"{header_footer}</worksheet>"
     )
 
 

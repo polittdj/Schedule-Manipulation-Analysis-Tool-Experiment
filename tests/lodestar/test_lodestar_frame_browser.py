@@ -17,10 +17,10 @@ UILD-1, UILD-2, UILD-3, DOC-LS-08; re-aimed at LODESTAR 2.0's "Console" frame by
 * **The view.** ``lodestar-view`` picks one of the four; a v1 ``sf-theme`` save (Polaris²'s four
   names) maps once (console → dark, daylight → bright, apollo / jarvis → console); anything else
   is Dark; choosing a view saves it under LODESTAR's key and never writes Polaris²'s.
-* **The marking switch says what it switches (UILD-2).** It changes the page banners and every
-  PowerPoint deck; the Excel exports keep their fixed CUI print header (a constant of the shared
-  writer). Its title says so — never "export marking" — and no LODESTAR-authored sentence (the
-  tour, the toasts, a title, the README) claims the switch reaches "every export".
+* **The marking switch says what it switches (UILD-2).** It changes the page banners, every
+  PowerPoint deck and PDF, and — since lane X (R-77 (2), R-92) — the Excel workbook's printed
+  header and footer. Its title names them — never "export marking" — and no LODESTAR-authored
+  sentence (the tour, the toasts, a title, the README) claims the switch reaches "every export".
 * **The page after Quit keeps the compliance chrome (UILD-3, DOC-LS-08).** DESIGN-SYSTEM §6: CUI
   bars top and bottom on every page; §7c: the credit at the top and the foot of every page.
   ``stopped_page`` carries both bars with the frame's own marking text, the credit twice (a bare
@@ -72,7 +72,11 @@ STATIC = ROOT / "src" / "schedule_forensics" / "web" / "static"
 TEXT_AA = 4.5
 STATE_AA = 3.0
 #: What the switch's title must say — typed from what the switch really does (UILD-2).
-SWITCH_TITLE = "Switch the page and PowerPoint marking"
+#: MOVED BY NAME (lane X, R-97 X1): was "Switch the page and PowerPoint marking" — false once the
+#: Excel workbook's printed header and footer follow the session's marking (R-77 (2), R-92), and
+#: it never named the PDF, which follows it too (measured: page, PPTX, PDF and the list, template
+#: and risk-register workbooks say the session's words in both markings). Still never "export".
+SWITCH_TITLE = "Switch the marking of the page, PowerPoint, PDF and Excel"
 #: Every way LODESTAR is started (lodestar/README.md), named on the stopped page.
 LAUNCHERS = ("LODESTAR.bat", "LODESTAR.command", "sh lodestar.sh")
 #: The one href on the stopped page that is not the credit: an EMPTY data: icon (no request).
@@ -520,8 +524,11 @@ def test_mutation_the_old_export_title_goes_red() -> None:
 
 
 #: A sentence that ties the marking to "every / all export(s)" — the over-claim ADR-0540 ruling
-#: (a) forbids: the Excel exports keep the shared writer's FIXED CUI header whatever the switch
-#: says, so only the pages and the PowerPoint follow it.
+#: (a) forbade while the Excel exports kept the shared writer's FIXED CUI header. Since lane X
+#: (the operator's answer of 2026-12-10, R-77 (2), R-92) the workbooks' printed header and footer
+#: follow the switch too, so that reason is gone; the rule stays so that LODESTAR's copy names
+#: what the switch reaches (the pages, every PowerPoint and PDF, the Excel files' printed header
+#: and footer) instead of a blanket "every export" that would also cover the next export, unchecked.
 _OVERCLAIM = re.compile(r"\b(?:every|all(?: the)?|each)\s+exports?\b|\bexport marking\b", re.I)
 
 
@@ -575,9 +582,11 @@ def _lodestar_copy() -> dict[str, str]:
 
 
 def test_no_lodestar_copy_says_the_marking_reaches_every_export() -> None:
-    """ADR-0540 ruling (a): the switch marks the pages and every PowerPoint; the Excel exports
-    keep their fixed CUI header. No LODESTAR-authored sentence may say otherwise (the tour's
-    step 7 once did: "Pages and every export carry the CUI marking until you switch it")."""
+    """ADR-0540 ruling (a), as the operator's answer of 2026-12-10 amended it (R-77 (2), lane X):
+    the switch marks the pages, every PowerPoint and PDF, and the Excel files' printed header and
+    footer, and LODESTAR's copy names those — no LODESTAR-authored sentence claims the switch
+    reaches "every export" (the tour's step 7 once did: "Pages and every export carry the CUI
+    marking until you switch it")."""
     corpus = _lodestar_copy()
     assert corpus["toast unclassified"], "the marking toast was not captured"
     assert "PowerPoint" in corpus["studio_config"]  # the tour's marking step is in the corpus

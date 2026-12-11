@@ -56,9 +56,17 @@ plus what a standard-library server needs on top — each item measured by ADR-0
   top-level navigation to a document (``Sec-Fetch-Mode: navigate``, ``Sec-Fetch-Dest: document``)
   of a path in :data:`PAGE_PATHS`; every other one — the state, an export, a static file — is
   refused as a cross-site POST is. Such a page cannot READ an answer, but an answer that renders
-  the session TAKES the one-shot sentence a refusal left for the analyst. Two limits, named:
-  a request with NO fetch metadata (an old browser, a program) is answered as before; and a
-  link from another site to a page opens it, and that page shows the sentence in its own window.
+  the session TAKES the one-shot sentence a refusal left for the analyst. A GET or HEAD with NO
+  ``Sec-Fetch-Site`` is refused too when it carries an ``Origin`` that is not this server's own
+  (the POST door's rule, :func:`_same_origin`): a browser's WebSocket handshake carries ``Origin``
+  and no fetch metadata (Chromium 158, measured: E-07-F1), so a page of another origin was
+  answered — and took the sentence — that way. And a request asking to ``Upgrade`` the connection
+  (``Upgrade``, or ``Connection: upgrade``) is refused whoever sends it: LODESTAR speaks no
+  WebSocket, and no page of its own sends one (measured in Chromium: 0 of 96 requests). Two
+  limits, named: a request with no fetch metadata and NO ``Origin`` is answered as before — a
+  program on this machine sends that, and so does a browser that sends no fetch metadata for
+  another site's image or link (LS-V1-X1, measured: answered, and the sentence taken); and a link
+  from another site to a page opens it, and that page shows the sentence in its own window.
 * **A studio call that names a field twice is refused** — the form door keeps the first of a
   repeated field, so the JSON door may not keep the last (one rule for both doors).
 * **No socket is made here** — the listening socket is the standard server's own — so the Law-1
@@ -267,8 +275,11 @@ _FIELDS_LANDING = {
 #: root's redirect, the launch screen and the two studios — and nothing else: a navigation to the
 #: state, an export or a static file from another origin is refused (``_Handler._gate``).
 PAGE_PATHS: frozenset[str] = frozenset({"/", "/launch", *(route for route, *_ in PAGES.values())})
-#: The ``Sec-Fetch-Site`` values of a request a page of ANOTHER origin made the browser send.
-_FOREIGN_SITES = frozenset({"cross-site", "same-site"})
+#: The ``Sec-Fetch-Site`` values a GET is answered on whatever it asks for: this page's own, an
+#: address typed or a bookmark (``none``), and none sent at all (the Origin line judges that one).
+#: Every OTHER value is a request a page of ANOTHER origin made the browser send — ``cross-site``,
+#: ``same-site``, and any value the gate does not know (LS-V2-G1: such a value passed).
+_OWN_SITES = frozenset({"", "same-origin", "none"})
 
 
 def _bind_options(os_name: str) -> tuple[tuple[int, int, int], ...]:
@@ -557,14 +568,29 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _may_get(self) -> bool:
         """A GET or HEAD a page of ANOTHER origin made the browser send (``Sec-Fetch-Site``
-        ``cross-site`` / ``same-site``) is answered only as a top-level navigation to a document
+        ``cross-site`` / ``same-site``, or a value the gate does not know — LS-V2-G1: fail closed)
+        is answered only as a top-level navigation to a document
         of a page (:data:`PAGE_PATHS`) — a link followed; never an image, a script, a ``fetch``,
         a frame, or a navigation to the state, an export or a static file (R-L1 (4); SK8L-01).
-        ``same-origin``, ``none`` and NO ``Sec-Fetch-Site`` (an old browser, a program) pass, as
-        before: the last is a named limit — such a client can still take the one-shot sentence."""
+        A request asking to ``Upgrade`` the connection is refused whoever sends it, and one with
+        NO ``Sec-Fetch-Site`` whose ``Origin`` is not this server's own is refused as the POST
+        door refuses it (:func:`_same_origin`) — a browser's WebSocket handshake from another
+        origin carries exactly that, and no fetch metadata (E-07-F1). ``same-origin``, ``none``,
+        and NO ``Sec-Fetch-Site`` with no ``Origin`` pass, as before: the last is a named limit —
+        a program on this machine, or a browser that sends no fetch metadata for another site's
+        image or link (LS-V1-X1), can still take the one-shot sentence."""
+        connection = (self.headers.get("Connection") or "").lower().split(",")
+        if "Upgrade" in self.headers or "upgrade" in (token.strip() for token in connection):
+            return False
         site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
-        if site not in _FOREIGN_SITES:
+        if not site and not _same_origin(
+            None, self.headers.get("Origin"), self.server.origin_hosts
+        ):
+            return False
+        if site in _OWN_SITES:
             return True
+        # ``cross-site``, ``same-site`` — and any value the gate does not know, judged like a
+        # foreign one (LS-V2-G1: it failed OPEN; no browser sends another today)
         mode = (self.headers.get("Sec-Fetch-Mode") or "").strip().lower()
         dest = (self.headers.get("Sec-Fetch-Dest") or "").strip().lower()
         path = urlsplit(self.path).path
@@ -942,7 +968,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if path == "/export/xlsx/risks-template":
             return _Reply(
                 200,
-                render_xlsx(risk_template()),
+                # the printed header / footer follow the session's marking (R-92): its sentence
+                # only when UNCLASSIFIED; None keeps ADR-0113's CUI words, byte for byte
+                render_xlsx(risk_template(), marking=text if st.unclassified else None),
                 _EXPORT_MEDIA["xlsx"][0],
                 (("Content-Disposition", 'attachment; filename="risk-register-template.xlsx"'),),
             )
@@ -962,9 +990,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                     got = actions.compare_workbook(st, today, made, NAME)
                 if isinstance(got, str):
                     return _json_error(got)
+                sheet_marking = text if st.unclassified else None  # R-92, as above
+                body = (
+                    render_xlsx(got, marking=sheet_marking)
+                    if render is render_xlsx
+                    else render(got)
+                )
                 return _Reply(
                     200,
-                    render(got),
+                    body,
                     media,
                     (("Content-Disposition", f'attachment; filename="{fname}.{fmt}"'),),
                 )
@@ -986,11 +1020,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         back = get("next", "")
         back = back if back in ("/onepager", "/onepager-compare") else "/onepager"
         if path == "/marking":
+            # the page the form lands on gets a refusal's sentence on its banner (R-113 (2))
+            landed = "compare" if back == "/onepager-compare" else "timeline"
             studio_actions.perform(
                 st,
                 st.history,
                 "marking",
-                {"marking": get("marking", "")},
+                {"marking": get("marking", ""), "page": landed},
                 max_bytes=MAX_UPLOAD_BYTES,
             )
             return _redirect(back)

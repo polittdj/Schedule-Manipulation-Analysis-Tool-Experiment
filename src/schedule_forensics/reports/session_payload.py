@@ -121,6 +121,18 @@ ScheduleSentences = Callable[
 ROOT = "lodestar"
 #: The pages a record can describe, by the studio's API names.
 PAGES = ("timeline", "compare")
+#: The refusal of a record whose data date is no date ``yyyy-mm-dd`` (a spreadsheet's date cell
+#: typed over) — fixed words: the value itself is never echoed (E-14-F1).
+DATA_DATE_REFUSED = "the record's data date is not a date written yyyy-mm-dd"
+#: The refusal of a record whose risk register holds a figure past any float (E-14-F1's class).
+RISKS_REFUSED = "the record's risk register holds a figure too large to read"
+#: What a restore says when the FILE was saved as Unclassified and the session is CUI: a file may
+#: raise the session's marking, never lower it (the operator's ruling R-105) — default words, the
+#: operator's to change at close-out. Fixed words: nothing of the file is in them.
+KEPT_CUI = (
+    "This file was saved as Unclassified. The session stays marked CUI; use the marking switch if "
+    "this session should be Unclassified."
+)
 #: The settings sheet's name in the Excel carrier, and the sheets that follow it.
 SETTINGS_SHEET = "LODESTAR"
 LINKS_SHEET = "Links (restore)"
@@ -177,6 +189,26 @@ def record_format(docs: Sequence[OnePagerDoc | None]) -> int:
     return FORMAT if any(d is not None and d.uid_column for d in docs) else 1
 
 
+#: A format a refusal may repeat: a short decimal numeral (a string a hand-edited record may hold).
+_NUMERAL = re.compile(r"[0-9]{1,12}(?:\.[0-9]{1,12})?")
+
+
+def _format_named(got: object) -> str | None:
+    """How a refusal names a record's format: as written when it is a NUMBER of a dozen digits or
+    so (``3``, ``2.9``, ``'2'``, ``None``, ``True`` — what a hand-edited record or a retyped sheet
+    gives), else ``None`` — the refusal then uses fixed words. A record's value is never repeated
+    whole (LS-V2-E1: 100,000 characters of it reached the banner and the toast; LAW 1)."""
+    if got is None or isinstance(got, bool):
+        return repr(got)
+    if isinstance(got, int) and -(10**12) < got < 10**12:
+        return repr(got)
+    if isinstance(got, float) and math.isfinite(got) and abs(got) < 1e12:
+        return repr(got)
+    if isinstance(got, str) and _NUMERAL.fullmatch(got):
+        return repr(got)
+    return None
+
+
 def _formats_read() -> str:
     """``1, 2 and 4`` — the formats this program reads, as a sentence says them."""
     *head, last = (str(f) for f in FORMATS)
@@ -195,8 +227,12 @@ def check_format(rec: Mapping[str, Any]) -> None:
     alone; a derivation this program does not know is refused too. Never repaired."""
     got = rec.get("format")
     if isinstance(got, bool) or got not in FORMATS:
+        named = _format_named(got)
         raise PayloadError(
-            f"the record is format {got!r}; this program reads formats {_formats_read()}"
+            f"the record is format {named}; this program reads formats {_formats_read()}"
+            if named is not None
+            else "the record names no format this program reads; it reads formats "
+            + _formats_read()
         )
     lists = rec.get("lists")
     items = (
@@ -1172,9 +1208,12 @@ def restore_payload(
     when the record carries one (``None``: the register is left as it is). A list derived from a
     schedule is rebuilt by the positional reader instead (:func:`schedule_from_record`), its
     sentences by ``schedule_sentences`` — :class:`PayloadError` when the caller hands none, or
-    when the record is one no export writes. Every list is read before the session is touched, so
-    a refusal leaves it as it was. The caller logs the step and clears the one-shot messages; this
-    only writes the state."""
+    when the record is one no export writes. Everything that can refuse — every list, the links,
+    the data date, the risk register — is read and judged before the session is touched, so a
+    refusal leaves it as it was, marking included (E-14-F1). The record's marking may RAISE the
+    session's, never lower it (R-105), and one the reader cannot read — absent included — is CUI
+    (R-98, R-103); the sentence says which. The caller logs the step and clears the one-shot
+    messages; this only writes the state."""
     rec = payload[ROOT]
     page = str(rec["page"])
     compare = page == "compare"
@@ -1194,45 +1233,63 @@ def restore_payload(
     counts = {"items": 0, "links": 0, "risks": 0, "not_drawn": 0}
     window = _window(rec.get("window"))
     title = str(rec.get("title") or "")[:120]
+    # EVERYTHING that can refuse is read and judged here, BEFORE the session is touched (E-14-F1:
+    # a data date that is no date raised after the lists were on the session and before the
+    # record's marking was applied — a CUI list then drawn under Unclassified strips, no log step)
+    doc = lists.get("current") if compare else lists.get("list")
+    idents = list_idents(doc) if doc is not None else {}
+    labels = list_labels(doc) if doc is not None else {}
+    links = links_from_record(rec.get("links") or [], idents, labels, list_aliases(doc))
+    today = rec.get("today")
+    data_date: dt.date | None = None
+    if isinstance(today, str) and today:
+        # the SHAPE first, on every interpreter (R-94): from 3.11 fromisoformat also reads
+        # "20250207" and "2025-W06-5" (measured on 3.13), 3.10's does not — one record, one answer
+        data_date = _iso(today)
+        if data_date is None:
+            raise PayloadError(DATA_DATE_REFUSED)
+    marking = rec.get("marking")
+    risks = rec.get("risks")
+    read_risks = bool(risks) and risks_reader is not None
+    register: Any = None
+    if read_risks:
+        try:
+            register = risks_reader(
+                {str(risks.get("sheet") or "Sheet1"): _numbered(risks["rows"])},
+                str(risks.get("source") or "risks.xlsx")[:120],
+            )
+        except OverflowError as exc:  # a figure past any float (the reader's own limit)
+            raise PayloadError(RISKS_REFUSED) from exc
+    # from here on nothing raises: the session takes the whole record
     if compare:
         st.onepager_prior = lists.get("prior")
-        st.onepager_current = lists.get("current")
+        st.onepager_current = doc
         st.onepager_compare_title = title
         st.onepager_compare_window = window
-        current = st.onepager_current
-        idents = list_idents(current) if current is not None else {}
-        labels = list_labels(current) if current is not None else {}
-        st.onepager_compare_links = links_from_record(
-            rec.get("links") or [], idents, labels, list_aliases(current)
-        )
+        st.onepager_compare_links = links
         counts["items"] = sum(len(d.items) for d in lists.values())
-        counts["links"] = len(st.onepager_compare_links)
     else:
-        doc = lists.get("list")
         st.onepager = doc
         st.onepager_title = title
         st.onepager_window = window
-        idents = list_idents(doc) if doc is not None else {}
-        labels = list_labels(doc) if doc is not None else {}
-        st.onepager_links = links_from_record(
-            rec.get("links") or [], idents, labels, list_aliases(doc)
-        )
+        st.onepager_links = links
         counts["items"] = len(doc.items) if doc is not None else 0
-        counts["links"] = len(st.onepager_links)
-    links = st.onepager_compare_links if compare else st.onepager_links
+    counts["links"] = len(links)
     counts["not_drawn"] = sum(1 for ln in links if ln.pred not in idents or ln.succ not in idents)
-    today = rec.get("today")
-    st.onepager_today = dt.date.fromisoformat(today) if isinstance(today, str) and today else None
+    st.onepager_today = data_date
     applied = [f"data date {today}" if st.onepager_today else "the computer's date"]
-    if rec.get("marking") in ("cui", "unclassified"):
-        st.unclassified = rec["marking"] == "unclassified"
-        applied.append(f"marking {'Unclassified' if st.unclassified else 'CUI'}")
-    risks = rec.get("risks")
-    if risks and risks_reader is not None:
-        register = risks_reader(
-            {str(risks.get("sheet") or "Sheet1"): _numbered(risks["rows"])},
-            str(risks.get("source") or "risks.xlsx")[:120],
-        )
+    # THE RECORD'S MARKING — one rule, every door (the workbook, the PowerPoint's record, a deck's
+    # alt text, the PDF's record all reach it here). Only the exact word ``unclassified`` reads as
+    # Unclassified: a marking that is ABSENT, padded, re-cased or anything else is one the reader
+    # cannot read, so CUI — LAW 1's safe direction (LS-V1-F1 / R-98, LS-V2-F1 / R-103). And a FILE
+    # may RAISE the session's marking, never LOWER it (the operator, R-105): an Unclassified file
+    # restored into a CUI session leaves it CUI and says so; only the analyst's switch lowers it.
+    file_unclassified = marking == "unclassified"
+    kept_cui = file_unclassified and not getattr(st, "unclassified", False)
+    if not kept_cui:
+        st.unclassified = file_unclassified
+        applied.append(f"marking {'Unclassified' if file_unclassified else 'CUI'}")
+    if read_risks:
         st.onepager_risks = register
         counts["risks"] = len(register.risks)
     elif risks is None:
@@ -1248,20 +1305,24 @@ def restore_payload(
         if counts["not_drawn"]
         else ""
     )
-    # the record's data date and marking now stand on BOTH pages — said, never silent (a CUI
-    # marking is never lowered by a file's content without the operator reading it)
+    # the record's data date and marking now stand on BOTH pages — said, never silent; a marking
+    # the file could not lower is said too (R-105)
     joined = " and ".join(applied)
     said = f" {joined[0].upper()}{joined[1:]} applied to both pages."
+    kept = f" {KEPT_CUI}" if kept_cui else ""
     return Restored(
-        page, f"Restored the {page.capitalize()} slide from {sources}: {what}.{said}{tail}", counts
+        page,
+        f"Restored the {page.capitalize()} slide from {sources}: {what}.{said}{kept}{tail}",
+        counts,
     )
 
 
 def _window(value: object) -> tuple[dt.date, dt.date] | None:
+    """A record's window — both dates by the SHAPE yyyy-mm-dd first (:func:`_iso`, R-94), on every
+    interpreter; a window that is not two such dates in order is not taken (all dates shown)."""
     if not isinstance(value, list) or len(value) != 2:
         return None
-    try:
-        a, b = dt.date.fromisoformat(str(value[0])), dt.date.fromisoformat(str(value[1]))
-    except ValueError:
+    a, b = _iso(str(value[0])), _iso(str(value[1]))
+    if a is None or b is None:
         return None
     return (a, b) if a <= b else None

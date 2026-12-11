@@ -192,7 +192,7 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
             variant="secondary",
             left="shield",
             kind="submit",
-            attrs=' id=lsMarking title="Switch the page and PowerPoint marking"',
+            attrs=' id=lsMarking title="Switch the marking of the page, PowerPoint, PDF and Excel"',
         )
         + "</form>"
         + _btn("Tour", variant="ghost", left="map", attrs=" data-ls-tour data-ls-jsonly")

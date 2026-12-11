@@ -397,9 +397,12 @@ A0923-CPM-036 / 038) — all three are on the [known-issues list](#known-issues-
 | The One-Pager slide | **POWERPOINT** on the One-Pager pages | `.pptx` |
 | SRA inputs | the two Excel templates on `/sra` | `.xlsx` |
 
-Files are generated on this machine and download through your browser. The Excel and Word exports
-carry a **CONTROLLED UNCLASSIFIED INFORMATION (CUI)** header and footer, and the One-Pager PowerPoint
-carries the page's own marking (CUI in the default CLASSIFIED session). Once saved they are CUI files
+Files are generated on this machine and download through your browser. The Word exports carry a
+**CONTROLLED UNCLASSIFIED INFORMATION (CUI)** header and footer in every session. The Excel exports'
+printed header and footer follow the session's marking: **CONTROLLED UNCLASSIFIED INFORMATION (CUI)**
+in the default CLASSIFIED session, the page's own Unclassified line once the session is marked
+UNCLASSIFIED in AI Settings. The One-Pager PowerPoint carries the page's own marking (CUI in the
+default CLASSIFIED session). Once saved they are CUI files
 ([Step 14](#step-14-follow-the-cui-rules)).
 
 ### Step 12. Ask the AI

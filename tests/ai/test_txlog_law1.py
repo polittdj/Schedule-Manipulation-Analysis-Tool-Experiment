@@ -412,7 +412,13 @@ TRANSPORT_SITES: dict[str, frozenset[str]] = {
     # only (its `server_bind` skips HTTPServer's host-name lookup)
     "lodestar/server.py": frozenset({"http.server.ThreadingHTTPServer", "socketserver.TCPServer"}),
     # ADR-0547 (on main all along, ADR-0539): opens the browser at http://127.0.0.1:<port>/launch
-    "lodestar/__main__.py": frozenset({"webbrowser.open"}),
+    # — on Windows / macOS through `webbrowser.open`; elsewhere (LODESTAR 2.5, stage E lane S,
+    # E-08-F1: the standard library ran `./xdg-open` from the working folder) the desktop's own
+    # `xdg-open`, found by the bridge's PATH rule and started by its FULL path with that URL alone;
+    # and on Windows `os.startfile(url)` called by LODESTAR itself — the standard library's own
+    # Windows way, without `webbrowser`'s fallback to bare-name browsers when it fails (LS-V1-N1,
+    # ruled R-98) — so macOS alone still goes through `webbrowser.open`
+    "lodestar/__main__.py": frozenset({"webbrowser.open", "subprocess.Popen", "os.startfile"}),
     # LODESTAR 2.5 (#738): the std-lib bridge to the vendored MPXJ converter starts a LOCAL Java,
     # nothing else — `java -version` and one conversion per file, each a fixed argv with no shell,
     # standard input closed and a hard timeout. This is the one place LODESTAR puts a schedule on

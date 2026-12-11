@@ -4289,8 +4289,16 @@ def create_app(
     def _export_response(fmt: str, tableset: TableSet, stem: str) -> Response:
         media, renderer = _EXPORT_MEDIA[fmt]
         safe = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in stem) or "export"
+        # the workbook's printed header / footer follow the session's marking (R-77 (2), R-92):
+        # the page's own sentence (``_cui_marking``) only when UNCLASSIFIED; None keeps ADR-0113's
+        # CUI words, byte for byte. The .docx is not changed here (recorded for after 2.5.0).
+        if renderer is render_xlsx:
+            cls, text = _cui_marking(session())
+            content = render_xlsx(tableset, marking=text if cls == "unclassified" else None)
+        else:
+            content = renderer(tableset)
         return Response(
-            content=renderer(tableset),
+            content=content,
             media_type=media,
             headers={"Content-Disposition": f'attachment; filename="{safe}.{fmt}"'},
         )

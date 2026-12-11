@@ -25,7 +25,9 @@ the next start, and at the next conversion, once it is older than any conversion
 from __future__ import annotations
 
 import argparse
+import os
 import signal
+import subprocess  # nosec B404 — the desktop's own opener, by a FULL path, fixed argv, no shell
 import sys
 import webbrowser
 from collections.abc import Callable
@@ -61,6 +63,54 @@ def _say(text: str) -> None:
     except UnicodeEncodeError:
         ascii_text = text.replace("—", "-").replace("·", "-")
         print(ascii_text.encode("ascii", "replace").decode("ascii"), file=out, flush=True)
+
+
+def _full_path_env() -> dict[str, str]:
+    """This environment with ``PATH`` holding only its FULL folders (the bridge's rule): what the
+    opener is started with, so that a script opener (``xdg-open`` is one) looks nothing up through
+    a relative or empty entry either — the working folder only where ``PATH`` names it by its full
+    path (LS-V2-X1)."""
+    env = dict(os.environ)
+    path = env.get("PATH")
+    if path is not None:
+        env["PATH"] = os.pathsep.join(f for f in path.split(os.pathsep) if mpp_bridge._full(f))
+    return env
+
+
+def open_browser(url: str) -> bool:
+    """Open ``url`` in the desktop's browser; ``False`` when no opener passed the rule or the one
+    asked failed. On Windows ``os.startfile`` is called HERE — what the standard library's own
+    Windows way does — and its failure is ``False``: ``webbrowser.open`` would then fall back to
+    ``firefox`` and the others by a BARE name, which Windows looks for in the working folder first
+    (LS-V1-N1, R-98; simulated only, UNVERIFIED on Windows). macOS (``osascript``) keeps the
+    standard library's own way. Elsewhere the standard library is NOT asked: it runs
+    ``xdg-settings`` and every browser it knows by a BARE name, so a ``./xdg-open`` planted in the
+    working folder RAN (E-08-F1) — ``xdg-open`` is found by the bridge's ``PATH`` rule and started
+    by its full path."""
+    if sys.platform == "win32":
+        try:
+            os.startfile(url)  # nosec B606 — the desktop's own handler for this URL, no shell
+        except OSError:
+            return False
+        return True
+    if sys.platform == "darwin":
+        return webbrowser.open(url)
+    opener = mpp_bridge._program_on_path("xdg-open")
+    if opener is None:
+        return False
+    try:
+        subprocess.Popen(  # nosec B603 — a full path, its own argv, no shell
+            [opener, url],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            env=_full_path_env(),
+            creationflags=mpp_bridge._NO_WINDOW,  # 0 here (POSIX); the windowless census's rule
+        )
+    except OSError:
+        return False
+    return True
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -158,7 +208,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_browser:
         # the browser opens on the LAUNCH page (ADR-0541), the studio's front door; the banner
         # names the Timeline page, the address that stays useful once the browser is open
-        webbrowser.open(f"http://127.0.0.1:{server.server_port}/launch")
+        launch = f"http://127.0.0.1:{server.server_port}/launch"
+        if not open_browser(launch):
+            _say(f"No browser was opened: open {launch} in your browser.")
     clean_up = _CleanUp()
     restore = _stop_on_signals(clean_up)
     left: list[str] = []

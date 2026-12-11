@@ -924,8 +924,21 @@ def _java_on_path() -> str | None:
     never used: nothing is run from the working folder, though there it is still looked in, and
     a ``java`` there hides ``PATH``'s own from this step (the places after it are still
     searched)."""
+    return _program_on_path("java")
+
+
+def _program_on_path(program: str) -> str | None:
+    """``program`` from ``PATH`` by :func:`_java_on_path`'s rule — THE rule, one body for every
+    program LODESTAR looks up on ``PATH`` itself (the shortcut's ``gio`` / ``py`` / ``powershell``,
+    the Linux browser opener ``xdg-open``: E-08-F1, whose planted ``./gio`` and ``./xdg-open`` ran
+    from the working folder): only folders ``PATH`` names by a FULL path are asked — so the working
+    folder only where ``PATH`` names it by its full path; on Windows the standard library's lookup,
+    and an answer that is no full path is never used. NOT found by it (LS-V2-X2): what the browser
+    is opened with on Windows (``os.startfile``, the desktop's own handler for the address) and on
+    macOS (``webbrowser``'s ``osascript`` — on Python 3.10 by a BARE name through a shell, read in
+    its source; UNVERIFIED there, no such host)."""
     if _WINDOWS:
-        found = shutil.which("java")
+        found = shutil.which(program)
         return found if found and _full(found) else None
     path = os.environ.get("PATH")
     if path is None:
@@ -935,7 +948,7 @@ def _java_on_path() -> str | None:
             path = os.defpath
     for folder in (path or "").split(os.pathsep):
         if _full(folder):
-            found = shutil.which(os.path.join(folder, "java"))
+            found = shutil.which(os.path.join(folder, program))
             if found:
                 return found
     return None

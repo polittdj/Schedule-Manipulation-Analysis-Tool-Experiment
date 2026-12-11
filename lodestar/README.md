@@ -191,9 +191,9 @@ it says to add the header (or download the template) rather than guess.
 
 LODESTAR runs entirely on your own computer. It serves its pages only to this computer's own browser
 (address `127.0.0.1`), it never connects to the internet, and it has **no AI** of any kind. The
-lists you load live only in memory while LODESTAR runs; they are gone when it stops. The pages and
-every PowerPoint carry the CUI marking by default — switch it with the button at the top when your
-list is not CUI. The Excel downloads always keep the CUI marking.
+lists you load live only in memory while LODESTAR runs; they are gone when it stops. The pages,
+every PowerPoint and PDF, and the Excel downloads' printed header and footer carry the CUI marking
+by default — switch it with the button at the top when your list is not CUI, and all of them follow.
 
 ---
 
