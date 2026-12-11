@@ -16,7 +16,8 @@ from its last entry up. Everything is testimony; the tree and the API are the tr
   menu item but did NOT translate the page (opt-out holds). Their exported deck showed ALL EIGHT bars shaded; OPFILE2 (R-132)
   proved the TEST archive itself unshades the four on their file, and reproduced their deck only with an OLD converter (no
   TimephasedData): the test build was handed WITHOUT an `mpxj` folder and the bridge fell back to an older POLARIS install's
-  converter (UNVERIFIED: asked them their POLARIS version). OWED FIRST: (1) the LAW 2 hole R-132 names — C' must never shade
+  converter — REFUTED by R-133 (their POLARIS is 1.0.294, whose converter writes work blocks); left: a RESTORED older record
+  (the deck says data date 2026-11-30) or a converter pin on their machine — asked: did they load the .mpp or drop an export? OWED FIRST: (1) the LAW 2 hole R-132 names — C' must never shade
   silently because the CONVERTER gave no work records (design by measurement: refuse a converter too old by name, or withhold
   and say so; attack; build; two verifiers); (2) a TEST bundle WITH its mpxj folder (zip at a pushed commit, sha256), handed
   again; ask again: the four bars on their file, and real PowerPoint.

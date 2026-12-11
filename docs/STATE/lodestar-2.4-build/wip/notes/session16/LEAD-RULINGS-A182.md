@@ -569,3 +569,17 @@
   own `mpxj` folder (as the release's README already demands: "Keep the whole mpxj folder beside LODESTAR.pyz").
 - THE OPERATOR'S TEST of C' on their machine is therefore NOT yet valid; asked (one line) what POLARIS version is installed; the
   next lead hands them a TEST bundle WITH its mpxj folder (a zip at a pushed commit, sha256 given) and asks them to look again.
+
+## R-133 (15:07Z) — THE OPERATOR: their POLARIS is 1.0.294. The lead's "old POLARIS converter" story FELL (QC-1); two candidates left
+- Their words: "Polaris shows version 1.0.294 when I open it from the desktop icon that has been there for months now."
+- CHECKED by the lead in git: at 1.0.294 (dd8b4cbf, 2026-09-29) `tools/mpxj/MpxjToMspdi.java` already calls
+  `writer.setWriteTimephasedData(true)` (ADR-0491, v1.0.259) and the installers embed tools/mpxj. So a converter FROM THAT
+  INSTALL writes work blocks: R-132's "likely story" is REFUTED as told (it rested on the install being older than 1.0.259).
+  UNVERIFIED still: that their installed class files equal that source (compiled class, not the .java).
+- LEFT (OPFILE2's routes): (a) a RESTORE — the deck's subtitle says "data date 2026-11-30", which the TEST build would only show
+  if it was typed or came from a RESTORED record; a record written by an earlier build carries its own done-part cells and C'
+  restores them as written (C-REVIEW's note: "a record written before C' restores shaded across a stop and the page cannot say
+  so") — the same LAW 2 class R-132 names, through a record instead of a converter; (b) a converter pin on their machine
+  (LODESTAR_MPXJ / SF_MPXJ_HOME set to some other MPXJ). ASKED (one line): did they load the .mpp itself or drop an exported
+  file? The next lead's design for R-132's hole covers BOTH routes: no shading may stand silently on work records LODESTAR did
+  not read itself (a restored record's done part, or a converter that wrote none) — say it on the page, or withhold.
