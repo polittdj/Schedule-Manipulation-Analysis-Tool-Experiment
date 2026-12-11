@@ -102,3 +102,20 @@
 - THE 5 BROWSER FILES no one ran (deck, frame, page_space, progress, schedule_page browser tests): the re-verifier RUNS them.
 - CHAIN: CONV-FIX1 (Opus; src) -> CONV-RV1 (Opus; the fix's diff + the lane's LAW 1 / LAW 2 guards against V1's mutants + the 5
   browser files) -> CONV-V2 (the SECOND verifier, Opus: Fable spent until 2026-12-17 05:00Z — ADR-0564 not met, said in the ADR).
+
+## R-144 (18:46Z) — #759 all 12 checks GREEN on f00e225; the independent review of R-140 / R-141 (Opus, fresh): R-140 CLEAN; R-141's scanline twin WEAKENED — fixed
+- Review: R-140's flake reproduced 5 of 5 with the old helper; new 7 of 7 green; ci.yml mutants red by name. R-141: F1 — the
+  loosened scanline twin let a checker reading only sheets[:-1], the first half, or the first 3 sheets PASS (the old exact
+  assert caught each). The lead's error, recorded: "sheet 1 and a later sheet" was not the twin's claim (every sheet is read).
+  F2 (bars twin: the asserts after the first not run on 160) MOOT: CI's print-marking on f00e225 ran the whole test GREEN on 160.
+- RULED and DONE: on Chromium 158 (where measured) the scanline twin is EXACT again; on any other Chromium a stated bound (sheet 1;
+  >= 3/4 of the sheets; one of the last two; every fault a real sheet). On 158 here: base green; dropLast / firstHalf / first3
+  RED BY NAME. The bound against the CI 160 set: passes; firstHalf / first3 / sheets-1-2 RED; dropLast PASSES on 160 (sheet 25
+  is never flagged there: no assert can see it) — said in ADR-0568. Module 89 passed. ADR-0568's "browser-independent" corrected.
+
+## R-145 (19:04Z) — THE OPERATOR: "Do whatever you recommend doing" — to the lead's question "squash-merge #759 into main once CI is green on a8311e8?"
+- The lead's recommendation was YES, so it is ruled: when every check on #759's head is green, its base is main's tip, and nothing
+  new is red, the lead marks #759 ready and SQUASH-MERGES it (ADR-0564), then merges main into #738 (merge commit; never a rebase)
+  once #738's CI #2245 has finished. Scope: #759 only — no other pull request is merged on this answer.
+- After the merge: the operator's POLARIS print workaround is retired in the hand-off; LESSONS / ADR say the second verifier and
+  the close-out review ran on Opus.
