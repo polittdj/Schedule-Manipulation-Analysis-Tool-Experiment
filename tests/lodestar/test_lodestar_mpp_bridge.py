@@ -2982,7 +2982,13 @@ def _running(pid: int) -> bool:
         return False
     stat_file = Path(f"/proc/{pid}/stat")
     if stat_file.is_file():
-        return stat_file.read_text().rsplit(")", 1)[-1].split()[0] != "Z"
+        try:
+            state = stat_file.read_text().rsplit(")", 1)[-1].split()[0]
+        except (FileNotFoundError, ProcessLookupError):
+            # reaped between is_file() and the read: procfs answers ESRCH (R-150; CI floor job,
+            # 2026-12-11) — a process whose stat is gone is not running
+            return False
+        return state != "Z"
     return True
 
 
