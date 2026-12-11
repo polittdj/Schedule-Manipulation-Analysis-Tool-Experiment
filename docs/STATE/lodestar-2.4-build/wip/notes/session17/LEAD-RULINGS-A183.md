@@ -153,3 +153,47 @@
 ## R-148 (20:33Z) — the Codex review of #759 (started 20:01:45Z, seconds before the merge): COMPLETED 20:06:26Z on a8311e8 with NO findings
 - Read by the lead: its summary comment "Code Review ✅ Completed" on a8311e8; 0 review comments; 0 reviews. Nothing to fix on main.
 - LESSON (stage F): marking a PR ready starts the Codex bot; the lead merged before it finished. Wait for it (≈5 min) next time.
+
+## R-149 (21:41Z) — #738's browser job RED on 019c7e4: 32 deck print tests — the MERGE of main (the hotfix's rule B) meets #738's deck strips. A JOIN fix
+- CI (job 150288189294, CfT 160): 32 failed / 1520 passed, all at tests/web/test_onepager_deck_browser.py:580 —
+  `paper["inks"] == paper["banners"]`: the deck sheet's strips print white on the theme's colour (80,43,133 / 0,122,51) while
+  the page's banners now print black on white. MEASURED by the lead on Chromium 158 here: the same tests 9 FAILED on the merged
+  tree (019c7e4) and 9 PASSED on the pre-merge tree (daee665 + CONV): the merge, not the browser, not CONV.
+- MECHANISM (read): main's rule B (ADR-0568) `body>.cui-banner{…color:#000!important;background:#fff!important}` in print; the
+  deck strips are `.cui-banner.cui.op-print-mark` INSIDE each sheet (not body's children) with print-color-adjust:exact —
+  legible today (the ground prints), but no longer in the page banner's ink. The deck test file exists only on #738, so main's
+  green browser job never ran it, and the trial merge (HOT-CLOSE, R-104) printed the deck but did not run this file.
+- RULED (a): on paper the deck's strips carry the SAME marking ink as the page's banners — black on white, every theme, with or
+  without Background graphics — from ONE source (no second copy of the colours). Not (b) (re-pin the test to the theme ink): that
+  moves a LAW 1 print guard to fit the code. Screen unchanged. The test's assertion stays as it is.
+- LESSON (stage F): a trial merge runs BOTH sides' print / browser test files, not only the merging side's; "printed and looked
+  pixel-equal" is a claim about the pages looked at.
+
+## R-150 (21:52Z) — #738's floor job: ONE failure, a PRE-EXISTING race in a test helper (not CONV, not the merge); fixed test-only
+- `tests/lodestar/test_lodestar_mpp_bridge.py::test_stop_ends_a_java_wrapper_and_the_jvm_it_runs_at_once` failed in its cleanup:
+  `_running(pid)` -> `/proc/<pid>/stat`.read_text() -> ProcessLookupError [Errno 3]. The helper: os.kill(pid, 0) ok ->
+  is_file() True -> the process reaped -> the read raises ESRCH. CONV did not touch the helper (diff read).
+- MECHANISM REPRODUCED (python -I): a stat file opened on a live `sleep`, the child reaped, read() -> "ProcessLookupError
+  [Errno 3] No such process". FIX: the read caught (FileNotFoundError, ProcessLookupError) -> not running. RED/GREEN by a probe
+  forcing the race (read_text patched to raise for /proc/*/stat): before RAISED ProcessLookupError, after `_running -> False`.
+  No assert changed; the bridge file 263 passed. Carried with the JOIN fix in one push.
+
+## R-151 (21:54Z) — JOIN-FIX's STOP (one source impossible in app.css alone): RULED candidate A
+- JOIN-FIX measured red on T (Chromium 158): the deck file 24 failed / 39 passed, all at :580 (CI on CfT 160: 32). Candidate A in a
+  copy (rule B's ink moved into ONE shared base.css rule `body>.cui-banner,.cui-banner.op-print-mark{color:#000!important;
+  background:#fff!important;border:0!important;box-shadow:none!important}`, position etc. left on `body>.cui-banner`): deck 63
+  passed, cui_marking 89, print_guard 122. B (a second copy in app.css) = the two-copies class R-149 exists to end.
+- RULED A. #738's base.css then differs from main's by one split rule: it reaches main with #738's PR and its ADR (stage F).
+  LODESTAR loads neither file: no archive member changes (the fixer's reading; the re-verifier checks the pyz lockstep).
+- JOIN-FIX2 (Opus) builds A in T and runs the rest of lanes/JOIN.md (the mutant; every listed file; the screen in four themes;
+  the real dialog with Background graphics OFF); then JOIN-RV.
+
+## R-152 (23:45Z) — JOIN DONE: JOIN-FIX2 built A (base.css +5/-1), JOIN-RV PASS; carried into #738 with R-150
+- JOIN-RV (Opus): diff only rule B's ink split; m1 (strip selector dropped) -> the same 24 deck tests red BY NAME; m2 (the ink
+  rule removed) -> the mInk twin's anchor red (JOIN-FIX2's "load timeout" note was a slip); screen: 0 CSS-caused differences
+  (3 pages x 4 themes x 4 states, full computed styles and boxes); the real dialog: 84 of 84 strips black on white over 19 runs
+  (4 themes, Background graphics OFF / ON, None / Default / Minimum, A4 / Letter, Scale 75 / 150 %, CUI / Unclassified).
+- Carry-in (lead): the patch read whole; applied on 019c7e4; deck 63, precommit 179, state_docs 5, wiring 10, pyz current;
+  installers RED (stale wheel: base.css ships in it) -> regenerated from this tree -> 75 passed.
+- BACKLOG (pre-existing, also on main): no POSITIVE test reads the bars' print ink as black on white — only the mInk twin's
+  anchor holds rule B's ink. Stage E's costed list. NOTE: the bottom strip prints 1 px shorter (the theme's border removed).

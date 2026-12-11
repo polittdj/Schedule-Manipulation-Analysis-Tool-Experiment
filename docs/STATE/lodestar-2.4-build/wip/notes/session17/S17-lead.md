@@ -18,3 +18,5 @@ Times UTC; ET to the operator. Testimony for the next lead: the tree and the API
 - 20:04Z: #759 MERGED (ad6bfebe; R-145). main merged into #738 (installers regenerated from the merged tree); session17 notes committed on #738.
 - 20:32Z: CONV loops closed (R-147, lead's X3/X1 tests); carry-in staged on wt/b738 (pyz d232942e…); CONV-CR + CONV-OP running in parallel.
 - 20:40Z: CONV-CR CLEAN, CONV-OP PASS (lead looked at the card and notice screenshots); carry-in committed; TEST bundle committed under session17/test-build/.
+- 21:41Z: #738 browser job RED (32 deck print tests) -> R-149 (the merge, measured red/green); JOIN chain wf_9bb53d42-1b5 (JOIN-FIX -> JOIN-RV) in wt/JOIN. The TEST bundle is NOT affected: base.css is not a LODESTAR archive member (the merge left LODESTAR.pyz byte-identical).
+- 23:45Z: R-150 race fix + R-151 JOIN (A) committed on #738; notes refreshed; pushed.
