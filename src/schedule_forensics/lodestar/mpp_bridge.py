@@ -23,6 +23,30 @@ layout only (``<repo>/lodestar/LODESTAR.pyz``, or from source
 folders, as its installers name them. The converter is ``classes/MpxjToMspdi.class`` plus the
 jars of ``lib``.
 
+**Only the converter this LODESTAR was built with is run** (LODESTAR 2.5, lane CONV; lead rulings
+R-132 … R-139). WHICH converter runs decides whether the work records are written: the July 2026
+converters (``MpxjToMspdi.class`` of 42d92dc9 and older) write no ``TimephasedData``, so every task
+read through one looks "silent" and a bar is shaded across a recorded stop with no notice
+(measured on the operator's machine, R-135: an installed Polaris²'s converter was found and
+used). So a converter folder is used only when the files the JVM loads from it
+(:func:`_loaded_from`: ``classes/**`` and ``lib/*.jar``) are, name for name under the platform's
+case rule and byte for byte by SHA-256, the 25 files of :data:`_PIN` — nothing missing, nothing
+extra, nothing different. A PINNED folder that differs is refused by name (a pin is the
+answer). An unpinned one that differs is PASSED OVER, never run, changed or removed, and the
+search goes on; when none is used the refusal names each passed over (its path and its class's
+SHA-256) and the one fix: keep the ``mpxj`` folder that came with LODESTAR beside
+``LODESTAR.pyz``. Every OTHER refusal of a found folder (its path splits the class path, it
+cannot be read, its ``lib`` holds no jar, another user can change it) still stops the search, as
+before — and names, after its own sentence, each converter passed over before it. The converter
+used is NAMED — its folder and its class's SHA-256 — on the console at start and after each
+conversion, and on the page beside the file it read (:func:`convert_named`); never in an export or
+a record. Stated limits: what Java options set in the environment (``JAVA_TOOL_OPTIONS``,
+``JDK_JAVA_OPTIONS``, ``_JAVA_OPTIONS``) tell the JVM to load is not judged — the files are
+checked, not what such an option makes Java run (every such route measured failed loudly: CONV-A);
+the files are hashed before Java is asked its version and the JVM loads them after, a gap only this
+user can use on POSIX (the ownership rule below) and that the places alone guard on Windows;
+``.mpp`` formats older than MS Project 2010's (MPP14) are not measured (no committed file).
+
 Java, in this order: ``LODESTAR_JAVA``, else ``SF_JAVA`` (the program, or the Java folder that
 holds ``bin/java``) — a pin that is set is the answer: too old, unreadable or naming nothing, it
 is refused by name and no other Java is tried; then ``JAVA_HOME``, ``PATH`` (walked folder by
@@ -140,7 +164,9 @@ the stopped page and the console name each one (:func:`left_behind`). A process 
 until :func:`sweep` — run at LODESTAR's start and before every conversion — finds it older than
 any conversion can live and removes it, and its converter runs on to its own end.
 
-**Law 1.** Nothing here opens a socket, and nothing is logged. A message names what failed and
+**Law 1.** Nothing here opens a socket, and nothing is logged: the one line it prints to the
+console names the converter a conversion ran (its folder and its class's SHA-256), never the
+file or anything in it. A message names what failed and
 what to do; it may carry a path, an exit code, a size and the CLASS of a Java exception as a
 fixed table spells it, and of an exception's message only the fixed phrases MPXJ itself defines —
 never a word copied from the JVM, which can quote the file.
@@ -152,6 +178,7 @@ run for real, fake JVM and real, by ``tests/lodestar/test_lodestar_mpp_bridge.py
 from __future__ import annotations
 
 import errno
+import hashlib
 import os
 import re
 import shutil
@@ -159,12 +186,13 @@ import signal
 import stat
 import struct
 import subprocess  # nosec B404  # only `java -version` and the vendored converter (no shell)
+import sys
 import tempfile
 import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from time import monotonic  # the clock every wait here is measured on, bound once
 
@@ -223,6 +251,84 @@ _DISCARD_WAIT_S = 0.25
 
 _MPXJ_PINS = ("LODESTAR_MPXJ", "SF_MPXJ_HOME")
 _JAVA_PINS = ("LODESTAR_JAVA", "SF_JAVA")
+
+#: THE CONVERTER THIS LODESTAR WAS BUILT WITH: every file the JVM loads from a converter folder
+#: (:func:`_loaded_from`), by its path in that folder, and its SHA-256. Provenance: the vendored
+#: ``tools/mpxj`` — ``MpxjToMspdi.class`` as committed at 163d1942 (2026-09-15, the first that
+#: writes ``TimephasedData``; ``javac --release 17`` of ``MpxjToMspdi.java`` against ``lib``
+#: reproduces it byte for byte), and the 24 jars of MPXJ 16.2.0 and its dependencies (unchanged
+#: since 52d84aee). A test recomputes these from the tracked ``tools/mpxj`` and requires them
+#: equal, so the converter and this table move together or CI is red.
+_PIN: dict[str, str] = {
+    "classes/MpxjToMspdi.class": "db634566a65ad7e1bdd8f609bc45ca65bf902493e1c71c67b4ea9e81f11f14d7",
+    "lib/SparseBitSet-1.3.jar": "f76b85adb0c00721ae267b7cfde4da7f71d3121cc2160c9fc00c0c89f8c53c8a",
+    "lib/commons-codec-1.20.0.jar": (
+        "6af66595f9f6a7bb58ce66518d6888d40b547c366d2262f06676eee19528ff66"
+    ),
+    "lib/commons-collections4-4.5.0.jar": (
+        "00f93263c267be201b8ae521b44a7137271b16688435340bf629db1bac0a5845"
+    ),
+    "lib/commons-io-2.21.0.jar": "7d643a2afea8b058b762aa6fb90e5b256f6c729739f8b3784c3370ddc609e88d",
+    "lib/commons-lang3-3.18.0.jar": (
+        "4eeeae8d20c078abb64b015ec158add383ac581571cddc45c68f0c9ae0230720"
+    ),
+    "lib/commons-logging-1.2.jar": (
+        "daddea1ea0be0f56978ab3006b8ac92834afeefbd9b7e4e6316fca57df0fa636"
+    ),
+    "lib/commons-math3-3.6.1.jar": (
+        "1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308"
+    ),
+    "lib/istack-commons-runtime-4.0.1.jar": (
+        "9f91115f449384886f572bd62c8812ee1004273d4b5c85cac65179ad4c16990f"
+    ),
+    "lib/jackcess-4.0.10.jar": "adf3f6f513c888f158862b00cf2db51ad6309732105e6de4bfd747670f60a033",
+    "lib/jackson-annotations-2.21.jar": (
+        "53ca085f4a150f703f49e1aabd935bd03b43e1ea3d55d135438292af22cef56b"
+    ),
+    "lib/jackson-core-2.21.1.jar": (
+        "1edd5f2e49dca5f8e4519957c24b7b3050bd1c7ee883920da33cff031ff1f7c0"
+    ),
+    "lib/jackson-databind-2.21.1.jar": (
+        "b011eb5202d9ec889e27f1dcbdf6c63f06a76e7a16c0a1b30c6048d556c9a28e"
+    ),
+    "lib/jakarta.activation-2.0.1.jar": (
+        "b9e24b7dd6e07495562ea96531be3130c96dba4d78e1dfd88adbbdebf4332871"
+    ),
+    "lib/jakarta.xml.bind-api-3.0.1.jar": (
+        "b8fb4bee3ff5b5c1ef77144d8411316018d7bbd41fcf1ede0646f7978546b867"
+    ),
+    "lib/jaxb-core-3.0.2.jar": "f9a360b939597643b2676e35fc497afb561d20e8a513128a5c0070366db11bbd",
+    "lib/jaxb-runtime-3.0.2.jar": (
+        "7b3a3784b9c6e343a8d38fc108602ba810177f03f2d8d1e7258b1cef7fd9d4c7"
+    ),
+    "lib/jgoodies-binding-2.13.0.jar": (
+        "83c4db194424416f1698f2a290f8b09592738dfc5cf5ceb1cc3a5154d2ada256"
+    ),
+    "lib/jgoodies-common-1.8.1.jar": (
+        "ddca10c16e1dc7a1b399c14580f0aae23014851e57d224cb96c260e6d649d2ad"
+    ),
+    "lib/jsoup-1.22.1.jar": "cfd3298d8720cddfb0545109ccc6ea0ef39eff7e9c40a10ad95c93a65f01c916",
+    "lib/log4j-api-2.24.3.jar": "5b4a0a0cd0e751ded431c162442bdbdd53328d1f8bb2bae5fc1bbeee0f66d80f",
+    "lib/mpxj-16.2.0.jar": "b73997d69823a80bb168a5b7b6923450a6897946b3916037d6d6ece782b540cd",
+    "lib/poi-5.5.1.jar": "6c52e876ca75775a11b56e4b36a7541f682827f56406725fcd87560b792ee3d8",
+    "lib/rtfparserkit-1.16.0.jar": (
+        "aa13625c4a9fc0234caf5e13a6cc3f44ce0d34c5541bb4b1d8ecaf52cb031237"
+    ),
+    "lib/txw2-3.0.2.jar": "b4bcf94fb0a759456e2521724513baec94b78e93127544af162e3cff08d93343",
+}
+#: One name for the whole pinned converter: the SHA-256 of the pin's ``path\0sha256\n`` lines in
+#: path order (the lockstep test recomputes it).
+PIN_DIGEST = "6daad6a14adadccf28120e030fa67f7d011b806369f30f6f9959359731f749fb"
+#: The converter class, by its path in a converter folder — the file a converter is NAMED by.
+_CLASS = "classes/MpxjToMspdi.class"
+#: How much of a file is read at a time while it is hashed (``hashlib.file_digest`` is 3.11+).
+_HASH_CHUNK = 1 << 20
+#: How many of a pinned converter's differences its refusal names (the count says the rest).
+_DIFFERENCES_SHOWN = 3
+_BUILT_WITH = "the converter this LODESTAR was built with"
+_KEEP_OURS = "Keep the mpxj folder that came with LODESTAR beside LODESTAR.pyz."
+#: How the refusal begins when every converter found was passed over (it names its own fix).
+_NONE_OURS = "The .mpp converter was not used: "
 
 #: The two POSIX ACLs Linux keeps as extended attributes: a place's own, and — a folder's only —
 #: the DEFAULT one it hands to everything made in it later.
@@ -475,13 +581,16 @@ class Capability:
 
     ``java`` and ``mpxj`` are the program and the converter folder a conversion would use, each
     ``None`` unless it was found and is usable. ``reason`` is empty exactly when ``available``;
-    otherwise it is a full sentence for the operator that names the fix.
+    otherwise it is a full sentence for the operator that names the fix. ``fingerprint`` is the
+    SHA-256 of the converter's class file when ``mpxj`` is the pinned converter (:data:`_PIN`),
+    ``""`` otherwise; it names the converter and takes no part in comparing two capabilities.
     """
 
     available: bool
     java: str | None
     mpxj: Path | None
     reason: str
+    fingerprint: str = field(default="", compare=False)
 
     def __post_init__(self) -> None:
         if self.available:
@@ -493,6 +602,25 @@ class Capability:
                 "a Capability that is available names a java and a converter and carries no "
                 "reason; one that is not must say why"
             )
+
+
+@dataclass(frozen=True)
+class Converter:
+    """The converter a ``.mpp`` was read with: its folder and its class file's SHA-256 (``""``
+    when not known). A path and a hash — no schedule content — but a path can hold the account's
+    name, so it is said on the console and the page only, never in an export or a record."""
+
+    path: str
+    sha256: str
+
+    def said(self) -> str:
+        """The sentence that names it (the page and the console say the same words)."""
+        if not self.sha256:
+            return f"Read with the .mpp converter at {self.path}."
+        return (
+            f"Read with the .mpp converter at {self.path} (MpxjToMspdi.class sha256 "
+            f"{self.sha256[:16]}…), {_BUILT_WITH}."
+        )
 
 
 # ── is it this user's own? (POSIX) ───────────────────────────────────────────────────────────
@@ -823,61 +951,215 @@ def _mpxj_pinned() -> bool:
     return any(os.environ.get(var) for var in _MPXJ_PINS)
 
 
-def _find_mpxj() -> tuple[Path | None, str]:
-    """``(the converter folder, "")``, or ``(None, why it cannot be used)``."""
-    home: Path | None = None
-    for var in _MPXJ_PINS:
-        pinned = os.environ.get(var)
-        if pinned:
-            try:
-                home = Path(os.path.abspath(pinned))
-            except OSError as exc:  # a RELATIVE pin, and no working folder to read it from (R10)
-                unread = _unfollowed(f"{var} is set to a relative path ({pinned})", exc)
-                return None, f"The .mpp converter was not looked for: {unread}."
-            if not os.path.isfile(home / "classes" / "MpxjToMspdi.class"):
-                return None, (
-                    f"The .mpp converter was not found: {var} points to {home}, which does not "
-                    "hold it (classes/MpxjToMspdi.class). Correct or remove that setting."
-                )
-            break
-    if home is None:
-        for candidate in _converter_places():
-            if os.path.isfile(candidate / "classes" / "MpxjToMspdi.class"):
-                home = candidate
-                break
-    if home is None:
-        return None, (
-            "The .mpp converter was not found: there is no mpxj folder beside LODESTAR (the "
-            "folder that holds classes/MpxjToMspdi.class and lib)."
-        )
+def _sha256(path: Path) -> str:
+    """The SHA-256 of a file, read a chunk at a time (``hashlib.file_digest`` is Python 3.11+).
+    Raises ``OSError`` when it cannot be read."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(_HASH_CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _identity(home: Path, loaded: list[Path]) -> tuple[str, list[str]]:
+    """``(the SHA-256 of the folder's class file, how its loaded files differ from the pin)`` —
+    an empty list exactly when they are :data:`_PIN`: the same names under the platform's case
+    rule (``os.path.normcase``: on Windows a name is one name in any case), nothing missing,
+    nothing extra, each file's bytes the pinned ones. ``loaded`` is :func:`_loaded_from`'s list;
+    a folder under ``classes`` holds nothing of its own (what is in it is listed), but a FOLDER
+    named as a jar is an entry the pin does not have. Two files whose names are ONE name under
+    the case rule (a case-sensitive folder on Windows can hold both) are two files to Java and
+    one to the pin: they are a difference, so neither goes unhashed (lead ruling R-143 F1), and
+    the sentence names every spelling alike, never calling one of them the extra one (R-146:
+    which holds the pinned bytes is not judged). Raises ``OSError`` when a file cannot be read:
+    what is in it cannot be vouched for."""
+    lib = home / "lib"
+    found: dict[str, Path] = {}
+    spellings: dict[str, list[str]] = {}
+    folders: list[str] = []
+    for place in loaded:
+        if place in (home / "classes", lib):
+            continue
+        name = place.relative_to(home).as_posix()
+        if os.path.isdir(place):
+            if place.parent == lib:  # a folder that lib/* reads as a jar: never the pinned file
+                folders.append(name)
+            continue
+        key = os.path.normcase(name)
+        found.setdefault(key, place)
+        spellings.setdefault(key, []).append(name)
+    pinned = {os.path.normcase(name): name for name in _PIN}
+    differences = [f"{name}/ is extra" for name in folders]
+    for key in sorted(spellings):
+        *names, last = sorted(spellings[key])
+        if names:  # every spelling named alike: which one holds the pinned bytes is not judged
+            differences.append(f"{', '.join(names)} and {last} are spellings of one name")
+    differences += [f"{pinned[key]} is missing" for key in sorted(pinned.keys() - found.keys())]
+    differences += [
+        f"{found[key].relative_to(home).as_posix()} is extra"
+        for key in sorted(found.keys() - pinned.keys())
+    ]
+    own = _sha256(home / "classes" / "MpxjToMspdi.class")
+    if not differences:  # the same names: now the same bytes
+        for key in sorted(pinned):
+            sha = own if pinned[key] == _CLASS else _sha256(found[key])
+            if sha != _PIN[pinned[key]]:
+                differences.append(f"{pinned[key]} differs")
+    return own, differences
+
+
+#: What :func:`_judge` makes of a found converter folder: run it, refuse it (the search stops
+#: there, as every refusal of a found folder always did), or pass it over (not the pinned one).
+_USE, _STOP, _PASS = "use", "stop", "pass"
+
+
+def _judge(home: Path) -> tuple[str, str, str]:
+    """``(verdict, sentence, its class file's SHA-256)`` for a converter folder that holds
+    ``classes/MpxjToMspdi.class``: today's checks in today's order — each a refusal that STOPS
+    the search with its own sentence — THEN its identity (:func:`_identity`): the pinned
+    converter is used; any other is :data:`_PASS` with how it differs (the caller decides what a
+    pin's difference means)."""
     if os.pathsep in str(home):  # the JVM would read the folder's path as two class-path entries
-        return None, (
-            f"The .mpp converter at {home} cannot be used: Java's class path cannot name a "
-            f"folder whose path contains {os.pathsep!r}. Move the mpxj folder."
+        return (
+            _STOP,
+            (
+                f"The .mpp converter at {home} cannot be used: Java's class path cannot name a "
+                f"folder whose path contains {os.pathsep!r}. Move the mpxj folder."
+            ),
+            "",
         )
     lib = home / "lib"
     try:
         loaded = _loaded_from(home) if os.path.isdir(lib) else []
     except OSError as exc:  # named, as every place that is refused is
-        unread = exc.filename or "a folder of it"
-        return None, (
-            f"The .mpp converter at {home} cannot be used: {unread} cannot be read "
-            f"({exc.strerror or type(exc).__name__}), so what is in it cannot be vouched for. "
-            "Keep the mpxj folder where only you can change it."
-        )
+        return _STOP, _unvouched(home, exc), ""
     jars = [p for p in loaded if p.parent == lib and p.name.lower().endswith(".jar")]
     if not any(os.path.isfile(jar) for jar in jars):
-        return None, (
-            f"The .mpp converter at {home} is incomplete: its lib folder holds no .jar file."
+        return (
+            _STOP,
+            (f"The .mpp converter at {home} is incomplete: its lib folder holds no .jar file."),
+            "",
         )
     # everything the JVM may load code from, each judged at its real path with every folder above
     writer = _foreign_writer(home, *loaded)
     if writer:
-        return None, (
-            f"The .mpp converter at {home} cannot be used: {writer} {_OTHERS}, so the converter "
-            "is not run. Keep the mpxj folder where only you can change it."
+        return (
+            _STOP,
+            (
+                f"The .mpp converter at {home} cannot be used: {writer} {_OTHERS}, so the "
+                "converter is not run. Keep the mpxj folder where only you can change it."
+            ),
+            "",
         )
-    return home, ""
+    try:
+        own, differences = _identity(home, loaded)
+    except OSError as exc:
+        return _STOP, _unvouched(home, exc), ""
+    if differences:
+        shown = "; ".join(differences[:_DIFFERENCES_SHOWN])
+        more = len(differences) - _DIFFERENCES_SHOWN
+        return _PASS, shown + (f"; and {more} more" if more > 0 else ""), own
+    return _USE, "", own
+
+
+def _unvouched(home: Path, exc: OSError) -> str:
+    unread = exc.filename or "a folder of it"
+    return (
+        f"The .mpp converter at {home} cannot be used: {unread} cannot be read "
+        f"({exc.strerror or type(exc).__name__}), so what is in it cannot be vouched for. "
+        "Keep the mpxj folder where only you can change it."
+    )
+
+
+def _find_converter() -> tuple[Path | None, str, str]:
+    """``(the converter folder, "", its class file's SHA-256)``, or ``(None, why it cannot be
+    used, "")``. The pins first — a pin that is set is the answer: a folder it names that is not
+    the pinned converter (:data:`_PIN`) is refused by name and nothing else is tried — then
+    :func:`_converter_places` in order: a folder that is not the pinned converter is PASSED OVER
+    (only read, never run, changed or removed) and the next is looked at; every other refusal of
+    a found folder stops the search, as it always did, its sentence followed by each folder
+    passed over before it (R-146 TEXT-1). When nothing is used and something was passed over,
+    the sentence names each (its path and its class's SHA-256) and the fix."""
+    for var in _MPXJ_PINS:
+        pinned = os.environ.get(var)
+        if not pinned:
+            continue
+        try:
+            home = Path(os.path.abspath(pinned))
+        except OSError as exc:  # a RELATIVE pin, and no working folder to read it from (R10)
+            unread = _unfollowed(f"{var} is set to a relative path ({pinned})", exc)
+            return None, f"The .mpp converter was not looked for: {unread}.", ""
+        if not os.path.isfile(home / "classes" / "MpxjToMspdi.class"):
+            return (
+                None,
+                (
+                    f"The .mpp converter was not found: {var} points to {home}, which does not "
+                    "hold it (classes/MpxjToMspdi.class). Correct or remove that setting."
+                ),
+                "",
+            )
+        verdict, said, own = _judge(home)
+        if verdict == _USE:
+            return home, "", own
+        if verdict == _PASS:  # a pin is the answer: never passed over (lead ruling R-139 Q2)
+            return (
+                None,
+                (
+                    f"The .mpp converter at {home}, which {var} points to, is not {_BUILT_WITH} "
+                    f"({said}), so it is not run. Correct or remove that setting."
+                ),
+                "",
+            )
+        return None, said, ""
+    passed: list[str] = []
+    for candidate in _converter_places():
+        if not os.path.isfile(candidate / "classes" / "MpxjToMspdi.class"):
+            continue
+        verdict, said, own = _judge(candidate)
+        if verdict == _USE:
+            return candidate, "", own
+        if verdict == _STOP:  # the folders passed over before it are named too (R-146 TEXT-1)
+            if passed:
+                said += f" Passed over before it, not {_BUILT_WITH}: {'; '.join(passed)}."
+            return None, said, ""
+        passed.append(f"{candidate} (its MpxjToMspdi.class sha256 {own[:16]}…)")
+    if passed:
+        return (
+            None,
+            (
+                f"{_NONE_OURS}LODESTAR converts a .mpp only with {_BUILT_WITH}, and the "
+                f"converters found are not it, so none was run. Passed over: "
+                f"{'; '.join(passed)}. {_KEEP_OURS}"
+            ),
+            "",
+        )
+    return (
+        None,
+        (
+            "The .mpp converter was not found: there is no mpxj folder beside LODESTAR (the "
+            "folder that holds classes/MpxjToMspdi.class and lib)."
+        ),
+        "",
+    )
+
+
+def _find_mpxj() -> tuple[Path | None, str]:
+    """``(the converter folder, "")``, or ``(None, why it cannot be used)``
+    (:func:`_find_converter`, without the fingerprint)."""
+    home, why, _own = _find_converter()
+    return home, why
+
+
+def converter_at_start() -> str:
+    """The console's line at start: the converter a ``.mpp`` WOULD be converted with — found and
+    judged as :func:`capability` finds it, its files hashed, no Java asked — or why none would:
+    the refusal's own sentence, said once (lead ruling R-143 X1)."""
+    if _HERE is None:
+        return _NOWHERE.format(why=_HERE_UNREAD)
+    home, why, own = _find_converter()
+    if home is None:
+        return why
+    return f"The .mpp converter is {home} (MpxjToMspdi.class sha256 {own[:16]}…), {_BUILT_WITH}."
 
 
 # ── finding Java ─────────────────────────────────────────────────────────────────────────────
@@ -1119,13 +1401,16 @@ def capability() -> Capability:
     Never raises, prints nothing."""
     if _HERE is None:  # started by a relative path from a folder already gone (R10): see _HERE
         return Capability(False, None, None, f"{_NOWHERE.format(why=_HERE_UNREAD)} {_XML_WAY}")
-    mpxj, missing = _find_mpxj()
+    mpxj, missing, own = _find_converter()
     if mpxj is None:
-        return Capability(False, None, None, f"{missing} {_MPXJ_WAY} {_XML_WAY}")
+        # the passed-over refusal already names its one fix (keep ours beside LODESTAR.pyz):
+        # never, beside it, the general advice that invites a pin (lead ruling R-143 X1)
+        way = "" if missing.startswith(_NONE_OURS) else f"{_MPXJ_WAY} "
+        return Capability(False, None, None, f"{missing} {way}{_XML_WAY}")
     try:
-        return _java_for(mpxj)
+        return replace(_java_for(mpxj), fingerprint=own)
     except BridgeError as unasked:  # no folder to ask a Java in (_ask_version): no Java's fault
-        return Capability(False, None, mpxj, f"{unasked} {_XML_WAY}")
+        return Capability(False, None, mpxj, f"{unasked} {_XML_WAY}", own)
 
 
 def _java_for(mpxj: Path) -> Capability:
@@ -1485,6 +1770,40 @@ def _run_converter(java: str, mpxj: Path, tmp: Path, data: bytes, shown: str) ->
         ) from exc
 
 
+#: The converter the last :func:`convert` on THIS thread ran — set there, taken by
+#: :func:`convert_named` (one conversion runs at a time, each on its request's own thread).
+_USED = threading.local()
+
+
+def _console(text: str) -> None:
+    """One line on the console LODESTAR runs in — a path and a hash, never schedule content —
+    never failing on one that cannot show "…" or "—" (a redirected Windows code page), nor with
+    no console at all (``pythonw``): ``lodestar.__main__``'s own rule for what it prints."""
+    out = sys.stdout
+    if out is None:
+        return
+    try:
+        print(text, file=out, flush=True)
+    except UnicodeEncodeError:
+        plain = text.replace("…", "...").replace("—", "-")
+        print(plain.encode("ascii", "replace").decode("ascii"), file=out, flush=True)
+    except (OSError, ValueError):  # a console closed under LODESTAR: the line is not owed
+        return
+
+
+def convert_named(data: bytes, name: str) -> tuple[bytes, Converter | None]:
+    """:func:`convert`, and the converter it ran (:class:`Converter`) — ``None`` when the
+    conversion was done by something that does not say (a stand-in for :func:`convert`). It
+    calls :func:`convert` by its name, so whatever stands in for it stands in here too."""
+    _USED.converter = None
+    try:
+        xml = convert(data, name)
+        used: Converter | None = getattr(_USED, "converter", None)
+    finally:
+        _USED.converter = None
+    return xml, used
+
+
 def convert(data: bytes, name: str) -> bytes:
     """Native ``.mpp`` bytes → MSPDI XML bytes through the vendored converter.
 
@@ -1524,7 +1843,11 @@ def convert(data: bytes, name: str) -> bytes:
                 f"the private folder LODESTAR removes. Remove that setting. {_XML_WAY}"
             )
         with _private_dir() as tmp:
-            return _run_converter(cap.java, cap.mpxj, tmp, data, shown)
+            xml = _run_converter(cap.java, cap.mpxj, tmp, data, shown)
+        used = Converter(str(cap.mpxj), cap.fingerprint)
+        _USED.converter = used
+        _console(used.said())  # the console names it, one line per conversion (no file name)
+        return xml
     finally:
         _CONVERTING.release()
 

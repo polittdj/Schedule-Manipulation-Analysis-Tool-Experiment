@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
+from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.reports.onepager import (
     EXCEL_WORDS,
     FROM_SCHEDULE,
@@ -1662,11 +1663,14 @@ def _list_section(st: OnePagerSession) -> str:
     if doc is not None:
         lanes = len({it.lane for it in doc.items})
         said = _card_said(doc)
+        read_with = _read_with(doc)
         card = (
             f'<div class=ls-file>{icon("file-spreadsheet", 20)}<div style="min-width:0;flex:1">'
             f"<div class=ls-file-name data-no-i18n>{_e(doc.source)}</div>"
             f"<div class=ls-file-sub>{said or f'{len(doc.items)} items · {lanes} swimlanes'}"
-            f"{'' if said else _e(uid_card(doc))}</div></div></div>"
+            f"{'' if said else _e(uid_card(doc))}</div>"
+            + (f"<div class=ls-file-sub data-no-i18n>{_e(read_with)}</div>" if read_with else "")
+            + "</div></div>"
         )
     # the slot takes an Excel list or a schedule (CONTRACT D5): its invitation says both, and a
     # schedule that stands in it is called a schedule
@@ -1728,12 +1732,27 @@ def _card_said(doc: OnePagerDoc) -> str:
     return _e(card_line(doc)) if words(doc.derived).schedule else ""
 
 
+def _read_with(doc: OnePagerDoc) -> str:
+    """Which ``.mpp`` converter read the document's schedule — its folder and its class file's
+    SHA-256 (lane CONV, R-139 D4 (a)) — while that schedule is HELD; ``""`` for an Excel list,
+    an ``.xml``, a document restored from an export and one whose schedule was let go: like the
+    unshaded notice, the page says only what the schedule it holds says. Plain text (the caller
+    escapes it); page-only — no export, record or document note ever carries it."""
+    held = doc.schedule
+    if held is None or held.converted_by is None:
+        return ""
+    path, sha = held.converted_by
+    return mpp_bridge.Converter(path, sha).said()
+
+
 def _slot_info(doc: Any) -> str:
     if doc is None:
         return "Nothing loaded yet."
     if words(doc.derived).schedule:
-        # a schedule has no column B, no status column and no skipped rows: its own line
-        return slot_line(doc)
+        # a schedule has no column B, no status column and no skipped rows: its own line — and,
+        # read from a .mpp and held, the converter that read it
+        read_with = _read_with(doc)
+        return f"{slot_line(doc)} {read_with}" if read_with else slot_line(doc)
     done = sum(1 for it in doc.items if it.complete)
     column = (
         f"column {doc.status_column}: {done} complete"

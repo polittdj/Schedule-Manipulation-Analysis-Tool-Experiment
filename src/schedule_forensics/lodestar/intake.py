@@ -42,7 +42,7 @@ Standard library and two LODESTAR modules only, Python 3.10, so ``LODESTAR.pyz``
 from __future__ import annotations
 
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.reports.schedule_read import Schedule, ScheduleError, read_mspdi
@@ -173,10 +173,13 @@ def sniff(data: bytes, name: str | None = None) -> Sniffed:
 def read(data: bytes, name: str | None, sniffed: Sniffed) -> Schedule | str:
     """The schedule of a file :func:`sniff` called :data:`MPP` or :data:`XML`, or the refusal
     sentence — the converter's or the reader's, unchanged. A ``.mpp`` is converted (a Java
-    process: up to the converter's own timeout); the XML is read in memory and never written."""
+    process: up to the converter's own timeout); the XML is read in memory and never written.
+    A ``.mpp``'s schedule carries the converter that read it (``Schedule.converted_by``: its
+    folder and its class's SHA-256, for the page alone) when the bridge says which ran."""
+    used: mpp_bridge.Converter | None = None
     if sniffed.kind == MPP:
         try:
-            xml = mpp_bridge.convert(data, name or "")
+            xml, used = mpp_bridge.convert_named(data, name or "")
         except mpp_bridge.BridgeError as refusal:
             return str(refusal)
     elif sniffed.kind == XML:
@@ -184,9 +187,13 @@ def read(data: bytes, name: str | None, sniffed: Sniffed) -> Schedule | str:
     else:
         raise ValueError(f"not a schedule kind: {sniffed.kind}")
     try:
-        return read_mspdi(xml, shown(name))
+        schedule = read_mspdi(xml, shown(name))
     except ScheduleError as refusal:
         return str(refusal)
+    if used is None:
+        return schedule
+    # the converter that read it, for the page alone (lane CONV, R-139 D3-D4)
+    return replace(schedule, converted_by=(used.path, used.sha256))
 
 
 def take(data: bytes, name: str | None) -> Intake:

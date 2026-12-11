@@ -222,6 +222,7 @@ R-99 (iii): never a guess).
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import re
 import xml.etree.ElementTree as ET  # nosec B405  # builds the tree only; _parse_document parses
@@ -357,7 +358,11 @@ class SchedLink:
 @dataclass(frozen=True)
 class Schedule:
     """A schedule as read. ``minutes_per_day`` is the project calendar's day (the day driving
-    slack is counted in); ``declared_minutes_per_day`` the file's own ``MinutesPerDay``."""
+    slack is counted in); ``declared_minutes_per_day`` the file's own ``MinutesPerDay``.
+    ``converted_by`` is set only for a native ``.mpp``, by LODESTAR's intake: ``(the converter's
+    folder, its class file's SHA-256)`` — what the studio PAGE says read the file (lane CONV,
+    R-139 D3). Page-only: it takes no part in a comparison or a repr, and nothing that writes
+    an export, a record or a document's notes reads it (a path can hold the account's name)."""
 
     source: str
     title: str
@@ -371,6 +376,9 @@ class Schedule:
     fields: tuple[FieldDef, ...]
     notes: tuple[str, ...]
     declared_minutes_per_day: int | None = None
+    converted_by: tuple[str, str] | None = dataclasses.field(
+        default=None, compare=False, repr=False
+    )
 
 
 #: The most extra fields a slide shows at once (CONTRACT G7): a mapping with more is refused.

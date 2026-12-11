@@ -53,15 +53,16 @@ def banner(url: str) -> str:
 
 
 def _say(text: str) -> None:
-    """Print to the console LODESTAR runs in — never failing on one that cannot show "—" or "·"
-    (a redirected Windows code page), and never failing with no console at all (``pythonw``)."""
+    """Print to the console LODESTAR runs in — never failing on one that cannot show "—", "·" or
+    "…" (a redirected Windows code page: "…" becomes "...", as the converter's lines do, never
+    "?"), and never failing with no console at all (``pythonw``)."""
     out = sys.stdout
     if out is None:
         return
     try:
         print(text, file=out, flush=True)
     except UnicodeEncodeError:
-        ascii_text = text.replace("—", "-").replace("·", "-")
+        ascii_text = text.replace("—", "-").replace("·", "-").replace("…", "...")
         print(ascii_text.encode("ascii", "replace").decode("ascii"), file=out, flush=True)
 
 
@@ -201,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
         server = serve(0)
     url = f"http://127.0.0.1:{server.server_port}/onepager"
     _say(banner(url))
+    # which .mpp converter a conversion would run — or why none (lane CONV, R-139 D4 (c))
+    _say(mpp_bridge.converter_at_start())
     # the Desktop shortcut, on the first run (ADR-0541): a sentence either way, never a stop
     made = shortcut.ensure(force=args.shortcut, skip=args.no_shortcut)
     if made.note:

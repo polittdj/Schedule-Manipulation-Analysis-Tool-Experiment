@@ -120,6 +120,8 @@ _REAL_POPEN = subprocess.Popen
 #: The install roots AS SHIPPED, read before any fixture points them at a machine of its own.
 _SHIPPED_WINDOWS_ROOTS = mpp_bridge._WINDOWS_JAVA_ROOTS
 _SHIPPED_POSIX_ROOT = mpp_bridge._POSIX_ROOT
+#: The converter pin AS SHIPPED (lane CONV): what the real vendored converter is judged against.
+_SHIPPED_PIN = mpp_bridge._PIN
 
 # What the real converter printed, captured from it (tools/mpxj, MPXJ 16.2.0, OpenJDK 21):
 UNRECOGNISED = "MPXJ could not recognize the file: {source}\n"  # exit 2
@@ -243,6 +245,20 @@ def banner(version: str, launcher: str = "openjdk") -> str:
     )
 
 
+#: The fake converter :meth:`Machine.mpxj` writes: a real class-file header, and one empty jar.
+FAKE_CLASS = bytes.fromhex("cafebabe0000003d")
+FAKE_JAR = b"PK\x05\x06" + bytes(18)
+#: LODESTAR 2.5, lane CONV (lead ruling R-139): the bridge runs only the converter it was built
+#: with — ``mpp_bridge._PIN``, the SHA-256 of every file the JVM loads from it. A machine of our
+#: own pins ITS converter, the fake one above, so every test here keeps testing what it tested
+#: (the fixture move BY NAME; no assert changes). The pin's own tests are
+#: ``tests/lodestar/test_lodestar_converter_pin.py``.
+FAKE_PIN = {
+    "classes/MpxjToMspdi.class": hashlib.sha256(FAKE_CLASS).hexdigest(),
+    "lib/mpxj-0.jar": hashlib.sha256(FAKE_JAR).hexdigest(),
+}
+
+
 class Machine:
     """A machine of our own under ``tmp_path``: where LODESTAR.pyz is, which javas and
     converters exist, and the system temp folder — nothing of the real host is visible."""
@@ -283,12 +299,13 @@ class Machine:
         return where
 
     def mpxj(self, where: Path, *, jars: bool = True) -> Path:
-        """A converter folder: the class file (a real class-file header) and one jar."""
+        """A converter folder: the class file (a real class-file header) and one jar — the
+        converter the ``machine`` fixture PINS (:data:`FAKE_PIN`, lane CONV's fixture move)."""
         (where / "classes").mkdir(parents=True)
-        (where / "classes" / "MpxjToMspdi.class").write_bytes(bytes.fromhex("cafebabe0000003d"))
+        (where / "classes" / "MpxjToMspdi.class").write_bytes(FAKE_CLASS)
         (where / "lib").mkdir()
         if jars:
-            (where / "lib" / "mpxj-0.jar").write_bytes(b"PK\x05\x06" + bytes(18))
+            (where / "lib" / "mpxj-0.jar").write_bytes(FAKE_JAR)
         return where
 
     def ready(self, monkeypatch: pytest.MonkeyPatch, **spec: Any) -> tuple[Path, Path]:
@@ -423,6 +440,7 @@ def machine(
     (box.app / "LODESTAR.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
     inside = box.app / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
     monkeypatch.setattr(mpp_bridge, "_HERE", inside)
+    monkeypatch.setattr(mpp_bridge, "_PIN", FAKE_PIN)  # lane CONV: this machine's converter
     monkeypatch.setattr(mpp_bridge, "_WINDOWS_JAVA_ROOTS", (tmp_path / "Program Files" / "Java",))
     monkeypatch.setattr(mpp_bridge, "_POSIX_ROOT", tmp_path / "posix")
     monkeypatch.setattr(mpp_bridge, "_DISCARD_WAIT_S", 0)
@@ -446,11 +464,16 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> Spy:
 
 def test_the_names_other_stages_use_are_these() -> None:
     assert issubclass(BridgeError, ValueError)
+    # PIN MOVED BY NAME (lane CONV, lead ruling R-139 Q1 / design D3): Capability gains a LAST
+    # field, ``fingerprint`` (the converter class's SHA-256, default "", no part in ==), so every
+    # positional construction of the four is still valid. Was: ["available", "java", "mpxj",
+    # "reason"].
     assert [f.name for f in dataclasses.fields(Capability)] == [
         "available",
         "java",
         "mpxj",
         "reason",
+        "fingerprint",
     ]
     assert list(inspect.signature(mpp_bridge.convert).parameters) == ["data", "name"]
     assert list(inspect.signature(mpp_bridge.capability).parameters) == []
@@ -676,6 +699,7 @@ def test_from_source_the_checkout_is_recognised_by_its_exact_layout_only(
     module.parent.mkdir(parents=True)
     module.write_text("", encoding="utf-8")
     monkeypatch.setattr(mpp_bridge, "_HERE", module)
+    monkeypatch.setattr(mpp_bridge, "_PIN", FAKE_PIN)  # lane CONV: this converter is the fake
     assert mpp_bridge._find_mpxj()[0] is None  # no builder: not THIS repository
     builder = repo / "tools" / "lodestar" / "build_lodestar.py"
     builder.parent.mkdir(parents=True)
@@ -812,6 +836,8 @@ def test_a_jar_reached_through_a_link_in_another_users_folder_is_refused(
     _java, home = machine.ready(monkeypatch)
     srv, through = _through_a_link(machine, mode)
     (home / "lib" / "extra.jar").symlink_to(through)
+    # lane CONV: the jar reached through the link is part of THIS machine's pinned converter
+    monkeypatch.setitem(mpp_bridge._PIN, "lib/extra.jar", hashlib.sha256(FAKE_JAR).hexdigest())
     cap = mpp_bridge.capability()
     assert cap.available is available
     if not available:
@@ -1649,7 +1675,7 @@ def test_nonsense_in_every_setting_is_a_sentence_never_an_exception(
 def test_a_version_banner_on_stdout_is_read_and_nothing_reaches_the_console(
     machine: Machine, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    machine.ready(
+    _java, home = machine.ready(
         monkeypatch,
         banner="",
         banner_stdout=banner("21.0.4"),
@@ -1659,7 +1685,15 @@ def test_a_version_banner_on_stdout_is_read_and_nothing_reaches_the_console(
     )
     assert mpp_bridge.capability().available
     assert mpp_bridge.convert(MPP, NAME) == XML
-    assert capfd.readouterr() == ("", "")  # LODESTAR's console stays silent whatever a JVM says
+    # PIN MOVED BY NAME (lane CONV, R-139 D4 (b)): the console carries ONE line of LODESTAR's own
+    # per conversion — the converter's folder and its class's hash — and still NOTHING a JVM
+    # says. Was: ``assert capfd.readouterr() == ("", "")``.
+    own = hashlib.sha256(FAKE_CLASS).hexdigest()[:16]
+    assert capfd.readouterr() == (
+        f"Read with the .mpp converter at {home} (MpxjToMspdi.class sha256 {own}…), the "
+        "converter this LODESTAR was built with.\n",
+        "",
+    )  # LODESTAR's console says which converter ran — and nothing whatever a JVM says
 
 
 @fake_jvm
@@ -4304,6 +4338,8 @@ def test_the_module_is_python_3_10_and_imports_only_these_standard_modules() -> 
         "contextlib",
         "dataclasses",
         "errno",  # the stage-A re-check (AV-02): "no ACL" told from "cannot read the ACL"
+        # PIN MOVED BY NAME (lane CONV, R-139 D1 / P14): the converter's files are hashed
+        "hashlib",
         "grp",  # POSIX only, imported where it is used: is a group the owner's own?
         "os",
         "pathlib",
@@ -4315,6 +4351,8 @@ def test_the_module_is_python_3_10_and_imports_only_these_standard_modules() -> 
         "stat",  # the owner and mode bits of what would be run
         "struct",  # the stage-A re-check (AV-02): a POSIX ACL's entries, as the kernel keeps them
         "subprocess",
+        # PIN MOVED BY NAME (lane CONV, R-139 D4 (b)): the console line naming the converter
+        "sys",
         "tempfile",
         "threading",  # the table of live conversions stop() ends
         "time",
@@ -4388,6 +4426,7 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
                 """
                 import json, os, sys
                 from schedule_forensics.lodestar import mpp_bridge
+                mpp_bridge._PIN = json.loads(os.environ["FAKE_PIN"])  # lane CONV: the fake's
                 os.chdir("/")  # nothing below may depend on where the program was started
                 cap = mpp_bridge.capability()
                 out = {"java": cap.java, "mpxj": str(cap.mpxj), "reason": cap.reason}
@@ -4404,11 +4443,12 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
             ),
         )
 
-    def run() -> dict[str, Any]:
+    def run(conversions: int) -> dict[str, Any]:
         env = {
             "PATH": str(machine.root / "empty path"),
             "TMPDIR": str(machine.systmp),
             "HOME": str(machine.root / "home"),
+            "FAKE_PIN": json.dumps(FAKE_PIN),  # lane CONV: the archive pins Machine.mpxj's fake
         }
         done = _REAL_RUN(
             [python, "-I", "-S", "LODESTAR.pyz", MPP.hex()],
@@ -4420,10 +4460,23 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
             check=False,
         )
         assert (done.returncode, done.stderr) == (0, b""), done.stderr.decode()
-        result: dict[str, Any] = json.loads(done.stdout)
+        # lane CONV (R-139 D4 (b)): a conversion prints ONE console line naming its converter
+        # before the child's own report, which is the last line.
+        # PIN TIGHTENED BY NAME (R-143 N2, CONV-V1): EXACTLY one such line per conversion the
+        # child runs, naming the folder it reports and the fake class's hash — never "any number
+        # of lines that start so". Was: ``assert all(line.startswith("Read with the .mpp
+        # converter at ") for line in said)``.
+        *said, report = done.stdout.decode().splitlines()
+        result: dict[str, Any] = json.loads(report)
+        own = hashlib.sha256(FAKE_CLASS).hexdigest()[:16]
+        line = (
+            f"Read with the .mpp converter at {result['mpxj']} (MpxjToMspdi.class sha256 "
+            f"{own}…), the converter this LODESTAR was built with."
+        )
+        assert said == [line] * conversions, said
         return result
 
-    nothing = run()
+    nothing = run(0)
     assert nothing["file"] == str(
         folder / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
     )
@@ -4434,7 +4487,7 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
     neighbour = machine.java(machine.root / "Desk Top" / "tools" / "jre" / "bin" / "java")
     machine.mpxj(machine.root / "tools" / "mpxj")  # and two folders up
     machine.java(machine.root / "tools" / "jre" / "bin" / "java")
-    stranger = run()  # NOT a checkout of this repository: whoever put them there, nothing runs
+    stranger = run(0)  # NOT a checkout of this repository: whoever put them there, nothing runs
     assert (stranger["mpxj"], stranger["java"]) == ("None", None)
     assert stranger["reason"].startswith("The .mpp converter was not found: there is no mpxj")
     assert calls(neighbour) == [] and calls(machine.root / "tools" / "jre" / "bin" / "java") == []
@@ -4442,17 +4495,17 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
     builder = machine.root / "Desk Top" / "tools" / "lodestar" / "build_lodestar.py"
     builder.parent.mkdir(parents=True)
     builder.write_text("# the archive's builder\n", encoding="utf-8")
-    found = run()  # a checkout: <repo>/lodestar/LODESTAR.pyz, so <repo>/tools/mpxj and tools/jre
+    found = run(1)  # a checkout: <repo>/lodestar/LODESTAR.pyz, so <repo>/tools/mpxj and tools/jre
     assert (found["mpxj"], found["java"]) == (str(above), str(neighbour))
     assert bytes.fromhex(found["converted"]) == XML
 
     own = machine.java(folder / "jre" / "jdk-21.0.4+7-jre" / "bin" / "java")
-    found = run()  # a portable jre beside the ARCHIVE comes before the converter's neighbour
+    found = run(1)  # a portable jre beside the ARCHIVE comes before the converter's neighbour
     assert (found["mpxj"], found["java"]) == (str(above), str(own))
     assert bytes.fromhex(found["converted"]) == XML
 
     beside = machine.mpxj(folder / "mpxj")
-    found = run()  # a folder copied out: the mpxj beside the archive wins over the one above
+    found = run(1)  # a folder copied out: the mpxj beside the archive wins over the one above
     assert (found["mpxj"], found["java"]) == (str(beside), str(own))
     assert bytes.fromhex(found["converted"]) == XML
     assert machine.left() == []
@@ -4491,6 +4544,7 @@ def test_started_by_a_relative_name_from_a_folder_already_gone_lodestar_says_so(
                 """
                 import json, os, sys
                 from schedule_forensics.lodestar import mpp_bridge
+                mpp_bridge._PIN = json.loads(os.environ["FAKE_PIN"])  # lane CONV: the fake's
                 out = {"file": mpp_bridge.__file__}
                 try:
                     out["working_folder"] = os.getcwd()
@@ -4516,6 +4570,7 @@ def test_started_by_a_relative_name_from_a_folder_already_gone_lodestar_says_so(
             "PATH": str(machine.root / "empty path"),
             "TMPDIR": str(machine.systmp),
             "HOME": str(machine.root / "home"),
+            "FAKE_PIN": json.dumps(FAKE_PIN),  # lane CONV: the archive pins Machine.mpxj's fake
             "LODESTAR_JAVA": str(no_java),  # a pin: no Java of the real machine is looked for
         }
         done = _REAL_RUN(
@@ -4740,6 +4795,7 @@ def test_a_real_java_named_by_a_full_path_converts_when_the_working_folder_is_go
     java = os.path.realpath(_REAL_JAVA)
     monkeypatch.setenv("LODESTAR_JAVA", java)
     monkeypatch.setenv("LODESTAR_MPXJ", str(VENDORED))
+    monkeypatch.setattr(mpp_bridge, "_PIN", _SHIPPED_PIN)  # lane CONV: the REAL converter here
     with _working_folder_gone(machine):
         assert mpp_bridge.capability() == Capability(True, java, VENDORED, "")
         converted = mpp_bridge.convert(PROJECT5.read_bytes(), "Project5.mpp")
