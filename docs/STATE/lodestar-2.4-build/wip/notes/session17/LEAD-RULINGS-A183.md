@@ -149,3 +149,22 @@
 - LANE CONV LOOPS CLOSED. README / ADR sentences (DESIGN-v2 §6, R-139's limits, README :486 SF_MPXJ_HOME) go to stage F with the
   other named limits. CARRY-IN next: onto #738's head 2df26c0, archive + wheel + installers rebuilt, an independent carry-in
   review and a built-archive probe before the commit.
+
+## R-148 (20:33Z) — the Codex review of #759 (started 20:01:45Z, seconds before the merge): COMPLETED 20:06:26Z on a8311e8 with NO findings
+- Read by the lead: its summary comment "Code Review ✅ Completed" on a8311e8; 0 review comments; 0 reviews. Nothing to fix on main.
+- LESSON (stage F): marking a PR ready starts the Codex bot; the lead merged before it finished. Wait for it (≈5 min) next time.
+
+## R-149 (21:41Z) — #738's browser job RED on 019c7e4: 32 deck print tests — the MERGE of main (the hotfix's rule B) meets #738's deck strips. A JOIN fix
+- CI (job 150288189294, CfT 160): 32 failed / 1520 passed, all at tests/web/test_onepager_deck_browser.py:580 —
+  `paper["inks"] == paper["banners"]`: the deck sheet's strips print white on the theme's colour (80,43,133 / 0,122,51) while
+  the page's banners now print black on white. MEASURED by the lead on Chromium 158 here: the same tests 9 FAILED on the merged
+  tree (019c7e4) and 9 PASSED on the pre-merge tree (daee665 + CONV): the merge, not the browser, not CONV.
+- MECHANISM (read): main's rule B (ADR-0568) `body>.cui-banner{…color:#000!important;background:#fff!important}` in print; the
+  deck strips are `.cui-banner.cui.op-print-mark` INSIDE each sheet (not body's children) with print-color-adjust:exact —
+  legible today (the ground prints), but no longer in the page banner's ink. The deck test file exists only on #738, so main's
+  green browser job never ran it, and the trial merge (HOT-CLOSE, R-104) printed the deck but did not run this file.
+- RULED (a): on paper the deck's strips carry the SAME marking ink as the page's banners — black on white, every theme, with or
+  without Background graphics — from ONE source (no second copy of the colours). Not (b) (re-pin the test to the theme ink): that
+  moves a LAW 1 print guard to fit the code. Screen unchanged. The test's assertion stays as it is.
+- LESSON (stage F): a trial merge runs BOTH sides' print / browser test files, not only the merging side's; "printed and looked
+  pixel-equal" is a claim about the pages looked at.
