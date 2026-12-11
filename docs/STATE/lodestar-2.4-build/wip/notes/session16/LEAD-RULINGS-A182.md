@@ -612,3 +612,16 @@
 - JAVA 11 on their JAVA_HOME: the September converter's class file needs a newer Java (mpp_bridge's own constant says which —
   read it); the next TEST bundle must ship its mpxj folder AND be checked against their Java: ask `java -version` and where
   `java` resolves before handing it over, or the next run will refuse to convert (by name, if the bridge is right).
+
+## R-136 (15:34Z) — THE POLARIS PRINT HOTFIX: BOTH VERIFY LOOPS CLOSED (HOT-RV2 PASS). Owed: close-out, the PR, the merge — the next lead
+- HOT-FIX2 handled all nine HOT-V2 findings under R-128 (Selection only cleared on beforeprint; the wiring guard reads every if:
+  and shell: and forbids if: on the job, its steps and check; the scroll witness reads in the same evaluate and scrolls small;
+  the texts). HOT-RV2 (Opus): PASS, one TEXT left (X-rv2-1: the wiring guard's docstring says "check can never report success
+  over a red sheet" — to be made true at close-out). Notes: HOT-*.md / -RETURN.md in session16/verify/.
+- The tree is UNCOMMITTED in wt/HOT and saved as `session16/wip/HOT-{staged,unstaged,untracked}.patch` (refreshed at 15:34Z).
+  To re-make it: `git worktree add --detach <dir> a6e81648 && git -C <dir> apply HOT-unstaged.patch && git -C <dir> apply HOT-untracked.patch`.
+- NEXT LEAD, in order: X-rv2-1; the gate on the tree (the two print modules in the background); version 1.0.319, the wheel and
+  the nine installers; ADR-0568 and the dated amendments to ADR-0565 / 0566 (every disclosed limit in its measured words; the
+  second verifier ran on Opus because Fable was spent; CI simulation vs the real dialog; Chromium 158 only); HANDOFF /
+  SESSION-LOG / LESSONS-LEARNED; the trial merge into #738's head printed (R-104); a draft PR from `claude/gallant-carson-8qzjsc`;
+  CI green; an independent review; the lead merges (ADR-0564); then #738 merges main.

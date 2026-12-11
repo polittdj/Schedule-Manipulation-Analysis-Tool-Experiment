@@ -22,3 +22,8 @@ Import proof: .../wt/HOT/src/schedule_forensics/__init__.py.
  T: S1-help-sel-None-key 4188 chars selected, Ctrl+P -> "selectionOnly not available", n 26 ut - ub - · S1-help-sel-Default-key n 37 - - · S1-input-sel-None-key (gridFind, 14 chars) not available, n 12 - - ·
  D-help-Letter-None-100 n 26 - - · D-help-Letter-None-175 (window.print) n 26 - - · D-help-Letter-None-175-key (Ctrl+P) n 26 - - · PG-an-None-s250-win n 12 - -, after sy 250 · PG-an-None-s1380-win n 12 - -, after sy 1380.
  Instrument note: the headed Chromium tried www.google.com 20 times (proxy refused): the browser's own traffic, as V2 recorded.
+(e) GATE on T (gate-summary.txt, 15:05Z-15:34Z, one file per run, 45 files): all green except the two EXPECTED: test_r10_performance_contract ::...[jarvis] (environment-only, _COMMON) and
+ test_installers ::test_embedded_wheel_is_in_lockstep_with_the_source_tree (close-out wheel rebuild, R-116). Key lines: wiring 10 · cui 89 · guard 122 (=211 = the floor) · precommit census 179 · ui_scale 2 · chrome_controls 8 ·
+ census 59 · airgap 5 · sec_hardening 9 · print_noprint 1 · lodestar_frame 49 · lodestar_pyz 36 · standing_rules 7. Statics: ruff clean · format 1487 · mypy Success 190 · bandit exit 0 · node printguard/chartframe OK · yaml ok.
+END 15:35Z: T unchanged (git diff HEAD md5 9936e6dc, same status). Servers/browsers stopped; mutant copies removed (base/ kept as scratch).
+UNVERIFIED (unchanged from FIX2/V2): Selection only with scripting OFF; Firefox/Safari print-selection; Chromium other than 1243; physical printer; a live GitHub run of the wiring mutants / N-ci1.

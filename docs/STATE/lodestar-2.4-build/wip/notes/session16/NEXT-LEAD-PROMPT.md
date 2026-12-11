@@ -25,7 +25,7 @@ from its last entry up. Everything is testimony; the tree and the API are the tr
   `session16/wip/HOT-*.patch`; the PR goes from `claude/gallant-carson-8qzjsc`): base.css (H Z B T U R G F), chartframe.js (exit
   fullscreen), printguard.js (scroll to top, R-125; clear the selection, R-128), the two print modules, the wiring guard, the
   `print-marking` CI job in `check`'s needs, session-close §8. HOT-V2 (Opus — Fable died) found S1 + six guard survivors ->
-  R-128 -> HOT-FIX2 was RUNNING, then HOT-RV2. OWED AFTER: close-out on the hotfix branch — version 1.0.319, the wheel + nine
+  R-128 -> HOT-FIX2 -> HOT-RV2 PASS: BOTH LOOPS CLOSED (R-136; one TEXT left, X-rv2-1). OWED NOW: close-out on the hotfix branch — version 1.0.319, the wheel + nine
   installers, ADR-0568 (+ dated amendments to ADR-0565 / 0566; Q7's disclosed list in its corrected words; rule Z's cost; CI
   simulation vs the headed dialog; Chromium 158 only; the second verifier ran on Opus), HANDOFF / SESSION-LOG /
   LESSONS-LEARNED (lessons: list GOOD inputs not bad ones — R-114; a test of PATH contents is a test of the machine — R-120;
