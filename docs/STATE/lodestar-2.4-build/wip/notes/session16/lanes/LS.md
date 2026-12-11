@@ -80,3 +80,15 @@ common brief; additionally run EVERY file under `tests/lodestar/` whose name hol
   that reaches the change, before and after. You OWN for it what the lane already gives you (the restore path in
   `reports/session_payload.py`, `web/lodestar_actions.py`, `web/onepager_actions.py`), the lane's new test modules, and an
   existing test file only to move a pin BY NAME. If the rule cannot be built at ONE site, STOP with the map.
+- R-108's Nd, for the FIXER after the SECOND verifier: MEASURE what `POST /marking` does with a word that is neither `cui` nor
+  `unclassified` (lane X's second verifier saw it TOGGLE the marking). If it can lower a CUI session, it is a LAW 1 PRODUCT
+  finding: red first, then the smallest fix (an unknown word changes nothing and is refused by name). If it can only raise, say
+  so with the printed line. Do NOT touch the marking toast's words (X2 is the carry-in JOIN step's, R-108).
+
+## AMENDED BY R-110 (LEAD-RULINGS-A182.md; it WINS) — for the FIXER after the SECOND verifier: the WHOLE list, in this order
+1. LS-V2-F1 + R-103 (absent marking = CUI, applied and said, every door). 2. R-105 item 8 (a restore never lowers the marking).
+3. R-108 Nd (measure `POST /marking` with an unknown word; fail closed if it can lower). 4. T1-T8 of LS-V2.json, each killed BY
+NAME (a padded / re-cased "unclassified" is unreadable -> CUI). 5. G1 (unknown Sec-Fetch-Site -> refused). 6. E1 (fixed words,
+if its site is in a file you own; else say where it is). 7. X1 (correct the WORDS, not the rule) and X2 (the docstring).
+NOT this lane: D1, D2, H1, N3 (lane R), H2, P1 (backlog), X2 of lane X (the marking toast's words — the carry-in JOIN step).
+If items 1 and 2 meet at one site, build them there together and say so; if 2 cannot be built at ONE site, STOP with the map.

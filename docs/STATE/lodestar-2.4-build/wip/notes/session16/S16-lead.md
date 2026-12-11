@@ -50,3 +50,14 @@ the tree and the API are the truth.
 - 00:29Z: LS-V2 has measured R-103 (no released or current writer omits the marking key: the premise stands) and read CPython's
   webbrowser / os.startfile for 3.10 and 3.13 (the win32 simulation is faithful at the Python level). LX-V2 and the hotfix
   designer are writing; SPL-FIX1 (the successor) is running. CI #2232 on 0f800349 still in progress.
+
+## 00:55Z-01:25Z — rulings R-108 (lane X), R-109 (C'), R-110 (lane S); LANE X IS DONE (both loops closed)
+- LX-V2 (Fable): 0 PRODUCT; T-W1 (38 of 41 POLARIS workbook routes untested), J1 / X2 to the carry-in JOIN (R-108: S and X are
+  carried in TOGETHER). FIX2 (Opus) fixed T-W1, T-X1, X3 in tests; RV2 (Opus) PASS. Lane X waits for lane S.
+- SPL-FIX1 (successor) finished R-99 and stopped on R-102 (b)'s survivor (an unread work week hides a stop strictly between)
+  -> R-109: the withhold reaches every date of a pause; MF15 pinned. Its successor is running (wf_aaaabf01-7b6 resumed).
+- LS-V2 (Fable): items 1-7 and fixer 1 HOLD; LS-V2-F1 (R-103 confirmed: absent marking keeps Unclassified), six LAW 1 survivors,
+  X1 / X2 TEXT -> R-110 (X1: correct the words, not the rule; G1 fail closed; E1 fixed words; D1 / D2 / H1 / N3 to lane R;
+  H2 / P1 backlog). FIX2 running (wf_debc2bb7-74c resumed).
+- 01:22Z check-in: all chains alive; CI #2232 on 0f800349: every job green but test (3.11) / (3.13), running. Notes not pushed
+  until it finishes (a push cancels it).

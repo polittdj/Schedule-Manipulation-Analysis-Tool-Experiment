@@ -111,3 +111,82 @@
 - ADR-0564's routing: a lead whose session is "parity, engine, testimony or CUI" work should be the strongest model. NAMED, for
   the ADR at close-out: from 00:28Z the lead's rulings and carry-in reads of this LAW 1 / NUMBERS round are Opus's, by the
   operator's choice on budget grounds (86 % of Fable's week used); the Fable second verifiers stand beside them.
+
+## R-108 (00:55Z) — lane X's second verifier (Fable): 0 PRODUCT; its two questions ruled; lanes S and X are carried in TOGETHER
+- Read by the lead: LX-V2-RETURN.md and every finding of LX-V2.json. Held, measured by the verifier: the defect is gone through
+  the archive under 3.10 (22 UNCLASSIFIED workbooks carry the sentence on every sheet, 22 CUI byte-identical); 862 of 862
+  LibreOffice-printed pages marked top and bottom; openpyxl finds no first / even header variant; the five corrected sentences
+  true; R-97's order MEASURED (on E-14-F1 / F2's ground the workbook said ADR-0113 before, "Unclassified" now).
+- TO LANE X's FIXER 2 NOW (tests and test comments only; Opus): T-W1 (TEETH, LAW 1 — 38 of POLARIS's 41 workbook routes held by
+  no test: the lane's module must reach EVERY route that passes through `_export_response`, enumerated from the app's own route
+  table, not a hand list, in BOTH markings, red BY NAME on the verifier's W1a and W1b); T-X1 (the corrected tour sentence and
+  the README sentences pinned so that reverting them goes red); X3 (the two false test comments in
+  `tests/lodestar/test_lodestar_frame_browser.py`). NOT X2 and NOT J1 (below).
+- J1 and X2 are a JOIN, not a lane: J1 (no test holds R-97's order) can only be red-then-green across the two trees, and X2 (the
+  marking toast names only "the page bars and every PowerPoint") sits in lane S's file and would be FALSE in lane S's tree
+  alone. RULED: lanes S and X are carried in TOGETHER, in one carry-in, never X alone (R-97 tightened). At that carry-in a
+  JOIN step in a merge worktree holding both lanes (Opus fixer, the lead reads the diff): (1) J1's join test — a CUI list left
+  by a failed restore is never exported under an "Unclassified" workbook header — seen RED on lane X's tree alone, GREEN on the
+  join; (2) X2's toast made complete and true ("the page bars, every PowerPoint, PDF and Excel export now carry it" — the
+  operator's words to change at close-out), with the pin that holds it.
+- Na (POLARIS's One-Pager record sheet says `marking | cui` in an UNCLASSIFIED session, under a header that now says
+  "Unclassified"): R-66's known over-marking, safe direction, NOT in this lane; recorded for stage F's ADR and the POLARIS list.
+  Nd (`POST /marking` with an unknown word TOGGLES): lane S's second verifier is already running, so it goes to lane S's
+  FIXER 2 to MEASURE first: a marking request with any word but the two must change nothing and say so (fail closed).
+
+## R-109 (01:07Z) — C': the R-99 fixer's STOP (R-102 (b) found a survivor): an unread calendar that could ADD working time on ANY date of a pause WITHHOLDS
+- Read by the lead: SPL-FIX1-RETURN.md and SPL-FIX1.md's hunt, census and mutant campaign. FOUND (probe_hidden.py, hand-built):
+  a pause Fri 17:00 -> Mon 08:00 over a Saturday the calendar WORKS — as a DATED exception the reader splits it (right); as an
+  ALTERNATE WORK WEEK (or a recurring WORKING exception) it returns `()` with nothing withheld: a HIDDEN STOP, the bar shaded
+  across a working day the file records no work on. R-102 (b) named exactly this as a PRODUCT finding (LAW 2). The fixer
+  stopped rightly: R-99 (ii) said "dates strictly between stay as they are", and widening the withhold was not its call.
+- RULED: R-99 (iii)'s principle ("never a guess: where the reader cannot establish the working hours, the task's segments are
+  WITHHELD") reaches every date the pause covers, not only its two boundary dates. A pause any of whose dates — boundary or
+  strictly between — is covered by a calendar shape the reader does not read AND that can ADD working time (an alternate work
+  week, a recurring working exception, a working exception past the reader's cap) WITHHOLDS the task's segments by the existing
+  reason SEGMENTS_HOURS_UNREAD (its words widened to say "a date of the pause", if they now say "a boundary date"). An unread
+  shape that can only REMOVE time (a non-working recurrence) still does NOT withhold (R-102 stands). Reading work weeks instead
+  is NOT built (larger, a new interpretation; the withhold fails closed: such a bar is drawn UNSHADED and the page names it).
+  The fixer's costing: 0 pauses move on all 68 committed files — so no table entry and no committed bar changes; the census
+  must still say so after the change (HOURS_UNREAD 0 on the tracked population).
+- RED FIRST: probe_hidden's case (and the recurring working Saturday strictly between, and a working exception past the cap
+  strictly between) as tests — red on the tree, green after. Mutants in copies, each red BY NAME: the strictly-between check
+  removed; the check applied to non-working recurrences too (an over-withhold: must go red on the existing
+  `…can_only_add_a_stop_never_hide_one` / recurring-holiday cases); the check limited to the first strictly-between date.
+- MF15 (the fixer's surviving mutant "no calendar XML taken as known"): NOT dismissed. It turns R-99 (iii)'s designed
+  fail-closed answer (withhold) into a guess, on a reachable input (a task whose calendar is the default with no XML). Pin the
+  withhold with a test, red BY NAME on MF15 — pinning the designed conservative answer is not pinning a defect.
+
+## R-110 (01:16Z) — lane S's second verifier (Fable): items 1-7 and fixer 1 HOLD; one PRODUCT (R-103), six LAW 1 survivors; the two questions ruled
+- Read by the lead: LS-V2-RETURN.md and every finding of LS-V2.json. HELD, measured: each original defect red on the old
+  archive and gone on one rebuilt in a copy (3.10 and 3.13); 79 of 79 new foreign vectors refused in Chromium; a rebinding
+  Host answered 400; 127.0.0.1 only under 13 flag sets; the win32 opener matches CPython's own source (simulated).
+- TO LANE S's FIXER 2 (Opus), beside what the lane brief already gives it (R-103, R-105 item 8, R-108 Nd):
+  * LS-V2-F1 (PRODUCT, LAW 1): a record with NO marking key restores CUI into an Unclassified session silently — R-103 stands
+    (no writer of 48 archives ever omitted the key): absent = CUI, applied and SAID, on every door. Red first.
+  * T1-T6 (survivors on LAW 1 guards — M1, M2: the rule's Windows branch for py / powershell, run by simulation; M3: a padded
+    "unclassified " lowers; M5, M6: an absent marking defaults to unclassified on the workbook door and the record-less deck
+    door; M14: a relative opener folder of any name) and T7, T8 (M11, M15): a test that kills each BY NAME (re-create from
+    scratch/LS-V2/). A padded or differently-cased "unclassified" is NOT the word: it is a marking the reader cannot read ->
+    CUI (R-98's rule; the safe direction) — and the test says so.
+  * X1 RULED "CORRECT THE WORDS", not the rule. The rule built is the bridge's own (R-93: one body, no second copy): never a
+    relative or empty PATH entry. A FULL-path entry the user put on PATH is the user's choice even when it names the working
+    folder (a symlink to it, /proc/self/cwd): it grants nothing a planted file in any other PATH folder would not, and changing
+    it would split the bridge's rule from the product importer's (ADR-0561's twin rule names folders "by an absolute path").
+    Every sentence that says "never the working folder" is corrected to what is true ("never a relative or empty PATH entry,
+    so the working folder is never searched unless the PATH names it by its full path"); the README's limits say it (stage F).
+  * X2: `_program_on_path`'s docstring made true (macOS osascript on 3.10 and Windows' URL handler are not found by it — say so).
+  * G1 (the GET gate fails OPEN on an unknown Sec-Fetch-Site value): THIS ROUND — fail closed: any value but the ones the gate
+    knows is refused like a foreign one (no browser sends another today, so nothing a user does moves). Red first, a mutant.
+  * E1 (a format refusal echoes the record's value whole, up to 100,000 characters, into the banner / toast): THIS ROUND if the
+    site is in a file lane S owns — the refusal uses fixed words, like the lane's own refusals; otherwise lane R's list.
+- TO LANE R (not started; after C' is carried in) — the record's and the reader's robustness, pre-existing, LAW 1 holds:
+  D1 (one record, two answers on 3.10 and 3.13 by nesting depth: R-94's one-input-one-answer rule) and D2 (RecursionError
+  escapes `read_pptx`, HTTP 500 with the session untouched); H1 (a record's row number builds one row per number: 10**400
+  never returns, the one lock held — a refusal by name of a row number outside the list); N3 (a record window ending
+  9999-12-31: HTTP 500 at the page's render, after a correct restore; the page's own control too).
+- BACKLOG (costed in stage E's backlog, named in the ADR if not done): H2 (the render is quadratic in a register cell's length:
+  32,767 characters 71 s) and P1 (a POST with neither fetch metadata nor Origin switches the marking: what the verifier says
+  IE 11 and Firefox before 70 send from another site — UNVERIFIED by the lead; neither is a supported browser; the ADR names it).
+- W1 ACCEPTED as the rule's consequence (R-98 N1): BROWSER is no longer read (a bare-name start); a client that sends Upgrade
+  is answered 403. README sentences owed at stage F.
