@@ -1,0 +1,269 @@
+diff --git a/tests/lodestar/test_lodestar_frame_browser.py b/tests/lodestar/test_lodestar_frame_browser.py
+index 0fbfb73e..ee066a5f 100644
+--- a/tests/lodestar/test_lodestar_frame_browser.py
++++ b/tests/lodestar/test_lodestar_frame_browser.py
+@@ -524,8 +524,11 @@ def test_mutation_the_old_export_title_goes_red() -> None:
+ 
+ 
+ #: A sentence that ties the marking to "every / all export(s)" — the over-claim ADR-0540 ruling
+-#: (a) forbids: the Excel exports keep the shared writer's FIXED CUI header whatever the switch
+-#: says, so only the pages and the PowerPoint follow it.
++#: (a) forbade while the Excel exports kept the shared writer's FIXED CUI header. Since lane X
++#: (the operator's answer of 2026-12-10, R-77 (2), R-92) the workbooks' printed header and footer
++#: follow the switch too, so that reason is gone; the rule stays so that LODESTAR's copy names
++#: what the switch reaches (the pages, every PowerPoint and PDF, the Excel files' printed header
++#: and footer) instead of a blanket "every export" that would also cover the next export, unchecked.
+ _OVERCLAIM = re.compile(r"\b(?:every|all(?: the)?|each)\s+exports?\b|\bexport marking\b", re.I)
+ 
+ 
+@@ -579,9 +582,11 @@ def _lodestar_copy() -> dict[str, str]:
+ 
+ 
+ def test_no_lodestar_copy_says_the_marking_reaches_every_export() -> None:
+-    """ADR-0540 ruling (a): the switch marks the pages and every PowerPoint; the Excel exports
+-    keep their fixed CUI header. No LODESTAR-authored sentence may say otherwise (the tour's
+-    step 7 once did: "Pages and every export carry the CUI marking until you switch it")."""
++    """ADR-0540 ruling (a), as the operator's answer of 2026-12-10 amended it (R-77 (2), lane X):
++    the switch marks the pages, every PowerPoint and PDF, and the Excel files' printed header and
++    footer, and LODESTAR's copy names those — no LODESTAR-authored sentence claims the switch
++    reaches "every export" (the tour's step 7 once did: "Pages and every export carry the CUI
++    marking until you switch it")."""
+     corpus = _lodestar_copy()
+     assert corpus["toast unclassified"], "the marking toast was not captured"
+     assert "PowerPoint" in corpus["studio_config"]  # the tour's marking step is in the corpus
+diff --git a/tests/reports/test_workbook_marking.py b/tests/reports/test_workbook_marking.py
+index f72487bb..ebd1a2e7 100644
+--- a/tests/reports/test_workbook_marking.py
++++ b/tests/reports/test_workbook_marking.py
+@@ -12,6 +12,10 @@ in the session's UNCLASSIFIED sentence — the one the slide's strips carry in t
+ Every oracle here is typed by hand: the two sentences, Excel's header codes (``&C`` centres;
+ a literal ampersand is written ``&&``), and the sha256 of a workbook the untouched checkout
+ (2c32671f) wrote for :data:`_TS` — produced by the code BEFORE this change, not by it.
++
++The last two tests pin the shipped sentences this change made true (the tour's marking step, the
++two READMEs: lane X's fixer 1, R-97 X1): reverting any of them to "the Excel exports always keep
++the CUI marking" went unnoticed by every test until lane X's second verifier (T-X1, R-108).
+ """
+ 
+ from __future__ import annotations
+@@ -25,6 +29,7 @@ import threading
+ import xml.etree.ElementTree as ET
+ import zipfile
+ from collections.abc import Iterator
++from pathlib import Path
+ from urllib.parse import urlencode
+ 
+ import pytest
+@@ -37,6 +42,7 @@ from schedule_forensics.reports.xlsx import render_xlsx
+ from schedule_forensics.web import htmlkit
+ from schedule_forensics.web import onepager_actions as act
+ from schedule_forensics.web.app import create_app
++from schedule_forensics.web.lodestar_studio import studio_config
+ from schedule_forensics.web.state import SessionState
+ 
+ #: ADR-0113's words — what every workbook says today, and what a CUI session's still says.
+@@ -268,3 +274,69 @@ def test_polaris_cui_workbook_is_the_unmarked_writers_bytes() -> None:
+ 
+     got = _polaris(False).get("/export/xlsx/onepager-template")
+     assert got.content == render_xlsx(onepager_template())
++
++
++# --- the shipped sentences about the workbook's marking (R-97 X1; lane X's verifier 2, T-X1) ---
++
++ROOT = Path(__file__).resolve().parents[2]
++#: What is TRUE since this lane, typed here (measured by lane X's verifiers: the page, every
++#: PowerPoint and PDF and every Excel download follow the switch; POLARIS²'s Word exports say CUI
++#: in both markings). Each sentence is compared after its markdown bold and line breaks are
++#: flattened, so re-wrapping a paragraph moves no pin; changing its WORDS does.
++_TRUE = {
++    "the tour": (
++        "The pages, every PowerPoint and PDF, and the Excel files' printed header and footer "
++        "carry the CUI marking until you switch it.",
++    ),
++    "lodestar/README.md": (
++        "The pages, every PowerPoint and PDF, and the Excel downloads' printed header and footer "
++        "carry the CUI marking by default — switch it with the button at the top when your list "
++        "is not CUI, and all of them follow.",
++    ),
++    "README.md": (
++        "The Word exports carry a CONTROLLED UNCLASSIFIED INFORMATION (CUI) header and footer in "
++        "every session.",
++        "The Excel exports' printed header and footer follow the session's marking: CONTROLLED "
++        "UNCLASSIFIED INFORMATION (CUI) in the default CLASSIFIED session, the page's own "
++        "Unclassified line once the session is marked UNCLASSIFIED in AI Settings.",
++    ),
++}
++#: The claim this lane made false: an Excel export that ALWAYS keeps CUI, or a FIXED CUI header.
++_FALSE = re.compile(r"\bExcel\b[^.;]*\b(?:always keeps?|fixed CUI)\b", re.I)
++
++
++def _flat(text: str) -> str:
++    return " ".join(text.replace("**", "").split())
++
++
++def _shipped_copy() -> dict[str, str]:
++    """The tour's marking step as LODESTAR serves it (``studio_config``) and the two READMEs."""
++    steps = [t["body"] for t in studio_config()["tour"] if t["target"] == "marking"]
++    assert len(steps) == 1, steps
++    return {
++        "the tour": steps[0],
++        "lodestar/README.md": (ROOT / "lodestar" / "README.md").read_text(encoding="utf-8"),
++        "README.md": (ROOT / "README.md").read_text(encoding="utf-8"),
++    }
++
++
++def test_the_shipped_sentences_say_the_workbook_follows_the_marking() -> None:
++    """The corrected tour and README sentences are there, word for word, and no sentence of them
++    says the Excel exports always keep the CUI marking — reverting either goes red."""
++    copy = {where: _flat(text) for where, text in _shipped_copy().items()}
++    missing = [(w, t) for w, ts in _TRUE.items() for t in ts if _flat(t) not in copy[w]]
++    assert missing == [], missing
++    false = [(w, m.group(0)) for w, text in copy.items() for m in _FALSE.finditer(text)]
++    assert false == [], false
++
++
++def test_mutation_the_old_sentences_are_named() -> None:
++    """MUTATION: the sentences as they stood before this lane — each caught by ``_FALSE``."""
++    old = (
++        "The pages and every PowerPoint carry the CUI marking until you switch it; the Excel "
++        "exports always keep it.",
++        "The Excel downloads always keep the CUI marking.",
++        "the Excel exports keep the shared writer's fixed CUI print header",
++    )
++    assert [bool(_FALSE.search(o)) for o in old] == [True, True, True]
++    assert not _FALSE.search(_flat(" ".join(t for ts in _TRUE.values() for t in ts)))
+diff --git a/tests/web/test_workbook_marking_per_request.py b/tests/web/test_workbook_marking_per_request.py
+index 3161f368..c09de72e 100644
+--- a/tests/web/test_workbook_marking_per_request.py
++++ b/tests/web/test_workbook_marking_per_request.py
+@@ -19,6 +19,14 @@ On each step the page's own strip and the workbook's header must agree. Every or
+ hand (the two sentences, Excel's ``&C`` centring code); nothing here is a value the code under
+ test printed. The settings file goes to the per-test ``SF_SETTINGS_DIR`` the autouse fixture in
+ ``tests/conftest.py`` sets — never the operator's real settings.
++
++The two tests above fetch only the One-Pager's workbooks. Lane X's second verifier (T-W1, R-108)
++showed that left 38 of the 41 workbook routes through ``_export_response`` held by no test: a
++``_export_response`` that printed "Unclassified" in a CUI session on every route but the
++One-Pager's three (W1b), or kept the original defect there (W1a), passed every test. So the last
++test here reaches EVERY route of the app's own route table whose endpoint calls
++``_export_response`` — enumerated from ``app.routes``, never a hand list, and cross-checked
++against the table's ``/export/`` paths — in both markings, flipped by ``POST /settings``.
+ """
+ 
+ from __future__ import annotations
+@@ -29,8 +37,11 @@ import xml.etree.ElementTree as ET
+ import zipfile
+ from pathlib import Path
+ 
++from fastapi import FastAPI
+ from fastapi.testclient import TestClient
+ 
++from schedule_forensics.engine.metrics.ribbon import ribbon_offender_map
++from schedule_forensics.engine.resources import compute_resource_loading
+ from schedule_forensics.reports.tableset import Table, TableSet
+ from schedule_forensics.reports.xlsx import render_xlsx
+ from schedule_forensics.web.app import create_app
+@@ -127,3 +138,103 @@ def test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch(
+     _step(client, unclassified=False)
+     _mark(client, "UNCLASSIFIED")
+     _step(client, unclassified=True)
++
++
++#: The golden pair (two versions of one schedule): every analysis, trend, compare and what-if
++#: route has something to export once both are loaded.
++_GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "project2_5"
++#: How many workbook routes pass through ``_export_response`` at this head (lane X's builder and
++#: both verifiers counted 41: 43 ``/export/`` paths, two of them PowerPoint-only). A FLOOR, so the
++#: enumeration below can never quietly come back empty; a new route raises the count by itself.
++_ROUTES_AT_LEAST = 41
++
++
++def _workbook_routes(app: FastAPI) -> list[str]:
++    """Every path of the app's own route table whose endpoint calls ``_export_response`` (it
++    closes over it), checked against a second reading of the same table: every ``/export/``
++    path that is not PowerPoint-only. A route that writes a workbook some other way, or a
++    ``_export_response`` route outside ``/export/``, makes the two disagree."""
++    via: set[str] = set()
++    under_export: set[str] = set()
++    for route in app.routes:
++        path = str(getattr(route, "path", ""))
++        code = getattr(getattr(route, "endpoint", None), "__code__", None)
++        if code is not None and "_export_response" in code.co_freevars:
++            via.add(path)
++        if path.startswith("/export/") and "pptx" not in path:
++            under_export.add(path)
++    assert via == under_export, (sorted(via - under_export), sorted(under_export - via))
++    assert len(via) >= _ROUTES_AT_LEAST, sorted(via)
++    return sorted(via)
++
++
++def _load_everything(client: TestClient, app: FastAPI) -> tuple[str, dict[str, dict[str, str]]]:
++    """Load what every workbook route exports from — the golden pair, a One-Pager list, a
++    Compare pair, one asked question — and return the newer schedule's key and the query each
++    drill route needs (chosen from the loaded schedule; an input, never an oracle)."""
++    for name in ("Project2", "Project5"):
++        data = (_GOLDEN / f"{name}.mspdi.xml").read_bytes()
++        got = client.post("/upload", files={"files": (f"{name}.mspdi.xml", data, "text/xml")})
++        assert got.status_code == 200, (name, got.status_code)
++    _upload(client)
++    for slot in ("prior", "current"):
++        got = client.post(
++            "/onepager-compare/upload",
++            data={"slot": slot},
++            files={"file": (f"{slot}.xlsx", _list_book())},
++            follow_redirects=False,
++        )
++        assert got.status_code in (200, 303), (slot, got.status_code)
++    asked = client.post("/api/ask", data={"question": "Is the project improving over time?"})
++    assert asked.status_code == 200, asked.status_code
++    st = app.state.session
++    key = next(k for k in st.schedules if "5" in k)
++    labels = [s.source_file or s.name for s in st.schedules.values()]
++    a = st.analysis_for(key, st.schedules[key])
++    res = next(r for r in compute_resource_loading(a.scoped, a.cpm, "month").resources if r.series)
++    metric = next(m for m, uids in ribbon_offender_map(a.scoped, a.cpm, a.audit).items() if uids)
++    pair = {"a": labels[0], "b": labels[1]}
++    params = {
++        "/export/{fmt}/driving-tiers/{name}": {"target": "143"},
++        "/export/{fmt}/path/{name}": {"target": "143"},
++        "/export/{fmt}/field-forecast": {"field": "Resource"},
++        "/export/{fmt}/float-band/{name}": {"band": "1"},
++        "/export/{fmt}/ribbon-drill/{name}": {"metric": metric},
++        "/export/{fmt}/workbench-drill/{name}": {"metric": "DCMA06"},
++        "/export/{fmt}/resource-drill": {
++            "resource": str(res.resource_id),
++            "period": res.series[0].period,
++            "bucket": "month",
++        },
++        "/export/{fmt}/whatif": pair,
++        "/export/{fmt}/whatif-added": pair,
++    }
++    return key, params
++
++
++def test_every_workbook_route_follows_post_settings() -> None:
++    """EVERY route through ``_export_response`` (from the route table): CUI at launch, then
++    UNCLASSIFIED, then CUI again, each by the real ``POST /settings``; every sheet of every
++    workbook says the session's words on each step — never "Unclassified" in a CUI session
++    (W1b), never ADR-0113's CUI words left in an UNCLASSIFIED one (W1a)."""
++    app = create_app(SessionState())
++    client = TestClient(app)
++    routes = _workbook_routes(app)
++    key, params = _load_everything(client, app)
++    wrong: list[tuple[str, str, object]] = []
++    for word in ("", "UNCLASSIFIED", "CLASSIFIED"):
++        if word:
++            _mark(client, word)
++        unclassified = word == "UNCLASSIFIED"
++        page = client.get("/settings").text
++        strip, other = (UNC, CUI_STRIP) if unclassified else (CUI_STRIP, UNC)
++        assert strip in page and other not in page, f"the page's strip is not {strip!r}"
++        words = "&C" + (UNC if unclassified else ADR0113)
++        for path in routes:
++            url = path.replace("{fmt}", "xlsx").replace("{name}", key)
++            got = client.get(url, params=params.get(path, {}))
++            if got.status_code != 200:
++                wrong.append((word or "launch", path, got.status_code))
++            elif _headers(got.content) != {(words, words)}:
++                wrong.append((word or "launch", path, sorted(_headers(got.content))))
++    assert wrong == [], wrong

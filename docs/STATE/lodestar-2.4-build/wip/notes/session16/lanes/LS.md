@@ -8,7 +8,7 @@ line in your notes), then a test that is RED on the defect, then the smallest fi
 1. E-08-F1 (v1 + v2 CONFIRMED). `src/schedule_forensics/lodestar/shortcut.py` looks `gio`, `py`, `powershell` up with a bare
    `shutil.which`; `src/schedule_forensics/lodestar/__main__.py` opens the browser through `webbrowser.open`, which ran a planted
    `./xdg-open`. FIX: every program LODESTAR starts is found by the rule the bridge already uses for Java (find it in the
-   bridge module by name — E-08-v2 cites it — and REUSE it; do not write a second rule): never the working folder, never a
+   bridge module by name — E-08-v2 cites it — and REUSE it; do not write a second rule): never a relative or empty PATH entry (R-110 X1: a FULL-path entry the user put on PATH is the user's choice), never a
    relative or empty PATH entry. For the browser: do not let `webbrowser` search PATH on its own — find out by READING
    CPython's `webbrowser` module in THIS interpreter and in 3.10 how it resolves a browser, and choose the smallest change that
    makes a planted `./xdg-open`, `./x-www-browser`, `./gio` unreachable on Linux and leaves Windows (`os.startfile`) and

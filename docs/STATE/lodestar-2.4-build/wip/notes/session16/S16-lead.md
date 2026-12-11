@@ -61,3 +61,17 @@ the tree and the API are the truth.
   H2 / P1 backlog). FIX2 running (wf_debc2bb7-74c resumed).
 - 01:22Z check-in: all chains alive; CI #2232 on 0f800349: every job green but test (3.11) / (3.13), running. Notes not pushed
   until it finishes (a push cancels it).
+
+## 01:22Z-03:59Z — check-ins 1-3; R-111 … R-114; CI #2232 GREEN; notes pushed
+- CI #2232 on 0f800349 (the merge of main): completed/SUCCESS, `check` success 02:53Z (test (3.11) took 2 h 56 min).
+- R-111 (C' re-verify 1 REOPEN: calendars the reader cannot build -> withhold, the class), R-112 (the hotfix design NOT ruled:
+  its first attack was cut off; a second attacker launched, wf_5cbfb3c6-903), R-113 (lane S re-verify 2 REOPEN on four unmoved
+  interop pins + Nd on the form route; a successor fixer), R-114 (C' re-verify REOPENED a third time on hand-built calendar
+  shapes -> an ALLOWLIST of calendar shapes, not a fourth list; the census decides its reach).
+- LESSON for LESSONS-LEARNED (stage F): a fail-closed rule stated as a list of BAD inputs ("withhold when the calendar is X, Y or
+  Z") was reopened three times by three re-verifiers, each with the next hand-built shape; the remedy is a list of GOOD inputs
+  checked first. Enumerate what you read exactly, not what you misread.
+- PATCHES: `wip/<L>-staged.patch` (the predecessors' work in the index) + `wip/<L>-unstaged.patch` (this session's edits); to
+  re-make a lane: `git worktree add --detach <dir> <head> && git -C <dir> apply --index <L>-staged.patch && git -C <dir> apply <L>-unstaged.patch`
+  (heads: SPL e0a0c215, LS 1bd831ae, LX 2c32671f). New files of this session are in the unstaged patch only if a fixer staged
+  them with intent-to-add; the lead checks `ls-files --others` before relying on it.

@@ -190,3 +190,102 @@
   IE 11 and Firefox before 70 send from another site — UNVERIFIED by the lead; neither is a supported browser; the ADR names it).
 - W1 ACCEPTED as the rule's consequence (R-98 N1): BROWSER is no longer read (a bare-name start); a client that sends Upgrade
   is answered 403. README sentences owed at stage F.
+
+## R-111 (02:12Z) — C' re-verify 1 REOPENED on one more hidden stop: EVERY calendar the reader cannot establish faithfully WITHHOLDS a pause
+- Read by the lead: SPL-RV1-RETURN.md and SPL-RV1.md's hunt. HELD (the re-verifier's OWN implementation of L1's words, its own
+  calendar reading with recurrences and work weeks expanded): 72 schedules, 19,681 tasks with blocks, 695 split, 0
+  disagreements with the reader and the table; the table regenerated, DIFFS 0; the first generator re-created differs by
+  exactly R-99's five tasks; guard 3 vs the base holds; HOURS_UNREAD 0 on all 72 files; C' by hand: 274 unshaded = the code;
+  28 of 28 mutants red by name (V1's 24 re-created, R-109's three, MF15).
+- FOUND, the same CLASS three times (R-102 (b) survivors; each a hidden stop — MPXJ splits, the reader returns `()` and the bar is
+  shaded across a worked day with no work): H-A a task's OWN calendar that the file holds but the reader cannot BUILD (a default
+  week with no working weekday; working days by exceptions) is REPLACED by the project's calendar and judged as known; H-A2 a
+  PROJECT calendar of that shape replaced by the Mon-Fri default; H-F a recurring exception with NO Occurrences element read as
+  a holiday RANGE (it REMOVES time the file does not remove — so R-102's "an unread non-working recurrence can only add a stop"
+  does NOT cover a MIS-read one); H-D a derived task calendar listing one weekday, its base's week lost. No committed file
+  reaches any of them (11,955 of 11,955 exceptions carry Occurrences; every task / project calendar of 29 .mpp is a base calendar
+  with seven entries); a hand-written or other-tool MSPDI can.
+- RULED, for the CLASS, not the four cases: R-99 (iii) / R-109's principle in its general form — the reader JUDGES a pause only
+  on a calendar it has read FAITHFULLY. A task with a pause is WITHHELD (SEGMENTS_HOURS_UNREAD, its words made true for this
+  wider set) when its calendar, or any calendar its judgement falls back to, is: (1) present in the file but not built; (2) the
+  project calendar present but not built (the Mon-Fri default is used only when the file holds NO calendar at all — say what
+  the reader does today in that case and keep it); (3) a derived calendar (a BaseCalendarUID) whose base the reader does not
+  merge; (4) holding an exception shape the reader does not read EXACTLY as the schema says (a recurrence without Occurrences,
+  and any other the fixer finds by reading the schema's exception elements) — never "read as a range". A schedule without such a
+  calendar is read exactly as now (prove it: the population census, the table DIFFS 0, guard 3).
+- RED FIRST: H-A, H-A2, H-F, H-D as tests (from scratch/SPL-RV1/probes.py's descriptions), each red on the tree; mutants in
+  copies, each red BY NAME (each of the four conditions removed; the withhold applied to a task with no pause — an over-withhold
+  that must go red on an existing case). R-102's docstring sentence ("can only make the reader find a stop") gets its limit:
+  it holds for an IGNORED shape, not a MIS-read one.
+- N2 (Hard_File_updated4 24h, Unique ID 187: "stopped" on its task calendar while its booking worked that Wednesday 06:00-08:00
+  and 17:00-23:00): the safe direction (unshaded), kept; the notice's words "the file records that work on them stopped" are
+  then LODESTAR's reading, not the file's — stage F's words for the operator to co-decide; recorded.
+
+## R-112 (02:14Z) — the POLARIS print hotfix: NOT ruled yet — its first attack was cut off half-run; a second attacker finishes it
+- The design workflow returned (wf_5b7177ff-c17): the defect REPRODUCED on main by a third driver (Letter /help at Margins None:
+  23 sheets, sheets 2..22 unmarked; "Minimum" equals None unless Chrome's "Headers and footers" box is on — H13 FELL: that box
+  is offered at Minimum). The remedy (DESIGN-H-v2, "v4"): position:fixed print bars with reserved room, plus "rule G" in
+  ADR-0566's block so the guarded print keeps the bars in flow and the notice uncovered; a cheap CI witness (headless
+  page.pdf with an injected zero margin) matched the dialog sheet for sheet on main and on the fix (the designer's claim).
+- BUT the first attacker's own return says: "INTERIM — the design attack is NOT complete; do not rule on DESIGN-H until they are
+  read": 12 of its 15 premises UNDECIDED, its probe chains still running at 02:13Z (orphaned, still writing). QC-3: no ruling on
+  a plan whose attack is unfinished. Launched `polaris-print-hotfix-attack-2` (wf_5cbfb3c6-903): an Opus attacker settles every
+  UNDECIDED premise against v4 (the census of every page in the real dialog, the matrix, the guard, the screen, the pins, the
+  CI witness red-on-main with mutants, the merge-ahead into #738 with a real merge-tree, the hostile-rule class), then a fold
+  to DESIGN-H-v3 with a patch file. The lead rules Q1-Q8 on v3.
+
+## R-113 (02:32Z) — lane S re-verify 2: the fix HOLDS (53 of 53 mutants red); REOPENED only on four unmoved pins — ruled
+- Read by the lead: LS-RV2-RETURN.md, LS-FIX2-RETURN.md. HELD: one marking site (`restore_payload`: only the exact word
+  `unclassified` is Unclassified; absent / padded / re-cased / other = CUI, applied and said; a file never lowers a CUI session —
+  KEPT_CUI said), Nd refused (MARKING_REFUSED), G1 fail closed, E1 fixed words, X1 / X2 words; the F1 reproducer 0 of 312;
+  3.10 == 3.13; strace connect() 0. POLARIS reaches no restore route (grep).
+- (1) RULED YES, test-only, BY NAME: the four `[timeline]` cases of `tests/reports/test_pptx_libreoffice_interop.py` restore an
+  Unclassified-marked deck into a FRESH (CUI) state and expect `unclassified` back — R-105 makes that KEPT_CUI. Move them as
+  fixer 2 moved `test_session_payload_uid`: the receiving session is made Unclassified first, so the round trip of EVERY
+  attribute still includes the marking (`test_the_sessions_exported_here_exercise_every_attribute_a_restore_writes` must still
+  hold with the marking in its set — anti-weakening), and the lowering case is held by the lane's KEPT_CUI tests. Seen red
+  before the move (it is: 4 failed), green after; each old line kept in a comment with R-105 as the reason.
+- (2) RULED YES: Nd's refusal is SAID on the no-script form route too (the banner, `_warn` or the route's own equivalent —
+  find it by name), as E-14-F2 made the restore's sentence reach the form route's banner. A request that changes nothing must
+  not look, on either route, as if it did. Red first on the form route, a mutant (the form route's sentence dropped).
+- RV2-T1: `lanes/LS.md` item 1's "never the working folder" is the LEAD's brief, not a shipped sentence: the lead corrects it.
+- RULE FOR EVERY FIXER FROM NOW (the gate miss): before returning, run EVERY test file that names a function you changed
+  (grep `tests/` for each name), not only the files you touched — fixer 2 never ran the interop file. The common brief says it;
+  this repeats it.
+
+## R-114 (03:47Z) — C': STOP CHASING SHAPES. The reader judges a pause ONLY on a calendar of an ALLOWED shape; every other shape WITHHOLDS
+- Read by the lead: SPL-RV1-RETURN.md (second pass) and SPL-RV1.md's hunt. HELD: R-111 built for its class (H-A, H-A2, H-F, H-D
+  withheld, MPXJ splits each; every condition red by name on a mutant; the predecessor's 28 red; table DIFFS 0; guard 3 OTHER 0;
+  HOURS_UNREAD 0 on 72 files; C' 274 by hand = the code). STILL FOUND, the same class a THIRD time (each a hidden stop on a
+  hand-built MSPDI, none reached by any committed file): F2 the project CalendarUID absent or dangling while calendars exist
+  (Mon-Fri default judged as known); F3 two calendars with one UID (reader last, MPXJ first); F4 a working recurrence with
+  Occurrences and no ToDate (read as nothing, called exact); T1 the mutant "UID matched as text only" ("07" vs 7) survives.
+- WHY A NEW RULING, NOT A FOURTH LIST: R-109 and R-111 each closed a LIST of shapes the reader mis-reads, and each re-verify found
+  the next shape. A list of what is WRONG cannot be complete — the hand-written MSPDI space is unbounded. The fix must be stated
+  the other way round (QC-3: the premise "we can enumerate the bad shapes" FELL three times).
+- RULED: an ALLOWLIST, checked before any pause is judged. The reader judges a task's pauses only when EVERY calendar its
+  judgement can consult (the task's own, its base chain, the project calendar it falls back to) is of an ALLOWED SHAPE:
+  (1) the project's CalendarUID is present and resolves to exactly one calendar (or the file holds NO calendar at all — then
+      the default, as today); every calendar UID in the file is unique; every UID is compared as an INTEGER on both sides
+      (kills T1) and a UID that is not an integer is not allowed;
+  (2) each consulted calendar is built by the reader without a fallback (no "replaced by the project's" or "by the default");
+      a derived calendar only if the reader MERGES its base (else not allowed, R-111 (3));
+  (3) each WeekDay entry and each Exception carries ONLY elements the reader reads, each in the schema's form the reader parses
+      EXACTLY (a closed list written in the code beside the check, with the MSPDI element names); a recurrence must have both
+      the count / occurrences and the dates the reader needs — any missing or extra element makes the calendar NOT allowed;
+  (4) a work week (WorkWeeks) or any element outside the closed list: NOT allowed.
+  A task whose judgement would consult a calendar that is NOT allowed, and that has a pause, is WITHHELD with ONE fixed reason
+  (SEGMENTS_HOURS_UNREAD, its words made true: "its calendar is of a shape LODESTAR does not read"); a task with no pause is
+  read as today. R-109's and R-111's specific checks may stay inside the allowlist check or be folded into it — the fixer says
+  which, and proves no behaviour on an ALLOWED calendar moved.
+- THE CENSUS DECIDES THE LIST'S REACH, before the fix is called done: on every committed schedule (72 files: tracked MSPDI and
+  bridged .mpp) every task's calendars are ALLOWED — print the count per file of tasks with a pause whose calendar is not
+  allowed; it must be 0, or each such task is listed by file and Unique ID for the lead (a committed real file the allowlist
+  rejects means the list is too narrow, and the lead rules again — never widen it on the fixer's own judgement).
+- RED FIRST: F2, F3, F4 and T1's behaviour as tests (from scratch/SPL-RV1/rv2/hunt.py), each red on the tree, green after;
+  N-a (a plain working exception with no ToDate, where MPXJ itself throws) now WITHHELD, pinned. Mutants in copies, each red BY
+  NAME: each allowlist condition removed; the allowlist check skipped for the project calendar; skipped for a base calendar;
+  the integer compare replaced by a text compare; the check applied to a task with no pause (an over-withhold).
+- THE NEXT RE-VERIFY'S LENS: not "find a shape the reader mis-reads" but (i) is the allowlist COMPLETE — does the reader consult
+  any element, attribute or calendar that the check does not cover (read the reader's calendar code line by line against the
+  check's list); (ii) inside the allowlist, the reader equals MPXJ on the population and on hand cases; (iii) the census 0.
