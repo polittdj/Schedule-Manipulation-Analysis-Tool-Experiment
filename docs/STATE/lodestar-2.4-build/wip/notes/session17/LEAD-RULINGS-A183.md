@@ -119,3 +119,33 @@
   once #738's CI #2245 has finished. Scope: #759 only — no other pull request is merged on this answer.
 - After the merge: the operator's POLARIS print workaround is retired in the hand-off; LESSONS / ADR say the second verifier and
   the close-out review ran on Opus.
+
+## R-146 (19:15Z) — lane CONV loop 1 CLOSED (FIX1 DONE, RV1 PASS); the SECOND verifier (CONV-V2, Opus — Fable spent): 0 PRODUCT; ruled
+- HELD (V2's own HTTP driver, the archive built from T, python3.10 -I, a java shim logging every JVM): base daee665 runs July
+  silently (9 Done parts); T + mpxj/ beside names db634566 on start line / card / Compare slot / console, notice = the four, no
+  export or JSON leak, a restore names nothing; T without mpxj/ refuses by name with 0 JVM starts; P1-P11: no silent route.
+- RV1: 34 mutants red except MF1b (equivalent) and RV3 (no effect); census 5340/166/4, 0 of 72 differ vs daee665, 3.10 == 3.13,
+  29 of 29 conversions by db634566; the 5 browser files green (schedule_page: one timeout under load, green alone).
+- TEETH-1 (W14c: a HIDDEN lib jar skipped by the identity — Java loads it) and TEETH-2 (W24: a non-.class file under classes
+  skipped): LAW 2 guard survivors -> FIX2 now: tests that make each "not ours", each mutant red BY NAME.
+- TEXT-1: FIX THE CODE — a final refusal that follows passed-over folders NAMES them too (the STOP case included), as D2 and the
+  docstrings say. RV1's note: the F1 sentence must not call our correctly spelled jar "extra" — name both spellings.
+- W44: pin `_console`'s non-UTF-8 fallback (a cp437 stream test); `_say`'s fallback maps "…" to "...". Cosmetic, tests + one map.
+- README :486 (SF_MPXJ_HOME advice: pointed at POLARIS's July folder it now refuses every .mpp): the lead's close-out edit.
+- CHAIN: CONV-FIX2 (Opus) -> CONV-RV2 (Opus; the diff + every earlier mutant + V2's W14c / W24 / W44 + the census + the 3.10
+  built-archive user path, once). Then the carry-in to #738 (after #759 merges and main is merged in).
+
+## R-147 (20:32Z) — lane CONV loop 2: FIX2 built R-146 (its own gate cut off by the harness; RV2 ran it: all green); RV2 REOPEN on X3 only — FIXED by the lead (tests only)
+- RV2 (Opus): FIX2's diff only R-146; 48 mutants + M9: all red except MF1b / RV3 (equivalent); census 5340/166/4, 0 of 72 vs
+  daee665, 3.10 == 3.13 0 of 72; the 3.10 user path (named with mpxj/ beside; refused by name, 0 JVM without); gate green
+  (pin 56, bridge 263, intake 38, server 197, splits 243 0 skipped, ruff / format / mypy / bandit clean; pyz: REBUILD NEEDED).
+- X3 (TEETH, LAW 2 guard): a check that judged non-.class files under classes only in META-INF survived; the JVM reads
+  classes/org/mpxj/mspdi/schema/jaxb.properties on every conversion (it picks the JAXB factory that writes the MSPDI). DONE by the
+  lead: T6 case "a resource in a package". X1 (a STOP list naming only the first passed-over folder survived): DONE, a test with
+  two passed-over folders (beside as mpxj/ and tools/mpxj/). X2 (a hidden entry under classes skipped): ACCEPTED as a NOTE (no JVM
+  lookup uses a hidden name, RV2 measured).
+- PROOF: pin file 58 passed on T. In copies: control 9 failed / 49 passed (copy-environment reds, the same 9 RV2 saw); X1 mutant =
+  the 9 + `…names_every_converter_passed_over`; X3 mutant = the 9 + `…not_ours[a resource in a package]`: each red BY NAME.
+- LANE CONV LOOPS CLOSED. README / ADR sentences (DESIGN-v2 §6, R-139's limits, README :486 SF_MPXJ_HOME) go to stage F with the
+  other named limits. CARRY-IN next: onto #738's head 2df26c0, archive + wheel + installers rebuilt, an independent carry-in
+  review and a built-archive probe before the commit.

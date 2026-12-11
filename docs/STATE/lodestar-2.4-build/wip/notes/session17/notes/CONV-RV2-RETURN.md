@@ -1,0 +1,23 @@
+# CONV-RV2 RETURN (lane CONV loop-2 re-verifier, R-146; Opus 5.5; edited nothing). STATUS: FINDINGS -> REOPEN (one TEETH, a test only)
+Notes: notes/CONV-RV2.md. Times 19:24-20:31Z.
+- DIFF: I diffed against CONV-V2's archive, which was built before FIX2. FIX2 changed only what R-146 ordered:
+  - TEXT-1: a STOP refusal now appends "Passed over before it, …" with each folder's path and class sha256.
+  - F1: the sentence now reads "… and … are spellings of one name". The pin was moved by name.
+  - `_say`: maps "…" to "...".
+  - Tests: T6 gains [a hidden jar] and [a resource in classes]; two new cp437 tests.
+  - No other assert changed.
+- MUTANTS: I re-created and ran 48 mutants plus M9, every one in a copy. Red by name: M1-M15, V1a, V1b, V3-V8, MF1, MF2b, MF2c, MX1a-c, MN2a, MN4, RV1, RV2, W6, W14c, W24, W29, W44, MT1, MT2, MS1, MF1s, and my own X4 and X5.
+  - MF1b and RV3 survive, as before. Both are equivalent in effect.
+- CENSUS (my own driver, compared task by task): mpp 5340/166/4. T and daee665 differ on 0 of 72 files. 3.13 and 3.10 (archive built from T, sha256 d232942e…) differ on 0 of 72.
+- USER PATH, run once (python3.10 -I, July installed in both install roots, a java shim logging every JVM start):
+  - mpxj/ beside: the start line, the card, the Compare slot and the console all name `<hand>/mpxj` with db634566…. The notice lists 6997, 5541, 5540 and 5543. Nothing leaks into the exports or the JSON blocks. The restore names no converter.
+  - Without mpxj/: refused by name, naming both July folders. Exports return 422. 0 JVM starts.
+- GATE (test files one per run): every listed file green, except the 2 pyz lockstep reds (REBUILD NEEDED). splits 243 passed, 0 skipped. ruff, format, mypy src and bandit are clean.
+- TEETH X3 (a LAW 2 guard): a mutant that judges non-.class files under classes only when their path holds META-INF survives both lane files.
+  - The JVM reads `classes/org/mpxj/mspdi/schema/jaxb.properties` on every conversion. That file chooses the JAXB factory that writes the MSPDI XML: Java on such a folder gives rc=1, "no.such.Factory", empty output.
+  - T correctly calls the file "extra". No test holds that.
+  - Fix: add one T6 case with that jaxb.properties.
+- NOTES:
+  - X1: the STOP list naming only the first of several passed-over folders survives. The refusal is loud either way.
+  - X2: a hidden entry under classes being skipped survives. No JVM lookup I measured has a hidden name.
+- UNVERIFIED: Windows itself; the operator's file; the hash-to-load race (Q13); MPP8/9/12.

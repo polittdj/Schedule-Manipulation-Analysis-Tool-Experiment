@@ -88,3 +88,32 @@ whole user path: start line, upload, card, notice, exports, restore, Compare; (i
 beside the archive, beside a checkout, install roots on each OS's layout simulated) against the pin, hunting a silent route;
 (iii) README / docstring sentences against behaviour; (iv) your own mutants of the pin's identity code. Findings PRODUCT / TEETH /
 TEXT / NOTE.
+
+# LOOP 2 (R-146). THE FIXER (CONV-FIX2, Opus high) in T = `$B/wt/CONV`: exactly R-146's TEETH-1, TEETH-2, TEXT-1, the F1 sentence,
+W44 and `_say`'s "…" map — red first, each with a mutant red BY NAME in a copy (V2's W14c, W24, W44 re-created from CONV-V2.md);
+nothing else (STOP, not RECORD). NOT the README (the lead's). Gate per _COMMON-S16.
+THE RE-VERIFIER (CONV-RV2, Opus high; edits nothing): the fix's diff only what R-146 orders; every earlier mutant (M1-M15, V1a-V8,
+MF*, MX*, MN*, RV1/RV2, W14c, W24, W29, W6, W44) red BY NAME (re-create from the notes); the census (5340/166/4; 0 of 72 differ vs
+daee665; 3.10 == 3.13); ONCE the user path on an archive built from T under python3.10 -I (mpxj/ beside: named; without: refused
+by name, 0 JVM starts); the lane's test files whole. Verdict PASS / REOPEN.
+
+# CARRY-IN (R-147). T = `$B/wt/b738` (branch claude/nice-fermi-vwsjau at 2df26c0 = main ad6bfebe merged in; CONV's final patch
+# `$B/wip/CONV-final.patch` applied and STAGED with LODESTAR.pyz, the wheel and the nine installers rebuilt). READ-ONLY for both.
+THE CARRY-IN REVIEWER (CONV-CR, Opus high): (1) `git -C T diff --cached` WHOLE: the src / test diff equals `$B/wip/CONV-final.patch`
+byte for byte (no drift in the carry), and every changed assert of an EXISTING test file is listed with its ruling (R-139 / R-143 /
+R-146 / R-147) — count them; (2) the gate on T, one file per run: every lane test file (converter_pin, mpp_bridge, intake, server,
+lane_s_tools, py310, launch, startup_bootstrap, txlog_law1, java_search_roots, review_findings, schedule_words), tests/lodestar/
+test_lodestar_pyz.py (lockstep: the archive rebuilt == src), tests/installer/test_installers.py, tests/test_state_docs.py,
+tests/guards/test_precommit_blocklist.py, the print-marking wiring guard; ruff check . / ruff format --check . / mypy src/ / bandit;
+(3) the archive under Python 3.10: tests/lodestar/test_lodestar_py310.py with LODESTAR_PYTHON310 set. Verdict CLEAN / FINDINGS.
+THE BUILT-ARCHIVE PROBE + TEST BUNDLE (CONV-OP, Opus high): build the labelled TEST archive with
+`docs/STATE/lodestar-2.4-build/wip/notes/session15/briefs/mk_test_build.sh.txt` (run it with bash from a scratch copy of the script)
+on T with the label "2.5.0 TEST 2026-12-11 CONV" into `$B/scratch/CONV-OP/build`; then assemble the HAND-OVER exactly as the
+operator will unpack it: a folder holding `LODESTAR.pyz` and `mpxj/` = a copy of T's tracked `tools/mpxj` (git ls-files; say which
+files it holds and that the pin's 25 are byte-identical), zipped as `LODESTAR-2.5.0-TEST-CONV.zip` with its sha256. Then AS THE
+OPERATOR (unzip into a fresh folder; `python3.10 -I LODESTAR.pyz`; a clean env; an installed-POLARIS-style folder holding the JULY
+converter (gh 42d92dc9, 1a2c05dc…) under the install root this OS uses, as CONV-V2 did): upload the committed twin
+00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp through the real page; RENDER and LOOK (screenshot) — the start line, the file card
+naming `<folder>/mpxj` db634566…, 6997 / 5541 / 5540 / 5543 drawn without shading and named by the notice; export the deck and
+read its four bars' Done shapes; then delete `mpxj/` from the unzipped folder and show the refusal BY NAME with 0 JVM starts.
+Notes `$B/notes/CONV-OP.md`; the zip and its sha256 stay in `$B/scratch/CONV-OP/` (the lead commits them).
