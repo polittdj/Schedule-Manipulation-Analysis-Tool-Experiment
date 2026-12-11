@@ -197,6 +197,62 @@ jobs:
             exit 1
           fi
 
+  # LAW 1 on paper (R-104 / ADR-0568): every printed sheet of a POLARIS page carries the session's
+  # marking at the print dialog's margins, and a browser that cannot mark every sheet prints ONE
+  # marked sheet (ADR-0566). These two modules are the witness: the paper itself read sheet by
+  # sheet (a std-lib PDF reader, no poppler), the dialog's "Margins: None" simulated by an injected
+  # @page margin (measured faithful to the real dialog, sheet for sheet, in Chromium 158, for a page
+  # printed from its top — NOT for one printed while scrolled, which only the dialog clips: R-122),
+  # and each check's twin red by name. Main printed the middle sheets of every multi-sheet page UNMARKED at
+  # "None" and nothing in `check`'s needs could see it: the `browser` job above runs these modules
+  # too, but it is outside `needs` for its render flakes. So this job runs ONLY these two modules
+  # (no render-flake module) and IS in `check`'s `needs`: a red one leaves `check` SKIPPED, never
+  # green. That alone does not make GitHub refuse the merge — its documentation says a skipped job
+  # "will not prevent a pull request from merging, even if it is a required check" (HOT-V2 N-ci1,
+  # ADR-0568) — so the merge waits on the lead reading every context (ADR-0564). No `if:`,
+  # `shell:`, `defaults:` or `needs:` on this job or its steps, no `if:` on `check`, no
+  # workflow-level `defaults:` (R-128; the wiring guard). Same install as `browser`.
+  print-marking:
+    name: print marking (Law 1, every sheet)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install (package + dev toolchain + browser)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev,browser]'
+          python -m playwright install --with-deps chromium
+
+      # `set -o pipefail` is load-bearing (GitHub's shell is `bash -e {0}`, no pipefail: `pytest |
+      # tee` would yield TEE's exit code). A skip is a FAILURE: both modules skip without
+      # playwright, and a witness that skipped measured nothing.
+      - name: Every sheet carries the marking, and a skip is a FAILURE
+        run: |
+          set -o pipefail
+          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py -p no:cacheprovider -rs 2>&1 | tee print.txt
+          if grep -qE "^SKIPPED|[0-9]+ skipped" print.txt; then
+            echo "::error::the print-marking witness SKIPPED — no sheet was read"
+            grep -E "^SKIPPED" print.txt || true
+            exit 1
+          fi
+          # A run that PASSED too few tests read too few sheets, and exits 0 all the same: `--co`
+          # (on this line or through PYTEST_ADDOPTS) only collects ("N tests collected", no
+          # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
+          # least the tests the two modules hold (R-122). Raise the floor with the modules.
+          passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
+          if [ "${passed:-0}" -lt 211 ]; then
+            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 211"
+            exit 1
+          fi
+
   # The DECLARED MINIMUM, executed (ADR-0346). The `test` matrix above installs unbounded and
   # therefore always measures the NEWEST resolution; nothing measured the oldest one we claim to
   # support. That gap was not theoretical — the same commit gave pytest 8.0.2 FAIL / 8.4.2 FAIL /
@@ -441,9 +497,12 @@ jobs:
   # means a schedule/Office artifact is about to enter the tree — Law 1 must block the merge.
   # `lodestar-py310` joins (ADR-0548): std-lib only, no browser, and a red one means the program
   # the operator shares no longer runs on the Python its README tells a recipient to install.
+  # `print-marking` joins (ADR-0568): Law 1 on paper — a red one means some printed sheet of a
+  # POLARIS page carries no marking; it runs only the two print modules, none of the browser
+  # job's render-flake modules.
   check:
     name: check
-    needs: [test, floor, cui-guard, lodestar-py310]
+    needs: [test, floor, cui-guard, lodestar-py310, print-marking]
     runs-on: ubuntu-latest
     steps:
       - run: echo "all matrix jobs passed"

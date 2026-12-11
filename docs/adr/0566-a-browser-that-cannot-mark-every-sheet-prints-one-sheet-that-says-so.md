@@ -217,3 +217,21 @@ was re-derived 1 -> 3 (dated in the helper), its assert on the faults unchanged.
 reworded): `HOSTILE` gains `classes-out-rank-the-force` (feeds the R-70 class test: +6; the layer-alone test: +1); the
 no-layer unlayered-force test gains it (+1); the new twin `test_mutation_the_force_without_its_id_goes_red_by_name`
 (+3: two `red=False` rows, one red by name). `_open("/onepager")` as above.
+
+## Amended 2026-12-11 (ADR-0568, R-116 Q8 / R-125 / R-128) — rule G in this block; `printguard.js` prints from the top and clears the selection
+
+- **Rule G** joins this ADR's `@media print` block, before `@layer sf-print-guard` and with no id, so the guard module's rule
+  census and its id twins find what they expect (DESIGN-H-v3 §2): `html:not(.sf-print-marks) body>.cui-banner{position:relative!important;top:auto;bottom:auto;
+  margin:2.6vw 0!important}`. ADR-0568 makes the bars fixed boxes in print; on the GUARDED sheet G puts them back in
+  the flow, as this ADR measured them, above and below the notice — left fixed, the top bar covered the notice's first
+  line on a landscape sheet of the paged deck (twin mG). Measured on the built tree: the guarded print is still ONE
+  sheet, both bars whole, the notice between them, portrait and landscape, at Size 100 % and 175 %, with scripting
+  off (HOT-V1: 15 runs in the real dialog). Rule Z (ADR-0568) also keeps the guarded bar whole at Size 175 %, where
+  the remedy without it lost "CUI".
+- **`printguard.js` does two more things** (each its own synchronous block in its own `try`): on `beforeprint` it
+  scrolls the page to 0,0 and on `afterprint` scrolls it back (R-125: at Margins None Chromium clips the fixed bars at
+  the foot of every sheet by a band that grows with the scroll offset); and on `beforeprint` it clears the text
+  selection (R-128: "Selection only" printed the selected text with no marking). So the Decision's sentence "It reads
+  nothing of the page and sends nothing" is amended: it reads where the page is scrolled to and clears the selection;
+  it still sends nothing anywhere. With scripting off it does neither — moot, the guard then prints one sheet;
+  "Selection only" with scripting off is UNVERIFIED (ADR-0568). Version 1.0.319.

@@ -435,6 +435,53 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-11 — "page.pdf shows it" is a claim about page.pdf: the print dialog has inputs a headless PDF never sees (ADR-0568)
+
+* **What happened.** ADR-0565 measured Margins "None" through Playwright's `margin=0` and wrote the real dialog's None
+  UNVERIFIED. Driven through its own controls (Chromium 158 headed under Xvfb), the dialog's None put the margin boxes
+  off the paper: sheets 2..n-1 of every multi-sheet POLARIS page printed with no marking (`/help` Letter 2-22 of 23).
+* **The dialog's inputs, found one by one:** its margin type; the hidden "Headers and footers" default at Minimum;
+  the screen's Size (a root zoom); a chart in full screen (the top layer); how far the page is SCROLLED when the print
+  starts (at None Chromium clips the fixed layer's foot by a band that grows with the offset — `page.pdf` never clips);
+  "Selection only". Each printed unmarked sheets. Two of them — the scroll clip and "Selection only" — `page.pdf`
+  cannot show at all; the others it shows only once the input is injected by hand (an `@page` margin, a zoom, a
+  full-screen element).
+* **What worked.** Measuring each candidate fix in the real dialog before choosing (the full-screen exit alone is a
+  race that `page.pdf` loses), and letting CI's witnesses read the EVENT (the scroll offset and the selection inside
+  `beforeprint`'s own evaluate) where the paper cannot show it.
+* **The lesson.** A headless PDF is a faithful witness only of the inputs it shares with the real path, and only after
+  that is measured, sheet for sheet. Write "page.pdf shows it" — never "the print shows it" — and list the inputs the
+  route cannot see beside the claim.
+
+### 2026-12-11 — A test whose verdict depends on what the machine's PATH folders hold is a test of the machine (R-120)
+
+* **What happened.** Five agents and an independent reviewer ran lane S's tool-lookup tests green in one container;
+  on GitHub's runner six failed: the tests set PATH to `.:/usr/bin:/bin` and the runner has a real `/usr/bin/pwsh` and
+  `/usr/bin/xdg-open`, which the rule rightly found. The product was right; the tests assumed an empty `/usr/bin`.
+* **What worked.** Reproducing it here by planting the two programs in `/usr/bin` (the same six red), then giving each
+  case an empty folder of its own beside the planted one — green with and without, no assert changed.
+* **The lesson.** The container is not the runner. A test may only depend on folders it made itself.
+
+### 2026-12-11 — A fail-closed rule stated as a list of BAD inputs is never complete: state the GOOD inputs and check them first (R-114)
+
+* **What happened.** LODESTAR's reader (on #738) had to withhold a task's work pauses wherever it cannot read the
+  calendar faithfully. Stated as "withhold when the calendar is X, Y or Z", it was reopened three times by three
+  re-verifiers, each with the next hand-built calendar shape the list missed — each a hidden stop shaded as work.
+* **What worked.** An ALLOWLIST checked before any pause is judged — the shapes the reader reads exactly, a closed list
+  written beside the check — with a census of every committed schedule deciding its reach (0 rejected), then ONE
+  traversal so the check and the read cannot disagree (R-117).
+* **The lesson.** Enumerate what you read exactly, not what you misread: the space of wrong inputs is unbounded.
+
+### 2026-12-11 — The lead's own words are testimony too: a ruling wider than its evidence, and a version shown that is not the version run (R-123, R-133, R-135)
+
+* **What happened.** (1) R-123 ruled "no date covered by two exception entries" citing a prototype whose census was 0;
+  the prototype carried a carve-out the wording dropped, and as worded it withheld 1,401 committed tasks (R-124
+  corrected it). (2) R-133 refuted "an old POLARIS converter ran" because the operator's desktop POLARIS shows
+  1.0.294; R-135 measured the opposite — LODESTAR's bridge had found the INSTALLED POLARIS folder's converter (a July
+  class that writes no work blocks), which is not the program the desktop icon runs.
+* **The lesson.** A ruling cites its evidence and says no more than it; a version string names the program that showed
+  it, not the files another program will find. Check the artefact actually used (its path and its hash).
+
 ### 2026-12-10 — A default stated without a measurement is a claim about one day: re-read `get_session` at the start of every session (ADR-0567)
 
 * **What happened.** ADR-0564 decision 4 committed a 1M window for Opus 5.5 and Sonnet 5.5 and said, in a

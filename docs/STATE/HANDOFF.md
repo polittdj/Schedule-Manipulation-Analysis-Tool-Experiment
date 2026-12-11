@@ -1,52 +1,61 @@
-# Handoff — 2026-12-10 (PROCESS, no shipped code: `.claude/settings.json` gains a 1M-window entry for Fable 5.2, because ADR-0564's "Fable already defaults to 1M" did not hold on 2026-12-10; whether the entry takes effect in a NEW session is UNVERIFIED · ADR-0567 · v1.0.318)
+# Handoff — 2026-12-11 (LAW 1, the POLARIS print hotfix: at the print dialog's Margins "None" / "Minimum" sheets 2..n-1 of every multi-sheet POLARIS page printed with NO marking; now every sheet is marked at every margin — the bars are also fixed boxes in print with room on every sheet, the page prints from its top, a full-screen chart and the screen's Size stay off the paper, a selection is cleared · ADR-0568 · v1.0.319)
 
-> **Next-session card (ADR-0564), for the next session on `main`:** model **Opus 5.5** · effort **high** ·
-> Ultracode **off** (a single fix) — **on** for a build stage. Why: unchanged from ADR-0564's routing. The first thing a
-> Fable 5.2 session does is read `get_session` and write `max_tokens` here or in its first message: that settles
-> ADR-0567's UNVERIFIED item.
+> **Next-session card (ADR-0564), for the next session on `main`:** model **Opus 5.5** (Fable 5.2's week is spent
+> until 2026-12-17 05:00Z) · effort **high** · Ultracode **off** for a single fix, **on** for a build stage. Why:
+> ADR-0564's routing; a LAW 1 or NUMBERS stage gets a Fable second verifier again only after the reset.
 
-> Written by a helper agent in the main checkout, branch `claude/quirky-bell-uuce65` from `main` @ `54c5c962`
-> (ADR-0566's squash, v1.0.318); the lead of session A181 commits. The pull request is found by its branch name
-> `claude/quirky-bell-uuce65`; CI's result is read off that pull request's checks, never off this file. The archive's top section is ADR-0566's (verbatim), and the
-> campaign's open disclosures are carried UNCHANGED in the archived 2026-10-01 handoff and
-> `docs/STATE/AUDIT-2026-09-23.md`.
+> Written by the close-out builder of session 17 (lead A183) in a worktree at `main` @ `a6e81648`; the lead commits
+> on `claude/gallant-carson-8qzjsc` and opens the draft pull request. CI's result is read off that pull request's
+> checks, never off this file. The archive's top section is ADR-0567's (verbatim).
 
-STATUS (current) — Highest ADR on disk **ADR-0567**. Version **1.0.318**, unchanged: nothing under `src/`, `tests/`,
-`lodestar/`, `tools/` or `00_REFERENCE_INTAKE/` changed, so no version bump, wheel or installer. Whether any of this is
-on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0568**. Version **1.0.319** (the wheel and the nine installers rebuilt,
+`SF_MPXJ_REF` = 163d1942…). Whether any of this is on `main` is read off `main`'s TREE, never off this sentence.
+QC-1 / QC-2 / QC-3 bind every session.
 
-## What this change is (ADR-0567)
+## What landed (ADR-0568; amendments to ADR-0565 and ADR-0566)
 
-- **One settings entry.** `.claude/settings.json`'s `modelSettings` gains
-  `"claude-fable-5-2": {"autoCompactWindow": 1000000}`, beside `claude-opus-5-5` and `claude-sonnet-5-5` (ADR-0564
-  decision 4). Nothing else in the file changed.
-- **Why (measured by the lead of session A181, 2026-12-10).** A Fable 5.2 cloud session created at 13:00Z from `main` @
-  `54c5c962` began with `get_session` reporting `max_tokens` 400,000 and `autocompact_state` {`effective_window`
-  380,000, `threshold` 367,000, `source` "experiment", `enforced` true}; it reached 72 % of that wall (264,623 of
-  368,000) within about 90 minutes, before any build work. After `/autocompact 1m`, it read `max_tokens` 1,000,000,
-  `threshold` 901,600, `effective_window` 980,000, `source` "settings" — written only into that container's own
-  `~/.claude/settings.json`, which does not outlive the session. The operator then ruled "keep autocompact for all
-  models at 1M" and answered "5 yes" to adding Fable 5.2 to the repo's settings.
-- **ADR-0564's parenthesis is corrected.** "(Fable already defaults to 1M)" did not hold on 2026-12-10; ADR-0564's own
-  file is left as written (ADR-0564 amended ADR-0240 the same way: by a new ADR that names the old one, the old file untouched).
+- **The defect (measured, real dialog, Chromium 158):** at Margins **None** ADR-0565's margin boxes sit off the paper:
+  `/help` printed sheets 2-22 of 23 (Letter) with no marking; at **Minimum + "Headers and footers"** the top marking
+  was lost on sheets 2..24. Four more states printed unmarked sheets: the screen's **Size** above 100 % (the remedy
+  without rule Z lost "CUI" at 175 %, guarded sheet included), a chart in **full screen** (every sheet at None, on
+  `main` too), a page **scrolled down** at print time (Chromium clips the fixed layer's foot by a band that grows with
+  the scroll offset: `/analysis` scrolled 1380 px lost the bottom line on 12 of 12 sheets), and **"Selection only"**.
+- **The remedy:** `base.css` rules H (telemetry dock off the paper), F (a full-screen element not printed), Z
+  (`html{zoom:1!important}`), B / T / U (the two bars fixed, 2vw, black on white, inset 2.6vw), R (7vw room on every
+  sheet, `box-decoration-break:clone`, not on `body.op-paged`), G in ADR-0566's block (guarded: bars in the flow);
+  `chartframe.js` leaves full screen on `beforeprint`; `printguard.js` scrolls to 0,0 on `beforeprint` (and back on
+  `afterprint`) and clears the selection.
+- **CI:** job `print-marking` runs ONLY the two print modules, in `check`'s needs; a skip fails it; it needs **211
+  PASSED** (raise that floor — in `ci.yml` AND `MIN_PASSED` of `tests/guards/test_print_marking_ci_wiring.py` —
+  whenever the modules gain tests). No `if:` on the job, its steps or `check` (R-128). **A red `print-marking` leaves
+  `check` SKIPPED, and GitHub counts a skipped required check as passing: the merge waits on the lead reading every
+  context** (ADR-0564), not on GitHub. The session-close skill's §8 lists twelve contexts (R-118).
+- **Verified:** design and two attacks, builder, a Fable first verifier, an OPUS second verifier (Fable spent at
+  ~13:01Z, R-128 — ADR-0564's routing not met on that one step), each loop fixed and re-verified (HOT-RV2: PASS).
+  CI runs the injected-margin `page.pdf` simulation (faithful sheet for sheet in Chromium 158 for a page printed from
+  its top); the headed real dialog ran on the build machine only; `page.pdf` never shows the scroll clip, so the
+  scroll / selection / full-screen-exit witnesses read the event. The gate and the trial merge into #738: SESSION-LOG.
 
-## UNVERIFIED (ADR-0567)
+## The operator's workaround — KEEP until this pull request is merged
 
-- **Whether a project-file `modelSettings` entry for `claude-fable-5-2` beats the "experiment" source in a NEW cloud
-  session.** Not tested. The next Fable 5.2 session's first `get_session` settles it: `max_tokens` 1,000,000 means the
-  entry won; 400,000 means it did not, and the operator types `/autocompact 1m` as before.
-- ADR-0564's own UNVERIFIED items (a cloud session honouring the project file's `modelSettings` at all; Sonnet 5.5
-  taking a 1M window) are not settled by this change.
+Print POLARIS pages with Margins **"Default"**, the page **Size at 100 %**, **no chart in full screen**, the page
+**scrolled to the TOP**, and **never "Selection only"**.
 
-## Not touched
+## Disclosed / UNVERIFIED (ADR-0568 "Deliberately NOT done")
 
-- **LODESTAR build PR #738** is in stage E under the lead of session A181 and is NOT touched by this pull request.
-- `CLAUDE.md` and `.claude/skills/` state no "Fable already defaults to 1M" premise (grepped); only ADR-0564 does.
+- Rule Z's cost: what a script drew at the screen's Size keeps it (timeline tick labels at 175 %); a page wider than
+  the sheet at 100 % (`/standards`' "Source" column, `/sra`'s header) needs the dialog's **Scale**, not the Size menu.
+- Q7: `position:fixed!important` holds one shape only (an unlayered type-only `position` rule); the list of shapes it
+  does not hold is in ADR-0568; none is shipped.
+- Scripting off + "Selection only" (expected to stand); the scroll clip's trigger; a horizontal scroll; the `.cf-max`
+  frame's first line under the top bar; the half-cut margin-box line at None (pre-existing); Chromium other than 158
+  (CI installed 159 on 2026-12-10, playwright unpinned); Firefox / Safari / Edge; a physical printer; a live runner.
 
-## Gate (this change)
+## Carried forward
 
-Docs and one JSON setting only. The gate run for it, and its results, are in SESSION-LOG's ADR-0567 entry. CI's result is read off the
-pull request's checks, never off this file.
+- After this merges: **#738 merges `main`** (the trial merge is in SESSION-LOG), then the operator's workaround can go.
+- LODESTAR #738's own owed items stand in its rulings (R-132 / R-135 first: name the converter used and never shade
+  silently on a conversion with no work blocks).
 
 # (prior) handoffs — archived
 
