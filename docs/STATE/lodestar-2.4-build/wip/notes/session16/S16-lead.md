@@ -87,3 +87,8 @@ the tree and the API are the truth.
   (wf_2450ee44-4a3) running: Opus builder in wt/HOT, then Fable V1 / V2 (Opus fallback), each with fix + re-verify.
 - C': third re-verify of loop 1 (R-114 allowlist) running.
 - The operator's workaround amended: Margins "Default" AND page Size 100 %.
+
+## 05:15Z-14:31Z — C' and the hotfix through their loops; Fable spent; C' CARRIED IN; the TEST BUILD delivered; hand-off final
+- Rulings R-117 … R-130 (see the rulings file). C' DONE (22614e19); the operator's file back (R-126) and probed through the BUILT
+  archive: PASS. Test build at 2cd680cd, downloaded back and its sha256 checked. Fable's week spent at 13:01Z (R-128).
+- The hotfix: HOT-FIX2 (R-128: Selection only, wiring and scroll survivors) running at the hand-off.

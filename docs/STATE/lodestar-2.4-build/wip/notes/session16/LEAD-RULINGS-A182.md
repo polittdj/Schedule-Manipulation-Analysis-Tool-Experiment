@@ -493,3 +493,46 @@
   rows and Text4 set on 18 rows — the same counts R-77 / R-80 recorded for yesterday's file. Treated as the operator's file.
 - R-101's UNVERIFIED items that needed it are OPEN AGAIN: C' on their file (Text4 = swimlane, Flag13 = include; the four bars
   6997, 5541, 5540, 5543 unshaded, 6530 / 6531 / 5542 / 6998 kept) — run on the C' carry-in tree and on the test build.
+
+## R-127 (12:37Z) — C' is DONE (both loops closed: RV2 PASS) and is being CARRIED IN; what the lead read, and what it did not
+- SPL-RV2: fixer 2's diff only what R-121 / R-124 order (one pin moved by name, R-124); SPL-V2's 31 mutants: 30 red by name, M33
+  EQUIVALENT (shown); fuzz survivors HIDDEN 0 of 8; guard 3 on 72 files / 28,173 tasks OTHER 0; C' by hand 124 = code; 3.10 = 3.13.
+- THE JOIN (`wt/JOIN2` at f258dcdc = #738's head): 11 files; every single-lane file equals the lane's; lodestar_studio.py equals
+  a three-way merge (0 conflicts) with lane X's tour sentence.
+- READ BY THE LEAD WHOLE: the web side (lodestar_schedule.py: `unshaded_why`, `unshaded_named`, `_done_part` over `_shading`;
+  lodestar_studio.py: `_unshaded_notices`) — each against R-86 / R-90's words: a withheld task or a segment other than the last
+  ending strictly before the DRAWN done point -> no done part; the notice page-only, drawn items only, capped like the left-out
+  list. NOT READ LINE BY LINE BY THE LEAD: schedule_read.py's 1,162-line diff (the reader) — read whole by two Fable verifiers
+  and four Opus re-verifiers, each with its own implementation of the rule; the lead read its rulings' outcomes and the
+  re-verifiers' census numbers. NAMED here so the ADR can say who read what (the context budget, 72 %, was the reason).
+- `carry-in-c-prime` (wf_6e1961d3-e92): an independent Opus reviewer (every moved assert of R-95's files judged; the gate; the
+  archive in a copy; 3.10) and an Opus probe of the BUILT archive on the OPERATOR'S OWN FILE (Text4 / Flag13) that renders and
+  LOOKS. The lead commits after both return.
+
+## R-128 (13:35Z) — FABLE'S WEEK IS SPENT (13:01Z; resets 2026-12-17 05:00Z); the hotfix's second verifier ran on Opus; its findings ruled
+- The Fable HOT-V2 died on the usage limit at ~13:01Z mid-run; the script's fallback re-ran it on Opus 5.5 (R-106). From now EVERY
+  agent is Opus (or Sonnet for chores) until the reset. NAMED for the ADRs: lanes S and X and C' each had their Fable second
+  verifier (LS-V2, LX-V2, SPL-V2); the POLARIS hotfix had a Fable FIRST verifier (HOT-V1) and an OPUS second verifier (HOT-V2) —
+  ADR-0564's routing for a LAW 1 stage not met on that one step, by the budget, said in ADR-0568.
+- HOT-V2 (Opus): S1 (PRODUCT, LAW 1, ALSO ON MAIN): the print dialog's "Selection only" option prints the selected text with NO
+  marking. RULED: FIXED IN THIS PR by the measured option (the selection cleared on beforeprint — the bars and the page print
+  as usual); red first in the real dialog; a witness CI can run if one exists, else the dialog battery says so.
+- T-ci2 (four wiring mutants survive: a step-level `if: false`, a step-level `if: hashFiles(...)`, a `shell:` change, a
+  `check`-level `if:`), T-pg1 (printguard's reset deferred by setTimeout 0), T-pg2 (scrolls of 300 px or less ignored): LAW 1
+  guard survivors -> FIXED IN THIS PR (ADR-0564): the wiring guard reads every step's and every job's `if:` and `shell:`; the
+  scroll witness reads the offset in the same evaluate as the dispatch and also scrolls a small distance. N-ci1 (a SKIPPED required
+  check counts as passing on GitHub): the guard forbids any `if:` on the print-marking job, its steps and `check` — said in ADR-0568.
+- X-q7a / X-q7b (TEXT): the base.css comment and Q7's disclosed list made true (every un-marking shape the attacks measured).
+
+## R-129 / R-130 (13:40Z) — C' CARRIED IN (22614e19); one pin moved by name; THE EARLY TEST BUILD DELIVERED (2cd680cd)
+- C-REVIEW: 0 asserts loosened (R-95's counts kept); 64 of 65 files green; the one red was C'-caused:
+  `test_lodestar_page_space_browser.py::test_the_schedule_population_paints_spans_marks_and_runs` — its four real-file
+  place != colour witnesses are 3849 / 3858, which C' unshades. R-129: the pin moves BY NAME `apart >= 4` -> `apart == 0`, the
+  old line in a comment, the reason in the docstring; mutant R2 stays killed by the synthetic
+  `test_lodestar_progress_browser.py::test_a_finished_span_takes_its_swimlanes_colour_never_its_place` (measured by C-REVIEW).
+- C-OPFILE (the built archive on the OPERATOR'S file, Text4 / Flag13): PASS — the four unshaded, the four shaded as before, the
+  notice exact, renders looked at, three restores identical, 3.10 = 3.13; red first on the base archive.
+- 22614e19 = C' + the archive (31b29c4d…) + the wheel + nine installers; pyz + installers + state docs 123 passed; ruff clean.
+- R-130: the TEST archive "LODESTAR 2.5.0 TEST 2026-12-11 22614e1" (sha256 64c53c6b…) committed at 2cd680cd under
+  `session16/test-build/` with TEST-BUILD.md; downloaded back from its raw address here: 200, the same sha256. Handed to the
+  operator with PowerShell steps; the build goes on (R-87).
