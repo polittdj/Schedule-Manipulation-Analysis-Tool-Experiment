@@ -16,3 +16,5 @@ Times UTC; ET to the operator. Testimony for the next lead: the tree and the API
 - 17:42Z: CONV-B DONE, CONV-V1 FINDINGS -> R-143; loop-1 chain wf_07c4a10f-e8f (FIX1 -> RV1 -> V2) running. BACKUP branch claude/a183-backup (4470634, no PR, no CI trigger): notes + CONV patches.
 - 19:15Z: CONV loop 1 closed (FIX1, RV1 PASS); CONV-V2 0 PRODUCT -> R-146; loop-2 chain wf_70746940-c2a (FIX2 -> RV2). #738 CI #2245 GREEN. R-145: operator OK to merge #759 when green (a8311e8).
 - 20:04Z: #759 MERGED (ad6bfebe; R-145). main merged into #738 (installers regenerated from the merged tree); session17 notes committed on #738.
+- 20:32Z: CONV loops closed (R-147, lead's X3/X1 tests); carry-in staged on wt/b738 (pyz d232942e…); CONV-CR + CONV-OP running in parallel.
+- 20:40Z: CONV-CR CLEAN, CONV-OP PASS (lead looked at the card and notice screenshots); carry-in committed; TEST bundle committed under session17/test-build/.

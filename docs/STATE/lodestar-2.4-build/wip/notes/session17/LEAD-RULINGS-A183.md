@@ -134,3 +134,22 @@
 - README :486 (SF_MPXJ_HOME advice: pointed at POLARIS's July folder it now refuses every .mpp): the lead's close-out edit.
 - CHAIN: CONV-FIX2 (Opus) -> CONV-RV2 (Opus; the diff + every earlier mutant + V2's W14c / W24 / W44 + the census + the 3.10
   built-archive user path, once). Then the carry-in to #738 (after #759 merges and main is merged in).
+
+## R-147 (20:32Z) — lane CONV loop 2: FIX2 built R-146 (its own gate cut off by the harness; RV2 ran it: all green); RV2 REOPEN on X3 only — FIXED by the lead (tests only)
+- RV2 (Opus): FIX2's diff only R-146; 48 mutants + M9: all red except MF1b / RV3 (equivalent); census 5340/166/4, 0 of 72 vs
+  daee665, 3.10 == 3.13 0 of 72; the 3.10 user path (named with mpxj/ beside; refused by name, 0 JVM without); gate green
+  (pin 56, bridge 263, intake 38, server 197, splits 243 0 skipped, ruff / format / mypy / bandit clean; pyz: REBUILD NEEDED).
+- X3 (TEETH, LAW 2 guard): a check that judged non-.class files under classes only in META-INF survived; the JVM reads
+  classes/org/mpxj/mspdi/schema/jaxb.properties on every conversion (it picks the JAXB factory that writes the MSPDI). DONE by the
+  lead: T6 case "a resource in a package". X1 (a STOP list naming only the first passed-over folder survived): DONE, a test with
+  two passed-over folders (beside as mpxj/ and tools/mpxj/). X2 (a hidden entry under classes skipped): ACCEPTED as a NOTE (no JVM
+  lookup uses a hidden name, RV2 measured).
+- PROOF: pin file 58 passed on T. In copies: control 9 failed / 49 passed (copy-environment reds, the same 9 RV2 saw); X1 mutant =
+  the 9 + `…names_every_converter_passed_over`; X3 mutant = the 9 + `…not_ours[a resource in a package]`: each red BY NAME.
+- LANE CONV LOOPS CLOSED. README / ADR sentences (DESIGN-v2 §6, R-139's limits, README :486 SF_MPXJ_HOME) go to stage F with the
+  other named limits. CARRY-IN next: onto #738's head 2df26c0, archive + wheel + installers rebuilt, an independent carry-in
+  review and a built-archive probe before the commit.
+
+## R-148 (20:33Z) — the Codex review of #759 (started 20:01:45Z, seconds before the merge): COMPLETED 20:06:26Z on a8311e8 with NO findings
+- Read by the lead: its summary comment "Code Review ✅ Completed" on a8311e8; 0 review comments; 0 reviews. Nothing to fix on main.
+- LESSON (stage F): marking a PR ready starts the Codex bot; the lead merged before it finished. Wait for it (≈5 min) next time.
