@@ -593,3 +593,22 @@
   and every MpxjToMspdi.class on the machine with its date and SHA-256). b738's class sha256 for comparison: db634566…
 - R-132's hole stands whatever the answer: LODESTAR must say WHICH converter it used (path and fingerprint) on the page and in
   the console, and must never shade silently on a conversion that carries no work blocks while tasks have progress.
+
+## R-135 (15:33Z) — SETTLED by the operator's machine: the TEST build ran a JULY converter from an old POLARIS install (R-133 WITHDRAWN)
+- Their two PowerShell answers (screenshots, ~15:20Z): JAVA_HOME = C:\Program Files (x86)\java\jdk-11.0.18.10-hotspot (JAVA 11); no
+  MPXJ pin set. MpxjToMspdi.class copies on the machine, by SHA-256 (the lead mapped each through the GitHub API's history of
+  tools/mpxj/classes/MpxjToMspdi.class): DB634566… = 163d1942 (2026-09-15, writes TimephasedData — the current one) in their
+  Documents clone and two worktrees; 1A2C05DC… = 42d92dc9 (2026-07-16, writes NO work blocks) in
+  AppData\Local\ScheduleForensics\tools\mpxj (the INSTALLED POLARIS, dated 7/17/2026), their home clone, smat and two worktrees;
+  3C845C… = 50b1d528 (2026-07-07) in SMAT-SANDBOX.
+- SO: the TEST build had no mpxj folder beside it; the bridge's install-root search (`_install_roots()`) found the INSTALLED
+  POLARIS folder AppData\Local\ScheduleForensics, whose converter is the JULY one (no TimephasedData) -> every task "silent" ->
+  C' shaded across the four stops WITHOUT a notice: exactly OPFILE2's route (2). R-132's story was RIGHT; R-133's refutation was
+  WRONG — it took the version their desktop POLARIS shows (1.0.294, which runs from elsewhere: the Documents clone holds the
+  September class) for the version of the INSTALLED folder. The lead's error, recorded.
+- THE HOLE IS CONFIRMED ON A REAL MACHINE (LAW 2): R-132's owed item is FIRST for the next lead — LODESTAR must name the converter
+  it used (path and fingerprint) and must not shade silently on a conversion with no work blocks while tasks have progress;
+  prefer refusing, by name, a converter that is not the one this LODESTAR was built and tested with (sha256 pin), or one too old.
+- JAVA 11 on their JAVA_HOME: the September converter's class file needs a newer Java (mpp_bridge's own constant says which —
+  read it); the next TEST bundle must ship its mpxj folder AND be checked against their Java: ask `java -version` and where
+  `java` resolves before handing it over, or the next run will refuse to convert (by name, if the bridge is right).
