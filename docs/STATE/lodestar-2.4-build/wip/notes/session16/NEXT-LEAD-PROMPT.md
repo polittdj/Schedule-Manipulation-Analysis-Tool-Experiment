@@ -12,9 +12,14 @@ from its last entry up. Everything is testimony; the tree and the API are the tr
   fix (89e791a6, 10b88528), **C' (22614e19: a stopped task is drawn unshaded; the reader's calendar allowlist)**, and the early
   TEST build under `session16/test-build/` (R-130). CI #2236 on 10b88528: SUCCESS; installer-smoke #947 / #948 on 22614e19 /
   2cd680cd: success; CI #2239 on 2cd680cd was IN PROGRESS at the time above — READ IT FIRST.
-- **THE OPERATOR HAS THE TEST BUILD** ("LODESTAR 2.5.0 TEST 2026-12-11 22614e1", sha256 64c53c6b…, PowerShell steps given at
-  ~14:45Z). Their answers are OWED: the browser opening by itself (Windows opener), Chrome / Edge translate offer, real
-  PowerPoint on the eight bars, the four unshaded bars on their file. Record each answer as a ruling.
+- **THE OPERATOR RAN THE TEST BUILD** (R-131): the browser opened by itself (Windows opener: settled); Chrome kept its translate
+  menu item but did NOT translate the page (opt-out holds). Their exported deck showed ALL EIGHT bars shaded; OPFILE2 (R-132)
+  proved the TEST archive itself unshades the four on their file, and reproduced their deck only with an OLD converter (no
+  TimephasedData): the test build was handed WITHOUT an `mpxj` folder and the bridge fell back to an older POLARIS install's
+  converter (UNVERIFIED: asked them their POLARIS version). OWED FIRST: (1) the LAW 2 hole R-132 names — C' must never shade
+  silently because the CONVERTER gave no work records (design by measurement: refuse a converter too old by name, or withhold
+  and say so; attack; build; two verifiers); (2) a TEST bundle WITH its mpxj folder (zip at a pushed commit, sha256), handed
+  again; ask again: the four bars on their file, and real PowerPoint.
 - **POLARIS print hotfix** (worktree `$B/wt/HOT` at main a6e81648, all edits uncommitted there and in
   `session16/wip/HOT-*.patch`; the PR goes from `claude/gallant-carson-8qzjsc`): base.css (H Z B T U R G F), chartframe.js (exit
   fullscreen), printguard.js (scroll to top, R-125; clear the selection, R-128), the two print modules, the wiring guard, the

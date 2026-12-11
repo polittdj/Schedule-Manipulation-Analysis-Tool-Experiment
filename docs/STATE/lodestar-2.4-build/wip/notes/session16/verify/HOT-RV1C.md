@@ -48,3 +48,13 @@ A4 the old mutants still red with the new printguard (printguard changed => base
   mInk -> legibly[console]; mImp -> test_a_type_only_page_rule_cannot_put_the_bars_back_in_the_flow; mZ -> W10[1.75-Letter].
   Same names as RV1 / RV1B. The rest of RV1's list (V1's v* variants and triage): CARRIED, not re-run — their inputs (base.css,
   chartframe.js, the witnesses) are byte-identical to RV1's; only printguard.js and three added tests differ.
+- 12:32Z mG -> cui green (55), guard test_the_guarded_sheet_at_margin_none_keeps_the_bars_off_the_notice[paged-deck-landscape]: RED by RV1's name.
+  T unchanged by me (git status / diff stat as at start; printguard.js cmp = RV1B's P). No process of mine left.
+## VERDICT 12:33Z: PASS. 0 PRODUCT. TEXT-1 (minor, backlog): the new IIFE's comment says the scroll clip hits "EVERY sheet" of a
+scrolled page; it is page-dependent (FIX1B: /help scrolled 3000 not clipped before the carry) — scope it to "a page that is
+clipped", or say the trigger is unmeasured. NOTE-1: ADR-0566 l.36 "reads nothing of the page" is stale -> ADR-0568 amendment
+(R-125 already names it). NOTE-2: printguard.js joins the wheel / installers lockstep drift (close-out). NOTE-3: `-o addopts=--co`
+passes the wiring guard but the job's floor fails it closed (RV1B's NOTE, still true at 205).
+UNVERIFIED: a HORIZONTALLY scrolled page at None (the reset covers scrollX; the right-edge clip itself not measured); a page whose
+content scrolls in an inner container (window.scrollY 0); what triggers the clip on /analysis but not /help; a desktop Chrome /
+Edge; the CI runner; the wheel's own scroll with scripting off (moot: one sheet).

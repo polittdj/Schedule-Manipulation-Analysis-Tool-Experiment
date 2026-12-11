@@ -536,3 +536,36 @@
 - R-130: the TEST archive "LODESTAR 2.5.0 TEST 2026-12-11 22614e1" (sha256 64c53c6b…) committed at 2cd680cd under
   `session16/test-build/` with TEST-BUILD.md; downloaded back from its raw address here: 200, the same sha256. Handed to the
   operator with PowerShell steps; the build goes on (R-87).
+
+## R-131 (14:49Z) — THE OPERATOR ON THE TEST BUILD (typed ~14:47Z): the opener works; the translate opt-out holds; their deck shows ALL EIGHT bars shaded — probed
+- Their words: "The browser did open by itself after step 5. Chrome did offer a translate option in the settings but when I told
+  it to translate the load page to another language it did not." So: (1) Windows' opener (os.startfile, lane S, R-98 N1)
+  WORKS on their machine — its UNVERIFIED item settled for Windows 11 / their Python. (2) The translate opt-out HOLDS: Chrome
+  keeps its menu item but does not translate the page (the operator's answer 4, R-77; R-100 item 11): settled as acceptable
+  unless they say otherwise.
+- They sent their exported deck, workbook and the .mpp again (scratch only: `scratch/operator/run2/`; the .mpp is a THIRD
+  byte-version, sha256 9de3e59b…). MEASURED by the lead on their deck: ALL EIGHT progress bars carry "Done part" shapes —
+  6997, 5541, 5540, 5543 included — where the C-OPFILE probe of the same code on the e3a4845b file found those four UNSHADED.
+  No export carries a build identity (R-80 (iii)), so the deck cannot say which LODESTAR made it. An Opus probe (OPFILE2) runs
+  the TEST archive on THIS .mpp and compares its own export with their deck: (A) the TEST build unshades them -> their deck came
+  from another LODESTAR (their installed one?) — ask them; (B) it shades them -> a finding: why, from the reader, on this file.
+- Their PowerPoint answer (do the eight bars look right in real PowerPoint) is not yet given; it waits for OPFILE2.
+
+## R-132 (14:56Z) — OPFILE2: the TEST build is right on the operator's file; their all-shaded deck is reproduced ONLY by an OLD CONVERTER (a LAW 2 hole)
+- MEASURED (OPFILE2, Opus, Python 3.10 -I): the TEST archive on their newest .mpp (c30e1e44…; it differs from e3a4845b by 10 OLE
+  bytes and its XML only in <CurrentDate>) draws 6997 / 5541 / 5540 / 5543 UNSHADED with the notice. Their deck equals TEST's
+  own export EXCEPT those four bars' Done shapes and done-part cells. It is reproduced byte for byte by exactly three routes:
+  (1) the pre-C' base archive; (2) the TEST archive with a converter that writes NO TimephasedData (MPXJ's setWriteTimephasedData
+  off = before ADR-0491 / v1.0.259) — shaded SILENTLY, no notice; (3) TEST restoring that deck. Their installed ab48e3e is
+  excluded (it draws no done part at all).
+- THE LIKELY STORY (UNVERIFIED until the operator answers): the TEST build was handed WITHOUT an `mpxj` folder beside it, so the
+  bridge fell back (mpp_bridge: `_install_roots()` -> `<install>/tools/mpxj`) to the converter of an OLDER POLARIS install on
+  their machine — one that writes no work blocks — and C' saw every task as "silent" (R-83 L3: no blocks -> drawn as today).
+- RULED: a LAW 2 HOLE in what 2.5.0 would ship, not only in the hand-over: C' must never shade silently because the CONVERTER
+  (not the file) gave no work records. OWED, a NUMBERS item for the next lead (design, attack, build, two verifiers): the
+  bridge establishes which converter ran (the vendored one's sha256 or a version it reports) and refuses, BY NAME, a converter
+  too old to write TimephasedData — or the reader, when a converted file carries NO work blocks while tasks have progress,
+  withholds every such task and the page says why; the design chooses by measurement. The hand-over of any build carries its
+  own `mpxj` folder (as the release's README already demands: "Keep the whole mpxj folder beside LODESTAR.pyz").
+- THE OPERATOR'S TEST of C' on their machine is therefore NOT yet valid; asked (one line) what POLARIS version is installed; the
+  next lead hands them a TEST bundle WITH its mpxj folder (a zip at a pushed commit, sha256 given) and asks them to look again.
