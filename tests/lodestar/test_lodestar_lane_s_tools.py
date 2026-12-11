@@ -84,12 +84,12 @@ def planted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="planted shell programs: POSIX only")
 
-#: ``{full}`` is a FULL folder that exists and holds NO tool (:func:`_path`): the tests must not depend
-#: on what this machine's ``/usr/bin`` holds — CI's runner HAS a real ``pwsh`` and ``xdg-open`` there,
-#: so ``.:/usr/bin:/bin`` found them by the rule (rightly: a full entry) and six asserts that meant
-#: "the PLANTED one is never taken" read "nothing is found" instead (CI #2234, 2026-12-11; reproduced
-#: here by giving the machine a ``pwsh`` and an ``xdg-open`` in ``/usr/bin``). What the planted
-#: programs prove is unchanged: ``_marks`` is still empty on every case.
+#: ``{full}`` is a FULL folder that exists and holds NO tool (:func:`_path`): the tests must not
+#: depend on what this machine's ``/usr/bin`` holds. CI's runner HAS a real ``pwsh`` and
+#: ``xdg-open`` there, so ``.:/usr/bin:/bin`` found them by the rule (rightly: a full entry) and six
+#: asserts that meant "the PLANTED one is never taken" read "nothing is found" instead (CI #2234,
+#: 2026-12-11; reproduced here by giving the machine a ``pwsh`` and an ``xdg-open`` in
+#: ``/usr/bin``). What the planted programs prove is unchanged: ``_marks`` is still empty.
 _PATHS = {
     "dot-first": ".:{full}",
     "empty-first": ":{full}",
