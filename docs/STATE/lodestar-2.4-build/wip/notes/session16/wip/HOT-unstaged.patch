@@ -1,0 +1,1324 @@
+diff --git a/.claude/skills/session-close/SKILL.md b/.claude/skills/session-close/SKILL.md
+index 7d3611db..e450fdd5 100644
+--- a/.claude/skills/session-close/SKILL.md
++++ b/.claude/skills/session-close/SKILL.md
+@@ -137,16 +137,16 @@ git push -u origin <branch>                        # retry 2s/4s/8s/16s on netwo
+   restart the branch from the latest default branch and open a **new** PR. Never stack new commits on
+   already-merged history.
+ - CI takes ~11 min to register checks; `test (3.11)`/`test (3.13)` run ~30 min. On a PR that touches
+-  the installers, **eleven** checks must go green: `test (3.11)` · `test (3.13)` ·
+-  `browser (measured-box proof)` · `floor (declared minimum)` ·
++  the installers, **twelve** checks must go green: `test (3.11)` · `test (3.13)` ·
++  `browser (measured-box proof)` · `print marking (Law 1, every sheet)` · `floor (declared minimum)` ·
+   `cui-guard (Law 1 blocklist over this push/PR's diff)` · `lodestar on Python 3.10 (ubuntu-latest)` ·
+   `lodestar on Python 3.10 (windows-latest)` · `lodestar on Python 3.10 (macos-latest)` · `check` ·
+-  `linux` · `windows` (counted from `ci.yml` and `installer-smoke.yml`, 2026-12-08). `floor` is new in
++  `linux` · `windows` (counted from `ci.yml` and `installer-smoke.yml`, 2026-12-08; `print marking` added by ADR-0568, 2026-12-11). `floor` is new in
+   ADR-0346 — it installs at `constraints/floor.txt`, asserts the pins actually bound, then runs the
+-  suite and parity. `check` needs `test`, `floor`, `cui-guard` and `lodestar-py310` (not `browser`).
++  suite and parity. `check` needs `test`, `floor`, `cui-guard`, `lodestar-py310` and `print-marking` (not `browser`).
+   `linux`/`windows` come from `installer-smoke.yml`, which is **path-filtered** to `installer/**`,
+   `tools/installer/**` and its own workflow file — so a PR outside those paths legitimately shows
+-  **nine**. Confirm which set applies before calling a run incomplete.
++  **ten**. Confirm which set applies before calling a run incomplete.
+ 
+ ## 9. Do not merge mid-round
+ 
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index a488cdc6..9f74f0ab 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -197,6 +197,58 @@ jobs:
+             exit 1
+           fi
+ 
++  # LAW 1 on paper (R-104 / ADR-0568): every printed sheet of a POLARIS page carries the session's
++  # marking at the print dialog's margins, and a browser that cannot mark every sheet prints ONE
++  # marked sheet (ADR-0566). These two modules are the witness: the paper itself read sheet by
++  # sheet (a std-lib PDF reader, no poppler), the dialog's "Margins: None" simulated by an injected
++  # @page margin (measured faithful to the real dialog, sheet for sheet, in Chromium 158, for a page
++  # printed from its top — NOT for one printed while scrolled, which only the dialog clips: R-122),
++  # and each check's twin red by name. Main printed the middle sheets of every multi-sheet page UNMARKED at
++  # "None" and nothing in `check`'s needs could see it: the `browser` job above runs these modules
++  # too, but it is outside `needs` for its render flakes. A Law 1 witness that cannot block a merge
++  # guards nothing, so this job runs ONLY these two modules (no render-flake module) and IS in
++  # `needs`. Same install as `browser`.
++  print-marking:
++    name: print marking (Law 1, every sheet)
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
++
++      - name: Set up Python 3.11
++        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
++        with:
++          python-version: "3.11"
++          cache: pip
++          cache-dependency-path: pyproject.toml
++
++      - name: Install (package + dev toolchain + browser)
++        run: |
++          python -m pip install --upgrade pip
++          python -m pip install -e '.[dev,browser]'
++          python -m playwright install --with-deps chromium
++
++      # `set -o pipefail` is load-bearing (GitHub's shell is `bash -e {0}`, no pipefail: `pytest |
++      # tee` would yield TEE's exit code). A skip is a FAILURE: both modules skip without
++      # playwright, and a witness that skipped measured nothing.
++      - name: Every sheet carries the marking, and a skip is a FAILURE
++        run: |
++          set -o pipefail
++          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py -p no:cacheprovider -rs 2>&1 | tee print.txt
++          if grep -qE "^SKIPPED|[0-9]+ skipped" print.txt; then
++            echo "::error::the print-marking witness SKIPPED — no sheet was read"
++            grep -E "^SKIPPED" print.txt || true
++            exit 1
++          fi
++          # A run that PASSED too few tests read too few sheets, and exits 0 all the same: `--co`
++          # (on this line or through PYTEST_ADDOPTS) only collects ("N tests collected", no
++          # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
++          # least the tests the two modules hold (R-122). Raise the floor with the modules.
++          passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
++          if [ "${passed:-0}" -lt 205 ]; then
++            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 205"
++            exit 1
++          fi
++
+   # The DECLARED MINIMUM, executed (ADR-0346). The `test` matrix above installs unbounded and
+   # therefore always measures the NEWEST resolution; nothing measured the oldest one we claim to
+   # support. That gap was not theoretical — the same commit gave pytest 8.0.2 FAIL / 8.4.2 FAIL /
+@@ -441,9 +493,12 @@ jobs:
+   # means a schedule/Office artifact is about to enter the tree — Law 1 must block the merge.
+   # `lodestar-py310` joins (ADR-0548): std-lib only, no browser, and a red one means the program
+   # the operator shares no longer runs on the Python its README tells a recipient to install.
++  # `print-marking` joins (ADR-0568): Law 1 on paper — a red one means some printed sheet of a
++  # POLARIS page carries no marking; it runs only the two print modules, none of the browser
++  # job's render-flake modules.
+   check:
+     name: check
+-    needs: [test, floor, cui-guard, lodestar-py310]
++    needs: [test, floor, cui-guard, lodestar-py310, print-marking]
+     runs-on: ubuntu-latest
+     steps:
+       - run: echo "all matrix jobs passed"
+diff --git a/src/schedule_forensics/web/static/base.css b/src/schedule_forensics/web/static/base.css
+index e732fc49..ba3bb587 100644
+--- a/src/schedule_forensics/web/static/base.css
++++ b/src/schedule_forensics/web/static/base.css
+@@ -266,6 +266,47 @@ cursor:pointer;text-decoration:underline}
+   :root:has(>body>.cui-banner.cui){page:cui}
+   :root:has(>body>.cui-banner.unclassified){page:unclassified}
+   .cui-banner{-webkit-print-color-adjust:exact;print-color-adjust:exact;position:relative;z-index:2}
++  /* R-104 / ADR-0568 (Law 1): the print dialog's Margins "None", "Minimum" (its "Headers and
++     footers" box off) and a small "Custom" take the @page margin away, and the margin boxes
++     above go with it: Chromium places them off the paper, so every sheet between the first and
++     the last printed with NO marking (measured in the real dialog, /help at None: Letter sheets
++     2..22 of 23). The two bars are therefore ALSO fixed boxes, which Chromium paints on every
++     sheet at every margin. The machine's telemetry dock is the one other fixed box at the
++     bottom edge: it does not print, so nothing shares the bars' bands and no machine figure
++     reaches the paper. */
++  #sysmonDock{display:none!important}
++  /* Rule F (R-119): a chart put in full screen (chartframe.js, the Fullscreen API) is in the
++     browser's top layer, painted above every z-index: printed, it covered both bars on every
++     sheet (measured in the real dialog, Margins None: every sheet unmarked). It does not print;
++     the page prints as at rest. chartframe.js also leaves full screen before a print, which
++     gives the chart back to the page where the browser lays the print out after the exit. */
++  :not(:root):fullscreen{display:none!important}
++  /* Rule Z: the screen's Size menu (theme.js sets the root's zoom from the operator's choice)
++     does not reach the bars. Zoomed to 175 %, their one-line marking below ran past the
++     sheet's right edge and lost its last letters, on every sheet AND on the guarded sheet of
++     the block after this one (where the in-flow bar had wrapped, whole). The paper is the
++     100 % print — but what a script drew at the screen's Size keeps it (the timeline's tick
++     labels); a page wider than the sheet at 100 % needs the print dialog's Scale, not the Size
++     menu (measured: a print at Size 90 % kept a column of /standards that the 100 % print
++     cuts; the dialog's Scale 90 % gives it back). */
++  html{zoom:1!important}
++  /* The bars: fixed (painted on every sheet), the full width, ONE line sized in vw (in print
++     the page area's width, so the marking is 2 % of it on any paper, scale or margin), black on
++     white in every theme with or without "Background graphics", above every other fixed box,
++     and set 2.6vw in from the paper's edge. position is !important so that a page's own
++     unlayered type-only rule cannot put them back in the flow (a layered one can: ADR-0568). */
++  body>.cui-banner{position:fixed!important;left:0;right:0;margin:0!important;z-index:2147483000;
++    font:700 2vw/1.25 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.12em;
++    padding:.35vw 1vw;white-space:nowrap;color:#000!important;background:#fff!important;
++    border:0!important;box-shadow:none!important}
++  body>.cui-banner:not(.bottom){top:2.6vw}
++  body>.cui-banner.bottom{bottom:2.6vw}
++  /* The bars' room: the body's padding at the top and the bottom of EVERY sheet. "clone" repeats
++     the padding at each sheet break; without it (padding alone) the content of every sheet but
++     the first ran under the top bar. The paged One-Pager deck (body.op-paged) lays out its own
++     sheets and is left alone. */
++  body:not(.op-paged){-webkit-box-decoration-break:clone;box-decoration-break:clone;
++    padding-top:7vw!important;padding-bottom:7vw!important}
+   /* jarvis's decorative scanline (hud.css: a fixed, full-viewport body::after, mix-blend-mode
+      screen) prints WITHOUT background graphics as one opaque white sheet over every page's
+      content: measured on /help, 21 sheets blank but for the margin marking. Off the paper. */
+@@ -300,6 +341,11 @@ cursor:pointer;text-decoration:underline}
+      the last where margin boxes are not painted. The hide rule is held the same two ways. */
+   html:not(.sf-print-marks):not(#sf-print-guard) body>*:not(.cui-banner):not(.sf-print-guard){
+     display:none!important}
++  /* R-104 / ADR-0568: guarded, the print is ONE sheet, so the bars need not be fixed: they stay
++     in the flow, as ADR-0566 measured them, above and below the notice and never over it (left
++     fixed, the top bar covered the notice's first line on a landscape sheet of the paged deck). */
++  html:not(.sf-print-marks) body>.cui-banner{position:relative!important;
++    top:auto;bottom:auto;margin:2.6vw 0!important}
+   @layer sf-print-guard{
+     html:not(.sf-print-marks) body>*:not(.cui-banner):not(.sf-print-guard){display:none!important}
+     html:not(.sf-print-marks) body>.cui-banner,
+diff --git a/src/schedule_forensics/web/static/chartframe.js b/src/schedule_forensics/web/static/chartframe.js
+index ad2a4cfc..532ce586 100644
+--- a/src/schedule_forensics/web/static/chartframe.js
++++ b/src/schedule_forensics/web/static/chartframe.js
+@@ -316,6 +316,13 @@
+     button("＋", "Zoom in", function () { setZoom(scale * ZOOM_STEP); });
+     button("Reset", "Reset zoom", function () { setZoom(1); });
+ 
++    // R-119 (Law 1): a chart in full screen is in the browser's top layer, above the printed
++    // marking bars. base.css does not print it at all; leaving full screen here first gives the
++    // chart back to the page wherever the browser lays the print out after the exit lands
++    // (Chromium's print dialog does, measured; its headless PDF does not: base.css still holds).
++    window.addEventListener("beforeprint", function () {
++      if (fsElement() === wrap) exitFs();
++    });
+     document.addEventListener("fullscreenchange", function () {
+       fsBtn.textContent = fsElement() === wrap ? "✕" : "⤢";
+       reflowSoon();
+diff --git a/src/schedule_forensics/web/static/printguard.js b/src/schedule_forensics/web/static/printguard.js
+index dbf92d78..eb0b56f2 100644
+--- a/src/schedule_forensics/web/static/printguard.js
++++ b/src/schedule_forensics/web/static/printguard.js
+@@ -13,7 +13,7 @@
+  * scripting off, or this file not loaded: the class is never set and the guard stays.
+  *
+  * Loaded first in <head>, synchronously, so the class is on <html> before anything can print.
+- * It reads nothing of the page and sends nothing anywhere. */
++ * It reads nothing of the page but where it is scrolled to (below), and sends nothing anywhere. */
+ (function () {
+   "use strict";
+   var FIRST_WITH_MARGIN_BOXES = 131;
+@@ -33,3 +33,37 @@
+     /* fail closed: the guard stays */
+   }
+ })();
++
++/* R-122 / ADR-0568 (Law 1) — print from the top. At the print dialog's Margins "None", Chromium
++ * clips the fixed marking bars (base.css) at the foot of EVERY sheet by a band that grows with how
++ * far the page is scrolled when the print starts: measured in the real dialog, a page scrolled
++ * 100 px down printed every sheet without its bottom bar, by window.print() and by Ctrl+P, while
++ * the top bar and the page's own content were whole (the same page at the top: every sheet
++ * marked). So the page is put at its top on "beforeprint" — before the print is laid out — and
++ * given its place back on "afterprint". The bars in base.css stay the guarantee everywhere else;
++ * scripting off, the guard above prints one sheet with the bars in the flow, where no scroll
++ * reaches them. */
++(function () {
++  "use strict";
++  var left = 0;
++  var top = 0;
++  var moved = false;
++  try {
++    window.addEventListener("beforeprint", function () {
++      left = window.scrollX;
++      top = window.scrollY;
++      if (left || top) {
++        moved = true;
++        window.scrollTo({ left: 0, top: 0, behavior: "instant" });
++      }
++    });
++    window.addEventListener("afterprint", function () {
++      if (moved) {
++        moved = false;
++        window.scrollTo({ left: left, top: top, behavior: "instant" });
++      }
++    });
++  } catch (e) {
++    /* no print events: nothing to move */
++  }
++})();
+diff --git a/tests/web/test_cui_marking_every_sheet_browser.py b/tests/web/test_cui_marking_every_sheet_browser.py
+index 1df0246b..ccdda424 100644
+--- a/tests/web/test_cui_marking_every_sheet_browser.py
++++ b/tests/web/test_cui_marking_every_sheet_browser.py
+@@ -95,6 +95,8 @@ class _Sheet:
+     runs: list[tuple[int, float, float]] = field(default_factory=list)
+     #: every filled shape, in paint order: (order, left, right, top, bottom) on the sheet
+     paints: list[tuple[int, float, float, float, float]] = field(default_factory=list)
++    #: the sheet's width (pt, its ``/MediaBox``): R-104's witnesses judge a line WHOLLY on it
++    width: float = 0.0
+ 
+     def _order(self) -> int:
+         return len(self.runs) + len(self.paints)
+@@ -253,7 +255,10 @@ class _Paper:
+         head = self._head(num)
+         box = re.search(rb"/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)", head)
+         assert box is not None
+-        sheet = _Sheet(height=float(box.group(4)) - float(box.group(2)))
++        sheet = _Sheet(
++            height=float(box.group(4)) - float(box.group(2)),
++            width=float(box.group(3)) - float(box.group(1)),
++        )
+         resources = self._dict(head, b"Resources")
+         contents = re.search(rb"/Contents\s*(?:(\d+)\s+0\s+R|\[([^\]]*)\])", head)
+         assert contents is not None, ("a sheet with no content", num)
+@@ -592,10 +597,14 @@ def _open(
+     *,
+     theme: str = "console",
+     css: Callable[[str], str] | None = None,
++    size: str | None = None,
+ ) -> Any:
+-    """``path`` in a new context in ``theme``; ``css`` rewrites the served base.css in-page."""
++    """``path`` in a new context in ``theme``; ``css`` rewrites the served base.css in-page;
++    ``size`` is the screen's Size menu (``localStorage sf-scale``, read by theme.js at load)."""
+     ctx = browser.new_context(viewport={"width": 1500, "height": 950})
+     ctx.add_init_script(f"try{{localStorage.setItem('sf-theme','{theme}')}}catch(e){{}}")
++    if size is not None:
++        ctx.add_init_script(f"try{{localStorage.setItem('sf-scale','{size}')}}catch(e){{}}")
+     page = ctx.new_page()
+     if css is not None:
+         rewrite = css
+@@ -1096,3 +1105,863 @@ def test_mutation_the_scanline_rule_on_screen_changes_the_screen(
+     with pytest.raises(AssertionError, match="the screen changes"):
+         _screen_unchanged(page, "jarvis", anchor="body::after")
+     page.context.close()
++
++
++# ── R-104 / ADR-0568: every sheet at EVERY margin of the print dialog (the fixed bars) ─────────
++#
++# ADR-0565's margin boxes exist only where the print dialog leaves an ``@page`` margin. Its
++# "Margins: None" — and "Minimum" with "Headers and footers" off, and a small "Custom" — takes the
++# margin away: Chromium places the boxes off the paper, and every sheet between the first and the
++# last printed UNMARKED (R-100, measured in the real dialog: /help on Letter, sheets 2..22 of 23).
++# base.css now ALSO prints the two bars as FIXED boxes, which Chromium paints on every sheet.
++#
++# CI has no print dialog. Its margin is SIMULATED: ``page.pdf`` at margin 0, the dialog's own
++# paper sizes, and ``@page{margin:M!important}`` appended to the served base.css for the default
++# page and both named pages. That route was measured against the REAL dialog (a headed Chromium
++# driven through its own controls), sheet for sheet — every sheet's marking lines within 1 pt —
++# on main and on the fix (R-116 / ADR-0568; Chromium 158 only). The screen's Size menu is
++# ``localStorage sf-scale``, set before the page loads, as theme.js reads it.
++#
++# THE PAPER IS READ (``_Paper``), never the DOM: per sheet, a line that is the marking word for
++# word, WHOLLY on the paper, in the sheet's top 15 % and in its bottom 15 %; printed at 7.5 pt or
++# more, legible as printed, not painted over by a shape filled after it, 2 % of the sheet's width
++# or more from its edge, and nothing else of the sheet printing within one of its ems or reaching
++# into the bar's own ground (nothing under the bar). Chromium does not write the
++# glyphs a sheet clips away (measured: a marking pushed past the right edge reads
++# "... INFORMATION • C" in the PDF itself), so a cut marking fails the words.
++#
++# Each part of the check has a twin: base.css rewritten IN THE PAGE (a route, never the file), and
++# the same check red BY NAME — the test ids carry the design's twin names (DESIGN-H-v3 §4).
++
++#: the print dialog's papers, (width, height) in pt
++DIALOG_PAPERS = {
++    "Letter": (612.0, 792.0),
++    "A4": (594.96, 841.92),
++    "A5": (420.0, 594.96),
++    "Legal": (612.0, 1008.0),
++}
++#: the dialog's "None" and a small "Custom" (4 pt): the @page margin the print is given
++DIALOG_MARGINS = ("0", "4pt")
++_DIALOG_MARGIN = (
++    "\n@media print{{@page{{margin:{m}!important}}@page cui{{margin:{m}!important}}"
++    "@page unclassified{{margin:{m}!important}}}}\n"
++)
++#: a sheet's marking stands in its top 15 % and in its bottom 15 %
++EDGE_SHARE = 0.15
++#: and no nearer the paper's edge than 2 % of the sheet's width (base.css sets the bars 2.6vw in;
++#: the edge of a sheet is where a printer cannot print)
++INSET_SHARE = 0.02
++#: the smallest a marking may print: ADR-0565's 8 pt less its tolerance
++LEAST_PT = MARKING_PT - MARKING_PT_TOLERANCE
++#: (path, the fewest sheets it prints at every dialog margin and paper — several, or the defect
++#: cannot show)
++EDGE_PAGES = {"/help": 10, "/onepager?empty-window": 2}
++
++
++def _at_margin(margin: str, mutation: Callable[[str], str] | None = None) -> Callable[[str], str]:
++    """The served base.css (``mutation`` first, if any) with the dialog's margin injected."""
++
++    def rewrite(css: str) -> str:
++        return (mutation(css) if mutation is not None else css) + _DIALOG_MARGIN.format(m=margin)
++
++    return rewrite
++
++
++def _dialog_pdf(
++    page: Any,
++    paper: str,
++    *,
++    scale: float = 1.0,
++    landscape: bool = False,
++    backgrounds: bool = False,
++) -> bytes:
++    """The page on the dialog's ``paper`` at margin 0 (the @page margin comes from the CSS)."""
++    width, height = DIALOG_PAPERS[paper]
++    return bytes(
++        page.pdf(
++            width=f"{width / 72}in",
++            height=f"{height / 72}in",
++            margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
++            scale=scale,
++            landscape=landscape,
++            print_background=backgrounds,
++        )
++    )
++
++
++def _whole(sheet: _Sheet, y: float) -> bool:
++    """Is the line at ``y`` wholly on the paper? Its em box (one em above the baseline to a
++    quarter em below it) on the sheet, and every glyph run of it starting at x >= 0 with one em
++    to spare before the right edge."""
++    size = sheet.sizes[y]
++    starts = [x for _order, x, top in sheet.runs if round(top, 1) == y]
++    return (
++        y - size >= 0
++        and y + size / 4 <= sheet.height
++        and bool(starts)
++        and min(starts) >= 0
++        and max(starts) + size <= sheet.width
++    )
++
++
++#: the tallest shape, in the bar's ems, that can be the bar's own ground (base.css: line-height
++#: 1.25 and .35vw of padding above and below a 2vw font is 1.6 em — measured 1.59)
++GROUND_EMS = 3.0
++
++
++def _bar_box(sheet: _Sheet, y: float, runs: list[tuple[int, float]]) -> tuple[float, float]:
++    """The band the bar at ``y`` covers on the paper: its own ground — the last shape filled
++    before its first glyph run, across that run's start and its baseline, no taller than
++    ``GROUND_EMS`` of its ems — or, where none is painted, its em box (one em above the
++    baseline to a quarter em below it)."""
++    size = sheet.sizes[y]
++    if runs:
++        order, x = runs[0]
++        grounds = [
++            (t0, t1)
++            for earlier, left, right, t0, t1 in sheet.paints
++            if earlier < order and left <= x <= right and t0 <= y <= t1
++        ]
++        if grounds and grounds[-1][1] - grounds[-1][0] <= GROUND_EMS * size:
++            return grounds[-1]
++    return y - size, y + size / 4
++
++
++def _edge_faults(pdf: bytes, marking: str) -> tuple[list[_Sheet], list[str]]:
++    """R-104's check, on every sheet: in its top 15 % AND in its bottom 15 % a line that is the
++    marking word for word and wholly on the paper — the innermost such line is the bar — printed
++    at 7.5 pt or more, legible AS PRINTED (ADR-0565's rule: its ink composited at its lowest fill
++    alpha over the last shape filled across it, 4.5:1 or more), NOT PAINTED OVER (no shape filled
++    after one of its glyph runs across that run's start: a chart in the browser's top layer
++    printed over the bars with their text still in the file — R-119), 2 % of the sheet's width
++    or more from the paper's edge, and with no other line near it: none whose baseline is within
++    one of its ems of the bar's, and none whose glyph box (one em above its baseline to a quarter
++    em below) reaches into the bar's own ground (:func:`_bar_box` — a line ending just above the
++    bottom bar was covered and passed the one-em window alone: R-119 T3).
++    Returns the sheets and every fault, each naming its sheet."""
++    sheets = _Paper(pdf).sheets
++    want = _norm(marking)
++    faults: list[str] = []
++    for number, sheet in enumerate(sheets, 1):
++        where = f"sheet {number} of {len(sheets)}"
++        marks = {y for y, (text, _ink) in sheet.lines.items() if _norm(text) == want}
++        for band in ("top", "bottom"):
++            if band == "top":
++                held = [y for y in marks if y <= EDGE_SHARE * sheet.height]
++            else:
++                held = [y for y in marks if y >= (1 - EDGE_SHARE) * sheet.height]
++            held = [y for y in held if _whole(sheet, y)]
++            if not held:
++                faults.append(f"{where}: no marking wholly on the sheet at the {band}")
++                continue
++            y = max(held) if band == "top" else min(held)
++            size = sheet.sizes[y]
++            if size < LEAST_PT:
++                faults.append(f"{where}: the {band} marking is {size:.1f} pt")
++            grounds = [rgb for t0, t1, rgb in sheet.fills if t0 <= y <= t1]
++            ground = grounds[-1] if grounds else (1.0, 1.0, 1.0)
++            ink, alpha = sheet.lines[y][1], sheet.alphas[y]
++            printed = _composite(ink, alpha, ground)
++            ratio = _contrast(printed, ground)
++            if ratio < 4.5:
++                faults.append(
++                    f"{where}: the {band} marking is illegible: ink {_shown_rgb(ink)} at alpha "
++                    f"{alpha:.2f} over {_shown_rgb(ground)}, {ratio:.1f}:1"
++                )
++            runs = sorted((order, x) for order, x, top in sheet.runs if round(top, 1) == y)
++            over = [
++                order
++                for order, x in runs
++                if any(
++                    later > order and left <= x <= right and t0 <= y <= t1
++                    for later, left, right, t0, t1 in sheet.paints
++                )
++            ]
++            if over:
++                faults.append(
++                    f"{where}: the {band} marking is painted over: {len(over)} of its "
++                    f"{len(runs)} glyph runs"
++                )
++            edge = y - size if band == "top" else sheet.height - (y + size / 4)
++            if edge < INSET_SHARE * sheet.width:
++                faults.append(f"{where}: the {band} marking is {edge:.1f} pt from the paper's edge")
++            ground_top, ground_bottom = _bar_box(sheet, y, runs)
++            under = [
++                text
++                for other, (text, _ink) in sorted(sheet.lines.items())
++                if other not in marks
++                and (
++                    y - size <= other <= y + size
++                    or (
++                        other - sheet.sizes[other] < ground_bottom
++                        and other + sheet.sizes[other] / 4 > ground_top
++                    )
++                )
++            ]
++            if under:
++                faults.append(f"{where}: {len(under)} line(s) under the {band} marking: {under}")
++    return sheets, faults
++
++
++def _edge_judge(pdf: bytes, marking: str, *, at: object, at_least: int) -> list[_Sheet]:
++    """R-104's check (:func:`_edge_faults`) on a print of at least ``at_least`` sheets."""
++    sheets, faults = _edge_faults(pdf, marking)
++    assert len(sheets) >= at_least, (at, "the page no longer prints several sheets", len(sheets))
++    assert not faults, (at, faults)
++    return sheets
++
++
++@pytest.mark.parametrize("margin", DIALOG_MARGINS)
++@pytest.mark.parametrize("paper", list(DIALOG_PAPERS))
++@pytest.mark.parametrize("path", list(EDGE_PAGES))
++def test_every_sheet_carries_the_marking_at_every_dialog_margin(
++    browser: Any, served: tuple[str, SessionState], path: str, paper: str, margin: str
++) -> None:
++    """W1 (R-104): main printed /help on Letter at margin 0 with sheet 2 onward unmarked at the
++    top — red here BY NAME (``sheet 2 of 23: no marking wholly on the sheet at the top``)."""
++    base, _st = served
++    page = _open(browser, base, path, css=_at_margin(margin))
++    marking = _banner_text(page)
++    _edge_judge(
++        _dialog_pdf(page, paper), marking, at=(path, paper, margin), at_least=EDGE_PAGES[path]
++    )
++    page.context.close()
++
++
++@pytest.mark.parametrize("scale", [0.5, 2.0])
++def test_the_marking_keeps_its_size_at_every_dialog_scale(
++    browser: Any, served: tuple[str, SessionState], scale: float
++) -> None:
++    """W3: the dialog's Scale changes the page area the bars' ``vw`` is taken from, not the
++    printed size (measured: the same glyph at 50 %, 100 %, 150 % and 200 %); /help's own shrink
++    to fit is W1's Letter case."""
++    base, _st = served
++    page = _open(browser, base, "/help", css=_at_margin("0"))
++    _edge_judge(_dialog_pdf(page, "Letter", scale=scale), _banner_text(page), at=scale, at_least=4)
++    page.context.close()
++
++
++def test_every_sheet_carries_the_marking_landscape(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    base, _st = served
++    page = _open(browser, base, "/help", css=_at_margin("0"))
++    _edge_judge(
++        _dialog_pdf(page, "Letter", landscape=True), _banner_text(page), at="land", at_least=10
++    )
++    page.context.close()
++
++
++@pytest.mark.parametrize("theme", THEMES)
++def test_every_sheet_at_margin_none_is_legible_in_every_theme(
++    browser: Any, served: tuple[str, SessionState], theme: str
++) -> None:
++    """W7: black on white in every theme, with background graphics off (Chrome's default) and
++    on."""
++    base, _st = served
++    page = _open(browser, base, "/help", theme=theme, css=_at_margin("0"))
++    marking = _banner_text(page)
++    for backgrounds in (False, True):
++        pdf = _dialog_pdf(page, "Letter", backgrounds=backgrounds)
++        _edge_judge(pdf, marking, at=(theme, backgrounds), at_least=10)
++    page.context.close()
++
++
++def test_an_unclassified_session_at_margin_none_marks_every_sheet_unclassified(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W7: the session's own marking on every sheet, and no CUI text on any."""
++    base, st = served
++    before = st.ai_config
++    st.ai_config = replace(before, classification=Classification.UNCLASSIFIED)
++    try:
++        page = _open(browser, base, "/help", css=_at_margin("0"))
++        marking = _banner_text(page)
++        assert marking == UNCLASSIFIED_MARKING
++        sheets = _edge_judge(_dialog_pdf(page, "Letter"), marking, at="UNC", at_least=10)
++        cui = _norm(CUI_MARKING)
++        assert not any(cui in _norm(t) for s in sheets for t, _ in s.lines.values()), "CUI text"
++        page.context.close()
++    finally:
++        st.ai_config = before
++
++
++def test_a_spanish_session_at_margin_none_marks_every_sheet(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W7: the bars keep the standard wording in every language (``data-no-i18n``)."""
++    base, st = served
++    before = st.language
++    st.language = "es"
++    try:
++        page = _open(browser, base, "/onepager?empty-window", css=_at_margin("0"))
++        assert page.evaluate("document.documentElement.lang") == "es"
++        _edge_judge(_dialog_pdf(page, "A4"), _banner_text(page), at="es", at_least=2)
++        page.context.close()
++    finally:
++        st.language = before
++
++
++#: W9: a page's own print rule that puts every body child back in the flow — TYPE-ONLY (0,0,2),
++#: unlayered, ``!important``, added after every page stylesheet (adopted), the page's worst case
++#: for a tie. ``position:fixed!important`` holds it; a LAYERED rule of the same shape does not
++#: (a disclosed limit, ADR-0568 — none is shipped).
++_TYPE_ONLY_STATIC = "body>div{position:static!important}"
++_ADD_PRINT_RULE = """(rule) => {
++  const s = new CSSStyleSheet();
++  s.replaceSync('@media print{' + rule + '}');
++  document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
++  return document.adoptedStyleSheets.length;
++}"""
++
++
++def test_a_type_only_page_rule_cannot_put_the_bars_back_in_the_flow(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W9."""
++    base, _st = served
++    page = _open(browser, base, "/help", css=_at_margin("0"))
++    assert page.evaluate(_ADD_PRINT_RULE, _TYPE_ONLY_STATIC) >= 1
++    _edge_judge(_dialog_pdf(page, "Letter"), _banner_text(page), at="type-only", at_least=10)
++    page.context.close()
++
++
++@pytest.mark.parametrize("paper", ["Letter", "A5"])
++@pytest.mark.parametrize("size", ["1.75", "0.9"])
++def test_the_screen_size_never_reaches_the_paper(
++    browser: Any, served: tuple[str, SessionState], size: str, paper: str
++) -> None:
++    """W10 (R-104 rule Z, R-116 Q9): the Size menu zooms the root (theme.js). At 175 % the bars'
++    one-line marking ran past the right edge — ``… INFORMATION • C`` on every sheet. The bars print
++    as at 100 % at every Size: every sheet marked whole, at 7.5 pt or more. (Not every word: what
++    a script drew at the screen's Size keeps it — the timeline's tick labels — and a page wider
++    than the sheet at 100 % needs the print dialog's Scale, not the Size menu: R-119.)"""
++    base, _st = served
++    page = _open(browser, base, "/help", css=_at_margin("0"), size=size)
++    assert page.evaluate("document.documentElement.style.zoom") == size, "Size not applied"
++    _edge_judge(_dialog_pdf(page, paper), _banner_text(page), at=(size, paper), at_least=10)
++    page.context.close()
++
++
++# ── R-104's twins: base.css rewritten IN THE PAGE, the same check red BY NAME ────────────────
++
++#: base.css's R-104 rules, each anchor asserted where a twin rewrites it
++_ROOM = re.compile(r"\n  body:not\(\.op-paged\)\{[^}]*\}")
++_CLONE = "-webkit-box-decoration-break:clone;box-decoration-break:clone;"
++_BAR_FONT = "font:700 2vw/1.25"
++_FIXED = "position:fixed!important;left:0"
++_INSET_TOP, _INSET_BOTTOM = "{top:2.6vw}", "{bottom:2.6vw}"
++_HUD_RULE = "#sysmonDock{display:none!important}"
++_BAR_INK = "color:#000!important;background:#fff!important"
++_SIZE_RULE = "html{zoom:1!important}"
++
++
++def _replaced(css: str, old: str, new: str, count: int = 1) -> str:
++    assert css.count(old) == count, ("the rule is not where the twin expects it", old)
++    return css.replace(old, new)
++
++
++def _no_room(css: str) -> str:
++    """mR: the bars' room (rule R) dropped."""
++    out, n = _ROOM.subn("", css)
++    assert n == 1, "rule R is not where the twin expects it"
++    return out
++
++
++def _room_not_cloned(css: str) -> str:
++    """mClone: the padding kept, its repetition at each sheet break dropped."""
++    return _replaced(css, _CLONE, "")
++
++
++def _bars_at_11px(css: str) -> str:
++    """mPx: the bars at the screen's 11 px instead of 2vw."""
++    return _replaced(css, _BAR_FONT, "font:700 11px/1.25")
++
++
++def _bars_not_fixed(css: str) -> str:
++    """mFix: the bars left in the flow."""
++    return _replaced(css, _FIXED, "left:0")
++
++
++def _bars_at_the_edge(css: str) -> str:
++    """mInset: the bars at the paper's very edge."""
++    return _replaced(_replaced(css, _INSET_TOP, "{top:0}"), _INSET_BOTTOM, "{bottom:0}")
++
++
++def _hud_printed(css: str) -> str:
++    """mH: the machine's telemetry dock printed."""
++    return _replaced(css, _HUD_RULE, "")
++
++
++def _white_ink(css: str) -> str:
++    """mInk: the bars' ink white on their white ground."""
++    return _replaced(css, _BAR_INK, "color:#fff!important;background:#fff!important")
++
++
++def _fixed_not_important(css: str) -> str:
++    """mImp: ``position:fixed`` without ``!important``."""
++    return _replaced(css, "position:fixed!important;", "position:fixed;")
++
++
++def _size_reaches_the_paper(css: str) -> str:
++    """mZ: rule Z dropped (DESIGN-H-v2's v4)."""
++    return _replaced(css, _SIZE_RULE, "")
++
++
++def _twin_faults(
++    browser: Any,
++    base: str,
++    mutation: Callable[[str], str],
++    *,
++    paper: str = "Letter",
++    scale: float = 1.0,
++    size: str | None = None,
++    rule: str | None = None,
++) -> tuple[int, list[str]]:
++    """/help at margin 0 with ``mutation`` served: (sheets, every fault of the check)."""
++    page = _open(browser, base, "/help", css=_at_margin("0", mutation), size=size)
++    if rule is not None:
++        page.evaluate(_ADD_PRINT_RULE, rule)
++    sheets, faults = _edge_faults(_dialog_pdf(page, paper, scale=scale), _banner_text(page))
++    page.context.close()
++    assert len(sheets) >= 4, ("/help no longer prints several sheets", len(sheets))
++    return len(sheets), faults
++
++
++#: the faults of :func:`_edge_faults`, by kind: (sheet, band, rest)
++_FAULT = {
++    "missing": re.compile(
++        r"sheet (\d+) of \d+: no marking wholly on the sheet at the (top|bottom)"
++    ),
++    "size": re.compile(r"sheet (\d+) of \d+: the (top|bottom) marking is (\d+\.\d) pt"),
++    "ink": re.compile(r"sheet (\d+) of \d+: the (top|bottom) marking is illegible: (.*)"),
++    "inset": re.compile(r"sheet (\d+) of \d+: the (top|bottom) marking is (-?\d+\.\d) pt from .*"),
++    "covered": re.compile(
++        r"sheet (\d+) of \d+: the (top|bottom) marking is painted over: \d+ of its \d+ glyph runs"
++    ),
++    "under": re.compile(r"sheet (\d+) of \d+: \d+ line\(s\) under the (top|bottom) marking: (.*)"),
++}
++
++
++def _by_kind(faults: list[str]) -> dict[str, set[tuple[int, str]]]:
++    """Every fault sorted into its kind, as (sheet, band); a fault of no kind is ``"other"``."""
++    out: dict[str, set[tuple[int, str]]] = {kind: set() for kind in (*_FAULT, "other")}
++    for fault in faults:
++        kind = next((k for k, rx in _FAULT.items() if rx.fullmatch(fault)), "other")
++        found = _FAULT[kind].fullmatch(fault) if kind != "other" else None
++        out[kind].add((int(found.group(1)), found.group(2)) if found else (0, fault))
++    return out
++
++
++def _every(n: int, bands: tuple[str, ...] = ("top", "bottom")) -> set[tuple[int, str]]:
++    return {(i, band) for i in range(1, n + 1) for band in bands}
++
++
++@pytest.mark.parametrize(
++    ("mutation", "first_sheet"), [(_no_room, True), (_room_not_cloned, False)], ids=["mR", "mClone"]
++)
++def test_mutation_content_under_the_bars_goes_red_by_name(
++    browser: Any,
++    served: tuple[str, SessionState],
++    mutation: Callable[[str], str],
++    first_sheet: bool,
++) -> None:
++    """W2: without the bars' room, or with the room on the first sheet only (no ``clone``), the
++    page's lines print under the top bar — on half the sheets or more, by name and only by that
++    check. mR covers sheet 1 too; mClone leaves sheet 1 (its padding is there) clean."""
++    base, _st = served
++    n, faults = _twin_faults(browser, base, mutation)
++    kinds = _by_kind(faults)
++    assert faults and all(not v for k, v in kinds.items() if k != "under"), faults
++    top = {sheet for sheet, band in kinds["under"] if band == "top"}
++    assert len(top) >= n // 2, (n, sorted(top))
++    assert (1 in top) is first_sheet, sorted(top)
++
++
++@pytest.mark.parametrize("scale", [1.0, 0.5])
++def test_mutation_the_bars_at_11px_go_red_by_name(
++    browser: Any, served: tuple[str, SessionState], scale: float
++) -> None:
++    """W3 (mPx): the screen's 11 px, shrunk with /help to fit the sheet (6.7 pt) and at the
++    dialog's 50 % (4.1 pt): every sheet, top and bottom, red by the size check alone."""
++    base, _st = served
++    n, faults = _twin_faults(browser, base, _bars_at_11px, scale=scale)
++    kinds = _by_kind(faults)
++    assert kinds["size"] == _every(n) and len(faults) == 2 * n, faults
++    assert all(float(f.rsplit(" ", 2)[-2]) < LEAST_PT for f in faults), faults
++
++
++def test_mutation_the_bars_in_the_flow_go_red_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W4 (mFix): bars left in the flow mark the first sheet's top and nothing after it — main's
++    defect, by name."""
++    base, _st = served
++    n, faults = _twin_faults(browser, base, _bars_not_fixed)
++    kinds = _by_kind(faults)
++    assert kinds["missing"] == _every(n, ("bottom",)) | _every(n, ("top",)) - {(1, "top")}, faults
++    assert all(sheet == 1 for sheet, _band in kinds["under"]), faults
++    assert not kinds["size"] | kinds["ink"] | kinds["inset"] | kinds["other"], faults
++
++
++def test_mutation_the_bars_at_the_edge_go_red_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W5 (mInset): ``top:0`` / ``bottom:0`` keep the marking on the paper but at its very edge
++    — every sheet, top and bottom, red by the inset check alone (the marking's own margin box
++    line beside it is not "a line under it")."""
++    base, _st = served
++    n, faults = _twin_faults(browser, base, _bars_at_the_edge)
++    kinds = _by_kind(faults)
++    assert kinds["inset"] == _every(n) and len(faults) == 2 * n, faults
++
++
++def test_mutation_the_telemetry_dock_printed_goes_red_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W6 (mH): the machine's telemetry dock prints in the bottom bar's band — red by the
++    under-the-bar check alone."""
++    base, _st = served
++    _n, faults = _twin_faults(browser, base, _hud_printed)
++    kinds = _by_kind(faults)
++    assert kinds["under"] and all(band == "bottom" for _sheet, band in kinds["under"]), faults
++    assert len(faults) == len(kinds["under"]), faults
++
++
++def test_mutation_white_ink_goes_red_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W7 (mInk): the words, the place and the size are all right and the paper shows nothing —
++    red by the ink check alone (a text-only reader passes it)."""
++    base, _st = served
++    n, faults = _twin_faults(browser, base, _white_ink)
++    kinds = _by_kind(faults)
++    assert kinds["ink"] == _every(n) and len(faults) == 2 * n, faults
++
++
++@pytest.mark.parametrize("hostile", [True, False], ids=["type-only-rule", "no-page-rule"])
++def test_mutation_position_without_important_goes_red_by_name(
++    browser: Any, served: tuple[str, SessionState], hostile: bool
++) -> None:
++    """W9 (mImp): without ``!important`` the type-only page rule puts the bars back in the flow —
++    sheets 2..n unmarked at the top, every sheet at the bottom. With no such rule the twin is
++    green: only W9 sees it."""
++    base, _st = served
++    n, faults = _twin_faults(
++        browser, base, _fixed_not_important, rule=_TYPE_ONLY_STATIC if hostile else None
++    )
++    if hostile:
++        missing = _every(n, ("bottom",)) | _every(n, ("top",)) - {(1, "top")}
++        assert _by_kind(faults)["missing"] == missing and len(faults) == len(missing), faults
++    else:
++        assert faults == [], faults
++
++
++@pytest.mark.parametrize("size", ["1.75", None], ids=["size-175", "size-100"])
++def test_mutation_the_screen_size_on_the_paper_goes_red_by_name(
++    browser: Any, served: tuple[str, SessionState], size: str | None
++) -> None:
++    """W10 (mZ = DESIGN-H-v2's v4): at Size 175 % no sheet carries its marking whole, top or
++    bottom (the line ends ``… • C``); at Size 100 % the twin is green: only W10 sees it."""
++    base, _st = served
++    n, faults = _twin_faults(browser, base, _size_reaches_the_paper, size=size)
++    if size is not None:
++        assert _by_kind(faults)["missing"] == _every(n) and len(faults) == 2 * n, faults
++    else:
++        assert faults == [], faults
++
++
++def _bottom_room_at_5vw(css: str) -> str:
++    """vRbot (HOT-V1 T3): the bottom room cut from 7vw to 5vw — the last line of a sheet ends
++    just above the bottom bar, inside its ground."""
++    return _replaced(css, "padding-bottom:7vw!important", "padding-bottom:5vw!important")
++
++
++def test_mutation_a_line_inside_the_bottom_bar_goes_red_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W2's bottom half (R-119 T3): with 5vw of room a line of /help ends inside the bottom bar's
++    ground — its baseline 14.6 pt above the bar's (Letter, this machine's fonts), outside the
++    one-em window, its glyphs under the bar — red by the under check alone, at the bottom."""
++    base, _st = served
++    _n, faults = _twin_faults(browser, base, _bottom_room_at_5vw)
++    kinds = _by_kind(faults)
++    assert kinds["under"] and all(band == "bottom" for _sheet, band in kinds["under"]), faults
++    assert len(faults) == len(kinds["under"]), faults
++
++
++# ── R-119 / ADR-0568: a chart in FULL SCREEN, and a MAXIMISED chart ─────────────────────────────
++#
++# The chart frame's ⤢ (chartframe.js) puts a chart in full screen through the Fullscreen API: the
++# element moves to the browser's TOP LAYER, which is painted above every z-index — above the
++# fixed bars. Printed so, every sheet carried the full-screen chart over the bars (HOT-V1 P1, the
++# real dialog: /analysis at Margins None, Letter, sheets 1..12 of 12 with no marking; main the
++# same). base.css does not print a full-screen element (rule F); chartframe.js also leaves full
++# screen on ``beforeprint``, which gives the chart back to the page where Chromium lays the
++# print out after the exit has landed — the real dialog, by window.print() and by Ctrl+P
++# (measured) — but NOT through ``page.pdf``, where the exit lands after the print. CI's route
++# therefore witnesses rule F alone, and the exit has its own witness: the event, not the paper.
++# Where the Fullscreen API is missing or refused, ⤢ maximises the chart instead (``.cf-max``:
++# fixed, z-index 9999), and the bars stay above it only by their own z-index (R-119 T2).
++
++#: a page with chart frames, and the schedule it needs (a synthetic fixture, non-CUI)
++CHART_FILE = REPO / "tests" / "fixtures" / "test_projects" / "TP5_LongSpan_Synthetic.xml"
++CHART_PAGE = "/analysis/TP5_LongSpan_Synthetic"
++CHARTFRAME_JS = BASE_CSS.parent / "chartframe.js"
++_IN_FULL_SCREEN = "() => !!document.fullscreenElement"
++#: the Fullscreen API taken away before the page's scripts run: ⤢ falls back to ``.cf-max``
++_NO_FULLSCREEN_API = (
++    "Element.prototype.requestFullscreen = undefined;"
++    "Element.prototype.webkitRequestFullscreen = undefined;"
++)
++
++
++@pytest.fixture(scope="module")
++def charted() -> Iterator[str]:
++    """A session holding one schedule, served: the pages that draw charts need one."""
++    pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
++    import uvicorn
++    from fastapi.testclient import TestClient
++
++    st = SessionState()
++    app = create_app(st)
++    with TestClient(app) as client:
++        payload = CHART_FILE.read_bytes()
++        r = client.post("/upload", files={"files": (CHART_FILE.name, payload, "text/xml")})
++        assert r.status_code == 200, r.status_code
++    assert list(st.schedules) == [CHART_FILE.stem], list(st.schedules)
++    port = _free_port()
++    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
++    threading.Thread(target=server.run, daemon=True).start()
++    for _ in range(150):
++        if server.started:
++            break
++        time.sleep(0.1)
++    yield f"http://127.0.0.1:{port}"
++    server.should_exit = True
++
++
++def _served(rewrite: Callable[[str], str]) -> Callable[[Any], None]:
++    """A route handler serving the asset rewritten (ONE parameter: playwright passes the request
++    too to a handler that takes two)."""
++
++    def serve(route: Any) -> None:
++        response = route.fetch()
++        route.fulfill(response=response, body=rewrite(response.text()))
++
++    return serve
++
++
++def _expanded_chart(
++    browser: Any,
++    base: str,
++    *,
++    css: Callable[[str], str] | None = None,
++    js: Callable[[str], str] | None = None,
++    api: bool = True,
++) -> Any:
++    """CHART_PAGE with its first chart expanded by its own ⤢ — full screen, or (``api=False``)
++    maximised; ``css`` / ``js`` rewrite the served base.css / chartframe.js in the page."""
++    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
++    if not api:
++        ctx.add_init_script(_NO_FULLSCREEN_API)
++    page = ctx.new_page()
++    for name, rewrite in (("base.css", css), ("chartframe.js", js)):
++        if rewrite is not None:
++            page.route(re.compile(r".*/static/" + re.escape(name) + r"(\?.*)?$"), _served(rewrite))
++    page.goto(base + CHART_PAGE)
++    page.wait_for_load_state("networkidle")
++    page.locator(".cf-frame button.cf-btn", has_text="⤢").first.click()
++    page.wait_for_timeout(600)
++    if api:
++        assert page.evaluate(_IN_FULL_SCREEN), "the chart is not in full screen"
++    else:
++        assert page.evaluate("() => document.querySelectorAll('.cf-frame.cf-max').length") == 1
++        assert not page.evaluate(_IN_FULL_SCREEN)
++    return page
++
++
++@pytest.mark.parametrize("backgrounds", [False, True], ids=["bg-off", "bg-on"])
++def test_a_chart_in_full_screen_prints_every_sheet_marked(
++    browser: Any, charted: str, backgrounds: bool
++) -> None:
++    """R-119 P1: a chart in full screen, printed at Margins None — every sheet carries the
++    marking whole and uncovered, and nothing of the page runs under it (the full-screen element
++    is not printed; the page prints as at rest)."""
++    page = _expanded_chart(browser, charted, css=_at_margin("0"))
++    pdf = _dialog_pdf(page, "Letter", backgrounds=backgrounds)
++    _edge_judge(pdf, _banner_text(page), at=("full screen", backgrounds), at_least=4)
++    page.context.close()
++
++
++_FULL_SCREEN_RULE = ":not(:root):fullscreen{display:none!important}"
++
++
++def _full_screen_printed(css: str) -> str:
++    """mFs: rule F dropped — the full-screen chart prints, in the top layer."""
++    return _replaced(css, _FULL_SCREEN_RULE, "")
++
++
++def test_mutation_the_full_screen_chart_printed_goes_red_by_name(
++    browser: Any, charted: str
++) -> None:
++    """mFs: without rule F every sheet's two bars are painted over by the full-screen chart (their
++    text still in the file: only the paint-over check sees it) — red by that name on every sheet,
++    top and bottom."""
++    assert BASE_CSS.read_text(encoding="utf-8").count(_FULL_SCREEN_RULE) == 1, "rule F moved"
++    page = _expanded_chart(browser, charted, css=_at_margin("0", _full_screen_printed))
++    sheets, faults = _edge_faults(_dialog_pdf(page, "Letter"), _banner_text(page))
++    page.context.close()
++    n = len(sheets)
++    assert n >= 4, n
++    assert _by_kind(faults)["covered"] == _every(n), faults
++
++
++_EXIT_ON_PRINT = 'window.addEventListener("beforeprint", function () {'
++
++
++def test_a_chart_in_full_screen_leaves_it_before_the_print(browser: Any, charted: str) -> None:
++    """chartframe.js leaves full screen on ``beforeprint`` — the event, not the paper: the exit
++    lands after ``page.pdf`` has printed, so CI cannot read it on paper; the real dialog prints
++    the page at rest WITH the chart (measured, R-119)."""
++    page = _expanded_chart(browser, charted)
++    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
++    page.wait_for_function("() => !document.fullscreenElement", timeout=5000)
++    page.context.close()
++
++
++def test_mutation_no_exit_on_print_stays_in_full_screen_by_name(browser: Any, charted: str) -> None:
++    """mExit: chartframe.js without its ``beforeprint`` exit — the chart stays in full screen."""
++    assert CHARTFRAME_JS.read_text(encoding="utf-8").count(_EXIT_ON_PRINT) == 1, "the exit moved"
++
++    def no_exit(js: str) -> str:
++        assert js.count(_EXIT_ON_PRINT) == 1, "the exit is not where the twin expects it"
++        return js.replace(
++            _EXIT_ON_PRINT, 'window.addEventListener("sf-no-such-event", function () {'
++        )
++
++    page = _expanded_chart(browser, charted, js=no_exit)
++    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
++    page.wait_for_timeout(1500)
++    assert page.evaluate(_IN_FULL_SCREEN), "left full screen without the exit"
++    page.context.close()
++
++
++#: the bars' place above every other fixed box (base.css)
++_BAR_Z = "margin:0!important;z-index:2147483000;"
++
++
++def _maximised_faults(browser: Any, base: str, mutation: Callable[[str], str] | None = None) -> Any:
++    page = _expanded_chart(browser, base, css=_at_margin("0", mutation), api=False)
++    sheets, faults = _edge_faults(_dialog_pdf(page, "Letter"), _banner_text(page))
++    page.context.close()
++    assert len(sheets) >= 4, len(sheets)
++    return len(sheets), _by_kind(faults)
++
++
++def test_a_maximised_chart_prints_under_the_marking(browser: Any, charted: str) -> None:
++    """R-119 T2: ⤢ without the Fullscreen API maximises the chart (``.cf-max``: fixed, z-index
++    9999, printed on every sheet); the bars stay above it — every sheet marked, whole, legible,
++    unpainted-over. Its first line under the top bar is HOT-V1's N5 (unruled): the under kind
++    is not this witness's."""
++    _n, kinds = _maximised_faults(browser, charted)
++    assert not any(v for k, v in kinds.items() if k != "under"), kinds
++
++
++def test_mutation_the_bars_below_a_maximised_chart_go_red_by_name(
++    browser: Any, charted: str
++) -> None:
++    """vZidx (HOT-V1 T2): the bars' z-index dropped — the maximised chart is painted over both
++    bars on every sheet, red by the paint-over check (the text is still in the file)."""
++    assert BASE_CSS.read_text(encoding="utf-8").count(_BAR_Z) == 1, "the bars' z-index moved"
++    n, kinds = _maximised_faults(
++        browser, charted, lambda css: _replaced(css, _BAR_Z, "margin:0!important;")
++    )
++    assert kinds["covered"] == _every(n), kinds
++
++
++# ── R-122 / ADR-0568: a page printed while SCROLLED ───────────────────────────────────────────────
++#
++# At the dialog's Margins "None" Chromium clips the fixed bars at the foot of EVERY sheet by a band
++# that grows with how far the page is scrolled when the print starts (HOT-RV1 RP1, HOT-FIX1B in the
++# real dialog: /analysis scrolled 100 px or more, Letter and A4, every sheet without its bottom
++# bar, by window.print() and by Ctrl+P, at rest and with a chart in full screen; scrolled 0: every
++# sheet marked). ``page.pdf`` does NOT clip (measured: /help and /analysis scrolled 0 / 100 / 1380,
++# every sheet marked), so CI cannot read this on paper. printguard.js — the one script on every
++# page that prints the bars — puts the page at its top on ``beforeprint`` and back on
++# ``afterprint``; this witness reads the EVENT, and the real dialog is re-run by each verifier.
++
++PRINTGUARD_JS = BASE_CSS.parent / "printguard.js"
++_RESET_ON_PRINT = (
++    'window.addEventListener("beforeprint", function () {\n      left = window.scrollX;'
++)
++#: how far down the witness scrolls (the clip takes the bottom bar from ~20 px down)
++_SCROLLED = 1500
++_LEAST_SCROLL = 100
++
++
++def _scroll_down(page: Any) -> int:
++    y = int(page.evaluate(f"() => (window.scrollTo(0, {_SCROLLED}), window.scrollY)"))
++    assert y >= _LEAST_SCROLL, y
++    return y
++
++
++def _printed_from(page: Any) -> list[int]:
++    """Where the page stands after ``beforeprint``, and after ``afterprint``."""
++    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
++    during = int(page.evaluate("() => window.scrollX + window.scrollY"))
++    page.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
++    return [during, int(page.evaluate("() => window.scrollY"))]
++
++
++def test_a_scrolled_page_prints_from_its_top(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """R-122: ``beforeprint`` puts a scrolled page at its top (so no sheet's bottom bar is
++    clipped), and ``afterprint`` gives it back its place."""
++    page = _open(browser, served[0], "/help")
++    y = _scroll_down(page)
++    assert _printed_from(page) == [0, y]
++    page.context.close()
++
++
++def test_a_scrolled_page_with_a_chart_in_full_screen_prints_from_its_top(
++    browser: Any, charted: str
++) -> None:
++    """R-122, RP1's own state: at Size 175 % the chart's ⤢ is below the fold, so putting the chart
++    in full screen leaves the page scrolled down; ``beforeprint`` still puts it at its top."""
++    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
++    ctx.add_init_script("try{localStorage.setItem('sf-scale','1.75')}catch(e){}")
++    page = ctx.new_page()
++    page.goto(charted + CHART_PAGE)
++    page.wait_for_load_state("networkidle")
++    page.locator(".cf-frame button.cf-btn", has_text="⤢").first.click()
++    page.wait_for_timeout(600)
++    assert page.evaluate(_IN_FULL_SCREEN), "the chart is not in full screen"
++    y = int(page.evaluate("() => window.scrollY"))
++    assert y >= _LEAST_SCROLL, y
++    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
++    assert page.evaluate("() => window.scrollX + window.scrollY") == 0
++    ctx.close()
++
++
++def test_mutation_no_scroll_reset_on_print_stays_scrolled_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """mTop: printguard.js without its ``beforeprint`` reset — the page prints where it is
++    scrolled to (the real dialog then drops every sheet's bottom bar at Margins None)."""
++    assert PRINTGUARD_JS.read_text(encoding="utf-8").count(_RESET_ON_PRINT) == 1, "the reset moved"
++    off = _RESET_ON_PRINT.replace("beforeprint", "sf-no-such-event")
++
++    def no_reset(js: str) -> str:
++        assert js.count(_RESET_ON_PRINT) == 1, "the reset is not where the twin expects it"
++        return js.replace(_RESET_ON_PRINT, off)
++
++    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
++    page = ctx.new_page()
++    page.route(re.compile(r".*/static/printguard\.js(\?.*)?$"), _served(no_reset))
++    page.goto(served[0] + "/help")
++    page.wait_for_load_state("networkidle")
++    y = _scroll_down(page)
++    assert _printed_from(page)[0] == y, "put at its top without the reset"
++    ctx.close()
+diff --git a/tests/web/test_print_guard_non_chromium_browser.py b/tests/web/test_print_guard_non_chromium_browser.py
+index 78857a06..8c9b824c 100644
+--- a/tests/web/test_print_guard_non_chromium_browser.py
++++ b/tests/web/test_print_guard_non_chromium_browser.py
+@@ -64,12 +64,15 @@ from web.test_cui_marking_every_sheet_browser import (
+     FORMATS,
+     MARGIN_PT,
+     THEMES,
++    _at_margin,
+     _composite,
+     _contrast,
++    _dialog_pdf,
+     _norm,
+     _Paper,
+     _Sheet,
+     _shown_rgb,
++    _whole,
+ )
+ 
+ #: What the ONE sheet says, per language — written here, not read from the product: the test
+@@ -998,3 +1001,162 @@ def test_mutation_the_guard_on_screen_changes_the_screen(
+     with pytest.raises(AssertionError, match=r"the screen changes|the notice is on the screen"):
+         _screen_unchanged(page, "leak")
+     page.context.close()
++
++
++# ── R-104 / ADR-0568: the guarded sheet at the dialog's margin None and at the screen's Size ──
++#
++# base.css now ALSO prints the two bars as FIXED boxes (ADR-0565's margin boxes are off the paper
++# at the dialog's "Margins: None": see ``test_cui_marking_every_sheet_browser``). Guarded, the
++# print is ONE sheet, so the bars stay in the flow (ADR-0568's rule G): above and below the notice,
++# never over it. The dialog's margin is simulated as there (``page.pdf`` at margin 0 with the
++# @page margin injected; measured faithful to the real dialog, Chromium 158). The paged One-Pager
++# deck (``body.op-paged``, #738) gets no room for fixed bars: there a fixed top bar covered the
++# notice's first line on a LANDSCAPE sheet (measured; portrait cleared it), so both are run.
++
++
++def _guarded_edge_faults(pdf: bytes, marking: str, notice: str) -> list[str]:
++    """The guarded sheet at margin 0, read from the paper: exactly ONE sheet; on it two lines that
++    are the marking word for word and WHOLLY on the paper (the first and the last such line are
++    the bars); every other line between them is the notice, and nothing else; no notice line
++    within one of a bar's ems of its baseline (nothing under a bar); the bars legible as printed.
++    Every fault by name."""
++    sheets = _Paper(pdf).sheets
++    if len(sheets) != 1:
++        return [f"prints {len(sheets)} sheets, not one"]
++    (sheet,) = sheets
++    bar, said = _norm(marking), _norm(notice)
++    marks = sorted(y for y, (t, _ink) in sheet.lines.items() if _norm(t) == bar)
++    whole = [y for y in marks if _whole(sheet, y)]
++    if len(whole) < 2:
++        return [f"{len(whole)} whole marking bar(s) on the sheet, not two"]
++    top, bottom = whole[0], whole[-1]
++    faults = []
++    rest = [(y, t) for y, (t, _ink) in sorted(sheet.lines.items()) if y not in marks]
++    if any(not top < y < bottom for y, _t in rest):
++        faults.append("a line prints outside the two bars")
++    held = "".join(_norm(t) for _y, t in rest)
++    if held != said:
++        faults.append(f"the sheet holds {held[:80]!r}, not the notice alone")
++    for band, y in (("top", top), ("bottom", bottom)):
++        size = sheet.sizes[y]
++        under = [t for other, t in rest if y - size <= other <= y + size]
++        if under:
++            faults.append(f"the notice prints under the {band} bar: {under}")
++        ratio = _legibility(sheet, y, sheet.lines[y][1])
++        if ratio < 4.5:
++            faults.append(f"the {band} bar is illegible: {ratio:.1f}:1")
++    return faults
++
++
++def _open_guarded_at_none(
++    browser: Any,
++    base: str,
++    *,
++    paged: bool,
++    css: Callable[[str], str] | None = None,
++    size: str | None = None,
++) -> Any:
++    """/help in a browser not shown to be Chromium, base.css with the dialog's None injected;
++    ``paged`` gives the body the paged deck's class; ``size`` is the screen's Size menu."""
++    margin = _at_margin("0", css)
++    page = _open(
++        browser,
++        base,
++        "/help",
++        chromium=False,
++        init=None
++        if size is None
++        else f"try{{localStorage.setItem('sf-scale','{size}')}}catch(e){{}}",
++        css=margin,
++    )
++    if size is not None:
++        assert page.evaluate("document.documentElement.style.zoom") == size, "Size not applied"
++    if paged:
++        page.evaluate("document.body.classList.add('op-paged')")
++    assert not _lifted(page), "the guard is lifted"
++    return page
++
++
++@pytest.mark.parametrize("landscape", [False, True], ids=["portrait", "landscape"])
++@pytest.mark.parametrize("paged", [False, True], ids=["page", "paged-deck"])
++def test_the_guarded_sheet_at_margin_none_keeps_the_bars_off_the_notice(
++    browser: Any, served: tuple[str, SessionState], paged: bool, landscape: bool
++) -> None:
++    """W8: one sheet, both bars whole on it, nothing under either."""
++    base, _st = served
++    page = _open_guarded_at_none(browser, base, paged=paged)
++    pdf = _dialog_pdf(page, "Letter", landscape=landscape)
++    faults = _guarded_edge_faults(pdf, _banner_text(page), NOTICE["en"])
++    assert not faults, (paged, landscape, faults)
++    page.context.close()
++
++
++#: ADR-0568's rule G in ADR-0566's block: guarded, the bars back in the flow
++_RULE_G = (
++    "  html:not(.sf-print-marks) body>.cui-banner{position:relative!important;\n"
++    "    top:auto;bottom:auto;margin:2.6vw 0!important}\n"
++)
++
++
++def _no_rule_g(css: str) -> str:
++    """mG: rule G dropped — guarded, the bars stay fixed."""
++    assert css.count(_RULE_G) == 1, "rule G is not where the twin expects it"
++    return css.replace(_RULE_G, "")
++
++
++@pytest.mark.parametrize(
++    ("landscape", "red"), [(True, True), (False, False)], ids=["landscape", "portrait"]
++)
++def test_mutation_the_guarded_bars_left_fixed_go_red_by_name(
++    browser: Any, served: tuple[str, SessionState], landscape: bool, red: bool
++) -> None:
++    """W8's twin (mG): the paged deck, guarded, with the bars left fixed — on a LANDSCAPE sheet
++    the top bar covers the notice's first line, red by the under-a-bar check alone. Portrait
++    clears it (the bar is shorter than the notice's top margin): the twin survives there, which
++    is why W8 runs landscape."""
++    base, _st = served
++    page = _open_guarded_at_none(browser, base, paged=True, css=_no_rule_g)
++    faults = _guarded_edge_faults(
++        _dialog_pdf(page, "Letter", landscape=landscape), _banner_text(page), NOTICE["en"]
++    )
++    if red:
++        assert faults and all(f.startswith("the notice prints under the top bar:") for f in faults)
++    else:
++        assert faults == [], faults
++    page.context.close()
++
++
++@pytest.mark.parametrize("landscape", [False, True], ids=["portrait", "landscape"])
++def test_the_guarded_sheet_ignores_the_screen_size(
++    browser: Any, served: tuple[str, SessionState], landscape: bool
++) -> None:
++    """W11 (rule Z): at the Size menu's 175 % the guarded sheet's bars carry the marking word for
++    word. GREEN on main too (main's in-flow bar wrapped, whole): this is mZ's witness — without
++    rule Z the one-line bar loses its last letters (``… • C``) on the ONE sheet a browser
++    without margin boxes prints."""
++    base, _st = served
++    page = _open_guarded_at_none(browser, base, paged=False, size="1.75")
++    pdf = _dialog_pdf(page, "Letter", landscape=landscape)
++    faults = _guarded_edge_faults(pdf, _banner_text(page), NOTICE["en"])
++    assert not faults, (landscape, faults)
++    page.context.close()
++
++
++def _size_reaches_the_paper(css: str) -> str:
++    """mZ: rule Z dropped (DESIGN-H-v2's v4)."""
++    rule = "html{zoom:1!important}"
++    assert css.count(rule) == 1, "rule Z is not where the twin expects it"
++    return css.replace(rule, "")
++
++
++def test_mutation_the_screen_size_on_the_guarded_sheet_goes_red_by_name(
++    browser: Any, served: tuple[str, SessionState]
++) -> None:
++    """W11's twin (mZ): no whole marking bar on the one sheet."""
++    base, _st = served
++    page = _open_guarded_at_none(
++        browser, base, paged=False, css=_size_reaches_the_paper, size="1.75"
++    )
++    faults = _guarded_edge_faults(_dialog_pdf(page, "Letter"), _banner_text(page), NOTICE["en"])
++    assert faults == ["0 whole marking bar(s) on the sheet, not two"], faults
++    page.context.close()

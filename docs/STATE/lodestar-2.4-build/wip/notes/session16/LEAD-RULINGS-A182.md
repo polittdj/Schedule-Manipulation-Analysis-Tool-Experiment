@@ -52,7 +52,7 @@
   marking? Until answered nothing is built for it (only the silent banner was fixed, R-89).
 
 ## R-104 (00:01Z) — the POLARIS hotfix for R-100's LAW 1 finding on main: its own chain, its own worktree, its own pull request
-- Worktree `$B/wt/HOT` (detached at origin/main a6e81648); outputs `$B/hot/`. NOT #738: the lead carries the finished change
+- Worktree `/tmp/claude-0/s/194192913051/scratchpad/build/wt/HOT` (detached at origin/main a6e81648); outputs `/tmp/claude-0/s/194192913051/scratchpad/build/hot/`. NOT #738: the lead carries the finished change
   onto this session's own branch `claude/gallant-carson-8qzjsc` (at main) and opens a draft pull request from it, like #757.
 - SHAPE (QC-3: no build before the design has survived its attack and the lead has ruled): (1) MEASURE the defect again on
   main's own tree in the REAL print dialog (red first), then DESIGN the smallest true remedy from measured candidates;
@@ -327,3 +327,169 @@
 - THE OPERATOR'S WORKAROUND, amended: print POLARIS pages with Margins "Default" AND the page Size at 100 % until the fix ships.
 - CLOSE-OUT (the lead, after both loops): version 1.0.319, the wheel and nine installers, ADR-0568 and the amendments, state
   documents, LESSONS-LEARNED; the trial merge into #738 printed (R-104); the pull request from `claude/gallant-carson-8qzjsc`.
+
+## R-117 (05:44Z) — C' re-verify 1, third pass: the allowlist HOLDS as a design; its CHECK and its READER read differently (U1-U5). One traversal.
+- Read by the lead: SPL-RV1.md "third re-verify (R-114)". HELD: F2 / F3 / F4 / T1 / N-a now WITHHELD and MPXJ agrees each is a
+  stop or throws; the census "72 files | tasks with a pause 1868 | rejected 0" with teeth ("<Name> out of the list: rejected
+  1716"); table DIFFS 0; guard 3 holds; C' by hand = the code; 3.10 = 3.13.
+- FOUND U1-U5: five places where the reader CONSULTS something the check does not judge, or judges it differently (a task
+  CalendarUID < 0 mapped to the project's BEFORE the check; UIDs as unbounded integers where MPXJ wraps at 32 bits; an Exception's
+  <Name> not leaf-checked while a recursive iter() reads nested Exception / WorkingTime; leaves STRIPPED before the exact-form
+  match while MPXJ drops a padded date; a period checked by DATES and read by DATETIMES). None reaches a committed file.
+- WHY THE CLASS EXISTS: the check and the reader are two traversals of the same XML. Every U is a place where they differ.
+- RULED (the class, R-114's conditions (1) and (3) made exact): ONE traversal. The calendars are parsed ONCE into a validated
+  structure — direct children only, as MPXJ's MSPDI reader walks them (no recursive iter()), every parsed leaf (date, time,
+  integer, boolean) matched against its EXACT lexical form with NO stripping, a free-text leaf (Name) required to be a leaf (no
+  element children) but its text never parsed or judged, periods judged at the resolution they are read (datetimes) — and
+  the reader reads calendars ONLY from that structure, so the check and the read cannot disagree. UIDs as MPXJ reads them:
+  allowed only in 0 … 2^31-1; a task CalendarUID of exactly -1 means "the project's" (MPXJ's own sentinel: 4,371 of the
+  committed tasks carry it and no calendar has a negative UID); any other negative or out-of-range UID makes the calendar NOT
+  allowed. U1-U5 as tests, red first; a mutant per condition red BY NAME; the census stays "rejected 0" (or STOP and list).
+- THE NEXT RE-VERIFY'S LENS: (i) is there now exactly ONE traversal — does any code path of the reader touch calendar XML other
+  than through the validated structure (grep every ElementTree call in the module)? (ii) the five U cases withheld and MPXJ's
+  verdict on each; (iii) census, table, guard 3, C' by hand; (iv) every earlier mutant still red.
+
+## R-118 (05:51Z) — the hotfix builder's STOP: the new CI context turns the session-close skill's pinned check list red — the lead edits it
+- HOT-B: built v5 and W1-W11 and the `print-marking` job in `check`'s needs; QC-3 held (the defect red on main by the cheap
+  route AND the real dialog; rule Z red on v4, green on v5 by both). It stopped, rightly, on a file outside its lane: the job is
+  a 12th check context, and `tests/audit/test_audit_20260923_tst.py::test_a0923_tst_004_session_close_check_set_is_the_workflows`
+  pins `.claude/skills/session-close/SKILL.md` §8's list to the workflows.
+- DONE BY THE LEAD in wt/HOT (the skill is process text, the lead's): "eleven" -> "twelve" with `print marking (Law 1, every
+  sheet)` listed, "nine" -> "ten", `check`'s needs now name `print-marking`, the count's date note names ADR-0568. The audit
+  test: red with the builder's job (the builder's measurement), "1 passed" after the edit (the lead's run).
+- The lead compared the new job's install steps with the `browser` job's: identical (checkout, setup-python 3.11, pip install
+  -e '.[dev,browser]', playwright install --with-deps chromium); a skip fails it.
+
+## R-119 (07:23Z) — the hotfix's first verifier (Fable): the fix HOLDS at rest; P1 (a chart in FULLSCREEN prints unmarked) is FIXED in this PR
+- Read by the lead: HOT-V1-RETURN.md and P1 in HOT-V1.json. HELD in the real dialog (the verifier's own reader): every sheet
+  marked at Default / None / Minimum hf off and on / Custom 4, four papers, landscape, Size 90 / 175 %, dialog Scale 50-200 %,
+  both markings; every page at None (43 runs); 0 words of main's Default print lost on 12 pages; red on main the same way;
+  the guard 15 of 15; the design's ten twins red BY NAME, 30 of 30 witnesses red on main; the diff = the ruled patch; the
+  screen unchanged (37 cases); the trial merge into #738 (4017fda6) clean, the deck and LODESTAR pixel-equal.
+- P1 (PRODUCT, LAW 1, ALSO ON MAIN): a chart put in FULLSCREEN (the chart frame's control: the Fullscreen API's top layer) prints
+  every sheet with no marking at Margins None (and no top line at Minimum + hf). RULED: FIXED IN THIS PR — R-104 line 1 says
+  EVERY sheet of every POLARIS page, and a page state the product itself offers is a page. The fixer MEASURES the candidates
+  in the real dialog before choosing (no guess about the top layer): (a) the fullscreen element carries the marking itself in
+  print (its own bars, from the ONE source of the words); (b) leaving fullscreen on `beforeprint` (does Chromium re-lay-out
+  before it prints, on Ctrl+P AND on the dialog's own print?); (c) the fullscreen element not printed, the page printed as
+  at rest. Choose the one the real dialog shows marked on every sheet at None / Minimum hf / Default; red first on T (the
+  verifier's reproducer runs-FS.json / runs-FS2.json); the module gains a fullscreen witness that CI can run (or the design
+  says why only the dialog shows it); a twin red BY NAME. Scripting off cannot enter fullscreen: say so, do not test it.
+- T1, T2, T3 (TEETH): pinned IN THIS PR — T1 a guard test that reads ci.yml (print-marking in `check`'s needs, both modules run,
+  a skip fails), red BY NAME on each wiring mutant; T2 the bars' stacking witnessed with a `.cf-max` chart (z-index dropped ->
+  red); T3 the BOTTOM band's under-check (padding-bottom 5vw -> red).
+- X1, X2 (TEXT): the comment and Q9's reason made true; X2 the EDGE_PAGES floors asserted.
+- Z1 / Z2: rule Z STAYS. What it costs, measured: at Size 90 % /standards prints as at 100 %, which loses one column of 10 rows
+  that main's 90 % print kept (the dialog's own Scale 90 % gives it back); the timeline's tick labels follow the screen's Size.
+  The words of Q9's reason, the base.css comment and ADR-0568 are corrected to say exactly that: "the paper is the 100 % print;
+  a page wider than the sheet at 100 % needs the print dialog's Scale, not the Size menu". The operator is told.
+
+## R-120 (07:44Z) — CI #2234 on the carry-in: RED on six lane-S tests that depended on THIS machine; fixed (89e791a6 + 10b88528)
+- test (3.11) and floor: "6 failed, 11219 passed" — the Windows-tools and opener cases of `test_lodestar_lane_s_tools.py` set
+  PATH to ".:/usr/bin:/bin"; GitHub's runner has a real /usr/bin/pwsh and /usr/bin/xdg-open (this container has neither), so
+  the rule found them, rightly. The PRODUCT is right; the tests assumed an empty /usr/bin. REPRODUCED here by placing a pwsh
+  and an xdg-open in /usr/bin ("6 failed" — the same six), then removed. Fixed in the tests only: each case's full folder is an
+  empty folder beside the planted one; no assert changed; green with and without; the rule-bypass mutant red on 15 by name.
+- THE LEAD'S OWN SLIP, recorded: the first commit was pushed with three E501 lines (a `;`-chained command let `ruff check`'s
+  failure through); 10b88528 rewraps them. From now the lead's commit commands are `&&`-chained after the gate.
+- LESSON (stage F's LESSONS-LEARNED): five agents and an independent reviewer ran the lane's tests green in ONE container; the
+  container is not the runner. A test whose verdict depends on what the machine's PATH folders hold is a test of the machine.
+
+## R-121 (09:45Z) — C''s SECOND verifier (Fable): the rule HOLDS by its own means; F1 and F2 fixed; N1-N3 named limits
+- Read by the lead: SPL-V2-RETURN.md and SPL-V2.json's findings and notes. HELD by the verifier's OWN means: the table regenerated
+  (880 literals, DIFFS 0); the generator independent of the reader (javap; getWork == sum of getHours on 12,069 days); its OWN L1
+  rule on MPXJ's raw splits (29 .mpp, 12,696 tasks: 0 disagreements) and on the raw XML (72 files, 28,173 tasks: 0), red under the
+  dates-only rule; the reader's calendar == MPXJ on 91,585 dates; guard 3 OTHER 0; C' by hand on 11,626 tasks: 0 mismatches; the
+  BUILT archive under 3.10 on the twin (the page's names = the hand list: 5540, 5541, 5543, 6997) and Hard_File 187 / 210, Compare,
+  print, three restores, LOOKED at; unstopped exports byte-identical; five marks escaped.
+- F1 (PRODUCT, a REGRESSION against the base): a calendar exception dated at the end of year 9999 makes `read_mspdi` raise
+  OverflowError (HTTP 500 at the upload door) even for a task with one run of work; the base read the same bytes. RULED: FIXED —
+  never raise; a calendar whose dates the arithmetic cannot step past is NOT ALLOWED (R-114 / R-117's structure), so a task with a
+  pause on it is withheld and every other task reads as the base reads it. Red first on the verifier's bytes; a mutant.
+- F2 (PRODUCT, a hidden stop found by fuzz): two exceptions of one calendar that give ONE date unalike (a non-working range, then a
+  working day inside it) — MPXJ's reading is ORDER-DEPENDENT, the reader's differs. RULED in R-114 / R-117's own terms: the reader
+  judges only what it reads faithfully, and an order-dependent reading is not one; a calendar in which two exceptions give one
+  date DIFFERENT working time is NOT ALLOWED (withheld when paused) — CENSUS FIRST: print, per committed file, the paused tasks
+  this would newly withhold (the verifier counted 79 committed calendars / 1,401 paused tasks with same-date PAIRS — most are
+  presumably ALIKE pairs, which stay allowed). If ANY committed paused task would newly withhold, STOP and list them (file,
+  Unique ID, the date, the two exceptions) — the lead rules again; never decided on the fixer's judgement. MS Project's own
+  reading of such a pair is UNVERIFIED (named).
+- T-A … T-D (survivors on LAW 2 guards: M6 the day a pause begins never judged by its hours; M13 the Value guard; M23 the
+  "no date stepped past" guard; M33 two disagreeing working exceptions): a test that kills each BY NAME. TX-A, TX-B: made true.
+- NAMED LIMITS (stage F's ADR and README say each in plain words; nothing built): N1 — a COMPLETE bar is shaded from its Start to
+  its Finish even where its first worked block starts later or its last ends earlier (151 bar-instances, 23 Unique IDs, all
+  complete; no day INSIDE the worked span is shaded without work) — R-83 L1 calls only a hole between worked blocks a stop;
+  whether MS Project draws those lead / trail days shaded is UNVERIFIED. N2 — MS-Project-style day blocks are withheld ("could
+  not be read"); P10 stays open. N3 — L1's "the task's own calendar" never consults a booking's RESOURCE calendar
+  (Hard_File_updated4 24h, tasks 95 / 187 / 401: six weekend pauses merged on the task's calendar).
+
+## R-122 (10:18Z) — the hotfix's re-verify REOPENED on RP1 (fullscreen + Size > 100 % + None: no bottom line): ONE time-boxed fix attempt, else a DISCLOSED limit
+- Read by the lead: HOT-RV1-RETURN.md, HOT-FIX1-RETURN.md. HELD: P1 fixed at Size 100 % / 90 % on every margin and route (rule F:
+  `:not(:root):fullscreen{display:none!important}` in print, the LAW 1 guarantee; the beforeprint exit gives the chart back where
+  it wins the race); every V1 mutant red by name; the diff only the fixer's findings; 53 gate files green.
+- RP1 (PRODUCT, LAW 1, headed dialog under Xvfb only): a chart in full screen AND the Size menu at 125-175 % AND Margins None ->
+  every sheet loses its BOTTOM line (the top stays). Main is worse there (both lines lost). The mechanism is NOT measured, and the
+  cheap CI route does not show it.
+- RULED: ONE fix attempt, capped at about 75 minutes of the fixer's own time: MEASURE the mechanism first (what is different in
+  the print layout between fullscreen-then-print at 175 % and at-rest at 175 %: the root's zoom during and after the exit, the
+  viewport the print takes its `vw` from, the fixed bar's computed bottom; print the numbers), then the smallest change that
+  marks every sheet in the real dialog at Size 100 / 125 / 150 / 175 %, Letter and A4, None and Default, by window.print() and
+  Ctrl+P. If the mechanism is not found or the fix is not clean in the cap: STOP, and RP1 ships as a DISCLOSED LIMIT in
+  ADR-0568 ("a chart left in full screen with the Size menu above 100 % prints without the bottom line at Margins None; leave
+  full screen first") — never a guess shipped as a fix. Either way the hotfix is a strict improvement on main for every case
+  measured, so it is not held back for RP1 beyond the cap.
+- T-ci (survivors on the LAW 1 wiring guard: `--co`, PYTEST_ADDOPTS=--co, a grep that never matches): FIXED in this PR — the job
+  asserts that the two modules ran a minimum number of tests that PASSED (a count, read from the summary line), and the wiring
+  guard holds that assertion, red BY NAME on each of the three mutants.
+
+## R-123 (10:55Z) — C''s second fixer: R-121 done; its STOP (nested ALIKE ranges still hide a stop) ruled: NO DATE MAY BE COVERED BY TWO EXCEPTION ENTRIES
+- Read by the lead: SPL-FIX2-RETURN.md and SPL-FIX2.md's census and prototype. DONE and red first: F1 (year 9999 -> not allowed,
+  never raises), F2 (two UNLIKE readings of one date -> not allowed; census: 0 committed tasks moved), T-A/B/C killed by name, T-D
+  equivalent after F2 (shown), TX-A/B true; PRE vs NOW on 72 files / 28,173 tasks: 0 differ.
+- FOUND (the fuzz, 44 seeds): 8 hidden stops remain, all NESTED ALIKE ranges (a holiday inside a holiday range) — MPXJ works the
+  outer range's later days (its reading is order- and nesting-dependent). R-121 kept alike pairs allowed: that premise FELL.
+- RULED — the stricter rule the fixer prototyped, in its simplest form: a consulted calendar in which ANY date is covered by MORE
+  THAN ONE exception entry (nested, overlapping, alike or not; a recurrence's occurrence counted as a one-day entry; DayType-0
+  days counted as the fixer found) is NOT ALLOWED. Measured by the prototype: fuzz hidden stops 0; census 0 committed tasks moved;
+  +433 over-withholds on RANDOM hand-built calendars (MPXJ finds no stop there; the bar is unshaded and named — fail closed, the
+  side R-80 and R-99 (iii) choose). It replaces R-121 F2's narrower check (keep its tests; they stay red on their mutants).
+  Red first on the 8 fuzz survivors; a mutant (the rule removed) red BY NAME; the census re-run (0, or STOP with the list).
+
+## R-124 (11:10Z) — R-123 CORRECTED: the lead's wording was wider than the prototype it cited; build form B
+- The fixer stopped rightly: R-123 as worded (A: no date covered by two entries) newly withholds 1,401 committed paused tasks (all
+  the Large Test File family: project calendar 3 holds a yearly Christmas recurrence AND one-day Christmas holidays on the same
+  dates; Labor Day the same) — 109 shaded one-run bars per file would lose their shading, guard (2) red. The prototype's census of
+  0 rested on a carve-out R-123 left out: the SAME range with the SAME reading may appear twice. The lead's error, recorded.
+- MECHANISM read by the fixer (javap): MPXJ's getException is a binary search over the sorted expanded exceptions — two DIFFERENT
+  ranges over one date make its answer arbitrary; IDENTICAL ranges do not.
+- RULED: FORM B — a consulted calendar in which any date is covered by two DIFFERENT exception entries (different from/to, or a
+  different reading) is NOT ALLOWED; exact duplicates (and a recurrence's occurrence equal to a one-day exception with the same
+  reading) stay allowed. Measured by the fixer: census 0 committed tasks moved; fuzz (13,200 files) hidden stops 8 -> 0; over-
+  withhold +339 on random hand calendars. R-121's ALLOWED pin "a holiday range and a holiday in it" moves to NOT ALLOWED BY NAME
+  (its reason: R-124, MPXJ's binary search over nested different ranges). Red first on the 8; the mutant red BY NAME; the census
+  re-run; PRE vs NOW on the 72 files.
+
+## R-125 (11:42Z) — RP1's real cause is WIDER (a page SCROLLED at print time loses its bottom line at Margins None); the measured fix is CARRIED IN
+- Read by the lead: HOT-FIX1B-RETURN.md, HOT-RV1B-RETURN.md. The fixer MEASURED the mechanism inside the cap: at Margins None
+  Chromium clips the fixed layer at the foot of every sheet by a band that grows with the page's SCROLL OFFSET at print time
+  (>= 100 px takes the bottom bar) — not full screen, not Size: /analysis at rest, Size 100 %, scrolled 1380 px loses the bottom
+  line on 12 of 12 sheets (the re-verifier confirmed, two readers). So R-122's "disclosed limit" words would have been FALSE,
+  and the limit is not narrow: any long page printed after scrolling down. page.pdf never clips, so CI cannot see it on paper.
+- The fix (printguard.js: scroll to 0,0 on beforeprint, back on afterprint) was measured CLEAN in the real dialog on a copy
+  (R-122's matrix 32 / 32 and 12 more cases; words unchanged; the guard and scripting-off still print one sheet) — it stopped
+  only on FILE OWNERSHIP. RULED: CARRIED IN by the lead (applied to wt/HOT at 11:42Z, `git apply --check` clean, node --check OK);
+  printguard.js joins the lane for this change; ADR-0568 names it (and that scripting-off cannot scroll back, which is moot: the
+  guard then prints one sheet). ONE re-verify of the carried tree (Opus), then the second verifier (Fable, Opus fallback).
+- T-ci: FIXED (a PASSED floor of 202 read from pytest's last line; the wiring guard red by name on --co, PYTEST_ADDOPTS and a
+  never-matching grep). NOTE: the floor number must move whenever the two modules gain tests — the ADR says so.
+- The operator is told the plain rule meanwhile: scroll to the TOP of a POLARIS page before printing.
+
+## R-126 (11:59Z) — THE OPERATOR'S OWN FILE IS BACK (uploaded ~11:59Z): scratch only; what it is, measured
+- Staged ONLY at `/tmp/claude-0/s/194192913051/scratchpad/build/scratch/operator/mpp/Large_Test_File.mpp` (10,608,640 bytes; an OLE2 file; sha256 e3a4845b…, in
+  `SHA256.txt` beside it); converted by the vendored MPXJ to `/tmp/claude-0/s/194192913051/scratchpad/build/scratch/operator/out/Large_Test_File.xml`. NEVER into a
+  worktree's tracked paths, never committed, never read by a test (the build's standing rule; the CUI guard would refuse it).
+- NOT byte-identical to any committed intake .mpp, and NOT the bytes of 2026-12-10's upload (sha256 b196f7b4…, R-77): a re-save.
+  Measured (probe `scratch/operator/probe/fields.py`, python -I): StatusDate 2025-02-07T17:00:00; 2,126 tasks; Flag13 set on 18
+  rows and Text4 set on 18 rows — the same counts R-77 / R-80 recorded for yesterday's file. Treated as the operator's file.
+- R-101's UNVERIFIED items that needed it are OPEN AGAIN: C' on their file (Text4 = swimlane, Flag13 = include; the four bars
+  6997, 5541, 5540, 5543 unshaded, 6530 / 6531 / 5542 / 6998 kept) — run on the C' carry-in tree and on the test build.

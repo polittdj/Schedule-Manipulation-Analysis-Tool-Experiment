@@ -248,3 +248,128 @@ rv3/hunt3_gapsplits.out + controls rv3/hunt3_c.out). Pause Fri 03-07 17:00 -> Mo
  = test_committed_pyz_is_byte_identical_to_a_fresh_build, test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim
  (lockstep: REBUILD NEEDED).
 ## in progress: mutants3.py all (18 of mine for R-114's named conditions + the predecessors' 28) on copy rv3/m -> rv3/mut/.
+## (v) MUTANTS (rv3/mutants3.py, copy rv3/m, rv3/mut/results.jsonl + run.log; copy restored, diff -rq src/tests clean):
+ 46 of 46 RED BY NAME, 0 NOT RE-CREATED. MINE for R-114's named conditions, R1-R18 (two <Calendars>; CalendarUID twice; duplicate
+ UID; dangling project UID read as no calendar; built-identity check off; INTEGER compare -> TEXT (T1) ->
+ …not_allowed_withholds_the_task[a calendar the task names 70 …]; check skipped for the project calendar; for a base (derived
+ allowed); element outside the lists; element twice; date form; pattern elements; working day with no times; WorkWeeks listed;
+ over-withhold with no pause; _read_exactly off; DayType-0 agreement off; named-twice off): each red in test_schedule_splits.py
+ by its R-114 / R-111 case (names in run.log). The predecessors' 28 (V1's 24 incl. T1-T3, R109-N1..N3, MF15): 28 of 28 RED by
+ the same names as at 02:11Z / 03:40Z.
+## STATICS: ruff "All checks passed!"; format "2253 files already formatted"; mypy "Success: no issues found in 195 source files";
+ bandit exit 0. 3.10.20 -I -S -B on a copy (rv3/probe310.out): every y / z / x hand case = 3.13's answer (U1-U5 hidden stops too);
+ HF_u2 187 split, done None, withheld [210]; non-stdlib ['__main__']. T untouched (git diff HEAD sha = start; same 11 files).
+## FINDINGS (third re-verify)
+- SPL-RV1-U1..U5 PRODUCT (LAW 2; R-114's lens (i): the allowlist is NOT complete — the reader consults five things the check
+  does not cover; each a hidden stop, MPXJ splits, the reader "() ''", C' 0.727273 shaded): U1 a negative task CalendarUID mapped to
+  the project's before the check (MPXJ looks the UID up); U2 UIDs beyond 32 bits (MPXJ intValue wraps); U3 an Exception's <Name>
+  not leaf-checked while iter() reads nested Exception / WorkingTime; U4 padded dates / times stripped then passed (MPXJ drops
+  them); U5 a one-date period whose ToDate time precedes FromDate's: allowed by dates, read as nothing (not as unread).
+  REACH: none on the 72 committed files (census3). Fix in R-114's own terms ((1) integer compare as MPXJ's; (3) every leaf
+  exact, unpadded, element-free; the period read as it is checked). Constraint for the fixer: the 4,371 committed task
+  CalendarUID -1 must stay allowed (no calendar of the population has a negative UID).
+- HELD: (ii) F2/F3/F4/T1/N-a withheld, MPXJ stop or throw; (iii) census rejected 0 (teeth 1716); (iv) head3 == head2, guard 3
+  OTHER 0, my L1 rule 0/0/0, C' 274 = hand, table regen green; (v) 46/46; (a) inputs-only pins, no assert loosened.
+- NOTE: SEGMENTS_HOURS_UNREAD words kept (fixer's deviation, lead's at carry-in). NOTE: non-calendar first-vs-last reads
+  (<Tasks>, <Assignments>, task <UID>) not covered by R-114's scope (fixer's own note) — not hunted.
+UNVERIFIED: MS Project's own reading of the hand shapes (MPXJ is the oracle); operator file (R-101); MS Project's drawing of 187/269.
+STATUS (third re-verify): REOPEN (U1-U5). 2026-12-11T05:43:44Z
+
+# ===== fourth re-verify (R-117) — SPL-RV1, fourth instance — started 2026-12-11T07:24:15Z =====
+Read whole: _COMMON-S16.md, STAGE-RULES.md, LEAD-RULINGS-A181.md (R-74..R-100), LEAD-RULINGS-A182.md (R-101..R-118, R-117 whole),
+lanes/SPL.md, SPL-FIX1.md R-117 section + RETURN, my three predecessors' notes above (S0/S1/C2A/V1 carried through them).
+Import proof: schedule_forensics -> /tmp/claude-0/s/194192913051/scratchpad/build/wt/SPL/src/schedule_forensics/__init__.py.
+T: HEAD e0a0c215, same 11 files; index sha 351c78b1 == SPL-FIX1 r117/start_index.patch (index untouched since); git diff HEAD
+sha 126b8854…; snapshot rv4/schedule_read.NOW.py. Scratch: scratch/SPL-RV1/rv4/.
+## (a) R-117's diff (rv4/pre117 = index + SPL-FIX1 start_unstaged.patch; its schedule_read.py sha b24fc73d = the fixer's PRE):
+ test_schedule_read.py +2 lines (READ_APART into _WITHHELD_CASES); test_schedule_splits.py +273 / -7, the 7 removed lines = the
+ `_task(calendar:)` and `_file(...)` signatures (int -> int | str, `over=` added, default unchanged), one comment
+ (_allowed_shape -> _read_calendar), `names` typed, `_shapes` over `over` (default = _OVER_SATURDAY) — NO assert removed or changed;
+ stopped_tasks: no change. src: schedule_read.py only (+484 / -331).
+## LENS (i) ONE TRAVERSAL — executable, three ways (rv4/trace4.py -> trace4.out; teeth rv4/trace4_teeth*.py -> *.out)
+ A STATIC (AST call graph from _worked_segments, 43 functions reachable): the only ElementTree calls in it are
+   _calendar_file findall x3 (root's Calendars / CalendarUID, a calendar's UID — direct children), _leaf .text,
+   _text (find/.text: on TimephasedData blocks only, see B), _worked_segments (Assignments / TimephasedData). Product calendar
+   functions reachable (_calendars_by_uid, _build_calendar, _try_calendar, _exception_range, _bool, _int): NONE.
+   Iteration over an element (not a call) happens only in _children, _allowed_times, _read_calendar (WeekDays,
+   Exceptions) and _calendar_file (direct children; each closed-list / leaf checked) — read line by line.
+ B DYNAMIC (sys.setprofile while _worked_segments runs; 72 committed + 81 hand-built XML = 153 inputs, refused 0): every
+   calendar element touched is touched by _allowed_period, _calendar_file, _children, _leaf, _read_calendar,
+   _read_exception, _uid — "calendar-element touches OUTSIDE the validated set: 0". TEETH (in-memory mutant: _judged_on
+   judges on _build_calendar of the source element): OUTSIDE = _build_calendar / _text / _int / _bool / _exception_range on
+   Calendar, WeekDay, Exception, TimePeriod, WorkingTime (millions) -> RED.
+ C CONTENT (every SchedCalendar _build_calendar returns replaced by other weekdays / no holidays, same uid): judgement moved
+   on 0 of 153 inputs; replacing the RECORD's week instead moves 29. TEETH (same mutant as B): moved on 30 -> RED.
+ => the product path (_calendars_by_uid / _build_calendar / _try_calendar, still reading the XML with strip + iter) is
+   consulted by the judgement ONLY as a gate (registry membership + element IDENTITY in _judged_on), which can only
+   WITHHOLD; the judgement's content comes from the record alone. HOLDS. (SPL-FIX1's stated scope, measured.)
+ Shape hunted only as a check of (i): NAMESPACES (the parse strips every namespace — is that MPXJ's walk?) rv4/hunt/ns1-3
+   (y8c's Saturday holiday moved into a foreign ns / xmlns="" / a prefixed container) + ns5 control (no ns at all): reader
+   () '' 0.727273, MPXJ GapSplits "no split" on all four = AGREE (MPXJ normalises namespaces too). No finding.
+## (ii) U1-U5 (rv3/hunt/*.xml re-run on T now: rv4/reader_cases.out; MPXJ: GapSplits.java compiled by me from T into rv4/jcls,
+ one JVM per file: rv4/mpxj_cases.out): y1, y1b (U1), y2, y2b, y2d (U2), y3, y4 (U3), y6, y7 (U4), y8 (U5): WITHHELD
+ SEGMENTS_HOURS_UNREAD, done60 None (were "() ''" 0.727273); MPXJ SPLITS each (a stop). y2c withheld, MPXJ no split
+ (conservative). Agreed, unchanged: y5 / y5b / y8c / z7 "() ''" = MPXJ no split; y8b / z1 / z3 / z4 split = MPXJ split.
+## (iii) CENSUS (SPL-FIX1 census_r117.py read whole, run by me on T): "files 72 | tasks with a pause 1868 | rejected 0 |
+ HOURS_UNREAD by the reader 0"; teeth a (<Name> out of the exception list): "rejected 1716" AND the reader's own HOURS_UNREAD
+ 1716 (the census's count = the reader's output). GUARD 3 (rv4/compare4.py: T now vs base e0a0c215): "files 72 tasks compared
+ 28173 {task.segments 695, schedule.notes 9, task.segments_withheld 10} OTHER [] 0"; head4.pkl == rv3/head3.pkl (before R-117)
+ on 72 of 72 files. MY OWN L1 rule vs reader vs table: "tasks_with_blocks 19681 mine_split 695 reader_split 695 mine_unknown 0
+ dis_reader 0 dis_table 0 reader_vs_table 0". C' BY HAND (rv4/hand_c4.py): "shaded_base 8962 unshaded_head 274 expected 274
+ wrong 0"; done parts vs before R-117: moved 0. Withheld census: reversed 9, outside 1, HOURS_UNREAD 0.
+## in progress (iv): rv4/mutants4.py all on MY copy rv4/m (control "204 passed, 1 deselected") -> rv4/mut_run.log, mut/results.jsonl.
+ NOTE: the proxy refused www.google.com:443 (16 + 1) during my python runs — std-lib only, no browser of mine: not this lane.
+## (iv) MUTANTS (07:46-08:25Z; rv4/mutants4.py on MY copy rv4/m — src + tests copied from T, the rest symlinked; control
+ "204 passed, 1 deselected"; the runner restores and byte-checks after each; final diff -rq m/src|tests vs T: clean;
+ results rv4/mut/results.jsonl, table rv4/mut_table.txt). 69 mutants: 68 RED BY NAME, 1 SURVIVED (K1), 0 NOT RE-CREATED.
+ - The predecessors' 28 (V1's 24 incl. survivors T1, T2, T3; R109-N1..N3; MF15): 28 RED (T1 …hand_written_schedule[…];
+   T2 …judged_case_withholds_no_task[a task naming a c…]; T3 …shaded_to_its_whole_length_is_judged_at_its_finish_date;
+   MF15 …beside_a_day_whose_hours_are_not_read_withholds_the_task[a…]; C2A-* in test_lodestar_stopped_tasks.py). MW, T2,
+   R109-N2, MF15 re-anchored (SPL-FIX1's anchors, read by me against the new code: same meaning).
+ - R-114's R1-R18 (re-created on the new code): 18 RED. R-117's U1a..U5 (14): 14 RED.
+ - MINE, one per R-117 condition, written from R-117's words: K2 time leaves stripped -> …could_part…[a working time that is
+   padded]; K3 period dates stripped -> […a holiday whose dates are padded]; K4 Name/GUID not leaves -> …not_allowed…[a leaf
+   element that holds an element] + 2; K5 period order not judged -> […an exception whose ToDate is before its FromDate] + 1;
+   K6 bound 2**63 -> …could_part…[a task naming 2**32 + 7] + 2; K7 padded task reference -> […a task's CalendarUID padded];
+   K8 project CalendarUID lenient -> […the project's CalendarUID padded]; K9 flag "01" -> […a weekday's DayWorking written 01].
+ - K1 SURVIVED (the judgement's day sets taken from the PRODUCT's _try_calendar of the source element — the second traversal):
+   EQUIVALENT, shown (rv4/k1_equiv.py): on 157 inputs (72 committed + 85 hand-built) K1 in memory moves the judgement on 0;
+   for 20,389 judged tasks the record's day sets == the product calendar's (0 differ); by construction too (read line by line):
+   an allowed calendar has one member (BaseCalendarUID -1 / none, no negative UID to chain to), exact unpadded leaves, no
+   nested element (every container closed-listed, every leaf leaf-checked), From <= To, ranges under the cap — on which
+   _build_calendar's day sets and _judging_calendar's are the same formula on the same days; a not-allowed calendar never
+   reaches the line (read None). NOTE (not TEETH: no behaviour moves): no test pins "one traversal" itself; trace4's B/C are
+   the instrument that does, and they go red on K1's twin (above).
+## R-102 / R-109 / R-111 / R-114 hand cases re-run on T (rv4/reader_probes.out; MPXJ rv4/mpxj_probes.out)
+ b1, b2, b4 (R-109 hidden stops), h_a, h_a2, h_d, h_f (R-111), x1-x4, x6, x7, x10, x11 (R-114): WITHHELD; MPXJ splits each.
+ x5 withheld, MPXJ none (conservative); x8 withheld, MPXJ THROWS. b3, x9 split = MPXJ; x12 "() ''" = MPXJ none.
+ The pass-1 probes a1 / a2 now withhold task 1 (their <PeriodFrequency> is not in the schema list — R-114). R-102 (a) REBUILT
+ in an ALLOWED shape (<Period>1</Period>; rv4/hunt/r102_*): task 1 (calendar 5, an unread weekly Wednesday HOLIDAY) — reader
+ SPLITS on both the boundary rule (a1: pause Wed 08:00 -> 17:00) and the strictly-between rule (a2: Tue 17:00 -> Thu 08:00);
+ MPXJ does NOT split task 1 (it reads the holiday): the verdict moves toward a stop the file lacks (bar unshaded), never hides
+ one. Task 2 (project calendar, no holiday): split by both. R-102's direction HOLDS.
+## (e) GATE on T (08:28-08:33Z, rv4/gate/SUMMARY.txt, one file per run, -rs): splits "205 passed" (no skip: the Java
+ regeneration ran — table DIFFS 0 asserted; splits_oracle.py sha 3800ab29 unchanged); read "396 passed"; stopped_tasks "22
+ passed"; lodestar_schedule "28 passed"; progress_layout "109 passed"; progress_exports "167 passed"; deck_exports "30 passed";
+ test_lodestar_pyz "2 failed, 34 passed" = test_committed_pyz_is_byte_identical_to_a_fresh_build,
+ test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim (schedule_read / lodestar_schedule / lodestar_studio
+ differ: REBUILD NEEDED). ruff "All checks passed!"; format "2253 files already formatted"; mypy "Success: no issues found in
+ 195 source files"; bandit exit 0 (nosec warnings only). 3.10.20 -I -S -B on rv4/py310 (web/__init__ emptied): 130 lines
+ (every hand case's segments + withheld, HF_u2 187 split / done None / withheld [210]) IDENTICAL to 3.13 on T; non-stdlib
+ ['__main__']. Table: Hard_File_updated / 2 / 3 / 4-24h 187 split in MPXJ_W; 187 unshaded by hand = by the code on every HF file.
+ T: 11 files, git diff HEAD sha 126b8854 (= start), index 351c78b1 (= start); one ignored .pyc a gate subprocess wrote at
+ 08:29:31 (reports/__pycache__/schedule_read.cpython-313.pyc) removed.
+## FINDINGS (fourth re-verify) — none PRODUCT, none TEETH
+- HELD (i): ONE traversal for the pause judgement — static 0 product-calendar functions reachable, dynamic 0 calendar-element
+  touches outside the validated reading on 153 inputs, product content replaced moves 0 (each instrument red on the K1 twin).
+  The product calendar path still reads the XML for every other number (SPL-FIX1's stated scope): consulted by the judgement
+  only as an identity gate that can only withhold.
+- HELD (ii) U1-U5 withheld, MPXJ splits each (y2c: none, conservative). (iii) census rejected 0 / 1,868 paused (teeth 1,716),
+  table DIFFS 0, guard 3 OTHER 0, C' 274 by hand = code. (iv) 68 of 69 red by name; K1 survivor EQUIVALENT (shown).
+- NOTE K1: "one traversal" is held by structure, not by a test (equivalent today: no test can see it). If the product path is
+  ever changed, nothing would show the judgement re-coupled to it; trace4.py B/C is the check that would.
+- NOTE carried: SEGMENTS_HOURS_UNREAD keeps its words, not R-114's quoted ones (fixer's deviation, lead's at carry-in); R-111 N2.
+- NOTE: proxy refusals to www.google.com:443 during my runs: not mine (std-lib python / java only, no browser).
+UNVERIFIED: MS Project's own reading of the hand-built shapes (MPXJ is the oracle; it throws on x8); the operator's file (R-101);
+MS Project's drawing of 187 / 269; the export byte-identity through the server for unstopped schedules (done parts equal).
+STATUS (fourth re-verify): PASS. 2026-12-11T08:34Z

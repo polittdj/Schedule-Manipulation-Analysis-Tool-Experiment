@@ -44,3 +44,14 @@ reaches no export, record, workbook Notes or `doc.notes`; an undrawn task is nev
 Unique ID 187 (the first verifier's committed witness) is now SPLIT in the table and UNSHADED on the slide.
 The archive carries `schedule_read.py`, `lodestar_schedule.py` and `lodestar_studio.py`: Python 3.10 syntax, std-lib only, a 3.10
 probe of what changed; "REBUILD NEEDED".
+
+## AMENDED BY R-121 (LEAD-RULINGS-A182.md; it WINS) — for the FIXER after the SECOND verifier
+Fix exactly: F1 (never raise on a date the arithmetic cannot step past: the calendar is NOT ALLOWED — the base's reading of every
+other task unchanged), F2 (two exceptions giving one date DIFFERENT working time: NOT ALLOWED — CENSUS FIRST, and STOP with the
+list if any committed paused task would newly withhold), T-A … T-D (each mutant killed BY NAME: re-create from
+scratch/SPL-V2/), TX-A, TX-B. NOT N1, N2, N3 (named limits, stage F). The lane's six LAW 2 guards re-run; the table DIFFS 0.
+- AMENDED BY R-123: F2 is built in its STRICT form — no date of a consulted calendar may be covered by more than one exception
+  entry (nested, overlapping, alike or not): NOT ALLOWED. Census first (0 committed tasks moved, or STOP with the list).
+- CORRECTED BY R-124: F2's strict form is FORM B — two DIFFERENT exception entries over one date -> NOT ALLOWED; exact duplicates
+  (and a recurrence occurrence equal to a one-day exception with the same reading) stay allowed. R-121's pin "a holiday range and
+  a holiday in it" moves to NOT ALLOWED by name.

@@ -533,3 +533,170 @@ lodestar_schedule.py, lodestar_studio.py untouched by R-114 (git diff empty).
   first <UID>, where JAXB would take the last — not calendar shapes, not R-114's; NOTE for the lead / next re-verify.
 - The proxy's www.google.com:443 refusals during my runs: not mine (std-lib python and java only).
 STATUS R-114: DONE 2026-12-11T05:05Z. REBUILD NEEDED.
+
+# ===== R-117 — SPL-FIX1 (sixth instance, lead A182) — started 2026-12-11T05:48:00Z =====
+Read whole: _COMMON-S16.md, STAGE-RULES.md, LEAD-RULINGS-A181.md (R-74..R-100), LEAD-RULINGS-A182.md (R-101..R-117, R-117 whole),
+lanes/SPL.md, this file (five instances) + RETURN, SPL-RV1.md (third re-verify whole) + RETURN; S0/S1/C2A/SPL-V1 through their
+RETURNs (their whole notes were read by my predecessors; their content is carried in R-99..R-114 and this file).
+Import proof: schedule_forensics -> /tmp/claude-0/s/194192913051/scratchpad/build/wt/SPL/src/schedule_forensics/__init__.py.
+T at start: HEAD e0a0c215, the same 11 files; snapshots scratch/SPL-FIX1/r117/start_index.patch, start_unstaged.patch,
+schedule_read.PRE.py (sha b24fc73d…; test_schedule_splits a8196c1d…; test_schedule_read c6e2ec33…). Scratch: scratch/SPL-FIX1/r117/.
+## U1-U5 REPRODUCED FIRST (T unchanged, ~05:48Z): SPL-RV1's rv3/hunt3.py re-run -> r117/hunt3_pre.out, IDENTICAL (sorted) to
+RV1's hunt3_reader.out: y1, y1b, y2, y2b, y2c, y2d, y3, y4, y6, y7, y8 "segments [] withheld ''"; controls (hunt3_controls.py):
+y1..y8 _done_part 0.727273 shaded, z1/z3/z4 split, y8b split. MPXJ's answers carried from RV1's hunt3_gapsplits.out (not re-run
+yet: y1, y1b, y2, y2b, y2d, y3, y4, y6, y7, y8 SPLIT; y2c, y5, y5b, y8c no split). (hunt3_controls.py re-wrote its z*.xml into
+RV1's rv3/hunt/ with the same generator — bytes as before.)
+## R-117 QC-3 — the plan's premises, attacked on the unchanged tree (r117/)
+PLAN: ONE traversal. `_calendar_file(root)` (the file's calendars: one <Calendars>, <Calendar> only, ONE UID each, exact `\d+`
+in 0..2^31-1, unique; the project's <CalendarUID> once, exact, naming one; {} = no calendar at all) and `_read_calendar(element)`
+(direct children only, closed lists, every parsed leaf exact with NO strip — dates, times, whole numbers, booleans exactly 0/1 —
+Name / GUID a leaf, never parsed; periods From <= To as DATETIMES) parse each consulted calendar ONCE (memoised) into frozen
+records; the PAUSE JUDGEMENT reads calendars only from them: the day sets (a SchedCalendar view built from the record, for the
+unchanged `_is_worked` / `_a_working_day_between`), the hours (`_DayHours` built from the record) and the recurrence / dated-day
+checks (on the records). A task's reference: its direct <CalendarUID> children — none or exactly -1: the project's; one exact
+`-?\d+` in 0..2^31-1: that calendar (the project's where the file holds none); anything else (twice, padded, -2, 2^32+7): NOT
+allowed (withheld where its work pauses). A calendar UID out of range / negative: the FILE not allowed (a task naming 7 would
+otherwise fall back to the project's while MPXJ wraps 4294967303 to 7 — y2b). KEPT: the product's own calendar path
+(`_calendars_by_uid`, `_build_calendar`, `_try_calendar`: SchedCalendar for slack etc., held to parse_mspdi) is NOT the
+judgement's reader; the judgement only checks, by element identity, that the program's calendar for the task was built from the
+very element it judges on (R-114's "built from that very calendar" — keeps the "070" / "01" pins).
+- P1 the population carries nothing the exact forms reject (qc3_census.py, raw text, 72 files): 2,403 calendars, every UID plain
+  digits, none > 2^31-1; every leaf unpadded EXCEPT 107 <Name> (52 calendar, 55 exception, all trailing space: padded_names.py);
+  every boolean exactly "0"/"1"; no container with text; no free-text leaf with children; no period To < From (datetime);
+  project <CalendarUID> 71 x single plain digits; task <CalendarUID> 23,371 plain digits + 4,371 "-N" (RV1: all -1); none twice.
+  HELD (prediction: census rejected 0; to be measured on the built code).
+- P2 on an allowed calendar the record's day sets equal the product SchedCalendar's (same chain: BaseCalendarUID -1 and no
+  calendar UID -1 -> one member; no nesting, no padding -> iter == direct, strip == none; From <= To -> _exception_range reads the
+  same days): to be shown by PRE vs NOW on 72 files (DIFFERENCES 0) and table DIFFS 0.
+- P3 y2b needs FILE-level for an out-of-range calendar UID (calendar-level alone leaves task 7 falling back to the project's,
+  judged: the hidden stop stays): to be shown red BY NAME by a mutant (the range check made calendar-level).
+- P4 a Name's text is never judged: the 107 padded Names must stay allowed (census + an allowed case + a mutant "Name stripped
+  / exact-checked" red).
+## R-117 RED FIRST (05:53Z, src untouched) — tests/reports/test_schedule_splits.py, NEW (+ `_file` gains `over=`, `_task`'s
+calendar may be a text — additive, no existing input moved)
+- test_a_pause_where_the_check_and_the_read_could_part_is_withheld [16 (broken, twin) files: U1 task -2, calendar -1 named by -1
+  (y1b), calendar -2 (y1); U2 task 2**32+7 (y2), calendar 2**32+7 (y2b), task 2**31; U3 Name nesting an Exception (y3) / a
+  WorkingTime (y4); U4 holiday dates padded (y6), a working time padded (y7), a whole number padded, a boolean "01", calendar UID /
+  project CalendarUID / task CalendarUID padded; U5 a same-date period To < From (y8)]; test_a_pause_on_a_calendar_read_alike_by_
+  check_and_reader_is_judged [5: calendar / exception Name with a trailing space (the committed 107), task -1, calendar 2**31-1,
+  calendar 0]. READ_APART flows into test_schedule_read's _WITHHELD_CASES (+2 lines; the counting note pinned on each).
+- RED on T (r117/red_pre.out, red_pre_lines.out): "15 failed, 6 passed" — all 15 at line 2155 (the broken file's withhold assert;
+  the twin's assert passed first). Green before the change by design (teeth only): "a calendar UID -1, which the task's -1 names"
+  (R-114 already refused calendar 1 there by its -1-in-UIDs base check) and the 5 allowed cases.
+- MPXJ (GapSplits.java, r114/jcls, one JVM per file; r117/cases/, cases_gapsplits.clean): every TWIN and every allowed case as
+  written (16 + 5). Broken: SPLIT (a hidden stop before) — y1b, y1, y2, y2b, y3, y4, y7 (at 12:30), y8; SPLIT = the reader's old
+  answer (merely not exact) — task -2, Occurrences "1 ", calendar / project / task UID padded; NO split = the reader's old answer —
+  task 2**31, DayWorking "01"; THROWS (NullPointerException) — holiday dates padded as I wrote them (RV1's y6, padded on both
+  sides, split): no oracle, withheld. Test comments corrected to these measured verdicts before the build.
+## R-117 BUILT (05:55-05:58Z) — src/schedule_forensics/reports/schedule_read.py only (+ read_mspdi's reference list)
+- ONE traversal for the judgement: `_calendar_file(root)` (file level: one <Calendars>, <Calendar> only, ONE <UID> each read by
+  `_uid` = exact `\d+`, 0..2**31-1, unique; the project's <CalendarUID> once, same form, naming one; {} -> the default week) ->
+  `_CalendarFile.read(number)` parses a consulted calendar ONCE (memoised) by `_read_calendar` / `_read_exception` into frozen
+  records `_ReadCalendar` (element, week Monday-first, dated `_ReadDay`s, `_ReadException`s with every pattern field). Direct
+  children only (`_children`); `_leaf` returns the text AS WRITTEN (no strip); flags exactly 0 / 1 (`_FLAG_FORM`), whole numbers
+  `\d+` in range; an exception's <Name> leaf-checked (U3) — Name / GUID text never read; `_allowed_period` returns DATETIMES and
+  requires From <= To as datetimes (U5), cap on dates where read as a range.
+- The judgement reads ONLY the record: `_judging_calendar(read)` (the day sets as a SchedCalendar, for the unchanged
+  `_is_worked` / `_a_working_day_between`), `_DayHours(read)` (hours; None = default, unknown), `_read_exactly`,
+  `_recurrence_falls_on`, `_dated_days_agree` on records (no element access). `_days_read` = `_exception_range`'s reading on the
+  record's datetimes.
+- A task's reference: `_calendar_named(<CalendarUID> elements)` — none / exactly -1 -> the project's; one exact `-?\d+` in
+  0..2**31-1 -> that UID; twice, padded, other negative, out of range -> not allowed (U1, U2; replaces `named_twice`).
+- `_judged_on(...)`: not judged when the file / reference / record is not allowed, or the program's calendar for the task (the
+  product path: registry + sources) was not built from that very <Calendar> element (identity) — R-114's check, kept so the "070"
+  / "01" pins hold. REMOVED: `_allowed_shape`, `_allowed_calendars`, `_Dated`, the `named_twice` set; `_worked_segments` lost its
+  `project_calendar` parameter. UNCHANGED: `_stoppage`, `_a_whole_working_day_in`, the product calendar path (`_calendars_by_uid`,
+  `_exception_range`, `_build_calendar`, `_try_calendar`: they build SchedCalendar for everything else and are held to the
+  product's importer; the judgement never reads them except the identity check).
+## R-117 GREEN + GUARDS (05:58-06:02Z)
+- green1/: splits "205 passed in 37.53s" (184 + 21; -rs: no skip, the Java regeneration ran — DIFFS 0 asserted); test_schedule_read
+  "396 passed" (380 + 16 READ_APART withhold cases).
+- CENSUS (census_r117.py, built code, my own pause walk, R-117's four steps): "files 72 | tasks with a pause 1868 | rejected 0 |
+  HOURS_UNREAD by the reader 0" (every file 0). Teeth (census_teeth.py a: <Name> out of the exception list): "rejected 1716". (b:
+  a padded leaf judged, i.e. a Name's text read): "rejected 0" — the 107 padded Names lie on calendars / exceptions no paused task
+  consults, so the census cannot hold that condition: the test `_READ_ALIKE` holds it (mutant below).
+- PRE vs NOW (dump_reader.py on r117/pre = T's src with schedule_read.PRE.py, and on T): the two pickles BYTE-IDENTICAL; "files 72
+  tasks 28173 identical files 72 DIFFERENCES 0". GUARD 3 vs e0a0c215 (SPL-RV1's base.pkl): "{task.segments 695, schedule.notes 9,
+  task.segments_withheld 10} OTHER 0"; withheld by reason: reversed 9, outside 1, HOURS_UNREAD 0.
+- TABLE: splits_oracle.py, GapSplits.java, lodestar_schedule.py, lodestar_studio.py — no unstaged diff at all (git diff --stat);
+  tests/lodestar/test_lodestar_stopped_tasks.py carries an unstaged diff that is the predecessors' (contained, unchanged, in
+  r117/start_unstaged.patch). The table's diff vs the base stays R-99's five tasks (carried, see the return).
+- PROCESS NOTE: the two dumps ran in one `( … ) &` subshell (a background shell outliving its command, against STAGE-RULES'
+  letter); I touched nothing in T until both had finished (waited with an until-loop). Not repeated below.
+## R-117 more checks (06:03-06:06Z)
+- P2 MEASURED (p2_daysets.py): on the 72 files, every calendar that is allowed AND built by the product path: "calendars checked
+  116 differing 0" — the record's day sets (_judging_calendar) = the product SchedCalendar's (work_weekdays, holidays, working_days).
+- TEXT (in this change): module docstring's allowlist paragraph rewritten for R-117 (one parse, exact forms, nothing stripped,
+  Name / GUID never read, periods as datetimes, UIDs 0..2**31-1 and a task's -1); the "Where each unit rule comes from" calendar
+  bullet ("not read there and are not read here") now says it is about the calendar every number but the worked segments uses
+  (it was false of the stoppage rule since R-99); SEGMENTS comment (`_allowed_shape` / `_allowed_calendars` -> `_judged_on`);
+  `_stoppage`'s docstring (R-117); test_schedule_splits.py's R-114 comment (`_allowed_shape` -> `_read_calendar`). R-102's
+  DIRECTION paragraph (an unread NON-working recurrence can only make this module find a stop the file would not have; never
+  hide one) is unchanged and true; its test `…can_only_add_a_stop_never_hide_one[the boundary rule]` is green.
+- TABLE DIFF vs the lane's base re-derived from the saved generator outputs (scratch/SPL-FIX1/gen: the re-created FIRST
+  generator old.txt vs the current new.txt, S / W lines keyed by file): exactly + 187 in Hard_File_updated / _updated2 / _updated3 /
+  _updated4 24 hour calendar and + 269 in Hard_File_updated2; no W line moved. splits_oracle.py sha 3800ab29… (= before R-111 / R-114).
+- Gate list (grep tests/ for every changed name: read_mspdi, _worked_segments, _DayHours, _read_exactly, …, segments_withheld):
+  20 files (tests/lodestar: bounds, intake, schedule, schedule_actions, stopped_tasks; tests/reports: deck_fallback_schedule,
+  onepager_deck, deck_exports, deck_layout, page_space, progress_layout, schedule_model, schedule_shapes, schedule_tables,
+  pptx_libreoffice_interop, schedule_read, schedule_slack, schedule_splits, schedule_task0, session_payload_schedule); four
+  product files matched only by substring (`_calendar_file` in a test NAME, `_judged_on` in a test NAME) — not this reader.
+## in progress (06:06Z): mutant campaign r117/mutants_r117.py on the copy r117/m (src + tests copied from T at 06:05, the rest
+symlinked, no .git) -> r117/mut/run.log, results.jsonl. T's later edits: docstring reflow of _judged_on only (to be proven
+code-equal by AST after the campaign restores the copy).
+## R-117 MUTANT CAMPAIGN (06:05-07:00Z; r117/mutants_r117.py on the copy r117/m; results r117/mut/results.jsonl, run.log). 60 of 60
+RED BY NAME, 0 NOT RE-CREATED, 0 survivors; the copy restored after each (results: no "NOT RESTORED"; tests/ diff -rq equal to T;
+schedule_read.py AST-equal to T's, docstrings aside — T's only later edit was _judged_on's docstring reflow).
+- R-117's (mine), each by its R-117 case: U1a every negative CalendarUID taken as the project's -> …could_part…[a task naming calendar
+  -2]; U1b -1 not the project's -> the 7 Hard_File-family bridges, …[a task naming calendar -2], …read_alike…[a task naming -1, the
+  project's]; U2a no upper bound on a task's UID -> …[a task naming 2**32 + 7], …[a task naming 2**31]; U2b no upper bound on a
+  calendar's UID -> …[a calendar UID 2**32 + 7, which MPXJ reads as the 7 the task names]; U2c the bound one short -> …[a task
+  naming 2**31] + …read_alike…[2**31 - 1]; U2d UID 0 refused -> …read_alike…[a task naming calendar 0]; U2e an out-of-range calendar
+  UID dropped at CALENDAR level (P3) -> 5, incl. …[a calendar UID 2**32 + 7, …] (P3 HELD: the file level is needed); U3a an
+  exception's Name not leaf-checked -> …[an exception Name that holds an exception], …[… a working time]; U3b the old reading
+  (recursive iter, Name unchecked) -> NOT_ALLOWED[an exceptions list holding another element] + both U3 cases; U4a leaves stripped -> the 6 padded cases; U4b a flag
+  read as any number -> …[a weekday's DayWorking written 01]; U4c / U4d a Name's text judged -> …read_alike…[a calendar Name with a
+  trailing space] / […an exception Name with a trailing space]; U5 a period's order by dates -> …[a period whose ToDate is before its
+  FromDate on one date].
+- R-114's R1-R18 RE-CREATED on the new code from SPL-RV1's rv3/mutants3.py descriptions (anchors rewritten by R-117): all 18 RED by
+  the same tests' names as RV1's run (R1/R2/R3/R4 FILE_NOT_ALLOWED; R5 UNFAITHFUL + the 070/01 pins; R6 NOT_ALLOWED[070]; R7 (re-made:
+  a project calendar not allowed judged on the default week) …could_part…; R8 UNFAITHFUL[a derived calendar …]; R9-R14, R16, R17
+  NOT_ALLOWED / HOURS_UNREAD; R15 over-withhold 74 red; R18 …names_its_calendar_twice…).
+- The predecessors' 28 (SPL-RV1/mutants.py: V1's 24 incl. T1-T3, R109-N1..N3, MF15): all RED. As written (anchor in unchanged code):
+  M1-M5, MC, MD, ME, MH1, MH2, MI, MJ, MO, C2A-MP/MT/MQ/MU/MR/MS/MX, T1, T3, R109-N1, R109-N3. RE-ANCHORED (R-117 rewrote the line;
+  same meaning): MW (`own = None`: the project's calendar for all) 93 red; T2 (`own = named`: an absent calendar INDEXED — the
+  KeyError class; red …judged_case…[a task naming a calendar the file does not hold …]); R109-N2 (non-working exceptions marked
+  unread, in the new _DayHours) 10 red incl. …can_only_add_a_stop_never_hide_one[the boundary rule] (R-102's direction test: RED);
+  MF15 (`self.known = True` in the new _DayHours) …beside_a_day_whose_hours_are_not_read…[a pause between two days off of a
+  schedule that holds no calendar at all].
+- NOT RE-RUN: the R-114 fixer's own 49 (A1-A7, B1-B9, C1-C2, S1-S26, N1, N3) — their anchors are R-114 code R-117 rewrote; their
+  conditions are the R1-R18 / U* re-created above (same conditions, new anchors), not re-run one by one.
+## R-117 hunt3 on T now (hunt3_now.out): y1, y1b, y2, y2b, y2c, y2d, y3, y4, y6, y7, y8 WITHHELD (SEGMENTS_HOURS_UNREAD); y5, y5b,
+y8c "() ''" (= MPXJ: no split); y8b, z1, z3, z4 split (= MPXJ); z7 "() ''" (= MPXJ).
+## 3.10.20 -I -S -B on a copy (r117/py310, probe310.out): broken 16 — task 1 withheld, task 2 judged in all; twins as written; alike 5
+split; hunt3 as on 3.13; twin XML split 27 withheld 0; non-stdlib ['__main__']; 3.10 compile of schedule_read.py ok.
+## in progress (07:02Z): the gate — r117/gate/run.sh (20 files + test_lodestar_pyz, one per run) -> r117/gate/SUMMARY.txt; then
+ruff / format / mypy / bandit; then the RETURN.
+## GATE (07:02-07:21Z, final source; r117/gate/SUMMARY.txt + *.out, one file per run, -rs: no skip in any)
+splits "205 passed" (the Java regeneration ran: table DIFFS 0); test_schedule_read "396 passed"; stopped_tasks 22; lodestar_schedule
+28; progress_layout 109; progress_exports 167; deck_exports 30; lodestar_bounds 12; lodestar_intake 38; schedule_actions 44;
+deck_fallback_schedule 28; onepager_deck 48 (7 min: a loaded machine); deck_layout 23; page_space 203; schedule_model 6;
+schedule_shapes 8; schedule_tables 15; pptx_libreoffice_interop 21; schedule_slack 127; schedule_task0 10; session_payload_schedule 94;
+test_lodestar_pyz "2 failed, 34 passed" = test_committed_pyz_is_byte_identical_to_a_fresh_build,
+test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim (lockstep: schedule_read.py, lodestar_schedule.py,
+lodestar_studio.py differ from the archive) — REBUILD NEEDED. ruff check . "All checks passed!"; ruff format --check . "2253 files
+already formatted"; mypy src/ "Success: no issues found in 195 source files"; bandit -q -r src exit 0 (nosec warnings only).
+The one .pyc my runs wrote in T (reports/__pycache__/schedule_read.cpython-313.pyc) removed; git status = the same 11 files.
+## UNVERIFIED (R-117 step)
+- MS Project's OWN reading of every hand-built R-117 shape (MPXJ is the oracle; it throws on the padded-date file as written here).
+- The operator-file scratch probe of the first instance's "next" line: NOT ATTEMPTED (R-101: the operator's file is gone).
+- What MS Project draws for 187 / 269 (no screen). The R-114 fixer's own 49 mutants: not re-run one by one (anchors rewritten).
+- Scope, said plainly for the lead (not a STOP): "the reader reads calendars ONLY from that structure" is built for the PAUSE
+  JUDGEMENT. The product-matching calendar path (`_calendars_by_uid`, `_build_calendar` with its recursive iter(), `_try_calendar`,
+  `_exception_range`, `_text` / `_int` stripping) still reads the XML for Schedule.calendar / calendars, slack and every other
+  number — held to parse_mspdi by test_schedule_read and NOT changed (changing it would move behaviour beyond the finding). The
+  judgement touches it only by ELEMENT IDENTITY (`by_uid.get(source) is calendars.elements[number]`), and P2 measured its day sets
+  equal to the record's on all 116 consulted committed calendars. A re-verifier's grep of ElementTree calls will find that path.
+- The proxy's www.google.com:443 refusals during my runs: not mine (another agent's browser test was running: ps showed
+  tests/web/test_cui_marking_every_sheet_browser.py).
+STATUS R-117: DONE 2026-12-11T07:22Z. REBUILD NEEDED.
