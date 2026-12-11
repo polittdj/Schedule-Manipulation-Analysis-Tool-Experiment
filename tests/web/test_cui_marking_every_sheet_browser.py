@@ -1077,23 +1077,29 @@ def _scanline_printed(css: str) -> str:
 def test_mutation_the_scanline_blanks_every_jarvis_sheet_by_name(
     browser: Any, served: tuple[str, SessionState]
 ) -> None:
-    """Without the rule every one of /help's sheets is blank, by name; with background graphics
-    on, the overlay prints as its faint gradient and the same sheets show (the check reads what is
-    painted, not the theme's name)."""
+    """Without the rule /help's sheets are blank, by name — on Chromium 158 (where it was measured)
+    every one of them; with background graphics on, the overlay prints as its faint gradient and
+    the same sheets show (the check reads what is painted, not the theme's name)."""
     base, _st = served
     page = _open(browser, base, "/help", theme="jarvis", css=_scanline_printed)
     sheets, faults = _blank_faults(page.pdf(format="Letter"))
     n = len(sheets)
     assert n >= PAGES["/help"], ("/help no longer prints several sheets", n)
-    # R-141: WHICH sheets the overlay hides is the browser's — Chromium 158 blanks all 25,
+    # R-141 / R-144: WHICH sheets the overlay hides is the browser's — Chromium 158 blanks all 25,
     # Chrome for Testing 160 (CI, 2026-12-11) left sheets 2, 10, 13, 23, 25 showing every run.
-    # What this twin holds on any Chromium: the blank check fires BY NAME on sheet 1 AND on a
-    # later sheet (it reads past the first), and every fault names a real sheet.
+    # On 158 the twin keeps its EXACT claim (a check that skips any sheet goes red). On any other
+    # Chromium a stated bound (measured on 160: 20 of 25, the last flagged 24): sheet 1 named, at
+    # least three quarters of the sheets named, one of the last two named, every fault a real
+    # sheet — a check reading only the first half or first few sheets goes red there too.
     named = [f.split(":")[0] for f in faults]
     every_sheet = [f"sheet {i} of {n}" for i in range(1, n + 1)]
-    assert named[:1] == [every_sheet[0]], faults
-    assert set(named[1:]) & set(every_sheet[1:]), faults
-    assert set(named) <= set(every_sheet), faults
+    if int(str(browser.version).split(".")[0]) == 158:
+        assert named == every_sheet, faults
+    else:
+        assert named[:1] == [every_sheet[0]], faults
+        assert 4 * len(set(named)) >= 3 * n, faults
+        assert set(named) & set(every_sheet[-2:]), faults
+        assert set(named) <= set(every_sheet), faults
     assert not _blank_faults(page.pdf(format="Letter", print_background=True))[1]
     page.context.close()
 
