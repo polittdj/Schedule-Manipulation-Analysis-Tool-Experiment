@@ -195,3 +195,88 @@ INFORMATION • C`, notice, `CONTROLLED UNCLASSIFIED INFORMATION • C` (FINDING
 - GUARDED deck (noUAD): b738 portrait bars 1.0 / 131.5, landscape 1.0 / 115.0; **m738 portrait 14.7..35.6 / 147.5..168.4,
   landscape 18.5..45.5 / 140.0..167.0, `under 0`**, the sheet's only other text is the notice (= H-D2's v4 numbers).
   Scripting off: m738 1 sheet, 57.5 / 190.2. m738 /help None: 26, all marked (b738: 23, 2..23 unmarked = main's defect).
+- The 12 browser files on v4 (chainG, one file per run, `pins/v4-summaryB.txt`): audit `3 passed, 2 skipped, 7 xfailed`
+  (the 2 skips = not a git work tree: = H-D1 on a main archive) · lodestar_frame_browser `49 passed` ·
+  lodestar_page_space_browser `41 passed` · lodestar_studio_browser `55 passed` · boot_screen_chromium `16 passed` ·
+  **cui_marking_every_sheet_browser `30 passed`** · **print_guard_non_chromium_browser `113 passed`** · print_noprint `1
+  passed` · r10_performance_contract `1 failed, 21 passed` — the failure is
+  `test_panelkit_click_drives_a_performance_tile[jarvis]` (`AssertionError: [20, 19]`), the ENVIRONMENT-ONLY red _COMMON-S16
+  names (red on the untouched tree) · r11_panel_contract `25 passed` · r12_library_toolbar `17 passed` ·
+  ui_control_effect_census `59 passed`.
+- So on v4: NO pin moves in any of the 35 files (23 + 12), DESIGN-H-v2 §7's "none" SURVIVED.
+- mClone (`box-decoration-break:clone` dropped, padding kept): help-L-0 `under 329` (`Formula`, `Definition`, …) on every
+  lifted case -> RED (H2's twin, re-run on v4: the clone, not the padding alone, keeps content out from under the bars).
+
+## FINDING Z in the REAL dialog, guarded (B6, drvC, noUAD + `sf-scale`)
+- MAIN guarded, zoom 1.75, None: `n 1`, bars ON the sheet at 1.5..26.1 and 229.5..254.1, full marking (main's in-flow bar
+  wraps; its 11 px font is zoomed but not nowrap).
+- V4 guarded, zoom 1.75, None (B3 `g-zoom1.75-help-Letter-None`): `n 1`, NO on-sheet marking line; text
+  `CONTROLLED UNCLASSIFIED INFORMATION • C` twice. V4 guarded zoom 1.75 Default: the bars read `… • C` too; only the 8 pt
+  margin boxes (which a non-Chromium browser does not paint) carry the full marking. V4 guarded zoom 1.5 None: full
+  marking (86.6 / 285.4).
+- => In a browser the guard exists FOR (no margin boxes), at Size 175 % v4's ONE guarded sheet carries a truncated marking
+  where main's carried the full one: a LAW 1 REGRESSION introduced by rule B (font 2vw + nowrap) reaching the guarded
+  state (rule G keeps B's font). Candidate fixes for the lead (each UNMEASURED in the dialog except fixZ in the cheap
+  route): `@media print{html{zoom:1!important}}` (fixZ: zoom 1.75 Letter/A5 and 0.9 A5 all marked, 20.88/14.33); or rule
+  G restoring `white-space:normal` + main's font in the guarded state; or a smaller vw that fits 1.75 (<= 1.7vw).
+
+## PREMISES — ATTACK-H's H1..H14 and the three it found false, settled AGAINST v4 (command -> printed line -> verdict)
+| # | premise (v4) | evidence (mine unless named) | verdict |
+| --- | --- | --- | --- |
+| H1 | a fixed bar prints on every sheet at every dialog margin | B1 census 44/44 None all `no_top[] no_bot[]`; B3 4 papers x Default/None/Min hf off/Min hf on/Custom 4 (+9, 18, Min left) all marked; B2 44/44 Default | SURVIVED — EXCEPT root zoom 1.75 (FINDING Z: marking truncated) |
+| H2 | the cloned room keeps content out from under the bars | `under 0` in all 44+44+61 v4 runs; twins mR `under 330`, mClone `under 329` | SURVIVED (twins re-run on v4) |
+| H3 | print vw = the page area after margins/scale/shrink | B3 sc50/150/200 glyph 20.88 constant; landscape 27.03 (= .02 x 792 x 1.706); witness s50/s200 20.88 | SURVIVED |
+| H4 | the injected-zero page.pdf is a faithful witness | main: 9 of 9 cases `differ 0` vs my dialog (+ 4 vs H-A1's); v4: 3 vs my dialog, 6 vs H-A1's v1 dialog, all `differ 0`; tp5 A5 last sheet 7.5 pt (status equal) | SURVIVED (Chromium 158 only) |
+| H5 | nothing but the HUD is fixed and printed in the bands | `band 0` (non-HUD AND HUD) on every v4 dialog run; mH puts HUD glyphs back (`8.2%`, `DISK`) | SURVIVED |
+| H6 | the guard prints ONE marked sheet (noUAD; scripting off) | B3 g-* 10 runs n 1, two bars on the sheet, only the notice besides; nojs Ctrl+P same; module 113 passed | SURVIVED — EXCEPT zoom 1.75: the guard sheet's marking truncated (REGRESSION vs main, B6) |
+| H7 | the screen does not move | every added line is inside `@media print` (enclosing at-rule check); measured: scr3.log below | see (d) |
+| H8 | no existing assert moves | 35 files on v4: all pass but the named env-only r10[jarvis] | SURVIVED |
+| H9 | the bar's ink/ground beat every theme | B3 daylight/apollo/jarvis/jarvis+bg/console+bg: ink mean <= 215, dark >= .15; mInk -> 255/0.0 | SURVIVED (jarvis+bg now measured in the dialog) |
+| H10 | #738's deck composes | real merge-tree clean; B5 deck lifted b738 = m738 (lines + 1808 words) x4 settings; guarded deck on the sheet, under 0; LODESTAR bytes equal 13/13 | SURVIVED |
+| H11 | a printer's unprintable band <= the inset | no printer, no cups (`ls /etc/cups`: absent) | UNVERIFIED |
+| H12 | Chromium 131..157 behave alike | `/opt/pw-browsers`: only 1243 = 158.0.8127.88 (`google-chrome --version` = the same) | UNVERIFIED |
+| H13 | "Headers and footers" unavailable | FELL (H-A1/H-D2); v4 at Minimum hf ON `hf1/1` and OFF `hf0/1`, 4 papers + landscape: all marked; Default/None/Custom read `hf0/0` (unavailable) | FELL as worded; the line it carried is MET |
+| H14 | script cannot see the dialog's margin | not probed; nothing is built on it | UNVERIFIED (not load-bearing) |
+| F1 (H13) | — | above | — |
+| F2 (N1: fixed bars harmless when guarded) | v4 rule G | mG witness: `guard-paged-L-0-land under 14` (notice under the bar), v4 0; dialog m738 guarded deck 14.7 / 18.5 on, under 0 | v4 FIXES it; the twin is red ONLY landscape + op-paged |
+| F3 (N2: hostile page rules) | `!important` on position | host-v4.log: holds 6, un-marks 17 shapes incl. TYPE-ONLY layered/display/visibility/opacity/transform/filter/contain/will-change/clip/font/zoom | the class FALLS wider than v2 states; none shipped; theme.js's root zoom (shipped) -> FINDING Z |
+| N3 (new) | the bar fits the sheet's width at every product setting | zoom 1.75: `… INFORMATION • C`, dialog + witness, lifted AND guarded | FELL -> FINDING Z |
+- CSP (curl -D of /settings and /static/base.css, main 8871 vs v4 8872): identical CSP header (sha1 equal on both paths;
+  `default-src 'self'; object-src 'none'; …`); v4 changes no markup or script (src diff = base.css only). test_airgap 5 passed,
+  test_sec_hardening 9 passed on v4.
+
+## R-104's ACCEPTANCE LINES on v4 (as DESIGN-H-v2 states it)
+1. Every sheet of every POLARIS page carries the marking at Default / None / Minimum / Custom — **NOT MET at UI Size 175 %**
+   (FINDING Z: `mx-zoom1.75-help-Letter-None n 43 no_top[1..43]`, the bar reads `… INFORMATION • C`); MET otherwise:
+   census 44/44 at None, 44/44 at Default, /help + tp5 x 4 papers x all margins (B3).
+2. Every paper / scale measured, portrait and landscape — MET (Letter/A4/A5/Legal; 50/100/150/200 %; landscape x4) except
+   Size 175 % (Z).
+3. Background graphics OFF — MET (every run bg0 but the two bg1 runs, also marked).
+4. Headers and footers on or off — MET (Minimum hf1/1 and hf0/1 on 4 papers + landscape; elsewhere unavailable `hf0/0`).
+5. No content row covered — MET: `under 0 band 0` on every v4 dialog run (B1 44, B2 v4 44, B3 61, B5 m738 11), the zoom-1.75 runs having no on-sheet bar to cover.
+6. ADR-0566's guard prints ONE marked sheet (no userAgentData; scripting off) — MET at Size <= 150 %; **NOT MET at 175 %
+   (`g-zoom1.75-help-Letter-None`: no on-sheet marking; main's guard sheet at 175 % is marked: a REGRESSION).**
+7. POLARIS²'s / the One-Pager deck's own print rules hold — MET (B5: deck lifted identical b738 = merged; guarded deck one
+   sheet, bars on it, notice clear; LODESTAR bytes and prints identical).
+8. Nothing of a schedule added — MET (guarded sheets: only the notice; no new text; HUD removed).
+9. CSP unchanged — MET (header sha1 equal).
+10. A witness RED on main that CI can run — MET as a design: my injected-zero witness is red on main on every case,
+    green on v4 but Z, faithful to the dialog sheet for sheet (main 9/9, v4 3/3 + 6 v1); every mutant red, four only by a
+    specific check (ink, size, hostile type rule, landscape paged guard). CI's `browser` job not in `check`'s needs (Q4)
+    and the zoom input is not in the design's witness list: UNVERIFIED that the builder's W1-W9 would catch Z.
+11. MERGE-AHEAD — MET: real `git merge-tree` clean, merged base.css = v4; deck (K = 3) and LODESTAR printed under it.
+
+## d. The SCREEN (main vs v4), measured
+- Structural: every line v4 adds sits inside an `@media print` block (my enclosing-at-rule walk over v4's base.css:
+  lines 269-277 and 312-313 -> `['@media print']`).
+- Measured (`scr2.py`, ONE server = v4 8872; each case loaded with base.css replaced by MAIN's bytes "A", as served "B",
+  and "A" again = the noise floor; every element's box + its computed style (properties SORTED: unsorted custom-property
+  order made every element "differ" even A vs A — my first two runs, `scr.log` / `scr2.log`, are void for that reason) +
+  a full-page screenshot): /help x 1400 / 700 x 4 themes, /analysis/TP5 x 1400 x 4 themes (+ 700 console / daylight),
+  /onepager x 2 x 4, / x 2 x 4 (30 cases, `scr3.done.jsonl`, `scr4.log`): main-vs-v4 differing elements 0 in 23 cases;
+  the rest are `DIV.cf-tip` (a hover tip, also in the noise column) and `DIV.cf-title` on /analysis (probe
+  `scrprobe4.log`: `A0==A1 True B0==B1 False A0==B0 True` — load-to-load variation, not the stylesheet). Pixel boxes
+  that differ main-vs-v4 also differ in the noise column (caret/clock regions, e.g. `(264, 97, …)`). /analysis 700
+  apollo / jarvis NOT run (cut for time). H7 SURVIVED.
+- H-A1's chain4 (hostile.py, scr.py) produced nothing usable: hostile.py has the route-handler bug; scr.py pointed at
+  8861, whose server had exited (`ERR_CONNECTION_REFUSED`).

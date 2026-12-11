@@ -1,0 +1,33 @@
+--- a/src/schedule_forensics/web/static/base.css
++++ b/src/schedule_forensics/web/static/base.css
+@@ -266,6 +266,20 @@
+   :root:has(>body>.cui-banner.cui){page:cui}
+   :root:has(>body>.cui-banner.unclassified){page:unclassified}
+   .cui-banner{-webkit-print-color-adjust:exact;print-color-adjust:exact;position:relative;z-index:2}
++  /* R-104 (Law 1): Margins None / Minimum / a small Custom take the @page margin away, and the
++     margin boxes with it. The bars are ALSO fixed boxes, painted on every sheet. */
++  #sysmonDock{display:none!important}
++  /* R-104 rule Z: the screen's Size menu (theme.js sets the root's zoom) does not reach the paper;
++     at 175 % it pushed the end of the bars' one-line marking off the sheet. */
++  html{zoom:1!important}
++  body>.cui-banner{position:fixed!important;left:0;right:0;margin:0!important;z-index:2147483000;
++    font:700 2vw/1.25 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.12em;
++    padding:.35vw 1vw;white-space:nowrap;color:#000!important;background:#fff!important;
++    border:0!important;box-shadow:none!important}
++  body>.cui-banner:not(.bottom){top:2.6vw}
++  body>.cui-banner.bottom{bottom:2.6vw}
++  body:not(.op-paged){-webkit-box-decoration-break:clone;box-decoration-break:clone;
++    padding-top:7vw!important;padding-bottom:7vw!important}
+   /* jarvis's decorative scanline (hud.css: a fixed, full-viewport body::after, mix-blend-mode
+      screen) prints WITHOUT background graphics as one opaque white sheet over every page's
+      content: measured on /help, 21 sheets blank but for the margin marking. Off the paper. */
+@@ -300,6 +314,9 @@
+      the last where margin boxes are not painted. The hide rule is held the same two ways. */
+   html:not(.sf-print-marks):not(#sf-print-guard) body>*:not(.cui-banner):not(.sf-print-guard){
+     display:none!important}
++  /* R-104: guarded, the print is ONE sheet: the bars stay in the flow, as ADR-0566 measured. */
++  html:not(.sf-print-marks) body>.cui-banner{position:relative!important;
++    top:auto;bottom:auto;margin:2.6vw 0!important}
+   @layer sf-print-guard{
+     html:not(.sf-print-marks) body>*:not(.cui-banner):not(.sf-print-guard){display:none!important}
+     html:not(.sf-print-marks) body>.cui-banner,

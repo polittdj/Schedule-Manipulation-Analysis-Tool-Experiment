@@ -361,3 +361,175 @@ Import proof: schedule_forensics -> .../wt/SPL/src/schedule_forensics/__init__.p
 (schedule_read.py, test_schedule_read.py, test_schedule_splits.py, stopped_tasks with unstaged edits); snapshots
 scratch/SPL-FIX1/r114/start_index.patch, start_unstaged.patch. Scratch: scratch/SPL-FIX1/r114/ (SPL-RV1's rv2/ survives: hunt.py etc).
 ## in progress: lane files re-run on T as found; reproducing F2, F3, F4, T1, N-a.
+## lane files re-run on T AS FOUND (03:48-03:55Z by file mtimes, r114/green0/SUMMARY.txt) — the predecessors' build confirmed, not redone
+splits "123 passed"; stopped_tasks "22 passed"; lodestar_schedule "28 passed"; progress_layout "109 passed"; progress_exports
+"167 passed"; deck_exports "30 passed"; test_schedule_read "331 passed".
+## R-114 REPRODUCED FIRST (T unchanged, ~03:53Z)
+- hunt.py re-run (r114/hunt_reader_pre.out == SPL-RV1's rv2/hunt_reader.out, sorted): F2 x1b/x2b/x3b "segments [] withheld ''";
+  F3 x4 (task cal 5 duplicated) and x6 (project cal 1 duplicated) "[] ''"; F4 x7 (working weekly Saturday, Occurrences 3, no
+  ToDate) "[] ''"; N-a x8 (plain working exception, no ToDate) "[] ''" (judged). MPXJ GapSplits re-run on the same XML
+  (r114/hunt_gapsplits.out, identical to RV1's but the sha column): x1b x2b x3b x4 x6 x7 SPLIT at Saturday 03-08; x8 THROWS (NPE).
+- T1 in memory (r114/t1_repro.py, `_held` by text only): tree "withheld 'its recorded work pauses, …'"; mutant "withheld ''".
+## R-114 QC-3 — the plan's premises, attacked on the unchanged tree (r114/)
+- Q1 what the committed CALENDARS carry (inventory.py over 72 schedules; 116 used, 2,287 unused calendars): used calendars'
+  children = UID, GUID, Name, IsBaseCalendar (1), IsBaselineCalendar (0), BaseCalendarUID (-1, all 116), WeekDays, Exceptions;
+  WeekDay = DayType (0..7), DayWorking (0/1), TimePeriod (DayType 0 only), WorkingTimes (exactly the 650 DayWorking-1 entries);
+  Exception = EnteredByOccurrences (0/1), TimePeriod (From AND To, all 2,262), Occurrences (all), Name (2,251), Type (2,254:
+  1/2/3), Month, MonthDay, MonthItem, MonthPosition, DayWorking (all), WorkingTimes (exactly the 22 working). No Period, no
+  DaysOfWeek, no WorkWeeks on a used calendar (11 unused have WorkWeeks). Every date "YYYY-MM-DDTHH:MM:SS", every time "HH:MM:00".
+  File facts: 1 file holds no calendar (and no CalendarUID); no dangling / duplicate / non-integer UID.
+- Q2 MPXJ's own reading (javap -c org.mpxj.mspdi.MSPDIReader, RecurringData, NamespaceFilter; mpxj-16.2.0):
+  (a) readCalendar reads <Exceptions> FIRST and the DayType-0 <WeekDay> entries ONLY when the exceptions it added are none;
+  (b) readException never reads DayWorking: an exception works where it has WorkingTimes (readExceptionDay, for DayType 0, the
+  same); a WeekDay's working-ness IS its DayWorking (readNormalDay: setWorkingDay);
+  (c) readException returns only when From AND To are both absent; one absent -> a recurrence by Occurrences (x7) or an NPE (x8);
+  (d) RecurringData.moreDates: with a ToDate the dates stop at it and Occurrences is not used; EnteredByOccurrences is read by
+  nothing (grep: 0); Period is the frequency of daily / weekly / monthly only (populateDates), < 1 taken as 1;
+  (e) NamespaceFilter maps every element to the MSPDI namespace by local name — what _parse_document's stripping does.
+- Q3 MPXJ against the reader on NEW hand shapes (mpxj_probes.py -> probes/*.xml; EffCal.java on the same files):
+  C  DayType-0 holiday Wed 03-05 that the calendar's <Exceptions> lack: MPXJ Wed 9.0 h, SPLITS; reader "() ''" = A HIDDEN STOP
+     (C2, the same with no <Exceptions>: MPXJ reads the DayType-0 day, no split = reader);
+  D  an exception DayWorking 0 that carries WorkingTimes (Wed): MPXJ works it 9.0 h, SPLITS; reader holiday "() ''" = HIDDEN STOP;
+  J  a WeekDay with DayWorking 0 then DayWorking 1: MPXJ takes the LAST (Wed 9.0 h), SPLITS; reader the FIRST, "() ''" = HIDDEN;
+  H  an Exception with two TimePeriods: MPXJ the last (Wed off, no split), reader the first (split) — the other direction;
+  B  a working weekday with no WorkingTimes: MPXJ 0 h (no split); reader works the "default day" (split);
+  E  a working exception with no WorkingTimes: MPXJ no work that day; reader works it; F seconds in a time: MPXJ 8.99 h;
+  A  a task naming a calendar the file does not hold: MPXJ uses the project's (effective cal 1) — the reader's fallback = MPXJ's;
+  G  a non-working weekday that carries times: both non-working.
+  => The "list of bad shapes" premise falls a FOURTH time (C, D, J are hidden stops on today's tree): the allowlist must hold
+  every element the reader consults, each ONCE, in the exact form, DayWorking <=> times, and DayType-0 days equal to the
+  Exceptions' where both exist.
+- Q4 DayType-0 vs Exceptions on the committed population (d0_probe.py): 32 used calendars hold both, 2,894 days each side,
+  only-in-DayType-0 0, only-in-Exceptions 0, same day differing 0 (the Exceptions' recurrences expanded by _recurrence_falls_on
+  inside their period). So "DayType-0 entries must be days the Exceptions give, same flag and hours" holds on every committed
+  calendar; "not allowed whenever both exist" would reject 32 used calendars (FELL as a rule: R-114 says never widen, and that
+  one is not exact anyway — agreeing entries ARE read exactly).
+- Q5 the PROTOTYPE allowlist (allow.py) census (allow_census.py, 72 files): first cut "a range longer than the cap" rejected
+  1,401 tasks with a pause (the LTF family's Christmas RECURRENCE spans 2011-2025 — a recurrence's period, not a range read):
+  FELL; the cap applies to what is READ as a range (plain exceptions, DayType-0 entries). Second cut: "tasks with a pause 1868,
+  NOT allowed 0" on every file; every calendar of the 72: 634 allowed, 1,725 derived, 33 a DayType-0 day the Exceptions do not
+  give, 11 WorkWeeks — none of them used by a task with a pause.
+- Q6 existing pins the allowlist moves (predicted, to be shown by running): the test helpers `_recurring` and `_exception(weekly=)`
+  write <PeriodFrequency> (the schema's element is <Period>; MPXJ ignores PeriodFrequency): R-102's never_hide_one and the
+  JUDGED recurring-holiday case would turn withheld; calendar 4 (a working Wednesday with no times: MPXJ 0 h, probe B) in two
+  JUDGED cases; CASES "a file with no project calendar …" is written with calendars 1 and 2 present and CalendarUID 77 — F2's
+  shape exactly (R-114 (1): not allowed).
+## R-114 RED FIRST (red_pre.out 04:09:59Z) — tests/reports/test_schedule_splits.py, NEW (src untouched at that moment)
+- test_a_pause_on_a_calendar_of_a_shape_not_allowed_withholds_the_task [34 calendars, each breaking ONE allowlist condition on the
+  allowed base; task 1 control on the base = the file's stop by hand; task 2 the pause on the case's calendar -> withheld; task 3
+  no pause -> judged]; test_a_pause_where_the_files_calendars_are_not_of_an_allowed_shape_withholds_it [11 files, each with its
+  allowed TWIN: F2 x2, F3 x2, CalendarUID twice, <Calendars> twice, a UID not a number, no UID, a foreign child, a calendar -1
+  that BaseCalendarUID -1 would name, the project's calendar written 01]; test_a_pause_on_a_calendar_of_an_allowed_shape_is_judged
+  [10 allowed variants: the over-withhold side]. NOT_ALLOWED / FILE_NOT_ALLOWED flow into test_schedule_read's _WITHHELD_CASES
+  (the counting note pinned on each).
+- RED on T before the src edit (r114/red_pre.out): "42 failed, 136 passed" — 32 at task 2's assert (task 1's control passed first),
+  10 at the broken file's task 1 assert (its twin's passed first). Green before the edit by design (already withheld, teeth only):
+  "a weekly exception with no DaysOfWeek", "a calendar the task names 70 that the file writes 070" (T1), "the project's calendar
+  written 01, named 1". Every existing test stayed green with the moved INPUTS (below).
+- MPXJ on every document of the three tables + the moved CASES (dump_cases.py -> cases/, GapSplits.java compiled once to jcls/,
+  one JVM per file: cases_gapsplits.out, cases_mpxj_summary.txt): every task-1 control and every allowed twin SPLITS exactly as
+  the test writes it ("CONTROLS WRONG: 0"); MPXJ THROWS on two not-allowed ones (a working exception with no ToDate = N-a; a date
+  without seconds). reader_on_cases_pre.out: on today's tree 10 of the cases were HIDDEN STOPS (reader "() ''", MPXJ splits): F2 x2,
+  F3 x2, two <CalendarUID>, two <Calendars>, the DayType-0 holiday the Exceptions lack, a holiday exception with working times,
+  DayWorking twice, an exception with two TimePeriods.
+## R-114 PINS — INPUTS moved BY NAME (no assert changed; each old input kept as a not-allowed case)
+- test_schedule_splits.py helpers `_recurring` and `_exception(weekly=)`: <PeriodFrequency>1</PeriodFrequency> -> <Period>1</Period>
+  (the schema's element; MPXJ reads Period and ignores PeriodFrequency — R-111 Q1). Moves: CASES/JUDGED "a recurring holiday the
+  reader does not read is judged as a working day", both never_hide_one params (R-102's), HOURS_UNREAD "a pause beside a day a
+  recurring working exception may work", _ADDED_BETWEEN "a working Saturday that recurs every week" (task 2). Old input = the new
+  case "an exception element outside the list". MPXJ on the moved never_hide_one files: task 1 splits, 2 and 3 not (the file's own
+  answer) — the docstring's "MS Project and MPXJ read the recurrence" now true OF ITS INPUT.
+- CASES "a pause that ends at midnight needs nothing of the next day's hours" and "a whole working day strictly inside a pause
+  decides it without any day's hours": calendar 4 (a working Wednesday with NO times: MPXJ 0 hours, probe B — not allowed) ->
+  calendar 8 = `_recurring(8, working=True)` (Wednesday's hours unread for an ALLOWED reason, R-109's period). Expected values
+  unchanged; MPXJ: no split / split, as written. Old input = "a working weekday that states no working times".
+- CASES "a file with no project calendar judges a day a pause covers whole on the default week": was calendars 1, 2 held and
+  CalendarUID 77 (= F2's shape) -> `bare=True` (no calendar, no CalendarUID: R-114 (1)'s "no calendar at all"). Expected unchanged;
+  MPXJ splits as written. Old shape = FILE_NOT_ALLOWED "the project's CalendarUID names no calendar of the file".
+- `_mspdi` gained `bare: bool = False` (additive). HOURS_UNREAD += two bare twins of the two project=77 cases (those two are now
+  withheld by the allowlist before an hour is asked; the twins keep MF15 / the default's unknown hours under test).
+## R-114 BUILT (04:10-04:18Z) — src/schedule_forensics/reports/schedule_read.py only
+- NEW: closed lists _CALENDAR_CHILDREN, _WEEKDAY_CHILDREN, _EXCEPTION_CHILDREN, _PERIOD_CHILDREN, _TIME_CHILDREN, _PATTERN_CHILDREN,
+  _PATTERN_BY_TYPE, _WHOLE_NUMBERS; exact forms _UID_FORM, _WHOLE_FORM, _STAMP_FORM, _CLOCK_FORM; _NotAllowed; _children (each in
+  the list, none twice), _leaf, _whole, _allowed_period (cap only where READ as a range), _allowed_times (DayWorking <=> times),
+  _dated_days_agree (DayType-0 days must be days the Exceptions give alike, where the calendar holds both), _allowed_shape,
+  _allowed_calendars ((1): one <Calendars>, <Calendar> only, one integer UID each, unique; CalendarUID once naming one; {} = no
+  calendar at all = the default kept).
+- _worked_segments: the consulted calendar = the task's own where the file holds it BY INTEGER, else the project's (MPXJ's too:
+  probe A); judged only when the file is allowed, the calendar BUILT from that very element (identity of by_uid[source]), and its
+  shape allowed. `project_unbuilt` gone; _stoppage(faithful=) renamed allowed=.
+- FOLDED (the fixer says which, R-114): R-111's _read_faithfully, _held, _lenient_uid REMOVED — every condition now inside
+  _allowed_shape / _allowed_calendars / the built-identity check (derived; seven days; _read_exactly; not built; numeric UID).
+  _read_exactly kept (now given the allowlist's dates: its "no dates -> True" branch, F4's root, is gone). R-109: the unread
+  WORKING-recurrence period kept (live); _DayHours' alternate-work-week reading, its past-cap unread period and its "weekday
+  listed twice" branch REMOVED (a calendar holding any of them is not allowed, so they never decided anything).
+- WORDS: module docstring — the rule paragraph (fallback words, "a calendar of a shape this module does not read"); R-111's
+  paragraph replaced by R-114's allowlist paragraph; R-102's NAMED LIMIT paragraph rewritten with its DIRECTION in plain words
+  ("an unread NON-working recurrence can only make this module find a stop the file would not have; it can never hide one: the
+  file works such a day NO hours, this module the week's") and its limit (IGNORED, not mis-read); the R-109 paragraph narrowed to
+  the working recurrence. SEGMENTS comment, _DayHours / _spans / _exception comments, _worked_segments / _stoppage docstrings.
+- SEGMENTS_HOURS_UNREAD's WORDS NOT CHANGED (deviation, for the lead): R-114 quotes "its calendar is of a shape LODESTAR does not
+  read"; that sentence is FALSE for the R-99 / R-109 withholds on an ALLOWED calendar (a working recurrence's unread hours; a file
+  with no calendar: the default's hours) which use the same one reason. The words in place, "its recorded work pauses, and its
+  calendar cannot be read in full", are true of every case. Lead to rule at carry-in.
+## R-114 GREEN + GUARDS (04:19-04:22Z)
+- green1/SUMMARY.txt: splits "180 passed" (Java regeneration ran, no skip); test_schedule_read "378 passed"; stopped_tasks "22 passed".
+- THE CENSUS (census_r114.py, built code, 72 files): "TOTAL tasks with a pause: 1868 | rejected: 0 | HOURS_UNREAD by the reader: 0";
+  every file "0 not allowed". Its teeth (census_teeth.py, in memory: <Name> taken out of the exception list): "rejected: 1716",
+  the reader's own HOURS_UNREAD 1716 with it.
+- PRE vs NOW (pre = T's src with schedule_read.py as at my start; dump_reader.py on both; compare_r114.py): "files 72 tasks 28173
+  identical files 72 DIFFERENCES 0" — no behaviour moved on the committed population.
+- GUARD 3 vs e0a0c215 (SPL-RV1's base.pkl): "{task.segments 695, schedule.notes 9, task.segments_withheld 10} OTHER 0"; withheld
+  by reason: reversed 9, outside 1, HOURS_UNREAD 0.
+- TABLE: splits_oracle.py and GapSplits.java NOT touched by R-114 (git diff of both empty); the regeneration test re-ran Java and
+  passed (DIFFS 0 asserted). The table's diff vs the lane's base is R-99's five tasks (above, carried).
+## in progress: mutant campaign r114/mutants.py (46 incl. control) on the copy r114/m -> r114/mut/results.jsonl, mut/run.log.
+## R-114 MUTANT CAMPAIGN 1 (04:22-04:31Z): 45 + control; survivors A3 (my mutant was equivalent as written: a fake <UID/> still
+failed the form), S15 (a pattern element missing: only decisive on an IGNORED recurrence), S19 (DayType-0 agreement taking ANY
+reading), N3 (R-109's first-date-only: its killer, the Sunday work week, is no longer allowed). Each answered by a NEW case
+(red on the pre tree, red_new3.out "2 failed, 1 passed": the R-109 one is withheld there too — teeth only): NOT_ALLOWED "an ignored
+weekly holiday with no DaysOfWeek", "a DayType-0 holiday one exception gives and another works"; _ADDED_BETWEEN "a working Sunday
+that recurs every week (not the first date between)" (one-day period, two occurrences: unread on the Sunday only). MPXJ on the three
+(cases2/): every control as written; task 2 of the Sunday case SPLITS (it would have been a hidden stop).
+## LENS (i) self-check: the reader's calendar code read line by line against the lists — FOUND one consulted element not covered:
+a task's <CalendarUID> written twice (reader `_int` = the first; MPXJ getTaskCalendar via JAXB = the last). Red first:
+test_a_task_that_names_its_calendar_twice_is_withheld_where_its_work_pauses "1 failed" (task 2 "() ''"); MPXJ on its document
+(cases2/TWICE.xml) SPLITS task 2 = a hidden stop. BUILT: read_mspdi notes tasks whose element holds >1 CalendarUID
+(`named_twice`), _worked_segments withholds their pauses; docstring says so. Green.
+Also checked (javap): MPXJ never reads IsBaseCalendar / IsBaselineCalendar (no call in MSPDIReader); every element is mapped to the
+MSPDI namespace by local name (NamespaceFilter) = the reader's stripping; `iter("Exception")` / `iter("WorkingTime")` are recursive
+but the closed lists leave them only one place to be.
+## R-114 MUTANT CAMPAIGN 2, FINAL SOURCE (04:36-04:45Z; r114/mutants.py, copy r114/m, mut/results.jsonl, run.log + run4.log; copy
+restored, diff -rq src clean). Controls "141 passed" (fast), "184 passed" / "22 passed" (whole files). 49 mutants, ALL RED BY NAME:
+A1-A7 (1): two <Calendars>; two <CalendarUID>; a foreign child passed over; a calendar with no UID skipped; a non-integer UID
+skipped; duplicate UID (last kept); dangling CalendarUID (F2) — each by its FILE case. B1 built check off (H-A, H-A2, 070, 01);
+B2 INTEGER compare made TEXT (T1) -> NOT_ALLOWED[a calendar the task names 70 that the file writes 070]; B3 check skipped for the
+project calendar (3); B4 skipped for a base (derived judged) -> […a derived calendar that lists all seven days]; B5 withhold on a
+task with NO pause (57 red: every task-3 assert); B6 every calendar refused (133 + stopped 18); B7 no-calendar file refused; B8 -1
+naming a calendar allowed; B9 dangling task calendar withheld (the judged "…does not hold…" case); C1 / C2 the named-twice check
+off / blind -> test_a_task_that_names_its_calendar_twice…; S1-S26 every closed-list / form / range / cap / times / pattern /
+read-exactly / DayType-0 condition (each by its NOT_ALLOWED case; the over-withhold ones S9b, S20, S21, S24, S25, S26 by the
+committed bridges / twin XML / stopped_tasks / ALLOWED cases); N1, N3 (R-109, kept) by the two recurring-weekend cases.
+## FINAL GUARDS (04:45Z, final source): census "files 72 | tasks with a pause 1868 | rejected 0 | HOURS_UNREAD 0" (every file
+0); PRE vs NOW "72 files, 28,173 tasks, DIFFERENCES 0"; GUARD 3 vs e0a0c215 "{task.segments 695, schedule.notes 9,
+task.segments_withheld 10} OTHER 0".
+NOTE on times: the R-114 headings' times were first written by estimate; corrected at 04:55Z from `date -u` and the artifacts' mtimes.
+## GATE (final source; r114/gate/SUMMARY.txt, one file per run, 04:46-05:04Z) — every test file that names a changed function
+(read_mspdi: 20 files; SEGMENTS_HOURS_UNREAD / _allowed_shape: splits) + the lane's: splits "184 passed" (Java regeneration ran);
+test_schedule_read "380 passed"; stopped_tasks 22; lodestar_schedule 28; progress_layout 109; progress_exports 167; deck_exports 30;
+lodestar_bounds 12; lodestar_intake 38; schedule_actions 44; deck_layout 23; page_space 203; session_payload_schedule 94;
+schedule_slack 127; schedule_shapes 8; onepager_deck 48; schedule_tables 15; schedule_model 6; pptx_libreoffice_interop 21;
+schedule_task0 10; deck_fallback_schedule 28; test_lodestar_pyz "2 failed, 34 passed" = test_committed_pyz_is_byte_identical_to_a_
+fresh_build, test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim: lockstep, REBUILD NEEDED.
+ruff check . "All checks passed!"; ruff format --check . "2253 files already formatted"; mypy src/ "Success: no issues found in 195
+source files"; bandit -q -r src exit 0. 3.10.20 -I -S -B on a copy (r114/py310, probe310.py): NOT_ALLOWED 34 docs task 2 withheld /
+task 1 split, ALLOWED 10 judged, FILE 11 broken withheld / 11 twins split, TWICE withheld, twin split 27 withheld 0, non-stdlib
+['__main__']; 3.10 compile ok. One .pyc my runs wrote in T removed; git status = the same 11 files; splits_oracle.py, GapSplits.java,
+lodestar_schedule.py, lodestar_studio.py untouched by R-114 (git diff empty).
+## UNVERIFIED (R-114)
+- MS Project's OWN reading of every hand-built shape (MPXJ is the oracle; it throws on two: no ToDate on a working exception, a date
+  without seconds — withheld, never a guess). The operator-file probe: NOT ATTEMPTED (R-101). MS Project's drawing of 187 / 269.
+- The allowlist's completeness beyond calendars: the reader also takes the FIRST <Tasks> / <Assignments> container and a task's
+  first <UID>, where JAXB would take the last — not calendar shapes, not R-114's; NOTE for the lead / next re-verify.
+- The proxy's www.google.com:443 refusals during my runs: not mine (std-lib python and java only).
+STATUS R-114: DONE 2026-12-11T05:05Z. REBUILD NEEDED.

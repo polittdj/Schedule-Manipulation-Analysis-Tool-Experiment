@@ -185,3 +185,66 @@ T: the same 11 files; one ignored .pyc written by my gate run (03:43Z) removed.
 - No committed file reaches F2-F4 / T1 (census: hunt_census.py). UNVERIFIED: MS Project's own reading of every hand-built
   shape (MPXJ is the oracle); operator file (R-101); MS Project's drawing of 187 / 269.
 STATUS (second re-verify): REOPEN (F2, F3, F4, T1). 2026-12-11T03:47Z
+
+# ===== third re-verify (R-114) — SPL-RV1, third instance — started 2026-12-11T05:05:51Z =====
+Read whole: _COMMON-S16.md, STAGE-RULES.md, LEAD-RULINGS-A182.md (R-101..R-115, R-114 whole), A181's R-78..R-99 lane rulings
+(R-80, R-83, R-85, R-86, R-90, R-95, R-99), lanes/SPL.md, SPL-FIX1.md (R-114 instance whole; earlier instances through this
+file's predecessors) + RETURN, my two predecessors' notes above. Scratch: scratch/SPL-RV1/rv3/. Lens: R-114's last bullet.
+Import proof: schedule_forensics -> /tmp/claude-0/s/194192913051/scratchpad/build/wt/SPL/src/schedule_forensics/__init__.py. T snapshot: rv3/lane_head.diff, rv3/unstaged.diff (sha above in shell).
+## LENS (i) — the reader's calendar code read line by line against the check (05:12Z)
+Read: _calendars_by_uid, _exception_range, _build_calendar, _try_calendar, _DayHours (+_spans/_read/_exception/on),
+_a_whole_working_day_in, _recurrence_falls_on, _read_exactly, the R-114 block (_children, _leaf, _whole, _allowed_period,
+_allowed_times, _dated_days_agree, _allowed_shape, _allowed_calendars), _stoppage, _worked_segments, _read_task's CalendarUID,
+read_mspdi's registry / sources / named_twice; MPXJ by javap (scratch/SPL-FIX1/r114/MSPDIReader.javap: getTaskCalendar =
+getCalendarByUniqueID(BigInteger.intValue()), no special case for -1; readCalendar setUniqueID(NumberHelper.getInteger(BigInteger))).
+CONSULTED BUT NOT COVERED (each built, rv3/hunt3.py -> rv3/hunt/*.xml; reader rv3/hunt3_reader.out; MPXJ GapSplits.java
+rv3/hunt3_gapsplits.out + controls rv3/hunt3_c.out). Pause Fri 03-07 17:00 -> Mon 03-10 08:00 over Saturday (unless said):
+ U1 the task's CalendarUID < 0 is mapped to "the project's" BEFORE the check (_read_task) — MPXJ looks the number up:
+    y1 (task -2, calendar -2 works Sat), y1b (task -1, calendar -1, no BaseCalendarUID elements): MPXJ SPLIT; reader "() ''",
+    _done_part 0.727273 (60 %, Stop 03-11). Control z1 (task 2): both split.
+ U2 UIDs compared as UNBOUNDED integers; MPXJ takes BigInteger.intValue() (32-bit wrap) for a calendar's UID and a task's
+    CalendarUID: y2 (task 4294967303 -> MPXJ calendar 7, works Sat), y2b (calendar UID 4294967303, task 7), y2d (calendar
+    4294967303 then 7): MPXJ SPLIT, reader "() ''" 0.727273. (y2c, the other order: both no split.)
+ U3 an Exception's <Name> is in the closed list but never checked as a leaf; _build_calendar / _DayHours read Exceptions and
+    WorkingTimes with RECURSIVE iter(): y3 (a Saturday holiday nested in another exception's Name, on a Mon-Sat calendar),
+    y4 (a WorkingTime 17:00-18:00 nested in a working Saturday's Name; pause Fri 17:00 -> Sat 17:30): MPXJ SPLIT (it reads
+    neither), reader "() ''" 0.727273. Controls z3 / z4 (plain Name): both split.
+ U4 _leaf / _text STRIP the text before the exact-form match; MPXJ does not parse a padded date or time and drops it:
+    y6 (a Saturday holiday whose dates are padded): MPXJ SPLIT; y7 (Saturday 08-12 and " 13:00:00 "-17:00; pause Fri 17:00 ->
+    Sat 12:30): MPXJ SPLIT (its Saturday 08-12); reader "() ''" 0.727273 each. Controls y8c / z7 (unpadded): both no split.
+ U5 _allowed_period checks DATES; _exception_range compares DATETIMES: a one-date period whose ToDate time is before its
+    FromDate time is read as NOTHING, and not as unread: y8 (working Saturday From 03-08T12:00 To 03-08T08:00): MPXJ SPLIT,
+    reader "() ''" 0.727273. Control y8b (00:00 / 23:59): both split.
+ Agreed (no finding): y5 / y5b xsi:nil on <Exceptions> / <TimePeriod>: MPXJ reads the holiday (no split) = reader.
+ REACH (rv3/census3.py on the 72 committed schedules): U1 0 (4,371 task CalendarUIDs are negative, ALL -1, and no calendar has a
+ negative UID); U2 0 (no UID outside 32 bits); U3 0 (no exception Name holds an element); U4 107 padded leaves, ALL <Name>
+ (no working time); U5 0 (45,495 periods). So no committed file reaches U1-U5: hand-written / other-tool MSPDI only — the same
+ reach as F2-F4. NOT covered by the lens and NOT hunted further (R-114: stop chasing shapes): the non-calendar first-vs-last
+ reads the fixer named (<Tasks>, <Assignments>, a task's <UID>) — NOTE only.
+## (ii) INSIDE THE ALLOWLIST: the predecessor's hunt re-run on T (05:17Z; rv3/rv2hunt_reader_now.out)
+ F2 x1/x2/x3 + x1b/x2b/x3b, F3 x4/x6 (and x5), F4 x7, T1 x10, x11 (01), N-a x8: each WITHHELD (SEGMENTS_HOURS_UNREAD),
+ _done_part None at 60 % (was 0.727273). MPXJ (rv2/hunt_gapsplits.out, re-run x8 / x9 alone now): x1..x4, x6, x7, x10, x11 SPLIT
+ = a stop; x8 THROWS (NPE); x5 no split (withheld: conservative). Controls: x9 split = reader split; x12 (no calendar) no split =
+ reader judged (shaded 0.727273, as MPXJ). HOLDS. My own hand cases (lens (i)): the allowed controls z1 / z3 / z4 / y8b split in
+ both, y8c / z7 / y2c no split in both; the U1-U5 cases are the disagreements above.
+## (iii) CENSUS (fixer's census_r114.py read whole, run by me on T): "TOTAL files 72 | tasks with a pause 1868 | rejected 0 |
+ HOURS_UNREAD by the reader 0"; teeth (census_teeth.py, <Name> out of the list): "rejected 1716". HOLDS.
+## (iv) NOTHING MOVED ON AN ALLOWED CALENDAR: head3.pkl (T now) vs rv2/head2.pkl (after R-111): 72 files, 0 differing. GUARD 3 vs
+ base e0a0c215: "GUARD3 files 72 tasks compared 28173 {task.segments 695, schedule.notes 9, task.segments_withheld 10} OTHER [] 0".
+ MY OWN L1 rule vs reader vs table: "tasks_with_blocks 19681 mine_split 695 reader_split 695 mine_unknown 0 dis_reader 0
+ dis_table 0 reader_vs_table 0". C' BY HAND (hand_c3.py): "shaded_base 8962 unshaded_head 274 expected 274 wrong 0".
+ splits_oracle.py sha 3800ab29... (= before R-111 and R-114); GapSplits.java, splits_oracle.py, lodestar_schedule.py,
+ lodestar_studio.py: no unstaged diff. Regeneration test: in the gate below.
+## (a) R-114's diff (rv3/r114_*.diff = (index + SPL-FIX1's start_unstaged.patch, rebuilt in rv3/pre114) vs T now; the index
+ sha = start_index.patch's): tests — 15 removed lines in test_schedule_splits.py, ALL inputs (the _mspdi signature, the
+ <PeriodFrequency> helper text -> <Period>, calendar=4 / _UNSTATED_WEDNESDAY -> calendar=8 / _recurring(8, working=True),
+ project=77 -> bare=True), each expected value unchanged and the reason beside it; test_schedule_read.py: +4 lines only
+ (NOT_ALLOWED, FILE_NOT_ALLOWED into _WITHHELD_CASES); stopped_tasks: no change. No assert deleted or loosened. src: schedule_read.py
+ only. Behaviour beyond the findings on the population: none (head3 == head2). DEVIATION carried for the lead (the fixer's):
+ SEGMENTS_HOURS_UNREAD's words not changed to R-114's quoted words.
+## GATE (05:19Z; rv3/gate/SUMMARY.txt, one file per run on T): splits "184 passed" (regeneration test ran, no skip:
+ table DIFFS 0 by the lane's guard 1); read "380 passed"; stopped_tasks "22 passed"; lodestar_schedule "28 passed";
+ progress_layout "109 passed"; progress_exports "167 passed"; deck_exports "30 passed"; test_lodestar_pyz "2 failed, 34 passed"
+ = test_committed_pyz_is_byte_identical_to_a_fresh_build, test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim
+ (lockstep: REBUILD NEEDED).
+## in progress: mutants3.py all (18 of mine for R-114's named conditions + the predecessors' 28) on copy rv3/m -> rv3/mut/.

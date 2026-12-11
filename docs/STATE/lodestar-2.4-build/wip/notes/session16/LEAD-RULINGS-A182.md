@@ -289,3 +289,41 @@
 - THE NEXT RE-VERIFY'S LENS: not "find a shape the reader mis-reads" but (i) is the allowlist COMPLETE — does the reader consult
   any element, attribute or calendar that the check does not cover (read the reader's calendar code line by line against the
   check's list); (ii) inside the allowlist, the reader equals MPXJ on the population and on hand cases; (iii) the census 0.
+
+## R-115 (04:28Z) — lane S is DONE (both loops closed, RV2 PASS: 59 of 59 mutants red); lanes S and X are carried in TOGETHER now
+- The join worktree `wt/JOIN` at #738's head 2abbacab with both lanes applied: on the five files both lanes touch the result is
+  byte-equal to `git merge-file` of the two lanes over their base (0 conflicts); every single-lane file equals its lane's.
+  29 files, +3,143 / -106; src: 13 files, +297 / -85.
+- THE LEAD READ THE WHOLE SRC DIFF (server.py, session_payload.py, xlsx.py, app.py, lodestar_actions.py; the rest are the
+  bridge's `_program_on_path`, the opener, docstrings and the three corrected sentences). Checked by reading, each against the
+  code it calls: the page's own marking switch posts an EXPLICIT word (`marking_info`'s `flip` in a hidden input), so R-108 Nd's
+  refusal of any other word cannot break it; `_same_origin(None, None, …)` is True, so a request with no metadata and no Origin
+  is answered as before (the named limit); the restore judges everything that can refuse before the first write to the session
+  (E-14-F1); `kept_cui` = the file says `unclassified` and the session is CUI — the file then never lowers it (R-105); every
+  other marking value, absent included, sets CUI (R-98, R-103); `render_xlsx(marking=None)` is ADR-0113's block byte for byte.
+- `carry-in-s-x` (wf_62057eab-e24): the JOIN fixer (J1's join test, X2's toast words) then an independent Opus reviewer (every
+  moved assert of an existing test file judged; the gate on the joined tree; the archive rebuilt in a copy; the 3.10 probe;
+  the two lanes' interactions). The lead commits the join into #738 only after the reviewer returns CLEAN.
+
+## R-116 (05:16Z) — the POLARIS print hotfix: DESIGN-H-v3 (v5) is RULED; build it
+- Read by the lead: the second attack's verdicts and acceptance table, DESIGN-H-v3 §1, §4-§9 and `H-v3.patch` (the whole CSS
+  change: rules H, Z, B, T, U, R in ADR-0565's print block; rule G in ADR-0566's). Two attacks (H-A1 interim, H-A2 complete):
+  H1-H5, H7-H10, N1 SURVIVED with printed lines (census 44 / 44 routes at None and at Default in the real dialog; 61-run matrix;
+  no glyph under a bar; the CI witness faithful sheet for sheet; merge-tree with #738 clean, the deck identical); H6 / N3 FELL
+  = FINDING Z (Size 175 % pushed "CUI" off the sheet, lifted and guarded) -> rule Z, re-run red on v4 and green on v5 by the
+  folder (17 of 17 identical at 100 %; 36 of 36 cheap and 11 of 11 dialog runs at 90-175 %). Rule Z itself has been measured
+  by its author only: the builder's QC-3 and both verifiers ATTACK it first (it is the newest premise).
+- Q1 YES (the margin boxes stay beside the bars). Q2 YES (the HUD does not print). Q3 YES (`body:not(.op-paged)`).
+  Q4 YES, IN THIS PULL REQUEST: a job that runs ONLY the two print modules, in `check`'s `needs` — a LAW 1 witness that cannot
+  block a merge guards nothing; ADR-0564's "process changes in their own PR" is about the long-running build PR, and this
+  hotfix is its own small PR from main; ADR-0568 names the CI change. Q5 YES. Q6 YES (CI runs the faithful simulation; the
+  headed dialog runs here, re-run by each verifier; ADR-0568 says so). Q7 YES with the CORRECTED wording (a disclosed limit;
+  a full R-70-style force is its own later item). Q8 YES. Q9 YES — print ignores the screen's Size menu: the 100 % print is the
+  only one that keeps both the marking whole AND every word of content (main's own 175 % print drops 2,037 of /help's 5,912
+  words); the dialog's own Scale still works.
+- THE CHAIN (`polaris-hotfix-build`): builder H1 (Opus high) in `wt/HOT` (detached at main a6e81648) under `lanes/HOT.md`, then
+  a first verifier and a second verifier (LAW 1 on MAIN: Fable, falling back to Opus only if a Fable agent dies on the usage
+  limit — the hand-off then names which checks ran on Opus), each followed by fix (Opus) and re-verify (Opus).
+- THE OPERATOR'S WORKAROUND, amended: print POLARIS pages with Margins "Default" AND the page Size at 100 % until the fix ships.
+- CLOSE-OUT (the lead, after both loops): version 1.0.319, the wheel and nine installers, ADR-0568 and the amendments, state
+  documents, LESSONS-LEARNED; the trial merge into #738 printed (R-104); the pull request from `claude/gallant-carson-8qzjsc`.

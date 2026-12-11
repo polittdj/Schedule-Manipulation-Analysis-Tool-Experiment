@@ -111,3 +111,21 @@
   this pass: server.py's door code is unchanged since the first re-verify ran them except the `/marking` form's page argument; the doors test
   file runs in the gate.)
 - GATE started (second/gate.txt, 89 files, T, one per run, background).
+## (e) second — GATE (second/gate.txt, T, 89 files one per pytest run, 03:42-04:26Z): 87 green; NOT green, each expected:
+  test_lodestar_pyz.py lockstep pair (test_committed_pyz_is_byte_identical_to_a_fresh_build, test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim)
+  -> REBUILD NEEDED; test_pdf_export.py the two pdfdetach tests (environment-only, _COMMON). Incl. interop 21 passed (the four [timeline] green),
+  fail_closed 86, marking_doors 100, restore_api 15, session_payload 18 / _uid 41 / _schedule 94 / _done_part 62, server 197, progress_page 83.
+- STATICS (second/statics.txt): ruff check . "All checks passed!" rc 0; format "2278 files already formatted" rc 0; mypy src/ "no issues found
+  in 195 source files" rc 0; bandit rc 0.
+- 3.10: the 6 changed src modules ast-parse + compile under python3.10; test_lodestar_py310.py on the COPY's fresh archive (05a63ae3): 11 passed.
+- The proxy refused www.google.com:443 during the browser files of the gate and the mutant run (chrome-headless-shell; R-98's class) — not traced.
+- T untouched by me: the same 19 status lines; T's archive ae3c69fb…; nothing of mine still runs.
+## R-113 re-checked: (1) the four [timeline] interop pins moved exactly as ruled (receiving session Unclassified first; `_SET_BY` and the
+  census untouched); green in T; RV18 (pin reverted) red 4 by name; MA/MB red 6 by name in the file. (2) Nd's refusal SAID on the form
+  route: 20/20 through the archive (3.10 == 3.13), control 20/20 moved+silent; RV13/RV14/RV15 red by name.
+## FINDINGS STILL STANDING: none against the lane. NOTE (carried, not fixer 2's files / stage F): lodestar/README.md marking round-trip sentence
+  (R-105 (b)); lanes/LS.md item 1 words (R-113: the lead's). NOTE: the first re-verify's rv2.py Nd form column cannot see a banner (it reads
+  /api/state first, which consumes it) — superseded by nd_form2.py.
+## UNVERIFIED: Windows / macOS (Windows-branch tests SIMULATE shutil.which); a real xdg-open; Python 3.11 / 3.12 (not run this pass);
+  browsers but Chromium; Chromium doors probe and strace NOT re-run this pass (first re-verify ran them on the pre-R-113 build).
+## STATUS: PASS (04:27Z)

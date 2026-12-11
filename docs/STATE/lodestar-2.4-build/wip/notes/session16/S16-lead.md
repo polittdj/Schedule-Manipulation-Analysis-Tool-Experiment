@@ -75,3 +75,15 @@ the tree and the API are the truth.
   re-make a lane: `git worktree add --detach <dir> <head> && git -C <dir> apply --index <L>-staged.patch && git -C <dir> apply <L>-unstaged.patch`
   (heads: SPL e0a0c215, LS 1bd831ae, LX 2c32671f). New files of this session are in the unstaged patch only if a fixer staged
   them with intent-to-add; the lead checks `ls-files --others` before relying on it.
+
+## 04:00Z-05:22Z — lanes S and X DONE and CARRIED IN (c0ecd6b2); the hotfix design ruled (R-116) and building
+- Lane S: RV2 PASS after R-113 (59 of 59 mutants). Lane X: RV2 PASS (26 of 26). The join (wt/JOIN at 2abbacab): 3-way equal on
+  the five shared files; JOIN step built J1 (red on lane X alone) and X2 (the toast); the independent review CLEAN (0 asserts
+  loosened in 6 changed test files; 167 files, 5,021 passed). The lead read the whole src diff (R-115), rebuilt LODESTAR.pyz
+  (sha256 da5aeb8b…, = the reviewer's copy), built the wheel (pip-installed `build` into this container: it was missing) and
+  regenerated the nine installers (SF_MPXJ_REF=163d1942…, fetched shallow): test_installers 75 passed.
+- c0ecd6b2 = lanes S + X + join + archive + installers on #738 (fast-forward of 2abbacab).
+- POLARIS hotfix: second attack complete (FINDING Z: Size 175 %); DESIGN-H-v3 ruled (R-116, Q1-Q9 YES); `polaris-hotfix-build`
+  (wf_2450ee44-4a3) running: Opus builder in wt/HOT, then Fable V1 / V2 (Opus fallback), each with fix + re-verify.
+- C': third re-verify of loop 1 (R-114 allowlist) running.
+- The operator's workaround amended: Margins "Default" AND page Size 100 %.
