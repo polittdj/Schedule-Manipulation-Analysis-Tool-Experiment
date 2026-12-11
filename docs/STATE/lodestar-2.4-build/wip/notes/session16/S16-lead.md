@@ -40,3 +40,13 @@ the tree and the API are the truth.
   The scripts and this session's common brief are in `session16/briefs/`; the C' lane brief (new) in `session16/lanes/SPL.md`.
 - ASKED OF THE OPERATOR (00:06Z, in chat, numbered, each with its default): their weekly Fable percentage; their .mpp again (it
   died with the container); may a restored file ever LOWER the session's marking (default: never).
+
+## 00:07Z-00:29Z — the operator's three answers (R-105, R-106); the lead moves to Opus 5.5 (R-107); a reminder set
+- "1. Fable is at 86%  2. I will but I will have to do it from my computer tomorrow, so remind me then  3. Do whatever you recommend".
+  (1) -> R-106: Fable only for the three second verifiers (LS-V2, LX-V2 running; SPL-V2 queued) and the lead until switched.
+  (2) -> a reminder for 2026-12-11 08:45 ET (trig_01Ezj6sr7TP8esBbEKuQWwG7). (3) -> R-105: a restore may raise the marking, never
+  lower it — lane S item 8, for its fixer after LS-V2 (lane brief amended).
+- The lead recommended switching the lead to Opus; the operator typed `/model claude-opus-5-5` (~00:28Z) -> R-107.
+- 00:29Z: LS-V2 has measured R-103 (no released or current writer omits the marking key: the premise stands) and read CPython's
+  webbrowser / os.startfile for 3.10 and 3.13 (the win32 simulation is faithful at the Python level). LX-V2 and the hotfix
+  designer are writing; SPL-FIX1 (the successor) is running. CI #2232 on 0f800349 still in progress.

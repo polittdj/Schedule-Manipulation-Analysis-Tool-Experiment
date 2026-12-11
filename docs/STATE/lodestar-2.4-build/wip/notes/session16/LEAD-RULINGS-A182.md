@@ -69,3 +69,45 @@
   route is a faithful witness of the dialog (never asserts it).
 - MERGE-AHEAD (the lesson of 2026-12-09): before the hotfix is called ready, it is trial-merged into #738's head in a scratch
   copy and the build's own pages (LODESTAR's deck and studio) are printed under it.
+
+## R-105 (00:22Z) — THE OPERATOR on question 3, 2026-12-10 ~7:15 PM ET: a restore may RAISE the session's marking, NEVER lower it
+- Asked (the lead's message of ~00:07Z): "May a restored file ever LOWER the session's marking (CUI down to Unclassified)?
+  (Default if silent: NEVER — a restore may only raise it. That's also my recommendation.)" Answer, verbatim:
+  "3.  Do whatever you recommend". The recommendation was NEVER; so it is ruled: NEVER.
+- OWED in 2.5.0 (LAW 1, lane S, item 8 — for the FIXER after the second verifier; the lane brief is amended):
+  wherever a record's marking is applied to a session (find every such site by name; the lane's notes say
+  reports/session_payload.py's restore path, reached by BOTH programs' restore routes), a record that says "unclassified"
+  restored into a CUI session LEAVES THE SESSION CUI, and the restore's sentence SAYS so on both routes (the scripted toast and
+  the no-script banner, escaped): default words, the operator's to change at close-out — "This file was saved as Unclassified.
+  The session stays marked CUI; use the marking switch if this session should be Unclassified." The analyst's own switch is
+  untouched: only a FILE can no longer lower the marking. A CUI record (or an unreadable or absent marking, R-98 / R-103) still
+  raises an Unclassified session, as built. Red first through every door (the JSON record, the workbook form route scripted and
+  with JavaScript off, the PPTX and PDF carriers, Compare's two slots); every existing test that pinned a LOWERING restore moves
+  BY NAME with its reason (listed in pins_moved; the lead reads each). Mutants in copies, each red BY NAME: the rule removed;
+  the rule applied to one door only; the sentence dropped; the rule also blocking a RAISE.
+- NAMED CONSEQUENCES (the ADR says them, stage F): (a) the shared restore path serves the PRODUCT's One-Pager too — the fixer
+  lists every route of either program that reaches the change and what each did before and does after; if the product's own
+  session cannot be Unclassified at all (lane S's second verifier read: "POLARIS²'s session has no unclassified attribute"),
+  say so with the evidence; (b) "export Unclassified, switch the session to CUI, restore" no longer returns to Unclassified —
+  a round trip is exact only within one marking; README sentence owed.
+
+## R-106 (00:22Z) — the Fable budget: the operator's meter is at 86 % (their words, ~7:15 PM ET: "Fable is at 86%"); it resets 2026-12-17 05:00Z
+- RULED (ADR-0564: "while Fable's weekly limit allows"; the operator's standing word of 2026-12-05: "plenty of headroom as long
+  as we use other models so plan accordingly"): from now Fable runs ONLY (1) the three second verifiers of the fix round's
+  LAW 1 / NUMBERS lanes — LS-V2 and LX-V2 (in flight since 00:03Z) and SPL-V2 (queued behind the R-99 fix and its re-verify) —
+  and (2) the lead, until the operator switches this session to Opus 5.5 (recommended to them now: a spent Fable limit would
+  then kill only Fable agents, and an Opus lead can re-launch them on Opus). Every other agent is Opus (builders, fixers,
+  re-verifiers, designers, attackers) or Sonnet (chores).
+- The POLARIS hotfix's verifiers and lane P's, lane R's and DD's: decided when each is launched, on the operator's number at
+  that time. Default if the meter is above 92 %: Opus for both verifiers, and the ADR and the hand-off say in words which
+  LAW 1 / NUMBERS checks ran on Opus only (ADR-0564's n = 1 replay is the named risk).
+- LS-V2 is NOT stopped to take R-105 in (it had already measured R-103 and read CPython's sources when the answer came):
+  R-105's item goes to its fixer and is re-verified by Opus with mutants through every door. NAMED: that item gets no Fable
+  pass of its own; its failure mode is today's behaviour (a file may lower the marking), never a new under-marking.
+
+## R-107 (00:29Z) — the lead is Opus 5.5 from ~00:28Z (the operator typed `/model claude-opus-5-5` on the lead's recommendation, R-106)
+- `get_session` at 00:29Z: `model` claude-opus-5-5, `user_switched_model` claude-opus-5-5, `configured_model` claude-fable-5-2.
+  The four chains set every agent's model by name in their scripts (opus / fable / sonnet), so the switch moves no agent.
+- ADR-0564's routing: a lead whose session is "parity, engine, testimony or CUI" work should be the strongest model. NAMED, for
+  the ADR at close-out: from 00:28Z the lead's rulings and carry-in reads of this LAW 1 / NUMBERS round are Opus's, by the
+  operator's choice on budget grounds (86 % of Fable's week used); the Fable second verifiers stand beside them.
