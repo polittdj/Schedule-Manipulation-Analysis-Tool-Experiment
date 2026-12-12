@@ -6,7 +6,7 @@
   auto mode refuses it until the operator says yes in chat). The repo is PUBLIC again (R-155): while it was private GitHub refused
   CI jobs for billing (R-154).
 
-# STATE AT 2026-12-12 12:47Z (A183's hand-off) — THIS FILE WINS over session16's
+# STATE AT 2026-12-12 (A183's final hand-off; #738 head after lane RS + the lessons entries) — THIS FILE WINS over session16's
 READ, in order: this file · `session17/LEAD-RULINGS-A183.md` WHOLE (R-137 … ; it wins over every brief) · `session17/S17-lead.md`
 from its last entry up · `session16/LEAD-RULINGS-A182.md` for R-101 … R-136. Everything is testimony; the tree and the API are the truth.
 
@@ -42,7 +42,7 @@ from its last entry up · `session16/LEAD-RULINGS-A182.md` for R-101 … R-136. 
    SF_JAVA = their Zulu 22 java.exe. Fix with the POLARIS item (ask each Java its version, as LODESTAR's bridge does).
    R-157: the operator set SF_JAVA to Zulu 22 — POLARIS opens .mpp again (cause confirmed). LODESTAR now takes Zulu by that pin too.
 
-## LESSONS (for stage F's LESSONS-LEARNED; all 2026-12-11)
+## LESSONS (three 2026-12-12 entries are IN LESSONS-LEARNED Part VIII; the rest below are for stage F's ADR)
 - A trial merge runs BOTH sides' print / browser test files (R-149). - Marking a PR ready starts Codex: wait ~5 min (R-148).
 - A twin relaxed for a new browser keeps its exact claim where it was measured (R-144). - A flaky test has a mechanism: find it
   (R-140 bytecode cache; R-150 /proc ESRCH). - "No runner, no steps" on a private repo can be billing (R-154).

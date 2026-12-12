@@ -435,6 +435,35 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-12 — A tool that runs another program must say WHICH program ran: the converter LODESTAR found was not the one it shipped with (lane CONV, R-132 … R-159)
+
+* **What happened.** A TEST build handed without its `mpxj` folder converted the operator's `.mpp` with an installed POLARIS's
+  July converter (it writes no work records). The reader then saw every task as "no work blocks" and shaded four bars across
+  their recorded stops with no notice — on a real machine, in a real deck. Nothing on the page or console said which
+  converter ran, so the operator's deck and our probe disagreed and three stories were told before their machine settled it.
+* **What worked.** Pinning the converter (sha256 of the 25 files the JVM loads, in the archive's own code, held to `tools/mpxj` by
+  a lockstep test), refusing any other by name, and NAMING the one that ran on the card and the console. On the operator's
+  Windows machine the card named it and the four bars came back unshaded.
+* **The lesson.** A program that delegates work to another program owns the identity of that program: check it, and say it.
+  A record that carries no build identity is the same hole by another door (lane RS: the page now says a restored file's
+  shading is the file's, not a reading).
+
+### 2026-12-12 — A trial merge runs BOTH sides' test files: "printed and looked pixel-equal" is a claim about the pages looked at (R-149)
+
+* **What happened.** The print hotfix's trial merge into #738 printed LODESTAR's deck and studio pixel-equal — but #738's own
+  2,738-line deck print test never ran on the merged tree. After the real merge, 32 of its tests went red: rule B's new
+  black-on-white bars no longer matched the deck strips' ink. Main's green CI could not see it (the file is #738's only).
+* **What worked.** Red / green on the two trees before any fix (merged 9 failed, pre-merge 9 passed: the merge, not the browser);
+  one rule for the ink instead of a second copy.
+
+### 2026-12-12 — A red that "looks flaky" has a mechanism, and a new browser is a new input (R-140, R-141, R-144, R-150, R-154)
+
+* **Stale bytecode** (two scratch modules of one name, size and mtime second: Python reused the first's `.pyc`); **procfs ESRCH**
+  (a `/proc/<pid>/stat` read of a process reaped between `is_file()` and `read()`); **Chrome for Testing 160** (CI's unpinned
+  Playwright) moved two mutation twins' exact sheet sets — a relaxed twin keeps its EXACT claim on the browser it was measured
+  on (the first relaxation let a half-reading checker pass: an independent review caught it); **"no runner, no steps"** on a
+  repository made private was GitHub billing, not code. Each was reproduced before it was fixed; none was called a flake.
+
 ### 2026-12-11 — "page.pdf shows it" is a claim about page.pdf: the print dialog has inputs a headless PDF never sees (ADR-0568)
 
 * **What happened.** ADR-0565 measured Margins "None" through Playwright's `margin=0` and wrote the real dialog's None

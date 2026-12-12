@@ -22,3 +22,4 @@ Times UTC; ET to the operator. Testimony for the next lead: the tree and the API
 - 23:45Z: R-150 race fix + R-151 JOIN (A) committed on #738; notes refreshed; pushed.
 - 12:47Z: #738 ALL GREEN on 72f02dd after the repo went public (R-155). NEXT-LEAD-PROMPT written.
 - 14:17Z: lane RS done and carried (R-162).
+- 14:18Z: LESSONS-LEARNED Part VIII: three 2026-12-12 entries; the card's header final. Session's hand-off.
