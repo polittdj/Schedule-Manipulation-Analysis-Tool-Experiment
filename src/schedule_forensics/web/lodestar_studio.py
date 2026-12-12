@@ -434,6 +434,45 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     return [Notice("unshaded", "warn", "Bars drawn without shading", " ".join(said), tuple(items))]
 
 
+#: What the page says over a slide whose shading came back with a RESTORED record (lead ruling
+#: R-160, lane RS; the operator's words to change at close-out): a record carries no build
+#: identity, so one written before C' — or after a converter that wrote no work records — shades a
+#: bar across a stop exactly as a right one shades it, and LODESTAR cannot tell them apart.
+RESTORED_SHADING = (
+    "The shading on these bars comes from the file you restored, not from reading the schedule: "
+    "LODESTAR cannot tell from a restored file whether work stopped before the Stop date. Load "
+    "the .mpp to have it checked."
+)
+
+
+def restored_shading(doc: OnePagerDoc | None) -> bool:
+    """Whether ``doc`` was RESTORED from a record that carries a done part — read off the document
+    alone, no new field: it holds no schedule AND no digest. A document read from its file holds
+    its schedule; one the session log let go past ``MAX_HELD`` holds none but KEEPS the digest of
+    the uploaded bytes (``lodestar_schedule.not_held`` tells the same three states apart the same
+    way); a restore — from the record or from a deck's shapes — keeps neither. A deck rebuilt from
+    its shapes and an Excel list carry no done part, so they never answer yes."""
+    return (
+        doc is not None
+        and doc.schedule is None
+        and not doc.schedule_digest
+        and any(it.done_part is not None for it in doc.items)
+    )
+
+
+def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
+    """R-160's sentence, ONCE, while the document whose shading the slide draws — the Timeline's,
+    and on Compare the CURRENT one (only the current bar is shaded there; Swap moves a restored
+    PRIOR into it) — is :func:`restored_shading`. PAGE ONLY, as :func:`_unshaded_notices` is: it
+    is computed from the session on every render, so a reload keeps it and reading the file again
+    takes it away; it enters no export, record, workbook, document note or the slide's layout.
+    The shading itself is drawn as the record wrote it."""
+    doc = st.onepager_current if model.page == "compare" else st.onepager
+    if not restored_shading(doc):
+        return []
+    return [Notice("restored-shading", "warn", "Shading from a restored file", RESTORED_SHADING)]
+
+
 def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
     """The Timeline page's model — the sentences the v1 page body says, in the same words."""
     doc = st.onepager
@@ -651,6 +690,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
 def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) -> PageModel:
     model = compare_model(st, today, made) if page == "compare" else timeline_model(st, today, made)
     model.notices += _unshaded_notices(st, model)
+    model.notices += _restored_notices(st, model)
     model.banner, model.links_msg = _consume(st, page)
     return model
 
