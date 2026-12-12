@@ -216,3 +216,15 @@
   nothing merges. The operator decides.
 
 ## R-155 (12:46Z) — THE OPERATOR made the repository PUBLIC again ("i made it public again"); measured public; the failed `check` job re-run once (the cause — billing on a private repo — is gone)
+
+## R-156 (12:48Z) — THE OPERATOR: "Polaris won't open native .mpp files now." RECORDED; likely cause read, UNVERIFIED on their machine
+- Their report, verbatim (2026-12-12): "make a note that Polaris won't open native .mpp files now." Which POLARIS (desktop icon =
+  1.0.294 from their Documents clone, or the installed AppData copy), since when, and the error shown: NOT YET KNOWN.
+- LIKELY CAUSE (read on main ad6bfebe, importers/mpp_mpxj.py's Java lookup): SF_JAVA -> JAVA_HOME -> PATH -> …, and a JAVA_HOME
+  that holds a java is RETURNED AT ONCE — its version is never asked (unlike LODESTAR's bridge, which asks each candidate and
+  needs >= 17). Their JAVA_HOME is Temurin 11 (R-135 / R-138); the current converter class is Java-17 bytecode (major 61) ->
+  Java 11 cannot load it (UnsupportedClassVersionError). The July class in their installed copy may predate that (UNVERIFIED).
+- NOT caused by this session's merges (ADR-0568 touched print CSS / JS only; CONV changed LODESTAR's bridge, not POLARIS's
+  importer) — by reading; UNVERIFIED by execution on their machine.
+- WORKAROUND to offer (reversible): SF_JAVA pointed at their Zulu 22 java.exe (both programs honour SF_JAVA as a pin). FIX belongs
+  to the POLARIS item after 2.5.0 (R-142): ask each Java its version, as LODESTAR does. POLARIS stays paused (their words).
