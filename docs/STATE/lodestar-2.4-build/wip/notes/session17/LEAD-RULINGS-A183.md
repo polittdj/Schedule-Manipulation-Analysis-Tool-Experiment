@@ -228,3 +228,10 @@
   importer) — by reading; UNVERIFIED by execution on their machine.
 - WORKAROUND to offer (reversible): SF_JAVA pointed at their Zulu 22 java.exe (both programs honour SF_JAVA as a pin). FIX belongs
   to the POLARIS item after 2.5.0 (R-142): ask each Java its version, as LODESTAR does. POLARIS stays paused (their words).
+
+## R-157 (12:50Z) — THE OPERATOR: "that fixed Polaris." — SF_JAVA = Zulu 22 makes POLARIS open native .mpp again: R-156's cause CONFIRMED in kind
+- The only change was the Java POLARIS runs (Java 11 from JAVA_HOME -> Zulu 22 by the SF_JAVA pin): the failure was the Java
+  version, as R-156 read. (The exact error text was never seen.) The POLARIS item's fix stands: ask each Java its version.
+- CONSEQUENCE FOR THE TEST BUILD: SF_JAVA is a pin in LODESTAR too (mpp_bridge _JAVA_PINS), so their LODESTAR run will now take
+  Zulu 22 BY THE PIN — R-138's install-root scan (skip Java 11, find Zulu) will NOT be exercised on their machine. R-138 stays
+  UNVERIFIED on Windows; the card / console naming and the converter pin are what their run tests.

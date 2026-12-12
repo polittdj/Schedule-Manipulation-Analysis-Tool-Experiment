@@ -37,6 +37,7 @@ from its last entry up · `session16/LEAD-RULINGS-A182.md` for R-101 … R-136. 
 5. THE OPERATOR (2026-12-12): "Polaris won't open native .mpp files now." Likely: POLARIS takes JAVA_HOME's Java 11 without
    asking its version; the converter is Java 17 bytecode (R-156; UNVERIFIED on their machine — get the error text). Workaround:
    SF_JAVA = their Zulu 22 java.exe. Fix with the POLARIS item (ask each Java its version, as LODESTAR's bridge does).
+   R-157: the operator set SF_JAVA to Zulu 22 — POLARIS opens .mpp again (cause confirmed). LODESTAR now takes Zulu by that pin too.
 
 ## LESSONS (for stage F's LESSONS-LEARNED; all 2026-12-11)
 - A trial merge runs BOTH sides' print / browser test files (R-149). - Marking a PR ready starts Codex: wait ~5 min (R-148).
