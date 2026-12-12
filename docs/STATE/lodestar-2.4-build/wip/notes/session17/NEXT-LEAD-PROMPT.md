@@ -24,7 +24,9 @@ from its last entry up · `session16/LEAD-RULINGS-A182.md` for R-101 … R-136. 
 - The backup branch `claude/a183-backup` (no PR) mirrors the notes; it can be deleted once this card is read.
 
 ## OWED NEXT (in order)
-1. The operator's TEST results (above). If Java 11 is refused on their machine, R-138's simulation was wrong for Windows: measure.
+1. DONE (R-158 / R-159): the operator ran the second TEST build on Windows — the converter named on the console and the card; on the
+   Large Test File 6997 / 5541 / 5540 / 5543 unshaded, four bars shaded; the deck read in real PowerPoint. R-138 (Java 11 -> Zulu 22
+   by the scan) NOT exercised: their SF_JAVA pins Zulu 22 (R-157).
 2. Lane CONV's restore route (R-139 Q6): a page-only sentence when a restored record carries done parts (its own small lane).
 3. NOT STARTED (unchanged from session16): lane P (LODESTAR print sheets + guard: `session15/lanep/DESIGN-P-v2.md`, R-100; take
    ADR-0568's lessons: scroll offset, fullscreen, Size, Selection only), lane R (E-08-F2, E-11-F1/F2, E-20-F1, R-110's D1/D2/H1/N3),

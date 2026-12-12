@@ -235,3 +235,24 @@
 - CONSEQUENCE FOR THE TEST BUILD: SF_JAVA is a pin in LODESTAR too (mpp_bridge _JAVA_PINS), so their LODESTAR run will now take
   Zulu 22 BY THE PIN — R-138's install-root scan (skip Java 11, find Zulu) will NOT be exercised on their machine. R-138 stays
   UNVERIFIED on Windows; the card / console naming and the converter pin are what their run tests.
+
+## R-158 (13:14Z) — THE OPERATOR RAN THE SECOND TEST BUILD on Windows (2026-12-12): the converter is NAMED, the run works
+- THEIR CONSOLE (pasted): download via Invoke-WebRequest; Get-FileHash 4AB3F8DBA204DED13CBB3486A4197A78E64844C49B71593… (= the zip);
+  Expand-Archive; `py -3 LODESTAR.pyz` printed "LODESTAR 2.5.0 TEST 2026-12-11 CONV" and "The .mpp converter is
+  C:\Users\…\LODESTAR-TEST-CONV\mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with."
+  -> lane CONV's naming CONFIRMED on real Windows (D4 (c)); the pin accepted the hand-over's mpxj/ (case rule, real paths) — the
+  Windows UNVERIFIED items of CONV-V1 / V2 on "the folder of the hand-over is judged ours" are SETTLED for their machine.
+  Java: SF_JAVA = Zulu 22 (R-157), so R-138's install-root scan was not exercised (stays UNVERIFIED).
+  The console also said a Desktop shortcut "LODESTAR" was created (lane S): it now starts THIS TEST build's archive.
+- A run on another file of theirs: AT THE OPERATOR'S REQUEST nothing of that file is recorded (2026-12-12). The four-UID
+  notice check (6997 / 5541 / 5540 / 5543) and the file card are OWED on the Large Test File, which they will load.
+
+## R-159 (13:20Z) — THE OPERATOR'S TEST ON THE LARGE TEST FILE (their Windows machine, the second TEST build): PASS — R-132's hole is CLOSED where it was found
+- Their screenshots: the page (Text4 = swimlane, Flag13 = include; 18 items, 1 swimlane) and the deck in REAL PowerPoint (unlicensed;
+  OneDrive "upload failed" banner — their machine). THE FILE CARD: "Read with the .mpp converter at C:\Users\…\LODESTAR-TEST-CONV\mpxj
+  (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with." (lane CONV D4 (a) on Windows).
+- THEIR DECK, read by the lead (python -I): 1 slide; the marking twice; NO converter path / hash / user name in any XML (the scan's
+  teeth shown); exactly 4 "Done part" shapes — on 4ivItson…, F9LRoj… (complete), CyWehBz…, iX155TL… — and NONE on UID 6997
+  (MBGoTUik…), 5541 (LhqIvy…), 5540 (GKx3Xn…), 5543 (XaHBDo…). The page draws the same. R-131's deck (the July converter) had all
+  eight shaded. The notice itself was not in the screenshots (the page was scrolled past it); the bars and the deck show its effect.
+- The real-PowerPoint check owed since R-131: DONE (the deck opens and draws in PowerPoint).
