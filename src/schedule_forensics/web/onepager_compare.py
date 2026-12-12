@@ -29,25 +29,38 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from typing import Any
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    Deck,
     OnePagerDoc,
     Window,
+    deck_link_notes,
+    deck_links,
+    deck_notes,
     item_ident,
+    waits_for_fields,
     window_text,
+    words,
 )
 from schedule_forensics.reports.onepager_compare import (
     CompareDoc,
     CompareLayout,
     CompareRow,
     LaneSummary,
+    build_compare_deck,
     build_compare_layout,
     change_log,
     change_log_scope,
+    compare_deck_json,
+    compare_deck_trial,
     compare_layout_json,
     compare_onepager_docs,
     compare_subtitle,
+    complete_count,
     delta_text,
     row_label,
     split_problems,
@@ -57,20 +70,24 @@ from schedule_forensics.reports.onepager_links import gone_reason
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager import (
     COLUMNS_HELP,
+    deck_page_note,
+    deck_pages_blob,
     layout_select,
-    left_off_block,
     links_form,
     links_list,
     risk_impacts,
     risks_view,
     today_form,
     today_words,
+    what_you_see,
     window_form,
     window_notice,
 )
 from schedule_forensics.web.onepager_common import (
     COMPARE_EXPLAINER,
+    PAGE_GENERATOR,
     cached_layout,
+    compare_source,
     dates_at_the_bar,
     ids_read,
     link_key,
@@ -99,10 +116,25 @@ def onepager_compare_title(st: SessionState) -> str:
 
 def onepager_compare_doc(st: SessionState) -> CompareDoc | None:
     """The comparison, or ``None`` until BOTH slots hold a list (either may be empty of items —
-    an all-NEW or all-REMOVED comparison is an honest one)."""
-    if st.onepager_prior is None or st.onepager_current is None:
+    an all-NEW or all-REMOVED comparison is an honest one).
+
+    The ONE gate of a pair that waits (LODESTAR 2.5): while either slot holds a schedule with no
+    swimlane field or include flag chosen (:func:`~schedule_forensics.reports.onepager.
+    waits_for_fields`), NOTHING is compared — the comparison holds no item of either side, as
+    two such schedules' always did — so the page, the takeaway, the tables, the change log and
+    every export say no "N removed" of tasks that were never drawn. Never ``None`` for it: the
+    workbook of such a pair is still written, and restores."""
+    prior, current = st.onepager_prior, st.onepager_current
+    if prior is None or current is None:
         return None
-    return compare_onepager_docs(st.onepager_prior, st.onepager_current)
+    if waits_for_fields(prior) or waits_for_fields(current):
+        return compare_onepager_docs(_itemless(prior), _itemless(current))
+    return compare_onepager_docs(prior, current)
+
+
+def _itemless(doc: OnePagerDoc) -> OnePagerDoc:
+    """``doc`` with no item to compare (itself when it has none)."""
+    return replace(doc, items=()) if doc.items else doc
 
 
 def onepager_compare_view(st: SessionState) -> tuple[CompareDoc | None, list[str]]:
@@ -147,6 +179,22 @@ def linkable_row_lanes(st: SessionState) -> dict[str, str]:
     if doc is None:
         return {}
     return {r.key: r.lane for r in doc.rows if r.key and r.current_start is not None}
+
+
+def linkable_row_places(st: SessionState) -> dict[str, str]:
+    """Every linkable row of a CURRENT document that is a SCHEDULE's, by key -> where its task
+    stands in that document's own words (:func:`~schedule_forensics.reports.onepager.words`):
+    ``Unique ID 152`` — it has no sheet row (LODESTAR 2.5, CONTRACT G48). ``{}`` when the
+    CURRENT document is an Excel list: its picker names the sheet row, as it always did."""
+    doc, _omitted = onepager_compare_view(st)
+    said = words(doc.current_derived if doc is not None else "")
+    if doc is None or not said.schedule:
+        return {}
+    return {
+        r.key: said.at(r.current_row or 0, r.uid)
+        for r in doc.rows
+        if r.key and r.current_start is not None
+    }
 
 
 def compare_link_idents(st: SessionState) -> dict[str, tuple[str, ...]]:
@@ -217,6 +265,93 @@ def _onepager_compare_layout(
         risk_impacts=risk_impacts(risks),
         full=change_log_doc(st),
     )
+
+
+def onepager_compare_deck(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Deck | None:
+    """THE PAGES of the session's comparison (LODESTAR 2.5, stage P —
+    :func:`~.reports.onepager_compare.build_compare_deck`), or ``None`` exactly when
+    :func:`onepager_compare_layout` has nothing to draw: the old slide's snapshot and key, in the
+    deck's OWN cache slot (``"onepager-compare-deck"``)."""
+    return _cached_compare_deck(st, today, prepared)
+
+
+def _cached_compare_deck(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Deck | None:
+    """:func:`onepager_compare_deck`'s body — the trial (:func:`_compare_deck_trial`) reads the
+    SAME cached deck through it, never through the public name."""
+    snap = snapshot(st)
+    made = today if prepared is None else prepared
+    key = (
+        snap.onepager_prior,
+        snap.onepager_current,
+        snap.onepager_compare_window,
+        snap.onepager_compare_title,
+        today,
+        made,
+        link_key(snap.onepager_compare_links),
+        snap.onepager_risks,
+    )
+    return cached_layout(
+        st, "onepager-compare-deck", key, lambda: _onepager_compare_deck(snap, today, made)
+    )
+
+
+def _compare_deck_inputs(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> dict[str, Any] | None:
+    """:func:`~.reports.onepager_compare.build_compare_deck`'s arguments for the session's
+    comparison (``None``: nothing to draw) — ONE place, read by the deck and by its trial."""
+    doc, _omitted = onepager_compare_view(st)
+    if doc is None or not doc.rows:
+        return None
+    win = st.onepager_compare_window
+    full = onepager_compare_doc(st)
+    shown = {r.key for r in doc.rows}
+    absent = {
+        r.key: "is outside the date window"
+        for r in (full.rows if full is not None else ())
+        if r.key and r.key not in shown
+    }
+    idents = compare_link_idents(st)
+    for ln in st.onepager_compare_links:
+        for key, ident in ((ln.pred, ln.pred_ident), (ln.succ, ln.succ_ident)):
+            if key not in idents:
+                absent[key] = gone_reason(ident, idents)
+    risks, _omitted_risks = risks_view(st, win)
+    return {
+        "doc": doc,
+        "today": today,
+        "title": onepager_compare_title(st),
+        "subtitle": compare_subtitle(doc, today, win, prepared, len(risks)),
+        "window": win,
+        "links": st.onepager_compare_links,
+        "absent": absent,
+        "risks": risks,
+        "risk_impacts": risk_impacts(risks),
+        "full": change_log_doc(st),
+    }
+
+
+def _onepager_compare_deck(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Deck | None:
+    args = _compare_deck_inputs(st, today, prepared)
+    return None if args is None else build_compare_deck(**args)
+
+
+def _compare_deck_trial(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Callable[[Sequence[str]], bool] | None:
+    """The comparison deck's OWN one-page trial (the deck oracle's ``slide_minimal`` (a), NOT
+    independent)."""
+    snap = snapshot(st)
+    made = today if prepared is None else prepared
+    deck = _cached_compare_deck(st, today, prepared)
+    args = _compare_deck_inputs(snap, today, made)
+    return None if deck is None or args is None else compare_deck_trial(deck, **args)
 
 
 def _notice_list(heading: str, items: tuple[str, ...] | list[str], cls: str, role: str) -> str:
@@ -483,8 +618,10 @@ def _reading_block() -> str:
     )
 
 
-#: What Compare says while it cannot draw (its line under the takeaway) — ONE copy, read by this
-#: page and by LODESTAR's studio (ADR-0543).
+#: What Compare says while it cannot draw (its line under the takeaway): this page's sentence
+#: about two Excel lists, and the BASE of LODESTAR's own — its studio says it whole and adds
+#: that two schedules compare the same way (``lodestar_studio.COMPARE_EMPTY_SUB``; with a
+#: schedule in a slot it says the schedule's own: ``lodestar_schedule.compare_waits``).
 EMPTY_SUB = (
     "The same sheet the One-Pager takes, twice — with an optional status column. Tasks are "
     "matched by their Unique ID when both lists carry the column (a renamed or re-homed task is "
@@ -515,8 +652,9 @@ def window_empty_sentences(full: CompareDoc, win: Window) -> tuple[str, str]:
     )
 
 
-#: The notice that states HOW the two lists were matched (ADR-0545) — its heading, one copy for
-#: this page and LODESTAR's studio.
+#: The notice that states HOW the two lists were matched (ADR-0545) — its heading, on this page
+#: and in LODESTAR's studio for two Excel lists (a pair with a schedule in it is headed as what
+#: it is: "How the schedules were matched", "How the files were matched").
 MATCHING_HEAD = "How the lists were matched"
 #: ... and the heading of the rows whose Unique ID could not be used (it is on two different
 #: rows of one list): they ARE compared — by swimlane and name — so they are never listed under
@@ -554,6 +692,10 @@ def matching_notice(
     col = next((d.uid_column for d in (prior, current) if d is not None and d.uid_column), "B")
     no_id = f"has the Unique ID column (column {col}) but no id in it"
     lost = "so no task could be followed by its id — a rename or a swimlane move reads as one removed and one new"
+    said = words(*(doc.derived for doc in (prior, current) if doc is not None))
+    if said.schedule or said.mixed:
+        # a schedule's Unique IDs are in no column: the pair's own sentence (CONTRACT G30)
+        return _schedule_matching(prior, current, full, states, lost)
     if states == ["ids", "ids"]:
         matched = sum(1 for r in full.rows if r.matched)
         by_name = matched - full.uid_pairs
@@ -612,6 +754,85 @@ def matching_notice(
     )
 
 
+def _schedule_matching(
+    prior: OnePagerDoc | None,
+    current: OnePagerDoc | None,
+    full: CompareDoc,
+    states: list[str],
+    lost: str,
+) -> tuple[str, str]:
+    """:func:`matching_notice` for a pair with a SCHEDULE in it (LODESTAR 2.5, CONTRACT G30). A
+    schedule's Unique IDs are MS Project's own: no column holds them, no row carries them, and
+    there is no column to add, fill or remove — so the sentence says whose ids paired what, and
+    a schedule that draws no task yet is said to draw none (never to "have the column but no id
+    in it")."""
+    slots = (("PRIOR", prior), ("CURRENT", current))
+    kinds = {slot: words(doc.derived if doc is not None else "") for slot, doc in slots}
+    undrawn = [
+        slot for slot, doc in slots if kinds[slot].schedule and doc is not None and not doc.items
+    ]
+    if len(undrawn) == 2:
+        return "info", "Nothing is matched: neither schedule draws a task yet."
+    if undrawn:
+        other = "CURRENT" if undrawn[0] == "PRIOR" else "PRIOR"
+        return "info", (
+            f"Nothing is matched: the {undrawn[0]} schedule draws no task yet, so every item of "
+            f"the {other} {kinds[other].list} reads {'REMOVED' if other == 'PRIOR' else 'NEW'}. "
+            "The note on how it was read says why it draws none."
+        )
+    matched = sum(1 for r in full.rows if r.matched)
+    if all(said.schedule for said in kinds.values()):
+        if not full.uid_pairs:
+            return "warn", (
+                "No task is paired by its Unique ID: no Unique ID is in both schedules, so every "
+                "task reads as removed or as new. If these are two versions of one project, "
+                "check that the right two files are loaded: a Unique ID follows its task only "
+                "within one project."
+            )
+        return "info", (
+            f"By Unique ID: {full.uid_pairs} of the {matched} matched item(s) are paired by the "
+            "schedules' own Unique IDs — whatever each task is called and whatever swimlane it "
+            "is under now. Two tasks are never matched by name."
+        )
+    # one Excel list and one schedule
+    sched, lst = ("PRIOR", "CURRENT") if kinds["PRIOR"].schedule else ("CURRENT", "PRIOR")
+    listed = states[0] if lst == "PRIOR" else states[1]
+    if listed != "ids":
+        column = next((d.uid_column for d in (prior, current) if d is not None), "") or "B"
+        has = (
+            f"has the Unique ID column, column {column}, but no id in it"
+            if listed == "empty"
+            else "has no Unique ID column"
+        )
+        return "info", (
+            f"By swimlane and name: only the {sched} schedule carries Unique IDs (the {lst} "
+            f"list {has}), {lost}."
+        )
+    if not full.uid_pairs:
+        rest = (
+            f"The {matched} matched item(s) are matched by swimlane and name."
+            if matched
+            else "No item is matched."
+        )
+        return "warn", (
+            f"No item is paired by its Unique ID: the {lst} list and the {sched} schedule both "
+            "carry Unique IDs, but no id is in both, so no task could be followed by its id — "
+            "two items that each carry their own Unique ID are never matched by name, and read "
+            f"as one removed and one new. {rest} If the list numbers its tasks differently from "
+            "the schedule, correct its ids, or remove its Unique ID column to match by swimlane "
+            "and name."
+        )
+    by_name = matched - full.uid_pairs
+    rest = f"; the other {by_name} matched by swimlane and name" if by_name > 0 else ""
+    return "info", (
+        f"By Unique ID: {full.uid_pairs} of the {matched} matched item(s) are paired by their "
+        f"Unique ID — the {lst} list's Unique ID column against the {sched} schedule's own "
+        f"Unique IDs — whatever each is called and whatever swimlane it is under now{rest}. An "
+        "item of the list with no usable Unique ID is matched by its swimlane and name; two "
+        "items that each carry their own Unique ID are never matched by name."
+    )
+
+
 def matching_sentence(
     prior: OnePagerDoc | None, current: OnePagerDoc | None, full: CompareDoc
 ) -> str:
@@ -630,11 +851,7 @@ def slide_sentences(
         if t.worst_slip_name and t.worst_slip_days
         else ""
     )
-    done = (
-        f" {t.complete} marked complete in {cdoc.status_label or 'the status column'}."
-        if cdoc.completion
-        else ""
-    )
+    done = f" {complete_count(cdoc, marked=True)}." if cdoc.completion else ""
     head = (
         f"{t.slipped} slipped, {t.pulled_in} pulled in, {t.unchanged} unchanged, {t.new} new, "
         f"{t.removed} removed — {cdoc.prior_source} → {cdoc.current_source}.{worst}{done}"
@@ -653,13 +870,30 @@ def slide_sentences(
         if dates_at_the_bar()
         else "labelled with its own dates"
     )
+    # the pair's own words (LODESTAR 2.5, CONTRACT G30): two schedules have no status column and
+    # carry their calendars — their moves are calendar days because their DATES are compared
+    said = cdoc.said
+    unit = (
+        "Every move is in <b>calendar days</b>, counted between the dates the two schedules store."
+        if said.schedule
+        else "Every move is in <b>calendar days</b> — a One-Pager list carries no calendar."
+    )
+    check = (
+        "a check marks what is 100 % complete"
+        if said.schedule
+        else "a check marks what the list's status column says is complete or the schedule "
+        "holds at 100 %"
+        if said.mixed
+        else "a check marks what the status column says is complete"
+    )
     sub = (
-        "Every move is in <b>calendar days</b> — a One-Pager list carries no calendar. Solid is "
-        f"the current list and an unchanged item is drawn once, {own}; a "
+        f"{unit} Solid is "
+        f"the current {words(cdoc.current_derived).list} and an unchanged item is drawn once, "
+        f"{own}; a "
         "ghost is where a moved item was and an arrow shows which way its finish moved — how "
         "far is in the <b>CHANGE SUMMARY</b> beside its swimlane and in the change log (on this "
-        "page and in the Excel export). NEW and REMOVED are tagged, and a check marks what the "
-        f"status column says is complete. {followed} On this slide {today_words(today, chosen)}."
+        f"page and in the Excel export). NEW and REMOVED are tagged, and {check}. {followed} "
+        f"On this slide {today_words(today, chosen)}."
     )
     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
     prov = (
@@ -692,7 +926,10 @@ def _onepager_compare_body(
             )
     full = onepager_compare_doc(st)
     cdoc, omitted = onepager_compare_view(st)
-    lay = onepager_compare_layout(st, today, prepared)
+    # the page lays out the DECK (LODESTAR 2.5, stage Pq): page 1 is the slide it paints; a deck
+    # of two or more also hands every page to the pager (G5) — nothing is left off for space
+    deck = onepager_compare_deck(st, today, prepared)
+    lay = None if deck is None else deck.pages[0]
     win = st.onepager_compare_window
     if full is not None and full.rows and cdoc is not None and not cdoc.rows and win is not None:
         # the window holds nothing: say so, and keep the control that clears it on the page —
@@ -704,7 +941,7 @@ def _onepager_compare_body(
             f"{window_notice(win, 0, len(full.rows), omitted, log=True)}"
             f"{_change_log_panel(change_log_doc(st) or full, cdoc)}{_slots(st)}{_RULES}{_SCRIPT}"
         )
-    if cdoc is None or lay is None:
+    if cdoc is None or deck is None or lay is None:
         take = _utility_takeaway(
             empty_head(sum(d is not None for d in (prior, current))), EMPTY_SUB
         )
@@ -712,7 +949,17 @@ def _onepager_compare_body(
     head, sub, prov_text = slide_sentences(cdoc, win, today, chosen)
     take = _utility_takeaway(_e(head), sub)
     blob = json.dumps(compare_layout_json(lay)).replace("<", "\\u003c")
+    k = len(deck.pages)
+    pages = deck_pages_blob("opc", compare_deck_json(deck) if k > 1 else None)
     prov = f"<span class=prov-chip data-no-i18n>{_e(prov_text)}</span>"
+    # the exports' own source line, on the slide's host at every K (LAW 1; LODESTAR 2.5, stage
+    # Ps). Stage Ps writes the word and prints nothing: the attribute is what the print of stage
+    # G5 (Pj, ruling R-44) is to read and set beside the marking, and until that stage no
+    # printed sheet of this page says it. Its date is taken as the export actions take it:
+    # ``prepared`` whenever it is given — every route of both programs gives it, and gives the
+    # computer's date — and, with no ``prepared``, the date this was given as ``today`` (the
+    # data date, if that is what it was given)
+    source = compare_source(cdoc, today if prepared is None else prepared, PAGE_GENERATOR)
     tools = _shell_tools(
         export_title="Export the compared rows (prior · current · delta in calendar days) to Excel"
     )
@@ -741,14 +988,17 @@ def _onepager_compare_body(
     problems = _notice_list(DUPLICATES_HEAD, duplicates, "warn", "alert")
     problems += _notice_list(REPEATED_IDS_HEAD, repeated, "warn", "alert")
     flags = _notice_list("Completion changes between the lists", cdoc.flags, "warn", "alert")
-    # the rows a full slide leaves off are an omission, said in a notice of their own
-    left_off, lay_notes = left_off_block(lay)
+    # a deck leaves nothing off: its notes (page 1's first — the K-slides sentence) are read as
+    # assumptions; a page that paints slide 1 of K says so in a notice of its own
+    deck_note = deck_page_note(k, "opc")
     # ... a WARNING when both lists carry Unique IDs and none of them pairs an item
     level, matching = matching_notice(prior, current, full or cdoc)
     notes = _notice_list(
         MATCHING_HEAD, (matching,), *(("warn", "alert") if level == "warn" else ("ok", "status"))
     )
-    notes += _notice_list("Read with an assumption", lay_notes + cdoc.notes, "ok", "status")
+    notes += _notice_list(
+        "Read with an assumption", tuple(deck_notes(deck)) + cdoc.notes, "ok", "status"
+    )
     # each list's own reading: an inherited swimlane (the decision that places a task in its
     # lane), a spelling merge, a column-D word it could not read
     notes += _notice_list("How each list was read", cdoc.sheet_notes, "ok", "status")
@@ -764,10 +1014,10 @@ def _onepager_compare_body(
         if dates_at_the_bar()
         else "labelled with its name and its own dates"
     )
-    return f"""{take}{banner}{problems}{flags}{skipped}{left_off}{notes}
+    return f"""{take}{banner}{problems}{flags}{skipped}{deck_note}{notes}
 <div class=panel data-export="/export/xlsx/onepager-compare">
 {_panel_head("One-Pager compare", tools=tools, prov=prov)}
-<p class=muted>What you see is the slide: 16:9, one tinted band per swimlane, the current position solid
+<p class=muted>{what_you_see(k)} 16:9, one tinted band per swimlane, the current position solid
 (an unchanged item drawn once, at its one date) and the prior as a dashed ghost wherever it moved, an
 arrow from the old finish to the new one, every item {labelled}, NEW and
 REMOVED tags, a check beside what the status column marks complete, the logic links you add as arrows
@@ -776,9 +1026,9 @@ the red line at the data date (the computer's date unless you set one), and the 
 Hover any item for its dates; click two of them to link them.</p>
 {controls}
 {links_form("/onepager-compare/links", "opc", linkable_rows(st), link_msg, link_error, linkable_row_lanes(st))}
-<div id=opcHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}"></div>
-<script id=opcData type="application/json">{blob}</script>
-{links_list("/onepager-compare/links", "opc", st.onepager_compare_links, lay.links, lay.link_notes)}
+<div id=opcHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}" data-source="{_e(source)}"></div>
+<script id=opcData type="application/json">{blob}</script>{pages}
+{links_list("/onepager-compare/links", "opc", st.onepager_compare_links, deck_links(deck), deck_link_notes(deck), k)}
 {_data_table(cdoc)}
 </div>
 {_change_log_panel(change_log_doc(st) or cdoc, cdoc)}

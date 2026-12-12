@@ -1,0 +1,67 @@
+"""The TEST BUILD's own Desktop icon (LODESTAR 2.5, 2026-12-05): LODESTAR's lodestar with the colours turned round — a
+GOLD tile, a NAVY star — and a teal dot at the lower right, so it is told apart at a glance from the released
+LODESTAR's icon (a navy tile, a gold star). Drawn with the product's own geometry and encoders
+(`schedule_forensics.desktop_icon`); std-lib only. Run: python make_test_icon.py <out.ico> <out.png>
+"""
+from __future__ import annotations
+
+import struct
+import sys
+
+from schedule_forensics import desktop_icon as d
+
+GOLD, NAVY, TEAL = d.LODESTAR_GOLD, d.LODESTAR_GROUND, (0x16, 0xC6, 0xB7)
+SS = 4
+
+
+def rgba(size: int) -> bytes:
+    star = d._star(float(size))
+    cx = cy = 0.80 * size
+    r_dot, r_ring = 0.135 * size, 0.185 * size
+    out = bytearray()
+    for py in range(size):
+        for px in range(size):
+            acc = [0.0, 0.0, 0.0]
+            inside = 0
+            for sy in range(SS):
+                y = py + (sy + 0.5) / SS
+                for sx in range(SS):
+                    x = px + (sx + 0.5) / SS
+                    if not d._in_rounded_square(x, y, size):
+                        continue
+                    inside += 1
+                    dist2 = (x - cx) ** 2 + (y - cy) ** 2
+                    if dist2 <= r_dot**2:
+                        c = TEAL
+                    elif dist2 <= r_ring**2:
+                        c = GOLD  # a gold ring keeps the dot clear of the star's point
+                    elif d._in_polygon(x, y, star):
+                        c = NAVY
+                    else:
+                        c = GOLD
+                    for i in range(3):
+                        acc[i] += c[i]
+            if not inside:
+                out += b"\x00\x00\x00\x00"
+                continue
+            out += bytes(round(v / inside) for v in acc) + bytes((round(255 * inside / (SS * SS)),))
+    return bytes(out)
+
+
+def ico() -> tuple[bytes, bytes]:
+    frames = [(s, d.png_encode(rgba(s), s)) for s in d.LODESTAR_SIZES]
+    head = b"\x00\x00\x01\x00" + struct.pack("<H", len(frames))
+    offset = 6 + 16 * len(frames)
+    entries = b""
+    for size, png in frames:
+        entries += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(png), offset)
+        offset += len(png)
+    return head + entries + b"".join(p for _s, p in frames), frames[0][1]
+
+
+if __name__ == "__main__":
+    blob, big = ico()
+    open(sys.argv[1], "wb").write(blob)
+    open(sys.argv[2], "wb").write(big)
+    got = d.ico_frames(blob)
+    print(len(blob), "bytes;", sorted(got), "frames read back by the product's own reader")

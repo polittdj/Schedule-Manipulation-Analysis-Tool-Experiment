@@ -1,0 +1,638 @@
+"""LODESTAR 2.5.0, C' (lead rulings R-80, R-84 (1), R-86, R-90): a bar whose recorded work STOPS
+before the point its shading would reach is drawn WITHOUT SHADING, and the studio PAGE — nothing
+that leaves it — says which drawn bars and why.
+
+The rule (``web.lodestar_schedule.unshaded_why``, read by ``_done_part`` and by the page): a task
+a slide would shade is given NO done part when the reader WITHHELD its segments
+(``SchedTask.segments_withheld``), or when a segment other than the last ENDS on a date strictly
+before the DRAWN done point — the bar's start date plus the ``k`` whole days its shading reaches;
+the finish date for a complete task. A stop that begins at the done point or after it leaves
+today's answer, and so does every other task. The slide gets no new words (R-90 (2)).
+
+The oracles, none of them the module's output:
+
+* hand arithmetic on a hand-written schedule (built here, no fixture file): March 2025, Monday the
+  3rd to Friday the 21st, a week worked, a week booked with no work, a week worked; every done
+  part and done point below is worked out by hand in the comments;
+* ``splits_oracle.MPXJ_W`` — MPXJ's ``getWorkSplits`` on the committed ``.mpp`` — says where each
+  task of the reference schedules stops; the file's own Start, Stop, Finish and percent say where
+  its done point is (worked here in exact fractions, not by the module's integer arithmetic).
+
+Seen red on S1's tree (``_done_part`` before C2A) and under each mutant C2A's notes name.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import gzip
+import html
+import io
+import re
+import zipfile
+import zlib
+from fractions import Fraction
+from functools import cache
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+import pytest
+from schedule_page import Server, map_slot
+from test_lodestar_studio_schedule_controls import FLAG, FLAG1, LANE, MARKS, NS, TEXT1, TEXT2
+
+from reports import splits_oracle as so
+from reports.test_onepager_progress_exports import _paint_extents, _render, _ssi_c, _ssi_t
+from schedule_forensics.reports import onepager as op
+from schedule_forensics.reports import onepager_compare as oc
+from schedule_forensics.reports import schedule_read as sr
+from schedule_forensics.reports import session_payload as sp
+from schedule_forensics.web import lodestar_schedule as ls
+
+REPO = Path(__file__).resolve().parents[2]
+FIXTURES = REPO / "tests" / "fixtures"
+#: The committed twin of the operator's schedule (``Large_Test_File.mpp``'s conversion) and the
+#: conversion of ``Large Test File.mpp`` the F3 export pins draw (attack PA1, P3).
+TWIN_XML = FIXTURES / "golden" / "ssi_uid152" / "Large_Test_File.mspdi.xml.gz"
+LTF_XML = FIXTURES / "golden" / "fuse_ltf" / "Large_Test_File.mspdi.xml.gz"
+LTF = "00_REFERENCE_INTAKE/mpp/Large Test File.mpp"
+#: The conversion of ``Hard_File_updated2.mpp``: its UID 187, 100 % complete, records no work from
+#: 08:00 to 17:00 of Wednesday 2026-08-12, a whole working day of its calendar (the first verifier's
+#: F1, lead ruling R-99) — split in the table since R-99, so its bar is shaded no more.
+HARD2_XML = FIXTURES / "golden" / "fuse_hardfile" / "Hard_File_updated2.mspdi.xml.gz"
+HARD2 = "00_REFERENCE_INTAKE/mpp/Hard_File_updated2.mpp"
+#: The four bars the operator showed split (MS Project's screenshot, 2026-12-10).
+SHOWN = (6997, 5541, 5540, 5543)
+MAP = sr.FieldMapping(lane=LANE, include=FLAG)
+#: A sentinel in a field nobody selects: it may reach nothing.
+SENTINEL = "ZQXREMARKQZX<b>&\"'"
+#: The names of a stopped and a withheld task that are NOT drawn (unflagged): never named.
+UNDRAWN = ("ZQXUNDRAWNSTOPQZX", "ZQXUNDRAWNHELDQZX")
+#: A token in a DRAWN stopped task's name: on the slide (a positive control for every grep).
+DRAWN_TOKEN = "ZQXSTOPPEDDRAWNQZX"
+#: The page's words (R-90 (3), the default the operator may change at close-out).
+STOP_WORDS = (
+    "bars are drawn without shading: the file records that work on them stopped for a working "
+    "day or more before the Stop date. LODESTAR does not draw work stoppages yet."
+)
+UNREAD_WORDS = (
+    "bars are drawn without shading: the file's records of the work on them could not be read."
+)
+
+_HOURS = (
+    "<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime>"
+    "</WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime>"
+    "</WorkingTime></WorkingTimes>"
+)
+_WEEK = "".join(
+    f"<WeekDay><DayType>{day}</DayType><DayWorking>{int(2 <= day <= 6)}</DayWorking>"
+    f"{_HOURS if 2 <= day <= 6 else ''}</WeekDay>"
+    for day in range(1, 8)
+)
+_DEFS = "".join(
+    f"<ExtendedAttribute><FieldID>{fid}</FieldID><FieldName>{raw}</FieldName><Alias>{alias}"
+    "</Alias></ExtendedAttribute>"
+    for fid, raw, alias in (
+        (TEXT1, "Text1", "Swimlane"),
+        (TEXT2, "Text2", "Remark"),
+        (FLAG1, "Flag1", "One Pager"),
+    )
+)
+
+
+def _at(day: int, clock: str = "08:00") -> str:
+    """Day ``day`` of March 2025 at ``clock``, as MSPDI writes it (past the 31st: into April,
+    May, ...)."""
+    return f"{dt.date(2025, 2, 28) + dt.timedelta(days=day)}T{clock}:00"
+
+
+def _block(kind: int, start: str, finish: str, value: str = "PT40H0M0S") -> str:
+    """One time-phased block: ``kind`` 2 actual work, 1 remaining."""
+    return (
+        f"<TimephasedData><Type>{kind}</Type><UID>1</UID><Start>{start}</Start>"
+        f"<Finish>{finish}</Finish><Unit>2</Unit><Value>{value}</Value></TimephasedData>"
+    )
+
+
+#: The 6997 shape: the first week worked, the second booked with no work (no block), the third
+#: worked — two segments, 03-03 .. 03-07 and 03-17 .. 03-21: a stop of five working days.
+STOPPED = (_block(2, _at(3), _at(7, "17:00")), _block(1, _at(17), _at(21, "17:00")))
+#: The same three weeks with no stop: the hole is a weekend (one segment).
+WHOLE = (_block(2, _at(3), _at(7, "17:00")), _block(1, _at(10), _at(21, "17:00")))
+#: A reversed block (its Finish before its Start): the reader WITHHOLDS the task's segments.
+REVERSED = (_block(2, _at(7, "17:00"), _at(3)), _block(1, _at(17), _at(21, "17:00")))
+#: Work recorded a week past the task's Finish: WITHHELD too.
+OUTSIDE = (_block(2, _at(3), _at(7, "17:00")), _block(1, _at(24), _at(28, "17:00")))
+#: Nine weeks later (63 days): a task of May, 05-05 .. 05-23, stopped as STOPPED is.
+LATE = 63
+STOPPED_LATE = (
+    _block(2, _at(3 + LATE), _at(7 + LATE, "17:00")),
+    _block(1, _at(17 + LATE), _at(21 + LATE, "17:00")),
+)
+
+#: The plan: Unique ID -> (name, percent, Stop, blocks, flagged). Every bar runs 2025-03-03 08:00
+#: .. 03-21 17:00: drawn over 18 calendar days, 441 hours long (18 days and 9 hours).
+PLAN: dict[int, tuple[str, int, str, tuple[str, ...], bool]] = {
+    1: (f"{MARKS} {DRAWN_TOKEN}", 50, _at(12, "17:00"), STOPPED, True),  # a stop before it
+    2: ("At the done point", 25, _at(7, "17:00"), STOPPED, True),  # the stop BEGINS there
+    3: ("Before the stop", 10, _at(5, "17:00"), STOPPED, True),  # the stop comes later
+    4: ("Complete, stopped", 100, _at(21, "17:00"), STOPPED, True),
+    5: (f"{MARKS} again", 50, _at(12, "17:00"), REVERSED, True),  # withheld
+    6: ("No blocks", 50, _at(12, "17:00"), (), True),
+    7: ("A weekend only", 50, _at(12, "17:00"), WHOLE, True),
+    8: (UNDRAWN[0], 50, _at(12, "17:00"), STOPPED, False),
+    9: (UNDRAWN[1], 50, _at(12, "17:00"), REVERSED, False),
+    10: ("Complete, withheld", 100, _at(21, "17:00"), OUTSIDE, True),
+    11: ("Not started, withheld", 0, "", REVERSED, True),
+    12: ("Rounded past the stop", 50, _at(7, "23:00"), STOPPED, True),
+}
+#: BY HAND, k = floor(18 * hours_done / 441 + 1/2) (half up), the done point 03-03 + k days:
+#: 1: Stop 03-12 17:00 is 225 h in: 18 * 225 / 441 = 9.18 -> k = 9, 0.5, done point 03-12.
+#: 2: 03-07 17:00, 105 h: 4.29 -> k = 4, 4/18 = 0.222222, done point 03-07.
+#: 3: 03-05 17:00, 57 h: 2.33 -> k = 2, 0.111111, done point 03-05.
+#: 12: 03-07 23:00, 111 h: 18 * 111 / 441 = 4.53 -> k = 5, 5/18 = 0.277778, done point 03-08 —
+#:    the Stop's DATE is 03-07, the drawn done point 03-08 (R-90: the drawn one decides).
+#: 4, 10: complete, 1.0, done point 03-21. 5, 6, 7: as 1. 11: not started, nothing.
+#: TODAY is each task's answer before C' (one run of work assumed).
+TODAY = {
+    1: 0.5,
+    2: 0.222222,
+    3: 0.111111,
+    4: 1.0,
+    5: 0.5,
+    6: 0.5,
+    7: 0.5,
+    10: 1.0,
+    11: None,
+    12: 0.277778,
+}
+#: The segments are 03-03 .. 03-07 and 03-17 .. 03-21, so the first ENDS 03-07: before the done
+#: point of 1 (03-12), 4 (03-21) and 12 (03-08) -> None; not before 2's (03-07: the stop begins
+#: there) nor 3's (03-05) -> today's. 5 and 10 are withheld -> None; 6 (no blocks) and 7 (a
+#: weekend hole, one segment) -> today's; 11 had nothing to lose.
+WANT = {**TODAY, 1: None, 4: None, 5: None, 10: None, 12: None}
+#: Why, for each DRAWN task that loses its shading (and for no other task).
+WHY = {
+    1: ls.STOPPED,
+    4: ls.STOPPED,
+    5: sr.SEGMENTS_REVERSED,
+    10: sr.SEGMENTS_OUTSIDE,
+    12: ls.STOPPED,
+}
+
+
+def plan_xml(
+    plan: dict[int, tuple[str, int, str, tuple[str, ...], bool]] = PLAN,
+    may: frozenset[int] = frozenset(),
+) -> bytes:
+    """The plan as MS Project XML; the tasks of ``may`` run nine weeks later, the rest in March."""
+
+    def task(uid: int, name: str, pct: int, stop: str, flagged: bool) -> str:
+        late = LATE if uid in may else 0
+        parts = [
+            f"<UID>{uid}</UID><ID>{uid}</ID><Name>{escape(name)}</Name>",
+            f"<Start>{_at(3 + late)}</Start><Finish>{_at(21 + late, '17:00')}</Finish>",
+            f"<PercentComplete>{pct}</PercentComplete>",
+            f"<Stop>{stop}</Stop>" if stop else "",
+            f"<ExtendedAttribute><FieldID>{TEXT1}</FieldID><Value>Build</Value>"
+            "</ExtendedAttribute>",
+            f"<ExtendedAttribute><FieldID>{TEXT2}</FieldID><Value>{escape(SENTINEL)}</Value>"
+            "</ExtendedAttribute>",
+            f"<ExtendedAttribute><FieldID>{FLAG1}</FieldID><Value>1</Value></ExtendedAttribute>"
+            if flagged
+            else "",
+        ]
+        return f"<Task>{''.join(parts)}</Task>"
+
+    tasks = "".join(task(u, n, p, s, f) for u, (n, p, s, _b, f) in plan.items())
+    bookings = "".join(
+        f"<Assignment><UID>{u}</UID><TaskUID>{u}</TaskUID><ResourceUID>-65535</ResourceUID>"
+        f"{''.join(blocks)}</Assignment>"
+        for u, (*_x, blocks, _f) in plan.items()
+        if blocks
+    )
+    return (
+        f'<?xml version="1.0" encoding="UTF-8"?><Project {NS}><Name>stopped</Name>'
+        f"<StartDate>{_at(3)}</StartDate><MinutesPerDay>480</MinutesPerDay>"
+        f"<CalendarUID>1</CalendarUID><ExtendedAttributes>{_DEFS}</ExtendedAttributes>"
+        f"<Calendars><Calendar><UID>1</UID><Name>Standard</Name><IsBaseCalendar>1</IsBaseCalendar>"
+        f"<WeekDays>{_WEEK}</WeekDays></Calendar></Calendars><Tasks>{tasks}</Tasks>"
+        f"<Assignments>{bookings}</Assignments></Project>"
+    ).encode()
+
+
+#: The plan with no work blocks at all: nothing is stopped, nothing withheld.
+QUIET = {uid: (*spec[:3], (), spec[4]) for uid, spec in PLAN.items()}
+
+
+def _derive(data: bytes) -> op.OnePagerDoc:
+    return ls.document(sr.read_mspdi(data, "plan.xml"), MAP, source="plan.xml", digest="d")
+
+
+# --- the rule, by hand ------------------------------------------------------------------------
+
+
+def test_the_reader_gives_the_plan_the_segments_the_cases_rest_on() -> None:
+    """The premise of every case below, read off the reader (S1): the STOPPED tasks are split
+    in two, the reversed and outside ones withheld, 6 and 7 one run of work."""
+    tasks = {t.uid: t for t in sr.read_mspdi(plan_xml(), "plan.xml").tasks}
+    two = (
+        (dt.datetime(2025, 3, 3, 8), dt.datetime(2025, 3, 7, 17)),
+        (dt.datetime(2025, 3, 17, 8), dt.datetime(2025, 3, 21, 17)),
+    )
+    assert {uid for uid, t in tasks.items() if t.segments == two} == {1, 2, 3, 4, 8, 12}
+    assert {uid: t.segments_withheld for uid, t in tasks.items() if t.segments_withheld} == {
+        5: sr.SEGMENTS_REVERSED,
+        9: sr.SEGMENTS_REVERSED,
+        10: sr.SEGMENTS_OUTSIDE,
+        11: sr.SEGMENTS_REVERSED,
+    }
+    assert tasks[6].segments == tasks[7].segments == ()
+
+
+def test_a_bar_whose_work_stops_before_its_drawn_done_point_is_not_shaded() -> None:
+    """Each drawn task's done part is the hand-worked WANT: None where a stop lies before the
+    drawn done point (1, and 12, whose Stop's DATE is the segment's end but whose drawn done
+    point is a day later), a complete task included (4), and wherever the segments are
+    withheld (5, 10); today's answer where the stop begins at the done point (2) or after it
+    (3), where the file records no blocks (6) and where its only hole is a weekend (7). A
+    complete task keeps its check (4, 10). Red on S1's tree: there every TODAY is drawn."""
+    doc = _derive(plan_xml())
+    assert {int(it.uid): it.done_part for it in doc.items} == WANT
+    assert {int(it.uid) for it in doc.items if op.item_done(it)} == {4, 10}
+    for it in doc.items:  # the slide shades exactly the done part, on a schedule's item
+        assert op.shade_part(it.milestone, it.percent, it.done_part, True) == WANT[int(it.uid)]
+
+
+def test_the_one_helper_answers_why_for_the_slide_and_the_page_alike() -> None:
+    """``unshaded_why`` names exactly the tasks that lose their shading — drawn or not (8 and 9
+    are flagged off, so no slide draws them; the rule still holds of them) — and ``_done_part``
+    is None for each of them and today's for every other task."""
+    tasks = {t.uid: t for t in sr.read_mspdi(plan_xml(), "plan.xml").tasks}
+    why = {uid: ls.unshaded_why(t) for uid, t in tasks.items() if ls.unshaded_why(t)}
+    assert why == {**WHY, 8: ls.STOPPED, 9: sr.SEGMENTS_REVERSED}
+    for uid, task in tasks.items():
+        assert ls._done_part(task) == (None if uid in why else TODAY.get(uid, 0.5)), uid
+
+
+def test_a_schedule_with_no_stopped_task_keeps_every_done_part() -> None:
+    """With no work blocks, every task's done part is today's: C' moves nothing it cannot
+    name."""
+    doc = _derive(plan_xml(QUIET))
+    assert {int(it.uid): it.done_part for it in doc.items} == TODAY
+
+
+def test_an_in_progress_bar_shaded_to_its_whole_length_is_judged_at_its_finish_date() -> None:
+    """The in-progress bar whose shading rounds to EVERY drawn day (k = days): its done point is
+    its FINISH date, as a complete task's is — so a stop inside it unshades it like any other.
+    BY HAND: 99 %, Stop 03-21 17:00 = the Finish, 441 of 441 hours: k = floor(18 * 441 / 441 +
+    1/2) = 18 = the bar's 18 calendar days -> the whole bar, done point 03-21. Task 1 (STOPPED)
+    has a segment ending 03-07, before 03-21 -> None; task 2 (WHOLE: a weekend hole, one run of
+    work) -> today's 1.0.
+
+    Seen red (SPL-V1's surviving mutant C2A-MY, SPL-FIX1): that bar's done point taken as its
+    START date (03-03, before every segment's end) — task 1 then keeps its whole shading."""
+    whole = {
+        1: ("Whole bar, stopped", 99, _at(21, "17:00"), STOPPED, True),
+        2: ("Whole bar, one run", 99, _at(21, "17:00"), WHOLE, True),
+    }
+    doc = _derive(plan_xml(whole))
+    assert {int(it.uid): it.done_part for it in doc.items} == {1: None, 2: 1.0}
+    tasks = {t.uid: t for t in sr.read_mspdi(plan_xml(whole), "plan.xml").tasks}
+    assert ls.unshaded_why(tasks[1]) == ls.STOPPED and ls.unshaded_why(tasks[2]) == ""
+
+
+# --- the reference schedules, against MPXJ's table --------------------------------------------
+
+
+@cache
+def _read(path: Path) -> sr.Schedule:
+    return sr.read_mspdi(gzip.decompress(path.read_bytes()), path.name)
+
+
+def _done_point(task: sr.SchedTask) -> dt.date | None:
+    """The DRAWN done point by R-90's words, in exact fractions: complete -> the finish date;
+    else the start date plus k = the share (Stop - Start) / (Finish - Start) of the bar's
+    calendar days, rounded half up — and None where nothing is shaded today."""
+    if task.summary or task.milestone or not task.percent or task.percent <= 0:
+        return None
+    assert task.start is not None and task.finish is not None
+    if task.percent >= 100:
+        return task.finish.date()
+    stop = sr._parse_datetime(sr.value(task, "std:Stop") or None)
+    if stop is None or stop <= task.start or task.finish <= task.start:
+        return None
+    days = (task.finish.date() - task.start.date()).days
+    share = Fraction((stop - task.start) / dt.timedelta(microseconds=1)) / Fraction(
+        (task.finish - task.start) / dt.timedelta(microseconds=1)
+    )
+    if days == 0:
+        return task.finish.date() if share >= Fraction(1, 2) else None
+    k = int(share * days + Fraction(1, 2))  # floor of a non-negative fraction: half up
+    if k <= 0:
+        return None
+    return task.start.date() + dt.timedelta(days=min(k, days))
+
+
+def _table_why(entry: so.OracleFile, task: sr.SchedTask) -> bool:
+    """Whether MPXJ's table leaves ``task`` unshaded: withheld, or a segment other than the last
+    ENDS on a date strictly before the drawn done point."""
+    done = _done_point(task)
+    if done is None:
+        return False
+    if task.uid in entry.withheld:
+        return True
+    ends = [
+        dt.date.fromisoformat(seg.split("/")[1][:10]) for seg in entry.segments.get(task.uid, ())
+    ]
+    return any(end < done for end in ends[:-1])
+
+
+#: table -> the Unique IDs that must be among the bars a reference schedule draws unshaded
+_WITNESSES = {so.TWIN: SHOWN, LTF: (3948,), HARD2: (187,)}
+
+
+@pytest.mark.parametrize(
+    ("path", "table"),
+    [(TWIN_XML, so.TWIN), (LTF_XML, LTF), (HARD2_XML, HARD2)],
+    ids=["twin", "large-test-file", "hard-file-updated2"],
+)
+def test_a_reference_schedules_unshaded_bars_are_the_tables(path: Path, table: str) -> None:
+    """On the committed conversions of three reference ``.mpp`` files, every task flagged to be
+    drawn: a task loses its shading EXACTLY where MPXJ's table puts a stop before its drawn
+    done point (or withholds it) — the operator's four bars among them on the twin, 3948 on
+    ``Large Test File``, 187 on ``Hard_File_updated2`` (complete; its one-day stop at 08:00 to
+    17:00 of a Wednesday, R-99) — and every other task keeps a done part that is the done point's
+    own ``k / days``.
+
+    Seen red (SPL-FIX1, successor; the hard-file case): the reader's boundary rule removed (the
+    first verifier's F1: only the dates strictly between a pause's ends counted) — 187 then keeps
+    its whole shading while the regenerated table puts a stop inside it."""
+    schedule = _read(path)
+    doc = ls.document(
+        schedule, sr.FieldMapping(lane="std:Name", include="std:Active"), source="x", digest="d"
+    )
+    tasks = {str(t.uid): t for t in schedule.tasks}
+    lost = []
+    for it in doc.items:
+        task = tasks[it.uid]
+        if _table_why(so.MPXJ_W[table], task):
+            lost.append(task.uid)
+            assert it.done_part is None, task.uid
+            continue
+        done = _done_point(task)
+        if done is None:
+            assert it.done_part is None, task.uid
+            continue
+        assert task.start is not None and task.finish is not None
+        days = (task.finish.date() - task.start.date()).days
+        k = (done - task.start.date()).days
+        assert it.done_part == (1.0 if k >= days else round(k / days, 6)), task.uid
+    assert set(_WITNESSES[table]) <= set(lost), lost
+    print(table, "unshaded:", sorted(lost))
+
+
+def test_the_operator_s_bar_6997_is_shaded_no_more_across_nine_weeks_with_no_work() -> None:
+    """R-80's witness, by hand: 6997 runs 2024-11-01 08:00 .. 2025-03-14 17:00, 133 calendar
+    days; its Stop 2025-02-07 17:00 is 98 days 9 hours in, of 133 days 9 hours: 133 * 2361 /
+    3201 = 98.1 -> k = 98, so it was shaded 98/133 = 0.736842 to 2025-02-07 — across
+    2024-11-04 .. 2025-01-03, where the file records no work (its first segment ENDS
+    2024-11-01). Its done part is None now."""
+    (task,) = [t for t in _read(TWIN_XML).tasks if t.uid == 6997]
+    assert task.segments[0][1].date() == dt.date(2024, 11, 1)
+    assert _done_point(task) == dt.date(2025, 2, 7)
+    assert ls._done_part(task) is None and ls.unshaded_why(task) == ls.STOPPED
+
+
+#: S0's table entry of the CURRENT document the SSI slides of the export tests shade
+#: (``reports/test_onepager_progress_exports.py``'s SSI-T and SSI-C: the committed leveled twin,
+#: windowed 2025-01-01 .. 06-30).
+LEVELED = "00_REFERENCE_INTAKE/mpp/Large Test File Leveled.mpp"
+#: The two bars C' took off that file's ``SSI_SPANS`` (lead ruling R-95 (3)) -> the END date of
+#: the first segment the table records, BY HAND before the drawn done point 2025-02-07 of each:
+#: 3849 (97 %) 2023-01-02 08:00 .. 2025-03-14 11:20, Stop 2025-02-07 17:00: 66301200 / 69304800 *
+#: 802 = 767.24 -> k 767, 2023-01-02 + 767 d = 2025-02-07; 3858 (70 %) 2024-09-26 08:00 ..
+#: 2025-03-14 11:20, same Stop: 11610000 / 14613600 * 169 = 134.26 -> k 134, 2024-09-26 + 134 d
+#: = 2025-02-07.
+SSI_STOPPED = {"3849": "2024-09-27", "3858": "2024-11-01"}
+#: Two bars those slides still shade AND mark (the positive control of the grep below).
+SSI_SHADED = ("6673", "7199")
+
+
+@pytest.mark.parametrize("case", ["SSI-T", "SSI-C"])
+@pytest.mark.parametrize("fmt", ["pptx", "pdf"])
+def test_the_ssi_slides_paint_no_done_part_and_no_done_mark_on_3849_and_3858(
+    fmt: str, case: str
+) -> None:
+    """R-95 (3): on the windowed SSI slides — Timeline and Compare, as the export tests draw them
+    — 3849 and 3858 are drawn (their ``Activity:`` bar is painted) with NO ``Done part:`` and NO
+    ``Done mark:`` shape, in the PPTX and in the PDF, because S0's table ends a segment of each
+    strictly before its drawn done point (``SSI_STOPPED``, by hand). 6673 and 7199, which the
+    table does not split, keep both shapes (so the search can see one). Red on S1's tree (before
+    C'), where both carry a span and a mark."""
+    for uid, end in SSI_STOPPED.items():
+        first_end = so.MPXJ_W[LEVELED].segments[int(uid)][0].split("/")[1]
+        assert first_end[:10] == end and dt.date.fromisoformat(end) < dt.date(2025, 2, 7)
+    assert not {int(u) for u in SSI_SHADED} & set(so.MPXJ_W[LEVELED].segments)
+    lay = (_ssi_t if case == "SSI-T" else _ssi_c)()
+    drawn = [p for p in lay.items if p.x0 is not None]
+    names = {p.uid: p.name for p in drawn if p.uid in {*SSI_STOPPED, *SSI_SHADED}}
+    assert set(names) == {*SSI_STOPPED, *SSI_SHADED}
+    assert all(sum(p.name == n for p in drawn) == 1 for n in names.values())  # each name once
+    data = _render(lay, fmt)
+    bars = {s["name"] for s in _paint_extents(fmt, data, "Activity: ")}
+    parts = {s["name"] for s in _paint_extents(fmt, data, "Done part: ")}
+    marks = {s["name"] for s in _paint_extents(fmt, data, "Done mark: ")}
+    for uid, name in names.items():
+        assert f"Activity: {name}" in bars, uid
+        shaded = uid in SSI_SHADED
+        assert (f"Done part: {name}" in parts, f"Done mark: {name}" in marks) == (shaded, shaded), (
+            uid
+        )
+
+
+# --- the Compare slide, the record, the page, the exports and a restore -----------------------
+
+
+def test_the_compare_slide_does_not_shade_a_stopped_current_bar() -> None:
+    """The Compare slide shades the CURRENT bar by the current document's done part: a stopped
+    or withheld task is not shaded there either; the others are as on the Timeline."""
+    doc = _derive(plan_xml())
+    pair = oc.compare_onepager_docs(_derive(plan_xml(QUIET)), doc)
+    assert {int(r.uid): oc.current_part(r, True) for r in pair.rows if r.uid} == WANT
+
+
+def test_the_record_writes_eleven_cells_on_an_unshaded_row() -> None:
+    """The record's row of each item: twelve cells where a done part is drawn, eleven where it
+    is not (no format change: an unshaded row is written as any unshaded row is)."""
+    doc = _derive(plan_xml())
+    keys = tuple(key for key, _label in doc.extra_fields)
+    widths = {int(it.uid): len(sp._values_row(it, keys)) for it in doc.items}
+    assert widths == {uid: 11 if WANT[uid] is None else 12 for uid in WANT}
+
+
+def _notice(markup: str) -> str:
+    """The page's notice of unshaded bars ("" when it has none)."""
+    found = re.search(
+        r'<div class="aismat-caveat[^"]*" role=note data-notice="unshaded">.*?</ul>', markup, re.S
+    )
+    return found.group(0) if found else ""
+
+
+def _named(notice: str) -> list[str]:
+    return [html.unescape(li) for li in re.findall(r"<li>(.*?)</li>", notice, re.S)]
+
+
+def _members(blob: bytes) -> bytes:
+    """Every byte an export carries that a reader could find words in: a package's members, or
+    a PDF with each of its streams inflated."""
+    if blob[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            return b"\n".join(z.read(name) for name in z.namelist())
+    out = [blob]
+    for raw in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", blob, re.S):
+        try:
+            out.append(zlib.decompress(raw))
+        except zlib.error:
+            out.append(raw)
+    return b"\n".join(out)
+
+
+def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
+    """Through the real routes. The Timeline page says, once: three bars stopped (1, 4, 12) and
+    two whose records could not be read (5, 10), each by Unique ID and name — the five marks
+    arrive as TEXT — and names no other: not a bar shaded as today, not one with nothing to
+    lose (11), never a task that is not drawn (8, 9). The unselected field reaches nothing.
+    The deck draws a done part on the shaded bars only and none of the notice's words reach any
+    export (each member, each PDF stream inflated); a restore of that deck (no schedule) draws
+    the same done parts and says nothing of them."""
+    s = Server.start()
+    try:
+        s.drop("plan.xml", plan_xml())
+        map_slot(s, "list")
+        live = s.state.onepager
+        assert live is not None
+        assert [int(it.uid) for it in live.items] == [1, 2, 3, 4, 5, 6, 7, 10, 11, 12]
+        markup = s.page("timeline").text
+        notice = _notice(markup)
+        assert f"3 {STOP_WORDS}" in html.unescape(notice), notice
+        assert f"2 {UNREAD_WORDS}" in html.unescape(notice), notice
+        assert _named(notice) == [
+            f"Unique ID 1 — {MARKS} {DRAWN_TOKEN} — work stopped before the Stop date",
+            "Unique ID 4 — Complete, stopped — work stopped before the Stop date",
+            "Unique ID 12 — Rounded past the stop — work stopped before the Stop date",
+            f"Unique ID 5 — {MARKS} again — not read: {sr.SEGMENTS_REVERSED}",
+            f"Unique ID 10 — Complete, withheld — not read: {sr.SEGMENTS_OUTSIDE}",
+        ]
+        assert "<b>'s" not in notice and html.escape(MARKS) in notice
+        assert [u for u in (*UNDRAWN, "Unique ID 8", "Unique ID 9") if u in markup] == []
+        assert "ZQXREMARKQZX" not in markup
+        assert live.notes == ls.schedule_sentences(MAP, live.left_out, len(live.items))[1]
+        assert not [n for n in live.notes if "shading" in n or "stopped" in n]
+        exports = {fmt: s.export(fmt, "timeline") for fmt in ("pptx", "pdf", "xlsx")}
+        for fmt, blob in exports.items():
+            text = _members(blob)
+            assert DRAWN_TOKEN.encode() in text, fmt  # the grep sees the slide's words
+            for words in ("drawn without shading", "work stoppages", "work stopped", "not read:"):
+                assert words.encode() not in text, (fmt, words)
+            assert b"ZQXREMARKQZX" not in text and not [u for u in UNDRAWN if u.encode() in text]
+        slide = zipfile.ZipFile(io.BytesIO(exports["pptx"])).read("ppt/slides/slide1.xml").decode()
+        assert slide.count('name="Done part: ') == 4  # 2, 3, 6 and 7: the bars still shaded
+        s.press("/onepager/clear", {})
+        s.drop("export.pptx", exports["pptx"], kind="restore")
+        back = s.state.onepager
+        assert back is not None and back.schedule is None
+        assert {it.uid: it.done_part for it in back.items} == {
+            it.uid: it.done_part for it in live.items
+        }
+        assert _notice(s.page("timeline").text) == ""
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("stopped", ["current", "prior"])
+def test_compare_names_the_current_schedule_s_bars_only(stopped: str) -> None:
+    """On Compare only the CURRENT bar is shaded (a ghost never is), so the page names the
+    CURRENT schedule's unshaded bars — and says nothing when only the PRIOR has any."""
+    s = Server.start()
+    try:
+        plain, split = plan_xml(QUIET), plan_xml()
+        s.drop("March.xml", split if stopped == "prior" else plain, "prior")
+        s.drop("April.xml", split if stopped == "current" else plain, "current")
+        map_slot(s, "prior")
+        map_slot(s, "current")
+        notice = _notice(s.page("compare").text)
+        if stopped == "prior":
+            assert notice == ""
+            return
+        assert [n.split(" — ")[0] for n in _named(notice)] == [
+            f"Unique ID {uid}" for uid in (1, 4, 12, 5, 10)
+        ]
+        compare = s.export("pptx", "compare")
+        assert b"drawn without shading" not in _members(compare)
+    finally:
+        s.close()
+
+
+def test_the_page_lists_at_most_the_left_out_cap_and_counts_the_rest() -> None:
+    """The notice lists at most ``LEFT_OUT_CAP`` bars, as the left-out list does, and counts the
+    rest by reason — every drawn unshaded bar still counted in the sentence."""
+    many = {
+        uid: (f"Stopped {uid}", 50, _at(12, "17:00"), STOPPED, True)
+        for uid in range(1, ls.LEFT_OUT_CAP + 4)
+    }
+    s = Server.start()
+    try:
+        s.drop("plan.xml", plan_xml(many))
+        map_slot(s, "list")
+        notice = _notice(s.page("timeline").text)
+        assert f"{ls.LEFT_OUT_CAP + 3} {STOP_WORDS}" in html.unescape(notice)
+        named = _named(notice)
+        assert len(named) == ls.LEFT_OUT_CAP + 1
+        assert named[-1] == "And more, by reason: 3 work stopped before the Stop date."
+    finally:
+        s.close()
+
+
+def test_a_bar_a_date_window_leaves_off_the_slide_is_neither_named_nor_counted() -> None:
+    """A task of March and a task of May, both stopped: with no window both are drawn and both
+    named; with a window of March the May bar is not on the slide, and the page neither names
+    nor counts it."""
+    may = ("ZQXMAYSTOPQZX", 50, _at(12 + LATE, "17:00"), STOPPED_LATE, True)
+    s = Server.start()
+    try:
+        s.drop("plan.xml", plan_xml({1: PLAN[1], 13: may}, frozenset({13})))
+        map_slot(s, "list")
+        both = _named(_notice(s.page("timeline").text))
+        assert [n.split(" — ")[0] for n in both] == ["Unique ID 1", "Unique ID 13"]
+        s.state.onepager_window = (dt.date(2025, 3, 1), dt.date(2025, 3, 31))
+        notice = _notice(s.page("timeline").text)
+        assert [n.split(" — ")[0] for n in _named(notice)] == ["Unique ID 1"]
+        assert "ZQXMAYSTOPQZX" not in notice and "1 bar is drawn" in html.unescape(notice)
+    finally:
+        s.close()
+
+
+def test_one_bar_is_one_bar() -> None:
+    """The sentence's number agrees with its noun."""
+    s = Server.start()
+    try:
+        s.drop("plan.xml", plan_xml({1: PLAN[1], 2: PLAN[2]}))
+        map_slot(s, "list")
+        notice = html.unescape(_notice(s.page("timeline").text))
+        assert (
+            "1 bar is drawn without shading: the file records that work on it stopped for a "
+            "working day or more before the Stop date. LODESTAR does not draw work stoppages yet."
+        ) in notice
+        assert "could not be read" not in notice
+    finally:
+        s.close()
+
+
+def test_the_documents_carried_fields_do_not_change_beside_the_done_part() -> None:
+    """Beside the done parts, the document of the plan is the document of the same plan with no
+    work blocks: no note, problem, row or item field is added for an unshaded bar (R-90 (2))."""
+    a, b = _derive(plan_xml()), _derive(plan_xml(QUIET))
+    assert [dataclasses.replace(it, done_part=None) for it in a.items] == [
+        dataclasses.replace(it, done_part=None) for it in b.items
+    ]
+    assert (a.notes, a.problems, a.rows, a.left_out) == (b.notes, b.problems, b.rows, b.left_out)

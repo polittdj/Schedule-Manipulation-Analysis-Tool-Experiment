@@ -1,0 +1,109 @@
+{
+ "id": "HOT-V2",
+ "run": "third (Opus 5.5 relaunch after the Fable agent died ~13:01Z and an Opus continuation returned 13:35Z)",
+ "status": "REOPEN (not PASS)",
+ "tree": "wt/HOT unchanged, git diff HEAD md5 ba5af7b8",
+ "findings": [
+  {
+   "id": "S1",
+   "cls": "PRODUCT",
+   "law": 1,
+   "also_on_main": true,
+   "reverified": true,
+   "title": "'Selection only' (Ctrl+P / menu) prints unmarked sheets; T None n2 ut1..2 ub1..2, main Default same; window.print does not offer the box"
+  },
+  {
+   "id": "T-ci2",
+   "cls": "TEETH",
+   "law": 1,
+   "reverified": true,
+   "title": "wiring guard survivors: step if:false, step if:hashFiles, step shell:'true {0}', check if:always() (all 4 re-run: 7 passed)"
+  },
+  {
+   "id": "T-ci3",
+   "cls": "TEETH",
+   "law": 1,
+   "new": true,
+   "title": "3 more survivors: workflow-level defaults.run.shell (outside jobs: R-128's step/job reading misses it), job-level defaults.run.shell, needs:[browser] on print-marking (a red browser skips it and check)"
+  },
+  {
+   "id": "T-pg1",
+   "cls": "TEETH",
+   "law": 1,
+   "reverified": true,
+   "title": "printguard reset deferred by setTimeout 0 survives the 3 scroll witnesses (3 passed)"
+  },
+  {
+   "id": "T-pg2",
+   "cls": "TEETH",
+   "law": 1,
+   "reverified": true,
+   "title": "printguard ignoring scrolls <=300 px survives (3 passed)"
+  },
+  {
+   "id": "N-ci1",
+   "cls": "NOTE",
+   "settled_by": "GitHub docs reusable skipped-job-status-checks-passing.md: 'A job that is skipped will report its status as Success. It will not prevent a pull request from merging, even if it is a required check.'",
+   "title": "a failed/cancelled need leaves check SKIPPED (runs 48614283054, 48358136857 re-read) = not blocking; remedy = check if:always() + needs-result step, which R-128's 'no if: on check' forbids -> LEAD RULING"
+  },
+  {
+   "id": "X-ci",
+   "cls": "TEXT",
+   "title": "ci.yml comment: the job in needs makes the LAW 1 witness block a merge \u2014 false per N-ci1"
+  },
+  {
+   "id": "X-q7a",
+   "cls": "TEXT",
+   "title": "base.css sentence literally true of position; misleading by omission (body/html containing-block rules print the bars once); confirmed by my reader on 47/52 shapes (5 disagreements = my reader's no-ink blind spot)"
+  },
+  {
+   "id": "X-q7b",
+   "cls": "TEXT",
+   "title": "Q7's enumerated list incomplete (stands)"
+  },
+  {
+   "id": "N-pw",
+   "cls": "NOTE",
+   "title": "playwright unpinned (>=1.45,<2): CI browser job ran playwright 1.65.3 / Chromium 159 (v1255); faithfulness measured on 158 (v1243) only"
+  },
+  {
+   "id": "N-z1b",
+   "cls": "NOTE",
+   "title": "Z1 class on a 2nd page: /sra 'SCHEDULE DATES' header cut to 'DA' at the right edge in the 100% (= T@90) print, whole in main@90; the comment's general sentence covers it"
+  },
+  {
+   "id": "N-halfbox",
+   "cls": "NOTE",
+   "title": "at None the @page margin-box line prints half off the top edge (y -3.2..10.4) above the whole bar, every sheet (main too)"
+  },
+  {
+   "id": "N-xscroll",
+   "cls": "NOTE",
+   "title": "/driving-path prints the gantt's fixed sticky x-scroll proxy as a scrollbar graphic under the bottom bar (not over it; main too)"
+  },
+  {
+   "id": "vHscreen",
+   "cls": "TEETH",
+   "law": null,
+   "title": "rule H leaked to screen (HUD hidden) survives the 18 screen tests; vZscreen and vFscreen are caught"
+  }
+ ],
+ "held": {
+  "dialog_runs_mine": "V 22, VM 9, Z 15",
+  "reader": "rd3/rdg3 mine, red on main first",
+  "cancel_ctrlP": "closed: after sy 1380",
+  "merge": "169b1b05 clean; deck None/Default and studio Default PIXELS SAME",
+  "witnesses_on_main": "cui 53 failed 30 passed (every new test red); guard 3 failed 119 passed 1 error (twins only; W8/W11 green on main by design)",
+  "gate": "cui 83 passed, guard 122 passed, wiring 7, audit tst 3p 9xf, ruff/format/mypy/bandit/node OK"
+ },
+ "unverified": [
+  "N-ci1 by a live run (docs only)",
+  "wiring mutants on a runner",
+  "Chromium other than 1243",
+  "physical printer",
+  "desktop browsers/fonts",
+  "operator's file not printed",
+  "LODESTAR studio's own Print button (driver blocked)"
+ ],
+ "lead_ruling_needed": "N-ci1: GitHub treats a skipped check as passing; the remedy needs if: always() on check, which R-128 forbids"
+}

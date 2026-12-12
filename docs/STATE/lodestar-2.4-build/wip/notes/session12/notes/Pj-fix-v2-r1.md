@@ -1,0 +1,12 @@
+# Pj-fix-v2-r1 notes  start Tue Dec  8 11:52:26 UTC 2026
+- 11:52Z wt/Pj HEAD 7c0fed12 = H5 (printed); import under wt/Pj/src (printed). sha256 at start: scratch/Pj-fix-v2-r1/sha_start.txt (deck test 35176609).
+- READ: _COMMON-R4, RULINGS A178/A177/A176, brief, addendum, ATK/ATK2/CRITIC/CRITIC2/Ps returns, Pj-v2 RETURN+notes, fix-v1-r3 RETURN, v1-r3 RETURN.
+- Defects: D1 Timeline clamp seeds (even past K), D2 ← zoomed on slide 2 both pages, D3 docstring :29-34.
+- 11:55Z EDITED deck test: timeline seeds 2,4; NEW test_a_kept_index_past_the_deck_lands_on_its_last_slide[timeline|compare]; keys test zoomed slide 2 ←/→; docstring D3. orig copy scratch/orig/. NEXT: run on build, mutants.
+- 11:58Z mutants A,B: orig file '5 passed' each (survive); new file A red [survives_one_form_post, kept_index[timeline]], B red keys[timeline|compare]. out: scratch/mut_AB.out
+- 12:15Z twins (scratch/mut_twins.out; -k keys|kept_index|survives|own_forms; orig file vs new file): C compare modulo orig red own_forms[compare] / new +kept_index[compare]; D timeline wrap-to-first orig red survives / new +kept_index[timeline]; E compare wrap orig red / new +kept_index[compare]; F timeline off-by-one orig red / new red x2; G compare "nonzero->last" orig 5 PASSED (survives!) / new red kept_index[compare] 'Slide 3 of 3' == 'Slide 2 of 3'; H ArrowLeft-only rule orig red / new red. A/B why: A :349 'Slide 1 of 2'=='Slide 2 of 2' x2; B :1086 ← taken on zoomed slide 2 x2.
+- 12:12Z build: deck file whole '57 passed in 128.67s'. h5 run started (whole file -rp) -> scratch/h5_rp.out
+- 12:30Z D3 probe scratch/d3_claim.py over h5 run (scratch/h5_rp.out: "53 failed, 4 passed in 443.75s"; PASSED = pdf_reader, census x2, blob): OLD docstring -> "CLAIM FALSE" exit 1; NEW -> "CLAIM TRUE" exit 0. My new test kept_index[x2] red on H5 (in the 53).
+- reader claim checked: _pdf_stream swapped for the old pattern reader (fix_test.diff :104-108) in mut copy -> test_the_pdf_reader... "1 failed"; restored -> "1 passed".
+- NEXT: gate + browser_resolver guard; RETURN.
+- 12:23Z (real clock; earlier '12:15Z'/'12:30Z' stamps were guesses) gate clean, browser_resolver 5 passed, audit tst 12 xfailed, keys/kept/survives x3 '5 passed'. DONE: RETURN notes/Pj-fix-v2-r1-RETURN.md. Status FIXED.

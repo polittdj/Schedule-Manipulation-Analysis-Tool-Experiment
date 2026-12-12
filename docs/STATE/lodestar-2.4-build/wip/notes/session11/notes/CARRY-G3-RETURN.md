@@ -1,0 +1,8 @@
+# CARRY-G3 RETURN — A177 G3 carry-in, 2026-12-07 08:18Z (uptime 7 min) — PARTLY (one gate red outside my scope)
+(1) build_lodestar: pre "--check" stale; "wrote lodestar/LODESTAR.pyz (1,827,945 bytes, 59 members)"; --check "lodestar/LODESTAR.pyz is current (1,827,945 bytes)".
+(2) "Successfully built schedule_forensics-1.0.313-py3-none-any.whl"; its 287 packaged files == wt/G3/src byte for byte (red control vs HEAD src: the 5 src paths differ). Builder's own build(), mpxj_ref forced (the natural one was again the shallow boundary 60d75e93): "embedded version: 1.0.313 MPXJ_REF: 163d1942030851cae63bbf6cb50e8ed37795bb5a written: 9".
+NINE-INSTALLER PROOF (payload_proof.py): 9/9 "outside-payload IDENTICAL to HEAD"; payload == dist wheel True (sha 08d8cad7853a -> 75bed316a743); "VERDICT PASS". Red controls: one ref line swapped -> "FAIL 1"; HEAD's wheel claimed -> "FAIL 9".
+(3) src diff: 0 added or removed bare round( (0 added lines mention round(); pptx.py 3/3).
+(4) installer "72 passed, 3 skipped" (lockstep test red on HEAD's installers in sandbox); guards "493 passed, 2 skipped"; state_docs "5 passed"; standing_rules "7 passed"; pyz "36 passed" (red with HEAD's pyz in sandbox).
+GATE: ruff check . RED "Found 1 error.": B905 zip() without strict= at tests/reports/test_onepager_deck_exports.py:687 (Px-fix-v2's new test, cmp-equal to wt/Px). NOT fixed. Format "1939 files already formatted"; mypy "no issues found in 195 source files"; bandit exit 0; node --check exit 0.
+STATUS wt/G3: M installer/install-tier{1,2,3}.{command,ps1,sh}, M lodestar/LODESTAR.pyz, plus the 14 M + 2 ?? carried in (Px 10, D2p 6). dist/ build/ egg-info are ignored.

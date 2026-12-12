@@ -1,0 +1,30 @@
+
+---
+## GROUP 3 AS THE LEAD CARRIED IT IN (your worktree's head holds groups 1, 2 AND 3 — read this before your QC-3)
+
+Where this block and the brief above disagree about what the tree holds, THE TREE WINS — find every anchor by name, and say in your
+return what moved.
+
+- **P2 (`web/lodestar_studio.py`, `static/lodestar_studio.css`)**: `_take_fields` — "Use the PRIOR schedule's fields" / "Use the CURRENT
+  schedule's fields" (`data-ls-option="take-fields"`, form `lsTakeForm<Sfx>`, button `lsTake<Sfx>`), offered on a Compare card whose
+  schedule waits beside a HELD schedule whose fields are chosen and which this file carries; beside it this file's own labels and, where
+  it lacks some, "This file carries K of its M extra fields: the rest are left out." `_extras_unpaired` — PRIOR: "CURRENT does not show
+  N of these fields: the tables show a PRIOR field only where CURRENT shows it too."; CURRENT: "PRIOR does not show N of these fields:
+  the tables leave it/them blank for PRIOR." `_target_picker` — `<select name=target id=lsTargetPick>` in form `lsTargetPickForm`, button
+  "Use this task" (`lsTargetUse`, `data-ls-option=target-set`), options = the CURRENT document's `items` only, at most `PICK_CAP` = 300,
+  then "Any other task: type its Unique ID above."; and "The target, Unique ID N, is not one of these tasks." where the target in force
+  is no option (the lead's ruling on P2V-4: the line, by Unique ID alone; no empty option). The typed box's pattern is
+  `\s*[0-9]{1,18}\s*`. `_day_hours` returns its article ("an 8-hour", "a 7.5-hour"). `SCHEDULE_HELP` names Text1 to Text30, Flag1 to
+  Flag20, "up to 6 more fields", "at most 64 MB" and driving slack. The Compare drawer's caption opens "Compared tasks —" for a pair of
+  schedules and wraps (`.ls-data{container-type:inline-size}`, caption `max-width:100cqw`). A not-held pair with no target says "To
+  choose a target, drop … again." NEW test files: `tests/lodestar/test_lodestar_schedule_card.py`, `…_card_browser.py`.
+- **KNOWN BEFORE YOU START — confirm each in passing, do not spend your budget re-finding it:**
+  * (P2V-5) the driving-slack target box sits far down a rail that scrolls (measured 1,921 px at 1440 x 900 and at 1152 x 720): judge
+    it under your item 8 (the keyboard reaches it; is it reachable without a mouse wheel? what does Tab order say?) and report.
+  * (P2V-6) a CROWDED schedule slide's density sentence (`reports/onepager.py::size_notes`) says "in 115 rows across 1 swimlanes" — a
+    "rows" word said of a schedule, and a plural for one swimlane; no census session holds a crowded schedule. Put a crowded schedule
+    state in YOUR registry; your proof of it is a FINDING (red on the tree as built): hand over the reproducer, keep it out of the files.
+  * the page's line says "Driving slack needs a .mpp in both slots" and the action's refusal "needs a schedule in both slots" — an MS
+    Project XML pair DOES take a target (the stage-B tests set one): the two wordings disagree. Report it under your item 3; do not
+    rule on it.
+  * the footer reads "LODESTAR 2.4.0" (the version moves at close-out).

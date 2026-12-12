@@ -51,6 +51,13 @@ TABS: tuple[tuple[str, str, str, str], ...] = (
     ("/onepager-compare", "compare", "Compare", "git-compare-arrows"),
 )
 #: Head assets: the view switch FIRST (pre-paint, synchronous), then the two style sheets.
+#: R-L1 (5): what a page shows can leave by the BROWSER's own translation, which sends it to a
+#: service of its own. Every page LODESTAR serves opts out where the web has an opt-out:
+#: ``translate="no"`` on ``<html>`` (the standard) and this meta in ``<head>`` (Google's, which
+#: Chrome and Edge read). Whether Edge honours either on a loopback page is UNVERIFIED (no Edge
+#: where this was built).
+NO_TRANSLATE = '<meta name="google" content="notranslate">'
+
 _HEAD = (
     '<link rel=icon href="/static/lodestar.ico">'
     '<script src="/static/lodestar_view.js"></script>'
@@ -185,7 +192,7 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
             variant="secondary",
             left="shield",
             kind="submit",
-            attrs=' id=lsMarking title="Switch the page and PowerPoint marking"',
+            attrs=' id=lsMarking title="Switch the marking of the page, PowerPoint, PDF and Excel"',
         )
         + "</form>"
         + _btn("Tour", variant="ghost", left="map", attrs=" data-ls-tour data-ls-jsonly")
@@ -230,6 +237,7 @@ def overlays() -> str:
         "<div class=ls-palette-box><div class=ls-palette-q><div class=aismat-inputwrap>"
         f"<span class=aismat-inputwrap__icon>{icon('search', 16)}</span>"
         '<input type=text id=lsPaletteQ class="aismat-input aismat-input--haspre" autocomplete=off '
+        "spellcheck=false writingsuggestions=false "
         'aria-label="Type a command" aria-controls=lsPaletteList '
         'placeholder="Type a command — load, export, data date, link, theme, tour…"></div></div>'
         '<ul class=ls-palette-list id=lsPaletteList role=listbox aria-label="Commands"></ul>'
@@ -276,7 +284,8 @@ def frame(
     page's JSON blocks; ``scripts`` the static scripts loaded at the end of the body."""
     tail = "".join(f'<script src="/static/{s}"></script>' for s in scripts)
     return (
-        '<!doctype html><html lang="en" class=no-js data-theme=dark><head><meta charset=utf-8>'
+        '<!doctype html><html lang="en" translate="no" class=no-js data-theme=dark><head>'
+        f"<meta charset=utf-8>{NO_TRANSLATE}"
         '<meta name=viewport content="width=device-width,initial-scale=1">'
         f"<title>{_e(title)} — {NAME}</title>{_HEAD}</head>"
         f'<body class="ls-app lodestar"{f" data-page={page}" if page else ""}>{sprite()}'
@@ -321,26 +330,41 @@ _STOPPED_STYLE = (
 )
 
 
-def stopped_page(unclassified: bool = False) -> str:
+def stopped_page(unclassified: bool = False, left_behind: tuple[str, ...] = ()) -> str:
     """What the browser shows after Quit — the server has stopped, so this is the last page, and
     it needs nothing from the server: no stylesheet, no script, and an EMPTY ``data:`` icon (so a
     browser does not ask the stopped server for ``/favicon.ico``). It keeps the compliance chrome
     of every LODESTAR page (DESIGN-SYSTEM §6 / §7c): the marking bars top and bottom with the
     frame's own words (:func:`marking` — CUI unless the session was marked Unclassified), and the
-    credit at the top and in the footer."""
+    credit at the top and in the footer.
+
+    ``left_behind`` is one sentence per private folder of a native ``.mpp`` that LODESTAR could
+    not remove: the server stops every conversion BEFORE it sends this page and hands in the
+    bridge's own sentences (``mpp_bridge.left_behind``: the folder, and what to do with it). The
+    page says everything it held was in memory and is gone ONLY when there is none; otherwise it
+    names each one as plain text — escaped, so a folder's path makes no element and asks the
+    stopped server for nothing (G33, G47)."""
     cls, text = marking(unclassified)
     ground, ink = _MARKING_COLOURS[cls]
     bar = f".cui-banner.{cls}{{background:{ground};color:{ink}}}"
-    return f"""<!doctype html><html lang="en"><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>{NAME} stopped</title>
+    restart = (
+        "You can close this tab; start it again the way\nyou started it (LODESTAR.bat, "
+        "LODESTAR.command, or sh&nbsp;lodestar.sh)."
+    )
+    if left_behind:
+        named = "".join(f"\n<p>{_e(sentence)}</p>" for sentence in left_behind)
+        held = f"<p>Not everything it held is gone.</p>{named}\n<p>{restart}</p>"
+    else:
+        held = f"<p>Everything it held was in memory and is gone. {restart}</p>"
+    return f"""<!doctype html><html lang="en" translate="no"><head><meta charset=utf-8>
+{NO_TRANSLATE}<meta name=viewport content="width=device-width,initial-scale=1"><title>{NAME} stopped</title>
 <link rel=icon href="data:,"><style>{_STOPPED_STYLE}{bar}</style></head><body>
 <div class="cui-banner {cls} top" data-no-i18n>{_e(text)}</div>
 <p class=ls-credit style="padding:6px 16px">{credit_html()}</p>
 <main><div class=ls-stop>
 <div class=ls-stop-brand><span aria-hidden=true>&#10022;</span><b>{NAME}</b></div>
 <h1>{NAME} has stopped.</h1>
-<p>Everything it held was in memory and is gone. You can close this tab; start it again the way
-you started it (LODESTAR.bat, LODESTAR.command, or sh&nbsp;lodestar.sh).</p>
+{held}
 <p class=ls-credit><b>{NAME} {VERSION}</b> — {TAGLINE}. {credit_html()}.</p>
 </div></main>
 <div class="cui-banner {cls} bottom" data-no-i18n>{_e(text)}</div>

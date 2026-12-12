@@ -1,0 +1,22 @@
+#!/bin/bash
+# Lead A181: build a LABELLED test archive from a scratch COPY of a tree (never in the tree itself).
+# usage: mk_test_build.sh <tree> <label> <outdir>     e.g. mk_test_build.sh $B/wt/SPL "2.5.0 TEST 2026-12-10 abc1234" $B/testbuild
+set -u
+T="$1"; LABEL="$2"; OUT="$3"; C="$OUT/copy"
+rm -rf "$OUT"; mkdir -p "$OUT" || exit 1
+(cd "$T" && git ls-files -z src tools/lodestar lodestar pyproject.toml | tar --null -T - -cf - ) | (mkdir -p "$C" && tar -xf - -C "$C") || exit 1
+# overlay uncommitted work of the tree (the unit may not be committed yet)
+(cd "$T" && git ls-files -z -m -o --exclude-standard src tools/lodestar lodestar | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$C" 2>/dev/null
+F="$C/src/schedule_forensics/web/lodestar_shell.py"
+grep -n '^VERSION = ' "$F" || { echo "NO VERSION LINE"; exit 1; }
+python3 - "$F" "$LABEL" <<'PY'
+import re,sys
+p,label=sys.argv[1],sys.argv[2]; s=open(p,encoding="utf-8").read()
+n=len(re.findall(r'^VERSION = "[^"]*"$', s, flags=re.M)); assert n==1, n
+open(p,"w",encoding="utf-8").write(re.sub(r'^VERSION = "[^"]*"$', 'VERSION = "%s"' % label, s, flags=re.M))
+PY
+grep -n '^VERSION = ' "$F"
+(cd "$C" && PYTHONPATH="$C/src" python tools/lodestar/build_lodestar.py 2>&1 | tail -3) || exit 1
+cp "$C/lodestar/LODESTAR.pyz" "$OUT/LODESTAR.pyz" && ls -l "$OUT/LODESTAR.pyz" | awk '{print $5, "bytes"}' && sha256sum "$OUT/LODESTAR.pyz" | cut -c1-64
+python3 -c "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);print(len(z.namelist()),'members')" "$OUT/LODESTAR.pyz"
+echo "BUILD DONE $(date -u +%H:%MZ)"

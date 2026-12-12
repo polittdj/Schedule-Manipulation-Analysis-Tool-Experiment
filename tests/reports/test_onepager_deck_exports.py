@@ -1,0 +1,1240 @@
+"""THE EXPORTS' PAGES (LODESTAR 2.5, stage Px — PLAN-R 1.2, LEAD-RULINGS-A177 R-21 / R-25).
+
+No export leaves anything off for space: the six export actions (both programs' OLD names) lay
+out through the deck (``onepager_deck`` / ``onepager_compare_deck``) and write K slides, K PDF
+pages and one workbook. A deck that fits one slide is HEAD's export byte for byte (F3) — except
+the five lists drawn at 4.6 pt before (``AT_THE_FLOOR``), now drawn at 5.0 on one page.
+
+Every expected value here is typed or computed by hand beside its arithmetic; K is READ from the
+deck seam (Pa's) and printed; the package, the PDF's page tree, the workbook and the restores
+are read back by this file's own readers (zip + XML, the PDF's objects), never by the writer.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import gzip
+import hashlib
+import io
+import json
+import posixpath
+import re
+import shutil
+import subprocess
+import xml.etree.ElementTree as ET
+import zipfile
+import zlib
+from collections import Counter
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import deck_population as dp
+import pytest
+import test_record_2_2 as r22
+from test_onepager_schedule_tables import _doc, _mspdi, _pair
+
+import schedule_forensics
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.reports import onepager as eng
+from schedule_forensics.reports import onepager_compare as ceng
+from schedule_forensics.reports import schedule_read as sr
+from schedule_forensics.reports.onepager import PROGRESS_LEGEND, layout_notes, onepager_tableset
+from schedule_forensics.reports.onepager_compare import compare_tableset
+from schedule_forensics.reports.pdf import render_onepager_compare_pdf, render_onepager_pdf
+from schedule_forensics.reports.pptx import (
+    ITEM_DESCR,
+    SETTINGS_DESCR,
+    render_onepager_compare_pptx,
+    render_onepager_pptx,
+)
+from schedule_forensics.reports.tableset import Table, TableSet
+from schedule_forensics.reports.xlsx import render_xlsx
+from schedule_forensics.web import lodestar_schedule as ls
+from schedule_forensics.web import onepager as page_timeline
+from schedule_forensics.web import onepager_actions as act
+from schedule_forensics.web import onepager_compare as page_compare
+from schedule_forensics.web.state import SessionState
+
+CAP = 20 * 1024 * 1024
+NAME = "LODESTAR X"
+MARKING = "CUI"
+TODAY = dt.date(2027, 5, 1)
+HEAD6 = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
+_P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+_R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+_SLIDE = re.compile(r"ppt/slides/slide(\d+)\.xml")
+FIXTURES = Path(schedule_forensics.__file__).resolve().parents[2] / "tests" / "fixtures"
+
+
+# ── the inputs ──────────────────────────────────────────────────────────────────────────────
+
+
+def _rows(n: int = 130, lane: str = "Flight") -> tuple[tuple[object, ...], ...]:
+    """``n`` activities in ONE swimlane that all overlap — re-typed from
+    ``test_onepager_surface_uid._capacity_rows``: 130 are more rows than one slide holds."""
+    start = dt.date(2027, 1, 4)
+    out: list[tuple[object, ...]] = []
+    for i in range(n):
+        first = start + dt.timedelta(days=i % 3)
+        last = first + dt.timedelta(days=60)
+        out.append(
+            (lane, str(1000 + i), f"Row {i:03d}", f"{first:%m/%d/%Y}", f"{last:%m/%d/%Y}", "")
+        )
+    return tuple(out)
+
+
+def _book(rows: tuple[tuple[object, ...], ...]) -> bytes:
+    return render_xlsx(TableSet("list", (Table("Sheet1", HEAD6, rows),)))
+
+
+def _cap(lane: str = "Flight", links: tuple[tuple[int, int], ...] = ()) -> LodestarState:
+    """The 130-row one-swimlane list as LODESTAR holds it, with FS links by list index."""
+    st = LodestarState()
+    act.load_list(st, "long.xlsx", _book(_rows(lane=lane)), max_bytes=CAP)
+    st.onepager_title = "Long list"
+    st.onepager_today = TODAY
+    key_of = {row: key for key, _label, row in act.linkable_items(st)}
+    for a, b in links:
+        act.edit_links(st, "onepager", "add", key_of[a + 2], key_of[b + 2], "FS")
+        assert not st.onepager_links_is_error, (a, b)
+    return st
+
+
+def _cap_pair() -> LodestarState:
+    st = LodestarState()
+    data = _book(_rows())
+    act.load_compare(st, "prior", "prior.xlsx", data, max_bytes=CAP)
+    act.load_compare(st, "current", "current.xlsx", data, max_bytes=CAP)
+    st.onepager_compare_title = "Long list, compared"
+    return st
+
+
+def _case(ident: str) -> dp.DeckCase:
+    return next(dc for dc in (*dp.schedule_family(), *dp.deck_cases()) if dc.ident == ident)
+
+
+def _deck(st: Any, page: str, today: dt.date) -> eng.Deck:
+    seam = page_compare.onepager_compare_deck if page == "compare" else page_timeline.onepager_deck
+    deck = seam(st, today, today)
+    assert deck is not None
+    return deck
+
+
+def _old(st: Any, page: str, today: dt.date) -> Any:
+    seam = (
+        page_compare.onepager_compare_layout if page == "compare" else page_timeline.onepager_layout
+    )
+    lay = seam(st, today, today)
+    assert lay is not None
+    return lay
+
+
+_ACTIONS: dict[tuple[str, str], Callable[..., Any]] = {
+    ("timeline", "pptx"): act.onepager_pptx,
+    ("timeline", "pdf"): act.onepager_pdf,
+    ("compare", "pptx"): act.compare_pptx,
+    ("compare", "pdf"): act.compare_pdf,
+}
+
+
+def _export(st: Any, page: str, kind: str, today: dt.date = TODAY) -> bytes:
+    """``page``'s export of ``kind`` — the bytes the download hands back."""
+    if kind == "xlsx":
+        make = act.compare_workbook if page == "compare" else act.onepager_workbook
+        tables = make(st, today, today, NAME)
+        assert not isinstance(tables, str), tables
+        return render_xlsx(tables)
+    got = _ACTIONS[(page, kind)](st, today, MARKING, NAME, today)
+    assert not isinstance(got, str), got
+    return bytes(got.content)
+
+
+# ── this file's readers ─────────────────────────────────────────────────────────────────────
+
+
+def _parts(data: bytes) -> dict[str, bytes]:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return {n: z.read(n) for n in z.namelist()}
+
+
+def _slides(data: bytes) -> list[ET.Element]:
+    """The deck's slide parts in slide-NUMBER order (2 before 10)."""
+    parts = _parts(data)
+    named = sorted((int(m.group(1)), n) for n in parts if (m := _SLIDE.fullmatch(n)) is not None)
+    return [ET.fromstring(parts[n]) for _k, n in named]
+
+
+def _shapes(slide: ET.Element) -> list[tuple[str, str, str]]:
+    """Every shape's ``(name, descr, text)``."""
+    out = []
+    for nv in slide.iter(_P + "cNvPr"):
+        out.append((nv.get("name") or "", nv.get("descr") or "", ""))
+    texts = {}
+    for sp in slide.iter(_P + "sp"):
+        nv = sp.find(f"{_P}nvSpPr/{_P}cNvPr")
+        if nv is not None:
+            texts[nv.get("name") or ""] = "".join(
+                t.text or "" for t in sp.iter() if t.tag.endswith("}t")
+            )
+    return [(n, d, texts.get(n, "")) for n, d, _t in out]
+
+
+def _records(slide: ET.Element, prefix: str) -> list[dict[str, Any]]:
+    return [json.loads(d[len(prefix) :]) for _n, d, _t in _shapes(slide) if d.startswith(prefix)]
+
+
+def _pdf_objects(data: bytes) -> dict[int, bytes]:
+    return {
+        int(m.group(1)): m.group(2)
+        for m in re.finditer(rb"(?m)^(\d+) 0 obj\n(.*?)\nendobj\n", data, re.S)
+    }
+
+
+def _pdf_pages(data: bytes) -> list[list[tuple[str, str]]]:
+    """Each page of the PDF's page tree, in /Kids order, as its ``(% name, text)`` blocks."""
+    objs = _pdf_objects(data)
+    tree = re.search(rb"/Type /Pages /Kids \[([^\]]*)\] /Count (\d+)", objs[2])
+    assert tree is not None
+    kids = [int(k) for k in re.findall(rb"(\d+) 0 R", tree.group(1))]
+    assert len(kids) == int(tree.group(2)), "the /Count is not the number of /Kids"
+    pages = []
+    for kid in kids:
+        content = re.search(rb"/Contents (\d+) 0 R", objs[kid])
+        assert content is not None
+        body = objs[int(content.group(1))]
+        start = body.index(b"stream\n") + len(b"stream\n")
+        length = int(re.search(rb"/Length (\d+)", body).group(1))  # type: ignore[union-attr]
+        text = zlib.decompress(body[start : start + length]).decode("latin-1")
+        blocks: list[tuple[str, str]] = []
+        for line in text.split("\n"):
+            if line.startswith("% "):
+                blocks.append((line[2:].encode("latin-1").decode("utf-8"), ""))
+            elif blocks:
+                shown = "".join(
+                    _unlit(m.group(1))
+                    for m in re.finditer(r"\(((?:\\.|[^\\)])*)\) ?Tj", line)
+                    if " 1 Tr " not in line
+                )
+                blocks[-1] = (blocks[-1][0], blocks[-1][1] + shown)
+        pages.append(blocks)
+    return pages
+
+
+def _unlit(raw: str) -> str:
+    out = bytearray()
+    i = 0
+    while i < len(raw):
+        if raw[i] == "\\":
+            if raw[i + 1].isdigit():
+                out.append(int(raw[i + 1 : i + 4], 8))
+                i += 4
+                continue
+            out.append(ord(raw[i + 1]))
+            i += 2
+            continue
+        out.append(ord(raw[i]))
+        i += 1
+    return out.decode("cp1252", "replace")
+
+
+def _strip_record(data: bytes) -> bytes:
+    """The deck as an app that drops the custom XML part re-saves it (every shape kept)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as z, zipfile.ZipFile(buf, "w") as out:
+        for name in z.namelist():
+            blob = z.read(name)
+            if name.startswith("customXml/"):
+                continue
+            if name == "[Content_Types].xml":
+                blob = re.sub(rb'<Override PartName="/customXml/[^>]*/>', b"", blob)
+            if name.endswith(".rels"):
+                blob = re.sub(rb"<Relationship [^>]*customXml[^>]*/>", b"", blob)
+            out.writestr(name, blob)
+    return buf.getvalue()
+
+
+def _restore(data: bytes, page: str, name: str = "deck.pptx") -> tuple[LodestarState, Any]:
+    back = LodestarState()
+    got = act.restore_export(
+        back, page, name, data, max_bytes=CAP, schedule_sentences=ls.schedule_sentences
+    )
+    assert not isinstance(got, str), got
+    return back, got
+
+
+# ── F3: a deck that fits one slide is HEAD's export, byte for byte ───────────────────────────
+
+
+def _f3_sessions() -> Iterator[tuple[str, str, Any, dt.date]]:
+    """``(ident, page, session, today)``: record_2_2's session (both slides); every 20th case of
+    the F2 population that is ONE page (minus the five AT_THE_FLOOR lists — drawn at 4.6 pt
+    before, at 5.0 now: R-25 (2)); two schedules (``…-0-extras``, ``…-6-extras`` at 5.0 pt);
+    and P-PLAN F3's real-file pair on the committed Large Test File (R-25 (2))."""
+    st = r22._export_session()
+    yield "record_2_2-timeline", "timeline", st, r22.TODAY
+    yield "record_2_2-compare", "compare", st, r22.TODAY
+    population = [dc for dc in dp.deck_cases() if dc.family == "population"][::20]
+    for dc in population:
+        if dc.ident.startswith(dp.AT_THE_FLOOR_PREFIXES):
+            continue
+        yield dc.ident, dc.kind, dp.session(dc), dp.today(dc)
+    for ident in ("schedule-30-tasks-3-lanes-0-extras", "schedule-30-tasks-3-lanes-6-extras"):
+        dc = _case(ident)
+        yield ident, dc.kind, dp.session(dc), dp.today(dc)
+    rel = "golden/fuse_ltf/Large_Test_File.mspdi.xml.gz"
+    sched = sr.read_mspdi(gzip.decompress((FIXTURES / rel).read_bytes()), rel)
+    keys: dict[str, str] = {}
+    for f in sched.fields:
+        keys.setdefault(f.alias or "", f.key)
+    for flag in ("Plng Pkg", "Honeycutt"):
+        alias = next(a for a in keys if flag in a)
+        mapping = sr.FieldMapping(lane=keys["Event"], include=keys[alias], extras=())
+        doc = ls.adopt(ls.document(sched, mapping, source="L1", digest="d"), None)
+        real = SessionState()
+        real.onepager = doc
+        yield f"large-test-file-{flag}", "timeline", real, dt.date(2025, 6, 1)
+
+
+def _old_export(st: Any, page: str, kind: str, today: dt.date) -> bytes:
+    """HEAD's export, made by HEAD's path: the OLD one-slide layout, the OLD renderers, the
+    same source line, record and facts — and for the workbook, HEAD's Notes (the layout notes;
+    a slide that leaves nothing off adds no left-off sentence) and the layout's own links."""
+    lay = _old(st, page, today)
+    assert not lay.left_off and lay.legend_note == "", "not a slide that fits"
+    compare = page == "compare"
+    if kind == "xlsx":
+        if compare:
+            doc, omitted = page_compare.onepager_compare_view(st)
+            ts = compare_tableset(
+                doc, st.onepager_compare_window, omitted, full=page_compare.change_log_doc(st)
+            )
+            links = st.onepager_compare_links
+        else:
+            doc, omitted = page_timeline.onepager_view(st)
+            ts = onepager_tableset(
+                doc, st.onepager_window, omitted, extra_notes=tuple(layout_notes(doc))
+            )
+            links = st.onepager_links
+        ts = act._with_links(ts, links, lay.links, lay.link_notes)
+        window = st.onepager_compare_window if compare else st.onepager_window
+        got = act._with_record(st, page, ts, window, NAME)
+        assert not isinstance(got, str), got
+        return render_xlsx(got)
+    payload, settings = act._record(st, page, NAME)  # type: ignore[misc]
+    if compare:
+        doc, _o = page_compare.onepager_compare_view(st)
+        source = (
+            f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
+            f"moves in calendar days · generated {today.isoformat()} by {NAME}"
+        )
+    else:
+        doc, _o = page_timeline.onepager_view(st)
+        source = (
+            f"Source: {doc.source} · {len(doc.items)} items · generated {today.isoformat()} "
+            f"by {NAME}"
+        )
+    common: dict[str, Any] = {"marking": MARKING, "source": source, "product": NAME}
+    if kind == "pdf":
+        paint_pdf = render_onepager_compare_pdf if compare else render_onepager_pdf
+        return paint_pdf(lay, **common, payload=payload)
+    if compare:
+        facts = act._compare_facts(st, list(lay.items))
+        return render_onepager_compare_pptx(
+            lay, **common, payload=payload, settings=settings, facts=facts
+        )
+    facts_t = act._facts(st.onepager) or None
+    return render_onepager_pptx(lay, **common, payload=payload, settings=settings, facts=facts_t)
+
+
+#: sha256 over ``ident NUL sha256(export)`` of every K = 1 case of :func:`_f3_sessions`, in order,
+#: as the program at 52435142 wrote them (its ``onepager_pptx`` … ``compare_workbook``: the
+#: one-slide export path) — printed by ``scratch/Px-builder/probes/q6_head_f3.py`` on a
+#: ``git archive 52435142`` copy. NUMBERS.
+F3_DIGESTS = {
+    "pptx": "d703f5a055fa7b3918e5e01158f731c415b7e94fabd26a72aec45df9567f83e9",
+    "pdf": "a529da54bafeb24bb0e4efab446e4fcbfa422b08bc360aacf4394d93724a825f",
+    "xlsx": "95d4c459d4b18b07275474b4a39d75ea5449a7fb8b3f0b88a6911856734f72f7",
+}
+#: LODESTAR 2.5.0, C' (lead rulings R-86, R-90 item 5: the F3 pin SPLIT, as R-88 L9 splits it) —
+#: the ONE F3 case that moves, and the one task in it that moves: the Honeycutt flag of the
+#: committed Large Test File draws task 3948, whose recorded work stops after 2024-11-01 (MPXJ_W:
+#: segments 2024-02-19 .. 11-01, 11-27, 12-31 .. 2025-01-03, 02-11 .. 02-25) before its drawn
+#: done point 2025-01-03 — by hand: Start 2024-02-19 08:00, Finish 2025-02-25 17:00 (372 days),
+#: Stop 2025-01-03 17:00, 7,665 of 8,937 hours: k = floor(372 * 7665 / 8937 + 1/2) = 319, so it
+#: WAS shaded 319/372 = 0.857527 and is not now. The case still enters the OLD digest, as the
+#: export of the same session with that one done part put back — which must be the old bytes —
+#: and its new bytes are pinned below (printed by C2A's probe ``f3_cases.py`` on the tree).
+F3_MOVED = {"large-test-file-Honeycutt": ("3948", 0.857527)}
+F3_MOVED_NOW = {
+    "pptx": "d47557e918c8390a20453f9e952341b366aeb065805a871849c1a1b23dc2a0b1",
+    "pdf": "e6efe57d2018f9e54fc03ce2ffcbbd4436ecbe31de2300afaf6254b0b850385c",
+    "xlsx": "3eb3629cf456cff5a6780568fab6ac91e1a32194d5555609b7b737feaf5ccb77",
+}
+
+
+def _part_put_back(st: Any, uid: str, part: float) -> Any:
+    """``st``'s Timeline session with item ``uid``'s done part set to ``part``: nothing else."""
+    from dataclasses import replace
+
+    doc = st.onepager
+    items = tuple(replace(it, done_part=part) if it.uid == uid else it for it in doc.items)
+    back = SessionState()
+    back.onepager = replace(doc, items=items)
+    return back
+
+
+@pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
+def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
+    """F3 (the 2.4 compatibility promise): wherever the deck is ONE page, every export is the
+    bytes HEAD wrote — the deck path changes nothing a fitting list exports. Every K printed.
+    The one case C' moves (:data:`F3_MOVED`) is the old bytes but for its one unshaded task."""
+    seen = []
+    moved: dict[str, str] = {}
+    digest = hashlib.sha256()
+    for ident, page, st, today in _f3_sessions():
+        k = len(_deck(st, page, today).pages)
+        seen.append((ident, k))
+        if k != 1:
+            continue
+        data = _export(st, page, kind, today)
+        assert data == _old_export(st, page, kind, today), ident
+        if st.onepager is not None and st.onepager.schedule is not None:
+            tasks = {str(t.uid): t for t in st.onepager.schedule.tasks}
+            unshaded = [it.uid for it in st.onepager.items if ls.unshaded_why(tasks[it.uid])]
+            assert unshaded == ([F3_MOVED[ident][0]] if ident in F3_MOVED else []), ident
+        if ident in F3_MOVED:
+            moved[ident] = hashlib.sha256(data).hexdigest()
+            data = _export(_part_put_back(st, *F3_MOVED[ident]), page, kind, today)
+            assert hashlib.sha256(data).hexdigest() != moved[ident], ident
+        digest.update(ident.encode() + b"\0" + hashlib.sha256(data).digest())
+    assert moved == {ident: F3_MOVED_NOW[kind] for ident in F3_MOVED}, moved
+    print("F3 K per case:", seen)
+    print("F3", kind, "digest", digest.hexdigest())
+    # ... and the SAME bytes HEAD's own writer wrote (independent of this tree's package writer,
+    # which the one-slide renderers above share): the digest over every K = 1 case's export, made
+    # by the program at 52435142 (G2's head, before stage Px) on these very sessions
+    assert digest.hexdigest() == F3_DIGESTS[kind], kind
+    ones = [i for i, k in seen if k == 1]
+    assert len(ones) >= 25 and {"record_2_2-timeline", "record_2_2-compare"} <= set(ones), seen
+    assert {"large-test-file-Plng Pkg", "large-test-file-Honeycutt"} <= set(ones), seen
+    assert "schedule-30-tasks-3-lanes-6-extras" in ones, seen
+
+
+# ── K slides: the package ───────────────────────────────────────────────────────────────────
+
+
+def _k_slide_inputs() -> Iterator[tuple[str, str, Any, dt.date]]:
+    """The K >= 2 decks the package tests read: the 130-row list as a Timeline AND as a Compare
+    pair of that list (every row unchanged: one current shape per row, no ghost), and a
+    schedule's Timeline."""
+    yield "capacity-130", "timeline", _cap(), TODAY
+    yield "capacity-130-compare", "compare", _cap_pair(), TODAY
+    dc = _case("schedule-120-tasks-3-lanes-6-extras")
+    yield dc.ident, dc.kind, dp.session(dc), dp.today(dc)
+
+
+def test_a_k_slide_deck_is_k_slide_parts_in_order() -> None:
+    """K = the deck's pages (Pa's seam, printed). The package holds ``slide1..K``, each with its
+    Override; ``sldId`` 256 … 256 + K - 1 in order, each relationship id naming ITS slide; the
+    app properties ``<Slides>K</Slides>``; no notes page without a cross-slide link."""
+    for ident, page, st, today in _k_slide_inputs():
+        deck = _deck(st, page, today)
+        k = len(deck.pages)
+        print(ident, "K", k, "items per page", [len(p.items) for p in deck.pages])
+        assert k >= 2, ident
+        parts = _parts(_export(st, page, "pptx", today))
+        numbers = sorted(int(m.group(1)) for n in parts if (m := _SLIDE.fullmatch(n)))
+        assert numbers == list(range(1, k + 1)), (ident, numbers)
+        types = parts["[Content_Types].xml"].decode()
+        for n in range(1, k + 1):
+            assert types.count(f'PartName="/ppt/slides/slide{n}.xml"') == 1, (ident, n)
+            assert f"ppt/slides/_rels/slide{n}.xml.rels" in parts, (ident, n)
+        pres = ET.fromstring(parts["ppt/presentation.xml"])
+        ids = [(int(s.get("id") or 0), s.get(_R + "id")) for s in pres.iter(_P + "sldId")]
+        assert [i for i, _rid in ids] == list(range(256, 256 + k)), (ident, ids)
+        rels = {
+            rel.get("Id"): rel.get("Target")
+            for rel in ET.fromstring(parts["ppt/_rels/presentation.xml.rels"])
+        }
+        assert [rels[rid] for _i, rid in ids] == [f"slides/slide{n}.xml" for n in range(1, k + 1)]
+        assert len(set(rels)) == len(rels)
+        assert f"<Slides>{k}</Slides>" in parts["docProps/app.xml"].decode(), ident
+        assert not any(n.startswith("ppt/notesSlides/") for n in parts), ident  # no link: no notes
+
+
+def test_every_content_type_override_names_a_part_of_the_package() -> None:
+    """Every ``<Override>`` of ``[Content_Types].xml`` names a part the package holds, once — on
+    the K-slide decks with no notes and on the two decks with a cross-slide link (Timeline and
+    Compare: notes pages {1, 3} of K = 3, :func:`_linked_pair`), where no notes page exists for
+    slide 2, so an Override for ``notesSlide2.xml`` would name a part that is not there."""
+    decks = [(ident, page, st, today) for ident, page, st, today in _k_slide_inputs()]
+    decks += [
+        ("capacity-130-links", "timeline", _cap(links=_LINKS), TODAY),
+        ("capacity-130-compare-links", "compare", _linked_pair()[0], TODAY),
+    ]
+    for ident, page, st, today in decks:
+        parts = _parts(_export(st, page, "pptx", today))
+        types = ET.fromstring(parts["[Content_Types].xml"])
+        named = [o.get("PartName") or "" for o in types if o.tag.endswith("}Override")]
+        print(ident, "overrides", len(named), "notes pages", [n for n in named if "notesS" in n])
+        assert len(named) == len(set(named)), ident
+        missing = [n for n in named if n.lstrip("/") not in parts]
+        assert not missing, (ident, missing)
+
+
+def _pdf_items(blocks: list[tuple[str, str]]) -> Counter[str]:
+    """The item shapes a PDF page draws (``Activity: <name>`` / ``Milestone: <name>``), by name."""
+    return Counter(
+        n.split(": ", 1)[1] for n, _t in blocks if n.startswith(("Activity: ", "Milestone: "))
+    )
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_the_pdf_pages_are_the_deck_s_pages_in_order(page: str) -> None:
+    """PDF page n (n = 1..K) is deck page n: its subtitle ends "slide n of K" and it draws exactly
+    page n's items (the 130-row list and its Compare pair, K printed). A PDF whose pages 2..K came
+    in another order would show "slide 3 of 3" second."""
+    st = _cap() if page == "timeline" else _cap_pair()
+    deck = _deck(st, page, TODAY)
+    k = len(deck.pages)
+    pdf = _pdf_pages(_export(st, page, "pdf"))
+    print(page, "K", k, "pdf pages", len(pdf), "items per page", [len(p.items) for p in deck.pages])
+    assert k >= 2 and len(pdf) == k  # no cross-slide link: no annex
+    for n, (blocks, lay) in enumerate(zip(pdf, deck.pages, strict=True), start=1):
+        subtitle = dict(blocks).get("Subtitle", "")
+        assert subtitle.endswith(f" · slide {n} of {k}"), (page, n, subtitle)
+        assert _pdf_items(blocks) == Counter(p.name for p in lay.items), (page, n)
+
+
+def test_every_item_is_described_once_over_the_deck() -> None:
+    """Each item drawn on page k is described by ONE ``LODESTAR item:`` record on slide k and on
+    no other; the settings record (``LODESTAR slide:``) is on slide 1 only — R-25 (3): the alt
+    text of slides 2..K is written though they carry no settings. On the Compare pair (every row
+    unchanged) each row is ONE current-side record with the current dates, and no prior-side
+    record exists."""
+    for ident, page, st, today in _k_slide_inputs():
+        deck = _deck(st, page, today)
+        slides = _slides(_export(st, page, "pptx", today))
+        assert len(slides) == len(deck.pages) >= 2, ident
+        for k, (slide, lay) in enumerate(zip(slides, deck.pages, strict=True)):
+            settings = _records(slide, SETTINGS_DESCR)
+            assert len(settings) == (1 if k == 0 else 0), (ident, k, len(settings))
+            records = _records(slide, ITEM_DESCR)
+            got = Counter((it["name"], it["start"], it["finish"]) for it in records)
+            if page == "compare":
+                assert {it["side"] for it in records} == {"current"}, (ident, k)
+                want = Counter(
+                    (p.name, str(p.current_start), str(p.current_finish)) for p in lay.items
+                )
+            else:
+                want = Counter((p.name, p.start, p.finish) for p in lay.items)
+            assert got == want, (ident, k, (got - want), (want - got))
+
+
+def test_a_continued_swimlane_is_written_bare() -> None:
+    """PT-02: the 130-row list's ONE swimlane is drawn "Flight" on slide 1 and "Flight
+    (continued)" after; with its record gone the deck restores ONE swimlane, "Flight". Twin: a
+    REAL swimlane named "Flight (continued)" keeps its name (never a strip of the suffix)."""
+    for lane in ("Flight", "Flight (continued)"):
+        st = _cap(lane)
+        deck = _deck(st, "timeline", TODAY)
+        drawn = {ln.name for p in deck.pages for ln in p.lanes}
+        assert drawn == {lane, lane + eng.CONTINUED}, (lane, drawn)
+        back, _got = _restore(_strip_record(_export(st, "timeline", "pptx")), "timeline")
+        assert back.onepager is not None
+        lanes = {it.lane for it in back.onepager.items}
+        print("restored swimlanes", sorted(lanes))
+        assert lanes == {lane}, (lane, lanes)
+        assert len(back.onepager.items) == 130
+
+
+@pytest.mark.parametrize("kind", ["pptx", "pdf"])
+def test_a_k_slide_deck_restores_the_same_deck(kind: str) -> None:
+    """The record travels ONCE, unchanged by pages: restored from a K-slide pptx or PDF, the
+    session lays out the SAME deck (``deck_json`` equal), K included."""
+    for page, st in (("timeline", _cap(links=((0, 128), (0, 1)))), ("compare", _cap_pair())):
+        live = _deck(st, page, TODAY)
+        back, got = _restore(_export(st, page, kind), page, f"deck.{kind}")
+        assert "Rebuilt from the deck's shapes" not in got.message, got.message  # the record's
+        again = _deck(back, page, TODAY)
+        print(kind, page, "K live", len(live.pages), "restored", len(again.pages))
+        assert len(live.pages) >= 2
+        same = ceng.compare_deck_json if page == "compare" else eng.deck_json
+        assert json.dumps(same(again)) == json.dumps(same(live)), (kind, page)
+
+
+def test_a_k_slide_deck_restores_from_its_alt_text() -> None:
+    """With its record gone, the K-slide deck's shapes rebuild every item (by Unique ID, name,
+    swimlane and dates) — none twice, none "(continued)". Whether the rebuilt session lays out
+    the same deck is MEASURED and printed (the alt text carries no title words: UNVERIFIED)."""
+    st = _cap(links=((0, 128),))
+    back, got = _restore(_strip_record(_export(st, "timeline", "pptx")), "timeline")
+    assert st.onepager is not None and back.onepager is not None
+
+    def facts(doc: Any) -> Counter[tuple[str, str, str, Any, Any]]:
+        return Counter((it.uid, it.name, it.lane, it.start, it.finish) for it in doc.items)
+
+    assert facts(back.onepager) == facts(st.onepager)
+    live, again = _deck(st, "timeline", TODAY), _deck(back, "timeline", TODAY)
+    print("alt-text restore: deck_json equal:", eng.deck_json(again) == eng.deck_json(live))
+    print("restore said:", got.message)
+
+
+def _typed_rows() -> Counter[tuple[str, str, str, dt.date, dt.date]]:
+    """:func:`_rows` by hand: ``(Unique ID, name, swimlane, start, finish)`` of row ``i`` is
+    ``(1000 + i, "Row iii", "Flight", 2027-01-04 + (i mod 3) days, that + 60 days)``."""
+    out: Counter[tuple[str, str, str, dt.date, dt.date]] = Counter()
+    for i in range(130):
+        first = dt.date(2027, 1, 4) + dt.timedelta(days=i % 3)
+        out[(str(1000 + i), f"Row {i:03d}", "Flight", first, first + dt.timedelta(days=60))] += 1
+    return out
+
+
+def test_a_k_slide_compare_deck_restores_from_its_alt_text() -> None:
+    """R-25 (3) on the COMPARE deck: every slide's shapes carry their alt text though only slide 1
+    carries the settings — so with its record gone the K-slide Compare deck rebuilds BOTH lists
+    whole: 130 rows each, by Unique ID, name, swimlane and dates exactly as :func:`_rows` typed
+    them (:func:`_typed_rows`). (A deck whose slides 2..K lost their alt text rebuilds only
+    slide 1's rows.)"""
+    st = _cap_pair()
+    deck = _deck(st, "compare", TODAY)
+    print("compare deck K", len(deck.pages), "rows per page", [len(p.items) for p in deck.pages])
+    assert len(deck.pages) >= 2
+    back, got = _restore(_strip_record(_export(st, "compare", "pptx")), "compare")
+    assert "Rebuilt from the deck's shapes" in got.message, got.message  # not the record
+    for doc in (back.onepager_prior, back.onepager_current):
+        assert doc is not None
+        rebuilt = Counter(
+            (it.uid, it.name, it.lane, _day(it.start), _day(it.finish)) for it in doc.items
+        )
+        assert rebuilt == _typed_rows(), sorted((_typed_rows() - rebuilt).elements())[:3]
+
+
+def _day(value: Any) -> dt.date:
+    """An item's date as a ``date`` (the document may hold a ``date`` or a ``datetime``)."""
+    return value.date() if isinstance(value, dt.datetime) else value
+
+
+# ── LAW 1: every slide and page carries the marking and the source ──────────────────────────
+
+
+def test_every_slide_and_page_carries_the_marking_and_the_source_pptx() -> None:
+    st = _cap(links=((0, 128),))
+    doc, _o = page_timeline.onepager_view(st)
+    source = f"Source: {doc.source} · 130 items · generated {TODAY.isoformat()} by {NAME}"
+    slides = _slides(_export(st, "timeline", "pptx"))
+    assert len(slides) >= 2
+    for k, slide in enumerate(slides):
+        named = {n: t for n, _d, t in _shapes(slide)}
+        for strip in ("CUI marking (top)", "CUI marking (bottom)"):
+            assert named.get(strip) == MARKING, (k, strip)
+        assert named.get("Source") == source, (k, named.get("Source"))
+
+
+def test_every_slide_and_page_carries_the_marking_and_the_source_pdf() -> None:
+    """Every PDF page — each slide's AND each page of the links annex — carries both strips
+    and the source line; the annex exists here (a link from slide 1 to the last slide)."""
+    st = _cap(links=((0, 128),))
+    k = len(_deck(st, "timeline", TODAY).pages)
+    doc, _o = page_timeline.onepager_view(st)
+    source = f"Source: {doc.source} · 130 items · generated {TODAY.isoformat()} by {NAME}"
+    pages = _pdf_pages(_export(st, "timeline", "pdf"))
+    assert len(pages) > k >= 2, (len(pages), k)  # K slides + the links annex
+    for n, blocks in enumerate(pages):
+        named = dict(blocks)
+        for strip in ("CUI marking (top)", "CUI marking (bottom)"):
+            assert named.get(strip) == MARKING, (n, strip)
+        assert named.get("Source") == source, (n, named.get("Source"))
+
+
+def test_the_pdf_carries_one_record() -> None:
+    """R-25 (6): the record is attached ONCE to a K-page PDF (the reader takes the first)."""
+    data = _export(_cap(links=((0, 128),)), "timeline", "pdf")
+    assert len(_pdf_pages(data)) >= 3
+    assert data.count(b"/Type /EmbeddedFile ") == 1 and data.count(b"/Type /Filespec") == 1
+
+
+# ── links across slides: the notes, the annex, the workbook ────────────────────────────────
+
+
+#: Row 0 -> row 128 (on different slides: asserted), row 0 -> row 1 (slide 1) and row 125 ->
+#: row 128 (the last slide): the second and third are drawn on their slides.
+_LINKS = ((0, 128), (0, 1), (125, 128))
+
+
+def _where(deck: eng.Deck, name: str) -> int:
+    return next(k for k, p in enumerate(deck.pages) if any(i.name == name for i in p.items))
+
+
+def test_only_cross_slide_links_reach_the_notes_and_the_annex() -> None:
+    """A link whose ends are on two slides is drawn on neither and named on BOTH ends' slides
+    ("is on slide m", R-25 (4)) — in their speaker notes and once each in the PDF's links annex;
+    a link inside a slide (slide 1, and the LAST slide — R-25 (7)) is drawn there and named
+    nowhere; nothing anywhere says "left off" or "fit one"."""
+    st = _cap(links=_LINKS)
+    deck = _deck(st, "timeline", TODAY)
+    k = len(deck.pages)
+    a, b = _where(deck, "Row 000"), _where(deck, "Row 128")
+    assert (a, b) == (0, k - 1) and _where(deck, "Row 001") == 0 == a
+    assert _where(deck, "Row 125") == b, "the last link's ends are not on one slide"
+    parts = _parts(_export(st, "timeline", "pptx"))
+    notes = {
+        int(m.group(1)): " ".join(re.findall(r"<a:t>([^<]*)</a:t>", parts[n].decode()))
+        for n in parts
+        if (m := re.fullmatch(r"ppt/notesSlides/notesSlide(\d+)\.xml", n))
+    }
+    assert sorted(notes) == [a + 1, b + 1], sorted(notes)
+    assert f"is on slide {b + 1}." in notes[a + 1] and f"is on slide {a + 1}." in notes[b + 1]
+    for n in notes.values():
+        assert "Row 001" not in n and "Row 125" not in n
+    slides = _slides(_export(st, "timeline", "pptx"))
+    drawn = [{nm for nm, _d, _t in _shapes(s) if nm.startswith("Logic link: ")} for s in slides]
+    assert any("Row 001" in nm for nm in drawn[a]) and any("Row 125" in nm for nm in drawn[b])
+    assert not any("Row 128" in nm and "Row 000" in nm for d in drawn for nm in d)
+    pdf = _pdf_pages(_export(st, "timeline", "pdf"))
+    annex = pdf[k:]
+    assert len(annex) == 1, len(annex)
+    rows = [t for name, t in annex[0] if name == "Link between slides"]
+    said = " ".join(rows)
+    assert dict(annex[0]).get("Links between slides") == "Logic links between slides"
+    assert said.count(f"is on slide {b + 1}.") == 1 and said.count(f"is on slide {a + 1}.") == 1
+    everything = [t for page in pdf for _n, t in page] + list(notes.values())
+    for text in everything:
+        assert "left off" not in text and "Rows left off the slide" not in text
+        assert "fit one" not in text
+
+
+def _annex_rows(pages: list[list[tuple[str, str]]]) -> list[list[str]]:
+    """Each links-annex page's note lines, in order."""
+    return [[t for name, t in blocks if name == "Link between slides"] for blocks in pages]
+
+
+def test_a_links_annex_of_two_pages_names_every_note_once_and_marks_every_page() -> None:
+    """Forty links, each from the i-th row drawn on slide 1 to the i-th row drawn on slide 3 (i =
+    0..39; each pair asserted on those two slides), are drawn on no slide and named from both
+    ends: 40 x 2 = 80 notes, 40 saying "is on slide 3." and 40 "is on slide 1.". One note is one
+    line here (printed), and an annex page holds floor((506 - 34) / (7.0 x 1.3)) = floor(472 /
+    9.1) = floor(51.87) = 51 lines, so the annex is ceil(80 / 51) = 2 pages of 51 and 80 - 51 =
+    29 lines, headed "(1 of 2)" / "(2 of 2)", numbered 1..80 in order with no note repeated, and
+    EACH page carries both marking strips and the source line (LAW 1)."""
+    plain = _deck(_cap(), "timeline", TODAY)
+    first, last = plain.pages[0].items, plain.pages[-1].items
+    pairs = tuple(
+        (int(a.name[4:]), int(b.name[4:])) for a, b in zip(first[:40], last[:40], strict=True)
+    )
+    st = _cap(links=pairs)
+    deck = _deck(st, "timeline", TODAY)
+    k = len(deck.pages)
+    print("K", k, "link notes per page", [len(p.link_notes) for p in deck.pages])
+    assert k == 3, k
+    for a, b in pairs:
+        assert (_where(deck, f"Row {a:03d}"), _where(deck, f"Row {b:03d}")) == (0, 2), (a, b)
+    doc, _o = page_timeline.onepager_view(st)
+    source = f"Source: {doc.source} · 130 items · generated {TODAY.isoformat()} by {NAME}"
+    pdf = _pdf_pages(_export(st, "timeline", "pdf"))
+    annex = pdf[k:]
+    rows = _annex_rows(annex)
+    print("annex pages", len(annex), "lines per page", [len(r) for r in rows])
+    assert [len(r) for r in rows] == [51, 29], [len(r) for r in rows]
+    for n, blocks in enumerate(annex, start=1):
+        named = dict(blocks)
+        assert named.get("Links between slides") == f"Logic links between slides ({n} of 2)", n
+        for strip in ("CUI marking (top)", "CUI marking (bottom)"):
+            assert named.get(strip) == MARKING, (n, strip)
+        assert named.get("Source") == source, (n, named.get("Source"))
+    lines = [line for page in rows for line in page]
+    numbers = [int(m.group(1)) for line in lines if (m := re.match(r"(\d+)\. ", line))]
+    assert numbers == list(range(1, 81)), numbers
+    bodies = [line.split(". ", 1)[1] for line in lines]
+    assert len(set(bodies)) == 80
+    assert sum(b.endswith("is on slide 3.") for b in bodies) == 40
+    assert sum(b.endswith("is on slide 1.") for b in bodies) == 40
+
+
+def _linked_pair() -> tuple[LodestarState, tuple[tuple[int, int], ...]]:
+    """The Compare pair of the 130-row list with three FS links by list index: row 0 -> row 11
+    (slides 1 and 3 of K = 3, printed by the tests that use it), row 0 -> row 3 (slide 1) and
+    row 14 -> row 17 (slide 3)."""
+    pair = _cap_pair()
+    links = ((0, 11), (0, 3), (14, 17))
+    key_of = {row: key for key, _label, row in act.linkable_rows(pair)}
+    for a, b in links:
+        act.edit_links(pair, "compare", "add", key_of[a + 2], key_of[b + 2], "FS")
+        assert not pair.onepager_compare_links_is_error, (a, b)
+    return pair, links
+
+
+def test_a_compare_deck_s_cross_slide_link_reaches_its_notes_and_its_annex() -> None:
+    """The COMPARE deck's links, as the Timeline's: Row 000 -> Row 011 (slides 1 and 3) is drawn
+    on neither and named from each end — notes pages {1, 3} exactly, slide 1's saying "is on
+    slide 3." and slide 3's "is on slide 1." — and in ONE links-annex page after the K slides
+    (K + 1 PDF pages) as notes 1 and 2, with both marking strips and the Compare source line
+    (typed: prior.xlsx, current.xlsx, 130 rows). Row 000 -> Row 003 (slide 1) and Row 014 -> Row
+    017 (slide 3) are drawn on their slides and named in no note."""
+    pair, _links = _linked_pair()
+    deck = _deck(pair, "compare", TODAY)
+    k = len(deck.pages)
+    where = [_where(deck, f"Row {i:03d}") for i in (0, 11, 3, 14, 17)]
+    print("compare K", k, "Row 000 / 011 / 003 / 014 / 017 on pages", where)
+    assert k == 3 and where == [0, 2, 0, 2, 2], (k, where)
+    parts = _parts(_export(pair, "compare", "pptx"))
+    notes = {
+        int(m.group(1)): " ".join(re.findall(r"<a:t>([^<]*)</a:t>", parts[n].decode()))
+        for n in parts
+        if (m := re.fullmatch(r"ppt/notesSlides/notesSlide(\d+)\.xml", n))
+    }
+    assert sorted(notes) == [1, 3], sorted(notes)
+    assert notes[1].endswith("is on slide 3.") and notes[3].endswith("is on slide 1."), notes
+    for said in notes.values():
+        assert "Row 011" in said and "Row 003" not in said and "Row 017" not in said, said
+    drawn = [
+        {nm for nm, _d, _t in _shapes(s) if nm.startswith("Logic link: ")}
+        for s in _slides(_export(pair, "compare", "pptx"))
+    ]
+    assert any("Row 003" in nm for nm in drawn[0]) and any("Row 017" in nm for nm in drawn[2])
+    assert not any("Row 011" in nm for d in drawn for nm in d)
+    pdf = _pdf_pages(_export(pair, "compare", "pdf"))
+    assert len(pdf) == k + 1, len(pdf)
+    annex = dict(pdf[k])
+    assert annex.get("Links between slides") == "Logic links between slides"
+    for strip in ("CUI marking (top)", "CUI marking (bottom)"):
+        assert annex.get(strip) == MARKING, strip
+    assert annex.get("Source") == (
+        "Prior: prior.xlsx · Current: current.xlsx · 130 rows · moves in calendar days · "
+        f"generated {TODAY.isoformat()} by {NAME}"
+    ), annex.get("Source")
+    rows = _annex_rows(pdf[k:])[0]
+    assert len(rows) == 2 and rows[0].startswith("1. ") and rows[1].startswith("2. "), rows
+    assert rows[0].endswith("is on slide 3.") and rows[1].endswith("is on slide 1."), rows
+
+
+def _targets(parts: dict[str, bytes], owner: str, kind: str) -> list[str]:
+    """The package paths ``owner``'s relationships of type ``…/kind`` point at, read from its
+    rels part and resolved against ``owner``'s folder (this file's own reader)."""
+    folder, name = posixpath.split(owner)
+    rels = ET.fromstring(parts[f"{folder}/_rels/{name}.rels"])
+    return [
+        posixpath.normpath(posixpath.join(folder, rel.get("Target") or ""))
+        for rel in rels
+        if (rel.get("Type") or "").rsplit("/", 1)[-1] == kind
+    ]
+
+
+def test_each_notes_page_and_its_slide_are_related_both_ways() -> None:
+    """BUILD 1 — "a notes page only for a slide with notes, related both ways": the links deck is
+    K = 3 (printed) with its cross-slide link from row 0 (slide 1) to row 128 (slide 3), so by hand
+    notes pages {1, 3}: slide n's rels name ``notesSlide{n}`` exactly when n is 1 or 3 (slide 2's
+    name none), notes page n's rels name ``slide{n}`` and the one notes master, and every target
+    is a part of the package with its content-type Override once."""
+    st = _cap(links=_LINKS)
+    deck = _deck(st, "timeline", TODAY)
+    k = len(deck.pages)
+    print("K", k, "notes per page", [len(p.link_notes) for p in deck.pages])
+    assert k == 3, k
+    parts = _parts(_export(st, "timeline", "pptx"))
+    types = parts["[Content_Types].xml"].decode()
+    noted = sorted(
+        int(m.group(1))
+        for n in parts
+        if (m := re.fullmatch(r"ppt/notesSlides/notesSlide(\d+)\.xml", n))
+    )
+    assert noted == [1, 3], noted
+    for n in range(1, k + 1):
+        slide = f"ppt/slides/slide{n}.xml"
+        want = [f"ppt/notesSlides/notesSlide{n}.xml"] if n in (1, 3) else []
+        got = _targets(parts, slide, "notesSlide")
+        assert got == want, (slide, got)
+    for n in noted:
+        page = f"ppt/notesSlides/notesSlide{n}.xml"
+        assert _targets(parts, page, "slide") == [f"ppt/slides/slide{n}.xml"], page
+        master = _targets(parts, page, "notesMaster")
+        assert master == ["ppt/notesMasters/notesMaster1.xml"], (page, master)
+        assert types.count(f'PartName="/{page}"') == 1, page
+    for owner in [f"ppt/slides/slide{n}.xml" for n in range(1, k + 1)] + [
+        f"ppt/notesSlides/notesSlide{n}.xml" for n in noted
+    ]:
+        for kind in ("notesSlide", "slide", "notesMaster", "slideLayout"):
+            for target in _targets(parts, owner, kind):
+                assert target in parts, (owner, kind, target)
+
+
+def test_a_link_to_a_row_on_no_slide_reaches_no_notes_and_no_annex() -> None:
+    """LAW 1 — the notes and the annex name drawn rows only: a link from row 0 to a row dated
+    6/1/28 to 6/30/28, wholly after the date window (12/1/26 to 12/31/27: drawn on NO slide). Its
+    page note (which names that row: "… is outside the date window") says no "is on slide", so no
+    slide gets a notes page and the PDF no links annex (K pages); no notes part, no drawn text and
+    no PDF page names the row. (Its stored label stays in the settings record and the record —
+    HEAD's, not this stage's.)"""
+    rows = (*_rows(), ("Flight", "2999", "Late one", "06/01/2028", "06/30/2028", ""))
+    st = LodestarState()
+    act.load_list(st, "long.xlsx", _book(rows), max_bytes=CAP)
+    st.onepager_title = "Long list"
+    st.onepager_today = TODAY
+    key_of = {row: key for key, _label, row in act.linkable_items(st)}
+    act.edit_links(st, "onepager", "add", key_of[2], key_of[2 + 130], "FS")  # row 0 -> "Late one"
+    assert not st.onepager_links_is_error
+    st.onepager_window = (dt.date(2026, 12, 1), dt.date(2027, 12, 31))
+    deck = _deck(st, "timeline", TODAY)
+    k = len(deck.pages)
+    print("K", k, "link notes", [list(p.link_notes) for p in deck.pages])
+    assert k >= 2 and not any(i.name == "Late one" for p in deck.pages for i in p.items)
+    said = [n for p in deck.pages for n in p.link_notes]
+    assert len(said) == 1 and "Late one" in said[0] and "outside the date window" in said[0]
+    parts = _parts(_export(st, "timeline", "pptx"))
+    assert not any(n.startswith("ppt/notesSlides/") for n in parts), sorted(parts)
+    for slide in _slides(_export(st, "timeline", "pptx")):
+        assert not any("Late one" in n or "Late one" in t for n, _d, t in _shapes(slide))
+    pdf = _pdf_pages(_export(st, "timeline", "pdf"))
+    assert len(pdf) == k, (len(pdf), k)  # no links annex
+    assert not any("Late one" in t for page in pdf for _n, t in page)
+
+
+def test_the_workbook_of_a_k_slide_deck() -> None:
+    """The workbook holds every row (130) and its Notes say once how many slides the deck takes
+    (``deck_notes(deck)[0]``, R-25 (9)) and nothing of a row left off; its Logic links table says
+    "yes" for a link drawn on ANY slide (slide 1's and the last slide's) and "no — see the note
+    below" for the cross-slide one, whose two notes are each written once (PT-06)."""
+    st = _cap(links=_LINKS)
+    deck = _deck(st, "timeline", TODAY)
+    k = len(deck.pages)
+    tables = act.onepager_workbook(st, TODAY, TODAY, NAME)
+    assert not isinstance(tables, str), tables
+    by = {t.title: t for t in tables.tables}
+    assert len(tables.tables[0].rows) == 130
+    notes = [str(r[0]) for r in by["Notes"].rows]
+    said = (
+        f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
+        "row of the list is drawn once."
+    )
+    assert notes.count(said) == 1 and k >= 2, notes
+    assert eng.deck_notes(deck)[0] == said
+    assert not any("left off" in n for n in notes), notes
+    links = by["Logic links"].rows
+    on = [row[3] for row in links if row[2] != "note"]
+    assert on == ["no — see the note below", "yes", "yes"], on
+    cross = [row[3] for row in links if row[2] == "note"]
+    assert len(cross) == 2 and len(set(cross)) == 2, cross
+    assert any(f"is on slide {k}." in c for c in cross) and any(
+        "is on slide 1." in c for c in cross
+    )
+
+
+def test_the_workbooks_notes_take_no_page_note_but_the_k_slides_sentence() -> None:
+    """The workbook's Notes are HEAD's (the document's own notes and the window sentence — never a
+    slide's page notes) less any left-off sentence, plus the K-slides sentence ONCE (R-25 (9):
+    ``deck_notes(deck)[0]``). Here the window 1/5/27 to 12/31/27 cuts the rows that start 1/4/27 —
+    row i with i mod 3 = 0, i = 0, 3, …, 129: 129 / 3 + 1 = 44 — and slide 1's notes say so; the
+    workbook does not (HEAD's one-slide workbook never carried that page note either). No row
+    lies wholly outside the window (the earliest finish is 1/4/27 + 60 d = 3/5/27): "0 item(s)"."""
+    st = _cap()
+    st.onepager_window = (dt.date(2027, 1, 5), dt.date(2027, 12, 31))
+    deck = _deck(st, "timeline", TODAY)
+    k = len(deck.pages)
+    page_notes = eng.deck_notes(deck)
+    print("K", k, "deck notes", [n[:60] for n in page_notes])
+    assert k >= 2
+    cut = "44 item(s) run past the date window's edge and are drawn cut at it"
+    assert any(n.startswith(cut) for n in page_notes), page_notes
+    tables = act.onepager_workbook(st, TODAY, TODAY, NAME)
+    assert not isinstance(tables, str), tables
+    notes = [str(r[0]) for t in tables.tables if t.title == "Notes" for r in t.rows]
+    assert notes == [
+        f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
+        "row of the list is drawn once.",
+        "date window 2027-01-05 to 2027-12-31: 0 item(s) wholly outside it left off the slide "
+        "and this workbook",
+    ], notes
+
+
+def _small(n: int) -> tuple[LodestarState, LodestarState]:
+    """``n`` rows of :func:`_rows` loaded as a list and as a pair of the same list."""
+    data = _book(_rows(n))
+    st = LodestarState()
+    act.load_list(st, "long.xlsx", data, max_bytes=CAP)
+    st.onepager_today = TODAY
+    pair = LodestarState()
+    act.load_compare(pair, "prior", "prior.xlsx", data, max_bytes=CAP)
+    act.load_compare(pair, "current", "current.xlsx", data, max_bytes=CAP)
+    return st, pair
+
+
+def test_a_two_slide_deck_s_workbook_says_how_many_slides() -> None:
+    """The K-slides sentence is written from K = 2 on (every other K >= 2 fixture of this file is
+    K = 3, so this is the boundary): 80 rows of one swimlane are K = 2 on both pages (printed:
+    41 + 39 = 80 items), and each workbook's Notes hold its program's sentence ONCE, "2 slides"
+    typed; 40 rows are K = 1, whose Notes hold no such sentence (HEAD's one-slide workbook)."""
+    st, pair = _small(80)
+    for page, who, make, state in (
+        ("timeline", "This list needs", act.onepager_workbook, st),
+        ("compare", "This comparison needs", act.compare_workbook, pair),
+    ):
+        deck = _deck(state, page, TODAY)
+        sizes = [len(p.items) for p in deck.pages]
+        print(page, "K", len(deck.pages), "items per page", sizes)
+        assert len(deck.pages) == 2 and sum(sizes) == 80, (page, sizes)
+        tables = make(state, TODAY, TODAY, NAME)
+        assert not isinstance(tables, str), tables
+        notes = [str(r[0]) for t in tables.tables if t.title == "Notes" for r in t.rows]
+        said = [n for n in notes if n.startswith(f"{who} 2 slides so that its labels stay")]
+        assert len(said) == 1, (page, notes)
+    st1, pair1 = _small(40)
+    for page, make, state in (
+        ("timeline", act.onepager_workbook, st1),
+        ("compare", act.compare_workbook, pair1),
+    ):
+        assert len(_deck(state, page, TODAY).pages) == 1, page
+        tables = make(state, TODAY, TODAY, NAME)
+        assert not isinstance(tables, str), tables
+        notes = [str(r[0]) for t in tables.tables if t.title == "Notes" for r in t.rows]
+        assert not any("slides so that" in n for n in notes), (page, notes)
+
+
+def test_a_one_slide_deck_s_workbook_takes_no_page_note() -> None:
+    """K = 1 is HEAD's workbook, byte for byte, even when its ONE page has a note: 40 rows in the
+    window 1/5/27 to 12/31/27 are K = 1 (printed), and the window cuts the rows that start 1/4/27
+    — row i with i mod 3 = 0, i = 0, 3, …, 39: 39 / 3 + 1 = 14 — so page 1 notes "14 item(s) run
+    past the date window's edge". HEAD's one-slide workbook never carried a page note, so the
+    Notes are the window sentence alone (no row ends before 1/5/27: the earliest finish is
+    1/4/27 + 60 d = 3/5/27, "0 item(s)"), and the bytes are :func:`_old_export`'s."""
+    window = (dt.date(2027, 1, 5), dt.date(2027, 12, 31))
+    st, _pair = _small(40)
+    st.onepager_window = window
+    deck = _deck(st, "timeline", TODAY)
+    print("K", len(deck.pages), "deck notes", [n[:60] for n in eng.deck_notes(deck)])
+    assert len(deck.pages) == 1
+    assert any(
+        n.startswith("14 item(s) run past the date window's edge") for n in eng.deck_notes(deck)
+    )
+    tables = act.onepager_workbook(st, TODAY, TODAY, NAME)
+    assert not isinstance(tables, str), tables
+    notes = [str(r[0]) for t in tables.tables if t.title == "Notes" for r in t.rows]
+    assert notes == [
+        "date window 2027-01-05 to 2027-12-31: 0 item(s) wholly outside it left off the slide "
+        "and this workbook"
+    ], notes
+    assert _export(st, "timeline", "xlsx") == _old_export(st, "timeline", "xlsx", TODAY)
+
+
+# ── LAW 1 on a schedule's K-slide deck ──────────────────────────────────────────────────────
+
+_ITEM_KEYS = frozenset(
+    {"lane", "name", "start", "finish", "complete", "key", "kind", "prob", "impact", "uid"}
+    | {"side", "status", "prior_name", "prior_lane", "shape", "percent"}
+    | {"prior_shape", "prior_percent"}
+)
+
+
+def _sched_session(dc: dp.DeckCase, *, select_hidden: bool) -> Any:
+    """``dc``'s session; ``select_hidden`` (the twin) also selects the field that holds the
+    SENTINEL — so the check below is seen to find it when it is shown."""
+    if not select_hidden:
+        return dp.session(dc)
+    s = dc.sched
+    assert s is not None
+    # at most six extras are shown: the hidden field takes the place of the last one selected
+    keys = (*(dp.field_key(at) for at in s.selected[:5]), dp.field_key(dp.UNSELECTED_AT))
+    st = SessionState()
+    if dc.kind == "timeline":
+        st.onepager = _doc(dp.schedule_xml(s.tasks), keys, source=f"{dc.ident}.xml")
+        return st
+    prior, current = dp._pair(
+        dp.schedule_xml(s.prior),
+        dp.schedule_xml(s.tasks),
+        None,
+        prior_extras=keys,
+        current_extras=keys,
+    )
+    st.onepager_prior, st.onepager_current = prior, current
+    return st
+
+
+def _texts_of(kind: str, data: bytes) -> list[str]:
+    if kind == "pdf":
+        return (
+            [t for page in _pdf_pages(data) for _n, t in page]
+            + [n for page in _pdf_pages(data) for n, _t in page]
+            + [data.decode("latin-1")]
+        )
+    return [blob.decode("utf-8") for blob in _parts(data).values()]
+
+
+def _sentinel_in(texts: list[str]) -> bool:
+    shown = ("S1<b>&\"'", "S1&lt;b&gt;&amp;", "S1&lt;b>&amp;")
+    return any(s in t for t in texts for s in shown)
+
+
+@pytest.mark.parametrize(
+    "ident", ["schedule-120-tasks-3-lanes-6-extras", "schedule-compare-300-tasks"]
+)
+def test_law_1_on_a_k_slide_schedule_deck(ident: str) -> None:
+    """Every slide parses; no ``<b>`` of the data (MARKS) is raw in any slide; the SENTINEL (an
+    UNSELECTED field's value) is in no part of the pptx, the PDF or the workbook; no item record
+    holds a key beyond HEAD's (no slack, no target, no extra's value). Twin: with that field
+    SELECTED the same check finds the sentinel (the check can see it)."""
+    dc = _case(ident)
+    today = dp.today(dc)
+    st = _sched_session(dc, select_hidden=False)
+    k = len(_deck(st, dc.kind, today).pages)
+    print(ident, "K", k)
+    assert k >= 2
+    pptx = _export(st, dc.kind, "pptx", today)
+    for n, blob in _parts(pptx).items():
+        if _SLIDE.fullmatch(n):
+            ET.fromstring(blob)
+            assert b"<b>" not in blob, n
+    for slide in _slides(pptx):
+        for rec in _records(slide, ITEM_DESCR):
+            assert set(rec) <= _ITEM_KEYS, sorted(set(rec) - _ITEM_KEYS)
+    for kind in ("pptx", "pdf", "xlsx"):
+        assert not _sentinel_in(_texts_of(kind, _export(st, dc.kind, kind, today))), kind
+    twin = _sched_session(dc, select_hidden=True)
+    assert _sentinel_in(_texts_of("pptx", _export(twin, dc.kind, "pptx", today)))
+
+
+def _pair_of_schedules() -> tuple[SessionState, dp.SchedTask]:
+    """130 flagged tasks in ONE swimlane, each 60 days, one working day apart, the SAME dates in
+    PRIOR and CURRENT (every row unchanged); the LAST task is 100 % complete in PRIOR and 0 % in
+    CURRENT — it is drawn once (unchanged), on the last slide (the deck cuts in date order)."""
+    tasks = []
+    for i in range(130):
+        start = dp._workday(i)
+        finish = (start + dt.timedelta(days=60)).replace(hour=17)
+        tasks.append(dp.SchedTask(10 + i, "Flight", f"Task {i:03d}", start, finish))
+    last = tasks[-1]
+    body = "".join(dp.task_xml(t) for t in tasks)
+    mine = dp.task_xml(last)
+
+    def done(percent: int) -> bytes:
+        tag = f"</Finish><PercentComplete>{percent}</PercentComplete>"
+        return _mspdi(body.replace(mine, mine.replace("</Finish>", tag, 1)), defs=dp.SCHED_DEFS)
+
+    st = SessionState()
+    st.onepager_prior, st.onepager_current = _pair(done(100), done(0), None)
+    return st, last
+
+
+def test_a_compare_row_on_a_later_slide_says_its_prior_sides_facts() -> None:
+    """A Compare row drawn ONCE (unchanged) says its PRIOR side's percent where it differs from its
+    own (``prior_percent``) — on whichever slide it is drawn. The last task (Unique ID 10 + 129 =
+    139; start = working day 129 = 25 weeks + 4 days after Mon 3/2/26 = 3/2/26 + 179 d = 8/28/26,
+    finish + 60 d = 10/27/26) is 100 % in PRIOR, 0 % in CURRENT, and on the LAST slide: its record
+    there carries ``"percent": "0"`` and ``"prior_percent": "100"``, and with the record gone the
+    deck rebuilds PRIOR's task at 100 %, CURRENT's at 0 %."""
+    st, last = _pair_of_schedules()
+    today = dt.date(2026, 9, 1)
+    deck = _deck(st, "compare", today)
+    k = len(deck.pages)
+    where = _where(deck, last.name)
+    print("compare schedule deck K", k, "the task on slide", where + 1)
+    assert k >= 2 and where == k - 1
+    data = _export(st, "compare", "pptx", today)
+    mine = [r for r in _records(_slides(data)[where], ITEM_DESCR) if r.get("uid") == "139"]
+    assert [(r["start"], r["finish"], r["status"]) for r in mine] == [
+        ("2026-08-28", "2026-10-27", "unchanged")
+    ], mine
+    assert (mine[0]["percent"], mine[0].get("prior_percent")) == ("0", "100"), mine
+    back, got = _restore(_strip_record(data), "compare")
+    assert "Rebuilt from the deck's shapes" in got.message, got.message
+    assert back.onepager_prior is not None and back.onepager_current is not None
+    was = [it.percent for it in back.onepager_prior.items if it.uid == "139"]
+    now = [it.percent for it in back.onepager_current.items if it.uid == "139"]
+    assert (was, now) == ([100.0], [0.0]), (was, now)
+
+
+# ── the key on the slides that shade ───────────────────────────────────────────────────────
+
+
+def _shaded_schedule() -> tuple[SessionState, str]:
+    """130 flagged tasks in ONE swimlane, each 60 days, one working day apart (they overlap: a
+    row each, more than a slide holds). The LAST is 50 % complete with a Stop 30 days after its
+    start — on the last slide (the deck cuts in date order)."""
+    tasks = []
+    for i in range(130):
+        start = dp._workday(i)
+        finish = (start + dt.timedelta(days=60)).replace(hour=17)
+        tasks.append(dp.SchedTask(10 + i, "Flight", f"Task {i:03d}", start, finish))
+    last = tasks[-1]
+    xml = "".join(dp.task_xml(t) for t in tasks)
+    mine = dp.task_xml(last)
+    stop = (last.start + dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S")
+    xml = xml.replace(
+        mine,
+        mine.replace(
+            "</Finish>",
+            f"</Finish><Stop>{stop}</Stop><PercentComplete>50</PercentComplete>",
+            1,
+        ),
+    )
+    st = SessionState()
+    st.onepager = _doc(_mspdi(xml, defs=dp.SCHED_DEFS), (), source="shade.xml")
+    return st, last.name
+
+
+def _x_extent(slide: ET.Element, name: str) -> int:
+    for sp in slide.iter():
+        nv = sp.find(f".//{_P}cNvPr")
+        if sp.tag in (_P + "sp",) and nv is not None and nv.get("name") == name:
+            ext = next(e for e in sp.iter() if e.tag.endswith("}ext"))
+            return int(ext.get("cx") or 0)
+    raise AssertionError(f"no shape {name!r}")
+
+
+def test_the_key_is_on_the_slides_that_shade() -> None:
+    """The in-progress task's part BY HAND (L-15a): start S 08:00, finish S + 60 d 17:00, Stop
+    S + 30 d 08:00 → drawn days = 60, num = 720 h, den = 1449 h, k = (2·720·60 + 1449) // (2·1449)
+    = 87849 // 2898 = 30 → part 30 / 60 = 0.5. Its span is half its bar; the key
+    (``PROGRESS_LEGEND``, two shapes: the box and its tone — R-25 (8)) is on THAT slide only."""
+    st, name = _shaded_schedule()
+    today = dt.date(2026, 9, 1)
+    deck = _deck(st, "timeline", today)
+    k = len(deck.pages)
+    where = _where(deck, name)
+    print("shaded deck K", k, "task on slide", where + 1)
+    assert k >= 2 and where >= 1
+    slides = _slides(_export(st, "timeline", "pptx", today))
+    key = f"Legend: {PROGRESS_LEGEND}"
+    counts = [sum(1 for n, _d, _t in _shapes(s) if n == key) for s in slides]
+    assert counts == [2 if n == where else 0 for n in range(k)], counts
+    span = _x_extent(slides[where], f"Done part: {name}")
+    bar = _x_extent(slides[where], f"Activity: {name}")
+    assert abs(span / bar - 0.5) < 0.01, (span, bar)
+
+
+# ── LibreOffice opens K slides ─────────────────────────────────────────────────────────────
+
+
+def test_libreoffice_opens_k_slides(tmp_path: Path) -> None:
+    """LibreOffice Impress (when installed) reads the K-slide deck as K pages."""
+    exe = shutil.which("soffice") or shutil.which("libreoffice")
+    if exe is None:
+        pytest.skip("LibreOffice (soffice) is not on PATH")
+    st = _cap()
+    k = len(_deck(st, "timeline", TODAY).pages)
+    src = tmp_path / "deck.pptx"
+    src.write_bytes(_export(st, "timeline", "pptx"))
+    out = tmp_path / "out"
+    produced = out / "deck.fodp"
+    subprocess.run(
+        [
+            exe,
+            f"-env:UserInstallation=file://{out / '_lo_profile'}",
+            "--headless",
+            "--norestore",
+            "--convert-to",
+            "fodp",
+            "--outdir",
+            str(out),
+            str(src),
+        ],
+        capture_output=True,
+        timeout=300,
+        check=False,
+    )
+    if not produced.exists():
+        pytest.skip("this LibreOffice did not convert the deck (no presentation filter?)")
+    root = ET.parse(produced).getroot()
+    pages = [el for el in root.iter() if el.tag.endswith("}page")]
+    print("LibreOffice pages", len(pages), "K", k)
+    assert len(pages) == k >= 2

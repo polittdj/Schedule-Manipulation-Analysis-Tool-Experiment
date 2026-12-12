@@ -1,0 +1,51 @@
+# PsX2 (fix of Ps-v1-r2 D1, TESTS ONLY; G5a / R-42) — notes. Started 2026-12-07T21:06:02Z (date -u). Model: Fable 5.2.
+wt/PsX2 HEAD 584fba9b1f44cc76d88bf1e708eb8bfc4c2098ef; status --porcelain = Ps's six paths (4 src M, TABLE M, ?? tests/web/test_onepager_source.py).
+Read whole: _COMMON-R3; R-42 (+ R-43/R-44 beside it); Ps-RETURN; Ps-v1-r2.md + RETURN; Ps-v2.md (head); the diff vs 584fba9b whole (== scratch/PsX2/ps-base.diff, cmp); tests/web/test_onepager_source.py whole (487 lines, == scratch/PsX2/test_onepager_source.base.py, cmp). No PsX2 notes before me.
+## QC-3 — the plan and what it rests on (attacked BEFORE the first edit; probe scratch/PsX2/probes/q.py on the UNCHANGED worktree)
+PLAN: APPEND one block to tests/web/test_onepager_source.py, no existing test edited. Two holds over the SIX sites:
+ (a) SHARED: the name each site's module resolves (act.timeline_source / act.compare_source; web.onepager.timeline_source; web.onepager_compare.compare_source) patched to a stand-in returning a sentinel (five marks in it); the four action sites through LODESTAR's routes (handed == [(site, sentinel)]), the two pages through Polaris²'s GET (word == sentinel, written html-escaped).
+ (b) ONE ITEM: typed lines "· 1 items ·" / "· 1 rows ·": the four action sites through LODESTAR's routes under a window that leaves ONE item / ONE row; the two pages (and Polaris²'s two pptx routes) on a genuinely one-item list / one-row comparison.
+## 21:07Z QC-3 RESULT — scratch/PsX2/out/q.out (import: …/wt/PsX2/src/schedule_forensics/__init__.py). NOTHING FELL; one thing LEARNED.
+A1 the four names are the shared functions (act.timeline_source is common.timeline_source … True x4); a stand-in under act.* reaches all four LODESTAR routes (handed == the sentinel, 200, PK / %P — the real pptx AND pdf renderers take a line with the five marks); a stand-in under web.onepager.* / web.onepager_compare.* reaches the page's word, written html.escape'd; a page-only stand-in does NOT move the export (the sites are independent: each must be held).
+A2 LodestarState's window set AFTER the server exists is read live. Window 3/6..3/31 BY HAND: schedule 1 on 3/2, 2 on 3/3, 3 on 3/5, 4 on 3/6 -> only 4 touches: 1 of 4 items; pair _chain() -> _chain(4): row 2 is 3/3 -> 3/4 (both before 3/6), rows 1 and 3 before, row 4 on 3/6 both sides -> 1 of 4 rows. RUN: "Source: plan.xml · 1 items · generated 2026-03-09 by LODESTAR", "Prior: prior.xml · Current: current.xml · 1 rows · moves in calendar days · generated 2026-03-09 by LODESTAR" on all four routes.
+A3/A4 a genuinely ONE-item Excel list / ONE-row comparison (HEAD + Build): K 1, whole 1; page word == pptx route's == a direct onepager_pdf / compare_pdf call's (a Polaris² SessionState satisfies the actions; prepared=CLOCK) == "Source: one.xlsx · 1 items · generated 2026-03-09 by POLARIS²" / "Prior: one-before.xlsx · Current: one-after.xlsx · 1 rows · moves in calendar days · generated 2026-03-09 by POLARIS²" (H's frozen grammar; re-checked on H's own code below).
+A6 htmlkit._e(MARKS) == html.escape(MARKS). A7 pyproject's pytest block has NO pythonpath line (testpaths only): PYTHONPATH decides the import; every pytest run below is started as python -c "import schedule_forensics; print(__file__); pytest.main(...)" so the printed tree IS the tree under test.
+LEARNED: the one-item hold at the four ACTION sites is GREEN on H up to its last line by construction (H's f-strings ARE the frozen words) — its teeth are the "1 item" mutants, not H.
+## 21:17Z BUILT — tests/web/test_onepager_source.py: one block APPENDED (base 487 lines is a BYTE PREFIX of the 698-line file: head -c | cmp; fix.patch -0 +187); sha256 28a4280d…4e90 (scratch/PsX2/out/final.sha). No existing test edited; no product file touched.
+New names: _ACTIONS, SHARED_RETURNS, ONE_ROWS, ONE_PRIOR_ROWS, ONE_TIMELINE, ONE_COMPARE, LODESTAR_ONE_WINDOW, LODESTAR_ONE_TIMELINE, LODESTAR_ONE_COMPARE, _says, _stand_ins, _shared_name, _ONE_ROUTES; 18 ids in five tests:
+ (a) test_each_export_site_hands_its_renderer_the_shared_functions_own_return[4 sites] (LODESTAR's routes: as-it-is hands the typed line, stand-in hands the stand-in's return);
+     test_on_a_deck_each_export_site_hands_its_renderer_the_shared_functions_own_return[4 sites] (K>=2, the 130-row list, action called directly);
+     test_each_page_writes_the_shared_functions_own_return_on_its_host[timeline|compare x 1|2] (word == stand-in's return, written html.escape'd, no "<b>'s").
+ (b) test_each_export_site_says_one_item_in_the_exports_frozen_words[4 sites] (LODESTAR's routes, window 3/6..3/31: "· 1 items ·" / "· 1 rows ·" typed; + the shared function == typed);
+     test_each_page_says_one_item_in_the_exports_frozen_words[timeline|compare] (a ONE-item list / ONE-row comparison: page word, Polaris²'s pptx route and the PDF action == typed).
+Run form (every run): cd wt/PsX2; PYTHONPATH=<tree>/src:wt/PsX2/tests python -u -c "import schedule_forensics,sys,pytest; print('IMPORT', schedule_forensics.__file__); sys.exit(pytest.main([...]))" tests/web/test_onepager_source.py -q -p no:cacheprovider — the first line of each out file is the tree imported.
+## RED / GREEN on the FINAL bytes (21:14Z–21:17Z; scratch/PsX2/out/final_*.out)
+(1) BUILD (import wt/PsX2/src): "33 passed in 12.29s".
+(2) H's code (git archive 584fba9b src -> scratch/PsX2/H; import scratch/PsX2/H/src): "32 failed, 1 passed in 10.45s" — the 14 old + ALL 18 new by name; the 1 green = the control test_a_page_with_no_slide_carries_no_source_word. New ids on H fail by: (a) AttributeError at _stand_ins (onepager_common has no timeline_source) x8, the page's control "_source_word: ([], 0)" x4; (b) export sites: handed == typed HOLDS on H, red only at the last assertion "AttributeError … no attribute 'timeline_source'" x4 (by design: H's f-strings are the frozen words); pages "([], 0)" x2.
+(3) MUTANTS — 12 (the cap), each a cp -r of wt/PsX2/src under scratch/PsX2/mut/Mnn/src changed by probes/mutate.py (diff -rq: ONE file each), import printed from the mutant copy. G = private f-string in the "1 item"/"1 row" grammar; W = private f-string in H's exact words. EVERY mutant leaves all 15 old tests GREEN (it survives the base file) and is RED BY NAME in the new block:
+ M01 onepager_pptx G (= Ps-v1-r2's X2): "4 failed, 29 passed" — shared[…deck_pptx], on_a_deck[…deck_pptx], one_item export[…deck_pptx], one_item page[timeline]
+ M02 onepager_pptx W: "2 failed, 31 passed" — shared[…deck_pptx], on_a_deck[…deck_pptx]
+ M03 onepager_pdf G: "4 failed, 29 passed" — shared[…deck_pdf], on_a_deck[…deck_pdf], one_item export[…deck_pdf], one_item page[timeline]
+ M04 onepager_pdf W: "2 failed, 31 passed" — shared[…deck_pdf], on_a_deck[…deck_pdf]
+ M05 compare_pptx G: "4 failed, 29 passed" — shared[…compare_deck_pptx], on_a_deck[…], one_item export[…], one_item page[compare]
+ M06 compare_pptx W: "2 failed, 31 passed" — shared[…compare_deck_pptx], on_a_deck[…compare_deck_pptx]
+ M07 compare_pdf G: "4 failed, 29 passed" — shared[…compare_deck_pdf], on_a_deck[…], one_item export[…], one_item page[compare]
+ M08 compare_pdf W: "2 failed, 31 passed" — shared[…compare_deck_pdf], on_a_deck[…compare_deck_pdf]
+ M09 #opHost (_onepager_body) G: "3 failed, 30 passed" — page shared[timeline-1], [timeline-2], one_item page[timeline]
+ M10 #opHost W: "2 failed, 31 passed" — page shared[timeline-1], [timeline-2]
+ M11 #opcHost (_onepager_compare_body) G: "3 failed, 30 passed" — page shared[compare-1], [compare-2], one_item page[compare]
+ M12 #opcHost W: "2 failed, 31 passed" — page shared[compare-1], [compare-2]
+ Read: a W mutant is seen by the shared-function hold ALONE (the one-item hold agrees with H's words, as it must); a G mutant by both. one_item page[kind] also reddens for that kind's pptx/pdf G mutants (it holds the list's own exports) — its assertion message says which (word vs handed).
+ Nothing restored (scratch only). wt/PsX2 status --porcelain: the same six paths.
+## 21:21Z RE-RUNS on wt/PsX2, one file at a time (import wt/PsX2/src printed first in each out file, scratch/PsX2/out/rr_*.out)
+tests/web/test_onepager_source.py "33 passed in 12.29s"; tests/lodestar/test_lodestar_schedule_words.py "109 passed in 28.72s"; tests/reports/test_record_2_2.py "22 passed in 3.06s" (the tripwire); test_onepager_deck_exports.py "30 passed in 48.05s"; test_onepager_progress_layout.py (Z1/Z2/Z3) "99 passed in 9.08s"; tests/web/test_monolith_split_contract.py "88 passed in 1.67s".
+Tree-scanning guards (a tests-only append could reach them): guards/test_precommit_blocklist "179 passed in 41.27s"; guards/test_round_site_ledger "3 passed"; guards/test_audit_report_wp8 "8 passed"; tests/test_windowless_subprocess "15 passed". No test file names tests/web/test_onepager_source.py (grep: none).
+NOT run (no src byte moved by me; brief: no browser files): browser files, lodestar_server, pyz / installer lockstep (Ps's REBUILD NEEDED stands, unchanged by this fix).
+## GATE (cwd wt/PsX2): python -m ruff check . "All checks passed!" exit 0; ruff format --check . "2025 files already formatted" exit 0; python -m mypy src/ "Success: no issues found in 195 source files" exit 0; bandit -q -r src exit 0 (nosec warnings only).
+## DELIVERED: scratch/PsX2/fix.patch (diff -u base -> worktree file; -0 +187; applied to the base in scratch/PsX2/chk == the worktree's file, cmp). git status --porcelain: Ps's six paths; git diff 584fba9b (tracked) == scratch/PsX2/ps-base.diff (cmp): no product or TABLE byte moved. HEAD 584fba9b. wt/Ps, the main checkout: never touched. No process of mine alive.
+## UNVERIFIED / FOR THE LEAD
+- The file's top docstring still says "fourteen of the fifteen tests fail there" — true of the FIRST fifteen; the file now holds 33 (H: 32 failed, 1 passed). Not edited (brief: append only).
+- A site that calls the shared function and then REWRITES its return (e.g. .replace) is not a mutant I ran (cap 12 spent): by reading, the one-item hold sees the "1 item" rewrite, the shared hold does not — UNVERIFIED.
+- one_item page[kind] also goes red for that kind's pptx / pdf G mutants (it holds the list's own exports): its assertion says which.
+- Ps-v1-r2's D2 (three comment / docstring statements false at this head) is PRODUCT-file text: not mine here, still open.
+STATUS: FIXED (D1). RETURN written.

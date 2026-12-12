@@ -340,6 +340,23 @@ def test_the_layout_is_laid_out_once_per_state_and_again_when_the_state_changes(
     assert onepager_layout(st, D(2027, 1, 1)) is not third  # today is part of the key
 
 
+def test_a_hit_serves_the_same_slide_and_keeps_the_state_it_was_asked_for() -> None:
+    """POLARIS²'s side of LODESTAR 2.5's cache change (stage B10; CONTRACT G36, M2's S11): the
+    same list loaded again is an EQUAL document — a new object — and the page asked for again
+    gets the SAME slide (a hit: the same slide for the same state, as before), while the cache's
+    key now holds the document the session holds, not the first one, which it no longer keeps
+    alive. Seen red on the unchanged code: after the hit the key still held the first document."""
+    st = SessionState()
+    workbook = twin_xlsx((HEAD, *_rows(_items(6))))
+    act.load_list(st, "list.xlsx", workbook, max_bytes=MB)
+    first_doc = st.onepager
+    first = onepager_layout(st, TODAY)
+    act.load_list(st, "list.xlsx", workbook, max_bytes=MB)
+    assert st.onepager == first_doc and st.onepager is not first_doc
+    assert onepager_layout(st, TODAY) is first
+    assert st.onepager_cache["onepager"][0][0] is st.onepager
+
+
 def test_mutation_a_cache_that_ignores_its_key_serves_a_stale_slide(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

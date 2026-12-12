@@ -1,0 +1,4 @@
+wip/notes/session9/S9-lead.md
+wip/notes/session9/NEXT-LEAD-PROMPT.md
+wip/notes/session9/planR/PLAN-R.md
+wip/notes/session9/planP/P-PLAN.md

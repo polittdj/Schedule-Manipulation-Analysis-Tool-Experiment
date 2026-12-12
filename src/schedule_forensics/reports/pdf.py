@@ -32,7 +32,10 @@ its own is painted line by line, the data-date line is broken where it would cro
 could not hold (``left_off``) are named on a page of their own AFTER the slide — the PDF's
 counterpart of the deck's speaker notes, text any reader shows, prints and searches — and so
 is the legend's having given up its swimlane colour chips to make room (``legend_note``); only
-then does the file have a second page.
+then does the file have a second page. A DECK (LODESTAR 2.5, stage P:
+:func:`render_onepager_deck_pdf`) is one page per slide, each with the marking strips and the
+source line, nothing left off; after them, only when a logic link joins two slides, the page(s)
+naming each such link (:data:`LINKS_ANNEX_HEAD`), marked and sourced like a slide.
 
 **Dates at the bar (LODESTAR 2.4).** A bar whose start and finish dates the layout draws as
 runs of their own (:data:`~schedule_forensics.reports.onepager.DATE_RUNS`) has each run painted
@@ -61,7 +64,7 @@ import zlib
 from collections.abc import Sequence
 from typing import Any
 
-from schedule_forensics.reports.onepager import Layout, Placed, wrap_lines
+from schedule_forensics.reports.onepager import Deck, Layout, Placed, wrap_lines
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 from schedule_forensics.reports.pdf_read import check_xref
@@ -77,6 +80,7 @@ from schedule_forensics.reports.pptx import (
     _NEW,
     _PULL,
     _REMOVED,
+    _ROUND_F,
     _SHAFT,
     _SLIP,
     _SYMBOL,
@@ -85,10 +89,12 @@ from schedule_forensics.reports.pptx import (
     _YEAR_SHADE,
     FOOT_PT,
     LANE_PALETTE,
+    LANE_TONE,
     PRODUCT,
     RISK_COLORS,
     caption_box,
     compare_read_me,
+    cross_slide_notes,
     date_run_blocks,
     footer_boxes,
     header_blocks,
@@ -125,8 +131,8 @@ _LINE_PITCH = 1.2
 #: The halo under a label outside its bar and under a link's type tag: a white stroke of this
 #: width BEHIND the glyphs (the deck's 1.5-pt glow, the page's ``paint-order: stroke``).
 _HALO_W = 1.2
-#: DrawingML's ``roundRect`` default corner: 16.667 % of the shorter side.
-_ROUND_F = 0.16667
+#: DrawingML's ``roundRect`` default corner (16.667 % of the shorter side) is the deck writer's
+#: ``_ROUND_F``, imported above: ONE constant for both painters (LODESTAR 2.5).
 #: The Bézier arc constant for a quarter circle.
 _KAPPA = 0.5522847498
 #: Dash patterns in multiples of the line width: ``sysDot`` is a dot and two widths of gap,
@@ -397,6 +403,34 @@ class _Page:
         self._mark(name)
         state, op = self._paint(fill, line, line_pt, dash)
         self.ops.append(f"q {state} {self._path(prst, x, y, w, h)} {op} Q".encode("ascii"))
+
+    def clipped(
+        self,
+        clip: tuple[float, float],
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        fill: str | None,
+        *,
+        prst: str = "roundRect",
+        line: str | None = None,
+        line_pt: float = 0.5,
+        name: str,
+    ) -> None:
+        """The preset ``prst`` at ``(x, y, w, h)`` painted only between ``clip[0]`` and
+        ``clip[1]`` (slide x; the clip runs the shape's height and the stroke's width over it) —
+        a bar's FINISHED part and its done mark (LODESTAR 2.5): ``q <clip> re W n <state> <path>
+        <op> Q``. A clip of no width (a done point on the bar's left end) paints NOTHING — no
+        mark, no operator (LAW 2), as the deck writer paints no empty outline."""
+        x0, x1 = clip
+        if x1 <= x0 or w <= 0 or h <= 0:
+            return
+        self._mark(name)
+        state, op = self._paint(fill, line, line_pt, None)
+        pad = line_pt if line else 0.0
+        box = f"{_n(x0)} {_n(self._py(y + h + pad))} {_n(x1 - x0)} {_n(h + 2 * pad)} re W n"
+        self.ops.append(f"q {box} {state} {self._path(prst, x, y, w, h)} {op} Q".encode("ascii"))
 
     def arrow(
         self,
@@ -902,23 +936,45 @@ def _label(
     pg: _Page,
     lay: Layout | CompareLayout,
     p: Placed | PlacedCompare,
-    extra: tuple[str, str] | None,
+    runs: Sequence[tuple[str, str]],
     hue: str,
 ) -> None:
     """An item's label in the box the deck writer gives it (``label_block``): one run on the
     item's row, or the layout's lines on rows of their own (ADR-0545) — bold inside its bar, in
     the deck's inside ink (``inside_ink``: white, or on a slide with the dates at the bar the
-    bar's contrast ink), haloed outside it — with ``extra`` (``(text, colour)``: a risk's impact,
-    a delta) as a bold run after the LAST line. Each line is held to the width the layout
-    reserved."""
+    bar's contrast ink), haloed outside it — with ``runs`` (``(text, colour)`` each: a risk's
+    impact or a delta, then the Compare row's driving-slack run) as bold runs after the LAST
+    line, each after a space (a U+2212 reaches the page as Symbol's minus, ``encode_runs``).
+    Each line is held to the width the layout reserved."""
     lines, align, x, y, w, h = label_block(lay, p)
     ink = inside_ink(lay, hue) if p.inside else _INK
     paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
-    if extra is not None:
-        paras[-1].append((" " + extra[0], extra[1], True))
+    for text, color in runs:
+        paras[-1].append((" " + text, color, True))
     pg.paragraphs(
         x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
     )
+
+
+def _finished_part(
+    pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, color: int
+) -> None:
+    """A bar's FINISHED part (LODESTAR 2.5), the deck writer's twin: the SPAN ``Done part:
+    <name>`` — the bar's own rounded outline in the lane's ``LANE_TONE``, its white edge
+    re-stroked, clipped from the bar's drawn left end to the layout's ``progress_x`` — and, where
+    the part stops short of the bar's end, the MARK ``Done mark: <name>``: the last 1 pt of it in
+    the bar's inside ink. Nothing where the layout carries no ``progress_x`` (LAW 2)."""
+    px = p.progress_x
+    if px is None or p.x0 is None or p.x1 is None:
+        return
+    y0, w = p.y - lay.bar_h / 2, p.x1 - p.x0
+    tone = LANE_TONE[color % len(LANE_TONE)]
+    pg.clipped((p.x0, px), p.x0, y0, w, lay.bar_h, tone, line=_WHITE, name=f"Done part: {p.name}")
+    if px < p.x1:
+        ink = inside_ink(lay, LANE_PALETTE[color % len(LANE_PALETTE)])
+        pg.clipped(
+            (max(p.x0, px - 1), px), p.x0, y0, w, lay.bar_h, ink, name=f"Done mark: {p.name}"
+        )
 
 
 def _dates(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
@@ -954,9 +1010,13 @@ def _today(pg: _Page, lay: Layout | CompareLayout) -> None:
     )
 
 
-def _legend_glyph(pg: _Page, kind: str, label: str, x: float, cy: float, color: int) -> None:
+def _legend_glyph(
+    pg: _Page, kind: str, label: str, x: float, cy: float, color: int, *, pt: float
+) -> None:
     """The legend glyphs both slides share — and, as the deck does, a lane swatch for any kind
-    neither painter names."""
+    neither painter names. ``progress`` (LODESTAR 2.5) is the activity box in the first lane hue
+    with its left 6 pt in that hue's tone; ``slack`` the run's own bold ``DS`` at the legend's
+    size ``pt``, in the neutral ink."""
     if kind == "done":
         pg.shape(x + 2, cy - 3, 6, 6, _DONE, prst="ellipse", name="Legend: complete")
         vx, vy = x + 4.64, cy + 1.26
@@ -973,6 +1033,22 @@ def _legend_glyph(pg: _Page, kind: str, label: str, x: float, cy: float, color: 
             fill=_LINK,
             closed=True,
             name="Legend: link head",
+        )
+    elif kind == "progress":
+        pg.shape(x, cy - 2.5, 10, 5, LANE_PALETTE[0], prst="roundRect", name=f"Legend: {label}")
+        pg.clipped((x, x + 6), x, cy - 2.5, 10, 5, LANE_TONE[0], name=f"Legend: {label}")
+    elif kind == "slack":
+        pg.text(
+            x,
+            cy - 3.5,
+            10,
+            7,
+            ["DS"],
+            pt,
+            _MUTED,
+            bold=True,
+            align="ctr",
+            name="Legend: driving slack",
         )
     elif kind.startswith("risk-"):
         # the page's ``triangle(e.x + 5, cy, 3.6)``: apex up, in the probability colour
@@ -1087,7 +1163,19 @@ def render_onepager_pdf(
     provenance footer, ``product`` the program named as the file's Producer, ``payload`` the
     session JSON to embed (``None``: no attachment), ``made`` the date written as
     ``CreationDate`` (``None``: omitted — the bytes never depend on the clock)."""
-    lay = layout
+    return _document(
+        _timeline_page(layout, marking=marking, source=source),
+        title=layout.title,
+        product=product,
+        payload=payload,
+        made=made,
+        annex=_annex(layout, marking),
+    )
+
+
+def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
+    """One Timeline page — :func:`render_onepager_pdf`'s painting, moved here whole so a deck paints
+    each of its pages with it (LODESTAR 2.5, stage P)."""
     pg = _Page()
     _frame(pg, lay, marking, lay.x1)
     _lanes(pg, lay)
@@ -1131,11 +1219,12 @@ def render_onepager_pdf(
                 line=_WHITE,
                 name=f"Activity: {p.name}",
             )
+            _finished_part(pg, lay, p, lay.lanes[p.lane].color)
         if p.done and p.done_x is not None:
             _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
         impact = str(getattr(p, "impact", "") or "") if risk else ""
         risks_drawn = risks_drawn or risk
-        _label(pg, lay, p, (impact, _risk_color(p)) if impact else None, hue)
+        _label(pg, lay, p, [(impact, _risk_color(p))] if impact else [], hue)
         _dates(pg, lay, p, hue)
     _link_heads(pg, lay.links)  # over every item, under the data-date line (ADR-0543)
     _today(pg, lay)
@@ -1148,17 +1237,10 @@ def render_onepager_pdf(
         elif e.kind == "milestone":
             pg.shape(e.x + 1.5, cy - 3.5, 7, 7, _SYMBOL, prst="diamond", name="Legend: milestone")
         else:
-            _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color)
+            _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color, pt=lp)
         pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
     _footer(pg, lay, source, lay.x1, timeline_read_me(risks_drawn))
-    return _document(
-        pg,
-        title=lay.title,
-        product=product,
-        payload=payload,
-        made=made,
-        annex=_annex(lay, marking),
-    )
+    return pg
 
 
 def _tag_color(badge: str) -> str:
@@ -1178,7 +1260,19 @@ def render_onepager_compare_pdf(
     solid, an arrow per moved finish with its calendar-day delta, NEW / REMOVED / DUPLICATE NAME
     tags, the per-swimlane summary column (its strips squeezed to their boxes), and risks as
     triangles (ADR-0544). Parameters as :func:`render_onepager_pdf`."""
-    lay = layout
+    return _document(
+        _compare_page(layout, marking=marking, source=source),
+        title=layout.title,
+        product=product,
+        payload=payload,
+        made=made,
+        annex=_annex(layout, marking),
+    )
+
+
+def _compare_page(lay: CompareLayout, *, marking: str, source: str) -> _Page:
+    """One Compare page — :func:`render_onepager_compare_pdf`'s painting, moved here whole so a deck
+    paints each of its pages with it (LODESTAR 2.5, stage P)."""
     pg = _Page()
     _frame(pg, lay, marking, lay.summary_x1)
     pg.text(
@@ -1295,6 +1389,7 @@ def render_onepager_compare_pdf(
                     line=_WHITE,
                     name=f"Activity: {p.name}",
                 )
+                _finished_part(pg, lay, p, lay.lanes[p.lane].color)
         if p.done and p.done_x is not None:
             _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
         if risk:
@@ -1303,7 +1398,10 @@ def render_onepager_compare_pdf(
         else:
             delta_color = {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
             extra = p.delta
-        _label(pg, lay, p, (extra, delta_color) if extra else None, hue)
+        runs = [(extra, delta_color)] if extra else []
+        if p.slack:  # the driving-slack run follows (LODESTAR 2.5): neutral, or the inside ink
+            runs.append((p.slack, inside_ink(lay, hue) if p.inside else _MUTED))
+        _label(pg, lay, p, runs, hue)
         _dates(pg, lay, p, hue)
         if p.badge:
             pg.shape(
@@ -1355,14 +1453,117 @@ def render_onepager_compare_pdf(
         elif e.kind == "new":
             pg.shape(e.x, cy - 3, 10, 6, _NEW, prst="roundRect", name="Legend: new")
         else:
-            _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color)
+            _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color, pt=lp)
         pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
     _footer(pg, lay, source, lay.summary_x1, compare_read_me(lay.status_label, risks_drawn))
+    return pg
+
+
+# ── the deck: K pages in one file (LODESTAR 2.5, stage P) ────────────────────────────────────
+
+#: The heading of the page(s) after a deck's slides naming every logic link drawn on NEITHER
+#: slide because its two ends are on two slides (default words — the operator's to reword).
+LINKS_ANNEX_HEAD = "Logic links between slides"
+#: The links annex's rows end higher than the left-off annex's: its pages carry the source line.
+_LINKS_BOTTOM = 506.0
+
+
+def _links_annex(deck: Deck, marking: str, source: str) -> list[_Page]:
+    """The pages after a deck's slides that name its cross-slide logic links
+    (:func:`~schedule_forensics.reports.pptx.cross_slide_notes`, page order, each once) — ``[]``
+    when it has none. One numbered note per line, wrapped (nothing cut), as many pages as they
+    take; EVERY page carries both marking strips AND the source line (LAW 1)."""
+    count = len(deck.pages)
+    notes = list(dict.fromkeys(n for page in deck.pages for n in cross_slide_notes(page, count)))
+    if not notes:
+        return []
+    lay = deck.pages[0]
+    x, width = lay.lane_col_x0, lay.w - 2 * lay.lane_col_x0
+    rows: list[str] = []
+    for n, entry in enumerate(notes, start=1):
+        rows += wrap_lines(f"{n}. {entry}", width, lambda t: text_width(t, _ANNEX_PT)) or []
+    pitch = _ANNEX_PT * _ANNEX_PITCH
+    per = max(1, int((_LINKS_BOTTOM - _ANNEX_TOP) / pitch))
+    sheets = -(-len(rows) // per)
+    (lines, pt, sx, sy, sw, sh), _read_me = footer_boxes(lay, source, "", lay.w - x)
+    pages: list[_Page] = []
+    for k in range(sheets):
+        pg = _Page()
+        pg.text(
+            0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)"
+        )
+        pg.text(
+            0,
+            lay.h - 9,
+            lay.w,
+            8,
+            [marking],
+            6,
+            _CUI,
+            bold=True,
+            align="ctr",
+            name="CUI marking (bottom)",
+        )
+        head = LINKS_ANNEX_HEAD if sheets == 1 else f"{LINKS_ANNEX_HEAD} ({k + 1} of {sheets})"
+        pg.text(x, 14, width, 14, [head], 10, _INK, bold=True, name="Links between slides")
+        for i, line in enumerate(rows[k * per : (k + 1) * per]):
+            pg.text(
+                x,
+                _ANNEX_TOP + i * pitch,
+                width,
+                pitch,
+                [line],
+                _ANNEX_PT,
+                _INK,
+                name="Link between slides",
+            )
+        pg.text(sx, sy, sw, sh, lines, pt, _MUTED, name="Source")
+        pages.append(pg)
+    return pages
+
+
+def render_onepager_deck_pdf(
+    deck: Deck,
+    *,
+    marking: str,
+    source: str,
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    made: dt.date | None = None,
+) -> bytes:
+    """``deck``'s pages as ONE PDF of K pages (each painted as :func:`render_onepager_pdf` paints
+    one: marking strips and source line on every page), then the cross-slide links annex
+    (:func:`_links_annex`); the record attached ONCE. Nothing is left off for space, so no page
+    names a left-off row. A one-page deck with no such link is :func:`render_onepager_pdf`'s
+    bytes on that page."""
+    pages = [_timeline_page(page, marking=marking, source=source) for page in deck.pages]
     return _document(
-        pg,
-        title=lay.title,
+        pages[0],
+        title=deck.pages[0].title,
         product=product,
         payload=payload,
         made=made,
-        annex=_annex(lay, marking),
+        annex=[*pages[1:], *_links_annex(deck, marking, source)],
+    )
+
+
+def render_onepager_compare_deck_pdf(
+    deck: Deck,
+    *,
+    marking: str,
+    source: str,
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    made: dt.date | None = None,
+) -> bytes:
+    """A Compare ``deck`` as one PDF of K pages — :func:`render_onepager_deck_pdf` with each page
+    painted as :func:`render_onepager_compare_pdf` paints one."""
+    pages = [_compare_page(page, marking=marking, source=source) for page in deck.pages]
+    return _document(
+        pages[0],
+        title=deck.pages[0].title,
+        product=product,
+        payload=payload,
+        made=made,
+        annex=[*pages[1:], *_links_annex(deck, marking, source)],
     )

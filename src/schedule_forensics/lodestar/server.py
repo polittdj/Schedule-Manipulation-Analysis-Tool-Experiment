@@ -15,10 +15,22 @@ plus what a standard-library server needs on top — each item measured by ADR-0
 * **Size before bytes.** A POST's ``Content-Length`` is checked against the cap BEFORE anything
   is read (``rfile.read(n)`` allocates ``n`` up front), then the body is read in chunks, against
   a deadline for the WHOLE body — and read and parsed BEFORE the state lock is taken, so a client
-  that stalls or trickles its body holds up only itself. An upload's cap is the FILE cap plus
-  the multipart framing around the file, so a list just over the file cap reaches the route and
-  is refused by name on its page; a body past even that is refused unread, with the page's frame
-  (the credit and the marking), never a bare document (ADR-0539's review, UILD-4).
+  that stalls or trickles its body holds up no other request — save one kind: a list-slot upload
+  LARGER than 20 MB plus framing (a schedule may be 64 MB) takes the one-schedule-at-a-time gate
+  BEFORE its body is read, so while a client trickles such a body, every other upload that size
+  or a schedule is refused by name, for as long as the body may take — up to about
+  :data:`BODY_DEADLINE_S` + :data:`TIMEOUT_S` (90 s as shipped), not the larger of the two: the
+  deadline is checked as each chunk lands, so a read already waiting when it passes waits out
+  the socket's :data:`TIMEOUT_S` first. Measured with the deadline at 1 s and the timeout at
+  2 s (2026-12-04): a client that trickled to the deadline held the gate 1.00 s and was answered
+  408; one that trickled 0.9 s and then fell silent held it 2.81 s, until its read timed out; a
+  second such body meanwhile was refused at once, and the gate was free after each. Each
+  route's cap is fixed by its route before a byte is read — the list routes the schedule cap,
+  the risk register and a restore 20 MB — plus the multipart framing, so a file just over the
+  file cap reaches the route and is refused by name on its page; a body past even that is
+  refused unread, with the page's frame (the credit and the marking), never a bare document
+  (ADR-0539's review, UILD-4). A path that ends ``/upload`` and is no upload route is refused
+  before its body is read.
 * **A multipart upload is pre-scanned** — a few parts, each with short headers, none that is
   itself split into parts (``multipart/*`` or ``message/*``, as the email parser reads the part's
   own headers) — or it is refused before the email parser sees it: its cost grows faster than
@@ -39,8 +51,27 @@ plus what a standard-library server needs on top — each item measured by ADR-0
   ``Cache-Control: no-store`` on every page and export.
 * **The cross-site gate is exact.** Without ``Sec-Fetch-Site`` an ``Origin`` must be THIS server
   (``127.0.0.1:<port>`` / ``localhost:<port>``), not any loopback port.
-* **No socket code here** — the listening socket is the standard server's own — so the Law-1
-  transport census (``tests/ai/test_txlog_law1.py``) sees no new network site.
+* **A GET from another origin is answered only as a link to a page** (R-L1 (4)): a GET or HEAD
+  whose ``Sec-Fetch-Site`` is ``cross-site`` or ``same-site`` is answered only when it is a
+  top-level navigation to a document (``Sec-Fetch-Mode: navigate``, ``Sec-Fetch-Dest: document``)
+  of a path in :data:`PAGE_PATHS`; every other one — the state, an export, a static file — is
+  refused as a cross-site POST is. Such a page cannot READ an answer, but an answer that renders
+  the session TAKES the one-shot sentence a refusal left for the analyst. A GET or HEAD with NO
+  ``Sec-Fetch-Site`` is refused too when it carries an ``Origin`` that is not this server's own
+  (the POST door's rule, :func:`_same_origin`): a browser's WebSocket handshake carries ``Origin``
+  and no fetch metadata (Chromium 158, measured: E-07-F1), so a page of another origin was
+  answered — and took the sentence — that way. And a request asking to ``Upgrade`` the connection
+  (``Upgrade``, or ``Connection: upgrade``) is refused whoever sends it: LODESTAR speaks no
+  WebSocket, and no page of its own sends one (measured in Chromium: 0 of 96 requests). Two
+  limits, named: a request with no fetch metadata and NO ``Origin`` is answered as before — a
+  program on this machine sends that, and so does a browser that sends no fetch metadata for
+  another site's image or link (LS-V1-X1, measured: answered, and the sentence taken); and a link
+  from another site to a page opens it, and that page shows the sentence in its own window.
+* **A studio call that names a field twice is refused** — the form door keeps the first of a
+  repeated field, so the JSON door may not keep the last (one rule for both doors).
+* **No socket is made here** — the listening socket is the standard server's own — so the Law-1
+  transport census (``tests/ai/test_txlog_law1.py``) sees no new network site; only its options
+  before the bind are this module's (:func:`_bind_options`: no ``SO_REUSEADDR`` on Windows).
 """
 
 from __future__ import annotations
@@ -50,7 +81,9 @@ import email.parser
 import email.policy
 import http.server
 import json
+import os
 import re
+import socket
 import socketserver
 import threading
 import time
@@ -60,20 +93,29 @@ from importlib.resources import files
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from schedule_forensics.lodestar import intake, mpp_bridge
 from schedule_forensics.reports.onepager import OnePagerDoc, layout_json, parse_date
 from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
+from schedule_forensics.reports.schedule_read import MAX_SCHEDULE_BYTES
 from schedule_forensics.reports.tableset import TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as studio_actions
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_launch import lodestar_launch_html
+from schedule_forensics.web.lodestar_schedule import digest
 from schedule_forensics.web.lodestar_shell import NAME, lodestar_page, marking, stopped_page
-from schedule_forensics.web.lodestar_studio import PAGES, studio_page, studio_state
-from schedule_forensics.web.onepager import onepager_layout, onepager_template
-from schedule_forensics.web.onepager_compare import onepager_compare_layout
+from schedule_forensics.web.lodestar_studio import (
+    PAGES,
+    deck_blob,
+    source_line,
+    studio_page,
+    studio_state,
+)
+from schedule_forensics.web.onepager import onepager_deck, onepager_template
+from schedule_forensics.web.onepager_compare import onepager_compare_deck
 from schedule_forensics.web.security import _SECURITY_HEADERS, _csrf_safe
 
 #: An upload is a One-Pager list — a small workbook. Twenty megabytes is far past any list; the
@@ -87,8 +129,12 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 #: over :data:`MAX_UPLOAD_BYTES` reaches the route and is refused BY NAME on its page
 #: (``read_list``), not by a raw 413 (review UILD-4).
 MULTIPART_FRAMING_BYTES = 64 * 1024
-#: The upload routes' cap on the whole body — checked, like every cap, before a byte is read.
+#: The risk register's and a restore's cap on the whole body — and, until LODESTAR 2.5, every
+#: upload route's — checked, like every cap, before a byte is read.
 UPLOAD_BODY_CAP = MAX_UPLOAD_BYTES + MULTIPART_FRAMING_BYTES
+#: A list slot also takes a schedule (LODESTAR 2.5, CONTRACT G31): a native ``.mpp`` or its MS
+#: Project XML, whose cap is the reader's (an .xlsx over 20 MB is still refused, by its sentence).
+SCHEDULE_BODY_CAP = MAX_SCHEDULE_BYTES + MULTIPART_FRAMING_BYTES
 #: Every other POST is a small form (a title, two dates, a link's two keys).
 MAX_FORM_BYTES = 64 * 1024
 #: A connection that sends nothing for this long is dropped...
@@ -129,6 +175,31 @@ _UPLOAD_KINDS: dict[str, str] = {
     "/onepager/restore/upload": "restore",
     "/onepager-compare/restore/upload": "restore",
 }
+
+#: Each upload kind's body cap and, for a refusal, what it did not do (G46 d: each names its own).
+_CAPS: dict[str, int] = {
+    "list": SCHEDULE_BODY_CAP,
+    "risks": UPLOAD_BODY_CAP,
+    "restore": UPLOAD_BODY_CAP,
+}
+_NOT_DONE: dict[str, str] = {
+    "list": "List not loaded",
+    "risks": "Risk register not loaded",
+    "restore": "Slide not restored",
+}
+#: A second schedule upload while one is read (G31, G46 g) — refused at once, never queued.
+_BUSY = (
+    "Schedule not loaded — another schedule is being read right now, and LODESTAR reads one at a "
+    "time. Load it again once that one is done."
+)
+#: A schedule whose slot was replaced by another change since its request began — while its body
+#: arrived or while it was read (G31; the lead's ruling, 2026-12-04): never committed over it.
+_SLOT_MOVED = (
+    "{shown} was not loaded: {where} changed while it was read, so it was not put over that "
+    "change. Load it again if it is still the one wanted."
+)
+#: The documents a slot generation counts: the Timeline's list and Compare's PRIOR and CURRENT.
+SLOTS: tuple[str, ...] = ("onepager", "prior", "current")
 
 #: The ONLY static files LODESTAR serves (ADR-0543, LODESTAR 2.0 — none of Polaris²'s): the view
 #: switch (pre-paint), the A1 design tokens and the studio's styles, the slide's painter, the
@@ -181,9 +252,68 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     "/onepager-compare/example": ("example", "compare"),
     "/onepager/risks": ("risks", "timeline"),
     "/onepager-compare/risks": ("risks", "compare"),
+    # a schedule's own actions (LODESTAR 2.5, stage C): each form route beside its /api twin
+    "/onepager/mapping": ("mapping", "timeline"),
+    "/onepager-compare/mapping": ("mapping", "compare"),
+    "/onepager-compare/target": ("target", "compare"),
+    "/onepager-compare/slack": ("slack", "compare"),
 }
-#: Where a form route lands after its redirect (the links block, as v1 did, for a link change).
-_LANDING = {"links": "#lsLinks"}
+#: Where a form route lands after its redirect (the links block, as v1 did, for a link change;
+#: a schedule's driving-slack section for its target and switches).
+_LANDING = {"links": "#lsLinks", "target": "#lsSlack", "slack": "#lsSlack"}
+#: Where a ``mapping`` form lands: on the card of its own slot. The fragment goes into a
+#: ``Location`` header, so it is ONE OF THIS FIXED TABLE — chosen by the page and a slot that is
+#: exactly ``prior`` or ``current`` — and never built from the form's text.
+_FIELDS_LANDING = {
+    ("timeline", ""): "#lsFields",
+    ("compare", "prior"): "#lsFieldsPrior",
+    ("compare", "current"): "#lsFieldsCurrent",
+}
+
+
+#: The PAGES a page of another origin may still open with a link (R-L1 (4); attack SK8L-01) — the
+#: root's redirect, the launch screen and the two studios — and nothing else: a navigation to the
+#: state, an export or a static file from another origin is refused (``_Handler._gate``).
+PAGE_PATHS: frozenset[str] = frozenset({"/", "/launch", *(route for route, *_ in PAGES.values())})
+#: The ``Sec-Fetch-Site`` values a GET is answered on whatever it asks for: this page's own, an
+#: address typed or a bookmark (``none``), and none sent at all (the Origin line judges that one).
+#: Every OTHER value is a request a page of ANOTHER origin made the browser send — ``cross-site``,
+#: ``same-site``, and any value the gate does not know (LS-V2-G1: such a value passed).
+_OWN_SITES = frozenset({"", "same-origin", "none"})
+
+
+def _bind_options(os_name: str) -> tuple[tuple[int, int, int], ...]:
+    """The ``(level, option, value)`` set on the listening socket BEFORE it is bound — the ONE
+    place (R-L1 (6)). On POSIX, ``SO_REUSEADDR`` 1 (what ``http.server`` always set: a port left
+    in TIME_WAIT can be bound again at once). On Windows, NOT ``SO_REUSEADDR`` — there it lets a
+    SECOND socket bind the very port a live LODESTAR listens on, another account's too — and
+    ``SO_EXCLUSIVEADDRUSE`` 1 (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE": "All
+    server applications must set SO_EXCLUSIVEADDRUSE"). Its one cost — a port so held is not
+    bound again at once after close — is harmless: ``__main__`` falls back to a free port. The
+    constant exists only on Windows' Python; elsewhere a stand-in marks its place (only a test asks
+    for the Windows set there, and it is never applied to a socket)."""
+    if os_name == "nt":
+        exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", ~socket.SO_REUSEADDR)
+        return ((socket.SOL_SOCKET, exclusive, 1),)
+    return ((socket.SOL_SOCKET, socket.SO_REUSEADDR, 1),)
+
+
+def _no_repeat(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object's ``object_pairs_hook``: the object, or a refusal when a key is repeated."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise _Refused(400, "a request field is repeated")
+        out[key] = value
+    return out
+
+
+def _landing(action: str, page: str, form: dict[str, str]) -> str:
+    """The fragment a form route's redirect lands on (``""`` for none)."""
+    if action == "mapping":
+        slot = "" if page == "timeline" else form.get("slot", "")
+        return _FIELDS_LANDING.get((page, slot), "")
+    return _LANDING.get(action, "")
 
 
 def load_assets() -> dict[str, tuple[bytes, str]]:
@@ -272,19 +402,32 @@ def _safe_header(value: str) -> str:
 
 class LodestarServer(http.server.ThreadingHTTPServer):
     """The standard threading server, bound to 127.0.0.1 only, with the host-name lookup
-    ``HTTPServer.server_bind`` performs (``getfqdn``) skipped and every error kept off the
-    console."""
+    ``HTTPServer.server_bind`` performs (``getfqdn``) skipped, its socket's options before the
+    bind :func:`_bind_options`'s (never ``SO_REUSEADDR`` on Windows), and every error kept off
+    the console."""
 
     daemon_threads = True
+    #: ``socketserver`` would set ``SO_REUSEADDR`` itself; :meth:`server_bind` sets the options
+    allow_reuse_address = False
 
     def __init__(self, port: int, state: LodestarState, today: dt.date | None = None) -> None:
         self.state = state
         self.today = today
         self.assets = load_assets()
+        #: ONE schedule upload at a time — its body (when it is larger than today's upload cap),
+        #: its conversion and its XML parse (G31, G46 g); taken without waiting, never queued
+        self.gate = threading.Lock()
+        #: each slot's generation (:data:`SLOTS`): it moves on EVERY committed replacement of that
+        #: slot's document — counted here, under the session lock, by identity before and after
+        #: each action, so no writer is missed — and never goes back (G31, G46 f)
+        self.generations: dict[str, int] = dict.fromkeys(SLOTS, 0)
         super().__init__(("127.0.0.1", port), _Handler)
 
     def server_bind(self) -> None:
-        socketserver.TCPServer.server_bind(self)
+        # the OS name is read at bind time (a test reads the Windows set on any platform)
+        for level, option, value in _bind_options(os.name):
+            self.socket.setsockopt(level, option, value)
+        socketserver.TCPServer.server_bind(self)  # the bind itself, as the standard server does
         host, port = self.server_address[:2]
         self.server_name = str(host)
         self.server_port = int(port)
@@ -379,26 +522,31 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             threading.Thread(target=self.server.shutdown, daemon=True).start()
 
     def _refusal(self, refused: _Refused) -> _Reply:
-        """A refusal's reply: its reason as JSON — except a body too large on an upload route. A
-        person meets that one by choosing too big a file in the page's own form, so it is that
-        page's FRAME (the credit, the CURRENT marking top and bottom) with the cap named and a
-        way back, still 413 and still unread (review UILD-4)."""
-        page = _UPLOAD_PAGES.get(urlsplit(self.path).path)
-        if refused.status == 413 and page is not None and self._wants_json():
-            # the studio posted the file with fetch: it shows the page's own sentence
-            cap = MAX_UPLOAD_BYTES // (1024 * 1024)
-            return _json_error(f"List not loaded — the upload is over the {cap} MB cap.", 413)
-        if refused.status != 413 or page is None:
+        """A refusal's reply: its reason as JSON — except a body too large on an upload route,
+        or a schedule upload while another is read (429). A person meets those by choosing a
+        file in the page's own form, so each is that page's FRAME (the credit, the CURRENT marking
+        top and bottom) with its sentence — the route's own kind and cap — and a way back, still
+        unread (review UILD-4; G46 d)."""
+        path = urlsplit(self.path).path
+        page = _UPLOAD_PAGES.get(path)
+        if refused.status not in (413, 429) or page is None:
             return _json_error(refused.reason, refused.status)
+        sentence = refused.reason
+        if refused.status == 413:
+            kind = _UPLOAD_KINDS[path]
+            cap = (_CAPS[kind] - MULTIPART_FRAMING_BYTES) // (1024 * 1024)
+            sentence = f"{_NOT_DONE[kind]} — the upload is over the {cap} MB cap."
+        if self._wants_json():
+            # the studio posted the file with fetch: it shows the page's own sentence
+            return _json_error(sentence, refused.status)
         back, name = page
         body = (
-            '<div class="notice warn" role=alert>List not loaded — the upload is over the '
-            f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB cap.</div>"
+            f'<div class="notice warn" role=alert>{sentence}</div>'
             f'<p><a href="{back}">Back to the {name}</a></p>'
         )
         unclassified = self.server.state.unclassified
         page_html = lodestar_page(name, body, path=back, unclassified=unclassified)
-        return _Reply(413, page_html.encode("utf-8"), _HTML)
+        return _Reply(refused.status, page_html.encode("utf-8"), _HTML)
 
     def _gate(self, method: str) -> None:
         host = self.headers.get("Host", "").strip().lower()
@@ -415,6 +563,38 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 and _same_origin(fetch_site, origin, self.server.origin_hosts)
             ):
                 raise _Refused(403, "cross-site request refused")
+        elif not self._may_get():
+            raise _Refused(403, "cross-site request refused")
+
+    def _may_get(self) -> bool:
+        """A GET or HEAD a page of ANOTHER origin made the browser send (``Sec-Fetch-Site``
+        ``cross-site`` / ``same-site``, or a value the gate does not know — LS-V2-G1: fail closed)
+        is answered only as a top-level navigation to a document
+        of a page (:data:`PAGE_PATHS`) — a link followed; never an image, a script, a ``fetch``,
+        a frame, or a navigation to the state, an export or a static file (R-L1 (4); SK8L-01).
+        A request asking to ``Upgrade`` the connection is refused whoever sends it, and one with
+        NO ``Sec-Fetch-Site`` whose ``Origin`` is not this server's own is refused as the POST
+        door refuses it (:func:`_same_origin`) — a browser's WebSocket handshake from another
+        origin carries exactly that, and no fetch metadata (E-07-F1). ``same-origin``, ``none``,
+        and NO ``Sec-Fetch-Site`` with no ``Origin`` pass, as before: the last is a named limit —
+        a program on this machine, or a browser that sends no fetch metadata for another site's
+        image or link (LS-V1-X1), can still take the one-shot sentence."""
+        connection = (self.headers.get("Connection") or "").lower().split(",")
+        if "Upgrade" in self.headers or "upgrade" in (token.strip() for token in connection):
+            return False
+        site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if not site and not _same_origin(
+            None, self.headers.get("Origin"), self.server.origin_hosts
+        ):
+            return False
+        if site in _OWN_SITES:
+            return True
+        # ``cross-site``, ``same-site`` — and any value the gate does not know, judged like a
+        # foreign one (LS-V2-G1: it failed OPEN; no browser sends another today)
+        mode = (self.headers.get("Sec-Fetch-Mode") or "").strip().lower()
+        dest = (self.headers.get("Sec-Fetch-Dest") or "").strip().lower()
+        path = urlsplit(self.path).path
+        return mode == "navigate" and dest == "document" and path in PAGE_PATHS
 
     def _body(self, cap: int) -> bytes:
         raw = self.headers.get("Content-Length")
@@ -443,11 +623,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _upload(self) -> tuple[dict[str, str], str | None, bytes]:
         """``(fields, file name, file bytes)`` of a multipart form — parsed by the standard
-        library's email parser (round-trip-exact on binary workbooks, ADR-0539 measured)."""
+        library's email parser (round-trip-exact on binary workbooks, ADR-0539 measured) — under
+        its ROUTE's body cap (G31)."""
         ctype = self.headers.get("Content-Type", "")
         if not ctype.lower().startswith("multipart/form-data"):
             raise _Refused(400, "an upload must be multipart/form-data")
-        body = self._body(UPLOAD_BODY_CAP)
+        kind = _UPLOAD_KINDS.get(urlsplit(self.path).path, "")
+        body = self._body(_CAPS.get(kind, UPLOAD_BODY_CAP))
         boundary = _prescan(ctype, body)
         # the parser splits on the boundary the prescan split on — never the client's header
         msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
@@ -484,19 +666,24 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         st = self.server.state
         if method == "POST":
+            if path.endswith("/upload"):
+                return self._upload_route(path)
             # the body is read and parsed BEFORE the lock: a slow client holds up only itself
-            upload = self._upload() if path.endswith("/upload") else None
             body: dict[str, str] = {}
             preview: dict[str, Any] = {}
-            if upload is None and path.startswith("/api/"):
+            if path.startswith("/api/"):
                 preview = self._json_body(preview=path == "/api/preview")
                 body = {k: v for k, v in preview.items() if isinstance(v, str)}
-            elif upload is None:
+            else:
                 body = self._form()
             with st.lock:
-                if path.startswith("/api/"):
-                    return self._api(path, body, preview)
-                return self._post(path, upload, body)
+                before = _slots(st)
+                try:
+                    if path.startswith("/api/"):
+                        return self._api(path, body, preview)
+                    return self._post(path, body)
+                finally:
+                    self._count(before)
         if method in ("GET", "HEAD"):
             if path == "/" or path == "":
                 return _redirect("/onepager")
@@ -512,18 +699,131 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 return self._get(path)
         raise _Refused(405, "method not allowed")
 
+    def _upload_route(self, path: str) -> _Reply:
+        """An upload (G31): its route's cap, fixed before a byte is read; for a list slot the
+        kind told by the bytes (:mod:`~schedule_forensics.lodestar.intake`) — a workbook down
+        today's path, a schedule read OUTSIDE the session lock on this very thread (whose errors
+        are silenced: no worker thread), ONE at a time, and committed only if its slot was not
+        replaced since the request BEGAN: every slot's generation is taken before a byte of the
+        body is read and the slot's compared at the commit, so a change made while the body
+        arrived refuses it as one made while it was read does (the lead's ruling on G31,
+        2026-12-04). The gate is never waited for, and released on every path."""
+        if not self.headers.get("Content-Type", "").lower().startswith("multipart/form-data"):
+            raise _Refused(400, "an upload must be multipart/form-data")
+        kind = _UPLOAD_KINDS.get(path)
+        if kind is None:
+            raise _Refused(404, "no upload route here")  # refused before its body is read (G46 c)
+        srv, st = self.server, self.server.state
+        began: dict[str, int] = {}
+        if kind == "list":
+            with st.lock:
+                # every slot's generation as the request BEGINS, before a byte of its body is
+                # read (Compare's slot is named in the form, which only the body carries)
+                began = dict(srv.generations)
+        raw = self.headers.get("Content-Length", "")
+        declared = int(raw) if raw.strip().isdecimal() else 0
+        held = False
+        try:
+            if kind == "list" and UPLOAD_BODY_CAP < declared <= _CAPS[kind]:
+                # a body larger than today's cap takes the gate BEFORE it is read: at most one
+                # such body is held at a time (G46 g; map M2, H4)
+                held = srv.gate.acquire(blocking=False)
+                if not held:
+                    raise _Refused(429, _BUSY)
+            fields, name, data = self._upload()
+            page = "compare" if path.startswith("/onepager-compare") else "timeline"
+            params = {**fields, "page": page, "kind": kind}
+            sniffed = (
+                intake.sniff(data, name) if kind == "list" else intake.Sniffed(intake.WORKBOOK)
+            )
+            if sniffed.kind in (intake.WORKBOOK, intake.REFUSED):
+                if held:  # a workbook never holds the gate past its read
+                    srv.gate.release()
+                    held = False
+                return self._commit(page, params, name, data, sniffed.refusal or None)
+            if not held:
+                held = srv.gate.acquire(blocking=False)
+                if not held:
+                    raise _Refused(429, _BUSY)
+            slot = _slot_of(page, params.get("slot"))
+            got = intake.read(data, name, sniffed)  # the conversion and the parse: no lock held
+            if isinstance(got, str):
+                return self._commit(page, params, name, b"", got)
+            held_schedule = (got, digest(data))
+            return self._commit(page, params, name, b"", held_schedule, (slot, began[slot]))
+        finally:
+            if held:
+                srv.gate.release()
+
+    def _commit(
+        self,
+        page: str,
+        params: dict[str, str],
+        name: str | None,
+        data: bytes,
+        schedule: tuple[Any, str] | str | None,
+        moved: tuple[str, int] | None = None,
+    ) -> _Reply:
+        """The upload's action, under the session lock: ``schedule`` is ``None`` for today's
+        path, a sentence for a refusal, or a schedule with its digest — refused by name when its
+        slot's generation moved since its request began (``moved``: the slot and its generation
+        then)."""
+        st = self.server.state
+        with st.lock:
+            before = _slots(st)
+            try:
+                if moved is not None and self.server.generations[moved[0]] != moved[1]:
+                    where = (
+                        "the list slot"
+                        if moved[0] == "onepager"
+                        else f"the {moved[0].upper()} slot"
+                    )
+                    schedule = _SLOT_MOVED.format(shown=intake.shown(name), where=where)
+                outcome = studio_actions.perform(
+                    st,
+                    st.history,
+                    "upload",
+                    params,
+                    max_bytes=MAX_UPLOAD_BYTES,
+                    upload=(name, data),
+                    schedule=schedule,
+                )
+                landed = outcome.page or page  # a restore lands on the page its export came from
+                if self._wants_json():
+                    # the studio posts the file with fetch and repaints from the answer
+                    return self._studio(landed, reveal=outcome.label is not None, outcome=outcome)
+                return _redirect(PAGES[landed][0])
+            finally:
+                self._count(before)
+
+    def _count(self, before: tuple[OnePagerDoc | None, ...]) -> None:
+        """Move the generation of every slot whose document was replaced since ``before`` — the
+        ONE place slot generations are counted (G31): it sees every writer, the session lock
+        held, and never moves one back."""
+        now = _slots(self.server.state)
+        for slot, was, doc in zip(SLOTS, before, now, strict=True):
+            if doc is not was:
+                self.server.generations[slot] += 1
+
     def _json_body(self, *, preview: bool) -> dict[str, Any]:
         """A studio API call's body: one small JSON object (``Content-Type: application/json``,
         the form cap) whose values are strings, passed whole as the form path passes them (each
         action caps its own field). A PREVIEW may also carry a flag (``example``) and a list of
         two short dates (``window``). Anything else is refused by name before the lock is taken
-        — never read as a missing field (a ``"title": true`` once cleared the title)."""
+        — never read as a missing field (a ``"title": true`` once cleared the title).
+
+        A field named TWICE is refused too ("a request field is repeated"), a preview's included:
+        the form door keeps the first of a repeated field, and the JSON door kept the last, so
+        ``{"show": "off", "show": "on"}`` turned a switch ON. That is consistency, not a browser
+        defence — no browser page can send it (a cross-site JSON POST is refused, its preflight
+        405, and the studio's script builds an object): it holds the two doors to ONE rule
+        against a client that sends no fetch headers (attacks SKC1-08, SK8L-04)."""
         ctype = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
         if ctype != "application/json":
             raise _Refused(415, "a studio call must be application/json")
         raw = self._body(MAX_FORM_BYTES)
         try:
-            data = json.loads(raw.decode("utf-8") or "{}")
+            data = json.loads(raw.decode("utf-8") or "{}", object_pairs_hook=_no_repeat)
         except (UnicodeDecodeError, ValueError) as exc:
             raise _Refused(400, "the request body is not JSON") from exc
         if not isinstance(data, dict):
@@ -622,13 +922,23 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 raw["succ"],
                 str(raw.get("kind") or "FS"),
             )
-        if compare:
-            clay = onepager_compare_layout(copy, today, made)
-            blob = compare_layout_json(clay) if clay is not None else None
-        else:
-            lay = onepager_layout(copy, today, made)
-            blob = layout_json(lay) if lay is not None else None
-        out = {"page": page, "layout": blob, "dataDate": today.isoformat()}
+        # the copy's DECK (LODESTAR 2.5, stage P): ``layout`` is its page 1, then the state's three
+        # pages keys (null at one slide) — the studio previews the page it shows. ``source`` is
+        # the COPY's source line (R-50): a slide printed while it shows a preview says the line
+        # of what it shows, never the committed session's
+        seam = onepager_compare_deck if compare else onepager_deck
+        deck = seam(copy, today, made)
+        blob = None
+        if deck is not None:
+            first = deck.pages[0]
+            blob = compare_layout_json(first) if compare else layout_json(first)
+        out = {
+            "page": page,
+            "layout": blob,
+            "dataDate": today.isoformat(),
+            "source": source_line(copy, page, deck, made),
+            **deck_blob(deck),
+        }
         return _Reply(200, json.dumps(out, ensure_ascii=False).encode("utf-8"), _JSON)
 
     def _get(self, path: str) -> _Reply:
@@ -658,7 +968,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if path == "/export/xlsx/risks-template":
             return _Reply(
                 200,
-                render_xlsx(risk_template()),
+                # the printed header / footer follow the session's marking (R-92): its sentence
+                # only when UNCLASSIFIED; None keeps ADR-0113's CUI words, byte for byte
+                render_xlsx(risk_template(), marking=text if st.unclassified else None),
                 _EXPORT_MEDIA["xlsx"][0],
                 (("Content-Disposition", 'attachment; filename="risk-register-template.xlsx"'),),
             )
@@ -678,9 +990,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                     got = actions.compare_workbook(st, today, made, NAME)
                 if isinstance(got, str):
                     return _json_error(got)
+                sheet_marking = text if st.unclassified else None  # R-92, as above
+                body = (
+                    render_xlsx(got, marking=sheet_marking)
+                    if render is render_xlsx
+                    else render(got)
+                )
                 return _Reply(
                     200,
-                    render(got),
+                    body,
                     media,
                     (("Content-Disposition", f'attachment; filename="{fname}.{fmt}"'),),
                 )
@@ -689,37 +1007,26 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def _wants_json(self) -> bool:
         return "application/json" in self.headers.get("Accept", "")
 
-    def _post(
-        self,
-        path: str,
-        upload: tuple[dict[str, str], str | None, bytes] | None,
-        form: dict[str, str],
-    ) -> _Reply:
+    def _post(self, path: str, form: dict[str, str]) -> _Reply:
         st = self.server.state
-        if path in _UPLOAD_PAGES and upload is not None:
-            fields, name, data = upload
-            page = "compare" if path.startswith("/onepager-compare") else "timeline"
-            params = {**fields, "page": page, "kind": _UPLOAD_KINDS[path]}
-            outcome = studio_actions.perform(
-                st, st.history, "upload", params, max_bytes=MAX_UPLOAD_BYTES, upload=(name, data)
-            )
-            landed = outcome.page or page  # a restore lands on the page its export came from
-            if self._wants_json():
-                # the studio posts the file with fetch and repaints from the answer
-                return self._studio(landed, reveal=outcome.label is not None, outcome=outcome)
-            return _redirect(PAGES[landed][0])
         get = form.get
         if path == "/quit":
             self._quit = True  # the server stops once this page is written (``_dispatch``)
-            return _html(stopped_page(unclassified=st.unclassified))
+            # every conversion is ended and its folder removed FIRST, so that the page says what
+            # is still on disk — a copy of a schedule is never left unmentioned (G33, G47)
+            left = mpp_bridge.stop()
+            said = tuple(mpp_bridge.left_behind(folder) for folder in left)
+            return _html(stopped_page(unclassified=st.unclassified, left_behind=said))
         back = get("next", "")
         back = back if back in ("/onepager", "/onepager-compare") else "/onepager"
         if path == "/marking":
+            # the page the form lands on gets a refusal's sentence on its banner (R-113 (2))
+            landed = "compare" if back == "/onepager-compare" else "timeline"
             studio_actions.perform(
                 st,
                 st.history,
                 "marking",
-                {"marking": get("marking", "")},
+                {"marking": get("marking", ""), "page": landed},
                 max_bytes=MAX_UPLOAD_BYTES,
             )
             return _redirect(back)
@@ -737,7 +1044,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         studio_actions.perform(
             st, st.history, action, {**form, "page": page}, max_bytes=MAX_UPLOAD_BYTES
         )
-        return _redirect(PAGES[page][0] + _LANDING.get(action, ""))
+        return _redirect(PAGES[page][0] + _landing(action, page, form))
 
     def _download(self, got: actions.Download | str) -> _Reply:
         if isinstance(got, str):
@@ -760,6 +1067,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(reply.body)
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
+
+
+def _slots(st: LodestarState) -> tuple[OnePagerDoc | None, ...]:
+    """The documents of :data:`SLOTS`, in order."""
+    return (st.onepager, st.onepager_prior, st.onepager_current)
+
+
+def _slot_of(page: str, slot: str | None) -> str:
+    """The slot an upload to ``page`` replaces: the Timeline's list, or the Compare slot named
+    as ``perform`` reads it (``current`` when none is)."""
+    if page != "compare":
+        return "onepager"
+    return "prior" if (slot or "current").strip().lower() == "prior" else "current"
 
 
 def _same_origin(fetch_site: str | None, origin: str | None, hosts: frozenset[str]) -> bool:

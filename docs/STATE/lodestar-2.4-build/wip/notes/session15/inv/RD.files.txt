@@ -1,0 +1,14 @@
+wip/notes/session12/notes/ATK-D2e-RETURN.md | lines read 1-32 | items 25
+wip/notes/session12/notes/ATK-Pb-RETURN.md | lines read 1-49 | items 25
+wip/notes/session12/notes/ATK-Pj-RETURN.md | lines read 1-28 | items 18
+wip/notes/session12/notes/ATK-Pq-RETURN.md | lines read 1-23 | items 19
+wip/notes/session12/notes/ATK2-D2e-RETURN.md | lines read 1-44 | items 28
+wip/notes/session12/notes/ATK2-Pj-RETURN.md | lines read 1-51 | items 28
+wip/notes/session12/notes/D2e-brief-RETURN.md | lines read 1-28 | items 15
+wip/notes/session12/notes/D2e-RETURN.md | lines read 1-47 | items 38
+wip/notes/session12/notes/D2e-fix-v1-r1-RETURN.md | lines read 1-36 | items 7
+wip/notes/session12/notes/D2e-fix-v1-r2-RETURN.md | lines read 1-37 | items 11
+wip/notes/session12/notes/D2e-fix-v2-r1-RETURN.md | lines read 1-38 | items 4
+wip/notes/session12/notes/D2e-fix-v2-r2-RETURN.md | lines read 1-42 | items 7
+wip/notes/session12/notes/D2e-v1-RETURN.md | lines read 1-29 | items 14
+wip/notes/session12/notes/D2e-v1-r1-RETURN.md | lines read 1-28 | items 13

@@ -1,0 +1,268 @@
+{
+ "area": "E-21",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "LAW1-103",
+   "verdict": "HOLDS",
+   "oracle": "A census by my own script (worklist.json + the other verifiers' json), and each list a restated line points to mapped line by line: by the line's srcs where an entry cites it, by content where none does. Red seen: the srcs check prints NO ENTRY for the Pe brief's and the D2 plan's lists.",
+   "evidence": "scratch/E-21/census.py over worklist.json + every notes/E-*-v1.json: 335 open NUM / LAW1 canonical lines, ALL in areas E-01..E-21 (LAW1 135, NUM 200); outside the areas only 6 stage-F wheel/installer NUM lines (list stagef), 40 ruling-16 lines (awaits-operator, R-74) and 26 superseded. Every entry of E-01..E-20 carries a verdict in its area's v1.json (324 entries: HOLDS 298, FAILS 11, UNVERIFIED 8, MOOT 7); 0 entries without a verdict.",
+   "process_line": "\"every NUMBERS / LAW 1 line waits for a Fable check (stage E)\" (session9/NEXT-LEAD-PROMPT.md:7) - a process line; in today's terms the check is running and the census above is what can be computed.",
+   "lines": [
+    {
+     "id": "LAW1-069",
+     "covered_by": "the census (every open LAW1 line is in E-01..E-20, each with a verdict)"
+    },
+    {
+     "id": "LAW1-072",
+     "covered_by": "D2's LAW 1 items by content (D2-PLAN.md :382-:395 has no entry by srcs): extras + sentinel + no slack in alt text -> E-05 LAW1-115 HOLDS, LAW1-116 HOLDS, LAW1-104 HOLDS; slack legend / long name -> E-11 LAW1-122 HOLDS, NUM-152 HOLDS"
+    },
+    {
+     "id": "LAW1-077",
+     "covered_by": "E-05 LAW1-083 HOLDS (load sentence, toast, labels), LAW1-086 HOLDS (the log label's mutant red), LAW1-049 HOLDS"
+    },
+    {
+     "id": "LAW1-078",
+     "covered_by": "E-05 LAW1-084 was UNVERIFIED there ('read, not executed'). CHECKED HERE by running: scratch/E-21/toast_probe.py (real server + real lodestar_studio.js in Chromium 158, the moving call held by page.route) -> 8 not-sent toasts, each == the sentence typed by hand: undo, redo, clear, upload, example (Timeline), swap, undo (Compare), and the plural '2 choices waiting for PRIOR and CURRENT were not sent: a file was loaded into its slot.'; 0 of 54 schedule words (task names, field labels / aliases / keys incl. the five-mark alias, the file names) in any of them. NOT executed: the cause 'the page was left' (lodestar_studio.js:129) and the 'this page' fallback."
+    },
+    {
+     "id": "LAW1-079",
+     "covered_by": "E-05 LAW1-085 HOLDS (the picker: selected items only), LAW1-049 HOLDS (field labels page-only)"
+    },
+    {
+     "id": "LAW1-080",
+     "covered_by": "the census"
+    },
+    {
+     "id": "LAW1-081",
+     "covered_by": "as LAW1-072"
+    },
+    {
+     "id": "LAW1-118",
+     "covered_by": "E-05 LAW1-115 HOLDS (D2c: alt text unchanged, slack run only where set, names escaped)"
+    },
+    {
+     "id": "LAW1-176",
+     "covered_by": "STAGE-E-G5.md L1-L17 (:19-:35; identical to G5-CRITIC2.md's 17 lines by diff): L1 E-02 LAW1-191 HOLDS; L2 E-04 LAW1-S01 FAILS (E-04-F1, PRODUCT, R-79); L3 E-02 LAW1-247 HOLDS; L4 E-06 LAW1-248 HOLDS; L5 E-06 LAW1-249 HOLDS; L6 E-06 LAW1-250 HOLDS; L7 E-12 LAW1-251 HOLDS; L8 E-03 LAW1-270 HOLDS; L9 E-04 LAW1-253 HOLDS; L10 E-02 LAW1-254 HOLDS; L11 E-06 LAW1-185 HOLDS; L12 E-05 LAW1-256 HOLDS; L13 E-05 LAW1-257 HOLDS; L14 E-14 LAW1-258 FAILS (E-14's findings); L15 E-18 LAW1-190 HOLDS; L16 E-04 LAW1-260 HOLDS; L17 E-04 LAW1-267 HOLDS"
+    },
+    {
+     "id": "LAW1-203",
+     "covered_by": "the Pe BRIEF's list is session12/briefs/G6/Pe.md:147-149 (no entry by srcs; the worklist's pointer resolves to the builder's notes session13/notes/G6/Pe.md). By content: strips + one source line on every slide / page / sheet -> E-02 LAW1-278 HOLDS, LAW1-311 HOLDS; sentinel -> E-05 LAW1-277 HOLDS, LAW1-279 HOLDS; five marks -> E-06 LAW1-302 HOLDS; R-56's no-slide print -> E-01 LAW1-S02 HOLDS, E-02 LAW1-274 HOLDS"
+    },
+    {
+     "id": "LAW1-218",
+     "covered_by": "E-06 LAW1-169 HOLDS (Pq: the deck blob escaped, sentinel absent)"
+    },
+    {
+     "id": "LAW1-238",
+     "covered_by": "checked here by reading the tree: app.css:1329 is the only rule with ':has(+ .op-pager)' and sets max-width:none on .op-host (layout; at K >= 2 the print hides the frame). The fixer's own diff cannot be isolated (commit e60ccf4f is all of G5): UNVERIFIED as a diff. The sheets' strips and line: E-02 LAW1-191 HOLDS, E-04 LAW1-S01 (FAILS for another cause, E-04-F1)"
+    }
+   ]
+  },
+  {
+   "id": "NUM-117",
+   "verdict": "HOLDS",
+   "oracle": "As LAW1-103: the census, and each pointed-to list mapped line by line.",
+   "evidence": "scratch/E-21/census.py over worklist.json + every notes/E-*-v1.json: 335 open NUM / LAW1 canonical lines, ALL in areas E-01..E-21 (LAW1 135, NUM 200); outside the areas only 6 stage-F wheel/installer NUM lines (list stagef), 40 ruling-16 lines (awaits-operator, R-74) and 26 superseded. Every entry of E-01..E-20 carries a verdict in its area's v1.json (324 entries: HOLDS 298, FAILS 11, UNVERIFIED 8, MOOT 7); 0 entries without a verdict.",
+   "process_line": "\"Every NUMBERS and LAW 1 item is re-checked by you on Fable before anything merges\" (session8/NEXT-LEAD-PROMPT.md:29) - a process line.",
+   "lines": [
+    {
+     "id": "NUM-101",
+     "covered_by": "the core cut it describes is gone (D2 is built): shading E-10, slack E-11, extras E-05, tones E-15"
+    },
+    {
+     "id": "NUM-107",
+     "covered_by": "D2's NUMBERS items by content: progress_x -> E-10 NUM-170 HOLDS, NUM-325 HOLDS; format_value_days / slack_run / extras_text -> E-11 NUM-152 HOLDS; the two-day-lengths sentence -> E-11 NUM-021 FAILS (E-11's findings); tones / LANE_TONE -> E-15 NUM-304 HOLDS, NUM-033 HOLDS"
+    },
+    {
+     "id": "NUM-121",
+     "covered_by": "where a completed span ends: E-09 (NUM-247, NUM-254, NUM-259, NUM-214, NUM-221: all HOLDS), E-10 NUM-170 HOLDS"
+    },
+    {
+     "id": "NUM-125",
+     "covered_by": "as NUM-107"
+    },
+    {
+     "id": "NUM-190",
+     "covered_by": "Pa's headline -> E-12 NUM-494 HOLDS; the change-summary box -> E-12 NUM-501 HOLDS; the census counts -> E-19 NUM-354 HOLDS"
+    },
+    {
+     "id": "NUM-318",
+     "covered_by": "D2p's builder list -> E-15 NUM-298 HOLDS, NUM-316 HOLDS. V1 and V12 sit in BACKLOG-135, in no check area - checked here: V12 LABEL_VARIANCE = False at the head (reports/onepager_compare.py:1291), so no shipped difference; V1 by READING only (lodestar_slide.js:153: the mark is a copy of the bar's box clipped to a band, so a band that starts left of x0 adds nothing) - not run"
+    },
+    {
+     "id": "NUM-403",
+     "covered_by": "R-35 per slide -> E-12 NUM-501 HOLDS; pager K == headline K -> E-12 NUM-476 HOLDS (+ ZF09-031 open with the operator's list); the help's 'to whole days' -> E-09 NUM-483 UNVERIFIED (against MS Project, by construction); source's clock -> E-04 NUM-484 HOLDS"
+    },
+    {
+     "id": "NUM-425",
+     "covered_by": "STAGE-E-G5.md N1-N13 (:5-:17; identical to G5-CRITIC2.md's 13 by diff): N1 E-12 NUM-475 HOLDS; N2 E-12 NUM-476 HOLDS; N3 E-12 NUM-477 HOLDS; N4 E-12 NUM-478 HOLDS; N5 E-18 NUM-434 HOLDS; N6 E-12 NUM-501 HOLDS; N7 E-16 NUM-481 HOLDS; N8 E-12 NUM-482 HOLDS; N9 E-09 NUM-483 UNVERIFIED; N10 E-04 NUM-484 HOLDS; N11 E-16 NUM-485 HOLDS; N12 E-12 NUM-501 HOLDS; N13 E-04 NUM-489 HOLDS. W1-W6 are RECORD-137..142 (the operator's words, list 'record', open): not a check area's"
+    },
+    {
+     "id": "NUM-439",
+     "covered_by": "the Pe BRIEF's NUMBERS list (session12/briefs/G6/Pe.md:143-146), by content: K and items per page, pdf pages, sheets -> E-16 NUM-529 HOLDS; R-56's sheets -> E-16 NUM-512 HOLDS; F-2 lane index >= 10 -> E-15 NUM-511 HOLDS; the real files' K -> E-20 NUM-436 HOLDS"
+    },
+    {
+     "id": "NUM-453",
+     "covered_by": "Pq: E-12 NUM-405 HOLDS; E-16 NUM-384 HOLDS"
+    },
+    {
+     "id": "NUM-467",
+     "covered_by": "three fixers' 'none new' - process statements; what each touched: the one-shot store -> E-06 LAW1-250 HOLDS; the full-screen rule -> see LAW1-238"
+    },
+    {
+     "id": "NUM-504",
+     "covered_by": "as NUM-403"
+    }
+   ]
+  },
+  {
+   "id": "NUM-377",
+   "verdict": "HOLDS",
+   "oracle": "The two files re-run at the head by me; the counts read off the summary lines (the note's counts are testimony of the G2 head).",
+   "evidence": "cd $B/wt/E-21; PYTHONPATH=$B/wt/E-21/src:$B/wt/E-21/tests python -u -m pytest tests/reports/test_deck_oracle_rules.py -q -p no:cacheprovider -> '44 passed in 122.47s' exit 0 (rules.out); the renamed test stands at :572. tests/reports/test_onepager_page_space.py -> '203 passed in 67.48s' exit 0 (page_space.out). Both counts equal the note's. NOT re-run: ruff / format (the lead's gate); the '1 failed, 43 passed' before the fix (no mutant: skipped by the launch)."
+  },
+  {
+   "id": "NUM-006",
+   "verdict": "HOLDS",
+   "oracle": "MS Project's field ids typed by hand (Flag1..Flag10 = 188743752..188743761, Flag11..Flag20 = 188743972..188743981) applied to my own ElementTree read of the file's bytes; set beside the card's <select name=include> parsed from GET /onepager after a real upload to the real LodestarServer.",
+   "evidence": "PYTHONPATH=$B/wt/E-21/src:tests:tests/lodestar python -u $B/scratch/E-21/flag_probe.py tests/fixtures/golden/fuse_ltf/Large_Test_File{,2}.mspdi.xml.gz -> both files: 'flags by id [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 15, 16, 17, 18, 19] == flags offered [same] -> True'; the option values are ext:<my id> for each; red twins on the same bytes: FieldName Flag19 -> 'Flag21' / 'Flag0' / 'Enterprise Flag19' is NOT offered. The page's words: 'Choose the include flag…', '(Flag1 to Flag20)' (lodestar_studio.py:194), 'not a Yes / No field of this schedule' (lodestar_schedule.py:773); ruling 19's 'may say' obliges nothing. No other area holds this line."
+  },
+  {
+   "id": "NUM-040",
+   "verdict": "MOOT",
+   "oracle": "A process line for stage F; nothing to compute at stage E.",
+   "evidence": "Quote (NEXT-SESSION.md:483): 'the ADR the next free number that day ... fetch and list the open pull requests before taking either; the wheel and the nine installers LAST.' Carried by STAGEF-018 and STAGEF-022 (list stagef, open). Today's facts, read: the head and origin/main both end at docs/adr/0566; web/lodestar_shell.py:34 VERSION = \"2.4.0\" (R-80 (iii): stage F's bump). The numbers the line names (0555-0561) are of 2026-12-04 and are no longer the free ones."
+  },
+  {
+   "id": "NUM-097",
+   "verdict": "HOLDS",
+   "oracle": "My own scan (words typed in the probe: row(s), list(s), sheet(s), column(s), cell(s)) of the page text and the state of a session that holds ONLY schedules, through the real server; then each hit read.",
+   "evidence": "python -u $B/scratch/E-21/words_probe.py -> Timeline: 'Source: March.xml · 4 items · generated 2026-12-10 by LODESTAR'; Compare: 'Prior: March.xml · Current: April.xml · 4 rows · moves in calendar days · generated 2026-12-10 by LODESTAR'. The build's own guard: tests/lodestar/test_lodestar_schedule_words.py '109 passed in 22.51s'. HOLDS where the function can know (Words, reports/onepager.py:726; 12 typed phrases, LIST_WORDS) with TWO recorded leftovers, neither new: (1) the sheet line's 'N rows' for a pair of schedules = E-04-T1, A178:155 RECORD, operator question Q6; (2) the rail's any-slot words '1 · The list' (lodestar_studio.py:1666), 'Clear list' (:1629), '1 · The two lists' (:1765), 'which list is PRIOR' (:1761), nav 'Compare two lists' (:162) = REST-OF-C-PLAN.md:129 / :234 L-d 'stay', STAGEF-050 open. See E-21-T1."
+  },
+  {
+   "id": "NUM-118",
+   "verdict": "UNVERIFIED",
+   "oracle": "None possible at this head: the 36 is the difference of two session-8 runs, and Z-b's worktree is gone.",
+   "evidence": "Quote (session8/S8-lead.md:299): 'Z-b's own figure for the same set, \"4224 passed\", is 36 more than the lead's count and is NOT explained ... the lead's figure is the one to use.' Arithmetic 4224 - 4188 = 36. Nothing at the head rests on it (later whole-set counts replaced both: 4227 at 49dad5fc). Would settle it: Z-b's own tree at its run; a collect-only at 254ea1f9 would give the lead's side only."
+  },
+  {
+   "id": "NUM-131",
+   "verdict": "HOLDS",
+   "oracle": "Hand arithmetic: whole-swimlane next-fit against ceil(total / capacity) at the capacity the same note measured (S8-lead.md:462 'largest n with row_h>=7.0: 59').",
+   "evidence": "[30,30,30,30]: 30+30 = 60 > 59 -> 4 slides by lane; 120/59 -> 3. [20,45,20,45]: 65 > 59 -> 4; 130/59 -> 3. [58,2,58,2]: 60 > 59 -> 4; 120/59 -> 3. [40,40,40]: 3; 3. [10]x12: 5+5+2 lanes -> 3; 3. Equal to the note's 4/3, 4/3, 4/3, 3/3, 3/3. A stand-in of session 8's plan, not product code: the product's cut is E-17 NUM-161 HOLDS (E-17-v1)."
+  },
+  {
+   "id": "NUM-165",
+   "verdict": "HOLDS",
+   "oracle": "The tripwire file run at the head by me; its count read off the summary line.",
+   "evidence": "cd $B/wt/E-21; PYTHONPATH=$B/wt/E-21/src:$B/wt/E-21/tests python -u -m pytest tests/reports/test_record_2_2.py -q -p no:cacheprovider -> '22 passed in 2.17s' exit 0 (record22.out) == the note's 22. The record itself is E-14's (NUM-183 HOLDS). The whole regression set's '4227 passed, 1 skipped, 2 deselected' at 49dad5fc is a record of that head: NOT re-run (a directory run of about 22 minutes; a verifier runs named files only)."
+  },
+  {
+   "id": "NUM-177",
+   "verdict": "HOLDS",
+   "oracle": "The same file run twice at the head by me: in the worktree, and in a `git archive HEAD src tests tools lodestar pyproject.toml` copy that has no 00_REFERENCE_INTAKE.",
+   "evidence": "worktree: cd $B/wt/E-21; PYTHONPATH=$B/wt/E-21/src:$B/wt/E-21/tests python -u -m pytest tests/lodestar/test_lodestar_server.py -q -p no:cacheprovider -> '197 passed in 31.58s' (server_wt.out). Copy (scratch/E-21/noint, PYTHONPATH its own src:tests, import path printed): '34 failed, 162 passed, 1 skipped, 32 warnings in 186.16s' (server_noint.out); the 34 are FileNotFoundError on the .mpp / 'the .mpp never reached the converter'. Equal to PLAN-R.md:227 to the count; 34 + 162 + 1 = 197."
+  },
+  {
+   "id": "NUM-192",
+   "verdict": "MOOT",
+   "oracle": "A process line whose rule a later ruling changed; its count is NUM-165's.",
+   "evidence": "Quote (session9/NEXT-LEAD-PROMPT.md:26): 'last green: \"4227 passed, 1 skipped, 2 deselected\"' and 'run before every push'. Changed by ADR-0564 (CLAUDE.md, Commands): 'each commit runs the statics ... plus the tests the change touches; once per stage join the whole suite runs'. The pointers stand: tests/lodestar/test_lodestar_py310.py:24 reads LODESTAR_PYTHON310; tests/web/test_monolith_split_contract.py exists. The count is not re-run (see NUM-165)."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-21-T1",
+   "class": "TEXT",
+   "law": "none (words; the lead's V3 ruling)",
+   "title": "test_no_surface_of_a_schedule_session_calls_it_a_list_or_its_tasks_rows is false of the studio's rail too, not only of the sheet line (widens E-04-T1; same test)",
+   "repro": "PYTHONPATH=$B/wt/E-21/src:$B/wt/E-21/tests:$B/wt/E-21/tests/lodestar python -u $B/scratch/E-21/words_probe.py",
+   "printed": "timeline page text: '… 1 · The list March.xml a schedule · 4 items · 2 swimlanes …', '… Clear list Load the example list …'; compare: '… 1 · The two lists PRIOR … Loaded March.xml · a schedule', '… the page never guesses which list is PRIOR.'; state source 'Prior: March.xml · Current: April.xml · 4 rows · …'",
+   "files": [
+    "tests/lodestar/test_lodestar_schedule_words.py:2532 (LIST_WORDS: 12 typed phrases), :2551 (LIST_WORDS_LATER = ()), :2588 (the test's name and docstring)",
+    "src/schedule_forensics/web/lodestar_studio.py:162, :1629, :1666, :1761, :1765"
+   ],
+   "not_established": "Whether the rail's words should change: REST-OF-C-PLAN.md:234 L-d ruled they stay and STAGEF-050 lists them for stage F; session8/S8-lead.md:141 called '1 · The two lists' exempt 'until D2', and no exemption or pattern names it at the head."
+  },
+  {
+   "id": "E-21-N1",
+   "class": "NOTE",
+   "law": "1",
+   "title": "E-05's one line left 'read, not executed' (LAW1-084, the dropped-choice toast) is now executed: 8 toasts equal the typed sentences, no schedule word in any",
+   "repro": "E21_SCRATCH=$B/scratch/E-21 PYTHONPATH=$B/wt/E-21/src:$B/wt/E-21/tests:$B/wt/E-21/tests/lodestar python -u $B/scratch/E-21/toast_probe.py",
+   "printed": "8 x '[OK ]' (undo, redo, clear, upload, example, swap, undo on CURRENT's card, two waiting choices dropped by an upload: '2 choices waiting for PRIOR and CURRENT were not sent: a file was loaded into its slot.'); page errors [], foreign requests []",
+   "files": [
+    "src/schedule_forensics/web/static/lodestar_studio.js:69-98, :104-116, :129, :154, :478"
+   ],
+   "not_established": "The cause 'the page was left' (:129) and the 'this page' fallback were not staged. Teeth: tests/ names four of the sentences (test_lodestar_studio_browser.py:1913, :2202-2205); 'Redo was sent first', 'the slot was cleared', 'the example was loaded first', 'choices waiting for' and 'the page was left' are in no test (grep over tests/: 0 lines) - no mutant was run against them (mutants skipped by the launch)."
+  },
+  {
+   "id": "E-21-N2",
+   "class": "NOTE",
+   "law": "both",
+   "title": "Two lists the process lines point to have no work-list entry by their own lines (the Pe brief's stage-E lists; the D2 plan's WAITS list); both are covered by content, and the pointer to Pe.md resolves to the wrong file",
+   "repro": "python3 $B/scratch/E-21/g5map.py (30 of 30 STAGE-E-G5 lines map by srcs); the same lookup over session12/briefs/G6/Pe.md:100-157 and session8/plan9/D2-PLAN.md:1-420 prints no entry",
+   "printed": "'lines 30 without an entry 0'; Pe brief and D2 plan: no line printed",
+   "files": [
+    "worklist.json (LAW1-103 / NUM-117 pointers_found: 'planR/briefs/G6/Pe.md -> …/session13/notes/G6/Pe.md (by name)')",
+    "docs/STATE/lodestar-2.4-build/wip/notes/session12/briefs/G6/Pe.md:143-149",
+    "docs/STATE/lodestar-2.4-build/wip/notes/session8/plan9/D2-PLAN.md:382-395"
+   ],
+   "not_established": "That the content match is complete to the word: it was made by reading each list beside the areas' claims, not by a script."
+  },
+  {
+   "id": "E-21-N3",
+   "class": "NOTE",
+   "law": "2",
+   "title": "D2p-v1 handed its survivors V1 and V12 to stage E as NUMBERS lines; the work-list holds them only in the backlog (BACKLOG-135), in no check area",
+   "repro": "grep -n LABEL_VARIANCE src/schedule_forensics/reports/onepager_compare.py; sed -n 153p src/schedule_forensics/web/static/lodestar_slide.js",
+   "printed": "'1291:LABEL_VARIANCE = False'; ':153 if (px < p.x1) g.appendChild(clipped(clip, id + \"-m\", box, Math.max(p.x0, px - 1), px, …'",
+   "files": [
+    "docs/STATE/lodestar-2.4-build/wip/notes/session11/notes/D2p-v1-RETURN.md:24-25, :38"
+   ],
+   "not_established": "V1's equivalence was read, not run (it rests on the mark being a copy of the bar's own box; a bar whose box starts left of p.x0 was not looked for)."
+  },
+  {
+   "id": "E-21-N4",
+   "class": "NOTE",
+   "law": "2",
+   "title": "The include flag is told by the field's NAME alone (Flag1..Flag20); a true Flag field id under another name is not offered",
+   "repro": "flag_probe.py's twin: FieldName Flag19 -> 'Enterprise Flag19' with FieldID 188743980 kept",
+   "printed": "'twin Flag19->Enterprise Flag19: upload 303, offered [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 15, 16, 17, 18]'",
+   "files": [
+    "src/schedule_forensics/reports/schedule_read.py:393, :1548-1550"
+   ],
+   "not_established": "Whether an .xml saved by a non-English MS Project writes a translated FieldName (then no include flag would be offered): no such file here. It bears only on R-84 (4)'s later requirement; the .mpp route writes the names through the vendored converter."
+  }
+ ],
+ "mutants": [],
+ "unverified": [
+  "NUM-118: why Z-b counted 36 more tests than the lead in session 8 (its tree is gone)",
+  "NUM-165 / NUM-192: the whole regression set's count at this head (not run: a directory run; the lead's stage-join run holds it)",
+  "LAW1-238: the fixer's own diff (one commit holds all of G5); the rule as it stands was read",
+  "LAW1-078: the toast's cause 'the page was left' and its 'this page' fallback (not staged)",
+  "NUM-318: V1's equivalence in the browser painter (read, not run)",
+  "NUM-006: the operator's own file (Flag13) was not in my probe - the committed goldens define Flag1-9, 12, 14-19; a translated FieldName",
+  "NUM-377: ruff / format, and the red state before the F1 fix",
+  "The content match of the Pe brief's and the D2 plan's lists to the areas' entries is by reading",
+  "No mutant was run in this area (the launch said to skip them)"
+ ],
+ "census": {
+  "open_num_law1_canonical": 335,
+  "in_areas": 335,
+  "areas_with_a_verdict_per_entry": "E-01..E-20 (E-21 = this file)",
+  "outside_areas": {
+   "stagef_open_NUM": 6,
+   "r16_awaits_operator": 40,
+   "superseded": 26
+  },
+  "pointed_lines_not_HOLDS_in_their_area": {
+   "LAW1-S01": "E-04 FAILS (E-04-F1)",
+   "LAW1-258": "E-14 FAILS",
+   "NUM-021": "E-11 FAILS",
+   "NUM-483": "E-09 UNVERIFIED (MS Project)",
+   "LAW1-084": "E-05 UNVERIFIED -> executed here (E-21-N1)"
+  }
+ }
+}

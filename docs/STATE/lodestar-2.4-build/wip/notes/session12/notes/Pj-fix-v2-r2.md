@@ -1,0 +1,12 @@
+# Pj-fix-v2-r2 notes
+Tue Dec  8 13:08:54 UTC 2026 started; worktree HEAD = H5 verified; no predecessor notes.
+- 13:10Z QC-3 probe fs3.py (H5 / BUILD / FIX x K1,K2,K3 x native,fallback x 1920,1500) running -> out/fs3.out
+- 13:12Z fs3 DONE (out/fs3.out): premises SURVIVED — K>=2 frame.nextElementSibling = op-pager, K1 none; FIX(:has) at K1 == H5 on sw,cw,maxw,hostw,hostleft,svg style/width/left (both modes, 1920+1500); FIX at K>=2 == BUILD, → pages True; BUILD at K1 maxw none (the defect). PLAN: scope rule; rename+re-pin K1 test to H5 picture (cap 1400, host centred, svg at contain-fit width from host left); add full-screen cap leg to the bad-blob test (default-state twin); fix docstrings/comment.
+- 13:14Z EDITED app.css (scoped rule + comment) and deck test (K1 test renamed+re-pinned, _HOST_IN_FRAME/_drawn_as_before_the_deck, blob test full-screen leg, docstrings). RED run on scratch/pre (H5 archive + build-as-judged static, sha == start) -> out/red_pre.out
+- 13:15Z RED on pre (build as judged): '5 failed, 7 passed' (K1 x4 + blob: cap 'none' != '1400px'); GREEN wt: '12 passed'; on pure H5 static: the 5 PASS (they pin H5's picture) -> docstring 'FOUR pass on H5' became false -> rewritten to EIGHT (to be proven by a whole-file H5 run).
+- 13:23Z H5 whole-file run (pre with H5 static): '49 failed, 8 passed in 446.77s', PASSED == pdf_reader, census x2, blob, K1-fullscreen x4 -> docstring EIGHT TRUE (out/h5_whole.out). pre static now == wt build (fixed). Mutants next (out/mut.out).
+- 13:25Z mutants (out/mut.out, scratch pre, restored cmp ok): MU1 fallback-unscoped red K1 fallback x2; MU2 native-unscoped red blob+K1 x2; MU4 inverted red 10; MU5 svg max-width every K red blob+K1 x4; MU6 scope by #opPages blob red blob; MU7 host margin:0 every K red blob+K1 x4. NEXT: whole deck file on wt, must-hold, gate.
+- 13:27Z deck whole on wt: '57 passed in 123.13s'. Running app.css readers one at a time -> out/readers.out
+- 13:33Z 27 app.css readers green except r10 [jarvis] (env-only, named in A178 BLOCK). Next: POLARIS2 browser files + static/guards -> out/musthold.out
+- 13:39Z must-hold green (out/musthold.out); env-only caption [3]/[40]; installer lockstep REBUILD NEEDED (app.css + 3 js, as before). Running page-space browser file -> out/pagespace.out
+- 13:47Z page-space '44 passed in 430.35s'; gate clean (out/gate.out); no reference to the old test name left in tests/src/tools/docs/planR. DONE -> RETURN.

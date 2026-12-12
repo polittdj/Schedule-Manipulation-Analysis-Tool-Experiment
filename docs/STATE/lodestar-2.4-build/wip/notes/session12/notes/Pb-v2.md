@@ -1,0 +1,18 @@
+# Pb-v2 notes (second independent NUMBERS verify) — started Mon Dec  7 16:00:02 UTC 2026
+- import: (see below)
+- import printed: wt/Pb/src/schedule_forensics/__init__.py; H copy = scratch/Pb-v2/H (git archive d20f393d)
+- probes/dump.py: studio_state dumps (sample = every 10th deck_cases + links cases + AT_THE_FLOOR + named + x-cap*/noted) build & H; big = t3/c3
+- 16:03 oracle.py over build dump: 151 cases (108 K=1, 43 K>=2), 1 fault = x-noted (ORACLE wrong: row with no swimlane and none above is SKIPPED by the intake, product's own "Rows skipped" notice; H identical).
+- oracle teeth (oracle_teeth.py, in-memory mutants of the dump): count-from-notes RED "2 of 3 want 1 of 3"; lanes-from-page-1 RED (20 want 38); flag RED; continued RED; item-twice RED; K-in-headline RED. Oracle on H dump: left_off 19, items differ 20, headline 8 faults.
+- k1diff.py: 108 K=1 cases build vs H: moves ONLY layout x5 (AT_THE_FLOOR), notices+regions.main compare-030, rail R-31 words; UNNAMED 0.
+- printk.py (page.pdf, no manual beforeprint): 13 cases incl c3 K30 / t3 K29: Letter==A4==K, 2 strips per sheet (pdftotext, spaces stripped), subtitles slide k of K in order, sheets removed after. c3 pdf x2 10.1 s.
+- printk on H copy: x-cap130 Letter=1 A4=1, timeline-006 1/1 (oracle K 3 / 2): the sheets==K check is red at H.
+- LAW 1 print sink (law1print.py): s120-3-2 / s-compare-120: #lsPrintPages sheets 2/3, <b> elements 0, MARKS as text 2, sentinel absent (DOM text, innerHTML, whole page, PDF text); control: the sentinel IS in the file (escaped), not in the read items.
+- R-40 swaptime.py /api/swap SSI pair, min of 3: H 1.975 s (1.975/2.578/1.989; load 1.42-1.55, 1,041,203 B); build 4.722 s (4.722/6.390/4.865; load 1.57-1.62, 1,998,103 B, pages 15). RECORD.
+- NEXT: run stage tests + must-hold one at a time; gate.
+- 16:28 tests (wt, one at a time): deck_studio 13 passed; deck_browser 13 passed; surface_uid 26; schedule_card 24; schedule_words 110; record_2_2 22; change_log_complete 6; studio_api 27; schedule_page 539; page_space_browser 76; studio_browser 80; restore_api 15; schedule_controls 51; matching_notice 18; schedule_tables 15; launch 5; page_hygiene 13; data_date 1; schedule 28; bounds 12; schedule_actions 44; summary_fit 5; axis_titles 35+3 skip; monolith 88; frame_b 49; hygiene_b 9; card_b 13; glyph_b 19; progress_b 45; launch_b 14; schedule_page_browser 162. pyz: 2 failed (lockstep: REBUILD NEEDED, expected).
+- NEXT: server, test_onepager_deck*, guards/installer, gate.
+- server 197 passed; deck_exports 30; intake_manifest 12; bar_ink 91; file_name_cut 14; bar_drill 6; presentation_fixes 5; deck_fallback_schedule 28; guards+installer one file at a time: only installer test_embedded_wheel_is_in_lockstep_with_the_source_tree red (REBUILD NEEDED, expected).
+- GATE: ruff "All checks passed!"; format "1974 files already formatted"; mypy "no issues found in 195 source files"; bandit exit 0; node --check exit 0.
+- status/diff: 9 modified + 2 new, all Pb's OWNS (+R-34's page_space_browser). Every src line read; test diffs read (no loosening found).
+- VERDICT: PASS. Return written.

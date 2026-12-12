@@ -1,0 +1,330 @@
+{
+ "area": "E-12",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "LAW1-251",
+   "verdict": "HOLDS",
+   "oracle": "pdfinfo page sizes of my own page.pdf() prints, POLARIS2 through uvicorn",
+   "evidence": "p10_fonts.py: /help 21 sheets and / 2 sheets, every one 612x792 (Letter) / 595.92x842.88 (A4) = PORTRAIT, under both font sets; the One-Pager's sheets are 792x612 (p4_polaris.py). app.css holds one landscape rule, the NAMED page '@page opslide' used only by .op-print-page; mutant B4 (opslide portrait) red x5 by name test_print_gives_every_slide_its_own_marked_sheet. Sampled 2 other pages, not every route."
+  },
+  {
+   "id": "NUM-397",
+   "verdict": "HOLDS",
+   "oracle": "mutation in a copy + pdfinfo",
+   "evidence": "Today's terms: POLARIS2's landscape IS asserted (F2, /MediaBox): B4 '@page opslide{size:portrait}' -> 5 failed by name. The same gap is OPEN on LODESTAR's studio: finding E-12-F3 (B3 survives)."
+  },
+  {
+   "id": "NUM-405",
+   "verdict": "HOLDS",
+   "oracle": "own XML / workbook-cell counts + PPTX zipfile reader + pdfinfo, real upload routes",
+   "evidence": "p5_t006.py: timeline-006 '38 swimlanes, 29 milestones and 40 activities on 2 slides' == workbook cells (38 distinct lane cells, 29 one-day rows, 40 others, 69 rows) == PPTX (2 slides, 20+18 lane names none shared, 29 diamonds, 40 bars, 69 distinct keys). p2_sched.py Leveled.xml std:WBS window 2025-01-01..06-30: '816 swimlanes, 86 milestones and 783 activities on 29 slides' == own parse (869 tasks in window, 816 distinct WBS, 86 Milestone=1) == PPTX (29 slides, 816 names, 86 diamonds, 783 bars) == /export/pdf 29 pages; H's 39 was the old one slide's drawn lanes. p6_links.py: '1 of 3'. 'Slide k of K' and sheets == K on Letter and A4: p3_browser.py, p4_polaris.py. NOT re-derived: 'K=1 digests equal H x101' (needs tree d20f393d) - see unverified."
+  },
+  {
+   "id": "NUM-414",
+   "verdict": "HOLDS",
+   "oracle": "hand counts from typed rows; PPTX / PDF read back; DOM",
+   "evidence": "p1_http.py, p1b.py, p4_polaris.py: K, L, M, A on 3 lists x window/no window, K 1 and K 2-3: headline == hand == PPTX == HUD == pages blob == pdf pages. #opPages K == PPTX K and keys painted per page == PPTX items per slide ([60,60,40], [64,63]). K in the notice and Excel Notes ('needs 3 / 2 / 7 slides') == PPTX K. R-35: see NUM-501."
+  },
+  {
+   "id": "NUM-444",
+   "verdict": "HOLDS",
+   "oracle": "mutation in a copy",
+   "evidence": "Today's terms: the restore mutant no longer survives. B5 onepager.js 'show(host, P ? P[0] : L)' (label kept, slide 1 painted) -> red by name test_a_kept_index_past_the_deck_lands_on_its_last_slide[timeline] and test_the_slide_shown_survives_one_form_post_and_nothing_else (both judge painted keys)."
+  },
+  {
+   "id": "NUM-463",
+   "verdict": "HOLDS",
+   "oracle": "mutation in a copy",
+   "evidence": "M15 (the sentence reworded in web/onepager.py:425) -> 4 failed by name test_the_links_help_says_which_links_are_drawn[timeline-008 K1, timeline-017 K2, compare-039 K1, compare-053 K2]. 'Both programs' = the Timeline and Compare pages of POLARIS2; LODESTAR's studio does not carry this sentence (grep: one hit, web/onepager.py)."
+  },
+  {
+   "id": "NUM-475",
+   "verdict": "HOLDS",
+   "oracle": "PPTX slide count (zipfile) vs the DOM's pager text, real browser",
+   "evidence": "p3_browser.py (LODESTAR) big K3 ['Slide 1 of 3','Slide 2 of 3','Slide 3 of 3'], window K2, schedule K5 / K2, the real t3 window K29 ('Slide 1 of 29' ... 'Slide 29 of 29'); p4_polaris.py K3, K2; Previous disabled on 1, Next on K; K=1: no pager. Mutants B1 (LODESTAR label) and B6 (POLARIS label) red by name test_the_pager_walks_the_deck."
+  },
+  {
+   "id": "NUM-476",
+   "verdict": "HOLDS",
+   "oracle": "DOM headline vs pager vs PPTX, both programs",
+   "evidence": "Timeline only (R-49 F3): #lsTakeaway / page headline 'on K slides' == pager K == PPTX K at K 2, 3, 5 with and without a window (p3_browser.py, p4_polaris.py); K=1 says 'on one slide' and has no pager. Compare's headline carries no slide count (p7_compare.py: '43 slipped, ... 3 removed - prior.xlsx -> current.xlsx'); its K is in each slide's subtitle 'slide k of 3'. M2 (K ignored) red x3 by name."
+  },
+  {
+   "id": "NUM-477",
+   "verdict": "HOLDS",
+   "oracle": "PPTX slide k's item keys (descr JSON) vs the keys painted on page k",
+   "evidence": "p3_browser.py: on every page of every deck the set of [data-key] painted == the item keys of PPTX slide k (60/60/40; 64/63; 24x5; 29/29). Links: p6_links.py PPTX link shapes per slide [2 links, 0, 0] for 2 same-slide links + 1 across slides. The SCREEN's links per page were not read by my own reader: held by test_each_slide_paints_its_own_links (passes at the head)."
+  },
+  {
+   "id": "NUM-478",
+   "verdict": "HOLDS",
+   "oracle": "pdfinfo + pdftotext on plain page.pdf(format=...) of the real page",
+   "evidence": "p4_polaris.py + pdfmarks.py: POLARIS2 sheets == K on Letter and A4 at K 1, 1 (window), 3, 2 (window); every sheet 792x612 / 842.88x595.92 landscape, 2 marking strips (first and last text line) and 1 source line. Named tests at the head: test_print_gives_every_slide_its_own_marked_sheet, test_a_source_line_at_the_name_cap..., test_a_list_of_one_item_prints_one_marked_sheet: 18 passed. Mutant B7 (first slide only) red x3 by name. Legal / A5 not re-derived by me."
+  },
+  {
+   "id": "NUM-482",
+   "verdict": "HOLDS",
+   "oracle": "pdfinfo + pdftotext on plain page.pdf(format=...) of the studio",
+   "evidence": "p3_browser.py + pdfmarks.py: LODESTAR sheets == K on Letter and A4 at K 1 (one item), 1 (window), 3, 2 (window), schedule 5, 2 (window), 1, and the real t3 window 29 == 29 sheets on Letter and on A4; all landscape, 2 strips + 1 source line per sheet; print leftovers gone. Mutant B2 (first page only) red x2 by name. Papers other than Letter / A4: E-04-F1's ground, not re-derived."
+  },
+  {
+   "id": "NUM-494",
+   "verdict": "HOLDS",
+   "oracle": "hand count of typed rows; distinct 'Lane name' shapes over all slides of the PPTX",
+   "evidence": "slides=len(deck.pages), lanes=deck_lanes(deck) at web/onepager.py:832 and lodestar_studio.py:441. A continued swimlane counts once (bigwide: 'Lane 3' + 'Lane 3 (continued)' -> headline 7); a risk-only swimlane counts and IS drawn as a lane on the slide (risks case: L 5 = 3 list + 2 risk-only; window drops the out-of-window risk's lane: 3). M1 ('lanes from page 1') red x3, M3 (sum of pages) red, M4 (HUD) red, by name. DEFINITION NOTE: swimlane identity ignores case and white space (3 typed names -> 1 lane counted AND drawn)."
+  },
+  {
+   "id": "NUM-499",
+   "verdict": "HOLDS",
+   "oracle": "M = links I added through /onepager/links; N = M - distinct links with shapes on any PPTX slide",
+   "evidence": "p6_links.py (LODESTAR, K 3): 2 same-slide + 1 cross-slide -> 'Logic links not drawn - 1 of 3' (that link has 2 notes; PPTX 2 links on slide 1); 3 cross-slide -> '3 of 3', PPTX 0; K 1 with 2 links: no notice. p12_pol_links.py (POLARIS2 page, K 3): the served page says 'Logic links not drawn - 1 of 3' with 2 notes listed; PPTX link lines per slide [2, 0, 0]. M5 / M5b (count from the notes) red by name in both programs."
+  },
+  {
+   "id": "NUM-501",
+   "verdict": "HOLDS",
+   "oracle": "hand counts of my own pair's swimlane; each slide's 'Summary text' shape read from the PPTX",
+   "evidence": "BY RULING R-35. p7_compare.py: swimlane Long (131 current rows) on 3 slides; hand slipped 43 / unchanged 84 / new 4 / removed 3; the box on slide 1 'Long', slide 2 and 3 'Long (continued)' each reads 'slipped 43 - unchanged 84 - new 4 - removed 3' and lists rows of other slides. No page or deck sentence says the box counts the whole swimlane (operator question Q1) - NOTE."
+  },
+  {
+   "id": "LAW1-095",
+   "verdict": "HOLDS",
+   "oracle": "pdfinfo / pdftotext of the studio's own print; hostile feed",
+   "evidence": "Letter and A4 only: every page of the deck on its own landscape sheet, marking first and last line of each sheet, one source line (p3_browser.py, 7 cases). The five marks reach names as text (26 occurrences in the printed PDF, escaped in PPTX XML); the unselected-field sentinel S1<b>&\"' is in 0 of page html / PPTX / PDF export / printed PDF; no request left loopback. Smaller papers and scale: E-04-F1 (not mine). TEETH: E-12-F3."
+  },
+  {
+   "id": "NUM-098",
+   "verdict": "HOLDS",
+   "oracle": "real upload of two schedules, one mapped",
+   "evidence": "p8_halfmapped.py: neither / PRIOR only / CURRENT only mapped -> kind 'unusable', no layout, takeaway 'Choose the CURRENT schedule's swimlane field and include flag...', /export/pptx and /export/pdf 422 by name, no 'N removed' on the page; both mapped -> slide '1 slipped, 0 pulled in, 14 unchanged, 0 new, 0 removed'. The Excel export under a half-mapped pair was not requested by my probe."
+  },
+  {
+   "id": "NUM-104",
+   "verdict": "HOLDS",
+   "oracle": "hand: 400 typed rows; PPTX keys",
+   "evidence": "p9_400.py: 400 concurrent activities in one swimlane -> '1 swimlanes, 0 milestones and 400 activities on 7 slides'; PPTX 7 slides of 59x6 + 46 = 400 distinct keys, none twice; pdf 7 pages; Excel 400 rows. The headline no longer says 'on one slide' over rows left off: nothing is left off."
+  },
+  {
+   "id": "NUM-159",
+   "verdict": "HOLDS",
+   "oracle": "Subtitle shape of every PPTX slide; Excel Notes cell (openpyxl)",
+   "evidence": "Subtitle on every slide carries the DECK's counts ('160 items - 8 swimlanes - 40 milestones - 120 activities - slide k of 3'; under a window '127 items - 7 swimlanes - 31 - 96 - slide k of 2'). Excel Notes: 'This list needs 7 slides so that its labels stay readable (at least 5.0 pt): every row of the list is drawn once.' with K == PPTX K (7, 3, 2); schedule wording 'This schedule needs 5 slides ... every flagged task is drawn once.' The page's deck note was removed by Pj (changed_by). The 'UNION of both GONE lists' part is a plan line I could not locate in the tree - see unverified."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-12-F1",
+   "class": "TEETH",
+   "law": "2",
+   "title": "POLARIS2 Timeline page: no POLARIS test pins the headline's milestone / activity counts under a date window",
+   "repro": "scratch/E-12/probes/batch2.sh M13, batch4.sh M13w (web/onepager.py:832 'lay, view, doc' -> 'lay, doc, doc'); behaviour: demo.py ... p4_polaris.py big-win",
+   "printed": "M13: 83 passed (deck_page::test_the_headline_counts_the_deck, test_onepager_window_page.py, test_onepager_page.py, test_onepager_source.py); M13w: SURVIVED, 265 passed (test_onepager_deck_render, _change_log_complete, reports/test_onepager_links_resume, test_cui_marking_every_sheet_browser, test_print_guard_non_chromium_browser, test_onepager_deck_browser whole) and 109 passed (lodestar/test_lodestar_schedule_words) = every test file that sets a Timeline window and renders the POLARIS page (grep, out/window-tests.txt). Mutated page: '7 swimlanes, 40 milestones and 120 activities on 2 slides' over slides that draw 31 + 96.",
+   "files": [
+    "src/schedule_forensics/web/onepager.py",
+    "tests/web/test_onepager_window_page.py",
+    "tests/web/test_onepager_deck_page.py"
+   ],
+   "not_established": "Whether a test outside the grep's 9 files reaches the page under a window some other way; the whole suite was not run on the mutant."
+  },
+  {
+   "id": "E-12-F2",
+   "class": "TEETH",
+   "law": "2",
+   "title": "LODESTAR studio HUD: ACTIVITIES and MILESTONES are pinned only at K = 1 with no window",
+   "repro": "scratch/E-12/probes/batch2.sh M12w M12k, batch3.sh M12w2 M12m; behaviour: demo.py ... p11_hud_window.py",
+   "printed": "M12w (ACTIVITIES from the unwindowed list) 55 passed + the copy's 34 baseline reds only; M12k (-7 at K >= 2) 55 passed; M12m (MILESTONES unwindowed) 55 passed. Mutated: headline '31 milestones and 96 activities', HUD ACTIVITIES 129 / MILESTONES 40. Only M12 (+7 everywhere) is red, by the K = 1 whole-state test.",
+   "files": [
+    "src/schedule_forensics/web/lodestar_studio.py",
+    "tests/lodestar/test_lodestar_deck_studio.py"
+   ],
+   "not_established": "The whole suite was not run on the mutants; every test file that reads the HUD (grep: deck_studio, studio_api, restore_api, server, studio_browser, schedule_controls, lodestar deck_page) was."
+  },
+  {
+   "id": "E-12-F3",
+   "class": "TEETH",
+   "law": "1",
+   "title": "LODESTAR print: no test asserts the sheets are landscape (the tests pass landscape=True to page.pdf themselves)",
+   "repro": "scratch/E-12/probes/batch2.sh B3, batch4.sh B3w (lodestar_studio.css: a later '@page{size:portrait}'); behaviour: demo.py ... p3_browser.py big",
+   "printed": "B3: 10 passed (the 4 named print tests); B3w: SURVIVED, 351 passed (lodestar deck_browser, progress_page, studio_browser, schedule_page_browser, schedule_card_browser, whole files). Mutated: 3 sheets 612x792 / 595.92x842.88 PORTRAIT, strips and source line still on each. The one pin is the rule's bytes (test_lodestar_progress_page.py:1676).",
+   "files": [
+    "src/schedule_forensics/web/static/lodestar_studio.css",
+    "tests/lodestar/test_lodestar_studio_browser.py",
+    "tests/lodestar/test_lodestar_deck_browser.py",
+    "tests/lodestar/test_lodestar_progress_page.py"
+   ],
+   "not_established": "What a real print dialog does with two @page rules; only Chromium's page.pdf() was read."
+  },
+  {
+   "id": "E-12-F4",
+   "class": "TEXT",
+   "law": "2",
+   "title": "Under a date window the K-slides sentence still says 'every row of the list is drawn once' while the window leaves rows off",
+   "repro": "scratch/E-12/probes/p4_polaris.py big-win (Excel Notes) ; p2_sched.py",
+   "printed": "'This list needs 2 slides so that its labels stay readable (at least 5.0 pt): every row of the list is drawn once.' beside 'date window 2027-03-01 to 2028-06-30: 33 item(s) wholly outside it left off the slide and this workbook'",
+   "files": [
+    "src/schedule_forensics/reports/onepager.py"
+   ],
+   "not_established": "Whether the operator reads 'the list' as the windowed list; the sentence is the operator's to reword (PLAN-R:92)."
+  },
+  {
+   "id": "E-12-F5",
+   "class": "TEXT",
+   "law": "-",
+   "title": "X-07: '/help prints 21 sheets' is this machine's font figure on Letter; documents that quote it bare are inexact (22 under Liberation)",
+   "repro": "scratch/E-12/probes/p10_fonts.py",
+   "printed": "[default] /help sheets Letter 21, A4 21 (Inter); [liberation] /help sheets Letter 22, A4 21. ADR-0565 :97-98, :106-107 state both; ADR-0565 :14, ADR-0566 :67 :146 :179 :181 and HANDOFF :62-97 quote 21 bare.",
+   "files": [
+    "docs/adr/0565-every-printed-sheet-carries-the-cui-marking.md",
+    "docs/adr/0566-a-browser-that-cannot-mark-every-sheet-prints-one-sheet-that-says-so.md",
+    "docs/STATE/HANDOFF.md"
+   ],
+   "not_established": "CI's own count (no CI font set here: Liberation + DejaVu stood in)."
+  },
+  {
+   "id": "E-12-N1",
+   "class": "NOTE",
+   "law": "2",
+   "title": "Words, not numbers: '1 swimlanes', '1 items', '1 activities', '2026 to 2026' (headline, HUD-less subtitle on the slide); BACKLOG-S01 covers the first only",
+   "repro": "scratch/E-12/probes/p1_http.py one",
+   "printed": "'1 swimlanes, 0 milestones and 1 activities on one slide'; Subtitle 'Prepared 2026-09-30 - 1 items - 1 swimlanes - 0 milestones - 1 activities'",
+   "files": [
+    "src/schedule_forensics/web/onepager.py",
+    "src/schedule_forensics/reports/onepager.py"
+   ]
+  },
+  {
+   "id": "E-12-N2",
+   "class": "NOTE",
+   "law": "2",
+   "title": "A flagged SUMMARY task counts as an activity in the headline (TP1: 4 of 24; t3 window: 249 of 783) - equals what is drawn; R-80 (i) is the operator's",
+   "repro": "scratch/E-12/probes/p2_sched.py",
+   "printed": "hand extras: {'summaries_in': 4} / {'summaries_in': 249}",
+   "files": [
+    "src/schedule_forensics/web/onepager.py"
+   ]
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 headline lanes from page 1 (lanes ignored)",
+   "file": "src/schedule_forensics/web/onepager.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_the_headline_and_the_hud_count_the_deck; test_onepager_deck_layout.py::test_the_subtitle_and_headline_count_the_deck; test_onepager_deck_page.py::test_the_headline_counts_the_deck"
+  },
+  {
+   "what": "M2 headline always 'one slide'",
+   "file": "src/schedule_forensics/web/onepager.py",
+   "killed_by": "the same three tests"
+  },
+  {
+   "what": "M3 deck_lanes = sum of the pages' lanes",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "test_onepager_deck_layout.py::test_a_continued_swimlane_is_counted_once"
+  },
+  {
+   "what": "M4 HUD SWIMLANES from page 1",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_the_headline_and_the_hud_count_the_deck"
+  },
+  {
+   "what": "M5 studio link count from the notes",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_links_are_drawn_and_counted_over_the_deck[timeline|compare]"
+  },
+  {
+   "what": "M5b page link count from the notes",
+   "file": "src/schedule_forensics/web/onepager.py",
+   "killed_by": "test_onepager_deck_page.py::test_the_link_listing_reads_every_page_of_the_deck[timeline|compare], ::test_the_link_listing_reads_the_deck"
+  },
+  {
+   "what": "M10 / M11 slide_sentences counts milestones / activities of the unwindowed list",
+   "file": "src/schedule_forensics/web/onepager.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_the_headline_and_the_hud_count_the_deck (its t3 window case only; 22 POLARIS tests passed)"
+  },
+  {
+   "what": "M14 studio hands slide_sentences the unwindowed list",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_the_headline_and_the_hud_count_the_deck"
+  },
+  {
+   "what": "M13 / M13w POLARIS page hands slide_sentences the unwindowed list",
+   "file": "src/schedule_forensics/web/onepager.py",
+   "killed_by": "SURVIVED"
+  },
+  {
+   "what": "M12 HUD ACTIVITIES + 7 everywhere",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_a_fitting_list_is_the_old_studio_plus_three_keys"
+  },
+  {
+   "what": "M12w / M12w2 HUD ACTIVITIES from the unwindowed list",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "SURVIVED"
+  },
+  {
+   "what": "M12k HUD ACTIVITIES - 7 at K >= 2",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "SURVIVED"
+  },
+  {
+   "what": "M12m HUD MILESTONES from the unwindowed list",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "SURVIVED"
+  },
+  {
+   "what": "M15 links help sentence reworded",
+   "file": "src/schedule_forensics/web/onepager.py",
+   "killed_by": "test_onepager_deck_page.py::test_the_links_help_says_which_links_are_drawn x4"
+  },
+  {
+   "what": "B1 LODESTAR pager says 'Slide k of k'",
+   "file": "src/schedule_forensics/web/static/lodestar_studio.js",
+   "killed_by": "test_lodestar_deck_browser.py::test_the_pager_walks_the_deck"
+  },
+  {
+   "what": "B2 LODESTAR print builds the first page only",
+   "file": "src/schedule_forensics/web/static/lodestar_studio.js",
+   "killed_by": "test_lodestar_deck_browser.py::test_print_gives_every_page_its_own_marked_sheet[cap130|s120]"
+  },
+  {
+   "what": "B3 / B3w LODESTAR sheets portrait (a later @page{size:portrait})",
+   "file": "src/schedule_forensics/web/static/lodestar_studio.css",
+   "killed_by": "SURVIVED"
+  },
+  {
+   "what": "B4 POLARIS '@page opslide{size:portrait}'",
+   "file": "src/schedule_forensics/web/static/app.css",
+   "killed_by": "test_onepager_deck_browser.py::test_print_gives_every_slide_its_own_marked_sheet x5"
+  },
+  {
+   "what": "B5 POLARIS restore paints slide 1 under a kept label",
+   "file": "src/schedule_forensics/web/static/onepager.js",
+   "killed_by": "test_onepager_deck_browser.py::test_a_kept_index_past_the_deck_lands_on_its_last_slide[timeline], ::test_the_slide_shown_survives_one_form_post_and_nothing_else"
+  },
+  {
+   "what": "B6 POLARIS pager says 'Slide k of k'",
+   "file": "src/schedule_forensics/web/static/onepager_links.js",
+   "killed_by": "test_onepager_deck_browser.py::test_the_pager_walks_the_deck[timeline|compare]"
+  },
+  {
+   "what": "B7 POLARIS print builds the first slide only",
+   "file": "src/schedule_forensics/web/static/onepager_links.js",
+   "killed_by": "test_onepager_deck_browser.py::test_print_gives_every_slide_its_own_marked_sheet[timeline-k2|compare-k3|unclassified]"
+  }
+ ],
+ "unverified": [
+  "NUM-405 part: 'K=1 digests equal H x101' - not re-derived (needs the tree at d20f393d beside the head and the 101 cases); settle by running both trees' exports over the K=1 population and comparing digests.",
+  "NUM-159 part: 'the UNION of both GONE lists (plan10 b.6, planP PT-13)' - the plan passage's lists were not located in the tree; settle by reading PLAN-R.md:92's two lists against the page.",
+  "X-07: CI's own font set was not available here; 'Liberation' is my fontconfig of Liberation + DejaVu only (probes/fonts-lib.conf). It gives 22 Letter sheets for /help, the figure the notes ascribe to CI. Settle on CI by printing /help there.",
+  "LAW1-251: two other POLARIS2 pages printed (/help, /), not every route.",
+  "Print: only Chromium 158 through page.pdf(); a real print dialog, Firefox and Safari are UNVERIFIED by construction (R-76). Papers other than Letter / A4 were not re-derived here (E-04).",
+  "NUM-477: the SCREEN's links per page were read by the named test only, not by my own reader.",
+  "NUM-098: the Excel export of a half-mapped pair was not requested."
+ ],
+ "zf09": "HOLDS on every case run: K == PPTX slides == pager pages == printed sheets (Letter, A4) == /export/pdf pages; L == distinct swimlane names over all slides; M + A == the windowed document's items; Excel lists and schedules, K 1 and K >= 2, with and without a window, both programs. Records settled: t3 816/86/783 on 29; timeline-006 38/29/40 on 2.",
+ "x07": "Re-derived at the head: /help prints 21 sheets (Letter) / 21 (A4) under this machine's fonts and 22 (Letter) / 21 (A4) under Liberation; both quoted figures are right for their font set; the count is not pinned by any test as a literal.",
+ "evidence_files": {
+  "probes": "scratch/E-12/probes/",
+  "outputs": "scratch/E-12/out/ (p3-a.log, p3-b.log, p4.log, p2-t3.log, mutants1-4.log, batch5.log, copy-baseline-server.log, pins-nobrowser.log, *.pptx, *.pdf)",
+  "mutant_copy": "scratch/E-12/m1 (restored after every mutant)"
+ }
+}

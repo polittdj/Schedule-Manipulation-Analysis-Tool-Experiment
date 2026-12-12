@@ -1,0 +1,10 @@
+# ORC-B RETURN — R-6 in wt/D2b (after ORC-A). STATUS: BUILT
+ATK-O: R-6 SURVIVED. No src; no REBUILD.
+**Built.** `page_space_oracle`: `Run`, `extras_run` (the oracle's own " · label value"), `Expect.extras` keyed by the item's INDEX on the slide (namesakes cannot collide), `_date_faults(sc, expect, …)`: a no-runs bar's label must EQUAL name + old ending + its expected run, nothing else; docstring states the two-runs date-text case. `page_space_population`: `ScheduleCase.values` (hand-written per UID), `_s8`/`S8_VALUES`, cases `s8-extras-no-date-runs-timeline/-compare`. `deck_oracle`: `_page_extras` → `_page_expect` (d.1, R-8's old slide too).
+**Red→green.** New s8 cases at the unamended oracle "2 failed, 2 passed" (dates_not_once item:0/item:2) → "4 passed". d.1 without extras ($S/red) "2 failed" → "2 passed".
+**Twins** (amended oracle, Timeline + Compare): extras before the dates; dates twice; another item's run; an unselected value after the dates — each dates_not_once item:0. Deck: another item's run, and namesakes' runs swapped under a whole-row key → page_fault.
+**Mutants:** m1 endswith-not-equality "2 failed"; m2 extras ignored "14 failed"; m3 whole keys folded to (lane, name) "1 failed" (by name).
+**Real decks** (scratch merges $S/mb, $S/m; cmp printed): schedule family dates_not_once judged 42 + yielded 4 → 0 + 0; all 728 non-d2b decks FAILING 0; old_slide_fault = R-8's four exactly. Pa's test_onepager_deck "1 failed, 47 passed" — the one red is R-1's AttributeError by name.
+**Gate:** record_2_2 "22 passed"; progress_oracle 34; page_space 201; rules 21; onepager_deck 42+6 skips; 13 other importers green; ruff/format clean; mypy "no issues in 195"; bandit 0.
+**LAW 1 (stage E):** a no-runs label may carry only its SELECTED fields' run (twin).
+**UNVERIFIED:** namesakes under a (lane, name) key: the page accepts any of the key's runs or none (d.14 matches; a swap goes unseen). The two-runs false fault (an extras value holding the date text) is docstrung, not tested. d2b family (R-1).

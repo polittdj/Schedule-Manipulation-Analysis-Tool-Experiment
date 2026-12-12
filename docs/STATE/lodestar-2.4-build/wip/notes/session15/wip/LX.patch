@@ -1,0 +1,671 @@
+diff --git a/README.md b/README.md
+index c8ec0217..c458dc43 100644
+--- a/README.md
++++ b/README.md
+@@ -397,9 +397,12 @@ A0923-CPM-036 / 038) — all three are on the [known-issues list](#known-issues-
+ | The One-Pager slide | **POWERPOINT** on the One-Pager pages | `.pptx` |
+ | SRA inputs | the two Excel templates on `/sra` | `.xlsx` |
+ 
+-Files are generated on this machine and download through your browser. The Excel and Word exports
+-carry a **CONTROLLED UNCLASSIFIED INFORMATION (CUI)** header and footer, and the One-Pager PowerPoint
+-carries the page's own marking (CUI in the default CLASSIFIED session). Once saved they are CUI files
++Files are generated on this machine and download through your browser. The Word exports carry a
++**CONTROLLED UNCLASSIFIED INFORMATION (CUI)** header and footer in every session. The Excel exports'
++printed header and footer follow the session's marking: **CONTROLLED UNCLASSIFIED INFORMATION (CUI)**
++in the default CLASSIFIED session, the page's own Unclassified line once the session is marked
++UNCLASSIFIED in AI Settings. The One-Pager PowerPoint carries the page's own marking (CUI in the
++default CLASSIFIED session). Once saved they are CUI files
+ ([Step 14](#step-14-follow-the-cui-rules)).
+ 
+ ### Step 12. Ask the AI
+diff --git a/docs/DESIGN-SYSTEM.md b/docs/DESIGN-SYSTEM.md
+index 4d7ffa5c..6f254df5 100644
+--- a/docs/DESIGN-SYSTEM.md
++++ b/docs/DESIGN-SYSTEM.md
+@@ -220,8 +220,9 @@ than the 16-pt title would invert the slide's hierarchy — PROVISIONAL, the ope
+ chart's edges. The slide is laid out ONCE: a link never moves an item, and there is no collision to
+ resolve — ADR-0540's escalation (more room between the rows, the gutter lane, the reorder within a
+ swimlane, the dashed last resort and the slide's footnote) is retired, because a shaft drawn under
+-the items cannot hide one. Never a second slide. Three rulings live here: the marking switch feeds the page and every PowerPoint, never the
+-Excel exports (their fixed CUI header over-marks, never under); **slide content drawn at the
++the items cannot hide one. Never a second slide. Three rulings live here: the marking switch feeds the page, every PowerPoint and PDF, and the
++Excel exports' printed header and footer (the operator's answer of 2026-12-10 reversed ADR-0540's
++ruling (a); a writer handed no marking still prints the CUI header — over-marking, never under); **slide content drawn at the
+ slide's own point size — the SS / FF / SF tag, 3.8–13.8 px at 1440 depending on the slide's density
+ and the view's scale — is exempt from §1's 8 px floor; page-only chrome (the FROM / TO pick tag,
+ 8.15–10 px) is not**; ruling (c) — a collision drawn and disclosed —
+@@ -355,9 +356,10 @@ its Desktop shortcut carry the same ✦ (`desktop_icon.lodestar_ico_bytes`).
+ menu, the marking switch, the Tour, Quit), a 320-px side panel, a status bar — keeps the
+ compliance chrome whole: the CUI bars top and bottom, the handling & export-control drawer from the
+ ONE copy of the prose (`htmlkit._DRAWER_HTML`, its `{where}` slot naming the frame's own marking
+-switch), and the marking defaulting to CUI and feeding the page and every PowerPoint (the Excel
+-exports keep the shared writer's fixed CUI print header — over-marking, never under; the switch's
+-title says "page and PowerPoint", never "export"). The frame's banner is a `<header>` again:
++switch), and the marking defaulting to CUI and feeding the page, every PowerPoint and PDF, and the
++Excel exports' printed header and footer (the shared writer prints the CUI header whenever it is
++handed no marking — over-marking, never under; the switch's title names "the page, PowerPoint,
++PDF and Excel", never "export"). The frame's banner is a `<header>` again:
+ `base.css`, which made every `<header>` the dark views' left rail, is no longer loaded. Its
+ author's credit (name and a bare `mailto:` — never a web link, never pre-filled) is in the header
+ strip and the status bar on every page, and never on the exported slide, the printed slide or in
+diff --git a/lodestar/README.md b/lodestar/README.md
+index c4e4f8a9..ac3bd087 100644
+--- a/lodestar/README.md
++++ b/lodestar/README.md
+@@ -191,9 +191,9 @@ it says to add the header (or download the template) rather than guess.
+ 
+ LODESTAR runs entirely on your own computer. It serves its pages only to this computer's own browser
+ (address `127.0.0.1`), it never connects to the internet, and it has **no AI** of any kind. The
+-lists you load live only in memory while LODESTAR runs; they are gone when it stops. The pages and
+-every PowerPoint carry the CUI marking by default — switch it with the button at the top when your
+-list is not CUI. The Excel downloads always keep the CUI marking.
++lists you load live only in memory while LODESTAR runs; they are gone when it stops. The pages,
++every PowerPoint and PDF, and the Excel downloads' printed header and footer carry the CUI marking
++by default — switch it with the button at the top when your list is not CUI, and all of them follow.
+ 
+ ---
+ 
+diff --git a/src/schedule_forensics/lodestar/server.py b/src/schedule_forensics/lodestar/server.py
+index b8cb4721..a71d88e4 100644
+--- a/src/schedule_forensics/lodestar/server.py
++++ b/src/schedule_forensics/lodestar/server.py
+@@ -942,7 +942,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+         if path == "/export/xlsx/risks-template":
+             return _Reply(
+                 200,
+-                render_xlsx(risk_template()),
++                # the printed header / footer follow the session's marking (R-92): its sentence
++                # only when UNCLASSIFIED; None keeps ADR-0113's CUI words, byte for byte
++                render_xlsx(risk_template(), marking=text if st.unclassified else None),
+                 _EXPORT_MEDIA["xlsx"][0],
+                 (("Content-Disposition", 'attachment; filename="risk-register-template.xlsx"'),),
+             )
+@@ -962,9 +964,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+                     got = actions.compare_workbook(st, today, made, NAME)
+                 if isinstance(got, str):
+                     return _json_error(got)
++                sheet_marking = text if st.unclassified else None  # R-92, as above
++                body = (
++                    render_xlsx(got, marking=sheet_marking)
++                    if render is render_xlsx
++                    else render(got)
++                )
+                 return _Reply(
+                     200,
+-                    render(got),
++                    body,
+                     media,
+                     (("Content-Disposition", f'attachment; filename="{fname}.{fmt}"'),),
+                 )
+diff --git a/src/schedule_forensics/reports/xlsx.py b/src/schedule_forensics/reports/xlsx.py
+index 23ef0e14..fe13b083 100644
+--- a/src/schedule_forensics/reports/xlsx.py
++++ b/src/schedule_forensics/reports/xlsx.py
+@@ -66,11 +66,12 @@ _STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+ <cellXfs count="2"><xf fontId="0"/><xf fontId="1" applyFont="1"/></cellXfs>
+ </styleSheet>"""
+ 
+-#: CUI banner/footer marking stamped on every printed page of every sheet (Law 1 — every
+-#: exported artifact carries its handling caveat). ``&amp;C`` (XML-escaped ``&C``) centers the
+-#: text; Excel un-escapes and interprets the header/footer codes. Placed after ``<sheetData>``,
+-#: which is where the OOXML worksheet schema expects ``headerFooter`` — so the cell grid (and the
+-#: tests that read it) is untouched.
++#: CUI banner/footer marking stamped on every printed page of every sheet whenever the writer is
++#: handed no marking (Law 1 — every exported artifact carries its handling caveat; an UNCLASSIFIED
++#: session's sentence replaces it through ``render_xlsx``'s ``marking``, R-92). ``&amp;C``
++#: (XML-escaped ``&C``) centers the text; Excel un-escapes and interprets the header/footer codes.
++#: Placed after ``<sheetData>``, which is where the OOXML worksheet schema expects
++#: ``headerFooter`` — so the cell grid (and the tests that read it) is untouched.
+ _CUI_BANNER = "CONTROLLED UNCLASSIFIED INFORMATION (CUI)"
+ _CUI_HEADER_FOOTER = (
+     f"<headerFooter><oddHeader>&amp;C{_CUI_BANNER}</oddHeader>"
+@@ -78,8 +79,26 @@ _CUI_HEADER_FOOTER = (
+ )
+ 
+ 
+-def render_xlsx(tableset: TableSet) -> bytes:
+-    """Serialize a :class:`TableSet` as a deterministic .xlsx workbook (bytes)."""
++def _header_footer(marking: str | None) -> str:
++    """Every sheet's printed header and footer (R-77 (2), R-92: they follow the session's
++    marking). ``None`` is TODAY'S block — ADR-0113's CUI words, byte for byte — so a caller that
++    hands no marking over-marks, the safe direction. A marking is the session's sentence; it is
++    escaped twice: Excel's header codes first (``&`` starts a code — ``&P`` would print the page
++    number — so a literal one is ``&&``), then XML."""
++    if marking is None:
++        return _CUI_HEADER_FOOTER
++    text = _esc("&C" + marking.replace("&", "&&"))
++    return (
++        f"<headerFooter><oddHeader>{text}</oddHeader><oddFooter>{text}</oddFooter></headerFooter>"
++    )
++
++
++def render_xlsx(tableset: TableSet, *, marking: str | None = None) -> bytes:
++    """Serialize a :class:`TableSet` as a deterministic .xlsx workbook (bytes).
++
++    ``marking`` is the session's marking sentence for every sheet's printed header and footer;
++    ``None`` (the default) prints ADR-0113's CUI words, as every workbook did before R-92."""
++    header_footer = _header_footer(marking)
+     sheets = list(_sheet_names(tableset.tables))
+     buf = io.BytesIO()
+     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+@@ -121,7 +140,7 @@ def render_xlsx(tableset: TableSet) -> bytes:
+         )
+         _add(zf, "xl/styles.xml", _STYLES)
+         for i, table in enumerate(tableset.tables):
+-            _add(zf, f"xl/worksheets/sheet{i + 1}.xml", _sheet_xml(table))
++            _add(zf, f"xl/worksheets/sheet{i + 1}.xml", _sheet_xml(table, header_footer))
+     return buf.getvalue()
+ 
+ 
+@@ -137,7 +156,7 @@ def _sheet_names(tables: tuple[Table, ...]) -> list[str]:
+     return names
+ 
+ 
+-def _sheet_xml(table: Table) -> str:
++def _sheet_xml(table: Table, header_footer: str) -> str:
+     cols = "".join(
+         f'<col min="{i + 1}" max="{i + 1}" width="{_width(table, i)}" customWidth="1"/>'
+         for i in range(len(table.headers))
+@@ -149,7 +168,7 @@ def _sheet_xml(table: Table) -> str:
+         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+         f"<cols>{cols}</cols><sheetData>{''.join(rows)}</sheetData>"
+-        f"{_CUI_HEADER_FOOTER}</worksheet>"
++        f"{header_footer}</worksheet>"
+     )
+ 
+ 
+diff --git a/src/schedule_forensics/web/app.py b/src/schedule_forensics/web/app.py
+index 28df762f..2caaa595 100644
+--- a/src/schedule_forensics/web/app.py
++++ b/src/schedule_forensics/web/app.py
+@@ -4289,8 +4289,16 @@ def create_app(
+     def _export_response(fmt: str, tableset: TableSet, stem: str) -> Response:
+         media, renderer = _EXPORT_MEDIA[fmt]
+         safe = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in stem) or "export"
++        # the workbook's printed header / footer follow the session's marking (R-77 (2), R-92):
++        # the page's own sentence (``_cui_marking``) only when UNCLASSIFIED; None keeps ADR-0113's
++        # CUI words, byte for byte. The .docx is not changed here (recorded for after 2.5.0).
++        if renderer is render_xlsx:
++            cls, text = _cui_marking(session())
++            content = render_xlsx(tableset, marking=text if cls == "unclassified" else None)
++        else:
++            content = renderer(tableset)
+         return Response(
+-            content=renderer(tableset),
++            content=content,
+             media_type=media,
+             headers={"Content-Disposition": f'attachment; filename="{safe}.{fmt}"'},
+         )
+diff --git a/src/schedule_forensics/web/lodestar_shell.py b/src/schedule_forensics/web/lodestar_shell.py
+index 06c606ff..055e4eeb 100644
+--- a/src/schedule_forensics/web/lodestar_shell.py
++++ b/src/schedule_forensics/web/lodestar_shell.py
+@@ -192,7 +192,7 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") ->
+             variant="secondary",
+             left="shield",
+             kind="submit",
+-            attrs=' id=lsMarking title="Switch the page and PowerPoint marking"',
++            attrs=' id=lsMarking title="Switch the marking of the page, PowerPoint, PDF and Excel"',
+         )
+         + "</form>"
+         + _btn("Tour", variant="ghost", left="map", attrs=" data-ls-tour data-ls-jsonly")
+diff --git a/src/schedule_forensics/web/lodestar_studio.py b/src/schedule_forensics/web/lodestar_studio.py
+index 53401601..8ec4da66 100644
+--- a/src/schedule_forensics/web/lodestar_studio.py
++++ b/src/schedule_forensics/web/lodestar_studio.py
+@@ -2677,8 +2677,9 @@ TOUR: tuple[tuple[str, str, str], ...] = (
+     (
+         "marking",
+         "Mark it right",
+-        "The pages and every PowerPoint carry the CUI marking until you switch it; the Excel "
+-        "exports always keep it. Nothing you load leaves this computer, and there is no AI in it.",
++        "The pages, every PowerPoint and PDF, and the Excel files' printed header and footer "
++        "carry the CUI marking until you switch it. Nothing you load leaves this computer, and "
++        "there is no AI in it.",
+     ),
+ )
+ 
+diff --git a/tests/lodestar/test_lodestar_frame_browser.py b/tests/lodestar/test_lodestar_frame_browser.py
+index 3f54dac9..0fbfb73e 100644
+--- a/tests/lodestar/test_lodestar_frame_browser.py
++++ b/tests/lodestar/test_lodestar_frame_browser.py
+@@ -17,10 +17,10 @@ UILD-1, UILD-2, UILD-3, DOC-LS-08; re-aimed at LODESTAR 2.0's "Console" frame by
+ * **The view.** ``lodestar-view`` picks one of the four; a v1 ``sf-theme`` save (Polaris²'s four
+   names) maps once (console → dark, daylight → bright, apollo / jarvis → console); anything else
+   is Dark; choosing a view saves it under LODESTAR's key and never writes Polaris²'s.
+-* **The marking switch says what it switches (UILD-2).** It changes the page banners and every
+-  PowerPoint deck; the Excel exports keep their fixed CUI print header (a constant of the shared
+-  writer). Its title says so — never "export marking" — and no LODESTAR-authored sentence (the
+-  tour, the toasts, a title, the README) claims the switch reaches "every export".
++* **The marking switch says what it switches (UILD-2).** It changes the page banners, every
++  PowerPoint deck and PDF, and — since lane X (R-77 (2), R-92) — the Excel workbook's printed
++  header and footer. Its title names them — never "export marking" — and no LODESTAR-authored
++  sentence (the tour, the toasts, a title, the README) claims the switch reaches "every export".
+ * **The page after Quit keeps the compliance chrome (UILD-3, DOC-LS-08).** DESIGN-SYSTEM §6: CUI
+   bars top and bottom on every page; §7c: the credit at the top and the foot of every page.
+   ``stopped_page`` carries both bars with the frame's own marking text, the credit twice (a bare
+@@ -72,7 +72,11 @@ STATIC = ROOT / "src" / "schedule_forensics" / "web" / "static"
+ TEXT_AA = 4.5
+ STATE_AA = 3.0
+ #: What the switch's title must say — typed from what the switch really does (UILD-2).
+-SWITCH_TITLE = "Switch the page and PowerPoint marking"
++#: MOVED BY NAME (lane X, R-97 X1): was "Switch the page and PowerPoint marking" — false once the
++#: Excel workbook's printed header and footer follow the session's marking (R-77 (2), R-92), and
++#: it never named the PDF, which follows it too (measured: page, PPTX, PDF and the list, template
++#: and risk-register workbooks say the session's words in both markings). Still never "export".
++SWITCH_TITLE = "Switch the marking of the page, PowerPoint, PDF and Excel"
+ #: Every way LODESTAR is started (lodestar/README.md), named on the stopped page.
+ LAUNCHERS = ("LODESTAR.bat", "LODESTAR.command", "sh lodestar.sh")
+ #: The one href on the stopped page that is not the credit: an EMPTY data: icon (no request).
+diff --git a/tests/reports/test_workbook_marking.py b/tests/reports/test_workbook_marking.py
+new file mode 100644
+index 00000000..f72487bb
+--- /dev/null
++++ b/tests/reports/test_workbook_marking.py
+@@ -0,0 +1,270 @@
++"""The workbook's printed header and footer follow the session's marking (LAW 1; R-77 (2), R-92).
++
++The operator, asked whether the Excel workbook's print header and footer should follow the
++session's marking instead of saying CUI in an UNCLASSIFIED session, answered yes. The seam the
++lead ruled: ``render_xlsx(tableset, *, marking=None)``. ``None`` writes TODAY'S bytes (ADR-0113's
++``CONTROLLED UNCLASSIFIED INFORMATION (CUI)`` on every sheet), so every CUI workbook and every
++internal caller is unchanged and a caller that forgets the argument OVER-marks. A call site hands
++in the session's UNCLASSIFIED sentence — the one the slide's strips carry in that session
++(``htmlkit.UNCLASSIFIED_MARKING``) — only when the session is UNCLASSIFIED: LODESTAR's ``_get``
++(the ⤓ EXCEL loop and the risks template) and POLARIS²'s ``_export_response``.
++
++Every oracle here is typed by hand: the two sentences, Excel's header codes (``&C`` centres;
++a literal ampersand is written ``&&``), and the sha256 of a workbook the untouched checkout
++(2c32671f) wrote for :data:`_TS` — produced by the code BEFORE this change, not by it.
++"""
++
++from __future__ import annotations
++
++import dataclasses
++import hashlib
++import http.client
++import io
++import re
++import threading
++import xml.etree.ElementTree as ET
++import zipfile
++from collections.abc import Iterator
++from urllib.parse import urlencode
++
++import pytest
++from fastapi.testclient import TestClient
++
++from schedule_forensics.ai.backend import Classification
++from schedule_forensics.lodestar.server import LodestarServer, LodestarState, serve
++from schedule_forensics.reports.tableset import Table, TableSet
++from schedule_forensics.reports.xlsx import render_xlsx
++from schedule_forensics.web import htmlkit
++from schedule_forensics.web import onepager_actions as act
++from schedule_forensics.web.app import create_app
++from schedule_forensics.web.state import SessionState
++
++#: ADR-0113's words — what every workbook says today, and what a CUI session's still says.
++ADR0113 = "CONTROLLED UNCLASSIFIED INFORMATION (CUI)"
++#: The UNCLASSIFIED sentence the slide's strips carry (typed here, independent of the code).
++UNC = "Unclassified • no CUI controls asserted"
++_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
++
++#: Three sheets (the marking must reach the second and third, not only the first), and every
++#: one of the five XML marks in the title, a sheet name and the cells.
++_TS = TableSet(
++    'Secret <Program> & "Alpha" \'s',
++    (
++        Table("First & <sheet>", ("Name", "Days"), (('Pour "slab" & <cure>', 3), ("it's", 1.5))),
++        Table("Second", ("A",), (("x",),)),
++        Table("Third", ("B",), ()),
++    ),
++)
++#: sha256 of ``render_xlsx(_TS)`` as the UNTOUCHED checkout (2c32671f) wrote it.
++_TODAY_SHA = "9503e16babfc68aeb4d79dcd8199f1612cade5133b550b53a52adff111a0c38c"
++
++
++def _sheets(data: bytes) -> dict[str, tuple[str, str]]:
++    """Each worksheet's (oddHeader, oddFooter) text, read back through an XML PARSER — a
++    marking that broke the XML would raise here, not pass as text."""
++    out: dict[str, tuple[str, str]] = {}
++    with zipfile.ZipFile(io.BytesIO(data)) as z:
++        for name in sorted(z.namelist()):
++            if not re.fullmatch(r"xl/worksheets/sheet\d+\.xml", name):
++                continue
++            root = ET.fromstring(z.read(name))
++            hf = root.find(f"{_NS}headerFooter")
++            assert hf is not None, name
++            head = hf.findtext(f"{_NS}oddHeader")
++            foot = hf.findtext(f"{_NS}oddFooter")
++            assert head is not None and foot is not None, name
++            out[name] = (head, foot)
++    return out
++
++
++def _members(data: bytes) -> dict[str, bytes]:
++    with zipfile.ZipFile(io.BytesIO(data)) as z:
++        return {n: z.read(n) for n in z.namelist()}
++
++
++# ── the writer ───────────────────────────────────────────────────────────────────────────────
++
++
++def test_the_sentence_is_the_one_the_slide_strips_carry() -> None:
++    """One source of the words: the call sites hand in ``htmlkit``'s sentence, which is the
++    UNCLASSIFIED strip's — and the CUI strip's sentence is NOT ADR-0113's (why None keeps it)."""
++    assert htmlkit.UNCLASSIFIED_MARKING == UNC
++    assert htmlkit.CUI_MARKING != ADR0113
++
++
++def test_no_marking_writes_todays_bytes() -> None:
++    """``marking`` omitted or None: the workbook the untouched checkout wrote, byte for byte,
++    with ADR-0113's words on every sheet's header and footer."""
++    data = render_xlsx(_TS)
++    assert hashlib.sha256(data).hexdigest() == _TODAY_SHA
++    assert render_xlsx(_TS, marking=None) == data
++    sheets = _sheets(data)
++    assert len(sheets) == 3
++    assert set(sheets.values()) == {("&C" + ADR0113, "&C" + ADR0113)}
++
++
++def test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves() -> None:
++    """Every sheet's header AND footer carry the sentence; every other member of the workbook,
++    and every byte of a sheet outside its ``headerFooter``, is today's."""
++    old = _members(render_xlsx(_TS))
++    new_data = render_xlsx(_TS, marking=UNC)
++    new = _members(new_data)
++    sheets = _sheets(new_data)
++    assert list(sheets) == [f"xl/worksheets/sheet{i}.xml" for i in (1, 2, 3)]
++    assert set(sheets.values()) == {("&C" + UNC, "&C" + UNC)}
++    assert set(new) == set(old)
++    hf = re.compile(rb"<headerFooter>.*?</headerFooter>")
++    for name, body in new.items():
++        if name.startswith("xl/worksheets/"):
++            assert body != old[name], name
++            assert hf.sub(b"", body) == hf.sub(b"", old[name]), name
++        else:
++            assert body == old[name], name
++
++
++def test_the_marking_is_escaped_for_xml_and_for_excels_header_codes() -> None:
++    """The header is a new sink of a string: the five XML marks are escaped (the parser reads
++    them back), and an ampersand is doubled so Excel prints it instead of reading a code
++    (``&P`` would print the page number, ``&B`` toggle bold)."""
++    hostile = 'A & B <x> "q" \'s &P &B'
++    sheets = _sheets(render_xlsx(_TS, marking=hostile))
++    want = '&CA && B <x> "q" \'s &&P &&B'
++    assert set(sheets.values()) == {(want, want)}
++
++
++@pytest.mark.parametrize("marking", [None, UNC])
++def test_a_title_sheet_name_or_cell_reaches_no_header(marking: str | None) -> None:
++    """LAW 1: the header and footer carry the marking and nothing of the schedule — not the
++    title, a sheet name, or a cell, each of which holds all five marks."""
++    words = ADR0113 if marking is None else UNC
++    for head, foot in _sheets(render_xlsx(_TS, marking=marking)).values():
++        assert head == foot == "&C" + words
++        for leak in ("Secret", "Program", "Alpha", "First", "sheet", "Pour", "slab", "cure"):
++            assert leak not in head
++
++
++# ── LODESTAR: the real routes, the marking flipped by its own POST /marking ──────────────────
++
++
++@pytest.fixture
++def lodestar() -> Iterator[tuple[LodestarServer, LodestarState]]:
++    state = LodestarState()
++    srv = serve(0, state)
++    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
++    thread.start()
++    try:
++        yield srv, state
++    finally:
++        srv.shutdown()
++        srv.server_close()
++        thread.join(timeout=10)
++
++
++def _http(port: int, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
++    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
++    try:
++        headers = {"Sec-Fetch-Site": "same-origin"}
++        if body is not None:
++            headers["Content-Type"] = "application/x-www-form-urlencoded"
++        conn.request(method, path, body=body, headers=headers)
++        resp = conn.getresponse()
++        return resp.status, resp.read()
++    finally:
++        conn.close()
++
++
++_LS_EXPORTS = (
++    "/export/xlsx/onepager",
++    "/export/xlsx/onepager-compare",
++    "/export/xlsx/onepager-template",
++    "/export/xlsx/risks-template",
++)
++
++
++def _list_book() -> bytes:
++    head = ("Swimlane", "Task", "Start", "Finish")
++    rows = (("Lane & <A>", "Pour 'slab'", "03/02/2026", "03/20/2026"),)
++    return render_xlsx(TableSet("list", (Table("Sheet1", head, rows),)))
++
++
++def test_lodestar_every_workbook_export_follows_the_session_marking(
++    lodestar: tuple[LodestarServer, LodestarState],
++) -> None:
++    """The list, the comparison, the template and the risk-register template — every sheet —
++    say ADR-0113's words in a CUI session, the UNCLASSIFIED sentence once the operator marks the
++    session Unclassified, and the CUI bytes again, byte for byte, once it is marked CUI again."""
++    srv, st = lodestar
++    port = int(srv.server_port)
++    book = _list_book()
++    act.load_list(st, "list.xlsx", book, max_bytes=1 << 20)
++    act.load_compare(st, "prior", "prior.xlsx", book, max_bytes=1 << 20)
++    act.load_compare(st, "current", "current.xlsx", book, max_bytes=1 << 20)
++    seen: dict[str, dict[str, bytes]] = {}
++    for word in ("cui", "unclassified", "cui"):
++        status, _ = _http(port, "POST", "/marking", urlencode({"marking": word}).encode())
++        assert status == 303 and st.unclassified is (word == "unclassified")
++        words = UNC if word == "unclassified" else ADR0113
++        for path in _LS_EXPORTS:
++            status, data = _http(port, "GET", path)
++            assert status == 200, path
++            sheets = _sheets(data)
++            assert sheets and set(sheets.values()) == {("&C" + words, "&C" + words)}, path
++            if word == "cui" and path in seen.get("cui", {}):
++                assert data == seen["cui"][path], path  # the CUI bytes never moved
++            seen.setdefault(word, {})[path] = data
++    sheet_counts = {p: len(_sheets(d)) for p, d in seen["cui"].items()}
++    assert sheet_counts["/export/xlsx/onepager-compare"] > 1  # a second sheet is checked
++
++
++# ── POLARIS²: the real routes through _export_response ───────────────────────────────────────
++
++
++def _polaris(unclassified: bool) -> TestClient:
++    st = SessionState()
++    if unclassified:
++        # the session field the page's own marking reads (chrome._cui_marking), set as the
++        # deck-render tests set it — POST /settings would also write the settings file to disk
++        st.ai_config = dataclasses.replace(st.ai_config, classification=Classification.UNCLASSIFIED)
++    client = TestClient(create_app(st))
++    book = _list_book()
++    assert client.post(
++        "/onepager/upload", files={"file": ("list.xlsx", book)}, follow_redirects=False
++    ).status_code in (200, 303)
++    for slot in ("prior", "current"):
++        client.post(
++            "/onepager-compare/upload",
++            data={"slot": slot},
++            files={"file": (f"{slot}.xlsx", book)},
++            follow_redirects=False,
++        )
++    return client
++
++
++_POL_EXPORTS = (
++    "/export/xlsx/onepager",
++    "/export/xlsx/onepager-compare",
++    "/export/xlsx/onepager-template",
++)
++
++
++@pytest.mark.parametrize("unclassified", [False, True])
++def test_polaris_workbook_exports_follow_the_session_marking(unclassified: bool) -> None:
++    """POLARIS²'s ``_export_response``: every sheet of the list, the comparison and the template
++    carries the session's marking — ADR-0113's words when CLASSIFIED (the default), the
++    UNCLASSIFIED sentence when the operator asserted UNCLASSIFIED."""
++    client = _polaris(unclassified)
++    words = UNC if unclassified else ADR0113
++    for path in _POL_EXPORTS:
++        got = client.get(path)
++        assert got.status_code == 200, path
++        sheets = _sheets(got.content)
++        assert sheets and set(sheets.values()) == {("&C" + words, "&C" + words)}, path
++
++
++def test_polaris_cui_workbook_is_the_unmarked_writers_bytes() -> None:
++    """A CLASSIFIED session's template is ``render_xlsx``'s no-marking bytes, byte for byte —
++    the CUI workbook does not move."""
++    from schedule_forensics.web.onepager import onepager_template
++
++    got = _polaris(False).get("/export/xlsx/onepager-template")
++    assert got.content == render_xlsx(onepager_template())
+diff --git a/tests/web/test_workbook_marking_per_request.py b/tests/web/test_workbook_marking_per_request.py
+new file mode 100644
+index 00000000..3161f368
+--- /dev/null
++++ b/tests/web/test_workbook_marking_per_request.py
+@@ -0,0 +1,129 @@
++"""POLARIS² reads the workbook's marking on EVERY request, not once (LAW 1; R-77 (2), R-92, R-97).
++
++The workbook's printed header and footer follow the session's marking: ADR-0113's
++``CONTROLLED UNCLASSIFIED INFORMATION (CUI)`` while the session is CLASSIFIED, the page's own
++UNCLASSIFIED sentence once the operator asserts UNCLASSIFIED.
++``tests/reports/test_workbook_marking.py`` holds that for a session marked BEFORE ``create_app``
++and never changed — so a ``_export_response`` that read the marking ONCE, when the app was built,
++passed it (lane X's first verifier, T1: the mutant survived every test that could see it). The
++operator changes the marking while the program runs, through AI Settings (``POST /settings``),
++so here the marking is flipped by that real route AFTER ``create_app``, in BOTH directions, and
++every workbook is read back on each step:
++
++* from the default CLASSIFIED launch: CUI -> UNCLASSIFIED -> CUI (the CUI bytes come back);
++* from a launch that LOADS a saved UNCLASSIFIED setting (ADR-0404: ``create_app()`` with no
++  injected state reads the settings file) -> CLASSIFIED -> UNCLASSIFIED. Its middle step is the
++  dangerous direction: a stale read there prints "Unclassified" on a CUI workbook.
++
++On each step the page's own strip and the workbook's header must agree. Every oracle is typed by
++hand (the two sentences, Excel's ``&C`` centring code); nothing here is a value the code under
++test printed. The settings file goes to the per-test ``SF_SETTINGS_DIR`` the autouse fixture in
++``tests/conftest.py`` sets — never the operator's real settings.
++"""
++
++from __future__ import annotations
++
++import io
++import re
++import xml.etree.ElementTree as ET
++import zipfile
++from pathlib import Path
++
++from fastapi.testclient import TestClient
++
++from schedule_forensics.reports.tableset import Table, TableSet
++from schedule_forensics.reports.xlsx import render_xlsx
++from schedule_forensics.web.app import create_app
++from schedule_forensics.web.state import SessionState
++
++#: ADR-0113's words: every sheet of a CUI session's workbook (typed here).
++ADR0113 = "CONTROLLED UNCLASSIFIED INFORMATION (CUI)"
++#: The UNCLASSIFIED sentence the page's strip and the slide's strips carry (typed here).
++UNC = "Unclassified • no CUI controls asserted"
++#: The page strip's CUI sentence (typed here) — what the page says while the session is CUI.
++CUI_STRIP = "Controlled Unclassified Information • CUI"
++_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
++
++#: A list export (6 sheets) and the template (1 sheet): both through ``_export_response``.
++_EXPORTS = ("/export/xlsx/onepager", "/export/xlsx/onepager-template")
++
++
++def _headers(data: bytes) -> set[tuple[str, str]]:
++    """Every worksheet's (oddHeader, oddFooter), read through an XML parser."""
++    out: set[tuple[str, str]] = set()
++    with zipfile.ZipFile(io.BytesIO(data)) as z:
++        names = [n for n in z.namelist() if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)]
++        assert names, "a workbook with no worksheet"
++        for name in names:
++            hf = ET.fromstring(z.read(name)).find(f"{_NS}headerFooter")
++            assert hf is not None, name
++            out.add((hf.findtext(f"{_NS}oddHeader") or "", hf.findtext(f"{_NS}oddFooter") or ""))
++    return out
++
++
++def _list_book() -> bytes:
++    head = ("Swimlane", "Task", "Start", "Finish")
++    rows = (("Lane A", "Pour slab", "03/02/2026", "03/20/2026"),)
++    return render_xlsx(TableSet("list", (Table("Sheet1", head, rows),)))
++
++
++def _upload(client: TestClient) -> None:
++    got = client.post(
++        "/onepager/upload", files={"file": ("list.xlsx", _list_book())}, follow_redirects=False
++    )
++    assert got.status_code in (200, 303), got.status_code
++
++
++def _mark(client: TestClient, classification: str) -> None:
++    """The operator's own road: AI Settings' form, posted to the real route."""
++    got = client.post(
++        "/settings",
++        data={"classification": classification, "backend": "null"},
++        follow_redirects=False,
++    )
++    assert got.status_code == 303, got.status_code
++
++
++def _step(client: TestClient, unclassified: bool) -> dict[str, bytes]:
++    """The page's strip and every workbook say the SAME marking; returns the workbooks."""
++    page = client.get("/settings").text
++    strip, other = (UNC, CUI_STRIP) if unclassified else (CUI_STRIP, UNC)
++    assert strip in page and other not in page, f"the page's strip is not {strip!r}"
++    words = "&C" + (UNC if unclassified else ADR0113)
++    books: dict[str, bytes] = {}
++    for path in _EXPORTS:
++        got = client.get(path)
++        assert got.status_code == 200, path
++        assert _headers(got.content) == {(words, words)}, (path, unclassified)
++        books[path] = got.content
++    return books
++
++
++def test_the_workbook_follows_post_settings_from_a_classified_launch() -> None:
++    """CUI at launch, UNCLASSIFIED by ``POST /settings``, CUI again by ``POST /settings`` — each
++    workbook follows on the next request, and the CUI bytes are the first CUI bytes again."""
++    client = TestClient(create_app(SessionState()))
++    _upload(client)
++    first = _step(client, unclassified=False)
++    _mark(client, "UNCLASSIFIED")
++    _step(client, unclassified=True)
++    _mark(client, "CLASSIFIED")
++    assert _step(client, unclassified=False) == first
++
++
++def test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch(
++    tmp_path: Path,
++) -> None:
++    """A launch that LOADS a saved UNCLASSIFIED setting (no injected state), then CLASSIFIED by
++    ``POST /settings`` — the under-marking direction — then UNCLASSIFIED again."""
++    saver = TestClient(create_app(SessionState()))
++    _mark(saver, "UNCLASSIFIED")
++    saved = list((tmp_path / "sf-state").glob("*.json"))
++    assert saved, "POST /settings saved no settings file under the test's SF_SETTINGS_DIR"
++    client = TestClient(create_app())  # reads the saved setting, as the next launch does
++    _upload(client)
++    _step(client, unclassified=True)
++    _mark(client, "CLASSIFIED")
++    _step(client, unclassified=False)
++    _mark(client, "UNCLASSIFIED")
++    _step(client, unclassified=True)

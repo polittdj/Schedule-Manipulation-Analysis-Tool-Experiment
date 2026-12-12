@@ -51,6 +51,14 @@ FAMILIES: dict[str, str] = {
     "geometry": "EMU, points, colour channels and CSS widths in the report writers and a bar — "
     "not a figure",
     "axis_label": "a chart axis tick label of half the maximum count",
+    "done_part": "the One-Pager's finished part of a bar (A176 L-15 / L-15a): k / days, k whole "
+    "drawn days of a bar of `days` calendar days (exact integers, 0 < k < days), carried at 6 "
+    "places — and the export reader's check that a stored part's TEXT is already a 6-place "
+    "figure (repr(round(part, 6)) equals the cell; it never checks the part against the bar's "
+    "dates); "
+    "the figure only carries k. Half-even: a tie arises exactly when 128 divides days and "
+    "128k / days is odd (1/128 -> 0.007812, 3/128 -> 0.023438); either way the part is within "
+    "5e-7 of k / days and the reader refuses every 7-place text, so no verdict turns on it",
 }
 
 

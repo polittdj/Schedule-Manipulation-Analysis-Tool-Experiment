@@ -11,7 +11,9 @@
 // (and dragging one onto the other), the data-date scrubber (fed by /api/preview while dragged),
 // undo / redo on the keyboard, the ⌘K command palette, the full-screen slide, the guided tour,
 // the Show-me demos (each run on /api/preview — a demo never changes the session or its log),
-// the toasts, the client-side page tabs, and Print.
+// the toasts, the client-side page tabs, and Print. A list that needs more than one slide
+// (LODESTAR 2.5, stage P) is shown ONE SLIDE AT A TIME: the state's ``pages`` hold every slide's
+// layout, the pager and the arrow keys walk them, and Print gives each slide a sheet of its own.
 //
 // Strict CSP (script-src 'self'): no inline script, no inline handlers — every listener is
 // attached here, most of them delegated on the document so they survive a region swap.
@@ -32,6 +34,7 @@
     pick: { from: "", to: "", kind: "FS" }, hover: "", drag: null,
     dataOpen: false, historyOpen: false, tour: null, demo: null, timers: [],
     scrubbing: false, previewSeq: 0, autoTourDone: false, busy: false, pendingToday: null,
+    queue: [], sent: {}, moving: {}, at: 0,
   };
   try { view.autoTourDone = sessionStorage.getItem("lodestar-tour-seen") === "1"; } catch (e) { /* none */ }
 
@@ -47,13 +50,88 @@
     if (view.busy && action !== "preview") return Promise.resolve(null);
     view.busy = true;
     var body = Object.assign({ page: view.page }, fields || {});
+    var m = moves(action, body.page);
+    hold(m);
     return post("/api/" + action, body).then(function (res) {
       view.busy = false;
-      if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "LODESTAR refused that.", "warn"); flushPendingToday(); return null; }
+      letGo(m);
+      if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "LODESTAR refused that.", "warn"); flushQueue(); flushPendingToday(); return null; }
+      if (action === "example" || action === "clear" || action === "swap") view.at = 0;
       apply(res.data);
+      flushQueue();
       flushPendingToday();
       return res.data;
-    }, function () { view.busy = false; toast("LODESTAR is not answering — is its window still open?", "fail"); flushPendingToday(); return null; });
+    }, function () { view.busy = false; letGo(m); toast("LODESTAR is not answering — is its window still open?", "fail"); flushQueue(); flushPendingToday(); return null; });
+  }
+  // A FORM submitted while another call is in flight is never dropped: its LATEST submission
+  // waits — one place per form, keyed by the form's id, in the order the forms were first
+  // submitted — and is sent when the answer lands. A form with no id is not queued (as before).
+  var SLOT_NAME = { list: "the Timeline's schedule", prior: "PRIOR", current: "CURRENT" };
+  function slotsOf(seg, fields) {
+    if (seg === "mapping") {
+      if (fields.page !== "compare") return ["list"];
+      return fields.slot === "prior" || fields.slot === "current" ? [fields.slot] : [];
+    }
+    return seg === "target" || seg === "slack" ? ["prior", "current"] : [];
+  }
+  function enqueue(id, seg, fields) {
+    for (var i = 0; i < view.queue.length; i++) {
+      if (view.queue[i].id === id) { view.queue[i].seg = seg; view.queue[i].fields = fields; return; }
+    }
+    view.queue.push({ id: id, seg: seg, fields: fields, page: fields.page, slots: slotsOf(seg, fields) });
+  }
+  function notSent(gone, why) {
+    // LAW 1: the action and the slot — never a field, a task or a value
+    if (!gone.length) return;
+    var names = [];
+    gone.forEach(function (e) { e.slots.forEach(function (x) { var n = SLOT_NAME[x]; if (n && names.indexOf(n) < 0) names.push(n); }); });
+    var who = names.length ? names.join(" and ") : "this page";
+    toast((gone.length === 1 ? "The choice waiting for " + who + " was" : gone.length + " choices waiting for " + who + " were") + " not sent: " + why + ".", "warn");
+  }
+  function dropQueued(slots, why) {
+    var gone = [];
+    view.queue = view.queue.filter(function (e) {
+      var hit = e.slots.some(function (x) { return slots.indexOf(x) >= 0; });
+      if (hit) gone.push(e);
+      return !hit;
+    });
+    notSent(gone, why);
+  }
+  // A call that replaces or moves a slot's schedule (an undo, a redo, a clear, the example, a
+  // swap, an upload) holds that slot from the moment it is SENT until its answer lands: a choice
+  // still waiting for the slot is dropped then, and a choice made on its card meanwhile is not
+  // sent at all — it would change a schedule other than the one it was made on. One toast each.
+  function moves(action, page) {
+    var pageSlots = page === "compare" ? ["prior", "current"] : ["list"];
+    if (action === "undo" || action === "redo") return { slots: ["list", "prior", "current"], why: (action === "undo" ? "Undo" : "Redo") + " was sent first" };
+    if (action === "clear") return { slots: pageSlots, why: "the slot was cleared" };
+    if (action === "example") return { slots: pageSlots, why: "the example was loaded first" };
+    if (action === "swap") return { slots: ["prior", "current"], why: "the two slots were swapped first" };
+    return null;
+  }
+  function hold(m) {
+    if (!m) return;
+    dropQueued(m.slots, m.why);
+    m.slots.forEach(function (x) { var h = view.moving[x] || (view.moving[x] = { n: 0, why: "" }); h.n += 1; h.why = m.why; });
+  }
+  function letGo(m) {
+    if (!m) return;
+    m.slots.forEach(function (x) { var h = view.moving[x]; if (h && (h.n -= 1) <= 0) delete view.moving[x]; });
+  }
+  function movingWhy(slots) {
+    for (var i = 0; i < slots.length; i++) if (view.moving[slots[i]]) return view.moving[slots[i]].why;
+    return "";
+  }
+  function flushQueue() {
+    setTimeout(function () {
+      if (view.busy || !view.queue.length) return;
+      var e = view.queue.shift();
+      if (e.page !== view.page) { notSent([e], "the page was left"); flushQueue(); return; }
+      run(e.seg, e.fields);
+    }, 0);
+  }
+  function run(seg, fields) {
+    return act(seg, fields).then(function (st) { if (seg === "example" || seg === "mapping") maybeAutoTour(st); return st; });
   }
   // a data date set while another request is in flight is never dropped: the LATEST one waits
   // and is sent the moment the server answers (an arrow key held on the scrubber, a quick drag)
@@ -70,18 +148,25 @@
   function upload(form, file) {
     var fd = new FormData(form);
     if (file) fd.set("file", file, file.name);
+    // a choice waiting for this slot would land on the file that replaces its schedule: dropped
+    var to = form.getAttribute("action") || "", slot = to === "/onepager/upload" ? "list" : "";
+    if (to === "/onepager-compare/upload") { var sv = fd.get("slot"); slot = sv === "prior" || sv === "current" ? sv : ""; }
+    var m = slot ? { slots: [slot], why: "a file was loaded into its slot" } : null;
+    hold(m);
     form.classList.add("is-busy");
     return fetch(form.getAttribute("action"), {
       method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd,
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
       .then(function (res) {
         form.classList.remove("is-busy");
-        if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "The list was not loaded.", "warn"); return; }
+        letGo(m);
+        if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "The file was not loaded.", "warn"); return; }
         var moved = res.data && res.data.page && res.data.page !== view.page;
+        view.at = 0;
         apply(res.data);
         if (moved) { stopDemo(); try { history.pushState({ page: res.data.page }, "", res.data.path); } catch (e) { /* file: */ } }
         maybeAutoTour(res.data);
-      }, function () { form.classList.remove("is-busy"); toast("The upload did not reach LODESTAR.", "fail"); });
+      }, function () { form.classList.remove("is-busy"); letGo(m); toast("The upload did not reach LODESTAR.", "fail"); });
   }
   function loadPage(page, push) {
     return fetch("/api/state?page=" + encodeURIComponent(page), { credentials: "same-origin", headers: { Accept: "application/json" } })
@@ -89,23 +174,42 @@
       .then(function (st) {
         stopDemo();
         view.pick = { from: "", to: "", kind: view.pick.kind };
+        view.at = 0;
         apply(st);
         if (push) try { history.pushState({ page: page }, "", st.path); } catch (e) { /* file: */ }
       });
   }
 
   // ── applying a state: swap the regions, repaint the slide, refresh the frame ───────────────
+  // A swap keeps what the analyst left, by element id: the open / closed state of every
+  // details[data-ls-keep]; the typed, unsent value of every input[data-ls-keep] whose server value
+  // did not change; and the keyboard — on the same id, else on the first id that stands of the
+  // ones the focused control named in data-ls-focus-next (read BEFORE the swap), else unchanged.
+  function each(host, sel, fn) { Array.prototype.forEach.call(host.querySelectorAll(sel), fn); }
   function swap(id, html) {
     var host = $(id);
     if (!host || typeof html !== "string") return;
-    var active = D.activeElement, keep = active && host.contains(active) && active.id ? active.id : "";
+    var active = D.activeElement, inside = !!active && host.contains(active);
+    var keep = inside && active.id ? active.id : "";
+    var next = inside && active.getAttribute ? (active.getAttribute("data-ls-focus-next") || "").split(" ") : [];
+    var opened = {}, typed = {};
+    each(host, "details[data-ls-keep][id]", function (d) { opened[d.id] = d.open; });
+    each(host, "input[data-ls-keep][id]", function (i) { typed[i.id] = { value: i.value, server: i.defaultValue }; });
     var scroll = host.scrollTop;
     host.innerHTML = html;
+    each(host, "details[data-ls-keep][id]", function (d) { if (Object.prototype.hasOwnProperty.call(opened, d.id)) d.open = opened[d.id]; });
+    each(host, "input[data-ls-keep][id]", function (i) {
+      var t = Object.prototype.hasOwnProperty.call(typed, i.id) ? typed[i.id] : null;
+      if (t && i.defaultValue === t.server && t.value !== t.server && t.value !== view.sent[i.id]) i.value = t.value;
+    });
     host.scrollTop = scroll;
-    if (keep) { var again = $(keep); if (again && again.focus) try { again.focus({ preventScroll: true }); } catch (e) { again.focus(); } }
+    var to = keep && $(keep) ? $(keep) : null;
+    for (var n = 0; !to && n < next.length; n++) to = next[n] ? $(next[n]) : null;
+    if (to && to.focus) try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
   }
   function apply(st) {
     if (!st) return;
+    if (st.page !== view.page) view.at = 0;
     S = st;
     view.page = st.page;
     if (st.regions) { swap("lsMain", st.regions.main); swap("lsRail", st.regions.rail); }
@@ -169,9 +273,68 @@
     (S.linkable || []).forEach(function (x) { m[x.key] = x.label; });
     return m;
   }
+  // ── the deck: one slide at a time (LODESTAR 2.5, stage P) ──────────────────────────────────
+  // ``pages`` is null for a list that fits one slide: then nothing here adds an element, a class
+  // or an attribute — the studio is the one-slide studio it always was.
+  function pages() { return S.pages && S.pages.length >= 2 ? S.pages : null; }
+  function pageOf(data) {
+    // the page the studio shows, out of a state or a preview: its ``pages`` when it has them
+    var P = data && data.pages && data.pages.length >= 2 ? data.pages : null;
+    return P ? P[Math.min(view.at, P.length - 1)] : (data ? data.layout : null);
+  }
+  function shown() { return pageOf(S); }
+  // A slide a PREVIEW answered (the scrubber, a Show-me demo) is remembered with that answer's
+  // own source line: printed while the slide box shows it, its page says the line of what it
+  // shows — never the committed state's (LAW 1: the line counts the document the slide draws).
+  var previewSource = new WeakMap();
+  function previewed(data) {
+    var L = pageOf(data);
+    if (L) previewSource.set(L, data.source || null);
+    return L;
+  }
+  function pagerButton(id, label, step, glyph) {
+    var b = D.createElement("button");
+    b.type = "button"; b.id = id; b.className = "aismat-iconbtn aismat-iconbtn--sm ls-pager-btn";
+    b.setAttribute("aria-label", label); b.title = label; b.setAttribute("data-ls-page", step);
+    b.textContent = glyph;
+    return b;
+  }
+  function pager() {
+    var box = $("lsSlideBox"), P = pages(), bar = $("lsPager");
+    if (!box || !P) {
+      if (bar) bar.parentNode.removeChild(bar);
+      if (box) box.removeAttribute("tabindex");
+      return;
+    }
+    if (view.at > P.length - 1) view.at = P.length - 1;
+    if (!bar) {
+      bar = D.createElement("div");
+      bar.id = "lsPager"; bar.className = "ls-pager";
+      bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Slides");
+      var of = D.createElement("span");
+      of.id = "lsPageOf"; of.className = "ls-pager-of"; of.setAttribute("aria-live", "polite");
+      bar.appendChild(pagerButton("lsPagePrev", "Previous slide", "-1", "\u2039"));
+      bar.appendChild(of);
+      bar.appendChild(pagerButton("lsPageNext", "Next slide", "1", "\u203a"));
+      box.parentNode.insertBefore(bar, box.nextSibling);
+    }
+    box.setAttribute("tabindex", "0");
+    $("lsPageOf").textContent = "Slide " + (view.at + 1) + " of " + P.length;
+    $("lsPagePrev").disabled = view.at === 0;
+    $("lsPageNext").disabled = view.at === P.length - 1;
+  }
+  function goPage(to) {
+    var P = pages();
+    if (!P) return;
+    var n = Math.max(0, Math.min(P.length - 1, to));
+    if (n === view.at) return;
+    view.at = n;
+    paintSlide(false);
+  }
   function paintSlide(reveal, layout) {
+    pager();
     var host = $("lsSlide");
-    var L = layout || S.layout;
+    var L = layout || shown();
     if (!host || !L || !window.LSSlide) { view.slide = null; return; }
     var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     view.slide = LSSlide.paint(host, L, { reveal: !!reveal && !reduced, linkable: linkableSet() });
@@ -284,7 +447,7 @@
   D.addEventListener("pointercancel", function () { view.drag = null; rings(); });
 
   // ── forms: every submit becomes a live call (scripting off, they post as they are) ──────────
-  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1 };
+  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1, mapping: 1, target: 1, slack: 1 };
   D.addEventListener("submit", function (ev) {
     var form = ev.target, url = form.getAttribute("action") || "";
     if (url === "/quit") { stopDemo(); return; } // the stopped page is a real navigation
@@ -292,7 +455,8 @@
     var fd = new FormData(form);
     if (ev.submitter && ev.submitter.name) fd.set(ev.submitter.name, ev.submitter.value);
     var fields = {};
-    fd.forEach(function (v, k) { if (typeof v === "string" && k !== "next") fields[k] = v; });
+    // a name the form carries twice posts its FIRST value, as the form door keeps it (v[0])
+    fd.forEach(function (v, k) { if (typeof v === "string" && k !== "next" && !Object.prototype.hasOwnProperty.call(fields, k)) fields[k] = v; });
     if (seg === "upload") {
       ev.preventDefault();
       var input = form.querySelector("input[type=file]");
@@ -310,8 +474,36 @@
       addLink(fields.pred, fields.succ, fields.kind || view.pick.kind);
       return;
     }
-    act(seg, fields).then(function (st) { if (seg === "example") maybeAutoTour(st); });
+    var held = slotsOf(seg, fields), why = movingWhy(held);
+    if (why) { notSent([{ slots: held }], why); return; }
+    // a typed value sent is no longer unsent text: a swap does not put it back
+    each(form, "input[data-ls-keep][id]", function (i) { view.sent[i.id] = i.value; });
+    if (view.busy && form.id) { enqueue(form.id, seg, fields); return; }
+    run(seg, fields);
   });
+  // An auto select (data-ls-auto) commits its form without its button: a POINTER choice at once;
+  // a KEYBOARD change on blur or Enter, ONCE, and only if it differs from the value the server
+  // rendered (three ArrowDown are one step, not three).
+  function isAuto(t) { return !!t && t.tagName === "SELECT" && t.hasAttribute("data-ls-auto") && !!t.form; }
+  function rendered(sel) {
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].defaultSelected) return sel.options[i].value;
+    return sel.options.length ? sel.options[0].value : "";
+  }
+  function commitAuto(sel) {
+    var v = sel.value;
+    if (v === rendered(sel) || v === sel.getAttribute("data-ls-sent") || (sel.name === "add" && !v)) return;
+    sel.setAttribute("data-ls-sent", v);
+    sel.form.requestSubmit();
+  }
+  var autoByKey = false;
+  D.addEventListener("keydown", function (ev) {
+    if (!isAuto(ev.target)) return;
+    if (ev.key === "Enter") { ev.preventDefault(); commitAuto(ev.target); return; }
+    if (ev.key !== "Tab" && ev.key !== "Shift") autoByKey = true;
+  }, true);
+  D.addEventListener("pointerdown", function (ev) { if (isAuto(ev.target)) autoByKey = false; }, true);
+  D.addEventListener("focusin", function (ev) { if (isAuto(ev.target)) autoByKey = false; });
+  D.addEventListener("focusout", function (ev) { if (isAuto(ev.target)) commitAuto(ev.target); });
   // the title commits on blur / Enter; a date input commits when it changes
   D.addEventListener("change", function (ev) {
     var t = ev.target;
@@ -321,13 +513,23 @@
     if (t.id === "lsTo") { view.pick.to = t.value; syncPick(); return; }
     if (t.name === "kind" && t.closest && t.closest("#lsKind")) { view.pick.kind = t.value; markKind(); rings(); return; }
     if (t.type === "file" && t.form && t.files && t.files.length) { upload(t.form); return; }
+    if (isAuto(t)) { if (!autoByKey) commitAuto(t); return; }
   });
   D.addEventListener("keydown", function (ev) {
     if (ev.key === "Enter" && ev.target && ev.target.id === "lsTitle") { ev.preventDefault(); ev.target.blur(); }
   });
 
   // ── drop zones ─────────────────────────────────────────────────────────────────────────────
-  function zoneOf(target) { return target && target.closest ? target.closest("[data-ls-drop]") : null; }
+  // a schedule's card is no drop zone itself (upload() takes a FORM): a drop on it goes to its
+  // slot's form, found by this FIXED table — never by a selector built from the attribute's text
+  var CARD_ZONE = { list: "lsDrop", prior: "lsSlotPrior", current: "lsSlotCurrent" };
+  function zoneOf(target) {
+    if (!target || !target.closest) return null;
+    var z = target.closest("[data-ls-drop]");
+    if (z) return z;
+    var card = target.closest(".ls-sched[data-ls-slot]"), slot = card ? card.getAttribute("data-ls-slot") : "";
+    return slot && Object.prototype.hasOwnProperty.call(CARD_ZONE, slot) ? $(CARD_ZONE[slot]) : null;
+  }
   ["dragenter", "dragover"].forEach(function (name) {
     D.addEventListener(name, function (ev) {
       ev.preventDefault();
@@ -348,7 +550,7 @@
     if (!z && view.page === "timeline") z = $("lsDrop"); // the Timeline takes a drop anywhere
     if (!z) {
       var hint = $("lsDropHint");
-      var msg = "Drop the workbook onto the PRIOR or the CURRENT slot — the page never guesses which list is which.";
+      var msg = "Drop the file onto the PRIOR or the CURRENT slot — the page never guesses which is which.";
       if (hint) { hint.textContent = msg; hint.hidden = false; }
       toast(msg, "warn");
       return;
@@ -365,6 +567,8 @@
       if (input) input.click();
       return;
     }
+    var pg = t.closest("[data-ls-page]");
+    if (pg) { goPage(view.at + (+pg.getAttribute("data-ls-page"))); return; }
     if (t.closest("[data-ls-dismiss]")) { var tst = t.closest(".aismat-toast"); if (tst) (tst.closest(".ls-banner") || tst).remove(); return; }
     if (t.closest("[data-ls-data]")) { view.dataOpen = !view.dataOpen; restoreRail(); return; }
     if (t.closest("[data-ls-history]")) { view.historyOpen = !view.historyOpen; frame(S); return; }
@@ -409,7 +613,8 @@
     previewTimer = setTimeout(function () {
       post("/api/preview", { page: view.page, today: iso }).then(function (res) {
         if (!res.ok || seq !== view.previewSeq || !view.scrubbing) return;
-        if (res.data.layout) paintSlide(false, res.data.layout);
+        var L = previewed(res.data);
+        if (L) paintSlide(false, L);
       });
     }, 90);
   }
@@ -465,6 +670,16 @@
     if (mod && ev.key.toLowerCase() === "k") { ev.preventDefault(); togglePalette(); return; }
     if (!$("lsPalette").hidden) { paletteKeys(ev); return; }
     if (typing) return;
+    // a deck: ← / → walk its slides; PageUp / PageDown only on the slide, the pager or full
+    // screen (elsewhere they scroll the page, as always). Never with a modifier, a tour or a demo.
+    if (pages() && !mod && !ev.altKey && !ev.shiftKey && !view.tour && !view.demo) {
+      var step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
+      if (!step && (ev.key === "PageDown" || ev.key === "PageUp")) {
+        var on = ev.target && ev.target.closest ? ev.target.closest("#lsSlideBox, #lsPager") : null;
+        if (on || !$("lsFull").hidden) step = ev.key === "PageDown" ? 1 : -1;
+      }
+      if (step) { ev.preventDefault(); goPage(view.at + step); return; }
+    }
     if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); act(ev.shiftKey ? "redo" : "undo", {}); return; }
     if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); act("redo", {}); }
   });
@@ -492,14 +707,70 @@
 
   // ── print: the slide alone, landscape, on a white ground ───────────────────────────────────
   function printSlide() {
-    if (!view.slide) { toast("There is no slide to print yet — load a list first.", "warn"); return; }
-    paintMarks();
-    try { window.print(); } catch (e) { /* the browser has no print */ }
+    if (!view.slide) { toast("There is no slide to print yet — load a list or a schedule first.", "warn"); return; }
+    var go = function () {
+      paintMarks();
+      printPages();
+      try { window.print(); } catch (e) { /* the browser has no print */ }
+    };
+    if (bootPages) bootPages.then(go); else go();
   }
+  // A deck prints EVERY slide, each on a sheet of its own between its two marking strips: the
+  // sheets are built for the print (outside the studio, which leaves the print) and removed
+  // after it. ONE builder: it removes any sheets already built, so building twice prints once.
+  // EVERY printed sheet — one slide's too — says the exports' SOURCE LINE above its second strip
+  // (LAW 1): the state's ``source``, read when the print is built and written as text; with ONE
+  // slide what prints is the slide box itself, and a preview shown there prints its own line.
+  function printedSource() {
+    var L = !pages() && view.slide ? view.slide.L : null;
+    return L && previewSource.has(L) ? previewSource.get(L) : S.source;
+  }
+  function sourceLine(text) {
+    var line = D.createElement("div");
+    line.className = "ls-print-source";
+    line.textContent = text;
+    return line;
+  }
+  function noPrintPages() {
+    var old = $("lsPrintPages");
+    if (old) old.parentNode.removeChild(old);
+    Array.prototype.forEach.call(D.querySelectorAll(".ls-print-source"), function (n) { n.parentNode.removeChild(n); });
+    D.body.classList.remove("ls-paged");
+  }
+  function printPages() {
+    noPrintPages();
+    var P = pages(), text = printedSource();
+    if (!P) {
+      var zone = D.querySelector(".ls-print-zone"), marks = zone ? zone.querySelectorAll(".ls-print-mark") : [];
+      if (text && marks.length === 2) zone.insertBefore(sourceLine(text), marks[1]);
+      return;
+    }
+    if (!window.LSSlide) return;
+    var all = D.createElement("div");
+    all.id = "lsPrintPages";
+    D.body.appendChild(all);
+    P.forEach(function (L) {
+      var sheet = D.createElement("div"), host = D.createElement("div");
+      sheet.className = "ls-print-page";
+      host.className = "ls-print-host";
+      [0, 1].forEach(function (i) {
+        var bar = D.createElement("div");
+        bar.className = "ls-mark-bar ls-print-mark";
+        if (i) { sheet.appendChild(host); if (text) sheet.appendChild(sourceLine(text)); }
+        sheet.appendChild(bar);
+      });
+      all.appendChild(sheet);
+      LSSlide.paint(host, L, { linkable: {} });
+    });
+    D.body.classList.add("ls-paged");
+    paintMarks();
+  }
+  window.addEventListener("beforeprint", printPages);
+  window.addEventListener("afterprint", noPrintPages);
 
   // ── full-screen slide ──────────────────────────────────────────────────────────────────────
   function openFull() {
-    var L = S.layout, box = $("lsFullBox"), f = $("lsFull");
+    var L = shown(), box = $("lsFullBox"), f = $("lsFull");
     if (!L || !box) return;
     LSSlide.paint(box, L, { linkable: {} });
     f.hidden = false;
@@ -509,7 +780,7 @@
 
   // ── the command palette ────────────────────────────────────────────────────────────────────
   var paletteSel = 0, paletteList = [];
-  function exportLink(id) { var a = $(id); if (a) a.click(); else toast("Load a list first — there is nothing to export yet.", "warn"); }
+  function exportLink(id) { var a = $(id); if (a) a.click(); else toast("Load a list or a schedule first — there is nothing to export yet.", "warn"); }
   function commands() {
     var c = [
       { label: S.loaded.timeline ? "Replace the list" : "Load a list", hint: "Timeline", run: function () { goThen("timeline", function () { var i = $("lsFile"); if (i) i.click(); }); } },
@@ -524,7 +795,7 @@
       { label: "Export PDF", hint: "⤓ .pdf", run: function () { exportLink("lsPdf"); } },
       { label: S.loaded.risks ? "Replace the risk register" : "Load a risk register", hint: "risks", run: function () { var i = $("lsFileRisks"); if (i) i.click(); } },
       { label: "Restore a slide from an export", hint: "restore", run: function () { var i = $("lsFileRestore"); if (i) i.click(); } },
-      { label: "Print the slide as PDF", hint: "print", run: printSlide },
+      { label: "Print every slide as PDF", hint: "print", run: printSlide },
       { label: "Show all dates", hint: "window", run: function () { act("window", { action: "clear" }); } },
       { label: "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
@@ -623,8 +894,9 @@
   }
   window.addEventListener("resize", function () { if (view.tour) placeTour(); });
   function maybeAutoTour(st) {
-    // the tour starts by itself after the FIRST list load of a session, from step 2
-    if (!st || !st.label || view.autoTourDone || st.page !== "timeline") return;
+    // the tour starts by itself over the session's FIRST slide on the Timeline, from step 2 —
+    // never over a schedule whose fields are not chosen yet (it draws no slide)
+    if (!st || st.kind !== "slide" || view.autoTourDone || st.page !== "timeline") return;
     setTimeout(function () { startTour(1); }, 650);
   }
 
@@ -647,7 +919,7 @@
     paintSlide(false);
   }
   function preview(body) {
-    return post("/api/preview", Object.assign({ page: view.page }, body)).then(function (res) { return res.ok ? res.data.layout : null; });
+    return post("/api/preview", Object.assign({ page: view.page }, body)).then(function (res) { return res.ok ? previewed(res.data) : null; });
   }
   function keysOf(L) { return L ? L.items.filter(function (p) { return p.key && p.x0 !== null; }).map(function (p) { return p.key; }) : []; }
   function longDate(iso) {
@@ -664,7 +936,7 @@
     view.demo = { id: id, keys: [] };
     if (btn) btn.classList.add("is-active");
     // an empty page runs the demo on the example list (or pair) — shown, never loaded
-    var base = S.layout ? Promise.resolve(S.layout) : preview({ example: true });
+    var base = S.layout ? Promise.resolve(shown()) : preview({ example: true });
     base.then(function (L) {
       if (!view.demo || view.demo.id !== id) return;
       if (!L) { stopDemo(); toast("There is nothing to demonstrate on yet.", "warn"); return; }
@@ -752,7 +1024,7 @@
           say("Window " + longDate(b0) + " – " + longDate(b1) + ": three months fill the slide — every label grows to use the room.");
         });
       });
-      later(6000, function () { if (!view.demo) return; demoPaint(S.layout || L); say("Show all dates restores the whole list."); });
+      later(6000, function () { if (!view.demo) return; demoPaint(shown() || L); say("Show all dates restores the whole list."); });
       later(7200, stopDemo);
     },
     compare: function (L) {
@@ -790,5 +1062,17 @@
   frame(S);
   restoreRail();
   paintSlide(false);
+  // the page itself carries no ``pages`` (its weight bound): a deck asks the state for them ONCE
+  // and takes nothing else from the answer — never a swap, so the page's banner stays
+  var bootPages = null;
+  if (S.continued && S.continued.length >= 2 && !S.pages) {
+    var asked = S.page;
+    bootPages = fetch("/api/state?page=" + encodeURIComponent(asked), { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r && r.pages && !S.pages && S.page === asked && JSON.stringify(r.continued) === JSON.stringify(S.continued)) { S.pages = r.pages; pager(); }
+      }, function () { /* the pager waits for the next answer */ })
+      .then(function () { bootPages = null; });
+  }
   window.LSStudio = { state: function () { return S; }, view: view, act: act, runDemo: runDemo, startTour: startTour };
 })();

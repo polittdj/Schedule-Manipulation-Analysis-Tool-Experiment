@@ -39,21 +39,23 @@ from schedule_forensics.web.onepager_common import OnePagerSession
 #: The design system's em dash for "the session cannot supply this" — the literal character.
 _NONE = "—"
 
-#: LODESTAR's hero copy, ``(kicker, headline, sub)`` — the design handoff's, verbatim.
+#: LODESTAR's hero copy, ``(kicker, headline, sub)`` — the design handoff's, and since LODESTAR
+#: 2.5 its own invitation of a schedule beside the Excel list (CONTRACT G32).
 HEROES: tuple[tuple[str, str, str], ...] = (
     (
         "01 — LODESTAR · ONE-PAGER STUDIO",
         "One list. One slide. One star to steer by.",
-        "Drop a plain Excel list and get the one-slide swimlane timeline a review board reads in "
-        "a minute — and a PowerPoint of the same slide, built from native, editable shapes. "
+        "Drop a plain Excel list — or a .mpp or MS Project XML schedule — and get the one-slide "
+        "swimlane timeline a review board reads in a minute — and a PowerPoint of the same slide, "
+        "built from native, editable shapes. "
         "Nothing you load leaves this computer, and there is no AI in it.",
     ),
     (
         "02 — PRIOR AND CURRENT · WHAT MOVED",
         "Two lists, and the distance between them.",
-        "Compare lays last month's list under this month's on one slide: what slipped, what "
-        "pulled in, what is new and what was removed — every move in calendar days, every "
-        "decision the page made named by row.",
+        "Compare lays last month's list or schedule under this month's on one slide: what "
+        "slipped, what pulled in, what is new and what was removed — every move in calendar "
+        "days, every decision the page made named, by row or by Unique ID.",
     ),
     (
         "03 — YOUR LOGIC · YOUR ARROWS",
@@ -79,13 +81,15 @@ QUICK_ACTIONS: tuple[tuple[str, str, str, str], ...] = (
     (
         "TIMELINE",
         "One-Pager Timeline",
-        "One Excel list becomes one swimlane slide — and a PowerPoint of the same slide.",
+        "One Excel list, or one schedule (.mpp or .xml), becomes one swimlane slide — and a "
+        "PowerPoint of the same slide.",
         "/onepager",
     ),
     (
         "COMPARE",
         "One-Pager Compare",
-        "A prior and a current list on one slide: what slipped, pulled in, is new or is gone.",
+        "A prior and a current list — or schedule — on one slide: what slipped, pulled in, is "
+        "new or is gone.",
         "/onepager-compare",
     ),
 )
@@ -150,8 +154,8 @@ def lodestar_launch_html(
             "stageMs": STAGE_MS,
         },
     )
-    return f"""<!doctype html><html lang=en class=no-js data-theme=dark><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1">
+    return f"""<!doctype html><html lang=en translate="no" class=no-js data-theme=dark><head><meta charset=utf-8>
+<meta name="google" content="notranslate"><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Launch — {NAME}</title>
 <link rel=icon href="/static/lodestar.ico">
 <script src="/static/lodestar_view.js"></script>

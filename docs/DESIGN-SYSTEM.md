@@ -220,8 +220,9 @@ than the 16-pt title would invert the slide's hierarchy — PROVISIONAL, the ope
 chart's edges. The slide is laid out ONCE: a link never moves an item, and there is no collision to
 resolve — ADR-0540's escalation (more room between the rows, the gutter lane, the reorder within a
 swimlane, the dashed last resort and the slide's footnote) is retired, because a shaft drawn under
-the items cannot hide one. Never a second slide. Three rulings live here: the marking switch feeds the page and every PowerPoint, never the
-Excel exports (their fixed CUI header over-marks, never under); **slide content drawn at the
+the items cannot hide one. Never a second slide. Three rulings live here: the marking switch feeds the page, every PowerPoint and PDF, and the
+Excel exports' printed header and footer (the operator's answer of 2026-12-10 reversed ADR-0540's
+ruling (a); a writer handed no marking still prints the CUI header — over-marking, never under); **slide content drawn at the
 slide's own point size — the SS / FF / SF tag, 3.8–13.8 px at 1440 depending on the slide's density
 and the view's scale — is exempt from §1's 8 px floor; page-only chrome (the FROM / TO pick tag,
 8.15–10 px) is not**; ruling (c) — a collision drawn and disclosed —
@@ -355,9 +356,10 @@ its Desktop shortcut carry the same ✦ (`desktop_icon.lodestar_ico_bytes`).
 menu, the marking switch, the Tour, Quit), a 320-px side panel, a status bar — keeps the
 compliance chrome whole: the CUI bars top and bottom, the handling & export-control drawer from the
 ONE copy of the prose (`htmlkit._DRAWER_HTML`, its `{where}` slot naming the frame's own marking
-switch), and the marking defaulting to CUI and feeding the page and every PowerPoint (the Excel
-exports keep the shared writer's fixed CUI print header — over-marking, never under; the switch's
-title says "page and PowerPoint", never "export"). The frame's banner is a `<header>` again:
+switch), and the marking defaulting to CUI and feeding the page, every PowerPoint and PDF, and the
+Excel exports' printed header and footer (the shared writer prints the CUI header whenever it is
+handed no marking — over-marking, never under; the switch's title names "the page, PowerPoint,
+PDF and Excel", never "export"). The frame's banner is a `<header>` again:
 `base.css`, which made every `<header>` the dark views' left rail, is no longer loaded. Its
 author's credit (name and a bare `mailto:` — never a web link, never pre-filled) is in the header
 strip and the status bar on every page, and never on the exported slide, the printed slide or in

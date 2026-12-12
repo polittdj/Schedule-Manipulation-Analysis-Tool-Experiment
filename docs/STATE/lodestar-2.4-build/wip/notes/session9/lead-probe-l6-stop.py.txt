@@ -1,0 +1,36 @@
+"""L6 probe: in real .mpp files (converted by the vendored MPXJ), does an in-progress task carry
+MS Project's Stop date, and how far is it from the plan's percent x calendar-length point?"""
+import sys, datetime as dt, xml.etree.ElementTree as ET
+NS = "{http://schemas.microsoft.com/project}"
+def d(t):
+    return dt.datetime.fromisoformat(t) if t else None
+for path in sys.argv[1:]:
+    root = ET.parse(path).getroot()
+    rows = []
+    n_prog = n_stop = n_100 = n_100_stop_eq_fin = n_0_stop = 0
+    for t in root.iter(NS + "Task"):
+        g = lambda k: (t.find(NS + k).text if t.find(NS + k) is not None else None)
+        if g("Summary") == "1" or g("Milestone") == "1" or g("IsNull") == "1":
+            continue
+        pct = float(g("PercentComplete") or 0)
+        s, f, stop = d(g("Start")), d(g("Finish")), d(g("Stop"))
+        if pct >= 100:
+            n_100 += 1
+            n_100_stop_eq_fin += int(stop is not None and stop == f)
+            continue
+        if pct <= 0:
+            n_0_stop += int(stop is not None)
+            continue
+        n_prog += 1
+        if stop is None or s is None or f is None:
+            continue
+        n_stop += 1
+        cal = s + (f - s) * (pct / 100.0)
+        rows.append(((stop - cal).total_seconds() / 86400.0, g("UID"), pct, s, f, stop, cal))
+    diffs = sorted(abs(r[0]) for r in rows)
+    print(path.split("/")[-1], f"| in progress {n_prog}, with Stop {n_stop} | 100%: {n_100} (Stop==Finish {n_100_stop_eq_fin}) | 0% with a Stop: {n_0_stop}")
+    if diffs:
+        over = lambda k: sum(1 for x in diffs if x > k)
+        print(f"   |Stop - calendar point| days: median {diffs[len(diffs)//2]:.2f}, max {diffs[-1]:.2f}; >0.5d {over(0.5)}, >1d {over(1)}, >2d {over(2)}")
+        for r in sorted(rows, key=lambda r: -abs(r[0]))[:2]:
+            print(f"   e.g. UID {r[1]} {r[2]:.0f}%: start {r[3]:%a %m/%d %H:%M} finish {r[4]:%a %m/%d} Stop {r[5]:%a %m/%d %H:%M} calendar-point {r[6]:%a %m/%d %H:%M}")

@@ -1,0 +1,11 @@
+# Pe-fix-v1 notes (started Wed Dec  9 00:46:49 UTC 2026)
+- read: _COMMON-R5 A179 block, R-58..R-60, Pe-RETURN, Pe-v1-RETURN, Pe-v1 notes; wt/Pe HEAD H6 OK; 3 untracked test files.
+- plan: D1 new test in tests/web/test_onepager_deck_render.py (UNCLASSIFIED both programs, [timeline,compare]); D2 SPELLINGS + twin alt-text-only in tests/reports; D3 add dates to C3 words.
+- D1 test added (test_both_programs_print_an_unclassified_deck...), helpers _lodestar/_polaris_state gained unclassified; next: run pristine, V1 red
+- D1: pristine 2 passed; V1 red by name (2 failed) 
+- D1 done: V1 red (2 failed), V4 (POLARIS op-print-mark always CUI) red (2 failed), C1 survives V4 as designed. next D2
+- D2: twin blank-drawn-runs assertion red (2 failed) before, SPELLINGS +2 -> reports file 8 passed; next mutant for A2 (alt-text leak) then D3
+- D2 done: V5 (alt text gets sentinel) red on new, survives old spellings (tests_old copy)
+- D3 done: dates M/D/YY added; mutant (blank=dates only) red by name on new, survives old words check. next: final runs
+- final: reports 8, lodestar 3, browser 14 default + 14 CI fonts passed; re-running verifier mutants
+- verifier mutants MA1-3 MB1-2 MC1 MC2 MC3 MC4b all red; resolver census; writing RETURN

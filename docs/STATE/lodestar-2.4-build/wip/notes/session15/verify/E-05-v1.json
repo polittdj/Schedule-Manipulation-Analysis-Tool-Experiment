@@ -1,0 +1,317 @@
+{
+ "area": "E-05",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "LAW1-092",
+   "verdict": "HOLDS",
+   "oracle": "P3 (p3.py timeline|compare): K=2, five-mark names on slide 1 and slide 2, one link across the pages, every sink read back",
+   "evidence": "link drawn on neither slide; '… is on slide 2.' in notesSlide1.xml, '… is on slide 1.' in notesSlide2.xml, both in page / state / preview / PDF text / XLSX sheet; names = drawn labels, XML-escaped (0 raw `<b>'s ZQX` in any .xml or page carrier). Printed: \"[get006:export.pptx:200!ppt/notesSlides/notesSlide1.xml] 1 distinct … is on slide 2.\""
+  },
+  {
+   "id": "LAW1-104",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext",
+   "evidence": "unselected Text3-8 values: 0 hits in every sink at K=1 and K=2, window and none; extras under their own labels in selection order (p10): 'Design (3/2/26) · Area & \"Team\" <b>'s (Text3) ZVQ5NORTH · Phase (Text2) ZVQ5SEL1'. Printed: \"NEVER hits: {}\" (tl, tl-60, cmp-60)"
+  },
+  {
+   "id": "LAW1-110",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext",
+   "evidence": "unselected values, Notes, left-out names: on no slide / PDF page / sheet (K=1, K=2). tests/reports/test_deck_fallback_schedule.py 28 passed at head; red under M3b, M11, M12"
+  },
+  {
+   "id": "LAW1-115",
+   "verdict": "HOLDS",
+   "oracle": "P2 (p2.py on P1's exports): my own zip / regex / poppler reader",
+   "evidence": "alt text = 'LODESTAR slide' / 'LODESTAR item' JSON, keys complete, finish, impact, key, kind, lane, name, percent, prob, shape, start, uid (+ side, status): no slack, target, mapping, extras value (\"alt-text suspicious: []\" on every slide); slack run + key only on a slide whose items carry slack (cmp-60 slide1: 'DS −3.00 d (was −3.00 d, +0.00 d)', slide2: none); five-mark name escaped in XML, whole in PDF text; sentinel in no raw or inflated byte"
+  },
+  {
+   "id": "LAW1-116",
+   "verdict": "HOLDS",
+   "oracle": "P5 / p13 (Chromium through chrome_kwargs; live DOM + REAL page.pdf() under print media), K=1 and K=2",
+   "evidence": "#lsSlide: 0 b/i/script/img/a elements among 127-234; five-mark name is text ('Area & \"Team\" <b>'s ZQXDRAWNQZX (3/3/26) · Phase (Text2) ZVQ5SEL8'); sentinel absent from the DOM; <title>s = 'Design · 2026-03-02 · unchanged', aria-label = slide title: no slack, no extras; lodestar_view.js has 0 innerHTML. NOT REACHED: my feed drew no progress span / mark, so 'spans/marks aria-hidden; nothing drawn without progress_x' is unverified by me (in-group test_lodestar_progress_browser.py 45 passed at head)"
+  },
+  {
+   "id": "LAW1-133",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext; p10 for the order",
+   "evidence": "label = name (dates) then the selected extras run, in selection order; nothing of an unselected field on any slide. The oracle's own twins (test_onepager_page_space.py, 203 passed at head) were not mutated by me"
+  },
+  {
+   "id": "LAW1-152",
+   "verdict": "HOLDS",
+   "oracle": "P8 (p8.py: POLARIS² FastAPI routes, Excel list with sentinels in columns F/G/H + headers, N=6 and N=70 -> K=2) and P4 (LODESTAR, same lists)",
+   "evidence": "\"N=70 pages K={'/onepager': 2, '/onepager-compare': 2} … unread-column hits: {} | control found in 16 sub-sinks\": page bytes, #opData, #opPages, #opcData, #opcPages, PPTX / XLSX / DOCX"
+  },
+  {
+   "id": "LAW1-197",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext; P4 for Excel lists",
+   "evidence": "/api/preview (plain, today, window, link), every /api/<action> answer (incl. refusals, undo, redo, swap, clear, a 404) and Compare's pages at K=2, schedules AND Excel lists: 0 unselected hits; page-only names in no preview"
+  },
+  {
+   "id": "LAW1-256",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext; P5 print",
+   "evidence": "unselected sentinel: no sink; undrawn target (5 and 10): name only in page / state / action answers, slack key 'DS: driving slack to Unique ID 5 (working days)' on slide, PDF, printed sheet; record slack.name ''. Selected -> found. The test once 'unnamed' is test_law_1_the_pairs_exports_carry_no_unselected_value_and_no_undrawn_targets_name[pptx|pdf] (red under M3b); M4 red by name"
+  },
+  {
+   "id": "LAW1-257",
+   "verdict": "HOLDS",
+   "oracle": "P5 printed sheets + p15 (where names stand on the page, by the nearest preceding id)",
+   "evidence": "source line = 'Prior: … · Current: … · 6 rows · moves in calendar days · generated 2026-09-01 by LODESTAR' (file names, counts); drawn names stand under lsData, lsTargetPick, lsFrom, lsTo, lsState; page-only under lsLeftOut*, lsSlack; none under lsTour* (help)"
+  },
+  {
+   "id": "LAW1-277",
+   "verdict": "HOLDS",
+   "oracle": "P4 / P8",
+   "evidence": "an Excel list has no selectable column: columns F/G/H and their headers reach no sink (K=1, K=2, both programs); the control is the task name, found in 18-22 export sub-sinks"
+  },
+  {
+   "id": "LAW1-279",
+   "verdict": "HOLDS",
+   "oracle": "reading tests/reports/test_onepager_deck_render.py:282-295 (SPELLINGS holds both alt-text spellings) + base run of the file in the mutant copy (green)",
+   "evidence": "the twin's own teeth were NOT re-proven by me: M11 (alt text carries the extras run) is red in test_deck_fallback_schedule, and test_onepager_deck_render stays green under it (its lists are Excel lists)"
+  },
+  {
+   "id": "LAW1-005",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext",
+   "evidence": "PPTX, XLSX, PDF (members, streams, record, attachment): only the selected field's values; 0 hits for Text3-8, Notes, 9 properties"
+  },
+  {
+   "id": "LAW1-007",
+   "verdict": "HOLDS",
+   "oracle": "P2 + cmpL exports",
+   "evidence": "record slack = {change, day, name, notes, refusal, show, target}; XLSX 'Driving slack (working days)' columns; left-out = '8 flagged tasks left out: Unique ID 5 (no swimlane value), … and Unique ID 0 (the project summary task).'"
+  },
+  {
+   "id": "LAW1-014",
+   "verdict": "HOLDS",
+   "oracle": "P2: the record parsed by my own reader",
+   "evidence": "keys fixed (lodestar.format, links, lists.<list|prior|current>.{derived, extras, include, lane, layout, left_out, rows, sheet, slack.*, source, values}, marking, page, program, risks, title, today, window); \"record 'tasks' key anywhere: []\"; left_out = [[5, 'lane'], …, [0, 'project']]"
+  },
+  {
+   "id": "LAW1-015",
+   "verdict": "HOLDS",
+   "oracle": "P2",
+   "evidence": "see LAW1-115; slack only in the record (lists.*.slack) and the drawn run; percent / shape are per-item alt-text keys"
+  },
+  {
+   "id": "LAW1-020",
+   "verdict": "HOLDS",
+   "oracle": "p9: PRIOR's Text3 carries its own token ZVQ5PNORTH; only CURRENT selects Text3",
+   "evidence": "\"(ii) PRIOR's Text3 (selected by CURRENT only): 0 hits in 15 sinks | CURRENT's Text3 found in 15 sub-sinks\"; XLSX tail 'Prior Phase (Text2)', 'Current Phase (Text2)', 'Prior Area…(Text3)', 'Current Area…(Text3)'; p14: std:Name / std:Start refused as extras ('…are in every table already')"
+  },
+  {
+   "id": "LAW1-021",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext; p9 restore",
+   "evidence": "left-out names (5, 9, 11, 12, 13, 15): page / state only; exports + record: counts, Unique IDs, reasons; after a RESTORE from the deck no name anywhere; Title: 0 hits anywhere"
+  },
+  {
+   "id": "LAW1-023",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext",
+   "evidence": "9 property sentinels (Title … project Name): 0 hits in every sink, pages included; slide title 'March' = the file's name. The reader reads only Title (schedule_read.py:1507); M1 / M2 / M13 (Title paths) red by name; no mutant is possible for the other 8 without new reading code"
+  },
+  {
+   "id": "LAW1-030",
+   "verdict": "HOLDS",
+   "oracle": "tl-window-one.xlsx read by unzip",
+   "evidence": "in today's terms: a task outside the WINDOW leaves by lane, name, dates: 'left off (outside the window): Engineering · Build (3/3/26 to 3/3/26, Unique ID 2)' — Unique ID N, never row N; 'left off by capacity' is superseded by more slides (K=2 seen)"
+  },
+  {
+   "id": "LAW1-040",
+   "verdict": "HOLDS",
+   "oracle": "p6 / p10 / p11 (my ElementTree read of 28 fixtures + the SSI pair), P1, p7",
+   "evidence": "task 0 drawn in 0 of 56 std:Active combos and both SSI files; listed (0, '', 'project'), never named; card 'Unique ID 0 — the project summary task'; Title in no sink; M1, M2, M5 red by name"
+  },
+  {
+   "id": "LAW1-049",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext; P5 print; p7",
+   "evidence": "page-only names in no export, record, preview, history label, printed sheet; picker = selected rows only; M7, M8 red by name"
+  },
+  {
+   "id": "LAW1-050",
+   "verdict": "HOLDS",
+   "oracle": "p7, p14, P1",
+   "evidence": "left-out names incl. inactive / undated / reversed on the page only (p14: {'inactive': ['page'], 'undated': ['page'], 'reversed': ['page'], …}); 100 a card; target read-back names an unflagged task (7) in its answer, task 0 by Unique ID only"
+  },
+  {
+   "id": "LAW1-083",
+   "verdict": "HOLDS",
+   "oracle": "P1 'said' (out/tl.json, out/cmpL.json): every label / toast / banner of 36 action calls",
+   "evidence": "fixed words + counts + typed Unique ID + slot: 'Fields chosen for the PRIOR schedule: 6 tasks selected, 8 flagged tasks left out.', 'Driving-slack target set: Unique ID 5.' — scoped to the schedule actions; the LINK action's label names the two DRAWN tasks (note N2)"
+  },
+  {
+   "id": "LAW1-084",
+   "verdict": "UNVERIFIED",
+   "oracle": "reading lodestar_studio.js:83-129, 154, 478 only",
+   "evidence": "every `why` is one of 6 literals and SLOT_NAME 3 literals; not executed by me. Settles it: a browser run that drops a queued choice by each cause and reads the toast (in-group: test_lodestar_studio_browser.py pins three of the sentences)"
+  },
+  {
+   "id": "LAW1-085",
+   "verdict": "HOLDS",
+   "oracle": "p7 (350 selected rows) + P5",
+   "evidence": "\"picker: options 300 distinct 300 | all are selected rows' Unique IDs: True | 'Any other task' line: True\"; M7 red by test_the_picker_lists_only_the_selected_tasks_and_sets_the_target. The '22 options' of the note is an older fixture's count"
+  },
+  {
+   "id": "LAW1-086",
+   "verdict": "HOLDS",
+   "oracle": "M6 in the copy",
+   "evidence": "a field's key in _kind's label -> test_the_log_names_the_kind_of_a_single_field_change_and_never_a_label[add] red, and test_what_every_press_says_names_no_field_and_no_task[…] red (the whole-page walk sees it now)"
+  },
+  {
+   "id": "LAW1-087",
+   "verdict": "HOLDS",
+   "oracle": "P1 (p1.py tl | tl-60 | cmp | cmpL | cmp-60; 64/64/85/85/85 sinks: page, /api/state, 4 previews a sweep, every /api/<action> answer, PPTX+PDF+XLSX a sweep, history labels; server stdout/stderr 0 bytes): hostile MSPDI with `ZVQ5UNSEL S1<b>&\"'` in Text8 of EVERY task; search utf8/utf16/hex/base64 over raw bytes, zip members, inflated PDF streams, pdftotext",
+   "evidence": "in today's terms: at K=2 the sinks carry the same classes of content as at K=1 (tl vs tl-60, cmp vs cmp-60): nothing new leaves with more slides"
+  },
+  {
+   "id": "NUM-044",
+   "verdict": "HOLDS",
+   "oracle": "p6 / p10 / p11 / p12: my own ElementTree read of each fixture against select()",
+   "evidence": "today's population: 28 MSPDI fixtures; 64 ext-flag combos: chosen|left == my flagged set in all; 56 std:Active combos: task 0 drawn 0; SSI pair: my rule 2126 incl. uid 0, minus 0 = 2125 == select() as sets. The note's '43 MSPDIs / 35 combos / 106' are counts of an older population: not re-derived"
+  },
+  {
+   "id": "NUM-046",
+   "verdict": "HOLDS",
+   "oracle": "p10, p7 (page text read by my own tag stripper)",
+   "evidence": "'Unique ID 0 — the project summary task' on the card, 'Unique ID 0 (the project summary task).' in the sentence; never '(no name)', never the Title; task 0 is never a picker option; as a target: 'Unique ID 0'"
+  },
+  {
+   "id": "NUM-049",
+   "verdict": "HOLDS",
+   "oracle": "p6 (b): count of <Task> and my own rule on the raw SSI XML",
+   "evidence": "\"<Task> with a UID 2126; my rule … 2126, of which uid 0: True; minus task 0 = 2125; select() draws 2125; equal sets: True\" (both files)"
+  },
+  {
+   "id": "NUM-094",
+   "verdict": "HOLDS",
+   "oracle": "p7 350 150: counted by regex on the served page",
+   "evidence": "\"distinct left-out names shown 100; … And more, by reason: 50 no swimlane value, 1 the project summary task\" (151 left out); picker 300 of 350; M9, M10 red by name"
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-05-N1",
+   "class": "NOTE",
+   "law": "1",
+   "title": "An XLSX-only leak of unselected values is held by ONE test; the 539-test page census cannot see an unselected VALUE of Text5-8",
+   "repro": "python3 scratch/E-05/mut.py M12 (FILES = 10 files); python3 scratch/E-05/mut.py M3",
+   "printed": "M12 … killed_by: [['tests/reports/test_deck_fallback_schedule.py::test_no_carrier_holds_a_left_out_name_an_undrawn_targets_name_a_files_property_or_a_digest[timeline]']] | files: 10 ; M3: test_lodestar_schedule_page.py 539 passed, red only in two tests that pin an exact extras string",
+   "files": [
+    "tests/reports/test_onepager_painters_render.py",
+    "tests/lodestar/schedule_page.py",
+    "tests/reports/test_deck_fallback_schedule.py"
+   ]
+  },
+  {
+   "id": "E-05-N2",
+   "class": "NOTE",
+   "law": "1",
+   "title": "A link's log label and toast name the two DRAWN tasks ('Add link A → B (FS)'); LAW1-083's 'never a task's name' holds for the schedule actions only",
+   "repro": "cd $B/wt/E-05; E05OUT=$S/out E05TMP=$S/tmp PYTHONPATH=$W/src:$W/tests:$W/tests/lodestar:$S python -u $S/p3.py timeline",
+   "printed": "label: Add link Area & \"Team\" <b>'s ZQXFIRSTQZX → Area & \"Team\" <b>'s ZQXLASTQZX (FS)",
+   "files": [
+    "src/schedule_forensics/web/lodestar_actions.py"
+   ]
+  },
+  {
+   "id": "E-05-N3",
+   "class": "NOTE",
+   "law": "1",
+   "title": "POST /api/window with two empty dates is refused ('enter both dates'); the window stays",
+   "repro": "cd $B/wt/E-05; E05OUT=$S/out E05TMP=$S/tmp PYTHONPATH=$W/src:$W/tests:$W/tests/lodestar:$S python -u $S/p1.py tl",
+   "printed": "window {\"start\": \"\", \"end\": \"\"} 200 | label: None | toast: Date window not applied — enter both dates (“blank” and “blank” not read).",
+   "files": [
+    "src/schedule_forensics/web/lodestar_actions.py"
+   ]
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 `project = task.uid == 0` -> False (task 0 drawn)",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "killed_by": "tests/reports/test_schedule_task0.py::test_a_flagged_project_summary_is_left_out_under_a_kind_of_its_own (+7); test_lodestar_schedule_actions.py (11)"
+  },
+  {
+   "what": "M2 task 0's name kept in its left-out entry",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "killed_by": "tests/reports/test_schedule_task0.py::test_the_project_summary_is_known_by_its_unique_id_never_by_its_name (+4)"
+  },
+  {
+   "what": "M3 the LAST text field's value appended under each selected label",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_card.py::test_what_the_tables_do_with_an_extra_the_other_slot_lacks_is_said_on_each_card; tests/lodestar/test_lodestar_schedule.py::test_a_duration_extra_is_shown_by_display_g35s_named_exception"
+  },
+  {
+   "what": "M3b EVERY text field's value appended under each selected label",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_painters_render.py::test_law_1_the_pairs_exports_carry_no_unselected_value_and_no_undrawn_targets_name[pptx|pdf]; test_deck_fallback_schedule.py (4); test_lodestar_schedule_page.py (18)"
+  },
+  {
+   "what": "M4 an undrawn target's name enters SlackInfo",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_actions.py::test_a_left_out_target_leaves_no_name_and_its_name_follows_the_drawn_rows, ::test_task_0_as_a_target_is_shown_by_its_unique_id_only"
+  },
+  {
+   "what": "M5 target_name() drops its `target == 0` guard",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_page.py::test_what_a_client_with_no_browser_header_can_put_on_a_page; test_lodestar_studio_schedule_controls.py::test_a_typed_target_is_named_on_the_page_and_a_name_that_is_not_drawn_never_leaves"
+  },
+  {
+   "what": "M6 a field's key in _kind's log label",
+   "file": "src/schedule_forensics/web/lodestar_actions.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_actions.py::test_the_log_names_the_kind_of_a_single_field_change_and_never_a_label[add]"
+  },
+  {
+   "what": "M7 the picker lists every task of the schedule",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_card.py::test_the_picker_lists_only_the_selected_tasks_and_sets_the_target"
+  },
+  {
+   "what": "M8 print rule `body.ls-app *{visibility:hidden}` removed",
+   "file": "src/schedule_forensics/web/static/lodestar_studio.css",
+   "killed_by": "tests/lodestar/test_lodestar_studio_schedule_controls.py::test_the_page_only_names_are_not_printed[scripting-on|off]; test_lodestar_schedule_page_browser.py::test_print_shows_no_page_only_name[…]"
+  },
+  {
+   "what": "M9 LEFT_OUT_CAP 100 -> 101",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_card.py::test_every_state_the_core_left_untested[left-out-past-cap]"
+  },
+  {
+   "what": "M10 PICK_CAP 300 -> 301",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_card.py::test_the_picker_stops_at_its_cap_and_says_how_to_reach_any_other_task"
+  },
+  {
+   "what": "M11 the Timeline item's alt text carries the label with its extras run",
+   "file": "src/schedule_forensics/reports/pptx.py",
+   "killed_by": "tests/reports/test_deck_fallback_schedule.py::test_no_alt_text_carries_slack_target_mapping_or_an_extras_value[timeline]"
+  },
+  {
+   "what": "M12 the Timeline workbook's Notes sheet carries every text field's value of the held schedule (XLSX only)",
+   "file": "src/schedule_forensics/web/onepager_actions.py",
+   "killed_by": "tests/reports/test_deck_fallback_schedule.py::test_no_carrier_holds_a_left_out_name_an_undrawn_targets_name_a_files_property_or_a_digest[timeline] (the ONLY red test of 10 files)"
+  },
+  {
+   "what": "M13 the document's source = the schedule's Title",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_schedule_task0.py::test_the_document_derived_from_it_carries_no_title"
+  }
+ ],
+ "unverified": [
+  "LAW1-084: notSent's words read, not executed",
+  "LAW1-116: progress spans / marks (aria-hidden; nothing drawn without progress_x): my feed drew none",
+  "LAW1-279: the alt-text twin's own teeth (no mutant that puts an Excel list's sentinel into alt text only)",
+  "LAW1-133: the page-space oracle's twins were run green (203 passed), not mutated",
+  "NUM-044: the older population's counts (43 MSPDIs, 35 combos, 106)",
+  "K >= 3 (every K >= 2 run was K = 2); a five-mark TARGET name at K >= 2",
+  "Firefox / Safari print (R-76); the /quit page, the 413 page and the Java bridge's messages as sinks (E-07 / E-08's doors)",
+  "tests/web/test_print_guard_non_chromium_browser.py: run green at head (113 passed), no mutant of mine against it"
+ ]
+}

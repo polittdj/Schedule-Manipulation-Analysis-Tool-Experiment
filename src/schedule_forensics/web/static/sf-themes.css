@@ -24,12 +24,21 @@
  * — jarvis's translucent panel composited over the bar). daylight: black on lanes 2 (4.84:1),
  * 5 (6.45) and 6 (5.06), white on the other seven (4.78 or more). The page painters set it only
  * while the dates are at the bar (flag G20): switched off, an inside text keeps 2.2's --panel.
+ *
+ * --lane-N-done (LODESTAR 2.5, ruling 22: the finished part of a One-Pager bar, a shade of the
+ * bar's colour plus a thin line where done ends): the hue mixed 35 % per channel toward white when
+ * its --lane-N-ink is darker than the bar, else toward black, rounded half-up in integers,
+ * (13 * hue + 7 * pole + 10) // 20. D6's 35 % toward the theme's ink was replaced: it left the
+ * inside ink under 4.5:1 (2.83:1 in LODESTAR's Bright). So daylight's seven white-ink lanes
+ * (1, 3, 4, 7, 8, 9, 10) get a DARKER shade — the operator's choice, 2026-12-06 (PLAN-R L-14).
+ * Recomputed per lane and theme by tests/web/test_onepager_bar_ink.py.
  */
 
 /* ── CONSOLE — dark mission control ── */
 html[data-theme=console]{
   --lane-1:#5b9cf0;--lane-2:#f0904a;--lane-3:#5fc27a;--lane-4:#b487e8;--lane-5:#e6c34a;--lane-6:#48c4c4;--lane-7:#e2688a;--lane-8:#9db85a;--lane-9:#7fa6e0;--lane-10:#c9a070;
   --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);--ink-darkest:var(--panel);
+  --lane-1-done:#94BFF5;--lane-2-done:#F5B789;--lane-3-done:#97D7A9;--lane-4-done:#CEB1F0;--lane-5-done:#EFD889;--lane-6-done:#88D9D9;--lane-7-done:#EC9DB3;--lane-8-done:#BFD194;--lane-9-done:#ACC5EB;--lane-10-done:#DCC1A2;
   --bg:#070B12;--panel:#0E1522;--ink:#E7EEF7;--muted:#8295AB;--accent:#4AA3FF;
   --ok:#3FB950;--warn:#E0A62E;--bad:#FF5A52;--line:#203049;
   --header-bg:linear-gradient(95deg,#0B3D91,#0A2D6E 55%,#071F4D);
@@ -46,6 +55,7 @@ html[data-theme=console]{
 html[data-theme=daylight]{
   --lane-1:#2e5c9a;--lane-2:#c55a11;--lane-3:#3a7d44;--lane-4:#7b3f9e;--lane-5:#b8860b;--lane-6:#1f8a8a;--lane-7:#a0334f;--lane-8:#556b2f;--lane-9:#4a6fa5;--lane-10:#8c6d46;
   --lane-1-ink:#FFFFFF;--lane-2-ink:var(--ink-darkest);--lane-3-ink:#FFFFFF;--lane-4-ink:#FFFFFF;--lane-5-ink:var(--ink-darkest);--lane-6-ink:var(--ink-darkest);--lane-7-ink:#FFFFFF;--lane-8-ink:#FFFFFF;--lane-9-ink:#FFFFFF;--lane-10-ink:#FFFFFF;--ink-darkest:#000000;
+  --lane-1-done:#1E3C64;--lane-2-done:#D99464;--lane-3-done:#26512C;--lane-4-done:#502967;--lane-5-done:#D1B060;--lane-6-done:#6DB3B3;--lane-7-done:#682133;--lane-8-done:#37461F;--lane-9-done:#30486B;--lane-10-done:#5B472E;
   --bg:#F2F5F9;--panel:#FFFFFF;--ink:#16202E;--muted:#5B6A7E;--accent:#0B62C6;
   --ok:#178039;--warn:#9A6B00;--bad:#CF222E;--line:#D9E1EC;
   --header-bg:#FFFFFF;
@@ -62,6 +72,7 @@ html[data-theme=daylight]{
 html[data-theme=apollo]{
   --lane-1:#6aa7ff;--lane-2:#ff9f5a;--lane-3:#6fd08a;--lane-4:#c39cff;--lane-5:#ffd35c;--lane-6:#5ad4d4;--lane-7:#ff7d9c;--lane-8:#b0cc6a;--lane-9:#93b6f0;--lane-10:#d9b184;
   --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);--ink-darkest:var(--panel);
+  --lane-1-done:#9EC6FF;--lane-2-done:#FFC194;--lane-3-done:#A1E0B3;--lane-4-done:#D8BFFF;--lane-5-done:#FFE295;--lane-6-done:#94E3E3;--lane-7-done:#FFABBF;--lane-8-done:#CCDE9E;--lane-9-done:#B9D0F5;--lane-10-done:#E6CCAF;
   --bg:#080A06;--panel:#0C0F09;--ink:#A8F077;--muted:#6E8A57;--accent:#FFB000;
   --ok:#7DE86B;--warn:#FFB000;--bad:#FF5533;--line:#2A3B20;
   --header-bg:linear-gradient(180deg,#0E1209,#080A06);
@@ -89,6 +100,7 @@ html[data-theme=apollo] h2,html[data-theme=apollo] th{text-transform:uppercase;l
 html[data-theme=jarvis]{
   --lane-1:#4fd1ff;--lane-2:#ffb45a;--lane-3:#5fe3a1;--lane-4:#c78bff;--lane-5:#ffe066;--lane-6:#5ae3e3;--lane-7:#ff8fb0;--lane-8:#b8e06a;--lane-9:#8cc7ff;--lane-10:#e0c08f;
   --lane-1-ink:var(--panel);--lane-2-ink:var(--panel);--lane-3-ink:var(--panel);--lane-4-ink:var(--panel);--lane-5-ink:var(--panel);--lane-6-ink:var(--panel);--lane-7-ink:var(--panel);--lane-8-ink:var(--panel);--lane-9-ink:var(--panel);--lane-10-ink:var(--panel);--ink-darkest:var(--panel);
+  --lane-1-done:#8DE1FF;--lane-2-done:#FFCE94;--lane-3-done:#97EDC2;--lane-4-done:#DBB4FF;--lane-5-done:#FFEB9C;--lane-6-done:#94EDED;--lane-7-done:#FFB6CC;--lane-8-done:#D1EB9E;--lane-9-done:#B4DBFF;--lane-10-done:#EBD6B6;
   --bg:#02070E;--panel:rgba(7,25,40,.80);--ink:#C4EAFF;--muted:#6291AC;--accent:#19D3FF;
   --ok:#27F2A4;--warn:#FFC857;--bad:#FF4F66;--line:rgba(25,163,220,.35);
   --header-bg:linear-gradient(95deg,#031320,#04202F 60%,#031320);

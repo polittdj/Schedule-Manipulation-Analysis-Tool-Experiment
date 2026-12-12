@@ -1,6 +1,6 @@
 // onepager_links.js — the operator's LOGIC LINKS on both One-Pager slides (ADR-0539).
 //
-// Two jobs, shared by onepager.js and onepager_compare.js:
+// Three jobs, shared by onepager.js and onepager_compare.js:
 //  1. PAINT the links the server routed (reports/onepager_links.py) in the Console z-order
 //     (ADR-0543): lanes and grid → every link's SHAFT → the items (bars, diamonds, ghosts, tags
 //     and their haloed labels) → every link's ARROWHEAD and type tag → the red data-date line →
@@ -13,6 +13,14 @@
 //     form — they work with no script at all, and they are the keyboard path — so this only saves
 //     hunting through two long lists. Nothing is posted from here: the operator presses "Add
 //     logic link".
+//
+//  3. THE DECK (LODESTAR 2.5, stage Pj): a list that needs more than one slide is shown a slide
+//     at a time — the pager under the chart frame, the arrow keys — and a page that draws a
+//     slide prints one marked landscape sheet per slide, one slide included (section 4 below).
+//     A page that draws no slide (no list loaded, or a date window that holds nothing) builds
+//     no sheet and prints whole, as it did before stage Pj. It lives in this file because both
+//     pages load it and the set of static files is pinned: the two page scripts paint, this
+//     file pages and prints.
 //
 // Strict CSP (script-src 'self'): no inline handlers; everything is attached here.
 (function () {
@@ -90,6 +98,7 @@
     }));
     layer.appendChild(el("text", { x: b.x - pad, y: b.y - pad - 1, class: "op-pick-tag" }, tag));
   }
+  var marks = []; // [host, its mark()] — one per wired host (SFOnePagerLinks.mark)
   function wire(host, prefix) {
     var from = document.getElementById(prefix + "LinkFrom"),
       to = document.getElementById(prefix + "LinkTo"),
@@ -136,7 +145,13 @@
     });
     from.addEventListener("change", mark);
     to.addEventListener("change", mark);
+    marks.push([host, mark]);
     mark();
+  }
+  // Ring the picks again on the slide `host` shows NOW: a page change repaints the host, and a
+  // second wire() would add a second click listener (two listeners undo each other's pick).
+  function markAgain(host) {
+    marks.forEach(function (m) { if (m[0] === host) m[1](); });
   }
 
   // ── 3. land clear of a sticky header ──
@@ -158,5 +173,167 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", land);
   else land();
 
-  window.SFOnePagerLinks = { paint: paint, wire: wire };
+  // ── 4. the deck: one slide at a time on the page, one marked sheet per slide on paper ──
+  // (LODESTAR 2.5, stage Pj; A178's R-33, R-36, R-44, R-45, R-49, R-52.) The server lays the
+  // deck out (#opPages / #opcPages: every slide's layout, only when a list needs two or more);
+  // nothing here counts or lays out the list — K is the blob's own pages.length — and the
+  // words this section writes are four: the count "Slide k of K", the two buttons'
+  // "Previous slide" and "Next slide", and the pager's group label "Slides".
+  //
+  // THE SLIDE SHOWN ACROSS ONE FORM POST. The controls that change what the slide draws — the
+  // title, the dates, the data date, the logic links, an upload, Clear and (Compare) Swap — are
+  // form posts followed by a reload, so the slide shown would fall back to slide 1 under the
+  // operator's hand. (The chart frame's buttons, the panels' DATA / EXCEL / ENLARGE and the
+  // pager post nothing and do not reload; the panel's Reset reloads the page with no post.) On the
+  // submit of the page's own title / dates / data-date / links forms the slide's INDEX — one
+  // integer, nothing of the list — is put in sessionStorage; the next arrival reads it and
+  // removes it, whatever it then draws. Any other arrival (a reload, Clear, an upload) shows
+  // slide 1.
+  var AT = "sf-onepager-at:"; // + the page's path
+  var KEEP = /^\/(title|window|today|links)$/;
+  function arrival() {
+    var at = 0;
+    try {
+      var key = AT + location.pathname, v = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      if (v !== null && /^\d+$/.test(v)) at = parseInt(v, 10);
+    } catch (e) { /* no storage: slide 1 */ }
+    return at;
+  }
+  // every slide of a deck of two or more, or null (one slide, no blob, or a blob that is not one)
+  function pages(id) {
+    var blob = document.getElementById(id), deck = null;
+    if (!blob) return null;
+    try { deck = JSON.parse(blob.textContent || "null"); } catch (e) { deck = null; }
+    return deck && Array.isArray(deck.pages) && deck.pages.length > 1 ? deck.pages : null;
+  }
+  // o: { host, prefix ("op" | "opc"), pages (pages()'s answer), first (the one slide's layout),
+  //      at (the slide already painted, 0-based), show(host, layout) — the page's own painter }
+  function deck(o) {
+    var host = o.host, prefix = o.prefix, P = o.pages, at = P ? o.at : 0;
+    function make(tag, cls) { var n = document.createElement(tag); if (cls) n.className = cls; return n; }
+
+    // ── print (every K, one slide included): the page leaves the print and each slide gets a
+    // landscape sheet of its own — the marking strip, the slide, the exports' source line, the
+    // marking strip. The strips copy the page's own banners (class and text: the session's
+    // marking, never a literal here); the line is the host's data-source as the server wrote it,
+    // and a host without one prints no line. Strips, line and count are shielded from the page
+    // translator as the page's banners are; a sheet's slide is shielded exactly as the screen's.
+    // The sheets are built for the print and removed after it; built twice, they print once.
+    function noSheets() {
+      var old = document.getElementById(prefix + "PrintPages");
+      if (old) old.parentNode.removeChild(old);
+      document.body.classList.remove("op-paged");
+    }
+    function strip(banner) {
+      var bar = make("div", banner.className + " op-print-mark");
+      bar.setAttribute("data-no-i18n", "");
+      bar.textContent = banner.textContent;
+      return bar;
+    }
+    function sheets() {
+      noSheets();
+      var all = make("div", "op-print-pages");
+      all.id = prefix + "PrintPages";
+      document.body.appendChild(all); // off-screen but laid out: a painter measures its texts
+      var top = document.querySelector(".cui-banner:not(.bottom)"),
+        bottom = document.querySelector(".cui-banner.bottom") || top,
+        source = host.getAttribute("data-source") || "";
+      (P || [o.first]).forEach(function (L) {
+        var sheet = make("div", "op-print-page"), slide = make("div", "op-print-host");
+        if (host.hasAttribute("data-no-i18n")) slide.setAttribute("data-no-i18n", "");
+        if (top) sheet.appendChild(strip(top));
+        sheet.appendChild(slide);
+        if (source) {
+          var line = make("div", "op-print-source");
+          line.setAttribute("data-no-i18n", "");
+          line.textContent = source;
+          sheet.appendChild(line);
+        }
+        if (bottom) sheet.appendChild(strip(bottom));
+        all.appendChild(sheet);
+        o.show(slide, L);
+      });
+      document.body.classList.add("op-paged");
+    }
+    window.addEventListener("beforeprint", sheets);
+    window.addEventListener("afterprint", noSheets);
+    if (!P) return;
+
+    // ── the pager, right after the chart frame (in full screen it is covered: the keys page) ──
+    var bar = make("div", "op-pager"), of = make("span", "op-pager-of");
+    function go(to) {
+      var n = Math.max(0, Math.min(P.length - 1, to));
+      if (n === at) return false;
+      at = n;
+      o.show(host, P[at]);
+      markAgain(host);
+      say();
+      return true;
+    }
+    function button(id, label, glyph, step) {
+      var b = make("button", "op-pager-btn");
+      b.type = "button"; b.id = prefix + id; b.title = label;
+      b.setAttribute("aria-label", label);
+      b.textContent = glyph;
+      b.addEventListener("click", function () { go(at + step); });
+      return b;
+    }
+    var prev = button("PagePrev", "Previous slide", "‹", -1),
+      next = button("PageNext", "Next slide", "›", 1);
+    function say() {
+      var held = document.activeElement;
+      of.textContent = "Slide " + (at + 1) + " of " + P.length;
+      prev.disabled = at === 0;
+      next.disabled = at === P.length - 1;
+      // a button switched off under the focus would swallow the keys: hand the focus on
+      if (held === prev && prev.disabled) next.focus();
+      else if (held === next && next.disabled) prev.focus();
+    }
+    bar.id = prefix + "Pager";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Slides");
+    bar.setAttribute("data-noprint", "1");
+    of.id = prefix + "PageOf";
+    of.setAttribute("aria-live", "polite");
+    of.setAttribute("data-no-i18n", "");
+    bar.appendChild(prev); bar.appendChild(of); bar.appendChild(next);
+    var frame = host.closest(".cf-frame") || host;
+    frame.parentNode.insertBefore(bar, frame.nextSibling);
+    say();
+    // the server's "this page draws slide 1 of K" notice is true only without a pager
+    var note = document.getElementById(prefix + "DeckNote");
+    if (note) note.parentNode.removeChild(note);
+
+    // ── keys: ← / → walk the deck unless the focus is in a field, a modifier is held, or the
+    // slide stands wider than its frame — zoomed, say (there the arrows pan it, as they always
+    // have; a rounded pixel is not "wider");
+    // PageUp / PageDown only with the focus in the chart frame or the pager, or in full
+    // screen — anywhere else they scroll the page. A key is taken only when it changes the slide.
+    document.addEventListener("keydown", function (ev) {
+      if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+      var t = ev.target && ev.target.closest ? ev.target : null, step = 0;
+      if (t && t.closest("input, select, textarea, [contenteditable]")) return;
+      var box = host.closest(".cf-frame"), scroll = host.closest(".cf-scroll");
+      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+        if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) return;
+        step = ev.key === "ArrowRight" ? 1 : -1;
+      } else if (ev.key === "PageDown" || ev.key === "PageUp") {
+        var full = !!box && (box.classList.contains("cf-max") ||
+          (document.fullscreenElement || document.webkitFullscreenElement || null) === box);
+        if (full || (t && (bar.contains(t) || (box && box.contains(t))))) step = ev.key === "PageDown" ? 1 : -1;
+      }
+      if (step && go(at + step)) ev.preventDefault();
+    });
+
+    // ── the slide shown survives ONE post of the page's own forms (see AT above) ──
+    document.addEventListener("submit", function (ev) {
+      var action = ev.target && ev.target.getAttribute ? ev.target.getAttribute("action") || "" : "";
+      var path = location.pathname;
+      if (action.indexOf(path + "/") !== 0 || !KEEP.test(action.slice(path.length))) return;
+      try { sessionStorage.setItem(AT + path, String(at)); } catch (e) { /* no storage: the next page shows slide 1 */ }
+    });
+  }
+
+  window.SFOnePagerLinks = { paint: paint, wire: wire, mark: markAgain, arrival: arrival, pages: pages, deck: deck };
 })();

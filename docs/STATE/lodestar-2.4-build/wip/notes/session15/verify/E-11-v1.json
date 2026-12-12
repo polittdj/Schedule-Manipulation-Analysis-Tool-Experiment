@@ -1,0 +1,274 @@
+{
+ "area": "E-11",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "NUM-105",
+   "verdict": "HOLDS",
+   "oracle": "(a) the product ENGINE on the same bytes; (b) my own brute-force day-by-day slack from the raw XML (neither reader, neither ruler); (c) hand arithmetic on 3 links; (d) SSI's own workbooks for UID 152 on BOTH files of the pair (00_REFERENCE_INTAKE/ssi, read with my own xlsx reader)",
+   "evidence": "THE PAIR = 00_REFERENCE_INTAKE/mpp/'Large Test File.mpp' + 'Large Test File2.mpp' (S8-lead.md:33 names them; the head's archive under py3.10 -I, .mpp through the bridge, lane index 25 = Event (Text29), flag index 8 = Handoff (Flag9), prints S8's own '186 flagged: 186 selected in 6 swimlanes, 0 left out' / PRIOR '185 selected ... 1 left out', 15 valued rows, 56.00 / 686.36 / +630.36, max +661.11). Fresh MPXJ conversions == goldens fuse_ltf (0 differing lines but CurrentDate). p3: page table + XLSX, 186 rows, 0 mismatches against engine minutes / 480 half up; change = current - prior of the 2-dp values. p5: brute-force oracle 142/142 both files. Hand: 5498->5542 47 d + 9 d = 56.00; 933->7392 (1081 weekdays - 33 holidays)*480 + 331 + 8603 = 511974 min = 1066.61; 5482->5494 lag 7 d: 17 d - 7 d + 66 d = 76.00. s8: K=4 slides and PDF pages, 15 of 15 DS runs = engine; restore from pptx / pdf / xlsx gives the same table. p13: EVERY task of each file as target: 1723 + 1722 targets, 106,249 + 105,264 values, 0 differences, 403 + 403 refused by both. SSI, target 152 on the pair: module PRIOR 783/783 at 2 dp, CURRENT 782/783 (UID 6123, see F3); route: 75 + 75 valued drawn rows equal SSI. 'Right against MS Project / SSI' for target 5603: UNVERIFIED (no export for 5603)."
+  },
+  {
+   "id": "NUM-019",
+   "verdict": "HOLDS",
+   "oracle": "hand table on my own MSPDI pair (60 min -> 0.13; -1 min -> 0.00; -60 -> -0.13; 0.13 -> 0.25 shows +0.12 where exact minutes give +0.13), the product engine on the same bytes (p7), exports read by my own readers",
+   "evidence": "s2.py RESULT: ALL OK at K=1, K=3, K=3 + window, K=1 + window: page table, XLSX (plain numbers, cell style 0 = General, zero 0.0), PPTX runs 'DS 0.25 d (was 0.13 d, +0.12 d)' / U+2212 / '+0.00 d' / 'DS 0.00 d (target)', PDF text, record text. Browser painter (s9b): K=3, 128 of 128 rows with the exact run. NOT checked here: ADDED_2_5, tokens, contrast, 'five painters agreeing' beyond page / PPTX / PDF (other areas)."
+  },
+  {
+   "id": "NUM-023",
+   "verdict": "HOLDS",
+   "oracle": "hand: -1 min on a 480 day = -0.002 -> 0.00; every sink read back",
+   "evidence": "s2: task 2 reads 0.00 on the page, 0.0 in XLSX, 'DS 0.00 d' on slide and PDF, '0.00' TEXT in the record (pptx custom part == pdf stream). Mutant m4 (_shown) killed by test_lodestar_schedule.py::test_a_slack_that_rounds_to_zero_is_zero_never_minus_zero. The normalisation is LAYERED, not once: an m4 archive is still ALL OK on the route (see F4)."
+  },
+  {
+   "id": "NUM-021",
+   "verdict": "FAILS",
+   "oracle": "hand table with a ten-hour CURRENT (600-minute day) and the engine (p7); the contract's sentence CONTRACT.md:608",
+   "evidence": "FIRST HALF HOLDS (s2 ten-hour K=1 and K=3; s3): change column missing everywhere, the note names 480 and 600, change ON refused by name, slide 'DS v' with no was. SECOND HALF FAILS: a duration extra across two day lengths is NOT named anywhere (F2)."
+  },
+  {
+   "id": "NUM-020",
+   "verdict": "HOLDS",
+   "oracle": "hand: 900/480 = 1.875 -> 1.88 half up; product round(x, 1) executed",
+   "evidence": "s3 through the route: 'Prior Duration 1.88 d' (page, XLSX, slide label). 900 / 500 / 3000 min: 1.88 / 1.04 / 6.25 here against the product's 1.9 / 1.0 / 6.2 (web/driving.py:314-316). No other figure differs: slack equals the engine on 211,513 values."
+  },
+  {
+   "id": "NUM-095",
+   "verdict": "HOLDS",
+   "oracle": "hand: 600 min / calendar's 600 = 1; / 480 = 1.25",
+   "evidence": "s3: a file with NO MinutesPerDay on a 600-minute calendar shows 'Duration 1 d'; declared 480 on the same calendar shows '1.25 d'. The converter's 480 (J2Default.java, session 7 scratch, not in the tree) and MS Project's own default: UNVERIFIED."
+  },
+  {
+   "id": "NUM-096",
+   "verdict": "FAILS",
+   "oracle": "an alias twin built by hand: one field id, two aliases",
+   "evidence": "s4.py: PRIOR's values head under CURRENT's labels on the page and in the XLSX with no action on PRIOR (F1). L14's label-keyed pairing is C7 = ruling 16, not built (R-74); its fallback (named in the README) is not in lodestar/README.md."
+  },
+  {
+   "id": "NUM-029",
+   "verdict": "HOLDS",
+   "oracle": "SSI's own workbooks under 00_REFERENCE_INTAKE/ssi, read with my own xlsx reader",
+   "evidence": "p8: Hard File updated3 100/100 within 0.01, worst 0.0050; 24-hour 100/100, worst 0.0050, 6 negative; fractional 47 + 26 = 73; leveled 783/783 within 0.02, worst 0.0058, 722 fractional."
+  },
+  {
+   "id": "NUM-034",
+   "verdict": "MOOT",
+   "oracle": "grep of lodestar/README.md",
+   "evidence": "the README at head has no line on driving slack (grep 'slack': 0): the sentence is stage F's. ADR-0554:67 does list LTF2 6123 among the 7; its cause is F3 / T1."
+  },
+  {
+   "id": "LAW1-025",
+   "verdict": "HOLDS",
+   "oracle": "hostile feed (five marks in names, sentinel in an unselected field) through the archive to every sink; record read from the pptx custom part and the pdf stream",
+   "evidence": "s1 / s2 / s6: with show OFF the record (pptx part == pdf attachment; XLSX LODESTAR + restore sheets) carries target, name while drawn, day, refusal, notes, both switches, and the three columns are filled; no DS on slide or PDF; 0 of 129 alt texts hold slack; no target -> no slack column, record slack {change, show, target: null}; mixed pair: SET refused by name, CLEAR accepted. 2 strips + 1 source line on every slide and PDF page at K=1, 3, 4. Unselected-field sentinel: 0 hits in every member / inflated stream; server.log holds no schedule content."
+  },
+  {
+   "id": "LAW1-029",
+   "verdict": "HOLDS",
+   "oracle": "a SENTINEL name on an undrawn target, grepped in every carrier member and inflated PDF stream (positive control: found while drawn)",
+   "evidence": "s1: target 20 undrawn -> record name '', settings name '', legend 'Unique ID 20', 0 hits, the page names it. s5: per side by drawn-ness; after a mapping change un-draws the target 0 carriers hold the name; swap follows the documents. s7: a blank / missing name is left out as nameless -> 'Unique ID 10'. m2 killed by test_a_targets_name_is_carried_only_while_it_is_drawn."
+  },
+  {
+   "id": "LAW1-122",
+   "verdict": "HOLDS",
+   "oracle": "mutation of the test oracle in a copy",
+   "evidence": "m12 (drop .strip() in tests/reports/page_space_oracle.py) -> test_onepager_progress_oracle.py::test_slack_legend_an_entry_naming_only_spaces_is_named red ('1 failed, 25 passed'). Product side: no blank-name legend is reachable (s7)."
+  },
+  {
+   "id": "NUM-152",
+   "verdict": "HOLDS",
+   "oracle": "mutation + the route",
+   "evidence": "m1 (drop 'c.target_name and') -> test_onepager_progress_layout.py::test_the_slack_legend_names_the_target_only_while_it_is_selected red; route: undrawn target reads 'DS: driving slack to Unique ID 20 (working days)'. 'Unchanged since plan9' is history: not checked."
+  },
+  {
+   "id": "NUM-402",
+   "verdict": "HOLDS",
+   "oracle": "the files at head, run",
+   "evidence": "tests/lodestar/test_lodestar_schedule_card.py: HELP :42 carries the shading clause, SLACK_WHERE :63 (first sentence), asserted :655; schedule_words '109 passed'; the 8-file set '465 passed in 74.43s'."
+  },
+  {
+   "id": "NUM-394",
+   "verdict": "UNVERIFIED",
+   "oracle": "none reachable",
+   "evidence": "the '21 states, 18 at K = 1' population (session 12's probes p4 / p7 over Pb's digests) is not in the tree. At head the line is written unconditionally at web/lodestar_studio.py:2610; test_every_state_the_core_left_untested has 10 states, 8 assert it. Settled by: the probe scripts, or a definition of 'state'."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-11-F1",
+   "class": "PRODUCT",
+   "law": "2 (and LAW 1's G7 at the edge)",
+   "title": "Compare heads PRIOR's extra-field value with CURRENT's label: paired by field id alone (L14 not built, not named)",
+   "repro": "cd $B/wt/E-11; python3.10 -I $P/s4.py 18625 $S/s4 lodestar/LODESTAR.pyz  (CURRENT aliases Text5 'Vendor', Number1 'Headcount'; PRIOR aliases them 'Secret', 'Budget'; CURRENT mapped, PRIOR dropped after, nothing posted for PRIOR)",
+   "printed": "page row 1: {'Prior Vendor (Text5)': 'PRI-1', 'Current Vendor (Text5)': 'CUR-1', 'Prior Headcount (Number1)': '111', 'Current Headcount (Number1)': '7'} | XLSX 'Compared items' header tail: ['Prior Vendor (Text5)', 'Current Vendor (Text5)', 'Prior Headcount (Number1)', 'Current Headcount (Number1)'] row for UID 1 tail: ['PRI-1', 'CUR-1', '111', '7']",
+   "files": [
+    "src/schedule_forensics/reports/onepager_compare.py:2778-2846",
+    "src/schedule_forensics/web/lodestar_schedule.py (reuse_mapping, by key)",
+    "lodestar/README.md",
+    "docs/STATE/lodestar-2.4-build/wip/notes/session7/plan/STAGE-C-PLAN.md:394"
+   ],
+   "not_established": "that any real pair aliases one id two ways (0 of 83 custom fields on the Large Test File pair; 0 on three other committed pairs); MS Project's own XML."
+  },
+  {
+   "id": "E-11-F2",
+   "class": "PRODUCT",
+   "law": "2 (G35's named exception: the naming)",
+   "title": "A duration extra's day is named nowhere: '1.25 d' of the declared 8-hour day sits on a page that says CURRENT counts a 10-hour day",
+   "repro": "cd $B/wt/E-11; python3.10 -I $P/s3.py 18624 $S/s3 lodestar/LODESTAR.pyz",
+   "printed": "B: row 1: {'Prior Duration': '1.88 d', 'Current Duration': '1.25 d', ...} | slack 0.13 0.30 — ; the only day sentences: 'Driving slack change not computed: ... 480 minutes a day and the current schedule's 600 minutes ...' and 'The change is not shown: PRIOR counts an 8-hour day and CURRENT a 10-hour day.'  A: 'Prior Duration': '1.88 d' (480), 'Current Duration': '1 d' (600), no word on either",
+   "files": [
+    "src/schedule_forensics/reports/schedule_read.py:1577-1595",
+    "src/schedule_forensics/reports/onepager_compare.py:439-451",
+    "docs/STATE/lodestar-2.4-build/CONTRACT.md:608"
+   ],
+   "not_established": "the figures themselves follow G35 as ruled (1.88, 1.25, 1): only the contract's 'named' is missing; a real file with declared day != calendar day (none tracked)."
+  },
+  {
+   "id": "E-11-F3",
+   "class": "NOTE",
+   "law": "2",
+   "title": "LODESTAR repeats the product's known A0923-IMP-010: Thu 2019-11-28 is a holiday here, a working day to SSI; UID 6123 of Large Test File2 reads 955.77 where SSI's export says 956.76875",
+   "repro": "PYTHONPATH=src:tests python $P/p9_row.py $P $S ; python3 $P/p5_oracle.py $S/raw_var_ltf2.json 152 $S/p1_152.json current daytype0",
+   "printed": "resid 0.9987 UID 6123 SSI '956.76875 days' LODESTAR 955.77 (min 458769) ENGINE min 458769 | moved by making 2019-11-28 a working day (target 152): {'6123': ('955.77', '956.77')} — nothing else of 783 x 2 moves",
+   "files": [
+    "src/schedule_forensics/reports/schedule_read.py (_exception_range / _build_calendar)",
+    "src/schedule_forensics/importers/mspdi.py",
+    "docs/adr/0537-*.md:12"
+   ],
+   "not_established": "UID 6123 carries no flag in either file, so no mapping draws it and LODESTAR cannot show this value on the pair; other files of the family, other targets."
+  },
+  {
+   "id": "E-11-F4",
+   "class": "TEETH",
+   "law": "2 (G40)",
+   "title": "slack_cell's zero clause (Excel never -0.0) is pinned by no test: mutant m8 survives 1,069 tests",
+   "repro": "$P/runmut.sh m8_excel_minus_zero tests/reports/test_onepager_schedule_tables.py ... (9 files)",
+   "printed": "15 passed in 9.56s ; 1054 passed in 188.24s. On the route an m8 archive changes nothing (s2 ALL OK): unreachable while _shown holds (m4 killed by name) — and an m4 archive is ALL OK on the route too.",
+   "files": [
+    "src/schedule_forensics/reports/onepager_compare.py:2783-2790",
+    "tests/reports/test_onepager_schedule_tables.py:645,665"
+   ]
+  },
+  {
+   "id": "E-11-F5",
+   "class": "TEXT",
+   "law": "2",
+   "title": "ADR-0554:67 calls LTF2 UID 6123 'ADR-0158's junction class'; the control shows it is the ninth Thanksgiving (ADR-0537 T1 says so)",
+   "repro": "grep -n 6123 docs/adr/0554-*.md docs/adr/0537-*.md ; grep -c junction docs/adr/0158-*.md",
+   "printed": "0554:67 '... Large Test File2 6123 (one day, ADR-0158's junction class) ...' ; 0158: 0 lines",
+   "files": [
+    "docs/adr/0554-the-path-page-shows-driving-slack-to-two-decimals-as-ssi-does.md:67"
+   ]
+  },
+  {
+   "id": "E-11-F6",
+   "class": "NOTE",
+   "law": "2",
+   "title": "A CURRENT replaced by a ten-hour file while 'change' is ON keeps 'Change from PRIOR: shown' and change:true in the record; no 'was' is drawn and the column is missing (numbers safe)",
+   "repro": "cd $B/wt/E-11; python3.10 -I $P/s3.py (part C)",
+   "printed": "after CURRENT -> ten-hour: switches ['Driving slack: shown', 'Change from PRIOR: shown'] ; pptx 'DS 0.30 d' ; record current {'change': True, 'day': 600} prior {'change': True, 'day': 480}",
+   "files": [
+    "src/schedule_forensics/web/lodestar_actions.py:782-786"
+   ]
+  },
+  {
+   "id": "E-11-F7",
+   "class": "NOTE",
+   "law": "2",
+   "title": "The work-list's 'SSI never on the pair' is wrong: 00_REFERENCE_INTAKE/ssi holds SSI all-dependencies exports of BOTH files of the pair for UID 152 (783 rows each)",
+   "repro": "ls 00_REFERENCE_INTAKE/ssi | grep All_Dependicies",
+   "printed": "Large Test File UID_152_..._All_Dependicies_SSI_2026-7-15.xlsx ; Large Test File2 UID_152_..._All_Dependicies_SSI_2026-7-15.xlsx",
+   "files": [
+    "00_REFERENCE_INTAKE/ssi/"
+   ]
+  }
+ ],
+ "mutants": [
+  {
+   "what": "days(): ROUND_HALF_UP -> HALF_EVEN",
+   "file": "reports/schedule_slack.py",
+   "killed_by": "test_schedule_slack.py::test_days_are_the_products_minutes_to_days_and_format_days_writes_them_one_way"
+  },
+  {
+   "what": "link measured on the PREDECESSOR's calendar",
+   "file": "reports/schedule_slack.py",
+   "killed_by": "test_schedule_slack.py::test_both_ends_of_a_link_are_measured_on_the_successors_calendar"
+  },
+  {
+   "what": "lag added, not subtracted",
+   "file": "reports/schedule_slack.py",
+   "killed_by": "test_schedule_slack.py::test_one_link_by_hand_each_type_and_the_lag[FS plus a day]"
+  },
+  {
+   "what": "min over links -> max",
+   "file": "reports/schedule_slack.py",
+   "killed_by": "test_schedule_slack.py::test_the_least_of_a_tasks_successor_links_is_its_slack"
+  },
+  {
+   "what": "per_day = the declared day",
+   "file": "reports/schedule_slack.py",
+   "killed_by": "test_schedule_slack.py::test_slack_adds_up_along_a_chain_and_days_are_of_the_project_calendars_day"
+  },
+  {
+   "what": "_shown keeps -0.00",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "test_lodestar_schedule.py::test_a_slack_that_rounds_to_zero_is_zero_never_minus_zero"
+  },
+  {
+   "what": "LAW 1: the target's name carried whether drawn or not",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "test_lodestar_schedule.py::test_a_targets_name_is_carried_only_while_it_is_drawn"
+  },
+  {
+   "what": "LAW 1: slack_legend without the 'target_name non-empty' clause",
+   "file": "reports/onepager_compare.py",
+   "killed_by": "test_onepager_progress_layout.py::test_the_slack_legend_names_the_target_only_while_it_is_selected"
+  },
+  {
+   "what": "LAW 1 (test oracle): the blank-name check without .strip()",
+   "file": "tests/reports/page_space_oracle.py",
+   "killed_by": "test_onepager_progress_oracle.py::test_slack_legend_an_entry_naming_only_spaces_is_named"
+  },
+  {
+   "what": "the slack run drawn while 'show' is OFF",
+   "file": "reports/onepager_compare.py",
+   "killed_by": "test_onepager_progress_layout.py::test_a_schedule_with_nothing_new_to_draw_is_drawn_as_the_stage_c_head_drew_it[Z3]"
+  },
+  {
+   "what": "change ON accepted across two day lengths",
+   "file": "web/lodestar_actions.py",
+   "killed_by": "test_lodestar_schedule_actions.py::test_the_change_is_refused_on_where_the_two_files_count_a_day_differently_and_off_always_works"
+  },
+  {
+   "what": "the change computed across two day lengths",
+   "file": "reports/onepager_compare.py",
+   "killed_by": "test_onepager_schedule_tables.py::test_across_two_day_lengths_the_change_is_missing_and_the_note_names_both"
+  },
+  {
+   "what": "'was' printed with no change (two day lengths)",
+   "file": "reports/onepager_compare.py",
+   "killed_by": "test_onepager_progress_layout.py::test_the_slack_run_reads_as_the_plan_says[two-day-lengths-3-DS 0.20 d]"
+  },
+  {
+   "what": "a change signed with an ASCII hyphen",
+   "file": "reports/schedule_slack.py",
+   "killed_by": "test_onepager_schedule_tables.py::test_on_the_ssi_pair_each_slack_cell_is_the_replicas_and_each_change_its_difference"
+  },
+  {
+   "what": "slack_cell without its zero clause (Excel -0.0)",
+   "file": "reports/onepager_compare.py",
+   "killed_by": "SURVIVED (1,069 tests; unreachable on the route while _shown holds)"
+  }
+ ],
+ "unverified": [
+  "Right against MS Project / SSI for target 5603 on the pair: no reference export for 5603. Settled by an SSI Directional Path 'all dependencies' export for Unique ID 5603 on both files (the operator's machine).",
+  "NUM-394: the '21 states, 18 at K = 1' population is not in the tree.",
+  "NUM-095: that the converter reads 480 where a file declares no day, and MS Project's own default (J2Default.java is not in the tree).",
+  "NUM-152 / NUM-019: 'unchanged since plan9', tokens, contrast, ADDED_2_5 — history or other areas.",
+  "F1 on MS Project's own XML; whether any operator pair aliases one field id two ways.",
+  "The second leveled export '(b)' (122 rows) has 2 rows far from LODESTAR's (worst 450.57 d): another run's options, not chased.",
+  "Refusal kinds (SLACK-005) were not re-derived by hand: on the real pair the engine and LODESTAR refuse the same 403 + 403 targets (all 'summary'); the other kinds rest on the build's own tests (465 passed).",
+  "A real Firefox / Safari; printing (E-04's)."
+ ],
+ "slack_lines": "the 34 SLACK lines restate the 15 entries; SLACK-025 confirmed (lane Text1: 39 selected in PRIOR, 39 summaries), SLACK-026 reproduced, SLACK-014/017 settled for this pair as F3"
+}

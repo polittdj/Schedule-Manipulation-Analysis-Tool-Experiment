@@ -384,39 +384,72 @@ def _capacity_rows(n: int) -> tuple[tuple[object, ...], ...]:
     return tuple(out)
 
 
+def _left_off_reads(state: dict[str, Any], total: int) -> list[str]:
+    """What the studio's state says of a list past one slide, as faults: every page of the deck
+    handed over, ``layout`` its page 1, each row once over the pages, none left off and no
+    left-off notice anywhere."""
+    out: list[str] = []
+    pages = state["pages"] or [state["layout"]]
+    if state["layout"] != pages[0]:
+        out.append("layout is not page 1")
+    gone = [g for lay in pages for g in lay["left_off"]]
+    if gone:
+        out.append(f"{len(gone)} rows left off")
+    names = [p["name"] for lay in pages for p in lay["items"] if p["kind"] == "item"]
+    if sorted(names) != [f"Row {i:03d}" for i in range(total)]:
+        out.append(f"{len(names)} rows drawn of {total}")
+    if "left-off" in _notices(state):
+        out.append("a left-off notice")
+    return out
+
+
 @pytest.mark.parametrize("page", ["timeline", "compare"])
-def test_rows_left_off_a_full_slide_are_a_warning_of_their_own(page: str) -> None:
+def test_a_list_past_one_slide_is_drawn_on_every_slide_and_nothing_is_left_off(page: str) -> None:
+    """Re-pinned by stage Pb (G4; was ``test_rows_left_off_a_full_slide_are_a_warning_of_their_
+    own``): "nothing is left off the studio's slide" (ruling 23). The 130 overlapping rows are
+    drawn on K slides — every one, once — the state hands the studio every page, no notice says
+    a row is left off, and the deck's sentence opens "Read with an assumption" (never an
+    omission); the drawer still holds every row."""
     rows = _capacity_rows(130)
     st = _list(rows, "long.xlsx") if page == "timeline" else _pair(rows, rows)
     state = _state(st, page)
-    gone = state["layout"]["left_off"]
-    assert len(gone) >= 5 and len(state["layout"]["items"]) + len(gone) == 130
-    notice = _notices(state)["left-off"]
-    assert notice["status"] == "warn"
-    assert notice["title"] == f"Rows left off the slide — {len(gone)}"
-    assert notice["items"] == gone and "Row 129" in gone[-1]
-    assert f"the last {len(gone)} rows of the sheet are left off the slide" in notice["text"]
-    # an omission is never filed as an assumption
-    assumed = _notices(state).get("assumed", {"items": []})["items"]
-    assert not any("left off the slide" in a for a in assumed), assumed
-    # the slide says it too, and the drawer still holds every row
-    assert f"{len(gone)} rows left off (does not fit one slide)" in state["layout"]["subtitle"]
+    k = len(state["pages"])
+    assert k >= 2 and _left_off_reads(state, 130) == []
+    assumed = _notices(state)["assumed"]["items"]
+    what, every = (
+        ("list", "every row of the list")
+        if page == "timeline"
+        else ("comparison", "every compared row")
+    )
+    assert assumed[0] == (
+        f"This {what} needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+        f"{every} is drawn once."
+    ), assumed
+    assert not any("left off" in a for a in assumed), assumed
+    assert all(
+        lay["subtitle"].endswith(f" · slide {n} of {k}") for n, lay in enumerate(state["pages"], 1)
+    )
     first = "Parsed rows" if page == "timeline" else "Compared rows"
     assert len(_tables(state["regions"]["main"])[first][1]) == 130
-    # ... and a slide that holds its whole list has no such notice
+    # ... and a list that fits one slide is handed no pages at all
     small = _state(_list() if page == "timeline" else _pair(), page)
-    assert small["layout"]["left_off"] == [] and "left-off" not in _notices(small)
+    assert small["pages"] is None and small["layout"]["left_off"] == []
+    assert "left-off" not in _notices(small)
 
 
-def test_mutation_without_its_own_notice_the_left_off_rows_are_an_assumption(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """MUTATION: no left-off notice (the layout's notes passed through whole) — the same reads
-    find the omission filed under "Read with an assumption"."""
-    monkeypatch.setattr(studio, "_left_off_notices", lambda lay: ([], tuple(lay.notes)))
-    notices = _notices(_state(_list(_capacity_rows(130), "long.xlsx"), "timeline"))
-    assert "left-off" not in notices
-    assert any(a.startswith("left off the slide (") for a in notices["assumed"]["items"])
+def test_mutation_the_studio_on_the_old_slide_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MUTATION (re-aimed by stage Pb): the studio handed H's ONE slide as a one-page deck — the
+    same reads name it: 15 rows left off, 115 of 130 drawn."""
+    from schedule_forensics.reports.onepager import Deck
+    from schedule_forensics.web.onepager import onepager_layout
+
+    def old(st: Any, today: dt.date, made: dt.date | None = None) -> Deck | None:
+        lay = onepager_layout(st, today, made)
+        return None if lay is None else Deck((lay,), (lay.row_h, lay.label_pt), ((),), ((),))
+
+    monkeypatch.setattr(studio, "onepager_deck", old)
+    state = _state(_list(_capacity_rows(130), "long.xlsx"), "timeline")
+    assert _left_off_reads(state, 130) == ["15 rows left off", "115 rows drawn of 130"]
 
 
 # ── the link picker ───────────────────────────────────────────────────────────────────────────
@@ -662,7 +695,10 @@ def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written(
     legacy, with_ids = _list(_five(CURRENT6)), _list()
     assert sp.record_format([legacy.onepager]) == 1
     assert sp.record_format([with_ids.onepager]) == 2
-    assert sp.FORMATS == (1, 2)
+    # MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24): FORMATS was (1, 2); a schedule's
+    # record is format 4. The README sentence read above stays true and is left as it is: the
+    # README's words about format 4 are stage F's
+    assert sp.FORMATS == (1, 2, 4)
 
 
 def test_the_example_pair_is_matched_by_unique_id_and_the_studio_says_so() -> None:

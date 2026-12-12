@@ -35,6 +35,25 @@ from functools import cache
 from typing import Any
 
 from reports.page_space_oracle import Expect
+from reports.test_onepager_schedule_tables import (
+    APART,
+    LEFT_OUT,
+    PHASE,
+    STAGE,
+    TEN,
+    TEXT3,
+    UNSELECTED,
+    _at,
+    _chain,
+    _chain_tasks,
+    _doc,
+    _mspdi,
+    _pair,
+    _ssi,
+    _task,
+)
+from schedule_forensics.reports import onepager as op
+from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports.onepager_links import LINK_TYPES
 from schedule_forensics.reports.onepager_risks import RISK_TEMPLATE_HEADER
 from schedule_forensics.web import onepager as page_timeline
@@ -506,3 +525,400 @@ def build(case: Case) -> tuple[Any, Expect]:
     lay = layout(st, case.today)
     assert lay is not None, case.ident
     return lay, expect(case, st)
+
+
+# ── LODESTAR 2.5 (D2b): SCHEDULES, through the product's reader and the OLD seam ──────────────
+#
+# The cases below are DATA — the bytes of hand-built MSPDI files (the builders of
+# ``test_onepager_schedule_tables``) and, for two cases, the committed SSI pair — never callables,
+# so a case is collected, named and printed without being laid out. Each case's ``parts`` is the
+# done part (A176's L-15 / L-15a) of EVERY drawn Unique ID, worked BY HAND beside it: ``num`` =
+# Stop - Start and ``den`` = Finish - Start in seconds, ``days`` = Finish's date - Start's date,
+# ``k`` = num / den * days rounded half up, the part ``k / days`` to six places (``None`` at
+# ``k = 0``, ``1.0`` at ``k = days``); a complete non-summary task ``1.0``; a summary, a
+# milestone, a task with no Stop, one not started ``None`` (A176's L-1). Never read from the code
+# under test. ``parts=()`` means "not checked" and only the two SSI cases (D2a owns those
+# witnesses) carry it.
+
+#: The LAW-1 sentinel: the value of an UNSELECTED field (Owner) on ONE task — written ESCAPED in
+#: the file (the builders' ``_ext`` does not escape) so that the reader holds it whole.
+SENTINEL = "S1<b>&\"'"
+ESCAPED_SENTINEL = "S1&lt;b&gt;&amp;&quot;&apos;"
+#: A case whose ``current`` is this reads the committed SSI pair (``_ssi()``: Large Test File as
+#: PRIOR, its leveled twin as CURRENT, target 152, its own field mapping) instead of bytes.
+SSI = b""
+#: The drawn Unique IDs the SSI pair's CURRENT file marks Summary under the SSI cases' window (17
+#: in progress, 3 at 0 %, none complete) — read from the file by the test that pins it.
+SSI_SUMMARIES = (
+    *("147", "158", "160", "172", "179", "195", "1249", "3848", "3850", "3857"),
+    *("3863", "4180", "6289", "6636", "7186", "7188", "7189", "7190", "7193", "7196"),
+)
+SSI_WINDOW: tuple[dt.date, dt.date] = (dt.date(2025, 1, 1), dt.date(2025, 6, 30))
+SSI_TODAY = dt.date(2025, 2, 7)
+#: Stored text with the five marks, which must reach a label RAW (a SELECTED field's value).
+MARKS = "&lt;b&gt;&amp;&quot;&apos;"
+
+
+@dataclass(frozen=True)
+class ScheduleCase:
+    """One schedule slide's inputs: ``current`` (and ``prior``, a Compare case's) the file's
+    bytes; ``target`` the slack target's Unique ID; ``show`` "show driving slack" and "show the
+    change"; ``extras`` the selected extra fields (CURRENT's, on a pair); ``window``; the data
+    date; ``summaries`` the drawn Unique IDs the FILE marks Summary; ``parts`` ``(uid, done part)``
+    for every drawn item, worked by hand; ``values`` (A177's R-6) per Unique ID the SELECTED
+    fields that hold a value, as ``(label, value)`` in selection order — written by hand from what
+    the case's own file stores, never read back from the product."""
+
+    ident: str
+    kind: str  # "timeline" | "compare"
+    current: bytes
+    prior: bytes = b""
+    target: int | None = None
+    show: bool = False
+    extras: tuple[str, ...] = ()
+    window: tuple[dt.date, dt.date] | None = None
+    today: dt.date = dt.date(2026, 3, 1)
+    summaries: tuple[str, ...] = ()
+    parts: tuple[tuple[str, float | None], ...] = ()
+    values: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()
+
+
+def _with(task: str, *, stop: str | None = None, summary: bool = False, ms: bool = False) -> str:
+    """One task's XML with a stored ``<Stop>`` (an ISO instant), a ``<Summary>1</Summary>`` or a
+    ``<Milestone>1</Milestone>`` inserted after its ``<Finish>``."""
+    extra = (
+        (f"<Stop>{stop}</Stop>" if stop else "")
+        + ("<Summary>1</Summary>" if summary else "")
+        + ("<Milestone>1</Milestone>" if ms else "")
+    )
+    return task.replace("</Finish>", f"</Finish>{extra}", 1)
+
+
+def _s1() -> bytes:
+    """S1: nine tasks — three in progress with a Stop, one complete, a milestone at 50 %, a
+    complete and an in-progress SUMMARY, one in progress with no Stop, one not started with one."""
+    return _mspdi(
+        _with(_task(1, 2, last=9, percent=60), stop=_at(5, "17:00:00"))
+        + _with(_task(2, 9, last=13, percent=70), stop=_at(12, "12:00:00"))
+        + _with(_task(3, 16, last=20, percent=20), stop=_at(18, "17:00:00"))
+        + _task(4, 23, last=27, percent=100)
+        + _with(_task(5, 23, last=23, percent=50), ms=True)
+        + _with(_task(6, 23, last=27, percent=100), summary=True)
+        + _with(_task(7, 16, last=20, percent=40), stop=_at(17, "17:00:00"), summary=True)
+        + _task(8, 2, last=6, percent=50)
+        + _with(_task(9, 2, last=6, percent=0), stop=_at(3))
+    )
+
+
+S1_PARTS: tuple[tuple[str, float | None], ...] = (
+    # 3/2 08:00 to 3/9 17:00, Stop 3/5 17:00: 291600 / 637200 * 7 = 3.20 -> k 3: 3 / 7 = 0.428571
+    ("1", 0.428571),
+    # 3/9 08:00 to 3/13 17:00, Stop 3/12 12:00: 273600 / 378000 * 4 = 2.90 -> k 3: 3 / 4
+    ("2", 0.75),
+    # 3/16 08:00 to 3/20 17:00, Stop 3/18 17:00: 205200 / 378000 * 4 = 2.17 -> k 2: 2 / 4
+    ("3", 0.5),
+    ("4", 1.0),  # 100 %, no Stop: a complete task is the whole bar
+    ("5", None),  # a milestone
+    ("6", None),  # a COMPLETE summary: never shaded (L-1)
+    ("7", None),  # an in-progress summary with a Stop: never shaded (L-1)
+    ("8", None),  # 50 %, no Stop: nothing (LAW 2)
+    ("9", None),  # 0 % with a Stop: not started
+)
+
+
+def _s2() -> bytes:
+    """S2, THE FLOOR: a 2-day bar 3/2 to 3/4 at 50 % beside a bar to 2028-03-31, so a day is
+    ~1.09 pt and the 2-day bar is floored to 3 pt (dates by string insertion: ``_at`` is March
+    2026 only)."""
+    long = _task(2, 2, last=31).replace("2026-03-31T17:00:00", "2028-03-31T17:00:00")
+    return _mspdi(_with(_task(1, 2, last=4, percent=50), stop=_at(3)) + long)
+
+
+#: S3: A176's L-16 on the window's first day — ``(Stop day, the bar's last day, the window's
+#: first day, the done part)``; each bar 3/2 08:00 to its last day 08:00 (den = days * 86400 s),
+#: its Stop at 08:00, so num / den * days = k exactly.
+WINDOW_DAY: dict[str, tuple[int, int, int, float]] = {
+    # 3 days, Stop 3/4: k = 172800 / 259200 * 3 = 2: 2 / 3; the window opens on day 2
+    "k-2-of-3-on-the-first-day": (4, 5, 4, 0.666667),
+    # 3 days, Stop 3/3: k = 86400 / 259200 * 3 = 1: 1 / 3; the window opens on day 1
+    "k-1-of-3-on-the-first-day": (3, 5, 3, 0.333333),
+    # 4 days, Stop 3/4: k = 172800 / 345600 * 4 = 2: 2 / 4; the window opens on day 2
+    "k-2-of-4-on-the-first-day": (4, 6, 4, 0.5),
+    # 3 days, Stop 3/4: k 2: 2 / 3; the window opens on day 1: one day past it
+    "k-2-of-3-a-day-past-the-first-day": (4, 5, 3, 0.666667),
+    # 6 days, Stop 3/4: k = 172800 / 518400 * 6 = 2: 2 / 6 = 0.333333 (rounds DOWN); day 1
+    "k-2-of-6-rounds-down-a-day-past-the-first-day": (4, 8, 3, 0.333333),
+}
+
+#: S4: a 30 % bar 3/2 08:00 to 3/27 17:00 (25 drawn days, den 25 d 9 h = 2192400 s) under the
+#: window 3/16 to 3/24, cut at both edges; its Stop at 17:00 on ``(day, the done part)``.
+STOPS: dict[str, tuple[int, float]] = {
+    "before-the-window": (10, 0.32),  # 723600 / 2192400 * 25 = 8.25 -> k 8: 8 / 25
+    "inside-the-window": (20, 0.72),  # 1587600 / 2192400 * 25 = 18.10 -> k 18: 18 / 25
+    "past-the-window": (26, 0.96),  # 2106000 / 2192400 * 25 = 24.01 -> k 24: 24 / 25
+}
+S4_WINDOW: tuple[dt.date, dt.date] = (dt.date(2026, 3, 16), dt.date(2026, 3, 24))
+
+
+def _s7() -> bytes:
+    """S7, the extra fields: Stage and Phase selected (``APART``: two fields, two names); the
+    milestone's values carry the five marks; task 3 stores no Phase; task 4's values are 122
+    characters long; and task 3's UNSELECTED Owner is the LAW-1 sentinel, escaped. (Task 1 holds
+    no marks: its Stage would read ``S1<b>&"'`` — the sentinel itself, SELECTED.)"""
+    three = _task(3, 16, last=20, stores=(TEXT3,)).replace(UNSELECTED, ESCAPED_SENTINEL, 1)
+    return _mspdi(
+        _task(1, 2, last=6)
+        + _with(_task(2, 9, tag=MARKS), ms=True)
+        + three
+        + _task(4, 23, last=27, tag="x" * 122),
+        defs=APART,
+    )
+
+
+def _s8() -> bytes:
+    """S8, the extra fields on bars with NO date runs (A177's R-6): two 2-day bars, 3/2 to 3/4 and
+    3/9 to 3/11, beside a bar to 2028-03-31 (so a day is ~1.09 pt and each short bar is floored to
+    3 pt: no room for its dates at its ends, the old label ``Name (start - finish)`` stays) —
+    Stage and Phase selected (``APART``); task 2 stores no Phase, task 3's values end ``-x``."""
+    long = _task(2, 2, last=31, stores=(TEXT3,)).replace(
+        "2026-03-31T17:00:00", "2028-03-31T17:00:00"
+    )
+    return _mspdi(_task(1, 2, last=4) + long + _task(3, 9, last=11, tag="-x"), defs=APART)
+
+
+#: S8's selected fields with a value, per Unique ID, in selection order (Stage, then Phase): the
+#: labels are the file's alias with its field name (``APART``: Text3 "Stage", Text2 "Phase"), the
+#: values what ``_task`` stores (``S<uid><tag>`` / ``P<uid><tag>``; task 2 stores Stage alone).
+S8_VALUES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
+    ("1", (("Stage (Text3)", "S1"), ("Phase (Text2)", "P1"))),
+    ("2", (("Stage (Text3)", "S2"),)),
+    ("3", (("Stage (Text3)", "S3-x"), ("Phase (Text2)", "P3-x"))),
+)
+
+
+def _shaded_pair() -> tuple[bytes, bytes]:
+    """C1: 1 MATCHED and moved, 2 MATCHED and unchanged — each with a DIFFERENT Stop on the two
+    sides — 3 ADDED (in progress, a Stop), 4 REMOVED (in progress, a Stop), 5 a CURRENT milestone
+    at 50 %, 6 a COMPLETE SUMMARY and 7 a complete task, on both sides."""
+    complete = _with(_task(6, 23, last=27, percent=100), summary=True) + _task(
+        7, 16, last=18, percent=100
+    )
+    prior = _mspdi(
+        _with(_task(1, 2, last=6, percent=40), stop=_at(3, "17:00:00"))
+        + _with(_task(2, 9, last=13, percent=40), stop=_at(10, "17:00:00"))
+        + _with(_task(4, 16, last=20, percent=40), stop=_at(17, "17:00:00"))
+        + _with(_task(5, 23, last=23, percent=50), ms=True)
+        + complete
+    )
+    current = _mspdi(
+        _with(_task(1, 2, last=9, percent=60), stop=_at(5, "17:00:00"))
+        + _with(_task(2, 9, last=13, percent=70), stop=_at(12, "12:00:00"))
+        + _with(_task(3, 16, last=20, percent=20), stop=_at(18, "17:00:00"))
+        + _with(_task(5, 23, last=23, percent=50), ms=True)
+        + complete
+    )
+    return prior, current
+
+
+C1_PARTS: tuple[tuple[str, float | None], ...] = (
+    # CURRENT 3/2 08:00 to 3/9 17:00, Stop 3/5 17:00: 291600 / 637200 * 7 = 3.20 -> k 3: 3 / 7
+    ("1", 0.428571),
+    # CURRENT 3/9 08:00 to 3/13 17:00, Stop 3/12 12:00: 273600 / 378000 * 4 = 2.90 -> k 3: 3 / 4
+    # (PRIOR's Stop 3/10 17:00 would give 118800 / 378000 * 4 = 1.26 -> k 1: 0.25)
+    ("2", 0.75),
+    # 3/16 08:00 to 3/20 17:00, Stop 3/18 17:00: 205200 / 378000 * 4 = 2.17 -> k 2: 2 / 4
+    ("3", 0.5),
+    ("4", None),  # REMOVED: no current bar
+    ("5", None),  # a current milestone
+    ("6", None),  # a COMPLETE summary: never shaded (L-1)
+    ("7", 1.0),  # complete: the whole bar
+)
+
+#: C2's pairs (``_chain`` — "1 is 100 % complete, 2 half, 3 not started", 4 stores none): only
+#: task 1 is shaded, whole; 2 has no Stop, 3 is not started, 4 holds no percent.
+CHAIN_PARTS: tuple[tuple[str, float | None], ...] = (
+    ("1", 1.0),
+    ("2", None),
+    ("3", None),
+    ("4", None),
+)
+
+
+def _unflagged_target() -> bytes:
+    """The chain with its target, 4, NOT flagged — no drawn row — and named the left-out
+    sentinel."""
+    flag = "<ExtendedAttribute><FieldID>188743752</FieldID><Value>1</Value></ExtendedAttribute>"
+    four = _task(4, 6, after=3, name=LEFT_OUT).replace(flag, "")
+    return _mspdi(_chain_tasks().split("<Task><UID>4</UID>")[0] + four)
+
+
+def _long_target(n: int) -> bytes:
+    name = ("Long target " * 100)[:n]
+    return _mspdi(_chain_tasks().replace("<Name>Activity 4</Name>", f"<Name>{name}</Name>"))
+
+
+@cache
+def schedule_cases() -> tuple[ScheduleCase, ...]:
+    """The schedule population (33 slides): S1 at two data dates, S2 the floor, S3 the window's
+    first day and S4 a bar cut at both edges (each on both slides), S5 a complete bar relocated
+    inside a window, S7 the extra fields, S8 the extra fields on bars with no date runs (both
+    slides), C1 the Compare slide's shading, C2 the slack runs and
+    their legend, and T3 / C3 the committed SSI pair under a window."""
+    out = [
+        ScheduleCase("s1-data-date-3-1", "timeline", _s1(), summaries=("6", "7"), parts=S1_PARTS),
+        ScheduleCase(
+            "s1-data-date-3-10",
+            "timeline",
+            _s1(),
+            today=dt.date(2026, 3, 10),
+            summaries=("6", "7"),
+            parts=S1_PARTS,
+        ),
+        # 3/2 08:00 to 3/4 17:00, Stop 3/3 08:00: 86400 / 205200 * 2 = 0.84 -> k 1: 1 / 2
+        ScheduleCase("s2-floor", "timeline", _s2(), parts=(("1", 0.5), ("2", None))),
+    ]
+    for case, (stop_day, last, first, part) in WINDOW_DAY.items():
+        bare = _task(1, 2, last=last, percent=50, finish="08:00:00")
+        task = _mspdi(_with(bare, stop=_at(stop_day)))
+        window = (dt.date(2026, 3, first), dt.date(2026, 4, 30))
+        out.append(
+            ScheduleCase(
+                f"s3-{case}-timeline", "timeline", task, window=window, parts=(("1", part),)
+            )
+        )
+        out.append(
+            ScheduleCase(
+                f"s3-{case}-compare",
+                "compare",
+                task,
+                _mspdi(bare),
+                window=window,
+                parts=(("1", part),),
+            )
+        )
+    for case, (day, part) in STOPS.items():
+        task = _mspdi(_with(_task(1, 2, last=27, percent=30), stop=_at(day, "17:00:00")))
+        prior = _mspdi(_task(1, 2, last=27, percent=30))
+        out.append(
+            ScheduleCase(
+                f"s4-{case}-timeline", "timeline", task, window=S4_WINDOW, parts=(("1", part),)
+            )
+        )
+        out.append(
+            ScheduleCase(
+                f"s4-{case}-compare", "compare", task, prior, window=S4_WINDOW, parts=(("1", part),)
+            )
+        )
+    # a complete bar 3/2 to 3/16 under a window from 3/16: its right end lies on the window's
+    # left edge, so it is relocated to (x0, x0 + 3) — shaded to EXACTLY that drawn right end
+    relocated = _mspdi(_task(1, 2, last=16, percent=100))
+    s5_window = (dt.date(2026, 3, 16), dt.date(2026, 3, 31))
+    out.append(
+        ScheduleCase(
+            "s5-complete-relocated", "timeline", relocated, window=s5_window, parts=(("1", 1.0),)
+        )
+    )
+    s7_parts = tuple((uid, None) for uid in ("1", "2", "3", "4"))  # no percent anywhere
+    out.append(ScheduleCase("s7-extras", "timeline", _s7(), extras=(STAGE, PHASE), parts=s7_parts))
+    s8_parts = tuple((uid, None) for uid in ("1", "2", "3"))  # no percent anywhere
+    out.append(
+        ScheduleCase(
+            "s8-extras-no-date-runs-timeline",
+            "timeline",
+            _s8(),
+            extras=(STAGE, PHASE),
+            parts=s8_parts,
+            values=S8_VALUES,
+        )
+    )
+    out.append(
+        ScheduleCase(
+            "s8-extras-no-date-runs-compare",
+            "compare",
+            _s8(),
+            _s8(),
+            extras=(STAGE, PHASE),
+            parts=s8_parts,
+            values=S8_VALUES,
+        )
+    )
+    prior, current = _shaded_pair()
+    out.append(
+        ScheduleCase("c1-shaded-pair", "compare", current, prior, summaries=("6",), parts=C1_PARTS)
+    )
+    chain = _chain(3)
+    pairs: dict[str, tuple[bytes, bytes, bool, tuple[tuple[str, float | None], ...]]] = {
+        # DS 2.00 d (was 1.00 d, +1.00 d): 4 on the next Monday, every slack a day more
+        "change": (chain, _chain(3, target_day=9), True, CHAIN_PARTS),
+        # DS -2.00 d (was 0.00 d, -2.00 d), minus U+2212: 4 on Wednesday, 3 two days late
+        "negative": (chain, _chain(3, target_day=4), True, CHAIN_PARTS),
+        # DS 0.20 d: CURRENT counts a 600-minute day, so no "was" in another day length
+        "two-day-lengths": (chain, _mspdi(_chain_tasks(), TEN), True, CHAIN_PARTS),
+        "show-off": (chain, _chain(3, target_day=9), False, CHAIN_PARTS),
+        # the target SET but not flagged: the legend reads "Unique ID 4", never its name
+        "target-unflagged": (_unflagged_target(), _unflagged_target(), True, CHAIN_PARTS[:3]),
+        "target-255": (_long_target(255), _long_target(255), True, CHAIN_PARTS),
+        "target-1000": (_long_target(1000), _long_target(1000), True, CHAIN_PARTS),
+    }
+    for case, (p, c, show, parts) in pairs.items():
+        out.append(ScheduleCase(f"c2-{case}", "compare", c, p, target=4, show=show, parts=parts))
+    out.append(
+        ScheduleCase(
+            "t3-ssi-timeline-window",
+            "timeline",
+            SSI,
+            window=SSI_WINDOW,
+            today=SSI_TODAY,
+            summaries=SSI_SUMMARIES,
+        )
+    )
+    out.append(
+        ScheduleCase(
+            "c3-ssi-compare-window",
+            "compare",
+            SSI,
+            window=SSI_WINDOW,
+            today=SSI_TODAY,
+            summaries=SSI_SUMMARIES,
+        )
+    )
+    return tuple(out)
+
+
+def build_schedule(case: ScheduleCase) -> tuple[Any, Expect]:
+    """``(layout, expectation)`` for one schedule case through the OLD seam. Under a window the
+    product's own filter runs first (``window_items`` / ``window_compare``: ``build_layout``
+    refuses an item wholly outside the window), and ``Expect.items`` holds the KEPT items or
+    rows only — an omitted one is named by its caller, never in ``left_off``."""
+    w = case.window
+    if case.kind == "timeline":
+        doc = _ssi()[1] if case.current == SSI else _doc(case.current, case.extras)
+        kept = op.window_items(doc.items, w)[0] if w is not None else list(doc.items)
+        lay: Any = op.build_layout(
+            kept, case.today, case.ident, window=w, extra_fields=doc.extra_fields
+        )
+        items = tuple((it.lane, it.name) for it in kept)
+    else:
+        if case.current == SSI:
+            prior, current = _ssi()[:2]
+        else:
+            prior, current = _pair(
+                case.prior, case.current, case.target, show=case.show, current_extras=case.extras
+            )
+        compared = oc.compare_onepager_docs(prior, current)
+        if w is not None:
+            compared = oc.window_compare(compared, w)[0]
+        lay = oc.build_compare_layout(compared, case.today, case.ident, window=w)
+        items = tuple((r.lane, r.name) for r in compared.rows)
+    lanes = tuple(dict.fromkeys(lane for lane, _name in items))
+    # R-6: each drawn item's extras run, from the case's own ``values`` by its Unique ID (the
+    # schedule's identity) — none on a risk or on a Compare row with no current side
+    values = dict(case.values)
+    extras = tuple(
+        (i, (values[str(p.uid)],))
+        for i, p in enumerate(lay.items)
+        if str(p.uid) in values
+        and getattr(p, "kind", "item") != "risk"
+        and getattr(p, "current_finish", "") is not None
+    )
+    return lay, Expect(lanes, items, case.ident, summaries=case.summaries, extras=extras)

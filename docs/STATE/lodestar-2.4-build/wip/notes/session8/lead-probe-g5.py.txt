@@ -1,0 +1,167 @@
+"""The lead's black-box probe of wave 2 group 5 (the fixer F): the BUILT ARCHIVE as its own process, real .mpp, raw HTTP.
+
+Run: python probe_g5.py <python> <LODESTAR.pyz> <prior.mpp> <current.mpp> <port>
+"""
+from __future__ import annotations
+
+import html, json, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
+
+PY, PYZ, PRIOR, CURRENT, PORT = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+BASE = f"http://127.0.0.1:{PORT}"
+BOUNDARY = "----leadprobeg1"
+bad: list[str] = []
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def call(method, path, body=None, ctype="", headers=None, timeout=300):
+    req = urllib.request.Request(BASE + path, data=body, method=method)
+    if ctype:
+        req.add_header("Content-Type", ctype)
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    try:
+        with OPENER.open(req, timeout=timeout) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+def form(path, **fields):
+    return call("POST", path, urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded")
+
+
+def api(verb, raw=None, **fields):
+    body = raw if raw is not None else json.dumps(fields).encode()
+    s, h, b = call("POST", f"/api/{verb}", body, "application/json")
+    try:
+        return s, json.loads(b.decode() or "{}")
+    except ValueError:
+        return s, {"raw": b.decode("utf-8", "replace")[:200]}
+
+
+def upload(path, file, **fields):
+    parts = [f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items()]
+    parts.append(f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="{Path(file).name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode() + Path(file).read_bytes() + b"\r\n")
+    parts.append(f"--{BOUNDARY}--\r\n".encode())
+    return call("POST", path, b"".join(parts), f"multipart/form-data; boundary={BOUNDARY}")
+
+
+def page(path):
+    return call("GET", path)[2].decode("utf-8")
+
+
+def text(markup):
+    return html.unescape(re.sub(r"<[^>]+>", " ", markup))
+
+
+def card(t, cid):
+    start = t.find(f"id={cid}")
+    return "" if start < 0 else t[start : t.find("</section>", start)]
+
+
+def options(block, name):
+    m = re.search(rf"<select[^>]*\bname=\"?{name}\"?[^>]*>(.*?)</select>", block, re.S)
+    if not m:
+        return []
+    return [(html.unescape(v), html.unescape(re.sub(r"<[^>]+>", "", lab)).strip()) for v, lab in re.findall(r'<option[^>]*\bvalue="([^"]*)"[^>]*>(.*?)</option>', m.group(1), re.S) if v]
+
+
+def counts(block):
+    m = re.search(r"class=ls-sched-counts>(.*?)</span>", block, re.S)
+    return html.unescape(m.group(1)) if m else "(no counts line)"
+
+
+def expect(what, ok, detail=""):
+    print(("ok   " if ok else "BAD  ") + what + (f" | {detail}" if detail else ""))
+    if not ok:
+        bad.append(what)
+
+
+import io, zipfile
+proc = subprocess.Popen([PY, PYZ, "--no-browser", "--no-shortcut", "--port", str(PORT)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+try:
+    for _ in range(100):
+        try:
+            if call("GET", "/onepager", timeout=2)[0] == 200:
+                break
+        except Exception:
+            time.sleep(0.2)
+    # F3: the dead "Choose ..." buttons are marked script-only on both empty pages
+    for path, n in (("/onepager", 1), ("/onepager-compare", 2)):
+        t = page(path)
+        picks = re.findall(r"<button[^>]*data-ls-pick=[^>]*>", t)
+        expect(f"{path}: every 'Choose' button is marked script-only", len(picks) == n and all("data-ls-jsonly" in b for b in picks), f"{len(picks)} button(s)")
+        expect(f"{path}: a plain upload form stands in the page", bool(re.search(r"<form[^>]*enctype=\"?multipart/form-data\"?[^>]*>", t)) and 'type=file' in t.replace('"', ""))
+    css = page("/static/lodestar_studio.css")
+    expect("the stylesheet hides script-only controls with scripting off", ".no-js .ls-js-only,.no-js [data-ls-jsonly]{display:none!important}" in css)
+    expect("the stylesheet hides no-script lines with scripting on", ".js [data-ls-nojs]{display:none!important}" in css)
+    expect("the stylesheet reads no undefined --text", "var(--text)" not in css and ".ls-noscript-slide{" in css)
+    # F5: one schedule beside an empty slot — the page's line says "a schedule", never ".mpp"
+    upload("/onepager-compare/upload", CURRENT, slot="current")
+    t = text(page("/onepager-compare"))
+    expect("one schedule beside an empty slot: the line says 'a schedule in both slots'", "Driving slack needs a schedule in both slots — the PRIOR slot is empty." in t and "needs a .mpp" not in t)
+    upload("/onepager-compare/upload", PRIOR, slot="prior")
+    t = page("/onepager-compare")
+    cur = card(t, "lsFieldsCurrent")
+    lanes, flags = options(cur, "lane"), options(cur, "include")
+    best = (0, None, "")
+    for fkey, flab in flags:
+        form("/onepager-compare/mapping", slot="current", lane=lanes[0][0], include=fkey)
+        cc = counts(card(page("/onepager-compare"), "lsFieldsCurrent"))
+        got = re.search(r"([\d,]+) selected", cc)
+        n = int(got.group(1).replace(",", "")) if got else 0
+        if n > best[0]:
+            best = (n, fkey, cc)
+    form("/onepager-compare/mapping", slot="current", lane=lanes[0][0], include=best[1])
+    t = page("/onepager-compare")
+    take = re.search(r'<form[^>]*id=lsTakeFormPrior[^>]*>(.*?)</form>', t, re.S)
+    if take:
+        form("/onepager-compare/mapping", **dict(re.findall(r'<input type=hidden name=(\w+) value="?([^">]*)"?>', take.group(1))))
+    t = page("/onepager-compare")
+    expect("the pair is mapped", "selected" in counts(card(t, "lsFieldsCurrent")) and "selected" in counts(card(t, "lsFieldsPrior")), counts(card(t, "lsFieldsCurrent")) + " || " + counts(card(t, "lsFieldsPrior")))
+    # F4: the slide page carries ONE no-script line, marked data-ls-nojs, with the sentence
+    line = re.findall(r"<p class=ls-noscript-slide id=lsNoScriptSlide data-ls-nojs>(.*?)</p>", t, re.S)
+    expect("the slide page carries one no-script line", len(line) == 1, html.unescape(line[0]) if line else "none")
+    s, h, b = call("GET", "/export/pptx/onepager-compare")
+    expect("a download is whole by a plain GET (no script)", s == 200 and b[:2] == b"PK" and len(b) > 20000, f"{s} {len(b)} B")
+    # the slide's subtitle of a schedule pair, and no "1 swimlanes" / "1 rows" anywhere on the page
+    z = zipfile.ZipFile(io.BytesIO(b))
+    slide = b"\n".join(z.read(n) for n in z.namelist() if n.startswith("ppt/slides/slide")).decode("utf-8", "replace")
+    said = [html.unescape(x) for x in re.findall(r"<a:t>([^<]*(?:swimlane|items? ·|Prepared)[^<]*)</a:t>", slide)]
+    print("     the slide says:", said[:3])
+    pt = text(t)
+    expect("no '1 swimlanes' / '1 rows' / '1 items' in a schedule pair's page or slide", not re.search(r"\b1 (swimlanes|rows|items|milestones|activities)\b", pt + " ".join(said)), str(re.findall(r"\b1 (?:swimlanes|rows|items|milestones|activities)\b", pt + " ".join(said))[:4]))
+    # a slack NUMBER on the real pair: try every pickable task as the target until one shows values
+    pick = re.search(r'<select[^>]*id="?lsTargetPick"?[^>]*>(.*?)</select>', t, re.S)
+    opts = [v for v, _l in re.findall(r'<option[^>]*value="([^"]*)"[^>]*>(.*?)</option>', pick.group(1), re.S)] if pick else []
+    found = None
+    for uid in opts:
+        s, got = api("target", page="compare", target=uid)
+        vals = re.findall(r"[-−+]?\d+\.\d\d d\b", text(page("/onepager-compare")))
+        print(f"     target {uid}: {s} {str(got.get('label'))[:60]!r} -> {len(vals)} value(s) {vals[:4]} | toast {str(got.get('toast'))[:110]!r}")
+        if vals:
+            found = (uid, vals)
+            break
+    expect("a driving-slack NUMBER shows on the real pair for some pickable target", found is not None, f"{len(opts)} option(s) tried" if found is None else f"target {found[0]}: {len(found[1])} values, e.g. {found[1][:5]}")
+    if found:
+        api("slack", page="compare", show="on")
+        s, h, b = call("GET", "/export/xlsx/onepager-compare")
+        z = zipfile.ZipFile(io.BytesIO(b))
+        blob = b"\n".join(z.read(n) for n in z.namelist()).decode("utf-8", "replace")
+        nums = re.findall(r"<v>(-?\d+\.\d+|-?\d+)</v>", blob)
+        expect("the Excel export of Compare is whole with a target set", s == 200 and "Driving slack" in blob, f"{len(b)} B")
+finally:
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except Exception:
+        proc.kill()
+print("RESULT:", "ALL OK" if not bad else f"{len(bad)} BAD: {bad}")

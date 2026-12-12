@@ -1,0 +1,293 @@
+{
+ "area": "E-01",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "E-01-v1",
+ "entries": [
+  {
+   "id": "LAW1-138",
+   "verdict": "HOLDS",
+   "oracle": "pdftotext -layout per sheet + pdftoppm raster; the two marking sentences and the notice TYPED BY HAND in the probe",
+   "evidence": "probe1.py (scratch/E-01; 48 prints, log probe1.log): Chromium as served — /help 21 Letter / 21 A4, /onepager empty window 6 / 5, /analysis/House Build (example) 11 / 9, / 2, /launch 1: on EVERY sheet the first and the last text line is the marking, margin-band ink gray 0 (black). probe2.py (crawl, 43 pages, log probe2.log): 43 nav-reachable pages, 242 Letter sheets, 0 faults. probe3.py (edges, log probe3.log) (e): four themes x backgrounds off/on, 21 sheets each, marking contrast 21.0:1, content ink on every sheet (jarvis not blank). Mutants m1, m16 KILLED."
+  },
+  {
+   "id": "LAW1-208",
+   "verdict": "HOLDS",
+   "oracle": "hand-typed sentence vs the paper; mutation both ways",
+   "evidence": "Printed margin text == the hand-typed sentence == the in-flow bar on every sheet (probe1/2). tests/web/test_cui_marking_every_sheet_browser.py::test_each_named_page_draws_the_session_marking_word_for_word is the pin: m2 (base.css @bottom-center wording drift) -> red [CLASSIFIED] (15 failed); m11 (htmlkit.CUI_MARKING drift) -> red [CLASSIFIED] (16 failed)."
+  },
+  {
+   "id": "LAW1-244",
+   "verdict": "MOOT",
+   "oracle": "-",
+   "evidence": "A process line of session 12 (re-run CUI-v2 on 3d3536c7; read CI). #756 is merged (git log: 54c5c96 on top of it) and R-76 (LEAD-RULINGS-A181) makes this stage E check 'ONE Fable verifier ... per check area ... refute with an independent oracle': the independent LAW 1 re-verify was done HERE at c664873d (LAW1-138, LAW1-S02). CI was not read by me."
+  },
+  {
+   "id": "LAW1-280",
+   "verdict": "HOLDS",
+   "oracle": "pdftotext -layout per sheet + pdftoppm raster; the two marking sentences and the notice TYPED BY HAND in the probe",
+   "evidence": "probe3.py (edges, log probe3.log) (a): java_script_enabled=False in real Chromium, /help, /onepager (K=2 list loaded), / -> each ONE sheet, text exactly [M M NOTICE M M] (2 margin boxes + 2 bars + the notice); no task name, nothing of the schedule."
+  },
+  {
+   "id": "LAW1-287",
+   "verdict": "UNVERIFIED",
+   "oracle": "node on printguard.js (19 brand lists) + the served script in the browser",
+   "evidence": "The CODE half HOLDS: node guardjs.js at head — Chromium 131 / 158 lift; 130, 99, 90, no version, no Chromium brand, no userAgentData, a throwing getter keep the guard; probe3 (f) in the browser: 130 -> not lifted, 1 sheet; 131 -> lifted, 21 sheets; m4 (threshold 130) KILLED by ...[chromium-130]. UNVERIFIED: that margin boxes arrived in Chromium 131 — no Chromium 130 / 131 binary here (only 158) and developer.chrome.com is outside this session's network. Settles it: /help printed by a Chromium 130 and a 131 binary, or the vendor's release note."
+  },
+  {
+   "id": "LAW1-288",
+   "verdict": "HOLDS",
+   "oracle": "reading _Paper (tests/web/test_cui_marking_every_sheet_browser.py :404-407: fills recorded with rgb only) + two mutants + my raster",
+   "evidence": "The limit is real and is still shown by no mutant: m7 (margin boxes color:#fff on background:rgba(0,0,0,.06)) and m7b (the same + print-color-adjust:exact) were both KILLED another way (economy mode prints the ink grey 0.67, 2.3:1; 16 failed each). At the head the limit hides nothing: my raster (poppler composites every alpha) reads gray 0 in every margin band of every sheet (probe1, probe3 (k))."
+  },
+  {
+   "id": "LAW1-296",
+   "verdict": "HOLDS",
+   "oracle": "pdftotext -bbox-layout on the guard sheet",
+   "evidence": "A-help-nc-Letter.pdf (612 x 792 pt): margin box 11.8, top bar 40.7-54.8, notice 93.8-131.5, bottom BAR 171.2-185.3 (directly under the notice, not at the foot), Chromium's bottom margin box 764.8. The same on A4 and on /launch. Order top / notice / bottom holds; no content."
+  },
+  {
+   "id": "LAW1-308",
+   "verdict": "HOLDS",
+   "oracle": "git log; sha256 of the files inside each installer's embedded wheel vs src; the deck's prints",
+   "evidence": "git log: 54c5c96 (#757) -> 8bdeb67 (merge into #738) -> 811be59 (tests). All NINE installers (3 .ps1 by base64 scan; 3 .sh + 3 .command through the installer's own awk | base64 -d route) embed schedule_forensics-1.0.318 whose base.css, printguard.js, chrome.py, launch.py are byte-identical to src at the head. The deck under the guard re-printed here: LAW1-S05. (LODESTAR's studio carries no guard: LAW1-319.)"
+  },
+  {
+   "id": "LAW1-310",
+   "verdict": "HOLDS",
+   "oracle": "my raster (pdftoppm, alpha composited) beside the suite's judge, on the same PDF",
+   "evidence": "probe3.py (edges, log probe3.log) (k): base.css served with the marking at rgba(0,0,0,.06): the text is still extractable on all 21 sheets, the darkest margin-band pixel is 240/255 (head: 0); the suite's _faults returns 42 faults 'ink (0.00, 0.00, 0.00) at alpha 0.06 ... prints as (0.94, 0.94, 0.94), 1.1:1'. test_mutation_the_marking_alpha_goes_red_by_name[Letter|A4] pass at head (30 passed)."
+  },
+  {
+   "id": "LAW1-316",
+   "verdict": "HOLDS",
+   "oracle": "pdftotext -layout per sheet + pdftoppm raster; the two marking sentences and the notice TYPED BY HAND in the probe; node for the fail-closed decision",
+   "evidence": "Under the not-Chromium simulation (userAgentData deleted) every print of probe1 (24), probe2 (43 pages) and probe3 is ONE sheet, text exactly [M M NOTICE M M], in CUI, UNCLASSIFIED and Spanish sessions, Letter and A4, four themes. Fail closed on all 19 brand lists (node) and with scripting off. pyproject version 1.0.318, ADR-0566 present. A real Firefox / Safari print: UNVERIFIED by construction (see unverified)."
+  },
+  {
+   "id": "LAW1-319",
+   "verdict": "HOLDS",
+   "oracle": "grep census + import graph",
+   "evidence": "web/lodestar_shell.py and web/lodestar_launch.py hold no 'printguard' / 'sf-print' and LODESTAR's CSS holds no @page margin box (lodestar_studio.css:502 '@page{size:landscape;margin:.4in}' only); they are imported only by lodestar/ and web/lodestar_studio.py. So LODESTAR's sheets are marked by in-flow strips, not margin boxes. Whether a LODESTAR print from Firefox / Safari marks every sheet stays UNVERIFIED (operator question Q11; not a defect of this area)."
+  },
+  {
+   "id": "LAW1-320",
+   "verdict": "HOLDS",
+   "oracle": "each disclosed limit reproduced through the served page; grep census of src/",
+   "evidence": "probe3.py (edges, log probe3.log) (d): without @layer a two-id force-show prints /help as 21 sheets and a two-id hide-all prints [M M] (bars and notice gone); visibility:hidden / opacity:0 on .cui-banner print [M N M] (no bars). As served (with @layer) the two-id shapes print ONE clean sheet. Census: '@layer' only at base.css:293/303; no rule naming .cui-banner sets visibility / opacity / display (base.css 388-392, 572, 600; hud.css 15, 16, 188; launch.css 57); no '!important' set from JS or an inline style in POLARIS templates."
+  },
+  {
+   "id": "LAW1-321",
+   "verdict": "HOLDS",
+   "oracle": "pdftotext -layout per sheet + pdftoppm raster; the two marking sentences and the notice TYPED BY HAND in the probe",
+   "evidence": "probe1.py (scratch/E-01; 48 prints, log probe1.log): the deck under the simulation at K=1 (timeline-008), K=2 (timeline-005), K=3 (compare-068), Letter and A4 -> ONE sheet [M M NOTICE M M]. probe3.py (edges, log probe3.log) (b/c): at the print body.op-paged is true with K sheets built; with BOTH force copies removed from the served base.css the sheet is [M N M] (both bars hidden by the deck's rule) — the defect R-70 found. Specificity by hand: deck rule 0,2,1; force rule 1,2,2."
+  },
+  {
+   "id": "LAW1-322",
+   "verdict": "HOLDS",
+   "oracle": "pdftotext -layout per sheet + pdftoppm raster; the two marking sentences and the notice TYPED BY HAND in the probe; mutation",
+   "evidence": "probe3.py (edges, log probe3.log) (d): two-id force-show and six-class force-show (no @layer) -> ONE sheet. m10 (the id-boosted unlayered hide copy removed) -> test_without_the_layer_the_unlayered_hide_copy_still_holds[classes-out-rank-the-hide] red by name. _bars_hidden_too exists (test_print_guard_non_chromium_browser.py:958) and its test passes at head (113 passed). The out-of-class list is true as disclosed (LAW1-320)."
+  },
+  {
+   "id": "LAW1-323",
+   "verdict": "HOLDS",
+   "oracle": "the named test at head; mutation; my own no-layer route",
+   "evidence": "tests/web/test_onepager_deck_browser.py::test_without_the_layer_the_unlayered_force_alone_holds_on_the_deck passes at head (t_head_deck.log: 7 passed = 3 guarded + twin + no-layer + 2 census). m8 (unlayered force rule removed from base.css) -> that test red by name. probe3 (c), my own regex: deck K=2 without @layer -> [M M N M M]. The census comment names sf-print-marks (test_onepager_deck_browser.py :165)."
+  },
+  {
+   "id": "LAW1-S02",
+   "verdict": "HOLDS",
+   "oracle": "pdftotext -layout per sheet + pdftoppm raster; the two marking sentences and the notice TYPED BY HAND in the probe",
+   "evidence": "probe1.py (scratch/E-01; 48 prints, log probe1.log): /onepager under the empty window 1990-01-01..02: 6 Letter / 5 A4 sheets, marking counts [3,2,2,2,2,3] / [3,2,2,2,3]; Compare (compare-068) under the empty window: 17 Letter [3, 2 x 15, 3] / 16 A4; /help 21 [3, 2 x 19, 3]: every sheet's first and last line the marking. The old defect reproduced on demand (probe3 (i), named page never chosen): [1, 0 x 19, 1]. Under the simulation each is ONE sheet."
+  },
+  {
+   "id": "LAW1-S05",
+   "verdict": "HOLDS",
+   "oracle": "pdftotext -layout per sheet + pdftoppm raster; the two marking sentences and the notice TYPED BY HAND in the probe",
+   "evidence": "K = 1, 2, 3 x Letter, A4 under the simulation: ONE sheet [M M NOTICE M M] (probe1: C-deck-k1, A-deck-k2, B-compare-k3; hostile list K=3 and K=1 too, no mark and no sentinel on the sheet); at the print [op-paged true, K built] (probe3 (b): K=2 [[true,2]], K=3 [[true,3],[true,3]]); twin [M N M]; no-layer [M M N M M]. With the guard off Chromium prints K sheets, each with both strips at 10.4:1 (CUI) / 8.3:1 (UNCLASSIFIED) (ink.py)."
+  },
+  {
+   "id": "NUM-516",
+   "verdict": "HOLDS",
+   "oracle": "pytest at head; arithmetic on HANDOFF's own split",
+   "evidence": "Re-stated for the head: the module collects 113 and 113 passed in 113.86s (t_guard.log). 40 was the first build: HANDOFF.md:34 '113 tests: 40 + R-70's 26 + R-71's 36 + R-72's 11' = 40+26+36+11 = 113. 'Red on 59ca3053: 36 failed / 4 passed' is the 40-test module on an old tree: not re-derivable with the head's module (see unverified)."
+  },
+  {
+   "id": "NUM-525",
+   "verdict": "UNVERIFIED",
+   "oracle": "my own sheet count (pdftotext form feeds)",
+   "evidence": "The default-font half HOLDS here: /help prints 21 Letter sheets -> 21 x 2 = 42 margin bands; probe3 (i): block's effect removed -> every one of the 42 bands unmarked ([1, 0 x 19, 1] are the in-flow bars); @page cui:first -> sheets 2-21 lose the margin marking. No test pins a count (PAGES = at least 10 / 3). UNVERIFIED: CI's 22 sheets / 44 bands / 2-22 — CI's font set is not on this machine and I install nothing. Settles it: the module's sheet count read from a CI log."
+  },
+  {
+   "id": "NUM-533",
+   "verdict": "HOLDS",
+   "oracle": "pytest at head; the red copy re-made as a mutant",
+   "evidence": "Head: 30 collected, 30 passed in 71.49s (t_cui.log). ADR-0565 :77/:97 say 30; SESSION-LOG.md:21327 '30 tests at the final tree; 25 when first built'; HANDOFF-ARCHIVE.md:30 '30 tests'. Red copy: m16 (the R-56 block removed from base.css in the copy) -> 29 failed, 1 passed, 1 error — ADR-0565 :100's figure exactly."
+  },
+  {
+   "id": "NUM-535",
+   "verdict": "HOLDS",
+   "oracle": "the page's own DOM counted with and without the guard's two elements",
+   "evidence": "probe3.py (edges, log probe3.log) (g): K=1 timeline 629 with / 627 without; compare 979 / 977; the two elements are SCRIPT (in HEAD, no id) and DIV.sf-print-guard (in BODY, no id); the id list is identical; sha256 prefixes 67b71b47dd59300b / a2694cc0e0c66e61 equal the pins. test_one_slide_has_no_pager_and_the_old_dom[timeline|compare] pass at head."
+  },
+  {
+   "id": "NUM-536",
+   "verdict": "HOLDS",
+   "oracle": "hand arithmetic from base.css :285",
+   "evidence": "html (0,0,1) + :not(.sf-print-marks) (0,1,0) + body (0,0,1) + * (0,0,0) + :not(.cui-banner) (0,1,0) + :not(.sf-print-guard) (0,1,0) = 0,3,2. Its id copy 1,3,2; force rule 1,2,2 (id-less 0,2,2). Docs corrected: ADR-0566 :145 and :164 ('0,2,2 ... FELL'), HANDOFF.md :62, base.css :299, SESSION-LOG.md :21463; the remaining '0,2,2' are the id-less FORCE rule, which is 0,2,2."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-01-F1",
+   "class": "TEETH",
+   "law": "1",
+   "title": "No test holds printguard.js's NUMERIC version compare: a string compare lifts the guard for Chromium 90-99 and passes 143 of 143",
+   "repro": "scratch/E-01/mutrun.sh m12_string_version_compare tests/web/test_print_guard_non_chromium_browser.py tests/web/test_cui_marking_every_sheet_browser.py ; node scratch/E-01/guardjs.js scratch/E-01/pg_m12.js",
+   "printed": "143 passed in 192.24s | node, mutant: 'LIFTED | Chromium 99', 'LIFTED | Chromium 90', 'LIFTED | Chromium version missing', 'guard stays | Chromium 1000' (head: guard stays x3, LIFTED)",
+   "files": [
+    "src/schedule_forensics/web/static/printguard.js",
+    "tests/web/test_print_guard_non_chromium_browser.py"
+   ],
+   "not_established": "The head's product is RIGHT (node: 99 / 90 / no version keep the guard). Not established: that any real user runs Chromium 90-99. The brand test's only below-floor row is '130', which a string compare also refuses."
+  },
+  {
+   "id": "E-01-F2",
+   "class": "TEETH",
+   "law": "1",
+   "title": "No test holds 'an exception keeps the guard': a catch block that LIFTS it (fail open) passes 143 of 143",
+   "repro": "scratch/E-01/mutrun.sh m5_exception_lifts tests/web/test_print_guard_non_chromium_browser.py tests/web/test_cui_marking_every_sheet_browser.py ; node scratch/E-01/guardjs.js scratch/E-01/pg_m5.js",
+   "printed": "143 passed in 200.20s | node, mutant: 'LIFTED | userAgentData getter throws' (head: 'guard stays')",
+   "files": [
+    "src/schedule_forensics/web/static/printguard.js",
+    "tests/web/test_print_guard_non_chromium_browser.py"
+   ],
+   "not_established": "The head's product is RIGHT. Not established: a real browser whose userAgentData throws. The deck's 5 guard tests were not run on this mutant (by reading they simulate no exception)."
+  },
+  {
+   "id": "E-01-N1",
+   "class": "NOTE",
+   "law": "1",
+   "title": "The real print dialog's Margins None / Minimum in Chromium stays UNVERIFIED (ADR-0565 :132-133) — the probe is written but needs the full Chromium",
+   "repro": "xvfb-run -a python scratch/E-01/probe4.py scratch/E-01/p4  (through chrome_kwargs(): the headless shell)",
+   "printed": "{\"margins\": \"Default\", \"lifted\": true, \"brands\": [\"Chromium 158\", \"Not.A/Brand 24\", \"HeadlessChrome 158\"], \"result\": \"NO PDF written\"}",
+   "files": [
+    "src/schedule_forensics/web/static/base.css",
+    "docs/adr/0565-every-printed-sheet-carries-the-cui-marking.md"
+   ],
+   "not_established": "Whether Edge / Chrome with Margins: None (or Minimum / Custom) still paints the margin-box marking on sheets 2..n-1. From memory, not measured: Chromium's preview ignores CSS @page margins for every margins choice but Default."
+  },
+  {
+   "id": "E-01-N2",
+   "class": "NOTE",
+   "law": "1",
+   "title": "The disclosed TEETH noise (b) reproduced: on m10 eight helper faults surface as playwright Timeouts (the run took 165 s for 61 tests)",
+   "repro": "scratch/E-01/mutrun.sh m10_unlayered_hide_copy_removed tests/web/test_print_guard_non_chromium_browser.py -k hide",
+   "printed": "9 failed, 51 passed, 53 deselected, 1 error in 165.65s; grep -c Timeout = 8",
+   "files": [
+    "tests/web/test_print_guard_non_chromium_browser.py"
+   ],
+   "not_established": "Nothing new: A180's backlog item (b)."
+  }
+ ],
+ "mutants": [
+  {
+   "what": "m1 named pages swapped: a CUI session's margin boxes say UNCLASSIFIED",
+   "file": "web/static/base.css",
+   "killed_by": "test_cui_marking_every_sheet_browser.py::test_every_sheet_carries_the_marking[/help-Letter] (+17; 18 failed, 12 passed)"
+  },
+  {
+   "what": "m2 @page cui @bottom-center wording drift",
+   "file": "web/static/base.css",
+   "killed_by": "test_each_named_page_draws_the_session_marking_word_for_word[CLASSIFIED] (+14)"
+  },
+  {
+   "what": "m3 any brand entry at 131+ lifts the guard",
+   "file": "web/static/printguard.js",
+   "killed_by": "test_only_a_chromium_brand_at_131_or_later_lifts_the_guard[no-chromium-brand]"
+  },
+  {
+   "what": "m4 version floor 130",
+   "file": "web/static/printguard.js",
+   "killed_by": "test_only_a_chromium_brand_at_131_or_later_lifts_the_guard[chromium-130]"
+  },
+  {
+   "what": "m5 the catch block lifts the guard (fail open on an exception)",
+   "file": "web/static/printguard.js",
+   "killed_by": "SURVIVED (143 passed: both modules whole)"
+  },
+  {
+   "what": "m6 the boot screen without the notice",
+   "file": "web/launch.py",
+   "killed_by": "test_every_polaris_page_carries_the_guard[/launch]"
+  },
+  {
+   "what": "m7 margin boxes: white ink on a rgba(0,0,0,.06) ground",
+   "file": "web/static/base.css",
+   "killed_by": "test_every_sheet_carries_the_marking[/help-Letter] (+15; 'ink (0.67, 0.67, 0.67) ... 2.3:1')"
+  },
+  {
+   "what": "m7b the same with print-color-adjust:exact",
+   "file": "web/static/base.css",
+   "killed_by": "test_every_sheet_carries_the_marking[/help-Letter] (+15, the same way)"
+  },
+  {
+   "what": "m8 R-70's unlayered force rule removed",
+   "file": "web/static/base.css",
+   "killed_by": "test_onepager_deck_browser.py::test_without_the_layer_the_unlayered_force_alone_holds_on_the_deck (+ the twin, whose helper asserts the rule's place)"
+  },
+  {
+   "what": "m9 _cui_marking inverted (a CUI session marked Unclassified)",
+   "file": "web/chrome.py",
+   "killed_by": "test_every_sheet_carries_the_marking[/help-Letter] (+5; 6 failed, 24 passed)"
+  },
+  {
+   "what": "m10 R-71's id-boosted unlayered hide copy removed",
+   "file": "web/static/base.css",
+   "killed_by": "test_without_the_layer_the_unlayered_hide_copy_still_holds[classes-out-rank-the-hide] (+8 helper asserts)"
+  },
+  {
+   "what": "m11 htmlkit.CUI_MARKING wording drift",
+   "file": "web/htmlkit.py",
+   "killed_by": "test_each_named_page_draws_the_session_marking_word_for_word[CLASSIFIED] (+15)"
+  },
+  {
+   "what": "m12 version compared as strings",
+   "file": "web/static/printguard.js",
+   "killed_by": "SURVIVED (143 passed: both modules whole)"
+  },
+  {
+   "what": "m13 the hide rule exempts <details> in all three copies",
+   "file": "web/static/base.css",
+   "killed_by": "test_a_browser_not_shown_to_be_chromium_prints_one_sheet[/help-Letter] (+5)"
+  },
+  {
+   "what": "m14 no brands array lifts the guard",
+   "file": "web/static/printguard.js",
+   "killed_by": "test_a_browser_not_shown_to_be_chromium_prints_one_sheet[/help-Letter] (+3)"
+  },
+  {
+   "what": "m16 ADR-0565's whole print block removed",
+   "file": "web/static/base.css",
+   "killed_by": "29 failed, 1 passed, 1 error (ADR-0565 :100's red figure exactly)"
+  }
+ ],
+ "unverified": [
+  "A real Firefox / Safari print: only Chromium 158 (headless shell) is on this machine; every not-Chromium result above is the userAgentData-deleted SIMULATION in Chromium, which still paints its margin boxes. Settles it: /help and the K=2 deck printed from Firefox and Safari.",
+  "The real Chromium print dialog with Margins None / Minimum / Custom (ADR-0565 :132-133's own UNVERIFIED): chrome_kwargs() resolves to the headless shell, which has no print preview; the brief forbids any other launch. Settles it: scratch/E-01/probe4.py with the full Chromium (/opt/pw-browsers/chromium-1243/chrome-linux64/chrome) under xvfb-run.",
+  "That @page margin boxes arrived in Chromium 131 (LAW1-287): no 130 / 131 binary; developer.chrome.com is outside this session's network.",
+  "CI's font-set figures (22 sheets, 44 bands, sheets 2-22; NUM-525) and CI's state for the head: not read, nothing installed.",
+  "'Red on 59ca3053: 36 failed, 4 passed' (NUM-516, ADR-0566 :66): the 40-test module of that day; the head's module is 113 tests.",
+  "Real Edge / Chrome brand lists: observed here only the headless shell's [Chromium 158, Not.A/Brand 24, HeadlessChrome 158].",
+  "The LODESTAR pages' prints (no guard, Q11) were not printed here: another area's seam."
+ ],
+ "counts": {
+  "entries": 22,
+  "holds": 19,
+  "fails": 0,
+  "moot": 1,
+  "unverified": 2,
+  "mutants_run": 16,
+  "mutants_survived": 2
+ },
+ "lead_ruling_needed": "No PRODUCT finding. One question for the lead: may the full Chromium be launched headed (outside chrome_kwargs()) to run scratch/E-01/probe4.py and settle ADR-0565 :132's UNVERIFIED — whether Edge / Chrome with the print dialog's Margins: None / Minimum still marks sheets 2..n-1?"
+}

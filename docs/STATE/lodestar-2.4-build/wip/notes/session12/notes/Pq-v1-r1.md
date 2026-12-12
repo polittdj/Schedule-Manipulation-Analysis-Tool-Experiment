@@ -1,0 +1,23 @@
+# Pq-v1-r1 notes  started Mon Dec  7 15:08:15 UTC 2026
+- worktree HEAD d20f393d OK; 5 modified + 1 new test file
+- 15:08Z read common, rulings A178, brief, ATK/critic, builder/v1/fix notes. next: diff
+- 15:09Z imports printed (wt, scratch h). copy = cp -r wt -> scratch/Pq-v1-r1/copy; h = git archive d20f393d
+- 15:10Z census.py written; running full on wt
+- 15:14Z census wt: K {1:531,2:97,3:20} faults {} DATA rows ok 117 (252 s). now census on H (teeth)
+- 15:18Z census H: faults label<5 122, union 37, left_off 37, notice 37, headline 18, pptx-K 13 (teeth). now dump H/wt
+- 15:25Z dump H vs wt: 648 cases, 122 differ = 117 K>=2 + the 5 AT_THE_FLOOR exactly; 526 K=1 equal H (links_form sentence + launch meta cut)
+- 15:26Z law1.py wt: both programs K3, marked rows on page 3, tags/attrs == benign twin (b 23/23, 48/48), names whole in pages blob, sentinel no form, 'S1' absent; link notes escaped
+- 15:27Z mutants X1 (links_form words -> H's), X2 (compare assumptions page-1 notes), X3 (timeline listing drawn from page 1), X4 (timeline assumptions page-1 notes) in copies of b (= H archive + build.diff)
+- 15:30Z X1-X4 each '14 passed' on deck_page (survive). vis.py: later pages add NO note on any K>=2 case (X2/X4 equivalent on population -> not defects); a link drawn only on a later page: timeline 6 cases (timeline-014, -050, -071, -078, -122, ...), compare 3 -> X3 visible
+- 15:31Z X3 SURVIVES links_page 41, resume_review 46, surface_uid 29, links_resume 29, onepager_page 10, deck_page 14; t014.py: build 'Logic links not drawn — 3 of 4' marked 3 | X3 '4 of 4' marked 4 => DEFECT (timeline later-page link)
+- 15:32Z X1 SURVIVES resume_review 46, links_resume 29, links_page 41, compare_page 18, deck_page 14 => DEFECT (links_form words unpinned; R-31)
+- 15:33Z H code + Pq tests (hT): deck_page '12 failed, 2 passed' (2 = K=1 control), surface_uid 3 failed (the 3 re-pins by name), change_log 2 failed (both re-pins)
+- 15:34Z H code: page_space_browser -k keeps_the_slide/lower_ink '2 failed, 8 passed' ([compare-dense] 4.2>=5.0, [timeline-dense] 4.09). union_teeth.py: browser _union false on last-page-dropped / item-twice / continued-emptied (teeth); page_one expect 43/58 == page1. now whole browser file on wt
+- 15:39Z wt page_space_browser whole: 42 passed in 317 s
+- 15:42Z wt: twelve POLARIS² 313 passed (91,12,18,7,14,41,18,10,46,29,11,16) + deck_page 14; gantt 16; record_2_2 22; links_resume 29; monolith 88; inline_handlers 7; scoped_population 7
+- 15:46Z wt: schedule_words 111, lodestar surface_uid 26, deck_fallback 28, painters 100, log_counts 13, painters_render 46, deck_exports 30; lodestar_pyz 2 failed (byte_identical, members verbatim) REBUILD NEEDED
+- 15:47Z browser 4, caption 2 failed [3]/[40] (env-only per _COMMON-R3), compare_browser 9, links_browser 45
+- 15:49Z guards 17 files green (loopback 102 p 2 s); installer 1 failed test_embedded_wheel_is_in_lockstep (REBUILD NEEDED), 71 passed 3 skipped
+- 15:50Z gate: ruff 'All checks passed!', format '1973 files already formatted', mypy 'no issues found in 195', bandit exit 0, no .js, no new round(; 3.10 parse ok; scratch pyz (b) under 3.10.20: helpers OK, blob escaped
+- 15:51Z audit tst 12 xfailed, doc 1 p 16 xf, web 5 xf, ui 2 xf, cui 4 xf. VERDICT FIX-NEEDED (2 test gaps: X3 timeline later-page link; X1 links_form words). Writing RETURN.
+- 15:51Z RETURN written

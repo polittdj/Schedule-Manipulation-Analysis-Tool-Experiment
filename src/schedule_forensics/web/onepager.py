@@ -23,15 +23,28 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    EXCEL_WORDS,
+    FROM_SCHEDULE,
     START_FINISH,
+    Deck,
     Layout,
     OnePagerDoc,
     Window,
+    Words,
+    _lane_key,
+    build_deck,
     build_layout,
+    deck_json,
+    deck_lanes,
+    deck_link_notes,
+    deck_links,
+    deck_notes,
+    deck_trial,
     item_ident,
     item_label,
     layout_json,
@@ -40,6 +53,7 @@ from schedule_forensics.reports.onepager import (
     subtitle_for,
     window_text,
     windowed_doc,
+    words,
 )
 from schedule_forensics.reports.onepager_links import (
     LINK_NAMES,
@@ -52,13 +66,15 @@ from schedule_forensics.reports.onepager_links import (
 from schedule_forensics.reports.onepager_risks import OnePagerRisk, impact_label
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
-from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
 from schedule_forensics.web.onepager_common import (
+    PAGE_GENERATOR,
     cached_layout,
     dates_at_the_bar,
     link_key,
     snapshot,
+    timeline_source,
 )
+from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
 
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_compare import CompareLayout
@@ -165,6 +181,19 @@ def linkable_lanes(st: SessionState) -> dict[str, str]:
     return {it.key: it.lane for it in view.items} if view is not None else {}
 
 
+def linkable_places(st: SessionState) -> dict[str, str]:
+    """Every item ON THE SLIDE of a SCHEDULE's document by key -> where it stands in the
+    document's own words (:func:`~schedule_forensics.reports.onepager.words`): a task has no
+    sheet row, and a picker tells two same-named ones apart by ``Unique ID 152`` (LODESTAR 2.5,
+    CONTRACT G48; :func:`option_label`). ``{}`` for an Excel list: its picker names the sheet
+    row, as it always did."""
+    view, _omitted = onepager_view(st)
+    said = words(view.derived if view is not None else "")
+    if view is None or not said.schedule:
+        return {}
+    return {it.key: said.at(it.row, it.uid) for it in view.items}
+
+
 def link_idents(st: SessionState) -> dict[str, tuple[str, ...]]:
     """Every item of the list by key -> its identity (:func:`item_ident`) — what a logic link
     stores, and re-binds by when the list is uploaded again."""
@@ -228,7 +257,14 @@ def _onepager_layout(
     risks, _omitted_risks = risks_view(st, win)
     impacts = risk_impacts(risks)
     lay = build_layout(
-        doc.items, today, onepager_title(st), window=win, risks=risks, risk_impacts=impacts
+        doc.items,
+        today,
+        onepager_title(st),
+        window=win,
+        risks=risks,
+        risk_impacts=impacts,
+        derived=doc.derived,
+        extra_fields=doc.extra_fields,
     )
     return build_layout(
         doc.items,
@@ -242,7 +278,84 @@ def _onepager_layout(
         status_column=doc.status_column,
         risks=risks,
         risk_impacts=impacts,
+        derived=doc.derived,
+        extra_fields=doc.extra_fields,
     )
+
+
+def onepager_deck(st: SessionState, today: dt.date, prepared: dt.date | None = None) -> Deck | None:
+    """THE PAGES of the session's list (LODESTAR 2.5, stage P — :func:`build_deck`), or ``None``
+    exactly when :func:`onepager_layout` has nothing to draw: the old slide's snapshot and key,
+    in the deck's OWN cache slot (``"onepager-deck"``: the old slide and the deck never evict
+    each other). The subtitle counts the DECK's swimlanes — every swimlane of the list and of
+    its risks (:func:`~.reports.onepager.deck_lanes`) — not those the old first build drew."""
+    return _cached_deck(st, today, prepared)
+
+
+def _cached_deck(st: SessionState, today: dt.date, prepared: dt.date | None = None) -> Deck | None:
+    """:func:`onepager_deck`'s body — the trial (:func:`_deck_trial`) reads the SAME cached deck
+    through it, never through the public name."""
+    snap = snapshot(st)
+    made = today if prepared is None else prepared
+    key = (
+        snap.onepager,
+        snap.onepager_window,
+        snap.onepager_title,
+        today,
+        made,
+        link_key(snap.onepager_links),
+        snap.onepager_risks,
+    )
+    return cached_layout(st, "onepager-deck", key, lambda: _onepager_deck(snap, today, made))
+
+
+def _deck_inputs(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> dict[str, Any] | None:
+    """:func:`build_deck`'s arguments for the session's list (``None``: nothing to draw) — ONE
+    place, read by the deck and by its trial (:func:`_deck_trial`)."""
+    doc, _omitted = onepager_view(st)
+    if doc is None or not doc.items:
+        return None
+    win = st.onepager_window
+    names, absent = _link_context(st)
+    risks, _omitted_risks = risks_view(st, win)
+    lanes = len({*(_lane_key(i.lane) for i in doc.items), *(_lane_key(r.lane) for r in risks)})
+    return {
+        "items": doc.items,
+        "today": today,
+        "title": onepager_title(st),
+        "subtitle": subtitle_for(doc, lanes, today, win, prepared, len(risks)),
+        "window": win,
+        "links": st.onepager_links,
+        "names": names,
+        "absent": absent,
+        "status_column": doc.status_column,
+        "risks": risks,
+        "risk_impacts": risk_impacts(risks),
+        "derived": doc.derived,
+        "extra_fields": doc.extra_fields,
+    }
+
+
+def _onepager_deck(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Deck | None:
+    args = _deck_inputs(st, today, prepared)
+    return None if args is None else build_deck(**args)
+
+
+def _deck_trial(
+    st: SessionState, today: dt.date, prepared: dt.date | None = None
+) -> Callable[[Sequence[str]], bool] | None:
+    """The deck's OWN one-page trial (:func:`~.reports.onepager.deck_trial`; the deck oracle's
+    ``slide_minimal`` (a), NOT independent): do two consecutive pages' items, by key, fit one
+    page at the deck's size and in its column."""
+    snap = snapshot(st)
+    made = today if prepared is None else prepared
+    deck = _cached_deck(st, today, prepared)
+    args = _deck_inputs(snap, today, made)
+    return None if deck is None or args is None else deck_trial(deck, **args)
 
 
 #: A dropdown option names an item in at most this many characters — a long task name made the
@@ -253,7 +366,7 @@ _OPTION_NAME = 56
 _OPTION_ITEM = 24
 
 
-def option_label(label: str, row: int | None, lane: str = "") -> str:
+def option_label(label: str, row: int | None, lane: str = "", place: str = "") -> str:
     """``swimlane · item (date) — row N``; the row tells two same-named items apart, as every
     other sentence on these pages does. A long label is cut with an ellipsis IN ITS ITEM PART
     ONLY: the swimlane's name is never abbreviated (operator ruling 2026-11-30, ADR-0545) — the
@@ -261,12 +374,16 @@ def option_label(label: str, row: int | None, lane: str = "") -> str:
     starts with it; with it the item part keeps what is left of :data:`_OPTION_NAME` characters
     after the swimlane, and never fewer than :data:`_OPTION_ITEM`. Without it (a label that
     names no swimlane) the whole label is the item part, as it always was. The option's
-    ``title`` carries the whole label either way."""
+    ``title`` carries the whole label either way. ``place`` is where the item stands in its
+    document's own words (:func:`linkable_places`) and stands in the row's place: a schedule's
+    task has no sheet row, and reads ``— Unique ID 152``."""
     head = f"{lane} · " if lane and label.startswith(f"{lane} · ") else ""
     item = label[len(head) :]
     room = max(_OPTION_ITEM, _OPTION_NAME - len(head)) if head else _OPTION_NAME
     if len(item) > room:
         item = item[: room - 1] + "…"
+    if place:
+        return f"{head}{item} — {place}"
     return f"{head}{item} — row {row}" if row else f"{head}{item}"
 
 
@@ -305,7 +422,8 @@ def links_form(
 <h3 id={prefix}LinksHead class=op-links-head>Logic links</h3>
 <p class=muted>Show the logic between two items — and only that logic. Pick the <b>From</b> (the predecessor) and
 the <b>To</b> (the successor), or click them on the slide, first From then To; choose the type and add the link.
-Add as many pairs as you need (up to {MAX_LINKS}): every link you add is drawn on the slide and exported to PowerPoint as an arrow.</p>
+Add as many pairs as you need (up to {MAX_LINKS}): a link whose two items are on the same slide is drawn on it as an arrow
+and exported to PowerPoint as one; any other link is named under the slide, with the reason.</p>
 {shown}<form action="{action}" method=post class=op-link-form id={prefix}LinkForm data-sf-nopersist>
 <input type=hidden name=action value=add>
 <label>From <select name=pred id={prefix}LinkFrom required data-no-i18n data-sf-nopersist><option value="">— pick the predecessor —</option>{opts}</select></label>
@@ -323,14 +441,22 @@ def links_list(
     links: tuple[Link, ...],
     drawn: list[PlacedLink],
     notes: list[str],
+    slides: int = 1,
 ) -> str:
     """BELOW the slide: every link the operator made, each with its own Remove, and — in a block
     of its own, because a link not drawn is an omission, not an assumption — every link the
     slide does NOT draw, with the reason. Every other link IS drawn: its shaft runs under the
-    items and its head over them (ADR-0543), so none is ever drawn "over" anything."""
+    items and its head over them (ADR-0543), so none is ever drawn "over" anything.
+
+    A DECK (LODESTAR 2.5, stage Pq) hands its ``slides``, every link drawn on ANY of them
+    (:func:`~.reports.onepager.deck_links`) and its notes, each once
+    (:func:`~.reports.onepager.deck_link_notes`). The header counts LINKS not drawn — a link
+    joining two slides is drawn on neither and carries a note at each end, so a count of the
+    notes would say "2 of 2" for one link (A178's R-29). NUMBERS."""
     if not links:
         return ""
     on_slide = {(d.pred, d.succ, d.kind) for d in drawn}
+    not_drawn = sum(1 for ln in links if (ln.pred, ln.succ, ln.kind) not in on_slide)
     items = ""
     for ln in links:
         shown = (ln.pred, ln.succ, ln.kind) in on_slide
@@ -348,14 +474,15 @@ def links_list(
             "</form></li>"
         )
     missing = (
-        f'<div class="notice warn" role=alert><b>Logic links not drawn — {len(notes)} of '
+        f'<div class="notice warn" role=alert><b>Logic links not drawn — {not_drawn} of '
         f"{len(links)}</b><ul class=op-notes>"
         + "".join(f"<li>{_e(n)}</li>" for n in notes)
         + "</ul></div>"
         if notes
         else ""
     )
-    return f"""<section class=op-link-listing id={prefix}LinkList aria-label="Logic links on this slide">
+    where = "this slide" if slides < 2 else "these slides"
+    return f"""<section class=op-link-listing id={prefix}LinkList aria-label="Logic links on {where}">
 <ul class=op-link-list>{items}</ul>
 <form action="{action}" method=post class=op-link-clear data-noprint=1 data-sf-nopersist><input type=hidden name=action value=clear>
 <button type=submit>Remove all links</button></form>
@@ -471,28 +598,42 @@ def _data_table(doc: OnePagerDoc) -> str:
     )
 
 
-def left_off_notice(lay: Layout | CompareLayout) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+def left_off_notice(
+    lay: Layout | CompareLayout, said: Words = EXCEL_WORDS
+) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
     """``(lead sentence, the rows left off, the layout's other notes)`` — ADR-0545, capacity.
 
     A list that does not fit one slide at the smallest size leaves its LAST rows off it, and the
     layout names them (``left_off``). That is an omission, not an assumption: both programs give
     it a notice of its own — the layout's sentence saying how many rows and why, then one line
     per row — and keep it out of "Read with an assumption". ``("", (), notes)`` when the slide
-    holds its whole list."""
+    holds its whole list.
+
+    The layout says its one-sentence form of the names in its document's words — a list's, or a
+    schedule's tasks (:func:`~schedule_forensics.reports.onepager.left_off_note`) — and a layout
+    carries no word of which: the note is recognised in EITHER wording (attack SK8A-01). ``said``
+    (:func:`~schedule_forensics.reports.onepager.words`) is only the fallback lead's: a caller
+    that names no document keeps today's words."""
     gone = tuple(lay.left_off)
     if not gone:
         return "", (), tuple(lay.notes)
-    named = set(left_off_note(gone))  # the layout's own one-sentence form of the same names
+    # the layout's own one-sentence form of the same names, in a list's words or a schedule's
+    named = {*left_off_note(gone), *left_off_note(gone, words(FROM_SCHEDULE))}
     notes = [n for n in lay.notes if n not in named]
     lead = next((n for n in notes if "does not fit one slide" in n), "")
     rest = tuple(n for n in notes if n != lead)
-    return lead or LEFT_OFF_LEAD, gone, rest
+    return lead or (LEFT_OFF_LEAD_TASKS if said.schedule else LEFT_OFF_LEAD), gone, rest
 
 
 #: What the left-off notice says when the layout's own density sentence is not among its notes.
 LEFT_OFF_LEAD = (
     "The slide cannot hold every row at the smallest size: the rows below are left off it. "
     "Every row is still in the data and in the Excel export."
+)
+#: ... of a schedule's slide, or a pair of schedules' (a schedule holds no rows).
+LEFT_OFF_LEAD_TASKS = (
+    "The slide cannot hold every selected task at the smallest size: the tasks below are left "
+    "off it. Every task is still in the data and in the Excel export."
 )
 
 
@@ -508,6 +649,37 @@ def left_off_block(lay: Layout | CompareLayout) -> tuple[str, tuple[str, ...]]:
         f"{len(gone)}</b><p>{_e(lead)}</p><ul class=op-notes>{lis}</ul></div>",
         rest,
     )
+
+
+#: What a page that draws ONE slide of a deck of ``k`` says, ``k >= 2`` only (LODESTAR 2.5, stage
+#: Pq — A178's R-33): its own status notice, counts only. G5's pager (Pj) removes it when it
+#: shows every slide; until then the page paints slide 1 and the export and ▦ DATA hold the rest.
+DECK_PAGE_NOTE = (
+    "This page draws slide 1 of {k}. ⤓ POWERPOINT holds all {k} slides, and ▦ DATA lists every "
+    "item."
+)
+
+
+def deck_page_note(k: int, prefix: str) -> str:
+    """The page's notice of :data:`DECK_PAGE_NOTE` (``id={prefix}DeckNote``), ``""`` at ``k < 2``."""
+    if k < 2:
+        return ""
+    return f'<div class="notice ok" role=status id={prefix}DeckNote>{_e(DECK_PAGE_NOTE.format(k=k))}</div>'
+
+
+def deck_pages_blob(prefix: str, pages: dict[str, Any] | None) -> str:
+    """Every page of a deck of two or more for G5's pager (``<script id={prefix}Pages>``: the
+    whole deck JSON, page 1 included — A178's R-28), escaped as the slide's own blob; ``""``
+    when ``pages`` is ``None`` (one slide: the page is H's)."""
+    if pages is None:
+        return ""
+    blob = json.dumps(pages).replace("<", "\\u003c")
+    return f'\n<script id={prefix}Pages type="application/json">{blob}</script>'
+
+
+def what_you_see(k: int) -> str:
+    """The read-me's first words: the one slide, or one slide of the deck's ``k``."""
+    return "What you see is the slide:" if k < 2 else f"What you see is one slide of the {k}:"
 
 
 #: The intake's columns, stated once for both pages and both programs (ADR-0539; the Unique-ID
@@ -557,10 +729,15 @@ _SCRIPT = (
 )
 
 
-#: What the Timeline says with no usable list: ``(takeaway, its line)`` — ONE copy, read by this
-#: page and by LODESTAR's studio (ADR-0543), so the two programs never word it differently.
+#: How the Timeline's empty takeaway BEGINS in both programs — the part they share. What follows
+#: it is each program's own invitation: this page takes an Excel list and nothing else; LODESTAR
+#: also takes a schedule and says so (``lodestar_studio.TIMELINE_EMPTY`` — LODESTAR 2.5, CONTRACT
+#: G32: the change falls mid-sentence, so the shared base is the head alone).
+EMPTY_HEAD = "No list loaded — "
+#: What THIS page says with no usable list: ``(takeaway, its line)``. The line is the base of
+#: LODESTAR's own, which adds what a schedule gives; the takeaway is Polaris²'s alone.
 EMPTY_SENTENCES: tuple[str, str] = (
-    "No list loaded — drop an Excel list to build the one-pager.",
+    f"{EMPTY_HEAD}drop an Excel list to build the one-pager.",
     "Swimlane · Unique ID · task or milestone · start · finish · complete. The page draws the slide, "
     "draws the logic links you pick, and exports it to PowerPoint as editable shapes.",
 )
@@ -581,18 +758,24 @@ def slide_sentences(
     win: Window | None,
     today: dt.date,
     chosen: bool,
+    slides: int = 1,
+    lanes: int | None = None,
 ) -> tuple[str, str, str]:
     """``(takeaway — plain text, its line — HTML, provenance — plain text)`` of a drawn slide:
-    ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543)."""
+    ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543). A DECK
+    (LODESTAR 2.5) passes its ``slides`` and its swimlanes (``lanes``,
+    :func:`~.reports.onepager.deck_lanes`); the defaults are the one slide's own words."""
     ms = sum(i.milestone for i in view.items)
+    drawn = len(lay.lanes) if lanes is None else lanes
+    on = "one slide" if slides < 2 else f"{slides} slides"
     span = (
         f"the date window {window_text(win)}"
         if win is not None
         else f"{lay.years[0].label} to {lay.years[-1].label}"
     )
     head = (
-        f"{len(lay.lanes)} swimlanes, {ms} milestones and {len(view.items) - ms} activities on one "
-        f"slide — {span}."
+        f"{drawn} swimlanes, {ms} milestones and {len(view.items) - ms} activities on {on} "
+        f"— {span}."
     )
     # where an item's dates are on the slide — said as the slide draws them (the switch,
     # :func:`~.onepager_common.dates_at_the_bar`; LODESTAR 2.4: at a bar's two ends)
@@ -607,7 +790,9 @@ def slide_sentences(
     )
     sub = (
         f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. {bars}, and every swimlane "
-        "name is set whole; ⤓ POWERPOINT exports the same slide as native, editable shapes."
+        "name is set whole; ⤓ POWERPOINT exports "
+        + ("the same slide" if slides < 2 else f"the {slides} slides")
+        + " as native, editable shapes."
     )
     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
     return head, sub, f"SOURCE: {doc.source} · DATA DATE {today.isoformat()}{wtag}"
@@ -624,7 +809,10 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
         banner = f'<div class="{cls}" role={role}>{_e(st.onepager_msg)}</div>'
         st.onepager_msg = None
         st.onepager_is_error = False
-    lay = onepager_layout(st, today, prepared)
+    # the page lays out the DECK (LODESTAR 2.5, stage Pq): page 1 is the slide it paints; a deck
+    # of two or more also hands every page to the pager (G5) — nothing is left off for space
+    deck = onepager_deck(st, today, prepared)
+    lay = None if deck is None else deck.pages[0]
     win = st.onepager_window
     view, omitted = onepager_view(st)
     if lay is None and doc is not None and doc.items and win is not None:
@@ -636,14 +824,26 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
             f"{window_notice(win, 0, len(doc.items), omitted)}"
             f"{_dropzone(st, loaded=True)}{_SCRIPT}"
         )
-    if lay is None or doc is None or view is None:
+    if deck is None or lay is None or doc is None or view is None:
         take = _utility_takeaway(*EMPTY_SENTENCES)
         problems = _notice_list("Rows skipped", doc.problems, "warn", "alert") if doc else ""
         return f"{take}{banner}{problems}{_dropzone(st, loaded=False)}{_SCRIPT}"
-    head, sub, prov_text = slide_sentences(lay, view, doc, win, today, chosen)
+    k = len(deck.pages)
+    head, sub, prov_text = slide_sentences(
+        lay, view, doc, win, today, chosen, slides=k, lanes=deck_lanes(deck)
+    )
     take = _utility_takeaway(head, sub)
     blob = json.dumps(layout_json(lay)).replace("<", "\\u003c")
+    pages = deck_pages_blob("op", deck_json(deck) if k > 1 else None)
     prov = f"<span class=prov-chip data-no-i18n>{_e(prov_text)}</span>"
+    # the exports' own source line, on the slide's host at every K (LAW 1; LODESTAR 2.5, stage
+    # Ps). Stage Ps writes the word and prints nothing: the attribute is what the print of stage
+    # G5 (Pj, ruling R-44) is to read and set beside the marking, and until that stage no
+    # printed sheet of this page says it. Its date is taken as the export actions take it:
+    # ``prepared`` whenever it is given — every route of both programs gives it, and gives the
+    # computer's date — and, with no ``prepared``, the date this was given as ``today`` (the
+    # data date, if that is what it was given)
+    source = timeline_source(view, today if prepared is None else prepared, PAGE_GENERATOR)
     tools = _shell_tools(export_title="Export the parsed list (swimlane · item · dates) to Excel")
     data_btn = (
         '<button type=button data-sf-data aria-pressed=false aria-label="Show the parsed rows">'
@@ -663,11 +863,12 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
 </div>"""
     link_msg, link_error = st.onepager_links_msg, st.onepager_links_is_error
     st.onepager_links_msg, st.onepager_links_is_error = None, False
-    # the rows a full slide leaves off are an omission, said in a notice of their own (ADR-0545)
-    left_off, lay_notes = left_off_block(lay)
+    # a deck leaves nothing off: its notes (page 1's first — the K-slides sentence) are read as
+    # assumptions; a page that paints slide 1 of K says so in a notice of its own
+    deck_note = deck_page_note(k, "op")
     notes = _notice_list(
         "Read with an assumption",
-        lay_notes + ((doc.layout_note,) if doc.layout_note else ()) + doc.notes,
+        tuple(deck_notes(deck)) + ((doc.layout_note,) if doc.layout_note else ()) + doc.notes,
         "ok",
         "status",
     )
@@ -689,10 +890,10 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
         if dates_at_the_bar()
         else "each labelled with its name and its dates"
     )
-    return f"""{take}{banner}{problems}{left_off}{notes}
+    return f"""{take}{banner}{problems}{deck_note}{notes}
 <div class=panel data-export="/export/xlsx/onepager">
 {_panel_head("One-Pager timeline", tools=tools, prov=prov)}
-<p class=muted>What you see is the slide: 16:9, one tinted band per swimlane with its name set whole, bars
+<p class=muted>{what_you_see(k)} 16:9, one tinted band per swimlane with its name set whole, bars
 for activities and diamonds for milestones, {labelled}, a check beside
 what the status column marks complete, the logic links you add
 as arrows, dotted month lines under a month/year header, the red line at the data date (the computer's
@@ -700,9 +901,9 @@ date unless you set one), and the legend along the bottom. Hover any bar or diam
 two of them to link them.</p>
 {controls}
 {links_form("/onepager/links", "op", linkable_items(st), link_msg, link_error, linkable_lanes(st))}
-<div id=opHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}"></div>
-<script id=opData type="application/json">{blob}</script>
-{links_list("/onepager/links", "op", st.onepager_links, lay.links, lay.link_notes)}
+<div id=opHost class="op-host chart-host" role=img aria-label="{_e(lay.title)}" data-source="{_e(source)}"></div>
+<script id=opData type="application/json">{blob}</script>{pages}
+{links_list("/onepager/links", "op", st.onepager_links, deck_links(deck), deck_link_notes(deck), k)}
 {_data_table(view)}
 </div>
 {_dropzone(st, loaded=True)}{_SCRIPT}"""

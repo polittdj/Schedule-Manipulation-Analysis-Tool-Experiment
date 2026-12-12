@@ -1,0 +1,72 @@
+import json, glob, os, re, sys, collections
+ROOT='/root/.claude/projects/-home-user-Schedule-Manipulation-Analysis-Tool-Experiment/f77dbbee-264b-5d2a-8e2a-85b96930a555'
+def usage_of(path):
+    seen={}; model=collections.Counter(); first=last=None
+    for line in open(path,encoding='utf-8',errors='replace'):
+        try: d=json.loads(line)
+        except Exception: continue
+        ts=d.get('timestamp')
+        if ts: first=first or ts; last=ts
+        m=d.get('message') or {}
+        if d.get('type')!='assistant' or not isinstance(m,dict): continue
+        u=m.get('usage') or {}
+        if not u: continue
+        mid=m.get('id') or id(d)
+        seen[mid]=(u, m.get('model'), ts)
+    tot=collections.Counter(); ctx=[]
+    for mid,(u,mod,ts) in seen.items():
+        model[mod]+=1
+        for k in ('input_tokens','cache_read_input_tokens','cache_creation_input_tokens','output_tokens'):
+            tot[k]+=u.get(k) or 0
+        ctx.append(((u.get('input_tokens') or 0)+(u.get('cache_read_input_tokens') or 0)+(u.get('cache_creation_input_tokens') or 0), ts))
+    return tot, len(seen), model, ctx, first, last
+# main thread
+tot,n,model,ctx,f,l=usage_of(ROOT+'.jsonl')
+c=sorted(x for x,_ in ctx)
+print('MAIN turns',n,'models',dict(model),'span',f,l)
+print(' totals',dict(tot))
+if c: print(' context per turn: median %d  p90 %d  max %d  mean %d'%(c[len(c)//2],c[int(len(c)*.9)],c[-1],sum(c)/len(c)))
+# bucket main turns by context size
+b=collections.Counter()
+for x,_ in ctx: b[min(x//100000,9)]+=1
+print(' turns by context (100k buckets):',dict(sorted(b.items())))
+# subagents
+rows=[]
+for wf in sorted(glob.glob(ROOT+'/subagents/workflows/wf_*')):
+    labels={}; results={}
+    jp=wf+'/journal.jsonl'
+    if os.path.exists(jp):
+        for line in open(jp):
+            try: d=json.loads(line)
+            except Exception: continue
+            if d.get('agentId') and d.get('label'): labels[d['agentId']]=d['label']
+            if d.get('type')=='result': results[d.get('agentId')]=d.get('result')
+    for ap in glob.glob(wf+'/agent-*.jsonl'):
+        aid=os.path.basename(ap)[6:-6]
+        t,nn,mm,cx,f,l=usage_of(ap)
+        r=results.get(aid)
+        verdict=defects=None
+        if isinstance(r,dict):
+            verdict=r.get('verdict') or r.get('status')
+            defects=r.get('defects')
+        rows.append(dict(wf=os.path.basename(wf),aid=aid,label=labels.get(aid,'?'),turns=nn,models=dict(mm),out=t['output_tokens'],cr=t['cache_read_input_tokens'],cw=t['cache_creation_input_tokens'],inp=t['input_tokens'],first=f,last=l,verdict=verdict,defects=defects))
+json.dump(rows,open('/tmp/claude-0/s/140378229121/scratchpad/audit/agents.json','w'),indent=1,default=str)
+S=collections.Counter()
+for r in rows:
+    for k in ('out','cr','cw','inp'): S[k]+=r[k]
+print('SUBAGENTS n',len(rows),'totals',dict(S))
+def role(lbl):
+    l=lbl.lower()
+    for k in ('fix','verif','-v','critic','atk','attack','build','plan','scout','judge'):
+        pass
+    if 'fix' in l: return 'fixer'
+    if re.search(r'-v\d|verif',l): return 'verifier'
+    if 'critic' in l: return 'critic'
+    if 'atk' in l or 'attack' in l: return 'attacker'
+    if 'build' in l or re.fullmatch(r'[a-z0-9]+',l): return 'builder'
+    return 'other:'+lbl
+R=collections.defaultdict(collections.Counter)
+for r in rows:
+    k=role(r['label']); R[k]['n']+=1
+    for kk in ('out','cr','cw'): R[k][kk]+=r[kk]
+for k,v in sorted(R.items(), key=lambda kv:-kv[1]['cr']): print(' ',k,dict(v))
