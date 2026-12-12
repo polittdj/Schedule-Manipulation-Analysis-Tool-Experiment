@@ -1,0 +1,58 @@
+[
+{
+"id": "P-ca-example-Letter-Default",
+"state": "example",
+"paper": "Letter",
+"margins": "Default",
+"ctrla": true,
+"opener": "ctrlp",
+"selection_only": true
+},
+{
+"id": "P-ca-k3-Letter-Default",
+"state": "k3",
+"paper": "Letter",
+"margins": "Default",
+"ctrla": true,
+"opener": "ctrlp",
+"selection_only": true
+},
+{
+"id": "P-ca-k3-Letter-None",
+"state": "k3",
+"paper": "Letter",
+"margins": "None",
+"ctrla": true,
+"opener": "ctrlp",
+"selection_only": true
+},
+{
+"id": "P-in-example-title-Letter-Default",
+"state": "example",
+"paper": "Letter",
+"margins": "Default",
+"inputsel": "lsTitle",
+"opener": "ctrlp",
+"selection_only": true
+},
+{
+"id": "P-nojs-ca-example-Letter-Default",
+"state": "example",
+"paper": "Letter",
+"margins": "Default",
+"ctrla": true,
+"nojs": true,
+"opener": "ctrlp",
+"selection_only": true
+},
+{
+"id": "P-nojs-ca-k3-Letter-Default",
+"state": "k3",
+"paper": "Letter",
+"margins": "Default",
+"ctrla": true,
+"nojs": true,
+"opener": "ctrlp",
+"selection_only": true
+}
+]
