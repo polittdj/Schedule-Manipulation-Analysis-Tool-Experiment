@@ -14,11 +14,12 @@ Everything is testimony; the tree and the API are the truth.
 ## Where each piece is
 - MAIN ad6bfebe (#759, ADR-0568, v1.0.319). #738 (`claude/nice-fermi-vwsjau`): code = 35bb85e (lane RS carried); CI #2258 on it
   ALL GREEN, 12 of 12 (R-167). Later commits are notes only.
-- LANE P (print; LAW 1): DESIGN-P-v3 RULED (R-169: Q-a … Q-j YES; P1 + P2 one builder, one verify loop; README sentence in the
-  build). Builder P-B ran in `$B/wt/PB` (a scratch worktree at ba09ff5 — GONE with the container unless its diff was saved: look
-  for `session18/wip/P-B*.patch`; else rebuild from `session18/lanep/P-v3.patch` + the brief `session18/lanes/P-BUILD.md`).
-  Then P-V1 (first verifier), fix, re-verify, P-V2 (second verifier, LAW 1). Disclosed: scripting off + a partial selection +
-  "Selection only" prints one blank unmarked sheet (content-free; Q-g). The operator: no 4x6 / postcard printing at 200 % (R-170).
+- LANE P (print; LAW 1): DESIGN-P-v3 RULED (R-169). BUILT by P-B and FIRST-VERIFIED by P-V1 (0 PRODUCT) — the build is
+  `session18/wip/P-B.patch` (16 files; applies clean to ba09ff5; REBUILD the pyz after). OWED, ruled by R-173: P-FIX1 (Sonnet,
+  anti-weakening: TEETH-1 force-copy witnesses, TEETH-2 guard-marking witness, CI-1 ci.yml browser job's JDK chmod step, TEXT-1..3)
+  -> P-RV1 (Opus) -> P-V2 (FABLE second verifier, LAW 1) -> the lead's carry-in + CI. Brief: `session18/lanes/P-BUILD.md`; notes
+  `session18/notes/P-B*.md`, `P-V1*.md`. Disclosed: scripting off + a partial selection + "Selection only" prints one blank
+  unmarked sheet (content-free; Q-g). The operator: no 4x6 / postcard printing at 200 % (R-170).
 - LANE R (reader / record robustness: E-08-F2, E-11-F1/F2, E-20-F1, R-110 D1/D2/H1/N3): `session18/R-design/DESIGN-R-v2.md`
   (+ ATTACK-R, DESIGN-R, R-proto-v2.patch) — NOT RULED: the lead rules Q1-Q16 (§10). Q8 touches POLARIS product code
   (onepager.py / onepager_risks.py) while POLARIS is paused: rule it explicitly. Order measured: R1 + R2 apply clean on top of

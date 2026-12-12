@@ -117,3 +117,32 @@
   so a limit hit or a lost container loses no design.
 - AFTER P-V1: its diff and notes are saved (session18/wip/P-B*.patch) and pushed; the lead rules V1's findings; the fix loop and
   the second verifier wait for the reset unless the operator's meter allows.
+
+## R-173 (18:47Z, from date -u) — lane P BUILT (P-B) and FIRST-VERIFIED (P-V1, Opus): 0 PRODUCT; TEETH-1, TEETH-2, CI-1, TEXT-1..3 RULED
+- P-B (Opus): P1 + P2 in wt/PB, exactly the 16 owned files; W1-W5 (18) and W6-W12 (41) red on T, green after; 14 mutants red
+  by name incl. mInkZone / mIdHide / mLayerHide; mPlainHide equivalent; 13 pins moved by name; REBUILD NEEDED (4 pyz lockstep reds;
+  36 passed on an archive rebuilt in a copy, 1,961,329 bytes, 60 members; py310 11 passed). SAVED: session18/wip/P-B.patch
+  (70,770 bytes; `git apply --check` clean on ba09ff5, run by the lead in wt/P).
+- P-V1 (Opus; ADR-0564's Fable first verifier NOT met): HELD — the built archive under python3.10 -I in the REAL dialog, 47 runs,
+  0 flakes, every sheet marked whole; D7 select-all not offered -> whole deck marked; the two scripting-off partial rows still one
+  blank unmarked sheet (the disclosed limit, Q-g). No pin loosened.
+- RULED, all FIXED IN THIS STAGE (ADR-0564: a survivor on a LAW guard reopens the stage):
+  TEETH-1 (the guard's FORCE copies — R-70's class — unwitnessed: vForceLayer / vForceId pass 59 of 59 yet print a blank unmarked
+  guard sheet under POLARIS's hostile-hide shapes): witnesses under those hostile rules, each copy's removal RED BY NAME.
+  TEETH-2 (`print_guard(False)` in the frame survives: an Unclassified session with scripting off prints CUI — safe direction):
+  a witness that the guard's bars follow the session's marking with scripting off, RED BY NAME on the mutant.
+  CI-1: the LEAD ALLOWS one edit outside lane P's files — ci.yml's `browser` job gains the `test` job's JDK permission step
+  (`sudo chmod -R go-w /usr/lib/jvm`, the same words); the new Java-gated twin witness must RUN on CI (a skip is a finding, Q-f);
+  every guard test that reads ci.yml is re-run after the edit.
+  TEXT-1 (README "clears any text you have selected" — a title-box selection survives: say what is true), TEXT-2
+  (lodestar_launch.py's docstring "loads nothing of Polaris²'s" — now one file), TEXT-3 (two test texts): made true.
+- ROUTING: one fixer P-FIX1 (Sonnet 5.5, ADR-0564's anti-weakening check: no existing assert deleted or changed; V1's red mutants
+  still red); re-verify P-RV1 (Opus: the fix touches a LAW guard's witnesses and a src docstring); then the SECOND verifier P-V2 —
+  FABLE after the reset (ADR-0564 met then); then the lead's carry-in (pyz, wheel, nine installers) and CI.
+- TIMING (R-172; the operator's meter 85 % at ~17:45Z; P-B + P-V1 spent 0.88 M subagent tokens since): HELD until the reset
+  (2026-12-17 05:00Z) unless the operator says their meter has room. Lane P cannot be carried before P-V2 in any case.
+- THE LEAD'S OWN SLIP, recorded: R-173's first write used an UNQUOTED heredoc, so bash ran each backticked phrase as a command; it
+  hung on `git apply --check` (reading stdin) and the lead stopped the task before anything was written (R-172 stayed the last
+  ruling; the card and the log unchanged). The `sudo chmod -R go-w /usr/lib/jvm` phrase, later in the text, never ran: 0
+  non-symlink group/other-writable entries under /usr/lib/jvm and the JDK folders' ctime still 2026-11-20 (the image's). FROM HERE:
+  every heredoc the lead writes is QUOTED ('EOF'); a time goes in by printf. A LESSONS-LEARNED line for stage F.

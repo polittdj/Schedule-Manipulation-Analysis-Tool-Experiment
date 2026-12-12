@@ -28,3 +28,4 @@ Times UTC; ET to the operator. Testimony for the next lead: the tree and the API
 - 16:38Z (its RETURN file's mtime): P-F2 DONE (DESIGN-P-v3 + P-v3.patch; R-168's select-all EXECUTED: held). ~16:39Z R-169: v3 ruled (Q-a … Q-j YES); P1 + P2
   one builder, one verify loop; README sentence in the build. LAUNCHED wf_32ac4aea-146 (P-B -> P-V1) in wt/PB at ba09ff5 (16:40Z).
 - 17:57Z: the operator: weekly meter 85 % (R-172). Design round committed under session18/ with the hand-off card; P-B -> P-V1 continue; nothing else starts until the reset (2026-12-17 05:00Z) unless the operator says so.
+- 18:47Z: P-B DONE, P-V1 FINDINGS (0 PRODUCT) -> R-173 (rewritten after the lead's unquoted-heredoc slip, recorded there); P-B.patch saved; fix loop + Fable P-V2 held for the reset.
