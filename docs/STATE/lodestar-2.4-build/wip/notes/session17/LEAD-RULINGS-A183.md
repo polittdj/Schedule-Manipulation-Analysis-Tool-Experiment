@@ -197,3 +197,22 @@
   installers RED (stale wheel: base.css ships in it) -> regenerated from this tree -> 75 passed.
 - BACKLOG (pre-existing, also on main): no POSITIVE test reads the bars' print ink as black on white — only the mInk twin's
   anchor holds rule B's ink. Stage E's costed list. NOTE: the bottom strip prints 1 px shorter (the theme's border removed).
+
+## R-153 (02:28Z) — #738 on 72f02dd: EVERY job green (browser, test 3.11 / 3.13, floor, cui-guard, print-marking, lodestar 3.10 x3, installers x2); `check` itself FAILED with no runner
+- The job (150454362130): started 02:28:15Z, completed 02:28:18Z, runner_name "", steps [] — it never ran a line; its log blob
+  does not exist (404 BlobNotFound). Not this branch's code: GitHub never gave it a runner.
+- ONE re-run of that job only (the operator's standing OK for one re-run on a CURRENT head, S16-lead; ADR-0564's "one re-run at
+  most"). If it fails again the same way, it is reported, not re-run again.
+
+## R-154 (02:29Z) — `check` failed AGAIN (job 150454574766): GITHUB BILLING, not code — reported to the operator, no further re-run
+- GitHub's annotation on the job: "The job was not started because recent account payments have failed or your spending limit
+  needs to be increased. Please check the 'Billing & plans' section in your settings". runner "", 0 steps — the same shape as
+  R-153's first failure (whose log blob did not exist).
+- CONTEXT (measured this session): the repository was PUBLIC at the session's start (list_repos) and is PRIVATE now (repos API,
+  ~20:35Z). GitHub Actions on a private repository draws on the account's minutes / spending limit. Every job of 72f02dd had
+  already run green; only the last 3-second job was refused. UNVERIFIED: the account's actual billing state (only the operator
+  can see it).
+- CONSEQUENCE: until billing is fixed (or the repository is public again), NO new CI runs — nothing can be called green, and
+  nothing merges. The operator decides.
+
+## R-155 (12:46Z) — THE OPERATOR made the repository PUBLIC again ("i made it public again"); measured public; the failed `check` job re-run once (the cause — billing on a private repo — is gone)
