@@ -21,3 +21,4 @@ Times UTC; ET to the operator. Testimony for the next lead: the tree and the API
 - 21:41Z: #738 browser job RED (32 deck print tests) -> R-149 (the merge, measured red/green); JOIN chain wf_9bb53d42-1b5 (JOIN-FIX -> JOIN-RV) in wt/JOIN. The TEST bundle is NOT affected: base.css is not a LODESTAR archive member (the merge left LODESTAR.pyz byte-identical).
 - 23:45Z: R-150 race fix + R-151 JOIN (A) committed on #738; notes refreshed; pushed.
 - 12:47Z: #738 ALL GREEN on 72f02dd after the repo went public (R-155). NEXT-LEAD-PROMPT written.
+- 14:17Z: lane RS done and carried (R-162).

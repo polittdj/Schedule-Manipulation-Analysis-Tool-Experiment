@@ -256,3 +256,31 @@
   (MBGoTUik…), 5541 (LhqIvy…), 5540 (GKx3Xn…), 5543 (XaHBDo…). The page draws the same. R-131's deck (the July converter) had all
   eight shaded. The notice itself was not in the screenshots (the page was scrolled past it); the bars and the deck show its effect.
 - The real-PowerPoint check owed since R-131: DONE (the deck opens and draws in PowerPoint).
+
+## R-160 (13:22Z) — lane RS (R-139 Q6): the restore route — THE OPERATOR said "yes" to doing it now, then a hand-off
+- RULED SHAPE: whenever a RESTORED record (any door: the JSON record, the workbook form route scripted and with JavaScript off,
+  the PPTX and PDF carriers, Compare's two slots) carries done parts, the PAGE says so — default words, the operator's to change at
+  close-out: "The shading on these bars comes from the file you restored, not from reading the schedule: LODESTAR cannot tell
+  from a restored file whether work stopped before the Stop date. Load the .mpp to have it checked." PAGE-ONLY (never in an
+  export, the record, doc.notes or the page's JSON block — as R-90 (4) / CONV's D4); no change to the record format; a page
+  holding the schedule itself (not restored) never shows it. Lane brief: lanes/RS.md. Builder RS-B, verifier RS-V1 (Opus: Fable spent).
+
+## R-161 (14:02Z) — lane RS: RS-B DONE; RS-V1 (Opus) 0 PRODUCT / 0 TEXT; ruled
+- HELD (RS-V1, the built archive, python3.10 -I, real HTTP): records from pre-C' (f258dcdc) and the real July class (42d92dc9) with
+  real Java: 9 shaded bars; 72 restores (3 records x 2 pages x 3 carriers x 2 routes x scripted / no-script): the sentence once
+  on the landed page, never on the other, shading kept; head archive 0 of 72. A reload keeps it; reading the .mpp removes it;
+  undo / redo / Swap hold; a release past MAX_HELD never shows it; own leak scan clean (teeth shown); looked at in four views.
+- COMPARE (RS-B's reading): RULED — the sentence follows the DRAWN document (Compare draws only CURRENT's done parts, grep): a
+  restored PRIOR shows it once Swap makes it the drawn one. Showing it for an undrawn prior would be a FALSE sentence.
+- TEETH-1 (V6: the sentence on every page survives — no test reads the page NOT holding the restored doc) and TEETH-2 (V7 / V11:
+  hidden after a date window / a typed data date survives): TEST-ONLY fixes (RS-FIX1, Sonnet, anti-weakening), each red BY NAME
+  on V6 / V7 / V11 re-created from RS-V1's notes; re-verify RS-RV1 (Opus: these tests guard a LAW 2 disclosure).
+
+## R-162 (14:17Z) — lane RS DONE (RS-RV1 PASS: 26 of 26 mutants red by name) and CARRIED INTO #738
+- The lead read the src diff whole (web/lodestar_studio.py +40: RESTORED_SHADING one source; restored_shading = no schedule AND no
+  digest AND a done part; _restored_notices on the DRAWN document; page_model only). Applied on 16e742d; LODESTAR.pyz rebuilt
+  (1,952,457 bytes, 59 members), wheel + nine installers rebuilt; gate: restored_shading 57, pyz 36, installers 75, state_docs 5,
+  precommit 179, stopped_tasks 22, py310 11; ruff / format / mypy (195) / bandit clean.
+- BACKLOG (NOTES): RS-RV1 N1 (the settings test's docstring names the scripted-route state; it reads the served page) and N2 (the
+  title case has no witness that the title was taken); RS-V1: the notice sits below the first screen at 1440x1100, and stays
+  while a date window hides every shaded bar. Stage E.
