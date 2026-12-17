@@ -10,8 +10,10 @@ stages, and the sentence that matters most — nothing leaves this computer, and
 
 The v1 page borrowed Polaris²'s boot screen (its particle field and its Boot Audio Hum); the
 design replaces that column with the teaching animation and has no sound, so LODESTAR 2.0 loads
-nothing of Polaris²'s here. The opt-out keeps v1's storage key (``sf-boot-skip``, read by
-``static/lodestar_launch.js`` before the page paints) so an operator who chose it keeps it.
+nothing of Polaris²'s here but ONE file, ``/static/printguard.js`` (lane P, R-100 Q3: the rule
+that says whether a browser can mark every printed sheet, served unchanged). The opt-out keeps
+v1's storage key (``sf-boot-skip``, read by ``static/lodestar_launch.js`` before the page paints)
+so an operator who chose it keeps it.
 
 §7a's rules hold: the compliance chrome is not optional off the shell (the marking bars top and
 bottom, the handling drawer, the credit); no invented number (an empty studio shows an em dash);
@@ -32,6 +34,7 @@ from schedule_forensics.web.lodestar_shell import (
     credit_html,
     json_block,
     mark_bar,
+    print_guard,
 )
 from schedule_forensics.web.lodestar_studio import list_to_slide
 from schedule_forensics.web.onepager_common import OnePagerSession
@@ -158,6 +161,7 @@ def lodestar_launch_html(
 <meta name="google" content="notranslate"><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Launch — {NAME}</title>
 <link rel=icon href="/static/lodestar.ico">
+<script src="/static/printguard.js"></script>
 <script src="/static/lodestar_view.js"></script>
 {boot}
 <script src="/static/lodestar_launch.js"></script>
@@ -216,4 +220,5 @@ def lodestar_launch_html(
 </div>
 {mark_bar(unclassified, "bottom")}
 </div>
+{print_guard(unclassified)}
 </body></html>"""

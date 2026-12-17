@@ -38,8 +38,13 @@ from web.browser_chrome import chrome_kwargs
 #: H's one-slide census (P10, d20f393d): elements outside the slide and the toasts, ids, the
 #: sorted ids' sha256 (16 hex) and the slide svg's elements — the example list / pair loaded.
 H_CENSUS = {
-    "/onepager": (594, 92, "769628da7e5ba64a", 143),
-    "/onepager-compare": (878, 99, "ccbc287568f5ab48", 194),
+    # MOVED BY NAME 594 -> 599 and 878 -> 883 (lane P, R-169; R-100 Q7): the print guard's five
+    # elements (a body child: itself, its two bars, the notice, the "nothing prints" sentence);
+    # no id, so the ids, their sha and the svg's count stay. Was:
+    #     "/onepager": (594, 92, "769628da7e5ba64a", 143),
+    #     "/onepager-compare": (878, 99, "ccbc287568f5ab48", 194),
+    "/onepager": (599, 92, "769628da7e5ba64a", 143),
+    "/onepager-compare": (883, 99, "ccbc287568f5ab48", 194),
 }
 CENSUS = """() => {
   const all = [...document.querySelectorAll('body *')]

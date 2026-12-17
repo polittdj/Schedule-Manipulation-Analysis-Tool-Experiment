@@ -516,13 +516,58 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
   .ls-print-zone .lss-rings,.ls-print-zone .lss-drag,.ls-print-zone .ls-demo-note{display:none!important}
   .ls-noscript-slide{display:none!important}
   /* a deck: the studio leaves the print; each slide prints on a sheet of its own, between its
-     two marking strips (one landscape sheet on Letter and on A4: 7.3in fits both) */
+     two marking strips: the sheet is the page area's height after the dialog's paper, margins
+     and scale (100vh in print), so one slide is one sheet on any paper (E-04-F1, lane P) */
   body.ls-app.ls-paged .ls-root{display:none!important}
   body.ls-app #lsPrintPages,body.ls-app #lsPrintPages *{visibility:visible}
   #lsPrintPages{position:static;width:auto}
-  .ls-print-page{height:7.3in;display:grid;grid-template-rows:auto minmax(0,1fr) auto;break-after:page;break-inside:avoid;background:var(--bg-panel)}
+  .ls-print-page{height:100vh;box-sizing:border-box;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;break-after:page;break-inside:avoid;background:var(--bg-panel)}
   .ls-print-page:last-child{break-after:auto}
   .ls-print-page .ls-print-mark{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ls-print-host{min-height:0}
   .ls-print-host svg{display:block;width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* the print guard (lane P, R-77 answer 1; R-100 Q2-Q5): LODESTAR marks every sheet IN THE FLOW,
+   so a print is marked on every sheet only where the browser lays it out as Chromium does.
+   printguard.js (POLARIS's, ADR-0566, served unchanged) sets html.sf-print-marks only where the
+   browser shows it is Chromium 131+; otherwise — another browser, scripting off, the file not
+   loaded — the print is ONE sheet: the marking, a notice, the marking (.ls-print-guard, a body
+   child the frame renders, never on screen). The hide rule and the force rule are held three ways
+   (unlayered; id-boosted, for a browser without @layer; inside @layer, which out-ranks a page
+   rule of any specificity), as R-70 / R-71 hold POLARIS's; the visibility force answers
+   LODESTAR's own body.ls-app *{visibility:hidden}. The force reaches the guard's CHILDREN too
+   (its bars and its notice, never .ls-guard-empty), in the same three copies: a page rule on the
+   body's descendants (body *) hid or moved them otherwise (P-FIX3, R-182). Of the three, only the
+   plain copies (the guard's, its children's) carry position:static. Lifted, a page with nothing to print (the launch page, an empty studio)
+   prints the same sheet with "Nothing on this page prints" in place of the notice, its guard and
+   children forced by ONE unlayered copy. Colours from tokens only (print switches them to the
+   Bright values). */
+.ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}
+@media print{
+  .ls-print-guard .ls-mark-bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ls-print-guard .ls-guard-notice,.ls-print-guard .ls-guard-empty{margin:10mm 0;padding:4mm;
+    font:700 12pt/1.4 var(--font-sans);text-align:center;color:var(--text-primary);
+    background:var(--bg-panel);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}
+  html:not(.sf-print-marks) body>.ls-print-guard{display:block!important;visibility:visible!important;
+    position:static!important}
+  html:not(.sf-print-marks) body>.ls-print-guard *{visibility:visible!important}
+  html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important;position:static!important}
+  html:not(.sf-print-marks):not(#ls-print-guard) body>*:not(.ls-print-guard){display:none!important}
+  html:not(.sf-print-marks):not(#ls-print-guard) body>.ls-print-guard{display:block!important}
+  html:not(.sf-print-marks):not(#ls-print-guard) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important}
+  @layer ls-print-guard{
+    html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}
+    html:not(.sf-print-marks) body>.ls-print-guard{display:block!important}
+    html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important}
+  }
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone)) .ls-root{display:none!important}
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard{
+    display:block!important;visibility:visible!important;position:static!important}
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard *{
+    visibility:visible!important}
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard .ls-guard-notice{display:none}
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard>:not(.ls-guard-notice){
+    display:block!important;position:static!important}
 }

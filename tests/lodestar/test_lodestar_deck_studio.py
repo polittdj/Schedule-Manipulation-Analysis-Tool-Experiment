@@ -190,9 +190,14 @@ H_FINE = (
 )
 NEW_FINE = (
     "Every export carries every slide — their lists, dates, logic links and risks — so dropping it "
-    "on “Restore a slide” brings the slides back. Print makes a page for each slide; a PDF saved "
-    "from the Print dialog cannot be restored."
+    "on “Restore a slide” brings the slides back. Print makes a page for each slide in Microsoft "
+    "Edge or Google Chrome (another browser prints one page that says it cannot mark every page); "
+    "a PDF saved from the Print dialog cannot be restored."
 )
+# MOVED BY NAME (lane P, R-169; R-100 Q6 — a sentence the guard makes false is corrected in the
+# change, R-97): "a page for each slide" is true only where the guard lifts. Was:
+#     "… brings the slides back. Print makes a page for each slide; a PDF saved "
+#     "from the Print dialog cannot be restored."
 #: The driving-slack section's last sentence (a pair of schedules' rail): H's, which said the
 #: slide draws no driving slack, and stage D2e's (ruling 15; the operator may reword).
 H_SLACK = (

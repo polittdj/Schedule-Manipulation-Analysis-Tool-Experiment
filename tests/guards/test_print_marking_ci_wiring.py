@@ -1,6 +1,7 @@
-"""The CI job that witnesses LAW 1 on paper is in ``check``'s needs, runs both print modules, fails
-on a skip and on too few PASSED tests, and carries none of the keys that can switch it or ``check``
-off (R-104 / R-116 Q4 / R-119 T1 / R-128, ADR-0568).
+"""The CI job that witnesses LAW 1 on paper is in ``check``'s needs, runs all four print modules
+(POLARIS's two and LODESTAR's two), fails on a skip and on too few PASSED tests, and carries
+none of the keys that can switch it or ``check`` off (R-104 / R-116 Q4 / R-119 T1 / R-128,
+ADR-0568).
 
 What ``check``'s needs buy, exactly: a red ``print-marking`` leaves ``check`` SKIPPED — it never
 RUNS, so it never says "all matrix jobs passed" over a red sheet. That does NOT make GitHub refuse
@@ -16,8 +17,16 @@ and the others each test names. They do not, and cannot, hold GitHub's own merge
 ``tests/web/test_print_guard_non_chromium_browser.py`` read every printed sheet of a POLARIS page.
 They are a LAW 1 witness only where CI runs them in a job a merge waits for: the ``browser`` job
 runs them too, but it is outside ``check``'s ``needs`` for its render flakes. So ``ci.yml`` has a
-``print-marking`` job, in ``check``'s ``needs``, that runs ONLY the two modules and fails when
-pytest reports a skip (both modules skip without playwright: a skipped witness read no sheet).
+``print-marking`` job, in ``check``'s ``needs``, that runs ONLY the print modules and fails when
+pytest reports a skip (every module skips without playwright: a skipped witness read no sheet).
+
+LODESTAR 2.5's lane P adds its own two (R-187 P-V2 TEETH-CI): ``tests/lodestar/
+test_lodestar_print_sheets_browser.py`` and ``tests/lodestar/test_lodestar_print_guard_browser.py``
+read every printed sheet of a LODESTAR page (a deck, one slide, a Compare deck, the launch page)
+the same way, and ran only in the ``browser`` job, outside ``check``'s ``needs`` — the hole
+ADR-0568 closed for POLARIS, open for LODESTAR until the job named all four. The sheets module
+holds one test that needs Java (it reads a schedule through the real converter): without a JDK it
+SKIPS, which the job turns into a failure, so the job carries the ``browser`` job's JDK step.
 
 HOT-V1 (T1) measured that nothing held that wiring: the job taken out of ``check``'s ``needs``, cut
 to one module, or with its skip-is-a-failure block removed, and every test stayed green. Each of
@@ -43,15 +52,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 
-#: the job, and the two modules it must run — named here, not read from the workflow
+#: the job, and the print modules it must run — named here, not read from the workflow
 JOB = "print-marking"
-#: the fewest tests the job must see PASSED: what the two modules hold (cui 89 + guard 122,
-#: measured on this tree: 83 + 122 = 205 at R-122, + 6 at R-128). Named here, not read from the
-#: workflow.
-MIN_PASSED = 211
+#: the fewest tests the job must see PASSED: what the four modules hold (POLARIS's cui 89 + guard
+#: 122, measured on this tree: 83 + 122 = 205 at R-122, + 6 at R-128 = 211; LODESTAR's sheets 18 +
+#: guard 182 = 200, R-187 P-FIX4 — 411 in all, each module's count read from a full run of the
+#: four on this tree with every one PASSED, none skipped). Named here, not read from the workflow.
+MIN_PASSED = 411
 MODULES = (
     "tests/web/test_cui_marking_every_sheet_browser.py",
     "tests/web/test_print_guard_non_chromium_browser.py",
+    "tests/lodestar/test_lodestar_print_sheets_browser.py",
+    "tests/lodestar/test_lodestar_print_guard_browser.py",
 )
 
 
@@ -121,8 +133,9 @@ def test_the_print_job_is_in_checks_needs() -> None:
 
 
 def test_the_print_job_runs_both_print_modules_and_only_them() -> None:
-    """The job's pytest runs exactly the two print modules, with nothing deselected. Red on HOT-V1's
-    ``ciOneModule`` (the guard module alone)."""
+    """The job's pytest runs exactly the four print modules (POLARIS's two, LODESTAR's two), with
+    nothing deselected. Red on HOT-V1's ``ciOneModule`` (the guard module alone) and on lane P's
+    ``ciNoLodestar`` (the job as it stood before R-187: POLARIS's two modules only)."""
     for module in MODULES:
         assert (ROOT / module).is_file(), module
     runs = _runs(_job(JOB))
@@ -135,6 +148,18 @@ def test_the_print_job_runs_both_print_modules_and_only_them() -> None:
             narrowing,
             calls[0],
         )
+
+
+def test_the_print_job_gives_lodestars_java_test_a_jdk_only_root_can_change() -> None:
+    """LODESTAR's sheets module reads a schedule through the real converter (one Java-gated test:
+    it skips without a ``java``, and the converter's guard refuses a JDK any account can write —
+    the runner image ships its JDKs world-writable). The job carries the ``browser`` job's step,
+    BEFORE its pytest line. Red on lane P's ``ciNoJdk`` (the step removed, or moved after it)."""
+    runs = _runs(_job(JOB))
+    step = re.search(r"(?m)^sudo chmod -R go-w /usr/lib/jvm$", runs)
+    call = re.search(r"(?m)^pytest\b", runs)
+    assert step and call, (bool(step), bool(call), runs)
+    assert step.start() < call.start(), "the JDK step runs after pytest"
 
 
 def test_a_skipped_print_run_fails_the_job() -> None:

@@ -50,7 +50,9 @@ TABS: tuple[tuple[str, str, str, str], ...] = (
     ("/onepager", "timeline", "Timeline", "rows-3"),
     ("/onepager-compare", "compare", "Compare", "git-compare-arrows"),
 )
-#: Head assets: the view switch FIRST (pre-paint, synchronous), then the two style sheets.
+#: Head assets: the print guard's script FIRST (POLARIS's ``printguard.js``, lane P — its class
+#: is on ``<html>`` and its print listeners run before anything can print), then the view switch
+#: (pre-paint, synchronous), then the two style sheets.
 #: R-L1 (5): what a page shows can leave by the BROWSER's own translation, which sends it to a
 #: service of its own. Every page LODESTAR serves opts out where the web has an opt-out:
 #: ``translate="no"`` on ``<html>`` (the standard) and this meta in ``<head>`` (Google's, which
@@ -60,6 +62,7 @@ NO_TRANSLATE = '<meta name="google" content="notranslate">'
 
 _HEAD = (
     '<link rel=icon href="/static/lodestar.ico">'
+    '<script src="/static/printguard.js"></script>'
     '<script src="/static/lodestar_view.js"></script>'
     '<link rel=stylesheet href="/static/lodestar_tokens.css">'
     '<link rel=stylesheet href="/static/lodestar_studio.css">'
@@ -98,6 +101,32 @@ def mark_bar(unclassified: bool, where: str) -> str:
     return (
         f'<div class="ls-mark-bar cui-banner {cls} {where}" data-ls-mark data-no-i18n role=note '
         f'style="background:{ground};color:{ink}">{_e(text)}</div>'
+    )
+
+
+#: The print guard's notice — ``chrome._PRINT_GUARD_NOTICE`` word for word (a test holds the two
+#: equal), and the sentence the guard's sheet says where there is nothing to print.
+PRINT_GUARD_NOTICE = (
+    "This browser cannot mark every printed sheet. Print this page from Microsoft Edge or "
+    "Google Chrome."
+)
+PRINT_NOTHING = "Nothing on this page prints. Load a list or a schedule, then print its slides."
+
+
+def print_guard(unclassified: bool) -> str:
+    """The print guard (R-77 answer 1): a BODY child shown only in print — the session's marking,
+    the notice (or the "nothing prints" sentence), the marking. ``data-ls-mark`` so the in-page
+    switch repaints its bars as it repaints the frame's."""
+    cls, text = marking(unclassified)
+    ground, ink = _MARKING_COLOURS[cls]
+    bar = (
+        f'<div class="ls-mark-bar ls-guard-mark" data-ls-mark '
+        f'style="background:{ground};color:{ink}">{_e(text)}</div>'
+    )
+    return (
+        f"<div class=ls-print-guard data-no-i18n>{bar}"
+        f"<p class=ls-guard-notice>{_e(PRINT_GUARD_NOTICE)}</p>"
+        f"<p class=ls-guard-empty>{_e(PRINT_NOTHING)}</p>{bar}</div>"
     )
 
 
@@ -296,7 +325,7 @@ def frame(
         f"<div class=ls-work>{work}</div>"
         f"{status_bar()}"
         f"{mark_bar(unclassified, 'bottom')}"
-        f"{overlays()}</div>{data}{tail}</body></html>"
+        f"{overlays()}</div>{print_guard(unclassified)}{data}{tail}</body></html>"
     )
 
 

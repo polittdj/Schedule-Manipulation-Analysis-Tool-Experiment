@@ -2059,7 +2059,9 @@ def _export_section(model: PageModel) -> str:
         )
         + "<div class=ls-fine>Every export carries every slide — their lists, dates, logic links "
         "and risks — so dropping it on “Restore a slide” brings the slides back. Print makes a "
-        "page for each slide; a PDF saved from the Print dialog cannot be restored.</div>"
+        "page for each slide in Microsoft Edge or Google Chrome (another browser prints one "
+        "page that says it cannot mark every page); a PDF saved from the Print dialog cannot "
+        "be restored.</div>"
     )
     return _sec("4 · Take it with you", body, tour="export")
 

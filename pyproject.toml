@@ -321,7 +321,9 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 # (e.g. it collapses dcma14's multi-line `status = (...)` — indented inside a function in the real
 # file — into a 103-col one-liner that appears nowhere in the tree). A formatter must never edit
 # evidence, so audit markdown is excluded. Everything else, including all other docs, still formats.
-exclude = ["audit/*.md"]
+# Session 19's CP-AUDIT notes (the operator's audit and its verifiers' records) are the same class:
+# evidence quoted verbatim, whose fenced python is not ours to re-flow.
+exclude = ["audit/*.md", "docs/STATE/lodestar-2.4-build/wip/notes/session19/CP-AUDIT/**/*.md"]
 
 # --- mypy: types ---------------------------------------------------------------
 [tool.mypy]

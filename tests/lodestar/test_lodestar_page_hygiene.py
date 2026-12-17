@@ -200,8 +200,10 @@ def served(live: cc.Live, which: str) -> str:
 def test_every_page_opts_out_of_the_browsers_translation(live: cc.Live, which: str) -> None:
     """R-L1 (5): a browser's translation sends what a page shows to a service of its own. Every
     page LODESTAR serves asks it not to — ``translate="no"`` on ``<html>`` (the web's standard
-    opt-out) and Google's ``notranslate`` meta in ``<head>`` (Chrome's and Edge's own). Seen red
-    on the tree before P1: no page carried either."""
+    opt-out) and Google's ``notranslate`` meta in ``<head>`` (Chrome's and Edge's own: the one
+    Chromium 158 honours for its offer — ``translate="no"`` alone did NOT stop it, measured in a
+    headed Chromium by lane P's attack, ATTACK-P P8). Seen red on the tree before P1: no page
+    carried either."""
     page = served(live, which)
     read = tags(page)
     (root,) = [a for tag, a in read.tags if tag == "html"]

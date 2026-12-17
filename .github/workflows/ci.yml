@@ -135,6 +135,12 @@ jobs:
           python -m pip install -e '.[dev,browser]'
           python -m playwright install --with-deps chromium
 
+      - name: A JDK only root can change (ADR-0550's amendment, C5)
+        # The tool judges the Java it runs, and this image ships its JDKs world-writable (measured on
+        # #741: temurin-25's bin/java -rwxrwxrwx) - on a machine with more than one account that is
+        # exactly what the guard refuses. Give the real-converter tests the JDK an operator has.
+        run: sudo chmod -R go-w /usr/lib/jvm
+
       # BROWSER-ORPHAN-01: this step used to name ONE module by hand. A computed census found the
       # same hardcoded-chromium pattern in 23 MORE, holding 94 tests that neither CI path ever
       # executed — five of them failing the whole time, under a green badge. Measured by
@@ -199,7 +205,12 @@ jobs:
 
   # LAW 1 on paper (R-104 / ADR-0568): every printed sheet of a POLARIS page carries the session's
   # marking at the print dialog's margins, and a browser that cannot mark every sheet prints ONE
-  # marked sheet (ADR-0566). These two modules are the witness: the paper itself read sheet by
+  # marked sheet (ADR-0566). LODESTAR's pages are held the same way (LODESTAR 2.5, lane P; R-187
+  # TEETH-CI): its two print modules (`tests/lodestar/test_lodestar_print_sheets_browser.py`, the
+  # deck / one-slide / Compare sheets, and `test_lodestar_print_guard_browser.py`, the guard's one
+  # sheet) ran only in the `browser` job below `check`'s `needs`, so a red LODESTAR sheet could
+  # not turn `check` red — ADR-0568's hole, open for LODESTAR until this job named them. These four
+  # modules are the witness: the paper itself read sheet by
   # sheet (a std-lib PDF reader, no poppler), the dialog's "Margins: None" simulated by an injected
   # @page margin (measured faithful to the real dialog, sheet for sheet, in Chromium 158, for a page
   # printed from its top — NOT for one printed while scrolled, which only the dialog clips: R-122),
@@ -231,13 +242,19 @@ jobs:
           python -m pip install -e '.[dev,browser]'
           python -m playwright install --with-deps chromium
 
+      # LODESTAR's sheets module has one test that reads a schedule through the real converter
+      # (Java-gated: it SKIPS without a JDK, and a skip here is a FAILURE). The same step as the
+      # `browser` job's: the tool judges the Java it runs, and the runner's JDKs are world-writable.
+      - name: A JDK only root can change (ADR-0550's amendment, C5)
+        run: sudo chmod -R go-w /usr/lib/jvm
+
       # `set -o pipefail` is load-bearing (GitHub's shell is `bash -e {0}`, no pipefail: `pytest |
-      # tee` would yield TEE's exit code). A skip is a FAILURE: both modules skip without
+      # tee` would yield TEE's exit code). A skip is a FAILURE: every module skips without
       # playwright, and a witness that skipped measured nothing.
       - name: Every sheet carries the marking, and a skip is a FAILURE
         run: |
           set -o pipefail
-          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py -p no:cacheprovider -rs 2>&1 | tee print.txt
+          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py tests/lodestar/test_lodestar_print_sheets_browser.py tests/lodestar/test_lodestar_print_guard_browser.py -p no:cacheprovider -rs 2>&1 | tee print.txt
           if grep -qE "^SKIPPED|[0-9]+ skipped" print.txt; then
             echo "::error::the print-marking witness SKIPPED — no sheet was read"
             grep -E "^SKIPPED" print.txt || true
@@ -246,10 +263,11 @@ jobs:
           # A run that PASSED too few tests read too few sheets, and exits 0 all the same: `--co`
           # (on this line or through PYTEST_ADDOPTS) only collects ("N tests collected", no
           # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
-          # least the tests the two modules hold (R-122). Raise the floor with the modules.
+          # least the tests the four modules hold (R-122; 411 = POLARIS's 89 + 122 and LODESTAR's
+          # 18 + 182, R-187). Raise the floor with the modules.
           passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
-          if [ "${passed:-0}" -lt 211 ]; then
-            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 211"
+          if [ "${passed:-0}" -lt 411 ]; then
+            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 411"
             exit 1
           fi
 

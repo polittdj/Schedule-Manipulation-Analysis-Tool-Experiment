@@ -201,12 +201,14 @@ _SLOT_MOVED = (
 #: The documents a slot generation counts: the Timeline's list and Compare's PRIOR and CURRENT.
 SLOTS: tuple[str, ...] = ("onepager", "prior", "current")
 
-#: The ONLY static files LODESTAR serves (ADR-0543, LODESTAR 2.0 — none of Polaris²'s): the view
+#: The ONLY static files LODESTAR serves (ADR-0543, LODESTAR 2.0 — none of Polaris²'s but ONE:
+#: ``printguard.js``, ADR-0566's print guard, shared so both programs keep one rule): the view
 #: switch (pre-paint), the A1 design tokens and the studio's styles, the slide's painter, the
 #: studio's controller, the launch page's script and styles, the vendored fonts and their licence,
 #: and the icon. Loaded once, at start, from the package (inside the .pyz or on disk alike); a name
 #: is looked up EXACTLY — never joined onto a path — and anything else under /static/ is a 404.
 STATIC_ASSETS: dict[str, str] = {
+    "printguard.js": "text/javascript; charset=utf-8",
     "lodestar_view.js": "text/javascript; charset=utf-8",
     "lodestar_slide.js": "text/javascript; charset=utf-8",
     "lodestar_studio.js": "text/javascript; charset=utf-8",

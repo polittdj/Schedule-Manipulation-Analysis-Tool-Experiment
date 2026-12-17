@@ -1657,9 +1657,9 @@ def test_a_source_line_longer_than_one_line_of_type_is_whole_on_every_sheet(
     half of type high), and where it does not, in one; nothing of it is clipped (its text is no
     wider and no taller than the box that shows it); the box lies inside the sheet, under the
     slide and over the second strip; and every character shows ink where it stands. The real
-    ``page.pdf()`` holds one page a slide on Letter, on A4 and on Legal — and on the narrow
-    sheet for ONE slide (a deck's sheet is 7.3 in high whatever the paper — stage Pb's — so on a
-    sheet that short it runs over pages: there only the layout is held).
+    ``page.pdf()`` holds one page a slide on Letter, on A4, on Legal and on the narrow sheet,
+    for ONE slide and for a deck alike (a deck's sheet is the page area's height after the
+    paper, the margins and the scale — lane P, E-04-F1 — so a deck prints K sheets on A6 too).
 
     The paper is a STAND-IN here — print media in a viewport of the paper's printable box,
     worked by hand from the stylesheet's ``@page`` rule (which is asserted): CI's workflow
@@ -1693,8 +1693,11 @@ def test_a_source_line_longer_than_one_line_of_type_is_whole_on_every_sheet(
                 assert (whole["rows"] >= 2, tall) == (needs, needs), (paper, n, whole)
             page.evaluate(_AFTER_PRINT)
             assert page.evaluate(_LINES_LEFT) == 0
-            if k == 1 or paper != "A6":
-                assert _pdf_pages(page, paper) == k, paper
+            # TIGHTENED BY NAME (lane P, R-169; E-04-F1): a deck too prints one sheet a slide on
+            # every paper, A6 included. Was:
+            #     if k == 1 or paper != "A6":
+            #         assert _pdf_pages(page, paper) == k, paper
+            assert _pdf_pages(page, paper) == k, paper
 
 
 #: The print rule's ink AND its wrapping, and the sheets' grid rows (the slide box's and a deck
@@ -1729,7 +1732,8 @@ CUTS = {
     # kept on one line and NOT clipped: the box itself runs off the sheet's edge
     "one-line": (PRINT_WRAP, PRINT_INK + ";white-space:nowrap", "A4", f"not {sb._PLACED}"),
     # whole, under its slide and over its strip — and both pushed past the sheet's foot by a
-    # slide that takes 7.3 in of a sheet 7.7 in (the slide box) or 7.3 in (a deck's sheet) high
+    # slide that takes 7.3 in of a sheet 7.7 in high (the slide box and, since lane P, a deck's
+    # sheet: both are the page area on Letter at the .4in margins)
     "under-the-foot": (
         SHEET_ROWS,
         "grid-template-rows:auto 7.3in auto",

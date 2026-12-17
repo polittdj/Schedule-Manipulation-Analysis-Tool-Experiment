@@ -8,9 +8,11 @@ test.
 
 Re-aimed by ADR-0543: v1 borrowed Polaris²'s boot screen (``launch.js`` / ``launch_audio.js`` /
 ``launch.css`` / ``theme.js``, the ``sfBoot*`` ids, a particle canvas and the Boot Audio Hum);
-LODESTAR 2.0 loads NONE of Polaris²'s files — its boot data is ``script#lsBoot`` and its script
-``lodestar_launch.js``. The canvas and the hum were retired by the design (no sound, no canvas:
-pinned absent here and in the browser module); their remaining intent — brand, copy, facts,
+LODESTAR 2.0 loads NONE of Polaris²'s boot files — its boot data is ``script#lsBoot`` and its
+script ``lodestar_launch.js`` (it loads ONE other file of Polaris²'s, ``printguard.js``, on lane P's
+R-100 Q3; the text said "NONE of Polaris²'s files" until R-173). The canvas and the hum were
+retired by the design (no sound, no canvas: pinned absent here and in the browser module); their
+remaining intent — brand, copy, facts,
 chrome, assets served from the package — is carried by the tests below.
 """
 
@@ -64,6 +66,8 @@ def _tiles(page: str) -> list[str]:
 #: What LODESTAR 2.0's launch page loads (ADR-0543) — and the Polaris² files v1 borrowed, which
 #: it must not.
 _LAUNCH_ASSETS = {
+    # ADDED BY NAME (lane P, R-169; R-100 Q3 / Q7): POLARIS's print guard, the ONE shared file
+    "/static/printguard.js",
     "/static/lodestar.ico",
     "/static/lodestar_view.js",
     "/static/lodestar_launch.js",
@@ -138,7 +142,11 @@ def test_the_compliance_chrome_and_the_drawer_are_the_frames_own(
 ) -> None:
     port = live[0].server_port
     page = request(port, "GET", "/launch").text
-    assert page.count(CUI_MARKING) == 2 and UNCLASSIFIED_MARKING not in page
+    # MOVED BY NAME 2 -> 4 (lane P, R-169; R-100 Q7): the print guard's own two bars carry the
+    # marking text in the HTML (a print with scripting off is marked); the frame's own bars are
+    # still exactly two (the regex below, unmoved). Was:
+    #     assert page.count(CUI_MARKING) == 2 and UNCLASSIFIED_MARKING not in page
+    assert page.count(CUI_MARKING) == 4 and UNCLASSIFIED_MARKING not in page
     # the frame's own bars (lodestar_shell.mark_bar), in their fixed colours (ADR-0543)
     bars = re.findall(r'<div class="ls-mark-bar cui-banner (\w+) (\w+)"[^>]*style="([^"]*)"', page)
     assert bars == [
@@ -151,7 +159,9 @@ def test_the_compliance_chrome_and_the_drawer_are_the_frames_own(
     # the marking switch reaches this page too
     assert form(port, "/marking", {"marking": "unclassified", "next": "/onepager"}).status == 303
     page = request(port, "GET", "/launch").text
-    assert page.count(UNCLASSIFIED_MARKING) == 2 and CUI_MARKING not in page
+    # MOVED BY NAME 2 -> 4, as above. Was:
+    #     assert page.count(UNCLASSIFIED_MARKING) == 2 and CUI_MARKING not in page
+    assert page.count(UNCLASSIFIED_MARKING) == 4 and CUI_MARKING not in page
     assert re.findall(r'<div class="ls-mark-bar cui-banner (\w+) (\w+)"', page) == [
         ("unclassified", "top"),
         ("unclassified", "bottom"),

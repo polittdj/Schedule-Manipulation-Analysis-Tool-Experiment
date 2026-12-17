@@ -103,8 +103,18 @@ Every change redraws the slide at once — no page reload.
   and the **change log** — **Excel** downloads it (the change log is a sheet of its own), and the
   full-screen button shows the slide on its own.
 * **PowerPoint**, **Excel** and **PDF** export the slide — each file carries the slide's record, so
-  it can be dropped back on **Restore a slide**. **Print** prints the slide alone, with its marking,
-  for paper.
+  it can be dropped back on **Restore a slide**. **Print** prints each slide on a sheet of its own,
+  between its two marking strips, on any paper and at any scale in Microsoft Edge or Google Chrome;
+  another browser — or a browser with scripting switched off — prints ONE sheet with the marking and
+  a note that it cannot mark every page. Just before it prints, the page clears any text you have
+  selected, so the print box does not offer "Selection only" (that option printed a sheet without
+  the marking); text selected inside a slide-title box can still be selected after the print, and the
+  box is not offered then either.
+  With scripting switched off nothing can clear a selection: part of the page selected and printed
+  with "Selection only" still comes out as one blank sheet without the marking (nothing of the
+  slide is on it) — do not use that option. Measured in Chromium only, with Save as PDF: a
+  printer's own margins, and Firefox and Safari, were not tried; on the smallest paper at the
+  largest scale (A6 at 200 %) a very long Compare source line can cut the bottom strip.
 * The view menu at the top switches between four views — **Dark**, **Bright**, **High contrast**
   and **Console**; the browser remembers your choice.
 

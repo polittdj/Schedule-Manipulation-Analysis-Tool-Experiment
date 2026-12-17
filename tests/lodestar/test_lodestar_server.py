@@ -460,7 +460,8 @@ def test_every_asset_the_pages_load_is_served_and_there_is_no_ai(
     tags = _Tags(page).tags
     srcs = [str(a["src"]) for t, a in tags if t == "script" and a.get("src")]
     hrefs = [str(a["href"]) for t, a in tags if t == "link" and a.get("href")]
-    # LODESTAR 2.0 loads its OWN files and none of Polaris²'s (ADR-0543): re-aimed from v1's
+    # LODESTAR 2.0 loads its OWN files and, of Polaris²'s, ONE: printguard.js (ADR-0543, lane P /
+    # R-100 Q3 — the text said "none of Polaris²'s" until R-173): re-aimed from v1's
     # gantt.js / chartframe.js / theme.js, which the studio no longer needs
     assert srcs == _STUDIO_SCRIPTS, srcs
     assert sorted(hrefs) == sorted(_STUDIO_LINKS), hrefs
@@ -472,9 +473,13 @@ def test_every_asset_the_pages_load_is_served_and_there_is_no_ai(
     assert [(t, k) for t, a in tags for k in a if k.startswith("on")] == []
 
 
-#: What a studio page loads, in order — the view switch in the head (pre-paint), the painter and
-#: the controller at the end of the body — and its icon and two style sheets (typed here).
+#: What a studio page loads, in order — the print guard and the view switch in the head (the
+#: guard first, lane P), the painter and the controller at the end of the body — and its icon and
+#: two style sheets (typed here).
 _STUDIO_SCRIPTS = [
+    # ADDED BY NAME, FIRST (lane P, R-169; R-100 Q3 / Q7): POLARIS's print guard — the list was
+    # ["/static/lodestar_view.js", "/static/lodestar_slide.js", "/static/lodestar_studio.js"]
+    "/static/printguard.js",
     "/static/lodestar_view.js",
     "/static/lodestar_slide.js",
     "/static/lodestar_studio.js",
@@ -1437,6 +1442,9 @@ _STATIC_PROBES = {
     "/static/fonts/LICENSE-fonts.txt": 200,
     "/favicon.ico": 200,
     "/static/lodestar.ico": 200,
+    # POLARIS's print guard — the ONE file of Polaris²'s LODESTAR serves (lane P, R-100 Q3; a new
+    # probe, W11 — not a moved pin)
+    "/static/printguard.js": 200,
     # none of Polaris²'s, though they sit in the same directory (v1 served these four)
     "/static/onepager.js": 404,
     "/static/launch.js": 404,

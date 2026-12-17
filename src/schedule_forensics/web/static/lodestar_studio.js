@@ -795,7 +795,7 @@
       { label: "Export PDF", hint: "⤓ .pdf", run: function () { exportLink("lsPdf"); } },
       { label: S.loaded.risks ? "Replace the risk register" : "Load a risk register", hint: "risks", run: function () { var i = $("lsFileRisks"); if (i) i.click(); } },
       { label: "Restore a slide from an export", hint: "restore", run: function () { var i = $("lsFileRestore"); if (i) i.click(); } },
-      { label: "Print every slide as PDF", hint: "print", run: printSlide },
+      { label: "Print every slide (Edge or Chrome)", hint: "print", run: printSlide },
       { label: "Show all dates", hint: "window", run: function () { act("window", { action: "clear" }); } },
       { label: "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
