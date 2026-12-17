@@ -13,3 +13,33 @@
   chromium 158.0.8127.88 (launch proven); Python 3.10.20 (uv); mypy 2.3.1; ruff 0.16.10; JDK 21; pdfdetach present.
 - Routing (ADR-0564), as R-187: ICON-B / ICON-V Opus high; P-FIX4 Sonnet, P-RV4 Opus high; DD-FIX1 Sonnet, DD-RV1 Opus high,
   DD-V2 FABLE high; R12-FIX3 Opus high, R12-V2 FABLE high. Two agents at a time on this machine (4 CPUs).
+
+## R-189 (23:32Z) — ROUND 2's returns RULED (wf_81b792cb-f9b: 7 of 9 agents ran; DD's chain stopped at DD-FIX1 for a ruling)
+- ICON (ICON-B Opus, ICON-V Opus): 0 PRODUCT, 0 TEETH. The lead READ side-by-side.png: a compass instrument (bezel, 4 + 4
+  ticks, N, red-north / pale-south needle, pivot) at 256 / 128 / 64 / 32; a ring with a red / pale needle at 16; not a star.
+  The preview was SENT to the operator at 23:33Z (their yes / no; default YES). Shortcut premise, measured twice on two real
+  archives: a new archive put in the old one's place writes NOTHING (the star stays); `--shortcut`, or a first run from a new
+  folder, writes LODESTAR-compass.* — so the delivery's steps MUST run `py -3 LODESTAR.pyz --shortcut`. ICON-V's two TEXT
+  (README states the icon-cache premise as fact; a docstring's "by size") are fixed by the lead at the icon's carry-in.
+  UNVERIFIED (no Windows host): that the .lnk is rewritten and Explorer shows the new picture at once — the operator's test.
+  NOT changed, the operator asked (default: leave): the in-page mark is still "✦ LODESTAR" / "Take a star fix".
+- LANE P (P-FIX4 Sonnet, P-RV4 Opus): loop 4 holds, 0 PRODUCT. print-marking runs four modules, floor 411 in ci.yml AND
+  MIN_PASSED (measured 89 + 122 + 18 + 182, twice). LANE P IS DONE -> carried first. Stage E backlog: P-RV4's W13 link-check
+  twin, the "both" test name, the wiring regex's node-id hole (the job's floor catches it). HANDOFF's "two modules / 211"
+  sentence is rewritten at stage F.
+- R1 + R2 (R12-FIX3 Opus, R12-V2 FABLE second verifier): 0 PRODUCT; X1 words fixed (words only: 3,000 workbooks, 0 decisions
+  moved). R1 + R2 ARE DONE -> carried second. Stage E backlog (tests only): T-A (Compare slots' row refusals unwitnessed —
+  FIRST), T-B, T-C, T-D, T-E; TEXT X-2, X-3 (X-1 is in a design note: kept out of the ADR). DISCLOSED in the ADR:
+  N-2 (a workbook row number of 4,301+ digits or a non-decimal digit answers 500 "LODESTAR hit an unexpected error" at three
+  doors, no echo, session untouched — A0923-IMP-005's strict xfail; R-184 N8's "both refuse" is corrected to "a 500"),
+  N-1 (session_payload echoes 20 characters of a record key — pre-existing), N-5.
+- DD (DD-FIX1 Sonnet, tests only): every DD-V1 survivor now red by name (V4 first: Compare pptx + pdf draw CURRENT's status
+  date; the xlsx draws no data date — byte-identical under V4, pinned as an equivalence). Its two open items RULED:
+  (1) E8 TEXT — FIX, words only, Opus (src): with nothing typed and no status date the restore toast says "… (this page:
+  the computer's date), or the computer's date." New default words: "No data date was set in the export: each page draws
+  its schedule's status date, or the computer's date when its schedule has none (this page: <date | the computer's date>)."
+  (2) the F4 census instrument was lost with DD-F2's container AGAIN (never committed): DD-FIX2 rewrites it, clock pinned,
+  and it is committed as *.py.txt this time. Chain: DD-FIX2 Opus -> DD-RV1 Opus -> DD-V2 FABLE (wf_ea6cb309-2db, 23:33Z).
+- CARRY-IN mechanics, measured: PB-final and R12-final patches (built on f197e16) apply with `git apply -3` on #738's head
+  (main merged) with no conflict. The rebuild needs `git fetch --depth 1 origin 163d1942…` first in a new shallow clone
+  (the tool refuses an override it cannot resolve); then 9 of 9 installers pin 163d1942, 0 the graft.
