@@ -1,0 +1,344 @@
+# NOTE (lead A185, 2026-12-17): stored as notes. The MSPDI root literal in _mspdi() is REDACTED to
+# <PROJECT-ROOT-REDACTED> so the repo's CUI pre-commit guard does not read this record as a schedule;
+# restore it (an MSPDI <Project> root with the MS Project namespace) to run the file. The original is
+# the operator's upload of 2026-12-17.
+"""POLARIS critical-path audit — pass/fail evidence (audit of 2026-12-17, repo HEAD ad6bfeb, v1.0.319).
+
+Run against any POLARIS ``src`` tree:
+    POLARIS_SRC=/path/to/repo/src python -m pytest test_polaris_cp_audit.py -v
+Real-file tests also need the two .mpp files and the two SSI Directional Path exports:
+    POLARIS_AUDIT_DATA=<folder holding V1.mpp, V2.mpp, V1_ssi.txt, V2_ssi.txt>
+    SF_MPXJ_HOME=<a converter folder POLARIS accepts>   (Java must be on PATH)
+They are skipped when POLARIS_AUDIT_DATA is unset.
+
+Markers:
+* ``finding``  — fails on HEAD, passes once the finding's fix lands (the fix was proven in a sandbox copy).
+* ``open``     — fails on HEAD and still fails with the sandbox fixes (fix specified, not built here),
+                 written as strict xfail so the suite stays green until someone fixes it.
+* ``coverage`` — a scheduling case the provided files do not contain; passes on HEAD (no defect).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import functools
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.environ.get("POLARIS_SRC", "src"))
+
+from schedule_forensics.engine.cpm import compute_cpm, offset_to_datetime, span_start_datetime  # noqa: E402
+from schedule_forensics.engine.driving_slack import PathTier, compute_driving_slack, driving_path  # noqa: E402
+from schedule_forensics.engine.path_evolution import compute_path_evolution  # noqa: E402
+from schedule_forensics.model.calendar import Calendar  # noqa: E402
+from schedule_forensics.model.relationship import Relationship, RelationshipType  # noqa: E402
+from schedule_forensics.model.schedule import Schedule  # noqa: E402
+from schedule_forensics.model.task import ConstraintType, Task  # noqa: E402
+
+DAY = 480
+MON = dt.datetime(2027, 1, 4, 8, 0)  # Monday
+CAL = Calendar(uid=1, name="Standard", day_segments=((480, 720), (780, 1020)))
+
+
+def sched(tasks, rels=(), **kw) -> Schedule:
+    return Schedule(name="synthetic", project_start=MON, calendar=CAL, calendars=(CAL,),
+                    tasks=tuple(tasks), relationships=tuple(rels), **kw)
+
+
+def link(p, s, typ=RelationshipType.FS, lag=0):
+    return Relationship(predecessor_id=p, successor_id=s, type=typ, lag_minutes=lag)
+
+
+def printed(s: Schedule, uid: int):
+    """The dates POLARIS prints for a task: the engine's own display helper when it exists
+    (the F5 fix), else the HEAD rendering contract (wall if present, else the axis spelling)."""
+    r = compute_cpm(s)
+    import schedule_forensics.engine.cpm as cpm
+    if hasattr(cpm, "display_dates"):
+        return cpm.display_dates(s, r)[uid]
+    t = r.timing(uid)
+    return (t.early_start_wall or span_start_datetime(MON, t.early_start, t.early_finish, CAL),
+            t.early_finish_wall or offset_to_datetime(MON, max(t.early_finish, 0), CAL))
+
+
+# ------------------------------------------------------------------ F1: driving-path membership
+@pytest.mark.finding
+def test_f1_sub_day_slack_is_not_on_the_driving_path():
+    # A (2 d) and B (2 d - 30 min) both feed T. Only A drives T; B has 30 working minutes of
+    # driving slack. SSI's Path 01 holds A and T only (B goes to Path 02).
+    s = sched([Task(unique_id=1, name="A", duration_minutes=2 * DAY),
+               Task(unique_id=2, name="B", duration_minutes=2 * DAY - 30),
+               Task(unique_id=3, name="T", duration_minutes=DAY)],
+              [link(1, 3), link(2, 3)])
+    res = compute_driving_slack(s, 3)
+    assert res[2].driving_slack_minutes == 30
+    assert set(driving_path(s, res)) == {1, 3}
+    assert res[2].tier is PathTier.SECONDARY
+
+
+@pytest.mark.coverage
+def test_tied_parallel_branches_both_stay_on_the_driving_path():
+    s = sched([Task(unique_id=1, name="A", duration_minutes=2 * DAY),
+               Task(unique_id=2, name="B", duration_minutes=2 * DAY),
+               Task(unique_id=3, name="T", duration_minutes=DAY)],
+              [link(1, 3), link(2, 3)])
+    assert set(driving_path(s, compute_driving_slack(s, 3))) == {1, 2, 3}
+
+
+# ------------------------------------------------------------------ F2: endpoint finish movement
+@pytest.mark.finding
+def test_f2_path_evolution_reports_the_target_finish_move_not_the_project_finish():
+    # T (UID 10) slips 5 working days (7 calendar days); an unrelated long task Z holds the
+    # project finish still. With target_uid=10 the analysis must report +7 calendar days.
+    def version(t_days):
+        return sched([Task(unique_id=10, name="T", duration_minutes=t_days * DAY),
+                      Task(unique_id=20, name="Z", duration_minutes=60 * DAY)])
+    v1, v2 = version(5), version(10)
+    ev = compute_path_evolution([v1, v2], [compute_cpm(v1), compute_cpm(v2)], target_uid=10)
+    assert ev.snapshots[1].finish_delta_days == 0  # project finish (unchanged contract)
+    assert getattr(ev.snapshots[1], "target_finish_delta_days", None) == 7
+
+
+# ------------------------------------------------------------------ F5: printed instants
+@pytest.mark.finding
+def test_f5_completed_milestone_prints_its_recorded_actual():
+    a = Task(unique_id=1, name="A", duration_minutes=5 * DAY, percent_complete=100,
+             actual_start=MON, actual_finish=dt.datetime(2027, 1, 8, 17, 0))
+    m = Task(unique_id=2, name="M", duration_minutes=0, is_milestone=True, percent_complete=100,
+             actual_start=dt.datetime(2027, 1, 11, 8, 0), actual_finish=dt.datetime(2027, 1, 11, 8, 0))
+    s = sched([a, m], [link(1, 2)])
+    assert printed(s, 2) == (dt.datetime(2027, 1, 11, 8, 0), dt.datetime(2027, 1, 11, 8, 0))
+
+
+@pytest.mark.finding
+def test_f5_snet_milestone_prints_its_constraint_instant():
+    m = Task(unique_id=1, name="M", duration_minutes=0, is_milestone=True,
+             constraint_type=ConstraintType.SNET, constraint_date=dt.datetime(2027, 1, 11, 8, 0))
+    s = sched([Task(unique_id=2, name="A", duration_minutes=DAY), m], [link(2, 1)])
+    assert printed(s, 1)[1] == dt.datetime(2027, 1, 11, 8, 0)
+
+
+@pytest.mark.coverage
+def test_fs_driven_milestone_keeps_the_predecessor_finish_instant():
+    s = sched([Task(unique_id=1, name="A", duration_minutes=5 * DAY),
+               Task(unique_id=2, name="M", duration_minutes=0, is_milestone=True)], [link(1, 2)])
+    assert printed(s, 2)[1] == dt.datetime(2027, 1, 8, 17, 0)
+
+
+# ------------------------------------------------------------------ F6: level of effort (XER)
+@pytest.mark.open
+@pytest.mark.xfail(strict=True, reason="F6: LOE is scheduled as a normal activity (fix specified, not built)")
+def test_f6_level_of_effort_never_extends_the_project_or_goes_critical():
+    # P6 LOE: A (5 d) -> C (5 d). L spans A..C: A SS-> L, C FF-> L. L's stored duration is
+    # stale (20 d). P6 derives L's dates from A's start and C's finish and never lets it drive.
+    s = sched([Task(unique_id=1, name="A", duration_minutes=5 * DAY),
+               Task(unique_id=2, name="C", duration_minutes=5 * DAY),
+               Task(unique_id=3, name="L", duration_minutes=20 * DAY, is_level_of_effort=True)],
+              [link(1, 2), link(1, 3, RelationshipType.SS), link(2, 3, RelationshipType.FF)])
+    r = compute_cpm(s)
+    assert r.project_finish == 10 * DAY
+    assert 3 not in r.critical_path
+
+
+# ------------------------------------------------------------------ coverage: link types and leads
+@pytest.mark.coverage
+@pytest.mark.parametrize("typ,lag,a_days,b_days,exp_es,exp_ef", [
+    (RelationshipType.SS, DAY, 3, 2, DAY, 3 * DAY),          # SS+1d
+    (RelationshipType.FF, 0, 5, 2, 3 * DAY, 5 * DAY),        # FF
+    (RelationshipType.FS, -DAY, 3, 2, 2 * DAY, 4 * DAY),     # FS with a 1-day lead
+])
+def test_link_types(typ, lag, a_days, b_days, exp_es, exp_ef):
+    s = sched([Task(unique_id=1, name="A", duration_minutes=a_days * DAY),
+               Task(unique_id=2, name="B", duration_minutes=b_days * DAY)], [link(1, 2, typ, lag)])
+    t = compute_cpm(s).timing(2)
+    assert (t.early_start, t.early_finish) == (exp_es, exp_ef)
+
+
+@pytest.mark.coverage
+def test_sf_link_bounds_the_successor_finish_by_the_predecessor_start():
+    a = Task(unique_id=1, name="A", duration_minutes=2 * DAY,
+             constraint_type=ConstraintType.SNET, constraint_date=dt.datetime(2027, 1, 6, 8, 0))
+    s = sched([a, Task(unique_id=2, name="B", duration_minutes=DAY)], [link(1, 2, RelationshipType.SF)])
+    t = compute_cpm(s).timing(2)
+    assert (t.early_start, t.early_finish) == (DAY, 2 * DAY)
+
+
+# ------------------------------------------------------------------ coverage: constraints, deadline
+@pytest.mark.coverage
+def test_mso_later_than_logic_holds_the_task_at_its_date():
+    b = Task(unique_id=2, name="B", duration_minutes=DAY,
+             constraint_type=ConstraintType.MSO, constraint_date=dt.datetime(2027, 1, 7, 8, 0))
+    s = sched([Task(unique_id=1, name="A", duration_minutes=DAY), b], [link(1, 2)])
+    assert compute_cpm(s).timing(2).early_start == 3 * DAY
+
+
+@pytest.mark.coverage
+def test_mso_violated_by_logic_shows_negative_float_on_the_pinned_task():
+    b = Task(unique_id=2, name="B", duration_minutes=DAY,
+             constraint_type=ConstraintType.MSO, constraint_date=dt.datetime(2027, 1, 6, 8, 0))
+    s = sched([Task(unique_id=1, name="A", duration_minutes=5 * DAY), b], [link(1, 2)])
+    t = compute_cpm(s).timing(2)
+    assert t.early_start == 2 * DAY and t.total_float == -3 * DAY
+
+
+@pytest.mark.coverage
+def test_deadline_before_the_early_finish_drives_negative_float():
+    a = Task(unique_id=1, name="A", duration_minutes=5 * DAY, deadline=dt.datetime(2027, 1, 6, 17, 0))
+    assert compute_cpm(sched([a])).timing(1).total_float == -2 * DAY
+
+
+# ------------------------------------------------------------------ coverage: out-of-sequence progress
+@pytest.mark.coverage
+def test_out_of_sequence_started_task_resumes_after_its_predecessor():
+    a = Task(unique_id=1, name="A", duration_minutes=5 * DAY)
+    b = Task(unique_id=2, name="B", duration_minutes=2 * DAY, remaining_duration_minutes=DAY,
+             percent_complete=50, actual_start=MON, stop=dt.datetime(2027, 1, 4, 17, 0),
+             resume=dt.datetime(2027, 1, 5, 8, 0))
+    t = compute_cpm(sched([a, b], [link(1, 2)])).timing(2)
+    assert t.early_finish == 6 * DAY  # remaining 1 d after A's finish, not 2 d from its actual start
+
+
+# ------------------------------------------------------------------ MSPDI-level: calendars and lags
+def _mspdi(cal_xml, tasks_xml):
+    return (f'<?xml ...?><PROJECT-ROOT-REDACTED>'
+            f"<Name>synthetic</Name><StartDate>2027-01-04T08:00:00</StartDate><CalendarUID>1</CalendarUID>"
+            f"<MinutesPerDay>480</MinutesPerDay><MinutesPerWeek>2400</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth>"
+            f"<Calendars>{cal_xml}</Calendars><Tasks>{tasks_xml}</Tasks></Project>")
+
+
+def _wd(day, blocks):
+    if not blocks:
+        return f"<WeekDay><DayType>{day}</DayType><DayWorking>0</DayWorking></WeekDay>"
+    wt = "".join(f"<WorkingTime><FromTime>{a}:00</FromTime><ToTime>{b}:00</ToTime></WorkingTime>" for a, b in blocks)
+    return f"<WeekDay><DayType>{day}</DayType><DayWorking>1</DayWorking><WorkingTimes>{wt}</WorkingTimes></WeekDay>"
+
+
+_STD = [("08:00", "12:00"), ("13:00", "17:00")]
+
+
+def _cal(uid, name, sat=None):
+    days = [_wd(1, None)] + [_wd(d, _STD) for d in (2, 3, 4, 5, 6)] + [_wd(7, sat)]
+    return (f"<Calendar><UID>{uid}</UID><Name>{name}</Name><IsBaseCalendar>1</IsBaseCalendar>"
+            f"<BaseCalendarUID>-1</BaseCalendarUID><WeekDays>{''.join(days)}</WeekDays></Calendar>")
+
+
+def _task(uid, hours, cal=None, preds=""):
+    c = f"<CalendarUID>{cal}</CalendarUID>" if cal is not None else ""
+    return (f"<Task><UID>{uid}</UID><ID>{uid}</ID><Name>T{uid}</Name><Duration>PT{hours}H0M0S</Duration>"
+            f"<DurationFormat>7</DurationFormat><Start>2027-01-04T08:00:00</Start><Manual>0</Manual>{c}{preds}</Task>")
+
+
+def _link(pred, tenths=0, fmt=7):
+    return (f"<PredecessorLink><PredecessorUID>{pred}</PredecessorUID><Type>1</Type>"
+            f"<LinkLag>{tenths}</LinkLag><LagFormat>{fmt}</LagFormat></PredecessorLink>")
+
+
+def _sat7_schedule():
+    from schedule_forensics.importers import parse_mspdi_text
+    return parse_mspdi_text(_mspdi(_cal(1, "Std") + _cal(2, "Sat7", [("08:00", "15:00")]), _task(1, 48, cal=2)))
+
+
+@pytest.mark.finding
+def test_f4_interim_unequal_weekday_hours_are_disclosed():
+    s = _sat7_schedule()
+    assert any("different working hours" in n for n in s.import_notes)
+
+
+@pytest.mark.open
+@pytest.mark.xfail(strict=True, reason="F4: one day length per calendar (fix specified, not built)")
+def test_f4_a_seven_hour_saturday_is_counted_as_seven_hours():
+    # 48 h on Mon-Fri 8 h + Sat 7 h: 40 h + 7 h by Saturday 15:00, the last hour Monday 08-09.
+    r = compute_cpm(_sat7_schedule())
+    assert r.timing(1).early_finish_wall == dt.datetime(2027, 1, 11, 9, 0)
+
+
+@pytest.mark.open
+@pytest.mark.xfail(strict=True, reason="Known A0923-IMP-006: elapsed lag read as working minutes")
+def test_known_imp006_an_elapsed_lag_is_wall_clock_time():
+    from schedule_forensics.importers import parse_mspdi_text
+    # A: 1 d Monday. B: FS + 2 elapsed days (LinkLag 28800 tenths, LagFormat 8) -> Mon 17:00 + 48 h
+    # = Wed 17:00 -> B works Thursday 08-17.
+    s = parse_mspdi_text(_mspdi(_cal(1, "Std"), _task(1, 8) + _task(2, 8, preds=_link(1, 28800, 8))))
+    r = compute_cpm(s)
+    assert offset_to_datetime(MON, r.timing(2).early_finish, s.calendar) == dt.datetime(2027, 1, 7, 17, 0)
+
+
+# ------------------------------------------------------------------ real files (UID 152)
+DATA = os.environ.get("POLARIS_AUDIT_DATA")
+real = pytest.mark.skipif(not DATA, reason="POLARIS_AUDIT_DATA not set")
+
+
+@functools.cache
+def _load(v):
+    from schedule_forensics.importers import parse_mpp
+    return parse_mpp(os.path.join(DATA, f"{v}.mpp"))
+
+
+def _ssi(v):
+    rows = set()
+    for line in open(os.path.join(DATA, f"{v}_ssi.txt"), encoding="utf-8"):
+        p = line.rstrip("\n").split("\t")
+        if len(p) > 6 and p[3].isdigit():
+            rows.add(int(p[3]))
+    return rows
+
+
+@real
+@pytest.mark.finding
+@pytest.mark.parametrize("v,n", [("V1", 76), ("V2", 60)])
+def test_f1_real_driving_path_equals_the_ssi_export(v, n):
+    s = _load(v)
+    assert set(driving_path(s, compute_driving_slack(s, 152))) == _ssi(v) and len(_ssi(v)) == n
+
+
+@real
+@pytest.mark.finding
+def test_f1_f2_real_path_change_and_endpoint_move():
+    v1, v2 = _load("V1"), _load("V2")
+    ev = compute_path_evolution([v1, v2], [compute_cpm(v1), compute_cpm(v2)], target_uid=152)
+    assert (len(ev.snapshots[1].entered), len(ev.snapshots[1].left)) == (0, 16)
+    assert getattr(ev.snapshots[1], "target_finish_delta_days", None) == 930
+
+
+@real
+@pytest.mark.finding
+@pytest.mark.parametrize("v", ["V1", "V2"])
+def test_f5_real_completed_tasks_print_their_recorded_dates(v):
+    s = _load(v)
+    import schedule_forensics.engine.cpm as cpm
+    if not hasattr(cpm, "display_dates"):
+        pytest.fail("no display helper: completed milestones print the axis spelling (e.g. UID 1248 Fri 17:00 for Mon 08:00)")
+    d = cpm.display_dates(s, compute_cpm(s))
+    bad = [u for u, (a, b) in d.items() if s.tasks_by_id[u].percent_complete >= 100
+           and s.tasks_by_id[u].actual_finish and abs((b - s.tasks_by_id[u].actual_finish).total_seconds()) >= 60]
+    assert bad == []
+
+
+@real
+@pytest.mark.open
+@pytest.mark.xfail(strict=True, reason="F4 on the real file: UID 1549 on the 7-hour-Saturday calendar")
+def test_f4_real_uid1549_finish():
+    s = _load("V2")
+    t = compute_cpm(s).timing(1549)
+    assert t.early_finish_wall is not None and abs((t.early_finish_wall - s.tasks_by_id[1549].finish).total_seconds()) < 60
+
+
+@real
+@pytest.mark.coverage
+def test_report_metrics_reproduce_the_uid152_comparative_analysis():
+    """Acceptance numbers for the CP Comparative Analysis (sections 1, 4 and 6 of the UID 152 report)."""
+    from schedule_forensics.engine.metrics._common import is_incomplete
+    out = {}
+    for v in ("V1", "V2"):
+        s = _load(v)
+        r = compute_driving_slack(s, 152)
+        rf = {u: x.driving_slack_minutes / 480 for u, x in r.items() if is_incomplete(s.tasks_by_id[u])}
+        out[v] = (len(r), {u for u, x in rf.items() if x <= 0},
+                  sum(1 for x in rf.values() if 0 < x <= 10), sum(1 for x in rf.values() if 10 < x <= 20))
+    (f1, p1, n1, t1), (f2, p2, n2, t2) = out["V1"], out["V2"]
+    assert (f1, f2) == (783, 783)                      # tasks feeding UID 152
+    assert (len(p1), len(p2)) == (76, 60)              # driving path length
+    assert (n1, n2) == (38, 45)                        # near-critical 0 < RF <= 10 wd
+    assert (t1, t2) == (13, 11)                        # 10 < RF <= 20 wd
+    assert round(100 * (1 - len(p1 & p2) / len(p1 | p2)), 1) == 21.1   # CP volatility (membership)

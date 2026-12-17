@@ -156,3 +156,25 @@
   module; the repo's rule "a refusal's words are fixed, never the input echoed").
 - ROUTING: R12-FIX2 OPUS high (src behaviour), R12-RV2 Opus high (runs ALL committed .xlsx through restore: none newly refused),
   then the FABLE second verifier R12-V2.
+
+## R-186 (20:49Z) — PLAN MODE (~17:47Z-20:47Z) and THE OPERATOR's ORDER: finish LODESTAR 2.5.0, a compass icon, their test, THEN merge; the POLARIS CP audit waits for "GO"
+- Plan mode came on at ~17:47Z (the operator's CP-audit request) and bound EVERY running agent: R12-RV2, DD-V1 and P-V2 went
+  read-only mid-campaign (their unfinished steps are in session19/lane-notes/*-planmode.md). Their measured results:
+  P-V2 (FABLE second verifier, lane P final tree): 0 PRODUCT; TEETH-CI (lane P's two browser modules run only in CI's `browser`
+  job, not in `check`'s needs — ADR-0568 / R-104's hole for POLARIS, open for lane P), TEETH-2 (no witness that the guard block is
+  print-only), TEXT-1, TEXT-2, TEXT-B; NOTES 1-6; owed reruns (jobs2.txt). DD-V1 (FABLE first verifier): 0 PRODUCT; NUMBERS held
+  (independent StatusDate oracle 72/72; R-178 probe 108/108; LAW 1 differential byte-identical); 8 TEETH (V4 first). R12-RV2
+  (Opus): loop 2 holds, 0 PRODUCT / TEETH; X1 TEXT (refusal words). Not yet ruled finding by finding: the next lead step.
+- THE OPERATOR's CP-AUDIT REQUEST (verify a Claude Duet audit of POLARIS; plan fixes; a CP Comparative Analysis report like their
+  docx) was VERIFIED read-only (wf_4f6b3b5c-fbc: 4 Fable + 1 Opus verifiers + a Fable critic). Record: session19/CP-AUDIT/
+  (PLAN-APPROVED.md = the approved plan with the verdict table; verifiers/*.md; REPORT-SPEC.md; the audit, its test and patch as
+  .txt; the workflow result). The operator's answers: report = a new POLARIS page + Word + Excel; figures renumbered in reading
+  order; SSI exports optional (may be removed later); F1's path numbers change only once proven vs SSI.
+- THE OPERATOR's ORDER (rejecting the first plan, ~20:35Z): "make sure that we have finished with the new version of Lodestar and
+  that the new program is downloaded to my computer, a new unique Icon [on] my desktop, that is NOT a star ... Only then and only
+  after I say "GO" do you begin to implement this plan and we will begin it in a new session." Then: icon = "A nautical compass";
+  merge timing = "After my test passes". RULED: the approved plan (Part A) is the lead's order of work: finish the three lanes,
+  carry P -> R1+R2 -> DD -> R3+R4, the compass icon (an INSTRUMENT, not a multi-point rose — a rose reads as a star; the operator
+  sees a PNG preview first), stage E / F, deliver the build with PowerShell steps (R-165), their test, THEN merge. POLARIS work
+  (the CP audit) does not start until they type "GO", in a new session.
+- The three lanes' uncommitted builds saved as session19/wip/{PB,R12,DD}-build-on-f197e16.patch (a lost container loses nothing).
