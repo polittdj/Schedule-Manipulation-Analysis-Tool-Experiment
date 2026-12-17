@@ -178,3 +178,15 @@
   sees a PNG preview first), stage E / F, deliver the build with PowerShell steps (R-165), their test, THEN merge. POLARIS work
   (the CP audit) does not start until they type "GO", in a new session.
 - The three lanes' uncommitted builds saved as session19/wip/{PB,R12,DD}-build-on-f197e16.patch (a lost container loses nothing).
+
+## R-187 (20:51Z) — the cut-short findings RULED; ROUND 2 launched (wf_67bbbd87-b5b): P loop 4, DD fix + Fable 2nd verifier, R1+R2 fix + Fable 2nd verifier, the COMPASS ICON
+- CI: main 16368b22 12/12 (macOS on its one re-run); #738 8771201d (main merged) 12/12.
+- Lane P (P-V2 Fable): FIX TEETH-CI (both lane P browser modules into ci.yml's print-marking job; the PASSED floor = the measured
+  total in ci.yml AND test_print_marking_ci_wiring.py MIN_PASSED), TEETH-2 (print-only witness, behaviour reds), TEXT-1/2/B, and
+  P-V2's owed reruns. Sonnet fixer, Opus re-verify (lane P's Fable second verifier is DONE: 0 PRODUCT).
+- DD (DD-V1 Fable): FIX its 8 TEETH (V4 first: a Compare EXPORT draws CURRENT's status date) + TEXT + V3 / V2b; Sonnet (tests
+  only; STOP on src), Opus re-verify, then DD-V2 FABLE (second verifier, NUMBERS + LAW 1).
+- R1 + R2 (R12-RV2): X1 refusal words (src text: Opus), R12-RV2's unrun battery; then R12-V2 FABLE (NUMBERS second verifier).
+- ICON (the operator's "A nautical compass", R-186): a compass INSTRUMENT, not a rose; new icon file names (cache); the
+  shortcut-replacement premise proven first; previews for the operator BEFORE it ships. Builder Opus, verifier Opus.
+- Brief: session19/lane-notes/S19-ROUND2.md. Trees: $B/wt/PB, $B/wt/DD, $B/wt/R12 (f197e16 + builds), $B/wt/ICON (8771201d).

@@ -11,3 +11,7 @@ Times UTC; ET to the operator. Testimony for the next lead: the tree and the API
 - 12:58Z: R-177 (lane R R1 + R2 ruled). LAUNCHED wf_2fae41a4-f99 (R12-B Opus high -> R12-V1 FABLE high), brief $B/lanes/R12-BUILD.md,
   T = $B/wt/R12 (f197e16). CI #? on f197e16 running (cui-guard, lodestar 3.10 linux / windows already green at 12:58Z).
 - OWED: DD + R3/R4 rulings (after a joint attack of DD-v3 F-8 vs R-v2 A-2/Q10b, once a CPU frees); the operator's DD §11 answers.
+- 13:00Z-16:15Z: #760 (main fix) reviewed, merged on the operator's yes; main merged into #738 (8771201d); lanes P / R12 / DD loops.
+- 17:47Z-20:47Z: PLAN MODE (the operator's POLARIS CP-audit request): read-only verification wf_4f6b3b5c-fbc; plan approved after
+  the operator's order (R-186): LODESTAR first, compass icon, their test, then merge; CP audit after "GO" in a new session.
+- 20:55Z: R-187; ROUND 2 launched (wf_67bbbd87-b5b); the next lead's card written (NEXT-LEAD-PROMPT.md).
