@@ -435,6 +435,21 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-17 — Green on 2026-12-12, red on 2026-12-17 with no code change: an open upper bound is a moving input; and a guard that reads `--git-dir` is blind in a worktree
+
+* **What happened.** #738's code was 12 / 12 green on 2026-12-12. Re-run on 2026-12-17 (same code), test 3.11 / 3.13
+  failed at mypy strict: CI had installed mypy 2.5.0, which narrows a conditional tuple to a fixed length. Fixed by an
+  annotation; reproduced red / green in an isolated venv on both versions before touching the tree.
+* **Then the fix's own rebuild carried a defect.** The installers rebuilt in a git worktree pinned MPXJ to the shallow
+  graft commit — the guard built to refuse exactly that (DoD 117, "fired twice") looked for `shallow` under
+  `--git-dir`, which in a worktree is `.git/worktrees/<name>`. Its test had the same blind spot, so it passed. Caught
+  only by grepping the pinned ref in the rebuilt file against the previous one.
+* **Lessons.** (1) A CI tool with an open upper bound (`>=2,<3`) is an input that moves without a commit: when unchanged
+  code turns red, diff the TOOL versions first. (2) A guard that inspects repository internals must use
+  `--git-common-dir` for anything that lives in the common `.git` (`shallow`, `config`, hooks) — and a guard's test
+  that shares its helper logic shares its blind spot: the red was proved by running the test inside a worktree.
+  (3) After any rebuild of a pinned artifact, diff the pins against the previous build, not only the tests.
+
 ### 2026-12-12 — A tool that runs another program must say WHICH program ran: the converter LODESTAR found was not the one it shipped with (lane CONV, R-132 … R-159)
 
 * **What happened.** A TEST build handed without its `mpxj` folder converted the operator's `.mpp` with an installed POLARIS's

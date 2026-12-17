@@ -111,3 +111,17 @@
 - POLARIS BACKLOG (not lane P; POLARIS paused, R-142): P-RV2 NOTE-1 — POLARIS's print guard has NO position force:
   `body>*{position:absolute!important;top:-300in!important}` blanks /help and /launch's guard sheet (its own _judge: no bars, no
   notice). Latent. Carried to the POLARIS item after 2.5.0 (R-142 / R-156 / R-157) and to stage F's hand-off.
+
+## R-183 (16:13Z) — PR #760 MERGED (the operator: "Merge 760 when green", ~15:44Z); main merged into #738; the graft pin on #738 GONE
+- #760: CI run 50076581197 on cefb3b85 — macOS lodestar-3.10 CANCELLED by GitHub ("The job was not acquired by Runner of type hosted
+  even after multiple attempts" / macOS arm64 capacity); ONE re-run (rerun-failed-jobs) -> success 16:04:12Z; latest check-runs 12 of
+  12 success; mergeable clean; base = main's tip ad6bfebe. Independent review (Opus, read-only, own scratch clones): APPROVE-TO-MERGE;
+  its SHOULD (no CI test could catch a revert of --git-common-dir) FIXED before merge with a worktree test proved red on the reverted
+  tool. Marked ready, SQUASH-MERGED by the lead -> main = 16368b22 (v1.0.320). Session branch restarted with --prune.
+- #738 merges main (a merge commit, R-104 / ADR-0564): conflicts only in the nine installers, LODESTAR.pyz and LESSONS-LEARNED
+  (Part VIII: main's 2026-12-17 entry above #738's three 2026-12-12 entries, newest first). The lead's slip corrected in the
+  merge: the 12-17 entry's title said "Green on Friday" — 2026-12-12 was a SATURDAY (python datetime) -> "Green on 2026-12-12,
+  red on 2026-12-17". Regenerated from the merged tree: LODESTAR.pyz (1,952,514 B, 59 members), wheel 1.0.320, nine installers with
+  SF_MPXJ_REF=163d1942… — 18 of 18 pins 163d1942, 0 of 9d5541af (R-179's graft pin GONE). Gate on the merge: ruff clean, format
+  2,506, mypy 195 clean under 2.3.1 AND 2.5.0, bandit 0, installers + pyz + state docs + doc audit 118 passed / 16 xfailed,
+  py310 11 passed. Lanes P / R12 / DD build on f197e16 worktrees: their carry-ins re-apply on this head (no src overlap with #760).
