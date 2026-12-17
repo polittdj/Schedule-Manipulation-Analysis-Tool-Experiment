@@ -36,3 +36,30 @@
 - ROUTING (ADR-0564): builder R12-B Opus high; first verifier R12-V1 FABLE high (strongest available — met); a NUMBERS / LAW 2
   stage, so a second verifier (Fable high) after the fix loop. Brief: $B/lanes/R12-BUILD.md; tree $B/wt/R12 = f197e16.
 - Run beside lane P's fix round (4 CPUs): agents keep their runs serial; a browser timeout is re-run alone once.
+
+## R-178 (13:16Z) — THE OPERATOR's answers (typed ~13:05Z) to the lead's six questions (DD §11 Q1-Q3, Q5; R Q8; a main hotfix)
+- Verbatim: "1. Yes  2. Yes - but leave the ability for the user to adjust it.  3. The current status date should never be
+  earlier than the priors but if it is then alert the user.  4. I don't understand your question. Go with YES for now but we may
+  end up changing this later.  5. YES  6. Do whatever the best practice would tell you to do in a situation like this."
+- So: DD A7 = the CURRENT slot's status date (Swap moves it). DD A8 = today's date when a file has none — AND the user can always
+  adjust: DD-v3 §0 (2) keeps the analyst's TYPED date first, so the builder must keep that door open and the verifier must prove a
+  typed date wins over both the status date and the clock on both pages (a witness, not a reading). DD Q3 = keep the reversed-roles
+  alert (L5 / W6). DD Q5 (the F-1 words) = YES PROVISIONALLY: the operator did not understand the question — the words stay
+  "default words, the operator's to change", and stage F's hand-off re-asks it in plainer words with a screenshot. R Q8 = YES
+  (N3's class fixed in the POLARIS-shared modules while POLARIS is paused; the ADR names the POLARIS behaviour change).
+  DD §11 Q4 (the slide's words) was not asked: its default (no change to the slide) stands.
+- Q6 (main): best practice = fix the defect where it lives, in its own PR from main (a red main blocks any emergency hotfix, a
+  LAW 1 one included; ADR-0564: rule / process changes travel in their own PR). R-179.
+
+## R-179 (13:16Z) — PR #760 to main (draft): the mypy fix + a REAL guard defect the lead's own rebuild exposed; #738's installers carry a graft pin
+- THE LEAD'S DEFECT, measured: #738's f197e16 rebuilt the nine installers in the worktree /home/user/b738 and they pin MPXJ to
+  9d5541af… (this shallow clone's graft boundary) instead of 163d1942… (grep of install-tier1.sh: 35bb85e's 163d1942 x2, f197e16's
+  9d5541af x2). test_installers passed (111). MECHANISM: build_installers.py and its guard test read `shallow` under
+  `git rev-parse --git-dir` = .git/worktrees/b738 in a worktree (no shallow file there). PROVED: unfixed test 3 passed / fixed test
+  RED by name in b738; unfixed tool resolved 9d5541af / fixed tool refused. 9d5541af's tools/mpxj tree == 163d1942's (diff empty),
+  so the bytes the installers fetch are the same — the pin is an attribution artifact, not a wrong file. Not hot-fixed on #738:
+  regenerated (SF_MPXJ_REF=163d1942…) at #738's merge of main after #760 lands (the installers conflict there anyway).
+- PR #760 (claude/sleepy-gates-hizd3z from ad6bfebe, 778e5026): the same onepager_compare hunk as f197e16, `--git-common-dir` in
+  the tool and its test, v1.0.320 (wheel, installers with SF_MPXJ_REF, pyz), HANDOFF moved to the archive and replaced, SESSION-LOG,
+  LESSONS Part VIII entry, NEXT-SESSION-PROMPT's version line (test_a0923_doc_014 went red on it first — fixed). No ADR. Local gate
+  green (551 + 111 + 10). Merge: the lead, after CI green and an independent review (ADR-0564).
