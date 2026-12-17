@@ -2536,7 +2536,9 @@ def _compare_logic(
             if p.label_anchor == "end"
             else (p.label_x, p.label_x + p.label_w)
         )
-        tags = ((p.badge_x, p.badge_x + p.badge_w),) if p.badge else ()
+        tags: tuple[tuple[float, float], ...] = (
+            ((p.badge_x, p.badge_x + p.badge_w),) if p.badge else ()
+        )
         # a bar's two date runs stand on its own row whichever rows its label takes
         tags = (*tags, *date_spans(p))
         x0 = min((a for a, _b in spans), default=math.inf)
