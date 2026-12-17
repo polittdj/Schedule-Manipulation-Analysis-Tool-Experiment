@@ -97,3 +97,17 @@
   higher-specificity `visibility:hidden!important` page rule blanks the guard on T (and on POLARIS): a NAMED LIMIT for the ADR, not
   built. NOTE-A settles TEXT-1: in the real dialog the title box's selection comes BACK after print (the README sentence is true).
 - ROUTING: P-FIX2 Sonnet -> P-RV2 Opus high -> P-V2 Fable high (brief: $B/lanes/P-FIX.md LOOP 2).
+
+## R-182 (15:07Z) — lane P loop 2 DONE (TEETH-A witnessed: vForcePlain / vPos red by name on 12); PRODUCT-1 (latent LAW 1) RULED: BUILD
+- P-FIX2 (Sonnet): 18 position witnesses, 83 tests green; vForcePlain / vPos RED BY NAME (12 behavioural each); earlier mutants still
+  red; TEXT-A fixed; NOTE-B named in a comment. Only the guard test module changed (66 added, 4 comment / docstring lines removed,
+  no assert). P-RV2 (Opus, its own mutator) confirmed; NOTE-2: P-FIX2's reworded docstring is TRUE — kept.
+- P-RV2 PRODUCT-1: `body *{display:none!important}` / `body *{position:absolute!important;top:-300in!important}` ((0,0,1), R-70's
+  class) print ONE BLANK UNMARKED guard sheet on LODESTAR's T (deck with / without @layer, launch); POLARIS holds the display half
+  (its bars + notice are body children). Latent (no current page rule reaches it). RULED: BUILD (lane P's own CSS), not disclose —
+  a LAW 1 guard weaker than its POLARIS twin on a shape of the class it already witnesses is the defect R-70 exists for. Routing:
+  P-FIX3 OPUS high (a CSS behaviour change in a LAW 1 guard is not a Sonnet text / test fix), P-RV3 Opus high, then P-V2 FABLE.
+  Brief: $B/lanes/P-FIX.md LOOP 3.
+- POLARIS BACKLOG (not lane P; POLARIS paused, R-142): P-RV2 NOTE-1 — POLARIS's print guard has NO position force:
+  `body>*{position:absolute!important;top:-300in!important}` blanks /help and /launch's guard sheet (its own _judge: no bars, no
+  notice). Latent. Carried to the POLARIS item after 2.5.0 (R-142 / R-156 / R-157) and to stage F's hand-off.
