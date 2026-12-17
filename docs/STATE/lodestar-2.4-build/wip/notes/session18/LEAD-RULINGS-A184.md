@@ -165,3 +165,7 @@
 - THE OPERATOR ASKED (mid-turn): move LODESTAR to polittdj/LodeStar and keep this repo for POLARIS? RULED (advice; theirs to
   decide): NOT mid-build — see the card's operator section for the reasons; if wanted, after 2.5.0 merges, as a designed item.
 - This session (A184) ends here: context ~600k, every turn the costliest thing on the account.
+- AFTER THE PUSH (eb40a2a4): CI #2261 and installer-smoke #970 FAILED in ~10 s — every job runner "", 0 steps; annotation "The job
+  was not started because recent account payments have failed or your spending limit needs to be increased." The repo is PRIVATE
+  again (API: private true). Not code. Until it is public again or billing is fixed, no CI runs: the ruff fix above is verified
+  locally only. The card's "audited ~12:40Z" was written from memory (date -u read 12:31Z) — corrected; the lead's slip again.

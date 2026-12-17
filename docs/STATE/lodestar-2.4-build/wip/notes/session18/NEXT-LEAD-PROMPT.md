@@ -9,7 +9,7 @@
   `[skip ci]`. NEVER commit a `.py` (or any linted file) under the notes folder: CI's `ruff check .` lints the whole tree — store
   scripts as `*.py.txt` (R-174). Every shell heredoc the lead writes is QUOTED ('EOF'); times come from `date -u` (R-173).
 
-# STATE — AUDITED 2026-12-17 ~12:40Z by lead A184 (read-only audit: the repo, GitHub, every session of this build). THIS FILE WINS.
+# STATE — AUDITED 2026-12-17 ~12:31Z by lead A184 (first stamped "~12:40Z" from memory; corrected from date -u) (read-only audit: the repo, GitHub, every session of this build). THIS FILE WINS.
 READ, in order: this file · `session18/LEAD-RULINGS-A184.md` WHOLE (R-163 … R-174) · `session18/S18-lead.md` from its last entry
 up · `session17/LEAD-RULINGS-A183.md` (R-137 … R-162) and `session16/LEAD-RULINGS-A182.md` as named. The audit's own notes:
 `session18/notes/AUDIT-GH.md`, `session18/notes/AUDIT-SESSIONS.md`. Everything is testimony; the tree and the API are the truth.
@@ -19,8 +19,11 @@ up · `session17/LEAD-RULINGS-A183.md` (R-137 … R-162) and `session16/LEAD-RUL
 - #738 (`claude/nice-fermi-vwsjau`, DRAFT, "WIP — do not merge"): its CODE equals 35bb85e (lane RS carried); every commit after it is
   notes only. CI #2258 on 35bb85e: 12 of 12 GREEN (R-167). CI #2260 on 64f5279 was RED — test 3.11 / 3.13 at "Lint (ruff)", on the
   18 harness scripts committed as `.py` under `session18/lanep/dlg2/` (the lead's defect, R-174): renamed to `.py.txt` in the commit
-  that wrote this card (ruff check "All checks passed!", format "2499 files already formatted" on that tree). READ THE NEW HEAD'S
-  CI before calling #738 green. #738 is 0 behind main (no merge of main owed today).
+  that wrote this card (eb40a2a4; ruff check "All checks passed!", format clean — measured LOCALLY only).
+  **THE REPO IS PRIVATE AGAIN** (API, 12:31Z: private true). CI #2261 and installer-smoke #970 on eb40a2a4 were REFUSED BY GITHUB
+  BILLING: every job runner "", 0 steps, annotation "The job was not started because recent account payments have failed or your
+  spending limit needs to be increased." (the R-153 / R-154 shape). So NOTHING on #738 can be called green, and nothing merges,
+  until the operator makes the repo public again (as R-155) or fixes billing. Ask them FIRST; then re-run CI on the head. #738 is 0 behind main (no merge of main owed today).
 - `docs/STATE/HANDOFF.md` / SESSION-LOG on #738 still carry MAIN's ADR-0568 hand-off: LODESTAR 2.5.0's state documents, ADR(s) and
   LESSONS entries are written at stage F / close-out, never piecemeal.
 - Other open PRs: #748, #750, #751, #752, #753 — POLARIS, last touched 2026-12-04/05; POLARIS is paused (R-142). Do not touch.
