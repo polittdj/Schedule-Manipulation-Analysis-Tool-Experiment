@@ -142,3 +142,17 @@
   own maximal Compare export (6 + 6 + 8 columns x 1,048,576 = 20.97 M). N2 (PowerPoint door: a 60 MiB alt text 0.66 s -> 13.74 s,
   bounded by pptx_read's 64 MiB budget) joins Q14's backlog. N5 (a 3,000-deep alt text now restores 3 of 4 items with no word —
   pre-existing toast gap) -> stage E backlog. N8: 3.10.0-3.10.6's int-digit difference UNVERIFIED (both refuse).
+
+## R-185 (16:38Z) — lane R R1 + R2 loop 1 DONE (R12-FIX1 Sonnet, R12-RV1 Opus); F1 PRODUCT (pre-existing) + N3 RULED: BUILD in this lane
+- R12-FIX1: T1 / T2 / T3 (606 codec names on 3.13) / N4 pin / X1-X5 — tests + text only; every new check red on its mutant by name;
+  no assert removed (14->17, 30->33, 315->315). R12-RV1 (its own mutator incl. MAC-ROMAN / KOI8-R / utf-8-sig / CP65001 variants)
+  confirmed; X2's 3.10 / 3.11 figures vary 993-995 with stack depth (N1: "about 1,000" true).
+- F1 PRODUCT (pre-existing, R-110 H1 / A-3's class through a third carrier): `xlsx_read._row_number` bounds only an explicit `r=`;
+  rows without `r=` count past 1,048,576 — the program's own export with its last restore row moved past 1,048,600 empty rows
+  RESTORES (200) while the same record via PowerPoint is refused by name; the export then writes past Excel's last row (13.7 MB,
+  10.1 s, 1.1 GB peak). Same on f197e16. It refutes R12-V1 N4's premise (F2: the N4 pin's docstring overclaims). RULED: BUILD —
+  the implicit row number bounded like the explicit one; N4's arithmetic then holds and its docstring says exactly that.
+- N3 (refusal words echo the file's text: "unreadable row number r='…'" reaches the restore toast): RULED: BUILD with F1 (same
+  module; the repo's rule "a refusal's words are fixed, never the input echoed").
+- ROUTING: R12-FIX2 OPUS high (src behaviour), R12-RV2 Opus high (runs ALL committed .xlsx through restore: none newly refused),
+  then the FABLE second verifier R12-V2.
