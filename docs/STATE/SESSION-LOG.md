@@ -21616,4 +21616,10 @@ commit, not a rebase. The resolution:
   BOUNDARY commit"); the unfixed tool resolved 9d5541af…, the fixed tool refused.
 - Rebuilt: wheel 1.0.320, nine installers (`SF_MPXJ_REF=163d1942…`, verified tree-identical), `LODESTAR.pyz`
   (54 members). Gate: ruff clean; format 1,488 files; mypy 190 files clean (2.3.1 and 2.5.0); bandit exit 0;
-  `test_installers` + `test_lodestar_pyz` 111 passed; `test_lodestar_py310` 10 passed; `test_state_docs` (below).
+  `test_installers` + `test_lodestar_pyz` 111 passed; `test_lodestar_py310` 10 passed; audit / guards / `test_state_docs` /
+  `test_standing_rules` 551 passed, 2 skipped, 103 xfailed. CI on 778e5026: 12 of 12 green.
+- Independent review (Opus, read-only, its own scratch clones): APPROVE-TO-MERGE; its SHOULD — no CI test could catch a
+  revert of `--git-common-dir` (CI never runs in a worktree; reverted, `test_installers` still 75 passed) — FIXED before
+  merge: `test_the_graft_guard_also_refuses_inside_a_git_worktree` builds a depth-1 clone of a throwaway repository plus a
+  worktree and requires the tool's `mpxj_ref()` to refuse in both: green on the fix, RED on the reverted tool
+  ("DID NOT RAISE SystemExit"). Its two NITs (this line was left dangling; HANDOFF's workaround status) fixed.

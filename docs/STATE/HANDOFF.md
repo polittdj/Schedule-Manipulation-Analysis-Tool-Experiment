@@ -30,6 +30,8 @@ bind every session.
 ## Carried forward
 
 - Everything in the archive's top section (ADR-0568) stands: its disclosed limits, and **#738 merges `main`** next.
+- **The operator's POLARIS print workaround** (Margins "Default", Size 100 %, page scrolled to the top, no chart in full
+  screen, never "Selection only") is needed only on an install OLDER than v1.0.319: ADR-0568's fix is on `main` since #759.
 - LODESTAR #738's own owed items stand in its rulings (session19/LEAD-RULINGS-A185.md on #738).
 
 # (prior) handoffs — archived

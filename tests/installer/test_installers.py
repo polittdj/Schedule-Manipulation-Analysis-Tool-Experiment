@@ -19,6 +19,7 @@ import hashlib
 import io
 import re
 import subprocess
+import types
 import zipfile
 from pathlib import Path
 
@@ -926,3 +927,48 @@ def test_review_the_macos_desktop_report_names_a_lost_icon(tmp_path: Path, icon:
     assert (tmp_path / "Desktop" / "Polaris².app" / "Contents").is_dir()
     ok_line = next(line for line in out.splitlines() if line.startswith("[ok] 'Polaris²'"))
     assert ("the tool's own icon" in ok_line) is icon, ok_line
+
+
+def _load_build_installers() -> types.ModuleType:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "_build_installers_under_test", ROOT / "tools" / "installer" / "build_installers.py"
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_graft_guard_also_refuses_inside_a_git_worktree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2026-12-17 (PR #760): the guard above read `shallow` under ``git rev-parse --git-dir``,
+    which inside a git WORKTREE is ``.git/worktrees/<name>`` — a folder that never holds the
+    clone's ``shallow`` file — so a rebuild in a worktree pinned MPXJ to the graft commit and
+    every test passed. CI runs in a plain clone, where --git-dir and --git-common-dir agree, so
+    only a test that BUILDS a shallow clone plus a worktree can see the difference: here a
+    throwaway repository is cloned at depth 1, a worktree is added, and the tool's own
+    ``mpxj_ref()`` must refuse in both (it returns the boundary SHA when the dir is wrong)."""
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    src = tmp_path / "src"
+    (src / "tools" / "mpxj").mkdir(parents=True)
+    subprocess.run([*git, "init", "-q", str(src)], check=True)
+    for i in range(3):  # tools/mpxj touched ONLY by the first commit
+        target = src / "tools" / "mpxj" / "x.txt" if i == 0 else src / f"f{i}.txt"
+        target.write_text(str(i), encoding="utf-8")
+        subprocess.run([*git, "-C", str(src), "add", "-A"], check=True)
+        subprocess.run([*git, "-C", str(src), "commit", "-q", "-m", f"c{i}"], check=True)
+    clone = tmp_path / "clone"
+    subprocess.run([*git, "clone", "-q", "--depth", "1", f"file://{src}", str(clone)], check=True)
+    assert (clone / ".git" / "shallow").exists(), "the fixture is not a shallow clone"
+    tree = tmp_path / "wt"
+    subprocess.run([*git, "-C", str(clone), "worktree", "add", "-q", str(tree)], check=True)
+    bi = _load_build_installers()
+    monkeypatch.delenv("SF_MPXJ_REF", raising=False)
+    for root in (clone, tree):
+        monkeypatch.setattr(bi, "ROOT", root)
+        monkeypatch.setattr(bi, "MPXJ_DIR", root / "tools" / "mpxj")
+        with pytest.raises(SystemExit, match="GRAFT BOUNDARY"):
+            bi.mpxj_ref()
