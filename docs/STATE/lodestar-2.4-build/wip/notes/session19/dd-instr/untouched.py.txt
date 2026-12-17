@@ -1,0 +1,18 @@
+import copy, datetime as dt, sys
+import schedule_forensics; print("IMPORT", schedule_forensics.__file__)
+from test_lodestar_status_date import _Srv, _timeline, _pair, LTF_SD
+from schedule_forensics.reports import session_payload as sp
+from schedule_forensics.web import lodestar_schedule as ls
+s = _Srv(); _pair(s)
+payload = sp.build_payload(s.st, "compare", program="x", today=None)
+print("drawn key:", {k: v.get("status_date") for k, v in payload["lodestar"]["lists"].items()})
+payload["lodestar"]["lists"]["current"]["status_date"] = "9999-03-01"
+t = _Srv(); _timeline(t)
+before = (t.st.onepager, t.st.onepager_current, t.st.onepager_prior, t.st.onepager_today, t.st.unclassified, t.st.onepager_window)
+try:
+    sp.restore_payload(t.st, payload, schedule_sentences=ls.schedule_sentences); print("RESTORED (no refusal)")
+except sp.PayloadError as e:
+    print("REFUSED:", e)
+after = (t.st.onepager, t.st.onepager_current, t.st.onepager_prior, t.st.onepager_today, t.st.unclassified, t.st.onepager_window)
+print("untouched:", all(a is b for a, b in zip(before, after)), "| timeline dd", t.state("timeline")["dataDate"])
+s.close(); t.close()

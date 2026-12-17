@@ -63,3 +63,23 @@
   the tool and its test, v1.0.320 (wheel, installers with SF_MPXJ_REF, pyz), HANDOFF moved to the archive and replaced, SESSION-LOG,
   LESSONS Part VIII entry, NEXT-SESSION-PROMPT's version line (test_a0923_doc_014 went red on it first — fixed). No ADR. Local gate
   green (551 + 111 + 10). Merge: the lead, after CI green and an independent review (ADR-0564).
+
+## R-180 (13:58Z) — the JOINT ATTACK of DD-v3 + lane R R3/R4 (DDR-A, Opus high, wf_427a64c2-10e): RULED; DD's build launched
+- Read by the lead: DDR-A's return (summary, rulings table, F1-F10); document $B/dd/ATTACK-DDR.md. Verdicts: the apply order
+  P -> R1+R2 -> DD (-3 on one palette hunk) -> R3+R4 (two hunks resolved by keeping both edits; patch saved) SURVIVED; the F-8 / A-2
+  conflict: DD alone 35 + 40 route 500s and /api/today 500 at 9999-03-01 (NOT 9999-12-31: too far from the data to widen the axis —
+  witnesses use a near-edge date); DD + R3 + R4 + Q10b: 0 HTTP 500, refused by name, echoed False. Typed-wins SURVIVED (34 checks).
+- RULED (DDR-A's recommendations, each with its printed line): DD-v3 §10 Q1 … Q11 YES as written (Q8 accepted as the typed-date
+  geometry — re-measured on pristine f197e16 with the date typed — with the census clock PINNED). R-v2 §10 Q3 YES, Q4 YES, Q6 YES,
+  Q9 YES, Q10 YES, Q10b YES AND R4 ADDS the record-key half (F2: m_noQ10b = 40 route 500s; the bound after `_iso` in
+  schedule_from_record -> 0, session untouched), Q12 NO, Q13 no change, Q16 YES.
+- F1 PRODUCT (the operator's R-178 answer 3 is unconditional): a typed data date HIDES the reversed-roles alert on DD-v3
+  (`st.onepager_today is None` guard) -> DD's builder drops it (words without the "data date follows" clause), witness + mutant.
+- F3 TEETH (R-178 answer 2): a DIRECT typed-wins witness (MT2 survives all but W9 / T7p). F4 NUMBERS: the census instrument was
+  lost (DD-F2's container) and its K list depends on the clock -> commit it (*.py.txt), pin the clock, define "shaded" (DDR-A
+  counts 10,375 vs DD-F2's 8,688: different instruments). F5 TEXT: two more false sentences. F6: no alert after a restore (L1) —
+  accept and DISCLOSE. F7 / F9 / F10 notes. F8 (the way back to the clock is typing today's date): NOTE; README says it; a possible
+  operator question at stage F.
+- DD routing (ADR-0564; NUMBERS + LAW 1): builder DD-B Opus high; first verifier DD-V1 FABLE high; a second verifier after the fix
+  loop. Brief $B/lanes/DD-BUILD.md; tree $B/wt/DD = f197e16. DDR-A's probes saved to $B/dd/instr/ (committed under session19/dd-instr
+  as *.py.txt with this ruling).

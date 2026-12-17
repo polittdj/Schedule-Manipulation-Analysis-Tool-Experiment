@@ -1,0 +1,75 @@
+"""DDR-A item 6: DD's NUMBERS line re-run. Population: every tracked MSPDI (.xml/.xml.gz with a <Project> in the
+MS Project namespace) + every tracked .mpp, each through lodestar.intake.take (the upload door; .mpp via the bridge).
+Each mapped to ALL its tasks (in-memory flag + one swimlane). Timeline deck at the CLOCK vs at the DEFAULT
+(DD tree: onepager_common.data_date, nothing typed; T: the status date typed, else the clock).
+Counts per deck: K (pages), shaded = placed items with done_x, named = unshaded_named over drawn keys.
+usage: cd <tree>; PYTHONPATH=<tree>/src python3 census.py <label>"""
+import dataclasses, datetime as dt, gzip, subprocess, sys, time
+import schedule_forensics
+print("IMPORT", schedule_forensics.__file__, flush=True)
+from schedule_forensics.lodestar import intake
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.reports.schedule_read import FieldDef, FieldMapping
+from schedule_forensics.web import lodestar_schedule as ls
+from schedule_forensics.web.onepager import onepager_deck
+try:
+    from schedule_forensics.web.onepager_common import data_date as seam
+except ImportError:
+    seam = None
+CLOCK = dt.date(2026, 12, 12)  # DD-F2's census clock
+LANE, FLAG = "ddr:lane", "ddr:flag"
+def population():
+    out = subprocess.run(["git", "ls-files", "-z", "*.xml", "*.xml.gz", "*.mpp"], capture_output=True).stdout.split(b"\0")
+    pop = []
+    for f in sorted(x.decode() for x in out if x):
+        if not f.endswith(("mpp/Hard_File.mpp", "fuse_hardfile/Hard_File.mspdi.xml.gz", "mpp/Large_Test_File.mpp")): continue
+        b = open(f, "rb").read()
+        if f.endswith(".mpp"):
+            pop.append((f, b)); continue
+        if f.endswith(".gz"):
+            try: b = gzip.decompress(b)
+            except Exception: continue
+        if b"<Project" in b[:4000] and b"schemas.microsoft.com/project" in b[:4000]:
+            pop.append((f, b))
+    return pop
+def mapped(sched):
+    tasks = tuple(dataclasses.replace(t, values=t.values + ((LANE, "All"), (FLAG, "1"))) for t in sched.tasks)
+    fields = sched.fields + (FieldDef(LANE, "Lane", "text", "text", "Text99"), FieldDef(FLAG, "Flag", "flag", "flag", "Flag99"))
+    return dataclasses.replace(sched, tasks=tasks, fields=fields)
+def measure(doc, today):
+    st = LodestarState(onepager_today=None); st.onepager = doc
+    deck = onepager_deck(st, today, CLOCK)
+    if deck is None: return (0, 0, 0, ())
+    placed = [p for page in deck.pages for p in page.items]
+    keys = [p.key for p in placed]
+    shaded = sorted(p.key for p in placed if p.done_x is not None)
+    named = ls.unshaded_named(doc, keys)
+    return (len(deck.pages), len(shaded), len(named), (tuple(shaded), tuple(u for u, _n, _w in named)))
+label = sys.argv[1]
+tot = {"files": 0, "read": 0, "status": 0, "differ": 0, "shaded_clock": 0, "named_clock": 0, "shaded_default": 0,
+       "named_default": 0, "K_moves": [], "seam_eq_status": 0, "refused": []}
+t0 = time.time()
+for f, data in population():
+    tot["files"] += 1
+    got = intake.take(data, f.rsplit("/", 1)[-1])
+    if got.schedule is None:
+        tot["refused"].append(f); print(f"{f} | REFUSED {str(got.refusal)[:80]}", flush=True); continue
+    tot["read"] += 1
+    sched = mapped(got.schedule)
+    doc = ls.document(sched, FieldMapping(LANE, FLAG, ()), source=f[-60:], digest="d")
+    sd = got.schedule.status_date.date() if got.schedule.status_date else None
+    if sd: tot["status"] += 1
+    if seam is not None:
+        st = LodestarState(onepager_today=None); st.onepager = doc
+        default = seam(st, "timeline", CLOCK)
+        if sd and default == sd: tot["seam_eq_status"] += 1
+        stamp = getattr(doc, "status_date", "n/a")
+    else:
+        default = sd or CLOCK; stamp = "n/a"
+    c, d = measure(doc, CLOCK), measure(doc, default)
+    same = c[1:] == d[1:]
+    if not same: tot["differ"] += 1
+    if c[0] != d[0]: tot["K_moves"].append((f, c[0], d[0]))
+    tot["shaded_clock"] += c[1]; tot["named_clock"] += c[2]; tot["shaded_default"] += d[1]; tot["named_default"] += d[2]
+    print(f"{f} | status {got.schedule.status_date} | doc.status_date {stamp} | default {default} | clock K/sh/nm {c[:3]} | default {d[:3]} | {'SAME' if same else 'DIFFER'}", flush=True)
+print(f"TOTAL {label} {tot} | {time.time()-t0:.0f}s", flush=True)
