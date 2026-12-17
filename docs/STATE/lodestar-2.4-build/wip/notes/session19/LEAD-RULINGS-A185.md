@@ -83,3 +83,17 @@
 - DD routing (ADR-0564; NUMBERS + LAW 1): builder DD-B Opus high; first verifier DD-V1 FABLE high; a second verifier after the fix
   loop. Brief $B/lanes/DD-BUILD.md; tree $B/wt/DD = f197e16. DDR-A's probes saved to $B/dd/instr/ (committed under session19/dd-instr
   as *.py.txt with this ruling).
+
+## R-181 (14:08Z) — lane P loop 1 DONE (P-FIX1 Sonnet, P-RV1 Opus): TEETH-A RULED (witness it), TEXT-A fix, NOTE-B a named limit
+- P-FIX1: TEETH-1 (24 hostile-display witnesses; vForceLayer / vForceId RED BY NAME; vForcePlain shown equivalent on DISPLAY only),
+  TEETH-2 (W7 Unclassified deck + launch; vFrameAlwaysCui red by name), CI-1 (browser job JDK step = the test job's words; the 5
+  ci.yml readers green), TEXT-1..3 (README Print bullet = OPERATOR'S WORDS TO CHANGE). No assert deleted / changed; no src code /
+  CSS / JS line. Diff vs f197e16 + P-B.patch: 6 files (P-RV1 measured).
+- P-RV1 (Opus): TEETH-A — vForcePlain is NOT equivalent: the plain copy holds the guard's ONLY `position:static!important`; under
+  `body>*{position:absolute!important;top:-300in!important}` (and fixed / (0,2,1) twins) vForcePlain and vPos print ONE BLANK
+  UNMARKED sheet on 12 of 12 rows, T prints marked, and both survive the 65 tests. RULED: NOT dismissed as unreachable — the display
+  shapes are equally unreachable today and were witnessed as LAW 1 teeth against a future page rule (R-70's class); consistency
+  demands the position force is too. Witness it (tests only). TEXT-A: a comment's specificity (0,0,2) -> (0,0,1). NOTE-B: a
+  higher-specificity `visibility:hidden!important` page rule blanks the guard on T (and on POLARIS): a NAMED LIMIT for the ADR, not
+  built. NOTE-A settles TEXT-1: in the real dialog the title box's selection comes BACK after print (the README sentence is true).
+- ROUTING: P-FIX2 Sonnet -> P-RV2 Opus high -> P-V2 Fable high (brief: $B/lanes/P-FIX.md LOOP 2).
