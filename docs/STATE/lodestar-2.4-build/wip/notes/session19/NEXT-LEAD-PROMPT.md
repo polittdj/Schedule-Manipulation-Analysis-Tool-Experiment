@@ -30,6 +30,10 @@ compass" (an instrument: bezel, ticks, two-tone needle, N — NOT a multi-point 
 - DD (data date from the status date; the operator's R-178 answers): built (F1 alert under a typed date, F3 typed-wins) + Fable
   1st verifier (0 PRODUCT, NUMBERS held). Round 2 = 8 TEETH, re-verify, DD-V2 FABLE.
 - ICON (compass): Round 2 = ICON-B builds + previews, ICON-V verifies.
+- ROUND 2 (wf_67bbbd87-b5b) was launched at ~20:50Z and had only JUST STARTED when the operator asked for this hand-off (20:55Z):
+  no round-2 RETURN existed. session19/wip/*-build-on-f197e16.patch are the CLEAN pre-round-2 builds (committed 20:48Z) — use
+  them, not any partial tree. Check session19/lane-notes/ for round-2 RETURN files a later push may have added; any round-2 step
+  without a RETURN there is RE-RUN from session19/lane-notes/S19-ROUND2.md (its paths: $B = your own scratch build folder).
 - IF THIS IS A NEW CONTAINER: the round-2 trees are gone. Re-create $B/wt/{PB,R12,DD} at f197e16 + session19/wip/*.patch and
   $B/wt/ICON at 8771201d; read every RETURN that reached session19/lane-notes/; re-run whatever round-2 step has no RETURN there.
 
