@@ -21605,3 +21605,15 @@ commit, not a rebase. The resolution:
   Default, a 3-slide deck at None, Default and Minimum, the Compare and launch pages — every pair PIXEL-EQUAL at 72 dpi;
   every deck sheet carries both marking strips whole. (The empty Compare and launch pages print a blank sheet on both
   trees: #738's own, not this change.)
+
+## 2026-12-17 — mypy 2.5.0 typing fix in `onepager_compare`; the installer build's shallow-clone guard reads the common git dir (no ADR; latest ADR-0568) · v1.0.320
+
+- Lead A185 (LODESTAR 2.5 build, session 19), on `claude/sleepy-gates-hizd3z` from `main` @ `ad6bfebe`. Same typing fix
+  as #738's `f197e16` (byte-identical hunk, so #738's merge of `main` takes it clean).
+- RED first: mypy 2.5.0 "Found 1 error in 1 file (checked 190 source files)" on `main`; after: 2.5.0 and 2.3.1
+  "Success: no issues found in 190 source files". The worktree guard: in #738's worktree, the unfixed test "3 passed" on
+  installers pinned to graft commit 9d5541af…; the fixed test failed by name ("MPXJ pin 9d5541af… is a shallow-graft
+  BOUNDARY commit"); the unfixed tool resolved 9d5541af…, the fixed tool refused.
+- Rebuilt: wheel 1.0.320, nine installers (`SF_MPXJ_REF=163d1942…`, verified tree-identical), `LODESTAR.pyz`
+  (54 members). Gate: ruff clean; format 1,488 files; mypy 190 files clean (2.3.1 and 2.5.0); bandit exit 0;
+  `test_installers` + `test_lodestar_pyz` 111 passed; `test_lodestar_py310` 10 passed; `test_state_docs` (below).

@@ -499,8 +499,14 @@ def test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact(family: 
     )
     assert m, "no immutably-pinned MPXJ raw URL found"
     ref = m.group(1)
+    # the COMMON dir: in a git worktree --git-dir is .git/worktrees/<name>, which never holds
+    # the clone's `shallow` file, so the graft check passed blind there (2026-12-17)
     git_dir = subprocess.run(
-        ["git", "rev-parse", "--git-dir"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "rev-parse", "--git-common-dir"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     shallow = Path(ROOT, git_dir, "shallow")
     if shallow.exists():
