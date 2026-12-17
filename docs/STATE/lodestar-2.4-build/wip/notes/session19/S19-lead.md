@@ -6,3 +6,8 @@ Times UTC; ET to the operator. Testimony for the next lead: the tree and the API
   notes/P-V1.md whole. R-175 (ground: repo public again, CI re-run), R-176 (mypy 2.5.0 drift fixed on #738; pyz + installers rebuilt).
 - $B = /tmp/claude-0/s/288750596897/scratchpad/build (session18's notes copied; dlg2 *.py.txt copied to *.py there);
   wt/PB = 35bb85e + P-B.patch (16 files); wt/T0 = 35bb85e pristine.
+- 12:56Z: LAUNCHED wf_dbd8fe67-c13 (lane P fix round: P-FIX1 Sonnet -> P-RV1 Opus high -> P-V2 FABLE high), brief $B/lanes/P-FIX.md,
+  T = $B/wt/PB (f197e16 + P-B.patch). Stops on any lead_ruling_needed.
+- 12:58Z: R-177 (lane R R1 + R2 ruled). LAUNCHED wf_2fae41a4-f99 (R12-B Opus high -> R12-V1 FABLE high), brief $B/lanes/R12-BUILD.md,
+  T = $B/wt/R12 (f197e16). CI #? on f197e16 running (cui-guard, lodestar 3.10 linux / windows already green at 12:58Z).
+- OWED: DD + R3/R4 rulings (after a joint attack of DD-v3 F-8 vs R-v2 A-2/Q10b, once a CPU frees); the operator's DD §11 answers.

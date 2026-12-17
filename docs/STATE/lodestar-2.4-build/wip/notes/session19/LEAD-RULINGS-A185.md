@@ -24,3 +24,15 @@
 - NOT pinning mypy below 2.5: the new check is real strictness; the floor policy (pyproject's comment) raises, it does not cap.
 - MAIN: not hot-fixed from this session (no PR to main is pending; POLARIS is paused; #738 carries the fix into main when it
   merges, and a separate main PR would take an ADR number ahead of 2.5.0's). The operator is asked (default NO).
+
+## R-177 (12:58Z) — lane R: R1 + R2 RULED and launched now; R3 + R4 wait for DD (with DD's rulings)
+- Read by the lead: DESIGN-R-v2 §0, §9, §10, §11 (the rest is the builder's). MEASURED by the lead: R-proto-v2.patch (all of R1-R4)
+  `git apply --check` CLEAN on f197e16 + P-B.patch (offsets only) — so R1 + R2 are disjoint from lane P on the current tree.
+- RULED (R1 + R2's questions; the designer's defaults, each attacked by R-A and re-measured by R-F): Q1 YES (a non-UTF-8 DECLARATION
+  is refused even over all-ASCII bytes — fidelity first: a refusal by name beats a possible misreading; cost: such a file, which
+  reads right today, is refused; 0 of 42 tracked files declare it); Q2 YES (`UTF8` refused); Q5 YES for R1 + R2's words (default
+  words, the operator's at close-out); Q7 BACKLOG; Q14 BACKLOG (pdf_read's 32 MiB cap unchanged); Q15 YES (width + grid bounds);
+  Q11 YES (R1 + R2 now, one builder; R3 + R4 after DD's carry-in).
+- ROUTING (ADR-0564): builder R12-B Opus high; first verifier R12-V1 FABLE high (strongest available — met); a NUMBERS / LAW 2
+  stage, so a second verifier (Fable high) after the fix loop. Brief: $B/lanes/R12-BUILD.md; tree $B/wt/R12 = f197e16.
+- Run beside lane P's fix round (4 CPUs): agents keep their runs serial; a browser timeout is re-run alone once.
