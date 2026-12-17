@@ -146,3 +146,22 @@
   ruling; the card and the log unchanged). The `sudo chmod -R go-w /usr/lib/jvm` phrase, later in the text, never ran: 0
   non-symlink group/other-writable entries under /usr/lib/jvm and the JDK folders' ctime still 2026-11-20 (the image's). FROM HERE:
   every heredoc the lead writes is QUOTED ('EOF'); a time goes in by printf. A LESSONS-LEARNED line for stage F.
+
+## R-174 (12:30Z, from date -u) — the operator's read-only AUDIT; CI #2260 RED on 64f5279 (the lead's defect) FIXED; the final card
+- ASKED (the operator, 2026-12-17): a complete read-only audit of the repo, this session and every session of this build, then a
+  hand-off to start a new session and end this one. Done by the lead (local trees) and two read-only Sonnet auditors (GitHub;
+  sessions), whose notes are committed as session18/notes/AUDIT-GH.md and AUDIT-SESSIONS.md; the lead re-checked the load-bearing ones.
+- FOUND AND MEASURED BY THE LEAD: CI #2260 on 64f5279 failed test 3.11 / 3.13 at "Lint (ruff)": the 18 harness scripts committed as
+  `.py` under session18/lanep/dlg2/ (495dc90) are linted by CI's whole-tree `ruff check .`. Reproduced on the tree: "Found 320
+  errors", "18 files would be reformatted". FIX (notes only, the repo's convention — e.g. coverage.py.txt, mk_test_build.sh.txt):
+  each renamed to `*.py.txt`; then "All checks passed!" and "2499 files already formatted"; 0 `.py` left under the notes folder.
+  The lead's slip, recorded: a notes folder is not outside the linter. Rule on the card.
+- AUDIT FACTS (each with its command in the audit notes): main ad6bfebe unchanged; #738 0 behind main, code == 35bb85e; CI #2258 on
+  35bb85e 12 / 12 green; `claude/a183-backup` already deleted on the operator's side; no other branch moved since 12-12; open
+  POLARIS PRs untouched since 12-04/05; P-B.patch applies clean to ba09ff5 and to the head; the weekly limit and Fable reset
+  (rate_limit_info "allowed", next 2026-12-24 05:00Z); A181 shows a stale "blocked" on a question R-105 answered; the separate
+  session "Clone repo to LodeStar" mirrored this repo into polittdj/LodeStar (public ~4 days, private now; extra branches await
+  the operator). Not found: any other lead, any unpushed work, any session in conflict with #738.
+- THE OPERATOR ASKED (mid-turn): move LODESTAR to polittdj/LodeStar and keep this repo for POLARIS? RULED (advice; theirs to
+  decide): NOT mid-build — see the card's operator section for the reasons; if wanted, after 2.5.0 merges, as a designed item.
+- This session (A184) ends here: context ~600k, every turn the costliest thing on the account.
