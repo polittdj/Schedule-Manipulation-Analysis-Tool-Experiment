@@ -125,3 +125,20 @@
   SF_MPXJ_REF=163d1942… — 18 of 18 pins 163d1942, 0 of 9d5541af (R-179's graft pin GONE). Gate on the merge: ruff clean, format
   2,506, mypy 195 clean under 2.3.1 AND 2.5.0, bandit 0, installers + pyz + state docs + doc audit 118 passed / 16 xfailed,
   py310 11 passed. Lanes P / R12 / DD build on f197e16 worktrees: their carry-ins re-apply on this head (no src overlap with #760).
+
+## R-184 (16:14Z) — lane R R1 + R2 BUILT (R12-B Opus) and FIRST-VERIFIED (R12-V1 FABLE — ADR-0564 met): 0 PRODUCT; T1-T3, X1-X5 RULED
+- R12-B: 18 premises survived on pristine (3.13 + 3.10); witnesses red -> green (encoding 13f -> 23p; bounds 18f -> 22p; restore_api
+  W15 4f -> 20p; py310 deep doors 6f -> 23p on a rebuilt copy); E8 / D / H mutants red by name; census identical; mypy 2.3.1 + 2.5.0
+  clean; 201 non-browser files 6,072 passed (reds: 9 lockstep = REBUILD NEEDED, 2 pdfdetach = this machine's, red on pristine too);
+  29 browser files 1,007 passed. Test file moved to tests/lodestar/ (bare-name imports) — accepted.
+- R12-V1 (Fable): diff only §9's R1 / R2 functions; 3.10 == 3.11 == 3.12 == 3.13 digests; A-1 linear re-measured (8x size -> 4.4-13x
+  time, 8 MiB worst 2.35 s / 3.28 s), fuzz 6,000 docs 0 disagreements; LAW 1 held (fixed words, session untouched); census 103 files
+  READ 72 / REFUSED 31 identical (72 not 71: a fixture with a late <Project> the old rule missed — the conclusion stands).
+- RULED: FIX T1 (W16b's two separating ids; H9 / H10), T2 (risk register width + grid; H11 / H12), T3 (a population case over every
+  non-UTF-8 codec alias; E13), N4 (pin RESTORE_COLUMNS x 1,048,576 < MAX_PADDED_CELLS), X1-X5 texts — tests + text only, Sonnet
+  fixer, Opus re-verify (X1 is a src docstring), then the FABLE second verifier (NUMBERS / LAW 2 stage).
+- ACCEPTED AND DISCLOSED (ADR, stage F): N3 — the 20,000,000-cell budget is per row set; a Compare record carries three, so a crafted
+  record can hold the one lock ~3 x the 22.7 s Q15 was ruled on (memory does not add). A total budget would over-refuse the program's
+  own maximal Compare export (6 + 6 + 8 columns x 1,048,576 = 20.97 M). N2 (PowerPoint door: a 60 MiB alt text 0.66 s -> 13.74 s,
+  bounded by pptx_read's 64 MiB budget) joins Q14's backlog. N5 (a 3,000-deep alt text now restores 3 of 4 items with no word —
+  pre-existing toast gap) -> stage E backlog. N8: 3.10.0-3.10.6's int-digit difference UNVERIFIED (both refuse).
