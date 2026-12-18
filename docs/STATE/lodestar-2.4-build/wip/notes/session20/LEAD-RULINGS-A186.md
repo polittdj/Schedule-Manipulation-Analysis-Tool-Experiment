@@ -280,3 +280,25 @@
   without an open PR: 1 provably safe (loving-euler, 0 ahead), 6 with all PRs merged but commits ahead, 7 whose PR closed
   unmerged, 3 that never had a PR — a CONTENT check is owed before any delete (after 2.5.0 is delivered); this session's
   proxy refuses branch deletes (R-166), so the operator deletes from the proven list.
+
+## R-202 (2026-12-18 17:30Z) — THE OPERATOR's TEST PASSES ("2.5.0 passes"); the hand-over; the probe's two findings ruled OUT
+- HANDED OVER at their word ("Yes, hand me the zip and PowerShell steps now", ~16:25Z) while CI on 419c1e0 was running:
+  session20/test-build/LODESTAR-2.5.0.zip (sha256 5fc11513…a9ec4; LODESTAR.pyz 4f34c4f2…ed47 = the frozen archive), fetched
+  by their PowerShell from raw.githubusercontent at commit 26a9ba58 (the lead downloaded it back: 200, 16,435,907 B, same hash).
+- THEIR RESULT (verbatim, ~17:20Z): "I ran the PowerShell commands you gave me and everything loaded fine if that is what you
+  were asking. The program did have the known issues you already stated." Asked for an explicit pass / fail with the two
+  known issues counted as accepted, they typed: "2.5.0 passes" (~17:28Z). THE MERGE GATE'S FIRST HALF IS MET.
+  NOT said by them: whether the Desktop icon shows the compass on Windows; their own file with Text4 / Flag13 beyond "loaded
+  fine" — recorded as not reported, not as verified.
+- DELIVERY-PROBE's two pre-existing findings: OUT of 2.5.0, DISCLOSED (README, ADR-0570 / 0571 / 0575): (1) a data date typed
+  digit by digit commits a wrong date (in the released 2.4.0 too, measured) — the operator's next-build request item 6;
+  (2) a list cell's year 0002-0099 drawn with an m/d/yy label that reads like 20yy; "3/28/0026" read as 2026 (2.4.0: one
+  spelling measured by WP4, two UNVERIFIED — the lead's "both also in 2.4.0" to the operator was corrected to them).
+- Package version 1.0.321 at WP-6; the build folder stays; questions 1-3 on their defaults (the next build moves added
+  fields to Excel only, which removes the day from bar labels).
+- WP-3 (Sonnet), WP-4 (Opus), WP-5 (Opus) returned (tests 26 files, floor 456 -> 485; four user documents; ADR-0569 … 0575 +
+  three amendments); applied locally as 323e2c1, src untouched (pyz --check current, 4f34c4f2). Three Opus verifiers, then
+  WP-6 (state docs, version): wf_ef7817a8-71a. Nothing of it is pushed while CI on 419c1e0 runs.
+- THE OPERATOR's NEXT-BUILD REQUEST (13 items) and their answers to the lead's seven questions: session20/NEXT-BUILD-REQUEST.md.
+  They defer the plan and the session boundaries to the lead, and ask for VERY CLEAR instructions (when to close this
+  session, when to open the next, its model and effort).
