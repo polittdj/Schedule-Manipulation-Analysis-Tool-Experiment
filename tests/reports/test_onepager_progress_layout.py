@@ -1849,3 +1849,73 @@ def test_an_off_grid_part_at_an_exact_tie_is_decided_half_up(part: float, shows:
         assert p.progress_x is not None and p.progress_x > p.x0  # the span has a width
     else:
         assert p.progress_x is None and p.progress is None
+
+
+# --- RVT-FIX (SRC-RV T-1; NUMBERS): a LONG bar's done day needs all SIX places of its part ------
+
+
+def _six_places(k: int, days: int) -> Fraction:
+    """``k / days`` to six places, half up, in exact arithmetic (the reader's part, L-15)."""
+    return Fraction(math.floor(Fraction(k, days) * 10**6 + Fraction(1, 2)), 10**6)
+
+
+def _done_day(part: Fraction, days: int) -> int:
+    """``part * days`` rounded half up to a whole day: exact, never a float, never the code's."""
+    return math.floor(part * days + Fraction(1, 2))
+
+
+@pytest.mark.parametrize(
+    ("days", "k"),
+    [(1100, 555), (2762, 1382), (2762, 2), (999_999, 15839)],
+    ids=["1100-days", "2762-days-middle", "2762-days-day-2", "999999-days"],
+)
+def test_a_long_bars_done_day_is_its_own_k_at_all_six_places(days: int, k: int) -> None:
+    """SRC-RV T-1 (NUMBERS): a bar of ``days`` calendar days done to day ``k``, its part
+    ``k / days`` to six places. Past a window whose first day is day ``k - 1`` the shading shows;
+    ON day ``k`` it shows nothing (A176 L-16), and past it still less. The expected day is worked
+    here in EXACT ``Fraction`` arithmetic (and must be ``k``, the hand value), never read off
+    ``shade_shows``.
+    The witnesses of E-10-F1 used bars of 3 to 25 days, where three places are enough: 1100 x
+    0.504545 is 555 but 1100 x 0.505 (three places) is 555.5, day 556 — the mutant that cuts the
+    part to three places drew a legend entry and a span a day early (survived 937 tests); 999,999
+    days is the longest bar the rule is exact for (under 1,000,000 days), where FIVE places are
+    too few (0.01584 x 999,999 is day 15840, not 15839) — the Large Test File family's longest bar
+    is 2,762 days (SRC-RV measured 34 shaded tasks of it a day off).
+
+    Red under ``Decimal(repr(round(part, 3)))`` in ``shade_shows`` (the four cases) and under
+    ``round(part, 5)`` (the 999,999-day case) — commands in the builder's notes."""
+    start = dt.date(2020, 1, 1)
+    finish = start + dt.timedelta(days=days)
+    far = finish + dt.timedelta(days=30)
+    part = _six_places(k, days)
+    assert _done_day(part, days) == k  # the hand arithmetic, in exact fractions
+    drawn = float(part)  # the float a record carries: its repr is the six places
+    assert Fraction(repr(drawn)) == part
+    for cut in (k - 1, k, k + 1):  # the window's first day, in days from the bar's start
+        want = _done_day(part, days) > cut
+        got = op.shade_shows(start, finish, drawn, (start + dt.timedelta(days=cut), far))
+        assert got is want, (days, k, cut)
+    assert op.shade_shows(start, finish, drawn, (start + dt.timedelta(days=k - 1), far)) is True
+    assert op.shade_shows(start, finish, drawn, (start + dt.timedelta(days=k), far)) is False
+
+
+def test_every_done_day_of_the_longest_large_test_file_bar_is_its_own_k() -> None:
+    """SRC-RV T-1: the longest bar of the Large Test File family (2,762 days), EVERY done day
+    ``k`` from 1 to 2,761, its first-day cut at ``k - 1`` and at ``k``, against the exact-fraction
+    day of :func:`_done_day` (which must be ``k``): 5,522 decisions, none off by a day. A part cut
+    to three places is a day off for dozens of these ``k``."""
+    days = 2762
+    start = dt.date(2015, 6, 1)
+    finish = start + dt.timedelta(days=days)
+    far = finish + dt.timedelta(days=30)
+    wrong: list[tuple[int, int]] = []
+    for k in range(1, days):
+        part = _six_places(k, days)
+        done = _done_day(part, days)
+        if done != k:
+            wrong.append((k, done))
+        for cut in (k - 1, k):
+            window = (start + dt.timedelta(days=cut), far)
+            if op.shade_shows(start, finish, float(part), window) is not (done > cut):
+                wrong.append((k, cut))
+    assert wrong == []

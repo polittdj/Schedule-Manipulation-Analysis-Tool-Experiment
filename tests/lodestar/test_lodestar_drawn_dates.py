@@ -903,6 +903,34 @@ def test_a_list_row_skipped_for_its_date_keeps_no_note_of_how_it_is_drawn(
         fits.close()
 
 
+# ── RVT-FIX (SRC-RV T-3): the ORDER of a drawn row's two notes ──────────────────────────────────
+
+
+def test_a_drawn_rows_read_as_note_stands_before_its_dates_swapped_note(srv: Server) -> None:
+    """SRC-RV T-3: a row can earn BOTH notes — C ``3/9/2026 - 3/1/2026`` (a reversed range) with D
+    ``3/1/2026`` (the range's finish): "the range in C ends on D's finish — read as …" first (how
+    the row was read), then "finish before start — dates swapped" (what was done to it). Their
+    order was pinned nowhere: a mutant that emitted the swap note first survived 819 + 199 tests.
+
+    Red under that mutant (the ``row_note`` appended after the swap note) — commands in the
+    builder's notes."""
+    srv.drop(
+        "l.xlsx",
+        twin_xlsx(
+            (HEAD, ("A", "back", "3/9/2026 - 3/1/2026", "3/1/2026", "")),
+            omit_blank=True,
+        ),
+    )
+    doc = srv.state.onepager
+    assert doc is not None
+    assert [it.name for it in doc.items] == ["back"]
+    mine = [n for n in doc.notes if n.startswith("row 2 ")]
+    assert [n.split("): ", 1)[1][:19] for n in mine] == [
+        "the range in C ends",
+        "finish before start",
+    ]
+
+
 # ── SRC-FIX (R-195; R34-V2 T1, T2, T3, T6): the bound's LAYOUT, which TASK, the record's FIRST row,
 # an inactive task, the example's preview ────────────────────────────────────────────────────────
 

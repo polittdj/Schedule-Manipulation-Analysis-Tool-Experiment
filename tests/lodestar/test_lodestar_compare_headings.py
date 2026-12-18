@@ -511,6 +511,40 @@ def test_a_prior_column_the_prior_does_not_choose_names_no_day_of_the_current_fi
         fresh.close()
 
 
+# ── RVT-FIX (SRC-RV T-2): an empty prior column borrows no TWO-DECIMAL day either ───────────────
+
+
+@pytest.mark.parametrize(("minutes", "day"), [(500, "8.33"), (465, "7.75")], ids=["8.33h", "7.75h"])
+def test_an_empty_prior_column_borrows_no_two_decimal_day(
+    srv: Server, minutes: int, day: str
+) -> None:
+    """SRC-RV T-2: X2 above is witnessed at 10 h and 7.5 h — a day of at most ONE decimal — so a
+    strip of ``(d = N h)`` that took only ONE decimal survived 808 tests. CURRENT on a 500-minute
+    day (500 / 60 = 8.333…: ``d = 8.33 h``, by hand) or a 465-minute one (465 / 60 = 7.75 h
+    exactly), Duration chosen by the CURRENT only: the PRIOR's empty column is headed
+    ``Prior Duration`` — no day, not ``Prior Duration (d = 8.33 h)`` — in the drawer and the
+    workbook, held and restored.
+
+    Red under ``_DAY_SUFFIX`` taking one decimal only — commands in the builder's notes."""
+    srv.drop("March.xml", with_duration(PRIOR_XML), "prior")
+    srv.drop("April.xml", with_duration(CURRENT_XML, minutes), "current")
+    map_slot(srv, "prior")
+    map_slot(srv, "current", DURATION)
+    want = ["Prior Duration", f"Current Duration (d = {day} h)"]
+    assert drawer_heads(srv)[-2:] == want
+    assert workbook_heads(srv)[-2:] == want
+    deck = srv.export("pptx", "compare")
+    fresh = Server.start()
+    try:
+        fresh.drop("r.pptx", deck, "compare", kind="restore")
+        assert fresh.state.onepager_prior is not None
+        assert fresh.state.onepager_prior.schedule is None  # restored: no file held
+        assert drawer_heads(fresh)[-2:] == want
+        assert workbook_heads(fresh)[-2:] == want
+    finally:
+        fresh.close()
+
+
 # ── SRC-FIX (R-195; R34-V2 T4, T5): every duration kind names its day, to two decimals; the
 # notice compares EVERY common extra ───────────────────────────────────────────────────────────
 

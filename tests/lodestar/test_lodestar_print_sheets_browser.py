@@ -174,6 +174,14 @@ def open_page(
         page.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
     elif scripts and "/launch" not in url:
         page.wait_for_function("() => !!window.LSStudio")
+        # A deck's page carries no ``pages``: it asks ``/api/state`` for them once, AFTER boot,
+        # and until that answer lands a print is the one-slide zone — ONE sheet, slide 1 of K
+        # (CI 2026-12-18, [pair]: "Letter: prints 1 sheets, not 3"; reproduced by delaying that
+        # answer). Every print here is of the page that HOLDS its deck.
+        page.wait_for_function(
+            "() => { const S = LSStudio.state();"
+            " return !!S.pages || (S.continued || []).length < 2; }"
+        )
     return page
 
 
