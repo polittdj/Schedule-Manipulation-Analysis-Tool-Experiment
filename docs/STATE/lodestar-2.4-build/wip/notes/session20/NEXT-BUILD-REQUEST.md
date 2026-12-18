@@ -1,0 +1,78 @@
+# The operator's request for the NEXT LODESTAR build — received 2026-12-18 ~16:40Z (lead A186). NOT started. For the hand-off.
+Source: the operator's Word document "Next LodeStar Build Request" (uploaded to the lead's session; NOT committed — the CUI
+guard blocks .docx, and its one screenshot shows a schedule of theirs: neither the file nor the picture goes in the repo).
+THE OPERATOR's INSTRUCTION (verbatim): "I am loading a document that at this time is simply for you to read and make note of so
+that when you create the handoff for the next session these things are taken into account. Don't start fixing them now. Ask me
+any clarifying questions if there is anything that doesn't make sense or you have issue with. Make sure the next session begins
+with Plan Mode and approach's the session in the most efficient way possible and still gives us solid dependable results."
+
+## THE DOCUMENT's TEXT (verbatim; its typos kept)
+Changes that I want made to the program in the next build
+
+In the change log the information is redundant, especially when there is only one task in the swimlane. When there is only one
+task in a swimlane there is no reason to note "worst slip" and the task name and the delta for the start and finish twice. Just
+list it once. Also, when there is more than one task in a swimlane you can list worst skip and the task name and the delta for
+the start and finish but don't list the same task again. Only list tasks that are in the smimlane once. I also want for all
+tasks the Start date delta to be listed before the finish date delta. If there is only one task in a swimlane then don't put
+Worst Slip in front of the task title and delta etc.
+
+For any tasks or milestone that slips I would like to know the UID of the driving predecessor that caused the slip for each
+task or milestone. I realize that this can only be generated if the files are provided to you in .mpp format. The program will
+have to do logic traces and determine which predecessors were the correct one or ones that pushed the task to the right. Don't
+assume.
+
+I also want at the top and the bottom of the PowerPoint export where you write "Controlled Unclassified Information CUI" to be
+font size 9 by default.
+
+I also want the default user view for the Lodestar to be Bright and not Dark. When the user is uploading .mpp files I want the
+status date to automatically be set at the same status date found in the most recent .mpp file as the default.
+
+Obviously fix the program so that you can type a Data Date in manually and it shows correctly. If I change the date range to
+prior to when the date was originally showing I want the color of the swimlanes to continue across the page and remain uniform.
+I will include a screenshot for reference of what it is doing now. I do want the user to be able to manually add a task(s) or
+milestone(s) to the chart and manually select which swimlane it will go as well as have the ability to create an entirely new
+swimlane if they want too and have the OnePager automatically reformat everything so that all of the dates are correct and
+everything is sized correctly. I also want to be able to on the Timeline page to have the OnePager created from multiple tasks
+on multiple schedules. Each schedule would use the same Swimlane field and Flag field however there could be duplicate Unique
+IDs because they are independent .mpp schedules. Just note in the export which .mpp file the tasks are associated with and then
+continue as you have been doing. The Add a field is pretty much useless the way it is. Lets change the way it works. I want to
+be able to add fields to the export file in Excel but not have them show in PowerPoint or .pdf exports. [a screenshot here]
+
+I want to be able to change the color of the swimlanes if I wish. I don't want to have all of the options shown all at one
+time. Mirror the way Microsoft uses drop down menus and title bars and reformat the tool as such. I do want it to be intuitive
+to use but there is just too much going on showing at one time. If it is not a required field then put it in a drop down menu
+in a title bar.
+
+On all exports list the task UID and the name of the schedule it is associated with for every task along with all of the other
+data requested.
+
+## THE SCREENSHOT, described by the lead (not committed)
+A Compare slide ("<prior>.mpp -> <current>.mpp"), the date range widened to start EARLIER than the data: the part of the plot
+left of a vertical line (the months added on the left, where the data date's dashed red line stands) is drawn on a LIGHTER
+ground than the part to its right, in every swimlane band — the bands' colour is not uniform across the page.
+
+## THE LEAD's READING — 13 items (each is a requirement to PLAN, not a design)
+ 1. Change log: one line per task per swimlane; no "worst slip" prefix when the swimlane holds one task; with several tasks the
+    worst-slip task is named once and not listed again; START delta before FINISH delta everywhere.
+ 2. NUMBERS / LAW 2: for every slipped task or milestone, the UID(s) of the DRIVING predecessor(s) that pushed it, from a logic
+    trace of the .mpp files ("Don't assume"): only when .mpp files are given. Needs the engine's driving-slack trace and an
+    independent oracle (SSI's driving-path exports exist in the intake) — a parity-class stage with Fable verifiers.
+ 3. LAW 1 surface: the PowerPoint export's top and bottom marking lines at 9 pt by default.
+ 4. Default view = the bright one, not dark.
+ 5. Default data date on .mpp upload = the status date of the MOST RECENT .mpp (2.5.0 uses the CURRENT slot's on Compare and
+    the file's on the Timeline: the multi-file Timeline of item 9 needs this rule).
+ 6. A TYPED data date must commit the date typed (DELIVERY-PROBE's defect 1, also in 2.4.0: each keystroke submits).
+ 7. Widening the date range to before the data keeps the swimlane bands' colour uniform across the page (the screenshot).
+ 8. Manually add task(s) / milestone(s) to the chart, choose the swimlane, create a new swimlane; the layout re-flows.
+ 9. Timeline from SEVERAL schedules (.mpp), one shared swimlane field and flag field; UIDs can repeat across files, so a task's
+    identity becomes (file, UID); every export names the file of each task. (model/: `unique_id` is the SOLE identity today —
+    this is a model-level change for LODESTAR's document, to be planned first.)
+10. "Add a field" re-thought: added fields go to the EXCEL export only, never onto the PowerPoint or PDF. (This also settles
+    2.5.0's open question 3, the day's length on a duration extra's bar label: the labels lose their extras.)
+11. Swimlane colours can be changed by the user.
+12. The page re-organised like a Microsoft application: a title bar with drop-down menus; only REQUIRED fields stay on the
+    page, everything optional moves into the menus. (DESIGN-SYSTEM.md applies; a UI stage of its own.)
+13. Every export lists each task's UID and its schedule's name with the other data.
+
+## ASKED OF THE OPERATOR (2026-12-18; their answers go below, verbatim)
+See the lead's message; defaults stated there.
