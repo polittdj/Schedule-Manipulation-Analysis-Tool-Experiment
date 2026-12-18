@@ -350,7 +350,8 @@ the data date, the stage; an em dash when empty) — and, on the right, the list
 shows what the program does. It has **no sound and no canvas** (§8 binds Polaris²'s hum; LODESTAR
 plays none). §7a's four rules hold: both marking bars and the drawer from the same functions, real
 facts or `—`, theme-following (the A1 views), reduced motion STILL not blank. LODESTAR's favicon and
-its Desktop shortcut carry the same ✦ (`desktop_icon.lodestar_ico_bytes`).
+its Desktop shortcut carry the same picture — a nautical compass since LODESTAR 2.5, the ✦ before
+it (`desktop_icon.lodestar_ico_bytes`).
 
 **The LODESTAR frame** — a 56-px header (the mark, the two pages as `nav` links with
 `aria-current=page` — not ARIA tabs, they navigate — the command palette, Undo / Redo, the view

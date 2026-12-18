@@ -2608,6 +2608,46 @@ def test_a_converter_that_hangs_is_stopped_and_said(
     assert machine.left() == []
 
 
+class _Runaway(Exception):
+    """The converter's watch loop was still polling long after its hard timeout."""
+
+
+@fake_jvm
+def test_the_hard_timeout_fires_and_is_not_an_endless_loop_named_by_a_hang(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LAW 1, the hard timeout (E-08-K1). A conversion that never ends is stopped AT the cap, by
+    the watch loop's own clock. The mutant "the timeout never fires" (``deadline`` never
+    compared) is not a failed assertion in the tests above: the loop's wait becomes 0 s at the
+    deadline and ``communicate(timeout=0)`` raises ``TimeoutExpired`` for ever, so the test hangs
+    on a busy loop with no name. This test puts a limit on the loop itself: the clock the watch
+    reads (``mpp_bridge.monotonic``) is wrapped so that a poll made more than 4 s past the cap
+    raises, which kills the converter on the way out (``_converter``'s own clean-up) and turns
+    the hang into a red test that says so."""
+    cap = 1.5
+    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", cap)
+    machine.ready(monkeypatch, sleep=30)
+    started = time.monotonic()
+    real_clock = mpp_bridge.monotonic
+
+    def watched_clock() -> float:
+        if time.monotonic() - started > cap + 4:
+            raise _Runaway
+        return real_clock()
+
+    monkeypatch.setattr(mpp_bridge, "monotonic", watched_clock)
+    try:
+        with pytest.raises(BridgeError) as stopped:
+            mpp_bridge.convert(MPP, NAME)
+    except _Runaway:
+        pytest.fail(
+            f"the watch loop was still polling {cap + 4} s after a {cap} s hard timeout: "
+            "the timeout never fired"
+        )
+    assert "did not finish" in str(stopped.value) and f"within {cap} seconds" in str(stopped.value)
+    assert time.monotonic() - started < cap + 4  # stopped near the cap, not at the converter's 30 s
+
+
 @fake_jvm
 @posix_only
 def test_a_java_wrapper_is_stopped_at_the_cap_and_the_jvm_it_runs_goes_with_it(

@@ -1379,6 +1379,64 @@ def test_every_sheet_at_margin_none_is_legible_in_every_theme(
     page.context.close()
 
 
+def _bar_ink_faults(pdf: bytes, marking: str) -> tuple[list[_Sheet], list[str]]:
+    """JOIN-1's check, on every sheet: the in-flow BAR at the top and the one at the bottom (the
+    innermost line that is the marking word for word and wholly on the paper, as
+    :func:`_edge_faults` finds it) is printed in the ink the operator ruled for the bars — BLACK,
+    ``(0, 0, 0)`` at full alpha — on the ground ruled for them — WHITE, ``(1, 1, 1)``: the last
+    shape filled across the line, or the paper itself where none is. Legible is not the rule
+    (any dark grey passes 4.5:1); black on white is. Returns the sheets and every fault."""
+    sheets = _Paper(pdf).sheets
+    want = _norm(marking)
+    faults: list[str] = []
+    for number, sheet in enumerate(sheets, 1):
+        where = f"sheet {number} of {len(sheets)}"
+        marks = {y for y, (text, _ink) in sheet.lines.items() if _norm(text) == want}
+        for band in ("top", "bottom"):
+            if band == "top":
+                held = [y for y in marks if y <= EDGE_SHARE * sheet.height]
+            else:
+                held = [y for y in marks if y >= (1 - EDGE_SHARE) * sheet.height]
+            held = [y for y in held if _whole(sheet, y)]
+            if not held:
+                faults.append(f"{where}: no bar wholly on the sheet at the {band}")
+                continue
+            y = max(held) if band == "top" else min(held)
+            grounds = [rgb for t0, t1, rgb in sheet.fills if t0 <= y <= t1]
+            ground = grounds[-1] if grounds else (1.0, 1.0, 1.0)
+            ink, alpha = sheet.lines[y][1], sheet.alphas[y]
+            if max(ink) > 0.004 or alpha < 0.999 or min(ground) < 0.996:
+                faults.append(
+                    f"{where}: the {band} bar prints ink {_shown_rgb(ink)} at alpha {alpha:.2f} "
+                    f"on {_shown_rgb(ground)}, not black on white"
+                )
+    return sheets, faults
+
+
+@pytest.mark.parametrize("backgrounds", [False, True], ids=["bg-off", "bg-on"])
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_bars_print_black_on_white_in_every_theme(
+    browser: Any, served: tuple[str, SessionState], theme: str, backgrounds: bool
+) -> None:
+    """JOIN-1 (R-149 / R-152, a POSITIVE witness): at the dialog's Margins "None" — where the two
+    bars are the whole marking — every sheet's top bar and bottom bar print BLACK on WHITE in
+    every theme, with Background graphics off (Chrome's default) and on. The ruling is one ink for
+    the bars (``base.css``, rule B: ``color:#000; background:#fff``), whatever the theme paints on
+    screen. Every other test of the bars asks that the ink be legible (4.5:1) or equal to a
+    sibling's — a dark grey ink on white, or black on a pale grey ground, passed them all; only the
+    mutant that whites the ink out (``mInk``) was red.
+
+    Red under rule B's ink changed to ``#333`` and under its ground changed to ``#eee`` (12.6:1
+    and 17.4:1, both legible)."""
+    base, _st = served
+    page = _open(browser, base, "/help", theme=theme, css=_at_margin("0"))
+    marking = _banner_text(page)
+    sheets, faults = _bar_ink_faults(_dialog_pdf(page, "Letter", backgrounds=backgrounds), marking)
+    assert len(sheets) >= 10, (theme, "the page no longer prints several sheets", len(sheets))
+    assert not faults, (theme, backgrounds, faults)
+    page.context.close()
+
+
 def test_an_unclassified_session_at_margin_none_marks_every_sheet_unclassified(
     browser: Any, served: tuple[str, SessionState]
 ) -> None:

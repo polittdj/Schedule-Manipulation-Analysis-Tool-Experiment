@@ -65,6 +65,7 @@ from lodestar.lodestar_probe import multipart, request
 from reports import page_space_population as pop
 from schedule_forensics.ai.backend import Classification
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from schedule_forensics.reports import pptx as pp
 from schedule_forensics.web import app as web_app
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
@@ -547,3 +548,65 @@ def test_f2_each_swimlanes_edge_and_chip_share_a_hue_on_every_exported_slide(fmt
             differ = [n for n in lanes if edges[n] != chips[n] or edges[n] is None]
             assert differ == [], (ident, fmt, k + 1, differ)
     assert later_place_differs > 0
+
+
+# ── E-15-T1: the finished part's colour is the swimlane's, on every exported slide ───────────
+
+#: The inside ink a "Done mark" is filled with, by lane hue index — TYPED, as
+#: ``test_onepager_progress_exports.INK`` types it: black on the orange, the amber and the teal
+#: (indices 1, 4, 5), white on the other seven.
+MARK_INK = {i: ("000000" if i in (1, 4, 5) else "FFFFFF") for i in range(10)}
+
+
+def _hex(fill: str) -> str:
+    """``"0.118 0.235 0.392 rg"`` as ``RRGGBB``."""
+    return "".join(f"{round(float(v) * 255):02X}" for v in fill.split()[:3])
+
+
+@pytest.mark.parametrize("fmt", ["pptx", "pdf"])
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_the_finished_part_takes_its_swimlanes_colour_never_its_place_on_the_slide(
+    fmt: str, page: str
+) -> None:
+    """E-15-T1: every ``Done part: <task>`` on every exported slide / page is filled with the TONE
+    of its swimlane's colour — and every ``Done mark`` is in that colour's inside ink — where the
+    swimlane's colour is its place in the DOCUMENT's list of swimlanes (``Lane A`` .. ``Lane E``
+    = 0 .. 4, typed: each task's name starts with its lane's letter), NOT its place on the slide:
+    slide 2 starts mid-list (``Lane B (continued)`` is its first swimlane, colour 1, place 0).
+    The deck is the witness that can fail — asserted, not assumed: a later slide puts a swimlane
+    where its place is not its colour. Both exporters' two sites each (Timeline, Compare).
+
+    Red under the mutant that takes the colour from the place (``lay.lanes[p.lane].color`` ->
+    ``p.lane``, at the four sites): 196 of 280 spans and marks on slides 2-4 of a K = 4 deck were
+    wrong, black label ink over 1E3C64 (1.89:1) among them, and 506 tests passed it."""
+    st = dx._five_lanes(page)
+    today = dt.date(2026, 9, 1)
+    deck = dx._deck(st, page, today)
+    assert len(deck.pages) >= 3
+    assert sum(1 for pg in deck.pages[1:] for at, ln in enumerate(pg.lanes) if at != ln.color) >= 4
+    data = dx._export(st, page, fmt, today)
+    if fmt == "pptx":
+        slides = [_pptx_fills(sl) for sl in dx._slides(data)]
+        painted = [[(n, f or "") for n, f in sl] for sl in slides]
+    else:
+        painted = [[(n, _hex(f) if f else "") for n, f in pg] for pg in _pdf_fills(data)]
+    assert len(painted) == len(deck.pages)
+    spans = marks = 0
+    for at, shapes in enumerate(painted):
+        for name, fill in shapes:
+            for prefix, want in (("Done part: ", pp.LANE_TONE), ("Done mark: ", MARK_INK)):
+                if not name.startswith(prefix):
+                    continue
+                task = name[len(prefix) :]
+                lane = dx.FIVE_LANES.index(task[0])
+                assert fill == want[lane], (
+                    fmt,
+                    page,
+                    f"slide {at + 1}",
+                    name,
+                    fill,
+                    want[lane],
+                )
+                spans += prefix == "Done part: "
+                marks += prefix == "Done mark: "
+    assert (spans, marks) == (len(dx.SHADED), len(dx.SHADED))  # one span and one mark each

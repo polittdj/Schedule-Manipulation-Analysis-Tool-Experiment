@@ -1901,6 +1901,24 @@ def test_quits_stopped_page_carries_the_marking_the_session_was_set_to(live: Liv
     ]
 
 
+@pytest.mark.parametrize("flipped_and_back", [False, True], ids=["default", "flipped-and-back"])
+def test_quits_stopped_page_of_a_cui_session_says_cui(live: Live, flipped_and_back: bool) -> None:
+    """LAW 1 (E-07-T2): the last page of a session marked CUI — the default, or flipped to
+    Unclassified and back — is framed CUI, top and bottom, and carries no Unclassified sentence.
+    The test above pins the flip TO Unclassified; this one pins the other direction, which is the
+    one that matters: a stopped page that said "no CUI controls asserted" over a session that
+    held CUI would be a false marking on the last screen (the mutant frames it Unclassified
+    whatever the session was set to; the test above stays green on that mutant, this one does
+    not)."""
+    if flipped_and_back:
+        assert form(live.port, "/marking", {"marking": "unclassified"}).status == 303
+        assert form(live.port, "/marking", {"marking": "cui"}).status == 303
+    bye = form(live.port, "/quit", {})
+    assert bye.status == 200 and "LODESTAR has stopped" in bye.text
+    assert _Tags(bye.text).banners == [("cui top", CUI_MARKING), ("cui bottom", CUI_MARKING)]
+    assert UNCLASSIFIED_MARKING not in bye.text
+
+
 def test_mutation_quit_without_shutdown_leaves_the_server_running(
     live: Live, monkeypatch: pytest.MonkeyPatch
 ) -> None:

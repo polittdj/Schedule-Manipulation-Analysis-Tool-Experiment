@@ -779,6 +779,29 @@ def test_mutation_a_guard_that_is_not_print_only_is_named_on_screen(
     assert any(f.startswith(fault) for f in faults), (fault, faults)
 
 
+#: The app's root takes no pointer (``pointer-events:none`` on ``.ls-root``): its first link is no
+#: longer what a pointer at its centre reaches, though the app is shown and has its box (P-1).
+SCREEN_NO_POINTER = (
+    CSS,
+    ".ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}",
+    ".ls-root{pointer-events:none}\n.ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}",
+)
+
+
+@pytest.mark.parametrize("mode", list(SCREEN_MODES))
+@pytest.mark.parametrize("name", ["deck", "launch"])
+def test_mutation_an_app_that_takes_no_pointer_is_named_on_screen(
+    browser: Any, name: str, mode: str
+) -> None:
+    """The screen check's THIRD fault has its own twin (P-1; W13's other two have the one above):
+    with ``pointer-events:none`` on the app's root the app is shown and has its box, so neither
+    of the first two faults fires — only "the app's first link is not what a pointer at its
+    centre reaches" says so. Without this twin that check could be deleted and every test here
+    would stay green (it was: 24 passed)."""
+    faults = _screen(browser, name, mode, (SCREEN_NO_POINTER,))
+    assert faults == ["the app's first link is not what a pointer at its centre reaches"], faults
+
+
 # ── W8: lifted, and nothing to print — the marking and the sentence ─────────────────────────
 
 

@@ -1293,6 +1293,93 @@ def test_the_key_is_on_the_slides_that_shade() -> None:
     assert abs(span / bar - 0.5) < 0.01, (span, bar)
 
 
+# ── the done part and its mark on EVERY page of a deck that shades ──────────────────────────
+
+#: E-13-T1 / E-15-T1: five swimlanes, "Lane A" .. "Lane E" (document order = colour 0 .. 4, TYPED
+#: here: the deck's later slides start mid-list, so a lane's PLACE on a slide is not its colour),
+#: 30 tasks each, and the FIRST and the LAST task of each lane (``A-00``, ``A-29``, ...) 50 %
+#: complete.
+FIVE_LANES = ("A", "B", "C", "D", "E")
+SHADED = tuple(f"{lane}-{i:02d}" for lane in FIVE_LANES for i in (0, 29))
+
+
+def _five_lanes_xml() -> str:
+    """Each task is 60 days long (start ``i`` working days after 2026-03-02 at 08:00, finish 60
+    days on at 17:00 — they overlap, so a row each: more rows than one slide holds). A shaded
+    task's Stop is 30 days after its start at 08:00. By hand (L-15a): the drawn bar is 60 days,
+    ``num`` = 720 h, ``den`` = 1449 h, k = (2 x 720 x 60 + 1449) // (2 x 1449) = 87849 // 2898 =
+    30 -> part 30 / 60 = 0.5: a span to the bar's middle AND a mark (the part stops short of the
+    bar's end)."""
+    out = []
+    uid = 10
+    for lane in FIVE_LANES:
+        for i in range(30):
+            start = dp._workday(i)
+            finish = (start + dt.timedelta(days=60)).replace(hour=17)
+            xml = dp.task_xml(dp.SchedTask(uid, f"Lane {lane}", f"{lane}-{i:02d}", start, finish))
+            if i in (0, 29):
+                stop = (start + dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S")
+                xml = xml.replace(
+                    "</Finish>",
+                    f"</Finish><Stop>{stop}</Stop><PercentComplete>50</PercentComplete>",
+                    1,
+                )
+            out.append(xml)
+            uid += 1
+    return "".join(out)
+
+
+def _five_lanes(page: str) -> SessionState:
+    """The five-swimlane schedule as a Timeline, or as a Compare of two copies of itself (every
+    row unchanged: each drawn at its CURRENT dates, shaded by the CURRENT Stop)."""
+    xml = _mspdi(_five_lanes_xml(), defs=dp.SCHED_DEFS)
+    st = SessionState()
+    if page == "timeline":
+        st.onepager = _doc(xml, (), source="lanes.xml")
+    else:
+        st.onepager_prior, st.onepager_current = _pair(xml, xml, None)
+    return st
+
+
+def _names_by_page(data: bytes, kind: str) -> list[list[str]]:
+    """The names of every shape / block of each slide / page, in paint order."""
+    if kind == "pdf":
+        return [[n for n, _t in blocks] for blocks in _pdf_pages(data)]
+    return [[n for n, _d, _t in _shapes(s)] for s in _slides(data)]
+
+
+@pytest.mark.parametrize("kind", ["pdf", "pptx"])
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_the_done_part_and_its_mark_are_on_every_page_that_shades(page: str, kind: str) -> None:
+    """E-13-T1: a deck of K >= 3 pages whose every page holds shaded tasks writes each one's
+    ``Done part: <name>`` AND ``Done mark: <name>`` on ITS page — exactly once, right after the
+    span — never only on page 1. Which page a task is on is the deck seam's (printed); that each
+    of the ten shaded tasks (the first and the last of five lanes, each part 0.5, k 30 of 60 days
+    — :func:`_five_lanes_xml`) has one span and one mark is by hand.
+
+    Red under the mutant that paints no mark on pages 2..K of the Timeline deck's PDF (the E-13
+    verifier's M9: 242 + 83 tests of the report area passed it), and on its three twins (the
+    Compare deck's PDF, both decks' PowerPoint)."""
+    st = _five_lanes(page)
+    today = dt.date(2026, 9, 1)
+    deck = _deck(st, page, today)
+    k = len(deck.pages)
+    where = {name: _where(deck, name) for name in SHADED}
+    print(page, kind, "K", k, "tasks per page", [list(where.values()).count(n) for n in range(k)])
+    assert k >= 3 and set(where.values()) == set(range(k))  # the case's teeth: every page shades
+    names = _names_by_page(_export(st, page, kind, today), kind)
+    assert len(names) == k, (len(names), k)
+    for name in SHADED:
+        for prefix in ("Done part: ", "Done mark: "):
+            held = [n for n, on_page in enumerate(names) if on_page.count(f"{prefix}{name}") == 1]
+            assert held == [where[name]], (page, kind, prefix, name, held)
+        on_page = names[where[name]]
+        assert on_page.index(f"Done mark: {name}") == on_page.index(f"Done part: {name}") + 1
+    for n, on_page in enumerate(names):
+        want = sum(1 for at in where.values() if at == n)
+        assert sum(1 for x in on_page if x.startswith("Done mark: ")) == want, (page, kind, n)
+
+
 # ── LibreOffice opens K slides ─────────────────────────────────────────────────────────────
 
 

@@ -1090,6 +1090,79 @@ def test_the_compare_slide_shades_the_current_bar_only(case: str) -> None:
         assert p.progress_x == p.x1  # exactly the drawn right end, never re-derived
 
 
+def _moved_start_pair() -> tuple[op.OnePagerDoc, Any, oc.CompareDoc]:
+    """E-10-F2: a MATCHED pair whose START moved — 1 starts two days LATER in CURRENT (3/2 -> 3/4),
+    2 two days EARLIER (3/18 -> 3/16) — each shaded in CURRENT on a Stop of its own and 40 % done
+    in PRIOR on another. ``_shaded_pair``'s tasks move their FINISH only, so a slide that works
+    the CURRENT span from the PRIOR start cannot be seen in it."""
+    prior = _mspdi(
+        _with(_task(1, 2, last=9, percent=40), stop=_at(3, "17:00:00"))
+        + _with(_task(2, 18, last=26, percent=40), stop=_at(19, "17:00:00"))
+    )
+    current = _mspdi(
+        _with(_task(1, 4, last=12, percent=60), stop=_at(8, "17:00:00"))
+        + _with(_task(2, 16, last=24, percent=60), stop=_at(21, "17:00:00"))
+    )
+    p, c = _pair(prior, current, None)
+    doc = oc.compare_onepager_docs(p, c)
+    return c, oc.build_compare_layout(doc, TODAY, "t"), doc
+
+
+def test_a_matched_row_whose_start_moved_is_shaded_from_the_current_start() -> None:
+    """The Compare slide shades the CURRENT bar from the CURRENT bar's own start: ``a`` is the x
+    of CURRENT's start, never PRIOR's (a bar that moved its start is drawn, and shaded, where
+    CURRENT has it). By hand (L-15), in the file's instants:
+
+    * 1: CURRENT 3/4 08:00 to 3/12 17:00, Stop 3/8 17:00 — 4 d 9 h of 8 d 9 h, ``num`` 378000 s,
+      ``den`` 723600 s, 8 drawn days: 378000 / 723600 x 8 = 4.18 -> k 4 -> 4 / 8 = 0.5.
+    * 2: CURRENT 3/16 08:00 to 3/24 17:00, Stop 3/21 17:00 — ``num`` 464400 s, ``den`` 723600 s,
+      8 days: 464400 / 723600 x 8 = 5.13 -> k 5 -> 5 / 8 = 0.625.
+
+    Each expected x is the test's own arithmetic on CURRENT's dates (:func:`_expected_x`), and is
+    shown to differ from the same arithmetic on PRIOR's start by more than a point — so a bar
+    shaded from the PRIOR start cannot pass it.
+
+    Red under the mutant that works ``a`` from ``prior_start`` on the Compare slide (the E-10
+    verifier's m7): 33 population cases, 300 + 173 tests and the SSI pair all passed it."""
+    current, lay, doc = _moved_start_pair()
+    cur = {it.uid: it for it in current.items}
+    assert _seconds(_at(4), _at(12, "17:00:00"), _at(8, "17:00:00")) == (378000, 723600, 8)
+    assert _seconds(_at(16), _at(24, "17:00:00"), _at(21, "17:00:00")) == (464400, 723600, 8)
+    moved = {r.uid: (r.prior_start, r.current_start) for r in doc.rows}
+    assert moved == {
+        "1": (dt.date(2026, 3, 2), dt.date(2026, 3, 4)),
+        "2": (dt.date(2026, 3, 18), dt.date(2026, 3, 16)),
+    }
+    for uid, part in (("1", 0.5), ("2", 0.625)):
+        (row,) = [r for r in doc.rows if r.uid == uid]
+        assert row.current_done_part == part == cur[uid].done_part
+        p = _placed(lay, uid)
+        x = _expected_x(lay, cur[uid].start, cur[uid].finish, part)
+        assert p.progress_x is not None and abs(p.progress_x - x) < 1e-9, (uid, p.progress_x, x)
+        assert row.prior_start is not None
+        wrong = _expected_x(lay, row.prior_start, cur[uid].finish, part)
+        assert abs(x - wrong) > 1.0, (uid, "the start moved by too little to tell the two apart")
+
+
+def test_the_shading_legend_says_the_operators_words() -> None:
+    """E-10-F3: the legend's entry for a shaded bar reads "Shaded: work done through the Stop
+    date" — the words the operator settled (A176; PLAN-R 1.1), NOT "% complete": the shading ends
+    at the file's Stop, so a task 51 % complete can be 74 % shaded. The sentence is written HERE,
+    from the ruling, never read from the product; it is pinned on the Timeline slide, on the
+    Compare slide and as the constant the exporters and the page read.
+
+    Red under ``PROGRESS_LEGEND = "Shaded: % complete"`` (the wording PLAN-R rejects), which the
+    345 tests of the report area all passed."""
+    words = "Shaded: work done through the Stop date"
+    assert words == op.PROGRESS_LEGEND
+    timeline = _one(_hand_task("ten-day-90-stop-1300-last-day"))[1]
+    compare = _shaded_pair()[2]
+    for name, lay in (("timeline", timeline), ("compare", compare)):
+        entries = [e.label for e in lay.legend if e.kind == "progress"]
+        assert entries == [words], (name, entries)
+        assert not any("% complete" in e.label for e in lay.legend), name
+
+
 def test_the_comparison_as_plain_data_carries_the_current_done_part() -> None:
     """``compare_json`` dumps a MATCHED and an ADDED row with their CURRENT done part as a float.
 

@@ -417,6 +417,80 @@ def test_only_a_chromium_brand_at_131_or_later_lifts_the_guard(
     page.context.close()
 
 
+#: E-01-F1 (stage E, the verifier's m12): the floor is a NUMBER, 131 — compared as one. Each row is
+#: worked by hand from that number alone, never from the script: a version below 131 keeps the
+#: guard however its digits sort as text ("99", "90" and "9" all sort AFTER "131" as strings), a
+#: version of four digits or a dotted full version number at or past it lifts it ("1000" sorts
+#: BEFORE "131" as a string), and a version that is missing or empty is no number at all, so the
+#: guard stays.
+VERSIONS = [
+    ("99", False),
+    ("90", False),
+    ("9", False),
+    ("", False),
+    ("130.9", False),
+    ("131.0.6778.86", True),
+    ("200", True),
+    ("1000", True),
+]
+
+
+@pytest.mark.parametrize(
+    ("version", "lifted"), VERSIONS, ids=[f"version-{v or 'empty'}" for v, _ in VERSIONS]
+)
+def test_the_chromium_version_is_compared_as_a_number_not_as_text(
+    browser: Any, served: tuple[str, SessionState], version: str, lifted: bool
+) -> None:
+    """A real ``Chromium`` brand whose version sorts one way as a number and the other as text.
+    Where the guard stays it prints ONE sheet (the bars and the notice: :func:`_judge`); where it
+    lifts the class is on ``<html>``.
+
+    Red under the mutant that compares the version as text (``String(version) >= "131"``): Chromium
+    99 / 90 / 9 then LIFT the guard (they sort after "131") and 1000 keeps it."""
+    base, _st = served
+    page = _open(browser, base, "/help", init=_brands(("Chromium", version)))
+    assert _lifted(page) is lifted, (version, _lifted(page))
+    if not lifted:
+        _judge(page, "Letter", NOTICE["en"], at=version)
+    page.context.close()
+
+
+#: E-01-F2 (stage E, the verifier's m5): "an exception keeps the guard". Each shape throws while the
+#: script reads what the browser says it is — at the property, at the list's length, at an entry.
+THROWS = {
+    "the-property-getter-throws": (
+        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
+        "get(){throw new Error('no brands')}});"
+    ),
+    "the-length-getter-throws": (
+        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
+        "get(){return {brands:{get length(){throw new Error('no length')}}}}});"
+    ),
+    "an-entry-getter-throws": (
+        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
+        "get(){const brands={length:1};"
+        "Object.defineProperty(brands,'0',{get(){throw new Error('no entry')}});"
+        "return {brands}}});"
+    ),
+}
+
+
+@pytest.mark.parametrize("shape", list(THROWS))
+def test_an_exception_while_reading_the_browser_keeps_the_guard(
+    browser: Any, served: tuple[str, SessionState], shape: str
+) -> None:
+    """Fail CLOSED (``printguard.js``: "an exception ... the class is never set and the guard
+    stays"): a browser whose ``userAgentData`` throws is not shown to be Chromium, so it prints
+    ONE sheet — the two bars and the notice — not the page with its middle sheets unmarked.
+
+    Red under the mutant whose ``catch`` block LIFTS the guard (fail open): /help then prints
+    every sheet and no sheet carries the notice."""
+    base, _st = served
+    page = _open(browser, base, "/help", init=THROWS[shape])
+    _judge(page, "Letter", NOTICE["en"], at=shape)
+    page.context.close()
+
+
 # ── the guard lifted (Chromium): the print is the print without this change ──────────────────
 
 

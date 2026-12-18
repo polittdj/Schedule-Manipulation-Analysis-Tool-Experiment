@@ -3,7 +3,8 @@
 program moving forward, if possible").
 
 What is written, per desktop, each carrying LODESTAR's own icon (:mod:`schedule_forensics.
-desktop_icon`, the ✦ lodestar) so it is told apart from Polaris²'s:
+desktop_icon`, a nautical compass since LODESTAR 2.5 — the ✦ star before it) so it is told apart
+from Polaris²'s:
 
 * **Windows** — ``Desktop\\LODESTAR.lnk``, made through PowerShell's ``WScript.Shell`` COM object
   (the standard library has no shortcut writer): its target is the Python launcher ``py.exe``
@@ -49,6 +50,13 @@ from schedule_forensics.web.lodestar_shell import AUTHOR, NAME, TAGLINE
 
 #: The marker's name in the data folder: the archive path the shortcut was made for.
 MARKER = "shortcut-made.txt"
+#: The icon files' name in the data folder (``.ico`` / ``.icns`` / ``.png``) and in the macOS
+#: bundle. NEW with the compass (LODESTAR 2.5): the star was ``LODESTAR.*``, and a desktop may
+#: cache an icon by its file's path (Windows' icon cache does; UNVERIFIED here — no Windows host
+#: builds this), so a shortcut rewritten to point at the SAME path could go on showing the star.
+#: A new name is a path no cache has seen the star under. (The old files are left where they
+#: are: a shortcut an older LODESTAR wrote may still point at them.)
+ICON = f"{NAME}-compass"
 #: How long a desktop tool (PowerShell, gio) may take before the attempt is given up.
 TOOL_TIMEOUT_S = 30.0
 #: Windows-only ``CREATE_NO_WINDOW`` (0 on POSIX): a child console must never flash a window.
@@ -191,7 +199,7 @@ def bundle_files(archive: Path, program: str, args: list[str]) -> dict[str, byte
         "CFBundleVersion": "1",
         "CFBundlePackageType": "APPL",
         "CFBundleExecutable": NAME,
-        "CFBundleIconFile": f"{NAME}.icns",
+        "CFBundleIconFile": f"{ICON}.icns",
         "NSHighResolutionCapable": True,
     }
     launcher = (
@@ -217,7 +225,7 @@ def write_macos(desktop: Path, archive: Path, program: str, args: list[str], icn
     (app / "Contents" / "MacOS" / NAME).chmod(0o755)
     resources = app / "Contents" / "Resources"
     resources.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(icns, resources / f"{NAME}.icns")
+    shutil.copyfile(icns, resources / f"{ICON}.icns")
     return app
 
 
@@ -286,13 +294,13 @@ def ensure(*, force: bool = False, skip: bool = False) -> Outcome:
         data = data_dir()
         data.mkdir(parents=True, exist_ok=True)
         if sys.platform == "win32":
-            ico = desktop_icon.write("lodestar-ico", data / f"{NAME}.ico")
+            ico = desktop_icon.write("lodestar-ico", data / f"{ICON}.ico")
             path = write_windows(desktop, archive, program, args, ico)
         elif sys.platform == "darwin":
-            icns = desktop_icon.write("lodestar-icns", data / f"{NAME}.icns")
+            icns = desktop_icon.write("lodestar-icns", data / f"{ICON}.icns")
             path = write_macos(desktop, archive, program, args, icns)
         else:
-            png = desktop_icon.write("lodestar-png", data / f"{NAME}.png")
+            png = desktop_icon.write("lodestar-png", data / f"{ICON}.png")
             path = write_linux(desktop, archive, program, args, png)
         marker.write_text(str(archive), encoding="utf-8")
     except (OSError, ValueError, subprocess.SubprocessError) as exc:

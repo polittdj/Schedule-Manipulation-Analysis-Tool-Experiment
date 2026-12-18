@@ -460,6 +460,39 @@ def test_the_headline_and_the_hud_count_the_deck() -> None:
     assert _hud(ssi)["SWIMLANES"] == "816"
 
 
+@pytest.mark.parametrize(
+    ("case", "milestones", "activities", "slides"),
+    [
+        ("timeline-006-many-lanes", "29", "40", 2),
+        ("cap130", "0", "130", 3),
+        ("t3-ssi-timeline-window", "86", "783", 29),
+    ],
+    ids=["two-slides", "three-slides", "a-date-window-over-29-slides"],
+)
+def test_the_hud_counts_milestones_and_activities_of_the_deck_it_draws(
+    case: str, milestones: str, activities: str, slides: int
+) -> None:
+    """E-12-F2 (NUMBERS): the HUD's ACTIVITIES and MILESTONES are the counts of the rows the deck
+    DRAWS — over K >= 2 slides, and under a date window (``t3``: 86 milestones and 783 activities
+    on 29 slides, R-27's record; the window leaves other rows off). Before this the HUD's other
+    two cells were read only at K = 1, so a count taken from the unwindowed list, or one that is
+    off by a constant at K >= 2, passed every test. The expected counts are typed (the headline's
+    own words in the test above), and each cell is also held against the headline's numbers read
+    out of the same state."""
+    if case == "cap130":
+        st, today = dx._cap(), dx.TODAY
+    else:
+        dc = _case(case)
+        st, today = dp.session(dc), dp.today(dc)
+    state = _studio_state(st, "timeline", today, regions=False)
+    assert len(state["pages"]) == slides
+    hud = _hud(state)
+    assert (hud["MILESTONES"], hud["ACTIVITIES"]) == (milestones, activities), hud
+    said = re.match(r"(\d+) swimlanes, (\d+) milestones and (\d+) activities on", state["takeaway"])
+    assert said is not None, state["takeaway"]
+    assert (said.group(2), said.group(3)) == (hud["MILESTONES"], hud["ACTIVITIES"])
+
+
 # ── logic links over the deck (R-29) — NUMBERS ────────────────────────────────────────────────
 
 

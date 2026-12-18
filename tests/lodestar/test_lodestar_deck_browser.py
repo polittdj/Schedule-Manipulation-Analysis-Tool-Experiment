@@ -457,7 +457,7 @@ def test_print_gives_every_page_its_own_marked_sheet(browser: Any, which: str) -
             assert sheet["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], (n, sheet)
             assert sheet["slide"] and sheet["keys"] == len(_keys(pages[n])), (n, sheet)
         assert sb._source_problems(page, _SHEET_SOURCE[which], k) == []
-        page.emulate_media(media=None)
+        page.emulate_media(media="null")  # the emulation OFF (``None`` would leave print on, P-6)
         assert {fmt: sb._pdf_pages(page, fmt) for fmt in ("Letter", "A4")} == {"Letter": k, "A4": k}
         page.evaluate("() => dispatchEvent(new Event('afterprint'))")
         gone = (

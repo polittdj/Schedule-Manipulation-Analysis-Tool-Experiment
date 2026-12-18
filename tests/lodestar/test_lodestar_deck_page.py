@@ -49,7 +49,9 @@ import test_onepager_deck_exports as dx
 import test_onepager_painters_render as pr
 
 from reports import page_space_population as pop
+from reports.test_onepager_progress_exports import INK, _blocks, _rgb_of
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from schedule_forensics.reports import pptx as pptx_writer
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
 
 #: The clock the server runs on (any fixed day; each case carries its own data date).
@@ -198,3 +200,205 @@ def test_a_deck_goes_round_the_studio_over_http(which: str) -> None:
             assert back["pages"] == pages, (which, fmt, "the restored deck is not the deck")
             _pressed(port, "/undo", {"next": path})
             assert _state(port, page)["layout"] is None, (which, fmt, "undo left the restore")
+
+
+# ── the finished part of every page of a progress deck (E-13-T1, E-15-T1) — LAW 2 ────────────
+#
+# What the deck's other tests hold of "done" is read on page 1 (or on a deck of ONE swimlane,
+# where a lane's place and its colour are the same number). The two witnesses below take a deck
+# whose pages 2..K are shaded, round the program's own door (upload, form, ``GET /export/...``):
+# E-13-T1 — every page of the PowerPoint and of the PDF holds its done PARTS and its done MARKS
+# (the PDF's pages 2..K lost their marks and 500+ tests passed); E-15-T1 — each part's tone and
+# each mark's ink follow the swimlane's COLOUR, never the swimlane's place on the page (a place
+# taken for a colour painted 196 of 280 parts and marks of a K = 4 deck in the wrong tone).
+
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+#: 24 swimlanes of 5 tasks, every task 40 % done to a Stop of its own: 120 parts and 120 marks,
+#: on 3 slides of 8 swimlanes (typed by construction; the first page's swimlane at place 0 has
+#: colour 0, the second's has colour 8, so a swimlane's place and its colour differ from page 2).
+LANES, PER_LANE = 24, 5
+LANE_DECK = (3, 120)  # (K, finished parts == marks)
+
+
+def _lanes_xml() -> bytes:
+    """``LANES`` swimlanes of ``PER_LANE`` overlapping 40 %-done tasks, as ``pr.pair_xml`` writes
+    one swimlane of them (its dates, its Stop, its extended-attribute definitions)."""
+    tasks = [cc._task(0, cc.TITLE, (cc.MON[0], "2026-03-30T17:00:00"), "Program")]
+    uid = 0
+    for lane in range(LANES):
+        for _ in range(PER_LANE):
+            uid += 1
+            first = uid % 10
+            task = cc._task(
+                uid,
+                f"Task {uid:03d}",
+                (
+                    f"2026-03-{pr._WORKDAYS[first]:02d}T08:00:00",
+                    f"2026-03-{pr._WORKDAYS[first + 5]:02d}T17:00:00",
+                ),
+                f"Lane {lane:02d}",
+            )
+            stop = f"<Stop>2026-03-{pr._WORKDAYS[first + 2]:02d}T17:00:00</Stop>"
+            task = task.replace("</Finish>", f"</Finish>{stop}", 1)
+            tasks.append(task.replace("<PercentComplete>50", "<PercentComplete>40", 1))
+    defs = [
+        (cc.TEXT1, "Text1", "Swimlane"),
+        (cc.TEXT2, "Text2", "Phase"),
+        (cc.TEXT3, "Text3", "Area"),
+        (cc.TEXT4, "Text4", "Owner"),
+        (cc.FLAG1, "Flag1", "One Pager"),
+        (cc.FLAG2, "Flag2", "Wider"),
+    ]
+    head = "".join(
+        f"<ExtendedAttribute><FieldID>{fid}</FieldID><FieldName>{raw}</FieldName>"
+        f"<Alias>{alias}</Alias></ExtendedAttribute>"
+        for fid, raw, alias in defs
+    )
+    return (
+        f'<?xml version="1.0" encoding="UTF-8"?><Project {cc.NS}><Name>{cc.TITLE}</Name>'
+        f"<StartDate>{cc.MON[0]}</StartDate><CalendarUID>1</CalendarUID>"
+        f"<ExtendedAttributes>{head}</ExtendedAttributes><Calendars>{cc._CALENDAR}</Calendars>"
+        f"<Tasks>{''.join(tasks)}</Tasks></Project>"
+    ).encode()
+
+
+def _progress_deck(which: str) -> tuple[dict[str, Any], bytes, bytes]:
+    """The layout state's JSON, the PowerPoint and the PDF of a progress deck, every step a
+    request to a live LODESTAR: ``schedule`` is the Timeline deck of ``CASES`` (K = 3, one
+    swimlane, 17 stopped tasks and 9 complete ones: ``pr.PAIR_SPANS`` parts, ``pr.PAIR_MARKS``
+    marks); ``lanes-timeline`` / ``lanes-compare`` take :func:`_lanes_xml` (the Compare deck takes
+    it as PRIOR and as CURRENT)."""
+    page = "compare" if which == "lanes-compare" else "timeline"
+    path = _PATH[page]
+    with _served(LodestarState()) as port:
+        if which == "schedule":
+            today = _load(port, "schedule")
+        else:
+            today = dt.date(2026, 9, 1)
+            if page == "timeline":
+                _upload(port, "/onepager/upload", "Lanes.xml", _lanes_xml())
+                _pressed(port, "/onepager/mapping", {"lane": cc.LANE, "include": cc.FLAG})
+            else:
+                for slot, name in (("prior", "March.xml"), ("current", "April.xml")):
+                    _upload(port, "/onepager-compare/upload", name, _lanes_xml(), slot=slot)
+                    fields = {"slot": slot, "lane": cc.LANE, "include": cc.FLAG}
+                    _pressed(port, "/onepager-compare/mapping", fields)
+        _pressed(port, f"{path}/today", {"today": today.isoformat()})
+        state = _state(port, page)
+        stem = path.lstrip("/")
+        pptx = request(port, "GET", f"/export/pptx/{stem}").body
+        pdf = request(port, "GET", f"/export/pdf/{stem}").body
+    return state, pptx, pdf
+
+
+def _finished(item: dict[str, Any]) -> tuple[bool, bool]:
+    """``(has a done part, has a done mark)`` — the layout's own words for what is drawn: a part
+    wherever the layout carries ``progress_x``, a mark where that point is short of the end."""
+    part = item.get("progress_x") is not None
+    return part, part and item["progress_x"] < item["x1"]
+
+
+def _names_per_page(fmt: str, data: bytes, prefix: str) -> list[list[str]]:
+    """The names of the shapes starting ``prefix`` on each slide (PowerPoint) or page (PDF)."""
+    if fmt == "pptx":
+        return [
+            [n for n, _d, _t in dx._shapes(s) if n.startswith(prefix)] for s in dx._slides(data)
+        ]
+    return [[n for n, _t in blocks if n.startswith(prefix)] for blocks in dx._pdf_pages(data)]
+
+
+@pytest.mark.parametrize("fmt", ["pptx", "pdf"])
+@pytest.mark.parametrize("which", ["schedule", "lanes-timeline", "lanes-compare"])
+def test_every_page_of_a_progress_deck_holds_its_done_parts_and_marks(which: str, fmt: str) -> None:
+    """E-13-T1: on EVERY slide and page of the deck — the first, and 2..K — the shapes named
+    ``Done part: <task>`` are those of the items the layout shades, and ``Done mark: <task>``
+    those whose done point is short of the bar's end, each name once. The totals are typed:
+    the ``schedule`` deck's 26 parts and 17 marks (``i % 7`` stopped, ``i % 11`` complete, to
+    task 120: worked by hand in ``test_onepager_painters_render``), the lanes' 120 and 120."""
+    state, pptx, pdf = _progress_deck(which)
+    pages = state["pages"]
+    assert pages is not None
+    want_parts = [
+        [f"Done part: {it['name']}" for it in p["items"] if _finished(it)[0]] for p in pages
+    ]
+    want_marks = [
+        [f"Done mark: {it['name']}" for it in p["items"] if _finished(it)[1]] for p in pages
+    ]
+    if which == "schedule":
+        assert (len(pages), sum(map(len, want_parts)), sum(map(len, want_marks))) == (
+            3,
+            pr.PAIR_SPANS,
+            pr.PAIR_MARKS,
+        )
+    else:
+        assert (len(pages), sum(map(len, want_parts)), sum(map(len, want_marks))) == (
+            LANE_DECK[0],
+            LANE_DECK[1],
+            LANE_DECK[1],
+        )
+    assert all(want_parts[n] and want_marks[n] for n in range(len(pages))), "a page nothing shades"
+    data = pptx if fmt == "pptx" else pdf
+    got_parts = _names_per_page(fmt, data, "Done part: ")
+    got_marks = _names_per_page(fmt, data, "Done mark: ")
+    assert len(got_parts) == len(got_marks) == len(pages), (fmt, len(got_parts), len(pages))
+    for n in range(len(pages)):
+        assert sorted(got_parts[n]) == sorted(want_parts[n]), (which, fmt, f"page {n + 1}", "parts")
+        assert sorted(got_marks[n]) == sorted(want_marks[n]), (which, fmt, f"page {n + 1}", "marks")
+
+
+def _fills(fmt: str, data: bytes) -> dict[str, str]:
+    """``name -> fill`` (``RRGGBB``) of every ``Activity:`` bar, ``Done part:`` and ``Done mark:``
+    of the whole deck (task names are one deck's, so a name is on one page)."""
+    out: dict[str, str] = {}
+    if fmt == "pptx":
+        for slide in dx._slides(data):
+            for sp in slide.iter(dx._P + "sp"):
+                nv = sp.find(f"{dx._P}nvSpPr/{dx._P}cNvPr")
+                fill = sp.find(f"{dx._P}spPr/{_A}solidFill/{_A}srgbClr")
+                name = (nv.get("name") or "") if nv is not None else ""
+                if fill is not None and name.startswith(
+                    ("Activity: ", "Done part: ", "Done mark: ")
+                ):
+                    out[name] = (fill.get("val") or "").upper()
+    else:
+        for name, ops in _blocks(data):
+            if name.startswith(("Activity: ", "Done part: ", "Done mark: ")):
+                out[name] = _rgb_of(ops)
+    return out
+
+
+@pytest.mark.parametrize("fmt", ["pptx", "pdf"])
+@pytest.mark.parametrize("which", ["lanes-timeline", "lanes-compare"])
+def test_the_finished_part_follows_its_swimlanes_colour_on_every_page(which: str, fmt: str) -> None:
+    """E-15-T1: a done part's tone and a done mark's ink follow the COLOUR of the swimlane the bar
+    is drawn in — the bar's own fill — on every page, never the swimlane's place on that page.
+    From page 2 of this deck a swimlane's place and its colour differ in all 80 shaded bars
+    (read off the layout first, so the test cannot pass on a deck that does not tell them
+    apart). Two oracles that never look at how the exporter chose: (1) one bar colour has ONE
+    tone and ONE mark ink over the whole deck — what page 1, where place and colour agree,
+    paints for it; (2) the tone is ``LANE_TONE[i]`` and the ink ``INK[i]`` of the palette's
+    ``i`` that is the bar's fill (both tables are pinned against typed rules in
+    ``test_onepager_progress_exports``)."""
+    state, pptx, pdf = _progress_deck(which)
+    pages = state["pages"]
+    assert pages is not None and len(pages) == LANE_DECK[0]
+    late = [
+        it["name"]
+        for p in pages[1:]
+        for it in p["items"]
+        if _finished(it)[1] and p["lanes"][it["lane"]]["color"] % 10 != it["lane"] % 10
+    ]
+    assert len(late) == 2 * 8 * PER_LANE, len(late)  # every shaded bar of pages 2 and 3
+    fills = _fills(fmt, pptx if fmt == "pptx" else pdf)
+    tone_of: dict[str, tuple[str, str]] = {}
+    for n, p in enumerate(pages):
+        for it in p["items"]:
+            if not _finished(it)[1]:
+                continue
+            bar = fills[f"Activity: {it['name']}"]
+            seen = (fills[f"Done part: {it['name']}"], fills[f"Done mark: {it['name']}"])
+            hue = pptx_writer.LANE_PALETTE.index(bar)
+            where = (which, fmt, f"page {n + 1}", it["name"], f"bar {bar}")
+            assert seen == (pptx_writer.LANE_TONE[hue], INK[hue]), (*where, seen)
+            assert tone_of.setdefault(bar, seen) == seen, (*where, seen, tone_of[bar])
+    assert len(tone_of) == 10  # every colour of the palette is drawn and held to its one tone

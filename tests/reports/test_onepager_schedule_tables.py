@@ -35,6 +35,7 @@ import json
 import math
 import re
 import zipfile
+from dataclasses import replace
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
@@ -670,6 +671,57 @@ def test_excel_holds_floats_and_an_empty_cell_and_the_drawer_a_sign_and_a_dash()
     assert {k: ss.format_signed_days(Decimal(k)) for k in signed} == signed
     plain = {"3": "3.00 d", "-3.5": "-3.50 d", "-0.001": "0.00 d", "0.005": "0.01 d"}
     assert {k: ss.format_days(Decimal(k)) for k in plain} == plain
+
+
+def test_a_signed_zero_slack_reaches_excel_and_the_json_block_as_a_plain_zero() -> None:
+    """E-11-F4 (G40): :func:`~schedule_forensics.reports.onepager_compare.slack_cell` writes a zero
+    ``0.0``, never ``-0.0`` — a minus before a zero is a sign the number does not have, and Excel
+    would show "-0". Upstream (``_shown``) never lets a negative zero through, so the clause is
+    reached only by a value handed to it directly: here a row of a REAL compared pair (the one
+    whose first task finishes a working minute short of its successor's start, a driving slack of
+    -0.00 on the replica) carrying ``Decimal("-0.00")`` in all three slack fields, written through
+    the workbook (``render_xlsx``) and the page's JSON block (``compare_json``). The cells and
+    the numbers are the test's own: ``0.0``, with the sign bit CLEAR, and ``<v>0.0</v>`` in the
+    sheet's XML where a ``-0.0`` would read ``<v>-0.0</v>``.
+
+    Red under the mutant that drops the zero clause (``return float(value)``): every one of these
+    reads ``-0.0`` — and 1,069 tests of the area still pass it, for no test hands the writer a
+    negative zero."""
+    nudge = _mspdi(_task(1, 2, last=6, finish="08:01:00") + _task(2, 6, after=1))
+    zp, zc = _pair(nudge, nudge, 2)
+    cd = oc.compare_onepager_docs(zp, zc)
+    assert oc.has_slack(cd)
+    minus_zero = Decimal("-0.00")
+    assert minus_zero == 0 and minus_zero.is_signed()  # the value under test IS a signed zero
+    rows = tuple(
+        replace(
+            r,
+            prior_slack_days=minus_zero,
+            current_slack_days=minus_zero,
+            slack_change_days=minus_zero,
+        )
+        for r in cd.rows
+    )
+    assert rows, "the pair has rows"
+    signed = replace(cd, rows=rows)
+    for v in (minus_zero, Decimal("-0"), Decimal("0"), Decimal("0.00")):
+        cell = oc.slack_cell(v)
+        assert cell == 0.0 and isinstance(cell, float) and math.copysign(1.0, cell) > 0, v
+    assert oc.slack_cell(None) is None
+    assert oc.slack_cell(Decimal("-1.5")) == -1.5 and oc.slack_cell(Decimal("2")) == 2.0
+    table = _first(oc.compare_tableset(signed))
+    for row in table.rows:
+        for head in SLACK:
+            cell = row[table.headers.index(head)]
+            assert cell == 0.0 and math.copysign(1.0, cell) > 0, (head, cell)
+    with zipfile.ZipFile(io.BytesIO(render_xlsx(oc.compare_tableset(signed)))) as z:
+        sheet = z.read("xl/worksheets/sheet1.xml").decode()
+    assert "<v>-0.0</v>" not in sheet
+    assert sheet.count("<v>0.0</v>") == 3 * len(rows)
+    for row in oc.compare_json(signed)["rows"]:
+        for key in ("prior_slack_days", "current_slack_days", "slack_change_days"):
+            assert row[key] == 0.0 and math.copysign(1.0, row[key]) > 0, (key, row[key])
+    assert "-0.0" not in json.dumps(oc.compare_json(signed))
 
 
 def test_a_removed_row_shows_its_prior_slack_and_an_added_row_no_was() -> None:

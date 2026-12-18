@@ -157,7 +157,7 @@ window open while you work.** To stop, press **Quit** on the page, or close the 
 
 ### The Desktop shortcut
 
-The first time it runs, LODESTAR puts a shortcut named **LODESTAR**, with its own ✦ icon, on your
+The first time it runs, LODESTAR puts a shortcut named **LODESTAR**, with its own compass icon, on your
 Desktop — double-click it to start LODESTAR from then on. It is written once: delete it and it stays
 deleted (start LODESTAR with `--shortcut` to make it again; `--no-shortcut` never makes one). It
 carries nothing but the path to `LODESTAR.pyz` and the Python that made it, so keep the folder where
@@ -173,6 +173,15 @@ newer version kept beside the old one, say — makes the shortcut again, pointin
 you had deleted it; with two such folders the shortcut points at whichever was started last. A newer
 `LODESTAR.pyz` put in the old one's place writes nothing: the shortcut you have still points there,
 and a deleted one stays deleted (measured on Linux with LODESTAR 2.2 and 2.4).
+
+**The compass icon (LODESTAR 2.5).** Up to 2.4 the icon was a gold ✦ star; from 2.5 it is a
+nautical compass, kept under a new file name (`LODESTAR-compass.ico` / `.icns` / `.png`): a path no
+desktop has seen the star under, so that an icon cache should hold no old picture for it (this has
+not been verified on Windows or macOS). A shortcut an older
+LODESTAR made gets the compass when 2.5 rewrites it: on its first run from a new folder, or — when
+2.5 replaces the old `LODESTAR.pyz` in the same folder, which writes nothing (above) — by starting it
+once with `--shortcut` (`py -3 LODESTAR.pyz --shortcut` on Windows). The star's old icon file is left
+where it was.
 
 ## The Excel list
 

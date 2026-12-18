@@ -5,10 +5,12 @@ writer's), and the ICO frames against the real shipped file."""
 
 from __future__ import annotations
 
+import math
 import struct
 import subprocess
 import sys
 import zlib
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -130,3 +132,123 @@ def test_review_the_frames_are_sized_by_their_own_header_not_the_directory() -> 
         di.ico_frames(bytes(ico))
     with pytest.raises(ValueError, match="directory"):
         di.icns_bytes(bytes(ico))
+
+
+# ── LODESTAR's own icon: the committed file IS the render, and the render is a COMPASS ───────
+
+
+def _committed_lodestar_ico() -> bytes:
+    return files("schedule_forensics.web").joinpath("static", "lodestar.ico").read_bytes()
+
+
+def test_the_committed_lodestar_icon_is_the_fresh_render() -> None:
+    """The pin ADR-0541 §6 and the module's docstring promise (it was not written until the
+    compass, LODESTAR 2.5): ``web/static/lodestar.ico`` — LODESTAR's favicon and the archive's
+    member — holds, frame by frame, exactly the pixels :func:`lodestar_rgba` draws now. The
+    deflate stream is not compared (zlib builds differ); the pixels are. A redraw that is not
+    regenerated into the committed file fails here by its pixels; the message names the frame."""
+    frames = di.ico_frames(_committed_lodestar_ico())
+    assert sorted(frames, reverse=True) == list(di.LODESTAR_SIZES)
+    for size, png in frames.items():
+        w, h, pixels = di.png_pixels(png)
+        assert (w, h) == (size, size)
+        assert pixels == di.lodestar_rgba(size), f"the committed {size}-pixel frame is stale"
+
+
+def _old_star_rgba(size: int) -> bytes:
+    """LODESTAR 2.4's picture, FROZEN here (desktop_icon.py at #738 8771201d, verbatim in its
+    geometry): the ✦ four-point star in gold on the dark rounded square, 4 x 4 samples a pixel.
+    The witness below is run against it every time, so its checks are shown to fail on the star."""
+    gold, ground, ss = (0xF0, 0xC2, 0x4B), (0x0B, 0x12, 0x20), 4
+    c = size / 2
+    star = [
+        (
+            c + (size * (0.42 if k % 2 == 0 else 0.13)) * math.cos(math.pi / 4 * k - math.pi / 2),
+            c + (size * (0.42 if k % 2 == 0 else 0.13)) * math.sin(math.pi / 4 * k - math.pi / 2),
+        )
+        for k in range(8)
+    ]
+
+    def in_star(x: float, y: float) -> bool:
+        inside = False
+        for i in range(8):
+            (x1, y1), (x2, y2) = star[i], star[(i + 1) % 8]
+            if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+        return inside
+
+    out = bytearray()
+    for py in range(size):
+        for px in range(size):
+            g = s = 0
+            for sy in range(ss):
+                y = py + (sy + 0.5) / ss
+                for sx in range(ss):
+                    x = px + (sx + 0.5) / ss
+                    r = size / 5
+                    cx, cy = min(max(x, r), size - r), min(max(y, r), size - r)
+                    if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                        g += 1
+                        s += in_star(x, y)
+            if g == 0:
+                out += b"\x00\x00\x00\x00"
+                continue
+            t = s / g
+            out += bytes(round(a + (b - a) * t) for a, b in zip(ground, gold, strict=True))
+            out += bytes((round(255 * g / (ss * ss)),))
+    return bytes(out)
+
+
+def _compass_misses(rgba: bytes, size: int) -> list[str]:
+    """What a COMPASS instrument shows that a star does not, read from the pixels alone (no
+    geometry of the module's): (1) a BEZEL — every ray from the centre, at every 5 degrees away
+    from the north gap the letter stands in, crosses an opaque GOLD pixel between 0.30 and 0.47
+    of the side (a star is gold only on its four points: its diagonals are ground); (2) a
+    NEEDLE — RED above the centre and PALE below it, on the north-south line (a star has
+    neither). Colours by channel ranges, not by the module's constants."""
+
+    def px(x: float, y: float) -> tuple[int, ...]:
+        i = (int(y) * size + int(x)) * 4
+        return tuple(rgba[i : i + 4])
+
+    def gold(p: tuple[int, ...]) -> bool:  # the bezel's gold, at least 90 % of the way to it
+        return p[3] == 255 and p[0] > 200 and p[2] < 120 and (p[1] - 0x12) >= 0.9 * (0xC2 - 0x12)
+
+    misses = []
+    for deg in range(30, 335, 5):
+        th = math.radians(deg)
+        steps = [0.30 + k * 0.25 / size for k in range(int(0.17 * size / 0.25) + 1)]
+        ray = [
+            px(size / 2 + r * size * math.sin(th), size / 2 - r * size * math.cos(th))
+            for r in steps
+        ]
+        if not any(gold(p) for p in ray):
+            misses.append(f"no bezel at {deg} degrees")
+    column = [px(size / 2 + dx, y) for y in range(size) for dx in (-0.5, 0.0)]
+    north, south = column[:size], column[size:]  # rows above / below the centre, 2 a row
+
+    def red(p: tuple[int, ...]) -> bool:
+        return p[3] == 255 and p[0] > 170 and p[1] < 110 and p[2] < 90
+
+    def pale(p: tuple[int, ...]) -> bool:
+        return p[3] == 255 and min(p[:3]) > 170 and p[2] > 160
+
+    if not any(red(p) for p in north):
+        misses.append("no red needle north of the centre")
+    if not any(pale(p) for p in south):
+        misses.append("no pale needle south of the centre")
+    return misses
+
+
+@pytest.mark.parametrize("size", di.LODESTAR_SIZES)
+def test_the_lodestar_icon_is_a_compass_and_not_the_old_star(size: int) -> None:
+    """The operator's ask (2026-12-17): a NEW Desktop icon, "A nautical compass", NOT a star. At
+    every frame size the picture has a bezel all the way round and a red-north / pale-south
+    needle — and the SAME checks fail on LODESTAR 2.4's star (frozen above), so this witness is
+    shown, every run, to refuse the star; and the pixels are not the star's."""
+    star = _old_star_rgba(size)
+    assert _compass_misses(star, size), "the witness cannot tell the star from a compass"
+    assert any("bezel" in m for m in _compass_misses(star, size))
+    new = di.lodestar_rgba(size)
+    assert new != star
+    assert _compass_misses(new, size) == []

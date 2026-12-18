@@ -203,7 +203,7 @@ def printed(page: Any, paper: str, scale: float = 1.0, *, background: bool = Fal
         width=f"{width}in", height=f"{height}in", scale=scale, print_background=background
     )
     page.evaluate("() => dispatchEvent(new Event('afterprint'))")
-    page.emulate_media(media=None)
+    page.emulate_media(media="null")  # the emulation OFF: ``None`` would leave print media on (P-6)
     return bytes(pdf)
 
 
@@ -481,3 +481,98 @@ def test_mutation_a_strip_without_its_print_colour_rule_is_named(browser: Any, s
         faults = ink_faults(printed(page, "Letter"), CUI_MARKING, k)
         page.context.close()
     assert [f.split(":")[0] for f in faults] == [f"sheet {n}" for n in range(1, k + 1)], faults
+
+
+@pytest.mark.parametrize("path", ["/launch", "/onepager"])
+def test_the_print_harness_hands_the_page_back_on_screen_media(browser: Any, path: str) -> None:
+    """The harness (``printed``) puts a page under print media to build and print its sheets and
+    must hand it back on SCREEN media (P-6): Playwright's ``emulate_media(media=None)`` means
+    "leave unchanged", so a harness that ends with it leaves the page in print media, where a
+    later read of the screen layout, or a click, is made on the wrong layout. The page reads
+    ``matchMedia`` before and after the print: screen, and screen again."""
+    with serving(LodestarState()) as base:
+        page = open_page(browser, base + path)
+        probe = "() => [matchMedia('print').matches, matchMedia('screen').matches]"
+        assert page.evaluate(probe) == [False, True]
+        printed(page, "Letter")
+        assert page.evaluate(probe) == [False, True], "the page was left in print media"
+        page.context.close()
+
+
+# ── W14 (E-12-F3): LODESTAR's own sheets are LANDSCAPE, read from the page's own @page rule ──
+
+#: Landscape sheets in points, TYPED from the papers' sizes (Letter 11 x 8.5 in, A4 297 x 210 mm).
+LANDSCAPE_PT = {"Letter": (792.0, 612.0), "A4": (841.89, 595.28)}
+
+
+def sheets_by_the_pages_own_rule(page: Any, fmt: str) -> list[tuple[float, float]]:
+    """``(width, height)`` in points of every sheet the page prints when the PAGE chooses its
+    orientation: ``prefer_css_page_size`` with no ``landscape`` argument and no explicit size, so
+    the stylesheet's ``@page`` rule alone decides (``printed`` hands Chromium the size itself
+    and never reads the rule; the other print tests pass ``landscape=True`` themselves)."""
+    page.emulate_media(media="print")
+    page.evaluate("() => dispatchEvent(new Event('beforeprint'))")
+    pdf = page.pdf(format=fmt, print_background=True, prefer_css_page_size=True)
+    page.evaluate("() => dispatchEvent(new Event('afterprint'))")
+    page.emulate_media(media="null")
+    return [(sheet.width, sheet.height) for sheet in _Paper(bytes(pdf)).sheets]
+
+
+def landscape_faults(page: Any, k: int) -> list[str]:
+    faults = []
+    for fmt, (width, height) in LANDSCAPE_PT.items():
+        sizes = sheets_by_the_pages_own_rule(page, fmt)
+        if len(sizes) != k:
+            faults.append(f"{fmt}: prints {len(sizes)} sheets, not {k}")
+        for n, (w, h) in enumerate(sizes, 1):
+            if abs(w - width) > 1.0 or abs(h - height) > 1.0:
+                faults.append(f"{fmt}: sheet {n} is {w:.1f} x {h:.1f} pt, not {width} x {height}")
+    return faults
+
+
+@pytest.mark.parametrize("slides", ["k3", "pair", "one"])
+def test_the_sheets_the_page_prints_are_landscape_by_its_own_rule(
+    browser: Any, slides: str
+) -> None:
+    """LAW 1, print (E-12-F3): a deck of three, a Compare deck of three and the one-slide zone
+    print LANDSCAPE sheets on Letter and on A4 when the page's own ``@page`` rule chooses (see
+    :func:`sheets_by_the_pages_own_rule`). Every other print test hands Chromium a landscape size
+    itself, so a stylesheet that said ``portrait`` was invisible to them (it printed 612 x 792 pt
+    sheets with the strips and the source line still on each, and 351 tests passed)."""
+    if slides == "one":
+        st, path, k = LodestarState(), "/onepager", 1
+    else:
+        st, path, k = _deck_state(slides)
+    with serving(st) as base:
+        page = open_page(browser, base + path, example=slides == "one")
+        assert landscape_faults(page, k) == []
+        page.context.close()
+
+
+#: Two ways a stylesheet turns the sheets portrait: a LATER ``@page`` rule (the two rules merge
+#: and the later ``size`` wins), and the rule's own word changed.
+_PORTRAIT = {
+    "later-rule": (
+        CSS,
+        "@page{size:landscape;margin:.4in}",
+        "@page{size:landscape;margin:.4in}\n@page{size:portrait}",
+    ),
+    "own-word": (CSS, "@page{size:landscape;margin:.4in}", "@page{size:portrait;margin:.4in}"),
+}
+
+
+@pytest.mark.parametrize("how", list(_PORTRAIT))
+@pytest.mark.parametrize("slides", ["k3", "one"])
+def test_mutation_portrait_sheets_are_named_by_size(browser: Any, slides: str, how: str) -> None:
+    """Each way of turning the sheets portrait is red BY NAME, on the sheet's size."""
+    if slides == "one":
+        st, path, k = LodestarState(), "/onepager", 1
+    else:
+        st, path, k = _deck_state(slides)
+    with serving(st, (_PORTRAIT[how],)) as base:
+        page = open_page(browser, base + path, example=slides == "one")
+        faults = landscape_faults(page, k)
+        page.context.close()
+    assert faults, "portrait sheets passed the landscape check"
+    assert all("pt, not" in f and ": sheet " in f for f in faults), faults
+    assert any(" is 612.0 x 792.0 pt, not 792.0 x 612.0" in f for f in faults), faults
