@@ -5,13 +5,13 @@ ADR-0566 (a browser that cannot mark every sheet prints one sheet that says so),
 **Amends:** ADR-0543 ("LODESTAR no longer loads any of Polaris²'s sheets or scripts" — it now loads ONE:
 `printguard.js`; the amendment block stands at the head of ADR-0543) · **Part of:** ADR-0575 (LODESTAR 2.5.0, the
 unit) · **Rulings:** R-77 (the operator's answer 1), R-100 Q2-Q12, R-168, R-169 (Q-a … Q-j), R-170, R-173, R-181,
-R-182, R-186, R-187, R-189, R-191, R-195 (P-6), R-198, R-199, R-200, R-201 · **Version:** LODESTAR 2.5.0
+R-182, R-186, R-187, R-189, R-191, R-195 (P-6), R-198, R-199, R-200, R-201, R-202 · **Version:** LODESTAR 2.5.0
 (`web/lodestar_shell.py` `VERSION`; `lodestar/LODESTAR.pyz` of the frozen head 419c1e0: 2,016,613 B, 60 members,
-sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above `main`'s (`main` reads 1.0.320 on
-2026-12-18; the frozen head 419c1e0 still reads 1.0.320)
+sha256 `4f34c4f2…cf1b`) · package: 1.0.321, set by the close-out (R-202 (b); `main` reads 1.0.320 on 2026-12-18; the
+frozen head 419c1e0 still reads 1.0.320)
 
 > Rulings R-n are the lead's, in `docs/STATE/lodestar-2.4-build/wip/notes/session*/LEAD-RULINGS-A*.md` (R-1 … R-187
-> in sessions 10-19, R-188 … R-201 in `session20/LEAD-RULINGS-A186.md`). An agent named in a table is a workflow agent;
+> in sessions 10-19, R-188 … R-202 in `session20/LEAD-RULINGS-A186.md`). An agent named in a table is a workflow agent;
 > its RETURN is under `session19/lane-notes/` or `session20/lane-notes/` by that name. Every figure below is copied from
 > the RETURN or ruling named beside it; the writer of this ADR re-read those files and checked the tree facts marked
 > "(tree)" against 419c1e0. A figure not re-run by the writer is testimony, as QC-2 says.
@@ -64,10 +64,12 @@ sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above
 6. **CI gates it** (R-187 TEETH-CI, raised at R-201): job `print-marking` (in `check`'s `needs`) runs POLARIS's two print
    modules AND LODESTAR's two (`tests/lodestar/test_lodestar_print_sheets_browser.py`,
    `tests/lodestar/test_lodestar_print_guard_browser.py`), carries the `browser` job's JDK step (the sheets module has
-   one Java-gated test; a skip fails the job), and requires at least **456 PASSED** = 97 + 133 + 38 + 188, in `ci.yml`
-   AND in `tests/guards/test_print_marking_ci_wiring.py` `MIN_PASSED` (tree: ci.yml :266-271, wiring test :65 with the
-   old `MIN_PASSED = 411` kept as a by-name re-pin comment). Before lane P the job ran POLARIS's two modules at 211; lane
-   P's carry-in set 411 = 89 + 122 + 18 + 182 (R-189); PRT-B raised it to 456 (R-201).
+   one Java-gated test; a skip fails the job), and requires at least **485 PASSED** = 98 + 152 + 45 + 190, in `ci.yml`
+   AND in `tests/guards/test_print_marking_ci_wiring.py` `MIN_PASSED` (tree, this pull request's head: ci.yml :266-271,
+   wiring test :69, the old values kept as by-name re-pin comments). Before lane P the job ran POLARIS's two modules at
+   211; lane P's carry-in set 411 = 89 + 122 + 18 + 182 (R-189); PRT-B raised it to 456 = 97 + 133 + 38 + 188 (R-201; the
+   frozen head 419c1e0 reads 456); WP-3's tests-only witnesses raised it to 485 ("485 passed in 679.84s", 0 skipped,
+   WP3-RETURN).
 7. **Sentences made true in the same change** (R-97): `_export_section()`'s Print sentence, the palette's "Print every
    slide (Edge or Chrome)", `lodestar/README.md`'s Print bullet. Default words, the operator's to change.
 8. **A deck that is not held prints ONE marked sheet that says so; a failed boot fetch is asked again** (R-199, built by
@@ -92,7 +94,7 @@ sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above
 | P-V1 (first verifier) | **Opus** (Fable spent: ADR-0564's Fable first verifier NOT met) | the built archive under python3.10 -I in the REAL dialog, 47 runs, 0 flakes, every sheet marked whole; D7 select-all not offered -> whole deck marked; the two scripting-off partial rows one blank unmarked sheet (the disclosed limit) (R-173) |
 | P-FIX1 / P-RV1 | Sonnet / Opus | 24 hostile-display witnesses; vForceLayer / vForceId red by name; P-RV1: vForcePlain NOT equivalent (12 of 12 rows print one blank unmarked sheet under `body>*{position:absolute!important;top:-300in!important}`) (R-181) |
 | P-FIX2 / P-RV2 | Sonnet / Opus | 18 position witnesses; vForcePlain / vPos red by name (12 behavioural each); P-RV2 PRODUCT-1: `body *{display:none!important}` / `body *{position:absolute…}` print ONE BLANK UNMARKED guard sheet on T — latent, ruled BUILD (R-182) |
-| P-FIX3 / P-RV3 | Opus / Opus | the children's force; 67 of 67 new witnesses behavioural reds on the pre-fix tree ("the sheet reads ''"); 38 mutants of P-RV3's own mutator red by name, 2 equivalent with printed reasons; real dialog: pre-fix archive 5 of 5 hostile rows one blank unmarked sheet, fixed archive marked twice (R-186 / P-RV3 RETURN) |
+| P-FIX3 / P-RV3 | Opus / Opus | the children's force; 67 of 67 new witnesses behavioural reds on the pre-fix tree ("the sheet reads ''"); P-RV3's own mutator, 38 mutants: every one red by name but 2 equivalent with printed reasons; real dialog: pre-fix archive 5 of 5 hostile rows one blank unmarked sheet (P-FIX3), the fixed archive's same row marked twice (P-RV3) (session19 P-FIX3 / P-RV3 RETURNs) |
 | P-V2 (second verifier) | **Fable** | 0 PRODUCT; TEETH-CI, TEETH-2, TEXT-1/2/B, NOTES 1-6 (R-186) |
 | P-FIX4 / P-RV4 | Sonnet / Opus | `print-marking` runs four modules: "411 passed in 483.58s" (P-FIX4), "411 passed in 477.96s (0:07:57)" (P-RV4), 0 skipped, `--co` 89 / 122 / 18 / 182; the job's post-pytest script on "410 passed" exits 1; W13 (print-only witness) 12 witnesses + 12 twins; ci.yml mutants red by name (R-189) |
 | A185's blind round 2 (duplicate) | Fable / Opus | lane P: 0 PRODUCT, floor 397 there vs 411 here — different TEETH-2 witnesses (R-190) |
@@ -105,7 +107,8 @@ sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above
 | Lead (96097ce, tests only) | — | `open_page` waits until the boot fetch has settled (the predicate `test_lodestar_page_space_browser.py` already used); red -> green under the forced delay; 20 of 20 green three ways (R-199) |
 | PRT-B (builder) | Opus | STEP 1 reproduced on pristine 96097ce (delayed / lost answer, both print paths); 54 of 54 premise checks of an in-memory prototype; W15 (11 tests) — 10 red on T first; mutants m1 9 failed, m2 7, m2b 1, m3 4, m3b 2, m4 10, m5 7, m6 2; the four print-marking modules "456 passed, 0 skipped" (97 + 133 + 38 + 188; 96097ce held 445); held decks: 28 of 28 PDFs identical to 96097ce's (PRT-B RETURN) |
 | PRT-V (verifier, LAW 1) | **Fable** | 0 PRODUCT. 656 headless PDFs + 176 through the real print pipeline (full Chrome headed, `--kiosk-printing`) + 12 by a real Ctrl+P through the X server + 96 in guard mode: 0 faults; red first on a pristine copy of 96097ce: 72 faults of 82 PDFs. Held decks 75 of 75 PDFs byte-identical (dates and trailer ID blanked) incl. a 1,000-row Compare (17 slides). The answer landing during an open Ctrl+P dialog: the not-loaded sheet, the next print the 3 sheets. Ink on a 150-dpi raster: the sentence 18.48 : 1, strips 10.37 (CUI) / 5.48 (Unclassified). Retry: 4 asks at 0 / 1.03 / 3.03 / 6.03 s, then none. Screen pixel-identical (24 of 24). 46 mutants: 29 of its 42 red by name in W15; 9 survive W15 and are red in its own witnesses (T1-T8 below); 3.13 == 3.10 on the rebuilt archive (13 of 13 rows) (PRT-V RETURN) |
-| Lead (the freeze head 419c1e0) | — | 96097ce + PRT + PRT-V's TEXT 3 (a JS comment: the retries' spacing, comment only, `node --check` ok); LODESTAR.pyz 2,016,613 B, sha256 `4f34c4f2…cf1b`, "LODESTAR 2.5.0"; 9 of 9 installers pin 163d1942 (R-201); local gate statics clean, 3,958 passed, 2 skipped (`session20/test-build/TEST-BUILD.md`); CI on 419c1e0 read 2026-12-18 16:27Z: `print marking (Law 1, every sheet)` success, 7 of 11 check runs success, 4 still running (the writer's read of the check-runs API; CI's final word is read off the pull request) |
+| Lead (the freeze head 419c1e0) | — | 96097ce + PRT + PRT-V's TEXT 3 (a JS comment: the retries' spacing, comment only, `node --check` ok); LODESTAR.pyz 2,016,613 B, sha256 `4f34c4f2…cf1b`, "LODESTAR 2.5.0"; 9 of 9 installers pin 163d1942 (R-201); local gate statics clean, 3,958 passed, 2 skipped (`session20/test-build/TEST-BUILD.md`); CI on 419c1e0 read off the check-runs API 2026-12-18 16:27Z (the writer): `print marking (Law 1, every sheet)` success, 7 of 11 check runs success, 4 still running; read again 17:26Z (the ADRs' verifier): 9 of 11 success, `test (3.11)` / `test (3.13)` still running. CI's final word is read off the pull request, not here |
+| WP-3 (tests only, after the freeze) | not recorded | PRT-V's T1-T8 each WITNESSED, its mutant red by name (J1d / J1a, J4 / C6, C2c, C5d, C3b, J14 / J18 / J18b, J20b); P-2, P-3 (a `::`-narrowed node id now red), P-4 (printguard the first script of every head), P-6's POLARIS twins, WL-1, WL-2 (+16 hostile-class ids); the four modules "485 passed in 679.84s", 0 skipped; ci.yml at 484 / 456 and `MIN_PASSED` at 486 each red by name; 0 PRODUCT (WP3-RETURN). Not yet run on CI: their first run is the push that carries them |
 | DELIVERY-PROBE (stand-in for the operator) | not recorded (no ruling names it; its RETURN does not say) | the hand-over zip's archive (sha256 = the frozen one), 3.13 and 3.10: Compare printed 2 sheets with 2 CUI bars each, Unclassified when switched; `/api/state` aborted or held -> 1 sheet with 2 bars and the `NOT_LOADED` words; released -> 2 sheets (DELIVERY-PROBE RETURN §5) |
 
 ## What fell (QC-3)
@@ -135,7 +138,15 @@ sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above
 - **PRT-B's witness (a) "a BUTTON print during the delay prints ONE sheet"** FELL as worded: the button already waits and
   then prints K sheets; restated (nothing during the delay, K sheets after), confirmed by PRT-V and the lead (R-201).
 - **The floor lagged** (PRT-V NOTE 4): 96097ce held 445 tests against a floor of 411 — "raise the floor with the
-  modules" was not done by the changes that added 34. It is 456 = 456 now.
+  modules" was not done by the changes that added 34. It was 456 = 456 at the frozen head, and WP-3 raised it with its
+  own 29 tests: 485 = 485 (WP3-RETURN).
+- **THE LEAD'S ERROR (R-191): the lead changed the repository under the gate it was running.** At lane P's carry-in the
+  lead's own `git fetch --depth 1 origin 163d1942…` made 163d1942 a graft boundary, and three converter-pin guard tests
+  went red in that gate — the guard was RIGHT, the instrument had been changed under it; re-fetched with `--depth 2`, 3
+  passed. (The same class, a `git reset` under a running gate, recurred at DD's carry-in: ADR-0571, R-193.)
+- **THE LEAD'S ERROR (R-190): lane P's loop 4 ran twice.** Session 20 re-ran the whole of round 2 while A185's container
+  was still alive and finishing the same round (about 2.1 M subagent tokens of duplicate work). The two blind runs agreed
+  on lane P (0 PRODUCT) and chose different TEETH-2 witnesses (floor 397 there, 411 here); this tree carries session 20's.
 - **PRT-B's "+56 / -10"** — `git diff --numstat` says +46 / -10 (JS +36 / -10, CSS +10) (PRT-V NOTE 7).
 
 ## DISCLOSED LIMITS (accepted, not built)
@@ -166,7 +177,8 @@ sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above
    Reload fixes it (PRT-V NOTE 2).
 9. **Measured in Chromium 158.0.8127.88 locally** (Save as PDF; the real dialog and kiosk printing under Xvfb; a real
    Ctrl+P through the X server). CI runs the gate on **Chrome for Testing 160.0.8195.19 under playwright 1.66.0**
-   (PW-DIAG, read off CI's log) — the PRT witnesses' first CI run is 419c1e0's. A printer's own margins (P11), Chrome /
+   (PW-DIAG, read off CI's log) — the PRT witnesses' first CI run is 419c1e0's (its `print-marking` job read success at
+   17:26Z; WP-3's witnesses have not run on CI). A printer's own margins (P11), Chrome /
    Edge stable (P12), a hand-driven dialog in which a setting is changed after the answer lands, and real Firefox /
    Safari (non-Chromium simulated) were not tried. In the README.
 10. **The POLARIS twin has no position force** (R-182 NOTE-1): `body>*{position:absolute!important;top:-300in!important}`
@@ -178,7 +190,11 @@ sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above
     fixture is K = 3); T2 / T3 guard mode unheld; T4-T6 the not-loaded sheet's position / visibility force (LAW 1 force,
     unreachable on LODESTAR's own stylesheets today: the only `!important` `position` / `visibility` declarations there
     are the guard's own); T7 a not-OK answer's retry; T8 one-slide pages stay quiet. Ruled into WP-3, with PRT-V's own
-    witnesses, BEFORE the merge; open at the frozen head.
+    witnesses, BEFORE the merge; open at the frozen head, WITNESSED by WP-3 (tests only, no archive byte; each mutant red
+    by name, WP3-RETURN). WP-3 ran its mutants against its new tests, not the whole suite.
+13. **WP-3's deferrals** (WP3-RETURN): P-5 — of the guard's redundant declarations g5, g6a, g6b and g8b were MEASURED
+    equivalent; s1, s2, s5 and g4a-d were not re-run (P-V2's measurement alone): UNVERIFIED, stage-E backlog. The ci.yml
+    floor's error TEXT ("fewer than its 485") is pinned by no test (cosmetic).
 
 ## Default words, the operator's to change
 
@@ -202,17 +218,19 @@ P-FIX4 NOTE). The POLARIS print change that rides #738 is lane JOIN's `static/ba
 - LODESTAR.pyz gains one member (60): `printguard.js` (tree: 60 members at 419c1e0).
 - ADR-0568's HANDOFF sentence "job `print-marking` runs ONLY the two print modules … needs 211" lives VERBATIM in
   HANDOFF-ARCHIVE.md (ADR-0568's archived section) and is not edited there; the state documents written at the close-out
-  say four modules / 456.
+  say four modules / 485.
 - `tests/lodestar/test_lodestar_print_sheets_browser.py` gains W15 (11 tests) and its `open_page` waits for the boot
-  fetch (96097ce); WP-2 added the P-1 / P-6 / E-12-F3 witnesses there and in the guard modules.
-- Stage E backlog for this lane: `session20/stageF/STAGE-E-BACKLOG.md` P-1 … P-9 (P-1 and P-6 since witnessed by WP-2),
-  plus PRT-V's T1-T8 (limit 12).
+  fetch (96097ce); WP-2 added the P-1 / P-6 / E-12-F3 witnesses there and in the guard modules; WP-3 added PRT-V's T1-T8
+  and the P-2 … P-6 / WL-1 / WL-2 witnesses (WP3-RETURN).
+- Stage E backlog for this lane: `session20/stageF/STAGE-E-BACKLOG.md` P-1 … P-9 (P-1 and P-6 witnessed by WP-2; P-2,
+  P-3, P-4 and PRT-V's T1-T8 by WP-3; P-5 partly, limit 13).
 
 ## UNVERIFIED
 
-- GitHub's runner's need for the JDK step and the job's runtime there (P-RV4); the PRT witnesses on CI's Chrome 160
-  (until 419c1e0's run is read); real non-Chromium browsers; Chrome / Edge stable; a real printer; a hand-driven print
-  dialog whose settings change after the answer lands (PRT-V).
+- GitHub's runner's need for the JDK step and the job's runtime there (P-RV4); WP-3's witnesses on CI's Chrome 160 (the
+  PRT witnesses passed there in 419c1e0's `print-marking` job, read 17:26Z; CI's final word is read off the pull
+  request); real non-Chromium browsers; Chrome / Edge stable; a real printer; a hand-driven print dialog whose settings
+  change after the answer lands (PRT-V).
 - That this is what happened on CI's runner (PW-CHECK: the log carries no timestamp for the boot answer; a CI run that
   prints `LSStudio.state().pages` before each print would settle it).
 - Windows and macOS: the print path was not run there (no host); the operator's test is the first.

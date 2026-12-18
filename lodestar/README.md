@@ -19,8 +19,9 @@ same slides, built from native, editable shapes. It has two pages:
   slide's caption and legend follow it, and the subtitle says both the data date and the day the
   slide was prepared when they differ). Drag its slider and the red line walks across the slide as
   you go; let go and the date is set. **File's status date** puts it back (**Computer's date** for
-  a list or a schedule without one). On a schedule with a status date, to draw today's date, type
-  it: it then stays at that date and does not move on with the days.
+  a list or a schedule without one). On a schedule with a status date, to draw today's date, set
+  it with the slider or the calendar button (not digit by digit — see *Limits of 2.5*): it then
+  stays at that date and does not move on with the days.
 * **Compare** — two lists (a PRIOR and a CURRENT) on one slide: what slipped, what pulled in, what
   is new and what was removed, every move in calendar days. Each item shows its own dates in the
   CURRENT list — a bar's at its two ends (both after its name where a date has no room at the
@@ -103,9 +104,9 @@ list too long for one slide may leave a different number of rows off in the two 
 **Opening a 2.5 export in LODESTAR 2.2 or 2.4.** An export of an Excel list carries the record 2.2
 and 2.4 read, so both restore its PowerPoint, Excel and PDF, on either page, and draw the slide their
 own way. A list that 2.5 drew on several slides comes back whole, but 2.2 and 2.4 draw it on one
-slide and leave its last rows off, by name (a list of 300 rows that 2.5 drew on 6 slides: 107 rows
-drawn, 193 left off). An export of a schedule is in format 4, which neither reads: each refuses it
-by name ("the record is format 4; this program reads formats 1 and 2"). A schedule's PowerPoint
+slide and leave its last rows off, by name (in one list of 300 rows that 2.5 drew on 6 slides,
+107 rows were drawn and 193 left off; how many depends on the list and the version). An export
+of a schedule is in format 4, which neither reads: each refuses it by name ("the record is format 4; this program reads formats 1 and 2"). A schedule's PowerPoint
 whose record is gone is rebuilt from its shapes, as any slide is; in the one tried, its one-day
 tasks came back as milestones. (Measured on 2026-12-18 with the two latest 2.2 releases and with
 2.4.)
@@ -337,9 +338,9 @@ The lists and schedules you load are kept in memory while LODESTAR runs; they ar
 A `.mpp` is the one exception: to convert it, LODESTAR writes a copy of it, and the XML it converts
 to, into a private folder in your temporary folder (only your account can open it), and removes that
 folder as soon as the conversion ends — and on **Quit**, Ctrl+C or a closed terminal window while
-one runs. A LODESTAR stopped outright (a forced kill, a power cut, or on Windows its console window
-closed) cannot remove it and says nothing; the next LODESTAR you start removes any
-such folder older than 5 minutes. A folder that could not be removed is named on the page after
+one runs. A LODESTAR stopped outright (a forced kill or a power cut — and, we expect, its console
+window closed on Windows, which was not tried there) cannot remove it and says nothing; the next
+LODESTAR you start removes any such folder older than 5 minutes. A folder that could not be removed is named on the page after
 **Quit** and in the small window.
 
 The pages, every PowerPoint and PDF, and the Excel downloads' printed header and footer carry the
@@ -349,12 +350,23 @@ CUI marking by default — switch it with the button at the top when your list i
 
 Known, and left for a later version:
 
+* **Do not type a data date digit by digit.** The data date box sets a date as soon as it holds a
+  whole one, even while you are still typing, and the digits that follow change the month again.
+  Typed as 03142025 into a box that showed 12/18/2026, it set 05/18/2026, not 03/14/2025. Set the
+  date with the slider, or pick it with the calendar button in the box, and check the date the box
+  shows before you export or print. (The slider was tried; the calendar button opens a window of
+  the browser's own and was not tried.) LODESTAR 2.4 does the same.
+* **A year typed 0002 to 0099 in a list is misread or mislabelled.** Such a year is almost always
+  a typo — 0026 for 2026. "3/28/0026" is read as 2026, with no word. "0026-03-28" and
+  "Mar 28 0026" are read as the year 26, but the slide labels that date "3/28/26", which looks
+  like 2026; the slide's span then reads "26 to 2028". Write every year in full (2026, not 0026),
+  and if a bar or the span looks wrong, check the years in your list. LODESTAR 2.4 does the same.
 * **Use a current Microsoft Edge or Google Chrome.** LODESTAR knows a form sent from another site by
   the headers a current browser adds to it. A very old browser (Internet Explorer, or Firefox before
   version 70) does not add them, so there a page from another site could switch the marking. (Not
   tried in such a browser.)
 * **A very long risk name is slow.** A risk named in 16,000 characters took about 5 seconds to draw,
-  and one at Excel's limit of 32,767 characters about 20 seconds (2.4 was as slow).
+  and one at Excel's limit of 32,767 characters about 20 seconds (2.4 was slow too).
 * **A count of one can read as a plural** — "1 swimlanes".
 * **After restoring a Compare slide**, the sentence that names its two files names them in a
   different order by kind of file — PRIOR first from an Excel export, CURRENT first from a

@@ -4,9 +4,9 @@
 square"; and its claim that "a test decodes the committed file and holds its pixels to a fresh render", which was false
 when written) and §7 (the shortcut's icon files) — the amendment block stands at the head of ADR-0541 · **Part of:**
 ADR-0575 (LODESTAR 2.5.0, the unit) · **Rulings:** R-186 (the operator's order: "a new unique Icon [on] my desktop, that
-is NOT a star"; "A nautical compass"), R-187, R-189, R-190, R-194, R-197, R-200 · **Version:** LODESTAR 2.5.0
-(`lodestar/LODESTAR.pyz` of the frozen head 419c1e0, sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out
-sets above `main`'s (`main` reads 1.0.320 on 2026-12-18)
+is NOT a star"; "A nautical compass"), R-187, R-189, R-190, R-194, R-197, R-200, R-202 · **Version:** LODESTAR 2.5.0
+(`lodestar/LODESTAR.pyz` of the frozen head 419c1e0, sha256 `4f34c4f2…cf1b`) · package: 1.0.321, set by the close-out
+(R-202 (b); `main` reads 1.0.320 on 2026-12-18)
 
 > Rulings as ADR-0569's note says; ICON-B / ICON-V RETURNs in `session20/lane-notes/` (this session's run) and
 > `session19/lane-notes/` (A185's blind run); the previews in `session20/icon/`. Carried in the freeze candidate aba695c
@@ -49,7 +49,7 @@ multi-point rose (a rose reads as a star), shown to the operator as a PNG previe
   the stated default" (R-197); at R-200 (~12:20Z 2026-12-18) questions 1 and 2 were "still UNANSWERED: the stated defaults
   stand (compass A is in the candidate; star left)"; the hand-over of ~16:25Z (`session20/test-build/TEST-BUILD.md`) went
   out with drawing A. A "B" or a "change the star mark" answer is a src change: it re-opens the byte freeze and the build
-  is cut again (R-194).
+  is cut again (R-194). **R-202 (d): questions 1 and 2 stand on their defaults** — drawing A, the in-page star left.
 - The lead READ side-by-side.png (R-189): a compass instrument at 256 / 128 / 64 / 32; at 16 a ring with a red / pale
   needle; not a star. Committed previews: `session20/icon/preview-{256,32,16}.png`, `side-by-side.png`. DELIVERY-PROBE read
   the hand-over's written PNG (256x256 RGBA): "a nautical compass … a gold bezel, eight ticks, an "N" on the bezel at the
@@ -89,7 +89,7 @@ multi-point rose (a rose reads as a star), shown to the operator as a PNG previe
 6. No 48-px frame (Windows "medium icons" at 100 %): Windows scales the 64 frame (previewed, reads as the compass).
 7. The old star's icon files stay in the per-user data folder.
 8. **The operator has not chosen between drawings A and B, nor said whether the in-page star mark stays** (above): the
-   shipped picture and words are the stated defaults.
+   shipped picture and words are the stated defaults, which stand by R-202 (d).
 
 ## Default words, the operator's to change
 

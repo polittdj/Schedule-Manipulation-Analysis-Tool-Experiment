@@ -2703,11 +2703,20 @@ def _guarded_print(
         context = browser.new_context(viewport={"width": 1500, "height": 950})
         context.add_init_script(NOT_CHROMIUM)
         page = context.new_page()
+        rewriter = None
         if css is not None:
-            page.route(re.compile(r".*/static/base\.css(\?.*)?$"), _rewriter(css))
+            rewriter = _rewriter(css)
+            page.route(re.compile(r".*/static/base\.css(\?.*)?$"), rewriter)
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(base + path)
+        # WL-1's handler ABORTS a stylesheet whose rewrite failed (its anchor moved) and keeps the
+        # failure on itself: say THAT here, not the print faults of the page left without
+        # ``base.css`` ("prints 3 sheets, not one" — measured, WP3-RV), which read as a LAW 1 fault
+        if rewriter is not None and rewriter.failed:  # type: ignore[attr-defined]
+            _close(page)
+            failed = rewriter.failed[0]  # type: ignore[attr-defined]
+            raise AssertionError(f"the page's rewrite failed: {failed!r}") from failed
         _painted(page)
         assert not _lifted(page), "the guard is lifted"
         assert _banner_text(page) == marking

@@ -435,6 +435,112 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-18 — A labelled test build delivered early beats a perfect build delivered late: the operator held nothing for fifteen hours (R-200, R-202)
+
+* **What happened.** Session 20 ran five verify rounds on LODESTAR 2.5.0; each found a real, different PRODUCT defect, and
+  each time the lead's time estimate was wrong. By ~12:13Z on 2026-12-18 the operator had held no build for
+  about fifteen hours and asked "Is this stuck in a loop?". The build reached them at ~16:25Z; their test took about an
+  hour and passed ("2.5.0 passes"), with nothing found that the hand-over had not already listed as a known issue. What
+  only their machine could show — the compass on the Windows Desktop — they did not report, because they were not asked
+  for it by name.
+* **The lesson.** The operator's test runs on a machine we cannot reach and costs us nothing while it runs. Hand a
+  labelled TEST build (named as a test, its known issues listed) early in every stage, beside the verify loops, not after
+  them; and give the operator a short list of the things only their machine can show, each asked by name.
+
+### 2026-12-18 — A build needs a stopping rule before it can end: every round found something, so "verify until clean" never ends (R-200, R-201)
+
+* **What happened.** Rounds of builder -> verifier -> fixer -> second verifier each surfaced something real, and each
+  verifier's new findings opened a new loop. Only after the operator's question did the lead write a stopping rule: after
+  PRT-V, no new verifier before the cut; a PRODUCT finding on PRT's own change is fixed, everything else goes to the
+  follow-up list, disclosed. It held: PRT-V's eight TEETH went to WP-3 as tests (no archive byte moved), the delivery
+  probe's two pre-existing defects were disclosed as known issues, and the operator passed the build.
+* **The lesson.** Write the stopping rule when the stage STARTS, with the plan: one verifier per stage, what its finding
+  re-opens (a PRODUCT defect in the stage's own change) and what goes to the known-issues list (anything pre-existing or
+  outside the change). A rule written after the operator asks is written too late.
+
+### 2026-12-18 — A CPU-throttled browser cannot refute a race whose slow side is the server (R-198, R-199)
+
+* **What happened.** CI's print-marking job went red on one witness: "Letter: prints 1 sheets, not 3". The lead's
+  hypothesis was "the page printed before its slides arrived". To refute it the lead throttled the RENDERER's CPU six
+  times; the page still printed 3 sheets, so the hypothesis was marked as fallen. It was right: the slides come from the
+  in-process Python server's `/api/state`, which renderer throttling does not slow. A 150 ms delay on that ONE answer
+  reproduced CI's exact signature, and the race was a real defect — a Ctrl+P before the answer printed slide 1 of K and
+  nothing about the rest.
+* **The lesson.** A refutation must slow the side the claim says is slow. Before running it, write down which process
+  each check slows and which one the race runs through; delay the response (a route-level delay) when the server is the
+  slow side. A check that cannot make the claim fail proves nothing (QC-1's last bullet).
+
+### 2026-12-18 — A 3-hour CI run per carry was given up mid-build, and the defect it would have found arrived at the freeze (R-192, R-195, R-198)
+
+* **What happened.** CI's test 3.11 / 3.13 jobs took about three hours a run on #738. DD's run was cancelled whole 87
+  minutes in (cause unknown), and the lead stopped running CI per carry: the freeze head would get one full run for DD,
+  R3 + R4, the icon and the version together. That one run found a new red (the print race above), so the freeze
+  re-opened for a src fix and the archive was cut again.
+* **The lesson.** A CI that is too slow to run on every carry moves each finding to the latest and dearest moment. Split
+  the slow test job into parallel shards FIRST, in its own pull request from `main`, so every carry gets its own CI.
+
+### 2026-12-18 — A dry run is not the run: `git apply --check` passed and `git apply -3` did not (R-193)
+
+* **What happened.** The hand-off card said the R3 + R4 prototype "applies with -3, no conflict" on the combined tree; the
+  lead had run only `--check`. The builder's real `git apply -3` returned rc=1 ("lacks the necessary blob") and one hunk
+  had to be placed by hand.
+* **The lesson.** Write in a card what was RUN ("`--check` passed"), not what it implies ("applies"); the next reader then
+  knows to apply for real before building on it.
+
+### 2026-12-18 — A gate is an instrument: the lead reset the tree under its own running gate (R-193)
+
+* **What happened.** DD's local gate was started on the carry-in tree; the lead then ran `git reset` in the same tree for
+  the next step. The gate read a tree that changed under it and its result was void; it was re-run on a settled tree
+  (statics clean, 918 passed, 2 skipped).
+* **The lesson.** QC-1's "never mutate the instrument" binds the lead too, not only the agents: a tree with a gate, a
+  census or a verifier running on it is frozen until that run ends. Do the next step in a separate worktree.
+
+### 2026-12-18 — A ruled "equivalence" is a claim, and a second verifier refuted it (R-189 -> R-192)
+
+* **What happened.** A survivor mutant (a different date for the Compare Excel export) left the workbook byte-identical on
+  the pair tested, so the lead ruled it an EQUIVALENCE ("the xlsx draws no data date") and a docstring pinned the reason.
+  DD's Fable second verifier found the workbook's Notes sheet states the deck's slide count — and the count moves with
+  the data date (6 of 12 ordered pairs). The product was right; the ruling and the docstring were wrong.
+* **The lesson.** "Equivalent" is ADR-0564's strongest dismissal and needs the same proof as any claim: an argument over
+  the whole input class, not one pair. Byte-identical on one pair is a sample; read every output the export writes.
+
+### 2026-12-18 — A guard that fires on the lead's own fetch was RIGHT: a depth-1 fetch makes a graft boundary (R-191)
+
+* **What happened.** To rebuild the installers in a fresh shallow clone the lead fetched the pinned MPXJ commit 163d1942
+  with `--depth 1` — the step its own ruling (R-189) had written down. Three converter-pin guard tests went red: the
+  commit was now a shallow GRAFT boundary, the exact artifact the guard (DoD 117, fixed for worktrees in #760) exists to
+  refuse. With `--depth 2` they passed.
+* **The lesson.** When a guard goes red after your own setup step, suspect the step before the guard. Fetch a pinned
+  commit with its parent (`--depth 2`) where a guard judges it as a non-graft.
+
+### 2026-12-17 — Two leads ran one round because the hand-off card did not say the old container was alive (R-190)
+
+* **What happened.** Session 20 started in a new container the same minute session 19 handed off. The card said "IF THIS
+  IS A NEW CONTAINER" re-run round 2; the new lead found no round-2 returns on disk and re-ran all of it. The OLD
+  container had not died: its workflow finished and its results were pushed at 23:04Z, about two hours after the
+  hand-off (20:55Z). Cost: about 2.1 M subagent tokens of duplicate work.
+* **The lesson.** "This container is new" does not mean "the old one is gone". Before re-running a predecessor's
+  in-flight work, read the predecessor's session status (`list_sessions` / `get_session`) and fetch the branch once more;
+  a card that hands off live work names the workflow id and says how to tell whether it is still running.
+
+### 2026-12-17 — Two blind Fable second verifiers of one round found different defects (R-190)
+
+* **What happened.** Because the round ran twice (above), lanes R1 + R2 had two independent Fable second verifiers on the
+  same tree. One found F-MEM (the depth scan kept one regex repeat frame per escape: a 31 KB PDF peaked the server at
+  2,065 MB, and under a 1,500 MB limit a named refusal became a 500 — a regression the lane created); the other did not.
+  They agreed on lane P and the icon.
+* **The lesson.** n = 2 for "one Fable second verifier is not exhaustive". A verifier's clean verdict bounds what it
+  looked at; memory under adversarial input is a dimension to name in the brief, not to hope for.
+
+### 2026-12-17 — An instrument that is not committed is lost: the DD census was written three times (R-180 F4, R-189, R-191)
+
+* **What happened.** DD's NUMBERS line (72 files, 10,375 shaded, 274 named) is judged by a census script. It lived in an
+  agent's scratch and was lost with DD-F2's container; the next writer counted "shaded" differently (8,688 vs 10,375); it
+  was lost AGAIN with a later container. The third writing pinned the clock, defined "shaded" in its docstring, and was
+  committed as `session20/dd-instr/census_dd.py.txt` with its two outputs — and later verifiers reproduced it exactly.
+* **The lesson.** A number's provenance includes the instrument that produced it. Commit the instrument (as `*.py.txt`
+  under the notes, so the linter does not read it) in the same push as the number, with its clock and its definitions.
+
 ### 2026-12-17 — Green on 2026-12-12, red on 2026-12-17 with no code change: an open upper bound is a moving input; and a guard that reads `--git-dir` is blind in a worktree
 
 * **What happened.** #738's code was 12 / 12 green on 2026-12-12. Re-run on 2026-12-17 (same code), test 3.11 / 3.13

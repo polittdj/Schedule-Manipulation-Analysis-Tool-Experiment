@@ -21623,3 +21623,56 @@ commit, not a rebase. The resolution:
   merge: `test_the_graft_guard_also_refuses_inside_a_git_worktree` builds a depth-1 clone of a throwaway repository plus a
   worktree and requires the tool's `mpxj_ref()` to refuse in both: green on the fix, RED on the reverted tool
   ("DID NOT RAISE SystemExit"). Its two NITs (this line was left dangling; HANDOFF's workaround status) fixed.
+
+## 2026-12-17/18 — LODESTAR 2.5.0 close-out on #738 (session 20, lead A186): lanes P, R1 – R4, DD and the compass icon carried, the deck's short print fixed, the frozen head handed over and passed by the operator, the close-out (ADR-0569 … ADR-0575; latest ADR-0575) · v1.0.321
+
+- Lead A186 (session 20; created 2026-12-17 20:55Z, the minute session 19 handed off) on `claude/nice-fermi-vwsjau`
+  (PR #738). Session 19 (lead A185, 2026-12-17) built the rounds this one finished and has no entry of its own here: its
+  record is `docs/STATE/lodestar-2.4-build/wip/notes/session19/` (R-175 … R-187). This session's rulings: `session20/
+  LEAD-RULINGS-A186.md` (R-188 … R-204); returns under `session20/lane-notes/`.
+- **Carried, in order:** d02bbcb (lane P, LAW 1; CI 12 / 12 read 02:48Z), f135412 (lane R, R1 + R2; CI 12 / 12 read
+  05:45Z), 9ac9c8b (lane DD; its CI run was cancelled whole 87 minutes in, cause unknown, R-195 — no per-carry CI after
+  that), aba695c (R3 + R4, the compass icon drawing A, the last src loop, `VERSION` 2.5.0), 96097ce (WP-2's print
+  witnesses wait for the deck's slides), **419c1e0 — the frozen head** (R-199's print fix). Each carry rebuilt
+  `LODESTAR.pyz`, the wheel and the nine installers (`SF_MPXJ_REF=163d1942…`; 9 of 9 pin it). The frozen archive:
+  2,016,613 B, sha256 `4f34c4f2…5cf1b`, "LODESTAR 2.5.0".
+- **Verifiers (ADR-0564 routing):** Fable first or second verifier on every LAW 1 / NUMBERS step — R12-V2 (twice, blind:
+  R-190), R12-RV3, DD-V2, R34-V1, R34-V2, SRC-RV, PW-CHECK, PRT-V; Opus on the icon (ICON-B / ICON-V), the re-verifiers
+  and the close-out's three verifiers; Sonnet on tests-only fixers.
+- **PRODUCT found and fixed in the loops:** F-MEM (R1 + R2's depth scan held one regex frame per escape: a 32 KB PDF's
+  restore peak 2,069 MB -> 121 MB); R34-V2 P1 (an oversized `<MinutesPerDay>` answered 500) and P2 (`Date.UTC` maps a
+  year below 100 to 1900 + y: the data-date scrubber committed a date 1,900 years off); WP-2's E-10-F1 (`shade_shows`
+  decided "half up" on a float product: exact decimal ties fell a day low); R34-V2 X1 / X2; R-199 (a print before a
+  paged deck's slides arrived printed ONE marked sheet of K, slides 2..K silently missing; a lost boot answer was never
+  asked again) — now the guard's one marked sheet saying the slides are not loaded, the fetch asked again. PRT-V: 0
+  PRODUCT.
+- **The lead's own errors, recorded:** R-190 (a round re-run while the predecessor's container was alive, ~2.1 M subagent
+  tokens); R-191 (a `git fetch --depth 1` made 163d1942 a graft boundary — the guard was right); R-193 (a `git reset`
+  under a running gate); R-189 (an "equivalence" ruled on one pair, refuted by DD-V2, R-192); R-196 (a ruling read from a
+  RETURN file before its agent had returned); R-198 (a refutation that could not refute: it throttled the renderer's
+  CPU, and the slow side was the server).
+- **Scope and stop:** R-194 measured the close-out (111 open rows), froze the archive's bytes and ruled in / out; R-200:
+  the operator asked "Is this stuck in a loop?" (~12:13Z), was offered A (finish the print fix, then cut) or B (a test
+  build now), and typed "A"; the lead's stopping rule — no new verifier before the cut.
+- **Hand-over and test (R-202):** `session20/test-build/LODESTAR-2.5.0.zip` (sha256 `5fc11513…a9ec4`) fetched by the
+  operator's PowerShell; their result: "2.5.0 passes" (~17:28Z), with DELIVERY-PROBE's two pre-existing findings
+  disclosed as known issues and ruled OUT of 2.5.0 (a data date typed digit by digit; a list year 0002-0099). Not
+  reported by them: the compass on the Windows Desktop; their own Text4 / Flag13 file beyond "loaded fine".
+- **The close-out (WP-3 … WP-5 each read by an Opus verifier; WP-6 read by the lead):** WP-3 tests only (26 files; print-marking floor 456 ->
+  485; WP3-RV: 41 mutants red by name, 485 passed under CI's own command, 0 PRODUCT); WP-4 the user documents (WP4-V
+  added the two known issues to the README and settled that 2.4.0 misreads the ISO and "Mar 28 0026" years too); WP-5
+  ADR-0569 … ADR-0575 and dated amendments to ADR-0541 / ADR-0543 / ADR-0545 (WP5-V: 0 PRODUCT, figures re-read);
+  WP-6 HANDOFF rotated (the 2026-12-17 section moved verbatim to the top of HANDOFF-ARCHIVE), this entry,
+  LESSONS-LEARNED Part VIII's 2026-12-17 / 2026-12-18 entries, NEXT-SESSION-PROMPT's closing line, pyproject 1.0.321.
+  ADR-0558 / 0560 / 0561 / 0562 stay claimed by the open POLARIS pull requests.
+- **The operator's next-build request** (13 items, their answers to the lead's seven questions; three smaller builds,
+  each delivered for a test): `session20/NEXT-BUILD-REQUEST.md`. Not started. The next session starts in PLAN MODE.
+- **Close-out gate (WP-6, on the close-out tree):** `ruff check .` clean, `ruff format --check .` 2,647 files; RED first on the
+  unedited tree — `test_state_docs` (HANDOFF / SESSION-LOG lacked ADR-0575) and DOC-014 ("Highest ADR 0568"): 3 failed, 4
+  once pyproject read 1.0.321 (the top-section version pin) — then `test_state_docs` + the `_doc` audit module +
+  `test_standing_rules` 13 passed, 16 xfailed; the 30 test files that read `docs/STATE`, `docs/adr` or pyproject
+  (installer apart) 659 passed, 2 skipped (the loopback allowlist's two URL round-trips, pre-existing), 103 xfailed;
+  `tests/installer` 73 passed, 3 failed — `test_embedded_wheel_decodes_byte_exact_with_static_assets[ps1 / sh /
+  command]`, "embedded wheel version drifted" (the installers embed the 1.0.320 wheel): red by design until the lead
+  rebuilds the wheel and the nine installers from this tree. CI on 419c1e0 and on the close-out head, and the merge:
+  read them off the pull request.

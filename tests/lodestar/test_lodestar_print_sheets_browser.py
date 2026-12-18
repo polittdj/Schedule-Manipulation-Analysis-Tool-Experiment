@@ -869,8 +869,9 @@ def test_a_deck_of_two_slides_before_its_slides_arrive_prints_the_not_loaded_she
     taken only for K >= 3 (``J1d``) left a deck of TWO printing slide 1 of 2 alone — R-199's own
     defect, back for the committed twin's size. The deck of two, its answer held back: the
     browser's print is the not-loaded sheet; once the answer lands the print is TWO sheets, each
-    marked and sourced. (``J1a``, the same bound inside ``unloaded()``, keeps a deck of two from
-    ever loading its slides: the wait below times out and says so.)"""
+    marked and sourced. (``J1a``, the same bound inside ``unloaded()``, is red at the SAME check,
+    the first print: a deck of two is then never "not loaded", so it prints slide 1 alone —
+    measured, WP3-RV; this said "the wait below times out", a line J1a never reaches.)"""
     st = _two_state()
     with serving(st) as base:
         page, ctl = open_unheld(browser, base + "/onepager", "held")

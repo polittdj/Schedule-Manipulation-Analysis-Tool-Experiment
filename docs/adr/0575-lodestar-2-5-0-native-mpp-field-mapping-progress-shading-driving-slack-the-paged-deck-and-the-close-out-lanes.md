@@ -2,8 +2,8 @@
 
 **Status:** Accepted · **Date:** 2026-12-18 · **Pull request:** #738 (`claude/nice-fermi-vwsjau`) · **Ships:** LODESTAR
 2.5.0 (`web/lodestar_shell.py` `VERSION = "2.5.0"`; `lodestar/LODESTAR.pyz` of the frozen head 419c1e0: 2,016,613 B,
-60 members, sha256 `4f34c4f2e4e2b186e234f0bb6815053b8711f69e6b569e402268a35b5c55cf1b`) · package: the version stage F's
-close-out sets above `main`'s (`main` reads 1.0.320 on 2026-12-18; 419c1e0 still reads 1.0.320) · **Folds in:**
+60 members, sha256 `4f34c4f2e4e2b186e234f0bb6815053b8711f69e6b569e402268a35b5c55cf1b`) · package: 1.0.321, set by the
+close-out (R-202 (b); `main` reads 1.0.320 on 2026-12-18; 419c1e0 still reads 1.0.320) · **Folds in:**
 `docs/STATE/lodestar-2.4-build/CONTRACT.md` (the build contract, "folded into the ADR and deleted at close-out" — its
 line 1; CONTRACT.md:1071-1072 "The ADR … folds this file in — every flag, what fell on each attack, every UNVERIFIED")
 · **Lane ADRs:** 0569, 0570, 0571, 0572, 0573, 0574 (index below) · **Amends:** ADR-0545 (the capacity rule; block at its
@@ -21,7 +21,7 @@ ADR-0554 (driving slack to two decimals), ADR-0565 / ADR-0566 / ADR-0568 (every 
 > `tests/`, `docs/adr/` or `lodestar/`. Rulings are the lead's (`wip/notes/session*/LEAD-RULINGS-A*.md`: L-1 … L-16 A176
 > session 10, R-1 … R-26
 > A177 session 11, R-27 … R-60 A178 session 12, R-61 … R-69 A179, R-70 … R-73 A180, R-74 … R-100 A181 session 15,
-> R-101 … R-136 A182, R-137 … R-162 A183, R-163 … R-174 A184, R-175 … R-187 A185, R-188 … R-201 A186 session 20).
+> R-101 … R-136 A182, R-137 … R-162 A183, R-163 … R-174 A184, R-175 … R-187 A185, R-188 … R-202 A186 session 20).
 > Sessions 1-9 kept their record in `NEXT-SESSION.md` and `wip/notes/session5` … `session9/S*-lead.md`. Where a stage's
 > record is thin this ADR says "recorded only in <file>". Every figure is the RETURN's or ruling's as printed; the writer
 > re-checked the facts marked "(tree)" against 419c1e0 and re-ran nothing else unless it says so. That is testimony
@@ -58,7 +58,7 @@ The operator's ask of 2026-12-01 (verbatim in Appendix A) and their 28 numbered 
 
 | ADR | Lane | One line | Carried |
 | --- | --- | --- | --- |
-| ADR-0569 | P (print, LAW 1) | each slide on a sheet of its own between two strips, or ONE marked sheet that says it cannot; POLARIS's `printguard.js` served unchanged; a deck printed before its slides arrive is that one sheet; CI's `print-marking` floor 456 | d02bbcb; R-199's print fix in 419c1e0 |
+| ADR-0569 | P (print, LAW 1) | each slide on a sheet of its own between two strips, or ONE marked sheet that says it cannot; POLARIS's `printguard.js` served unchanged; a deck printed before its slides arrive is that one sheet; CI's `print-marking` floor 456 at 419c1e0, 485 with WP-3's tests | d02bbcb; R-199's print fix in 419c1e0 |
 | ADR-0570 | R (R1-R4) | MS Project XML read as UTF-8 only; record depth / row / width / grid bounds; each Compare side headed by its own file, a duration's day named; a slide draws 0002-01-01 … 9998-12-31 only | f135412 (R1 + R2); aba695c (R3 + R4 and the last src loop) |
 | ADR-0571 | DD (NUMBERS) | the data date starts at the drawn schedule's status date (Compare: CURRENT's); a typed date wins; the reversed-roles alert | 9ac9c8b |
 | ADR-0572 | RS (LAW 2) | a restored slide says its shading comes from the file | 2a9e2f7 |
@@ -238,9 +238,11 @@ The per-lane falls are in each lane ADR. CONTRACT.md recorded the earlier ones; 
 - **THE LEAD'S OWN ERRORS, recorded where they happened**: R-133 (a refutation from the wrong version: R-132's story was
   right, R-135); R-189 (an equivalence ruled from one byte-identical pair — refuted by DD-V2, R-192); R-190 (a whole round
   re-run while the predecessor's container was alive: about 2.1 M subagent tokens of duplicate work; RULE: read the
-  predecessor's session status and fetch once more before re-running its in-flight work); R-191 (a `git fetch --depth 1`
-  made 163d1942 a graft boundary — the converter-pin guard fired correctly; `--depth 2`); R-193 (a `git reset` under a
-  running gate; the card's "applies with -3" was only `--check`); R-196 (R-195 ruled from a RETURN still being written;
+  predecessor's session status and fetch once more before re-running its in-flight work); R-191 (the lead changed the
+  repository under its own running gate: its `git fetch --depth 1` made 163d1942 a graft boundary and three converter-pin
+  guard tests went red in lane P's carry-in gate — the guard was right, the instrument had been changed; `--depth 2`);
+  R-193 (the same class again: a `git reset` under a running gate, DD's first local gate void; and the card's "applies
+  with -3" was only `--check`); R-196 (R-195 ruled from a RETURN still being written;
   RULE: a RETURN is read only after its agent's notification); R-198 -> R-199 (a refutation by renderer CPU throttling,
   which cannot slow the in-process server — the check could not refute the claim). Also R-183's slip ("Green on Friday";
   2026-12-12 was a Saturday) corrected in the merge.
@@ -271,14 +273,23 @@ The per-lane falls are in each lane ADR. CONTRACT.md recorded the earlier ones; 
   "Café", re-encoded): UTF-8 -> "Café" (the control), UTF-16-LE with no mark -> "Caf뿯½", READ without a word; LODESTAR's
   own reader refuses the same bytes by name ("The file's bytes are not UTF-8 text …", R1). POLARIS's open PR #748
   (ADR-0558, "an MSPDI file's text is established from its bytes or refused by name") is in the frozen POLARIS queue.
-- **The stage-E backlog** (TEETH / TEXT, tests only): `session20/stageF/STAGE-E-BACKLOG.md` and EF-SCOPE.md B-TEETH-OTHER
-  (WP-3, before the merge: no archive byte); PRT-V's T1-T8 (ADR-0569 limit 12); RVT-RV's X-a / X-b / X-c.
-- **NOT PLACED BY ANY RULING (the lead rules)**: DELIVERY-PROBE's two PRODUCT findings on the hand-over, both pre-existing,
-  told to the operator as known issues (TEST-BUILD.md): (1) a data date TYPED digit by digit commits a date the person never
-  typed (measured the same on `main`'s released 2.4.0; ADR-0571 limit 8); (2) a year of 0002-0099 is drawn with an m/d/yy
-  label that reads as 20yy, and "3/28/0026" reads as 2026 with no word (2.4.0 NOT measured on this input, so TEST-BUILD.md's
-  "both also in the released 2.4.0" is UNVERIFIED for (2); ADR-0570 limit 14). And its TEXT 3: the stopped page names
-  launchers the hand-over does not contain ("LODESTAR.bat, LODESTAR.command, or sh lodestar.sh"; `lodestar_shell.py`).
+- **The stage-E backlog** (TEETH / TEXT, tests only): `session20/stageF/STAGE-E-BACKLOG.md` and EF-SCOPE.md B-TEETH-OTHER,
+  taken by WP-3 before the merge (no archive byte; WP3-RETURN: 0 PRODUCT) — PRT-V's T1-T8 (ADR-0569 limit 12) and RVT-RV's
+  X-a / X-b / X-c among them. WP-3 DEFERRED two rows to the follow-up: P-5's s1 / s2 / s5 / g4a-d (UNVERIFIED, ADR-0569
+  limit 13) and E-20-F2 (the swap bound; it needs the lead's bound on NUM-038 — the page it lands on measured 5.1-5.9 s
+  against the standing 5.0 s).
+- **By R-202 (a): DELIVERY-PROBE's two PRODUCT findings on the hand-over, both pre-existing, are OUT of 2.5.0 and
+  DISCLOSED as known issues** — told to the operator with the hand-over (TEST-BUILD.md), who took the build with them
+  listed: (1) a data date TYPED digit by digit commits a date the person never typed (measured the same on `main`'s
+  released 2.4.0; workaround: the calendar button or the slider; the operator's next-build request asks for the fix;
+  ADR-0571 limit 8); (2) a list cell's year 0002-0099 is drawn with an m/d/yy label that reads like 20yy, and "3/28/0026"
+  is read as 2026 with no word — the released 2.4.0 does the same for all three spellings (WP-4: "1/15/0099" -> 2099;
+  WP4-V: the ISO / "Mar 28 0026" cells read as year 26 and labelled "3/28/26" on 2.4.0; ADR-0570 limit 14).
+- **Not placed by a ruling**: DELIVERY-PROBE's TEXT 3 — the stopped page names launchers the hand-over does not contain
+  ("LODESTAR.bat, LODESTAR.command, or sh lodestar.sh"; tree: `lodestar_shell.py` :380-381, an archive member, so
+  frozen); and its NOTES 7 / 8 — the hand-over zip carries no README (its Windows / .lnk steps reach the operator only if
+  sent), and the workbooks download under one fixed name per page ("one-pager-list.xlsx" / "one-pager-compare.xlsx")
+  while the PowerPoint and PDF are named after the slide title. Follow-up items unless the lead rules otherwise.
 
 ## 8. The work-list lines never re-checked one by one — counted
 
@@ -333,14 +344,15 @@ checked the NUMBERS / LAW 1 lines built from them (R-91).
 | G37 | the custom part's `format="1"` is the PART's | holds |
 | G38, G39, G41 | what leaves with "show driving slack" off; with no target; a one-day task's two dates | ruling 12 (defaults) |
 | G43 | `ADDED_2_5`, a tuple of its own | built D2 |
-| R-L1 | no per-session key; no standing list of task names served; the exposure named in plain words | ruled by the lead 2026-12-04; the README's "serves its pages only to this computer's own browser" (false since 2.2.1) is WP-4's to correct (EF-SCOPE STAGEF-041; still in `lodestar/README.md` at 419c1e0) |
+| R-L1 | no per-session key; no standing list of task names served; the exposure named in plain words | ruled by the lead 2026-12-04; the README's "serves its pages only to this computer's own browser" (false since 2.2.1; EF-SCOPE STAGEF-041; still in `lodestar/README.md` at 419c1e0) is replaced in this pull request by WP-4 with the exposure in plain words (WP4-RETURN, probe P8) |
 
 **The QC-3 assumptions (CONTRACT.md :1076-1090), their status at 2.5.0**: 1 the std-lib slack replica matches the engine
 — stage E: 211,513 values, 0 differences (R-91); 2 MPXJ carries Text / Flag definitions with aliases — executed; 3 the
 archive runs on Python 3.10 — CI's `lodestar-py310` job, 3 platforms; 4 a conversion is quick and bounded — executed; 5 a
 document that carries its schedule keeps swap / undo / cache — executed, built; 6 / 7 D1's, shipped with 2.4.0; 8 the
-released readers refuse a real format-4 export by name — owed to the README by B5's runs (WP-4 / EF-SCOPE STAGEF-007 /
--008: "Needs a RUN of the three released archives"); 9 a 23 MB MSPDI within time and memory — executed; 10 CI has Java
+released readers refuse a real format-4 export by name — RUN by WP-4 on the released 2.2.1, 2.2.2 and 2.4.0 archives
+(identical in all three: a schedule export refused by name, "the record is format 4; this program reads formats 1 and
+2"; WP4-RETURN) and written into the README (EF-SCOPE STAGEF-007 / -008); 9 a 23 MB MSPDI within time and memory — executed; 10 CI has Java
 17+ — the `browser` and `print-marking` jobs carry a JDK step (ADR-0569); 11 the slack comparator — executed (G23).
 
 ## 10. UNVERIFIED (carried from CONTRACT.md and added since)
@@ -364,7 +376,11 @@ released readers refuse a real format-4 export by name — owed to the README by
 - The operator's own files: no tracked Large Test File carries their Text4 / Flag13 (DELIVERY-PROBE); their test is the
   first run of 2.5.0 on them.
 - The full suite on the frozen head: CI on 419c1e0 had 7 of 11 check runs green and 4 running when this was written
-  (2026-12-18 16:27Z); CI's word is read off the pull request.
+  (2026-12-18 16:27Z), and 9 of 11 green with `test (3.11)` / `test (3.13)` running at 17:26Z (the ADRs' verifier's
+  read of the check-runs API); CI's final word is read off the pull request. WP-3's and WP-4's changes ride the next push
+  and have not run on CI.
+- The operator's test of the hand-over: its result is the operator's own word, read in the session record (the lead
+  asked for an explicit pass / fail before the merge, `session20/NEXT-BUILD-REQUEST.md`), not here.
 
 ## 11. How the build was verified — ADR-0564's routing, as actually run
 
@@ -383,7 +399,8 @@ released readers refuse a real format-4 export by name — owed to the README by
 
 CI per carry-in (read off the check-runs API by the lead, as ruled): d02bbcb 12 of 12 (R-192); f135412 12 of 12 (R-193);
 9ac9c8b CANCELLED, not re-run — covered by the freeze head's run (R-195); aba695c `print-marking` 1 failed / 444 passed
-and `browser` 1,796 passed / the same 1 failed — the short print (R-198, R-199); 419c1e0 in progress at this writing.
+and `browser` 1,796 passed / the same 1 failed — the short print (R-198, R-199); 419c1e0 in progress at this writing
+(read 17:26Z: 9 of 11 success, `test (3.11)` / `test (3.13)` running — CI's final word is read off the pull request).
 Local gates: lane P 1,152 passed / 6 failed none PRODUCT (R-191); DD 918 passed / 2 skipped (R-193); aba695c 6,999
 passed / 2 failed / 3 skipped (R-197); 419c1e0 3,958 passed / 2 skipped (TEST-BUILD.md). Known environment-only reds
 on this image: the two `pdfdetach` tests (this pdfdetach cannot save) and
@@ -394,8 +411,10 @@ on this image: the two `pdfdetach` tests (this pdfdetach cannot save) and
 At R-201 and at the hand-over (TEST-BUILD.md), unanswered: **question 1** — the compass, drawing A (shipped) or B;
 **question 2** — leave the in-page "✦ LODESTAR" / "Take a star fix" (default: leave); **question 3** — a chosen duration's
 day in its bar label (+10 characters per duration extra on every bar; the slide count moved 2 -> 3 on 3 of 58 files under
-one mapping, R-193 N1 / R-195) — keep as ruled (default) or "table headings only" (a src change: re-opens the freeze);
-the **F-1 words** (R-178 answer 4: "I don't understand your question") — re-asked in plain words with a screenshot; R-180
+one mapping, R-193 N1 / R-195) — keep as ruled (default) or "table headings only" (a src change: re-opens the freeze).
+**R-202 (d): questions 1-3 stand on their defaults** (drawing A; the in-page star left; the day on duration labels kept);
+the operator's request for the next build moves added fields to the Excel export only
+(`session20/NEXT-BUILD-REQUEST.md`), which takes those labels off the slide in that build. Still open: the **F-1 words** (R-178 answer 4: "I don't understand your question") — re-asked in plain words with a screenshot; R-180
 F8 (with a status date, the only way back to today's date is typing it). Every "default words, the operator's to change"
 list in ADR-0569 … ADR-0574, and C''s notice words (R-95 4), are theirs at close-out. **Their test of the hand-over is
 the gate before the merge** (R-186: "After my test passes").
@@ -406,9 +425,10 @@ the gate before the merge** (R-186: "After my test passes").
   `docs/STATE/SESSION-LOG.md`, and DOC-014 requires "Highest ADR 0575." in `docs/STATE/NEXT-SESSION-PROMPT.md`: the
   state documents are written last by the lead (WP-6); until then those tests are red on a tree holding only these ADRs.
 - CONTRACT.md is folded here (the operator's words verbatim in Appendix A; D1-D7, the flags, what fell and the UNVERIFIED
-  list above). Whether CONTRACT.md, STAGE-RULES.md, NEXT-SESSION.md and NEW-SESSION-PROMPT.md are deleted or moved, and
-  what becomes of `wip/notes/` (the evidence this ADR points into), is the lead's ruling (EF-SCOPE B-ST6). If `wip/notes/`
-  moves, this ADR's pointers move with it in the same commit.
+  list above). R-202 (c): the build folder `docs/STATE/lodestar-2.4-build/` STAYS where it is, because the ADRs point into
+  it (`wip/notes/` included). Whether its working files (CONTRACT.md, STAGE-RULES.md, NEXT-SESSION.md,
+  NEW-SESSION-PROMPT.md) are deleted is not ruled by R-202 (EF-SCOPE B-ST6); this ADR cites CONTRACT.md by line, so a
+  deletion would leave those citations pointing into git history only.
 - The stage-E backlog, the follow-up list (§7) and the POLARIS items are the next units' inputs; none blocks the merge
   except WP-3's tests-only items the lead ruled in before it (R-194, R-201).
 

@@ -337,8 +337,10 @@ dashboard. Stop it with `Ctrl-C`.
     control above the slide — one setting for both One-Pager pages and every PowerPoint they export
     (the Excel exports carry no date). The subtitle says "Prepared" on the day the slide is made and
     names the data date beside it when the two differ. A slide draws dates from 0002-01-01 to
-    9998-12-31 only (#738): a list row or risk row dated outside is skipped, by name, and a data
-    date or date window outside is not applied.
+    9998-12-31 only (#738): a list row dated outside is skipped, by name (in LODESTAR a risk row
+    too), and a data date or date window outside is not applied. A year typed 0002 to 0099 in a
+    list is a known issue: "3/28/0026" is read as 2026 with no word, and "0026-03-28" is read as
+    the year 26 but labelled "3/28/26" on the slide — write every year in full.
     The same two pages ship on their own as **LODESTAR** (`lodestar/` in the repository) — see below.
 13. **Wipe Session** — clears all loaded schedules and derivatives from memory (including the
     Target UID).

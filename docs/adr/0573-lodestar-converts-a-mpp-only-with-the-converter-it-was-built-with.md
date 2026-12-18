@@ -4,8 +4,7 @@
 as one path), ADR-0556 (the Java lookup looks only in folders named by an absolute path) · **Part of:** ADR-0575
 (LODESTAR 2.5.0, the unit) · **Rulings:** R-131 … R-136, R-138, R-139 (Q1-Q13), R-142, R-143, R-146, R-147, R-156 …
 R-159, R-192 (X-2), R-194, R-197 (2) · **Version:** LODESTAR 2.5.0 (`lodestar/LODESTAR.pyz` of the frozen head 419c1e0,
-sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above `main`'s (`main` reads 1.0.320 on
-2026-12-18)
+sha256 `4f34c4f2…cf1b`) · package: 1.0.321, set by the close-out (R-202 (b); `main` reads 1.0.320 on 2026-12-18)
 
 > Rulings as ADR-0569's note says; the lane's design, notes and RETURNs are `session17/notes/CONV-*.md`
 > (`CONV-DESIGN-v2.md` is the ruled design) and its brief `session17/lanes/CONV.md`. The lane is commit ace4c94 (built
@@ -110,8 +109,9 @@ None in code: POLARIS's importer is untouched. RECORDED (R-139 Q8, R-142, R-156,
 (`AppData\Local\ScheduleForensics`) runs the July converter, so any POLARIS figure made with it is suspect until
 measured; POLARIS's Java lookup returns `JAVA_HOME` without asking its version (their Temurin 11 could not load the
 Java-17 class; `SF_JAVA` = Zulu 22 fixed it, "that fixed Polaris", R-157). Both are ONE POLARIS item from `main` after
-2.5.0 (POLARIS paused, R-142). The root README's `SF_MPXJ_HOME` troubleshooting advice points at a folder LODESTAR
-refuses unless it is byte-identical (R-146): WP-4's close-out edit.
+2.5.0 (POLARIS paused, R-142). The root README's `SF_MPXJ_HOME` troubleshooting advice pointed at a folder LODESTAR
+refuses unless it is byte-identical (R-146): rewritten by WP-4 in this pull request (its troubleshooting row now says
+LODESTAR refuses every .mpp while `SF_MPXJ_HOME` points at any converter but its own; WP4-RETURN, probe P21).
 
 ## UNVERIFIED
 

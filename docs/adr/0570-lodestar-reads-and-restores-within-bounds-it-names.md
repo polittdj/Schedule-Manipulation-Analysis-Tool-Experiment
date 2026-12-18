@@ -4,9 +4,9 @@
 refuses by name — the MSPDI twin, for LODESTAR's reader), ADR-0423 (row numbers), ADR-0544 (every export restores its
 slide) · **Part of:** ADR-0575 (LODESTAR 2.5.0, the unit) · **Rulings:** R-89, R-91, R-110 (D1, D2, H1, N3; backlog
 H2, P1), R-177 (Q1, Q2, Q5, Q7, Q11, Q14, Q15), R-178 (answer 5 = R Q8), R-180 (Q3, Q4, Q6, Q9, Q10, Q10b, Q12, Q13,
-Q16), R-184, R-185, R-189, R-190, R-192, R-193, R-194, R-195, R-196, R-197, R-198, R-199 (RVT) · **Version:**
-LODESTAR 2.5.0 (`lodestar/LODESTAR.pyz` of the frozen head 419c1e0, sha256 `4f34c4f2…cf1b`) · package: the version
-stage F's close-out sets above `main`'s (`main` reads 1.0.320 on 2026-12-18; 419c1e0 still reads 1.0.320)
+Q16), R-184, R-185, R-189, R-190, R-192, R-193, R-194, R-195, R-196, R-197, R-198, R-199 (RVT), R-202 · **Version:**
+LODESTAR 2.5.0 (`lodestar/LODESTAR.pyz` of the frozen head 419c1e0, sha256 `4f34c4f2…cf1b`) · package: 1.0.321, set
+by the close-out (R-202 (b); `main` reads 1.0.320 on 2026-12-18; 419c1e0 still reads 1.0.320)
 
 > Rulings and agents as ADR-0569's note says; RETURNs under `session19/lane-notes/` and `session20/lane-notes/`. Tree
 > facts marked "(tree)" were checked by the writer against 419c1e0.
@@ -57,7 +57,7 @@ Two refinements from the last src loop (R-195 … R-197):
   G34 ("Prior <CURRENT's label>", pinned by
   `test_lodestar_schedule_card.py::test_what_the_tables_do_with_an_extra_the_other_slot_lacks_is_said_on_each_card`) and
   drops ONLY the day R3 added: "Prior Work", not "Prior Work (d = 10 h)" (`onepager_compare.extras_headers`,
-  `_DAY_SUFFIX`, tree :2797, :2814). A day borrowed from the other file is a false statement; the label contract stays.
+  `_DAY_SUFFIX`, tree: onepager_compare.py :2797, :2814). A day borrowed from the other file is a false statement; the label contract stays.
 
 **R4 — the dates** (`reports/onepager.py` `FIRST_DRAWN` / `LAST_DRAWN` / `can_draw` (tree :382-384), `onepager_risks`,
 `web/onepager_actions`, `reports/session_payload`, `lodestar/intake`, `lodestar/server._preview`): a slide draws dates
@@ -165,8 +165,10 @@ date, window, rows and DD's `status_date` key are refused, the session untouched
     column's width 10 -> 20); under another mapping (one swimlane per level-1 summary) 122 uploads moved 0 slide counts
     (R34-V2 N1). Decks with no duration extra are byte-identical. On the operator-sized files of the hand-over probe the
     count did not move (Timeline 1 -> 1, Compare 2 -> 2, DELIVERY-PROBE §7). **ASKED of the operator as question 3
-    (default: keep as ruled); UNANSWERED at R-201 and at the hand-over** — a "table headings only" answer re-opens the
-    byte freeze (R-195).
+    (default: keep as ruled); UNANSWERED at R-201 and at the hand-over; R-202 (d): it stands on its default, the day kept**
+    — a "table headings only" answer would have re-opened the byte freeze (R-195). The operator's request for the next
+    build moves added fields to the Excel export only (`session20/NEXT-BUILD-REQUEST.md`, the lead's reading 10), which
+    takes these labels off the slide in that build.
 11. **Q7 (backlog)**: a REAL workbook with a stray cell at row 1,048,576 builds the dense restore sheet on export (width 5:
     10.8 s, 13.7 MB). **R-110 H2 / OLD-1 (ruled OUT of 2.5.0, R-194)**: the render is quadratic in a register cell's
     length (32,767 characters 71 s). **R-110 P1 / OLD-2 (ruled OUT, R-194; UNVERIFIED by the lead)**: a POST with neither
@@ -175,7 +177,8 @@ date, window, rows and DD's `status_date` key are refused, the session untouched
     means the computer's date. **OLD-5 (ruled OUT, to be measured first in the follow-up)**: the risks upload answers 500
     on a 400-digit figure — status UNVERIFIED.
 12. **The X-3 recursion figures** the bound rests on: 9,998 on 3.13 and 9,997 on 3.12 at four call depths; on 3.11 / 3.10
-    994 at a script's top level, 972-973 from 20 frames deeper (R12-RV3) — "about 1,000". `MAX_JSON_DEPTH` 64 is far
+    994 at a script's top level, 973 from 20 frames deeper (R12-RV3; R12-RV1 saw 993-995 with stack depth, R-185) —
+    "about 1,000". `MAX_JSON_DEPTH` 64 is far
     below every one.
 13. **SRC-RV N-2 — item D strips the day by the label's WORDS** (the reports layer holds labels only): a crafted file
     whose text field is named `Text2 (d = 5 h)` (no alias) is headed `Prior Text2` over the empty column beside `Current
@@ -183,10 +186,15 @@ date, window, rows and DD's `status_date` key are refused, the session untouched
 14. **A year of 0002-0099 is drawn with an m/d/yy label that reads as 20yy, and one typo reads two ways** — found AFTER
     the freeze by DELIVERY-PROBE (its item 2, PRODUCT, a NUMBERS display): a list cell "0026-03-28" or "Mar 28 0026" is
     read as year 26, drawn inside R4's range, and labelled "3/28/26" (caption "3/1/26 – 3/31/28", takeaway "— 26 to
-    2028"), while "3/28/0026" is read as 2026 with no word. Told to the operator as a known issue with the hand-over
-    (`session20/test-build/TEST-BUILD.md`). DELIVERY-PROBE did NOT run the released 2.4.0 on this input, so "also in the
-    released 2.4.0" (TEST-BUILD.md) is UNVERIFIED for this item. **No lead ruling places it** (in 2.5.0 or the follow-up)
-    in the record through R-201: the lead rules.
+    2028"), while "3/28/0026" is read as 2026 with no word. **Ruled OUT of 2.5.0 by R-202 (a) and DISCLOSED as a known
+    issue**: told to the operator with the hand-over (`session20/test-build/TEST-BUILD.md`), who took the build with it
+    listed; a fix is a src change, a follow-up item (the operator's next-build request does not name it). Whether the
+    released 2.4.0 does the same: YES for all three spellings, measured after the hand-over — WP-4 measured a text cell
+    "1/15/0099" read as 2099-01-15 by `reports.onepager.parse_date` on the released 2.4.0 archive and on this tree
+    (WP4-RETURN, its NOTE); WP4-V ran the released 2.4.0 (bb33bd2) as a program and saw the ISO ("0026-03-28") and
+    "Mar 28 0026" cells read as year 26 and labelled "3/28/26", exactly as 2.5 does (WP4-V-RETURN); the ADRs' verifier
+    read the same at the parser on both archives. DELIVERY-PROBE itself had not run 2.4.0 on this input, so the hand-over
+    note's "both also in the released 2.4.0" was unproven for two spellings when it was written, and true as measured.
 15. **R34-4 — `web/lodestar_actions.today_or`** (an unbounded `date.fromisoformat`) has no caller: dead code, ruled OUT of
     2.5.0 (R-194).
 
@@ -235,5 +243,6 @@ SRC-FIX for the `Date.UTC` class and NOT changed (out of brief; not in LODESTAR'
   the operator's own files (not in the container).
 - TB's own peak for the 60 MiB alt text (not run; ~3.9 GB extrapolated).
 - The browser batteries and the whole suite on R3 + R4's tree: CI is the judge (CI on 419c1e0 had not finished when
-  this was written).
+  this was written — read 17:26Z: 9 of 11 check runs success, `test (3.11)` / `test (3.13)` running; CI's final word is
+  read off the pull request).
 - R34-V2's N1 on the 11 Large Test File schedules in its one-lane condition (its run of them was not completed).

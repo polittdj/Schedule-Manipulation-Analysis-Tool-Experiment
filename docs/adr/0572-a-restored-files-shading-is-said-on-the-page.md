@@ -3,8 +3,8 @@
 **Status:** Accepted · **Date:** 2026-12-18 · **Extends:** ADR-0544 (every export restores its slide); ADR-0573 (lane
 CONV) — this is R-139 Q6, "the restore route", built after CONV · **Part of:** ADR-0575 (LODESTAR 2.5.0, the unit) ·
 **Rulings:** R-139 Q6, R-160, R-161, R-162, R-167 · **Version:** LODESTAR 2.5.0 (`lodestar/LODESTAR.pyz` of the frozen
-head 419c1e0, sha256 `4f34c4f2…cf1b`) · package: the version stage F's close-out sets above `main`'s (`main` reads
-1.0.320 on 2026-12-18)
+head 419c1e0, sha256 `4f34c4f2…cf1b`) · package: 1.0.321, set by the close-out (R-202 (b); `main` reads 1.0.320 on
+2026-12-18)
 
 > Rulings as ADR-0569's note says; the lane's notes and RETURNs are `session17/notes/RS-*.md` and its brief
 > `session17/lanes/RS.md`. The lane is commit 2a9e2f7. Tree facts marked "(tree)" checked against 419c1e0.

@@ -4,8 +4,8 @@
 … `None` the computer's date" — `None` now means "the drawn schedule's status date, else the computer's date"; the
 amendment block stands at the head of ADR-0541) · **Part of:** ADR-0575 (LODESTAR 2.5.0, the unit) · **Rulings:** R-84
 (3), R-88 (L1-L10), R-178 (the operator's answers), R-180 (DD-v3 §10 Q1-Q11; F1, F3-F10), R-186, R-187, R-189, R-191,
-R-192, R-193, R-195 · **Version:** LODESTAR 2.5.0 (`lodestar/LODESTAR.pyz` of the frozen head 419c1e0, sha256
-`4f34c4f2…cf1b`) · package: the version stage F's close-out sets above `main`'s (`main` reads 1.0.320 on 2026-12-18)
+R-192, R-193, R-195, R-202 · **Version:** LODESTAR 2.5.0 (`lodestar/LODESTAR.pyz` of the frozen head 419c1e0, sha256
+`4f34c4f2…cf1b`) · package: 1.0.321, set by the close-out (R-202 (b); `main` reads 1.0.320 on 2026-12-18)
 
 > Rulings and agents as ADR-0569's note says. DD's RETURNs: `session19/lane-notes/DD-*` (DD-B, DD-V1, DD-FIX1, DDR-A)
 > and `session20/lane-notes/DD-*` (DD-FIX2, DD-RV1, DD-V2, DD-FIX3, DD-RV2). The committed census instrument:
@@ -62,8 +62,8 @@ hand-over (open at R-201).
 | DD-FIX2 / DD-RV1 | Opus / Opus | E8 words (AST-proved words only); census rewritten, clock pinned, DD-B's NUMBERS line reproduced EXACTLY 72/72/67/67/0/10375/274; RV1 0 PRODUCT, 0 TEETH (R-191) |
 | DD-V2 (second verifier) | **Fable** | 0 PRODUCT; 72 files: drawn date vs ElementTree's StatusDate `{'files': 72, 'with_status': 67, 'none': 5, 'alerts_expected': 3, 'alerts_seen': 3}`; `{'restores': 576, 'ok': 576, 'reexport_same': 432, 'reexport_checked': 432, 'bad': 0}`; the committed census reproduced on T and pristine (DIGEST 3b43c04825fb6117…); R-178 92 checks 0 bad (also on the archive rebuilt in a copy under python3.10 -I); random walk 3 x 300 ops BAD 0; LAW 1 differential 3.10 == 3.13; T-1 … T-4, TEXT-1 (R-192) |
 | DD-FIX3 / DD-RV2 | Sonnet / Opus | 11 witnesses; X1, X2, X4a, X4b, X14, X15, Z2a each red by name; `73 passed in 239.62s` (62 old + 11 new); DD-V2's surviving list EMPTY (R-192) |
-| Lead (carry-in 9ac9c8b) | — | `git apply -3` clean, 18 files; two onepager.py docstrings fixed (DDV1-X1, comment-only); local gate statics clean, 918 passed, 2 skipped (a first run spoiled by the lead's own `git reset` under it, re-run on a settled tree); pyz 1,988,875 B / 60 members; pushed 05:45Z (R-192, R-193) |
-| CI on 9ac9c8b | — | CANCELLED as a whole at 07:12Z, 87 minutes in (three jobs at once; no push at that time; cause UNKNOWN to the lead); NOT re-run: "the freeze head gets the full CI 12/12 before the cut, which covers DD, R3 + R4, the icon and the version together" (R-195). CI on 419c1e0: 7 of 11 check runs success, 4 still running, read 2026-12-18 16:27Z by the writer |
+| Lead (carry-in 9ac9c8b) | — | `git apply -3` clean, 18 files; two onepager.py docstrings fixed (DDV1-X1, comment-only); local gate statics clean, 918 passed, 2 skipped (a first run spoiled by the lead's own `git reset` under it, re-run on a settled tree); pushed 05:45Z (R-192, R-193); pyz 1,988,875 B / 60 members (R34-V1 RETURN, 0b4dac7's) |
+| CI on 9ac9c8b | — | CANCELLED as a whole at 07:12Z, 87 minutes in (three jobs at once; no push at that time; cause UNKNOWN to the lead); NOT re-run: "the freeze head gets the full CI 12/12 before the cut, which covers DD, R3 + R4, the icon and the version together" (R-195). CI on 419c1e0, read off the check-runs API: 7 of 11 check runs success, 4 still running at 16:27Z (the writer); 9 of 11 success, `test (3.11)` / `test (3.13)` running at 17:26Z (the ADRs' verifier). The hand-over was cut before CI finished, at the operator's word (TEST-BUILD.md). CI's final word is read off the pull request |
 | R34-V1 / SRC-RV (on R3 + R4's tree) | Fable / Fable | DD's committed census on 0b4dac7 + R3 + R4: `diff` against the committed census_dd-T.txt EMPTY; `test_lodestar_status_date.py` 73 passed (R34-V1 §7); again on the freeze candidate's tree: 75 lines `diff` EMPTY, DIGEST 3b43c048…2ef (SRC-RV §4) |
 | R34-V2 (on R3 + R4's tree) | Fable | DD x R4: the drawn data date == ElementTree's `StatusDate` at 9998-12-31; the slide says "data date 9998-12-31"; 8 DD x R4 scenarios (status date at the bound, typed wins, alert, Swap, undo / redo, restore) 0 x 500 (R34-V2 §2) |
 | DELIVERY-PROBE (the hand-over zip, 3.13 and 3.10) | not recorded | the Large Test File's data date shows 02/07/2025 = its StatusDate, not chosen; a value set at once 2025-03-14 -> "set with the Data date control", "File's status date" puts back 2025-02-07; Compare with the roles reversed shows the alert, Swap gives "The data date is now the CURRENT schedule's status date, 2025-03-10."; under a typed date the alert drops its middle clause; six restores on 3.10 each with W8's words (DELIVERY-PROBE §3, §4, §6) |
@@ -113,9 +113,14 @@ hand-over (open at R-201).
    holds a complete date mid-typing, and the answer replaces the input and focuses its month segment, so every later digit
    lands in the month: typing 03142025 posted six dates and ended at 2025-05-07, CHOSEN. Measured the same on `main`'s
    released 2.4.0 archive (03142025 -> 2026-05-18) and on session 17's test build: NOT a 2.5 regression. A value set at
-   once (the calendar button, the slider, a script's fill) works. Told to the operator as a known issue with the hand-over
-   (`session20/test-build/TEST-BUILD.md`); UNVERIFIED by a human hand in headed Chrome / Edge on Windows. A fix is a src
-   change (a re-cut). **No lead ruling places it** (in 2.5.0 or the follow-up) in the record through R-201: the lead rules.
+   once (the calendar button, the slider, a script's fill) works. **Ruled OUT of 2.5.0 by R-202 (a) and DISCLOSED as a
+   known issue**: told to the operator with the hand-over (`session20/test-build/TEST-BUILD.md`: "use the calendar button
+   or the slider"), who took the build with it listed. **Workaround: set the data date with the calendar button beside
+   the date box, or with the slider — never type it digit by digit.** The fix is in the operator's request for the next
+   build ("fix the program so that you can type a Data Date in manually and it shows correctly",
+   `session20/NEXT-BUILD-REQUEST.md`). UNVERIFIED by a human hand in headed Chrome / Edge on Windows. DELIVERY-PROBE drove
+   neither the calendar picker (a native popup) nor the slider: the workaround rests on its "one value set at once works"
+   (the page's fill) and on SRC-RV's slider walked by keys (786 steps, 0 wrong; ADR-0570); the picker itself is UNVERIFIED.
 9. The near-edge year-9999 class (DD-V2 N-4) is closed only with R3 + R4 (ADR-0570).
 
 ## Default words, the operator's to change

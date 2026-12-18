@@ -283,7 +283,7 @@
 
 ## R-202 (2026-12-18 17:30Z) — THE OPERATOR's TEST PASSES ("2.5.0 passes"); the hand-over; the probe's two findings ruled OUT
 - HANDED OVER at their word ("Yes, hand me the zip and PowerShell steps now", ~16:25Z) while CI on 419c1e0 was running:
-  session20/test-build/LODESTAR-2.5.0.zip (sha256 5fc11513…a9ec4; LODESTAR.pyz 4f34c4f2…ed47 = the frozen archive), fetched
+  session20/test-build/LODESTAR-2.5.0.zip (sha256 5fc11513…a9ec4; LODESTAR.pyz 4f34c4f2…5cf1b = the frozen archive), fetched
   by their PowerShell from raw.githubusercontent at commit 26a9ba58 (the lead downloaded it back: 200, 16,435,907 B, same hash).
 - THEIR RESULT (verbatim, ~17:20Z): "I ran the PowerShell commands you gave me and everything loaded fine if that is what you
   were asking. The program did have the known issues you already stated." Asked for an explicit pass / fail with the two
@@ -302,3 +302,45 @@
 - THE OPERATOR's NEXT-BUILD REQUEST (13 items) and their answers to the lead's seven questions: session20/NEXT-BUILD-REQUEST.md.
   They defer the plan and the session boundaries to the lead, and ask for VERY CLEAR instructions (when to close this
   session, when to open the next, its model and effort).
+
+## R-203 (2026-12-18 19:00Z) — the close-out verified (three Opus verifiers) and assembled; what stays; the final head
+- WP3-RV: WP-3 holds, 0 PRODUCT; 84 removed lines read one by one (re-pins kept, renames, harness fixes, texts); 41 mutants
+  red by name; CI's own command over the four print modules: 485 passed, 0 skipped = ci.yml's floor = MIN_PASSED; the 83
+  new browser witnesses green 5 runs in a row; two test-only fixes of its own. Whole runs on the close-out tree:
+  tests/lodestar 3,024 passed; guards + desktop + installer 598 passed, 2 skipped.
+- WP4-V: every sentence WP-4 added re-derived on the frozen archive and the released 2.1.0 / 2.2.2 / 2.4.0; five false or
+  overreaching sentences fixed; the two known issues ADDED to the README's "Limits of 2.5" with their workarounds. It also
+  SETTLED R-202's unverified clause: the released 2.4.0 reads the ISO and "Mar 28 0026" years as year 26 with "3/28/26"
+  labels, exactly as 2.5 (the lead updated ADR-0570 limit 14, ADR-0575 §7 and HANDOFF's sentence to the measurement).
+  MEASURED, and now said in the README: another OS user on the same computer can read the state, download the deck,
+  switch the marking and stop LODESTAR over loopback (a cross-site form is refused, 403) — OLD-2's class, DISCLOSED,
+  follow-up.
+- WP5-V: over 150 figures traced to their RETURNs; the floor 456 -> 485, one unsourced figure, two mis-credited rows and
+  the sentences WP-4 made stale corrected; R-202 applied; the lead's own errors stated plainly; no ADR claims CI's final
+  word, the operator's result or the merge.
+- WP6: HANDOFF rotated (the 2026-12-17 section moved verbatim to the archive's top; the new one names ADR-0575, 1.0.321, the
+  next-session card: Opus 5.5, effort high, PLAN MODE, the four efficiency rules); SESSION-LOG; 11 LESSONS entries;
+  NEXT-SESSION-PROMPT's line; pyproject 1.0.321. The lead's typo in R-202 (the pyz hash's tail) corrected: …5cf1b.
+- RULED: CONTRACT.md, STAGE-RULES.md, NEXT-SESSION.md and NEW-SESSION-PROMPT.md in the build folder STAY (ADR-0575 cites
+  CONTRACT.md by line; CONTRACT's own "deleted at close-out" line is superseded by this ruling). DELIVERY-PROBE's TEXT 3
+  (the stopped page names launchers the zip does not hold) and its notes 7 / 8: follow-up list (ADR-0575 §7).
+- THE FINAL HEAD (local): 419c1e0's src and LODESTAR.pyz UNCHANGED (sha256 4f34c4f2…5cf1b re-read after the rebuild);
+  wheel + nine installers regenerated at 1.0.321, 9 of 9 pin 163d1942. Then: the local gate, the push, CI, an independent
+  review, the merge (the operator's "2.5.0 passes" is on record, R-202).
+
+## R-204 (2026-12-18 19:20Z) — CI on the FROZEN program 12 / 12; the final head's gate; REVIEW-A approves with notes; the push
+- CI on 419c1e0 (the archive the operator tested, sha256 4f34c4f2…5cf1b): 12 of 12 success, read off the check-runs API at
+  18:56Z (test 3.11 took about 3 h 20 min).
+- The final head's local gate (statics; guards, installer, desktop, state docs, standing rules, tests/audit, the pyz + py310
+  + version pins, the four print-marking modules): statics clean, 1,213 passed, 2 skipped, 103 xfailed. With WP3-RV's whole
+  runs on the same tests + docs (tests/lodestar 3,024 passed; guards + desktop + installer 598 passed).
+- REVIEW-A (Opus, independent, its own clone): APPROVE-WITH-NOTES, nothing blocking: 0 commits behind main (16368b22),
+  merge-tree clean; HANDOFF true to the tree on every point checked; no placeholder left; ADRs 0569-0575 unique; the archive
+  == a fresh build (a mutant turns --check red) and == the hand-over zip's; nine installers embed the 1.0.321 wheel and pin
+  163d1942; the CI CUI guard clean over the PR's diff and its self-test refuses a .mpp. Its four TEXT notes fixed by the lead
+  (HANDOFF's card wording — PLAN MODE is the operator's order, the model and effort the lead's choice; "each read by a
+  verifier"; the rulings' range; a comment ending mid-sentence). ITS WARNING, kept for the next lead: the lead's brief gave a
+  copy command (`git ls-files -z | xargs -0 tar …`) that copies 2,000 of 3,891 files — use `tar --null -T -`.
+  Kept as they are: the two superseded test builds under wip/notes (session16 / session17; housekeeping after the merge).
+- BEFORE THE MERGE (the lead): CI 12 / 12 on the pushed final head; REVIEW-B's (Fable) verdict; the PR's title and body
+  replaced (the body is false today: "still reports 2.4.0", "deleted at close-out", "NOT in it yet"); marked ready; squash.
