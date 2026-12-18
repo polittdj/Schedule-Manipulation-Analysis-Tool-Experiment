@@ -65,9 +65,10 @@ not what its field's kind expects.
   segments is built on (the stoppage rule reads more of a calendar, the last section below).
 
 **What is refused, by name: every file the product refuses** (G14 — LODESTAR reads exactly the
-files POLARIS² reads). The bytes are read as the product reads them: decoded as UTF-8, a leading
-mark dropped and a byte that is not UTF-8 replaced, the parser then told the text is UTF-8
-whatever the file declares (``importers/mspdi.py:138``, ``web/app.py:8046``). Refused: a file
+files POLARIS² reads — save where this module refuses MORE, below). The bytes are read as UTF-8,
+a leading mark dropped, the parser then told the text is UTF-8 (``importers/mspdi.py:138``,
+``web/app.py:8046``); where the product replaces a byte that is not UTF-8 and passes over a
+declared encoding, this module refuses the file (E-08-F2, below). Refused: a file
 over :data:`MAX_SCHEDULE_BYTES`; one that begins with a UTF-16 or UTF-32 byte-order mark; text
 that is not well-formed XML; the words of a document type or entity declaration anywhere in the
 text; a root that is not ``<Project>``; no usable project start; a project calendar whose day
@@ -99,7 +100,14 @@ text that begins as a date does): a resource's rate below zero in any row of its
 row's start or the status date is such a text, an unreadable value in a booking's time-phased
 block dated by one. (A third stood here until ADR-0550: a document type declaration in a UTF-16
 file without a byte-order mark, which the product read, its entities expanded. The product now
-refuses it too — the XML guard below.)
+refuses it too — the XML guard below.) And since LODESTAR 2.5 (E-08-F2, lead rulings R-89 and
+R-177) two that overrule G14 for exactly these files: bytes that are not UTF-8 text, which the
+product reads with each such byte REPLACED (a garbled name drawn on the slide), are refused
+(:data:`NOT_UTF8_REFUSED`); and an XML declaration naming an encoding other than UTF-8 (compared
+without regard to case; ``UTF8`` names none), which the product passes over, is refused
+(:data:`OTHER_ENCODING_REFUSED`) — even over bytes that are all ASCII and would read right. The
+product's own twin of this refusal (pull request 748, ADR-0558) is not merged: named, not
+touched.
 Nothing is defaulted in silence: what the reader did that an operator should know is in
 :attr:`Schedule.notes`, as sentences with counts and none of the file's content.
 
@@ -675,6 +683,29 @@ def _refuse_declaration(*_args: object) -> None:
     raise ScheduleError(_DECLARATION_REFUSED)
 
 
+#: E-08-F2 (lead rulings R-89, R-177): the file's text is UTF-8 or it is not read — never read by
+#: its declaration, never drawn with a replaced letter. Default words, the operator's to change;
+#: fixed words: nothing of the file is in them (LAW 1).
+NOT_UTF8_REFUSED = (
+    "The file's bytes are not UTF-8 text, so its letters cannot be read as written; an MS "
+    "Project XML file is read as UTF-8 only. Save it as XML again from MS Project, which "
+    "writes UTF-8."
+)
+OTHER_ENCODING_REFUSED = (
+    "The file declares a text encoding other than UTF-8; an MS Project XML file is read as "
+    "UTF-8 only. Save it as XML again from MS Project, which writes UTF-8."
+)
+
+
+def _refuse_other_encoding(_version: str, encoding: str | None, _standalone: int) -> None:
+    """expat's own reading of the XML declaration: an ``encoding`` other than UTF-8 (compared
+    as XML 1.0 compares encoding names: without regard to case) refuses the file — even over
+    bytes that are all ASCII (R-177, Q1), and ``UTF8`` too, which names no encoding (Q2).
+    ``None`` — a declaration naming no encoding — is UTF-8 by XML 1.0 section 4.3.3."""
+    if encoding is not None and encoding.upper() != "UTF-8":
+        raise ScheduleError(OTHER_ENCODING_REFUSED)
+
+
 class _Census:
     """The parse's element handlers: each element counted as expat reports its START, then handed
     to the tree builder — so a document past :data:`MAX_SCHEDULE_ELEMENTS` elements, or past
@@ -723,10 +754,12 @@ class _Census:
 def _parse_document(data: bytes) -> ET.Element:
     """The document as an element tree with every namespace dropped from its tags.
 
-    The text is the product's: the bytes decoded as UTF-8 with a leading mark dropped and a byte
-    that is not UTF-8 replaced, then handed to expat as text, which tells it the text is UTF-8
-    whatever the file declares — what ``ElementTree.fromstring`` does with the product's string.
-    So a file is well-formed here exactly when it is there. expat parses and the C
+    The text is the bytes decoded as UTF-8 with a leading mark dropped — STRICTLY: a byte that is
+    not UTF-8 refuses the file (:data:`NOT_UTF8_REFUSED`), where the product replaces it — then
+    handed to expat as text, which tells it the text is UTF-8; an XML declaration naming another
+    encoding refuses the file (:func:`_refuse_other_encoding`, expat's own reading of the
+    declaration), where the product passes over it (E-08-F2). A file that passes both is
+    well-formed here exactly when it is well-formed in the product. expat parses and the C
     ``TreeBuilder`` builds, so the document-type hook below is expat's own and no parser that
     lacks it is ever given the text. A hook that raises stops expat at once — which is how the
     task and element caps refuse a document as its elements ARRIVE (:class:`_Census`), before the
@@ -744,7 +777,10 @@ def _parse_document(data: bytes) -> ET.Element:
             "The file begins with a UTF-16 or UTF-32 byte-order mark; an MS Project XML file is "
             "read as UTF-8, so save it as UTF-8."
         )
-    text = data.decode("utf-8-sig", errors="replace")
+    try:
+        text = data.decode("utf-8-sig")  # strict: a byte that is not UTF-8 is never replaced
+    except UnicodeDecodeError:
+        raise ScheduleError(NOT_UTF8_REFUSED) from None
     if any(word in text for word in _DECLARATION_WORDS):
         raise ScheduleError(_DECLARATION_REFUSED)
     builder = ET.TreeBuilder()
@@ -752,6 +788,8 @@ def _parse_document(data: bytes) -> ET.Element:
     parser.buffer_text = True
     # every declaration lives inside a document type, whose START this fires on
     parser.StartDoctypeDeclHandler = _refuse_declaration
+    # the XML declaration, as expat reads it, fires before the first element (E-08-F2)
+    parser.XmlDeclHandler = _refuse_other_encoding
     census = _Census(builder)
     parser.StartElementHandler = census.start
     parser.EndElementHandler = census.end

@@ -75,6 +75,7 @@ from schedule_forensics.reports.onepager_links import Link, rebind
 from schedule_forensics.reports.schedule_read import LEFT_OUT_REASONS, MAX_EXTRAS, FieldMapping
 from schedule_forensics.reports.schedule_slack import NOTE_KINDS
 from schedule_forensics.reports.tableset import Cell, Table
+from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADDED_CELLS
 
 #: The record's wire formats. FORMAT 1 is LODESTAR 2.1's (ADR-0544). FORMAT 2 (ADR-0545) has the
 #: very same keys — what is new is a list whose rows carry the Unique-ID column, six cells wide,
@@ -151,6 +152,74 @@ SCHEDULE_SHEETS = {
 #: A cap on what a reader will take as a record (a record of a 144-item list is ~40 KB) — and a
 #: schedule's record over it is refused at export (:func:`export_refusal`), never written.
 MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
+#: The deepest nesting a record's JSON may have (R-110 D1 / D2: ONE input, ONE answer on every
+#: interpreter the archive supports). The writer nests a record seven deep (measured over every
+#: page and kind of slide an export writes); Python 3.10's parser raises past about 1,000 levels
+#: and 3.13's only past about 10,000 (MEASURED: the deepest array nesting ``json.loads`` reads is
+#: 9,998 on 3.13 and 9,997 on 3.12 wherever it is called; on 3.11 and 3.10 it is about 1,000 and
+#: moves with the caller's stack — 993 to 995 at a script's top level, 972 or 973 from 20 frames
+#: deeper; by R12-V1, R12-V2 and R12-FIX4), so between them one record was refused on 3.10 ("not
+#: JSON", a false sentence) and restored on 3.13, and a deep alt text, PDF attachment or studio
+#: call body was an HTTP 500 on 3.10 alone. Every JSON a drop or a studio call hands a parser is
+#: measured against this FIRST, with no recursion (:func:`json_too_deep`).
+MAX_JSON_DEPTH = 64
+#: How many escapes of one string one match of :data:`_JSON_TOKEN` takes. ``re`` keeps one frame
+#: per pass of a group's repeat until its match ends: with the repeat unbounded, a string of escape
+#: pairs cost about 60 MB per MiB of text on 3.13 and 77 on 3.10 (R12-V2 F-MEM, measured: a 32 KB
+#: PDF whose attachment is a valid JSON string of ``\\`` pairs took the restore door from about
+#: 0.1 GB to 2 GB; R-190). Bounded, one scan holds at most this many frames, whatever the text.
+_ESCAPES_PER_MATCH = 256
+#: One bracket (group 1 opens, group 2 closes) or a JSON string (escapes included) — what
+#: :func:`json_too_deep` counts. The string's CLOSING quote (group 3) is optional: an
+#: unterminated string then runs to the end of the text in ONE match (it is not JSON, and the
+#: parser refuses it). With the quote required, every opening quote of an unterminated run
+#: re-scanned to the end — quadratic: 32,001 characters took 3.4 s and a 200 KB record held the
+#: session lock past any answer (ATTACK-R A-1, measured). A well-formed string ends at its first
+#: unescaped quote either way, so a JSON text's verdict is unchanged. Group 4 (empty) marks a
+#: string whose match stopped at the bound with another escape next: :data:`_JSON_STRING_REST`
+#: takes it on from there, so the string ends where one unbounded match would have ended it.
+_JSON_TOKEN = re.compile(
+    r'([\[{])|([\]}])|"[^"\\]*(?:\\.[^"\\]*){0,' + str(_ESCAPES_PER_MATCH) + r'}(?:(")|(?=\\.)())?'
+)
+#: The rest of a string after a match of :data:`_JSON_TOKEN` stopped at the bound: the next
+#: escapes (up to the bound again), then the closing quote (group 1) or another stop at the bound
+#: before an escape (group 2).
+_JSON_STRING_REST = re.compile(
+    r'(?:\\.[^"\\]*){1,' + str(_ESCAPES_PER_MATCH) + r'}(?:(")|(?=\\.)())?'
+)
+#: The refusal of a record nested past :data:`MAX_JSON_DEPTH` — default words, the operator's to
+#: change; fixed words: nothing of the record is in them.
+TOO_DEEP = "the record is nested deeper than any LODESTAR record"
+
+
+def json_too_deep(text: str, limit: int = MAX_JSON_DEPTH) -> bool:
+    """Whether ``text`` opens more than ``limit`` arrays and objects inside one another — counted
+    by a flat scan (strings skipped whole, so a bracket inside one is not counted), never by a
+    parser, so the answer is the same on every Python whatever its recursion limit. Linear in the
+    text's length (one match per bracket, per string, and per :data:`_ESCAPES_PER_MATCH` escapes of
+    a string), and flat in memory: no match holds more than that many frames and no string is
+    copied out of the text (R-190)."""
+    depth = 0
+    pos = 0
+    while True:
+        for match in _JSON_TOKEN.finditer(text, pos):
+            kind = match.lastindex
+            if kind == 1:
+                depth += 1
+                if depth > limit:
+                    return True
+            elif kind == 2:
+                depth -= 1
+            elif kind == 4:  # a string whose match stopped at the bound, an escape next
+                break
+        else:
+            return False
+        rest = _JSON_STRING_REST.match(text, match.end())
+        while rest is not None and rest.lastindex == 2:  # ...and stopped at the bound again
+            rest = _JSON_STRING_REST.match(text, rest.end())
+        if rest is None:  # pragma: no cover - group 4 is matched only before an escape
+            return False
+        pos = rest.end()
 
 
 class PayloadError(ValueError):
@@ -440,8 +509,14 @@ def parse_payload(data: bytes) -> dict[str, Any]:
     if len(data) > MAX_PAYLOAD_BYTES:
         raise PayloadError("the record is larger than any slide's")
     try:
-        got = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise PayloadError("the record is not JSON") from exc
+    if json_too_deep(text):  # R-110 D1: one answer on every Python, judged before any parser
+        raise PayloadError(TOO_DEEP)
+    try:
+        got = json.loads(text)
+    except (ValueError, RecursionError) as exc:
         raise PayloadError("the record is not JSON") from exc
     if not isinstance(got, dict) or not isinstance(got.get(ROOT), dict):
         raise PayloadError("the record carries no LODESTAR slide")
@@ -466,6 +541,9 @@ def parse_payload(data: bytes) -> dict[str, Any]:
     return got
 
 
+# The three sentences R-110 H1 / A-3 added below — "numbered outside a sheet's rows", "wider than a
+# sheet", "make a larger sheet than LODESTAR reads" — are default words, the operator's to change;
+# fixed words: nothing of the record but its slot's name (already checked) is in them.
 def _check_rows(rows: object, what: str) -> None:
     if not isinstance(rows, list):
         raise PayloadError(f"the record's {what} rows are not a list")
@@ -478,6 +556,21 @@ def _check_rows(rows: object, what: str) -> None:
             or not all(isinstance(c, str) for c in row[1])
         ):
             raise PayloadError(f"the record's {what} rows are not rows")
+        # R-110 H1: a row number is a row of a sheet — 1 to Excel's last row, the workbook door's
+        # own bound — never a count the workbook export would build row by row (a row numbered
+        # 10**400 held the session lock past any answer); ``True`` is no row number
+        if isinstance(row[0], bool) or not 1 <= row[0] <= LAST_ROW:
+            raise PayloadError(f"the record's {what} rows are numbered outside a sheet's rows")
+        if len(row[1]) > LAST_COLUMN:  # ATTACK-R A-3 (R-177 Q15): a row of a sheet, in width too
+            raise PayloadError(f"the record's {what} rows are wider than a sheet")
+    # ...and the sheet the workbook export builds from them (:func:`_rows_table`: every row up to
+    # the last, each padded to the widest, at least five) is held to the workbook door's own cell
+    # budget — a 60 KB record asked for two billion cells and the export ran out of memory (A-3)
+    if rows:
+        last = max(row[0] for row in rows)
+        widest = max(5, max(len(row[1]) for row in rows))
+        if last * widest > MAX_PADDED_CELLS:
+            raise PayloadError(f"the record's {what} rows make a larger sheet than LODESTAR reads")
 
 
 # ── the lists back through the parser ─────────────────────────────────────────────────────────

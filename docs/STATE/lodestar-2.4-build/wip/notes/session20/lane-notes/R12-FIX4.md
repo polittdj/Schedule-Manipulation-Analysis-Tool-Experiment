@@ -99,3 +99,55 @@ Anti-weakening: no existing assert deleted or changed (diff of tests vs T-before
 Archive COPY (ARCH, rebuilt 1,964,859 B, carries _ESCAPES_PER_MATCH): test_lodestar_py310.py 23 passed; test_lodestar_pyz.py 36 passed.
 Patch: patches/R12-final2-on-f197e16.patch (private copy of T's index; sha256 400a854e…); `git archive f197e16` + `git apply` ->
 14 of 14 files byte-identical to T, src/ and tests/ trees identical (diff -rq).
+
+## RESUME (second R12-FIX4, 00:40Z 2026-12-18; the container restarted ~00:40Z — `uptime` 1 min at 00:41Z)
+State found: T `git diff HEAD | sha256sum` 400a854e… == patches/R12-final2-on-f197e16.patch (so the save above was COMPLETE);
+TB re-proved = `git archive f197e16` + R12-final patch (diff -rq src tests: empty). T vs TB: session_payload.py (the scan +
+comments), intake.py (X-2 docstring), 4 test files (additions only; bounds' module docstring: 3 lines replaced = X-3 text).
+Battery (runs/R12-FIX4/battery/INDEX.txt): 109 of 118 files run, NO "DONE" — cut by the restart; 9 tests/web files owed.
+QC-3 re-run by ME (probes2/mem2.py, module imported from <tree>/src, path asserted; runs/R12-FIX4/resume/qc3_inproc.txt):
+  3.13.18 TB: 1 MiB `\\` +59.9 MiB RSS, 2 MiB +122.4; `\"` the same; tracemalloc 1 MiB 79,365,740 B.  T: +0.0 / +0.0; 36,487 B.
+  3.10.20 TB: 1 MiB +75.7, 2 MiB +153.5; tracemalloc 100,191,772 B.  T: +0.0 / +0.0; 46,905 B.
+Door (probes/door_mem.py READ whole, re-run; runs/R12-FIX4/resume/qc3_door.txt), 3.13.18, server in-process over HTTP:
+  pptx 7.9 MiB record (18 KB): TB +508 MiB | P0 +34 | T +34 — all 200 "Restored the Timeline slide from Program list.xlsx: 4 item(s). …"
+  pdf 31.9 MiB attachment (32 KB): TB +2,010 MiB | P0 +79 | T +79 — all 200 "Nothing restored from big.pdf: the record is larger than any slide's."
+=> F-MEM REPRODUCED on T-before (TB) vs pristine, and GONE on T. Earlier run's figures reproduce to the MiB.
+Differential RE-RUN by me (runs/R12-FIX4/resume/): the earlier probes/diff_mod.py (READ whole: T module vs TB by path, + K=1,2,3
+recompiles) 3.13.18 AND 3.10.20: valid 20,000 / damaged 4,000 (both verdicts seen) / exhaustive 6,046,617; TB digest 548ffc312cbedb56
+on both; MOD, MODk1, MODk2, MODk3 0 disagreements; parse_payload 24,014 answers, 0 differ.
+MY OWN probes2/diff2.py (independent char-by-char oracle; strings of 0,1,255,256,257,511,512,513,768,1000,1500 escapes x 7 escape
+kinds x 9 tails ("", ", \, \<nl>, \\<nl>, \", <nl>, [, ]) around 63/64/65-deep values + 20,000 random valid docs with long runs
++ 20,000 damaged twins): scan checks 179,404 T!=TB 0, TB!=oracle 0, both sides; parse_payload 44,851 T!=TB 0 (6 sentence kinds);
+digest b8d32649d9c53758 on 3.13.18 == 3.10.20.
+X-2 re-measured (probes/x2.py READ whole; resume/x2.txt): all-ASCII UTF-16 LE/BE, no mark: declares UTF-8 / nothing / none -> READ
+16 tasks; declares UTF-16 / utf-16le -> REFUSED "The file declares a text encoding other than UTF-8; …". Docstring matches.
+X-3 re-measured (probes/depth_limit.py; resume/depth.txt): 3.10.20 994 / 973; 3.11.18 994 / 973; 3.12.3 9,997 / 9,997; 3.13.18
+9,998 / 9,998 (top level / 20 frames deeper). Comment's ranges cover mine + the other runs' (993, 995, 972).
+Statics in T (resume/statics.txt): ruff 0.16.9 check "All checks passed!", format "2505 files already formatted", bandit exit 0.
+ARCH (copy): src + tests == T (diff -rq empty); build_lodestar.py --check "lodestar/LODESTAR.pyz is current (1,964,859 bytes)".
+Mutants RE-RUN by me (probes2/mutate2.py = probes/mutate.py READ whole + my M1-M3; one copy of T's src+tests each, one exact
+replacement asserted once, module path asserted inside the copy; resume/mutants.txt) — 14 of 14 RED BY NAME:
+ OLD (TB's session_payload) W15m 1 MiB x4 + the bound pin | K1 (repeat `*`) W15m x4 | K2 (group 4 ignored) ends-where x10 + oracle
+ K3 (`while`->`if`) ends-where 1000 x2 + oracle | K9 (lookahead `\\` not `\\.`) ends-where 255/256 x6 + oracle
+ M1 (`lastindex == 1` in the rest loop) ends-where x14 + oracle | M2 (`pos = match.end()`) ends-where x10 + oracle
+ M3 (bound 100,000) W15m x4 + pin | D14 (cut 1 MiB) T-B after-1-MiB x2 (+ W15m via the slice copy) | D14b (cut 64 KiB) T-B x4
+ H13c T-A prior/current x6 + Compare door [prior], [current] | H12e W16b "21 x 952,381" + T-A larger x3
+ S6c w1[UTF-8 …] + w2 + w4 (w4 env, checked below) | X7 x1 "a row number repeated past 1,000" + "a row with no r= … again".
+A-1 + memory (probes2/bench2.py: TB module by path vs T module, min of 3 interleaved, 14 families; T's scan tracemalloc peak per
+cell; resume/bench313.txt, bench310.txt):
+ 3.13.18 WORST: 1 MiB TB 0.155 / T 0.138 s | 2 MiB 0.289 / 0.247 | 4 MiB 0.571 / 0.557 | 8 MiB 1.159 / 1.100; T scan peak 36,487 B at every size
+ 3.10.20 WORST: 1 MiB TB 0.170 / T 0.165 s | 2 MiB 0.340 / 0.333 | 4 MiB 0.694 / 0.658 | 8 MiB 1.369 / 1.357; T scan peak 46,905 B at every size
+ Per family 8 MiB 3.13: escapes 0.35-0.50x TB; brackets/saw/quotes 0.95-0.98x; short strings 1.21x; "a\<nl> 1.36x;
+ backslashes OUTSIDE strings 3.63x (0.065 -> 0.236 s) — slower per family, never the worst family; linear (x2 per doubling).
+Patch: private GIT_INDEX_FILE `git add -A src tests; git diff --cached --binary f197e16` sha256 400a854e… == patches/R12-final2 ==
+`git diff HEAD`; `git archive f197e16` + `git apply` the patch -> src/ and tests/ identical to T (diff -rq exit 0). 14 files, +1,799 / -65.
+Why E5, not (B) or (E) — re-checked by me (probes2/alt_check.py; resume/alt_check.txt), the remedies AS WRITTEN vs TB at limit 2:
+ '"a\<nl>[[[' TB True / B False / E False;  '\"[[["' TB False / B True / E True  -> both move a decision (TOO_DEEP vs "not JSON").
+Battery (one file per pytest in T, module path printed: resume/battery/INDEX.txt): the 9 owed tests/web files 9 exit 0 (44 + 29 + 11
++ 25 + 17 + 64 + 10 + 17 + 18 = 235 passed); core 8 re-run by me exit 0 (68 + 79 + 30 + 28 + 38 + 18 + 420 + 197 = 878 passed).
+With the earlier run's 109 logged files (battery/INDEX.txt, raw pytest logs, all written after T's last edit at 00:00:15Z): 118 of
+118 files run; reds = test_lodestar_pyz 2 (byte-identical / allowlist: REBUILD NEEDED in T) + test_pdf_export 2 (this image's
+pdfdetach). ARCH (rebuilt archive copy): test_lodestar_py310 23 passed; test_lodestar_pyz 36 passed.
+S6c in full (resume/s6c_full.txt): w1[UTF-8 declared xUTF-8], w2, w4 red; w4 red on a copy where the encoding module is unmutated
+(resume/w4_unmutated_copy.txt: 1 failed) — environment (a copy has no 00_REFERENCE_INTAKE), not S6c's.
+mypy 2.3.1 AND 2.5.0 (cache outside T): "Success: no issues found in 195 source files". T at end: diff sha 400a854e…, 14 status lines.

@@ -16,7 +16,7 @@ import datetime as dt
 import json
 import socketserver
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -336,3 +336,272 @@ def test_a_schedules_export_restores_through_lodestars_one_door(live: Live, fmt:
     said = json.loads(got.body)
     assert said["label"] == f"Restored from export.{fmt}", said["toast"]["text"]
     assert live.state.onepager == replace(was, schedule=None, schedule_digest="")
+
+
+# ── a record's rows are rows of a sheet (R-110 H1, ATTACK-R A-3; lead ruling R-177) ───────────
+
+
+def _deck_with_record(deck: bytes, record: dict[str, object]) -> bytes:
+    """``deck`` with its custom XML record replaced by ``record`` (XML-escaped, every other part
+    byte for byte) — a deck edited by hand."""
+    import io
+    import re
+    import zipfile
+
+    text = json.dumps(record).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(deck)) as src, zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            blob = src.read(info.filename)
+            if info.filename.startswith("customXml/item") and b"urn:lodestar:session" in blob:
+                blob = re.sub(
+                    rb"(<lodestar\b[^>]*>).*(</lodestar>)",
+                    lambda m: m.group(1) + text.encode() + m.group(2),
+                    blob,
+                    flags=re.S,
+                )
+            dst.writestr(info.filename, blob, zipfile.ZIP_DEFLATED)
+    return out.getvalue()
+
+
+def _renumbered(live: Live, number: object) -> bytes:
+    """A real Timeline deck whose record numbers the list's row 2 ``number``."""
+    from schedule_forensics.reports.pptx_read import read_pptx
+
+    _load_timeline(live)
+    deck = _exported(live, "pptx", "onepager")
+    raw = read_pptx(deck).payload
+    assert raw is not None
+    record = json.loads(raw)
+    rows = record["lodestar"]["lists"]["list"]["rows"]
+    assert [row[0] for row in rows] == [1, 2, 3, 4, 5]
+    rows[1][0] = number
+    return _deck_with_record(deck, record)
+
+
+@pytest.mark.parametrize(
+    "number", [10**400, 1_048_577, 0, True], ids=["10**400", "1,048,577", "0", "true"]
+)
+def test_w15_a_deck_whose_record_numbers_a_row_outside_a_sheet_is_refused_and_touches_nothing(
+    live: Live, number: object
+) -> None:
+    """W15 (DESIGN-R-v2 §6): before (f197e16) each was RESTORED, and after ``10**400`` the
+    workbook export never answered and Quit timed out — the one lock held. Now the restore is
+    refused by name, the session is the one it was, and the workbook export answers at once."""
+    data = _renumbered(live, number)
+    before = live.state.onepager
+    assert before is not None
+    got = _drop(live, "/onepager/restore/upload", "rows.pptx", data)
+    assert got.status == 200, got.text[:300]
+    assert json.loads(got.body)["toast"]["text"] == (
+        "Nothing restored from rows.pptx: the record's list rows are numbered outside a "
+        "sheet's rows."
+    )
+    assert live.state.onepager is before
+    book = request(live.port, "GET", "/export/xlsx/onepager", timeout=60)
+    assert book.status == 200
+
+
+@pytest.mark.parametrize("slot", ["prior", "current"])
+def test_t_a_a_compare_deck_whose_record_numbers_a_slot_s_row_outside_a_sheet_is_refused(
+    live: Live, slot: str
+) -> None:
+    """R12-V2 T-A (R-189), through the Compare restore door: a real Compare deck whose record
+    numbers one slot's row 2 ``10**400``. Under H13c (the rows of the ``list`` slot alone checked)
+    it "Restored the Compare slide" and the workbook export then gave no answer in 12.4 s (R-110
+    H1, measured by R12-V2). Now: refused by the slot's own name, the session the one it was,
+    and the Compare workbook export answers at once."""
+    from schedule_forensics.reports.pptx_read import read_pptx
+
+    _load_compare(live)
+    deck = _exported(live, "pptx", "onepager-compare")
+    raw = read_pptx(deck).payload
+    assert raw is not None
+    record = json.loads(raw)
+    rows = record["lodestar"]["lists"][slot]["rows"]
+    assert len(rows) > 2 and rows[1][0] == 2
+    rows[1][0] = 10**400
+    before = (live.state.onepager_prior, live.state.onepager_current)
+    assert None not in before
+    got = _drop(live, "/onepager/restore/upload", "rows.pptx", _deck_with_record(deck, record))
+    assert got.status == 200, got.text[:300]
+    assert json.loads(got.body)["toast"]["text"] == (
+        f"Nothing restored from rows.pptx: the record's {slot} rows are numbered outside a "
+        "sheet's rows."
+    )
+    assert live.state.onepager_prior is before[0] and live.state.onepager_current is before[1]
+    book = request(live.port, "GET", "/export/xlsx/onepager-compare", timeout=60)
+    assert book.status == 200
+
+
+def test_w15_the_edge_a_row_at_excel_s_last_row_is_restored(live: Live) -> None:
+    data = _renumbered(live, 1_048_576)
+    got = _drop(live, "/onepager/restore/upload", "rows.pptx", data)
+    assert json.loads(got.body)["label"] == "Restored from rows.pptx"
+    doc = live.state.onepager
+    assert doc is not None and max(n for n, _cells in doc.rows) == 1_048_576
+
+
+# ── R-185 F1 + N3: the Excel carrier's rows, and its refusal's words (R12-FIX2) ────────────────
+
+
+def _edited_export(live: Live, edit: Callable[[str], str]) -> bytes:
+    """The program's own workbook export of the loaded Timeline, its list restore sheet's XML
+    passed through ``edit`` (every other part byte for byte) — a workbook edited by hand."""
+    import io
+    import re
+    import zipfile
+
+    book = _exported(live, "xlsx", "onepager")
+    with zipfile.ZipFile(io.BytesIO(book)) as src:
+        wb = src.read("xl/workbook.xml").decode()
+        rels = src.read("xl/_rels/workbook.xml.rels").decode()
+        rid = re.findall(
+            rf'<sheet [^>]*name="{re.escape(sp.LIST_SHEETS["list"])}"[^>]*r:id="([^"]+)"', wb
+        )
+        target = re.findall(rf'Id="{rid[0]}"[^>]*Target="([^"]+)"', rels)
+        path = "xl/" + target[0].lstrip("/").removeprefix("xl/")
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+            for info in src.infolist():
+                blob = src.read(info.filename)
+                if info.filename == path:
+                    edited = edit(blob.decode())
+                    assert edited != blob.decode(), "the edit changed nothing"
+                    blob = edited.encode()
+                dst.writestr(info.filename, blob)
+    return out.getvalue()
+
+
+def _last_row_counted_on_to(number: int) -> Callable[[str], str]:
+    """Move the sheet's last row (row 5) to ``number`` the way ECMA-376 allows: empty ``<row/>``
+    elements with no ``r=``, then the row itself with its ``r=`` dropped — each counted on from
+    the one before. Empty rows add no padded cells, so the reader's cell budget never sees them."""
+    import re
+
+    def edit(xml: str) -> str:
+        rows = re.findall(r"<row\b[^>]*>.*?</row>", xml, re.S)
+        assert [re.search(r'r="(\d+)"', row).group(1) for row in rows] == ["1", "2", "3", "4", "5"]  # type: ignore[union-attr]
+        moved = re.sub(r'^<row r="5"', "<row", rows[-1])
+        return xml.replace(rows[-1], "<row/>" * (number - 5) + moved)
+
+    return edit
+
+
+def test_f1_one_record_whose_last_row_is_past_excel_s_last_row_is_refused_at_every_carrier(
+    live: Live,
+) -> None:
+    """R12-RV1 F1 (R-185): ``xlsx_read`` bounded a row number only where ``r=`` gave it, so this
+    workbook — the program's own export, its last row counted on to 1,048,577 — was RESTORED
+    (200, "Restored from export.xlsx") while the same record in a deck is refused; the workbook
+    export then wrote a sheet past Excel's last row (13.7 MB, 10 s, 1.1 GB, measured). Now the
+    Excel carrier refuses it in its reader's words, the deck in the record's, and the session is
+    the one it was."""
+    _load_timeline(live)
+    before = live.state.onepager
+    assert before is not None
+    book = _edited_export(live, _last_row_counted_on_to(1_048_577))
+    got = _drop(live, "/onepager/restore/upload", "export.xlsx", book)
+    assert got.status == 200, got.text[:300]
+    # R12-RV2 X1 moved this pin: the old words wrote the row two ways in one sentence —
+    #     "Could not read that file: a row past Excel's last row (1,048,576) follows row 1048576"
+    assert json.loads(got.body)["toast"]["text"] == (
+        "Could not read that file: the row after row 1,048,576 is past Excel's last row (1,048,576)"
+    )
+    assert live.state.onepager is before
+    # the same record (row 5 numbered 1,048,577) through the PowerPoint carrier
+    from schedule_forensics.reports.pptx_read import read_pptx
+
+    deck = _exported(live, "pptx", "onepager")
+    raw = read_pptx(deck).payload
+    assert raw is not None
+    record = json.loads(raw)
+    rows = record["lodestar"]["lists"]["list"]["rows"]
+    assert [row[0] for row in rows] == [1, 2, 3, 4, 5]
+    rows[-1][0] = 1_048_577
+    got = _drop(live, "/onepager/restore/upload", "rows.pptx", _deck_with_record(deck, record))
+    assert json.loads(got.body)["toast"]["text"] == (
+        "Nothing restored from rows.pptx: the record's list rows are numbered outside a "
+        "sheet's rows."
+    )
+    assert live.state.onepager is before
+
+
+def test_f1_the_edge_a_last_row_counted_on_to_excel_s_last_row_is_restored(live: Live) -> None:
+    _load_timeline(live)
+    book = _edited_export(live, _last_row_counted_on_to(1_048_576))
+    got = _drop(live, "/onepager/restore/upload", "export.xlsx", book)
+    assert json.loads(got.body)["label"] == "Restored from export.xlsx", got.text[:300]
+    doc = live.state.onepager
+    assert doc is not None and max(n for n, _cells in doc.rows) == 1_048_576
+
+
+#: A string no export writes, put where ``xlsx_read``'s old refusals echoed the file's text.
+_SENTINEL = "ZZSENTINEL"
+
+
+@pytest.mark.parametrize(
+    ("edit", "words"),
+    [
+        (
+            lambda xml: xml.replace('<row r="5"', f'<row r="{_SENTINEL}"', 1),
+            # R12-RV2 X1 moved this pin (the same refusal, the row named first) —
+            #     "a row number that cannot be read follows row 4",
+            "the row after row 4 has a row number that cannot be read",
+        ),
+        (
+            lambda xml: xml.replace('<c r="A5"', f'<c r="{_SENTINEL}5"', 1),
+            "a cell reference is past Excel's last column (XFD)",
+        ),
+        (
+            lambda xml: xml.replace('<c r="A5"', f'<c r="{_SENTINEL.lower()}-5"', 1),
+            "a cell reference that cannot be read is on row 5",
+        ),
+        (
+            lambda xml: f'<?xml version="1.0" encoding="{_SENTINEL}"?>' + xml.split("?>", 1)[-1],
+            "malformed xlsx XML part: it declares an encoding this reader cannot use",
+        ),
+    ],
+    ids=["a row number", "a cell past XFD", "a cell reference", "a declared encoding"],
+)
+def test_n3_the_restore_toast_never_carries_the_file_s_text(
+    live: Live, edit: Callable[[str], str], words: str
+) -> None:
+    """R12-RV1 N3 (R-185): before, each toast here was ``Could not read that file: …`` with the
+    file's own string in it (``r='ZZSENTINEL'``, ``'ZZSENTINEL5'``, ``'zzsentinel-5'``, ``unknown
+    encoding: ZZSENTINEL``). The refusal now names what and where in fixed words."""
+    _load_timeline(live)
+    before = live.state.onepager
+    got = _drop(live, "/onepager/restore/upload", "export.xlsx", _edited_export(live, edit))
+    assert got.status == 200, got.text[:300]
+    assert json.loads(got.body)["toast"]["text"] == f"Could not read that file: {words}"
+    assert _SENTINEL.lower() not in got.body.decode().lower()
+    assert live.state.onepager is before
+
+
+@pytest.mark.parametrize(
+    ("edit", "words"),
+    [
+        (
+            lambda xml: xml.replace('<row r="1"', '<row r="0"', 1),
+            "the sheet's first row is numbered 0, and Excel's rows start at 1",
+        ),
+        (
+            lambda xml: xml.replace('<row r="5"', '<row r="0"', 1),
+            "the row after row 4 is numbered 0, and Excel's rows start at 1",
+        ),
+    ],
+    ids=["the first row numbered 0", "a later row numbered 0"],
+)
+def test_x1_the_restore_toast_names_no_row_0_and_calls_a_read_0_a_0(
+    live: Live, edit: Callable[[str], str], words: str
+) -> None:
+    """R12-RV2 X1: before, both toasts were "Could not read that file: a row number that cannot
+    be read follows row …" — row 0 (a sheet has none) for the first, and "cannot be read" of a
+    number the reader read. Default words, the operator's to change."""
+    _load_timeline(live)
+    before = live.state.onepager
+    got = _drop(live, "/onepager/restore/upload", "export.xlsx", _edited_export(live, edit))
+    assert got.status == 200, got.text[:300]
+    assert json.loads(got.body)["toast"]["text"] == f"Could not read that file: {words}"
+    assert live.state.onepager is before

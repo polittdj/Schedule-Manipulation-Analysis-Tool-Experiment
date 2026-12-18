@@ -99,6 +99,7 @@ from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
 from schedule_forensics.reports.schedule_read import MAX_SCHEDULE_BYTES
+from schedule_forensics.reports.session_payload import json_too_deep
 from schedule_forensics.reports.tableset import TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as studio_actions
@@ -825,8 +826,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             raise _Refused(415, "a studio call must be application/json")
         raw = self._body(MAX_FORM_BYTES)
         try:
-            data = json.loads(raw.decode("utf-8") or "{}", object_pairs_hook=_no_repeat)
-        except (UnicodeDecodeError, ValueError) as exc:
+            text = raw.decode("utf-8") or "{}"
+            if json_too_deep(text):  # R-110 D2: never a RecursionError (HTTP 500 on 3.10)
+                raise ValueError("nested too deep")
+            data = json.loads(text, object_pairs_hook=_no_repeat)
+        except (UnicodeDecodeError, ValueError, RecursionError) as exc:
             raise _Refused(400, "the request body is not JSON") from exc
         if not isinstance(data, dict):
             raise _Refused(400, "the request body must be a JSON object")

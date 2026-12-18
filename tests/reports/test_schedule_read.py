@@ -1676,12 +1676,38 @@ _G14_READ_BY_BOTH: dict[str, str | bytes] = {
     "a rate below zero from no date at all, and no longer in force": _booked(
         _resource(1, f"<Rates>{_rate('-0.5', since='TBD')}{_rate('25', since=_S)}</Rates>")
     ),
-    "a declared encoding, which the product does not read": _doc(_task(1, _S, _F)).replace(
-        'encoding="UTF-8"', 'encoding="no-such-code"'
+    # PIN MOVED BY NAME (E-08-F2, lead rulings R-89 / R-177): the two cases below were READ BY
+    # BOTH here; they now stand in :data:`_G14_OVERRULED`, refused by this reader by the exact
+    # sentence while the product still reads them. The old entries, kept:
+    #   "a declared encoding, which the product does not read": _doc(_task(1, _S, _F)).replace(
+    #       'encoding="UTF-8"', 'encoding="no-such-code"'
+    #   ),
+    #   "a byte that is not UTF-8, which the product replaces": _doc(
+    #       _task(1, _S, _F, name="Caf\xe9")
+    #   ).encode("latin-1"),
+}
+
+#: E-08-F2 overrules G14 for exactly these two (lead rulings R-89, R-177): the product reads each
+#: (a declared encoding passed over; a byte that is not UTF-8 replaced) and this reader refuses it
+#: by its sentence — typed here, never read off the module.
+_NOT_UTF8 = (
+    "The file's bytes are not UTF-8 text, so its letters cannot be read as written; an MS "
+    "Project XML file is read as UTF-8 only. Save it as XML again from MS Project, which "
+    "writes UTF-8."
+)
+_OTHER_ENCODING = (
+    "The file declares a text encoding other than UTF-8; an MS Project XML file is read as "
+    "UTF-8 only. Save it as XML again from MS Project, which writes UTF-8."
+)
+_G14_OVERRULED: dict[str, tuple[bytes, str]] = {
+    "a declared encoding, which the product does not read": (
+        _doc(_task(1, _S, _F)).replace('encoding="UTF-8"', 'encoding="no-such-code"').encode(),
+        _OTHER_ENCODING,
     ),
-    "a byte that is not UTF-8, which the product replaces": _doc(
-        _task(1, _S, _F, name="Caf\xe9")
-    ).encode("latin-1"),
+    "a byte that is not UTF-8, which the product replaces": (
+        _doc(_task(1, _S, _F, name="Caf\xe9")).encode("latin-1"),
+        _NOT_UTF8,
+    ),
 }
 
 
@@ -1693,15 +1719,34 @@ def test_a_bad_value_where_the_product_passes_over_it_refuses_nothing(name: str)
     product skips: the product reads each file, and so does this reader, value for value.
 
     Seen red: the refusals written too wide, one per case (every baseline read for the primary;
-    every blank row's Unique ID; the rate of every row, not the one in force; ...); and, against
-    the reader as stage A left it, the declared encoding (refused as "a text encoding that cannot
-    be read") and the stray byte (refused as not well-formed)."""
+    every blank row's Unique ID; the rate of every row, not the one in force; ...). (This
+    paragraph once also named the declared encoding and the stray byte, seen red against the reader
+    as stage A left it; those two cases LEFT this population by R-89 / R-177 — the product still
+    reads them, this reader now refuses them by name — and stand in :data:`_G14_OVERRULED`, whose
+    twin below is where they are witnessed.)"""
     document = _G14_READ_BY_BOTH[name]
     data = document if isinstance(document, bytes) else document.encode("utf-8")
     product = _product_reads_bytes(data)
     mine = sr.read_mspdi(data, "synthetic.xml")
     compared, differs = _disagreements(product, mine)
     assert not differs and compared >= 9 + 13 * len(product.tasks), differs
+
+
+@pytest.mark.parametrize("name", list(_G14_OVERRULED))
+def test_a_bad_value_where_the_product_passes_over_it_is_refused_by_name_where_r_89_overrules_g14(
+    name: str,
+) -> None:
+    """The two cases that left :data:`_G14_READ_BY_BOTH` BY NAME (E-08-F2, lead rulings R-89 and
+    R-177): the product still reads each — the contrast, asserted — and this reader refuses it by
+    the exact sentence, which quotes nothing of the file.
+
+    Seen red: on the reader as it stood (f197e16) both were READ (the old twin above passed)."""
+    data, sentence = _G14_OVERRULED[name]
+    product = _product_reads_bytes(data)
+    assert [task.unique_id for task in product.tasks] == [1]
+    with pytest.raises(ScheduleError) as refusal:
+        sr.read_mspdi(data, "synthetic.xml")
+    assert str(refusal.value) == sentence
 
 
 def test_a_text_the_products_parser_reads_as_a_date_always_begins_as_one() -> None:
@@ -2424,8 +2469,12 @@ def test_the_task_cap_counts_the_rows_whatever_namespace_the_tags_carry(
         (b"<Project><Title>cut off", "not well-formed XML (no element found"),
         (b"<Project/><Project/>", "not well-formed XML (junk after document element"),
         (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + bytes(64), "native MS Project file (.mpp)"),
-        (b'<?xml version="1.0" encoding="no-such-code"?><Project/>', "no usable project start"),
-        (b'<?xml version="1.0" encoding="utf-7"?><Project/>', "no usable project start"),
+        # PINS MOVED BY NAME (E-08-F2, lead rulings R-89 / R-177): refused earlier, by the true
+        # reason — the declaration. The old lines, kept:
+        #   (b'<?xml version="1.0" encoding="no-such-code"?><Project/>', "no usable project start"),
+        #   (b'<?xml version="1.0" encoding="utf-7"?><Project/>', "no usable project start"),
+        (b'<?xml version="1.0" encoding="no-such-code"?><Project/>', _OTHER_ENCODING),
+        (b'<?xml version="1.0" encoding="utf-7"?><Project/>', _OTHER_ENCODING),
         (b"\xff\xfe<\x00P\x00/\x00>\x00", "UTF-16 or UTF-32 byte-order mark"),
         (b"<Project>&undefined;</Project>", "not well-formed XML (undefined entity"),
         (b"<Tasks/>", "outermost element is not <Project>"),
@@ -2434,8 +2483,10 @@ def test_the_task_cap_counts_the_rows_whatever_namespace_the_tags_carry(
 def test_bytes_that_are_not_a_schedule_are_refused_by_name(data: bytes, sentence: str) -> None:
     """Each refused by the product as well. Two pins MOVED BY NAME (G14): a declared encoding
     expat has no decoder for was refused as "a text encoding that cannot be read"; the product
-    reads every file as UTF-8 whatever it declares, and so does this reader now — those two are
-    refused for what they lack, a project start, as the product refuses them.
+    reads every file as UTF-8 whatever it declares, and so did this reader — those two were
+    refused for what they lack, a project start, as the product refuses them. MOVED AGAIN BY NAME
+    (E-08-F2, lead rulings R-89 / R-177): this reader refuses a declaration of any encoding but
+    UTF-8 first, by its own sentence; the product still refuses both (for the project start).
 
     Seen red: the root check dropped (``<Tasks/>`` is then "no usable project start"); the
     empty-file, native-file and byte-order-mark sentences dropped (each is then expat's "not
@@ -2447,18 +2498,26 @@ def test_bytes_that_are_not_a_schedule_are_refused_by_name(data: bytes, sentence
     assert sentence in str(refusal.value), str(refusal.value)
 
 
-def test_a_declared_encoding_is_not_read_and_a_byte_that_is_not_utf_8_is_replaced() -> None:
+def test_a_declared_encoding_is_not_read_and_a_byte_that_is_not_utf_8_is_refused_by_name() -> None:
     """A PIN MOVED BY NAME (G14). Stage A's reader honoured a declared single-byte encoding and
     read ``Café façade`` from cp1252 bytes (``a_single_byte_encoding_expat_can_decode_is_read``).
     The product decodes every file as UTF-8 and replaces a byte that is not UTF-8
-    (``importers/mspdi.py:138``) — what POLARIS² shows, this reader shows: ``Caf\\ufffd
-    fa\\ufffdade``, the replacement character where each cp1252 byte stood.
+    (``importers/mspdi.py:138``) — what POLARIS² shows: ``Caf\\ufffd fa\\ufffdade``, the
+    replacement character where each cp1252 byte stood. MOVED AGAIN BY NAME (E-08-F2, lead rulings
+    R-89 / R-177; was ``..._is_replaced``): this reader no longer shows that garbling — it refuses
+    the file by name; the product's reading stays here as the stated contrast. The old line, kept:
+    ``assert product.tasks[0].name == sr.read_mspdi(data).tasks[0].name == "Caf� fa�ade"``.
 
-    Seen red: against the reader as stage A left it (``Café façade``)."""
+    Seen red: against the reader as stage A left it (``Café façade``); against f197e16's reader
+    (``Caf� fa�ade``, read)."""
     document = _doc(_task(1, name="Café façade")).replace("UTF-8", "windows-1252")
     data = document.encode("cp1252")
     product = _product_reads_bytes(data)
-    assert product.tasks[0].name == sr.read_mspdi(data).tasks[0].name == "Caf� fa�ade"
+    assert product.tasks[0].name == "Caf� fa�ade"
+    with pytest.raises(ScheduleError) as refusal:
+        sr.read_mspdi(data)
+    assert str(refusal.value) == _NOT_UTF8
+    assert "Caf" not in str(refusal.value)
 
 
 # --- what a page asks: the catalogue, display, select, guess_mapping ------------------------

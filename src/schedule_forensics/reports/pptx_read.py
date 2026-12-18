@@ -34,6 +34,7 @@ from typing import Any, NoReturn
 from xml.parsers import expat
 
 from schedule_forensics.reports.pptx import CUSTOM_XML_NS, ITEM_DESCR, SETTINGS_DESCR
+from schedule_forensics.reports.session_payload import json_too_deep
 
 #: Cap on the TOTAL decompressed bytes read from one deck (the parts this reader opens, summed —
 #: media and the parts it never opens cost nothing). A LODESTAR deck's parts are tens of
@@ -139,10 +140,15 @@ class _Budget:
 
 
 def _record(text: str, prefix: str) -> dict[str, Any] | None:
-    """The JSON object after ``prefix`` in one alt text, or ``None`` when it is not one."""
+    """The JSON object after ``prefix`` in one alt text, or ``None`` when it is not one — nested
+    past ``MAX_JSON_DEPTH`` included, judged before the parser (R-110 D2: never a RecursionError
+    out of :func:`read_pptx`, an HTTP 500 on Python 3.10; D1: one answer on every Python)."""
+    body = text[len(prefix) :]
+    if json_too_deep(body):
+        return None
     try:
-        got = json.loads(text[len(prefix) :])
-    except ValueError:
+        got = json.loads(body)
+    except (ValueError, RecursionError):
         return None
     return got if isinstance(got, dict) else None
 

@@ -24,9 +24,12 @@ this module, which only LODESTAR's server imports (G31).
   MS Project XML, read by :func:`~schedule_forensics.reports.schedule_read.read_mspdi`, which reads
   it or refuses it by its own sentence (a mark, a document type, a root that is not ``Project``).
 * ``<\\0`` or ``\\0<`` with NO mark — UTF-16 written without its mark — is refused HERE, by name
-  (G46 a): the reader would read it, and garble every letter outside ASCII without a word ("Café"
-  comes back as other characters; the product's importer does the same — a product defect,
-  reported, not fixed in this unit).
+  (G46 a), before the reader is asked. Since R-177 (E-08-F2) the reader alone would refuse it too,
+  by its own sentence, wherever a letter outside ASCII makes the bytes not UTF-8 (the reader decodes
+  strictly and no longer garbles a letter without a word; the product's importer still does — a
+  product defect, reported, not fixed in this unit); an all-ASCII file of this kind the reader
+  alone would still read, its names right, when it declares UTF-8 or no encoding — one that
+  declares UTF-16, as a UTF-16 writer does, the reader alone refuses by its own sentence.
 * anything else, the empty file included — one sentence naming ``.xlsx``, ``.mpp`` and ``.xml``.
 
 **Reading** (:func:`read`) a schedule kind: a ``.mpp`` through

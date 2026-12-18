@@ -23,7 +23,7 @@ from typing import Any
 import pytest
 
 from schedule_forensics.lodestar import intake, mpp_bridge
-from schedule_forensics.reports.schedule_read import read_mspdi
+from schedule_forensics.reports.schedule_read import ScheduleError, read_mspdi
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import onepager_actions as actions
@@ -323,10 +323,20 @@ def test_utf_16_with_no_mark_is_refused_by_name_never_read(
     order: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     data = wide(accented_mspdi(), order)
-    # why the sniff must refuse it: the reader READS it and garbles the accented name, silently
-    garbled = read_mspdi(data)
-    assert len(garbled.tasks) == 28
-    assert not any(t.name.endswith("Café") for t in garbled.tasks)
+    # why the sniff must refuse it: the reader alone cannot say what it is. PIN MOVED BY NAME
+    # (E-08-F2, lead rulings R-89 / R-177): the reader no longer READS it and garbles the
+    # accented name — it refuses the bytes as not UTF-8, which is true but does not name UTF-16;
+    # the sniff below still refuses it FIRST, by its own sentence. The old lines, kept:
+    #   garbled = read_mspdi(data)
+    #   assert len(garbled.tasks) == 28
+    #   assert not any(t.name.endswith("Café") for t in garbled.tasks)
+    with pytest.raises(ScheduleError) as alone:
+        read_mspdi(data)
+    assert str(alone.value) == (
+        "The file's bytes are not UTF-8 text, so its letters cannot be read as written; an MS "
+        "Project XML file is read as UTF-8 only. Save it as XML again from MS Project, which "
+        "writes UTF-8."
+    )
     read: list[int] = []
     monkeypatch.setattr(intake, "read_mspdi", lambda *a: read.append(1))
     name = "Projets/Café — révisé.xml"
