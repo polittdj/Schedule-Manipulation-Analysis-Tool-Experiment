@@ -1,0 +1,28 @@
+"""Lead's scope check: on OTHER POLARIS pages that print to several sheets, does every sheet carry the marking?"""
+import socket, subprocess, tempfile, threading, time
+from pathlib import Path
+from reports import page_space_population as pop
+from schedule_forensics.web.app import create_app
+from web.browser_chrome import chrome_kwargs
+import uvicorn
+from playwright.sync_api import sync_playwright
+case = next(c for c in pop.timeline_cases() if c.ident == "timeline-005-dense+long-tasks")
+st = pop.session(case); st.onepager_today = case.today
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+srv = uvicorn.Server(uvicorn.Config(create_app(st), host="127.0.0.1", port=port, log_level="error"))
+threading.Thread(target=srv.run, daemon=True).start()
+while not srv.started: time.sleep(0.1)
+base = f"http://127.0.0.1:{port}"
+mark = "CONTROLLEDUNCLASSIFIEDINFORMAT"
+with sync_playwright() as pw:
+    b = pw.chromium.launch(**chrome_kwargs()); page = b.new_page(viewport={"width": 1500, "height": 950})
+    for path in ("/help", "/onepager-compare", "/"):
+        page.goto(base + path); page.wait_for_load_state("networkidle")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "x.pdf"; p.write_bytes(page.pdf(format="Letter"))
+            out = subprocess.run(["pdftotext", str(p), "-"], capture_output=True, text=True).stdout
+        sheets = [s for s in out.split("\f") if s.strip()]
+        print(path, "sheets", len(sheets), "marking per sheet", [s.replace(" ", "").upper().count(mark) for s in sheets])
+    b.close()
+srv.should_exit = True

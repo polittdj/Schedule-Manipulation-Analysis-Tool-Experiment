@@ -24,7 +24,10 @@ from __future__ import annotations
 import ast
 import copy
 import dataclasses
+import gzip
+import xml.etree.ElementTree as ET
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +36,10 @@ import pytest
 from reports import page_space_oracle as oracle
 from reports import page_space_population as pop
 from reports.page_space_oracle import Expect, Fault, advisories, by_kind, faults, segmentation
+from reports.test_onepager_schedule_tables import LEFT_OUT, OWNER, UNSELECTED
+from schedule_forensics.reports import schedule_read as sr
+from schedule_forensics.reports.onepager import layout_json
+from schedule_forensics.reports.onepager_compare import compare_layout_json
 
 SLIDES = ("timeline", "compare")
 _N = {"timeline": pop.N_TIMELINE, "compare": pop.N_COMPARE}
@@ -921,3 +928,174 @@ def test_measured_boxes_replace_the_models_widths_one_text_at_a_time() -> None:
     line = oracle.Box("furniture", 0, "Source: a.xlsx", 14.0, 507.0, 300.0, 514.0, "deck", 5.5, "")
     assert kinds(lay, furniture=[line]) == {"text_on_text", "label_on_glyph"}
     assert faults(copy.deepcopy(clean())) == []  # and none of the above left a mark on the slide
+
+
+# ── LODESTAR 2.5 (D2b): SCHEDULES through the old seam — the finished part, the slack run ─────
+#
+# ``page_space_population.schedule_cases()`` is DATA (the bytes of hand-built MSPDI files, and
+# the committed SSI pair): each case goes through the product's own reader and the OLD seam
+# (``build_layout`` / ``build_compare_layout``), and the oracle judges it with its six progress
+# kinds (``PROGRESS_FAULT_KINDS``). Every done part a case expects is worked BY HAND in the
+# population (A176's L-15 / L-15a), never read from the code under test.
+
+
+def _schedule(ident: str) -> tuple[Any, Expect, pop.ScheduleCase]:
+    (case,) = [c for c in pop.schedule_cases() if c.ident == ident]
+    layout, expect = pop.build_schedule(case)
+    return layout, expect, case
+
+
+def _xml_tasks(data: bytes) -> dict[str, ET.Element]:
+    """A hand-built file's tasks by Unique ID, read with the standard library (not the product)."""
+    root = ET.fromstring(data)
+    ns = root.tag.split("}")[0] + "}"
+    return {str(t.findtext(f"{ns}UID")): t for t in root.iter(f"{ns}Task")}
+
+
+def _strings(obj: Any) -> Iterator[str]:
+    """Every string a layout's JSON holds, anywhere in it (``deck_oracle._strings``'s shape): a
+    sentinel holding ``"`` and ``'`` is never found in ``json.dumps`` or ``repr`` text, where both
+    are escaped — only in the strings themselves."""
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for value in obj.values():
+            yield from _strings(value)
+    elif isinstance(obj, (list, tuple)):
+        for value in obj:
+            yield from _strings(value)
+
+
+@pytest.mark.parametrize("ident", [c.ident for c in pop.schedule_cases()])
+def test_every_schedule_case_is_clean(ident: str) -> None:
+    """Every schedule case — Timeline and Compare, windowed or not, shaded, slack runs, extras,
+    the committed SSI pair — keeps the page and passes every progress kind; the oracle's verdict
+    on the layout's JSON is the same."""
+    assert len(pop.schedule_cases()) >= 28
+    layout, expect, _case = _schedule(ident)
+    assert faults(layout, expect=expect) == []
+    assert faults(dataclasses.asdict(layout)) == faults(layout)
+
+
+@pytest.mark.parametrize("ident", [c.ident for c in pop.schedule_cases()])
+def test_every_schedule_case_carries_its_hand_worked_done_parts(ident: str) -> None:
+    """Each case's ``parts`` (worked by hand in the population, L-15) is EXACTLY the drawn items'
+    ``done_part`` by Unique ID — every drawn item named, its ``None`` too; only the two SSI cases
+    leave them unchecked (D2a owns those witnesses). A shaded item states its file's percent,
+    clamped to 100 — read here from the file with the standard library."""
+    assert len(pop.schedule_cases()) >= 28
+    layout, _expect, case = _schedule(ident)
+    if not case.parts:
+        assert case.current == pop.SSI, f"{ident}: only the SSI cases go unchecked"
+        return
+    assert {p.uid: p.done_part for p in layout.items} == dict(case.parts)
+    tasks = _xml_tasks(case.current)
+    for p in layout.items:
+        if p.progress_x is not None:
+            percent = float(tasks[p.uid].findtext(f"{{{_MSP}}}PercentComplete") or "nan")
+            assert p.progress == min(100.0, percent), (ident, p.uid)
+
+
+_MSP = "http://schemas.microsoft.com/project"
+
+
+def test_the_ssi_cases_name_every_drawn_summary_the_file_marks() -> None:
+    """The two SSI cases' ``summaries`` are exactly the drawn Unique IDs the FILE marks Summary —
+    read from the committed file's own ``<Summary>1</Summary>`` with the standard library — so
+    ``summary_shaded`` sees every real summary on the slide (17 in progress, 3 at 0 %)."""
+    ssi = [c for c in pop.schedule_cases() if c.current == pop.SSI]
+    assert len(ssi) == 2
+    rel = "golden/ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz"
+    fixtures = Path(__file__).resolve().parents[1] / "fixtures"
+    marked = {
+        uid
+        for uid, t in _xml_tasks(gzip.decompress((fixtures / rel).read_bytes())).items()
+        if (t.findtext(f"{{{_MSP}}}Summary") or "0") == "1"
+    }
+    for case in ssi:
+        layout, _expect, _case = _schedule(case.ident)
+        drawn = {p.uid for p in layout.items} & marked
+        assert drawn == set(case.summaries) and len(drawn) == 20, case.ident
+
+
+def test_no_schedule_case_carries_an_unselected_value_or_a_left_out_name() -> None:
+    """LAW 1: an UNSELECTED field's value (every hand-built task's Owner), the name of a task the
+    analyst left out (unflagged — the slack target of one case) and the sentinel ``S1<b>&"'``
+    (one task's unselected Owner, ESCAPED in the file and read back whole) are in NO string of
+    any case's ``layout_json`` / ``compare_layout_json``."""
+    assert len(pop.schedule_cases()) >= 28
+    carriers = [c for c in pop.schedule_cases() if pop.ESCAPED_SENTINEL.encode() in c.current]
+    assert len(carriers) == 1  # the sentinel is really in one file ...
+    read = sr.read_mspdi(carriers[0].current, "plan.xml")
+    held = [t for t in read.tasks if sr.display(read, t, OWNER) == pop.SENTINEL]
+    assert len(held) == 1  # ... and the reader reads it back whole, in the unselected Owner
+    assert any(LEFT_OUT.encode() in c.current for c in pop.schedule_cases())
+    for case in pop.schedule_cases():
+        layout, _expect, _case = _schedule(case.ident)
+        data = layout_json(layout) if case.kind == "timeline" else compare_layout_json(layout)
+        words = (UNSELECTED, LEFT_OUT, pop.SENTINEL)
+        found = [(word, s) for s in _strings(data) for word in words if word in s]
+        assert not found, (case.ident, found)
+
+
+# ── A177's R-6: a bar with NO date runs — its old label, then EXACTLY its extras run ───────────
+#
+# S8's two 2-day bars are floored to 3 pt, so neither has room for its dates at its ends: each
+# keeps the old label ``Name (start - finish)``, and LODESTAR 2.5's selected fields follow that
+# WHOLE label. The expected run is the oracle's own (``Expect.extras``, from the case's hand-written
+# ``values``); every label below is written out by hand.
+
+DASH = chr(0x2013)
+S8_LABEL = f"Activity 1 (3/2/26 {DASH} 3/4/26) · Stage (Text3) S1 · Phase (Text2) P1"
+S8_TWINS: dict[str, str] = {
+    "extras-before-the-dates": (
+        f"Activity 1 · Stage (Text3) S1 · Phase (Text2) P1 (3/2/26 {DASH} 3/4/26)"
+    ),
+    "the-dates-twice": (
+        f"Activity 1 (3/2/26 {DASH} 3/4/26) (3/2/26 {DASH} 3/4/26)"
+        " · Stage (Text3) S1 · Phase (Text2) P1"
+    ),
+    "another-items-extras-run": (
+        f"Activity 1 (3/2/26 {DASH} 3/4/26) · Stage (Text3) S3-x · Phase (Text2) P3-x"
+    ),
+    "an-unselected-value-after-the-dates": f"{S8_LABEL} · Owner (Text4) {UNSELECTED}",
+    # the old label ALONE: the selected fields' run DROPPED (D2b-r2v's M6)
+    "the-old-label-without-its-extras-run": f"Activity 1 (3/2/26 {DASH} 3/4/26)",
+}
+
+
+@pytest.mark.parametrize(
+    "ident", ["s8-extras-no-date-runs-timeline", "s8-extras-no-date-runs-compare"]
+)
+def test_a_bar_with_no_date_runs_is_its_old_label_then_exactly_its_extras_run(ident: str) -> None:
+    """The case as drawn is clean, its first bar's label exactly the hand-written one; with no
+    expectation of extras (the oracle before R-6 read every label so) both short bars are named."""
+    layout, expect, _case = _schedule(ident)
+    data = layout_json(layout) if ident.endswith("timeline") else compare_layout_json(layout)
+    assert data["items"][0]["label"] == S8_LABEL and not data["items"][0].get("lines")
+    assert [bool(it.get("start_label")) for it in data["items"]] == [False, True, False]
+    assert faults(data, expect=expect) == []
+    bare = dataclasses.replace(expect, extras=())
+    assert {(f.kind, f.where) for f in faults(data, expect=bare)} == {
+        ("dates_not_once", "item:0"),
+        ("dates_not_once", "item:2"),
+    }
+
+
+@pytest.mark.parametrize("twin", sorted(S8_TWINS))
+@pytest.mark.parametrize(
+    "ident", ["s8-extras-no-date-runs-timeline", "s8-extras-no-date-runs-compare"]
+)
+def test_mutation_a_no_run_label_not_old_label_then_its_extras_is_dates_not_once(
+    ident: str, twin: str
+) -> None:
+    """R-6's four twins: the extras BEFORE the dates, the dates TWICE, ANOTHER item's extras run,
+    an UNSELECTED field's value after the dates — and a fifth, the old label with its extras run
+    DROPPED — each ``dates_not_once`` on that item, by name."""
+    layout, expect, _case = _schedule(ident)
+    data = layout_json(layout) if ident.endswith("timeline") else compare_layout_json(layout)
+    data["items"][0]["label"] = S8_TWINS[twin]
+    found = [f for f in faults(data, expect=expect) if f.kind == "dates_not_once"]
+    print(ident, twin, [str(f) for f in found])
+    assert [f.where for f in found] == ["item:0"], found
+    assert repr(S8_TWINS[twin]) in found[0].detail

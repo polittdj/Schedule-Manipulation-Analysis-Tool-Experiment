@@ -1,0 +1,11 @@
+# D2b-fix-r2v-r1 notes (fixer of D2b-r2v-r1's numbered defects)
+- wt/D2b HEAD e3c2e81 (rev-parse printed). Scratch $S=$B/scratch/D2b-fix-r2v-r1: base = archive e3c2e81 + wt/D2b's 7 files; m6 = base minus `del left[named]` in page_space_oracle._expect_faults (diff: one line, 1698).
+- Import proven: base/src/schedule_forensics/__init__.py, base/tests/reports/page_space_oracle.py; same for m6.
+- Defect 1 RE-RUN (probes/surv.py): base `["item_missing [expect] 'Test' of 'Logistics': not drawn, not named"]`; m6 `[]`. REAL.
+- m6 survived the R-7 tests before the fix: `-k "namesake or left_off or item_missing"` on m6 `11 passed, 12 deselected`.
+- FIX (test only, tests/reports/test_deck_oracle_rules.py): NEW `test_one_left_off_entry_names_one_row_never_both_namesakes` — two (Logistics, Test) rows, none drawn, ONE left_off entry -> exactly one `item_missing [expect] 'Test' of 'Logistics': not drawn, not named` (by hand 2 asked - 0 drawn - 1 named = 1); two entries -> [] (2 - 0 - 2 = 0).
+- RED m6: `FAILED …::test_one_left_off_entry_names_one_row_never_both_namesakes` `1 failed, 11 passed, 12 deselected`. GREEN base `12 passed, 12 deselected`.
+- (Edit tool wrote \u escapes as literal chars -> RUF001/002; rewrote with \u escapes and ASCII '-'; re-ran red/green after: same lines.)
+- Worktree: rules `24 passed in 143.80s`; record_2_2 `22 passed in 2.62s`; ruff `All checks passed!`; format `1852 files already formatted`; mypy `no issues found in 195`; bandit exit 0; py3.10 parses. No other file touched (diff --stat unchanged: 5 files 1238+/101-).
+- Not numbered in r2v-r1 (NOT acted on): m13 (caught at carry-in by test_every_compare_pair…), m4 (d.14 still names it), m12 (equivalent on every caller).
+- DONE.

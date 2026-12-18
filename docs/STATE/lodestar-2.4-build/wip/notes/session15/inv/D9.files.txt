@@ -1,0 +1,4 @@
+wip/notes/session9/S9-lead.md | lines read 1-119 | items 21
+wip/notes/session9/NEXT-LEAD-PROMPT.md | lines read 1-34 | items 13
+wip/notes/session9/planR/PLAN-R.md | lines read 1-249 | items 60
+wip/notes/session9/planP/P-PLAN.md | lines read 1-449 | items 65

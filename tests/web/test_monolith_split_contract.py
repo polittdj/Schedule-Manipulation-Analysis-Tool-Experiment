@@ -129,11 +129,16 @@ LAYER_ORDER = (
     "onepager.py",
     "onepager_compare.py",
     "onepager_actions.py",
-    # ADR-0543 (LODESTAR 2.0): the studio's own leaves — the inline icon sprite and the undo log,
-    # which import no web module — then the one door every change goes through (it calls the
-    # shared actions), the frame (it draws the sprite's icons), the studio (it renders inside the
-    # frame) and the launch page (it borrows the studio's list→slide animation). All of them sit
-    # below `state`, with the rest of what LODESTAR.pyz carries.
+    # LODESTAR 2.5: a schedule's document — the derivation imports no web module (the One-Pager's
+    # reports only), and sits below the undo log, the one door and the studio, which hold one.
+    "lodestar_schedule.py",
+    # ADR-0543 (LODESTAR 2.0): the studio's own leaves — the inline icon sprite (which imports no
+    # web module) and the undo log (which imports ONE: ``lodestar_schedule``, listed just above it;
+    # STAGEF-030 — this said "which import no web module" of both) — then the one door every
+    # change goes through (it calls the shared actions), the frame (it draws the sprite's icons),
+    # the studio (it renders inside the frame) and the launch page (it borrows the studio's
+    # list→slide animation). All of them sit below `state`, with the rest of what LODESTAR.pyz
+    # carries.
     "lodestar_icons.py",
     "lodestar_history.py",
     "lodestar_actions.py",

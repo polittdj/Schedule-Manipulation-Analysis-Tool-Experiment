@@ -1,0 +1,273 @@
+{
+ "area": "E-13",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "LAW1-109",
+   "verdict": "HOLDS",
+   "oracle": "hostile fixture through the six export actions; pptx by zipfile+regex, pdf by poppler (pdftotext); the row's presence judged from the INPUT (a row dated outside the window)",
+   "evidence": "probe2.py section C (probe2.txt): Timeline AND Compare, K 3, links last-slide-row -> outside-window row (named with the five marks), first-slide-row -> it, it -> row 60: 'no notes part', 'pdf pages 3 == K (no annex)', 'no drawn pptx text / pdf page / shape NAME names the late row'. Named test green (30 passed). Mutant M6 (cross_slide_notes keeps every link note) RED: test_a_link_to_a_row_on_no_slide_reaches_no_notes_and_no_annex. The row stays in the record (customXml / PDF attachment / 'List (restore)') — 2.4.0's design, see NOTE N2."
+  },
+  {
+   "id": "LAW1-111",
+   "verdict": "HOLDS",
+   "oracle": "the five marks / the sentinel pushed through the real actions; every zip member and every PDF stream inflated; 9 encodings of the sentinel searched; the TWIN (hidden field selected) must be FOUND",
+   "evidence": "probe2.py D: marks verbatim as text at K 1 and K 3 in pptx (every part parses, no raw <b>), on each pdf page (pdftotext), escaped in the workbook, whole in the source line. E: 64 schedule + d2b decks, sentinel S1<b>&\"' / SENTINEL-UNSELECTED-FIELD-VALUE / SENTINEL-LEFT-OUT-TASK-NAME in no export; TWIN found in pptx+pdf+xlsx at K 1, 3, 7. probe8: deck_json holds the marks as a parsed value, no sentinel. K sentence: lensA regex over 761 workbooks — exactly 'This (list|schedule|comparison) needs K slides so that…' once iff K >= 2 (counts only; slides_note() read: k + DECK_FLOOR + fixed words). The studio's own state JSON beyond deck_json was not read here (E-03)."
+  },
+  {
+   "id": "LAW1-117",
+   "verdict": "HOLDS",
+   "oracle": "own readers over EVERY deck of deck_cases() (761): zipfile+regex for the package, pdfinfo/pdftotext/pdfdetach + zlib on every stream for the PDF; expectations from K, the session's links and which page holds each key",
+   "evidence": "lensA.py -> lens_all.txt: 'DECKS 761 PROBLEMS 0 K>=2 164 … pages 1068': marking x2 + ONE identical source line on every slide and every pdf page (annex pages included), 'slide k of K' on each at K >= 2 and never at K 1, settings record on slides [1,0,…], 1 attachment, notes pages == the cross-link slides, 2 'is on slide' per cross link in notes and in the annex. probe6: 223 decks / 24,332 item records: no record on two slides, record lanes bare (48 decks with a continued swimlane). probe6b: 167 decks, ONE record per pptx and per pdf, attachment bytes == the pptx record. probe5: the REAL server over HTTP (own clock): marking x2 + source on 3 slides / 3 pages, and after POST /marking the Unclassified sentence x2 everywhere, the CUI sentence in no part. probe7: a 330-character source line whole on slide AND annex pages (bbox). Lens SEEN RED on a mutant copy (lens_mut.txt: 'slide 2 source lines 0', 'pdf page 2 marking 0'). Sub-item 'R-21 held' (a stripped deck's restore words) NOT checked here: E-14's."
+  },
+  {
+   "id": "LAW1-121",
+   "verdict": "HOLDS",
+   "oracle": "poppler text of each annex page of a deck with 40 cross-slide links (80 notes: floor((506-34)/9.1) = 51 per page -> 2 pages of 51 and 29)",
+   "evidence": "probe2.py B, Timeline AND Compare: 'pdf pages 5 (K 3 + annex 2)', annex page 1 and 2 each: head '(n of 2)', 'marking x2', 'source line'; lines per page [51, 29] numbered 1..80. probe7 (bbox): on both annex pages the source line lies 26 pt below the last row and above the bottom strip (y 524..529 of 540, strip 532.9). Mutant M1 (source line on annex page 1 only) RED: test_a_links_annex_of_two_pages_names_every_note_once_and_marks_every_page."
+  },
+  {
+   "id": "LAW1-129",
+   "verdict": "HOLDS",
+   "oracle": "count of descr=\"LODESTAR slide: \" per slide part, read by regex from every Compare deck's pptx",
+   "evidence": "lensA.py: settings record on slides == [1, 0, …, 0] for every deck (365 Compare decks among the 761), PROBLEMS 0. Mutant M7 (the Compare deck writes settings on every slide) RED: test_every_item_is_described_once_over_the_deck."
+  },
+  {
+   "id": "LAW1-240",
+   "verdict": "HOLDS",
+   "oracle": "exports only: the unflagged target's NAME taken from the INPUT XML, searched in every member / stream; the source line read from the real routes",
+   "evidence": "probe8.py: c2-target-unflagged — target UID 4, its name in the input 'SENTINEL-LEFT-OUT-TASK-NAME': found in pptx False, pdf (all streams inflated) False, xlsx False; 'Unique ID 4' said in pptx and pdf. probe2 E: that sentinel is in 31 d2b inputs and in no export. probe5: real routes' source line. The PRINTED sheet half of this line is E-04's (R-79 holds a PRODUCT finding there): not checked here."
+  },
+  {
+   "id": "NUM-290",
+   "verdict": "HOLDS",
+   "oracle": "V5's Notes list typed and compared with what BOTH archives write; V3 by probe2 C; V8 by the test's own typed input (prior written 100 % complete)",
+   "evidence": "drive2.py: rows80-win Notes = [K sentence, window sentence] at head, the window sentence alone in 2.4.0 (HEAD never wrote a page's cut note to the workbook: r2_240.json). deck_exports 30 passed (V8, V5, V3, V10 by name). The '8 re-pins' of test_onepager_painters_render.py: the file is green on the untouched head (t_area_rest.txt: record_2_2 + txlog_law1 + links_page + painters_render + deck_render '198 passed') — ran-green only, no oracle of mine."
+  },
+  {
+   "id": "NUM-307",
+   "verdict": "HOLDS",
+   "oracle": "zipfile+regex: docProps/app.xml <Slides>, p:sldId ids, rIds -> slides/slideN.xml; PDF /Count against pdfinfo's page count; K from the deck's page list",
+   "evidence": "lensA.py over 761 decks: '<Slides>K</Slides>', sldIds 256..256+K-1 in order, each rId -> its slide, /Count == pdfinfo Pages == K + annex (annex > 0 iff a cross-slide link), PROBLEMS 0. Mutants M5 (<Slides>1) and M10 (sldIds 256, 258, 259) RED: test_a_k_slide_deck_is_k_slide_parts_in_order. 'F3 digests': replaced by the released-archive run (NUM-321)."
+  },
+  {
+   "id": "NUM-321",
+   "verdict": "HOLDS",
+   "oracle": "the RELEASED LODESTAR 2.4.0 archive (git show bb33bd23:lodestar/LODESTAR.pyz, sha256 5dd622eb…) and the head archive (ae3c69fb…), both as libraries under python3.10 -I, each through its OWN intake + six export actions on the same 648 neutral list inputs; LTF counts from the XML by my own ElementTree reader",
+   "evidence": "cmp.py: 'HEAD K census over 648 list cases: [(1, 531), (2, 97), (3, 20)]'; 'pptx K=1 cases 531 unequal 5', 'pdf K=1 cases 531 unequal 5' — exactly the five AT_THE_FLOOR idents; 'xlsx K=1 cases 531 unequal 0'. So 526 byte-equal x3, five differ in pptx/pdf only. X-05: 96 / 594 / 599 were samples of other populations; on the head the K = 1 list cases with a 2.4.0 oracle are 531 (597 of all 761 decks are K 1). LTF (probe3/4.py): Plng Pkg 47 flagged - 1 with no swimlane value (UID 844, said by name) = 46 items, label 6.0237 pt, K 1; Honeycutt 78 - 3 (UIDs 150, 667, 843) = 75, label 5.0, K 1. Not over HTTP (in-process, the calls the route makes: server.py :935-962)."
+  },
+  {
+   "id": "NUM-328",
+   "verdict": "HOLDS",
+   "oracle": "as LAW1-117 (own readers over the 761 decks at the head)",
+   "evidence": "lens_all.txt: 'DECKS 761 PROBLEMS 0 K>=2 164'; K census {1:597, 2:121, 3:29, 4:5, 5:2, 6:1, 7:1, 8:3, 29:1, 30:1}; schedule-120-tasks-3-lanes-6-extras pages [40, 39, 1, 40] (item records per slide read from the pptx: probe8); schedule-compare-300-tasks K 7, last page 1 item. On the head 16 decks (not 18) carry a cross-slide link (33 links): the population differs from the note's."
+  },
+  {
+   "id": "NUM-330",
+   "verdict": "HOLDS",
+   "oracle": "item records per slide counted in the pptx by regex; K = 1 bytes against the RELEASED 2.4.0",
+   "evidence": "probe2.py A: '80 rows timeline: item records per slide [41, 39] … deck K 2' (and compare), '40 rows …: [40] … K 1'. B: notes pages [1, 3] of K 3, related both ways, slide 2 without. drive2.py: rows40 with and without the window, Timeline and Compare: bytes equal 2.4.0's in pptx, pdf, xlsx; Notes == the window sentence alone. Mutant M8 (K sentence from K 3) RED: test_a_two_slide_deck_s_workbook_says_how_many_slides. Whether 41/39 is the RIGHT split is the paginator's (E-19)."
+  },
+  {
+   "id": "NUM-342",
+   "verdict": "HOLDS",
+   "oracle": "four of the seven fixer mutants re-made in my copy and run against the head's file (30 tests today)",
+   "evidence": "M16 (=my M1) -> links_annex_of_two_pages; M6 (=N1, PDF pages 2..K reversed) -> test_the_pdf_pages_are_the_deck_s_pages_in_order[timeline]; M15 (=N2, a notes Override per slide) -> test_every_content_type_override_names_a_part_of_the_package; C1/Y4-like (=M7) -> described_once: each '1 failed, 29 passed' (mut_core.txt, mut_n.txt). M4, C2/Y3, C3 not re-made; 'the pre-fix file passed all 7' is history, not re-run."
+  },
+  {
+   "id": "NUM-344",
+   "verdict": "HOLDS",
+   "oracle": "as LAW1-121, plus zipfile for sldIds / notes relationships and pdfdetach -list for the attachment",
+   "evidence": "probe2.py B, Timeline AND Compare: K 3, sldIds ['256','257','258'], notes pages [1, 3] related both ways, pdf pages 5, annex [51, 29] numbered 1..80, 40 'is on slide 3.' + 40 'is on slide 1.', '1 embedded files'."
+  },
+  {
+   "id": "NUM-381",
+   "verdict": "HOLDS",
+   "oracle": "per-slide counts of the two alt-text prefixes in the pptx, against the deck's page list",
+   "evidence": "The seam is now pptx.py :1575 / :1840 (one slide) and :2254 / :2284 (deck): 'settings=settings if k == 0 else None, carrying=settings is not None'. lensA: settings [1,0,…]; item records == page items on every Timeline deck; probe6: every record once. Mutant M12 (carrying only on slide 1) RED x3: described_once, continued_swimlane_is_written_bare, restores_from_its_alt_text."
+  },
+  {
+   "id": "NUM-382",
+   "verdict": "HOLDS",
+   "oracle": "item records per slide counted in the exported pptx",
+   "evidence": "probe8.py: 'schedule-120-tasks-3-lanes-6-extras item records per slide: [40, 39, 1, 40]'; slide 3's one item is of 'Lane Propulsion 2' (continued from slide 2). That a one-item page is LEGAL is the paginator's rule (E-19), not judged here."
+  },
+  {
+   "id": "NUM-395",
+   "verdict": "HOLDS",
+   "oracle": "the REAL LodestarServer over HTTP with the computer's clock (2026-12-10) and a data date 2026-03-10 set by the form route",
+   "evidence": "probe5.py: every slide and page 'generated 2026-12-10 by LODESTAR', data date text '2026-03-10' on the slide; state source == slide source. 'H5 vs build MOVED 0' compares two old heads: not re-runnable as stated; the head's equivalent is NUM-321's equality with 2.4.0."
+  },
+  {
+   "id": "NUM-442",
+   "verdict": "FAILS",
+   "oracle": "a mutant in a copy: pages 2..K of a Timeline deck's PDF draw no done MARK; every test file that reads 'Done mark' + the area's files + the browser file",
+   "evidence": "The gap the attack named is still OPEN at the head (the work-list's 'superseded by D2e-RETURN.md:14' does not hold for the Timeline PDF): M9 -> deck_exports + record_2_2 '52 passed'; progress_exports + painters_render + deck_render + lodestar_deck_page '242 passed'; lodestar_progress_page '83 passed'. Behaviour: shaded schedule K 3, per page (Done part, Done mark) [(0,0),(0,0),(1,1)] -> [(0,0),(0,0),(1,0)] (behav_base.txt / behav_M9.txt). Finding E-13-T1. The second half (a 40/41/40 split passes T10) not re-made: the split's pins are E-19's."
+  },
+  {
+   "id": "NUM-510",
+   "verdict": "HOLDS",
+   "oracle": "zipfile member lists of the two programs' packages on the same session (generator 'LODESTAR' vs 'POLARIS²')",
+   "evidence": "probe2.py F: pptx members 19 == 19 (K 1) and 23 == 23 (K 3), xlsx 11 == 11 (Timeline) and 16 == 16 (Compare), same names in order; probe3: the only differing bytes are the program's name (source line, settings JSON). The note's 21 / 18 are other fixtures (not rebuilt)."
+  },
+  {
+   "id": "NUM-179",
+   "verdict": "HOLDS",
+   "oracle": "the typed EXPORTS_2_4_0 (sha256, length) against the bytes the RELEASED 2.4.0 archive writes on r22's export session, re-made step for step under python3.10 -I",
+   "evidence": "drive2.py: all six 'typed==2.4.0: True typed==head: True' (11167 / 4343 / 6107 / 12329 / 5696 / 9758 bytes). The plan's worry is moot in the tree as built: the six OLD action names ARE the deck path and LODESTAR's routes call them (server.py :935-962); test_record_2_2 22 passed."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-13-T1",
+   "class": "TEETH",
+   "law": "2 (a picture of a number: where 'done' ends)",
+   "title": "No test holds the done MARK on pages 2..K of a Timeline deck's PDF (NUM-442 is still open)",
+   "repro": "scratch/E-13/probes/mutants.py M9 applied to a copy (pdf.py _finished_part + render_onepager_deck_pdf), then: pytest tests/reports/test_onepager_deck_exports.py tests/reports/test_record_2_2.py; tests/reports/test_onepager_progress_exports.py tests/reports/test_onepager_painters_render.py tests/reports/test_onepager_deck_render.py tests/lodestar/test_lodestar_deck_page.py; tests/lodestar/test_lodestar_progress_page.py",
+   "printed": "'52 passed', '242 passed', '83 passed'; behaviour: SHADED schedule pdf per page (Done part, Done mark) [(0, 0), (0, 0), (1, 1)] -> [(0, 0), (0, 0), (1, 0)]",
+   "files": [
+    "src/schedule_forensics/reports/pdf.py",
+    "tests/reports/test_onepager_deck_exports.py",
+    "tests/reports/test_onepager_progress_exports.py"
+   ],
+   "not_established": "the whole suite was not run (7 files: every one that reads 'Done mark', plus the area's); the PPTX twin and the Compare deck were not mutated"
+  },
+  {
+   "id": "E-13-X1",
+   "class": "TEXT",
+   "law": "1 (what a file that leaves says it holds)",
+   "title": "The workbook's Notes say a row outside the date window is 'left off the slide and this workbook' while the same workbook names it (Notes, 'List (restore)') and every export's record carries it — 2.4.0's words, bytes unchanged",
+   "repro": "scratch/E-13/probes/probe9.py",
+   "printed": "workbook tables naming the row outside the window: {'Notes': 1, 'List (restore)': 1}; pptx parts naming it: {'customXml/item1.xml': 1}; pdf (all streams inflated) mentions: 1",
+   "files": [
+    "src/schedule_forensics/reports/onepager.py",
+    "src/schedule_forensics/reports/session_payload.py"
+   ],
+   "not_established": "whether the operator wants the sentence reworded or the record scoped; this is released 2.4.0 behaviour (ADR-0544), not a 2.5 change; E-05 owns what a sink may carry"
+  },
+  {
+   "id": "E-13-N1",
+   "class": "NOTE",
+   "law": "1",
+   "title": "The area's two test files hold marking + source on a Compare deck's slides / pages 2..K nowhere (M2, M3 pass them); tests/reports/test_onepager_deck_render.py does (it is not in the area's test list)",
+   "repro": "mutants.py M2 / M3; mut_core.txt '52 passed' each; mut_attr.txt",
+   "printed": "M2: 3 failed (deck_render …[compare-cui], …[compare-unclassified], lodestar_deck_page …[compare]); M3: 2 failed (deck_render)",
+   "files": [
+    "tests/reports/test_onepager_deck_render.py"
+   ],
+   "not_established": ""
+  },
+  {
+   "id": "E-13-N2",
+   "class": "NOTE",
+   "law": "1",
+   "title": "Over HTTP the test helper's raw multipart filename 'Area & \"Team\" <b>'s.xlsx' arrives as 'Area & ' (cut at the first quote) and the source line says so; what a real browser sends (%22) was not tried — intake, not this area",
+   "repro": "scratch/E-13/probes/probe5.py",
+   "printed": "state source: 'Source: Area & · 130 items · generated 2026-12-10 by LODESTAR'",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py"
+   ],
+   "not_established": "a browser's own encoding"
+  },
+  {
+   "id": "E-13-N3",
+   "class": "NOTE",
+   "law": "2",
+   "title": "X-06 / X-05 recount on the head: deck_cases() = 761 = 648 list + 49 deck23 + 33 d2b + 31 schedule; 679 = 648 + 31 and 728 = 648 + 49 + 31 fit the two older counts (history not re-run); K 1 = 597, K >= 2 = 164; 2.4.0 left nothing off in 604 of the 648 lists where the head makes one slide of 531 (ruling 28's 5.0 pt floor)",
+   "repro": "probes/intro.py, lensA.py, cmp.py",
+   "printed": "deck_cases 761 Counter({'population': 648, 'deck23': 49, 'd2b': 33, 'schedule': 31})",
+   "files": [
+    "tests/reports/deck_population.py"
+   ],
+   "not_established": "'K 0 of N disagree' (the oracle's K against the seam's) is E-19's line and was not re-run here"
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 links annex: source line on its first page only",
+   "file": "reports/pdf.py",
+   "killed_by": "test_onepager_deck_exports.py::test_a_links_annex_of_two_pages_names_every_note_once_and_marks_every_page"
+  },
+  {
+   "what": "M2 Compare deck PDF: pages 2..K painted with no marking text",
+   "file": "reports/pdf.py",
+   "killed_by": "test_onepager_deck_render.py::test_every_exported_page_of_both_programs_is_marked_and_says_its_route_source[compare-cui] (+[compare-unclassified], lodestar_deck_page::test_a_deck_goes_round_the_studio_over_http[compare]); PASSES the area's two files"
+  },
+  {
+   "what": "M3 Compare deck PPTX: slides 2..K lose the source line",
+   "file": "reports/pptx.py",
+   "killed_by": "test_onepager_deck_render.py::test_every_exported_page_of_both_programs_is_marked_and_says_its_route_source[compare-cui] (+[compare-unclassified]); PASSES the area's two files"
+  },
+  {
+   "what": "M4 Timeline deck PPTX: slides 2..K lose the marking",
+   "file": "reports/pptx.py",
+   "killed_by": "test_onepager_deck_exports.py::test_every_slide_and_page_carries_the_marking_and_the_source_pptx"
+  },
+  {
+   "what": "M5 app.xml <Slides>1 whatever K",
+   "file": "reports/pptx.py",
+   "killed_by": "test_onepager_deck_exports.py::test_a_k_slide_deck_is_k_slide_parts_in_order"
+  },
+  {
+   "what": "M6 every link note of a page reaches notes + annex",
+   "file": "reports/pptx.py",
+   "killed_by": "test_onepager_deck_exports.py::test_a_link_to_a_row_on_no_slide_reaches_no_notes_and_no_annex"
+  },
+  {
+   "what": "M7 Compare deck: settings record on every slide",
+   "file": "reports/pptx.py",
+   "killed_by": "test_onepager_deck_exports.py::test_every_item_is_described_once_over_the_deck"
+  },
+  {
+   "what": "M8 K-slides sentence only from K = 3",
+   "file": "reports/onepager.py",
+   "killed_by": "test_onepager_deck_exports.py::test_a_two_slide_deck_s_workbook_says_how_many_slides"
+  },
+  {
+   "what": "M9 Timeline deck PDF: no done MARK on pages 2..K",
+   "file": "reports/pdf.py",
+   "killed_by": "SURVIVED"
+  },
+  {
+   "what": "M10 sldIds 256, 258, 259",
+   "file": "reports/pptx.py",
+   "killed_by": "test_onepager_deck_exports.py::test_a_k_slide_deck_is_k_slide_parts_in_order"
+  },
+  {
+   "what": "M11 Timeline deck PDF: pages 2..K lose the source line",
+   "file": "reports/pdf.py",
+   "killed_by": "test_onepager_deck_exports.py::test_every_slide_and_page_carries_the_marking_and_the_source_pdf"
+  },
+  {
+   "what": "M12 Timeline deck PPTX: alt text on slide 1 only",
+   "file": "reports/pptx.py",
+   "killed_by": "test_onepager_deck_exports.py::test_every_item_is_described_once_over_the_deck (+ continued_swimlane_is_written_bare, restores_from_its_alt_text)"
+  },
+  {
+   "what": "N1 (Px-v2's M6) Timeline deck PDF pages 2..K reversed",
+   "file": "reports/pdf.py",
+   "killed_by": "test_onepager_deck_exports.py::test_the_pdf_pages_are_the_deck_s_pages_in_order[timeline]"
+  },
+  {
+   "what": "N2 (Px-v2's M15) a notes-slide Override for every slide",
+   "file": "reports/pptx.py",
+   "killed_by": "test_onepager_deck_exports.py::test_every_content_type_override_names_a_part_of_the_package"
+  }
+ ],
+ "unverified": [
+  "The 2.4.0 equality was run in-process through each archive's own actions (the calls server.py :935-962 makes), not over HTTP against two running programs.",
+  "PowerPoint / Acrobat themselves (only zipfile, poppler and LibreOffice's test are on this machine).",
+  "LAW1-117's 'R-21 held' (a stripped deck's restore words) and every restore: E-14's.",
+  "LAW1-240's PRINTED-sheet half: E-04's.",
+  "NUM-290's eight re-pins of test_onepager_painters_render.py: ran green, no oracle of mine.",
+  "NUM-342's M4, C2/Y3, C3 and NUM-442's 40/41/40 split: not re-made.",
+  "NUM-395's 'H5 vs build' hash comparison (two old heads) and X-06's history (why 679 then 728): not re-runnable; the head's counts are given instead.",
+  "The whole suite under M9 (seven files were run).",
+  "Schedule decks have no 2.4.0 oracle (2.4.0 reads no schedule): their bytes were judged by my readers only."
+ ],
+ "conflicts": {
+  "X-05": "re-derived: 531 K = 1 list cases, all compared with the RELEASED 2.4.0: 526 equal in pptx/pdf/xlsx, the five AT_THE_FLOOR differ in pptx/pdf only",
+  "X-06": "re-derived: 761 decks on the head (648 + 49 + 33 + 31); 679 and 728 fit 648 + 31 and 648 + 49 + 31"
+ },
+ "scratch": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-13/"
+}

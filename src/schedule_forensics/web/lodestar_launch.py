@@ -10,8 +10,10 @@ stages, and the sentence that matters most — nothing leaves this computer, and
 
 The v1 page borrowed Polaris²'s boot screen (its particle field and its Boot Audio Hum); the
 design replaces that column with the teaching animation and has no sound, so LODESTAR 2.0 loads
-nothing of Polaris²'s here. The opt-out keeps v1's storage key (``sf-boot-skip``, read by
-``static/lodestar_launch.js`` before the page paints) so an operator who chose it keeps it.
+nothing of Polaris²'s here but ONE file, ``/static/printguard.js`` (lane P, R-100 Q3: the rule
+that says whether a browser can mark every printed sheet, served unchanged). The opt-out keeps
+v1's storage key (``sf-boot-skip``, read by ``static/lodestar_launch.js`` before the page paints)
+so an operator who chose it keeps it.
 
 §7a's rules hold: the compliance chrome is not optional off the shell (the marking bars top and
 bottom, the handling drawer, the credit); no invented number (an empty studio shows an em dash);
@@ -32,6 +34,7 @@ from schedule_forensics.web.lodestar_shell import (
     credit_html,
     json_block,
     mark_bar,
+    print_guard,
 )
 from schedule_forensics.web.lodestar_studio import list_to_slide
 from schedule_forensics.web.onepager_common import OnePagerSession
@@ -39,21 +42,23 @@ from schedule_forensics.web.onepager_common import OnePagerSession
 #: The design system's em dash for "the session cannot supply this" — the literal character.
 _NONE = "—"
 
-#: LODESTAR's hero copy, ``(kicker, headline, sub)`` — the design handoff's, verbatim.
+#: LODESTAR's hero copy, ``(kicker, headline, sub)`` — the design handoff's, and since LODESTAR
+#: 2.5 its own invitation of a schedule beside the Excel list (CONTRACT G32).
 HEROES: tuple[tuple[str, str, str], ...] = (
     (
         "01 — LODESTAR · ONE-PAGER STUDIO",
         "One list. One slide. One star to steer by.",
-        "Drop a plain Excel list and get the one-slide swimlane timeline a review board reads in "
-        "a minute — and a PowerPoint of the same slide, built from native, editable shapes. "
+        "Drop a plain Excel list — or a .mpp or MS Project XML schedule — and get the one-slide "
+        "swimlane timeline a review board reads in a minute — and a PowerPoint of the same slide, "
+        "built from native, editable shapes. "
         "Nothing you load leaves this computer, and there is no AI in it.",
     ),
     (
         "02 — PRIOR AND CURRENT · WHAT MOVED",
         "Two lists, and the distance between them.",
-        "Compare lays last month's list under this month's on one slide: what slipped, what "
-        "pulled in, what is new and what was removed — every move in calendar days, every "
-        "decision the page made named by row.",
+        "Compare lays last month's list or schedule under this month's on one slide: what "
+        "slipped, what pulled in, what is new and what was removed — every move in calendar "
+        "days, every decision the page made named, by row or by Unique ID.",
     ),
     (
         "03 — YOUR LOGIC · YOUR ARROWS",
@@ -79,13 +84,15 @@ QUICK_ACTIONS: tuple[tuple[str, str, str, str], ...] = (
     (
         "TIMELINE",
         "One-Pager Timeline",
-        "One Excel list becomes one swimlane slide — and a PowerPoint of the same slide.",
+        "One Excel list, or one schedule (.mpp or .xml), becomes one swimlane slide — and a "
+        "PowerPoint of the same slide.",
         "/onepager",
     ),
     (
         "COMPARE",
         "One-Pager Compare",
-        "A prior and a current list on one slide: what slipped, pulled in, is new or is gone.",
+        "A prior and a current list — or schedule — on one slide: what slipped, pulled in, is "
+        "new or is gone.",
         "/onepager-compare",
     ),
 )
@@ -113,10 +120,17 @@ def _quick(action: tuple[str, str, str, str]) -> str:
 
 
 def lodestar_launch_html(
-    st: OnePagerSession, *, unclassified: bool, today: dt.date, chosen: bool
+    st: OnePagerSession,
+    *,
+    unclassified: bool,
+    today: dt.date,
+    chosen: bool,
+    pages: tuple[tuple[str, dt.date, str], ...] = (),
 ) -> str:
     """The whole launch document. ``today`` is the data date in force (the operator's when
-    ``chosen``, else the computer's) — the second tile, a real session fact."""
+    ``chosen``, else the Timeline's default) — the second tile, a real session fact; ``pages``
+    (DD) names each LOADED page's data date and its basis, so the tile can say when a page starts
+    at its schedule's status date."""
     lists, items = facts(st)
     aboard = (
         f"{lists} list{'s' if lists != 1 else ''} · {items:,} item{'s' if items != 1 else ''}"
@@ -124,6 +138,14 @@ def lodestar_launch_html(
         else f"{_NONE} nothing aboard"
     )
     dd = f"{today.isoformat()} · {'set by you' if chosen else 'computer date'}"
+    # DD W9 (R-88 L4): with nothing typed each LOADED page starts at its own schedule's status
+    # date — ``pages`` is (name, data date, basis) per loaded page; the tile says which
+    if not chosen and any(basis == "status" for _n, _d, basis in pages):
+        dates = {d for _n, d, _b in pages}
+        if len(dates) == 1 and all(basis == "status" for _n, _d, basis in pages):
+            dd = f"{next(iter(dates)).isoformat()} · file status date"
+        else:
+            dd = " · ".join(f"{name} {d.isoformat()}" for name, d, _b in pages)
     welcome = (
         "Every list you have loaded is parsed and waiting."
         if lists
@@ -150,10 +172,11 @@ def lodestar_launch_html(
             "stageMs": STAGE_MS,
         },
     )
-    return f"""<!doctype html><html lang=en class=no-js data-theme=dark><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1">
+    return f"""<!doctype html><html lang=en translate="no" class=no-js data-theme=dark><head><meta charset=utf-8>
+<meta name="google" content="notranslate"><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Launch — {NAME}</title>
 <link rel=icon href="/static/lodestar.ico">
+<script src="/static/printguard.js"></script>
 <script src="/static/lodestar_view.js"></script>
 {boot}
 <script src="/static/lodestar_launch.js"></script>
@@ -212,4 +235,5 @@ def lodestar_launch_html(
 </div>
 {mark_bar(unclassified, "bottom")}
 </div>
+{print_guard(unclassified)}
 </body></html>"""

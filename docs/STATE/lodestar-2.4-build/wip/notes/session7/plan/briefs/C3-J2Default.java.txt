@@ -1,0 +1,13 @@
+import org.mpxj.*;
+import org.mpxj.reader.UniversalProjectReader;
+
+/** SKC2 probe J2 - a file that declares NO MinutesPerDay on a 600-minute project calendar: which day does the converter divide by? */
+public class J2Default {
+    public static void main(String[] args) throws Exception {
+        ProjectFile project = new UniversalProjectReader().read(args[0]);
+        ProjectProperties p = project.getProjectProperties();
+        Task t = project.getTaskByUniqueID(Integer.valueOf(1));
+        System.out.printf("minutesPerDay=%s defaultCalendar=%s  bf=%s f=%s  FV=%s  minutes=%s%n", p.getMinutesPerDay(), project.getDefaultCalendar().getName(),
+            t.getBaselineFinish(), t.getFinish(), t.getFinishVariance(), t.getEffectiveCalendar().getWork(t.getBaselineFinish(), t.getFinish(), TimeUnit.MINUTES));
+    }
+}

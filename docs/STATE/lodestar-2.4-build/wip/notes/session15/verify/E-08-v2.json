@@ -1,0 +1,44 @@
+{
+ "area": "E-08",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "v2 (second verifier, from scratch)",
+ "verdicts": [
+  {
+   "id": "E-08-F1",
+   "verdict": "CONFIRMED",
+   "repro": "scratch/E-08/v2/f1/rig.sh dot-first '.:/usr/local/bin:/usr/bin:/bin' direct python3   (my own rig: the head's real lodestar/LODESTAR.pyz, env -i, fresh HOME with a Desktop folder, own TMPDIR, a working folder holding an executable ./gio that appends its argv to a MARK file; `python3 <abs>/LODESTAR.pyz --no-browser --port <free>`, SIGTERM after 8 s). Variants: empty-first (PATH=':…'), dotlast-nogio2 (PATH='/usr/local/bin:.'), py310, launcher-dot (sh lodestar.sh, plant beside the archive). Controls: control-nodot, empty-last, noshortcut.",
+   "printed": "V2-PLANTED-GIO RAN: ./gio set …/case-dot-first/home/Desktop/LODESTAR.desktop metadata::trusted true | cwd=…/case-dot-first/work   — also on PATH=':…', on PATH='/usr/local/bin:.' ('.' last, no gio installed), under Python 3.10 and through lodestar.sh. Controls: PATH='/usr/local/bin:/usr/bin:/bin' -> '(no MARK: the planted gio did not run)'; --no-shortcut -> no MARK; trailing empty entry behind /usr/bin/gio -> no MARK.",
+   "ruling_quoted": "None makes it intended. mpp_bridge.py :909 states the build's own rule for the bridge: \"`.` and an EMPTY entry (which POSIX reads as the working folder) are never asked: each handed this bridge a `java` planted in the folder LODESTAR was started in\". LEAD-RULINGS-A181 R-82: \"E-08-F1 (LAW 1, PRODUCT) … Known since session 6 (D-S1) … RULED for both: the fix lands in LODESTAR's own modules inside #738 (the archive ships them); #748 / #753 stay untouched\".",
+   "oracle_check": "Independent: the planted program's own marker beside a no-dot control (red/green), against the bridge's written rule and CONTRACT G16. v1's oracle is right.",
+   "smallest_fix": "shortcut.py finds gio / py / powershell / pwsh by the bridge's own PATH rule (full folders only: never '.', an empty or relative entry, never the working folder) and passes the tool over with its sentence when none is found.",
+   "same_class_sites": [
+    "src/schedule_forensics/lodestar/shortcut.py:244 gio (MEASURED)",
+    "src/schedule_forensics/lodestar/shortcut.py:130 py — its result becomes the .lnk's TARGET (Windows, read only: shutil.which puts the working folder first on win32; UNVERIFIED)",
+    "src/schedule_forensics/lodestar/shortcut.py:160 powershell / pwsh — run (Windows, read only; UNVERIFIED)",
+    "src/schedule_forensics/lodestar/__main__.py:161 webbrowser.open — NEW, not in v1's list: the std-lib looks up xdg-open by bare name; MEASURED through the archive with DISPLAY set and PATH='.:/usr/bin:/bin': 'V2-PLANTED xdg-open RAN: ./xdg-open http://127.0.0.1:33503/launch' (control without '.': no MARK). Fires on every start, not only the first run.",
+    "lodestar/lodestar.sh and lodestar/LODESTAR.command: `command -v python3` / `exec python3` after cd into the archive's folder (the shell's own PATH; a plant beside the archive — G16 counts 'beside LODESTAR.pyz' as the operator's place); lodestar/LODESTAR.bat: `where py` / `py -3` (cmd.exe searches the working folder first; read only, UNVERIFIED)",
+    "product twins, not in the archive (#753's ground): src/schedule_forensics/ai/ollama_process.py:75 which('ollama'); src/schedule_forensics/web/system.py:321 which('nvidia-smi')"
+   ],
+   "not_established": "Windows and macOS (no host). Reach is conditional: a first run for this archive path (or --shortcut), a Desktop folder, on POSIX a PATH with '.' or an empty entry ahead of the real gio (or no gio installed), and another party's executable in the working folder."
+  },
+  {
+   "id": "E-08-F2",
+   "verdict": "CONFIRMED",
+   "repro": "cd wt/E-08 && V2_LANE=ext:188744001 V2_INCLUDE=ext:188743760 PYTHONPATH=src:tests python -u scratch/E-08/v2/f2/route.py scratch/E-08/v2/f2/in/D_real_utf8.xml scratch/E-08/v2/f2/in/D_real_cp1252.xml   (my own probe: the head's real archive as a server, a real Chromium, the page's own file input, swimlane = Text15, include = Flag9, K = 2 slides, then /export/pptx and /export/pdf read back with zipfile and pdftotext). The file is the vendored MPXJ's conversion of the committed 00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp (22,970,660 bytes) with ZERO content edits, re-encoded by iconv to windows-1252 and its declaration renamed (the round trip back is byte-identical). Reader level, nothing patched: cd scratch/E-08/v2/f2/work && python3 -I ../reader.py <LODESTAR.pyz> ../in/A_cp1252.xml ../in/B_latin1.xml ../in/C_utf8decl_latin1bytes.xml",
+   "printed": "D_real_cp1252.xml: toast 'Read D_real_cp1252.xml: 2,126 tasks. …' (no word of an encoding) | U+FFFD in the page's text: 8 | /api/state: 27 | PPTX K=2, slide2 runs ['supplier on PO � I believe', …] | PDF 'their supplier on PO ? I believe'.  CONTROLS: D_real_utf8.xml and the .mpp itself through the .mpp door: 'supplier on PO – I believe that', 0 U+FFFD.  Reader: B_latin1.xml READ 16 tasks | ['Dise�o & se�alizaci�n', 'Demolici�n de la fa�ade']; A_cp1252.xml title 'Commercial Construction � Schedule A'; C (declares UTF-8, ISO-8859-1 bytes) READ the same way.  ORACLES: libxml2 and expat-on-bytes read 'Diseño & señalización' and '…supplier on PO – I believe…' from the same files and REFUSE C.",
+   "ruling_quoted": "Documented, not intended. schedule_read.py's docstring: \"The bytes are read as the product reads them: decoded as UTF-8, a leading mark dropped and a byte that is not UTF-8 replaced, the parser then told the text is UTF-8 whatever the file declares\" (G14). CONTRACT G46 (a), for the sibling case: \"UTF-16 with NO mark is refused by the sniff, by name: the reader and G14 are untouched, the refusal is LODESTAR's alone and the safe direction (Law 2). That POLARIS²'s importer reads such a file and garbles its text is a PRODUCT defect\". LEAD-RULINGS-A181 R-82: \"E-08-F2 (LAW 2): an MS Project XML that declares ISO-8859-1 / windows-1252 is read as UTF-8 (garbled names on the slide, no word) … RULED for both: the fix lands in LODESTAR's own modules inside #738\". R-84 (4): the operator loads no .xml today, \"but in the future I want to be able to do that\".",
+   "oracle_check": "v1's oracle (G46 a by analogy) is right; mine is independent of the reader: two conforming XML parsers (libxml2, expat given bytes) plus the code tables by hand (0xF1 = U+00F1 in ISO-8859-1; 0x97 = U+2014 in windows-1252).",
+   "smallest_fix": "`_parse_document` refuses by name, beside its UTF-16 / UTF-32 mark refusal, a document whose XML declaration names an encoding other than UTF-8 and one whose bytes are not valid UTF-8 — the safe direction G14 allows — instead of replacing bytes without a word.",
+   "same_class_sites": [
+    "src/schedule_forensics/reports/schedule_read.py:621 data.decode('utf-8-sig', errors='replace') — the only site in the archive (MEASURED)",
+    "NOT the class (checked): reports/xlsx_read.py:93 and reports/pptx_read.py:99 hand expat the BYTES, so a declaration is honoured and bad bytes are refused",
+    "product twins, not LODESTAR's (#748's ground): src/schedule_forensics/importers/mspdi.py:138 (MEASURED: parse_mspdi gives the same U+FFFD names), src/schedule_forensics/web/app.py:8059, src/schedule_forensics/importers/mpp_mpxj.py:1205 (reads MPXJ's own UTF-8 output), src/schedule_forensics/importers/json_schedule.py:113",
+    "seen in passing, a sink not an intake, not checked further: reports/pdf.py:246 ch.encode('cp1252', errors='replace') draws '?' for a character outside windows-1252 (observed here for U+FFFD)"
+   ],
+   "not_established": "REACH: no known real writer. Census of tracked files that start as XML: 38 — 37 declare UTF-8, 1 none, 0 fail strict UTF-8; MS Project's own XML and MPXJ's are UTF-8, so the .mpp door cannot reach it (control run). What reaches it: an MSPDI from another tool or an XSLT in a single-byte encoding, or a UTF-8 file re-saved as ANSI. Whether garbling can MERGE two swimlanes (names differing only in a replaced character) and so move a count: reasoned, not run."
+  }
+ ],
+ "new_from_v2": [
+  "__main__.py:161 webbrowser.open runs a working-folder ./xdg-open under the same PATH condition, on every start (measured)"
+ ]
+}

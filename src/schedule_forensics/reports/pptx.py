@@ -30,6 +30,17 @@ once, both opt-in and both leaving the default export byte-identical to before:
   LibreOffice's export, as ``tests/reports/test_pptx_libreoffice_interop.py`` measured it, kept
   the part in 24.2 and 26.2, dropped every ``descr`` in 24.2 and kept them in 26.2 (ADR-0546).
 
+**A schedule's facts (LODESTAR 2.5, CONTRACT G27).** An item drawn from a schedule adds two keys
+to its shape's alt text — its ``shape`` (``task`` or ``milestone``, as the file's Milestone field
+says) and its ``percent`` complete, as TEXT (``"0"`` is written: 0 % is not "the list says
+nothing") — so a deck that lost its record still draws a one-day task as a bar and shades its
+progress. No layout object carries them (a layout field would move 2.4.0's census pins), so the
+painters are HANDED them, ``facts``, by the export actions that build them from the documents —
+by Unique ID, and on Compare by side; the painter writes what it is handed, through :func:`_ids`,
+and nothing of the painting changes. ``facts`` ``None`` (every Excel list) writes every byte as
+before. Nothing of the mapping, the driving-slack target, a switch, an extra field's value or a
+slack value is ever handed here: those travel in the record alone.
+
 A risk (``Placed.kind == "risk"``) is an upward triangle — DrawingML's ``triangle`` preset
 points up — filled in its probability's colour (:data:`RISK_COLORS`) with the slide-white
 outline every item has, and its impact text after the label in that colour, exactly as the
@@ -50,6 +61,16 @@ slide — and so is a legend that gave up its swimlane colour chips to make room
 (``legend_note``); only then does the package gain its notes parts: a deck that leaves nothing
 off is the sixteen parts it always was.
 
+**A deck of K slides (LODESTAR 2.5, stage P).** :func:`render_onepager_deck_pptx` and
+:func:`render_onepager_compare_deck_pptx` write every page of a
+:class:`~schedule_forensics.reports.onepager.Deck` as one slide, each painted by the same code as
+the one-slide deck (:func:`_timeline_slide` / :func:`_compare_slide`), with BOTH marking strips
+and the source line: nothing is left off for space, so no slide of a deck carries a left-off
+note. The Title of slide 1 alone carries the settings record; every slide's items carry their
+alt text, each naming its swimlane BARE (:func:`bare_lane_names` — never the drawn
+"… (continued)"). A slide's speaker notes are only its logic links to ANOTHER slide
+(:func:`cross_slide_notes`). A deck that fits one slide is the one-slide deck, byte for byte.
+
 **Dates at the bar (LODESTAR 2.4).** Where the layout draws a bar's start and finish dates as
 runs of their own (:data:`~schedule_forensics.reports.onepager.DATE_RUNS`; the operator's ruling
 of 2026-12-01: the start date LEFT of the bar, the finish RIGHT of it, or inside it at that end),
@@ -67,19 +88,24 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import re
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from typing import TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
+    ON_SLIDE_REASON,
     SUB_EXPORT_F,
     TITLE_EXPORT_F,
     Band,
+    Deck,
     Lane,
     Layout,
     LegendEntry,
     Placed,
+    record_complete,
     wrap_lines,
 )
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
@@ -88,6 +114,8 @@ from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 _EMU_PER_PT = 12700
 _SLIDE_W, _SLIDE_H = 12192000, 6858000  # 13.333 x 7.5 in — 16:9
 _ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
+#: The key a painter's ``facts`` are looked up by: a Unique ID, or on Compare ``(side, Unique ID)``.
+_K = TypeVar("_K")
 _XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 _NS = (
     'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
@@ -110,6 +138,26 @@ LANE_PALETTE = (
     "556B2F",
     "4A6FA5",
     "8C6D46",
+)
+#: The FINISHED part of a bar of each print hue (LODESTAR 2.5, CONTRACT ruling 22 — the span from
+#: the bar's left end to the layout's ``progress_x``), by THE TONE RULE: each channel 35 % of the
+#: way from the hue to a POLE, integer half up — ``(13 * hue + 7 * pole + 10) // 20`` — the pole
+#: white (255) where the hue's contrast ink (:func:`contrast_ink`) is DARKER than the hue, black
+#: (0) where it is lighter. So the text set inside the bar keeps its ink and its 4.5:1 over the
+#: finished part too (8.37:1 at the least), and the done mark, drawn in that ink, stands out of
+#: both. Lighter than its hue on the orange, the amber and the teal (black ink), darker on the
+#: other seven (white ink). POLARIS² daylight's ``--lane-K-done`` tokens hold the same ten.
+LANE_TONE = (
+    "1E3C64",
+    "D99464",
+    "26512C",
+    "502967",
+    "D1B060",
+    "6DB3B3",
+    "682133",
+    "37461F",
+    "30486B",
+    "5B472E",
 )
 _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
 _TODAY, _WHITE, _CUI, _SYMBOL = "C00000", "FFFFFF", "4B2E83", "6B7280"
@@ -210,6 +258,64 @@ def inside_ink(lay: Layout | CompareLayout, hue: str) -> str:
     switch off, white on every hue, as 2.2 set it — so that slide is painted byte for byte as
     main painted it, colour included."""
     return contrast_ink(hue) if lay.date_runs else _WHITE
+
+
+#: DrawingML's ``roundRect`` default corner: 16.667 % of the shorter side (its ``adj`` 16667) —
+#: the corner every painter rounds a bar with. ONE constant: the PDF painter imports this one.
+_ROUND_F = 0.16667
+#: The straight segments a quarter arc of :func:`done_span_points` is drawn with.
+_ARC_STEPS = 8
+
+
+def _clip_x(
+    points: list[tuple[float, float]], edge: float, keep_left: bool
+) -> list[tuple[float, float]]:
+    """One step of Sutherland-Hodgman: the polygon ``points`` clipped to ``x <= edge``
+    (``keep_left``) or ``x >= edge``; a crossing lands EXACTLY on the edge."""
+    out: list[tuple[float, float]] = []
+    for i, cur in enumerate(points):
+        prev = points[i - 1]
+        cur_in = cur[0] <= edge if keep_left else cur[0] >= edge
+        prev_in = prev[0] <= edge if keep_left else prev[0] >= edge
+        if cur_in != prev_in:
+            t = (edge - prev[0]) / (cur[0] - prev[0])
+            out.append((edge, prev[1] + t * (cur[1] - prev[1])))
+        if cur_in:
+            out.append(cur)
+    return out
+
+
+def done_span_points(
+    x0: float, x1: float, y0: float, h: float, px: float, left: float | None = None
+) -> list[tuple[float, float]]:
+    """The outline of a bar's FINISHED part (LODESTAR 2.5) in slide points: the bar's rounded
+    rectangle — ``x0 .. x1`` wide, ``h`` high from ``y0``, its corner radius ``min(w, h) *``
+    :data:`_ROUND_F` (DrawingML's default, so the part follows the bar's own corners), each
+    quarter arc :data:`_ARC_STEPS` straight segments — clipped to ``x <= px`` and, with ``left``,
+    to ``x >= left`` (the done MARK: ``left = max(x0, px - 1)``). The ring is CLOSED (its first
+    point repeated last). ``[]`` — nothing to paint, never an error (LAW 2) — when nothing is
+    left: ``px <= x0``, ``left >= px``, or a bar with no width or height. ``px`` is the layout's
+    ``progress_x``, read, never computed here."""
+    w = x1 - x0
+    if w <= 0 or h <= 0 or px <= x0 or (left is not None and left >= px):
+        return []
+    r = min(w, h) * _ROUND_F
+    ring: list[tuple[float, float]] = []
+    for cx, cy, a0 in (
+        (x1 - r, y0 + r, -90.0),
+        (x1 - r, y0 + h - r, 0.0),
+        (x0 + r, y0 + h - r, 90.0),
+        (x0 + r, y0 + r, 180.0),
+    ):
+        for i in range(_ARC_STEPS + 1):
+            a = math.radians(a0 + 90.0 * i / _ARC_STEPS)
+            ring.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    ring = _clip_x(ring, px, keep_left=True)
+    if left is not None:
+        ring = _clip_x(ring, left, keep_left=False)
+    if len(ring) < 3:
+        return []
+    return [*ring, ring[0]]
 
 
 def _rels(pairs: list[tuple[str, str]]) -> str:
@@ -391,12 +497,14 @@ def _core(product: str) -> str:
     )
 
 
-def _app(product: str) -> str:
+def _app(product: str, slides: int = 1) -> str:
+    """The extended properties: the program, and the deck's slide count (``1`` on a one-slide
+    deck, as always written)."""
     return (
         _XML + "<Properties "
         'xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
         'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
-        f"<Application>{_esc(product)}</Application><Slides>1</Slides></Properties>"
+        f"<Application>{_esc(product)}</Application><Slides>{slides}</Slides></Properties>"
     )
 
 
@@ -745,11 +853,70 @@ def _package(
     relationship to it. With ``notes`` (ADR-0545: the rows a slide left off, one paragraph each)
     four more join — a notes master, its theme, the slide's notes page and their rels — with
     their Overrides, the presentation's ``notesMasterIdLst`` and the slide's relationship to its
-    notes. Without either, exactly the sixteen parts written before, byte for byte."""
+    notes. Without either, exactly the sixteen parts written before, byte for byte. One slide:
+    :func:`_package_deck`'s first case."""
+    return _package_deck([slide], product, payload, [notes or []])
+
+
+def _slide_rels(n: int, noted: bool) -> str:
+    """Slide ``n``'s relationships: its layout, and its notes page when it has one."""
+    if not noted:
+        return _SLIDE_RELS
+    return _rels(
+        [
+            ("slideLayout", "../slideLayouts/slideLayout1.xml"),
+            ("notesSlide", f"../notesSlides/notesSlide{n}.xml"),
+        ]
+    )
+
+
+def _notes_slide_rels(n: int) -> str:
+    """Notes page ``n``'s relationships: the notes master and the slide it belongs to."""
+    return _rels(
+        [("notesMaster", "../notesMasters/notesMaster1.xml"), ("slide", f"../slides/slide{n}.xml")]
+    )
+
+
+def _package_deck(
+    slides: Sequence[_Slide],
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    notes: Sequence[Sequence[str]] = (),
+) -> bytes:
+    """The zip of a deck of ``K = len(slides)`` slides (LODESTAR 2.5, stage P): ``notes[n - 1]``
+    is slide ``n``'s speaker notes, one paragraph each (none: no notes page for it). ONE slide is
+    the package :func:`_package` always wrote, byte for byte. Slides 2..K each add their part, its
+    rels and its content-type Override (after slide 1's), a ``sldId`` (``256 + n - 1``) and a
+    presentation relationship APPENDED after every pair a one-slide deck has (customXml and the
+    notes master included), so no relationship id of the one-slide deck renumbers; the app
+    properties count ``<Slides>K</Slides>``. A notes master and its theme are written once, when
+    any slide has notes; a notes page only for a slide with notes, related both ways. NUMBERS."""
+    count = len(slides)
+    if count < 1:
+        raise ValueError("a deck has at least one slide")
+    per = [list(notes[n]) if n < len(notes) else [] for n in range(count)]
+    noted = [n + 1 for n, lines in enumerate(per) if lines]
     carrying = payload is not None
-    noted = bool(notes)
     content_types = _CONTENT_TYPES
-    for extra, wanted in ((_CUSTOM_XML_OVERRIDE, carrying), (_NOTES_OVERRIDES, noted)):
+    if count > 1:
+        slide_ct = 'presentationml.slide+xml"/>'
+        more = "".join(
+            f'<Override PartName="/ppt/slides/slide{n}.xml" ContentType="{_CT_BASE}{slide_ct}'
+            for n in range(2, count + 1)
+        )
+        first = f'<Override PartName="/ppt/slides/slide1.xml" ContentType="{_CT_BASE}{slide_ct}'
+        content_types = content_types.replace(first, first + more)
+    notes_overrides = (
+        f'<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="{_CT_BASE}'
+        'presentationml.notesMaster+xml"/>'
+        + "".join(
+            f'<Override PartName="/ppt/notesSlides/notesSlide{n}.xml" ContentType="{_CT_BASE}'
+            'presentationml.notesSlide+xml"/>'
+            for n in noted
+        )
+        + f'<Override PartName="/ppt/theme/theme2.xml" ContentType="{_CT_BASE}theme+xml"/>'
+    )
+    for extra, wanted in ((_CUSTOM_XML_OVERRIDE, carrying), (notes_overrides, bool(noted))):
         if wanted:
             content_types = content_types.replace("</Types>", extra + "</Types>")
     pres_pairs = [*_PRESENTATION_REL_PAIRS, *([_CUSTOM_XML_REL] if carrying else [])]
@@ -762,12 +929,19 @@ def _package(
             "</p:sldMasterIdLst><p:notesMasterIdLst>"
             f'<p:notesMasterId r:id="rId{len(pres_pairs)}"/></p:notesMasterIdLst>',
         )
-    presentation_rels = _rels(pres_pairs) if carrying or noted else _PRESENTATION_RELS
+    if count > 1:
+        ids = ""
+        for n in range(2, count + 1):
+            pres_pairs.append(("slide", f"slides/slide{n}.xml"))
+            ids += f'<p:sldId id="{255 + n}" r:id="rId{len(pres_pairs)}"/>'
+        presentation = presentation.replace("</p:sldIdLst>", ids + "</p:sldIdLst>")
+    changed = carrying or bool(noted) or count > 1
+    presentation_rels = _rels(pres_pairs) if changed else _PRESENTATION_RELS
     parts = [
         ("[Content_Types].xml", content_types),
         ("_rels/.rels", _ROOT_RELS),
         ("docProps/core.xml", _core(product)),
-        ("docProps/app.xml", _app(product)),
+        ("docProps/app.xml", _app(product, count)),
         ("ppt/presentation.xml", presentation),
         ("ppt/_rels/presentation.xml.rels", presentation_rels),
         ("ppt/theme/theme1.xml", _THEME),
@@ -778,23 +952,29 @@ def _package(
         ("ppt/slideMasters/_rels/slideMaster1.xml.rels", _MASTER_RELS),
         ("ppt/slideLayouts/slideLayout1.xml", _LAYOUT_PART),
         ("ppt/slideLayouts/_rels/slideLayout1.xml.rels", _LAYOUT_RELS),
-        ("ppt/slides/slide1.xml", slide.xml()),
-        ("ppt/slides/_rels/slide1.xml.rels", _SLIDE_NOTES_RELS if noted else _SLIDE_RELS),
     ]
+    for n, slide in enumerate(slides, start=1):
+        parts += [
+            (f"ppt/slides/slide{n}.xml", slide.xml()),
+            (f"ppt/slides/_rels/slide{n}.xml.rels", _slide_rels(n, n in noted)),
+        ]
     if payload is not None:
         parts += [
             ("customXml/item1.xml", _custom_xml_item(payload)),
             ("customXml/itemProps1.xml", _CUSTOM_XML_PROPS),
             ("customXml/_rels/item1.xml.rels", _CUSTOM_XML_ITEM_RELS),
         ]
-    if notes:
+    if noted:
         parts += [
             ("ppt/notesMasters/notesMaster1.xml", _NOTES_MASTER),
             ("ppt/notesMasters/_rels/notesMaster1.xml.rels", _NOTES_MASTER_RELS),
             ("ppt/theme/theme2.xml", _THEME),
-            ("ppt/notesSlides/notesSlide1.xml", _notes_slide(notes)),
-            ("ppt/notesSlides/_rels/notesSlide1.xml.rels", _NOTES_SLIDE_RELS),
         ]
+        for n in noted:
+            parts += [
+                (f"ppt/notesSlides/notesSlide{n}.xml", _notes_slide(per[n - 1])),
+                (f"ppt/notesSlides/_rels/notesSlide{n}.xml.rels", _notes_slide_rels(n)),
+            ]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, content in parts:
@@ -872,8 +1052,21 @@ def _ids(**fields: str) -> dict[str, str]:
     """The identity facts an item record carries ONLY when the row has them (ADR-0545): its
     Unique ID (``uid``) and, on the Compare slide, the name and swimlane a pair matched by id
     had in the prior list (``prior_name`` / ``prior_lane``). A list without the column writes
-    none of the three keys, so its deck's alt text is what it always was."""
+    none of the three keys, so its deck's alt text is what it always was.
+
+    And a schedule's facts as the painter is handed them (LODESTAR 2.5, CONTRACT G27): ``shape``
+    and ``percent``, and on a Compare row drawn once the PRIOR side's where they differ
+    (``prior_shape`` / ``prior_percent``) — every one TEXT, so a percent of 0 is ``"0"`` and is
+    written. An Excel list is handed none."""
     return {key: value for key, value in fields.items() if value}
+
+
+def _handed(facts: Mapping[_K, Mapping[str, str]] | None, key: _K, kind: str) -> dict[str, str]:
+    """The facts handed for one item shape (LODESTAR 2.5, CONTRACT G27): ``facts[key]``, or none
+    — a risk's shape is no schedule's task, and an Excel list is handed nothing."""
+    if facts is None or kind != "item":
+        return {}
+    return dict(facts.get(key) or {})
 
 
 def _risk_color(prob: str) -> str:
@@ -1137,28 +1330,13 @@ def left_off_text(lay: Layout | CompareLayout) -> list[str]:
     return [f"{lead} {lay.legend_note}" if lay.legend_note else lead, *rows]
 
 
-# ── the notes page (ADR-0545): written ONLY for a slide that leaves something off ─────────────
+# ── the notes page (ADR-0545): written ONLY for a slide that leaves something off — or, on a
+#    deck (LODESTAR 2.5), for a slide with a logic link to another slide ─────────────────────────
 
-_NOTES_OVERRIDES = (
-    f'<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="{_CT_BASE}'
-    'presentationml.notesMaster+xml"/>'
-    f'<Override PartName="/ppt/notesSlides/notesSlide1.xml" ContentType="{_CT_BASE}'
-    'presentationml.notesSlide+xml"/>'
-    f'<Override PartName="/ppt/theme/theme2.xml" ContentType="{_CT_BASE}theme+xml"/>'
-)
 _NOTES_MASTER_REL = ("notesMaster", "notesMasters/notesMaster1.xml")
 #: A notes master relates to a theme part OF ITS OWN (every PowerPoint-authored package gives
 #: each master one), so the slide's theme is written a second time as ``theme2.xml``.
 _NOTES_MASTER_RELS = _rels([("theme", "../theme/theme2.xml")])
-_NOTES_SLIDE_RELS = _rels(
-    [("notesMaster", "../notesMasters/notesMaster1.xml"), ("slide", "../slides/slide1.xml")]
-)
-_SLIDE_NOTES_RELS = _rels(
-    [
-        ("slideLayout", "../slideLayouts/slideLayout1.xml"),
-        ("notesSlide", "../notesSlides/notesSlide1.xml"),
-    ]
-)
 
 
 def _notes_ph(ident: int, name: str, ph: str, locks: str, body: str) -> str:
@@ -1259,20 +1437,72 @@ def _label(
     s: _Slide,
     lay: Layout | CompareLayout,
     p: Placed | PlacedCompare,
-    extra: tuple[str, str] | None,
+    runs: Sequence[tuple[str, str]],
     hue: str,
 ) -> None:
     """An item's label (:func:`label_block`) — bold inside its bar of ``hue``, in that bar's
     inside ink (:func:`inside_ink`: white, or on a slide with the dates at the bar its contrast
-    ink), glowing outside it — with ``extra`` (``(text, colour)``: a risk's impact, a delta) as
-    a bold run after the LAST line."""
+    ink), glowing outside it — with ``runs`` (``(text, colour)`` each: a risk's impact or a
+    delta, then the Compare row's driving-slack run) as bold runs after the LAST line, each after
+    a space — the text the layout measured (``" " + " ".join(runs)``)."""
     lines, align, x, y, w, h = label_block(lay, p)
     ink = inside_ink(lay, hue) if p.inside else _INK
     paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
-    if extra is not None:
-        paras[-1].append((" " + extra[0], extra[1], True))
+    for text, color in runs:
+        paras[-1].append((" " + text, color, True))
     s.paragraphs(
         x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
+    )
+
+
+def _slack_ink(lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> str:
+    """The driving-slack run's ink (LODESTAR 2.5, CONTRACT D6): the slide's neutral muted ink —
+    never a date-status colour — or, for a label set inside its bar, that bar's inside ink."""
+    return inside_ink(lay, hue) if p.inside else _MUTED
+
+
+def _finished_part(
+    s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, color: int
+) -> None:
+    """A bar's FINISHED part (LODESTAR 2.5, CONTRACT ruling 22), painted right over its bar: the
+    SPAN ``Done part: <name>`` from the bar's drawn left end to the layout's ``progress_x`` in the
+    lane's :data:`LANE_TONE`, its shape the bar's own rounded outline cut there
+    (:func:`done_span_points`), and — where the part stops short of the bar's end — the MARK
+    ``Done mark: <name>``, the last 1 pt of it, in the bar's inside ink. Nothing where the layout
+    carries no ``progress_x`` (LAW 2: never derived here from a percent), and nothing for an
+    outline clipped to nothing."""
+    px = p.progress_x
+    if px is None or p.x0 is None or p.x1 is None:
+        return
+    y0 = p.y - lay.bar_h / 2
+    span = done_span_points(p.x0, p.x1, y0, lay.bar_h, px)
+    if span:
+        tone = LANE_TONE[color % len(LANE_TONE)]
+        s.freeform(span, line=None, line_pt=0, fill=tone, closed=True, name=f"Done part: {p.name}")
+    if px < p.x1:
+        mark = done_span_points(p.x0, p.x1, y0, lay.bar_h, px, left=max(p.x0, px - 1))
+        if mark:
+            ink = inside_ink(lay, LANE_PALETTE[color % len(LANE_PALETTE)])
+            s.freeform(
+                mark, line=None, line_pt=0, fill=ink, closed=True, name=f"Done mark: {p.name}"
+            )
+
+
+#: The legend's slack glyph: the run's own two letters, and its constant name (no task's name).
+_SLACK_GLYPH, _SLACK_GLYPH_NAME = "DS", "Legend: driving slack"
+
+
+def _progress_legend(s: _Slide, x: float, cy: float, label: str) -> None:
+    """The legend's ``progress`` glyph: the activity box 10 x 5 in the first lane hue with its
+    left 6 pt as a finished part in that hue's tone — both named for the entry's words."""
+    s.shape(x, cy - 2.5, 10, 5, LANE_PALETTE[0], prst="roundRect", name=f"Legend: {label}")
+    s.freeform(
+        done_span_points(x, x + 10, cy - 2.5, 5, x + 6),
+        line=None,
+        line_pt=0,
+        fill=LANE_TONE[0],
+        closed=True,
+        name=f"Legend: {label}",
     )
 
 
@@ -1328,13 +1558,44 @@ def render_onepager_pptx(
     product: str = PRODUCT,
     payload: bytes | None = None,
     settings: Mapping[str, object] | None = None,
+    facts: Mapping[str, Mapping[str, str]] | None = None,
 ) -> bytes:
     """The layout as one 16:9 slide of native shapes. ``marking`` is the session's CUI banner
     text (top and bottom strips); ``source`` is the provenance footer. ``payload`` and
     ``settings`` (ADR-0544) make the deck a carrier of the session — see the module doc; both
-    ``None`` writes the deck exactly as before."""
-    lay = layout
-    carrying = settings is not None
+    ``None`` writes the deck exactly as before. ``facts`` (LODESTAR 2.5) are a schedule's items'
+    ``shape`` and ``percent`` by Unique ID, written into their shapes' alt text as handed (the
+    module doc); ``None`` writes every byte as before."""
+    return _package(
+        _timeline_slide(
+            layout,
+            marking=marking,
+            source=source,
+            settings=settings,
+            carrying=settings is not None,
+            facts=facts,
+        ),
+        product,
+        payload,
+        left_off_text(layout),
+    )
+
+
+def _timeline_slide(
+    lay: Layout,
+    *,
+    marking: str,
+    source: str,
+    settings: Mapping[str, object] | None,
+    carrying: bool,
+    facts: Mapping[str, Mapping[str, str]] | None,
+    lanes: Mapping[int, str] | None = None,
+) -> _Slide:
+    """One Timeline slide's shapes — :func:`render_onepager_pptx`'s painting, moved here whole so
+    a deck paints each of its pages with it (LODESTAR 2.5, stage P). ``settings`` is written on
+    the Title (a deck's FIRST slide only); ``carrying`` writes every item's alt text (each slide
+    of a deck that carries a record); ``lanes`` names an item's swimlane in that alt text by its
+    deck index — the BARE name (:func:`bare_lane_names`) — and ``None`` by its drawn name."""
     s = _Slide()
     s.text(0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)")
     s.text(
@@ -1418,18 +1679,19 @@ def render_onepager_pptx(
         hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
         descr = _item_descr(
             carrying,
-            lane=lay.lanes[p.lane].name,
+            lane=_alt_lane(lay, p.lane, lanes),
             name=p.name,
             start=p.start,
             finish=p.finish,
-            # the list's status column, when it has one; ``None`` says the sheet had none —
-            # not "not complete" (the parser's own distinction); a risk has no such column
-            complete=p.done if lay.status_label and p.kind != "risk" else None,
+            # the check the layout drew, where the slide carries completion — a status column
+            # or a schedule's percent; ``None`` says the list has none — not "not complete" (the
+            # parser's own distinction); a risk has no such column
+            complete=record_complete(p.done, p.kind, lay.status_label, lay.legend),
             key=p.key,
             kind=p.kind,
             prob=p.prob,
             impact=p.impact,
-            **_ids(uid=p.uid),
+            **_ids(uid=p.uid, **_handed(facts, p.uid, p.kind)),
         )
         if p.kind == "risk":
             risks_drawn = True
@@ -1460,12 +1722,13 @@ def render_onepager_pptx(
                 name=f"Activity: {p.name}",
                 descr=descr,
             )
+            _finished_part(s, lay, p, lay.lanes[p.lane].color)
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
         # a risk's impact follows its label in the probability's colour — the Compare slide's
         # delta run, in the Timeline's own ink (a risk is never inside a bar)
         impact = p.kind == "risk" and p.impact
-        _label(s, lay, p, (p.impact, _risk_color(p.prob)) if impact else None, hue)
+        _label(s, lay, p, [(p.impact, _risk_color(p.prob))] if impact else [], hue)
         _dates(s, lay, p, hue)
     _link_heads(s, lay.links)  # over every item, under the data-date line (ADR-0543)
     _today(s, lay)
@@ -1498,12 +1761,27 @@ def render_onepager_pptx(
             )
         elif e.kind.startswith("risk-"):
             _risk_legend(s, e.kind, e.x, cy)
+        elif e.kind == "progress":
+            _progress_legend(s, e.x, cy, e.label)
+        elif e.kind == "slack":
+            s.text(
+                e.x,
+                cy - 3.5,
+                10,
+                7,
+                [_SLACK_GLYPH],
+                lp,
+                _MUTED,
+                bold=True,
+                align="ctr",
+                name=_SLACK_GLYPH_NAME,
+            )
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
         s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
     _footer(s, lay, source, timeline_read_me(risks_drawn), lay.x1)
-    return _package(s, product, payload, left_off_text(lay))
+    return s
 
 
 # ── the One-Pager COMPARE slide (ADR-0465) ────────────────────────────────────────────────────
@@ -1542,15 +1820,46 @@ def render_onepager_compare_pptx(
     product: str = PRODUCT,
     payload: bytes | None = None,
     settings: Mapping[str, object] | None = None,
+    facts: Mapping[tuple[str, str], Mapping[str, str]] | None = None,
 ) -> bytes:
     """The compare layout as one 16:9 slide of native shapes: the ADR-0446 slide with the PRIOR
     position as a dashed ghost, the CURRENT one solid, an arrow per moved finish carrying its
     calendar-day delta, NEW / REMOVED / DUPLICATE NAME tags, and the per-swimlane summary
     column. Same geometry as the page (one layout unit = one point = 12,700 EMU). ``payload``
     and ``settings`` as on :func:`render_onepager_pptx`; here every item record also carries
-    its ``side`` (``prior`` on a ghost, ``current`` on a solid shape) and its ``status``."""
-    lay = layout
-    carrying = settings is not None
+    its ``side`` (``prior`` on a ghost, ``current`` on a solid shape) and its ``status``.
+    ``facts`` (LODESTAR 2.5) are keyed by ``(side, Unique ID)``: a ghost's record takes its
+    ``("prior", uid)`` entry, a solid shape's its ``("current", uid)`` one; ``None`` writes every
+    byte as before."""
+    return _package(
+        _compare_slide(
+            layout,
+            marking=marking,
+            source=source,
+            settings=settings,
+            carrying=settings is not None,
+            facts=facts,
+        ),
+        product,
+        payload,
+        left_off_text(layout),
+    )
+
+
+def _compare_slide(
+    lay: CompareLayout,
+    *,
+    marking: str,
+    source: str,
+    settings: Mapping[str, object] | None,
+    carrying: bool,
+    facts: Mapping[tuple[str, str], Mapping[str, str]] | None,
+    lanes: Mapping[int, str] | None = None,
+) -> _Slide:
+    """One Compare slide's shapes — :func:`render_onepager_compare_pptx`'s painting, moved here
+    whole (as :func:`_timeline_slide`): ``settings`` on the Title of a deck's first slide only,
+    ``carrying`` every item's alt text, ``lanes`` the BARE swimlane names by deck index — on the
+    ghost's record and the solid shape's alike (``prior_lane`` stays the data it was)."""
     s = _Slide()
     s.text(0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)")
     s.text(
@@ -1664,11 +1973,14 @@ def render_onepager_compare_pptx(
     risks_drawn = False
     for p in lay.items:
         hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
-        lane_name = lay.lanes[p.lane].name
+        lane_name = _alt_lane(lay, p.lane, lanes)
         # the row's Unique ID and, for a pair matched by it, what the task WAS called and where
         # it sat (ADR-0545) — on both of its shapes' records, so a deck whose record was
         # stripped rebuilds the PRIOR row under its own name and swimlane
         ids = _ids(uid=p.uid, prior_name=p.prior_name, prior_lane=p.prior_lane)
+        # a schedule's facts, as the export action hands them: each side's own (LODESTAR 2.5)
+        was = _ids(**_handed(facts, ("prior", p.uid), p.kind))
+        now = _ids(**_handed(facts, ("current", p.uid), p.kind))
         if p.ghost_x0 is not None and p.ghost_x1 is not None:
             # the PRIOR list's row: its dates; its completion is not on this layout (column
             # D's check is the CURRENT list's), so ``None`` — never a guess
@@ -1686,6 +1998,7 @@ def render_onepager_compare_pptx(
                 prob=p.prob,
                 impact=p.impact,
                 **ids,
+                **was,
             )
             if p.ghost_milestone:
                 gms = p.ghost_ms or lay.ms
@@ -1735,12 +2048,13 @@ def render_onepager_compare_pptx(
                 name=p.name,
                 start=p.current_start,
                 finish=p.current_finish,
-                complete=p.done if lay.status_label and p.kind != "risk" else None,
+                complete=record_complete(p.done, p.kind, lay.status_label, lay.legend),
                 key=p.key,
                 kind=p.kind,
                 prob=p.prob,
                 impact=p.impact,
                 **ids,
+                **now,
             )
             if p.kind == "risk":
                 risks_drawn = True
@@ -1772,6 +2086,7 @@ def render_onepager_compare_pptx(
                     name=f"Activity: {p.name}",
                     descr=descr,
                 )
+                _finished_part(s, lay, p, lay.lanes[p.lane].color)
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
         # the run after the label: a risk's impact in its probability's colour (the layout
@@ -1782,7 +2097,10 @@ def render_onepager_compare_pptx(
             run, run_color = p.impact or p.delta, _risk_color(p.prob)
         else:
             run, run_color = p.delta, {"slipped": _SLIP, "pulled in": _PULL}.get(p.status, _DUP)
-        _label(s, lay, p, (run, run_color) if run else None, hue)
+        runs = [(run, run_color)] if run else []
+        if p.slack:  # the driving-slack run follows (LODESTAR 2.5), in the neutral ink
+            runs.append((p.slack, _slack_ink(lay, p, hue)))
+        _label(s, lay, p, runs, hue)
         _dates(s, lay, p, hue)
         if p.badge:
             s.shape(
@@ -1854,9 +2172,120 @@ def render_onepager_compare_pptx(
             )
         elif e.kind.startswith("risk-"):
             _risk_legend(s, e.kind, e.x, cy)
+        elif e.kind == "progress":
+            _progress_legend(s, e.x, cy, e.label)
+        elif e.kind == "slack":
+            s.text(
+                e.x,
+                cy - 3.5,
+                10,
+                7,
+                [_SLACK_GLYPH],
+                lp,
+                _MUTED,
+                bold=True,
+                align="ctr",
+                name=_SLACK_GLYPH_NAME,
+            )
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
         s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
     _footer(s, lay, source, compare_read_me(lay.status_label, risks_drawn), lay.summary_x1)
-    return _package(s, product, payload, left_off_text(lay))
+    return s
+
+
+# ── the deck: K slides in one package (LODESTAR 2.5, stage P) ───────────────────────────────
+
+
+def _alt_lane(lay: Layout | CompareLayout, at: int, lanes: Mapping[int, str] | None) -> str:
+    """The swimlane an item's alt text names: by deck index from ``lanes`` (the bare name) on a
+    deck's slide, else the drawn name (the one-slide renderers, as always)."""
+    lane = lay.lanes[at]
+    return lane.name if lanes is None else lanes[lane.index]
+
+
+def bare_lane_names(deck: Deck) -> dict[int, str]:
+    """Every swimlane of ``deck`` by its deck index (``Lane.index``), named as its FIRST part is
+    drawn — the earliest page that holds it at a position NOT in that page's ``continued`` —
+    never by stripping :data:`~schedule_forensics.reports.onepager.CONTINUED` (a real swimlane
+    may be named "X (continued)"). What every DATA write of a deck takes (PT-02)."""
+    names: dict[int, str] = {}
+    for k, page in enumerate(deck.pages):
+        later = set(deck.continued[k]) if k < len(deck.continued) else set()
+        for at, lane in enumerate(page.lanes):
+            if at not in later:
+                names.setdefault(lane.index, lane.name)
+    return names
+
+
+def cross_slide_notes(page: Layout | CompareLayout, slides: int) -> list[str]:
+    """``page``'s logic-link notes that say an end is drawn on ANOTHER slide of a ``slides``-slide
+    deck (:data:`~schedule_forensics.reports.onepager.ON_SLIDE_REASON`) — the speaker notes of
+    its slide and the PDF's links annex; ``[]`` on a one-slide deck. A link across two slides is
+    named on each, from its own end."""
+    reasons = tuple(f"” {ON_SLIDE_REASON.format(m=m)}." for m in range(1, slides + 1))
+    return [n for n in page.link_notes if slides >= 2 and n.endswith(reasons)]
+
+
+def render_onepager_deck_pptx(
+    deck: Deck,
+    *,
+    marking: str,
+    source: str,
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    settings: Mapping[str, object] | None = None,
+    facts: Mapping[str, Mapping[str, str]] | None = None,
+) -> bytes:
+    """``deck``'s pages as ONE package of K slides (K = ``len(deck.pages)``), each painted as
+    :func:`render_onepager_pptx` paints one, with the marking strips and the source line on every
+    slide. ``settings`` go on slide 1's Title only; with them every slide's items carry their alt
+    text (bare swimlane names). A slide's notes are its links to another slide; nothing else. A
+    one-page deck is :func:`render_onepager_pptx`'s bytes on that page."""
+    lanes = bare_lane_names(deck)
+    count = len(deck.pages)
+    slides = [
+        _timeline_slide(
+            page,
+            marking=marking,
+            source=source,
+            settings=settings if k == 0 else None,
+            carrying=settings is not None,
+            facts=facts,
+            lanes=lanes,
+        )
+        for k, page in enumerate(deck.pages)
+    ]
+    notes = [cross_slide_notes(page, count) for page in deck.pages]
+    return _package_deck(slides, product, payload, notes)
+
+
+def render_onepager_compare_deck_pptx(
+    deck: Deck,
+    *,
+    marking: str,
+    source: str,
+    product: str = PRODUCT,
+    payload: bytes | None = None,
+    settings: Mapping[str, object] | None = None,
+    facts: Mapping[tuple[str, str], Mapping[str, str]] | None = None,
+) -> bytes:
+    """A Compare ``deck`` as one package of K slides — :func:`render_onepager_deck_pptx` with
+    each page painted as :func:`render_onepager_compare_pptx` paints one."""
+    lanes = bare_lane_names(deck)
+    count = len(deck.pages)
+    slides = [
+        _compare_slide(
+            page,
+            marking=marking,
+            source=source,
+            settings=settings if k == 0 else None,
+            carrying=settings is not None,
+            facts=facts,
+            lanes=lanes,
+        )
+        for k, page in enumerate(deck.pages)
+    ]
+    notes = [cross_slide_notes(page, count) for page in deck.pages]
+    return _package_deck(slides, product, payload, notes)

@@ -3,7 +3,8 @@
 program moving forward, if possible").
 
 What is written, per desktop, each carrying LODESTAR's own icon (:mod:`schedule_forensics.
-desktop_icon`, the ✦ lodestar) so it is told apart from Polaris²'s:
+desktop_icon`, a nautical compass since LODESTAR 2.5 — the ✦ star before it) so it is told apart
+from Polaris²'s:
 
 * **Windows** — ``Desktop\\LODESTAR.lnk``, made through PowerShell's ``WScript.Shell`` COM object
   (the standard library has no shortcut writer): its target is the Python launcher ``py.exe``
@@ -23,6 +24,11 @@ deleted is never put back unbidden (``--shortcut`` makes it again, ``--no-shortc
 makes one); it is **best-effort** — no Desktop folder, no archive (a source-tree run), a
 refusal from the desktop — each is a sentence on the console, never a stopped program, never a
 line on stderr; and it carries **nothing of the operator's data** — a path, an icon, a name.
+Each desktop tool (``py``, ``powershell`` / ``pwsh``, ``gio``) is found by the Java bridge's ONE
+``PATH`` rule (:func:`~schedule_forensics.lodestar.mpp_bridge._program_on_path`): never a relative
+or empty ``PATH`` entry, so the working folder is never searched unless ``PATH`` names it by its
+full path — a ``gio`` planted there RAN through ``.`` (E-08-F1; LS-V2-X1, R-110: a FULL entry the
+user put on ``PATH`` is the user's choice, whatever folder it names).
 Std-lib only. Windows and macOS are written by reading (no such host builds this): UNVERIFIED
 there, stated in ADR-0541; Linux is run for real by ``tests/lodestar/test_lodestar_shortcut.py``.
 """
@@ -39,10 +45,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from schedule_forensics import desktop_icon
+from schedule_forensics.lodestar.mpp_bridge import _program_on_path
 from schedule_forensics.web.lodestar_shell import AUTHOR, NAME, TAGLINE
 
 #: The marker's name in the data folder: the archive path the shortcut was made for.
 MARKER = "shortcut-made.txt"
+#: The icon files' name in the data folder (``.ico`` / ``.icns`` / ``.png``) and in the macOS
+#: bundle. NEW with the compass (LODESTAR 2.5): the star was ``LODESTAR.*``, and a desktop may
+#: cache an icon by its file's path (Windows' icon cache does; UNVERIFIED here — no Windows host
+#: builds this), so a shortcut rewritten to point at the SAME path could go on showing the star.
+#: A new name is a path no cache has seen the star under. (The old files are left where they
+#: are: a shortcut an older LODESTAR wrote may still point at them.)
+ICON = f"{NAME}-compass"
 #: How long a desktop tool (PowerShell, gio) may take before the attempt is given up.
 TOOL_TIMEOUT_S = 30.0
 #: Windows-only ``CREATE_NO_WINDOW`` (0 on POSIX): a child console must never flash a window.
@@ -127,7 +141,7 @@ def _interpreter() -> tuple[str, list[str]]:
     (``py -3``) when it exists — it survives the interpreter that made the shortcut being
     upgraded or removed — else the interpreter running now."""
     if sys.platform == "win32":
-        py = shutil.which("py")
+        py = _program_on_path("py")
         if py:
             return py, ["-3"]
     return sys.executable, []
@@ -157,7 +171,7 @@ def powershell_script(lnk: Path, archive: Path, program: str, args: list[str], i
 
 def write_windows(desktop: Path, archive: Path, program: str, args: list[str], ico: Path) -> Path:
     lnk = desktop / f"{NAME}.lnk"
-    shell = shutil.which("powershell") or shutil.which("pwsh")
+    shell = _program_on_path("powershell") or _program_on_path("pwsh")
     if shell is None:
         raise OSError("PowerShell was not found")
     script = powershell_script(lnk, archive, program, args, ico)
@@ -185,7 +199,7 @@ def bundle_files(archive: Path, program: str, args: list[str]) -> dict[str, byte
         "CFBundleVersion": "1",
         "CFBundlePackageType": "APPL",
         "CFBundleExecutable": NAME,
-        "CFBundleIconFile": f"{NAME}.icns",
+        "CFBundleIconFile": f"{ICON}.icns",
         "NSHighResolutionCapable": True,
     }
     launcher = (
@@ -211,7 +225,7 @@ def write_macos(desktop: Path, archive: Path, program: str, args: list[str], icn
     (app / "Contents" / "MacOS" / NAME).chmod(0o755)
     resources = app / "Contents" / "Resources"
     resources.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(icns, resources / f"{NAME}.icns")
+    shutil.copyfile(icns, resources / f"{ICON}.icns")
     return app
 
 
@@ -241,7 +255,7 @@ def write_linux(desktop: Path, archive: Path, program: str, args: list[str], png
     entry = desktop / f"{NAME}.desktop"
     entry.write_text(desktop_entry(archive, program, args, png), encoding="utf-8")
     entry.chmod(entry.stat().st_mode | 0o111)
-    gio = shutil.which("gio")
+    gio = _program_on_path("gio")
     if gio:  # a desktop that gates launchers behind a "trusted" mark (GNOME) is told so
         subprocess.run(  # nosec B603 — a fixed program, its own argv, no shell
             [gio, "set", str(entry), "metadata::trusted", "true"],
@@ -280,13 +294,13 @@ def ensure(*, force: bool = False, skip: bool = False) -> Outcome:
         data = data_dir()
         data.mkdir(parents=True, exist_ok=True)
         if sys.platform == "win32":
-            ico = desktop_icon.write("lodestar-ico", data / f"{NAME}.ico")
+            ico = desktop_icon.write("lodestar-ico", data / f"{ICON}.ico")
             path = write_windows(desktop, archive, program, args, ico)
         elif sys.platform == "darwin":
-            icns = desktop_icon.write("lodestar-icns", data / f"{NAME}.icns")
+            icns = desktop_icon.write("lodestar-icns", data / f"{ICON}.icns")
             path = write_macos(desktop, archive, program, args, icns)
         else:
-            png = desktop_icon.write("lodestar-png", data / f"{NAME}.png")
+            png = desktop_icon.write("lodestar-png", data / f"{ICON}.png")
             path = write_linux(desktop, archive, program, args, png)
         marker.write_text(str(archive), encoding="utf-8")
     except (OSError, ValueError, subprocess.SubprocessError) as exc:

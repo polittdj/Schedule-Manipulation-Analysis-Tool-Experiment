@@ -1,0 +1,8 @@
+wip/notes/session12/LEAD-RULINGS-A178.md
+wip/notes/session12/S12-lead.md
+wip/notes/session12/STAGE-E-G5.md
+wip/notes/session12/NEXT-LEAD-PROMPT.md
+wip/notes/session12/RULES-AUDIT-2026-12-08.md
+wip/notes/session12/audit/DRAFT-RECS-attacked.md
+wip/notes/session12/audit/lead-law1
+wip/notes/session12/audit/measure.py.txt

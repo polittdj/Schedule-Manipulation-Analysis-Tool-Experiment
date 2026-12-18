@@ -229,6 +229,9 @@
     host.appendChild(svg);
     fitAll(fits);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (svg.isConnected) fitAll(fits); });
+    // R-57 (A178): a text the page translator rewrites has a new length, so fit it to its cell
+    // again (fitting sets attributes only, which this does not observe: it cannot re-trigger)
+    if (window.MutationObserver) new MutationObserver(function () { if (svg.isConnected) fitAll(fits); }).observe(svg, { childList: true, subtree: true, characterData: true });
     return svg;
   }
 
@@ -253,16 +256,30 @@
     });
   }
 
+  // LODESTAR 2.5 (stage Pj): a comparison that needs two or more slides arrives as a DECK
+  // (#opcPages: every slide's layout; #opcData is slide 1) and is shown a slide at a time — the
+  // pager, the keys and the print's one marked sheet per slide are onepager_links.js's (its
+  // section 4), which this page hands its painter. One slide: the screen is what it was.
   function boot() {
+    var D = window.SFOnePagerLinks;
+    var was = D ? D.arrival() : 0; // the slide kept across ONE form post: read and removed FIRST, on every arrival
     var host = document.getElementById("opcHost"), data = document.getElementById("opcData");
     if (!host || !data) return;
     var L;
     try { L = JSON.parse(data.textContent || "null"); } catch (e) { L = null; }
     if (!L) return;
-    tip.label = L.status_label; // the status column the lists used (ADR-0539), for the tooltip
-    var svg = paint(host, L);
-    // the operator's logic links (ADR-0539): shafts under the items, heads over them (ADR-0543)
-    if (window.SFOnePagerLinks) { SFOnePagerLinks.paint(svg, L); SFOnePagerLinks.wire(host, "opc"); }
+    function show(where, one) {
+      tip.label = one.status_label; // the status column the lists used (ADR-0539), for the tooltip
+      var svg = paint(where, one);
+      // the operator's logic links (ADR-0539): shafts under the items, heads over them (ADR-0543)
+      if (D) D.paint(svg, one);
+      return svg;
+    }
+    if (!D) { show(host, L); return; }
+    var P = D.pages("opcPages"), at = P ? Math.min(was, P.length - 1) : 0;
+    show(host, P ? P[at] : L);
+    D.wire(host, "opc"); // ONCE: a page change re-marks the picks (D.mark), it never wires again
+    D.deck({ host: host, prefix: "opc", pages: P, first: L, at: at, show: show });
   }
   // ── intake: two slots, each the home.js idiom (a dropped workbook is handed to the SAME form the
   // picker submits, so there is one upload path per slot and it works without fetch) ──

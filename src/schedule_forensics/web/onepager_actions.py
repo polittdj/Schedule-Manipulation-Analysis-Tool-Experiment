@@ -18,26 +18,39 @@ Layering: ``onepager_actions`` -> ``onepager`` / ``onepager_compare`` -> ``htmlk
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    OUTSIDE_DRAWN,
     START_FINISH,
+    Deck,
     OnePagerDoc,
     Window,
+    can_draw,
+    deck_links,
+    deck_notes,
     has_uid_column,
     item_label,
     key_aliases,
     layout_notes,
-    left_off_note,
+    nothing_drawn,
     onepager_tableset,
     parse_date,
     parse_numbered_workbook,
     uid_remedy_of,
+    waits_for_fields,
+    words,
 )
-from schedule_forensics.reports.onepager_compare import compare_tableset, row_label
+from schedule_forensics.reports.onepager_compare import (
+    UNCHANGED,
+    PlacedCompare,
+    compare_tableset,
+    row_label,
+)
 from schedule_forensics.reports.onepager_links import (
     Link,
     PlacedLink,
@@ -52,17 +65,30 @@ from schedule_forensics.reports.onepager_risks import (
     read_risks,
     risks_table,
 )
-from schedule_forensics.reports.pdf import render_onepager_compare_pdf, render_onepager_pdf
+from schedule_forensics.reports.pdf import (
+    render_onepager_compare_deck_pdf,
+    render_onepager_deck_pdf,
+)
 from schedule_forensics.reports.pdf_read import read_pdf_payload
-from schedule_forensics.reports.pptx import render_onepager_compare_pptx, render_onepager_pptx
+from schedule_forensics.reports.pptx import (
+    render_onepager_compare_deck_pptx,
+    render_onepager_deck_pptx,
+)
 from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.session_payload import (
+    DERIVED,
     FORMAT,
+    HEADINGS,
     ROOT,
+    SCHEDULE_FORMAT,
+    VALUES_WIDTH,
     PayloadError,
     Restored,
+    ScheduleSentences,
+    _percent_text,
     build_payload,
     check_format,
+    export_refusal,
     parse_payload,
     payload_bytes,
     payload_from_sheets,
@@ -73,20 +99,24 @@ from schedule_forensics.reports.session_payload import (
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx_numbered
 from schedule_forensics.web.onepager import (
-    left_off_notice,
     link_idents,
     linkable_items,
-    onepager_layout,
+    onepager_deck,
     onepager_view,
     risks_view,
 )
-from schedule_forensics.web.onepager_common import OnePagerSession
+from schedule_forensics.web.onepager_common import (
+    OnePagerSession,
+    compare_source,
+    status_unrecorded,
+    timeline_source,
+)
 from schedule_forensics.web.onepager_compare import (
     change_log_doc,
     compare_link_idents,
     linkable_rows,
+    onepager_compare_deck,
     onepager_compare_doc,
-    onepager_compare_layout,
     onepager_compare_view,
 )
 
@@ -152,12 +182,14 @@ def parse_window(start: str, end: str) -> Window | str:
     """The two date inputs -> an inclusive ``(first, last)`` window, or the refusal sentence.
     The date input sends ISO; a typed date the One-Pager itself reads (``5/1/27``, ``05/2027``
     — a month-only first date is its first day, a month-only last date its last) is taken
-    too. Nothing is guessed: a blank or unreadable side, or a last date before the first,
-    is refused by name and the page keeps its current window."""
+    too. Nothing is guessed: a blank or unreadable side, a date no slide can draw (R-110 N3),
+    or a last date before the first, is refused by name and the page keeps its current window."""
     a, b = parse_date(start.strip()[:40]), parse_date(end.strip()[:40])
     if a is None or b is None:
         bad = [f"“{v.strip()[:40] or 'blank'}”" for v, p in ((start, a), (end, b)) if p is None]
         return f"Date window not applied — enter both dates ({' and '.join(bad)} not read)."
+    if not can_draw(a[0], a[1], b[0], b[1]):  # R-110 N3
+        return f"Date window not applied — {OUTSIDE_DRAWN}."
     if b[1] < a[0]:
         return (
             f"Date window not applied — the last date {b[1].isoformat()} is before the first "
@@ -201,7 +233,17 @@ def read_list(
             "That workbook is a risk register (its header names a probability and an impact), "
             "not a list — drop it on the Risks slot."
         )
-    if _is_export_workbook(data):
+    exported = _export_record(data)
+    if exported is not None:
+        if exported["format"] == SCHEDULE_FORMAT or any(
+            item.get("derived") for item in exported["lists"].values()
+        ):
+            # a schedule's slide: its "List (restore)" sheet is a schedule's rows, which the
+            # sheet parser misreads (G29) — so no invitation to drop it as a list (G45 d)
+            return (
+                "That workbook is a LODESTAR export, not a list — drop it on “Restore a slide” "
+                "to bring its slide back."
+            )
         return (
             "That workbook is a LODESTAR export, not a list — drop it on “Restore a slide” to "
             "bring its slide back, or drop its “List (restore)” sheet as a list of its own."
@@ -226,15 +268,22 @@ def _is_risk_register(sheets: dict[str, list[tuple[int, list[str]]]]) -> bool:
 
 def _is_export_workbook(data: bytes) -> bool:
     """Whether the workbook carries the settings sheet every LODESTAR export does (ADR-0544)."""
+    return _export_record(data) is not None
+
+
+def _export_record(data: bytes) -> dict[str, Any] | None:
+    """The record an export workbook's settings sheet describes, read at two columns — the
+    tolerant door (:func:`payload_from_sheets` refuses no number it can read, whole or not, so a
+    list slot still knows an export for one) — or ``None`` when the workbook is not an export."""
     try:
         sheets = read_xlsx_numbered(data, max_columns=2)
     except XlsxError:
-        return False
+        return None
     try:
-        payload_from_sheets(sheets)
+        record: dict[str, Any] = payload_from_sheets(sheets)[ROOT]
     except PayloadError:
-        return False
-    return True
+        return None
+    return record
 
 
 def _why_empty(doc: OnePagerDoc) -> str:
@@ -321,20 +370,77 @@ def set_window(st: OnePagerSession, start: str, end: str, action: str) -> None:
     st.onepager_is_error = False
 
 
+def _cleared_words(st: OnePagerSession, page: str) -> str:
+    """DD (R-84 (3), R-88 L1 / L4): the clear message when a document of the session carries a
+    status date, or the page draws a restored list whose export recorded none; "" keeps today's."""
+    compare = page == "compare"
+    here = st.onepager_current if compare else st.onepager
+    sd = getattr(here, "status_date", None) if here is not None else None
+    if sd is not None:
+        return (
+            "Data date cleared — on this page the red line is drawn at the "
+            + ("CURRENT schedule's" if compare else "file's")
+            + f" status date, {sd.isoformat()}; each page follows its own schedule's status date, "
+            "or the computer's date where it has none."
+        )
+    if status_unrecorded(here):
+        return (
+            "Data date cleared — the red line is drawn at the computer's date: the restored file "
+            "does not record "
+            + ("the CURRENT schedule's" if compare else "this schedule's")
+            + " status date. Load the schedule itself to use it."
+        )
+    docs = (st.onepager, st.onepager_prior, st.onepager_current)
+    if any(getattr(d, "status_date", None) is not None for d in docs if d is not None):
+        return (
+            "Data date cleared — on this page the red line is drawn at the computer's date; each "
+            "page follows its own schedule's status date, or the computer's date where it has none."
+        )
+    return ""
+
+
+def _swapped_words(st: OnePagerSession) -> str:
+    """DD (R-84 (3), R-88 L1): what Swap did to the Compare page's data date, said only when
+    nothing is typed and the date it starts at moved — the new CURRENT's status date, or the
+    computer's date (and, for a restored list whose export recorded none, why)."""
+    if st.onepager_today is not None:
+        return ""
+    prior = st.onepager_prior  # the CURRENT before the swap
+    before = getattr(prior, "status_date", None) if prior is not None else None
+    now = st.onepager_current
+    after = getattr(now, "status_date", None) if now is not None else None
+    if after == before:
+        return ""
+    if after is not None:
+        return f" The data date is now the CURRENT schedule's status date, {after.isoformat()}."
+    if status_unrecorded(now):
+        return (
+            " The data date is now the computer's date: the restored file does not record the "
+            "CURRENT schedule's status date. Load the schedule itself to use it."
+        )
+    return " The data date is now the computer's date."
+
+
 def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
     """Set or clear the operator's DATA DATE — the red line both One-Pager slides draw, its
     caption and its legend entry (ADR-0541). ONE setting for both pages: ``page``
     (``"onepager"`` or ``"compare"``) only says whose banner carries the one-shot message. A
     date the One-Pager itself reads (ISO from the date input, ``3/1/27``, ``March 1, 2027``) is
     taken; anything else is refused by name and the setting stays as it was. ``"clear"`` returns
-    the slides to the computer's date."""
+    each page to its own default: the status date of the schedule that page draws (Compare: the
+    CURRENT's; DD, R-84 (3)), else the computer's date — an Excel list, a schedule without one,
+    and every POLARIS² page, whose lists never carry one. The message says which."""
     if action == "clear":
         st.onepager_today = None
         msg, error = "Data date cleared — the red line is drawn at the computer's date.", False
+        msg = _cleared_words(st, page) or msg
     else:
         got = parse_date(value.strip()[:40])
         if got is None:
             msg = f"Data date not applied — “{value.strip()[:40] or 'blank'}” not read."
+            error = True
+        elif not can_draw(got[0]):  # R-110 N3 (ATTACK-R A-2): the data date is a drawn date too
+            msg = f"Data date not applied — {OUTSIDE_DRAWN}."
             error = True
         else:
             st.onepager_today = got[0]
@@ -419,6 +525,7 @@ def swap_compare(st: OnePagerSession) -> None:
     )
     st.onepager_compare_title = ""
     st.onepager_compare_msg = "Prior and current swapped."
+    st.onepager_compare_msg += _swapped_words(st)
     st.onepager_compare_is_error = False
 
 
@@ -550,14 +657,17 @@ def _names_ids(items: list[dict[str, Any]]) -> bool:
     return any(str(it.get("uid") or "").strip() for it in items if it.get("kind", "item") == "item")
 
 
-def _from_shapes(page: str, ids: bool = False) -> str:
+def _from_shapes(page: str, ids: bool = False, schedules: Collection[str] = ()) -> str:
     """What a restore from a deck's SHAPES says it could not bring back (ADR-0544; reworded
     for ADR-0545). A shape's alt text names its row — swimlane, item, dates, completion, and
     since ADR-0545 its Unique ID and, on a Compare slide, the name and swimlane a renamed or
     moved task had — so the sentence names only what NO shape carries: a row the slide did not
     draw (skipped by the reader, outside the date window, or past what one slide holds), the
     risk register, and on a Compare slide the PRIOR list's Complete column (a ghost says where
-    the task was, never whether it was done).
+    the task was, never whether it was done). LODESTAR 2.5 (R-21): a deck whose Title marks a
+    schedule slot (``schedules``) was written by a program that reads schedules — none released
+    before 2.5, and 2.5 leaves nothing off for space — so its sentence drops "past what one slide
+    holds"; every other deck keeps it (it may be a released crowded deck: the 2.4 promise).
 
     And, when the shapes name ids (``ids``), the PRIOR list's OWN Unique IDs (the review of
     2026-12-01): an item's record carries one id — its CURRENT row's when it has one — so the
@@ -565,32 +675,82 @@ def _from_shapes(page: str, ids: bool = False) -> str:
     (a pair matched by swimlane and name: a blank cell, an id repeated in the prior list) the
     restored page then counts the pair as matched by Unique ID and no longer reports the
     repeat (unless the current rows repeat an id too). The slide is the same; the sentence
-    names what was rebuilt."""
-    rows = "rows the slide left off (skipped, outside its window, or past what one slide holds)"
-    if page == "compare" and ids:
-        lost = (
-            f"{rows}, the risk register, the PRIOR list's Complete column and the PRIOR list's "
-            "own Unique IDs — the prior row of every matched item was rebuilt with the Unique "
-            "ID its CURRENT row carries, so a pair the lists matched by swimlane and name may "
-            "read here as matched by Unique ID, and a Unique ID repeated in the PRIOR list may "
-            "go unreported"
+    names what was rebuilt.
+
+    ``schedules`` are the slots the deck's Title marks as derived from a schedule (LODESTAR 2.5,
+    CONTRACT G27). Such a slot's shapes carry each task's shape and percent complete — so a PRIOR
+    schedule loses no completion — and its own Unique IDs, which a schedule never repeats and
+    which an item's record carries whenever its CURRENT row has none or the same; what the deck
+    lost with its record is NAMED: the extra fields, the driving slack, and the fields chosen as
+    swimlane and include flag with the tasks the selection left out — and, where the slide shaded
+    a schedule's bars (the Timeline's schedule; on Compare the CURRENT side only), each task's
+    finished part (LODESTAR 2.5: the record's done part; the alt text never carries it). With no
+    schedule slot the sentence is the Excel list's, word for word."""
+    marked = set(schedules)
+    every = marked >= ({"prior", "current"} if page == "compare" else {"list"})
+    # LODESTAR 2.5 (R-21): a deck whose Title marks a schedule slot was written by a program that
+    # reads schedules — none released before 2.5, which leaves no row off for space — so its
+    # shapes lack only what lay outside the window; any other deck may be a released crowded one
+    held = "outside its window" if marked else "outside its window, or past what one slide holds"
+    lost = [
+        f"tasks the slide left off ({held})"
+        if every
+        else f"rows the slide left off (skipped, {held})"
+    ]
+    lost.append("the risk register")
+    if page == "compare" and "prior" not in marked:
+        lost.append("the PRIOR list's Complete column")
+    if page == "compare" and ids and "prior" not in marked:
+        lost.append(
+            "the PRIOR list's own Unique IDs — the prior row of every matched item was rebuilt "
+            "with the Unique ID its CURRENT row carries, so a pair the lists matched by swimlane "
+            "and name may read here as matched by Unique ID, and a Unique ID repeated in the "
+            "PRIOR list may go unreported"
         )
-    elif page == "compare":
-        lost = f"{rows}, the risk register and the PRIOR list's Complete column"
-    else:
-        lost = f"{rows} and the risk register"
+    said = (
+        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is not "
+        f"restored: {', '.join(lost[:-1])} and {lost[-1]}."
+    )
+    if not marked:
+        return said
+    if page == "compare":
+        whose = "each schedule's" if every else f"the {sorted(marked)[0].upper()} schedule's"
+        if "current" in marked:
+            # a Compare slide shades the CURRENT bars only: their finished parts were drawn
+            return (
+                f"{said} Any extra fields, each task's finished part (where its shading ends) and "
+                "the driving slack were in the record this deck has lost, with "
+                f"{whose} swimlane field, include flag and left-out tasks."
+            )
+        return (
+            f"{said} Any extra fields and the driving slack were in the record this deck has "
+            f"lost, with {whose} swimlane field, include flag and left-out tasks."
+        )
     return (
-        " Rebuilt from the deck's shapes — its record was gone — so what no shape carries is "
-        f"not restored: {lost}."
+        f"{said} Any extra fields and each task's finished part (where its shading ends) were in "
+        "the record this deck has lost, with the schedule's swimlane field, include flag and "
+        "left-out tasks."
     )
 
 
 def restore_export(
-    st: OnePagerSession, page: str, filename: str | None, data: bytes, *, max_bytes: int
+    st: OnePagerSession,
+    page: str,
+    filename: str | None,
+    data: bytes,
+    *,
+    max_bytes: int,
+    schedule_sentences: ScheduleSentences | None = None,
 ) -> Restored | str:
     """Put the slide an export carries back on the session — the lists through the parser,
     the settings, the logic links, the risk register — or the sentence saying why not. The
-    export's kind is read from its BYTES; the slide lands on the page it came from."""
+    export's kind is read from its BYTES; the slide lands on the page it came from.
+
+    A list derived from a schedule (format 4) is rebuilt by the record's positional reader, its
+    sentences by ``schedule_sentences`` — ``web.lodestar_schedule.schedule_sentences``, which this
+    module may not import (it sits above it in the view layer), so LODESTAR's one door hands it in;
+    with none such a record is refused by name. A record refused for what it holds leaves the
+    session as it was."""
     if len(data) > max_bytes:
         return f"Nothing restored — file exceeds the {max_bytes // (1024 * 1024)} MB cap."
     kind = sniff_export(data)
@@ -609,8 +769,19 @@ def restore_export(
                 payload = parse_payload(deck.payload)
             elif deck.items:
                 payload = _payload_from_deck(deck.settings or {}, deck.items, page, name)
-                got = restore_payload(st, payload, risks_reader=parse_risk_workbook)
-                said = _from_shapes(got.page, _names_ids(deck.items))
+                got = restore_payload(
+                    st,
+                    payload,
+                    risks_reader=parse_risk_workbook,
+                    schedule_sentences=schedule_sentences,
+                )
+                # the slots the Title marks as a schedule's — and, with none, the call (and the
+                # sentence) an Excel list's deck always had
+                marked = _marked(deck.settings or {}, got.page)
+                ids = _names_ids(deck.items)
+                said = (
+                    _from_shapes(got.page, ids, marked) if marked else _from_shapes(got.page, ids)
+                )
                 return Restored(got.page, got.message + said, got.counts)
             else:
                 return _NOT_AN_EXPORT
@@ -625,9 +796,33 @@ def restore_export(
             check_format(payload[ROOT])
         else:
             return _NOT_AN_EXPORT
+        # a schedule's list is refused here when its record is one no export writes — before
+        # the session is touched (every list is read first)
+        return restore_payload(
+            st, payload, risks_reader=parse_risk_workbook, schedule_sentences=schedule_sentences
+        )
     except PayloadError as exc:
         return f"Nothing restored from {name}: {exc}."
-    return restore_payload(st, payload, risks_reader=parse_risk_workbook)
+
+
+#: The sheet a schedule's rows stand in for — ``web.lodestar_schedule.SHEET``, which this module
+#: may not import (it sits above it in the view layer); a schedule rebuilt from a deck names it too.
+_SCHEDULE_SHEET = "Schedule"
+
+
+def _marked(settings: Mapping[str, Any], page: str) -> tuple[str, ...]:
+    """The slots of ``page`` a deck's Title marks as derived from a schedule — the ``derived``
+    key ``_record`` writes into the settings (CONTRACT G27, attack SK1-03): what a deck that lost
+    its record rebuilds by position, never through the sheet parser."""
+    derived = settings.get("derived")
+    if not isinstance(derived, dict):
+        return ()
+    slots = ("prior", "current") if page == "compare" else ("list",)
+    return tuple(slot for slot in slots if derived.get(slot) == DERIVED)
+
+
+def _text(value: Any) -> str:
+    return "" if value is None else str(value)
 
 
 def _payload_from_deck(
@@ -638,10 +833,20 @@ def _payload_from_deck(
     the Title shape the settings and the links. The rows are written in the template's layout,
     so the parser reads them as a dropped list would — WITH the Unique-ID column when any shape
     names an id (``uid``; ADR-0545), and then the record is format 2, as an export of such a
-    list is. A deck whose shapes name none rebuilds the five-column list it always did."""
-    landed = settings.get("page") if settings.get("page") in ("timeline", "compare") else page
+    list is. A deck whose shapes name none rebuilds the five-column list it always did.
+
+    A slot the Title marks as derived from a schedule (:func:`_marked`, LODESTAR 2.5, CONTRACT
+    G27) is rebuilt as a schedule's list instead — format 4, read back by the record's POSITIONAL
+    reader, never the sheet parser (G29): its rows the shapes' swimlane, Unique ID, name and
+    STORED dates, each row's values its shape and percent complete as the shape's alt text says
+    them. What no shape carries is never made up: no field's key (the swimlane field and the
+    include flag are ``""``), no extra field, no left-out task, and on Compare the pair's state
+    with no target and both switches off — the restore's sentence names each as lost
+    (:func:`_from_shapes`)."""
+    landed = str(settings["page"]) if settings.get("page") in ("timeline", "compare") else page
     real = [it for it in items if it.get("kind", "item") == "item"]
     with_ids = _names_ids(items)
+    marked = _marked(settings, landed)
 
     def rows(selected: list[dict[str, Any]]) -> list[list[Any]]:
         out: list[list[Any]] = [[1, list(_TEMPLATE_HEAD if with_ids else _LEGACY_HEAD)]]
@@ -659,6 +864,36 @@ def _payload_from_deck(
             out.append([n, cells])
         return out
 
+    def listed(slot: str, selected: list[dict[str, Any]], source: str) -> dict[str, Any]:
+        if slot not in marked:
+            return {"source": source, "sheet": "Sheet1", "layout": None, "rows": rows(selected)}
+        written: list[list[Any]] = [[1, list(HEADINGS)]]
+        values: list[list[str]] = []
+        for n, it in enumerate(selected, start=2):
+            uid = _text(it.get("uid"))
+            cells = [_text(it.get(k)) for k in ("lane", "name", "start", "finish")]
+            written.append([n, [cells[0], uid, cells[1], cells[2], cells[3], ""]])
+            shown = [_text(it.get("percent")), _text(it.get("shape"))]
+            values.append([str(n), uid, *shown, *[""] * (VALUES_WIDTH - 4)])
+        out: dict[str, Any] = {
+            "source": source,
+            "sheet": _SCHEDULE_SHEET,
+            "layout": None,
+            "rows": written,
+            "derived": DERIVED,
+            "lane": "",
+            "include": "",
+            "extras": [],
+            "values": values,
+            "left_out": [],
+        }
+        if landed == "compare":
+            out["slack"] = {"target": None, "show": False, "change": False}
+        status = settings.get("status")
+        if isinstance(status, dict) and slot in status:
+            out["status_date"] = status[slot]  # validated by schedule_from_record, the one reader
+        return out
+
     raw_sources = settings.get("sources")
     sources: dict[str, Any] = raw_sources if isinstance(raw_sources, dict) else {}
     lists: dict[str, Any] = {}
@@ -669,11 +904,14 @@ def _payload_from_deck(
             # the PRIOR list's row of a shape: under the name and swimlane the task HAD, when
             # the shape says so (``prior_name`` / ``prior_lane`` — a pair matched by Unique ID
             # that was renamed or moved, ADR-0545). Never the current ones written back into
-            # the prior list: that would launder the rename away.
+            # the prior list: that would launder the rename away. A schedule's row drawn once
+            # says its PRIOR shape and percent the same way, where they differ (LODESTAR 2.5).
             return {
                 **it,
                 "name": it.get("prior_name") or it.get("name", ""),
                 "lane": it.get("prior_lane") or it.get("lane", ""),
+                "shape": it.get("prior_shape") or it.get("shape"),
+                "percent": it.get("prior_percent") or it.get("percent"),
             }
 
         # a moved row's ghost is the prior row; an UNCHANGED row is drawn once, so its prior
@@ -681,29 +919,16 @@ def _payload_from_deck(
         prior = [was(it) for it in real if it.get("side") == "prior"] + [
             was(it) for it in current if it.get("status") == "unchanged"
         ]
-        lists["prior"] = {
-            "source": str(sources.get("prior") or f"{name} (prior)"),
-            "sheet": "Sheet1",
-            "layout": None,
-            "rows": rows(prior),
-        }
-        lists["current"] = {
-            "source": str(sources.get("current") or f"{name} (current)"),
-            "sheet": "Sheet1",
-            "layout": None,
-            "rows": rows(current),
-        }
+        lists["prior"] = listed("prior", prior, str(sources.get("prior") or f"{name} (prior)"))
+        lists["current"] = listed(
+            "current", current, str(sources.get("current") or f"{name} (current)")
+        )
     else:
-        lists["list"] = {
-            "source": str(sources.get("list") or name),
-            "sheet": "Sheet1",
-            "layout": None,
-            "rows": rows(real),
-        }
+        lists["list"] = listed("list", real, str(sources.get("list") or name))
     links = settings.get("links") if isinstance(settings.get("links"), list) else []
     return {
         "lodestar": {
-            "format": FORMAT if with_ids else 1,
+            "format": SCHEDULE_FORMAT if marked else FORMAT if with_ids else 1,
             "program": str(settings.get("program", "")),
             "page": landed,
             "title": str(settings.get("title", "")),
@@ -717,11 +942,22 @@ def _payload_from_deck(
     }
 
 
-def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict[str, Any]]:
+def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict[str, Any]] | str:
     """The export's record as bytes, and the settings the PowerPoint's Title shape also carries
-    (the record's settings plus the links and the sources — what the alt-text fallback needs)."""
+    (the record's settings plus the links and the sources — what the alt-text fallback needs) —
+    or the sentence refusing the export: a schedule's record larger than any reader takes
+    (:func:`~schedule_forensics.reports.session_payload.export_refusal`, G24).
+
+    A slot derived from a schedule is MARKED in those settings, ``derived: {slot: "schedule"}``
+    (CONTRACT G27, attack SK1-03: the painter writes what it is handed), so a deck that loses its
+    record can still say which of its slots was a schedule; an Excel list's settings carry no such
+    key, and keep their bytes (B0's pins)."""
     payload = build_payload(st, page, program=generator, today=st.onepager_today)
     rec = payload["lodestar"]
+    raw = payload_bytes(payload)
+    refused = export_refusal(payload, raw)
+    if refused:
+        return refused
     settings = {
         "page": rec["page"],
         "title": rec["title"],
@@ -732,7 +968,19 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         "links": rec["links"],
         "sources": {slot: item["source"] for slot, item in rec["lists"].items()},
     }
-    return payload_bytes(payload), settings
+    derived = {
+        slot: DERIVED for slot, item in rec["lists"].items() if item.get("derived") == DERIVED
+    }
+    if derived:
+        settings["derived"] = derived
+    # DD (R-88 L2): the Title carries the record's status date of the DRAWN slot — the record's
+    # own key, so the two can never say different dates — so a deck that loses its record
+    # restores the date it drew (ATTACK-DD G-1). Never under a typed date (the record has none).
+    drawn_slot = "current" if rec["page"] == "compare" else "list"
+    status = rec["lists"].get(drawn_slot, {}).get("status_date")
+    if status is not None:
+        settings["status"] = {drawn_slot: status}
+    return raw, settings
 
 
 # ── logic links (both pages) ──────────────────────────────────────────────────────────────────
@@ -818,6 +1066,97 @@ def attachment(title: str, fallback: str, ext: str) -> str:
     return f"attachment; filename=\"{safe or fallback}.{ext}\"; filename*=UTF-8''{real}"
 
 
+def _facts(doc: OnePagerDoc | None) -> dict[str, dict[str, str]]:
+    """What a schedule's item shapes add to their alt text (LODESTAR 2.5, CONTRACT G27): by
+    Unique ID, each drawn task's ``shape`` and its ``percent`` complete as the RECORD writes it
+    (``0`` is ``"0"``) — taken from the DOCUMENT, never from the layout, which carries neither
+    (attack SK1-01). An Excel list's document adds nothing: ``{}``."""
+    if doc is None or doc.derived != DERIVED:
+        return {}
+    return {it.uid: {"shape": it.shape, "percent": _percent_text(it.percent)} for it in doc.items}
+
+
+def _compare_facts(
+    st: OnePagerSession, items: Sequence[PlacedCompare]
+) -> dict[tuple[str, str], dict[str, str]] | None:
+    """The Compare slide's facts by ``(side, Unique ID)``: a ghost's from the PRIOR document, a
+    solid shape's from the CURRENT one. A row drawn ONCE (unchanged: its ghost would sit under its
+    bar) has no PRIOR shape, so its one shape also says the PRIOR side's shape and percent where
+    they differ from its own (``prior_shape`` / ``prior_percent``, ADR-0545's rule for a renamed
+    pair's ``prior_name``) — a deck that lost its record then rebuilds the PRIOR row as the PRIOR
+    document had it, never as a copy of the CURRENT one. ``None`` when neither slot is a
+    schedule: the deck is written exactly as before. ``items`` are the drawn rows of EVERY page of
+    the deck (LODESTAR 2.5): a row on slide 2 is described as a row on slide 1 is."""
+    prior, current = _facts(st.onepager_prior), _facts(st.onepager_current)
+    if not prior and not current:
+        return None
+    out = {("prior", uid): dict(fact) for uid, fact in prior.items()}
+    out.update({("current", uid): dict(fact) for uid, fact in current.items()})
+    for p in items:
+        if p.status != UNCHANGED or p.uid not in prior:
+            continue
+        mine = current.get(p.uid, {})
+        was = {f"prior_{key}": text for key, text in prior[p.uid].items() if mine.get(key) != text}
+        if was:
+            out.setdefault(("current", p.uid), {}).update(was)
+    return out
+
+
+def _no_timeline_slide(doc: OnePagerDoc | None) -> str:
+    """Why the Timeline has no slide to export: a date window that holds no item; a SCHEDULE
+    that draws no task yet — said in the document's own words (what to choose, or that no task
+    is flagged: CONTRACT G30), never that a list is missing; or nothing loaded at all."""
+    if doc is not None and doc.items:
+        return "no item falls inside the date window — there is no slide to export"
+    if doc is not None and words(doc.derived).schedule:
+        return f"{nothing_drawn(doc)} There is no slide to export."
+    return "load a one-pager list first — there is no slide to export"
+
+
+def _no_compare_slide(st: OnePagerSession) -> str:
+    """Why Compare has no slide to export — as :func:`_no_timeline_slide`: with a SCHEDULE in a
+    slot the sentence says which slot is empty, or why each file draws nothing."""
+    full = onepager_compare_doc(st)
+    if full is not None and full.rows:
+        return "no compared item falls inside the date window — there is no slide"
+    slots = (("PRIOR", st.onepager_prior), ("CURRENT", st.onepager_current))
+    if not any(doc is not None and words(doc.derived).schedule for _slot, doc in slots):
+        return "load a PRIOR and a CURRENT one-pager list first — there is no slide"
+    empty = _empty_slot(st)
+    if empty:
+        return f"{empty} — there is no slide"
+    waiting = [slot for slot, doc in slots if waits_for_fields(doc)]
+    if waiting and any(doc is not None and doc.items for _slot, doc in slots):
+        # the pair's gate (LODESTAR 2.5): one file draws items, and nothing is compared while
+        # the schedule beside it has no swimlane field or include flag chosen
+        return (
+            f"the {waiting[0]} schedule waits for its swimlane field and include flag — "
+            "nothing is compared yet, so there is no slide"
+        )
+    why = " ".join(
+        f"{slot}: {nothing_drawn(doc) if words(doc.derived).schedule else _NO_ITEMS_IN_LIST}"
+        for slot, doc in slots
+        if doc is not None
+    )
+    return f"no task is drawn yet — there is no slide. {why}"
+
+
+def _empty_slot(st: OnePagerSession) -> str:
+    """``the CURRENT slot is empty: Compare needs a PRIOR and a CURRENT`` when one slot holds a
+    SCHEDULE and the other nothing — ``""`` otherwise (two documents; or no schedule, where
+    today's "load a PRIOR and a CURRENT one-pager list first" stands)."""
+    slots = (("PRIOR", st.onepager_prior), ("CURRENT", st.onepager_current))
+    if not any(doc is not None and words(doc.derived).schedule for _slot, doc in slots):
+        return ""
+    empty = [slot for slot, doc in slots if doc is None]
+    return f"the {empty[0]} slot is empty: Compare needs a PRIOR and a CURRENT" if empty else ""
+
+
+#: What :func:`_no_compare_slide` says of an Excel list that stands beside a schedule and holds
+#: no item either.
+_NO_ITEMS_IN_LIST = "The list has no usable item."
+
+
 def onepager_pptx(
     st: OnePagerSession,
     today: dt.date,
@@ -830,28 +1169,27 @@ def onepager_pptx(
     the slide's data date, ``prepared`` the computer's date the deck says it was generated on
     (``today`` when not given — ADR-0541)."""
     made = today if prepared is None else prepared
-    lay = onepager_layout(st, today, made)
+    deck = onepager_deck(st, today, made)
     doc, _omitted = onepager_view(st)
-    if lay is None or doc is None:
-        if st.onepager is not None and st.onepager.items:
-            return "no item falls inside the date window — there is no slide to export"
-        return "load a one-pager list first — there is no slide to export"
-    source = (
-        f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
-        f"by {generator}"
-    )
-    payload, settings = _record(st, "timeline", generator)
+    if deck is None or doc is None:
+        return _no_timeline_slide(st.onepager)
+    source = timeline_source(doc, made, generator)
+    recorded = _record(st, "timeline", generator)
+    if isinstance(recorded, str):
+        return recorded
+    payload, settings = recorded
     return Download(
-        render_onepager_pptx(
-            lay,
+        render_onepager_deck_pptx(
+            deck,
             marking=marking,
             source=source,
             product=generator,
             payload=payload,
             settings=settings,
+            facts=_facts(st.onepager) or None,
         ),
         PPTX_MEDIA,
-        attachment(lay.title, "one-pager", "pptx"),
+        attachment(deck.pages[0].title, "one-pager", "pptx"),
     )
 
 
@@ -862,25 +1200,24 @@ def onepager_pdf(
     generator: str,
     prepared: dt.date | None = None,
 ) -> Download | str:
-    """The Timeline slide as a one-page PDF carrying its record (ADR-0544) — or the refusal."""
+    """The Timeline slides as a PDF carrying its record (ADR-0544) — one page per slide of the
+    deck (LODESTAR 2.5) — or the refusal."""
     made = today if prepared is None else prepared
-    lay = onepager_layout(st, today, made)
+    deck = onepager_deck(st, today, made)
     doc, _omitted = onepager_view(st)
-    if lay is None or doc is None:
-        if st.onepager is not None and st.onepager.items:
-            return "no item falls inside the date window — there is no slide to export"
-        return "load a one-pager list first — there is no slide to export"
-    source = (
-        f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
-        f"by {generator}"
-    )
-    payload, _settings = _record(st, "timeline", generator)
+    if deck is None or doc is None:
+        return _no_timeline_slide(st.onepager)
+    source = timeline_source(doc, made, generator)
+    recorded = _record(st, "timeline", generator)
+    if isinstance(recorded, str):
+        return recorded
+    payload, _settings = recorded
     return Download(
-        render_onepager_pdf(
-            lay, marking=marking, source=source, product=generator, payload=payload
+        render_onepager_deck_pdf(
+            deck, marking=marking, source=source, product=generator, payload=payload
         ),
         PDF_MEDIA,
-        attachment(lay.title, "one-pager", "pdf"),
+        attachment(deck.pages[0].title, "one-pager", "pdf"),
     )
 
 
@@ -891,31 +1228,30 @@ def compare_pptx(
     generator: str,
     prepared: dt.date | None = None,
 ) -> Download | str:
-    """The compare slide, as native PowerPoint shapes — or the refusal sentence."""
+    """The compare slides, as native PowerPoint shapes — one slide per page of the deck
+    (LODESTAR 2.5) — or the refusal sentence."""
     made = today if prepared is None else prepared
-    lay = onepager_compare_layout(st, today, made)
+    deck = onepager_compare_deck(st, today, made)
     doc, _omitted = onepager_compare_view(st)
-    if lay is None or doc is None:
-        full = onepager_compare_doc(st)
-        if full is not None and full.rows:
-            return "no compared item falls inside the date window — there is no slide"
-        return "load a PRIOR and a CURRENT one-pager list first — there is no slide"
-    source = (
-        f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
-        f"moves in calendar days · generated {made.isoformat()} by {generator}"
-    )
-    payload, settings = _record(st, "compare", generator)
+    if deck is None or doc is None:
+        return _no_compare_slide(st)
+    source = compare_source(doc, made, generator)
+    recorded = _record(st, "compare", generator)
+    if isinstance(recorded, str):
+        return recorded
+    payload, settings = recorded
     return Download(
-        render_onepager_compare_pptx(
-            lay,
+        render_onepager_compare_deck_pptx(
+            deck,
             marking=marking,
             source=source,
             product=generator,
             payload=payload,
             settings=settings,
+            facts=_compare_facts(st, [p for page in deck.pages for p in page.items]),
         ),
         PPTX_MEDIA,
-        attachment(lay.title, "one-pager-compare", "pptx"),
+        attachment(deck.pages[0].title, "one-pager-compare", "pptx"),
     )
 
 
@@ -926,39 +1262,45 @@ def compare_pdf(
     generator: str,
     prepared: dt.date | None = None,
 ) -> Download | str:
-    """The Compare slide as a one-page PDF carrying its record (ADR-0544) — or the refusal."""
+    """The Compare slides as a PDF carrying its record (ADR-0544) — one page per slide of the
+    deck (LODESTAR 2.5) — or the refusal."""
     made = today if prepared is None else prepared
-    lay = onepager_compare_layout(st, today, made)
+    deck = onepager_compare_deck(st, today, made)
     doc, _omitted = onepager_compare_view(st)
-    if lay is None or doc is None:
-        full = onepager_compare_doc(st)
-        if full is not None and full.rows:
-            return "no compared item falls inside the date window — there is no slide"
-        return "load a PRIOR and a CURRENT one-pager list first — there is no slide"
-    source = (
-        f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
-        f"moves in calendar days · generated {made.isoformat()} by {generator}"
-    )
-    payload, _settings = _record(st, "compare", generator)
+    if deck is None or doc is None:
+        return _no_compare_slide(st)
+    source = compare_source(doc, made, generator)
+    recorded = _record(st, "compare", generator)
+    if isinstance(recorded, str):
+        return recorded
+    payload, _settings = recorded
     return Download(
-        render_onepager_compare_pdf(
-            lay, marking=marking, source=source, product=generator, payload=payload
+        render_onepager_compare_deck_pdf(
+            deck, marking=marking, source=source, product=generator, payload=payload
         ),
         PDF_MEDIA,
-        attachment(lay.title, "one-pager-compare", "pdf"),
+        attachment(deck.pages[0].title, "one-pager-compare", "pdf"),
     )
 
 
-def _left_off_notes(lay: Any) -> list[str]:
-    """What the workbook's Notes table says about the rows a full slide leaves off (ADR-0545):
-    the layout's own sentence — how many and why — then the rows by name. The workbook's tables
-    hold EVERY row whatever the slide could draw; this is how it says which of them the slide
-    of this very export does not show. ``[]`` when the slide holds the whole list (or there is
-    no slide)."""
-    if lay is None:
+def _deck_notes(deck: Deck | None) -> list[str]:
+    """What the workbook's Notes table says about the slides (LODESTAR 2.5, stage P): nothing is
+    left off for space on any export, so no left-off sentence — and on a deck of two or more
+    slides its one sentence saying how many and why (page 1's first note, the deck's own words:
+    :func:`~schedule_forensics.reports.onepager.slides_note`). ``[]`` for one slide, or none."""
+    if deck is None or len(deck.pages) < 2:
         return []
-    lead, gone, _rest = left_off_notice(lay)
-    return [lead, *left_off_note(gone)] if gone else []
+    return deck_notes(deck)[:1]
+
+
+def _deck_link_parts(deck: Deck | None, why: str) -> tuple[list[PlacedLink], list[str]]:
+    """The workbook's "Logic links" inputs over EVERY page of the deck (LODESTAR 2.5): the links
+    drawn on any slide, and every page's link notes in page order — a link across two slides is
+    drawn on neither and named from each end; a link handed to one page is noted once. With no
+    deck, nothing drawn and ``why``."""
+    if deck is None:
+        return [], [why]
+    return deck_links(deck), [n for page in deck.pages for n in page.link_notes]
 
 
 def onepager_workbook(
@@ -969,18 +1311,21 @@ def onepager_workbook(
     doc, omitted = onepager_view(st)
     if doc is None:
         return "load a one-pager list first — there is nothing to export"
-    lay = onepager_layout(st, today, prepared)
+    deck = onepager_deck(st, today, prepared)
     ts = onepager_tableset(
         doc,
         st.onepager_window,
         omitted,
-        extra_notes=(*layout_notes(doc), *_left_off_notes(lay)),
+        extra_notes=(*layout_notes(doc), *_deck_notes(deck)),
     )
     # no slide at all: the window hid every item — or the list has none to show (review SKL-5)
-    why = _NO_SLIDE if st.onepager is not None and st.onepager.items else _NO_ITEMS
-    ts = _with_links(
-        ts, st.onepager_links, lay.links if lay else [], lay.link_notes if lay else [why]
-    )
+    # — or it is a schedule that draws no task yet, which is no list without a usable item
+    said = words(doc.derived)
+    if st.onepager is not None and st.onepager.items:
+        why = _NO_SLIDE_TASKS if said.schedule else _NO_SLIDE
+    else:
+        why = _NO_TASKS if said.schedule else _NO_ITEMS
+    ts = _with_links(ts, st.onepager_links, *_deck_link_parts(deck, why))
     return _with_record(st, "timeline", ts, st.onepager_window, generator)
 
 
@@ -992,23 +1337,27 @@ def compare_workbook(
     log" sheet is the whole comparison's (:func:`change_log_doc` — the complete record)."""
     doc, omitted = onepager_compare_view(st)
     if doc is None:
+        empty = _empty_slot(st)
+        if empty:
+            return f"{empty} — nothing to export"
         return "load a PRIOR and a CURRENT one-pager list first — nothing to export"
-    lay = onepager_compare_layout(st, today, prepared)
+    deck = onepager_compare_deck(st, today, prepared)
     ts = compare_tableset(
         doc,
         st.onepager_compare_window,
         omitted,
-        extra_notes=_left_off_notes(lay),
+        extra_notes=_deck_notes(deck),
         full=change_log_doc(st),
     )
     full = onepager_compare_doc(st)
-    why = _NO_SLIDE if full is not None and full.rows else _NO_ROWS
-    ts = _with_links(
-        ts,
-        st.onepager_compare_links,
-        lay.links if lay else [],
-        lay.link_notes if lay else [why],
-    )
+    with_schedule = doc.said.schedule or doc.said.mixed
+    if full is not None and full.rows:
+        why = _NO_SLIDE_FILES if with_schedule else _NO_SLIDE
+    elif waits_for_fields(st.onepager_prior) or waits_for_fields(st.onepager_current):
+        why = _WAITS_FOR_FIELDS
+    else:
+        why = _NO_FILE_ROWS if with_schedule else _NO_ROWS
+    ts = _with_links(ts, st.onepager_compare_links, *_deck_link_parts(deck, why))
     return _with_record(st, "compare", ts, st.onepager_compare_window, generator)
 
 
@@ -1018,9 +1367,10 @@ def _with_record(
     ts: TableSet,
     window: Window | None,
     generator: str = "",
-) -> TableSet:
+) -> TableSet | str:
     """``ts`` plus the risk register's table (when one is loaded) and the record's sheets —
-    what makes the workbook a slide LODESTAR can restore (ADR-0544)."""
+    what makes the workbook a slide LODESTAR can restore (ADR-0544) — or the sentence refusing
+    the export, when a schedule's record is larger than any reader takes (G24)."""
     tables = list(ts.tables)
     register: RiskDoc | None = st.onepager_risks
     if register is not None:
@@ -1036,6 +1386,9 @@ def _with_record(
             )
     program = generator or ts.title.split(" — ", 1)[0]
     payload = build_payload(st, page, program=program, today=st.onepager_today)
+    refused = export_refusal(payload)
+    if refused:
+        return refused
     return TableSet(ts.title, (*tables, *payload_tables(payload)))
 
 
@@ -1044,6 +1397,17 @@ def _with_record(
 _NO_SLIDE = "No item of the list falls inside the date window, so no logic link is drawn."
 _NO_ITEMS = "The list has no usable item, so no logic link is drawn."
 _NO_ROWS = "Neither list has a usable item, so no logic link is drawn."
+#: ... and the same of a schedule (LODESTAR 2.5): it has no "usable items" to lack — no task of
+#: it is drawn — and a pair with a schedule in it is two FILES, not two lists.
+_NO_TASKS = "No task of the schedule is drawn, so no logic link is drawn."
+_NO_FILE_ROWS = "Neither file draws an item, so no logic link is drawn."
+_NO_SLIDE_TASKS = "No task of the schedule falls inside the date window, so no logic link is drawn."
+_NO_SLIDE_FILES = "No compared item falls inside the date window, so no logic link is drawn."
+#: ... and of a pair that is not compared because a schedule has no fields chosen yet.
+_WAITS_FOR_FIELDS = (
+    "Nothing is compared while a schedule waits for its swimlane field and include flag, so no "
+    "logic link is drawn."
+)
 
 
 def _with_links(

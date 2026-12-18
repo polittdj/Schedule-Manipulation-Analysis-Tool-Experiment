@@ -382,9 +382,11 @@ A0923-CPM-036 / 038) — all three are on the [known-issues list](#known-issues-
    the list. **One-Pager Compare** (`/onepager-compare`) puts a PRIOR and a CURRENT list on one slide,
    matched by Unique ID — a renamed task is one item — with every change listed in its **Change log**.
 5. **LODESTAR** is the same two pages as a standalone program: `lodestar/LODESTAR.pyz`, which needs
-   nothing but Python 3.10+ — no install and no AI. Share the whole `lodestar/` folder; start it with
-   `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or `sh lodestar.sh` (Linux). See
-   [`lodestar/README.md`](./lodestar/README.md).
+   nothing but Python 3.10+ for an Excel list or an MS Project XML file — no install and no AI. It
+   also reads a native `.mpp` (LODESTAR 2.5), which needs Java 17+ and the converter folder
+   `tools/mpxj` kept beside `LODESTAR.pyz` as `mpxj`. Share the whole `lodestar/` folder (with
+   `mpxj`, for a `.mpp`); start it with `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or
+   `sh lodestar.sh` (Linux). See [`lodestar/README.md`](./lodestar/README.md).
 
 ### Step 11. Export
 
@@ -397,9 +399,12 @@ A0923-CPM-036 / 038) — all three are on the [known-issues list](#known-issues-
 | The One-Pager slide | **POWERPOINT** on the One-Pager pages | `.pptx` |
 | SRA inputs | the two Excel templates on `/sra` | `.xlsx` |
 
-Files are generated on this machine and download through your browser. The Excel and Word exports
-carry a **CONTROLLED UNCLASSIFIED INFORMATION (CUI)** header and footer, and the One-Pager PowerPoint
-carries the page's own marking (CUI in the default CLASSIFIED session). Once saved they are CUI files
+Files are generated on this machine and download through your browser. The Word exports carry a
+**CONTROLLED UNCLASSIFIED INFORMATION (CUI)** header and footer in every session. The Excel exports'
+printed header and footer follow the session's marking: **CONTROLLED UNCLASSIFIED INFORMATION (CUI)**
+in the default CLASSIFIED session, the page's own Unclassified line once the session is marked
+UNCLASSIFIED in AI Settings. The One-Pager PowerPoint carries the page's own marking (CUI in the
+default CLASSIFIED session). Once saved they are CUI files
 ([Step 14](#step-14-follow-the-cui-rules)).
 
 ### Step 12. Ask the AI
@@ -480,7 +485,7 @@ carries the page's own marking (CUI in the default CLASSIFIED session). Once sav
 | Symptom | What to do |
 |---------|------------|
 | A `.mpp` fails with *Java runtime not found* | Install Java 17+ (or unzip a portable JRE into `%LOCALAPPDATA%\Programs\Microsoft`, or into a checkout's `tools/jre/`), or set `JAVA_HOME`, then restart the tool. |
-| A `.mpp` fails with *MPXJ runner not found* | Re-run the installer, or point `SF_MPXJ_HOME` at a `tools/mpxj` copy; offline, see [`installer/README-DISTRIBUTABLE.md`](./installer/README-DISTRIBUTABLE.md). |
+| A `.mpp` fails with *MPXJ runner not found* | Re-run the installer, or point `SF_MPXJ_HOME` at a `tools/mpxj` copy; offline, see [`installer/README-DISTRIBUTABLE.md`](./installer/README-DISTRIBUTABLE.md). LODESTAR reads `SF_MPXJ_HOME` too and refuses every `.mpp` while it points at any converter but LODESTAR's own: run LODESTAR with it unset, its `mpxj` folder beside `LODESTAR.pyz`. |
 | Trend / Compare ask you to load at least two versions although you loaded several | The versions landed as separate Projects: use **Combine Projects** on **Portfolio**, or load them as one folder. |
 | A very large folder comes back to an unchanged dashboard with no message | One upload is refused above 1,000 files (tracked as A0923-WEB-001): pick fewer files at a time. |
 | **Save .json** fails with an error page | The loaded file's name carries characters outside ISO-8859-1, such as an en dash or a curly apostrophe (tracked as A0923-WEB-004): rename the file with plain characters and load it again. |

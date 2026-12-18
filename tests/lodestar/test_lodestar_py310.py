@@ -37,10 +37,19 @@ and scan pass it — the old blindness, kept visible), ``datetime.UTC`` / ``enum
 the name check both pass it; only the run on 3.10 fails, while the same archive's run on this
 interpreter passes).
 
+Since LODESTAR 2.5 two more runs take the archive's real doors on both interpreters and require
+the same answer (one input, one answer): a SCHEDULE read, mapped and exported to PowerPoint and
+Excel, and the committed reference conversion of Large Test File 2 read (E-20-F1, lead rulings
+R-89 / R-177; a PowerPoint or workbook compared by its members' bytes, never its zip bytes, which
+two zlib builds may deflate differently); and every record door handed a JSON nested past any
+record or a string that never ends — a restore from a PowerPoint's record and from its alt text, a
+PDF attachment, a studio call (R-110 D1 / D2, ATTACK-R A-1: before, 3.10 answered "not JSON" or
+HTTP 500 where 3.13 restored).
+
 Out of a Linux 3.10's reach — UNVERIFIED: names only Windows or macOS has (``winreg``,
 ``subprocess.CREATE_NO_WINDOW``, absent on every Linux Python, so neither side of the comparison
-can judge them); and behaviour on the paths the end-to-end job does not take (the Compare slide,
-the PDF and Excel exports, a restore), which are judged here by name and by import only.
+can judge them); and behaviour on the paths none of these runs takes (the Compare slide, the PDF
+export), which are judged here by name and by import only.
 """
 
 from __future__ import annotations
@@ -50,6 +59,7 @@ import http.client
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -58,8 +68,10 @@ from types import ModuleType
 
 import pytest
 import test_lodestar_pyz as pyz
+from lodestar_probe import multipart, request
 
 from ast_reach import Names, guarded_nodes, module_path, reaches
+from schedule_forensics.reports.pptx_read import read_pptx
 
 #: The variable CI's ``lodestar-py310`` job sets to ``actions/setup-python``'s ``python-path``
 #: (the name pull request 738's draft 3.10 replay reads too).
@@ -247,6 +259,41 @@ def test_end_to_end_on_python_3_10(py310: str, tmp_path: Path) -> None:
     pyz._end_to_end(py310, pyz.PYZ, tmp_path)
 
 
+def test_a_second_bind_on_a_running_lodestars_port_is_refused(py310: str, tmp_path: Path) -> None:
+    """R-L1 (6), on the REAL platform (CI's windows-latest job runs this module): LODESTAR started
+    from the archive, then a second socket — made the attacker's way, ``SO_REUSEADDR`` set — binds
+    its address. On Windows that bind SUCCEEDED while LODESTAR set ``SO_REUSEADDR`` itself (another
+    account's socket too, by Microsoft's table); LODESTAR now sets ``SO_EXCLUSIVEADDRUSE`` and not
+    ``SO_REUSEADDR``, so it is REFUSED (``WSAEACCES``, or ``WSAEADDRINUSE``). On POSIX the same bind
+    is refused whatever LODESTAR sets (``EADDRINUSE``): there this is the Linux control, not proof.
+    No skip: the platform is a branch, not a reason to stop."""
+    import errno
+    import socket
+
+    proc, port, _out, _err = pyz._launch(
+        [py310, str(pyz.PYZ), "--no-browser", "--no-shortcut"], tmp_path
+    )
+    try:
+        attacker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            attacker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            with pytest.raises(OSError) as refused:
+                attacker.bind(("127.0.0.1", port))
+        finally:
+            attacker.close()
+        if os.name == "nt":
+            # Winsock's codes: WSAEACCES 10013 (the table's ACCESS), WSAEADDRINUSE 10048 (INUSE)
+            assert refused.value.errno in (10013, 10048, errno.EACCES, errno.EADDRINUSE), refused
+        else:
+            assert refused.value.errno == errno.EADDRINUSE, refused
+    finally:
+        pyz._quit(port)
+        try:
+            proc.wait(timeout=30)
+        finally:
+            pyz._stop(proc)
+
+
 # ── twins: each check, broken one way, red by name ────────────────────────────────────────────
 
 
@@ -307,6 +354,326 @@ def test_mutation_a_3_11_behaviour_on_the_upload_path_fails_only_the_run_on_3_10
         pyz._end_to_end(py310, mutant, there)
 
 
+# ── a SCHEDULE on the floor (stage E's E-20-F1, lead ruling R-89) ─────────────────────────────
+
+#: The synthetic schedule of the page tests (``schedule_page.schedule``: calendars, an elapsed
+#: duration, the five marks, a left-out task) with ONE duration on task 1 — so a duration extra
+#: (``std:Duration``) is drawn and exported too.
+_GOLDEN = pyz.ROOT / "tests" / "fixtures" / "golden" / "fuse_ltf" / "Large_Test_File2.mspdi.xml.gz"
+#: What every schedule request carries (the POST gate of ADR-0539 asks for one of the two).
+_SAME = [("Sec-Fetch-Site", "same-origin")]
+
+
+def _schedule_run(python: str, archive: Path, work: Path) -> dict[str, str]:
+    """A SCHEDULE through the real doors of a real LODESTAR started from ``archive`` on
+    ``python``: the synthetic schedule uploaded, its fields chosen by the page's own form (swimlane,
+    include flag, Phase, Duration), then the page's state, the PowerPoint and the workbook; and the
+    committed reference conversion of Large Test File 2 (2,125 task rows) uploaded and read. What it
+    answers, as digests of the bytes — the same requests on two interpreters must give the same
+    bytes (R-94: one input, one answer)."""
+    import gzip
+    import hashlib
+    import io
+    import zipfile
+    from urllib.parse import urlencode
+
+    import schedule_page as sp
+
+    def sha(body: bytes) -> str:
+        # a PowerPoint or a workbook is compared by its MEMBERS — each name and its decompressed
+        # bytes — never by the zip's own bytes: two interpreters may link two zlib builds whose
+        # deflate output differs for the same member (ATTACK-R P9; CI's macOS / Windows runners)
+        if body[:4] == b"PK\x03\x04":
+            with zipfile.ZipFile(io.BytesIO(body)) as z:
+                members = [
+                    [i.filename, hashlib.sha256(z.read(i)).hexdigest()] for i in z.infolist()
+                ]
+            return "zip " + hashlib.sha256(json.dumps(members).encode()).hexdigest()
+        return hashlib.sha256(body).hexdigest()
+
+    def drop(name: str, data: bytes) -> int:
+        body, ctype = multipart({}, name, data)
+        return request(
+            port,
+            "POST",
+            "/onepager/upload",
+            body=body,
+            headers=[("Content-Type", ctype), *_SAME],
+            timeout=120,
+        ).status
+
+    def press(path: str, fields: dict[str, str]) -> int:
+        return request(
+            port,
+            "POST",
+            path,
+            body=urlencode(fields).encode(),
+            headers=[("Content-Type", "application/x-www-form-urlencoded"), *_SAME],
+        ).status
+
+    xml = sp.schedule().replace(
+        b"<Name>Design</Name>", b"<Name>Design</Name><Duration>PT76H0M0S</Duration>", 1
+    )
+    proc, port, _out, err = pyz._launch(
+        [python, str(archive), "--no-browser", "--no-shortcut"], work
+    )
+    got: dict[str, str] = {}
+    try:
+        got["drop"] = str(drop("Schedule.xml", xml))
+        got["map"] = str(
+            press("/onepager/mapping", {"slot": "list", "lane": sp.LANE, "include": sp.FLAG})
+        )
+        for key in (sp.PHASE, "std:Duration"):
+            press("/onepager/mapping", {"slot": "list", "add": key})
+        for path in ("/api/state?page=timeline", "/export/pptx/onepager", "/export/xlsx/onepager"):
+            reply = request(port, "GET", path, timeout=120)
+            got[path] = f"{reply.status} {sha(reply.body)}"
+        got["golden"] = str(drop("Large_Test_File2.xml", gzip.decompress(_GOLDEN.read_bytes())))
+        state = request(port, "GET", "/api/state?page=timeline", timeout=120)
+        said = re.search(r"is a schedule of ([0-9,]+) tasks", state.text)
+        got["golden read"] = said.group(1) if said else state.text[:300]
+        got["golden state"] = f"{state.status} {sha(state.body)}"
+        bye = pyz._quit(port)
+        assert bye is None or bye.status == 200
+        proc.wait(timeout=30)
+    finally:
+        pyz._stop(proc)
+    got["stderr"] = err.read_text(errors="replace")
+    return got
+
+
+def test_a_schedule_is_read_and_exported_alike_on_python_3_10(py310: str, tmp_path: Path) -> None:
+    """E-20-F1: a SCHEDULE — not only an Excel list — through the shipped archive on the 3.10,
+    against the same archive on THIS interpreter (the oracle: the same requests, another Python).
+    Every answer is a success and every byte is the same."""
+    here, there = tmp_path / "here", tmp_path / "there"
+    here.mkdir()
+    there.mkdir()
+    mine = _schedule_run(sys.executable, pyz.PYZ, here)
+    # 2,125 <Task> rows in the file (a byte count of the gz member; Unique ID 0 among them)
+    assert mine["drop"] == "303" and mine["golden read"] == "2,125", mine
+    assert all(v.startswith("200 ") for k, v in mine.items() if k.startswith(("/", "golden s"))), (
+        mine
+    )
+    assert _schedule_run(py310, pyz.PYZ, there) == mine
+
+
+# ── one JSON, one answer: a nesting bound before any parser recurses (R-110 D1 / D2) ──────────
+
+
+def _nested(n: int) -> str:
+    return "[" * n + "]" * n
+
+
+def _pdf_attaching(body: bytes) -> bytes:
+    """The smallest PDF a restore reads an attachment from: one ``/Type /EmbeddedFile`` stream."""
+    return (
+        b"%PDF-1.4\n1 0 obj\n<< /Type /EmbeddedFile /Length "
+        + str(len(body)).encode()
+        + b" >>\nstream\n"
+        + body
+        + b"\nendstream\nendobj\ntrailer\n<< >>\n%%EOF\n"
+    )
+
+
+def _with_alt_text(deck: bytes, extra: bytes) -> bytes:
+    """``deck`` with ``extra`` put at the head of its first item's alt-text record (XML-escaped)."""
+    import io
+    import zipfile
+
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(deck)) as src, zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            blob = src.read(info.filename)
+            if info.filename == "ppt/slides/slide1.xml":
+                head = b'descr="LODESTAR item: {'
+                assert head in blob
+                blob = blob.replace(head, head + extra.replace(b'"', b"&quot;") + b",", 1)
+            dst.writestr(info.filename, blob, zipfile.ZIP_DEFLATED)
+    return out.getvalue()
+
+
+def _with_record_text(deck: bytes, text: str) -> bytes:
+    """``deck`` with its custom XML record's text replaced by ``text`` (XML-escaped)."""
+    import io
+    import zipfile
+
+    esc = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").encode()
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(deck)) as src, zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            blob = src.read(info.filename)
+            if info.filename.startswith("customXml/item") and b"urn:lodestar:session" in blob:
+                blob = re.sub(
+                    rb"(<lodestar\b[^>]*>).*(</lodestar>)",
+                    lambda m: m.group(1) + esc + m.group(2),
+                    blob,
+                    flags=re.S,
+                )
+            dst.writestr(info.filename, blob, zipfile.ZIP_DEFLATED)
+    return out.getvalue()
+
+
+def _deep_run(python: str, archive: Path, work: Path) -> dict[str, str]:
+    """The record doors of a real LODESTAR started from ``archive`` on ``python``, each handed a
+    JSON nested past any record, or a 200 KB string that never ends: a real Timeline export's
+    record given a 1,100-deep value (W10); the same deck with no record and a 3,000-deep alt text,
+    and with its record kept (W11); a studio call's body 3,000 deep (W12); a PDF attachment 1,100
+    and 3,000 deep (W14); and the unterminated strings at the record, the call and the PDF (W15a,
+    ATTACK-R A-1: each must answer within 20 s — v1's scan held the one lock past any answer).
+    What each answers: its status and the sentence the page is given."""
+    import schedule_page as sp
+    from lodestar_probe import ROWS, twin_xlsx
+
+    def restore(name: str, data: bytes) -> str:
+        body, ctype = multipart({}, name, data)
+        reply = request(
+            port,
+            "POST",
+            "/onepager/restore/upload",
+            body=body,
+            headers=[("Content-Type", ctype), ("Accept", "application/json"), *_SAME],
+            timeout=20,
+        )
+        if reply.status == 200:
+            return f"200 {json.loads(reply.body)['toast']['text']}"
+        return f"{reply.status} {reply.text[:120]}"
+
+    def call(body: bytes) -> str:
+        reply = request(
+            port,
+            "POST",
+            "/api/title",
+            body=body,
+            headers=[("Content-Type", "application/json"), *_SAME],
+            timeout=20,
+        )
+        return f"{reply.status} {reply.text[:120]}"
+
+    proc, port, _out, err = pyz._launch(
+        [python, str(archive), "--no-browser", "--no-shortcut"], work
+    )
+    got: dict[str, str] = {}
+    try:
+        body, ctype = multipart({}, "list.xlsx", twin_xlsx(ROWS, omit_blank=True))
+        loaded = request(
+            port,
+            "POST",
+            "/onepager/upload",
+            body=body,
+            headers=[("Content-Type", ctype), *_SAME],
+        )
+        assert loaded.status == 303
+        deck = request(port, "GET", "/export/pptx/onepager", timeout=60).body
+        record = json.loads(read_pptx(deck).payload or b"{}")
+        assert record["lodestar"]["page"] == "timeline"
+        text = json.dumps(record)
+        deep = text[:-2] + ', "deep": ' + _nested(1100) + "}}"
+        got["W10 record 1,100 deep"] = restore("deep.pptx", _with_record_text(deck, deep))
+        alt = b'"deep": ' + _nested(3000).encode()
+        got["W11 alt text 3,000 deep"] = restore(
+            "alt.pptx", _with_alt_text(sp.without_record(deck), alt)
+        )
+        got["W11 alt text 3,000 deep, record kept"] = restore("alt.pptx", _with_alt_text(deck, alt))
+        got["W12 call 3,000 deep"] = call(
+            ('{"page": "timeline", "title": ' + _nested(3000) + "}").encode()
+        )
+        for n in (1100, 3000):
+            pdf = _pdf_attaching(('{"lodestar": ' + _nested(n) + "}").encode())
+            got[f"W14 PDF attachment {n:,} deep"] = restore("deep.pdf", pdf)
+        endless = '{"lodestar": {"x": "' + '\\"' * 100_000
+        got["W15a record 200 KB unterminated"] = restore("q.pptx", _with_record_text(deck, endless))
+        got["W15a call 60 KB unterminated"] = call(('{"title": "' + '\\"' * 30_000).encode())
+        got["W15a PDF unterminated"] = restore("q.pdf", _pdf_attaching(endless.encode()))
+        bye = pyz._quit(port)
+        assert bye is None or bye.status == 200
+        proc.wait(timeout=30)
+    finally:
+        pyz._stop(proc)
+    got["stderr"] = err.read_text(errors="replace")
+    return got
+
+
+@pytest.fixture(scope="module")
+def deep_runs(py310: str, tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, str], ...]:
+    """:func:`_deep_run` on THIS interpreter and on the 3.10, once for the module."""
+    here, there = tmp_path_factory.mktemp("deep_here"), tmp_path_factory.mktemp("deep_there")
+    return _deep_run(sys.executable, pyz.PYZ, here), _deep_run(py310, pyz.PYZ, there)
+
+
+#: What each door answers — typed from DESIGN-R-v2 §5 and the restore's own sentences (default
+#: words, the operator's to change); measured on f197e16: 3.13 restored W10, W11's deep item and
+#: read W12's call to its end, while 3.10 said "the record is not JSON" (false) and answered W11,
+#: W12 and W14 with HTTP 500.
+_DEEP_ANSWERS = {
+    "W10 record 1,100 deep": (
+        "200 Nothing restored from deep.pptx: the record is nested deeper than any LODESTAR record."
+    ),
+    "W12 call 3,000 deep": '400 {"error": "the request body is not JSON"}',
+    "W15a record 200 KB unterminated": "200 Nothing restored from q.pptx: the record is not JSON.",
+    "W15a call 60 KB unterminated": '400 {"error": "the request body is not JSON"}',
+}
+#: A PDF attachment that is no record is passed over: the file then carries none.
+_NO_RECORD = "200 That file carries no slide record"
+
+
+@pytest.mark.parametrize("door", ["W10 record 1,100 deep", "W12 call 3,000 deep"])
+def test_w10_w12_a_record_or_a_call_nested_past_the_bound_is_one_answer_on_3_10_and_here(
+    deep_runs: tuple[dict[str, str], dict[str, str]], door: str
+) -> None:
+    mine, there = deep_runs
+    assert mine[door] == there[door] == _DEEP_ANSWERS[door], (mine[door], there[door])
+
+
+@pytest.mark.parametrize(
+    "door", ["W11 alt text 3,000 deep", "W11 alt text 3,000 deep, record kept"]
+)
+def test_w11_an_alt_text_nested_past_the_bound_is_skipped_and_counted_on_3_10_and_here(
+    deep_runs: tuple[dict[str, str], dict[str, str]], door: str
+) -> None:
+    """The deep item is not a record: the deck restores the other items (three of four, when the
+    record is gone and the slide is read from its alt text; four, from the record kept) — never an
+    HTTP 500. (``read_pptx`` counts the skipped one in a note the restore's sentence does not
+    carry: so it was before this change, for any alt text that is not a record.)"""
+    mine, there = deep_runs
+    assert mine[door] == there[door], (mine[door], there[door])
+    assert mine[door].startswith("200 Restored the Timeline slide from list.xlsx: "), mine[door]
+    assert ("4 item(s)" if "kept" in door else "3 item(s)") in mine[door], mine[door]
+
+
+@pytest.mark.parametrize("door", ["W14 PDF attachment 1,100 deep", "W14 PDF attachment 3,000 deep"])
+def test_w14_a_pdf_attachment_nested_past_the_bound_is_no_record_on_3_10_and_here(
+    deep_runs: tuple[dict[str, str], dict[str, str]], door: str
+) -> None:
+    mine, there = deep_runs
+    assert mine[door] == there[door], (mine[door], there[door])
+    assert mine[door].startswith(_NO_RECORD), mine[door]
+
+
+@pytest.mark.parametrize(
+    "door",
+    ["W15a record 200 KB unterminated", "W15a call 60 KB unterminated", "W15a PDF unterminated"],
+)
+def test_w15a_a_string_that_never_ends_is_answered_at_every_door_on_3_10_and_here(
+    deep_runs: tuple[dict[str, str], dict[str, str]], door: str
+) -> None:
+    """ATTACK-R A-1: the scan is linear — each door answered within its 20 s timeout (v1's
+    quadratic scan answered none of them, and held the lock)."""
+    mine, there = deep_runs
+    assert mine[door] == there[door], (mine[door], there[door])
+    assert mine[door] == _DEEP_ANSWERS.get(door, mine[door])
+    if "PDF" in door:
+        assert mine[door].startswith(_NO_RECORD), mine[door]
+
+
+def test_the_deep_runs_wrote_nothing_to_stderr(
+    deep_runs: tuple[dict[str, str], dict[str, str]],
+) -> None:
+    """LAW 1 and R-94: no traceback, no echoed input, on either interpreter."""
+    mine, there = deep_runs
+    assert mine["stderr"] == there["stderr"] == "", (mine["stderr"][-500:], there["stderr"][-500:])
+
+
 #: A member that reaches 3.11+ names only the ways code reaches what may not exist, and its twin
 #: that reaches the same names bare.
 _GUARDED = (
@@ -320,6 +687,34 @@ _BARE = (
     b"import typing\nfrom datetime import UTC\nimport tomllib\n"
     b"def stamp():\n    return UTC, typing.Self, tomllib\n"
 )
+
+
+#: E-20's mutant M2, kept: the READER calls ``date.fromisoformat("20270101")`` (3.11+ reads the
+#: basic format; 3.10 raises) — every import and name check passes it; only a schedule read on 3.10
+#: fails.
+_READ_PATH_3_11 = (
+    '\n\n_mutant_read = read_mspdi\n\n\ndef read_mspdi(data, source=""):\n'
+    "    import datetime\n"
+    '    datetime.date.fromisoformat("20270101")\n'
+    "    return _mutant_read(data, source)\n"
+)
+
+
+def test_mutation_a_3_11_behaviour_in_the_reader_fails_the_schedule_run_on_3_10(
+    py310: str, tool: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MUTATION (E-20's M2, which 50 tests let through): the reader uses a 3.11-only behaviour.
+    The schedule run on this interpreter is untouched; on 3.10 it answers differently — so
+    :func:`test_a_schedule_is_read_and_exported_alike_on_python_3_10` goes red by name."""
+    mutant = _mutant(
+        tool, tmp_path, monkeypatch, "schedule_forensics/reports/schedule_read.py", _READ_PATH_3_11
+    )
+    here, there = tmp_path / "here", tmp_path / "there"
+    here.mkdir()
+    there.mkdir()
+    mine = _schedule_run(sys.executable, mutant, here)
+    assert mine["drop"] == "303" and mine["golden read"] == "2,125", mine
+    assert _schedule_run(py310, mutant, there) != mine
 
 
 def test_a_guarded_reach_is_not_judged_and_its_bare_twin_is(py310: str) -> None:

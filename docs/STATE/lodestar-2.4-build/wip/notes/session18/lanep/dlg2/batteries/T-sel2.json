@@ -1,0 +1,3 @@
+[{"id":"T-sel3-example-slide-Letter-Default-ctrlp","state":"example","paper":"Letter","margins":"Default","select":"#lsSlide svg text","opener":"ctrlp","selection_only":true},
+ {"id":"T-sel3-k3-slide-Letter-None-ctrlp","state":"k3","paper":"Letter","margins":"None","select":"#lsSlide svg text","opener":"ctrlp","selection_only":true},
+ {"id":"T-sel3-mpp1-slide-Letter-Default-ctrlp","state":"mpp1","paper":"Letter","margins":"Default","select":"#lsSlide svg text","opener":"ctrlp","selection_only":true}]

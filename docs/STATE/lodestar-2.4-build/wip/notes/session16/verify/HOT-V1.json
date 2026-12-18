@@ -1,0 +1,239 @@
+{
+ "id": "HOT-V1",
+ "lane": "HOT",
+ "role": "first verifier (Fable 5.2)",
+ "lead": "A182",
+ "checkout": "/tmp/claude-0/s/194192913051/scratchpad/build/wt/HOT (a6e81648 + 5 files M, unstaged)",
+ "written": "2026-12-11T07:21Z",
+ "status": "FINDINGS",
+ "summary": "At rest the defect is GONE in the real dialog (20-cell margin x paper matrix, landscape, Size 90/175 %, dialog Scale 50-200 %, CUI and UNCLASSIFIED, every page at None) and RED on main the same way; the guard holds; nothing on screen moved; the trial merge is clean and pixel-equal. ONE PRODUCT: a chart in fullscreen prints every sheet unmarked at None / Minimum. Three TEETH (CI wiring, the bars' z-index, the bottom under-check). Rule Z: two residuals named.",
+ "instruments": {
+  "dialog_driver": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/HOT-V1/drv/drv.py (H-A2's drvC.py re-read, unchanged; drv2.py adds a click / Ctrl+P; drvL.py a 200 s wait)",
+  "reader": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/HOT-V1/drv/rd.py (mine: poppler bbox-layout + 72 dpi raster ink)",
+  "guard_reader": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/HOT-V1/drv/anag.py",
+  "content": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/HOT-V1/drv/wd.py",
+  "size_census": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/HOT-V1/drv/zc.py",
+  "screen": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/HOT-V1/drv/csall2.py, scr3.py",
+  "mutants": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/HOT-V1/mut/mk_css.py <name>, mk_ci.sh <name>, runmut.sh, tri.py, beh.py"
+ },
+ "entries": [
+  {
+   "n": 1,
+   "claim": "defect gone in the real dialog on T, red on main",
+   "verdict": "HOLDS AT REST; FALLS in the fullscreen state (P1)",
+   "printed": [
+    "M-help-Letter-None [None/Letter/sc100/port/hf0x/bg0] n 23 nt 1..23 nb 1..23",
+    "T-help-Letter-None n 26 nt - nb - under 0 bar 12.24",
+    "T-help-A5-MinHfOn n 49 nt - nb -",
+    "T-z175-help-A5-None-land n 55 nt - nb -",
+    "TU-help-Letter-None n 26 other False",
+    "census B4: 42 of 43 nt - nb - under 0; the 43rd re-run twice n 2 nt - nb -",
+    "words of main not in T 0 / LETTERS 0 on 12 pages at Default"
+   ]
+  },
+  {
+   "n": 2,
+   "claim": "rule Z",
+   "verdict": "HOLDS for the marking on 36 pages at 90/175 %; two residuals Z1, Z2",
+   "printed": [
+    "/standards 'extracted': main@90% 10, main@100% 0, T@90% 0, T dialog-Scale-90 10 (real dialog, Default)",
+    "T@175% /analysis LETTERS of the 100% print missing 68 (Jun, Jul, Qtr, June), /path 22"
+   ]
+  },
+  {
+   "n": 3,
+   "claim": "ADR-0566 guard",
+   "verdict": "HOLDS",
+   "printed": [
+    "15 runs: sheets 1, two whole bars, notice 16w sha 57a196d4, under [] — non-Chromium and scripting off, portrait/landscape, Size 100/175 %, None/Default/Min-hf-on"
+   ]
+  },
+  {
+   "n": 4,
+   "claim": "witnesses",
+   "verdict": "30 of 30 red on main; the design's ten twins red BY NAME in file copies; CI job reads right; CI wiring and two CSS properties unpinned",
+   "printed": [
+    "mainR cui: 42 failed, 30 passed; guard: 3 failed, 119 passed, 1 error (twins' anchors)",
+    "mZ | cui: 2 failed … | guard: 2 failed",
+    "mImp | cui: 1 failed",
+    "mG | guard: 1 failed, 102 passed"
+   ]
+  },
+  {
+   "n": 5,
+   "claim": "smallest true change",
+   "verdict": "HOLDS",
+   "printed": [
+    "rules(T) == rules(main + H-v3.patch): True; added outside @media print: []",
+    "tests diff removes 2 lines, no assert",
+    "computed styles: 37 cases, main/T differs only as main/main (one animated box-shadow)"
+   ]
+  },
+  {
+   "n": 6,
+   "claim": "trial merge into #738 (4017fda6)",
+   "verdict": "HOLDS",
+   "printed": [
+    "git merge-tree --write-tree 6d1a327f 4017fda6 -> 88ab1381 exit 0",
+    "PIXELS SAME merged vs #738: POLARIS deck None/Default/A5/Min-hf-on, LODESTAR /onepager None/Default, /onepager-compare, /launch",
+    "m738 cui 72 passed, guard 122 passed"
+   ]
+  },
+  {
+   "n": 7,
+   "claim": "gate",
+   "verdict": "GREEN but two named reds",
+   "printed": [
+    "42 files; installers 1 failed (wheel lockstep: close-out); r10 [jarvis] env-only"
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "id": "P1",
+   "cls": "PRODUCT",
+   "law": "LAW 1",
+   "pre_existing": "on main too (same sheets unmarked); R-104 line 1 unmet by the fix",
+   "title": "A chart in fullscreen (the chart frame's Full screen control: Fullscreen API, top layer) prints EVERY sheet with NO visible marking at Margins None; at Minimum + hf on the top marking is missing on every sheet; Default unaffected",
+   "reproducer": "servers T :8921 / main :8923 (drv/servers.sh); cd scratch/HOT-V1/drv && xvfb-run -a -s '-screen 0 1500x1000x24' python drv2.py runs-FS.json OUT && python ana.py OUT   (runs-FS2.json = the same with a real Ctrl+P)",
+   "printed": [
+    "T-fs-analysis-None [None/Letter/sc100/port/hf0x/bg0] n 12 nt 1..12 nb 1..12",
+    "T-fs-key-analysis-None n 12 nt 1..12 nb 1..12 ; control T-nofs-key-analysis-None n 12 nt - nb -",
+    "T-fs-analysis-MinHfOn n 12 nt 1..12",
+    "T-fs-analysis-Default n 13 nt - nb -",
+    "module's own _edge_faults on the real-dialog PDF: faults 12 [\"sheet 1 of 12: 4 line(s) under the top marking…\"]"
+   ],
+   "where": "src/schedule_forensics/web/static/chartframe.js requestFs(wrap); base.css rule B (fixed bars are below the top layer)",
+   "picture": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/HOT-V1/fs-dialog.png"
+  },
+  {
+   "id": "T1",
+   "cls": "TEETH",
+   "law": "LAW 1 (the witness's gate)",
+   "title": "Nothing pins the print-marking job: out of check's needs, cut to one module, or with its skip-is-failure block removed, every test stays green (no job in needs is pinned: pre-existing class)",
+   "reproducer": "scratch/HOT-V1/mut/mk_ci.sh ciNeeds|ciOneModule|ciNoSkipFail ; in the copy: pytest tests/audit/test_audit_20260923_tst.py tests/guards/test_workflow_action_pins.py tests/guards/test_browser_resolver.py tests/guards/test_parity_tolerance_ledger.py",
+   "printed": [
+    "ciNeeds: 3 passed, 2 skipped, 7 xfailed · 8 passed · 5 passed · 7 passed",
+    "control (SKILL twelve->eleven): FAILED …test_a0923_tst_004…"
+   ]
+  },
+  {
+   "id": "T2",
+   "cls": "TEETH",
+   "law": "LAW 1",
+   "title": "The bars' z-index:2147483000 is unpinned: without it both modules pass whole, and a maximised chart (.cf-max) prints every sheet unmarked",
+   "reproducer": "python scratch/HOT-V1/mut/mk_css.py vZidx ; both modules in the copy ; behaviour: mut/beh.py",
+   "printed": [
+    "vZidx test_cui_marking_every_sheet_browser.py: 72 passed ; test_print_guard_non_chromium_browser.py: 122 passed",
+    "vZidx chart maximised (.cf-max) bg0: n 12 nt 1..12 nb 1..12 ; T: n 12 nt - nb -"
+   ]
+  },
+  {
+   "id": "T3",
+   "cls": "TEETH",
+   "law": "R-104 line 5",
+   "title": "padding-bottom 7vw -> 5vw survives: W2's under-check counts a line only when its baseline is within one em of the bar's, so a line ending just above the bottom bar is covered and not counted",
+   "reproducer": "python scratch/HOT-V1/mut/mk_css.py vRbot ; mut/beh.py",
+   "printed": [
+    "vRbot | cui: 49 passed, 23 deselected | guard: 103 passed",
+    "vRbot /help Letter None: under 3 on sheets 10 ['summary', 'is', 'cited.']"
+   ]
+  },
+  {
+   "id": "X1",
+   "cls": "TEXT",
+   "title": "base.css rule Z comment 'The print is the 100 % print at every Size' is not exact (script-drawn timeline tick labels follow the screen's Size: Z2), and R-116 Q9's reason 'the only one that keeps every word' is refuted at Size 90 % on /standards (Z1): ADR-0568 and the operator's question must say so",
+   "printed": [
+    "/standards 'extracted' x10 at main Size 90 %, x0 on T at Size 90 %, x10 on T at dialog Scale 90",
+    "T-z175 /analysis: LETTERS of main not in T 68"
+   ]
+  },
+  {
+   "id": "X2",
+   "cls": "TEXT",
+   "title": "EDGE_PAGES' per-page sheet floors (10 / 2) are never asserted: W1 passes at_least=2 for both pages",
+   "printed": [
+    "grep -n 'EDGE_PAGES\\|at_least=' : 1157 the dict, 1265 list(EDGE_PAGES), 1274 at_least=2"
+   ]
+  },
+  {
+   "id": "N1",
+   "cls": "NOTE",
+   "title": "check has no if: a red needed job SKIPS it rather than failing it (pre-existing; R-101 saw it); what branch protection does with a skipped check is UNVERIFIED"
+  },
+  {
+   "id": "N3",
+   "cls": "NOTE",
+   "title": "Main also loses the TOP marking at Minimum + Headers and footers ON (sheets 2..24): new to the record; T marks them"
+  },
+  {
+   "id": "N9",
+   "cls": "NOTE",
+   "title": "tests/installer/test_installers.py::test_embedded_wheel_is_in_lockstep_with_the_source_tree is red on T (base.css drifted) until the lead's close-out; the builder's gate did not run that file"
+  },
+  {
+   "id": "N-rest",
+   "cls": "NOTE",
+   "title": "N4 cut margin-box line at the top edge at None (pre-existing) · N5 .cf-max overlay's first line under the top bar · N6 cosmetic survivors triage-only · N7 a twin's missing anchor reads as a timeout · N8 jarvis + backgrounds ~2 min per print on both trees · N10 the headed Chromium's own calls to www.google.com were refused by the proxy · N11 _whole's right-edge clause has no twin"
+  }
+ ],
+ "mutants": {
+  "design_ten_red_by_name": [
+   "mR",
+   "mClone",
+   "mPx",
+   "mFix",
+   "mInset",
+   "mH",
+   "mInk",
+   "mImp",
+   "mZ",
+   "mG"
+  ],
+  "mine_red": [
+   "vZsoft",
+   "vZbody",
+   "vTop",
+   "vBot",
+   "vBg",
+   "vColor",
+   "vGpos",
+   "vRtop",
+   "vHsoft",
+   "vFont34",
+   "vInset1"
+  ],
+  "survivors": {
+   "vZidx": "T2 (LAW 1)",
+   "vRbot": "T3",
+   "ciNeeds": "T1",
+   "ciOneModule": "T1",
+   "ciNoSkipFail": "T1",
+   "ciSkillNeeds": "text only"
+  },
+  "triage_clean_cosmetic_or_equivalent": [
+   "vLR",
+   "vGmargin",
+   "vNowrap",
+   "vRbot6",
+   "vRtop6",
+   "vRoomPaged (only #738 can see it)"
+  ]
+ },
+ "gate": {
+  "statics": "ruff check clean; ruff format 1486 files; mypy 190 files; bandit rc 0",
+  "files": "42 one per run: all pass but installers 1 failed (wheel lockstep, close-out) and r10 [jarvis] (env-only)",
+  "merged_tree": "cui 72, guard 122, bar_ink 91, noprint 1 passed"
+ },
+ "pins_moved": [],
+ "files_changed": [],
+ "rebuild_needed": "no (LODESTAR archive); the wheel and installers at close-out",
+ "unverified": [
+  "the print-marking job on a real runner; branch protection on a skipped check",
+  "P1 on a desktop with a window manager (Xvfb, Chromium 158 here)",
+  "any Chromium but 158; other browsers; a physical printer; papers below A5",
+  "every page x every margin x every Size (census: None at 100 % in the dialog; the rest by cheap route / samples)",
+  "vGmargin, vLR, vNowrap through the whole modules"
+ ],
+ "lead_ruling_needed": "P1: does this hotfix close the fullscreen state (my reading of R-104 line 1: yes) or name it a disclosed limit? T2/T1/T3: pins in this PR? Z1: Q9's reason is refuted at Size 90 % on /standards (the dialog's Scale 90 gives the column back) — ADR-0568 and the operator's question need the corrected words."
+}

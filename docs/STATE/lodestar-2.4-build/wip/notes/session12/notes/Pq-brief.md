@@ -1,0 +1,19 @@
+# Pq-brief notes (started 2026-12-07 12:36Z)
+- done: tree copy at scratch/Pq-brief/t from d20f393d
+- next: read _COMMON-R3, rulings A176/A177, PLAN-R, briefs
+- 12:45Z read: _COMMON-R3 whole, A176, A177 (R-1..R-26), PLAN-R whole, Px.md, D2p.md, P-PLAN b.3/b.5/b.6/b.9/b.11/b.12/(f), Pb.md (old), Pa.md parts, Px-builder notes+RETURN, CARRY-G3, CONTRACT 22-28 + D6
+- next: tree anchors in web/onepager.py, web/onepager_compare.py, app.py routes
+- 12:55Z import: .../scratch/Pq-brief/t/src/schedule_forensics/__init__.py
+- anchors found: web/onepager.py _onepager_body (blob #opData, left_off_block, links_list(lay.links, lay.link_notes), slide_sentences(lay,view,doc,win,today,chosen) no slides=), onepager_deck, left_off_block, left_off_notice (ALSO used by lodestar_studio.py: Pb's), LEFT_OFF_LEAD*; web/onepager_compare.py _onepager_compare_body (blob #opcData NOT #opData, left_off_block imported from web.onepager), slide_sentences(cdoc,...) shared with studio (compare_sentences)
+- app.py: routes /onepager :4315 and /onepager-compare :4402 call _onepager_body/_onepager_compare_body only
+- 13:10Z probes p1_scan.py (K census first 40 each), p2_page.py (real route TestClient) -> probes/p2.out. KEY: K>=2 cases with old left_off 0 (timeline-005 label 4.09: all 110 drawn today on one slide; deck page1 58) => interim hides 52 rows w/o a word. timeline-017: 1 cross-slide link -> deck_link_notes 2 notes (count trap in links_list "N of M").
+- 13:20Z greps of tests/web owned files done (surface_uid :649-737 left-off page pins + mutation monkeypatching left_off_block; change_log_complete :364-415 opLeftOff + SUMMARY_COUNTS_ALL; links_page :506-513 "Logic links not drawn — 1 of 2" NOT in Pq OWNS)
+- next: proxy tm (scratch copy) of Pq's page change, run owned files one at a time
+- 13:30Z proxy tm (probes/mk_proxy.py, probes/proxy.diff): twelve POLARIS2 files pristine "313 passed in 46.96s"; proxy "5 failed, 308 passed": change_log_complete::test_mutation_a_slide_laid_out_without_the_whole_comparison_points_at_nothing (patch build_compare_layout INERT, "DID NOT RAISE"), ::test_over_capacity_every_surface_states..., surface_uid::test_rows_a_full_slide_leaves_off..., ::test_the_compare_page_names_its_left_off_rows_too, ::test_mutation_without_the_notice...
+- page_space_browser keeps_the_slide under proxy: "2 failed, 6 passed" [compare-dense] (43 >= 82), [timeline-dense] (58 >= 110) — Pj's file: CROSS-STAGE
+- 13:45Z under proxy: browser "4 passed", caption "2 failed [3],[40]" (env-only), compare_browser "9 passed", links_browser "45 passed"; page_space full file running in bg (btj5v67ru)
+- findings: lodestar_studio.py:353 same notes-count (Pb); census TABLE in schedule_words has web.onepager.left_off_block (deletion -> census red :1356); Pj owns no onepager.py in G5 -> interim words need script-removed notice
+- next: p3_interim.py on tm; links_resume + schedule_words on tm; write brief
+- 13:05Z(wall 12:58) p3.out (proxy interim), links_resume proxy 29 passed, schedule_words proxy 111 passed, page_space full proxy "3 failed, 39 passed" (+ ink mutant [daylight-dense-...-5], pristine 2 passed). onepager*.py ARE pyz members (build_lodestar.py :64-65). p4_box: no split swimlane in compare-035/-014 -> Q-Pq6 UNVERIFIED.
+- brief written planR/briefs/G4/Pq.md; next: RETURN
+- RETURN written 12:54Z

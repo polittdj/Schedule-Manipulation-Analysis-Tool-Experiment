@@ -182,8 +182,10 @@ COMPARE_LAYOUT_2_2 = (
 
 def test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_field() -> None:
     assert len(PLACED_2_2) == 25 and len(PLACED_COMPARE_2_2) == 43
-    assert set(added_fields(op.Placed, PLACED_2_2)) == set(op.ADDED_2_4_ITEMS)
-    assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == set(op.ADDED_2_4_ITEMS)
+    # LODESTAR 2.5 (D2a) adds its own four after 2.4's, named by ``ADDED_2_5_ITEMS``
+    after_2_2 = set(op.ADDED_2_4_ITEMS) | set(op.ADDED_2_5_ITEMS)
+    assert set(added_fields(op.Placed, PLACED_2_2)) == after_2_2
+    assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == after_2_2
     assert len(set(op.ADDED_2_4)) == len(op.ADDED_2_4)
     # the contract's eight lead the items' tuple, in its order; the two reserved widths follow
     assert op.ADDED_2_4_ITEMS[:8] == CONTRACT_EIGHT
@@ -881,7 +883,9 @@ def test_the_layout_json_carries_the_new_keys_on_every_item() -> None:
     lay = timeline([item("Mid", 300, 400, 2), item("Gate", 600, 600, 3)])
     as_json = op.layout_json(lay)
     assert all(set(op.ADDED_2_4_ITEMS) <= set(p) for p in as_json["items"])
-    assert len(as_json["items"][0]) == len(PLACED_2_2) + len(op.ADDED_2_4_ITEMS)
+    assert len(as_json["items"][0]) == (
+        len(PLACED_2_2) + len(op.ADDED_2_4_ITEMS) + len(op.ADDED_2_5_ITEMS)  # 2.5's too (D2a)
+    )
     # ... and the slide's own one (flag G20)
     assert as_json["date_runs"] is True
     json.dumps(as_json)  # and it is JSON
@@ -1530,8 +1534,8 @@ def date_run_problems(lay: dict[str, Any]) -> list[str]:
 
 def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's JSON without the keys 2.4 added — to its items and to the slide itself
-    (``ADDED_2_4``)."""
-    drop = set(op.ADDED_2_4)
+    (``ADDED_2_4``) — and the four 2.5 added to its items (``ADDED_2_5``, D2a)."""
+    drop = set(op.ADDED_2_4) | set(op.ADDED_2_5)
     items = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
     return {**{k: v for k, v in as_json.items() if k not in drop}, "items": items}
 
@@ -1727,19 +1731,47 @@ def test_mutation_a_date_under_its_own_connector_or_on_its_ghost_is_named(
 #: sha256 over the lines ``"<case> <sha256 of its layout JSON, ADDED_2_4 stripped>"`` of the 648
 #: slides laid out with the switch OFF — the list that was compared, line for line, with the one
 #: a PRISTINE checkout of 2.2.1 (main @ 78685917) produced on 2026-12-01. It moves only when
-#: 2.2's own layout moves; the comparison itself is ``test_switch_off_is_the_pristine_checkout``.
+#: 2.2's own layout moves; the comparison itself is ``test_switch_off_is_the_pristine_checkout``
+#: (re-run 2026-12-18 against ``git archive 78685917 src``: 648 of 648 equal, this digest).
 SWITCH_OFF_POPULATION_SHA256 = "e20e78d622b7104c267a5158a81ad0d40f66dfa8b60ce5e0ecc6115910a01681"
 PRISTINE_ENV = "LODESTAR_PRISTINE_SRC"
 
 #: Run by a process whose ``schedule_forensics`` is the PRISTINE checkout's: the same population
 #: (this tree's instrument, ``argv[1]``), laid out by that code, digested as ``digest`` does.
 _WORKER = r"""
-import dataclasses, hashlib, json, sys
+import dataclasses, hashlib, importlib.abc, importlib.machinery, json, sys, types
 sys.path.insert(0, sys.argv[1])
 import schedule_forensics
+
+
+# The population's helper module imports three modules of THIS tree that 2.2.1 does not have
+# (``reports.schedule_read``, ``reports.schedule_slack``, ``web.lodestar_schedule`` — E-17-F1,
+# E-18-F1: the comparison below failed with an ImportError against ``main @ 78685917`` for
+# that alone). The 648 cases are Excel lists and use none of them: a finder placed LAST in
+# ``sys.meta_path`` gives only a name the real code cannot find an empty module.
+class _Empty(types.ModuleType):
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return type(name, (), {})
+
+
+class _Missing(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    def find_spec(self, name, path, target=None):
+        if name.startswith("schedule_forensics."):
+            return importlib.machinery.ModuleSpec(name, self)
+
+    def create_module(self, spec):
+        return _Empty(spec.name)
+
+    def exec_module(self, module):
+        module.__path__ = []
+
+
+sys.meta_path.append(_Missing())
 from reports import page_space_population as pop
 from schedule_forensics.reports import onepager as op
-drop = set(getattr(op, "ADDED_2_4", ()))
+drop = set(getattr(op, "ADDED_2_4", ())) | set(getattr(op, "ADDED_2_5", ()))
 if hasattr(op, "DATE_RUNS"):
     op.DATE_RUNS = False
 out = {"__file__": schedule_forensics.__file__}
@@ -1789,7 +1821,16 @@ def test_switch_off_is_the_pinned_2_2_population(switched_off: dict[str, str]) -
 def test_switch_off_is_the_pristine_checkout(switched_off: dict[str, str]) -> None:
     """THE comparison: every slide of the population, laid out here with the switch off and the
     new keys taken off, against the SAME population laid out by a pristine checkout's code in a
-    process of its own. Set ``LODESTAR_PRISTINE_SRC`` to that checkout's ``src`` directory."""
+    process of its own. Set ``LODESTAR_PRISTINE_SRC`` to that checkout's ``src`` directory — e.g.
+    ``git archive 78685917 src | tar -x -C <folder>`` (2.2.1's ``main``).
+
+    E-17-F1 / E-18-F1 (WP-3): this test could not run any more — against 2.2.1's ``src`` the
+    worker died on an ImportError (the population's helpers import three modules 2.2.1 lacks;
+    red first, measured), and unset it skips. The worker now lays the population out with those
+    three stood in by empty modules (they are used by no Excel case), and it PASSED on 2026-12-18
+    against a ``git archive`` of 78685917: 648 slides, every digest equal, the list digest equal
+    to :data:`SWITCH_OFF_POPULATION_SHA256` — so that pin is what 2.2.1's own code writes, not a
+    figure this tree made of itself. It still SKIPS where no pristine ``src`` is given (CI)."""
     src = os.environ.get(PRISTINE_ENV)
     if not src:
         pytest.skip(

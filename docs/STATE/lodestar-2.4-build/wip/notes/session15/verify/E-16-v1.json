@@ -1,0 +1,226 @@
+{
+ "area": "E-16",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "E-16-v1 (Fable 5.2)",
+ "entries": [
+  {
+   "id": "NUM-384",
+   "verdict": "HOLDS",
+   "oracle": "my own census of all 761 deck cases at the head (scratch/E-16/census.py) and the SAME cases through H's source (d20f393d, git archive) — a structural diff of the two states (diff.py); the web page of every population case at both heads (webk1.py / webdiff)",
+   "evidence": "census: 'K census Counter({1: 597, >=2: 164})', 0 errors. diff.py: 'compared K=1 cases 597 key-order bad 0'; SIGNATURES: 592 cases differ from H ONLY by +pages/+continued/+more (None), +source, the rail's R-31 words (597x) and the driving-slack sentence (18x); the other 5 are exactly AT_THE_FLOOR (label_pt H 4.6 -> head 5.0, items equal, left_off 0/0), compare-030 also notices 'assumed' 3 -> 2 and one <li> of regions.main. Restated NUM-393 (POLARIS² page): 531 K=1 population pages, 0 byte-identical to H today; each differs by 5 named classes only (sf-launch version, printguard.js + sf-print-guard div of ADR-0566, data-source on the host, the logic-links help sentence), the 5 AT_THE_FLOOR also in their data blob."
+  },
+  {
+   "id": "NUM-386",
+   "verdict": "HOLDS",
+   "oracle": "Chromium print (page.pdf, Letter and A4) read back by poppler; the print DOM under print media; the DOM census measured on H's own source",
+   "evidence": "print_probe.py k1: 'K=1 list timeline-253 ... PRINT Letter: sheets 1 ... A4: sheets 1 ... source/sheet [1] ... PRINT DOM children per sheet: [[mark, lsSlide, source, mark]]', both strips first and last line of the sheet; 'cap130 list: K 3 [45,45,40] ... Letter sheets 3 ... A4 sheets 3 ... [mark, host, source, mark] x3'. census_dom.py on H source AND head: '/onepager (594, 92, 769628da7e5ba64a, 143)', '/onepager-compare (878, 99, ccbc287568f5ab48, 194)' == typed H_CENSUS."
+  },
+  {
+   "id": "NUM-387",
+   "verdict": "HOLDS",
+   "oracle": "census dumps (K per case); unzip -l of the committed archive; every population page's deck block parsed from the served HTML",
+   "evidence": "'K>=2 population without a risks trait: decks {timeline: 44, compare: 64} slides {timeline: 96, compare: 139}'. unzip -l lodestar/LODESTAR.pyz: 20 static members, 0 of onepager_links.js / printguard. Web dumps: 'pages 648 with opPages 117 keys {(continued, more, pages, size): 117} data-source count per page {1: 648} bad []' (opPages iff K>=2, pages[0] == opData)."
+  },
+  {
+   "id": "NUM-413",
+   "verdict": "HOLDS",
+   "oracle": "page bytes of the 117 population K>=2 decks through create_app + TestClient at the head and at H (growth.py)",
+   "evidence": "'growth head vs H page bytes: min 0.228 (compare-246...) max 0.495 (timeline-060...)'; 'largest head page (624375, compare-179-capacity+long-lanes+renames)' (H: 493771). Restated: +22.8 % .. +49.5 %, largest 624,375 B today (the note's 49.7 % / 620,001 B were Pq's head; the page gained the source attribute and the print guard since). No byte bound: recorded, none found."
+  },
+  {
+   "id": "NUM-415",
+   "verdict": "HOLDS",
+   "oracle": "H's own one-slide states of the 117 population K>=2 lists (left_off read from H's layout)",
+   "evidence": "k2.py: 'population K>=2 at H: {all drawn at H: 80, rows left off at H: 37}'."
+  },
+  {
+   "id": "NUM-473",
+   "verdict": "HOLDS",
+   "oracle": "MY OWN pair (96 tasks, two swimlanes, every 5th stopped at 40 %, every 8th not 5th complete, every 4th slipped two working days, target 999) — counts by hand from that description; the real server's forms; Chromium print read by poppler",
+   "evidence": "hand: 19 stopped + 10 complete = 29 finished parts, 19 marks, 97 runs. print_probe.py own: 'K 2 per page [(48, 48, 14, 9, 14, 9), (49, 49, 15, 10, 15, 10)] | per-item hand==drawn True'; 'SCREEN pager ... keys==state page True'; 'PRINT Letter: sheets 2 (K 2) ... A4: sheets 2 ... source/sheet [1, 1] ... task names per sheet == state page: True'; window 10-31 March: hand 72 + 12 kept by CURRENT's slip + the target = 85, printed 'source: ... 85 rows', K 2, sheets 2 / 2. The earlier verifiers' numbers ([58,35], [59,38], 32/20/102) were their own pairs: not in the tree, not re-run."
+  },
+  {
+   "id": "NUM-481",
+   "verdict": "HOLDS",
+   "oracle": "hand rule per ITEM from the module's words (i % 7 -> part + mark; i % 11 not 7 -> part), applied to the names on each page of GET /api/state through pair_served; the PowerPoint read by my zipfile reader, the PDF by pdftotext",
+   "evidence": "pair_probe.py a: 'K 3 (items, runs, HAND spans, HAND marks, drawn spans, drawn marks) per page: [(41, 41, 8, 5, 8, 5), (41, 41, 9, 6, 9, 6), (39, 39, 9, 6, 9, 6)] per-item hand==drawn: True'; 'totals: items 121 runs 121 hand spans 26 hand marks 17'; unflagged '(38, 38, 9, 6, 9, 6)' = 120; 'pptx slides 3 (labels, runs, spans, marks): [(41, 41, 8, 5), (41, 41, 9, 6), (39, 39, 9, 6)]'; 'pdf pages 3 DS per page [41, 41, 39]'. Clock 2026-11-17: [45, 45, 31], totals unchanged. Restore of the pptx / xlsx / pdf on a fresh server: pages == the exported state's."
+  },
+  {
+   "id": "NUM-485",
+   "verdict": "HOLDS",
+   "oracle": "H's source itself (not the typed digests): the 597-case structural diff; then the named test; then mutants MB, MC",
+   "evidence": "diff.py as NUM-384 (no byte outside the named moves on 597 cases, the test's sample is 101 of them). tests/lodestar/test_lodestar_deck_studio.py: '13 passed in 66.54s'. The note's '18' is the count of states whose rail carries the reworded driving-slack sentence ('x18'); the test types 95 + 5 + 1 digests. MB (K=1 pages not null) and MC (one more byte in 'sub') RED test_a_fitting_list_is_the_old_studio_plus_three_keys."
+  },
+  {
+   "id": "NUM-496",
+   "verdict": "HOLDS",
+   "oracle": "as NUM-485, plus GET /api/state through the real server at K = 1",
+   "evidence": "server_probe.py pop: 'timeline-253 ... K 1 per page [7] ... pages None at K1: True', 'compare-309 ... K 1 per page [4] ... pages None at K1: True'; hostile lists n=5 and n=1: pages None, preview the same."
+  },
+  {
+   "id": "NUM-512",
+   "verdict": "HOLDS",
+   "oracle": "lane indexes read from every population state of the census; the tree for R-56",
+   "evidence": "'decks with a lane index >= 10: {(timeline, all): 42, (timeline, K>=2): 34, (compare, all): 46, (compare, K>=2): 44}'; 117 K>=2 decks (49 + 68). E5's arrays ([1,0,0,0,0,1] / [1,0,0,0,1], 17 / 16 sheets) are the signature of defect R-56 at H6: MOOT at the head — tests/web/test_onepager_deck_render.py :42-46 'FIXED on this branch since main 59ca3053 was merged in (PR #756, ADR-0565 ...)'; E-01 holds that guard."
+  },
+  {
+   "id": "NUM-514",
+   "verdict": "HOLDS",
+   "oracle": "census (decks, slides); the named browser test run at the head for the texts",
+   "evidence": "census: population K>=2 timeline 49 + compare 68, 254 slides. Test run: 'C4: 117 decks, 254 slides, 49960 texts measured', '6 passed in 103.18s' (with B1 x3 and the pair x2). 93.27 s is a timing, not held."
+  },
+  {
+   "id": "NUM-529",
+   "verdict": "HOLDS",
+   "oracle": "input rows counted from the case (len(rows), distinct Unique IDs); GET /api/state, PowerPoint and PDF through the real server, read by my own readers",
+   "evidence": "server_probe.py pop: 'timeline-006-many-lanes: K 2 per page [36, 33] sum 69 input rows (69, 0, distinct uids, 69) ... pptx slides 2 labels/slide [36, 33] | pdf pages 2'; 'compare-068...: K 3 per page [35, 30, 32] sum 97 input rows (90, 92, distinct uids, 97) ... pptx slides 3 labels/slide [35, 30, 32]'; t-253 K 1 [7]; c-309 K 1 [4]. sched: 'B1 schedule PRIOR alone: K 3 per page [41, 41, 39] sum 121', parts/marks (9,5),(9,6),(8,6) hand == drawn == pptx; windowed 61 items (hand 60 + target). a2: 'A2 hostile timeline n=130: K 3 ... pdf pages 4' (K + 1: ONE links-annex page), compare K 3 [45,45,40] pdf 4. C4: 49 + 68, 254. t-006 headline by hand: 69 rows, 38 lanes, 29 start==finish, 40 others."
+  },
+  {
+   "id": "LAW1-097",
+   "verdict": "HOLDS",
+   "oracle": "hostile feed (five marks in a file name, a swimlane and a task; the sentinel in an unselected column on every row) through the real server to /api/state, /api/preview, the HTML boot block, PowerPoint and PDF at K 3, K 1 and ONE item; the 164 K>=2 states of the census",
+   "evidence": "k2.py: 164 states: layout == pages[0], len(pages) == K, continued / more name the same swimlane across the break, left_off [] everywhere, 'H drawn+left_off != head sum over pages: 0'. server_probe.py a2 (6 runs): 'preview == state on layout/pages/continued/more/source: True', 'sentinel spellings found: state+preview+page {} pptx [] pdf []', 'marks whole in a state item name: 1 | lane names with marks 1 | in source True', 'regions: raw \"<b>'s\" 0 ... page html raw \"<b>'s\" 0', marking 2 per slide / page (annex too). Boot block: no pages, keeps continued / source. preview(window) == state after committing that window (own_probe.py). Mutants MA, MD, ME, MF, MG2, MI, J1, J2 red by name."
+  },
+  {
+   "id": "NUM-063",
+   "verdict": "MOOT",
+   "oracle": "the served pages of an Excel-only session, an empty one and a mixed one (real server); grep of src",
+   "evidence": "The plan's exact words are not in the tree ('measure each Finish from a date you pick' is ruling 16, CONTRACT :998 'NOT built before stage C'; R-74: the operator, 'Don't do this now.'). What IS built HOLDS: server_probe.py plain: 'EXCEL ONLY /onepager: ls-plain lines 1: [Load a .mpp to choose its swimlane field, its include flag and extra fields.]', '/onepager-compare: ls-plain lines 1: [... — and, with a .mpp in both slots, to see driving slack.]', EMPTY: 0 lines; '\"measure each Finish\" in page: False'. The +186 to +216 px is a plan-time measurement against a three-line page that was never built: UNVERIFIED."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-16-T1",
+   "class": "TEXT",
+   "law": "-",
+   "title": "At ONE item the source line reads \"1 items\" / \"1 rows\" on the slide's exports and every printed sheet (and the headline \"1 swimlanes\")",
+   "repro": "cd wt/E-16; PYTHONPATH=wt/E-16/src:wt/E-16/tests python -u scratch/E-16/server_probe.py a2",
+   "printed": "source: Source: Area & \"Team\" <b>'s.xlsx · 1 items · generated 2027-09-01 by LODESTAR ; Prior: ... · 1 rows · moves in calendar days ...",
+   "files": [
+    "src/schedule_forensics/web/onepager_actions.py",
+    "src/schedule_forensics/web/onepager.py"
+   ],
+   "not_established": "Known (session12 N13 record; A181 R-80 (iv) for the headline): repeated here only because the hostile probe printed it."
+  },
+  {
+   "id": "E-16-N1",
+   "class": "NOTE",
+   "law": "2 (disclosure)",
+   "title": "R-35 reproduced: every slide of a swimlane split over a deck draws a CHANGE SUMMARY counting the WHOLE swimlane, and no sentence says so — the ruling left to stage E",
+   "repro": "cd wt/E-16; PYTHONPATH=wt/E-16/src:wt/E-16/tests python -u scratch/E-16/own2_probe.py",
+   "printed": "slide 2: rows 41 statuses {unchanged: 27, slipped: 14} complete-on-slide 3 | CHANGE SUMMARY [(Engineering (continued), [slipped 40 · unchanged 81 ·, complete 9, worst slip: Task 009 (+3 cal d)])]",
+   "files": [
+    "src/schedule_forensics/reports/onepager_compare.py",
+    "tests/lodestar/test_lodestar_deck_studio.py"
+   ],
+   "not_established": "The counts are right for the swimlane (hand: 40 slipped, 80 + target unchanged, 9 complete); whether a reader of ONE exported slide is misled is the lead's / operator's call. Where the swimlane is whole on its slide (my pair) the box equals the slide."
+  },
+  {
+   "id": "E-16-N2",
+   "class": "NOTE",
+   "law": "2",
+   "title": "Under a date window a stopped task whose whole-day finished part ends on the window's first day draws no finished part (for E-10)",
+   "repro": "cd wt/E-16; PYTHONPATH=wt/E-16/src:wt/E-16/tests python -u scratch/E-16/win_probe.py",
+   "printed": "2 Task 028 hand (1, 1) {x0: 112.0, x1: 244.9375, progress_x: None ...} ; 2 Task 049 ... progress_x: 156.31263293749998",
+   "files": [
+    "src/schedule_forensics/web/lodestar_schedule.py",
+    "src/schedule_forensics/reports/onepager_compare.py"
+   ],
+   "not_established": "Consistent with the day-point axis (a bar ends at its finish day's left edge) and ruling L-15's whole days; not judged against MS Project."
+  },
+  {
+   "id": "E-16-N3",
+   "class": "NOTE",
+   "law": "-",
+   "title": "Compare's headline names five counts and omits \"start moved\": on the SSI pair they sum to 827 of the 877 rows drawn (the HUD shows START MOVED 50)",
+   "repro": "python3 over scratch/E-16/out/head dumps (notes 17:55Z)",
+   "printed": "c3 {unchanged: 236, slipped: 331, pulled in: 260, start moved: 50} ... 331 slipped, 260 pulled in, 236 unchanged, 0 new, 0 removed",
+   "files": [
+    "src/schedule_forensics/web/onepager_compare.py"
+   ],
+   "not_established": "Unchanged since H (K = 1 states are H's bytes) and shared with POLARIS²; HUD == statuses drawn over the pages on all 365 compare states."
+  },
+  {
+   "id": "E-16-N4",
+   "class": "NOTE",
+   "law": "-",
+   "title": "Three note numbers are of older heads: \"18 digests\" (the test types 101; 18 = states whose slack sentence moved), \"byte for byte on 526\" (web page: five named additions since), growth max 49.7 % / 620,001 B (49.5 % / 624,375 B today)",
+   "repro": "scratch/E-16/out/diff.txt, webdiff.txt, growth.json",
+   "printed": "x18 ... The two switches are kept with the slides and their exports ; K=1 population pages 531 byte-identical to H 0 ; max 0.495 ; largest head page 624375",
+   "files": [
+    "docs/STATE/lodestar-2.4-build/wip/notes/session12/STAGE-E-G5.md"
+   ],
+   "not_established": "Working notes only (deleted at close-out); nothing that ships says them."
+  }
+ ],
+ "mutants": [
+  {
+   "what": "MA deck_blob: a deck of TWO slides answers pages None",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "tests/lodestar/test_lodestar_deck_page.py::test_a_deck_goes_round_the_studio_over_http[timeline]; test_lodestar_deck_studio.py::test_law_1_the_pages_carry_data_only[schedule-120-tasks-3-lanes-2-extras]"
+  },
+  {
+   "what": "MB deck_blob: pages not null at K = 1",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_a_fitting_list_is_the_old_studio_plus_three_keys"
+  },
+  {
+   "what": "MC studio_state: one more byte in 'sub'",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_a_fitting_list_is_the_old_studio_plus_three_keys"
+  },
+  {
+   "what": "MD /api/preview answers no deck",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_the_preview_answers_the_deck"
+  },
+  {
+   "what": "ME /api/preview layout = the LAST page",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_the_preview_answers_the_deck"
+  },
+  {
+   "what": "MF state layout = the LAST page",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_a_k_slide_list_shows_every_page_and_leaves_nothing_off[timeline|compare|schedule|ssi-window]"
+  },
+  {
+   "what": "MK headline counts page 1's swimlanes",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_the_headline_and_the_hud_count_the_deck"
+  },
+  {
+   "what": "MI a preview answers the COMMITTED session's source line",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "test_lodestar_progress_page.py::test_a_preview_answers_the_previewed_slides_own_line (+2)"
+  },
+  {
+   "what": "MG item extras hold every field of the task (the doc's selection untouched): PRIOR's values of CURRENT-only fields reach the DATA drawer and the workbook; the sentinel reaches no sink",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_schedule_tables.py::test_the_comparison_as_plain_data_dumps_whole_with_each_slack_a_float (NOT by deck_studio's LAW 1 test: no page moved)"
+  },
+  {
+   "what": "MG2 LAW 1: every field selected (extras and extra_fields): the sentinel in state, page, preview, pptx, pdf, xlsx",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "test_lodestar_deck_studio.py::test_law_1_the_pages_carry_data_only[both]; test_onepager_painters_render.py::test_law_1_the_pairs_exports_carry_no_unselected_value_and_no_undrawn_targets_name[pptx|pdf]"
+  },
+  {
+   "what": "J1 the print paints page 1 on every sheet",
+   "file": "src/schedule_forensics/web/static/lodestar_studio.js",
+   "killed_by": "tests/lodestar/test_lodestar_deck_browser.py::test_print_gives_every_page_its_own_marked_sheet[cap130|s120]"
+  },
+  {
+   "what": "J2 the pager always shows page 1",
+   "file": "src/schedule_forensics/web/static/lodestar_studio.js",
+   "killed_by": "test_lodestar_deck_browser.py::test_the_pager_walks_the_deck (+5)"
+  }
+ ],
+ "unverified": [
+  "NUM-063: the +186 to +216 px (plan-time, against a three-line page never built) — a browser measurement of both variants would settle it; nothing to measure in the tree.",
+  "A real print dialog / printer, Firefox, Safari (only Chromium 158 here: R-76); sheets on paper shorter than Letter / A4 (E-04-F1 is another area's).",
+  "Any number 'right against MS Project' (the pair is synthetic; R-80's stoppage defect is outside this area and not re-measured).",
+  "The driving-slack VALUES in the runs (DS n.nn d): counted and matched by pattern here, not recomputed against the product's engine (another area's line).",
+  "The window clip of a finished part (E-16-N2) against MS Project's own screen.",
+  "CI's runner (fonts, Chromium 159): the browser runs here are this container's."
+ ]
+}

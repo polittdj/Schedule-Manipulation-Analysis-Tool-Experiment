@@ -1,0 +1,8 @@
+wip/notes/session12/LEAD-RULINGS-A178.md | lines read 1-271 | items 63
+wip/notes/session12/S12-lead.md | lines read 1-108 | items 14
+wip/notes/session12/STAGE-E-G5.md | lines read 1-49 | items 46
+wip/notes/session12/NEXT-LEAD-PROMPT.md | lines read 1-89 | items 24
+wip/notes/session12/RULES-AUDIT-2026-12-08.md | lines read 1-143 | items 18
+wip/notes/session12/audit/DRAFT-RECS-attacked.md | lines read 1-78 | items 4
+wip/notes/session12/audit/lead-law1 | listed as a directory; its two files read whole: noslide.py.txt lines 1-38, otherpages.py.txt lines 1-28 | items 2
+wip/notes/session12/audit/measure.py.txt | lines read 1-72 | items 0

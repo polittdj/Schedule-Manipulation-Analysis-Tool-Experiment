@@ -329,7 +329,10 @@ def _digest(obj: object) -> str:
 #: being re-pinned blind; the new fields have their own tests (tests/reports/test_onepager_links.py,
 #: tests/reports/test_onepager_risks_layout.py).
 _ADDED_LAYOUT_FIELDS = ("links", "link_notes", "status_label")
-_ADDED_ITEM_FIELDS = ("key", "kind", "prob", "impact")
+#: LODESTAR 2.5 (D2a) adds ``ADDED_2_5_ITEMS`` — the finished part, its x, the slack run and the
+#: done part (None / "" on every item here: no percent, no target); its own tests are
+#: tests/reports/test_onepager_progress_layout.py.
+_ADDED_ITEM_FIELDS = ("key", "kind", "prob", "impact", *op.ADDED_2_5_ITEMS)
 
 
 def _pristine(layout: dict) -> dict:

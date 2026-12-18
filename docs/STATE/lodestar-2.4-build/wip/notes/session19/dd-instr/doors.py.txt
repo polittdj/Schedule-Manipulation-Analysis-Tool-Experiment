@@ -1,0 +1,178 @@
+"""DDR-A item 2: drive a far data date through every door a data date enters after DD; count HTTP 500s.
+Run: PYTHONPATH=<tree>/src:<tree>/tests/lodestar:<tree>/tests python3 doors.py <label>"""
+from __future__ import annotations
+import datetime as dt, io, json, re, socketserver, sys, threading, zipfile, zlib
+import schedule_forensics
+print("IMPORT", schedule_forensics.__file__, flush=True)
+from lodestar_probe import form, multipart, request
+from schedule_page import schedule, without_record
+from test_lodestar_studio_schedule_controls import LANE, FLAG
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+
+CLOCK = dt.date(2026, 9, 1)
+MARK = "9998-12-30"          # the in-range status date the source session carries (a unique marker)
+ROUTES = ["/onepager", "/onepager-compare", "/api/state?page=timeline", "/api/state?page=compare",
+          "/export/pptx/onepager", "/export/pdf/onepager", "/export/xlsx/onepager",
+          "/export/pptx/onepager-compare", "/export/pdf/onepager-compare", "/export/xlsx/onepager-compare",
+          "/launch"]
+
+def sched(status: str | None, year_shift: bool = True, variant: int = 0) -> bytes:
+    x = schedule(variant=variant).decode()
+    if year_shift:
+        x = x.replace("2026-03-0", "9998-12-2")  # tasks 9998-12-22 .. 9998-12-26
+    if status:
+        x = x.replace("<CalendarUID>", f"<StatusDate>{status}T17:00:00</StatusDate><CalendarUID>", 1)
+    return x.encode()
+
+class Srv:
+    def __init__(self) -> None:
+        self.st = LodestarState(onepager_today=None)
+        self.srv = LodestarServer(0, self.st, CLOCK)
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        self.port = self.srv.server_port
+    def close(self) -> None:
+        socketserver.BaseServer.shutdown(self.srv); self.srv.server_close()
+    def msg(self, compare: bool) -> str:
+        return (self.st.onepager_compare_msg if compare else self.st.onepager_msg) or ""
+    def drop(self, name, data, slot="", restore=""):
+        compare = bool(slot) or restore == "compare"
+        route = ("/onepager-compare" if compare else "/onepager") + ("/restore/upload" if restore else "/upload")
+        body, ct = multipart({"slot": slot} if slot and not restore else {}, name, data)
+        r = request(self.port, "POST", route, body=body, headers=[("Content-Type", ct)], timeout=300)
+        return r.status, self.msg(compare)
+    def press(self, path, body):
+        r = form(self.port, path, body, timeout=120)
+        return r.status, self.msg(path.startswith("/onepager-compare"))
+    def map(self, slot):
+        return self.press("/onepager/mapping" if slot == "list" else "/onepager-compare/mapping",
+                          {"slot": slot, "lane": LANE, "include": FLAG})
+    def sweep(self) -> dict[str, int]:
+        return {r: request(self.port, "GET", r, timeout=300).status for r in ROUTES}
+    def preview(self, **kw):
+        r = request(self.port, "POST", "/api/preview", body=json.dumps(kw).encode(),
+                    headers=[("Content-Type", "application/json")], timeout=300)
+        dd = None
+        if r.status == 200:
+            try: dd = json.loads(r.body).get("dataDate")
+            except Exception: pass
+        return r.status, dd
+    def state(self, page):
+        r = request(self.port, "GET", f"/api/state?page={page}", timeout=300)
+        return json.loads(r.body).get("dataDate") if r.status == 200 else f"HTTP {r.status}"
+
+TOTAL = {"entry500": 0, "route500": 0, "lines": 0}
+def report(door: str, entry: object, s: Srv, msg: str = "", echo: str = "") -> None:
+    sw = s.sweep()
+    n = sum(1 for v in sw.values() if v == 500)
+    e500 = 1 if (isinstance(entry, int) and entry == 500) or (isinstance(entry, tuple) and 500 in entry) else 0
+    TOTAL["entry500"] += e500; TOTAL["route500"] += n; TOTAL["lines"] += 1
+    echoed = bool(echo) and echo in msg
+    bad = [r for r, v in sw.items() if v == 500]
+    print(f"DOOR {door:58s} | entry {entry} | 500s {n:2d}/{len(ROUTES)} {bad if bad else ''} | "
+          f"dd tl={s.state('timeline')} cmp={s.state('compare')} | echoed={echoed} | msg={msg[:230]!r}", flush=True)
+
+def carrier_edit(fmt: str, blob: bytes, new: str, title_only: bool = False) -> bytes:
+    if fmt in ("pptx", "xlsx"):
+        out = io.BytesIO(); hits = 0
+        with zipfile.ZipFile(io.BytesIO(blob)) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+            for m in zin.namelist():
+                b = zin.read(m)
+                if MARK.encode() in b:
+                    hits += 1; b = b.replace(MARK.encode(), new.encode())
+                zout.writestr(m, b)
+        assert hits, f"{fmt}: marker not found"
+        res = out.getvalue()
+        return without_record(res) if title_only else res
+    found = re.search(rb"/Type\s*/EmbeddedFile\b", blob)
+    obj = blob.rfind(b"obj", 0, found.start())
+    head = re.compile(rb"\bstream(?:\r\n|\n|\r)").search(blob, found.start())
+    end = blob.find(b"endstream", head.end())
+    raw = blob[head.end():end]
+    flate = b"FlateDecode" in blob[obj + 3: head.start()]
+    body = zlib.decompress(raw) if flate else raw.rstrip(b"\r\n")
+    assert MARK.encode() in body, "pdf: marker not in the record"
+    nb = body.replace(MARK.encode(), new.encode())
+    framed = b"\n<< /Type /EmbeddedFile /Length %d >>\nstream\n" % len(nb)
+    return blob[: obj + 3] + framed + nb + b"\n" + blob[end:]
+
+def timeline_source(typed: str | None = None) -> Srv:
+    s = Srv(); s.drop("Far.xml", sched(MARK)); s.map("list")
+    if typed: s.press("/onepager/today", {"today": typed})
+    return s
+def compare_source(typed: str | None = None) -> Srv:
+    s = Srv(); s.drop("A.xml", sched(MARK), "prior"); s.drop("B.xml", sched(MARK, variant=1), "current")
+    s.map("prior"); s.map("current")
+    if typed: s.press("/onepager-compare/today", {"today": typed})
+    return s
+
+def main() -> None:
+    label = sys.argv[1]
+    far_status = ["9999-06-30", "9999-03-01", "0001-01-01"]
+    # 1. the schedule door: Timeline upload
+    for sd in far_status:
+        s = Srv(); st, msg = s.drop("Far.xml", sched(sd)); s.map("list")
+        report(f"upload timeline StatusDate {sd}", st, s, msg, sd); s.close()
+    # 2. Compare's two slots (the other slot an in-range file), then Swap
+    for sd in far_status[:2]:
+        for far_slot in ("prior", "current"):
+            s = Srv(); other = "current" if far_slot == "prior" else "prior"
+            st1, m1 = s.drop("Far.xml", sched(sd), far_slot)
+            st2, _ = s.drop("Near.xml", sched(MARK, variant=1), other)
+            s.map("prior"); s.map("current")
+            report(f"upload compare {far_slot}=StatusDate {sd}", (st1, st2), s, m1, sd)
+            st3, m3 = s.press("/onepager-compare/swap", {})
+            report(f"  then Swap ({far_slot} far)", st3, s, m3, sd)
+            st4, _ = s.press("/onepager-compare/today", {"today": "9998-12-29"})
+            st5, m5 = s.press("/onepager-compare/today", {"action": "clear"})
+            report(f"  then type 9998-12-29 + clear", (st4, st5), s, m5, sd); s.close()
+    # 3. clear on the Timeline after typing (returns to the status date)
+    for sd in far_status[:2]:
+        s = Srv(); s.drop("Far.xml", sched(sd)); s.map("list")
+        a, _ = s.press("/onepager/today", {"today": "9998-12-29"})
+        b, m = s.press("/onepager/today", {"action": "clear"})
+        report(f"timeline type+clear back to StatusDate {sd}", (a, b), s, m, sd); s.close()
+    # 4. restore of each carrier, record status_date far (nothing typed in the export)
+    for page, src_fn in (("timeline", timeline_source), ("compare", compare_source)):
+        src = src_fn(); blobs = {f: request(src.port, "GET", f"/export/{f}/onepager{'-compare' if page=='compare' else ''}", timeout=300) for f in ("pptx", "pdf", "xlsx")}
+        sstatus = {f: b.status for f, b in blobs.items()}; src.close()
+        print(f"SOURCE {page} exports {sstatus}", flush=True)
+        for far in ("9999-12-31", "9999-06-30", "0001-01-01"):
+            for fmt, title_only in (("pptx", False), ("pptx", True), ("pdf", False), ("xlsx", False)):
+                data = carrier_edit(fmt, blobs[fmt].body, far, title_only)
+                s = Srv(); st, msg = s.drop(f"r.{fmt}", data, restore=page)
+                report(f"restore {page} {fmt}{'(no record, Title)' if title_only else ''} status_date {far}", st, s, msg, far)
+                if page == "compare" and st == 303:
+                    st2, m2 = s.press("/onepager-compare/swap", {})
+                    report(f"  then Swap", st2, s, m2, far)
+                s.close()
+    # 5. the record's top-level today (typed export) far — lane R's own door (A-2)
+    src = timeline_source(typed="9998-12-29"); b = request(src.port, "GET", "/export/pptx/onepager", timeout=300).body; src.close()
+    rec_edit = b  # replace the typed today 9998-12-29 by 9999-06-30 in the record only
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(rec_edit)) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+        for m in zin.namelist():
+            body = zin.read(m)
+            if m == "customXml/item1.xml": body = body.replace(b"9998-12-29", b"9999-06-30")
+            zout.writestr(m, body)
+    s = Srv(); st, msg = s.drop("t.pptx", out.getvalue(), restore="timeline")
+    report("restore timeline pptx record today 9999-06-30 (typed export)", st, s, msg, "9999-06-30"); s.close()
+    # 6. /api/preview: a proposed far date, and the copy's own default
+    s = timeline_source()
+    for prop in ("9999-06-30", "9999-03-01"):
+        print(f"DOOR preview proposal today={prop} on 9998 data | {s.preview(page='timeline', today=prop)}", flush=True)
+        TOTAL["entry500"] += s.preview(page='timeline', today=prop)[0] == 500
+    s.close()
+    for sd in far_status[:2]:
+        s = Srv(); s.drop("Far.xml", sched(sd)); s.map("list")
+        p = s.preview(page="timeline", window=["9998-12-01", "9998-12-31"])
+        TOTAL["entry500"] += p[0] == 500
+        print(f"DOOR preview default (window proposal) on StatusDate {sd} | {p}", flush=True); s.close()
+    # 7. the page's control, both pages
+    for page, path in (("timeline", "/onepager/today"), ("compare", "/onepager-compare/today")):
+        for typed in ("9999-06-30", "9999-03-01", "0001-01-01"):
+            s = timeline_source() if page == "timeline" else compare_source()
+            st, msg = s.press(path, {"today": typed})
+            report(f"control {page} typed {typed}", st, s, msg, typed); s.close()
+    print(f"TOTAL {label} {TOTAL}", flush=True)
+
+main()

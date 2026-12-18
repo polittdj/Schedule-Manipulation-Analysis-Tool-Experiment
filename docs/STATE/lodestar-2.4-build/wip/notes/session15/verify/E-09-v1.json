@@ -1,0 +1,332 @@
+{
+ "area": "E-09",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "NUM-208",
+   "verdict": "HOLDS",
+   "oracle": "my raw-XML reader (ElementTree) + exact Fractions, never the product's reader",
+   "evidence": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/oracle.py -> 'frac instants 0' on all 15 golden MSPDI, 'TOTAL MISMATCHES 0'; cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/n208.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09 -> drawn-days mismatches 0 of 2125/2125/141/2124; unrounded share != L-15 part on 108 / 108 / 1 / 92 (before L-15), 0 after"
+  },
+  {
+   "id": "NUM-214",
+   "verdict": "HOLDS",
+   "oracle": "hand arithmetic typed beside each literal (seconds, days, k)",
+   "evidence": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/hand.py -> 'FAILS 0 of 31' (ten-day 1.0, five-day None, one-day None / 1.0, exact half 0.6, 17:00-to-08:00 0.333333, Stop 00:30 0.3 + 25 of my own) through my own MSPDI text -> reader -> document(); the same 31 on lodestar/LODESTAR.pyz under Python 3.10.20; 30 of them over HTTP (e2e.py hand: 'hand30 ... K 1 ... BAD 0')"
+  },
+  {
+   "id": "NUM-221",
+   "verdict": "HOLDS",
+   "oracle": "13 literals re-worked by hand from the raw XML's dates; census by my raw-XML oracle",
+   "evidence": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/witness.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09 -> 'FAILS 0 of 13'; oracle.py: Large_Test_File busy+Stop 108, done-day 107, complete-plain 609, summaries-in-progress 162, complete-summaries 117; with part 716 of 2126, LTF2 725 of 2125, 24h 73 of 142; MISMATCHES 0 on 15 files (the notes' 11 .gz + 4 .xml)"
+  },
+  {
+   "id": "NUM-247",
+   "verdict": "HOLDS",
+   "oracle": "hand cases; the PRODUCT's importer for the inputs (LAW 2)",
+   "evidence": "hand.py: summary (busy, complete) None, milestone None, 0 % / no percent None, 100 % 1.0, Stop past Finish 1.0, zero-length None; cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/law2.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09 -> start/finish/percent/summary/milestone/Stop equal the product importer's on every task of 15 goldens, 'TOTAL DIFFS 0'; fuzz.py 40000 random tasks 'MISMATCHES 0'"
+  },
+  {
+   "id": "NUM-254",
+   "verdict": "HOLDS",
+   "oracle": "exact Fractions floor(share*days + 1/2) on calendar days; hand exact-half cases",
+   "evidence": "the rule AS DEFINED by A176 L-15 (L-15a amends two lines only, it does not supersede): oracle.py 0 mismatches on 15 goldens + the operator's file (opfile.py: 2126 tasks, MISMATCHES 0) + 14 intake XML (intake.py: TOTAL MISMATCHES 0); mutants M1 M2 M9 M27 M32 M33 red by name. It is the lead's definition, not MS Project's own drawing (see NUM-483). On every 08:00/17:00 file the shading ends on the Stop's own date: k - (Stop.date - Start.date) = 0 on 108 + 92 + 108 + 108 (operator) tasks"
+  },
+  {
+   "id": "NUM-259",
+   "verdict": "HOLDS",
+   "oracle": "hand arithmetic in microseconds; exact Fractions on the stored text",
+   "evidence": "hand.py: 0.5 ms bar across midnight 1.0, 0.9 s on Finish moves a tie down 0.5 (whole seconds: 1.0), 1 us past / under a tie 1.0 / 0.5, k 1 of 2,926,170 days None; mutants M4 (whole seconds), M24 (milliseconds), M5 (0.0 kept) red by name. Limit: digits past the 6th are dropped by the reader (finding E-09-F1)"
+  },
+  {
+   "id": "NUM-261",
+   "verdict": "HOLDS",
+   "oracle": "hand: Start 2026-11-11T17:00, Finish 11-13T01:00 (115200 s, 2 days), Stop 11-12T17:00 (86400 s): 86400*2/115200 = 1.5 exactly -> half up k 2 of 2",
+   "evidence": "witness.py: 'Hard_File_updated4_24h 389 67% ... k 2 of 2 ... head 1.0 mine 1.0'; mutant M9 (half down) red on this witness by name. What a reader sees: a 67 % task shaded whole, one day past its Stop date (note N2)"
+  },
+  {
+   "id": "NUM-267",
+   "verdict": "HOLDS",
+   "oracle": "exact integers on every pair (no product call): the double's exact value via as_integer_ratio",
+   "evidence": "python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/ties.py 3000 -> 'pairs 4498500; float ties 1472; predicate ... 1472; predicate misses 0; ... int(part*days+0.5) != k on 0'; hand count 23 x 64 = 1472 (days<=3000), 781 x 64 = 49,984 (days<=100000, by the count only: not brute-forced); 1/128 -> 0.007812, 3/128 -> 0.023438 through the reader (hand.py). The family's sentence is true of the double only (finding E-09-F2)"
+  },
+  {
+   "id": "NUM-366",
+   "verdict": "HOLDS",
+   "oracle": "my own AST walk of src + the ledger read as text",
+   "evidence": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/roundcensus.py -> 'total 376 outside engine/metrics 334 in 48 files; inside 42', ledger rows 376, families 13, done_part 2 rows (session_payload round(part, 6), lodestar_schedule round(k / days, 6)); tests/guards/test_round_site_ledger.py + test_audit_report_wp8.py '11 passed'; mutant M34 (a new round site) red 3 by name"
+  },
+  {
+   "id": "NUM-371",
+   "verdict": "HOLDS",
+   "oracle": "hand: 31 x 365 + 8 leap days - 1 = 11322; k 11321; 11321/11322 = 0.99991168 -> 0.999912; gap = 0.000088 x the bar's width",
+   "evidence": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/nearly.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09 -> 'days 11322 ...', 'nearly31 _done_part via reader 0.999912 ... width 831.9265 pt | gap 0.07321 pt'; pytest tests/lodestar/test_lodestar_progress_browser.py -k nearly31 -> '4 passed, 41 deselected' (45 in the file); mutant MG (mark only past 0.1 pt) -> 4 failed [nearly31-dark/bright/contrast/console]. The width 831.9265 is the layout's own (E-10 / E-15), not re-derived"
+  },
+  {
+   "id": "NUM-483",
+   "verdict": "UNVERIFIED",
+   "oracle": "none independent for MS Project's own bar at sub-day precision",
+   "evidence": "The WORDS hold: test_the_help_says_how_a_bar_is_shaded green (206 passed), SCHEDULE_HELP lodestar_studio.py:198 reads as typed. 'to whole days' is A176 L-15's definition; whether MS Project's bar ends there is not checkable here: R-80's probe (testimony, read by the lead) read the operator's screenshot to +-1 day, which cannot tell L-15's rounding from the Stop instant. Would settle it: the operator's eye on a task whose share lies near a half day (24-h UID 389), or a vector export of the Gantt bar"
+  },
+  {
+   "id": "NUM-126",
+   "verdict": "HOLDS",
+   "oracle": "my own working-time walk (ActualStart + ActualDuration) on the PRODUCT importer's calendars, raw-XML fields",
+   "evidence": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/walk.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09 -> 'Large_Test_File busy 108 | Stop == walk (instant): 86 | differ: 22', 'Large_Test_File2 busy 92 | ... 70 | differ: 22'; with Stop 108/108, 92/92 (census.py). The restatement's '93/108 more than a day off' is NOT reproduced: 74 by elapsed time (S9-lead's own later figure), 89 by date; 92/92 holds (a session note, not shipped)"
+  },
+  {
+   "id": "NUM-130",
+   "verdict": "HOLDS",
+   "oracle": "raw XML StatusDate and Stop; my walk",
+   "evidence": "census.py: 'busy with Stop AFTER status date: 3 [5505, 4616, 1489]' (LTF, status 2025-02-07T17:00), 0 (LTF2); walk.py: day differences [-3, -3, 1, 2, 9, 14, 16, 28, 31, 42, 44, 56, 57, 60, 85, 99, 101, 106, 106, 164, 182, 290], the same list and the same 22 UIDs in both files"
+  },
+  {
+   "id": "NUM-191",
+   "verdict": "HOLDS",
+   "oracle": "raw XML census (my reader)",
+   "evidence": "census.py: in progress with Stop 108/108, 92/92, 4/4; 100 % non-summary non-milestone with Stop == Finish 609/609, 634/634, 70/70, 32/32; 0 % non-summary rows with a Stop 0 (3 SUMMARY rows at 0 % carry one in each Large Test File); |pct x length - Stop| max 514.12 d / 1021.57 d, > 1 d on 74 of 108 / 92 of 92. The note's 'median' 1.54 / 25.55 is the upper-middle value (statistics.median: 1.51 / 25.47)"
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-09-F1",
+   "class": "TEXT",
+   "law": "2 (a docstring's claim about a number's inputs)",
+   "title": "'nothing of a stored fraction of a second is cut' is false past the sixth digit: the reader drops them, and a tie can turn on it",
+   "repro": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python - with /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/hand.py + oracle.py: task Start 2026-03-02T00:00:00, Finish 2026-03-04T00:00:00.0000009, Stop 2026-03-03T12:00:00, 50 %",
+   "printed": "head: 1.0 | exact arithmetic on the stored text: ((0.5, 0.5), 'grid', 1, 2) ; reader keeps: 2026-03-04T00:00:00",
+   "files": [
+    "src/schedule_forensics/web/lodestar_schedule.py:799",
+    "src/schedule_forensics/reports/onepager.py:520-521",
+    "src/schedule_forensics/reports/schedule_read.py:402 (\\.(\\d{1,6})\\d*)"
+   ],
+   "not_established": "whether any real writer stores a 7th digit (15 goldens: 0 fractional instants)"
+  },
+  {
+   "id": "E-09-F2",
+   "class": "TEXT",
+   "law": "2 (the round() family's stated rule)",
+   "title": "the done_part family says 'Half-even: a tie arises exactly when 128 divides days and 128k / days is odd' — true of the double only; the exact share has 2,496 ties at days <= 3000 and round() follows the double's error on 1,024 of them",
+   "repro": "python3 /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/ties.py 3000 ; python3 -c 'print(round(3/640, 6))'",
+   "printed": "pairs 4498500; float ties 1472; ... exact-decimal ties 2496; round() != exact half-up on 1248 ; round(3/640, 6) = 0.004687 (exact 0.0046875: half-even AND half-up both give 0.004688); split: j/128 1472 (736 down), others 1024 (512 down)",
+   "files": [
+    "tests/guards/test_round_site_ledger.py:54-61",
+    "docs/STATE/AUDIT-2026-08-27-REPORT.md (round_family_done_part row; it does add 'the double is then j/128')"
+   ],
+   "not_established": "nothing turns on it: |part - k/days| <= 5e-7 and int(part*days+0.5) == k on all 4,498,500 pairs"
+  },
+  {
+   "id": "E-09-N1",
+   "class": "NOTE",
+   "law": "2",
+   "title": "R-80's defect, sized on the COMMITTED files (not re-raised: R-80 already rules it): Stop is later than ActualStart + ActualDuration walked on the task's calendar on 20 of the 108 in-progress tasks of Large Test File (1 to 290 calendar days) and on 20 of 92 of Large Test File 2",
+   "repro": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/walk.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09",
+   "printed": "differ: 22 | day differences sorted: [-3, -3, 1, 2, 9, 14, 16, 28, 31, 42, 44, 56, 57, 60, 85, 99, 101, 106, 106, 164, 182, 290]; UIDs [1489, 3849, 3858, 3948, 4136, 4198, 4616, 4617, 5376, 5452, 5505, 5540, 5541, 5543, 5669, 6565, 6890, 6997, 7206, 7260, 7376, 7378]",
+   "files": [
+    "src/schedule_forensics/web/lodestar_schedule.py::_done_part"
+   ],
+   "not_established": "that each of the 20 is a split (work stoppage) rather than another cause; the two at -3"
+  },
+  {
+   "id": "E-09-N2",
+   "class": "NOTE",
+   "law": "2",
+   "title": "24-h UID 389: a 67 % task is shaded WHOLE, to the day after its Stop date (Stop 11-12 17:00 on a bar 11-11 .. 11-13) — L-15's tie, accepted by A176; the only displaced task of the 420 in-progress tasks of the five files measured (LTF, LTF2, Leveled, 24 h, the operator's)",
+   "repro": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/census.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09",
+   "printed": "(389, '67', '2026-11-11T17:00:00', '2026-11-13T01:00:00', '2026-11-12T17:00:00', 'k', 2, 'days', 2, 'stop-day j', 1, 'k>=days', 1.0)",
+   "files": [
+    "src/schedule_forensics/web/lodestar_schedule.py::_done_part"
+   ],
+   "not_established": "what MS Project draws for it (NUM-483)"
+  },
+  {
+   "id": "E-09-N3",
+   "class": "NOTE",
+   "law": "-",
+   "title": "a task that finishes in year 9999 makes /api/mapping answer 500 'LODESTAR hit an unexpected error.' (OverflowError in onepager.plot_window :3473; ValueError in timescale :3414); 9990 and 3000 are served",
+   "repro": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/far.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09",
+   "printed": "9999-12-31T00:00:00 -> HTTP (500, b'LODESTAR hit an unexpected error.') in-process: OverflowError date value out of range at onepager.py 3473 plot_window",
+   "files": [
+    "src/schedule_forensics/reports/onepager.py:3414,3473"
+   ],
+   "not_established": "the session's state after the 500; absurd input, the message quotes nothing"
+  },
+  {
+   "id": "E-09-N4",
+   "class": "NOTE",
+   "law": "2",
+   "title": "the intake's hand-made TP*.xml references store NO Stop on any in-progress task (18 tasks, 7 files): nothing is shaded on them and no sentence says why (A176 L-6)",
+   "repro": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09 && PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/src:/tmp/claude-0/s/563901153162/scratchpad/build/wt/E-09/tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09/intake.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09",
+   "printed": "TP1_Library_Progressed.xml | tasks 28 busy 3 busy without Stop 3 ... TP3_Outage_DCMA_Seeded.xml | tasks 25 busy 4 busy without Stop 4",
+   "files": [
+    "00_REFERENCE_INTAKE/references/TP*.xml (read only)"
+   ],
+   "not_established": "-"
+  },
+  {
+   "id": "E-09-N5",
+   "class": "NOTE",
+   "law": "2",
+   "title": "under a date window the 6-place figure moves a left-cut bar's drawn done point by up to 56 EMU (0.0044 pt) from its k-day point — inside the stated 5e-7 x bar bound, invisible",
+   "repro": "e2e.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-09 ltf 2025-01-06 2025-03-31 ; inline check with pptx_read.py",
+   "printed": "left-cut bars finishing inside the window: 60 | worst |drawn - by-k| EMU: 56.1 = 0.00442 pt | over the 5e-7 x uncut-width bound: 0",
+   "files": [
+    "src/schedule_forensics/reports/onepager.py::progress_x"
+   ],
+   "not_established": "the PDF and the printed page (E-10)"
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 float round() in place of the integer half-up",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_the_finished_part_is_the_share_rounded_to_whole_drawn_days[exact-half-five-days]"
+  },
+  {
+   "what": "M2 days from the instants",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[late-start-dates-not-instants] (+1)"
+  },
+  {
+   "what": "M3 a complete summary shaded whole",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_only_non_summary_tasks_with_a_done_day_carry_a_done_part (+2)"
+  },
+  {
+   "what": "M4 whole seconds",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_a_bar_of_under_a_second_across_midnight_is_measured_in_microseconds[...] (+3)"
+  },
+  {
+   "what": "M5 a 0.0 part kept",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_one_day_of_a_bar_of_2560350_days_is_no_done_part"
+  },
+  {
+   "what": "M6 same-day exact half -> nothing",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[one-day-0800-1600-stop-1200-exact-half]"
+  },
+  {
+   "what": "M7 k == days only (Stop past Finish gives > 1.0)",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_a_bar_of_under_a_second_across_midnight...[stop-0500-next-day] (+1)"
+  },
+  {
+   "what": "M8 percent > 100 for complete",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_complete_is_the_whole_bar_exactly[complete] (+2)"
+  },
+  {
+   "what": "M9 exact half rounds down",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[exact-half-five-days], test_the_committed_24h_file...[...389-67.0...]"
+  },
+  {
+   "what": "M10 a 0 % task with a Stop shaded",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_no_stop_no_span[zero-with-stop]"
+  },
+  {
+   "what": "M11 finish < start (zero-length reaches the arithmetic)",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_no_stop_no_span[zero-length-in-progress-with-stop]"
+  },
+  {
+   "what": "M12 a milestone carries a done part",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_only_non_summary_tasks_with_a_done_day_carry_a_done_part"
+  },
+  {
+   "what": "M13 the record reader takes a 7-place part text",
+   "file": "reports/session_payload.py",
+   "killed_by": "tests/reports/test_session_payload_done_part.py::test_a_cell_no_export_writes_is_refused_by_name[part ...] (5)"
+  },
+  {
+   "what": "M14 +12 h on Stop",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_the_committed_file_s_witnesses[prior-6997...] (+5)"
+  },
+  {
+   "what": "M15 five places",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_the_committed_file_s_witnesses[prior-6997...] (+5)"
+  },
+  {
+   "what": "M16 Resume in place of Stop",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[ten-day-90-stop-1300-last-day] (+5)"
+  },
+  {
+   "what": "M24 whole milliseconds",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_a_tie_a_fraction_of_a_millisecond_away_is_decided_exactly (+2)"
+  },
+  {
+   "what": "M25 a same-day bar never shaded",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[one-day-50-stop-1300] (+1)"
+  },
+  {
+   "what": "M26 the `if num <= 0: return None` guard dropped",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "SURVIVED — EQUIVALENT: with num <= 0 a same-day bar fails 2*num >= den, and otherwise 2*num*days + den <= den < 2*den gives k <= 0 -> None. No behaviour changes; not a TEETH finding"
+  },
+  {
+   "what": "M27 days + 1 (inclusive count)",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[exact-half-five-days] (+5)"
+  },
+  {
+   "what": "M28 k >= days - 1 is whole",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_the_window_decides_in_days[past-the-window-timeline] (+5)"
+  },
+  {
+   "what": "M30 a same-day bar always whole",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[one-day-50-stop-1200]"
+  },
+  {
+   "what": "M32 ceil",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[five-day-20-stop-1700-first-day] (+5)"
+  },
+  {
+   "what": "M33 floor",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::...[ten-day-90-stop-1300-last-day] (+5)"
+  },
+  {
+   "what": "M34 a new unledgered round() site",
+   "file": "web/lodestar_schedule.py",
+   "killed_by": "tests/guards/test_round_site_ledger.py::test_every_round_site_is_ledgered_and_every_ledger_row_is_live, tests/guards/test_audit_report_wp8.py::test_the_reports_census_is_the_trees"
+  },
+  {
+   "what": "MG the done mark only past 0.1 pt short",
+   "file": "web/static/lodestar_slide.js",
+   "killed_by": "tests/lodestar/test_lodestar_progress_browser.py::test_the_slide_paints_one_done_mark_per_bar_done_short_of_its_end[nearly31-dark|bright|contrast|console]"
+  }
+ ],
+ "unverified": [
+  "NUM-483: L-15's 'to whole days' against MS Project's own bar at sub-day precision (no oracle here; the operator's screenshot reads to +-1 day)",
+  "NUM-267: 'predicate misses 0' at days <= 100000 by brute force (5e9 pairs): only the count 781 x 64 = 49,984 and the argument (a double tie is exactly j/128) — days <= 3000 IS brute-forced",
+  "E-09-N1: that each of the 20 Stop-after-walk tasks is a split",
+  "the done part on the PDF, the XLSX annex and the printed page (E-10 / E-13 / E-14): here only the page's state, the PPTX shapes and the record's 12th cell were read back",
+  "Compare (PRIOR / CURRENT) through HTTP: the real route was driven on the Timeline only"
+ ],
+ "counts": {
+  "entries": 14,
+  "holds": 13,
+  "fails": 0,
+  "moot": 0,
+  "unverified": 1,
+  "product": 0,
+  "teeth": 0,
+  "text": 2,
+  "notes": 5,
+  "mutants_run": 26,
+  "mutants_survived": 1,
+  "survivors_equivalent": 1
+ }
+}

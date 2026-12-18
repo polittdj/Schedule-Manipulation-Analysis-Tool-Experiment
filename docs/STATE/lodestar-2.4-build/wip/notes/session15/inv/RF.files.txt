@@ -1,0 +1,16 @@
+wip/notes/session12/notes/Pj-fix-v2-r2-RETURN.md | lines read 1-44 | items 7
+wip/notes/session12/notes/Pj-fix-v1-r3-RETURN.md | lines read 1-40 | items 6
+wip/notes/session12/notes/Pj-fix-v2-r1-RETURN.md | lines read 1-40 | items 5
+wip/notes/session12/notes/Pj-v1-r1-RETURN.md | lines read 1-54 | items 11
+wip/notes/session12/notes/Pj-v1-RETURN.md | lines read 1-51 | items 13
+wip/notes/session12/notes/Pj-v1-r2-RETURN.md | lines read 1-60 | items 10
+wip/notes/session12/notes/Pj-v1-r3-RETURN.md | lines read 1-53 | items 8
+wip/notes/session12/notes/Pj-v2-RETURN.md | lines read 1-61 | items 18
+wip/notes/session12/notes/Pj-v2-r1-RETURN.md | lines read 1-61 | items 15
+wip/notes/session12/notes/Pj-v2-r2-RETURN.md | lines read 1-57 | items 14
+wip/notes/session12/notes/PjCI-fix-RETURN.md | lines read 1-38 | items 7
+wip/notes/session12/notes/PjAB-RETURN.md | lines read 1-47 | items 12
+wip/notes/session12/notes/PjCI-r57-RETURN.md | lines read 1-40 | items 7
+wip/notes/session12/notes/PjCI-r57-v-RETURN.md | lines read 1-36 | items 6
+wip/notes/session12/notes/Pq-RETURN.md | lines read 1-23 | items 14
+wip/notes/session12/notes/PjCI-r59-RETURN.md | lines read 1-14 | items 4

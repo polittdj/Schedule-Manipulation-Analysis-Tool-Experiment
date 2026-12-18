@@ -1,0 +1,102 @@
+## Common to every brief of PLAN-R (LODESTAR 2.5.0, session 9 / A175) — part of THIS brief: read it whole
+B = `/tmp/claude-0/s/015439778365/scratchpad/build`. M = `/home/user/Schedule-Manipulation-Analysis-Tool-Experiment` (the MAIN tree:
+READ-ONLY to you). Read FIRST `$B/COMMON-S8.md` (its paths are this session's; its "A174" lines are history), then
+`docs/STATE/lodestar-2.4-build/STAGE-RULES.md`, then `$B/planR/PLAN-R.md` WHOLE (section 1 is THE DESIGN; it names the sections of
+the older plans it keeps — read those where your brief says so). Facts in any plan are TESTIMONY: the tree is the truth.
+CONTRACT (`docs/STATE/lodestar-2.4-build/CONTRACT.md`, read by heading, `grep -n '^#\|^[0-9]*\. \*\*'`): ALWAYS rulings 22-28
+VERBATIM and "### D6"; plus what your brief names. Where PLAN-R and an older plan disagree, PLAN-R wins; where PLAN-R and CONTRACT D6's
+literal words disagree ("Shaded: % complete", "when any item carries a percent", "35 % toward the theme's ink"), PLAN-R wins and the
+lead amends the CONTRACT.
+THE OPERATOR'S RULINGS IN FORCE (CONTRACT 19-28 and the answers of 2026-12-06 in `wip/notes/session9/S9-lead.md`): the finished part
+ends "At the Stop date" — "match how Microsoft project does it" (24); its look: a lighter shade of the bar's colour plus a thin line
+where "done" ends (22); NO task is ever left off for space, a label never loses a field, as many slides as the tasks need, Excel lists
+too, the text stops shrinking at a 5.0-pt LABEL (23, 25-28); POLARIS²'s One-Pager gets extra slides too, inside 2.5.0; a continued
+swimlane reads "(continued)"; 11 x 17 paper "Later". Ruling 16 (the delta basis) is OUT.
+- CHECKOUT: `$B/wt/<your id>`, a worktree the LEAD makes (`git -C $M worktree add --detach $B/wt/<id> <H>`) at the head H the lead
+  names in your launch message (your group's predecessors carried in). Absent, or `git -C $B/wt/<id> rev-parse HEAD` is not that
+  head: STOP and say so. Edit ONLY there, ONLY the files you OWN. A file you must touch and do not own (a pin included): STOP and
+  say so in your return. Never `git add/commit/push/stash/checkout/reset/rebase`.
+- YOUR RUN: ONE python / java / browser process at a time; never a whole test directory; never end your turn on a background run
+  (finish it or say it did not finish). CPU is shared by every agent.
+- IMPORT TRAP: every python / pytest / mypy is `cd $B/wt/<id> || exit 1; PYTHONPATH=$B/wt/<id>/src:$B/wt/<id>/tests python …`
+  (never `-I` for this); prove the import once in your notes (`python -c "import schedule_forensics as s; print(s.__file__)"` prints a
+  path under your worktree).
+- NOTES `$B/notes/<id>.md`, AS YOU GO (done / each red-green pair with command and summary line / in progress / exact next step /
+  UNVERIFIED). Scratch `$B/scratch/<id>/` (mutant copies: `git -C $B/wt/<id> diff > …` applied to a `git -C $M archive <H> …` copy, or
+  a `cp -r` of your worktree — never a mutant in the worktree itself). If your notes exist a predecessor was stopped: read them,
+  verify by running, continue.
+- QC-3 FIRST, before any edit: find every anchor of your brief BY NAME (never by line number) in your worktree; write down the
+  assumptions your part rests on; attack each with an executed check on the unchanged worktree; record what fell. A premise that
+  falls changes your build: say so, and if it changes another member's file, STOP and say so.
+- THE NAMES PLAN-R FIXES (use exactly these; later sub-stages build on them):
+  * D2 (stage D2): `reports.onepager.ADDED_2_5_ITEMS = ("progress", "progress_x", "slack", "done_part")`, `ADDED_2_5 =
+    ADDED_2_5_ITEMS`; `OnePagerItem.done_part: float | None = None` (LAST); `CompareRow.current_percent`, `current_done_part` (LAST);
+    `onepager.shade_part`, `onepager.shade_shows`, `onepager.progress_x`, `onepager.extras_text`, `onepager.PROGRESS_LEGEND`
+    (default words `"Shaded: work done through the Stop date"` — the operator's to change); `onepager_compare.current_shade`,
+    `onepager_compare.slack_run`, `onepager_compare.slack_legend`; `schedule_slack.format_value_days`;
+    `web.lodestar_schedule._done_part`; `session_payload.VALUES_WIDTH = 12`, header
+    `"Done part"`; legend kinds `progress`, `slack`; CSS classes `lss-done-span`, `lss-done-mark`, `lss-slack` (LODESTAR),
+    `op-done-span`, `op-done-mark` (POLARIS² Timeline), `opc-done-span`, `opc-done-mark`, `opc-slack` (POLARIS² Compare); tone tokens
+    `--viz-N-done` (LODESTAR, N 1..6), `--lane-K-done` (POLARIS², K 1..10); export table `reports.pptx.LANE_TONE`; oracle glyphs
+    `done-span`, `done-mark`; deck/PDF shape names `Done: <item name>`, `Done mark: <item name>`, `Legend: % complete` → renamed with
+    the legend words by D2c, `Legend: driving slack`.
+  * P (pages): `reports.onepager.Deck` (frozen: `pages`, `size`, `continued`, `more`), `DECK_FLOOR` (= `FLOORS[0]`, read at call
+    time), `DECK_LADDER`, `CONTINUED = " (continued)"`, `slide_of(k, n)` → `" · slide k of n"`, `build_deck`, `deck_json`,
+    `deck_lanes`, `deck_links`, `deck_link_notes`, `deck_notes`, `ON_SLIDE_REASON = "is on slide {m}"`;
+    `reports.onepager_compare.build_compare_deck`, `compare_deck_json`; `web.onepager.onepager_deck(st, today, prepared=None)`,
+    `web.onepager_compare.onepager_compare_deck(st, today, prepared=None)`, their `cached_layout` slots `"onepager-deck"` /
+    `"onepager-compare-deck"`; `slide_sentences(…, slides=1, lanes=None)`; `/api/state` keys `pages`, `continued`, `more`.
+    THE OLD export action names (`onepager_pptx`, `onepager_pdf`, `onepager_workbook`, `compare_pptx`, `compare_pdf`,
+    `compare_workbook`) become the deck's for BOTH programs (no `deck_*` twins). NO new field on `Layout`, `CompareLayout`, `Lane`
+    for PAGES (a page's place is its index; "slide k of K" is in its subtitle).
+- THE OLD SEAM: `build_layout`, `build_compare_layout`, `settle_capacity`, `web.onepager.onepager_layout`,
+  `web.onepager_compare.onepager_compare_layout` keep their behaviour (the home of `SWITCH_OFF_POPULATION_SHA256`, `_MAIN_BYTES` and
+  the 38 behaviour pins PLAN-10 (f) lists) — D2a adds its per-item fields to them (stripped by the digests through `ADDED_2_5`); no
+  sub-stage changes their one-slide answer.
+- AN EXCEL LIST THAT FITS ONE SLIDE AT 5.0 PT DOES NOT MOVE: `tests/reports/test_record_2_2.py` is the tripwire ("22 passed" at HEAD;
+  red = STOP), in EVERY sub-stage that touches the layout, an exporter, the actions or the record. A schedule at 0 % with no extras
+  and no target is drawn AND exported as HEAD draws it (D2a's Z1/Z2/Z3 pins).
+- NUMBERS (marked "NUMBERS — the lead's model checks this") and LAW 1 (marked "LAW 1 — the lead's model checks this"): build to the
+  plan, test with a red twin, list each such item in your return — none is final before the lead's own model (Fable, stage E)
+  re-checks it.
+- LAW 1: a slide, an export, a page or the record carries an extra field's label and value only for a field the analyst SELECTED;
+  nothing of a left-out or unflagged task (no item exists for it) — except what HEAD already writes (a link's STORED end label in
+  the link notes and the Excel links table, `reports/onepager_links.py` `names.get(ln.pred) or ln.pred_label`: not ours to change,
+  no test is written against it); nothing of slack in any alt text; counts and Unique IDs only in any sentence about tasks NOT
+  drawn; the marking strips and the source line on EVERY exported slide, page and printed sheet. Feed each new sink the five marks
+  `Area & "Team" <b>'s` and the sentinel `S1<b>&"'` (in an UNSELECTED field): no element and no attribute is made by the data, and the
+  sentinel reaches no part.
+- LAW 2: a missing value draws NOTHING (no span, no mark, no run) — never 0, never a guess (no percent × length).
+- NO `assert` IN `src/` (bandit B101 fails the gate). Std-lib only; Python 3.10 syntax in every archive module.
+- RED BEFORE GREEN: every test you add or re-pin is SEEN failing in the state where its claim is false (command + summary line in your
+  notes). At most 3 mutants of your own (a brief may raise it), each in a scratch COPY, each red BY NAME. Never skip, delete or loosen a
+  test — except deleting a skip line that names YOUR id ("deleted by <id> when …"). A pin moves by name, for a stated reason.
+- THE GATE (your brief adds its files): ONE pytest process at a time, `python -u -m pytest <files> -q -p no:cacheprovider`, the summary
+  line read; `python -m ruff check .`; `python -m ruff format --check .`; `python -m mypy src/`; `bandit -q -r src` (only a non-zero
+  exit fails); `node --check <file>` for each `.js` you touched, one per call. ARCHIVE: do NOT rebuild `lodestar/LODESTAR.pyz` (the
+  lead does at each carry-in); `tests/lodestar/test_lodestar_pyz.py`'s lockstep tests are EXPECTED red in your worktree when you
+  touched an archive member — name them, say "REBUILD NEEDED". For a changed archive module, run a std-lib probe of what you changed
+  under `/root/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/bin/python3.10` with `PYTHONPATH=<wt>/src`. Environment-only reds
+  (red on the pristine tree too; name them, never chase them): the two `pdfdetach` tests of `tests/reports/test_pdf_export.py`;
+  `tests/web/test_onepager_caption_browser.py::test_the_data_date_captions_box_clears_the_last_band_on_both_pages[3]` / `[40]`.
+  [RA-08] In a `git archive … src tests tools pyproject.toml lodestar` COPY (a probe tree, a mutant copy) there is no
+  `00_REFERENCE_INTAKE/`, so `tests/lodestar/test_lodestar_server.py` reads `34 failed, 162 passed, 1 skipped` on HEAD itself
+  (`FileNotFoundError … 00_REFERENCE_INTAKE/mpp/Jacked Up Schedule 1.mpp` — R-attack, re-run by R-fold in 187 s): environment-only
+  THERE. Your WORKTREE carries the intake (the file is tracked: `git ls-files` prints it), so in the worktree that file must be
+  green; a mutant copy that must run it is a `cp -r` of the worktree, or an archive that adds `00_REFERENCE_INTAKE`.
+- THE MUST-HOLD LIST IN YOUR BRIEF IS THE PLANNER'S GUESS (S8-lead LESSON, paid three times): the lead's whole regression set
+  (PLAN-R section 3) decides. Before you return, grep `tests/` for EVERY name you changed (a field, a function, a class, a constant,
+  a sentence) and run each file that names it, one at a time.
+- RENDERS: only if your brief gives a budget; a browser through `tests/web/browser_chrome.chrome_kwargs()`, ONE at a time; LODESTAR's
+  four views (Dark, Bright, High contrast, Console) and print; POLARIS²'s four themes (console, daylight, apollo, jarvis); save under
+  `$B/scratch/<id>/shots/`; LOOK (Read tool) and write what you saw. No port 8797-8813, not 47931.
+- FIXTURES: Excel lists through `tests/reports/page_space_population.py` (`session`, `build`, `timeline_cases`, `compare_cases`);
+  schedules through the builders of `tests/reports/test_onepager_schedule_tables.py` (`_task`, `_mspdi`, `_doc`, `_pair`, `_chain`,
+  `_defs`, `_ext`, `_at`, `_ssi`, `APART`, `PHASE`) — imported read-only by bare name; a Stop is added by string insertion
+  (`xml.replace("</Finish>", "</Finish><Stop>…</Stop>", 1)`), a summary by `<Summary>1</Summary>` the same way. `_at` is March 2026
+  only and `_ext` does NOT escape. THE COMMITTED SSI PAIR (`_ssi()`: Large Test File as PRIOR, its leveled twin as CURRENT; read
+  with no Java) is the in-suite real-data witness. NEVER a new file under `tests/fixtures/`. The real `.mpp` files only in PROBES
+  under `$B/scratch/<id>/` (MSPDI already made: `$B/scratch/R-judgeD/xml/`, `$B/scratch/P-plan/x/L1.xml`, `L2.xml`), never in a test.
+- RETURN (under 300 words): status; what was built (names); each red / green pair (command + summary line); pins moved (file::test,
+  old → new, why); the tripwire's line; mutants; renders looked at; files changed; "REBUILD NEEDED" or not; the gate's lines; what fell
+  in your QC-3; UNVERIFIED; NUMBERS and LAW 1 lines for the lead; findings for the lead.

@@ -1,0 +1,752 @@
+{
+ "id": "LX-V2",
+ "lane": "LX",
+ "run": "second run (session 16, lead A182); the first run's container died — its notes are kept at the foot of LX-V2.md",
+ "checkout": "build/wt/LX (detached 2c32671f, the lane STAGED: 11 files, 476+/32-); no tracked file edited",
+ "status": "FAIL",
+ "why": "0 PRODUCT finding in the lane's code; 1 surviving mutant pair on a LAW 1 guard (T-W1: 38 of POLARIS's 41 workbook routes are held by no test — 'Unclassified' printed in a CUI session survives); the rest is TEXT / NOTE",
+ "scratch": "build/scratch/LX-V2/ — probes/ (scripts), run/ (logs, manifests, exports), in/ (inputs), lo*/ (LibreOffice prints), mut/ (the mutant working copy), mutW1b/ (the standing copy of the survivor)",
+ "entries": {
+  "1_original_defect": "GONE — VERIFIED BY RUNNING. probes/ls_v2.py: the archive built in a COPY (post sha 693da9cb…, pre ae3c69fb… == the committed pyz) run as a program under python3.10 -I; inputs V1 did not use (openpyxl-written lists K=1 and 260 rows K=2; Compare of openpyxl lists K=1; Compare of two 400-task schedules K=7, 13 sheets; the committed native Large_Test_File.mpp through the Java bridge, 7 sheets; hostile file names and titles); POST /marking cui -> unclassified -> cui -> unclassified. PRE: 44 of 44 workbooks ADR-0113 (22 in an UNCLASSIFIED session = the defect). POST: 22 UNCLASSIFIED: every sheet's whole headerFooter block == the typed UNC block; 22 CUI byte-identical to pre; only headerFooter moved. PPTX 20 / PDF 20 carry the session's strip on every slide / page, byte-identical pre == post. Exit 0, nothing on disk, no feed in the console log.",
+  "2_smallest_fix": "YES. src: 5 files 52+/16- (xlsx.py seam, two call sites in server._get, one in app._export_response, the title, the tour sentence). CUI exports byte-identical pre vs post on 104 workbooks, 78 .docx, 20 PPTX, 20 PDF. No assert deleted or loosened (SWITCH_TITLE moved BY NAME). No open / subprocess / socket / log / print / import in the added lines; the header is handed a module constant.",
+  "3_class": "render_xlsx callers: app._export_response, server._get x2, lodestar_actions._workbook (the example list: an input, never served). No other writer of headerFooter / an xl/ member; no JS builds a workbook. 42 _export_response calls in 41 routes (re-counted by syntax tree) — all 41 reached in both markings. Same shape, NOT this lane's: reports/docx.py _CUI_BANNER (39 routes x 2 markings: CUI in both; recorded for after 2.5.0); the record's `marking` row in POLARIS (Na).",
+  "4_hostile_feed": "Through the real routes (file names, titles, lanes, names with the five marks and the sentinel): every headerFooter block == the typed block (126 workbooks); nothing of the feed in the console log. Directly (no session can produce it — both call sites hand a constant): 9 hostile sentences (&P &N &D &T &F &A &Z, &&, &\"font\"&14 &K, < > ]]> &amp; &#38;, the marks, &L &C &R, a trailing &, &&& &G &[Page]) under python3.10 from the archive: LibreOffice prints each LITERALLY on 4 of 4 pages, header and footer.",
+  "5_broke": "Nothing found: the UNCLASSIFIED templates load back as a list / as risks; an UNCLASSIFIED workbook restores (303) and re-exports byte-identical; the example list exports UNC; LibreOffice opens and prints all 126 workbooks.",
+  "6_teeth": "builders' 12 + fixer's 2 re-created from descriptions: 14 of 14 RED by name. Mine 12: 10 RED by name (W2 … W11); W1a and W1b SURVIVE (T-W1). RV1's X1-revert (text pins): carried, NOT RE-RUN.",
+  "7_gate": {
+   "statics_on_T": "python -m ruff check . -> 'All checks passed!' rc=0; python -m ruff format --check . -> '2289 files already formatted' rc=0; python -m mypy src/ -> 'Success: no issues found in 195 source files' rc=0; bandit -q -r src rc=0 (nosec warnings only)",
+   "files_one_per_run_on_T": "test_workbook_marking 10 passed; test_workbook_marking_per_request 2 passed; test_exports 17 passed; test_record_2_2 22 passed; test_onepager_deck_exports 30 passed; test_export_endpoints 7 passed; test_app 32 passed; test_lodestar_server 197 passed; test_lodestar_py310 11 passed (a real 3.10.20); test_lodestar_frame_browser 49 passed; test_lodestar_pyz 2 failed / 34 passed = the EXPECTED lockstep reds (test_committed_pyz_is_byte_identical_to_a_fresh_build, test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim): REBUILD NEEDED",
+   "red_before_green_re_seen": "the two new modules against the PRE source (2c32671f copy): 7 failed / 3 passed and 2 failed; _TODAY_SHA 9503e16b… == sha256 of the pre copy's render_xlsx(_TS) (my own computation)",
+   "py310": "the POST archive (built in a copy) run as a program under python3.10 -I: 96 exports, exit 0; the writer fed 9 hostile markings under 3.10 from the archive; test_lodestar_py310 11 passed",
+   "log": "scratch/LX-V2/run/gate-results.txt, gate-mypy.txt, gate-bandit.txt"
+  },
+  "lens_a_print": "openpyxl's independent parse (208 workbooks: 44 LODESTAR + 164 POLARIS): centre section of odd header + footer == the session's words; no left / right text, no even / first header or footer, differentFirst / differentOddEven unset on every sheet. LibreOffice -> PDF -> pdftotext PER PAGE: LODESTAR 22 workbooks / 302 pages, POLARIS 82 workbooks (41 routes x 2 markings) / 560 pages: on 862 of 862 pages the first and last line are the session's words, exactly twice, the other marking on none (multi-page sheets included). Instrument teeth: two hand-doctored controls (differentOddEven, differentFirst) print 2 of 4 and 3 of 4 pages marked.",
+  "lens_b_per_request": "LODESTAR: POST /marking DURING a slow export waits for it (session lock): header and record agree; undo / redo followed; two sessions independent. V1's N3 race is unreachable (executed). POLARIS: POST /settings DURING a slow export -> the workbook carries the marking the session has when its bytes are written (= the page strip then), both directions; a saved-UNCLASSIFIED launch starts UNC, re-marked CLASSIFIED -> ADR-0113, the next launch CUI; an unknown classification word -> CUI; two apps independent. All 41 routes follow four mid-session flips, bytes return (41 + 41).",
+  "lens_c_producers": "see 3_class.",
+  "lens_d_codes": "see 4_hostile_feed. openpyxl has no && rule (shows the raw doubled text, mis-splits &&R): its limit, not the writer's. Edges (unreachable): '' writes &C and no words; 300 characters written whole (Excel's limit 255); a control character written raw.",
+  "lens_e_order": "MEASURED on this tree (lane S absent), archive under 3.10: E-14-F1's ground (a CUI export, `today` re-typed 2/7/2025, restored in an UNCLASSIFIED session -> HTTP 500, list on the session): the next workbook PRE 'ADR-0113 (CUI)', POST 'UNCLASSIFIED sentence'. E-14-F2's ground (CUI session + Compare pair; an UNCLASSIFIED Timeline export restored, 303): the Compare workbook PRE ADR-0113, POST UNCLASSIFIED sentence. R-97's order is backed. No test of this lane names the dependency: all 12 are green on this tree.",
+  "lens_f_sentences": "tour, switch title (both served by the POST archive under 3.10), lodestar/README.md, README.md :400-405, DESIGN-SYSTEM.md x2: each TRUE, each measured (page strip, PPTX, PDF, Excel follow; Word CUI in every session; POLARIS PPTX follows). No other shipped sentence says the Excel export always keeps CUI (git grep, whole tree).",
+  "wide_run_of_W1b": "85 test files that fetch a POLARIS export, one pytest process per file on the standing copy mutW1b: 82 green; 9 reds in 3 files, the SAME 9 on the unmutated copy (no 00_REFERENCE_INTAKE in the partial copy x8; the env-only [jarvis] x1) — W1b survives all 85"
+ },
+ "findings": [
+  {
+   "id": "T-W1",
+   "cls": "TEETH",
+   "law": "LAW 1",
+   "title": "POLARIS: 38 of the 41 workbook routes are held by no test — a _export_response that prints 'Unclassified' in a CUI session on every route but the One-Pager's three survives",
+   "mutants": "W1b (worst direction): after `cls, text = _cui_marking(session())` add `if not stem.startswith(\"one-pager\"): cls, text = \"unclassified\", UNCLASSIFIED_MARKING`. W1a (the original defect kept on 38 routes): `if renderer is render_xlsx and stem.startswith(\"one-pager\"):`",
+   "survives": "tests/reports/test_workbook_marking.py 10 passed; tests/web/test_workbook_marking_per_request.py 2 passed; tests/reports/test_exports.py 17 passed; wide run: 85 test files that fetch a POLARIS export, one pytest process per file on the standing copy mutW1b: 82 green; 9 reds in 3 files, the SAME 9 on the unmutated copy (no 00_REFERENCE_INTAKE in the partial copy x8; the env-only [jarvis] x1) — W1b survives all 85",
+   "behaviour": "[mutW1b] session CLASSIFIED: page strip CUI | /export/xlsx/analysis/Project5 header: 'Unclassified • no CUI controls asserted' | /export/xlsx/trend: 'Unclassified • no CUI controls asserted' | /export/xlsx/onepager-template: ADR-0113 (CUI)   (unmutated: ADR-0113 (CUI) on all three)",
+   "cause": "every test that reads a POLARIS workbook's header fetches /export/xlsx/onepager, onepager-compare or onepager-template; the header's words occur in exactly three test files (git grep)",
+   "fix_cost": "tests only, ~20 lines: in tests/web/test_workbook_marking_per_request.py load one golden schedule and add at least /export/xlsx/analysis/{name} and /export/xlsx/trend (better: every /export/ path of app.routes that answers 200) to _EXPORTS, read in both markings; red by name on W1a and W1b",
+   "repro": "cd scratch/LX-V2/mut && python ../probes/mutants.py run W1a W1b ; cd scratch/LX-V2/mutW1b && PYTHONPATH=$PWD/src:$PWD/tests python ../probes/w1_behaviour.py $PWD"
+  },
+  {
+   "id": "J1",
+   "cls": "NOTE",
+   "law": "LAW 1 (between lanes)",
+   "title": "R-97's carry-in order is held by no test: on this tree (lane S absent) a CUI list left by the failed restore is exported under an 'Unclassified' workbook header and all 12 lane tests are green",
+   "measured": "run/e-probe.log: 'post F1: restore of the re-typed CUI export in an UNCLASSIFIED session -> HTTP 500; list on the session: True … the workbook exported next (HTTP 200) says: UNCLASSIFIED sentence' (pre: ADR-0113 (CUI)); F2 the same on the Compare workbook",
+   "test_that_should_exist": "a JOIN test (LODESTAR, real routes): export a CUI list's workbook, re-type its record's `today` cell (2/7/2025), restore it in an UNCLASSIFIED session, then assert no workbook export says 'Unclassified' over that list (with lane S: the restore is refused before the session is touched) — RED on this tree, green only with lane S's E-14-F1 fix; it can only be written where both lanes meet (at carry-in, or in lane S's tree)",
+   "repro": "cd scratch/LX-V2/run && PYTHONPATH=../probes python ../probes/e_probe.py post 18933"
+  },
+  {
+   "id": "X2",
+   "cls": "TEXT",
+   "title": "The marking toast still names only 'the page bars and every PowerPoint' (web/lodestar_actions.py — lane S's file): incomplete beside the corrected title and tour, not false",
+   "where": "toast = f\"Marked {word} — the page bars and every PowerPoint now carry it.\""
+  },
+  {
+   "id": "X3",
+   "cls": "TEXT",
+   "title": "Test comments now false (not shipped): tests/lodestar/test_lodestar_frame_browser.py `_OVERCLAIM`'s comment and test_no_lodestar_copy_says_the_marking_reaches_every_export's docstring say 'the Excel exports keep their fixed CUI header'",
+   "note": "named by fixer 1 and RV1 as left; no assert depends on them"
+  },
+  {
+   "id": "T-X1",
+   "cls": "TEETH",
+   "law": "text pins (backlog)",
+   "title": "RV1's: reverting the tour and lodestar/README sentences to 'Excel always keeps CUI' passes 4 test files — CARRIED from LX-RV1, NOT RE-RUN here"
+  },
+  {
+   "id": "Na",
+   "cls": "NOTE",
+   "title": "POLARIS's One-Pager workbook: the record sheet's `marking` row says `cui` in every session (R-66's known over-marking, session_payload reads a field POLARIS's state lacks); after this lane an UNCLASSIFIED session's workbook prints 'Unclassified' above a cell that says `marking | cui`",
+   "measured": "run/pol-post/1-unclassified--export_xlsx_onepager: sheet LODESTAR ['marking', 'cui'] | header: Unclassified • no CUI controls asserted"
+  },
+  {
+   "id": "Nb",
+   "cls": "NOTE",
+   "title": "POLARIS takes no lock: a POST /settings during a slow export gives that workbook the marking of the moment its bytes are written (= the page strip then) — consistent, never 'Unclassified' under a session that is CUI at delivery"
+  },
+  {
+   "id": "Nc",
+   "cls": "NOTE",
+   "title": "render_xlsx(marking='') writes no marking words (V1's N2, still so); >255 characters and control characters are written as given — unreachable: both call sites hand a constant"
+  },
+  {
+   "id": "Nd",
+   "cls": "NOTE",
+   "title": "Seen, not the lane's: POST /marking with a word that is neither cui nor unclassified TOGGLES the marking (lodestar_actions.py, by the one-button form's design); the restore that lowered the marking said only 'List cleared.' (E-14-F2, lane S)"
+  },
+  {
+   "id": "Ne",
+   "cls": "NOTE",
+   "title": "The proxy refused www.google.com / redirector.gvt1.com several times while my runs were going: other agents' Chromium and the repo's own Playwright tests in my wide run were up; my probes start no browser; LODESTAR left 0 files and its own traffic was settled by R-98 N6 — not attributed again"
+  }
+ ],
+ "mutants": {
+  "how_to_recreate": "scratch/LX-V2/probes/mutants.py holds each as (file, old text, new text); `cd scratch/LX-V2/mut && python ../probes/mutants.py list` then `run <ID>…` (optionally `--files <test files>`); the copy is restored after each",
+  "results": [
+   {
+    "id": "B-mA",
+    "desc": "the writer ignores the marking (CUI hard-wired)",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves",
+     "tests/reports/test_workbook_marking.py::test_the_marking_is_escaped_for_xml_and_for_excels_header_codes",
+     "tests/reports/test_workbook_marking.py::test_a_title_sheet_name_or_cell_reaches_no_header[Unclassified",
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking",
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mB_ls_loop",
+    "desc": "LODESTAR's loop: UNCLASSIFIED hard-wired",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mB_ls_risk",
+    "desc": "LODESTAR's risks template: UNCLASSIFIED hard-wired",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mB_pol",
+    "desc": "POLARIS: UNCLASSIFIED hard-wired",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[False]",
+     "tests/reports/test_workbook_marking.py::test_polaris_cui_workbook_is_the_unmarked_writers_bytes",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_cui_workbook_is_the_unmarked_writers_bytes"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mC_ls",
+    "desc": "LODESTAR: the wrong session field (onepager_is_error)",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mC_pol",
+    "desc": "POLARIS: a fresh SessionState(), not the live one",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mD",
+    "desc": "the marking on the first sheet only",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves",
+     "tests/reports/test_workbook_marking.py::test_the_marking_is_escaped_for_xml_and_for_excels_header_codes",
+     "tests/reports/test_workbook_marking.py::test_a_title_sheet_name_or_cell_reaches_no_header[Unclassified",
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking",
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mE",
+    "desc": "no && doubling",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_the_marking_is_escaped_for_xml_and_for_excels_header_codes"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_the_marking_is_escaped_for_xml_and_for_excels_header_codes"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mF",
+    "desc": "no XML escape",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves",
+     "tests/reports/test_workbook_marking.py::test_the_marking_is_escaped_for_xml_and_for_excels_header_codes",
+     "tests/reports/test_workbook_marking.py::test_a_title_sheet_name_or_cell_reaches_no_header[Unclassified",
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking",
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mG_ls",
+    "desc": "LODESTAR: a CUI session is handed the CUI strip's sentence",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-mG_pol",
+    "desc": "POLARIS: a CUI session is handed the CUI strip's sentence",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[False]",
+     "tests/reports/test_workbook_marking.py::test_polaris_cui_workbook_is_the_unmarked_writers_bytes",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_cui_workbook_is_the_unmarked_writers_bytes"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-m7",
+    "desc": "LODESTAR's risks template left unmarked (run 2's m7)",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-V7",
+    "desc": "POLARIS: the marking read ONCE at create_app (V1's V7; fixer 1's test must kill it)",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "..........                                                               [100%]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "B-V11",
+    "desc": "POLARIS: the config COPIED at create_app (V1's V11)",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "..........                                                               [100%]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W1a",
+    "desc": "POLARIS: only the One-Pager's three stems follow the session; the other 38 routes keep the ORIGINAL DEFECT (CUI words in an UNCLASSIFIED session)",
+    "verdict": "SURVIVED",
+    "red_by_name": [
+     "tests/audit/test_audit_findings.py::test_hook01_precommit_sniffs_image_and_doc_renames",
+     "tests/audit/test_audit_findings.py::test_hook01_negative_control_current_sniff_matches_json_txt"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "..........                                                               [100%]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/web/test_app.py",
+      "................................                                         [100%]"
+     ],
+     [
+      "tests/audit/test_audit_findings.py",
+      "FAILED tests/audit/test_audit_findings.py::test_hook01_negative_control_current_sniff_matches_json_txt"
+     ],
+     [
+      "tests/web/test_export_endpoints.py",
+      ".......                                                                  [100%]"
+     ],
+     [
+      "tests/web/test_coverage_app_extra.py",
+      "..........................                                               [100%]"
+     ],
+     [
+      "tests/web/test_airgap.py",
+      ".....                                                                    [100%]"
+     ]
+    ],
+    "note": "its only reds (tests/audit/test_audit_findings.py::test_hook01_* x2, the git hook's) are red on the UNMUTATED copy too; lane files + test_app + test_export_endpoints + test_coverage_app_extra + test_airgap green"
+   },
+   {
+    "id": "W1b",
+    "desc": "POLARIS, the WORST direction: every route but the One-Pager's three prints 'Unclassified' in a CUI session",
+    "verdict": "SURVIVED",
+    "red_by_name": [],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "..........                                                               [100%]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ],
+    "note": "also survives the wide set (85 files): its 9 reds in 3 files are the same 9 on the unmutated copy"
+   },
+   {
+    "id": "W2",
+    "desc": "LODESTAR: the template is handed the session's strip sentence in a CUI session too",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W3",
+    "desc": "the footer keeps CUI while the header follows (two markings on one page)",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves",
+     "tests/reports/test_workbook_marking.py::test_the_marking_is_escaped_for_xml_and_for_excels_header_codes",
+     "tests/reports/test_workbook_marking.py::test_a_title_sheet_name_or_cell_reaches_no_header[Unclassified",
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking",
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W4",
+    "desc": "the marked block says differentFirst=1: page 1 of every sheet prints NO marking",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W5",
+    "desc": "the marked block says differentOddEven=1: every even page prints NO marking",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W6",
+    "desc": "POLARIS: the marking read from the SAVED settings file, not the live session",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W7",
+    "desc": "LODESTAR's risks template: the test inverted",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W8",
+    "desc": "LAW 1 sink: the workbook's TITLE printed in the header's right section",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves",
+     "tests/reports/test_workbook_marking.py::test_the_marking_is_escaped_for_xml_and_for_excels_header_codes",
+     "tests/reports/test_workbook_marking.py::test_a_title_sheet_name_or_cell_reaches_no_header[Unclassified",
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking",
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[True]"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W9",
+    "desc": "LODESTAR: the marking of the FIRST Unclassified export kept for every later one (a stale read)",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_lodestar_every_workbook_export_follows_the_session_marking"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   },
+   {
+    "id": "W10",
+    "desc": "the writer's DEFAULT under-marks: a caller that hands nothing prints 'Unclassified'",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_no_marking_writes_todays_bytes",
+     "tests/reports/test_workbook_marking.py::test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves",
+     "tests/reports/test_workbook_marking.py::test_polaris_cui_workbook_is_the_unmarked_writers_bytes",
+     "tests/reports/test_exports.py::test_xlsx_marks_every_sheet_cui"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_cui_workbook_is_the_unmarked_writers_bytes"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "..                                                                       [100%]"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      "FAILED tests/reports/test_exports.py::test_xlsx_marks_every_sheet_cui - asser..."
+     ]
+    ]
+   },
+   {
+    "id": "W11",
+    "desc": "POLARIS: 'Unclassified' whenever NO schedule is loaded (the templates, the One-Pager) — a CUI session included",
+    "verdict": "RED",
+    "red_by_name": [
+     "tests/reports/test_workbook_marking.py::test_polaris_workbook_exports_follow_the_session_marking[False]",
+     "tests/reports/test_workbook_marking.py::test_polaris_cui_workbook_is_the_unmarked_writers_bytes",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_classified_launch",
+     "tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+    ],
+    "runs": [
+     [
+      "tests/reports/test_workbook_marking.py",
+      "FAILED tests/reports/test_workbook_marking.py::test_polaris_cui_workbook_is_the_unmarked_writers_bytes"
+     ],
+     [
+      "tests/web/test_workbook_marking_per_request.py",
+      "FAILED tests/web/test_workbook_marking_per_request.py::test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch"
+     ],
+     [
+      "tests/reports/test_exports.py",
+      ".................                                                        [100%]"
+     ]
+    ]
+   }
+  ]
+ },
+ "carried_not_rerun": [
+  "the first run's 24 exports and 12 restores on THE OPERATOR'S OWN .mpp (Text4 / Flag13): the file is gone (R-101); the committed twin through the Java bridge stands in",
+  "RV1's X1-revert mutant",
+  "V1's 13 own mutants beyond V7 / V11 / V13 (their descriptions are not in its notes: cannot be re-created)"
+ ],
+ "pins_moved": [],
+ "files_changed": [],
+ "rebuild_needed": true,
+ "unverified": [
+  "real Microsoft Excel's print and its reading of && (LibreOffice 24.2 prints right; none here)",
+  "the operator's own .mpp (gone)",
+  "Windows / macOS"
+ ],
+ "lead_ruling_needed": "T-W1 itself needs no ruling (a tests-only fix inside the lane's own module tests/web/test_workbook_marking_per_request.py). Two things only the lead can settle: J1 — the join test with lane S is red until lane S is in the tree, so it can only be written at carry-in (or in lane S's tree): who writes it; X2 — the toast is in lane S's file."
+}

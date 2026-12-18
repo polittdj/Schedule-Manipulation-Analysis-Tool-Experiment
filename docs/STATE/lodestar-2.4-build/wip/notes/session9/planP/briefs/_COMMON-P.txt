@@ -1,0 +1,81 @@
+## Common to every brief of stage P (part of THIS brief: read it whole)
+B = `/tmp/claude-0/s/015439778365/scratchpad/build`. Read FIRST `$B/COMMON-S8.md`, then `docs/STATE/lodestar-2.4-build/STAGE-RULES.md`,
+then `$B/planP/P-PLAN.md` WHOLE (THE DESIGN is section (b); the oracle (d); the pins (f)); its facts are TESTIMONY (the tree is the
+truth). CONTRACT (`docs/STATE/lodestar-2.4-build/CONTRACT.md`, read by heading: `grep -n '^#'`): "### D6", "### D7", ruling 9, and
+RULINGS 23 AND 25-28 [PB-01] (they reached the branch at `49dad5fc`, after `1807d003`: a label never loses a field; as many slides
+as the tasks need; Excel lists too; THE TEXT STOPS AT A 5.0-PT LABEL). Also `$B/planP/REVISION-P.md` (the rulings on the attacks).
+THE REQUIREMENT (the operator, 2026-12-06, verbatim): "Figure out a way to show all request fields on all tasks even if you have to
+go to two pages or more.  The goal is to keep it all on one-page." — nothing left off for SPACE on LODESTAR's deck path; one page
+first (today's ladder, the floors the lead names); more pages only when it cannot fit; tasks left out for a REAL reason stay left
+out and named. [PB-01] One page is tried down to `DECK_FLOOR` = `FLOORS[0]` = (7.0, 5.0) and no lower on the deck path; the
+legend's chips never yield there [PT-01].
+- CHECKOUT: `$B/wt/<your id>`, a worktree the LEAD makes at the head the lead names (your group's predecessors carried in). Absent or
+  not at that head: STOP and say so. Edit ONLY there, ONLY the files you OWN. A file you must touch and do not own (a pin included):
+  STOP and say so in your return. Never `git add/commit/push/stash/checkout/reset`.
+- IMPORT TRAP: every python / pytest / mypy is `cd $B/wt/<id> || exit 1; PYTHONPATH=$B/wt/<id>/src:$B/wt/<id>/tests python …`;
+  prove the import once (`python -c "import schedule_forensics as s; print(s.__file__)"` prints a path under your worktree).
+- NOTES `$B/notes/<id>.md`, AS YOU GO (done / each red-green pair with command and summary line / in progress / exact next step /
+  UNVERIFIED). Scratch `$B/scratch/<id>/`. If your notes exist a predecessor was stopped: read them, verify by running, continue.
+- QC-3 FIRST, before any edit: find every anchor of your brief BY NAME in your worktree; write down the assumptions your part rests on;
+  attack each with an executed check on the unchanged worktree; record what fell. A premise that falls changes your build: say so.
+- THE NAMES THE PLAN FIXES (P-PLAN b.12; use exactly these): `reports.onepager.Deck` (frozen: `pages`, `size`, `continued`, `more`),
+  `DECK_LADDER`, `CONTINUED = " (continued)"`, `slide_of(k, n)` → `" · slide k of n"`, `build_deck`, `deck_json`,
+  `ON_SLIDE_REASON = "is on slide {m}"`; `reports.onepager_compare.build_compare_deck`, `compare_deck_json`;
+  `web.onepager.onepager_deck(st, today, prepared=None)`, `slide_sentences(…, slides=1)`;
+  `web.onepager_compare.onepager_compare_deck(st, today, prepared=None)`; `reports.pptx.render_onepager_deck_pptx`,
+  `render_onepager_compare_deck_pptx`; `reports.pdf.render_onepager_deck_pdf`, `render_onepager_compare_deck_pdf`;
+  `web.onepager_actions.deck_pptx`, `deck_pdf`, `compare_deck_pptx`, `compare_deck_pdf`, `deck_workbook`, `compare_deck_workbook`; studio ids `lsPager`, `lsPagePrev`,
+  `lsPageNext`, `lsPageOf`, `lsPrintPages`, classes `ls-pager`, `ls-print-page`; `/api/state` keys `pages`, `continued`, `more`.
+  ADDED BY THE REVISION: `reports.onepager.DECK_FLOOR` [PB-01], `deck_lanes(deck)` [PT-03], `deck_links(deck)`,
+  `deck_link_notes(deck)` [PT-06], `deck_notes(deck)` [PT-05]; `slide_sentences(…, slides=1, lanes=None)` [PB-04]; the deck's
+  `cached_layout` slots `"onepager-deck"` / `"onepager-compare-deck"` [PB-11]. A continued part's `Lane.name` AND its legend chip
+  read `"<name> (continued)"`; every DATA write of a lane (the .pptx alt text) is the bare name, chosen by `Deck.continued`
+  [PB-02/PT-02].
+  NO new field on `Layout`, `CompareLayout`, `Lane`, `Placed`, `PlacedCompare` (their JSON is POLARIS²'s too — P-PLAN E14).
+- THE OLD SEAM DOES NOT MOVE: `build_layout`, `build_compare_layout`, `settle_capacity`, `web.onepager.onepager_layout`,
+  `web.onepager_compare.onepager_compare_layout`, POLARIS²'s page, its two JS painters and the old export actions answer exactly as
+  at your head (POLARIS² stays on them while POLARIS is frozen: P-PLAN b.9). Their pins are your must-hold list.
+- AN EXCEL LIST'S WORLD DOES NOT MOVE: `tests/reports/test_record_2_2.py` is the tripwire (red = STOP). A list or a schedule that
+  fits one page is drawn, exported and recorded byte for byte as the old seam does (P-PLAN f, F2/F3).
+- NUMBERS (marked "NUMBERS — the lead's model checks this"): P computes no new number; the counts the slide or the page STATES (the
+  headline, a CHANGE SUMMARY box on a split swimlane, "slide k of K") are marked in your return, with the line that proves each.
+- LAW 1 (marked "LAW 1 — the lead's model checks this"): a page carries an extra field's label and value only for a field the analyst
+  SELECTED; nothing of a left-out or unflagged task (except what H already writes: a link's STORED end label in the link notes and
+  the Excel links table, `reports/onepager_links.py` L425 — not P's to change, and no P test is written against it [PT-14]); an
+  UNSELECTED field's value reaches no part (H's baseline, P-truth t9: `unselected Owner: sentinel in pptx=False pdf=False
+  record=False`; the selected twin `True True True` [PT-09]) — re-run it per page of a K = 2 deck; the marking strips and the
+  source line on EVERY exported page, slide and
+  printed sheet; no element or attribute is made by the data (feed the five marks `Area & "Team" <b>'s` and the sentinel `S1<b>&"'`).
+- NO `assert` IN `src/` (bandit B101). Std-lib only; Python 3.10 syntax in every archive module.
+- RED BEFORE GREEN: every test you add or re-pin is SEEN failing in the state where its claim is false (command + summary line in your
+  notes). At most 3 mutants of your own (a brief may raise it), each in a scratch COPY, each red BY NAME. Never skip, delete or loosen
+  a test — except deleting a skip line that names YOUR stage ("deleted by <id> when …"). A pin moves by name, for a stated reason.
+- THE GATE (your brief adds its files): ONE pytest process at a time, `python -u -m pytest <files> -q -p no:cacheprovider`, the summary
+  line read; `python -m ruff check .`; `python -m ruff format --check .`; `python -m mypy src/`; `bandit -q -r src` (only a non-zero exit
+  fails); `node --check <file>` for each `.js` you touched, one per call. ARCHIVE: do NOT rebuild `lodestar/LODESTAR.pyz` (the lead
+  does at each carry-in); `tests/lodestar/test_lodestar_pyz.py`'s lockstep tests are EXPECTED red in your worktree when you touched an
+  archive member — name them, say "REBUILD NEEDED". For a changed archive module, run a std-lib probe of what you changed under
+  `/root/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/bin/python3.10` with `PYTHONPATH=<wt>/src`. Environment-only reds (red on
+  the pristine tree too): the two `pdfdetach` tests of `tests/reports/test_pdf_export.py`;
+  `tests/web/test_onepager_caption_browser.py::…[3]` / `[40]`.
+- THE MUST-HOLD LIST IN YOUR BRIEF IS THE PLANNER'S GUESS (S8-lead LESSON, paid three times): the lead's whole regression set decides.
+  Before you return, grep the tests for every name you changed (a field, a function, a class, a constant) and run each file that
+  names it.
+- RENDERS: a browser through `tests/web/browser_chrome.chrome_kwargs()`, ONE at a time; LODESTAR's four views (Dark, Bright, High
+  contrast, Console) and print (`page.emulate_media(media="print")`); save under `$B/scratch/<id>/shots/`; LOOK (Read tool) only at your
+  brief's budget and write what you saw. No port 8797-8813, not 47931.
+- FIXTURES: Excel lists through `tests/reports/page_space_population.py` (`session`, `build`, `timeline_cases`, `compare_cases`) and
+  schedules through the builders of `tests/reports/test_onepager_schedule_tables.py` (`_task`, `_mspdi`, `_doc`, `_pair`, `_chain`,
+  `_defs`, `_ext`, `_at`; `_mspdi(defs=…)`) — imported read-only by bare name. [PT-08/PB-07] THEY CANNOT BUILD the six-extras family
+  alone: `_DEFS`/`APART` define 3 selectable text fields, `_task` stores TEXT2/TEXT3 and one CONSTANT unselected value, `_at` is
+  March only, and `_ext` writes a value UNESCAPED (the five marks make the file unreadable — P-truth t8: `five marks via tag:
+  REFUSED ScheduleError The file is not well-formed XML`). P0's `deck_population.py` therefore holds its OWN small MSPDI task writer
+  (six text fields + one unselected, each value escaped with `xml.sax.saxutils.escape`, dates over any span) and uses `_defs` /
+  `_mspdi(defs=…)` / `_doc` for the rest. NEVER a new file under `tests/fixtures/`. The real files (Large Test File 1/2) only in PROBES under
+  `$B/scratch/<id>/` (MSPDI already made: `$B/scratch/P-plan/x/L1.xml`, `L2.xml`), never in a test.
+- THE REGRESSION SET [PB-06]: from G2 on it also runs the 11 non-browser `tests/web/test_onepager*.py` (POLARIS²'s One-Pager imports
+  the modules Pa and Px edit); the 5 browser ones once at G5. Every brief runs `grep -rln left_off tests/lodestar` and names what moves
+  [PB-05].
+- RETURN (under 300 words): status; what was built (names); each red / green pair (command + summary line); pins moved (file::test,
+  old → new, why); the tripwire's line; mutants; renders looked at; files changed; "REBUILD NEEDED" or not; the gate's lines; what fell
+  in your QC-3; UNVERIFIED; NUMBERS and LAW 1 lines for the lead; findings for the lead.

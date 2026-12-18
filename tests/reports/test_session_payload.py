@@ -196,6 +196,10 @@ def test_a_restored_timeline_is_equal_to_the_exported_one_links_and_risks_includ
     rec = sp.parse_payload(
         sp.payload_bytes(sp.build_payload(st, "timeline", program="p", today=st.onepager_today))
     )
+    # PIN MOVED BY NAME (lane S fixer 2, the operator's ruling R-105): restored into a fresh (CUI)
+    # session, this record — written Unclassified — used to LOWER it (``back.unclassified`` True);
+    # a file may now raise the marking, never lower it. The round trip of the marking is held
+    # within ONE marking below (a session already Unclassified).
     back = Session()
     got = sp.restore_payload(back, rec, risks_reader=parse_risk_workbook)
     assert got.page == "timeline" and got.counts == {
@@ -214,10 +218,17 @@ def test_a_restored_timeline_is_equal_to_the_exported_one_links_and_risks_includ
         "Program — Q1",
         (dt.date(2027, 1, 1), dt.date(2027, 12, 31)),
         dt.date(2027, 3, 1),
-        True,
+        False,  # was True: the lowering R-105 forbids — the session stays CUI, and says so
     )
     assert back.onepager_risks == st.onepager_risks
     assert "Restored the Timeline slide from Program list.xlsx" in got.message
+    assert sp.KEPT_CUI in got.message and "marking Unclassified" not in got.message
+    # within one marking the round trip is exact (R-105 (b)): Unclassified into Unclassified
+    same = Session(unclassified=True)
+    again = sp.restore_payload(same, rec, risks_reader=parse_risk_workbook)
+    assert same.unclassified is True and same.onepager == st.onepager
+    assert "marking Unclassified applied to both pages." in again.message
+    assert sp.KEPT_CUI not in again.message
 
 
 def test_a_restored_compare_is_equal_to_the_exported_one() -> None:

@@ -51,6 +51,19 @@ FAMILIES: dict[str, str] = {
     "geometry": "EMU, points, colour channels and CSS widths in the report writers and a bar — "
     "not a figure",
     "axis_label": "a chart axis tick label of half the maximum count",
+    "done_part": "the One-Pager's finished part of a bar (A176 L-15 / L-15a): k / days, k whole "
+    "drawn days of a bar of `days` calendar days (exact integers, 0 < k < days), carried at 6 "
+    "places — and the export reader's check that a stored part's TEXT is already a 6-place "
+    "figure (repr(round(part, 6)) equals the cell; it never checks the part against the bar's "
+    "dates); "
+    "the figure only carries k. Half-even: a tie of the DOUBLE arises exactly when 128 divides "
+    "days and 128k / days is odd (the double is then j/128: 1/128 -> 0.007812, 3/128 -> "
+    "0.023438); a tie of the DECIMAL k / days (seven places ending in 5, which needs only 128 | "
+    "days: 3/640 = 0.0046875) is no tie of its double, which sits a hair on one side and is "
+    "rounded by that side (round(3/640, 6) = 0.004687; half-even on the decimal would give "
+    "0.004688) — E-09-F2, WP-3: this sentence called every such case a tie; either way the part "
+    "is within 5e-7 of k / days and the reader refuses every 7-place text, so no verdict turns "
+    "on it",
 }
 
 

@@ -171,6 +171,9 @@
     host.appendChild(svg);
     fitAll(fits);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (svg.isConnected) fitAll(fits); });
+    // R-57 (A178): a text the page translator rewrites has a new length, so fit it to its cell
+    // again (fitting sets attributes only, which this does not observe: it cannot re-trigger)
+    if (window.MutationObserver) new MutationObserver(function () { if (svg.isConnected) fitAll(fits); }).observe(svg, { childList: true, subtree: true, characterData: true });
     return svg;
   }
 
@@ -194,15 +197,25 @@
     });
   }
 
+  // LODESTAR 2.5 (stage Pj): a list that needs two or more slides arrives as a DECK (#opPages:
+  // every slide's layout; #opData is slide 1) and is shown a slide at a time — the pager, the
+  // keys and the print's one marked sheet per slide are onepager_links.js's (its section 4),
+  // which this page hands its painter. One slide: the screen is what it was.
   function boot() {
+    var D = window.SFOnePagerLinks;
+    var was = D ? D.arrival() : 0; // the slide kept across ONE form post: read and removed FIRST, on every arrival
     var host = document.getElementById("opHost"), data = document.getElementById("opData");
     if (!host || !data) return;
     var L;
     try { L = JSON.parse(data.textContent || "null"); } catch (e) { L = null; }
     if (!L) return;
-    var svg = paint(host, L);
+    if (!D) { paint(host, L); return; }
     // the operator's logic links (ADR-0539): shafts under the items, heads over them (ADR-0543)
-    if (window.SFOnePagerLinks) { SFOnePagerLinks.paint(svg, L); SFOnePagerLinks.wire(host, "op"); }
+    function show(where, one) { var svg = paint(where, one); D.paint(svg, one); return svg; }
+    var P = D.pages("opPages"), at = P ? Math.min(was, P.length - 1) : 0;
+    show(host, P ? P[at] : L);
+    D.wire(host, "op"); // ONCE: a page change re-marks the picks (D.mark), it never wires again
+    D.deck({ host: host, prefix: "op", pages: P, first: L, at: at, show: show });
   }
   // ── intake: the file picker and window-wide drag-and-drop, the home.js idiom ──
   // A dropped workbook is handed to the SAME form the picker submits (the input's FileList is

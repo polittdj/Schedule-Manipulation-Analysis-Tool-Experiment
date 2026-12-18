@@ -1,0 +1,112 @@
+"""The lead's REAL-BROWSER probe of wave 2 group 2: the BUILT ARCHIVE as its own process (Python 3.10),
+the real .mpp pair through the Java bridge, headless Chromium with scripting ON.
+
+Run: python probe_g2.py <python3.10> <LODESTAR.pyz> <prior.mpp> <current.mpp> <port> <shot.png>
+"""
+from __future__ import annotations
+
+import json, re, subprocess, sys, time, urllib.request
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, "tests")
+from web.browser_chrome import chrome_kwargs  # the suite's own launcher arguments
+
+PY, PYZ, PRIOR, CURRENT, PORT, SHOT = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), sys.argv[6]
+BASE = f"http://127.0.0.1:{PORT}"
+bad: list[str] = []
+
+
+def expect(what, ok, detail=""):
+    print(("ok   " if ok else "BAD  ") + what + (f" | {detail}" if detail else ""))
+    if not ok:
+        bad.append(what)
+
+
+def state(page_name):
+    with urllib.request.urlopen(f"{BASE}/api/state?page={page_name}", timeout=120) as r:
+        return json.loads(r.read())
+
+
+proc = subprocess.Popen([PY, PYZ, "--no-browser", "--no-shortcut", "--port", str(PORT)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+try:
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(BASE + "/launch", timeout=2).read()
+            break
+        except Exception:
+            time.sleep(0.2)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(**chrome_kwargs())
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+        page = ctx.new_page()
+        loads, posts, toasts, errors = [], [], [], []
+        page.on("load", lambda: loads.append(page.url))
+        page.on("request", lambda r: posts.append(r.url.replace(BASE, "")) if r.method == "POST" else None)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(BASE + "/onepager")
+        page.wait_for_selector("#lsDrop")
+        # watch every toast the script raises (text only)
+        page.evaluate("""() => { window.__toasts = []; new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && /toast/i.test(n.className || '')) window.__toasts.push(n.textContent); }))).observe(document.body, {childList: true, subtree: true}); }""")
+        page.set_input_files("#lsDrop input[type=file]", CURRENT)
+        page.wait_for_selector("#lsLane", timeout=180000)
+        expect("an unmapped schedule opens NO tour", page.locator("[data-ls-tour-next]").count() == 0 or not page.locator("[data-ls-tour-next]").first.is_visible())
+        expect("with scripting on the Apply button is hidden", not page.locator("#lsApply").is_visible())
+        lanes = page.eval_on_selector_all("#lsLane option", "os => os.map(o => [o.value, o.textContent]).filter(x => x[0])")
+        flags = page.eval_on_selector_all("#lsInclude option", "os => os.map(o => [o.value, o.textContent]).filter(x => x[0])")
+        print("     offered:", len(lanes), "text fields,", len(flags), "flag fields")
+        n0 = len(loads)
+        page.select_option("#lsLane", lanes[0][0])
+        page.wait_for_function("() => document.querySelector('#lsLane') && document.querySelector('#lsLane').value !== ''", timeout=60000)
+        time.sleep(1.0)
+        best = (0, None, "")
+        for value, label in flags:
+            page.select_option("#lsInclude", value)
+            page.wait_for_function("v => { const c = document.querySelector('.ls-sched-counts'); return c && document.querySelector('#lsInclude') && document.querySelector('#lsInclude').value === v && /flagged/.test(c.textContent); }", arg=value, timeout=120000)
+            time.sleep(0.6)
+            line = page.locator(".ls-sched-counts").first.text_content() or ""
+            got = re.search(r"([\d,]+) selected", line)
+            n = int(got.group(1).replace(",", "")) if got else 0
+            if n > best[0]:
+                best = (n, (value, label), line)
+        expect("a choice on a select is a live call, no page load", len(loads) == n0 and any(p == "/api/mapping" for p in posts), f"loads {len(loads)} (was {n0}); posts {sorted(set(posts))}")
+        expect("some flag selects tasks", best[0] > 0, best[2])
+        page.select_option("#lsInclude", best[1][0])
+        page.wait_for_function("v => document.querySelector('#lsInclude') && document.querySelector('#lsInclude').value === v", arg=best[1][0], timeout=120000)
+        time.sleep(2.0)
+        st = state("timeline")
+        blob = json.dumps(st, ensure_ascii=False)
+        print("     kind:", st.get("kind"), "| sub:", str(st.get("sub"))[:200])
+        print("     takeaway:", str(st.get("takeaway"))[:200])
+        titles = [n.get("title") for n in st.get("notices", []) if isinstance(n, dict)]
+        print("     notice titles:", titles)
+        rows_said = sorted(set(re.findall(r"[^.;|\"]{0,40}\b(?:row\(s\)|rows left off|the list does not fit|Parsed rows|Rows left off|Excel list)\b[^.;|\"]{0,30}", blob)))
+        expect("the state of a schedule's slide says no 'row' / 'list' sentence", not rows_said, str(rows_said)[:300])
+        tour = page.locator("[data-ls-tour-next]")
+        time.sleep(1.2)
+        expect("the tour opened over the first slide", st.get("kind") != "slide" or (tour.count() > 0 and tour.first.is_visible()), f"kind {st.get('kind')}")
+        if tour.count() and tour.first.is_visible():
+            page.locator("[data-ls-tour-end]").first.click()
+        toasts = page.evaluate("() => window.__toasts")
+        labels = [x[1] for x in (lanes[0], best[1]) if len(x[1]) > 3]
+        print("     toasts:", [t[:110] for t in toasts][-4:])
+        expect("no toast names a field label", not any(lab in t for t in toasts for lab in labels), str(labels))
+        page.screenshot(path=SHOT)
+        # Compare: a file dropped ON a slot's card lands in that slot (the card of CURRENT)
+        page.goto(BASE + "/onepager-compare")
+        page.wait_for_selector("#lsSlotPrior")
+        page.set_input_files("#lsSlotPrior input[type=file]", PRIOR)
+        page.wait_for_selector("#lsFieldsPrior, #lsLanePrior", timeout=180000)
+        page.set_input_files("#lsSlotCurrent input[type=file]", CURRENT)
+        page.wait_for_selector("#lsLaneCurrent", timeout=180000)
+        ids = page.eval_on_selector_all("form[id]", "fs => fs.map(f => f.id).filter(i => /^ls(Fields|Add|Rm|Target|Show|Change)/.test(i))")
+        print("     schedule form ids on Compare:", ids)
+        expect("the schedule forms carry stable ids", any(i.startswith("lsFieldsForm") for i in ids))
+        expect("no script error on either page", not errors, str(errors)[:300])
+        browser.close()
+finally:
+    proc.terminate()
+    try:
+        proc.communicate(timeout=20)
+    except Exception:
+        proc.kill()
+print("RESULT:", "ALL OK" if not bad else f"{len(bad)} BAD: {bad}")

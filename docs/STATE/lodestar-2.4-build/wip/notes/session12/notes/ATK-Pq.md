@@ -1,0 +1,24 @@
+# ATK-Pq notes (started 2026-12-07 12:55Z)
+- done: archive of d20f393d at scratch/ATK-Pq/t
+- next: read rulings, PLAN-R; attack the brief Pq.md
+- 13:10Z import printed: .../scratch/ATK-Pq/t/src/schedule_forensics/__init__.py
+- a1 (probes/a1.out): H pages for timeline-005/006/008/017, compare-014/039 reproduce brief P3 (K, page items, left-off 5/28, takeaway, deck_lanes 38 vs 35, timeline-017 deck drawn 1 notes 2).
+- a2/a3: compare-014 pop.expect = 80 items, deck items 83 = 80 + 3 RISK items -> brief's "83 from pop.expect" WRONG (risks).
+- a4 (95.6 s, whole population 648): K {1: 531, >=2: 117}; K=1 diffs: blob 5 (= AT_THE_FLOOR five), notes 1 (compare-030 loses "labels reduced to 4.6 pt"); lanes/link_notes/today_note/title equal; old header == links-not-drawn at K=1 (0 diffs); K>=2 old slide: 80 drew every row, 37 left rows off; link cases 59, notes != links-not-drawn 13 (all K>=2).
+- next: proxy tm = cp of t with my own implementation of brief items 1-7; run the twelve, words census, links_resume.
+- 13:25Z proxy tm built by MY mk_tm.py (probes/tm.diff); a6_dump (page sha per case, 2nd GET) running on t (bg b89a2hbdd), then on tm.
+- read: surface_uid pins (:644-740), change_log_complete capacity pin + mutation (:340-420); links_page :500-516; studio :353 counts notes (Pb).
+- next: a6 on tm, diff; a7_box (capacity pair boxes on deck); the twelve on tm one at a time; schedule_words, links_resume, monolith contract on tm; LAW1 <b> count.
+- 13:20Z a6 (page sha, sf-launch meta stripped): K=1 531 -> page bytes differ under MY proxy: 5 (exactly AT_THE_FLOOR five); K>=2 117 all differ; growth +23%..+50%; largest proxy page 620,001 B (compare-179).
+- a7 (capacity pair of change_log_complete on the deck): K 3 [59,58,33]; Guidance split p1/p2, Structures p2/p3; EVERY part's box "slipped 75" (whole lane), worst slips drawn p2/p3; SUMMARY_COUNTS_ALL in no deck note -> Q-Pq6 VERIFIED.
+- a8 LAW1: page carries 22 <b> elements with AND without marks (t and tm) -> brief's "no b element" can never be green; col-G sentinel reaches nothing (t, tm); marks task on opPages page 3 whole.
+- next: the twelve on tm one at a time.
+- 13:25Z twelve on tm: exactly 5 failed (the brief's five), all others green (313 total); schedule_words 111, links_resume 29, monolith 88, log_counts 13 passed on tm.
+- tm2 (left_off_block deleted): census "typed, and carries no sheet word any more" red -> Q-Pq3 premise holds.
+- re-aim change_log mutation to build_compare_deck: raises as wanted ("2 passed") -> holds.
+- re-aim surface_uid mutation (onepager_deck -> old slide as 1-page Deck): "opLeftOff False | items 115 | left_off 15 | 'left off the slide' in page True" -> "opLeftOff back" impossible; items<130 / assumption read works.
+- page_space_browser on tm: keeps_the_slide [compare-dense] (43>=82), [timeline-dense] (58>=110) red; lower_ink dense mutant red (pristine 1 passed).
+- deck_lanes == distinct raw lanes on all timeline cases (0 diffs); timeline-006 38.
+- a10: timeline-014 tm header "3 of 4" with 6 notes; notes-count would say "6 of 4". 
+- a11: compare-014 is the ONLY compare old-left-off case with risks; POLARIS2 has no risk route (page_space_browser docstring; app.py no risk upload on onepager). no-risk alternatives compare-068 (K3, 26 off).
+- 13:28Z RETURN written notes/ATK-Pq-RETURN.md; no background runs alive: 0

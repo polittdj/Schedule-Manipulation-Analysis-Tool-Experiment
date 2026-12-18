@@ -4,6 +4,22 @@
 fitted, the installers' icon), ADR-0539 (LODESTAR), ADR-0426 (the Boot Screen), ADR-0446 / 0465
 (the One-Pager pages), ADR-0527 (the date window) · **Operator:** David Politte
 
+> **Amended 2026-12-18 by ADR-0571 (§1) and ADR-0574 (§6, §7), LODESTAR 2.5.0 — read this block before the text
+> below.** The text is kept as written, so the record shows what was decided then. These statements no longer hold:
+>
+> 1. §1 *"`onepager_today` is the operator's data date, one setting for both One-Pager pages, `None` the computer's
+>    date"* — in LODESTAR 2.5.0 `None` means **the status date of the schedule the page draws (on Compare, the CURRENT's),
+>    else the computer's date**; a typed date is still one setting for both pages and wins on both, so with nothing typed
+>    two pages can show two dates at once; "clear" returns to that default, not to the clock (ADR-0571, the operator's
+>    answers of 2026-12-17). POLARIS² never holds a status date, so for POLARIS² `None` still means the computer's date.
+> 2. §6 *"the ✦ lodestar in gold on a dark rounded square"* — LODESTAR's icon is a nautical compass instrument from 2.5.0
+>    (ADR-0574). And §6's *"a test decodes the committed file and holds its pixels to a fresh render"* was **false when
+>    written**: no such test existed (only the archive-written png was pinned); the test was added with ADR-0574.
+> 3. §7 *"the icon files in LODESTAR's per-user data folder"* — the shortcut's icon files are named
+>    `LODESTAR-compass.ico` / `.icns` / `.png` from 2.5.0 (the old `LODESTAR.*` are left where they are), and an
+>    existing shortcut takes the new picture only from `--shortcut` or a first run from a new folder: a new archive put
+>    in the old one's place writes nothing (ADR-0574).
+
 ## Context
 
 The operator's kickoff (2026-09-30) carried four things beside ADR-0540's recorded follow-ups:

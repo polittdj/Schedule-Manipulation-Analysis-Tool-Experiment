@@ -1,0 +1,26 @@
+# Crest-revise notes
+- started; read COMMON-S8, brief. Next: read plan, briefs, attack notes; re-run evidence.
+- copy $S/tree (git archive 89e70076), import proven: .../Crest-revise/tree/src/schedule_forensics/__init__.py
+- SK8L-01 re-run p_law1 on my copy: "E1 cross-site NAVIGATE+document GET /api/state -> 200 | takes sentence: True | analyst's next page shows it: False"; E1b xlsx/pdf 200 attachment. ACCEPT.
+  my p_nav.py: "N1 cross-site NAVIGATE page /onepager-compare -> 200 | page shows sentence: True | analyst's next page shows it: False" -> named limit (sentence lands in the visible new window).
+- SK8L-03 / SK8A-03: p_law1 "E6 second bind on Linux (flag ON) -> OSError: 98", "E6' flag OFF -> OSError: 98"; a3_bind "SO_REUSEADDR on first socket 1" ... raises OSError 98. ACCEPT both. server.py imports neither os nor socket (grep).
+- SK8L-05: E4 "clear current -> 303 docs: [False, False] ... 'Both lists cleared'". ACCEPT (check P2 text next).
+- SK8L-04: p_opt re-run: "preflight OPTIONS /api/slack -> 405", "cross-site JSON POST -> 403", "no Sec-Fetch-Site, foreign loopback Origin JSON POST -> 403"; js:295 `fields[k] = v` (last), server `_form` v[0] (first). ACCEPT (note) -> D item 2 re-described; S keeps first.
+- SK8L-05: my p_empty.py "X1 CURRENT only: target -> 303 slack -> 303 | ... slack: [None, (None, False)]" (target refused with one slot empty); undo linear (X2). ACCEPT: Z/P2 one-empty-slot holds no target.
+- SK8L-02: MS Learn table (searched 05:3xZ): first bind Default/Specific row == SO_EXCLUSIVEADDRUSE/Specific row ("Success | INUSE | Success | ACCESS | INUSE | INUSE") in both the same-account and other-account tables; first SO_REUSEADDR/Specific -> second REUSEADDR/Specific "Success". So D's unset closes same-address hijack for BOTH accounts per the table -> ACCEPT IN PART (refute "only other-account"; adopt EXCLUSIVEADDRUSE on nt as doc's recommendation, lead L-i). __main__.py:148-151 falls back to serve(0) on OSError -> EXCLUSIVEADDRUSE's restart wait is harmless.
+- SK8A-01: my mutW (left_off_note(gone, True) at both report sites) -> tests/lodestar/test_lodestar_surface_uid.py -k left_off: "2 failed, 1 passed, 23 deselected" AssertionError 'left off the slide (the selected tasks do not fit...'. ACCEPT -> W owns web/onepager.py (left_off_notice, LEFT_OFF_LEAD).
+- SK8A-02: a1 re-run: "/onepager visible dead controls: 5" incl BUTTON data-ls-dismiss "Dismiss". ACCEPT -> P1 five.
+- SK8A-04: a2 re-run: "'the parsed rows' 2"; lodestar_studio.py:941 `_panel`; census types web.lodestar_studio._panel SLIDE_ROWS (:1075). ACCEPT -> P1.
+- SK8A-05 READ P2 item1/4: no form id for take-fields/picker. ACCEPT. SK8A-06 READ census :1797-1803. ACCEPT. SK8A-07 READ build_lodestar OUT=ROOT/lodestar/LODESTAR.pyz. ACCEPT. SK8A-08 READ onepager_actions:1193-1203 `_left_off_notes` docstring "workbook's Notes". ACCEPT.
+- law1 not-reached race: READ js upload() :70-84 sets form is-busy only, never view.busy -> S item added.
+- NEXT: edit D, S, P1, W, P2, Z briefs, plan; write REVISION8.md; HOW TO RUN.
+- P1 edited (SK8A-02, SK8A-04)
+- W edited (SK8A-01, -06, -08)
+- D edited (SK8L-01..04, SK8A-03)
+- S edited (SK8L-04, SK8A-05, SK8A-06, upload race)
+- P2 edited (SK8A-05, SK8L-05, SK8A-01 hand-over)
+- SK8A-07 common-block line added to all 7 briefs + _COMMON-BLOCK
+- plan edited (tables, QC-3 rows 21-28)
+- plan: (d) rev, L-i/L-j/L-k, HOW TO RUN appended
+- REVISION8.md written; NEXT: final grep checks, return
+- DONE 05:36Z: p_owners problems: 0 after all edits

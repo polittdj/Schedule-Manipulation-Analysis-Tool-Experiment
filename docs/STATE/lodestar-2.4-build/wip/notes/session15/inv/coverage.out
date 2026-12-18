@@ -1,0 +1,12 @@
+items 2516 in 215 source files; unparsable lines 0
+marker lines 419; covered within +-8: 398; UNCOVERED 21; files not in a files.txt: 2
+  NOFILE D4:wip/notes/session12/audit/lead-law1/noslide.py.txt
+  NOFILE D4:wip/notes/session12/audit/lead-law1/otherpages.py.txt
+  D5: 2 uncovered
+  D6: 1 uncovered
+  D7: 1 uncovered
+  D8: 4 uncovered
+  RB: 2 uncovered
+  RE: 3 uncovered
+  RF: 2 uncovered
+  RH: 6 uncovered

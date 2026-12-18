@@ -1,0 +1,98 @@
+## Common to every brief of PLAN 10 (part of THIS brief: read it whole)
+REVISED by P10-revise after the attacks `truth` and `build` (`$B/plan10/REVISION-10.md`); a mark `REVISED [id]` names the finding.
+B = `/tmp/claude-0/s/422178489013/scratchpad/build`. Read FIRST `$B/COMMON-S8.md`, then `docs/STATE/lodestar-2.4-build/STAGE-RULES.md`,
+then the CONTRACT parts your brief names (`docs/STATE/lodestar-2.4-build/CONTRACT.md`: ALWAYS rulings 22-28 verbatim, "### D6", G34,
+G38, G43, G49, G50, R-L1), then `$B/plan10/PLAN-10.md` — section (b) is THE DESIGN you build to; its facts are TESTIMONY (the tree is the
+truth). A brief marked "plan9 KEPT/CHANGED" also reads `$B/plan9/D2-PLAN.md` section (b) and `$B/plan9/briefs/_COMMON-D2.txt` — where
+plan9 and PLAN-10 disagree, PLAN-10 wins (plan9's b.2 percent × length and b.8 "left off as today" are FALLEN).
+- YOUR RUN: never end your turn on a run — finish it or say it did not finish. ONE python / java / browser process at a time; no
+  whole test directory; nothing left in the background (S8-lead, group 5: a builder that ended on a background run returned NOTHING).
+- CHECKOUT: `$B/wt/<your id>`, a worktree the LEAD makes at the head the lead names. Absent or not at that head: STOP and say so. Edit
+  ONLY there, ONLY the files you OWN. A file you must touch and do not own (a pin included): STOP and say so in your return. Never
+  `git add/commit/push/stash/checkout/reset/rebase`.
+- IMPORT TRAP: every python / pytest / mypy is `cd $B/wt/<id> || exit 1; PYTHONPATH=$B/wt/<id>/src:$B/wt/<id>/tests python …` (tests
+  import `reports.…` and `web.…` siblings from `tests/`); never `-I` for this; prove the import once in your notes.
+- NOTES `$B/notes/<id>.md`, AS YOU GO (done / each red-green pair with command and summary line / in progress / exact next step /
+  UNVERIFIED). Scratch `$B/scratch/<id>/`. If your notes exist a predecessor was stopped: read them, verify by running, continue.
+- QC-3 FIRST, before any edit: find every anchor of your brief BY NAME (never by line number); write down the assumptions your part
+  rests on; attack each with an executed check on the unchanged worktree; record what fell. A premise that falls changes your build.
+- THE NAMES PLAN 10 FIXES (use exactly these; other sub-stages build on them):
+  * `reports.onepager.READABLE = FLOORS[0]` (= (7.0, 5.0)); the switch keyword `paged: bool = False` on `build_layout`,
+    `build_compare_layout` and their new siblings; `reports.onepager.build_slides(...) -> tuple[Layout, ...]`,
+    `reports.onepager_compare.build_compare_slides(...) -> tuple[CompareLayout, ...]`; `web.onepager.onepager_slides(st, today, made)`,
+    `web.onepager_compare.onepager_compare_slides(st, today, made)` (each returns the slides; with `paged` off it returns
+    `(onepager_layout(...),)`); the state attribute `onepager_paged` read ONLY as `getattr(st, "onepager_paged", False)`;
+    `lodestar/server.py::LodestarState.onepager_paged = True`.
+  * NO new Layout field for pages (a slide's place is its index in the tuple; "Slide k of n" is in its subtitle) — so the
+    population digests that strip `ADDED_2_4` do not move for pages. `CONTINUED = " (continued)"`; `slide_subtitle(subtitle, k, n)` → `f"{subtitle} · Slide {k} of {n}"` (n > 1
+    only); `slides_note(n, said)`; `OTHER_SLIDE_REASON`; link note words `<succ> is on slide k` (PLAN-10 b.5/b.6).
+  * REVISED [P10T-06]: a swimlane continued from the slide before keeps `Lane.name` = its PLAIN name (the alt text and a restore
+    read `name`: `pptx._item_descr(… lane=lay.lanes[p.lane].name …)`); the suffix `CONTINUED` is in its drawn `Lane.lines` only (every
+    painter draws `lines`: `pptx._lane_name`, `pdf` `lane.lines`, `lodestar_slide.js` `ln.lines.forEach`, READ by P10-revise).
+  * REVISED [P10B-05]: on every slide `Lane.index`, `Lane.color` and the legend chips' colours are the swimlane's FIRST-SEEN index in
+    the WHOLE list (not in the slide) — the painters read `lane.color` (pptx) and `ln.index` (`lodestar_slide.js::laneHue`).
+  * REVISED [P10T-03, P10T-04, P10B-08]: `reports.onepager.split_slides(units, fits)` — P1b's GENERIC splitter, which P2 calls: the
+    units are the swimlanes in first-seen order, each its rows in sheet order and then ITS OWN risks (a risk rides on the slide that
+    holds its lane's LAST row); `fits(rows) -> bool` is the caller's own one-slide trial. THE RULE ("only if you have to"): FEWEST
+    SLIDES — fill each slide to the bottom in that order — and, when cutting only between whole swimlanes gives the SAME number of
+    slides, cut only between swimlanes (the operator's O2 may change this; one named constant `SPLIT_KEEPS_LANES_WHOLE = "free"`,
+    other value `"always"`).
+  * REVISED [P10T-01]: `reports.schedule_slack.PROGRESS_END = "stop"` (other value `"walk"`), `walk_through(calendar, project_start,
+    start, minutes) -> dt.datetime`, `done_through(task, schedule, rule=PROGRESS_END) -> dt.datetime | None` (an INSTANT: the file's
+    `Stop`, or the walk's end; 100 % → the task's Finish), `done_part(task, schedule, rule=PROGRESS_END) -> float | None` =
+    `round((done_through − Start) / (Finish − Start), 6)` in wall-clock seconds, clamped to `(0, 1]` (≤ 0 → None; 100 % → 1.0);
+    `OnePagerItem.done_part: float | None = None` (LAST; P1a adds the field, S fills it); `CompareRow.current_done_part` (LAST,
+    beside plan9's `current_percent`); the record's values row "Done part" = cell 12 (`repr` of the float, `""` when None),
+    `session_payload.VALUES_WIDTH = 12`. The layout: `progress_x = a + done_part × (b − a)` on the UNCUT bar, clamped to what is
+    drawn, None when ≤ the drawn left end. NEVER percent × length, never a date at day granularity (a 90 % task whose Stop is on its
+    last day is NOT drawn whole: `r24_false.py` → `shaded fraction of bar 1.0` under the old text).
+  * `/api/state` and the POST preview: key `"slides"` (the list of every slide's layout) ONLY when n > 1; `"layout"` stays slide 1.
+  * Oracle: `slides_faults(slides, expect)` and the fault kinds `slide_fault`, `slide_missing`, `slide_twice`, `slide_left_off`,
+    `slide_small`, `slide_order`, `slide_scale`, `slide_colour` (REVISED [P10B-05]), `slide_words`, `slide_link`, `slide_pair`,
+    `slide_minimal`; `slide_missing` / `slide_twice` count item keys AND risk keys (REVISED [P10T-03]);
+    `page_space_population.build_slides(case)` lays out through the WEB seams `onepager_slides` / `onepager_compare_slides` on a
+    `SessionState` with `onepager_paged = True` set on the instance (REVISED [P10B-07]).
+  * plan9's names stand (`ADDED_2_5_ITEMS = ("progress", "progress_x", "slack")`, `progress_x`, `extras_text`, `slack_run`,
+    `slack_legend`, `format_value_days`, `PROGRESS_LEGEND`, the CSS classes, `LANE_TONE`, `done-span`, `done-mark`) — EXCEPT that
+    `progress_x` now takes the item's `done_part` (PLAN-10 b.2, REVISED [P10T-01]), never percent × length.
+- THE SWITCH (PLAN-10 b.10): with `paged` off EVERY shared function returns today's bytes — POLARIS² is FROZEN. Its tripwire is
+  the 41 `tests/reports` tests PLAN-10 (f) names (`$B/scratch/D3-plan/r28_batch{A..E}.txt`), green UNCHANGED; the eleven POLARIS²
+  non-browser `tests/web/test_onepager_*.py` files stay green too but are NOT a tripwire for ruling 28 (REVISED [P10-truth #7]: the
+  prototype with ruling 28 and NO switch passes them — `240 passed in 43.08s`, re-run by P10-revise).
+- WHO TURNS THE SWITCH ON (REVISED [P10B-01, P10B-02]): ONLY P5, by `LodestarState.onepager_paged = True`. From that moment nothing
+  is left off a LODESTAR slide, so EVERY LODESTAR test that reads a left-off sentence, notice or list moves in P5, and P5 OWNS those
+  files in its group. Before P5 a builder tests paging through `build_slides` / the seams with the attribute set on its own state.
+- AN EXCEL LIST THAT FITS DOES NOT MOVE: `tests/reports/test_record_2_2.py` is the tripwire (red = STOP), in EVERY sub-stage that
+  touches the layout, an exporter, the actions or the record.
+- NUMBERS (marked "NUMBERS — the lead's model checks this") and LAW 1 (marked "LAW 1 — the lead's model checks this"): build to the
+  plan, test with the red twin, and list each such item in your return — none merges before the lead's own model re-checks it.
+- LAW 1: a slide, an export or the record carries only DRAWN (selected) rows — their names, dates and selected fields; nothing of a
+  left-out or unflagged task (no item exists for it); a cross-slide link names two drawn rows; nothing of slack in any alt text;
+  counts and Unique IDs only in any sentence about tasks NOT drawn. Feed each new sink the five marks `Area & "Team" <b>'s` and the
+  sentinel `S1<b>&"'`: no element and no attribute is made by the data.
+- LAW 2: a missing value draws NOTHING (no span, no mark, no run) — never 0, never a guess.
+- NO `assert` IN `src/` (bandit B101 fails the gate).
+- RED BEFORE GREEN: every test you add or re-pin is SEEN failing in the state where its claim is false (command + summary line in your
+  notes). At most 3 mutants of your own, each in a scratch COPY, each red BY NAME. Never skip, delete or loosen a test. A pin moves by
+  name, for a stated reason.
+- THE GATE (your brief adds its files): ONE pytest process at a time, `python -u -m pytest <files> -q -p no:cacheprovider`, the summary
+  line read; `python -m ruff check .`; `python -m ruff format --check .`; `python -m mypy src/`; `bandit -q -r src` (only a non-zero exit
+  fails); `node --check <file>` for each `.js` you touched, one per call. ARCHIVE: do NOT rebuild `lodestar/LODESTAR.pyz` (D2e or the
+  lead does); `tests/lodestar/test_lodestar_pyz.py`'s lockstep tests are EXPECTED red when you touched an archive member — name them,
+  say "REBUILD NEEDED". For a changed archive module run a std-lib probe under
+  `/root/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/bin/python3.10` with `PYTHONPATH=<wt>/src` (3.10 syntax, std-lib only).
+  Environment-only reds: the two `pdfdetach` tests of `tests/reports/test_pdf_export.py`;
+  `tests/web/test_onepager_caption_browser.py::…[3]` / `[40]`.
+- THE MUST-HOLD LIST IN YOUR BRIEF IS THE PLANNER'S GUESS (S8-lead LESSON, paid three times): before you return, grep `tests/` for every
+  name you changed or removed (a field, a function, a class, a constant, a sentence) and run each file that names it; the lead's
+  whole regression set decides.
+- RENDERS: a browser through `tests/web/browser_chrome.chrome_kwargs()`, ONE at a time; save under `$B/scratch/<id>/shots/`; LOOK only at
+  your brief's budget and write what you saw. No port 8797-8813, not 47931.
+- FIXTURES: hand-built MS Project XML through `tests/reports/test_onepager_schedule_tables.py`'s builders (`_task`, `_mspdi`, `_doc`,
+  `_pair`, `_chain`) — read-only, import by bare name. NEVER a new file under `tests/fixtures/`. The two real schedules
+  (`00_REFERENCE_INTAKE/mpp/Large Test File.mpp`, `Large Test File2.mpp`) are NOT CUI; convert with
+  `java -cp "tools/mpxj/classes:tools/mpxj/lib/*" MpxjToMspdi <in.mpp> <out.xml>` into YOUR scratch; write aggregate counts, Unique
+  IDs and dates only — never a task's name.
+- RETURN (under 300 words): status; what was built (names); each red / green pair (command + summary line); pins moved (file::test,
+  why); the tripwire's line; mutants; renders looked at; files changed; "REBUILD NEEDED" or not; the gate's lines; what fell in your
+  QC-3; NUMBERS / LAW 1 items for the lead; UNVERIFIED; findings for the lead.

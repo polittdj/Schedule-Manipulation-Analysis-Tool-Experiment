@@ -1,0 +1,16 @@
+# G4-CRITIC notes
+- 13:18Z started; archive of d20f393d extracted to scratch/G4-CRITIC/t
+- next: read plan/rulings/briefs, then grep census
+- 13:25Z read: _COMMON-R3 whole, A176, A177 (R-1..R-26), PLAN-R whole, Pb.md, Pq.md, both brief RETURNs, ATK-Pb RETURN, ATK-Pq notes (in progress), P-PLAN b.5-b.12,(f). LEAD-RULINGS-A178.md: absent (ls: No such file).
+- No G5/G6 briefs exist (planR/briefs has G2,G3,G4 only) -> G5/G6 OWNS taken from PLAN-R table rows.
+- 13:40Z census: probes/encl.py -> encl_lw.out (79 lines lodestar+web), encl_r.out (128 lines all tests). 
+- GAP found: probes/dense.py printed `timeline timeline-005-dense+long-tasks rows 110 K 2 page_items [58, 52] ... page1 >= rows: False`; `compare compare-005-... rows 82 K 2 page_items [43, 44] old items 87 ... page1 >= rows: False`. tests/lodestar/test_lodestar_page_space_browser.py PAIRS dense=(5,5); _open returns LSStudio.state().layout; :200 asserts len(items) >= len(case.rows) -> red after Pb ([compare-dense],[timeline-dense]); file in nobody's G4 OWNS (Pb lists it MUST HOLD).
+- next: shared-file overlap probe; CI playwright check; button words; ▦ DATA source; guards/installer reach.
+- 13:55Z owns.py -> owns.out: overlaps only `Pb x Pq?Q-Pq3: test_lodestar_schedule_words.py` (conditional), `Pb x G5:D2e: lodestar_studio.py` (sequence), `Pq?Q-Pq4 x G5:Pj: test_onepager_page_space_browser.py` (sequence). server.py path is src/schedule_forensics/lodestar/server.py (brief writes lodestar/server.py).
+- CI: ci.yml `browser` job runs `tools/browser_modules.py` census (72 modules; includes both page_space_browser files) -> G4 reds there make the push NOT all-green (job is not in check's needs but is one of the checks).
+- box.py: capacity pair compare deck K 3; page1 Guidance 59 items box 'slipped 75'; page2 'Guidance (continued)' 16 items box 'slipped 75'; deck_notes only the K-slides sentence; SUMMARY_COUNTS_ALL in any deck note: False -> Q-Pq6 CONFIRMED (no longer UNVERIFIED); Pb silent on it.
+- 14:05Z pairs_k.py: only the `dense` pair is K>=2 among LODESTAR page_space_browser's _open cases (compare-005 K 2 page1 43 of 82 rows; timeline-005 K 2 page1 58 of 110); operator/long-lanes/wrapped/[111]/[20] K 1.
+- (timestamps above after 13:25Z were estimates; `date -u` at 13:26:01Z read later.) 
+- CI: ci.yml jobs test x2, browser, floor, cui-guard, lodestar-py310 x3 (ubuntu/windows/macos), check + installer-smoke windows, linux = 11 -> the browser job IS one of "all 11 checks".
+- census assignment done (encl_lw.out / encl_r.out); writing RETURN.
+- 13:27Z RETURN written: notes/G4-CRITIC-RETURN.md; no background run alive. DONE.

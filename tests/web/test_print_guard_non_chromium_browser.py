@@ -143,9 +143,21 @@ def _rewriter(rewrite: Callable[[str], str]) -> Callable[[Any], None]:
     passes the request too to a handler that takes two)."""
 
     def serve(route: Any) -> None:
-        response = route.fetch()
-        route.fulfill(response=response, body=rewrite(response.text()))
+        # WL-1 (STAGE-E-WORKLIST BACKLOG): an exception in a route handler never reaches the test
+        # — playwright only logs it, leaves the route unanswered, and the page's ``goto`` times
+        # out after 30 s (and the next tests cascade). A rewrite that fails (its anchor moved: a
+        # ``_force_removed`` assertion) is kept on the handler instead, the request is ABORTED
+        # (``goto`` fails at once) and ``_open`` raises the CAUSE.
+        try:
+            response = route.fetch()
+            body = rewrite(response.text())
+        except Exception as error:
+            serve.failed.append(error)  # type: ignore[attr-defined]
+            route.abort()
+            return
+        route.fulfill(response=response, body=body)
 
+    serve.failed = []  # type: ignore[attr-defined]
     return serve
 
 
@@ -180,12 +192,29 @@ def _open(
         route.fulfill(status=200, content_type="application/json", body=frozen[0])
 
     page.route(re.compile(r".*/api/system(\?.*)?$"), system)
+    handlers = []
     for pattern, rewrite in (
         (r".*/static/base\.css(\?.*)?$", css),
         (r".*/static/printguard\.js(\?.*)?$", guard_js),
     ):
         if rewrite is not None:
-            page.route(re.compile(pattern), _rewriter(rewrite))
+            handlers.append(_rewriter(rewrite))
+            page.route(re.compile(pattern), handlers[-1])
+    stopped: Exception | None = None
+    try:
+        _navigate(page, base, path, script, theme)
+    except Exception as error:  # re-raised below, unless a failed rewrite caused it
+        stopped = error
+    failed = [e for h in handlers for e in h.failed]  # type: ignore[attr-defined]
+    if failed:  # the rewrite failed: say THAT, not the abort it caused (WL-1)
+        raise AssertionError(f"the page's rewrite failed: {failed[0]!r}") from failed[0]
+    if stopped is not None:
+        raise stopped
+    return page
+
+
+def _navigate(page: Any, base: str, path: str, script: bool, theme: str) -> None:
+    """Open ``path`` on ``page`` (the part of :func:`_open` that a failed rewrite can break)."""
     if path == "/onepager?empty-window":
         page.goto(base + "/onepager")
         page.wait_for_load_state("networkidle")
@@ -208,7 +237,6 @@ def _open(
     page.wait_for_load_state("networkidle")
     if script:
         assert page.evaluate("document.documentElement.dataset.theme") == theme
-    return page
 
 
 def _clear_window(base: str) -> None:
@@ -417,6 +445,80 @@ def test_only_a_chromium_brand_at_131_or_later_lifts_the_guard(
     page.context.close()
 
 
+#: E-01-F1 (stage E, the verifier's m12): the floor is a NUMBER, 131 — compared as one. Each row is
+#: worked by hand from that number alone, never from the script: a version below 131 keeps the
+#: guard however its digits sort as text ("99", "90" and "9" all sort AFTER "131" as strings), a
+#: version of four digits or a dotted full version number at or past it lifts it ("1000" sorts
+#: BEFORE "131" as a string), and a version that is missing or empty is no number at all, so the
+#: guard stays.
+VERSIONS = [
+    ("99", False),
+    ("90", False),
+    ("9", False),
+    ("", False),
+    ("130.9", False),
+    ("131.0.6778.86", True),
+    ("200", True),
+    ("1000", True),
+]
+
+
+@pytest.mark.parametrize(
+    ("version", "lifted"), VERSIONS, ids=[f"version-{v or 'empty'}" for v, _ in VERSIONS]
+)
+def test_the_chromium_version_is_compared_as_a_number_not_as_text(
+    browser: Any, served: tuple[str, SessionState], version: str, lifted: bool
+) -> None:
+    """A real ``Chromium`` brand whose version sorts one way as a number and the other as text.
+    Where the guard stays it prints ONE sheet (the bars and the notice: :func:`_judge`); where it
+    lifts the class is on ``<html>``.
+
+    Red under the mutant that compares the version as text (``String(version) >= "131"``): Chromium
+    99 / 90 / 9 then LIFT the guard (they sort after "131") and 1000 keeps it."""
+    base, _st = served
+    page = _open(browser, base, "/help", init=_brands(("Chromium", version)))
+    assert _lifted(page) is lifted, (version, _lifted(page))
+    if not lifted:
+        _judge(page, "Letter", NOTICE["en"], at=version)
+    page.context.close()
+
+
+#: E-01-F2 (stage E, the verifier's m5): "an exception keeps the guard". Each shape throws while the
+#: script reads what the browser says it is — at the property, at the list's length, at an entry.
+THROWS = {
+    "the-property-getter-throws": (
+        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
+        "get(){throw new Error('no brands')}});"
+    ),
+    "the-length-getter-throws": (
+        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
+        "get(){return {brands:{get length(){throw new Error('no length')}}}}});"
+    ),
+    "an-entry-getter-throws": (
+        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
+        "get(){const brands={length:1};"
+        "Object.defineProperty(brands,'0',{get(){throw new Error('no entry')}});"
+        "return {brands}}});"
+    ),
+}
+
+
+@pytest.mark.parametrize("shape", list(THROWS))
+def test_an_exception_while_reading_the_browser_keeps_the_guard(
+    browser: Any, served: tuple[str, SessionState], shape: str
+) -> None:
+    """Fail CLOSED (``printguard.js``: "an exception ... the class is never set and the guard
+    stays"): a browser whose ``userAgentData`` throws is not shown to be Chromium, so it prints
+    ONE sheet — the two bars and the notice — not the page with its middle sheets unmarked.
+
+    Red under the mutant whose ``catch`` block LIFTS the guard (fail open): /help then prints
+    every sheet and no sheet carries the notice."""
+    base, _st = served
+    page = _open(browser, base, "/help", init=THROWS[shape])
+    _judge(page, "Letter", NOTICE["en"], at=shape)
+    page.context.close()
+
+
 # ── the guard lifted (Chromium): the print is the print without this change ──────────────────
 
 
@@ -577,7 +679,10 @@ _ADD_HOSTILE = """(rule) => {
   return getComputedStyle(document.body).display;
 }"""
 #: the pages of R-70: a content page, the boot screen (its own document) and the One-Pager
-HOSTILE_PAGES = ("/help", "/launch", "/onepager")
+#: The empty-window One-Pager (a date window that leaves every bar off: no slide, the page's other
+#: chrome only) joins the hostile-rule classes again (WL-2, STAGE-E-WORKLIST BACKLOG: the class
+#: tests had stopped covering it once R-72 split "/onepager" off from it).
+HOSTILE_PAGES = ("/help", "/launch", "/onepager", "/onepager?empty-window")
 
 
 def _hostile(page: Any, shape: str) -> None:
@@ -586,7 +691,7 @@ def _hostile(page: Any, shape: str) -> None:
     hidden = page.evaluate(
         "[...document.body.children].filter(e => getComputedStyle(e).display === 'none').length"
     )
-    page.emulate_media(media=None)
+    page.emulate_media(media="null")  # the emulation OFF: ``None`` would leave print media on (P-6)
     assert hidden > 0, (shape, "the hostile rule hides nothing: it is not measured")
 
 
@@ -603,6 +708,22 @@ def test_a_page_print_rule_cannot_hide_the_bars_or_the_notice(
     _hostile(page, shape)
     _judge(page, fmt, NOTICE["en"], at=(path, shape, fmt))
     page.context.close()
+
+
+def test_a_rewrite_that_fails_is_named_and_does_not_hang_the_page(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    """WL-1 (STAGE-E-WORKLIST BACKLOG, 30 min): a route handler that raised — a mutation twin's
+    anchor that moved (``_force_removed``'s assertion) — left the stylesheet request unanswered,
+    and the page's ``goto`` timed out after 30 s with no word of the cause, the next tests
+    cascading behind it. The failed rewrite is now the failure, at once and by name. Red on the
+    handler without its ``try`` (a 30 s ``TimeoutError`` from ``goto``, or a read of the page the
+    stylesheet never reached — never the cause)."""
+    base, _st = served
+    started = time.monotonic()
+    with pytest.raises(AssertionError, match="the force rule is not where the mutation expects"):
+        _open(browser, base, "/help", css=lambda text: _force_removed(text, re.compile("zz-no-")))
+    assert time.monotonic() - started < 20.0, "the failed rewrite took a goto timeout to show"
 
 
 #: R-70's force rules in base.css, each removable IN THE PAGE by a mutation twin
@@ -762,7 +883,7 @@ def _force_show(page: Any, shape: str) -> None:
     page.evaluate(_ADD_HOSTILE, FORCE_SHOW[shape])
     page.emulate_media(media="print")
     changed = page.evaluate(_FORCE_SHOW_APPLIES)
-    page.emulate_media(media=None)
+    page.emulate_media(media="null")  # the emulation OFF: ``None`` would leave print media on (P-6)
     assert changed > 0, (shape, "the force-show rule changes nothing: it is not measured")
     assert not _lifted(page), (shape, "the applies check left the guard lifted")
 
@@ -779,6 +900,24 @@ def test_a_page_print_rule_cannot_show_what_the_guard_hides(
     page = _open(browser, base, path, chromium=False)
     _force_show(page, shape)
     _judge(page, fmt, NOTICE["en"], at=(path, shape, fmt))
+    page.context.close()
+
+
+@pytest.mark.parametrize("helper", [_hostile, _force_show], ids=["hostile", "force-show"])
+def test_the_hostile_rule_helpers_hand_the_page_back_on_screen_media(
+    browser: Any, served: tuple[str, SessionState], helper: Callable[[Any, str], None]
+) -> None:
+    """``_hostile`` and ``_force_show`` put the page under print media to measure their rule and
+    must hand it back on SCREEN media (P-6, WP2's note): Playwright's ``emulate_media(media=None)``
+    means "leave unchanged", so a helper that ends with it leaves the page in print media, where
+    a later read of the screen layout, or a click, is made on the wrong layout. Red on
+    ``media=None`` in either helper: ``[True, False]`` for print and screen."""
+    base, _st = served
+    page = _open(browser, base, "/help", chromium=False)
+    probe = "() => [matchMedia('print').matches, matchMedia('screen').matches]"
+    assert page.evaluate(probe) == [False, True]
+    helper(page, "every-child" if helper is _force_show else "body-children")
+    assert page.evaluate(probe) == [False, True], "the page was left in print media"
     page.context.close()
 
 

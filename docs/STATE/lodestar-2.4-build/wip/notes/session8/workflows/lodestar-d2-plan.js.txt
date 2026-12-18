@@ -1,0 +1,45 @@
+export const meta = {
+  name: 'lodestar-d2-plan',
+  description: 'LODESTAR 2.5 stage D2 (progress shading, extra fields and driving slack on the slide): PLAN ONLY, on Opus — two maps, one plan with stand-alone briefs, two attacks, one revision. Builds nothing; edits nothing of the repository.',
+  phases: [
+    { title: 'Map', detail: 'two mappers: what paints, what the painters would read', model: 'opus' },
+    { title: 'Plan', detail: 'one planner: the design, the sub-stages, the oracle, the briefs', model: 'opus' },
+    { title: 'Attack', detail: 'two attackers: truth (numbers, Law 1, bytes) and build', model: 'opus' },
+    { title: 'Revise', detail: 'one reviser: rules on every finding, rewrites plan and briefs', model: 'opus' },
+  ],
+}
+
+const B = '/tmp/claude-0/s/422178489013/scratchpad/build'
+const REPO = '/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+const H = '254ea1f9'
+const INTRO = `You work on LODESTAR 2.5.0 (the standalone One-Pager program, lodestar/LODESTAR.pyz) in the repo ${REPO} (branch claude/nice-fermi-vwsjau, draft PR #738). This is PLANNING for stage D2: nobody builds, nobody edits the repository, nobody runs git add / commit / push / stash / checkout / reset. The main tree is READ-ONLY, at ${H}: it holds stages A and B, stage C's core and groups 1 to 4 of its rest. ANOTHER agent (a builder, "F") is changing a few sentences of web/lodestar_studio.py and reports/onepager.py::size_notes in a separate worktree while you work: your facts are about ${H}; name every anchor by NAME, never by line number. LOAD: that builder runs tests on this machine (4 cores). You: ONE python process at a time, each short; NO browser test file, NO whole test directory, nothing in the background. READ FIRST: ${B}/COMMON-S8.md (the common facts; its last bullets are the newest), then your brief WHOLE. You run on a model that is not the lead's: the lead re-runs every claim before it is used, so give each fact its exact command and the line it printed, and say UNVERIFIED where you did not run it. Keep your notes file current AS YOU GO; if it already exists a predecessor was stopped: read it, verify by running, continue. Your final message IS your return: raw facts in the shape your brief names, no pleasantries.`
+
+phase('Map')
+const maps = await parallel([
+  () => agent(`${INTRO}\n\nYOUR BRIEF: ${B}/briefs/D2-map.md. Your id: D2-map-paint. Your PART: \`paint\`. Your map file: ${B}/maps9/D2-map-paint.md. Scratch: ${B}/scratch/D2-map-paint/.`, { label: 'D2-map-paint', phase: 'Map', model: 'opus', effort: 'high' }),
+  () => agent(`${INTRO}\n\nYOUR BRIEF: ${B}/briefs/D2-map.md. Your id: D2-map-data. Your PART: \`data\`. Your map file: ${B}/maps9/D2-map-data.md. Scratch: ${B}/scratch/D2-map-data/.`, { label: 'D2-map-data', phase: 'Map', model: 'opus', effort: 'high' }),
+])
+const [mapPaint, mapData] = maps
+if (!mapPaint || !mapData) return { stopped: 'a mapper returned nothing', mapPaint, mapData }
+
+phase('Plan')
+const plan = await agent(
+  `${INTRO}\n\nYOUR BRIEF: ${B}/briefs/D2-plan.md. Your id: D2-plan.\n\nTHE MAPPERS' RETURNS (TESTIMONY — the maps themselves are the files your brief names; re-run what your plan rests on):\n--- paint ---\n${mapPaint}\n--- data ---\n${mapData}`,
+  { label: 'D2-plan', phase: 'Plan', model: 'opus', effort: 'high' }
+)
+if (!plan) return { stopped: 'the planner returned nothing', mapPaint, mapData }
+
+phase('Attack')
+const attacks = await parallel([
+  () => agent(`${INTRO}\n\nYOUR BRIEF: ${B}/briefs/D2-attack.md. Your id: D2-truth. Your LENS: \`truth\`. Notes: ${B}/notes/D2-truth.md. Scratch: ${B}/scratch/D2-truth/.\n\nTHE PLANNER'S RETURN (TESTIMONY):\n${plan}`, { label: 'D2-attack-truth', phase: 'Attack', model: 'opus', effort: 'high' }),
+  () => agent(`${INTRO}\n\nYOUR BRIEF: ${B}/briefs/D2-attack.md. Your id: D2-build. Your LENS: \`build\`. Notes: ${B}/notes/D2-build.md. Scratch: ${B}/scratch/D2-build/.\n\nTHE PLANNER'S RETURN (TESTIMONY):\n${plan}`, { label: 'D2-attack-build', phase: 'Attack', model: 'opus', effort: 'high' }),
+])
+const [truth, build] = attacks
+if (!truth && !build) return { stopped: 'both attackers returned nothing', plan }
+
+phase('Revise')
+const revision = await agent(
+  `${INTRO}\n\nYOUR BRIEF: ${B}/briefs/D2-revise.md. Your id: D2-revise.\n\nTHE PLANNER'S RETURN:\n${plan}\n\nATTACK \`truth\` (its notes: ${B}/notes/D2-truth.md):\n${truth || '(this attacker returned nothing: say so in REVISION-D2.md — its lens was NOT covered)'}\n\nATTACK \`build\` (its notes: ${B}/notes/D2-build.md):\n${build || '(this attacker returned nothing: say so in REVISION-D2.md — its lens was NOT covered)'}`,
+  { label: 'D2-revise', phase: 'Revise', model: 'opus', effort: 'high' }
+)
+return { mapPaint, mapData, plan, truth, build, revision }

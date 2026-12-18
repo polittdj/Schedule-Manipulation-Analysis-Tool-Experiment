@@ -1,0 +1,17 @@
+# D2t verifier notes (A176 G1)
+- started: read LEAD-RULINGS-A176, _COMMON-R, D2t.md
+- import proven: $T/src/schedule_forensics/__init__.py
+- green in tree: 91 passed in 0.41s (scratch/D2t/v-green.txt); mins match builder's table
+- indep probe (scratch/D2t/probe/indep.py, own Fraction half-up): every tone == rule, == planner lists; 6 exact ties, round differs on dark-1 B, bright-3 B, print-3 B, apollo-7 G; 24 of 70 can hold 3:1+4.5 (docstring claim holds)
+- red on old (scratch/D2t/old @cc165f5 + builder's test file): "79 failed, 12 passed in 1.86s" — all 79 new red (70 param + 9), 12 old green
+- builder patch sha256 68ee80e2... (matches builder); applied in scratch/D2t/mut -> 91 passed
+- mutants (scratch/D2t/mut-*.txt): M1 jarvis-5 tone=hue -> test4 {'polaris:jarvis-5': 1.0}, test2[polaris:jarvis-5]; M2 dark-4 toward ink #6E5AA6 -> test2[lodestar:dark-4], test3 {'lodestar:dark-4': 3.45}; M3 dark-1 #7AEADE -> 2 failed: test2[lodestar:dark-1] only of the 70 (+D6 twin set compare)
+- extra: M4 bright viz-3-done deleted (inherits root) -> test2[lodestar:bright-3]; M5 print-only viz-2 toward ink -> test2[lodestar:print-2]+test3; M6 lowercase hex -> test1 ('lodestar:dark', 6, '#ff9f9f')
+- NEXT: must-hold files one at a time, grep tests for done tokens, gate, remove scratch worktrees old+mut
+- must-hold (tree, one at a time): target_and_theme 22 passed; static_cache 4; home_shell 10; hud_layer 16; lodestar_launch 5; intake_manifest 12; page_hygiene 13; audit_20260923_doc "1 passed, 16 xfailed"; audit_20260923_tst "12 xfailed"
+- diff: numstat 37/0, 12/0, 252/0; 0 removed lines; 70 done tokens all literal uppercase #RRGGBB; 0 color-mix
+- IN PROGRESS: test_lodestar_server.py (background, scratch/D2t/mh-server.txt); then pyz, D6 2.83 check, gate, worktree removal
+- lodestar_server 197 passed in 34.79s; pyz "2 failed, 34 passed" (byte_identical, members_verbatim) — pyz in tree == HEAD bytes 22e13190; in scratch mut after build_lodestar.py: 36 passed -> REBUILD NEEDED
+- D6 claim: unrounded 35% mix toward --text-primary gives bright-5 ink 2.827 (lowest) -> "2.83:1 in Bright" holds
+- gate: ruff "All checks passed!", format "1814 files already formatted", mypy "Success: no issues found in 195 source files", bandit exit 0
+- scratch worktrees old + mut removed. DONE -> verdict PASS (RETURN written)

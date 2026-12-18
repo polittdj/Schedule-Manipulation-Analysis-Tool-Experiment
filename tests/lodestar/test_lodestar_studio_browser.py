@@ -37,10 +37,13 @@ disk) and asserts the SAME check goes red by name.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import socketserver
+import struct
 import threading
 import time
+import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -48,6 +51,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import test_lodestar_studio_schedule_controls as cc
 from lodestar_probe import ROWS, upload
 
 from schedule_forensics.lodestar import server as server_mod
@@ -248,7 +252,7 @@ def test_mutation_a_studio_that_lets_forms_post_navigates(browser: Any, tmp_path
     patch = {
         "lodestar_studio.js": (
             "var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, "
-            "example: 1, risks: 1 };",
+            "example: 1, risks: 1, mapping: 1, target: 1, slack: 1 };",
             "var API = {};",
         )
     }
@@ -735,16 +739,341 @@ def _pdf_pages(page: Any, fmt: str) -> int:
     return len(re.findall(rb"/Type\s*/Page[^s]", pdf))
 
 
+#: The WCAG contrast of an element's TEXT AS IT REACHES A WHITE SHEET (a script fragment the
+#: print readers share, here and in ``test_lodestar_progress_page.py``): the colour the text is
+#: FILLED with (``-webkit-text-fill-color`` wins over ``color``), its alpha times every
+#: ``opacity`` from the element up to the root, laid over white — and only then the ratio. A
+#: transparent ink, or a line faded to nothing, reads 1 : 1 here; read from the first three
+#: numbers of ``color`` alone (as these readers did at first) it read 21 : 1.
+_INK_JS = r"""const ink = (n) => {
+  const cs = getComputedStyle(n);
+  const c = (cs.webkitTextFillColor || cs.color).match(/[\d.]+/g).map(Number);
+  let a = c.length > 3 ? c[3] : 1;
+  for (let e = n; e; e = e.parentElement) a *= parseFloat(getComputedStyle(e).opacity);
+  const lin = (v) => { v = (a * v + (1 - a) * 255) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 1.05 / (0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]) + 0.05);
+};
+// a line is PLACED when its box lies inside its sheet (all four sides), under the slide and over
+// the second strip
+const placed = (n, sheet) => {
+  const slide = sheet.querySelector('#lsSlide') || sheet.querySelector('.ls-print-host');
+  const strips = sheet.querySelectorAll('.ls-print-mark');
+  if (!slide || strips.length !== 2) return false;
+  const r = n.getBoundingClientRect(), s = sheet.getBoundingClientRect();
+  return r.left >= s.left - 1 && r.right <= s.right + 1 && r.width > 0
+    && r.top >= s.top - 1 && r.bottom <= s.bottom + 1
+    && r.top >= slide.getBoundingClientRect().bottom - 1
+    && r.bottom <= strips[1].getBoundingClientRect().top + 1;
+};
+"""
+
+#: The print's SOURCE LINES as laid out UNDER PRINT MEDIA (stage D2e, LEAD-RULINGS-A178 R-43), per
+#: printed sheet — a deck's ``.ls-print-page`` sheets, else the one slide's print zone: where the
+#: line sits among the sheet's laid-out children, its text, whether it is SEEN (a box of some
+#: height, displayed, visible), whether that box is PLACED inside its sheet between the slide and
+#: the second strip, how many elements it holds (a line is text) and its ink against the white
+#: sheet (the WCAG contrast ratio of :data:`_INK_JS`).
+_PRINT_SOURCE = (
+    r"""() => {
+"""
+    + _INK_JS
+    + r"""
+  const deck = [...document.querySelectorAll('#lsPrintPages .ls-print-page')];
+  const sheets = deck.length ? deck : [...document.querySelectorAll('.ls-print-zone')];
+  return sheets.map(p => ({
+    kids: [...p.children].filter(c => getComputedStyle(c).display !== 'none')
+      .map(c => c.id === 'lsSlide' || c.classList.contains('ls-print-host') ? 'slide'
+        : c.classList.contains('ls-print-source') ? 'source'
+        : c.classList.contains('ls-print-mark') ? 'mark' : c.className),
+    lines: [...p.querySelectorAll('.ls-print-source')].map(n => ({text: n.textContent,
+      seen: getComputedStyle(n).visibility === 'visible' && getComputedStyle(n).display !== 'none'
+        && n.getBoundingClientRect().height > 0,
+      placed: placed(n, p), elements: n.childElementCount, contrast: ink(n)}))}));
+}"""
+)
+
+
+def _png_rows(png: bytes) -> tuple[int, int, list[bytearray]]:
+    """A screenshot's pixel rows, std-lib only (Chromium writes 8-bit RGB or RGBA, not
+    interlaced): ``(width, bytes a pixel, the rows top to bottom)``, the five PNG filters undone."""
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    pos, width, height, colour, idat = 8, 0, 0, 6, b""
+    while pos < len(png):
+        (size,) = struct.unpack(">I", png[pos : pos + 4])
+        kind, body = png[pos + 4 : pos + 8], png[pos + 8 : pos + 8 + size]
+        if kind == b"IHDR":
+            width, height, depth, colour = struct.unpack(">IIBB", body[:10])
+            assert depth == 8 and colour in (2, 6) and body[12] == 0, (depth, colour, body[12])
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + size
+    step = 4 if colour == 6 else 3
+    raw, stride = zlib.decompress(idat), width * step
+    before, at, rows = bytearray(stride), 0, []
+    for _ in range(height):
+        kind_of, row = raw[at], bytearray(raw[at + 1 : at + 1 + stride])
+        at += 1 + stride
+        for i in range(stride):
+            left = row[i - step] if i >= step else 0
+            up = before[i]
+            corner = before[i - step] if i >= step else 0
+            if kind_of == 1:
+                row[i] = (row[i] + left) & 255
+            elif kind_of == 2:
+                row[i] = (row[i] + up) & 255
+            elif kind_of == 3:
+                row[i] = (row[i] + ((left + up) >> 1)) & 255
+            elif kind_of == 4:
+                p = left + up - corner
+                pl, pu, pc = abs(p - left), abs(p - up), abs(p - corner)
+                near = left if pl <= pu and pl <= pc else up if pu <= pc else corner
+                row[i] = (row[i] + near) & 255
+        before = row
+        rows.append(row)
+    return width, step, rows
+
+
+def _png_ink(png: bytes, ring: int = 0) -> tuple[int, int, int]:
+    """``(dark, white, all)`` pixels of a screenshot, its outermost ``ring`` pixels left out: a
+    pixel is DARK under half luminance (Rec. 601) and WHITE when every channel is at least 250.
+    What a box really shows — no computed style is trusted."""
+    width, step, rows = _png_rows(png)
+    dark = white = 0
+    for row in rows[ring : len(rows) - ring]:
+        for i in range(ring * step, (width - ring) * step, step):
+            r, g, b = row[i], row[i + 1], row[i + 2]
+            dark += 299 * r + 587 * g + 114 * b < 128_000
+            white += min(r, g, b) >= 250
+    return dark, white, max(0, width - 2 * ring) * max(0, len(rows) - 2 * ring)
+
+
+def _blank_cells(png: bytes, cells: list[list[Any]], ring: int = 1) -> str:
+    """The characters of a line that show NO INK where they stand: ``cells`` are each
+    character's own box in the screenshot's pixels (``[left, top, right, bottom, character]``,
+    already rounded inward), and a character is blank when no pixel of its cell — the shot's
+    outermost ``ring`` left out, as in :func:`_png_ink` — is anything but white (a channel under
+    250). A character clipped away, pushed out of the box or painted over in white is blank."""
+    width, step, rows = _png_rows(png)
+    blank = []
+    for left, top, right, bottom, character in cells:
+        inked = any(
+            min(rows[y][x * step : x * step + 3]) < 250
+            for y in range(max(ring, top), min(len(rows) - ring, bottom))
+            for x in range(max(ring, left), min(width - ring, right))
+        )
+        if not inked:
+            blank.append(character)
+    return "".join(blank)
+
+
+#: ONE source line as it is laid out under the media the caller has set (print), sheet and line
+#: counted from 0 — what tells a line that is WHOLE on its sheet from one that is CUT: the fonts
+#: loaded first; its ``scroll`` sizes beside its client sizes (text wider or taller than the box
+#: that shows it is clipped, or spills out of it); the ``rows`` of type it is set in (the distinct
+#: tops of its characters' own boxes), one line of ``type`` (a character box's height) and its
+#: box's ``height`` and vertical ``pad``; the width the text ``natural``ly takes on ONE line in
+#: the line's own font, beside the box's ``inner`` width; and each character's own cell in the
+#: pixels of the line's screenshot (rounded INWARD — a cell rounded outward takes in the
+#: neighbouring row's ink; the shot starts at the floor of the box's place in the document).
+_LINE_CELLS = r"""async ([sheet, line]) => {
+  const deck = [...document.querySelectorAll('#lsPrintPages .ls-print-page')];
+  const p = (deck.length ? deck : [...document.querySelectorAll('.ls-print-zone')])[sheet];
+  const n = p.querySelectorAll('.ls-print-source')[line];
+  n.getBoundingClientRect();
+  await document.fonts.ready;
+  const cs = getComputedStyle(n), r = n.getBoundingClientRect();
+  const fx = (r.left + scrollX) - Math.floor(r.left + scrollX);
+  const fy = (r.top + scrollY) - Math.floor(r.top + scrollY);
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.font = cs.font;
+  const cells = [], tops = new Set();
+  let type = 0;
+  const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const t = walk.currentNode;
+    for (let i = 0; i < t.data.length; i++) {
+      if (!t.data[i].trim()) continue;
+      const g = document.createRange();
+      g.setStart(t, i);
+      g.setEnd(t, i + 1);
+      const c = g.getBoundingClientRect();
+      type = Math.max(type, c.height);
+      tops.add(Math.round(c.top - r.top));
+      cells.push([Math.ceil(c.left - r.left + fx), Math.ceil(c.top - r.top + fy),
+                  Math.floor(c.right - r.left + fx), Math.floor(c.bottom - r.top + fy), t.data[i]]);
+    }
+  }
+  return {cells, rows: tops.size, type, height: r.height,
+    pad: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom),
+    scroll: [n.scrollWidth, n.clientWidth, n.scrollHeight, n.clientHeight],
+    natural: pen.measureText(n.textContent).width,
+    inner: n.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)};
+}"""
+
+
+def _line_whole(page: Any, sheet: int, line: int = 0) -> dict[str, Any]:
+    """ONE source line's own box as the browser lays it out AND paints it under the media the
+    caller has set (print): sheet ``sheet`` (from 0) of the deck's sheets, else the print zone.
+    :data:`_LINE_CELLS`' facts, plus ``ink`` — the ``(dark, white, all)`` pixels of the box — and
+    ``blank`` — the characters that show no ink where they stand (:func:`_blank_cells`), both read
+    from ONE screenshot of the box. The shot's outermost pixel ring is left out of both: a box at a
+    fractional position is shot rounded OUTWARD, so that ring is its neighbours' as much as its
+    own (measured: the last sheet of a three-sheet deck shows a full row of the marking strip
+    under the line, 1440 dark pixels)."""
+    facts = dict(page.evaluate(_LINE_CELLS, [sheet, line]))
+    deck = page.locator("#lsPrintPages .ls-print-page")
+    scope = (deck if deck.count() else page.locator(".ls-print-zone")).nth(sheet)
+    shot = scope.locator(".ls-print-source").nth(line).screenshot(timeout=10_000)
+    facts["ink"] = _png_ink(shot, ring=1)
+    facts["blank"] = _blank_cells(shot, facts.pop("cells"))
+    return facts
+
+
+def _ink_problem(text: str, ink: tuple[int, int, int]) -> str | None:
+    """What is wrong with a line's painted box: its text must put INK on the sheet — at least
+    one dark pixel for every character that is not a space — on a ground that is mostly white."""
+    dark, white, every = ink
+    letters = len("".join(text.split()))
+    if dark >= letters > 0 and 2 * white > every:
+        return None
+    return f"{dark} dark and {white} white of {every} pixels for {letters} characters"
+
+
+def _whole_problem(whole: dict[str, Any]) -> str | None:
+    """What is wrong with a line that must be WHOLE on its sheet (:func:`_line_whole`'s facts):
+    its text may not be wider or taller than the box that shows it (a line kept on one line of
+    type and clipped, a box held one line high), and every character must show ink where it
+    stands (a box painted in part). That the box itself lies on its sheet is ``placed``'s."""
+    wide, width, tall, height = whole["scroll"]
+    if wide > width or tall > height:
+        return f"the line is cut: {wide} x {tall} of text in a box of {width} x {height}"
+    if whole["blank"]:
+        lost = whole["blank"]
+        return f"{len(lost)} of its characters show no ink where they stand: {lost[:16]!r}"
+    return None
+
+
+#: Where a printed line belongs (``placed`` in :data:`_INK_JS`), as both readers say it.
+_PLACED = "inside its sheet between the slide and the strip"
+
+
+def _source_problems(page: Any, line: str, sheets: int) -> list[str]:
+    """What is wrong with the SOURCE LINE of the print the page has built — read under print
+    media, which the caller has set: ``sheets`` sheets, each laid out strip / slide / line /
+    strip with exactly ONE line, seen, placed inside its sheet between the slide and the second
+    strip, its text ``line`` and nothing but text, in an ink that reads on the white sheet (WCAG
+    AA, 4.5 : 1, the ink's alpha and every opacity counted) — that ink really PAINTED in the
+    line's box, and the line WHOLE there: nothing of it clipped, every character showing ink
+    where it stands."""
+    got = page.evaluate(_PRINT_SOURCE)
+    problems = [] if len(got) == sheets else [f"{len(got)} sheet(s), not {sheets}"]
+    for n, sheet in enumerate(got, start=1):
+        if sheet["kids"] != ["mark", "slide", "source", "mark"]:
+            problems.append(f"sheet {n}: laid out as {sheet['kids']}")
+        for j, found in enumerate(sheet["lines"]):
+            if found["text"] != line:
+                problems.append(f"sheet {n}: the line reads {found['text']!r}")
+            if not found["seen"] or found["elements"] or found["contrast"] < 4.5:
+                problems.append(f"sheet {n}: the line is not text seen in a dark ink: {found}")
+            elif not found["placed"]:
+                problems.append(f"sheet {n}: the line is not {_PLACED}")
+            else:
+                whole = _line_whole(page, n - 1, j)
+                if painted := _ink_problem(found["text"], whole["ink"]):
+                    problems.append(f"sheet {n}: the line's box shows {painted}")
+                elif cut := _whole_problem(whole):
+                    problems.append(f"sheet {n}: {cut}")
+        if len(sheet["lines"]) != 1:
+            problems.append(f"sheet {n}: {len(sheet['lines'])} source line(s)")
+    return problems
+
+
+#: PRINT-ONLY (R-32): what the page shows ON SCREEN of the print it has built — between
+#: ``beforeprint`` and ``afterprint`` the page stays on screen behind the print dialog. Every
+#: source line's computed ``display`` and how many boxes it has, and whether the print medium is
+#: (still) matched: a read under an emulation left on would prove nothing of the screen.
+_ON_SCREEN = """() => ({print: matchMedia('print').matches,
+  lines: [...document.querySelectorAll('.ls-print-source')]
+    .map(n => [getComputedStyle(n).display, n.getClientRects().length])})"""
+
+
+def _screen_problems(page: Any, lines: int | None = None) -> list[str]:
+    """What is wrong ON SCREEN with the source lines a fired print has built: under SCREEN media
+    every one computes ``display: none`` and has no box (``lines`` of them, when given)."""
+    got = page.evaluate(_ON_SCREEN)
+    problems = ["read under print media, not the screen's"] if got["print"] else []
+    if lines is not None and len(got["lines"]) != lines:
+        problems.append(f"{len(got['lines'])} source line(s) built, not {lines}")
+    for n, (display, boxes) in enumerate(got["lines"], start=1):
+        if display != "none" or boxes:
+            problems.append(f"line {n}: on screen as display {display} with {boxes} box(es)")
+    return problems
+
+
+#: The example list's and the example pair's SOURCE LINE on this file's clock (30 September 2026)
+#: — six items; seven compared rows — and under the window 2027 (1 January to 31 December), BY
+#: HAND from the example's dates: the list keeps Boots 1 (6/27/27), the Uncrewed Lander Campaign
+#: (4/20 to 6/20/27), CDR (9/25/27) and MET Testing (12/1/26 to 4/30/27) and leaves off Boots 2
+#: (3/28/28) and MET On-Dock (10/15/26): 4 of 6. The pair keeps those four and Crew Readiness
+#: Review (removed; it was on 2/1/27) and leaves off the same two: 5 of 7.
+_EXAMPLE_SOURCE = {
+    "/onepager": (
+        "Source: example-list.xlsx · 6 items · generated 2026-09-30 by LODESTAR",
+        "Source: example-list.xlsx · 4 items · generated 2026-09-30 by LODESTAR",
+    ),
+    "/onepager-compare": (
+        "Prior: example-prior.xlsx · Current: example-current.xlsx · 7 rows · moves in calendar "
+        "days · generated 2026-09-30 by LODESTAR",
+        "Prior: example-prior.xlsx · Current: example-current.xlsx · 5 rows · moves in calendar "
+        "days · generated 2026-09-30 by LODESTAR",
+    ),
+}
+
+
+def _the_one_sheet_is_marked_and_says(page: Any, line: str) -> None:
+    """A print of ONE slide, fired the way ``page.pdf()`` and the browser's own print fire it
+    (``beforeprint`` — twice here: the line is written ONCE) and read under print media: the
+    slide alone, on white, between its two marking strips, with its ONE source line, ``line``;
+    and after the print the line is gone from the page. The line is for the PRINT alone: while
+    the print is built and the page is still on screen, it is not laid out there."""
+    page.evaluate(
+        "() => { dispatchEvent(new Event('beforeprint'));"
+        " dispatchEvent(new Event('beforeprint')); }"
+    )
+    assert _screen_problems(page, 1) == []
+    page.emulate_media(media="print")
+    got = page.evaluate(_PRINT_PROBE)
+    assert got["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], got
+    assert got["ground"] == "rgb(255, 255, 255)" and got["slide"], got
+    assert got["credit"] == 0 and got["stray"] == [], got
+    assert _source_problems(page, line, 1) == []
+    page.emulate_media(media="null")
+    page.evaluate("() => { dispatchEvent(new Event('afterprint')); }")
+    assert page.evaluate("() => document.querySelectorAll('.ls-print-source').length") == 0
+
+
 @pytest.mark.parametrize("path", ["/onepager", "/onepager-compare"])
 def test_print_is_the_slide_alone_marked_on_white_on_one_sheet(browser: Any, path: str) -> None:
+    """ONE slide prints alone, on white, on ONE sheet (Letter and A4), between its two marking
+    strips. EXTENDED by stage D2e (LAW 1; R-43, R-50): the sheet also says the exports' SOURCE
+    LINE — the state's ``source``, typed here — seen under print media, exactly once; the print
+    is FIRED (before D2e this test only emulated the print medium, which fires no ``beforeprint``
+    and builds nothing); and the page is entered three ways: by a studio call's answer, by the
+    page's own boot block (a page of one slide never asks ``/api/state``), and after a change
+    that moves the line (a window that leaves items off). Red on 7c0fed12: no source line."""
+    whole, windowed = _EXAMPLE_SOURCE[path]
     with _studio(browser) as s:
         page = s.page
-        _load_example(page, s.base, path)
-        page.emulate_media(media="print")
-        got = page.evaluate(_PRINT_PROBE)
-        assert got["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], got
-        assert got["ground"] == "rgb(255, 255, 255)" and got["slide"], got
-        assert got["credit"] == 0 and got["stray"] == [], got
+        _load_example(page, s.base, path)  # the state is a studio call's ANSWER
+        assert _state(page)["source"] == whole
+        _the_one_sheet_is_marked_and_says(page, whole)
+        page.goto(s.base + path)  # ... and now the page's own boot block
+        page.wait_for_function("() => window.LSStudio && document.querySelector('#lsSlide svg')")
+        _the_one_sheet_is_marked_and_says(page, whole)
+        _act(page, "window", {"start": "2027-01-01", "end": "2027-12-31"})  # the line moves
+        assert _state(page)["source"] == windowed != whole
+        _the_one_sheet_is_marked_and_says(page, windowed)
         assert {fmt: _pdf_pages(page, fmt) for fmt in ("Letter", "A4")} == {"Letter": 1, "A4": 1}
 
 
@@ -1021,7 +1350,48 @@ _TEXT_SWEEP = r"""() => {
 #: example pair's inside date, set in the dark ink its bar needs, read 1.08 / 1.05 / 1.01:1 to it
 #: in the Dark, High contrast and Console views (measured) — the old sweep passed only because no
 #: example slide set a text inside a bar before the dates did.
+#: MOVED BY NAME (LODESTAR 2.5, D2p — :data:`_SVG_SWEEP_BEFORE_2_5` is the sweep it replaces): every
+#: ``<tspan>`` is judged by ITS OWN fill as well (a Compare row's driving-slack run, a delta), on
+#: the ground its ``<text>`` stands on; and a text inside a bar is read against the BAR (named
+#: as the bar: never a finished-part copy) AND against each ``.lss-done-span`` of its item — the
+#: bar's FINISHED part, a tone of its own under the same text — the lower ratio counting. The old
+#: sweep read only ``<text>`` fills and only the item's FIRST shape, so a run in the ground's ink
+#: and a span in the inside ink both passed it (measured: ``[]`` on both plants,
+#: ``test_mutation_a_run_or_a_span_the_old_sweep_could_not_see_is_named``).
 _SVG_SWEEP = r"""() => {
+ const parse = c => { const m = (c||'').match(/[\d.]+/g); if (!m) return null;
+   return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]; };
+ const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v/12.92
+   : Math.pow((v+0.055)/1.055, 2.4); }; return .2126*f(c[0]) + .7152*f(c[1]) + .0722*f(c[2]); };
+ const over = (top, bot) => { const a = top[3];
+   return [top[0]*a + bot[0]*(1-a), top[1]*a + bot[1]*(1-a), top[2]*a + bot[2]*(1-a), 1]; };
+ const ratio = (fg0, g) => { const fg = over(fg0, g), L1 = lum(fg), L2 = lum(g);
+   return (Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05); };
+ const fill = e => parse(getComputedStyle(e).fill);
+ const svg = document.querySelector('#lsSlide svg'); if (!svg) return ['no slide'];
+ const bg = parse(getComputedStyle(svg.querySelector('rect')).fill), out = [];
+ let n = 0;
+ svg.querySelectorAll('text, tspan').forEach(t => {
+   if (!t.textContent.trim() || !t.getClientRects().length) return;
+   if (t.closest('.lss-rings,.lss-drag,[aria-hidden=true]')) return;
+   const cs = getComputedStyle(t), fg0 = parse(cs.fill); if (!fg0) return; n++;
+   const sw = parseFloat(cs.strokeWidth) || 0, text = t.closest('text');
+   const item = text.classList.contains('is-in') ? text.parentNode : null;
+   const bar = item && item.querySelector('.lss-glyph:not(.lss-done-span):not(.lss-done-mark)');
+   const grounds = bar ? [bar, ...item.querySelectorAll('.lss-done-span')].map(fill)
+     .filter(Boolean) : [];
+   const halo = sw > 0 && cs.stroke !== 'none' ? parse(cs.stroke) : null;
+   if (!grounds.length) grounds.push(halo || bg);
+   const r = Math.min(...grounds.map(g => ratio(fg0, g)));
+   if (r < 4.5) out.push((t.getAttribute('class') || t.tagName) + ' ' + r.toFixed(2)
+     + ' ' + JSON.stringify(t.textContent.trim().slice(0, 30)));
+ });
+ return n ? out : ['no slide text']; }"""
+
+#: The slide sweep as it stood before LODESTAR 2.5 (HEAD 52435142), kept VERBATIM only as the
+#: control of ``test_mutation_a_run_or_a_span_the_old_sweep_could_not_see_is_named``: it must
+#: pass the plants that :data:`_SVG_SWEEP` names.
+_SVG_SWEEP_BEFORE_2_5 = r"""() => {
  const parse = c => { const m = (c||'').match(/[\d.]+/g); if (!m) return null;
    return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]; };
  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v/12.92
@@ -1154,6 +1524,44 @@ def test_mutation_a_text_inside_a_bar_in_the_lower_ink_is_named(
         s.page.add_style_tag(content=f".lss-label.is-in,.lss-date.is-in{{fill:{ink}}}")
         failures = _sweep(s.page, view, slide=True)
     assert any("lss-finish-date is-in" in f and '"6/20/27"' in f for f in failures), failures
+
+
+#: P6's two plants on the example pair's slide: a driving-slack run in the slide GROUND's ink after
+#: an outside label (a ``<tspan>``: the old sweep read ``<text>`` fills only), and a finished-part
+#: copy of a bar right AFTER it, filled in the ink of the text set inside that bar (the old sweep
+#: read the item's FIRST shape only). Returns the two texts the plants sit under.
+_PLANTS = r"""() => {
+  const svg = document.querySelector('#lsSlide svg'), NS = 'http://www.w3.org/2000/svg';
+  const out = [...svg.querySelectorAll('text.lss-label')].find(e => !e.classList.contains('is-in'));
+  const run = document.createElementNS(NS, 'tspan');
+  run.textContent = ' DS 9.99 d'; run.setAttribute('class', 'lss-slack');
+  run.setAttribute('style', 'fill:' + getComputedStyle(svg.querySelector('rect')).fill);
+  out.appendChild(run);
+  const ins = svg.querySelector('text.is-in'), bar = ins.parentNode.querySelector('.lss-glyph');
+  const span = bar.cloneNode();
+  span.setAttribute('fill', getComputedStyle(ins).fill);
+  span.setAttribute('class', 'lss-glyph lss-done-span');
+  bar.after(span);
+  return [out.textContent, ins.textContent];
+}"""
+
+
+def test_mutation_a_run_or_a_span_the_old_sweep_could_not_see_is_named(browser: Any) -> None:
+    """MUTATION (LODESTAR 2.5, D2p): the two inks the 2.4 sweep could not see, planted on the
+    example pair's slide — a slack run in the ground's own ink, and a finished part in the ink of
+    the text inside its bar. :data:`_SVG_SWEEP` names BOTH by class and text; the sweep it
+    replaced (:data:`_SVG_SWEEP_BEFORE_2_5`) passes the very same slide."""
+    with _studio(browser, view="dark") as s:
+        _load_example(s.page, s.base, "/onepager-compare")
+        assert s.page.evaluate(_SVG_SWEEP) == [], "the example slide fails before any plant"
+        outside, inside = s.page.evaluate(_PLANTS)
+        found = s.page.evaluate(_SVG_SWEEP)
+        old = s.page.evaluate(_SVG_SWEEP_BEFORE_2_5)
+    assert outside.endswith(" DS 9.99 d") and inside
+    assert any(f.startswith("lss-slack 1.0") and '"DS 9.99 d"' in f for f in found), found
+    assert any("is-in 1.0" in f and json.dumps(inside.strip()[:30]) in f for f in found), found
+    assert len(found) == 2, found
+    assert old == [], old
 
 
 # ── the CHANGE SUMMARY strip, the tags and the deltas fit their boxes (ADR-0544) ──────────────
@@ -1491,3 +1899,554 @@ def test_the_tour_opens_on_the_six_columns_of_the_template(browser: Any) -> None
         body = page.inner_text(".ls-tour")
     assert "A swimlane · B Unique ID · C task · D start · E finish · F complete" in body
     assert "B item" not in body
+
+
+# ── a schedule's controls with scripting on (LODESTAR 2.5, stage C, sub-stage S) ─────────────
+#
+# The schedule's forms (its fields, the pair's target and switches) post as live calls; its
+# selects choose at once; a choice made while a call is in flight waits its turn (the latest of a
+# form's); a swap keeps a closed card, unsent text and the keyboard's place; a file dropped on a
+# card lands in its slot; the tour waits for a slide. A slow answer is a server HELD BY AN EVENT.
+
+#: The toast a queued choice dropped by an upload to its slot says (typed; LAW 1: the action and
+#: the slot, never a field or a task).
+DROPPED_BY_UPLOAD = "The choice waiting for PRIOR was not sent: a file was loaded into its slot."
+
+
+def _live(s: Studio) -> Any:
+    """The C-core file's no-script driver on this studio's server (its reader, its forms)."""
+    return cc.Live(s.server, s.state, threading.current_thread())
+
+
+def _posts(page: Any, base: str) -> list[tuple[str, str]]:
+    """Every POST the page sends from now on: ``(path, body)``."""
+    sent: list[tuple[str, str]] = []
+    page.on(
+        "request",
+        lambda r: (
+            sent.append((r.url[len(base) :], r.post_data or "")) if r.method == "POST" else None
+        ),
+    )
+    return sent
+
+
+def _until(page: Any, test: Any, what: str, timeout: float = 10.0) -> None:
+    """Wait until ``test()`` holds (the server's own state), or fail naming ``what``."""
+    end = time.monotonic() + timeout
+    while not test():
+        assert time.monotonic() < end, f"never: {what}"
+        page.wait_for_timeout(50)
+
+
+def _quiet(page: Any) -> None:
+    page.wait_for_function(
+        "() => !LSStudio.view.busy && (LSStudio.view.queue || []).length === 0"
+        " && LSStudio.view.pendingToday === null",
+        timeout=10_000,
+    )
+    page.wait_for_timeout(200)
+
+
+def _hold(monkeypatch: pytest.MonkeyPatch, path: str) -> tuple[threading.Event, threading.Event]:
+    """The server holds the FIRST studio call to ``path`` until the test lets it go — in its body
+    read, before the session lock, so the browser really has a call in flight. ``(arrived,
+    release)``."""
+    arrived, release = threading.Event(), threading.Event()
+    real = server_mod._Handler._json_body
+
+    def held(self: Any, **kw: Any) -> dict[str, Any]:
+        if self.path == path and not arrived.is_set():
+            arrived.set()
+            release.wait(timeout=20)
+        return real(self, **kw)  # type: ignore[no-any-return]
+
+    monkeypatch.setattr(server_mod._Handler, "_json_body", held)
+    return arrived, release
+
+
+def _schedule(s: Studio, *, mapped: bool = True, extras: tuple[str, ...] = ()) -> None:
+    """A schedule on the Timeline (posted as a no-script browser does), then the page."""
+    live = _live(s)
+    cc._drop(live, "March.xml", cc.PRIOR_XML)
+    if mapped:
+        cc._choose(live, "list")
+    for key in extras:
+        live.press("/onepager/mapping", {"slot": "list", "add": key})
+    s.page.goto(s.base + "/onepager")
+
+
+def _pair(s: Studio, *, target: str = "", show: bool = False) -> None:
+    """A mapped pair on Compare (a target, the slack switch on, as asked), then the page."""
+    live = _live(s)
+    cc._mapped_pair(live)
+    if target:
+        live.press("/onepager-compare/target", {"target": target})
+    if show:
+        live.press("/onepager-compare/slack", {"show": "on"})
+    s.page.goto(s.base + "/onepager-compare")
+
+
+def _lane(s: Studio) -> str:
+    doc = s.state.onepager
+    return "" if doc is None or doc.mapping is None else doc.mapping.lane
+
+
+def _slack_state(s: Studio) -> tuple[int | None, bool]:
+    doc = s.state.onepager_current
+    return (
+        (None, False)
+        if doc is None or doc.slack is None
+        else (doc.slack.target, doc.slack.show_slack)
+    )
+
+
+@pytest.mark.parametrize("verb", ["mapping", "target", "slack"])
+def test_a_schedule_form_is_a_live_call_with_scripting_on(browser: Any, verb: str) -> None:
+    """A schedule's form — its fields, the target, a switch — is a studio call: a ``POST
+    /api/<verb>``, the session changed, no new document. Red before S: each navigated."""
+    with _studio(browser) as s:
+        page = s.page
+        if verb == "mapping":
+            _schedule(s, mapped=False)
+        else:
+            _pair(s, target="4" if verb == "slack" else "")
+        loads, sent = _watch_loads(page), _posts(page, s.base)
+        if verb == "mapping":
+            page.evaluate(
+                """([lane, flag]) => { document.getElementById('lsLane').value = lane;
+                  document.getElementById('lsInclude').value = flag;
+                  document.getElementById('lsFieldsForm').requestSubmit(); }""",
+                [cc.LANE, cc.FLAG],
+            )
+            _until(page, lambda: _lane(s) == cc.LANE, "the fields chosen")
+        elif verb == "target":
+            page.fill("#lsTarget", "4")
+            page.click("#lsTargetSet")
+            _until(page, lambda: _slack_state(s)[0] == 4, "the target set")
+        else:
+            page.click("#lsShowSwitch")
+            _until(page, lambda: _slack_state(s)[1] is True, "the switch on")
+        page.wait_for_timeout(300)
+        assert _loads(page, loads) == 0
+        assert [p for p, _b in sent] == [f"/api/{verb}"]
+
+
+def test_a_one_button_form_with_a_hidden_field_posts_it_without_a_submitter(browser: Any) -> None:
+    """Stage C's one-button forms carry their meaning in a HIDDEN field, never on the button: a
+    browser that gives the submit no ``submitter`` still posts it whole."""
+    with _studio(browser) as s:
+        page = s.page
+        _pair(s, target="4")
+        page.evaluate(
+            "() => Object.defineProperty(SubmitEvent.prototype, 'submitter',"
+            " { get() { return undefined; }, configurable: true })"
+        )
+        loads, sent = _watch_loads(page), _posts(page, s.base)
+        page.click("#lsShowSwitch")
+        _until(page, lambda: _slack_state(s)[1] is True, "the switch on")
+        assert _loads(page, loads) == 0
+        assert [(p, json.loads(b).get("show")) for p, b in sent] == [("/api/slack", "on")]
+
+
+def test_a_pointer_choice_on_an_auto_select_is_one_call_at_once(browser: Any) -> None:
+    """A choice from the list (Playwright's ``select_option``: the value set and ``change`` fired,
+    no key pressed) commits at once: ONE call, ONE step, no button pressed."""
+    with _studio(browser) as s:
+        page = s.page
+        _schedule(s)
+        steps, sent = len(s.state.history.past), _posts(page, s.base)
+        page.select_option("#lsLane", cc.PHASE)
+        _until(page, lambda: _lane(s) == cc.PHASE, "the swimlane chosen")
+        _quiet(page)
+        assert [p for p, _b in sent] == ["/api/mapping"]
+        assert [x.label for x in s.state.history.past[steps:]] == ["Swimlane field chosen"]
+
+
+@pytest.mark.parametrize("then", ["blur", "enter"])
+def test_arrow_keys_on_an_auto_select_are_one_step_on_blur_or_enter(
+    browser: Any, then: str
+) -> None:
+    """Three ArrowDown on a closed select move its value three times and send NOTHING; leaving it
+    (Tab) or Enter sends ONE call — one step in the log, the value the keys reached. UNVERIFIED
+    beyond headless Chromium on Linux (a closed select on an arrow key in Chrome / Edge on
+    Windows and macOS)."""
+    with _studio(browser) as s:
+        page = s.page
+        _schedule(s, mapped=False)
+        steps, sent = len(s.state.history.past), _posts(page, s.base)
+        page.focus("#lsLane")
+        for _ in range(3):
+            page.keyboard.press("ArrowDown")
+        page.wait_for_timeout(400)
+        assert page.input_value("#lsLane") == cc.AREA and sent == []
+        page.keyboard.press("Tab" if then == "blur" else "Enter")
+        _until(page, lambda: _lane(s) == cc.AREA, "the swimlane chosen")
+        _quiet(page)
+        assert [p for p, _b in sent] == ["/api/mapping"]
+        assert [x.label for x in s.state.history.past[steps:]] == ["Swimlane field chosen"]
+
+
+def test_an_auto_selects_button_is_hidden_with_scripting_on_and_submits_with_it_off(
+    browser: Any,
+) -> None:
+    """ "Apply fields" and "Add field" stand for the selects' own commit: hidden with scripting
+    on, and with it off the very buttons that submit the forms."""
+    with _studio(browser) as s:
+        _schedule(s, mapped=False)
+        assert s.page.is_hidden("#lsApply") and s.page.is_hidden("#lsAddGo")
+        off = browser.new_context(java_script_enabled=False)
+        try:
+            tab = off.new_page()
+            tab.goto(s.base + "/onepager")
+            assert tab.is_visible("#lsApply") and tab.is_visible("#lsAddGo")
+            tab.select_option("#lsLane", cc.LANE)
+            tab.select_option("#lsInclude", cc.FLAG)
+            with tab.expect_navigation():
+                tab.click("#lsApply")
+            assert _lane(s) == cc.LANE
+            tab.select_option("#lsAdd", cc.PHASE)
+            with tab.expect_navigation():
+                tab.click("#lsAddGo")
+            doc = s.state.onepager
+            assert doc is not None and doc.mapping is not None
+            assert doc.mapping.extras == (cc.PHASE,)
+        finally:
+            off.close()
+
+
+def _while_a_title_is_held(
+    s: Studio, monkeypatch: pytest.MonkeyPatch
+) -> tuple[threading.Event, list[tuple[str, str]]]:
+    """A mapped schedule on the Timeline and a title call the server holds: in flight."""
+    arrived, release = _hold(monkeypatch, "/api/title")
+    _schedule(s)
+    sent = _posts(s.page, s.base)
+    s.page.fill("#lsTitle", "Held title")
+    s.page.press("#lsTitle", "Enter")
+    assert arrived.wait(timeout=10), "the title call never reached the server"
+    assert s.page.evaluate("() => LSStudio.view.busy") is True
+    return release, sent
+
+
+def test_a_choice_made_while_a_call_is_in_flight_is_not_lost(
+    browser: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A field added while a title call is in flight waits its turn and lands after it: both
+    changes, two steps, in that order. Red before S: the choice was dropped without a word."""
+    with _studio(browser) as s:
+        release, sent = _while_a_title_is_held(s, monkeypatch)
+        s.page.select_option("#lsAdd", cc.PHASE)
+        s.page.wait_for_timeout(200)
+        release.set()
+        _until(s.page, lambda: s.state.onepager_title == "Held title", "the title")
+        _quiet(s.page)
+        doc = s.state.onepager
+        assert doc is not None and doc.mapping is not None and doc.mapping.extras == (cc.PHASE,)
+        assert [x.label for x in s.state.history.past[-2:]] == [
+            "Slide title changed",
+            "A field added",
+        ]
+        assert [p for p, _b in sent] == ["/api/title", "/api/mapping"]
+
+
+def test_the_latest_of_two_submissions_of_one_form_wins_while_busy(
+    browser: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two choices on ONE form while a call is in flight: the LATEST is sent, once."""
+    with _studio(browser) as s:
+        release, sent = _while_a_title_is_held(s, monkeypatch)
+        s.page.select_option("#lsLane", cc.PHASE)
+        s.page.select_option("#lsLane", cc.AREA)
+        s.page.wait_for_timeout(200)
+        release.set()
+        _until(s.page, lambda: s.state.onepager_title == "Held title", "the title")
+        _quiet(s.page)
+        assert _lane(s) == cc.AREA
+        assert [p for p, _b in sent] == ["/api/title", "/api/mapping"]
+        assert s.state.history.past[-1].label == "Swimlane field chosen"
+
+
+def test_a_choice_queued_before_an_upload_to_its_slot_is_dropped_with_a_word(
+    browser: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A choice for PRIOR waits behind a call in flight; a file is then loaded into PRIOR: the
+    choice is NOT sent onto the file that replaced its schedule, and one toast says so — the
+    action and the slot, never a field. Red before S: nothing was queued, the choice was lost
+    without a word."""
+    arrived, release = _hold(monkeypatch, "/api/title")
+    with _studio(browser) as s:
+        page = s.page
+        _pair(s)
+        sent = _posts(page, s.base)
+        page.fill("#lsTitle", "Held title")
+        page.press("#lsTitle", "Enter")
+        assert arrived.wait(timeout=10)
+        page.select_option("#lsLanePrior", cc.PHASE)
+        page.wait_for_timeout(200)
+        nxt = tmp_path / "May.xml"
+        nxt.write_bytes(cc.PRIOR_XML)
+        page.set_input_files("#lsFilePrior", str(nxt))
+        _until(page, lambda: (s.state.onepager_prior or op_none).source == "May.xml", "the upload")
+        release.set()
+        _quiet(page)
+        toasts = page.eval_on_selector_all(".aismat-toast__msg", "ns => ns.map(n => n.textContent)")
+        assert DROPPED_BY_UPLOAD in toasts, toasts
+        assert "/api/mapping" not in [p for p, _b in sent]
+        prior = s.state.onepager_prior
+        assert prior is not None and prior.mapping is not None and prior.mapping.lane == cc.LANE
+
+
+#: What a choice made WHILE its slot's schedule is being replaced or moved is told (typed; LAW 1:
+#: the action and the slot, never a field or a task).
+DROPPED_IN_FLIGHT = {
+    "undo": "The choice waiting for the Timeline's schedule was not sent: Undo was sent first.",
+    "swap": "The choice waiting for PRIOR was not sent: the two slots were swapped first.",
+    "upload": (
+        "The choice waiting for the Timeline's schedule was not sent:"
+        " a file was loaded into its slot."
+    ),
+}
+
+
+def _hold_upload(
+    monkeypatch: pytest.MonkeyPatch, path: str
+) -> tuple[threading.Event, threading.Event]:
+    """As :func:`_hold`, for the FIRST upload to ``path`` (its multipart read)."""
+    arrived, release = threading.Event(), threading.Event()
+    real = server_mod._Handler._upload
+
+    def held(self: Any) -> tuple[dict[str, str], str | None, bytes]:
+        if self.path == path and not arrived.is_set():
+            arrived.set()
+            release.wait(timeout=20)
+        return real(self)
+
+    monkeypatch.setattr(server_mod._Handler, "_upload", held)
+    return arrived, release
+
+
+@pytest.mark.parametrize("move", ["undo", "swap", "upload"])
+def test_a_choice_made_while_its_slots_schedule_is_replaced_is_dropped_with_a_word(
+    browser: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, move: str
+) -> None:
+    """A choice made on a card WHILE an undo, a swap or an upload that replaces or moves that
+    card's schedule is in flight is NOT sent after it lands — it would change a schedule other
+    than the one it was made on — and one toast says so: the action and the slot. Red before the
+    fix: the choice waited, then landed on the schedule the undo restored / the swap moved in, with
+    no word; beside an upload it was sent at once and the server then refused the FILE ("the list
+    slot changed while it was read") — the analyst's upload lost (verifier S-verify, SV-1)."""
+    with _studio(browser) as s:
+        page = s.page
+        if move == "swap":
+            _pair(s)
+            moved_from = (s.state.onepager_prior or op_none).source
+        else:
+            live = _live(s)
+            cc._drop(live, "March.xml", cc.PRIOR_XML)
+            cc._choose(live, "list")
+            if move == "undo":
+                cc._drop(live, "May.xml", cc.CURRENT_XML)  # keeps March.xml's fields (A1)
+            page.goto(s.base + "/onepager")
+        if move == "upload":  # held only now: the set-up loads its schedule the same way
+            arrived, release = _hold_upload(monkeypatch, "/onepager/upload")
+        else:
+            arrived, release = _hold(monkeypatch, "/api/" + move)
+        sent = _posts(page, s.base)
+        if move == "undo":
+            page.evaluate("() => document.activeElement && document.activeElement.blur()")
+            page.keyboard.press("Control+z")
+        elif move == "swap":
+            page.click("form[action='/onepager-compare/swap'] button")
+        else:
+            nxt = tmp_path / "May.xml"
+            nxt.write_bytes(cc.CURRENT_XML)
+            page.set_input_files("#lsFile", str(nxt))
+        assert arrived.wait(timeout=10), f"the {move} never reached the server"
+        page.select_option("#lsLanePrior" if move == "swap" else "#lsLane", cc.PHASE)
+        page.wait_for_timeout(200)
+        release.set()
+        if move == "upload":
+            _until(page, lambda: (s.state.onepager or op_none).source == "May.xml", "the upload")
+        _quiet(page)
+        toasts = page.eval_on_selector_all(".aismat-toast__msg", "ns => ns.map(n => n.textContent)")
+        assert DROPPED_IN_FLIGHT[move] in toasts, toasts
+        assert "/api/mapping" not in [p for p, _b in sent]
+        if move == "swap":
+            prior, current = s.state.onepager_prior, s.state.onepager_current
+            assert prior is not None and current is not None
+            assert prior.source != moved_from, "the swap did not land"
+            assert [d.mapping.lane for d in (prior, current) if d.mapping] == [cc.LANE, cc.LANE]
+        else:
+            doc = s.state.onepager
+            assert doc is not None and doc.mapping is not None
+            assert (doc.source, doc.mapping.lane) == (
+                "March.xml" if move == "undo" else "May.xml",
+                cc.LANE,
+            )
+
+
+def test_queued_choices_on_two_forms_are_sent_in_the_order_they_were_first_made(
+    browser: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two DIFFERENT forms wait behind a call in flight: they are sent in the order the analyst
+    made them — the history log and Undo walk them in that order. (The mutant that puts the
+    newest form first survived every other test: verifier S-verify, SV-2.)"""
+    with _studio(browser) as s:
+        release, sent = _while_a_title_is_held(s, monkeypatch)
+        s.page.select_option("#lsLane", cc.PHASE)  # lsFieldsForm, first
+        s.page.select_option("#lsAdd", cc.AREA)  # lsAddForm, second
+        s.page.wait_for_timeout(200)
+        release.set()
+        _until(s.page, lambda: s.state.onepager_title == "Held title", "the title")
+        _quiet(s.page)
+        assert [x.label for x in s.state.history.past[-3:]] == [
+            "Slide title changed",
+            "Swimlane field chosen",
+            "A field added",
+        ]
+        assert [p for p, _b in sent] == ["/api/title", "/api/mapping", "/api/mapping"]
+
+
+class _NoDoc:
+    source = ""
+
+
+op_none = _NoDoc()
+
+
+def test_an_open_panel_a_closed_card_and_unsent_text_survive_a_swap(browser: Any) -> None:
+    """What the analyst left stands through a swap: a card they CLOSED stays closed (the server
+    renders it open), a panel they opened stays open, and text typed and not sent stays typed."""
+    with _studio(browser) as s:
+        page = s.page
+        _pair(s)
+        page.evaluate(
+            """() => { document.getElementById('lsFieldsPrior').open = false;
+              document.getElementById('lsLeftOutCurrent').open = false; }"""
+        )
+        page.fill("#lsTarget", "15")
+        _act(page, "title", {"title": "Swapped"})
+        assert _state(page)["title"] == "Swapped"  # the regions were swapped
+        got = page.evaluate(
+            """() => [document.getElementById('lsFieldsPrior').open,
+              document.getElementById('lsFieldsCurrent').open,
+              document.getElementById('lsLeftOutCurrent').open,
+              document.getElementById('lsTarget').value]"""
+        )
+        assert got == [False, True, False, "15"]
+
+
+@pytest.mark.parametrize("control", ["a-chip", "the-clear"])
+def test_focus_stays_in_the_card_after_a_control_that_is_gone(browser: Any, control: str) -> None:
+    """Keyboard only: Enter on a control the change makes vanish — a chip's Remove, "Clear the
+    target" — leaves the keyboard in the card or section (the next chip; the target's box), never
+    on the page's BODY."""
+    with _studio(browser) as s:
+        page = s.page
+        if control == "a-chip":
+            _schedule(s, extras=("std:Actual Start", cc.PHASE))
+            first, then = (f"lsRm-{k.encode().hex()}" for k in ("std:Actual Start", cc.PHASE))
+            page.focus(f"#{first}")
+            page.keyboard.press("Enter")
+            _until(page, lambda: len(s.state.onepager.mapping.extras) == 1, "the chip removed")  # type: ignore[union-attr]
+        else:
+            _pair(s, target="4")
+            then = "lsTarget"
+            page.focus("#lsTargetClear")
+            page.keyboard.press("Enter")
+            _until(page, lambda: _slack_state(s)[0] is None, "the target cleared")
+        _quiet(page)
+        assert page.evaluate("() => document.activeElement.id") == then
+
+
+def test_focus_stays_on_a_switch_after_it_flips(browser: Any) -> None:
+    """Keyboard only: Enter on "Show driving slack" turns it on, and the keyboard stays on the
+    switch — now "Hide driving slack"."""
+    with _studio(browser) as s:
+        page = s.page
+        _pair(s, target="4")
+        page.focus("#lsShowSwitch")
+        page.keyboard.press("Enter")
+        _until(page, lambda: _slack_state(s)[1] is True, "the switch on")
+        _quiet(page)
+        assert page.evaluate(
+            "() => [document.activeElement.id, document.activeElement.textContent.trim()]"
+        ) == [
+            "lsShowSwitch",
+            "Hide driving slack",
+        ]
+
+
+_DROP_BYTES = """async ([b64, name, selector]) => {
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const data = new DataTransfer();
+  data.items.add(new File([bytes], name, {type: 'text/xml'}));
+  document.querySelector(selector).dispatchEvent(new DragEvent('drop',
+    {dataTransfer: data, bubbles: true, cancelable: true}));
+}"""
+
+
+@pytest.mark.parametrize("slot", ["list", "prior", "current"])
+def test_a_file_dropped_on_a_slots_card_lands_in_that_slot(browser: Any, slot: str) -> None:
+    """A real ``drop`` with a File on a schedule's card (its counts line) uploads through ITS
+    slot's form. Red before S on Compare (a card was no drop zone); the Timeline took a drop
+    anywhere already."""
+    import base64
+
+    with _studio(browser) as s:
+        page = s.page
+        if slot == "list":
+            _schedule(s)
+        else:
+            _pair(s)
+        card = cc.CARD[slot]
+        data = base64.b64encode(cc.CURRENT_XML).decode("ascii")
+        page.evaluate(_DROP_BYTES, [data, "Dropped.xml", f"#{card} .ls-sched-counts"])
+        docs = {"list": lambda: s.state.onepager, "prior": lambda: s.state.onepager_prior}
+        docs["current"] = lambda: s.state.onepager_current
+        _until(page, lambda: (docs[slot]() or op_none).source == "Dropped.xml", "the drop landed")
+        others = [d() for k, d in docs.items() if k != slot and d() is not None]
+        assert all(d.source != "Dropped.xml" for d in others)
+
+
+def test_the_tour_opens_over_the_first_slide_and_never_over_a_schedule_with_no_fields_chosen(
+    browser: Any, tmp_path: Path
+) -> None:
+    """A schedule loaded with no fields chosen draws no slide: the tour does not start over it.
+    The fields chosen draw the session's first slide — and the tour starts there, at STEP 2.
+    Red before S: it opened over the unmapped schedule."""
+    with _studio(browser, tour_seen=False) as s:
+        page = s.page
+        page.goto(s.base + "/onepager")
+        path = tmp_path / "March.xml"
+        path.write_bytes(cc.PRIOR_XML)
+        page.set_input_files("#lsFile", str(path))
+        page.wait_for_function("() => (LSStudio.state().label || '').indexOf('March.xml') >= 0")
+        page.wait_for_timeout(1200)  # past the 650-ms start
+        assert page.is_hidden("#lsTour")
+        page.evaluate(
+            """([lane, flag]) => { document.getElementById('lsLane').value = lane;
+              document.getElementById('lsInclude').value = flag;
+              document.getElementById('lsFieldsForm').requestSubmit(); }""",
+            [cc.LANE, cc.FLAG],
+        )
+        page.wait_for_selector("#lsTour:not([hidden])", timeout=5000)
+        assert _tour(page)[:2] == ("STEP 2 OF 7", "Name the slide")
+
+
+def test_a_repeated_field_name_posts_its_first_value_as_the_form_does(browser: Any) -> None:
+    """A form that names a field twice means its FIRST value to the form door (``server._form``
+    keeps ``v[0]``): the script sends the same. Red before S: it sent the last."""
+    with _studio(browser) as s:
+        page = s.page
+        _load_example(page, s.base)
+        page.evaluate(
+            """() => { const f = document.createElement('form');
+              f.action = '/onepager/title'; f.method = 'post'; f.id = 'lsTwice';
+              f.innerHTML = '<input type=hidden name=title value=First>'
+                + '<input type=hidden name=title value=Second><button id=lsTwiceGo>Go</button>';
+              document.body.appendChild(f); }"""
+        )
+        page.click("#lsTwiceGo")
+        _until(page, lambda: s.state.onepager_title in ("First", "Second"), "the title")
+        assert s.state.onepager_title == "First"

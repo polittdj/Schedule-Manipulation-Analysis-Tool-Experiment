@@ -1,0 +1,21 @@
+D5 wip/notes/session14/S14-lead.md:5: Card: Opus until Fable's reset 2026-12-10 05:00Z; no NUMBERS / LAW 1 BUILD work; stage E (Fable) after.
+D5 wip/notes/session14/S14-lead.md:47: 3. Hand-off: session13 notes / NEXT-LEAD-PROMPT top block for the stage E lead (Fable from 05:00Z = 12:00 AM E
+D6 wip/notes/session10/S10-lead.md:16: L-7 … L-12 YES; L-3 / L-14 built at default, the operator asked; L-13 stage F; RA-01 / RA-04 as folded.
+D7 wip/notes/session8/plan8/REST-OF-C-PLAN.md:1: # THE REST OF STAGE C (LODESTAR 2.5.0) — re-planned against the tree C-core left (ruling 16 aside)
+D8 wip/notes/session7/plan/STAGE-C-PLAN.md:58: | C3 | ruling 16's NUMBER: working time between two instants on a task's calendar — exact or refused by row, S
+D8 wip/notes/session7/plan/STAGE-C-PLAN.md:59: | C4 | the BASIS in the documents: the mapping's fourth key, the item's figure, the document's basis, the acti
+D8 wip/notes/session7/plan/STAGE-C-PLAN.md:236: is already in the document — SKC3-06: without it ruling 16's figure stood nowhere on a no-script page); a cont
+D8 wip/notes/session7/plan/attack-law2.md:33: ### SKC2-01 — the oracle's unit: the stored `<FinishVariance>` is NOT "tenths of a minute"  ·  changes a sub-s
+RB wip/notes/session11/notes/D2p-v2-RETURN.md:16: - LAW 1: clean.
+RB wip/notes/session11/notes/D2p-v2-r1-RETURN.md:21: - LAW 1 clean.
+RE wip/notes/session12/notes/D2e-v1-r2-RETURN.md:6: ## LENS A — NUMBERS / LAW 1 (my own probes on the BUILD)
+RE wip/notes/session12/notes/D2e-v1-r2-RETURN.md:9: - LAW 1: the five-marks file name whole as text on K 1 and K 3 (innerHTML escaped, name whole in each PDF page
+RE wip/notes/session12/notes/D2e-v2-r2-RETURN.md:9: - LAW 1 bytes: no form of the sentinel in either export; "Z17" is found (the witness). The target's name appea
+RF wip/notes/session12/notes/Pj-v2-r2-RETURN.md:22: TM LAW 1: sentinel in no byte of the response, DOM, sheets, pdftext; marks whole as TEXT on the last slide and
+RF wip/notes/session12/notes/PjAB-RETURN.md:17: - LAW 1, my own list (file 'Lane & "Q" <b>'s v2.xlsx', marks task+lane, sentinel col G every row), timeline K3
+RH wip/notes/session13/notes/G6/Pe-v1-RETURN.md:39: D3 TEXT on a LAW 1 pin: C3's docstring says the no-slide sheet carries "no task, swimlane, file name or date o
+RH wip/notes/session13/notes/G6/Pe-v2-RETURN.md:21: JUDGING THE THREE MODULES against the oracle. One LAW 1 property survives in no module (D1). No claim of the m
+RH wip/notes/session13/notes/cui/CUI-v2b-RETURN.md:1: # CUI-v2b RETURN — second independent LAW 1 verifier, W @ 3d3536c7 (PR #756, ADR-0565) · FIX-NEEDED (1 TEETH, 
+RH wip/notes/session13/notes/cui/CUI-v2b-RETURN.md:6: ## LAW 1 — own oracle (expected = _cui_marking(st)[1] from the session; DOM bars asserted == it; per sheet the
+RH wip/notes/session13/notes/ff/FF-v1-RETURN.md:7: ## LAW 1 — my own oracle (poppler pdftotext/-bbox + pdftoppm raster; my session: TP4 v1-3 + TP5 fixtures)
+RH wip/notes/session13/notes/ff/FF-v2-RETURN.md:1: # FF-v2 RETURN — 2nd independent LAW 1 verify of R-69 / ADR-0566 (print guard), W = wt/ff from 59ca3053 — PASS

@@ -1,0 +1,315 @@
+{
+ "id": "LS-V2",
+ "lane": "LS",
+ "role": "verifier 2 of 2 (Fable 5.2), LAW 1 lane",
+ "lead": "A182",
+ "checkout": "/tmp/claude-0/s/194192913051/scratchpad/build/wt/LS @ 1bd831ae (lane staged in the index; no tracked file edited by me)",
+ "written": "2026-12-11T01:14Z",
+ "status": "FINDINGS",
+ "summary": "Items 1-7 of the lane brief and fixer 1's work (a present marking that is neither word = CUI; win32 os.startfile; T1-T4; X1) HOLD on an archive rebuilt in a copy, Python 3.10 (3.11 / 3.12 / 3.13 where said). 1 PRODUCT (LAW 1, R-103): a JSON record with NO marking key keeps an Unclassified session Unclassified, silently, through the PPTX record and the PDF. 42 mutants: 34 red by name, 8 survive (6 on a branch of a LAW 1 guard).",
+ "archive": {
+  "built_in": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/arch/c",
+  "line": "wrote lodestar/LODESTAR.pyz (1,854,825 bytes, 59 members)",
+  "sha256": "ef55feeeb8ade5a118298ca152e3b3e72c253e1c2cf81f861f98f7ae75eddadf",
+  "new": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/NEW.pyz",
+  "old_control": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/OLD.pyz (T's committed archive ae3c69fb…)"
+ },
+ "entries": [
+  {
+   "lens": "(a) fixer 1's marking rule through every door",
+   "verdict": "HOLDS for a PRESENT marking; FAILS for an ABSENT one on two doors (F1)",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/marking.py <310|311|312|313> <new|old>",
+   "printed": "TOTAL 312 cases; PRODUCT/5xx: 16 (new; all `ABSENT(key removed)` x pptx-record / pdf) ; old: 244 ; 3.10 == 3.11 == 3.12 == 3.13 byte-identical",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/marking-310-new.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/marking-313-new.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/marking-310-old.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/slots-310-new.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/flows-new.txt"
+   ]
+  },
+  {
+   "lens": "(b) R-103: can a real export without the key exist",
+   "verdict": "NO — premise stands",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/writers.py /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/rel   (48 archives: `git show <c>:lodestar/LODESTAR.pyz` for every commit of `git log --all -- lodestar/LODESTAR.pyz`)",
+   "printed": "1.0.0 x2, 1.0.1, 1.0.2, 2.0.0: NO record writer ; 2.1.0, 2.2.0, 2.2.1, 2.2.2, 2.4.0 and every #738 build (43): build_payload writes \"marking\": 'unclassified' if getattr(st, 'unclassified', False) else 'cui' unconditionally ; removals=[] ; no 2.3.x archive exists",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/writers.txt"
+   ]
+  },
+  {
+   "lens": "(c) the win32 opener",
+   "verdict": "simulation FAITHFUL at the Python level; UNVERIFIED on Windows",
+   "evidence": "CPython Lib/webbrowser.py 3.10.20 and 3.13.18 read (WindowsDefault.open: os.startfile, except OSError -> False; then bare-name browsers; BROWSER prepended); Modules/posixmodule.c os_startfile_impl, branches 3.10 and 3.13, read (ShellExecute rc <= 32 -> OSError; no ShellExecute -> NotImplementedError)",
+   "reproducer": "python3.10 -I /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/win_sim.py /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/NEW.pyz ; python3 -I … ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/winrule_sim.py <NEW.pyz|tree>",
+   "printed": "NEW: open_browser -> False ; os.startfile called with ['http://127.0.0.1:1/launch'] ; programs STARTED: [] | pre-lane call: webbrowser.open -> True ; programs STARTED: [['firefox', 'http://127.0.0.1:1/launch']]",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/win-sim.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/winrule-sim.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/cpython/"
+   ]
+  },
+  {
+   "lens": "(1) the original defects, items 1, 2, 4, 5, 7",
+   "verdict": "each red on OLD, gone on NEW",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/pathrule.py 310 <new|old> ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/doors.py old websocket ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/e14.py <310|311|312|313> <new|old>",
+   "printed": "OLD: PLANTED rel/gio RAN … / websocket sentence-waiting=False <<<<<< NOT OK / HTTP 500 … THE CUI LIST UNDER AN UNCLASSIFIED STRIP ; NEW: 0 planted runs / sentence-waiting=True / 'Nothing restored from typed.xlsx: the record's data date is not a date written yyyy-mm-dd.' (3.10 == 3.11 == 3.12 == 3.13)",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/pathrule-310-old.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/pathrule-310-new.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/doors-old-control.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/e14-310-old.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/e14-310-new.txt"
+   ]
+  },
+  {
+   "lens": "N3 — where the 500 of a 9999-12-31 window is raised",
+   "verdict": "a plain crash AFTER a correct restore (marking applied) — not E-14-F1's class",
+   "reproducer": "cd T && PYTHONPATH=T/src:T/tests python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/n3.py",
+   "printed": "restore_payload RETURNED … marking CUI applied … ; studio_state RAISED OverflowError … reports/onepager.py line 3465 in plot_window :: t0, t1 = window[0], window[1] + dt.timedelta(days=1)",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/n3.txt"
+   ]
+  },
+  {
+   "lens": "every other value that makes a door answer 500 (fuzz, 3.10 and 3.13)",
+   "verdict": "3,284 cases an interpreter over three doors: 0 refusals touch the session; 500s = the 9999 window (10) and deep nesting on the deck door (3.10: 40); hangs = a row number (3), a 100,000-character risk cell (6); 119 cases differ between 3.10 and 3.13, all deep nesting",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/fuzz.py <310|313> new pptx ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/fuzz2.py <310|313> new ; <python> -I /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/deep.py /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/NEW.pyz",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/fuzz-310-new-pptx.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/fuzz-313-new-pptx.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/fuzz2-310-new.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/fuzz2-313-new.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/fuzz2-diff.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/deep.txt"
+   ]
+  },
+  {
+   "lens": "the foreign-origin doors, real Chromium 158",
+   "verdict": "79 of 79 new vectors refused (41 x 2 hosts less the 4 named-limit rows); DNS-rebinding Host 400",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/doors.py new",
+   "printed": "TOTAL vectors not ok: 0 ; [Host rebind.test] page=400 body='{\"error\": \"invalid host header\"}' its-own-fetch=400 its-own-POST=400",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/doors-new.txt",
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/gate-open.txt"
+   ]
+  },
+  {
+   "lens": "the listening address under every start-up flag",
+   "verdict": "127.0.0.1 only, one socket, 13 of 13",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/listen.py 310 new",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/listen-310-new.txt"
+   ]
+  },
+  {
+   "lens": "the PATH rule: symlink, ./, trailing slash, empty, unset",
+   "verdict": "0 planted runs on 10 relative / dot / empty / unset shapes; a FULL path that is the working folder IS asked (3 of 3: ./gio and ./xdg-open ran) -> X1 + lead",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/pathrule.py 310 new",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/pathrule-310-new.txt"
+   ]
+  },
+  {
+   "lens": "the ordinary flows, Chromium scripted and JavaScript off",
+   "verdict": "load, mark, export x3, restore x3 work in both modes; bars repaint without a reload; 0 Upgrade, 0 answers >= 400, 0 page errors; hostile feed makes 0 elements; F1 seen on the page (4 of 4)",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/flows.py new",
+   "files": [
+    "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/flows-new.txt"
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "id": "LS-V2-F1",
+   "cls": "PRODUCT",
+   "law": "LAW 1",
+   "ruling": "R-103",
+   "pre_existing": "since 2.1.0",
+   "title": "A JSON record with NO marking key (the PowerPoint's record, the PDF's) restores a CUI export into an Unclassified session: the marking stays Unclassified and the sentence names none",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/marking.py 310 new   (rows `ABSENT(key removed) ; pptx-record|pdf`); in the browser: python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/flows.py new",
+   "printed": "ABSENT(key removed) ; pdf ; form ; onepager ; timeline ; 303 ; took ;  ; unclassified ; UNC-strip ; deckhas=True ; SILENT on marking ; PRODUCT: the CUI list is on an Unclassified session ; Restored the Timeline slide from cui list.xlsx: 6 item(s). The computer's date applied to both pages.   |   [NO-SCRIPT] pdf record marking key REMOVED: bars after ['Unclassified • no CUI controls asserted', ''] ; SECRETSHIP on the page: True",
+   "where": "reports/session_payload.py restore_payload: `if \"marking\" in rec:` — an absent key leaves the session's marking (fixer 1's own comment says so)",
+   "scope": "16 of 16 (2 carriers x 2 routes x 2 record pages x form / scripted), 3.10 = 3.11 = 3.12 = 3.13; the workbook door and the record-less deck default to CUI and say so (16 of 16 fine). No released or current writer omits the key (48 archives)."
+  },
+  {
+   "id": "LS-V2-T1",
+   "cls": "TEETH",
+   "law_guard": true,
+   "mutant": "M2-windows-branch-takes-a-relative-answer-for-non-java",
+   "title": "The PATH rule's WINDOWS branch may take an answer that is no full path for py / powershell / pwsh: every test passes",
+   "behaviour": "simulated win32, tools planted in the working folder: py -> ./py.EXE ; powershell -> ./powershell.EXE ; shortcut._interpreter() -> './py.EXE'",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/mut.py <out> M2- ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/show.py M2-windows-branch-takes-a-relative-answer-for-non-java winrule"
+  },
+  {
+   "id": "LS-V2-T2",
+   "cls": "TEETH",
+   "law_guard": true,
+   "mutant": "M3-trailing-space-unclassified-lowers",
+   "title": "A marking of `unclassified ` (padded) may lower the session: every test passes (the tests hold case, '', `cui `, a number, null, a list — never a padded `unclassified`)",
+   "behaviour": "unclassified=True ; … marking Unclassified applied to both pages.",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/mut.py <out> M3- ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/show.py M3-trailing-space-unclassified-lowers marking-space"
+  },
+  {
+   "id": "LS-V2-T3",
+   "cls": "TEETH",
+   "law_guard": true,
+   "mutant": "M5-xlsx-door-absent-marking-row-means-unclassified",
+   "title": "The workbook door's default for an ABSENT marking row may be `unclassified`: 7 test files pass (no test removes the row)",
+   "behaviour": "a CUI export workbook with its marking ROW REMOVED into an Unclassified session: unclassified=True ; … marking Unclassified applied",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/mut.py <out> M5- ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/show.py M5-xlsx-door-absent-marking-row-means-unclassified xlsx-default"
+  },
+  {
+   "id": "LS-V2-T4",
+   "cls": "TEETH",
+   "law_guard": true,
+   "mutant": "M6-deck-door-absent-marking-means-unclassified",
+   "title": "The record-less deck door's default for an absent marking may be `unclassified`: 6 test files pass",
+   "behaviour": "a record-less deck whose Title names NO marking into an Unclassified session: unclassified=True",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/mut.py <out> M6- ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/show.py M6-deck-door-absent-marking-means-unclassified deck-default"
+  },
+  {
+   "id": "LS-V2-T5",
+   "cls": "TEETH",
+   "law_guard": true,
+   "mutant": "M14-full-path-env-drops-only-dot-and-empty",
+   "title": "The opener's PATH may keep a relative folder not named `rel…`: the tools test passes (ONE relative name is sampled; nothing asserts every entry is a full path). The mutant is written against the fixture's own name — said plainly.",
+   "behaviour": "PATH='bin:tools/x:..:rel:/usr/bin:/bin' -> the opener's PATH 'bin:tools/x:..:/usr/bin:/bin'",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/mut.py <out> M14- ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/show.py M14-full-path-env-drops-only-dot-and-empty env"
+  },
+  {
+   "id": "LS-V2-T6",
+   "cls": "TEETH",
+   "law_guard": true,
+   "mutant": "M1-windows-branch-still-hardwired-to-java",
+   "title": "The rule's WINDOWS branch may still look up `java` whatever program is asked: every test passes (no test runs that branch for py / powershell)",
+   "behaviour": "simulated win32: py -> <T>/full/java.EXE ; powershell -> <T>/full/java.EXE ; shortcut._interpreter() -> '<T>/full/java.EXE'",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/mut.py <out> M1- ; python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/show.py M1-windows-branch-still-hardwired-to-java winrule"
+  },
+  {
+   "id": "LS-V2-T7",
+   "cls": "TEETH",
+   "law_guard": false,
+   "mutant": "M11-restore-banner-on-both-pages",
+   "title": "The restore's sentence written to BOTH pages' banners survives (the other page then shows a stale 'Restored the Timeline slide…')",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/show.py M11-restore-banner-on-both-pages banner-both"
+  },
+  {
+   "id": "LS-V2-T8",
+   "cls": "TEETH",
+   "law_guard": false,
+   "mutant": "M15-data-date-number-refusal-leaks-into-the-window",
+   "title": "A record window of THREE entries taken by its first two survives",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/show.py M15-data-date-number-refusal-leaks-into-the-window window3"
+  },
+  {
+   "id": "LS-V2-X1",
+   "cls": "TEXT",
+   "title": "\"never the working folder\" (shortcut.py's docstring — an archive member; test_lodestar_lane_s_tools.py's docstring; lanes/LS.md item 1) is false as written: a PATH entry that names the working folder by a FULL path is asked, and ./gio and ./xdg-open RAN (a full-path symlink, the folder's own path, /proc/self/cwd: 3 of 3). The rule built is \"never a relative or empty entry\".",
+   "reproducer": "python3 /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/pathrule.py 310 new",
+   "printed": "PLANTED ./gio RAN: <T>/work/gio set <T>/home/Desktop/LODESTAR.desktop metadata::trusted true | PATH=<T>/work:/usr/bin:/bin"
+  },
+  {
+   "id": "LS-V2-X2",
+   "cls": "TEXT",
+   "title": "mpp_bridge._program_on_path's docstring: \"one body for every program LODESTAR starts\" — macOS's osascript (3.10: a bare name through a shell, read) and Windows' URL handler are not found by it"
+  },
+  {
+   "id": "LS-V2-N3",
+   "cls": "NOTE",
+   "title": "ANSWER to the first verifier's N3: the 500 of a window ending 9999-12-31 is the page's render (reports/onepager.py plot_window, OverflowError) AFTER restore_payload returned with the marking applied; the page's own window control does the same. The user sees 500 'LODESTAR hit an unexpected error.' for that page, its state and its exports until the window is cleared (the other page answers). Pre-existing; not the lane's file."
+  },
+  {
+   "id": "LS-V2-H1",
+   "cls": "NOTE",
+   "title": "HANG: a record's list ROW NUMBER (any JSON integer) — the workbook export builds one row per number: 1,000,000 -> 12 s and +1 GB; 10**400 -> never, the one lock held (in process: out/n3.txt). Pre-existing."
+  },
+  {
+   "id": "LS-V2-H2",
+   "cls": "NOTE",
+   "title": "HANG: the page's render is quadratic in a risk-register cell's length: a swimlane of 16,000 characters 18 s, 32,767 (Excel's limit) 71 s, 100,000 no answer in 30 s. Pre-existing; a plain register upload reaches it too."
+  },
+  {
+   "id": "LS-V2-D1",
+   "cls": "NOTE",
+   "law": "R-94's rule (LAW 2)",
+   "title": "ONE record, TWO answers: a value nested 1,100 to 5,000 deep is refused on 3.10 (\"the record is not JSON\") and RESTORED on 3.13 (79 of 1,975 record cases; 40 of 1,309 deck cases, where 3.10 answers HTTP 500). LAW 1 holds on both. No writer nests past ~6.",
+   "reproducer": "<python> -I /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/probes/deep.py /tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/NEW.pyz"
+  },
+  {
+   "id": "LS-V2-D2",
+   "cls": "NOTE",
+   "title": "HTTP 500 with the session untouched: a deeply nested alt text on a record-less deck — pptx_read._record catches ValueError only (RecursionError escapes read_pptx, whose docstring says it never raises); 3.10 from ~1,000 levels, both interpreters from ~20,000. Pre-existing; not the lane's file."
+  },
+  {
+   "id": "LS-V2-P1",
+   "cls": "NOTE",
+   "law": "LAW 1 (a named limit not named)",
+   "title": "A form POST with NO fetch metadata and NO Origin is accepted: POST /marking marking=unclassified -> 303, the marking switched (raw request; what Internet Explorer 11 / Firefox before 70 send from another site). server.py names the GET limit, not this one. Pre-existing (SEC-2's rule).",
+   "printed": "[no fetch metadata, form POST /marking, NO Origin, foreign Referer  ] -> 303 ; marking now unclassified"
+  },
+  {
+   "id": "LS-V2-G1",
+   "cls": "NOTE",
+   "title": "The GET gate fails OPEN on a Sec-Fetch-Site value it does not know (`cross-origin`, `xyz`) even with a foreign Origin: 200, the sentence taken; the POST door answers 403. No browser sends another value today.",
+   "printed": "GET /api/state with Sec-Fetch-Site: xyz + foreign Origin: 200 ; the answer carried the one-shot sentence: True"
+  },
+  {
+   "id": "LS-V2-W1",
+   "cls": "NOTE",
+   "title": "What the fix changes for a user beyond the findings: `BROWSER` is no longer read on Windows (fixer 1's N1) nor on Linux (the first verifier's N2); a client that sends `Upgrade` (curl --http2) is answered 403."
+  },
+  {
+   "id": "LS-V2-E1",
+   "cls": "NOTE",
+   "title": "The format refusal echoes the record's value whole (100,000 characters reach the banner / toast); the lane's own refusals use fixed words. Pre-existing."
+  }
+ ],
+ "mutants": {
+  "runner": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/mut/mut.py (the copy mut/tree; `python3 mut.py <out> [name…]`; BASELINE first)",
+  "results": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/mutants.txt",
+  "behaviours": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/mutant-behaviour.txt",
+  "run": 42,
+  "red_by_name": 34,
+  "survived": [
+   "M1",
+   "M2 (LAW 1 guard)",
+   "M3 (LAW 1 guard)",
+   "M5 (LAW 1 guard)",
+   "M6 (LAW 1 guard)",
+   "M14 (LAW 1 guard; keyed to the fixture's name)",
+   "M11",
+   "M15"
+  ],
+  "builders_families": "gio / py / powershell bare which 4 each; browser through webbrowser 8; opener inherits PATH 2; rule = bare which 21; Origin check removed 3; Upgrade check removed 3; 0.0.0.0 2; date judged after the first write 20; banner dropped 2; card escape removed 1; data-date shape check removed 6; window shape check removed 7; old census pin 1",
+  "first_verifiers_survivors_now": "V11b 4, V19 1, V16 1, V9 1",
+  "fixer1_families": "F1a 14, F1b 2, F1c 18, N1a 2, N1b 1, N1c 1",
+  "mine_red": "M4 2, M7 5, M8 3, M9 1, M10 1, M12 18, M13 2, M16 2",
+  "how_to_recreate": "each mutant is one exact (old, new) text pair in mut.py's list M, applied to the copy and put back; show.py applies one to mut/tree2/src and prints its behaviour"
+ },
+ "gate": {
+  "lane_files": "card 1, dates 35, doors 18, marking 16, restore 11, tools 19, txlog 63, windowless 15 passed",
+  "other_files": "shortcut 8, launch 5, launch_browser 14, restore_api 15, server 197, mpp_bridge 263, review_findings 29, session_payload 18 / 94 / 41 / 62, record_2_2 22, deck_fallback 28, test_launcher 14 — all passed",
+  "pyz": "2 failed / 34 passed in T = the lockstep pair -> REBUILD NEEDED",
+  "py310": "six changed modules compile under 3.10; test_lodestar_py310.py 11 passed on the copy's rebuilt archive",
+  "statics": "ruff check . rc 0; ruff format --check . rc 0 (2276 files); mypy src/ rc 0 (195 files); bandit -q -r src rc 0",
+  "file": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2/out/gate.txt"
+ },
+ "pins_moved": [],
+ "files_changed": [],
+ "rebuild_needed": true,
+ "unverified": [
+  "Windows and macOS (read / simulated only)",
+  "a real xdg-open",
+  "Firefox / Safari / Edge",
+  "Excel itself",
+  "a machine with IPv6",
+  "H1 through a plain upload",
+  "the fuzzes on 3.11 / 3.12",
+  "whether CI runs the dates test's 3.10 half",
+  "the source of the proxy's www.google.com refusals during my runs"
+ ],
+ "lead_ruling_needed": "(1) X1: a FULL PATH entry that IS the working folder runs ./gio and ./xdg-open — pass such a folder over, or correct the words \"never the working folder\"? (2) D1 (R-94's rule broken by nesting depth) with D2 / H1 / H2 / P1: this fix round or the backlog?",
+ "notes_file": "/tmp/claude-0/s/194192913051/scratchpad/build/notes/LS-V2.md",
+ "scratch": "/tmp/claude-0/s/194192913051/scratchpad/build/scratch/LS-V2"
+}

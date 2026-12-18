@@ -108,6 +108,39 @@ def test_a_window_scopes_the_slide_and_names_every_item_it_leaves_off(
     assert drawer.count("<tr><td>") == 9 and "Boots 2" not in drawer
 
 
+def test_the_headline_counts_the_milestones_and_activities_the_window_keeps(
+    client: TestClient, state: SessionState
+) -> None:
+    """E-12-F1: the page's takeaway counts what the SLIDE draws — the window's items — never the
+    whole list's. Counted by hand from ``TWIN_ROWS`` (the module's own docstring and
+    ``OUTSIDE``), not from the code:
+
+    * the whole list is sixteen items (the row "Blue Origin On-Dock" carries a date no reader can
+      read and is skipped): milestones Boots 1, Boots 2, CDR, MET On-Dock, TRR and MET ATP for
+      Hot-Fire — 6, the other 10 activities — in 7 swimlanes (the "GRC- (MCaRR-2)" spacing variant
+      is one swimlane, and the blank-swimlane last row joins the one above it);
+    * on 2027-01-01 .. 2027-06-30 nine touch the window: milestones Boots 1 (6/27/27) and MET ATP
+      for Hot-Fire (1/25/27), and seven activities — Uncrewed Lander Campaign, MET Testing,
+      Overall GTA Window, Stack No. 2 Testing, Build up, test, tear down, Life Testing and
+      Prepare Test Rig — in 7 swimlanes: 2 milestones and 7 activities.
+
+    Red under the mutant that hands the takeaway the LIST instead of the window's items
+    (``slide_sentences(lay, doc, doc, ...)``): it says "6 milestones and 10 activities" over a
+    slide that draws 2 and 7 — and every test of the page, the export and the browser passed it
+    (the E-12 verifier's M13w)."""
+    page = _load(client)
+    assert "7 swimlanes, 6 milestones and 10 activities on one slide \u2014 2025 to 2028." in page
+    page = _window(client, "/onepager/window", **WINDOW)
+    assert state.onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
+    lay = _layout(page)
+    assert len(lay["items"]) == 9  # the slide draws the nine
+    assert (
+        "7 swimlanes, 2 milestones and 7 activities on one slide "
+        "\u2014 the date window 1/1/27 \u2013 6/30/27." in page
+    )
+    assert "6 milestones" not in page and "10 activities" not in page
+
+
 def test_the_exports_follow_the_window(client: TestClient) -> None:
     _load(client)
     _window(client, "/onepager/window", **WINDOW)

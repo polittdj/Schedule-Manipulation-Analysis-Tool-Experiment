@@ -1,0 +1,362 @@
+{
+ "area": "E-14",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "E-14-v1",
+ "entries": [
+  {
+   "id": "LAW1-105",
+   "verdict": "HOLDS",
+   "oracle": "hand table of the 12th cell from the instants I typed (UID 21: 249 h bar, 10 drawn days; CURRENT Stop 76 h -> k 3 -> 0.3; PRIOR Stop 52 h -> k 2 -> 0.2), read out of each export by my own zip / PDF-stream / xlsx readers",
+   "evidence": "cd $B/wt/E-14; PYTHONPATH=$PWD/src:$PWD/tests:$PWD/tests/lodestar python -u -B $B/scratch/E-14/p1.py p1out -> p1.txt: 512 OK, BAD 0. e.g. 'OK crowd120-win compare pdf PRIOR: percent / shape / Phase extra / 12th cell == the hand table :: wrong [] widths {11: 5, 12: 123}'. PRIOR's rows carry the done part (K=1 and K=3, window and none, pptx/pdf/xlsx; also with only PRIOR a schedule, p7.txt). What travels is the fraction only: no Stop instant, no unselected sentinel in any byte layer. Mutant M6 (PRIOR loses the cell) killed by name."
+  },
+  {
+   "id": "LAW1-135",
+   "verdict": "HOLDS",
+   "oracle": "the restore sentence read from the real restore route's answer; the surviving mark is the Title's settings key derived (mutant M12)",
+   "evidence": "p1.txt: stripped schedule decks (Timeline, pair; K=1 and 3; window and none) say 'tasks the slide left off (outside its window)' and never 'past what one slide holds'. p7.txt: stripped Excel decks x130, c130 (K=3), pair130 keep '…outside its window, or past what one slide holds'; record AND Title settings removed -> restored as an Excel list, clause kept. M7 / M8 killed by name. The pointer test_session_payload_uid.py :704/:846/:875 is not there by line; the behaviour is pinned in tests/reports/test_deck_fallback_schedule.py (SAID_*)."
+  },
+  {
+   "id": "LAW1-258",
+   "verdict": "FAILS",
+   "oracle": "the session after a restore through the real HTTP route vs the export that was dropped (its strips, its record marking), my readers",
+   "evidence": "HOLDS for every record an export writes: 24 schedule round trips (p1.txt: re-exported record == the first; restored done parts == live) and D2e's T9 (tests/reports/test_onepager_painters_render.py::test_the_restored_pair_draws_each_slide_as_it_was, green in base2.txt). FAILS on the marking the slide showed when the restore dies half way: finding E-14-F1 (p5.txt)."
+  },
+  {
+   "id": "NUM-236",
+   "verdict": "HOLDS",
+   "oracle": "records written by a git archive of cc165f5 (VALUES_WIDTH 11, the '2.4.0 writer'), restored by head through the real route",
+   "evidence": "p7b.txt + p7c.py: 12 pristine-written exports (Z1, Z2, Z3 and C1 with a complete task; pptx/pdf/xlsx) restore, every done part None, the re-export's record == the pristine record but 'program' (my server's name), widths {11}. p4.txt: an eleven-cell record made from a head export restores with no done part and no 'Shaded' legend. NOT reproduced: the count 31 and the odd percents (the original probes are gone)."
+  },
+  {
+   "id": "NUM-249",
+   "verdict": "HOLDS",
+   "oracle": "hand table + a pristine/head diff of the record text",
+   "evidence": "p1.txt: UID 23 (complete task) writes '1.0'; UID 27 (complete SUMMARY), milestone, 0 %, no-Stop rows are eleven cells. p6: the record of C1 on cc165f5 vs head differs only by row ['2','1','100','task',…] gaining '1.0'. p4.txt: 17 twelfth-cell cases at both doors refused by name (e.g. 0.5 on a 100 % row: 'carry a done part no export writes'); an eleven-cell record restores with no done part, its complete task draws nothing."
+  },
+  {
+   "id": "NUM-250",
+   "verdict": "HOLDS",
+   "oracle": "the pristine stage-C tree (git archive cc165f5) run on the same fixture; cmp of the files",
+   "evidence": "p6.py on scratch/E-14/pristine prints Z1 37b1018de4cc18e7 41922ce8f65c9633 816c7a264841f828, Z2 46e139dce66f7658 4c30593e0d8f56e8 dcb98e1ad6ead404, Z3 46e139dce66f7658 9f8edb0bfd8908e2 4c3bc68ce820be15 = the pins; head's pptx and pdf are byte-identical (cmp: SAME x6). In today's terms: the six Z export digests NEVER moved (the Z plan has no complete row; no 'L-1 (A176)' re-pin exists in the tree). The workbooks (not pinned) differ only by the header cell L1 'Done part'. SWITCH_OFF_POPULATION_SHA256 against a pristine 2.2.1 checkout: not re-run (see unverified)."
+  },
+  {
+   "id": "NUM-306",
+   "verdict": "HOLDS",
+   "oracle": "the RELEASED programs run as programs: python3.10 -I LODESTAR-2.4.0.pyz (bb33bd23, sha256 5dd622eb…) and 2.2.2 (92d64277, 3e0a0898…), HTTP restore, cells read from the released program's own xlsx export and compared with my typed table; LibreOffice + pdfinfo",
+   "evidence": "p2r-2.4.0.txt / p2r-2.2.2.txt: 20 OK, BAD 0 each — 130 items from pptx, pdf, xlsx and the noxml deck (K=1 and K=3 decks), a format-1 list, a pair of 260; six schedule exports: 'Nothing restored from …: the record is format 4; this program reads formats 1 and 2.' and nothing landed. LibreOffice (lo/): pages == K on four head decks (3, 3, 3, 1), two marking lines a page. The note's own '3/4/7' fixtures were not re-made."
+  },
+  {
+   "id": "NUM-322",
+   "verdict": "HOLDS",
+   "oracle": "record equality after a real-route restore; typed tables",
+   "evidence": "By record: 24 schedule restores (p1.txt) and 9 Excel-list restores at head (p7.txt) equal. From alt text: x130, c130 (K=3) and the pair come back as the typed rows (as sets: shape order). 's120 4->1, cmp300 7->3' NOT reproduced (their fixtures are gone): my 120-task stripped schedule decks go K 3 -> 3 (p11.txt)."
+  },
+  {
+   "id": "NUM-323",
+   "verdict": "HOLDS",
+   "oracle": "as LAW1-135",
+   "evidence": "p1.txt (schedule) and p7.txt (Excel) sentences quoted in the notes."
+  },
+  {
+   "id": "LAW1-035",
+   "verdict": "HOLDS",
+   "oracle": "a hostile schedule (five marks in a name and a swimlane; sentinel ZQXUNSELQZX S1<b>&\"' in unselected Text4; notes, an unflagged name, the Title, an unselected alias) through the real routes; every byte layer of every export searched, with a twin that finds a selected value",
+   "evidence": "p1.txt: no sentinel / notes / unflagged name / Title / alias in any layer of 24 exports; 'Phase 21' and the drawn name ARE found; format 4; never the key 'tasks'. p7b.txt: links == [] and no 'Predecessor' in the record of a file that has predecessor links. p4.txt: formats 3, 5, 0, -4, 4.9 refused by today's sentence; p7.txt: head restores formats 1 and 2."
+  },
+  {
+   "id": "LAW1-088",
+   "verdict": "HOLDS",
+   "oracle": "arithmetic on the record's own cells",
+   "evidence": "The statement is true of the head: UID 21's cell 0.3 with its row's dates 2026-04-06..2026-04-16 (10 drawn days) gives day 3 = 2026-04-09, the Stop date typed in the file (2026-04-09T12:00). The Stop INSTANT is in no export (p1.txt: '2026-04-09', 'T12:00' in no byte layer; the row dates are other days). Decided since by L-4 (A176:45): it travels for every drawn task of both documents; session_payload.py:98-101 says so."
+  },
+  {
+   "id": "LAW1-091",
+   "verdict": "HOLDS",
+   "oracle": "the sentence from the real route's answer",
+   "evidence": "p1.txt / p7.txt: Timeline and CURRENT-a-schedule decks say 'each task's finished part (where its shading ends)' — words, no date, no fraction; with only PRIOR a schedule the sentence names no finished part ('Any extra fields and the driving slack were in the record this deck has lost, with the PRIOR schedule's…'). SAID_MIXED_THE_OTHER_WAY moved once since, by R-21 (its 'held' clause)."
+  },
+  {
+   "id": "NUM-014",
+   "verdict": "UNVERIFIED",
+   "oracle": "the real export routes on a real record over 8 MB",
+   "evidence": "The function is right on a real session's real record: 5,300 tasks x six 250-character extras -> 'the record would be 8532064 bytes; refusal: the slide's record is 8,532,064 bytes, more than the 8 MB a record may carry' (p8b.txt); boundary: exactly 8 MiB passes, +1 byte refused (p7.txt); M9 killed by name. But GET /export/xlsx/onepager for that session did not answer in 110 s (the workbook and deck are built before the record is measured), so the refusal was never SEEN at the door. Settles it: the same request left to finish on an idle machine."
+  },
+  {
+   "id": "NUM-015",
+   "verdict": "HOLDS",
+   "oracle": "my xlsx reader on head's workbooks",
+   "evidence": "Restated (L-4): the values sheets are TWELVE columns (header ends 'Done part'), list sheets 6, links 13 — all <= RESTORE_COLUMNS 13 (p4.txt). Six extras + an 18-digit target + a task left out twice round-trip by all three doors with the same record again. M11 (RESTORE_COLUMNS 11) killed by name."
+  },
+  {
+   "id": "NUM-027",
+   "verdict": "HOLDS",
+   "oracle": "crafted records through the real restore route (pptx custom XML = the JSON door; xlsx cell edits = the sheet door)",
+   "evidence": "p4.txt: sheet door 4.9 / inf / 1e400 / -inf / nan / 3 / 5 / 0 / -4 and JSON door 4.9 / 1e400 / Infinity / -Infinity / NaN / 3 / true / \"4\" / [4] / null: each HTTP 200 'Nothing restored … this program reads formats 1, 2 and 4' (or 'names no record format'), session untouched, never a 500. Left out twice: UID 15 carries ['lane','inactive']; 9 entries, '8 flagged tasks left out' (8 distinct, counted by hand). The SAME class of defect remains for the data-date cell: E-14-F1."
+  },
+  {
+   "id": "NUM-030",
+   "verdict": "HOLDS",
+   "oracle": "the released 2.4.0 archive's own bytes under python3.10 -I",
+   "evidence": "p3.py: six exports (sha256 + length) and eight carriers made by LODESTAR-2.4.0.pyz: 14 EQ, NE 0 against the pins; head's archive under 3.10: 14 EQ. G29's population moved BY NAME since (G51, the operator's ruling 13): 29 files, 2,141 items — tests/lodestar/test_lodestar_schedule.py::test_every_fixture_derives_and_its_rows_are_exactly_the_tasks_select_keeps: 1 passed. '245 existing tests green' is history, not re-counted."
+  },
+  {
+   "id": "NUM-103",
+   "verdict": "HOLDS",
+   "oracle": "a typed 18-digit Unique ID through the real routes",
+   "evidence": "p4.txt: target 999999999999999999 taken exactly; restore by pptx, pdf and xlsx gives the same record and target. p7b.txt: a 19-digit target is refused ('The driving-slack target must be a task's Unique ID — a whole number such as 152. Nothing changed.'); a LEFT-OUT 18-digit UID survives the xlsx door. M10 (_INT ten digits) killed by test_an_eighteen_digit_target_survives_every_export_and_its_restore."
+  },
+  {
+   "id": "NUM-116",
+   "verdict": "MOOT",
+   "oracle": "my xlsx reader: the cell TYPE of every Unique ID cell",
+   "evidence": "The defect the line names is not in the head's workbooks: every Unique ID cell is an inline STRING — the items table, the compared-items table, the settings sheet, the restore sheets (p4.txt: {'Compared items — March.xml →': ['inlineStr'], 'LODESTAR': ['inlineStr'], …}; an Excel list's items table too: ('1000', 'inlineStr')); the left-out table is a sentence. What Excel does on re-save is UNVERIFIED (no Excel here)."
+  },
+  {
+   "id": "NUM-146",
+   "verdict": "HOLDS",
+   "oracle": "dataclass field lists printed by the RELEASED 2.4.0 archive and by head's archive (python3.10 -I)",
+   "evidence": "p10.py: OnePagerItem 8 -> 13, added LAST [percent, shape, extras, slack_days, done_part]; CompareRow 19 -> 26, last two current_percent, current_done_part; Placed 35 -> 39 and PlacedCompare 53 -> 57, added LAST [progress, progress_x, slack, done_part]; each head list starts with 2.4.0's fields in order: True."
+  },
+  {
+   "id": "NUM-147",
+   "verdict": "HOLDS",
+   "oracle": "hand table; crafted cells at both doors",
+   "evidence": "Restated (L-1): the percent rule is 0 < % <= 100 and a complete row's part is 1.0 or none. p1.txt widths {11: 5, 12: 3}; p4.txt refusals by name: not a number in (0, 1] (0, 1.5, abc, nan, -0.3, inf, 1_0), a form no export writes (0.30, ' 0.3', 3e-1, 0.3000001, Arabic-Indic digits, 1), a row at 0 %, a milestone, a complete row with 0.5, a thirteenth cell. M3, M4, M5, M13, M14 killed by name."
+  },
+  {
+   "id": "NUM-183",
+   "verdict": "HOLDS",
+   "oracle": "as NUM-030 (the released archive's bytes)",
+   "evidence": "p3.py 14 EQ; tests/reports/test_record_2_2.py green at head (base1.txt: 265 passed for the six record files)."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-14-F1",
+   "class": "PRODUCT",
+   "law": "LAW 1",
+   "title": "A record whose data date is not yyyy-mm-dd answers 500 AFTER its lists are on the session and BEFORE its marking is applied: a CUI export lands in an Unclassified session and is exported as Unclassified",
+   "repro": "cd $B/wt/E-14; PYTHONPATH=$PWD/src:$PWD/tests:$PWD/tests/lodestar python -u -B $B/scratch/E-14/p5.py  (and, the released program: p5rel.py rel/LODESTAR-2.4.0.pyz 39413; the head archive under 3.10: p5rel.py $B/wt/E-14/lodestar/LODESTAR.pyz 39415)",
+   "printed": "sheet door, today typed 3/2/2026 (text): restore answer: HTTP 500 :: b'LODESTAR hit an unexpected error.' | AFTER: list on the session = 'plan.xml' … derived='schedule'; unclassified=True; history ['List loaded: keep.xlsx', 'Marking switched to Unclassified'] | its PowerPoint export: strips ['Unclassified • no CUI controls asserted', …] names ['Long going (4/6/26 – 4/16/26) · Phase (Text2) Phase 21'] record marking unclassified. Same for an Excel date serial (46083) and for JSON \"today\":\"garbage\". CONTROL (the untouched export): 'marking CUI applied', strips 'Controlled Unclassified Information • CUI'. Released 2.4.0 and the head archive: 500, then the deck shows the restored list under the Unclassified strips.",
+   "files": [
+    "src/schedule_forensics/reports/session_payload.py:1197-1229 (st.onepager… assigned, then dt.date.fromisoformat(today) at :1225, the marking only at :1227)",
+    "src/schedule_forensics/web/onepager_actions.py:741 (only PayloadError is caught)",
+    "src/schedule_forensics/web/lodestar_actions.py:216-229 (history.record after)"
+   ],
+   "not_established": "That Excel really stores a re-typed date in that cell as a serial (no Excel here: I wrote the cell both ways by hand). Every other raise after the first assignment (the risks reader) was read, not run. Pre-existing: the released 2.4.0 does the same with an Excel list; 2.5 adds the schedule."
+  },
+  {
+   "id": "E-14-F2",
+   "class": "PRODUCT",
+   "law": "LAW 1",
+   "title": "With scripting off, a restore that LOWERS the session's marking says nothing: the other page's CUI schedule pair is then exported as Unclassified, and the code's 'said, never silent' is false on that route",
+   "repro": "cd $B/wt/E-14; PYTHONPATH=$PWD/src:$PWD/tests:$PWD/tests/lodestar python -u -B $B/scratch/E-14/p9.py  (released: p9rel.py rel/LODESTAR-2.4.0.pyz 39414)",
+   "printed": "--- no-script form route (303): before: unclassified=False; the pair's deck says ['Controlled Unclassified Information • CUI'] | after: unclassified=True; SAID: ''; … | the CUI-loaded PAIR's deck now says ['Unclassified • no CUI controls asserted'] record marking unclassified. The studio fetch route SAYS: '… The computer's date and marking Unclassified applied to both pages.' p7b.txt (j): a stripped deck restored on the form route shows banner '' and no 'Rebuilt from the deck' anywhere on the page. Released 2.4.0: the same silence.",
+   "files": [
+    "src/schedule_forensics/web/lodestar_actions.py:224-229 (a refusal is _tell()-ed; a success only returns Outcome.toast)",
+    "src/schedule_forensics/lodestar/server.py:765-769 (the form route redirects, the toast is dropped)",
+    "src/schedule_forensics/reports/session_payload.py:1251-1252 (the comment)"
+   ],
+   "not_established": "Whether lowering a marking from a file's content is itself wanted (ADR-0544's design, released): only that the one safeguard the code names, the sentence, is absent on the form route. The page's own marking strip does change; one undo puts the marking back."
+  },
+  {
+   "id": "E-14-F3",
+   "class": "NOTE",
+   "law": "LAW 2 (a bound)",
+   "title": "The 8 MB refusal is reached only after the workbook / deck is built: on a real 8.53 MB record the xlsx export did not answer in 110 s; one 50,000-character swimlane value keeps /export/pptx busy for more than 100 s",
+   "repro": "cd $B/wt/E-14; PYTHONPATH=$PWD/src:$PWD/tests:$PWD/tests/lodestar python -u -B $B/scratch/E-14/p8.py -> p8b.txt (and the first run, p8.txt)",
+   "printed": "the record would be 8532064 bytes; refusal: the slide's record is 8,532,064 bytes, more than the 8 MB a record may carry — draw fewer … | export xlsx: 110.1 s -> TimeoutError | n=50000 export pptx: 100.1 s -> TimeoutError",
+   "files": [
+    "src/schedule_forensics/web/onepager_actions.py:1099-1104, :1241-1256 (the deck first, _record / _with_record last)"
+   ],
+   "not_established": "Whether the request ends in the refusal, and when: I stopped my own probe. Four cores are shared with other verifiers."
+  },
+  {
+   "id": "E-14-F4",
+   "class": "NOTE",
+   "law": "LAW 2",
+   "title": "A stripped SCHEDULE deck restores in the released 2.2.2 / 2.4.0 as a plain list with the Excel-list sentence (8 / 128 items): one line for the README's 'what each released program does' (CONTRACT ruling 10)",
+   "repro": "cd $B/wt/E-14; PYTHONPATH=$PWD/tests:$PWD/tests/lodestar python -u -B $B/scratch/E-14/p2.py read $B/scratch/E-14/rel/LODESTAR-2.4.0.pyz 39412",
+   "printed": "INFO stripped schedule deck crowd120-timeline.pptx in the released program: 200 rows 128 :: Restored the Timeline slide from Area &: 128 item(s). … rows the slide left off (skipped, outside its window, or past what one slide holds) and the risk register.",
+   "files": [
+    "lodestar/README.md (says nothing of 2.5 exports yet; stage F)"
+   ],
+   "not_established": "What the released program then DRAWS from those rows (percent and shape are lost there); only the count and the sentence were read."
+  },
+  {
+   "id": "E-14-F5",
+   "class": "NOTE",
+   "law": "LAW 1 (an error message)",
+   "title": "check_format echoes the record's 'format' value whole: a 100,000-character string gives a 100,093-character refusal sentence",
+   "repro": "cd $B/wt/E-14; PYTHONPATH=$PWD/src:$PWD/tests:$PWD/tests/lodestar python -u -B $B/scratch/E-14/p11.py -> p11.txt (last INFO line)",
+   "printed": "INFO a record whose format is a 100,000-character string: the refusal sentence is 100093 characters long",
+   "files": [
+    "src/schedule_forensics/reports/session_payload.py:197-200, :217-221 ({got!r})"
+   ],
+   "not_established": "Reachable only with a record no export writes (JSON door; the cap is the record's 8 MB)."
+  },
+  {
+   "id": "E-14-F6",
+   "class": "TEXT",
+   "law": "-",
+   "title": "Two sentences that F1 makes false: restore_payload's 'Every list is read before the session is touched, so a refusal leaves it as it was' and restore_export's 'A record refused for what it holds leaves the session as it was'",
+   "repro": "read beside p5.txt",
+   "printed": "HTTP 500 … AFTER: list on the session = 'plan.xml'",
+   "files": [
+    "src/schedule_forensics/reports/session_payload.py:1175-1176",
+    "src/schedule_forensics/web/onepager_actions.py:689-690"
+   ],
+   "not_established": "-"
+  },
+  {
+   "id": "E-14-F7",
+   "class": "NOTE",
+   "law": "-",
+   "title": "Small edges read off the route: a 14th cell of a values row is never read on the sheet door (RESTORE_COLUMNS) and the record restores; JSON format 4.0 restores (a whole number); tests/lodestar/lodestar_probe.multipart does not escape a double quote in a file name; work-list line NUM-116 names a defect the head does not have",
+   "repro": "cd $B/wt/E-14; PYTHONPATH=$PWD/src:$PWD/tests:$PWD/tests/lodestar python -u -B $B/scratch/E-14/p4.py -> p4.txt (INFO lines)",
+   "printed": "INFO sheet door a 14th cell (beyond RESTORE_COLUMNS): 200 Restored the Timeline slide from plan.xml: 8 item(s). | INFO JSON door format 4.0 -> 200 Restored …",
+   "files": [
+    "src/schedule_forensics/web/onepager_actions.py:125",
+    "tests/lodestar/lodestar_probe.py:131"
+   ],
+   "not_established": "-"
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 LAW1 restore never applies the record's marking",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_record_2_2.py::test_the_session_2_2_2_restores_from_its_own_record_is_restored_here",
+    "tests/reports/test_session_payload.py::test_a_restored_timeline_is_equal_to_the_exported_one_links_and_risks_included"
+   ]
+  },
+  {
+   "what": "M2 LAW1 a restore LOWERS the marking: every record read as unclassified",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_record_2_2.py::test_the_session_2_2_2_restores_from_its_own_record_is_restored_here",
+    "tests/reports/test_session_payload_schedule.py::test_export_then_restore_gives_the_live_documents_and_the_same_record_again[pptx-timeline]"
+   ]
+  },
+  {
+   "what": "M3 NUM the 12th cell written to two places (0.428571 -> 0.43)",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_done_part.py::test_every_done_part_restores_exactly[1e-06-pptx]",
+    "tests/reports/test_session_payload_done_part.py::test_every_done_part_restores_exactly[1e-06-pdf]"
+   ]
+  },
+  {
+   "what": "M4 NUM a complete row takes any done part (the == 1.0 rule dropped)",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_done_part.py::test_a_cell_no_export_writes_is_refused_by_name[part"
+   ]
+  },
+  {
+   "what": "M5 NUM a milestone row takes a done part",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_done_part.py::test_a_cell_no_export_writes_is_refused_by_name[part"
+   ]
+  },
+  {
+   "what": "M6 LAW1/NUM PRIOR's rows lose the 12th cell at write",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_done_part.py::test_the_record_carries_the_done_part_and_the_restored_slide_is_the_live_one[pptx-compare]",
+    "tests/reports/test_session_payload_done_part.py::test_the_record_carries_the_done_part_and_the_restored_slide_is_the_live_one[pdf-compare]"
+   ]
+  },
+  {
+   "what": "M7 R-21 dropped: a schedule's stripped deck keeps 'past what one slide holds'",
+   "file": "src/schedule_forensics/web/onepager_actions.py",
+   "killed_by": [
+    "tests/reports/test_deck_fallback_schedule.py::test_a_deck_that_lost_its_record_keeps_shape_and_percent_and_says_what_it_lost[timeline]",
+    "tests/reports/test_deck_fallback_schedule.py::test_a_deck_that_lost_its_record_keeps_shape_and_percent_and_says_what_it_lost[compare]"
+   ]
+  },
+  {
+   "what": "M8 R-21 over-applied: an Excel stripped deck loses the clause",
+   "file": "src/schedule_forensics/web/onepager_actions.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_uid.py::test_a_stripped_deck_of_a_list_with_the_column_rebuilds_the_list_with_its_ids",
+    "tests/reports/test_session_payload_uid.py::test_a_stripped_compare_deck_says_the_prior_ids_were_rebuilt_from_the_current_ones"
+   ]
+  },
+  {
+   "what": "M9 NUM the 8 MB bound never refuses at export",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_schedule.py::test_a_record_over_the_cap_is_refused_at_export",
+    "tests/reports/test_session_payload_schedule.py::test_each_export_says_the_cap_sentence_and_an_excel_lists_never_does[timeline]"
+   ]
+  },
+  {
+   "what": "M10 NUM _INT takes ten digits, not eighteen",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/lodestar/test_lodestar_schedule_actions.py::test_an_eighteen_digit_target_survives_every_export_and_its_restore (re-run alone, m10b.txt: 1 failed, 67 passed; it survived the first 11-file set, which did not hold this file)"
+   ]
+  },
+  {
+   "what": "M11 NUM the sheet door reads eleven columns (the Done part column never read)",
+   "file": "src/schedule_forensics/web/onepager_actions.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_done_part.py::test_the_record_carries_the_done_part_and_the_restored_slide_is_the_live_one[xlsx-timeline]",
+    "tests/reports/test_session_payload_done_part.py::test_the_record_carries_the_done_part_and_the_restored_slide_is_the_live_one[xlsx-compare]"
+   ]
+  },
+  {
+   "what": "M12 LAW1 the Title no longer marks a schedule slot (a stripped schedule deck goes through the sheet parser)",
+   "file": "src/schedule_forensics/web/onepager_actions.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_schedule.py::test_the_record_settings_carry_the_marker_only_for_a_schedule_slot",
+    "tests/reports/test_deck_fallback_schedule.py::test_a_deck_that_lost_its_record_keeps_shape_and_percent_and_says_what_it_lost[timeline]"
+   ]
+  },
+  {
+   "what": "M13 NUM the done part restored on a row at 0 % (the percent rule dropped)",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_done_part.py::test_a_cell_no_export_writes_is_refused_by_name[part"
+   ]
+  },
+  {
+   "what": "M14 NUM 'no export writes' form check dropped (0.30, 3e-1 read as 0.3)",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": [
+    "tests/reports/test_session_payload_done_part.py::test_a_cell_no_export_writes_is_refused_by_name[part",
+    "tests/reports/test_session_payload_done_part.py::test_a_cell_no_export_writes_is_refused_by_name[part"
+   ]
+  }
+ ],
+ "unverified": [
+  "NUM-014 at the door: the over-8-MB refusal was not seen through /export/* (no answer in 110 s); the function, its boundary and its named test hold.",
+  "What Excel itself does to a re-typed data-date cell (F1's most likely real cause) and to a long number (NUM-116): no Excel on this machine.",
+  "NUM-236's count of 31 and its odd percents; NUM-306's LibreOffice '3/4/7'; NUM-322's 's120 4->1, cmp300 7->3': the notes' own fixtures and probes are gone — I measured my own (12 pristine-written exports; pages == K on four decks; K 3 -> 3).",
+  "SWITCH_OFF_POPULATION_SHA256 against a pristine 2.2.1 checkout (LODESTAR_PRISTINE_SRC) was not re-run; the Z digests were, on cc165f5.",
+  "F1: raises other than the data date after the first assignment of restore_payload were read, not provoked (the risk register's reader).",
+  "The marking strips on PRINTED sheets and in a real Firefox / Safari; MS Project's own reading of any number (R-76).",
+  "Disk and network during a restore or an export (nothing written, nothing sent) were not measured here: areas E-07 / E-08. The server's own output was read only for the released programs (four banner lines, no file name)."
+ ],
+ "probes": {
+  "dir": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-14",
+  "files": [
+   "p1.py p1.txt",
+   "p2.py p2w.txt p2r-2.4.0.txt p2r-2.2.2.txt",
+   "p3.py",
+   "p4.py p4.txt",
+   "p5.py p5.txt p5rel.py p5rel.txt p5head-archive.txt",
+   "p6.py p6-pristine/ p6-head/",
+   "p7.py p7.txt p7b.py p7b.txt p7c.py",
+   "p8.py p8.txt p8b.txt",
+   "p9.py p9.txt p9rel.py p9rel.txt",
+   "p10.py",
+   "p11.py p11.txt p11b.py p11b.txt",
+   "mut.py mut.txt mut-all.json m10b.txt",
+   "lo/"
+  ]
+ }
+}

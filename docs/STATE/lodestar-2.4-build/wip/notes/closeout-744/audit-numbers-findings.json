@@ -1,0 +1,168 @@
+{
+ "checked": 1227,
+ "ok": 1213,
+ "findings": [
+  {
+   "id": "N01",
+   "severity": "wrong",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 274,
+   "quote": "* **The two snapshots.** The close-out was committed twice before it was finished.",
+   "problem": "A third snapshot exists: 2067c991 (2026-12-04 02:13:54Z, seven documents, nothing else). 'two' and 'twice' are contradicted by git, and the paragraph does not name the commit that carries this very text.",
+   "evidence": "git log --format='%h %cI %s' 2fe49955..HEAD lists five commits: 5038c56d, a9ff8845, b09bcf17, 0e2dd346, 2067c991; git diff --name-only 0e2dd346 2067c991 = 7 documents.",
+   "fix": "* **The three snapshots.** The close-out was committed three times before it was finished. [and after \"4 passed with `0e2dd346`'s.\" add:] The third, `2067c991` (2026-12-04 02:13Z), changes seven documents and nothing else: the measured sections and the cross-version sentences as written, before their audits."
+  },
+  {
+   "id": "N02",
+   "severity": "wrong",
+   "file": "docs/STATE/SESSION-LOG.md",
+   "line": 20941,
+   "quote": "a second snapshot (`0e2dd346`, 2026-12-04 00:59Z —",
+   "problem": "The Commits list goes from the second snapshot straight to 'then the close-out'; git holds a third snapshot, 2067c991, between them. Line 20990 ('a second snapshot pushed') stops at the same point.",
+   "evidence": "git log --format='%h %cI %s' 2fe49955..HEAD (2067c991, 2026-12-04T02:13:54Z, is the fifth commit).",
+   "fix": "After 'the measured sections half-written),' insert: a third snapshot (`2067c991`, 2026-12-04 02:13Z — seven documents: the measured sections and the cross-version sentences as written, before their audits),"
+  },
+  {
+   "id": "N03",
+   "severity": "unsupported",
+   "file": "docs/STATE/HANDOFF.md",
+   "line": 35,
+   "quote": "The work was finished in the order the orchestration script holds: a compatibility probe",
+   "problem": "States as done what was not done when this text was committed and pushed (2067c991, 02:13Z): the two audits were running, the lead's review and the full gate had not begun. Line 7 ('closed the unit out') is the same claim; line 33 stops at the second snapshot.",
+   "evidence": "2067c991's subject ends 'as written, before their audits'; gh api commits/2067c991/check-runs at 02:24Z: floor, both test jobs and browser in progress; this audit returned at 02:28Z.",
+   "fix": "Keep the sentence only if every step named has ended at the final commit; otherwise write what happened. Before it insert: A third snapshot, `2067c991` (2026-12-04 02:13Z), carries these documents as written, before their audits."
+  },
+  {
+   "id": "N04",
+   "severity": "unsupported",
+   "file": "docs/STATE/SESSION-LOG.md",
+   "line": 20993,
+   "quote": "was finished, from 00:21Z, in this order: a compatibility probe beside a writer for the measured sections; a",
+   "problem": "Same statement of work done: 'two independent audits; the lead's review; ... the full gate' had not ended when it was pushed. Lines 20942-20943 also name a close-out commit ('the finished documents and ADR') that does not exist yet.",
+   "evidence": "git log 2fe49955..HEAD (no close-out commit after 2067c991); gh api commits/2067c991/check-runs at 02:24Z (four jobs in progress).",
+   "fix": "True only at the final commit: confirm it then. Until then the true words are 'The close-out was resumed, from 00:21Z, in this order:'. After 'a second writer for the cross-version sentences;' add: a third snapshot (`2067c991`, 02:13Z);"
+  },
+  {
+   "id": "N05",
+   "severity": "imprecise",
+   "file": "docs/STATE/HANDOFF.md",
+   "line": 23,
+   "quote": "read again 2026-12-04 00:34Z: head `4838ff34`",
+   "problem": "Stale against the lead's own later push: #738's head is `6b60a180` (2026-12-04 02:16:32Z; two hand-off files, one line each) and the branch is 42 commits ahead of main and 1 behind, not 41 (line 25).",
+   "evidence": "gh api repos/polittdj/Schedule-Manipulation-Analysis-Tool-Experiment/pulls/738: head 6b60a180, commits 42, updated 02:16:35Z; gh api compare/main...claude/nice-fermi-vwsjau: ahead_by 42, behind_by 1 (read 02:23Z).",
+   "fix": "read again 2026-12-04 02:23Z: head `6b60a180` of 02:16Z, documents only — its session-4 hand-off, corrected at 00:09Z (`4838ff34`) to say that this branch's third commit was an unfinished snapshot, and updated at 02:16Z; it has not merged `main` @ `2fe49955` (42 commits ahead, 1 behind) [read it again at the final commit]"
+  },
+  {
+   "id": "N06",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 242,
+   "quote": "on #738 between `3262dfc` and its head `4838ff34` (24 other files did)",
+   "problem": "`4838ff34` is no longer #738's head (now `6b60a180`). The counts hold at the new head: none of the 37, 24 other files. Line 504 and HANDOFF.md line 168 name the same commit as the head; the hand-off there still prescribes the depth-1 fetch (its line 48).",
+   "evidence": "git -C /tmp/claude-0/s/490878426883/scratchpad/wt-738 diff --name-only 3262dfc 6b60a180 | wc -l = 24; git -C the same tree log 3262dfc..6b60a180 -- <the 38 names> prints nothing.",
+   "fix": "on #738 between `3262dfc` and its head `6b60a180` (24 other files did) [and replace `4838ff34` by `6b60a180` in line 504 and in HANDOFF.md line 168]"
+  },
+  {
+   "id": "N07",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 369,
+   "quote": "found by the close-out's first writer at 2026-12-03 22:57Z, before CI reported it at 23:24Z.",
+   "problem": "The first writer's notes give no time for this entry: it stands untimed between the 22:57Z entry (a branch check) and the 23:00Z entry. 22:57Z is the earlier entry's stamp, not this finding's.",
+   "evidence": "/tmp/claude-0/s/490878426883/scratchpad/closeout/W-NOTES.md lines 22-41; gh api: the floor job of run 47221944111 completed 23:23:52Z.",
+   "fix": "found by the close-out's first writer between 22:57Z and 23:00Z on 2026-12-03, before CI reported it at 23:24Z."
+  },
+  {
+   "id": "N08",
+   "severity": "imprecise",
+   "file": "docs/STATE/LESSONS-LEARNED.md",
+   "line": 490,
+   "quote": "was found by the first writer at 22:57Z —",
+   "problem": "Same untimed entry; '27 minutes before CI reported it' (line 491) is computed from the wrong stamp: 23:24Z less 22:57Z..23:00Z is 24 to 27 minutes.",
+   "evidence": "/tmp/claude-0/s/490878426883/scratchpad/closeout/W-NOTES.md lines 22-41 (the DOC-014 entry carries no time).",
+   "fix": "was found by the first writer between 22:57Z and 23:00Z — by reading which tests read the documents it was about to edit — about 25 minutes before CI reported it."
+  },
+  {
+   "id": "N09",
+   "severity": "imprecise",
+   "file": "docs/STATE/SESSION-LOG.md",
+   "line": 21021,
+   "quote": "the fourth, DOC-014, was found by the first writer at 2026-12-03 22:57Z, before CI said so (23:24Z).",
+   "problem": "Same untimed entry of the first writer's notes: the time is a window, 22:57Z to 23:00Z, not 22:57Z.",
+   "evidence": "/tmp/claude-0/s/490878426883/scratchpad/closeout/W-NOTES.md lines 22-41.",
+   "fix": "the fourth, DOC-014, was found by the first writer between 22:57Z and 23:00Z on 2026-12-03, before CI said so (23:24Z)."
+  },
+  {
+   "id": "N10",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 400,
+   "quote": "timeline-056 item 0, a MILESTONE's 2.2 label, 7.74 pt from another diamond against 8.22 pt from its own —",
+   "problem": "7.74 / 8.22 pt, 'the PDF of all 648 slides' and 'identical on `main`' are the stage re-check's figures, from a scratch script on #738. No one re-derived them on this branch, and the bullet does not say carried, as the record's own rule requires.",
+   "evidence": "wt-738/docs/STATE/lodestar-2.4-build/wip/notes/D1c-verify.md lines 140-144 and note N2 (line 195); my out/checkout/on.slides.jsonl: timeline-056 has 0 faults, 0 advisories; absent from both re-measurement notes.",
+   "fix": "After \"pre-existing, not this release's.\" add: (Carried: the re-check's note N2 on #738, measured there on the PDFs with a scratch script; not re-derived on this branch.)"
+  },
+  {
+   "id": "N11",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 30,
+   "quote": "The work was built on #738 between 2026-12-01 and 2026-12-03, in stages:",
+   "problem": "Nothing of the dates work was built on 2026-12-03: its first stage note is dated 2026-12-01, it reached #738 in one commit, `3262dfc`, on 2026-12-02 19:32:58Z, and none of the 38 names changed there afterwards. 2026-12-03 is the day of the ruling and the transfer.",
+   "evidence": "wip/notes/D1-measure.md line 3 ('Stage L, 2026-12-01'); git -C wt-738 log --format='%h %cI' 639840f..3262dfc (one commit); git -C wt-738 log 3262dfc..HEAD -- <the 38 names> (empty).",
+   "fix": "The work was built on #738 on 2026-12-01 and 2026-12-02, in stages:"
+  },
+  {
+   "id": "N12",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 508,
+   "quote": "ADR-0554's Consequences left one sentence for LODESTAR's README to \"#738, which owns LODESTAR 2.4\": it describes",
+   "problem": "The words in quotation marks are not in ADR-0554. Its Consequences say '**For #738's LODESTAR 2.4 README:**' (line 155); 'pull request #738 owns LODESTAR 2.4 and its driving slack' stands under Deliberately NOT done (line 139).",
+   "evidence": "grep -n '#738' docs/adr/0554-*.md (lines 6, 139, 155); grep -n '^## ' docs/adr/0554-*.md (Consequences starts at line 150).",
+   "fix": "ADR-0554's Consequences left one sentence \"For #738's LODESTAR 2.4 README\": it describes"
+  },
+  {
+   "id": "N13",
+   "severity": "imprecise",
+   "file": "docs/STATE/LESSONS-LEARNED.md",
+   "line": 451,
+   "quote": "what was re-derived and what is carried. Four of the stages'",
+   "problem": "The four listed here are not ADR-0555's four: the finish pair (10,436 / 1,722 against 10,437 / 1,721) is left out and the timing split is counted in its place. By the ADR (lines 361-366) five stage figures did not reproduce.",
+   "evidence": "ADR-0555 lines 361-366 (four replaced figures, then '+9.5 %, then +4 % more' apart); my own count on the checkout: finish beside / inside 10,437 / 1,721.",
+   "fix": "Five of the stages' figures fell: four described a first build that is on no commit (the start date beside / inside its bar, 11,332 / 826 against 11,331 / 827 here; the finish date, 10,436 / 1,722 against 10,437 / 1,721; the air's [rest of the sentence unchanged]"
+  },
+  {
+   "id": "N14",
+   "severity": "unsupported",
+   "file": "docs/STATE/SESSION-LOG.md",
+   "line": 20996,
+   "quote": "**The context wall** was MEASURED at about 357 to 361 thousand tokens where the meter assumed 920 thousand.",
+   "problem": "No source for '361' or for 'compacted twice': the memory note the text cites says about 357,000 against an assumed 920,000, one reading, and no meter reading is on disk. UNVERIFIED: the meter's own lines would settle it. Same words at LESSONS-LEARNED.md 470 and NEXT-SESSION-PROMPT.md 59.",
+   "evidence": "Memory note project_session_context_wall_measured.md (read through the memory tool; written 2026-12-03 23:02Z); ls /tmp/claude-0/s/490878426883/scratchpad/meter shows token_audit.py only.",
+   "fix": "was MEASURED at about 357 thousand tokens where the meter assumed 920 thousand. [Keep '357 to 361' and 'compacted twice' only if the lead holds the second reading, and then say where it is kept.]"
+  },
+  {
+   "id": "N15",
+   "severity": "imprecise",
+   "file": "docs/STATE/NEXT-SESSION-PROMPT.md",
+   "line": 56,
+   "quote": "and a second snapshot followed (`0e2dd346`, 2026-12-04 00:59Z): a snapshot's CI is not",
+   "problem": "Stops at the second snapshot; a third, `2067c991`, followed at 02:13Z. LESSONS-LEARNED.md lines 476-478 stop at the same point.",
+   "evidence": "git log --format='%h %cI %s' 2fe49955..HEAD.",
+   "fix": "and two more snapshots followed (`0e2dd346`, 2026-12-04 00:59Z; `2067c991`, 02:13Z): a snapshot's CI is not"
+  },
+  {
+   "id": "N16",
+   "severity": "nit",
+   "file": "docs/STATE/LESSONS-LEARNED.md",
+   "line": 458,
+   "quote": "(\"labelled with its name and its start and finish dates\", \"a label",
+   "problem": "main's README and User Guide read 'labelled with its name and its **start and finish dates**': the quotation drops the emphasis marks.",
+   "evidence": "git show 2fe49955:lodestar/README.md line 10; git show 2fe49955:docs/USER-GUIDE.md line 299.",
+   "fix": "(\"labelled with its name and its **start and finish dates**\", \"a label"
+  }
+ ],
+ "verdict": "The measured figures hold (population, switch-off, ink, git and CI facts all reproduced by my own commands; 72 occurrences rest on other agents' notes I read but did not re-run), but the documents are stale against events after they were written: a third snapshot commit, #738's new head, and sentences that call the audits, review and gate finished.",
+ "notes_path": "/tmp/claude-0/s/490878426883/scratchpad/wf2/audit-numbers/NOTES.md"
+}

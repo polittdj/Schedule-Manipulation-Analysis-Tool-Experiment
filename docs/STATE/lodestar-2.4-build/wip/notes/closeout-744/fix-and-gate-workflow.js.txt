@@ -1,0 +1,144 @@
+export const meta = {
+  name: 'lodestar-240-closeout-fix-and-gate',
+  description: 'Verify the two audits\' 34 findings independently, apply the confirmed fixes and the lead\'s later facts to the documents, re-check the fixes adversarially, then run the full gate on the final tree and write its result into the three markers',
+  phases: [
+    { title: 'Verify', detail: 'two read-only agents re-derive each finding independently' },
+    { title: 'Fix', detail: 'one writer applies confirmed fixes and the lead facts' },
+    { title: 'Check', detail: 'adversarial read-only check of the fixes, then residual fixes' },
+    { title: 'Gate', detail: 'full gate on the final tree; fill the three markers' },
+  ],
+}
+
+const R = '/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+const S = '/tmp/claude-0/s/490878426883/scratchpad'
+
+const COMMON = `
+You work in the repository ${R} (branch claude/zealous-hamilton-4ldkzt, draft pull request #744, LODESTAR 2.4.0 close-out, HEAD 2067c991 on main @ 2fe49955). Scratch folder for everything you write that is not a repository document: ${S}/wf3/<your-name>/ (create it; keep a NOTES.md there as you go, so a restart loses nothing).
+HARD RULES. Never commit, push, stash, reset, checkout or rebase. Never edit anything under src/, tests/, tools/, installer/, .github/, .claude/ or lodestar/LODESTAR.pyz - if a finding seems to need that, do NOT do it: report it. Never skip, disable or edit a test to get green. Never write a model name, the bracketed CI-skip marker, or any schedule-format signature literal into a file. Never use ports 8797-8813 or 47931. Every time you state a time, READ it with \`date -u\` - never estimate (this session's lead estimated twice and was 12 to 30 minutes fast both times). At most ONE heavy process of yours at a time. CLAUDE.md's QC-1, QC-2 and QC-3 bind you: a claim is checked by something that could have refuted it; an inherited claim is testimony.
+SOURCES (testimony until you check them): ${S}/wf2/result_3.json = the numbers auditor's return (finding ids N01..N16; cite them as N-N01 etc.); ${S}/wf2/result_4.json = the prose auditor's return (ids F01..F18; cite as P-F01 etc.); their notes ${S}/wf2/audit-numbers/NOTES.md and ${S}/wf2/audit-prose/NOTES.md; the lead's record ${S}/closeout/FACTS.md (TIME CORRECTION at its top, newest sections at its bottom); the stage notes of the other branch in the worktree ${S}/wt-738 (read-only).
+THE DOCUMENTS of this close-out (the only files that may change): docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md, docs/STATE/HANDOFF.md, docs/STATE/SESSION-LOG.md (only its newest entry, at the bottom), docs/STATE/LESSONS-LEARNED.md (only the newest Part VIII entry), docs/STATE/NEXT-SESSION-PROMPT.md, docs/USER-GUIDE.md, docs/DESIGN-SYSTEM.md, lodestar/README.md.
+`
+
+const LEAD_FACTS = `
+LEAD FACTS (the lead verified each first-hand; times were read from the clock, UTC):
+L1. Commits on this branch above main @ 2fe49955: 5038c56d (2026-12-03 22:41:02Z, the 37 dates files + rebuilt archive); a9ff8845 (22:52:29Z, 2.2.2 -> 2.4.0 + the decision record's draft); b09bcf17 (23:55:12Z, FIRST unfinished snapshot); 0e2dd346 (2026-12-04 00:59:13Z, SECOND snapshot: the wheel and nine installers rebuilt at 1.0.307, documents mid-write); 2067c991 (02:13:54Z, pushed 02:13:57Z, THIRD snapshot: seven documents as their writers left them, before the audits; nothing else). The close-out commit does not exist yet: no document may state its hash or describe it as made.
+L2. Pull request #738's head is 6b60a180 (pushed 2026-12-04 02:16:34Z: two hand-off files, one inserted line each; its parent is 4838ff34).
+L3. At 02:08Z the operator typed: "How is progress going?  How long until we have a working revised program that I can download onto my computer and test?" The lead answered that the program has been built and unchanged since a9ff8845 and, at 02:14Z, handed the operator a zip of lodestar/LODESTAR.pyz with its three launchers as a pre-release to test BEFORE merge (archive 1,275,244 bytes, SHA-256 5dd622ebfe7ed47545b89ae8db090ded04a1f6597c9bb916f0a987ccc81ff95f). No reply since. If the operator reports a defect it is fixed before merge and the archive, wheel and installers are rebuilt after the fix.
+L4. Before handing it over (02:12Z) the lead ran main's 2.2.2 archive and this archive on Python 3.10, uploaded the same four-row list (two bars, two milestones) to each and counted in real Chromium: 2.2.2 drew no start-date and no finish-date run; 2.4.0 drew one of each on each of the two bars ("2/1/27", "5/1/27" / "4/15/27", "6/30/27"), the milestones kept "Name (date)", no script error. The lead's FIRST probe searched the served HTML for the class and saw none on EITHER build: blind by construction, because the runs are drawn in the browser by lodestar_slide.js. Also: tests/lodestar/test_lodestar_py310.py + test_lodestar_pyz.py = 46 passed; no diff under src/, tools/lodestar or lodestar/LODESTAR.pyz since a9ff8845.
+L5. CI read from the API. On 0e2dd346 (read 02:10Z): floor, test (3.13), browser, cui-guard, linux, windows, LODESTAR on Python 3.10 for ubuntu and windows = success; LODESTAR on Python 3.10 for macOS = CANCELLED, its own annotation "The job was not acquired by Runner of type hosted even after multiple attempts", no step ran, not re-run (the operator's rule: no re-run without them); test (3.11) had not finished when the next push arrived. On 2067c991 (read 03:05Z): browser, cui-guard, floor, linux, windows, LODESTAR on Python 3.10 for ubuntu, macOS and windows = success; test (3.11) and test (3.13) still running. You may read the API again (gh api "repos/polittdj/schedule-manipulation-analysis-tool-experiment/commits/<sha>/check-runs?per_page=100") and record what you read with your own clock time.
+L6. The two audits ended by 03:04Z: 16 findings from the numbers auditor (2 wrong, 3 unsupported, 10 imprecise, 1 nit) and 18 from the prose auditor (1 wrong, 1 unsupported, 8 imprecise, 8 nits); all 34 ask for wording, none for a change under src/. After them, in this order: an independent re-derivation of each finding, the fixes, an adversarial re-check of the fixes, the full gate on the final tree, the lead's last review, the commit.
+L7. Context wall: the session meter's own line on 2026-12-04 reads "CEILING 360,869 [MEASURED (observed compaction in this session)]"; the memory note of 2026-12-03 says about 357 thousand. A count of compactions may be stated only if you count it yourself (grep -c '"subtype":"compact_boundary"' /root/.claude/projects/-home-user-Schedule-Manipulation-Analysis-Tool-Experiment/1cbea650-28bf-5545-8900-69fdc4f0d6bd.jsonl - check what one event looks like before trusting the count) and say how; otherwise state no count.
+L8. The lead wrote a time by estimate a second time on 2026-12-04 (a note said "02:25Z" when the clock read 02:13Z) after recording the first occurrence as a lesson; corrected within minutes, it reached no repository file.
+`
+
+const MERGE = `
+L9 - THE MERGE (newer than everything above; where it differs, THIS wins). At 2026-12-04 03:51:43Z the operator marked pull request #744 ready and squash-merged it: main is now bb33bd23 (parent 2fe49955), and its tree is byte-for-byte the tree of the THIRD SNAPSHOT 2067c991 (tree 86161b14bd60dc042f99f6e1caa0de64a97cb883, read from the API by the lead at 03:53Z). The pull request's title still said work in progress and its description said do not merge; CI on 2067c991 had finished all green seconds earlier (check_suite completed 03:51:25Z; eleven checks, among them test (3.11), test (3.13), floor, browser, LODESTAR on Python 3.10 for three systems and the aggregate check). So: (a) LODESTAR 2.4.0 and product v1.0.307 with ADR-0555 ARE on main; (b) main's copies of THE DOCUMENTS are the writers' text BEFORE the audits - the 34 findings unapplied, the three markers standing, sentences that call later steps done; (c) everything written now lands through a FOLLOW-UP pull request from the same branch name restarted on main: documents only, no ADR number and no product version of its own (it finishes ADR-0555 at v1.0.307; nothing shipped changes, so no wheel and no installer is rebuilt). Its number is not known yet: call it "the follow-up pull request", never invent a number. THE DOCUMENTS must say exactly this, plainly, wherever they speak of #744's state, of "the close-out commit", of what main holds, or of what the next session does: #744 is MERGED (bb33bd23, 2026-12-04 03:51Z) as a squash of an unfinished snapshot, and the follow-up finishes the record. The kickoff prompt's section for this unit is marked merged as bb33bd23 in the form its earlier sections use, and its next steps start from: the follow-up pull request; then #738 merges main and continues as the native-.mpp unit (LODESTAR 2.5.0). The lead restarts the local branch onto main before you run (same tree, no file changes): HEAD is then bb33bd23 and "git diff 2067c991" equals "git diff HEAD". Wherever this brief says "HEAD 2067c991", read "HEAD bb33bd23, whose tree equals 2067c991's". Wherever it uses origin/main as the OLD program (2.2.2: the pristine src, main's style sheets, a worktree of main for comparison) use the commit 2fe49955 instead - origin/main now holds the dates work (so: git archive 2fe49955 src for LODESTAR_PRISTINE_SRC). Do not run git fetch or git checkout in the main checkout.
+`
+
+const VERDICTS = { type: 'object', properties: {
+  verdicts: { type: 'array', items: { type: 'object', properties: {
+    id: { type: 'string' }, verdict: { type: 'string', enum: ['CONFIRMED', 'PARTIAL', 'REFUTED', 'NOT_CHECKABLE'] },
+    how: { type: 'string' }, final_fix: { type: 'string' } }, required: ['id', 'verdict', 'how', 'final_fix'] } },
+  notes_path: { type: 'string' } }, required: ['verdicts', 'notes_path'] }
+
+const FIX = { type: 'object', properties: {
+  applied: { type: 'array', items: { type: 'string' } },
+  not_applied: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, why: { type: 'string' } }, required: ['id', 'why'] } },
+  lead_facts_written: { type: 'array', items: { type: 'string' } },
+  lead_confirm: { type: 'array', items: { type: 'string' } },
+  tests: { type: 'string' }, needs_non_doc_change: { type: 'array', items: { type: 'string' } },
+  notes_path: { type: 'string' } }, required: ['applied', 'not_applied', 'lead_confirm', 'tests', 'notes_path'] }
+
+const RESID = { type: 'object', properties: {
+  checked: { type: 'string' },
+  residual: { type: 'array', items: { type: 'object', properties: {
+    id: { type: 'string' }, severity: { type: 'string', enum: ['wrong', 'unsupported', 'imprecise', 'nit'] },
+    file: { type: 'string' }, line: { type: 'string' }, problem: { type: 'string' }, evidence: { type: 'string' }, fix: { type: 'string' } },
+    required: ['id', 'severity', 'file', 'problem', 'fix'] } },
+  notes_path: { type: 'string' } }, required: ['checked', 'residual', 'notes_path'] }
+
+const GATE = { type: 'object', properties: {
+  tree_identity: { type: 'string' }, statics: { type: 'string' },
+  shards: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, last_line: { type: 'string' }, log: { type: 'string' } }, required: ['name', 'last_line', 'log'] } },
+  totals: { type: 'string' }, parity: { type: 'string' },
+  failures: { type: 'array', items: { type: 'object', properties: { test: { type: 'string' }, class: { type: 'string', enum: ['CONTAINER_ONLY_NAMED', 'ENVIRONMENT_NEW', 'REAL'] }, evidence: { type: 'string' } }, required: ['test', 'class', 'evidence'] } },
+  real_red: { type: 'boolean' }, markers_filled: { type: 'boolean' }, markers_left: { type: 'string' },
+  doc_tests_after: { type: 'string' }, archive_check: { type: 'string' }, installers: { type: 'string' },
+  window: { type: 'string' }, notes_path: { type: 'string' } },
+  required: ['tree_identity', 'statics', 'shards', 'totals', 'parity', 'failures', 'real_red', 'markers_filled', 'doc_tests_after', 'window', 'notes_path'] }
+
+const verifyPrompt = (who, file, special) => `${COMMON}
+YOUR NAME: ${who}. YOU ARE READ-ONLY on the repository.
+TASK. An auditor returned findings about the close-out documents; they are in ${file} (each has id, severity, file, line, quote, problem, evidence, fix). Before anything is changed, RE-DERIVE each finding independently: by a command, a probe or an independent reading of the artifact that could have refuted it - NOT by re-running the auditor's own script and NOT by trusting its evidence text. Try to refute it. Read the sentence in the document as it stands now (line numbers may have moved; find it by its words) and the thing it describes.
+${special}
+For each finding return: verdict CONFIRMED (the document is wrong/imprecise as said and the offered fix is true), PARTIAL (the problem is real but the offered fix text is itself wrong or incomplete - then YOUR corrected text), REFUTED (the document is right as it stands; say what shows it), NOT_CHECKABLE (say what would settle it); "how" = the exact check you ran and what it printed, in a line or two; "final_fix" = the exact words to put in the document (or "leave as is"), true as of the facts below, covering every place the same statement occurs (name those places).
+${LEAD_FACTS}
+Return every finding of the file, none skipped.`
+
+phase('Verify')
+const [vn, vp] = await parallel([
+  () => agent(verifyPrompt('verify-numbers', `${S}/wf2/result_3.json`,
+    `SPECIAL. N01, N02, N03, N04, N05, N06 and N15 are about events the lead has already verified (LEAD FACTS L1, L2, L6): do not spend time re-deriving them; give them CONFIRMED and make "final_fix" agree with the LEAD FACTS (three snapshots, #738's head 6b60a180, and sentences about later steps written as what has happened in the order of L6 - never the close-out commit as already made). N14: decide from LEAD FACT L7. Spend your effort on N07..N13 and N16.`),
+    { label: 'verify:numbers-findings', phase: 'Verify', schema: VERDICTS }),
+  () => agent(verifyPrompt('verify-prose', `${S}/wf2/result_4.json`,
+    `SPECIAL. F01 and F16 are covered by LEAD FACTS L1 and L2: CONFIRMED, align the fix. F07 claims a NEW measurement (four more own-row fallback labels with a free side: compare-024, -095, -192, -218): re-derive it with your OWN method on the tree (the measurer in ${S}/closeout/probe/ and ${S}/wf/measure/ shows how slides are built; write your own check of "a side free of all ink on its row") - if you cannot reproduce exactly those four, say what you get and give a fix that states only what you measured. F04, F05, F11, F15 are about inks: check them against the style sheets of main (git show origin/main:<path>) and of this tree, and against the computed contrast. F03, F12, F14: check by grep. F06: the README's sentences are pinned by tests/lodestar/test_lodestar_surface_uid.py - read the pins and say whether the offered wording passes them. F17, F18: confirm by reading the session-close skill (.claude/skills/session-close/SKILL.md) and the list.`),
+    { label: 'verify:prose-findings', phase: 'Verify', schema: VERDICTS }),
+])
+
+phase('Fix')
+const fixPrompt = (verdictsN, verdictsP, residual) => `${COMMON}
+YOUR NAME: fixer${residual ? '-residual' : ''}. YOU ARE THE ONLY WRITER; you edit only THE DOCUMENTS listed above.
+${residual ? `TASK. An adversarial check of the first round of fixes found what follows. Apply each item whose problem you can confirm by your own check; for one you refute, leave the text and say why. Then run the tests named at the end.
+RESIDUAL FINDINGS (JSON): ${JSON.stringify(residual)}` : `TASK, in this order.
+(1) Apply the audits' findings. The independent verdicts are below (JSON). Apply every CONFIRMED and PARTIAL finding using its "final_fix" - at EVERY place the same statement occurs in THE DOCUMENTS (grep for it; the auditors named some twins, not necessarily all). REFUTED and NOT_CHECKABLE: leave the text, list them in not_applied with the reason. If a final_fix contradicts the LEAD FACTS or what you observe in the tree, the tree wins: write what is true and say so in your notes. Each fix is itself a claim: check it before you write it.
+(2) Bring the documents up to the LEAD FACTS: three snapshots (L1), #738's head (L2), the operator's question and the pre-release zip (L3), the lead's old-against-new run and the blind first probe (L4), CI on 0e2dd346 and 2067c991 (L5), the audits and what followed (L6), the wall (L7), the second estimated time (L8). The hand-off's top section, the session log's newest entry and the decision record carry the facts; the kickoff prompt carries only what the next session needs. Sentences about steps that come after you (the adversarial re-check, the full gate, the lead's last review, the commit, CI on the close-out commit, the merge) must not claim more than has happened: write the order of L6 as the plan that was followed up to the fixes, leave the gate's result to the three markers, and list in "lead_confirm" every sentence the lead must confirm true at the moment of commit.
+(3) The lessons entry (finding P-F17): fold the newest Part VIII entry to at most 8 tight bullets without losing a lesson's substance, and work into them two lessons of 2026-12-04: a probe that searches served HTML for something the browser draws is blind by construction and reports zero on both sides of a comparison (L4) - the red control must be seen to differ before the green is read; and a time written by estimate a second time after the first was recorded as a lesson (L8) - a rule kept in prose did not hold, the habit that holds is running the clock in the same command that writes the line.
+(4) Keep exactly three markers untouched: @@GATE@@ in docs/STATE/HANDOFF.md, @@LOG-GATE@@ in docs/STATE/SESSION-LOG.md, @@ADR-GATE@@ in the decision record (one line each). No other @@...@@ marker (apart from old @@SF@@ text) and no "PENDING:" comment may remain.
+VERDICTS, numbers auditor's findings: ${JSON.stringify(verdictsN)}
+VERDICTS, prose auditor's findings: ${JSON.stringify(verdictsP)}`}
+${LEAD_FACTS}
+${MERGE}
+CONSTRAINTS ON THE DOCUMENTS. docs/STATE/HANDOFF.md stays at or under 64 KB with exactly one "# (prior)" heading and names v1.0.307 and ADR-0555. lodestar/README.md and docs/USER-GUIDE.md have sentences pinned by tests (tests/lodestar/test_lodestar_surface_uid.py, tests/web/test_docs.py, tests/audit/): read the pins BEFORE you edit a sentence there. The README is not inside the archive (the builder's --check stays "current" after a README edit); do not rebuild anything. Plain words, no model names, real commit hashes only (check each with git cat-file -e).
+WHEN DONE, run and report the last line of each: (a) every test file that reads one of THE DOCUMENTS - find them with: grep -rlE "HANDOFF|SESSION-LOG|LESSONS-LEARNED|NEXT-SESSION-PROMPT|USER-GUIDE|DESIGN-SYSTEM|lodestar/README|README\\.md|docs/adr|0555" tests --include=*.py - run them in ONE pytest call with -q -p no:cacheprovider and LODESTAR_PYTHON310=/root/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/bin/python3.10 (if that set is over 150 files, run tests/audit tests/guards tests/installer tests/lodestar/test_lodestar_surface_uid.py tests/lodestar/test_lodestar_pyz.py tests/web/test_docs.py tests/test_state_docs.py tests/test_standing_rules.py instead and say so); (b) python tools/lodestar/build_lodestar.py --check; (c) git status --short (only THE DOCUMENTS may show); (d) the marker grep: grep -rnE "@@[A-Z-]+@@|PENDING:" on THE DOCUMENTS minus @@SF@@. A red test that your edit caused is yours to fix in the DOCUMENT (never in the test); a red that is not yours: report it with its name and first error line.
+Return applied (finding ids), not_applied, lead_facts_written (which L-facts went where), lead_confirm, tests (the lines above), needs_non_doc_change (anything that would need a file outside THE DOCUMENTS), notes_path.`
+
+const fix1 = await agent(fixPrompt(vn && vn.verdicts, vp && vp.verdicts, null), { label: 'fix:apply-findings', phase: 'Fix', schema: FIX })
+
+phase('Check')
+const check = await agent(`${COMMON}
+YOUR NAME: check-fixes. YOU ARE READ-ONLY on the repository. Be adversarial: your job is to find what is still wrong, not to agree.
+CONTEXT. Two audits produced 34 findings (the two result files); two agents re-derived them (verdicts below); a fixer then edited THE DOCUMENTS and reports: ${JSON.stringify(fix1)}
+VERDICTS (numbers): ${JSON.stringify(vn && vn.verdicts)}
+VERDICTS (prose): ${JSON.stringify(vp && vp.verdicts)}
+${LEAD_FACTS}
+${MERGE}
+CHECK, each by something that could fail:
+(1) Every finding with verdict CONFIRMED or PARTIAL: its final_fix is in the document at EVERY place the statement occurs (grep the old wording across THE DOCUMENTS - an old twin left behind is a residual finding). Every REFUTED finding: the text is unchanged.
+(2) The LEAD FACTS are stated correctly wherever the documents speak of them (hashes, times to the minute, counts, the quoted annotation, the operator's quoted words) and nowhere contradicted by an older sentence left standing ("two snapshots", "twice", "4838ff34 ... head", "closed the unit out", a close-out commit described as made, audits/gate described as not yet run, the times 00:35Z 00:40Z 00:45Z 00:55Z 01:00Z 02:25Z used for the lead's actions).
+(3) Scope: git diff --stat 2067c991 shows only THE DOCUMENTS; git status clean otherwise. Markers: exactly @@GATE@@, @@LOG-GATE@@, @@ADR-GATE@@ remain, one line each. No model name (search the diff for any model family name), no bracketed CI-skip marker, no placeholder text.
+(4) Shape: HANDOFF.md at or under 64 KB, one "# (prior)" heading; the session log's new text is at the very bottom; the lessons entry is the newest of Part VIII and has at most 8 bullets; the decision record's twelve-item list is tight; the kickoff prompt's closing pointer reads "Highest ADR 0555. Version 1.0.307."; every commit hash in the diff exists (git cat-file -e) and every repository path and test id cited in the diff exists.
+(5) Read the whole diff of the fixer's round (git diff 2067c991 -- <THE DOCUMENTS>) once more as a reader who knows nothing: a sentence that contradicts another, a number that differs between two documents, a claim with no stated source. At most 15 residual findings, most severe first, each with the exact words to put in its place.
+Run the document-reading tests yourself (tests/test_state_docs.py tests/test_standing_rules.py tests/audit/test_audit_20260923_doc.py tests/web/test_docs.py tests/lodestar/test_lodestar_surface_uid.py, -q -p no:cacheprovider) and report the last line in "checked".
+Return checked (what you ran and saw, briefly), residual (empty if none), notes_path.`, { label: 'check:fixes-adversarial', phase: 'Check', schema: RESID })
+
+let fix2 = null
+if (check && check.residual && check.residual.length) {
+  log(`check found ${check.residual.length} residual finding(s); applying them`)
+  fix2 = await agent(fixPrompt(null, null, check.residual), { label: 'fix:residual', phase: 'Check', schema: FIX })
+}
+
+phase('Gate')
+const gate = await agent(`${COMMON}
+YOUR NAME: gate. You run the FULL gate on the tree as it now stands and then write its result into three markers. First read .claude/skills/full-gate/SKILL.md and the gate/commit part of .claude/skills/session-close/SKILL.md and follow them where they are stricter than this brief.
+BEFORE (record each): date -u; git status --short (only THE DOCUMENTS may differ from HEAD 2067c991 - anything else: STOP and report); tree identity = the output of: git diff 2067c991 | sha256sum; python tools/lodestar/build_lodestar.py --check (must say current; if not, STOP and report - do not rebuild).
+ENVIRONMENT for pytest: LODESTAR_PYTHON310=/root/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/bin/python3.10 ; LODESTAR_PRISTINE_SRC = a copy of main's src that you make in your scratch folder (mkdir -p ${S}/wf3/gate/pristine && git -C ${R} archive origin/main src | tar -x -C ${S}/wf3/gate/pristine ; the variable is the path of that src folder - grep the tests for LODESTAR_PRISTINE_SRC first to see exactly what they expect).
+STATICS, each with its exit code: ruff check . ; ruff format --check . ; python -m mypy src/ ; bandit -q -r src (only a non-zero EXIT is a failure) ; node --check on EACH file of src/schedule_forensics/web/static/*.js (one call per file, count them).
+PYTEST: the whole suite, in sequential shards, one process at a time, each as: python -u -m pytest -q -p no:cacheprovider <paths> > ${S}/wf3/gate/logs/<shard>.log 2>&1 ; choose shards so that every test file of tests/ is in exactly one (the top-level folders of tests/ plus the top-level test files; split a folder that runs over about 20 minutes) and PROVE the cover: the union of collected node ids over the shards equals pytest --collect-only -q over tests/ (compare counts and a sorted diff). Then the parity gate: python -u -m pytest -q -p no:cacheprovider -m parity. Read every shard's LAST line from its log file, not from memory.
+TRIAGE every failure and error, none waved through: re-run it alone (-q -p no:cacheprovider <node id>) and read its first error line. Five reds are known to belong to this container and not to the tree: tests/reports/test_pdf_export.py::test_pdfdetach_lists_the_attachment_and_saves_the_same_bytes and ::test_the_reader_agrees_with_pdfdetach_on_the_hand_built_variants (this image's pdfdetach only lists); tests/web/test_onepager_caption_browser.py::test_the_data_date_captions_box_clears_the_last_band_on_both_pages[3] and [40] (495.978 against 496.5); the [jarvis] panelkit-click case of tests/web/test_r10_performance_contract.py. A failure is one of those five ONLY if its node id and its error text match; class it CONTAINER_ONLY_NAMED. Any other failure: reproduce it alone twice; check whether CI passed the same test on this code (the check-runs of 2067c991 / 0e2dd346: test (3.13) and floor) and whether it fails the same way with main's tree (a scratch git worktree of origin/main under your scratch folder, removed afterwards with git worktree remove); class it ENVIRONMENT_NEW only with that evidence written down, otherwise REAL. Never edit, skip or deselect a test; never edit src. If anything is REAL: set real_red true, do NOT fill the markers, return at once with the evidence.
+IF THERE IS NO REAL RED, fill the three markers with the true result, in plain words fitting the paragraph each stands in (read the paragraph first): @@GATE@@ in docs/STATE/HANDOFF.md, @@LOG-GATE@@ in docs/STATE/SESSION-LOG.md, @@ADR-GATE@@ in docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md. Each says: the clock window of the run (read, UTC); that it ran on the tree whose difference from 2067c991 hashes to <tree identity> (documents only); each static's result; pytest's totals (passed, failed, skipped, xfailed, xpassed, errors) summed over the shards and the number of shards, with the proof that the shards cover the suite; every failure by node id with its class and one line of why; the parity gate's line; that plain local pytest collects no coverage (the 85/70 gates are CI's); and that after the gate only these three markers were written, after which the document-reading tests were run again (give their last line). Do not write that CI is green or that anything was committed, pushed or merged. The hand-off must stay at or under 64 KB.
+AFTER filling: run tests/test_state_docs.py tests/test_standing_rules.py tests/audit tests/guards tests/installer tests/web/test_docs.py tests/lodestar/test_lodestar_surface_uid.py tests/lodestar/test_lodestar_pyz.py (-q -p no:cacheprovider, the two environment variables set) and report the last line; grep -rnE "@@[A-Z-]+@@|PENDING:" over THE DOCUMENTS minus @@SF@@ (must be empty: report it in markers_left); python tools/lodestar/build_lodestar.py --check; git status --short.
+Return: tree_identity, statics (one line), shards (name, last_line, log path), totals, parity, failures (test, class, evidence), real_red, markers_filled, markers_left, doc_tests_after, archive_check, installers (last line of tests/installer), window (start and end, read from the clock), notes_path.
+${LEAD_FACTS}
+${MERGE}`, { label: 'gate:full-and-markers', phase: 'Gate', schema: GATE })
+
+return { verifyNumbers: vn, verifyProse: vp, fix1, check, fix2, gate }

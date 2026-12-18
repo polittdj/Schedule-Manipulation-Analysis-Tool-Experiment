@@ -1,0 +1,188 @@
+{
+ "checked": 162,
+ "ok": 140,
+ "findings": [
+  {
+   "id": "F01",
+   "severity": "wrong",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 274,
+   "quote": "**The two snapshots.** The close-out was committed twice before it was finished.",
+   "problem": "HEAD 2067c991 (2026-12-04 02:13:54Z, pushed, CI running) is a THIRD snapshot of the unfinished close-out and no document names it. Same count at HANDOFF.md:33, SESSION-LOG.md:20941 and :20990, NEXT-SESSION-PROMPT.md:56. True when written, false in the commit that carries it.",
+   "evidence": "git log --oneline 2fe49955..HEAD (b09bcf17, 0e2dd346, 2067c991 after a9ff8845); git grep -c 2067c991 = no hit; gh api commits/2067c991/check-runs at 02:50Z: floor and both test jobs in progress, the other seven success.",
+   "fix": "**The three snapshots.** The close-out was committed three times before it was finished. [after the 0e2dd346 sentence, in all four documents:] The third, `2067c991` (2026-12-04 02:13Z), carries the measured sections and the cross-version sentences as written, before their audit."
+  },
+  {
+   "id": "F02",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 469,
+   "quote": "edit under `src/` makes the wheel and the nine installers stale (and the archive, for a file it carries)",
+   "problem": "Not the reason that holds: this pull request rebuilds archive, wheel and installers last anyway, and the clause cannot cover the place under tests/ or the three files main holds unchanged (onepager_links.py, onepager_links.js, test_lodestar_py310.py). What holds is the layout-key clause. Same reason at HANDOFF.md:147-148, NEXT-SESSION-PROMPT.md:44-45.",
+   "evidence": "scripts/probe_tree.py -> logs/probe_tree.log (switch-off windowed layouts equal main's, note included; 6 of 6 exports byte-identical); git diff --numstat 2fe49955 on the eight files (three unchanged vs main); Decision 11: 'the wheel and nine installers rebuilt last'.",
+   "fix": "The two notes are part of the layout, so a new wording has to follow the switch, red first: a code change of its own, not a close-out edit; the comments ride with it. (Staleness is not the reason: this pull request rebuilds the archive, the wheel and the nine installers last in any case.) They go with the next change to those files:"
+  },
+  {
+   "id": "F03",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 467,
+   "quote": "Eleven places still speak 2.2's language, ten of them under `src/`.",
+   "problem": "A twelfth exists: the white-on-C55A11 '4.34' (4.3347, which rounds to 4.33) also stands in a docstring this pull request adds, tests/reports/test_onepager_painters.py:1417 ('left the orange at 4.34'). The list (L482) names pptx.py:193 only. Count repeated at HANDOFF.md:143, SESSION-LOG.md:20958, NEXT-SESSION-PROMPT.md:44.",
+   "evidence": "git grep -n -F '4.34' -- src tests -> reports/pptx.py:193 and tests/reports/test_onepager_painters.py:1417; git diff 2fe49955 -- tests/reports/test_onepager_painters.py | grep '^+.*4\\.34' (an added line); my WCAG arithmetic: 4.334702.",
+   "fix": "Twelve places still speak 2.2's language or carry a figure off by 0.01, ten of them under `src/`. [and at L483:] * two under `tests/` — `tests/reports/test_onepager_painters.py:1417` repeats the \"4.34\"; `tests/lodestar/test_lodestar_py310.py:7` dates a finding to \"LODESTAR 2.4, pull request 738\"; the release it names is now this pull request's."
+  },
+  {
+   "id": "F04",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 66,
+   "quote": "2.2 set white on every hue.",
+   "problem": "True of the two exports and the three light views only. In the six dark views 2.2 set the view's own DARK ink inside a bar: main's `.lss-label.is-in{fill:var(--accent-contrast)}` (#070B11, #000000, #02110F) and `.op-label-in{fill:var(--panel)}` (#0E1522, #0C0F09, #071928).",
+   "evidence": "git show 2fe49955:src/schedule_forensics/web/static/lodestar_studio.css | grep 'lss-label.is-in'; the same for app.css 'op-label-in'; scripts/probe_candidates.py -> logs/probe_candidates.log (the 2.2 inside ink per view, nine views).",
+   "fix": "In the two exports and the three light views 2.2 set white on every hue; in the six dark views it set the view's own dark ink (`--accent-contrast`, `--panel`)."
+  },
+  {
+   "id": "F05",
+   "severity": "imprecise",
+   "file": "docs/STATE/HANDOFF.md",
+   "line": 52,
+   "quote": "whichever of three inks — the view's label ink, white, a darkest ink —",
+   "problem": "In six of the nine views (every dark one) the view's label ink is LIGHT and is no candidate: the dark candidate there is the ink 2.2 set inside a bar, and `--ink-darkest` equals it. The label ink is the candidate only in the three light views and in the exports.",
+   "evidence": "scripts/probe_candidates.py -> logs/probe_candidates.log: 'the dark candidate is the view's label ink in 3 of 9 views'; tests/web/test_onepager_bar_ink.py::candidates takes the darker of the inside ink and the label ink.",
+   "fix": "whichever of three inks — the darker of the view's label ink and the ink 2.2 set inside a bar, white, a darkest ink —"
+  },
+  {
+   "id": "F06",
+   "severity": "imprecise",
+   "file": "lodestar/README.md",
+   "line": 21,
+   "quote": "CURRENT list — a bar's at its two ends, a diamond's after its name",
+   "problem": "No fallback clause, unlike the Timeline bullet above it: on the seeded population 662 of 6,736 Compare bars (9.8 %) keep ONE label with both dates after the name and no date at either end. No test pins this README sentence.",
+   "evidence": "scripts/census.py -> logs/census_on.log: one_label_compare 662, three_runs_compare 6074 (324 Compare slides); scripts/probe_compare.py -> logs/probe_compare.log: 'Gone tiny (11/1/26 – 11/3/26)'; git grep 'two ends' -- tests (no README pin).",
+   "fix": "CURRENT list — a bar's at its two ends (both after its name where a date has no room there), a diamond's after its name"
+  },
+  {
+   "id": "F07",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 402,
+   "quote": "one fallback label takes a line of its own although the left has room",
+   "problem": "By the measure that finds compare-058, four more own-row fallback labels have a side free of all ink on their row: compare-024, -095, -192 (right) and -218 (left). So Decision 3's 'only when neither side has room' (L56-57) holds by the row-end rule, not by room, in five cases of 142, not one.",
+   "evidence": "scripts/free_side2.py -> logs/free_side2.log: own_rows 142, own_clear 10, row_clear 5 (the five named); scripts/five_off.py -> logs/five_off.log: four of the five are under their bar with the switch off too (not compare-192).",
+   "fix": "* **compare-058** (the re-check's note N3) and four more of its class (compare-024, -095, -192, -218): a fallback label takes a line of its own although one side is free of ink — [keep the rule's sentence; end:] The rule is 2.2's; four of the five are under their bar with the switch off too."
+  },
+  {
+   "id": "F08",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 1,
+   "quote": "where neither date has a place the item keeps 2.2's one label",
+   "problem": "The fallback needs only ONE date without a place (all or nothing): a bar at the chart's left edge whose finish side is free keeps one label. Decision 3 and the hand-off say it right ('a date'); the title narrows it to 'neither'.",
+   "evidence": "scripts/probe_either.py -> logs/probe_either.log: reports.onepager.place_runs sets both dates for a 4-pt bar in mid-chart and returns None for the same bar at the chart's left edge and at its right edge.",
+   "fix": "where a date has no place the item keeps 2.2's one label"
+  },
+  {
+   "id": "F09",
+   "severity": "unsupported",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 398,
+   "quote": "`whose_pdf`'s reading — the check is its item's shape — puts no label nearer another item's shape",
+   "problem": "`whose_pdf` is no name in this tree and no file on #738 either: it is the D1 attack's scratch checker, named only in #738's notes. A reader cannot find or run the instrument behind 'no label nearer ... on the PDF of all 648 slides'; the figure is carried and not marked so.",
+   "evidence": "git grep -n whose_pdf -> ADR:398 only; find wt-738 -name 'whose_pdf*' -> nothing; wt-738 docs/STATE/lodestar-2.4-build/wip/notes/D1-attack.md:128 'whose_pdf.py (population, 648 PDFs as painted, my parse ...'.",
+   "fix": "The D1 attack's scratch checker `whose_pdf.py` (#738's `wip/notes/D1-attack.md`; a file in no tree, its figure carried) reads the check as its item's shape; that reading puts no label nearer another item's shape"
+  },
+  {
+   "id": "F10",
+   "severity": "imprecise",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 8,
+   "quote": "**Built on:** pull request #738 (`claude/nice-fermi-vwsjau`), stages D1 and D1c",
+   "problem": "Stage D1b is missing: it built the five painters and the contrast ink, i.e. Decisions 6 and 8. HANDOFF.md:5 and SESSION-LOG.md:20936 say D1, D1b and D1c; the record never names D1b.",
+   "evidence": "grep -n D1b docs/adr/0555-*.md -> no hit; wt-738 docs/STATE/lodestar-2.4-build/CONTRACT.md:537 '| D1b | ... D1's painters (five), contrast ink (G9) ...'; wip/notes/D1b-P1.md and D1b-P2.md exist there.",
+   "fix": "**Built on:** pull request #738 (`claude/nice-fermi-vwsjau`), stages D1, D1b and D1c"
+  },
+  {
+   "id": "F11",
+   "severity": "nit",
+   "file": "docs/DESIGN-SYSTEM.md",
+   "line": 296,
+   "quote": "the view's dark label ink, white, and its darkest",
+   "problem": "'Dark label ink' is the code's term, defined only in the sheets' comments: the darker of the label ink and the ink 2.2 set inside a bar. In the six dark views it is not the label ink, and `--ink-darkest` is that same ink again (two distinct candidates, not three). Same undefined term at ADR L67.",
+   "evidence": "logs/probe_candidates.log (nine views); src/schedule_forensics/web/static/sf-themes.css:19-20 and lodestar_tokens.css:148-150 hold the definition the documents leave out.",
+   "fix": "the view's dark label ink (the darker of its label ink and the ink 2.2 set inside a bar), white, and its darkest ink (`--ink-darkest`: `#000000` where the view is light, that same dark ink where it is dark)"
+  },
+  {
+   "id": "F12",
+   "severity": "nit",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 468,
+   "quote": "no test pins the words quoted here (one finds the Compare note by its opening words)",
+   "problem": "Two tests find a note by its words, and the Timeline one is not mentioned: a rewording that drops 'cut at it' breaks it. The next editor of the two notes is told of one.",
+   "evidence": "git grep -n -E 'in n\\b|in note\\b' -- tests/reports/test_onepager_window.py: line 121 '\"cut at it\" in n' (the Timeline note), line 552 '\"run past the date window\" in n' (the Compare note).",
+   "fix": "no test pins the words quoted here (two find a note by other words of it: `tests/reports/test_onepager_window.py:121` the Timeline note by \"cut at it\", `:552` the Compare note by \"run past the date window\")"
+  },
+  {
+   "id": "F13",
+   "severity": "nit",
+   "file": "docs/STATE/HANDOFF.md",
+   "line": 61,
+   "quote": "`reports/session_payload.py` is `main`'s file, format 2.",
+   "problem": "The writer emits format 1 for lists without the Unique ID column and format 2 with it; the README says 'the same two formats' and the log's own later line 'format 1 or 2'. Same 'format 2' at SESSION-LOG.md:20952 and NEXT-SESSION-PROMPT.md:35.",
+   "evidence": "src/schedule_forensics/reports/session_payload.py:63-64 (FORMAT = 2, FORMATS = (1, 2)) and :112 (record_format); wf2/compat/logs/step2_data.log (format 1 for the list without the column).",
+   "fix": "`reports/session_payload.py` is `main`'s file, formats 1 and 2."
+  },
+  {
+   "id": "F14",
+   "severity": "nit",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 450,
+   "quote": "(`lodestar/shortcut.py::ensure`)",
+   "problem": "Beside `lodestar/README.md` and `lodestar/LODESTAR.pyz`, which are root paths in the same record, this reads as a file of the shipped folder, and that folder holds no shortcut.py. Same short path at L340.",
+   "evidence": "ls lodestar/ -> LODESTAR.bat, LODESTAR.command, LODESTAR.pyz, README.md, lodestar.sh; the function is src/schedule_forensics/lodestar/shortcut.py:260 `def ensure(`.",
+   "fix": "(`src/schedule_forensics/lodestar/shortcut.py::ensure`)"
+  },
+  {
+   "id": "F15",
+   "severity": "nit",
+   "file": "docs/USER-GUIDE.md",
+   "line": 369,
+   "quote": "sets every text inside a bar in the ink that contrasts best with that bar's colour",
+   "problem": "It is the best of three candidate inks, not the best ink there is: in the console view lane 1 (#5B9CF0) takes #0E1522 at 6.49:1 where pure black would give 7.46:1.",
+   "evidence": "scripts/probe_tokens.py -> logs/probe_tokens.log line 27; my own WCAG arithmetic re-run at 02:57Z: 6.491 and 7.458.",
+   "fix": "sets every text inside a bar in whichever of three inks contrasts best with that bar's colour"
+  },
+  {
+   "id": "F16",
+   "severity": "nit",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 504,
+   "quote": "`4838ff34`) still describes this close-out as unfinished",
+   "problem": "#738's head moved to 6b60a180 at 2026-12-04 02:16Z (4838ff34 is its ancestor). Both claims still hold at the new head; only the pin is one commit old. The hand-off words it safely ('at `4838ff34`', 'read again 2026-12-04 00:34Z').",
+   "evidence": "git ls-remote --heads origin claude/nice-fermi-vwsjau -> 6b60a180aeb7...; NOTES Step 14: its NEXT-SESSION.md at that head still calls the close-out unfinished and line 48 still prescribes the depth-1 fetch.",
+   "fix": "`4838ff34` when read; `6b60a180` since 2026-12-04 02:16Z, unchanged in both respects) still describes this close-out as unfinished"
+  },
+  {
+   "id": "F17",
+   "severity": "nit",
+   "file": "docs/STATE/LESSONS-LEARNED.md",
+   "line": 438,
+   "quote": "### 2026-12-03 — A split is a claim; freeze the tree a battery measures;",
+   "problem": "The session-close skill's form for a daily entry is 2 to 8 tight bullets; this entry has 14 (74 lines). The seven entries before it have 10, 7, 10, 7, 7, 8 and 7.",
+   "evidence": "git diff 2fe49955 -- docs/STATE/LESSONS-LEARNED.md | grep -c '^+[*-] ' -> 14; .claude/skills/session-close/SKILL.md section 4; awk bullet count per entry of Part VIII.",
+   "fix": "No exact text offered: fold the six bullets dated 2026-12-03/04 on the forced snapshot, the restart and the waiting agent into two, and the three on a prediction, on 'red here, green in CI' and on clock times into one (14 -> 8), or leave it and say so."
+  },
+  {
+   "id": "F18",
+   "severity": "nit",
+   "file": "docs/adr/0555-lodestar-2-4-a-bars-dates-stand-at-the-bar.md",
+   "line": 87,
+   "quote": "12. **The documents say what the slide now shows.**",
+   "problem": "An empty line stands between items 11 and 12 and nowhere else in the list: in CommonMark one blank line between two items makes the whole twelve-item list loose (every item rendered as a paragraph).",
+   "evidence": "sed -n '86,88p' docs/adr/0555-*.md | cat -A -> line 87 is '$' alone; items 1 to 11 follow one another without a blank line.",
+   "fix": "Delete the empty line 87, so that item 12 follows item 11 directly."
+  }
+ ],
+ "verdict": "The behaviour sentences of the three living documents, the twelve decisions and the hand-off hold under my own probes except for ten imprecisions, one count gone stale (a third snapshot commit that no document names) and one instrument that resolves to no file; the ritual's shape and the rule scans are clean; all 18 findings are wording fixes.",
+ "notes_path": "/tmp/claude-0/s/490878426883/scratchpad/wf2/audit-prose/NOTES.md"
+}

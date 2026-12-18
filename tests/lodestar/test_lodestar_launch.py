@@ -8,9 +8,11 @@ test.
 
 Re-aimed by ADR-0543: v1 borrowed Polaris²'s boot screen (``launch.js`` / ``launch_audio.js`` /
 ``launch.css`` / ``theme.js``, the ``sfBoot*`` ids, a particle canvas and the Boot Audio Hum);
-LODESTAR 2.0 loads NONE of Polaris²'s files — its boot data is ``script#lsBoot`` and its script
-``lodestar_launch.js``. The canvas and the hum were retired by the design (no sound, no canvas:
-pinned absent here and in the browser module); their remaining intent — brand, copy, facts,
+LODESTAR 2.0 loads NONE of Polaris²'s boot files — its boot data is ``script#lsBoot`` and its
+script ``lodestar_launch.js`` (it loads ONE other file of Polaris²'s, ``printguard.js``, on lane P's
+R-100 Q3; the text said "NONE of Polaris²'s files" until R-173). The canvas and the hum were
+retired by the design (no sound, no canvas: pinned absent here and in the browser module); their
+remaining intent — brand, copy, facts,
 chrome, assets served from the package — is carried by the tests below.
 """
 
@@ -64,6 +66,8 @@ def _tiles(page: str) -> list[str]:
 #: What LODESTAR 2.0's launch page loads (ADR-0543) — and the Polaris² files v1 borrowed, which
 #: it must not.
 _LAUNCH_ASSETS = {
+    # ADDED BY NAME (lane P, R-169; R-100 Q3 / Q7): POLARIS's print guard, the ONE shared file
+    "/static/printguard.js",
     "/static/lodestar.ico",
     "/static/lodestar_view.js",
     "/static/lodestar_launch.js",
@@ -91,7 +95,8 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     # XML guard moved into the parser — different bytes, so a different number (the same ruling).
     # RE-DERIVED 2026-12-03 (ADR-0555; was 2.2.2): LODESTAR 2.4 — a bar's dates stand at the bar
     # (start left, finish right, inside its ends when the row is tight). No 2.3 was released.
-    assert "LODESTAR 2.4.0" in page  # the version the program reports (README lockstep: pyz test)
+    # RE-DERIVED 2026-12-18 (ADR-0569 … ADR-0574; was "LODESTAR 2.4.0"): LODESTAR 2.5.
+    assert "LODESTAR 2.5.0" in page  # the version the program reports (README lockstep: pyz test)
     # not Polaris²'s words, on either side of the transit
     for polaris in ("POLARIS", "Polaris", "Twelve chapters", "ENTER THE DECK", "GO TO IMPORT"):
         assert polaris not in page, polaris
@@ -138,7 +143,11 @@ def test_the_compliance_chrome_and_the_drawer_are_the_frames_own(
 ) -> None:
     port = live[0].server_port
     page = request(port, "GET", "/launch").text
-    assert page.count(CUI_MARKING) == 2 and UNCLASSIFIED_MARKING not in page
+    # MOVED BY NAME 2 -> 4 (lane P, R-169; R-100 Q7): the print guard's own two bars carry the
+    # marking text in the HTML (a print with scripting off is marked); the frame's own bars are
+    # still exactly two (the regex below, unmoved). Was:
+    #     assert page.count(CUI_MARKING) == 2 and UNCLASSIFIED_MARKING not in page
+    assert page.count(CUI_MARKING) == 4 and UNCLASSIFIED_MARKING not in page
     # the frame's own bars (lodestar_shell.mark_bar), in their fixed colours (ADR-0543)
     bars = re.findall(r'<div class="ls-mark-bar cui-banner (\w+) (\w+)"[^>]*style="([^"]*)"', page)
     assert bars == [
@@ -151,7 +160,9 @@ def test_the_compliance_chrome_and_the_drawer_are_the_frames_own(
     # the marking switch reaches this page too
     assert form(port, "/marking", {"marking": "unclassified", "next": "/onepager"}).status == 303
     page = request(port, "GET", "/launch").text
-    assert page.count(UNCLASSIFIED_MARKING) == 2 and CUI_MARKING not in page
+    # MOVED BY NAME 2 -> 4, as above. Was:
+    #     assert page.count(UNCLASSIFIED_MARKING) == 2 and CUI_MARKING not in page
+    assert page.count(UNCLASSIFIED_MARKING) == 4 and CUI_MARKING not in page
     assert re.findall(r'<div class="ls-mark-bar cui-banner (\w+) (\w+)"', page) == [
         ("unclassified", "top"),
         ("unclassified", "bottom"),
@@ -199,6 +210,22 @@ def test_every_asset_the_page_loads_is_served_from_the_package_and_nothing_remot
     assert request(port, "GET", "/favicon.ico").body == lodestar_ico
     # the boot data is JSON before the script that reads it (strict CSP: data, never code)
     assert page.index("id=lsBoot>") < page.index('<script src="/static/lodestar_launch.js">')
+
+
+@pytest.mark.parametrize("path", ["/launch", "/onepager", "/onepager-compare"])
+def test_the_print_guard_is_the_first_script_of_every_head(
+    live: tuple[LodestarServer, LodestarState], path: str
+) -> None:
+    """P-4 (P-V2 NOTE-6): ``printguard.js`` is the FIRST ``<script>`` of the launch page's head and
+    of the studio's. Its class goes on ``<html>`` and its print listeners register before any
+    other script of the page can print or listen; ``_LAUNCH_ASSETS`` above is a set, so the
+    order was pinned by no test (swapped, 287 tests passed). The ``<link>``s may come first —
+    only scripts run."""
+    page = request(live[0].server_port, "GET", path).text
+    head = page.split("</head>")[0]
+    scripts = re.findall(r'<script src="([^"]+)"', head)
+    assert scripts, (path, "no script in the head")
+    assert scripts[0] == "/static/printguard.js", (path, scripts)
 
 
 def test_the_script_keeps_polaris_defaults_when_a_page_gives_no_tables() -> None:

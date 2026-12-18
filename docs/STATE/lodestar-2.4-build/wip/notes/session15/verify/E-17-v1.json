@@ -1,0 +1,294 @@
+{
+ "area": "E-17",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "LAW1-134",
+   "verdict": "HOLDS",
+   "oracle": "The sentence typed by hand from K and the kind of document alone; hostile feed (sentinel S1<b>&\"' in an UNSELECTED field, the five marks in a selected field and a swimlane name) through the page's own seam and the real export actions, read back with zipfile / pdftotext.",
+   "evidence": "cd $B/wt/E-17; PYTHONPATH=$B/wt/E-17/src:$B/wt/E-17/tests python -u $B/scratch/E-17/ksentence.py -> list / schedule / pair of lists / pair of schedules / MIXED pair (K=5) all 'first note == hand-typed: True', once in deck_notes, 0 on later pages; hostile schedule-120-tasks-1-lanes-2-extras K=2: 'sentinel forms found []' in deck JSON, PPTX parts, PDF text and bytes, XLSX parts; sentence in page-1 notes and workbook Notes (xl/worksheets/sheet3.xml: 1), not in PPTX / PDF. census.py: sentence == hand-typed on 164 of 164 K>=2 decks. probeI.py: marking strips [2, 2] and source line [1, 1] per slide / page at K=2, [2] / [1] at K=1. slides_note takes (k, Words, compare) only: no schedule value can reach it."
+  },
+  {
+   "id": "NUM-291",
+   "verdict": "HOLDS",
+   "oracle": "Hand arithmetic: a year label = 4 digits x 0.6 em x 7.0 pt + 4 x 0.8 tracking = 20.0 pt (half 10.0); pairs counted from the label centres the page prints (Band.label_x).",
+   "evidence": "cd $B/wt/E-17; PYTHONPATH=$B/wt/E-17/src:$B/wt/E-17/tests python -u $B/scratch/E-17/probeG3.py -> 'timeline-A28-years-44 ... labels drawn 43 | adjacent pairs under 20.0 pt apart 41 ... worst overlap 1.1 | distinct gaps [18.9, 18.92, 37.84]'; 'compare-A19-years-38 ... labels drawn 37 | ... 35 ... worst overlap 1.4 | [18.6, 18.63, 37.23]'. (2.4's old slide; whether ink visibly touches is NOT established: no render.)"
+  },
+  {
+   "id": "NUM-292",
+   "verdict": "HOLDS",
+   "oracle": "My arithmetic rows x pitch against avail on each refused page at the next ladder size, rows from the product's own row packer (a primitive below fit_rows), the pager recorded by a spy (the original __init__ runs).",
+   "evidence": "cd $B/wt/E-17; PYTHONPATH=$B/wt/E-17/src:$B/wt/E-17/tests python -u $B/scratch/E-17/probeE.py census.jsonl -> on all 11 decks K_next = K + 1 and every refused page prints (rows, pitch, avail, True, 0): e.g. 'compare-024 K=2 size=8.0 next=8.5 K_next=3 refused [(24, 14.167, 332.5, True, 0), (24, 14.167, 325.5, True, 0)]'; the last 0 = rows a swimlane NAME adds, on every page: the '3-line name' cause stays refuted. Row counts differ by 1 from F2-inv's table on compare-095 (32 vs 33) and -203 (37 vs 38): a different page construction, same verdict."
+  },
+  {
+   "id": "NUM-309",
+   "verdict": "HOLDS",
+   "oracle": "The three (four) sentences typed by hand; each kind of document through the page's own seam, a MIXED pair built from a list's PRIOR and a schedule's CURRENT.",
+   "evidence": "ksentence.out: list 'every row of the list', schedule 'every flagged task', pair of lists 'every compared row', pair of schedules 'every compared task', mixed pair (said.sides (False, True), K=5) 'every compared row'. Census 164/164. Mutants m4 (pair says row), m12 (schedule says list), m9 (sentence on every page) each RED in test_the_k_slides_sentence. deck_lanes == my distinct-swimlane count from the case's rows (38, 1, 12: probeG.out). The 3 s / 10 s bounds: only the two time tests' own pass at the head (base_layout.out: 23 passed) — not re-measured by me."
+  },
+  {
+   "id": "NUM-310",
+   "verdict": "HOLDS",
+   "oracle": "19 pairs typed by hand (pitch to 6 places) and DECK_FLOOR = (7.0, 5.0).",
+   "evidence": "probeG.out: 'ladder pairs 19 == hand True | DECK_FLOOR (7.0, 5.0) FLOORS[0] (7.0, 5.0) EMERGENCY (3.6, 3.4) LABEL_F 0.6'. Mutant m1 (DECK_FLOOR = FLOORS[1]) RED in test_the_deck_ladder_and_floor_are_the_planned_sizes and test_the_largest_size_that_keeps_the_fewest_pages."
+  },
+  {
+   "id": "NUM-364",
+   "verdict": "HOLDS",
+   "oracle": "(1) An independent row / height model on hand lists where rows = items (handsweep.py; nothing of the product imported for the model); (2) exhaustive fill counts at all 19 pairs on the product's pager (probeH.py: judges the search, not the fits); (3) probe E's arithmetic on the 11 decks.",
+   "evidence": "handsweep.out: K, size and the per-page (lane, rows) partition EQUAL on 46 of 46 hand lists. probeH.out: 'decks 162 non-monotone 0 K != count at floor or size != largest pair at that count: 0 skipped 2' (the two SSI decks, K 29 / 30). probeE.out: the 11 decks need K + 1 at the next size, rows x pitch > avail on every refused page. NOT re-built: JOIN-v-r1's own +0.5-pt model and F2-inv's hand-built bigger decks."
+  },
+  {
+   "id": "NUM-376",
+   "verdict": "HOLDS",
+   "oracle": "The rule from the names with the metrics primitive: a line = column - 14.0 - 10.0; narrowest of the seven columns in which every name is whole at 6.0 pt, else at 4.5 pt, else the widest. Five hand words; the census over 164 decks.",
+   "evidence": "probeG2.py: '20 W -> 142.0 (6.0)', '30 W -> 210.0 (6.0)', '35 W -> 176.0 (4.5)', '38 W -> 193.0 (4.5)', '50 W -> 210.0 (neither: widest)' == deck_gutter on 5 of 5. Census: the deck's column == the narrowest whole-at-6.0 column on 164 of 164 (108 x116, 176 x48), one column / x0 / t0 / t1 per deck. THE COST FIGURE is not the cost of the 4.5-pt alternative (finding F3): one shared column with every name whole at 4.5 pt gains on 9 of 164 decks, not 4. The rule's only red under mutant m5 is an incidental literal (finding F2)."
+  },
+  {
+   "id": "NUM-003",
+   "verdict": "HOLDS",
+   "oracle": "My own count over the 648 old layouts: bars (not milestone, kind item) and those drawn with no date run.",
+   "evidence": "cd $B/wt/E-17; PYTHONPATH=$B/wt/E-17/src:$B/wt/E-17/tests python -u $B/scratch/E-17/probeD2.py -> 'tl_bars': 6447, 'tl_one_label': 363, 'cmp_bars': 6736, 'cmp_one_label': 662: 13,183 bars, 1,025 with one label (7.8 %) — the contract's figures to the unit."
+  },
+  {
+   "id": "NUM-004",
+   "verdict": "HOLDS",
+   "oracle": "Count of items whose label stands on rows of its own (Placed.lines non-empty) over the 648 old layouts.",
+   "evidence": "probeD2.out: 'tl_own_rows': 5, 'cmp_own_rows': 147 -> 152 of 13,183 bars at the head (146 + 5 with DATE_AIR 0.0). The line asks that the count be reported: this is it; no product sentence states it."
+  },
+  {
+   "id": "NUM-008",
+   "verdict": "HOLDS",
+   "oracle": "Hand arithmetic on the slide's published geometry: lane area 504.0 - 7.5 - 75.0 = 421.5; one swimlane floor((421.5 - 5) / 7.0) = 59, six floor((421.5 - 30 - 10) / 7.0) = 54; at 3.6: 115 and 105.",
+   "evidence": "handsweep.out: [59] K=1 at label 5.0, [60] K=2; [9]*6 (54 rows) K=1, [9,9,9,9,9,10] K=2. probeG.out: 'old seam 115 bars: label 3.4 ... left off 0', '116 bars ... left off 1'. Census: most rows on one page of a deck at the floor = 59. NUM-136's '9 one-slide cases with a swimlane name at 4.5 pt' is 7 at the head (finding F4)."
+  },
+  {
+   "id": "NUM-010",
+   "verdict": "HOLDS",
+   "oracle": "DATE_AIR = DATE_GAP - LABEL_GAP = 5.0 - 3.0 = 2.0 by hand; the 648 old layouts laid out twice (2.0, and 0.0 patched in memory in the probe's own process).",
+   "evidence": "probeD.out / probeD2.out: rows 16,637 vs 16,622 (+15), left-off rows 678 vs 677 (+1), slides at the emergency pitch 22 vs 21 (+1). The base is 16,622 today, not the contract's 16,612 (the head moved; the delta holds). NOT re-run: '2 of 648 slides' named by the oracle at 0 pt."
+  },
+  {
+   "id": "NUM-031",
+   "verdict": "HOLDS",
+   "oracle": "A PRISTINE checkout of 2.2.1 (main @ 78685917, git archive into scratch) laying out ITS OWN population, against the head laying out its population with DATE_RUNS False; digest per slide with ADDED_2_4 and ADDED_2_5 keys removed (today's terms: 2.5's keys too). DATE_GAP read: 5.0.",
+   "evidence": "switchoff_worker.py run twice (PYTHONPATH pristine/src, then the worktree's) -> 'cases pristine 648 head 648 same idents True', 'slides whose switch-off layout ... differs from 2.2.1's: 0 []'. tests/reports/test_onepager_date_runs.py -k switch_off at the head: the pinned digest test passes. BUT the repo's own comparison test cannot run any more (finding F1)."
+  },
+  {
+   "id": "NUM-133",
+   "verdict": "HOLDS",
+   "oracle": "My own count over the head's 531 one-slide population decks (the 526 old layouts and the five decks at the floor).",
+   "evidence": "probeD.out: 'one-slide decks': 531, 'label<5': 0, 'legend_pt<5': 0, 'sub_pt<5': 31, 'a lane name < 5.0': 7, 'a lane name < 4.5': 0; a swimlane name at 4.5: {'timeline': 3, 'compare': 4}. The substance holds (no label or legend under 5.0 pt). The line's counts (534 slides, 9 = 4 + 5) are the ruling-28 PROTOTYPE's and are 531 and 7 = 3 + 4 at the head (finding F4)."
+  },
+  {
+   "id": "NUM-142",
+   "verdict": "HOLDS",
+   "oracle": "Large Test File2 (committed MSPDI fixture, not CUI) through the product's reader with lane = Event, include = Handoff; my own ElementTree count of flagged tasks; the old seam over the 648.",
+   "evidence": "cd $B/wt/E-17; PYTHONPATH=$B/wt/E-17/src:$B/wt/E-17/tests python -u $B/scratch/E-17/probeJ.py $B/wt/E-17 -> 'L2 Event/Handoff: flagged in the XML by my count 186; items 186; OLD seam drawn 169 left off 17 label 3.40; DECK K 3 ... left off [0, 0, 0]'. Census: old seam leaves rows off on 37 of 648. NOT re-run: 'Compare 142 drawn / 44 left off'."
+  },
+  {
+   "id": "NUM-145",
+   "verdict": "MOOT",
+   "oracle": "—",
+   "evidence": "A proxy ('not D2's code') at the floors of its day, pages at 3.4 pt. Dropped by ruling 28 (CONTRACT.md :183): 'THE TEXT STOPS SHRINKING AT A READABLE SIZE (a label of 5.0 pt); what does not fit at that size goes to another slide.' No deck page is under 5.0 pt on 761 decks (census). Not re-run with four extras."
+  },
+  {
+   "id": "NUM-153",
+   "verdict": "HOLDS",
+   "oracle": "My census of the 648 (old seam and deck) and the two real files through the product's reader.",
+   "evidence": "analyse.py: old left off 37; nothing left off and label < 5.0: 85 = 3.4 x28 + 3.46-4.11 x25 + 4.2 x13 + 4.6 x19; old fits at >= 5.0 with no chip note 526 (Timeline 274, Compare 252); nothing left off 648 - 37 = 611. TODAY'S TERMS (PLAN-R 1.2 :80-83): 117 paginate, not 122 — the five 4.6-pt lists fit ONE page at 5.0 (K=1 at exactly 5.0, by name, all five found). probeJ.out: L1 Event/Handoff 185 items, old seam one slide at 3.40, deck K 2; L2 Event/Critical Path Flag 70 items at 4.60, deck K 2."
+  },
+  {
+   "id": "NUM-154",
+   "verdict": "HOLDS",
+   "oracle": "size_notes called at the threshold; the smallest row pitch printed on any page of 761 decks.",
+   "evidence": "probeG.out: 'size_notes row_h 7.0 -> []', '6.999 -> Dense one-pager…', '5.499 -> Extremely dense one-pager…'. Census: no page of any deck under row_h 7.0 or label 5.0 (0 faults), so neither sentence can be written on the deck path; the old seam still writes them (25 Dense + 52 Extremely dense of 648, probeD.out). The pointer 'onepager.py L1952-1965' is now reports/onepager.py :1978-1990."
+  },
+  {
+   "id": "NUM-155",
+   "verdict": "FAILS",
+   "oracle": "The product's own deck and old seam on the two committed real files (L1 = Large Test File, L2 = Large Test File2), five flags each.",
+   "evidence": "probeJ.out: at the built floor (5.0 pt) the product draws L1 Handoff 2 slides, L2 Handoff 3, Honeycutt 1 / 1, Critical Path Flag 1 / 2, Plng Pkg and 90Day 1: the line's '3/3/1/1-2/1' is one slide high on L1 Handoff (finding F4; the line calls itself an estimate, 'lane breaks not modelled'). 'today 3.4 pt 1/2/1/1/1' matches the old seam. The 4.2-pt and 7.0-pt rows are floors that were not built (MOOT)."
+  },
+  {
+   "id": "NUM-157",
+   "verdict": "HOLDS",
+   "oracle": "handsweep.py's independent model of the fill and of planP b.3's whole-swimlane cut, compared page by page; the date order read from the drawn pages.",
+   "evidence": "46 of 46 hand lists: same K, same per-page (lane, rows) — e.g. [53, 3, 53, 3] and [3, 70, 3] cut between whole swimlanes, [27]*3 a swimlane continued. probeG.out: '100 bars: [(59, k2, k60), (41, k61, k101)] starts ascending within and across pages: True'. Mutants m3 (cap + 1) and m10 (whole cut at one slide more) RED in test_the_largest_size_that_keeps_the_fewest_pages. NOT established by me: 'risks ride with their swimlane' (only the suite's d.10), and that no NON-greedy cut could ever save a slide where a '(continued)' name adds a row."
+  },
+  {
+   "id": "NUM-158",
+   "verdict": "HOLDS",
+   "oracle": "Printed values of every page of 164 multi-slide decks; a continued deck's PPTX read back with zipfile.",
+   "evidence": "Census: label == size[1] on every page, size in my hand ladder, one column / x0 / x1 / t0 / t1 per deck, no chip note and nothing left off on any page of 761 decks. probeG.out (timeline-A05, K=4): pages 2-4 name and chip 'Integration (continued)', colour [0] and index [0] on every page; PPTX '(continued)' in 2 drawn runs per later slide and in 0 of the alt-text records. Mutant m8 (label not fixed) RED in test_the_largest_size…."
+  },
+  {
+   "id": "NUM-161",
+   "verdict": "HOLDS",
+   "oracle": "Exhaustive fill counts at all 19 pairs (probeH.py) and the independent model on hand lists.",
+   "evidence": "probeH.out: on 162 of 164 decks K == the fill's count at the floor and the size == the LARGEST pair needing no more (2 SSI decks skipped for time). handsweep.out: sizes equal on 46 of 46, e.g. [60] -> (13.3333, 8.0), [119] -> K 3 at (10.0, 6.0). Deck.size at K=1 = the page's own (row_h, label). Mutant m2 (bottom-up) RED. The parenthesis 'count not monotone in size, 6 of 179' is 0 of 162 at the head (finding F4): the top-down search is right either way."
+  },
+  {
+   "id": "NUM-162",
+   "verdict": "HOLDS",
+   "oracle": "The list's own first start and last finish (min / max over the document's items) against every page's t0 / t1.",
+   "evidence": "probeG.out: 'timeline-A05 list span 2026-01-05 2028-01-04 | every page t0..t1 [(2026-01-01, 2028-02-01)]'; 'timeline-006 ... [(2027-01-01, 2028-03-01)] | pages' own item spans differ: True'. Census: t0, t1, x0, x1 one value per deck on 164 of 164; with a window (probeF.out) one t0..t1 per deck on 36 of 36 runs."
+  },
+  {
+   "id": "NUM-163",
+   "verdict": "HOLDS",
+   "oracle": "The drawn pages and the exported PPTX read back (the line's pptx.py :1452 / :1703 pointers have moved: found by behaviour).",
+   "evidence": "probeG.out: page 1 'Integration' (more (0,)), pages 2-4 'Integration (continued)' on Lane.name and its chip (continued (0,)); in the PPTX '(continued)' stands in drawn text runs only, 0 of 59 / 59 / 23 alt-text (descr) records; docProps/app.xml <Slides>4."
+  },
+  {
+   "id": "NUM-173",
+   "verdict": "HOLDS",
+   "oracle": "My count over the 531 one-slide decks at the head.",
+   "evidence": "probeD.out: 'sub_pt<5': 31 (the line's 31, to the unit), 'label<5': 0, 'a lane name < 4.5': 0, a lane name under 5.0 on 7. On K >= 2 decks: label >= 5.0 on every page, swimlane names never under 4.5 (census, 0 faults)."
+  },
+  {
+   "id": "NUM-180",
+   "verdict": "HOLDS",
+   "oracle": "d.11's own formula computed by me from the printed rows, lanes and legend_y0 of every boundary of the 164 decks.",
+   "evidence": "From census.jsonl: room(k) - need(k) >= one unit on 96 boundaries of 75 decks (e.g. timeline-023 page 1: 74.7 pt free, the next unit takes 16.2) — the whole-swimlane cut leaves that room by design, so the rule cannot fail the population: ADVISORY stands. Its twin test_page_one_with_half_its_height_free_is_room_left passes at the head (base_killers.out: 14 passed)."
+  },
+  {
+   "id": "NUM-181",
+   "verdict": "HOLDS",
+   "oracle": "My census: K against the OLD seam's layout of the same session (left_off, label, chip note), byte equality of page 1.",
+   "evidence": "TODAY'S TERMS (d.12 AMENDED, PLAN-R 1.2): 531 K = 1 (526 byte-equal + the five at exactly 5.0), 117 K >= 2 — analyse.py: 'K=1 531 K>=2 117 byte-equal 526'; 'K=1 but not oldfits' = exactly timeline-228, compare-030, -066, -084, -282; 'oldfits but K>=2: []'. The rule holds on all 761 decks and on 36 windowed runs (probeF.out). The line's '526 / 122' is the pre-amendment count."
+  },
+  {
+   "id": "NUM-184",
+   "verdict": "HOLDS",
+   "oracle": "Same census; json equality of the deck's one page with the old layout.",
+   "evidence": "526 of 648 (Timeline 274, Compare 252) one page, page JSON == the old layout's; 611 is the count with nothing left off at any size (648 - 37), not the pin. Red twin: mutant m6 (the one-page try on the old ladder) -> 'one swimlane holds 115 overlapping bars', RED in test_the_largest_size…; m7 (one row over) RED in test_every_timeline_list_of_the_population_draws_a_correct_deck ('25 of 324 decks fail: page_fault 64, one_page_not_tried 2')."
+  },
+  {
+   "id": "NUM-189",
+   "verdict": "HOLDS",
+   "oracle": "Constants read and typed; every page of 761 decks; Large Test File / Honeycutt through the product's reader.",
+   "evidence": "DECK_FLOOR == FLOORS[0] == (7.0, 5.0); no deck page under label 5.0 or pitch 7.0 (EMERGENCY and the lower floors never reached on the deck path). probeJ.out: 'L1 Event/Honeycutt: items 75; OLD seam drawn 75 left off 0 label 5.00; DECK K 1 label 5.0'."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-17-F1",
+   "class": "TEETH",
+   "law": "2",
+   "title": "The pristine-checkout comparison of the DATE_RUNS switch cannot run any more: given the checkout it names, it errors",
+   "repro": "git -C $B/wt/E-17 archive 78685917 src | tar -x -C $B/scratch/E-17/pristine; cd $B/wt/E-17; LODESTAR_PRISTINE_SRC=$B/scratch/E-17/pristine/src PYTHONPATH=$B/wt/E-17/src:$B/wt/E-17/tests python -u -m pytest tests/reports/test_onepager_date_runs.py -k switch_off -q -p no:cacheprovider",
+   "printed": "1 failed, 3 passed, 89 deselected — ImportError: cannot import name 'schedule_read' from 'schedule_forensics.reports' (…/pristine/src/…): tests/reports/page_space_population.py :38 now imports test_onepager_schedule_tables, which needs a module 2.2.1 does not have. Unset, the test SKIPS. What still holds the claim is the pinned digest (test_switch_off_is_the_pinned_2_2_population, green) — a value this tree's own code produced. My own comparison (pristine code + pristine population vs the head) finds 0 of 648 slides differing, so the PRODUCT is right today.",
+   "files": [
+    "tests/reports/test_onepager_date_runs.py",
+    "tests/reports/page_space_population.py"
+   ]
+  },
+  {
+   "id": "E-17-F2",
+   "class": "NOTE",
+   "law": "2",
+   "title": "R-17's rule (every swimlane name whole at 6.0 pt before 4.5 pt) is held by one incidental literal only",
+   "repro": "$B/scratch/E-17/mut.sh m5_gutter_min_first tests/reports/test_onepager_deck.py tests/reports/test_deck_oracle_rules.py ; then … tests/reports/test_onepager_deck_layout.py tests/reports/test_onepager_deck_exports.py tests/reports/test_deck_fallback_schedule.py tests/web/test_onepager_deck_page.py tests/lodestar/test_lodestar_deck_page.py tests/lodestar/test_lodestar_deck_studio.py",
+   "printed": "'92 passed in 504.81s' on the first two files, then '1 failed, 101 passed': tests/lodestar/test_lodestar_deck_page.py::test_a_deck_goes_round_the_studio_over_http[compare] 'assert [33, 32, 32] == [35, 30, 32]' (a typed per-page item count of one compare case). The rule's own test (test_one_size_one_gutter_one_timescale_on_every_page) and the whole population oracle stay green while timeline-176 goes from 3 slides at 7.0 pt to 2 at 5.0 pt with swimlane names at 4.5 pt (m5_behaviour.py). Not a survivor, so not TEETH by the brief's rule.",
+   "files": [
+    "src/schedule_forensics/reports/onepager.py",
+    "tests/reports/test_onepager_deck_layout.py"
+   ]
+  },
+  {
+   "id": "E-17-F3",
+   "class": "NOTE",
+   "law": "2",
+   "title": "R-17's cost figure '4 of 164 decks' is not the cost of the rule the operator is asked about: names whole at 4.5 pt in one shared column gain on 9 of 164",
+   "repro": "cd $B/wt/E-17; PYTHONPATH=$B/wt/E-17/src:$B/wt/E-17/tests python -u $B/scratch/E-17/probeE.py $B/scratch/E-17/census.jsonl",
+   "printed": "'multi-slide decks 164 ; a shared narrower column (names whole at 4.5) gives fewer slides or a bigger size on 9': timeline-032, -086, -176 (3 slides -> 2), -266, compare-014, -096, -102, -246, -266. Of R-17's four, timeline-158 and compare-032 gain NOTHING under that rule (same K, same label: m5_behaviour.py) and seven other decks do. R-17's four came from a DIFFERENT measure (F2-inv: a column chosen per page that happened to agree); I did not re-run that one. The figure stands only in working notes, but it is what the operator's question ('allow swimlane names under 6 pt…?') is priced with.",
+   "files": [
+    "docs/STATE/lodestar-2.4-build/wip/notes/session11/LEAD-RULINGS-A177.md"
+   ]
+  },
+  {
+   "id": "E-17-F4",
+   "class": "NOTE",
+   "law": "2",
+   "title": "Four side numbers of plan lines are not the head's (none is shown by the program)",
+   "repro": "cd $B/wt/E-17; PYTHONPATH=$B/wt/E-17/src:$B/wt/E-17/tests python -u $B/scratch/E-17/probeD.py ; probeJ.py $B/wt/E-17 ; probeH.py $B/scratch/E-17/census.jsonl 200 ; probeD2.py",
+   "printed": "NUM-133 / NUM-136: a swimlane name at 4.5 pt on 7 (3 Timeline, 4 Compare) of 531 one-slide decks, not 9 (4, 5) of 534; NUM-155: L1 Handoff is 2 slides at the 5.0-pt floor, the estimate said 3; NUM-161: the fill's count is non-monotone in the size on 0 of 162 decks, the plan said 6 of 179; NUM-010: the row total at DATE_AIR 0.0 is 16,622, the contract says 16,612 (the +15 delta holds).",
+   "files": [
+    "docs/STATE/lodestar-2.4-build/CONTRACT.md",
+    "docs/STATE/lodestar-2.4-build/wip/notes/session9/planP/P-PLAN.md"
+   ]
+  }
+ ],
+ "mutants": [
+  {
+   "what": "m1 DECK_FLOOR = FLOORS[1] (the one-page try accepts 4.6 pt)",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_deck_ladder_and_floor_are_the_planned_sizes; tests/reports/test_onepager_deck_layout.py::test_the_largest_size_that_keeps_the_fewest_pages"
+  },
+  {
+   "what": "m2 the size search bottom-up (always the floor)",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_largest_size_that_keeps_the_fewest_pages"
+  },
+  {
+   "what": "m3 the size search allows one slide more than the fewest",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_largest_size_that_keeps_the_fewest_pages"
+  },
+  {
+   "what": "m4 a pair of schedules is told 'every compared row'",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_k_slides_sentence"
+  },
+  {
+   "what": "m5 deck_gutter tries NAME_MIN (4.5 pt) before NAME_FLOOR (6.0 pt)",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/lodestar/test_lodestar_deck_page.py::test_a_deck_goes_round_the_studio_over_http[compare] (incidental literal; survived test_onepager_deck.py, test_deck_oracle_rules.py and the whole layout file: finding F2)"
+  },
+  {
+   "what": "m6 the one-page try on the OLD ladder (EMERGENCY reached on the deck path)",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_largest_size_that_keeps_the_fewest_pages"
+  },
+  {
+   "what": "m7 one row over: the capacity trial at a deck size takes avail + 7.5",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck.py::test_every_timeline_list_of_the_population_draws_a_correct_deck (survived 8 hand tests of the layout file, which size themselves from the product's own capacity)"
+  },
+  {
+   "what": "m8 a page's label not fixed at the deck's size",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_largest_size_that_keeps_the_fewest_pages"
+  },
+  {
+   "what": "m9 the K sentence on every page",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_k_slides_sentence"
+  },
+  {
+   "what": "m10 the whole-swimlane cut taken at one slide more",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_largest_size_that_keeps_the_fewest_pages"
+  },
+  {
+   "what": "m11 deck_gutter always the widest column",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_one_size_one_gutter_one_timescale_on_every_page"
+  },
+  {
+   "what": "m12 a schedule is told 'This list … every row of the list'",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_k_slides_sentence"
+  }
+ ],
+ "unverified": [
+  "No browser was run: what the studio's pager, a print or real PowerPoint SHOWS of the cut is not established here (the exports were read back as files only).",
+  "The row packing itself is not re-derived on the population: my model is exact only on hand lists where every bar takes its own row; on the 761 decks the check is the height counter from PRINTED rows and sizes, plus the product's own fill for the search.",
+  "That no non-greedy cut could save a slide where a '(continued)' name needs an extra row: not established (the plan DEFINES the count as the fill's).",
+  "NUM-010: the oracle's '2 of 648 slides' at DATE_AIR 0.0. NUM-142: 'Compare 142 drawn / 44 left off'. NUM-145: the four-extras proxy. NUM-364: JOIN-v-r1's own model and F2-inv's hand-built bigger decks. NUM-157: 'risks ride with their swimlane' (the suite's d.10 only).",
+  "The 3 s / 10 s deck-time bounds: only the two tests' own pass at the head.",
+  "probeH skipped the two SSI decks (K 29 and 30).",
+  "'Right against MS Project' for any of it (R-76)."
+ ]
+}

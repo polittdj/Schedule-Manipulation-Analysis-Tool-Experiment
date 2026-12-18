@@ -1,0 +1,18 @@
+# D-verify notes (independent verifier of sub-stage D), started 06:06Z
+- scratch S=$B/scratch/D-verify ; built/ = cp of wt/D ; pristine/ = archive e5ebd71a. Imports proven in each.
+- OWNERSHIP: git status of wt/D: M lodestar/LODESTAR.pyz, server.py, test_lodestar_py310.py (L-i grants), test_lodestar_server.py -> OK
+- RED: pristine + built test file, -k "another_origin or link_from_another or no_fetch_metadata or names_a_field_twice or share_its_port or second_lodestar or security_headers": "18 failed, 19 passed" — reasons right (200 vs 403; 200 vs 400; AttributeError _bind_options)
+- probe $S/probes/p_v1.py (built, ZQX pair loaded): "foreign non-page matrix, not refused/took/leaked: 0 of 192" (16 paths x GET/HEAD x 6 header variants incl case/space); pages cross-site navigate 200/303; repeated key 400 no ZQX echoed, no-store, "log unchanged: True".
+- FIRST full server-file run on built (06:07-06:10, concurrent with my probe + another agent's pytest): "34 failed, 161 passed, 1 skipped" — tail cut names; re-running alone with -x -rfs -> $S/server_full.log
+- mutants made under $S/mut/{M4_nodest,M5_nopath,M6_getonly,M7_crossonly,M8_posix_noopts,M10_nt_both,M11_nonav_mode}
+- earlier 34-failed run = MY COPY lacked 00_REFERENCE_INTAKE (FileNotFoundError .mpp). Symlinked from main tree (read-only). Re-run built whole server file: "196 passed in 35.94s"
+- MUTANTS ($S/mutants.log, same -k): M4 nodest "1 failed" [same-site-iframe]; M5 nopath "8 failed"; M6 getonly(HEAD skips gate) "1 failed" static; M7 crossonly "10 failed"; M10 nt sets both "1 failed" share_its_port; M8 posix_noopts "37 passed" SURVIVES; M11 mode ignored "37 passed" SURVIVES (equivalent: Fetch spec dest=document only with mode navigate -> note)
+- M8 visible: $S/probes/p_restart.py: built "served socket SO_REUSEADDR: 1 ... restart on the same port -> bound True"; M8 "SO_REUSEADDR: 0 ... restart -> OSError: 98"; pristine as built. M8 also survives server+studio_api+schedule_controls ("2 failed, 271 passed": the 2 are .mpp converter tests, also red under M11 -> my mutant copy has no tools/ beside src, env)
+- gate built: studio_api+schedule_controls+txlog_law1 "140 passed in 14.32s"; tripwire record_2_2 "22 passed in 2.64s"; studio_browser "55 passed in 50.23s"; frame_browser "49 passed in 11.09s"
+- refused-GET count (instrumented copy $S/mut/COUNT): both browser files "104 passed", "GETs/HEADs: 1457  refused: 0" (same-origin 1353, none 95, absent 9)
+- static: built copy ruff check "All checks passed!", format "860 files already formatted"; wt (--no-cache, read-only) ruff "All checks passed!", format "1691 files already formatted"; mypy "Success: no issues found in 195 source files"; bandit exit 0
+- rebuilt archive in built: "wrote lodestar/LODESTAR.pyz (1,693,284 bytes, 59 members)", cmp == wt .pyz; test_lodestar_pyz "36 passed" (after symlinking .githooks: first run 2 failed FileNotFoundError .githooks = my copy); py310 module with LODESTAR_PYTHON310 "11 passed"
+- 3.10 archive probe $S/probes/p310v.py: image 403 no-store; same-site navigate export 403; navigate page 200; repeated key 400 title ''; 4 forms 303 no-store; "served SO_REUSEADDR (posix): 1 | nt set: ((1, -3, 1),)"
+- original probes: p2_get pristine 200/took vs built 403/kept; p_law1 E1 403, E1b exports 403, /launch 200.
+- test diff numstat: server tests 318/0, py310 35/0 -> nothing deleted/loosened.
+- FINDINGS: DV-1 gap (M8 survives: posix server_bind not pinned); DV-2 note (M11 equivalent); DV-3 note (Winsock stand-in -3 not -5 on Linux, docstring wrong). Verdict PASS-WITH-ISSUES. Finished 06:19Z.

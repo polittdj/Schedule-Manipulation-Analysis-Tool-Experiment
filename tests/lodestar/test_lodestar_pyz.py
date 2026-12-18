@@ -10,8 +10,8 @@ their own that I can share with others", citing "David Politte" and "david.j.pol
   names the rebuild command and the members that differ; ``build()`` is deterministic, and blind
   to where the sources sit and to their mtime and mode.
 * **Contents** — the member list is exactly ``members()`` (sorted, no directory entries, fixed
-  stored headers) AND exactly the 48 names typed here (ADR-0543; an oracle the builder cannot
-  move — no ``docx.py``), and every member is its source file's bytes as committed (a CRLF
+  stored headers) AND exactly the 57 names typed here (LODESTAR 2.5; an oracle the builder
+  cannot move — no ``docx.py``), and every member is its source file's bytes as committed (a CRLF
   checkout's text read as LF); a CRLF copy of every member source builds the identical
   archive (LS-08); every import in every member — a lazy one inside a function, and a dynamic
   ``importlib.import_module`` / ``__import__`` of a literal name, included (one whose name is
@@ -492,14 +492,25 @@ def test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim(
 #: ``lodestar_actions`` the one door for every change, ``lodestar_studio`` the server-rendered
 #: studio), LODESTAR's OWN static files — the view switch, the slide's painter, the studio's
 #: controller, the launch page's script, the A1 tokens and the studio's and launch page's styles,
-#: the icon, eleven vendored fonts and their OFL licence — and NONE of Polaris²'s static files any
-#: more (v1 carried sixteen: ``app.css`` ``base.css`` ``hud.css`` ``sf-themes.css`` ``theme.js``
-#: ``gantt.js`` ``chartframe.js`` ``panelkit.js`` ``onepager*.js`` ``launch*`` ``favicon.ico``
-#: and v1's ``lodestar.css``), and ADR-0544 (53 — the risk register's reader, the slide's record
+#: the icon, eleven vendored fonts and their OFL licence — and, of Polaris²'s static files, exactly
+#: ONE (``printguard.js``, since lane P: see the 60 below; v1 carried sixteen: ``app.css``
+#: ``base.css`` ``hud.css`` ``sf-themes.css`` ``theme.js`` ``gantt.js`` ``chartframe.js``
+#: ``panelkit.js`` ``onepager*.js`` ``launch*`` ``favicon.ico`` and v1's ``lodestar.css``, none of
+#: which ships now), and ADR-0544 (53 — the risk register's reader, the slide's record
 #: and the carriers that read it back: ``onepager_risks``, ``session_payload``, ``pdf`` /
 #: ``pdf_read``, ``pptx_read``), and ADR-0545 (54, re-derived 2026-11-30: ``onepager_metrics``,
 #: the committed advance tables both layouts now size every string from — ``onepager.py``
-#: imports it, so an archive without it does not start).
+#: imports it, so an archive without it does not start), and LODESTAR 2.5 (57, re-derived
+#: 2026-12-02 — the schedule core, three std-lib modules: ``schedule_read`` the MSPDI reader,
+#: ``schedule_slack`` the driving-slack replica that reads its ``Schedule``, and
+#: ``lodestar/mpp_bridge`` the bridge to the vendored Java converter, which imports the
+#: reader's size cap — so the bridge without the reader does not import), and LODESTAR 2.5's
+#: derivation (58, 2026-12-04: ``web/lodestar_schedule``, which turns a schedule into the
+#: One-Pager's document — std-lib and the report modules only), and LODESTAR 2.5's intake (59,
+#: 2026-12-04: ``lodestar/intake``, which tells a dropped file's kind by its bytes and reads a
+#: schedule through the bridge and the reader — std-lib and those two modules only), and LODESTAR
+#: 2.5's print guard (60, lane P, R-100 Q3 / Q7: ``web/static/printguard.js``, POLARIS's guard
+#: (ADR-0566) served UNCHANGED — a TEXT member, so ``BINARY_MEMBERS`` is unchanged).
 #: An INDEPENDENT oracle: the lockstep and the test above both judge
 #: the archive against the builder's own list, so a module added to ``MODULES`` and rebuilt would
 #: pass them both (SLA-7). Changing what LODESTAR ships means changing this list, on purpose.
@@ -509,6 +520,8 @@ MEMBERS = (
     "schedule_forensics/desktop_icon.py",
     "schedule_forensics/lodestar/__init__.py",
     "schedule_forensics/lodestar/__main__.py",
+    "schedule_forensics/lodestar/intake.py",
+    "schedule_forensics/lodestar/mpp_bridge.py",
     "schedule_forensics/lodestar/server.py",
     "schedule_forensics/lodestar/shortcut.py",
     "schedule_forensics/reports/__init__.py",
@@ -521,6 +534,8 @@ MEMBERS = (
     "schedule_forensics/reports/pdf_read.py",
     "schedule_forensics/reports/pptx.py",
     "schedule_forensics/reports/pptx_read.py",
+    "schedule_forensics/reports/schedule_read.py",
+    "schedule_forensics/reports/schedule_slack.py",
     "schedule_forensics/reports/session_payload.py",
     "schedule_forensics/reports/tableset.py",
     "schedule_forensics/reports/xlsx.py",
@@ -531,6 +546,7 @@ MEMBERS = (
     "schedule_forensics/web/lodestar_history.py",
     "schedule_forensics/web/lodestar_icons.py",
     "schedule_forensics/web/lodestar_launch.py",
+    "schedule_forensics/web/lodestar_schedule.py",
     "schedule_forensics/web/lodestar_shell.py",
     "schedule_forensics/web/lodestar_studio.py",
     "schedule_forensics/web/onepager.py",
@@ -558,6 +574,7 @@ MEMBERS = (
     "schedule_forensics/web/static/lodestar_studio.js",
     "schedule_forensics/web/static/lodestar_tokens.css",
     "schedule_forensics/web/static/lodestar_view.js",
+    "schedule_forensics/web/static/printguard.js",
 )
 #: The members git treats as BINARY (a NUL in the first 8000 bytes): the icon and the eleven
 #: WOFF2 fonts (ADR-0543). Every other member — the font licence ``.txt`` included — is text, and
@@ -574,13 +591,27 @@ def _member_list_problem(names: list[str]) -> str | None:
     return f"archive members: extra {extra}, missing {missing}, a Word writer {docx}"
 
 
-def test_the_archive_holds_exactly_the_54_members_adr_0539_0541_0543_0544_and_0545_name(
+# RENAMED BY NAME (lane P, R-169; R-100 Q7): was
+# ``test_the_archive_holds_exactly_59_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5``
+def test_the_archive_holds_exactly_60_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5(
     tool: ModuleType,
 ) -> None:
-    # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined
-    assert len(MEMBERS) == 54
+    # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
+    # 54 -> 57, re-derived on purpose (LODESTAR 2.5, 2026-12-02): ``schedule_read``,
+    # ``schedule_slack`` and ``lodestar/mpp_bridge`` joined — three TEXT members, so
+    # ``BINARY_MEMBERS`` stands at twelve; 57 -> 58 (LODESTAR 2.5, 2026-12-04):
+    # ``web/lodestar_schedule`` joined — a TEXT member, ``BINARY_MEMBERS`` unchanged;
+    # 58 -> 59 (LODESTAR 2.5, 2026-12-04): ``lodestar/intake`` joined — a TEXT member too;
+    # 59 -> 60 (LODESTAR 2.5, lane P, R-100 Q3 / Q7): ``web/static/printguard.js`` joined — a
+    # TEXT member, ``BINARY_MEMBERS`` unchanged — POLARIS's print guard, served as it is. Was:
+    #     assert len(MEMBERS) == 59
+    assert len(MEMBERS) == 60
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
-    assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
+    shared = [m for m in static if not ("/lodestar" in m or "/fonts/" in m)]
+    # MOVED BY NAME (lane P, R-169 Q-h, pin 8b): LODESTAR's own — but for exactly ONE file of
+    # POLARIS's, by name (ADR-0543 amended, R-100 Q3) — an exact list, not a looser predicate. Was:
+    #     assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
+    assert shared == ["schedule_forensics/web/static/printguard.js"], static
     with zipfile.ZipFile(PYZ) as zf:
         problem = _member_list_problem(zf.namelist())
     assert problem is None, problem

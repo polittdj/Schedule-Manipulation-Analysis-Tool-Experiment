@@ -302,7 +302,11 @@ cursor:pointer;text-decoration:underline}
      bars to the body, so they print once or not at all (measured). */
   body>.cui-banner{position:fixed!important;left:0;right:0;margin:0!important;z-index:2147483000;
     font:700 2vw/1.25 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.12em;
-    padding:.35vw 1vw;white-space:nowrap;color:#000!important;background:#fff!important;
+    padding:.35vw 1vw;white-space:nowrap}
+  /* The marking's ink on paper, ONE rule for every strip that carries it: the bars and the
+     One-Pager deck's sheet strips (.op-print-mark, copies of the bars inside each sheet), so a
+     sheet's strips print in the bars' own ink in every theme (R-149: no second copy). */
+  body>.cui-banner,.cui-banner.op-print-mark{color:#000!important;background:#fff!important;
     border:0!important;box-shadow:none!important}
   body>.cui-banner:not(.bottom){top:2.6vw}
   body>.cui-banner.bottom{bottom:2.6vw}

@@ -365,3 +365,255 @@ def test_mutation_a_dark_views_darkest_ink_set_to_black_is_named() -> None:
     assert [(n, p.split(",")[0]) for _v, n, p, _b in found if n == 0] == [
         (0, "its darkest ink is (0.0")
     ]
+
+
+# ── the finished part's tone (LODESTAR 2.5, CONTRACT D6 as PLAN-R amends it) ─────────────────
+#
+# Ruling 22 (the operator): the finished part of a bar is "a lighter shade of the bar's colour
+# (darker for the dark colours in PowerPoint and PDF) plus a thin line where 'done' ends". The
+# sheets carry the SHADE as one literal token per hue and view — ``--viz-N-done`` (LODESTAR) and
+# ``--lane-N-done`` (Polaris²) — and the thin line (the done mark) is drawn in the bar's own
+# inside ink, the token pinned above. THE TONE RULE (PLAN-R; D6's "35 % toward the theme's ink"
+# is replaced — it left the inside ink at 2.83:1 on Bright's green): the hue mixed 35 % per
+# channel toward a POLE — white when the inside ink, as seen on the bar, is darker than the bar,
+# else black — each channel rounded half-up in integers, ``(13 * hue + 7 * pole + 10) // 20``.
+# So the inside ink always moves AWAY from the bar's shade and keeps its contrast there too.
+
+#: Per program: the token of hue N's done tone (``PROGRAMS``' tuples stay as they are).
+DONE = {"lodestar": "--viz-{n}-done", "polaris": "--lane-{n}-done"}
+#: A done tone is told apart from its bar by at least this ratio (WCAG 2's formula, hue : tone).
+SEPARATION = 1.05
+#: The done mark — a graphic, WCAG 2.1's 1.4.11 — is seen at 3:1 against the bar AND the tone.
+MARK = 3.0
+
+
+def done_tone(hue: Colour, ink: Colour) -> Colour:
+    """THE TONE RULE, typed here: ``hue`` mixed 35 % toward white when its inside ``ink`` (as
+    seen on the bar) is darker than the bar, else toward black — per channel, in integers,
+    rounded half-up: ``(13 * hue + 7 * pole + 10) // 20``. A hue that is not opaque, or not
+    whole numbers per channel, is refused (a literal tone of it would mean nothing)."""
+    if hue[3] != 1.0 or any(c != int(c) for c in hue[:3]):
+        raise ValueError(f"not an opaque hue of whole channels: {hue}")
+    pole = 255 if _luminance(_over(ink, hue)) < _luminance(hue) else 0
+    r, g, b = ((13 * int(c) + 7 * pole + 10) // 20 for c in hue[:3])
+    return (float(r), float(g), float(b), 1.0)
+
+
+def done_rows(
+    views: Mapping[str, Sequence[Mapping[str, str]]],
+) -> list[tuple[str, Colour, Colour, Colour]]:
+    """``(view-hue, hue, inside ink, done tone)`` for every hue of every view, each resolved
+    through the view's chain; the id is ``"<view>-<n>"`` (``lodestar:dark-1``)."""
+    out = []
+    for view, chain in views.items():
+        program = view.split(":")[0]
+        hue_token, ink_token, hues, _inks = PROGRAMS[program]
+        for n in range(1, hues + 1):
+            out.append(
+                (
+                    f"{view}-{n}",
+                    _colour(_value(hue_token.format(n=n), chain)),
+                    _colour(_value(ink_token.format(n=n), chain)),
+                    _colour(_value(DONE[program].format(n=n), chain)),
+                )
+            )
+    return out
+
+
+def not_the_rule(views: Mapping[str, Sequence[Mapping[str, str]]]) -> set[str]:
+    """The ids whose done tone is not THE TONE RULE over their resolved hue and ink."""
+    return {pair for pair, hue, ink, tone in done_rows(views) if tone != done_tone(hue, ink)}
+
+
+def short_inks(views: Mapping[str, Sequence[Mapping[str, str]]]) -> dict[str, float]:
+    """The ids whose inside ink, set on the done tone, stays under 4.5:1 — with the ratio."""
+    found = {pair: ratio(ink, tone) for pair, _hue, ink, tone in done_rows(views)}
+    return {pair: r for pair, r in found.items() if r < AA}
+
+
+def unseen_marks(views: Mapping[str, Sequence[Mapping[str, str]]]) -> dict[str, float]:
+    """The ids whose done mark (the inside ink) is under 3:1 against its bar or its tone."""
+    found = {
+        pair: min(ratio(ink, hue), ratio(ink, tone)) for pair, hue, ink, tone in done_rows(views)
+    }
+    return {pair: r for pair, r in found.items() if r < MARK}
+
+
+def darker_tones(views: Mapping[str, Sequence[Mapping[str, str]]]) -> set[str]:
+    """The ids whose done tone is NOT lighter than its bar (relative luminance)."""
+    return {
+        pair for pair, hue, _ink, tone in done_rows(views) if _luminance(tone) <= _luminance(hue)
+    }
+
+
+def _per_view(values: Mapping[str, float]) -> dict[str, float]:
+    """The lowest value of each view, from ``"<view>-<n>"`` ids."""
+    out: dict[str, float] = {}
+    for pair, value in values.items():
+        view = pair.rsplit("-", 1)[0]
+        out[view] = min(value, out.get(view, value))
+    return out
+
+
+def _replaced(css: str, block: str, token: str, value: str) -> str:
+    """``css`` with the first literal declaration of ``token`` at or after ``block``'s opening
+    set to ``value`` — an IN-MEMORY twin of one sheet, never a file on disk."""
+    start = css.index(block)
+    found = re.compile(re.escape(token) + r":\s*#[0-9A-F]{6};").search(css, start)
+    if found is None:
+        raise KeyError(f"{token} is not written as a literal after {block}")
+    return css[: found.start()] + f"{token}: {value};" + css[found.end() :]
+
+
+def _hex(c: Sequence[float]) -> str:
+    """``#RRGGBB`` of a colour's first three channels."""
+    return "#{:02X}{:02X}{:02X}".format(*(int(v) for v in c[:3]))
+
+
+#: Every ``"<view>-<n>"`` id, from the views and hue counts alone (so it parametrises the rule's
+#: test even on a sheet that carries no done token yet).
+PAIRS = [
+    f"{view}-{n}" for view in _all_views() for n in range(1, PROGRAMS[view.split(":")[0]][2] + 1)
+]
+
+
+def test_the_sheets_carry_a_done_tone_for_every_hue_of_every_view() -> None:
+    """Every hue of every view — the 70 pairs — resolves its done token to a colour, WRITTEN as a
+    literal ``#RRGGBB`` (uppercase; no ``var()``, no ``color-mix``) in the block that decides
+    it, so the exports can carry the same value without a browser."""
+    views = _all_views()
+    assert len(done_rows(views)) == 5 * 6 + 4 * 10
+    for view, chain in views.items():
+        program = view.split(":")[0]
+        for n in range(1, PROGRAMS[program][2] + 1):
+            token = DONE[program].format(n=n)
+            written = next(b[token] for b in chain if token in b)
+            assert re.fullmatch(r"#[0-9A-F]{6}", written), (view, n, written)
+    for sheet in ("lodestar_tokens.css", "sf-themes.css"):
+        assert "color-mix" not in (STATIC / sheet).read_text(encoding="utf-8"), sheet
+
+
+@pytest.mark.parametrize("pair", PAIRS)
+def test_each_done_tone_is_the_rule_applied_to_its_hue_and_ink(pair: str) -> None:
+    """THE TONE RULE on one hue of one view, the expected tone COMPUTED here from the resolved
+    hue and inside ink. Four channels land exactly on a half where Python's ``round`` (half to
+    even) and the rule's half-up part ways — ``lodestar:dark-1`` blue 223, ``lodestar:bright-3``
+    and ``lodestar:print-3`` blue 249, ``polaris:apollo-7`` green 171 (``round``: 222 / 248 /
+    248 / 170) — so a sheet built with ``round`` is red by name on exactly those four. (Two more
+    halves, ``lodestar:contrast-3`` green 210 and ``polaris:daylight-10`` blue 46, round the
+    same both ways.)"""
+    view = pair.rsplit("-", 1)[0]
+    rows = {p: (hue, ink, tone) for p, hue, ink, tone in done_rows({view: _all_views()[view]})}
+    hue, ink, tone = rows[pair]
+    assert _hex(tone) == _hex(done_tone(hue, ink)), (pair, _hex(hue), _hex(ink))
+    assert pair not in not_the_rule({view: _all_views()[view]})
+
+
+def test_mutation_d6s_mix_toward_the_label_ink_is_named() -> None:
+    """MUTATION (in memory): CONTRACT D6's first rule — the hue 35 % toward the view's label ink
+    (``--text-primary``) — written for Bright's green. The rule's check names exactly that pair,
+    and the inside ink falls to 2.82:1 on it (2.83:1 before the channels are rounded to a
+    literal): why D6's mix was replaced."""
+    path = STATIC / "lodestar_tokens.css"
+    css = path.read_text(encoding="utf-8")
+    chain = lodestar_views(css)["lodestar:bright"]
+    hue = _colour(_value("--viz-5", chain))
+    label = _colour(_value("--text-primary", chain))
+    d6 = _hex([round(0.65 * h + 0.35 * k) for h, k in zip(hue[:3], label[:3], strict=True)])
+    views = {
+        **lodestar_views(_replaced(css, '[data-theme="bright"]', "--viz-5-done", d6)),
+        **polaris_views((STATIC / "sf-themes.css").read_text(encoding="utf-8")),
+    }
+    assert not_the_rule(views) == {"lodestar:bright-5"}
+    assert {p: round(r, 2) for p, r in short_inks(views).items()} == {"lodestar:bright-5": 2.82}
+
+
+def test_every_text_inside_a_bar_reaches_4_5_to_1_on_its_done_tone_too() -> None:
+    """A text inside a bar crosses the finished part: its ink (the bar's own inside ink, G19)
+    reaches 4.5:1 on the done tone as well as on the bar, on every hue of every view."""
+    views = _all_views()
+    lowest = _per_view({pair: ratio(ink, tone) for pair, _h, ink, tone in done_rows(views)})
+    print("min inside-ink : done-tone per view", {v: round(r, 2) for v, r in lowest.items()})
+    assert short_inks(views) == {}
+
+
+def test_the_done_tone_is_told_apart_from_its_bar() -> None:
+    """The done tone differs from its bar by at least 1.05:1 (WCAG 2's ratio, hue : tone) on
+    every hue of every view. A 3:1 floor is NOT reachable together with the inside ink's 4.5:1
+    — of the 70 pairs only 24 could hold both at any 1 % mix toward white or black (D2t's probe,
+    2026-12-06) — which is why the operator's thin line (the done mark, the test below) marks
+    where "done" ends: the shade is a hint, the line is the reading."""
+    views = _all_views()
+    found = {pair: ratio(hue, tone) for pair, hue, _ink, tone in done_rows(views)}
+    print(
+        "min bar : done-tone separation per view",
+        {v: round(r, 3) for v, r in _per_view(found).items()},
+    )
+    assert {pair: r for pair, r in found.items() if r < SEPARATION} == {}
+
+
+def test_mutation_a_done_tone_equal_to_its_bar_is_named() -> None:
+    """MUTATION (in memory): Polaris² console's lane 4 done tone set to the lane's own hue — the
+    separation check names exactly that pair."""
+    css = (STATIC / "sf-themes.css").read_text(encoding="utf-8")
+    hue = _value("--lane-4", polaris_views(css)["polaris:console"])
+    views = polaris_views(_replaced(css, "html[data-theme=console]", "--lane-4-done", hue.upper()))
+    found = {pair: ratio(h, t) for pair, h, _ink, t in done_rows(views)}
+    assert {pair for pair, r in found.items() if r < SEPARATION} == {"polaris:console-4"}
+
+
+def test_the_done_mark_is_seen_against_its_bar_and_its_tone() -> None:
+    """The done mark is drawn in the hue's inside-ink token, so it is seen against the bar it
+    ends AND the tone it closes: at least 3:1 to both (WCAG 2.1 1.4.11, a graphic) on every hue
+    of every view."""
+    views = _all_views()
+    found = {
+        pair: min(ratio(ink, hue), ratio(ink, tone)) for pair, hue, ink, tone in done_rows(views)
+    }
+    print("min done-mark contrast per view", {v: round(r, 2) for v, r in _per_view(found).items()})
+    assert unseen_marks(views) == {}
+
+
+def test_mutation_a_done_tone_equal_to_its_ink_is_named() -> None:
+    """MUTATION (in memory): LODESTAR Dark's hue 2 done tone pointed at its own inside ink — the
+    mark vanishes on the tone; the check names exactly that pair."""
+    css = (STATIC / "lodestar_tokens.css").read_text(encoding="utf-8")
+    start = css.index(":root {")
+    found = re.compile(r"--viz-2-done:\s*#[0-9A-F]{6};").search(css, start)
+    assert found is not None
+    twin = css[: found.start()] + "--viz-2-done: var(--viz-2-contrast);" + css[found.end() :]
+    assert set(unseen_marks(lodestar_views(twin))) == {"lodestar:dark-2"}
+
+
+DARKER_IN_DAYLIGHT = {f"polaris:daylight-{n}" for n in (1, 3, 4, 7, 8, 9, 10)}
+
+
+def test_which_done_tones_are_lighter_than_their_bar() -> None:
+    """A PIN of PLAN-R's L-14 (R-attack RA-02), not a rule: ruling 22 asks for "a lighter shade
+    of the bar's colour", and THE TONE RULE gives one on every LODESTAR view and on three of
+    Polaris²'s four themes — but on daylight's seven lanes whose inside ink is WHITE (1, 3, 4,
+    7, 8, 9, 10) the tone moves away from white, so it is DARKER than the bar; a lighter shade
+    there would leave the white text under 4.5:1. The operator was asked (PLAN-R question 3) and
+    chose the darker shade (2026-12-06, "Darker shade (Recommended)"). If that choice changes —
+    (b) a lighter shade with black ink over the done part, or (c) the least whitening that keeps
+    white at 4.5:1 — THIS pin moves, by name, with the sheet."""
+    views = _all_views()
+    darker = darker_tones(views)
+    census = {
+        view: sorted(int(p.rsplit("-", 1)[1]) for p in darker if p.rsplit("-", 1)[0] == view)
+        for view in views
+    }
+    print("darker done tones per view", census)
+    assert darker == DARKER_IN_DAYLIGHT
+
+
+def test_mutation_daylights_lane_1_toward_white_is_named() -> None:
+    """MUTATION (in memory): daylight's lane 1 tone recomputed with the pole WHITE (the lighter
+    shade ruling 22's words ask for) — the census loses exactly that pair, and its white ink
+    falls under 4.5:1 there."""
+    css = (STATIC / "sf-themes.css").read_text(encoding="utf-8")
+    hue = _colour(_value("--lane-1", polaris_views(css)["polaris:daylight"]))
+    white = _hex([(13 * int(c) + 7 * 255 + 10) // 20 for c in hue[:3]])
+    views = polaris_views(_replaced(css, "html[data-theme=daylight]", "--lane-1-done", white))
+    assert darker_tones(views) == DARKER_IN_DAYLIGHT - {"polaris:daylight-1"}
+    assert set(short_inks(views)) == {"polaris:daylight-1"}

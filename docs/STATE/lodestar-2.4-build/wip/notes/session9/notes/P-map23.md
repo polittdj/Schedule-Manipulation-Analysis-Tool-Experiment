@@ -1,0 +1,11 @@
+# P-map23 notes
+- 2.3 branch 580e652e: 52 commits on merge-base 88fd0cf8 (2.2, #735). Diff touches ONLY tests/reports (7 files), docs/STATE (contract draft + build dir), pyproject (ruff exclude). ZERO src/ change: no pagination product code was ever built. Built = instruments S0a/S0b/S0c/S0-fix(WIP) + rulings 1-33 + gate v2 spec.
+- git merge-file of 2.3 onto H: page_space_oracle.py 6 conflict hunks; population, test_page_space, layout_rules, legend_caption merge clean (text-wise only).
+- ran t23 (580e652e copy) test_onepager_deck.py: 229 passed, 444 skipped in 12.79s
+- t23 test_onepager_page_space.py: 297 passed, 74 skipped in 59.73s.
+- tH (2.3 instruments whole on H): deck 229 passed/444 skipped; page_space collection ERROR (START_ROLE missing).
+- tU (union merge of oracle): 202 failed, 27 passed, 444 skipped (scene() interleaved, TypeError :1162).
+- AST H vs 2.2: onepager 204 same/17 changed/31 new; capacity_prefix, settle_capacity, FLOORS, EMERGENCY, LEGEND_CHIPS_YIELD, GUTTERS, year_labels, Lane, take_row SAME; build_layout/place_label/Layout CHANGED. onepager_links all same. pdf _annex/_document same. pptx year_label_box same. web old seams same.
+- record: H FORMATS (1,2,4); 2.3 ruling 2 (format 3) OBSOLETE.
+- attack23 prototypes dir: gone.
+- wrote planP/map-23.md. DONE.

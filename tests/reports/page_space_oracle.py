@@ -95,8 +95,14 @@ and the build contract and NOT from the layout that emits the runs (another hand
   run's text is its item's own date as the slide writes one, ``m/d/yy`` (``date_run_wrong_date``
   — also when the item carries no date to hold it to); and the dates are written exactly once
   (``dates_not_once``): with the runs the label carries no date of its own beyond the item's
-  name, without them it is the old label and ends ``(start - finish)`` — or ``(date)`` alone
-  for a bar whose two dates are one day, as the old label writes a single day.
+  name, without them it is the old label ``Name (start - finish)`` — or ``Name (date)`` for a
+  bar whose two dates are one day, as the old label writes a single day — followed EXACTLY by
+  that item's expected extras run and nothing else (A177's R-6: LODESTAR 2.5's selected fields
+  follow the WHOLE label). The run is built HERE, from :attr:`Expect.extras` — ``" · <label>
+  <value>"`` per selected field holding a value, in selection order — never by the product's
+  function; an item the expectation names no run for (and every item when there is no
+  expectation) carries none. With the runs, an extras value is "a date of its own" only if it
+  literally holds the date text (``6/27/27``): such a value reads as the date written twice.
 * WHERE. An OUTSIDE start run is end-anchored :data:`DATE_GAP` left of its bar's start edge,
   an outside finish run start-anchored that far right of its end (``date_run_not_beside_bar``);
   an INSIDE start run is start-anchored :data:`DATE_INSET` inside the bar's left end, an inside
@@ -129,6 +135,58 @@ and the build contract and NOT from the layout that emits the runs (another hand
 An item that carries NO run and no dates (a slide built by hand before these fields) is judged
 exactly as it was; so is every rule above on a layout whose items carry no run.
 
+THE FINISHED PART AND THE SLACK RUN (LODESTAR 2.5 — CONTRACT D6, rulings 22 and 24; PLAN-R 1.1;
+the lead's rulings A176 L-1, L-15, L-15a, L-16). A schedule's bar is shaded from its left end to
+``progress_x``; the layout emits ``done_part`` (the share of the UNCUT bar its file says is done,
+rounded to whole drawn days by the reader — L-15), ``progress`` (the percent the shaded bar
+states) and ``progress_x``, and a Compare row's ``slack`` run. These rules
+(:data:`PROGRESS_FAULT_KINDS`) are written from the rulings, NOT from the layout:
+
+* WHERE THE SHADING ENDS (``progress_x``) is the oracle's OWN arithmetic from ``done_part`` —
+  never from the percent (ruling 24: percent x length is NOT MS Project's bar), never from a date
+  — on the item's own dates (a Compare row's CURRENT dates: a ghost is never shaded), the slide's
+  ``t0`` / ``t1`` and the chart's ``x0`` / ``x1``, in exact fractions: ``a = X0 + (start - t0) /
+  (t1 - t0) * (X1 - X0)`` in days, ``b`` the same for the finish floored to ``a + 3`` (a bar is
+  never drawn under 3 pt), the span ending at ``a + part * (b - a)`` held to the bar as drawn, to
+  1e-6 pt; a whole part (``>= 1``) ends EXACTLY at the drawn right end (``==``: a bar relocated
+  inside a window's edge ends there, not at ``b``). No part, a milestone, a risk, a row with no
+  current bar: no span.
+* THE LEFT CUT, IN WHOLE DAYS (D-5, session 9's ``REVISION-D2a-L6.md`` "D-5 [L6A-12]"; L-16).
+  The layout carries no window, so the oracle takes the window's left edge from ``t0``: with a
+  window ``t0`` IS its first day, without one ``t0`` is a first of the month no later than any
+  bar's start — so a bar is cut exactly when its start lies before ``t0``. A cut bar's done point
+  is day ``k`` of its bar, ``k = part * days`` rounded half up on ``Decimal(repr(part))``; it
+  shows only when ``k`` lies PAST the window's first day: a done point exactly ON that day shows
+  NOTHING (no span, no legend entry) — the sixth decimal of a part never decides it.
+* ``progress_field`` holds the fields to one another: a percent exactly when a span; a percent in
+  ``(0, 100]``; a done part in ``(0, 1]``; no span and no done part on a milestone or a risk; no
+  span without a current bar, nor outside the bar as drawn. A done part where a window hides the
+  current bar is no fault (the layout keeps it: it is the item's, not the slide's).
+* ``progress_legend``: ONE legend entry of kind ``progress`` exactly when some item is shaded.
+  Its WORDS are not checked: they are the operator's one constant (``PROGRESS_LEGEND``).
+* ``summary_shaded`` (L-1): an item whose Unique ID the caller names in ``Expect.summaries`` — a
+  task the FILE marks Summary — carries no done part, no percent and no span, at any percent (MS
+  Project's Gantt Chart draws no progress on a summary). The layout cannot say which item is a
+  summary (its ``done_part`` is ``None`` either way), so only a caller who read the file can.
+* THE DATA DATE (plan10 [P10T-02]): a span past the data-date line is what the file says (a Stop
+  after the status date) — NO rule reads ``today_x`` against ``progress_x``.
+* LAW 2: a missing value draws NOTHING. With no done part (a task in progress whose file stores
+  no Stop, a summary, every Excel list's bar) the expected span is NONE; a percent with no span
+  is ``progress_field``.
+* THE SLACK RUN (``slack_text``; NUMBERS, LAW 1) follows the label's delta in the label's mono
+  run — part of the label's BOX, so it is judged for overlap with the label — and reads ``DS v d``,
+  ``DS v d (target)`` or ``DS v d (was p d, ±c d)``: two decimals, a minus only U+2212, the change
+  always signed; ``|was + change - now| <= 0.01`` (each figure is rounded alone, so they may miss
+  by one hundredth, never two); at most one ``(target)`` a slide; no run on a REMOVED row, a risk
+  or a Timeline item. ``slack_legend`` (LAW 1): a run exactly when ONE ``slack`` entry, reading
+  ``DS: driving slack to <name> (working days)`` with a name that is not blank (an undrawn
+  target is ``Unique ID N``, never an empty name: RA-04).
+
+The done part's shading is two shapes of its item (:data:`DONE_KINDS`), drawn right after its bar
+— a ``done-span`` over the bar from its left end and, when it stops short of the bar's right end,
+a 1-pt ``done-mark`` ending at ``progress_x`` — inside their own bar, which is judged, so the
+overlap sweep skips them.
+
 FIELDS THE LAYOUT MAY ADD (read with today's behaviour as the default, so the oracle judges the
 tree before and after the layout stage):
 
@@ -159,10 +217,14 @@ tree before and after the layout stage):
 
 from __future__ import annotations
 
+import ast
 import datetime as dt
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from itertools import pairwise
 from typing import Any
 
@@ -275,6 +337,39 @@ DATE_FAULT_KINDS: tuple[str, ...] = (
     "date_run_nearer_other_shape",  # another item's shape nearer an outside run than its own bar
 )
 
+# ── the finished part and the slack run (LODESTAR 2.5: the module docstring) ───────────────────
+
+#: What the finished part of a bar, its legend entry, the slack run and its legend entry are held
+#: to (the module docstring, "THE FINISHED PART AND THE SLACK RUN").
+PROGRESS_FAULT_KINDS: tuple[str, ...] = (
+    "progress_field",  # the progress fields disagree with one another, or sit where none may
+    "progress_x",  # the span does not end where the done part, the dates and the scale say
+    "progress_legend",  # a shaded bar and no "progress" entry, or the entry and nothing shaded
+    "summary_shaded",  # an item the FILE marks Summary carries a finished part (L-1)
+    "slack_text",  # a slack run not as written, off by more than 0.01, or where none may be
+    "slack_legend",  # a run and not exactly one slack entry, or an entry with no name
+)
+#: The two shapes the shading is drawn as, inside their own bar (the overlap sweep skips them).
+DONE_KINDS: tuple[str, ...] = ("done-span", "done-mark")
+#: A bar is never drawn under 3 pt: the uncut bar's end is ``max(x(finish), a + BAR_FLOOR)``.
+BAR_FLOOR = 3
+#: The done MARK: the thin line where "done" ends (ruling 22), this wide, ending at the span's end.
+DONE_MARK_W = 1.0
+#: How far the span's end may lie from the oracle's own, in points (a whole bar: exactly).
+PROGRESS_TOL = Fraction(1, 10**6)
+#: A slack run: ``DS v d``, ``DS v d (target)`` or ``DS v d (was p d, ±c d)`` — two decimals, a
+#: minus only U+2212 (never the ASCII hyphen), the change always signed.
+SLACK_RUN = re.compile(
+    "^DS (\u2212?[0-9]+\\.[0-9]{2}) d"
+    "( \\(target\\)| \\(was (\u2212?[0-9]+\\.[0-9]{2}) d, ([+\u2212][0-9]+\\.[0-9]{2}) d\\))?$"
+)
+#: How far ``was + change`` may miss ``now``: each is rounded to two decimals ALONE.
+SLACK_TOL = Decimal("0.01")
+#: The slack legend entry's words; the name must not be blank.
+SLACK_LEGEND = re.compile("^DS: driving slack to (.+) \\(working days\\)$")
+#: A Compare row's status when only its ghost is drawn (the oracle reads the layout's word).
+REMOVED_STATUS = "removed"
+
 FAULT_KINDS: tuple[str, ...] = (
     "off_slide",  # a text's ink box leaves the slide
     "shape_off_slide",  # a bar, diamond, triangle, ghost, check or connector leaves the slide
@@ -303,6 +398,7 @@ FAULT_KINDS: tuple[str, ...] = (
     "marker_on_text",  # the data-date marker's triangle lies on a text (a year label)
     "caption_on_legend",  # the data-date caption lies on the legend's rule or on a legend symbol
     *DATE_FAULT_KINDS,  # a bar's two date runs (LODESTAR 2.4)
+    *PROGRESS_FAULT_KINDS,  # the finished part and the slack run (LODESTAR 2.5)
 )
 ADVISORY_KINDS: tuple[str, ...] = (
     "link_shaft_on_text",  # F5: a logic link's shaft passes behind a text
@@ -339,10 +435,10 @@ class Box:
 @dataclass(frozen=True)
 class Glyph:
     """One painted shape, by its bounding box. ``kind`` is what it is (bar | diamond | triangle |
-    ghost | check | connector | legend | rule | marker); ``form`` how its ink fills that box — a
-    ``rect``, a ``diamond`` (the rhombus inscribed in it), a ``triangle`` (apex up, as a risk is
-    drawn), a ``tip`` (apex DOWN, as the data-date marker is) or a ``disc`` — so a text beside
-    a diamond's empty corner is not called an overlap."""
+    ghost | check | connector | legend | rule | marker | done-span | done-mark); ``form`` how its
+    ink fills that box — a ``rect``, a ``diamond`` (the rhombus inscribed in it), a ``triangle``
+    (apex up, as a risk is drawn), a ``tip`` (apex DOWN, as the data-date marker is) or a
+    ``disc`` — so a text beside a diamond's empty corner is not called an overlap."""
 
     kind: str
     owner: str
@@ -363,6 +459,17 @@ class Fault:
         return f"{self.kind} [{self.where}] {self.detail}"
 
 
+#: One item's selected extra fields with a value, ``(label, value)`` in selection order (R-6).
+Run = tuple[tuple[str, str], ...]
+
+
+def extras_run(run: Run) -> str:
+    """The text a label carries for ``run`` after its whole label (A177's R-6), written HERE from
+    the case's own fields and values: ``" · <label> <value>"`` per field, in order, a field whose
+    value is empty skipped."""
+    return "".join(f" \u00b7 {label} {value}" for label, value in run if value)
+
+
 @dataclass(frozen=True)
 class Expect:
     """What the operator's data says must be on the slide: the swimlane names as the list spells
@@ -372,6 +479,18 @@ class Expect:
     items: tuple[tuple[str, str], ...] = ()
     #: the title the caller asked for ("" = not checked): the painted line(s) must spell it
     title: str = ""
+    #: LODESTAR 2.5 — the UNIQUE IDs (``uid``) of the drawn items the FILE marks Summary: never
+    #: shaded at any percent (A176's L-1). By Unique ID, never by name (a name can repeat). The
+    #: layout cannot say which item is a summary (its ``done_part`` is ``None`` either way), so
+    #: the caller, who read the file, does.
+    summaries: tuple[str, ...] = ()
+    #: LODESTAR 2.5 (A177's R-6) — the extras run a bar's label ends with when it has NO date runs:
+    #: per drawn item, by its INDEX in the layout's ``items`` (its identity on this slide — two
+    #: rows sharing swimlane AND name never share one: R-7's lesson), the runs it may carry, each
+    #: the SELECTED fields holding a value as ``(label, value)`` in selection order. One run as a
+    #: rule; more only where the caller cannot say which of two namesakes is whose (the deck
+    #: oracle's d.14 then matches them). An item not named carries none. Built from the CASE.
+    extras: tuple[tuple[int, tuple[Run, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -402,6 +521,31 @@ class Dated:
     start: str | None
     finish: str | None
     runs: tuple[DateRun, ...] = ()
+
+
+@dataclass(frozen=True)
+class Shading:
+    """What the finished-part and slack rules judge of one item, AS THE LAYOUT EMITS IT: the
+    shape its shading belongs to (``x0`` / ``x1``, ``None``: no current bar) and its own dates as
+    ISO text (a Compare row's CURRENT dates), its ``progress`` / ``progress_x`` / ``done_part``
+    and its slack run."""
+
+    owner: str
+    name: str
+    uid: str
+    #: a Compare row (it carries its dates by side), not a Timeline item
+    compare: bool
+    milestone: bool
+    risk: bool
+    removed: bool
+    x0: float | None
+    x1: float | None
+    start: str | None
+    finish: str | None
+    progress: float | None
+    progress_x: float | None
+    done_part: float | None
+    slack: str
 
 
 @dataclass
@@ -453,6 +597,13 @@ class Scene:
     chart: tuple[float, float] = (float("-inf"), float("inf"))
     #: per item, in the items' order: what the date-run rules judge
     dated: list[Dated] = field(default_factory=list)
+    #: LODESTAR 2.5 — per item, in the items' order: what the finished-part and slack rules judge;
+    #: the slide's plotted span (``t0`` / ``t1``, ISO; ``None``: the layout carries none) and its
+    #: legend entries as ``(kind, label)``
+    shading: list[Shading] = field(default_factory=list)
+    t0: str | None = None
+    t1: str | None = None
+    legend: list[tuple[str, str]] = field(default_factory=list)
 
 
 # ── reading a layout (the dataclass or its JSON) ──────────────────────────────────────────────
@@ -528,6 +679,35 @@ def _dated(
     return Dated(owner, name, label, what, own, _mdy(dates[0]), _mdy(dates[1]), runs)
 
 
+def _opt(obj: Any, name: str) -> float | None:
+    value = _get(obj, name)
+    return None if value is None else float(value)
+
+
+def _shading(p: Any, owner: str, name: str, slack: str) -> Shading:
+    """One item's finished-part fields and slack run, read as emitted (the module docstring,
+    THE FINISHED PART AND THE SLACK RUN): a Compare row's dates are its CURRENT side's."""
+    compare = any(_get(p, key, _ABSENT) is not _ABSENT for key in _COMPARE_DATES)
+    (start, finish), _prior = _dates_of(p)
+    return Shading(
+        owner,
+        name,
+        str(_get(p, "uid", "") or ""),
+        compare,
+        bool(_get(p, "milestone")),
+        _get(p, "kind", "item") == "risk",
+        compare and _get(p, "status") == REMOVED_STATUS,
+        _opt(p, "x0"),
+        _opt(p, "x1"),
+        None if start is None else str(start),
+        None if finish is None else str(finish),
+        _opt(p, "progress"),
+        _opt(p, "progress_x"),
+        _opt(p, "done_part"),
+        slack,
+    )
+
+
 class _Builder:
     def __init__(self, layout: Any, measured: Mapping[tuple[str, int], tuple[float, float]] | None):
         self.lay = layout
@@ -598,6 +778,8 @@ def scene(
     lanes_y1 = _num(lay, "lanes_y1", 0.0)
     sc.chart = (_num(lay, "x0", 0.0), _num(lay, "x1", sc.w))
     sc.legend_y0 = _num(lay, "legend_y0", sc.h)
+    t0, t1 = _get(lay, "t0"), _get(lay, "t1")
+    sc.t0, sc.t1 = (None if t0 is None else str(t0)), (None if t1 is None else str(t1))
     title, subtitle = str(_get(lay, "title", "") or ""), str(_get(lay, "subtitle", "") or "")
     sc.operator_strings += [
         str(_get(lay, "prior_source", "") or ""),
@@ -709,14 +891,29 @@ def scene(
                 px1 = _num(p, "x1", px0)
                 b.glyph("bar", owner, px0, y - bar_h / 2, px1, y + bar_h / 2)
                 bar = (min(px0, px1), max(px0, px1))
+                # LODESTAR 2.5: its finished part, RIGHT AFTER the bar — so the bar stays the
+                # item's first shape wherever a rule names the first one it meets
+                done_x = _get(p, "progress_x")
+                if done_x is not None:
+                    dx = float(done_x)
+                    b.glyph("done-span", owner, px0, y - bar_h / 2, dx, y + bar_h / 2)
+                    if dx < px1:
+                        mark0 = max(float(px0), dx - DONE_MARK_W)
+                        b.glyph("done-mark", owner, mark0, y - bar_h / 2, dx, y + bar_h / 2)
         if _get(p, "done") and _get(p, "done_x") is not None:
             cx, r = _num(p, "done_x", 0.0), _num(p, "done_r", 0.0)
             b.glyph("check", owner, cx - r, y - r, cx + r, y + r, "disc")
-        # the label: one run, or the wrapped lines; a delta / impact run follows the last line
+        # the label: one run, or the wrapped lines; a delta / impact run follows the last line —
+        # and, on a Compare row (LODESTAR 2.5), its driving-slack run after the delta, in the
+        # same mono run (a risk keeps its impact, or its delta)
         pt = _num(p, "label_pt", label_pt)
         label, badge = str(_get(p, "label", "") or ""), str(_get(p, "badge", "") or "")
         anchor = str(_get(p, "label_anchor", "start") or "start")
-        extra = str((_get(p, "impact") or _get(p, "delta") if risk else _get(p, "delta")) or "")
+        slack = str(_get(p, "slack", "") or "")
+        if risk:
+            extra = str((_get(p, "impact") or _get(p, "delta")) or "")
+        else:
+            extra = " ".join(x for x in (str(_get(p, "delta") or ""), slack) if x)
         x = _num(p, "label_x", 0.0)
         if anchor == "end" and badge:
             x -= _num(p, "badge_w", 0.0) + 2.0
@@ -765,6 +962,7 @@ def scene(
             set_in = bool(_get(p, f"{key}_inside"))
             runs.append(DateRun(role, text, None if rx is None else float(rx), how, set_in))
         sc.dated.append(_dated(p, owner, name, label, bar, tuple(runs)))
+        sc.shading.append(_shading(p, owner, name, slack))
 
     # ── the logic links (reported, never failed: flag F5) ──
     for i, ln in enumerate(_get(lay, "links", ()) or ()):
@@ -846,6 +1044,7 @@ def scene(
                 "legend", owner, ex, cy - LEGEND_SYM_H / 2, ex + LEGEND_SYM_W, cy + LEGEND_SYM_H / 2
             )
         box = b.text("legend", label, ex + LEGEND_TEXT_DX, ey, legend_pt, om.SANS_400, owner)
+        sc.legend.append((str(_get(e, "kind", "") or ""), label))
         if _get(e, "kind") == "lane":
             sc.legend_lanes.append(label)
         if box is not None and _get(e, "w") is not None:
@@ -937,7 +1136,8 @@ def segmentation(whole: str, lines: Sequence[str]) -> tuple[bool, list[str]]:
 
 def _sweep(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
     """Every intersecting pair among the texts and the shapes, classified."""
-    rects: list[Box | Glyph] = [*sc.texts, *sc.glyphs]
+    # a done span or mark lies inside its own bar, which is judged: it is skipped here
+    rects: list[Box | Glyph] = [*sc.texts, *(g for g in sc.glyphs if g.kind not in DONE_KINDS)]
     rects.sort(key=lambda o: o.x0)
     inside_of = {f"item:{i}" for i, _n, _l, _t, inside, _bar in sc.items if inside}
     told: set[tuple[str, int, str, str]] = set()  # a connector is two shapes, one overlap
@@ -1213,10 +1413,14 @@ def _widest(t: Box, anchor: str, faces: Sequence[str]) -> tuple[float, float]:
     return (t.x1 - width, t.x1) if anchor == "end" else (t.x0, t.x0 + width)
 
 
-def _date_faults(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
+def _date_faults(sc: Scene, expect: Expect | None, out: list[Fault], notes: list[Fault]) -> None:
     """A bar's two date runs (the module docstring, THE DATE RUNS OF A BAR) — everything but a
-    run's ink on other ink, which :func:`_sweep` names with every other overlap."""
+    run's ink on other ink, which :func:`_sweep` names with every other overlap. ``expect``
+    gives each item's extras run (R-6; ``None``: no item carries one)."""
     boxes = {(t.owner, t.role): t for t in sc.texts if t.role in DATE_ROLES}
+    tails: dict[str, list[str]] = {}
+    for i, runs in expect.extras if expect is not None else ():
+        tails.setdefault(f"item:{i}", []).extend(extras_run(r) for r in runs)
     shapes = [g for g in sc.glyphs if g.owner.startswith("item:")]
     for d in sc.dated:
         if d.bar is None:
@@ -1243,11 +1447,21 @@ def _date_faults(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
                 detail = f"{d.label!r} still carries {', '.join(twice)} beside its date runs"
                 out.append(Fault("dates_not_once", d.owner, detail))
         elif not d.runs and d.start and d.finish:
+            # R-6: the old label, then EXACTLY the item's extras run, and nothing else
             ends = [f"({d.start} \u2013 {d.finish})"]
             if d.start == d.finish:
                 ends.append(f"({d.finish})")
-            if not label.endswith(tuple(ends)):
-                detail = f"a {d.what} with no date runs, and {d.label!r} does not end {ends[0]!r}"
+            runs = tails.get(d.owner) or [""]
+            whole = {" ".join(f"{name} {end}{run}".split()) for end in ends for run in runs}
+            if label not in whole:
+                tail = " ".join(f"{ends[0]}{runs[0]}".split())
+                said = f"a {d.what} with no date runs, and {d.label!r}"
+                endings = tuple(" ".join(f"{e}{r}".split()) for e in ends for r in runs)
+                if not label.endswith(endings):
+                    detail = f"{said} does not end {tail!r}"
+                else:
+                    want = f"{name} {tail}"
+                    detail = f"{said} is not {want!r}: the old label, its extras run, nothing else"
                 out.append(Fault("dates_not_once", d.owner, detail))
         # ── where each run stands ──
         for r in d.runs:
@@ -1332,15 +1546,234 @@ def _date_faults(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
                     out.append(Fault("date_runs_too_close", d.owner, detail))
 
 
+def _day(iso: str | None) -> dt.date | None:
+    try:
+        return None if iso is None else dt.date.fromisoformat(iso)
+    except ValueError:
+        return None
+
+
+def _expected_x(sc: Scene, s: Shading) -> Fraction | str | None:
+    """Where ``s``'s shading must end, by the oracle's OWN arithmetic (the module docstring):
+    ``None`` — no span; a :class:`~fractions.Fraction` — the span's end; a ``str`` — why the
+    layout cannot be judged (it carries no dates or no scale for a done part)."""
+    part = s.done_part
+    if part is None or s.milestone or s.risk or s.x0 is None or s.x1 is None:
+        return None
+    start, finish, t0, t1 = _day(s.start), _day(s.finish), _day(sc.t0), _day(sc.t1)
+    if start is None or finish is None:
+        return None  # no current bar (a removed row's); progress_field names a span on one
+    if t0 is None or t1 is None or t1 <= t0:
+        return f"the slide's span t0 {sc.t0!r} .. t1 {sc.t1!r} cannot place a done part"
+    exact = Decimal(repr(part))
+    if part < 1 and start < t0:  # cut at the window's left edge (D-5): decided in WHOLE days
+        k = (exact * (finish - start).days).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+        if k <= (t0 - start).days:
+            return None  # the done point lies on or before the window's first day (L-16)
+    if part >= 1:
+        return Fraction(s.x1)  # exactly the drawn right end
+    span = Fraction((t1 - t0).days)
+    x0, x1 = Fraction(sc.chart[0]), Fraction(sc.chart[1])
+    a = x0 + Fraction((start - t0).days) / span * (x1 - x0)
+    b = max(x0 + Fraction((finish - t0).days) / span * (x1 - x0), a + BAR_FLOOR)
+    return min(max(a + Fraction(exact) * (b - a), Fraction(s.x0)), Fraction(s.x1))
+
+
+def _slack_number(text: str) -> Decimal:
+    return Decimal(text.replace("\u2212", "-"))
+
+
+def _progress_faults(sc: Scene, expect: Expect | None, out: list[Fault]) -> None:
+    """The finished part, its legend entry, the slack run and its legend entry (the module
+    docstring, THE FINISHED PART AND THE SLACK RUN). No rule reads the data date."""
+    summaries = set(expect.summaries) if expect is not None else set()
+    targets: list[str] = []
+    for s in sc.shading:
+        who = f"{s.name!r} (UID {s.uid or '-'})"
+        px = s.progress_x
+        # ── the fields, one against another ──
+        said = []
+        if (s.progress is None) != (px is None):
+            said.append(f"progress {s.progress!r} with progress_x {px!r}")
+        if s.progress is not None and not 0 < s.progress <= 100:
+            said.append(f"progress {s.progress!r} is not in (0, 100]")
+        if s.done_part is not None and not 0 < s.done_part <= 1:
+            said.append(f"done_part {s.done_part!r} is not in (0, 1]")
+        if (px is not None or s.done_part is not None) and (s.milestone or s.risk):
+            what = "a risk" if s.risk else "a milestone"
+            said.append(f"{what} carries done_part {s.done_part!r} / progress_x {px!r}")
+        if px is not None and (s.x0 is None or s.x1 is None or (s.compare and s.finish is None)):
+            said.append(f"progress_x {px!r} with no current bar")
+        elif px is not None and s.x0 is not None and s.x1 is not None:
+            lo, hi = min(s.x0, s.x1), max(s.x0, s.x1)
+            if px < lo - 1e-6 or px > hi + 1e-6:
+                said.append(f"progress_x {px!r} outside its bar x {lo!r}..{hi!r}")
+        if said:
+            out.append(Fault("progress_field", s.owner, f"{who}: {'; '.join(said)}"))
+        # ── where the shading ends ──
+        want = _expected_x(sc, s)
+        if isinstance(want, str):
+            out.append(Fault("progress_x", s.owner, f"{who}: {want}"))
+        elif want is None or px is None:
+            if (want is None) != (px is None):
+                exp = "no span" if want is None else f"a span to x {float(want):.6f}"
+                detail = f"{who}: progress_x {px!r} where done_part {s.done_part!r} gives {exp}"
+                out.append(Fault("progress_x", s.owner, detail))
+        elif (s.done_part is not None and s.done_part >= 1 and px != s.x1) or abs(
+            Fraction(px) - want
+        ) > PROGRESS_TOL:
+            detail = f"{who}: progress_x {px!r}, done_part {s.done_part!r} gives {float(want)!r}"
+            out.append(Fault("progress_x", s.owner, detail))
+        # ── a summary is never shaded (L-1) ──
+        carries = s.done_part is not None or s.progress is not None or px is not None
+        if s.uid and s.uid in summaries and carries:
+            detail = f"{who} is a summary and carries done_part {s.done_part!r}, "
+            detail += f"progress {s.progress!r}, progress_x {px!r}"
+            out.append(Fault("summary_shaded", s.owner, detail))
+        # ── the slack run ──
+        if not s.slack:
+            continue
+        where = []
+        if not s.compare:
+            where.append("a Timeline item")
+        elif s.removed:
+            where.append("a REMOVED row")
+        if s.risk:
+            where.append("a risk")
+        if where:
+            detail = f"{who} is {' and '.join(where)} and carries the run {s.slack!r}"
+            out.append(Fault("slack_text", s.owner, detail))
+        m = SLACK_RUN.match(s.slack)
+        if m is None:
+            detail = (
+                f"{who}: {s.slack!r} is not 'DS v d', 'DS v d (target)' or 'DS v d (was p d, ±c d)'"
+            )
+            out.append(Fault("slack_text", s.owner, detail))
+            continue
+        if m.group(2) == " (target)":
+            targets.append(s.owner)
+        if m.group(3) is not None:
+            now, was, change = (_slack_number(m.group(g)) for g in (1, 3, 4))
+            if abs(was + change - now) > SLACK_TOL:
+                detail = f"{who}: {s.slack!r} — was {was} + change {change} is not now {now}"
+                out.append(Fault("slack_text", s.owner, f"{detail} (within {SLACK_TOL})"))
+    if len(targets) > 1:
+        detail = f"{len(targets)} runs read (target): {', '.join(targets)}"
+        out.append(Fault("slack_text", "slide", detail))
+    # ── the legend ──
+    shaded = any(s.progress_x is not None for s in sc.shading)
+    entries = [label for kind, label in sc.legend if kind == "progress"]
+    if len(entries) != (1 if shaded else 0):
+        detail = f"{len(entries)} 'progress' entr(ies), and {'a' if shaded else 'no'} shaded bar"
+        out.append(Fault("progress_legend", "legend", detail))
+    runs = any(s.slack for s in sc.shading)
+    slack_entries = [label for kind, label in sc.legend if kind == "slack"]
+    if len(slack_entries) != (1 if runs else 0):
+        detail = f"{len(slack_entries)} 'slack' entr(ies), and {'a' if runs else 'no'} slack run"
+        out.append(Fault("slack_legend", "legend", detail))
+    for label in slack_entries:
+        m = SLACK_LEGEND.match(label)
+        if m is None or not m.group(1).strip():
+            detail = (
+                f"{label!r} does not name the target (DS: driving slack to <name> (working days))"
+            )
+            out.append(Fault("slack_legend", "legend", detail))
+
+
+def _names_row(entry: str, lane: str, name: str) -> bool:
+    """A177's R-13 OD-1 and F1 — whether a ``left_off`` entry names the row ``(lane, name)``:
+    exactly the ONE swimlane and name the product wrote into it, read in the product's OWN words —
+    ``f"{i.lane} · {i.name} ({item_when(i)}, {spoken.at(i.row, i.uid)})"`` (a Timeline item,
+    ``reports/onepager.py``) or ``f"{r.lane} · {r.name} — {r.status} ({_row_when(r)})"`` (a
+    Compare row, ``reports/onepager_compare.py``).
+
+    The entry is read from the RIGHT. Its trailing group (from the LAST ``" ("`` to the closing
+    ``")"``) holds no parenthesis: ``item_when`` / ``_row_when`` are ``m/d/yy`` dates joined by
+    ``" to "`` and ``", "`` (``prior …`` / ``current …``), ``Words.at`` is ``row <n>`` (a sheet
+    row) or, for a schedule's task, ``Unique ID <n>`` — ``str(task.uid)`` of the reader's
+    ``int(raw)``, so a whole number that may be NEGATIVE (``schedule_read`` reads ``-5``; a
+    restored record's is checked by ``session_payload._UID``). A group ending ``row <n>`` /
+    ``Unique ID <n>`` is a Timeline entry's; one that is empty or starts ``prior `` /
+    ``current `` is a Compare entry's, and then
+    `` — <status>`` (one of the seven ``onepager_compare.STATUSES`` words) is stripped too. What
+    remains must EQUAL ``"<swimlane> · <name>"``: the name exactly, the swimlane by its identity
+    (:func:`_fold`). So a name that is a prefix of another row's ('Pour' / 'Pour (phase 2)') or
+    inside it ('464' / 'R1464') never matches that row's entry, and a name holding ``" ("``,
+    ``" · "`` or ``" — "`` still matches its own. A risk's entry (``"risk: <swimlane> · …"``)
+    names no row (its remainder starts ``"risk: "``) — unless a swimlane is itself named
+    ``"risk: …"``: on a Timeline slide the product's own text cannot tell the two apart; on a
+    Compare slide it can (a compared row's entry carries `` — <status>`` and a prior/current
+    group, a risk's does not), but this reader is not told the slide's kind, so there such a
+    risk entry may stand for a row of that swimlane — a blind spot that can only HIDE a missing
+    row, never invent one (no swimlane of either population is named so; F1-v-r1). An entry in
+    neither shape names nothing. A STRUCTURED entry (a mapping with ``name`` and ``lane``, which
+    :func:`scene` keeps as ``"<name> <mapping>"``; no product writes one) names the row whose
+    name and swimlane it holds."""
+    head = f"{name} {{"
+    if entry.startswith(head):
+        try:
+            held = ast.literal_eval(entry[len(head) - 1 :])
+        except (ValueError, SyntaxError):
+            held = None
+        if isinstance(held, dict) and held.get("name") == name:
+            return _fold(str(held.get("lane", ""))) == _fold(lane)
+    at = entry.rfind(" (")
+    if at < 0 or not entry.endswith(")"):
+        return False
+    group, rest = entry[at + 2 : -1], entry[:at]
+    if "(" in group or ")" in group:
+        return False
+    if re.fullmatch(r"(?:.*, )?(?:row [0-9]+|Unique ID -?[0-9]+)", group, re.DOTALL) is None:
+        if group and not group.startswith(("prior ", "current ")):
+            return False
+        statuses = ("slipped", "pulled in", "start moved", "unchanged", "new", "removed")
+        tail = next(
+            (f" — {s}" for s in (*statuses, "ambiguous") if rest.endswith(f" — {s}")),
+            None,
+        )
+        if tail is None:
+            return False
+        rest = rest[: -len(tail)]
+    mine = f" · {name}"
+    return rest.endswith(mine) and _fold(rest[: -len(mine)]) == _fold(lane)
+
+
 def _expect_faults(sc: Scene, expect: Expect, out: list[Fault]) -> None:
+    # A177's R-7: two rows may share swimlane AND name — each expected row is one drawn item of
+    # that swimlane and name, or one ``left_off`` entry naming it (:func:`_names_row`, R-13 OD-1)
+    # (each drawn item and each entry stands for ONE row): the rows not drawn are MATCHED to the
+    # entries — a maximum matching (augmenting paths), so no row takes the entry another needs
     lane_of = {i: name for i, name, *_rest in sc.lanes}
-    drawn = {(_fold(lane_of.get(lane, "")), name) for _i, name, lane, *_rest in sc.items}
+    drawn = Counter((_fold(lane_of.get(lane, "")), name) for _i, name, lane, *_rest in sc.items)
     spellings: dict[str, set[str]] = {}
     for lane in (*expect.lanes, *(lane for lane, _name in expect.items)):
         spellings.setdefault(_fold(lane), set()).add(lane)
-    left = "\n".join(sc.left_off)
+    left = list(sc.left_off)
+    unseen: list[tuple[str, str]] = []
     for lane, name in expect.items:
-        if (_fold(lane), name) not in drawn and name not in left:
+        if drawn[(_fold(lane), name)] > 0:
+            drawn[(_fold(lane), name)] -= 1
+        else:
+            unseen.append((lane, name))
+    holder: dict[int, int] = {}  # entry index -> the unseen row it names
+
+    def place(r: int, seen: set[int]) -> bool:
+        lane, name = unseen[r]
+        own = [j for j, e in enumerate(left) if j not in seen and name in e]
+        own = [j for j in own if _names_row(left[j], lane, name)]
+        for j in own:  # a free entry first: a namesake's chain never runs deep
+            if j not in holder:
+                holder[j] = r
+                return True
+        for j in own:
+            seen.add(j)
+            if place(holder[j], seen):
+                holder[j] = r
+                return True
+        return False
+
+    for r, (lane, name) in enumerate(unseen):
+        if not place(r, set()):
             out.append(
                 Fault("item_missing", "expect", f"{name!r} of {lane!r}: not drawn, not named")
             )
@@ -1389,7 +1822,8 @@ def judge(
     _string_faults(sc, out)
     _today_faults(sc, out, notes)
     _whose_label_faults(sc, out)
-    _date_faults(sc, out, notes)
+    _date_faults(sc, expect, out, notes)
+    _progress_faults(sc, expect, out)
     if expect is not None:
         _expect_faults(sc, expect, out)
     # the advisory report: links (flag F5), an inside label wider than its bar, short reserves

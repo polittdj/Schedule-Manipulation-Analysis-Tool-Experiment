@@ -162,6 +162,19 @@
   --viz-5-contrast: var(--accent-contrast);
   --viz-6-contrast: var(--accent-contrast);
 
+  /* The finished part of a bar of --viz-N (LODESTAR 2.5, ruling 22: a shade of the bar's colour
+     plus a thin line where done ends): the hue mixed 35 % per channel toward white when its
+     --viz-N-contrast ink is darker than the bar, else toward black, rounded half-up in integers,
+     (13 * hue + 7 * pole + 10) // 20. D6's 35 % toward the theme's ink was replaced: it left the
+     inside ink under 4.5:1 (2.83:1 in Bright). Recomputed per hue and view by
+     tests/web/test_onepager_bar_ink.py. */
+  --viz-1-done: #7AEADF;
+  --viz-2-done: #FFDD95;
+  --viz-3-done: #9FC2FF;
+  --viz-4-done: #C7B4FF;
+  --viz-5-done: #85E4B0;
+  --viz-6-done: #FF9F9F;
+
   /* Chart chrome */
   --grid-line: rgba(124, 144, 172, 0.14);
   --axis-line: var(--deck-500);
@@ -255,6 +268,12 @@
   --viz-4-contrast: var(--ink-darkest);
   --viz-5-contrast: var(--ink-darkest);
   --viz-6-contrast: var(--ink-darkest);
+  --viz-1-done: #62C0B9;
+  --viz-2-done: #E1B66D;
+  --viz-3-done: #87AFF9;
+  --viz-4-done: #B39CF5;
+  --viz-5-done: #6BB48D;
+  --viz-6-done: #F48585;
 
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;
@@ -323,6 +342,12 @@
   --viz-4: #C9B6FF;
   --viz-5: #5BFF9E;
   --viz-6: #FF7B7B;
+  --viz-1-done: #8DF3EB;
+  --viz-2-done: #FFE28B;
+  --viz-3-done: #B0D2FF;
+  --viz-4-done: #DCD0FF;
+  --viz-5-done: #94FFC0;
+  --viz-6-done: #FFA9A9;
 
   --grid-line: rgba(255, 255, 255, 0.22);
   --axis-line: #FFFFFF;
@@ -392,6 +417,12 @@
   --viz-4: #C9B6FF;
   --viz-5: #4DE89A;
   --viz-6: #FF6E6E;
+  --viz-1-done: #82F0E4;
+  --viz-2-done: #FFDD95;
+  --viz-3-done: #A1CCFF;
+  --viz-4-done: #DCD0FF;
+  --viz-5-done: #8BF0BD;
+  --viz-6-done: #FFA1A1;
 
   --grid-line: rgba(62, 232, 214, 0.10);
   --axis-line: rgba(62, 232, 214, 0.28);
@@ -674,6 +705,12 @@
   --viz-4-contrast: var(--ink-darkest);
   --viz-5-contrast: var(--ink-darkest);
   --viz-6-contrast: var(--ink-darkest);
+  --viz-1-done: #62C0B9;
+  --viz-2-done: #E1B66D;
+  --viz-3-done: #87AFF9;
+  --viz-4-done: #B39CF5;
+  --viz-5-done: #6BB48D;
+  --viz-6-done: #F48585;
 
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;
