@@ -219,3 +219,26 @@
   x6 the page holds 3 pages and prints 3 sheets. The lead's wait hunk is therefore UNPROVEN (kept uncommitted).
   Because one sheet where three are expected is a LAW 1 question (what IS that sheet?), an investigator (Opus) and an
   adversarial check (Fable) are diagnosing it (wf_c6c07513-f3e) before anything is called a test defect.
+
+## R-199 (2026-12-18 11:30Z) — CI's red witness DIAGNOSED: the lead's hypothesis was RIGHT, its refutation was WRONG; a PRODUCT defect: THE FREEZE REOPENS
+- PW-DIAG (Opus) + PW-CHECK (Fable, three forcing methods of its own): a deck page arrives WITHOUT its slides and fetches
+  them from /api/state at boot; `window.LSStudio` exists before the answer. A print before the answer finds no slides and
+  prints the one-slide zone: ONE sheet, slide 1 of K. A 150 ms delay of the answer reproduces CI's exact signature
+  ("Letter: prints 1 sheets, not 3", A4 clean, [pair] only: Compare's /api/state takes ~10x Timeline's).
+- THE LEAD'S ERROR (R-198): the refutation throttled the RENDERER's CPU; the answer comes from the in-process Python
+  server, which throttling does not slow — the check could not refute the claim (QC-1's last bullet). The hypothesis stood.
+- TEST half (carried locally as 96097ce): open_page waits for the boot fetch to settle (the predicate
+  test_lodestar_page_space_browser.py already uses); red -> green under the forced delay; 20 of 20 green three ways; four
+  @page mutants still red by size; 7 exposed tests + 58 guard tests that passed without measuring the deck are closed.
+  CI's "browser" job on aba695c: 1,796 passed, the SAME one test failed — nothing else red there.
+- PRODUCT (created by 2.5's paged deck), RULED BUILD in 2.5.0: the browser's own print (Ctrl+P) before the answer lands
+  prints 1 marked sheet of K with slides 2..K silently missing; a LOST boot answer is never asked again, so every print
+  from that page (the Print button too) is 1 sheet. Measured /api/state on a Compare: 56-69 ms at 130 rows, ~0.5 s at
+  1,000, ~0.9 s at 2,000 — an operator-sized file opens that window for most of a second. Every sheet that prints IS
+  marked, so the marking holds; but lane P's own rule is "every sheet marked, or ONE sheet that says so", and a deck that
+  prints short without a word is the silent wrong answer this project refuses. Remedy ruled: while a 2+-slide deck is not
+  held, any print gives the guard's ONE marked sheet saying the slides are not loaded; a failed boot fetch is asked again
+  (bounded); once held, the print is what it is today. PRT-B Opus -> PRT-V FABLE (wf_101d9dd3-982, tree $B/wt/PRT).
+- RVT (Sonnet + Opus): SRC-RV's T-1 / T-2 / T-3 witnessed (rvF5b, the four- and five-place cuts, rvD5, rvC1 red by name;
+  the 2,762-day bar is Large Test File2's UID 7376). Three docstring wordings (X-a/b/c) -> WP-3.
+- aba695c is NOT the build: the freeze head will be 96097ce + PRT + rebuild, with a new full CI run.
