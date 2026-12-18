@@ -76,3 +76,31 @@
   census instrument rewritten, clock pinned, DD-B's NUMBERS line reproduces EXACTLY: 72/72/67/67/0/10375/274) and DD-RV1
   (0 PRODUCT, 0 TEETH open; DD-final-on-f197e16.patch == T) were done; DD-V2 (Fable) and R12-FIX4 were cut and RESUMED
   00:41Z (same run ids). census_dd.py.txt is committed this time (session20/dd-instr).
+
+## R-192 (2026-12-18 03:00Z) — lane P CI 12/12; R1 + R2 DONE and pushed; DD DONE (second verifier + its teeth); R3 + R4 launched
+- CI on d02bbcb (lane P): 12 of 12 success at 02:48Z (test 3.11 / 3.13 took about 3 h). Read off the check-runs API.
+- R1 + R2: R12-FIX4 (Opus) fixed F-MEM by capping the string token at 256 escapes per match (`_ESCAPES_PER_MATCH`), the
+  rest continued by `_JSON_STRING_REST`. It REJECTED the other verifier's remedies (B) and (E) on measurement: each moves a
+  decision on damaged texts. R12-RV3 (FABLE): HOLDS — 0 decisions / sentences moved on 12,093,235 exhaustive texts + 246
+  door cases, 3.13 == 3.10; a 32 KB PDF's restore peak 2,069 MB -> 121 MB (= f197e16); under RLIMIT_AS 1,500 MB the pre-fix
+  tree answers 500, T answers 200 by name. T-A … T-E witnessed (H13c, D14, D14b, S6c, H12e, X7 red by name). Carried:
+  f135412, pushed 02:48Z. Stage E backlog: RV3 TEETH-1 (nothing holds the REST pattern's chunk size; cost only), TEETH-2
+  (the reader-side budget edge, pre-existing), TEXT-1 (W15m's docstring cites a scratch probe). Disclosed in the ADR:
+  text outside a string that is no bracket scans 3.1-3.6x slower per byte than before (never the worst family).
+- DD: DD-V2 (FABLE second verifier): 0 PRODUCT; R-178 holds by independent oracles (72 files' drawn date vs ElementTree's
+  StatusDate; 576 restores 0 bad; the committed census reproduced on both trees; LAW 1 differential byte-identical).
+  ITS T-1 REFUTES R-189's "the xlsx draws no data date": the workbook's Notes sheet states the deck's slide count, which
+  moves with the date (the product is right; the lead's ruling and one docstring were wrong). RULED: T-1, T-2, T-4 are
+  survivors on the NUMBERS seam -> fixed NOW (ADR-0564), T-3 + TEXT-1 with them: DD-FIX3 (Sonnet, tests only, 11 witnesses,
+  module 73 passed) and DD-RV2 (Opus): X1, X2, X4a, X4b, X14, X15, Z2a each red by name; DD-V2's surviving list is EMPTY.
+  DD's final tree = f197e16 + session20/wip/DD-final2-on-f197e16.patch. DDV1-X1's two onepager.py docstrings fixed by the
+  lead at the carry-in (comment-only). Carried LOCALLY (not pushed while R1 + R2's CI runs): `git apply -3` clean, 18 files.
+- THE .mpp "LODESTAR is stopping" FLAKE (local, combined runs under load; 2 in lane P's gate, 27 in R1 + R2's; each passes
+  alone; CI's full suite on d02bbcb did NOT show it): `mpp_bridge._STOPPED` is process-global and never cleared by design;
+  tests/lodestar/conftest.py swaps in a fresh Event per test. The lead's HYPOTHESIS (UNVERIFIED): a Quit's stop() that runs
+  after its test's teardown sets the NEXT test's Event (or the real one, for tests outside tests/lodestar). Six bisect pairs
+  (intake, restore_api, pyz, py310, installer, state_docs + the failing test) did not reproduce it. Also measured by DD-FIX2:
+  a process with a moved clock sweeps other processes' in-flight conversion folders in a shared /tmp (agents now use a
+  private TMPDIR). Stage E: find the leaking test or disprove the hypothesis.
+- R3 + R4: tree $B/wt/R34 = local 0b4dac7 (P + R1+R2 + DD); the prototype patch applies with -3, no conflict (8 files).
+  R34-B Opus high -> R34-V1 FABLE high (wf_2012b73c-c99, 02:58Z). A second verifier (Fable) follows the fix loop.
