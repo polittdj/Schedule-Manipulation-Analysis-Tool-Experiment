@@ -313,7 +313,7 @@ def frame(
     page's JSON blocks; ``scripts`` the static scripts loaded at the end of the body."""
     tail = "".join(f'<script src="/static/{s}"></script>' for s in scripts)
     return (
-        '<!doctype html><html lang="en" translate="no" class=no-js data-theme=dark><head>'
+        '<!doctype html><html lang="en" translate="no" class=no-js data-theme=bright><head>'
         f"<meta charset=utf-8>{NO_TRANSLATE}"
         '<meta name=viewport content="width=device-width,initial-scale=1">'
         f"<title>{_e(title)} — {NAME}</title>{_HEAD}</head>"

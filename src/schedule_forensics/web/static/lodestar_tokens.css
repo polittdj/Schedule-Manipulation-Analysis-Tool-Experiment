@@ -1,8 +1,8 @@
 /* LODESTAR — the A1 "Command Deck" design tokens (ADR-0543), copied VERBATIM from the design
    handoff's tokens/ (colors, themes, typography, spacing, radii, elevation, motion) — the ONE
    place a colour value is written; every other LODESTAR rule reads these names. Four views on
-   <html data-theme>: dark (default) · bright · contrast · console (opt-in; never in exports or
-   print). The handoff's fonts.css loaded Google Fonts — forbidden here (Law 1, the air-gap): the
+   <html data-theme>: bright (the default view since LODESTAR 2.6) · dark · contrast · console
+   (opt-in; never in exports or print). The handoff's fonts.css loaded Google Fonts — forbidden here (Law 1, the air-gap): the
    three faces are vendored woff2 under /static/fonts/ (SIL OFL 1.1, fonts/LICENSE-fonts.txt).
    Polaris² does not load this file; LODESTAR loads nothing of Polaris²'s styles. */
 
@@ -79,7 +79,7 @@
   --violet-400: #A98BFF;
   --violet-500: #8A66F0;
 
-  /* ================= SEMANTIC ALIASES — DARK (default) ================= */
+  /* ========= SEMANTIC ALIASES — DARK (the token base; the default VIEW is bright) ========= */
   /* Backgrounds & surfaces */
   --bg-void: var(--deck-950);
   --bg-app: var(--deck-900);
