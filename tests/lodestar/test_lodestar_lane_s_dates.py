@@ -69,8 +69,15 @@ _OTHER_SHAPES = (
     "2025-02-07 ",
     "\uff12\uff10\uff12\uff15-\uff10\uff12-\uff10\uff17",  # 2025-02-07 in full-width digits
 )
-#: ... and the ones every interpreter reads alike: the shape, a real day.
-_THE_SHAPE = {"2025-02-07": "2025-02-07", "0001-01-01": "0001-01-01", "9999-12-31": "9999-12-31"}
+#: ... and the ones every interpreter reads alike: the shape, a real day. The two edges are the
+#: first and last days a slide can draw (lane R, R-110 N3 — moved BY NAME from 0001-01-01 and
+#: 9999-12-31, which a slide cannot draw: those are held below, refused by their own name).
+#: Was: {"2025-02-07": …, "0001-01-01": "0001-01-01", "9999-12-31": "9999-12-31"} (R-180 Q16).
+_THE_SHAPE = {"2025-02-07": "2025-02-07", "0002-01-01": "0002-01-01", "9998-12-31": "9998-12-31"}
+#: The shape, a real day, and NO slide can draw it (R-110 N3, ATTACK-R A-2): the data date is
+#: refused by name (``DATA_DATE_UNDRAWN``) and a window holding one is not taken — the same answer
+#: on every interpreter. (These were ``_THE_SHAPE``'s two edges before lane R.)
+_UNDRAWN = ("0001-01-01", "0001-12-31", "9999-01-01", "9999-12-31")
 
 #: One probe, run by THIS interpreter and by a real Python 3.10 alike: what a restore of a
 #: record holding each date does — "R <date>" restored, "X <reason>" refused — and the window.
@@ -88,23 +95,24 @@ for text in json.loads(sys.argv[2]):
         got = "X " + str(exc) + (" | touched" if sorted(vars(st)) != ["unclassified"] else "")
     out["today"][text] = got
     st = types.SimpleNamespace(unclassified=False)
-    window = [text, "9999-12-31"]
+    window = [text, "9998-12-31"]  # was "9999-12-31": no slide draws it (lane R, R-180 Q16)
     sp.restore_payload(st, {"lodestar": {"page": "timeline", "lists": {}, "window": window}})
     out["window"][text] = str(st.onepager_window)
 print(json.dumps(out, sort_keys=True))
 """
-_CASES = [*_OTHER_SHAPES, *_THE_SHAPE]
+_CASES = [*_OTHER_SHAPES, *_THE_SHAPE, *_UNDRAWN]
 
 
 def _expected() -> dict[str, dict[str, str]]:
     """The answer, written by hand (never read off the code under test)."""
     today = {t: f"X {sp.DATA_DATE_REFUSED}" for t in _OTHER_SHAPES}
     today.update({t: f"R {d}" for t, d in _THE_SHAPE.items()})
-    window = {t: "None" for t in _OTHER_SHAPES}
+    today.update({t: f"X {sp.DATA_DATE_UNDRAWN}" for t in _UNDRAWN})
+    window = {t: "None" for t in (*_OTHER_SHAPES, *_UNDRAWN)}
     window.update(
         {
             t: f"(datetime.date({int(d[:4])}, {int(d[5:7])}, {int(d[8:])}), "
-            "datetime.date(9999, 12, 31))"
+            "datetime.date(9998, 12, 31))"  # was 9999, 12, 31 (the probe's window end, moved)
             for t, d in _THE_SHAPE.items()
         }
     )
@@ -143,6 +151,21 @@ def test_a_record_data_date_of_the_shape_is_restored(text: str, day: str) -> Non
     st = types.SimpleNamespace(unclassified=False)
     sp.restore_payload(st, {sp.ROOT: {"page": "timeline", "lists": {}, "today": text}})
     assert st.onepager_today == dt.date(int(day[:4]), int(day[5:7]), int(day[8:]))
+
+
+@pytest.mark.parametrize("text", _UNDRAWN)
+def test_a_record_data_date_no_slide_can_draw_is_refused_by_name_and_touches_nothing(
+    text: str,
+) -> None:
+    """R-110 N3 (ATTACK-R A-2): a data date of the shape that no slide can draw — refused by its
+    own name, the session untouched (a data date in 9999 laid the year band into year 10000)."""
+    st = types.SimpleNamespace(unclassified=True, onepager_today=dt.date(2027, 3, 1))
+    before = dict(vars(st))
+    record = {sp.ROOT: {"page": "timeline", "lists": {}, "today": text, "marking": "cui"}}
+    with pytest.raises(sp.PayloadError) as got:
+        sp.restore_payload(st, record)
+    assert str(got.value) == sp.DATA_DATE_UNDRAWN
+    assert vars(st) == before
 
 
 @pytest.mark.parametrize("text", _OTHER_SHAPES)

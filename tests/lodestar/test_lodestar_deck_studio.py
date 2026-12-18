@@ -360,8 +360,12 @@ SENTENCE = {
     "5.0 pt): every compared row is drawn once.",
     "schedule": "This schedule needs {k} slides so that its labels stay readable (at least "
     "5.0 pt): every flagged task is drawn once.",
+    # RE-PINNED BY NAME (SRC-FIX, lead ruling R-195: E-12-F4 — under a date window the sentence
+    # says only the rows the window keeps are drawn; a LEAD NOTE). The old pin, kept:
+    #   "ssi-window": "This comparison needs {k} slides so that its labels stay readable (at least "
+    #   "5.0 pt): every compared task is drawn once.",
     "ssi-window": "This comparison needs {k} slides so that its labels stay readable (at least "
-    "5.0 pt): every compared task is drawn once.",
+    "5.0 pt): every compared task not wholly outside the date window is drawn once.",
 }
 #: K per case, as the deck draws it (P1 / the q2 probe at H): typed.
 K_OF = {"timeline": 3, "compare": 3, "schedule": 4, "ssi-window": 30}

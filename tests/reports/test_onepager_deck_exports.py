@@ -1031,11 +1031,17 @@ def test_the_workbooks_notes_take_no_page_note_but_the_k_slides_sentence() -> No
     tables = act.onepager_workbook(st, TODAY, TODAY, NAME)
     assert not isinstance(tables, str), tables
     notes = [str(r[0]) for t in tables.tables if t.title == "Notes" for r in t.rows]
+    # RE-PINNED BY NAME (SRC-FIX, lead ruling R-195: E-12-F4 + E-13-X1 — the windowed words say
+    # what the workbook holds; a LEAD NOTE). The old pin, kept:
+    #   f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
+    #   "row of the list is drawn once.",
+    #   "date window 2027-01-05 to 2027-12-31: 0 item(s) wholly outside it left off the slide "
+    #   "and this workbook",
     assert notes == [
         f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
-        "row of the list is drawn once.",
+        "row of the list not wholly outside the date window is drawn once.",
         "date window 2027-01-05 to 2027-12-31: 0 item(s) wholly outside it left off the slide "
-        "and this workbook",
+        "and off this workbook's One-Pager items table — each is named below",
     ], notes
 
 
@@ -1101,9 +1107,12 @@ def test_a_one_slide_deck_s_workbook_takes_no_page_note() -> None:
     tables = act.onepager_workbook(st, TODAY, TODAY, NAME)
     assert not isinstance(tables, str), tables
     notes = [str(r[0]) for t in tables.tables if t.title == "Notes" for r in t.rows]
+    # RE-PINNED BY NAME (SRC-FIX, lead ruling R-195: E-13-X1; a LEAD NOTE). The old pin, kept:
+    #   "date window 2027-01-05 to 2027-12-31: 0 item(s) wholly outside it left off the slide "
+    #   "and this workbook"
     assert notes == [
         "date window 2027-01-05 to 2027-12-31: 0 item(s) wholly outside it left off the slide "
-        "and this workbook"
+        "and off this workbook's One-Pager items table — each is named below"
     ], notes
     assert _export(st, "timeline", "xlsx") == _old_export(st, "timeline", "xlsx", TODAY)
 
@@ -1416,3 +1425,68 @@ def test_libreoffice_opens_k_slides(tmp_path: Path) -> None:
     pages = [el for el in root.iter() if el.tag.endswith("}page")]
     print("LibreOffice pages", len(pages), "K", k)
     assert len(pages) == k >= 2
+
+
+# ── SRC-FIX (R-195): E-12-F4 + E-13-X1 — the windowed workbook's sentences say what it holds ─────
+
+#: a window whose first day leaves rows 0, 3, …, 129 (each finishing 3/5/27) wholly outside it
+LEAVES: tuple[dt.date, dt.date] = (dt.date(2027, 3, 6), dt.date(2027, 12, 31))
+
+
+def test_under_a_window_the_k_slides_sentence_says_only_the_rows_it_keeps_are_drawn() -> None:
+    """E-12-F4: under a date window that leaves 44 of the 130 rows wholly outside it, the deck's
+    sentence no longer says "every row of the list is drawn once" (on the tree before SRC-FIX it
+    did, beside "44 item(s) wholly outside it left off"): the rows the window keeps are drawn
+    once. The Timeline (a list) and the Compare page (a comparison), in the workbook's Notes and
+    as page 1's first note. Default words, the operator's to change."""
+    st = _cap()
+    st.onepager_window = LEAVES
+    deck = _deck(st, "timeline", TODAY)
+    k = len(deck.pages)
+    assert k >= 2
+    said = (
+        f"This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
+        "row of the list not wholly outside the date window is drawn once."
+    )
+    assert eng.deck_notes(deck)[0] == said
+    tables = act.onepager_workbook(st, TODAY, TODAY, NAME)
+    assert not isinstance(tables, str), tables
+    notes = [str(r[0]) for t in tables.tables if t.title == "Notes" for r in t.rows]
+    assert notes.count(said) == 1, notes
+    pair = LodestarState()
+    data = _book(_rows())
+    act.load_compare(pair, "prior", "prior.xlsx", data, max_bytes=CAP)
+    act.load_compare(pair, "current", "current.xlsx", data, max_bytes=CAP)
+    pair.onepager_today = TODAY
+    pair.onepager_compare_window = LEAVES
+    cdeck = _deck(pair, "compare", TODAY)
+    ck = len(cdeck.pages)
+    assert ck >= 2
+    assert eng.deck_notes(cdeck)[0] == (
+        f"This comparison needs {ck} slides so that its labels stay readable (at least 5.0 pt): "
+        "every compared row not wholly outside the date window is drawn once."
+    )
+
+
+def test_the_windowed_workbook_says_which_table_leaves_a_row_off_and_names_each() -> None:
+    """E-13-X1: the Timeline workbook under a window that leaves 44 rows wholly outside it. The
+    window's sentence said they were "left off the slide and this workbook" (2.4.0's words) while
+    the same Notes name each one and the record carries it; now it says what is measured here —
+    off the slide and off the One-Pager items table, each named below. The oracle counts the
+    table's rows and the Notes' named rows itself."""
+    st = _cap()
+    st.onepager_window = LEAVES
+    tables = act.onepager_workbook(st, TODAY, TODAY, NAME)
+    assert not isinstance(tables, str), tables
+    items = [t for t in tables.tables if t.title.startswith("One-Pager items")]
+    assert len(items) == 1 and len(items[0].rows) == 130 - 44
+    names = {str(r[2]) for r in items[0].rows}
+    outside = {f"Row {i:03d}" for i in range(0, 130, 3)}
+    assert len(outside) == 44 and not names & outside
+    notes = [str(r[0]) for t in tables.tables if t.title == "Notes" for r in t.rows]
+    named = [n for n in notes if n.startswith("left off (outside the window): ")]
+    assert len(named) == 44 and all(any(o in n for n in named) for o in outside)
+    assert (
+        "date window 2027-03-06 to 2027-12-31: 44 item(s) wholly outside it left off the slide "
+        "and off this workbook's One-Pager items table — each is named below"
+    ) in notes, notes

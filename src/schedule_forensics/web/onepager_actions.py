@@ -25,10 +25,12 @@ from urllib.parse import quote
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    OUTSIDE_DRAWN,
     START_FINISH,
     Deck,
     OnePagerDoc,
     Window,
+    can_draw,
     deck_links,
     deck_notes,
     has_uid_column,
@@ -180,12 +182,14 @@ def parse_window(start: str, end: str) -> Window | str:
     """The two date inputs -> an inclusive ``(first, last)`` window, or the refusal sentence.
     The date input sends ISO; a typed date the One-Pager itself reads (``5/1/27``, ``05/2027``
     — a month-only first date is its first day, a month-only last date its last) is taken
-    too. Nothing is guessed: a blank or unreadable side, or a last date before the first,
-    is refused by name and the page keeps its current window."""
+    too. Nothing is guessed: a blank or unreadable side, a date no slide can draw (R-110 N3),
+    or a last date before the first, is refused by name and the page keeps its current window."""
     a, b = parse_date(start.strip()[:40]), parse_date(end.strip()[:40])
     if a is None or b is None:
         bad = [f"“{v.strip()[:40] or 'blank'}”" for v, p in ((start, a), (end, b)) if p is None]
         return f"Date window not applied — enter both dates ({' and '.join(bad)} not read)."
+    if not can_draw(a[0], a[1], b[0], b[1]):  # R-110 N3
+        return f"Date window not applied — {OUTSIDE_DRAWN}."
     if b[1] < a[0]:
         return (
             f"Date window not applied — the last date {b[1].isoformat()} is before the first "
@@ -434,6 +438,9 @@ def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
         got = parse_date(value.strip()[:40])
         if got is None:
             msg = f"Data date not applied — “{value.strip()[:40] or 'blank'}” not read."
+            error = True
+        elif not can_draw(got[0]):  # R-110 N3 (ATTACK-R A-2): the data date is a drawn date too
+            msg = f"Data date not applied — {OUTSIDE_DRAWN}."
             error = True
         else:
             st.onepager_today = got[0]

@@ -71,6 +71,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
@@ -384,6 +385,9 @@ class CompareDoc:
     extra_fields: tuple[tuple[str, str], ...] = ()
     prior_slack: SlackInfo | None = None
     current_slack: SlackInfo | None = None
+    #: the PRIOR document's selected fields, ``(key, label)`` — the heading of each "Prior
+    #: <label>" column is the PRIOR file's own label for that key (E-11-F1, lead ruling R-91)
+    prior_extra_fields: tuple[tuple[str, str], ...] = ()
 
     @property
     def said(self) -> Words:
@@ -1066,6 +1070,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         current.extra_fields,
         prior.slack,
         current.slack,
+        prior.extra_fields,
     )
 
 
@@ -2424,7 +2429,16 @@ def _compare(
         )
 
     return _Engine(
-        total, scene, draw, units, tuple(deck_names), tuple(links), subtitle, doc.said, True
+        total,
+        scene,
+        draw,
+        units,
+        tuple(deck_names),
+        tuple(links),
+        subtitle,
+        doc.said,
+        True,
+        window is not None,
     )
 
 
@@ -2777,9 +2791,28 @@ SLACK_HEADERS = (
 )
 
 
-def extras_headers(fields: Sequence[tuple[str, str]]) -> tuple[str, ...]:
-    """A "Prior <label>" / "Current <label>" column pair per selected field, in order."""
-    return tuple(h for _key, label in fields for h in (f"Prior {label}", f"Current {label}"))
+#: The day LODESTAR adds to a duration's heading (``web.lodestar_schedule._headed``: `` (d = 8
+#: h)``) — the words ``web.lodestar_schedule._DAY_SUFFIX`` takes off there, taken off here from a
+#: heading the PRIOR side borrows from the CURRENT (R34-V2 X2).
+_DAY_SUFFIX = re.compile(r" \(d = [0-9]+(?:\.[0-9]+)? h\)$")
+
+
+def extras_headers(
+    fields: Sequence[tuple[str, str]], prior_fields: Sequence[tuple[str, str]] = ()
+) -> tuple[str, ...]:
+    """A "Prior <label>" / "Current <label>" column pair per selected field of the CURRENT
+    document, in order — each side headed by ITS OWN file's label for the field (E-11-F1, lead
+    ruling R-91): the PRIOR's from ``prior_fields`` where the prior selects the same key. Where it
+    does not, the PRIOR's column holds no value and is headed by the CURRENT's label WITHOUT the
+    day LODESTAR names beside a duration — that day is the CURRENT file's, never the PRIOR's
+    (R34-V2 X2, lead ruling R-195): ``Prior Duration`` over ``Current Duration (d = 10 h)``. A
+    custom field's label there is still the CURRENT file's own (its alias)."""
+    theirs = dict(prior_fields)
+    return tuple(
+        h
+        for key, label in fields
+        for h in (f"Prior {theirs.get(key, _DAY_SUFFIX.sub('', label))}", f"Current {label}")
+    )
 
 
 def slack_cell(value: Decimal | None) -> Cell:
@@ -2943,7 +2976,7 @@ def compare_tableset(
                 "Prior swimlane",
                 # LODESTAR 2.5 (CONTRACT G34) — appended after them, the same way
                 *(SLACK_HEADERS if slack else ()),
-                *extras_headers(doc.extra_fields),
+                *extras_headers(doc.extra_fields, doc.prior_extra_fields),
             ),
             rows,
         ),

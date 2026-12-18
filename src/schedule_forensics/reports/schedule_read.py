@@ -2764,8 +2764,32 @@ def _show_date(raw: str) -> str:
     return f"{parsed.month}/{parsed.day}/{parsed.year % 100:02d}"
 
 
+def _shown_day(schedule: Schedule) -> int:
+    """The minutes of the day a duration is shown in (``d``): the file's own declared day, else
+    its project calendar's — :func:`display` and :func:`duration_day` read it here, once."""
+    return schedule.declared_minutes_per_day or schedule.minutes_per_day
+
+
+def duration_day(schedule: Schedule, key: str) -> str:
+    """The day ``key``'s values are counted in, for a heading — ``"d = 8 h"`` — when ``key`` is a
+    duration kind :func:`display` shows in ``d``; ``""`` for every other kind (E-11-F2, lead
+    ruling R-91: the day is named to the reader where the figure stands). An elapsed value
+    (``ed``) names its own 24-hour day. ``""`` too for a day too long to round to two decimals
+    (a declared ``MinutesPerDay`` of 6e27 or more: :func:`_trim` raises): the heading then names
+    no day over the values such a day shows (``0 d``: measured), never an HTTP 500 (R34-V2 P1,
+    lead ruling R-195)."""
+    kind, _unit = _field_of(schedule, key)
+    if kind != "duration":
+        return ""
+    try:
+        hours = _trim(Decimal(_shown_day(schedule)) / 60)
+    except ArithmeticError:  # a day past what two decimals can hold: no day named, never a 500
+        return ""
+    return f"d = {hours} h"
+
+
 def _show_duration(schedule: Schedule, task: SchedTask, key: str, raw: str, unit: str) -> str:
-    per_day = schedule.declared_minutes_per_day or schedule.minutes_per_day
+    per_day = _shown_day(schedule)
     if unit == "tenths":
         try:
             tenths = int(raw)

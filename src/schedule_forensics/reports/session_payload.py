@@ -60,11 +60,13 @@ from typing import Any
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    OUTSIDE_DRAWN,
     START_FINISH,
     UID_HEADER_TEXT,
     OnePagerDoc,
     OnePagerItem,
     SlackInfo,
+    can_draw,
     item_ident,
     item_label,
     key_aliases,
@@ -125,6 +127,9 @@ PAGES = ("timeline", "compare")
 #: The refusal of a record whose data date is no date ``yyyy-mm-dd`` (a spreadsheet's date cell
 #: typed over) — fixed words: the value itself is never echoed (E-14-F1).
 DATA_DATE_REFUSED = "the record's data date is not a date written yyyy-mm-dd"
+#: ...and one no slide can draw (R-110 N3, ATTACK-R A-2: a data date in year 9999 laid the year band
+#: past year 9999 — HTTP 500 at every door AFTER a correct restore). Default words.
+DATA_DATE_UNDRAWN = f"the record's data date is outside the dates a slide draws ({OUTSIDE_DRAWN})"
 #: The refusal of a record whose risk register holds a figure past any float (E-14-F1's class).
 RISKS_REFUSED = "the record's risk register holds a figure too large to read"
 #: What a restore says when the FILE was saved as Unclassified and the session is CUI: a file may
@@ -656,6 +661,12 @@ def schedule_from_record(
         status_date = _iso(raw_status) if isinstance(raw_status, str) else None
         if status_date is None:
             raise PayloadError(f"{where} carries a status date that is not a date")
+        if not can_draw(status_date):
+            # R-110 N3, the record-key half of lane R's Q10b (R-180 F2): the drawn slot's status
+            # date is the page's data date (lane DD), and one no slide can draw laid the year band
+            # past year 9999 — 40 HTTP 500s through the eight carriers (ATTACK-DDR). Refused here,
+            # before the session is touched, by fixed words (the value is never echoed)
+            raise PayloadError(f"{where} carries a status date no slide can draw — {OUTSIDE_DRAWN}")
     mapping = FieldMapping(lane, include, tuple(key for key, _label in extras))
     problems, notes = sentences(mapping, left_out, len(items))
     layout = item.get("layout")
@@ -715,6 +726,10 @@ def _positional(
         begins, ends = _iso(start), _iso(finish)
         if begins is None or ends is None:
             raise PayloadError(f"row {n} of {where} carries a date that is not yyyy-mm-dd")
+        if not (can_draw(begins) and can_draw(ends)):  # R-110 N3
+            raise PayloadError(
+                f"row {n} of {where} carries a date no slide can draw — {OUTSIDE_DRAWN}"
+            )
         if ends < begins:
             raise PayloadError(f"row {n} of {where} finishes before it starts")
         if column_f:
@@ -1361,6 +1376,8 @@ def restore_payload(
         data_date = _iso(today)
         if data_date is None:
             raise PayloadError(DATA_DATE_REFUSED)
+        if not can_draw(data_date):
+            raise PayloadError(DATA_DATE_UNDRAWN)
     marking = rec.get("marking")
     risks = rec.get("risks")
     read_risks = bool(risks) and risks_reader is not None
@@ -1450,10 +1467,11 @@ def restore_payload(
 
 def _window(value: object) -> tuple[dt.date, dt.date] | None:
     """A record's window — both dates by the SHAPE yyyy-mm-dd first (:func:`_iso`, R-94), on every
-    interpreter; a window that is not two such dates in order is not taken (all dates shown)."""
+    interpreter; a window that is not two such dates in order, or holds a date no slide can draw
+    (R-110 N3), is not taken (all dates shown)."""
     if not isinstance(value, list) or len(value) != 2:
         return None
     a, b = _iso(str(value[0])), _iso(str(value[1]))
-    if a is None or b is None:
+    if a is None or b is None or not (can_draw(a) and can_draw(b)):  # R-110 N3: not taken, as R-96
         return None
     return (a, b) if a <= b else None

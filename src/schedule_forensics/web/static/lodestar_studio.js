@@ -603,7 +603,9 @@
 
   // ── the data-date scrubber ─────────────────────────────────────────────────────────────────
   function addDays(iso, n) {
-    var p = iso.split("-"), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+    // setUTCFullYear, never Date.UTC: Date.UTC reads a year below 100 as 1900 + it (R34-V2 P2)
+    var p = iso.split("-"), d = new Date(0);
+    d.setUTCFullYear(+p[0], +p[1] - 1, +p[2] + n);
     return d.toISOString().slice(0, 10);
   }
   var previewTimer = null;

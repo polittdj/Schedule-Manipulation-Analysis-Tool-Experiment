@@ -694,8 +694,11 @@ def test_a_duration_extra_is_shown_by_display_g35s_named_exception() -> None:
     )
     mapping = sr.FieldMapping(LANE, FLAG, ("std:Duration", "std:% Complete", PHASE))
     doc = _derive(data, mapping)
+    # RE-PINNED BY NAME (lane R, R3: E-11-F2, R-91, R-180 Q3 — a duration extra's heading names
+    # the day its ``d`` is counted in; the values below do not move). Was:
+    #     ("std:Duration", "Duration"),
     assert doc.extra_fields == (
-        ("std:Duration", "Duration"),
+        ("std:Duration", "Duration (d = 8 h)"),
         ("std:% Complete", "% Complete"),
         (PHASE, "Phase (Text2)"),
     )

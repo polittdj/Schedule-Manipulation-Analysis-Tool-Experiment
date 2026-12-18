@@ -1277,7 +1277,10 @@ def _java_candidates(mpxj: Path) -> Iterator[str]:
             yield program
     on_path = _java_on_path()
     if on_path:
-        yield os.path.abspath(on_path)  # a full path already: only normalised
+        # a full path already, normalised LEXICALLY: a ".." after a link in a PATH folder then
+        # names another file than the one PATH reached (E-08-T3, D-P1 — measured: that file may
+        # not exist, and the refusal calls it one "another user can change")
+        yield os.path.abspath(on_path)
     folders: list[Path] = []
     archive = _archive_dir()
     if archive is not None:

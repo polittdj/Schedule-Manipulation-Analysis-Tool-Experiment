@@ -68,6 +68,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -92,6 +93,7 @@ from schedule_forensics.reports.schedule_read import (
     Schedule,
     _parse_datetime,
     display,
+    duration_day,
     flag_fields,
     select,
     text_fields,
@@ -247,7 +249,7 @@ def document(
         rows=tuple(rows),
         uid_column="B",
         derived=DERIVED,
-        extra_fields=tuple((key, labels[key]) for key in mapping.extras),
+        extra_fields=tuple((key, _headed(schedule, key, labels[key])) for key in mapping.extras),
         left_out=left_out,
         mapping=mapping,
         schedule=schedule,
@@ -508,6 +510,46 @@ def compare_waits(prior: OnePagerDoc | None, current: OnePagerDoc | None) -> tup
         f"{slot}: {nothing_drawn(doc)}" for slot, doc in loaded if words(doc.derived).schedule
     )
     return f"Nothing to compare yet: {' and '.join(lacks)}.", why
+
+
+def _headed(schedule: Schedule, key: str, label: str) -> str:
+    """An extra field's heading: its label, and for a duration the day its ``d`` is counted in
+    (E-11-F2) — ``"Duration (d = 8 h)"``. Default words, the operator's to change."""
+    day = duration_day(schedule, key)
+    return f"{label} ({day})" if day else label
+
+
+#: The day :func:`_headed` adds to a duration's heading — what :func:`_file_labels` takes off
+#: again, so the day LODESTAR names is never read as the FILE's own heading (ATTACK-R A-4).
+_DAY_SUFFIX = re.compile(r" \(d = [0-9]+(?:\.[0-9]+)? h\)$")
+
+
+def _file_labels(doc: OnePagerDoc) -> dict[str, str]:
+    """Each chosen field's heading AS ITS FILE GIVES IT: read from the file while the document
+    holds it (:func:`chosen_labels`); after a restore the extras' recorded labels without the day
+    :func:`_headed` added (a record carries no swimlane or include label: those are not known)."""
+    if doc.schedule is not None:
+        return chosen_labels(doc)
+    return {key: _DAY_SUFFIX.sub("", label) for key, label in doc.extra_fields}
+
+
+def differently_headed(prior: OnePagerDoc, current: OnePagerDoc) -> tuple[tuple[str, str], ...]:
+    """``(PRIOR's heading, CURRENT's heading)`` of every field BOTH documents choose — the
+    swimlane field, the include flag and the extras, paired by MS Project's field id — whose
+    headings differ (E-11-F1, lead ruling R-91: never a silent pairing). Each side's heading is
+    its OWN file's (:func:`_file_labels`) — never with the day LODESTAR names beside a duration,
+    which is LODESTAR's words, not the file's (ATTACK-R A-4: two files that both head Duration
+    "Duration" under an 8- and a 10-hour day are headed ALIKE; the tables name each day); a
+    field whose heading a side cannot give (a restored swimlane or include flag) is not compared."""
+    if prior.mapping is None or current.mapping is None:
+        return ()
+    mine, theirs = _file_labels(prior), _file_labels(current)
+    a, b = prior.mapping, current.mapping
+    keys = [k for k in (a.lane, a.include) if k and k in (b.lane, b.include)]
+    keys += [k for k in a.extras if k in b.extras and k not in keys]
+    return tuple(
+        (mine[k], theirs[k]) for k in keys if k in mine and k in theirs and mine[k] != theirs[k]
+    )
 
 
 def reuse_mapping(schedule: Schedule, mapping: FieldMapping | None) -> FieldMapping:
@@ -872,8 +914,9 @@ def _shading(task: SchedTask) -> tuple[float, dt.date | None] | None:
     The share (``OnePagerItem.done_part``): MS Project's Gantt progress bar runs from the bar's
     start to the task's Stop (CONTRACT ruling 24, the operator's "At the Stop date"), so the share
     is ``(Stop - Start) / (Finish - Start)`` of the file's own INSTANTS, in EXACT MICROSECONDS
-    (``timedelta``'s own resolution: the reader keeps a fraction of a second, so nothing is cut,
-    and a bar of under a second still has a length — A176 L-15a) — never percent times length.
+    (``timedelta``'s own resolution: the reader keeps a fraction of a second to its sixth digit —
+    a seventh and later digit is dropped, E-09-F1 — and a bar of under a second still has a
+    length — A176 L-15a) — never percent times length.
     The operator's "round it to whole days for now" (A176 L-15): the share is then ROUNDED TO
     WHOLE DRAWN DAYS — ``k`` of the bar's ``days`` calendar days (its stored dates, as it is
     drawn), half up in exact integer arithmetic — and the part is ``k / days`` to six places; a

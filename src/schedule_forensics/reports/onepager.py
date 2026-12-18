@@ -46,7 +46,7 @@ import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
@@ -366,6 +366,31 @@ _ABBR_DOT_RE = re.compile(r"\b(jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\.", 
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
+#: The dates a slide can draw (R-110 N3; the bound is the ruled one, R-180 Q9: the calendar's first
+#: and last YEAR are left out). The layout's span is whole months round the data, joined by the data
+#: date when that lies within 183 days of the data (:func:`plot_window`) — so the calendar's ends
+#: are not where a span runs out of room: rows of 0001-07-03 … 05 plot and draw, and so do rows of
+#: 9998-12-27 … 31 (measured before R4). What fails is date arithmetic that leaves the calendar:
+#: plot_window's reach test (``lo - 183 days`` below 0001-07-03, ``hi + 183 days`` past 9999-07-01)
+#: and the year band's Jan 1 of the NEXT year for any plotted day of 9999 — and then the page, its
+#: state and every export answered HTTP 500 until the date was cleared. A date outside these two is
+#: refused by name where it enters: a list's or a risk register's row, the date window, the data
+#: date (typed, proposed, restored; a schedule's status date), a record, a schedule. The data date
+#: is bounded too: the span widens to it within about six months of the data, so data ending
+#: 9998-12-31 and a data date in 9999-06 laid the year band into year 10000 (ATTACK-R A-2,
+#: measured). Default words: :data:`OUTSIDE_DRAWN`.
+FIRST_DRAWN = dt.date(2, 1, 1)
+LAST_DRAWN = dt.date(9998, 12, 31)
+OUTSIDE_DRAWN = "a slide draws dates from 0002-01-01 to 9998-12-31 only"
+
+
+def can_draw(*days: dt.date) -> bool:
+    """Whether a slide can draw every one of ``days`` (:data:`FIRST_DRAWN` … :data:`LAST_DRAWN`).
+    Checked where a read date BECOMES something drawn — never inside :func:`parse_date`, which
+    also tells a header from a data row (a far date is still a date there)."""
+    return all(FIRST_DRAWN <= day <= LAST_DRAWN for day in days)
+
+
 def parse_date(text: str) -> tuple[dt.date, dt.date] | None:
     """One date token -> the ``(first, last)`` day it denotes, or ``None`` if it is not a date.
 
@@ -518,16 +543,16 @@ class OnePagerItem:
     value)``, its label standing once in :attr:`OnePagerDoc.extra_fields`; ``slack_days``, the
     driving slack to the pair's target AS SHOWN, two decimals (``None``: not on its path);
     ``done_part``, the share of the task's own Start-to-Finish span, in wall-clock time measured
-    in exact microseconds (nothing of a stored fraction of a second is cut), that the file's
-    stored Stop says is done — MS Project's Gantt progress bar ends at Stop (CONTRACT ruling 24,
-    the operator's "At the Stop date") — ROUNDED TO WHOLE DRAWN DAYS (the operator's "round it to
-    whole days for now": ``k / days`` of the bar's calendar days, half up, to six places), so
-    this is the part of the bar a slide shades: set for a non-summary, non-milestone task with
-    ``0 < percent <= 100`` whose share rounds to at least one day (``1.0`` for a complete one: the
-    whole bar), ``None`` for a summary at ANY percent — MS Project's Gantt Chart view draws no
-    progress on a summary — for a task in progress whose file stores no Stop (LAW 2: no guess),
-    whose share rounds to no day or whose ``k / days`` rounds to nothing at six places, and for
-    every Excel list's item."""
+    in exact microseconds (a stored fraction of a second to its sixth digit: the reader drops a
+    seventh and later digit, E-09-F1), that the file's stored Stop says is done — MS Project's
+    Gantt progress bar ends at Stop (CONTRACT ruling 24, the operator's "At the Stop date") —
+    ROUNDED TO WHOLE DRAWN DAYS (the operator's "round it to whole days for now": ``k / days``
+    of the bar's calendar days, half up, to six places), so this is the part of the bar a slide
+    shades: set for a non-summary, non-milestone task with ``0 < percent <= 100`` whose share
+    rounds to at least one day (``1.0`` for a complete one: the whole bar), ``None`` for a
+    summary at ANY percent — MS Project's Gantt Chart view draws no progress on a summary — for
+    a task in progress whose file stores no Stop (LAW 2: no guess), whose share rounds to no day
+    or whose ``k / days`` rounds to nothing at six places, and for every Excel list's item."""
 
     lane: str
     name: str
@@ -1331,14 +1356,18 @@ def _read_sheet(
             if span is None:
                 problems.append(problem or f"{where}: no date — skipped")
                 continue
-            if row_note:
-                notes.append(row_note)
         else:
+            row_note = None
             span = parse_span(c)
             if span is None:
                 problems.append(f"{where}: unreadable date “{c or '—'}” — skipped")
                 continue
         start, finish = span
+        if not (can_draw(start) and can_draw(finish)):  # R-110 N3: read, but no slide can draw it
+            problems.append(f"{where}: a date — {OUTSIDE_DRAWN}; skipped")
+            continue
+        if row_note:  # how the row is drawn — said only of a row that IS drawn (R34-V2 X1)
+            notes.append(row_note)
         if finish < start:
             notes.append(f"{where}: finish before start — dates swapped")
             start, finish = finish, start
@@ -3322,14 +3351,18 @@ def shade_shows(start: dt.date, finish: dt.date, part: float | None, window: Win
     a bar cut at the window's LEFT edge shows it only when its done point lies past the window's
     first day. A 3-pt bar cut at that edge is decided here too, never in points.
 
-    That last test is in WHOLE DAYS (A176 L-16): a schedule's done point is day ``k`` of its bar
+    That last test is in WHOLE DAYS (A176 L-16), in EXACT decimal arithmetic on the part AS
+    WRITTEN — its ``repr``, the six places a record carries and a restore reads back (E-10-F1:
+    the float product ``0.58 * 25`` is ``14.499999999999998``, a tie a day LOW; ``Fraction(0.58)``
+    is the binary value just under 0.58, low too). A schedule's done point is day ``k`` of its bar
     (``part`` is ``k / days`` to six places, L-15), so ``part * days`` is ``k`` to within 5e-7 of
-    a day per day of the bar and rounding it half up gives ``k`` back exactly — never the 6th
-    decimal deciding (``0.666667 * 3`` is ``2.000001``). A done point EXACTLY on the window's first
-    day shows NOTHING: no span, no legend entry. A part off the ``k / days`` grid (only a hand-made
-    record carries one: the restore checks no part against its row's dates) is decided at its
-    nearest whole day, half up. Over about 1,000,000 days the rounding is no longer exact —
-    UNVERIFIED, and absurd for a schedule."""
+    a day per day of the bar and rounding it half up gives ``k`` back exactly below 1,000,000 days
+    — never the 6th decimal deciding (``0.666667 * 3`` is ``2.000001``). A done point EXACTLY on
+    the window's first day shows NOTHING: no span, no legend entry. A part off the ``k / days``
+    grid (only a hand-made record carries one: the restore checks no part against its row's
+    dates) is decided at its nearest whole day, half up — ``0.58`` of 25 days is day 15. Past
+    1,000,000 days (a slide draws up to about 3,650,000) a grid part can land a day off ``k``
+    (measured: ``1 / 1,500,001`` is ``0.000001``, day 2)."""
     if part is None:
         return False
     if window is None:
@@ -3338,7 +3371,8 @@ def shade_shows(start: dt.date, finish: dt.date, part: float | None, window: Win
         return False
     if part >= 1.0 or start >= window[0]:
         return True  # the bar's left end is not cut
-    return int(part * (finish - start).days + 0.5) > (window[0] - start).days  # whole days, half up
+    done = (Decimal(repr(part)) * (finish - start).days).to_integral_value(ROUND_HALF_UP)
+    return done > (window[0] - start).days  # whole days, half up, exactly
 
 
 def progress_x(part: float, a: float, b: float, drawn: tuple[float, float]) -> float:
@@ -3535,12 +3569,14 @@ def slide_of(k: int, n: int) -> str:
     return f" · slide {k} of {n}"
 
 
-def slides_note(k: int, said: Words, compare: bool = False) -> str:
+def slides_note(k: int, said: Words, compare: bool = False, windowed: bool = False) -> str:
     """The deck's sentence, first among page 1's notes when ``k >= 2`` (default words — the
     operator's to change; NUMBERS / LAW 1: counts only). ``said`` is the document's words — the
     pair's for a comparison (:func:`words`): a schedule's task is never a row (CONTRACT G48), so
     a schedule says "every flagged task", a list "every row of the list", a comparison "every
-    compared row" — of a pair of schedules, "every compared task". The size is
+    compared row" — of a pair of schedules, "every compared task". Under a date window
+    (``windowed``) a row wholly outside it is on no slide, so the sentence says "… not wholly
+    outside the date window is drawn once" (E-12-F4, lead ruling R-195). The size is
     :data:`DECK_FLOOR`'s label, read at call time."""
     if compare:
         what, every = "comparison", f"every compared {said.row}"
@@ -3548,9 +3584,10 @@ def slides_note(k: int, said: Words, compare: bool = False) -> str:
         what, every = "schedule", "every flagged task"
     else:
         what, every = "list", "every row of the list"
+    kept = " not wholly outside the date window" if windowed else ""
     return (
         f"This {what} needs {k} slides so that its labels stay readable (at least "
-        f"{DECK_FLOOR[1]:.1f} pt): {every} is drawn once."
+        f"{DECK_FLOOR[1]:.1f} pt): {every}{kept} is drawn once."
     )
 
 
@@ -3626,8 +3663,9 @@ class _Engine(Generic[_PickSceneT, _PageT]):
     ``draw(scene, frame, saved)`` (the old seam's own two), the ``units`` in DECK order (the
     swimlanes first-seen in the whole list — the items in sheet order, then a risk-only swimlane;
     inside a swimlane the packer's own date order), the deck swimlanes' ``names`` (first
-    spelling), the operator's ``links``, the ``subtitle``, the document's words (``said``) and
-    whether it is a comparison (``compare``) — both for :func:`slides_note`."""
+    spelling), the operator's ``links``, the ``subtitle``, the document's words (``said``),
+    whether it is a comparison (``compare``) and whether a date window is set (``windowed``) —
+    the last three for :func:`slides_note`."""
 
     total: int
     scene: Callable[[int | _Pick, bool], _PickSceneT]
@@ -3638,6 +3676,7 @@ class _Engine(Generic[_PickSceneT, _PageT]):
     subtitle: str
     said: Words
     compare: bool
+    windowed: bool = False
 
 
 def deck_gutter(names: Sequence[str]) -> float:
@@ -3834,7 +3873,9 @@ class _Pager(Generic[_PickSceneT, _PageT]):
                 links,
                 elsewhere,
                 e.subtitle + (slide_of(k + 1, count) if count >= 2 else ""),
-                (slides_note(count, e.said, e.compare),) if k == 0 and count >= 2 else (),
+                (slides_note(count, e.said, e.compare, e.windowed),)
+                if k == 0 and count >= 2
+                else (),
             )
             sc = e.scene(pick, True)
             frame = self.frame(sc, size) or self.frame(sc, size, force=True)
@@ -4576,6 +4617,7 @@ def _timeline(
         subtitle,
         words(derived),
         False,
+        window is not None,
     )
 
 
@@ -4784,9 +4826,8 @@ def subtitle_for(
     """The slide's subtitle. ``today`` is the DATA DATE the slide draws; ``prepared`` the day the
     slide was made (the computer's date — ``today`` itself when not given). When the two differ
     (a data date other than the day the slide was made, ADR-0541) the subtitle says both:
-    "Prepared" on the data date
-    would be a false statement on the slide. ``risks`` is how many of the register's risks the
-    slide draws (ADR-0544) — named only when there are any."""
+    "Prepared" on the data date would be a false statement on the slide. ``risks`` is how many
+    of the register's risks the slide draws (ADR-0544) — named only when there are any."""
     ms = sum(i.milestone for i in doc.items)
     made = today if prepared is None else prepared
     one = words(doc.derived).schedule  # a SCHEDULE's count words agree with one (F2, words only);
@@ -4878,17 +4919,37 @@ def onepager_tableset(
         Table(
             "Notes",
             ("Note",),
-            tuple((n,) for n in (*extra_notes, *doc.notes, *_window_notes(window, omitted)))
+            tuple(
+                (n,)
+                for n in (
+                    *extra_notes,
+                    *doc.notes,
+                    *_window_notes(
+                        window,
+                        omitted,
+                        "off this workbook's One-Pager items table — each is named below",
+                    ),
+                )
+            )
             or (("none",),),
         ),
     ]
     return TableSet("POLARIS² — One-Pager", tuple(tables))
 
 
-def _window_notes(window: Window | None, omitted: list[str] | tuple[str, ...]) -> list[str]:
+def _window_notes(
+    window: Window | None, omitted: list[str] | tuple[str, ...], off: str = "this workbook"
+) -> list[str]:
+    """The window's sentence and one ``left off (outside the window)`` line naming each item it
+    leaves off — so ``off`` names where they are NOT (the One-Pager items table, E-13-X1, lead
+    ruling R-195: the Notes name each one and the record carries it). The Compare workbook
+    replaces the sentence with its own when handed the whole comparison (``full`` of
+    :func:`~.onepager_compare.compare_tableset`, which its one program door always hands); a
+    caller that hands none keeps the default, 2.4.0's words (E-13-X1 measured them false of the
+    Timeline's workbook: its Notes name each item)."""
     if window is None:
         return []
     return [
         f"date window {window[0].isoformat()} to {window[1].isoformat()}: {len(omitted)} item(s) "
-        "wholly outside it left off the slide and this workbook"
+        f"wholly outside it left off the slide and {off}"
     ] + [f"left off (outside the window): {o}" for o in omitted]

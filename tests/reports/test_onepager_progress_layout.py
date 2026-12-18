@@ -1805,3 +1805,47 @@ def test_an_unselected_extra_held_by_a_hand_built_item_never_reaches_a_label() -
     cp = oc.build_compare_layout(oc.compare_onepager_docs(prior, current), TODAY, "t")
     assert any("P1x" in q.label for q in cp.items)
     assert all(UNSELECTED not in q.label for q in cp.items)
+
+
+# --- SRC-FIX (R-195; E-10-F1): an off-grid part at an exact decimal tie is decided half UP -------
+
+#: a 25-day bar 3/2 … 3/27 under a window whose first day is 3/16 — day 14 of the bar
+TIE_WINDOW: op.Window = (dt.date(2026, 3, 16), dt.date(2026, 6, 30))
+
+
+@pytest.mark.parametrize(
+    ("part", "shows"),
+    [
+        (0.58, True),  # 0.58 * 25 = 14.5 EXACTLY (by hand) -> half up: day 15 > 14 -> shown
+        (0.54, False),  # 13.5 -> half up day 14: ON the window's first day -> nothing
+        (0.57, False),  # 14.25 -> day 14: ON the window's first day -> nothing
+        (0.62, True),  # 15.5 -> day 16 > 14 -> shown
+    ],
+    ids=["tie-14.5", "tie-13.5", "off-grid-14.25", "tie-15.5"],
+)
+def test_an_off_grid_part_at_an_exact_tie_is_decided_half_up(part: float, shows: bool) -> None:
+    """E-10-F1 (NUMBERS): ``shade_shows`` decides "whole days, half up" (A176 L-16) — on the part
+    AS WRITTEN (its repr, the record's six places), so 0.58 of a 25-day bar is 14.5 days exactly,
+    half up day 15, past a window cut at day 14: the span AND the legend entry show (on the tree
+    before SRC-FIX the float product 14.499999999999998 rounded to 14: nothing). The oracle is the
+    hand arithmetic in each case's comment, never the code's."""
+    it = op.OnePagerItem(
+        "Lane A",
+        "Tie",
+        dt.date(2026, 3, 2),
+        dt.date(2026, 3, 27),
+        2,
+        uid="9",
+        percent=50.0,
+        shape="task",
+        done_part=part,
+    )
+    assert (it.finish - it.start).days == 25 and (TIE_WINDOW[0] - it.start).days == 14
+    assert op.shade_shows(it.start, it.finish, part, TIE_WINDOW) is shows
+    lay = op.build_layout([it], TODAY, "t", window=TIE_WINDOW)
+    p = _placed(lay, "9")
+    assert ("progress" in _kinds(lay)) is shows
+    if shows:
+        assert p.progress_x is not None and p.progress_x > p.x0  # the span has a width
+    else:
+        assert p.progress_x is None and p.progress is None

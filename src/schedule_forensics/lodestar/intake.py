@@ -34,12 +34,14 @@ this module, which only LODESTAR's server imports (G31).
 
 **Reading** (:func:`read`) a schedule kind: a ``.mpp`` through
 :func:`~schedule_forensics.lodestar.mpp_bridge.convert` (its own lock, its private folder and its
-refusals), then the reader. The bridge's and the reader's refusals pass through unchanged; this
-module's own sentences carry nothing of the file but its name, cut as the bridge cuts it. Nothing
+refusals), then the reader. The bridge's and the reader's refusals pass through unchanged; a
+schedule holding a date no slide can draw — a task's start or finish, or its status date — is
+refused here (R-110 N3). This module's own sentences carry nothing of the file but its name, cut as
+the bridge cuts it. Nothing
 here keeps a copy of the bytes or writes anything to disk; the document's digest is the caller's
 (``web.lodestar_schedule.digest`` over the UPLOADED bytes: G36).
 
-Standard library and two LODESTAR modules only, Python 3.10, so ``LODESTAR.pyz`` carries it.
+Standard library and three LODESTAR modules only, Python 3.10, so ``LODESTAR.pyz`` carries it.
 """
 
 from __future__ import annotations
@@ -48,6 +50,7 @@ import struct
 from dataclasses import dataclass, replace
 
 from schedule_forensics.lodestar import mpp_bridge
+from schedule_forensics.reports.onepager import OUTSIDE_DRAWN, can_draw
 from schedule_forensics.reports.schedule_read import Schedule, ScheduleError, read_mspdi
 
 #: The kinds :func:`sniff` tells apart. A WORKBOOK goes down today's Excel path (a zip, or a PDF
@@ -175,7 +178,9 @@ def sniff(data: bytes, name: str | None = None) -> Sniffed:
 
 def read(data: bytes, name: str | None, sniffed: Sniffed) -> Schedule | str:
     """The schedule of a file :func:`sniff` called :data:`MPP` or :data:`XML`, or the refusal
-    sentence — the converter's or the reader's, unchanged. A ``.mpp`` is converted (a Java
+    sentence — the converter's or the reader's, unchanged, or this module's for a schedule holding
+    a date no slide can draw (:func:`~schedule_forensics.reports.onepager.can_draw`, R-110 N3).
+    A ``.mpp`` is converted (a Java
     process: up to the converter's own timeout); the XML is read in memory and never written.
     A ``.mpp``'s schedule carries the converter that read it (``Schedule.converted_by``: its
     folder and its class's SHA-256, for the page alone) when the bridge says which ran."""
@@ -193,6 +198,16 @@ def read(data: bytes, name: str | None, sniffed: Sniffed) -> Schedule | str:
         schedule = read_mspdi(xml, shown(name))
     except ScheduleError as refusal:
         return str(refusal)
+    status = schedule.status_date
+    if any(
+        not can_draw(when.date())
+        for task in schedule.tasks
+        for when in (task.start, task.finish)
+        if when is not None
+    ) or (status is not None and not can_draw(status.date())):
+        # R-110 N3: a date no slide can draw never reaches the page (MS Project writes none) — a
+        # task's dates, and the status date, which lane DD draws as the data date (ATTACK-R A-2)
+        return f"{shown(name)} was not loaded: it holds a date no slide can draw — {OUTSIDE_DRAWN}."
     if used is None:
         return schedule
     # the converter that read it, for the page alone (lane CONV, R-139 D3-D4)

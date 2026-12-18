@@ -94,7 +94,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from schedule_forensics.lodestar import intake, mpp_bridge
-from schedule_forensics.reports.onepager import OnePagerDoc, layout_json, parse_date
+from schedule_forensics.reports.onepager import OnePagerDoc, can_draw, layout_json, parse_date
 from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
@@ -906,7 +906,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         when = raw.get("today")
         if isinstance(when, str) and when:
             got = parse_date(when[:40])
-            if got is not None:
+            # a proposed data date no slide can draw is not taken, as one not read (R-110 N3)
+            if got is not None and can_draw(got[0]):
                 copy.onepager_today = got[0]
         if "window" in raw:
             win = raw.get("window")

@@ -89,6 +89,7 @@ from schedule_forensics.web.lodestar_schedule import (
     chosen_labels,
     compare_waits,
     counts,
+    differently_headed,
     extra_offer,
     include_offer,
     lane_offer,
@@ -476,6 +477,30 @@ def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     return [Notice("restored-shading", "warn", "Shading from a restored file", RESTORED_SHADING)]
 
 
+#: What the Compare page says over two schedules that head one field differently (E-11-F1, lead
+#: ruling R-91 — never a silent pairing; default words, the operator's to change at close-out).
+HEADED_DIFFERENTLY = (
+    "LODESTAR pairs a field of the two files by MS Project's field number, not by its name. "
+    "These fields are headed differently in the two files, so check that each holds the same "
+    "thing on both sides; every table heads each side's values with its own file's heading."
+)
+
+
+def _headed_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
+    """The Compare page's notice while the two schedule documents head a field they BOTH choose
+    differently (:func:`~.lodestar_schedule.differently_headed`): ``PRIOR “…” — CURRENT “…”``
+    per field. PAGE ONLY (computed on every render; escaped by :func:`caveat`), as the other
+    notices are: the headings themselves already stand on the page and in every table."""
+    prior, current = st.onepager_prior, st.onepager_current
+    if model.page != "compare" or prior is None or current is None:
+        return []
+    pairs = differently_headed(prior, current)
+    if not pairs:
+        return []
+    items = tuple(f"PRIOR “{a}” — CURRENT “{b}”" for a, b in pairs)
+    return [Notice("headed", "warn", "Fields headed differently", HEADED_DIFFERENTLY, items)]
+
+
 def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
     """The Timeline page's model — the sentences the v1 page body says, in the same words."""
     doc = st.onepager
@@ -729,6 +754,7 @@ def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) ->
                     f"PRIOR's ({p.isoformat()}).{follows} Swap if the roles are reversed.",
                 )
             )
+    model.notices += _headed_notices(st, model)
     model.banner, model.links_msg = _consume(st, page)
     return model
 
@@ -1409,7 +1435,7 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             "Current done",
             *(("Unique ID", "Prior name", "Prior swimlane") if ids else ()),
             *(SLACK_HEADERS if slack else ()),
-            *extras_headers(fields),
+            *extras_headers(fields, cdoc.prior_extra_fields),
         )
     )
     more = (

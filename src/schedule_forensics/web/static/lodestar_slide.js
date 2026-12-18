@@ -481,9 +481,15 @@
   }
   // the scrubber's feedback: the red line at ``iso`` on THIS layout's timescale, until the
   // server's layout for that date arrives (a date can re-lay the slide when no window is set)
+  function utcDay(y, m, d) {
+    // setUTCFullYear, never Date.UTC: Date.UTC reads a year below 100 as 1900 + it (R34-V2 P2)
+    var t = new Date(0);
+    t.setUTCFullYear(y, m, d);
+    return t.getTime();
+  }
   function days(a, b) {
     var p = a.split("-"), q = b.split("-");
-    return (Date.UTC(+q[0], +q[1] - 1, +q[2]) - Date.UTC(+p[0], +p[1] - 1, +p[2])) / 86400000;
+    return (utcDay(+q[0], +q[1] - 1, +q[2]) - utcDay(+p[0], +p[1] - 1, +p[2])) / 86400000;
   }
   function mdy(iso) { var p = iso.split("-"); return (+p[1]) + "/" + (+p[2]) + "/" + p[0].slice(2); }
   function moveDataDate(ctx, iso) {

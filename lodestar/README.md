@@ -230,4 +230,4 @@ by default — switch it with the button at the top when your list is not CUI, a
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.4.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.5.0.
