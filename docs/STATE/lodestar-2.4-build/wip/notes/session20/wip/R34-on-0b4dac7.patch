@@ -1,0 +1,1462 @@
+diff --git a/src/schedule_forensics/lodestar/intake.py b/src/schedule_forensics/lodestar/intake.py
+index c76284b..064e15d 100644
+--- a/src/schedule_forensics/lodestar/intake.py
++++ b/src/schedule_forensics/lodestar/intake.py
+@@ -34,12 +34,14 @@ this module, which only LODESTAR's server imports (G31).
+ 
+ **Reading** (:func:`read`) a schedule kind: a ``.mpp`` through
+ :func:`~schedule_forensics.lodestar.mpp_bridge.convert` (its own lock, its private folder and its
+-refusals), then the reader. The bridge's and the reader's refusals pass through unchanged; this
+-module's own sentences carry nothing of the file but its name, cut as the bridge cuts it. Nothing
++refusals), then the reader. The bridge's and the reader's refusals pass through unchanged; a
++schedule holding a date no slide can draw — a task's start or finish, or its status date — is
++refused here (R-110 N3). This module's own sentences carry nothing of the file but its name, cut as
++the bridge cuts it. Nothing
+ here keeps a copy of the bytes or writes anything to disk; the document's digest is the caller's
+ (``web.lodestar_schedule.digest`` over the UPLOADED bytes: G36).
+ 
+-Standard library and two LODESTAR modules only, Python 3.10, so ``LODESTAR.pyz`` carries it.
++Standard library and three LODESTAR modules only, Python 3.10, so ``LODESTAR.pyz`` carries it.
+ """
+ 
+ from __future__ import annotations
+@@ -48,6 +50,7 @@ import struct
+ from dataclasses import dataclass, replace
+ 
+ from schedule_forensics.lodestar import mpp_bridge
++from schedule_forensics.reports.onepager import OUTSIDE_DRAWN, can_draw
+ from schedule_forensics.reports.schedule_read import Schedule, ScheduleError, read_mspdi
+ 
+ #: The kinds :func:`sniff` tells apart. A WORKBOOK goes down today's Excel path (a zip, or a PDF
+@@ -175,7 +178,9 @@ def sniff(data: bytes, name: str | None = None) -> Sniffed:
+ 
+ def read(data: bytes, name: str | None, sniffed: Sniffed) -> Schedule | str:
+     """The schedule of a file :func:`sniff` called :data:`MPP` or :data:`XML`, or the refusal
+-    sentence — the converter's or the reader's, unchanged. A ``.mpp`` is converted (a Java
++    sentence — the converter's or the reader's, unchanged, or this module's for a schedule holding
++    a date no slide can draw (:func:`~schedule_forensics.reports.onepager.can_draw`, R-110 N3).
++    A ``.mpp`` is converted (a Java
+     process: up to the converter's own timeout); the XML is read in memory and never written.
+     A ``.mpp``'s schedule carries the converter that read it (``Schedule.converted_by``: its
+     folder and its class's SHA-256, for the page alone) when the bridge says which ran."""
+@@ -193,6 +198,16 @@ def read(data: bytes, name: str | None, sniffed: Sniffed) -> Schedule | str:
+         schedule = read_mspdi(xml, shown(name))
+     except ScheduleError as refusal:
+         return str(refusal)
++    status = schedule.status_date
++    if any(
++        not can_draw(when.date())
++        for task in schedule.tasks
++        for when in (task.start, task.finish)
++        if when is not None
++    ) or (status is not None and not can_draw(status.date())):
++        # R-110 N3: a date no slide can draw never reaches the page (MS Project writes none) — a
++        # task's dates, and the status date, which lane DD draws as the data date (ATTACK-R A-2)
++        return f"{shown(name)} was not loaded: it holds a date no slide can draw — {OUTSIDE_DRAWN}."
+     if used is None:
+         return schedule
+     # the converter that read it, for the page alone (lane CONV, R-139 D3-D4)
+diff --git a/src/schedule_forensics/lodestar/server.py b/src/schedule_forensics/lodestar/server.py
+index b4cf3fc..7db0722 100644
+--- a/src/schedule_forensics/lodestar/server.py
++++ b/src/schedule_forensics/lodestar/server.py
+@@ -94,7 +94,7 @@ from typing import Any
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from schedule_forensics.lodestar import intake, mpp_bridge
+-from schedule_forensics.reports.onepager import OnePagerDoc, layout_json, parse_date
++from schedule_forensics.reports.onepager import OnePagerDoc, can_draw, layout_json, parse_date
+ from schedule_forensics.reports.onepager_compare import compare_layout_json
+ from schedule_forensics.reports.onepager_links import Link
+ from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
+@@ -906,7 +906,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+         when = raw.get("today")
+         if isinstance(when, str) and when:
+             got = parse_date(when[:40])
+-            if got is not None:
++            # a proposed data date no slide can draw is not taken, as one not read (R-110 N3)
++            if got is not None and can_draw(got[0]):
+                 copy.onepager_today = got[0]
+         if "window" in raw:
+             win = raw.get("window")
+diff --git a/src/schedule_forensics/reports/onepager.py b/src/schedule_forensics/reports/onepager.py
+index 16d7892..0213e3a 100644
+--- a/src/schedule_forensics/reports/onepager.py
++++ b/src/schedule_forensics/reports/onepager.py
+@@ -366,6 +366,26 @@ _ABBR_DOT_RE = re.compile(r"\b(jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\.",
+ _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+ 
+ 
++#: The dates a slide can draw (R-110 N3). The layout widens its span by about six months either
++#: side and to whole months (:func:`plot_window`), so a date of the calendar's first or last year
++#: has no plotted span — the page, its state and every export answered HTTP 500 until the date
++#: was cleared. A date outside these two is refused by name where it enters: a list's or a risk
++#: register's row, the date window, the data date (typed, proposed, restored; a schedule's status
++#: date), a record, a schedule. The data date is bounded too: the span widens to it within about
++#: six months of the data, so data ending 9998-12-31 and a data date in 9999-06 laid the year band
++#: into year 10000 (ATTACK-R A-2, measured). Default words: :data:`OUTSIDE_DRAWN`.
++FIRST_DRAWN = dt.date(2, 1, 1)
++LAST_DRAWN = dt.date(9998, 12, 31)
++OUTSIDE_DRAWN = "a slide draws dates from 0002-01-01 to 9998-12-31 only"
++
++
++def can_draw(*days: dt.date) -> bool:
++    """Whether a slide can draw every one of ``days`` (:data:`FIRST_DRAWN` … :data:`LAST_DRAWN`).
++    Checked where a read date BECOMES something drawn — never inside :func:`parse_date`, which
++    also tells a header from a data row (a far date is still a date there)."""
++    return all(FIRST_DRAWN <= day <= LAST_DRAWN for day in days)
++
++
+ def parse_date(text: str) -> tuple[dt.date, dt.date] | None:
+     """One date token -> the ``(first, last)`` day it denotes, or ``None`` if it is not a date.
+ 
+@@ -1339,6 +1359,9 @@ def _read_sheet(
+                 problems.append(f"{where}: unreadable date “{c or '—'}” — skipped")
+                 continue
+         start, finish = span
++        if not (can_draw(start) and can_draw(finish)):  # R-110 N3: read, but no slide can draw it
++            problems.append(f"{where}: a date — {OUTSIDE_DRAWN}; skipped")
++            continue
+         if finish < start:
+             notes.append(f"{where}: finish before start — dates swapped")
+             start, finish = finish, start
+diff --git a/src/schedule_forensics/reports/onepager_compare.py b/src/schedule_forensics/reports/onepager_compare.py
+index 3607dcf..0a4a876 100644
+--- a/src/schedule_forensics/reports/onepager_compare.py
++++ b/src/schedule_forensics/reports/onepager_compare.py
+@@ -384,6 +384,9 @@ class CompareDoc:
+     extra_fields: tuple[tuple[str, str], ...] = ()
+     prior_slack: SlackInfo | None = None
+     current_slack: SlackInfo | None = None
++    #: the PRIOR document's selected fields, ``(key, label)`` — the heading of each "Prior
++    #: <label>" column is the PRIOR file's own label for that key (E-11-F1, lead ruling R-91)
++    prior_extra_fields: tuple[tuple[str, str], ...] = ()
+ 
+     @property
+     def said(self) -> Words:
+@@ -1066,6 +1069,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
+         current.extra_fields,
+         prior.slack,
+         current.slack,
++        prior.extra_fields,
+     )
+ 
+ 
+@@ -2777,9 +2781,17 @@ SLACK_HEADERS = (
+ )
+ 
+ 
+-def extras_headers(fields: Sequence[tuple[str, str]]) -> tuple[str, ...]:
+-    """A "Prior <label>" / "Current <label>" column pair per selected field, in order."""
+-    return tuple(h for _key, label in fields for h in (f"Prior {label}", f"Current {label}"))
++def extras_headers(
++    fields: Sequence[tuple[str, str]], prior_fields: Sequence[tuple[str, str]] = ()
++) -> tuple[str, ...]:
++    """A "Prior <label>" / "Current <label>" column pair per selected field of the CURRENT
++    document, in order — each side headed by ITS OWN file's label for the field (E-11-F1, lead
++    ruling R-91): the PRIOR's from ``prior_fields`` where the prior selects the same key (its
++    column is empty otherwise, and keeps the current's label)."""
++    theirs = dict(prior_fields)
++    return tuple(
++        h for key, label in fields for h in (f"Prior {theirs.get(key, label)}", f"Current {label}")
++    )
+ 
+ 
+ def slack_cell(value: Decimal | None) -> Cell:
+@@ -2943,7 +2955,7 @@ def compare_tableset(
+                 "Prior swimlane",
+                 # LODESTAR 2.5 (CONTRACT G34) — appended after them, the same way
+                 *(SLACK_HEADERS if slack else ()),
+-                *extras_headers(doc.extra_fields),
++                *extras_headers(doc.extra_fields, doc.prior_extra_fields),
+             ),
+             rows,
+         ),
+diff --git a/src/schedule_forensics/reports/onepager_risks.py b/src/schedule_forensics/reports/onepager_risks.py
+index 82431c5..88209d1 100644
+--- a/src/schedule_forensics/reports/onepager_risks.py
++++ b/src/schedule_forensics/reports/onepager_risks.py
+@@ -50,7 +50,7 @@ import re
+ from collections.abc import Mapping, Sequence
+ from dataclasses import dataclass, replace
+ 
+-from schedule_forensics.reports.onepager import _lane_key, mdy, parse_date
++from schedule_forensics.reports.onepager import OUTSIDE_DRAWN, _lane_key, can_draw, mdy, parse_date
+ from schedule_forensics.reports.tableset import Cell, Table, TableSet
+ from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx_numbered
+ 
+@@ -344,6 +344,9 @@ def read_risk_sheet(rows: list[list[str]], numbers: list[int] | None = None) ->
+         if span is None:
+             problems.append(BAD_DATE.format(where=where, text=when))
+             continue
++        if not can_draw(*span):  # R-110 N3
++            problems.append(f"{where}: a date — {OUTSIDE_DRAWN}; skipped")
++            continue
+         date = span[0]
+         if span[0] != span[1]:
+             notes.append(MONTH_ONLY.format(where=where, text=when, day=mdy(date)))
+diff --git a/src/schedule_forensics/reports/schedule_read.py b/src/schedule_forensics/reports/schedule_read.py
+index be66926..6cba179 100644
+--- a/src/schedule_forensics/reports/schedule_read.py
++++ b/src/schedule_forensics/reports/schedule_read.py
+@@ -2764,8 +2764,25 @@ def _show_date(raw: str) -> str:
+     return f"{parsed.month}/{parsed.day}/{parsed.year % 100:02d}"
+ 
+ 
++def _shown_day(schedule: Schedule) -> int:
++    """The minutes of the day a duration is shown in (``d``): the file's own declared day, else
++    its project calendar's — :func:`display` and :func:`duration_day` read it here, once."""
++    return schedule.declared_minutes_per_day or schedule.minutes_per_day
++
++
++def duration_day(schedule: Schedule, key: str) -> str:
++    """The day ``key``'s values are counted in, for a heading — ``"d = 8 h"`` — when ``key`` is a
++    duration kind :func:`display` shows in ``d``; ``""`` for every other kind (E-11-F2, lead
++    ruling R-91: the day is named to the reader where the figure stands). An elapsed value
++    (``ed``) names its own 24-hour day."""
++    kind, _unit = _field_of(schedule, key)
++    if kind != "duration":
++        return ""
++    return f"d = {_trim(Decimal(_shown_day(schedule)) / 60)} h"
++
++
+ def _show_duration(schedule: Schedule, task: SchedTask, key: str, raw: str, unit: str) -> str:
+-    per_day = schedule.declared_minutes_per_day or schedule.minutes_per_day
++    per_day = _shown_day(schedule)
+     if unit == "tenths":
+         try:
+             tenths = int(raw)
+diff --git a/src/schedule_forensics/reports/session_payload.py b/src/schedule_forensics/reports/session_payload.py
+index 4aff15c..1750534 100644
+--- a/src/schedule_forensics/reports/session_payload.py
++++ b/src/schedule_forensics/reports/session_payload.py
+@@ -60,11 +60,13 @@ from typing import Any
+ 
+ from schedule_forensics.reports.onepager import (
+     DATE_STATUS,
++    OUTSIDE_DRAWN,
+     START_FINISH,
+     UID_HEADER_TEXT,
+     OnePagerDoc,
+     OnePagerItem,
+     SlackInfo,
++    can_draw,
+     item_ident,
+     item_label,
+     key_aliases,
+@@ -125,6 +127,9 @@ PAGES = ("timeline", "compare")
+ #: The refusal of a record whose data date is no date ``yyyy-mm-dd`` (a spreadsheet's date cell
+ #: typed over) — fixed words: the value itself is never echoed (E-14-F1).
+ DATA_DATE_REFUSED = "the record's data date is not a date written yyyy-mm-dd"
++#: ...and one no slide can draw (R-110 N3, ATTACK-R A-2: a data date in year 9999 laid the year band
++#: past year 9999 — HTTP 500 at every door AFTER a correct restore). Default words.
++DATA_DATE_UNDRAWN = f"the record's data date is outside the dates a slide draws ({OUTSIDE_DRAWN})"
+ #: The refusal of a record whose risk register holds a figure past any float (E-14-F1's class).
+ RISKS_REFUSED = "the record's risk register holds a figure too large to read"
+ #: What a restore says when the FILE was saved as Unclassified and the session is CUI: a file may
+@@ -656,6 +661,12 @@ def schedule_from_record(
+         status_date = _iso(raw_status) if isinstance(raw_status, str) else None
+         if status_date is None:
+             raise PayloadError(f"{where} carries a status date that is not a date")
++        if not can_draw(status_date):
++            # R-110 N3, the record-key half of lane R's Q10b (R-180 F2): the drawn slot's status
++            # date is the page's data date (lane DD), and one no slide can draw laid the year band
++            # past year 9999 — 40 HTTP 500s through the eight carriers (ATTACK-DDR). Refused here,
++            # before the session is touched, by fixed words (the value is never echoed)
++            raise PayloadError(f"{where} carries a status date no slide can draw — {OUTSIDE_DRAWN}")
+     mapping = FieldMapping(lane, include, tuple(key for key, _label in extras))
+     problems, notes = sentences(mapping, left_out, len(items))
+     layout = item.get("layout")
+@@ -715,6 +726,10 @@ def _positional(
+         begins, ends = _iso(start), _iso(finish)
+         if begins is None or ends is None:
+             raise PayloadError(f"row {n} of {where} carries a date that is not yyyy-mm-dd")
++        if not (can_draw(begins) and can_draw(ends)):  # R-110 N3
++            raise PayloadError(
++                f"row {n} of {where} carries a date no slide can draw — {OUTSIDE_DRAWN}"
++            )
+         if ends < begins:
+             raise PayloadError(f"row {n} of {where} finishes before it starts")
+         if column_f:
+@@ -1361,6 +1376,8 @@ def restore_payload(
+         data_date = _iso(today)
+         if data_date is None:
+             raise PayloadError(DATA_DATE_REFUSED)
++        if not can_draw(data_date):
++            raise PayloadError(DATA_DATE_UNDRAWN)
+     marking = rec.get("marking")
+     risks = rec.get("risks")
+     read_risks = bool(risks) and risks_reader is not None
+@@ -1450,10 +1467,11 @@ def restore_payload(
+ 
+ def _window(value: object) -> tuple[dt.date, dt.date] | None:
+     """A record's window — both dates by the SHAPE yyyy-mm-dd first (:func:`_iso`, R-94), on every
+-    interpreter; a window that is not two such dates in order is not taken (all dates shown)."""
++    interpreter; a window that is not two such dates in order, or holds a date no slide can draw
++    (R-110 N3), is not taken (all dates shown)."""
+     if not isinstance(value, list) or len(value) != 2:
+         return None
+     a, b = _iso(str(value[0])), _iso(str(value[1]))
+-    if a is None or b is None:
++    if a is None or b is None or not (can_draw(a) and can_draw(b)):  # R-110 N3: not taken, as R-96
+         return None
+     return (a, b) if a <= b else None
+diff --git a/src/schedule_forensics/web/lodestar_schedule.py b/src/schedule_forensics/web/lodestar_schedule.py
+index 8f678c9..21d2adf 100644
+--- a/src/schedule_forensics/web/lodestar_schedule.py
++++ b/src/schedule_forensics/web/lodestar_schedule.py
+@@ -68,6 +68,7 @@ from __future__ import annotations
+ 
+ import datetime as dt
+ import hashlib
++import re
+ from collections.abc import Iterable
+ from dataclasses import dataclass, replace
+ from decimal import Decimal
+@@ -92,6 +93,7 @@ from schedule_forensics.reports.schedule_read import (
+     Schedule,
+     _parse_datetime,
+     display,
++    duration_day,
+     flag_fields,
+     select,
+     text_fields,
+@@ -247,7 +249,7 @@ def document(
+         rows=tuple(rows),
+         uid_column="B",
+         derived=DERIVED,
+-        extra_fields=tuple((key, labels[key]) for key in mapping.extras),
++        extra_fields=tuple((key, _headed(schedule, key, labels[key])) for key in mapping.extras),
+         left_out=left_out,
+         mapping=mapping,
+         schedule=schedule,
+@@ -510,6 +512,46 @@ def compare_waits(prior: OnePagerDoc | None, current: OnePagerDoc | None) -> tup
+     return f"Nothing to compare yet: {' and '.join(lacks)}.", why
+ 
+ 
++def _headed(schedule: Schedule, key: str, label: str) -> str:
++    """An extra field's heading: its label, and for a duration the day its ``d`` is counted in
++    (E-11-F2) — ``"Duration (d = 8 h)"``. Default words, the operator's to change."""
++    day = duration_day(schedule, key)
++    return f"{label} ({day})" if day else label
++
++
++#: The day :func:`_headed` adds to a duration's heading — what :func:`_file_labels` takes off
++#: again, so the day LODESTAR names is never read as the FILE's own heading (ATTACK-R A-4).
++_DAY_SUFFIX = re.compile(r" \(d = [0-9]+(?:\.[0-9]+)? h\)$")
++
++
++def _file_labels(doc: OnePagerDoc) -> dict[str, str]:
++    """Each chosen field's heading AS ITS FILE GIVES IT: read from the file while the document
++    holds it (:func:`chosen_labels`); after a restore the extras' recorded labels without the day
++    :func:`_headed` added (a record carries no swimlane or include label: those are not known)."""
++    if doc.schedule is not None:
++        return chosen_labels(doc)
++    return {key: _DAY_SUFFIX.sub("", label) for key, label in doc.extra_fields}
++
++
++def differently_headed(prior: OnePagerDoc, current: OnePagerDoc) -> tuple[tuple[str, str], ...]:
++    """``(PRIOR's heading, CURRENT's heading)`` of every field BOTH documents choose — the
++    swimlane field, the include flag and the extras, paired by MS Project's field id — whose
++    headings differ (E-11-F1, lead ruling R-91: never a silent pairing). Each side's heading is
++    its OWN file's (:func:`_file_labels`) — never with the day LODESTAR names beside a duration,
++    which is LODESTAR's words, not the file's (ATTACK-R A-4: two files that both head Duration
++    "Duration" under an 8- and a 10-hour day are headed ALIKE; the tables name each day); a
++    field whose heading a side cannot give (a restored swimlane or include flag) is not compared."""
++    if prior.mapping is None or current.mapping is None:
++        return ()
++    mine, theirs = _file_labels(prior), _file_labels(current)
++    a, b = prior.mapping, current.mapping
++    keys = [k for k in (a.lane, a.include) if k and k in (b.lane, b.include)]
++    keys += [k for k in a.extras if k in b.extras and k not in keys]
++    return tuple(
++        (mine[k], theirs[k]) for k in keys if k in mine and k in theirs and mine[k] != theirs[k]
++    )
++
++
+ def reuse_mapping(schedule: Schedule, mapping: FieldMapping | None) -> FieldMapping:
+     """The other Compare slot's ``mapping`` as far as THIS ``schedule`` carries it — what a schedule
+     newly loaded into a slot starts from (D5). Fields are matched by KEY — a custom field's key is
+diff --git a/src/schedule_forensics/web/lodestar_studio.py b/src/schedule_forensics/web/lodestar_studio.py
+index 8e8a8e2..24dd2e7 100644
+--- a/src/schedule_forensics/web/lodestar_studio.py
++++ b/src/schedule_forensics/web/lodestar_studio.py
+@@ -89,6 +89,7 @@ from schedule_forensics.web.lodestar_schedule import (
+     chosen_labels,
+     compare_waits,
+     counts,
++    differently_headed,
+     extra_offer,
+     include_offer,
+     lane_offer,
+@@ -476,6 +477,30 @@ def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
+     return [Notice("restored-shading", "warn", "Shading from a restored file", RESTORED_SHADING)]
+ 
+ 
++#: What the Compare page says over two schedules that head one field differently (E-11-F1, lead
++#: ruling R-91 — never a silent pairing; default words, the operator's to change at close-out).
++HEADED_DIFFERENTLY = (
++    "LODESTAR pairs a field of the two files by MS Project's field number, not by its name. "
++    "These fields are headed differently in the two files, so check that each holds the same "
++    "thing on both sides; every table heads each side's values with its own file's heading."
++)
++
++
++def _headed_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
++    """The Compare page's notice while the two schedule documents head a field they BOTH choose
++    differently (:func:`~.lodestar_schedule.differently_headed`): ``PRIOR “…” — CURRENT “…”``
++    per field. PAGE ONLY (computed on every render; escaped by :func:`caveat`), as the other
++    notices are: the headings themselves already stand on the page and in every table."""
++    prior, current = st.onepager_prior, st.onepager_current
++    if model.page != "compare" or prior is None or current is None:
++        return []
++    pairs = differently_headed(prior, current)
++    if not pairs:
++        return []
++    items = tuple(f"PRIOR “{a}” — CURRENT “{b}”" for a, b in pairs)
++    return [Notice("headed", "warn", "Fields headed differently", HEADED_DIFFERENTLY, items)]
++
++
+ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
+     """The Timeline page's model — the sentences the v1 page body says, in the same words."""
+     doc = st.onepager
+@@ -729,6 +754,7 @@ def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) ->
+                     f"PRIOR's ({p.isoformat()}).{follows} Swap if the roles are reversed.",
+                 )
+             )
++    model.notices += _headed_notices(st, model)
+     model.banner, model.links_msg = _consume(st, page)
+     return model
+ 
+@@ -1409,7 +1435,7 @@ def _compare_rows(cdoc: CompareDoc) -> str:
+             "Current done",
+             *(("Unique ID", "Prior name", "Prior swimlane") if ids else ()),
+             *(SLACK_HEADERS if slack else ()),
+-            *extras_headers(fields),
++            *extras_headers(fields, cdoc.prior_extra_fields),
+         )
+     )
+     more = (
+diff --git a/src/schedule_forensics/web/onepager_actions.py b/src/schedule_forensics/web/onepager_actions.py
+index 99b1c0a..f0a8d8f 100644
+--- a/src/schedule_forensics/web/onepager_actions.py
++++ b/src/schedule_forensics/web/onepager_actions.py
+@@ -25,10 +25,12 @@ from urllib.parse import quote
+ 
+ from schedule_forensics.reports.onepager import (
+     DATE_STATUS,
++    OUTSIDE_DRAWN,
+     START_FINISH,
+     Deck,
+     OnePagerDoc,
+     Window,
++    can_draw,
+     deck_links,
+     deck_notes,
+     has_uid_column,
+@@ -180,12 +182,14 @@ def parse_window(start: str, end: str) -> Window | str:
+     """The two date inputs -> an inclusive ``(first, last)`` window, or the refusal sentence.
+     The date input sends ISO; a typed date the One-Pager itself reads (``5/1/27``, ``05/2027``
+     — a month-only first date is its first day, a month-only last date its last) is taken
+-    too. Nothing is guessed: a blank or unreadable side, or a last date before the first,
+-    is refused by name and the page keeps its current window."""
++    too. Nothing is guessed: a blank or unreadable side, a date no slide can draw (R-110 N3),
++    or a last date before the first, is refused by name and the page keeps its current window."""
+     a, b = parse_date(start.strip()[:40]), parse_date(end.strip()[:40])
+     if a is None or b is None:
+         bad = [f"“{v.strip()[:40] or 'blank'}”" for v, p in ((start, a), (end, b)) if p is None]
+         return f"Date window not applied — enter both dates ({' and '.join(bad)} not read)."
++    if not can_draw(a[0], a[1], b[0], b[1]):  # R-110 N3
++        return f"Date window not applied — {OUTSIDE_DRAWN}."
+     if b[1] < a[0]:
+         return (
+             f"Date window not applied — the last date {b[1].isoformat()} is before the first "
+@@ -435,6 +439,9 @@ def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
+         if got is None:
+             msg = f"Data date not applied — “{value.strip()[:40] or 'blank'}” not read."
+             error = True
++        elif not can_draw(got[0]):  # R-110 N3 (ATTACK-R A-2): the data date is a drawn date too
++            msg = f"Data date not applied — {OUTSIDE_DRAWN}."
++            error = True
+         else:
+             st.onepager_today = got[0]
+             msg = (
+diff --git a/tests/lodestar/test_lodestar_compare_headings.py b/tests/lodestar/test_lodestar_compare_headings.py
+new file mode 100644
+index 0000000..9aaa7c9
+--- /dev/null
++++ b/tests/lodestar/test_lodestar_compare_headings.py
+@@ -0,0 +1,305 @@
++"""Lane R, R3 (E-11-F1 + ATTACK-R A-4, E-11-F2; DESIGN-R-v2 §2-§3; rulings R-91, R-180 Q3 / Q4 /
++Q6 / Q12 / Q13): each side of a Compare table is headed by ITS OWN file's heading for a field, the
++Compare page SAYS where the two files head a field they both choose differently, and a duration
++extra's heading names the day its ``d`` is counted in.
++
++Measured on LODESTAR 2.5's tree before R3 (0b4dac7): PRIOR heading Text2 "Stage" and CURRENT
++"Phase" — the page's DATA drawer and the workbook headed PRIOR's values "Prior Phase (Text2)" (the
++CURRENT file's word over the PRIOR file's values) and nothing said so; one stored 4,560 minutes
++showed as ``9.5 d`` beside ``7.6 d`` (an 8- and a 10-hour day) under one heading "Duration" that
++named no day.
++
++THE ORACLES are written by hand: the headings, the days and the notice's words are literals here.
++Default words, the operator's to change at close-out.
++"""
++
++from __future__ import annotations
++
++import html
++import io
++import json
++import re
++import zipfile
++from typing import Any
++
++import pytest
++from lodestar_probe import request
++from schedule_page import CURRENT_XML, PHASE, PRIOR_XML, Server, map_slot, schedule
++
++from schedule_forensics.web import lodestar_schedule as ls
++
++DURATION = "std:Duration"
++NOTICE_TITLE = "Fields headed differently"
++NOTICE_TEXT = (
++    "LODESTAR pairs a field of the two files by MS Project's field number, not by its name. "
++    "These fields are headed differently in the two files, so check that each holds the same "
++    "thing on both sides; every table heads each side's values with its own file's heading."
++)
++#: task 1 ("Design") stores 4,560 minutes (76 h): 9.5 d on an 8-hour day, 7.6 d on a 10-hour day
++DESIGN = b"<UID>1</UID><Name>Design</Name>"
++STORED = b"<Duration>PT76H0M0S</Duration>"
++
++
++def stage(xml: bytes) -> bytes:
++    """The file with Text2 headed "Stage" (its alias) instead of "Phase"."""
++    out = xml.replace(b"<Alias>Phase</Alias>", b"<Alias>Stage</Alias>")
++    assert out != xml
++    return out
++
++
++def with_duration(xml: bytes, minutes_per_day: int | None = None) -> bytes:
++    """The file with task 1 storing 4,560 minutes and, given, a declared ``MinutesPerDay``."""
++    out = xml.replace(DESIGN, DESIGN + STORED, 1)
++    assert out != xml
++    if minutes_per_day is not None:
++        out = out.replace(
++            b"<CalendarUID>", b"<MinutesPerDay>%d</MinutesPerDay><CalendarUID>" % minutes_per_day, 1
++        )
++    return out
++
++
++@pytest.fixture()
++def srv() -> Any:
++    s = Server.start()
++    yield s
++    s.close()
++
++
++def drawer_heads(s: Server) -> list[str]:
++    """The Compare page's DATA drawer's column headings, as the page writes them."""
++    text = request(s.port, "GET", "/onepager-compare", timeout=60).text
++    drawer = text[text.index("<caption>Compared") :]
++    drawer = drawer[: drawer.index("</table>")]
++    return [html.unescape(h) for h in re.findall(r"<th>(.*?)</th>", drawer)]
++
++
++def workbook_heads(s: Server) -> list[str]:
++    """The Compare workbook's compared sheet's heading row (first row of sheet 1)."""
++    book = s.export("xlsx", "compare")
++    with zipfile.ZipFile(io.BytesIO(book)) as z:
++        sheet = z.read("xl/worksheets/sheet1.xml").decode()
++    first = re.findall(r"<row[^>]*>(.*?)</row>", sheet, re.S)[0]
++    return [
++        html.unescape(re.sub(r"<[^>]+>", "", v))
++        for v in re.findall(r"<c [^>]*?(?:/>|>(.*?)</c>)", first, re.S)
++    ]
++
++
++def notices(s: Server) -> list[dict[str, Any]]:
++    """The Compare page's notices as its state JSON (the studio's boot JSON) carries them."""
++    got = request(s.port, "GET", "/api/state?page=compare", timeout=60)
++    assert got.status == 200
++    return [n for n in json.loads(got.body)["notices"] if n.get("title") == NOTICE_TITLE]
++
++
++def page_notice(s: Server) -> str:
++    """The notice as the page shows it (``""`` when absent)."""
++    text = html.unescape(request(s.port, "GET", "/onepager-compare", timeout=60).text)
++    at = text.find(NOTICE_TITLE)
++    return "" if at < 0 else text[at : at + 2000]
++
++
++# ── E-11-F1: each side headed by its OWN file; the page says where the files differ ───────────
++
++
++def test_each_side_is_headed_by_its_own_files_heading_and_the_page_says_so(srv: Server) -> None:
++    """W5: PRIOR heads Text2 "Stage", CURRENT "Phase", both chosen. The drawer and the workbook
++    head PRIOR's column "Prior Stage (Text2)" (on the tree before R3: "Prior Phase (Text2)"); the
++    page's notice names the pair — on the page and in its state JSON (Q6: the boot JSON, as the
++    restored-file notices ride it)."""
++    srv.drop("March.xml", stage(PRIOR_XML), "prior")
++    srv.drop("April.xml", CURRENT_XML, "current")
++    map_slot(srv, "prior", PHASE)
++    map_slot(srv, "current", PHASE)
++    pair = ["Prior Stage (Text2)", "Current Phase (Text2)"]
++    assert drawer_heads(srv)[-2:] == pair
++    assert workbook_heads(srv)[-2:] == pair
++    item = "PRIOR “Stage (Text2)” — CURRENT “Phase (Text2)”"
++    got = notices(srv)
++    assert len(got) == 1, got
++    assert got[0]["text"] == NOTICE_TEXT
++    assert got[0]["items"] == [item]
++    shown = page_notice(srv)
++    assert NOTICE_TEXT in shown and item in shown
++    # a typed data date changes nothing of it: the headings are the files', whatever the date
++    srv.press("/onepager-compare/today", {"today": "2026-03-04"})
++    assert srv.state.onepager_today is not None
++    assert [n["items"] for n in notices(srv)] == [[item]]
++
++
++def test_a_swimlane_field_and_an_include_flag_headed_differently_are_named_too(
++    srv: Server,
++) -> None:
++    """W5b: the swimlane field and the include flag are paired by field number too. PRIOR heads
++    Text1 "Lane" and Flag1 "Show"; CURRENT "Swimlane" and "One Pager"; no extra chosen. The
++    notice names both, the swimlane field first (on the tree before R3: nothing)."""
++    prior = PRIOR_XML.replace(b"<Alias>Swimlane</Alias>", b"<Alias>Lane</Alias>")
++    prior = prior.replace(b"<Alias>One Pager</Alias>", b"<Alias>Show</Alias>")
++    assert prior.count(b"<Alias>Lane</Alias>") == 1 and prior.count(b"<Alias>Show</Alias>") == 1
++    srv.drop("March.xml", prior, "prior")
++    srv.drop("April.xml", CURRENT_XML, "current")
++    map_slot(srv, "prior")
++    map_slot(srv, "current")
++    assert [n["items"] for n in notices(srv)] == [
++        [
++            "PRIOR “Lane (Text1)” — CURRENT “Swimlane (Text1)”",
++            "PRIOR “Show (Flag1)” — CURRENT “One Pager (Flag1)”",
++        ]
++    ]
++
++
++def test_after_using_the_prior_schedules_fields_the_notice_names_the_pair(srv: Server) -> None:
++    """W6: PRIOR ("Stage") mapped with Text2; CURRENT ("Phase") waits — and "Use the PRIOR
++    schedule's fields" PRESSED (the form the page offers, posted as a browser with scripting off
++    posts it). The pairing by field number is then said (on the tree before R3: nothing)."""
++    srv.drop("March.xml", stage(PRIOR_XML), "prior")
++    srv.drop("April.xml", CURRENT_XML, "current")
++    map_slot(srv, "prior", PHASE)
++    take = [f for f in srv.page("compare").forms if f.ident == "lsTakeFormCurrent"]
++    assert len(take) == 1
++    body = take[0].body()
++    assert isinstance(body, list) and ("extra1", PHASE) in body
++    srv.press("/onepager-compare/mapping", dict(body))
++    assert [n["items"] for n in notices(srv)] == [
++        ["PRIOR “Stage (Text2)” — CURRENT “Phase (Text2)”"]
++    ]
++
++
++def test_two_files_that_head_every_field_alike_get_no_notice_whatever_their_days(
++    srv: Server,
++) -> None:
++    """W7 (the A-4 witness): both files head Text2 "Phase" and Duration "Duration", under an 8-
++    and a 10-hour day. No notice (the day is LODESTAR's words, not the file's); the non-duration
++    headings byte-for-byte as before R3; each duration side names its own day."""
++    srv.drop("March.xml", with_duration(PRIOR_XML), "prior")
++    srv.drop("April.xml", with_duration(schedule(slipped=True, day_end="19:00:00")), "current")
++    map_slot(srv, "prior", PHASE, DURATION)
++    map_slot(srv, "current", PHASE, DURATION)
++    want = [
++        "Prior Phase (Text2)",
++        "Current Phase (Text2)",
++        "Prior Duration (d = 8 h)",
++        "Current Duration (d = 10 h)",
++    ]
++    assert drawer_heads(srv)[-4:] == want
++    assert workbook_heads(srv)[-4:] == want
++    assert notices(srv) == []
++    assert page_notice(srv) == ""
++
++
++def test_differently_headed_reads_each_files_own_heading_never_the_day(srv: Server) -> None:
++    """W7b, in process: ``differently_headed`` of two files headed alike under 8 and 10 hours is
++    ``()``; PRIOR "Stage" / CURRENT "Phase" gives exactly that pair (Duration alike, not named)."""
++    srv.drop("March.xml", with_duration(stage(PRIOR_XML)), "prior")
++    srv.drop("April.xml", with_duration(schedule(slipped=True, day_end="19:00:00")), "current")
++    map_slot(srv, "prior", PHASE, DURATION)
++    map_slot(srv, "current", PHASE, DURATION)
++    prior, current = srv.state.onepager_prior, srv.state.onepager_current
++    assert prior is not None and current is not None
++    differently_headed = getattr(ls, "differently_headed")  # noqa: B009 — absent before R3
++    assert differently_headed(prior, current) == (("Stage (Text2)", "Phase (Text2)"),)
++    alike = Server.start()
++    try:
++        alike.drop("March.xml", with_duration(PRIOR_XML), "prior")
++        alike.drop(
++            "April.xml", with_duration(schedule(slipped=True, day_end="19:00:00")), "current"
++        )
++        map_slot(alike, "prior", PHASE, DURATION)
++        map_slot(alike, "current", PHASE, DURATION)
++        p, c = alike.state.onepager_prior, alike.state.onepager_current
++        assert p is not None and c is not None
++        assert differently_headed(p, c) == ()
++    finally:
++        alike.close()
++
++
++def test_a_restored_pair_keeps_its_headings_and_still_says_so(srv: Server) -> None:
++    """A RESTORED pair (the Compare deck of W5's pair): the headings travel in the record, the
++    drawer heads PRIOR's column with PRIOR's word, and the notice still names the pair (a restored
++    side's heading is its recorded label without the day LODESTAR adds)."""
++    srv.drop("March.xml", with_duration(stage(PRIOR_XML)), "prior")
++    srv.drop("April.xml", with_duration(CURRENT_XML, 600), "current")
++    map_slot(srv, "prior", PHASE, DURATION)
++    map_slot(srv, "current", PHASE, DURATION)
++    deck = srv.export("pptx", "compare")
++    fresh = Server.start()
++    try:
++        fresh.drop("r.pptx", deck, "compare", kind="restore")
++        assert fresh.state.onepager_prior is not None
++        assert fresh.state.onepager_prior.schedule is None  # restored: no file held
++        assert drawer_heads(fresh)[-4:] == [
++            "Prior Stage (Text2)",
++            "Current Phase (Text2)",
++            "Prior Duration (d = 8 h)",
++            "Current Duration (d = 10 h)",
++        ]
++        assert [n["items"] for n in notices(fresh)] == [
++            ["PRIOR “Stage (Text2)” — CURRENT “Phase (Text2)”"]
++        ]
++    finally:
++        fresh.close()
++
++
++# ── E-11-F2: a duration extra's heading names the day its d is counted in ───────────────────────
++
++
++def _slide_text(deck: bytes) -> str:
++    with zipfile.ZipFile(io.BytesIO(deck)) as z:
++        xml = z.read("ppt/slides/slide1.xml").decode()
++    return html.unescape("".join(re.findall(r"<a:t>(.*?)</a:t>", xml)))
++
++
++@pytest.mark.parametrize(
++    ("day_end", "declared", "day", "shown"),
++    [
++        ("17:00:00", None, "8", "9.5 d"),  # an 8-hour calendar, no option: 4,560 / 480
++        ("17:00:00", 600, "10", "7.6 d"),  # case A: the file's MinutesPerDay 600
++        ("19:00:00", 480, "8", "9.5 d"),  # case B: a 10-hour calendar, the option at 8 hours
++    ],
++    ids=["calendar-8h", "declared-600", "10h-calendar-declared-480"],
++)
++def test_a_duration_extras_heading_names_the_day_its_d_is_counted_in(
++    srv: Server, day_end: str, declared: int | None, day: str, shown: str
++) -> None:
++    """W8: the Timeline with Duration chosen — the page's drawer, the workbook and the slide's
++    extras run head it ``Duration (d = N h)`` with the day ``display()`` counts in (the file's
++    declared day first, else its calendar's), and the values do not move (on the tree before R3:
++    "Duration", no day anywhere)."""
++    xml = with_duration(schedule(day_end=day_end), declared)
++    srv.drop("Plan.xml", xml)
++    map_slot(srv, "list", DURATION)
++    heading = f"Duration (d = {day} h)"
++    doc = srv.state.onepager
++    assert doc is not None
++    assert doc.extra_fields == ((DURATION, heading),)
++    design = [it for it in doc.items if it.name == "Design"]
++    assert [dict(it.extras)[DURATION] for it in design] == [shown]
++    page = html.unescape(request(srv.port, "GET", "/onepager", timeout=60).text)
++    assert heading in page
++    book = srv.export("xlsx", "timeline")
++    with zipfile.ZipFile(io.BytesIO(book)) as z:
++        strings = (
++            html.unescape(z.read("xl/sharedStrings.xml").decode())
++            if ("xl/sharedStrings.xml" in z.namelist())
++            else ""
++        )
++        sheets = "".join(
++            html.unescape(z.read(n).decode())
++            for n in z.namelist()
++            if n.startswith("xl/worksheets/")
++        )
++    assert heading in strings + sheets
++    assert f" · {heading} {shown}" in _slide_text(srv.export("pptx", "timeline"))
++
++
++def test_a_field_that_is_no_duration_keeps_its_heading(srv: Server) -> None:
++    """W9: a text extra and a percent extra beside it are headed exactly as before R3."""
++    srv.drop("Plan.xml", with_duration(schedule(day_end="19:00:00")))
++    map_slot(srv, "list", PHASE, "std:% Complete", DURATION)
++    doc = srv.state.onepager
++    assert doc is not None
++    assert doc.extra_fields == (
++        (PHASE, "Phase (Text2)"),
++        ("std:% Complete", "% Complete"),
++        (DURATION, "Duration (d = 10 h)"),
++    )
+diff --git a/tests/lodestar/test_lodestar_drawn_dates.py b/tests/lodestar/test_lodestar_drawn_dates.py
+new file mode 100644
+index 0000000..b9e49e9
+--- /dev/null
++++ b/tests/lodestar/test_lodestar_drawn_dates.py
+@@ -0,0 +1,572 @@
++"""Lane R, R4 (R-110 N3 + ATTACK-R A-2; DESIGN-R-v2 §7; rulings R-180 Q9 / Q10 / Q10b, F2): a
++date no slide can draw is refused BY NAME where it enters — a list's row, a risk register's row,
++the date window (typed, proposed, recorded), the data date (typed through the form and the JSON
++door, proposed, restored), a schedule's task dates and status date at the upload door, and a
++record's schedule rows and status date (Q10b's record-key half, F2) — never laid out into a page, a
++state or an export that answers HTTP 500.
++
++THE MECHANISM (measured on LODESTAR 2.5's tree before R4, 0b4dac7): the layout widens its span to
++whole months and to the data date when that lies within about six months of the data; the
++timescale's year band then builds the first day of the NEXT year for every year of the span, so any
++plotted day of year 9999 raises (and a span reaching back past 0001-01-01 underflows). On that tree
++each case below answered HTTP 500 on five of the eleven routes it sweeps (the page, its state, its
++three exports) — or, for the record's status date, RESTORED the record and then answered 500.
++
++THE DATE (ATTACK-DDR F2b, TEETH): a far date the layout does NOT widen to draws nothing and crashes
++nothing (9999-06-30 / 9999-12-31 beside data ending 9998-12-26 gave 0 of 11) — so every data-date
++witness here uses 9999-03-01 beside data of 9998-12-22 … 26, the date the layout DOES widen to.
++
++THE ORACLES are written by hand: the dates, the edges and the refusal sentences are literals here,
++never read off the code under test (a refusal's words are fixed: the value itself is never echoed).
++Default words, the operator's to change at close-out.
++"""
++
++from __future__ import annotations
++
++import io
++import json
++import re
++import zipfile
++import zlib
++from typing import Any
++
++import pytest
++from lodestar_probe import multipart, request
++from schedule_page import LIST_XLSX, PRIOR_XML, Server, map_slot, schedule, without_record
++
++from web.onepager_twin import twin_xlsx
++
++#: the bound, as every refusal names it (hand-written; default words)
++OUT = "a slide draws dates from 0002-01-01 to 9998-12-31 only"
++CONTROL = f"Data date not applied — {OUT}."
++WINDOW = f"Date window not applied — {OUT}."
++RECORD_TODAY = f"the record's data date is outside the dates a slide draws ({OUT})"
++#: the eleven routes a far date reached on the tree before R4 (five answered 500)
++ROUTES = (
++    "/onepager",
++    "/onepager-compare",
++    "/api/state?page=timeline",
++    "/api/state?page=compare",
++    "/export/pptx/onepager",
++    "/export/pdf/onepager",
++    "/export/xlsx/onepager",
++    "/export/pptx/onepager-compare",
++    "/export/pdf/onepager-compare",
++    "/export/xlsx/onepager-compare",
++    "/launch",
++)
++PATH = {"timeline": "/onepager", "compare": "/onepager-compare"}
++HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
++RISK_HEAD = ("Swimlane", "Risk", "Potential impact", "Probability", "Date of occurrence")
++#: the in-range status date the source sessions carry — a unique marker, edited in the exports
++MARK = "9998-12-30"
++NEAR = "9999-03-01"  # the far date the layout widens to (beside data ending 9998-12-26)
++
++
++def intake_refusal(name: str) -> str:
++    return f"{name} was not loaded: it holds a date no slide can draw — {OUT}."
++
++
++def near_schedule(status: str | None = None, variant: int = 0) -> bytes:
++    """The schedule fixture with its tasks moved to 9998-12-22 … 26 (and a status date)."""
++    xml = schedule(variant=variant).decode()
++    assert "2026-03-0" in xml
++    xml = xml.replace("2026-03-0", "9998-12-2")
++    if status:
++        xml = xml.replace(
++            "<CalendarUID>", f"<StatusDate>{status}T17:00:00</StatusDate><CalendarUID>", 1
++        )
++    return xml.encode()
++
++
++def sweep(s: Server) -> list[str]:
++    """The routes that answer HTTP 500 (none may)."""
++    return [r for r in ROUTES if request(s.port, "GET", r, timeout=300).status == 500]
++
++
++def msg(s: Server, page: str) -> str:
++    st = s.state
++    return (st.onepager_compare_msg if page == "compare" else st.onepager_msg) or ""
++
++
++def held(s: Server) -> tuple[object, ...]:
++    """What a refusal may not touch: every slot, the data date, the windows, the marking."""
++    st = s.state
++    return (
++        st.onepager,
++        st.onepager_prior,
++        st.onepager_current,
++        st.onepager_risks,
++        st.onepager_today,
++        st.onepager_window,
++        st.onepager_compare_window,
++        st.unclassified,
++    )
++
++
++def same(a: tuple[object, ...], b: tuple[object, ...]) -> bool:
++    return all(x is y or x == y for x, y in zip(a, b, strict=True))
++
++
++def upload(s: Server, route: str, name: str, data: bytes, fields: dict[str, str]) -> int:
++    body, ctype = multipart(fields, name, data)
++    got = request(s.port, "POST", route, body=body, headers=[("Content-Type", ctype)], timeout=300)
++    return got.status
++
++
++@pytest.fixture()
++def srv() -> Any:
++    s = Server.start()
++    yield s
++    s.close()
++
++
++# ── the date window: typed (W17), at the edges (W21), recorded (W18) ─────────────────────────────
++
++
++@pytest.mark.parametrize("page", ["timeline", "compare"])
++def test_a_window_reaching_a_date_no_slide_can_draw_is_refused_by_name(
++    srv: Server, page: str
++) -> None:
++    """W17: a window 2026-03-01 … 9999-12-31 — on the tree before R4 the window was SET and five
++    routes answered 500. Now refused by its fixed words, the window as it was."""
++    srv.drop("list.xlsx", LIST_XLSX, "prior" if page == "compare" else "")
++    if page == "compare":
++        srv.drop("list2.xlsx", LIST_XLSX, "current")
++    before = held(srv)
++    got = srv.post(f"{PATH[page]}/window", {"start": "2026-03-01", "end": "9999-12-31"})
++    assert got.status == 303
++    assert msg(srv, page) == WINDOW
++    assert same(held(srv), before)
++    assert sweep(srv) == []
++
++
++@pytest.mark.parametrize(
++    ("first", "last", "taken"),
++    [
++        ("9998-12-01", "9998-12-31", True),  # the last day a slide draws
++        ("9998-12-01", "9999-01-01", False),  # the day after: 500 on the tree before R4
++        ("0002-01-01", "0002-01-31", True),  # the first day a slide draws
++        ("0001-12-31", "0002-01-31", False),  # the day before (ruled, Q9)
++    ],
++)
++def test_the_window_edges_are_the_first_and_last_days_a_slide_draws(
++    srv: Server, first: str, last: str, taken: bool
++) -> None:
++    """W21 (the window): 0002-01-01 and 9998-12-31 are taken and drawn (0 HTTP 500); a day
++    outside is refused by name."""
++    year = "9998" if first.startswith("9998") else "0002"
++    rows = (
++        (("Eng", "A", "9998-12-22", "9998-12-26", ""),)
++        if year == "9998"
++        else (("Eng", "A", "0002-01-05", "0002-01-09", ""),)
++    )
++    srv.drop("l.xlsx", twin_xlsx([HEAD, *rows]))
++    srv.post("/onepager/window", {"start": first, "end": last})
++    if taken:
++        assert srv.state.onepager_window is not None
++        assert msg(srv, "timeline") == f"Date window set: {first} to {last}."
++    else:
++        assert srv.state.onepager_window is None
++        assert msg(srv, "timeline") == WINDOW
++    assert sweep(srv) == []
++
++
++def _record_edit(blob: bytes, old: str, new: str) -> bytes:
++    """A pptx whose RECORD alone has ``old`` replaced by ``new`` (every shape as written)."""
++    out, hits = io.BytesIO(), 0
++    with (
++        zipfile.ZipFile(io.BytesIO(blob)) as zin,
++        zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout,
++    ):
++        for member in zin.namelist():
++            body = zin.read(member)
++            if member.startswith("customXml/") and old.encode() in body:
++                hits += 1
++                body = body.replace(old.encode(), new.encode())
++            zout.writestr(member, body)
++    assert hits, f"{old} is not in the record"
++    return out.getvalue()
++
++
++def test_a_records_window_reaching_a_date_no_slide_can_draw_is_not_taken(srv: Server) -> None:
++    """W18: a real export whose record's window ends 9999-12-31 (edited): restored, and the
++    window NOT taken (R-96's rule for a window not read) — on the tree before R4 it was taken
++    and five routes answered 500."""
++    srv.drop("March.xml", PRIOR_XML)
++    map_slot(srv, "list")
++    srv.post("/onepager/window", {"start": "2026-03-01", "end": "2026-03-31"})
++    deck = srv.export("pptx", "timeline")
++    fresh = Server.start()
++    try:
++        fresh.drop("r.pptx", _record_edit(deck, "2026-03-31", "9999-12-31"), kind="restore")
++        assert fresh.state.onepager is not None
++        assert fresh.state.onepager_window is None
++        assert sweep(fresh) == []
++    finally:
++        fresh.close()
++
++
++# ── a list's row and a risk register's row (W19, N-M6) ─────────────────────────────────────────
++
++
++def test_a_list_row_dated_where_no_slide_can_draw_is_skipped_by_name(srv: Server) -> None:
++    """W19: an Excel list with a row ending 12/31/9999 — on the tree before R4 the row was read
++    and five routes answered 500. Now that row is skipped by name, the rest drawn."""
++    srv.drop(
++        "list.xlsx",
++        twin_xlsx(
++            [
++                HEAD,
++                ("Eng", "Design", "3/2/2026", "12/31/9999", ""),
++                ("Ver", "Test", "3/5/2026", "3/5/2026", ""),
++            ]
++        ),
++    )
++    doc = srv.state.onepager
++    assert doc is not None
++    assert [it.name for it in doc.items] == ["Test"]
++    assert f"row 2 (Eng · Design): a date — {OUT}; skipped" in doc.problems
++    assert sweep(srv) == []
++
++
++def test_a_list_row_of_year_one_is_skipped_by_name(srv: Server) -> None:
++    """The low side: a row of 0001-03-01 (an ISO cell: ``3/1/0001`` reads as 2001) underflowed the
++    span's widening (500 on the tree before R4)."""
++    srv.drop(
++        "list.xlsx",
++        twin_xlsx(
++            [
++                HEAD,
++                ("Eng", "Design", "0001-03-01", "0001-03-05", ""),
++                ("Ver", "Test", "3/5/2026", "3/5/2026", ""),
++            ]
++        ),
++    )
++    doc = srv.state.onepager
++    assert doc is not None
++    assert [it.name for it in doc.items] == ["Test"]
++    assert f"row 2 (Eng · Design): a date — {OUT}; skipped" in doc.problems
++    assert sweep(srv) == []
++
++
++def test_a_risk_dated_where_no_slide_can_draw_is_skipped_by_name(srv: Server) -> None:
++    """N-M6's witness: a risk dated 12/31/9999 beside a list — on the tree before R4 it was drawn
++    and five routes answered 500. Now that risk is skipped by name, the others drawn."""
++    srv.drop("list.xlsx", twin_xlsx([HEAD, ("Eng", "Design", "3/2/2026", "3/6/2026", "")]))
++    risks = twin_xlsx(
++        [
++            RISK_HEAD,
++            ("Eng", "Late part", "30 d", "High", "12/31/9999"),
++            ("Eng", "Range", "2 wk", "Low", "3/4/2026"),
++        ]
++    )
++    assert upload(srv, "/onepager/risks/upload", "risks.xlsx", risks, {}) == 303
++    reg = srv.state.onepager_risks
++    assert reg is not None
++    assert [r.name for r in reg.risks] == ["Range"]
++    assert f"row 2 (Eng · Late part): a date — {OUT}; skipped" in reg.problems
++    assert sweep(srv) == []
++
++
++# ── the schedule door: a task's dates (W20), the status date (W23) ─────────────────────────────
++
++#: task 4 ("Ship", drawn) finishing 9999-12-31 — task 0 is the project summary, never drawn, and
++#: moving only ITS date crashed nothing on the tree before R4 (a witness must move a drawn task)
++SHIP = b"<UID>4</UID><Name>Ship</Name><WBS>1.4</WBS><Start>2026-03-06T08:00:00</Start><Finish>"
++FAR_TASK = PRIOR_XML.replace(SHIP + b"2026-03-06T17:00:00", SHIP + b"9999-12-31T17:00:00")
++
++
++@pytest.mark.parametrize("slot", ["", "prior", "current"])
++@pytest.mark.parametrize(
++    ("name", "data"),
++    [("Far.xml", FAR_TASK), ("Status.xml", near_schedule(NEAR))],
++    ids=["task-finish-9999-12-31", "status-date-9999-03-01"],
++)
++def test_a_schedule_holding_a_date_no_slide_can_draw_is_refused_at_the_door(
++    srv: Server, slot: str, name: str, data: bytes
++) -> None:
++    """W20 + W23 (Q10b's file half): on the tree before R4 the file was READ and, mapped, five
++    routes answered 500 (the status date: on the Timeline, and on Compare's CURRENT). Now the file
++    is not loaded — the sentence names the file and the bound, never the date — and the slot keeps
++    what it held."""
++    assert data != PRIOR_XML
++    if slot:
++        srv.drop("list.xlsx", LIST_XLSX, slot)
++    else:
++        srv.drop("list.xlsx", LIST_XLSX)
++    before = held(srv)
++    page = "compare" if slot else "timeline"
++    route = "/onepager-compare/upload" if slot else "/onepager/upload"
++    assert upload(srv, route, name, data, {"slot": slot} if slot else {}) == 303
++    assert msg(srv, page) == intake_refusal(name)
++    assert "9999" not in msg(srv, page)
++    assert same(held(srv), before)
++    assert sweep(srv) == []
++
++
++# ── the data date: typed (W22a), its edges (W21), the JSON door, proposed (W22c), restored (W22b)
++
++
++def _near_timeline(s: Server, status: str | None = MARK) -> None:
++    s.drop("Near.xml", near_schedule(status))
++    map_slot(s, "list")
++
++
++def _near_compare(s: Server, status: str | None = MARK) -> None:
++    s.drop("A.xml", near_schedule(status), "prior")
++    s.drop("B.xml", near_schedule(status, variant=1), "current")
++    map_slot(s, "prior")
++    map_slot(s, "current")
++
++
++@pytest.mark.parametrize("page", ["timeline", "compare"])
++def test_a_typed_data_date_no_slide_can_draw_is_refused_by_name(srv: Server, page: str) -> None:
++    """W22a (A-2): data ending 9998-12-26 and a typed 9999-03-01 — on the tree before R4 the date
++    was SET and five routes answered 500. Now refused by its fixed words, the setting as it was."""
++    (_near_compare if page == "compare" else _near_timeline)(srv)
++    before = held(srv)
++    got = srv.post(f"{PATH[page]}/today", {"today": NEAR})
++    assert got.status == 303
++    assert msg(srv, page) == CONTROL
++    assert same(held(srv), before)
++    assert sweep(srv) == []
++
++
++@pytest.mark.parametrize("page", ["timeline", "compare"])
++def test_the_studios_json_door_refuses_it_too(srv: Server, page: str) -> None:
++    """The studio's own door (``POST /api/today``, the JS path): on the tree before R4 it answered
++    500 itself, and five routes after it. Now 200, the toast the same fixed words."""
++    (_near_compare if page == "compare" else _near_timeline)(srv)
++    before = held(srv)
++    got = request(
++        srv.port,
++        "POST",
++        "/api/today",
++        body=json.dumps({"page": page, "today": NEAR}).encode(),
++        headers=[("Content-Type", "application/json")],
++        timeout=120,
++    )
++    assert got.status == 200
++    assert json.loads(got.body)["toast"]["text"] == CONTROL
++    assert same(held(srv), before)
++    assert sweep(srv) == []
++
++
++@pytest.mark.parametrize(
++    ("data", "typed", "taken"),
++    [
++        ("9998", "9998-12-31", True),
++        ("9998", "9999-01-01", False),
++        ("0002", "0002-01-01", True),
++        ("0002", "0001-12-31", False),
++    ],
++)
++def test_the_data_date_edges_are_the_first_and_last_days_a_slide_draws(
++    srv: Server, data: str, typed: str, taken: bool
++) -> None:
++    """W21 (the data date): 9998-12-31 and 0002-01-01 are set and drawn; the day beyond each is
++    refused by name (9999-01-01 beside data of 9998-12: 500 on the tree before R4)."""
++    row = (
++        ("Eng", "A", "9998-12-22", "9998-12-26", "")
++        if data == "9998"
++        else (
++            "Eng",
++            "A",
++            "0002-01-05",
++            "0002-01-09",
++            "",
++        )
++    )
++    srv.drop("l.xlsx", twin_xlsx([HEAD, row]))
++    srv.post("/onepager/today", {"today": typed})
++    if taken:
++        assert srv.state.onepager_today is not None
++        assert srv.state.onepager_today.isoformat() == typed
++    else:
++        assert srv.state.onepager_today is None
++        assert msg(srv, "timeline") == CONTROL
++    assert sweep(srv) == []
++
++
++def _preview(s: Server, **kw: object) -> tuple[int, object]:
++    got = request(
++        s.port,
++        "POST",
++        "/api/preview",
++        body=json.dumps(kw).encode(),
++        headers=[("Content-Type", "application/json")],
++        timeout=300,
++    )
++    return got.status, (json.loads(got.body).get("dataDate") if got.status == 200 else None)
++
++
++def test_a_proposed_data_date_no_slide_can_draw_is_not_taken(srv: Server) -> None:
++    """W22c (A-2): ``/api/preview`` proposing 9999-03-01 beside data ending 9998-12-26 answered 500
++    on the tree before R4. Now 200 at the session's OWN data date (the file's status date), the
++    proposal not taken, as one not read; an in-range proposal is still taken."""
++    _near_timeline(srv)
++    assert _preview(srv, page="timeline", today=NEAR) == (200, MARK)
++    assert _preview(srv, page="timeline", today="9998-12-29") == (200, "9998-12-29")
++    assert srv.state.onepager_today is None
++
++
++# ── a restored record: its data date (W22b), its schedule rows (N-M5), its status date (Q10b, F2)
++
++
++def _carrier_edit(fmt: str, blob: bytes, new: str, title_only: bool = False) -> bytes:
++    """An export whose every copy of :data:`MARK` (the record, the Title) reads ``new`` — a zip's
++    members rewritten; a PDF's attachment re-framed — or, ``title_only``, a deck that also lost
++    its record (the Title alone carries it)."""
++    if fmt in ("pptx", "xlsx"):
++        out, hits = io.BytesIO(), 0
++        with (
++            zipfile.ZipFile(io.BytesIO(blob)) as zin,
++            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout,
++        ):
++            for member in zin.namelist():
++                body = zin.read(member)
++                if MARK.encode() in body:
++                    hits += 1
++                    body = body.replace(MARK.encode(), new.encode())
++                zout.writestr(member, body)
++        assert hits, f"{fmt}: {MARK} not found"
++        return without_record(out.getvalue()) if title_only else out.getvalue()
++    found = re.search(rb"/Type\s*/EmbeddedFile\b", blob)
++    assert found is not None
++    obj = blob.rfind(b"obj", 0, found.start())
++    head = re.compile(rb"\bstream(?:\r\n|\n|\r)").search(blob, found.start())
++    assert head is not None
++    end = blob.find(b"endstream", head.end())
++    raw = blob[head.end() : end]
++    flate = b"FlateDecode" in blob[obj + 3 : head.start()]
++    body = zlib.decompress(raw) if flate else raw.rstrip(b"\r\n")
++    assert MARK.encode() in body, "pdf: the marker is not in the record"
++    new_body = body.replace(MARK.encode(), new.encode())
++    framed = b"\n<< /Type /EmbeddedFile /Length %d >>\nstream\n" % len(new_body)
++    return blob[: obj + 3] + framed + new_body + b"\n" + blob[end:]
++
++
++@pytest.fixture(scope="module")
++def near_exports() -> dict[str, dict[str, bytes]]:
++    """Each page's three exports of near-edge data whose status date is :data:`MARK` (nothing
++    typed): the Timeline from one schedule, Compare from a pair (only CURRENT's is recorded)."""
++    out: dict[str, dict[str, bytes]] = {}
++    for page, build in (("timeline", _near_timeline), ("compare", _near_compare)):
++        s = Server.start()
++        try:
++            build(s)
++            out[page] = {fmt: s.export(fmt, page) for fmt in ("pptx", "pdf", "xlsx")}
++        finally:
++            s.close()
++    return out
++
++
++def _restore_into_held(page: str, name: str, data: bytes) -> tuple[Server, tuple[object, ...]]:
++    """A fresh server holding an Excel list on ``page``, then ``data`` dropped on its restore
++    slot; ``(the server, what it held before the drop)``."""
++    s = Server.start()
++    if page == "compare":
++        s.drop("p.xlsx", LIST_XLSX, "prior")
++        s.drop("c.xlsx", LIST_XLSX, "current")
++    else:
++        s.drop("l.xlsx", LIST_XLSX)
++    before = held(s)
++    assert upload(s, f"{PATH[page]}/restore/upload", name, data, {}) == 303
++    return s, before
++
++
++@pytest.mark.parametrize("page", ["timeline", "compare"])
++@pytest.mark.parametrize(
++    ("fmt", "title_only"),
++    [("pptx", False), ("pptx", True), ("pdf", False), ("xlsx", False)],
++    ids=["pptx", "pptx-title-only", "pdf", "xlsx"],
++)
++def test_a_records_status_date_no_slide_can_draw_is_refused_and_touches_nothing(
++    near_exports: dict[str, dict[str, bytes]], page: str, fmt: str, title_only: bool
++) -> None:
++    """Q10b's record-key half (R-180 F2): the drawn slot's ``status_date`` edited to 9999-03-01 in
++    each carrier — the record of a pptx, a pdf, an xlsx, and the Title of a deck that lost its
++    record. On the tree before R4 each RESTORED and five routes answered 500 (40 in all). Now each
++    is refused by fixed words naming the slot, before the session is touched."""
++    data = _carrier_edit(fmt, near_exports[page][fmt], NEAR, title_only)
++    name = f"r.{fmt}"
++    s, before = _restore_into_held(page, name, data)
++    try:
++        slot = "current" if page == "compare" else "list"
++        assert msg(s, page) == (
++            f"Nothing restored from {name}: the record's {slot} schedule carries a status date "
++            f"no slide can draw — {OUT}."
++        )
++        assert same(held(s), before)
++        assert sweep(s) == []
++    finally:
++        s.close()
++
++
++def test_a_records_data_date_no_slide_can_draw_is_refused_and_touches_nothing(
++    srv: Server,
++) -> None:
++    """W22b (A-2): a TYPED export (its record's top-level ``today``) edited to 9999-03-01 beside
++    data ending 9998-12-26 — on the tree before R4 restored, then five routes answered 500."""
++    _near_timeline(srv, status=None)
++    srv.post("/onepager/today", {"today": "9998-12-29"})
++    deck = _record_edit(srv.export("pptx", "timeline"), "9998-12-29", NEAR)
++    s, before = _restore_into_held("timeline", "t.pptx", deck)
++    try:
++        assert msg(s, "timeline") == f"Nothing restored from t.pptx: {RECORD_TODAY}."
++        assert same(held(s), before)
++        assert sweep(s) == []
++    finally:
++        s.close()
++
++
++@pytest.mark.parametrize("fmt", ["pptx", "pdf", "xlsx"])
++def test_a_records_schedule_row_no_slide_can_draw_is_refused_and_touches_nothing(
++    near_exports: dict[str, dict[str, bytes]], fmt: str
++) -> None:
++    """N-M5's witness: a schedule record's rows moved into year 9999 (every 9998-12-2x of the
++    record -> 9999-01-0x) — on the tree before R4 restored, then five routes answered 500. Now
++    refused by fixed words naming the row's position, before the session is touched."""
++    blob = near_exports["timeline"][fmt]
++    if fmt == "pdf":
++        found = re.search(rb"/Type\s*/EmbeddedFile\b", blob)
++        assert found is not None
++        obj = blob.rfind(b"obj", 0, found.start())
++        head = re.compile(rb"\bstream(?:\r\n|\n|\r)").search(blob, found.start())
++        assert head is not None
++        end = blob.find(b"endstream", head.end())
++        raw = blob[head.end() : end]
++        flate = b"FlateDecode" in blob[obj + 3 : head.start()]
++        body = zlib.decompress(raw) if flate else raw.rstrip(b"\r\n")
++        new_body = re.sub(rb"9998-12-2(\d)", rb"9999-01-0\1", body)
++        assert new_body != body
++        framed = b"\n<< /Type /EmbeddedFile /Length %d >>\nstream\n" % len(new_body)
++        data = blob[: obj + 3] + framed + new_body + b"\n" + blob[end:]
++    else:
++        out, hits = io.BytesIO(), 0
++        with (
++            zipfile.ZipFile(io.BytesIO(blob)) as zin,
++            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout,
++        ):
++            for member in zin.namelist():
++                body = zin.read(member)
++                moved = re.sub(rb"9998-12-2(\d)", rb"9999-01-0\1", body)
++                hits += moved != body
++                zout.writestr(member, moved)
++        assert hits
++        data = out.getvalue()
++    name = f"r.{fmt}"
++    s, before = _restore_into_held("timeline", name, data)
++    try:
++        said = msg(s, "timeline")
++        assert re.fullmatch(
++            rf"Nothing restored from {re.escape(name)}: row \d+ of the record's list schedule "
++            rf"carries a date no slide can draw — {re.escape(OUT)}\.",
++            said,
++        ), said
++        assert "9999" not in said
++        assert same(held(s), before)
++        assert sweep(s) == []
++    finally:
++        s.close()
+diff --git a/tests/lodestar/test_lodestar_lane_s_dates.py b/tests/lodestar/test_lodestar_lane_s_dates.py
+index 0cfd7ae..a08cf72 100644
+--- a/tests/lodestar/test_lodestar_lane_s_dates.py
++++ b/tests/lodestar/test_lodestar_lane_s_dates.py
+@@ -69,8 +69,15 @@ _OTHER_SHAPES = (
+     "2025-02-07 ",
+     "\uff12\uff10\uff12\uff15-\uff10\uff12-\uff10\uff17",  # 2025-02-07 in full-width digits
+ )
+-#: ... and the ones every interpreter reads alike: the shape, a real day.
+-_THE_SHAPE = {"2025-02-07": "2025-02-07", "0001-01-01": "0001-01-01", "9999-12-31": "9999-12-31"}
++#: ... and the ones every interpreter reads alike: the shape, a real day. The two edges are the
++#: first and last days a slide can draw (lane R, R-110 N3 — moved BY NAME from 0001-01-01 and
++#: 9999-12-31, which a slide cannot draw: those are held below, refused by their own name).
++#: Was: {"2025-02-07": …, "0001-01-01": "0001-01-01", "9999-12-31": "9999-12-31"} (R-180 Q16).
++_THE_SHAPE = {"2025-02-07": "2025-02-07", "0002-01-01": "0002-01-01", "9998-12-31": "9998-12-31"}
++#: The shape, a real day, and NO slide can draw it (R-110 N3, ATTACK-R A-2): the data date is
++#: refused by name (``DATA_DATE_UNDRAWN``) and a window holding one is not taken — the same answer
++#: on every interpreter. (These were ``_THE_SHAPE``'s two edges before lane R.)
++_UNDRAWN = ("0001-01-01", "0001-12-31", "9999-01-01", "9999-12-31")
+ 
+ #: One probe, run by THIS interpreter and by a real Python 3.10 alike: what a restore of a
+ #: record holding each date does — "R <date>" restored, "X <reason>" refused — and the window.
+@@ -88,23 +95,24 @@ for text in json.loads(sys.argv[2]):
+         got = "X " + str(exc) + (" | touched" if sorted(vars(st)) != ["unclassified"] else "")
+     out["today"][text] = got
+     st = types.SimpleNamespace(unclassified=False)
+-    window = [text, "9999-12-31"]
++    window = [text, "9998-12-31"]  # was "9999-12-31": no slide draws it (lane R, R-180 Q16)
+     sp.restore_payload(st, {"lodestar": {"page": "timeline", "lists": {}, "window": window}})
+     out["window"][text] = str(st.onepager_window)
+ print(json.dumps(out, sort_keys=True))
+ """
+-_CASES = [*_OTHER_SHAPES, *_THE_SHAPE]
++_CASES = [*_OTHER_SHAPES, *_THE_SHAPE, *_UNDRAWN]
+ 
+ 
+ def _expected() -> dict[str, dict[str, str]]:
+     """The answer, written by hand (never read off the code under test)."""
+     today = {t: f"X {sp.DATA_DATE_REFUSED}" for t in _OTHER_SHAPES}
+     today.update({t: f"R {d}" for t, d in _THE_SHAPE.items()})
+-    window = {t: "None" for t in _OTHER_SHAPES}
++    today.update({t: f"X {sp.DATA_DATE_UNDRAWN}" for t in _UNDRAWN})
++    window = {t: "None" for t in (*_OTHER_SHAPES, *_UNDRAWN)}
+     window.update(
+         {
+             t: f"(datetime.date({int(d[:4])}, {int(d[5:7])}, {int(d[8:])}), "
+-            "datetime.date(9999, 12, 31))"
++            "datetime.date(9998, 12, 31))"  # was 9999, 12, 31 (the probe's window end, moved)
+             for t, d in _THE_SHAPE.items()
+         }
+     )
+@@ -145,6 +153,21 @@ def test_a_record_data_date_of_the_shape_is_restored(text: str, day: str) -> Non
+     assert st.onepager_today == dt.date(int(day[:4]), int(day[5:7]), int(day[8:]))
+ 
+ 
++@pytest.mark.parametrize("text", _UNDRAWN)
++def test_a_record_data_date_no_slide_can_draw_is_refused_by_name_and_touches_nothing(
++    text: str,
++) -> None:
++    """R-110 N3 (ATTACK-R A-2): a data date of the shape that no slide can draw — refused by its
++    own name, the session untouched (a data date in 9999 laid the year band into year 10000)."""
++    st = types.SimpleNamespace(unclassified=True, onepager_today=dt.date(2027, 3, 1))
++    before = dict(vars(st))
++    record = {sp.ROOT: {"page": "timeline", "lists": {}, "today": text, "marking": "cui"}}
++    with pytest.raises(sp.PayloadError) as got:
++        sp.restore_payload(st, record)
++    assert str(got.value) == sp.DATA_DATE_UNDRAWN
++    assert vars(st) == before
++
++
+ @pytest.mark.parametrize("text", _OTHER_SHAPES)
+ @pytest.mark.parametrize("side", ["first", "last"])
+ def test_a_record_window_date_of_another_shape_is_not_taken(text: str, side: str) -> None:
+diff --git a/tests/lodestar/test_lodestar_schedule.py b/tests/lodestar/test_lodestar_schedule.py
+index 14c769c..3252f9a 100644
+--- a/tests/lodestar/test_lodestar_schedule.py
++++ b/tests/lodestar/test_lodestar_schedule.py
+@@ -694,8 +694,11 @@ def test_a_duration_extra_is_shown_by_display_g35s_named_exception() -> None:
+     )
+     mapping = sr.FieldMapping(LANE, FLAG, ("std:Duration", "std:% Complete", PHASE))
+     doc = _derive(data, mapping)
++    # RE-PINNED BY NAME (lane R, R3: E-11-F2, R-91, R-180 Q3 — a duration extra's heading names
++    # the day its ``d`` is counted in; the values below do not move). Was:
++    #     ("std:Duration", "Duration"),
+     assert doc.extra_fields == (
+-        ("std:Duration", "Duration"),
++        ("std:Duration", "Duration (d = 8 h)"),
+         ("std:% Complete", "% Complete"),
+         (PHASE, "Phase (Text2)"),
+     )

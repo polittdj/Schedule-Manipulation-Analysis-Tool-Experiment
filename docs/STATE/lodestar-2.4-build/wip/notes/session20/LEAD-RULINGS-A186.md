@@ -104,3 +104,27 @@
   private TMPDIR). Stage E: find the leaking test or disprove the hypothesis.
 - R3 + R4: tree $B/wt/R34 = local 0b4dac7 (P + R1+R2 + DD); the prototype patch applies with -3, no conflict (8 files).
   R34-B Opus high -> R34-V1 FABLE high (wf_2012b73c-c99, 02:58Z). A second verifier (Fable) follows the fix loop.
+
+## R-193 (2026-12-18 05:50Z) — R1 + R2 CI 12/12; DD pushed (9ac9c8b); R3 + R4 built and first-verified (0 PRODUCT): its teeth RULED
+- CI on f135412 (R1 + R2): 12 of 12 success (read 05:45Z). DD's local gate, re-run on a settled tree (the first run was
+  spoiled by the lead's own `git reset` under it): statics clean, 918 passed, 2 skipped. DD pushed 05:45Z as 9ac9c8b.
+- R34-B (Opus): built on 0b4dac7 (P + R1+R2 + DD); STEP 1 reproduced the lane's failures on the pristine tree (DD alone: 35
+  route 500s + one entry 500; through the record key 40 route 500s, session touched; /api/today 500 at 9999-03-01).
+  TWO PREMISES FELL: "the lower edge 0001-12-31 crashes" (it drew; rows of 0001-03-01 crash) and "a 9999 finish on any task
+  crashes" (task 0, the summary, is never drawn) — the witnesses were moved to what is true, the ruled bound kept.
+  THE CARD's "applies with -3, no conflict" did NOT hold for the builder (the lead's --check passed, the real apply did not:
+  the page_model hunk was placed by hand after DD's W6 block). 47 witnesses, 41 of 42 mutants red (1 equivalent).
+- R34-V1 (FABLE first verifier): 0 PRODUCT. 23 hostile dates x 72 doors: HEAD 159 of 1,656 cases answer 500; T 0 — 495
+  refusals, 8 fixed sentences, nothing echoed, session untouched; the archive on 3.13 == 3.10 (662 of 662). LAW 2: 72
+  schedules, 360 exports byte-identical by member. DD's census on T == the committed one.
+- RULED: T1 (seven surviving mutants that answer HTTP 500 at the real door: one operand / slot / page of a bound
+  unwitnessed) reopens the stage for a tests-only loop NOW (ADR-0564); T2 … T6 and TEXT X1 (a src comment that says what the
+  code does not do) ride it. R34-FIX1 Sonnet -> R34-RV1 Opus -> R34-V2 FABLE second verifier (wf_4939646c-c30, 05:50Z).
+  X2 for the ADR: POLARIS behaviour changes through FOUR shared modules (reports/onepager.py, onepager_risks.py,
+  web/onepager_actions.py, reports/session_payload.py), not the two the ruling named.
+- N1 — THE COST OF THE RULED Q3, not in front of R-180 when it ruled: a chosen duration extra's label gains the day's length
+  ("Duration (d = 8 h) 9.5 d"), the slide is laid out again, and the slide count moves 2 -> 3 on 3 of 58 files (24Hour
+  Calendar, Hard_File_updated3 x2); placement differs on 53 of 58. Decks with no duration extra are byte-identical.
+  NOT re-ruled by the lead (the alternative, "table headings only", is a src change + a re-verify): ASKED of the operator
+  (question 3, default: keep as ruled); their test shows it on their own file.
+- Stage F drafting started beside the loop (one Opus agent, read-only on the trees, drafts under $B/stageF/).
