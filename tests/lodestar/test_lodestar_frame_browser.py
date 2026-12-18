@@ -476,8 +476,9 @@ def _legacy_outcomes(browser: Any, base: str) -> dict[str, str]:
 
 def test_a_v1_save_maps_once_and_lodestar_keeps_its_own_key(browser: Any, base: str) -> None:
     """A v1 save (Polaris²'s four names under ``sf-theme``) opens in its mapped view, anything
-    else in Bright (the default since LODESTAR 2.6; Dark before); LODESTAR's own key wins over a v1 save; the header's select shows the view;
-    choosing one saves it under ``lodestar-view`` and leaves ``sf-theme`` untouched."""
+    else in Bright (the default since LODESTAR 2.6; Dark before); LODESTAR's own key wins over a
+    v1 save; the header's select shows the view; choosing one saves it under ``lodestar-view`` and
+    leaves ``sf-theme`` untouched."""
     assert _legacy_outcomes(browser, base) == {**LEGACY, "nonsense": DEFAULT_VIEW}
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
     ctx.add_init_script(  # seeded ONCE: an init script runs again on every load
