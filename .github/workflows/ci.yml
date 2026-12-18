@@ -263,11 +263,12 @@ jobs:
           # A run that PASSED too few tests read too few sheets, and exits 0 all the same: `--co`
           # (on this line or through PYTEST_ADDOPTS) only collects ("N tests collected", no
           # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
-          # least the tests the four modules hold (R-122; 411 = POLARIS's 89 + 122 and LODESTAR's
-          # 18 + 182, R-187). Raise the floor with the modules.
+          # least the tests the four modules hold (R-122; 456 = POLARIS's 97 + 133 and LODESTAR's
+          # 38 + 188, R-199 — it was 411 = 89 + 122 and 18 + 182, R-187). Raise the floor with
+          # the modules.
           passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
-          if [ "${passed:-0}" -lt 411 ]; then
-            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 411"
+          if [ "${passed:-0}" -lt 456 ]; then
+            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 456"
             exit 1
           fi
 

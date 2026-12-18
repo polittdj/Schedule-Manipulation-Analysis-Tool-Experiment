@@ -570,4 +570,14 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
   html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard .ls-guard-notice{display:none}
   html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard>:not(.ls-guard-notice){
     display:block!important;position:static!important}
+  /* R-199: a deck whose slides are not held yet (body.ls-unloaded, set by the studio's print
+     builder) prints the same sheet: the marking, the not-loaded sentence (.ls-guard-unloaded, built
+     for the print; an .ls-guard-empty, so the guard mode above never shows it), the marking */
+  html.sf-print-marks body.ls-app.ls-unloaded .ls-root{display:none!important}
+  html.sf-print-marks body.ls-app.ls-unloaded>.ls-print-guard{
+    display:block!important;visibility:visible!important;position:static!important}
+  html.sf-print-marks body.ls-app.ls-unloaded>.ls-print-guard *{visibility:visible!important}
+  html.sf-print-marks body.ls-app.ls-unloaded>.ls-print-guard>.ls-guard-notice{display:none}
+  html.sf-print-marks body.ls-app.ls-unloaded>.ls-print-guard>:is(.ls-guard-mark,.ls-guard-unloaded){
+    display:block!important;position:static!important}
 }

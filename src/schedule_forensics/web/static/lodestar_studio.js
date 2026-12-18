@@ -715,7 +715,10 @@
       printPages();
       try { window.print(); } catch (e) { /* the browser has no print */ }
     };
-    if (bootPages) bootPages.then(go); else go();
+    // a deck whose slides are not held asks for them once more, and prints when the answer is in
+    // (R-199): the deck's sheets, or — the answer lost again — the guard's not-loaded sheet
+    var asking = askPages();
+    if (asking) asking.then(go); else go();
   }
   // A deck prints EVERY slide, each on a sheet of its own between its two marking strips: the
   // sheets are built for the print (outside the studio, which leaves the print) and removed
@@ -736,11 +739,26 @@
   function noPrintPages() {
     var old = $("lsPrintPages");
     if (old) old.parentNode.removeChild(old);
-    Array.prototype.forEach.call(D.querySelectorAll(".ls-print-source"), function (n) { n.parentNode.removeChild(n); });
+    Array.prototype.forEach.call(D.querySelectorAll(".ls-print-source, .ls-guard-unloaded"), function (n) { n.parentNode.removeChild(n); });
     D.body.classList.remove("ls-paged");
+    D.body.classList.remove("ls-unloaded");
   }
+  // A deck whose slides are not held yet (the page asks for them after boot, and the answer can be
+  // slow or lost) prints the print guard's ONE marked sheet with this sentence between its two
+  // bars — never slide 1 alone, as a short print (R-199). Default words, the operator's to change.
+  var NOT_LOADED = "LODESTAR has not finished loading this deck's slides. Nothing of the deck was printed. Wait a moment, or reload the page, and print again.";
+  function unloaded() { return !!(S.continued && S.continued.length >= 2 && !S.pages); }
   function printPages() {
     noPrintPages();
+    var guard = D.querySelector(".ls-print-guard"), bars = guard ? guard.querySelectorAll(".ls-guard-mark") : [];
+    if (unloaded() && bars.length === 2) {
+      var say = D.createElement("p");
+      say.className = "ls-guard-empty ls-guard-unloaded";
+      say.textContent = NOT_LOADED;
+      guard.insertBefore(say, bars[1]);
+      D.body.classList.add("ls-unloaded");
+      return;
+    }
     var P = pages(), text = printedSource();
     if (!P) {
       var zone = D.querySelector(".ls-print-zone"), marks = zone ? zone.querySelectorAll(".ls-print-mark") : [];
@@ -1064,17 +1082,26 @@
   frame(S);
   restoreRail();
   paintSlide(false);
-  // the page itself carries no ``pages`` (its weight bound): a deck asks the state for them ONCE
-  // and takes nothing else from the answer — never a swap, so the page's banner stays
-  var bootPages = null;
-  if (S.continued && S.continued.length >= 2 && !S.pages) {
-    var asked = S.page;
+  // the page itself carries no ``pages`` (its weight bound): a deck asks the state for them and
+  // takes nothing else from the answer — never a swap, so the page's banner stays. An ask that
+  // FAILS is asked again (R-199): BOOT_RETRIES times — 1 s, 2 s, then 3 s after a failure — and
+  // once more on every press of Print; until an answer is in, a print is the guard's not-loaded
+  // sheet
+  var bootPages = null, bootTries = 0, BOOT_RETRIES = 3;
+  function askPages() {
+    if (bootPages || !unloaded()) return bootPages;
+    var asked = S.page, tries = ++bootTries, failed = false;
     bootPages = fetch("/api/state?page=" + encodeURIComponent(asked), { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (r) {
         if (r && r.pages && !S.pages && S.page === asked && JSON.stringify(r.continued) === JSON.stringify(S.continued)) { S.pages = r.pages; pager(); }
-      }, function () { /* the pager waits for the next answer */ })
-      .then(function () { bootPages = null; });
+      }, function () { failed = true; })
+      .then(function () {
+        bootPages = null;
+        if (failed && unloaded() && tries <= BOOT_RETRIES) setTimeout(askPages, 1000 * tries);
+      });
+    return bootPages;
   }
+  askPages();
   window.LSStudio = { state: function () { return S; }, view: view, act: act, runDemo: runDemo, startTour: startTour };
 })();

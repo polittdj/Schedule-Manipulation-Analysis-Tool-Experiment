@@ -58,7 +58,11 @@ JOB = "print-marking"
 #: 122, measured on this tree: 83 + 122 = 205 at R-122, + 6 at R-128 = 211; LODESTAR's sheets 18 +
 #: guard 182 = 200, R-187 P-FIX4 — 411 in all, each module's count read from a full run of the
 #: four on this tree with every one PASSED, none skipped). Named here, not read from the workflow.
-MIN_PASSED = 411
+#: RE-PINNED by name (PRT-B, R-199, lead note): it was ``MIN_PASSED = 411``; 2.5.0's freeze
+#: candidate 96097ce already held 445, and R-199's W15 adds 11 to the sheets module — measured on
+#: PRT's tree: cui 97 + guard 133 (POLARIS) and sheets 38 + guard 188 (LODESTAR) = 456 PASSED,
+#: 0 skipped ("456 passed in 583.66s").
+MIN_PASSED = 456
 MODULES = (
     "tests/web/test_cui_marking_every_sheet_browser.py",
     "tests/web/test_print_guard_non_chromium_browser.py",

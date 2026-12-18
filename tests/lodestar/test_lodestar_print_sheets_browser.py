@@ -27,6 +27,10 @@ has no poppler):
   "Background graphics" OFF (``print_background=False``): at least 4.5 : 1, on a deck and on one
   slide, CUI and Unclassified. Before this module no test read it: a deck strip that lost its
   ``print-color-adjust`` passed every print test.
+* **W15** (R-199) — a deck whose slides are not held yet (its boot answer held back or lost in
+  the browser) prints the print guard's ONE marked sheet that says so, never slide 1 alone; a lost
+  answer is asked again, bounded, and once more on Print; a deck that holds its slides prints as
+  it did (see the section at the end).
 
 A strip is read by JOINING the lines that lie inside its own colour band: at A6 150 / 200 % and
 A5 200 % a strip's text wraps onto two lines and is whole on the sheet (a one-line reader reads
@@ -584,3 +588,239 @@ def test_mutation_portrait_sheets_are_named_by_size(browser: Any, slides: str, h
     assert faults, "portrait sheets passed the landscape check"
     assert all("pt, not" in f and ": sheet " in f for f in faults), faults
     assert any(" is 612.0 x 792.0 pt, not 792.0 x 612.0" in f for f in faults), faults
+
+
+# ── W15 (R-199): a deck whose slides are not held prints ONE marked sheet that says so ──────
+#
+# A deck's page carries no ``pages``: it asks ``/api/state`` for them after boot. A print started
+# by the BROWSER (Ctrl+P / its menu: Chromium's own ``beforeprint``) before that answer lands
+# printed ONE sheet, slide 1 of K — marked, the other slides silently missing; with the answer
+# LOST every print from the page (the Print button too) was that sheet. Now, while the page knows
+# its deck has 2 or more slides and does not hold them, a print is the print guard's ONE marked
+# sheet with :data:`NOT_LOADED` between its bars; a lost answer is asked again (a bounded retry,
+# and once more on every press of Print); once the slides are held the print is what it was.
+# The answer is held or lost IN THE BROWSER (``page.route``), the print is the browser's own
+# (``page.pdf`` alone — Chromium fires ``beforeprint`` itself, trusted: no harness dispatch).
+
+#: The not-loaded sentence — TYPED (R-199's default words, the operator's to change).
+NOT_LOADED = (
+    "LODESTAR has not finished loading this deck's slides. Nothing of the deck was printed. "
+    "Wait a moment, or reload the page, and print again."
+)
+#: Records each ``window.print()`` the Print button makes (the dialog cannot open headless):
+#: what the page holds and has built for the print at that moment.
+_PRINT_CALLS = """window.__printed = [];
+window.print = function () { __printed.push({
+  held: ((window.LSStudio && LSStudio.state().pages) || []).length,
+  sheets: document.querySelectorAll('.ls-print-page').length,
+  unloaded: !!document.querySelector('.ls-print-guard .ls-guard-unloaded')}); };"""
+
+
+def open_unheld(
+    browser: Any, url: str, answer: str, *, view: str = "dark"
+) -> tuple[Any, dict[str, Any]]:
+    """The deck's page with its boot ``/api/state`` answer ``"held"`` back (kept unanswered until
+    the test releases it) or ``"lost"`` (aborted while ``ctl["lost"]``); every ask is counted in
+    ``ctl["asks"]``. Returns once the studio has booted — NOT once the deck is held."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script(
+        _PRINT_CALLS + f"\ntry {{ localStorage.setItem('lodestar-view', '{view}');"
+        " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
+    )
+    page = ctx.new_page()
+    ctl: dict[str, Any] = {"lost": answer == "lost", "kept": [], "asks": 0}
+
+    def on_state(route: Any) -> None:
+        ctl["asks"] += 1
+        if answer == "held":
+            ctl["kept"].append(route)
+        elif ctl["lost"]:
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route("**/api/state*", on_state)
+    page.goto(url)
+    page.wait_for_function("() => !!window.LSStudio")
+    got = page.evaluate(
+        "() => [(LSStudio.state().continued || []).length, LSStudio.state().pages || null]"
+    )
+    assert got[0] >= 2 and got[1] is None, ("the page is not a deck that does not hold it", got)
+    return page, ctl
+
+
+def browser_print(page: Any, paper: str = "Letter") -> bytes:
+    """The BROWSER's own print: print media and ``page.pdf`` alone (Chromium fires a trusted
+    ``beforeprint``, so the studio builds the print itself), background graphics off."""
+    width, height = PAPERS[paper]
+    page.emulate_media(media="print")
+    pdf = page.pdf(width=f"{width}in", height=f"{height}in", print_background=False)
+    page.emulate_media(media="null")
+    return bytes(pdf)
+
+
+def not_loaded_faults(pdf: bytes, marking: str) -> list[str]:
+    """The not-loaded sheet, read: ONE sheet whose whole text is the marking, :data:`NOT_LOADED`,
+    the marking — no slide, no source line — two strips that read the marking, and every line at
+    least :data:`AA` as printed — each fault by name."""
+    sheets = _Paper(pdf).sheets
+    faults = [] if len(sheets) == 1 else [f"prints {len(sheets)} sheets, not one"]
+    sheet = sheets[0]
+    if sheet_text(sheet) != _norm(marking + NOT_LOADED + marking):
+        faults.append(f"the sheet reads {sheet_text(sheet)[:120]!r}")
+    whole = [t for _a, _b, t in strips(sheet, marking) if _norm(t) == _norm(marking)]
+    if len(whole) != 2:
+        faults.append(f"{len(whole)} strips read the marking, not 2")
+    for y, (text, ink) in sorted(sheet.lines.items()):
+        grounds = [rgb for top, bottom, rgb in sheet.fills if top <= y <= bottom]
+        ground = grounds[-1] if grounds else (1.0, 1.0, 1.0)
+        ratio = _contrast(_composite(ink, sheet.alphas[y], ground), ground)
+        if ratio < AA:
+            faults.append(f"{text[:30]!r} prints at {ratio:.2f} : 1")
+    return faults
+
+
+#: W15 (a)'s cases: both decks, both markings, one view each (all four views covered).
+_UNHELD = {
+    "k3-cui": ("k3", False, "dark"),
+    "k3-unclassified": ("k3", True, "bright"),
+    "pair-cui": ("pair", False, "contrast"),
+    "pair-unclassified": ("pair", True, "console"),
+}
+
+
+@pytest.mark.parametrize("case", list(_UNHELD))
+def test_a_print_before_the_decks_slides_arrive_is_one_marked_sheet_that_says_so(
+    browser: Any, case: str
+) -> None:
+    """W15 (a), R-199: with the boot answer held back, the BROWSER's own print (Letter and A4,
+    background graphics off) is ONE sheet — the marking, "LODESTAR has not finished loading this
+    deck's slides…", the marking — never slide 1 alone; the Print button pressed meanwhile prints
+    NOTHING until the answer is in (it waits, as it did), then the K sheets; and once the answer
+    has landed the browser's print is K sheets, each marked and sourced. Red on 96097ce: ONE
+    sheet, slide 1 of 3."""
+    which, unclassified, view = _UNHELD[case]
+    marking = UNCLASSIFIED_MARKING if unclassified else CUI_MARKING
+    st, path, k = _deck_state(which, unclassified=unclassified)
+    with serving(st) as base:
+        page, ctl = open_unheld(browser, base + path, "held", view=view)
+        faults = {p: not_loaded_faults(browser_print(page, p), marking) for p in ("Letter", "A4")}
+        assert faults == {"Letter": [], "A4": []}
+        page.click("[data-ls-print]")
+        page.wait_for_timeout(400)
+        assert page.evaluate("() => __printed") == [], "the button printed with the answer out"
+        assert ctl["asks"] == 1, ("a slow answer was asked again", ctl["asks"])
+        ctl["kept"][0].continue_()
+        page.wait_for_function("() => __printed.length > 0")
+        assert page.evaluate("() => __printed") == [{"held": k, "sheets": k, "unloaded": False}]
+        source = str(_state(page)["source"])
+        assert sheet_faults(browser_print(page), marking, source, k) == []
+        assert sheet_faults(browser_print(page, "A4"), marking, source, k) == []
+        page.context.close()
+
+
+@pytest.mark.parametrize("which", ["k3", "pair"])
+def test_a_lost_answer_prints_the_not_loaded_sheet_until_the_deck_is_asked_again(
+    browser: Any, which: str
+) -> None:
+    """W15 (b), R-199: with the boot answer LOST, the browser's print AND the Print button print
+    the not-loaded sheet; the page asks again (a bounded retry): the route healed, the next ask
+    loads the deck by itself and K marked sheets print. Red on 96097ce: slide 1 of 3 by both
+    paths, and nothing ever asked again."""
+    st, path, k = _deck_state(which)
+    with serving(st) as base:
+        page, ctl = open_unheld(browser, base + path, "lost")
+        assert not_loaded_faults(browser_print(page), CUI_MARKING) == []
+        page.click("[data-ls-print]")
+        page.wait_for_function("() => __printed.length > 0")
+        assert page.evaluate("() => __printed")[0]["unloaded"], page.evaluate("() => __printed")
+        assert not_loaded_faults(browser_print(page), CUI_MARKING) == []
+        ctl["lost"] = False
+        try:
+            page.wait_for_function("() => !!LSStudio.state().pages", timeout=8_000)
+        except Exception:  # a timeout, named below rather than raised bare
+            pytest.fail(f"the deck never arrived after the answer healed ({ctl['asks']} asks)")
+        source = str(_state(page)["source"])
+        assert sheet_faults(browser_print(page), CUI_MARKING, source, k) == []
+        page.context.close()
+
+
+@pytest.mark.parametrize("which", ["k3", "pair"])
+def test_after_the_retries_a_press_of_print_asks_again_and_prints_the_deck(
+    browser: Any, which: str
+) -> None:
+    """W15 (b), R-199: the retry is BOUNDED — the boot ask and three more, then none — and a press
+    of Print asks once more: the route healed after the last retry, the button loads the deck and
+    the print is K marked sheets. Red on 96097ce: one ask, and the button prints slide 1 of 3."""
+    st, path, k = _deck_state(which)
+    with serving(st) as base:
+        page, ctl = open_unheld(browser, base + path, "lost")
+        try:
+            for _ in range(80):
+                if ctl["asks"] >= 4:
+                    break
+                page.wait_for_timeout(100)
+            page.wait_for_timeout(4_500)  # past the next retry's delay, were there a fifth
+            assert ctl["asks"] == 4, f"{ctl['asks']} asks, not the boot ask and three retries"
+            ctl["lost"] = False
+            page.click("[data-ls-print]")
+            page.wait_for_function("() => __printed.length > 0")
+            assert ctl["asks"] == 5, f"Print made {ctl['asks'] - 4} asks, not one"
+            assert page.evaluate("() => __printed") == [{"held": k, "sheets": k, "unloaded": False}]
+            source = str(_state(page)["source"])
+            assert sheet_faults(browser_print(page), CUI_MARKING, source, k) == []
+        finally:
+            page.context.close()
+
+
+#: The R-199 print branch taken OUT in memory — the oracle of W15 (c): the print builder never
+#: takes the not-loaded branch (the page still asks for its deck, so it holds it).
+_WITHOUT_R199: Patch = (
+    ("lodestar_studio.js", "    if (unloaded() && bars.length === 2) {", "    if (false) {"),
+)
+
+
+@pytest.mark.parametrize("which", ["k3", "pair"])
+def test_a_deck_whose_slides_are_held_prints_as_it_did(browser: Any, which: str) -> None:
+    """W15 (c), R-199 (3): a deck that HOLDS its slides prints exactly what it printed before —
+    the same K sheets, the same strips, the same source line, the same words, by the browser's
+    print and by the harness's, Letter and A4 — against the same page with the R-199 branch taken
+    out in memory; and no sheet says :data:`NOT_LOADED`."""
+    st, path, k = _deck_state(which)
+    got: dict[str, list[Any]] = {}
+    for tag, patch in (("r199", ()), ("oracle", _WITHOUT_R199)):
+        with serving(st, patch) as base:
+            page = open_page(browser, base + path)
+            source = str(_state(page)["source"])
+            got[tag] = []
+            for paper in ("Letter", "A4"):
+                for pdf in (browser_print(page, paper), printed(page, paper)):
+                    assert sheet_faults(pdf, CUI_MARKING, source, k) == []
+                    assert all(
+                        _norm(NOT_LOADED) not in sheet_text(s) for s in _Paper(pdf).sheets
+                    ), "a held deck printed the not-loaded sentence"
+                    got[tag].append(
+                        (_words(pdf), [strips(s, CUI_MARKING) for s in _Paper(pdf).sheets])
+                    )
+            page.context.close()
+    assert got["r199"] == got["oracle"]
+
+
+def test_a_descendant_print_rule_cannot_unmark_the_not_loaded_sheet(browser: Any) -> None:
+    """W15, R-70's class (as the guard module holds the nothing-to-print sheet): a page print
+    rule hiding every descendant of the body, ``body *{display:none!important}`` (0,0,1), cannot
+    take the bars off the not-loaded sheet — they are forced displayed with the sentence. Without
+    that force (``m2b``) the sheet prints the sentence and NO marking."""
+    st, path, _k = _deck_state("k3")
+    with serving(st) as base:
+        page, ctl = open_unheld(browser, base + path, "held")
+        page.evaluate(
+            """(rule) => { const s = new CSSStyleSheet();
+            s.replaceSync('@media print{' + rule + '}');
+            document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }""",
+            "body *{display:none!important}",
+        )
+        faults = not_loaded_faults(browser_print(page), CUI_MARKING)
+        ctl["kept"][0].continue_()
+        page.context.close()
+    assert faults == []
