@@ -76,3 +76,26 @@ ground than the part to its right, in every swimlane band — the bands' colour 
 
 ## ASKED OF THE OPERATOR (2026-12-18; their answers go below, verbatim)
 See the lead's message; defaults stated there.
+
+### THE OPERATOR's ANSWERS (2026-12-18 ~17:20Z, verbatim)
+"those swimlane names are test data and it doesn't matter. 1. Yes 2. Yes 3. Give the option to show manually added or not
+on the OnePager export. 4. Yes 5. Yes 6. Yes 7. Yes"
+The questions they answer (the lead's message of ~16:45Z):
+ 1. Driving predecessor: the IMMEDIATE predecessor(s) that pushed each slipped task, not the chain to the root cause -> YES.
+ 2. "Most recent .mpp" = the file with the LATEST STATUS DATE, not the last uploaded -> YES.
+ 3. Manually added tasks marked as such on every export -> NOT a plain yes: "Give the option to show manually added or not
+    on the OnePager export." So: a user option (show the "manually added" mark, or not) on the One-Pager export. The lead's
+    reading, to be confirmed in the plan: the RECORD inside the export always knows which items were added by hand (a restore
+    must not turn them into schedule data); the option governs only what the slide / page SHOWS.
+ 4. The 9-pt marking lines apply to the PDF export too -> YES.
+ 5. UID + schedule name go in the tables and the Excel export, not on every bar label -> YES.
+ 6. Several schedules on the TIMELINE only; Compare stays one prior against one current -> YES.
+ 7. Three smaller builds (quick fixes 1, 3, 4, 5, 6, 7, 13; numbers and data 2, 9, 10; the interface 8, 11, 12), each
+    delivered for a test -> YES.
+The screenshot's swimlane names are TEST data (their word): the picture may be kept with the notes if a later lead needs it.
+ALSO (verbatim): "I will defer to your expertise and let you decide how to plan and execute my requests moving forward as well
+as when to progress to the next session. Just be VERY CLEAR regarding what you want me to do and when such as when you want
+this session to end and when you want me to begin a new session and what model to put that new session on and what effort."
+THEIR TEST OF 2.5.0 (verbatim, same message): "I ran the PowerShell commands you gave me and everything loaded fine if that
+is what you were asking. The program did have the known issues you already stated." — the lead asked back for an explicit
+pass / fail before the merge (the merge gate is THEIR word that the test passes).
