@@ -316,6 +316,36 @@ def test_f1_a_row_counted_on_past_excel_s_last_row_is_refused_like_a_named_one(
     assert str(named.value) == "the row after row 1 is past Excel's last row (1,048,576)"
 
 
+# ── R12-RV3 TEETH-2 (R-192): the reader's own cell budget, pinned to the cell ───────────────────
+
+
+@pytest.mark.parametrize("reader", [read_xlsx, read_xlsx_numbered], ids=["plain", "numbered"])
+def test_r2_the_padded_cell_budget_is_20_000_000_and_a_sheet_over_it_by_one_cell_is_refused(
+    reader: Callable[[bytes], object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A workbook of exactly the budget's cells is read and one cell more is refused — at BOTH
+    readers' comparison, and the budget itself is the typed 20,000,000 (not 20,000,001: the
+    mutant ``+ 1`` on either line passed 150 tests). The budget is judged by the cells a row is
+    PADDED to (its last cell's column + 1), summed over the rows; the real budget would need a
+    20-million-cell workbook, so the comparison runs under a budget of 6 and the constant is
+    read as it stands."""
+    assert xlsx_read.MAX_PADDED_CELLS == 20_000_000
+    assert xlsx_read._MAX_PADDED_CELLS == 20_000_000
+    monkeypatch.setattr(xlsx_read, "_MAX_PADDED_CELLS", 6)
+
+    def row(number: int, width: int) -> str:
+        cells = "".join(
+            f'<c r="{"ABCDEFG"[i]}{number}" t="inlineStr">{_is("x")}</c>' for i in range(width)
+        )
+        return f'<row r="{number}">{cells}</row>'
+
+    at_budget = _book(row(1, 2) + row(2, 2) + row(3, 2))  # 6 padded cells: AT the budget
+    assert reader(at_budget)["List"]  # type: ignore[index]
+    with pytest.raises(XlsxError) as refused:
+        reader(_book(row(1, 2) + row(2, 2) + row(3, 2) + row(4, 1)))  # 7: one cell over
+    assert str(refused.value) == "sheet is too large to read (cell budget exceeded)"
+
+
 # ── R-185 N3: a refusal's words are fixed — never the file's text (R12-FIX2) ───────────────────
 
 #: A string no reader would write; each case below puts it where the old words echoed it.

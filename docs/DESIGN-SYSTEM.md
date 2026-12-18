@@ -220,7 +220,13 @@ than the 16-pt title would invert the slide's hierarchy — PROVISIONAL, the ope
 chart's edges. The slide is laid out ONCE: a link never moves an item, and there is no collision to
 resolve — ADR-0540's escalation (more room between the rows, the gutter lane, the reorder within a
 swimlane, the dashed last resort and the slide's footnote) is retired, because a shaft drawn under
-the items cannot hide one. Never a second slide. Three rulings live here: the marking switch feeds the page, every PowerPoint and PDF, and the
+the items cannot hide one. ONE slide wherever the list fits at a 5.0-pt label or more; past that
+(LODESTAR 2.5, #738 — both programs) the fewest slides at the largest size that keeps every label at
+5.0 pt or more (`reports.onepager.build_deck` / `paginate`, the `Deck`): every item on exactly one
+slide, nothing left off, each subtitle ending `slide k of n` (`slide_of`), a swimlane that runs on
+to the next slide named again with `CONTINUED` (" (continued)"), and a link whose two ends stand on
+different slides not drawn but named (`ON_SLIDE_REASON`); the page shows one slide at a time
+(LODESTAR's pager ‹ ›) and every export and print carries every slide. Three rulings live here: the marking switch feeds the page, every PowerPoint and PDF, and the
 Excel exports' printed header and footer (the operator's answer of 2026-12-10 reversed ADR-0540's
 ruling (a); a writer handed no marking still prints the CUI header — over-marking, never under); **slide content drawn at the
 slide's own point size — the SS / FF / SF tag, 3.8–13.8 px at 1440 depending on the slide's density
@@ -270,10 +276,11 @@ down and wrap (`title_lines`, `subtitle_lines`); the legend takes the rows it ne
 swimlane colour chips give way before a ROW does: when keeping them would leave a row off the
 slide they leave the legend (the swimlane column already carries every name on its colour), and
 the slide says so (`legend_note` — among its notes, in the deck's notes and on the PDF's page
-after the slide; one flag, `LEGEND_CHIPS_YIELD`); a list past
-capacity leaves its LAST rows off, BY NAME (`left_off` — a warning notice of its own on the page,
-never filed under "Read with an assumption", and the deck's notes / the PDF's page after the
-slide). Widths come from committed per-glyph advance tables
+after the slide; one flag, `LEGEND_CHIPS_YIELD`); the one-slide layout (`build_layout`) still
+names the LAST rows a list past its capacity cannot hold (`left_off` — a warning notice of its own
+on the page, never filed under "Read with an assumption", and the deck's notes / the PDF's page
+after the slide), but since LODESTAR 2.5 the deck draws those rows on the next slides, so no page,
+export or print leaves a row off for want of room; only a date window leaves items off, BY NAME. Widths come from committed per-glyph advance tables
 (`reports/onepager_metrics.py`: IBM Plex Sans 400 / 600, Space Grotesk 600, Helvetica), never a
 flat em factor; each painter's `textLength` squeeze is a BACKSTOP for a substituted face — a slide
 that needs it is a failure, and the browser proof asserts none of the seeded population does.
@@ -308,6 +315,15 @@ where the layout says the dates are at the bar (`date_runs`): a slide laid out w
 bar's two dates are text boxes of their own, named "Start date: …" and "Finish date: …", painted
 with their item.
 
+**The finished part of a bar is a shade of the bar's own colour (LODESTAR 2.5, #738; the operator's
+ruling 22).** A schedule's bar is shaded through its Stop date, to whole days, with a thin line
+where the done part ends; the shade is a TOKEN per hue and view — `--lane-N-done` in
+`sf-themes.css`, `--viz-N-done` in `lodestar_tokens.css` — the
+hue mixed 35 % per channel toward white when its contrast ink (`--lane-N-ink` / `--viz-N-contrast`)
+is darker than the bar, else toward black, rounded half-up in integers
+(`(13 * hue + 7 * pole + 10) // 20`), so the inside ink keeps 4.5:1 on the shade too;
+`tests/web/test_onepager_bar_ink.py` recomputes every one per hue and view.
+
 **A table that is the record gets its own panel, not a tooltip (ADR-0545).** The Compare page's
 **Change log** — one row per item that is not plainly unchanged — is a §3 table panel (head, a
 one-line description, `⤓ EXCEL`); LODESTAR lists the same rows in its DATA drawer. The slide's
@@ -317,7 +333,10 @@ rows whose Unique ID repeats are headed apart from DUPLICATE NAME rows — they 
 
 **LODESTAR 2.0 has a design system of its own (ADR-0543 — the operator's "Console" design
 handoff, adopted 2026-10-01).** LODESTAR no longer loads Polaris²'s sheets or scripts
-(`sf-themes.css`, `base.css`, `hud.css`, `theme.js`, `gantt.js`, `chartframe.js`, `launch.*`). Its
+(`sf-themes.css`, `base.css`, `hud.css`, `theme.js`, `gantt.js`, `chartframe.js`, `launch.*`) —
+with ONE exception since LODESTAR 2.5 (#738, lane P): Polaris²'s `printguard.js`, served unchanged
+as the first script of the studio's head and of the launch page's, so both programs decide by one
+rule whether a browser can mark every printed sheet (else ONE marked sheet that says so). Its
 tokens are the handoff's A1 "Command Deck" set in `static/lodestar_tokens.css` — verbatim except
 where WCAG 2.1 AA overrode it (Bright's text-bearing tokens darkened to reach 4.5:1 on its darkest
 ground, `--bg-void`; `--text-faint` kept for decoration, never for text that carries meaning) and

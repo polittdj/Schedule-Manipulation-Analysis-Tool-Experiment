@@ -341,8 +341,12 @@ def test_the_page_as_painted_keeps_the_slide(
         assert len(layout["items"]) >= len(case.rows) and not layout["left_off"], case.ident
     else:
         # RE-PINNED BY NAME (LODESTAR 2.5, stage Pq — A178's R-34; the dense pair): nothing is
-        # left off for space (ruling 23) and no text is set under 5.0 pt (ruling 28: H drew this
-        # pair on ONE slide at 4.1 pt). The page paints page 1 of the deck — judged against
+        # left off for space (ruling 23) and no LABEL is set under 5.0 pt (ruling 28: H drew this
+        # pair on ONE slide at 4.1 pt) — the label, ``label_pt``, which is all ruling 28 holds:
+        # measured on 2026-12-18 over the population's 68 Compare decks of two slides or more
+        # (148 pages), ``label_pt`` is 5.0 at the least, but a page's change-summary strip is set
+        # down to 3.2 pt (143 of the 148 under 5.0) and its subtitle to 4.2 pt (E-18-F3: this
+        # comment said "no text"). The page paints page 1 of the deck — judged against
         # page 1 — and its pages blob holds every row of the case, each once.
         assert layout == pages["pages"][0] and not layout["left_off"], case.ident
         want = Counter((oracle._fold(lane), name) for lane, name in expect.items)

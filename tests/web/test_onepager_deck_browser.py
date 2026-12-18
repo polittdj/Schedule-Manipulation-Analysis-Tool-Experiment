@@ -1962,6 +1962,24 @@ _PAST_VIEWBOX = """(p) => { const g = document.querySelector('#' + p + 'Host svg
 }"""
 
 
+#: The labels of the screen's slide that are WIDER than the cell the layout gave them (E-03-F1):
+#: ``[data-key, text, drawn length, the cell]`` — the painter holds a label to its cell
+#: (``textLength``) AGAIN after the translator rewrote it; ``widths`` is ``{key: label_w}`` from the
+#: slide's own layout. Also how many of the labels measured were rewritten.
+_WIDER_THAN_CELL = """([p, widths]) => { const wide = [], seen = {labels: 0, rewritten: 0};
+  for (const g of document.querySelectorAll('#' + p + 'Host [data-key]')) {
+    const w = widths[g.getAttribute('data-key')];
+    if (!(w > 0)) continue;
+    for (const t of g.querySelectorAll('text.op-label')) {
+      seen.labels += 1;
+      if (t.textContent.includes('<<MODEL ')) seen.rewritten += 1;
+      const len = t.getComputedTextLength();
+      if (len > w + 0.5) wide.push([g.getAttribute('data-key'), t.textContent, len, w]);
+    }
+  }
+  return [wide, seen]; }"""
+
+
 def test_a_translated_slide_keeps_its_texts_inside_it_on_screen(browser: Any) -> None:
     """A178's R-57: the painter fits each text to its cell again AFTER THE PAGE TRANSLATOR
     REWRITES IT — at paint time and on ``fonts.ready`` only, a translated label runs past the
@@ -1989,7 +2007,8 @@ def test_a_translated_slide_keeps_its_texts_inside_it_on_screen(browser: Any) ->
             page.route("**/api/translate", answer)
             page.goto(base + path)
             _painted(page)
-            assert len(_deck(page, p)) == k, ident
+            deck_now = _deck(page, p)
+            assert len(deck_now) == k, ident
             for at in range(1, k + 1):
                 if k > 1:
                     assert _label(page, p) == f"Slide {at} of {k}", (ident, at)
@@ -2008,11 +2027,76 @@ def test_a_translated_slide_keeps_its_texts_inside_it_on_screen(browser: Any) ->
                 texts, rewritten, past = page.evaluate(_PAST_VIEWBOX, p)
                 assert texts > 50 and rewritten > texts // 2, (ident, at, texts, rewritten)
                 assert past == [], (ident, at, "past the slide", past)
+                # E-03-F1: and every label is held to ITS cell again — "past the viewBox" alone
+                # let the re-fit observer be removed (58 of 58 labels drawn wider than their
+                # cells, 103 units in a 35 cell) with this test green on this machine
+                cells = {
+                    str(it["key"]): it["label_w"] for it in deck_now[at - 1]["items"] if it["key"]
+                }
+                wide, seen = page.evaluate(_WIDER_THAN_CELL, [p, cells])
+                assert seen["labels"] >= 10 and seen["rewritten"] > seen["labels"] // 2, (
+                    ident,
+                    seen,
+                )
+                assert wide == [], (ident, at, "labels wider than their cell", wide[:3])
                 if at < k:
                     page.click(f"#{p}PageNext")
                     _painted(page)
             context.close()
         assert errors == [], (ident, errors)
+
+
+#: What each slide of a Compare deck paints: ``[prior-position ghosts (bars), ghost diamonds,
+#: current bars, current diamonds, arrow heads]`` — counted in the DOM of the host.
+_SHAPES = """() => { const q = (s) => document.querySelectorAll('#opcHost ' + s).length;
+  return [q('.opc-ghost:not(.opc-ghost-ms)'), q('.opc-ghost-ms'), q('.op-bar'), q('.op-diamond'),
+          q('.opc-item .opc-arrow-head')]; }"""
+
+
+def _shapes_of(layout: dict[str, Any]) -> list[int]:
+    """The same five counts, from the slide's own layout (the blob the page was served): each
+    item with a prior position has a ghost, each with a current position a shape, each with an
+    arrow an arrow head — an oracle read from the DATA, never from the painter."""
+    items = [it for it in layout["items"] if it.get("kind", "item") == "item"]
+    ghost = [it for it in items if it["ghost_x0"] is not None]
+    now = [it for it in items if it["x0"] is not None]
+    return [
+        sum(1 for it in ghost if not it["ghost_milestone"]),
+        sum(1 for it in ghost if it["ghost_milestone"]),
+        sum(1 for it in now if not it["milestone"]),
+        sum(1 for it in now if it["milestone"]),
+        sum(1 for it in items if it["arrow_x0"] is not None),
+    ]
+
+
+def test_a_compare_deck_paints_its_ghosts_bars_and_arrows_on_every_slide(browser: Any) -> None:
+    """E-18-F2 (stage E): the deck's tests read slide 1's painted SHAPES and the pager's counts,
+    keys and subtitle on every slide — but no test read a painted SHAPE on slide 2 or later of a
+    Compare deck, so a pager that stripped the prior-position ghosts (or the arrows) from every
+    slide after the first passed all 140 tests of the files that page a deck. A Compare deck of
+    three slides (35 + 30 + 32 of 97 rows), each slide paged to: the ghost bars, ghost diamonds,
+    current bars, current diamonds and arrow heads the host draws are the counts the slide's own
+    layout holds — and slides 2 and 3 hold ghosts and arrows (the witness is not vacuous)."""
+    case, st = _session(COMPARE_K3)
+    p, path = _where(case.kind)
+    with _serve(create_app(st)) as base:
+        context = browser.new_context(viewport={"width": 1500, "height": 950})
+        page = context.new_page()
+        page.goto(base + path)
+        _painted(page)
+        deck = _deck(page, p)
+        assert len(deck) == 3
+        wanted = [_shapes_of(layout) for layout in deck]
+        for at in (2, 3):
+            assert wanted[at - 1][0] + wanted[at - 1][1] > 0, (at, "no ghost on the slide")
+            assert wanted[at - 1][4] > 0, (at, "no arrow on the slide")
+        for at in range(1, 4):
+            assert _label(page, p) == f"Slide {at} of 3"
+            assert page.evaluate(_SHAPES) == wanted[at - 1], (at, "painted shapes")
+            if at < 3:
+                page.click(f"#{p}PageNext")
+                _painted(page)
+        _close(page)
 
 
 # ── the slide shown across ONE form post ──────────────────────────────────────────────────────
@@ -2413,9 +2497,11 @@ def _rows(n: int, *, marked: bool) -> tuple[tuple[object, ...], ...]:
 
 def _uploaded(n: int, *, marked: bool, kind: str = "timeline") -> Any:
     """The app after the list was loaded by the upload's own ACTION under its file name — as
-    PRIOR and as CURRENT for ``kind`` "compare". Not through a multipart post: a client writes a
+    PRIOR and as CURRENT for ``kind`` "compare". Not through a BROWSER's upload: a browser writes a
     ``"`` in a file's name as ``%22`` (printed on this build: ``Area & %22Team%22 <b>'s.xlsx``),
-    so only the action is handed all five marks."""
+    so the action is handed all five marks and a browser is not. (A hand-written multipart post
+    with the raw ``"`` is handed all five too — measured, E-06-F2 — and the server keeps the
+    name whole; this helper does not make one.)"""
     st = SessionState()
     st.onepager_today = TODAY
     name = FILE_MARKS if marked else "plain.xlsx"
@@ -2479,8 +2565,13 @@ def _read(
 
 @pytest.mark.parametrize(
     ("kind", "n", "k"),
-    [("timeline", 130, 3), ("timeline", 6, 1), ("compare", 130, 3)],
-    ids=["timeline-three-slides", "timeline-one-slide", "compare-three-slides"],
+    [("timeline", 130, 3), ("timeline", 6, 1), ("compare", 130, 3), ("compare", 6, 1)],
+    ids=[
+        "timeline-three-slides",
+        "timeline-one-slide",
+        "compare-three-slides",
+        "compare-one-slide",
+    ],
 )
 def test_the_slides_and_the_sheets_carry_the_marks_as_text(
     browser: Any, kind: str, n: int, k: int

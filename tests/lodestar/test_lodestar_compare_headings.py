@@ -525,7 +525,10 @@ def test_an_empty_prior_column_borrows_no_two_decimal_day(
     ``Prior Duration`` — no day, not ``Prior Duration (d = 8.33 h)`` — in the drawer and the
     workbook, held and restored.
 
-    Red under ``_DAY_SUFFIX`` taking one decimal only — commands in the builder's notes."""
+    Red under ``_DAY_SUFFIX`` taking one decimal only: in a COPY, change ``[0-9]+(?:\\.[0-9]+)?``
+    to ``[0-9]+(?:\\.[0-9])?`` in the pattern of ``reports/onepager_compare.py`` (the twin
+    pattern of ``web/lodestar_schedule.py`` is not what this test reaches — measured) and run
+    this test (X-c, WP-3: this said "commands in the builder's notes", which are not kept)."""
     srv.drop("March.xml", with_duration(PRIOR_XML), "prior")
     srv.drop("April.xml", with_duration(CURRENT_XML, minutes), "current")
     map_slot(srv, "prior")

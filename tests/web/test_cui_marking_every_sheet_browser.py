@@ -721,7 +721,7 @@ def _bar_faults(page: Any) -> list[str]:
             faults.append(f"bar {n}: illegible {bar['ink']} on {bar['ground']}")
         if bar["position"] == "static" or not all(bar["z"] > z for z in bar["overlays"]):
             faults.append(f"bar {n}: an overlay covers it ({bar['position']}, {bar['overlays']})")
-    page.emulate_media(media=None)
+    page.emulate_media(media="null")  # the emulation OFF: ``None`` would leave print media on (P-6)
     return faults
 
 
@@ -740,6 +740,23 @@ def test_the_marking_prints_legibly_in_every_theme(
         pdf = page.pdf(format="Letter", print_background=backgrounds)
         _judge(pdf, marking, at=(theme, "backgrounds", backgrounds), at_least=10)
     assert not _bar_faults(page), (theme, _bar_faults(page))
+    page.context.close()
+
+
+def test_the_bar_check_hands_the_page_back_on_screen_media(
+    browser: Any, served: tuple[str, SessionState]
+) -> None:
+    """``_bar_faults`` puts the page under print media to read its two bars and must hand it back
+    on SCREEN media (P-6, WP2's note): Playwright's ``emulate_media(media=None)`` means "leave
+    unchanged", so a check that ends with it leaves the page in print media, where a later read of
+    the screen layout, or a click, is made on the wrong layout. Red on ``media=None`` in the
+    helper: ``[True, False]`` for print and screen."""
+    base, _st = served
+    page = _open(browser, base, "/help")
+    probe = "() => [matchMedia('print').matches, matchMedia('screen').matches]"
+    assert page.evaluate(probe) == [False, True]
+    assert not _bar_faults(page)
+    assert page.evaluate(probe) == [False, True], "the page was left in print media"
     page.context.close()
 
 

@@ -212,6 +212,22 @@ def test_every_asset_the_page_loads_is_served_from_the_package_and_nothing_remot
     assert page.index("id=lsBoot>") < page.index('<script src="/static/lodestar_launch.js">')
 
 
+@pytest.mark.parametrize("path", ["/launch", "/onepager", "/onepager-compare"])
+def test_the_print_guard_is_the_first_script_of_every_head(
+    live: tuple[LodestarServer, LodestarState], path: str
+) -> None:
+    """P-4 (P-V2 NOTE-6): ``printguard.js`` is the FIRST ``<script>`` of the launch page's head and
+    of the studio's. Its class goes on ``<html>`` and its print listeners register before any
+    other script of the page can print or listen; ``_LAUNCH_ASSETS`` above is a set, so the
+    order was pinned by no test (swapped, 287 tests passed). The ``<link>``s may come first —
+    only scripts run."""
+    page = request(live[0].server_port, "GET", path).text
+    head = page.split("</head>")[0]
+    scripts = re.findall(r'<script src="([^"]+)"', head)
+    assert scripts, (path, "no script in the head")
+    assert scripts[0] == "/static/printguard.js", (path, scripts)
+
+
 def test_the_script_keeps_polaris_defaults_when_a_page_gives_no_tables() -> None:
     """One program's copy never in the other's script. Polaris²'s ``launch.js`` (still Polaris²'s
     boot screen) keeps its own deck words and none of LODESTAR's; LODESTAR 2.0's own

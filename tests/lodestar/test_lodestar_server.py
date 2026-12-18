@@ -1100,10 +1100,15 @@ def test_a_link_from_another_page_still_opens_lodestar(live: Live, site: str) ->
 
 
 def test_a_get_with_no_fetch_metadata_is_answered_as_before(live: Live) -> None:
-    """A NAMED LIMIT (R-L1 (4)): a request with NO ``Sec-Fetch-Site`` — an old browser, or a client
-    that is no browser at all (a program on this machine) — is answered as before, and it DOES
+    """A NAMED LIMIT (R-L1 (4)): a request with NO ``Sec-Fetch-Site`` and NO ``Origin`` — a
+    client that is no browser at all (a program on this machine), or a browser that sends no fetch
+    metadata for another site's image or link (LS-V1-X1) — is answered as before, and it DOES
     take the one-shot sentence: the gate cannot tell it from the analyst's own tools. A program
-    already running on the analyst's machine is outside what a browser gate can stop."""
+    already running on the analyst's machine is outside what a browser gate can stop. (E-07-F3,
+    WP-3: this said "an old browser, or a client that is no browser" and was false of the
+    request that mattered: a CURRENT browser's WebSocket handshake carries no fetch metadata
+    either, but it carries a foreign ``Origin`` — and that is refused, with every request that
+    asks to ``Upgrade`` (E-07-F1; held by test_lodestar_lane_s_doors.py).)"""
     _leave_the_sentence(live)
     got = request(live.port, "GET", "/api/state?page=compare")
     assert got.status == 200

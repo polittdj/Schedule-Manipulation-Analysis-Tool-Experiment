@@ -216,7 +216,7 @@ jobs:
   # printed from its top — NOT for one printed while scrolled, which only the dialog clips: R-122),
   # and each check's twin red by name. Main printed the middle sheets of every multi-sheet page UNMARKED at
   # "None" and nothing in `check`'s needs could see it: the `browser` job above runs these modules
-  # too, but it is outside `needs` for its render flakes. So this job runs ONLY these two modules
+  # too, but it is outside `needs` for its render flakes. So this job runs ONLY these four modules
   # (no render-flake module) and IS in `check`'s `needs`: a red one leaves `check` SKIPPED, never
   # green. That alone does not make GitHub refuse the merge — its documentation says a skipped job
   # "will not prevent a pull request from merging, even if it is a required check" (HOT-V2 N-ci1,
@@ -263,12 +263,12 @@ jobs:
           # A run that PASSED too few tests read too few sheets, and exits 0 all the same: `--co`
           # (on this line or through PYTEST_ADDOPTS) only collects ("N tests collected", no
           # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
-          # least the tests the four modules hold (R-122; 456 = POLARIS's 97 + 133 and LODESTAR's
-          # 38 + 188, R-199 — it was 411 = 89 + 122 and 18 + 182, R-187). Raise the floor with
-          # the modules.
+          # least the tests the four modules hold (R-122; 485 = POLARIS's 98 + 152 and LODESTAR's
+          # 45 + 190, WP-3 — it was 456 = 97 + 133 and 38 + 188, R-199, and 411 = 89 + 122 and
+          # 18 + 182, R-187). Raise the floor with the modules.
           passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
-          if [ "${passed:-0}" -lt 456 ]; then
-            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 456"
+          if [ "${passed:-0}" -lt 485 ]; then
+            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 485"
             exit 1
           fi
 

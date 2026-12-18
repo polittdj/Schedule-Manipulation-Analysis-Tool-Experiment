@@ -48,11 +48,13 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import itertools
 import re
 import shutil
 import socketserver
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -616,26 +618,41 @@ window.print = function () { __printed.push({
   unloaded: !!document.querySelector('.ls-print-guard .ls-guard-unloaded')}); };"""
 
 
+#: The server's own error shape, as a refused ``/api/state`` answers it (HTTP 503, a JSON body).
+_BUSY = '{"error": "LODESTAR is busy."}'
+
+
 def open_unheld(
-    browser: Any, url: str, answer: str, *, view: str = "dark"
+    browser: Any, url: str, answer: str, *, view: str = "dark", init: str = ""
 ) -> tuple[Any, dict[str, Any]]:
     """The deck's page with its boot ``/api/state`` answer ``"held"`` back (kept unanswered until
-    the test releases it) or ``"lost"`` (aborted while ``ctl["lost"]``); every ask is counted in
-    ``ctl["asks"]``. Returns once the studio has booted — NOT once the deck is held."""
+    the test releases it), ``"lost"`` (aborted while ``ctl["lost"]``) or ``"refused"`` (HTTP 503
+    with the server's JSON error body while ``ctl["refused"]``); every ask is counted in
+    ``ctl["asks"]`` and timed in ``ctl["times"]`` (seconds); ``init`` runs before the page's own
+    scripts. Returns once the studio has booted — NOT once the deck is held."""
     ctx = browser.new_context(viewport={"width": 1440, "height": 900})
     ctx.add_init_script(
-        _PRINT_CALLS + f"\ntry {{ localStorage.setItem('lodestar-view', '{view}');"
+        init + "\n" + _PRINT_CALLS + f"\ntry {{ localStorage.setItem('lodestar-view', '{view}');"
         " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
     )
     page = ctx.new_page()
-    ctl: dict[str, Any] = {"lost": answer == "lost", "kept": [], "asks": 0}
+    ctl: dict[str, Any] = {
+        "lost": answer == "lost",
+        "refused": answer == "refused",
+        "kept": [],
+        "asks": 0,
+        "times": [],
+    }
 
     def on_state(route: Any) -> None:
         ctl["asks"] += 1
+        ctl["times"].append(time.monotonic())
         if answer == "held":
             ctl["kept"].append(route)
         elif ctl["lost"]:
             route.abort()
+        elif ctl["refused"]:
+            route.fulfill(status=503, content_type="application/json", body=_BUSY)
         else:
             route.continue_()
 
@@ -824,3 +841,170 @@ def test_a_descendant_print_rule_cannot_unmark_the_not_loaded_sheet(browser: Any
         ctl["kept"][0].continue_()
         page.context.close()
     assert faults == []
+
+
+# ── W15's teeth (PRT-V T1-T8, R-201): each branch of the R-199 code, red BY NAME when broken ──
+#
+# PRT-V (R-201) built nine mutants of the new branches that W15 (a)-(c) above would not notice;
+# each test below is red on its own mutant (the served ``lodestar_studio.js`` / ``.css`` rewritten
+# IN MEMORY, or the file edited in a copy) and green on the tree. They hold: a deck of TWO
+# slides (T1), the force on the not-loaded sheet's position and visibility (T4-T6), a refused
+# answer asked again and its spacing (T7), and the quiet of a held deck and of a one-slide page
+# (T8). T2 / T3 (a browser that cannot mark every sheet) live in the guard module (W6).
+
+
+def _two_state() -> LodestarState:
+    """A held list of 70 rows: a deck of TWO slides (the committed twin is two too), where every
+    other fixture of W15 is three."""
+    st = LodestarState()
+    dx.act.load_list(st, "two.xlsx", dx._book(dx._rows(70)), max_bytes=dx.CAP)
+    st.onepager_today = dx.TODAY
+    return st
+
+
+def test_a_deck_of_two_slides_before_its_slides_arrive_prints_the_not_loaded_sheet(
+    browser: Any,
+) -> None:
+    """W15 (a), K = 2 (PRT-V T1): every other W15 fixture is a deck of three, so a print branch
+    taken only for K >= 3 (``J1d``) left a deck of TWO printing slide 1 of 2 alone — R-199's own
+    defect, back for the committed twin's size. The deck of two, its answer held back: the
+    browser's print is the not-loaded sheet; once the answer lands the print is TWO sheets, each
+    marked and sourced. (``J1a``, the same bound inside ``unloaded()``, keeps a deck of two from
+    ever loading its slides: the wait below times out and says so.)"""
+    st = _two_state()
+    with serving(st) as base:
+        page, ctl = open_unheld(browser, base + "/onepager", "held")
+        got = page.evaluate("() => (LSStudio.state().continued || []).length")
+        assert got == 2, ("the fixture is not a deck of two", got)
+        assert not_loaded_faults(browser_print(page), CUI_MARKING) == []
+        ctl["kept"][0].continue_()
+        try:
+            page.wait_for_function("() => !!LSStudio.state().pages", timeout=8_000)
+        except Exception:  # a timeout, named below rather than raised bare
+            pytest.fail("a deck of two never held its slides after the answer landed")
+        source = str(_state(page)["source"])
+        assert sheet_faults(browser_print(page), CUI_MARKING, source, 2) == []
+        page.context.close()
+
+
+#: Page print rules (0,0,1) that MOVE or HIDE what the not-loaded sheet needs, by selector.
+_HOSTILE_PRINT_RULES = {
+    "body-descendants-moved": "body *{position:absolute!important;top:-300in!important}",
+    "body-children-moved": "body>*{position:absolute!important;top:-300in!important}",
+    "body-descendants-invisible": "body *{visibility:hidden!important}",
+}
+
+
+@pytest.mark.parametrize("rule", list(_HOSTILE_PRINT_RULES))
+def test_a_page_rule_that_moves_or_hides_cannot_unmark_the_not_loaded_sheet(
+    browser: Any, rule: str
+) -> None:
+    """W15, R-70's class by POSITION and VISIBILITY (PRT-V T4-T6): the descendant test above
+    holds the not-loaded sheet's DISPLAY force only. A print rule on the body's descendants that
+    moves them 300 inches up (``body *``, and ``body>*``) or hides them ``visibility:hidden`` must
+    leave the sheet whole too: the guard and its children are forced ``position:static`` and
+    ``visibility:visible``, each ``!important``. Without the guard's own ``position`` (``C2c``),
+    the children's (``C5d``) or the children's ``visibility`` (``C3b``) the sheet prints BLANK and
+    UNMARKED. Not reachable on LODESTAR's own stylesheets today (no ``!important`` position or
+    visibility besides the guard's own forces — grep, PRT-V), which is why they are held HERE: the
+    force is the LAW 1 line when someone adds one."""
+    st, path, _k = _deck_state("k3")
+    with serving(st) as base:
+        page, ctl = open_unheld(browser, base + path, "held")
+        page.evaluate(
+            """(rule) => { const s = new CSSStyleSheet();
+            s.replaceSync('@media print{' + rule + '}');
+            document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }""",
+            _HOSTILE_PRINT_RULES[rule],
+        )
+        faults = not_loaded_faults(browser_print(page), CUI_MARKING)
+        ctl["kept"][0].continue_()
+        page.context.close()
+    assert faults == []
+
+
+def test_a_refused_answer_is_asked_again_with_a_growing_wait_and_then_no_more(
+    browser: Any,
+) -> None:
+    """W15 (b), a NOT-OK answer (PRT-V T7): the retry's failure is a refusal too — HTTP 503 with
+    the server's own JSON error body, which parses as JSON. The boot ask and THREE more, each
+    wait longer than the one before (>= 0.8 s, >= 1.8 s, >= 2.8 s: 1, 2 and 3 s), then none; the
+    page prints the not-loaded sheet in the meantime, and once the route is healed a press of
+    Print asks once more and prints the deck. Without the ``!r.ok`` check (``J14``) the refusal
+    is taken for an answer and nothing is asked again (1 ask); with no wait (``J18``) the four
+    asks come in one breath."""
+    st, path, k = _deck_state("k3")
+    with serving(st) as base:
+        page, ctl = open_unheld(browser, base + path, "refused")
+        try:
+            for _ in range(120):
+                if ctl["asks"] >= 4:
+                    break
+                page.wait_for_timeout(100)
+            page.wait_for_timeout(4_500)  # past the next retry's delay, were there a fifth
+            assert ctl["asks"] == 4, f"{ctl['asks']} asks, not the boot ask and three retries"
+            t = ctl["times"]
+            gaps = [round(b - a, 2) for a, b in itertools.pairwise(t)]
+            assert all(g >= floor for g, floor in zip(gaps, (0.8, 1.8, 2.8), strict=True)), (
+                f"the retries came {gaps} s apart, not 1, 2 and 3 s"
+            )
+            assert not_loaded_faults(browser_print(page), CUI_MARKING) == []
+            ctl["refused"] = False
+            page.click("[data-ls-print]")
+            page.wait_for_function("() => __printed.length > 0")
+            assert ctl["asks"] == 5, f"Print made {ctl['asks'] - 4} asks, not one"
+            source = str(_state(page)["source"])
+            assert sheet_faults(browser_print(page), CUI_MARKING, source, k) == []
+        finally:
+            page.context.close()
+
+
+def test_a_held_deck_asks_once_and_its_print_makes_no_request(browser: Any) -> None:
+    """W15 (c), QUIET (PRT-V T8): a deck that HOLDS its slides asked ``/api/state`` once, at boot,
+    and the Print button asks nothing again — it prints at once. Without ``!unloaded()`` in
+    ``askPages`` (``J20b``) every press of Print on a held deck makes a request and WAITS for it
+    (a Print button that hangs when the server is slow)."""
+    st, path, k = _deck_state("k3")
+    with serving(st) as base:
+        page, ctl = open_unheld(browser, base + path, "held")
+        ctl["kept"][0].continue_()
+        page.wait_for_function("() => !!LSStudio.state().pages")
+        assert ctl["asks"] == 1, ("the deck asked more than once at boot", ctl["asks"])
+        page.click("[data-ls-print]")
+        page.wait_for_function("() => __printed.length > 0")
+        page.wait_for_timeout(400)
+        assert ctl["asks"] == 1, f"Print made {ctl['asks'] - 1} requests on a held deck"
+        assert page.evaluate("() => __printed") == [{"held": k, "sheets": k, "unloaded": False}]
+        page.context.close()
+
+
+def test_a_one_slide_page_never_asks_for_its_slides(browser: Any) -> None:
+    """W15 (c), QUIET (PRT-V T8): a page of ONE slide has no deck to ask for — it never asks
+    ``/api/state`` (not at boot, not on Print) and prints as it did. Without ``!unloaded()``
+    (``J20b``) every page asks at boot."""
+    st = LodestarState()
+    dx.act.load_list(st, "short.xlsx", dx._book(dx._rows(8)), max_bytes=dx.CAP)
+    st.onepager_today = dx.TODAY
+    with serving(st) as base:
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+        ctx.add_init_script(
+            _PRINT_CALLS + "\ntry { localStorage.setItem('lodestar-view', 'dark');"
+            " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
+        )
+        page = ctx.new_page()
+        asks: list[str] = []
+
+        def on_state(route: Any) -> None:
+            asks.append(route.request.url)
+            route.continue_()
+
+        page.route("**/api/state*", on_state)
+        page.goto(base + "/onepager")
+        page.wait_for_function("() => !!window.LSStudio")
+        assert page.evaluate("() => (LSStudio.state().continued || []).length") < 2, "a deck"
+        page.wait_for_timeout(400)
+        page.click("[data-ls-print]")
+        page.wait_for_function("() => __printed.length > 0")
+        page.wait_for_timeout(400)
+        assert asks == [], f"a one-slide page asked for its slides: {asks}"
+        ctx.close()

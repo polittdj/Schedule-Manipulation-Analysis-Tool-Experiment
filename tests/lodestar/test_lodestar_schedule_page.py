@@ -1748,8 +1748,14 @@ def test_every_size_sentence_of_a_schedule_agrees_with_its_count() -> None:
 # --- 7b: THE WEIGHT (ZV-4) — the lead's bound -----------------------------------------------------
 
 #: The lead's bounds, TYPED (no environment variable): the Compare page's bytes for the largest
-#: pair (measured 1,363,357 B) and one swap's time (measured 0.05-0.07 s — the bound is there to
-#: catch a blow-up, not to time the machine).
+#: pair (measured 1,073,247 B before a swap and 804,643 B after one, on 2026-12-18 at the 2.5.0
+#: freeze; the "1,363,357 B" this said was an earlier head's — E-20-F3, WP-3) and the time of the
+#: swap's POST — which is only the form's redirect (measured 0.06-0.07 s). The page the swap lands
+#: on is where the deck is built again: 5.1-5.9 s there (three runs, the shared 4-CPU box under
+#: load; E-20 measured 3.67 s on a quiet one). That page's time is NOT bounded here (E-20-F2: the
+#: swap bound times the redirect alone, so +10 s in every Compare deck passes it) — a bound on it
+#: needs the lead's ruling (NUM-038 is unruled), not one invented here. The 5.0 s that stands is
+#: there to catch a blow-up, not to time the machine.
 WEIGHT_BYTES = 2_000_000
 WEIGHT_SWAP_S = 5.0
 #: G35: the page lists at most 100 left-out tasks a card — TYPED here, never read off the product.

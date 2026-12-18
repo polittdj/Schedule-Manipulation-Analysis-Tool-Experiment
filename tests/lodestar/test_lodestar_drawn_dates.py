@@ -913,7 +913,8 @@ def test_a_drawn_rows_read_as_note_stands_before_its_dates_swapped_note(srv: Ser
     order was pinned nowhere: a mutant that emitted the swap note first survived 819 + 199 tests.
 
     Red under that mutant (the ``row_note`` appended after the swap note) — commands in the
-    builder's notes."""
+    builder's notes (X-c, WP-3: not kept — to reproduce, in a COPY move the ``if row_note:`` block
+    of ``reports/onepager.py`` after the "dates swapped" note, and run this test)."""
     srv.drop(
         "l.xlsx",
         twin_xlsx(

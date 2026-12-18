@@ -1731,16 +1731,44 @@ def test_mutation_a_date_under_its_own_connector_or_on_its_ghost_is_named(
 #: sha256 over the lines ``"<case> <sha256 of its layout JSON, ADDED_2_4 stripped>"`` of the 648
 #: slides laid out with the switch OFF — the list that was compared, line for line, with the one
 #: a PRISTINE checkout of 2.2.1 (main @ 78685917) produced on 2026-12-01. It moves only when
-#: 2.2's own layout moves; the comparison itself is ``test_switch_off_is_the_pristine_checkout``.
+#: 2.2's own layout moves; the comparison itself is ``test_switch_off_is_the_pristine_checkout``
+#: (re-run 2026-12-18 against ``git archive 78685917 src``: 648 of 648 equal, this digest).
 SWITCH_OFF_POPULATION_SHA256 = "e20e78d622b7104c267a5158a81ad0d40f66dfa8b60ce5e0ecc6115910a01681"
 PRISTINE_ENV = "LODESTAR_PRISTINE_SRC"
 
 #: Run by a process whose ``schedule_forensics`` is the PRISTINE checkout's: the same population
 #: (this tree's instrument, ``argv[1]``), laid out by that code, digested as ``digest`` does.
 _WORKER = r"""
-import dataclasses, hashlib, json, sys
+import dataclasses, hashlib, importlib.abc, importlib.machinery, json, sys, types
 sys.path.insert(0, sys.argv[1])
 import schedule_forensics
+
+
+# The population's helper module imports three modules of THIS tree that 2.2.1 does not have
+# (``reports.schedule_read``, ``reports.schedule_slack``, ``web.lodestar_schedule`` — E-17-F1,
+# E-18-F1: the comparison below failed with an ImportError against ``main @ 78685917`` for
+# that alone). The 648 cases are Excel lists and use none of them: a finder placed LAST in
+# ``sys.meta_path`` gives only a name the real code cannot find an empty module.
+class _Empty(types.ModuleType):
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return type(name, (), {})
+
+
+class _Missing(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    def find_spec(self, name, path, target=None):
+        if name.startswith("schedule_forensics."):
+            return importlib.machinery.ModuleSpec(name, self)
+
+    def create_module(self, spec):
+        return _Empty(spec.name)
+
+    def exec_module(self, module):
+        module.__path__ = []
+
+
+sys.meta_path.append(_Missing())
 from reports import page_space_population as pop
 from schedule_forensics.reports import onepager as op
 drop = set(getattr(op, "ADDED_2_4", ())) | set(getattr(op, "ADDED_2_5", ()))
@@ -1793,7 +1821,16 @@ def test_switch_off_is_the_pinned_2_2_population(switched_off: dict[str, str]) -
 def test_switch_off_is_the_pristine_checkout(switched_off: dict[str, str]) -> None:
     """THE comparison: every slide of the population, laid out here with the switch off and the
     new keys taken off, against the SAME population laid out by a pristine checkout's code in a
-    process of its own. Set ``LODESTAR_PRISTINE_SRC`` to that checkout's ``src`` directory."""
+    process of its own. Set ``LODESTAR_PRISTINE_SRC`` to that checkout's ``src`` directory — e.g.
+    ``git archive 78685917 src | tar -x -C <folder>`` (2.2.1's ``main``).
+
+    E-17-F1 / E-18-F1 (WP-3): this test could not run any more — against 2.2.1's ``src`` the
+    worker died on an ImportError (the population's helpers import three modules 2.2.1 lacks;
+    red first, measured), and unset it skips. The worker now lays the population out with those
+    three stood in by empty modules (they are used by no Excel case), and it PASSED on 2026-12-18
+    against a ``git archive`` of 78685917: 648 slides, every digest equal, the list digest equal
+    to :data:`SWITCH_OFF_POPULATION_SHA256` — so that pin is what 2.2.1's own code writes, not a
+    figure this tree made of itself. It still SKIPS where no pristine ``src`` is given (CI)."""
     src = os.environ.get(PRISTINE_ENV)
     if not src:
         pytest.skip(

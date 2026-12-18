@@ -1879,11 +1879,16 @@ def test_a_long_bars_done_day_is_its_own_k_at_all_six_places(days: int, k: int) 
     0.504545 is 555 but 1100 x 0.505 (three places) is 555.5, day 556 — the mutant that cuts the
     part to three places drew a legend entry and a span a day early (survived 937 tests); 999,999
     days is the longest bar the rule is exact for (under 1,000,000 days), where FIVE places are
-    too few (0.01584 x 999,999 is day 15840, not 15839) — the Large Test File family's longest bar
-    is 2,762 days (SRC-RV measured 34 shaded tasks of it a day off).
+    too few (0.01584 x 999,999 is day 15840, not 15839) — the longest PARTLY-DONE, NON-SUMMARY bar
+    of the Large Test File family is 2,762 days (``Large Test File2.mpp`` UID 7376, 78 %, measured
+    by RVT-RV; SRC-RV measured 34 shaded tasks of the family a day off under the three-place cut.
+    Partly-done SUMMARY bars run to 4,335 days, SRC-RV's figure — not re-measured here, and the
+    reader shades none of them).
 
     Red under ``Decimal(repr(round(part, 3)))`` in ``shade_shows`` (the four cases) and under
-    ``round(part, 5)`` (the 999,999-day case) — commands in the builder's notes."""
+    ``round(part, 5)`` (the 999,999-day case). To reproduce: in a COPY, edit the one expression of
+    ``shade_shows`` (``Decimal(repr(part))``) to either, and run this test (X-c, WP-3: this said
+    "commands in the builder's notes", which are not kept)."""
     start = dt.date(2020, 1, 1)
     finish = start + dt.timedelta(days=days)
     far = finish + dt.timedelta(days=30)
@@ -1900,10 +1905,13 @@ def test_a_long_bars_done_day_is_its_own_k_at_all_six_places(days: int, k: int) 
 
 
 def test_every_done_day_of_the_longest_large_test_file_bar_is_its_own_k() -> None:
-    """SRC-RV T-1: the longest bar of the Large Test File family (2,762 days), EVERY done day
-    ``k`` from 1 to 2,761, its first-day cut at ``k - 1`` and at ``k``, against the exact-fraction
-    day of :func:`_done_day` (which must be ``k``): 5,522 decisions, none off by a day. A part cut
-    to three places is a day off for dozens of these ``k``."""
+    """SRC-RV T-1: the longest partly-done, non-summary bar of the Large Test File family (2,762
+    days, ``Large Test File2.mpp`` UID 7376), EVERY done day ``k`` from 1 to 2,761, its first-day
+    cut at ``k - 1`` and at ``k``, against the exact-fraction day of :func:`_done_day` (which must
+    be ``k``): 5,522 decisions, none off by a day. A part cut to three places gives the wrong day
+    for 1,762 of these 2,761 ``k`` (exact count, RVT-RV; re-counted by WP-3 in ``Fraction``
+    arithmetic: 1,762 at three places, none at four or five — so those two cuts are caught only by
+    the 999,999-day case above)."""
     days = 2762
     start = dt.date(2015, 6, 1)
     finish = start + dt.timedelta(days=days)

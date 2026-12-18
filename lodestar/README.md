@@ -2,10 +2,11 @@
 
 **Created by David Politte.** Questions or issues: [david.j.politte@nasa.gov](mailto:david.j.politte@nasa.gov)
 
-LODESTAR turns a plain Excel list into a one-slide swimlane timeline — and a PowerPoint of the same
-slide, built from native, editable shapes. It has two pages:
+LODESTAR turns a plain Excel list — or a Microsoft Project schedule, a `.mpp` file or its XML — into
+a swimlane timeline on one slide (on a few slides when one cannot hold it), and a PowerPoint of the
+same slides, built from native, editable shapes. It has two pages:
 
-* **Timeline** — one list becomes one slide: a tinted band per swimlane with the swimlane's name
+* **Timeline** — one list becomes one slide (a few, when it is long — see below): a tinted band per swimlane with the swimlane's name
   set **whole** (never shortened — a long name wraps, and the name column widens when it must), a
   bar per activity with its name, its **start date at the bar's left end and its finish date at
   its right end** — beside the bar, or inside it where there is no room beside it (a bar with no
@@ -31,7 +32,12 @@ slide, built from native, editable shapes. It has two pages:
   trades the two lists over — and, unless you set a data date, whose status date the red line
   starts at. If the
   CURRENT schedule's status date is earlier than the PRIOR's, the page warns you, so you can
-  Swap if the roles are reversed.
+  Swap if the roles are reversed. On two schedules, each side's values are headed by its own
+  file's name for the field — `Prior Stage (Text2)` beside `Current Phase (Text2)` — because
+  LODESTAR pairs a field by MS Project's field number, not by its name; the page lists each field
+  you chose on both sides that the two files name differently, so you can check that both sides
+  hold the same thing. A duration you choose to show is headed by the length of the day it is
+  counted in — `Duration (d = 8 h)` — on the page, in the Excel export and on the slide.
 
 On either page you can draw **logic links**: click an item on the slide and then another (first
 the predecessor, then the successor), drag one item onto another, or pick the two in the **From**
@@ -49,8 +55,9 @@ for a task or a milestone; it is never a link's end and never counted in the Com
 serves both pages; **Clear risks** removes it.
 
 **Restore a slide.** Every PowerPoint, Excel and PDF LODESTAR exports carries the slide — its lists,
-title, dates, data date, marking, logic links and risks. Drop any of them on **Restore a slide** (either
-page) and the slide comes back as it was exported, on the page it came from; the logic links are
+title, dates, data date, marking, logic links and risks — and every slide of a deck. Drop any of them
+on **Restore a slide** (either page) and the slide comes back as it was exported, on the page it came
+from; the logic links are
 recreated, so nothing starts from scratch. An export opened and re-saved by **PowerPoint** restores
 (verified by the operator in PowerPoint on 2026-10-02). A PowerPoint re-saved by another program
 restores only if that program kept the slide's record (the custom XML part) or the alt text on its
@@ -58,13 +65,21 @@ shapes — LibreOffice's export, measured in versions 24.2 and 26.2, kept the re
 dropped the alt text and 26.2 kept it. A slide
 rebuilt from alt text alone brings back what its shapes carry — each row's swimlane, name, dates,
 completion and Unique ID, and on a Compare slide the name and swimlane a renamed or moved task had —
-but not the rows the slide left off, the risk register or (on Compare) the PRIOR list's Complete
-column, and the page says so. An export records only the status date its slide draws (the
+but not the rows a date window left off the slide, the risk register or (on Compare) the PRIOR
+list's Complete column, and the page says so. An export records only the status date its slide draws (the
 schedule's on the Timeline, the CURRENT schedule's on Compare, and none when you set a data date),
 never the PRIOR's: after a restore the warning that the CURRENT status date is earlier than the
 PRIOR's cannot show, and a page whose status date the export did not record draws the computer's
-date and says so — load the schedule itself to use its status date. A PDF saved from the browser's **Print** dialog carries no slide
-data — use the **PDF** export. Exports from LODESTAR 2.0 carry no record.
+date and says so — load the schedule itself to use its status date. A schedule's slide restores
+with its bars shaded as the export recorded them: LODESTAR cannot tell from a restored file whether
+work stopped before the Stop date, and the page says so — load the `.mpp` to have it checked. A PDF
+saved from the browser's **Print** dialog carries no slide data — use the **PDF** export. Exports
+from LODESTAR 2.0 carry no record.
+
+A file to restore is at most 20 MB, and LODESTAR reads its record only within the bounds of a
+sheet: a record nested more than 64 levels deep (deeper than any LODESTAR record), rows numbered
+past Excel's last row (1,048,576), a row wider than 16,384 cells, or rows that would make a sheet
+of more than 20,000,000 cells are refused by name, and nothing on the page changes.
 
 **Opening a 2.2 export in LODESTAR 2.1.** A slide whose list has the Unique ID column is recorded in
 a newer format. LODESTAR 2.1 refuses such a PowerPoint or PDF by name ("the record is format 2;
@@ -72,7 +87,10 @@ this program reads format 1"), but it has no such check for the **Excel** export
 Excel export of a Unique-ID list as an **empty slide** ("0 item(s)"). Restore those files with
 LODESTAR 2.2 or 2.4. A slide whose lists have no Unique ID
 column is recorded exactly as 2.1 recorded it, and 2.1 restores it. LODESTAR 2.4 records a slide
-in the same two formats, and 2.1 does with a 2.4 export what it does with a 2.2 export.
+in the same two formats, and 2.1 does with a 2.4 export what it does with a 2.2 export. LODESTAR
+2.5 records an Excel list's slide in the same two formats too, and a schedule's slide in a third,
+format 4: 2.1 refuses a schedule's PowerPoint or PDF by name ("the record is format 4; this program
+reads format 1") and opens a schedule's Excel export as an empty slide.
 
 **Opening a 2.2 export in LODESTAR 2.4, and a 2.4 export in LODESTAR 2.2.** The two versions write
 the same record, so each restores the other's PowerPoint, Excel and PDF — the lists, title, dates,
@@ -82,19 +100,34 @@ dates are set at its two ends, as described above, even when 2.2 exported the sl
 LODESTAR 2.2 every bar has one label — its name, then both dates — even when 2.4 exported it. A
 list too long for one slide may leave a different number of rows off in the two versions.
 
-The slide always fills the page: a short list gets large bars and text, a long one smaller, and it
-is never split onto a second slide. **Nothing runs off the slide and nothing is drawn over anything
-else**: a label that fits neither beside nor inside its bar goes on a line of its own under it (a
-label that still carries both dates goes beside its bar or under it, never inside it), a
-long title or subtitle steps down in size and wraps, and the red data-date line is broken wherever
-it would cross a label or a date. A list too long for one slide even at the smallest size leaves its **last
-rows off the slide, by name**: the slide's subtitle counts them, the page lists them, the
-PowerPoint names them in its speaker notes and the PDF on a page after the slide — and every row
-stays in the DATA drawer, the Excel export and the slide's record. Split such a list into two
-one-pagers to draw every row. Every link takes the shortest square-cornered route from the
-predecessor to the successor and is drawn **behind** the bars, diamonds, names and dates it passes — so
-every item stays readable — with its arrowhead and type tag drawn on top. Adding a link never
-moves an item.
+**Opening a 2.5 export in LODESTAR 2.2 or 2.4.** An export of an Excel list carries the record 2.2
+and 2.4 read, so both restore its PowerPoint, Excel and PDF, on either page, and draw the slide their
+own way. A list that 2.5 drew on several slides comes back whole, but 2.2 and 2.4 draw it on one
+slide and leave its last rows off, by name (a list of 300 rows that 2.5 drew on 6 slides: 107 rows
+drawn, 193 left off). An export of a schedule is in format 4, which neither reads: each refuses it
+by name ("the record is format 4; this program reads formats 1 and 2"). A schedule's PowerPoint
+whose record is gone is rebuilt from its shapes, as any slide is; in the one tried, its one-day
+tasks came back as milestones. (Measured on 2026-12-18 with the two latest 2.2 releases and with
+2.4.)
+
+The slide always fills the page: a short list gets large bars and text, a long one smaller. **A list
+too long for one slide becomes a deck** (new in 2.5): when one slide could hold it only with text
+smaller than 5 points, LODESTAR draws it on the fewest slides that keep the text that size or larger —
+every row drawn once, nothing left off (a list of 300 rows made 6 slides). Each slide's subtitle ends
+"slide 1 of 6", and so on; a swimlane that runs on to the next slide is named again there with
+"(continued)". The page shows one slide at a time — step through them with ‹ and › under the slide
+— and the PowerPoint, the PDF and **Print** carry every slide. **Nothing runs off a slide and nothing
+is drawn over anything else**: a label that fits neither beside nor inside its bar goes on a line
+of its own under it (a label that still carries both dates goes beside its bar or under it, never
+inside it), a long title or subtitle steps down in size and wraps, and the red data-date line is
+broken wherever it would cross a label or a date. A **date window** (**From** and **To** under *Shape the
+slide*; **Show all dates** clears it) leaves the items wholly outside it off the slide, the PowerPoint, the
+DATA drawer and the Excel list, and the page names each one. Every link takes the shortest
+square-cornered route from the predecessor to the successor and is drawn **behind** the bars,
+diamonds, names and dates it passes — so every item stays readable — with its arrowhead and type
+tag drawn on top. Adding a link never moves an item. A link whose two items stand on different
+slides of a deck is not drawn: the page and the PowerPoint's speaker notes say which slide each
+item is on.
 
 ### Working in the studio
 
@@ -114,11 +147,21 @@ Every change redraws the slide at once — no page reload.
 * Above the slide: **DATA** shows the list the slide was drawn from — on Compare, the compared rows
   and the **change log** — **Excel** downloads it (the change log is a sheet of its own), and the
   full-screen button shows the slide on its own.
-* **PowerPoint**, **Excel** and **PDF** export the slide — each file carries the slide's record, so
+* **PowerPoint**, **Excel** and **PDF** export the slides — each file carries the slide's record, so
   it can be dropped back on **Restore a slide**. **Print** prints each slide on a sheet of its own,
   between its two marking strips, on any paper and at any scale in Microsoft Edge or Google Chrome;
   another browser — or a browser with scripting switched off — prints ONE sheet with the marking and
-  a note that it cannot mark every page. Just before it prints, the page clears any text you have
+  a note that it cannot mark every page. A page with nothing to print (the launch page, or no list
+  loaded) prints ONE marked sheet that says so.
+  A deck's slides reach the page a moment after the page itself, and the **Print** button waits
+  for them. The browser's own Print (Ctrl+P), used before they arrive, prints ONE marked sheet that
+  says the slides have not finished loading and that nothing of the deck was printed — wait a
+  moment, or reload the page, and print again. If the page cannot get its slides, it asks again
+  three times (about 1, 3 and 6 seconds after it opened) and once more on each press of **Print**;
+  until an answer arrives every print is that one sheet. After the three tries only the **Print**
+  button asks again: the browser's own Print keeps giving that one sheet until you press **Print**
+  or reload the page. If LODESTAR never answers at all, the **Print** button waits and prints
+  nothing. Just before it prints, the page clears any text you have
   selected, so the print box does not offer "Selection only" (that option printed a sheet without
   the marking); text selected inside a slide-title box can still be selected after the print, and the
   box is not offered then either.
@@ -126,7 +169,9 @@ Every change redraws the slide at once — no page reload.
   with "Selection only" still comes out as one blank sheet without the marking (nothing of the
   slide is on it) — do not use that option. Measured in Chromium only, with Save as PDF: a
   printer's own margins, and Firefox and Safari, were not tried; on the smallest paper at the
-  largest scale (A6 at 200 %) a very long Compare source line can cut the bottom strip.
+  largest scale (A6 at 200 %) a very long Compare source line can cut the bottom strip, and the one
+  sheet that says the slides have not loaded runs onto a second sheet on A6 from 140 % and on A5 at
+  200 % — each part carries one marking strip, and nothing of the slides is on either.
 * The view menu at the top switches between four views — **Dark**, **Bright**, **High contrast**
   and **Console**; the browser remembers your choice.
 
@@ -136,12 +181,26 @@ each one; the palette, the tour, the demonstrations, dragging and the slider nee
 
 ## What you need
 
-**Python 3.10 or newer** — nothing else, and no internet. If the computer does not have it, install
-it from python.org (on Windows the per-user install needs no administrator rights).
+**Python 3.10 or newer**, and no internet. If the computer does not have it, install it from
+python.org (on Windows the per-user install needs no administrator rights). That is all an Excel
+list or an MS Project XML file needs.
+
+A native **`.mpp`** needs two things more:
+
+* **Java 17 or newer.** Set `LODESTAR_JAVA` (or `SF_JAVA`) to a Java program or its folder and
+  LODESTAR uses that one and no other. Otherwise it uses the first Java 17 or newer it finds in
+  `JAVA_HOME`, on your `PATH`, in a folder named `jre` beside `LODESTAR.pyz` (a portable Java
+  unpacked there), then in the usual install folders — each only where it is written as a full
+  path.
+* **The `mpxj` folder** — LODESTAR's converter, the folder with `classes` and `lib` in it — kept
+  beside `LODESTAR.pyz` (or named by `LODESTAR_MPXJ`). In this repository it is `tools/mpxj`.
+
+Without them a `.mpp` is refused, and the page says what is missing and what to do. Or skip both:
+in MS Project choose **File > Save As > XML Format** and load that `.xml` file instead.
 
 ## Start it
 
-Keep all the files of this folder together.
+Keep all the files of this folder together — and the `mpxj` folder with them, for a `.mpp`.
 
 * **Windows** — double-click **`LODESTAR.bat`** (or double-click `LODESTAR.pyz` itself if Python is
   set up to open `.pyz` files).
@@ -172,7 +231,7 @@ Support/LODESTAR`, `~/.local/share/lodestar`), never beside the archive.
 newer version kept beside the old one, say — makes the shortcut again, pointing at itself, even if
 you had deleted it; with two such folders the shortcut points at whichever was started last. A newer
 `LODESTAR.pyz` put in the old one's place writes nothing: the shortcut you have still points there,
-and a deleted one stays deleted (measured on Linux with LODESTAR 2.2 and 2.4).
+and a deleted one stays deleted (measured on Linux with LODESTAR 2.2, 2.4 and 2.5).
 
 **The compass icon (LODESTAR 2.5).** Up to 2.4 the icon was a gold ✦ star; from 2.5 it is a
 nautical compass, kept under a new file name (`LODESTAR-compass.ico` / `.icns` / `.png`): a path no
@@ -180,8 +239,8 @@ desktop has seen the star under, so that an icon cache should hold no old pictur
 not been verified on Windows or macOS). A shortcut an older
 LODESTAR made gets the compass when 2.5 rewrites it: on its first run from a new folder, or — when
 2.5 replaces the old `LODESTAR.pyz` in the same folder, which writes nothing (above) — by starting it
-once with `--shortcut` (`py -3 LODESTAR.pyz --shortcut` on Windows). The star's old icon file is left
-where it was.
+once with `--shortcut` (`py -3 LODESTAR.pyz --shortcut` on Windows; it starts LODESTAR as well). The
+star's old icon file is left where it was.
 
 ## The Excel list
 
@@ -218,13 +277,98 @@ the older layout, shows on the list's card whether the list carries Unique IDs, 
 the column the status was read from — and if a sheet has Unique IDs in column B but no header row,
 it says to add the header (or download the template) rather than guess.
 
+An Excel list is at most 20 MB. A row dated outside 0002-01-01 … 9998-12-31 (the dates a slide can
+draw) is skipped, and the page names it; so is a risk register row.
+
+## A schedule (.mpp or MS Project XML)
+
+Either page also takes a schedule: a native **`.mpp`** or its **MS Project XML** (`.xml`) — drop it
+where a list goes (on Compare, in either slot). You choose its swimlane field from its Text fields
+(Text1 to Text30) and the flag that marks the tasks to draw from its Flag fields (Flag1 to Flag20),
+and you may add up to 6 more fields to show beside each task. The slide draws those tasks with the
+start and finish dates the schedule stores — a diamond for a task the file marks as a milestone, a
+check beside a task at 100 % complete — and shades the part of a task's bar done through its Stop
+date, to whole days (the whole bar once the task is complete; a summary's bar never). A task is known
+by its **Unique ID**, and Compare matches two schedules by it: a schedule has no header to set up.
+
+**Driving slack.** With a `.mpp` in both slots of Compare, set a target task to see each task's
+driving slack: how far it can slip before it pushes the target task to the right. Driving slack is
+shown in working days to two decimals, rounded half away from zero, and never as −0.00 — the same
+figure as POLARIS²'s Path Analysis grid (ADR-0554). Against SSI's own trace log (3,181 rows in eleven
+committed reference runs) it agrees on 3,163; at 11 exact half-hundredths SSI rounds the other way
+(−6.125 d: −6.12 in SSI, −6.13 here), and 7 rows differ in the minutes themselves.
+
+**The converter.** LODESTAR converts a `.mpp` only with the converter it was built with. Before each
+conversion it checks the 25 files Java loads from the `mpxj` folder, byte for byte; a converter that
+differs — another program's copy, one rebuilt with `tools/mpxj/setup.sh`, or a folder missing one of
+its files — is not run, and the page names it. The page
+and the console name the converter that read your file. `SF_MPXJ_HOME`, POLARIS²'s own setting, is
+read by LODESTAR too: pointed at any converter but LODESTAR's own, it makes LODESTAR refuse every
+`.mpp`, even with a good `mpxj` folder beside it — leave it unset for LODESTAR. What LODESTAR does
+not check: Java options set in your environment (`JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`,
+`_JAVA_OPTIONS`) — it checks the converter's files, not what such an option tells Java to load; and
+on Windows, who can change the converter folder (keep it, and LODESTAR, in a folder of your own).
+On Linux an `mpxj` folder that another user of the computer can change is refused by name, and
+LODESTAR looks no further (macOS follows the same rule; it was not tried there). The converter was measured on files saved by MS Project 2010 or
+later only.
+
+**What a schedule may be.** At most 64 MB — the file you drop and, for a `.mpp`, the XML it converts
+to — with at most 200,000 tasks and 5,000,000 XML elements. An MS Project XML file is read as UTF-8
+only, as MS Project writes it: a file whose bytes are not UTF-8, or that declares another encoding,
+is refused by name — save it as XML again from MS Project. A schedule holding a date outside
+0002-01-01 … 9998-12-31 is refused. A refused file is not loaded, and the page says why.
+
 ## Your data stays on this computer
 
-LODESTAR runs entirely on your own computer. It serves its pages only to this computer's own browser
-(address `127.0.0.1`), it never connects to the internet, and it has **no AI** of any kind. The
-lists you load live only in memory while LODESTAR runs; they are gone when it stops. The pages,
-every PowerPoint and PDF, and the Excel downloads' printed header and footer carry the CUI marking
-by default — switch it with the button at the top when your list is not CUI, and all of them follow.
+LODESTAR runs entirely on your own computer. It never connects to the internet, and it has **no AI**
+of any kind. It serves its pages at the address `127.0.0.1`, which only this computer can reach —
+but on this computer, not only your browser can reach them: while LODESTAR runs, any other program
+here, or another person signed in to this computer, can read the page and every download, load a
+file of its own, change the slide and its marking, and stop LODESTAR. A web page from another site
+cannot: LODESTAR refuses a form sent from another site (in a current browser — see *Limits*).
+
+Your browser has features of its own that can send what a page shows, or what you type, to the
+internet — translation, writing help, and search or assistant side panels, for example. LODESTAR's
+pages ask the browser not to translate them, and switch off autocomplete, spell-check and writing
+suggestions in their text boxes; whether Microsoft Edge and Google Chrome honour that on LODESTAR's
+pages has not been checked. Turn such features off for LODESTAR, or open it in a private window.
+
+The lists and schedules you load are kept in memory while LODESTAR runs; they are gone when it stops.
+A `.mpp` is the one exception: to convert it, LODESTAR writes a copy of it, and the XML it converts
+to, into a private folder in your temporary folder (only your account can open it), and removes that
+folder as soon as the conversion ends — and on **Quit**, Ctrl+C or a closed terminal window while
+one runs. A LODESTAR stopped outright (a forced kill, a power cut, or on Windows its console window
+closed) cannot remove it and says nothing; the next LODESTAR you start removes any
+such folder older than 5 minutes. A folder that could not be removed is named on the page after
+**Quit** and in the small window.
+
+The pages, every PowerPoint and PDF, and the Excel downloads' printed header and footer carry the
+CUI marking by default — switch it with the button at the top when your list is not CUI, and all of them follow.
+
+## Limits of 2.5
+
+Known, and left for a later version:
+
+* **Use a current Microsoft Edge or Google Chrome.** LODESTAR knows a form sent from another site by
+  the headers a current browser adds to it. A very old browser (Internet Explorer, or Firefox before
+  version 70) does not add them, so there a page from another site could switch the marking. (Not
+  tried in such a browser.)
+* **A very long risk name is slow.** A risk named in 16,000 characters took about 5 seconds to draw,
+  and one at Excel's limit of 32,767 characters about 20 seconds (2.4 was as slow).
+* **A count of one can read as a plural** — "1 swimlanes".
+* **After restoring a Compare slide**, the sentence that names its two files names them in a
+  different order by kind of file — PRIOR first from an Excel export, CURRENT first from a
+  PowerPoint or PDF. Which list is PRIOR and which is CURRENT is restored right.
+* **A file changed by hand can come back with less than it held, without a word:** a date window
+  that cannot be read is dropped (all dates are shown), and a data date written as a number rather
+  than as text is dropped (the page draws the status date or the computer's date). A risk impact
+  written with 400 digits answers "LODESTAR hit an unexpected error."; what you had loaded stays.
+* **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
+  must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
+  `.mpp` copy the other is still converting.
+* **Not in 2.5:** a finish-variance column (Finish minus a date field you pick, in working days, as
+  MS Project's Finish Variance) — left for later; and dragging a bar to another row, or adding a task
+  or milestone by hand on the slide — planned for LODESTAR 2.6.
 
 ---
 

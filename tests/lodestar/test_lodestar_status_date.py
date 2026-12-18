@@ -718,8 +718,14 @@ def test_polaris_reaches_none_of_the_data_date_seam() -> None:
 # DD-V1 (Fable) found the build RIGHT at each of these places and the witnesses above BLIND to
 # them: each mutant below changed ONE thing in a COPY of the built src and the module's 40 tests
 # stayed green. Each test here is red BY NAME on its mutant (the lead's note names them) and green
-# on the build; where a mutant is no change any door can show, the note says so with the printed
-# reason (V1, V2b-none, V3 through the page doors). Oracles stay hand-typed (dates, words).
+# on the build. Where a mutant is no change any door can show, it is pinned where it CAN be seen
+# (V2b-none: ``status_unrecorded(None) is False`` at the predicate; V3: every spelling of the
+# page through the page doors) — this header said the note "says so with the printed reason", and
+# the module prints none (DD-RV1 TEXT, WP-3). V1 (``data_date_basis``'s ``== today`` read as
+# ``is not None``) has NO witness: DD-RV1 read it EQUIVALENT from its three callers — each hands
+# it the page's own ``data_date()``, so untyped with a status date means today == that date — and
+# its 62 tests cannot refute it (a reading, not re-derived here: UNVERIFIED by a run). Oracles
+# stay hand-typed (dates, words).
 JACKED = (FIXTURES / "mspdi" / "jacked_up_schedule_1.xml").read_bytes()  # NO <StatusDate> (T1)
 ALL_SLIDES = re.compile(r"ppt/slides/slide\d+\.xml")
 WHOLE_BRACKET = re.compile(r"the data date is \d{4}-\d\d-\d\d \(([^)]*)\)")

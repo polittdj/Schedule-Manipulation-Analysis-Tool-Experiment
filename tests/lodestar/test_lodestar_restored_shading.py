@@ -502,7 +502,10 @@ def test_a_setting_made_after_a_restore_keeps_the_sentence(
 ) -> None:
     """The restored document is still the one shown after the reader picks a date window, types a
     data date or retitles the slide: the page still says where its shading comes from, once —
-    on the served page, and in the state the scripted route answers."""
+    on the served page, and in the state the scripted route answers (``GET /api/state``, read
+    here: RS-1, R-162 N1, whose first words claimed that read and made only the page's). A title
+    set is READ BACK, on the state and on the page (RS-2, R-162 N2: the case passed whether or
+    not the title was taken)."""
     made, live = exports
     s.drop("export.pptx", made[record]["pptx"], "x" if record == "compare" else "", kind="restore")
     assert _said_on_page(s, record) == 1
@@ -515,4 +518,10 @@ def test_a_setting_made_after_a_restore_keeps_the_sentence(
         assert win is not None  # the window was taken
     if action == "today":
         assert s.state.onepager_today is not None  # the data date was taken
+    if action == "title":
+        held = s.state.onepager_compare_title if record == "compare" else s.state.onepager_title
+        assert held == fields["title"], held  # the title was taken...
+        assert fields["title"] in s.page(record).text  # ...and is the one the page shows
     assert _said_on_page(s, record) == 1
+    scripted = json.loads(request(s.port, "GET", f"/api/state?page={record}").body)
+    assert scripted["page"] == record and _said_in_state(scripted) == 1

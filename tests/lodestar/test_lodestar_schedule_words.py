@@ -1115,7 +1115,13 @@ TABLE: dict[str, str] = {
     "web.onepager_actions._NO_ROWS": "excel: two Excel lists' — with a schedule, _NO_FILE_ROWS",
     # web/onepager_common.py — Polaris²'s chrome, and the slides' source line (stage Ps: the
     # "N rows" of the Compare source line moved here from compare_pptx / compare_pdf, word for word)
-    "web.onepager_common.compare_source": SLIDE_ROWS,
+    # E-04-T1 (WP-3): the reason said "it counts the slide's own rows" — true of an Excel pair; of
+    # a SCHEDULE pair the line says "121 rows" for 121 compared TASKS (a pinned line: the typed
+    # lines of test_lodestar_progress_page.py), a list word LIST_WORDS (a closed list) never holds.
+    "web.onepager_common.compare_source": (
+        "plain: it cites no sheet; its '<n> rows' counts the comparison's own rows — TASKS, for a "
+        "schedule pair, said 'rows' on the pinned line (E-04-T1)"
+    ),
     "web.onepager_common.COMPARE_EXPLAINER": (
         "excel: Polaris²'s — lodestar_studio.compare_explainer gives a pair with a schedule its own"
     ),
@@ -2585,12 +2591,16 @@ def test_a_schedule_pair_never_counts_its_tasks_as_rows() -> None:
     assert [n for n in ("row(s) matched", "row(s) run past", "the prior list") if n in said] == []
 
 
-def test_no_surface_of_a_schedule_session_calls_it_a_list_or_its_tasks_rows() -> None:
+def test_no_surface_of_a_schedule_session_says_a_phrase_of_the_list_words() -> None:
     """The second typed oracle over every schedule-only session — the census's and the W
-    sessions (a repeated name, a window, tasks left off, slots cleared): no surface calls a
-    schedule a list or its tasks rows. The phrases a later stage owns are exempt by their exact
-    words on their own surface, and are still there. Seen red on 89e70076 (every phrase) and on
-    534b33c5 (the reports' phrases)."""
+    sessions (a repeated name, a window, tasks left off, slots cleared): no surface says one of
+    the CLOSED set of phrases of ``LIST_WORDS`` ("Parsed rows", "the prior list", "rows left off",
+    ...). It is NOT "no surface calls a schedule a list or its tasks rows" (its name until WP-3;
+    E-04-T1 / E-21-T1): the studio's rail heads its first section "1 · The list" over a schedule
+    too (``lodestar_studio.py``), and the Compare source line counts a schedule pair's TASKS as
+    "121 rows" — neither is in a pattern, both are pinned words. The phrases a later stage owns
+    are exempt by their exact words on their own surface, and are still there. Seen red on
+    89e70076 (every phrase) and on 534b33c5 (the reports' phrases)."""
     surfaces = [*_schedule_census().surfaces, *_w_census()[0].seen.surfaces]
     for where, phrase in LIST_WORDS_LATER:
         assert any(s.startswith(where) and phrase in t for _n, s, t in surfaces), (where, phrase)

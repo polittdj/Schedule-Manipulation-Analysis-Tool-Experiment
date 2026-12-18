@@ -48,6 +48,20 @@ LODESTAR's document never scrolls (R-169 Q-a). What is held, on the printed PDF 
   names what is wrong). Red by name, as behaviour, on the block's ``@media print`` turned into
   ``@media all`` and on the guard's base ``display:none`` removed.
 
+* **No behaviour witness, recorded (P-5, WP-3)** — declarations of the guard block that no check
+  here can tell apart from their absence, each with its reason. MEASURED here by removing one at a
+  time in a copy and running this module whole (188 tests): the plain hide copy (``g5``), the plain
+  force's ``display`` (``g6a``) and its ``visibility`` (``g6b``), the plain child force's
+  ``display`` (``g8b``) — the only reds are "the mutation's anchor moved" (the twins patch the
+  stylesheet by those very lines) and the anchor-count pins, never a printed sheet: the id-boosted
+  and the layered copies carry the same ``display`` at higher specificity, and the children's own
+  ``visibility`` force shows them under a hidden guard element (P-V2's probe; P-RV4 accepted
+  ``g6a`` / ``g6b`` / ``g8b``). NOT re-measured here, P-V2's alone (UNVERIFIED by a run): ``s1`` /
+  ``s2`` / ``s5`` (the deck sheet's ``box-sizing``, ``overflow:hidden`` and ``99vh`` for ``100vh``:
+  173 passed, every sheet still marked on the matrix) and ``g4a`` - ``g4d`` (the notice's colour,
+  ground, ``print-color-adjust`` and whole style rule: the ink is the body's, 176 of 176 passed);
+  the palette label has no pin.
+
 Each load-bearing check has a ``test_mutation_*`` twin (a served asset rewritten in memory, the
 same check red by name). The words are TYPED here, never read from the module under test.
 """
@@ -166,6 +180,27 @@ def test_the_guard_follows_the_pages_own_marking_switch(browser: Any) -> None:
         page.click("#lsMarking")
         page.wait_for_function("() => LSStudio.state().marking.cls === 'unclassified'")
         faults = guard_faults(ps.printed(page, "Letter"), UNCLASSIFIED_MARKING, NOTICE)
+        page.context.close()
+    assert faults == []
+
+
+@pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
+def test_a_browser_that_cannot_mark_every_sheet_and_a_deck_not_yet_held_print_the_notice_alone(
+    browser: Any, unclassified: bool
+) -> None:
+    """W6 x W15 (PRT-V T2 / T3): a browser with no Chromium brand that prints a deck BEFORE its
+    slides arrive prints the guard's NOTICE sheet and nothing else — the not-loaded sentence is
+    the sheet of a browser that CAN mark every sheet (``html.sf-print-marks``), and in this one
+    the notice already says why nothing is printed. Without the sentence's ``.ls-guard-empty``
+    class (``J4``: the notice rule no longer hides the sentence's box) or with its five CSS rules
+    not keyed on ``html.sf-print-marks`` (``C6``) the sheet carried BOTH sentences."""
+    marking = UNCLASSIFIED_MARKING if unclassified else CUI_MARKING
+    st, path, _k = ps._deck_state("k3", unclassified=unclassified)
+    with ps.serving(st) as base:
+        page, ctl = ps.open_unheld(browser, base + path, "held", init=NOT_CHROMIUM)
+        assert not _lifted(page), "the simulation left the guard lifted"
+        faults = guard_faults(ps.browser_print(page), marking, NOTICE)
+        ctl["kept"][0].continue_()
         page.context.close()
     assert faults == []
 

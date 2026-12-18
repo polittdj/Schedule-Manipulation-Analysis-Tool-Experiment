@@ -8,6 +8,14 @@ ADR-0543's ruling (no label nudge; links never move an item) and ADR-0544's (col
 of occurrence) · **Ships:** v1.0.300 · LODESTAR 2.2.0 (`lodestar/LODESTAR.pyz`, 54 members) · **Supersedes:** the
 draft `docs/STATE/LODESTAR-2.2-CONTRACT-DRAFT.md` (folded in below — Appendix A — and deleted in the same commit)
 
+> **Amended 2026-12-18 by ADR-0575 (LODESTAR 2.5.0, the paged deck) — read this block before the text below.** The text
+> is kept as written. Its capacity rule — when the list does not fit, "the LAST rows of the sheet are left off by name"
+> (Decisions, "Capacity is ROWS"; FLAG F4: "at capacity rows are left off BY NAME rather than the slide refused") — no
+> longer holds for LODESTAR 2.5.0 or for POLARIS²'s One-Pager pages, which share the layout: by the operator's rulings of
+> 2026-12-05 (23, 25-28 of the 2.5 build contract, folded into ADR-0575) a slide that is too full goes on to another
+> slide, as many as the tasks need, and no task is left off for room (`reports/onepager.py` `Deck`: "every item on
+> exactly one of them and NOTHING left off"). What a DATE WINDOW leaves off is still left off and named.
+
 ## Context
 
 The operator asked four things on 2026-11-30, with the Compare template attached (A Swimlane Name, B Task,

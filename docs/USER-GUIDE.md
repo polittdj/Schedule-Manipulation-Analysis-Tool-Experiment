@@ -302,10 +302,14 @@ dashboard. Stop it with `Ctrl-C`.
     date. **Nothing runs off the slide and nothing overlaps**: a label that fits neither beside
     nor inside its bar goes on a line of its own under it (a label that still carries both dates
     goes beside its bar or under it, never inside it), a long title or subtitle steps down and
-    wraps, and the red data-date line is broken where it would cross a label or a date. A list too long for
-    one slide at the smallest size leaves its **last rows off the slide, by name** — counted in
-    the subtitle, listed in a notice and in the PowerPoint's speaker notes (and, in LODESTAR, on a
-    page after the slide in its PDF export) — and every row stays in ▦ DATA and the Excel export.
+    wraps, and the red data-date line is broken where it would cross a label or a date. **A list too
+    long for one slide becomes a deck** (#738, LODESTAR 2.5): where one slide could hold it only
+    with text under 5 points, it is drawn on the fewest slides that keep the text at 5 points or
+    more — every row once, nothing left off — each subtitle ends "slide k of n", a swimlane that
+    runs on to the next slide is named again with "(continued)", the page draws one slide at a time,
+    and ⤓ POWERPOINT holds every slide. A link whose two items stand on different slides is not
+    drawn, and the page says which slide each is on. A **date window** leaves the items wholly
+    outside it off the slide, the PowerPoint, ▦ DATA and the Excel list, and names each one.
     **Compare matches by Unique ID** (ADR-0545): when both lists carry the column a task is matched
     by its id — whatever row it sits on, whatever it is called, whatever swimlane it is under now
     — drawn once under its **current** name, and the rename or the swimlane change is written in
@@ -321,8 +325,8 @@ dashboard. Stop it with `Ctrl-C`.
     you need (up to 200); only the links you add are drawn, on the page and in the PowerPoint, and a link whose
     item is not on the slide is listed as not drawn, with the reason. A link that would close a logic
     loop is refused. **Compare** draws the links between the items' current positions.
-    **The slide fills the page** (ADR-0540): fewer items, larger bars and text; more items, smaller.
-    Never a second slide. **Every link you ask for is drawn** (ADR-0543): the shortest
+    **The slide fills the page** (ADR-0540): fewer items, larger bars and text; more items, smaller
+    (past one slide's room, a deck — above). **Every link you ask for is drawn** (ADR-0543): the shortest
     square-cornered route from the predecessor's end to the successor's — out of the item's edge,
     one vertical where the rows differ (placed to pass behind the fewest bars and names), round the
     successor's row when it must run backward — drawn **behind** the bars, diamonds, names and dates it
@@ -332,7 +336,9 @@ dashboard. Stop it with `Ctrl-C`.
     its legend entry are drawn at the computer's date unless you set one with the **Data date**
     control above the slide — one setting for both One-Pager pages and every PowerPoint they export
     (the Excel exports carry no date). The subtitle says "Prepared" on the day the slide is made and
-    names the data date beside it when the two differ.
+    names the data date beside it when the two differ. A slide draws dates from 0002-01-01 to
+    9998-12-31 only (#738): a list row or risk row dated outside is skipped, by name, and a data
+    date or date window outside is not applied.
     The same two pages ship on their own as **LODESTAR** (`lodestar/` in the repository) — see below.
 13. **Wipe Session** — clears all loaded schedules and derivatives from memory (including the
     Target UID).
@@ -341,8 +347,10 @@ dashboard. Stop it with `Ctrl-C`.
 
 **LODESTAR — One-Pager Studio** (ADR-0539; created by David Politte, david.j.politte@nasa.gov) is
 the One-Pager Timeline and the One-Pager Compare as a single file, `lodestar/LODESTAR.pyz`, that
-needs nothing but **Python 3.10 or newer** — no install, no internet, no AI. Share the whole
-`lodestar/` folder; recipients double-click `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or
+needs nothing but **Python 3.10 or newer** for an Excel list or an MS Project XML file — no install,
+no internet, no AI; a native `.mpp` also needs **Java 17 or newer** and the converter folder
+`tools/mpxj` kept beside the archive as `mpxj` (LODESTAR 2.5). Share the whole `lodestar/` folder
+(with `mpxj`, for a `.mpp`); recipients double-click `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or
 run `sh lodestar.sh` (Linux) and read `lodestar/README.md`. It is built from the very modules
 Polaris² runs, so both programs draw the same slide from the same list; after changing any of
 them, rebuild it with `python tools/lodestar/build_lodestar.py` (a test fails until you do).
@@ -351,8 +359,9 @@ pages: a side panel with the list, the shape, the links and the exports; the sli
 on every change (no reload); **Undo / Redo** of the last 60 changes with a session log naming each;
 a **Ctrl+K** command palette; a seven-step **Tour** and **Show me** demonstrations that run on a
 copy and change nothing; a data-date **slider** whose red line moves as you drag; drag one item
-onto another to link them; a DATA drawer, full-screen and **Print** (the slide alone, with its
-marking — *Save as PDF* for a PDF); and four views — Dark, Bright, High contrast, Console. Its fonts
+onto another to link them; a DATA drawer, full-screen and **Print** (since LODESTAR 2.5 each slide
+on a sheet of its own between its two marking strips in Edge or Chrome, else ONE marked sheet that
+says why — `lodestar/README.md` has the detail); and four views — Dark, Bright, High contrast, Console. Its fonts
 and icons are carried inside the archive. With scripting off it still works as plain forms.
 It opens on its own **launch page** — the ✦ mark, a three-story hero, **Take a star fix** (six
 stages ending on a welcome panel that opens either page), **Skip to the studio** and the "go
@@ -370,6 +379,17 @@ beside it — with the name on its own, and sets every text inside a bar in whic
 contrasts best with that bar's colour. A 2.4 export carries the same record as a 2.2 export: LODESTAR 2.2 and
 2.4 each restore the other's PowerPoint, Excel and PDF, each drawing the slide its own way, and
 LODESTAR 2.1 does with a 2.4 export what it does with a 2.2 one (the README has the detail).
+**LODESTAR 2.5** (#738) reads a schedule — a native `.mpp` (converted only with the converter it was
+built with, checked file by file before each conversion) or its MS Project XML (UTF-8 only) — on
+either page: you choose its swimlane Text field, the Flag that marks the tasks to draw and up to six
+more fields; on Compare, two `.mpp` files and a target task give each task's driving slack to two
+decimals. The red line starts at the schedule's **status date** (Compare: the CURRENT's), a typed
+data date wins, and the computer's date is used when there is none. A list too long for one slide
+becomes a deck, every row drawn once; every printed sheet carries the marking, or the print is ONE
+marked sheet that says why; what it reads and restores is bounded (sizes, nesting, rows, and dates
+from 0002-01-01 to 9998-12-31), each refusal by name; and its Desktop icon is a compass. A 2.5
+export of an Excel list restores in 2.2 and 2.4; a 2.5 export of a schedule is refused by name
+there (its record is format 4). `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)
 
@@ -393,5 +413,8 @@ after you Trace), Trend, Bow Wave/CEI (the CEI table plus every snapshot's month
 data), Finish &amp; Slippage (the per-version monthly start/finish counts), the WBS
 breakdown (both pivots), Critical-Path Evolution (the per-version evolution summary),
 Forecast, and Compare (the manipulation signals). Files are generated locally and
-download straight from your browser — nothing leaves the machine.
+download straight from your browser — nothing leaves the machine. The Word files carry the CUI
+header and footer in every session; the Excel files' printed header and footer follow the
+session's marking — CUI in the default CLASSIFIED session, the page's own Unclassified line once
+the session is marked UNCLASSIFIED in AI Settings (#738).
 

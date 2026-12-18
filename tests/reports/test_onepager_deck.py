@@ -15,12 +15,13 @@ d.12's equality. Each twin test was SEEN red with every rule's body emptied, in 
 
 (ii) THE POPULATION — every case of ``deck_cases()`` through the page's own deck seam:
 ``judge(deck, expect) == []`` (advisories counted and printed, never failed), one test per
-family, each behind ONE skip line that stage Pa deletes when the seam exists; and, behind the same
-line, the F-1 pin (a five-task list keeps its label) and the one-page census (NUMBERS — the lead's
-model checks this: 531 one page of the 648, 526 byte-equal, the five by name).
+family — each was behind ONE skip line until stage Pa deleted them all when the seam existed
+(E-19-X1, WP-3: this text said they still were) — and the F-1 pin (a five-task list keeps its
+label) and the one-page census (NUMBERS — the lead's model checks this: 531 one page of the
+648, 526 byte-equal, the five by name).
 
-(iii) the skip lines are the only switches; (iv) the deck population begins with
-``page_space_population``'s own cases, unchanged.
+(iii) no skip line may be put back (the guard below forbids every one); (iv) the deck population
+begins with ``page_space_population``'s own cases, unchanged.
 """
 
 from __future__ import annotations
@@ -658,7 +659,7 @@ def test_the_five_at_the_floor_are_drawn_at_four_point_six_by_the_old_seam() -> 
         assert (old.label_pt, list(old.left_off), old.legend_note) == (4.6, [], ""), ident
 
 
-# ── (ii) the population — behind ONE skip line each ──────────────────────────────────────────
+# ── (ii) the population — every test runs (its stage-Pa skip lines are gone) ─────────────────
 
 
 def _judge_family(family: str, kind: str | None = None) -> None:
@@ -749,12 +750,16 @@ SKIPPED_TESTS = (
 
 
 def test_the_skip_lines_are_the_only_switches() -> None:
-    """What a later stage may do to this instrument is DELETE a skip line (Pa, when the deck seam
-    exists): so every skip line in the file is THAT line, at most one per population test and in
-    no other test, every population test is still here, and there is no other skip or xfail.
-    (At P0's head all six are present: the run's ``-rs`` summary shows six skips.)"""
+    """No skip line is left, and none may be put back (E-19-T1, WP-3). At P0's head six population
+    tests each sat behind ONE stage-Pa skip line and this guard let a later stage DELETE them (and
+    nothing else); stage Pa deleted all six, but the guard still ALLOWED the line on each of the
+    six — one put back on the census test gave "1 passed, 1 skipped", green — so a skipped
+    population is now red by name. Every population test is still here, and there is no other
+    skip or xfail. (The checks that allowed the line — ``SKIP_LINE``, the owners — stay below,
+    now vacuous: a lead note for the tightened guard.)"""
     source = Path(__file__).read_text(encoding="utf-8").splitlines()
     skips = [i for i, line in enumerate(source) if "pytest." + "skip(" in line]
+    assert skips == [], [source[i] for i in skips]  # none at all (it ALLOWED the six before)
     assert all(source[i] == SKIP_LINE for i in skips), [source[i] for i in skips]
     owners = []
     for i in skips:

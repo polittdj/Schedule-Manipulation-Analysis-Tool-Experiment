@@ -62,7 +62,11 @@ JOB = "print-marking"
 #: candidate 96097ce already held 445, and R-199's W15 adds 11 to the sheets module — measured on
 #: PRT's tree: cui 97 + guard 133 (POLARIS) and sheets 38 + guard 188 (LODESTAR) = 456 PASSED,
 #: 0 skipped ("456 passed in 583.66s").
-MIN_PASSED = 456
+#: RE-PINNED by name again (WP-3, lead note): it was ``MIN_PASSED = 456``; WP-3's witnesses (PRT-V's
+#: T1-T8, the P-6 harness twins, WL-1 / WL-2) add 29 — measured on the WP3 tree, the four modules in
+#: the job's own order: POLARIS's cui 98 + guard 152 and LODESTAR's sheets 45 + guard 190 = 485
+#: PASSED, 0 skipped ("485 passed in 679.84s").
+MIN_PASSED = 485
 MODULES = (
     "tests/web/test_cui_marking_every_sheet_browser.py",
     "tests/web/test_print_guard_non_chromium_browser.py",
@@ -136,10 +140,17 @@ def test_the_print_job_is_in_checks_needs() -> None:
     assert JOB in [n.strip() for n in listed.group(1).split(",")], needs[0]
 
 
-def test_the_print_job_runs_both_print_modules_and_only_them() -> None:
+def test_the_print_job_runs_the_four_print_modules_and_only_them() -> None:
     """The job's pytest runs exactly the four print modules (POLARIS's two, LODESTAR's two), with
-    nothing deselected. Red on HOT-V1's ``ciOneModule`` (the guard module alone) and on lane P's
-    ``ciNoLodestar`` (the job as it stood before R-187: POLARIS's two modules only)."""
+    nothing deselected and no node id narrowing a module (``module.py::test_x``: the module is
+    still NAMED, so the module list alone cannot see it — WP-3's P-3). Red on HOT-V1's
+    ``ciOneModule`` (the guard module alone), on lane P's ``ciNoLodestar`` (the job as it stood
+    before R-187: POLARIS's two modules only; P-FIX4's notes call it ``dropBothLodestar``) and on
+    a node id appended to a module (``ciNodeId``).
+
+    RENAMED by name (lead note, WP-3 / P-RV4 TEXT-1): it was
+    ``test_the_print_job_runs_both_print_modules_and_only_them`` and said "both" for four — it
+    says "four" since lane P's R-187 made it four; nothing but session notes names it."""
     for module in MODULES:
         assert (ROOT / module).is_file(), module
     runs = _runs(_job(JOB))
@@ -147,6 +158,7 @@ def test_the_print_job_runs_both_print_modules_and_only_them() -> None:
     assert len(calls) == 1, ("one pytest call", calls)
     named = re.findall(r"tests/\S+\.py", calls[0])
     assert sorted(named) == sorted(MODULES), named
+    assert "::" not in calls[0], "a node id narrows a module: " + calls[0]
     for narrowing in ("-k", "-m", "--deselect", "--ignore", "--lf", "--last-failed"):
         assert not re.search(r"(?<!\S)" + re.escape(narrowing) + r"(?=[\s=]|$)", calls[0]), (
             narrowing,

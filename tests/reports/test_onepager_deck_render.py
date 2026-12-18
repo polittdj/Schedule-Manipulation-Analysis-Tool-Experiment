@@ -6,8 +6,9 @@ LODESTAR (a live ``LodestarServer`` on a free port), both on ONE frozen clock �
 ``date.today()`` is the only clock there), LODESTAR's by the server's own third argument (A178
 ATK-Pe AMEND 8). HOW A TEST LOADS THE LIST differs, test by test: A1 uploads it to LODESTAR the way
 a browser uploads it (``_load_by_http``: the multipart POSTs of the upload routes); A2 loads it by
-the upload's own ACTION (``act.load_list`` / ``act.load_compare`` — a client writes a ``"`` in a
-file name as ``%22``, so only the action is handed all five marks) into each program's state; A3
+the upload's own ACTION (``act.load_list`` / ``act.load_compare`` — a BROWSER writes a ``"`` in a
+file name as ``%22``, so a browser's upload is never handed all five marks; the action is, and so
+is a hand-written multipart post, E-06-F2) into each program's state; A3
 sets the state's attributes from the population's session (``setattr``). Then:
 
 * **The two programs export the same deck** (AMEND 7: both routes call the same export actions, so
@@ -245,9 +246,10 @@ def _rows(n: int, task: str) -> tuple[tuple[object, ...], ...]:
 
 def _loaded(state: Any, kind: str, task: str) -> Any:
     """``state`` after the list was loaded by the upload's own ACTION under the marked file name
-    (a client writes a ``"`` in a file's name as ``%22``: only the action is handed all five
-    marks — AMEND 12), and ONE logic link drawn from the first row of slide 1 to the last row of
-    the last slide (a link across slides: the PDF's links annex — AMEND 11)."""
+    (a BROWSER writes a ``"`` in a file's name as ``%22``, so its upload is never handed all five
+    marks; the action is — AMEND 12 — and so is a hand-written multipart post, E-06-F2), and ONE
+    logic link drawn from the first row of slide 1 to the last row of the last slide (a link
+    across slides: the PDF's links annex — AMEND 11)."""
     book = twin_xlsx(_rows(130, task), omit_blank=True)
     state.onepager_today = dt.date(2027, 2, 1)
     if kind == "timeline":

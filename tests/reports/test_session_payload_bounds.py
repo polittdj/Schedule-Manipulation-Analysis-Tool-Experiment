@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import random
+import subprocess
 import sys
 import time
 from typing import Any
@@ -184,9 +185,11 @@ def test_w15m_a_1_mib_string_of_escapes_is_scanned_in_flat_memory(unit: str) -> 
     """R12-V2 F-MEM (R-190): the string token's repeat kept one ``re`` frame per ESCAPE until its
     match ended — a valid JSON string of 1 MiB of escape pairs took 79 MB (tracemalloc) on 3.13
     and 100 MB on 3.10 inside the scan, and the restore door's peak went from about 0.1 GB to 2 GB
-    for a 32 KB PDF (MEASURED on T before R12-FIX4: probes/door_mem.py). Now one match takes at
-    most ``_ESCAPES_PER_MATCH`` escapes (measured 36 KB on 3.13, 47 KB on 3.10): the bound below
-    is 256 KiB, a quarter of the text, and constant — never a cost per escape."""
+    for a 32 KB PDF (R12-RV3's door run, before R12-FIX4: 2,069 MB, then 121 MB; the probe was a
+    scratch script and is not kept, so those two door figures are testimony here — the scan's own
+    figures are what this test measures). Now one match takes at most ``_ESCAPES_PER_MATCH``
+    escapes (measured 36 KB on 3.13, 47 KB on 3.10): the bound below is 256 KiB, a quarter of the
+    text, and constant — never a cost per escape."""
     import tracemalloc
 
     text = '{"lodestar": {"x": "' + unit * (2**20 // len(unit)) + '"}}'
@@ -225,6 +228,62 @@ def test_w15m_the_counts_above_straddle_the_bound() -> None:
     """The pin the test above leans on: a match takes 256 escapes at most, so 255 / 256 / 257
     and 511 / 512 / 513 escapes are one match, one match and its rest, two rests."""
     assert spl._ESCAPES_PER_MATCH == 256
+
+
+def test_w15m_the_rest_of_a_string_is_taken_in_chunks_of_the_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R12-RV3 TEETH-1 (R-192): nothing held the chunk size of :data:`_JSON_STRING_REST` — built
+    with ``{1,1}`` (one escape per match, A14) the scan stayed flat in memory and correct on every
+    text and passed all 68 tests, but cost 7.6 times as long on 8 MiB of escapes (0.131 -> 0.990
+    s). The pass counts the REST pattern's matches on ONE string of 4,096 escapes: the first match
+    of ``_JSON_TOKEN`` takes 256, the rest 3,840 more — at most 15 matches of 256, never 3,840 of
+    one."""
+    calls = 0
+    real = spl._JSON_STRING_REST
+
+    class Counting:
+        def match(self, text: str, pos: int) -> Any:
+            nonlocal calls
+            calls += 1
+            return real.match(text, pos)
+
+    monkeypatch.setattr(spl, "_JSON_STRING_REST", Counting())
+    text = '"' + "\\\\" * 4_096 + '"'
+    assert json.loads(text) == "\\" * 4_096
+    assert not spl.json_too_deep(text)
+    assert 1 <= calls <= 4_096 // spl._ESCAPES_PER_MATCH, f"{calls} rest matches for 4,096 escapes"
+
+
+def test_w15m_a_scan_that_never_ends_is_a_named_failure_not_a_hang() -> None:
+    """R12-RV3 NOTE-5 (R-192): the suite has no per-test timeout, so a scan that never ends (A15:
+    ``finditer(text)`` for ``finditer(text, pos)`` — every string past the bound sent the scan back
+    to the start of the text) was caught only as a hang that CI would cut at its job limit. The
+    scan of a string of 600 escapes (past the bound, so the rest of it is taken on) and of a deep
+    text runs in a CHILD process under a 30 s limit — a hang is this test's name, and the child
+    imports the module this test imports (its path is compared)."""
+    code = (
+        "import json, sys\n"
+        "sys.path[:0] = json.loads(sys.argv[1])\n"
+        "from schedule_forensics.reports import session_payload as spl\n"
+        "print(spl.__file__)\n"
+        "print(spl.json_too_deep('[\"' + '\\\\\\\\' * 600 + '\"]'),"
+        " spl.json_too_deep('\"' + '\\\\\\\\' * 600 + '\", ' + '[' * 65))\n"
+    )
+    try:
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", code, json.dumps(sys.path)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        pytest.fail("the scan did not end within 30 s")
+    assert done.returncode == 0, done.stderr[-300:]
+    path, answers = done.stdout.splitlines()
+    assert path == spl.__file__, ("the child imported another copy", path, spl.__file__)
+    assert answers == "False True"
 
 
 def _char_by_char(text: str, limit: int) -> bool:
