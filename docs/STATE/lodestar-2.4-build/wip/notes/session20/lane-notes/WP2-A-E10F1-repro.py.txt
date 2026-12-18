@@ -1,0 +1,23 @@
+"""E-10-F1 reproduction on T (PYTHONPATH=<T>/src:<T>/tests): an off-grid done part at an exact decimal
+tie whose float product falls under .5 is decided a day LOW by shade_shows (onepager.py:3339).
+Hand arithmetic: part 0.58 of a 25-day bar = 14.5 days exactly; half up -> day 15; window cut at day 14
+-> day 15 > 14 -> the span and the legend entry SHOULD show. The code computes 0.58 * 25 =
+14.499999999999998 (+0.5 -> int -> 14) and shows nothing."""
+import datetime as dt
+from dataclasses import replace
+from decimal import Decimal
+from reports.test_onepager_schedule_tables import _doc, _mspdi, _task
+from schedule_forensics.reports import onepager as op
+s = dt.date(2026, 3, 2); f = s + dt.timedelta(days=25); w = (dt.date(2026, 3, 16), dt.date(2026, 6, 30))
+print("cut days", (w[0] - s).days, "bar days", (f - s).days, "float product", 0.58 * 25)
+print("exact half-up day", int(Decimal(repr(0.58)) * 25 + Decimal("0.5")))
+print("shade_shows (code):", op.shade_shows(s, f, 0.58, w), " <- hand/ruling L-16/oracle: True")
+# through build_layout, as the existing off-grid witness does:
+bare = _task(1, 2, last=27, percent=50, finish="08:00:00")  # 3/2 .. 3/27 = 25 days
+(plain,) = _doc(_mspdi(bare)).items
+it = replace(plain, done_part=0.58)
+lay = op.build_layout([it], dt.date(2026, 3, 1), "t", window=w)
+p = [x for x in lay.items if x.uid == "1"][0]
+print("bar", it.start, it.finish, "progress_x", p.progress_x, "legend kinds", [e.kind for e in lay.legend])
+from reports.page_space_oracle import faults
+print("tests' own oracle on that layout:", [(x.kind, x.detail) if hasattr(x, "detail") else x for x in faults(lay)][:3])

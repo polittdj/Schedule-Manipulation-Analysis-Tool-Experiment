@@ -153,3 +153,28 @@
   change that would cost a verify loop and a re-cut; the operator's priority is the working program first.
 - WP-2 launched 06:28Z (wf_f055c8b3-905): two Sonnet fixers on disjoint test folders, tree $B/wt/WP2 = 781091f, an Opus
   re-verify of all 16 rows. A witness red on the tree itself = PRODUCT -> the lead rules before the cut.
+
+## R-195 (2026-12-18 07:40Z) — R3 + R4's SECOND verifier found 2 PRODUCT; WP-2 found 1; ONE last src loop before the freeze
+- R34-FIX1 (Sonnet) + R34-RV1 (Opus): V1's teeth witnessed, holds. R34-V2 (FABLE second verifier): R4's bound holds at
+  every door it found (0 HTTP 500 in 4,700+ cases; pristine red first). FINDINGS RULED:
+  P1 (R3 CREATED it): an oversized <MinutesPerDay> (6e27 and up) makes duration_day raise -> HTTP 500 at the mapping and
+  upload doors where the pristine tree answers 200 / 303. BUILD remedy (a): "" on ArithmeticError (no new refusal).
+  P2 (pre-existing, NUMBERS): Date.UTC maps a year below 100 to 1900 + y, so the data-date scrubber commits a date 1,900
+  years off on a slide of years 0002-0099 — inside the range R4's new sentence names. BUILD: fix the JS date construction
+  (not "raise FIRST_DRAWN": that would move a ruled sentence to hide a defect).
+  X1 (R4 created: a skipped row keeps a "drawn across the whole month" note) and X2 (R3 created: an empty Prior column
+  headed with CURRENT's day) — BUILD. T1-T6 — tests now (T1-T3's mutants answer 500 at the door).
+- WP-2 (two Sonnet fixers, Opus re-verify; 16 rows): 15 WITNESSED, 1 OPEN = E-10-F1 PRODUCT (pre-existing, NUMBERS):
+  shade_shows decides "half up" on a float product, so an exact decimal tie falls a day low (part 0.58 of 25 days, cut at
+  day 14: no span, no legend entry). Reach: a part off the k / days grid = a hand-edited record. RULED BUILD (LAW 2: the
+  docstring, the ruling and the tests' own oracle all say half up; the loop is open anyway), with the REQUIRED proof that
+  no on-grid decision moves. WP-2's tests patch (14 files, tests only) is carried with the freeze.
+  P-6 was a TEST-HARNESS defect (emulate_media(media=None) does not reset; "null" does): fixed in two harness calls.
+- The false src texts ruled IN by R-194 ride the same loop. SRC-FIX Opus -> SRC-RV FABLE (wf_6f84439f-cc4, 07:38Z).
+- Q3's cost, measured twice now (R34-V2 N1): +10 characters per duration extra on EVERY bar label; the slide count moves
+  only under one mapping (3 files), not under another (122 uploads, 0 moved). The lead's stated default (keep) stands
+  until the operator answers question 3; a "headings only" answer re-opens the freeze.
+- CI on 9ac9c8b (DD) was CANCELLED as a whole at 07:12Z, 87 minutes in (three jobs at once; no push at that time — the
+  last was 06:30Z, notes, [skip ci]; cause UNKNOWN to the lead). NOT re-run by the lead (a run that started and stopped
+  goes to the operator first); DD's CI is the next code push's. REVISED: no per-carry CI from here (3 h each) — the freeze
+  head gets the full CI 12/12 before the cut, which covers DD, R3 + R4, the icon and the version together.
