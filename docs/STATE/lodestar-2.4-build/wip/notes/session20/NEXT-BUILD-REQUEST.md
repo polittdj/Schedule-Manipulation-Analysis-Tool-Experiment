@@ -99,3 +99,15 @@ this session to end and when you want me to begin a new session and what model t
 THEIR TEST OF 2.5.0 (verbatim, same message): "I ran the PowerShell commands you gave me and everything loaded fine if that
 is what you were asking. The program did have the known issues you already stated." — the lead asked back for an explicit
 pass / fail before the merge (the merge gate is THEIR word that the test passes).
+
+## THE LEAD's ADDITIONS for the next plan (found at 2.5.0's close-out; the operator has not asked for these)
+- REVIEW-B N2 (2026-12-18): an IN-PROGRESS task with no Stop date in the file is drawn UNSHADED and the page says nothing
+  (tracked references/TP1_Library_Progressed.xml, UIDs 14 / 21 / 22 at 60 / 40 / 30 %, under the legend "Shaded: work done
+  through the Stop date"; the Excel sheet shows the percent with an empty Done part). No tracked file AS TRACKED shows it.
+  A notice (or a ruled fallback) belongs in build 2 (numbers and data).
+- REVIEW-B N1: a list's year before 1000 (0226 …) is labelled with two digits; with DELIVERY-PROBE's finding 2 it is one
+  defect: "a year before 1000 in a list" — build 1 (quick fixes) could refuse or flag such a year by name.
+- The follow-up list ruled out of 2.5.0: ADR-0575 §7 (OLD-1 … OLD-9, R-7 … R-10, the same-computer exposure, dead code,
+  the stopped page naming launchers the zip does not hold).
+- CI: the two test jobs take about 3 hours each; splitting them into parallel shards is the FIRST process change (its own
+  PR from main, ADR-0564's rule).

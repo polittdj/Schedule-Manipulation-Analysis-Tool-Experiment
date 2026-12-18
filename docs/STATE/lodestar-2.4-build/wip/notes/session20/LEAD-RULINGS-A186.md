@@ -344,3 +344,15 @@
   Kept as they are: the two superseded test builds under wip/notes (session16 / session17; housekeeping after the merge).
 - BEFORE THE MERGE (the lead): CI 12 / 12 on the pushed final head; REVIEW-B's (Fable) verdict; the PR's title and body
   replaced (the body is false today: "still reports 2.4.0", "deleted at close-out", "NOT in it yet"); marked ready; squash.
+
+## R-205 (2026-12-18 19:30Z) — REVIEW-B (FABLE, the shipped archive): APPROVE-WITH-NOTES, nothing blocking; one README clause
+- On 3.13 and 3.10: every sheet of 78 print PDFs marked top and bottom; 36 exports marked; every browser request to
+  127.0.0.1, the server made no outside connection, stderr 0 bytes; its own ElementTree reader agrees with the slide, the
+  record and the Excel export on every start, finish, percent, done part, delta and data date (22, 112 and 25 tasks); both
+  known issues behave as the README says; 41 hostile submissions: HTTP 200, fixed words, the session unchanged.
+- N1 RULED FIX (documents true before a merge; a README clause, no src): the year limit was narrower than the behaviour
+  (the year 0226 is labelled "3/28/26" too) — the README's bullet now says "a year before 1000", with what was and was not
+  tried on 2.4. The push restarts CI on the final head (about 15 minutes of the run lost).
+- N2 (an in-progress task with no Stop date drawn unshaded, no word) and the rest: the next plan (NEXT-BUILD-REQUEST.md,
+  "the lead's additions"). Print evidence is headless Chromium (plus PRT-V's headed runs): a human's Ctrl+P in Edge is the
+  operator's own test.

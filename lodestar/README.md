@@ -356,11 +356,14 @@ Known, and left for a later version:
   date with the slider, or pick it with the calendar button in the box, and check the date the box
   shows before you export or print. (The slider was tried; the calendar button opens a window of
   the browser's own and was not tried.) LODESTAR 2.4 does the same.
-* **A year typed 0002 to 0099 in a list is misread or mislabelled.** Such a year is almost always
-  a typo — 0026 for 2026. "3/28/0026" is read as 2026, with no word. "0026-03-28" and
-  "Mar 28 0026" are read as the year 26, but the slide labels that date "3/28/26", which looks
-  like 2026; the slide's span then reads "26 to 2028". Write every year in full (2026, not 0026),
-  and if a bar or the span looks wrong, check the years in your list. LODESTAR 2.4 does the same.
+* **A year before 1000 typed in a list is misread or mislabelled.** Such a year is almost always
+  a typo — 0026 or 0226 for 2026. "3/28/0026" is read as 2026, with no word (only the years 0002
+  to 0099 written this way). "0026-03-28" and "Mar 28 0026" are read as the year 26, and every
+  spelling of the year 0226 as the year 226 — but the slide labels each date with two digits,
+  "3/28/26", which looks like 2026; the slide's span then reads "26 to 2028" or "226 to 2028".
+  Write every year in full (2026, not 0026), and if a bar or the span looks wrong, check the
+  years in your list. LODESTAR 2.4 does the same for the years 0002 to 0099; the years 0100 to
+  0999 were not tried on it.
 * **Use a current Microsoft Edge or Google Chrome.** LODESTAR knows a form sent from another site by
   the headers a current browser adds to it. A very old browser (Internet Explorer, or Firefox before
   version 70) does not add them, so there a page from another site could switch the marking. (Not
