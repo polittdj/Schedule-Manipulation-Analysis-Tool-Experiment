@@ -192,3 +192,30 @@
   (d = 10 h)"): a day borrowed from the other file is a false statement; the label contract G34 STAYS as pinned.
   SRC-FIX read V2's final note itself and is building exactly that (its notes, 07:5xZ: "strip the day only, keep the
   label"; the brief's "or the CURRENT file's label" half NOT built) — the brief's item D is hereby narrowed to it.
+
+## R-197 (2026-12-18 09:10Z) — SRC-FIX's three open items RULED; the freeze candidate assembled and pushed (aba695c)
+- SRC-FIX (Opus): A-G built, 27 of 27 mutants red by name; F: Decimal(repr(part)), 0 of 2,670,668,000 on-grid decisions
+  move, 100 of 5,200 exact ties were a day low before. It STOPPED on three: (1) D's label half -> KEEP THE BUILD (only the
+  borrowed day goes; G34 stays); (2) E-08-T3's DISPLAYED refusal (a hostile PATH names a java that does not exist "can be
+  changed by another user") -> NOT changed in 2.5.0: it refuses, the safe direction; follow-up, DISCLOSED; (3) E-21-T1's
+  rail words -> the earlier L-d ruling stands (R-194 over-included them): not changed.
+- THE CANDIDATE (local, then pushed 10:17Z as aba695c): 0b4dac7-equivalent + WP-2's tests + the icon (drawing A — the
+  operator had not answered; the stated default) + FREEZE-on-0b4dac7.patch + VERSION 2.5.0 (three pins re-pinned by name).
+  LODESTAR.pyz 2,014,061 B, sha256 8d19fd5a1c9a27ef…, answers "LODESTAR 2.5.0"; 9 of 9 installers pin 163d1942.
+  Local gate: statics clean; tests/guards + installer + desktop + state docs + ALL of tests/lodestar + tests/reports:
+  6,999 passed, 2 failed (this image's pdfdetach), 3 skipped, 67 min.
+- A pushed commit carries the lead's scratch title "WIP-LOCAL icon A + WP2 tests (not pushed)" (29c0f22): contents right,
+  title stale; the squash-merge replaces it.
+
+## R-198 (2026-12-18 10:45Z) — SRC-RV (FABLE) holds, 0 PRODUCT; its NUMBERS survivor fixed now; CI's print-marking job RED on a NEW witness
+- SRC-RV: A-G hold as built; A 25,056 requests 0 x 500 (pre-loop 522); B real Chromium years 0002-9998 right (pre-loop
+  394 wrong steps); F 9.0e9 on-grid decisions unmoved against its own exact oracle; LAW 2: 144 uploads byte-identical;
+  DD's census == the committed one. T-1 (a mutant rounding the part to three places survives; 34 tasks of the Large Test
+  File family are long enough to move) is a NUMBERS guard survivor on tracked files -> tests now, with T-2, T-3
+  (RVT-FIX Sonnet -> RVT-RV Opus, wf_ba05dda7-d58). Tests only: the freeze holds.
+- CI on aba695c, "print marking (Law 1, every sheet)": 1 failed, 444 passed —
+  test_the_sheets_the_page_prints_are_landscape_by_its_own_rule[pair]: "Letter: prints 1 sheets, not 3" (WP-2's E-12-F3
+  witness; green locally). THE LEAD'S HYPOTHESIS FELL (QC-3): "printed before the slides were held" — with CPU throttled
+  x6 the page holds 3 pages and prints 3 sheets. The lead's wait hunk is therefore UNPROVEN (kept uncommitted).
+  Because one sheet where three are expected is a LAW 1 question (what IS that sheet?), an investigator (Opus) and an
+  adversarial check (Fable) are diagnosing it (wf_c6c07513-f3e) before anything is called a test defect.
