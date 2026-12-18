@@ -128,3 +128,28 @@
   NOT re-ruled by the lead (the alternative, "table headings only", is a src change + a re-verify): ASKED of the operator
   (question 3, default: keep as ruled); their test shows it on their own file.
 - Stage F drafting started beside the loop (one Opus agent, read-only on the trees, drafts under $B/stageF/).
+
+## R-194 (2026-12-18 06:30Z) — THE CLOSE-OUT's SCOPE measured (stageF/EF-SCOPE.md: 111 open rows); THE BYTE FREEZE; in / out RULED
+- Two read-only Opus agents: STAGE-F-DRAFT (session20/stageF/: ADR drafts 0569-0574, STAGE-E-BACKLOG, README-CHANGES,
+  STATE-DOCS-DRAFT, VERSION-PLAN) and STAGE-EF-SCOPE (EF-SCOPE.md). What the card did not say: #738 carries NO ADR over main
+  (`git diff origin/main HEAD -- docs/adr` empty) — not for lanes S, X, C', stages A-D or JOIN either; CONTRACT.md:1040-1074
+  is stage F's list ("the ADR folds this file in"); lodestar/README.md never names .mpp / Java / the converter; the archive
+  still prints "LODESTAR 2.4.0". ADR numbers 0558 / 0560 / 0561 / 0562 are claimed by open POLARIS PRs: next free = 0569.
+- THE ORDER (the operator's: the program on their computer, their test, then merge) and THE BYTE FREEZE: the LODESTAR.pyz the
+  operator tests must be the one that merges, so EVERY archive-member byte (a comment included) is settled BEFORE the cut.
+  WP-1 (src freeze) and WP-2 (the 16 LAW 1 / NUMBERS teeth — a witness can expose a product defect) run before the cut;
+  then the cut + delivery; WP-3 (other teeth), WP-4 (user docs), WP-5 (ADRs), WP-6 (state docs, installers, CI) while the
+  operator tests. A src change forced by their test or by a later witness re-opens WP-1 and the build is cut again.
+- RULED IN (before the cut): R3 + R4's carry; the icon (drawing A if the operator has not answered: the stated default);
+  VERSION 2.5.0 with its three pins re-pinned by name; the src docstrings / comments / sentences stage E's verifiers found
+  false (E-07-F3, E-08-T3, E-09-F1, E-12-F4, E-13-X1, E-14-F6, E-21-T1's src half) + the lead's own awkward re-wrap in
+  onepager.py's subtitle docstring — one Opus text fixer AFTER R3 + R4's carry (same files), an Opus re-verify (AST equal
+  for comments; a red-first witness + by-name pins for any DISPLAYED sentence).
+- RULED OUT of 2.5.0 (a follow-up PR; each DISCLOSED in the ADR as a named limit): OLD-1 (register cell quadratic), OLD-2
+  (a POST with neither fetch metadata nor Origin — A182's ruling stands), OLD-3, OLD-4, OLD-5 (crafted-record / upload
+  edges, pre-existing; OLD-5 measured first in the follow-up), OLD-7 + E-16-T1 (grammar), OLD-9, R-7, R-8, R-9, R-10,
+  R34-4 and left_off_block (dead code), P-7, X-2 (README limit: one LODESTAR per temp folder when clocks differ).
+  Reason: none is a regression of 2.5, each is reachable only through a crafted file or is cosmetic, and each is a src
+  change that would cost a verify loop and a re-cut; the operator's priority is the working program first.
+- WP-2 launched 06:28Z (wf_f055c8b3-905): two Sonnet fixers on disjoint test folders, tree $B/wt/WP2 = 781091f, an Opus
+  re-verify of all 16 rows. A witness red on the tree itself = PRODUCT -> the lead rules before the cut.
