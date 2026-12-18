@@ -242,3 +242,13 @@
 - RVT (Sonnet + Opus): SRC-RV's T-1 / T-2 / T-3 witnessed (rvF5b, the four- and five-place cuts, rvD5, rvC1 red by name;
   the 2,762-day bar is Large Test File2's UID 7376). Three docstring wordings (X-a/b/c) -> WP-3.
 - aba695c is NOT the build: the freeze head will be 96097ce + PRT + rebuild, with a new full CI run.
+
+## R-200 (2026-12-18 12:20Z) — THE OPERATOR asked "Is this stuck in a loop?"; offered A / B; they typed "A"
+- Asked ~12:13Z. The lead's answer: not a loop (five different PRODUCT defects found and fixed in five rounds), but the
+  lead's time estimates were wrong each time and the operator has held no build for ~15 hours. Offered: A = finish the
+  print fix (PRT), then cut; B = cut a test build now from aba695c with the Ctrl+P short print disclosed (not the bytes
+  that merge). THE OPERATOR: "A" (verbatim). So: PRT-B -> PRT-V -> rebuild -> one full CI -> the zip.
+- "A" answers THAT question only. Questions 1 (compass A / B), 2 (the in-page star) and 3 (the day on duration labels)
+  are still UNANSWERED: the stated defaults stand (compass A is in the candidate; star left; day kept).
+- STOPPING RULE from here (the lead's, said to the operator): after PRT-V, no NEW verifier is launched before the cut. A
+  PRODUCT finding by PRT-V on PRT's own change is fixed; anything else it notes goes to the follow-up list, disclosed.
