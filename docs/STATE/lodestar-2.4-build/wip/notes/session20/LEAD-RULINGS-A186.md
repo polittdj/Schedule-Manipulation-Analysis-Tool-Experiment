@@ -252,3 +252,31 @@
   are still UNANSWERED: the stated defaults stand (compass A is in the candidate; star left; day kept).
 - STOPPING RULE from here (the lead's, said to the operator): after PRT-V, no NEW verifier is launched before the cut. A
   PRODUCT finding by PRT-V on PRT's own change is fixed; anything else it notes goes to the follow-up list, disclosed.
+
+## R-201 (2026-12-18 14:50Z) — PRT built and FABLE-verified (0 PRODUCT): THE FREEZE; the repo audit the operator asked for
+- PRT-B (Opus): while a 2+-slide deck is not held, every print is the guard's ONE marked sheet with the fixed sentence
+  (JS constant NOT_LOADED; default words, the operator's); a failed boot fetch is asked again 3 times and once more on each
+  Print press; a held deck prints byte-identical PDFs to 96097ce (28 of 28). A premise FELL as worded (the Print button
+  already WAITS for a slow answer: kept; its not-loaded sheet is witnessed in the LOST case) — confirmed by the lead.
+  print-marking floor 411 -> 456 in ci.yml AND MIN_PASSED (measured 97 + 133 + 38 + 188).
+- PRT-V (FABLE): 0 PRODUCT. 656 headless PDFs + 176 through the real print pipeline (headed Chrome, kiosk printing) + 12 by
+  a real Ctrl+P + 96 in guard mode: 0 faults; red on pristine 96097ce (72 of 82). An answer landing while the dialog is
+  open still gives the not-loaded sheet. Held decks byte-identical (75 of 75, incl. a 1,000-row Compare). Retry bounded:
+  4 asks at 0 / 1 / 3 / 6 s, then none. 3.13 == 3.10 on the rebuilt archive.
+- BY THE STOPPING RULE (R-200): no new verifier before the cut. PRT-V's 8 TEETH (T1 a TWO-slide deck unwitnessed; T2 / T3
+  guard mode unheld; T4-T6 the not-loaded sheet's position / visibility force — LAW 1 force, unreachable on LODESTAR's own
+  stylesheets today; T7 a not-OK answer's retry; T8 one-slide pages stay quiet) are TESTS ONLY and go into WP-3 with
+  PRT-V's own witnesses (its instr folder) BEFORE the merge — they do not move an archive byte. TEXT 3 (a JS comment's
+  "a second later each time": measured 1 / 2 / 3 s) fixed by the lead before the freeze (comment only; node --check ok).
+  TEXT 1 / 2 (README's Print bullet, ADR-0569's limits: the not-loaded sheet is two sheets on A5 at 200 % / A6 from 140 %)
+  -> WP-4 / WP-5. DISCLOSED: after the three retries only the Print BUTTON asks again (a browser print keeps printing the
+  not-loaded sheet until the button is pressed or the page reloaded); an answer that never comes leaves the button waiting.
+- THE FREEZE HEAD (local, gate running 14:45Z): 96097ce + PRT + the comment; LODESTAR.pyz 2,016,613 B,
+  sha256 4f34c4f2e4e2b186e234f0bb6815053b8711f69e6b569e402268a35b5c55cf1b, "LODESTAR 2.5.0"; 9 of 9 installers pin
+  163d1942. Push after the local gate; the cut after CI 12 / 12.
+- THE OPERATOR's question (~12:40Z, with a screenshot of the six open PRs): "Do a read only audit". Done read-only through
+  the API and reported: #738 live; #748 / #750 / #751 / #752 / #753 = the POLARIS queue frozen 2026-12-04 (7-8 behind main,
+  four red, #752 conflicts, two claim one ADR number) — to be merged in order when POLARIS resumes, not closed; 17 branches
+  without an open PR: 1 provably safe (loving-euler, 0 ahead), 6 with all PRs merged but commits ahead, 7 whose PR closed
+  unmerged, 3 that never had a PR — a CONTENT check is owed before any delete (after 2.5.0 is delivered); this session's
+  proxy refuses branch deletes (R-166), so the operator deletes from the proven list.
