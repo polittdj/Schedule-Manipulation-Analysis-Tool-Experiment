@@ -3,17 +3,20 @@
 Session 20 (lead A186), 2026-12-18. $B = /tmp/claude-0/s/633146967856/scratchpad/build. Nothing tracked was edited, nothing
 committed or pushed, T's archive not rebuilt, /home/user/b738 untouched. My plan was on disk ($B/notes/R34-V2.md §1)
 BEFORE any R34 note was read; R34-V1-RETURN.md was read afterwards (to reproduce its N1 condition and to avoid its
-mutants). Instruments (mine): $B/runs/R34-V2/instr/ (v2lib.py + p01 … p12, mutants.py, mut_wide2.py, surv_*.py);
+mutants). Instruments (mine): $B/runs/R34-V2/instr/ (v2lib.py + p01 … p13, mutants.py, mut_wide2.py, surv_*.py);
 outputs: $B/runs/R34-V2/out/, law2/, statics/, mut/. Every in-process run printed its MODULE line (T's src or the
 pristine copy's). Trees: T = $B/wt/R34; P0 = `git archive 0b4dac7` ($B/mut/R34-V2/P0); TC = a copy of T with the
 archive rebuilt; MUT / MUT2 = mutant copies (each restored and `cmp`-checked against T after every edit).
 
 ## VERDICT
 
-**1 PRODUCT created by R3 (P1), 1 PRODUCT pre-existing at the low end of the ruled range (P2), 6 TEETH, 2 TEXT.**
-R4's bound itself holds at every door I could find (0 HTTP 500 on T in 4,700+ door cases; pristine red first), the
+**1 PRODUCT created by R3 (P1), 1 PRODUCT pre-existing at the low end of the ruled range (P2), 6 TEETH, 1 TEXT.**
+R4's bound itself holds at every door I could find (0 HTTP 500 on T over 2,734 sessions and restores; pristine red
+first: 525 + 3,458 HTTP 500 on the two matrices that carry undrawable dates), the
 restore doors touch nothing on a refusal, nothing is echoed, 3.13 == 3.10 through the rebuilt archive, and decks
-without a duration extra are byte-identical to 0b4dac7 over my own population. The lead must rule on P1 (and P2).
+without a duration extra are byte-identical to 0b4dac7 over my own population. R-195 already ruled P1, P2, X1 and the
+teeth from a DRAFT of this file; §5 says what changed after that draft (X2 withdrawn to NOTE N6 on a pinned pre-lane
+contract, the case count, T5) and that T has been edited by SRC-FIX since 07:35Z — the lead must re-rule X2.
 
 ## 0. Tree identity
 `git archive 0b4dac7 | tar -x` + `patch -p1 < R34-final-on-0b4dac7.patch` (rc 0; sha256 6afc6162…5078e; 14 files), then
@@ -66,12 +69,18 @@ raise FIRST_DRAWN to 0100-01-01 (moves the ruled Q9 sentence), or disclose.
 | T2 | m10a / m10b / m10c — intake's scan skips SUMMARY tasks / MILESTONES / the file's FIRST task | each refused "…was not loaded: it holds a date no slide can draw…" | file loads; mapped: **6 routes 500** each | which TASK carries the date is unwitnessed |
 | T3 | m12a — the record's FIRST data row (row 2) unchecked | pptx, pdf, xlsx: "Nothing restored … row 2 of the record's list schedule carries a date no slide can draw", untouched | restore **500**, session touched, **6 routes 500**, all three carriers | the witness edits task 4's row only |
 | T4 | m30a / m30b / m30c — Total Slack / Work / a custom Duration1 lose their day; m26 — the day to ONE decimal | "Total Slack (d = 8.33 h)", "Work (d = 8.33 h)", "Effort (Duration1) (d = 8.33 h)" | "Total Slack", "Work", "Effort (Duration1)" over values in `d`; "d = 8.3 h" | E-11-F2 is witnessed for std:Duration and whole / half hours only (R-180 Q13's two decimals unpinned) |
-| T5 | m32 — the headed notice compares the FIRST common extra only; m20 — a "Prior …" heading blank when PRIOR lacks the field | notice names Text2 chosen third; "Prior Total Slack (d = 8.33 h)" | no notice; heading "Prior " | E-11-F1's notice over more than one extra / the fallback heading unpinned |
+| T5 | m32 — the headed notice compares the FIRST common extra only | PRIOR extras Duration, Work, Text2 "Stage": the notice names `PRIOR “Stage (Text2)” — CURRENT “Phase (Text2)”` | no notice (R-91's silent pairing back) | E-11-F1's notice is witnessed with the differing field FIRST among the common extras only |
 | T6 | m10d — inactive tasks unchecked; m13 — `/api/preview` with `example: true` takes an undrawable date | refused / dataDate = the clock | loads (the task is left out: 0 x 500) / dataDate 9999-01-01, 0 x 500 | no status code moves (R34-V1's T2 kind) |
 
 Equivalent (printed reason): m02a / m02b (a risk's date checked at ONE end only) — a risk token is a day or one whole
 month and the bounds are a Jan 1 and a Dec 31: 9 tokens, identical answers on T and both mutants.
-RED by name (20 of 35): record window start / end, set_today per page, record rows after the first, status-date key per
+Mutant totals: 35 (one textual edit each; 0 NOT APPLIED): 20 RED by name in the four witness modules; 1 more RED in the
+wider battery (m20, a "Prior …" heading blank where PRIOR lacks the field:
+`test_lodestar_schedule_card.py::test_what_the_tables_do_with_an_extra_the_other_slot_lacks_is_said_on_each_card`);
+2 equivalent; **12 survive both batteries** (the table: 5 of them answer HTTP 500 at the door — m01, m10a, m10b, m10c, m12a).
+Wider batteries, each run unmutated first in the same copy: lists 148 passed 1 skipped; intake + schedule_actions 77
+passed (+ 5 that need the tracked .mpp files the copy lacks); record 192 passed; studio_api 27 passed; headings 703
+passed (+ 27 of test_schedule_read.py that need 00_REFERENCE_INTAKE). RED by name among the 20: record window start / end, set_today per page, record rows after the first, status-date key per
 slot, every sentence with the value echoed into it (list row, risk row, window, typed date, record row, record data
 date), FIRST_DRAWN moved to year 100, `can_draw` reading its first / last operand only, the CURRENT side headed by the
 PRIOR's label, the workbook / the drawer headed without `prior_extra_fields`, the notice skipping the include flag or
@@ -83,10 +92,6 @@ needing held schedules, the day read from the calendar instead of the declared d
   across the whole month` stands beside `row 3 (A · probe): a date — a slide draws … only; skipped` (also the "range in C
   ends on D's finish — read as …" note). The note is false: nothing is drawn. `notes.append(row_note)` sits above the
   bound; the risk reader has them in the right order. (p12, T vs P0 printed.)
-- **X2 (docstring vs behaviour, onepager_compare.extras_headers).** "its column is empty otherwise, and keeps the
-  current's label": with PRIOR on an 8-hour and CURRENT on a 10-hour day and a duration field only CURRENT chooses, the
-  empty column is headed `Prior Work (d = 10 h)` — CURRENT's day under the word "Prior" (and `Prior Phase (Text2)` where
-  the PRIOR file heads Text2 "Stage"). No value stands under it; a reader of the heading alone is told the wrong day.
 
 ### NOTES
 - **N1 — R34-V1's N1 CONFIRMED under its own condition, and NOT general.** Through the real door with my own
@@ -114,6 +119,12 @@ needing held schedules, the day read from the calendar instead of the declared d
 - **N4 — the low bound is unreachable through a schedule** (`_parse_datetime` reads every year before 1985 as absent,
   as V1 said) and through `m/d/yyyy` cells (`1/1/0001` is 2001): it is reached by ISO cells, month tokens, the window,
   the typed date and a record only.
+- **N6 — a heading over an empty PRIOR column names CURRENT's day.** PRIOR on an 8-hour day, CURRENT on a 10-hour
+  day, Work chosen by CURRENT only: the workbook and the drawer head the empty column `Prior Work (d = 10 h)` (measured,
+  p13: `Prior Duration (d = 8 h)` 9.5 d, `Current Duration (d = 10 h)` 7.6 d for one stored 76 h — right — then `Prior
+  Work (d = 10 h)` blank). The pre-lane contract G34 pins "Prior <CURRENT's label>" for such a column and each card
+  says "the tables leave it blank for PRIOR", so no value is mis-headed; only the word "Prior" stands beside
+  CURRENT's day.
 - **N5 — my instruments' errors, corrected before any verdict.** (a) p06's oracle called `1/1/0001` year 1 (the reader
   says 2001): 208 false "WRONG"; oracle corrected, re-run: 650 judged, 0 wrong. (b) p08's first alert pattern matched
   another sentence; replaced by the notice key (p08b). (c) p05 was too slow to finish; p05b is the reduced matrix.
@@ -125,7 +136,7 @@ needing held schedules, the day read from the calendar instead of the declared d
 | --- | --- | --- | --- |
 | p02 other MSPDI date fields (N3) | 404 files x 3 states x 13 doors | 0 x 500 | 0 x 500 |
 | p03 lists, data date, window INSIDE the range, both edges | 672 sessions | 0 x 500 | 0 x 500 |
-| p06 list rows (START·FINISH, forced date-status, Compare) and risk rows generated FROM dates; oracle = plain `datetime` | 650 judged | 0 wrong, 0 x 500, 368 skips in ONE sentence form | red: see p06_P0.txt |
+| p06 list rows (START·FINISH, forced date-status, Compare) and risk rows generated FROM dates; oracle = plain `datetime` | 650 judged | 0 wrong, 0 x 500, 368 skips in ONE sentence form | 368 wrong (the row drawn), **3,458 x 500** |
 | p05b REAL exports with a doctored record (the real writers, payload patched in my process): today, window, rows, status_date, risks, + R2's row-number bound; pptx / pdf / xlsx; restore and list-slot routes; empty and edge-holding sessions | 1,008 restores | **0 x 500, 0 echoed, 0 refused-but-touched** | 525 x 500, 80 took the date ("Data date 9999-12-31 … applied"), 75 touched then failed |
 | p08 / p08b DD x R4 (status date at the bound, typed wins, reversed-roles alert, Swap, undo / redo, restore into an edge session) | 8 scenarios | 0 x 500 | crashes at the first typed 9999-01-01 |
 | p11 the rebuilt ARCHIVE as a program | 83 lines | 3.13.18 == 3.10.20 (`diff` empty), stderr 0 bytes both, 500 only at P1's two lines | — |
@@ -137,7 +148,9 @@ file against itself) 122 / 122; with Duration chosen all 122 differ on both page
 DD: the drawn data date == ElementTree's `StatusDate` at 9998-12-31; the slide says "data date 9998-12-31".
 Statics on T: ruff check "All checks passed!"; ruff format --check "2595 files already formatted"; mypy 2.3.1 and
 2.5.0 (its venv, version printed) "Success: no issues found in 195 source files"; bandit rc 0; node --check rc 0.
-T's four witness modules (in the copy, src == T): "137 passed"; the wide R4 battery (session_payload x 5, onepager,
+In TC (a copy of T with the archive rebuilt: "wrote lodestar/LODESTAR.pyz (1,998,928 bytes, 60 members)", `--check`
+current, members == T's src): test_lodestar_pyz + test_lodestar_py310 + the four witness modules, one pytest,
+LODESTAR_PYTHON310 set: "196 passed in 57.99s". T's four witness modules alone (the mutant copy, src == T): "137 passed"; the wide R4 battery (session_payload x 5, onepager,
 date_runs, risks, window, restore_api, intake, status_date, studio_api): 684 passed, 1 skipped, 5 failed — the five
 are `test_lodestar_intake.py` tests that need the tracked .mpp files my copy does not hold (environment only).
 
@@ -149,3 +162,37 @@ are `test_lodestar_intake.py` tests that need the tracked .mpp files my copy doe
 - The 11 Large Test File schedules (they already use Text30 / Flag20) in N1's one-lane condition; my natural-mapping
   run of them (p04) was not completed. V1's law2.py covered them.
 - The operator's own files (not in this container).
+
+## 4. For the lead (what I would rule; none of it built)
+1. **P1: fix now** (ADR-0564: a PRODUCT regression the lane created reopens the stage). Smallest remedy that moves no
+   other decision: `duration_day` returns `""` when the day cannot be written (catch `ArithmeticError`), with a witness at
+   the mapping door and at an upload door for `<MinutesPerDay>6000000000000000000000000000</MinutesPerDay>` (red on T by
+   name, green on 0b4dac7's behaviour "303 / 0 d"). The alternative (refuse the file) is a new refusal.
+2. **P2: rule fix / bound / disclose.** Two JS lines (`setUTCFullYear` after `Date.UTC`) close it; it is pre-existing
+   and outside R3 + R4's diff, so it may be its own item — but the ADR should not say the range 0002-01-01 … 9998-12-31
+   is sound for the PAGE until it is.
+3. **T1 … T3: a tests-only loop now** (the R-193 T1 class: five mutants answer HTTP 500 at the real door while every
+   committed test passes): one case each for a forced date-status list, a summary / a milestone / the file's first task
+   carrying the date, and a record whose FIRST data row carries it. T4 … T6 ride it or go to stage E.
+4. **X1:** move `notes.append(row_note)` below the bound (words only; POLARIS-shared).
+
+## 5. READ THIS FIRST IF YOU READ AN EARLIER COPY OF THIS FILE (R-195 was ruled from the draft on disk at about 07:25Z)
+- **The tree moved under this report.** Another agent (SRC-FIX, lead ruling R-195) began editing T at 07:35:11Z
+  (file times: reports/schedule_read.py 07:35:32, tests/lodestar/test_lodestar_drawn_dates.py 07:35:50,
+  reports/onepager.py 07:35:58, tests/lodestar/test_lodestar_compare_headings.py 07:36:11). EVERY measurement above was
+  taken on T == 0b4dac7 + R34-final-on-0b4dac7.patch: my last run that imports T's src ended 07:24Z; the mutant and
+  archive runs use copies; `git diff HEAD | sha256sum` on T read 41a0f7b3950debaf at 07:33Z and 43a00288c8e57fac at
+  07:35Z. The tree I verified is preserved byte for byte in $B/mut/R34-V2/TC (src and tests; its archive rebuilt).
+  I measured NOTHING on the edited tree: SRC-FIX's fix of P1 / X1 is unverified by me.
+- **"0 HTTP 500 in 4,700+ cases" (the draft's words, quoted in R-195) is NOT a number I can print.** The measured
+  number is **2,734 sessions and restores** (404 + 672 + 650 + 1,008; each drives 5 to 39 routes), 0 HTTP 500 on T
+  outside P1. Please carry 2,734.
+- **X2 of the draft is withdrawn as a TEXT finding: it is NOTE N6.** After the draft I found that the heading of a
+  PRIOR column for a field PRIOR does not choose is a PINNED pre-lane contract (G34):
+  `tests/lodestar/test_lodestar_schedule_card.py::test_what_the_tables_do_with_an_extra_the_other_slot_lacks_is_said_on_each_card`
+  asserts `heads[-4:] == ["Prior Phase (Text2)", "Current Phase (Text2)", …]` and that each card says "the tables leave
+  it blank for PRIOR"; my mutant m20 (that heading blanked) goes RED there BY NAME. R-195 ruled X2 "BUILD" from the
+  draft: any build of it moves that assert (anti-weakening: a by-name re-pin and a lead note), and what R3 added is
+  only the DAY in such a heading ("Prior Work (d = 10 h)" over an empty column). The lead should re-rule X2 knowing this.
+- **T5 of the draft named m20 and m32; m20 is RED (above). T5 is m32 alone.** Totals: 35 mutants = 21 RED by name
+  (20 in the four witness modules + m20 in schedule_card), 2 equivalent, 12 survivors, 5 of which answer HTTP 500.

@@ -178,3 +178,17 @@
   last was 06:30Z, notes, [skip ci]; cause UNKNOWN to the lead). NOT re-run by the lead (a run that started and stopped
   goes to the operator first); DD's CI is the next code push's. REVISED: no per-carry CI from here (3 h each) — the freeze
   head gets the full CI 12/12 before the cut, which covers DD, R3 + R4, the icon and the version together.
+
+## R-196 (2026-12-18 07:55Z) — THE LEAD RULED R-195 FROM A DRAFT; corrections, and X2 RE-RULED
+- THE LEAD'S ERROR: at 07:24Z R34-V2-RETURN.md was on disk but R34-V2 had NOT returned (its workflow notified at ~07:50Z).
+  R-195 was ruled from that draft. RULE: a RETURN file is read only after its agent's notification; a file on disk is a
+  draft until then. What the final return changed:
+  (1) "0 HTTP 500 in 4,700+ cases" is WRONG -> 2,734 sessions and restores (404 + 672 + 650 + 1,008).
+  (2) X2 is WITHDRAWN as a TEXT finding (its NOTE N6): the heading "Prior <CURRENT's label>" over an empty PRIOR column is
+      a PINNED pre-lane contract (G34: test_lodestar_schedule_card.py::test_what_the_tables_do_with_an_extra_the_other_
+      slot_lacks_is_said_on_each_card; V2's m20 is RED there by name). What R3 ADDED is only the DAY in that heading.
+  (3) T5 is m32 alone. Totals: 35 mutants, 21 red by name.
+- X2 RE-RULED: remove ONLY the day R3 added from an empty Prior column's heading ("Prior Work", not "Prior Work
+  (d = 10 h)"): a day borrowed from the other file is a false statement; the label contract G34 STAYS as pinned.
+  SRC-FIX read V2's final note itself and is building exactly that (its notes, 07:5xZ: "strip the day only, keep the
+  label"; the brief's "or the CURRENT file's label" half NOT built) — the brief's item D is hereby narrowed to it.
