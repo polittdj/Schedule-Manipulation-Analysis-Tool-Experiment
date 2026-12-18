@@ -1,0 +1,105 @@
+IMPORT /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/src/schedule_forensics/__init__.py
+POPULATION DD-build-T {'listed': 75, 'mpp': 29, 'mspdi': 43, 'not_mspdi': 3, 'gzip_error': 0, 'parse_error': 0} | clock 2026-12-12 (pinned)
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/Project2.mpp | status 2026-05-24 17:00:00 | doc.status_date 2026-05-24 | default 2026-05-24 | clock K/sh/nm (1, 22, 0) | default (1, 22, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/Project5_TAMPERED.mpp | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/SRA Large Test File2.mpp | status 2025-03-10 17:00:00 | doc.status_date 2025-03-10 | default 2025-03-10 | clock K/sh/nm (36, 840, 23) | default (36, 840, 23) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/24Hour Calendar.mpp | status 2026-08-06 17:00:00 | doc.status_date 2026-08-06 | default 2026-08-06 | clock K/sh/nm (1, 25, 2) | default (1, 25, 2) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Hard_File.mpp | status 2026-07-07 17:00:00 | doc.status_date 2026-07-07 | default 2026-07-07 | clock K/sh/nm (2, 0, 0) | default (1, 0, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Hard_File_updated.mpp | status 2026-08-11 17:00:00 | doc.status_date 2026-08-11 | default 2026-08-11 | clock K/sh/nm (2, 7, 0) | default (2, 7, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Hard_File_updated2.mpp | status 2026-09-10 17:00:00 | doc.status_date 2026-09-10 | default 2026-09-10 | clock K/sh/nm (2, 39, 2) | default (2, 39, 2) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Hard_File_updated3.mpp | status 2026-10-12 17:00:00 | doc.status_date 2026-10-12 | default 2026-10-12 | clock K/sh/nm (2, 49, 2) | default (2, 49, 2) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Hard_File_updated4 24 hour calendar.mpp | status 2026-11-12 17:00:00 | doc.status_date 2026-11-12 | default 2026-11-12 | clock K/sh/nm (2, 111, 3) | default (2, 111, 3) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Hard_File_updated_with_logic_reestablished.mpp | status 2026-08-11 17:00:00 | doc.status_date 2026-08-11 | default 2026-08-11 | clock K/sh/nm (2, 7, 0) | default (2, 7, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Jacked Up Schedule 1.mpp | status None | doc.status_date None | default 2026-12-12 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Jacked up Schedule 2.mpp | status None | doc.status_date None | default 2026-12-12 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Large Test File Leveled.mpp | status 2025-02-07 17:00:00 | doc.status_date 2025-02-07 | default 2025-02-07 | clock K/sh/nm (36, 816, 23) | default (36, 816, 23) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Large Test File.mpp | status 2025-02-07 17:00:00 | doc.status_date 2025-02-07 | default 2025-02-07 | clock K/sh/nm (36, 816, 23) | default (36, 816, 23) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Large Test File2.mpp | status 2025-03-10 17:00:00 | doc.status_date 2025-03-10 | default 2025-03-10 | clock K/sh/nm (36, 840, 23) | default (36, 840, 23) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp | status 2025-02-07 17:00:00 | doc.status_date 2025-02-07 | default 2025-02-07 | clock K/sh/nm (36, 816, 23) | default (36, 816, 23) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Project2.mpp | status 2026-05-24 17:00:00 | doc.status_date 2026-05-24 | default 2026-05-24 | clock K/sh/nm (1, 22, 0) | default (1, 22, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Project3.mpp | status 2026-06-30 17:00:00 | doc.status_date 2026-06-30 | default 2026-06-30 | clock K/sh/nm (1, 27, 0) | default (1, 27, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Project4.mpp | status 2026-07-29 17:00:00 | doc.status_date 2026-07-29 | default 2026-07-29 | clock K/sh/nm (1, 28, 0) | default (1, 28, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Project5.mpp | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Project5_FX04_TamperDuration.mpp | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+00_REFERENCE_INTAKE/mpp/Project5_FX04_TamperDuration.xml | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Project5_FX05_TamperLogicDrop.mpp | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+00_REFERENCE_INTAKE/mpp/Project5_FX05_TamperLogicDrop.xml | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Project5_FX06_TamperBaselineShift.mpp | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+00_REFERENCE_INTAKE/mpp/Project5_FX06_TamperBaselineShift.xml | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/Project5_TAMPERED.mpp | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/SRA Large Test File2.mpp | status 2025-03-10 17:00:00 | doc.status_date 2025-03-10 | default 2025-03-10 | clock K/sh/nm (36, 840, 23) | default (36, 840, 23) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/TP4_DataCenter_v3_FX01_MilestoneLate.mpp | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 6, 0) | default (1, 6, 0) | SAME
+00_REFERENCE_INTAKE/mpp/TP4_DataCenter_v3_FX01_MilestoneLate.xml | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 6, 0) | default (1, 6, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/TP4_DataCenter_v3_FX02_EarlyFinish.mpp | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 6, 0) | default (1, 6, 0) | SAME
+00_REFERENCE_INTAKE/mpp/TP4_DataCenter_v3_FX02_EarlyFinish.xml | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 6, 0) | default (1, 6, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/mpp/TP4_DataCenter_v3_FX03_DurationCut.mpp | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 6, 0) | default (1, 6, 0) | SAME
+00_REFERENCE_INTAKE/mpp/TP4_DataCenter_v3_FX03_DurationCut.xml | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 6, 0) | default (1, 6, 0) | SAME
+00_REFERENCE_INTAKE/references/TP1_Library_Progressed.xml | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 5, 0) | default (1, 5, 0) | SAME
+00_REFERENCE_INTAKE/references/TP2_Bridge_4x10_Calendar.xml | status 2026-04-06 07:00:00 | doc.status_date 2026-04-06 | default 2026-04-06 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+00_REFERENCE_INTAKE/references/TP3_Outage_DCMA_Seeded.xml | status 2026-04-30 17:00:00 | doc.status_date 2026-04-30 | default 2026-04-30 | clock K/sh/nm (1, 9, 0) | default (1, 9, 0) | SAME
+00_REFERENCE_INTAKE/references/TP4_DataCenter_v1.xml | status 2026-01-30 17:00:00 | doc.status_date 2026-01-30 | default 2026-01-30 | clock K/sh/nm (1, 2, 0) | default (1, 2, 0) | SAME
+00_REFERENCE_INTAKE/references/TP4_DataCenter_v2.xml | status 2026-02-27 17:00:00 | doc.status_date 2026-02-27 | default 2026-02-27 | clock K/sh/nm (1, 4, 0) | default (1, 4, 0) | SAME
+00_REFERENCE_INTAKE/references/TP4_DataCenter_v3.xml | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 6, 0) | default (1, 6, 0) | SAME
+00_REFERENCE_INTAKE/references/TP4_DataCenter_v4.xml | status 2026-04-30 17:00:00 | doc.status_date 2026-04-30 | default 2026-04-30 | clock K/sh/nm (1, 8, 0) | default (1, 8, 0) | SAME
+00_REFERENCE_INTAKE/references/TP4_DataCenter_v5.xml | status 2026-05-29 17:00:00 | doc.status_date 2026-05-29 | default 2026-05-29 | clock K/sh/nm (1, 8, 0) | default (1, 8, 0) | SAME
+Read with the .mpp converter at /tmp/claude-0/s/633146967856/scratchpad/build/wt/DD/tools/mpxj (MpxjToMspdi.class sha256 db634566a65ad7e1…), the converter this LODESTAR was built with.
+00_REFERENCE_INTAKE/ssi/SRA Large Test File2.mpp | status 2025-03-10 17:00:00 | doc.status_date 2025-03-10 | default 2025-03-10 | clock K/sh/nm (36, 840, 23) | default (36, 840, 23) | SAME
+tests/fixtures/golden/evm/EVM1.mspdi.xml | status 2012-09-01 17:00:00 | doc.status_date 2012-09-01 | default 2012-09-01 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+tests/fixtures/golden/evm/EVM2.mspdi.xml | status 2012-09-12 17:00:00 | doc.status_date 2012-09-12 | default 2012-09-12 | clock K/sh/nm (1, 3, 0) | default (1, 3, 0) | SAME
+tests/fixtures/golden/fuse_hardfile/Hard_File.mspdi.xml.gz | status 2026-07-07 17:00:00 | doc.status_date 2026-07-07 | default 2026-07-07 | clock K/sh/nm (2, 0, 0) | default (1, 0, 0) | SAME
+tests/fixtures/golden/fuse_hardfile/Hard_File_updated.mspdi.xml.gz | status 2026-08-11 17:00:00 | doc.status_date 2026-08-11 | default 2026-08-11 | clock K/sh/nm (2, 7, 0) | default (2, 7, 0) | SAME
+tests/fixtures/golden/fuse_hardfile/Hard_File_updated2.mspdi.xml.gz | status 2026-09-10 17:00:00 | doc.status_date 2026-09-10 | default 2026-09-10 | clock K/sh/nm (2, 39, 2) | default (2, 39, 2) | SAME
+tests/fixtures/golden/fuse_hardfile/Hard_File_updated3.mspdi.xml.gz | status 2026-10-12 17:00:00 | doc.status_date 2026-10-12 | default 2026-10-12 | clock K/sh/nm (2, 49, 2) | default (2, 49, 2) | SAME
+tests/fixtures/golden/fuse_hardfile/Hard_File_updated3_24hr.mspdi.xml.gz | status 2026-11-12 17:00:00 | doc.status_date 2026-11-12 | default 2026-11-12 | clock K/sh/nm (2, 111, 3) | default (2, 111, 3) | SAME
+tests/fixtures/golden/fuse_ltf/Large_Test_File.mspdi.xml.gz | status 2025-02-07 17:00:00 | doc.status_date 2025-02-07 | default 2025-02-07 | clock K/sh/nm (36, 816, 23) | default (36, 816, 23) | SAME
+tests/fixtures/golden/fuse_ltf/Large_Test_File2.mspdi.xml.gz | status 2025-03-10 17:00:00 | doc.status_date 2025-03-10 | default 2025-03-10 | clock K/sh/nm (36, 840, 23) | default (36, 840, 23) | SAME
+tests/fixtures/golden/project2_5/Project2.mspdi.xml | status 2026-05-24 17:00:00 | doc.status_date 2026-05-24 | default 2026-05-24 | clock K/sh/nm (1, 22, 0) | default (1, 22, 0) | SAME
+tests/fixtures/golden/project2_5/Project5.mspdi.xml | status 2026-08-27 17:00:00 | doc.status_date 2026-08-27 | default 2026-08-27 | clock K/sh/nm (1, 31, 0) | default (1, 31, 0) | SAME
+tests/fixtures/golden/ssi_hardfile_24h_uid155/Hard_File_updated3.mspdi.xml.gz | status 2026-10-12 17:00:00 | doc.status_date 2026-10-12 | default 2026-10-12 | clock K/sh/nm (2, 49, 2) | default (2, 49, 2) | SAME
+tests/fixtures/golden/ssi_hardfile_24h_uid155/Hard_File_updated4_24h.mspdi.xml.gz | status 2026-11-12 17:00:00 | doc.status_date 2026-11-12 | default 2026-11-12 | clock K/sh/nm (2, 111, 3) | default (2, 111, 3) | SAME
+tests/fixtures/golden/ssi_uid152/Large_Test_File.mspdi.xml.gz | status 2025-02-07 17:00:00 | doc.status_date 2025-02-07 | default 2025-02-07 | clock K/sh/nm (36, 816, 23) | default (36, 816, 23) | SAME
+tests/fixtures/golden/ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz | status 2025-02-07 17:00:00 | doc.status_date 2025-02-07 | default 2025-02-07 | clock K/sh/nm (36, 816, 23) | default (36, 816, 23) | SAME
+tests/fixtures/mspdi/NEGFLOAT_SubDay_Probe.xml | status 2026-03-02 08:00:00 | doc.status_date 2026-03-02 | default 2026-03-02 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+tests/fixtures/mspdi/commercial_construction.xml | status 2025-02-01 17:00:00 | doc.status_date 2025-02-01 | default 2025-02-01 | clock K/sh/nm (1, 1, 0) | default (1, 1, 0) | SAME
+tests/fixtures/mspdi/jacked_up_schedule_1.xml | status None | doc.status_date None | default 2026-12-12 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+tests/fixtures/mspdi/jacked_up_schedule_2.xml | status None | doc.status_date None | default 2026-12-12 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+tests/fixtures/mspdi/jacked_up_schedule_2_with_deadline.xml | status None | doc.status_date None | default 2026-12-12 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+tests/fixtures/test_projects/TP1_Library_Progressed.xml | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 5, 0) | default (1, 5, 0) | SAME
+tests/fixtures/test_projects/TP2_Bridge_4x10_Calendar.xml | status 2026-04-06 07:00:00 | doc.status_date 2026-04-06 | default 2026-04-06 | clock K/sh/nm (1, 0, 0) | default (1, 0, 0) | SAME
+tests/fixtures/test_projects/TP3_Outage_DCMA_Seeded.xml | status 2026-04-30 17:00:00 | doc.status_date 2026-04-30 | default 2026-04-30 | clock K/sh/nm (1, 9, 0) | default (1, 9, 0) | SAME
+tests/fixtures/test_projects/TP4_DataCenter_v1.xml | status 2026-01-30 17:00:00 | doc.status_date 2026-01-30 | default 2026-01-30 | clock K/sh/nm (1, 2, 0) | default (1, 2, 0) | SAME
+tests/fixtures/test_projects/TP4_DataCenter_v2.xml | status 2026-02-27 17:00:00 | doc.status_date 2026-02-27 | default 2026-02-27 | clock K/sh/nm (1, 4, 0) | default (1, 4, 0) | SAME
+tests/fixtures/test_projects/TP4_DataCenter_v3.xml | status 2026-03-31 17:00:00 | doc.status_date 2026-03-31 | default 2026-03-31 | clock K/sh/nm (1, 6, 0) | default (1, 6, 0) | SAME
+tests/fixtures/test_projects/TP4_DataCenter_v4.xml | status 2026-04-30 17:00:00 | doc.status_date 2026-04-30 | default 2026-04-30 | clock K/sh/nm (1, 8, 0) | default (1, 8, 0) | SAME
+tests/fixtures/test_projects/TP4_DataCenter_v5.xml | status 2026-05-29 17:00:00 | doc.status_date 2026-05-29 | default 2026-05-29 | clock K/sh/nm (1, 8, 0) | default (1, 8, 0) | SAME
+tests/fixtures/test_projects/TP5_LongSpan_Synthetic.xml | status 2026-01-16 17:00:00 | doc.status_date 2026-01-16 | default 2026-01-16 | clock K/sh/nm (1, 120, 0) | default (1, 120, 0) | SAME
+TOTAL DD-build-T {'files': 72, 'read': 72, 'status': 67, 'seam_eq_status': 67, 'differ': 0, 'shaded_clock': 10375, 'named_clock': 274, 'shaded_default': 10375, 'named_default': 274, 'K_moves': [('00_REFERENCE_INTAKE/mpp/Hard_File.mpp', 2, 1), ('tests/fixtures/golden/fuse_hardfile/Hard_File.mspdi.xml.gz', 2, 1)], 'refused': [], 'stamps': {'17:00': 64, 'none': 5, '07:00': 2, '08:00': 1}}
+DIGEST DD-build-T 3b43c04825fb61176b97fc70f812f23c0547601d2be023b2f7d5f1785352f2ef over 72 per-file lines (doc.status_date cut)

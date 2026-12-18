@@ -43,3 +43,36 @@
 - CARRY-IN mechanics, measured: PB-final and R12-final patches (built on f197e16) apply with `git apply -3` on #738's head
   (main merged) with no conflict. The rebuild needs `git fetch --depth 1 origin 163d1942…` first in a new shallow clone
   (the tool refuses an override it cannot resolve); then 9 of 9 installers pin 163d1942, 0 the graft.
+
+## R-190 (2026-12-17 23:40Z) — TWO ROUND 2s RAN (A185's container was alive); R1 + R2 REOPENED on A185's F-MEM (PRODUCT: BUILD)
+- THE LEAD'S ERROR: A185's container did not die at the hand-off; its wf_67bbbd87-b5b finished and A185 pushed its results at
+  23:04Z (session19/lane-notes/*RETURN.md, wip/*-round2-*.patch, icon/). A186 re-ran the whole round without first reading
+  A185's status with list_sessions (it read "blocked", not gone). Cost: about 2.1 M subagent tokens of duplicate work.
+  RULE from now: before re-running a predecessor's in-flight workflow, read the predecessor's session status and fetch the
+  branch once more; a card's "IF THIS IS A NEW CONTAINER" does not say the OLD container is gone.
+- What the duplicate bought: two BLIND runs of the same round. They agree on lane P (0 PRODUCT; floors 411 here / 397 there —
+  different TEETH-2 witnesses) and on the icon's premise (--shortcut replaces; in-place does not). They DISAGREE on R1 + R2:
+  A185's Fable R12-V2 found F-MEM, this run's Fable R12-V2 did not (n = 2 for "one Fable second verifier is not exhaustive").
+- TREES: this session's trees are the base (live, verified here). From A185's run are taken: F-MEM, its TEETH-1 / TEETH-2
+  (= this run's T-D / T-E), DDV1-X1 (two reports/onepager.py docstrings say "else the computer's date": the lead fixes them
+  at DD's carry-in — comment-only), DDV1-X2 (= E8, already ruled), its ICON-V TEETH-1 (16-px frame in the not-star witness:
+  this run's witness already holds all five sizes, ICON-V V0 "not_the_old_star[256..16] 5 FAILED").
+- F-MEM RULED PRODUCT -> BUILD (R12-FIX4 Opus, then R12-RV3 FABLE; wf_8af54c7c-45f): the depth scan R1 / R2 added keeps one
+  regex repeat frame per escape — a 31 KB PDF peaks the server at 2,065 MB where pristine uses 137 MB, and under a 1,500 MB
+  limit a named refusal becomes a 500. A regression this lane created is not "accept and disclose". The fix must move no
+  decision and no sentence. Both verifiers' TEETH (T-A … T-E) ride the same loop (tests only).
+- THE ICON: two drawings exist (A: this run, upright needle, N on the bezel; B: A185's, tilted needle, N inside). Both sent
+  to the operator (23:33Z, 23:42Z); question 1 = which (default A), question 2 = leave the in-page star mark (default yes).
+
+## R-191 (2026-12-18 00:45Z) — lane P CARRIED (d02bbcb); the container RESTARTED at ~00:10Z; DD-FIX2 + DD-RV1 hold
+- Lane P's carry-in: `git apply -3` clean; pyz 1,962,306 B / 60 members; 9 of 9 installers pin 163d1942. Local gate: statics
+  clean after one fix (below); 1,152 passed, 6 failed, none PRODUCT: 3 x converter-pin guard = the lead's own
+  `git fetch --depth 1` of 163d1942 made it a graft boundary (the guard was RIGHT; `--depth 2` -> 3 passed); 2 x .mpp route
+  + 1 x print sheet = timeouts under two agents' load (3 passed alone). CI on d02bbcb at 00:42Z: 8 of 11 jobs success
+  (print marking, browser, cui-guard, linux, windows, lodestar 3.10 x 3), test 3.11 / 3.13 and floor still running.
+- ruff 0.16 would re-flow two of session19/CP-AUDIT's notes (fenced python in verbatim evidence) and turn CI red on the next
+  code push: pyproject's format exclude gains that folder (2 files "would be reformatted" -> 0), with the audit/*.md reason.
+- Restart: /tmp, the worktrees, the installs and Python 3.10 survived. DD-FIX2 (E8 words as ruled, AST-proved words only;
+  census instrument rewritten, clock pinned, DD-B's NUMBERS line reproduces EXACTLY: 72/72/67/67/0/10375/274) and DD-RV1
+  (0 PRODUCT, 0 TEETH open; DD-final-on-f197e16.patch == T) were done; DD-V2 (Fable) and R12-FIX4 were cut and RESUMED
+  00:41Z (same run ids). census_dd.py.txt is committed this time (session20/dd-instr).

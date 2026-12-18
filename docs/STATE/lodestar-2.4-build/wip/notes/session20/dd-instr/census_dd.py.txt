@@ -1,0 +1,207 @@
+"""census_dd.py — DD's NUMBERS line (R-180 F4), re-written by DD-FIX2 (session 20, ruling R-189) from
+census.py.txt / census_hard.py.txt / census_one.py.txt (DDR-A) and DD-B's description of its lost census_dd.py.
+
+WHAT IT MEASURES. For every schedule in the population, the One-Pager Timeline DECK of that schedule, built twice:
+  (a) at the CLOCK (the pinned date below), and
+  (b) at the DEFAULT data date:
+      - on a tree WITH DD's seam (``onepager_common.data_date``): the seam's answer with nothing typed
+        (``st.onepager_today is None``) — the schedule's status date, else the clock;
+      - on a tree WITHOUT the seam (pristine f197e16): the status date as if TYPED (the typed-date geometry,
+        R-180 Q8), else the clock.
+  and reports, per file and in total, K / shaded / named of each deck, and whether (a) and (b) differ.
+
+THE CLOCK IS PINNED: ``CLOCK = 2026-12-12`` (DD-F2's census clock). It is the only date the instrument hands the
+code ("today" for the deck, "prepared" for the deck, "clock" for the seam). There is NO knob: K_moves depends on
+the clock (DDR-A: at 2027-06-30 K_moves is []), so a different clock is a different instrument — change it only by
+editing this constant, in a copy. No path the instrument drives reads the wall clock for its output (the src census
+of ``date.today()`` / ``datetime.now()`` / ``time.time()`` reaches only lodestar/server.py's request handler, which
+the instrument never calls, and mpp_bridge.sweep's temp-folder age); DD-FIX2 checked this by running the WHOLE census
+on the DD build under a system clock shifted +4.5 years (an LD_PRELOAD shim on clock_gettime / gettimeofday / time):
+stdout byte-identical to the unshifted run; the same check on a copy with ``CLOCK = dt.date.today()`` differs
+(K_moves [] at 2031). CAUTION: a process with a shifted clock runs mpp_bridge.sweep(), which removes every
+``lodestar-mpp-*`` folder in the temp folder it judges old — another LODESTAR's IN-FLIGHT .mpp conversion included
+(reproduced: java.io.FileNotFoundException). Run any such check with a PRIVATE ``TMPDIR``.
+
+DEFINITIONS (one deck = ``web.onepager.onepager_deck(st, today, CLOCK)`` over a ``LodestarState`` holding the doc):
+  K        = the number of pages (slides) of the deck; 0 when the deck is None (nothing to draw).
+  shaded   = the number of PLACED ITEMS, summed over EVERY page of the deck, whose ``done_x`` is not None (the item
+             carries a done/progress shading part). A key placed on two pages counts twice. This is NOT
+             ``page_model``'s count (DD-F2's 8,688): it counts deck placements, not the page model's rows.
+  named    = ``len(lodestar_schedule.unshaded_named(doc, keys))`` with ``keys`` = the keys of every placed item of
+             every page (duplicates kept; the function answers per DRAWN item of the doc): the drawn items left
+             without shading, named.
+  SAME     = (shaded keys, named UIDs) of (a) == those of (b) (K is compared separately: ``K_moves``).
+
+POPULATION (read WHOLE — DDR-A's 4 KB head filter missed NEGFLOAT_SubDay_Probe.xml): every file ``git ls-files``
+lists in REPO whose name ends ``.xml``, ``.xml.gz`` or ``.mpp``, sorted by path; a ``.mpp`` always (through the
+bridge: Java + the vendored tools/mpxj of the CODE tree); an ``.xml`` / ``.xml.gz`` (gunzipped; a gzip error
+excludes it) when ElementTree parses its WHOLE bytes and the root element's tag is
+``{http://schemas.microsoft.com/project}Project`` (an MSPDI). Each is read through ``lodestar.intake.take`` (the
+upload door), every task mapped in memory to one swimlane + the include flag, then ``lodestar_schedule.document``.
+
+OUTPUT (stdout, deterministic for one CODE tree and one REPO): an IMPORT line, a POPULATION line, one line per file,
+a TOTAL line (keys in a fixed order; ``stamps`` = the status date's HH:MM, or ``none``, sorted by count then name),
+and a DIGEST line: sha256 over the per-file lines with the ``doc.status_date`` column cut (pristine has no such
+field) — two trees with the same per-file geometry print the same DIGEST. Elapsed time goes to stderr only.
+
+usage: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<code tree>/src python3 census_dd.py <label> <repo with the fixtures>
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import gzip
+import hashlib
+import os
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+import schedule_forensics
+
+print("IMPORT", schedule_forensics.__file__, flush=True)
+from schedule_forensics.lodestar import intake  # noqa: E402
+from schedule_forensics.lodestar.server import LodestarState  # noqa: E402
+from schedule_forensics.reports.schedule_read import FieldDef, FieldMapping  # noqa: E402
+from schedule_forensics.web import lodestar_schedule as ls  # noqa: E402
+from schedule_forensics.web.onepager import onepager_deck  # noqa: E402
+
+try:
+    from schedule_forensics.web.onepager_common import data_date as seam
+except ImportError:  # pristine f197e16: no seam
+    seam = None
+
+CLOCK = dt.date(2026, 12, 12)  # PINNED (DD-F2's census clock; R-180 F4). No knob.
+LANE, FLAG = "ddr:lane", "ddr:flag"
+MSPDI_ROOT = "{http://schemas.microsoft.com/project}Project"
+
+
+def population(repo: str) -> tuple[list[tuple[str, bytes]], dict[str, int]]:
+    out = subprocess.run(
+        ["git", "-C", repo, "ls-files", "-z", "--", "*.xml", "*.xml.gz", "*.mpp"],
+        capture_output=True,
+        check=True,
+    ).stdout.split(b"\0")
+    pop: list[tuple[str, bytes]] = []
+    seen = {"listed": 0, "mpp": 0, "mspdi": 0, "not_mspdi": 0, "gzip_error": 0, "parse_error": 0}
+    for f in sorted(x.decode() for x in out if x):
+        seen["listed"] += 1
+        with open(os.path.join(repo, f), "rb") as fh:
+            b = fh.read()
+        if f.endswith(".mpp"):
+            seen["mpp"] += 1
+            pop.append((f, b))
+            continue
+        if f.endswith(".gz"):
+            try:
+                b = gzip.decompress(b)
+            except Exception:
+                seen["gzip_error"] += 1
+                continue
+        try:
+            root = ET.fromstring(b)
+        except ET.ParseError:
+            seen["parse_error"] += 1
+            continue
+        if root.tag == MSPDI_ROOT:
+            seen["mspdi"] += 1
+            pop.append((f, b))
+        else:
+            seen["not_mspdi"] += 1
+    return pop, seen
+
+
+def mapped(sched):  # type: ignore[no-untyped-def]
+    tasks = tuple(
+        dataclasses.replace(t, values=t.values + ((LANE, "All"), (FLAG, "1"))) for t in sched.tasks
+    )
+    fields = sched.fields + (
+        FieldDef(LANE, "Lane", "text", "text", "Text99"),
+        FieldDef(FLAG, "Flag", "flag", "flag", "Flag99"),
+    )
+    return dataclasses.replace(sched, tasks=tasks, fields=fields)
+
+
+def measure(doc, today: dt.date):  # type: ignore[no-untyped-def]
+    st = LodestarState(onepager_today=None)
+    st.onepager = doc
+    deck = onepager_deck(st, today, CLOCK)
+    if deck is None:
+        return (0, 0, 0, ((), ()))
+    placed = [p for page in deck.pages for p in page.items]
+    keys = [p.key for p in placed]
+    shaded = sorted(p.key for p in placed if p.done_x is not None)
+    named = ls.unshaded_named(doc, keys)
+    return (len(deck.pages), len(shaded), len(named), (tuple(shaded), tuple(u for u, _n, _w in named)))
+
+
+def main(label: str, repo: str) -> None:
+    pop, seen = population(repo)
+    print(f"POPULATION {label} {seen} | clock {CLOCK.isoformat()} (pinned)", flush=True)
+    tot: dict[str, object] = {
+        "files": 0, "read": 0, "status": 0, "seam_eq_status": 0, "differ": 0,
+        "shaded_clock": 0, "named_clock": 0, "shaded_default": 0, "named_default": 0,
+        "K_moves": [], "refused": [], "stamps": {},
+    }  # fmt: skip
+    stamps: dict[str, int] = {}
+    cut_lines: list[str] = []
+    t0 = time.time()
+    for f, data in pop:
+        tot["files"] += 1  # type: ignore[operator]
+        got = intake.take(data, f.rsplit("/", 1)[-1])
+        if got.schedule is None:
+            tot["refused"].append(f)  # type: ignore[attr-defined]
+            line = f"{f} | REFUSED {str(got.refusal)[:80]}"
+            print(line, flush=True)
+            cut_lines.append(line)
+            continue
+        tot["read"] += 1  # type: ignore[operator]
+        sched = mapped(got.schedule)
+        doc = ls.document(sched, FieldMapping(LANE, FLAG, ()), source=f[-60:], digest="d")
+        sdt = got.schedule.status_date
+        sd = sdt.date() if sdt else None
+        key = sdt.strftime("%H:%M") if sdt else "none"
+        stamps[key] = stamps.get(key, 0) + 1
+        if sd:
+            tot["status"] += 1  # type: ignore[operator]
+        if seam is not None:
+            st = LodestarState(onepager_today=None)
+            st.onepager = doc
+            default = seam(st, "timeline", CLOCK)
+            stamp = getattr(doc, "status_date", "n/a")
+        else:
+            default = sd or CLOCK  # the typed-date geometry (R-180 Q8)
+            stamp = "n/a"
+        if sd and default == sd:
+            tot["seam_eq_status"] += 1  # type: ignore[operator]
+        c, d = measure(doc, CLOCK), measure(doc, default)
+        same = c[1:] == d[1:]
+        if not same:
+            tot["differ"] += 1  # type: ignore[operator]
+        if c[0] != d[0]:
+            tot["K_moves"].append((f, c[0], d[0]))  # type: ignore[attr-defined]
+        tot["shaded_clock"] += c[1]  # type: ignore[operator]
+        tot["named_clock"] += c[2]  # type: ignore[operator]
+        tot["shaded_default"] += d[1]  # type: ignore[operator]
+        tot["named_default"] += d[2]  # type: ignore[operator]
+        verdict = "SAME" if same else "DIFFER"
+        print(
+            f"{f} | status {sdt} | doc.status_date {stamp} | default {default} | clock K/sh/nm {c[:3]}"
+            f" | default {d[:3]} | {verdict}",
+            flush=True,
+        )
+        cut_lines.append(
+            f"{f} | status {sdt} | default {default} | clock K/sh/nm {c[:3]} | default {d[:3]}"
+            f" | keys {hashlib.sha256(repr((c[3], d[3])).encode()).hexdigest()[:16]} | {verdict}"
+        )
+    tot["stamps"] = dict(sorted(stamps.items(), key=lambda kv: (-kv[1], kv[0])))
+    print(f"TOTAL {label} {tot}", flush=True)
+    digest = hashlib.sha256("\n".join(cut_lines).encode()).hexdigest()
+    print(f"DIGEST {label} {digest} over {len(cut_lines)} per-file lines (doc.status_date cut)", flush=True)
+    print(f"ELAPSED {label} {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])
