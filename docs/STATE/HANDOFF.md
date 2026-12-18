@@ -119,6 +119,9 @@ slide. Still open from earlier: the F-1 words (R-178 answer 4) and R-180 F8 (ADR
   (`SF_JAVA` is the operator's workaround, R-157); `tools/mpxj/setup.*` compile without `--release 17`; POLARIS's print
   guard has no position force (R-182); POLARIS²'s MSPDI importer garbles a UTF-16 file with no mark (#748 in the queue).
 - Everything in the archive's top two sections stands.
+- **CI split into shards (ADR-0576, session A187, 2026-12-18):** `test` is six `test shard` jobs per Python plus a
+  `test (<python>)` verdict that combines their coverage (gates 70 / 85 unchanged); `floor` is three shards plus its
+  verdict; `tools/ci_shard.py --check` proves no module is dropped or run twice. The first run's wall time is UNVERIFIED.
 
 # (prior) handoffs — archived
 

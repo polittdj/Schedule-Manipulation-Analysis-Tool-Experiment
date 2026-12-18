@@ -21676,3 +21676,13 @@ commit, not a rebase. The resolution:
   command]`, "embedded wheel version drifted" (the installers embed the 1.0.320 wheel): red by design until the lead
   rebuilds the wheel and the nine installers from this tree. CI on 419c1e0 and on the close-out head, and the merge:
   read them off the pull request.
+
+## 2026-12-18 — CI's test and floor jobs split into parallel shards (ADR-0576; latest ADR-0576) · v1.0.321 (no version change)
+
+- **Session A187 (builder, for the lead).** `test` ran ~3 h per Python and `floor` ~1.4 h in one runner (run
+  50371224397). `tools/ci_shard.py` deals the modules pytest collects into shards, balanced by the seconds each took on
+  CI (`tools/ci_shard_weights.tsv`), and `--check` proves every module lands in exactly one shard; `test-shard` (6 per
+  Python) and `floor-shard` (3) run them; `test (<python>)` combines the shards' coverage and holds the 70 / 85 gates;
+  `check` needs the verdicts and the shards. Proof: 13,921 tests collected whole and over the six shards, node ids
+  identical; a dropped and a doubled module red by name; combined coverage byte-identical to one run on a subset;
+  `tests/guards/test_ci_shard.py` (26 passed). Wall time on GitHub UNVERIFIED until the first run (estimate ~45 min).

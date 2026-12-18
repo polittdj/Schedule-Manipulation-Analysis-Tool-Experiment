@@ -117,7 +117,7 @@ Verified from `.github/workflows/ci.yml` + `pyproject.toml`, 2026-08-03:
 
 | job | installs | runs |
 | --- | --- | --- |
-| `test (3.11)` / `test (3.13)` | `.[dev]` — **no playwright** | everything; all playwright-gated tests **skip** |
+| `test shard (3.11, k/6)` / `test shard (3.13, k/6)` (ADR-0576; `test (…)` combines their coverage) | `.[dev]` — **no playwright** | everything, split six ways by `tools/ci_shard.py`; all playwright-gated tests **skip** |
 | `browser (measured-box proof)` | `.[dev,browser]` | every module `python tools/browser_modules.py` computes (a census, ADR-0418; a skip fails the job) plus `tests/reports/test_pptx_libreoffice_interop.py` |
 
 `playwright` lives in its own `[browser]` extra, not `[dev]`, so the `test` jobs skip every browser
