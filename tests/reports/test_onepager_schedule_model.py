@@ -78,6 +78,9 @@ NEW_DOC: dict[str, Any] = {
     "slack": None,
     "schedule": None,
     "schedule_digest": "",
+    # DD (R-84 (3), R-88 L3): the schedule's status date — LAST, None on every Excel list, no repr.
+    # RE-PINNED BY NAME (DD-v3 §8 P3, ruled R-180 Q5): the old dict ended at "schedule_digest"
+    "status_date": None,
 }
 
 #: Excel lists as LODESTAR has always read them: the current layout with a status column, a

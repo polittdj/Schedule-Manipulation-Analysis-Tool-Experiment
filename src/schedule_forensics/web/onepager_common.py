@@ -149,8 +149,10 @@ class OnePagerSession(Protocol):
     onepager_title: str
     onepager_msg: str | None
     onepager_is_error: bool
-    #: the operator's DATA DATE — the red line both slides draw (ADR-0541); ``None`` is the
-    #: computer's date
+    #: the operator's DATA DATE — the red line both slides draw (ADR-0541); ``None`` is nothing
+    #: typed: each page starts at the status date of the schedule it draws (Compare: the
+    #: CURRENT's; DD, R-84 (3)), else at the computer's date (an Excel list, a schedule without
+    #: one, and every POLARIS² page, whose lists never carry one)
     onepager_today: dt.date | None
     onepager_window: tuple[dt.date, dt.date] | None
     onepager_prior: OnePagerDoc | None
@@ -244,3 +246,75 @@ def cached_layout(st: OnePagerSession, page: str, key: object, compute: Callable
     lay = compute()
     cache[page] = (key, lay)
     return lay
+
+
+# ── DD (R-84 (3), R-88): the data date starts at the schedule's status date ──
+#: How a page's data date was decided: typed by the analyst; the page's schedule's own status date;
+#: the computer's date; or the computer's date because the RESTORED file the page draws does not
+#: record its schedule's status date (R-88 L1's cost, said where it bites).
+DATA_DATE_CHOSEN, DATA_DATE_STATUS, DATA_DATE_CLOCK, DATA_DATE_UNRECORDED = (
+    "chosen",
+    "status",
+    "clock",
+    "unrecorded",
+)
+
+
+def page_doc(st: Any, page: str) -> Any:
+    """The document whose date ``page`` draws: Compare's CURRENT, else the Timeline's list
+    (``page`` read as ``lodestar_actions.page_of`` reads it)."""
+    v = (page or "").strip().lower()
+    compare = v in ("compare", "onepager-compare", "/onepager-compare")
+    return getattr(st, "onepager_current" if compare else "onepager", None)
+
+
+def page_status_date(st: Any, page: str) -> dt.date | None:
+    """The status date of the document whose date ``page`` draws, or None."""
+    doc = page_doc(st, page)
+    return getattr(doc, "status_date", None) if doc is not None else None
+
+
+def status_unrecorded(doc: Any) -> bool:
+    """A schedule's list RESTORED from an export (it holds no schedule and no digest: the shape
+    ``lodestar_schedule.not_held`` reads) whose export did not record a status date — the file
+    had none, or the export drew another date (R-88 L1: the record carries only the date the
+    slide draws). The page cannot tell those two apart, and says only what is true of both."""
+    return (
+        doc is not None
+        and bool(getattr(doc, "derived", ""))
+        and getattr(doc, "status_date", None) is None
+        and getattr(doc, "schedule", None) is None
+        and not getattr(doc, "schedule_digest", "")
+    )
+
+
+def data_date(st: Any, page: str, clock: dt.date) -> dt.date:
+    """The analyst's typed date, else the page's status date, else the clock."""
+    typed: dt.date | None = st.onepager_today
+    if typed is not None:
+        return typed
+    return page_status_date(st, page) or clock
+
+
+def data_date_basis(st: Any, page: str, today: dt.date) -> str:
+    """``chosen`` / ``status`` (only when ``today`` IS the page's status date) / ``unrecorded``
+    (the computer's date over a restored list with no recorded status date) / ``clock``."""
+    if st.onepager_today is not None:
+        return DATA_DATE_CHOSEN
+    if page_status_date(st, page) == today:
+        return DATA_DATE_STATUS
+    return DATA_DATE_UNRECORDED if status_unrecorded(page_doc(st, page)) else DATA_DATE_CLOCK
+
+
+def basis_words(basis: str, compare: bool) -> str:
+    """The takeaway's bracket for a data date that was not typed ("" keeps today's words)."""
+    whose = "the CURRENT schedule's" if compare else "the file's"
+    if basis == DATA_DATE_STATUS:
+        return f"{whose} status date"
+    if basis == DATA_DATE_UNRECORDED:
+        return (
+            "the computer's date: the restored file does not record "
+            + ("the CURRENT schedule's" if compare else "this schedule's")
+            + " status date"
+        )
+    return ""

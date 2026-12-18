@@ -797,7 +797,7 @@
       { label: "Restore a slide from an export", hint: "restore", run: function () { var i = $("lsFileRestore"); if (i) i.click(); } },
       { label: "Print every slide (Edge or Chrome)", hint: "print", run: printSlide },
       { label: "Show all dates", hint: "window", run: function () { act("window", { action: "clear" }); } },
-      { label: "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
+      { label: S.dataDateStatus ? "Use the file's status date" : "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
       { label: "Clear the risks", hint: "risks", run: function () { if (S.loaded.risks) act("risks", { action: "clear" }); else toast("No risk register is loaded.", "info"); } },
       { label: S.marking.flipLabel, hint: "marking", run: function () { act("marking", { marking: S.marking.flip }); } },
@@ -993,7 +993,7 @@
     datadate: function (L, example) {
       var total = LSSlide.days(L.t0, L.t1), dates = [];
       for (var i = 1; i <= 5; i++) dates.push(addDays(L.t0, Math.round(total * i / 6)));
-      later(100, function () { say("The data date is the computer's date until you set one. Watch the red line, its caption and the legend move together."); });
+      later(100, function () { say((S.dataDateStatus ? "The data date is the file's status date until you set one." : "The data date is the computer's date until you set one.") + " Watch the red line, its caption and the legend move together."); });
       dates.forEach(function (iso, i) {
         later(900 + i * 700, function () {
           preview({ today: iso, example: example }).then(function (L2) {

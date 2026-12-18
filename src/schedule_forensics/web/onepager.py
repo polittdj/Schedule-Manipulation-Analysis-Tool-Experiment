@@ -226,7 +226,8 @@ def onepager_layout(
 ) -> Layout | None:
     """The laid-out slide for the session's list, or ``None`` with nothing (usable) loaded — or
     nothing inside the date window. The operator's logic links are routed on it (ADR-0539).
-    ``today`` is the slide's DATA DATE (the operator's, else the computer's — ADR-0541) and
+    ``today`` is the slide's DATA DATE (the operator's, else the computer's — ADR-0541; in
+    LODESTAR, the schedule's status date before the computer's — DD) and
     ``prepared`` the day the slide is made (``today`` when not given): the subtitle says both
     when they differ. Laid out once per state (ADR-0540, :func:`cached_layout`): the key is the
     whole list, the window, the title, both dates and every field of the links — read from ONE
@@ -522,10 +523,16 @@ def today_form(action: str, today: dt.date, chosen: bool) -> str:
     )
 
 
-def today_words(today: dt.date, chosen: bool) -> str:
-    """How the takeaway names the data date in force: set by the operator, or the computer's."""
+def today_words(today: dt.date, chosen: bool, *, basis: str = "") -> str:
+    """How the takeaway names the data date in force: set by the operator, else ``basis`` (DD:
+    where the date came from, when it was not the computer's — LODESTAR only), else the
+    computer's."""
     return f"the data date is {today.isoformat()}" + (
-        " (set with the Data date control)" if chosen else " (the computer's date)"
+        " (set with the Data date control)"
+        if chosen
+        else f" ({basis})"
+        if basis
+        else " (the computer's date)"
     )
 
 
@@ -760,6 +767,8 @@ def slide_sentences(
     chosen: bool,
     slides: int = 1,
     lanes: int | None = None,
+    *,
+    basis: str = "",
 ) -> tuple[str, str, str]:
     """``(takeaway — plain text, its line — HTML, provenance — plain text)`` of a drawn slide:
     ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543). A DECK
@@ -789,7 +798,7 @@ def slide_sentences(
         "with its name and its date"
     )
     sub = (
-        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. {bars}, and every swimlane "
+        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen, basis=basis)}. {bars}, and every swimlane "
         "name is set whole; ⤓ POWERPOINT exports "
         + ("the same slide" if slides < 2 else f"the {slides} slides")
         + " as native, editable shapes."

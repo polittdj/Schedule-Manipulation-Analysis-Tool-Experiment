@@ -122,7 +122,10 @@ from schedule_forensics.web.onepager import window_empty_sentences as timeline_w
 from schedule_forensics.web.onepager_common import (
     COMPARE_EXPLAINER,
     OnePagerSession,
+    basis_words,
     compare_source,
+    data_date_basis,
+    page_status_date,
     timeline_source,
     uid_card,
 )
@@ -532,7 +535,15 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
     # the headline counts the DECK: its slides and every swimlane on any of them (ZF-09, R-27)
     lanes = deck_lanes(deck)
     head, sub, prov = timeline_sentences(
-        lay, view, doc, win, today, chosen, slides=len(deck.pages), lanes=lanes
+        lay,
+        view,
+        doc,
+        win,
+        today,
+        chosen,
+        slides=len(deck.pages),
+        lanes=lanes,
+        basis=basis_words(data_date_basis(st, "timeline", today), compare=False),
     )
     ms = sum(i.milestone for i in view.items)
     # nothing is left off for space (ruling 23): the deck's notes, its K-slides sentence first
@@ -633,7 +644,13 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
             ),
         )
     t = cdoc.totals
-    head, sub, prov = compare_sentences(cdoc, win, today, chosen)
+    head, sub, prov = compare_sentences(
+        cdoc,
+        win,
+        today,
+        chosen,
+        basis=basis_words(data_date_basis(st, "compare", today), compare=True),
+    )
     # the notices' headings name the pair as it is: two lists, two schedules, or two files
     said = cdoc.said
     files = "schedules" if said.schedule else "files" if said.mixed else "lists"
@@ -691,6 +708,27 @@ def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) ->
     model = compare_model(st, today, made) if page == "compare" else timeline_model(st, today, made)
     model.notices += _unshaded_notices(st, model)
     model.notices += _restored_notices(st, model)
+    if model.page == "compare":
+        # DD W6 (R-88 L5): the CURRENT schedule's status date earlier than the PRIOR's is said
+        # WHATEVER the data date is — the operator's rule is unconditional ("if it is then alert
+        # the user", R-178 answer 3; R-180 F1): the roles drive every slip on the slide, typed
+        # date or not. Under a typed date the clause about the data date is false, so it goes.
+        # Page-only, never on the slide (R-88 L6).
+        p = getattr(st.onepager_prior, "status_date", None)
+        c = getattr(st.onepager_current, "status_date", None)
+        if p is not None and c is not None and c < p:
+            follows = (
+                " The data date follows the CURRENT schedule —" if st.onepager_today is None else ""
+            )
+            model.notices.append(
+                Notice(
+                    "roles",
+                    "warn",
+                    "Status dates",
+                    f"The CURRENT schedule's status date ({c.isoformat()}) is earlier than the "
+                    f"PRIOR's ({p.isoformat()}).{follows} Swap if the roles are reversed.",
+                )
+            )
     model.banner, model.links_msg = _consume(st, page)
     return model
 
@@ -934,10 +972,11 @@ def scrub_range(lay: Layout | CompareLayout, today: dt.date) -> tuple[dt.date, d
     return first, last, span, min(span, max(0, (today - first).days))
 
 
-def _scrubber(model: PageModel, today: dt.date, chosen: bool) -> str:
+def _scrubber(model: PageModel, today: dt.date, chosen: bool, *, model_status: bool = False) -> str:
     """The DATA DATE row: the date (a real date input — the no-script path), the range the script
-    walks across the slide, the slide's span and, once one is set, the way back to the computer's
-    date. ONE data date for both pages (ADR-0541)."""
+    walks across the slide, the slide's span and, once one is set, the way back to the page's own
+    default — the file's status date where the page's document carries one (``model_status``,
+    DD), else the computer's date. ONE data date for both pages (ADR-0541)."""
     lay = model.layout
     if lay is None:
         return ""
@@ -945,7 +984,7 @@ def _scrubber(model: PageModel, today: dt.date, chosen: bool) -> str:
     action = PAGES[model.page][0] + "/today"
     back = (
         button(
-            "Computer's date",
+            "File's status date" if model_status else "Computer's date",
             variant="ghost",
             size="sm",
             kind="submit",
@@ -1642,7 +1681,12 @@ def main_region(st: OnePagerSession, model: PageModel, history: History, today: 
     chosen = st.onepager_today is not None
     parts = []
     if model.kind == "slide":
-        parts += [_hud(model), _scrubber(model, today, chosen)]
+        parts += [
+            _hud(model),
+            _scrubber(
+                model, today, chosen, model_status=page_status_date(st, model.page) is not None
+            ),
+        ]
     parts.append(_history_panel(history))
     parts.append(_banner(model))
     if model.kind in ("empty", "unusable"):
@@ -2767,8 +2811,9 @@ TOUR: tuple[tuple[str, str, str], ...] = (
     (
         "datadate",
         "Set the data date",
-        "The red line, its caption and the legend follow this one date on both pages and in every "
-        "PowerPoint. Leave it blank for the computer's date.",
+        "The red line, its caption and the legend follow the date you set here on both pages and "
+        "in every PowerPoint. Leave it blank and each page starts at its schedule's status date — "
+        "or, for a list or a schedule without one, the computer's date.",
     ),
     (
         "window",
@@ -2836,6 +2881,11 @@ def source_line(st: OnePagerSession, page: str, deck: Deck | None, made: dt.date
         return None if pair is None else compare_source(pair, made, NAME)
     view = onepager_view(st)[0]
     return None if view is None else timeline_source(view, made, NAME)
+
+
+def _status_key(st: OnePagerSession, page: str) -> dict[str, str]:
+    sd = page_status_date(st, page)
+    return {} if sd is None else {"dataDateStatus": sd.isoformat()}
 
 
 def studio_state(
@@ -2910,6 +2960,9 @@ def studio_state(
         "marking": marking_info(bool(getattr(st, "unclassified", False))),
         "dataDate": today.isoformat(),
         "dataDateChosen": st.onepager_today is not None,
+        # DD: present ONLY while this page's document carries a status date — the date the clear
+        # control returns to; an Excel list's state gains no key (F-4 of ATTACK-DD2)
+        **_status_key(st, page),
         "window": [model.window[0].isoformat(), model.window[1].isoformat()]
         if model.window
         else None,

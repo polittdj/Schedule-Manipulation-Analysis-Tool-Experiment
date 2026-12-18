@@ -310,10 +310,15 @@ def _record_of(data: bytes, kind: str) -> Any:
     return {name: sheets[name] for name in names[names.index(sp.SETTINGS_SHEET) :]}
 
 
-def _as_restored(doc: OnePagerDoc | None) -> OnePagerDoc | None:
+def _as_restored(doc: OnePagerDoc | None, *, typed: bool = False) -> OnePagerDoc | None:
     """A live document as a restore must give it back: the schedule it held (``None``) and its
-    digest (``""``) are the two fields a record does not carry (G24)."""
-    return None if doc is None else dataclasses.replace(doc, schedule=None, schedule_digest="")
+    digest (``""``) are the two fields a record does not carry (G24) — and, when the session
+    TYPED its data date (``typed``), its status date (DD, lead ruling R-88 L1: the record carries
+    only the date the slide draws, and a slide under a typed date draws the typed one)."""
+    if doc is None:
+        return None
+    gone: dict[str, Any] = {"status_date": None} if typed else {}
+    return dataclasses.replace(doc, schedule=None, schedule_digest="", **gone)
 
 
 def _json(st: Session, page: str) -> dict[str, Any]:
@@ -1462,7 +1467,15 @@ def test_a_values_row_is_eleven_cells_where_its_last_extra_is_blank() -> None:
     assert all(row[11] == "1.0" for row in values if len(row) == 12)
     back, got = _restore(first, "xlsx")
     assert not isinstance(got, str), got
-    assert back.onepager == _as_restored(live)
+    # DD (R-88 L1): TP1's StatusDate is 2026-03-31, but this session TYPES its data date (TODAY),
+    # so the record carries no status date and the restored document holds none — said here, not
+    # silently dropped by the helper (the nothing-typed round trip of the same file is
+    # tests/lodestar/test_lodestar_status_date.py's). RE-PINNED BY NAME (DD-v3 §8 P2, ruled R-180
+    # Q2: re-pin, not compare=False); the old line was:
+    #     assert back.onepager == _as_restored(live)
+    assert live.status_date == dt.date(2026, 3, 31) and st.onepager_today is not None
+    assert "status_date" not in sp.payload_from_sheets(sheets)[sp.ROOT]["lists"]["list"]
+    assert back.onepager == _as_restored(live, typed=True)
     assert _export(back, "timeline", "xlsx") == first
 
 
@@ -1495,7 +1508,12 @@ def test_a_numbered_settings_series_of_ten_or_more_is_read_in_number_order(case:
     back, got = _restore(_export(st, "timeline", "xlsx"), "xlsx")
     assert not isinstance(got, str), got
     assert back.onepager is not None and back.onepager.left_out == live.left_out
-    assert back.onepager == _as_restored(live)
+    # DD (R-88 L1): the session TYPES its data date, so no status date is recorded or restored
+    # (Hard_File_updated's own is 2026-08-11; the hand-built twelve carry none). RE-PINNED BY NAME
+    # (DD-v3 §8 P2, ruled R-180 Q2); the old line was:
+    #     assert back.onepager == _as_restored(live)
+    assert back.onepager == _as_restored(live, typed=True)
+    assert back.onepager.status_date is None
 
 
 @pytest.mark.parametrize("door", ["json", "xlsx"])

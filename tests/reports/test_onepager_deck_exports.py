@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import gzip
 import hashlib
+import html
 import io
 import json
 import posixpath
@@ -48,8 +49,10 @@ from schedule_forensics.reports.pptx import (
     render_onepager_compare_pptx,
     render_onepager_pptx,
 )
+from schedule_forensics.reports.session_payload import SETTINGS_SHEET
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
+from schedule_forensics.reports.xlsx_read import read_xlsx_numbered
 from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
@@ -385,6 +388,82 @@ def _part_put_back(st: Any, uid: str, part: float) -> Any:
     return back
 
 
+#: DD (lead rulings R-84 (3), R-88 L1 / L2 / L9; DESIGN-DD-v3 §6): the F3 cases whose schedule
+#: carries a status date — both flags of the committed Large Test File (``<StatusDate>2025-02-07``).
+#: Nothing is typed in them, so their export gains EXACTLY the record's ``status_date`` of the drawn
+#: slot and the Title's ``status`` (pptx), the record's key (pdf), the settings row (xlsx) — and is
+#: otherwise the old bytes: the case enters the old digest as the export of the same session with
+#: the status date taken away, which must be the old bytes (as C' puts a done part back).
+#: RE-PINNED BY NAME (DD-v3 §8 P1, ruled R-180 Q4): NO constant changed — F3_DIGESTS and
+#: F3_MOVED_NOW stand byte for byte; the old loop ran ``assert data == _old_export(...)`` and went
+#: on to the C' put-back with ``data`` as exported (it still does, on the status-free session).
+F3_STATUS = {"large-test-file-Plng Pkg": "2025-02-07", "large-test-file-Honeycutt": "2025-02-07"}
+
+
+def _status_taken_away(st: Any) -> Any:
+    """``st``'s Timeline session with its document's status date set to None: nothing else."""
+    from dataclasses import replace
+
+    back = SessionState()
+    back.onepager = replace(st.onepager, status_date=None)
+    return back
+
+
+def _streams(pdf: bytes) -> list[bytes]:
+    out = []
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S):
+        try:
+            out.append(zlib.decompress(m.group(1)))
+        except zlib.error:
+            out.append(m.group(1))
+    return out
+
+
+def _dd_delta(new: bytes, old: bytes, kind: str) -> dict[str, Any]:
+    """What ``new`` adds to ``old``, decoded — every other byte equal (else the assert names it)."""
+    if kind == "xlsx":
+        a = read_xlsx_numbered(new, max_columns=act.RESTORE_COLUMNS)
+        b = read_xlsx_numbered(old, max_columns=act.RESTORE_COLUMNS)
+        assert list(a) == list(b)
+        diff = [n for n in a if a[n] != b[n]]
+        assert diff == [SETTINGS_SHEET], diff
+        ca = [cells for _n, cells in a[SETTINGS_SHEET]]
+        cb = [cells for _n, cells in b[SETTINGS_SHEET]]
+        extra = [c for c in ca if c not in cb]
+        assert [c for c in ca if c not in extra] == cb  # the rest in order, cell for cell
+        return {"settings rows": [list(c) for c in extra]}
+    if kind == "pdf":
+        sa, sb = _streams(new), _streams(old)
+        only_a = [x for x in sa if x not in sb]
+        only_b = [x for x in sb if x not in sa]
+        assert len(only_a) == len(only_b) == 1 and len(sa) == len(sb), (len(only_a), len(only_b))
+        ra, rb = json.loads(only_a[0])["lodestar"], json.loads(only_b[0])["lodestar"]
+        added = {k: v.pop("status_date") for k, v in ra["lists"].items() if "status_date" in v}
+        assert ra == rb
+        return {"record": added}
+    za, zb = zipfile.ZipFile(io.BytesIO(new)), zipfile.ZipFile(io.BytesIO(old))
+    assert za.namelist() == zb.namelist()
+    diff = [n for n in za.namelist() if za.read(n) != zb.read(n)]
+    out: dict[str, Any] = {}
+    for n in diff:
+        ta, tb = za.read(n).decode(), zb.read(n).decode()
+        if n.startswith("customXml/item"):
+            ja = json.loads(re.search(r"\{.*\}", html.unescape(ta), re.S).group(0))["lodestar"]
+            jb = json.loads(re.search(r"\{.*\}", html.unescape(tb), re.S).group(0))["lodestar"]
+            out["record"] = {
+                k: v.pop("status_date") for k, v in ja["lists"].items() if "status_date" in v
+            }
+            assert ja == jb, n
+        else:
+            assert n == "ppt/slides/slide1.xml", n
+            pat = r'descr="LODESTAR slide: ([^"]*)"'
+            da = json.loads(html.unescape(re.findall(pat, ta)[0]))
+            db = json.loads(html.unescape(re.findall(pat, tb)[0]))
+            out["title"] = da.pop("status")
+            assert da == db and re.sub(pat, "", ta) == re.sub(pat, "", tb), n
+    return out
+
+
 @pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
 def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
     """F3 (the 2.4 compatibility promise): wherever the deck is ONE page, every export is the
@@ -400,6 +479,17 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
             continue
         data = _export(st, page, kind, today)
         assert data == _old_export(st, page, kind, today), ident
+        if ident in F3_STATUS:  # DD: exactly the drawn status date added, else the old bytes
+            plain = _status_taken_away(st)
+            old_bytes = _export(plain, page, kind, today)
+            sd = F3_STATUS[ident]
+            want = {
+                "pptx": {"record": {"list": sd}, "title": {"list": sd}},
+                "pdf": {"record": {"list": sd}},
+                "xlsx": {"settings rows": [["list status date", sd]]},
+            }[kind]
+            assert _dd_delta(data, old_bytes, kind) == want, ident
+            st, data = plain, old_bytes
         if st.onepager is not None and st.onepager.schedule is not None:
             tasks = {str(t.uid): t for t in st.onepager.schedule.tasks}
             unshaded = [it.uid for it in st.onepager.items if ls.unshaded_why(tasks[it.uid])]
@@ -410,6 +500,7 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
             assert hashlib.sha256(data).hexdigest() != moved[ident], ident
         digest.update(ident.encode() + b"\0" + hashlib.sha256(data).digest())
     assert moved == {ident: F3_MOVED_NOW[kind] for ident in F3_MOVED}, moved
+    assert {i for i, _k in seen} >= set(F3_STATUS), seen
     print("F3 K per case:", seen)
     print("F3", kind, "digest", digest.hexdigest())
     # ... and the SAME bytes HEAD's own writer wrote (independent of this tree's package writer,

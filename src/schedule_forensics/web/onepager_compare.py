@@ -841,7 +841,7 @@ def matching_sentence(
 
 
 def slide_sentences(
-    cdoc: CompareDoc, win: Window | None, today: dt.date, chosen: bool
+    cdoc: CompareDoc, win: Window | None, today: dt.date, chosen: bool, *, basis: str = ""
 ) -> tuple[str, str, str]:
     """``(takeaway — plain text, its line — HTML, provenance — plain text)`` of a drawn compare
     slide: ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543)."""
@@ -893,7 +893,7 @@ def slide_sentences(
         "ghost is where a moved item was and an arrow shows which way its finish moved — how "
         "far is in the <b>CHANGE SUMMARY</b> beside its swimlane and in the change log (on this "
         f"page and in the Excel export). NEW and REMOVED are tagged, and {check}. {followed} "
-        f"On this slide {today_words(today, chosen)}."
+        f"On this slide {today_words(today, chosen, basis=basis)}."
     )
     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
     prov = (

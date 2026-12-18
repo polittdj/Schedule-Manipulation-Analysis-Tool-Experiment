@@ -620,6 +620,8 @@ class OnePagerDoc:
     slack: SlackInfo | None = None
     schedule: Schedule | None = field(default=None, compare=False, hash=False, repr=False)
     schedule_digest: str = field(default="", repr=False)
+    #: DD (R-84 (3)): the schedule's own StatusDate, its calendar date; None for every Excel list
+    status_date: dt.date | None = field(default=None, repr=False)
 
     @property
     def completion(self) -> bool:
@@ -3459,8 +3461,9 @@ def plot_window(
     around the data, widened to the data date when it is within ~6 months of it (ADR-0446).
     With one: exactly the window, and the data date is drawn only when it falls inside it.
 
-    ``today`` is the slide's DATA DATE — the operator's own when one is set, else the
-    computer's date (ADR-0541) — and every sentence names it as such."""
+    ``today`` is the slide's DATA DATE — the operator's own when one is set, else (in LODESTAR)
+    the schedule's status date, else the computer's date (ADR-0541) — and every sentence names
+    it as such."""
     if window is not None:
         t0, t1 = window[0], window[1] + dt.timedelta(days=1)
         note = (
@@ -4780,7 +4783,8 @@ def subtitle_for(
 ) -> str:
     """The slide's subtitle. ``today`` is the DATA DATE the slide draws; ``prepared`` the day the
     slide was made (the computer's date — ``today`` itself when not given). When the two differ
-    (the operator set a data date, ADR-0541) the subtitle says both: "Prepared" on the data date
+    (a data date other than the day the slide was made, ADR-0541) the subtitle says both:
+    "Prepared" on the data date
     would be a false statement on the slide. ``risks`` is how many of the register's risks the
     slide draws (ADR-0544) — named only when there are any."""
     ms = sum(i.milestone for i in doc.items)

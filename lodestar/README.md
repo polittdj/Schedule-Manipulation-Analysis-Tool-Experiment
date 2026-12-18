@@ -11,11 +11,15 @@ slide, built from native, editable shapes. It has two pages:
   its right end** — beside the bar, or inside it where there is no room beside it (a bar with no
   room for its dates either way keeps both after its name) — a diamond per
   milestone labelled with its name and its date, a check beside what is complete, a month/year
-  header and a red line at the **data date** — your computer's date unless
-  you set one with the **data date** control above the slide (one setting for both pages; the
+  header and a red line at the **data date** — the schedule's own **status date** when the file
+  has one (on Compare, the CURRENT schedule's), else your computer's date — unless
+  you set one with the **data date** control above the slide (one setting for both pages; the date
+  you set wins on both, the
   slide's caption and legend follow it, and the subtitle says both the data date and the day the
   slide was prepared when they differ). Drag its slider and the red line walks across the slide as
-  you go; let go and the date is set. **Computer's date** puts it back.
+  you go; let go and the date is set. **File's status date** puts it back (**Computer's date** for
+  a list or a schedule without one). On a schedule with a status date, to draw today's date, type
+  it: it then stays at that date and does not move on with the days.
 * **Compare** — two lists (a PRIOR and a CURRENT) on one slide: what slipped, what pulled in, what
   is new and what was removed, every move in calendar days. Each item shows its own dates in the
   CURRENT list — a bar's at its two ends (both after its name where a date has no room at the
@@ -24,7 +28,10 @@ slide, built from native, editable shapes. It has two pages:
   its swimlane and in the **change log** (the DATA drawer and the Excel export) — never beside the
   item. Tasks are matched by their **Unique ID** (see *The Excel list* below), so the two lists
   need not be in the same order and a renamed task is still one item. **Swap prior and current**
-  trades the two lists over.
+  trades the two lists over — and, unless you set a data date, whose status date the red line
+  starts at. If the
+  CURRENT schedule's status date is earlier than the PRIOR's, the page warns you, so you can
+  Swap if the roles are reversed.
 
 On either page you can draw **logic links**: click an item on the slide and then another (first
 the predecessor, then the successor), drag one item onto another, or pick the two in the **From**
@@ -52,7 +59,11 @@ dropped the alt text and 26.2 kept it. A slide
 rebuilt from alt text alone brings back what its shapes carry — each row's swimlane, name, dates,
 completion and Unique ID, and on a Compare slide the name and swimlane a renamed or moved task had —
 but not the rows the slide left off, the risk register or (on Compare) the PRIOR list's Complete
-column, and the page says so. A PDF saved from the browser's **Print** dialog carries no slide
+column, and the page says so. An export records only the status date its slide draws (the
+schedule's on the Timeline, the CURRENT schedule's on Compare, and none when you set a data date),
+never the PRIOR's: after a restore the warning that the CURRENT status date is earlier than the
+PRIOR's cannot show, and a page whose status date the export did not record draws the computer's
+date and says so — load the schedule itself to use its status date. A PDF saved from the browser's **Print** dialog carries no slide
 data — use the **PDF** export. Exports from LODESTAR 2.0 carry no record.
 
 **Opening a 2.2 export in LODESTAR 2.1.** A slide whose list has the Unique ID column is recorded in
@@ -92,7 +103,8 @@ Every change redraws the slide at once — no page reload.
 * **Undo / Redo** at the top (or Ctrl+Z / Ctrl+Shift+Z — ⌘ on a Mac) step back and forward through
   your last 60 changes; the **session log** in the side panel names each one.
 * **Ctrl+K** (⌘K) opens the command palette: load a list, load the example, go to a page, export,
-  print, show all dates, go back to the computer's date, switch the marking, change the view —
+  print, show all dates, go back to the file's status date (or the computer's date), switch the
+  marking, change the view —
   type a few letters and press Enter.
 * **Tour** walks you through the studio in seven steps; **Show me** plays a short demonstration
   (drawing a link, dragging to link, moving the data date, narrowing the dates, comparing two

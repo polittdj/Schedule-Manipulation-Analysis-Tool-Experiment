@@ -252,6 +252,7 @@ def document(
         mapping=mapping,
         schedule=schedule,
         schedule_digest=digest,
+        status_date=schedule.status_date.date() if schedule.status_date is not None else None,
     )
     if pair is None:
         return doc

@@ -454,6 +454,15 @@ def build_payload(
         title = st.onepager_title
         window = st.onepager_window
         links = st.onepager_links
+    # DD (R-84 (3), R-88 L1): the status date the slide DRAWS, and only that — the drawn slot's
+    # (Compare: CURRENT; the Timeline: its list), only while nothing is typed (``today`` None),
+    # only for a list derived from a schedule. Never the PRIOR's; never under a typed date.
+    drawn_slot = "current" if compare else "list"
+    drawn_item = lists.get(drawn_slot)
+    drawn_doc = getattr(st, "onepager_current" if compare else "onepager", None)
+    drawn_sd = getattr(drawn_doc, "status_date", None)
+    if today is None and drawn_sd is not None and drawn_item and drawn_item.get("derived"):
+        drawn_item["status_date"] = drawn_sd.isoformat()
     risks = getattr(st, "onepager_risks", None)
     risk_record: dict[str, Any] | None = None
     if risks is not None:
@@ -641,6 +650,12 @@ def schedule_from_record(
         items.append(
             replace(it, percent=percent, shape=shape, extras=shown, slack_days=days, done_part=part)
         )
+    raw_status = item.get("status_date")
+    status_date = None
+    if raw_status is not None:
+        status_date = _iso(raw_status) if isinstance(raw_status, str) else None
+        if status_date is None:
+            raise PayloadError(f"{where} carries a status date that is not a date")
     mapping = FieldMapping(lane, include, tuple(key for key, _label in extras))
     problems, notes = sentences(mapping, left_out, len(items))
     layout = item.get("layout")
@@ -660,6 +675,7 @@ def schedule_from_record(
         left_out=left_out,
         mapping=mapping,
         slack=state,
+        status_date=status_date,
     )
 
 
@@ -1036,6 +1052,8 @@ def _schedule_settings(slot: str, item: Mapping[str, Any]) -> list[tuple[Cell, .
         (f"{slot} lane", item["lane"]),
         (f"{slot} include", item["include"]),
     ]
+    if "status_date" in item:
+        rows.append((f"{slot} status date", item["status_date"]))
     for n, (key, label) in enumerate(item["extras"], start=1):
         rows.append((f"{slot} extra {n} key", key))
         rows.append((f"{slot} extra {n} label", label))
@@ -1195,6 +1213,8 @@ def _schedule_from_sheets(
             if n != 1  # row 1 is the sheet's header, never a value
         ],
     }
+    if f"{slot} status date" in settings:
+        out["status_date"] = settings[f"{slot} status date"]
     if any(f"{slot} slack {what}" in settings for what in ("target", "show", "change")):
         target_text = settings.get(f"{slot} slack target", "")
         target: Any = (
@@ -1371,6 +1391,17 @@ def restore_payload(
     counts["not_drawn"] = sum(1 for ln in links if ln.pred not in idents or ln.succ not in idents)
     st.onepager_today = data_date
     applied = [f"data date {today}" if st.onepager_today else "the computer's date"]
+    # DD W8 (R-84 (3), R-88 L4): nothing typed in the export and a document of the session carries
+    # a status date -> each page starts at its own; the sentence says so instead of "the computer's
+    # date". Every slot read with getattr: lane S's tests restore onto MINIMAL sessions (F-7).
+    held = [getattr(st, a, None) for a in ("onepager", "onepager_prior", "onepager_current")]
+    status_said = st.onepager_today is None and any(
+        getattr(d, "status_date", None) is not None for d in held if d is not None
+    )
+    landed = getattr(st, "onepager_current" if compare else "onepager", None)
+    landed_sd = getattr(landed, "status_date", None)
+    if status_said:
+        applied = []  # the marking's part (lane S) is appended below, as it always is
     # THE RECORD'S MARKING — one rule, every door (the workbook, the PowerPoint's record, a deck's
     # alt text, the PDF's record all reach it here). Only the exact word ``unclassified`` reads as
     # Unclassified: a marking that is ABSENT, padded, re-cased or anything else is one the reader
@@ -1401,7 +1432,14 @@ def restore_payload(
     # the record's data date and marking now stand on BOTH pages — said, never silent; a marking
     # the file could not lower is said too (R-105)
     joined = " and ".join(applied)
-    said = f" {joined[0].upper()}{joined[1:]} applied to both pages."
+    said = f" {joined[0].upper()}{joined[1:]} applied to both pages." if applied else ""
+    if status_said:
+        this = landed_sd.isoformat() if landed_sd is not None else "the computer's date"
+        # default words, the operator's to change (E8, R-189): the rule first, this page's date last
+        said = (
+            " No data date was set in the export: each page draws its schedule's status date, "
+            f"or the computer's date when its schedule has none (this page: {this})." + said
+        )
     kept = f" {KEPT_CUI}" if kept_cui else ""
     return Restored(
         page,

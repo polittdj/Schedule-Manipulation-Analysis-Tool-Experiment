@@ -602,8 +602,11 @@ def _slide_of(st: LodestarState) -> dict[str, object]:
 
     A list derived from a schedule (LODESTAR 2.5) holds two fields no record carries — the
     schedule itself and its digest, ``None`` and ``""`` after any restore (CONTRACT G24, G36) — and
-    they are blanked here, on every such document; nothing else is."""
+    they are blanked here, on every such document — and its status date (DD, lead ruling R-88 L1)
+    exactly where the record is ruled NOT to carry it: on the PRIOR, and on every document of a
+    session that TYPED its data date; nothing else is."""
     out: dict[str, object] = {}
+    typed = st.onepager_today is not None
     for f in dataclasses.fields(LodestarState):
         if f.name in _NOT_THE_SLIDE:
             continue
@@ -611,7 +614,11 @@ def _slide_of(st: LodestarState) -> dict[str, object]:
         if isinstance(value, tuple):
             value = tuple(dataclasses.astuple(v) if isinstance(v, Link) else v for v in value)
         if isinstance(value, OnePagerDoc):
-            value = dataclasses.replace(value, schedule=None, schedule_digest="")
+            # RE-PINNED BY NAME (DD-v3 §8 P4, ruled R-180 Q5b); the old line was:
+            #     value = dataclasses.replace(value, schedule=None, schedule_digest="")
+            unrecorded = typed or f.name == "onepager_prior"
+            gone: dict[str, object] = {"status_date": None} if unrecorded else {}
+            value = dataclasses.replace(value, schedule=None, schedule_digest="", **gone)
         out[f.name] = value
     return out
 
@@ -863,7 +870,14 @@ def test_mutation_a_schedule_slide_restored_without_its_driving_slack_state_is_c
     for slot in ("onepager_prior", "onepager_current"):
         live, again = getattr(st, slot), getattr(back, slot)
         assert live != again  # the digest: a record never carries it
-        assert dataclasses.replace(live, schedule=None, schedule_digest="") == again
+        # DD (R-88 L1): this session TYPES its data date, so no status date is recorded either.
+        # RE-PINNED BY NAME (DD-v3 §8 P4, ruled R-180 Q5b); the old line was:
+        #     assert dataclasses.replace(live, schedule=None, schedule_digest="") == again
+        assert st.onepager_today is not None and live.status_date is not None
+        assert again.status_date is None
+        assert (
+            dataclasses.replace(live, schedule=None, schedule_digest="", status_date=None) == again
+        )
     doc = back.onepager_current
     assert doc is not None
     back.onepager_current = dataclasses.replace(doc, left_out=doc.left_out[1:])

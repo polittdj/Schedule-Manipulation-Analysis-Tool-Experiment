@@ -106,6 +106,7 @@ from schedule_forensics.web.onepager import (
 from schedule_forensics.web.onepager_common import (
     OnePagerSession,
     compare_source,
+    status_unrecorded,
     timeline_source,
 )
 from schedule_forensics.web.onepager_compare import (
@@ -365,16 +366,70 @@ def set_window(st: OnePagerSession, start: str, end: str, action: str) -> None:
     st.onepager_is_error = False
 
 
+def _cleared_words(st: OnePagerSession, page: str) -> str:
+    """DD (R-84 (3), R-88 L1 / L4): the clear message when a document of the session carries a
+    status date, or the page draws a restored list whose export recorded none; "" keeps today's."""
+    compare = page == "compare"
+    here = st.onepager_current if compare else st.onepager
+    sd = getattr(here, "status_date", None) if here is not None else None
+    if sd is not None:
+        return (
+            "Data date cleared — on this page the red line is drawn at the "
+            + ("CURRENT schedule's" if compare else "file's")
+            + f" status date, {sd.isoformat()}; each page follows its own schedule's status date, "
+            "or the computer's date where it has none."
+        )
+    if status_unrecorded(here):
+        return (
+            "Data date cleared — the red line is drawn at the computer's date: the restored file "
+            "does not record "
+            + ("the CURRENT schedule's" if compare else "this schedule's")
+            + " status date. Load the schedule itself to use it."
+        )
+    docs = (st.onepager, st.onepager_prior, st.onepager_current)
+    if any(getattr(d, "status_date", None) is not None for d in docs if d is not None):
+        return (
+            "Data date cleared — on this page the red line is drawn at the computer's date; each "
+            "page follows its own schedule's status date, or the computer's date where it has none."
+        )
+    return ""
+
+
+def _swapped_words(st: OnePagerSession) -> str:
+    """DD (R-84 (3), R-88 L1): what Swap did to the Compare page's data date, said only when
+    nothing is typed and the date it starts at moved — the new CURRENT's status date, or the
+    computer's date (and, for a restored list whose export recorded none, why)."""
+    if st.onepager_today is not None:
+        return ""
+    prior = st.onepager_prior  # the CURRENT before the swap
+    before = getattr(prior, "status_date", None) if prior is not None else None
+    now = st.onepager_current
+    after = getattr(now, "status_date", None) if now is not None else None
+    if after == before:
+        return ""
+    if after is not None:
+        return f" The data date is now the CURRENT schedule's status date, {after.isoformat()}."
+    if status_unrecorded(now):
+        return (
+            " The data date is now the computer's date: the restored file does not record the "
+            "CURRENT schedule's status date. Load the schedule itself to use it."
+        )
+    return " The data date is now the computer's date."
+
+
 def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
     """Set or clear the operator's DATA DATE — the red line both One-Pager slides draw, its
     caption and its legend entry (ADR-0541). ONE setting for both pages: ``page``
     (``"onepager"`` or ``"compare"``) only says whose banner carries the one-shot message. A
     date the One-Pager itself reads (ISO from the date input, ``3/1/27``, ``March 1, 2027``) is
     taken; anything else is refused by name and the setting stays as it was. ``"clear"`` returns
-    the slides to the computer's date."""
+    each page to its own default: the status date of the schedule that page draws (Compare: the
+    CURRENT's; DD, R-84 (3)), else the computer's date — an Excel list, a schedule without one,
+    and every POLARIS² page, whose lists never carry one. The message says which."""
     if action == "clear":
         st.onepager_today = None
         msg, error = "Data date cleared — the red line is drawn at the computer's date.", False
+        msg = _cleared_words(st, page) or msg
     else:
         got = parse_date(value.strip()[:40])
         if got is None:
@@ -463,6 +518,7 @@ def swap_compare(st: OnePagerSession) -> None:
     )
     st.onepager_compare_title = ""
     st.onepager_compare_msg = "Prior and current swapped."
+    st.onepager_compare_msg += _swapped_words(st)
     st.onepager_compare_is_error = False
 
 
@@ -826,6 +882,9 @@ def _payload_from_deck(
         }
         if landed == "compare":
             out["slack"] = {"target": None, "show": False, "change": False}
+        status = settings.get("status")
+        if isinstance(status, dict) and slot in status:
+            out["status_date"] = status[slot]  # validated by schedule_from_record, the one reader
         return out
 
     raw_sources = settings.get("sources")
@@ -907,6 +966,13 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
     }
     if derived:
         settings["derived"] = derived
+    # DD (R-88 L2): the Title carries the record's status date of the DRAWN slot — the record's
+    # own key, so the two can never say different dates — so a deck that loses its record
+    # restores the date it drew (ATTACK-DD G-1). Never under a typed date (the record has none).
+    drawn_slot = "current" if rec["page"] == "compare" else "list"
+    status = rec["lists"].get(drawn_slot, {}).get("status_date")
+    if status is not None:
+        settings["status"] = {drawn_slot: status}
     return raw, settings
 
 

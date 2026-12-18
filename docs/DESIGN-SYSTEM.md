@@ -231,7 +231,8 @@ sits in the SVG's empty strip under the legend: the lanes reach the legend on ev
 
 **The red line is the DATA DATE, and says so (ADR-0541).** Both One-Pager slides draw their red
 line at the operator's data date when one is set (the **Data date** control, one setting for both
-pages) and at the computer's date otherwise; the caption reads `DATA DATE m/d/yy`, the legend
+pages) and at the computer's date otherwise (in LODESTAR, otherwise at the status date of the
+schedule the page draws, where it has one — Compare: the CURRENT's; DD, R-84 (3)); the caption reads `DATA DATE m/d/yy`, the legend
 `Data date (m/d/yy)`, the page's chip `DATA DATE yyyy-mm-dd` — never "today", which a chosen date
 would make false. The subtitle's "Prepared" stays the day the slide is made and names the data
 date beside it when the two differ (the deck's "generated" line likewise). The caption's baseline

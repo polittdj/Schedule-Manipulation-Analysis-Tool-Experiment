@@ -120,10 +120,17 @@ def _quick(action: tuple[str, str, str, str]) -> str:
 
 
 def lodestar_launch_html(
-    st: OnePagerSession, *, unclassified: bool, today: dt.date, chosen: bool
+    st: OnePagerSession,
+    *,
+    unclassified: bool,
+    today: dt.date,
+    chosen: bool,
+    pages: tuple[tuple[str, dt.date, str], ...] = (),
 ) -> str:
     """The whole launch document. ``today`` is the data date in force (the operator's when
-    ``chosen``, else the computer's) — the second tile, a real session fact."""
+    ``chosen``, else the Timeline's default) — the second tile, a real session fact; ``pages``
+    (DD) names each LOADED page's data date and its basis, so the tile can say when a page starts
+    at its schedule's status date."""
     lists, items = facts(st)
     aboard = (
         f"{lists} list{'s' if lists != 1 else ''} · {items:,} item{'s' if items != 1 else ''}"
@@ -131,6 +138,14 @@ def lodestar_launch_html(
         else f"{_NONE} nothing aboard"
     )
     dd = f"{today.isoformat()} · {'set by you' if chosen else 'computer date'}"
+    # DD W9 (R-88 L4): with nothing typed each LOADED page starts at its own schedule's status
+    # date — ``pages`` is (name, data date, basis) per loaded page; the tile says which
+    if not chosen and any(basis == "status" for _n, _d, basis in pages):
+        dates = {d for _n, d, _b in pages}
+        if len(dates) == 1 and all(basis == "status" for _n, _d, basis in pages):
+            dd = f"{next(iter(dates)).isoformat()} · file status date"
+        else:
+            dd = " · ".join(f"{name} {d.isoformat()}" for name, d, _b in pages)
     welcome = (
         "Every list you have loaded is parsed and waiting."
         if lists

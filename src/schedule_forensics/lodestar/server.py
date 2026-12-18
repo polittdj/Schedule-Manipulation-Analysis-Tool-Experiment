@@ -116,6 +116,8 @@ from schedule_forensics.web.lodestar_studio import (
     studio_state,
 )
 from schedule_forensics.web.onepager import onepager_deck, onepager_template
+from schedule_forensics.web.onepager_common import data_date as _dd_data_date
+from schedule_forensics.web.onepager_common import data_date_basis
 from schedule_forensics.web.onepager_compare import onepager_compare_deck
 from schedule_forensics.web.security import _SECURITY_HEADERS, _csrf_safe
 
@@ -657,13 +659,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             raise _Refused(400, "the upload carried no file")
         return fields, name, data
 
-    def _dates(self) -> tuple[dt.date, dt.date]:
-        """``(data date, prepared)`` as Polaris²'s routes derive them (ADR-0541): the data date
-        is the operator's when set, else the clock; ``prepared`` is the clock — the server's
-        fixed one when a test gave it one, else the computer's date."""
+    def _dates(self, page: str = "timeline") -> tuple[dt.date, dt.date]:
+        """``(data date, prepared)`` of ``page``: the data date is the operator's when set, else
+        the status date of the schedule that page draws (DD, R-84 (3): Compare's CURRENT), else
+        the clock; ``prepared`` is the clock — the server's fixed one when a test gave it one,
+        else the computer's date. ONE setting for both pages, a per-page default (R-88 L4)."""
         st = self.server.state
         clock = self.server.today or dt.date.today()
-        return st.onepager_today or clock, clock
+        return _dd_data_date(st, page, clock), clock
 
     def _route(self, method: str) -> _Reply:
         path = urlsplit(self.path).path
@@ -852,7 +855,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def _studio(self, page: str, *, reveal: bool = False, outcome: Any = None) -> _Reply:
         """The page's state as JSON (the regions included) — what every studio call answers."""
         st = self.server.state
-        today, made = self._dates()
+        today, made = self._dates(page)
         state = studio_state(st, st.history, page, today, made, reveal=reveal)
         if outcome is not None:
             state["label"] = outcome.label
@@ -893,7 +896,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         (two ISO dates, or null for all dates), ``link`` (``pred`` / ``succ`` / ``kind``) and
         ``example`` (the example list or pair, when the page has none)."""
         st = self.server.state
-        today, made = self._dates()
+        made = clock = self._dates(page)[1]  # the ONE clock (A4); the data date: the COPY's
         copy = replace(st, onepager_cache={}, history=History(), lock=threading.RLock())
         compare = page == "compare"
         if raw.get("example") is True:
@@ -904,8 +907,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if isinstance(when, str) and when:
             got = parse_date(when[:40])
             if got is not None:
-                today = got[0]
-                copy.onepager_today = today
+                copy.onepager_today = got[0]
         if "window" in raw:
             win = raw.get("window")
             if win is None:
@@ -932,6 +934,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         # pages keys (null at one slide) — the studio previews the page it shows. ``source`` is
         # the COPY's source line (R-50): a slide printed while it shows a preview says the line
         # of what it shows, never the committed session's
+        today = _dd_data_date(copy, page, clock)  # DD: after the example and the proposal
         seam = onepager_compare_deck if compare else onepager_deck
         deck = seam(copy, today, made)
         blob = None
@@ -949,13 +952,25 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _get(self, path: str) -> _Reply:
         st = self.server.state
-        today, made = self._dates()
+        compare_route = path in ("/onepager-compare",) or path.endswith("/onepager-compare")
+        today, made = self._dates("compare" if compare_route else "timeline")
         _cls, text = marking(st.unclassified)
         if path == "/launch":
             # the boot screen the program opens on (ADR-0541) — outside the frame
             chosen = st.onepager_today is not None
+            pages = tuple(
+                (name, d, data_date_basis(st, page, d))
+                for name, page, held in (
+                    ("Timeline", "timeline", st.onepager is not None),
+                    ("Compare", "compare", st.onepager_current is not None),
+                )
+                if held
+                for d in (self._dates(page)[0],)
+            )
             return _html(
-                lodestar_launch_html(st, unclassified=st.unclassified, today=today, chosen=chosen)
+                lodestar_launch_html(
+                    st, unclassified=st.unclassified, today=today, chosen=chosen, pages=pages
+                )
             )
         for page, (route, _label, _icon, _eyebrow) in PAGES.items():
             if path == route:
