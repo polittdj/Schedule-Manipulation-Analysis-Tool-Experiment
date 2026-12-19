@@ -428,12 +428,21 @@ def _swapped_words(st: OnePagerSession) -> str:
     return " The data date is now the computer's date."
 
 
+#: The first year a TYPED data date may carry (LODESTAR 2.6, build 1, item 6): the date box
+#: commits what the browser holds when the analyst leaves it, and ``0 3 1 4 2`` then Tab holds
+#: 0002-03-14 — taken silently on 2.6.0's first tree (verifier F1). A typed year before 1000 is
+#: refused by name. A RESTORED record keeps ADR-0570's bounds (:data:`OUTSIDE_DRAWN`).
+TYPED_YEAR_FROM = 1000
+
+
 def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
     """Set or clear the operator's DATA DATE — the red line both One-Pager slides draw, its
     caption and its legend entry (ADR-0541). ONE setting for both pages: ``page``
     (``"onepager"`` or ``"compare"``) only says whose banner carries the one-shot message. A
     date the One-Pager itself reads (ISO from the date input, ``3/1/27``, ``March 1, 2027``) is
-    taken; anything else is refused by name and the setting stays as it was. ``"clear"`` returns
+    taken; anything else — a date no slide draws, or one whose year is before
+    :data:`TYPED_YEAR_FROM` (a partly typed year) — is refused by name and the setting stays as
+    it was. ``"clear"`` returns
     each page to its own default: the status date of the schedule that page draws (Compare: the
     later of the two, LODESTAR 2.6; DD, R-84 (3)), else the computer's date — an Excel list, a
     schedule without one, and every POLARIS² page, whose lists never carry one. The message says
@@ -449,6 +458,12 @@ def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
             error = True
         elif not can_draw(got[0]):  # R-110 N3 (ATTACK-R A-2): the data date is a drawn date too
             msg = f"Data date not applied — {OUTSIDE_DRAWN}."
+            error = True
+        elif got[0].year < TYPED_YEAR_FROM:  # LODESTAR 2.6 item 6: a partly typed year
+            msg = (
+                f"Data date not applied — {got[0].isoformat()} has a year before "
+                f"{TYPED_YEAR_FROM}: type the year with four digits ({TYPED_YEAR_FROM} or later)."
+            )
             error = True
         else:
             st.onepager_today = got[0]

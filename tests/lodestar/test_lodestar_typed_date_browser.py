@@ -258,3 +258,50 @@ def test_mutation_the_old_change_rule_is_named(browser: Any, key: str) -> None:
     the six dates sent and the wrong one committed."""
     with _studio(browser, old=True) as s, pytest.raises(AssertionError, match=r"sent [2-9] date"):
         _typed_then(s, key)
+
+
+# ── a partly typed year (verifier F1 on cb740af3; lead ruling: IN build 1) ────────────────────
+#
+# ``0 3 1 4 2`` then Tab leaves the year segment at 0002: Chromium's box holds 0002-03-14 and the
+# studio commits it — measured on cb740af3: one request, 0002-03-14 COMMITTED, no word said (the
+# slide's years stay 2027, so the red line is simply off the slide). ``0 3 1 4 2 0 2`` committed
+# 0202-03-14. A TYPED data date whose year is before 1000 is now refused by name at the server
+# (every door: the studio's JSON, the no-script form): the data date stays what it was, the box
+# shows it again, and the words say why. The words are typed here by hand.
+
+
+def _short_year(iso: str) -> str:
+    return (
+        f"Data date not applied — {iso} has a year before 1000: type the year with four digits "
+        "(1000 or later)."
+    )
+
+
+@pytest.mark.parametrize(
+    ("keys", "held"), [("03142", "0002-03-14"), ("0314202", "0202-03-14")], ids=["2", "202"]
+)
+def test_a_partly_typed_year_is_refused_by_name_and_the_box_shows_the_date_in_force(
+    browser: Any, keys: str, held: str
+) -> None:
+    with _studio(browser) as s:
+        s.click_month()
+        s.type_keys(keys)
+        s.leave()
+        s.settle()
+        assert s.today_posts() == [held], f"sent {s.today_posts()}"  # ONE request: that date
+        assert s.state.onepager_today is None, f"committed {s.state.onepager_today}"
+        assert s.page.input_value("#lsToday") == TODAY.isoformat()
+        assert s.page.evaluate("() => LSStudio.state().dataDate") == TODAY.isoformat()
+        assert _short_year(held) in s.page.inner_text("#lsToasts")
+
+
+def test_with_scripting_off_a_year_before_1000_is_refused_on_the_page(browser: Any) -> None:
+    """The no-script path: the box and its Apply button post 0002-03-14 — refused by name on the
+    page that answers, the data date in force kept."""
+    with _studio(browser, scripting=False) as s:
+        s.page.fill("#lsToday", "0002-03-14")
+        s.page.click("#lsScrub button[value=apply]")
+        s.page.wait_for_load_state("load")
+        assert s.state.onepager_today is None
+        assert _short_year("0002-03-14") in s.page.inner_text("body")
+        assert s.page.input_value("#lsToday") == TODAY.isoformat()

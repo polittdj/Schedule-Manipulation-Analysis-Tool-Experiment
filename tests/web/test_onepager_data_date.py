@@ -164,3 +164,68 @@ def test_mutation_a_route_that_writes_prepared_from_the_data_date_is_caught(
     _load_all(client)
     page = _post(client, "/onepager/today", today="2027-03-01", action="apply")
     assert _layout(page, "opData")["subtitle"].startswith("Prepared 2027-03-01")
+
+
+# ── a TYPED data date whose year is before 1000 (LODESTAR 2.6 build 1, item 6; lead ruling) ──
+#
+# The date box commits what Chromium holds when the analyst leaves it: typing ``03142`` then Tab
+# left the year segment at 0002 and the server took 0002-03-14 with an empty message (verifier F1,
+# measured on cb740af3; ``0314202`` committed 0202-03-14). A typed data date with a year before
+# 1000 is refused BY NAME and the data date stays what it was. The words are typed here by hand.
+# Years 1000 … 9999 are unchanged (1899-01-01 is still taken); a RESTORED record keeps ADR-0570's
+# bounds (0002-01-01 … 9998-12-31) — this rule is only for a date typed into the box.
+
+
+def _short_year(iso: str) -> str:
+    return (
+        f"Data date not applied — {iso} has a year before 1000: type the year with four digits "
+        "(1000 or later)."
+    )
+
+
+@pytest.mark.parametrize("page", ["onepager", "compare"])
+@pytest.mark.parametrize("typed", ["0002-03-14", "0202-03-14", "0999-12-31"])
+def test_a_typed_data_date_with_a_year_before_1000_is_refused_by_name(
+    page: str, typed: str
+) -> None:
+    from schedule_forensics.web import onepager_actions as actions
+
+    st = SessionState()
+    actions.set_today(st, page, "2027-03-01", "apply")
+    assert st.onepager_today == D(2027, 3, 1)
+    actions.set_today(st, page, typed, "apply")
+    assert st.onepager_today == D(2027, 3, 1), "the refusal changed the data date"
+    msg, err = (
+        (st.onepager_compare_msg, st.onepager_compare_is_error)
+        if page == "compare"
+        else (st.onepager_msg, st.onepager_is_error)
+    )
+    assert (msg, err) == (_short_year(typed), True)
+    # with NO data date in force, the refusal leaves none
+    fresh = SessionState()
+    actions.set_today(fresh, page, typed, "apply")
+    assert fresh.onepager_today is None
+
+
+@pytest.mark.parametrize("typed", ["1000-01-01", "1899-01-01", "9998-12-31"])
+def test_a_typed_data_date_from_the_year_1000_on_is_taken_as_before(typed: str) -> None:
+    from schedule_forensics.web import onepager_actions as actions
+
+    st = SessionState()
+    actions.set_today(st, "onepager", typed, "apply")
+    assert st.onepager_today == D.fromisoformat(typed)
+    assert st.onepager_is_error is False
+    assert st.onepager_msg.startswith(f"Data date set: {typed}.")
+
+
+def test_the_no_script_form_refuses_a_year_before_1000_on_the_page(
+    client: TestClient, state: SessionState
+) -> None:
+    """The form posts (``/onepager/today``, ``/onepager-compare/today``): the refusal is the page's
+    alert, and the data date in force stays."""
+    _load_all(client)
+    _post(client, "/onepager/today", today="2027-03-01", action="apply")
+    for route in ("/onepager/today", "/onepager-compare/today"):
+        page = _post(client, route, today="0002-03-14", action="apply")
+        assert _short_year("0002-03-14") in page and "role=alert" in page
+        assert state.onepager_today == D(2027, 3, 1)

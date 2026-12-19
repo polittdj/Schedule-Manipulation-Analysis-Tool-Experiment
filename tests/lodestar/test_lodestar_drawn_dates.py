@@ -367,20 +367,32 @@ def test_the_studios_json_door_refuses_it_too(srv: Server, page: str) -> None:
     assert sweep(srv) == []
 
 
+#: LODESTAR 2.6 build 1, item 6 (verifier F1, lead ruling): a TYPED data date whose year is before
+#: 1000 is refused by its own words — so 0002-01-01, the first day a slide draws, can no longer be
+#: TYPED (a restored record's data date keeps that edge: ``RECORD_TODAY`` above). Hand-written.
+SHORT_YEAR = (
+    "Data date not applied — 0002-01-01 has a year before 1000: type the year with four digits "
+    "(1000 or later)."
+)
+
+
 @pytest.mark.parametrize(
-    ("data", "typed", "taken"),
+    ("data", "typed", "refusal"),
     [
-        ("9998", "9998-12-31", True),
-        ("9998", "9999-01-01", False),
-        ("0002", "0002-01-01", True),
-        ("0002", "0001-12-31", False),
+        ("9998", "9998-12-31", None),
+        ("9998", "9999-01-01", CONTROL),
+        # RE-PINNED (LODESTAR 2.6 build 1, item 6 — lead ruling on verifier F1): was taken
+        ("0002", "0002-01-01", SHORT_YEAR),
+        ("0002", "0001-12-31", CONTROL),
     ],
 )
 def test_the_data_date_edges_are_the_first_and_last_days_a_slide_draws(
-    srv: Server, data: str, typed: str, taken: bool
+    srv: Server, data: str, typed: str, refusal: str | None
 ) -> None:
-    """W21 (the data date): 9998-12-31 and 0002-01-01 are set and drawn; the day beyond each is
-    refused by name (9999-01-01 beside data of 9998-12: 500 on the tree before R4)."""
+    """W21 (the data date): 9998-12-31 is set and drawn; the day beyond each edge is refused by
+    name (9999-01-01 beside data of 9998-12: 500 on the tree before R4). 0002-01-01 TYPED is
+    refused too since LODESTAR 2.6 (a year before 1000), by its own words — and the pages it
+    would have drawn still answer (the sweep)."""
     row = (
         ("Eng", "A", "9998-12-22", "9998-12-26", "")
         if data == "9998"
@@ -394,12 +406,12 @@ def test_the_data_date_edges_are_the_first_and_last_days_a_slide_draws(
     )
     srv.drop("l.xlsx", twin_xlsx([HEAD, row]))
     srv.post("/onepager/today", {"today": typed})
-    if taken:
+    if refusal is None:
         assert srv.state.onepager_today is not None
         assert srv.state.onepager_today.isoformat() == typed
     else:
         assert srv.state.onepager_today is None
-        assert msg(srv, "timeline") == CONTROL
+        assert msg(srv, "timeline") == refusal
     assert sweep(srv) == []
 
 
