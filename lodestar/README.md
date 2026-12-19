@@ -13,15 +13,17 @@ same slides, built from native, editable shapes. It has two pages:
   room for its dates either way keeps both after its name) — a diamond per
   milestone labelled with its name and its date, a check beside what is complete, a month/year
   header and a red line at the **data date** — the schedule's own **status date** when the file
-  has one (on Compare, the CURRENT schedule's), else your computer's date — unless
+  has one (on Compare, the later of the two schedules' status dates, whichever slot holds it;
+  the CURRENT's when only it has one), else your computer's date — unless
   you set one with the **data date** control above the slide (one setting for both pages; the date
   you set wins on both, the
   slide's caption and legend follow it, and the subtitle says both the data date and the day the
   slide was prepared when they differ). Drag its slider and the red line walks across the slide as
   you go; let go and the date is set. **File's status date** puts it back (**Computer's date** for
   a list or a schedule without one). On a schedule with a status date, to draw today's date, set
-  it with the slider or the calendar button (not digit by digit — see *Limits of 2.5*): it then
-  stays at that date and does not move on with the days.
+  it — with the slider, with the calendar button, or by typing it and pressing Enter or leaving
+  the box (LODESTAR 2.6: a typed date is set once, when you are done) — and it then stays at that
+  date and does not move on with the days.
 * **Compare** — two lists (a PRIOR and a CURRENT) on one slide: what slipped, what pulled in, what
   is new and what was removed, every move in calendar days. Each item shows its own dates in the
   CURRENT list — a bar's at its two ends (both after its name where a date has no room at the
@@ -30,10 +32,11 @@ same slides, built from native, editable shapes. It has two pages:
   its swimlane and in the **change log** (the DATA drawer and the Excel export) — never beside the
   item. Tasks are matched by their **Unique ID** (see *The Excel list* below), so the two lists
   need not be in the same order and a renamed task is still one item. **Swap prior and current**
-  trades the two lists over — and, unless you set a data date, whose status date the red line
-  starts at. If the
-  CURRENT schedule's status date is earlier than the PRIOR's, the page warns you, so you can
-  Swap if the roles are reversed. On two schedules, each side's values are headed by its own
+  trades the two lists over. Unless you set a data date, the red line starts at the **later** of
+  the two schedules' status dates, so a Swap leaves it where it was — it moves only where one list
+  is a restored one whose export did not record its status date (then 2.5's rule stands: the
+  CURRENT's). If the CURRENT schedule's status date is earlier than the PRIOR's, the page warns
+  you, so you can Swap if the roles are reversed. On two schedules, each side's values are headed by its own
   file's name for the field — `Prior Stage (Text2)` beside `Current Phase (Text2)` — because
   LODESTAR pairs a field by MS Project's field number, not by its name; the page lists each field
   you chose on both sides that the two files name differently, so you can check that both sides
@@ -67,11 +70,14 @@ dropped the alt text and 26.2 kept it. A slide
 rebuilt from alt text alone brings back what its shapes carry — each row's swimlane, name, dates,
 completion and Unique ID, and on a Compare slide the name and swimlane a renamed or moved task had —
 but not the rows a date window left off the slide, the risk register or (on Compare) the PRIOR
-list's Complete column, and the page says so. An export records only the status date its slide draws (the
-schedule's on the Timeline, the CURRENT schedule's on Compare, and none when you set a data date),
-never the PRIOR's: after a restore the warning that the CURRENT status date is earlier than the
-PRIOR's cannot show, and a page whose status date the export did not record draws the computer's
-date and says so — load the schedule itself to use its status date. A schedule's slide restores
+list's Complete column, and the page says so. An export records the status date of each schedule
+it was drawn from (LODESTAR 2.6: on the Timeline the list's, on Compare **each slot's own** — the
+PRIOR's and the CURRENT's — each only where its file has one, and none when you set a data date):
+after a restore the page starts at the same later date the export drew, and the warning that the
+CURRENT status date is earlier than the PRIOR's shows again. An export made by LODESTAR 2.5 or
+earlier recorded only the CURRENT's: restored, it draws as 2.5 drew it, and the warning cannot
+show. A page whose status date the export did not record draws the computer's date and says so —
+load the schedule itself to use its status date. A schedule's slide restores
 with its bars shaded as the export recorded them: LODESTAR cannot tell from a restored file whether
 work stopped before the Stop date, and the page says so — load the `.mpp` to have it checked. A PDF
 saved from the browser's **Print** dialog carries no slide data — use the **PDF** export. Exports
@@ -173,12 +179,46 @@ Every change redraws the slide at once — no page reload.
   largest scale (A6 at 200 %) a very long Compare source line can cut the bottom strip, and the one
   sheet that says the slides have not loaded runs onto a second sheet on A6 from 140 % and on A5 at
   200 % — each part carries one marking strip, and nothing of the slides is on either.
-* The view menu at the top switches between four views — **Dark**, **Bright**, **High contrast**
-  and **Console**; the browser remembers your choice.
+* The view menu at the top switches between four views — **Bright**, **Dark**, **High contrast**
+  and **Console**; the browser remembers your choice. A browser that has saved no choice opens in
+  **Bright** (LODESTAR 2.6; it was Dark): one that already holds an earlier choice keeps it — pick
+  Bright once from the menu.
 
 With scripting switched off in the browser the studio still works as plain forms — load, title,
 dates, data date, links, swap, undo/redo, marking and the exports — and the page reloads after
 each one; the palette, the tour, the demonstrations, dragging and the slider need scripting.
+
+## What changed in 2.6.0
+
+The first of three builds of the operator's requests of 2026-12-18 — the quick fixes. In plain words:
+
+1. **Each task is named once in a swimlane's CHANGE SUMMARY box, and its start comes before its
+   finish.** With several changed tasks the worst slip heads the list as its own line —
+   `worst slip: Boots 2: start +3 cal d, finish +48 cal d` — and is not listed again below; a
+   swimlane with one changed task shows that task's line alone, with no "worst slip" in front of
+   it (a box where nothing slipped still says "no slip"). A task's start move now comes before its
+   finish move everywhere it is written: the box, the change log in the DATA drawer and in the
+   Excel export, and the hover text on the slide.
+2. **The CUI marking at the top and bottom of every PowerPoint slide and PDF page is 9-point** (it
+   was 6). The bottom one stands 1 pt higher so the larger words stay on the page.
+3. **LODESTAR opens in the Bright view.** A choice you have saved still wins.
+4. **Compare's red line starts at the later of the two status dates.** It no longer follows the
+   CURRENT schedule alone: with a PRIOR dated after the CURRENT the line is drawn at the PRIOR's
+   date, and the page says whose it is. A date you set still wins on both pages, and the computer's
+   date is used when neither file has one. Swap no longer moves the line (above).
+5. **A data date you type is set once**, when you press Enter or leave the box — not on every
+   digit — so 03142025 sets 03/14/2025. The calendar button and the slider set it at once, as
+   before.
+6. **When the date range starts earlier than the data, every swimlane band keeps one colour
+   across the page** — the year shading stops at the month/year header and no longer shows
+   through the lanes.
+7. **Every table of tasks ends with the file it came from.** The Timeline's items table gets a
+   **Schedule** column (and an empty **Unique ID** column for a list without Unique IDs); Compare's
+   compared items and change log get **Prior schedule** and **Current schedule** (empty on the
+   side where the task is not). They are in the Excel export and the DATA drawer, added at the
+   right-hand end so every older column keeps its letter, and they hold the file's name, not a
+   project title inside it. Nothing is added to bar labels or slides. A 2.6 Excel export restores
+   as before.
 
 ## What you need
 
@@ -265,7 +305,7 @@ which has the header row and six example rows.
 by its **Unique ID** — whatever row it sits on, whatever it is called and whatever swimlane it is
 under now. The slide draws it once, under its **current** name and in its **current** swimlane, and
 the change is written in the change log: *renamed (was "the old name")*, *swimlane was "the old
-swimlane"*, and how far its finish and start moved, in calendar days, with both dates. A row with no
+swimlane"*, and how far its start and finish moved, in calendar days, with both dates. A row with no
 Unique ID — or whose Unique ID is on two different rows of one list, which the page names — is
 matched by its swimlane and name instead, and two rows that each carry their own Unique ID are never
 matched by name. Logic links follow a task by its Unique ID too, so a link survives a rename.
@@ -345,17 +385,35 @@ LODESTAR you start removes any such folder older than 5 minutes. A folder that c
 
 The pages, every PowerPoint and PDF, and the Excel downloads' printed header and footer carry the
 CUI marking by default — switch it with the button at the top when your list is not CUI, and all of them follow.
+In the PowerPoint and the PDF the marking at the top and bottom of every slide and page is set in
+**9-point** bold type (LODESTAR 2.6; it was 6 point).
 
-## Limits of 2.5
+## Limits of 2.6
 
 Known, and left for a later version:
 
-* **Do not type a data date digit by digit.** The data date box sets a date as soon as it holds a
-  whole one, even while you are still typing, and the digits that follow change the month again.
-  Typed as 03142025 into a box that showed 12/18/2026, it set 05/18/2026, not 03/14/2025. Set the
-  date with the slider, or pick it with the calendar button in the box, and check the date the box
-  shows before you export or print. (The slider was tried; the calendar button opens a window of
-  the browser's own and was not tried.) LODESTAR 2.4 does the same.
+* **A data date typed in the box was measured in one browser only.** The fix for typing it digit
+  by digit (a typed date is set once, on Enter or when you leave the box) was tried in a headless
+  Chromium: typed as 03142025 into a box that showed 12/18/2026 it set 03/14/2025 once, where
+  2.5 set 05/18/2026. In that browser the first Tab after the year stays inside the box (on its
+  calendar button) and the second leaves it; Microsoft Edge and Google Chrome on Windows were not
+  tried. Check the date the box shows before you export or print. A pick from the calendar
+  button and the slider set the date at once, as before.
+* **The DATA drawer shows the Unique ID column only when the list has one**, while the Excel
+  export always has the column (empty for a list without Unique IDs).
+* **A two-line footer of very long file names sits close to the bottom marking.** With two file
+  names of 255 characters the footer is set small on two lines and its second line stands 0.25 pt
+  clear of the 9-point marking in the PDF (0.75 pt in the PowerPoint, drawn by another program) —
+  measured, nothing overlaps. A footer of three lines (it takes a word longer than a 255-character file name) already
+  touched the 6-point strip in 2.5 and would touch the 9-point one.
+* **The preview's lanes are not drawn exactly as the PDF draws them.** The year's shading no longer
+  runs under the lanes, so each lane is one colour across the page; but the 2-pt gaps between
+  lanes show the slide's ground where the PDF shows the year's shade, and the month and year lines
+  show through the lanes in the preview (the PDF's opaque lanes cover them).
+* **Not every table has the Unique ID and Schedule columns.** The tables that list tasks do (the
+  Timeline's items, Compare's compared items and change log, in the DATA drawer and the Excel
+  export). The per-swimlane summary, the risks and the logic-links sheets, and POLARIS²'s own
+  page tables, have no Schedule column (the Excel export POLARIS² offers does).
 * **A year before 1000 typed in a list is misread or mislabelled.** Such a year is almost always
   a typo — 0026 or 0226 for 2026. "3/28/0026" is read as 2026, with no word (only the years 0002
   to 0099 written this way). "0026-03-28" and "Mar 28 0026" are read as the year 26, and every
@@ -381,9 +439,11 @@ Known, and left for a later version:
 * **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
   must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
   `.mpp` copy the other is still converting.
-* **Not in 2.5:** a finish-variance column (Finish minus a date field you pick, in working days, as
-  MS Project's Finish Variance) — left for later; and dragging a bar to another row, or adding a task
-  or milestone by hand on the slide — planned for LODESTAR 2.6.
+* **Not in 2.6:** a finish-variance column (Finish minus a date field you pick, in working days, as
+  MS Project's Finish Variance); the driving predecessor of each slipped task; one Timeline from
+  several schedules; fields added to the Excel export only; adding a task or a milestone by hand,
+  and swimlane colours you choose; and the page rearranged under title-bar menus — the operator's
+  other requests of 2026-12-18, left for the next two builds.
 
 ---
 

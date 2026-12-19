@@ -20,6 +20,12 @@ fitted, the installers' icon), ADR-0539 (LODESTAR), ADR-0426 (the Boot Screen), 
 >    existing shortcut takes the new picture only from `--shortcut` or a first run from a new folder: a new archive put
 >    in the old one's place writes nothing (ADR-0574).
 
+> **Amended 2026-12-19 by ADR-0577 (LODESTAR 2.6.0).** Item 1 above now reads: with nothing typed, `None` means
+> the status date of the schedule the page draws — on **Compare, the later of the two schedules' status dates** (the
+> PRIOR's when it is the later; the CURRENT's on a tie or when the PRIOR has none), else the computer's date; the
+> Timeline is unchanged (ADR-0571 as amended). The typed date is still one setting for both pages, and it is now set
+> once, when you press Enter or leave the box, not on every digit.
+
 ## Context
 
 The operator's kickoff (2026-09-30) carried four things beside ADR-0540's recorded follow-ups:

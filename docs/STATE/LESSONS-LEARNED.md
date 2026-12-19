@@ -435,6 +435,32 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-19 — LODESTAR 2.6.0 build 1: a layout-shift premise fell to a measurement, parallel builders collided only in byte pins, and a builder's "all modules pass" was refuted by the integrator's run (ADR-0577, session A187)
+
+* **A premise fell to a measurement before any edit.** The plan said 9-pt marking needs the header and legend to move.
+  Probe 3 measured both ways on the unchanged tree: at 9 pt the strip fits with the bottom box 1 pt higher and nothing else
+  moved (13 pin tests, 26 values, re-pinned), while the shifted layout would have cost 34 failures (36 reds, two of them the
+  `pdfdetach` environment pair) and slide capacity. Item 7's premise survived but its mechanism was narrower and its remedy
+  changed: the colour step sits at every 1 January whenever the window spans more than one year, not at the data-date line
+  and not only when the window starts earlier — and confining the year shade to the header strip, not the plan's opaque lane
+  tint, gave the uniformity the PDF already has.
+* **Parallel builders collided only in byte pins, so the pins were set ONCE, on the merged tree, and the change was proved by
+  CLASS.** Builders A (change text, columns), B (marking size) and C (web) touched disjoint source files; the merge conflicted
+  only in digests each had re-pinned for its own change alone. The integrator took one side, re-recorded every pin on the
+  merged tree with B's recording plugin (which first reproduced every old value on `eefc4d65`), and classified every exported
+  PowerPoint, PDF and workbook against `main` part by part, object by object, cell by cell: 2,963 pairs, 0 unclassified, eight
+  deliberately wrong files each refused. A pin you re-record has proved nothing; the class diff is the proof, and it is
+  worth more than the builders' separate probes because it covers the combination.
+* **"All modules pass" was a claim about a snapshot, and the integrator's run refuted it.** Builder C's note said every
+  non-browser LODESTAR module passed after its lead-ruled change to the record (each slot's own status date); the integrator's
+  run of the merged tree found three reds in `test_lodestar_drawn_dates.py` on premises the ruling had made stale (a duplicate
+  JSON key the reader dropped; a carrier with no PRIOR date). The fix is tests-only and mutation-checked, but the lesson is the
+  process one: re-run the FULL chunk after any late commit, not the touched files, and mark in the note which commit a run
+  covers.
+* **The CI split paid for itself on the first build.** Sharding the test job (ADR-0576) took the wait from about 3 hours to
+  about 42 minutes with identical test counts, which made "nothing is green until CI is" affordable for a build that
+  re-pins hundreds of byte values.
+
 ### 2026-12-18 — Splitting CI's test job: three of the plan's premises fell before any edit (ADR-0576, session A187)
 
 * **What happened.** The plan to shard CI's 3-hour test job rested on three premises, each tested before the workflow was
