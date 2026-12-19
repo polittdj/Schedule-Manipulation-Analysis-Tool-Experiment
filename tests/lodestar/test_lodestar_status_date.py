@@ -1,6 +1,9 @@
 """DD (lead rulings R-84 (3), R-88 L1-L10; DESIGN-DD-v3): the data date starts at the schedule's
-status date; on Compare at the CURRENT schedule's; a typed date wins on both pages; the record and
-the Title carry ONLY the status date the slide draws; where that costs a date the page says so.
+status date; on Compare at the CURRENT schedule's — since LODESTAR 2.6 (the operator's request of
+2026-12-18, item 5) at the LATER of the PRIOR's and the CURRENT's; a typed date wins on both pages;
+the record and the Title carry ONLY the status date the slide draws; where that costs a date the
+page says so. The tests written for 2.5's CURRENT-only rule that 2.6 moves are re-pinned BY NAME
+— marked "RE-PINNED (2.6/5)" — the old line kept in a comment beside the new one.
 
 The witnesses of DESIGN-DD-v3 §6, as RULED by R-180 (which adds F1: the reversed-roles alert under
 a typed date; F3: a typed date wins everywhere, R-178 answer 2; F6: no alert after a restore, and no
@@ -206,11 +209,15 @@ def test_compare_starts_at_the_current_schedules_status_date_and_swap_follows(sr
     assert srv.state("timeline")["dataDate"] == CLOCK.isoformat()  # L4: two dates live
     assert "(the CURRENT schedule's status date)" in srv.text("/onepager-compare")
     msg = srv.press("/onepager-compare/swap", {})
-    assert msg == (
-        "Prior and current swapped. The data date is now the CURRENT schedule's status date, "
-        f"{LTF_SD}."
+    # RE-PINNED (2.6/5) — was:
+    #   assert msg == ("Prior and current swapped. The data date is now the CURRENT schedule's "
+    #                  f"status date, {LTF_SD}.")
+    #   assert srv.state("compare")["dataDate"] == LTF_SD
+    assert msg == (  # the later date stays: Swap does not move it, and says so
+        "Prior and current swapped. The data date stays at the PRIOR schedule's status date, the "
+        f"later of the two, {LTF2_SD}."
     )
-    assert srv.state("compare")["dataDate"] == LTF_SD
+    assert srv.state("compare")["dataDate"] == LTF2_SD
     assert "is earlier than the PRIOR's" in srv.text("/onepager-compare")  # W6 (L5)
     srv.press("/onepager-compare/today", {"today": "2025-01-15"})
     assert srv.press("/onepager-compare/swap", {}) == "Prior and current swapped."
@@ -233,8 +240,11 @@ def test_the_record_carries_only_the_drawn_slots_status_date(srv: _Srv) -> None:
 
 
 def test_a_compare_with_an_excel_current_starts_at_the_computers_date(srv: _Srv) -> None:
-    srv.drop("Large_Test_File.xml", LTF, "prior")
-    srv.press("/onepager-compare/mapping", {"slot": "prior", "lane": LANE, "include": FLAG})
+    # RE-PINNED (2.6/5): a PRIOR schedule WITH a status date beside an Excel CURRENT now gives its
+    # date (the other's, when one has none) — was:
+    #   srv.drop("Large_Test_File.xml", LTF, "prior") ... -> st["dataDate"] == CLOCK.isoformat()
+    # The computer's date stands where NEITHER carries one: a PRIOR schedule without a status date
+    _plain_slot(srv, "prior")
     srv.drop("list.xlsx", LIST_XLSX, "current")
     st = srv.state("compare")
     assert st["dataDate"] == CLOCK.isoformat() and "dataDateStatus" not in st
@@ -260,6 +270,8 @@ def test_a_restored_compare_swapped_says_the_restored_file_does_not_record_it(fm
         )
         assert b.state("compare")["dataDate"] == LTF2_SD
         msg = b.press("/onepager-compare/swap", {})
+        # LODESTAR 2.6 (lead ruling, build 1): a restored list whose export recorded no status
+        # date keeps 2.5's CURRENT-only rule exactly — these words are 2.5's, unchanged
         assert b.state("compare")["dataDate"] == CLOCK.isoformat()
         assert msg == (
             "Prior and current swapped. The data date is now the computer's date: the restored "
@@ -446,9 +458,10 @@ def test_the_restore_sentence_states_the_rule_then_this_pages_date(case: str) ->
 # ── R-180 F1 (the operator, R-178 answer 3: "if it is then alert the user"): the reversed-roles
 #    alert shows WHATEVER the data date is — a typed date too (its words drop the clause that is
 #    false there) ──────────────────────────────────────────────────────────────────────────────
+# RE-PINNED (2.6/5) — was: "… ({LTF2_SD}). The data date follows the CURRENT schedule — Swap if …"
 ALERT_DEFAULT = (
     f"The CURRENT schedule's status date ({LTF_SD}) is earlier than the PRIOR's ({LTF2_SD}). The "
-    "data date follows the CURRENT schedule — Swap if the roles are reversed."
+    "data date is the later one, the PRIOR's. Swap if the roles are reversed."
 )
 ALERT_TYPED = (
     f"The CURRENT schedule's status date ({LTF_SD}) is earlier than the PRIOR's ({LTF2_SD}). Swap "
@@ -504,14 +517,19 @@ def test_a_restored_reversed_pair_shows_no_alert_and_no_export_carries_the_prior
     finally:
         a.close()
     body = _inflated(fmt, blob)
-    assert LTF_SD.encode() in body  # the instrument sees the CURRENT's (drawn) date ...
-    assert LTF2_SD.encode() not in body and b"3/10/25" not in body  # ... never the PRIOR's (LAW 1)
+    # RE-PINNED (2.6/5): the slide now draws the PRIOR's (the later) date, so the export carries
+    # THAT one and never the other slot's — was:
+    #   assert LTF_SD.encode() in body  # the instrument sees the CURRENT's (drawn) date ...
+    #   assert LTF2_SD.encode() not in body and b"3/10/25" not in body  # ... never the PRIOR's
+    #   (and after the restore: PRIOR None, CURRENT LTF_SD)
+    assert LTF2_SD.encode() in body  # the instrument sees the drawn (the PRIOR's) date ...
+    assert LTF_SD.encode() not in body and b"2/7/25" not in body  # ... never the undrawn one
     b = _Srv()
     try:
         b.drop(f"c.{fmt}", blob, restore="compare")
-        assert b.st.onepager_prior is not None and b.st.onepager_prior.status_date is None
-        assert b.st.onepager_current is not None
-        assert b.st.onepager_current.status_date == dt.date.fromisoformat(LTF_SD)
+        assert b.st.onepager_prior is not None
+        assert b.st.onepager_prior.status_date == dt.date.fromisoformat(LTF2_SD)
+        assert b.st.onepager_current is not None and b.st.onepager_current.status_date is None
         assert _alerts(b) == []  # L1's cost: the PRIOR's date is not known after a restore
         assert "is earlier than the PRIOR's" not in b.text("/onepager-compare")
     finally:
@@ -567,12 +585,14 @@ def test_a_typed_date_wins_on_compare_and_survives_swap(srv: _Srv) -> None:
     _typed_everywhere(srv, "compare", TYPED)
     srv.press("/onepager-compare/today", {"today": TYPED_LATE})
     _typed_everywhere(srv, "compare", TYPED_LATE)
+    # RE-PINNED (2.6/5) — was: "… drawn at the CURRENT schedule's status date, {LTF_SD}; …" and
+    # the date LTF_SD ("Swap made LTF the CURRENT"); the later date (LTF2's) is now the PRIOR's
     assert srv.press("/onepager-compare/today", {"action": "clear"}) == (
-        "Data date cleared — on this page the red line is drawn at the CURRENT schedule's status "
-        f"date, {LTF_SD}; each page follows its own schedule's status date, or the computer's "
-        "date where it has none."
+        "Data date cleared — on this page the red line is drawn at the PRIOR schedule's status "
+        f"date, the later of the two, {LTF2_SD}; each page follows its own schedule's status "
+        "date, or the computer's date where it has none."
     )
-    assert srv.state("compare")["dataDate"] == LTF_SD  # Swap made LTF the CURRENT
+    assert srv.state("compare")["dataDate"] == LTF2_SD
 
 
 @pytest.fixture(scope="module")
@@ -623,7 +643,8 @@ def test_a_typed_date_wins_after_a_compare_restore_and_its_swap(
         _typed_everywhere(b, "compare", TYPED)
         assert b.press("/onepager-compare/swap", {}) == "Prior and current swapped."
         _typed_everywhere(b, "compare", TYPED)
-        # cleared: the new CURRENT is the restored PRIOR, whose date no export records (L1)
+        # cleared: the new CURRENT is the restored PRIOR, whose date no export records (L1) — a
+        # restored list without a recorded date keeps 2.5's rule (lead ruling, LODESTAR 2.6)
         assert b.press("/onepager-compare/today", {"action": "clear"}) == (
             "Data date cleared — the red line is drawn at the computer's date: the restored file "
             "does not record the CURRENT schedule's status date. Load the schedule itself to use "
@@ -807,8 +828,9 @@ def test_a_compare_export_draws_the_computers_date_when_the_current_has_no_statu
     """The other half of V4: a CURRENT without a status date draws the CLOCK on the Compare export
     even though the Timeline holds a status date (the mutant drew the Timeline's)."""
     _timeline(srv)
-    srv.drop("Large_Test_File.xml", LTF, "prior")
-    srv.press("/onepager-compare/mapping", {"slot": "prior", "lane": LANE, "include": FLAG})
+    # RE-PINNED (2.6/5): a PRIOR WITH a status date would now give its own — was:
+    #   srv.drop("Large_Test_File.xml", LTF, "prior") (+ its mapping)
+    _plain_slot(srv, "prior")  # a PRIOR schedule WITHOUT a status date: neither slot has one
     srv.drop("list.xlsx", LIST_XLSX, "current")
     assert srv.state("compare")["dataDate"] == CLOCK.isoformat()
     assert set(_legends(srv.export("pptx", "compare"))) == {"9/1/26"}
@@ -951,7 +973,7 @@ def test_the_takeaway_names_whose_status_date_a_restored_file_does_not_record(
     try:  # Compare: restored, Swap -> the new CURRENT is the restored PRIOR (no recorded date)
         c.drop("c.pptx", nothing_typed_exports["compare-pptx"], restore="compare")
         c.press("/onepager-compare/swap", {})
-        assert _bracket(c, "/onepager-compare") == (
+        assert _bracket(c, "/onepager-compare") == (  # 2.5's rule kept (lead ruling, 2.6)
             "the computer's date: the restored file does not record the CURRENT schedule's "
             "status date"
         )
@@ -992,12 +1014,23 @@ def test_clearing_on_a_page_without_a_status_date_says_it_follows_the_others(srv
         f"status date, {LTF2_SD}; each page follows its own schedule's status date, or the "
         "computer's date where it has none."
     )
-    # the same words on Compare when it is CURRENT that holds no status date (a PRIOR's does)
+    # RE-PINNED (2.6/5) — was: "the same words on Compare when it is CURRENT that holds no status
+    # date (a PRIOR's does)" == want; a PRIOR's date is now the page's own:
     s2 = _Srv()
     try:
         s2.drop("Large_Test_File.xml", LTF, "prior")
         s2.press("/onepager-compare/mapping", {"slot": "prior", "lane": LANE, "include": FLAG})
         s2.drop("list.xlsx", LIST_XLSX, "current")
+        s2.press("/onepager-compare/today", {"today": TYPED})
+        assert s2.press("/onepager-compare/today", {"action": "clear"}) == (
+            "Data date cleared — on this page the red line is drawn at the PRIOR schedule's status "
+            f"date, the only one of the two, {LTF_SD}; each page follows its own schedule's status "
+            "date, or the computer's date where it has none."
+        )
+        # ... and the old words where NEITHER Compare slot holds one (the Timeline holds one)
+        s2.drop("Large_Test_File.xml", LTF)
+        s2.press("/onepager/mapping", {"slot": "list", "lane": LANE, "include": FLAG})
+        _plain_slot(s2, "prior")
         s2.press("/onepager-compare/today", {"today": TYPED})
         assert s2.press("/onepager-compare/today", {"action": "clear"}) == want
     finally:
@@ -1006,26 +1039,34 @@ def test_clearing_on_a_page_without_a_status_date_says_it_follows_the_others(srv
 
 # ── V12 / V12b (DD-V1): what Swap says of the date — W7c, and nothing when it did not move ──────
 def test_swap_to_a_current_without_a_status_date_says_the_computers_date(srv: _Srv) -> None:
-    w7c = "Prior and current swapped. The data date is now the computer's date."
+    # RE-PINNED (2.6/5): W7c ("Prior and current swapped. The data date is now the computer's
+    # date.") and W7 ("… now the CURRENT schedule's status date, {LTF2_SD}.") are gone — the
+    # date the page starts at is the only status date of the two, whichever slot holds it, so
+    # Swap never moves it. Was: after each Swap below, w7c and CLOCK; after the swap back, W7.
+    stays = (
+        "Prior and current swapped. The data date stays at the PRIOR schedule's status date, the "
+        "only one of the two, {}."
+    )
     # the PRIOR is an Excel list, the CURRENT a schedule WITH a date: Swap makes the list CURRENT
     srv.drop("list.xlsx", LIST_XLSX, "prior")
     srv.drop("Large_Test_File.xml", LTF, "current")
     srv.press("/onepager-compare/mapping", {"slot": "current", "lane": LANE, "include": FLAG})
     assert srv.state("compare")["dataDate"] == LTF_SD
-    assert srv.press("/onepager-compare/swap", {}) == w7c
-    assert srv.state("compare")["dataDate"] == CLOCK.isoformat()
+    assert srv.press("/onepager-compare/swap", {}) == stays.format(LTF_SD)
+    assert srv.state("compare")["dataDate"] == LTF_SD
     # a schedule WITHOUT a status date is the new CURRENT (jacked_up_schedule_1: none)
     s2 = _Srv()
     try:
         _plain_slot(s2, "prior")
         s2.drop("Large_Test_File2.xml", LTF2, "current")
         s2.press("/onepager-compare/mapping", {"slot": "current", "lane": LANE, "include": FLAG})
-        assert s2.press("/onepager-compare/swap", {}) == w7c
-        assert s2.state("compare")["dataDate"] == CLOCK.isoformat()
-        assert s2.press("/onepager-compare/swap", {}) == (  # back: the date is the file's again
-            f"Prior and current swapped. The data date is now the CURRENT schedule's status date, "
-            f"{LTF2_SD}."
+        assert s2.press("/onepager-compare/swap", {}) == stays.format(LTF2_SD)
+        assert s2.state("compare")["dataDate"] == LTF2_SD
+        assert s2.press("/onepager-compare/swap", {}) == (
+            "Prior and current swapped. The data date stays at the CURRENT schedule's status "
+            f"date, {LTF2_SD}."
         )
+        assert s2.state("compare")["dataDate"] == LTF2_SD
     finally:
         s2.close()
 
@@ -1037,7 +1078,10 @@ def test_swap_says_nothing_of_the_date_when_it_did_not_move(srv: _Srv) -> None:
         srv.drop("Large_Test_File.xml", LTF, slot)
         srv.press("/onepager-compare/mapping", {"slot": slot, "lane": LANE, "include": FLAG})
     assert srv.state("compare")["dataDate"] == LTF_SD
-    assert srv.press("/onepager-compare/swap", {}) == plain
+    # RE-PINNED (2.6/5) — was: == plain. Swap now says the date stays (the lead's ruling)
+    assert srv.press("/onepager-compare/swap", {}) == (
+        f"{plain} The data date stays at the CURRENT schedule's status date, {LTF_SD}."
+    )
     assert srv.state("compare")["dataDate"] == LTF_SD
     # NEITHER has one: two Excel lists, and two schedules without a status date
     s2 = _Srv()
@@ -1445,7 +1489,9 @@ def test_the_answer_of_a_compare_action_carries_compares_date_not_the_timelines(
     _pair(srv)  # Compare: PRIOR 2025-02-07, CURRENT 2025-03-10
     assert srv.state("timeline")["dataDate"] == TP1_SD
     on_compare = ("compare", LTF2_SD, False, LTF2_SD, LTF2_SD)
-    swapped = ("compare", LTF_SD, False, LTF_SD, LTF_SD)
+    # RE-PINNED (2.6/5) — was: swapped = ("compare", LTF_SD, False, LTF_SD, LTF_SD) — Swap moved
+    # the date
+    swapped = ("compare", LTF2_SD, False, LTF2_SD, LTF2_SD)
     typed = ("compare", TYPED, True, LTF2_SD, TYPED)
     swap = _api(srv, "swap", {"page": "compare"})
     assert _answer(swap) == swapped and swap["dataDate"] != TP1_SD
@@ -1519,3 +1565,149 @@ def test_the_status_key_and_the_clear_label_follow_each_pages_own_schedule_b(
     assert "dataDateStatus" not in on_timeline and on_compare["dataDateStatus"] == LTF2_SD
     assert _clear_labels(srv, "/onepager") == ["Computer's date"]
     assert _clear_labels(srv, "/onepager-compare") == ["File's status date"]
+
+
+# ── LODESTAR 2.6 (the operator's request of 2026-12-18, item 5, and answer 2: "the most recent
+#    .mpp" = the file with the LATEST status date): on Compare the data date starts at the LATER
+#    of the PRIOR's and the CURRENT's status dates — the other's when one has none, the clock
+#    when neither has one; the Timeline is unchanged; a typed date still wins. The words name the
+#    file whose date it is, and the record carries THAT slot's status date (the date the slide
+#    draws). Red on 4dc85376 (which drew the CURRENT's: 2025-02-07 for a reversed pair). ─────────
+LATEST_PRIOR = "(the PRIOR schedule's status date, the later of the two)"
+
+
+def test_compare_starts_at_the_priors_status_date_when_it_is_the_later(srv: _Srv) -> None:
+    _reversed(srv)  # PRIOR LTF2 (2025-03-10), CURRENT LTF (2025-02-07)
+    st = srv.state("compare")
+    assert (st["dataDate"], st["dataDateChosen"], st.get("dataDateStatus")) == (
+        LTF2_SD,
+        False,
+        LTF2_SD,
+    )
+    page = srv.text("/onepager-compare")
+    assert f"the data date is {LTF2_SD} {LATEST_PRIOR}" in page
+    assert "(the CURRENT schedule's status date)" not in page
+    assert "The data date follows the CURRENT schedule" not in page  # W6 no longer claims it
+    deck = srv.export("pptx", "compare")
+    assert _legend(deck) == ["3/10/25"]
+    assert _statuses(_record(deck)) == {"prior": LTF2_SD}  # the slot whose date the slide draws
+    assert _title(deck)["status"] == {"prior": LTF2_SD}
+    assert srv.state("timeline")["dataDate"] == CLOCK.isoformat()  # the Timeline: unchanged
+
+
+@pytest.mark.parametrize("fmt", ["pptx", "pdf", "xlsx"])
+def test_a_restored_reversed_pair_keeps_the_unrecorded_rule(fmt: str) -> None:
+    """LEAD RULING (build 1): where either slot is a restored list whose export recorded no
+    status date, the page keeps 2.5's rule EXACTLY — the CURRENT's date, else the computer's date
+    said as ``unrecorded`` — never the other slot's date by a plain max. A reversed pair's export
+    records the PRIOR's (the drawn) date; restored, its CURRENT records none: the clock, and why.
+    (So such an export does NOT restore to the date it drew — UNRESOLVED, for the lead.)"""
+    a = _Srv()
+    try:
+        _reversed(a)
+        assert a.state("compare")["dataDate"] == LTF2_SD
+        blob = a.export(fmt, "compare")
+    finally:
+        a.close()
+    b = _Srv()
+    try:
+        msg = b.drop(f"c.{fmt}", blob, restore="compare")
+        assert "(this page: the computer's date)." in msg
+        assert b.st.onepager_prior is not None
+        assert b.st.onepager_prior.status_date == dt.date.fromisoformat(LTF2_SD)
+        st = b.state("compare")
+        assert st["dataDate"] == CLOCK.isoformat() and "dataDateStatus" not in st
+        assert UNRECORDED in b.text("/onepager-compare")
+    finally:
+        b.close()
+
+
+def test_a_restored_current_unrecorded_beside_a_live_prior_with_a_date_keeps_the_clock(
+    srv: _Srv,
+) -> None:
+    """THE LEAD's CASE: a restored CURRENT whose export recorded no status date (a typed export)
+    and a LIVE PRIOR schedule WITH one — the clock and the ``unrecorded`` words, as in 2.5; a
+    plain max would have drawn the PRIOR's 2025-03-10."""
+    a = _Srv()
+    try:
+        _pair(a)
+        a.press("/onepager-compare/today", {"today": TYPED})  # a typed export records no date
+        blob = a.export("pptx", "compare")
+    finally:
+        a.close()
+    srv.drop("c.pptx", blob, restore="compare")
+    srv.press("/onepager-compare/today", {"action": "clear"})
+    srv.drop("Large_Test_File2.xml", LTF2, "prior")  # a live PRIOR with a status date
+    srv.press("/onepager-compare/mapping", {"slot": "prior", "lane": LANE, "include": FLAG})
+    assert srv.st.onepager_prior is not None
+    assert srv.st.onepager_prior.status_date == dt.date.fromisoformat(LTF2_SD)
+    st = srv.state("compare")
+    assert (st["dataDate"], st["dataDateChosen"]) == (CLOCK.isoformat(), False)
+    assert "dataDateStatus" not in st
+    assert _bracket(srv, "/onepager-compare") == (
+        "the computer's date: the restored file does not record the CURRENT schedule's status date"
+    )
+    rec = _record(srv.export("pptx", "compare"))
+    assert _statuses(rec) == {}  # nothing drawn from a status date, nothing recorded
+
+
+def test_swap_leaves_the_later_status_date_where_it_is_and_says_whose_it_is(srv: _Srv) -> None:
+    _pair(srv)  # PRIOR 2025-02-07, CURRENT 2025-03-10: the CURRENT's is the later
+    assert srv.state("compare")["dataDate"] == LTF2_SD
+    assert "(the CURRENT schedule's status date)" in srv.text("/onepager-compare")
+    assert srv.press("/onepager-compare/swap", {}) == (
+        "Prior and current swapped. The data date stays at the PRIOR schedule's status date, the "
+        f"later of the two, {LTF2_SD}."
+    )
+    assert srv.state("compare")["dataDate"] == LTF2_SD  # the later date, now the PRIOR's
+    assert LATEST_PRIOR in srv.text("/onepager-compare")
+    cleared = (
+        "Data date cleared — on this page the red line is drawn at the PRIOR schedule's status "
+        f"date, the later of the two, {LTF2_SD}; each page follows its own schedule's status "
+        "date, or the computer's date where it has none."
+    )
+    srv.press("/onepager-compare/today", {"today": TYPED})
+    assert srv.state("compare")["dataDate"] == TYPED  # a typed date still wins
+    assert srv.press("/onepager-compare/today", {"action": "clear"}) == cleared
+    assert srv.state("compare")["dataDate"] == LTF2_SD
+
+
+def test_a_prior_schedule_beside_an_excel_current_gives_its_status_date(srv: _Srv) -> None:
+    srv.drop("Large_Test_File.xml", LTF, "prior")
+    srv.press("/onepager-compare/mapping", {"slot": "prior", "lane": LANE, "include": FLAG})
+    srv.drop("list.xlsx", LIST_XLSX, "current")
+    st = srv.state("compare")
+    assert st["dataDate"] == LTF_SD and st["dataDateStatus"] == LTF_SD
+    words = "(the PRIOR schedule's status date, the only one of the two)"
+    assert f"the data date is {LTF_SD} {words}" in srv.text("/onepager-compare")
+    deck = srv.export("pptx", "compare")
+    assert _statuses(_record(deck)) == {"prior": LTF_SD} and _legend(deck) == ["2/7/25"]
+
+
+def test_the_later_status_slot_rule() -> None:
+    """The rule itself, on bare documents: PRIOR only when its date is later than the CURRENT's
+    or the CURRENT has none (and a CURRENT is loaded); a tie, or no date at all, is CURRENT."""
+
+    class _Doc:
+        def __init__(self, sd: str | None, *, restored: bool = False) -> None:
+            self.status_date = dt.date.fromisoformat(sd) if sd else None
+            # a restored derived list holds no schedule and no digest (``status_unrecorded``)
+            self.derived, self.schedule, self.schedule_digest = (
+                ("schedule", None, "") if restored else ("", object(), "d")
+            )
+
+    early, late = _Doc(LTF_SD), _Doc(LTF2_SD)
+    cases = [
+        (late, early, "prior"),
+        (early, late, "current"),
+        (early, _Doc(LTF_SD), "current"),  # a tie: the CURRENT's
+        (early, _Doc(None), "prior"),
+        (_Doc(None), early, "current"),
+        (_Doc(None), _Doc(None), "current"),
+        (late, None, "current"),  # no CURRENT loaded: no Compare slide, nothing moves
+        (None, early, "current"),
+    ]
+    unrecorded = _Doc(None, restored=True)  # the lead's ruling: 2.5's rule, the CURRENT's
+    cases += [(late, unrecorded, "current"), (unrecorded, early, "current")]
+    got = [(sp.status_slot(p, c), want) for p, c, want in cases]
+    assert [g for g, w in got] == [w for g, w in got]

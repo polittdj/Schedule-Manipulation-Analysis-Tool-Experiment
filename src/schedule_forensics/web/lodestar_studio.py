@@ -127,6 +127,7 @@ from schedule_forensics.web.onepager_common import (
     compare_source,
     data_date_basis,
     page_status_date,
+    status_words,
     timeline_source,
     uid_card,
 )
@@ -568,7 +569,9 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
         chosen,
         slides=len(deck.pages),
         lanes=lanes,
-        basis=basis_words(data_date_basis(st, "timeline", today), compare=False),
+        basis=basis_words(
+            data_date_basis(st, "timeline", today), False, status_words(st, "timeline")
+        ),
     )
     ms = sum(i.milestone for i in view.items)
     # nothing is left off for space (ruling 23): the deck's notes, its K-slides sentence first
@@ -674,7 +677,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         win,
         today,
         chosen,
-        basis=basis_words(data_date_basis(st, "compare", today), compare=True),
+        basis=basis_words(data_date_basis(st, "compare", today), True, status_words(st, "compare")),
     )
     # the notices' headings name the pair as it is: two lists, two schedules, or two files
     said = cdoc.said
@@ -738,12 +741,13 @@ def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) ->
         # WHATEVER the data date is — the operator's rule is unconditional ("if it is then alert
         # the user", R-178 answer 3; R-180 F1): the roles drive every slip on the slide, typed
         # date or not. Under a typed date the clause about the data date is false, so it goes.
-        # Page-only, never on the slide (R-88 L6).
+        # Page-only, never on the slide (R-88 L6). Since LODESTAR 2.6 the data date starts at the
+        # LATER status date — here the PRIOR's — and the clause says so.
         p = getattr(st.onepager_prior, "status_date", None)
         c = getattr(st.onepager_current, "status_date", None)
         if p is not None and c is not None and c < p:
             follows = (
-                " The data date follows the CURRENT schedule —" if st.onepager_today is None else ""
+                " The data date is the later one, the PRIOR's." if st.onepager_today is None else ""
             )
             model.notices.append(
                 Notice(
@@ -2838,7 +2842,8 @@ TOUR: tuple[tuple[str, str, str], ...] = (
         "datadate",
         "Set the data date",
         "The red line, its caption and the legend follow the date you set here on both pages and "
-        "in every PowerPoint. Leave it blank and each page starts at its schedule's status date — "
+        "in every PowerPoint. Leave it blank and each page starts at its schedule's status date "
+        "(on Compare, the later of the two) — "
         "or, for a list or a schedule without one, the computer's date.",
     ),
     (

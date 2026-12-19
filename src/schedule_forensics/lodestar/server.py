@@ -661,7 +661,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _dates(self, page: str = "timeline") -> tuple[dt.date, dt.date]:
         """``(data date, prepared)`` of ``page``: the data date is the operator's when set, else
-        the status date of the schedule that page draws (DD, R-84 (3): Compare's CURRENT), else
+        the status date of the schedule that page draws (DD, R-84 (3); Compare: the later of the
+        two, LODESTAR 2.6), else
         the clock; ``prepared`` is the clock — the server's fixed one when a test gave it one,
         else the computer's date. ONE setting for both pages, a per-page default (R-88 L4)."""
         st = self.server.state

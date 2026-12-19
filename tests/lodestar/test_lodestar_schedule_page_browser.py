@@ -362,13 +362,15 @@ _DRAWS_MARKS = frozenset({"mapped", "six"})
 @pytest.mark.parametrize("scope", list(STATES), indirect=True)
 def test_every_state_reads_in_every_view(browser: Any, scope: Scope) -> None:
     """C0-5 / item 8 over EVERY state: the four views with scripting on (each asserted to be the
-    view painted: ``dataset.theme``) and Dark with scripting off (a no-script page has ONE view)
+    view painted: ``dataset.theme``) and Bright with scripting off (a no-script page has ONE view:
+    the served ``<html>``'s, Bright since LODESTAR 2.6 — Dark before)
     — every text reaches WCAG AA (the lead's sweep, made to say what it judged: a sweep that
     judged no card text proves nothing of one); and the five marks, as the script set them from
     the state's data too, make no element and no attribute (item 6 (d) in the DOM)."""
     s, state = scope.server, scope.state
     failures: list[str] = []
-    runs = [(view, True) for view in VIEWS] + [("dark", False)]
+    # RE-PINNED (LODESTAR 2.6, item 4: the default view is Bright) — was: [("dark", False)]
+    runs = [(view, True) for view in VIEWS] + [("bright", False)]
     for view, script in runs:
         with _tab(browser, _url(s, state.page), view=view, script=script) as pg:
             if script:
