@@ -299,3 +299,139 @@ def test_the_timeline_deck_here_carries_a_links_annex() -> None:
     pages = _pdf_pages(data)
     assert len(pages) == len(deck.pages) + 1, (len(deck.pages), len(pages))
     assert _pdf_block(pages[-1][1], "Links between slides"), "the last page is not the links annex"
+
+
+# ── the marking can be SEEN (verifier F2, LAW 1) ────────────────────────────────────────────
+#
+# Everything above reads the content stream and poppler's TEXT — and poppler reads text that a
+# later shape paints over. The verifier's mutant M3 (an opaque white bar over the bottom strip of
+# deck pages 2 .. K, painted after the page) wiped the strip's ink (1737 dark pixels -> 0) and
+# every test here stayed green. So this one RENDERS every page with poppler's pdftoppm and looks
+# at the pixels inside each marking word's own box (poppler's ``-bbox``):
+#
+# * as exported, every word box holds the marking's ink (pixels darker than INK_BELOW — the
+#   marking's colour 4B2E83 renders at grey ~64 on white — over at least INK_SHARE of the box);
+# * rendered again with the two strips NOT painted (``_marking_strips`` a no-op, in memory), the
+#   same boxes hold NO ink — so the ink seen above is the marking's, not something else's.
+#
+# Only the PDF: the .pptx would need LibreOffice to paint it AND poppler to rasterise it, and the
+# one CI job with LibreOffice installs no poppler (nor does any other — ADR-0555), so a PPTX twin
+# could only ever skip there. A missing pdftoppm / pdftotext SKIPS by name, as every poppler test
+# in this suite does — and NO CI job installs poppler today, so in CI this test SKIPS (like the
+# poppler test above): until a job that a merge waits for installs poppler-utils and fails on a
+# skip, it is a local witness only (UNVERIFIED in CI; the wiring is the lead's ruling). No Pillow:
+# pdftoppm's PGM is read with the standard library.
+#
+# MUTATIONS (QC-1), run on a scratch copy of src/: M3 above turns this test red by name, page 2's
+# bottom strip ("is not seen (0 px of ink)"); M1 (the strips painted white, ``_CUI`` -> FFFFFF in
+# ``_marking_strips``) turns it red by name on the first page, the same words; M4 (a 1-pt black bar
+# across the top strip, painted after the frame) turns it red by name ("px of other ink").
+
+#: a rendered pixel darker than this is ink (8-bit grey; the page is white, 255)
+INK_BELOW = 160
+#: the render's resolution: a 9-pt bold glyph is ~18 px tall at 144 dpi
+DPI = 144
+#: the least share of a marking word's box its ink must cover (measured at 144 dpi on these
+#: exports: 0.19 at the least — the "•" — so a strip half wiped still reads short somewhere)
+INK_SHARE = 0.10
+
+
+def _multi_page_exports(marking: str) -> Iterator[tuple[str, bytes]]:
+    """Every PDF of :func:`_exports` that has MORE than one page: each one-slide case that leaves
+    rows off (its annex), the K-slide Timeline deck (with its links annex), the K-slide Compare
+    deck."""
+    for case, kind, data in _exports(marking):
+        if kind == "pdf" and len(_pdf_pages(data)) >= 2:
+            yield case, data
+
+
+def _grey_pages(exe: str, path: Path) -> list[tuple[int, int, bytes]]:
+    """Every page of ``path`` as poppler RENDERS it: ``(width, height, 8-bit grey)`` at
+    :data:`DPI` — binary PGMs, read with the standard library."""
+    stem = path.with_suffix("")
+    subprocess.run(
+        [exe, "-r", str(DPI), "-gray", str(path), str(stem)],
+        capture_output=True,
+        timeout=300,
+        check=True,
+    )
+    files = sorted(
+        path.parent.glob(f"{stem.name}-*.pgm"), key=lambda p: int(p.stem.rsplit("-", 1)[1])
+    )
+    pages = []
+    for f in files:
+        data = f.read_bytes()
+        head = re.match(rb"P5\s+(\d+)\s+(\d+)\s+255\s", data)
+        assert head is not None, f"pdftoppm did not write a binary PGM: {f.name}"
+        width, height = int(head.group(1)), int(head.group(2))
+        body = data[head.end() :]
+        assert len(body) == width * height, f.name
+        pages.append((width, height, body))
+    return pages
+
+
+def _ink(page: tuple[int, int, bytes], box: tuple[float, float, float, float]) -> int:
+    """The dark pixels inside ``box`` (points, y down) of a rendered ``page``."""
+    width, height, grey = page
+    s = DPI / 72.0
+    x0, y0 = max(0, int(box[0] * s)), max(0, int(box[1] * s))
+    x1, y1 = min(width, int(box[2] * s) + 1), min(height, int(box[3] * s) + 1)
+    return sum(
+        1 for y in range(y0, y1) for v in grey[y * width + x0 : y * width + x1] if v < INK_BELOW
+    )
+
+
+def _bare_exports(marking: str) -> dict[str, bytes]:
+    """:func:`_multi_page_exports` again with the two strips NOT painted — ``_marking_strips`` a
+    no-op, in memory, restored before this returns."""
+    real = pdf_mod._marking_strips
+    pdf_mod._marking_strips = lambda *_a, **_k: None
+    try:
+        return dict(_multi_page_exports(marking))
+    finally:
+        pdf_mod._marking_strips = real
+
+
+@pytest.mark.parametrize(
+    "marking", [CUI_MARKING, UNCLASSIFIED_MARKING], ids=["cui", "unclassified"]
+)
+def test_the_marking_is_visible_in_both_strips_of_every_page_of_a_multi_page_pdf(
+    marking: str, tmp_path: Path
+) -> None:
+    """Every page of every multi-page PDF, rendered: each marking word's box (poppler's own, in
+    the top and the bottom strip) holds the marking's ink as exported, and NO ink when the strips
+    are not painted — a shape painted over a strip, or a strip painted in white, reads 0."""
+    totext, toppm = shutil.which("pdftotext"), shutil.which("pdftoppm")
+    if not totext or not toppm:
+        pytest.skip("poppler's pdftotext / pdftoppm is not on PATH: nothing to render the PDF with")
+    want = marking.split()
+    cases, bares = dict(_multi_page_exports(marking)), _bare_exports(marking)
+    assert set(bares) == set(cases)
+    assert {"timeline-deck", "compare-deck", "timeline-left-off", "compare-left-off"} <= set(cases)
+    pages_seen = 0
+    for case, data in cases.items():
+        shown, bare = tmp_path / f"{case}.pdf", tmp_path / f"{case}-bare.pdf"
+        shown.write_bytes(data)
+        bare.write_bytes(bares[case])
+        heights = [h for h, _s in _pdf_pages(data)]
+        words = _poppler_words(totext, shown)
+        seen, unseen = _grey_pages(toppm, shown), _grey_pages(toppm, bare)
+        assert len(words) == len(seen) == len(unseen) == len(heights) >= 2, case
+        for k, height in enumerate(heights, start=1):
+            page_words = words[k - 1]
+            for where, band in (
+                ("top", [w for w in page_words if w[3] <= 12.0]),
+                ("bottom", [w for w in page_words if w[1] >= height - 12.0]),
+            ):
+                band = sorted(b for b in band if b[4] in want)
+                assert [b[4] for b in band] == want, (case, k, where, "poppler did not read it")
+                for xmin, ymin, xmax, ymax, text in band:
+                    box = (xmin, ymin, xmax, ymax)
+                    ink, area = _ink(seen[k - 1], box), (xmax - xmin) * (ymax - ymin)
+                    assert ink >= INK_SHARE * area * (DPI / 72.0) ** 2, (
+                        f"{case} page {k} {where} strip: “{text}” is not seen ({ink} px of ink)"
+                    )
+                    other = _ink(unseen[k - 1], box)
+                    assert other == 0, f"{case} page {k} {where}: {other} px of other ink"
+            pages_seen += 1
+    assert pages_seen >= 11, pages_seen  # 2 + 2 + 4 + 3 pages, measured
