@@ -39,9 +39,7 @@ import datetime as dt
 import json
 import re
 import socketserver
-import struct
 import threading
-import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -50,6 +48,7 @@ from typing import Any
 from xml.sax.saxutils import escape
 
 import pytest
+from png_pixels import Png
 
 from reports import page_space_population as pop
 from reports.test_onepager_schedule_tables import (
@@ -342,29 +341,10 @@ _SCREEN = r"""([x, y]) => { const svg = document.querySelector('#lsSlide svg');
   return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]; }"""
 
 
-def _png_rgb(data: bytes) -> tuple[int, int, int]:
-    """The first pixel of a PNG (8-bit RGB or RGBA, as Chromium writes a screenshot): std-lib
-    only. A 1 x 1 image's one row: every PNG filter of a first pixel leaves it as stored."""
-    assert data[:8] == b"\x89PNG\r\n\x1a\n"
-    pos, idat, colour = 8, b"", 0
-    while pos < len(data):
-        n, kind = struct.unpack(">I4s", data[pos : pos + 8])
-        body = data[pos + 8 : pos + 8 + n]
-        if kind == b"IHDR":
-            assert body[8] == 8, "8-bit samples"
-            colour = body[9]
-        elif kind == b"IDAT":
-            idat += body
-        pos += 12 + n
-    raw = zlib.decompress(idat)
-    assert colour in (2, 6), colour  # RGB / RGBA
-    return raw[1], raw[2], raw[3]
-
-
 def _pixel(page: Any, x: float, y: float) -> tuple[int, int, int]:
     sx, sy = page.evaluate(_SCREEN, [x, y])
     shot = page.screenshot(clip={"x": int(sx), "y": int(sy), "width": 1, "height": 1})
-    return _png_rgb(shot)
+    return Png(shot).getpixel((0, 0))  # std-lib only (png_pixels): CI has no Pillow
 
 
 def _rgb(css: str) -> tuple[int, int, int]:

@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import collections
 import datetime as dt
-import io
 import re
 import socketserver
 import threading
@@ -32,6 +31,7 @@ from typing import Any
 
 import pytest
 from lodestar_probe import ROWS, form, upload
+from png_pixels import Png
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from web.browser_chrome import chrome_kwargs
@@ -48,7 +48,6 @@ OLD_YEAR = "height: L.lanes_y1 - L.year_y0"
 @pytest.fixture(scope="module")
 def browser() -> Iterator[Any]:
     pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
-    pytest.importorskip("PIL", reason="Pillow reads the screenshot's pixels")
     from playwright.sync_api import sync_playwright
 
     pw = sync_playwright().start()
@@ -120,7 +119,7 @@ def _over(hue: tuple[int, int, int], ground: tuple[int, int, int]) -> tuple[int,
     return r, g, b
 
 
-def _mode(img: Any, x: int, y0: int, y1: int) -> tuple[tuple[int, int, int], float]:
+def _mode(img: Png, x: int, y0: int, y1: int) -> tuple[tuple[int, int, int], float]:
     """The commonest colour of pixel column ``x`` over rows ``y0`` … ``y1``, and its share."""
     seen = collections.Counter(img.getpixel((x, y))[:3] for y in range(y0, y1))
     (colour, n), *_ = seen.most_common(1)
@@ -131,8 +130,6 @@ def _bands(browser: Any, port: int, page: str, view: str, *, media: str = "scree
     """Every place a swimlane's colour is NOT the one colour it should be, sampled 4 slide units
     left and right of each 1-January line (and mid-way through each year) in every lane — and,
     as a control, that the header strip still shades a shaded year."""
-    from PIL import Image
-
     ctx = browser.new_context(
         viewport={"width": 1440, "height": 900}, device_scale_factor=1, reduced_motion="reduce"
     )
@@ -151,7 +148,7 @@ def _bands(browser: Any, port: int, page: str, view: str, *, media: str = "scree
         shot = tab.screenshot(clip={"x": x, "y": y, "width": w, "height": h})
     finally:
         ctx.close()
-    img = Image.open(io.BytesIO(shot)).convert("RGB")
+    img = Png(shot)  # std-lib only (png_pixels): CI installs no Pillow
     k, dx, dy = g["ctm"]  # slide units -> screenshot pixels (the svg letterboxes in print)
 
     def px(v: float) -> int:
