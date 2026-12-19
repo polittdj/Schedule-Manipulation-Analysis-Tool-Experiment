@@ -355,9 +355,13 @@ def _old_export(st: Any, page: str, kind: str, today: dt.date) -> bytes:
 #: as the program at 52435142 wrote them (its ``onepager_pptx`` … ``compare_workbook``: the
 #: one-slide export path) — printed by ``scratch/Px-builder/probes/q6_head_f3.py`` on a
 #: ``git archive 52435142`` copy. NUMBERS.
+#: LODESTAR 2.6 (the CUI marking strips at ``pptx.MARKING_PT`` = 9 pt, the bottom strip 1 pt up)
+#: re-pinned the pptx and pdf digests: each file is the old one but for its two marking strips —
+#: every other part, shape, object and content-stream block byte for byte (build 1, builder B's
+#: ``diffcheck.py``, old tree against new).
 F3_DIGESTS = {
-    "pptx": "d703f5a055fa7b3918e5e01158f731c415b7e94fabd26a72aec45df9567f83e9",
-    "pdf": "a529da54bafeb24bb0e4efab446e4fcbfa422b08bc360aacf4394d93724a825f",
+    "pptx": "2ce98328abc633124604ccfe89a94c802e18739eeff407f0db4d89c698c89ea3",
+    "pdf": "aaa2b3e9cb72e7eede7ea48f6ee6bb5747cee31dd752d519fab8c63dafbefc9b",
     "xlsx": "95d4c459d4b18b07275474b4a39d75ea5449a7fb8b3f0b88a6911856734f72f7",
 }
 #: LODESTAR 2.5.0, C' (lead rulings R-86, R-90 item 5: the F3 pin SPLIT, as R-88 L9 splits it) —
@@ -369,10 +373,14 @@ F3_DIGESTS = {
 #: WAS shaded 319/372 = 0.857527 and is not now. The case still enters the OLD digest, as the
 #: export of the same session with that one done part put back — which must be the old bytes —
 #: and its new bytes are pinned below (printed by C2A's probe ``f3_cases.py`` on the tree).
+#: LODESTAR 2.6 (the CUI marking strips at ``pptx.MARKING_PT`` = 9 pt, the bottom strip 1 pt up)
+#: re-pinned the pptx and pdf: each file is the old one but for its two marking strips — every other
+#: part, shape, object and content-stream block byte for byte (build 1, builder B's
+#: ``diffcheck.py``, old tree against new).
 F3_MOVED = {"large-test-file-Honeycutt": ("3948", 0.857527)}
 F3_MOVED_NOW = {
-    "pptx": "d47557e918c8390a20453f9e952341b366aeb065805a871849c1a1b23dc2a0b1",
-    "pdf": "e6efe57d2018f9e54fc03ce2ffcbbd4436ecbe31de2300afaf6254b0b850385c",
+    "pptx": "550b25eb38adaed48a8427c258d7960b1c018752809ebf876a0416ec7bc725da",
+    "pdf": "758c39218bc6506003e561874d819d0ff5e762df8b113ad2e11729f209aa5490",
     "xlsx": "3eb3629cf456cff5a6780568fab6ac91e1a32194d5555609b7b737feaf5ccb77",
 }
 

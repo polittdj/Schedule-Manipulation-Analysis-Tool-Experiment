@@ -90,6 +90,10 @@ from schedule_forensics.reports.pptx import (
     FOOT_PT,
     LANE_PALETTE,
     LANE_TONE,
+    MARKING_BOTTOM_UP,
+    MARKING_BOX_H,
+    MARKING_PT,
+    MARKING_TOP_Y,
     PRODUCT,
     RISK_COLORS,
     caption_box,
@@ -778,23 +782,30 @@ def _is_risk(p: Any) -> bool:
     return str(getattr(p, "kind", "item")) == "risk"
 
 
+def _marking_strips(pg: _Page, w: float, h: float, marking: str) -> None:
+    """The two CUI marking strips, top and bottom, across a ``w`` x ``h`` page (Law 1) — the
+    deck writer's own (:data:`~schedule_forensics.reports.pptx.MARKING_PT`, its boxes): bold,
+    centred, in the marking's colour, on the slide's page, the annex's and the links annex's."""
+    for name, y in (("top", MARKING_TOP_Y), ("bottom", h - MARKING_BOTTOM_UP)):
+        pg.text(
+            0,
+            y,
+            w,
+            MARKING_BOX_H,
+            [marking],
+            MARKING_PT,
+            _CUI,
+            bold=True,
+            align="ctr",
+            name=f"CUI marking ({name})",
+        )
+
+
 def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -> None:
     """Everything above the lanes, shared by both slides: the two CUI strips, the title and
     subtitle, the year bands and labels, the dotted month lines and labels, the year lines and
     the header rule out to ``right`` (the chart's edge, or the summary column's on Compare)."""
-    pg.text(0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)")
-    pg.text(
-        0,
-        lay.h - 9,
-        lay.w,
-        8,
-        [marking],
-        6,
-        _CUI,
-        bold=True,
-        align="ctr",
-        name="CUI marking (bottom)",
-    )
+    _marking_strips(pg, lay.w, lay.h, marking)
     # the title and the subtitle as the layout fitted them (ADR-0545): size, lines, baselines
     for name, lines, pt, y, width, h in header_blocks(lay, right):
         title = name == "Title"
@@ -1115,21 +1126,7 @@ def _annex(lay: Layout | CompareLayout, marking: str) -> list[_Page]:
     pages: list[_Page] = []
     for k in range(count):
         pg = _Page()
-        pg.text(
-            0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)"
-        )
-        pg.text(
-            0,
-            lay.h - 9,
-            lay.w,
-            8,
-            [marking],
-            6,
-            _CUI,
-            bold=True,
-            align="ctr",
-            name="CUI marking (bottom)",
-        )
+        _marking_strips(pg, lay.w, lay.h, marking)
         said = _ANNEX_HEAD if lay.left_off else _ANNEX_NOTE_HEAD
         head = said if count == 1 else f"{said} ({k + 1} of {count})"
         pg.text(x, 14, width, 14, [head], 10, _INK, bold=True, name="Left off: heading")
@@ -1489,21 +1486,7 @@ def _links_annex(deck: Deck, marking: str, source: str) -> list[_Page]:
     pages: list[_Page] = []
     for k in range(sheets):
         pg = _Page()
-        pg.text(
-            0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)"
-        )
-        pg.text(
-            0,
-            lay.h - 9,
-            lay.w,
-            8,
-            [marking],
-            6,
-            _CUI,
-            bold=True,
-            align="ctr",
-            name="CUI marking (bottom)",
-        )
+        _marking_strips(pg, lay.w, lay.h, marking)
         head = LINKS_ANNEX_HEAD if sheets == 1 else f"{LINKS_ANNEX_HEAD} ({k + 1} of {sheets})"
         pg.text(x, 14, width, 14, [head], 10, _INK, bold=True, name="Links between slides")
         for i, line in enumerate(rows[k * per : (k + 1) * per]):

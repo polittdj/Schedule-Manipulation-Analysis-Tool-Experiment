@@ -264,10 +264,14 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
 #: container, so the fixture below is this builder's, and its digests were made on the PRISTINE
 #: tree: ``cd <archive of cc165f5> && PYTHONPATH=$PWD/src:$PWD/tests python -u sched_zero.py``
 #: (``$B/scratch/D2a/probes/sched_zero.py``; run twice, identical).
+#: LODESTAR 2.6 (the CUI marking strips at ``pptx.MARKING_PT`` = 9 pt, the bottom strip 1 pt up)
+#: re-pinned the pptx and pdf digests (the layout's are unchanged): each file is the old one but for
+#: its two marking strips — every other part, shape, object and content-stream block byte for byte
+#: (build 1, builder B's ``diffcheck.py``, old tree against new).
 Z_DIGESTS = {
-    "Z1": ("37b1018de4cc18e7", "41922ce8f65c9633", "816c7a264841f828"),
-    "Z2": ("46e139dce66f7658", "4c30593e0d8f56e8", "dcb98e1ad6ead404"),
-    "Z3": ("46e139dce66f7658", "9f8edb0bfd8908e2", "4c3bc68ce820be15"),
+    "Z1": ("37b1018de4cc18e7", "e90fa4b2fcec3689", "2723ec94ceeb32a5"),
+    "Z2": ("46e139dce66f7658", "32ac3d64c15bc5b2", "bb19317caae5b490"),
+    "Z3": ("46e139dce66f7658", "29a517dfbafce362", "52265957b1ae8432"),
 }
 
 

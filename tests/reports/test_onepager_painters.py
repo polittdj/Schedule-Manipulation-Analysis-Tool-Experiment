@@ -1574,15 +1574,19 @@ def test_mutation_an_inside_run_set_as_an_outside_one_is_named(
 #: PRISTINE checkout (main @ 78685917, LODESTAR 2.2.1 — before the dates at the bar) writes for
 #: the same population case with this module's ``MARKING`` and ``SOURCE``. An oracle this tree
 #: did not produce: the files were written by main's own code.
+#: LODESTAR 2.6 (the CUI marking strips at ``pptx.MARKING_PT`` = 9 pt, the bottom strip 1 pt up)
+#: re-pinned the sixteen: each file is the old one but for its two marking strips — every other
+#: part, shape, object and content-stream block byte for byte (build 1, builder B's
+#: ``diffcheck.py``, old tree against new).
 _MAIN_BYTES = {
-    ("compare", "operator"): ("e7978a06febcc5ac", "ddcfcdad2dc61d10"),
-    ("compare", "long-lanes"): ("108ee7264e319f3b", "3812c4595a813828"),
-    ("compare", "dense"): ("d77160f84be258c2", "271710b44bda8d55"),
-    ("compare", "wrapped"): ("46dbf73e211c5af1", "158f645ed7fcf6af"),
-    ("timeline", "operator"): ("a20618fe245f8979", "06b7954adfdb544c"),
-    ("timeline", "long-lanes"): ("1be4a7267506c6ef", "7c2bc643348c9163"),
-    ("timeline", "dense"): ("48d032efe5e8afe4", "323ac8c2c27a7a7d"),
-    ("timeline", "wrapped"): ("4df92f7c5b646a48", "e1496e1f51819c95"),
+    ("compare", "operator"): ("c97bce7655cd0402", "40e48fda4311b1f8"),
+    ("compare", "long-lanes"): ("295b733f3afa8b71", "e9ecab5c166fa63e"),
+    ("compare", "dense"): ("ea2112fa7f2a249a", "09613b1b55ac1761"),
+    ("compare", "wrapped"): ("ce185fba743c7691", "65a83b7961213555"),
+    ("timeline", "operator"): ("f7e1edaf22a4078f", "4ecc7c74e090d704"),
+    ("timeline", "long-lanes"): ("fa13310a28eef1ed", "bf77e8fb91c78088"),
+    ("timeline", "dense"): ("e32adebb9b3cd80f", "86eb7eccd61a5798"),
+    ("timeline", "wrapped"): ("d2f5c8f55dbec819", "d8ec5044bc549f27"),
 }
 
 
