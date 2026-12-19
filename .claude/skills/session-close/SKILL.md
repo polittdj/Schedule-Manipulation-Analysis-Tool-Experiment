@@ -136,17 +136,24 @@ git push -u origin <branch>                        # retry 2s/4s/8s/16s on netwo
 - **If the PR for the designated branch is already merged**, treat follow-up work as a fresh change:
   restart the branch from the latest default branch and open a **new** PR. Never stack new commits on
   already-merged history.
-- CI takes ~11 min to register checks; `test (3.11)`/`test (3.13)` run ~30 min. On a PR that touches
-  the installers, **twelve** checks must go green: `test (3.11)` · `test (3.13)` ·
-  `browser (measured-box proof)` · `print marking (Law 1, every sheet)` · `floor (declared minimum)` ·
+- CI takes ~11 min to register checks. Since ADR-0576 the suite runs split: six `test shard` jobs per
+  Python and three `floor shard` jobs, ~30-40 min each (they ran ~3 h and ~1.4 h unsplit), and
+  `test (3.11)` / `test (3.13)` / `floor (declared minimum)` are the verdicts over their shards (the
+  coverage gates run in `test (…)`). On a PR that touches the installers, **27** checks must go
+  green: `test shard (3.11, 1/6)` · `test shard (3.11, 2/6)` · `test shard (3.11, 3/6)` ·
+  `test shard (3.11, 4/6)` · `test shard (3.11, 5/6)` · `test shard (3.11, 6/6)` ·
+  `test shard (3.13, 1/6)` · `test shard (3.13, 2/6)` · `test shard (3.13, 3/6)` ·
+  `test shard (3.13, 4/6)` · `test shard (3.13, 5/6)` · `test shard (3.13, 6/6)` · `test (3.11)` ·
+  `test (3.13)` · `browser (measured-box proof)` · `print marking (Law 1, every sheet)` ·
+  `floor shard (1/3)` · `floor shard (2/3)` · `floor shard (3/3)` · `floor (declared minimum)` ·
   `cui-guard (Law 1 blocklist over this push/PR's diff)` · `lodestar on Python 3.10 (ubuntu-latest)` ·
   `lodestar on Python 3.10 (windows-latest)` · `lodestar on Python 3.10 (macos-latest)` · `check` ·
-  `linux` · `windows` (counted from `ci.yml` and `installer-smoke.yml`, 2026-12-08; `print marking` added by ADR-0568, 2026-12-11). `floor` is new in
+  `linux` · `windows` (counted from `ci.yml` and `installer-smoke.yml`, 2026-12-18; `print marking` added by ADR-0568, 2026-12-11; the shards by ADR-0576). `floor` is new in
   ADR-0346 — it installs at `constraints/floor.txt`, asserts the pins actually bound, then runs the
-  suite and parity. `check` needs `test`, `floor`, `cui-guard`, `lodestar-py310` and `print-marking` (not `browser`).
+  suite and parity. `check` needs `test`, `test-shard`, `floor`, `floor-shard`, `cui-guard`, `lodestar-py310` and `print-marking` (not `browser`).
   `linux`/`windows` come from `installer-smoke.yml`, which is **path-filtered** to `installer/**`,
   `tools/installer/**` and its own workflow file — so a PR outside those paths legitimately shows
-  **ten**. Confirm which set applies before calling a run incomplete.
+  **25**. Confirm which set applies before calling a run incomplete.
 
 ## 9. Do not merge mid-round
 

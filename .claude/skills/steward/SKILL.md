@@ -33,16 +33,19 @@ merge or approve). Where this file and a harness "never" disagree, the "never" w
 
 ## 2. What "green" means here — read `ci.yml`, not memory
 
-- `.github/workflows/ci.yml`: jobs `test (3.11)` · `test (3.13)` · `floor (declared minimum)` ·
-  `browser (measured-box proof)` · `cui-guard (Law 1 blocklist over this push/PR's diff)` ·
+- `.github/workflows/ci.yml`: jobs `test shard (…, k/6)` (six per Python) and `test (3.11)` ·
+  `test (3.13)` over them, `floor shard (k/3)` and `floor (declared minimum)` over them (ADR-0576) ·
+  `browser (measured-box proof)` · `print marking (Law 1, every sheet)` ·
+  `cui-guard (Law 1 blocklist over this push/PR's diff)` ·
   `lodestar on Python 3.10 (…)` on ubuntu-latest, windows-latest and macos-latest · `check`
-  (needs `test`, `floor`, `cui-guard`, `lodestar-py310`; `browser` is NOT in its `needs`). A concurrency group per ref
+  (needs `test`, `test-shard`, `floor`, `floor-shard`, `cui-guard`, `lodestar-py310`, `print-marking`;
+  `browser` is NOT in its `needs`). A concurrency group per ref
   with `cancel-in-progress: true`: **every push cancels the previous run** — a cancelled run is not
   a verdict, and the PR's verdict is read on its FINAL head only.
 - `.github/workflows/installer-smoke.yml` (`linux` · `windows`) is **path-filtered** to
   `installer/**`, `tools/installer/**` and its own file: a PR that rebuilt the installers shows
-  **eleven** checks; a docs-only or `.claude/`-only PR legitimately shows **nine** (counted from both
-  workflow files, 2026-12-08). Confirm which set applies before calling a run incomplete.
+  **27** checks; a docs-only or `.claude/`-only PR legitimately shows **25** (counted from both
+  workflow files, 2026-12-18, after ADR-0576's shards). Confirm which set applies before calling a run incomplete.
 - No *Claude Approvals* check runs on this repository as of 2026-09-04. If one appears, its rows are
   blockers to work, never an ask to the author.
 - **After the merge, read `main`'s OWN run for the squash commit** (the run created seconds

@@ -435,6 +435,21 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-18 — Splitting CI's test job: three of the plan's premises fell before any edit (ADR-0576, session A187)
+
+* **What happened.** The plan to shard CI's 3-hour test job rested on three premises, each tested before the workflow was
+  edited. Balance by file byte size: scored with per-module times read from the CI log's line timestamps, its worst
+  shard was 46.0 min beside 28.6 min balanced by measured seconds. Run each shard under `--cov` and gate the combined
+  data: pyproject's `fail_under = 70` reaches pytest-cov when `--cov-fail-under` is absent, so every partial shard
+  would go red (measured: exit 1 at 3.19 %). `coverage combine <dir>`: it takes only `<data-file basename>.*`, so with
+  another basename it combines nothing ("No data to combine"). Each premise was replaced (measured weights,
+  `--cov-fail-under=0` in the shards, the default `.coverage` in the verdict job), and the combined report of a split
+  subset came out byte-identical to one run's.
+* **The lesson.** A split is a claim that nothing is lost. Prove it against the instrument's own count (pytest's
+  collection, 13,921 = 13,921 node ids), not against the splitter's own listing. Treat every config default the split
+  newly exposes (`fail_under`, the data-file basename) as a premise to measure. The CI log's per-line timestamps are a
+  free per-module profiler.
+
 ### 2026-12-18 — A labelled test build delivered early beats a perfect build delivered late: the operator held nothing for fifteen hours (R-200, R-202)
 
 * **What happened.** Session 20 ran five verify rounds on LODESTAR 2.5.0; each found a real, different PRODUCT defect, and
