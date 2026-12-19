@@ -1740,6 +1740,12 @@ def test_mutation_a_date_under_its_own_connector_or_on_its_ghost_is_named(
 #: the summaries taken off — the boxes' text is the only thing that moved. Against 2.2.1 the
 #: pristine-checkout comparison below now differs on those 302 slides' boxes, by design.
 SWITCH_OFF_POPULATION_SHA256 = "a4b991684d59eb0529eff5cad9335fd78c009fa7ff356a83bcb2631089943152"
+#: The same list with each slide's ``summaries`` (the CHANGE SUMMARY boxes) left out — what
+#: ``test_switch_off_is_the_pristine_checkout`` compares since LODESTAR 2.6 (lead ruling, build 1).
+#: Printed 2026-12-19 by 2.2.1's OWN code (``git archive 78685917 src``, run by this test's worker
+#: with ``summaries`` left out): 648 slides, each equal to this tree's. Red first: the comparison
+#: WITH the boxes reported "302 of 648 slides differ from 2.2" against the same archive.
+SWITCH_OFF_NO_SUMMARIES_SHA256 = "70ff1c04112a667e107d8d8b98e430e62b27edbf488879d75d2631d8155cb1db"
 PRISTINE_ENV = "LODESTAR_PRISTINE_SRC"
 
 #: Run by a process whose ``schedule_forensics`` is the PRISTINE checkout's: the same population
@@ -1778,6 +1784,7 @@ sys.meta_path.append(_Missing())
 from reports import page_space_population as pop
 from schedule_forensics.reports import onepager as op
 drop = set(getattr(op, "ADDED_2_4", ())) | set(getattr(op, "ADDED_2_5", ()))
+drop |= set(sys.argv[2].split(",")) if len(sys.argv) > 2 else set()  # the slide keys left out
 if hasattr(op, "DATE_RUNS"):
     op.DATE_RUNS = False
 out = {"__file__": schedule_forensics.__file__}
@@ -1848,8 +1855,14 @@ def test_switch_off_is_the_pristine_checkout(switched_off: dict[str, str]) -> No
     here = Path(op.__file__).resolve()
     assert pristine not in here.parents, "the pristine checkout would be compared with itself"
     env = {**os.environ, "PYTHONPATH": str(pristine), "PYTHONDONTWRITEBYTECODE": "1"}
+    # LODESTAR 2.6 (lead ruling, build 1): the comparison leaves out each slide's CHANGE SUMMARY
+    # boxes (``summaries``) on BOTH sides. 2.6 changed only the boxes' text, by design (the
+    # operator's request of 2026-12-18, item 1: each task named once, its start before its
+    # finish), so against 2.2.1 the 302 Compare slides whose boxes changed differ there and
+    # nowhere else; everything else on every slide must still be 2.2's.
+    left_out = ("summaries",)
     done = subprocess.run(
-        [sys.executable, "-c", _WORKER, str(TESTS)],
+        [sys.executable, "-c", _WORKER, str(TESTS), ",".join(left_out)],
         capture_output=True,
         text=True,
         env=env,
@@ -1861,9 +1874,16 @@ def test_switch_off_is_the_pristine_checkout(switched_off: dict[str, str]) -> No
     ran = Path(theirs.pop("__file__")).resolve()
     assert pristine in ran.parents, f"the worker imported {ran}, not the pristine checkout"
     assert set(theirs) == set(switched_off)
-    differ = sorted(ident for ident in theirs if theirs[ident] != switched_off[ident])
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(op, "DATE_RUNS", False)
+        ours = {
+            ident: digest({k: v for k, v in strip_added(lay).items() if k not in left_out})
+            for ident, lay in _layouts()
+        }
+    differ = sorted(ident for ident in theirs if theirs[ident] != ours[ident])
     assert not differ, f"{len(differ)} of {len(theirs)} slides differ from 2.2: {differ[:8]}"
-    assert list_digest(theirs) == SWITCH_OFF_POPULATION_SHA256
+    # was: assert list_digest(theirs) == SWITCH_OFF_POPULATION_SHA256 (that pin holds the boxes)
+    assert list_digest(theirs) == SWITCH_OFF_NO_SUMMARIES_SHA256
 
 
 def test_switch_on_no_date_run_breaks_the_ruling_anywhere(

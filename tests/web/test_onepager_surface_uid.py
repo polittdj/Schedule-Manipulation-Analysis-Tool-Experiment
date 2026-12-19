@@ -528,9 +528,12 @@ def test_the_data_tables_show_each_rows_unique_id_and_what_it_was_called(
     assert ("Flight", "2", "Boots Two") in cells and ("Dallas", "—", "No id here") in cells
 
 
-def test_the_timeline_workbook_carries_the_unique_id_only_for_a_list_that_has_it(
+def test_the_timeline_workbook_has_a_unique_id_and_schedule_column_ids_only_from_a_list_with_them(
     state: SessionState,
 ) -> None:
+    # RENAMED for LODESTAR 2.6 (lead ruling): was
+    # ``test_the_timeline_workbook_carries_the_unique_id_only_for_a_list_that_has_it`` — since
+    # 2.6 every list's sheet has the Unique ID column; only the ids themselves are a list's own.
     for rows, ids in ((CURRENT6, True), (_five(CURRENT6), False)):
         actions.load_list(state, "l.xlsx", twin_xlsx(rows, omit_blank=True), max_bytes=10**7)
         ts = actions.onepager_workbook(state, TODAY)
