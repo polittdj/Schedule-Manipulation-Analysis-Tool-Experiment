@@ -31,7 +31,8 @@ every session.
    records EACH slot's own status date (ADR-0571 limit 1 lifted for 2.6 exports); either slot unrecorded (a 2.5 export)
    → 2.5's rule exactly. Typed exports still record none.
 5. **Typed data date (item 6):** commits once, on Enter or leaving the box (was: 6 requests, ended 2026-05-18); a typed
-   year before 1000 is refused by name (verifier F1).
+   year before 1000 is refused by name when no loaded document holds a date before year 1000 (verifier
+   F1; CI caught that a blanket rule blocked the slider on an early-year list).
 6. **Uniform swimlanes (item 7):** the preview's year shading stops at the first lane (as the PDF / PPTX already did).
 7. **Unique ID + Schedule (item 13):** appended columns ("Schedule" = the FILE name; "Prior / Current schedule" on
    Compare; an empty "Unique ID" on an ID-less Timeline list) on the Excel sheets and the DATA drawer; old letters kept.

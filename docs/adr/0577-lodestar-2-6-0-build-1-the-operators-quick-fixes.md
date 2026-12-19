@@ -296,8 +296,9 @@ found two things, both fixed red-first in one loop and re-verified (Opus, on the
   five, this section) and its low TEETH note (removing the poppler install step left the wiring guard green) were fixed
   by the lead; the wiring guard now names the poppler install and goes red without it.
 - Backlog (outside build 1): PPTX speaker-notes pages carry no marking (as on 2.5); the restore sentence orders the two
-  files by carrier; a same-origin `sf-theme=console` key maps the view to dark; the slider also posts through
-  `set_today`, so a schedule dated before year 1000 (not a real input) would get the typed-year words.
+  files by carrier; a same-origin `sf-theme=console` key maps the view to dark. (The re-verifier's note that the
+  slider also posts through `set_today` proved real in CI and is resolved under F1 above; W21's 0002 row, a list dated
+  in year 2, is re-pinned to "taken" by the lead's ruling.)
 
 ## 11. Operator's test
 
