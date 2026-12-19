@@ -278,6 +278,9 @@ found two things, both fixed red-first in one loop and re-verified (Opus, on the
   record keeps ADR-0570's bounds (0002-01-01 restores). 11 tests red by name with the check removed; the bound moved to
   999 / 1001 also goes red. The re-verifier: 11 of the verifier's 12 browser attacks pass (the 12th, Enter twice, is a
   harmless duplicate POST the verifier had logged, unchanged).
+  CI then caught that the year rule also blocked the slider on an early-year list
+  (test_lodestar_scrub_years_browser.py); the rule now applies only when no loaded document holds a date before
+  year 1000 (`a7655247`).
 - **F2 TEETH (item 3, LAW 1):** no test saw the marking — a white box painted over the bottom strip on deck pages 2..K
   (M3) left 201 tests green. Fix `6e1bd8d7`: `test_the_marking_is_visible_in_both_strips_of_every_page_of_a_multi_page_pdf`
   renders 11 pages (left-off pages, a Timeline deck with its links annex, a Compare deck) under both markings and
