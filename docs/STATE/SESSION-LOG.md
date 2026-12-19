@@ -21686,3 +21686,22 @@ commit, not a rebase. The resolution:
   `check` needs the verdicts and the shards. Proof: 13,921 tests collected whole and over the six shards, node ids
   identical; a dropped and a doubled module red by name; combined coverage byte-identical to one run on a subset;
   `tests/guards/test_ci_shard.py` (26 passed). Wall time on GitHub UNVERIFIED until the first run (estimate ~45 min).
+
+## 2026-12-19 — LODESTAR 2.6.0, build 1 of 3: the operator's quick fixes (ADR-0577; latest ADR-0577) · v1.0.322
+
+- **Session A187 (lead, Opus 5.5, plan mode first; the operator approved the plan 2026-12-18 ~23:40Z).** Fable was at
+  91 % of its week (operator), so build 1 ran on Opus throughout (ADR-0577 records the deviation from ADR-0564).
+- **Step 0:** CI split into shards (#761, ADR-0576), squash-merged `eefc4d65` after 25 / 25 checks green on a head up
+  to date with `main`: 42 min against ~3 h, 12,156 passed (12,130 + 26 new), skips 1,559 and xfails 103 identical,
+  coverage 96.58 % vs 96.56 %.
+- **QC-3 premises (pristine tree):** item 7's cause SURVIVED (the preview's year shading shows through the 7 % lane
+  tint at every 1 January); item 6 SURVIVED (03142025 → 2026-05-18, 6 requests); the 9-pt layout shift FELL (34
+  failures and a row of capacity vs 13 byte pins with the bottom strip 1 pt up); item 1 SURVIVED (15,153 lanes, 4,163
+  worst slips all repeated); item 5 SURVIVED (TP4 pair: 2026-01-30 drawn, 2026-05-29 the later); item 4 SURVIVED.
+- **Build:** builders A (items 1 + 13), B (item 3), C (items 4-7) in worktrees; merged onto
+  `claude/lodestar-2-6-build1-17976450749403`; the integrator re-pinned every byte pin once on the merged tree (class
+  diff: 2,963 export pairs, 0 unclassified); test build `LODESTAR-2.6.0-test1.zip` (sha256 `1a5cff30…f8547`) handed to
+  the operator; one Opus verifier: F1 PRODUCT (a typed year before 1000 committed) and F2 TEETH (no test saw the
+  marking) — both fixed red-first, re-verified; the browser job's 19 Pillow skips fixed with a std-lib PNG reader; the
+  visible-marking test wired into `print-marking` with poppler (floor 496). pyproject 1.0.322; wheel + nine installers
+  rebuilt (`tests/installer` 76 passed). The operator's test result, CI's final run and the merge: read off PR #762.

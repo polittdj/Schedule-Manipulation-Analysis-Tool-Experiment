@@ -458,8 +458,10 @@ those fixed defects in earlier "closed" fixes:
   process one: re-run the FULL chunk after any late commit, not the touched files, and mark in the note which commit a run
   covers.
 * **The CI split paid for itself on the first build.** Sharding the test job (ADR-0576) took the wait from about 3 hours to
-  about 42 minutes with identical test counts, which made "nothing is green until CI is" affordable for a build that
-  re-pins hundreds of byte values.
+  42 minutes on its own PR (#761: 12,156 passed = 12,130 + 26 new, skips and xfails identical), which made "nothing is
+  green until CI is" affordable for a build that re-pins hundreds of byte values. It also surfaced build 1's own gap
+  within the hour: 19 new browser cases SKIPPED in CI because they used Pillow, which no CI job installs — a test that
+  only runs on the builder's machine is not a witness; the browser job's skip-is-failure rule caught it.
 
 ### 2026-12-18 — Splitting CI's test job: three of the plan's premises fell before any edit (ADR-0576, session A187)
 

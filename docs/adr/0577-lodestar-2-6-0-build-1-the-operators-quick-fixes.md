@@ -141,7 +141,7 @@ left and right of every 1 January and mid-year in every lane against a hand-comp
 ## 4. Rulings and decisions as acted on
 
 Sources: the commit messages of `24625a8c`, `6e3ed24e`, `48a7305a`, `d2b8b292`, `c04c3a4e`, `cb740af3` and the builders'
-notes. The lead confirms or amends this list.
+notes. Confirmed by the lead (A187, 2026-12-19).
 
 1. **Item 5, the unrecorded edge** (`6e3ed24e`): where EITHER Compare slot holds a restored list whose export recorded no
    status date (`status_unrecorded`), 2.5's rule stands exactly — the CURRENT's. Reason: its date is unknown, not absent, and
@@ -178,7 +178,7 @@ Six probes on the unchanged tree (scratchpad `probes/`), each a pass/fail check 
 | --- | --- | --- | --- |
 | 1 | Item 7: the lane's colour step is caused by the year shading under the 7 %-opacity lane | Playwright, the Compare preview with the window widened to 2025-10-01 … 2028-03-31; lane pixels 4 px either side of each 1 January and of the data-date line, four views; then the same with the year shade removed in memory; then the PDF | **SURVIVED, with a correction.** The step is at **every 1 January** (dark: (31,33,35) → (45,49,53) at 1 Jan 2026, back at 2027, again 2028), **not** at the data-date line (the pixels either side of it are equal) and not only "when the window starts earlier": it occurs whenever the window spans more than one year. With the year shade removed every sample is one colour in all four views; the PDF's lanes are one colour across the page. The remedy changed (§3, item 7). |
 | 2 | Item 6: each completed segment submits, and the re-render resets the box to the month | Playwright types `03142025` key by key into `#lsToday` at 12/18/2026 | **SURVIVED.** Ends at 2026-05-18 with 6 `/api/today` requests (3/18, 1/18, 4/18, 2/18, 2/18, 5/18); the control — filling a bare date input at once — gives 2025-03-14. |
-| 3 | Item 3: 9 pt needs the header and legend to move (a layout shift) | Render and measure 9-pt box heights with the writers' real insets; run the layout and fit tests with a shift and without | **FELL.** At 9 pt the strip fits with the bottom box 1 pt higher; the shift variant would have cost **34 failures** (a 36-failure run, two of them the `pdfdetach` environment pair) and slide capacity, against 13 pin tests (26 values) re-pinned for the strips alone. The plan's "shift" was dropped; the "tighter strip insets" alternative was not needed. |
+| 3 | Item 3: 9 pt needs the header and legend to move (a layout shift) | Render and measure 9-pt box heights with the writers' real insets; run the layout and fit tests with a shift and without | **FELL.** At 9 pt the strip fits with the bottom box 1 pt higher; the shift variant would have cost **34 failures** (a 36-failure run, two of them the `pdfdetach` environment pair) and slide capacity (102 → 101 rows at 8 lanes, 86 → 85 at 16; 34 lanes drew 33), against 13 pin tests (26 values) re-pinned for the strips alone. The plan's "shift" was dropped; the "tighter strip insets" alternative was not needed. |
 | 4 | Item 1: in the real population the worst-slip task always reappears in its swimlane's list, and swimlanes of one changed task are common | A pytest plugin over the whole suite recorded every Compare swimlane's rows, changed count and box lines | **SURVIVED.** 15,153 swimlanes, 4,163 with a worst slip, **all 4,163** repeated as a line; 3,811 swimlanes with exactly one changed row. (The writer of this ADR recomputed these three numbers from `probes/p4/pop.jsonl`.) |
 | 5 | Item 5: the rule changes the result on a real pair, and a restored list is untouched | `TP4_DataCenter_v5.xml` (status 2026-05-29) as PRIOR, `v1.xml` (2026-01-30) as CURRENT | **SURVIVED.** 2.5 (`eefc4d65`) draws 2026-01-30; this tree draws 2026-05-29. A restored CURRENT without a recorded date, and both restored, still draw the computer's date (2026-12-18) with the basis `unrecorded` — hence the edge ruling (§4, 1). (Re-run by the writer on both trees.) |
 | 6 | Item 4: the view is saved only on an explicit choice | Playwright: `localStorage` after a plain load and after 2 s, `/`, `/onepager`, `/onepager-compare` | **SURVIVED.** Empty (length 0) on the old code, which served `dark`; the new witness asserts the same with `bright`. |
@@ -202,7 +202,7 @@ numbers (a mutant that survived refuted it: the items are numbered from 2, only 
   classes; the 2,963 is the final, wider run.)
 - **The classifier has teeth:** eight deliberately wrong files — a summary with finish before start, the old worst head, a
   strip at 8 pt, a bottom strip 2 pt up, an extra Title op, a changed Title text, an old xlsx cell changed, an appended
-  header renamed — are each refused, named (`integ/teeth.txt`).
+  The checker itself has teeth: eight planted tampers, one per class boundary, are each refused by name.
 - **Builder A's per-class probes** (same method on its own subset): every Compare page's layout differs only in `summaries`
   (302 of 324 slides of the switch-off population; 0 of 648 when `summaries` is stripped); every Timeline layout is identical;
   every workbook differs only by the appended columns plus 19 Change-log cells reordered start-first.
@@ -258,8 +258,8 @@ rows, `web/onepager.py`'s Timeline table) get none. POLARIS² never holds a stat
 - That a LODESTAR 2.5 program restores a 2.6 export's PRIOR-slot `status_date` harmlessly: read from the 2.5 reader
   (`session_payload.schedule_from_record`, `eefc4d65`: the status date is read from any slot's item) — not run.
 - The one failure in the integrator's browser run (`test_mutation_schedule_forms_left_to_navigate_are_counted`, a 20-second
-  wait for "CURRENT loaded"): no re-run is recorded in the material this draft was written from; the lead settles it (a
-  repeat run, or CI).
+  wait for "CURRENT loaded" under a loaded machine; it passed alone): CI's `browser` job runs that module — its result on
+  the final head is read off PR #762, not this file.
 - Item 6 and item 4 in Microsoft Edge / Google Chrome on Windows; the print sheet at 9 pt in a real browser's Print dialog
   (the print path draws the page's own marking, which is the same strip text; not measured at 9 pt here).
 - The mutation counts above are the builders' and the integrator's as printed; the writer re-ran only
