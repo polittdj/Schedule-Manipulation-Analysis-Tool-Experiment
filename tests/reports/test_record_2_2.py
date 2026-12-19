@@ -14,10 +14,12 @@ slide and a pair of them on a Compare slide, one logic link each.
   ``onepager_actions._record``'s settings, key order and types included; (4) the Title shape's
   description (``pptx._settings_descr``) read back out of the exported .pptx.
 * ``RESTORED_2_2`` -- the session 2.2.2 restores from each slide's record, one digest a slide.
-* ``EXPORTS_2_4_0`` -- the six whole exports (PowerPoint, PDF and Excel of each slide) as
-  LODESTAR 2.4.0 wrote them, sha256 and length: the witness that an Excel list's world is
+* ``EXPORTS_2_4_0`` -- the six whole exports (PowerPoint, PDF and Excel of each slide), sha256
+  and length: pinned as LODESTAR 2.4.0 wrote them, the witness that an Excel list's world is
   untouched, and G37's byte pin WITH a payload (the PDF's ``ATTACHMENT_DESC`` and the custom XML
-  part's constants are in these bytes; no other test pins the first).
+  part's constants are in these bytes; no other test pins the first). LODESTAR 2.6 RE-PINNED
+  all six to this tree's bytes (none is 2.4.0's now; the name is kept), what moved proven by
+  class, not by the released program -- see the pin's own note.
 
 DERIVED 2026-12-04 (stage B0) from the released archives, never from this tree:
 
@@ -486,24 +488,20 @@ RESTORED_2_2 = {
     "timeline": "6ce69405f9d3202ada03e85f2e57cbfbc28a74a1b983c4b5c222f324327debeb",
     "compare": "6bd531e9da0ed5f891862bc8c77ab5be953f76c0d445b7541059beb4851e3fee",
 }
-#: The six exports as the released LODESTAR 2.4.0 wrote them: (sha256, length in bytes).
-#: RE-PINNED for LODESTAR 2.6 (the operator's request of 2026-12-18), four of the six — each was:
-#: timeline-xlsx (405c6a7d…, 6_107), compare-pptx (e5f1ee32…, 12_329), compare-pdf (8597ea49…,
-#: 5_696), compare-xlsx (ab40b337…, 9_758). Measured 2026-12-19 against origin/main 4dc85376 on
-#: this very session (``record_2_2-*`` of the deck-exports F3 cases): the Compare slide differs in
-#: its CHANGE SUMMARY boxes alone (each task named once, start before finish), the Timeline slide
-#: not at all; each workbook differs only by its APPENDED file columns ("Schedule"; "Prior
-#: schedule" / "Current schedule") and Change-log sentences that read start first. The Timeline
-#: pptx and pdf are 2.4.0's bytes still.
-#: RE-PINNED AGAIN on the merged build-1 tree (integrator, 2026-12-19): the CUI marking strips at 9
-#: pt (builder B) move all four PowerPoint / PDF exports (builder B did not re-pin these) too.
-#: Proof (scratch ``diffcheck2.py``, every PPTX/PDF/XLSX the pin modules write, dumped on
-#: origin/main eefc4d65 and on this tree, 2,695 pairs): every changed byte is a marking strip (the
-#: writer's own, 6 -> 9 pt, the bottom one 1 pt up), a CHANGE SUMMARY box's words, or an appended
-#: file column / start-first Change-log cell.
-#: Were: timeline-pptx (55783e1b…, 11_167) and timeline-pdf (156bf301…, 4_343) — 2.4.0's
-#: bytes — and builder A's compare-pptx (673ad22d…, 12_297), compare-pdf (57894fd2…, 5_666).
-#: The two workbooks are builder A's values, unmoved. NONE of the four is 2.4.0's bytes now.
+#: The six exports: (sha256, length in bytes). WHAT THEY WERE: the released LODESTAR 2.4.0's
+#: bytes (derived from its archive, above). WHAT THEY ARE NOW: LODESTAR 2.6 RE-PINNED all six to
+#: this tree's own bytes, so NONE is 2.4.0's any more (the name ``EXPORTS_2_4_0`` is kept). What
+#: moved was proven BY CLASS, not by the released program: the 2.6 build-1 integrator's class diff
+#: (ADR-0577) dumped every PPTX/PDF/XLSX the pin modules write on origin/main eefc4d65 and on the
+#: build-1 tree (2,695 pairs), and every changed byte is a CUI marking strip (6 -> 9 pt, the
+#: bottom one 1 pt up — builder B: the four PowerPoint / PDF exports), a CHANGE SUMMARY box's text
+#: (each task named once, start before finish — builder A, the operator's request of 2026-12-18:
+#: the Compare slide), or an appended file column ("Schedule"; "Prior schedule" / "Current
+#: schedule") / start-first Change-log cell (builder A: both workbooks).
+#: The values each step replaced — 2.4.0's: timeline-pptx (55783e1b…, 11_167), timeline-pdf
+#: (156bf301…, 4_343), timeline-xlsx (405c6a7d…, 6_107), compare-pptx (e5f1ee32…, 12_329),
+#: compare-pdf (8597ea49…, 5_696), compare-xlsx (ab40b337…, 9_758); builder A's: compare-pptx
+#: (673ad22d…, 12_297), compare-pdf (57894fd2…, 5_666). The two workbooks are builder A's values.
 EXPORTS_2_4_0 = {
     ("timeline", "pptx"): (
         "2f1963a1317a2579824b7e89922de65dabbb75aca04f5c51a91f25929812d6ee",
@@ -565,7 +563,7 @@ def test_the_session_2_2_2_restores_from_its_own_record_is_restored_here() -> No
             assert back.onepager_compare_links == live.onepager_compare_links
 
 
-# ── the six exports, LODESTAR 2.4.0's bytes ─────────────────────────────────────────────────────
+# ── the six exports, 2.4.0's as LODESTAR 2.6 re-pinned them ───────────────────────────────────
 
 
 @pytest.mark.parametrize(
