@@ -161,6 +161,14 @@ LANE_TONE = (
 )
 _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
 _TODAY, _WHITE, _CUI, _SYMBOL = "C00000", "FFFFFF", "4B2E83", "6B7280"
+#: The CUI marking strips' type size, top and bottom of every slide and of every PDF page — both
+#: writers, POLARIS²'s exports with them, set the strips at this (LODESTAR 2.6: the operator's
+#: "font size 9 by default"; it was 6). Bold, centred, in :data:`_CUI`.
+MARKING_PT = 9.0
+#: Each strip's box: its top (1 pt down from the page's top edge), its height, and how far its
+#: top stands above the page's BOTTOM edge for the bottom strip — 10 pt, so the 9-pt words keep
+#: on the page (9 pt up, poppler's bottom word box ended at 540.103 on a 540-pt page).
+MARKING_TOP_Y, MARKING_BOX_H, MARKING_BOTTOM_UP = 1.0, 8.0, 10.0
 #: The darkest ink a text may be set in (LODESTAR 2.4, flag G19): black — the print slide is
 #: LIGHT (a white ground), and a light view's darkest-ink token is ``#000000``. The third
 #: candidate of :func:`contrast_ink`, beside the label ink :data:`_INK` and white.
@@ -1581,6 +1589,24 @@ def render_onepager_pptx(
     )
 
 
+def _marking_strips(s: _Slide, w: float, h: float, marking: str) -> None:
+    """The two CUI marking strips, top and bottom, across a ``w`` x ``h`` slide (Law 1): the
+    session's marking at :data:`MARKING_PT`, bold, centred, in :data:`_CUI`."""
+    for name, y in (("top", MARKING_TOP_Y), ("bottom", h - MARKING_BOTTOM_UP)):
+        s.text(
+            0,
+            y,
+            w,
+            MARKING_BOX_H,
+            [marking],
+            MARKING_PT,
+            _CUI,
+            bold=True,
+            align="ctr",
+            name=f"CUI marking ({name})",
+        )
+
+
 def _timeline_slide(
     lay: Layout,
     *,
@@ -1597,19 +1623,7 @@ def _timeline_slide(
     of a deck that carries a record); ``lanes`` names an item's swimlane in that alt text by its
     deck index — the BARE name (:func:`bare_lane_names`) — and ``None`` by its drawn name."""
     s = _Slide()
-    s.text(0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)")
-    s.text(
-        0,
-        lay.h - 9,
-        lay.w,
-        8,
-        [marking],
-        6,
-        _CUI,
-        bold=True,
-        align="ctr",
-        name="CUI marking (bottom)",
-    )
+    _marking_strips(s, lay.w, lay.h, marking)
     _header(s, lay, lay.x1, settings)
     top, bot = lay.year_y0, lay.lanes_y1
     for band in lay.years:
@@ -1861,19 +1875,7 @@ def _compare_slide(
     ``carrying`` every item's alt text, ``lanes`` the BARE swimlane names by deck index — on the
     ghost's record and the solid shape's alike (``prior_lane`` stays the data it was)."""
     s = _Slide()
-    s.text(0, 1, lay.w, 8, [marking], 6, _CUI, bold=True, align="ctr", name="CUI marking (top)")
-    s.text(
-        0,
-        lay.h - 9,
-        lay.w,
-        8,
-        [marking],
-        6,
-        _CUI,
-        bold=True,
-        align="ctr",
-        name="CUI marking (bottom)",
-    )
+    _marking_strips(s, lay.w, lay.h, marking)
     _header(s, lay, lay.summary_x1, settings)
     top, bot = lay.year_y0, lay.lanes_y1
     for band in lay.years:

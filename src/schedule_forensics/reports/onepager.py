@@ -4869,7 +4869,9 @@ def onepager_tableset(
     """The list — scoped to the date window when one is set, with the window and every item it
     left off stated in the Notes table (ADR-0527). A list read WITH the Unique-ID column
     (ADR-0545) carries each task's id in a last column — appended, so every column an older
-    export had keeps its letter; a list without the column writes the table it always did.
+    export had keeps its letter. LODESTAR 2.6 appends, after every other column, an empty
+    "Unique ID" column for a list WITHOUT the column (it has no id to give) and a "Schedule"
+    column: the FILE the task came from (``doc.source``, never a project title inside it).
 
     A document DERIVED from a schedule (LODESTAR 2.5, CONTRACT G34) has no sheet the operator
     saw, so no "Source row" column — its Unique ID is the task's identity — and one "<label>"
@@ -4896,6 +4898,8 @@ def onepager_tableset(
             *((it.row,) if sheet_row else ()),
             *((it.uid or None,) if ids else ()),
             *extras(it),
+            *(() if ids else (None,)),
+            doc.source,
         )
         for it in doc.items
     )
@@ -4908,6 +4912,12 @@ def onepager_tableset(
         *(("Source row",) if sheet_row else ()),
         *(("Unique ID",) if ids else ()),
         *(label for _key, label in doc.extra_fields),
+        # LODESTAR 2.6 (the operator's request of 2026-12-18): every task's Unique ID and the
+        # FILE it came from — appended last, so every column an older export had keeps its
+        # letter. A list read with its Unique-ID column already carries it above; a list without
+        # one gets an empty "Unique ID" column here (it has no id to give)
+        *(() if ids else ("Unique ID",)),
+        "Schedule",
     )
     tables = [
         Table(f"One-Pager items — {doc.source}", head, rows),

@@ -65,24 +65,39 @@ def srv() -> Any:
     s.close()
 
 
+#: LODESTAR 2.6 (the operator's request of 2026-12-18): every compared table ENDS with the file
+#: each side is in — after the extras this module reads, which were the last columns before
+FILES = ["Prior schedule", "Current schedule"]
+
+
+def _before_files(heads: list[str]) -> list[str]:
+    """``heads`` without the two file columns that end them — asserted there, never assumed."""
+    assert heads[-2:] == FILES, heads[-4:]
+    return heads[:-2]
+
+
 def drawer_heads(s: Server) -> list[str]:
-    """The Compare page's DATA drawer's column headings, as the page writes them."""
+    """The Compare page's DATA drawer's column headings, as the page writes them — up to the two
+    file columns that end them (:func:`_before_files`)."""
     text = request(s.port, "GET", "/onepager-compare", timeout=60).text
     drawer = text[text.index("<caption>Compared") :]
     drawer = drawer[: drawer.index("</table>")]
-    return [html.unescape(h) for h in re.findall(r"<th>(.*?)</th>", drawer)]
+    return _before_files([html.unescape(h) for h in re.findall(r"<th>(.*?)</th>", drawer)])
 
 
 def workbook_heads(s: Server) -> list[str]:
-    """The Compare workbook's compared sheet's heading row (first row of sheet 1)."""
+    """The Compare workbook's compared sheet's heading row (first row of sheet 1) — up to the two
+    file columns that end it (:func:`_before_files`)."""
     book = s.export("xlsx", "compare")
     with zipfile.ZipFile(io.BytesIO(book)) as z:
         sheet = z.read("xl/worksheets/sheet1.xml").decode()
     first = re.findall(r"<row[^>]*>(.*?)</row>", sheet, re.S)[0]
-    return [
-        html.unescape(re.sub(r"<[^>]+>", "", v))
-        for v in re.findall(r"<c [^>]*?(?:/>|>(.*?)</c>)", first, re.S)
-    ]
+    return _before_files(
+        [
+            html.unescape(re.sub(r"<[^>]+>", "", v))
+            for v in re.findall(r"<c [^>]*?(?:/>|>(.*?)</c>)", first, re.S)
+        ]
+    )
 
 
 def notices(s: Server) -> list[dict[str, Any]]:

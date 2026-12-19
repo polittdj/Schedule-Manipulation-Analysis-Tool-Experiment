@@ -31,7 +31,7 @@ from schedule_forensics.web.lodestar_icons import icon, sprite
 #: LODESTAR.pyz run on a machine with Polaris² installed must not report Polaris²'s).
 NAME = "LODESTAR"
 TAGLINE = "One-Pager Studio"
-VERSION = "2.5.0"
+VERSION = "2.6.0"
 #: The author's credit, shown on every page (operator request 2026-09-29): who created LODESTAR
 #: and where to send an issue or a question. A plain ``mailto:`` — never a web link (the air-gap
 #: scan flags any remote URL), and never pre-filled with anything from the page.
@@ -313,7 +313,7 @@ def frame(
     page's JSON blocks; ``scripts`` the static scripts loaded at the end of the body."""
     tail = "".join(f'<script src="/static/{s}"></script>' for s in scripts)
     return (
-        '<!doctype html><html lang="en" translate="no" class=no-js data-theme=dark><head>'
+        '<!doctype html><html lang="en" translate="no" class=no-js data-theme=bright><head>'
         f"<meta charset=utf-8>{NO_TRANSLATE}"
         '<meta name=viewport content="width=device-width,initial-scale=1">'
         f"<title>{_e(title)} — {NAME}</title>{_HEAD}</head>"

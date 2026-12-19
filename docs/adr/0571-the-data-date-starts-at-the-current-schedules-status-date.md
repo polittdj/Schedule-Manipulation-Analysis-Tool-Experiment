@@ -159,3 +159,42 @@ LODESTAR.
 - The print sheet with lane P joined (DD-V2 p14 printed DD's tree alone; DELIVERY-PROBE printed the frozen archive's
   Compare with the status-date default: 2 marked sheets); Windows; the operator's files (their test; no tracked Large Test
   File carries their Text4 / Flag13, DELIVERY-PROBE).
+
+## Amended 2026-12-19 by ADR-0577 (LODESTAR 2.6.0)
+
+The text above is kept as written, so the record shows what was decided on 2026-12-18. The operator's next request
+(item 5 of `session20/NEXT-BUILD-REQUEST.md`: "the status date … the same status date found in the most recent .mpp
+file", their answer 2 of the same day: "most recent" = the file with the LATEST status date, not the last uploaded)
+changed the following; each is built and pinned in `tests/lodestar/test_lodestar_status_date.py` and
+`tests/lodestar/test_lodestar_drawn_dates.py`:
+
+- **Decision 2** — on Compare the page's default data date is the status date of the **later** of the two schedules,
+  whichever slot holds it (`session_payload.status_slot`, `onepager_common.page_status_doc`): the PRIOR's only when a
+  CURRENT is loaded and the PRIOR's date is later than the CURRENT's or the CURRENT has none; a tie, or neither, as
+  before. The Timeline is unchanged; a typed date still wins on both pages; the computer's date still stands where no
+  file has one. The title of this ADR ("on Compare, the CURRENT's") no longer holds.
+- **The exception (lead ruling A187)** — where EITHER Compare slot holds a restored list whose export recorded no
+  status date (`status_unrecorded`, moved to `session_payload`), its date is unknown, not absent: the page keeps 2.5's
+  rule exactly, the CURRENT's.
+- **Decision 3** — the basis `status` now also covers the PRIOR's date (the words say whose).
+- **Decision 4** — the record no longer carries `status_date` only for the drawn slot: on Compare **each** slot's own
+  file's date is recorded (each only where its file has one, only while nothing is typed, only on a derived list), and
+  the Title's `status` key is copied from the same dictionary. A restore with both recorded draws the date the export
+  drew (the later one). A record made by LODESTAR 2.5 holds only the CURRENT's: it restores exactly as under 2.5
+  (measured: real 4dc85376 exports of both pair orders, restored under 2.5 and under 2.6, identical date, status and
+  alert).
+- **Decision 5** — the reversed-roles alert is unchanged in when it shows; its words changed (W6).
+- **Words** — **W2** (takeaway) names the later one: "(the PRIOR schedule's status date, the later of the two)" /
+  "…, the only one of the two" (the CURRENT has none), else as before. **W4** (clear): "drawn at <whose status date>,
+  <date>". **W6**: "The data date is the later one, the PRIOR's." (was "The data date follows the CURRENT schedule —").
+  **W7** (Swap): "The data date stays at <whose>, <date>." when Swap leaves it (the usual case now), 2.5's W7 / W7u / W7c
+  where it moves (restored-unrecorded cases). **W8**'s "(this page: …)" reads the later slot's date. **W10** (tour):
+  "(on Compare, the later of the two)". W1u, W3 and W9 are unchanged.
+- **DISCLOSED LIMIT 1** (no alert after a restore) is **lifted** for an export made by 2.6, whose record holds both
+  dates; it stays true for an export made by 2.5 or earlier (the PRIOR's date was never recorded).
+- **DISCLOSED LIMIT 8** (a data date typed digit by digit commits a date never typed) is **FIXED**: a typed date is set
+  once, on Enter or when focus leaves the box (`static/lodestar_studio.js`, `todayKeyed`). Measured in a headless
+  Chromium only; Edge / Chrome on Windows UNVERIFIED (ADR-0577).
+- DISCLOSED LIMIT 3 (the only way back to today's date is to type it) stands, and typing it now works. Limits 2, 4, 5,
+  6, 7 and 9 are unchanged; limit 4's Swap example (a Compare deck 3 -> 2 slides after Swap) was not re-measured under
+  the later-of-two rule — UNVERIFIED.

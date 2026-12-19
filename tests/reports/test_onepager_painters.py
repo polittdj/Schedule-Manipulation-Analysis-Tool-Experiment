@@ -1570,19 +1570,33 @@ def test_mutation_an_inside_run_set_as_an_outside_one_is_named(
     assert all("date of" in line for line in said)
 
 
-#: Each subject's deck and PDF AS MAIN PAINTED THEM: sha256 (first 16 hex) of the files the
-#: PRISTINE checkout (main @ 78685917, LODESTAR 2.2.1 — before the dates at the bar) writes for
-#: the same population case with this module's ``MARKING`` and ``SOURCE``. An oracle this tree
-#: did not produce: the files were written by main's own code.
+#: Each subject's deck and PDF with the dates in the label (the switch off): sha256 (first 16
+#: hex). WHAT THEY WERE: the files the PRISTINE checkout (main @ 78685917, LODESTAR 2.2.1 — before
+#: the dates at the bar) wrote for the same population case with this module's ``MARKING`` and
+#: ``SOURCE`` — an oracle this tree did not produce. WHAT THEY ARE NOW: LODESTAR 2.6 RE-PINNED
+#: all eight to this tree's own bytes, so NONE is main's any more (the name ``_MAIN_BYTES`` is
+#: kept). What moved was proven BY CLASS, not by a fresh oracle: the 2.6 build-1 integrator's
+#: class diff (ADR-0577) dumped every PPTX/PDF/XLSX the pin modules write on origin/main eefc4d65
+#: and on the build-1 tree (2,695 pairs), and every changed byte is a CUI marking strip (6 -> 9
+#: pt, the bottom one 1 pt up — builder B), a CHANGE SUMMARY box's text (each task named once,
+#: start before finish — builder A, the operator's request of 2026-12-18), or an appended file
+#: column / start-first Change-log cell. The values each step replaced:
+#: main's (still written by origin/main 4dc85376 on 2026-12-19): compare operator
+#: ("e7978a06febcc5ac", "ddcfcdad2dc61d10"), long-lanes ("108ee7264e319f3b", "3812c4595a813828"),
+#: dense ("d77160f84be258c2", "271710b44bda8d55"); builder A's (the summary boxes alone — 0 of
+#: 648 seeded slides differ with ``summaries`` taken off): operator ("5437a935196c5de0",
+#: "46e5e7406d4a79ae"), long-lanes ("6ee0588207760aef", "05dc7d2468e25044"), dense
+#: ("5f142f9907adc03a", "2122d8964d832213"); "wrapped" and every Timeline subject were main's
+#: until the marking strips moved them.
 _MAIN_BYTES = {
-    ("compare", "operator"): ("e7978a06febcc5ac", "ddcfcdad2dc61d10"),
-    ("compare", "long-lanes"): ("108ee7264e319f3b", "3812c4595a813828"),
-    ("compare", "dense"): ("d77160f84be258c2", "271710b44bda8d55"),
-    ("compare", "wrapped"): ("46dbf73e211c5af1", "158f645ed7fcf6af"),
-    ("timeline", "operator"): ("a20618fe245f8979", "06b7954adfdb544c"),
-    ("timeline", "long-lanes"): ("1be4a7267506c6ef", "7c2bc643348c9163"),
-    ("timeline", "dense"): ("48d032efe5e8afe4", "323ac8c2c27a7a7d"),
-    ("timeline", "wrapped"): ("4df92f7c5b646a48", "e1496e1f51819c95"),
+    ("compare", "operator"): ("9fa33748f3d49c1b", "ba03ed7e93f2de9d"),
+    ("compare", "long-lanes"): ("6c5fad16b462597f", "67941f22b83dae9c"),
+    ("compare", "dense"): ("1a6a87d37d3cd912", "db94d41d5ca7b484"),
+    ("compare", "wrapped"): ("ce185fba743c7691", "65a83b7961213555"),
+    ("timeline", "operator"): ("f7e1edaf22a4078f", "4ecc7c74e090d704"),
+    ("timeline", "long-lanes"): ("fa13310a28eef1ed", "bf77e8fb91c78088"),
+    ("timeline", "dense"): ("e32adebb9b3cd80f", "86eb7eccd61a5798"),
+    ("timeline", "wrapped"): ("d2f5c8f55dbec819", "d8ec5044bc549f27"),
 }
 
 
@@ -1592,11 +1606,12 @@ def test_with_the_dates_in_the_label_both_exports_are_mains_bytes(
     kind: str, subject: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE SWITCH OFF (``onepager.DATE_RUNS = False``): the layout writes both dates into the
-    label, as 2.2 did, and both exporters write MAIN's bytes — byte for byte. (Proven for the
-    whole seeded population — 648 slides, each as a deck, a deck with its record, a PDF and a
-    PDF with its payload — against the pristine checkout in the build's notes; these sixteen
-    files are its pins.) With the dates at the bar, every one of them differs: the pin can
-    fail."""
+    label, as 2.2 did, and both exporters write the pinned bytes — byte for byte. (Proven MAIN's
+    for the whole seeded population — 648 slides, each as a deck, a deck with its record, a PDF
+    and a PDF with its payload — against the pristine checkout in the build's notes; these
+    sixteen files were its pins. LODESTAR 2.6 re-pinned them to this tree's bytes, what moved
+    proven by class: see :data:`_MAIN_BYTES`.) With the dates at the bar, every one of them
+    differs: the pin can fail."""
     import hashlib
 
     cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()

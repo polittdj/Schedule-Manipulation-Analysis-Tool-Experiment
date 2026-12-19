@@ -427,8 +427,11 @@ def test_over_capacity_every_surface_states_the_same_counts_and_the_same_worst_s
             text = " ".join(lines)
             slipped = int(re.match(r"slipped (\d+)", lines[0]).group(1))  # type: ignore[union-attr]
             assert slipped == int(table[lane][1]) == int(excel[lane][1]) == 75
-            assert f"worst slip: {worst} (+403 cal d)" in text
-            assert f"{worst}: finish +403 cal d" in text  # and a line of the box names it
+            # LODESTAR 2.6 (the operator's request of 2026-12-18): the worst slip IS its own line,
+            # after "worst slip:", and the box names it ONCE (was "worst slip: X (+403 cal d)" AND
+            # a line "X: finish +403 cal d" — the second assertion is inverted, not deleted)
+            assert f"worst slip: {worst}: finish +403 cal d" in text
+            assert text.count(worst) == 1, text[:160]
             # a box line may wrap (a part's narrower box): count the entries in the joined text
             shown = text.count(": finish +")
             in_log = sum(1 for r in sheets["Change log"][1:] if r[1] == lane)

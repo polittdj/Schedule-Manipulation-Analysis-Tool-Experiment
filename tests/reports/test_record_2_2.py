@@ -14,10 +14,12 @@ slide and a pair of them on a Compare slide, one logic link each.
   ``onepager_actions._record``'s settings, key order and types included; (4) the Title shape's
   description (``pptx._settings_descr``) read back out of the exported .pptx.
 * ``RESTORED_2_2`` -- the session 2.2.2 restores from each slide's record, one digest a slide.
-* ``EXPORTS_2_4_0`` -- the six whole exports (PowerPoint, PDF and Excel of each slide) as
-  LODESTAR 2.4.0 wrote them, sha256 and length: the witness that an Excel list's world is
+* ``EXPORTS_2_4_0`` -- the six whole exports (PowerPoint, PDF and Excel of each slide), sha256
+  and length: pinned as LODESTAR 2.4.0 wrote them, the witness that an Excel list's world is
   untouched, and G37's byte pin WITH a payload (the PDF's ``ATTACHMENT_DESC`` and the custom XML
-  part's constants are in these bytes; no other test pins the first).
+  part's constants are in these bytes; no other test pins the first). LODESTAR 2.6 RE-PINNED
+  all six to this tree's bytes (none is 2.4.0's now; the name is kept), what moved proven by
+  class, not by the released program -- see the pin's own note.
 
 DERIVED 2026-12-04 (stage B0) from the released archives, never from this tree:
 
@@ -486,31 +488,44 @@ RESTORED_2_2 = {
     "timeline": "6ce69405f9d3202ada03e85f2e57cbfbc28a74a1b983c4b5c222f324327debeb",
     "compare": "6bd531e9da0ed5f891862bc8c77ab5be953f76c0d445b7541059beb4851e3fee",
 }
-#: The six exports as the released LODESTAR 2.4.0 wrote them: (sha256, length in bytes).
+#: The six exports: (sha256, length in bytes). WHAT THEY WERE: the released LODESTAR 2.4.0's
+#: bytes (derived from its archive, above). WHAT THEY ARE NOW: LODESTAR 2.6 RE-PINNED all six to
+#: this tree's own bytes, so NONE is 2.4.0's any more (the name ``EXPORTS_2_4_0`` is kept). What
+#: moved was proven BY CLASS, not by the released program: the 2.6 build-1 integrator's class diff
+#: (ADR-0577) dumped every PPTX/PDF/XLSX the pin modules write on origin/main eefc4d65 and on the
+#: build-1 tree (2,695 pairs), and every changed byte is a CUI marking strip (6 -> 9 pt, the
+#: bottom one 1 pt up — builder B: the four PowerPoint / PDF exports), a CHANGE SUMMARY box's text
+#: (each task named once, start before finish — builder A, the operator's request of 2026-12-18:
+#: the Compare slide), or an appended file column ("Schedule"; "Prior schedule" / "Current
+#: schedule") / start-first Change-log cell (builder A: both workbooks).
+#: The values each step replaced — 2.4.0's: timeline-pptx (55783e1b…, 11_167), timeline-pdf
+#: (156bf301…, 4_343), timeline-xlsx (405c6a7d…, 6_107), compare-pptx (e5f1ee32…, 12_329),
+#: compare-pdf (8597ea49…, 5_696), compare-xlsx (ab40b337…, 9_758); builder A's: compare-pptx
+#: (673ad22d…, 12_297), compare-pdf (57894fd2…, 5_666). The two workbooks are builder A's values.
 EXPORTS_2_4_0 = {
     ("timeline", "pptx"): (
-        "55783e1b00b00d7b080cbfa7f80f9f9e30addf59500b27c170f9e8b23ac269f1",
-        11_167,
+        "2f1963a1317a2579824b7e89922de65dabbb75aca04f5c51a91f25929812d6ee",
+        11_169,
     ),
     ("timeline", "pdf"): (
-        "156bf3011e9c15a3542126702159dd8d666c27e376ed8a7b1a7d3c1ef02df211",
-        4_343,
+        "ca87c3f9e80752497c4d5099940bd08cfdbda1fd5af3eedbcc3c2deeb95017b5",
+        4_349,
     ),
     ("timeline", "xlsx"): (
-        "405c6a7dd03aef3fd6e93191a24784c753c0ef4f7784b1cf79079b905c7a77d0",
-        6_107,
+        "3f0ea71381039114afc0616eaf8e77086ef1db599a506028ccf681f96fe35d0c",
+        6_141,
     ),
     ("compare", "pptx"): (
-        "e5f1ee32bdd4e981d217656b09853cf8b943670de11c323b05e9b9e742406197",
-        12_329,
+        "6205de6f68cfeef3a3f5558ab906806802f025cbb1313aea7438de438e92e76e",
+        12_299,
     ),
     ("compare", "pdf"): (
-        "8597ea494253bbf0657b479eef294c6b4be46e06013e2a0c9ec9a7e544bed775",
-        5_696,
+        "9f5b7de984b78d9799d718d24ef833ce1288633940e19d8eed3c181c4ca35392",
+        5_673,
     ),
     ("compare", "xlsx"): (
-        "ab40b3374937ffe915f63b2868b0d16b543aa1ee30f8190baa121358d8b16fee",
-        9_758,
+        "53122ddca7b0386aaa9e10436f88669cbc67fd3c1ea7178072d3b335b984d152",
+        9_902,
     ),
 }
 
@@ -548,7 +563,7 @@ def test_the_session_2_2_2_restores_from_its_own_record_is_restored_here() -> No
             assert back.onepager_compare_links == live.onepager_compare_links
 
 
-# ── the six exports, LODESTAR 2.4.0's bytes ─────────────────────────────────────────────────────
+# ── the six exports, 2.4.0's as LODESTAR 2.6 re-pinned them ───────────────────────────────────
 
 
 @pytest.mark.parametrize(

@@ -70,6 +70,10 @@ HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
 RISK_HEAD = ("Swimlane", "Risk", "Potential impact", "Probability", "Date of occurrence")
 #: the in-range status date the source sessions carry — a unique marker, edited in the exports
 MARK = "9998-12-30"
+#: the in-range status date the Compare exports' PRIOR schedule carries — a marker of its own, so
+#: an edit can reach ONE slot (LODESTAR 2.6 records each slot's own status date, lead ruling A187;
+#: the drawn data date stays CURRENT's, the later of the two)
+PRIOR_MARK = "9998-12-28"
 NEAR = "9999-03-01"  # the far date the layout widens to (beside data ending 9998-12-26)
 
 
@@ -363,20 +367,32 @@ def test_the_studios_json_door_refuses_it_too(srv: Server, page: str) -> None:
     assert sweep(srv) == []
 
 
+# LODESTAR 2.6 build 1, item 6 (verifier F1, lead ruling): a TYPED data date whose year is before
+# 1000 is refused by its own words — but only while NO loaded document holds a date before 1000
+# (ADR-0577, F1's CI regression: the slider commits through the same door). Here the list itself
+# is dated 0002-01, so 0002-01-01, the first day a slide draws, is TAKEN again (its pin before
+# F1); the refusal on a list of later years is pinned in ``tests/web/test_onepager_data_date.py``
+# and ``test_lodestar_typed_date_browser.py``. Hand-written.
+
+
 @pytest.mark.parametrize(
-    ("data", "typed", "taken"),
+    ("data", "typed", "refusal"),
     [
-        ("9998", "9998-12-31", True),
-        ("9998", "9999-01-01", False),
-        ("0002", "0002-01-01", True),
-        ("0002", "0001-12-31", False),
+        ("9998", "9998-12-31", None),
+        ("9998", "9999-01-01", CONTROL),
+        # RE-PINNED TWICE (LODESTAR 2.6 build 1): F1 made it SHORT_YEAR; the lead's narrower rule
+        # (refused only when no loaded document holds a year before 1000) takes it, as before F1
+        ("0002", "0002-01-01", None),
+        ("0002", "0001-12-31", CONTROL),
     ],
 )
 def test_the_data_date_edges_are_the_first_and_last_days_a_slide_draws(
-    srv: Server, data: str, typed: str, taken: bool
+    srv: Server, data: str, typed: str, refusal: str | None
 ) -> None:
-    """W21 (the data date): 9998-12-31 and 0002-01-01 are set and drawn; the day beyond each is
-    refused by name (9999-01-01 beside data of 9998-12: 500 on the tree before R4)."""
+    """W21 (the data date): 9998-12-31 is set and drawn; the day beyond each edge is refused by
+    name (9999-01-01 beside data of 9998-12: 500 on the tree before R4). 0002-01-01 beside data
+    of 0002-01 is set: the list holds that year, so the typed-year rule (LODESTAR 2.6) does not
+    apply — and the pages still answer (the sweep)."""
     row = (
         ("Eng", "A", "9998-12-22", "9998-12-26", "")
         if data == "9998"
@@ -390,12 +406,12 @@ def test_the_data_date_edges_are_the_first_and_last_days_a_slide_draws(
     )
     srv.drop("l.xlsx", twin_xlsx([HEAD, row]))
     srv.post("/onepager/today", {"today": typed})
-    if taken:
+    if refusal is None:
         assert srv.state.onepager_today is not None
         assert srv.state.onepager_today.isoformat() == typed
     else:
         assert srv.state.onepager_today is None
-        assert msg(srv, "timeline") == CONTROL
+        assert msg(srv, "timeline") == refusal
     assert sweep(srv) == []
 
 
@@ -424,23 +440,27 @@ def test_a_proposed_data_date_no_slide_can_draw_is_not_taken(srv: Server) -> Non
 # ── a restored record: its data date (W22b), its schedule rows (N-M5), its status date (Q10b, F2)
 
 
-def _carrier_edit(fmt: str, blob: bytes, new: str, title_only: bool = False) -> bytes:
-    """An export whose every copy of :data:`MARK` (the record, the Title) reads ``new`` — a zip's
-    members rewritten; a PDF's attachment re-framed — or, ``title_only``, a deck that also lost
-    its record (the Title alone carries it)."""
+def _carrier_edit(
+    fmt: str, blob: bytes, new: str, title_only: bool = False, marks: tuple[str, ...] = (MARK,)
+) -> bytes:
+    """An export whose every copy of each of ``marks`` (the record, the Title) reads ``new`` — a
+    zip's members rewritten; a PDF's attachment re-framed — or, ``title_only``, a deck that also
+    lost its record (the Title alone carries it). Each mark must be found, or the edit is no
+    edit."""
     if fmt in ("pptx", "xlsx"):
-        out, hits = io.BytesIO(), 0
+        out, hits = io.BytesIO(), dict.fromkeys(marks, 0)
         with (
             zipfile.ZipFile(io.BytesIO(blob)) as zin,
             zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout,
         ):
             for member in zin.namelist():
                 body = zin.read(member)
-                if MARK.encode() in body:
-                    hits += 1
-                    body = body.replace(MARK.encode(), new.encode())
+                for mark in marks:
+                    if mark.encode() in body:
+                        hits[mark] += 1
+                        body = body.replace(mark.encode(), new.encode())
                 zout.writestr(member, body)
-        assert hits, f"{fmt}: {MARK} not found"
+        assert all(hits.values()), f"{fmt}: a mark not found ({hits})"
         return without_record(out.getvalue()) if title_only else out.getvalue()
     found = re.search(rb"/Type\s*/EmbeddedFile\b", blob)
     assert found is not None
@@ -451,18 +471,30 @@ def _carrier_edit(fmt: str, blob: bytes, new: str, title_only: bool = False) -> 
     raw = blob[head.end() : end]
     flate = b"FlateDecode" in blob[obj + 3 : head.start()]
     body = zlib.decompress(raw) if flate else raw.rstrip(b"\r\n")
-    assert MARK.encode() in body, "pdf: the marker is not in the record"
-    new_body = body.replace(MARK.encode(), new.encode())
+    new_body = body
+    for mark in marks:
+        assert mark.encode() in body, f"pdf: the marker {mark} is not in the record"
+        new_body = new_body.replace(mark.encode(), new.encode())
     framed = b"\n<< /Type /EmbeddedFile /Length %d >>\nstream\n" % len(new_body)
     return blob[: obj + 3] + framed + new_body + b"\n" + blob[end:]
 
 
+def _near_compare_marked(s: Server) -> None:
+    """Compare's pair with a status date of its own in each slot: PRIOR :data:`PRIOR_MARK`,
+    CURRENT :data:`MARK` (the later — the date the slide draws)."""
+    s.drop("A.xml", near_schedule(PRIOR_MARK), "prior")
+    s.drop("B.xml", near_schedule(MARK, variant=1), "current")
+    map_slot(s, "prior")
+    map_slot(s, "current")
+
+
 @pytest.fixture(scope="module")
 def near_exports() -> dict[str, dict[str, bytes]]:
-    """Each page's three exports of near-edge data whose status date is :data:`MARK` (nothing
-    typed): the Timeline from one schedule, Compare from a pair (only CURRENT's is recorded)."""
+    """Each page's three exports of near-edge data (nothing typed): the Timeline from one schedule
+    whose status date is :data:`MARK`; Compare from a pair, each slot's status date recorded
+    (LODESTAR 2.6, lead ruling A187) — PRIOR's :data:`PRIOR_MARK`, CURRENT's :data:`MARK`."""
     out: dict[str, dict[str, bytes]] = {}
-    for page, build in (("timeline", _near_timeline), ("compare", _near_compare)):
+    for page, build in (("timeline", _near_timeline), ("compare", _near_compare_marked)):
         s = Server.start()
         try:
             build(s)
@@ -486,24 +518,43 @@ def _restore_into_held(page: str, name: str, data: bytes) -> tuple[Server, tuple
     return s, before
 
 
-@pytest.mark.parametrize("page", ["timeline", "compare"])
-@pytest.mark.parametrize(
-    ("fmt", "title_only"),
-    [("pptx", False), ("pptx", True), ("pdf", False), ("xlsx", False)],
-    ids=["pptx", "pptx-title-only", "pdf", "xlsx"],
-)
+_CARRIERS = [("pptx", False), ("pptx", True), ("pdf", False), ("xlsx", False)]
+_CARRIER_IDS = ["pptx", "pptx-title-only", "pdf", "xlsx"]
+#: The slot a Compare refusal names when BOTH slots' status dates are out of range: the first the
+#: reader validates (``session_payload.restore_payload`` reads ``rec["lists"]`` in its key order).
+#: The JSON record of a pptx or pdf is written with SORTED keys (``payload_bytes``), "current"
+#: before "prior"; the Excel carrier's sheets (``LIST_SHEETS``) and a record-less deck's Title
+#: (``_payload_from_deck``) are read prior first. Either sentence is true — both slots are out.
+_BOTH_NAMES = {"pptx": "current", "pptx-title-only": "prior", "pdf": "current", "xlsx": "prior"}
+_EDITS = {"prior": (PRIOR_MARK,), "current": (MARK,), "both": (PRIOR_MARK, MARK)}
+_STATUS_CASES = [("timeline", "list", fmt, t) for fmt, t in _CARRIERS] + [
+    ("compare", edited, fmt, t) for edited in ("prior", "current", "both") for fmt, t in _CARRIERS
+]
+_STATUS_IDS = [f"timeline-{c}" for c in _CARRIER_IDS] + [
+    f"compare-{edited}-{c}" for edited in ("prior", "current", "both") for c in _CARRIER_IDS
+]
+
+
+@pytest.mark.parametrize(("page", "edited", "fmt", "title_only"), _STATUS_CASES, ids=_STATUS_IDS)
 def test_a_records_status_date_no_slide_can_draw_is_refused_and_touches_nothing(
-    near_exports: dict[str, dict[str, bytes]], page: str, fmt: str, title_only: bool
+    near_exports: dict[str, dict[str, bytes]], page: str, edited: str, fmt: str, title_only: bool
 ) -> None:
-    """Q10b's record-key half (R-180 F2): the drawn slot's ``status_date`` edited to 9999-03-01 in
-    each carrier — the record of a pptx, a pdf, an xlsx, and the Title of a deck that lost its
-    record. On the tree before R4 each RESTORED and five routes answered 500 (40 in all). Now each
-    is refused by fixed words naming the slot, before the session is touched."""
-    data = _carrier_edit(fmt, near_exports[page][fmt], NEAR, title_only)
+    """Q10b's record-key half (R-180 F2): a slot's ``status_date`` edited to 9999-03-01 in each
+    carrier — the record of a pptx, a pdf, an xlsx, and the Title of a deck that lost its record.
+    On the tree before R4 each RESTORED and five routes answered 500 (40 in all). Now each is
+    refused by fixed words naming the slot, before the session is touched.
+
+    LODESTAR 2.6 records EACH Compare slot's own status date (lead ruling A187), so the edit
+    reaches ONE slot at a time — PRIOR's alone, CURRENT's alone, each named — and both at once,
+    where the refusal names the slot the reader validates first (:data:`_BOTH_NAMES`)."""
+    data = _carrier_edit(
+        fmt, near_exports[page][fmt], NEAR, title_only, _EDITS.get(edited, (MARK,))
+    )
     name = f"r.{fmt}"
+    carrier = "pptx-title-only" if title_only else fmt
+    slot = _BOTH_NAMES[carrier] if edited == "both" else edited
     s, before = _restore_into_held(page, name, data)
     try:
-        slot = "current" if page == "compare" else "list"
         assert msg(s, page) == (
             f"Nothing restored from {name}: the record's {slot} schedule carries a status date "
             f"no slide can draw — {OUT}."
@@ -727,14 +778,20 @@ def test_a_compare_records_rows_are_refused_in_each_of_its_two_slots(
 def test_a_status_date_in_the_prior_slot_of_a_record_is_refused_then_swap_is_safe(
     near_exports: dict[str, dict[str, bytes]],
 ) -> None:
-    """N14c (R34-V1): a Compare record whose PRIOR slot carries ``status_date`` 9999-03-01 (an
-    export holds CURRENT's only). The check ran for the other two slots: the record restored and,
-    after Swap put that schedule in CURRENT's place, five routes answered 500. Refused by the
-    words naming the prior slot; the session as it was; Swap, then, safe."""
+    """N14c (R34-V1): a Compare record whose PRIOR slot carries ``status_date`` 9999-03-01. The
+    check ran for the other two slots: the record restored and, after Swap put that schedule in
+    CURRENT's place, five routes answered 500. Refused by the words naming the prior slot; the
+    session as it was; Swap, then, safe.
+
+    Since LODESTAR 2.6 an export records the PRIOR's status date too (lead ruling A187), so the
+    witness EDITS that recorded date in place, in the record alone (an injected second
+    ``status_date`` key would be a duplicate the JSON reader drops for the last one written)."""
     data = _record_map(
         near_exports["compare"]["pptx"],
-        lambda b: b.replace(
-            b'"prior":{"derived"', b'"prior":{"status_date":"9999-03-01","derived"'
+        _in_slot(
+            "prior",
+            b'"status_date":"%s"' % PRIOR_MARK.encode(),
+            b'"status_date":"9999-03-01"',
         ),
     )
     words = (
