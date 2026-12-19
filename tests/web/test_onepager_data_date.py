@@ -229,3 +229,74 @@ def test_the_no_script_form_refuses_a_year_before_1000_on_the_page(
         page = _post(client, route, today="0002-03-14", action="apply")
         assert _short_year("0002-03-14") in page and "role=alert" in page
         assert state.onepager_today == D(2027, 3, 1)
+
+
+# ── … unless a loaded document holds a date before 1000 (ADR-0577, F1's CI regression) ────────
+#
+# The data-date SLIDER commits through ``set_today`` too, so the blanket rule above left a slide
+# of 0050-01 … 0050-02 unable to commit 0050-02-27 (``test_lodestar_scrub_years_browser.py`` red
+# on 5f07a7a7). Lead ruling: a data date before 1000 is refused only when NO document the session
+# holds (the Timeline's list, Compare's PRIOR and CURRENT — any start, finish or status date) is
+# in a year before 1000. The lists are built here with the repo's own workbook twin and reader.
+
+_EARLY = (
+    ("Swimlane Name", "Task", "Start", "Finish", "Complete"),
+    ("A", "one", "0050-01-04", "0050-02-26", ""),
+)
+_LATE = (
+    ("Swimlane Name", "Task", "Start", "Finish", "Complete"),
+    ("A", "one", "2025-01-04", "2025-02-26", ""),
+)
+
+
+def _with(rows: tuple[tuple[object, ...], ...], slot: str) -> SessionState:
+    from schedule_forensics.web import onepager_actions as actions
+
+    st = SessionState()
+    data = twin_xlsx(rows)
+    if slot == "timeline":
+        actions.load_list(st, "l.xlsx", data, max_bytes=1 << 22)
+        assert st.onepager is not None and len(st.onepager.items) == 1, st.onepager_msg
+    else:
+        actions.load_compare(st, slot, "l.xlsx", data, max_bytes=1 << 22)
+        doc = st.onepager_prior if slot == "prior" else st.onepager_current
+        assert doc is not None and len(doc.items) == 1, st.onepager_compare_msg
+    return st
+
+
+@pytest.mark.parametrize("page", ["onepager", "compare"])
+@pytest.mark.parametrize("slot", ["timeline", "prior", "current"])
+def test_a_data_date_before_1000_is_taken_while_a_loaded_list_holds_such_a_year(
+    page: str, slot: str
+) -> None:
+    from schedule_forensics.web import onepager_actions as actions
+
+    st = _with(_EARLY, slot)
+    actions.set_today(st, page, "0050-02-27", "apply")
+    assert st.onepager_today == D(50, 2, 27), "the early-year list's data date was refused"
+    msg = st.onepager_compare_msg if page == "compare" else st.onepager_msg
+    assert msg.startswith("Data date set: 0050-02-27.")
+
+
+@pytest.mark.parametrize("slot", ["timeline", "prior", "current"])
+def test_the_same_data_date_is_refused_when_the_loaded_list_is_of_2025(slot: str) -> None:
+    from schedule_forensics.web import onepager_actions as actions
+
+    st = _with(_LATE, slot)
+    actions.set_today(st, "onepager", "0050-02-27", "apply")
+    assert st.onepager_today is None
+    assert (st.onepager_msg, st.onepager_is_error) == (_short_year("0050-02-27"), True)
+
+
+def test_a_status_date_before_1000_counts_as_an_early_year() -> None:
+    """A schedule's status date is one of the document's dates (lead ruling): a 2025 list whose
+    status date is 0050-02-20 lets 0050-02-27 be taken."""
+    import dataclasses
+
+    from schedule_forensics.web import onepager_actions as actions
+
+    st = _with(_LATE, "timeline")
+    assert st.onepager is not None
+    st.onepager = dataclasses.replace(st.onepager, status_date=D(50, 2, 20))
+    actions.set_today(st, "onepager", "0050-02-27", "apply")
+    assert st.onepager_today == D(50, 2, 27)

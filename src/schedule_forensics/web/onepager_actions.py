@@ -435,18 +435,35 @@ def _swapped_words(st: OnePagerSession) -> str:
 TYPED_YEAR_FROM = 1000
 
 
+def holds_early_year(st: OnePagerSession) -> bool:
+    """Whether any document the session holds (the Timeline's list, Compare's PRIOR and CURRENT)
+    carries a date — an item's start or finish, or a schedule's status date — in a year before
+    :data:`TYPED_YEAR_FROM`. Only then is a data date before that year taken (ADR-0577, verifier
+    F1 and its CI regression): the slider commits through :func:`set_today` too, so on a list
+    whose dates really are in such a year (ADR-0570 lets a slide draw 0002-01-01 …) it must still
+    commit; with no such date loaded, a year before 1000 is a partly typed year and is refused."""
+    for doc in (st.onepager, st.onepager_prior, st.onepager_current):
+        if doc is None:
+            continue
+        if doc.status_date is not None and doc.status_date.year < TYPED_YEAR_FROM:
+            return True
+        if any(min(it.start, it.finish).year < TYPED_YEAR_FROM for it in doc.items):
+            return True
+    return False
+
+
 def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
     """Set or clear the operator's DATA DATE — the red line both One-Pager slides draw, its
     caption and its legend entry (ADR-0541). ONE setting for both pages: ``page``
     (``"onepager"`` or ``"compare"``) only says whose banner carries the one-shot message. A
     date the One-Pager itself reads (ISO from the date input, ``3/1/27``, ``March 1, 2027``) is
     taken; anything else — a date no slide draws, or one whose year is before
-    :data:`TYPED_YEAR_FROM` (a partly typed year) — is refused by name and the setting stays as
-    it was. ``"clear"`` returns
-    each page to its own default: the status date of the schedule that page draws (Compare: the
-    later of the two, LODESTAR 2.6; DD, R-84 (3)), else the computer's date — an Excel list, a
-    schedule without one, and every POLARIS² page, whose lists never carry one. The message says
-    which."""
+    :data:`TYPED_YEAR_FROM` (a partly typed year) while no loaded document holds a date in such a
+    year (:func:`holds_early_year`) — is refused by name and the setting stays as it was.
+    ``"clear"`` returns each page to its own default: the status date of the schedule that page
+    draws (Compare: the later of the two, LODESTAR 2.6; DD, R-84 (3)), else the computer's date —
+    an Excel list, a schedule without one, and every POLARIS² page, whose lists never carry one.
+    The message says which."""
     if action == "clear":
         st.onepager_today = None
         msg, error = "Data date cleared — the red line is drawn at the computer's date.", False
@@ -459,7 +476,7 @@ def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
         elif not can_draw(got[0]):  # R-110 N3 (ATTACK-R A-2): the data date is a drawn date too
             msg = f"Data date not applied — {OUTSIDE_DRAWN}."
             error = True
-        elif got[0].year < TYPED_YEAR_FROM:  # LODESTAR 2.6 item 6: a partly typed year
+        elif got[0].year < TYPED_YEAR_FROM and not holds_early_year(st):  # a partly typed year
             msg = (
                 f"Data date not applied — {got[0].isoformat()} has a year before "
                 f"{TYPED_YEAR_FROM}: type the year with four digits ({TYPED_YEAR_FROM} or later)."

@@ -367,13 +367,12 @@ def test_the_studios_json_door_refuses_it_too(srv: Server, page: str) -> None:
     assert sweep(srv) == []
 
 
-#: LODESTAR 2.6 build 1, item 6 (verifier F1, lead ruling): a TYPED data date whose year is before
-#: 1000 is refused by its own words — so 0002-01-01, the first day a slide draws, can no longer be
-#: TYPED (a restored record's data date keeps that edge: ``RECORD_TODAY`` above). Hand-written.
-SHORT_YEAR = (
-    "Data date not applied — 0002-01-01 has a year before 1000: type the year with four digits "
-    "(1000 or later)."
-)
+# LODESTAR 2.6 build 1, item 6 (verifier F1, lead ruling): a TYPED data date whose year is before
+# 1000 is refused by its own words — but only while NO loaded document holds a date before 1000
+# (ADR-0577, F1's CI regression: the slider commits through the same door). Here the list itself
+# is dated 0002-01, so 0002-01-01, the first day a slide draws, is TAKEN again (its pin before
+# F1); the refusal on a list of later years is pinned in ``tests/web/test_onepager_data_date.py``
+# and ``test_lodestar_typed_date_browser.py``. Hand-written.
 
 
 @pytest.mark.parametrize(
@@ -381,8 +380,9 @@ SHORT_YEAR = (
     [
         ("9998", "9998-12-31", None),
         ("9998", "9999-01-01", CONTROL),
-        # RE-PINNED (LODESTAR 2.6 build 1, item 6 — lead ruling on verifier F1): was taken
-        ("0002", "0002-01-01", SHORT_YEAR),
+        # RE-PINNED TWICE (LODESTAR 2.6 build 1): F1 made it SHORT_YEAR; the lead's narrower rule
+        # (refused only when no loaded document holds a year before 1000) takes it, as before F1
+        ("0002", "0002-01-01", None),
         ("0002", "0001-12-31", CONTROL),
     ],
 )
@@ -390,9 +390,9 @@ def test_the_data_date_edges_are_the_first_and_last_days_a_slide_draws(
     srv: Server, data: str, typed: str, refusal: str | None
 ) -> None:
     """W21 (the data date): 9998-12-31 is set and drawn; the day beyond each edge is refused by
-    name (9999-01-01 beside data of 9998-12: 500 on the tree before R4). 0002-01-01 TYPED is
-    refused too since LODESTAR 2.6 (a year before 1000), by its own words — and the pages it
-    would have drawn still answer (the sweep)."""
+    name (9999-01-01 beside data of 9998-12: 500 on the tree before R4). 0002-01-01 beside data
+    of 0002-01 is set: the list holds that year, so the typed-year rule (LODESTAR 2.6) does not
+    apply — and the pages still answer (the sweep)."""
     row = (
         ("Eng", "A", "9998-12-22", "9998-12-26", "")
         if data == "9998"
