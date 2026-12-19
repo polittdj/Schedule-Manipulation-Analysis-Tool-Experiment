@@ -981,10 +981,10 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
     }
     if derived:
         settings["derived"] = derived
-    # DD (R-88 L2): the Title carries the record's status date of the DRAWN slot — the record's
-    # own key, so the two can never say different dates — so a deck that loses its record
-    # restores the date it drew (ATTACK-DD G-1). Never under a typed date (the record has none).
-    # The record carries at most one: on Compare the later of the two (LODESTAR 2.6).
+    # DD (R-88 L2): the Title carries the record's status dates — the record's own keys, so the
+    # two can never say different dates — so a deck that loses its record restores the date it
+    # drew (ATTACK-DD G-1). Never under a typed date (the record has none). On Compare each
+    # slot's own (LODESTAR 2.6, lead ruling A187).
     drawn = {s: i["status_date"] for s, i in rec["lists"].items() if "status_date" in i}
     if drawn:
         settings["status"] = drawn

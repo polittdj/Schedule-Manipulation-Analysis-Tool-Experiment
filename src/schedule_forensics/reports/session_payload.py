@@ -493,16 +493,18 @@ def build_payload(
         title = st.onepager_title
         window = st.onepager_window
         links = st.onepager_links
-    # DD (R-84 (3), R-88 L1): the status date the slide DRAWS, and only that — the slot whose
-    # status date is the data date (the Timeline: its list; Compare: the later of the two,
-    # :func:`status_slot`, LODESTAR 2.6), only while nothing is typed (``today`` None), only for a
-    # list derived from a schedule. Never the other slot's; never under a typed date.
-    drawn_slot = status_slot(st.onepager_prior, st.onepager_current) if compare else "list"
-    drawn_item = lists.get(drawn_slot)
-    drawn_doc = getattr(st, f"onepager_{drawn_slot}" if compare else "onepager", None)
-    drawn_sd = getattr(drawn_doc, "status_date", None)
-    if today is None and drawn_sd is not None and drawn_item and drawn_item.get("derived"):
-        drawn_item["status_date"] = drawn_sd.isoformat()
+    # DD (R-84 (3), R-88 L1): the status dates the slide's data date is decided from — the
+    # Timeline's list's; on Compare EACH slot's own file's (LODESTAR 2.6, lead ruling A187, which
+    # lifts ADR-0571's DISCLOSED LIMIT 1 "never the PRIOR's": with both recorded, a restore draws
+    # the date the export drew — the later, :func:`status_slot` — and the reversed-roles alert can
+    # show again) — only while nothing is typed (``today`` None), only for a list derived from a
+    # schedule, each only when its file has one, and never one slot's date under another's.
+    for slot in ("prior", "current") if compare else ("list",):
+        item = lists.get(slot)
+        doc = getattr(st, f"onepager_{slot}" if compare else "onepager", None)
+        sd = getattr(doc, "status_date", None)
+        if today is None and sd is not None and item and item.get("derived"):
+            item["status_date"] = sd.isoformat()
     risks = getattr(st, "onepager_risks", None)
     risk_record: dict[str, Any] | None = None
     if risks is not None:
