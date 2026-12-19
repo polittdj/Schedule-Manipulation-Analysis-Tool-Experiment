@@ -317,9 +317,9 @@ def test_the_timeline_deck_here_carries_a_links_annex() -> None:
 # Only the PDF: the .pptx would need LibreOffice to paint it AND poppler to rasterise it, and the
 # one CI job with LibreOffice installs no poppler (nor does any other — ADR-0555), so a PPTX twin
 # could only ever skip there. A missing pdftoppm / pdftotext SKIPS by name, as every poppler test
-# in this suite does — and NO CI job installs poppler today, so in CI this test SKIPS (like the
-# poppler test above): until a job that a merge waits for installs poppler-utils and fails on a
-# skip, it is a local witness only (UNVERIFIED in CI; the wiring is the lead's ruling). No Pillow:
+# in this suite does. CI (lead A187's ruling, ADR-0577): the `print-marking` job installs
+# poppler-utils and runs THIS module, and a skip there FAILS the job (floor 496,
+# tests/guards/test_print_marking_ci_wiring.py) — so in CI it cannot skip unseen. No Pillow:
 # pdftoppm's PGM is read with the standard library.
 #
 # MUTATIONS (QC-1), run on a scratch copy of src/: M3 above turns this test red by name, page 2's

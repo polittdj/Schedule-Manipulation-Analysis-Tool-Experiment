@@ -145,8 +145,9 @@ def test_the_print_job_is_in_checks_needs() -> None:
     assert JOB in [n.strip() for n in listed.group(1).split(",")], needs[0]
 
 
-def test_the_print_job_runs_the_four_print_modules_and_only_them() -> None:
-    """The job's pytest runs exactly the four print modules (POLARIS's two, LODESTAR's two), with
+def test_the_print_job_runs_the_five_print_modules_and_only_them() -> None:
+    """The job's pytest runs exactly the five print modules (POLARIS's two, LODESTAR's two and the
+    exported PDF's marking strips, ADR-0577), with
     nothing deselected and no node id narrowing a module (``module.py::test_x``: the module is
     still NAMED, so the module list alone cannot see it — WP-3's P-3). Red on HOT-V1's
     ``ciOneModule`` (the guard module alone), on lane P's ``ciNoLodestar`` (the job as it stood
@@ -155,7 +156,10 @@ def test_the_print_job_runs_the_four_print_modules_and_only_them() -> None:
 
     RENAMED by name (lead note, WP-3 / P-RV4 TEXT-1): it was
     ``test_the_print_job_runs_both_print_modules_and_only_them`` and said "both" for four — it
-    says "four" since lane P's R-187 made it four; nothing but session notes names it."""
+    says "four" since lane P's R-187 made it four; nothing but session notes names it.
+    RENAMED again (lead A187, ADR-0577, the re-verify's TEXT-2): it was
+    ``test_the_print_job_runs_the_four_print_modules_and_only_them``; the marking-strips module made
+    it five."""
     for module in MODULES:
         assert (ROOT / module).is_file(), module
     runs = _runs(_job(JOB))
@@ -205,6 +209,9 @@ def test_the_print_job_installs_chromium_and_cannot_be_switched_off() -> None:
     ``continue-on-error`` anywhere that could turn a red sheet into a green check."""
     lines = _code(_job(JOB))
     assert re.search(r"(?m)playwright install --with-deps chromium$", _runs(lines)), _runs(lines)
+    # ADR-0577 (the re-verify's TEETH note): the marking-strips module renders with poppler; without
+    # it those tests skip — the job would still fail on the skip, but say so here, by name.
+    assert re.search(r"(?m)apt-get install -y poppler-utils$", _runs(lines)), _runs(lines)
     assert not [line for line in lines if re.match(r"\s{4}if:", line)], "a job-level if:"
     assert not [line for line in lines if "continue-on-error" in line], "continue-on-error"
 

@@ -1,6 +1,6 @@
 # ADR-0577 — LODESTAR 2.6.0, build 1 of 3: the operator's quick fixes — each task named once in the change summary, the CUI marking at 9 pt, the Bright view by default, Compare's data date at the later status date, a typed data date set once, uniform swimlane bands, and the file on every task table
 
-**Status:** DRAFT (lead to rule; verifier and the operator's test pending) · **Date:** 2026-12-19 · **Session:** A187 ·
+**Status:** Accepted by the lead (A187); the verifier's loop closed; the operator's test of the test build: see §11 · **Date:** 2026-12-19 · **Session:** A187 ·
 **Branch:** `claude/lodestar-2-6-build1-17976450749403` (base `main` eefc4d65; head at drafting cb740af3) · **Ships:**
 LODESTAR 2.6.0 (`web/lodestar_shell.py` `VERSION = "2.6.0"`; `lodestar/LODESTAR.pyz` rebuilt by
 `python tools/lodestar/build_lodestar.py`: 2,029,361 B, 60 members, sha256
@@ -267,11 +267,40 @@ rows, `web/onepager.py`'s Timeline table) get none. POLARIS² never holds a stat
 
 ## 10. Verifier
 
-VERIFIER: pending (lead fills in)
+One verifier (Opus, effort high, blind to the builders' notes; Fable was at 91 % of its week), on the frozen tree
+`cb740af3`, with a known-issues list and a stopping rule written before it started (attacks A-G, about 2.5 hours). It
+found two things, both fixed red-first in one loop and re-verified (Opus, on the frozen `ee9cec03`):
+
+- **F1 PRODUCT (item 6):** a partly typed year committed silently — `03142` then Tab set the data date to 0002-03-14,
+  `0314202` to 0202-03-14 (2.5 did the same). Fix `691d4ef9`: a TYPED data date whose year is before 1000 is refused by
+  name ("… has a year before 1000: type the year with four digits (1000 or later)"), the date in force kept, on every
+  door (`/api/today`, both no-script forms, POLARIS²); 1000-01-01, 1899-01-01 and 9998-12-31 still taken; a RESTORED
+  record keeps ADR-0570's bounds (0002-01-01 restores). 11 tests red by name with the check removed; the bound moved to
+  999 / 1001 also goes red. The re-verifier: 11 of the verifier's 12 browser attacks pass (the 12th, Enter twice, is a
+  harmless duplicate POST the verifier had logged, unchanged).
+- **F2 TEETH (item 3, LAW 1):** no test saw the marking — a white box painted over the bottom strip on deck pages 2..K
+  (M3) left 201 tests green. Fix `6e1bd8d7`: `test_the_marking_is_visible_in_both_strips_of_every_page_of_a_multi_page_pdf`
+  renders 11 pages (left-off pages, a Timeline deck with its links annex, a Compare deck) under both markings and
+  requires the marking's ink inside every strip word's box and none from anything else (a render with the strips
+  suppressed). Red by name on M1 (strips white), M3, a black bar, and the re-verifier's own: a white box over the top
+  strip of the links page only, strips off the page, strips in faint grey. Wired into CI's `print-marking` job with
+  poppler-utils (`ee9cec03`; floor 485 → 496; the job's five modules together: 496 passed, 0 skipped, re-verifier).
+- **CI, found by CI itself:** the new lane-band browser test used Pillow, which no CI job installs — 19 cases SKIPPED and
+  the `browser` job's skip-is-failure rule turned it red. Fix `477bd5a4`: a shared std-lib PNG reader
+  (`tests/lodestar/png_pixels.py`, also replacing the progress test's own decoder); 65 passed, 0 skipped with PIL
+  blocked; checked against an independent decoder on 38 images (every PNG row filter).
+- The re-verifier's three TEXT notes (a stale "no CI job installs poppler" comment, a guard named "four" modules for
+  five, this section) and its low TEETH note (removing the poppler install step left the wiring guard green) were fixed
+  by the lead; the wiring guard now names the poppler install and goes red without it.
+- Backlog (outside build 1): PPTX speaker-notes pages carry no marking (as on 2.5); the restore sentence orders the two
+  files by carrier; a same-origin `sf-theme=console` key maps the view to dark; the slider also posts through
+  `set_today`, so a schedule dated before year 1000 (not a real input) would get the typed-year words.
 
 ## 11. Operator's test
 
-OPERATOR TEST: pending
+The operator was handed `LODESTAR-2.6.0-test1.zip` (sha256 `1a5cff3097782711bc7da53af3dd5463d076b2d39243b02ea6c8d319ac8f8547`;
+its pyz is the tree at `c04c3a4e`, before F1's fix) with a seven-line checklist. Their result was not reported when this
+was written; the merge waits for their PASS, which is read off the session and the pull request, not this file.
 
 ## 12. Consequences
 
