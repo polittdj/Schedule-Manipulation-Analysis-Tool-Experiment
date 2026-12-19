@@ -1574,10 +1574,17 @@ def test_mutation_an_inside_run_set_as_an_outside_one_is_named(
 #: PRISTINE checkout (main @ 78685917, LODESTAR 2.2.1 — before the dates at the bar) writes for
 #: the same population case with this module's ``MARKING`` and ``SOURCE``. An oracle this tree
 #: did not produce: the files were written by main's own code.
+#: RE-PINNED for LODESTAR 2.6 — three Compare subjects only (the operator's request of
+#: 2026-12-18: the CHANGE SUMMARY names each task once, its start before its finish). Were:
+#: operator ("e7978a06febcc5ac", "ddcfcdad2dc61d10"), long-lanes ("108ee7264e319f3b",
+#: "3812c4595a813828"), dense ("d77160f84be258c2", "271710b44bda8d55") — main's bytes, which
+#: origin/main 4dc85376 still wrote on 2026-12-19. The new values are this tree's; their layouts
+#: differ from main's in the boxes' text ALONE (the whole seeded population, measured: 0 of 648
+#: slides differ with ``summaries`` taken off). "wrapped" and every Timeline subject are main's.
 _MAIN_BYTES = {
-    ("compare", "operator"): ("e7978a06febcc5ac", "ddcfcdad2dc61d10"),
-    ("compare", "long-lanes"): ("108ee7264e319f3b", "3812c4595a813828"),
-    ("compare", "dense"): ("d77160f84be258c2", "271710b44bda8d55"),
+    ("compare", "operator"): ("5437a935196c5de0", "46e5e7406d4a79ae"),
+    ("compare", "long-lanes"): ("6ee0588207760aef", "05dc7d2468e25044"),
+    ("compare", "dense"): ("5f142f9907adc03a", "2122d8964d832213"),
     ("compare", "wrapped"): ("46dbf73e211c5af1", "158f645ed7fcf6af"),
     ("timeline", "operator"): ("a20618fe245f8979", "06b7954adfdb544c"),
     ("timeline", "long-lanes"): ("1be4a7267506c6ef", "7c2bc643348c9163"),

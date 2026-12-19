@@ -487,6 +487,14 @@ RESTORED_2_2 = {
     "compare": "6bd531e9da0ed5f891862bc8c77ab5be953f76c0d445b7541059beb4851e3fee",
 }
 #: The six exports as the released LODESTAR 2.4.0 wrote them: (sha256, length in bytes).
+#: RE-PINNED for LODESTAR 2.6 (the operator's request of 2026-12-18), four of the six — each was:
+#: timeline-xlsx (405c6a7d…, 6_107), compare-pptx (e5f1ee32…, 12_329), compare-pdf (8597ea49…,
+#: 5_696), compare-xlsx (ab40b337…, 9_758). Measured 2026-12-19 against origin/main 4dc85376 on
+#: this very session (``record_2_2-*`` of the deck-exports F3 cases): the Compare slide differs in
+#: its CHANGE SUMMARY boxes alone (each task named once, start before finish), the Timeline slide
+#: not at all; each workbook differs only by its APPENDED file columns ("Schedule"; "Prior
+#: schedule" / "Current schedule") and Change-log sentences that read start first. The Timeline
+#: pptx and pdf are 2.4.0's bytes still.
 EXPORTS_2_4_0 = {
     ("timeline", "pptx"): (
         "55783e1b00b00d7b080cbfa7f80f9f9e30addf59500b27c170f9e8b23ac269f1",
@@ -497,20 +505,20 @@ EXPORTS_2_4_0 = {
         4_343,
     ),
     ("timeline", "xlsx"): (
-        "405c6a7dd03aef3fd6e93191a24784c753c0ef4f7784b1cf79079b905c7a77d0",
-        6_107,
+        "3f0ea71381039114afc0616eaf8e77086ef1db599a506028ccf681f96fe35d0c",
+        6_141,
     ),
     ("compare", "pptx"): (
-        "e5f1ee32bdd4e981d217656b09853cf8b943670de11c323b05e9b9e742406197",
-        12_329,
+        "673ad22d5d06536e676c257189cb5169683d6c952b26a4a8301a8c66e1f2cacf",
+        12_297,
     ),
     ("compare", "pdf"): (
-        "8597ea494253bbf0657b479eef294c6b4be46e06013e2a0c9ec9a7e544bed775",
-        5_696,
+        "57894fd236ea6aea0a157c5bf7fe594c8618f43cd0ccf96dccbfbe9fb7c7a10c",
+        5_666,
     ),
     ("compare", "xlsx"): (
-        "ab40b3374937ffe915f63b2868b0d16b543aa1ee30f8190baa121358d8b16fee",
-        9_758,
+        "53122ddca7b0386aaa9e10436f88669cbc67fd3c1ea7178072d3b335b984d152",
+        9_902,
     ),
 }
 

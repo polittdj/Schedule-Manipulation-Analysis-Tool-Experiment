@@ -184,8 +184,8 @@
       if (p.prior_start) parts.push("prior " + span(p.prior_start, p.prior_finish));
       if (p.current_start) parts.push("current " + span(p.current_start, p.current_finish));
     }
-    if (p.finish_delta_days) parts.push("finish " + (p.finish_delta_days >= 0 ? "+" : "−") + Math.abs(p.finish_delta_days) + " cal d");
     if (p.start_delta_days) parts.push("start " + (p.start_delta_days >= 0 ? "+" : "−") + Math.abs(p.start_delta_days) + " cal d");
+    if (p.finish_delta_days) parts.push("finish " + (p.finish_delta_days >= 0 ? "+" : "−") + Math.abs(p.finish_delta_days) + " cal d");
     parts.push(p.status);
     if (p.done) parts.push("complete (" + (L.status_label || "status column") + ")");
     return parts.join(" · ");

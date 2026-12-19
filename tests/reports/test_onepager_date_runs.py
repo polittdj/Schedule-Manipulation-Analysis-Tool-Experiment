@@ -1733,7 +1733,13 @@ def test_mutation_a_date_under_its_own_connector_or_on_its_ghost_is_named(
 #: a PRISTINE checkout of 2.2.1 (main @ 78685917) produced on 2026-12-01. It moves only when
 #: 2.2's own layout moves; the comparison itself is ``test_switch_off_is_the_pristine_checkout``
 #: (re-run 2026-12-18 against ``git archive 78685917 src``: 648 of 648 equal, this digest).
-SWITCH_OFF_POPULATION_SHA256 = "e20e78d622b7104c267a5158a81ad0d40f66dfa8b60ce5e0ecc6115910a01681"
+#: RE-PINNED for LODESTAR 2.6 (the operator's request of 2026-12-18: the CHANGE SUMMARY names each
+#: task once, its start before its finish): was ``e20e78d6…a01681``. Measured 2026-12-19 by laying
+#: the population out on origin/main 4dc85376 and on this tree, each slide's digest taken with and
+#: without its ``summaries``: 302 of the 324 Compare slides differ, NONE of the 648 differs with
+#: the summaries taken off — the boxes' text is the only thing that moved. Against 2.2.1 the
+#: pristine-checkout comparison below now differs on those 302 slides' boxes, by design.
+SWITCH_OFF_POPULATION_SHA256 = "a4b991684d59eb0529eff5cad9335fd78c009fa7ff356a83bcb2631089943152"
 PRISTINE_ENV = "LODESTAR_PRISTINE_SRC"
 
 #: Run by a process whose ``schedule_forensics`` is the PRISTINE checkout's: the same population

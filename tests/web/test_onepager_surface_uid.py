@@ -537,9 +537,18 @@ def test_the_timeline_workbook_carries_the_unique_id_only_for_a_list_that_has_it
         assert not isinstance(ts, str)
         table = ts.tables[0]
         legacy = ("Swimlane", "Item", "Type", "Start", "Finish", "Source row")
-        assert table.headers == ((*legacy, "Unique ID") if ids else legacy)
+        # LODESTAR 2.6 (the operator's request of 2026-12-18; lead ruling: "Unique ID" on every
+        # task table): a list WITH the column keeps its id where it always was, and every list
+        # ends with "Schedule" (the file); a list WITHOUT one gains an EMPTY "Unique ID" column
+        # before it (was: the legacy header alone — "only for a list that has it" no longer holds
+        # for the header; the ids are still only a list's own)
         if ids:
-            assert [r[-1] for r in table.rows] == ["5", "2", "1", "3", None, "4"]
+            assert table.headers == (*legacy, "Unique ID", "Schedule")
+            assert [r[-2] for r in table.rows] == ["5", "2", "1", "3", None, "4"]
+        else:
+            assert table.headers == (*legacy, "Unique ID", "Schedule")
+            assert [r[-2] for r in table.rows] == [None] * 6
+        assert {r[-1] for r in table.rows} == {"l.xlsx"}
         assert render_xlsx(ts)  # and it still renders
 
 

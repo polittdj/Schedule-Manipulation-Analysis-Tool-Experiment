@@ -231,7 +231,13 @@ _PRISTINE_COMPARE_STRIPPED_DIGEST = (
     "5b9ba0750f7271ca8c5064a545b78b96dfb5c342fc2c3d49627b478afeecae75"
 )
 _TIMELINE_DIGEST = "b2bd02efceb3f3613ddd624c94a4c45f5ab937ff9aff8288f945277cfd896353"
-_COMPARE_DIGEST = "457ba689184382353021ec04c4cb4ec4f40f771679d33f59b1e811163c3c331e"
+#: RE-PINNED for LODESTAR 2.6 (the operator's request of 2026-12-18: the CHANGE SUMMARY names each
+#: task once, its start before its finish) — the Compare whole-slide digests, here and
+#: ``_COMPARE_DIGEST_2_4`` below. Were 457ba689… / 752c773c…: measured 2026-12-19 on origin/main
+#: 4dc85376 and on this tree, both switch states — the slide with ``summaries`` taken off is equal
+#: on both (96dff811… off, e94b9c41… on); only the boxes' text moved. The pristine pins and the
+#: Timeline's did not move.
+_COMPARE_DIGEST = "a775a489dd68928bb99c284c21d0bd5790ae5a364c3fbc4246a05a2d473ba436"
 #: LODESTAR 2.4 (D1, 2026-12-02) — DATES AT THE BAR, behind ``reports.onepager.DATE_RUNS``.
 #: THE FOUR PINS ABOVE DID NOT MOVE. They are 2.2's slides, and the test below reproduces them
 #: with the switch OFF and the keys the unit added taken off — ten on every item and, since
@@ -262,7 +268,7 @@ _COMPARE_DIGEST = "457ba689184382353021ec04c4cb4ec4f40f771679d33f59b1e811163c3c3
 #: ``reports.onepager.ADDED_2_4_SLIDE``). Taken off, each slide is the old pin exactly
 #: (checked when the pins moved) — the name's air and ruling 5 move nothing on these two slides.
 _TIMELINE_DIGEST_2_4 = "e6ec9897187cb1f57df946411644b2947a30d883cfcc69665e170ecbfef95385"
-_COMPARE_DIGEST_2_4 = "752c773c616fd94c3bb0ddd061d70ed005ea31d521e2f54bbb7082b12ac27e6d"
+_COMPARE_DIGEST_2_4 = "44bf203bf1ca1e3244f5c73de7eed2e81bd08b7f08578e55280bec5f1dea0c07"
 #: What the switch moves on these two slides beside the ``ADDED_2_4`` keys themselves, by level
 #: (``""``: the slide's own fields) — and nothing else.
 _MOVED_2_4: dict[str, dict[str, list[str]]] = {

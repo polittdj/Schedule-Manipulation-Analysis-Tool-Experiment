@@ -226,7 +226,19 @@ def test_the_compare_drawer_lists_the_change_log_after_the_compared_rows() -> No
     doc = page_compare.onepager_compare_doc(st)
     assert doc is not None
     head, rows = tables["Change log"]
-    assert head == ["Unique ID", "Swimlane", "Item", "Status", "Change", "Prior row", "Current row"]
+    # LODESTAR 2.6 (the operator's request of 2026-12-18): each entry ENDS with the file each side
+    # of its task is in (was: the table ended at "Current row")
+    assert head == [
+        "Unique ID",
+        "Swimlane",
+        "Item",
+        "Status",
+        "Change",
+        "Prior row",
+        "Current row",
+        "Prior schedule",
+        "Current schedule",
+    ]
     assert rows == [
         [
             e.uid or "—",
@@ -236,6 +248,8 @@ def test_the_compare_drawer_lists_the_change_log_after_the_compared_rows() -> No
             e.text,
             str(e.prior_row or "—"),
             str(e.current_row or "—"),
+            "prior.xlsx" if e.status != "new" else "—",
+            "current.xlsx" if e.status != "removed" else "—",
         ]
         for e in oc.change_log(doc)
     ]
@@ -245,8 +259,16 @@ def test_the_compare_drawer_lists_the_change_log_after_the_compared_rows() -> No
     assert by_name["Readiness"] == "removed" and by_name["CDR"] == "new"
     # the compared rows carry each row's id and what a matched task was called / where it sat
     head, rows = tables["Compared rows"]
-    assert head[-3:] == ["Unique ID", "Prior name", "Prior swimlane"] and len(rows) == len(doc.rows)
-    extra = {r[1]: r[-3:] for r in rows}
+    # ... then (LODESTAR 2.6) the file each side is in, last
+    assert head[-5:] == [
+        "Unique ID",
+        "Prior name",
+        "Prior swimlane",
+        "Prior schedule",
+        "Current schedule",
+    ]
+    assert len(rows) == len(doc.rows)
+    extra = {r[1]: r[-5:-2] for r in rows}
     assert extra["Boots Two"] == ["2", "Boots 2", "—"] and extra["Boots 1"] == ["1", "—", "Flight"]
     # the DATA button says what the drawer holds on this page
     main = _state(st, "compare")["regions"]["main"]
@@ -270,9 +292,21 @@ def test_the_drawer_of_a_pair_without_the_column_is_the_tables_it_always_was() -
         "Current row",
         "Prior done",
         "Current done",
+        # LODESTAR 2.6: the file each side is in, appended (the tables it always was, then these)
+        "Prior schedule",
+        "Current schedule",
     ]
     head, rows = tables["Change log"]
-    assert head == ["Swimlane", "Item", "Status", "Change", "Prior row", "Current row"]
+    assert head == [
+        "Swimlane",
+        "Item",
+        "Status",
+        "Change",
+        "Prior row",
+        "Current row",
+        "Prior schedule",
+        "Current schedule",
+    ]
     assert any(r[:3] == ["Dallas", "Lander Campaign", "pulled in"] for r in rows)
 
 
@@ -283,12 +317,23 @@ def test_an_unchanged_pair_has_a_change_log_that_says_so() -> None:
 
 def test_the_timeline_drawer_shows_the_unique_id_where_the_sheet_has_it() -> None:
     head, rows = _tables(_state(_list(), "timeline")["regions"]["main"])["Parsed rows"]
-    assert head == ["Swimlane", "Unique ID", "Item", "Type", "Start", "Finish", "Complete", "Row"]
+    # LODESTAR 2.6: then the file the task came from, last (was: the table ended at "Row")
+    assert head == [
+        "Swimlane",
+        "Unique ID",
+        "Item",
+        "Type",
+        "Start",
+        "Finish",
+        "Complete",
+        "Row",
+        "Schedule",
+    ]
     assert [r[1] for r in rows] == ["5", "2", "1", "3", "—", "4"]
     head, rows = _tables(_state(_list(_five(CURRENT6)), "timeline")["regions"]["main"])[
         "Parsed rows"
     ]
-    assert head == ["Swimlane", "Item", "Type", "Start", "Finish", "Complete", "Row"]
+    assert head == ["Swimlane", "Item", "Type", "Start", "Finish", "Complete", "Row", "Schedule"]
     assert [r[1] for r in rows][:2] == ["MET Testing", "Boots Two"]
 
 

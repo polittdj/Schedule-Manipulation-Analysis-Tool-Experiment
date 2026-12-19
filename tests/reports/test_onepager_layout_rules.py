@@ -863,10 +863,14 @@ def test_the_box_lists_renames_first_then_the_largest_finish_move() -> None:
     text = "\n".join(box.lines)
     assert box.pt == 6.0 and (box.x0, box.x1) == (oc.SUMMARY_X0, oc.SUMMARY_X1)
     assert box.lines[0].startswith("slipped 3 · pulled in 1") and "renamed 1" in text
-    assert "worst slip: Big slip (+90 cal d)" in " ".join(box.lines)  # the counts keep it
+    # LODESTAR 2.6 (the operator's request of 2026-12-18): the counts keep the worst slip AS its
+    # own change line, and the task is named once — it is not listed again among the lines (was
+    # "worst slip: Big slip (+90 cal d)" in the counts and "Big slip: finish +90 cal d" below)
+    assert "worst slip: Big slip: finish +90 cal d" in " ".join(box.lines)
+    assert text.count("Big slip") == 1
     order = [
         text.index(key)
-        for key in ("New name (was", "Rehomed:", "Big slip:", "Pulled:", "Small slip:", "Fresh:")
+        for key in ("worst slip:", "New name (was", "Rehomed:", "Pulled:", "Small slip:", "Fresh:")
     ]
     assert order == sorted(order)
     assert all(len(line) * 0.6 * box.pt <= 113.0 + 0.01 for line in box.lines)
