@@ -14,7 +14,8 @@ behaviour it describes:
   DUPLICATE NAME rows; the rows a full slide leaves off, in a warning of their own;
 * **"PowerPoint is unverified"** is gone from the program and its README: the operator verified
   a PowerPoint re-save on 2026-10-02, and the copy says who and when;
-* **the version** the program reports is 2.5.0 (2.4.0 until LODESTAR 2.5, ADR-0569 … ADR-0574;
+* **the version** the program reports is 2.6.0 (2.5.0 until LODESTAR 2.6 build 1;
+  2.4.0 until LODESTAR 2.5, ADR-0569 … ADR-0574;
   2.2.0 until ADR-0546 re-packed the archive,
   2.2.1 until ADR-0552 re-packed it again, 2.2.2 until ADR-0555 set each bar's dates at the bar;
   no 2.3 was ever released — the operator shelved that unit on 2026-12-03),
@@ -716,10 +717,15 @@ def test_the_program_is_2_4_0_and_its_readme_says_what_2_1_does_with_its_exports
     # (.mpp / MS Project XML), draws the data date at the file's status date, prints every sheet
     # marked, bounds what it reads and restores, and carries a compass icon: a different program.
     # was: assert lodestar_shell.VERSION == "2.4.0"
-    assert lodestar_shell.VERSION == "2.5.0"
+    # RE-DERIVED 2026-12-19 (LODESTAR 2.6 build 1; was 2.5.0): the CHANGE SUMMARY names each task
+    # once, the CUI marking is 9 pt, the tables carry the file, the bright view is the default —
+    # different exports, so a different number.
+    # was: assert lodestar_shell.VERSION == "2.5.0"
+    assert lodestar_shell.VERSION == "2.6.0"
     readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
     # was: assert "Version 2.4.0." in readme
-    assert "Version 2.5.0." in readme
+    # was: assert "Version 2.5.0." in readme
+    assert "Version 2.6.0." in readme
     assert all(old not in readme for old in ("2.2.2", "2.2.1", "2.2.0", "2.1.0"))
     # the note the data stage asked for: what a 2.1 program does with a 2.2 export
     assert "**Opening a 2.2 export in LODESTAR 2.1.**" in readme

@@ -389,4 +389,4 @@ Known, and left for a later version:
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.5.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.6.0.
