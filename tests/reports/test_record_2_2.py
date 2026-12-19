@@ -495,26 +495,35 @@ RESTORED_2_2 = {
 #: not at all; each workbook differs only by its APPENDED file columns ("Schedule"; "Prior
 #: schedule" / "Current schedule") and Change-log sentences that read start first. The Timeline
 #: pptx and pdf are 2.4.0's bytes still.
+#: RE-PINNED AGAIN on the merged build-1 tree (integrator, 2026-12-19): the CUI marking strips at 9
+#: pt (builder B) move all four PowerPoint / PDF exports (builder B did not re-pin these) too.
+#: Proof (scratch ``diffcheck2.py``, every PPTX/PDF/XLSX the pin modules write, dumped on
+#: origin/main eefc4d65 and on this tree, 2,695 pairs): every changed byte is a marking strip (the
+#: writer's own, 6 -> 9 pt, the bottom one 1 pt up), a CHANGE SUMMARY box's words, or an appended
+#: file column / start-first Change-log cell.
+#: Were: timeline-pptx (55783e1b…, 11_167) and timeline-pdf (156bf301…, 4_343) — 2.4.0's
+#: bytes — and builder A's compare-pptx (673ad22d…, 12_297), compare-pdf (57894fd2…, 5_666).
+#: The two workbooks are builder A's values, unmoved. NONE of the four is 2.4.0's bytes now.
 EXPORTS_2_4_0 = {
     ("timeline", "pptx"): (
-        "55783e1b00b00d7b080cbfa7f80f9f9e30addf59500b27c170f9e8b23ac269f1",
-        11_167,
+        "2f1963a1317a2579824b7e89922de65dabbb75aca04f5c51a91f25929812d6ee",
+        11_169,
     ),
     ("timeline", "pdf"): (
-        "156bf3011e9c15a3542126702159dd8d666c27e376ed8a7b1a7d3c1ef02df211",
-        4_343,
+        "ca87c3f9e80752497c4d5099940bd08cfdbda1fd5af3eedbcc3c2deeb95017b5",
+        4_349,
     ),
     ("timeline", "xlsx"): (
         "3f0ea71381039114afc0616eaf8e77086ef1db599a506028ccf681f96fe35d0c",
         6_141,
     ),
     ("compare", "pptx"): (
-        "673ad22d5d06536e676c257189cb5169683d6c952b26a4a8301a8c66e1f2cacf",
-        12_297,
+        "6205de6f68cfeef3a3f5558ab906806802f025cbb1313aea7438de438e92e76e",
+        12_299,
     ),
     ("compare", "pdf"): (
-        "57894fd236ea6aea0a157c5bf7fe594c8618f43cd0ccf96dccbfbe9fb7c7a10c",
-        5_666,
+        "9f5b7de984b78d9799d718d24ef833ce1288633940e19d8eed3c181c4ca35392",
+        5_673,
     ),
     ("compare", "xlsx"): (
         "53122ddca7b0386aaa9e10436f88669cbc67fd3c1ea7178072d3b335b984d152",

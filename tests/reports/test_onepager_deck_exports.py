@@ -363,9 +363,15 @@ def _old_export(st: Any, page: str, kind: str, today: dt.date) -> bytes:
 #: the pdf; and every workbook differs only by its APPENDED columns ("Schedule" on the One-Pager
 #: items; "Prior schedule" / "Current schedule" on the Compared items and the Change log — every
 #: older column's cells equal) and 19 Change-log cells whose sentences now read start first.
+#: RE-PINNED AGAIN on the merged build-1 tree (integrator, 2026-12-19): the CUI marking strips at 9
+#: pt (builder B) move the pptx and pdf digests too. Proof (scratch ``diffcheck2.py``, every
+#: PPTX/PDF/XLSX the pin modules write, dumped on origin/main eefc4d65 and on this tree, 2,695
+#: pairs): every changed byte is a marking strip (the writer's own, 6 -> 9 pt, the bottom one 1 pt
+#: up), a CHANGE SUMMARY box's words, or an appended file column / start-first Change-log cell.
+#: Were (builder A's): pptx ``5fbf2e21…8b42b``, pdf ``0d16ba76…70463``; xlsx unmoved.
 F3_DIGESTS = {
-    "pptx": "5fbf2e2143116578a27ef89e923ff721ca0494432b0b52cb9e6032bc7948b42b",
-    "pdf": "0d16ba76fa88388ce0c7698466ed3701a6fb398364bfb0ccc08b431407470463",
+    "pptx": "1fac67a5f0e65c2a93c170409f8b107eba31d22afe0ed746b7ac2b42d2f8a41b",
+    "pdf": "d76e98cc5d19197cd4cc378d21d902d34cdbf4689494d834893ae87e37211486",
     "xlsx": "786b7c4ff5e345a0af89b45ca9b9986b5846fae4db997b1bb46644c4469c5358",
 }
 #: LODESTAR 2.5.0, C' (lead rulings R-86, R-90 item 5: the F3 pin SPLIT, as R-88 L9 splits it) —
@@ -378,9 +384,11 @@ F3_DIGESTS = {
 #: export of the same session with that one done part put back — which must be the old bytes —
 #: and its new bytes are pinned below (printed by C2A's probe ``f3_cases.py`` on the tree).
 F3_MOVED = {"large-test-file-Honeycutt": ("3948", 0.857527)}
+#: RE-PINNED for LODESTAR 2.6 (the 9-pt marking strips, builder B; checked as above): pptx was
+#: ``d47557e9…0b1``, pdf ``e6efe57d…385c`` — a Timeline page: the strips alone moved.
 F3_MOVED_NOW = {
-    "pptx": "d47557e918c8390a20453f9e952341b366aeb065805a871849c1a1b23dc2a0b1",
-    "pdf": "e6efe57d2018f9e54fc03ce2ffcbbd4436ecbe31de2300afaf6254b0b850385c",
+    "pptx": "550b25eb38adaed48a8427c258d7960b1c018752809ebf876a0416ec7bc725da",
+    "pdf": "758c39218bc6506003e561874d819d0ff5e762df8b113ad2e11729f209aa5490",
     # RE-PINNED for LODESTAR 2.6: was ``3eb3629c…ccb77`` — the same workbook with the appended
     # "Schedule" column (measured: no older cell moved)
     "xlsx": "925c9e4efeaf131c9952457653694f15739f4d6fc077665df481b99b43ccfad3",

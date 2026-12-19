@@ -1581,15 +1581,24 @@ def test_mutation_an_inside_run_set_as_an_outside_one_is_named(
 #: origin/main 4dc85376 still wrote on 2026-12-19. The new values are this tree's; their layouts
 #: differ from main's in the boxes' text ALONE (the whole seeded population, measured: 0 of 648
 #: slides differ with ``summaries`` taken off). "wrapped" and every Timeline subject are main's.
+#: RE-PINNED AGAIN on the merged build-1 tree (integrator, 2026-12-19): the CUI marking strips at 9
+#: pt (builder B) move all eight subjects' bytes too. Proof (scratch ``diffcheck2.py``, every
+#: PPTX/PDF/XLSX the pin modules write, dumped on origin/main eefc4d65 and on this tree, 2,695
+#: pairs): every changed byte is a marking strip (the writer's own, 6 -> 9 pt, the bottom one 1 pt
+#: up), a CHANGE SUMMARY box's words, or an appended file column / start-first Change-log cell.
+#: Were (builder A's, items 1 + 13 alone): operator ("5437a935196c5de0", "46e5e7406d4a79ae"),
+#: long-lanes ("6ee0588207760aef", "05dc7d2468e25044"), dense ("5f142f9907adc03a",
+#: "2122d8964d832213"); every other subject was main's value above the 2.6 note — so NONE of
+#: these eight is main's bytes any more: each is main's case, re-written by this tree.
 _MAIN_BYTES = {
-    ("compare", "operator"): ("5437a935196c5de0", "46e5e7406d4a79ae"),
-    ("compare", "long-lanes"): ("6ee0588207760aef", "05dc7d2468e25044"),
-    ("compare", "dense"): ("5f142f9907adc03a", "2122d8964d832213"),
-    ("compare", "wrapped"): ("46dbf73e211c5af1", "158f645ed7fcf6af"),
-    ("timeline", "operator"): ("a20618fe245f8979", "06b7954adfdb544c"),
-    ("timeline", "long-lanes"): ("1be4a7267506c6ef", "7c2bc643348c9163"),
-    ("timeline", "dense"): ("48d032efe5e8afe4", "323ac8c2c27a7a7d"),
-    ("timeline", "wrapped"): ("4df92f7c5b646a48", "e1496e1f51819c95"),
+    ("compare", "operator"): ("9fa33748f3d49c1b", "ba03ed7e93f2de9d"),
+    ("compare", "long-lanes"): ("6c5fad16b462597f", "67941f22b83dae9c"),
+    ("compare", "dense"): ("1a6a87d37d3cd912", "db94d41d5ca7b484"),
+    ("compare", "wrapped"): ("ce185fba743c7691", "65a83b7961213555"),
+    ("timeline", "operator"): ("f7e1edaf22a4078f", "4ecc7c74e090d704"),
+    ("timeline", "long-lanes"): ("fa13310a28eef1ed", "bf77e8fb91c78088"),
+    ("timeline", "dense"): ("e32adebb9b3cd80f", "86eb7eccd61a5798"),
+    ("timeline", "wrapped"): ("d2f5c8f55dbec819", "d8ec5044bc549f27"),
 }
 
 
