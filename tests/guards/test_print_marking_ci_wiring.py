@@ -66,12 +66,17 @@ JOB = "print-marking"
 #: T1-T8, the P-6 harness twins, WL-1 / WL-2) add 29 — measured on the WP3 tree, the four modules in
 #: the job's own order: POLARIS's cui 98 + guard 152 and LODESTAR's sheets 45 + guard 190 = 485
 #: PASSED, 0 skipped ("485 passed in 679.84s").
-MIN_PASSED = 485
+#: RE-PINNED by name a third time (LODESTAR 2.6 build 1, lead A187, ADR-0577): it was
+#: ``MIN_PASSED = 485``; the job now also runs tests/reports/test_onepager_marking_strips.py (11
+#: tests: the PDF / PPTX strips at 9 pt, on the page, and SEEN — the verifier's F2), with
+#: poppler-utils installed so its render tests cannot skip: 485 + 11 = 496.
+MIN_PASSED = 496
 MODULES = (
     "tests/web/test_cui_marking_every_sheet_browser.py",
     "tests/web/test_print_guard_non_chromium_browser.py",
     "tests/lodestar/test_lodestar_print_sheets_browser.py",
     "tests/lodestar/test_lodestar_print_guard_browser.py",
+    "tests/reports/test_onepager_marking_strips.py",
 )
 
 
