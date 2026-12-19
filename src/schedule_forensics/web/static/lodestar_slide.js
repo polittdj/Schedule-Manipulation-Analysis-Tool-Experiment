@@ -276,8 +276,12 @@
     header(L.title_lines, L.title, L.title_pt || 15, L.title_y, "lss-title");
     header(L.subtitle_lines, L.subtitle, L.sub_pt || 6.2, L.sub_y, "lss-sub");
     // ── the timescale: year bands and labels, the dotted month grid, the header rule ──
+    // A year's shading fills the timescale strip ONLY — down to the first swimlane, never under
+    // the lanes: the lanes are drawn at 7 % over the slide's ground, so a shade under them made
+    // every lane step at each 1 January (the operator's request of 2026-12-18, item 7). The PDF
+    // and the PowerPoint draw their lanes opaque, so this is where they show it too.
     L.years.forEach(function (b) {
-      svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: Math.max(0, b.x1 - b.x0), height: L.lanes_y1 - L.year_y0, class: "lss-year" + (b.shade ? " is-shade" : "") }));
+      svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, (L.lanes_y0 === undefined ? L.lanes_y1 : L.lanes_y0) - L.year_y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
       svg.appendChild(el("line", { x1: b.x0, y1: L.year_y0, x2: b.x0, y2: L.lanes_y1, class: "lss-year-line" }));
       // the year label where the LAYOUT centred it (ADR-0545): the band's middle, or beside the
       // data-date marker when that stands there; no label_x, no label

@@ -37,6 +37,9 @@
     queue: [], sent: {}, moving: {}, at: 0,
   };
   try { view.autoTourDone = sessionStorage.getItem("lodestar-tour-seen") === "1"; } catch (e) { /* none */ }
+  // todayKeyed: a key was pressed in the data-date box since it took focus (item 6, below);
+  // deferred: a region's latest swap, held while the analyst types in the box inside it
+  var todayKeyed = false, deferred = {};
 
   // ── talking to the server ──────────────────────────────────────────────────────────────────
   function post(url, body) {
@@ -190,6 +193,11 @@
     var host = $(id);
     if (!host || typeof html !== "string") return;
     var active = D.activeElement, inside = !!active && host.contains(active);
+    // the data-date box being TYPED into is never rebuilt under the analyst (item 6: a new box
+    // takes the caret back to its month): the region's latest swap waits until the keyboard
+    // leaves the box (flushDeferred)
+    if (inside && active.id === "lsToday" && todayKeyed) { deferred[id] = html; return; }
+    delete deferred[id];
     var keep = inside && active.id ? active.id : "";
     var next = inside && active.getAttribute ? (active.getAttribute("data-ls-focus-next") || "").split(" ") : [];
     var opened = {}, typed = {};
@@ -206,6 +214,9 @@
     var to = keep && $(keep) ? $(keep) : null;
     for (var n = 0; !to && n < next.length; n++) to = next[n] ? $(next[n]) : null;
     if (to && to.focus) try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
+  }
+  function flushDeferred() {
+    Object.keys(deferred).forEach(function (id) { var html = deferred[id]; delete deferred[id]; swap(id, html); });
   }
   function apply(st) {
     if (!st) return;
@@ -468,6 +479,7 @@
     if (path === "/undo" || path === "/redo") { ev.preventDefault(); act(seg, {}); return; }
     if (!API[seg]) return;
     ev.preventDefault();
+    if (form.id === "lsScrub") todayKeyed = false; // Enter commits what was typed; leaving does not again
     fields.page = path.indexOf("/onepager-compare") === 0 ? "compare" : "timeline";
     if (seg === "links" && fields.action === "add") {
       fields.pred = fields.pred || view.pick.from; fields.succ = fields.succ || view.pick.to;
@@ -504,11 +516,31 @@
   D.addEventListener("pointerdown", function (ev) { if (isAuto(ev.target)) autoByKey = false; }, true);
   D.addEventListener("focusin", function (ev) { if (isAuto(ev.target)) autoByKey = false; });
   D.addEventListener("focusout", function (ev) { if (isAuto(ev.target)) commitAuto(ev.target); });
-  // the title commits on blur / Enter; a date input commits when it changes
+  // The DATA DATE box (the operator's request of 2026-12-18, item 6): Chromium fires `change`
+  // whenever its segments hold a complete date — mid-typing too — and a commit there redrew the
+  // box under the next digit (0 3 1 4 2 0 2 5 from 12/18/2026 sent six dates, committing
+  // 2026-05-18). So a date TYPED (a key pressed since the box took focus) commits ONCE: on Enter
+  // (the form submits) or when focus leaves the box holding a date other than the one in force.
+  // A pick from the calendar — a `change` with no key pressed — still commits at once.
+  D.addEventListener("keydown", function (ev) {
+    if (!ev.target || ev.target.id !== "lsToday") return;
+    if (ev.key !== "Tab" && ev.key !== "Shift" && ev.key !== "Enter" && ev.key !== "Escape") todayKeyed = true;
+  }, true);
+  D.addEventListener("focusin", function (ev) { if (ev.target && ev.target.id === "lsToday") todayKeyed = false; });
+  D.addEventListener("focusout", function (ev) {
+    var t = ev.target;
+    if (!t || t.id !== "lsToday" || !todayKeyed) return;
+    todayKeyed = false;
+    if (t.value && t.value !== S.dataDate && t.form) t.form.requestSubmit();
+    // a swap held while typing lands once the keyboard has settled on its next stop (which then
+    // keeps the focus, by id); a commit's own answer replaces it in turn
+    setTimeout(flushDeferred, 0);
+  });
+  // the title commits on blur / Enter; a date input commits when it changes (a typed one: above)
   D.addEventListener("change", function (ev) {
     var t = ev.target;
     if (t.id === "lsTitle" && t.form) { t.form.requestSubmit(); return; }
-    if (t.id === "lsToday" && t.form && t.value) { t.form.requestSubmit(); return; }
+    if (t.id === "lsToday" && t.form && t.value) { if (!todayKeyed) t.form.requestSubmit(); return; }
     if (t.id === "lsFrom") { view.pick.from = t.value; syncPick(); return; }
     if (t.id === "lsTo") { view.pick.to = t.value; syncPick(); return; }
     if (t.name === "kind" && t.closest && t.closest("#lsKind")) { view.pick.kind = t.value; markKind(); rings(); return; }

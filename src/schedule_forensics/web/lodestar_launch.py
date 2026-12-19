@@ -172,7 +172,7 @@ def lodestar_launch_html(
             "stageMs": STAGE_MS,
         },
     )
-    return f"""<!doctype html><html lang=en translate="no" class=no-js data-theme=dark><head><meta charset=utf-8>
+    return f"""<!doctype html><html lang=en translate="no" class=no-js data-theme=bright><head><meta charset=utf-8>
 <meta name="google" content="notranslate"><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Launch — {NAME}</title>
 <link rel=icon href="/static/lodestar.ico">
