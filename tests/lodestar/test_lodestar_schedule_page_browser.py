@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
+from lodestar_menus_kit import reveal
 from schedule_page import (
     AREA,
     CURRENT_XML,
@@ -450,6 +451,37 @@ def _tab_to(pg: Any, ident: str, limit: int = 300) -> int:
     raise AssertionError(f"Tab never reached #{ident}")
 
 
+def _tab_to_sel(pg: Any, selector: str, limit: int = 300) -> int:
+    """Tab (forward) until the keyboard is on an element matching ``selector``."""
+    for n in range(1, limit + 1):
+        pg.keyboard.press("Tab")
+        if pg.evaluate(
+            "s => !!document.activeElement && document.activeElement.matches(s)", selector
+        ):
+            return n
+    raise AssertionError(f"Tab never reached {selector}")
+
+
+def _by_menu(pg: Any, menu: str, pane: str) -> None:
+    """The KEYBOARD's way to a pane since LODESTAR 2.8, item 12: Tab to the menu's head (unless
+    the keyboard is in that menu already), Enter opens it, Home and ArrowDown walk to the entry,
+    Enter opens the pane (a dialog, the keyboard on its first control)."""
+    if not pg.evaluate("m => !!document.activeElement.closest('#' + m)", menu):
+        _tab_to_sel(pg, f"#{menu} > summary")
+    if not pg.evaluate("m => document.getElementById(m).open", menu):
+        pg.keyboard.press("Enter")
+    pg.keyboard.press("Home")  # the menu's first entry, wherever the keyboard was in it
+    for _ in range(20):
+        if pg.evaluate("p => document.activeElement.getAttribute('data-ls-pane') === p", pane):
+            break
+        pg.keyboard.press("ArrowDown")
+    else:
+        raise AssertionError(f"the keyboard never reached the entry of {pane} in {menu}")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector(f"#{pane}", state="visible")
+    assert _inside(pg, pane), _active(pg)
+
+
 def _arrow_to(pg: Any, ident: str, value: str) -> None:
     """Arrow keys on the focused select until it shows ``value``."""
     opts, now = pg.evaluate(
@@ -509,7 +541,14 @@ def test_the_keyboard_alone_runs_the_card_and_the_section(
             _arrow_to(pg, "lsIncludePrior", FLAG)
             pg.keyboard.press("Enter")
             _until(lambda: steps() == n + 2, "Enter on the include select")
-            assert _inside(pg, "lsFieldsPrior"), _active(pg)
+            # PAGE RE-HOMED (LODESTAR 2.8, item 12): the choice SATISFIES PRIOR's card, which
+            # leaves the side panel for Data ▸ Excel columns…; the keyboard goes on to the next
+            # REQUIRED field — CURRENT's waiting card — never the BODY. Was: still inside
+            # lsFieldsPrior (the card stayed in the rail)
+            _idle(pg)
+            assert _inside(pg, "lsFieldsCurrent") and _inside(pg, "lsRail"), _active(pg)
+            # ... and PRIOR's extras are reached by the keyboard's way to the pane
+            _by_menu(pg, "lsMenuData", "lsPaneColumns")
             _tab_to(pg, "lsAddPrior")
             _arrow_to(pg, "lsAddPrior", PHASE)
             pg.keyboard.press("Enter")
@@ -533,7 +572,13 @@ def test_the_keyboard_alone_runs_the_card_and_the_section(
             pg.keyboard.press("Enter")
             _until(lambda: steps() == n + 5, "Enter on take-fields")
             _idle(pg)
-            assert _inside(pg, "lsFieldsCurrent"), _active(pg)
+            # PAGE RE-HOMED (item 12): CURRENT's card is satisfied too and leaves the side panel
+            # (now empty) for Data ▸ Excel columns… — which the keyboard opened above and left
+            # open: so the keyboard follows the card into it. Was: inside lsFieldsCurrent in the
+            # rail
+            assert _inside(pg, "lsFieldsCurrent") and _inside(pg, "lsPaneColumns"), _active(pg)
+            # the target's section is Data ▸ Driving slack… (was: the rail's)
+            _by_menu(pg, "lsMenuData", "lsPaneSlack")
             _tab_to(pg, "lsTarget")
             pg.keyboard.type("4")
             pg.keyboard.press("Enter")
@@ -570,6 +615,11 @@ def test_the_keyboard_alone_runs_the_card_and_the_section(
             pg.keyboard.type("3")
             pg.keyboard.press("Enter")
             sent = time.monotonic()
+            # PAGE RE-HOMED (item 12): CURRENT's card is in Data ▸ Excel columns… — Esc shuts
+            # the slack pane (the keyboard back on its entry, the Data menu open), then the
+            # columns' entry (was: Tab to it in the rail)
+            pg.keyboard.press("Escape")
+            _by_menu(pg, "lsMenuData", "lsPaneColumns")
             _tab_to(pg, "lsLaneCurrent")
             _arrow_to(pg, "lsLaneCurrent", PHASE)
             pg.keyboard.press("Tab")
@@ -587,15 +637,23 @@ def test_the_keyboard_alone_runs_the_card_and_the_section(
 def test_the_target_box_is_reached_by_tab_and_scrolled_into_view(
     browser: Any, width: int, height: int
 ) -> None:
-    """P2V-5: from the top of a pair's page, Tab alone reaches the target box, and once it holds
-    the keyboard the box is inside the window (the rail scrolled to it) — no mouse wheel."""
+    """P2V-5: from the top of a pair's page, the keyboard alone reaches the target box, and once
+    it holds the keyboard the box is inside the window (its pane scrolled to it) — no mouse
+    wheel."""
     gen = lend("c-target")
     scope = next(gen)
     try:
         s = scope.server
         with _tab(browser, _url(s, "compare"), width=width, height=height) as pg:
             pg.wait_for_function("() => !!window.LSStudio")
-            presses = _tab_to(pg, "lsTarget")
+            # PAGE RE-HOMED (LODESTAR 2.8, item 12): the target's box is in Data ▸ Driving
+            # slack… — the keyboard's way there is Tab to the Data menu's head, then its entry
+            # (``_by_menu``), then Tab in the pane (was: Tab alone, down the rail); the presses
+            # counted are both Tab runs
+            presses = _tab_to_sel(pg, "#lsMenuData > summary")
+            _by_menu(pg, "lsMenuData", "lsPaneSlack")
+            if _active(pg) != "lsTarget":
+                presses += _tab_to(pg, "lsTarget")
             box = pg.evaluate(
                 "() => { const r = document.getElementById('lsTarget').getBoundingClientRect();"
                 " return [r.top, r.bottom, innerHeight]; }"
@@ -648,16 +706,30 @@ def _session_loads(
                 ("#lsIncludeCurrent", FLAG),
                 ("#lsAddCurrent", AREA),
             ):
-                pg.wait_for_selector(sel)
+                pg.wait_for_selector(sel, state="attached")
+                # PAGE RE-HOMED (item 12): a mapped card is in Data ▸ Excel columns… (was: the
+                # rail, where every one of these selects stood)
+                reveal(pg, sel)
                 pg.select_option(sel, value)
                 n += 1
                 _until(lambda n=n: steps() == n, sel)
+
+            # PAGE RE-HOMED (item 12): each control is opened from its menu first (``_at``): the
+            # chip in Data ▸ Excel columns…, the target and the switches in Data ▸ Driving
+            # slack…, the swap Data ▸ Swap (was: all in the rail)
+            def _at(sel: str) -> str:
+                reveal(pg, sel)
+                return sel
+
             for act, what in (
-                (lambda: pg.click(f"#lsRmCurrent-{AREA.encode().hex()}"), "the chip removed"),
-                (lambda: (pg.fill("#lsTarget", "4"), pg.press("#lsTarget", "Enter")), "target"),
-                (lambda: pg.click("#lsShowSwitch"), "show"),
-                (lambda: pg.click("form[action='/onepager-compare/swap'] button"), "swap"),
-                (lambda: pg.click("#lsTargetClear"), "clear the target"),
+                (lambda: pg.click(_at(f"#lsRmCurrent-{AREA.encode().hex()}")), "the chip removed"),
+                (
+                    lambda: (pg.fill(_at("#lsTarget"), "4"), pg.press("#lsTarget", "Enter")),
+                    "target",
+                ),
+                (lambda: pg.click(_at("#lsShowSwitch")), "show"),
+                (lambda: pg.click(_at("form[action='/onepager-compare/swap'] button")), "swap"),
+                (lambda: pg.click(_at("#lsTargetClear")), "clear the target"),
             ):
                 pg.wait_for_load_state()
                 act()

@@ -165,7 +165,7 @@ def test_with_scripting_on_a_pane_is_a_dialog_esc_closes_it_and_the_keyboard_goe
                 "() => window.LSStudio && LSStudio.state().title === 'Menus review'"
             )
             assert tab.is_visible("#lsPaneTitle")
-            tab.focus("#lsTitle")
+            tab.focus("#lsTitle")  # (Enter in the title box commits by leaving it — as always)
             tab.keyboard.press("Escape")
             assert not tab.is_visible("#lsPaneTitle")
             assert tab.evaluate("document.activeElement.getAttribute('data-ls-pane')") == (
@@ -252,3 +252,74 @@ def test_the_tour_lands_every_step_on_its_control_and_puts_back_what_it_opened(
             assert held == list(_TOUR_OPENS.items()), held
             assert tab.is_hidden("#lsTour")
             assert tab.evaluate(_OPENED) == [], "the tour left a menu or a pane open"
+
+
+# ── the keyboard when a required card is satisfied (it leaves the side panel) ────────────────
+
+_ACTIVE = """() => { const a = document.activeElement;
+  return [a ? a.tagName : '', a ? a.id : '', !!(a && a.closest('#lsMenuData')),
+          !!(a && a.closest('#lsRail #lsFieldsCurrent')), !!(a && a.checkVisibility())]; }"""
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_the_keyboard_follows_a_card_that_leaves_the_side_panel(browser: Any, page: str) -> None:
+    """A schedule's card is REQUIRED until its swimlane field and include flag are chosen; the
+    choice that satisfies it moves it into Data ▸ Excel columns… (a pane, shut). The keyboard
+    that made that choice is never dropped on the page's BODY: it goes to the next required
+    field in the side panel (on Compare, the other slot's waiting card), else to the Data menu's
+    head — where the card went. Red on 4c8944d6: the BODY (measured)."""
+    import test_lodestar_studio_schedule_controls as cc
+
+    with _served() as live:
+        if page == "timeline":
+            cc._drop(live, "March.xml", cc.PRIOR_XML)
+        else:
+            cc._drop(live, "March.xml", cc.PRIOR_XML, "prior")
+            cc._drop(live, "April.xml", cc.CURRENT_XML, "current")
+        suffix = "" if page == "timeline" else "Prior"
+        with _page(browser, live, page, scripting=True) as tab:
+            tab.select_option(f"#lsLane{suffix}", cc.LANE)
+            tab.wait_for_function(
+                "(s) => document.getElementById('lsInclude' + s)"
+                " && !document.getElementById('lsInclude' + s).disabled",
+                arg=suffix,
+            )
+            tab.focus(f"#lsInclude{suffix}")
+            steps = len(live.state.history.past)
+            tab.select_option(f"#lsInclude{suffix}", cc.FLAG)
+            tab.wait_for_function(
+                f"() => LSStudio.state().history.length > {steps - 0} && !LSStudio.view.busy"
+            )
+            tab.wait_for_timeout(300)
+            tag, ident, in_data, in_rail, visible = tab.evaluate(_ACTIVE)
+            assert tag != "BODY" and visible, (tag, ident)
+            if page == "timeline":
+                assert in_data and tag == "SUMMARY", (tag, ident)
+            else:
+                assert in_rail, (tag, ident)  # CURRENT's waiting card (its head, first)
+
+
+#: The entries of ``menu`` NOT under the pointer at their own centre (by index).
+_UNDER = """(menu) => [...document.querySelectorAll('#' + menu + ' .ls-menu-item')]
+  .map((n, i) => { const r = n.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!at && (at === n || n.contains(at)) ? -1 : i; }).filter(i => i >= 0)"""
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_a_menu_opened_over_an_open_pane_draws_its_entries_on_top(browser: Any, page: str) -> None:
+    """A pane is open (Format ▸ Title…); the analyst opens the Data menu: every entry of it is
+    under the pointer — on top of the pane, as a menu is over a dialog — and a click on one
+    works. Red before the stacking rule (measured: the Data menu's entries lay UNDER the pane,
+    and a click timed out on "intercepts pointer events")."""
+    with _served() as live:
+        _load(live, "example")
+        with _page(browser, live, page, scripting=True) as tab:
+            tab.click("#lsMenuFormat > summary")
+            tab.click("#lsMenuFormat a[href='#lsPaneTitle']")
+            assert tab.is_visible("#lsPaneTitle")
+            tab.click("#lsMenuData > summary")
+            assert tab.locator("#lsMenuData .ls-menu-item").count() >= 2
+            assert tab.evaluate(_UNDER, "lsMenuData") == [], "entries under the pane"
+            tab.click("#lsMenuData a[href='#lsPaneRisks']", timeout=5000)
+            assert tab.is_visible("#lsPaneRisks") and not tab.is_visible("#lsPaneTitle")

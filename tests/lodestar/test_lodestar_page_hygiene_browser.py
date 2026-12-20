@@ -28,6 +28,7 @@ from typing import Any
 
 import pytest
 import test_lodestar_studio_schedule_controls as cc
+from lodestar_menus_kit import reveal
 from lodestar_probe import ROWS, form, request, twin_xlsx
 from test_lodestar_frame_browser import _over, _ratio, _rgba
 
@@ -213,6 +214,9 @@ def test_with_scripting_on_the_drawer_stays_closed_until_asked_and_the_five_cont
             assert not tab.evaluate("document.documentElement.classList.contains('no-js')")
             assert tab.is_hidden("#lsData")
             for selector, what in FIVE.items():
+                # PAGE RE-HOMED (item 12): Print is File ▸ Print every slide (was: the rail's
+                # "4 · Take it with you" button) — visible once its menu is open
+                reveal(tab, selector)
                 assert tab.locator(selector).first.is_visible(), what
             tab.click("[data-ls-dismiss]")
             assert tab.locator(".ls-main .aismat-toast").count() == 0
@@ -224,6 +228,7 @@ def test_with_scripting_on_the_drawer_stays_closed_until_asked_and_the_five_cont
             tab.wait_for_selector("#lsFull", state="visible")
             tab.keyboard.press("Escape")
             tab.wait_for_selector("#lsFull", state="hidden")
+            reveal(tab, "#lsPrint")  # PAGE RE-HOMED (item 12): File ▸ Print every slide
             tab.click("#lsPrint")
             tab.wait_for_function("() => window.__printed === 1")
             tab.click("[data-ls-explain]")
@@ -268,10 +273,13 @@ def test_with_scripting_off_an_empty_page_takes_its_file_by_the_rail_upload_form
         assert all(d is not None and d.items for d in docs), page
 
 
-#: The one line under an empty slide frame with scripting off (ZF-10) — TYPED.
+#: The one line under an empty slide frame with scripting off (ZF-10) — TYPED. RE-WORDED,
+#: PAGE RE-HOMED (LODESTAR 2.8, item 12): the downloads are the File menu's entries now, the
+#: rail's "4 · Take it with you" is gone. Was: "… The downloads under “4 · Take it with you” are
+#: complete without it."
 NO_SCRIPT_LINE = (
-    "The slide is drawn by this page's script, and scripting is off. The downloads under "
-    "“4 · Take it with you” are complete without it."
+    "The slide is drawn by this page's script, and scripting is off. The downloads in the File "
+    "menu are complete without it."
 )
 VIEWS = ("dark", "bright", "contrast", "console")
 _INK_AND_GROUND = r"""(sel) => {
@@ -299,7 +307,8 @@ def test_with_scripting_off_one_line_says_why_the_slide_frame_is_empty(
     the Timeline and on Compare): ONE plain line under it says why and that the downloads do not
     need the script — visible, its words as typed, at least 4.5:1 in each of the four views; not
     shown in print; not shown with scripting on. Its second sentence is TRUE: with scripting off
-    each download of "4 · Take it with you" is pressed and its file arrives whole (a PowerPoint
+    each download of the File menu (since item 12; "4 · Take it with you" before) is pressed and
+    its file arrives whole (a PowerPoint
     with its slide, a workbook, a PDF)."""
     with _served() as live:
         _load(live, state)
@@ -316,6 +325,9 @@ def test_with_scripting_off_one_line_says_why_the_slide_frame_is_empty(
                     ratio = _contrast(tab, "#lsNoScriptSlide")
                     assert ratio >= 4.5, (state, page, view, round(ratio, 2))
                 for link, magic in (("#lsPptx", b"PK"), ("#lsXlsx", b"PK"), ("#lsPdf", b"%PDF")):
+                    # PAGE RE-HOMED (item 12): File ▸ Export … — the menu opened by its summary,
+                    # a <details>, with scripting off (was: the rail's download buttons)
+                    reveal(tab, link)
                     with tab.expect_download() as got:
                         tab.click(link)
                     path = got.value.path()

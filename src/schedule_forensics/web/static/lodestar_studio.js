@@ -212,6 +212,7 @@
       if (t && i.defaultValue === t.server && t.value !== t.server && t.value !== view.sent[i.id]) i.value = t.value;
     });
     host.scrollTop = scroll;
+    if (id === "lsBar") keepPane(); // the open pane shows again BEFORE the keyboard goes back into it
     var to = keep && $(keep) ? $(keep) : null;
     for (var n = 0; !to && n < next.length; n++) to = next[n] ? $(next[n]) : null;
     if (to && to.focus) try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
@@ -227,8 +228,11 @@
     if (st.regions) {
       // the menu bar and its panes (LODESTAR 2.8, item 12) are a region too: every menu closes,
       // and a pane that was open stays open on the new HTML
-      if (typeof st.regions.bar === "string") { swap("lsBar", st.regions.bar); keepPane(); }
+      var had = D.activeElement, hadId = had && had.id ? had.id : "";
+      var hadIn = !!had && ["lsBar", "lsMain", "lsRail"].some(function (r) { return $(r) && $(r).contains(had); });
+      if (typeof st.regions.bar === "string") swap("lsBar", st.regions.bar);
       swap("lsMain", st.regions.main); swap("lsRail", st.regions.rail);
+      if (hadIn) landFocus(hadId);
     }
     D.body.setAttribute("data-page", st.page);
     D.title = (CFG.pages[st.page] ? CFG.pages[st.page].label : "Timeline") + " — LODESTAR";
@@ -1229,6 +1233,22 @@
     if (!back || !id) return;
     var entry = paneEntry(id), menu = entry ? entry.closest("details.ls-menu") : null;
     if (menu) { closeMenus(menu); menu.open = true; entry.focus(); }
+  }
+  // a REQUIRED card satisfied by the control that had the keyboard leaves the side panel for a
+  // shut pane (Data ▸ Excel columns…): the keyboard is never dropped on the BODY — it goes to
+  // the side panel's next required field, else to the head of the menu whose entry opens the
+  // pane the control now sits in
+  function landFocus(id) {
+    var a = D.activeElement;
+    if (a && a !== D.body && visibleNow(a)) return;
+    var rail = $("lsRail"), next = rail ? Array.prototype.filter.call(
+      rail.querySelectorAll("summary, select, input:not([type=hidden]), button, a[href], textarea"),
+      function (n) { return !n.disabled && visibleNow(n); })[0] : null;
+    if (next) { next.focus(); return; }
+    var n = id ? $(id) : null, pane = n && n.closest ? n.closest("#lsBar .ls-pane") : null;
+    var entry = pane ? paneEntry(pane.id) : null, menu = entry ? entry.closest("details.ls-menu") : null;
+    var head = menu ? menu.querySelector("summary") : null;
+    if (head) head.focus();
   }
   function keepPane() {
     if (!view.pane) return;
