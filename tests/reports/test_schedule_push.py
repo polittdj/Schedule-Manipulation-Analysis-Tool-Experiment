@@ -558,3 +558,60 @@ def test_one_pass_over_the_links_not_a_trace_per_slip() -> None:
     never calls ``driving_slack`` (a whole trace per target)."""
     source = Path(sp.__file__).read_text(encoding="utf-8")
     assert "driving_slack(" not in source and "_driving_slip" not in source
+
+
+# ── SF links and the network filter (verify F5, 2026-12-20: four mutants survived) ─────────────
+
+
+def _sf_lagged(xml: str, uid: int, pred: int, schedule_xml: str) -> str:
+    """``xml`` with task ``uid``'s link from ``pred`` made SF (Type 2) and its lag set so the
+    link leaves exactly 0 in ``schedule_xml`` (CURRENT): its free time, measured as the module
+    measures it, as the lag."""
+    current = sr.read_mspdi(_link(schedule_xml, uid, pred, Type="2").encode())
+    tasks = {t.uid: t for t in current.tasks}
+    link = next(k for k in current.links if (k.pred, k.succ) == (pred, uid))
+    assert link.kind == "SF"
+    free = link_free(
+        link, Rulers(current).of(tasks[uid]), {uid: _dates(tasks[uid]), pred: _dates(tasks[pred])}
+    )
+    return _link(xml, uid, pred, Type="2", LinkLag=str(free * 10))
+
+
+def test_an_sf_link_is_controlled_by_its_predecessors_start() -> None:
+    """v4→v5 UID 24 with its link from 21 taken off (in both files) and its link from 22 made SF,
+    lagged to leave 0 in CURRENT — so 22 drives it (16 and 23 leave days). An SF link is
+    controlled by its predecessor's START: with PRIOR's 22 starting a week earlier and finishing
+    where CURRENT's does, 22 pushed 24; with PRIOR's 22 finishing a week earlier and starting
+    where CURRENT's does, it did not (its own slip, naming 22). Red on the ``sfend`` mutant (SF
+    controlled by the finish): both answers swap."""
+    v4, v5 = (_unlink(_tp4(v), 24, 21) for v in (4, 5))
+    current = _sf_lagged(v5, 24, 22, v5)
+    prior = _sf_lagged(v4, 24, 22, v5)
+    start_moved = _set(prior, 22, "Start", "2026-04-20T08:00:00")
+    push = _push(start_moved, current, 24)
+    assert (push.pushed, push.reason) == ((22,), "")
+    finish_moved = _set(prior, 22, "Finish", "2026-05-15T17:00:00")
+    push = _push(finish_moved, current, 24)
+    assert (push.pushed, push.reason, push.named) == ((), "own", (22,))
+
+
+def test_a_task_started_in_both_files_is_pushed_through_an_sf_link() -> None:
+    """v3→v4 UID 15, started in BOTH files (Actual Start 02-09), its one link (from 13) made SF in
+    both and lagged to leave 0 in CURRENT, with PRIOR's 13 starting a week earlier: an SF link
+    bears on 15's FINISH, so it is judged though 15's start is history — 13 pushed 15. Red on the
+    ``onfinish`` mutant (SF left out of the links a started task is judged on: "own") and on the
+    ``sfend`` mutant (13's finish did not move)."""
+    v4 = _tp4(4)
+    current = _sf_lagged(v4, 15, 13, v4)
+    prior = _set(_sf_lagged(_tp4(3), 15, 13, v4), 13, "Start", "2026-01-19T08:00:00")
+    push = _push(prior, current, 15)
+    assert (push.pushed, push.reason) == ((13,), "")
+
+
+def test_an_inactive_slipped_task_is_never_pushed() -> None:
+    """v4→v5 UID 24 made inactive in CURRENT, its four links kept (21 still drives it at 0 and
+    moved): an inactive task is not in the schedule's logic, so no link into it is judged and no
+    predecessor is claimed. Red on the ``notinnet`` mutant (the network filter on the slipped
+    task removed: 21 listed)."""
+    push = _push(_tp4(4), _set(_tp4(5), 24, "Active", "0"), 24)
+    assert push.pushed == ()

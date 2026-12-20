@@ -25,3 +25,24 @@
   <every file>" (true of the record, reads as if of the files); a several-schedule Timeline that draws nothing may call
   "a.xml + b.xml" "a schedule" (unprobed); Large_Test_File not in the byte probe; the 2.6.0 refusal pin in CI uses
   FORMATS monkeypatched to (1,2,4), the released pyz was checked by hand only.
+- **Verifier (Opus 5.5 high; Fable spent — deviation) on frozen `2c8b219`:** 4 PRODUCT (all item 2), 1 TEETH, 4 TEXT.
+  Survived: item 2's pinned populations reproduced exactly by an independent parser (10 pairs, 0 per-task diffs); LAW 1
+  (no predecessor name leaves; nothing on slide/PDF); item 9 one-file bytes on Large_Test_File/2, Project2, TP3, TP4 v2-v5;
+  format 5 on the real 2.6.0 pyz; item 10 Excel-only; debt B parse table.
+- **Lead rulings (A189), to be confirmed by the operator at test2:**
+  - F1: relationship slack adds the successor's leveling delay in its own format (how MS Project places a leveled start:
+    verifier measured delay-adjusted slack = 0 exactly for Hard_File_updated 178/179). 'leveling' is named only when no
+    moved driving link exists or the delay itself grew. The Hard_File census and the test1 table move (178, 179 → 147).
+  - F2: the engine's one-block calendar ruler (00:00 to the project start's time of day) is NOT fixed in build 2 (engine
+    + SSI parity). Item 2 refuses such a link BY NAME ("cannot be measured") instead of calling it 'undriven'. Engine
+    defect goes to the backlog.
+  - F3: 'constraint' only when the start moved later (or the constraint is new/moved) and the constraint date equals the
+    new start; otherwise 'own'.
+  - F4: FNET / MFO dated on the finish count as constraints with their own sentence; an inactive slipped task gets a
+    named refusal, never 'none'.
+  - F5: SF and in-network hand cases, red on the verifier's surviving mutants by name.
+  - F6: a stored Stop not after Start gets its own sentence; TEST-BUILD/ADR text corrected (MS Project files can show it).
+  - F7: mdy prints two digits only for 2000-2068 (the pivot's window), four digits otherwise; Python and JS together.
+  - F8, F9: several-schedule wording (plural on an empty Timeline; a restored typed-date record says the record, not the
+    files, lacks the status date).
+  - Noted, not changed: the 1-working-day threshold uses the PROJECT calendar's day (engine/SSI convention).
