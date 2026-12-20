@@ -103,3 +103,55 @@ nothing used" mutant below is the witness that the export pins catch a record ch
   kept. Sentence: " The file's swimlane colours were applied (N)." or, when a no-colour record reset choices,
   " This slide's swimlanes are back to the default colours: the file chose none for them." — nothing when nothing
   changed (a default session restores with today's sentence).
+
+## Tests added, and how each was seen RED first (QC-1)
+- `tests/lodestar/test_lodestar_lane_colours.py` (31): run with `PYTHONPATH=<scratch pristine src at ca810a01>` →
+  **31 failed / 0 passed** (`b3s1-logs/red_lane_colours_pristine.txt`; no `colours` action, no format 6, no
+  `colour_key`). One test (`test_the_same_choice_again_is_no_step`) first passed on pristine (both calls "Unknown
+  action" → no step): strengthened to assert the first call IS a step, then red.
+- `tests/lodestar/test_lodestar_lane_tokens.py` (12): run from a scratch copy of the tests beside the PRISTINE src and
+  static files (the module reads the sheet by path) → **12 failed** (`red_lane_tokens_pristine.txt`). A 13th
+  (a guard on the helper, green on pristine by nature) was removed rather than kept un-red.
+- `tests/lodestar/test_lodestar_lane_colours_browser.py` (5): pristine tree → 5 failed (no `colour_key`); and this
+  tree's layouts painted by the PRISTINE `lodestar_slide.js` + `lodestar_tokens.css` (scratch `oldpaint/`) → 4
+  failed by assertion: no shape carries a `--lane-N` token (`red_lane_colours_browser_oldpaint.txt`); the fifth is the
+  mutation twin.
+
+## Mutants (scratch copies of src, one edit each; `scratch/mut/run_mutants.py`, log `b3s1-logs/mutants.log`)
+| Mutant | Edit | Red by name |
+|---|---|---|
+| M1 format 6 written when nothing is used | `build_payload`: `if colours:` → `if True:` | lane_colours `test_format_6_is_written_exactly_when…`, `test_a_record_without_colours_puts…`; test_record_2_2 ×16 (every carrier + 2.4.0 export pins); several_schedules `test_one_file_writes_format_4_byte_for_byte` (19 in all) |
+| M2 colour keyed by index (place) | layout keys `str(deck index)`, action stores the lane's place | 29 of lane_colours incl. `test_a_choice_follows_its_swimlane_by_name_onto_a_reordered_list_and_the_other_page` |
+| M3 2.7 accepting format 6 | `check_format`: `got not in FORMATS` → `not in (*FORMATS, 6)` | `test_lodestar_2_7_refuses_a_format_6_record_by_name[pptx,pdf,xlsx]` |
+| M4 the six-hue screen mapping | served `lodestar_slide.js` `laneNo` → `c % 6` (in-memory) | `test_mutation_the_six_hue_mapping_is_named` (browser) + tokens `test_the_painter_paints…` |
+| M5 undo forgets colours | drop `onepager_lane_colours` from `CONTENT` | `test_undo_and_redo_cover_the_colours`, `…overrides_the_lane…`, `…default_restores…`, `…same_choice_again…` |
+| M6 layout cache key forgets colours | drop it from web/onepager.py keys | `…overrides_the_lane…`, `…default_restores…`, `test_undo_and_redo_cover_the_colours` |
+| M7 restore ignores colours | `colours = {}` | `test_format_6_round_trips_on_every_carrier[pptx,pdf,xlsx]`, `test_a_deck_that_lost_its_record_keeps…` |
+| M8 Title alt text drops colours | `_record`: no `settings["colours"]` | `test_a_deck_that_lost_its_record_keeps_its_colours_from_the_title` |
+| M9 xlsx reader drops colours | `payload_from_sheets`: `if lanes or named` → `if False` | `test_format_6_round_trips_on_every_carrier[xlsx]` |
+| tokens (in memory) | Bright lane 1 = dark shade; Dark lane 1 = export hex; shade 1 % too light; ink/tone off the rule ×3 | the five `test_mutation_*` in test_lodestar_lane_tokens.py, each naming exactly its view-N |
+Item 8's mutants (hand item dropped by remap; mark painted when off) are the next builder's.
+
+## Re-pins (each a change BY DESIGN; class named)
+| Pin | Old → new | Class |
+|---|---|---|
+| `test_session_payload_uid.py:154`, `test_lodestar_surface_uid.py:766` | `FORMATS == (1, 2, 4, 5)` → `(1, 2, 4, 5, 6)` | FORMAT-6 READ (format list) |
+| `test_session_payload_uid.py` refused-format param | `[…, 6]` → `[…, 7]` | FORMAT-6 READ (6 is no longer "any other") |
+| refusal sentences in `test_session_payload_uid.py` ×2, `test_lodestar_lane_s_fail_closed.py` ×2, `test_lodestar_restore_api.py`, `test_session_payload_schedule.py` | "reads formats 1, 2, 4 and 5" → "… 1, 2, 4, 5 and 6" | FORMAT-6 READ (sentence lists the formats) |
+| `test_lodestar_several_schedules.py::_without_add_control` (BASE_ONE_FILE "state" ×8) and `test_lodestar_deck_studio.py::_as_2_6` (H_DIGESTS) | the colours form `id=lsColours` taken off BY NAME (exactly one per slide rail), digests UNCHANGED | RAIL CONTROL ADDED (item 11); every other byte still pinned. Without the strip, only `state` moved (pptx/pdf/xlsx/record digests identical — p11_after run) |
+| `test_lodestar_progress_browser.py` (`_hue`, span/rest tokens, contrast inks 1-10, `_SPAN_HUES`, `_FIRST_LANE`, progress key `--lane-1`, mutation anchor `--lane-2-done: #D99464;`) | `--viz-PAL[c % 6]` → `--lane-{c % 10 + 1}` | SCREEN = EXPORT (painter mapping). Note: "11-lanes" no longer tells place from colour (both mod 10); deck-page-2 still does |
+| `test_lodestar_page_space_browser.py` (`_tone`, `_INSIDE_INKS`, the bright switch-on ink set, the G20 mutant's recolour views) | black-only Bright inks → {black, white}; recolour in Bright/print only → every view | SCREEN = EXPORT (G19 per lane hue: black on Orange/Gold/Teal, white on the rest; dark views' darker lanes take white) |
+| `test_lodestar_studio_api.py::OWNED` | + `onepager_lane_colours` | UNDO CONTENT grown by design |
+Comments fixed (the maps' two wrong ones): `reports/pptx.py` LANE_PALETTE comment; `test_lodestar_page_space_browser.py`
+`_PAL` comment (now `_LANES`, with the WAS).
+
+## POLARIS² changes (shared code)
+- `web/state.py` `SessionState.onepager_lane_colours = ()` (never set by Polaris²) and `OnePagerSnapshot` /
+  `OnePagerSession` gain the field; Polaris²'s layout-cache keys carry it. No behaviour change: its layouts get
+  `lane_colours={}`, i.e. today's colours.
+- `reports/session_payload.py` reads format 6 and its sentences list "1, 2, 4, 5 and 6". Polaris² wires no restore
+  door (grep: only LODESTAR calls `restore_export`), and its exports never write format 6 (no choice is ever set).
+- `onepager_actions.load_list`'s "this workbook is a LODESTAR export" sentence decides a schedule's export by
+  `base_format` — a 2.8 format-6 export of a schedule is told as a schedule's (the 2.7 code would have offered its
+  `List (restore)` sheet as a list). Shared by design.
+- `reports/onepager*.py` `build_*` gain the keyword `lane_colours` (default None = today).
