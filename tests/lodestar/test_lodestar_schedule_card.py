@@ -284,10 +284,11 @@ def test_what_the_tables_do_with_an_extra_the_other_slot_lacks_is_said_on_each_c
     drawer = page.text[page.text.index("<caption>Compared") :]
     drawer = drawer[: drawer.index("</table>")]
     heads = [html.unescape(h) for h in re.findall(r"<th>(.*?)</th>", drawer)]
-    # LODESTAR 2.6 (the operator's request of 2026-12-18): the file each side is in ends the
-    # table, after the pairs (which were the last four columns)
-    assert heads[-2:] == ["Prior schedule", "Current schedule"]
-    assert heads[-6:-2] == [
+    # LODESTAR 2.6 (the operator's request of 2026-12-18): the file each side is in follows the
+    # pairs (which were the last four columns); LODESTAR 2.7 (item 2): a pair of schedules' table
+    # then ENDS with what pushed each slipped task — appended, so the pairs sit at -8:-4
+    assert heads[-4:] == ["Prior schedule", "Current schedule", "Pushed by (Unique ID)", "Why"]
+    assert heads[-8:-4] == [
         "Prior Phase (Text2)",
         "Current Phase (Text2)",
         f"Prior {cc.PICKER_ALIAS} (Text4)",
@@ -295,7 +296,7 @@ def test_what_the_tables_do_with_an_extra_the_other_slot_lacks_is_said_on_each_c
     ]
     assert not [h for h in heads if "Text3" in h]
     first = re.findall(r"<td[^>]*>(.*?)</td>", drawer.split("<tbody>")[1].split("</tr>")[0])
-    assert [cc._text(c) for c in first[-6:-2]] == ["—", "Phase 1", "Kept", "Kept"]
+    assert [cc._text(c) for c in first[-8:-4]] == ["—", "Phase 1", "Kept", "Kept"]
     sheet = _compared_xlsx(live)
     head = dict((text, ref) for ref, text in sheet[0])
     prior_phase = head["Prior Phase (Text2)"]

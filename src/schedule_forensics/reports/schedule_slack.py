@@ -57,10 +57,16 @@ from __future__ import annotations
 
 import datetime as dt
 from bisect import bisect_left
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from schedule_forensics.reports.schedule_read import SchedCalendar, SchedLink, Schedule
+from schedule_forensics.reports.schedule_read import (
+    SchedCalendar,
+    SchedLink,
+    SchedTask,
+    Schedule,
+)
 
 _NAMED = 10  # the most Unique IDs one sentence spells out
 #: The engine adds 30 seconds to a stored instant before it rounds it to the minute
@@ -260,6 +266,44 @@ class _Ruler:
         return minutes
 
 
+class Rulers:
+    """The ruler each task's working time is measured on — its own calendar's where the file
+    defines that calendar, else the project calendar's (``engine/driving_slack.py:297-299``) — one
+    :class:`_Ruler` per calendar, all from the one project start."""
+
+    def __init__(self, schedule: Schedule) -> None:
+        self.start = schedule.project_start
+        self.by_uid = {calendar.uid: calendar for calendar in schedule.calendars}
+        self.project = _Ruler(schedule.calendar, schedule.project_start)
+        self.rulers: dict[int, _Ruler] = {}
+
+    def of(self, task: SchedTask) -> _Ruler:
+        calendar_uid = task.calendar_uid
+        calendar = None if calendar_uid is None else self.by_uid.get(calendar_uid)
+        if calendar is None:
+            return self.project
+        ruler = self.rulers.get(calendar.uid)
+        if ruler is None:
+            ruler = self.rulers[calendar.uid] = _Ruler(calendar, self.start)
+        return ruler
+
+
+def link_free(
+    link: SchedLink, ruler: _Ruler, dated: Mapping[int, tuple[dt.datetime, dt.datetime]]
+) -> int:
+    """A link's FREE TIME in working minutes less its lag — the ONE per-link arithmetic of
+    driving slack, which adds the successor's own slack to it (:func:`driving_slack`), and of a
+    task's driving predecessors (:mod:`.schedule_push`), which add nothing. ``ruler`` is the
+    calendar of the link's SUCCESSOR, both ends measured on it (``:365-382``); ``dated`` each
+    task's stored ``(start, finish)``. By link type: FS successor start less predecessor finish,
+    SS start less start, FF finish less finish, SF successor finish less predecessor start; the
+    lag subtracted as the minutes the reader gives (``:367-383``)."""
+    succ_at = dated[link.succ][1 if link.kind in {"FF", "SF"} else 0]
+    pred_at = dated[link.pred][1 if link.kind in {"FS", "FF"} else 0]
+    free = ruler.offset(succ_at) - ruler.offset(pred_at)
+    return free - link.lag_minutes
+
+
 def _spelled(uids: list[int]) -> str:
     shown = ", ".join(str(uid) for uid in uids[:_NAMED])
     more = len(uids) - _NAMED
@@ -437,29 +481,12 @@ def driving_slack(schedule: Schedule, target_uid: int) -> SlackTable:
             )
 
     by_uid = {calendar.uid: calendar for calendar in schedule.calendars}
-    project_ruler = _Ruler(schedule.calendar, schedule.project_start)
-    rulers: dict[int, _Ruler] = {}
-
-    def ruler_of(uid: int) -> _Ruler:
-        calendar_uid = tasks[uid].calendar_uid
-        calendar = None if calendar_uid is None else by_uid.get(calendar_uid)
-        if calendar is None:
-            return project_ruler
-        ruler = rulers.get(calendar.uid)
-        if ruler is None:
-            ruler = rulers[calendar.uid] = _Ruler(calendar, schedule.project_start)
-        return ruler
-
+    rulers = Rulers(schedule)
     slack: dict[int, int] = {}
 
     def via(link: SchedLink) -> int:
-        """The link's free time on its successor's calendar, less its lag, plus what the
-        successor itself can slip."""
-        ruler = ruler_of(link.succ)
-        succ_at = dated[link.succ][1 if link.kind in {"FF", "SF"} else 0]
-        pred_at = dated[link.pred][1 if link.kind in {"FS", "FF"} else 0]
-        free = ruler.offset(succ_at) - ruler.offset(pred_at)
-        return free - link.lag_minutes + slack[link.succ]
+        """The link's free time (:func:`link_free`) plus what the successor itself can slip."""
+        return link_free(link, rulers.of(tasks[link.succ]), dated) + slack[link.succ]
 
     for uid in reversed(order):
         # every task of the trace but the target has a link on it: that is how it got there
