@@ -61,10 +61,12 @@ Then, if a link qualifies, its Unique ID is given and no reason. Else the facts 
 about X itself come first, then what cannot be traced, then what the traced logic shows:
 
 5. ``constraint`` — X carries a Start No Earlier Than or Must Start On constraint whose date is
-   X's stored start, or the status date's day, or a Finish No Earlier Than or Must Finish On whose
-   date is X's stored finish (verify F4) — and the end it holds moved later since PRIOR, or PRIOR
-   does not carry that constraint with that date (verify F3: a constraint that held the same end
-   at the same date in both files is not why X slipped);
+   X's stored start, or on the status date's day with NO working time on X's calendar between it
+   and X's stored start (re-verify N1, lead A189's ruling: an SNET at the status date's 17:00
+   holds a start at the next working minute, never one weeks later), or a Finish No Earlier Than
+   or Must Finish On whose date is X's stored finish (verify F4) — and the end it holds moved
+   later since PRIOR, or PRIOR does not carry that constraint with that date (verify F3: a
+   constraint that held the same end at the same date in both files is not why X slipped);
 6. ``leveling`` — X carries a leveling delay (:attr:`~.schedule_read.SchedTask.leveling_delay`)
    and no moved driving link pushed it, or its delay grew since PRIOR (F1);
 7. ``summary`` — logic links into X come from a summary task, which no trace follows (driving
@@ -271,15 +273,16 @@ def _later(now: dt.datetime | None, then: dt.datetime | None) -> bool:
 
 
 def _constraint(
-    task: SchedTask, earlier: SchedTask | None, status: dt.datetime | None
+    task: SchedTask, earlier: SchedTask | None, status: dt.datetime | None, ruler: _Ruler
 ) -> tuple[str, bool]:
     """The constraint that holds ``task``, as the phrase its sentence carries — ``""`` when none
     does: a Must Start On or Start No Earlier Than whose date is the task's stored start, or on
-    the status date's day; a Must Finish On or Finish No Earlier Than (verify F4) whose date is
-    its stored finish — and whether it can be why the task moved (verify F3): the end it holds
-    moved later since ``earlier`` (PRIOR's task), or PRIOR does not carry the same constraint at
-    the same date (or does not hold the task). A constraint that cannot is the task's own
-    reason's fact, never a "constraint"."""
+    the status date's day with no working time on ``ruler`` (the task's calendar) between it and
+    the stored start (re-verify N1); a Must Finish On or Finish No Earlier Than (verify F4) whose
+    date is its stored finish — and whether it can be why the task moved (verify F3): the end it
+    holds moved later since ``earlier`` (PRIOR's task), or PRIOR does not carry the same
+    constraint at the same date (or does not hold the task). A constraint that cannot is the
+    task's own reason's fact, never a "constraint"."""
     code, _date = _held(task)
     when = _parse_datetime(value(task, "std:Constraint Date") or None)
     if when is None:
@@ -290,7 +293,12 @@ def _constraint(
         moved = changed or _later(task.start, earlier.start if earlier else None)
         if when == task.start:
             return f"{start} constraint dated on its start", moved
-        if status is not None and when.date() == status.date():
+        if (
+            status is not None
+            and when.date() == status.date()
+            and task.start is not None
+            and ruler.offset(task.start) - ruler.offset(when) == 0
+        ):
             return f"{start} constraint dated on the status date", moved
     if finish is not None and when == task.finish:
         return f"{finish} constraint dated on its finish", changed or _later(
@@ -420,7 +428,7 @@ def _push(
         return Push(uid, pushed=tuple(sorted(pushed)), added=tuple(sorted(added)))
     if not task.active:
         return Push(uid, reason="inactive")
-    held, why = _constraint(task, earlier, status)
+    held, why = _constraint(task, earlier, status, ruler)
     if held and why:
         return Push(uid, reason="constraint", detail=held)
     if task.leveling_delay:

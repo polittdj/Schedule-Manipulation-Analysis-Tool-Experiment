@@ -436,15 +436,86 @@ def test_every_reason_class_on_a_tp4_edit() -> None:
     }
 
 
+def _status(xml: str, when: str) -> str:
+    """``xml`` with the project's ``<StatusDate>`` set to ``when``."""
+    return re.sub(
+        r"<StatusDate>[^<]*</StatusDate>", f"<StatusDate>{when}</StatusDate>", xml, count=1
+    )
+
+
+def _undriven21(version: int) -> str:
+    """TP4 ``version`` with UID 21's link from 19 given a day-and-a-half lead: nothing drives 21."""
+    return _link(_tp4(version), 21, 19, LinkLag="-7200")
+
+
+def _held21(xml: str, code: str, when: str) -> str:
+    return _set(_set(xml, 21, "ConstraintType", code), 21, "ConstraintDate", when)
+
+
 def test_a_constraint_on_the_status_date_is_a_constraint() -> None:
-    """v3→v4 UID 15 with a Must Start On dated on v4's status date (2026-04-30), not its start."""
-    current = _set(
+    """A start constraint dated on the status date's day holds the start only when NO working
+    time lies between it and the start on the task's calendar (re-verify N1, lead A189's ruling).
+    v4→v5 UID 21, not driven, starting Mon 2026-05-25 08:00, with CURRENT's status date set to
+    Fri 05-22 17:00: a Must Start On (new in CURRENT) at Fri 17:00 holds the start (the next
+    working minute) — "constraint"; the same at Fri 08:00, one working day before the start, holds
+    nothing — "undriven" (it read "constraint" on ``4308620``).
+
+    FIXER NOTE (round 2, the ruling): this case was v3→v4 UID 15 — started 02-09 — with a Must
+    Start On at 04-30 08:00 (v4's status date), pinned "constraint". The ruled rule refutes it:
+    the start lies 57 working days before that constraint, which holds nothing there. It is
+    replaced by the case above and asserted the other way here ("own": started at PRIOR)."""
+    prior, current = _undriven21(4), _status(_undriven21(5), "2026-05-22T17:00:00")
+    evening = _push(prior, _held21(current, "2", "2026-05-22T17:00:00"), 21)
+    assert evening.why == (
+        "A constraint: it carries a Must Start On constraint dated on the status date."
+    )
+    morning = _push(prior, _held21(current, "2", "2026-05-22T08:00:00"), 21)
+    assert (morning.pushed, morning.reason) == ((), "undriven")
+    # the former case: a started task's start weeks before a constraint on the status date
+    started = _set(
         _set(_tp4(4), 15, "ConstraintType", "2"), 15, "ConstraintDate", "2026-04-30T08:00:00"
     )
-    push = _push(_tp4(3), current, 15)
-    assert (
-        push.why == "A constraint: it carries a Must Start On constraint dated on the status date."
+    assert _push(_tp4(3), started, 15).reason == "own"
+
+
+def test_a_status_date_constraint_weeks_before_the_start_is_not_why_it_slipped() -> None:
+    """Re-verify N1 on the files: Hard_File_updated2 → _updated3 UIDs 267 and 403 carry a Start No
+    Earlier Than at the status date (2026-10-12 17:00) but start 6,960 and 2,280 working minutes
+    after it (11-02 13:00, 10-19 15:00): the constraint holds nothing, and their leveling delays
+    (262200 and 90600 tenths) are the file's reason — "leveling". 281, 278, 379 and 384 start at
+    the first working minute after the same constraint (10-13 08:00) — "constraint". All six read
+    "constraint" on ``4308620``."""
+    got = _golden_push(
+        "fuse_hardfile/Hard_File_updated2.mspdi.xml.gz",
+        "fuse_hardfile/Hard_File_updated3.mspdi.xml.gz",
+        [267, 278, 281, 379, 384, 403],
     )
+    assert {u: p.reason for u, p in got.items()} == {
+        267: "leveling",
+        278: "constraint",
+        281: "constraint",
+        379: "constraint",
+        384: "constraint",
+        403: "leveling",
+    }
+
+
+def test_the_same_start_constraint_with_the_start_moved_later_is_a_constraint() -> None:
+    """Re-verify N4. The SAME Start No Earlier Than in both files, the start moved later
+    (v4→v5 UID 21, not driven: 03-25 → 05-25): the constraint is why it moved — "constraint" —
+    whether it is dated on the start or (CURRENT's status date set to Fri 05-22 17:00) at the
+    status date with no working time before the start. Red on the ``start_moved_only_changed``
+    mutant (``moved = changed``: the start's move not counted), which reads both "own"."""
+    prior, current = _undriven21(4), _status(_undriven21(5), "2026-05-22T17:00:00")
+    for when, where in (
+        ("2026-05-25T08:00:00", "its start"),
+        ("2026-05-22T17:00:00", "the status date"),
+    ):
+        push = _push(_held21(prior, "4", when), _held21(current, "4", when), 21)
+        assert (push.reason, push.why) == (
+            "constraint",
+            f"A constraint: it carries a Start No Earlier Than constraint dated on {where}.",
+        )
 
 
 def test_the_order_of_the_reasons_is_pinned() -> None:
@@ -546,6 +617,21 @@ def _census(prior: str, current: str) -> tuple[int, dict[str, int]]:
             ),
         ),
         (
+            "fuse_hardfile/Hard_File_updated2.mspdi.xml.gz",
+            "fuse_hardfile/Hard_File_updated3.mspdi.xml.gz",
+            (
+                69,
+                {
+                    "pushed": 58,
+                    "tie": 1,
+                    "logic added": 0,
+                    "constraint": 8,
+                    "leveling": 2,
+                    "own": 1,
+                },
+            ),
+        ),
+        (
             "project2_5/Project2.mspdi.xml",
             "project2_5/Project5.mspdi.xml",
             (
@@ -609,7 +695,14 @@ def test_population_counts_by_class(prior: str, current: str, expected: object) 
       88): pushed 372, tie 13, constraint 0, leveling 7, own 113 — the 25 "constraint" rows held
       their start at the same SNET in both files (F3: "own"); 5269, 5278 (a tie), 5284 and 5320
       name their GROWN delay instead of a predecessor; 5282 (delay shrank) is pushed by 6465.
-    No pair moves by "window" (F2) or "inactive" (F4)."""
+    No pair moves by "window" (F2) or "inactive" (F4).
+
+    FIXER NOTE (re-verify N1, lead A189's round-2 ruling): Hard_File_updated2 → _updated3 is
+    pinned NEW. On ``4308620``: 69 slipped — pushed 58, tie 1, logic added 0, constraint 10, own 1;
+    now constraint 8, leveling 2 — UIDs 267 and 403, whose Start No Earlier Than at the status
+    date lies 6,960 and 2,280 working minutes before their start, name their leveling delay. A
+    per-task census of all 13 pairs (these six, _updated3 → _updated4_24h and → _updated3_24hr,
+    TP4 v1..v5) against ``4308620`` differs on those two rows and no other; no other pin moves."""
     assert _census(prior, current) == expected
 
 

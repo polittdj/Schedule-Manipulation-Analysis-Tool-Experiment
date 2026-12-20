@@ -46,3 +46,21 @@
   - F8, F9: several-schedule wording (plural on an empty Timeline; a restored typed-date record says the record, not the
     files, lacks the status date).
   - Noted, not changed: the 1-working-day threshold uses the PROJECT calendar's day (engine/SSI convention).
+- **Fix round 1** (`2757622`..`4308620`): F1-F9 done red-first; item 2 re-pinned once (Hard_File→_updated pushed 9→11,
+  leveling 4→2; LTF→LTF2 619→618 pushed, leveling 0→1; new pins Project2→5 and LTF→LTF_Leveled); no PPTX/PDF pin moved;
+  F7 moved 4 studio-state digests (labels 2069-2099 gain two digits, proven the only cause). An independent oracle
+  extension agrees 0 per-task diffs on 12 pairs.
+- **Re-verify (Opus high) on `4308620`:** F1, F2, F4-F8 FIXED; F3, F9 PARTIAL. New: N1 PRODUCT (the 'SNET on the status
+  date' variant names a constraint that does not hold the start: _updated2→_updated3 UIDs 267, 403), N2-N4 TEETH
+  (5 reachable mutants survive the item-2 guards: window boundary / predecessor end / FF-SF successor finish; FNET
+  date-only; same constraint with the start moved), N5 minor, N6 TEXT (restored + live mixed unstated wording).
+  Per ADR-0564 the survivors reopen the stage: one more fix and re-verify.
+- **Lead rulings, round 2:** N1 — the status-date variant counts only when the working time from the constraint date to
+  the start is 0 on the task's calendar; pin _updated2→_updated3. A GROWN leveling delay outranks a moved driver
+  (confirmed; the ruling's text). N2-N4 — hand cases, red on each named mutant. N5 — the half-up rounding gets a
+  hand case; guard9999 is unreachable (recorded). N6 — in scope: name restored and live unstated parts apart.
+  `schedule_read._show_date` follows mdy's window (two digits only for 2000-2068), so an Excel/DATA date cell reads
+  back as itself.
+- CI run 50594650471 on `2c8b219`: every finished shard's only red is the by-design wheel lockstep; browser job green;
+  `test shard (3.13, 1/6)` HUNG in its test step for 2 h+ (3.11's 1/6 passed in normal time). No log until it ends;
+  watched on the next run.
