@@ -404,6 +404,7 @@ def test_every_landing_fragment_lands_in_a_pane_or_the_side_panel(
     assert server_mod._landing(action, page, form) == fragment
     tree = _Tree(served(session(state), page))
     ident = fragment[1:]
+    assert ident in tree.ids, (fragment, "the landing is on no element of the page")
     up = tree.ancestors(ident)
     in_pane = any("ls-pane" in c.split() for _t, _i, c in up)
     in_rail = any(i == "lsRail" for _t, i, _c in up)
