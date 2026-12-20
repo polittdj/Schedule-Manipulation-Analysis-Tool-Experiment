@@ -21,7 +21,7 @@ advance extent, its baseline, its size), and the oracle judges THOSE boxes.
 * **The switch is the whole slide** (flag G20, LODESTAR 2.4): a slide laid out with the dates in
   its labels (``DATE_RUNS = False``) is painted as main painted it, colour included — no item
   group carries ``--bar-ink`` and every text inside a bar keeps 2.2's ``--accent-contrast`` in
-  each view and in print; with the switch on, each takes its hue's ``--viz-N-contrast`` (G19).
+  each view and in print; with the switch on, each takes its hue's ``--lane-N-contrast`` (G19).
 
 Every load-bearing check has a ``test_mutation_*`` twin that breaks the product the browser
 runs (the served script or sheet rewritten in the server's asset table, in memory — never on
@@ -1024,9 +1024,9 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
 # ── the switch is the whole slide: inside-bar inks with it off and on (flags G19, G20) ─────────
 
 #: Every item group's style and every text inside a bar, as computed: its ink, 2.2's ink there
-#: (the view's ``--accent-contrast``) and the ink its hue's token gives (``--viz-N-contrast``,
-#: the hue read off its bar's ``var(--viz-N)`` fill) — the tokens resolved by probes painted in
-#: them.
+#: (the view's ``--accent-contrast``) and the ink its hue's token gives (``--lane-N-contrast``,
+#: the hue read off its bar's ``var(--lane-N)`` fill; ``--viz-N`` until LODESTAR 2.8, item 11) —
+#: the tokens resolved by probes painted in them.
 _INSIDE_INKS = r"""() => {
   const svg = document.querySelector('#lsSlide svg');
   const ink = v => { const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -1038,9 +1038,9 @@ _INSIDE_INKS = r"""() => {
       .map(g => g.getAttribute('style')),
     inside: [...svg.querySelectorAll('text.is-in')].map(t => {
       const bar = t.parentNode.querySelector('rect.lss-glyph');
-      const hue = /--viz-(\d+)\)/.exec(bar ? bar.getAttribute('fill') || '' : '');
+      const hue = /--lane-(\d+)\)/.exec(bar ? bar.getAttribute('fill') || '' : '');
       return {text: t.textContent, ink: getComputedStyle(t).fill, main: main,
-              token: hue ? ink('var(--viz-' + hue[1] + '-contrast)') : null};
+              token: hue ? ink('var(--lane-' + hue[1] + '-contrast)') : null};
     }),
   };
 }"""
@@ -1095,7 +1095,7 @@ def test_a_text_inside_a_bar_follows_the_switch_its_slide_was_laid_out_under(
     """G20 with G19, in each view (and print): switched OFF, the slide is main's — no item group
     carries ``--bar-ink`` and every text inside a bar keeps 2.2's ``--accent-contrast`` (in
     Bright and print that is WHITE, where G19 sets black); switched ON, every text inside a bar
-    is in its hue's ``--viz-N-contrast``. (The whole-slide proof against the pristine checkout —
+    is in its hue's ``--lane-N-contrast``. (The whole-slide proof against the pristine checkout —
     every element's attributes and computed styles, 48 slides, eight views and print — is in the
     build's notes.)"""
     found = _inside_inks(browser, monkeypatch, view, switched_on)
@@ -1125,7 +1125,7 @@ def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
     for where, got in found.items():
         problems = _ink_switch_problems(got, False, where)
         assert any(
-            p.startswith(f"{where}: a group carries '--bar-ink:var(--viz-") for p in problems
+            p.startswith(f"{where}: a group carries '--bar-ink:var(--lane-") for p in problems
         )
         recoloured = [p for p in problems if "inside its bar in" in p]
         assert bool(recoloured) is (where in ("bright", "print")), (where, recoloured)

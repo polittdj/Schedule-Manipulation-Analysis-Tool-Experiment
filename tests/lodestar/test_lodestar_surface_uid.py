@@ -763,7 +763,9 @@ def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written(
     # README's words about format 4 are stage F's
     # MOVED BY NAME again (LODESTAR 2.7, build 2, item 9): a Timeline of several schedules is
     # format 5, written only for two schedules or more
-    assert sp.FORMATS == (1, 2, 4, 5)
+    # MOVED BY NAME again (LODESTAR 2.8, build 3, item 11): WAS ``(1, 2, 4, 5)``; an extended
+    # record (swimlane colours) is format 6, written only when used
+    assert sp.FORMATS == (1, 2, 4, 5, 6)
 
 
 def test_the_example_pair_is_matched_by_unique_id_and_the_studio_says_so() -> None:

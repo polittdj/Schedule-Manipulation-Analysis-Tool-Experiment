@@ -1033,10 +1033,19 @@ BASE_ONE_FILE: dict[str, dict[str, str]] = {
 
 def _without_add_control(rail: str) -> str:
     """The rail with item 9's one new control taken off BY NAME — the "Add another schedule"
-    drop zone (``id=lsDropAdd``) — and nothing else."""
+    drop zone (``id=lsDropAdd``) — and, since LODESTAR 2.8 (build 3, item 11), the swimlane
+    colours' form (``id=lsColours``: a NEW rail control, the one move of the default state's
+    studio — no colour is chosen here, so nothing else moves), and nothing else."""
     found = re.findall(r"<form class=ls-drop id=lsDropAdd .*?</form>", rail, flags=re.S)
     assert len(found) <= 1
-    return rail.replace(found[0], "") if found else rail
+    rail = rail.replace(found[0], "") if found else rail
+    colours = re.findall(
+        r'<form action="/onepager/colours" method=post class=ls-form id=lsColours>.*?</form>',
+        rail,
+        flags=re.S,
+    )
+    assert len(colours) == 1  # every one-file Timeline here draws a slide
+    return rail.replace(colours[0], "")
 
 
 #: Verify F6 (lead A189's ruling, after the base tree): a bar in progress whose file stores a Stop

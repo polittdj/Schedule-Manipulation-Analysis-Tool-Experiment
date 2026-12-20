@@ -7,7 +7,8 @@ thing, number for number, and nothing the layout does not carry (LAW 2: no ``pro
 nothing drawn — never a part of the browser's own from a percent, a done part or a date):
 
 * **the SPAN** — a copy of the bar, clipped to ``x0 .. progress_x``, in its hue's
-  ``--viz-N-done`` tone; **the MARK** — only where the part stops short of the bar's end, a copy
+  ``--lane-N-done`` tone (``--viz-N-done`` until LODESTAR 2.8, item 11); **the MARK** — only
+  where the part stops short of the bar's end, a copy
   clipped to ``max(x0, progress_x - 1) .. progress_x`` in the bar's inside ink (the ink a text
   inside that bar takes); both RIGHT AFTER the bar, so the bar stays the item's first shape, and
   both with the bar's own class and transform origin, so they grow with it;
@@ -260,8 +261,10 @@ def _painted(page: Any, L: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _hue(bar: dict[str, Any]) -> str:
-    """N of the bar's ``var(--viz-N)`` fill — the item's hue as the bar itself is painted."""
-    m = re.fullmatch(r"var\(--viz-(\d)\)", str(bar["fill"]))
+    """N of the bar's ``var(--lane-N)`` fill — the item's hue as the bar itself is painted.
+    MOVED BY NAME (LODESTAR 2.8, item 11 — the page paints the exporters' ten colours): WAS
+    ``var(--viz-N)``, N one digit of six."""
+    m = re.fullmatch(r"var\(--lane-(\d{1,2})\)", str(bar["fill"]))
     assert m, bar
     return m.group(1)
 
@@ -324,7 +327,7 @@ def test_the_slide_paints_one_done_span_per_shaded_item_inside_its_bar(
         problems += _clip_problems(p["name"], span, p["x0"], p["progress_x"], L, p)
         if (span["rx"], span["style"]) != (bar["rx"], bar["style"]):
             problems.append(f"{p['name']}: corners/origin {span['rx']!r} {span['style']!r}")
-        if span["fill"] != f"var(--viz-{_hue(bar)}-done)":
+        if span["fill"] != f"var(--lane-{_hue(bar)}-done)":
             problems.append(f"{p['name']}: span fill {span['fill']!r} for bar {bar['fill']!r}")
     assert problems == []
 
@@ -362,7 +365,7 @@ def test_the_finished_part_is_painted_in_its_tone_and_the_rest_in_the_bars_hue(
     browser: Any, kind: str
 ) -> None:
     """T1 (v), in each view: a pixel in the middle of the finished part is the resolved
-    ``--viz-N-done`` tone, a pixel in the middle of the rest of the bar its ``--viz-N`` hue —
+    ``--lane-N-done`` tone, a pixel in the middle of the rest of the bar its ``--lane-N`` hue —
     read off the screen (texts and links hidden), each within :data:`TOL` per channel."""
     L = _layouts()[kind]
     # the bars wide enough to read both halves well clear of every edge (4 pt each side)
@@ -382,8 +385,8 @@ def test_the_finished_part_is_painted_in_its_tone_and_the_rest_in_the_bars_hue(
             page.add_style_tag(content=_ONLY_SHAPES)
             for i, p in wide:
                 hue = _hue(got[i]["first"])
-                done = page.evaluate(_INK, f"var(--viz-{hue}-done)")
-                rest = page.evaluate(_INK, f"var(--viz-{hue})")
+                done = page.evaluate(_INK, f"var(--lane-{hue}-done)")
+                rest = page.evaluate(_INK, f"var(--lane-{hue})")
                 assert done != rest, (view, hue)
                 for x, want in (
                     ((p["x0"] + p["progress_x"]) / 2, done),
@@ -449,14 +452,14 @@ def test_the_slide_paints_one_done_mark_per_bar_done_short_of_its_end(
     """A mark exactly where ``progress_x < x1`` (none on the complete bar, whose part reaches
     its end; ONE on a bar whose part stops a fraction of a point short of it), clipped to
     ``max(x0, progress_x - 1) .. progress_x``, a copy of the bar in the bar's INSIDE ink — the
-    resolved ``--viz-N-contrast`` on a slide with the dates at the bar — in EVERY view: Bright's
+    resolved ``--lane-N-contrast`` on a slide with the dates at the bar — in EVERY view: Bright's
     and High contrast's inside ink is black, SVG's default fill, so a mark that lost its ink rule
     is told only in Dark and Console (D2p-v2's mutant MV9)."""
     L = _nearly(kind) if kind in _NEAR else _layouts()[kind]
     assert L["date_runs"] is True, "the product's switch: the inside ink is the contrast token"
     with _served(browser, view=view) as page:
         got = _painted(page, L)
-        inks = {n: page.evaluate(_INK, f"var(--viz-{n}-contrast)") for n in "123456"}
+        inks = {str(n): page.evaluate(_INK, f"var(--lane-{n}-contrast)") for n in range(1, 11)}
     want = [
         p["name"] for p in L["items"] if p["progress_x"] is not None and p["progress_x"] < p["x1"]
     ]
@@ -498,7 +501,9 @@ def _order_problems(L: dict[str, Any], got: list[dict[str, Any]]) -> list[str]:
         if p["progress_x"] is None:
             continue
         first = g["first"]
-        if first["cls"] != "lss-glyph" or not re.fullmatch(r"var\(--viz-\d\)", str(first["fill"])):
+        if first["cls"] != "lss-glyph" or not re.fullmatch(
+            r"var\(--lane-\d{1,2}\)", str(first["fill"])
+        ):
             out.append(f"{p['name']}: the first shape is {first['cls']!r} {first['fill']!r}")
         for k, part in [("span", s) for s in g["spans"]] + [("mark", m) for m in g["marks"]]:
             if "lss-glyph" not in str(part["cls"]).split() or part["style"] != first["style"]:
@@ -512,7 +517,7 @@ def _order_problems(L: dict[str, Any], got: list[dict[str, Any]]) -> list[str]:
 def test_span_and_mark_grow_with_their_bar_and_the_bar_stays_first(browser: Any, kind: str) -> None:
     """Span and mark carry the bar's ``lss-glyph`` class and its ``style`` (transform origin and
     delay: they grow WITH it on the reveal), come AFTER it (each item's FIRST ``.lss-glyph`` is
-    the bar, in ``var(--viz-N)`` — the shape every other test and the sweeps read), and are
+    the bar, in ``var(--lane-N)`` — the shape every other test and the sweeps read), and are
     aria-hidden."""
     L = _layouts()[kind]
     with _served(browser) as page:
@@ -580,7 +585,7 @@ def test_the_slack_run_follows_the_label_in_the_neutral_ink(browser: Any) -> Non
     """Each Compare row's driving-slack run is the LAST ``<tspan>`` of its label's last line —
     ``" " + slack``, the layout's text — classed ``lss-slack`` alone (never a date-status
     ``is-st-*``), in the resolved ``--text-muted`` beside its bar and in the bar's ink
-    (``--viz-N-contrast``, the group's ``--bar-ink``) inside it. No run where the layout has
+    (``--lane-N-contrast``, the group's ``--bar-ink``) inside it. No run where the layout has
     none; the Timeline carries none."""
     L = _layouts()["compare"]
     slack = [p for p in L["items"] if p["slack"]]
@@ -588,7 +593,7 @@ def test_the_slack_run_follows_the_label_in_the_neutral_ink(browser: Any) -> Non
     with _served(browser) as page:
         got = _painted(page, L)
         muted = page.evaluate(_INK, "var(--text-muted)")
-        inks = {n: page.evaluate(_INK, f"var(--viz-{n}-contrast)") for n in "123456"}
+        inks = {str(n): page.evaluate(_INK, f"var(--lane-{n}-contrast)") for n in range(1, 11)}
         timeline = _painted(page, _layouts()["timeline"])
     problems: list[str] = []
     for p, g in zip(L["items"], got, strict=True):
@@ -635,14 +640,16 @@ _LEGEND = r"""() => {
 
 def _assert_the_progress_key(e: dict[str, Any], g: dict[str, Any]) -> None:
     """The ``progress`` key as D2c draws it: a 10 x 5 box (corner 1) at ``(x, cy - 2.5)`` in
-    swimlane COLOUR 0's hue — ``--viz-3``, the palette's first entry, the exporters'
-    ``LANE_PALETTE[0]`` — whatever swimlane the slide happens to start with, and a copy clipped to
-    its left 6 pt in that hue's tone; no mark, no other shape; its words the layout's."""
+    swimlane COLOUR 0's hue — ``--lane-1``, the exporters' ``LANE_PALETTE[0]`` (``--viz-3``, the
+    six-hue palette's first entry, until LODESTAR 2.8) — whatever swimlane the slide happens to
+    start with, and a copy clipped to its left 6 pt in that hue's tone; no mark, no other shape;
+    its words the layout's."""
     cy = e["y"] - 2.5
     key = {"x": e["x"], "y": cy - 2.5, "w": 10.0, "h": 5.0, "rx": "1"}
     assert g["text"] == e["label"]
     assert [{k: r[k] for k in key} for r in g["rects"]] == [key, key]
-    assert [r["fill"] for r in g["rects"]] == ["var(--viz-3)", "var(--viz-3-done)"]
+    # MOVED BY NAME (LODESTAR 2.8, item 11): WAS ["var(--viz-3)", "var(--viz-3-done)"]
+    assert [r["fill"] for r in g["rects"]] == ["var(--lane-1)", "var(--lane-1-done)"]
     assert g["rects"][0]["clip"] is None
     tone = g["rects"][1]["clip"]
     assert (tone["x"], tone["y"], tone["w"], tone["h"]) == (e["x"], cy - 2.5, 6.0, 5.0)
@@ -652,7 +659,8 @@ def _assert_the_progress_key(e: dict[str, Any], g: dict[str, Any]) -> None:
 def test_the_legend_paints_progress_and_slack_with_their_own_glyphs(browser: Any) -> None:
     """D2c's legend glyphs, number for number (``pptx._progress_legend``, the slack key): the
     ``progress`` key a 10 x 5 box (corner 1) at ``(x, cy - 2.5)`` in the FIRST swimlane hue
-    (``--viz-3``) and a copy of it clipped to its left 6 pt in that hue's tone, NO mark; the
+    (``--lane-1``; ``--viz-3`` until 2.8) and a copy of it clipped to its left 6 pt in that hue's
+    tone, NO mark; the
     ``slack`` key no box at all — a bold "DS" centred at ``x + 5`` in the 10-pt cell, at the
     legend's size, baseline ``cy + 0.35 x size``, in the muted ink. Their words are the layout's
     (the progress key's: ``op.PROGRESS_LEGEND``). ``cy`` is the entry's ``y - 2.5``."""
@@ -755,16 +763,20 @@ def _f2_shaded() -> dict[str, dict[str, Any]]:
     }
 
 
-#: By hand, per swimlane (its ``index`` in the list): the hue N of its span's ``--viz-N-done``.
-#: The palette in the design's order is (3, 1, 2, 5, 4, 6); colour c takes entry c % 6, and a
-#: swimlane's colour is its index % 10 (``LANE_COLORS``). The mutant R2 takes the PLACE instead.
+#: By hand, per swimlane (its ``index`` in the list): the hue N of its span's ``--lane-N-done``.
+#: Colour c takes ``--lane-{c % 10 + 1}`` (LODESTAR 2.8, item 11: the exporters' LANE_PALETTE
+#: index), and a swimlane's colour is its index % 10 (``LANE_COLORS``). The mutant R2 takes the
+#: PLACE instead. MOVED BY NAME (2.8): WAS the six-hue palette (3, 1, 2, 5, 4, 6), entry c % 6 —
+#: "11-lanes" was {0: 3, 1: 1, 2: 2, 3: 5, 4: 4, 5: 6, 6: 3, 7: 1, 8: 2, 9: 5, 10: 3} and
+#: "deck-page-2" {3: 5, 4: 4, 5: 6, 6: 3, 7: 1}.
 _SPAN_HUES = {
-    # place = index 0..10; colour 0..9, 0. Entry c % 6: 0→3 1→1 2→2 3→5 4→4 5→6 6%6=0→3 7%6=1→1
-    # 8%6=2→2 9%6=3→5, and index 10: colour 10 % 10 = 0 → 3 — by place 10 % 6 = 4 it would be 4
-    "11-lanes": {0: 3, 1: 1, 2: 2, 3: 5, 4: 4, 5: 6, 6: 3, 7: 1, 8: 2, 9: 5, 10: 3},
-    # place 0..4, index = colour 3..7: 3→5 (by place 0: 3), 4→4 (place 1: 1), 5→6 (place 2: 2),
-    # 6%6=0→3 (place 3: 5), 7%6=1→1 (place 4: 4) — every swimlane of the page tells them apart
-    "deck-page-2": {3: 5, 4: 4, 5: 6, 6: 3, 7: 1},
+    # place = index 0..10; colour 0..9, 0 → hue colour + 1; index 10: colour 0 → 1. By place the
+    # eleventh is 10 % 10 + 1 = 1 too: with ten hues this slide no longer tells place from colour
+    # (it did with six) — deck-page-2 below does
+    "11-lanes": {0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 1},
+    # place 0..4, index = colour 3..7: hue 4..8; by place it would be 1..5 — every swimlane of the
+    # page tells them apart
+    "deck-page-2": {3: 4, 4: 5, 5: 6, 6: 7, 7: 8},
 }
 
 
@@ -787,7 +799,7 @@ def test_a_finished_span_takes_its_swimlanes_colour_never_its_place(
         wrong: list[str] = []
         for p, g in zip(L["items"], got, strict=True):
             n = hues[L["lanes"][p["lane"]]["index"]]
-            tone = f"var(--viz-{n}-done)"
+            tone = f"var(--lane-{n}-done)"
             if p["progress_x"] is None or len(g["spans"]) != 1:
                 wrong.append(f"{p['name']}: {len(g['spans'])} spans, progress_x {p['progress_x']}")
                 continue
@@ -800,8 +812,10 @@ def test_a_finished_span_takes_its_swimlanes_colour_never_its_place(
 
 
 #: By hand: the colour of each deck page's FIRST swimlane, and the hue N a key painted from that
-#: swimlane would take (``PAL[c % 6]``, PAL = 3, 1, 2, 5, 4, 6) — never the key's ``--viz-3``.
-_FIRST_LANE = {"deck-page-2": (3, 5), "deck-page-3": (7, 1)}  # 3 % 6 = 3 -> 5; 7 % 6 = 1 -> 1
+#: swimlane would take (``--lane-{c % 10 + 1}``) — never the key's ``--lane-1``. MOVED BY NAME
+#: (LODESTAR 2.8, item 11): WAS ``PAL[c % 6]`` (PAL = 3, 1, 2, 5, 4, 6) against ``--viz-3`` —
+#: ``{"deck-page-2": (3, 5), "deck-page-3": (7, 1)}``.
+_FIRST_LANE = {"deck-page-2": (3, 4), "deck-page-3": (7, 8)}
 
 
 @pytest.mark.parametrize("slide", list(_FIRST_LANE))
@@ -809,12 +823,13 @@ def test_the_progress_key_takes_colour_0_on_a_deck_page_that_starts_with_another
     browser: Any, slide: str
 ) -> None:
     """The ``progress`` key on a later page of a deck is the SAME key as on page 1: swimlane
-    colour 0's hue (``--viz-3``) and its tone — not the hue of the page's own first swimlane
+    colour 0's hue (``--lane-1``; ``--viz-3`` until 2.8) and its tone — not the hue of the page's
+    own first swimlane
     (page 2 starts with colour 3, page 3 with colour 7; D2p-v2-r2's mutant X16 painted the key
     from that swimlane and kept every slide whose first swimlane is colour 0 right)."""
     L = _f2_shaded()[slide]
     colour, other = _FIRST_LANE[slide]
-    assert L["lanes"][0]["color"] == colour and other != 3, L["lanes"][0]
+    assert L["lanes"][0]["color"] == colour and other != 1, L["lanes"][0]
     entries = {e["kind"]: e for e in L["legend"]}
     with _served(browser) as page:
         page.evaluate(_PAINT, L)
@@ -851,11 +866,16 @@ def test_every_text_over_a_done_span_reaches_wcag_aa(browser: Any, view: str) ->
 
 
 def test_mutation_a_finished_tone_in_the_inside_ink_is_named(browser: Any) -> None:
-    """MUTATION: the Dark view's ``--viz-1-done`` set to the very ink a text inside a bar of that
-    hue takes (``--viz-1-contrast``) — the label inside the shaded "Long two" bar is named by the
+    """MUTATION: the Dark view's ``--lane-2-done`` set to the very ink a text inside a bar of that
+    hue takes (``--lane-2-contrast``) — the label inside the shaded "Long two" bar (colour 1) is
+    named by the
     sweep; the sweep before LODESTAR 2.5 passes the same slide."""
     patch = {
-        "lodestar_tokens.css": ("--viz-1-done: #7AEADF;", "--viz-1-done: var(--viz-1-contrast);")
+        # MOVED BY NAME (LODESTAR 2.8, item 11): WAS ``--viz-1-done: #7AEADF;`` → its contrast
+        "lodestar_tokens.css": (
+            "--lane-2-done: #D99464;",
+            "--lane-2-done: var(--lane-2-contrast);",
+        )
     }
     _over, found, old = _sweep_pair(browser, "dark", patch)
     assert any("is-in 1.00" in f and '"Long two' in f for f in found), found

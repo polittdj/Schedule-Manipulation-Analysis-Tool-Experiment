@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable, Sequence
-from dataclasses import astuple, dataclass, fields
+from dataclasses import MISSING, astuple, dataclass, fields
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager as _layout
@@ -242,12 +242,20 @@ class OnePagerSnapshot:
     onepager_compare_links_is_error: bool
     onepager_cache: dict[str, tuple[Any, Any]]
     onepager_risks: RiskDoc | None
-    onepager_lane_colours: tuple[tuple[str, int], ...]
+    #: LODESTAR 2.8 (item 11) — the one field with a default: a session object written before it
+    #: (a test's minimal session, F-7) reads as "no colour chosen"
+    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:
-    """``st``'s One-Pager attributes at this instant (:class:`OnePagerSnapshot`)."""
-    return OnePagerSnapshot(**{f.name: getattr(st, f.name) for f in fields(OnePagerSnapshot)})
+    """``st``'s One-Pager attributes at this instant (:class:`OnePagerSnapshot`) — a field with a
+    default (``onepager_lane_colours``) taken as that default where ``st`` has none."""
+    return OnePagerSnapshot(
+        **{
+            f.name: getattr(st, f.name) if f.default is MISSING else getattr(st, f.name, f.default)
+            for f in fields(OnePagerSnapshot)
+        }
+    )
 
 
 def lane_choices(st: Any) -> dict[str, int]:

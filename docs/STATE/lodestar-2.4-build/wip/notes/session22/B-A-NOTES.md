@@ -33,5 +33,73 @@ today's; the session gets `onepager_lane_colours: tuple[tuple[str, int], ...] = 
 `base` and `colours` ONLY when a chosen colour applies to a lane of the exported page. The "format 6 written when
 nothing used" mutant below is the witness that the export pins catch a record change.
 
-## Item 11 — design (QC-3: assumptions attacked below)
-(pending)
+## Item 11 — what was built (commits b0b25aad, then the test commits)
+
+### QC-3 — the plan's load-bearing assumptions, attacked before/while building
+| # | Assumption | Check | Result |
+|---|---|---|---|
+| A1 | A chosen colour can ride in the existing `Lane.color` / legend-chip `color` ints, so no layout field is needed | P11 laneF: a `Lane` field moves 9 pins; the override path (`lane_colour`) leaves default layouts key-for-key (p11_after run below) | SURVIVED |
+| A2 | A session attribute with a default is invisible to every export | P11 sessK: 228/228 green | SURVIVED (scoped: `build_payload` must write nothing for it) |
+| A3 | The exact export hues can't all be used in the dark views | recomputed (scratch `lane_shades.py`): dark 2E5C9A 3.02→ needs k=7, 7B3F9E k=8, A0334F k=8, 556B2F k=2; contrast k=3/3/3; console k=5,1(orange),6,6 | SURVIVED (P6 holds; the lead's 2.87/2.81/2.84 were vs #070B11; vs the slide ground #0E1520 they are lower) |
+| A4 | Bright/print `-done` by THE TONE RULE equals `LANE_TONE` | recomputed: 10/10 equal in both | SURVIVED |
+| A5 | Released 2.7.0 refuses a format-6 record by name on all three carriers | ran the released archive (sha256 3da39125…, `git show 027bfdc4:lodestar/LODESTAR.pyz`) under `python -I` on this tree's exports (scratch `derive270/`) | SURVIVED: "the record is format 6; this program reads formats 1, 2, 4 and 5." ×3, nothing restored |
+| A6 | Polaris² restores records | grep: only LODESTAR wires `restore_export` | FELL (narrowed the Polaris² impact — see below) |
+| A7 | Tests' minimal `Session` objects carry every protocol attribute | first pin run: 102 AttributeError (snapshot) | FELL → `OnePagerSnapshot.onepager_lane_colours` has a default and `snapshot()` reads defaulted fields with `getattr(…, default)` |
+
+### Design (as built)
+- **Names:** `reports/onepager.py` `LANE_COLOUR_NAMES` = Blue, Orange, Green, Purple, Gold, Teal, Rose, Olive, Steel,
+  Brown (LANE_PALETTE order). Name fit: "Rose" for A0334F is more raspberry/crimson than rose; "Steel" (4A6FA5) and
+  "Blue" (2E5C9A) are both blues (Steel lighter, greyer) — kept as decided.
+- **Key:** `colour_key(name)` = `_lane_key` (whitespace removed, casefolded). Compare looks a lane up by the same key of
+  its deck name (Compare's own merge key also folds punctuation; a choice matches the FIRST spelling's whitespace/case
+  key).
+- **Layout:** `build_layout` / `build_deck` / `deck_trial` / `_timeline` and the Compare four take
+  `lane_colours: Mapping[str, int] | None`; `lane_colour(choices, key, default)` returns the choice when it is an int
+  0-9, else `index % LANE_COLORS`. `_Scene.colours` carries each lane position's colour to `Lane.color` and the chips.
+  NO new layout field.
+- **Session:** `onepager_lane_colours: tuple[tuple[str, int], ...] = ()` (sorted by key) on the protocol, the snapshot
+  (defaulted), `LodestarState`, Polaris²'s `SessionState`; in `lodestar_history.CONTENT`; in all four layout-cache keys.
+- **Action `colours`** (`lodestar_actions._colours`): `action=default` clears every choice; `action=apply` (default)
+  takes `lane1`/`colour1`… — colour "" removes that lane's choice. Every pair judged first; refusals (unknown lane on
+  this page, unknown colour, unknown verb, no pair) end "Nothing changed." Log label "Swimlane colours changed" /
+  "Swimlane colours back to default" (no lane name in the log).
+- **Rail form** `form#lsColours` in "2 · Shape the slide" (`lodestar_studio._colours_form`): per swimlane drawn
+  (`drawn_lanes(deck)`, first spelling, CONTINUED stripped) a hidden `laneN` (name whole) and a `colourN` select
+  ("Default (<place colour>)" + the ten names, `data-ls-auto`), Apply (`data-ls-nojs`), Default colours. Routes
+  `/onepager/colours`, `/onepager-compare/colours` → `colours`; landing `#lsColours`; JS `API.colours`.
+- **Screen = export:** `lodestar_slide.js` paints colour c as `--lane-{c % 10 + 1}` (`-contrast`, `-done`; the progress
+  legend glyph `--lane-1`). `lodestar_tokens.css` carries 10 lane tokens × 3 per view (dark `:root`, bright, contrast,
+  console, `@media print`). Bright/print = LANE_PALETTE / LANE_TONE exactly. Dark views: METHOD = the hue mixed toward
+  white by the least whole percent k that reaches ≥3:1 against `--bg-panel`, the 7 % band over it and `--bg-void`, with
+  the best G19 ink ≥4.5:1; per channel `(c*(100-k)+255*k+50)//100` (a mix toward white keeps the HSV hue). `-contrast` =
+  G19's best of three; `-done` = THE TONE RULE. `--viz-N` tokens unchanged. Generator scripts kept in the scratchpad
+  (`gen_lane_tokens.py`, `write_lane_css.py`); the test recomputes everything.
+- DISCLOSED: Bright's Gold (B8860B) is 2.50:1 and Teal 3.18 / Orange 3.32 against Bright's white ground — the
+  export's own hues, used exactly as decided (the brief asks 3:1 of the dark views only).
+
+### Record format 6 (reports/session_payload.py) — and how item 8 joins it
+- `EXTENDED_FORMAT = 6`, `FORMATS = (1, 2, 4, 5, 6)`, `BASE_FORMATS = (1, 2, 4, 5)`.
+- A format-6 record is its base record with `format: 6`, `base: <1|2|4|5>` and what only 6 carries. Today:
+  `colours: [[swimlane name, colour name], …]` — only the EXPORTED page's swimlanes that have a choice, in the page's
+  first-seen lane order (`page_lanes`). Written ONLY when that list is non-empty; else the base format, byte for byte.
+- `base_format(rec)` is THE accessor for every lists rule (`check_format`, `export_refusal`, `restore_payload`'s
+  format-5 branch, `onepager_actions` list-slot detection and `_record`'s parts branch).
+- `extended(rec)` is THE ONE PLACE an extension joins: `check_format` refuses a format-6 record for which it is False
+  ("carries nothing only format 6 carries"), and refuses `colours` on any other format.
+- **FOR ITEM 8 (next builder):** add the hand items' slot (e.g. `lists["manual"]`) as a format-6-only slot:
+  (1) `extended()` → `bool(rec.get("colours")) or bool(lists.get("manual"))`; (2) `parse_payload`'s slot check
+  (`slot not in LIST_SHEETS`) must admit `manual` for format 6 only, and `check_format` must refuse it on any other
+  format (mirror the `colours` elif); (3) `build_payload`: set `format 6` + `base` when colours OR hand items exist (the
+  `rec.update` at the end); (4) XLSX: a settings series or a sheet of its own (≤13 columns); (5) the Title settings key
+  beside `colours` in `onepager_actions._record` and its reader in `_payload_from_deck` (which already turns a
+  `colours` key into format 6 — do the same for hand items). No new format number is needed.
+- XLSX settings: `("base format", n)`, then `("swimlane colour N lane", name)` / `("swimlane colour N", colour)`;
+  `payload_from_sheets` reads them back (series via `_labelled_series`; a broken series → `[None]` → refused by name).
+- Title alt text (`_record` settings) carries `colours`; `_payload_from_deck` rebuilds a format-6 record from it, so a
+  deck that lost its custom XML keeps its colours (no loss sentence needed). 2.7.0 reading such a deck (record lost)
+  ignores the unknown Title key — DISCLOSED, unavoidable (2.7 is released).
+- **Restore:** `colours_of(rec)` judged before the session is touched (the deck path does not pass `check_format`).
+  After: every lane of the restored page takes the record's choice or none; a choice for a lane NOT on that page is
+  kept. Sentence: " The file's swimlane colours were applied (N)." or, when a no-colour record reset choices,
+  " This slide's swimlanes are back to the default colours: the file chose none for them." — nothing when nothing
+  changed (a default session restores with today's sentence).

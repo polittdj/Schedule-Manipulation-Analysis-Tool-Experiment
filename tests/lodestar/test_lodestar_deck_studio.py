@@ -366,6 +366,14 @@ _UNSHADED_HTML = re.compile(
 )
 
 
+#: LODESTAR 2.8 (build 3, item 11): the swimlane colours' form, either page's.
+ITEM11_COLOURS = re.compile(
+    r'<form action="/onepager(?:-compare)?/colours" method=post class=ls-form id=lsColours>'
+    r".*?</form>",
+    re.S,
+)
+
+
 def _as_2_6(state: dict[str, Any], ident: str) -> dict[str, Any]:
     """The state with build 2's NAMED moves undone — anything else that moved stays moved: the
     rail's "Add another schedule" drop zone taken off (item 9's one new control on a one-file
@@ -385,6 +393,11 @@ def _as_2_6(state: dict[str, Any], ident: str) -> dict[str, Any]:
     added = ITEM9_ADD.findall(regions["rail"])
     assert len(added) <= 1 and (not added or out["page"] == "timeline"), ident
     regions["rail"] = ITEM9_ADD.sub("", regions["rail"])
+    # LODESTAR 2.8 (build 3, item 11): the swimlane colours' form, a NEW rail control on every
+    # slide — named and taken off; with no colour chosen nothing else of the state moves
+    colours = ITEM11_COLOURS.findall(regions["rail"])
+    assert len(colours) == 1, ident
+    regions["rail"] = ITEM11_COLOURS.sub("", regions["rail"])
     notices = [n for n in out["notices"] if n["key"] == "unshaded"]
     if notices and all(item.endswith(NO_STOP_REASON) for item in notices[0]["items"]):
         out["notices"] = [n for n in out["notices"] if n["key"] != "unshaded"]
