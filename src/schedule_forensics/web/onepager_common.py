@@ -22,6 +22,8 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 from schedule_forensics.reports import onepager as _layout
 from schedule_forensics.reports.onepager import OnePagerDoc
 from schedule_forensics.reports.onepager_links import Link
+from schedule_forensics.reports.session_payload import status_slot
+from schedule_forensics.reports.session_payload import status_unrecorded as status_unrecorded
 
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_compare import CompareDoc
@@ -150,9 +152,9 @@ class OnePagerSession(Protocol):
     onepager_msg: str | None
     onepager_is_error: bool
     #: the operator's DATA DATE — the red line both slides draw (ADR-0541); ``None`` is nothing
-    #: typed: each page starts at the status date of the schedule it draws (Compare: the
-    #: CURRENT's; DD, R-84 (3)), else at the computer's date (an Excel list, a schedule without
-    #: one, and every POLARIS² page, whose lists never carry one)
+    #: typed: each page starts at the status date of the schedule it draws (Compare: the later
+    #: of the two, LODESTAR 2.6; DD, R-84 (3)), else at the computer's date (an Excel list, a
+    #: schedule without one, and every POLARIS² page, whose lists never carry one)
     onepager_today: dt.date | None
     onepager_window: tuple[dt.date, dt.date] | None
     onepager_prior: OnePagerDoc | None
@@ -248,7 +250,8 @@ def cached_layout(st: OnePagerSession, page: str, key: object, compute: Callable
     return lay
 
 
-# ── DD (R-84 (3), R-88): the data date starts at the schedule's status date ──
+# ── DD (R-84 (3), R-88): the data date starts at the schedule's status date — on Compare the
+#    LATER of the two schedules' (LODESTAR 2.6, the operator's request of 2026-12-18, item 5) ──
 #: How a page's data date was decided: typed by the analyst; the page's schedule's own status date;
 #: the computer's date; or the computer's date because the RESTORED file the page draws does not
 #: record its schedule's status date (R-88 L1's cost, said where it bites).
@@ -260,31 +263,46 @@ DATA_DATE_CHOSEN, DATA_DATE_STATUS, DATA_DATE_CLOCK, DATA_DATE_UNRECORDED = (
 )
 
 
+def _is_compare(page: str) -> bool:
+    """``page`` read as ``lodestar_actions.page_of`` reads it."""
+    return (page or "").strip().lower() in ("compare", "onepager-compare", "/onepager-compare")
+
+
 def page_doc(st: Any, page: str) -> Any:
-    """The document whose date ``page`` draws: Compare's CURRENT, else the Timeline's list
+    """The document ``page`` draws as ITS schedule: Compare's CURRENT, else the Timeline's list
     (``page`` read as ``lodestar_actions.page_of`` reads it)."""
-    v = (page or "").strip().lower()
-    compare = v in ("compare", "onepager-compare", "/onepager-compare")
-    return getattr(st, "onepager_current" if compare else "onepager", None)
+    return getattr(st, "onepager_current" if _is_compare(page) else "onepager", None)
+
+
+def page_status_doc(st: Any, page: str) -> Any:
+    """The document whose status date is ``page``'s default data date: the Timeline's list; on
+    Compare the PRIOR or the CURRENT, whichever carries the LATER status date
+    (:func:`~schedule_forensics.reports.session_payload.status_slot`)."""
+    if not _is_compare(page):
+        return getattr(st, "onepager", None)
+    prior, current = getattr(st, "onepager_prior", None), getattr(st, "onepager_current", None)
+    return prior if status_slot(prior, current) == "prior" else current
 
 
 def page_status_date(st: Any, page: str) -> dt.date | None:
-    """The status date of the document whose date ``page`` draws, or None."""
-    doc = page_doc(st, page)
+    """The status date ``page`` starts at (:func:`page_status_doc`'s), or None."""
+    doc = page_status_doc(st, page)
     return getattr(doc, "status_date", None) if doc is not None else None
 
 
-def status_unrecorded(doc: Any) -> bool:
-    """A schedule's list RESTORED from an export (it holds no schedule and no digest: the shape
-    ``lodestar_schedule.not_held`` reads) whose export did not record a status date — the file
-    had none, or the export drew another date (R-88 L1: the record carries only the date the
-    slide draws). The page cannot tell those two apart, and says only what is true of both."""
-    return (
-        doc is not None
-        and bool(getattr(doc, "derived", ""))
-        and getattr(doc, "status_date", None) is None
-        and getattr(doc, "schedule", None) is None
-        and not getattr(doc, "schedule_digest", "")
+def status_words(st: Any, page: str) -> str:
+    """Whose status date ``page`` starts at, in the page's words: "the file's" (the Timeline),
+    "the CURRENT schedule's", or — when the PRIOR's is the later one (LODESTAR 2.6) — "the PRIOR
+    schedule's …, the later of the two" / "…, the only one of the two" (the CURRENT has none)."""
+    if not _is_compare(page):
+        return "the file's status date"
+    prior = getattr(st, "onepager_prior", None)
+    if page_status_doc(st, page) is not prior or prior is None:
+        return "the CURRENT schedule's status date"
+    current = getattr(st, "onepager_current", None)
+    other = getattr(current, "status_date", None) if current is not None else None
+    return "the PRIOR schedule's status date, the " + (
+        "later of the two" if other is not None else "only one of the two"
     )
 
 
@@ -306,11 +324,13 @@ def data_date_basis(st: Any, page: str, today: dt.date) -> str:
     return DATA_DATE_UNRECORDED if status_unrecorded(page_doc(st, page)) else DATA_DATE_CLOCK
 
 
-def basis_words(basis: str, compare: bool) -> str:
-    """The takeaway's bracket for a data date that was not typed ("" keeps today's words)."""
+def basis_words(basis: str, compare: bool, status: str = "") -> str:
+    """The takeaway's bracket for a data date that was not typed ("" keeps today's words);
+    ``status`` names whose status date it is (:func:`status_words`) — by default the CURRENT
+    schedule's on Compare, the file's on the Timeline."""
     whose = "the CURRENT schedule's" if compare else "the file's"
     if basis == DATA_DATE_STATUS:
-        return f"{whose} status date"
+        return status or f"{whose} status date"
     if basis == DATA_DATE_UNRECORDED:
         return (
             "the computer's date: the restored file does not record "

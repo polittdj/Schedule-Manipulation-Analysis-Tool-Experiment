@@ -57,10 +57,12 @@ from schedule_forensics.reports.onepager import (
     words,
 )
 from schedule_forensics.reports.onepager_compare import (
+    SCHEDULE_HEADERS,
     SLACK_HEADERS,
     CompareDoc,
     CompareLayout,
     CompareRow,
+    change_log,
     change_log_scope,
     compare_layout_json,
     extras_headers,
@@ -127,6 +129,7 @@ from schedule_forensics.web.onepager_common import (
     compare_source,
     data_date_basis,
     page_status_date,
+    status_words,
     timeline_source,
     uid_card,
 )
@@ -568,7 +571,9 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
         chosen,
         slides=len(deck.pages),
         lanes=lanes,
-        basis=basis_words(data_date_basis(st, "timeline", today), compare=False),
+        basis=basis_words(
+            data_date_basis(st, "timeline", today), False, status_words(st, "timeline")
+        ),
     )
     ms = sum(i.milestone for i in view.items)
     # nothing is left off for space (ruling 23): the deck's notes, its K-slides sentence first
@@ -674,7 +679,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         win,
         today,
         chosen,
-        basis=basis_words(data_date_basis(st, "compare", today), compare=True),
+        basis=basis_words(data_date_basis(st, "compare", today), True, status_words(st, "compare")),
     )
     # the notices' headings name the pair as it is: two lists, two schedules, or two files
     said = cdoc.said
@@ -738,12 +743,13 @@ def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) ->
         # WHATEVER the data date is — the operator's rule is unconditional ("if it is then alert
         # the user", R-178 answer 3; R-180 F1): the roles drive every slip on the slide, typed
         # date or not. Under a typed date the clause about the data date is false, so it goes.
-        # Page-only, never on the slide (R-88 L6).
+        # Page-only, never on the slide (R-88 L6). Since LODESTAR 2.6 the data date starts at the
+        # LATER status date — here the PRIOR's — and the clause says so.
         p = getattr(st.onepager_prior, "status_date", None)
         c = getattr(st.onepager_current, "status_date", None)
         if p is not None and c is not None and c < p:
             follows = (
-                " The data date follows the CURRENT schedule —" if st.onepager_today is None else ""
+                " The data date is the later one, the PRIOR's." if st.onepager_today is None else ""
             )
             model.notices.append(
                 Notice(
@@ -1306,6 +1312,7 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
         + _td(_yes(item_done(i)))
         + (_td(i.row, True) if sheet else "")
         + "".join(_td(v) for v in _extras(i, fields))
+        + _td(view.source)
         + "</tr>"
         for i in view.items
     )
@@ -1318,11 +1325,12 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
         "<div class=ls-data id=lsData hidden><table class=ls-table>"
         f"<caption>{'Selected tasks' if said.schedule else 'Parsed rows'} — swimlane, "
         f"{'Unique ID, ' if ids else ''}item, type, start, "
-        f"finish, {held}</caption>"
+        f"finish, {held}, and the file it came from</caption>"
         f"<thead><tr><th>Swimlane</th>{'<th>Unique ID</th>' if ids else ''}<th>Item</th>"
         "<th>Type</th><th>Start</th><th>Finish</th>"
         f"<th>Complete</th>{'<th>Row</th>' if sheet else ''}"
         f"{''.join(f'<th>{_e(label)}</th>' for _key, label in fields)}"
+        "<th>Schedule</th>"
         f"</tr></thead><tbody>{rows}</tbody></table>"
         f"{_risk_rows(st, model.window)}</div>"
     )
@@ -1361,6 +1369,12 @@ def _yes(done: bool | None) -> str:
     return "—" if done is None else ("yes" if done else "no")
 
 
+def _files(cdoc: CompareDoc, prior: bool, current: bool) -> str:
+    """The two FILE cells a compared row ends with (LODESTAR 2.6, :data:`SCHEDULE_HEADERS`): the
+    file each side of the row is in, an em dash where it has no such side."""
+    return _td(cdoc.prior_source if prior else "—") + _td(cdoc.current_source if current else "—")
+
+
 def _compare_rows(cdoc: CompareDoc) -> str:
     """The compared rows as one table — with each row's Unique ID and what a matched task was
     called, and which swimlane it sat under, in the prior list when the lists carry ids.
@@ -1384,8 +1398,10 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             else ""
         )
         was, now = dict(r.prior_extras), dict(r.current_extras)
-        return cells + "".join(
-            _td(was.get(key) or "—") + _td(now.get(key) or "—") for key, _label in fields
+        return (
+            cells
+            + "".join(_td(was.get(key) or "—") + _td(now.get(key) or "—") for key, _label in fields)
+            + _files(cdoc, r.in_prior, r.in_current)
         )
 
     rows = "".join(
@@ -1436,6 +1452,7 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             *(("Unique ID", "Prior name", "Prior swimlane") if ids else ()),
             *(SLACK_HEADERS if slack else ()),
             *extras_headers(fields, cdoc.prior_extra_fields),
+            *SCHEDULE_HEADERS,
         )
     )
     more = (
@@ -1463,6 +1480,7 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             else ""
         )
         + ("; then each selected field, prior and current" if fields else "")
+        + "; then the file each side is in"
         + (f". {note}" if note else "")
     )
     return (
@@ -1480,6 +1498,8 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
     ``full``'s, the comparison of the whole lists. ``view`` is the date window's part of it —
     read only to say, in the caption, how many entries the window keeps off the slide."""
     ids, entries = change_log_rows(full)
+    # the same entries, for the file each side is in (``change_log_rows`` is the page's too)
+    sides = [(e.in_prior, e.in_current) for e in change_log(full)]
     scope = change_log_scope(full, view)
     # a side derived from a schedule has no sheet row to name (CONTRACT G34)
     keep_prior = words(full.prior_derived).row_column
@@ -1494,10 +1514,11 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
             + _td(text)
             + (_td(was, True) if keep_prior else "")
             + (_td(now, True) if keep_current else "")
+            + _files(full, *side)
             + "</tr>"
-            for uid, lane, name, status, text, was, now in entries
+            for (uid, lane, name, status, text, was, now), side in zip(entries, sides, strict=True)
         )
-        or f"<tr><td colspan={4 + ids + keep_prior + keep_current}>{_e(NO_CHANGES)}</td></tr>"
+        or f"<tr><td colspan={6 + ids + keep_prior + keep_current}>{_e(NO_CHANGES)}</td></tr>"
     )
     head = "".join(
         f"<th>{h}</th>"
@@ -1509,6 +1530,7 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
             "Change",
             *(("Prior row",) if keep_prior else ()),
             *(("Current row",) if keep_current else ()),
+            *SCHEDULE_HEADERS,
         )
     )
     return (
@@ -2838,7 +2860,8 @@ TOUR: tuple[tuple[str, str, str], ...] = (
         "datadate",
         "Set the data date",
         "The red line, its caption and the legend follow the date you set here on both pages and "
-        "in every PowerPoint. Leave it blank and each page starts at its schedule's status date — "
+        "in every PowerPoint. Leave it blank and each page starts at its schedule's status date "
+        "(on Compare, the later of the two) — "
         "or, for a list or a schedule without one, the computer's date.",
     ),
     (

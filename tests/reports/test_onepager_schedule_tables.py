@@ -115,6 +115,12 @@ DRAWER_COMPARED = (
 DRAWER_TIMELINE = ("Swimlane", "Unique ID", "Item", "Type", "Start", "Finish", "Complete", "Row")
 
 
+#: LODESTAR 2.6 (the operator's request of 2026-12-18): every table that lists tasks ENDS with
+#: the file each task came from — appended after every column above, so none of them moves
+FILES = ("Prior schedule", "Current schedule")
+FILE = ("Schedule",)
+
+
 def _without(head: tuple[str, ...], *gone: str) -> tuple[str, ...]:
     return tuple(h for h in head if h not in gone)
 
@@ -420,7 +426,7 @@ def test_the_three_slack_columns_follow_the_existing_ones_and_name_their_unit() 
     Seen red: on the tree before this sub-stage no table has a slack column."""
     prior, current = _pair(_chain(3), _chain(4), 4, current_extras=(PHASE,))
     pair = ("Prior " + SAME_LABEL, "Current " + SAME_LABEL)
-    want = (*_without(COMPARED, *ROWS), *SLACK, *pair)
+    want = (*_without(COMPARED, *ROWS), *SLACK, *pair, *FILES)
     assert _first(_compare(prior, current)).headers == want
     st = LodestarState()
     st.onepager_prior, st.onepager_current = prior, current
@@ -428,9 +434,13 @@ def test_the_three_slack_columns_follow_the_existing_ones_and_name_their_unit() 
     assert not isinstance(book, str), book
     assert _first(book).headers == want
     _caption, head, _rows = _compare_drawer(prior, current)["Compared tasks"]
-    assert tuple(head) == (*_without(DRAWER_COMPARED, *ROWS), *SLACK, *pair)
+    assert tuple(head) == (*_without(DRAWER_COMPARED, *ROWS), *SLACK, *pair, *FILES)
     ssi_prior, ssi_current, _p, _c = _ssi()
-    assert _first(_compare(ssi_prior, ssi_current)).headers == (*_without(COMPARED, *ROWS), *SLACK)
+    assert _first(_compare(ssi_prior, ssi_current)).headers == (
+        *_without(COMPARED, *ROWS),
+        *SLACK,
+        *FILES,
+    )
 
 
 def test_on_the_ssi_pair_each_slack_cell_is_the_replicas_and_each_change_its_difference() -> None:
@@ -537,7 +547,7 @@ def test_they_are_filled_with_the_switch_off_and_absent_with_no_target() -> None
     assert off[1].slack is not None and not off[1].slack.show_slack
     assert on[1].slack is not None and on[1].slack.show_slack
     table = _first(_compare(*off))
-    assert table.headers[-3:] == SLACK
+    assert table.headers[-5:-2] == SLACK and table.headers[-2:] == FILES
     cells = _by_uid(table)
     # by hand (_chain): 2 Tuesday -> Wednesday: 2 slips 1.00 -> 0.00, 1 stays 1.00, 3 and 4 0.00
     assert {u: (c[SLACK[0]], c[SLACK[1]], c[SLACK[2]]) for u, c in cells.items()} == {
@@ -558,13 +568,13 @@ def test_they_are_filled_with_the_switch_off_and_absent_with_no_target() -> None
     none = _pair(_chain(3), _chain(4), None)
     assert none[0].slack is not None and none[0].slack.target is None
     tables = _compare(*none)
-    assert _first(tables).headers == _without(COMPARED, *ROWS)
+    assert _first(tables).headers == (*_without(COMPARED, *ROWS), *FILES)
     assert not [h for t in tables.tables for h in t.headers if "slack" in h.lower()]
     _caption, head, _rows = _compare_drawer(*none)["Compared tasks"]
-    assert tuple(head) == _without(DRAWER_COMPARED, *ROWS)
+    assert tuple(head) == (*_without(DRAWER_COMPARED, *ROWS), *FILES)
     # a mixed pair: the schedule keeps the state (G39), its side filled, the other side missing
     mixed = _first(_compare(_excel(EXCEL_ROWS), off[1]))
-    assert mixed.headers[-3:] == SLACK
+    assert mixed.headers[-5:-2] == SLACK and mixed.headers[-2:] == FILES
     got = {u: (c[SLACK[0]], c[SLACK[1]], c[SLACK[2]]) for u, c in _by_uid(mixed).items()}
     assert got == {
         "1": (None, 1.0, None),
@@ -575,7 +585,7 @@ def test_they_are_filled_with_the_switch_off_and_absent_with_no_target() -> None
     # ... and the other way round: the schedule in the PRIOR slot (its 3 and 4 the list lacks:
     # REMOVED rows, their prior value shown)
     mixed = _first(_compare(off[0], _excel(EXCEL_ROWS)))
-    assert mixed.headers[-3:] == SLACK
+    assert mixed.headers[-5:-2] == SLACK and mixed.headers[-2:] == FILES
     got = {u: (c[SLACK[0]], c[SLACK[1]], c[SLACK[2]]) for u, c in _by_uid(mixed).items()}
     assert got == {
         "1": (1.0, None, None),
@@ -840,23 +850,26 @@ def test_each_selected_field_is_a_prior_and_current_pair_matched_by_key() -> Non
     ts = _compare(p, c)
     table = _first(ts)
     pairs = ("Prior " + SAME_LABEL, "Current " + SAME_LABEL) * 2
-    assert table.headers[-4:] == pairs and table.headers[-7:-4] == SLACK
-    at = len(table.headers) - 4
-    got = {str(r[table.headers.index("Unique ID")]): r[at:] for r in table.rows}
+    # the pairs, then (LODESTAR 2.6) the two file columns, last
+    assert table.headers[-6:-2] == pairs and table.headers[-9:-6] == SLACK
+    assert table.headers[-2:] == FILES
+    at = len(table.headers) - 6
+    got = {str(r[table.headers.index("Unique ID")]): r[at : at + 4] for r in table.rows}
     assert got == {u: (None, f"P{u}", f"S{u}p", f"S{u}") for u in ("1", "2", "3", "4")}
     _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
-    assert tuple(head[-4:]) == pairs
-    drawn = {r[head.index("Unique ID")]: tuple(r[-4:]) for r in rows}
+    assert tuple(head[-6:-2]) == pairs and tuple(head[-2:]) == FILES
+    drawn = {r[head.index("Unique ID")]: tuple(r[-6:-2]) for r in rows}
     assert drawn == {u: (DASH, f"P{u}", f"S{u}p", f"S{u}") for u in ("1", "2", "3", "4")}
     # a Timeline: one column per field, the same order
     timeline = _first(op.onepager_tableset(c))
-    assert timeline.headers[-2:] == (SAME_LABEL, SAME_LABEL)
-    assert {str(r[-3]): r[-2:] for r in timeline.rows} == {
+    # the fields, then (LODESTAR 2.6) the file, last
+    assert timeline.headers[-3:-1] == (SAME_LABEL, SAME_LABEL) and timeline.headers[-1:] == FILE
+    assert {str(r[-4]): r[-3:-1] for r in timeline.rows} == {
         u: (f"P{u}", f"S{u}") for u in ("1", "2", "3", "4")
     }
     _caption, head, rows = _timeline_drawer(c)["Selected tasks"]
-    assert tuple(head[-2:]) == (SAME_LABEL, SAME_LABEL)
-    assert {r[1]: tuple(r[-2:]) for r in rows} == {
+    assert tuple(head[-3:-1]) == (SAME_LABEL, SAME_LABEL) and tuple(head[-1:]) == FILE
+    assert {r[1]: tuple(r[-3:-1]) for r in rows} == {
         u: (f"P{u}", f"S{u}") for u in ("1", "2", "3", "4")
     }
     # nothing else of the file leaves (G7, G35): not in the tables, the workbooks, the drawers
@@ -928,21 +941,22 @@ def test_the_extras_keep_the_current_slots_selection_order_not_the_key_order() -
     assert p.extra_fields == ((PHASE, PHASE_LABEL), (STAGE, STAGE_LABEL))
     one = {u: (f"S{u}", f"P{u}") for u in BOTH}
     timeline = _first(op.onepager_tableset(c))
-    assert timeline.headers[-3:] == ("Unique ID", *ONE)
-    tail = {str(r[-3]): tuple(r[-2:]) for r in timeline.rows}
+    # LODESTAR 2.6: then the file, last
+    assert timeline.headers[-4:] == ("Unique ID", *ONE, *FILE)
+    tail = {str(r[-4]): tuple(r[-3:-1]) for r in timeline.rows}
     assert {u: tail[u] for u in BOTH} == one
     _caption, head, rows = _timeline_drawer(c)["Selected tasks"]
-    assert tuple(head[-2:]) == ONE
-    drawn = {r[head.index("Unique ID")]: tuple(r[-2:]) for r in rows}
+    assert tuple(head[-3:]) == (*ONE, *FILE)
+    drawn = {r[head.index("Unique ID")]: tuple(r[-3:-1]) for r in rows}
     assert {u: drawn[u] for u in BOTH} == one
     pairs = {u: (f"S{u}p", f"S{u}", f"P{u}p", f"P{u}") for u in BOTH}
     compared = _first(_compare(p, c))
-    assert compared.headers[-7:] == (*SLACK, *PAIRS)
-    tail = {str(r[compared.headers.index("Unique ID")]): tuple(r[-4:]) for r in compared.rows}
+    assert compared.headers[-9:] == (*SLACK, *PAIRS, *FILES)
+    tail = {str(r[compared.headers.index("Unique ID")]): tuple(r[-6:-2]) for r in compared.rows}
     assert {u: tail[u] for u in BOTH} == pairs
     _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
-    assert tuple(head[-7:]) == (*SLACK, *PAIRS)
-    drawn = {r[head.index("Unique ID")]: tuple(r[-4:]) for r in rows}
+    assert tuple(head[-9:]) == (*SLACK, *PAIRS, *FILES)
+    drawn = {r[head.index("Unique ID")]: tuple(r[-6:-2]) for r in rows}
     assert {u: drawn[u] for u in BOTH} == pairs
 
 
@@ -1012,12 +1026,15 @@ def test_a_schedules_tables_carry_no_row_column_and_an_excel_lists_keep_theirs()
     that keeps the row column for a schedule."""
     sched = _doc(_chain(3))
     excel = _excel(EXCEL_ROWS)
-    assert _first(op.onepager_tableset(sched)).headers == _without(TIMELINE, "Source row")
-    assert _first(op.onepager_tableset(excel)).headers == TIMELINE
+    assert _first(op.onepager_tableset(sched)).headers == (
+        *_without(TIMELINE, "Source row"),
+        *FILE,
+    )
+    assert _first(op.onepager_tableset(excel)).headers == (*TIMELINE, *FILE)
     _c, head, _r = _timeline_drawer(sched)["Selected tasks"]
-    assert tuple(head) == _without(DRAWER_TIMELINE, "Row")
+    assert tuple(head) == (*_without(DRAWER_TIMELINE, "Row"), *FILE)
     _c, head, _r = _timeline_drawer(excel)["Parsed rows"]
-    assert tuple(head) == DRAWER_TIMELINE
+    assert tuple(head) == (*DRAWER_TIMELINE, *FILE)
     # a pair of schedules, a pair of lists, and each mixed pair: the side decides its own column
     schedule_pair = _pair(_chain(3), _chain(4), None)
     moved = _excel((*EXCEL_ROWS[:2], ("Lane A", "2", "Activity 2", "2026-03-04", "2026-03-04", "")))
@@ -1028,14 +1045,14 @@ def test_a_schedules_tables_carry_no_row_column_and_an_excel_lists_keep_theirs()
         ((schedule_pair[0], moved), ("Prior row",)),
     ):
         ts = _compare(prior, current)
-        assert _first(ts).headers == _without(COMPARED, *gone), gone
-        assert _table(ts, "Change log").headers == _without(LOG, *gone), gone
+        assert _first(ts).headers == (*_without(COMPARED, *gone), *FILES), gone
+        assert _table(ts, "Change log").headers == (*_without(LOG, *gone), *FILES), gone
         drawer = _compare_drawer(prior, current)
         # the drawer's caption: "Compared tasks" of a PAIR of schedules only — an Excel pair
         # and a mixed pair keep "Compared rows" (a KeyError here is that rule broken)
         named = "Compared tasks" if gone is ROWS else "Compared rows"
-        assert tuple(drawer[named][1]) == _without(DRAWER_COMPARED, *gone), gone
-        assert tuple(drawer["Change log"][1]) == _without(LOG, *gone), gone
+        assert tuple(drawer[named][1]) == (*_without(DRAWER_COMPARED, *gone), *FILES), gone
+        assert tuple(drawer["Change log"][1]) == (*_without(LOG, *gone), *FILES), gone
         assert all(len(r) == len(t.headers) for t in ts.tables[:2] for r in t.rows), gone
         _caption, head, rows = drawer[named]
         assert rows and all(len(r) == len(head) for r in rows), gone

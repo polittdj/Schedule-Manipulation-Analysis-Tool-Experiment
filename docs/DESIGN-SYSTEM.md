@@ -238,7 +238,8 @@ sits in the SVG's empty strip under the legend: the lanes reach the legend on ev
 **The red line is the DATA DATE, and says so (ADR-0541).** Both One-Pager slides draw their red
 line at the operator's data date when one is set (the **Data date** control, one setting for both
 pages) and at the computer's date otherwise (in LODESTAR, otherwise at the status date of the
-schedule the page draws, where it has one — Compare: the CURRENT's; DD, R-84 (3)); the caption reads `DATA DATE m/d/yy`, the legend
+schedule the page draws, where it has one — Compare: the later of the two schedules' status dates, since LODESTAR 2.6
+(the CURRENT's in 2.5; ADR-0577); DD, R-84 (3)); the caption reads `DATA DATE m/d/yy`, the legend
 `Data date (m/d/yy)`, the page's chip `DATA DATE yyyy-mm-dd` — never "today", which a chosen date
 would make false. The subtitle's "Prepared" stays the day the slide is made and names the data
 date beside it when the two differ (the deck's "generated" line likewise). The caption's baseline
@@ -342,7 +343,7 @@ where WCAG 2.1 AA overrode it (Bright's text-bearing tokens darkened to reach 4.
 ground, `--bg-void`; `--text-faint` kept for decoration, never for text that carries meaning) and
 for the inside-a-bar inks LODESTAR 2.4 added (`--ink-darkest`, `--viz-1-contrast` …
 `--viz-6-contrast`; ADR-0555) — four
-views (`dark` default · `bright` · `contrast` · `console`) on `html[data-theme]`, saved by
+views (`bright` default since LODESTAR 2.6 (ADR-0577; `dark` before) · `dark` · `contrast` · `console`) on `html[data-theme]`, saved by
 `static/lodestar_view.js` under its own key (`lodestar-view`; Polaris²'s `sf-theme` values are
 mapped once) — and **§0's law holds there unchanged in spirit: a hex lives once, as a token on
 `:root`, never at a call site** (the marking bars' fixed `#502b85` / `#007a33` stay the one

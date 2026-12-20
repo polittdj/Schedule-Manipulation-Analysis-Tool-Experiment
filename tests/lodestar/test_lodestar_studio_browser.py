@@ -1812,6 +1812,9 @@ def test_the_compare_drawer_shows_the_change_log_wrapped_and_readable(
             "Change",
             "Prior row",
             "Current row",
+            # LODESTAR 2.6 (the operator's request of 2026-12-18): the file each side is in
+            "Prior schedule",
+            "Current schedule",
         ]
         changes = {row[2]: row[4] for row in got["rows"]}
         assert changes == {

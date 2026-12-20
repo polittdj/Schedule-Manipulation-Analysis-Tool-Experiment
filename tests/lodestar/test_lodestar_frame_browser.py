@@ -421,6 +421,44 @@ _VIEW_STATE = r"""() => ({theme: document.documentElement.dataset.theme,
   own: localStorage.getItem('lodestar-view'), polaris: localStorage.getItem('sf-theme')})"""
 
 
+#: LODESTAR 2.6 (the operator's request of 2026-12-18, item 4): "I also want the default user view
+#: for the Lodestar to be Bright and not Dark." A browser that has saved nothing opens in Bright.
+DEFAULT_VIEW = "bright"
+
+
+@pytest.mark.parametrize("path", ("/launch", *PAGES))
+def test_a_fresh_browser_opens_in_the_bright_view_and_saves_nothing(
+    browser: Any, base: str, path: str
+) -> None:
+    """A fresh context (nothing saved under either key): the page opens in Bright — the served
+    ``<html>`` (the no-script path) and the view switch agree — the header's select shows it, and
+    opening the page writes NOTHING to localStorage (a default is never persisted as a choice)."""
+    served = request(int(base.rsplit(":", 1)[1]), "GET", path).text
+    html_tag = re.search(r"<html\b[^>]*>", served)
+    assert html_tag and f"data-theme={DEFAULT_VIEW}" in html_tag.group(0), html_tag
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+    page = ctx.new_page()
+    try:
+        page.goto(base + path)
+        page.wait_for_load_state("networkidle")
+        state = page.evaluate(_VIEW_STATE)
+        stored = page.evaluate("() => localStorage.length")
+    finally:
+        ctx.close()
+    select = DEFAULT_VIEW if path != "/launch" else None  # the launch screen has no header select
+    assert state == {"theme": DEFAULT_VIEW, "select": select, "own": None, "polaris": None}
+    assert stored == 0
+
+
+def test_a_saved_view_still_wins_over_the_bright_default(browser: Any, base: str) -> None:
+    """An explicit saved choice (Dark, the old default) still opens as saved."""
+    page = _open(browser, base + "/onepager", "dark")
+    try:
+        assert page.evaluate(_VIEW_STATE)["theme"] == "dark"
+    finally:
+        page.context.close()
+
+
 def _legacy_outcomes(browser: Any, base: str) -> dict[str, str]:
     """For each v1 ``sf-theme`` save (and one unknown value), the view the page opens in."""
     out: dict[str, str] = {}
@@ -438,9 +476,10 @@ def _legacy_outcomes(browser: Any, base: str) -> dict[str, str]:
 
 def test_a_v1_save_maps_once_and_lodestar_keeps_its_own_key(browser: Any, base: str) -> None:
     """A v1 save (Polaris²'s four names under ``sf-theme``) opens in its mapped view, anything
-    else in Dark; LODESTAR's own key wins over a v1 save; the header's select shows the view;
-    choosing one saves it under ``lodestar-view`` and leaves ``sf-theme`` untouched."""
-    assert _legacy_outcomes(browser, base) == {**LEGACY, "nonsense": "dark"}
+    else in Bright (the default since LODESTAR 2.6; Dark before); LODESTAR's own key wins over a
+    v1 save; the header's select shows the view; choosing one saves it under ``lodestar-view`` and
+    leaves ``sf-theme`` untouched."""
+    assert _legacy_outcomes(browser, base) == {**LEGACY, "nonsense": DEFAULT_VIEW}
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
     ctx.add_init_script(  # seeded ONCE: an init script runs again on every load
         "try { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1');"
@@ -488,7 +527,7 @@ def test_mutation_a_wrong_legacy_map_is_named(browser: Any, base: str) -> None:
             return ctx
 
     got = _legacy_outcomes(_Routed(), base)
-    wrong = {k: v for k, v in got.items() if v != {**LEGACY, "nonsense": "dark"}[k]}
+    wrong = {k: v for k, v in got.items() if v != {**LEGACY, "nonsense": DEFAULT_VIEW}[k]}
     assert wrong == {"apollo": "dark"}, got
 
 
@@ -807,7 +846,7 @@ def test_the_stopped_pages_bars_render_as_the_frames(
     browser: Any, base: str, unclassified: bool
 ) -> None:
     """In the browser, the stopped page's two bars show the SAME words in the SAME colours,
-    case and weight as the frame's bars (in the default view, Dark)."""
+    case and weight as the frame's bars (in the Dark view, the default before LODESTAR 2.6)."""
     frame = LodestarState(onepager_today=TODAY, unclassified=unclassified)
     srv: LodestarServer = serve(0, frame)
     thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)

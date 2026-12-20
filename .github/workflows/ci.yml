@@ -367,10 +367,16 @@ jobs:
       # `set -o pipefail` is load-bearing (GitHub's shell is `bash -e {0}`, no pipefail: `pytest |
       # tee` would yield TEE's exit code). A skip is a FAILURE: every module skips without
       # playwright, and a witness that skipped measured nothing.
+      # LODESTAR 2.6 (ADR-0577): the exported PDF's marking strips are rendered and their ink read
+      # (tests/reports/test_onepager_marking_strips.py) — poppler draws them, and it is on no runner
+      # by default. Without it those tests SKIP, and a skip here is a FAILURE.
+      - name: Poppler, to render the exported PDF's marking strips (ADR-0577)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
       - name: Every sheet carries the marking, and a skip is a FAILURE
         run: |
           set -o pipefail
-          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py tests/lodestar/test_lodestar_print_sheets_browser.py tests/lodestar/test_lodestar_print_guard_browser.py -p no:cacheprovider -rs 2>&1 | tee print.txt
+          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py tests/lodestar/test_lodestar_print_sheets_browser.py tests/lodestar/test_lodestar_print_guard_browser.py tests/reports/test_onepager_marking_strips.py -p no:cacheprovider -rs 2>&1 | tee print.txt
           if grep -qE "^SKIPPED|[0-9]+ skipped" print.txt; then
             echo "::error::the print-marking witness SKIPPED — no sheet was read"
             grep -E "^SKIPPED" print.txt || true
@@ -379,12 +385,12 @@ jobs:
           # A run that PASSED too few tests read too few sheets, and exits 0 all the same: `--co`
           # (on this line or through PYTEST_ADDOPTS) only collects ("N tests collected", no
           # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
-          # least the tests the four modules hold (R-122; 485 = POLARIS's 98 + 152 and LODESTAR's
-          # 45 + 190, WP-3 — it was 456 = 97 + 133 and 38 + 188, R-199, and 411 = 89 + 122 and
-          # 18 + 182, R-187). Raise the floor with the modules.
+          # least the tests the five modules hold (496 = POLARIS's 98 + 152, LODESTAR's 45 + 190 and
+          # the PDF marking strips' 11, ADR-0577 — it was 485 with four modules, WP-3; 456, R-199;
+          # 411, R-187). Raise the floor with the modules.
           passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
-          if [ "${passed:-0}" -lt 485 ]; then
-            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 485"
+          if [ "${passed:-0}" -lt 496 ]; then
+            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 496"
             exit 1
           fi
 

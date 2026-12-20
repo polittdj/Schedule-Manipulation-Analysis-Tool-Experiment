@@ -314,7 +314,7 @@ dashboard. Stop it with `Ctrl-C`.
     by its id — whatever row it sits on, whatever it is called, whatever swimlane it is under now
     — drawn once under its **current** name, and the rename or the swimlane change is written in
     the **Change log** (the table under the slide, and a sheet of the Excel export) beside how far
-    its finish and start moved, in calendar days, with both dates. The slide itself writes no
+    its start and finish moved (start first, since LODESTAR 2.6), in calendar days, with both dates. The slide itself writes no
     variance beside an item: its **CHANGE SUMMARY** column lists each swimlane's changes and says
     how many more are in the change log. A row with no usable Unique ID, and every row of a list
     without the column, is matched by swimlane and name (a rename then reads as one REMOVED and
@@ -363,7 +363,8 @@ a **Ctrl+K** command palette; a seven-step **Tour** and **Show me** demonstratio
 copy and change nothing; a data-date **slider** whose red line moves as you drag; drag one item
 onto another to link them; a DATA drawer, full-screen and **Print** (since LODESTAR 2.5 each slide
 on a sheet of its own between its two marking strips in Edge or Chrome, else ONE marked sheet that
-says why — `lodestar/README.md` has the detail); and four views — Dark, Bright, High contrast, Console. Its fonts
+says why — `lodestar/README.md` has the detail); and four views — Bright (the default since LODESTAR 2.6), Dark,
+High contrast, Console. Its fonts
 and icons are carried inside the archive. With scripting off it still works as plain forms.
 It opens on its own **launch page** — the ✦ mark, a three-story hero, **Take a star fix** (six
 stages ending on a welcome panel that opens either page), **Skip to the studio** and the "go
@@ -385,13 +386,23 @@ LODESTAR 2.1 does with a 2.4 export what it does with a 2.2 one (the README has 
 built with, checked file by file before each conversion) or its MS Project XML (UTF-8 only) — on
 either page: you choose its swimlane Text field, the Flag that marks the tasks to draw and up to six
 more fields; on Compare, two `.mpp` files and a target task give each task's driving slack to two
-decimals. The red line starts at the schedule's **status date** (Compare: the CURRENT's), a typed
+decimals. The red line starts at the schedule's **status date** (Compare: the later of the two, since
+LODESTAR 2.6; the CURRENT's in 2.5), a typed
 data date wins, and the computer's date is used when there is none. A list too long for one slide
 becomes a deck, every row drawn once; every printed sheet carries the marking, or the print is ONE
 marked sheet that says why; what it reads and restores is bounded (sizes, nesting, rows, and dates
 from 0002-01-01 to 9998-12-31), each refusal by name; and its Desktop icon is a compass. A 2.5
 export of an Excel list restores in 2.2 and 2.4; a 2.5 export of a schedule is refused by name
-there (its record is format 4). `lodestar/README.md` says all of it in full, with its limits.
+there (its record is format 4).
+**LODESTAR 2.6** (ADR-0577; build 1 of three) is the quick fixes: a swimlane's CHANGE SUMMARY names each
+task once, start before finish; the CUI marking on every PowerPoint slide and PDF page is 9 pt (it was 6);
+the studio opens in the Bright view; Compare's red line starts at the later of the two status dates
+(an export now records each slot's own, so a restore draws the same date and the reversed-roles warning
+shows again); a data date typed into the box is set once, on Enter or leaving it; a swimlane keeps one colour
+when the date range starts earlier than the data; and every task table in the DATA drawer and the Excel export
+ends with the file each task came from (**Schedule**; **Prior schedule** / **Current schedule** on Compare).
+The same shared writers move POLARIS²'s One-Pager PowerPoint and PDF exports with them (9-pt marking, start-first
+change text). `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)
 

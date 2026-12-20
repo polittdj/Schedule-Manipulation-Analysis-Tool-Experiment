@@ -327,6 +327,17 @@ class CompareRow:
     def matched(self) -> bool:
         return self.prior_row is not None and self.current_row is not None
 
+    @property
+    def in_prior(self) -> bool:
+        """The row has a PRIOR side: its type is set from the prior item, ``None`` without one
+        (:attr:`matched` asks the same of the row numbers)."""
+        return self.prior_milestone is not None
+
+    @property
+    def in_current(self) -> bool:
+        """The row has a CURRENT side (as :attr:`in_prior`)."""
+        return self.current_milestone is not None
+
 
 @dataclass(frozen=True)
 class LaneSummary:
@@ -1137,6 +1148,11 @@ class ChangeEntry:
     finish_delta_days: int | None = None
     prior_row: int | None = None
     current_row: int | None = None
+    #: whether the row has a prior / a current side (:attr:`CompareRow.in_prior`) — which of the
+    #: two files the entry's task is in (LODESTAR 2.6: the "Prior schedule" / "Current schedule"
+    #: columns)
+    in_prior: bool = False
+    in_current: bool = False
 
     @property
     def text(self) -> str:
@@ -1153,9 +1169,10 @@ def row_changes(r: CompareRow) -> tuple[str, ...]:
     plainly unchanged. In this order: a rename (``renamed (was “Old name”)``; ``respelled`` when
     only case, spacing or dash/quote style differs), a swimlane change (``swimlane was “Old”``),
     then the dates in calendar days with both dates written out — ``moved +46 cal d (9/25/27 to
-    11/10/27)`` for a milestone (its one date), ``finish …`` and ``start …`` for an activity —
-    or the row's one word: ``new``, ``removed``, ``duplicate name — compared with nothing``.
-    No arrow glyph: the summary strip's monospace face carries none."""
+    11/10/27)`` for a milestone (its one date), ``start …`` then ``finish …`` for an activity
+    (the START first, as a task's dates read: the operator's request of 2026-12-18) — or the
+    row's one word: ``new``, ``removed``, ``duplicate name — compared with nothing``. No arrow
+    glyph: the summary strip's monospace face carries none."""
     if r.status == ADDED:
         return ("new",)
     if r.status == REMOVED:
@@ -1177,10 +1194,10 @@ def row_changes(r: CompareRow) -> tuple[str, ...]:
         if finish:
             out.append(_moved("moved", finish, pf, cf))
     else:
-        if finish:
-            out.append(_moved("finish", finish, pf, cf))
         if start:
             out.append(_moved("start", start, ps, cs))
+        if finish:
+            out.append(_moved("finish", finish, pf, cf))
     return tuple(out)
 
 
@@ -1215,6 +1232,8 @@ def change_log(doc: CompareDoc) -> tuple[ChangeEntry, ...]:
                 r.finish_delta_days,
                 r.prior_row,
                 r.current_row,
+                r.in_prior,
+                r.in_current,
             )
         )
     return tuple(out)
@@ -2642,8 +2661,10 @@ def _summary_box(
     logged: int | None = None,
 ) -> SummaryBox:
     """The swimlane's CHANGE SUMMARY box (ADR-0545, D3): the COUNTS — every non-zero count, what
-    did NOT slip and what column D marks complete included, and the worst slip named — then one
-    line per changed row of the swimlane (:func:`summary_lines`), at the LARGEST size from 6 pt
+    did NOT slip and what column D marks complete included, and the worst slip as its own change
+    line (``worst slip: Boots 2: start +3 cal d, finish +48 cal d``; none when the box holds one
+    changed row) — then one line per OTHER changed row of the swimlane (:func:`summary_lines`):
+    each row is named once (the operator's request of 2026-12-18), at the LARGEST size from 6 pt
     down to :data:`SUMMARY_MIN` at which all of it fits the box. Lines wrap at the box's width
     for a MONOSPACE face (:data:`MONO_CHAR_W` — LODESTAR sets the strip in IBM Plex Mono,
     ADR-0544); a token longer than a line breaks. NOTHING is cut with an ellipsis: when not
@@ -2654,7 +2675,8 @@ def _summary_box(
     ``rows`` are the SWIMLANE's rows in the comparison the slide was given — drawn or left off
     it — and ``s`` their summary. ``logged`` is how many entries the complete change log holds
     for this swimlane (``None``: exactly these rows' — the comparison given is the whole one):
-    ``N`` is always ``logged`` minus the entries the box shows, so the pointer agrees with the
+    ``N`` is always ``logged`` minus the entries the box shows (the worst slip's line shows its
+    entry), so the pointer agrees with the
     log when a date window keeps a changed row of the swimlane off the slide, and a box that
     shows every line it was given still ends ``+N more in the change log`` then."""
     parts = [
@@ -2674,16 +2696,44 @@ def _summary_box(
         if n
     ]
     counts = " · ".join(parts) if parts else "no change"
-    worst = (
-        f"worst slip: {s.worst_slip_name} ({delta_text(s.worst_slip_days)})"
-        if s.worst_slip_name and s.worst_slip_days
-        else "no slip"
-    )
-    strip = f"{counts} · {worst}"
     entries = summary_lines(rows)
+    # Each task is named ONCE (the operator's request of 2026-12-18). The worst slip's line is
+    # its own change line — its name, then its start and finish moves — after ``worst slip:``,
+    # and it is not listed again below; a box of ONE changed task says no ``worst slip`` at
+    # all: its one line is the whole story. ``named`` is the entries the head line shows.
+    hit = (
+        next(
+            (
+                r
+                for r in rows
+                if r.status == SLIPPED
+                and r.name == s.worst_slip_name
+                and r.finish_delta_days == s.worst_slip_days
+            ),
+            None,
+        )
+        if s.worst_slip_name and s.worst_slip_days
+        else None
+    )
+    named = 0
+    if hit is None:
+        # a summary of other rows than these (none the layout builds): the name, as before
+        worst = (
+            f"worst slip: {s.worst_slip_name} ({delta_text(s.worst_slip_days)})"
+            if s.worst_slip_name and s.worst_slip_days
+            else "no slip"
+        )
+    elif len(entries) == 1:
+        worst = ""
+    else:
+        line = summary_line(hit)
+        entries.remove(line)
+        worst, named = f"worst slip: {line}", 1
+    strip = f"{counts} · {worst}" if worst else counts
     # the log holds at least the box's own entries; ``beyond`` are the ones it was not given
-    total = len(entries) if logged is None else max(logged, len(entries))
-    beyond = total - len(entries)
+    shown_all = len(entries) + named
+    total = shown_all if logged is None else max(logged, shown_all)
+    beyond = total - shown_all
     width = SUMMARY_W - 5
     h = y1 - y0 - 1.5
 
@@ -2705,7 +2755,7 @@ def _summary_box(
         body = [line for text in entries for line in cut(text, pt)]
         if beyond:
             body += cut(more(beyond), pt)
-        split = [*cut(counts, pt), *cut(worst, pt)]
+        split = [*cut(counts, pt), *(cut(worst, pt) if worst else [])]
         head = split if len(split) + len(body) <= room else cut(strip, pt)
         return [*head, *body] if len(head) + len(body) <= room else None
 
@@ -2740,8 +2790,8 @@ def _summary_box(
                 break
             shown += lines
             n += 1
-        if n < total:
-            return box([*head, *shown, more(total - n)], pt)
+        if n + named < total:
+            return box([*head, *shown, more(total - n - named)], pt)
     # the one-line forms: the counts and the pointer on the same line(s), shortest last
     tail = f" · +{total} in the change log" if total else ""
     items = f"{len(rows)} item{'s' if len(rows) != 1 else ''}"
@@ -2789,6 +2839,12 @@ SLACK_HEADERS = (
     "Current driving slack (working days)",
     "Driving slack change (working days)",
 )
+
+
+#: The two FILE columns a compared table ends with (LODESTAR 2.6, the operator's request of
+#: 2026-12-18): the file each side of a row is in — its file name, never a title inside it —
+#: empty where the row has no such side. Every table that carries them heads them so.
+SCHEDULE_HEADERS = ("Prior schedule", "Current schedule")
 
 
 #: The day LODESTAR adds to a duration's heading (``web.lodestar_schedule._headed``: `` (d = 8
@@ -2850,7 +2906,11 @@ def compare_tableset(
     with a driving-slack target set (on or off the slide: G38) three slack columns follow the
     existing ones, as plain numbers in working days, empty where a value is missing; then a
     "Prior <label>" / "Current <label>" pair per field the CURRENT document selects, the prior's
-    value only where the prior selects the same field KEY."""
+    value only where the prior selects the same field KEY.
+
+    LODESTAR 2.6: the "Compared items" and "Change log" tables END with "Prior schedule" and
+    "Current schedule" (:data:`SCHEDULE_HEADERS`) — the file each side of the row is in, empty
+    where it has no such side — so every column an older export had keeps its letter."""
 
     def d(value: dt.date | None) -> Cell:
         return value.isoformat() if value else None
@@ -2860,6 +2920,11 @@ def compare_tableset(
 
     def yes(done: bool | None) -> Cell:
         return None if done is None else ("yes" if done else "no")
+
+    def files(prior: bool, current: bool) -> tuple[Cell, Cell]:
+        # LODESTAR 2.6: the FILE each side of the row is in (never a title inside it); empty
+        # where the row has no such side
+        return (doc.prior_source if prior else None, doc.current_source if current else None)
 
     keep_prior = words(doc.prior_derived).row_column
     keep_current = words(doc.current_derived).row_column
@@ -2901,6 +2966,7 @@ def compare_tableset(
             r.prior_name or None,
             r.prior_lane or None,
             *tail(r),
+            *files(r.in_prior, r.in_current),
         )
         for r in doc.rows
     )
@@ -2914,9 +2980,10 @@ def compare_tableset(
             e.text,
             *((e.prior_row,) if keep_prior else ()),
             *((e.current_row,) if keep_current else ()),
+            *files(e.in_prior, e.in_current),
         )
         for e in log
-    ) or ((None, None, None, None, "none", *((None,) * (keep_prior + keep_current))),)
+    ) or ((None, None, None, None, "none", *((None,) * (keep_prior + keep_current + 2))),)
     windowed = _window_notes(window, omitted)
     if window is not None and full is not None:
         # the first sentence said "left off the slide and this workbook" — the Change log table
@@ -2977,12 +3044,14 @@ def compare_tableset(
                 # LODESTAR 2.5 (CONTRACT G34) — appended after them, the same way
                 *(SLACK_HEADERS if slack else ()),
                 *extras_headers(doc.extra_fields, doc.prior_extra_fields),
+                # LODESTAR 2.6 (the operator's request of 2026-12-18) — last, the same way
+                *SCHEDULE_HEADERS,
             ),
             rows,
         ),
         Table(
             "Change log",
-            ("Unique ID", "Swimlane", "Item", "Status", "Change", *row_heads),
+            ("Unique ID", "Swimlane", "Item", "Status", "Change", *row_heads, *SCHEDULE_HEADERS),
             log_rows,
         ),
         Table(

@@ -43,8 +43,17 @@ H_CENSUS = {
     # no id, so the ids, their sha and the svg's count stay. Was:
     #     "/onepager": (594, 92, "769628da7e5ba64a", 143),
     #     "/onepager-compare": (878, 99, "ccbc287568f5ab48", 194),
-    "/onepager": (599, 92, "769628da7e5ba64a", 143),
-    "/onepager-compare": (883, 99, "ccbc287568f5ab48", 194),
+    # MOVED BY NAME 599 -> 606, 883 -> 911 and the Compare slide 194 -> 193 (LODESTAR 2.6, the
+    # operator's request of 2026-12-18), measured 2026-12-19 against origin/main 4dc85376 in the
+    # same browser: every added element is a DATA-drawer cell (#lsData th/td 56 -> 63 — the
+    # Timeline table's "Schedule" column: 6 rows + its head; 170 -> 198 — the two file columns of
+    # the compared rows and of the change log); the slide's one element fewer is the Compare
+    # box's repeated line ("worst slip: Boots 1 (+26 cal d)" over the swimlane's one changed task
+    # — it is named once now). No id moved. Was:
+    #     "/onepager": (599, 92, "769628da7e5ba64a", 143),
+    #     "/onepager-compare": (883, 99, "ccbc287568f5ab48", 194),
+    "/onepager": (606, 92, "769628da7e5ba64a", 143),
+    "/onepager-compare": (911, 99, "ccbc287568f5ab48", 193),
 }
 CENSUS = """() => {
   const all = [...document.querySelectorAll('body *')]

@@ -430,6 +430,40 @@ def _link_record(ln: Link) -> dict[str, Any]:
     }
 
 
+def status_unrecorded(doc: Any) -> bool:
+    """A schedule's list RESTORED from an export (it holds no schedule and no digest: the shape
+    ``lodestar_schedule.not_held`` reads) whose export did not record a status date — the file
+    had none, or the export drew another date (R-88 L1: the record carries only the date the
+    slide draws). The page cannot tell those two apart, and says only what is true of both."""
+    return (
+        doc is not None
+        and bool(getattr(doc, "derived", ""))
+        and getattr(doc, "status_date", None) is None
+        and getattr(doc, "schedule", None) is None
+        and not getattr(doc, "schedule_digest", "")
+    )
+
+
+def status_slot(prior: Any, current: Any) -> str:
+    """Which Compare slot's status date is the page's default data date (LODESTAR 2.6, the
+    operator's request of 2026-12-18, item 5 — "the most recent" schedule is the one with the
+    LATEST status date, their answer 2): ``"prior"`` only when a CURRENT is loaded and the PRIOR's
+    status date is later than the CURRENT's, or the CURRENT carries none; else ``"current"`` (a tie
+    is the CURRENT's; with neither date the page draws the computer's date).
+
+    THE EXCEPTION (lead ruling, build 1): when EITHER slot holds a restored list whose export
+    recorded no status date (:func:`status_unrecorded`) its date is unknown, not absent — a later
+    one may be the one it lacks — so the page keeps 2.5's rule exactly: the CURRENT's (the
+    computer's date, said as ``unrecorded``, when that is the restored one)."""
+    if status_unrecorded(prior) or status_unrecorded(current):
+        return "current"
+    p = getattr(prior, "status_date", None) if prior is not None else None
+    c = getattr(current, "status_date", None) if current is not None else None
+    if current is not None and p is not None and (c is None or p > c):
+        return "prior"
+    return "current"
+
+
 def build_payload(
     st: Any,
     page: str,
@@ -459,15 +493,18 @@ def build_payload(
         title = st.onepager_title
         window = st.onepager_window
         links = st.onepager_links
-    # DD (R-84 (3), R-88 L1): the status date the slide DRAWS, and only that — the drawn slot's
-    # (Compare: CURRENT; the Timeline: its list), only while nothing is typed (``today`` None),
-    # only for a list derived from a schedule. Never the PRIOR's; never under a typed date.
-    drawn_slot = "current" if compare else "list"
-    drawn_item = lists.get(drawn_slot)
-    drawn_doc = getattr(st, "onepager_current" if compare else "onepager", None)
-    drawn_sd = getattr(drawn_doc, "status_date", None)
-    if today is None and drawn_sd is not None and drawn_item and drawn_item.get("derived"):
-        drawn_item["status_date"] = drawn_sd.isoformat()
+    # DD (R-84 (3), R-88 L1): the status dates the slide's data date is decided from — the
+    # Timeline's list's; on Compare EACH slot's own file's (LODESTAR 2.6, lead ruling A187, which
+    # lifts ADR-0571's DISCLOSED LIMIT 1 "never the PRIOR's": with both recorded, a restore draws
+    # the date the export drew — the later, :func:`status_slot` — and the reversed-roles alert can
+    # show again) — only while nothing is typed (``today`` None), only for a list derived from a
+    # schedule, each only when its file has one, and never one slot's date under another's.
+    for slot in ("prior", "current") if compare else ("list",):
+        item = lists.get(slot)
+        doc = getattr(st, f"onepager_{slot}" if compare else "onepager", None)
+        sd = getattr(doc, "status_date", None)
+        if today is None and sd is not None and item and item.get("derived"):
+            item["status_date"] = sd.isoformat()
     risks = getattr(st, "onepager_risks", None)
     risk_record: dict[str, Any] | None = None
     if risks is not None:
@@ -1415,7 +1452,11 @@ def restore_payload(
     status_said = st.onepager_today is None and any(
         getattr(d, "status_date", None) is not None for d in held if d is not None
     )
-    landed = getattr(st, "onepager_current" if compare else "onepager", None)
+    landed = (
+        getattr(st, f"onepager_{status_slot(st.onepager_prior, st.onepager_current)}", None)
+        if compare
+        else getattr(st, "onepager", None)
+    )  # the document whose status date this page draws (Compare: the later, LODESTAR 2.6)
     landed_sd = getattr(landed, "status_date", None)
     if status_said:
         applied = []  # the marking's part (lane S) is appended below, as it always is

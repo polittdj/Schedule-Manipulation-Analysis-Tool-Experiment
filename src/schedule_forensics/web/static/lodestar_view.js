@@ -1,8 +1,8 @@
 /* LODESTAR — the view switch (ADR-0543). Loaded synchronously in <head>, before any stylesheet
  * paints, so the saved view applies on the first frame (no flash of the wrong one).
  *
- * Four views, one token set (static/lodestar_tokens.css): DARK (the default), BRIGHT, HIGH
- * CONTRAST and CONSOLE (opt-in; never carried into an export or a print). The choice lives in
+ * Four views, one token set (static/lodestar_tokens.css): BRIGHT (the default since LODESTAR 2.6,
+ * the operator's request of 2026-12-18; Dark before), DARK, HIGH CONTRAST and CONSOLE (opt-in; never carried into an export or a print). The choice lives in
  * this browser's localStorage under LODESTAR's own key — never Polaris²'s "sf-theme", whose four
  * names are another program's — and LODESTAR's fixed preferred port (47810) keeps the same
  * origin across restarts, so the choice survives one. A v1 save (console / daylight / apollo /
@@ -31,8 +31,10 @@
   document.documentElement.classList.remove("no-js");
   document.documentElement.classList.add("js");
 
+  //: the view a browser that saved nothing opens in — never written to localStorage until chosen
+  var DEFAULT = "bright";
   var saved = stored(KEY);
-  var view = VIEWS.indexOf(saved) >= 0 ? saved : (LEGACY[stored("sf-theme")] || "dark");
+  var view = VIEWS.indexOf(saved) >= 0 ? saved : (LEGACY[stored("sf-theme")] || DEFAULT);
   document.documentElement.setAttribute("data-theme", view);
 
   function reflect() {
@@ -40,7 +42,7 @@
     for (var i = 0; i < sels.length; i++) sels[i].value = view;
   }
   function apply(next) {
-    view = VIEWS.indexOf(next) >= 0 ? next : "dark";
+    view = VIEWS.indexOf(next) >= 0 ? next : DEFAULT;
     document.documentElement.setAttribute("data-theme", view);
     persist(view);
     reflect();

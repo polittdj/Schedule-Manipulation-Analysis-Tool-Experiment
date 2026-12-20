@@ -528,18 +528,30 @@ def test_the_data_tables_show_each_rows_unique_id_and_what_it_was_called(
     assert ("Flight", "2", "Boots Two") in cells and ("Dallas", "—", "No id here") in cells
 
 
-def test_the_timeline_workbook_carries_the_unique_id_only_for_a_list_that_has_it(
+def test_the_timeline_workbook_has_a_unique_id_and_schedule_column_ids_only_from_a_list_with_them(
     state: SessionState,
 ) -> None:
+    # RENAMED for LODESTAR 2.6 (lead ruling): was
+    # ``test_the_timeline_workbook_carries_the_unique_id_only_for_a_list_that_has_it`` — since
+    # 2.6 every list's sheet has the Unique ID column; only the ids themselves are a list's own.
     for rows, ids in ((CURRENT6, True), (_five(CURRENT6), False)):
         actions.load_list(state, "l.xlsx", twin_xlsx(rows, omit_blank=True), max_bytes=10**7)
         ts = actions.onepager_workbook(state, TODAY)
         assert not isinstance(ts, str)
         table = ts.tables[0]
         legacy = ("Swimlane", "Item", "Type", "Start", "Finish", "Source row")
-        assert table.headers == ((*legacy, "Unique ID") if ids else legacy)
+        # LODESTAR 2.6 (the operator's request of 2026-12-18; lead ruling: "Unique ID" on every
+        # task table): a list WITH the column keeps its id where it always was, and every list
+        # ends with "Schedule" (the file); a list WITHOUT one gains an EMPTY "Unique ID" column
+        # before it (was: the legacy header alone — "only for a list that has it" no longer holds
+        # for the header; the ids are still only a list's own)
         if ids:
-            assert [r[-1] for r in table.rows] == ["5", "2", "1", "3", None, "4"]
+            assert table.headers == (*legacy, "Unique ID", "Schedule")
+            assert [r[-2] for r in table.rows] == ["5", "2", "1", "3", None, "4"]
+        else:
+            assert table.headers == (*legacy, "Unique ID", "Schedule")
+            assert [r[-2] for r in table.rows] == [None] * 6
+        assert {r[-1] for r in table.rows} == {"l.xlsx"}
         assert render_xlsx(ts)  # and it still renders
 
 
