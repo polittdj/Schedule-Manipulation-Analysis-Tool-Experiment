@@ -1154,6 +1154,11 @@ TABLE: dict[str, str] = {
         "plain: 'Add an Excel column' — a schedule's field added to the Excel export (item 10)"
     ),
     "web.lodestar_studio._early_year_notices": HELPER,
+    # the lead's item-10 wording of the six-field line (A188, 2026-12-20): the cap's columns are
+    # the Excel export's, where a schedule's added field goes — true of a schedule
+    "web.lodestar_studio._SIX_SHOWN": (
+        "plain: 'Six Excel columns are added' — a schedule's fields added to the Excel export"
+    ),
     "web.lodestar_studio.RISK_COLUMNS_HELP": "help: what the risk register holds",
     "web.lodestar_studio._risks_section": REGISTER,
     "web.lodestar_studio.TOUR": "help: the tour's first step names the Excel template's columns",
