@@ -308,3 +308,43 @@ state-pin strip pattern is `_without_add_control` / `ITEM11_COLOURS` (a new rail
 - `reports/pptx.py`/`pdf.py`: `hand_line(p)` (white outline unless `p.dashed`), the `manual` legend
   glyph, alt-text `kind: manual` + `manual: true` on hand shapes only.
 - `reports/session_payload.py`: reads/writes `manual`/`manual_mark` (format 6 only), the hand sheet.
+| `test_lodestar_page_hygiene.py::BOXES` | each Timeline state + `lsHandName`, `lsHandNewLane` (both opt out of autocomplete/spellcheck/writing suggestions) | RAIL CONTROL ADDED (two text boxes) |
+| `test_lodestar_deck_browser.py::H_CENSUS["/onepager"]` | (670, 96, c23c9eef…, 143) → (720, 105, fbf87be7…, 143); Compare unchanged | RAIL CONTROL ADDED — measured: removing `#lsHand` (50 elements) from the live page gives the old line exactly, id sha and all; the 9 new ids are the section's (`a8/census_probe.py`) |
+| `test_onepager_date_runs.py` (`added_fields` for `Placed`; `strip_added` and the pristine worker's `drop`) | + `ADDED_2_8_ITEMS`; the 2.2 population digest UNCHANGED | FIELD ADDED, stripped by name (the ADDED_2_4/2_5 precedent) |
+| `test_onepager_progress_layout.py` | `Placed`'s last two are `ADDED_2_8_ITEMS`, then 2.5's four; `OnePagerItem[-3:] == [done_part, file, manual]` | FIELD ADDED (order pin) |
+| `test_onepager_schedule_model.py::NEW_ITEM` | + `"manual": False` | FIELD ADDED (default, repr unprinted) |
+| `test_pptx_libreoffice_interop.py::_ELSEWHERE` | + `onepager_lane_colours`, `onepager_manual`, `onepager_manual_mark`, each naming the test that round-trips it | STATE ATTRIBUTE ADDED. NOTE: red on A11's head `7eebe261` already (`no session here sets ['onepager_lane_colours']`, re-run on a scratch `git archive` of it) — item 11 left it red; A11's notes report the reports chunk without it |
+
+## Item 8 — decisions taken inside the brief (none moves behaviour past it; listed for the lead)
+- "Loading a new list into the Timeline's list slot clears them": read as REPLACING a list (an empty
+  slot under a Timeline of hand items alone keeps them).
+- A milestone takes the Start date; a Finish that differs is refused by name; a task's Start is the
+  token's first day and its Finish the token's last (`parse_date` gives a month token as a span).
+- Removing/clearing hand items drops the logic links naming them (a key can be re-issued).
+- The hand section shows on every Timeline rail, an empty one too; there is no Compare route at all.
+- The source line counts hand items and says so; a hand-only Timeline's source reads "Added by hand".
+- The 2.8 deck fallback needs no loss sentence: the Title carries every hand item and the mark.
+
+## Item 8 — the chunked suite (≤2 in parallel; logs in /home/user/wt/b3s1-logs/), on ac78bf3e
+| Chunk | Result | Failures |
+|---|---|---|
+| `tests/reports` (`suite8_reports.log`) | 3691 passed, 7 failed, 2 skipped (26:50) | 2 known env reds (`test_pdf_export.py` pdfdetach ×2); 4 field/strip pins of item 8 and the interop attribute census (red since item 11) — all fixed in 398391ee and re-run green (235 passed, with the hand-items file, the pyz test and the lodestar fixes). Skips: `test_onepager_date_runs.py:1851` (LODESTAR_PRISTINE_SRC unset) and `:2062` (no Python 3.10) — not browser tests |
+| `tests/lodestar` (`suite8_lodestar.log`) | 3241 passed, 4 failed, 25 skipped (33:53) | the one-slide DOM census (`/onepager`) and the hygiene text-box census ×3 — both item 8's rail section: fixed (two inputs opt out of writing suggestions; census re-pinned, measured). 25 skips: all "no Python 3.10" (py310 ×18, converter_pin, lane_s_dates) — none a browser test |
+| `tests/lodestar` re-run of the rail/state/studio files after the fixes (`suite8_lodestar_rerun.log`: deck_studio, page_hygiene_browser, several_schedules(+_browser), studio_api, studio_browser, studio_schedule_controls, lane_colours, hand_items_browser, progress_page, schedule_page_browser, restore_api) | 554 passed, 0 failed (8:45) | — |
+| `tests/web/test_onepager*` (`suite8_web_onepager.log`) | 584 passed, 2 failed (14:43) | the known `test_onepager_caption_browser[3, 40]` |
+NOTE: the reports chunk started on ac78bf3e; the four fixes of 398391ee were made after the lodestar chunk had
+imported its modules (in-process tests ran the imported code; `test_lodestar_pyz` had already run) —
+the re-runs above are the witness for 398391ee. Statics on 398391ee: ruff, ruff format, mypy (196 files),
+bandit exit 0, `node --check` on both changed JS files, monolith contract 88 passed, pyz `--check` current
+(61 members).
+
+## Item 8 — UNVERIFIED / left for others
+- Python 3.10 (no 3.10 here): CI's `lodestar-py310` job is the witness.
+- The four views and print by EYE (render-verify): the browser test resolves the outline's fill, dash and
+  ink in all four views and print, but nobody looked at the pixels; builder B's render-verify covers it.
+- LibreOffice/PowerPoint rendering of the `dash` preset on a hand shape: the deck's XML is pinned, the
+  rendered look is not.
+- LODESTAR 2.7.0 restoring a 2.8 DECK WHOSE RECORD WAS STRIPPED: it now drops the hand items (measured:
+  6 rows back, no hand row) and its sentence does not name the loss — released, unfixable; disclosed.
+- The command palette and the tour do not mention hand items (item 12's menus will).
+- `key_aliases` skipping hand items has no mutant of its own (no test reaches a 2.1 alias onto a hand item).
