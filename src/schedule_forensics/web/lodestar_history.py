@@ -32,10 +32,12 @@ from typing import Any
 from schedule_forensics.web import lodestar_schedule
 
 #: The session attributes an undo restores: both pages' lists, titles, windows and links, the ONE
-#: data date, the risk register (ADR-0544) and the marking. Everything else a session holds is
-#: derived or one-shot.
+#: data date, the risk register (ADR-0544) and the marking — and, since LODESTAR 2.7 (item 9),
+#: the schedules a Timeline draws from (its parts; ``()`` while it draws from one or none).
+#: Everything else a session holds is derived or one-shot.
 CONTENT: tuple[str, ...] = (
     "onepager",
+    "onepager_parts",
     "onepager_title",
     "onepager_window",
     "onepager_links",
@@ -58,9 +60,10 @@ MESSAGES: tuple[str, ...] = (
 )
 #: The most steps the log keeps (the design handoff's figure).
 MAX_STEPS = 60
-#: The attributes of :data:`CONTENT` that are a slot's document — what the memory bound never takes
-#: a schedule from: the Timeline's list and Compare's PRIOR and CURRENT.
-SLOTS: tuple[str, ...] = ("onepager", "onepager_prior", "onepager_current")
+#: The attributes of :data:`CONTENT` that hold a slot's document — what the memory bound never
+#: takes a schedule from: the Timeline's list, the schedules it draws from (its parts, LODESTAR
+#: 2.7 item 9: a tuple of them) and Compare's PRIOR and CURRENT.
+SLOTS: tuple[str, ...] = ("onepager", "onepager_parts", "onepager_prior", "onepager_current")
 
 Content = tuple[Any, ...]
 
@@ -106,6 +109,7 @@ class History:
         """Log the change that turned ``before`` into ``st``'s content now, as ``label`` — when
         something changed (or ``always``: a list loaded again is a step even when its rows read
         the same). A new step clears the redo list. Returns whether a step was logged."""
+        _settle(st)
         logged = always or changed(before, capture(st))
         if logged:
             self.past.append(Step(label, before))
@@ -148,7 +152,7 @@ class History:
                 nearest.append((self.future, k))
         cache = getattr(st, "onepager_cache", None)
         entries = list(cache.items()) if isinstance(cache, dict) else []
-        slots = tuple(getattr(st, name) for name in SLOTS)
+        slots = tuple(getattr(st, name, ()) for name in SLOTS)
         held_slots, held_captures, stays = lodestar_schedule.bound(
             slots,
             tuple(steps[i].content for steps, i in nearest),
@@ -175,6 +179,15 @@ class History:
     def labels(self) -> list[str]:
         """The log, newest first — what the studio's Session log lists."""
         return [s.label for s in reversed(self.past)]
+
+
+def _settle(st: object) -> None:
+    """A Timeline's parts no document is made of any more — its list replaced by a writer that
+    knows nothing of parts (an Excel list, a restore of one schedule, a clear) — are dropped
+    before the step is logged, so no capture keeps them and the memory bound counts no schedule
+    the page no longer draws (LODESTAR 2.7, item 9). The parts of the list in the slot stay."""
+    if getattr(st, "onepager_parts", ()) and not lodestar_schedule.holds_parts(st):
+        st.onepager_parts = ()  # type: ignore[attr-defined]
 
 
 def _key(entry: object) -> tuple[object, ...]:

@@ -710,6 +710,9 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "schedule_forensics"
 STATUS_SETTERS = {
     ("web/lodestar_schedule.py", "document"),
     ("reports/session_payload.py", "schedule_from_record"),
+    # LODESTAR 2.7 (build 2, item 9): a Timeline of several schedules' merged document takes the
+    # LATEST of its parts' status dates — each set by one of the two doors above — or none
+    ("web/lodestar_schedule.py", "merge"),
 }
 DD_SEAM = {
     "page_doc",
@@ -722,6 +725,9 @@ DD_SEAM = {
     "DATA_DATE_STATUS",
     "DATA_DATE_CLOCK",
     "DATA_DATE_UNRECORDED",
+    # LODESTAR 2.7 (build 2, item 9): a Timeline of several schedules, one with no status date
+    "DATA_DATE_UNSTATED",
+    "unstated_files",
 }
 
 

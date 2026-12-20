@@ -755,7 +755,9 @@ def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written(
     # MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24): FORMATS was (1, 2); a schedule's
     # record is format 4. The README sentence read above stays true and is left as it is: the
     # README's words about format 4 are stage F's
-    assert sp.FORMATS == (1, 2, 4)
+    # MOVED BY NAME again (LODESTAR 2.7, build 2, item 9): a Timeline of several schedules is
+    # format 5, written only for two schedules or more
+    assert sp.FORMATS == (1, 2, 4, 5)
 
 
 def test_the_example_pair_is_matched_by_unique_id_and_the_studio_says_so() -> None:

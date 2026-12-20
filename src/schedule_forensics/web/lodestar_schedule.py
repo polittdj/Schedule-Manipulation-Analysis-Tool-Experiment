@@ -71,7 +71,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
@@ -89,6 +89,7 @@ from schedule_forensics.reports.onepager import (
 )
 from schedule_forensics.reports.schedule_read import (
     LEFT_OUT_REASONS,
+    MAX_EXTRAS,
     FieldDef,
     FieldMapping,
     SchedTask,
@@ -582,6 +583,306 @@ def find_schedule(docs: Iterable[OnePagerDoc | None], digest: str) -> Schedule |
     return None
 
 
+# --- a Timeline drawn from SEVERAL schedules (LODESTAR 2.7, build 2, item 9) ---------------------
+
+#: The most schedules ONE Timeline draws from (lead ruling A188): a seventh is refused by name.
+#: With Compare's PRIOR and CURRENT that is :data:`MAX_HELD`, the memory bound.
+MAX_PARTS = 6
+
+
+@dataclass(frozen=True)
+class Part:
+    """One schedule of a Timeline drawn from several (item 9): ``doc`` is EXACTLY the document a
+    one-file upload of that file builds (:func:`document`), bare keys and all; ``ordinal`` is its
+    stable number — 1 for the file the Timeline started with, whose items keep their bare keys,
+    and for a file added later the next number, given once and NEVER renumbered: removing a part
+    renames no other part's keys, so a logic link made on one survives adding or removing a
+    file (:func:`part_key`)."""
+
+    ordinal: int
+    doc: OnePagerDoc
+
+
+def part_key(ordinal: int, key: str) -> str:
+    """An item's key on a Timeline of several schedules: the part's own key for the first file
+    (ordinal 1 — a one-file Timeline's keys, unchanged), else that key behind the part's stable
+    ordinal (``s2.`` …): the same Unique ID in two files is two items, never one."""
+    return key if ordinal == 1 else f"s{ordinal}.{key}"
+
+
+def shown_names(sources: Iterable[str]) -> tuple[str, ...]:
+    """Each part's file name as the page and the exports show it, in order: its own name, and a
+    second file of the SAME name ``Schedule.mpp (2)`` (the next free number) — a file name alone
+    is not unique (premise P-J)."""
+    used: set[str] = set()
+    out: list[str] = []
+    for source in sources:
+        name, n = source, 1
+        while name in used:
+            n += 1
+            name = f"{source} ({n})"
+        used.add(name)
+        out.append(name)
+    return tuple(out)
+
+
+def _merged_extras(parts: Sequence[Part]) -> tuple[tuple[str, str], ...]:
+    """The merged document's extra fields — the Excel columns — keyed by MS Project's field id
+    across the files, in the order they are first chosen. A field two files head differently
+    is headed by both headings, ``"A / B"`` (each as its own document heads it: a duration's
+    day included), never by one of them alone."""
+    order: list[str] = []
+    heads: dict[str, list[str]] = {}
+    for part in parts:
+        for key, label in part.doc.extra_fields:
+            if key not in heads:
+                order.append(key)
+                heads[key] = []
+            if label not in heads[key]:
+                heads[key].append(label)
+    return tuple((key, " / ".join(heads[key])) for key in order)
+
+
+def merge(parts: Sequence[Part]) -> OnePagerDoc | None:
+    """The ONE document a Timeline drawn from ``parts`` shows, exports and records the view of —
+    ``None`` for no part, and for ONE part that part's document UNCHANGED (the same object): a
+    one-file Timeline is what it was, byte for byte.
+
+    With two or more: every part's items in part order, each keyed by :func:`part_key` and
+    carrying its file's shown name (:func:`shown_names`) in ``file``; one swimlane band per
+    swimlane NAME across the files (the layout merges equal names); the shared swimlane field and
+    include flag, and the extras keyed by field id (:func:`_merged_extras`); each part's problems
+    and notes behind its file's name; the LATEST status date when every part's file records one,
+    else none — the page then draws the computer's date and says why (item 9's data-date rule).
+    It holds no schedule and no digest (the parts hold them) and names its files in ``files``,
+    so it is never taken for a restored or a let-go document."""
+    if not parts:
+        return None
+    if len(parts) == 1:
+        return parts[0].doc
+    names = shown_names(part.doc.source for part in parts)
+    items = tuple(
+        replace(it, key=part_key(part.ordinal, it.key), file=name)
+        for part, name in zip(parts, names, strict=True)
+        for it in part.doc.items
+    )
+    first = parts[0].doc.mapping or FieldMapping()
+    extras = _merged_extras(parts)
+    dates = [part.doc.status_date for part in parts]
+    return OnePagerDoc(
+        " + ".join(names),
+        SHEET,
+        items,
+        tuple(
+            f"{name}: {said}"
+            for part, name in zip(parts, names, strict=True)
+            for said in part.doc.problems
+        ),
+        tuple(
+            f"{name}: {said}"
+            for part, name in zip(parts, names, strict=True)
+            for said in part.doc.notes
+        ),
+        layout=START_FINISH,
+        status_column="",
+        uid_column="B",
+        derived=DERIVED,
+        extra_fields=extras,
+        mapping=FieldMapping(first.lane, first.include, tuple(key for key, _label in extras)),
+        status_date=max(d for d in dates if d is not None)
+        if all(d is not None for d in dates)
+        else None,
+        files=names,
+    )
+
+
+def assemble(pairs: Sequence[tuple[int, OnePagerDoc]]) -> tuple[tuple[Part, ...], OnePagerDoc]:
+    """A Timeline of several schedules rebuilt from its record (format 5): ``(ordinal, document)``
+    per part, in order -> the parts and their merged document. A record no export writes is
+    refused by a :class:`ValueError` whose message is a clause (the restore names it): fewer
+    than two parts or more than :data:`MAX_PARTS`, an ordinal that is not a whole number from 1
+    or is given twice, parts that do not share one swimlane field and include flag, or more
+    than six extra fields between them."""
+    if not 2 <= len(pairs) <= MAX_PARTS:
+        raise ValueError(f"the record holds {len(pairs)} schedules; a Timeline draws 2 to 6")
+    ordinals = [ordinal for ordinal, _doc in pairs]
+    if any(isinstance(o, bool) or not isinstance(o, int) or o < 1 for o in ordinals):
+        raise ValueError("the record numbers a schedule with no whole number from 1")
+    if len(set(ordinals)) != len(ordinals):
+        raise ValueError("the record numbers two schedules alike")
+    shared = {
+        (d.mapping.lane, d.mapping.include) if d.mapping is not None else ("", "")
+        for _o, d in pairs
+    }
+    if len(shared) != 1:
+        raise ValueError("the record's schedules do not share one swimlane field and include flag")
+    parts = tuple(Part(ordinal, doc) for ordinal, doc in pairs)
+    if len(_merged_extras(parts)) > MAX_EXTRAS:
+        raise ValueError(f"the record's schedules add more than {MAX_EXTRAS} Excel columns")
+    merged = merge(parts)
+    if merged is None:  # pragma: no cover - two parts or more always merge
+        raise ValueError("the record holds no schedule")
+    return parts, merged
+
+
+def holds_parts(st: object) -> bool:
+    """Whether ``st``'s Timeline draws from two or more schedules: its parts, and the merged
+    document of exactly those parts in its list slot (a writer that replaced the list without
+    them leaves parts no document is made of — those are not held: :func:`timeline_parts`)."""
+    parts = getattr(st, "onepager_parts", ())
+    doc = getattr(st, "onepager", None)
+    return (
+        isinstance(parts, tuple)
+        and len(parts) >= 2
+        and isinstance(doc, OnePagerDoc)
+        and len(doc.files) == len(parts)
+    )
+
+
+def timeline_parts(st: object) -> tuple[Part, ...]:
+    """The schedules ``st``'s Timeline draws from: its parts (:func:`holds_parts`); else its one
+    schedule document as part 1; else none (an Excel list, or nothing)."""
+    if holds_parts(st):
+        parts: tuple[Part, ...] = getattr(st, "onepager_parts", ())
+        return parts
+    doc = getattr(st, "onepager", None)
+    if isinstance(doc, OnePagerDoc) and doc.derived == DERIVED and not doc.files:
+        return (Part(1, doc),)
+    return ()
+
+
+def _field_said(parts: Sequence[Part], key: str, what: str) -> str:
+    """How a refusal names a shared field: ``what``, then its heading in the first part whose
+    file is held (page only: a refusal is the page's banner and toast)."""
+    for part in parts:
+        if part.doc.schedule is not None:
+            label = next((f.label for f in part.doc.schedule.fields if f.key == key), "")
+            if label:
+                return f"{what} “{label}”"
+    return what
+
+
+def add_part(
+    parts: Sequence[Part], schedule: Schedule, *, source: str, digest: str
+) -> tuple[Part, ...]:
+    """``parts`` with ``schedule`` added as a new part, derived under the SHARED fields — the
+    swimlane field and include flag of the parts, and the extras this file carries — and given
+    the next ordinal; or :class:`Refused`, naming the file: no schedule with its fields chosen
+    to add to, :data:`MAX_PARTS` drawn already, or a file that lacks the swimlane field or the
+    include flag (a sentence naming the file and the field)."""
+    if not parts:
+        raise Refused(
+            f"{source} was not added: “Add another schedule” adds to the schedule the Timeline "
+            "draws — drop a schedule on the list slot first."
+        )
+    if len(parts) >= MAX_PARTS:
+        raise Refused(
+            f"{source} was not added: a Timeline draws at most {MAX_PARTS} schedules. Remove one "
+            "to add another."
+        )
+    merged = merge(parts)
+    mapping = None if merged is None else merged.mapping
+    if mapping is None or not (mapping.lane and mapping.include):
+        raise Refused(
+            f"{source} was not added: choose the swimlane field and the include flag of the "
+            "Timeline's schedule first — every schedule added uses the same two."
+        )
+    kinds = {field.key: field.kind for field in schedule.fields}
+    lacks = []
+    if mapping.lane not in kinds:
+        lacks.append(_field_said(parts, mapping.lane, "the swimlane field"))
+    if kinds.get(mapping.include) not in {"flag", "bool"}:
+        lacks.append(_field_said(parts, mapping.include, "the include flag"))
+    if lacks:
+        raise Refused(
+            f"{source} was not added: it lacks {' and '.join(lacks)}. Every schedule of a "
+            "Timeline uses the same swimlane field and include flag."
+        )
+    extras = tuple(key for key in mapping.extras if key in kinds)
+    doc = document(
+        schedule, FieldMapping(mapping.lane, mapping.include, extras), source=source, digest=digest
+    )
+    return (*parts, Part(max(part.ordinal for part in parts) + 1, doc))
+
+
+def remap_parts(parts: Sequence[Part], mapping: FieldMapping) -> tuple[Part, ...]:
+    """Every part derived again under the SHARED ``mapping`` — its extras those each file carries
+    — or :class:`Refused`, naming the file: one whose schedule is not held, or that lacks the
+    swimlane field or the include flag, or an extra field no file carries."""
+    for part in parts:
+        if part.doc.schedule is None:
+            raise Refused(
+                f"{part.doc.source} is not held: {not_held(part.doc)}. Drop its file on “Add "
+                "another schedule” again, or remove it, to change the Timeline's fields."
+            )
+    out: list[Part] = []
+    carried: set[str] = set()
+    for part in parts:
+        fields = part.doc.schedule.fields if part.doc.schedule is not None else ()
+        kinds = {field.key: field.kind for field in fields}
+        lacks = []
+        if mapping.lane and mapping.lane not in kinds:
+            lacks.append(_field_said(parts, mapping.lane, "the swimlane field chosen"))
+        if mapping.include and kinds.get(mapping.include) not in {"flag", "bool"}:
+            lacks.append(_field_said(parts, mapping.include, "the include flag chosen"))
+        if lacks:
+            raise Refused(
+                f"{part.doc.source} lacks {' and '.join(lacks)}: every schedule of the "
+                "Timeline uses the same swimlane field and include flag. Nothing changed."
+            )
+        extras = tuple(key for key in mapping.extras if key in kinds)
+        carried.update(extras)
+        out.append(
+            Part(part.ordinal, remap(part.doc, FieldMapping(mapping.lane, mapping.include, extras)))
+        )
+    unknown = sum(1 for key in mapping.extras if key not in carried)
+    if unknown:
+        raise Refused(
+            f"{unknown} of the extra fields chosen {'is' if unknown == 1 else 'are'} a field of "
+            "none of the Timeline's schedules. Nothing changed."
+        )
+    return tuple(out)
+
+
+def parts_offer(parts: Sequence[Part], which: str) -> tuple[tuple[str, str], ...]:
+    """The swimlane (``which`` ``"lane"``) or include (``"include"``) choices of a Timeline of
+    several schedules: the first part's offer, less a field some other held file lacks (every
+    file must carry the shared field). ``()`` while any part's schedule is not held."""
+    if any(part.doc.schedule is None for part in parts):
+        return ()
+    merged = merge(parts)
+    first = replace(parts[0].doc, mapping=None if merged is None else merged.mapping)
+    offer = lane_offer(first) if which == "lane" else include_offer(first)
+    keys = [
+        {f.key for f in (text_fields if which == "lane" else flag_fields)(part.doc.schedule)}
+        for part in parts[1:]
+        if part.doc.schedule is not None
+    ]
+    return tuple((key, label) for key, label in offer if all(key in k for k in keys))
+
+
+def parts_extra_offer(
+    parts: Sequence[Part],
+) -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
+    """What "add an Excel column" offers on a Timeline of several schedules: every field ANY held
+    file carries (a file that lacks it shows the column blank), first by the first file that
+    carries it, less what every table shows, the shared swimlane field and include flag and the
+    columns added already. ``()`` while any part's schedule is not held."""
+    if any(part.doc.schedule is None for part in parts):
+        return ()
+    merged = merge(parts)
+    mapping = (merged.mapping if merged is not None else None) or FieldMapping()
+    groups: dict[str, list[tuple[str, str]]] = {}
+    seen: set[str] = set()
+    for part in parts:
+        for group, found in extra_offer(replace(part.doc, mapping=mapping)):
+            for key, label in found:
+                if key not in seen:
+                    seen.add(key)
+                    groups.setdefault(group, []).append((key, label))
+    return tuple((group, tuple(found)) for group, found in groups.items())
+
+
 # --- the page's FACTS about a schedule's slot (stage C: pure functions of a document) ------------
 
 
@@ -737,44 +1038,64 @@ def chosen_labels(doc: OnePagerDoc) -> dict[str, str]:
 # --- the memory bound (G36) ---------------------------------------------------------------------
 
 #: The most DISTINCT schedules a session holds at once (CONTRACT G36), counted by identity over
-#: everything that can hold one: the three slots, every capture of the session log — undo's and
-#: redo's — and the documents in the layout cache's keys. A ``Schedule`` is large — measured, about
-#: 24 MB for the 23.8 MB reference file and about 260 MB for 200,000 lean tasks — and the log keeps
-#: sixty captures by reference.
-MAX_HELD = 4
+#: everything that can hold one: the slots — the Timeline's list and EVERY schedule it draws from
+#: (its parts, LODESTAR 2.7 item 9), Compare's PRIOR and CURRENT —, every capture of the session
+#: log — undo's and redo's — and the documents in the layout cache's keys. A ``Schedule`` is
+#: large — measured, about 24 MB for the 23.8 MB reference file and about 260 MB for 200,000 lean
+#: tasks — and the log keeps sixty captures by reference. EIGHT since LODESTAR 2.7 (lead ruling
+#: A188; it was four): a Timeline draws from at most :data:`MAX_PARTS` schedules, and Compare
+#: holds two, all of them live — the bound never lets go of a schedule a slot or a part holds.
+MAX_HELD = 8
 
-#: Whatever a capture or a cache key holds: its documents are found among its values by type.
+#: Whatever a capture or a cache key holds: its documents are found among its values by type —
+#: a document, a :class:`Part`'s document, or one inside a tuple of them (a Timeline's parts),
+#: however deep: a walk that looked ONE level down let the parts' schedules escape the count
+#: (premise P-K: seven held under a bound of four).
 Values = tuple[object, ...]
 
 
+def _docs_in(value: object) -> Iterable[OnePagerDoc]:
+    """Every document ``value`` holds: itself, a part's, or one inside a tuple, at any depth."""
+    if isinstance(value, OnePagerDoc):
+        yield value
+    elif isinstance(value, Part):
+        yield value.doc
+    elif isinstance(value, tuple):
+        for member in value:
+            yield from _docs_in(member)
+
+
 def bound(
-    slots: tuple[OnePagerDoc | None, ...],
+    slots: tuple[object, ...],
     captures: tuple[Values, ...],
     keys: tuple[Values, ...],
-) -> tuple[tuple[OnePagerDoc | None, ...], tuple[Values, ...], tuple[bool, ...]]:
+) -> tuple[tuple[object, ...], tuple[Values, ...], tuple[bool, ...]]:
     """The session's documents with at most :data:`MAX_HELD` distinct schedules among them — the
     walk the session log runs after every step it logs, every undo and every redo (G36).
 
-    ``slots`` are the three slots' documents; ``captures`` every capture of the log, NEAREST the
-    present first (the step undo would restore, then redo's, and so on outwards); ``keys`` the
-    layout cache's keys. Returns the slots, the captures (each the SAME tuple when nothing in it
-    changed) and, per key, whether its entry may stay.
+    ``slots`` are the slots' values — the three slots' documents and the Timeline's parts (a
+    tuple of :class:`Part`); ``captures`` every capture of the log, NEAREST the present first
+    (the step undo would restore, then redo's, and so on outwards); ``keys`` the layout cache's
+    keys. A document is found at any depth: in a part, in a tuple of parts, in a tuple of those
+    (:func:`_docs_in`). Returns the slots, the captures (each the SAME tuple — and every part
+    and tuple in it the same object — when nothing in it changed) and, per key, whether its
+    entry may stay.
 
     1. **Interned by digest.** A document holding a schedule whose digest — of the uploaded bytes —
        a capture, a cache key or another slot holds already takes that HELD object (B2's
        :func:`find_schedule`, the slots looked at last: a schedule just committed is the fresh
        one) and the fresh one is let go. Only the schedule: the document is a new one, so a file
        dropped twice is still a new document and a logged step (``perform`` goes by identity).
-    2. **Four kept**: every slot's (never let go), then the nearest captures' in order, then the
-       cache's. A capture past them keeps its documents — items, rows, digest: it draws exactly as
-       it did and compares equal — without their schedule: "needs the file again", as after a
-       restore. A cache entry that holds one past them is dropped, never rewritten: it is laid
-       out again when asked for."""
+    2. **Eight kept**: every slot's and every LIVE part's (never let go, however many), then the
+       nearest captures' in order, then the cache's. A capture past them keeps its documents —
+       items, rows, digest: it draws exactly as it did and compares equal — without their
+       schedule: "needs the file again", as after a restore. A cache entry that holds one past
+       them is dropped, never rewritten: it is laid out again when asked for."""
     holding = [
         doc
         for values in (*captures, *keys, slots)
-        for doc in values
-        if isinstance(doc, OnePagerDoc) and doc.schedule is not None
+        for doc in _docs_in(values)
+        if doc.schedule is not None
     ]
     if not holding:
         return slots, captures, tuple(True for _ in keys)
@@ -785,15 +1106,15 @@ def bound(
             canon[id(doc.schedule)] = doc.schedule if held is None else held
     kept: dict[int, Schedule] = {}
     for values in (slots, *captures, *keys):  # the slots first: never let go
-        for member in values:
-            if isinstance(member, OnePagerDoc) and member.schedule is not None:
+        for member in _docs_in(values):
+            if member.schedule is not None:
                 taken = canon[id(member.schedule)]
                 if id(taken) not in kept and (len(kept) < MAX_HELD or values is slots):
                     kept[id(taken)] = taken
     done: dict[int, OnePagerDoc] = {}
 
     def held_doc(doc: OnePagerDoc) -> OnePagerDoc:
-        """``doc`` holding its schedule's held object, or none past the four — ``doc`` itself
+        """``doc`` holding its schedule's held object, or none past the bound — ``doc`` itself
         when that is what it holds (one new document per document, however often it is held)."""
         if doc.schedule is None:
             return doc
@@ -803,20 +1124,29 @@ def bound(
             done[id(doc)] = doc if doc.schedule is schedule else replace(doc, schedule=schedule)
         return done[id(doc)]
 
-    def rebuilt(values: Values) -> Values:
-        now = tuple(held_doc(v) if isinstance(v, OnePagerDoc) else v for v in values)
-        return values if all(a is b for a, b in zip(now, values, strict=True)) else now
+    def rebuilt(value: object) -> object:
+        """``value`` with each document it holds, at any depth, as :func:`held_doc` has it —
+        ``value`` itself (the same object) when none changed."""
+        if isinstance(value, OnePagerDoc):
+            return held_doc(value)
+        if isinstance(value, Part):
+            doc = held_doc(value.doc)
+            return value if doc is value.doc else replace(value, doc=doc)
+        if isinstance(value, tuple):
+            now = tuple(rebuilt(v) for v in value)
+            return value if all(a is b for a, b in zip(now, value, strict=True)) else now
+        return value
+
+    def capture_of(values: Values) -> Values:
+        now = rebuilt(values)
+        return now if isinstance(now, tuple) else values
 
     def stays(key: Values) -> bool:
-        return all(
-            doc.schedule is None or held_doc(doc) is doc
-            for doc in key
-            if isinstance(doc, OnePagerDoc)
-        )
+        return all(doc.schedule is None or held_doc(doc) is doc for doc in _docs_in(key))
 
     return (
-        tuple(None if doc is None else held_doc(doc) for doc in slots),
-        tuple(rebuilt(values) for values in captures),
+        tuple(rebuilt(value) for value in slots),
+        tuple(capture_of(values) for values in captures),
         tuple(stays(key) for key in keys),
     )
 

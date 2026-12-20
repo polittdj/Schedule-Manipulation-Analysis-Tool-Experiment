@@ -817,7 +817,8 @@ def test_derived_under_format_2_and_format_4_without_it_are_refused_by_name() ->
     _back, got = _restore(_workbook(_timeline(), "timeline", _setting("format", 2)), "xlsx")
     assert got == (
         "Nothing restored from x.xlsx: the record is format 2 but its list slot holds a list "
-        "derived from a schedule, which only format 4 carries."
+        # MOVED BY NAME (LODESTAR 2.7, build 2, item 9): format 5 carries schedules too
+        "derived from a schedule, which only formats 4 and 5 carry."
     )
     _back, got = _restore(_workbook(_timeline(), "timeline", _setting("list derived", "")), "xlsx")
     assert got == (
@@ -975,8 +976,10 @@ def test_a_format_number_that_is_not_whole_is_refused_by_name_at_both_doors() ->
     excel = Session(onepager=_twin_excel())
     _back, got = _restore(_workbook(excel, "timeline", _setting("format", "2.9")), "xlsx")
     assert got == (
-        "Nothing restored from x.xlsx: the record is format 2.9; this program reads formats 1, 2 "
-        "and 4."
+        # MOVED BY NAME (LODESTAR 2.7, build 2, item 9): format 5 is read too (a Timeline of
+        # several schedules), so the sentence names it beside 1, 2 and 4
+        "Nothing restored from x.xlsx: the record is format 2.9; this program reads formats 1, 2, "
+        "4 and 5."
     )
     rec = _json(excel, "timeline")
     rec[sp.ROOT]["format"] = 2.9

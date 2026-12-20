@@ -894,6 +894,16 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         assert after(live, t, _call(live, "clear", page=t), "clear") is None
         line = after(live, t, _call(live, "example", page=t), "example")
         assert line == "Source: example-list.xlsx · 6 items · generated 2026-03-09 by LODESTAR"
+        # LODESTAR 2.7 (build 2, item 9): a Timeline of TWO schedules names both files, and the
+        # line goes back to one file when one is removed (``parts``)
+        upload(live, "March.xml", cc.PRIOR_XML)
+        _call(live, "mapping", page=t, lane=cc.LANE, include=cc.FLAG)
+        line = after(live, t, upload(live, "April.xml", cc.CURRENT_XML, add="1"), "upload")
+        assert line == (
+            "Sources: March.xml + April.xml · 8 items · generated 2026-03-09 by LODESTAR"
+        )
+        line = after(live, t, _call(live, "parts", page=t, action="remove", part="2"), "parts")
+        assert line == "Source: March.xml · 4 items · generated 2026-03-09 by LODESTAR"
         # Compare: a pair of schedules through the forms' API twins
         c = "compare"
         assert (

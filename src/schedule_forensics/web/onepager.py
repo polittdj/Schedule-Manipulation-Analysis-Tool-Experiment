@@ -130,6 +130,10 @@ def onepager_title(st: SessionState) -> str:
     """The slide title: the operator's own, else the workbook's name without its extension."""
     if st.onepager_title.strip():
         return st.onepager_title.strip()
+    if st.onepager is not None and len(st.onepager.files) >= 2:
+        # a Timeline of several schedules (LODESTAR 2.7, item 9): each file's name, joined
+        stems = (name.rsplit(".", 1)[0] if "." in name else name for name in st.onepager.files)
+        return " + ".join(stem.replace("_", " ").strip() for stem in stems) or "One-Pager"
     if st.onepager is not None:
         stem = (
             st.onepager.source.rsplit(".", 1)[0]
@@ -191,7 +195,10 @@ def linkable_places(st: SessionState) -> dict[str, str]:
     said = words(view.derived if view is not None else "")
     if view is None or not said.schedule:
         return {}
-    return {it.key: said.at(it.row, it.uid) for it in view.items}
+    # a Timeline of several schedules: one Unique ID may stand in two files (LODESTAR 2.7, item 9)
+    return {
+        it.key: said.at(it.row, it.uid) + (f" · {it.file}" if it.file else "") for it in view.items
+    }
 
 
 def link_idents(st: SessionState) -> dict[str, tuple[str, ...]]:

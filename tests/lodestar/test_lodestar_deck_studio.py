@@ -351,6 +351,9 @@ ITEM10_WORDS = (
     ("Six fields are shown — remove", "Six Excel columns are added — remove"),
 )
 NO_STOP_REASON = "in progress, the file records no Stop date"
+#: LODESTAR 2.7, build 2, item 9 — the "Add another schedule" drop zone, the one control item 9
+#: adds to a ONE-FILE Timeline's studio (every other byte of it is held to 2.6's here).
+ITEM9_ADD = re.compile(r"<form class=ls-drop id=lsDropAdd .*?</form>", re.S)
 _UNSHADED_HTML = re.compile(
     r'<div class="aismat-caveat aismat-caveat--warn" role=note data-notice="unshaded">.*?'
     r"</ul></div></div></div>",
@@ -360,6 +363,8 @@ _UNSHADED_HTML = re.compile(
 
 def _as_2_6(state: dict[str, Any], ident: str) -> dict[str, Any]:
     """The state with build 2's NAMED moves undone — anything else that moved stays moved: the
+    rail's "Add another schedule" drop zone taken off (item 9's one new control on a one-file
+    Timeline: :data:`ITEM9_ADD`), the
     rail's "Add an Excel column" control read back as 2.6's "Add a field" (item 10's words), and
     the "Bars drawn without shading" notice taken off where it names ONLY bars in progress with
     no Stop (debt A: 2.6 said nothing of them). Item 10's LABELS are not undone: a slide whose
@@ -369,6 +374,12 @@ def _as_2_6(state: dict[str, Any], ident: str) -> dict[str, Any]:
     for old, new in ITEM10_WORDS:
         assert regions["rail"].count(old) == 0, (ident, old)
         regions["rail"] = regions["rail"].replace(new, old)
+    # item 9's ONE new control, named and taken off: "Add another schedule" — its drop zone, on
+    # the rail of a Timeline schedule whose swimlane field and include flag are chosen (2.6 had
+    # none). At most one, and only on the Timeline
+    added = ITEM9_ADD.findall(regions["rail"])
+    assert len(added) <= 1 and (not added or out["page"] == "timeline"), ident
+    regions["rail"] = ITEM9_ADD.sub("", regions["rail"])
     notices = [n for n in out["notices"] if n["key"] == "unshaded"]
     if notices and all(item.endswith(NO_STOP_REASON) for item in notices[0]["items"]):
         out["notices"] = [n for n in out["notices"] if n["key"] != "unshaded"]
