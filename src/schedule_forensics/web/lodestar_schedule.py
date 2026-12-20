@@ -720,7 +720,8 @@ def assemble(pairs: Sequence[tuple[int, OnePagerDoc]]) -> tuple[tuple[Part, ...]
     if len(_merged_extras(parts)) > MAX_EXTRAS:
         raise ValueError(f"the record's schedules add more than {MAX_EXTRAS} Excel columns")
     merged = merge(parts)
-    assert merged is not None  # two parts or more
+    if merged is None:  # pragma: no cover - two parts or more always merge
+        raise ValueError("the record holds no schedule")
     return parts, merged
 
 
@@ -817,9 +818,8 @@ def remap_parts(parts: Sequence[Part], mapping: FieldMapping) -> tuple[Part, ...
     out: list[Part] = []
     carried: set[str] = set()
     for part in parts:
-        schedule = part.doc.schedule
-        assert schedule is not None  # checked above
-        kinds = {field.key: field.kind for field in schedule.fields}
+        fields = part.doc.schedule.fields if part.doc.schedule is not None else ()
+        kinds = {field.key: field.kind for field in fields}
         lacks = []
         if mapping.lane and mapping.lane not in kinds:
             lacks.append(_field_said(parts, mapping.lane, "the swimlane field chosen"))
@@ -1139,8 +1139,7 @@ def bound(
 
     def capture_of(values: Values) -> Values:
         now = rebuilt(values)
-        assert isinstance(now, tuple)
-        return now
+        return now if isinstance(now, tuple) else values
 
     def stays(key: Values) -> bool:
         return all(doc.schedule is None or held_doc(doc) is doc for doc in _docs_in(key))

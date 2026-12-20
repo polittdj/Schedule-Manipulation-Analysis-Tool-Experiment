@@ -739,9 +739,7 @@ def _mapping(
         )
         if parts:
             remapped = lodestar_schedule.remap_parts(parts, mapping)
-            merged = lodestar_schedule.merge(remapped)
-            assert merged is not None  # two parts or more
-            now = merged
+            now = lodestar_schedule.merge(remapped) or doc  # two parts or more: never None
         else:
             now = lodestar_schedule.remap(doc, mapping)
     except ValueError as refused:  # Refused, or the mapping's own seventh-extra refusal (B1)

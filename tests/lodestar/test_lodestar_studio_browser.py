@@ -251,8 +251,10 @@ def test_mutation_a_studio_that_lets_forms_post_navigates(browser: Any, tmp_path
     title edit alone now loads a new document, and the same count sees it."""
     patch = {
         "lodestar_studio.js": (
+            # the anchor MOVED BY NAME (LODESTAR 2.7, item 9): the studio's actions gained
+            # ``parts`` (remove a schedule from a Timeline of several)
             "var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, "
-            "example: 1, risks: 1, mapping: 1, target: 1, slack: 1 };",
+            "example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1 };",
             "var API = {};",
         )
     }

@@ -32,6 +32,7 @@ from lodestar_probe import multipart, request
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.web import lodestar_studio as studio
+from schedule_forensics.web.lodestar_schedule import MAX_HELD
 
 LANE, PHASE, AREA, PICKER, FLAG = cc.LANE, cc.PHASE, cc.AREA, cc.PICKER, cc.FLAG
 MARKS, LEFT_NAME, TITLE, UNFLAGGED = cc.MARKS, cc.LEFT_NAME, cc.TITLE, cc.UNFLAGGED
@@ -581,10 +582,11 @@ def test_every_state_the_core_left_untested(live: cc.Live, state: str) -> None:
     elif state == "let-go-card":
         import test_lodestar_schedule_words as census
 
-        for n in range(1, 6):
+        # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the bound keeps EIGHT; nine is one past it
+        for n in range(1, MAX_HELD + 2):
             cc._drop(live, f"plan{n}.xml", census._variant(n))
             live.press("/onepager/mapping", {"slot": "list", **census.MAP})
-        for _ in range(12):
+        for _ in range(2 * MAX_HELD + 4):
             live.press("/undo", {"next": "/onepager"})
             doc = live.state.onepager
             if doc is not None and doc.source == "plan1.xml":
@@ -596,7 +598,8 @@ def test_every_state_the_core_left_untested(live: cc.Live, state: str) -> None:
         assert ("lane include add remove", NEEDS_FILE) in page.plain()
         live.press("/onepager/mapping", {"slot": "list", "lane": LANE})
         said = (
-            "The schedule on the list slot is not held: LODESTAR keeps at most 4 schedules in "
+            # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the sentence names the bound, now eight
+            "The schedule on the list slot is not held: LODESTAR keeps at most 8 schedules in "
             "memory at a time, and this one was let go. Drop its file on the list slot again to "
             "change its fields."
         )
