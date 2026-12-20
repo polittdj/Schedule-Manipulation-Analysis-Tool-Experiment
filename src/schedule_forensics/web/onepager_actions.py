@@ -80,9 +80,11 @@ from schedule_forensics.reports.session_payload import (
     DERIVED,
     FORMAT,
     HEADINGS,
+    PARTS_FORMAT,
     ROOT,
     SCHEDULE_FORMAT,
     VALUES_WIDTH,
+    MergeParts,
     PayloadError,
     Restored,
     ScheduleSentences,
@@ -113,6 +115,7 @@ from schedule_forensics.web.onepager_common import (
     status_unrecorded,
     status_words,
     timeline_source,
+    unstated_files,
 )
 from schedule_forensics.web.onepager_compare import (
     change_log_doc,
@@ -386,6 +389,9 @@ def _cleared_words(st: OnePagerSession, page: str) -> str:
             f"{sd.isoformat()}; each page follows its own schedule's status date, "
             "or the computer's date where it has none."
         )
+    if not compare and unstated_files(st):
+        # a Timeline of several schedules, one with no status date (LODESTAR 2.7, item 9)
+        return f"Data date cleared — the red line is drawn at {status_words(st, page)}."
     if status_unrecorded(here):
         return (
             "Data date cleared — the red line is drawn at the computer's date: the restored file "
@@ -442,7 +448,8 @@ def holds_early_year(st: OnePagerSession) -> bool:
     F1 and its CI regression): the slider commits through :func:`set_today` too, so on a list
     whose dates really are in such a year (ADR-0570 lets a slide draw 0002-01-01 …) it must still
     commit; with no such date loaded, a year before 1000 is a partly typed year and is refused."""
-    for doc in (st.onepager, st.onepager_prior, st.onepager_current):
+    parts = tuple(part.doc for part in getattr(st, "onepager_parts", ()))  # LODESTAR 2.7, item 9
+    for doc in (st.onepager, st.onepager_prior, st.onepager_current, *parts):
         if doc is None:
             continue
         if doc.status_date is not None and doc.status_date.year < TYPED_YEAR_FROM:
@@ -781,6 +788,7 @@ def restore_export(
     *,
     max_bytes: int,
     schedule_sentences: ScheduleSentences | None = None,
+    merge_parts: MergeParts | None = None,
 ) -> Restored | str:
     """Put the slide an export carries back on the session — the lists through the parser,
     the settings, the logic links, the risk register — or the sentence saying why not. The
@@ -789,8 +797,9 @@ def restore_export(
     A list derived from a schedule (format 4) is rebuilt by the record's positional reader, its
     sentences by ``schedule_sentences`` — ``web.lodestar_schedule.schedule_sentences``, which this
     module may not import (it sits above it in the view layer), so LODESTAR's one door hands it in;
-    with none such a record is refused by name. A record refused for what it holds leaves the
-    session as it was."""
+    with none such a record is refused by name. A Timeline of several schedules (format 5) is
+    rebuilt through ``merge_parts`` (``web.lodestar_schedule.assemble``) the same way. A record
+    refused for what it holds leaves the session as it was."""
     if len(data) > max_bytes:
         return f"Nothing restored — file exceeds the {max_bytes // (1024 * 1024)} MB cap."
     kind = sniff_export(data)
@@ -814,6 +823,7 @@ def restore_export(
                     payload,
                     risks_reader=parse_risk_workbook,
                     schedule_sentences=schedule_sentences,
+                    merge_parts=merge_parts,
                 )
                 # the slots the Title marks as a schedule's — and, with none, the call (and the
                 # sentence) an Excel list's deck always had
@@ -839,7 +849,11 @@ def restore_export(
         # a schedule's list is refused here when its record is one no export writes — before
         # the session is touched (every list is read first)
         return restore_payload(
-            st, payload, risks_reader=parse_risk_workbook, schedule_sentences=schedule_sentences
+            st,
+            payload,
+            risks_reader=parse_risk_workbook,
+            schedule_sentences=schedule_sentences,
+            merge_parts=merge_parts,
         )
     except PayloadError as exc:
         return f"Nothing restored from {name}: {exc}."
@@ -1008,6 +1022,13 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         "links": rec["links"],
         "sources": {slot: item["source"] for slot, item in rec["lists"].items()},
     }
+    if rec["format"] == PARTS_FORMAT and st.onepager is not None:
+        # a Timeline of several schedules (LODESTAR 2.7, item 9): a deck that loses its record
+        # can rebuild no schedule from its shapes — one Unique ID may stand in two files, and no
+        # shape says which — so its Title marks none, and its shapes rebuild ONE list of the
+        # merged slide, named by all its files; no status date rides with it
+        settings["sources"] = {"list": st.onepager.source}
+        return raw, settings
     derived = {
         slot: DERIVED for slot, item in rec["lists"].items() if item.get("derived") == DERIVED
     }
@@ -1111,7 +1132,10 @@ def _facts(doc: OnePagerDoc | None) -> dict[str, dict[str, str]]:
     Unique ID, each drawn task's ``shape`` and its ``percent`` complete as the RECORD writes it
     (``0`` is ``"0"``) — taken from the DOCUMENT, never from the layout, which carries neither
     (attack SK1-01). An Excel list's document adds nothing: ``{}``."""
-    if doc is None or doc.derived != DERIVED:
+    if doc is None or doc.derived != DERIVED or doc.files:
+        # a Timeline of several schedules: one Unique ID may stand in two files, so a fact by
+        # Unique ID could describe another file's task — its deck's Title marks no schedule
+        # either (:func:`_record`), and no shape needs one
         return {}
     return {it.uid: {"shape": it.shape, "percent": _percent_text(it.percent)} for it in doc.items}
 

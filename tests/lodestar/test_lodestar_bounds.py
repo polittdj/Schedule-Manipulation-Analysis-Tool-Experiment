@@ -58,6 +58,19 @@ DRAWN = {"lane": "std:WBS", "include": "std:Active"}
 ASKS_FOR_THE_FILE = "Drop its file on the list slot again to change its fields."
 
 
+#: The bound these tests pin the WALK at: LODESTAR 2.5's four. LODESTAR 2.7 (item 9, lead ruling
+#: A188) raised ``MAX_HELD`` to EIGHT — six Timeline schedules and Compare's two — and the walk
+#: reads the constant when it runs, so every count below is the walk's at four, unchanged; the
+#: value eight and the walk into a Timeline's parts are pinned in
+#: ``test_lodestar_several_schedules.py`` (its G36 tests).
+BOUND = 4
+
+
+@pytest.fixture(autouse=True)
+def _the_bound_of_four(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ls, "MAX_HELD", BOUND)
+
+
 def _bytes(name: str) -> bytes:
     return (FIXTURES / name).read_bytes()
 

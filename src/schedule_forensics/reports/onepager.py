@@ -569,7 +569,13 @@ class OnePagerItem:
     rounds to at least one day (``1.0`` for a complete one: the whole bar), ``None`` for a
     summary at ANY percent — MS Project's Gantt Chart view draws no progress on a summary — for
     a task in progress whose file stores no Stop (LAW 2: no guess), whose share rounds to no day
-    or whose ``k / days`` rounds to nothing at six places, and for every Excel list's item."""
+    or whose ``k / days`` rounds to nothing at six places, and for every Excel list's item.
+
+    ``file`` (LODESTAR 2.7, build 2, item 9): the name of the schedule the task came from, as a
+    Timeline drawn from SEVERAL schedules shows it (``Schedule.mpp``, a second file of the same
+    name ``Schedule.mpp (2)``) — set only on such a Timeline's merged document, ``""`` on every
+    other item, so a one-file document is what it was. It goes in the tables and the Excel
+    export, never on a bar's label."""
 
     lane: str
     name: str
@@ -584,6 +590,7 @@ class OnePagerItem:
     extras: tuple[tuple[str, str], ...] = ()
     slack_days: Decimal | None = None
     done_part: float | None = None
+    file: str = ""
 
     @property
     def milestone(self) -> bool:
@@ -637,7 +644,11 @@ class OnePagerDoc:
     ``schedule``, the schedule it was derived from — held so it can be derived again, and NEVER
     compared, hashed or printed: equality and every cache key go by ``schedule_digest``, the
     SHA-256 of the uploaded bytes, which is never printed either (G36). After a restore the
-    schedule is ``None`` and the digest ``""``."""
+    schedule is ``None`` and the digest ``""``.
+
+    ``files`` (LODESTAR 2.7, build 2, item 9): the shown names of the schedules a Timeline drawn
+    from SEVERAL schedules merges, in their order — set only on that merged document
+    (``web.lodestar_schedule.merge``), which holds no single schedule; ``()`` on every other."""
 
     source: str
     sheet: str
@@ -664,6 +675,7 @@ class OnePagerDoc:
     schedule_digest: str = field(default="", repr=False)
     #: DD (R-84 (3)): the schedule's own StatusDate, its calendar date; None for every Excel list
     status_date: dt.date | None = field(default=None, repr=False)
+    files: tuple[str, ...] = ()
 
     @property
     def completion(self) -> bool:
@@ -4863,8 +4875,12 @@ def windowed_doc(doc: OnePagerDoc, window: Window | None) -> tuple[OnePagerDoc, 
         return doc, []
     kept, omitted = window_items(doc.items, window)
     said = words(doc.derived)
+    # a Timeline drawn from several schedules names each task's file too (item 9): one Unique ID
+    # may stand in two of them
     return replace(doc, items=tuple(kept)), [
-        f"{i.lane} · {i.name} ({item_when(i)}, {said.at(i.row, i.uid)})" for i in omitted
+        f"{i.lane} · {i.name} ({item_when(i)}, {said.at(i.row, i.uid)}"
+        + (f", {i.file})" if i.file else ")")
+        for i in omitted
     ]
 
 
@@ -4910,7 +4926,9 @@ def onepager_tableset(
             *((it.uid or None,) if ids else ()),
             *extras(it),
             *(() if ids else (None,)),
-            doc.source,
+            # the FILE each task came from: a Timeline of several schedules names it per task
+            # (LODESTAR 2.7, item 9); every other document's tasks are all of its one file
+            it.file or doc.source,
         )
         for it in doc.items
     )

@@ -91,22 +91,30 @@ from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_icons import icon
 from schedule_forensics.web.lodestar_schedule import (
     LEFT_OUT_CAP,
+    MAX_PARTS,
     NO_STOP,
     STOPPED,
+    Part,
     card_line,
     chosen_labels,
     compare_waits,
     counts,
     differently_headed,
     extra_offer,
+    holds_parts,
     include_offer,
     lane_offer,
     left_out_listed,
+    part_key,
+    parts_extra_offer,
+    parts_offer,
     refusal_sentence,
     reuse_mapping,
+    shown_names,
     slack_valued,
     slot_line,
     target_name,
+    timeline_parts,
     timeline_waits,
     unshaded_named,
 )
@@ -411,16 +419,30 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     doc = st.onepager_current if model.page == "compare" else st.onepager
     if doc is None or model.deck is None:
         return []
-    keys = (p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key)
-    named = unshaded_named(doc, keys)
+    keys = {p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key}
+    if model.page != "compare" and holds_parts(st):
+        # a Timeline of several schedules (item 9): each part's own bars, by its own keys, the
+        # file's name before each Unique ID
+        parts = timeline_parts(st)
+        names = shown_names(part.doc.source for part in parts)
+        named = tuple(
+            (uid, name, why, f"{shown}: ")
+            for part, shown in zip(parts, names, strict=True)
+            for uid, name, why in unshaded_named(
+                part.doc,
+                (it.key for it in part.doc.items if part_key(part.ordinal, it.key) in keys),
+            )
+        )
+    else:
+        named = tuple((uid, name, why, "") for uid, name, why in unshaded_named(doc, keys))
     if not named:
         return []
 
     def bars(n: int) -> tuple[str, str]:
         return (f"{n:,} bar is", "it") if n == 1 else (f"{n:,} bars are", "them")
 
-    stopped = sum(why == STOPPED for _uid, _name, why in named)
-    no_stop = sum(why == NO_STOP for _uid, _name, why in named)
+    stopped = sum(why == STOPPED for _uid, _name, why, _file in named)
+    no_stop = sum(why == NO_STOP for _uid, _name, why, _file in named)
     said = []
     if stopped:
         head, them = bars(stopped)
@@ -453,11 +475,11 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     rank = {STOPPED: 0, NO_STOP: 1}
     ordered = sorted(named, key=lambda n: rank.get(n[2], 2))
     items = [
-        " — ".join([f"Unique ID {uid}", *([name] if name else []), reason(why)])
-        for uid, name, why in ordered[:LEFT_OUT_CAP]
+        " — ".join([f"{file}Unique ID {uid}", *([name] if name else []), reason(why)])
+        for uid, name, why, file in ordered[:LEFT_OUT_CAP]
     ]
     more: dict[str, int] = {}
-    for _uid, _name, why in ordered[LEFT_OUT_CAP:]:
+    for _uid, _name, why, _file in ordered[LEFT_OUT_CAP:]:
         more[reason(why)] = more.get(reason(why), 0) + 1
     if more:
         items.append(f"And more, by reason: {', '.join(f'{n:,} {w}' for w, n in more.items())}.")
@@ -545,7 +567,12 @@ def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     takes it away; it enters no export, record, workbook, document note or the slide's layout.
     The shading itself is drawn as the record wrote it."""
     doc = st.onepager_current if model.page == "compare" else st.onepager
-    if not restored_shading(doc):
+    if model.page != "compare" and holds_parts(st):
+        # a Timeline of several schedules (item 9): its merged document holds no schedule of its
+        # own — whether its shading was restored is each part's to say
+        if not any(restored_shading(part.doc) for part in timeline_parts(st)):
+            return []
+    elif not restored_shading(doc):
         return []
     return [Notice("restored-shading", "warn", "Shading from a restored file", RESTORED_SHADING)]
 
@@ -559,12 +586,34 @@ HEADED_DIFFERENTLY = (
 )
 
 
+#: ...and the Timeline's over several schedules that head a field they share differently (LODESTAR
+#: 2.7, item 9; default words): one column, one swimlane field, one include flag across them.
+HEADED_APART = (
+    "LODESTAR matches a field of the schedules by MS Project's field number, not by its name. "
+    "These fields are headed differently in these files, so check that each holds the same thing "
+    "in every file; an Excel column of such a field is headed by every heading it has."
+)
+
+
 def _headed_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     """The Compare page's notice while the two schedule documents head a field they BOTH choose
     differently (:func:`~.lodestar_schedule.differently_headed`): ``PRIOR “…” — CURRENT “…”``
     per field. PAGE ONLY (computed on every render; escaped by :func:`caveat`), as the other
     notices are: the headings themselves already stand on the page and in every table."""
     prior, current = st.onepager_prior, st.onepager_current
+    if model.page != "compare" and holds_parts(st):
+        # a Timeline of several schedules (item 9): each later file against the first, by the
+        # fields they share (the swimlane field, the include flag, the Excel columns)
+        parts = timeline_parts(st)
+        names = shown_names(part.doc.source for part in parts)
+        said = tuple(
+            f"{names[0]} “{a}” — {name} “{b}”"
+            for part, name in zip(parts[1:], names[1:], strict=True)
+            for a, b in differently_headed(parts[0].doc, part.doc)
+        )
+        if not said:
+            return []
+        return [Notice("headed", "warn", "Fields headed differently", HEADED_APART, said)]
     if model.page != "compare" or prior is None or current is None:
         return []
     pairs = differently_headed(prior, current)
@@ -1386,7 +1435,8 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
         + _td(_yes(item_done(i)))
         + (_td(i.row, True) if sheet else "")
         + "".join(_td(v) for v in _extras(i, fields))
-        + _td(view.source)
+        # the FILE each task came from — per task on a Timeline of several schedules (item 9)
+        + _td(i.file or view.source)
         + "</tr>"
         for i in view.items
     )
@@ -1896,10 +1946,16 @@ def _layout_pick(sid: str) -> str:
 
 
 def _list_section(st: OnePagerSession) -> str:
-    """1 · The list — the file card, the drop zone (a real upload form), the layout choice."""
+    """1 · The list — the file card, the drop zone (a real upload form), the layout choice. A
+    Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) shows a card per schedule, each
+    with its own Remove, and ONE card of the fields they share; a schedule with its fields
+    chosen is offered "Add another schedule" (:func:`_add_schedule`)."""
     doc = st.onepager
+    parts = timeline_parts(st) if holds_parts(st) else ()
     card = ""
-    if doc is not None:
+    if parts:
+        card = _part_cards(parts)
+    elif doc is not None:
         lanes = len({it.lane for it in doc.items})
         said = _card_said(doc)
         read_with = _read_with(doc)
@@ -1916,6 +1972,8 @@ def _list_section(st: OnePagerSession) -> str:
     verb = (
         "Drop the Excel list, or a schedule (.mpp or .xml), here, or"
         if doc is None
+        else "Replace the schedules — drop a schedule or a workbook here, or"
+        if parts
         else "Replace the schedule — drop a schedule or a workbook here, or"
         if words(doc.derived).schedule
         else "Replace the list — drop a workbook or a schedule here, or"
@@ -1955,7 +2013,7 @@ def _list_section(st: OnePagerSession) -> str:
     )
     fields = ""
     if doc is not None and words(doc.derived).schedule:
-        fields = _schedule_card(doc, "list")
+        fields = _schedule_card(doc, "list", parts=parts) + _add_schedule(st)
     elif doc is not None:
         fields = _plain_line(_FIELD_OPTIONS, _EXCEL_PAGE_LINE)
     return _sec(
@@ -1963,6 +2021,71 @@ def _list_section(st: OnePagerSession) -> str:
         f"{card}{form}{fields}<div class=ls-row>{clear}{example}</div>",
         tour="drop",
     )
+
+
+#: What "Add another schedule" says under its drop zone (LODESTAR 2.7, item 9; default words).
+_ADD_FINE = (
+    f"It uses this Timeline's swimlane field and include flag. Up to {MAX_PARTS} schedules; "
+    "each task keeps its file's name in ▦ DATA and the Excel export."
+)
+_ADD_FULL = f"{MAX_PARTS} schedules are drawn — remove one to add another."
+
+
+def _add_schedule(st: OnePagerSession) -> str:
+    """ "Add another schedule" — a drop zone of its own (a real upload form posting ``add=1``)
+    under the fields card, while the Timeline draws a schedule whose swimlane field and include
+    flag are chosen; at :data:`MAX_PARTS` schedules one plain line instead. ``""`` otherwise:
+    the list slot's own drop zone REPLACES what the Timeline draws, as it always did."""
+    parts = timeline_parts(st)
+    mapping = st.onepager.mapping if st.onepager is not None else None
+    if not parts or mapping is None or not (mapping.lane and mapping.include):
+        return ""
+    if len(parts) >= MAX_PARTS:
+        return _plain_line("add-schedule", _ADD_FULL)
+    return (
+        '<form class=ls-drop id=lsDropAdd data-ls-drop=add action="/onepager/upload" method=post '
+        'enctype="multipart/form-data">'
+        "<input type=hidden name=add value=1>"
+        "<span>Add another schedule — drop a .mpp or .xml here, or</span>"
+        '<input type=file name=file accept=".mpp,.xml" id=lsFileAdd class=ls-file-input>'
+        '<div class=ls-row style="justify-content:center">'
+        '<label for=lsFileAdd class="aismat-btn aismat-btn--secondary aismat-btn--sm" data-ls-choose=add>'
+        f"{icon('upload', 14)}<span>Add a schedule</span></label>"
+        + button("Upload", variant="primary", size="sm", kind="submit", attrs=" data-ls-nojs")
+        + "</div>"
+        f"<div class=ls-fine>{_e(_ADD_FINE)}</div>"
+        "</form>"
+    )
+
+
+def _part_cards(parts: Sequence[Part]) -> str:
+    """One file card per schedule a Timeline of several draws from: its shown name, its own line
+    (:func:`card_line`), the converter that read it while it is held, and a Remove of its own —
+    ONE form per schedule, posting its stable number."""
+    names = shown_names(part.doc.source for part in parts)
+    out = ""
+    for part, name in zip(parts, names, strict=True):
+        read_with = _read_with(part.doc)
+        out += (
+            f"<div class=ls-file data-ls-part={part.ordinal}>{icon('file-spreadsheet', 20)}"
+            '<div style="min-width:0;flex:1">'
+            f"<div class=ls-file-name data-no-i18n>{_e(name)}</div>"
+            f"<div class=ls-file-sub>{_e(card_line(part.doc))}</div>"
+            + (f"<div class=ls-file-sub data-no-i18n>{_e(read_with)}</div>" if read_with else "")
+            + "</div>"
+            '<form action="/onepager/parts" method=post class=ls-inline>'
+            "<input type=hidden name=action value=remove>"
+            f"<input type=hidden name=part value={part.ordinal}>"
+            + button(
+                "Remove",
+                variant="ghost",
+                size="sm",
+                kind="submit",
+                attrs=f' aria-label="Remove {_e(name)} from the Timeline"',
+            )
+            + "</form></div>"
+        )
+    return out
 
 
 def _card_said(doc: OnePagerDoc) -> str:
@@ -2475,7 +2598,7 @@ def _counts_line(doc: OnePagerDoc) -> str:
     return f"{c.flagged:,} flagged: {c.selected:,} selected in {lanes}, {c.left_out:,} left out"
 
 
-def _left_out_block(doc: OnePagerDoc, suffix: str) -> str:
+def _left_out_block(doc: OnePagerDoc, suffix: str, whose: str = "") -> str:
     """The flagged tasks left out, each by Unique ID, NAME and reason — page only (G35). The
     project summary task is shown by its reason, never "(no name)" and never its name (often
     the schedule's Title: G51); a schedule that is not held gives Unique IDs and reasons."""
@@ -2496,6 +2619,8 @@ def _left_out_block(doc: OnePagerDoc, suffix: str) -> str:
         more = f"<div class=ls-fine>And more, by reason: {_e(tally)}.</div>"
     total = counts(doc).left_out
     head = f"{total:,} flagged task{'' if total == 1 else 's'} left out — shown on this page only"
+    if whose:  # a Timeline of several schedules: which file's (LODESTAR 2.7, item 9)
+        head = f"{whose}: {head}"
     return (
         f"<details class=ls-sched-out data-ls-keep id=lsLeftOut{suffix}{' open' if total <= 5 else ''}>"
         f"<summary>{_e(head)}</summary><ul class=ls-sched-list>{lines}</ul>{more}</details>"
@@ -2608,7 +2733,32 @@ def _extras_unpaired(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None) -> 
     return f"<div class=ls-fine>{_e(said)}</div>"
 
 
-def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None) -> str:
+#: A Timeline of several schedules one of which is not held (restored, or let go): its fields
+#: change only with every file held (LODESTAR 2.7, item 9; default words).
+_NEEDS_FILES = (
+    "To change these fields, every schedule's file must be held: remove each that is not and add "
+    "its file again with “Add another schedule”."
+)
+
+
+def _parts_counts_line(parts: Sequence[Part]) -> str:
+    """A Timeline of several schedules' ONE counts line: every file's selected and left-out
+    tasks summed, its swimlanes counted by NAME across the files (one band each)."""
+    merged = [counts(part.doc) for part in parts]
+    flagged = sum(c.flagged for c in merged)
+    if not flagged:
+        return nothing_drawn(parts[0].doc)
+    names = {it.lane for part in parts for it in part.doc.items}
+    lanes = f"{len(names):,} swimlane{'' if len(names) == 1 else 's'}"
+    return (
+        f"{flagged:,} flagged in {len(parts)} schedules: {sum(c.selected for c in merged):,} "
+        f"selected in {lanes}, {sum(c.left_out for c in merged):,} left out"
+    )
+
+
+def _schedule_card(
+    doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None, parts: Sequence[Part] = ()
+) -> str:
     """A schedule's card on its slot — the Timeline's (``list``) or a Compare slot: the swimlane
     field and the include flag (ONE form), the chosen extra fields — each with its own remove —,
     "add an Excel column", ONE counts line and the tasks left out by name. Shown whatever the page's
@@ -2617,7 +2767,13 @@ def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None
 
     The card is a SIBLING of its slot's upload form, never inside it. It is NOT a drop zone
     (no ``data-ls-drop``): the studio's script hands a drop zone to ``FormData`` as a form, and
-    the card is none — a file is dropped on the slot above it, as before."""
+    the card is none — a file is dropped on the slot above it, as before.
+
+    ``parts`` (LODESTAR 2.7, item 9): the schedules a Timeline of SEVERAL draws from, whose
+    merged document ``doc`` is. Its fields are theirs — ONE swimlane field and include flag
+    offered as every file carries them (:func:`~.lodestar_schedule.parts_offer`), the Excel
+    columns any file carries — and every file's left-out tasks under its own name; with one of
+    them not held the card offers no control."""
     compare = slot != "list"
     suffix = slot.capitalize() if compare else ""
     route = "/onepager-compare/mapping" if compare else "/onepager/mapping"
@@ -2625,16 +2781,28 @@ def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None
     title = f"{slot.upper()} schedule — its fields" if compare else "This schedule's fields"
     mapping = doc.mapping
     labels = chosen_labels(doc)
+    if parts:
+        title = "These schedules' fields"
+        held = [part.doc for part in parts if part.doc.schedule is not None]
+        labels = {**(chosen_labels(held[0]) if held else {}), **dict(doc.extra_fields)}
     extras = () if mapping is None else mapping.extras
     body = ""
-    if doc.schedule is None:
+    if parts and any(part.doc.schedule is None for part in parts):
+        shown = ", ".join(labels.get(key, "") for key in extras if labels.get(key))
+        if shown:
+            body += f"<div class=ls-fine>Extra fields shown: {_e(shown)}</div>"
+        body += _parts_left_out(parts) + _plain_line(_FIELD_OPTIONS, _NEEDS_FILES)
+    elif doc.schedule is None and not parts:
         shown = ", ".join(labels.get(key, "") for key in extras if labels.get(key))
         if shown:
             body += f"<div class=ls-fine>Extra fields shown: {_e(shown)}</div>"
         body += _extras_unpaired(doc, slot, other)
         body += _left_out_block(doc, suffix) + _plain_line(_FIELD_OPTIONS, _NEEDS_FILE)
     else:
-        lanes, flags = lane_offer(doc), include_offer(doc)
+        if parts:
+            lanes, flags = parts_offer(parts, "lane"), parts_offer(parts, "include")
+        else:
+            lanes, flags = lane_offer(doc), include_offer(doc)
         body += _take_fields(doc, slot, other) if compare else ""
         picks = ""
         if lanes:
@@ -2695,7 +2863,7 @@ def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None
                 f"<div class=ls-kicker>Extra fields</div><div class=ls-sched-chips>{chips}</div>"
             )
         body += _extras_unpaired(doc, slot, other)
-        offer = extra_offer(doc)
+        offer = parts_extra_offer(parts) if parts else extra_offer(doc)
         if len(extras) >= MAX_EXTRAS:
             body += _plain_line("add", _SIX_SHOWN)
         elif offer:
@@ -2719,13 +2887,24 @@ def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None
                 + _press("Add column", "add", f"lsAddGo{suffix}", more=" data-ls-nojs")
                 + "</form>"
             )
-        body += _left_out_block(doc, suffix)
+        body += _parts_left_out(parts) if parts else _left_out_block(doc, suffix)
         if not compare:
             body += _plain_line(_SLACK_OPTIONS, _SLACK_ON_COMPARE)
+    said = _parts_counts_line(parts) if parts else _counts_line(doc)
     return (
         f"<details open data-ls-keep class=ls-sched id={_CARD_IDS[slot]} data-ls-slot={slot}>"
-        f"<summary><b>{_e(title)}</b><span class=ls-sched-counts>{_e(_counts_line(doc))}</span>"
+        f"<summary><b>{_e(title)}</b><span class=ls-sched-counts>{_e(said)}</span>"
         f"</summary><div class=ls-sched-body>{body}</div></details>"
+    )
+
+
+def _parts_left_out(parts: Sequence[Part]) -> str:
+    """Every schedule's flagged tasks left out, each file's list under its own name and with an
+    id of its own (``lsLeftOut`` and the part's stable number) — page only, as one file's."""
+    names = shown_names(part.doc.source for part in parts)
+    return "".join(
+        _left_out_block(part.doc, f"P{part.ordinal}", whose=name)
+        for part, name in zip(parts, names, strict=True)
     )
 
 

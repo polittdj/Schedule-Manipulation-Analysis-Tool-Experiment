@@ -66,10 +66,20 @@ ACTIONS: frozenset[str] = frozenset(
         "mapping",
         "target",
         "slack",
+        "parts",
     }
 )
 #: An upload's kinds: a One-Pager list (the default), the risk register, an export to restore.
 UPLOAD_KINDS: tuple[str, ...] = ("list", "risks", "restore")
+#: A Timeline schedule part's number, as the remove form sends it (ASCII digits, a few of them).
+_ORDINAL = re.compile(r"[1-9][0-9]{0,5}")
+#: What "Add another schedule" says of a file it cannot add (LODESTAR 2.7, item 9) — default words.
+_ADD_EXCEL = (
+    "{name} was not added: “Add another schedule” takes a schedule — a .mpp or its MS Project "
+    "XML. Drop an Excel list on the list slot to replace the Timeline with it."
+)
+_NOT_A_PART = "That schedule is not one the Timeline draws from any more. Nothing changed."
+_PARTS_ACTION = "Say which schedule to remove from the Timeline. Nothing changed."
 
 #: A typed driving-slack target: a Unique ID's digits, as MS Project shows it (ASCII only — Python's
 #: ``int`` would also take other scripts' digits and underscores — and at most 18 of them: the
@@ -223,6 +233,7 @@ def perform(
                 data,
                 max_bytes=max_bytes,
                 schedule_sentences=lodestar_schedule.schedule_sentences,
+                merge_parts=lodestar_schedule.assemble,
             )
             if isinstance(got, str):
                 _tell(st, page, got)
@@ -240,6 +251,12 @@ def perform(
         if isinstance(schedule, str):
             _tell(st, page, schedule)
             return Outcome(None, schedule, "warn")
+        if not compare and (get("add") or "").strip() == "1":
+            # "Add another schedule" (LODESTAR 2.7, item 9): a part ADDED to the Timeline's
+            # schedules — never a workbook, never a replacement of what it draws
+            if schedule is None:
+                return _warn(st, page, _ADD_EXCEL.format(name=actions.source_name(name)))
+            return _part_added(st, history, name, schedule, before)
         if schedule is not None:
             return _schedule_loaded(st, history, page, get("slot"), name, schedule, before)
         if compare:
@@ -255,6 +272,7 @@ def perform(
         actions.load_list(st, name, data, max_bytes=max_bytes, layout=layout)
         if st.onepager is had_doc or st.onepager is None:
             return _refused(st, page)
+        _no_parts(st)  # an Excel list replaces every schedule the Timeline drew from
         label = f"List loaded: {st.onepager.source}"
         history.record(label, before, st, always=True)
         return _loaded(st, page, label)
@@ -280,6 +298,7 @@ def perform(
             history.record("Both lists loaded", before, st, always=True)
             return Outcome("Both lists loaded", "Example pair loaded — PRIOR and CURRENT.", "pass")
         actions.load_list(st, EXAMPLE_LIST, _workbook(TEMPLATE_ROWS), max_bytes=max_bytes)
+        _no_parts(st)
         label = f"List loaded: {EXAMPLE_LIST}"
         history.record(label, before, st, always=True)
         return _loaded(st, page, label)
@@ -329,6 +348,8 @@ def perform(
         return _target(st, history, page, params, before)
     if action == "slack":
         return _slack(st, history, page, params, before)
+    if action == "parts":
+        return _parts(st, history, page, params, before)
     if action == "marking":
         want = (get("marking") or "").strip().lower()
         if want not in ("cui", "unclassified"):
@@ -427,6 +448,7 @@ def _schedule_loaded(
         taken = lodestar_schedule.reuse_mapping(read, mine)
         doc = lodestar_schedule.document(read, taken, source=source, digest=sign)
         st.onepager = doc
+        _no_parts(st)  # a schedule dropped on the list slot REPLACES what the Timeline draws
         st.onepager_title = ""
         st.onepager_links = rebind(
             st.onepager_links, link_idents(st), actions._labels(st), key_aliases(doc.items)
@@ -437,6 +459,115 @@ def _schedule_loaded(
         label = f"Schedule loaded: {source}"
     history.record(label, before, st, always=True)
     return _loaded(st, page, label)
+
+
+def _no_parts(st: OnePagerSession) -> None:
+    """The Timeline draws from one document now: no parts (LODESTAR 2.7, item 9)."""
+    if getattr(st, "onepager_parts", ()):
+        st.onepager_parts = ()  # type: ignore[attr-defined]
+
+
+def _put_parts(st: OnePagerSession, parts: tuple[lodestar_schedule.Part, ...]) -> None:
+    """The Timeline draws from ``parts``: two or more are kept with their merged document in the
+    list slot; one is a one-file Timeline — its own document, its bare keys — and keeps none."""
+    merged = lodestar_schedule.merge(parts)
+    st.onepager = merged
+    if len(parts) >= 2:
+        st.onepager_parts = parts  # type: ignore[attr-defined]
+    else:
+        _no_parts(st)
+
+
+def _part_aliases(parts: tuple[lodestar_schedule.Part, ...]) -> dict[str, str]:
+    """The keys the Timeline's items answered to before (ADR-0545's aliases, each part's own
+    behind its ordinal), so a link made on a 2.1 slide of one file still finds its item."""
+    return {
+        lodestar_schedule.part_key(part.ordinal, old): lodestar_schedule.part_key(part.ordinal, new)
+        for part in parts
+        for old, new in key_aliases(part.doc.items).items()
+    }
+
+
+def _part_added(
+    st: OnePagerSession,
+    history: History,
+    name: str | None,
+    schedule: tuple[Schedule, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """A schedule ADDED to the Timeline's (LODESTAR 2.7, item 9): derived under the shared
+    swimlane field and include flag, given the next ordinal, merged with the rest — or refused
+    by name, nothing changed. The title, the window and the links stay: no existing item's key
+    moves (:func:`~schedule_forensics.web.lodestar_schedule.part_key`)."""
+    read, sign = schedule
+    source = actions.source_name(name)
+    parts = lodestar_schedule.timeline_parts(st)
+    try:
+        now = lodestar_schedule.add_part(parts, read, source=source, digest=sign)
+    except lodestar_schedule.Refused as refused:
+        return _warn(st, "timeline", str(refused))
+    _put_parts(st, now)
+    st.onepager_links = rebind(
+        st.onepager_links, link_idents(st), actions._labels(st), _part_aliases(now)
+    )
+    added = now[-1].doc
+    shown = lodestar_schedule.shown_names(part.doc.source for part in now)[-1]
+    count = len(read.tasks)
+    tasks = f"{count:,} task" + ("" if count == 1 else "s")
+    drawn = len(added.items)
+    st.onepager_msg = (
+        f"Added {shown} to the Timeline: {tasks}, {drawn:,} drawn with the Timeline's swimlane "
+        f"field and include flag. The Timeline now draws from {len(now)} schedules."
+        f"{actions.name_cut_notice(name)}"
+    )
+    st.onepager_is_error = False
+    label = f"Schedule added: {shown}"
+    history.record(label, before, st, always=True)
+    return _loaded(st, "timeline", label)
+
+
+def _parts(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``parts``: ``action=remove`` and ``part=<ordinal>`` take one schedule off a Timeline that
+    draws from several (LODESTAR 2.7, item 9). The rest keep their ordinals — and so their keys:
+    no other part is renumbered — and one left is the one-file Timeline of that file, whose
+    links find their items again by the part's own keys. Refused by name, nothing changed, on
+    Compare, for any other action, or for a schedule the Timeline does not draw from."""
+    if page == "compare":
+        return _warn(st, page, _PARTS_ACTION)
+    verb = (params.get("action") or "").strip().lower()
+    typed = (params.get("part") or "").strip()
+    if verb != "remove" or _ORDINAL.fullmatch(typed) is None:
+        return _warn(st, page, _PARTS_ACTION)
+    parts = lodestar_schedule.timeline_parts(st)
+    names = lodestar_schedule.shown_names(part.doc.source for part in parts)
+    gone = [at for at, part in enumerate(parts) if part.ordinal == int(typed)]
+    if len(parts) < 2 or not gone:
+        return _warn(st, page, _NOT_A_PART)
+    shown = names[gone[0]]
+    now = tuple(part for part in parts if part.ordinal != int(typed))
+    _put_parts(st, now)
+    # one left: its items take their bare keys back — a link finds its item by the part's key
+    aliases = _part_aliases(now)
+    if len(now) == 1:
+        aliases.update(
+            {lodestar_schedule.part_key(now[0].ordinal, it.key): it.key for it in now[0].doc.items}
+        )
+    st.onepager_links = rebind(st.onepager_links, link_idents(st), actions._labels(st), aliases)
+    left = (
+        f"The Timeline now draws from {len(now)} schedules."
+        if len(now) >= 2
+        else f"The Timeline now draws from {now[0].doc.source} alone."
+    )
+    st.onepager_msg, st.onepager_is_error = f"Removed {shown} from the Timeline. {left}", False
+    label = f"Schedule removed: {shown}"
+    history.record(label, before, st, always=True)
+    return Outcome(label, st.onepager_msg, "pass")
 
 
 def _fields_of(doc: OnePagerDoc | None) -> FieldMapping | None:
@@ -490,8 +621,10 @@ def _clear(st: OnePagerSession, history: History, page: str, before: tuple[objec
         st.onepager_compare_msg = said + msg.removeprefix("Both lists cleared")
         return _logged(history, said, before, st)
     schedule = st.onepager is not None and st.onepager.derived == lodestar_schedule.DERIVED
+    several = lodestar_schedule.holds_parts(st)
     actions.clear_list(st)
-    said = "Schedule cleared" if schedule else "List cleared"
+    _no_parts(st)
+    said = "Schedules cleared" if several else "Schedule cleared" if schedule else "List cleared"
     st.onepager_msg = said + (st.onepager_msg or "").removeprefix("List cleared")
     return _logged(history, said, before, st)
 
@@ -559,6 +692,9 @@ def _mapping(
     else:
         slot, doc = "list", st.onepager
         where, whose = "the list slot", "the schedule on the list slot"
+    # a Timeline of several schedules (LODESTAR 2.7, item 9): ONE mapping, every part's
+    several = not compare and lodestar_schedule.holds_parts(st)
+    parts = lodestar_schedule.timeline_parts(st) if several else ()
     if doc is None:
         return _warn(
             st,
@@ -566,7 +702,7 @@ def _mapping(
             f"{where[0].upper()}{where[1:]} holds no schedule: drop a .mpp or MS Project XML "
             "file on it to choose its fields.",
         )
-    if doc.derived == lodestar_schedule.DERIVED and doc.schedule is None:
+    if not parts and doc.derived == lodestar_schedule.DERIVED and doc.schedule is None:
         # WHY it is not held is the document's to say: restored from its record, rebuilt from a
         # deck that lost it, or let go by the session log (never one sentence for all three)
         return _warn(
@@ -594,13 +730,20 @@ def _mapping(
         extras = tuple(key for key in extras if key != remove)
     if add:
         extras = (*extras, add)
+    remapped: tuple[lodestar_schedule.Part, ...] = ()
     try:
         mapping = FieldMapping(
             (get("lane") or "").strip() if "lane" in params else had.lane,
             (get("include") or "").strip() if "include" in params else had.include,
             extras,
         )
-        now = lodestar_schedule.remap(doc, mapping)
+        if parts:
+            remapped = lodestar_schedule.remap_parts(parts, mapping)
+            merged = lodestar_schedule.merge(remapped)
+            assert merged is not None  # two parts or more
+            now = merged
+        else:
+            now = lodestar_schedule.remap(doc, mapping)
     except ValueError as refused:  # Refused, or the mapping's own seventh-extra refusal (B1)
         return _warn(st, page, str(refused))
     if not _differs(doc, now):
@@ -615,20 +758,30 @@ def _mapping(
             actions._compare_labels(st),
             actions._compare_aliases(st),
         )
+    elif remapped:
+        _put_parts(st, remapped)
+        st.onepager_links = rebind(
+            st.onepager_links, link_idents(st), actions._labels(st), _part_aliases(remapped)
+        )
     else:
         st.onepager = now
         st.onepager_links = rebind(
             st.onepager_links, link_idents(st), actions._labels(st), key_aliases(now.items)
         )
+    what = "the schedules" if remapped else "the schedule"
     if now.notes:
-        toast = f"Fields chosen for {whose if compare else 'the schedule'}. {' '.join(now.notes)}"
+        toast = f"Fields chosen for {whose if compare else what}. {' '.join(now.notes)}"
     else:
         # "selected", the card's word: the slide may still leave some of them off (A9)
-        drawn, left = len(now.items), len({uid for uid, _reason in now.left_out})
+        drawn = len(now.items)
+        left = sum(
+            len({uid for uid, _reason in one.left_out})
+            for one in ([part.doc for part in remapped] if remapped else [now])
+        )
         counts = f"{drawn:,} task" + ("" if drawn == 1 else "s") + " selected"
         if left:
             counts += f", {left:,} flagged task" + ("" if left == 1 else "s") + " left out"
-        toast = f"Fields chosen for {whose if compare else 'the schedule'}: {counts}."
+        toast = f"Fields chosen for {whose if compare else what}: {counts}."
     kind = _kind(had, mapping)
     if kind is None:
         label = f"{slot.upper()} schedule fields changed" if compare else "Schedule fields changed"

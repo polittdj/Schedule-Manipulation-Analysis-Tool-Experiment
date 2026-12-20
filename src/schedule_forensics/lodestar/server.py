@@ -106,7 +106,7 @@ from schedule_forensics.web import lodestar_actions as studio_actions
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_launch import lodestar_launch_html
-from schedule_forensics.web.lodestar_schedule import digest
+from schedule_forensics.web.lodestar_schedule import Part, digest
 from schedule_forensics.web.lodestar_shell import NAME, lodestar_page, marking, stopped_page
 from schedule_forensics.web.lodestar_studio import (
     PAGES,
@@ -259,6 +259,8 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     "/onepager-compare/risks": ("risks", "compare"),
     # a schedule's own actions (LODESTAR 2.5, stage C): each form route beside its /api twin
     "/onepager/mapping": ("mapping", "timeline"),
+    # a Timeline of several schedules (LODESTAR 2.7, item 9): remove one of them
+    "/onepager/parts": ("parts", "timeline"),
     "/onepager-compare/mapping": ("mapping", "compare"),
     "/onepager-compare/target": ("target", "compare"),
     "/onepager-compare/slack": ("slack", "compare"),
@@ -341,6 +343,10 @@ class LodestarState:
     session log every committed change is undone and redone from (ADR-0543)."""
 
     onepager: OnePagerDoc | None = None
+    #: the schedules the Timeline draws from when it draws from two or more (LODESTAR 2.7, build
+    #: 2, item 9): each part a one-file document, and ``onepager`` their merged document
+    #: (``lodestar_schedule.merge``); ``()`` while the Timeline draws from one schedule or none
+    onepager_parts: tuple[Part, ...] = ()
     onepager_title: str = ""
     onepager_msg: str | None = None
     onepager_is_error: bool = False

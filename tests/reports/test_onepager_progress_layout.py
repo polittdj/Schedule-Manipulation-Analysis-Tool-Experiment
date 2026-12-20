@@ -253,7 +253,9 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
         names = [f.name for f in fields(cls)]
         assert names[-4:] == list(op.ADDED_2_5_ITEMS), cls
         assert names[-14:-4] == list(op.ADDED_2_4_ITEMS), cls
-    assert [f.name for f in fields(op.OnePagerItem)][-1] == "done_part"
+    # MOVED BY NAME (LODESTAR 2.7, build 2, item 9): the item's last field is now ``file`` (the
+    # task's schedule on a Timeline of several); ``done_part`` stands right before it
+    assert [f.name for f in fields(op.OnePagerItem)][-2:] == ["done_part", "file"]
     assert [f.name for f in fields(oc.CompareRow)][-2:] == ["current_percent", "current_done_part"]
 
 
