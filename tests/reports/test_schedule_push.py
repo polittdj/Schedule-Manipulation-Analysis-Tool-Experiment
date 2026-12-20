@@ -825,6 +825,21 @@ def test_a_leveling_delay_is_counted_in_its_own_format() -> None:
     assert grown.why == "A leveling delay: the file delays it by leveling."
 
 
+def test_a_working_delays_half_minute_is_rounded_up() -> None:
+    """Re-verify N5. A WORKING delay is stored in tenths of a minute and counted rounded half up.
+    The case of :func:`test_a_leveling_delay_is_counted_in_its_own_format` (CURRENT's 21 two
+    working days, 960 minutes, after 19's finish) with 4805 tenths (480.5 minutes, format 7) in
+    both files: 481 minutes counted leave 479 — under one working day, so 19 drives, and it moved:
+    pushed by 19. Rounded down (480) the link would leave exactly a day and 21 read "leveling".
+    Red on the ``workround`` mutant (``tenths // 10``). The year-9999 guard beside it is not
+    reachable from a file MS Project writes (its dates end in 2149): recorded, not tested."""
+    current = _set(
+        _set(_tp4(5), 21, "Start", "2026-05-27T08:00:00"), 21, "Finish", "2026-06-16T17:00:00"
+    )
+    push = _push(_leveled(_tp4(4), 21, 4805, 7), _leveled(current, 21, 4805, 7), 21)
+    assert (push.pushed, push.reason) == ((19,), "")
+
+
 def _hard_24h(lag_hours: int) -> tuple[str, str]:
     """Hard_File_updated → _updated2 with UID 14 (24-hour calendar 10, one block) given an FS
     lag of ``lag_hours`` working hours (format 5) from UID 7 in both files, and CURRENT's 14
@@ -863,6 +878,57 @@ def test_a_link_end_in_the_one_block_calendars_early_window_is_refused_by_name()
         "cannot measure working time."
     )
     assert _push(*_hard_24h(3), 14).pushed == (7,)
+
+
+def _moved(xml: str, uid: int, **when: str) -> str:
+    """``xml`` with task ``uid``'s ``Start`` / ``Finish`` set as given (ISO text)."""
+    for tag, text in when.items():
+        xml = _set(xml, uid, tag, text)
+    return xml
+
+
+def test_an_end_at_exactly_the_project_starts_time_is_measured_not_refused() -> None:
+    """Re-verify N2 (a). The window is [00:00, the project start's time) — 08:00 itself is where
+    the ruler's day begins, so it measures it. Hard_File_updated → _updated2's UID 14 (24-hour
+    calendar, one block) with a 15 h lag from 7 (Thu 17:00) starts at Fri 08:00 exactly: 7 pushed
+    14, never "window". Red on the ``window_le`` mutant (``<`` → ``<=``)."""
+    push = _push(*_hard_24h(15), 14)
+    assert (push.pushed, push.reason) == ((7,), "")
+
+
+def test_a_predecessor_end_in_the_window_is_refused_by_name() -> None:
+    """Re-verify N2 (b). The PREDECESSOR's controlling end in the window is refused too, though
+    the successor's end is not. The 7 h case of :func:`_hard_24h` with CURRENT's 7 finishing at
+    Fri 02:00 (9 h later) and 14 shifted 9 h with it (Fri 09:00): "window", 1 link. Red on the
+    ``window_succonly`` mutant (the predecessor's end not checked), which answers 7."""
+    prior, current = _hard_24h(7)
+    current = _moved(current, 7, Finish="2026-10-30T02:00:00")  # 7 still starts Thu 08:00
+    current = _moved(current, 14, Start="2026-10-30T09:00:00", Finish="2026-11-03T00:00:00")
+    push = _push(prior, current, 14)
+    assert (push.pushed, push.reason, push.count) == ((), "window", 1)
+
+
+def test_an_ff_links_successor_finish_in_the_window_is_refused_by_name() -> None:
+    """Re-verify N2 (c). For an FF (or SF) link the successor end measured is its FINISH. The 7 h
+    case of :func:`_hard_24h` with 7 → 14 made finish-to-finish (Type 0) in both files and
+    CURRENT's 14 starting Fri 10:00 (outside the window) and finishing Sat 02:00 (inside it):
+    "window", 1 link. Red on the ``window_succstart`` mutant (the successor's START measured for
+    every type)."""
+    prior, current = (_link(x, 14, 7, Type="0") for x in _hard_24h(7))
+    current = _moved(current, 14, Start="2026-10-30T10:00:00", Finish="2026-10-31T02:00:00")
+    push = _push(prior, current, 14)
+    assert (push.pushed, push.reason, push.count) == ((), "window", 1)
+
+
+def test_an_fnet_earlier_on_the_finish_day_holds_nothing() -> None:
+    """Re-verify N3. A finish constraint is dated on the finish when its date IS the stored
+    finish, not the same day: v4→v5 UID 21 (not driven; finish Fri 06-12 17:00) with a new
+    Finish No Earlier Than at 06-12 08:00 stays "undriven". Red on the ``fin_datecmp`` mutant
+    (a date-only comparison), which reads "constraint"."""
+    prior, current = _undriven21(4), _undriven21(5)
+    assert _finish_of(current, 21) == "2026-06-12T17:00:00"
+    push = _push(prior, _held21(current, "6", "2026-06-12T08:00:00"), 21)
+    assert (push.pushed, push.reason) == ((), "undriven")
 
 
 def test_a_start_constraint_that_did_not_change_is_not_why_a_task_slipped() -> None:
