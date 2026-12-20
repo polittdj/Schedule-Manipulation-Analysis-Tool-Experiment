@@ -1721,12 +1721,14 @@ def _timeline_slide(
             # parser's own distinction); a risk has no such column
             complete=record_complete(p.done, p.kind, lay.status_label, lay.legend),
             key=p.key,
-            kind=p.kind,
+            # an item ADDED BY HAND says so (LODESTAR 2.8, item 8) whatever the mark — only it:
+            # every other shape's alt text is what it was. Its kind is ``manual``, never
+            # ``item``: a reader that rebuilds a list from a deck's ITEM shapes — LODESTAR 2.7's
+            # included — never turns it into a row of the list (measured on the released 2.7.0)
+            kind="manual" if p.manual else p.kind,
             prob=p.prob,
             impact=p.impact,
             **_ids(uid=p.uid, **_handed(facts, p.uid, p.kind)),
-            # an item ADDED BY HAND says so (LODESTAR 2.8, item 8) whatever the mark — only it:
-            # every other shape's alt text is what it was
             **({"manual": True} if p.manual else {}),
         )
         if p.kind == "risk":

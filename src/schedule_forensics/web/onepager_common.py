@@ -120,14 +120,20 @@ def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str) -> str:
     it for its own sink.
 
     A Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) names every file —
-    ``Sources: a.mpp + b.mpp`` — each name within its share of :data:`SOURCE_NAMES_CHARS`."""
+    ``Sources: a.mpp + b.mpp`` — each name within its share of :data:`SOURCE_NAMES_CHARS`.
+
+    Items ADDED BY HAND (LODESTAR 2.8, item 8) are counted, and said: ``7 items (1 added by
+    hand)``; a Timeline of hand items alone names its source ``Added by hand``. A slide with none
+    says what it always said."""
+    hand = sum(1 for it in doc.items if it.manual)
+    count = f"{len(doc.items)} items" + (f" ({hand} added by hand)" if hand else "")
     if len(doc.files) >= 2:
         return (
-            f"Sources: {_source_names(doc.files)} · {len(doc.items)} items · generated "
+            f"Sources: {_source_names(doc.files)} · {count} · generated "
             f"{made.isoformat()} by {generator}"
         )
     return (
-        f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
+        f"Source: {doc.source or _layout.HAND_FILE} · {count} · generated {made.isoformat()} "
         f"by {generator}"
     )
 

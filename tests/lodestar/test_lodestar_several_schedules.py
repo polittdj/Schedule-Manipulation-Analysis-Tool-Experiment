@@ -1035,7 +1035,8 @@ def _without_add_control(rail: str) -> str:
     """The rail with item 9's one new control taken off BY NAME — the "Add another schedule"
     drop zone (``id=lsDropAdd``) — and, since LODESTAR 2.8 (build 3, item 11), the swimlane
     colours' form (``id=lsColours``: a NEW rail control, the one move of the default state's
-    studio — no colour is chosen here, so nothing else moves), and nothing else."""
+    studio — no colour is chosen here, so nothing else moves), and the "Added by hand" section
+    (``id=lsHand``, item 8: a NEW rail section, nothing else moves), and nothing else."""
     found = re.findall(r"<form class=ls-drop id=lsDropAdd .*?</form>", rail, flags=re.S)
     assert len(found) <= 1
     rail = rail.replace(found[0], "") if found else rail
@@ -1045,7 +1046,12 @@ def _without_add_control(rail: str) -> str:
         flags=re.S,
     )
     assert len(colours) == 1  # every one-file Timeline here draws a slide
-    return rail.replace(colours[0], "")
+    rail = rail.replace(colours[0], "")
+    # LODESTAR 2.8 (build 3, item 8): the "Added by hand" section, a NEW rail section on every
+    # Timeline — named and taken off; with no hand item nothing else of the studio moves
+    hand = re.findall(r"<section class=ls-sec id=lsHand>.*?</section>", rail, flags=re.S)
+    assert len(hand) == 1
+    return rail.replace(hand[0], "")
 
 
 #: Verify F6 (lead A189's ruling, after the base tree): a bar in progress whose file stores a Stop

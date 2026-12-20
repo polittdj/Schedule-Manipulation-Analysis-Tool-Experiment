@@ -897,6 +897,21 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         # LODESTAR 2.8 (build 3, item 11): a swimlane's colour changes no word of the line
         coloured = _call(live, "colours", page=t, lane1="Dallas", colour1="Rose")
         assert after(live, t, coloured, "colours") == line
+        # LODESTAR 2.8 (build 3, item 8): an item added by hand is counted, and said
+        handed_in = _call(
+            live,
+            "manual",
+            page=t,
+            name="By hand",
+            kind="milestone",
+            start="2026-04-01",
+            lane="Dallas",
+        )
+        assert after(live, t, handed_in, "manual") == (
+            "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by "
+            "LODESTAR"
+        )
+        assert after(live, t, _call(live, "manual", page=t, action="clear"), "manual") == line
         # LODESTAR 2.7 (build 2, item 9): a Timeline of TWO schedules names both files, and the
         # line goes back to one file when one is removed (``parts``)
         upload(live, "March.xml", cc.PRIOR_XML)
