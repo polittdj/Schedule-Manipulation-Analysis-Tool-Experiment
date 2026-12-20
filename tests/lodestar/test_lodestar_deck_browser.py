@@ -52,8 +52,16 @@ H_CENSUS = {
     # — it is named once now). No id moved. Was:
     #     "/onepager": (599, 92, "769628da7e5ba64a", 143),
     #     "/onepager-compare": (883, 99, "ccbc287568f5ab48", 194),
-    "/onepager": (606, 92, "769628da7e5ba64a", 143),
-    "/onepager-compare": (911, 99, "ccbc287568f5ab48", 193),
+    # MOVED BY NAME 606 -> 670, 911 -> 975, ids 92 -> 96 and 99 -> 103 (LODESTAR 2.8, build 3,
+    # item 11), measured 2026-12-20 in the same browser: every added element is the swimlane
+    # colours' form (``#lsColours``: 64 elements on each page — three swimlanes' hidden name,
+    # label and list of eleven), and the four new ids are exactly ``lsColours``, ``lsColour1``,
+    # ``lsColour2``, ``lsColour3``. With that form removed from the live page the census is the
+    # line below, id sha and all (builder A's probe). The slide's svg did not move. Was:
+    #     "/onepager": (606, 92, "769628da7e5ba64a", 143),
+    #     "/onepager-compare": (911, 99, "ccbc287568f5ab48", 193),
+    "/onepager": (670, 96, "c23c9eefd76e7b4e", 143),
+    "/onepager-compare": (975, 103, "5d0b77849fe7e3c7", 193),
 }
 CENSUS = """() => {
   const all = [...document.querySelectorAll('body *')]

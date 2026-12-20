@@ -894,6 +894,9 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         assert after(live, t, _call(live, "clear", page=t), "clear") is None
         line = after(live, t, _call(live, "example", page=t), "example")
         assert line == "Source: example-list.xlsx · 6 items · generated 2026-03-09 by LODESTAR"
+        # LODESTAR 2.8 (build 3, item 11): a swimlane's colour changes no word of the line
+        coloured = _call(live, "colours", page=t, lane1="Dallas", colour1="Rose")
+        assert after(live, t, coloured, "colours") == line
         # LODESTAR 2.7 (build 2, item 9): a Timeline of TWO schedules names both files, and the
         # line goes back to one file when one is removed (``parts``)
         upload(live, "March.xml", cc.PRIOR_XML)
