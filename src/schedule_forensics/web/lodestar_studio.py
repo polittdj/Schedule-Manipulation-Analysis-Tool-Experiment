@@ -2065,10 +2065,10 @@ def _list_section(st: OnePagerSession) -> str:
             f"{_drop_form(st)}<div class=ls-row>{_example_form('timeline')}</div>",
             tour="drop",
         )
-    if _list_waits(st):
-        assert st.onepager is not None
+    doc = st.onepager
+    if doc is not None and _list_waits(st):
         parts = timeline_parts(st) if holds_parts(st) else ()
-        return _sec("1 · The list", _schedule_card(st.onepager, "list", parts=parts))
+        return _sec("1 · The list", _schedule_card(doc, "list", parts=parts))
     return ""
 
 
