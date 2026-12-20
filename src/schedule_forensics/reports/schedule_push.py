@@ -16,14 +16,22 @@ nowhere (LAW 1, G49).
   (:func:`~.schedule_slack.driving_slack`'s rules) — and X itself in that network;
 * each link's RELATIONSHIP SLACK is :func:`~.schedule_slack.link_free` — its free time on X's
   calendar between the ends its type names, less its lag — the per-link arithmetic of driving
-  slack WITHOUT X's own slack added;
+  slack WITHOUT X's own slack added — less X's own LEVELING DELAY, in the delay's own format
+  (verify F1, lead A189's ruling of 2026-12-20: MS Project places a leveled task at its
+  logic's date plus the delay): an ELAPSED delay (formats 4, 6, 8, 10, 12 and their estimated
+  twins 36-44) is added, as clock time, to the predecessor's controlling end before that end is
+  measured; a WORKING delay (3, 5, 7, 9, 11; 35-43) is subtracted as the working minutes it
+  stores (tenths of a minute, rounded half up). A delay in a percent or an unrecognised format
+  is not counted (no tracked file stores one: every delay is format 7 or 8);
 * DRIVING: the links at the minimum, when that minimum is under one working day of the PROJECT
   calendar's day (the engine's ``on_driving_path`` axis: whole days, floored, at most 0 —
   ``engine/driving_slack.py:396``); every link at the minimum is driving (ties are common);
 * PUSHED: a driving link whose predecessor's CONTROLLING end — its finish for FS and FF, its start
   for SS and SF — is stored LATER in CURRENT than in PRIOR; a driving link that PRIOR does not
   hold (the same two tasks and type), or whose predecessor PRIOR does not hold, is listed too,
-  marked ``(logic added)`` — new logic that drives X is a push the file states;
+  marked ``(logic added)`` — new logic that drives X is a push the file states. Unless X's
+  leveling delay GREW since PRIOR (none in PRIOR counts as 0; the stored tenths compared): then
+  the delay is named (``leveling``) and no predecessor is (F1);
 * a task with an Actual Start in BOTH files was already STARTED at PRIOR: its start is history,
   so its FS and SS links are never a push; its driving links are looked for among its FF and SF
   links alone. A task that started BETWEEN the two files is judged on all its links: its start
@@ -39,24 +47,38 @@ given). Two REFUSALS come before any link is judged, for there is nothing true t
    target the same way);
 2. ``lag`` — one of the links to be judged has a lag in a percent, an elapsed or an unrecognised
    format (:attr:`~.schedule_read.SchedLink.exact` false), which driving slack refuses to convert:
-   no minimum can be stated.
+   no minimum can be stated;
+3. ``window`` — on X's calendar, when it has ONE working block (a 24-hour calendar, say), an end
+   one of the links to be judged is measured at falls between midnight and the project start's
+   time of day: the ruler counts each day from that time (``schedule_slack._Ruler._contiguous``,
+   the engine's own ruler, not changed here: verify F2, lead A189's ruling), so it cannot measure
+   such an end — no minimum can be stated;
+4. ``inactive`` — X is inactive: it is not in the schedule's logic, so no link into it is judged
+   (verify F4; decided once no link has qualified, which for an inactive X is always, since none
+   is judged — so after the two refusals above, which judge no link of an inactive X either).
 
 Then, if a link qualifies, its Unique ID is given and no reason. Else the facts the FILE states
 about X itself come first, then what cannot be traced, then what the traced logic shows:
 
-3. ``constraint`` — X carries a Start No Earlier Than or Must Start On constraint whose date is
-   X's stored start, or the status date's day;
-4. ``leveling`` — X carries a leveling delay (:attr:`~.schedule_read.SchedTask.leveling_delay`);
-5. ``summary`` — logic links into X come from a summary task, which no trace follows (driving
+5. ``constraint`` — X carries a Start No Earlier Than or Must Start On constraint whose date is
+   X's stored start, or the status date's day, or a Finish No Earlier Than or Must Finish On whose
+   date is X's stored finish (verify F4) — and the end it holds moved later since PRIOR, or PRIOR
+   does not carry that constraint with that date (verify F3: a constraint that held the same end
+   at the same date in both files is not why X slipped);
+6. ``leveling`` — X carries a leveling delay (:attr:`~.schedule_read.SchedTask.leveling_delay`)
+   and no moved driving link pushed it, or its delay grew since PRIOR (F1);
+7. ``summary`` — logic links into X come from a summary task, which no trace follows (driving
    slack's own "summary" note): a push through one cannot be seen, so none is claimed;
-6. ``sequence`` — OUT OF SEQUENCE: the minimum is below zero (X sits earlier than a predecessor's
+8. ``sequence`` — OUT OF SEQUENCE: the minimum is below zero (X sits earlier than a predecessor's
    logic allows) and no driving link moved;
-7. ``own`` — X's own duration or progress: driving links exist and none moved, or X was started
+9. ``own`` — X's own duration or progress: driving links exist and none moved, or X was started
    at PRIOR and no FF / SF link pushed it;
-8. ``none`` — no predecessor: no link into X comes from the traced network (or from a summary);
-   (after ``none``) also ``own``: X started between the files and no link into it drives it;
-9. ``undriven`` — not driven: X is not started, its nearest predecessor leaves it at least one
-   working day, and the file records no constraint or leveling delay that holds it there.
+10. ``none`` — no predecessor: no link into X comes from the traced network (or from a summary);
+    (after ``none``) also ``own``: X started between the files and no link into it drives it;
+    or (verify F3) no link into it drives it and a constraint holds it, the same in both files,
+    at an end that did not move later — its sentence names the constraint;
+11. ``undriven`` — not driven: X is not started, its nearest predecessor leaves it at least one
+    working day, and the file records no constraint or leveling delay that holds it there.
 
 Standard library only (LODESTAR carries it); no I/O. Linear in the links: one pass indexes each
 schedule, and a slipped task costs its own links (never a driving-slack trace per slip).
@@ -75,12 +97,14 @@ from schedule_forensics.reports.schedule_read import (
     _parse_datetime,
     value,
 )
-from schedule_forensics.reports.schedule_slack import _LAST_MEASURED, Rulers, link_free
+from schedule_forensics.reports.schedule_slack import _LAST_MEASURED, Rulers, _Ruler, link_free
 
 #: Every reason a slipped task can be given instead of a Unique ID, in the order they are decided.
 REASONS = (
     "summary-task",
     "lag",
+    "window",
+    "inactive",
     "constraint",
     "leveling",
     "summary",
@@ -92,6 +116,12 @@ REASONS = (
 #: The constraint codes that hold a task's START at a date: Must Start On (2), Start No Earlier
 #: Than (4) — ``schedule_read._CONSTRAINT_NAMES``.
 _START_CONSTRAINTS = {"2": "Must Start On", "4": "Start No Earlier Than"}
+#: ...and its FINISH (verify F4): Must Finish On (3), Finish No Earlier Than (6).
+_FINISH_CONSTRAINTS = {"3": "Must Finish On", "6": "Finish No Earlier Than"}
+#: ``LevelingDelayFormat`` codes of an ELAPSED delay (clock time) and of a WORKING one (working
+#: time), estimated twins included (MSPDI's duration formats).
+_ELAPSED_FORMATS = frozenset({4, 6, 8, 10, 12, 36, 38, 40, 42, 44})
+_WORKING_FORMATS = frozenset({3, 5, 7, 9, 11, 35, 37, 39, 41, 43})
 #: A link type's controlling end on its PREDECESSOR: the finish for FS and FF, the start for SS
 #: and SF (``schedule_slack.link_free``'s ``pred_at``).
 _FROM_FINISH = frozenset({"FS", "FF"})
@@ -164,11 +194,16 @@ def reason_sentence(
             f"Not traced: the lag on {links} into it is in a percent, an elapsed or an "
             "unrecognised format, which this program does not convert to working time."
         ),
-        "constraint": (
-            f"A constraint: it carries a {detail} constraint dated on its start."
-            if not detail.endswith("status date")
-            else f"A constraint: it carries a {detail}."
+        "window": (
+            f"Not traced: {links} into it {'ends' if count == 1 else 'end'} between midnight "
+            "and the project start's time of day on a calendar with one working block (a "
+            "24-hour calendar, say), where this program cannot measure working time."
         ),
+        "inactive": (
+            "An inactive task: it is not part of the schedule's logic, so no predecessor link is "
+            "traced to it."
+        ),
+        "constraint": f"A constraint: it carries a {detail}.",
         "leveling": "A leveling delay: the file delays it by leveling.",
         "summary": (
             f"Logic through a summary: {links} into it "
@@ -184,6 +219,9 @@ def reason_sentence(
             "Its own duration or progress: it started since the earlier file, and none of its "
             "predecessors drives it."
             if not named and detail == _STARTED_SINCE
+            else f"Its own duration or progress: it carries the same {detail} in both files, "
+            "the end it holds did not move later, and none of its predecessors drives it."
+            if not named and detail
             else "Its own duration or progress: it had started by the earlier file, and no "
             "finish-to-finish or start-to-finish predecessor pushed it (its start is history)."
             if not named
@@ -218,19 +256,70 @@ def _controlling(task: SchedTask, kind: str) -> dt.datetime | None:
     return task.finish if kind in _FROM_FINISH else task.start
 
 
-def _constraint(task: SchedTask, status: dt.datetime | None) -> str:
-    """The constraint that holds ``task``'s start, as a phrase — ``""`` when none does: a Must
-    Start On or Start No Earlier Than whose date is the task's stored start, or on the status
-    date's day."""
-    name = _START_CONSTRAINTS.get(value(task, "std:Constraint Type").strip())
+def _held(task: SchedTask) -> tuple[str, str]:
+    """``task``'s constraint as the file stores it: ``(type code, date text)``."""
+    return (
+        value(task, "std:Constraint Type").strip(),
+        value(task, "std:Constraint Date").strip(),
+    )
+
+
+def _later(now: dt.datetime | None, then: dt.datetime | None) -> bool:
+    """Whether an end stored ``now`` in CURRENT moved later than ``then`` in PRIOR — or PRIOR
+    stores none to compare with."""
+    return then is None or (now is not None and now > then)
+
+
+def _constraint(
+    task: SchedTask, earlier: SchedTask | None, status: dt.datetime | None
+) -> tuple[str, bool]:
+    """The constraint that holds ``task``, as the phrase its sentence carries — ``""`` when none
+    does: a Must Start On or Start No Earlier Than whose date is the task's stored start, or on
+    the status date's day; a Must Finish On or Finish No Earlier Than (verify F4) whose date is
+    its stored finish — and whether it can be why the task moved (verify F3): the end it holds
+    moved later since ``earlier`` (PRIOR's task), or PRIOR does not carry the same constraint at
+    the same date (or does not hold the task). A constraint that cannot is the task's own
+    reason's fact, never a "constraint"."""
+    code, _date = _held(task)
     when = _parse_datetime(value(task, "std:Constraint Date") or None)
-    if name is None or when is None:
-        return ""
-    if when == task.start:
-        return name
-    if status is not None and when.date() == status.date():
-        return f"{name} constraint dated on the status date"
-    return ""
+    if when is None:
+        return "", False
+    changed = earlier is None or _held(earlier) != _held(task)
+    start, finish = _START_CONSTRAINTS.get(code), _FINISH_CONSTRAINTS.get(code)
+    if start is not None:
+        moved = changed or _later(task.start, earlier.start if earlier else None)
+        if when == task.start:
+            return f"{start} constraint dated on its start", moved
+        if status is not None and when.date() == status.date():
+            return f"{start} constraint dated on the status date", moved
+    if finish is not None and when == task.finish:
+        return f"{finish} constraint dated on its finish", changed or _later(
+            task.finish, earlier.finish if earlier else None
+        )
+    return "", False
+
+
+def _delay(task: SchedTask) -> tuple[dt.timedelta, int]:
+    """``task``'s leveling delay as the relationship slack counts it (verify F1): ``(clock time
+    added to a predecessor's controlling end, working minutes subtracted)`` — one of them, by its
+    format; ``(0, 0)`` for none, or a format neither elapsed nor working."""
+    tenths, fmt = task.leveling_delay, task.leveling_delay_format
+    if not tenths or fmt is None:
+        return dt.timedelta(0), 0
+    if fmt in _ELAPSED_FORMATS:
+        return dt.timedelta(minutes=tenths / 10), 0
+    if fmt in _WORKING_FORMATS:
+        return dt.timedelta(0), (tenths + 5) // 10
+    return dt.timedelta(0), 0
+
+
+def _in_window(ruler: _Ruler, when: dt.datetime) -> bool:
+    """Whether ``when`` falls where ``ruler`` cannot measure it (verify F2): on a calendar with ONE
+    working block (``day_segments`` empty: the contiguous ruler) between midnight and the project
+    start's time of day."""
+    if ruler.segments:
+        return False
+    return when.hour * 60 + when.minute < ruler.start.hour * 60 + ruler.start.minute
 
 
 class _Index:
@@ -284,21 +373,38 @@ def _push(
     inexact = [link for link in traced if not link.exact]
     if inexact:
         return Push(uid, reason="lag", count=len(inexact))
+    clock, working = _delay(task)
+    if clock and any(
+        _LAST_MEASURED - clock < now.tasks[link.pred].finish  # type: ignore[operator]
+        for link in traced
+    ):
+        clock = dt.timedelta(0)  # past the year 9999 no clock time is left to add: not counted
     dated: dict[int, tuple[dt.datetime, dt.datetime]] = {}
     for link in traced:
         for end in (link.pred, link.succ):
             if end not in dated:
                 first, last = now.tasks[end].start, now.tasks[end].finish
                 if first is not None and last is not None:  # always: both ends are in the network
-                    dated[end] = (first, last)
+                    # a predecessor's ends carry X's elapsed delay (F1); X's own are as stored
+                    shift = clock if end != uid else dt.timedelta(0)
+                    dated[end] = (first + shift, last + shift)
     ruler = rulers.of(task)
-    slack = {id(link): link_free(link, ruler, dated) for link in traced}
+    unmeasured = [
+        link
+        for link in traced
+        if _in_window(ruler, dated[link.succ][1 if link.kind in _ON_FINISH else 0])
+        or _in_window(ruler, dated[link.pred][1 if link.kind in _FROM_FINISH else 0])
+    ]
+    if unmeasured:
+        return Push(uid, reason="window", count=len(unmeasured))
+    slack = {id(link): link_free(link, ruler, dated) - working for link in traced}
     least = min(slack.values(), default=None)
     driving = (
         [link for link in traced if slack[id(link)] == least]
         if least is not None and least // per_day <= 0
         else []
     )
+    grew = task.leveling_delay > (earlier.leveling_delay if earlier is not None else 0)
     pushed: set[int] = set()
     added: set[int] = set()
     for link in driving:
@@ -310,10 +416,12 @@ def _push(
         then, later = _controlling(before, link.kind), _controlling(now.tasks[link.pred], link.kind)
         if then is not None and later is not None and later > then:
             pushed.add(link.pred)
-    if pushed:
+    if pushed and not grew:
         return Push(uid, pushed=tuple(sorted(pushed)), added=tuple(sorted(added)))
-    held = _constraint(task, status)
-    if held:
+    if not task.active:
+        return Push(uid, reason="inactive")
+    held, why = _constraint(task, earlier, status)
+    if held and why:
         return Push(uid, reason="constraint", detail=held)
     if task.leveling_delay:
         return Push(uid, reason="leveling")
@@ -334,4 +442,6 @@ def _push(
         return Push(uid, reason="none")
     if started_now:
         return Push(uid, reason="own", detail=_STARTED_SINCE)
+    if held:  # F3: a constraint holds it where PRIOR's did — not why it moved, and not undriven
+        return Push(uid, reason="own", detail=held)
     return Push(uid, reason="undriven")

@@ -70,6 +70,12 @@ Item 9 (a Timeline from several schedules) is **not** in it. It comes in test bu
 | 386 | — | a leveling delay |
 | 387 | 386 | |
 
+**Amended after build 2's verifier (finding F1, lead A189's ruling; this is NOT what test 1's pyz shows).**
+From test build 2 on, a task's leveling delay is counted in the relationship slack, in the delay's own format.
+- **178** and **179** are then pushed by **147**. Their delays shrank, and 147 moved 17 days. Test 1 showed "a leveling delay" for both.
+- **157** and **386** still show "a leveling delay": theirs grew from none.
+- Every other row above is unchanged.
+
 ## The rule item 2 uses, in plain words
 
 For each slipped task (its finish is later in the current file), LODESTAR looks at its **immediate** predecessors in the current file. "Driving" means the predecessors with the least relationship slack, when that is under one working day. "Pushed" means a driving predecessor whose finish (for FS and FF links) or start (for SS and SF links) moved later since the prior file. Every tie is listed.
