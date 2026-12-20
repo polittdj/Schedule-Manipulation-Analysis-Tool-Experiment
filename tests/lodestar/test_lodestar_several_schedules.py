@@ -952,6 +952,34 @@ def _without_add_control(rail: str) -> str:
     return rail.replace(found[0], "") if found else rail
 
 
+#: Verify F6 (lead A189's ruling, after the base tree): a bar in progress whose file stores a Stop
+#: NOT AFTER its Start (EVM1's UID 17) is named in words of its own on the PAGE. The base tree
+#: said "no Stop date" of it. Taken back to the base's words BY NAME (new -> old), page only —
+#: so the one-file negative check still holds every other byte of the studio state to the base.
+F6_WORDS = (
+    (
+        "in progress and the Stop date the file records for it is not after its Start",
+        "in progress and the file records no Stop date for it",
+    ),
+    (
+        "in progress, the file&#x27;s Stop date is not after its Start",
+        "in progress, the file records no Stop date",
+    ),
+    (
+        "in progress, the file's Stop date is not after its Start",
+        "in progress, the file records no Stop date",
+    ),
+)
+
+
+def _as_base_words(state: bytes) -> bytes:
+    """The studio state with verify F6's page words taken back to the base tree's, by name."""
+    text = state.decode("utf-8")
+    for new, old in F6_WORDS:
+        text = text.replace(new, old)
+    return text.encode("utf-8")
+
+
 def _one_file_bytes(name: str) -> dict[str, bytes]:
     """A one-file Timeline of ``name`` (its fields chosen, a Phase column, a link) — its three
     exports, its record and its studio state — as bytes."""
@@ -963,7 +991,9 @@ def _one_file_bytes(name: str) -> dict[str, bytes]:
     out["record"] = sp.payload_bytes(sp.build_payload(st, "timeline", program=GEN))
     state = studio_state(st, lh.History(), "timeline", TODAY, TODAY)
     state["regions"]["rail"] = _without_add_control(state["regions"]["rail"])
-    out["state"] = json.dumps(state, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    out["state"] = _as_base_words(
+        json.dumps(state, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    )
     return out
 
 
