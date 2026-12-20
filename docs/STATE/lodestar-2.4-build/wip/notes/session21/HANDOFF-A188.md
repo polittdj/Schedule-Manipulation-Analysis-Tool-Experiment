@@ -89,3 +89,10 @@ docs/STATE/HANDOFF.md rotation: that and the session-close ritual happen at buil
   recon's own cites caught it.
 - A lead rewording of one UI sentence moved two censuses (deck-studio digests, sheet-word TABLE). Grep the census
   modules for a reworded constant before pushing.
+
+## Addendum (06:45Z): B3 finished after the hand-off
+- B3 (item 9) completed with 5 commits, HEAD `2183ec6`. All are pushed to `claude/lodestar-2-7-b3-item9-wip`.
+- Its full structured return is in `session21/B3-RETURN.json`. A188 did NOT verify any of it. The next lead reads it
+  whole and re-verifies every claim before integrating (QC-1/QC-2): the one-file byte-identical negative check, the G36
+  bound at 8, format 5, and 2.6.0's refusal.
+- So the next lead VERIFIES and INTEGRATES B3's branch rather than relaunching a builder.

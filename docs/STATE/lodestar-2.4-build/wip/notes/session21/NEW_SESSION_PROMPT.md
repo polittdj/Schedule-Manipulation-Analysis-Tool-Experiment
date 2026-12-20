@@ -12,7 +12,7 @@ Read get_session's rate limits before any fan-out.
 
 Then:
 - (1) Read CI on the branch head.
-- (2) Finish item 9 from branch `claude/lodestar-2-7-b3-item9-wip`: one Opus-high builder under B3-BRIEF.md, then
+- (2) Item 9 is BUILT on branch `claude/lodestar-2-7-b3-item9-wip` (B3 finished; see the addendum and B3-RETURN.json): re-verify its claims, merge it into the build branch, then
   integrate and re-pin once.
 - (3) Take the operator's test1 PASS/FAIL, and fix any FAIL.
 - (4) One verifier (Fable if the operator confirms headroom, else Opus as a recorded deviation), then test build 2.
