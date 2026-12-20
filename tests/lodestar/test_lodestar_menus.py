@@ -142,7 +142,10 @@ class _Tree(HTMLParser):
         self.els: list[tuple[str, dict[str, str], tuple[tuple[str, str, str], ...]]] = []
         self.ids: list[str] = []
         self.nested: list[str] = []
+        #: per element (as ``els``): is it, or an element it is inside, ``hidden``?
+        self.hidden: list[bool] = []
         self._stack: list[tuple[str, str, str]] = []
+        self._hid: list[bool] = []
         self.feed(text)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -150,10 +153,13 @@ class _Tree(HTMLParser):
         if tag == "form" and any(t == "form" for t, _i, _c in self._stack):
             self.nested.append(a.get("action", ""))
         self.els.append((tag, a, tuple(self._stack)))
+        under = "hidden" in a or any(self._hid)
+        self.hidden.append(under)
         if "id" in a:
             self.ids.append(a["id"])
         if tag not in self.VOID:
             self._stack.append((tag, a.get("id", ""), a.get("class", "")))
+            self._hid.append(under)
 
     def handle_endtag(self, tag: str) -> None:
         if tag in self.VOID:
@@ -161,6 +167,7 @@ class _Tree(HTMLParser):
         for at in range(len(self._stack) - 1, -1, -1):
             if self._stack[at][0] == tag:
                 del self._stack[at:]
+                del self._hid[at:]
                 return
 
     def inside(self, ident: str) -> list[tuple[str, dict[str, str]]]:
@@ -577,6 +584,25 @@ def test_the_marking_switch_stays_in_the_header_out_of_every_menu(state: str, pa
     assert [t for t, _i, _c in up].count("header") == 1, up
     assert not any(t == "details" or i == "lsBar" for t, i, _c in up), up
     assert tree.nested == [], tree.nested
+    # STRENGTHENED (builder B2: the brief's mutant "the marking switch moved into a menu", made
+    # as a header form left in place but ``hidden`` plus a /marking form in the File menu,
+    # SURVIVED the three lines above): the page has ONE form that switches the marking — the
+    # header's — and neither it nor its button, nor anything they are inside, is hidden
+    switches = [
+        (i, up, hid)
+        for i, ((t, a, up), hid) in enumerate(zip(tree.els, tree.hidden, strict=True))
+        if t == "form" and a.get("action") == "/marking"
+    ]
+    assert len(switches) == 1, [[x for x, _i, _c in up] for _n, up, _h in switches]
+    _n, form_up, form_hidden = switches[0]
+    assert [t for t, _i, _c in form_up].count("header") == 1, form_up
+    assert not form_hidden, "the marking switch's form is hidden"
+    button = [
+        hid
+        for (t, a, _u), hid in zip(tree.els, tree.hidden, strict=True)
+        if a.get("id") == "lsMarking"
+    ]
+    assert button == [False], button
 
 
 def test_the_palette_offers_the_hand_items_and_the_colours() -> None:
