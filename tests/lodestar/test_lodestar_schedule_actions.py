@@ -83,7 +83,7 @@ UNKNOWN_SLOT = "Unknown slot — choose the fields of the PRIOR or the CURRENT s
 EXCEL_FIELDS = "An Excel list's swimlanes and tasks are its columns: it has no fields to map."
 NOT_A_LANE = "The swimlane field chosen is not a field of this schedule."
 NOT_A_FLAG = "The field chosen to mark the tasks to draw is not a Yes / No field of this schedule."
-SEVENTH = "At most 6 extra fields can be shown at once; 7 were chosen."
+SEVENTH = "At most 6 Excel columns can be added at once; 7 were chosen."  # 2.7 item 10 words
 CHOOSE = "Nothing is drawn yet: choose the swimlane field and the include field."
 
 

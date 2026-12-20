@@ -307,17 +307,19 @@ def test_a_schedule_read_from_its_file_never_says_it(s: Server, record: str) -> 
 
 @pytest.mark.parametrize("record", ["timeline", "compare"])
 def test_a_schedule_let_go_past_the_memory_bound_never_says_it(s: Server, record: str) -> None:
-    """Five schedules (one past MAX_HELD = 4), then undo back to the first: its schedule was let go
+    """MAX_HELD + 1 schedules (one past the bound: nine since LODESTAR 2.7, item 9), then undo
+    back to the first: its schedule was let go
     (``schedule`` None, its digest kept) — it was READ, never restored: nothing is said."""
     slot = "current" if record == "compare" else ""
     if record == "compare":
         s.drop("March.xml", SILENT, "prior")
         map_slot(s, "prior")
-    for n in range(1, 6):
+    # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the bound keeps EIGHT; nine is one past it
+    for n in range(1, ls.MAX_HELD + 2):
         s.drop(f"plan{n}.xml", _variant(n), slot)
         if n == 1:
             map_slot(s, "current" if record == "compare" else "list")
-    for _ in range(12):
+    for _ in range(2 * ls.MAX_HELD + 4):
         doc = _drawn_doc(s, record)
         if doc is not None and doc.source == "plan1.xml":
             break

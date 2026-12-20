@@ -27,7 +27,7 @@ here, never read off the page — the census's oracle reads them. The states, by
 
 * Timeline: ``t-empty``, ``t-excel``, ``t-unmapped``, ``t-mapped`` (swimlane, include and one
   extra, Phase), ``t-six-extras``, ``t-no-flag`` (Text fields, no Flag field), ``t-no-fields``
-  (neither), ``t-restored`` (from its own deck), ``t-let-go`` (the four-schedule bound let the
+  (neither), ``t-restored`` (from its own deck), ``t-let-go`` (the eight-schedule bound let the
   first schedule go), ``t-crowded`` (a mapped schedule whose slide leaves tasks off).
 * Compare: ``c-empty``, ``c-excel-pair``, ``c-sched-empty-prior`` / ``c-sched-empty-current`` (a
   schedule beside an empty PRIOR / CURRENT slot — the registry ASSERTS that a target and a switch
@@ -110,6 +110,7 @@ from test_lodestar_studio_schedule_controls import (
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.web.lodestar_history import capture
+from schedule_forensics.web.lodestar_schedule import MAX_HELD
 
 __all__ = [
     "AREA",
@@ -787,11 +788,12 @@ def _t_restored(s: Server) -> None:
 
 
 def _t_let_go(s: Server) -> None:
-    for n in range(1, 6):
+    # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the bound keeps EIGHT; nine is one past it
+    for n in range(1, MAX_HELD + 2):
         s.drop(f"plan{n}.xml", schedule(variant=n))
         if n == 1:
             map_slot(s, "list", PHASE)
-    for _ in range(12):
+    for _ in range(2 * MAX_HELD + 4):
         doc = s.state.onepager
         if doc is not None and doc.source == "plan1.xml":
             break
@@ -947,11 +949,12 @@ def _c_rebuilt(s: Server) -> None:
 def _c_let_go(s: Server) -> None:
     s.drop("March.xml", PRIOR_XML, "prior")
     map_slot(s, "prior", PHASE)
-    for n in range(1, 6):
+    # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the bound keeps EIGHT; nine is one past it
+    for n in range(1, MAX_HELD + 2):
         s.drop(f"plan{n}.xml", schedule(slipped=True, variant=n), "current")
         if n == 1:
             map_slot(s, "current", PHASE)
-    for _ in range(12):
+    for _ in range(2 * MAX_HELD + 4):
         doc = s.state.onepager_current
         if doc is not None and doc.source == "plan1.xml":
             break

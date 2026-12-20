@@ -84,12 +84,25 @@ from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADD
 #: which a 2.1 program would read as rows it cannot use. So a record is written as 2 ONLY when
 #: one of its lists has that column (:func:`record_format`), and as 1 otherwise: every slide a
 #: 2.1 program could draw still opens in it. A record holding a list derived from a schedule is
-#: :data:`SCHEDULE_FORMAT` (LODESTAR 2.5). This program reads 1, 2 and 4; any other number — 3
-#: included: nothing reserves it (the operator's ruling 9) — is refused by name rather than
-#: guessed at.
+#: :data:`SCHEDULE_FORMAT` (LODESTAR 2.5). This program reads 1, 2, 4 and 5 (below); any other
+#: number — 3 included: nothing reserves it (the operator's ruling 9) — is refused by name rather
+#: than guessed at.
+#:
+#: FORMAT 5 (LODESTAR 2.7, build 2, item 9) is a Timeline drawn from SEVERAL schedules: ONE
+#: format-4-shaped list per schedule, in the slots :data:`PART_SLOTS` (``list``, ``list 2`` …),
+#: each with its stable ``ordinal``. It is written ONLY for two schedules or more — a Timeline of
+#: one schedule still writes format 4, byte for byte — so every slide LODESTAR 2.6 could draw
+#: still opens there, and 2.6 refuses a format-5 record by name (its sentence names the number).
 FORMAT = 2
 SCHEDULE_FORMAT = 4
-FORMATS = (1, 2, 4)
+PARTS_FORMAT = 5
+FORMATS = (1, 2, 4, 5)
+#: The formats that carry a list derived from a schedule.
+SCHEDULE_FORMATS = (SCHEDULE_FORMAT, PARTS_FORMAT)
+#: The most schedules one Timeline draws from (lead ruling A188), and the record's slot of each,
+#: in the Timeline's order: the first is the one-file Timeline's own slot, ``list``.
+MAX_PARTS = 6
+PART_SLOTS: tuple[str, ...] = ("list", *(f"list {n}" for n in range(2, MAX_PARTS + 1)))
 #: ``OnePagerDoc.derived`` of a list derived from a schedule (``web.lodestar_schedule.DERIVED``).
 DERIVED = "schedule"
 #: A schedule's rows: the template's six headings in row 1, six cells a row (G29).
@@ -120,6 +133,11 @@ ScheduleSentences = Callable[
     [FieldMapping, tuple[tuple[int, str], ...], int],
     tuple[tuple[str, ...], tuple[str, ...]],
 ]
+#: What the restore calls to rebuild a Timeline of several schedules from a format-5 record —
+#: ``web.lodestar_schedule.assemble``: ``(ordinal, document)`` per schedule, in order, to the
+#: parts the session keeps and their merged document; a ``ValueError`` whose message is a clause
+#: refuses the record.
+MergeParts = Callable[[Sequence[tuple[int, OnePagerDoc]]], tuple[Any, OnePagerDoc]]
 #: The root key every carrier looks for.
 ROOT = "lodestar"
 #: The pages a record can describe, by the studio's API names.
@@ -147,12 +165,15 @@ LIST_SHEETS = {
     "list": "List (restore)",
     "prior": "Prior list (restore)",
     "current": "Current list (restore)",
+    # a Timeline of several schedules (format 5): the second schedule's on, each its own sheet
+    **{slot: f"List {slot[5:]} (restore)" for slot in PART_SLOTS[1:]},
 }
 #: A schedule's drawn rows' values, one sheet per slot beside its list sheet (G26).
 SCHEDULE_SHEETS = {
     "list": "Schedule (restore)",
     "prior": "Prior schedule (restore)",
     "current": "Current schedule (restore)",
+    **{slot: f"Schedule {slot[5:]} (restore)" for slot in PART_SLOTS[1:]},
 }
 #: A cap on what a reader will take as a record (a record of a 144-item list is ~40 KB) — and a
 #: schedule's record over it is refused at export (:func:`export_refusal`), never written.
@@ -284,7 +305,7 @@ def _format_named(got: object) -> str | None:
 
 
 def _formats_read() -> str:
-    """``1, 2 and 4`` — the formats this program reads, as a sentence says them."""
+    """``1, 2, 4 and 5`` — the formats this program reads, as a sentence says them."""
     *head, last = (str(f) for f in FORMATS)
     return f"{', '.join(head)} and {last}" if head else last
 
@@ -324,11 +345,40 @@ def check_format(rec: Mapping[str, Any]) -> None:
         raise PayloadError(
             "the record is format 4 but none of its lists was derived from a schedule"
         )
-    if got != SCHEDULE_FORMAT and derived:
+    if got not in SCHEDULE_FORMATS and derived:
         raise PayloadError(
             f"the record is format {got!r} but its {derived[0]} slot holds a list derived from a "
-            "schedule, which only format 4 carries"
+            "schedule, which only formats 4 and 5 carry"
         )
+    if got == PARTS_FORMAT:
+        _check_parts(rec, items)
+    else:
+        for slot, _item in items:
+            if slot in PART_SLOTS[1:]:  # a second schedule's slot is format 5's alone
+                raise PayloadError(f"the record's list slot {slot!r} is not one")
+
+
+def _check_parts(rec: Mapping[str, Any], items: Sequence[tuple[str, Any]]) -> None:
+    """A format-5 record (a Timeline of several schedules): the Timeline's page, two to
+    :data:`MAX_PARTS` lists in the slots :data:`PART_SLOTS` in order and no other, every one
+    derived from a schedule and numbered by a whole ``ordinal`` from 1 — refused by name."""
+    if rec.get("page") != "timeline":
+        raise PayloadError("the record is format 5 but its page is not the Timeline")
+    slots = [slot for slot, _item in items]
+    lists = rec.get("lists")
+    if not isinstance(lists, dict) or len(slots) != len(lists):
+        raise PayloadError("the record is format 5 but a list of it is not one")
+    if not 2 <= len(slots) <= MAX_PARTS or slots != list(PART_SLOTS[: len(slots)]):
+        raise PayloadError(
+            f"the record is format 5 but its lists are not in the slots list, list 2 … list "
+            f"{MAX_PARTS}, two at least"
+        )
+    for slot, item in items:
+        if item.get("derived") != DERIVED:
+            raise PayloadError(f"the record is format 5 but its {slot} slot holds no schedule")
+        ordinal = item.get("ordinal")
+        if isinstance(ordinal, bool) or not isinstance(ordinal, int) or ordinal < 1:
+            raise PayloadError(f"the record's {slot} schedule carries no number from 1")
 
 
 def _list_record(doc: OnePagerDoc) -> dict[str, Any]:
@@ -441,6 +491,9 @@ def status_unrecorded(doc: Any) -> bool:
         and getattr(doc, "status_date", None) is None
         and getattr(doc, "schedule", None) is None
         and not getattr(doc, "schedule_digest", "")
+        # the merged document of a Timeline of several schedules holds no schedule of its own
+        # and was never restored as one (LODESTAR 2.7, item 9: premise P-H)
+        and not getattr(doc, "files", ())
     )
 
 
@@ -476,6 +529,7 @@ def build_payload(
     compare = page == "compare"
     lists: dict[str, Any] = {}
     docs: list[OnePagerDoc | None]
+    parts: tuple[Any, ...] = ()
     if compare:
         docs = [st.onepager_prior, st.onepager_current]
         for slot, doc in (("prior", st.onepager_prior), ("current", st.onepager_current)):
@@ -488,7 +542,13 @@ def build_payload(
         links = st.onepager_compare_links
     else:
         docs = [st.onepager]
-        if st.onepager is not None:
+        parts = _parts_of(st)
+        if parts:
+            # a Timeline of several schedules (format 5): each schedule's own record, its slot in
+            # the Timeline's order, its stable ordinal beside it
+            for slot, part in zip(PART_SLOTS, parts, strict=False):
+                lists[slot] = {**_list_record(part.doc), "ordinal": part.ordinal}
+        elif st.onepager is not None:
             lists["list"] = _list_record(st.onepager)
         title = st.onepager_title
         window = st.onepager_window
@@ -503,10 +563,17 @@ def build_payload(
         item = lists.get(slot)
         doc = getattr(st, f"onepager_{slot}" if compare else "onepager", None)
         sd = getattr(doc, "status_date", None)
-        if today is None and sd is not None and item and item.get("derived"):
+        if today is None and sd is not None and item and item.get("derived") and not parts:
             item["status_date"] = sd.isoformat()
+    for slot, part in zip(PART_SLOTS, parts if not compare else (), strict=False):
+        # a Timeline of several schedules: EACH schedule's own status date, where its file has
+        # one — the restore draws the latest of them, or the computer's date where one has none
+        sd = getattr(part.doc, "status_date", None)
+        if today is None and sd is not None:
+            lists[slot]["status_date"] = sd.isoformat()
     risks = getattr(st, "onepager_risks", None)
     risk_record: dict[str, Any] | None = None
+    fmt = PARTS_FORMAT if lists and "list 2" in lists else record_format(docs)
     if risks is not None:
         risk_record = {
             "source": risks.source,
@@ -515,7 +582,7 @@ def build_payload(
         }
     return {
         ROOT: {
-            "format": record_format(docs),
+            "format": fmt,
             "program": program,
             "page": "compare" if compare else "timeline",
             "title": title,
@@ -527,6 +594,23 @@ def build_payload(
             "risks": risk_record,
         }
     }
+
+
+def _parts_of(st: Any) -> tuple[Any, ...]:
+    """The schedules a Timeline of SEVERAL draws from (``web.lodestar_schedule.Part`` s: an
+    ``ordinal`` and a ``doc``) — only while its list slot holds their merged document, which
+    names one file per part — else ``()``: the Timeline is recorded as one list (format 4 or
+    less, byte for byte)."""
+    parts = getattr(st, "onepager_parts", ())
+    doc = getattr(st, "onepager", None)
+    if (
+        isinstance(parts, tuple)
+        and len(parts) >= 2
+        and doc is not None
+        and len(getattr(doc, "files", ())) == len(parts)
+    ):
+        return parts
+    return ()
 
 
 def payload_bytes(payload: Mapping[str, Any]) -> bytes:
@@ -542,7 +626,7 @@ def export_refusal(payload: Mapping[str, Any], raw: bytes | None = None) -> str:
     written to be refused later (G24): every export of it says so instead. ``raw`` is the record's
     bytes when the caller has them. An Excel list's record is not held to it here (its exports
     are the released program's bytes, B0's pins)."""
-    if payload[ROOT].get("format") != SCHEDULE_FORMAT:
+    if payload[ROOT].get("format") not in SCHEDULE_FORMATS:
         return ""
     size = len(payload_bytes(payload) if raw is None else raw)
     if size <= MAX_PAYLOAD_BYTES:
@@ -1104,6 +1188,8 @@ def _schedule_settings(slot: str, item: Mapping[str, Any]) -> list[tuple[Cell, .
         (f"{slot} lane", item["lane"]),
         (f"{slot} include", item["include"]),
     ]
+    if "ordinal" in item:  # a Timeline of several schedules (format 5): the schedule's number
+        rows.append((f"{slot} ordinal", str(item["ordinal"])))
     if "status_date" in item:
         rows.append((f"{slot} status date", item["status_date"]))
     for n, (key, label) in enumerate(item["extras"], start=1):
@@ -1267,6 +1353,9 @@ def _schedule_from_sheets(
     }
     if f"{slot} status date" in settings:
         out["status_date"] = settings[f"{slot} status date"]
+    if f"{slot} ordinal" in settings:
+        ordinal = settings[f"{slot} ordinal"]
+        out["ordinal"] = int(ordinal) if _INT.fullmatch(ordinal) else ordinal
     if any(f"{slot} slack {what}" in settings for what in ("target", "show", "change")):
         target_text = settings.get(f"{slot} slack target", "")
         target: Any = (
@@ -1367,6 +1456,7 @@ def restore_payload(
     *,
     risks_reader: Any = None,
     schedule_sentences: ScheduleSentences | None = None,
+    merge_parts: MergeParts | None = None,
 ) -> Restored:
     """Put the record's slide on session ``st`` — the lists through the parser, the settings as
     they were, the links re-bound, the risk register through ``risks_reader(sheets, source)``
@@ -1378,7 +1468,14 @@ def restore_payload(
     refusal leaves it as it was, marking included (E-14-F1). The record's marking may RAISE the
     session's, never lower it (R-105), and one the reader cannot read — absent included — is CUI
     (R-98, R-103); the sentence says which. The caller logs the step and clears the one-shot
-    messages; this only writes the state."""
+    messages; this only writes the state.
+
+    A format-5 record — a Timeline of SEVERAL schedules (LODESTAR 2.7, item 9) — rebuilds each
+    schedule as a format-4 list is rebuilt (no schedule held: each needs its file again) and the
+    parts and their merged document through ``merge_parts`` (``web.lodestar_schedule.assemble``,
+    which this module may not import); with none such a record is refused by name. The session
+    keeps the parts in ``onepager_parts`` where it has that attribute; any other Timeline record
+    empties it."""
     rec = payload[ROOT]
     page = str(rec["page"])
     compare = page == "compare"
@@ -1388,6 +1485,20 @@ def restore_payload(
         else list_from_record(item)
         for slot, item in rec["lists"].items()
     }
+    parts: Any = ()
+    merged: OnePagerDoc | None = None
+    if rec.get("format") == PARTS_FORMAT:
+        if merge_parts is None:
+            raise PayloadError(
+                "the record holds a Timeline drawn from several schedules, which this page "
+                "cannot restore"
+            )
+        try:
+            parts, merged = merge_parts(
+                [(_ordinal(rec["lists"][slot]), lists[slot]) for slot in lists]
+            )
+        except ValueError as exc:
+            raise PayloadError(str(exc)) from exc
     states = {
         (d.slack.target, d.slack.show_slack, d.slack.show_change)
         for d in lists.values()
@@ -1401,10 +1512,13 @@ def restore_payload(
     # EVERYTHING that can refuse is read and judged here, BEFORE the session is touched (E-14-F1:
     # a data date that is no date raised after the lists were on the session and before the
     # record's marking was applied — a CUI list then drawn under Unclassified strips, no log step)
-    doc = lists.get("current") if compare else lists.get("list")
+    doc = lists.get("current") if compare else merged or lists.get("list")
     idents = list_idents(doc) if doc is not None else {}
     labels = list_labels(doc) if doc is not None else {}
-    links = links_from_record(rec.get("links") or [], idents, labels, list_aliases(doc))
+    # a Timeline of several schedules keys its items by part (``web.lodestar_schedule.part_key``):
+    # its links' keys are the merged document's own, and no list of it had a 2.1 slide
+    aliases = {} if merged is not None else list_aliases(doc)
+    links = links_from_record(rec.get("links") or [], idents, labels, aliases)
     today = rec.get("today")
     data_date: dt.date | None = None
     if isinstance(today, str) and today:
@@ -1437,6 +1551,8 @@ def restore_payload(
         counts["items"] = sum(len(d.items) for d in lists.values())
     else:
         st.onepager = doc
+        if hasattr(st, "onepager_parts"):  # LODESTAR's session: the schedules it draws from
+            st.onepager_parts = parts
         st.onepager_title = title
         st.onepager_window = window
         st.onepager_links = links
@@ -1504,6 +1620,13 @@ def restore_payload(
         f"Restored the {page.capitalize()} slide from {sources}: {what}.{said}{kept}{tail}",
         counts,
     )
+
+
+def _ordinal(item: Mapping[str, Any]) -> int:
+    """A format-5 list's ``ordinal`` — ``0``, which no part carries, when it is not a whole
+    number (``merge_parts`` refuses it by name)."""
+    ordinal = item.get("ordinal")
+    return ordinal if isinstance(ordinal, int) and not isinstance(ordinal, bool) else 0
 
 
 def _window(value: object) -> tuple[dt.date, dt.date] | None:

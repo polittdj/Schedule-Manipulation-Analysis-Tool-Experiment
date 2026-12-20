@@ -480,6 +480,25 @@ def test_the_slides_date_form_is_the_one_pagers_own() -> None:
     assert sr._show_date("2026-09-01T08:00:00") == "9/1/26"
 
 
+def test_a_shown_date_reads_back_as_its_own_date_every_year() -> None:
+    """Lead A189's round-2 ruling (the re-verifier's lead item 5): a date this module shows — a
+    slide's date column, an Excel column, the DATA drawer — follows ``onepager.mdy``'s window: two
+    digits only for 2000-2068, four for every other year, so a cell re-read as a list
+    (``onepager.parse_date``) is its own date. Every year from the first real one this module
+    shows (``_MIN_REAL_YEAR``, 1985; an earlier one is shown as nothing) to 9998. Red on
+    ``4308620`` (two digits for every year: ``3/1/75`` for 2075 read back as 1975, ``3/1/85`` for
+    2185 as 1985)."""
+    assert sr._show_date("1984-12-31T17:00:00") == ""
+    wrong = [
+        year
+        for year in range(sr._MIN_REAL_YEAR, 9999)
+        if (shown := sr._show_date(f"{year:04d}-03-01T08:00:00"))
+        != onepager.mdy(dt.date(year, 3, 1))
+        or onepager.parse_date(shown) != (dt.date(year, 3, 1),) * 2
+    ]
+    assert wrong == []
+
+
 # --- documents written to reach the rules the fixtures do not -------------------------------
 
 _CALENDAR_CASES: dict[str, str] = {
@@ -3337,7 +3356,7 @@ def test_a_seventh_extra_field_is_refused_by_name() -> None:
     mapping = FieldMapping("ext:188743749", "ext:188743752", six)
     assert mapping.extras == six
     seven = (*six, "ext:188743767")
-    sentence = r"^At most 6 extra fields can be shown at once; 7 were chosen\.$"
+    sentence = r"^At most 6 Excel columns can be added at once; 7 were chosen\.$"  # 2.7 item 10
     with pytest.raises(ValueError, match=sentence):
         FieldMapping("ext:188743749", "ext:188743752", seven)
     with pytest.raises(ValueError, match=sentence):

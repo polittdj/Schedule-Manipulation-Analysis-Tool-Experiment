@@ -66,6 +66,7 @@ from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as opc
 from schedule_forensics.reports.onepager import OnePagerDoc
 from schedule_forensics.reports.onepager_compare import CompareDoc
+from schedule_forensics.web.lodestar_schedule import MAX_HELD as _MAX_HELD
 
 TODAY = dt.date(2026, 9, 1)
 JSON_CT = ("Content-Type", "application/json")
@@ -848,17 +849,19 @@ def _fallback_sessions(seen: Seen) -> None:
 
 
 def _let_go_session(seen: Seen) -> None:
-    """Five schedules loaded in turn: the log keeps four (G36), so the first capture's document
+    """MAX_HELD + 1 schedules loaded in turn (nine: the bound keeps EIGHT since LODESTAR 2.7,
+    item 9), so the first capture's document
     no longer holds its schedule — and was NOT restored from a record."""
     s = Studio()
     try:
-        for n in range(1, 6):
+        # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the bound keeps EIGHT; nine is one past it
+        for n in range(1, _MAX_HELD + 2):
             s.drop(f"plan{n}.xml", _variant(n))
             s.api("mapping", page="timeline", **MAP)
         # back to the first schedule, its fields chosen (a slide is drawn). Undo until it is
         # there, not a counted number of steps: a schedule that replaces a mapped one KEEPS its
         # fields (A1), so the mapping calls after the later drops change nothing and log no step
-        for _ in range(12):
+        for _ in range(2 * _MAX_HELD + 4):
             got = s.api("undo", page="timeline")
             if s.state.onepager is not None and s.state.onepager.source == "plan1.xml":
                 break
@@ -1144,6 +1147,21 @@ TABLE: dict[str, str] = {
     "web.lodestar_studio._MIXED_HOW": "plain: names the LIST's status column (a mixed pair only)",
     "web.lodestar_studio.compare_explainer": HELPER,
     "web.lodestar_studio._slot_info": HELPER,
+    # LODESTAR 2.7, build 2: item 10's words ("Add an Excel column"; the help's "added as columns
+    # to the Excel export") name the WORKBOOK's columns, where a schedule's added field goes —
+    # true of a schedule; debt B's notice names an Excel LIST's rows, and asks the helper first
+    "web.lodestar_studio.SCHEDULE_HELP": (
+        "plain: a schedule's added fields are columns of the Excel export (item 10)"
+    ),
+    "web.lodestar_studio._schedule_card": (
+        "plain: 'Add an Excel column' — a schedule's field added to the Excel export (item 10)"
+    ),
+    "web.lodestar_studio._early_year_notices": HELPER,
+    # the lead's item-10 wording of the six-field line (A188, 2026-12-20): the cap's columns are
+    # the Excel export's, where a schedule's added field goes — true of a schedule
+    "web.lodestar_studio._SIX_SHOWN": (
+        "plain: 'Six Excel columns are added' — a schedule's fields added to the Excel export"
+    ),
     "web.lodestar_studio.RISK_COLUMNS_HELP": "help: what the risk register holds",
     "web.lodestar_studio._risks_section": REGISTER,
     "web.lodestar_studio.TOUR": "help: the tour's first step names the Excel template's columns",
@@ -1154,6 +1172,14 @@ TABLE: dict[str, str] = {
     ),
     "web.lodestar_schedule.compare_waits": HELPER,
     "web.lodestar_schedule._held": "plain: refuses an EXCEL list's mapping — 'its columns' is true",
+    # LODESTAR 2.7, build 2, item 9 (a Timeline of several schedules): both name the Excel
+    # EXPORT's columns, where a schedule's added field goes — true of a schedule
+    "web.lodestar_schedule.assemble": (
+        "plain: 'add more than 6 Excel columns' — a format-5 record's schedules' added fields"
+    ),
+    "web.lodestar_studio.HEADED_APART": (
+        "plain: 'an Excel column of such a field' — the export's column of a field the files share"
+    ),
 }
 #: The FUNCTIONS of the table (a module constant is named in capitals): each is judged by name
 #: while the schedule sessions are served.
@@ -1636,7 +1662,8 @@ def test_a_schedule_the_log_let_go_is_not_said_to_be_restored_from_a_record() ->
     seen = _schedule_census()
     let_go = _texts(seen, "timeline let go", "answer to a mapping")
     assert (
-        "The schedule on the list slot is not held: LODESTAR keeps at most 4 schedules in memory "
+        # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the sentence names the bound, now eight
+        "The schedule on the list slot is not held: LODESTAR keeps at most 8 schedules in memory "
         "at a time, and this one was let go. Drop its file on the list slot again to change its "
         "fields."
     ) in let_go
@@ -2101,7 +2128,8 @@ def test_the_helper_gives_each_kind_of_document_its_own_words() -> None:
         "a.xml", "Schedule", drawn.items, (), (), derived="schedule", schedule_digest="ab" * 32
     )
     assert lodestar_schedule.not_held(let_go) == (
-        "LODESTAR keeps at most 4 schedules in memory at a time, and this one was let go"
+        # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the sentence names the bound, now eight
+        "LODESTAR keeps at most 8 schedules in memory at a time, and this one was let go"
     )
 
 

@@ -32,6 +32,7 @@ from lodestar_probe import multipart, request
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.web import lodestar_studio as studio
+from schedule_forensics.web.lodestar_schedule import MAX_HELD
 
 LANE, PHASE, AREA, PICKER, FLAG = cc.LANE, cc.PHASE, cc.AREA, cc.PICKER, cc.FLAG
 MARKS, LEFT_NAME, TITLE, UNFLAGGED = cc.MARKS, cc.LEFT_NAME, cc.TITLE, cc.UNFLAGGED
@@ -39,12 +40,16 @@ TEXT1, TEXT4 = cc.TEXT1, cc.TEXT4
 
 # --- the words, typed (the oracle) ---
 
+#: LEAD NOTE (anti-weakening, ADR-0564): RE-PINNED BY NAME for LODESTAR 2.7 (build 2, item 10 —
+#: added fields go to the Excel export only). The old clause, kept: "and you may add up to 6 more
+#: fields to show beside each task; the slide draws those tasks …".
 HELP = (
     "A native .mpp file or its MS Project XML (.xml), at most 64 MB: the file you drop and, for "
     "a .mpp, the MS Project XML it converts to. You choose its swimlane field from its Text "
     "fields (Text1 to Text30) and the include flag that marks the tasks to draw from its Flag "
-    "fields (Flag1 to Flag20), and you may add up to 6 more fields to show beside each task; the "
-    "slide draws those tasks with the start and finish dates the schedule stores — a diamond for "
+    "fields (Flag1 to Flag20), and you may add up to 6 more fields, which are added as columns "
+    "to the Excel export (never to the slide, the PowerPoint or the PDF); the slide draws those "
+    "tasks with the start and finish dates the schedule stores — a diamond for "
     "a task the file marks as a milestone, a check beside a task at 100 % complete; the part of a "
     "task's bar done through its Stop date is shaded, to whole days (the whole bar once the task "
     "is complete; a summary's bar never is). A task is "
@@ -284,10 +289,11 @@ def test_what_the_tables_do_with_an_extra_the_other_slot_lacks_is_said_on_each_c
     drawer = page.text[page.text.index("<caption>Compared") :]
     drawer = drawer[: drawer.index("</table>")]
     heads = [html.unescape(h) for h in re.findall(r"<th>(.*?)</th>", drawer)]
-    # LODESTAR 2.6 (the operator's request of 2026-12-18): the file each side is in ends the
-    # table, after the pairs (which were the last four columns)
-    assert heads[-2:] == ["Prior schedule", "Current schedule"]
-    assert heads[-6:-2] == [
+    # LODESTAR 2.6 (the operator's request of 2026-12-18): the file each side is in follows the
+    # pairs (which were the last four columns); LODESTAR 2.7 (item 2): a pair of schedules' table
+    # then ENDS with what pushed each slipped task — appended, so the pairs sit at -8:-4
+    assert heads[-4:] == ["Prior schedule", "Current schedule", "Pushed by (Unique ID)", "Why"]
+    assert heads[-8:-4] == [
         "Prior Phase (Text2)",
         "Current Phase (Text2)",
         f"Prior {cc.PICKER_ALIAS} (Text4)",
@@ -295,7 +301,7 @@ def test_what_the_tables_do_with_an_extra_the_other_slot_lacks_is_said_on_each_c
     ]
     assert not [h for h in heads if "Text3" in h]
     first = re.findall(r"<td[^>]*>(.*?)</td>", drawer.split("<tbody>")[1].split("</tr>")[0])
-    assert [cc._text(c) for c in first[-6:-2]] == ["—", "Phase 1", "Kept", "Kept"]
+    assert [cc._text(c) for c in first[-8:-4]] == ["—", "Phase 1", "Kept", "Kept"]
     sheet = _compared_xlsx(live)
     head = dict((text, ref) for ref, text in sheet[0])
     prior_phase = head["Prior Phase (Text2)"]
@@ -576,10 +582,11 @@ def test_every_state_the_core_left_untested(live: cc.Live, state: str) -> None:
     elif state == "let-go-card":
         import test_lodestar_schedule_words as census
 
-        for n in range(1, 6):
+        # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the bound keeps EIGHT; nine is one past it
+        for n in range(1, MAX_HELD + 2):
             cc._drop(live, f"plan{n}.xml", census._variant(n))
             live.press("/onepager/mapping", {"slot": "list", **census.MAP})
-        for _ in range(12):
+        for _ in range(2 * MAX_HELD + 4):
             live.press("/undo", {"next": "/onepager"})
             doc = live.state.onepager
             if doc is not None and doc.source == "plan1.xml":
@@ -591,7 +598,8 @@ def test_every_state_the_core_left_untested(live: cc.Live, state: str) -> None:
         assert ("lane include add remove", NEEDS_FILE) in page.plain()
         live.press("/onepager/mapping", {"slot": "list", "lane": LANE})
         said = (
-            "The schedule on the list slot is not held: LODESTAR keeps at most 4 schedules in "
+            # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the sentence names the bound, now eight
+            "The schedule on the list slot is not held: LODESTAR keeps at most 8 schedules in "
             "memory at a time, and this one was let go. Drop its file on the list slot again to "
             "change its fields."
         )

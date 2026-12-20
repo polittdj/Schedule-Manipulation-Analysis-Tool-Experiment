@@ -245,7 +245,8 @@ def test_a_list_row_dated_where_no_slide_can_draw_is_skipped_by_name(srv: Server
 
 
 def test_a_list_row_of_year_one_is_skipped_by_name(srv: Server) -> None:
-    """The low side: a row of 0001-03-01 (an ISO cell: ``3/1/0001`` reads as 2001) underflowed the
+    """The low side: a row of 0001-03-01 (an ISO cell: ``3/1/0001`` read as 2001 until LODESTAR 2.7,
+    debt B — it is the year 1 now, in every spelling) underflowed the
     span's widening (500 on the tree before R4)."""
     srv.drop(
         "list.xlsx",

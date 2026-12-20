@@ -46,6 +46,7 @@ from schedule_page import Server, map_slot, schedule
 
 from schedule_forensics.lodestar import __main__ as start
 from schedule_forensics.lodestar import mpp_bridge
+from schedule_forensics.web.lodestar_schedule import MAX_HELD
 
 REPO = Path(__file__).resolve().parents[2]
 #: The ``src`` folder the module under test was imported from (a mutant's copy, when one is run).
@@ -600,7 +601,8 @@ def test_the_page_names_the_converter_and_nothing_that_leaves_it_does(
 @fake_jvm
 def test_after_a_restore_or_a_let_go_the_card_names_no_converter(box: Box, live: Server) -> None:
     """T11 — the page says only what the schedule it HOLDS says: a deck restored (no schedule
-    held) and a document whose schedule the four-schedule bound let go name no converter."""
+    held) and a document whose schedule the memory bound (eight since 2.7) let go name no
+    converter."""
     ours(box.app / "mpxj")
     box.payload(schedule(variant=9))
     live.drop("plan.mpp", TWIN_MPP.read_bytes())
@@ -614,9 +616,10 @@ def test_after_a_restore_or_a_let_go_the_card_names_no_converter(box: Box, live:
     assert "Read with the .mpp converter" not in html.unescape(live.page("timeline").text)
     live.press("/onepager/clear", {})
     live.drop("plan.mpp", TWIN_MPP.read_bytes())
-    for n in range(1, 6):
+    # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the bound keeps EIGHT; nine is one past it
+    for n in range(1, MAX_HELD + 2):
         live.drop(f"plan{n}.xml", schedule(variant=n))
-    for _ in range(12):
+    for _ in range(2 * MAX_HELD + 4):
         doc = live.state.onepager
         if doc is not None and doc.source == "plan.mpp":
             break

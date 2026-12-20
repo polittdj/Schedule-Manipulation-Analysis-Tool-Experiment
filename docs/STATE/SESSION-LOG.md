@@ -21712,3 +21712,27 @@ commit, not a rebase. The resolution:
   PASS on `LODESTAR-2.6.0-test1.zip` (their word, 2026-12-20) and PR #762's squash-merge as `da131f94` (2026-12-20
   01:46:46Z, head `5dabed1b`, read off the REST API). The PASS covers the pyz at `c04c3a4e`, before the F1 fix. Docs
   only (HANDOFF "Open at this writing", this entry, one lessons entry); no code, no version change.
+
+## 2026-12-20 — LODESTAR 2.7.0, build 2 of 3: what pushed each slipped task, several schedules on one Timeline, added fields in Excel only, two date debts (ADR-0578; latest ADR-0578) · v1.0.323
+
+- **Leads A188 → A189 (Opus 5.5 high; Fable at 100 %, operator).** A188 planned (operator rulings: driving AND moved;
+  cap 6; debt A notice; pivot 1969–2068), ran the QC-3 premises (P13 and P-K fell), merged stage 1 (items 2 and 10, debts A
+  and B) and handed over test 1. Then its token guardian tripped mid-item-9.
+- **A189:**
+  - read CI;
+  - relaunched one item-9 builder from the WIP branch: 12 mutants red, the one-file negative check over 8 schedules,
+    `c3b6d23`;
+  - found A188's session still alive and pushing (it cancelled a CI run), and integrated its own builder's superset line
+    (`7c5dab4`);
+  - recorded the operator's test-1 PASS.
+- **One Opus verifier** on `2c8b219`: F1–F4 PRODUCT (item 2), F5 TEETH, F6–F9 TEXT. Three fix and re-verify rounds
+  under lead rulings (LEAD-A189-LOG.md), with a stopping rule set before round 3. Integrated `a7c585f`.
+- **Evidence:**
+  - the independent oracle agrees per task on 12 pairs (0 diffs);
+  - 62 of 68 mutants red by name (6 survivors classed in ADR-0578 §8);
+  - no PPTX/PDF pin moved for item 2;
+  - one-file Timeline byte-identical to `ffdc0a2`.
+- **Test 2:** `edec395` with only the VERSION line changed. The lead smoke-tested it on py3.10 and the GitHub hash
+  matches; the operator **PASSED** it and approved the item-2 rulings.
+- **Close-out:** ADR-0578 (with ADR-0577 §11's amendment), LODESTAR 2.7.0, pyproject 1.0.323, the README's 2.7 sections,
+  the wheel and nine installers rebuilt last.

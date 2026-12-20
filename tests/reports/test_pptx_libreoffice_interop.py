@@ -578,6 +578,16 @@ _SET_BY: dict[str, set[str]] = {
 #: What is NOT the slide on LODESTAR's state, by name: the one-shot messages (said once, never
 #: part of a slide), the layout cache, the undo log and the lock. Everything else IS — read off
 #: the class, so an attribute the program gains joins the comparison the day it lands.
+#: Attributes of the slide these two EXCEL-LIST sessions cannot set, each with the test that
+#: restores it through every carrier. NAMED BY LODESTAR 2.7 (build 2, item 9; a lead note): a
+#: Timeline drawn from several schedules — its parts — is a schedule's, never an Excel list's;
+#: its format-5 record round-trips on the PowerPoint, the PDF and the workbook there.
+_ELSEWHERE = {
+    "onepager_parts": (
+        "tests/lodestar/test_lodestar_several_schedules.py::"
+        "test_format_5_round_trips_on_every_carrier"
+    ),
+}
 _NOT_THE_SLIDE = frozenset(
     {
         "onepager_msg",
@@ -977,8 +987,9 @@ def test_the_sessions_exported_here_exercise_every_attribute_a_restore_writes() 
     fields = {f.name for f in dataclasses.fields(LodestarState)}
     assert fields >= _NOT_THE_SLIDE, sorted(_NOT_THE_SLIDE - fields)
     fresh = _slide_of(LodestarState())
-    unexercised = set(fresh) - (_SET_BY["timeline"] | _SET_BY["compare"])
+    unexercised = set(fresh) - (_SET_BY["timeline"] | _SET_BY["compare"]) - set(_ELSEWHERE)
     assert not unexercised, f"no session here sets {sorted(unexercised)}"
+    assert set(_ELSEWHERE) <= set(fresh), sorted(set(_ELSEWHERE) - set(fresh))
     for page, build in _SESSIONS.items():
         st = build()
         assert set(_differing(_slide_of(st), fresh)) == _SET_BY[page], page

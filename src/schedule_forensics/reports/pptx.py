@@ -39,7 +39,9 @@ painters are HANDED them, ``facts``, by the export actions that build them from 
 by Unique ID, and on Compare by side; the painter writes what it is handed, through :func:`_ids`,
 and nothing of the painting changes. ``facts`` ``None`` (every Excel list) writes every byte as
 before. Nothing of the mapping, the driving-slack target, a switch, an extra field's value or a
-slack value is ever handed here: those travel in the record alone.
+slack value is ever handed here: those travel in the record alone. Since LODESTAR 2.7 (build 2,
+item 10) no label of the layout carries an extra field's value either: the fields reach the Excel
+export and the record, never a slide's text, alt text or notes.
 
 A risk (``Placed.kind == "risk"``) is an upward triangle — DrawingML's ``triangle`` preset
 points up — filled in its probability's colour (:data:`RISK_COLORS`) with the slide-white

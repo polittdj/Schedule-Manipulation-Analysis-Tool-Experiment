@@ -65,20 +65,24 @@ def srv() -> Any:
     s.close()
 
 
-#: LODESTAR 2.6 (the operator's request of 2026-12-18): every compared table ENDS with the file
-#: each side is in — after the extras this module reads, which were the last columns before
+#: LODESTAR 2.6 (the operator's request of 2026-12-18): every compared table carries the file
+#: each side is in after the extras this module reads, which were the last columns before; and
+#: LODESTAR 2.7 (item 2): a pair of SCHEDULES' table — every pair here — then ENDS with what
+#: pushed each slipped task (appended after the files)
 FILES = ["Prior schedule", "Current schedule"]
+PUSHED = ["Pushed by (Unique ID)", "Why"]
 
 
 def _before_files(heads: list[str]) -> list[str]:
-    """``heads`` without the two file columns that end them — asserted there, never assumed."""
-    assert heads[-2:] == FILES, heads[-4:]
-    return heads[:-2]
+    """``heads`` without the file columns and the two push columns that end them — asserted
+    there, never assumed."""
+    assert heads[-4:] == [*FILES, *PUSHED], heads[-6:]
+    return heads[:-4]
 
 
 def drawer_heads(s: Server) -> list[str]:
     """The Compare page's DATA drawer's column headings, as the page writes them — up to the two
-    file columns that end them (:func:`_before_files`)."""
+    file columns and the two push columns that end them (:func:`_before_files`)."""
     text = request(s.port, "GET", "/onepager-compare", timeout=60).text
     drawer = text[text.index("<caption>Compared") :]
     drawer = drawer[: drawer.index("</table>")]
@@ -87,7 +91,7 @@ def drawer_heads(s: Server) -> list[str]:
 
 def workbook_heads(s: Server) -> list[str]:
     """The Compare workbook's compared sheet's heading row (first row of sheet 1) — up to the two
-    file columns that end it (:func:`_before_files`)."""
+    file columns and the two push columns that end it (:func:`_before_files`)."""
     book = s.export("xlsx", "compare")
     with zipfile.ZipFile(io.BytesIO(book)) as z:
         sheet = z.read("xl/worksheets/sheet1.xml").decode()
@@ -276,10 +280,16 @@ def _slide_text(deck: bytes) -> str:
 def test_a_duration_extras_heading_names_the_day_its_d_is_counted_in(
     srv: Server, day_end: str, declared: int | None, day: str, shown: str
 ) -> None:
-    """W8: the Timeline with Duration chosen — the page's drawer, the workbook and the slide's
-    extras run head it ``Duration (d = N h)`` with the day ``display()`` counts in (the file's
-    declared day first, else its calendar's), and the values do not move (on the tree before R3:
-    "Duration", no day anywhere)."""
+    """W8: the Timeline with Duration chosen — the page's drawer and the workbook head it
+    ``Duration (d = N h)`` with the day ``display()`` counts in (the file's declared day first,
+    else its calendar's), and the values do not move (on the tree before R3: "Duration", no day
+    anywhere). Since LODESTAR 2.7 (build 2, item 10; ADR-0575 open question 3 settled: the day
+    lives in headings only) the slide carries neither the heading nor the value.
+
+    LEAD NOTE (anti-weakening, ADR-0564): the slide half asserted the extras run
+    `` · Duration (d = N h) 9.5 d`` on the slide; item 10 INVERTS it (no extra on any slide) and
+    the value is now asserted in the workbook beside its heading (red on ``abc21c37``: the run
+    was on the slide)."""
     xml = with_duration(schedule(day_end=day_end), declared)
     srv.drop("Plan.xml", xml)
     map_slot(srv, "list", DURATION)
@@ -304,7 +314,10 @@ def test_a_duration_extras_heading_names_the_day_its_d_is_counted_in(
             if n.startswith("xl/worksheets/")
         )
     assert heading in strings + sheets
-    assert f" · {heading} {shown}" in _slide_text(srv.export("pptx", "timeline"))
+    assert shown in strings + sheets  # the value, in its column
+    slide = _slide_text(srv.export("pptx", "timeline"))
+    assert "Design" in slide  # the grep sees the slide's words
+    assert heading not in slide and "(d = " not in slide and shown not in slide
 
 
 def test_a_field_that_is_no_duration_keeps_its_heading(srv: Server) -> None:

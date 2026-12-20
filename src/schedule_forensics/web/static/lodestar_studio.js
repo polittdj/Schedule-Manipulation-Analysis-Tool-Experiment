@@ -110,6 +110,7 @@
     if (action === "clear") return { slots: pageSlots, why: "the slot was cleared" };
     if (action === "example") return { slots: pageSlots, why: "the example was loaded first" };
     if (action === "swap") return { slots: ["prior", "current"], why: "the two slots were swapped first" };
+    if (action === "parts") return { slots: ["list"], why: "a schedule was removed from the Timeline first" };
     return null;
   }
   function hold(m) {
@@ -458,7 +459,7 @@
   D.addEventListener("pointercancel", function () { view.drag = null; rings(); });
 
   // ── forms: every submit becomes a live call (scripting off, they post as they are) ──────────
-  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1, mapping: 1, target: 1, slack: 1 };
+  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1 };
   D.addEventListener("submit", function (ev) {
     var form = ev.target, url = form.getAttribute("action") || "";
     if (url === "/quit") { stopDemo(); return; } // the stopped page is a real navigation

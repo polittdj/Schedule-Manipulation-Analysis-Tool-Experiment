@@ -411,8 +411,15 @@ _SHEETS = """() => {
 }"""
 
 
+#: The 120-task schedule witness of a K >= 2 deck. LEAD NOTE (anti-weakening, ADR-0564): it was
+#: ``schedule-120-tasks-3-lanes-2-extras`` (2 slides on 2.6), which LODESTAR 2.7's item 10 (no
+#: extras on a label) draws on ONE slide; re-pointed to the 8-swimlane, six-field schedule, which
+#: still needs 2 slides (4 on 2.6) — the witness still pages, with fields selected.
+S120 = "schedule-120-tasks-8-lanes-6-extras"
+
+
 def _s120() -> Any:
-    dc = next(d for d in dp.schedule_family() if d.ident == "schedule-120-tasks-3-lanes-2-extras")
+    dc = next(d for d in dp.schedule_family() if d.ident == S120)
     return dp.session(dc)
 
 
@@ -422,7 +429,7 @@ def _s120() -> Any:
 _SHEET_SOURCE = {
     "cap130": "Source: long.xlsx · 130 items · generated 2026-09-30 by LODESTAR",
     "s120": (
-        "Source: schedule-120-tasks-3-lanes-2-extras.xml · 120 items · generated 2026-09-30 by "
+        "Source: schedule-120-tasks-8-lanes-6-extras.xml · 120 items · generated 2026-09-30 by "
         "LODESTAR"
     ),
 }

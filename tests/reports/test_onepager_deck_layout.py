@@ -187,8 +187,12 @@ def _plain(page: Any) -> Any:
 
 
 def test_a_schedule_that_fits_one_page_is_the_old_slide() -> None:
-    """F3: the schedule family's decks whose OLD slide fits at >= 5.0 pt (12 Timeline + 1
-    Compare, counted and printed) are each ONE page, byte for byte the old slide. TWIN: mutant 7."""
+    """F3: the schedule family's decks whose OLD slide fits at >= 5.0 pt (17 Timeline + 2
+    Compare, counted and printed) are each ONE page, byte for byte the old slide. TWIN: mutant 7.
+
+    PIN MOVED (LODESTAR 2.7, build 2, item 10 — no extras on a label): 12 + 1 -> 17 + 2; the
+    five Timeline schedules of 120 tasks with 2 or 6 fields (1 and 3 swimlanes; 8 with 2) and
+    the 120-task Compare now fit one slide."""
     seen: Counter[str] = Counter()
     for dc in dp.schedule_family():
         st = dp.session(dc)
@@ -205,7 +209,7 @@ def test_a_schedule_that_fits_one_page_is_the_old_slide() -> None:
         assert json.dumps(_plain(deck.pages[0])) == json.dumps(_plain(old)), dc.ident
         seen[dc.kind] += 1
     print(f"F3: schedule decks that are the old slide {dict(seen)}")
-    assert seen == Counter({"timeline": 12, "compare": 1})
+    assert seen == Counter({"timeline": 17, "compare": 2})
 
 
 # ── the size, the fill and the cut ───────────────────────────────────────────────────────────
@@ -488,8 +492,11 @@ def test_the_k_slides_sentence() -> None:
     )
     print(k, deck.pages[0].notes[:1])
     assert k >= 2 and deck.pages[0].notes[0] == want and op.deck_notes(deck).count(want) == 1
-    # a pair of SCHEDULES hears its own words (CONTRACT G48, A177 R-10): a task is never a row
-    dc = _case("schedule-compare-120-tasks")
+    # a pair of SCHEDULES hears its own words (CONTRACT G48, A177 R-10): a task is never a row.
+    # LEAD NOTE (anti-weakening, ADR-0564): the witness was ``schedule-compare-120-tasks`` (3
+    # slides on 2.6); item 10 (no extras on a label) draws it on ONE, so it is re-pointed to the
+    # 300-task pair, which still pages (3 slides; 7 on 2.6) — ``k >= 2`` below is unchanged
+    dc = _case("schedule-compare-300-tasks")
     deck = page_compare.onepager_compare_deck(dp.session(dc), dp.today(dc))
     k = len(deck.pages)
     want = (
@@ -881,15 +888,18 @@ def test_the_deck_time_on_a_big_schedule() -> None:
     in swimlane Event with four fields, through the seam, COLD each run (the text-width memo
     cleared, a fresh session), timed in an UNTRACED child (:func:`_deck_time`): the MIN of
     three runs within 3 s; every time and the load printed. The input is pinned (186 tasks, the
-    four fields selected) so the clock times LP11's list and no other; 4 slides. TWINS: a 0.001-s
+    four fields selected) so the clock times LP11's list and no other; 3 slides. TWINS: a 0.001-s
     bound -> red (the clock is read); a 4-s sleep in ``reports.onepager.build_deck`` (a scratch
-    copy of the tree) -> red (the child's clock times the product)."""
+    copy of the tree) -> red (the child's clock times the product).
+
+    PIN MOVED (LODESTAR 2.7, build 2, item 10 — no extras on a label): 4 slides -> 3; the input
+    is the same list (186 tasks, the four fields selected), so the clock still times LP11's."""
     got = _deck_time("lp11")
     assert got["pins"] == {
         "items": 186,
         "fields": ["std:WBS", "std:Outline Number", "std:Total Slack", "std:% Complete"],
     }
-    assert got["slides"] == [4] * _TIME_RUNS
+    assert got["slides"] == [3] * _TIME_RUNS
     assert min(got["times"]) <= 3.0
 
 
@@ -897,8 +907,11 @@ def test_the_deck_time_on_a_stress_list() -> None:
     """STRESS (A177 R-9: not LP11's bound; R-20): the 300-task, 8-swimlane, six-field schedule of
     the deck population through the seam, COLD each run, timed in an UNTRACED child
     (:func:`_deck_time`): the MIN of three runs within 10 s (about twice the slowest standalone
-    run measured, 4.88 s); every time and the load printed; 8 slides. TWINS: a 0.001-s bound ->
-    red; an 11-s sleep in ``reports.onepager.build_deck`` (a scratch copy) -> red."""
+    run measured, 4.88 s); every time and the load printed; 3 slides. TWINS: a 0.001-s bound ->
+    red; an 11-s sleep in ``reports.onepager.build_deck`` (a scratch copy) -> red.
+
+    PIN MOVED (LODESTAR 2.7, build 2, item 10 — no extras on a label): 8 slides -> 3; the list
+    is the same (300 tasks, 8 swimlanes, six fields selected), so the clock still times it."""
     got = _deck_time("schedule-300-tasks-8-lanes-6-extras")
-    assert got["slides"] == [8] * _TIME_RUNS
+    assert got["slides"] == [3] * _TIME_RUNS
     assert min(got["times"]) <= 10.0

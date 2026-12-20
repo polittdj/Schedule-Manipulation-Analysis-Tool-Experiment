@@ -253,7 +253,9 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
         names = [f.name for f in fields(cls)]
         assert names[-4:] == list(op.ADDED_2_5_ITEMS), cls
         assert names[-14:-4] == list(op.ADDED_2_4_ITEMS), cls
-    assert [f.name for f in fields(op.OnePagerItem)][-1] == "done_part"
+    # MOVED BY NAME (LODESTAR 2.7, build 2, item 9): the item's last field is now ``file`` (the
+    # task's schedule on a Timeline of several); ``done_part`` stands right before it
+    assert [f.name for f in fields(op.OnePagerItem)][-2:] == ["done_part", "file"]
     assert [f.name for f in fields(oc.CompareRow)][-2:] == ["current_percent", "current_done_part"]
 
 
@@ -1187,13 +1189,19 @@ MARKS = "&lt;b&gt;&amp;&quot;&apos;"
 RAW = "<b>&\"'"
 
 
-def test_the_extras_follow_the_whole_label_in_selection_order_and_skip_empty_values() -> None:
-    """The selected fields' values follow the WHOLE label, in SELECTION order (Stage before Phase
-    here), `` · <label> <value>`` each, raw: a bar's name (its dates at its ends), a milestone's
-    ``Name (date)``. A field the task holds no value for is skipped. A long value wraps onto rows
-    of the label's own and nothing is cut.
+def test_the_extras_reach_no_label_and_the_items_table_carries_them_in_selection_order() -> None:
+    """LODESTAR 2.7 (build 2, item 10 — the operator: added fields go to the Excel export, not to
+    the PowerPoint or the PDF): a label is the item's own — a bar's NAME (its dates at its ends),
+    a milestone's ``Name (date)`` — and carries no selected field's value, however long. The
+    values go to the items table, one column per field in SELECTION order (Stage before Phase
+    here), raw; a field the task holds no value for is an empty cell.
 
-    Red on the tree before D2a (``build_layout`` takes no ``extra_fields``)."""
+    LEAD NOTE (anti-weakening, ADR-0564): this was
+    ``test_the_extras_follow_the_whole_label_in_selection_order_and_skip_empty_values`` (2.5: the
+    values followed the label as `` · <label> <value>``). The label half is INVERTED by the
+    operator's request; the selection order, the raw values and the skipped empty value are now
+    asserted on the items table (the Excel export's), where the fields go. Red on the 2.6 tree
+    (``abc21c37``): the labels carried the extras."""
     long_tag = "x" * 120
     data = _mspdi(
         _task(1, 2, last=6, tag=MARKS)
@@ -1207,35 +1215,88 @@ def test_the_extras_follow_the_whole_label_in_selection_order_and_skip_empty_val
     labels = dict(doc.extra_fields)
     stage, phase = labels[STAGE], labels[PHASE]
     by = {p.uid: p for p in lay.items}
-    assert by["1"].label == f"Activity 1 · {stage} S1{RAW} · {phase} P1{RAW}"
-    assert by["2"].label == (
-        f"Activity 2 ({op.mdy(dt.date(2026, 3, 9))}) · {stage} S2{RAW} · {phase} P2{RAW}"
-    )
-    assert by["3"].label == f"Activity 3 · {stage} S3"  # no Phase value: skipped
-    whole = f"Activity 4 · {stage} S4{long_tag} · {phase} P4{long_tag}"
-    assert by["4"].label == whole
-    # it wraps onto rows of its own; a word wider than a row is broken across rows, and every
-    # character is still there
-    assert len(by["4"].lines) > 1
-    assert "".join(by["4"].lines).replace(" ", "") == whole.replace(" ", "")
+    assert by["1"].label == "Activity 1"
+    assert by["2"].label == f"Activity 2 ({op.mdy(dt.date(2026, 3, 9))})"
+    assert by["3"].label == "Activity 3"
+    assert by["4"].label == "Activity 4"
+    for p in lay.items:
+        shown = p.label + "".join(p.lines)
+        assert stage not in shown and phase not in shown and RAW not in shown, p.uid
+        assert long_tag not in shown, p.uid
+    table = op.onepager_tableset(doc).tables[0]
+    head = list(table.headers)
+    assert head.index(stage) + 1 == head.index(phase)  # selection order: Stage, then Phase
+    got = {
+        str(r[head.index("Unique ID")]): (r[head.index(stage)], r[head.index(phase)])
+        for r in table.rows
+    }
+    assert got == {
+        "1": (f"S1{RAW}", f"P1{RAW}"),
+        "2": (f"S2{RAW}", f"P2{RAW}"),
+        "3": ("S3", None),  # no Phase value: an empty cell
+        "4": (f"S4{long_tag}", f"P4{long_tag}"),
+    }
 
 
 def test_a_field_not_selected_never_reaches_a_label() -> None:
     """LAW 1: a task's value in a field NOT selected (Owner, and Stage while only Phase is) is in
-    no field of either slide's layout.
+    no field of either slide's layout — and, since LODESTAR 2.7 (item 10), the SELECTED Phase is
+    in none either; both tables the Excel export writes carry Phase and never the unselected.
 
     Red on the tree before D2a (``build_layout`` takes no ``extra_fields`` there). The mutant that
     appends every stored extra cannot reach it — ``document()`` stores only the selected keys — so
     its teeth are the hand-built item of
-    :func:`test_an_unselected_extra_held_by_a_hand_built_item_never_reaches_a_label`."""
+    :func:`test_an_unselected_extra_held_by_a_hand_built_item_never_reaches_a_label`.
+
+    LEAD NOTE (anti-weakening, ADR-0564): the positive control "P1x is in a label" (2.5) is
+    INVERTED by item 10 — P1x is now in no layout — and moved to the Timeline's and Compare's
+    items tables, where the same grep for the unselected values runs (the LAW 1 half kept)."""
     prior, current = _pair(_chain(3), _chain(3, tag="x"), None, current_extras=(PHASE,))
     tl = op.build_layout(current.items, TODAY, "t", extra_fields=current.extra_fields)
     cp = oc.build_compare_layout(oc.compare_onepager_docs(prior, current), TODAY, "t")
     for lay in (op.layout_json(tl), oc.compare_layout_json(cp)):
         text = json.dumps(lay)
-        assert UNSELECTED not in text and "S1x" not in text
-    assert any("P1x" in p.label for p in tl.items)
-    assert any("P1x" in p.label for p in cp.items)
+        assert UNSELECTED not in text and "S1x" not in text and "P1x" not in text
+    for ts in (
+        op.onepager_tableset(current),
+        oc.compare_tableset(oc.compare_onepager_docs(prior, current)),
+    ):
+        cells = repr([t.rows for t in ts.tables])
+        assert "P1x" in cells  # the grep sees the selected field where it goes
+        assert UNSELECTED not in cells and "S1x" not in cells
+
+
+def test_an_unselected_extra_held_by_a_hand_built_item_never_reaches_a_label() -> None:
+    """LAW 1, at the functions a label and a table row are built by: an item that HOLDS a value
+    of a field not selected (built by hand — ``document()`` stores only the selected keys, so no
+    file reaches this) shows nothing of either field in a label (LODESTAR 2.7, item 10: no label
+    carries an extra), on the Timeline and on the Compare slide; the items tables, which read by
+    the selected KEYS, carry the selected value and never the unselected one.
+
+    LEAD NOTE (anti-weakening, ADR-0564): this asserted ``extras_text`` (removed with item 10:
+    nothing paints an extra now) and a label ending ``" · Phase P1x"``. The unselected half is
+    kept on the labels and MOVED to the two items tables, the one place an extra is written from
+    an item (``onepager_tableset``'s and ``compare_tableset``'s by-key reads). Red under a mutant
+    of either table reading every held extra (``tuple(v for _k, v in it.extras)``)."""
+    phase = ((PHASE, "Phase"),)
+    held = ((PHASE, "P1x"), (OWNER, UNSELECTED))
+    it = op.OnePagerItem(
+        "Lane A", "Activity 1", dt.date(2026, 3, 2), dt.date(2026, 3, 6), 2, uid="1", extras=held
+    )
+    tl = op.build_layout([it], TODAY, "t", extra_fields=phase)
+    (p,) = tl.items
+    assert p.label == "Activity 1" and "P1x" not in p.label and UNSELECTED not in p.label
+    doc = replace(_doc(_mspdi(_task(1, 2, last=6)), (PHASE,)), items=(it,), extra_fields=phase)
+    timeline = repr(op.onepager_tableset(doc).tables[0].rows)
+    assert "P1x" in timeline and UNSELECTED not in timeline
+    prior, current = _pair(_chain(3), _chain(3, tag="x"), None, current_extras=(PHASE,))
+    leaky = tuple(replace(i, extras=(*i.extras, (OWNER, UNSELECTED))) for i in current.items)
+    current = replace(current, items=leaky)
+    cd = oc.compare_onepager_docs(prior, current)
+    cp = oc.build_compare_layout(cd, TODAY, "t")
+    assert all("P1x" not in q.label and UNSELECTED not in q.label for q in cp.items)
+    compared = repr(oc.compare_tableset(cd).tables[0].rows)
+    assert "P1x" in compared and UNSELECTED not in compared
 
 
 # --- the driving-slack run ---------------------------------------------------------------------
@@ -1786,29 +1847,6 @@ def test_a_slide_that_drops_its_only_shaded_item_has_no_shading_legend() -> None
     assert "400" not in kept and len(kept) < 400  # the slide dropped it
     assert all(p.progress_x is None for p in lay.items)
     assert "progress" not in _kinds(lay)
-
-
-def test_an_unselected_extra_held_by_a_hand_built_item_never_reaches_a_label() -> None:
-    """LAW 1, at the function a label is built by: an item that HOLDS a value of a field not
-    selected (built by hand — ``document()`` stores only the selected keys, so no file reaches
-    this) shows only the selected field's value, on the Timeline and on the Compare slide.
-
-    Red under lens B's MK (``extras_text`` appending every held extra)."""
-    phase = ((PHASE, "Phase"),)
-    held = ((PHASE, "P1x"), (OWNER, UNSELECTED))
-    it = op.OnePagerItem(
-        "Lane A", "Activity 1", dt.date(2026, 3, 2), dt.date(2026, 3, 6), 2, uid="1", extras=held
-    )
-    assert op.extras_text(it.extras, phase) == " · Phase P1x"
-    tl = op.build_layout([it], TODAY, "t", extra_fields=phase)
-    (p,) = tl.items
-    assert p.label.endswith(" · Phase P1x") and UNSELECTED not in p.label
-    prior, current = _pair(_chain(3), _chain(3, tag="x"), None, current_extras=(PHASE,))
-    leaky = tuple(replace(i, extras=(*i.extras, (OWNER, UNSELECTED))) for i in current.items)
-    current = replace(current, items=leaky)
-    cp = oc.build_compare_layout(oc.compare_onepager_docs(prior, current), TODAY, "t")
-    assert any("P1x" in q.label for q in cp.items)
-    assert all(UNSELECTED not in q.label for q in cp.items)
 
 
 # --- SRC-FIX (R-195; E-10-F1): an off-grid part at an exact decimal tie is decided half UP -------

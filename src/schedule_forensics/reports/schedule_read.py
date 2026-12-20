@@ -348,6 +348,14 @@ class SchedTask:
     duration_formats: tuple[tuple[str, str], ...] = ()
     segments: tuple[tuple[dt.datetime, dt.datetime], ...] = ()
     segments_withheld: str = ""
+    #: LODESTAR 2.7: the task's ``<LevelingDelay>`` as the file stores it — tenths of a minute,
+    #: ``0`` when it stores none — and its ``<LevelingDelayFormat>`` code (``None`` when absent or
+    #: not a whole number; 8 is elapsed days). Read for ONE use: the "leveling delay" reason a
+    #: slipped task's driving predecessors give (:mod:`.schedule_push`). Never a field: not in
+    #: :attr:`values`, never offered, never shown as a number (premise P13: as a field it would be
+    #: offered on 16 of 29 files and an elapsed delay shown in working days).
+    leveling_delay: int = 0
+    leveling_delay_format: int | None = None
 
 
 @dataclass(frozen=True)
@@ -389,7 +397,9 @@ class Schedule:
     )
 
 
-#: The most extra fields a slide shows at once (CONTRACT G7): a mapping with more is refused.
+#: The most extra fields a mapping carries (CONTRACT G7; the operator kept six for LODESTAR 2.7): a
+#: mapping with more is refused. Since 2.7 (build 2, item 10) each is a column of the Excel
+#: export, the DATA drawer and the record, and never on a slide, the PowerPoint or the PDF.
 MAX_EXTRAS = 6
 
 #: Why :func:`select` leaves a flagged task out, in the order it lists them: no value in the
@@ -411,7 +421,7 @@ class FieldMapping:
     def __post_init__(self) -> None:
         if len(self.extras) > MAX_EXTRAS:
             raise ValueError(
-                f"At most {MAX_EXTRAS} extra fields can be shown at once; "
+                f"At most {MAX_EXTRAS} Excel columns can be added at once; "
                 f"{len(self.extras)} were chosen."
             )
 
@@ -2351,6 +2361,7 @@ def _read_task(
     # the fields no number here is built on, which the product reads (and refuses) all the same
     for tag in _TASK_WHOLE_NUMBERS:
         _int(element, tag, where)
+    leveling = _int(element, "LevelingDelay", where) or 0  # a reason's fact, never a field
     slack = _int(element, "TotalSlack", where)
     if slack is not None and _tenths_as_float(slack) is None:
         raise ScheduleError(f"{where} carries a <TotalSlack> too large to be read.")
@@ -2426,6 +2437,8 @@ def _read_task(
         wbs=text("WBS") or "",
         values=tuple(values),
         duration_formats=tuple(formats),
+        leveling_delay=leveling,
+        leveling_delay_format=_lenient_int(element, "LevelingDelayFormat"),
     )
 
 
@@ -2756,12 +2769,19 @@ def _trim(number: Decimal) -> str:
 
 
 def _show_date(raw: str) -> str:
+    """A stored date as a slide, an Excel column and the DATA drawer show it: ``onepager.mdy``'s
+    form and window — two digits for 2000-2068 only, four for every other year — so a cell re-read
+    as a list (``onepager.parse_date``) is its own date (lead A189's round-2 ruling: ``3/1/75``
+    for 2075 read back as 1975); ``""`` before the first real year, the text as stored when it is
+    no date."""
     parsed = _parse_iso(raw)
     if parsed is None:
         return raw
     if parsed.year < _MIN_REAL_YEAR:
         return ""
-    return f"{parsed.month}/{parsed.day}/{parsed.year % 100:02d}"
+    if 2000 <= parsed.year <= 2068:
+        return f"{parsed.month}/{parsed.day}/{parsed.year % 100:02d}"
+    return f"{parsed.month}/{parsed.day}/{parsed.year:04d}"
 
 
 def _shown_day(schedule: Schedule) -> int:

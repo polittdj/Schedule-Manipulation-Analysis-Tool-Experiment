@@ -69,6 +69,9 @@ NEW_ITEM: dict[str, Any] = {
     "extras": (),
     "slack_days": None,
     "done_part": None,  # D2a: the done part (an Excel list's item has none)
+    # LODESTAR 2.7 (build 2, item 9): the file of a task on a Timeline of several schedules —
+    # LAST, "" on every Excel list's item (and every one-file document's), its repr unprinted
+    "file": "",
 }
 NEW_DOC: dict[str, Any] = {
     "derived": "",
@@ -81,6 +84,9 @@ NEW_DOC: dict[str, Any] = {
     # DD (R-84 (3), R-88 L3): the schedule's status date — LAST, None on every Excel list, no repr.
     # RE-PINNED BY NAME (DD-v3 §8 P3, ruled R-180 Q5): the old dict ended at "schedule_digest"
     "status_date": None,
+    # LODESTAR 2.7 (build 2, item 9): the files a Timeline of several schedules merges — LAST,
+    # () on every Excel list's document (and every one-file one's), its repr unprinted
+    "files": (),
 }
 
 #: Excel lists as LODESTAR has always read them: the current layout with a status column, a

@@ -86,6 +86,20 @@ COMPARE_EXPLAINER: tuple[str, str, str] = (
 PAGE_GENERATOR = "POLARIS²"
 
 
+#: How many characters of each file's name the source line of a Timeline drawn from SEVERAL
+#: schedules carries, between them (LODESTAR 2.7, item 9): it NAMES every file, and must keep to
+#: the footer's two lines however long the names (the footer's own rule, ADR-0545) — so the
+#: names share this many characters, a name past its share cut with "…". The whole name of
+#: each is in the tables and the Excel export, beside every task.
+SOURCE_NAMES_CHARS = 240
+
+
+def _source_names(files: Sequence[str]) -> str:
+    """The files of a Timeline of several schedules as its source line names them."""
+    share = max(40, SOURCE_NAMES_CHARS // len(files))
+    return " + ".join(f if len(f) <= share else f[: share - 1] + "…" for f in files)
+
+
 def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str) -> str:
     """The Timeline's SOURCE LINE: the file's name, how many items the slide's document holds,
     the day the slide was made and the program that made it. Every exported slide and PDF page
@@ -103,7 +117,15 @@ def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str) -> str:
     written (the data date is drawn on the slide) — and, with no ``prepared``, the date the
     caller was given as ``today`` (the data date, if that is what it was given). ``generator``
     is the program's name. FILE NAMES and counts only — nothing of a task; the caller escapes
-    it for its own sink."""
+    it for its own sink.
+
+    A Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) names every file —
+    ``Sources: a.mpp + b.mpp`` — each name within its share of :data:`SOURCE_NAMES_CHARS`."""
+    if len(doc.files) >= 2:
+        return (
+            f"Sources: {_source_names(doc.files)} · {len(doc.items)} items · generated "
+            f"{made.isoformat()} by {generator}"
+        )
     return (
         f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
         f"by {generator}"
@@ -261,6 +283,74 @@ DATA_DATE_CHOSEN, DATA_DATE_STATUS, DATA_DATE_CLOCK, DATA_DATE_UNRECORDED = (
     "clock",
     "unrecorded",
 )
+#: ...and on a Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) the computer's date
+#: because one of them — or more — records no status date: the latest of the others may be
+#: earlier than the date that one lacks, so none of theirs is taken.
+DATA_DATE_UNSTATED = "unstated"
+
+
+def unstated_files(st: Any) -> tuple[str, ...]:
+    """The shown names of the schedules a Timeline of SEVERAL draws from whose files record no
+    status date (a restored one: whose export recorded none) — ``()`` for any other Timeline.
+    Read off the session alone: the merged document's ``files`` beside its parts."""
+    doc = getattr(st, "onepager", None)
+    parts = getattr(st, "onepager_parts", ())
+    files = getattr(doc, "files", ()) if doc is not None else ()
+    if len(files) < 2 or not isinstance(parts, tuple) or len(parts) != len(files):
+        return ()
+    return tuple(
+        name
+        for name, part in zip(files, parts, strict=True)
+        if getattr(part.doc, "status_date", None) is None
+    )
+
+
+def unstated_restored(st: Any) -> tuple[str, ...]:
+    """The shown names, of those :func:`unstated_files` names, of the schedules RESTORED from an
+    export whose record holds no status date (:func:`status_unrecorded`: no schedule, no digest)
+    — the record lacks the date, not the file (verify F9: the one-file page says "the restored
+    file does not record ..."). The rest are LIVE files that record none (re-verify N6: a
+    restored record with a live file added names each group in its own words)."""
+    doc = getattr(st, "onepager", None)
+    parts = getattr(st, "onepager_parts", ())
+    files = getattr(doc, "files", ()) if doc is not None else ()
+    if not unstated_files(st) or not isinstance(parts, tuple) or len(parts) != len(files):
+        return ()
+    return tuple(
+        name
+        for name, part in zip(files, parts, strict=True)
+        if getattr(part.doc, "status_date", None) is None and status_unrecorded(part.doc)
+    )
+
+
+def unstated_words(st: Any) -> str:
+    """Why a Timeline of several schedules draws the computer's date (:func:`unstated_files`),
+    naming the RESTORED parts (their record lacks the date) and the LIVE ones (their file records
+    none) apart — ``""`` when every part has a status date."""
+    unstated = unstated_files(st)
+    if not unstated:
+        return ""
+    doc = getattr(st, "onepager", None)
+    parts = getattr(st, "onepager_parts", ())
+    restored = unstated_restored(st)
+    live = tuple(
+        name
+        for name, part in zip(getattr(doc, "files", ()), parts, strict=True)
+        if getattr(part.doc, "status_date", None) is None and not status_unrecorded(part.doc)
+    )
+    said = []
+    if restored:
+        said.append(
+            "the restored file does not record the status "
+            f"date{'' if len(restored) == 1 else 's'} of {_series(restored)}"
+        )
+    if live:
+        said.append("no status date is recorded for " + _series(live))
+    return "the computer's date: " + ", and ".join(said)
+
+
+def _series(names: Sequence[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def _is_compare(page: str) -> bool:
@@ -295,6 +385,13 @@ def status_words(st: Any, page: str) -> str:
     "the CURRENT schedule's", or — when the PRIOR's is the later one (LODESTAR 2.6) — "the PRIOR
     schedule's …, the later of the two" / "…, the only one of the two" (the CURRENT has none)."""
     if not _is_compare(page):
+        doc = getattr(st, "onepager", None)
+        files = getattr(doc, "files", ()) if doc is not None else ()
+        if len(files) >= 2:  # a Timeline of several schedules (LODESTAR 2.7, item 9)
+            unstated = unstated_words(st)  # verify F9, re-verify N6: restored and live apart
+            if unstated:
+                return unstated
+            return f"the latest status date of its {len(files)} schedules"
         return "the file's status date"
     prior = getattr(st, "onepager_prior", None)
     if page_status_doc(st, page) is not prior or prior is None:
@@ -315,12 +412,16 @@ def data_date(st: Any, page: str, clock: dt.date) -> dt.date:
 
 
 def data_date_basis(st: Any, page: str, today: dt.date) -> str:
-    """``chosen`` / ``status`` (only when ``today`` IS the page's status date) / ``unrecorded``
-    (the computer's date over a restored list with no recorded status date) / ``clock``."""
+    """``chosen`` / ``status`` (only when ``today`` IS the page's status date) / ``unstated``
+    (the computer's date on a Timeline of several schedules, one of which records no status
+    date: :func:`unstated_files`) / ``unrecorded`` (the computer's date over a restored list
+    with no recorded status date) / ``clock``."""
     if st.onepager_today is not None:
         return DATA_DATE_CHOSEN
     if page_status_date(st, page) == today:
         return DATA_DATE_STATUS
+    if not _is_compare(page) and unstated_files(st):
+        return DATA_DATE_UNSTATED
     return DATA_DATE_UNRECORDED if status_unrecorded(page_doc(st, page)) else DATA_DATE_CLOCK
 
 
@@ -331,6 +432,8 @@ def basis_words(basis: str, compare: bool, status: str = "") -> str:
     whose = "the CURRENT schedule's" if compare else "the file's"
     if basis == DATA_DATE_STATUS:
         return status or f"{whose} status date"
+    if basis == DATA_DATE_UNSTATED:  # a Timeline of several schedules: whose has none
+        return status or "the computer's date: a schedule records no status date"
     if basis == DATA_DATE_UNRECORDED:
         return (
             "the computer's date: the restored file does not record "

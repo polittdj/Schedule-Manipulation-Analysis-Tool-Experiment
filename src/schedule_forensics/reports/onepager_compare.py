@@ -84,6 +84,7 @@ from schedule_forensics.reports.onepager import (
     CAPTION_ZONE,
     CHART_GAP,
     CONTINUED,
+    FROM_SCHEDULE,
     GLYPH_MAX,
     LABEL_HALO,
     LABEL_PITCH,
@@ -134,7 +135,6 @@ from schedule_forensics.reports.onepager import (
     date_spans,
     diamond_half,
     diamond_reserve,
-    extras_text,
     fit_header,
     header_boxes,
     item_done,
@@ -194,6 +194,8 @@ from schedule_forensics.reports.onepager_links import (
     PlacedLink,
     route_links,
 )
+from schedule_forensics.reports.schedule_push import NOT_HELD, pushes
+from schedule_forensics.reports.schedule_read import Schedule
 from schedule_forensics.reports.schedule_slack import (
     delta_days,
     format_signed_days,
@@ -399,6 +401,12 @@ class CompareDoc:
     #: the PRIOR document's selected fields, ``(key, label)`` — the heading of each "Prior
     #: <label>" column is the PRIOR file's own label for that key (E-11-F1, lead ruling R-91)
     prior_extra_fields: tuple[tuple[str, str], ...] = ()
+    #: LODESTAR 2.7 (item 2): the schedule each side was derived from, while its document holds
+    #: it — what :func:`push_cells` traces a slipped task's predecessors in. Held, never compared,
+    #: printed or written (``OnePagerDoc.schedule``'s rule): ``None`` for an Excel list and for a
+    #: schedule's document that no longer holds its file (restored, rebuilt, let go)
+    prior_schedule: Schedule | None = field(default=None, compare=False, repr=False)
+    current_schedule: Schedule | None = field(default=None, compare=False, repr=False)
 
     @property
     def said(self) -> Words:
@@ -1082,6 +1090,8 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         prior.slack,
         current.slack,
         prior.extra_fields,
+        prior.schedule if prior.derived == FROM_SCHEDULE else None,
+        current.schedule if current.derived == FROM_SCHEDULE else None,
     )
 
 
@@ -1260,7 +1270,8 @@ def change_log_scope(full: CompareDoc, view: CompareDoc) -> str:
 def compare_json(doc: CompareDoc) -> dict[str, Any]:
     """The comparison as plain data (dates ISO; each driving slack a float as its Excel cell
     holds it, :func:`slack_cell`) — for the page's non-executable JSON block."""
-    out = asdict(doc)
+    out = asdict(replace(doc, prior_schedule=None, current_schedule=None))
+    del out["prior_schedule"], out["current_schedule"]  # held, never written (LODESTAR 2.7)
     for row in out["rows"]:
         for k in ("prior_start", "prior_finish", "current_start", "current_finish"):
             row[k] = row[k].isoformat() if row[k] else None
@@ -2039,14 +2050,6 @@ def _compare(
                     label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
                 else:
                     label, delta, badge = _label_for(r)
-                # the CURRENT side's selected extra fields follow the WHOLE label (none on a
-                # row with no current side, none on a risk)
-                more = (
-                    extras_text(r.current_extras, doc.extra_fields)
-                    if risk is None and r.current_finish is not None
-                    else ""
-                )
-                label += more
                 # the run after the label — the delta, then the driving-slack run — and the tag
                 # are set in a monospace face on the page (ADR-0544); the label is sized glyph by
                 # glyph (ADR-0545)
@@ -2079,7 +2082,7 @@ def _compare(
                 starts, ends = _shown_dates(r)
                 spot: LabelSpot | None = None
                 if at is not None and starts is not None and ends is not None:
-                    name = slide_label(r.name, starts, ends, runs=True) + more
+                    name = slide_label(r.name, starts, ends, runs=True)
                     spot = place_runs(
                         name,
                         mdy(starts),
@@ -2847,6 +2850,38 @@ SLACK_HEADERS = (
 SCHEDULE_HEADERS = ("Prior schedule", "Current schedule")
 
 
+#: The two columns a pair of SCHEDULES' "Compared items" and "Change log" end with, after
+#: :data:`SCHEDULE_HEADERS` (LODESTAR 2.7, item 2; appended, so no older column moves): the Unique
+#: IDs of the predecessors that pushed a SLIPPED task, and — where none did — why
+#: (:mod:`~.schedule_push`). Unique IDs only (G49). Never on the slide, the PDF or the change box.
+PUSH_HEADERS = ("Pushed by (Unique ID)", "Why")
+
+
+def traces_pushes(doc: CompareDoc) -> bool:
+    """Whether the comparison's tables carry :data:`PUSH_HEADERS`: both sides are SCHEDULES'
+    documents (an Excel list carries no logic — :data:`~.schedule_push.NOT_SCHEDULES`)."""
+    return doc.said.schedule
+
+
+def push_cells(doc: CompareDoc, *more: CompareDoc) -> dict[str, tuple[str, str]]:
+    """``{Unique ID: (pushed by, why)}`` of every SLIPPED row of ``doc`` and ``more`` (the change
+    log's whole comparison beside a window's part) — ``{}`` unless :func:`traces_pushes`. With both
+    schedules held, each row's predecessors traced (:func:`~.schedule_push.pushes`); else every
+    slipped row says the files are needed again (:data:`~.schedule_push.NOT_HELD`)."""
+    if not traces_pushes(doc):
+        return {}
+    slipped = {r.uid: None for d in (doc, *more) for r in d.rows if r.status == SLIPPED and r.uid}
+    prior, current = doc.prior_schedule, doc.current_schedule
+    if prior is None or current is None:
+        return dict.fromkeys(slipped, ("", NOT_HELD))
+    traced = pushes(prior, current, (int(uid) for uid in slipped if uid.isdigit()))
+    return {
+        uid: (push.text, push.why)
+        for uid in slipped
+        if uid.isdigit() and (push := traced.get(int(uid))) is not None
+    }
+
+
 #: The day LODESTAR adds to a duration's heading (``web.lodestar_schedule._headed``: `` (d = 8
 #: h)``) — the words ``web.lodestar_schedule._DAY_SUFFIX`` takes off there, taken off here from a
 #: heading the PRIOR side borrows from the CURRENT (R34-V2 X2).
@@ -2910,7 +2945,12 @@ def compare_tableset(
 
     LODESTAR 2.6: the "Compared items" and "Change log" tables END with "Prior schedule" and
     "Current schedule" (:data:`SCHEDULE_HEADERS`) — the file each side of the row is in, empty
-    where it has no such side — so every column an older export had keeps its letter."""
+    where it has no such side — so every column an older export had keeps its letter.
+
+    LODESTAR 2.7 (item 2): a pair of SCHEDULES' two tables then END with :data:`PUSH_HEADERS` —
+    for a SLIPPED row the Unique IDs of the predecessors that pushed it, or why none did
+    (:func:`push_cells`), empty on every other row; a pair with a list in it has no such column.
+    Unique IDs only, and never on the slide, the PDF or the slide's change box."""
 
     def d(value: dt.date | None) -> Cell:
         return value.isoformat() if value else None
@@ -2929,6 +2969,16 @@ def compare_tableset(
     keep_prior = words(doc.prior_derived).row_column
     keep_current = words(doc.current_derived).row_column
     slack = has_slack(doc)
+    # LODESTAR 2.7 (item 2): a pair of schedules' rows end with what pushed each slipped task
+    traced = traces_pushes(doc)
+    whole = doc if full is None else full
+    pushed = push_cells(doc, whole) if traced else {}
+
+    def why(status: str, uid: str) -> tuple[Cell, ...]:
+        if not traced:
+            return ()
+        cells = pushed.get(uid, ("", "")) if status == SLIPPED else ("", "")
+        return tuple(cell or None for cell in cells)
 
     def tail(r: CompareRow) -> tuple[Cell, ...]:
         """The slack cells (with a target set) and the extras' pairs of one row."""
@@ -2967,10 +3017,11 @@ def compare_tableset(
             r.prior_lane or None,
             *tail(r),
             *files(r.in_prior, r.in_current),
+            *why(r.status, r.uid),
         )
         for r in doc.rows
     )
-    log = change_log(doc if full is None else full)
+    log = change_log(whole)
     log_rows: tuple[tuple[Cell, ...], ...] = tuple(
         (
             e.uid or None,
@@ -2981,9 +3032,19 @@ def compare_tableset(
             *((e.prior_row,) if keep_prior else ()),
             *((e.current_row,) if keep_current else ()),
             *files(e.in_prior, e.in_current),
+            *why(e.status, e.uid),
         )
         for e in log
-    ) or ((None, None, None, None, "none", *((None,) * (keep_prior + keep_current + 2))),)
+    ) or (
+        (
+            None,
+            None,
+            None,
+            None,
+            "none",
+            *((None,) * (keep_prior + keep_current + 2 + len(PUSH_HEADERS) * traced)),
+        ),
+    )
     windowed = _window_notes(window, omitted)
     if window is not None and full is not None:
         # the first sentence said "left off the slide and this workbook" — the Change log table
@@ -3044,14 +3105,25 @@ def compare_tableset(
                 # LODESTAR 2.5 (CONTRACT G34) — appended after them, the same way
                 *(SLACK_HEADERS if slack else ()),
                 *extras_headers(doc.extra_fields, doc.prior_extra_fields),
-                # LODESTAR 2.6 (the operator's request of 2026-12-18) — last, the same way
+                # LODESTAR 2.6 (the operator's request of 2026-12-18) — then, the same way
                 *SCHEDULE_HEADERS,
+                # LODESTAR 2.7 (item 2) — last, a pair of schedules' only
+                *(PUSH_HEADERS if traced else ()),
             ),
             rows,
         ),
         Table(
             "Change log",
-            ("Unique ID", "Swimlane", "Item", "Status", "Change", *row_heads, *SCHEDULE_HEADERS),
+            (
+                "Unique ID",
+                "Swimlane",
+                "Item",
+                "Status",
+                "Change",
+                *row_heads,
+                *SCHEDULE_HEADERS,
+                *(PUSH_HEADERS if traced else ()),
+            ),
             log_rows,
         ),
         Table(

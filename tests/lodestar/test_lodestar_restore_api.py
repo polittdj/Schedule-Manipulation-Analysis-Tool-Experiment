@@ -297,7 +297,8 @@ def test_mutation_a_record_with_the_wrong_format_is_refused(live: Live) -> None:
     bad = sp.payload_bytes(rec)
     # MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24, ruling 9): the sentence was "…reads
     # formats 1 and 2"; it names the three read now, and 3 — reserved by nothing — is refused
-    with pytest.raises(sp.PayloadError, match="format 3; this program reads formats 1, 2 and 4"):
+    # MOVED BY NAME again (LODESTAR 2.7, build 2, item 9): format 5 is read too
+    with pytest.raises(sp.PayloadError, match="format 3; this program reads formats 1, 2, 4 and 5"):
         sp.parse_payload(bad)
 
 
