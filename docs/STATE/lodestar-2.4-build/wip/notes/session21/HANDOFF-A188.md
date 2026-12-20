@@ -91,7 +91,11 @@ docs/STATE/HANDOFF.md rotation: that and the session-close ritual happen at buil
   modules for a reworded constant before pushing.
 
 ## Addendum (06:45Z): B3 finished after the hand-off
-- B3 (item 9) completed with 5 commits, HEAD `2183ec6`. All are pushed to `claude/lodestar-2-7-b3-item9-wip`.
+- B3 (item 9) completed with 5 commits, HEAD `2183ec6`, pushed as `claude/lodestar-2-7-b3-item9-a188-final`.
+  - CORRECTION: `claude/lodestar-2-7-b3-item9-wip` was NOT updated. Another session (most likely the next lead) had
+    already pushed 3 commits there at 06:31Z (`235a3bf`, `292569f`, `44dcaf9`), and A188 did not overwrite them.
+  - The two lines of work overlap only after `061263c`: B3's `3137b88` and `2183ec6` against that session's census
+    fixes. Whoever integrates compares the two and takes one, or merges them.
 - Its full structured return is in `session21/B3-RETURN.json`. A188 did NOT verify any of it. The next lead reads it
   whole and re-verifies every claim before integrating (QC-1/QC-2): the one-file byte-identical negative check, the G36
   bound at 8, format 5, and 2.6.0's refusal.
