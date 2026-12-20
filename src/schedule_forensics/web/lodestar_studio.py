@@ -2312,7 +2312,10 @@ def _manual_section(st: OnePagerSession, model: PageModel) -> str:
             "name",
             label="Name",
             sid="lsHandName",
-            attrs=f" maxlength={HAND_NAME_MAX} autocomplete=off spellcheck=false",
+            attrs=(
+                f" maxlength={HAND_NAME_MAX} autocomplete=off spellcheck=false"
+                " writingsuggestions=false"
+            ),
         )
         + select_html(
             "kind",
@@ -2340,7 +2343,10 @@ def _manual_section(st: OnePagerSession, model: PageModel) -> str:
             "newlane",
             label="New swimlane — drawn last",
             sid="lsHandNewLane",
-            attrs=f" maxlength={HAND_NAME_MAX} autocomplete=off spellcheck=false",
+            attrs=(
+                f" maxlength={HAND_NAME_MAX} autocomplete=off spellcheck=false"
+                " writingsuggestions=false"
+            ),
         )
         + "<div class=ls-row>"
         + button("Add", variant="secondary", size="sm", kind="submit")

@@ -221,3 +221,90 @@ state-pin strip pattern is `_without_add_control` / `ITEM11_COLOURS` (a new rail
   stays as it is. XLSX: a sheet of its own, `Hand items (restore)`, 7 columns (≤ 13), and the setting
   `added-by-hand mark`. Title alt text: `manual` + `manual_mark` in the settings; each hand shape's own
   alt text adds `"manual": true` (only on hand shapes) so the deck fallback never rebuilds it as a row.
+- **The action `manual`** (`lodestar_actions._manual`; route `/onepager/manual`, landing `#lsManual`, JS
+  `API.manual`; NO Compare route — on Compare it refuses "…Timeline only… Nothing changed."):
+  `action=add` (name ≤120 stripped, kind task|milestone, start [+ finish for a task] via `parse_date`
+  — start = the token's first day, finish = its last; a milestone with a different finish is refused;
+  `can_draw`; finish ≥ start; `newlane` ≤120 or `lane` = a drawn lane by `colour_key`, joined under the
+  slide's FIRST spelling); `remove` (key); `clear`; `mark` (on|off). 50 max. Log labels carry no item
+  or lane name: "Item added by hand", "Item added by hand removed", "Items added by hand cleared",
+  "Added-by-hand mark shown/hidden".
+- **Rail**: section `id=lsHand` "Added by hand" on EVERY Timeline rail (an empty one too — a Timeline
+  of hand items alone must be reachable), none on Compare: `form#lsManual` (add), one remove form
+  per item, "Remove all added by hand", and `form#lsHandMark` (the switch).
+- **Source line** (`timeline_source`): `7 items (1 added by hand)`; a Timeline of hand items alone
+  `Source: Added by hand · …`. Unchanged without hand items.
+- **Restore sentence**: " Added by hand: N item(s), each marked so."
+
+## QC-3 — item 8's load-bearing assumptions, attacked
+| # | Assumption | Check | Result |
+|---|---|---|---|
+| H1 | P2: an item stored INSIDE `st.onepager` is lost by a re-derivation | mutant MH1 (the action stores it inside `st.onepager`) under the survival test | SURVIVED as a premise (red exactly at `mapping`: "('mapping', … 'A field added' …) [] == ['m1']") → the design keeps them apart |
+| H2 | A default-valued `OnePagerItem` field moves no byte/digest pin | scratch `p11b/itemF` (`manual: bool = False`), the five pins | SURVIVED: 225 passed + 3 env (fixtures path) → with `tests` linked: 3/3 passed (`p11b_itemF.log`, `p11b_itemF_f3.log`) |
+| H3 | A default-valued `Placed` field is invisible | scratch `p11b/placedF` (unstripped) | FELL: 9 red BY NAME — BASE_ONE_FILE `state` ×8 + `test_a_fitting_list_is_the_old_studio_plus_three_keys` (`p11b_placedF.log`) → `layout_json` writes `manual`/`dashed` only where set; mutant MH5 (strip off) → the same 9 red (`mut_MH5_pins.log`) |
+| H4 | `m{n}` never meets a file's key | every key of the example list, a schedule, a Timeline of two fullmatches `(s[1-9][0-9]*\.)?[0-9a-f]{16}`; `HAND_KEY_RE` matches none (test) | SURVIVED |
+| H5 | The released 2.7.0 refuses a hand-items record by name on all three carriers | the released archive (`git show 027bfdc4:lodestar/LODESTAR.pyz`, sha256 3da391256b24ccef…) under `python -I`, on this tree's three exports (scratch `derive270h/`) | SURVIVED: "the record is format 6; this program reads formats 1, 2, 4 and 5." ×3, Timeline None |
+| H6 | A record-stripped 2.8 deck is harmless to 2.7.0 | same archive, the pptx with its customXml removed | FELL: 2.7.0 rebuilt the hand item as an ORDINARY ROW of the list ("By hand", no UID — laundered into list data). FIX: a hand shape's alt text says `kind: "manual"` (never `item`); re-derived: 2.7.0 now restores the 6 list rows and NOT the hand item (lost, not laundered; its sentence does not name the loss — released, unfixable; DISCLOSED) |
+| H7 | Root key vs `lists["manual"]` | read: every `lists` rule (`_check_parts`, per-slot readers, list sheets) would need a special case | root keys `manual`/`manual_mark` chosen; `check_format` refuses them on formats 1/2/4/5 (test) |
+| H8 | "A new list into the list slot clears them" | brief vs plan wording | DECISION: a list/schedule REPLACING a list clears them (and their links); loading into an EMPTY slot (hand items alone) keeps them. Tested both ways |
+| H9 | A link left on a removed hand key could re-attach to a later `m{n}` | read: `n = 1 + max held` can re-issue a key after the highest is removed | removal/clear/new-list drop the links naming the removed keys (test: remove m1 → links () ) |
+| H10 | Compare can never see a hand item | Compare reads `onepager_prior/current` only; the record refuses `manual` on a Compare page | SURVIVED (test) |
+
+## Item 8 — red first (QC-1)
+- `tests/lodestar/test_lodestar_hand_items.py` (54): pristine `ca810a01` src → **54 failed / 0 passed**
+  (`b3s1-logs/red_hand_items_pristine.txt`); the pre-item-8 head `7eebe261` src → **54 failed / 0 passed**
+  (`red_hand_items_pre8.txt`). The module reads `timeline_doc` at call time so it imports on both and
+  every test fails BY NAME (an import error would have been one red, not 54).
+- `tests/lodestar/test_lodestar_hand_items_browser.py` (10): pristine src → 10 failed; pre-8 src → 10
+  failed (`red_hand_browser_*.txt`); THIS tree's layouts painted by the pre-8 `lodestar_slide.js` +
+  `lodestar_studio.css` (scratch `a8/oldpaint`) → **9 failed, 1 passed** — the passing one is "with the
+  mark off nothing of it is painted", green on an old painter by nature (it asserts absence; it is red
+  on pristine src, which cannot make the layout).
+
+## Item 8 — mutants (scratch copies of src, one edit each; `a8/mut/run.py`; logs `mutants_item8_[ab].log`)
+| Mutant | Edit | Red by name |
+|---|---|---|
+| MH1 hand item stored inside `st.onepager` ("dropped by remap") | `_manual` puts the item into `st.onepager` | `test_a_hand_item_survives_every_action_but_clear_and_a_new_list` — at `mapping` (the P2 witness) — and 40 more that read `onepager_manual` |
+| MH2 mark painted when off | `dashed=it.manual and hand_mark` → `dashed=it.manual` | `test_the_mark_is_a_dashed_outline_and_one_legend_entry_in_every_painter`, browser `test_with_the_mark_off_nothing_of_it_is_painted` |
+| MH3 format 6 written when nothing is used | `if hand:` → `if True:` | `test_format_6_is_written_exactly_when_a_hand_item_exists`, `test_compare_draws_no_hand_item_and_refuses_one` |
+| MH4 2.7 accepting format 6 | `check_format`: `not in (*FORMATS, 6)` | `test_lodestar_2_7_refuses_a_hand_items_record_by_name[pptx,pdf,xlsx]` |
+| MH5 `layout_json` strip off | never pop | `test_a_layout_without_a_hand_item_writes_no_new_key`; with the pins: BASE_ONE_FILE `state` ×8 + `test_a_fitting_list_is_the_old_studio_plus_three_keys` (`mut_MH5_pins.log`); 396 of the 761 deck-JSON digests change (`layout_digests_MH5.log`) |
+| MH6 a new list keeps the hand items | `load_list` no `drop_hand` | survival test (at `example`) |
+| MH7 undo forgets them | `onepager_manual` out of `CONTENT` | `test_undo_and_redo_cover_…`, survival, `test_the_fifty_first_…` |
+| MH8 restore drops them | `st.onepager_manual = ()` | round trip ×9, deck-without-record, survival |
+| MH9 hand shape's alt text kind `item` | `kind=p.kind` | `test_a_hand_shapes_alt_text_is_never_an_item_shape` |
+| MH10 PowerPoint/PDF paint no dash | `hand_line` → white always | `test_the_mark_is_a_dashed_outline_…` |
+| MH11 Clear keeps them | `clear_list` no `drop_hand` | survival (at `clear`) |
+| browser twin | served JS: a hand bar's outline not painted | `test_mutation_the_bar_painted_without_its_outline_is_named` ("m1: 0 outline(s), not 1") |
+
+## Item 8 — P11 and the layout witness on this tree
+- The five pins on this tree (with the named strip of `id=lsHand`): **228 passed** (`p11_item8_after2.log`).
+  WITHOUT the strip (the run before it): 9 red, and ONLY the `state` digest moved — pptx/pdf/xlsx/record
+  digests identical (`p11_item8_after.log`).
+- `probe/layout_digests.py`: 761 deck JSONs → combined `68fc74c4…`, EQUAL to pristine (0 of 761 differ).
+
+## Item 8 — re-pins (each BY DESIGN, class named)
+| Pin | Old → new | Class |
+|---|---|---|
+| `test_lodestar_several_schedules.py::_without_add_control`, `test_lodestar_deck_studio.py::_as_2_6` (`ITEM8_HAND`) | + the `<section class=ls-sec id=lsHand>` taken off BY NAME (exactly one per Timeline rail, none on Compare); digests UNCHANGED | RAIL CONTROL ADDED (item 8) |
+| `test_lodestar_progress_page.py::test_every_studio_call…` | drives `manual` (add → "7 items (1 added by hand)", clear → the old line) | ACTION ADDED (`ACTIONS` grew) |
+| `test_lodestar_studio_browser.py` API mutation anchor; `test_lodestar_schedule_page_browser.py::_NO_SCHEDULE_VERBS` | `… colours: 1 };` → `… colours: 1, manual: 1 };` | ACTION ADDED (JS API table) |
+| `test_lodestar_studio_api.py::OWNED` | + `onepager_manual`, `onepager_manual_mark` | UNDO CONTENT grown by design |
+
+## Item 8 — POLARIS² changes (shared code; none changes a Polaris² page, export or number)
+- `web/state.py` `SessionState`: `onepager_manual = ()`, `onepager_manual_mark = True` (never set by Polaris²);
+  `OnePagerSnapshot`/`OnePagerSession` gain both.
+- `web/onepager.py`: `onepager_view`, `link_idents`, `_link_context` read `timeline_doc(st)` — the SAME
+  object as `st.onepager` when there is no hand item (`with_hand(doc, ())` returns `doc`); the two
+  Timeline layout-cache keys add the two fields; `build_layout`/`build_deck` get `hand_mark=True`.
+- `web/onepager_actions.py`: `_labels`, the risks message's `has_list`, the no-slide sentences read
+  `timeline_doc`; `load_list`/`clear_list` call `drop_hand` (a no-op with none); `_record` and
+  `_payload_from_deck` add keys ONLY when a hand item exists (the deck filter also skips a shape whose
+  kind is `manual` — no released deck has one).
+- `reports/onepager.py`: `OnePagerItem.manual`, `Placed.manual/dashed` (stripped from `layout_json` at
+  their default), the `manual` legend entry (only with a hand item), `key_aliases` skips hand items,
+  the table's row cell `None` for a hand item, `Words.where`. `onepager_common.timeline_source` adds
+  "(N added by hand)" only when N > 0.
+- `reports/pptx.py`/`pdf.py`: `hand_line(p)` (white outline unless `p.dashed`), the `manual` legend
+  glyph, alt-text `kind: manual` + `manual: true` on hand shapes only.
+- `reports/session_payload.py`: reads/writes `manual`/`manual_mark` (format 6 only), the hand sheet.

@@ -368,6 +368,8 @@ def hand_of(rec: Mapping[str, Any]) -> tuple[tuple[OnePagerItem, ...], bool | No
             )
         if shape not in ("task", "milestone"):
             raise PayloadError("an item added by hand in the record is neither task nor milestone")
+        if not all(isinstance(entry[k], str) for k in ("start", "finish")):
+            raise PayloadError("an item added by hand in the record carries a date that is no date")
         start, finish = _iso(entry["start"]), _iso(entry["finish"])
         if start is None or finish is None:
             raise PayloadError("an item added by hand in the record carries a date that is no date")

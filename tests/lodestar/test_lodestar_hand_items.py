@@ -573,6 +573,8 @@ def _hand_rec(change: str) -> dict[str, Any]:
         rec["page"] = "compare"
     elif change == "empty":
         rec["manual"] = []
+    elif change == "date not text":
+        entry["start"] = 20260501
     return rec
 
 
@@ -591,6 +593,7 @@ def _hand_rec(change: str) -> dict[str, Any]:
         ("extra field", "an item added by hand in the record is not one"),
         ("on compare", "the record adds items by hand to a Compare slide"),
         ("empty", "the record's items added by hand are an empty list"),
+        ("date not text", "an item added by hand in the record carries a date that is no date"),
     ],
 )
 def test_a_hand_items_record_no_export_writes_is_refused_by_name(change: str, said: str) -> None:

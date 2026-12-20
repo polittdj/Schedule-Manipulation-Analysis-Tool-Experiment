@@ -60,7 +60,15 @@ H_CENSUS = {
     # line below, id sha and all (builder A's probe). The slide's svg did not move. Was:
     #     "/onepager": (606, 92, "769628da7e5ba64a", 143),
     #     "/onepager-compare": (911, 99, "ccbc287568f5ab48", 193),
-    "/onepager": (670, 96, "c23c9eefd76e7b4e", 143),
+    # MOVED BY NAME 670 -> 720, ids 96 -> 105 on the Timeline only (LODESTAR 2.8, build 3, item
+    # 8), measured 2026-12-20 in the same browser: every added element is the "Added by hand"
+    # section (``#lsHand``: 50 elements), and the nine new ids are exactly ``lsHand``,
+    # ``lsManual``, ``lsHandName``, ``lsHandKind``, ``lsHandStart``, ``lsHandFinish``,
+    # ``lsHandLane``, ``lsHandNewLane``, ``lsHandMark``. With that section removed from the live
+    # page the census is the line below, id sha and all (builder A8's probe); Compare and the
+    # slide's svg did not move. Was:
+    #     "/onepager": (670, 96, "c23c9eefd76e7b4e", 143),
+    "/onepager": (720, 105, "fbf87be766374442", 143),
     "/onepager-compare": (975, 103, "5d0b77849fe7e3c7", 193),
 }
 CENSUS = """() => {
