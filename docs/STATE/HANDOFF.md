@@ -1,4 +1,4 @@
-# Handoff — 2026-12-20 (LODESTAR 2.7.0, build 2 of 3, on PR #764: what pushed each slipped task, one Timeline from several schedules, added fields in Excel only, two date debts · ADR-0578 · v1.0.323)
+# Handoff — 2026-12-20 (LODESTAR 2.7.0, build 2 of 3, on PR #764: what pushed each slipped task, one Timeline from several schedules, added fields in Excel only, two date debts · ADR-0578; follow-up ADR-0579 · v1.0.323)
 
 > **Next-session card (lead A189's choice):** build 3 of 3 (requests 8 manual tasks/milestones, 11 swimlane colours,
 > 12 title-bar menus, plus the finish-variance column) is a **UI stage** under `docs/DESIGN-SYSTEM.md` → model
@@ -10,7 +10,7 @@
 > Written by lead A189 on `claude/lodestar-2-7-build2-1797735945` (PR #764). CI's result and the merge are read off the
 > pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0578**. Version **1.0.323** (pyproject; the wheel and the nine installers
+STATUS (current) — Highest ADR on disk **ADR-0579**. Version **1.0.323** (pyproject; the wheel and the nine installers
 rebuilt from this tree). LODESTAR **2.7.0** (`python lodestar/LODESTAR.pyz --version`). `main` was `abc21c37` (#763)
 when this was written. QC-1 / QC-2 / QC-3 bind every session.
 
@@ -41,11 +41,20 @@ when this was written. QC-1 / QC-2 / QC-3 bind every session.
 - An independent oracle agrees per task on 12 pairs (0 diffs); 62 of 68 mutants are red by name.
 - The operator's **PASS on test 1 and test 2** (2026-12-20).
 
+## After the merge (`027bfdc4`): ADR-0579, a tests-only follow-up PR
+
+The operator's new SSI all-predecessors export for UID 152 is pinned as `tests/fixtures/golden/ssi_uid152_allpreds`, with
+`tests/reports/test_schedule_push_ssi152.py`.
+- Item 2's link slack reproduces SSI on 780 of 782 links.
+- **F1 is confirmed by an outside tool** on 5271 → 5272.
+- The June export's 9 mismatches come from a mispaired fixture (a re-leveled 30-task chain), SSI flooring sub-minute
+  times, and SSI's "ignore leveling delay" option. None of them is an item-2 defect.
+
 ## Open at this writing — read each off the PR, not here
 
 - CI on the close-out head; the squash-merge of #764 by the lead.
 - **The operator's MS Project Task Path check** (UIDs 178, 179, 157, 94, 95, 147, 184, 189 of Hard_File_updated): not
-  received. Item 2's RULE stays UNVERIFIED externally.
+  received. Item 2's "moved" half stays UNVERIFIED externally (ADR-0579 checked the link slack and F1 against SSI).
 - **CI hang watch:** `test shard (3.13, 1/6)` hung for over 4 h on run 50594650471 (`2c8b219`). Diagnose if it recurs.
 
 ## NOT done — and where each is recorded
