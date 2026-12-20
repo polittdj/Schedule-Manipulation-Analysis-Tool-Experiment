@@ -80,3 +80,6 @@ Expand-Archive -Force LODESTAR-2.8.0-test1.zip LODESTAR-2.8.0-test1
 ```powershell
 py -3 LODESTAR-2.8.0-test1\LODESTAR.pyz
 ```
+
+## Result
+The operator replied **"PASS"** (2026-12-20, ~21:05Z), a single word covering checks 1-9 of test 1 (pyz = `43e4b8a2`'s tree, zip sha256 `0a23924f…`). Test 1 is not the merge gate; test 2 is.
