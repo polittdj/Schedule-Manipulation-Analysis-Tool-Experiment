@@ -1103,7 +1103,14 @@ def test_a_text_inside_a_bar_follows_the_switch_its_slide_was_laid_out_under(
         assert len(got["inside"]) >= 2, f"{where}: the pair sets texts inside bars"
         assert _ink_switch_problems(got, switched_on, where) == []
     if switched_on and view == "bright":  # G19 moves Bright's inside ink: white -> black
-        assert {t["ink"] for t in found["bright"]["inside"]} == {"rgb(0, 0, 0)"}
+        # MOVED BY NAME (LODESTAR 2.8, item 11 — the page paints the exporters' ten colours):
+        # WAS ``== {"rgb(0, 0, 0)"}`` (black on all six --viz hues). On the ten --lane hues G19
+        # gives black on Orange, Gold and Teal (lanes 2, 5, 6) and white on the rest (the token
+        # table, test_lodestar_lane_tokens.py) — the pair's slide has bars of both kinds
+        assert {t["ink"] for t in found["bright"]["inside"]} == {
+            "rgb(0, 0, 0)",
+            "rgb(255, 255, 255)",
+        }
         assert {t["main"] for t in found["bright"]["inside"]} == {"rgb(255, 255, 255)"}
 
 
@@ -1113,8 +1120,9 @@ def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
 ) -> None:
     """MUTATION: the painter as it was before G20 — ``--bar-ink`` on every item group, the
     layout's ``date_runs`` unread (the served script rewritten in memory). With the switch off
-    the same check names every group's style in each view and, in Bright and print, the names
-    inside bars set in G19's black instead of main's white."""
+    the same check names every group's style in each view and the names inside bars set in a
+    G19 ink that is not main's (since LODESTAR 2.8, in the dark views too: the white of the darker
+    lane hues; in Bright and print the black of the lighter ones)."""
     patch = {
         _SLIDE_JS: (
             'style: L.date_runs ? "--bar-ink:" + laneInk(L, p.lane) : null',
@@ -1128,4 +1136,7 @@ def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
             p.startswith(f"{where}: a group carries '--bar-ink:var(--lane-") for p in problems
         )
         recoloured = [p for p in problems if "inside its bar in" in p]
-        assert bool(recoloured) is (where in ("bright", "print")), (where, recoloured)
+        # MOVED BY NAME (LODESTAR 2.8, item 11): WAS ``is (where in ("bright", "print"))`` — the
+        # six --viz hues took the dark views' own dark ink; the ten --lane hues take WHITE on the
+        # darker ones in the dark views too (G19), so the mutant recolours there as well
+        assert recoloured, (where, recoloured)
