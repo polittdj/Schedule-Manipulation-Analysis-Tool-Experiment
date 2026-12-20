@@ -118,6 +118,9 @@ DRAWER_TIMELINE = ("Swimlane", "Unique ID", "Item", "Type", "Start", "Finish", "
 #: LODESTAR 2.6 (the operator's request of 2026-12-18): every table that lists tasks ENDS with
 #: the file each task came from — appended after every column above, so none of them moves
 FILES = ("Prior schedule", "Current schedule")
+#: LODESTAR 2.7 (item 2): a pair of SCHEDULES' compared tables END with these, after FILES
+#: (a pair with a list in it has none) — appended, so every older column keeps its letter
+PUSH = ("Pushed by (Unique ID)", "Why")
 FILE = ("Schedule",)
 
 
@@ -426,7 +429,7 @@ def test_the_three_slack_columns_follow_the_existing_ones_and_name_their_unit() 
     Seen red: on the tree before this sub-stage no table has a slack column."""
     prior, current = _pair(_chain(3), _chain(4), 4, current_extras=(PHASE,))
     pair = ("Prior " + SAME_LABEL, "Current " + SAME_LABEL)
-    want = (*_without(COMPARED, *ROWS), *SLACK, *pair, *FILES)
+    want = (*_without(COMPARED, *ROWS), *SLACK, *pair, *FILES, *PUSH)
     assert _first(_compare(prior, current)).headers == want
     st = LodestarState()
     st.onepager_prior, st.onepager_current = prior, current
@@ -434,12 +437,13 @@ def test_the_three_slack_columns_follow_the_existing_ones_and_name_their_unit() 
     assert not isinstance(book, str), book
     assert _first(book).headers == want
     _caption, head, _rows = _compare_drawer(prior, current)["Compared tasks"]
-    assert tuple(head) == (*_without(DRAWER_COMPARED, *ROWS), *SLACK, *pair, *FILES)
+    assert tuple(head) == (*_without(DRAWER_COMPARED, *ROWS), *SLACK, *pair, *FILES, *PUSH)
     ssi_prior, ssi_current, _p, _c = _ssi()
     assert _first(_compare(ssi_prior, ssi_current)).headers == (
         *_without(COMPARED, *ROWS),
         *SLACK,
         *FILES,
+        *PUSH,
     )
 
 
@@ -547,7 +551,7 @@ def test_they_are_filled_with_the_switch_off_and_absent_with_no_target() -> None
     assert off[1].slack is not None and not off[1].slack.show_slack
     assert on[1].slack is not None and on[1].slack.show_slack
     table = _first(_compare(*off))
-    assert table.headers[-5:-2] == SLACK and table.headers[-2:] == FILES
+    assert table.headers[-7:-4] == SLACK and table.headers[-4:] == (*FILES, *PUSH)
     cells = _by_uid(table)
     # by hand (_chain): 2 Tuesday -> Wednesday: 2 slips 1.00 -> 0.00, 1 stays 1.00, 3 and 4 0.00
     assert {u: (c[SLACK[0]], c[SLACK[1]], c[SLACK[2]]) for u, c in cells.items()} == {
@@ -568,10 +572,10 @@ def test_they_are_filled_with_the_switch_off_and_absent_with_no_target() -> None
     none = _pair(_chain(3), _chain(4), None)
     assert none[0].slack is not None and none[0].slack.target is None
     tables = _compare(*none)
-    assert _first(tables).headers == (*_without(COMPARED, *ROWS), *FILES)
+    assert _first(tables).headers == (*_without(COMPARED, *ROWS), *FILES, *PUSH)
     assert not [h for t in tables.tables for h in t.headers if "slack" in h.lower()]
     _caption, head, _rows = _compare_drawer(*none)["Compared tasks"]
-    assert tuple(head) == (*_without(DRAWER_COMPARED, *ROWS), *FILES)
+    assert tuple(head) == (*_without(DRAWER_COMPARED, *ROWS), *FILES, *PUSH)
     # a mixed pair: the schedule keeps the state (G39), its side filled, the other side missing
     mixed = _first(_compare(_excel(EXCEL_ROWS), off[1]))
     assert mixed.headers[-5:-2] == SLACK and mixed.headers[-2:] == FILES
@@ -850,15 +854,16 @@ def test_each_selected_field_is_a_prior_and_current_pair_matched_by_key() -> Non
     ts = _compare(p, c)
     table = _first(ts)
     pairs = ("Prior " + SAME_LABEL, "Current " + SAME_LABEL) * 2
-    # the pairs, then (LODESTAR 2.6) the two file columns, last
-    assert table.headers[-6:-2] == pairs and table.headers[-9:-6] == SLACK
-    assert table.headers[-2:] == FILES
-    at = len(table.headers) - 6
+    # the pairs, then (LODESTAR 2.6) the two file columns, then (LODESTAR 2.7) the two push
+    # columns, last
+    assert table.headers[-8:-4] == pairs and table.headers[-11:-8] == SLACK
+    assert table.headers[-4:] == (*FILES, *PUSH)
+    at = len(table.headers) - 8
     got = {str(r[table.headers.index("Unique ID")]): r[at : at + 4] for r in table.rows}
     assert got == {u: (None, f"P{u}", f"S{u}p", f"S{u}") for u in ("1", "2", "3", "4")}
     _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
-    assert tuple(head[-6:-2]) == pairs and tuple(head[-2:]) == FILES
-    drawn = {r[head.index("Unique ID")]: tuple(r[-6:-2]) for r in rows}
+    assert tuple(head[-8:-4]) == pairs and tuple(head[-4:]) == (*FILES, *PUSH)
+    drawn = {r[head.index("Unique ID")]: tuple(r[-8:-4]) for r in rows}
     assert drawn == {u: (DASH, f"P{u}", f"S{u}p", f"S{u}") for u in ("1", "2", "3", "4")}
     # a Timeline: one column per field, the same order
     timeline = _first(op.onepager_tableset(c))
@@ -951,12 +956,12 @@ def test_the_extras_keep_the_current_slots_selection_order_not_the_key_order() -
     assert {u: drawn[u] for u in BOTH} == one
     pairs = {u: (f"S{u}p", f"S{u}", f"P{u}p", f"P{u}") for u in BOTH}
     compared = _first(_compare(p, c))
-    assert compared.headers[-9:] == (*SLACK, *PAIRS, *FILES)
-    tail = {str(r[compared.headers.index("Unique ID")]): tuple(r[-6:-2]) for r in compared.rows}
+    assert compared.headers[-11:] == (*SLACK, *PAIRS, *FILES, *PUSH)
+    tail = {str(r[compared.headers.index("Unique ID")]): tuple(r[-8:-4]) for r in compared.rows}
     assert {u: tail[u] for u in BOTH} == pairs
     _caption, head, rows = _compare_drawer(p, c)["Compared tasks"]
-    assert tuple(head[-9:]) == (*SLACK, *PAIRS, *FILES)
-    drawn = {r[head.index("Unique ID")]: tuple(r[-6:-2]) for r in rows}
+    assert tuple(head[-11:]) == (*SLACK, *PAIRS, *FILES, *PUSH)
+    drawn = {r[head.index("Unique ID")]: tuple(r[-8:-4]) for r in rows}
     assert {u: drawn[u] for u in BOTH} == pairs
 
 
@@ -1045,14 +1050,16 @@ def test_a_schedules_tables_carry_no_row_column_and_an_excel_lists_keep_theirs()
         ((schedule_pair[0], moved), ("Prior row",)),
     ):
         ts = _compare(prior, current)
-        assert _first(ts).headers == (*_without(COMPARED, *gone), *FILES), gone
-        assert _table(ts, "Change log").headers == (*_without(LOG, *gone), *FILES), gone
+        # LODESTAR 2.7 (item 2): a pair of schedules' tables end with the push columns too
+        ends = (*FILES, *PUSH) if gone is ROWS else FILES
+        assert _first(ts).headers == (*_without(COMPARED, *gone), *ends), gone
+        assert _table(ts, "Change log").headers == (*_without(LOG, *gone), *ends), gone
         drawer = _compare_drawer(prior, current)
         # the drawer's caption: "Compared tasks" of a PAIR of schedules only — an Excel pair
         # and a mixed pair keep "Compared rows" (a KeyError here is that rule broken)
         named = "Compared tasks" if gone is ROWS else "Compared rows"
-        assert tuple(drawer[named][1]) == (*_without(DRAWER_COMPARED, *gone), *FILES), gone
-        assert tuple(drawer["Change log"][1]) == (*_without(LOG, *gone), *FILES), gone
+        assert tuple(drawer[named][1]) == (*_without(DRAWER_COMPARED, *gone), *ends), gone
+        assert tuple(drawer["Change log"][1]) == (*_without(LOG, *gone), *ends), gone
         assert all(len(r) == len(t.headers) for t in ts.tables[:2] for r in t.rows), gone
         _caption, head, rows = drawer[named]
         assert rows and all(len(r) == len(head) for r in rows), gone

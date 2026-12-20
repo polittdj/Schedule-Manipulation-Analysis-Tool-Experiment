@@ -410,9 +410,52 @@ def test_export_then_restore_gives_the_live_documents_and_the_same_record_again(
         assert back.onepager_compare_links == st.onepager_compare_links
     again = _export(back, slide, door)
     assert _record_of(again, door) == _record_of(first, door)
+    if (door, slide) == ("xlsx", "compare"):
+        # LODESTAR 2.7 (item 2), not restorable by ruling (record format 4 unchanged): the live
+        # workbook names what pushed each slipped task; the restored one holds no schedule and
+        # says the files are needed again. Every OTHER cell of every sheet is the same, and the
+        # two push columns differ exactly so. Was (for this one door and slide):
+        #     assert again == first
+        _same_but_the_push_cells(first, again)
+        return
     # and the very bytes: the slide, every table (stage B6's slack and extras columns among
     # them) and the record — nothing the slide or its tables show was lost on the way
     assert again == first
+
+
+def _same_but_the_push_cells(first: bytes, again: bytes) -> None:
+    """``again`` (the restored pair's workbook) is ``first`` (the live pair's), cell for cell,
+    save the "Pushed by (Unique ID)" / "Why" cells that end the "Compared items" and "Change
+    log" sheets: there each SLIPPED row's live cells say what pushed it, and the restored row
+    says only :data:`~schedule_forensics.reports.schedule_push.NOT_HELD`."""
+    from schedule_forensics.reports.onepager_compare import PUSH_HEADERS, SLIPPED
+    from schedule_forensics.reports.schedule_push import NOT_HELD
+    from schedule_forensics.reports.xlsx_read import read_xlsx
+
+    def padded(book: bytes) -> dict[str, list[list[str]]]:
+        # a row's trailing EMPTY cells are not written: pad each row to its header's width
+        return {
+            name: [r + [""] * (len(rows[0]) - len(r)) for r in rows]
+            for name, rows in read_xlsx(book).items()
+        }
+
+    live, restored = padded(first), padded(again)
+    assert list(live) == list(restored)
+    pushed = 0
+    for name, rows in live.items():
+        if not name.startswith(("Compared items", "Change log")):
+            assert restored[name] == rows, name
+            continue
+        assert rows[0][-2:] == list(PUSH_HEADERS) == restored[name][0][-2:], name
+        assert [r[:-2] for r in restored[name]] == [r[:-2] for r in rows], name
+        status = rows[0].index("Status")
+        for was, now in zip(rows[1:], restored[name][1:], strict=True):
+            if was[status] == SLIPPED:
+                assert now[-2:] == ["", NOT_HELD] and any(was[-2:]), (name, was[-2:])
+                pushed += 1
+            else:
+                assert was[-2:] == now[-2:] == ["", ""], (name, was)
+    assert pushed > 0  # the pair has slipped rows in both sheets: the difference was looked at
 
 
 @pytest.mark.parametrize("slide", ["timeline", "compare"])

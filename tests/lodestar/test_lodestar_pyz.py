@@ -534,6 +534,8 @@ MEMBERS = (
     "schedule_forensics/reports/pdf_read.py",
     "schedule_forensics/reports/pptx.py",
     "schedule_forensics/reports/pptx_read.py",
+    # LODESTAR 2.7 (item 2): what pushed a slipped task — a TEXT member
+    "schedule_forensics/reports/schedule_push.py",
     "schedule_forensics/reports/schedule_read.py",
     "schedule_forensics/reports/schedule_slack.py",
     "schedule_forensics/reports/session_payload.py",
@@ -593,7 +595,9 @@ def _member_list_problem(names: list[str]) -> str | None:
 
 # RENAMED BY NAME (lane P, R-169; R-100 Q7): was
 # ``test_the_archive_holds_exactly_59_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5``
-def test_the_archive_holds_exactly_60_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5(
+# RENAMED (LODESTAR 2.7, item 2: 60 -> 61 members). Was:
+#     test_the_archive_holds_exactly_60_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5
+def test_the_archive_holds_exactly_61_members_adr_0539_0541_0543_0544_0545_lodestar_2_5_2_7(
     tool: ModuleType,
 ) -> None:
     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
@@ -605,7 +609,10 @@ def test_the_archive_holds_exactly_60_members_adr_0539_0541_0543_0544_0545_and_l
     # 59 -> 60 (LODESTAR 2.5, lane P, R-100 Q3 / Q7): ``web/static/printguard.js`` joined — a
     # TEXT member, ``BINARY_MEMBERS`` unchanged — POLARIS's print guard, served as it is. Was:
     #     assert len(MEMBERS) == 59
-    assert len(MEMBERS) == 60
+    # 60 -> 61 (LODESTAR 2.7, item 2): ``reports/schedule_push`` joined — a TEXT member,
+    # ``BINARY_MEMBERS`` unchanged. Was:
+    #     assert len(MEMBERS) == 60
+    assert len(MEMBERS) == 61
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
     shared = [m for m in static if not ("/lodestar" in m or "/fonts/" in m)]
     # MOVED BY NAME (lane P, R-169 Q-h, pin 8b): LODESTAR's own — but for exactly ONE file of
