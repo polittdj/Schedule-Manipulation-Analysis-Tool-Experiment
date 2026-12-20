@@ -79,3 +79,20 @@
   **Stopping rule set now:** round 3's re-verify covers its diff and the item-2 mutant battery; any further finding that
   appears only on constructed inputs (0 tracked rows) goes to ADR-0578's disclosed known issues / costed backlog and does
   not reopen the stage. A finding on a tracked file still reopens it.
+- **Fix round 3** (`25b356e`): N7-N9 red-first; no population pin moved (5,170 tasks, 12 pairs, 0 diffs vs `66ad7ce`).
+- **Re-verify round 3 on `25b356e`:** N7, N8, N9 FIXED; oracle5 0 reason / 0 phrase diffs on 12 pairs; 68 mutants, 62 red
+  by name, 6 survive: guard9999 (unreachable), n1_le / n8_le / r3_signed_ge (equivalent: by argument + a 152,000-pair
+  monotonicity fuzz, by construction), and N11's two. **Under the stopping rule, nothing reopens the stage.**
+  Lead's own slip: the round-3 workflow first stopped before its re-verify because the script read the fixer's
+  "None needed" as a ruling request; fixed and resumed (the fix came from cache).
+- **Disclosed for ADR-0578 (constructed inputs only, 0 tracked rows), costed backlog:**
+  - N10: on a one-block calendar whose block does not start at the project start's time, the engine's contiguous
+    ruler mis-places the block, so the zero-gap test can give a false 'constraint' (new with N8's any-date rule) or a
+    false 'undriven'. Root cause is the engine ruler defect (F2); fix it engine-wide with the SSI pins re-derived.
+  - N11: two surviving mutants of the N9 refusal (moved-only gate; order against 'inactive') with no hand case.
+  - N9 over-refusal: an in-window constraint days before the start reads 'window' where a true 'undriven' was
+    measurable.
+  - The 1-working-day threshold uses the PROJECT calendar's day (engine/SSI convention); the operator's words do not
+    say whose day.
+  - Item 2's RULE still has no external oracle (the operator's MS Project Task Path check not received).
+- Integrated: merge `a7c585f` into the build branch.
