@@ -1172,6 +1172,14 @@ TABLE: dict[str, str] = {
     ),
     "web.lodestar_schedule.compare_waits": HELPER,
     "web.lodestar_schedule._held": "plain: refuses an EXCEL list's mapping — 'its columns' is true",
+    # LODESTAR 2.7, build 2, item 9 (a Timeline of several schedules): both name the Excel
+    # EXPORT's columns, where a schedule's added field goes — true of a schedule
+    "web.lodestar_schedule.assemble": (
+        "plain: 'add more than 6 Excel columns' — a format-5 record's schedules' added fields"
+    ),
+    "web.lodestar_studio.HEADED_APART": (
+        "plain: 'an Excel column of such a field' — the export's column of a field the files share"
+    ),
 }
 #: The FUNCTIONS of the table (a module constant is named in capitals): each is judged by name
 #: while the schedule sessions are served.

@@ -84,9 +84,9 @@ from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADD
 #: which a 2.1 program would read as rows it cannot use. So a record is written as 2 ONLY when
 #: one of its lists has that column (:func:`record_format`), and as 1 otherwise: every slide a
 #: 2.1 program could draw still opens in it. A record holding a list derived from a schedule is
-#: :data:`SCHEDULE_FORMAT` (LODESTAR 2.5). This program reads 1, 2 and 4; any other number — 3
-#: included: nothing reserves it (the operator's ruling 9) — is refused by name rather than
-#: guessed at.
+#: :data:`SCHEDULE_FORMAT` (LODESTAR 2.5). This program reads 1, 2, 4 and 5 (below); any other
+#: number — 3 included: nothing reserves it (the operator's ruling 9) — is refused by name rather
+#: than guessed at.
 #:
 #: FORMAT 5 (LODESTAR 2.7, build 2, item 9) is a Timeline drawn from SEVERAL schedules: ONE
 #: format-4-shaped list per schedule, in the slots :data:`PART_SLOTS` (``list``, ``list 2`` …),

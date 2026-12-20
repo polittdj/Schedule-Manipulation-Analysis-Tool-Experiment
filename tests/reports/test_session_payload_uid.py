@@ -187,7 +187,8 @@ def test_this_program_reads_formats_1_2_and_4(fmt: int) -> None:
 def test_any_other_format_is_refused_by_name(bad: object) -> None:
     """MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24 and the operator's ruling 9): the
     sentence was "this program reads formats 1 and 2"; it lists the three it reads now, and 3 —
-    reserved by nothing — is refused by it like any other number (5 joins the numbers tried)."""
+    reserved by nothing — is refused by it like any other number (6 is tried since LODESTAR 2.7
+    reads 5)."""
     rec = sp.build_payload(_timeline(), "timeline", program="p")
     rec["lodestar"]["format"] = bad
     with pytest.raises(sp.PayloadError, match=r"this program reads formats 1, 2, 4 and 5") as err:
