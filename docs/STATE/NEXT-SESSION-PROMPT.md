@@ -1,7 +1,7 @@
-> **Next-session card (ADR-0564), for the next session on `main`:** model **Opus 5.5** · effort **high** ·
-> Ultracode **on** for a build stage, **off** for a single fix.
-> Why: Opus at high effort is the routed default for the lead and builders and spares Fable's weekly limit
-> for the numbers / LAW 1 second verifier; Ultracode's agents pay for themselves only across a stage's units.
+> **Next-session card (ADR-0564), written by lead A189 at LODESTAR 2.7.0's close (2026-12-20):** build 3 of 3 (UI:
+> requests 8, 11 and 12, plus the finish-variance column) → model **Opus 5.5** · effort **high** · **plan mode first** ·
+> Ultracode **on** for the build stage. Why: a UI stage under DESIGN-SYSTEM.md, with no parity work; Fable was at 100 % on
+> 2026-12-20, so read its % from the operator before choosing the verifier. HANDOFF.md (ADR-0578) wins over this file.
 
 # Kickoff prompt — next session (handed over 2026-09-30, after AUDIT-2026-09-23 session 8 — WP-CPM round 4: the scheduling options a file declares are never read; 5 classes confirmed, WP-CPM CLOSED on the evidence, the next lane is MET, ADR-0542)
 

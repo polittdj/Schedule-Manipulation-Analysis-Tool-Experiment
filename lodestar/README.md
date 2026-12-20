@@ -188,6 +188,48 @@ With scripting switched off in the browser the studio still works as plain forms
 dates, data date, links, swap, undo/redo, marking and the exports — and the page reloads after
 each one; the palette, the tour, the demonstrations, dragging and the slider need scripting.
 
+## What changed in 2.7.0
+
+The second of three builds of the operator's requests of 2026-12-18 — numbers and data. In plain words:
+
+1. **Compare names what pushed each slipped task.** For every task whose finish moved later, the DATA
+   drawer, the Excel export and the change log end with two columns: **Pushed by (Unique ID)** and
+   **Why**.
+   * "Pushed by" lists the immediate predecessors in the CURRENT file that drive the task (the least
+     relationship slack, under one working day) and whose controlling end moved later since the PRIOR
+     file — finish for finish-to-start and finish-to-finish links, start for start-to-start and
+     start-to-finish. Ties are all listed. A task's leveling delay is counted, in its own format, as
+     MS Project places a leveled task.
+   * A task that had started by the PRIOR file can be pushed only through a finish-to-finish or
+     start-to-finish link: its start is history.
+   * When no predecessor qualifies, **Why** gives a named reason, never a guess: its own duration or
+     progress, a constraint that holds it, a leveling delay that grew, out of sequence, no
+     predecessor, an inactive task, a lag or a time of day the program cannot measure, or a summary
+     task.
+   * Only Unique IDs leave the program: a predecessor's name is not written, and nothing is added to
+     the slide or the PDF. A Compare restored from a LODESTAR file cannot show these columns; it says
+     the two schedule files are needed again.
+2. **A Timeline can be drawn from several schedules.** Load one, choose its swimlane and include
+   fields, then **Add another schedule** (up to 6). Every file uses the same two fields; a file that
+   lacks one is refused, by name. A task keeps its file: the same Unique ID in two files is two
+   tasks, the **Schedule** column of the DATA drawer and the Excel export names each row's file, and
+   the slide's and PDF's source line names every file. Same-named swimlanes share one band. The red
+   line is drawn at the latest status date of the files — or at the computer's date when one file
+   records none, and the page says so. Remove a schedule and the others keep their links; remove down
+   to one and the page is that file's own Timeline. A Timeline of several schedules is saved in its
+   exports as record format 5, which LODESTAR 2.6 refuses by name; a one-file Timeline still writes
+   format 4, byte for byte. Compare stays one PRIOR against one CURRENT.
+3. **Fields you add go to the Excel export only.** "Add an Excel column" (up to 6) adds a field as a
+   column to the Excel export and the DATA drawer; it no longer appears on a bar label of the slide,
+   the PDF or the preview.
+4. **A bar drawn without shading says why.** An in-progress task whose file records no Stop date — or
+   a Stop date that is not after its Start, which MS Project can write — is named under "Bars drawn
+   without shading".
+5. **Two-digit years read the same in every spelling.** 00–68 are 2000–2068 and 69–99 are 1969–1999,
+   so `3/1/75` is 1975 (2.6 read 2075). A year written with four digits is never given a century, and
+   a date outside 2000–2068 is labelled with four digits (`3/1/2075`), so every label reads back as
+   itself. A list row with a year before 1000 is kept, and the page names it.
+
 ## What changed in 2.6.0
 
 The first of three builds of the operator's requests of 2026-12-18 — the quick fixes. In plain words:
@@ -388,7 +430,20 @@ CUI marking by default — switch it with the button at the top when your list i
 In the PowerPoint and the PDF the marking at the top and bottom of every slide and page is set in
 **9-point** bold type (LODESTAR 2.6; it was 6 point).
 
-## Limits of 2.6
+## Limits of 2.7
+
+Known, and left for a later version:
+
+* **What pushed each task has no independent check yet.** Its per-link arithmetic matches SSI's
+  own numbers, and an independent re-computation agrees task for task on 12 schedule pairs, but the
+  rule itself has not been compared with MS Project's Task Path. Check a few tasks there before you
+  rely on it.
+* **24-hour calendars.** On a calendar with one working block, LODESTAR cannot measure working time
+  between midnight and the project's start time of day, so a link, constraint or start there is
+  "not traced" rather than guessed; on an unusual one-block calendar whose block does not start at
+  the project's start time, a constraint can still be misjudged. The "one working day" threshold
+  is the project calendar's day.
+* **A Timeline holds at most 6 schedules**, and Compare compares one file with one other.
 
 Known, and left for a later version:
 
@@ -414,14 +469,8 @@ Known, and left for a later version:
   Timeline's items, Compare's compared items and change log, in the DATA drawer and the Excel
   export). The per-swimlane summary, the risks and the logic-links sheets, and POLARIS²'s own
   page tables, have no Schedule column (the Excel export POLARIS² offers does).
-* **A year before 1000 typed in a list is misread or mislabelled.** Such a year is almost always
-  a typo — 0026 or 0226 for 2026. "3/28/0026" is read as 2026, with no word (only the years 0002
-  to 0099 written this way). "0026-03-28" and "Mar 28 0026" are read as the year 26, and every
-  spelling of the year 0226 as the year 226 — but the slide labels each date with two digits,
-  "3/28/26", which looks like 2026; the slide's span then reads "26 to 2028" or "226 to 2028".
-  Write every year in full (2026, not 0026), and if a bar or the span looks wrong, check the
-  years in your list. LODESTAR 2.4 does the same for the years 0002 to 0099; the years 0100 to
-  0999 were not tried on it.
+* **A year before 1000 in a list is kept as written** (0026 is the year 26, labelled `3/28/0026`),
+  and the page names the row — such a year is almost always a typo for 2026.
 * **Use a current Microsoft Edge or Google Chrome.** LODESTAR knows a form sent from another site by
   the headers a current browser adds to it. A very old browser (Internet Explorer, or Firefox before
   version 70) does not add them, so there a page from another site could switch the marking. (Not
@@ -439,14 +488,13 @@ Known, and left for a later version:
 * **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
   must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
   `.mpp` copy the other is still converting.
-* **Not in 2.6:** a finish-variance column (Finish minus a date field you pick, in working days, as
-  MS Project's Finish Variance); the driving predecessor of each slipped task; one Timeline from
-  several schedules; fields added to the Excel export only; adding a task or a milestone by hand,
-  and swimlane colours you choose; and the page rearranged under title-bar menus — the operator's
-  other requests of 2026-12-18, left for the next two builds.
+* **Not in 2.7:** a finish-variance column (Finish minus a date field you pick, in working days, as
+  MS Project's Finish Variance); adding a task or a milestone by hand, and swimlane colours you
+  choose; and the page rearranged under title-bar menus — the operator's other requests of
+  2026-12-18, left for build 3.
 
 ---
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.6.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.7.0.

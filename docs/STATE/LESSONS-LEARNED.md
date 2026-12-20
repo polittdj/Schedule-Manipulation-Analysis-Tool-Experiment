@@ -435,6 +435,28 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-20 (b) — A handed-off session is not a stopped session; and a verifier that rebuilds the arithmetic finds what a table check cannot
+
+* **A tripped lead kept working.** Lead A188 handed off at the token guardian's trip but stayed alive. Its own builder
+  finished, and it pushed to the build branch 40 minutes later, cancelling a CI run mid-flight. Meanwhile the next lead
+  had relaunched the same builder. **Lesson:** a hand-off must say whether the old session was stopped, and the new
+  lead must read the branch's remote head before integrating. Two leads on one branch cost a CI run and a builder's
+  worth of tokens.
+* **The operator's PASS on test 1 did not catch 4 PRODUCT defects in item 2.** The test compared the table to the
+  table. The verifier wrote its own MSPDI parser and calendar integration and reproduced every pinned count. Only then
+  did it ask why each row's reason held, and found leveling delays ignored (Hard_File 178/179), unchanged constraints
+  named, and finish constraints missing. **Lesson:** a population pin proves the rule is stable, not that it is right;
+  an independent oracle plus "is the stated reason true of this row?" is the check.
+* **Each fix round found residue one level finer.** Round 1 found real-file defects; round 2 one real-file defect plus
+  test gaps; round 3 only constructed inputs. **Lesson:** set the stopping rule BEFORE the round whose findings it
+  governs (constructed-only → disclose, tracked rows → reopen), or the loop never ends and the rule looks like an excuse.
+* **A workflow guard that tests "field is non-empty" stops on "None needed".** The round-3 re-verify did not run
+  because the fixer wrote prose in lead_ruling_needed. **Lesson:** a stop field needs an explicit empty-or-sentinel
+  contract, and the script's check must match it.
+* **A checklist line is a claim too.** The test-2 checklist first named `Hard_File_updated3.mpp` for the Stop-date
+  wording. Run through the test pyz's own intake, it showed nothing; the 24-hour file (UID 267) did. Run every line of a
+  hand-over checklist on the build you hand over.
+
 ### 2026-12-20 — Two repositories answer to "LODESTAR"; and a PASS covers the build that was tested, not the one merged
 
 * **Attach the repository by the PR, not by the product's name.** `polittdj/LodeStar` is a separate, private repository

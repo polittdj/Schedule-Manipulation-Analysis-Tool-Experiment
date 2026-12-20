@@ -306,6 +306,12 @@ The operator was handed `LODESTAR-2.6.0-test1.zip` (sha256 `1a5cff3097782711bc7d
 its pyz is the tree at `c04c3a4e`, before F1's fix) with a seven-line checklist. Their result was not reported when this
 was written; the merge waits for their PASS, which is read off the session and the pull request, not this file.
 
+> **AMENDED 2026-12-20 by ADR-0578.** The operator reported **PASS** on `LODESTAR-2.6.0-test1.zip`, in their own words at
+> the opening of the build-2 session. PR #762 was **squash-merged as `da131f94`** at 2026-12-20 01:46:46Z from head
+> `5dabed1b` (read off the GitHub REST API; recorded first by PR #763, `abc21c37`). That PASS covers the tree at
+> `c04c3a4e`, which is **before** F1's fix and the CI wiring. F1's first operator test is build 2's test 1, which the
+> operator passed on 2026-12-20 (ADR-0578 §11).
+
 ## 12. Consequences
 
 - `lodestar/README.md` gains "What changed in 2.6.0" and "Limits of 2.6" and loses the 2.5 limits that 2.6 fixed (the typed
