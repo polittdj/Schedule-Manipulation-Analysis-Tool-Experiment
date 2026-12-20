@@ -360,8 +360,9 @@ def test_a_new_page_or_a_new_list_starts_at_slide_1(browser: Any, tmp_path: Path
             landed(lambda: page.click("#lsUndo"))
 
         def menu(sel: str) -> None:
-            # PAGE RE-HOMED (item 12): the swap and the clears are File / Data menu entries (was:
-            # the rail's buttons) — the menu opened first, by its summary
+            # PAGE RE-HOMED (item 12): the swap, the clears and the examples (once a list is
+            # drawn) are File / Data menu entries (was: the rail's buttons) — the menu opened
+            # first, by its summary
             reveal(page, sel)
             page.click(sel)
 
@@ -377,7 +378,7 @@ def test_a_new_page_or_a_new_list_starts_at_slide_1(browser: Any, tmp_path: Path
         undo()
         first("clear (Compare), then Undo")
         last()
-        landed(lambda: page.click("form[action='/onepager-compare/example'] button:visible"))
+        landed(lambda: menu("form[action='/onepager-compare/example'] button"))
         one_or_none("the example pair")
         undo()
         first("the example pair, then Undo")
@@ -395,7 +396,7 @@ def test_a_new_page_or_a_new_list_starts_at_slide_1(browser: Any, tmp_path: Path
         undo()
         first("clear (Timeline), then Undo")
         last()
-        landed(lambda: page.click("form[action='/onepager/example'] button:visible"))
+        landed(lambda: menu("form[action='/onepager/example'] button"))
         one_or_none("the example list")
         undo()
         first("the example list, then Undo")

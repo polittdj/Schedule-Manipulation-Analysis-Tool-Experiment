@@ -2198,7 +2198,7 @@ def _while_a_title_is_held(
     s.page.press("#lsTitle", "Enter")
     assert arrived.wait(timeout=10), "the title call never reached the server"
     assert s.page.evaluate("() => LSStudio.view.busy") is True
-    reveal(s.page, "#lsLane")  # back to the card, the title's call still in flight
+    reveal(s.page, "#lsLane", settle=False)  # back to the card, the title's call in flight
     return release, sent
 
 
@@ -2258,7 +2258,7 @@ def test_a_choice_queued_before_an_upload_to_its_slot_is_dropped_with_a_word(
         assert arrived.wait(timeout=10)
         # PAGE RE-HOMED (item 12): the mapped pair's cards are Data ▸ Excel columns…, the PRIOR
         # slot's upload File ▸ Open… (was: both in the rail's "1 · The two lists")
-        reveal(page, "#lsLanePrior")
+        reveal(page, "#lsLanePrior", settle=False)  # the title's call still in flight
         page.select_option("#lsLanePrior", cc.PHASE)
         page.wait_for_timeout(200)
         nxt = tmp_path / "May.xml"
@@ -2345,7 +2345,7 @@ def test_a_choice_made_while_its_slots_schedule_is_replaced_is_dropped_with_a_wo
             nxt.write_bytes(cc.CURRENT_XML)
             page.set_input_files("#lsFile", str(nxt))
         assert arrived.wait(timeout=10), f"the {move} never reached the server"
-        reveal(page, "#lsLanePrior" if move == "swap" else "#lsLane")
+        reveal(page, "#lsLanePrior" if move == "swap" else "#lsLane", settle=False)
         page.select_option("#lsLanePrior" if move == "swap" else "#lsLane", cc.PHASE)
         page.wait_for_timeout(200)
         release.set()

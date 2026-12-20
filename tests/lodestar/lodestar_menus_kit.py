@@ -31,13 +31,17 @@ _HOST = """(sel) => {
 }"""
 
 
-def reveal(page: Any, selector: str) -> None:
+def reveal(page: Any, selector: str, *, settle: bool = True) -> None:
     """Open the menu or the pane that holds ``selector`` (by clicks, as the operator does) —
-    once the studio's script (when it runs) has applied every answer in flight, since an
-    answer can move a control (a satisfied card leaves the side panel for a pane)."""
-    page.wait_for_function(
-        "() => !window.LSStudio || (!LSStudio.view.busy && !(LSStudio.view.queue || []).length)"
-    )
+    with ``settle``, once the studio's script (when it runs) has applied every answer in
+    flight, since an answer can move a control (a satisfied card leaves the side panel for a
+    pane). A test that reveals WHILE it holds a call in flight passes ``settle=False``: the
+    wait would outlast the hold, and the choice would no longer be made while the call is out."""
+    if settle:
+        page.wait_for_function(
+            "() => !window.LSStudio"
+            " || (!LSStudio.view.busy && !(LSStudio.view.queue || []).length)"
+        )
     host = page.evaluate(_HOST, selector)
     assert host is not None, f"no {selector} on the page"
     if host.get("shown") or ("pane" not in host and "menu" not in host):

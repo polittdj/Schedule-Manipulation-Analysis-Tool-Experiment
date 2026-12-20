@@ -20,6 +20,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from lodestar_menus_kit import pane
 from test_lodestar_page_hygiene_browser import _load, _page, _served
 
 from web.browser_chrome import chrome_kwargs
@@ -323,3 +324,142 @@ def test_a_menu_opened_over_an_open_pane_draws_its_entries_on_top(browser: Any, 
             assert tab.evaluate(_UNDER, "lsMenuData") == [], "entries under the pane"
             tab.click("#lsMenuData a[href='#lsPaneRisks']", timeout=5000)
             assert tab.is_visible("#lsPaneRisks") and not tab.is_visible("#lsPaneTitle")
+
+
+# ── render-verify, tier 2 (the brief): four views, print, scripting off ──────────────────────
+
+VIEWS = ("bright", "dark", "contrast", "console")
+
+#: The work area's geometry: the side panel's boxes, the main column's left and right against the
+#: work area's, and the slide box's width.
+_WORK = """() => { const w = document.querySelector('.ls-work').getBoundingClientRect();
+  const m = document.getElementById('lsMain').getBoundingClientRect();
+  const rail = document.getElementById('lsRail'), box = document.getElementById('lsSlideBox');
+  return {rail: rail.getClientRects().length, railText: rail.textContent.trim().length,
+          work: [w.left, w.right], main: [m.left, m.right],
+          slide: box ? box.getBoundingClientRect().width : 0, vw: innerWidth}; }"""
+
+#: Is each marking bar ON TOP at five points across it (its own element, or one inside it, is
+#: what the pointer would hit)? ``[top, bottom]`` — each a list of five booleans.
+_MARKS_ON_TOP = """() => [...document.querySelectorAll('#lsRoot > .ls-mark-bar')].map(bar => {
+  const r = bar.getBoundingClientRect();
+  return [0.02, 0.25, 0.5, 0.75, 0.98].map(f => {
+    const at = document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2);
+    return !!at && (at === bar || bar.contains(at)); }); })"""
+
+#: The box of ``#id`` against the viewport: ``[left, top, right, bottom, innerWidth, innerHeight]``.
+_BOX = """(id) => { const r = document.getElementById(id).getBoundingClientRect();
+  return [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]; }"""
+
+
+def _theme(tab: Any, view: str) -> None:
+    tab.evaluate("(v) => document.documentElement.setAttribute('data-theme', v)", view)
+    tab.wait_for_timeout(50)
+
+
+def _inside_viewport(box: list[float]) -> bool:
+    left, top, right, bottom, width, height = box
+    return left >= 0 and top >= 0 and right <= width and bottom <= height and right > left
+
+
+@pytest.mark.parametrize("view", VIEWS)
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_render_the_slide_takes_the_width_the_side_panel_left(
+    browser: Any, page: str, view: str
+) -> None:
+    """With every required field satisfied (the example drawn) the side panel holds nothing and
+    takes no room: the main column spans the whole work area, so the slide box is wider than any
+    slide beside the old 320-px panel could be. And while a field IS required (an empty page)
+    the panel is there — the control that the measure can see a panel."""
+    with _served() as live:
+        with _page(browser, live, page, scripting=True) as tab:
+            _theme(tab, view)
+            empty = tab.evaluate(_WORK)
+            assert empty["rail"] and empty["railText"], empty
+            assert empty["main"][1] <= empty["work"][1] - 300, empty  # the panel beside main
+        _load(live, "example")
+        with _page(browser, live, page, scripting=True) as tab:
+            tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+            _theme(tab, view)
+            got = tab.evaluate(_WORK)
+    assert got["rail"] == 0 and got["railText"] == 0, got
+    assert got["main"] == got["work"], got
+    assert got["slide"] > got["vw"] - 320, got
+
+
+@pytest.mark.parametrize("view", VIEWS)
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_render_an_open_menu_or_pane_never_hides_a_marking_bar_and_a_pane_is_in_view(
+    browser: Any, page: str, view: str
+) -> None:
+    """LAW 1 in the menus' own geometry: with each menu open, and with each pane open, both
+    marking bars are on top across their width (an open menu or pane hides no part of either),
+    and every pane lies wholly inside the viewport (1440 x 900)."""
+    with _served() as live:
+        _load(live, "example")
+        with _page(browser, live, page, scripting=True) as tab:
+            _theme(tab, view)
+            hidden: list[str] = []
+            for menu in ("File", "Edit", "View", "Format", "Data", "Help"):
+                tab.click(f"#lsMenu{menu} > summary")
+                marks = tab.evaluate(_MARKS_ON_TOP)
+                if len(marks) != 2 or not all(all(m) for m in marks):
+                    hidden.append(f"menu {menu}: {marks}")
+                tab.keyboard.press("Escape")
+            outside: list[str] = []
+            for ident in PANES[page]:
+                pane(tab, ident)  # its menu, then its entry
+                marks = tab.evaluate(_MARKS_ON_TOP)
+                if len(marks) != 2 or not all(all(m) for m in marks):
+                    hidden.append(f"pane {ident}: {marks}")
+                box = tab.evaluate(_BOX, ident)
+                if not _inside_viewport(box):
+                    outside.append(f"{ident}: {box}")
+                tab.keyboard.press("Escape")
+                tab.keyboard.press("Escape")
+    assert hidden == [], hidden
+    assert outside == [], outside
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_render_print_hides_the_bar_and_keeps_both_marking_bars(browser: Any, page: str) -> None:
+    """Print, with a menu AND a pane open on the screen: the menu bar and its panes print
+    nothing (``.ls-bar`` has no box), and both marking bars are there."""
+    with _served() as live:
+        _load(live, "example")
+        with _page(browser, live, page, scripting=True) as tab:
+            tab.click("#lsMenuEdit > summary")
+            tab.click("#lsMenuEdit [data-ls-pane=lsPaneLinks]")
+            tab.click("#lsMenuFile > summary")
+            assert tab.is_visible("#lsPaneLinks") and tab.is_visible("#lsPptx")
+            tab.emulate_media(media="print")
+            got = tab.evaluate(
+                "() => [document.getElementById('lsBar').getClientRects().length,"
+                " [...document.querySelectorAll('#lsRoot > .ls-mark-bar')]"
+                ".filter(b => b.getClientRects().length).length]"
+            )
+    assert got == [0, 2], got
+
+
+@pytest.mark.parametrize("view", VIEWS)
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_render_with_scripting_off_a_landed_pane_is_in_view_under_both_marking_bars(
+    browser: Any, page: str, view: str
+) -> None:
+    """Scripting off: each pane landed on by its fragment (a 303's landing) lies inside the
+    viewport; with a menu open over it both marking bars stay on top."""
+    with _served() as live:
+        _load(live, "example")
+        with _page(browser, live, page, scripting=False) as tab:
+            problems: list[str] = []
+            for ident in PANES[page]:
+                tab.goto(f"http://127.0.0.1:{live.port}{_PATH[page]}#{ident}")
+                _theme(tab, view)
+                box = tab.evaluate(_BOX, ident)
+                if not _inside_viewport(box):
+                    problems.append(f"{ident} outside: {box}")
+                tab.click("#lsMenuFile > summary")
+                marks = tab.evaluate(_MARKS_ON_TOP)
+                if len(marks) != 2 or not all(all(m) for m in marks):
+                    problems.append(f"{ident} marks: {marks}")
+    assert problems == [], problems

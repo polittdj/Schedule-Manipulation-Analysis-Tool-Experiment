@@ -176,3 +176,105 @@ LODESTAR's only (Polaris² serves neither; QC3-map_ui12 §1d). No `engine/`, `mo
    rule removed —, marking switch in a menu, nested form, required rule inverted) red BY NAME
    against the full suites; the full chunked suite (`tests/lodestar`, `tests/reports`,
    `tests/web/test_onepager*`).
+
+
+---
+
+# Builder B2 — points 5-7, the browser re-points, render-verify, the five mutants, the suite
+
+Took over at `4c8944d6` (B1's head). Same worktree, branch, rules. Scratch:
+`/tmp/claude-0/s/723526838867/scratchpad/b3s2/` (probes, mutants: `mut5/run.py`, `mutate.sh`).
+
+## Point 5 — the tour (red first)
+- New `test_lodestar_menus_browser.py::test_the_tour_lands_every_step_on_its_control_and_puts_back_what_it_opened`
+  (Timeline and Compare, example loaded, Help ▸ Tour): each of the 7 steps' spotlight holds its own
+  visible control and is not "is-missing"; each step holds open exactly the ONE pane or menu that
+  holds its control (typed: drop → lsPaneOpen, title → lsPaneTitle, datadate → none, window →
+  lsPaneWindow, links → lsPaneLinks, export → lsMenuFile, marking → none); Finish leaves nothing open.
+- RED on 4c8944d6: drop/title/window/links "missing" (`b3s2-logs/red_tour_b1head.txt`); and the
+  export step, measured, PASSED the first cut only because `getClientRects()` of a control in a
+  CLOSED `<details>` is non-empty in Chromium (its content is content-visibility hidden, the boxes
+  stay) — the strengthened test (which host is open) caught it. The tour and the test now judge
+  visibility with `checkVisibility()`.
+- Built: `tourReveal` (open the closest pane — `markPane` only, not a dialog with focus — or the
+  menu) and `tourShut` (put it back) in `lodestar_studio.js`; Esc ends the tour FIRST (it may hold a
+  menu open); a click inside `#lsTour` does not close menus; the entry's delayed close spares the
+  tour's menu. Step count unchanged (7); TOUR text unchanged.
+
+## Point 6 — "1 items" → "1 item": STOPPED (lead ruling needed)
+- The line is `onepager_common.timeline_source` — the SOURCE LINE every exported slide and PDF page
+  carries, shared with Polaris².
+- Probe (scratch copy of src with the plural bent to the count; `b3s2-logs/item6_probe.log`): **8
+  red** — 6 in `tests/web/test_onepager_source.py` (the R-42 "frozen words" holds: "1 items" /
+  "1 rows" typed BY NAME as the words "the exports have always written … not ours to make
+  grammatical. A site that says '1 item' is red"; incl. the strings handed to
+  `render_onepager_deck_pptx` / `_pdf` on Polaris² and LODESTAR) and 2 in
+  `test_lodestar_progress_page.py` (ONE item).
+- So the fix moves EXPORT bytes (one-item lists) and overturns ruling R-42's pins — the brief's
+  own STOP condition. Not built; returned in `lead_ruling_needed`. Also seen, not in the brief:
+  Compare's "1 rows" (same function, same R-42 pin) and `reports/onepager.size_notes`' "1 items in
+  1 rows" (reports/ is out of bounds).
+
+## Point 7 — docs
+- `docs/DESIGN-SYSTEM.md` §7c: the frame paragraph now describes the menu bar, the panes, the
+  stacking, print, the required-only side panel and where the keyboard goes; the compliance-chrome
+  sentences kept verbatim.
+- `docs/USER-GUIDE.md`: the LODESTAR studio passage (was "a side panel with the list, the shape, the
+  links and the exports").
+- `lodestar/README.md`: "Working in the studio" gains the menu bar and the side panel; the session
+  log, Tour, exports, Print, Restore, Risks, Date window, Logic links and Driving slack passages name
+  their menu; the no-script paragraph says how menus and panes work without the script. NOT the
+  "What changed in 2.8.0", NOT VERSION.
+
+## Product defects found by the re-points (each red first, then fixed — item 12's own)
+1. **The keyboard fell to the BODY** when a choice satisfied a REQUIRED card (it moved from the
+   side panel into the shut Data ▸ Excel columns pane). Measured (probe_kbd.py): BODY. Fix
+   `landFocus` (apply): the side panel's next required control, else the head of the menu whose
+   entry opens the card's pane. Test `test_the_keyboard_follows_a_card_that_leaves_the_side_panel`
+   (red on 4c8944d6: BODY ×2).
+2. **A pane re-opened only AFTER the swap had tried to put the keyboard back into it**, so a
+   control in an open pane lost the keyboard on every swap of its own form (B1's dialog test had
+   re-focused by hand). Fix: `swap()` re-opens the pane (keepPane) before restoring focus. Witness:
+   `test_the_keyboard_alone_runs_the_card_and_the_section` (the add select in the columns pane);
+   mutant (keepPane removed) red by name in it and in the dialog test.
+3. **A menu opened while a pane was open dropped its entries UNDER the pane** (a click timed out:
+   "intercepts pointer events"). Fix: `.ls-menu-list{z-index:2}` over `.ls-panes{z-index:1}`. Test
+   `test_a_menu_opened_over_an_open_pane_draws_its_entries_on_top` (red under the old stacking).
+   Consequence with scripting off: a menu left open after choosing a pane entry lies over the pane
+   until its name is clicked again (no script closes it) — recorded, not changed.
+
+## The browser re-points (B1's 132 reds, 47 tests)
+- Helper `tests/lodestar/lodestar_menus_kit.py` (a test helper, not a product module): `reveal`
+  opens the menu / pane holding a selector BY CLICKS (summary, then entry; scripting on or off),
+  after the studio's answers have landed (`settle`; `settle=False` while a test HOLDS a call in
+  flight — the wait would outlast the hold: measured, two mapping calls instead of one); `pane`;
+  `close_panes` (one Esc per open thing, never a spare: a spare Esc clears a half-picked link).
+- Every re-point carries a `PAGE RE-HOMED (item 12)` comment naming what it was. None weakened:
+  - `test_mutation_a_frame_left_in_the_print_flow_prints_two_sheets` lost its teeth (the shorter
+    page now fits one sheet under the mutant: measured 1/1 at 900 and 700 px). Re-measured in a long
+    page (DATA open): the as-built held to ONE sheet Letter AND A4 first (a NEW control), then the
+    mutant ≥ 2 (measured 2).
+  - The contrast sweep GAINS an open File menu and the panes lsPaneLog / lsPaneLinks / lsPaneColours
+    in every view; the pre-fix-ink mutant opens the Session log pane (its `.ls-count`).
+  - `H_CENSUS` re-measured (both trees by the same census: stage 1 reads the old pins exactly): no
+    id gone, none doubled; +18 / +17 ids = lsBar, six menus, the panes. 720→784, 975→1027 elements.
+  - `NO_SCRIPT_LINE` → "… The downloads in the File menu are complete without it."
+  - The form reader (scripting off) now shows each button's pane by its fragment / its menu
+    opened before the press: EVERY one of the 31 states judges MORE presses than stage 1 (e.g.
+    t-empty 11→16, c-six-extras 29→32), 0 disagreements (`b3s2-logs/judged_stage1.json`,
+    `judged_b.json`).
+  - The print page-only walk runs with no pane and with EACH pane shown, screen and print.
+  - The keyboard-only schedule test now takes the keyboard's real way to a pane (Tab to the Data
+    menu's head, Enter, Home/ArrowDown to the entry, Enter); its "inside the card" asserts re-pointed
+    where the card moves (next required card; the open columns pane).
+
+## Render-verify, tier 2 (pinned, `test_lodestar_menus_browser.py`, all four views)
+- `test_render_the_slide_takes_the_width_the_side_panel_left` (control: the empty page's panel is
+  there, main ends ≥ 300 px before the work area; then main == work area, slide box > vw − 320).
+- `test_render_an_open_menu_or_pane_never_hides_a_marking_bar_and_a_pane_is_in_view` (each menu,
+  each pane: both marking bars on top at 5 points; every pane inside 1440×900).
+- `test_render_print_hides_the_bar_and_keeps_both_marking_bars` (menu + pane open, print: bar no box).
+- `test_render_with_scripting_off_a_landed_pane_is_in_view_under_both_marking_bars`.
+- Screenshots (deviceScaleFactor 1): `/home/user/wt/b3s2-logs/shots/` (19 files; script
+  `scratchpad/b3s2/shots.py`). Seen by eye: the File menu (bright), the Logic links pane (dark), the
+  no-script Date window pane by fragment, print with a pane and a menu open (no bar, two strips).
