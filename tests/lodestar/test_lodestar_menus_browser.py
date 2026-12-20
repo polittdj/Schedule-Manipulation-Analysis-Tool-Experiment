@@ -352,6 +352,14 @@ _BOX = """(id) => { const r = document.getElementById(id).getBoundingClientRect(
   return [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]; }"""
 
 
+#: Every box that holds ``#id`` and is scrolled: ``["<id or class>:left,top", ...]``.
+_SCROLLED = """(id) => { const out = [];
+  for (let n = document.getElementById(id).parentElement; n; n = n.parentElement)
+    if (n.scrollLeft || n.scrollTop) out.push((n.id || n.className || n.tagName) + ':'
+      + n.scrollLeft + ',' + n.scrollTop);
+  return out; }"""
+
+
 def _theme(tab: Any, view: str) -> None:
     tab.evaluate("(v) => document.documentElement.setAttribute('data-theme', v)", view)
     tab.wait_for_timeout(50)
@@ -458,6 +466,13 @@ def test_render_with_scripting_off_a_landed_pane_is_in_view_under_both_marking_b
                 box = tab.evaluate(_BOX, ident)
                 if not _inside_viewport(box):
                     problems.append(f"{ident} outside: {box}")
+                # ... in view WITHOUT the frame moved to bring it there: a landing scrolls any
+                # box that holds its target, ``#lsRoot`` included (measured under a pane put off
+                # the right edge: lsRoot scrolled 100 px, the pane then "in view", both marking
+                # bars shifted) — so no box that holds the pane may be scrolled
+                moved = tab.evaluate(_SCROLLED, ident)
+                if moved:
+                    problems.append(f"{ident} scrolled the frame: {moved}")
                 tab.click("#lsMenuFile > summary")
                 marks = tab.evaluate(_MARKS_ON_TOP)
                 if len(marks) != 2 or not all(all(m) for m in marks):
