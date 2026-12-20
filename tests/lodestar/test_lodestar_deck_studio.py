@@ -347,6 +347,8 @@ ITEM10_WORDS = (
     ("Add a field</label>", "Add an Excel column</label>"),
     ("Add a field…</option>", "Add an Excel column…</option>"),
     (">Add field</span>", ">Add column</span>"),
+    # the lead's item-10 wording of the six-field line (A188, 2026-12-20), named like the rest
+    ("Six fields are shown — remove", "Six Excel columns are added — remove"),
 )
 NO_STOP_REASON = "in progress, the file records no Stop date"
 _UNSHADED_HTML = re.compile(
