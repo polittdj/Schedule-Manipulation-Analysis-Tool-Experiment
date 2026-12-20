@@ -395,12 +395,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-done-check{fill:none;stroke:var(--bg-panel);stroke-linecap:round;stroke-linejoin:round}
 /* an item's name and a bar's two date runs (LODESTAR 2.4) are set alike: beside the shape in the
    label ink on a halo of the slide's ground; INSIDE a bar in that bar's contrast ink, no halo
-   (flags G9, G19) — the painter puts the --viz-N-contrast of the item's hue on its group as
+   (flags G9, G19) — the painter puts the --lane-N-contrast of the item's hue on its group as
    --bar-ink, and only while the dates are at the bar (flag G20): switched off, 2.2's ink */
 .lss-label,.lss-date{fill:var(--text-primary);font-family:var(--font-sans);stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke;pointer-events:none}
 .lss-label.is-in,.lss-date.is-in{fill:var(--bar-ink,var(--accent-contrast));stroke:none}
 .lss-delta{font-family:var(--font-mono);font-weight:600}
-/* LODESTAR 2.5: a bar's finished part — the span in its hue's --viz-N-done tone (the painter's fill)
+/* LODESTAR 2.5: a bar's finished part — the span in its hue's --lane-N-done tone (the painter's fill)
    and the done mark in the bar's INSIDE ink, the ink a text set inside that bar takes (--bar-ink with
    the dates at the bar, else 2.2's) — and a Compare row's driving-slack run in the neutral muted ink,
    or, inside its bar, in that bar's ink like the label it follows */

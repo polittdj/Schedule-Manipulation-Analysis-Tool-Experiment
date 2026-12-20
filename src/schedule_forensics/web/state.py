@@ -806,6 +806,9 @@ class SessionState:
     #: The One-Pager risk register (ADR-0544) — loaded only by LODESTAR; Polaris²'s pages never
     #: set it, and the shared layout code reads it as ``None`` here.
     onepager_risks: RiskDoc | None = None
+    #: The swimlane colours chosen in LODESTAR (2.8, item 11) — Polaris²'s pages never set them;
+    #: a restored LODESTAR export may carry them (``reports.session_payload``, format 6).
+    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
     # JCL joint cost-&-schedule confidence settings (ADR-0269). Blank targets (None) mean
     # "use the run's deterministic finish / EAC"; td_share is the time-dependent cost share
     # τ; the 1/1/1 multipliers mean cost-estimating uncertainty is OFF (duration-driven

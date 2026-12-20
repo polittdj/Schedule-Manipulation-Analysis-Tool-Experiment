@@ -70,6 +70,7 @@ from schedule_forensics.web.onepager_common import (
     PAGE_GENERATOR,
     cached_layout,
     dates_at_the_bar,
+    lane_choices,
     link_key,
     snapshot,
     timeline_source,
@@ -250,6 +251,7 @@ def onepager_layout(
         made,
         link_key(snap.onepager_links),
         snap.onepager_risks,
+        snap.onepager_lane_colours,
     )
     return cached_layout(st, "onepager", key, lambda: _onepager_layout(snap, today, made))
 
@@ -273,6 +275,7 @@ def _onepager_layout(
         risk_impacts=impacts,
         derived=doc.derived,
         extra_fields=doc.extra_fields,
+        lane_colours=lane_choices(st),
     )
     return build_layout(
         doc.items,
@@ -288,6 +291,7 @@ def _onepager_layout(
         risk_impacts=impacts,
         derived=doc.derived,
         extra_fields=doc.extra_fields,
+        lane_colours=lane_choices(st),
     )
 
 
@@ -313,6 +317,7 @@ def _cached_deck(st: SessionState, today: dt.date, prepared: dt.date | None = No
         made,
         link_key(snap.onepager_links),
         snap.onepager_risks,
+        snap.onepager_lane_colours,
     )
     return cached_layout(st, "onepager-deck", key, lambda: _onepager_deck(snap, today, made))
 
@@ -343,6 +348,7 @@ def _deck_inputs(
         "risk_impacts": risk_impacts(risks),
         "derived": doc.derived,
         "extra_fields": doc.extra_fields,
+        "lane_colours": lane_choices(st),
     }
 
 

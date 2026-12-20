@@ -350,16 +350,18 @@ _TOKEN = r"""(v) => { const svg = document.querySelector('#lsSlide svg');
   r.setAttribute('fill', v); svg.appendChild(r); const c = getComputedStyle(r).fill; r.remove();
   return c; }"""
 
-#: The design's order of the six hues (the legend chip's and the exporters' LANE_PALETTE's): a
-#: swimlane of colour ``c`` is ``--viz-_PAL[c % 6]``, its finished tone ``--viz-_PAL[c % 6]-done``
-#: — its COLOUR, never its place on the slide (F-2; D2p-v2-r1's surviving mutant R2 took the
-#: place).
-_PAL = (3, 1, 2, 5, 4, 6)
+#: A swimlane of colour ``c`` is ``--lane-{c % 10 + 1}``, its finished tone
+#: ``--lane-{c % 10 + 1}-done`` — its COLOUR, never its place on the slide (F-2; D2p-v2-r1's
+#: surviving mutant R2 took the place). LODESTAR 2.8 (item 11) made it the exporters' own
+#: LANE_PALETTE index. WAS (to 2.7): ``--viz-_PAL[c % 6]`` with ``_PAL = (3, 1, 2, 5, 4, 6)``, and
+#: this comment called that six-hue order "the exporters' LANE_PALETTE's" — wrong: only colour 0
+#: was of the same family as the export's.
+_LANES = 10
 
 
 def _tone(layout: dict[str, Any], p: dict[str, Any]) -> str:
     """The ``fill`` a shaded item's span must name: its swimlane COLOUR's ``-done`` tone."""
-    return f"var(--viz-{_PAL[layout['lanes'][p['lane']]['color'] % 6]}-done)"
+    return f"var(--lane-{layout['lanes'][p['lane']]['color'] % _LANES + 1}-done)"
 
 
 def _place_is_not_colour(layout: dict[str, Any], p: dict[str, Any]) -> bool:

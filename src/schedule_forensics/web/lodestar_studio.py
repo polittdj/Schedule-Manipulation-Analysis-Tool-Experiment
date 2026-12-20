@@ -39,13 +39,17 @@ from typing import Any
 
 from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.reports.onepager import (
+    CONTINUED,
     EXCEL_WORDS,
     FROM_SCHEDULE,
+    LANE_COLORS,
+    LANE_COLOUR_NAMES,
     Deck,
     Layout,
     OnePagerDoc,
     OnePagerItem,
     Words,
+    colour_key,
     deck_lanes,
     deck_link_notes,
     deck_links,
@@ -144,6 +148,7 @@ from schedule_forensics.web.onepager_common import (
     basis_words,
     compare_source,
     data_date_basis,
+    lane_choices,
     page_status_date,
     status_words,
     timeline_source,
@@ -2226,8 +2231,68 @@ def _two_lists_section(st: OnePagerSession) -> str:
     )
 
 
-def _shape_section(model: PageModel) -> str:
-    """2 · Shape the slide — the title (commits on blur / Enter) and the date window."""
+def drawn_lanes(deck: Deck | None) -> list[tuple[str, int]]:
+    """Every swimlane the deck draws, once, in deck order: ``(name, default colour)`` — its
+    FIRST spelling (a later page's part without :data:`~.onepager.CONTINUED`) and the colour it
+    draws in when none is chosen, its deck index modulo :data:`~.onepager.LANE_COLORS`."""
+    seen: dict[int, str] = {}
+    for page in deck.pages if deck is not None else ():
+        for lane in page.lanes:
+            if lane.index not in seen:
+                seen[lane.index] = lane.name.removesuffix(CONTINUED)
+    return [(name, index % LANE_COLORS) for index, name in sorted(seen.items())]
+
+
+def _colours_form(st: OnePagerSession, model: PageModel) -> str:
+    """The swimlane colours (LODESTAR 2.8, item 11): one list of the ten named colours per
+    swimlane drawn — "Default (…)" is no choice, the colour its place gives it — Apply (with
+    scripting off; a choice commits at once with it on), and "Default colours", which clears
+    every choice on both pages. A plain form: it works with scripting off."""
+    lanes = drawn_lanes(model.deck)
+    if not lanes:
+        return ""
+    base = PAGES[model.page][0]
+    chosen = lane_choices(st)
+    rows = "".join(
+        f'<input type=hidden name=lane{n} value="{_e(name)}">'
+        + select_html(
+            f"colour{n}",
+            [("", f"Default ({LANE_COLOUR_NAMES[default]})")] + [(c, c) for c in LANE_COLOUR_NAMES],
+            value=(
+                LANE_COLOUR_NAMES[chosen[colour_key(name)]] if colour_key(name) in chosen else ""
+            ),
+            label=name,
+            sid=f"lsColour{n}",
+            attrs=" data-ls-auto data-no-i18n",
+        )
+        for n, (name, default) in enumerate(lanes, start=1)
+    )
+    return (
+        f'<form action="{base}/colours" method=post class=ls-form id=lsColours>'
+        "<div class=ls-fine>Swimlane colours — the same on both pages and in every export.</div>"
+        + rows
+        + "<div class=ls-row>"
+        + button(
+            "Apply colours",
+            variant="secondary",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=apply data-ls-nojs",
+        )
+        + button(
+            "Default colours",
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=default",
+        )
+        + "</div></form>"
+    )
+
+
+def _shape_section(st: OnePagerSession, model: PageModel) -> str:
+    """2 · Shape the slide — the title (commits on blur / Enter), the date window and, since
+    LODESTAR 2.8 (item 11), the swimlane colours."""
     base = PAGES[model.page][0]
     win = model.window
     title = (
@@ -2283,7 +2348,7 @@ def _shape_section(model: PageModel) -> str:
         + clear
         + "</div></form>"
     )
-    return _sec("2 · Shape the slide", title + window)
+    return _sec("2 · Shape the slide", title + window + _colours_form(st, model))
 
 
 def _links_section(st: OnePagerSession, model: PageModel) -> str:
@@ -3134,7 +3199,7 @@ def rail_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         parts.append(_slack_section(st))
     parts.append(_risks_section(st, model.page))
     if model.kind in ("slide", "window"):
-        parts.append(_shape_section(model))
+        parts.append(_shape_section(st, model))
     if model.kind == "slide":
         parts.append(_links_section(st, model))
         parts.append(_export_section(model))

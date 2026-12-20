@@ -201,6 +201,12 @@ class OnePagerSession(Protocol):
     #: the operator's risk register (ADR-0544) — ONE for both pages, drawn on whichever slide is
     #: shown; ``None`` is no register loaded (risks are an option, never a requirement)
     onepager_risks: RiskDoc | None
+    #: the analyst's swimlane colours (LODESTAR 2.8, item 11) — ONE setting for both pages:
+    #: ``(lane key, colour index)`` pairs sorted by key, each key the lane name's
+    #: :func:`~.reports.onepager.colour_key`; ``()`` is no choice (every lane its first-seen
+    #: position's colour).
+    #: Polaris² never sets it; a restored record may (:mod:`~.reports.session_payload`).
+    onepager_lane_colours: tuple[tuple[str, int], ...]
 
 
 @dataclass
@@ -236,11 +242,18 @@ class OnePagerSnapshot:
     onepager_compare_links_is_error: bool
     onepager_cache: dict[str, tuple[Any, Any]]
     onepager_risks: RiskDoc | None
+    onepager_lane_colours: tuple[tuple[str, int], ...]
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:
     """``st``'s One-Pager attributes at this instant (:class:`OnePagerSnapshot`)."""
     return OnePagerSnapshot(**{f.name: getattr(st, f.name) for f in fields(OnePagerSnapshot)})
+
+
+def lane_choices(st: Any) -> dict[str, int]:
+    """The session's swimlane colour choices (:attr:`OnePagerSession.onepager_lane_colours`) as
+    the layout reads them, ``{lane key: colour index}`` — ``{}`` when none is chosen."""
+    return dict(getattr(st, "onepager_lane_colours", ()) or ())
 
 
 def link_key(links: Sequence[Link]) -> tuple[tuple[Any, ...], ...]:

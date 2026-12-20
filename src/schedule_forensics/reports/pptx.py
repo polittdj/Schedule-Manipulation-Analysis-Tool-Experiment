@@ -128,7 +128,13 @@ _REL_BASE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships
 _CT_BASE = "application/vnd.openxmlformats-officedocument."
 
 #: The print palette (white slide): ten distinct, muted hues in the order the layout assigns
-#: ``Lane.color``. The browser paints the SAME index through the ``--lane-N`` theme tokens.
+#: ``Lane.color`` — named, in this order, by ``reports.onepager.LANE_COLOUR_NAMES`` (Blue, Orange,
+#: Green, Purple, Gold, Teal, Rose, Olive, Steel, Brown; LODESTAR 2.8, item 11). Both browsers
+#: paint the SAME index as ``--lane-{index + 1}``: Polaris² from ``sf-themes.css`` (daylight =
+#: these hues) and, since LODESTAR 2.8, LODESTAR from ``lodestar_tokens.css`` (Bright and print =
+#: these hues exactly; its dark views a lighter shade of each). Until 2.8 this said so of
+#: LODESTAR too, wrongly: its page painted six ``--viz-N`` hues, of which only colour 0 was of
+#: the same family as this palette's.
 LANE_PALETTE = (
     "2E5C9A",
     "C55A11",

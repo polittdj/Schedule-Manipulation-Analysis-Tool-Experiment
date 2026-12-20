@@ -60,6 +60,7 @@ from typing import Any
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    LANE_COLOUR_NAMES,
     OUTSIDE_DRAWN,
     START_FINISH,
     UID_HEADER_TEXT,
@@ -67,6 +68,7 @@ from schedule_forensics.reports.onepager import (
     OnePagerItem,
     SlackInfo,
     can_draw,
+    colour_key,
     item_ident,
     item_label,
     key_aliases,
@@ -93,10 +95,24 @@ from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADD
 #: each with its stable ``ordinal``. It is written ONLY for two schedules or more — a Timeline of
 #: one schedule still writes format 4, byte for byte — so every slide LODESTAR 2.6 could draw
 #: still opens there, and 2.6 refuses a format-5 record by name (its sentence names the number).
+#:
+#: FORMAT 6 (LODESTAR 2.8, build 3) is an EXTENDED record: a record of one of the formats above —
+#: its ``base`` — plus what only 2.8 carries: the swimlane colours the analyst chose
+#: (``colours``: ``[swimlane name, colour name]`` pairs, item 11) and — once item 8 lands — the
+#: hand-added items, in a list slot of their own. It is written ONLY when one of those is used;
+#: otherwise the record is its base format, byte for byte (1, 2, 4 or 5), so every slide 2.7 could
+#: draw still opens there — and 2.7, which would silently drop an unknown key, refuses a format-6
+#: record by name instead (its sentence names the number). Inside a format-6 record every rule of
+#: the base format holds as it does in a record of that format.
 FORMAT = 2
 SCHEDULE_FORMAT = 4
 PARTS_FORMAT = 5
-FORMATS = (1, 2, 4, 5)
+EXTENDED_FORMAT = 6
+FORMATS = (1, 2, 4, 5, 6)
+#: The formats a format-6 record's ``base`` may name: every format but 6 itself.
+BASE_FORMATS = (1, 2, 4, 5)
+#: The most swimlane colours one record carries — far past any slide (each is one swimlane drawn).
+MAX_COLOURS = 1000
 #: The formats that carry a list derived from a schedule.
 SCHEDULE_FORMATS = (SCHEDULE_FORMAT, PARTS_FORMAT)
 #: The most schedules one Timeline draws from (lead ruling A188), and the record's slot of each,
@@ -275,6 +291,59 @@ def sniff_export(data: bytes) -> str:
 # ── the record of a session ───────────────────────────────────────────────────────────────────
 
 
+def base_format(rec: Mapping[str, Any]) -> Any:
+    """The format of a record's LISTS: its ``base`` in a format-6 record (LODESTAR 2.8), else its
+    format — what every rule about the lists (a schedule's, a Timeline of several) is decided
+    by. Read as written: :func:`check_format` judges it."""
+    got = rec.get("format")
+    if got == EXTENDED_FORMAT and not isinstance(got, bool):
+        return rec.get("base")
+    return got
+
+
+def extended(rec: Mapping[str, Any]) -> bool:
+    """Whether a record carries anything only format 6 carries: a swimlane colour (item 11).
+    THE ONE PLACE a later extension (item 8's hand-added items) joins, so a record holding
+    none of them is never written — and never read — as format 6."""
+    return bool(rec.get("colours"))
+
+
+def colours_of(rec: Mapping[str, Any]) -> dict[str, int]:
+    """The swimlane colours a record carries, ``{lane key: colour index}`` (the key
+    :func:`~.onepager.colour_key` of the lane's name) — ``{}`` when it carries none — or
+    :class:`PayloadError` naming what is wrong: not a list of ``[swimlane name, colour name]``
+    pairs, a colour that is not one of :data:`~.onepager.LANE_COLOUR_NAMES`, a swimlane named
+    twice, more than :data:`MAX_COLOURS`. Never repaired."""
+    raw = rec.get("colours", [])
+    if raw is None:
+        raw = []
+    if not isinstance(raw, list):
+        raise PayloadError("the record's swimlane colours are not a list")
+    if len(raw) > MAX_COLOURS:
+        raise PayloadError(f"the record carries more than {MAX_COLOURS:,} swimlane colours")
+    out: dict[str, int] = {}
+    for pair in raw:
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or not all(isinstance(x, str) for x in pair)
+            or not colour_key(pair[0])
+        ):
+            raise PayloadError(
+                "the record's swimlane colours are not pairs of a swimlane and a colour"
+            )
+        if pair[1] not in LANE_COLOUR_NAMES:
+            raise PayloadError(
+                "the record names a swimlane colour this program does not know; it knows "
+                + ", ".join(LANE_COLOUR_NAMES)
+            )
+        key = colour_key(pair[0])
+        if key in out:
+            raise PayloadError("the record names one swimlane's colour twice")
+        out[key] = LANE_COLOUR_NAMES.index(pair[1])
+    return out
+
+
 def record_format(docs: Sequence[OnePagerDoc | None]) -> int:
     """The format a record of these lists is written in: :data:`SCHEDULE_FORMAT` when any of them
     is derived from a schedule, else :data:`FORMAT` when any carries the Unique-ID column, else 1
@@ -319,7 +388,12 @@ def check_format(rec: Mapping[str, Any]) -> None:
     The number is one of :data:`FORMATS` — a whole number: a sheet's "2.9" is refused here, by
     the same sentence. And it agrees with the lists (G45 a): a record that says format 4 holds a
     list derived from a schedule, and a list that says it was derived from one is format 4's
-    alone; a derivation this program does not know is refused too. Never repaired."""
+    alone; a derivation this program does not know is refused too. Never repaired.
+
+    A format-6 record (LODESTAR 2.8) names its lists' format as its ``base`` — one of
+    :data:`BASE_FORMATS` — carries something only format 6 carries (:func:`extended`), well
+    formed (:func:`colours_of`), and is then held to every rule of its base; a record of any
+    other format that carries a swimlane colour is refused."""
     got = rec.get("format")
     if isinstance(got, bool) or got not in FORMATS:
         named = _format_named(got)
@@ -328,6 +402,20 @@ def check_format(rec: Mapping[str, Any]) -> None:
             if named is not None
             else "the record names no format this program reads; it reads formats "
             + _formats_read()
+        )
+    if got == EXTENDED_FORMAT:
+        got = rec.get("base")
+        if isinstance(got, bool) or got not in BASE_FORMATS:
+            raise PayloadError(
+                "the record is format 6 but names no format of its lists this program reads"
+            )
+        colours_of(rec)
+        if not extended(rec):
+            raise PayloadError("the record is format 6 but carries nothing only format 6 carries")
+    elif "colours" in rec:
+        raise PayloadError(
+            f"the record is format {got!r} but carries swimlane colours, which only format 6 "
+            "carries"
         )
     lists = rec.get("lists")
     items = (
@@ -580,20 +668,52 @@ def build_payload(
             "sheet": risks.sheet,
             "rows": [[n, list(cells)] for n, cells in risks.rows],
         }
-    return {
-        ROOT: {
-            "format": fmt,
-            "program": program,
-            "page": "compare" if compare else "timeline",
-            "title": title,
-            "window": [window[0].isoformat(), window[1].isoformat()] if window else None,
-            "today": today.isoformat() if today is not None else None,
-            "marking": "unclassified" if getattr(st, "unclassified", False) else "cui",
-            "lists": lists,
-            "links": [_link_record(ln) for ln in links],
-            "risks": risk_record,
-        }
+    rec: dict[str, Any] = {
+        "format": fmt,
+        "program": program,
+        "page": "compare" if compare else "timeline",
+        "title": title,
+        "window": [window[0].isoformat(), window[1].isoformat()] if window else None,
+        "today": today.isoformat() if today is not None else None,
+        "marking": "unclassified" if getattr(st, "unclassified", False) else "cui",
+        "lists": lists,
+        "links": [_link_record(ln) for ln in links],
+        "risks": risk_record,
     }
+    # LODESTAR 2.8 (format 6): the swimlane colours chosen for THIS page's swimlanes — only when
+    # there is one; a record with none keeps its base format, byte for byte
+    colours = _page_colours(st, docs, risks)
+    if colours:
+        rec.update({"format": EXTENDED_FORMAT, "base": fmt, "colours": colours})
+    return {ROOT: rec}
+
+
+def page_lanes(docs: Sequence[OnePagerDoc | None], risks: Any = None) -> dict[str, str]:
+    """A page's swimlanes, ``{lane key: name}`` (:func:`~.onepager.colour_key`; the FIRST
+    spelling of each, as the slide names it): every item's of ``docs`` in order, then the risk
+    register's."""
+    out: dict[str, str] = {}
+    lanes = [it.lane for d in docs if d is not None for it in d.items]
+    lanes += [r.lane for r in getattr(risks, "risks", ()) or ()]
+    for lane in lanes:
+        key = colour_key(lane)
+        if key and key not in out:
+            out[key] = lane
+    return out
+
+
+def _page_colours(st: Any, docs: Sequence[OnePagerDoc | None], risks: Any) -> list[list[str]]:
+    """``[swimlane name, colour name]`` for each swimlane of the page whose colour the analyst
+    chose (``onepager_lane_colours``), in the page's swimlane order — never a choice for a
+    swimlane of the OTHER page (a record holds its own slide)."""
+    chosen = dict(getattr(st, "onepager_lane_colours", ()) or ())
+    if not chosen:
+        return []
+    return [
+        [name, LANE_COLOUR_NAMES[chosen[key]]]
+        for key, name in page_lanes(docs, risks).items()
+        if key in chosen and 0 <= chosen[key] < len(LANE_COLOUR_NAMES)
+    ]
 
 
 def _parts_of(st: Any) -> tuple[Any, ...]:
@@ -626,7 +746,7 @@ def export_refusal(payload: Mapping[str, Any], raw: bytes | None = None) -> str:
     written to be refused later (G24): every export of it says so instead. ``raw`` is the record's
     bytes when the caller has them. An Excel list's record is not held to it here (its exports
     are the released program's bytes, B0's pins)."""
-    if payload[ROOT].get("format") not in SCHEDULE_FORMATS:
+    if base_format(payload[ROOT]) not in SCHEDULE_FORMATS:
         return ""
     size = len(payload_bytes(payload) if raw is None else raw)
     if size <= MAX_PAYLOAD_BYTES:
@@ -1121,6 +1241,11 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
         ("today", rec["today"] or ""),
         ("marking", rec["marking"]),
     ]
+    if rec["format"] == EXTENDED_FORMAT:  # LODESTAR 2.8: the lists' own format, then the colours
+        settings.append(("base format", rec["base"]))
+        for n, (lane, colour) in enumerate(rec.get("colours") or (), start=1):
+            settings.append((f"swimlane colour {n} lane", lane))
+            settings.append((f"swimlane colour {n}", colour))
     for slot, item in rec["lists"].items():
         settings.append((f"{slot} source", item["source"]))
         settings.append((f"{slot} sheet", item["sheet"]))
@@ -1303,20 +1428,42 @@ def payload_from_sheets(
             "sheet": settings.get("risks sheet", "Sheet1"),
             "rows": _sheet_rows(sheets[RISKS_SHEET]),
         }
-    return {
-        ROOT: {
-            "format": fmt,
-            "program": settings.get("program", ""),
-            "page": page,
-            "title": settings.get("title", ""),
-            "window": window,
-            "today": settings.get("today") or None,
-            "marking": settings.get("marking", "cui"),
-            "lists": lists,
-            "links": links,
-            "risks": risks,
-        }
+    rec: dict[str, Any] = {
+        "format": fmt,
+        "program": settings.get("program", ""),
+        "page": page,
+        "title": settings.get("title", ""),
+        "window": window,
+        "today": settings.get("today") or None,
+        "marking": settings.get("marking", "cui"),
+        "lists": lists,
+        "links": links,
+        "risks": risks,
     }
+    # LODESTAR 2.8 (format 6): passed on as written — :func:`check_format` judges them
+    if "base format" in settings:
+        rec["base"] = _number_of(settings["base format"])
+    lanes = _labelled_series(settings, "swimlane", "colour", " lane")
+    named = _labelled_series(settings, "swimlane", "colour", "")
+    if lanes or named:
+        rec["colours"] = (
+            [[lane, colour] for lane, colour in zip(lanes, named, strict=True)]
+            if len(lanes) == len(named)
+            else [None]
+        )
+    return {ROOT: rec}
+
+
+def _number_of(text: str) -> Any:
+    """A settings cell's number as :func:`payload_from_sheets` reads the format: a whole one as
+    an ``int``, any other finite one as a ``float``, else the text as it is (refused later)."""
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    if not math.isfinite(number):
+        return text
+    return int(number) if number.is_integer() else number
 
 
 def _schedule_from_sheets(
@@ -1487,7 +1634,7 @@ def restore_payload(
     }
     parts: Any = ()
     merged: OnePagerDoc | None = None
-    if rec.get("format") == PARTS_FORMAT:
+    if base_format(rec) == PARTS_FORMAT:
         if merge_parts is None:
             raise PayloadError(
                 "the record holds a Timeline drawn from several schedules, which this page "
@@ -1530,6 +1677,9 @@ def restore_payload(
         if not can_draw(data_date):
             raise PayloadError(DATA_DATE_UNDRAWN)
     marking = rec.get("marking")
+    # the swimlane colours (LODESTAR 2.8, format 6): judged here — a deck's alt text reaches this
+    # door without :func:`check_format` — and a record of another format carries none
+    colours = colours_of(rec) if rec.get("format") == EXTENDED_FORMAT else {}
     risks = rec.get("risks")
     read_risks = bool(risks) and risks_reader is not None
     register: Any = None
@@ -1592,6 +1742,7 @@ def restore_payload(
         counts["risks"] = len(register.risks)
     elif risks is None:
         st.onepager_risks = None
+    colour_said = _restore_colours(st, list(lists.values()), colours)
     what = ", ".join(
         f"{counts[k]} {w}"
         for k, w in (("items", "item(s)"), ("links", "logic link(s)"), ("risks", "risk(s)"))
@@ -1617,9 +1768,39 @@ def restore_payload(
     kept = f" {KEPT_CUI}" if kept_cui else ""
     return Restored(
         page,
-        f"Restored the {page.capitalize()} slide from {sources}: {what}.{said}{kept}{tail}",
+        f"Restored the {page.capitalize()} slide from {sources}: {what}.{said}{kept}{tail}"
+        + colour_said,
         counts,
     )
+
+
+#: What a restore says of the swimlane colours (LODESTAR 2.8, item 11) — default words, the
+#: operator's to change. Nothing of the file is in them but a count.
+COLOURS_RESTORED = " The file's swimlane colours were applied ({n})."
+COLOURS_DEFAULT = (
+    " This slide's swimlanes are back to the default colours: the file chose none for them."
+)
+
+
+def _restore_colours(st: Any, docs: Sequence[OnePagerDoc], colours: Mapping[str, int]) -> str:
+    """Put the record's swimlane colours on the session (LODESTAR 2.8, item 11) — the slide comes
+    back in the colours it was exported in: every swimlane of the restored page takes the
+    record's choice, or none (its default colour) where the record has none; a choice for a
+    swimlane of the OTHER page is kept. A session without the setting is left as it is. Returns
+    what the restore says of it: ``""`` when nothing changed — a record with no colours restored
+    into a session that chose none says nothing, as before format 6."""
+    if not hasattr(st, "onepager_lane_colours"):
+        return ""
+    before = dict(st.onepager_lane_colours or ())
+    lanes = set(page_lanes(docs, getattr(st, "onepager_risks", None))) | set(colours)
+    after = {k: v for k, v in before.items() if k not in lanes}
+    after.update(colours)
+    st.onepager_lane_colours = tuple(sorted(after.items()))
+    if colours:
+        return COLOURS_RESTORED.format(n=len(colours))
+    if after != before:
+        return COLOURS_DEFAULT
+    return ""
 
 
 def _ordinal(item: Mapping[str, Any]) -> int:

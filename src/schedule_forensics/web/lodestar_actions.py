@@ -33,10 +33,16 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from schedule_forensics.reports.onepager import OnePagerDoc, key_aliases
+from schedule_forensics.reports.onepager import (
+    LANE_COLOUR_NAMES,
+    OnePagerDoc,
+    colour_key,
+    key_aliases,
+)
 from schedule_forensics.reports.onepager_compare import same_slack_day
 from schedule_forensics.reports.onepager_links import rebind
 from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
+from schedule_forensics.reports.session_payload import MAX_COLOURS, page_lanes
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_schedule
@@ -50,7 +56,8 @@ from schedule_forensics.web.onepager_compare import compare_link_idents
 PAGES: tuple[str, str] = ("timeline", "compare")
 #: What :func:`perform` accepts (``upload`` is a file — a list, the risk register or an export to
 #: restore, by its ``kind`` field; the rest are small JSON / form bodies; ``risks`` clears the
-#: register, ADR-0544; ``mapping``, ``target`` and ``slack`` are a schedule's, LODESTAR 2.5).
+#: register, ADR-0544; ``mapping``, ``target`` and ``slack`` are a schedule's, LODESTAR 2.5;
+#: ``colours`` the swimlane colours, LODESTAR 2.8, item 11).
 ACTIONS: frozenset[str] = frozenset(
     {
         "upload",
@@ -67,6 +74,7 @@ ACTIONS: frozenset[str] = frozenset(
         "target",
         "slack",
         "parts",
+        "colours",
     }
 )
 #: An upload's kinds: a One-Pager list (the default), the risk register, an export to restore.
@@ -350,6 +358,8 @@ def perform(
         return _slack(st, history, page, params, before)
     if action == "parts":
         return _parts(st, history, page, params, before)
+    if action == "colours":
+        return _colours(st, history, page, params, before)
     if action == "marking":
         want = (get("marking") or "").strip().lower()
         if want not in ("cui", "unclassified"):
@@ -991,6 +1001,73 @@ def st_unclassified(st: object) -> bool:
 
 def set_unclassified(st: object, value: bool) -> None:
     st.unclassified = value  # type: ignore[attr-defined]
+
+
+# ── the swimlane colours (LODESTAR 2.8, item 11) ──────────────────────────────────────────────
+
+#: What the colours action says — default words, the operator's to change.
+_COLOURS_ACTION = (
+    "Say whether to apply the swimlane colours or go back to the defaults. Nothing changed."
+)
+_COLOURS_NONE = "Choose a colour for a swimlane. Nothing changed."
+_COLOURS_TOAST = "Swimlane colours applied — on both pages, and in every PowerPoint and PDF."
+_COLOURS_DEFAULT_TOAST = "Every swimlane is back to its default colour, on both pages."
+
+
+def _colours(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``colours``: the swimlane colours, ONE setting for both pages (LODESTAR 2.8, item 11).
+    ``action=default`` clears every choice. ``action=apply`` (the default) takes ``lane1`` /
+    ``colour1``, ``lane2`` / ``colour2`` … — a swimlane of THIS page by name and one of the ten
+    colour names, or ``""``: no choice, the colour its place gives it. Every pair is judged before
+    any is taken: a swimlane this page does not draw, or a colour that is not one of the ten, is
+    refused by name and nothing changes. A choice is keyed by the lane's name
+    (:func:`~.reports.onepager.colour_key`), so it follows the swimlane through a re-map and onto
+    the other page. One step of the log; a no-op is none."""
+    get = params.get
+    verb = (get("action") or "apply").strip().lower()
+    if verb == "default":
+        st.onepager_lane_colours = ()
+        return _logged(
+            history, "Swimlane colours back to default", before, st, toast=_COLOURS_DEFAULT_TOAST
+        )
+    if verb != "apply":
+        return _warn(st, page, _COLOURS_ACTION)
+    docs = (st.onepager_prior, st.onepager_current) if page == "compare" else (st.onepager,)
+    lanes = page_lanes(docs, st.onepager_risks)
+    pairs: list[tuple[str, str]] = []
+    for n in range(1, MAX_COLOURS + 1):
+        lane = get(f"lane{n}")
+        if lane is None:
+            break
+        pairs.append((lane, (get(f"colour{n}") or "").strip()))
+    if not pairs:
+        return _warn(st, page, _COLOURS_NONE)
+    chosen = dict(st.onepager_lane_colours)
+    for lane, colour in pairs:
+        if colour_key(lane) not in lanes:
+            return _warn(
+                st, page, f"The swimlane “{lane[:60]}” is not on this slide. Nothing changed."
+            )
+        if colour and colour not in LANE_COLOUR_NAMES:
+            return _warn(
+                st,
+                page,
+                f"“{colour[:20]}” is not one of the swimlane colours: "
+                f"{', '.join(LANE_COLOUR_NAMES)}. Nothing changed.",
+            )
+    for lane, colour in pairs:
+        if colour:
+            chosen[colour_key(lane)] = LANE_COLOUR_NAMES.index(colour)
+        else:
+            chosen.pop(colour_key(lane), None)
+    st.onepager_lane_colours = tuple(sorted(chosen.items()))
+    return _logged(history, "Swimlane colours changed", before, st, toast=_COLOURS_TOAST)
 
 
 def _tell(st: OnePagerSession, page: str, msg: str) -> None:

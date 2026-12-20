@@ -33,7 +33,8 @@ from schedule_forensics.web import lodestar_schedule
 
 #: The session attributes an undo restores: both pages' lists, titles, windows and links, the ONE
 #: data date, the risk register (ADR-0544) and the marking — and, since LODESTAR 2.7 (item 9),
-#: the schedules a Timeline draws from (its parts; ``()`` while it draws from one or none).
+#: the schedules a Timeline draws from (its parts; ``()`` while it draws from one or none) — and,
+#: since LODESTAR 2.8 (item 11), the swimlane colours the analyst chose.
 #: Everything else a session holds is derived or one-shot.
 CONTENT: tuple[str, ...] = (
     "onepager",
@@ -48,6 +49,7 @@ CONTENT: tuple[str, ...] = (
     "onepager_compare_window",
     "onepager_compare_links",
     "onepager_risks",
+    "onepager_lane_colours",
     "unclassified",
 )
 #: The one-shot messages an undo or redo clears — a sentence about the state it replaced would

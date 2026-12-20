@@ -1634,6 +1634,21 @@ CHAR_W = 0.52  # the pre-ADR-0545 flat advance (kept for :func:`text_w`; no widt
 #: :data:`CHAR_W` painted 15% wider than its box (ADR-0544).
 MONO_CHAR_W = 0.6
 LANE_COLORS = 10  # the size of the ``--lane-N`` token set / the .pptx print palette
+#: The swimlane colours by NAME (LODESTAR 2.8, item 11), in colour-index order — index ``c`` is
+#: ``reports.pptx.LANE_PALETTE[c]`` in the exports and ``--lane-{c + 1}`` on LODESTAR's page. The
+#: analyst chooses a lane's colour by one of these names; the record carries the name.
+LANE_COLOUR_NAMES: tuple[str, ...] = (
+    "Blue",
+    "Orange",
+    "Green",
+    "Purple",
+    "Gold",
+    "Teal",
+    "Rose",
+    "Olive",
+    "Steel",
+    "Brown",
+)
 
 # ── the FULL-PAGE FILL (ADR-0540) ─────────────────────────────────────────────────────────
 
@@ -1872,6 +1887,23 @@ def mono_width(text: str, pt: float, char_w: float = MONO_CHAR_W) -> float:
 
 def _lane_key(name: str) -> str:
     return re.sub(r"\s+", "", name).casefold()
+
+
+def colour_key(name: str) -> str:
+    """A swimlane's identity for a CHOSEN colour (LODESTAR 2.8, item 11): its name with every
+    whitespace removed, casefolded — the key under which the slide merges spellings of one lane
+    (:func:`_lane_key`), so a choice follows its lane on either page and through a re-map."""
+    return _lane_key(name)
+
+
+def lane_colour(choices: Mapping[str, int] | None, key: str, default: int) -> int:
+    """The colour index a swimlane is drawn in: the analyst's choice for its ``key`` when there is
+    one and it names a colour (``0`` to ``LANE_COLORS - 1``), else ``default`` — its first-seen
+    position modulo :data:`LANE_COLORS`, so a session with no choice draws what it always drew."""
+    got = choices.get(key) if choices else None
+    if isinstance(got, int) and not isinstance(got, bool) and 0 <= got < LANE_COLORS:
+        return got
+    return default
 
 
 def _fit_chars(word: str, width: float, measure: Callable[[str], float]) -> int:
@@ -4011,6 +4043,9 @@ class _Scene:
     #: position's DECK swimlane (its first-seen index over the whole list; the old seam's own)
     pick: _Pick | None = None
     index: list[int] = field(default_factory=list)
+    #: each lane position's COLOUR (LODESTAR 2.8, item 11): the analyst's choice for its name,
+    #: else its deck index modulo :data:`LANE_COLORS` — what the lane and its chip are drawn in
+    colours: list[int] = field(default_factory=list)
 
 
 def build_layout(
@@ -4027,6 +4062,7 @@ def build_layout(
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
     extra_fields: Sequence[tuple[str, str]] = (),
+    lane_colours: Mapping[str, int] | None = None,
 ) -> Layout:
     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -4094,6 +4130,7 @@ def build_layout(
         risk_impacts,
         derived,
         extra_fields,
+        lane_colours,
     )
     return settle_capacity(e.total, e.scene, e.draw)
 
@@ -4112,6 +4149,7 @@ def _timeline(
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
     extra_fields: Sequence[tuple[str, str]] = (),
+    lane_colours: Mapping[str, int] | None = None,
 ) -> _Engine[_Scene, Layout]:
     """:func:`build_layout`'s list made ready to lay out — its ``scene`` and ``draw`` (the old
     seam's two, byte for byte on ``scene(k, …)``) and the DECK's units (:func:`build_deck`)."""
@@ -4248,6 +4286,14 @@ def _timeline(
                 )
         if pick is None:
             index = list(range(len(lane_names)))
+        # each lane's colour: the analyst's choice for its name (item 11), else its index's
+        keys = [
+            _lane_key(deck_names[d]) if pick is not None else _lane_key(lane_names[li])
+            for li, d in enumerate(index)
+        ]
+        colours = [
+            lane_colour(lane_colours, key, index[li] % LANE_COLORS) for li, key in enumerate(keys)
+        ]
         # the far risks: judged over the list's OWN span — on a deck's page the WHOLE list's
         span = shown if pick is None else all_items
         if risks_in and span:
@@ -4290,11 +4336,7 @@ def _timeline(
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
-        chips = [
-            ("lane", name, index[li] % LANE_COLORS)
-            for li, name in enumerate(lane_names)
-            if with_chips
-        ]
+        chips = [("lane", name, colours[li]) for li, name in enumerate(lane_names) if with_chips]
         handed = links if pick is None else pick.links
         reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if handed else []), *chips]
         legend_pt, legend_y0 = legend_zone(reserve, X1)
@@ -4427,6 +4469,7 @@ def _timeline(
             rows_at,
             pick,
             index,
+            colours,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> Layout:
@@ -4478,7 +4521,7 @@ def _timeline(
                     y,
                     y + h,
                     frame.rows[li],
-                    sc.index[li] % LANE_COLORS,
+                    sc.colours[li],
                     sc.merged.get(li, []),
                 )
             )
@@ -4661,6 +4704,7 @@ def build_deck(
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
     extra_fields: Sequence[tuple[str, str]] = (),
+    lane_colours: Mapping[str, int] | None = None,
 ) -> Deck:
     """THE PAGES of a One-Pager (LODESTAR 2.5, stage P — PLAN-R 1.2): :func:`build_layout`'s
     parameters exactly. ONE PAGE FIRST — the old slide itself wherever it fits at 5.0 pt or more
@@ -4681,6 +4725,7 @@ def build_deck(
             risk_impacts,
             derived,
             extra_fields,
+            lane_colours,
         )
     )
 
@@ -4700,6 +4745,7 @@ def deck_trial(
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
     extra_fields: Sequence[tuple[str, str]] = (),
+    lane_colours: Mapping[str, int] | None = None,
 ) -> Callable[[Sequence[str]], bool]:
     """``deck``'s OWN one-page trial (:func:`pager_trial`) — ``deck`` built by :func:`build_deck`
     from these same parameters."""
@@ -4718,6 +4764,7 @@ def deck_trial(
             risk_impacts,
             derived,
             extra_fields,
+            lane_colours,
         ),
         deck,
     )

@@ -264,10 +264,18 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     "/onepager-compare/mapping": ("mapping", "compare"),
     "/onepager-compare/target": ("target", "compare"),
     "/onepager-compare/slack": ("slack", "compare"),
+    # the swimlane colours (LODESTAR 2.8, item 11): ONE setting, either page's form
+    "/onepager/colours": ("colours", "timeline"),
+    "/onepager-compare/colours": ("colours", "compare"),
 }
 #: Where a form route lands after its redirect (the links block, as v1 did, for a link change;
-#: a schedule's driving-slack section for its target and switches).
-_LANDING = {"links": "#lsLinks", "target": "#lsSlack", "slack": "#lsSlack"}
+#: a schedule's driving-slack section for its target and switches; the swimlane colours' form).
+_LANDING = {
+    "links": "#lsLinks",
+    "target": "#lsSlack",
+    "slack": "#lsSlack",
+    "colours": "#lsColours",
+}
 #: Where a ``mapping`` form lands: on the card of its own slot. The fragment goes into a
 #: ``Location`` header, so it is ONE OF THIS FIXED TABLE — chosen by the page and a slot that is
 #: exactly ``prior`` or ``current`` — and never built from the form's text.
@@ -367,6 +375,9 @@ class LodestarState:
     onepager_cache: dict[str, tuple[Any, Any]] = field(default_factory=dict)
     #: the operator's risk register (ADR-0544): one for both pages, optional
     onepager_risks: RiskDoc | None = None
+    #: the analyst's swimlane colours (LODESTAR 2.8, item 11): ONE setting for both pages,
+    #: ``(lane key, colour index)`` pairs sorted by key; ``()`` is no choice
+    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
     unclassified: bool = False
     #: the session log — undo and redo for every committed change (ADR-0543)
     history: History = field(default_factory=History, repr=False)

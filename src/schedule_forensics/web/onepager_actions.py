@@ -78,6 +78,7 @@ from schedule_forensics.reports.pptx import (
 from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.session_payload import (
     DERIVED,
+    EXTENDED_FORMAT,
     FORMAT,
     HEADINGS,
     PARTS_FORMAT,
@@ -89,6 +90,7 @@ from schedule_forensics.reports.session_payload import (
     Restored,
     ScheduleSentences,
     _percent_text,
+    base_format,
     build_payload,
     check_format,
     export_refusal,
@@ -242,7 +244,7 @@ def read_list(
         )
     exported = _export_record(data)
     if exported is not None:
-        if exported["format"] == SCHEDULE_FORMAT or any(
+        if base_format(exported) == SCHEDULE_FORMAT or any(
             item.get("derived") for item in exported["lists"].values()
         ):
             # a schedule's slide: its "List (restore)" sheet is a schedule's rows, which the
@@ -1004,20 +1006,24 @@ def _payload_from_deck(
     else:
         lists["list"] = listed("list", real, str(sources.get("list") or name))
     links = settings.get("links") if isinstance(settings.get("links"), list) else []
-    return {
-        "lodestar": {
-            "format": SCHEDULE_FORMAT if marked else FORMAT if with_ids else 1,
-            "program": str(settings.get("program", "")),
-            "page": landed,
-            "title": str(settings.get("title", "")),
-            "window": settings.get("window"),
-            "today": settings.get("today"),
-            "marking": settings.get("marking", "cui"),
-            "lists": lists,
-            "links": links,
-            "risks": None,
-        }
+    fmt = SCHEDULE_FORMAT if marked else FORMAT if with_ids else 1
+    rec: dict[str, Any] = {
+        "format": fmt,
+        "program": str(settings.get("program", "")),
+        "page": landed,
+        "title": str(settings.get("title", "")),
+        "window": settings.get("window"),
+        "today": settings.get("today"),
+        "marking": settings.get("marking", "cui"),
+        "lists": lists,
+        "links": links,
+        "risks": None,
     }
+    if "colours" in settings:
+        # the swimlane colours the Title carries (LODESTAR 2.8, item 11) — a format-6 record, its
+        # colours judged by the restore's own reader (``colours_of``), refused by name if bent
+        rec.update({"format": EXTENDED_FORMAT, "base": fmt, "colours": settings["colours"]})
+    return {"lodestar": rec}
 
 
 def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict[str, Any]] | str:
@@ -1046,7 +1052,11 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         "links": rec["links"],
         "sources": {slot: item["source"] for slot, item in rec["lists"].items()},
     }
-    if rec["format"] == PARTS_FORMAT and st.onepager is not None:
+    if "colours" in rec:
+        # LODESTAR 2.8 (item 11): the swimlane colours chosen, as the record carries them — so a
+        # deck that loses its record still restores the colours it was drawn in
+        settings["colours"] = rec["colours"]
+    if base_format(rec) == PARTS_FORMAT and st.onepager is not None:
         # a Timeline of several schedules (LODESTAR 2.7, item 9): a deck that loses its record
         # can rebuild no schedule from its shapes — one Unique ID may stand in two files, and no
         # shape says which — so its Title marks none, and its shapes rebuild ONE list of the
